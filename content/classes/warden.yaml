@@ -1,0 +1,9 @@
+id: class.warden
+name_key: class.warden.name
+attributes: { str: 24, dex: 18, con: 22, int: 10, wis: 10, will: 14 }
+base_hp: 120
+base_mp: 40
+hp_per_level: 14.5
+mp_per_level: 4
+starting_zone: zone.greenhollow
+starting_items: [item.oak_cudgel, item.healing_draught]

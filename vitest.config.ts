@@ -1,0 +1,27 @@
+import { defineConfig } from 'vitest/config';
+
+/** One Vitest project per workspace package; run a single one with `vitest run --project <name>`. */
+const projects = [
+  { name: 'sim', dir: 'packages/sim' },
+  { name: 'protocol', dir: 'packages/protocol' },
+  { name: 'shared', dir: 'packages/shared' },
+  { name: 'content-schema', dir: 'packages/content-schema' },
+  { name: 'content-build', dir: 'tools/content-build' },
+  { name: 'sim-runner', dir: 'tools/sim-runner' },
+  { name: 'server', dir: 'apps/server' },
+  { name: 'client', dir: 'apps/client' },
+  { name: 'eslint-config', dir: 'tools/eslint-config' },
+] as const;
+
+export default defineConfig({
+  test: {
+    passWithNoTests: true,
+    projects: projects.map(({ name, dir }) => ({
+      test: {
+        name,
+        include: [`${dir}/src/**/*.test.ts`, `${dir}/test/**/*.test.ts`, `${dir}/*.test.js`],
+        environment: 'node',
+      },
+    })),
+  },
+});

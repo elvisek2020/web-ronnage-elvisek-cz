@@ -1,0 +1,5 @@
+id: item.boar_hide
+name_key: item.boar_hide.name
+type: material
+price: 8
+stackable: true

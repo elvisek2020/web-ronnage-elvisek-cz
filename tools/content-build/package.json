@@ -1,0 +1,26 @@
+{
+  "name": "@ronnage/content-build",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsx src/cli.ts check",
+    "build": "tsx src/cli.ts build",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project content-build"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "^3.5.23",
+    "@ronnage/content-schema": "workspace:*",
+    "@ronnage/protocol": "workspace:*",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16"
+  }
+}

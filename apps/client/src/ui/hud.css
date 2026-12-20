@@ -1,0 +1,113 @@
+:root {
+  color-scheme: dark;
+  --hud-bg: rgb(16 20 24 / 72%);
+  --hud-fg: #e9e4d8;
+  --hud-muted: #a9a294;
+  --hud-ok: #6fcf7a;
+  --hud-wait: #e3b94f;
+  --hud-bad: #e0605a;
+  --hud-radius: 6px;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0d1013;
+  color: var(--hud-fg);
+}
+
+#viewport {
+  position: fixed;
+  inset: 0;
+}
+
+#viewport canvas {
+  display: block;
+}
+
+/* The overlay never eats clicks meant for the 3D view; interactive widgets opt back in. */
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.hud__panel {
+  position: absolute;
+  padding: 6px 10px;
+  border-radius: var(--hud-radius);
+  background: var(--hud-bg);
+  backdrop-filter: blur(4px);
+}
+
+.hud__status {
+  top: 12px;
+  left: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hud__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--hud-muted);
+}
+
+.hud__status[data-state='connected'] .hud__dot {
+  background: var(--hud-ok);
+}
+
+.hud__status[data-state='connecting'] .hud__dot {
+  background: var(--hud-wait);
+  animation: hud-pulse 1.2s ease-in-out infinite;
+}
+
+.hud__status[data-state='disconnected'] .hud__dot {
+  background: var(--hud-bad);
+}
+
+.hud__notice {
+  top: 12px;
+  left: 50%;
+  max-width: min(90vw, 520px);
+  transform: translateX(-50%);
+  border-left: 3px solid var(--hud-bad);
+  text-align: center;
+}
+
+.hud__version {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  font-size: 12px;
+  color: var(--hud-muted);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+@keyframes hud-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud__status[data-state='connecting'] .hud__dot {
+    animation: none;
+  }
+}

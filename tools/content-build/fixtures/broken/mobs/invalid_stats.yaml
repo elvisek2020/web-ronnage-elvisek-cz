@@ -1,0 +1,18 @@
+id: mob.invalid_stats
+name_key: item.bone_charm.name
+level: 1
+model: hound
+colour: red
+stats:
+  hp: -5
+  mp: 0
+  patk: 10
+  pdef: 10
+  matk: 0
+  mdef: 10
+  atk_speed: 1
+  move_speed: 4
+ai: { type: passive, aggro_range: 0, leash_range: 10 }
+xp: 10
+sp: 1
+respawn_s: 30

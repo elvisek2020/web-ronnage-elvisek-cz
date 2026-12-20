@@ -1,0 +1,31 @@
+# OS / editors
+.DS_Store
+.cursor/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local-only folders
+_docs/
+_backup/
+
+# Python (tooling leftovers)
+__pycache__/
+
+# Node / build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+.pnpm-store/
+.vite/
+.eslintcache
+
+# Generated content bundle
+content/dist/

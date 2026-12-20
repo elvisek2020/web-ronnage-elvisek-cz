@@ -1,0 +1,23 @@
+# ui.version is missing on purpose.
+app:
+  title: RonnAge
+ui:
+  connecting: Připojuji…
+  connected: Připojeno
+  disconnected: Odpojeno
+  players_online: '{count, plural, one {# hráč}}'
+error:
+  outdated_client: Zastaralý klient
+  invalid_message: Neplatná zpráva
+  rate_limited: Zpomal
+  unauthorized: Nepřihlášen
+  server_error: Chyba serveru
+  server_unavailable: Server nedostupný
+  webgl_unavailable: Bez WebGL
+currency:
+  gold:
+    name: Zlaťáky
+item:
+  bone_charm:
+    name: Kostěný amulet
+  Bad_Key: Špatný klíč

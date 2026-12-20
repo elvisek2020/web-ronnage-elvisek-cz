@@ -1,0 +1,35 @@
+# RonnAge – local development additions (loaded automatically by `docker compose`).
+#
+# Publishes ports on 127.0.0.1 only (never the whole LAN):
+#   client   127.0.0.1:8080  -> the game (SPA + /ws + /health), same as production entrypoint
+#   postgres 127.0.0.1:5432  -> for `pnpm dev` (server runs on the host via tsx)
+#   grafana  127.0.0.1:3000  -> only with --profile observability
+#
+# Port publishing does not work on internal networks, so each published service gets an
+# extra non-internal dev network. Postgres has its own, so it never shares one with the client.
+# Not used in production (docker-compose.prod.yml is passed with -f instead).
+
+services:
+  postgres:
+    ports:
+      - '127.0.0.1:${POSTGRES_DEV_PORT:-5432}:5432'
+    networks:
+      - ronnage_dev_db
+
+  client:
+    ports:
+      - '127.0.0.1:${CLIENT_DEV_PORT:-8080}:8080'
+    networks:
+      - ronnage_dev_ingress
+
+  grafana:
+    ports:
+      - '127.0.0.1:${GRAFANA_DEV_PORT:-3000}:3000'
+    networks:
+      - ronnage_dev_ingress
+
+networks:
+  ronnage_dev_ingress:
+    name: ronnage_dev_ingress
+  ronnage_dev_db:
+    name: ronnage_dev_db

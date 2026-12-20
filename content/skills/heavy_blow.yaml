@@ -1,0 +1,7 @@
+id: skill.heavy_blow
+name_key: skill.heavy_blow.name
+classes: [class.warden]
+levels:
+  - { level: 1, req_char_level: 1, mp_cost: 8, cooldown_s: 5, cast_s: 0, range: 2.5, power: 20 }
+  - { level: 2, req_char_level: 4, mp_cost: 11, cooldown_s: 5, cast_s: 0, range: 2.5, power: 34 }
+effect: { kind: physical_damage, scaling: patk }

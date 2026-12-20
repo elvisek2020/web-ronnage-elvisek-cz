@@ -1,0 +1,10 @@
+id: zone.greenhollow
+name_key: zone.greenhollow.name
+size: { width: 400, depth: 400 }
+spawn_point: { x: 200, z: 200 }
+spawns:
+  - { mob: mob.thornback_boar, count: 6, center: { x: 280, z: 240 }, radius: 30 }
+npcs:
+  - name_key: npc.herbalist_vesna.name
+    position: { x: 192, z: 206 }
+    shop: shop.greenhollow_herbalist

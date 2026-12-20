@@ -1,0 +1,5 @@
+id: shop.ghost_shop
+name_key: item.bone_charm.name
+items:
+  - { item: item.missing_item }
+sell_ratio: 0.5

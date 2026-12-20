@@ -1,0 +1,5 @@
+id: item.bone_charm
+name_key: item.bone_charm.name
+type: material
+price: 5
+stackable: true

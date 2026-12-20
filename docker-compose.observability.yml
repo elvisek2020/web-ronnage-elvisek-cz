@@ -1,0 +1,23 @@
+# RonnAge – production access to Grafana (opt-in, together with --profile observability).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+#     -f docker-compose.observability.yml --profile observability up -d
+#   ssh -L 3000:127.0.0.1:3000 <server>      # then open http://127.0.0.1:3000 locally
+#
+# Publishes Grafana on the host's loopback only (never the LAN) and requires a real admin
+# password. Grafana gets its own non-internal network for the port mapping; it is not shared
+# with the reverse proxy, the client or the server. Never attach NPM to ronnage_net/ronnage_obs:
+# that would expose server:2567 and :9464 to the proxy.
+
+services:
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in .env}
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3000}:3000'
+    networks:
+      - ronnage_grafana_ingress
+
+networks:
+  ronnage_grafana_ingress:
+    name: ronnage_grafana_ingress

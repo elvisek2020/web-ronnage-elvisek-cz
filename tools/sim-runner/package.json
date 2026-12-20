@@ -1,0 +1,22 @@
+{
+  "name": "@ronnage/sim-runner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project sim-runner"
+  },
+  "dependencies": {
+    "@ronnage/content-schema": "workspace:*",
+    "@ronnage/sim": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16"
+  }
+}

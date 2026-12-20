@@ -1,0 +1,6 @@
+id: item.healing_draught
+name_key: item.healing_draught.name
+type: consumable
+use: { kind: restore_hp, amount: 60 }
+price: 40
+stackable: true

@@ -1,0 +1,19 @@
+# Build context is the repo root; only what the client build needs is sent.
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.DS_Store
+.git
+.github
+.cursor
+.vscode
+.idea
+_docs
+_backup
+docs
+ops
+**/.env
+**/.env.*
+docker-compose*.yml
+apps/server/drizzle

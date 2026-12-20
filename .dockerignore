@@ -1,0 +1,16 @@
+# Fallback for builds with the repo root as context. Each image has its own whitelist
+# (apps/<app>/Dockerfile.dockerignore), which BuildKit uses instead of this file.
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.DS_Store
+.git
+.github
+.env
+.env.*
+!.env.example
+_docs
+_backup
+.cursor
+content/dist

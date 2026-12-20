@@ -1,0 +1,9 @@
+xp_curve:
+  base: 100
+  exponent: 2.4
+  max_level: 10
+inventory:
+  slots: 40
+currency:
+  id: currency.gold
+  name_key: currency.gold.name

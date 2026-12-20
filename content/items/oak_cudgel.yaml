@@ -1,0 +1,9 @@
+id: item.oak_cudgel
+name_key: item.oak_cudgel.name
+type: weapon
+slot: right_hand
+grade: none
+stats: { patk: 9, atk_speed: 1.0 }
+price: 300
+stackable: false
+enchantable: true

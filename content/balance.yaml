@@ -1,0 +1,15 @@
+# Tunable constants for @ronnage/shared formulas and the sim. Change numbers here, not in code.
+
+# XP needed for the next level: xp_to_next(L) = round(base * L^exponent), levels 1..max_level.
+xp_curve:
+  base: 100
+  exponent: 2.4
+  max_level: 20
+
+inventory:
+  slots: 40
+
+# The single MVP currency ("zlaťáky"); its display texts live in i18n/cs.yaml.
+currency:
+  id: currency.gold
+  name_key: currency.gold.name

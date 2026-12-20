@@ -1,0 +1,10 @@
+id: mob.ghost_hound
+name_key: mob.ghost_hound.name
+level: 15
+model: hound
+stats: { hp: 100, mp: 0, patk: 10, pdef: 10, matk: 0, mdef: 10, atk_speed: 1, move_speed: 4 }
+ai: { type: passive, aggro_range: 0, leash_range: 10 }
+xp: 10
+sp: 1
+drop_table: drop.missing_table
+respawn_s: 30

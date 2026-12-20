@@ -1,0 +1,255 @@
+# RonnAge – base stack (shared by local dev and production).
+#
+#   Local dev:   docker compose up -d --build        (docker-compose.override.yml is loaded automatically)
+#   Production:  docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#                (or COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml in .env)
+#   Monitoring:  add --profile observability
+#
+# Topology: the client container (nginx, :8080) is the only entrypoint. It serves the SPA and
+# proxies /ws/ (Colyseus, websockets) and /health to the server. /metrics lives on a separate
+# server listener (:9464) bound only to the server's address on ronnage_obs (Prometheus).
+#
+# Networks:
+#   ronnage_proxy  client only (+ the reverse proxy, e.g. NPM, joins it in production)
+#   ronnage_net    client <-> server only (game port 2567)
+#   ronnage_obs    server metrics + Prometheus, Loki, Grafana (the client is not on it)
+#   ronnage_db     server <-> postgres only
+# All are internal (no route out); nothing needs egress in M0.
+#
+# Every value has a dev default, so the stack starts without a .env file. Values come from
+# .env through compose interpolation only (no env_file), so each container sees just its own
+# variables. See .env.example.
+
+name: ronnage
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: '3'
+
+services:
+  postgres:
+    <<: *hardening
+    image: postgres:19-alpine
+    container_name: ronnage-postgres
+    hostname: postgres
+    # Run directly as the image's postgres user (uid 70): the entrypoint then skips its
+    # chown + su-exec step, so no SETUID/SETGID/CHOWN capabilities are needed. The named
+    # volume inherits postgres ownership from the image on first use.
+    user: postgres
+    environment:
+      POSTGRES_USER: ronnage
+      POSTGRES_DB: ronnage
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ronnage}
+    volumes:
+      # Postgres 18+ images keep PGDATA under /var/lib/postgresql/<major>/docker.
+      - postgres_data:/var/lib/postgresql
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /run/postgresql:size=1m,uid=70,gid=70,mode=2775
+    shm_size: 128m
+    mem_limit: 512m
+    pids_limit: 200
+    healthcheck:
+      # TCP check: the temporary init-time server listens on the socket only, so this stays
+      # unhealthy until initdb + init scripts are done.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'ronnage', '-d', 'ronnage']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - ronnage_db
+
+  server:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    container_name: ronnage-server
+    hostname: server
+    user: '1000:1000'
+    init: true
+    stop_grace_period: 30s
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 2567
+      METRICS_PORT: 9464
+      # Resolves only on ronnage_obs, so the metrics listener is unreachable from ronnage_net.
+      METRICS_HOST: server-metrics
+      DATABASE_URL: postgres://ronnage:${POSTGRES_PASSWORD:-ronnage}@postgres:5432/ronnage
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TICK_RATE_HZ: ${TICK_RATE_HZ:-10}
+      # CONTENT_BUNDLE: default is baked into the image (see apps/server/Dockerfile).
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 1g
+    pids_limit: 200
+    healthcheck:
+      # node image has no curl; /health returns 503 while the DB is down.
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:2567/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      ronnage_db: {}
+      ronnage_net: {}
+      ronnage_obs:
+        aliases: [server-metrics]
+
+  client:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: apps/client/Dockerfile
+    container_name: ronnage-client
+    hostname: client
+    # nginx-unprivileged image: runs as its own non-root user (uid 101) on port 8080.
+    user: '101:101'
+    tmpfs:
+      # pid file and all nginx temp paths live in /tmp in the unprivileged image
+      - /tmp:size=32m,mode=1777
+    mem_limit: 128m
+    pids_limit: 100
+    healthcheck:
+      # loopback-only health listener of the client nginx config (apps/client/nginx/server.conf)
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/healthz']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      server:
+        condition: service_healthy
+    networks:
+      - ronnage_net
+      - ronnage_proxy
+
+  # --- observability profile ------------------------------------------------------------
+
+  prometheus:
+    <<: *hardening
+    profiles: [observability]
+    image: prom/prometheus:v3.17.0
+    container_name: ronnage-prometheus
+    hostname: prometheus
+    user: '65534:65534'
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+    volumes:
+      - ./ops/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    mem_limit: 512m
+    pids_limit: 100
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9090/-/ready']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - ronnage_obs
+
+  loki:
+    <<: *hardening
+    profiles: [observability]
+    image: grafana/loki:3.7.11
+    container_name: ronnage-loki
+    hostname: loki
+    user: '10001:10001'
+    command: ['-config.file=/etc/loki/loki.yml']
+    volumes:
+      - ./ops/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 512m
+    pids_limit: 100
+    # Distroless image (no shell, wget or health subcommand): no container healthcheck.
+    # Prometheus scrapes loki:3100/metrics, so `up{job="loki"}` shows its state.
+    networks:
+      - ronnage_obs
+
+  grafana:
+    <<: *hardening
+    profiles: [observability]
+    image: grafana/grafana:13.4.0
+    container_name: ronnage-grafana
+    hostname: grafana
+    user: '472:0'
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    mem_limit: 512m
+    # Go runtime + backend plugin processes (bundled Prometheus datasource) need headroom.
+    pids_limit: 300
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      loki:
+        condition: service_started
+    networks:
+      - ronnage_obs
+
+volumes:
+  postgres_data:
+    name: ronnage_postgres_data
+  prometheus_data:
+    name: ronnage_prometheus_data
+  loki_data:
+    name: ronnage_loki_data
+  grafana_data:
+    name: ronnage_grafana_data
+
+networks:
+  ronnage_proxy:
+    name: ronnage_proxy
+    internal: true
+  ronnage_net:
+    name: ronnage_net
+    internal: true
+  ronnage_obs:
+    name: ronnage_obs
+    internal: true
+  ronnage_db:
+    name: ronnage_db
+    internal: true

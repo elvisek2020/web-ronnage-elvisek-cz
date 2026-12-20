@@ -1,0 +1,8 @@
+id: zone.ghost_marsh
+name_key: item.bone_charm.name
+size: { width: 100, depth: 100 }
+spawn_point: { x: 50, z: 50 }
+spawns:
+  - { mob: mob.missing, count: 1, center: { x: 10, z: 10 }, radius: 5 }
+npcs:
+  - { name_key: npc.missing.name, position: { x: 20, z: 20 }, shop: shop.missing }

@@ -1,0 +1,23 @@
+# Build context is the repo root; send only what the server image needs (whitelist).
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.base.json
+!version.json
+# Every workspace manifest, so pnpm sees the whole workspace graph.
+!apps/*/package.json
+!tools/*/package.json
+!packages/
+!tools/content-build/
+!apps/server/
+!content/
+
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env
+**/.DS_Store
+content/dist
+apps/server/test

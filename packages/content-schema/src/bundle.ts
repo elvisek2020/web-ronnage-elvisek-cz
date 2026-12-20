@@ -1,0 +1,67 @@
+import { z } from 'zod';
+import {
+  BalanceSchema,
+  ClassSchema,
+  DropTableSchema,
+  I18nCatalogSchema,
+  ItemSchema,
+  MobSchema,
+  ShopSchema,
+  SkillSchema,
+  ZoneSchema,
+} from './schemas';
+
+/** Bump when the bundle shape changes incompatibly. */
+export const CONTENT_FORMAT_VERSION = 1;
+
+/** Supported locales; `cs` is the only one in MVP. */
+export const LOCALES = ['cs'] as const;
+export type Locale = (typeof LOCALES)[number];
+
+/**
+ * Entity collections: bundle key == folder under content/ (one YAML file per entity).
+ * content-build iterates this list, so adding a collection here is enough to load it.
+ */
+export const CONTENT_COLLECTIONS = {
+  mobs: MobSchema,
+  items: ItemSchema,
+  skills: SkillSchema,
+  drop_tables: DropTableSchema,
+  zones: ZoneSchema,
+  classes: ClassSchema,
+  shops: ShopSchema,
+} as const;
+export type ContentCollectionKey = keyof typeof CONTENT_COLLECTIONS;
+
+/** Id prefix of each collection: an entity in content/mobs/<name>.yaml has id `mob.<name>`. */
+export const CONTENT_ID_PREFIXES = {
+  mobs: 'mob',
+  items: 'item',
+  skills: 'skill',
+  drop_tables: 'drop',
+  zones: 'zone',
+  classes: 'class',
+  shops: 'shop',
+} as const satisfies Record<ContentCollectionKey, string>;
+
+/** Records are keyed by entity id; keys are sorted so the bundle is deterministic. */
+export const ContentBundleSchema = z.strictObject({
+  format_version: z.literal(CONTENT_FORMAT_VERSION),
+  mobs: z.record(z.string(), MobSchema),
+  items: z.record(z.string(), ItemSchema),
+  skills: z.record(z.string(), SkillSchema),
+  drop_tables: z.record(z.string(), DropTableSchema),
+  zones: z.record(z.string(), ZoneSchema),
+  classes: z.record(z.string(), ClassSchema),
+  shops: z.record(z.string(), ShopSchema),
+  balance: BalanceSchema,
+  i18n: z.strictObject({ cs: I18nCatalogSchema }),
+});
+
+/** The compiled content (content/dist/content.bundle.json), shared by server, sim and client. */
+export type ContentBundle = z.output<typeof ContentBundleSchema>;
+
+/** Parse an untrusted bundle (e.g. JSON read from disk); throws a ZodError on mismatch. */
+export function parseContentBundle(data: unknown): ContentBundle {
+  return ContentBundleSchema.parse(data);
+}

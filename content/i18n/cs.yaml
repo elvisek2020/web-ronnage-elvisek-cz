@@ -1,0 +1,58 @@
+# Czech texts (ICU MessageFormat). Keys may be nested; content-build flattens them to dotted keys
+# (ui.players_online). Czech plurals for whole numbers: one (1), few (2-4), other (0, 5+).
+
+app:
+  title: RonnAge
+
+ui:
+  version: 'verze {version}'
+  connecting: Připojuji se k serveru…
+  connected: Připojeno
+  disconnected: Spojení se serverem bylo přerušeno.
+  players_online: '{count, plural, one {Ve hře je # hráč} few {Ve hře jsou # hráči} other {Ve hře je # hráčů}}'
+
+error:
+  outdated_client: Používáš zastaralou verzi hry. Obnov prosím stránku.
+  invalid_message: Server odmítl neplatný požadavek.
+  rate_limited: Příliš mnoho akcí najednou. Zpomal prosím.
+  unauthorized: Nejsi přihlášen nebo ti vypršelo přihlášení.
+  server_error: Na serveru došlo k chybě. Zkus to prosím znovu.
+  server_unavailable: Server je momentálně nedostupný. Zkus to prosím za chvíli.
+  webgl_unavailable: Tvůj prohlížeč nepodporuje WebGL, hra nemůže běžet.
+
+currency:
+  gold:
+    name: Zlaťáky
+    amount: '{count, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}'
+
+zone:
+  greenhollow:
+    name: Zelená úžlabina
+
+mob:
+  thornback_boar:
+    name: Trnohřbetý kanec
+
+item:
+  boar_hide:
+    name: Kančí kůže
+  healing_draught:
+    name: Léčivý odvar
+  oak_cudgel:
+    name: Dubový kyj
+
+skill:
+  heavy_blow:
+    name: Drtivý úder
+
+class:
+  warden:
+    name: Strážce
+
+shop:
+  greenhollow_herbalist:
+    name: Bylinkářství v Zelené úžlabině
+
+npc:
+  herbalist_vesna:
+    name: Bylinkářka Vesna

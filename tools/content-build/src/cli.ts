@@ -1,0 +1,46 @@
+/**
+ * Usage: tsx src/cli.ts <check|build> [--content <dir>] [--out <file>]
+ * Defaults resolve from the repo root: content/ and content/dist/content.bundle.json.
+ */
+import { relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { CONTENT_COLLECTIONS, type ContentBundle } from '@ronnage/content-schema';
+import { buildContent, checkContent, formatIssues } from './index';
+
+const repoRoot = resolve(import.meta.dirname, '../../..');
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: {
+    content: { type: 'string', default: resolve(repoRoot, 'content') },
+    out: { type: 'string', default: resolve(repoRoot, 'content/dist/content.bundle.json') },
+  },
+});
+
+const command = positionals[0];
+if (command !== 'check' && command !== 'build') {
+  console.error('Usage: content-build <check|build> [--content <dir>] [--out <file>]');
+  process.exit(2);
+}
+
+const contentDir = resolve(values.content);
+const outFile = resolve(values.out);
+const result =
+  command === 'check'
+    ? await checkContent(contentDir)
+    : await buildContent({ contentDir, outFile });
+
+if (!result.ok) {
+  console.error(
+    `Content ${command} failed with ${result.issues.length} issue(s) in ${contentDir}:`,
+  );
+  console.error(formatIssues(result.issues));
+  process.exit(1);
+}
+
+const summary = (bundle: ContentBundle) =>
+  (Object.keys(CONTENT_COLLECTIONS) as (keyof typeof CONTENT_COLLECTIONS)[])
+    .map((key) => `${Object.keys(bundle[key]).length} ${key}`)
+    .join(', ');
+console.log(`Content OK: ${summary(result.bundle)}.`);
+if (command === 'build')
+  console.log(`Bundle written to ${relative(process.cwd(), outFile) || outFile}`);
