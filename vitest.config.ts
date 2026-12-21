@@ -9,6 +9,7 @@ const projects = [
   { name: 'content-build', dir: 'tools/content-build' },
   { name: 'sim-runner', dir: 'tools/sim-runner' },
   { name: 'map-gen', dir: 'tools/map-gen' },
+  { name: 'asset-pipeline', dir: 'tools/asset-pipeline' },
   { name: 'loadtest', dir: 'tools/loadtest' },
   { name: 'e2e', dir: 'tools/e2e' },
   { name: 'mail-sink', dir: 'tools/mail-sink' },

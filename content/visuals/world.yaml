@@ -1,0 +1,61 @@
+# World render mapping (M4.3, docs/milestones/M4.3.md §5.3, client only): terrain layers per map
+# ground type, water, and how map prop models are drawn from assets. Models without an entry keep
+# their procedural look. Presentation numbers only: tune freely.
+#
+# Client semantics (apps/client/src/render/world/prop-layer.ts, §8.3):
+# - terrain textures are rescaled to the brightness of the flat ground colours, so dark or light
+#   source textures keep the scene's tonal balance; `tile_m` = metres per repeat (also the water);
+# - water: `color` is multiplied into the (light) water texture, `flow_mps` scrolls it on presets
+#   with animated water;
+# - `decor` order matters: house = [door, window, chimney], stall = [barrel, crate];
+# - walls repeat `variants[0]` every ~`segment_length_m` (the Kenney piece is 1 x 1.31 x 1, so
+#   2.7 m keeps its proportions at the 3.5 m town wall height); stretched walls and fences are
+#   turned so their long side runs along the prop;
+# - the gate is an open archway built from `variants[0]` pieces: a 1.3 m tower on each side of the
+#   walkable opening and a lintel over it (the Kenney narrow gate piece is a closed door, so the
+#   wall piece is used).
+
+terrain:
+  tile_m: 6
+  layers:
+    grass: asset.tex_grass
+    forest: asset.tex_forest
+    dirt: asset.tex_dirt
+    cobble: asset.tex_cobble
+    water: asset.tex_riverbed
+    rock: asset.tex_rock
+    bridge: asset.tex_dirt
+    ford: asset.tex_pebbles
+  outer: asset.tex_meadow
+
+water:
+  texture: asset.tex_water
+  flow_mps: 0.12
+  color: '#c0e0ee'
+  opacity: 0.78
+
+props:
+  tree_oak: { variants: [asset.tree_oak_1, asset.tree_oak_2, asset.tree_oak_3], fit: height }
+  tree_pine: { variants: [asset.tree_pine_1, asset.tree_pine_2, asset.tree_pine_3], fit: height }
+  bush: { variants: [asset.bush_1, asset.bush_2], fit: footprint }
+  rock_small: { variants: [asset.rock_1, asset.rock_2, asset.rock_3], fit: footprint }
+  rock_large: { variants: [asset.rock_1, asset.rock_2, asset.rock_3], fit: footprint }
+  house:
+    textures:
+      wall: asset.tex_plaster
+      timber: asset.tex_wood_trim
+      roof: asset.tex_roof_tiles
+      base: asset.tex_stone_trim
+    decor: [asset.house_door, asset.house_window, asset.house_chimney]
+  bridge:
+    textures: { planks: asset.tex_wood_trim, base: asset.tex_stone_trim }
+  wall: { variants: [asset.castle_wall], fit: stretch, segment_length_m: 2.7, tint: '#c9b89a' }
+  gate: { variants: [asset.castle_wall], fit: stretch, tint: '#c9b89a' }
+  fence: { variants: [asset.fence], fit: stretch }
+  stall:
+    {
+      variants: [asset.stall, asset.stall_cart],
+      decor: [asset.barrel, asset.crate],
+      fit: footprint,
+    }
+  ruin_tower: { variants: [asset.ruin_tower], fit: footprint }

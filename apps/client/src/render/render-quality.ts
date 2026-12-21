@@ -17,9 +17,29 @@ export interface RenderQuality {
   fogFar: number;
   /** Camera far plane (m); must be ≥ fogFar. Runtime. */
   viewDistance: number;
+  // --- M4.3 (docs/milestones/M4.3.md §7.6); `low` keeps the look before M4.3 -------------------
+  /**
+   * Rigged GLB characters and creatures with animations; false = the procedural figures (tinted
+   * with the appearance colours). Runtime: figures are rebuilt.
+   */
+  models: boolean;
+  /** Terrain material: `flat` = vertex colours (before M4.3), `textured` = per ground type. Runtime. */
+  terrain: 'flat' | 'textured';
+  /** GLB vegetation, rocks and town models; false = procedural props. Runtime: props rebuilt. */
+  propModels: boolean;
+  /** Scrolling water texture (false = static surface). Runtime. */
+  waterAnimated: boolean;
+  /** Largest texture edge in pixels (downscaled on load). Applies to newly loaded textures. */
+  textureMaxPx: 256 | 512 | 1024;
+  /** At most this many figures animate every frame (nearest first); the rest at a reduced rate. */
+  maxAnimatedFigures: number;
+  /** Figures farther than this from the camera target animate at a reduced rate (m). */
+  animationLodDistanceM: number;
+  /** Share of instanced vegetation/rocks drawn (0–1, deterministic thinning). Runtime. */
+  vegetationDensity: number;
 }
 
-/** The renderer as it was before M4.4 (= preset `high`). */
+/** Preset `high` (before M4.4: the only renderer; M4.3 adds models and textures). */
 export const DEFAULT_RENDER_QUALITY: RenderQuality = {
   pixelRatioCap: 2,
   antialias: true,
@@ -28,4 +48,12 @@ export const DEFAULT_RENDER_QUALITY: RenderQuality = {
   fogNear: 55,
   fogFar: 150,
   viewDistance: 320,
+  models: true,
+  terrain: 'textured',
+  propModels: true,
+  waterAnimated: true,
+  textureMaxPx: 1024,
+  maxAnimatedFigures: 48,
+  animationLodDistanceM: 45,
+  vegetationDensity: 1,
 };

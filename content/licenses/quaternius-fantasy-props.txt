@@ -1,0 +1,10 @@
+Page URL: https://quaternius.itch.io/fantasy-props-megakit
+Retrieved (UTC): Mon Dec 21 07:41:52 UTC 2026
+Author: Quaternius
+License (page sidebar, "Asset license"): Creative Commons Zero v1.0 Universal
+License (page description): "Free to use in personal, educational and commercial projects." "(CC0 License)"
+Price model: Name your own price (Standard file free; Pro $9.99+ and Source $14.99+ not downloaded)
+Tier / file downloaded: Fantasy Props MegaKit[Standard].zip
+Downloaded (UTC): Mon Dec 21 07:43:35 UTC 2026
+File size (bytes): 150213360
+sha256: 8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e  Fantasy Props MegaKit[Standard].zip

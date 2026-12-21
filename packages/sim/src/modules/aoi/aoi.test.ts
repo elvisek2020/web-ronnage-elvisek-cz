@@ -6,7 +6,13 @@
 import type { Balance, CharacterClass } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { EntityId, Simulation, TickReport } from '../../core';
-import { createTestContent, createTestSimulation, createTestZone, eventLog } from '../../testing';
+import {
+  createTestContent,
+  createTestSimulation,
+  createTestZone,
+  eventLog,
+  TEST_CLASS_APPEARANCE,
+} from '../../testing';
 import { PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { Position, spatialModule } from '../spatial';
 import { AoiCell, AoiObserver, aoiModule, aoiStats, visibleTo } from './index';
@@ -22,7 +28,7 @@ const CLASS: CharacterClass = {
   id: 'class.test_scout',
   name_key: 'class.test_scout.name',
   description_key: 'class.test_scout.description',
-  appearance: { color: '#669933' },
+  appearance: { ...TEST_CLASS_APPEARANCE, color: '#669933' },
   attributes: { str: 10, dex: 10, con: 10, int: 10, wis: 10, will: 10 },
   base_hp: 100,
   base_mp: 10,

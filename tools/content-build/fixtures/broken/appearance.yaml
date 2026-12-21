@@ -1,0 +1,9 @@
+# M4.3: minimal valid catalog (the broken fixture's errors are elsewhere).
+slots:
+  - { id: body, kind: body, name_key: ui.appearance.slot.body }
+options:
+  body:
+    - { id: base, name_key: ui.appearance.slot.body, model: asset.test_body }
+outfits:
+  plain:
+    parts_by_body: { base: [asset.test_body] }

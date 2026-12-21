@@ -34,6 +34,8 @@ export interface BotConfig {
   password: string;
   characterName: string;
   classId: string;
+  /** M4.3: appearance of a newly created character (random valid choice from `/api/meta`). */
+  appearance?: Readonly<Record<string, string>>;
   baseUrl: string;
   wanderRadiusM: number;
   /** `--attack`: attack the nearest visible mob now and then (M3). */
@@ -131,6 +133,7 @@ export class Bot {
         accessToken,
         config.characterName,
         config.classId,
+        config.appearance,
       );
       if (this.stopping) return;
       const client = new Client(`${config.baseUrl}${COLYSEUS_PATH_PREFIX}`);

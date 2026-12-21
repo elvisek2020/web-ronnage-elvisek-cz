@@ -22,6 +22,7 @@ import {
   Vec2,
   ZoneId,
 } from './common';
+import { ClassAppearanceSchema } from './appearance';
 import { MapId } from './maps';
 
 /**
@@ -278,8 +279,11 @@ export const ClassSchema = z.strictObject({
   name_key: I18nKey,
   /** One-sentence description shown on the character creation screen. */
   description_key: I18nKey,
-  /** Placeholder visuals until real models exist: tint of the low-poly figure. */
-  appearance: z.strictObject({ color: HexColor }),
+  /**
+   * Visuals (M4.3): colour (nameplate, UI, procedural fallback), outfit, gear, attack clip and the
+   * default customisation (content/appearance.yaml slots).
+   */
+  appearance: ClassAppearanceSchema,
   attributes: BaseAttributesSchema,
   base_hp: PositiveInt,
   base_mp: NonNegativeInt,

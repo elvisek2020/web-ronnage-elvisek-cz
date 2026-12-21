@@ -1,6 +1,7 @@
 /**
  * Procedural low-poly creatures for mobs (M3): only boxes, cones, cylinders and spheres, tinted by
- * the content colour. Geometries are shared per model; every creature gets its own two materials
+ * the content colour (M4.3: washed towards the watercolour palette, `paletteColor`). They draw
+ * every mob without a GLB model and are the fallback of the GLB ones (M4.3 §7.5). Geometries are shared per model; every creature gets its own two materials
  * (body + darker trim) so it can flash and fade on its own. Placeholder art (no assets).
  *
  * A creature faces +Z (heading 0, like player figures) and stands on y = 0 at scale 1. Legs hang
@@ -291,14 +292,38 @@ const BUILDERS: Record<
   critter: { build: buildCritter, height: 0.5, radius: 0.32 },
 };
 
+/** Watercolour paper tone the M4.3 palette leans towards (matches the painted terrain). */
+const PALETTE_PAPER = new Color('#efe4cc');
+/** Share of the paper tone mixed into a creature colour, and the saturation kept. */
+const PALETTE_MIX = 0.14;
+const PALETTE_SATURATION = 0.85;
+/** Trim (legs, snout, ears): darker and slightly warmer than the body. */
+const TRIM_FACTOR = 0.58;
+const TRIM_WARMTH = new Color('#5a4632');
+const TRIM_WARMTH_MIX = 0.12;
+
+/**
+ * M4.3 restyle of the procedural creatures: the content colour, slightly desaturated and washed
+ * towards the paper tone of the watercolour terrain (`#rrggbb` in, Color out; pure).
+ */
+export function paletteColor(color: string): Color {
+  const base = new Color(color);
+  const hsl = { h: 0, s: 0, l: 0 };
+  base.getHSL(hsl);
+  base.setHSL(hsl.h, hsl.s * PALETTE_SATURATION, hsl.l);
+  return base.lerp(PALETTE_PAPER, PALETTE_MIX);
+}
+
+/** Trim colour belonging to a palette body colour. */
+export function paletteTrim(body: Color): Color {
+  return body.clone().multiplyScalar(TRIM_FACTOR).lerp(TRIM_WARMTH, TRIM_WARMTH_MIX);
+}
+
 /** Builds a creature of `model` tinted with `color` (`#rrggbb`) at scale 1. */
 export function buildCreature(model: CreatureModel, color: string): Creature {
-  const base = new Color(color);
+  const base = paletteColor(color);
   const main = new MeshLambertMaterial({ color: base, flatShading: true });
-  const trim = new MeshLambertMaterial({
-    color: base.clone().multiplyScalar(0.55),
-    flatShading: true,
-  });
+  const trim = new MeshLambertMaterial({ color: paletteTrim(base), flatShading: true });
   const body = new Group();
   const spec = BUILDERS[model];
   const legs = spec.build(body, main, trim);

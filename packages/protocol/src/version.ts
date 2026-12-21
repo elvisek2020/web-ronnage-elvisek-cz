@@ -24,7 +24,13 @@
  * additive (no C->S, join or state change; an older client shows the i18n key it is sent), so the
  * version stays 4 (ADR 0012).
  */
-export const PROTOCOL_VERSION = 4;
+/**
+ * v5 (M4.3, ADR 0015): player state gains `appearance` (encoded customisation, `encodeAppearance`);
+ * `POST /api/characters` accepts `appearance`, the character summary and `/api/meta` carry it.
+ * Join options and messages are unchanged. A v4 client gets 4001 and reloads (client and server
+ * deploy together; the reload also fetches the new models).
+ */
+export const PROTOCOL_VERSION = 5;
 
 /** Colyseus room name of the zone room (server `define`, client `joinOrCreate`). */
 export const ZONE_ROOM_NAME = 'zone';

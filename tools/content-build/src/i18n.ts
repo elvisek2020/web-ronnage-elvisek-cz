@@ -11,6 +11,7 @@ import {
   HTTP_ERRORS,
   MOVE_REJECT_REASONS,
 } from '@ronnage/protocol';
+import { LOOK_I18N_KEYS } from './look-i18n-keys';
 import { SHELL_I18N_KEYS } from './shell-i18n-keys';
 
 /**
@@ -135,6 +136,7 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
   ...new Set([
     ...CLIENT_I18N_KEYS,
     ...SHELL_I18N_KEYS,
+    ...LOOK_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

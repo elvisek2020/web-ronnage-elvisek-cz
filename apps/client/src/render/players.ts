@@ -1,56 +1,39 @@
 /**
- * Procedural low-poly player figures with CSS nameplates. One figure per `state.players` entry
- * (only players in the area of interest are in the state), tinted with the class colour from
- * `/api/meta`; the own character gets a ground ring. Other players are drawn from an
- * interpolation buffer (~120 ms in the past); the own character's pose comes from `SelfMotion`.
- * Walking figures bob (phase advances with the distance walked) and turn smoothly.
- * Placeholder art only (primitives, no assets).
+ * Player figures with CSS nameplates. One figure per `state.players` entry (only players in the
+ * area of interest are in the state); the own character gets a ground ring. Other players are
+ * drawn from an interpolation buffer (~120 ms in the past); the own character's pose comes from
+ * `SelfMotion`. Figures turn smoothly.
+ *
+ * M4.3: each figure is a `CharacterFigure` – the rigged GLB model assembled from the player's
+ * appearance (`PlayerSnapshot.appearance`, decoded and resolved against the render catalog), with
+ * idle/walk/run/attack or cast/hit/death clips; the procedural figure tinted with the appearance
+ * colours shows while the model loads, on load errors and on the `low` preset.
  */
-import {
-  Color,
-  ConeGeometry,
-  CylinderGeometry,
-  Group,
-  IcosahedronGeometry,
-  Mesh,
-  MeshBasicMaterial,
-  MeshLambertMaterial,
-  RingGeometry,
-  type Scene,
-  type Vector3,
-} from 'three';
+import { MeshBasicMaterial, Mesh, RingGeometry, Group, type Scene, type Vector3 } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Translate } from '../i18n/translator';
 import type { PlayerSnapshot } from '../net';
 import type { PickCandidate } from '../util/targeting';
-import { EntityFx } from './entity-fx';
+import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
+import { renderCatalog, type RenderCatalog } from './assets/catalog';
+import { resolveLook } from './figures/appearance-render';
+import { CharacterFigure } from './figures/character-figure';
 import { InterpolationBuffer, type Pose } from './interpolation';
 import { lerpAngle, smoothingFactor } from './smoothing';
-import { bobOffset, bobPhaseStep } from './walk-bob';
 
-const BODY_HEIGHT = 1.25;
-const HEAD_Y = BODY_HEIGHT + 0.3;
-const NAMEPLATE_Y = HEAD_Y + 0.55;
-const SKIN = 0xe2c29f;
-/** Picking volume of a player figure (m). */
+/** Gap between the head top and the nameplate (m). */
+const NAMEPLATE_GAP = 0.3;
+/** Picking radius of a player figure (m). */
 const PICK_RADIUS = 0.5;
-const PICK_HEIGHT = HEAD_Y + 0.3;
+/** Picking volume reaches this far above the head top (m). */
+const PICK_HEAD_MARGIN = 0.03;
 
 /** Height of ground decals (selection ring) above the sampled terrain height. */
 const GROUND_DECAL_Y = 0.12;
-/** How quickly the bob fades in/out when starting/stopping (1/s). */
-const BOB_FADE_RATE = 10;
 /** How quickly a figure turns towards its heading (1/s). */
 const TURN_RATE = 14;
 
-// Shared by every figure (never disposed: a handful of tiny buffers for the page lifetime).
-const geometries = {
-  body: new CylinderGeometry(0.3, 0.48, BODY_HEIGHT, 7),
-  shoulders: new CylinderGeometry(0.42, 0.34, 0.22, 7),
-  head: new IcosahedronGeometry(0.27, 0),
-  nose: new ConeGeometry(0.09, 0.32, 5),
-  ring: new RingGeometry(0.72, 0.92, 28),
-};
+const ringGeometry = new RingGeometry(0.72, 0.92, 28);
 const ringMaterial = new MeshBasicMaterial({
   color: 0xf4dc8a,
   transparent: true,
@@ -64,47 +47,62 @@ const ringMaterial = new MeshBasicMaterial({
 
 interface Figure {
   root: Group;
-  /** Everything that bobs (the ring and the nameplate stay steady). */
-  body: Group;
+  character: CharacterFigure;
   label: CSS2DObject;
   nameplate: HTMLElement;
   nameText: HTMLElement;
   levelText: HTMLElement;
   ring: Mesh;
-  fx: EntityFx;
-  /** Own copies of the class materials (hit flash must not light up every figure of the class). */
-  materials: MeshLambertMaterial[];
   buffer: InterpolationBuffer;
   last: PlayerSnapshot;
-  /** Displayed ground position and heading (before height and bob). */
+  /** Displayed ground position and heading (before height). */
   x: number;
   z: number;
   heading: number;
   y: number;
-  bobPhase: number;
-  bobAmount: number;
+  /** Animate the GLB mixer every frame (level of detail, set by the world view). */
+  fullRate: boolean;
 }
 
-function shadowed(mesh: Mesh): Mesh {
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
+export interface PlayerFiguresOptions {
+  /** Defaults to the shared registry / the baked catalog. */
+  readonly registry?: AssetRegistry;
+  readonly catalog?: RenderCatalog | null;
+  /** `RenderQuality.models` at creation. */
+  readonly models?: boolean;
+}
+
+/** One figure's level-of-detail candidate (distance to the camera target). */
+export interface LodCandidate {
+  readonly distanceSq: number;
+  /** Ground position of the figure (the world view tests it against the camera frustum). */
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** Off screen (set by the world view before the assignment): animate at the reduced rate. */
+  visible?: boolean;
+  setFullRate(full: boolean): void;
+  setCastShadow(cast: boolean): void;
 }
 
 export class PlayerFigures {
   private readonly figures = new Map<number, Figure>();
-  private readonly materials = new Map<
-    string,
-    { body: MeshLambertMaterial; trim: MeshLambertMaterial }
-  >();
   private selfId: number | null = null;
+  private readonly registry: AssetRegistry;
+  private readonly catalog: RenderCatalog | null;
+  private models: boolean;
 
   /** `colorOf` maps a class id to a `#rrggbb` colour; `t` formats the level on nameplates. */
   constructor(
     private readonly scene: Scene,
     private readonly colorOf: (classId: string) => string,
     private readonly t: Translate,
-  ) {}
+    options: PlayerFiguresOptions = {},
+  ) {
+    this.catalog = options.catalog === undefined ? renderCatalog() : options.catalog;
+    this.registry = options.registry ?? sharedAssetRegistry();
+    this.models = options.models ?? true;
+  }
 
   get count(): number {
     return this.figures.size;
@@ -119,7 +117,7 @@ export class PlayerFigures {
   upsert(player: PlayerSnapshot, nowMs: number): void {
     let figure = this.figures.get(player.id);
     if (!figure) figure = this.add(player);
-    const levelChanged = figure.last.level !== player.level;
+    const previous = figure.last;
     figure.last = { ...player };
     figure.buffer.push({
       tMs: nowMs,
@@ -129,19 +127,24 @@ export class PlayerFigures {
       moving: player.moving,
     });
     if (figure.nameText.textContent !== player.name) figure.nameText.textContent = player.name;
-    if (levelChanged) this.writeLevel(figure);
-    figure.fx.setDead(player.dead, nowMs);
+    if (previous.level !== player.level) this.writeLevel(figure);
+    if (previous.appearance !== player.appearance || previous.classId !== player.classId) {
+      figure.character.setLook(this.lookOf(player));
+    }
+    figure.character.setDead(player.dead, nowMs);
   }
 
-  lunge(id: number, nowMs: number): boolean {
+  /** The figure attacked (combat event `src`): attack/cast clip or the procedural lunge. */
+  attack(id: number, nowMs: number): boolean {
     const figure = this.figures.get(id);
-    figure?.fx.lunge(nowMs);
+    figure?.character.attack(nowMs);
     return figure !== undefined;
   }
 
-  flash(id: number, nowMs: number): boolean {
+  /** The figure was hit (combat event `dst`, not a miss): flash and hit clip. */
+  hit(id: number, nowMs: number): boolean {
     const figure = this.figures.get(id);
-    figure?.fx.flash(nowMs);
+    figure?.character.hit(nowMs);
     return figure !== undefined;
   }
 
@@ -149,15 +152,57 @@ export class PlayerFigures {
   position(id: number): { x: number; y: number; z: number; top: number; radius: number } | null {
     const f = this.figures.get(id);
     if (!f) return null;
-    return { x: f.x, y: f.y, z: f.z, top: PICK_HEIGHT, radius: 0.6 };
+    return { x: f.x, y: f.y, z: f.z, top: f.character.height + PICK_HEAD_MARGIN, radius: 0.6 };
   }
 
   /** Every figure except the own one (it cannot be selected by clicking). */
   *pickCandidates(): Iterable<PickCandidate> {
     for (const [id, f] of this.figures) {
       if (id === this.selfId) continue;
-      yield { id, x: f.x, y: f.y, z: f.z, radius: PICK_RADIUS, height: PICK_HEIGHT };
+      yield {
+        id,
+        x: f.x,
+        y: f.y,
+        z: f.z,
+        radius: PICK_RADIUS,
+        height: f.character.height + PICK_HEAD_MARGIN,
+      };
     }
+  }
+
+  /** Level-of-detail candidates relative to `(x, z)` (the camera target). */
+  *lodCandidates(x: number, z: number): Iterable<LodCandidate> {
+    for (const figure of this.figures.values()) {
+      if (!figure.character.animated) {
+        figure.fullRate = true;
+        continue;
+      }
+      const dx = figure.x - x;
+      const dz = figure.z - z;
+      yield {
+        distanceSq: dx * dx + dz * dz,
+        x: figure.x,
+        y: figure.y,
+        z: figure.z,
+        setFullRate: (full) => {
+          figure.fullRate = full;
+        },
+        setCastShadow: (cast) => {
+          figure.character.setCastShadow(cast);
+        },
+      };
+    }
+  }
+
+  /** Debug stats: figures, figures with a running mixer, GLB figures. */
+  stats(): { figures: number; animated: number; models: number } {
+    let animated = 0;
+    let models = 0;
+    for (const figure of this.figures.values()) {
+      if (figure.character.modelShown) models += 1;
+      if (figure.character.animated && figure.fullRate) animated += 1;
+    }
+    return { figures: this.figures.size, animated, models };
   }
 
   remove(id: number): void {
@@ -167,13 +212,20 @@ export class PlayerFigures {
     // does not propagate from the parent), so detach the label first.
     figure.label.removeFromParent();
     this.scene.remove(figure.root);
-    for (const material of figure.materials) material.dispose();
+    figure.character.dispose();
     this.figures.delete(id);
   }
 
   setSelf(id: number | null): void {
     this.selfId = id;
     for (const [figureId, figure] of this.figures) this.markSelf(figure, figureId === id);
+  }
+
+  /** `RenderQuality.models` changed: figures swap between GLB and procedural. */
+  setModels(enabled: boolean): void {
+    if (enabled === this.models) return;
+    this.models = enabled;
+    for (const figure of this.figures.values()) figure.character.setModels(enabled);
   }
 
   /** Writes the own figure's drawn position into `out`; false when it is not (yet) known. */
@@ -194,26 +246,29 @@ export class PlayerFigures {
     selfPose: Pose | null,
     heightAt: (x: number, z: number) => number,
   ): void {
-    const fade = smoothingFactor(dtS, BOB_FADE_RATE);
     const turn = smoothingFactor(dtS, TURN_RATE);
     for (const [id, figure] of this.figures) {
       const pose = id === this.selfId && selfPose ? selfPose : figure.buffer.sample(nowMs);
-      if (!pose) continue;
-      const dx = pose.x - figure.x;
-      const dz = pose.z - figure.z;
-      const walked = Math.sqrt(dx * dx + dz * dz);
-      figure.x = pose.x;
-      figure.z = pose.z;
-      // Large jumps (spawn, snap) do not count as walking.
-      if (walked < 2) figure.bobPhase = (figure.bobPhase + bobPhaseStep(walked)) % (Math.PI * 2);
-      figure.bobAmount += ((pose.moving ? 1 : 0) - figure.bobAmount) * fade;
-      figure.heading = lerpAngle(figure.heading, pose.heading, turn);
-
-      figure.y = heightAt(pose.x, pose.z);
-      figure.root.position.set(pose.x, figure.y, pose.z);
+      let walked = 0;
+      let moving = false;
+      if (pose) {
+        const dx = pose.x - figure.x;
+        const dz = pose.z - figure.z;
+        walked = Math.sqrt(dx * dx + dz * dz);
+        moving = pose.moving;
+        figure.x = pose.x;
+        figure.z = pose.z;
+        figure.heading = lerpAngle(figure.heading, pose.heading, turn);
+      }
+      figure.y = heightAt(figure.x, figure.z);
+      figure.root.position.set(figure.x, figure.y, figure.z);
       figure.root.rotation.y = figure.heading;
-      figure.body.position.y = bobOffset(figure.bobPhase, figure.bobAmount);
-      figure.fx.apply(nowMs);
+      figure.character.update(dtS, nowMs, {
+        walkedM: walked,
+        moving,
+        full: figure.fullRate || id === this.selfId,
+      });
+      figure.label.position.y = figure.character.height + NAMEPLATE_GAP;
     }
   }
 
@@ -222,29 +277,26 @@ export class PlayerFigures {
     this.selfId = null;
   }
 
+  private lookOf(player: PlayerSnapshot) {
+    return resolveLook(
+      this.catalog,
+      player.classId,
+      this.colorOf(player.classId),
+      player.appearance,
+    );
+  }
+
   private add(player: PlayerSnapshot): Figure {
-    const shared = this.materialsFor(player.classId);
-    const bodyMaterial = shared.body.clone();
-    const trim = shared.trim.clone();
-    const skinMaterial = new MeshLambertMaterial({ color: SKIN, flatShading: true });
-    const materials = [bodyMaterial, trim, skinMaterial];
     const root = new Group();
     root.name = `player:${player.id}`;
-    const body = new Group();
+    const character = new CharacterFigure(this.lookOf(player), {
+      registry: this.registry,
+      catalog: this.catalog,
+      models: this.models,
+      shadows: true,
+    });
 
-    const torso = shadowed(new Mesh(geometries.body, bodyMaterial));
-    torso.position.y = BODY_HEIGHT / 2;
-    const shoulders = shadowed(new Mesh(geometries.shoulders, trim));
-    shoulders.position.y = BODY_HEIGHT - 0.05;
-    const head = shadowed(new Mesh(geometries.head, skinMaterial));
-    head.position.y = HEAD_Y;
-    // Nose cone points along +Z: with rotation.y = heading it shows the facing (0 faces +Z).
-    const nose = shadowed(new Mesh(geometries.nose, trim));
-    nose.rotation.x = Math.PI / 2;
-    nose.position.set(0, HEAD_Y, 0.3);
-    body.add(torso, shoulders, head, nose);
-
-    const ring = new Mesh(geometries.ring, ringMaterial);
+    const ring = new Mesh(ringGeometry, ringMaterial);
     ring.rotation.x = -Math.PI / 2;
     ring.position.y = GROUND_DECAL_Y;
     ring.renderOrder = 1;
@@ -258,32 +310,29 @@ export class PlayerFigures {
     nameplate.className = 'nameplate nameplate--player';
     nameplate.append(nameText, levelText);
     const label = new CSS2DObject(nameplate);
-    label.position.y = NAMEPLATE_Y;
+    label.position.y = character.height + NAMEPLATE_GAP;
     label.center.set(0.5, 1);
 
-    root.add(body, ring, label);
+    root.add(character.root, ring, label);
     root.position.set(player.x, 0, player.z);
     root.rotation.y = player.heading;
     this.scene.add(root);
 
     const figure: Figure = {
       root,
-      body,
+      character,
       label,
       nameplate,
       nameText,
       levelText,
       ring,
-      fx: new EntityFx(body, materials, false),
-      materials,
       buffer: new InterpolationBuffer(),
       last: { ...player },
       x: player.x,
       z: player.z,
       heading: player.heading,
       y: 0,
-      bobPhase: 0,
-      bobAmount: 0,
+      fullRate: true,
     };
     this.writeLevel(figure);
     this.markSelf(figure, player.id === this.selfId);
@@ -300,21 +349,5 @@ export class PlayerFigures {
   private markSelf(figure: Figure, self: boolean): void {
     figure.ring.visible = self;
     figure.nameplate.classList.toggle('nameplate--self', self);
-  }
-
-  private materialsFor(classId: string) {
-    let entry = this.materials.get(classId);
-    if (!entry) {
-      const color = new Color(this.colorOf(classId));
-      entry = {
-        body: new MeshLambertMaterial({ color, flatShading: true }),
-        trim: new MeshLambertMaterial({
-          color: color.clone().multiplyScalar(0.6),
-          flatShading: true,
-        }),
-      };
-      this.materials.set(classId, entry);
-    }
-    return entry;
   }
 }

@@ -1,7 +1,14 @@
 id: class.rune_mage
 name_key: class.rune_mage.name
 description_key: class.rune_mage.description
-appearance: { color: '#3f6fb5' }
+# M4.3: peasant outfit tinted sky blue with a staff; the auto-attack (rune bolt) plays the cast clip.
+appearance:
+  color: '#3f6fb5'
+  outfit: peasant
+  weapon: asset.staff
+  attack_anim: cast
+  defaults:
+    { body: slender, skin: olive, hair: long, hair_color: black, beard: none, outfit_color: sky }
 attributes: { str: 11, dex: 16, con: 14, int: 26, wis: 20, will: 18 }
 base_hp: 80
 base_mp: 110

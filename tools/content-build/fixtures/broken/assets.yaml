@@ -1,0 +1,45 @@
+# M4.3: minimal valid manifest (the broken fixture's errors are elsewhere).
+budget: { total_bytes: 1000, first_entry_bytes: 1000 }
+packs:
+  test_pack:
+    title: Test pack
+    author: Nobody
+    url: https://example.com/test-pack
+    license: CC0-1.0
+    license_quote: CC0
+    downloaded: '2026-12-21'
+    evidence: licenses/test_pack.txt
+    archives:
+      - {
+          file: test_pack.zip,
+          sha256: '1111111111111111111111111111111111111111111111111111111111111111',
+        }
+files:
+  asset.test_body:
+    file: game/test/body.glb
+    kind: model
+    pack: test_pack
+    sources: [body.gltf]
+    sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+    bytes: 0
+    max_bytes: 100
+    group: lobby
+  asset.test_anim:
+    file: game/test/anim.glb
+    kind: animations
+    pack: test_pack
+    sources: [anim.glb]
+    sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+    bytes: 0
+    max_bytes: 100
+    group: lobby
+    clips: [Idle]
+  asset.test_texture:
+    file: game/test/ground.webp
+    kind: texture
+    pack: test_pack
+    sources: [ground.png]
+    sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+    bytes: 0
+    max_bytes: 100
+    group: world

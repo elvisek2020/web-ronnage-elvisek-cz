@@ -1,0 +1,348 @@
+import { type Material, Mesh, type MeshLambertMaterial, SkinnedMesh } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import type { AssetRegistry, LoadedModel } from '../assets/asset-registry';
+import { CHARACTER_MODEL_HEIGHT } from '../character-model';
+import { resolveLook } from './appearance-render';
+import { catalogFixture } from './catalog-fixture';
+import {
+  assembleCharacter,
+  CharacterFigure,
+  loadCharacterAssets,
+  proceduralColorsOf,
+  rebindToBody,
+} from './character-figure';
+import { adaptClip, clipForBody, HIP_BONE } from './clips';
+import { animationSet, gearModel, libraryClip, riggedModel } from './rig-fixture';
+
+const catalog = catalogFixture();
+
+/** Every model the fixture catalog's warden/mage looks need, synthetic. */
+function models(): Map<string, LoadedModel> {
+  const clips = ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Hit_Chest', 'Death01'].map((name) =>
+    libraryClip(name),
+  );
+  const entries: LoadedModel[] = [
+    riggedModel('asset.body_sturdy', [
+      ['Head_Mesh', 'skin'],
+      ['Eyes', 'eyes'],
+      ['Eyebrows', 'hair'],
+    ]),
+    riggedModel('asset.body_slender', [['Head_Mesh', 'skin']], 0.95),
+    // Parts have a slightly different rest skeleton (outfit file).
+    riggedModel(
+      'asset.outfit_ranger_sturdy',
+      [
+        ['Ranger_Body', 'outfit'],
+        ['Ranger_Arms', 'skin'],
+      ],
+      1.02,
+    ),
+    riggedModel('asset.outfit_ranger_slender', [['Ranger_Body', 'outfit']]),
+    riggedModel('asset.outfit_peasant_slender', [['Peasant_Body', 'outfit']]),
+    riggedModel('asset.hair_short_sturdy', [['Hair', 'hair']]),
+    riggedModel('asset.hair_long', [['Hair', 'hair']]),
+    riggedModel('asset.beard_full', [['Beard', 'hair']]),
+    gearModel('asset.weapon_cudgel'),
+    gearModel('asset.shield_round'),
+    gearModel('asset.staff'),
+    animationSet('asset.anim_ual1', clips),
+    animationSet('asset.anim_ual2', [libraryClip('Sword_Regular_A', 0.8)]),
+  ];
+  return new Map(entries.map((model) => [model.assetId, model]));
+}
+
+/** A registry over synthetic models; `fail` ids reject, `deferred` keeps loads pending. */
+function fakeRegistry(
+  options: { fail?: string[]; sync?: boolean } = {},
+): AssetRegistry & { resolveAll(): Promise<void>; calls: string[] } {
+  const all = models();
+  const loaded = new Map<string, LoadedModel>();
+  const waiting: (() => void)[] = [];
+  const calls: string[] = [];
+  if (options.sync) for (const [id, model] of all) loaded.set(id, model);
+  return {
+    calls,
+    model(assetId) {
+      calls.push(assetId);
+      return new Promise<LoadedModel>((resolve, reject) => {
+        waiting.push(() => {
+          const model = all.get(assetId);
+          if (!model || options.fail?.includes(assetId)) {
+            reject(new Error(`missing ${assetId}`));
+            return;
+          }
+          loaded.set(assetId, model);
+          resolve(model);
+        });
+      });
+    },
+    texture: () => Promise.reject(new Error('no textures')),
+    peekModel: (assetId) => loaded.get(assetId) ?? null,
+    prefetch: () => {},
+    dispose: () => {},
+    async resolveAll() {
+      while (waiting.length > 0) waiting.shift()?.();
+      for (let i = 0; i < 5; i += 1) await Promise.resolve();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    },
+  };
+}
+
+const wardenLook = (selection: Record<string, string> = {}) =>
+  resolveLook(catalog, 'class.warden', '#b5532f', selection);
+
+function meshes(root: { traverse(cb: (node: unknown) => void): void }): Mesh[] {
+  const list: Mesh[] = [];
+  root.traverse((node) => {
+    if (node instanceof Mesh) list.push(node as Mesh);
+  });
+  return list;
+}
+
+describe('adaptClip', () => {
+  it('keeps rotations of known joints and the rescaled hip translation only', () => {
+    const clip = libraryClip('Idle_Loop');
+    const names = new Set(['root', 'pelvis', 'spine_03', 'Head', 'hand_r', 'hand_l']);
+    const adapted = adaptClip(clip, names, 1.1);
+    const trackNames = adapted.tracks.map((track) => track.name);
+    expect(trackNames).toContain('pelvis.position');
+    expect(trackNames).not.toContain('spine_03.position');
+    expect(trackNames).not.toContain('Head.scale');
+    expect(trackNames).not.toContain('ik_foot_l.quaternion');
+    expect(trackNames.filter((name) => name.endsWith('.quaternion'))).toHaveLength(6);
+    const hip = adapted.tracks.find((track) => track.name === `${HIP_BONE}.position`);
+    expect(hip?.values[1]).toBeCloseTo(1.1);
+    expect(hip?.values[4]).toBeCloseTo(1.21);
+    // The source clip is untouched.
+    expect(clip.tracks.find((t) => t.name === 'pelvis.position')?.values[1]).toBe(1);
+    expect(adapted.duration).toBe(clip.duration);
+  });
+
+  it('caches per body and scales the hip by the body / mannequin ratio', () => {
+    const body = riggedModel('asset.body_sturdy', [['Head_Mesh', 'skin']], 1.08);
+    const set = animationSet('asset.anim_ual1', [libraryClip('Idle_Loop')]);
+    const clip = set.animations[0]!;
+    const a = clipForBody(body.scene, set.scene, clip);
+    expect(clipForBody(body.scene, set.scene, clip)).toBe(a);
+    const hip = a.tracks.find((track) => track.name === 'pelvis.position');
+    // body hip 1.08 / mannequin 0.9 = 1.2
+    expect(hip?.values[1]).toBeCloseTo(1.2);
+  });
+});
+
+describe('assembleCharacter', () => {
+  it('re-binds parts to the body skeleton, mounts gear and tints by role', async () => {
+    const registry = fakeRegistry();
+    const look = wardenLook({ skin: 'deep', outfit_color: 'sky', hair_color: 'black' });
+    const pending = loadCharacterAssets(look, registry, catalog);
+    await registry.resolveAll();
+    const assets = await pending;
+    const model = assembleCharacter(look, assets, catalog);
+
+    const all = meshes(model.object);
+    // Head, eyes, eyebrows + outfit body/arms + hair + beard + 2 gear = 9.
+    expect(model.meshCount).toBe(all.length);
+    expect(all.map((mesh) => mesh.name).sort()).toEqual(
+      [
+        'Beard',
+        'Eyebrows',
+        'Eyes',
+        'Gear',
+        'Gear',
+        'Hair',
+        'Head_Mesh',
+        'Ranger_Arms',
+        'Ranger_Body',
+      ].sort(),
+    );
+    const bodyBones = new Set<unknown>();
+    model.object.traverse((node) => {
+      if ((node as { isBone?: boolean }).isBone) bodyBones.add(node);
+    });
+    for (const mesh of all) {
+      if (!(mesh instanceof SkinnedMesh)) continue;
+      for (const bone of mesh.skeleton.bones) expect(bodyBones.has(bone)).toBe(true);
+      // Fixed culling sphere around the figure (feet at 0, centre 0.9 m up).
+      expect(mesh.frustumCulled).toBe(true);
+      expect(mesh.boundingSphere?.radius).toBeGreaterThan(2);
+    }
+
+    const handR = model.object.getObjectByName('hand_r');
+    const cudgel = handR?.children.find((child) => child.getObjectByName('Gear'));
+    expect(cudgel).toBeDefined();
+    expect(cudgel?.rotation.z).toBeCloseTo(Math.PI / 2);
+    expect(cudgel?.position.y).toBeCloseTo(0.05);
+
+    const colorOf = (name: string) =>
+      (
+        all.find((mesh) => mesh.name === name)?.material as MeshLambertMaterial
+      ).color.getHexString();
+    expect(colorOf('Head_Mesh')).toBe('5a3b2c');
+    expect(colorOf('Ranger_Arms')).toBe('5a3b2c');
+    expect(colorOf('Ranger_Body')).toBe('a6bdd6');
+    expect(colorOf('Hair')).toBe('2b2522');
+    expect(colorOf('Eyebrows')).toBe('2b2522');
+    expect(colorOf('Eyes')).toBe('ffffff');
+
+    model.setTints({ skin: '#ecc7ab', hair: '#7b4b2d', outfit: '#ffffff' });
+    expect(colorOf('Ranger_Body')).toBe('ffffff');
+    expect(colorOf('Head_Mesh')).toBe('ecc7ab');
+
+    // Clips: base loops, the melee attack (from the second set) adapted to the body.
+    expect(Object.keys(model.clips).sort()).toEqual(
+      ['attack', 'death', 'hit', 'idle', 'run', 'walk'].sort(),
+    );
+    expect(model.clips.attack?.name).toBe('Sword_Regular_A');
+    expect(model.clips.idle?.tracks.some((t) => t.name === 'spine_03.position')).toBe(false);
+  });
+
+  it('gives every clone its own materials and disposes only them', async () => {
+    const registry = fakeRegistry();
+    const look = wardenLook();
+    const pending = loadCharacterAssets(look, registry, catalog);
+    await registry.resolveAll();
+    const assets = await pending;
+    const a = assembleCharacter(look, assets, catalog);
+    const b = assembleCharacter(look, assets, catalog);
+    const materialsA = new Set<Material>(meshes(a.object).map((m) => m.material as Material));
+    for (const mesh of meshes(b.object))
+      expect(materialsA.has(mesh.material as Material)).toBe(false);
+    const disposed = vi.fn();
+    for (const material of materialsA) material.addEventListener('dispose', disposed);
+    const template = meshes(assets.body.scene)[0]!;
+    template.geometry.addEventListener('dispose', disposed);
+    a.dispose();
+    a.dispose();
+    expect(disposed).toHaveBeenCalledTimes(materialsA.size);
+  });
+
+  it('leaves out a part whose joints the body lacks', () => {
+    const body = riggedModel('asset.body_sturdy', [['Head_Mesh', 'skin']]);
+    const stranger = riggedModel('asset.hair_long', [['Hair', 'hair']]);
+    const hair = meshes(stranger.scene)[0] as SkinnedMesh;
+    hair.skeleton.bones[3]!.name = 'tail_01';
+    const bones = new Map<string, never>();
+    body.scene.traverse((node) => {
+      if ((node as { isBone?: boolean }).isBone) bones.set(node.name, node as never);
+    });
+    expect(rebindToBody(hair, bones)).toBe(false);
+  });
+});
+
+describe('loadCharacterAssets', () => {
+  it('rejects when the body or the outfit fails, tolerates optional parts and gear', async () => {
+    const failing = fakeRegistry({ fail: ['asset.outfit_ranger_sturdy'] });
+    const rejected = expect(loadCharacterAssets(wardenLook(), failing, catalog)).rejects.toThrow();
+    await failing.resolveAll();
+    await rejected;
+
+    const optional = fakeRegistry({ fail: ['asset.beard_full', 'asset.shield_round'] });
+    const ok = loadCharacterAssets(wardenLook(), optional, catalog);
+    await optional.resolveAll();
+    const assets = await ok;
+    expect(assets.parts.map((p) => p.assetId)).not.toContain('asset.beard_full');
+    expect(assets.gear.map((g) => g.piece.assetId)).toEqual(['asset.weapon_cudgel']);
+  });
+
+  it('loads only the animation sets the look needs', async () => {
+    const registry = fakeRegistry();
+    const mage = resolveLook(catalog, 'class.rune_mage', '#3f6fb5', {});
+    const pending = loadCharacterAssets(mage, registry, catalog);
+    await registry.resolveAll();
+    await pending.catch(() => {});
+    expect(registry.calls).toContain('asset.anim_ual1');
+    expect(registry.calls).not.toContain('asset.anim_ual2');
+  });
+});
+
+describe('CharacterFigure', () => {
+  it('shows the tinted procedural figure first and swaps in the model in place', async () => {
+    const registry = fakeRegistry();
+    const onModelChange = vi.fn();
+    const figure = new CharacterFigure(wardenLook(), {
+      registry,
+      catalog,
+      models: true,
+      onModelChange,
+    });
+    expect(figure.modelShown).toBe(false);
+    expect(figure.height).toBeCloseTo(CHARACTER_MODEL_HEIGHT);
+    expect(figure.root.children).toHaveLength(1);
+    await registry.resolveAll();
+    expect(figure.modelShown).toBe(true);
+    expect(onModelChange).toHaveBeenCalledTimes(1);
+    expect(figure.height).toBe(1.8);
+    const [procedural, model] = figure.root.children;
+    expect(procedural?.visible).toBe(false);
+    expect(model?.name).toBe('character-model:glb');
+    // Frames run without errors (mixer on the synthetic rig).
+    figure.attack(100);
+    figure.hit(150);
+    figure.update(0.016, 160, { walkedM: 0.05, moving: true, full: true });
+    figure.update(0.016, 176, { walkedM: 0.05, moving: true, full: false });
+    figure.dispose();
+    expect(figure.root.parent).toBeNull();
+  });
+
+  it('re-tints in place when only colours change and reloads for new parts', async () => {
+    const registry = fakeRegistry();
+    const figure = new CharacterFigure(wardenLook(), { registry, catalog, models: true });
+    await registry.resolveAll();
+    const model = figure.root.children[1];
+    figure.setLook(wardenLook({ outfit_color: 'sky' }));
+    expect(figure.root.children[1]).toBe(model);
+    figure.setLook(wardenLook({ hair: 'long' }));
+    // The old model stays until the new one is ready (no flicker).
+    expect(figure.root.children[1]).toBe(model);
+    await registry.resolveAll();
+    expect(figure.root.children[1]).not.toBe(model);
+    expect(figure.modelShown).toBe(true);
+  });
+
+  it('keeps the procedural figure on load errors and without models', async () => {
+    const failing = fakeRegistry({ fail: ['asset.body_sturdy'] });
+    const figure = new CharacterFigure(wardenLook(), {
+      registry: failing,
+      catalog,
+      models: true,
+    });
+    await failing.resolveAll();
+    expect(figure.modelShown).toBe(false);
+
+    const registry = fakeRegistry({ sync: true });
+    const low = new CharacterFigure(wardenLook(), { registry, catalog, models: false });
+    expect(low.modelShown).toBe(false);
+    expect(registry.calls).toEqual([]);
+    // Switching models on with everything cached swaps synchronously.
+    low.setModels(true);
+    expect(low.modelShown).toBe(true);
+    low.setModels(false);
+    expect(low.modelShown).toBe(false);
+    expect(low.root.children[0]?.visible).toBe(true);
+  });
+
+  it('keeps the procedural figure without a catalog', () => {
+    const registry = fakeRegistry();
+    const figure = new CharacterFigure(resolveLook(null, 'class.warden', '#b5532f', ''), {
+      registry,
+      catalog: null,
+      models: true,
+    });
+    expect(figure.modelShown).toBe(false);
+    expect(registry.calls).toEqual([]);
+    figure.update(0.016, 0, { walkedM: 0.1, moving: true, full: true });
+    figure.update(0.016, 16, { walkedM: 0, moving: false, full: true, idleTimeS: 1 });
+  });
+});
+
+describe('proceduralColorsOf', () => {
+  it('uses the outfit tint, skin and hair colour (no cap without hair)', () => {
+    expect(proceduralColorsOf(wardenLook({ hair: 'none', skin: 'deep' }))).toEqual({
+      classColor: '#b5532f',
+      outfitTint: '#ffffff',
+      skin: '#5a3b2c',
+      hair: null,
+    });
+    expect(proceduralColorsOf(wardenLook()).hair).toBe('#7b4b2d');
+  });
+});

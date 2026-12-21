@@ -21,6 +21,7 @@ function character(id: number, name: string, classId = 'class.warrior'): Charact
     classId,
     level: id,
     zoneId: 'zone.start',
+    appearance: {},
   };
 }
 
@@ -30,8 +31,20 @@ const CHARACTERS = [
   character(3, 'Ota'),
 ];
 const CLASSES: PlayableClass[] = [
-  { id: 'class.warrior', nameKey: 'class.warrior.name', descriptionKey: 'x', color: '#aa3322' },
-  { id: 'class.mage', nameKey: 'class.mage.name', descriptionKey: 'y', color: 'bad' },
+  {
+    id: 'class.warrior',
+    nameKey: 'class.warrior.name',
+    descriptionKey: 'x',
+    color: '#aa3322',
+    appearanceDefaults: {},
+  },
+  {
+    id: 'class.mage',
+    nameKey: 'class.mage.name',
+    descriptionKey: 'y',
+    color: 'bad',
+    appearanceDefaults: {},
+  },
 ];
 
 describe('lobbyView', () => {
@@ -108,6 +121,16 @@ describe('preview subject and caption', () => {
     });
     expect(previewSubjectOf('class.mage', CLASSES).color).toBe(FALLBACK_CLASS_COLOR);
     expect(previewSubjectOf('class.unknown', CLASSES).color).toBe(FALLBACK_CLASS_COLOR);
+  });
+
+  it('passes a non-empty appearance to the preview (M4.3)', () => {
+    const look = { body: 'sturdy', skin: 'fair' };
+    const subject = previewSubjectOf('class.warrior', CLASSES, look);
+    expect(subject).toEqual({ classId: 'class.warrior', color: '#aa3322', appearance: look });
+    expect(subject.appearance).not.toBe(look);
+    // Empty (old server) or missing: class defaults, no field.
+    expect(previewSubjectOf('class.warrior', CLASSES, {})).not.toHaveProperty('appearance');
+    expect(previewSubjectOf('class.warrior', CLASSES, null)).not.toHaveProperty('appearance');
   });
 
   it('describes a character and a new character', () => {

@@ -1,0 +1,19 @@
+# M4.3: minimal valid render mapping (the broken fixture's errors are elsewhere).
+animations:
+  idle: { asset: asset.test_anim, clip: Idle }
+  walk: { asset: asset.test_anim, clip: Idle }
+  run: { asset: asset.test_anim, clip: Idle }
+  attack_melee: { asset: asset.test_anim, clip: Idle }
+  attack_cast: { asset: asset.test_anim, clip: Idle }
+  hit: { asset: asset.test_anim, clip: Idle }
+  death: { asset: asset.test_anim, clip: Idle }
+gear: {}
+creatures: { wolf: {}, boar: {}, spider: {}, beetle: {}, critter: {} }
+rules:
+  {
+    run_speed_mps: 3,
+    idle_speed_mps: 0.2,
+    crossfade_s: 0.2,
+    attack_max_speedup: 2,
+    character_height_m: 1.8,
+  }

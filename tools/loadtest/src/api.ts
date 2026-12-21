@@ -186,8 +186,16 @@ export class BotApi {
     BotApi.fail('verify', result);
   }
 
-  /** The account's first character, created with `name` / `classId` when there is none. */
-  async character(accessToken: string, name: string, classId: string): Promise<CharacterSummary> {
+  /**
+   * The account's first character, created with `name` / `classId` (and M4.3 `appearance`, when
+   * given) when there is none.
+   */
+  async character(
+    accessToken: string,
+    name: string,
+    classId: string,
+    appearance?: Readonly<Record<string, string>>,
+  ): Promise<CharacterSummary> {
     const list = BotApi.parse(
       'characters',
       await this.request('GET', API_ROUTES.characters, undefined, accessToken),
@@ -200,7 +208,11 @@ export class BotApi {
       const created = await this.request(
         'POST',
         API_ROUTES.characters,
-        { name: nameVariant(name, attempt), classId },
+        {
+          name: nameVariant(name, attempt),
+          classId,
+          ...(appearance === undefined ? {} : { appearance }),
+        },
         accessToken,
       );
       if (created.status === 409 && BotApi.code(created) === 'character_name_taken') continue;

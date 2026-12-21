@@ -21,13 +21,13 @@ import {
   type GameModule,
   type MoveToPayload,
 } from '@ronnage/sim';
-import { createTestContent } from '@ronnage/sim/testing';
+import { createTestContent, TEST_CLASS_APPEARANCE } from '@ronnage/sim/testing';
 
 export const TEST_CLASS: CharacterClass = {
   id: 'class.test_walker',
   name_key: 'class.test_walker.name',
   description_key: 'class.test_walker.description',
-  appearance: { color: '#336699' },
+  appearance: { ...TEST_CLASS_APPEARANCE, color: '#336699' },
   attributes: { str: 10, dex: 10, con: 10, int: 10, wis: 10, will: 10 },
   base_hp: 100,
   base_mp: 10,

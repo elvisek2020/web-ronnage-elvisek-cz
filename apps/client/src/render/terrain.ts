@@ -6,7 +6,13 @@
  * Heights are decoration only: the server's walkability grid decides where one
  * can walk and clicks are projected onto the plane y = 0 (M2 §7.1).
  */
-import { decodeGroundRuns, type GroundType, type ZoneScene } from '@ronnage/content-schema';
+import {
+  GROUND_TYPES,
+  decodeGroundRuns,
+  type GroundType,
+  type WorldVisuals,
+  type ZoneScene,
+} from '@ronnage/content-schema';
 import {
   BufferGeometry,
   Color,
@@ -19,8 +25,16 @@ import {
   MeshLambertMaterial,
   PlaneGeometry,
   Quaternion,
+  RepeatWrapping,
   Vector3,
+  type Texture,
 } from 'three';
+import type { AssetRegistry } from './assets/asset-registry';
+import {
+  addSplatAttributes,
+  createTerrainMaterial,
+  planTerrainShader,
+} from './world/terrain-material';
 
 /** Base colour per ground type (water = the visible bed under the translucent surface). */
 export const GROUND_COLORS: Readonly<Record<GroundType, number>> = {
@@ -144,7 +158,22 @@ export function vertexColor(
   const part = new Color();
   for (const type of types) out.add(part.setHex(GROUND_COLORS[type]));
   if (types.length > 0) out.multiplyScalar(1 / types.length);
-  return out.multiplyScalar(1 + (hash01(ix, iz, COLOR_SALT) * 2 - 1) * COLOR_JITTER);
+  return out.multiplyScalar(vertexShade(ix, iz));
+}
+
+/** Brightness jitter of vertex (ix, iz) alone (the factor `vertexColor` applies). */
+export function vertexShade(ix: number, iz: number): number {
+  return 1 + (hash01(ix, iz, COLOR_SALT) * 2 - 1) * COLOR_JITTER;
+}
+
+/** `vertexShade` of every grid vertex, row-major from the NW corner (textured terrain). */
+export function terrainShades(field: GroundField): Float32Array {
+  const stride = field.cols + 1;
+  const shades = new Float32Array(stride * (field.rows + 1));
+  for (let iz = 0; iz <= field.rows; iz++) {
+    for (let ix = 0; ix <= field.cols; ix++) shades[iz * stride + ix] = vertexShade(ix, iz);
+  }
+  return shades;
 }
 
 /** Vertex heights of the whole grid, `(cols + 1) * (rows + 1)` values, row-major from the NW corner. */
@@ -310,6 +339,7 @@ function surfaceGeometry(field: GroundField, mask: Uint8Array, y: number): Buffe
   if (runs.length === 0) return null;
   const size = field.cellSize;
   const positions = new Float32Array(runs.length * 18);
+  const uvs = new Float32Array(runs.length * 12);
   runs.forEach(([row, start, end], i) => {
     const x0 = start * size;
     const x1 = end * size;
@@ -317,9 +347,12 @@ function surfaceGeometry(field: GroundField, mask: Uint8Array, y: number): Buffe
     const z1 = (row + 1) * size;
     // Two counter-clockwise triangles seen from above (normal +Y).
     positions.set([x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0], i * 18);
+    // World-space UVs in metres (the textured water scales them by `texture.repeat`).
+    uvs.set([x0, z0, x0, z1, x1, z1, x0, z0, x1, z1, x1, z0], i * 12);
   });
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
   geometry.computeVertexNormals();
   geometry.computeBoundingSphere();
   return geometry;
@@ -343,27 +376,58 @@ const stoneMaterial = new MeshLambertMaterial({ color: 0x9a968c, flatShading: tr
 /** Flattened stepping stone of radius 1 (scaled per instance), its base at y = 0. */
 const stoneGeometry = new DodecahedronGeometry(1, 0).scale(1, 0.32, 1).translate(0, 0.2, 0);
 
+/** Shipped assets for the textured look (null/absent = always the flat look). */
+export interface TerrainAssets {
+  readonly registry: AssetRegistry;
+  readonly visuals: WorldVisuals;
+}
+
+/** The subset of `RenderQuality` the terrain follows. */
+export interface TerrainQuality {
+  readonly terrain: 'flat' | 'textured';
+  readonly waterAnimated: boolean;
+}
+
+/** Ford surface over the textured water: paler and more see-through than the stream. */
+const FORD_TEXTURED_COLOR = 0xd2eef5;
+const FORD_TEXTURED_OPACITY = 0.42;
+
 export interface Terrain {
   readonly group: Group;
   /** Surface height (terrain or water surface) at a world point, for placing figures and markers. */
   readonly heightAt: (x: number, z: number) => number;
+  /**
+   * M4.3: `textured` swaps in the splatted ground and the textured water once their textures
+   * are loaded (the flat look stays until then and when a load fails); `waterAnimated` scrolls
+   * the water texture.
+   */
+  setQuality(quality: TerrainQuality): void;
   dispose(): void;
 }
 
+/** Water scroll offset (texture repeats) at `nowMs` for a flow of `flowMps` and `tileM` per repeat. */
+export function waterScroll(nowMs: number, flowMps: number, tileM: number): number {
+  if (!(tileM > 0) || !Number.isFinite(nowMs)) return 0;
+  const repeats = (nowMs / 1000) * (flowMps / tileM);
+  return repeats - Math.floor(repeats);
+}
+
 /** Builds the terrain mesh and water surface of a zone scene. */
-export function buildTerrain(scene: ZoneScene): Terrain {
+export function buildTerrain(scene: ZoneScene, assets: TerrainAssets | null = null): Terrain {
   const field = decodeGround(scene);
   const heights = terrainHeights(field);
   const group = new Group();
   group.name = `terrain:${scene.id}`;
 
   const ground = new Mesh(terrainGeometry(field, heights), terrainMaterial);
+  ground.name = 'terrain:ground';
   ground.receiveShadow = true;
   group.add(ground);
 
   const water = waterGeometry(field);
   const waterMesh = water ? new Mesh(water, waterMaterial) : null;
   if (waterMesh) {
+    waterMesh.name = 'terrain:water';
     waterMesh.renderOrder = 1;
     group.add(waterMesh);
   }
@@ -378,14 +442,112 @@ export function buildTerrain(scene: ZoneScene): Terrain {
   const stones = buildStones(fordStones(field), (x, z) => surfaceHeightAt(field, heights, x, z));
   if (stones) group.add(stones);
 
+  // --- M4.3 textured look ----------------------------------------------------------------------
+  let textured = false;
+  let animated = false;
+  let disposed = false;
+  let loading = false;
+  let groundTextured: MeshLambertMaterial | null = null;
+  let waterTextured: {
+    water: MeshLambertMaterial;
+    ford: MeshLambertMaterial;
+    map: Texture;
+  } | null = null;
+
+  const applyMaterials = () => {
+    ground.material = textured && groundTextured ? groundTextured : terrainMaterial;
+    const useWater = textured && waterTextured !== null;
+    if (waterMesh) waterMesh.material = useWater ? waterTextured!.water : waterMaterial;
+    if (fordMesh) fordMesh.material = useWater ? waterTextured!.ford : fordMaterial;
+  };
+
+  const loadTextures = (source: TerrainAssets) => {
+    if (loading) return;
+    loading = true;
+    const { terrain, water: waterVisual } = source.visuals;
+    const layerLoads = GROUND_TYPES.map((type) => {
+      const id = terrain.layers[type];
+      if (!id) return Promise.resolve([type, null] as const);
+      return source.registry.texture(id).then(
+        (texture) => [type, texture] as const,
+        () => [type, null] as const,
+      );
+    });
+    void Promise.all(layerLoads).then((results) => {
+      if (disposed || !results.some(([, texture]) => texture !== null)) return;
+      addSplatAttributes(ground.geometry, field, terrainShades(field));
+      const textures = Object.fromEntries(results) as Partial<Record<GroundType, Texture | null>>;
+      groundTextured = createTerrainMaterial(
+        planTerrainShader(textures, GROUND_COLORS),
+        terrain.tile_m,
+      );
+      applyMaterials();
+    });
+    if (!waterMesh && !fordMesh) return;
+    source.registry.texture(waterVisual.texture).then(
+      (shared) => {
+        if (disposed) return;
+        // Own copy: the scroll offset must not leak into other users of the shared texture.
+        const map = shared.clone();
+        map.wrapS = RepeatWrapping;
+        map.wrapT = RepeatWrapping;
+        map.repeat.set(1 / terrain.tile_m, 1 / terrain.tile_m);
+        map.needsUpdate = true;
+        waterTextured = {
+          map,
+          water: new MeshLambertMaterial({
+            map,
+            color: waterVisual.color,
+            transparent: true,
+            opacity: waterVisual.opacity,
+            depthWrite: false,
+          }),
+          ford: new MeshLambertMaterial({
+            map,
+            color: FORD_TEXTURED_COLOR,
+            transparent: true,
+            opacity: FORD_TEXTURED_OPACITY,
+            depthWrite: false,
+          }),
+        };
+        applyMaterials();
+      },
+      () => {},
+    );
+  };
+
+  if (waterMesh && assets) {
+    const { flow_mps: flow } = assets.visuals.water;
+    const tile = assets.visuals.terrain.tile_m;
+    // Runs only while the water is drawn; the stream flows along z (north → south).
+    waterMesh.onBeforeRender = () => {
+      if (!animated || !waterTextured || !textured) return;
+      waterTextured.map.offset.y = -waterScroll(performance.now(), flow, tile);
+    };
+  }
+
   return {
     group,
     heightAt: (x, z) => surfaceHeightAt(field, heights, x, z),
+    setQuality(quality) {
+      textured = quality.terrain === 'textured' && assets !== null;
+      animated = quality.waterAnimated;
+      if (textured && assets) loadTextures(assets);
+      if (!animated && waterTextured) waterTextured.map.offset.y = 0;
+      applyMaterials();
+    },
     dispose() {
+      disposed = true;
       ground.geometry.dispose();
       waterMesh?.geometry.dispose();
       fordMesh?.geometry.dispose();
       stones?.dispose();
+      groundTextured?.dispose();
+      if (waterTextured) {
+        waterTextured.water.dispose();
+        waterTextured.ford.dispose();
+        waterTextured.map.dispose();
+      }
       group.removeFromParent();
     },
   };

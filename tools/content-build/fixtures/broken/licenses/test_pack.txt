@@ -1,0 +1,2 @@
+Test evidence for the broken fixture (not a real pack).
+sha256: 1111111111111111111111111111111111111111111111111111111111111111  test_pack.zip

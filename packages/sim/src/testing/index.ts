@@ -64,6 +64,60 @@ export const TEST_STAT_RULES: Balance['stats'] = {
 };
 
 /**
+ * M4.3 parts (the sim never reads them): the smallest schema-valid customisation catalog, licence
+ * manifest and render mapping. Asset ids need not exist here (content-build checks references).
+ */
+export const TEST_APPEARANCE_CATALOG: ContentBundle['appearance'] = {
+  slots: [{ id: 'body', kind: 'body', name_key: 'ui.appearance.slot.body' }],
+  options: {
+    body: [
+      { id: 'base', name_key: 'appearance.body.base', model: 'asset.test_body', deprecated: false },
+    ],
+  },
+  outfits: { test: { parts_by_body: { base: ['asset.test_outfit'] } } },
+};
+export const TEST_ASSET_MANIFEST: ContentBundle['assets'] = {
+  budget: { total_bytes: 1, first_entry_bytes: 1 },
+  packs: {},
+  files: {},
+};
+const TEST_CLIP = { asset: 'asset.test_anim', clip: 'Idle' } as const;
+export const TEST_VISUALS: ContentBundle['visuals'] = {
+  characters: {
+    animations: {
+      idle: TEST_CLIP,
+      walk: TEST_CLIP,
+      run: TEST_CLIP,
+      attack_melee: TEST_CLIP,
+      attack_cast: TEST_CLIP,
+      hit: TEST_CLIP,
+      death: TEST_CLIP,
+    },
+    gear: {},
+    creatures: {},
+    rules: {
+      run_speed_mps: 3,
+      idle_speed_mps: 0.2,
+      crossfade_s: 0.2,
+      attack_max_speedup: 2,
+      character_height_m: 1.8,
+    },
+  },
+  world: {
+    terrain: { tile_m: 4, layers: {}, outer: 'asset.test_texture' },
+    water: { texture: 'asset.test_texture', flow_mps: 0, color: '#336699', opacity: 0.8 },
+    props: {},
+  },
+};
+/** Class visuals of test classes (M4.3 shape). */
+export const TEST_CLASS_APPEARANCE: CharacterClass['appearance'] = {
+  color: '#808080',
+  outfit: 'test',
+  attack_anim: 'melee',
+  defaults: { body: 'base' },
+};
+
+/**
  * Smallest valid content bundle; scenario tests override only the sections they need.
  * Must track ContentBundleSchema (testing/fixtures.test.ts parses it to catch drift).
  */
@@ -118,6 +172,9 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
       progression: TEST_PROGRESSION_RULES,
       stats: TEST_STAT_RULES,
     },
+    appearance: TEST_APPEARANCE_CATALOG,
+    assets: TEST_ASSET_MANIFEST,
+    visuals: TEST_VISUALS,
     i18n: { cs: {} },
     ...overrides,
   };
@@ -248,7 +305,7 @@ export function createTestClass(options: {
     id: options.id,
     name_key: `${options.id}.name`,
     description_key: `${options.id}.description`,
-    appearance: { color: '#808080' },
+    appearance: TEST_CLASS_APPEARANCE,
     attributes: { str: 10, dex: 10, con: 10, int: 10, wis: 10, will: 10, ...options.attributes },
     base_hp: options.baseHp ?? 100,
     base_mp: options.baseMp ?? 50,

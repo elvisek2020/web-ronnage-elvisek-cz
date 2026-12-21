@@ -12,6 +12,7 @@ import {
   createTestZone,
   eventLog,
   runTicks,
+  TEST_CLASS_APPEARANCE,
 } from '../../testing';
 import { InZone, Position, spatialModule } from '../spatial';
 import {
@@ -37,7 +38,7 @@ const CLASS: CharacterClass = {
   id: 'class.test_fighter',
   name_key: 'class.test_fighter.name',
   description_key: 'class.test_fighter.description',
-  appearance: { color: '#336699' },
+  appearance: { ...TEST_CLASS_APPEARANCE, color: '#336699' },
   attributes: { str: 10, dex: 10, con: 10, int: 10, wis: 10, will: 10 },
   base_hp: 100,
   base_mp: 10,

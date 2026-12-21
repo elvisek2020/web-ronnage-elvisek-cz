@@ -1,0 +1,7 @@
+Page URL: https://opengameart.org/content/rpg-sound-pack
+Retrieved (UTC): 2026-12-21 07:54:08
+Author: artisticdude
+License(s) on page: CC0
+Downloaded (UTC): 2026-12-21 07:54:32
+File: rpg_sound_pack.zip  bytes: 12465564  source: https://opengameart.org/sites/default/files/rpg_sound_pack.zip
+sha256: f80754a9c04854e30c9da89d0186540ad097309d98b41387b6e83029e2601421  rpg_sound_pack.zip

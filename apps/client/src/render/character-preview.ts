@@ -1,7 +1,9 @@
 /**
  * Live 3D preview of a character in the lobby (M4.4 §3.4): its own small WebGLRenderer and
  * transparent canvas inside `container`, a lit pedestal with a soft glow, the character model
- * slowly turning (or dragged by the player). The loop runs only while the canvas is attached, on
+ * slowly turning (or dragged by the player). M4.3: the model is the same `CharacterFigure` as in
+ * the world (procedural first, the rigged GLB swapped in when loaded) with the subject's
+ * appearance, playing its idle clip; changing the appearance re-tints or swaps parts in place. The loop runs only while the canvas is attached, on
  * screen and the tab is visible; with prefers-reduced-motion there is no auto-rotation or bob and
  * frames are drawn on demand only. `dispose()` frees the renderer, its WebGL context, the
  * observers and listeners (the lobby calls it when the screen is left).
@@ -25,11 +27,11 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
-import {
-  buildCharacterModel,
-  CHARACTER_MODEL_HEIGHT,
-  type CharacterModel,
-} from './character-model';
+import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
+import { renderCatalog, type RenderCatalog } from './assets/catalog';
+import { CHARACTER_MODEL_HEIGHT } from './character-model';
+import { resolveLook } from './figures/appearance-render';
+import { CharacterFigure } from './figures/character-figure';
 
 export interface CharacterPreviewOptions {
   /** Element the canvas is appended to (sized by CSS; the preview follows its size). */
@@ -38,13 +40,26 @@ export interface CharacterPreviewOptions {
   label: string;
   /** Pixel ratio cap from the graphics quality (`RenderQuality.pixelRatioCap`). */
   pixelRatioCap?: number;
+  /**
+   * M4.3: show the rigged GLB model (`RenderQuality.models`); false = the procedural figure only
+   * (the `low` preset loads no models). Default true.
+   */
+  models?: boolean;
+  /** Tests / special cases: defaults to the shared registry and the baked catalog. */
+  registry?: AssetRegistry;
+  catalog?: RenderCatalog | null;
 }
 
 export interface CharacterPreviewSubject {
   /** Class colour `#rrggbb` (from `/api/meta` classes). */
   color: string;
-  /** Class id (M4.3 picks the model by class; M4.4 only tints). */
+  /** Class id (outfit, gear and attack clip come from the class visuals). */
   classId: string;
+  /**
+   * M4.3: resolved appearance (`slot -> option`, `resolveAppearance`); absent = class defaults.
+   * Changing only the appearance of the shown subject updates the model in place (no flicker).
+   */
+  appearance?: Readonly<Record<string, string>>;
 }
 
 export interface CharacterPreview {
@@ -256,7 +271,11 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   const ownGeometries = [pedestalGeometry, ringGeometry, haloGeometry];
   const ownMaterials = [pedestalMaterial, ringMaterial, haloMaterial];
 
-  let model: CharacterModel | null = null;
+  const catalog = options.catalog === undefined ? renderCatalog() : options.catalog;
+  const registry = options.registry ?? sharedAssetRegistry();
+  const models = options.models ?? true;
+  if (models) registry.prefetch('lobby');
+  let model: CharacterFigure | null = null;
   let angle = PREVIEW_INITIAL_YAW;
   let elapsedS = 0;
   let sinceDragS = Number.POSITIVE_INFINITY;
@@ -298,7 +317,9 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
       dtS,
       shouldAutoRotate({ reducedMotion, dragging: drag !== null, sinceDragS }),
     );
-    if (!reducedMotion) model?.animate(elapsedS);
+    if (!reducedMotion) {
+      model?.update(dtS, nowMs, { walkedM: 0, moving: false, full: true, idleTimeS: elapsedS });
+    }
     draw();
   };
 
@@ -367,7 +388,9 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
 
   const onMotionChange = (event: MediaQueryListEvent): void => {
     reducedMotion = event.matches;
-    if (reducedMotion) model?.animate(0);
+    if (reducedMotion) {
+      model?.update(0, 0, { walkedM: 0, moving: false, full: true, idleTimeS: 0 });
+    }
     update();
   };
   motionQuery?.addEventListener('change', onMotionChange);
@@ -407,12 +430,21 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
       if (disposed) return;
       if (subject === null) {
         if (model) model.root.visible = false;
-      } else if (model) {
-        model.setColor(subject.color);
-        model.root.visible = true;
       } else {
-        model = buildCharacterModel(subject.color);
-        turntable.add(model.root);
+        const look = resolveLook(catalog, subject.classId, subject.color, subject.appearance ?? {});
+        if (model) {
+          model.setLook(look);
+          model.root.visible = true;
+        } else {
+          model = new CharacterFigure(look, {
+            registry,
+            catalog,
+            models,
+            // The GLB swapped in: redraw (the loop may be stopped with reduced motion).
+            onModelChange: () => update(),
+          });
+          turntable.add(model.root);
+        }
       }
       update();
     },

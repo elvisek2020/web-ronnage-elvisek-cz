@@ -16,6 +16,54 @@ interface ClientBundleView {
   audio?: unknown;
   zones?: Record<string, { map?: unknown }>;
   maps?: Record<string, ZoneMap>;
+  /** M4.3 parts, validated by content-build (shapes: @ronnage/content-schema). */
+  appearance?: unknown;
+  assets?: {
+    packs?: Record<string, { title: string; author: string; license: string; url: string }>;
+    files?: Record<
+      string,
+      { file: string; sha256: string; kind: string; bytes: number; group: string; clips?: string[] }
+    >;
+  };
+  visuals?: unknown;
+  classes?: Record<string, { appearance?: unknown }>;
+}
+
+/**
+ * M4.3 (docs/milestones/M4.3.md §7.1): the client's render catalog, baked into the build as
+ * `__RENDER_CATALOG__` (shape: `RenderCatalog` in src/render/assets/catalog.ts). Asset files are
+ * served from `public/` (`<BASE_URL><file>?v=<sha8>`); the version query busts the immutable cache.
+ * Null when the bundle predates M4.3.
+ */
+function renderCatalogOf(bundle: ClientBundleView): unknown {
+  if (!bundle.assets || !bundle.appearance || !bundle.visuals) return null;
+  const files = bundle.assets.files ?? {};
+  const assets = Object.fromEntries(
+    Object.entries(files).map(([id, entry]) => [
+      id,
+      {
+        file: entry.file,
+        v: entry.sha256.slice(0, 8),
+        kind: entry.kind,
+        bytes: entry.bytes,
+        group: entry.group,
+        ...(entry.clips ? { clips: entry.clips } : {}),
+      },
+    ]),
+  );
+  const packs = Object.entries(bundle.assets.packs ?? {})
+    .map(([id, pack]) => ({
+      id,
+      title: pack.title,
+      author: pack.author,
+      license: pack.license,
+      url: pack.url,
+    }))
+    .sort((a, b) => (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
+  const classes = Object.fromEntries(
+    Object.entries(bundle.classes ?? {}).map(([id, entry]) => [id, entry.appearance]),
+  );
+  return { assets, packs, appearance: bundle.appearance, classes, visuals: bundle.visuals };
 }
 
 function bundlePathOf(env: Record<string, string>): string {
@@ -111,6 +159,7 @@ export default defineConfig(({ mode }) => {
       __APP_VERSION__: JSON.stringify(version),
       __I18N_CATALOG_CS__: JSON.stringify(czechCatalogOf(bundle, bundlePath)),
       __AUDIO_MANIFEST__: JSON.stringify(bundle.audio ?? null),
+      __RENDER_CATALOG__: JSON.stringify(renderCatalogOf(bundle)),
     },
     server: {
       host: '127.0.0.1',

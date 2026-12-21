@@ -9,6 +9,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -116,6 +117,13 @@ export const character = pgTable(
     mp: integer('mp').notNull(),
     karma: integer('karma').notNull().default(0),
     pkCount: integer('pk_count').notNull().default(0),
+    /**
+     * M4.3 (ADR 0015): chosen appearance, `slot id -> option id` of content/appearance.yaml, stored
+     * resolved at creation. Characters created before M4.3 have `{}`: readers resolve it to the
+     * class defaults (`resolveAppearance` in @ronnage/shared), no backfill. Immutable in M4.3 (the
+     * save path never writes it).
+     */
+    appearance: jsonb('appearance').$type<Record<string, string>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     /** Last time the character left the world (null = never played). */

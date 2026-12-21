@@ -6,13 +6,21 @@
  * (interpolation buffers).
  */
 import type { ZoneScene } from '@ronnage/content-schema';
-import { Raycaster, Vector2, Vector3, type Camera } from 'three';
+import { Frustum, Matrix4, Raycaster, Sphere, Vector2, Vector3, type Camera } from 'three';
 import type { Translate } from '../i18n/translator';
 import type { MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
 import { nextTabTarget, pickEntity } from '../util/targeting';
 import { CameraRig } from './camera-rig';
+import { setSharedTextureMaxPx } from './assets/asset-registry';
 import type { FloatingKind } from './combat-fx';
+import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS } from './figures/culling';
+import {
+  assignAnimationLod,
+  assignShadowCasters,
+  shadowFigureLimit,
+  type LodEntry,
+} from './figures/figure-lod';
 import { FloatingTexts } from './floating-text';
 import { LevelUpEffects } from './level-up-fx';
 import { MobFigures } from './mobs';
@@ -27,6 +35,32 @@ import { createWorldScene, type WorldScene, type ZoneLayout } from './world-scen
 
 /** How quickly the camera catches up with the own character (1/s). */
 const CAMERA_FOLLOW_RATE = 6;
+/** How often the animation level of detail is re-assigned (s). */
+const LOD_INTERVAL_S = 0.25;
+
+/** Render statistics exposed for measurements (M4.3 §7.11). */
+export interface RenderDebugStats {
+  readonly info: RenderView['info'];
+  /** Player and mob figures in the scene. */
+  figures: number;
+  /** GLB figures whose mixer runs every frame. */
+  animated: number;
+  /** Figures drawn with a GLB model. */
+  models: number;
+  /** The view itself (debug console experiments: `showSwing`, `upsertMob`, `applyQuality`). */
+  readonly view: WorldView;
+}
+
+declare global {
+  var __ronnageRender: RenderDebugStats | undefined;
+}
+
+/** Debug stats only with `?debug=render` or in the Vite dev server. */
+export function renderDebugEnabled(search: string, dev: boolean): boolean {
+  return (
+    dev || new URLSearchParams(search).getAll('debug').some((v) => v.split(',').includes('render'))
+  );
+}
 
 /** Source of the Q/E camera rotation direction (+1, -1 or 0), read every frame. */
 export type YawInput = () => number;
@@ -52,6 +86,11 @@ export class WorldView {
   private selfId: number | null = null;
   private yawInput: YawInput = () => 0;
   private pitchInput: YawInput = () => 0;
+  private lodTimerS = 0;
+  private readonly frustum = new Frustum();
+  private readonly projScreen = new Matrix4();
+  private readonly lodSphere = new Sphere(new Vector3(), CHARACTER_CULL_RADIUS);
+  private readonly debug: RenderDebugStats | null;
 
   /** Throws when WebGL is unavailable. `quality` (M4.4) is the initial graphics profile. */
   constructor(
@@ -60,13 +99,15 @@ export class WorldView {
     private quality: RenderQuality = DEFAULT_RENDER_QUALITY,
   ) {
     this.world = createWorldScene((key) => t(key));
+    setSharedTextureMaxPx(this.quality.textureMaxPx);
     this.world.setQuality(this.quality);
     this.players = new PlayerFigures(
       this.world.scene,
       (classId) => this.classColors.get(classId) ?? FALLBACK_CLASS_COLOR,
       t,
+      { models: this.quality.models },
     );
-    this.mobs = new MobFigures(this.world.scene, t);
+    this.mobs = new MobFigures(this.world.scene, t, { models: this.quality.models });
     this.floating = new FloatingTexts(this.world.scene);
     this.levelUps = new LevelUpEffects(this.world.scene);
     this.ring = new SelectionRing(this.world.scene);
@@ -78,6 +119,12 @@ export class WorldView {
       (dtS) => this.frame(dtS),
       this.quality,
     );
+    const dev = Boolean((import.meta.env as { DEV?: boolean } | undefined)?.DEV);
+    this.debug =
+      typeof location !== 'undefined' && renderDebugEnabled(location.search, dev)
+        ? { info: this.view.info, figures: 0, animated: 0, models: 0, view: this }
+        : null;
+    if (this.debug) globalThis.__ronnageRender = this.debug;
   }
 
   get camera(): Camera {
@@ -168,12 +215,15 @@ export class WorldView {
     return nextTabTarget(this.mobs.tabCandidates(), this.selfPosition, current);
   }
 
-  /** One visible swing: lunge of the attacker, flash of the victim (unless it missed). */
+  /**
+   * One visible swing: the attacker plays its attack/cast clip (procedural: lunge), the victim
+   * flashes and plays its hit clip (unless it missed).
+   */
   showSwing(src: number, dst: number, miss: boolean): void {
     const now = performance.now();
-    if (!this.mobs.lunge(src, now)) this.players.lunge(src, now);
+    if (!this.mobs.attack(src, now)) this.players.attack(src, now);
     if (miss) return;
-    if (!this.mobs.flash(dst, now)) this.players.flash(dst, now);
+    if (!this.mobs.hit(dst, now)) this.players.hit(dst, now);
   }
 
   /** Floats an already translated text above an entity (no-op when it is not visible). */
@@ -256,12 +306,18 @@ export class WorldView {
 
   /**
    * Graphics quality (M4.4 §4.3): renderer + scene (fog, sun shadow map). Applies at once except
-   * antialias (next page load).
+   * antialias (next page load). M4.3: figures swap between GLB models and the procedural look
+   * (`models`), the texture limit applies to textures loaded from now on, the animation LOD is
+   * re-assigned, and the world scene gets the rest (terrain, props, water, vegetation).
    */
   applyQuality(quality: RenderQuality): void {
     if (sameRenderQuality(this.quality, quality)) return;
     this.quality = quality;
+    setSharedTextureMaxPx(quality.textureMaxPx);
     this.view.setQuality(quality);
+    this.players.setModels(quality.models);
+    this.mobs.setModels(quality.models);
+    this.lodTimerS = LOD_INTERVAL_S;
     this.world.setQuality(quality);
   }
 
@@ -274,6 +330,36 @@ export class WorldView {
     this.view.dispose();
     this.players.clear();
     this.mobs.clear();
+    if (globalThis.__ronnageRender === this.debug) globalThis.__ronnageRender = undefined;
+  }
+
+  /** Nearest GLB figures animate every frame, the rest at 10 Hz (M4.3 §7.6). */
+  private assignLod(): void {
+    const { x, z } = this.rig.target;
+    const camera = this.view.camera;
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(
+      this.projScreen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    const entries: LodEntry[] = [];
+    for (const entry of [...this.players.lodCandidates(x, z), ...this.mobs.lodCandidates(x, z)]) {
+      this.lodSphere.center.set(entry.x, entry.y + CHARACTER_CULL_CENTER_Y, entry.z);
+      entry.visible = this.frustum.intersectsSphere(this.lodSphere);
+      entries.push(entry);
+    }
+    assignAnimationLod(
+      entries,
+      this.quality.maxAnimatedFigures,
+      this.quality.animationLodDistanceM,
+    );
+    assignShadowCasters(entries, shadowFigureLimit(this.quality.maxAnimatedFigures));
+    if (this.debug) {
+      const players = this.players.stats();
+      const mobs = this.mobs.stats();
+      this.debug.figures = players.figures + mobs.figures;
+      this.debug.animated = players.animated + mobs.animated;
+      this.debug.models = players.models + mobs.models;
+    }
   }
 
   private forgetSelf(): void {
@@ -290,6 +376,11 @@ export class WorldView {
     this.players.update(dtS, now, selfPose, heightAt);
     const hasSelf = this.players.selfPosition(this.selfPosition);
     this.mobs.update(dtS, now, heightAt, hasSelf ? this.selfPosition : null);
+    this.lodTimerS += dtS;
+    if (this.lodTimerS >= LOD_INTERVAL_S) {
+      this.lodTimerS = 0;
+      this.assignLod();
+    }
     this.floating.update(now);
     this.levelUps.update(now);
     const target = this.targetId;

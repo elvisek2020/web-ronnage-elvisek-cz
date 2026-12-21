@@ -10,8 +10,17 @@ const NUMERIC: ReadonlyArray<keyof RenderQuality> = [
   'fogNear',
   'fogFar',
   'viewDistance',
+  'textureMaxPx',
+  'maxAnimatedFigures',
+  'animationLodDistanceM',
 ];
-const BOOLEAN: ReadonlyArray<keyof RenderQuality> = ['antialias', 'shadows'];
+const BOOLEAN: ReadonlyArray<keyof RenderQuality> = [
+  'antialias',
+  'shadows',
+  'models',
+  'propModels',
+  'waterAnimated',
+];
 
 describe('QUALITY_PROFILES', () => {
   it('matches the spec table', () => {
@@ -24,6 +33,14 @@ describe('QUALITY_PROFILES', () => {
         fogNear: 35,
         fogFar: 100,
         viewDistance: 140,
+        models: false,
+        terrain: 'flat',
+        propModels: false,
+        waterAnimated: false,
+        textureMaxPx: 256,
+        maxAnimatedFigures: 12,
+        animationLodDistanceM: 25,
+        vegetationDensity: 1,
       },
       medium: {
         pixelRatioCap: 1.5,
@@ -33,12 +50,20 @@ describe('QUALITY_PROFILES', () => {
         fogNear: 50,
         fogFar: 130,
         viewDistance: 220,
+        models: true,
+        terrain: 'textured',
+        propModels: true,
+        waterAnimated: false,
+        textureMaxPx: 512,
+        maxAnimatedFigures: 24,
+        animationLodDistanceM: 30,
+        vegetationDensity: 0.7,
       },
       high: DEFAULT_RENDER_QUALITY,
     });
   });
 
-  it('high equals the renderer before M4.4', () => {
+  it('high equals the default render quality', () => {
     expect(qualityProfile('high')).toEqual(DEFAULT_RENDER_QUALITY);
   });
 
@@ -53,6 +78,28 @@ describe('QUALITY_PROFILES', () => {
         if (lower[field]) expect(higher[field]).toBe(true);
       }
     }
+  });
+
+  it('keeps the look before M4.3 on low and everything M4.3 on high (§7.6)', () => {
+    const low = qualityProfile('low');
+    expect([low.models, low.terrain, low.propModels, low.waterAnimated]).toEqual([
+      false,
+      'flat',
+      false,
+      false,
+    ]);
+    // Low draws every procedural bush (thinning only matters for the GLB look).
+    expect(low.vegetationDensity).toBe(1);
+    const medium = qualityProfile('medium');
+    expect([medium.models, medium.terrain, medium.propModels]).toEqual([true, 'textured', true]);
+    expect(medium.vegetationDensity).toBeGreaterThan(0);
+    expect(medium.vegetationDensity).toBeLessThan(1);
+    const high = qualityProfile('high');
+    expect([high.terrain, high.waterAnimated, high.vegetationDensity]).toEqual([
+      'textured',
+      true,
+      1,
+    ]);
   });
 
   it('keeps fog inside the view distance', () => {

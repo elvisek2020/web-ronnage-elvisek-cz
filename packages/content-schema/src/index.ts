@@ -2,5 +2,8 @@ export * from './common';
 export * from './schemas';
 export * from './maps';
 export * from './audio';
+export * from './appearance';
+export * from './assets';
+export * from './visuals';
 export * from './bundle';
 export * from './server-i18n';

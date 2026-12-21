@@ -101,13 +101,24 @@ export function applyListKey(action: ListKeyAction, current: number, count: numb
   }
 }
 
+/** What the 3D preview shows: class, class colour and (M4.3) the appearance. */
+export interface PreviewSubject {
+  classId: string;
+  color: string;
+  /** `slot -> option`; absent = the class defaults (also for an empty map from an old server). */
+  appearance?: Readonly<Record<string, string>>;
+}
+
 /** What the 3D preview shows for a class id (unknown class → neutral colour). */
 export function previewSubjectOf(
   classId: string,
   classes: readonly PlayableClass[],
-): { classId: string; color: string } {
+  appearance?: Readonly<Record<string, string>> | null,
+): PreviewSubject {
   const playable = classes.find((c) => c.id === classId);
-  return { classId, color: safeColor(playable?.color) };
+  const subject: PreviewSubject = { classId, color: safeColor(playable?.color) };
+  if (appearance && Object.keys(appearance).length > 0) subject.appearance = { ...appearance };
+  return subject;
 }
 
 /** Caption under the preview: i18n keys + params, no DOM. */

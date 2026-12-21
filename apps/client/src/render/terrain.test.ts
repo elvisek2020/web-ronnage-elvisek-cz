@@ -17,13 +17,18 @@ import {
   surfaceHeightAt,
   terrainGeometry,
   terrainHeights,
+  terrainShades,
   vertexColor,
+  vertexShade,
+  waterScroll,
   vertexGroundTypes,
   vertexHeight,
   waterGeometry,
   waterSurfaceMask,
 } from './terrain';
-import { Color, InstancedMesh } from 'three';
+import type { Mesh } from 'three';
+import { Color, InstancedMesh, type MeshLambertMaterial } from 'three';
+import { ALL_WORLD_TEXTURES, fakeRegistry, fakeWorldVisuals } from './world/fake-assets';
 
 const field = decodeGround(tinyScene());
 
@@ -244,5 +249,80 @@ describe('ford (M4.2)', () => {
     expect(terrain.heightAt(2.5, 2)).toBeCloseTo(FORD_BED_Y);
     terrain.dispose();
     expect(terrain.group.parent).toBeNull();
+  });
+});
+
+describe('textured terrain (M4.3)', () => {
+  const assets = (registry: ReturnType<typeof fakeRegistry>) => ({
+    registry,
+    visuals: fakeWorldVisuals(),
+  });
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const materialOf = (terrain: ReturnType<typeof buildTerrain>, name: string) =>
+    (terrain.group.getObjectByName(name) as Mesh).material as MeshLambertMaterial;
+
+  it('keeps the per-vertex brightness jitter separately for the textured material', () => {
+    const shades = terrainShades(field);
+    expect(shades).toHaveLength((field.cols + 1) * (field.rows + 1));
+    const color = vertexColor(['grass'], 2, 1);
+    const base = new Color(GROUND_COLORS.grass);
+    expect(color.r / base.r).toBeCloseTo(vertexShade(2, 1));
+    expect(shades[1 * (field.cols + 1) + 2]).toBeCloseTo(vertexShade(2, 1));
+  });
+
+  it('gives the water surfaces UVs in metres', () => {
+    const water = waterGeometry(field)!;
+    const uv = water.getAttribute('uv');
+    const position = water.getAttribute('position');
+    expect(uv.count).toBe(position.count);
+    for (let i = 0; i < uv.count; i++) {
+      expect(uv.getX(i)).toBe(position.getX(i));
+      expect(uv.getY(i)).toBe(position.getZ(i));
+    }
+  });
+
+  it('swaps in the splatted ground and textured water once loaded, flat on demand', async () => {
+    const registry = fakeRegistry({}, ALL_WORLD_TEXTURES);
+    const terrain = buildTerrain(crossingScene(), assets(registry));
+    const flatGround = materialOf(terrain, 'terrain:ground');
+    terrain.setQuality({ terrain: 'flat', waterAnimated: false });
+    expect(registry.requests).toEqual([]);
+    terrain.setQuality({ terrain: 'textured', waterAnimated: true });
+    await settle();
+    const ground = terrain.group.getObjectByName('terrain:ground') as Mesh;
+    expect(ground.material).not.toBe(flatGround);
+    expect((ground.material as MeshLambertMaterial).name).toBe('terrain:textured');
+    expect(ground.geometry.getAttribute('splatA')).toBeDefined();
+    expect(materialOf(terrain, 'terrain:water').map).not.toBeNull();
+    expect(materialOf(terrain, 'terrain:ford').map).not.toBeNull();
+    // Own copy of the water texture, scaled to tile_m.
+    const map = materialOf(terrain, 'terrain:water').map!;
+    expect(map.repeat.x).toBeCloseTo(1 / 6);
+    terrain.setQuality({ terrain: 'flat', waterAnimated: false });
+    expect(materialOf(terrain, 'terrain:ground')).toBe(flatGround);
+    expect(materialOf(terrain, 'terrain:water').map).toBeNull();
+    terrain.dispose();
+  });
+
+  it('stays flat when every texture fails or without assets', async () => {
+    const registry = fakeRegistry({}, []);
+    const failing = buildTerrain(crossingScene(), assets(registry));
+    const flat = materialOf(failing, 'terrain:ground');
+    failing.setQuality({ terrain: 'textured', waterAnimated: true });
+    await settle();
+    expect(materialOf(failing, 'terrain:ground')).toBe(flat);
+    expect(materialOf(failing, 'terrain:water').map).toBeNull();
+    const none = buildTerrain(crossingScene());
+    none.setQuality({ terrain: 'textured', waterAnimated: true });
+    await settle();
+    expect(materialOf(none, 'terrain:ground')).toBe(flat);
+  });
+
+  it('scrolls the water by flow / tile repeats per second, wrapped to [0, 1)', () => {
+    expect(waterScroll(0, 0.12, 6)).toBe(0);
+    expect(waterScroll(10_000, 0.12, 6)).toBeCloseTo(0.2);
+    expect(waterScroll(60_000, 0.12, 6)).toBeCloseTo(0.2);
+    expect(waterScroll(1000, 0.12, 0)).toBe(0);
+    expect(waterScroll(Number.NaN, 0.12, 6)).toBe(0);
   });
 });

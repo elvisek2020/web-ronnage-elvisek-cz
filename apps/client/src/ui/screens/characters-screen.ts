@@ -1,7 +1,9 @@
 import type { CharacterSummary, MetaResponse } from '@ronnage/protocol';
+import type { Appearance } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
 import { createCharacterPreview, type CharacterPreview } from '../../render/character-preview';
 import { safeColor } from '../../util/color';
+import { createAppearancePanel } from '../appearance-panel';
 import { button, el, errorBox, field, showError, type Screen } from '../dom';
 import { errorOf, nameRulesOf, validateCharacterForm, type FormError } from '../forms';
 import {
@@ -25,8 +27,15 @@ export interface CharactersScreenOptions {
   characters: readonly CharacterSummary[];
   maxCharacters: number;
   accountEmail: string | null;
-  /** Creates the character; rejects with an `ApiError` shown in the form. */
-  create: (name: string, classId: string) => Promise<void>;
+  /**
+   * Creates the character; rejects with an `ApiError` shown in the form. M4.3: `appearance` is the
+   * chosen `slot -> option` map (absent = class defaults on the server).
+   */
+  create: (
+    name: string,
+    classId: string,
+    appearance?: Readonly<Record<string, string>>,
+  ) => Promise<void>;
   enter: (character: CharacterSummary) => void;
   logout: () => void;
   /** Shown when the screen opens (e.g. a rejected join). */
@@ -35,6 +44,8 @@ export interface CharactersScreenOptions {
   backToTitle?: () => void;
   /** M4.4: pixel ratio cap of the 3D preview (`qualityProfile(settings).pixelRatioCap`). */
   previewPixelRatioCap?: number;
+  /** M4.3: rigged GLB model in the preview (`qualityProfile(settings).models`); default true. */
+  previewModels?: boolean;
 }
 
 /**
@@ -53,8 +64,10 @@ function swatch(color: string): HTMLSpanElement {
 /**
  * Lobby (M4.4 §3.4): the left panel lists the characters (single selection, arrows + Enter or
  * double-click to enter) with "Vstoupit do světa" and "Nová postava" (swaps in the create form),
- * the right side shows a live 3D preview of the selected character – or of the class chosen in
- * the create form. Without characters the create form is shown directly. The screen itself is
+ * the right side shows a live 3D preview of the selected character – or of the class and
+ * appearance chosen in the create form (M4.3: one row per appearance slot, "Náhodně", "Výchozí
+ * vzhled"; a class change resets the look to that class's defaults). Without characters the
+ * create form is shown directly. The screen itself is
  * transparent; the lobby art backdrop is drawn behind it by the HUD.
  */
 export function createCharactersScreen(options: CharactersScreenOptions): Screen {
@@ -83,7 +96,11 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     captionClass,
     captionLevel,
   );
-  const stage = el('figure', { className: 'lobby__stage' }, previewBox, caption);
+  const rotateHint = el('p', {
+    className: 'lobby__hint',
+    text: t('ui.appearance.rotate_hint'),
+  });
+  const stage = el('figure', { className: 'lobby__stage' }, previewBox, caption, rotateHint);
 
   const preview: CharacterPreview | null = createCharacterPreview({
     container: previewBox,
@@ -91,15 +108,20 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     ...(options.previewPixelRatioCap !== undefined
       ? { pixelRatioCap: options.previewPixelRatioCap }
       : {}),
+    ...(options.previewModels !== undefined ? { models: options.previewModels } : {}),
   });
   if (!preview) {
+    rotateHint.hidden = true;
     previewBox.classList.add('lobby__preview--unavailable');
     previewBox.append(
       el('p', { className: 'lobby__preview-note', text: t('ui.lobby.preview_unavailable') }),
     );
   }
 
-  const showCaption = (value: PreviewCaption): void => {
+  const showCaption = (
+    value: PreviewCaption,
+    appearance: Readonly<Record<string, string>> | null = null,
+  ): void => {
     const className = value.classNameKey ? t(value.classNameKey) : value.classId;
     captionName.textContent = value.name ?? t('ui.lobby.preview_new');
     captionClass.textContent = className ? t('ui.lobby.selected_class', { name: className }) : '';
@@ -112,7 +134,7 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
         ? t('ui.lobby.preview_new')
         : t('ui.lobby.preview_label', { name: value.name }),
     );
-    preview?.show(value.classId ? previewSubjectOf(value.classId, meta.classes) : null);
+    preview?.show(value.classId ? previewSubjectOf(value.classId, meta.classes, appearance) : null);
   };
 
   // --- left: list view -----------------------------------------------------------------------
@@ -191,7 +213,7 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     const option = optionElements[index];
     if (focus) option?.focus();
     option?.scrollIntoView({ block: 'nearest' });
-    if (!creating) showCaption(captionForCharacter(character, meta.classes));
+    if (!creating) showCaption(captionForCharacter(character, meta.classes), character.appearance);
   }
 
   function enterSelected(): void {
@@ -204,14 +226,18 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
   // --- left: create view ---------------------------------------------------------------------
   const form = canCreate
     ? createForm(t, meta, {
-        create: (name, classId) => {
+        create: (name, classId, appearance) => {
           selectionHint.createdName = name;
-          return options.create(name, classId);
+          return options.create(
+            name,
+            classId,
+            Object.keys(appearance).length > 0 ? appearance : undefined,
+          );
         },
         withHeading: true,
-        onClassChange: (classId) => {
+        onLookChange: (classId, appearance) => {
           if (creating || view === 'create_only') {
-            showCaption(captionForNewCharacter(classId, meta.classes));
+            showCaption(captionForNewCharacter(classId, meta.classes), appearance);
           }
         },
         cancel: characters.length > 0 ? () => setCreating(false) : null,
@@ -239,9 +265,13 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     if (createView) createView.hidden = view === 'list';
     if (view === 'list') {
       const character = characters[selected];
-      if (character) showCaption(captionForCharacter(character, meta.classes));
+      if (character)
+        showCaption(captionForCharacter(character, meta.classes), character.appearance);
     } else {
-      showCaption(captionForNewCharacter(form?.selectedClass() ?? null, meta.classes));
+      showCaption(
+        captionForNewCharacter(form?.selectedClass() ?? null, meta.classes),
+        form?.appearance() ?? null,
+      );
     }
   }
 
@@ -301,10 +331,11 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
 }
 
 interface CreateFormOptions {
-  create: (name: string, classId: string) => Promise<void>;
+  /** `appearance` = the full selection of the picker (empty without a catalog). */
+  create: (name: string, classId: string, appearance: Appearance) => Promise<void>;
   withHeading: boolean;
-  /** The checked class radio changed (the preview follows it). */
-  onClassChange: (classId: string) => void;
+  /** The class or the appearance changed (the preview follows it). */
+  onLookChange: (classId: string, appearance: Appearance) => void;
   /** "Zrušit" back to the list (null when there is no list to go back to). */
   cancel: (() => void) | null;
 }
@@ -312,6 +343,8 @@ interface CreateFormOptions {
 interface CreateForm {
   element: HTMLFormElement;
   selectedClass(): string | null;
+  /** Current appearance selection. */
+  appearance(): Appearance;
   focus(): void;
 }
 
@@ -340,7 +373,10 @@ function createForm(t: Translate, meta: MetaResponse, options: CreateFormOptions
     });
     radio.checked = index === 0;
     radio.addEventListener('change', () => {
-      if (radio.checked) options.onClassChange(playable.id);
+      if (!radio.checked) return;
+      // Resets the look to the class defaults; the panel reports it through onChange.
+      if (appearance) appearance.setClass(playable.id);
+      else options.onLookChange(playable.id, {});
     });
     classes.append(
       el(
@@ -364,6 +400,20 @@ function createForm(t: Translate, meta: MetaResponse, options: CreateFormOptions
     classes,
   );
 
+  const firstClass = meta.classes[0]?.id ?? null;
+  const appearance =
+    firstClass === null
+      ? null
+      : createAppearancePanel({
+          t,
+          meta,
+          classId: firstClass,
+          onChange: (selection) => {
+            const classId = selectedClass();
+            if (classId) options.onLookChange(classId, selection);
+          },
+        });
+
   const formError = errorBox();
   const submit = el('button', {
     className: 'button button--primary',
@@ -383,6 +433,7 @@ function createForm(t: Translate, meta: MetaResponse, options: CreateFormOptions
     hint,
     nameError,
     classFieldset,
+    appearance?.element,
     formError,
     el('div', { className: 'lobby__form-actions' }, submit, cancel),
   );
@@ -417,7 +468,7 @@ function createForm(t: Translate, meta: MetaResponse, options: CreateFormOptions
     submit.disabled = true;
     showError(formError, t, null);
     options
-      .create(result.name, result.classId)
+      .create(result.name, result.classId, appearance?.selection() ?? {})
       .catch((failure: unknown) => showError(formError, t, errorOf(failure)))
       .finally(() => {
         busy = false;
@@ -425,5 +476,10 @@ function createForm(t: Translate, meta: MetaResponse, options: CreateFormOptions
       });
   });
 
-  return { element: form, selectedClass, focus: () => name.input.focus() };
+  return {
+    element: form,
+    selectedClass,
+    appearance: () => appearance?.selection() ?? {},
+    focus: () => name.input.focus(),
+  };
 }

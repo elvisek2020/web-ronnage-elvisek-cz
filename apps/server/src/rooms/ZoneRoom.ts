@@ -10,8 +10,15 @@ import {
 import { StateView } from '@colyseus/schema';
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
+  type AppearanceRules,
+  appearanceRulesOf,
+  appearanceSlotOrder,
+  resolveAppearance,
+} from '@ronnage/shared';
+import {
   type CombatEventMessage,
   type DiedMessage,
+  encodeAppearance,
   ERROR_CODES,
   mobKey,
   parseClientMessage,
@@ -357,6 +364,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private sim!: Simulation;
   private log!: Logger;
   private saver!: CharacterSaver;
+  /** M4.3: appearance rules and wire slot order from content (built once in onCreate). */
+  private appearanceRules!: AppearanceRules;
+  private appearanceOrder!: readonly string[];
   private readonly rateLimiters = new WeakMap<ZoneClient, MessageRateLimiter>();
   /** Characters present or spawning, by character id (one binding per character). */
   private readonly bindings = new Map<string, Binding>();
@@ -400,6 +410,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
 
     this.log = logger.child({ room: this.roomId, zone: zoneId });
     this.saver = new CharacterSaver(characters, metrics, this.log);
+    this.appearanceRules = appearanceRulesOf(content);
+    this.appearanceOrder = appearanceSlotOrder(this.appearanceRules);
     this.sim = createSimulation({
       modules,
       content,
@@ -836,6 +848,14 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.sim.enqueue(command);
   }
 
+  /** Encoded, resolved appearance for `PlayerState.appearance` (class defaults for `{}`). */
+  private appearanceOf(stored: unknown, classId: string): string {
+    return encodeAppearance(
+      resolveAppearance(stored ?? {}, this.appearanceRules, classId),
+      this.appearanceOrder,
+    );
+  }
+
   private onPlayerEntered(event: SimEvents['presence.player_entered']): void {
     const { entity, characterId, name, classId, x, z, heading } = event;
     const binding = this.takeAwaitingSpawn(characterId);
@@ -857,6 +877,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         level,
         hpPct,
         dead,
+        // M4.3 (spec §6.4, ADR 0015 §5): static, never updated afterwards (not in `projected`).
+        appearance: this.appearanceOf(binding?.record.appearance, classId),
       }),
     );
     this.projected.set(entity, { x, z, heading, moving: false, hpPct, dead, level });

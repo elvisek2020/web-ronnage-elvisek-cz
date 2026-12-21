@@ -1,0 +1,7 @@
+Page URL: https://opengameart.org/content/medieval-harvest-season
+Retrieved (UTC): 2026-12-21 07:50:50
+Author: RandomMind
+License(s) on page: CC0
+Downloaded (UTC): 2026-12-21 07:52:05
+File: harvestseason.wav  bytes: 37785722  source: https://opengameart.org/sites/default/files/harvestseason.wav
+sha256: 3c98cd854f5e40bf3edc281422247fd12f19f6eff33bc13818e316fa0be21bb6  harvestseason.wav

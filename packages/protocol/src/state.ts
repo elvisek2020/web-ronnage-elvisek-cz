@@ -39,6 +39,12 @@ export interface PlayerStateView {
   readonly hpPct: number;
   /** Dead and waiting for `respawn`. */
   readonly dead: boolean;
+  /**
+   * M4.3 (protocol v5): the character's resolved appearance as `encodeAppearance` string
+   * (`slot=option;…` in catalog slot order). Static: set when the player enters, never changed.
+   * Decode with `decodeAppearance`, then `resolveAppearance` (@ronnage/shared) against the class.
+   */
+  readonly appearance: string;
 }
 
 /**
@@ -53,7 +59,10 @@ export interface MobStateView {
   /** i18n key of the name (content `name_key`). */
   readonly nameKey: string;
   readonly level: number;
-  /** Procedural model id (content `appearance.model`: wolf, boar, spider, beetle). */
+  /**
+   * Creature model id (content `appearance.model`, `MOB_MODELS`); the client maps it to a model in
+   * `visuals.characters.creatures` (M4.3) or its procedural fallback.
+   */
   readonly model: string;
   /** Tint `#rrggbb` (content `appearance.color`). */
   readonly color: string;

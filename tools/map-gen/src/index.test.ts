@@ -30,6 +30,9 @@ import {
   MOB_AREAS,
   PATHS,
   PLAYER_SPAWN,
+  ROCKY_SLOPE,
+  RUIN_TOWER,
+  RUIN_TOWER_BLOCK_RADIUS_M,
   SIGNPOSTS,
   STALLS,
   TOWN,
@@ -427,6 +430,47 @@ describe('generateGreenhollow: §4.4 layout', () => {
     const fences = of('fence');
     expect(fences.length).toBeGreaterThan(0);
     expect(fences.every((fence) => fence.x >= 4 && fence.x < 20)).toBe(true);
+  });
+
+  it('places one ruined tower on the rocky slope, blocked, away from the mini-boss and paths', () => {
+    const towers = map.props.filter((prop) => prop.model === 'ruin_tower');
+    expect(towers).toHaveLength(1);
+    const tower = towers[0]!;
+    expect(tower).toMatchObject({
+      x: RUIN_TOWER.x,
+      z: RUIN_TOWER.z,
+      width: 6,
+      depth: 6,
+      height: 7,
+    });
+    expect(tower.x).toBeGreaterThanOrEqual(ROCKY_SLOPE.x0);
+    expect(tower.x).toBeLessThan(ROCKY_SLOPE.x1);
+    expect(tower.z).toBeGreaterThanOrEqual(ROCKY_SLOPE.z0);
+    expect(tower.z).toBeLessThan(ROCKY_SLOPE.z1);
+    // The mini-boss roams the rocky_slope mob area: keep clear of its centre and its edge.
+    const area = MOB_AREAS.find((entry) => entry.name === 'rocky_slope')!.area;
+    const centre = { x: (area.x0 + area.x1) / 2, z: (area.z0 + area.z1) / 2 };
+    expect(Math.hypot(tower.x - centre.x, tower.z - centre.z)).toBeGreaterThan(30);
+    expect(area.x0 - (tower.x + 3)).toBeGreaterThan(5);
+    for (const path of PATHS) {
+      for (let i = 0; i + 1 < path.length; i++) {
+        expect(distanceToSegment(tower, path[i]!, path[i + 1]!)).toBeGreaterThan(10);
+      }
+    }
+    expect(groundAt(tower.x, tower.z)).toBe('rock');
+    // Footprint blocked, a ring around it walkable (nothing else scattered into it).
+    expect(walkable(nav, tower.x, tower.z)).toBe(false);
+    for (let angle = 0; angle < 360; angle += 45) {
+      const dx = Math.cos((angle * Math.PI) / 180);
+      const dz = Math.sin((angle * Math.PI) / 180);
+      const inner = RUIN_TOWER_BLOCK_RADIUS_M - 0.4;
+      expect(walkable(nav, tower.x + dx * inner, tower.z + dz * inner)).toBe(false);
+      expect(walkable(nav, tower.x + dx * 3.4, tower.z + dz * 3.4)).toBe(true);
+    }
+    const others = map.props.filter(
+      (prop) => prop !== tower && Math.hypot(prop.x - tower.x, prop.z - tower.z) < 4,
+    );
+    expect(others).toEqual([]);
   });
 
   it('holds the layout invariants for another seed too', () => {

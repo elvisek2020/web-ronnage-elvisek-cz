@@ -12,7 +12,11 @@ Co bot dělá:
    neexistuje, zaregistruje ho a přihlásí se znovu. Když server vyžaduje ověření e-mailu (M4.1)
    a účet ověřený není, přečte si odkaz z vývojového mail sinku a potvrdí ho (níže).
 2. Když účet nemá postavu, založí ji. Jméno je z čísla bota, deterministické, jen z písmen a česky
-   znějící (např. „Brodyslav“). Třídy se střídají. Při kolizi jména se připojí písmena.
+   znějící (např. „Brodyslav“). Třídy se střídají. Při kolizi jména se připojí písmena. Od M4.3
+   dostane nová postava náhodný platný vzhled z katalogu `/api/meta` (v každém slotu jedna
+   nabízená možnost povolená pro třídu, seedované číslem bota), takže zátěž prověří i validaci
+   vzhledu a jeho projekci do stavu zóny. Postavy z dřívějších běhů si nechají svůj (výchozí)
+   vzhled.
 3. Vstoupí do zóny. Boti startují postupně po `--ramp-ms`, protože nginx pustí z jedné adresy jen
    2 matchmakingy za sekundu.
 4. Dokud běh neskončí, chodí. Když stojí a uběhla pauza 1–4 s, vybere náhodné průchozí místo do

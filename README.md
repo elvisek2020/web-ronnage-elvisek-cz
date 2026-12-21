@@ -8,8 +8,8 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** milníky **M4.4** – úvodní obrazovka, lobby, nastavení a zvuk a **M4.2** – průchod
-hratelností (obojí viz níže), postavené na **M4.1** – ověření e-mailu a **M4** – zkušenosti,
+**Stav:** milníky **M4.3** – grafika světa a postav a vzhled postavy, **M4.4** – úvodní
+obrazovka, lobby, nastavení a zvuk a **M4.2** – průchod hratelností (vše viz níže), postavené na **M4.1** – ověření e-mailu a **M4** – zkušenosti,
 úrovně a vlastnosti postavy. Zabitý mob dá tomu, kdo ho dorazil, zkušenosti (XP) a body dovedností (SP); mob
 o hodně nižší úrovně dává méně. Po dosažení hranice z tabulky v `balance.yaml` postava postoupí na
 další úroveň (maximum 20), vlastnosti spočítané z atributů (Síla, Obratnost, Odolnost, Intelekt,
@@ -38,10 +38,25 @@ Hotový **M4.4** (jen klient, protokol ani databáze se nemění) přidává úv
 s ilustrací a logem, lobby s živým 3D náhledem postavy, herní nabídku na `Esc`, nastavení
 (hlasitost, kvalita grafiky, kamera, FPS), které si prohlížeč pamatuje, a hudbu se zvuky přes
 Web Audio. Ilustrace, logo, ikony a CC0 hudba se zvuky jsou v `apps/client/public/` (autoři zvuků
-v `apps/client/public/audio/CREDITS.md`); když některý soubor chybí, hra ukáže CSS pozadí
+jsou od M4.3 v `/CREDITS.md` a `content/assets.yaml`); když některý soubor chybí, hra ukáže CSS pozadí
 a textové logo a hraje potichu (viz [Úvodní obrazovka, nastavení a zvuk](#úvodní-obrazovka-nastavení-a-zvuk-m44)).
 Specifikace v [docs/milestones/M4.4.md](docs/milestones/M4.4.md), rozhodnutí v
 [ADR 0013](docs/adr/0013-client-shell-settings-audio.md).
+
+**M4.3** přináší grafiku světa a postav a vzhled postavy. Postavy jsou skutečné low-poly modely
+s kostrou a animacemi (stání, chůze, běh, útok nebo kouzlo, zásah, smrt), strážce nosí kyj
+a štít, runový mág hůl, vlci, pavouci a polní ušáci jsou animované modely. Terén má akvarelové textury podle druhu
+povrchu (tráva, les, cesty, dlažba, brod, koryto potoka), voda se hýbe, stromy, keře a kameny
+jsou modely, domy mají textury, dveře, okna a komíny, hradby a brána jsou z hradní stavebnice
+a na Skalnatém svahu stojí rozpadlá věž. Při založení postavy si hráč vybere stavbu těla, pleť,
+účes, barvu vlasů, vousy a barvu oděvu s živým náhledem (tlačítka „Náhodně“ a „Výchozí vzhled“).
+Server volbu ověří proti obsahu, uloží ji k postavě a ostatní hráči ji vidí (protokol v5).
+Předvolba kvality „nízká“ zachová vzhled před M4.3 (jednoduché tvary, jen barvy vzhledu).
+Modely a textury pochází z CC0 balíčků, autoři jsou v panelu „O hře“ a v `/CREDITS.md`
+(viz [Grafika a assety](#grafika-a-assety-m43)). Specifikace v
+[docs/milestones/M4.3.md](docs/milestones/M4.3.md), rozhodnutí v
+[ADR 0014](docs/adr/0014-asset-pipeline-licensing.md) (pipeline assetů a licence) a
+[ADR 0015](docs/adr/0015-character-appearance.md) (vzhled v obsahu, databázi a protokolu).
 
 ### Ovládání
 
@@ -86,7 +101,10 @@ pnpm dev
 a klienta (Vite, http://127.0.0.1:5173). Vite proxuje `/ws`, `/api` a `/health` na server stejně
 jako produkční nginx. Na úvodní obrazovce si založ účet (heslo aspoň 10 znaků). Ověřovací e-mail
 nikam neodchází, přistane v mail sinku: otevři http://127.0.0.1:8025, klikni na odkaz
-v e-mailu a pak vytvoř postavu a vstup do světa. `SMTP_HOST= pnpm dev` místo sinku jen zaloguje
+v e-mailu a pak vytvoř postavu a vstup do světa. Na obrazovce nové postavy vybereš jméno,
+povolání a vzhled (stavba těla, pleť, účes, barva vlasů, vousy, barva oděvu); náhled vpravo
+se mění s každou volbou, „Náhodně“ zvolí náhodný vzhled a „Výchozí vzhled“ vrátí výchozí vzhled
+povolání. Vzhled se po založení nemění. `SMTP_HOST= pnpm dev` místo sinku jen zaloguje
 odkaz do výstupu serveru. Druhý hráč = druhý profil prohlížeče (nebo anonymní okno) s jiným účtem.
 
 Ve světě se chodí **levým klikem** do terénu (server naplánuje cestu kolem domů, přes most
@@ -123,7 +141,10 @@ odchod mrtvé postavy a návrat živé na spawnu s plnými životy; trvá asi 3�
 (M4.1: neověřený účet nesmí k postavám ani do zóny, e-mail z mail sinku, potvrzení odkazem)
 a `play` (M4.2: nový runový mág vyhraje první boj na Medové louce, dojde na úroveň 2, přebrodí
 potok, dostane částečnou cestu i odmítnutí `detour` a hned po odchodu vidí v seznamu postav
-úroveň 2).
+úroveň 2) a `look` (M4.3: neplatná volba vzhledu vrátí `appearance_invalid`, dva noví hráči
+založí strážce a runového mága s různým vzhledem, seznam postav ho vrací, oba ve světě vidí
+vzhled toho druhého i po odchodu a návratu; `all` navíc ověří `/CREDITS.md` a doručení GLB
+s typem `model/gltf-binary` a dlouhou cache).
 Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
 vrátka), stack proto musí běžet s ním (`docker compose up` i `pnpm dev` ho spouští):
 
@@ -135,15 +156,16 @@ pnpm e2e -- m3                                         # moby, boj, smrt a oživ
 pnpm e2e -- m4                                         # zkušenosti, level-up a jejich uložení
 pnpm e2e -- verify                                     # ověření e-mailu přes mail sink (M4.1)
 pnpm e2e -- play                                       # začátečnická louka, brod, částečná cesta (M4.2)
-pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + m1 až m4 + play proti pnpm dev
+pnpm e2e -- look                                       # vzhled postavy: validace, uložení, vidí ho ostatní (M4.3)
+pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + m1 až m4 + play + look proti pnpm dev
 pnpm e2e -- shell                                      # klientská skořápka M4.4 (sestavený klient)
-pnpm e2e -- all                                        # nginx kontroly + shell + verify + m1 až m4 + play (jen compose)
+pnpm e2e -- all                                        # nginx kontroly + assety + shell + game (jen compose)
 ```
 
 Podrobnosti a testovací účty v [tools/e2e/README.md](tools/e2e/README.md).
 
 Zátěž botů (`tools/loadtest`): N botů si přes HTTP API založí účty (potvrdí je přes mail sink)
-a postavy, vstoupí do zóny
+a postavy (každá nová s náhodným platným vzhledem z `/api/meta`), vstoupí do zóny
 a chodí na náhodná průchozí místa. Když bota zabije mob, za 1–3 s pošle `respawn`; s `--attack`
 boti občas zaútočí na nejbližšího viditelného moba. Na konci vypíše souhrn (připojení, pohyby,
 boj, chyby, kolik hráčů každý bot viděl proti celkovému počtu v zóně) a volitelně tick p99 ze
@@ -213,39 +235,45 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 
 ## Skripty
 
-| Příkaz                 | Co dělá                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `pnpm dev`             | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                 |
-| `pnpm build`           | content bundle + produkční build serveru (tsup) a klienta (Vite)                                 |
-| `pnpm typecheck`       | kontrola typů ve všech balíčcích                                                                 |
-| `pnpm lint`            | ESLint                                                                                           |
-| `pnpm lint:boundaries` | hranice mezi balíčky a moduly (dependency-cruiser)                                               |
-| `pnpm test`            | unit testy (Vitest)                                                                              |
-| `pnpm content:check`   | validace obsahu: schémata, křížové reference, i18n klíče                                         |
-| `pnpm content:build`   | zápis `content/dist/content.bundle.json`                                                         |
-| `pnpm sim:run`         | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí) nebo `combat`  |
-| `pnpm format`          | Prettier (`pnpm format:check` jen kontroluje)                                                    |
-| `pnpm db:generate`     | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                            |
-| `pnpm db:migrate`      | aplikuje migrace (server je jinak aplikuje sám při startu)                                       |
-| `pnpm check`           | vše, co spouští CI: typecheck, lint, boundaries, format, content, test, build, sim:run           |
-| `pnpm map:generate`    | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)      |
-| `pnpm e2e`             | E2E: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify`, `play`, `game`, `shell`, `entrypoint`, `all` |
-| `pnpm loadtest`        | boti v zóně (`-- --bots 50 --duration 120 --assert-aoi [--attack]`, `tools/loadtest/README.md`)  |
+| Příkaz                 | Co dělá                                                                                         |
+| ---------------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm dev`             | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                |
+| `pnpm build`           | content bundle + produkční build serveru (tsup) a klienta (Vite)                                |
+| `pnpm typecheck`       | kontrola typů ve všech balíčcích                                                                |
+| `pnpm lint`            | ESLint                                                                                          |
+| `pnpm lint:boundaries` | hranice mezi balíčky a moduly (dependency-cruiser)                                              |
+| `pnpm test`            | unit testy (Vitest)                                                                             |
+| `pnpm content:check`   | validace obsahu: schémata, křížové reference, i18n klíče                                        |
+| `pnpm content:build`   | zápis `content/dist/content.bundle.json`                                                        |
+| `pnpm sim:run`         | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí) nebo `combat` |
+| `pnpm format`          | Prettier (`pnpm format:check` jen kontroluje)                                                   |
+| `pnpm db:generate`     | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                           |
+| `pnpm db:migrate`      | aplikuje migrace (server je jinak aplikuje sám při startu)                                      |
+| `pnpm check`           | vše, co spouští CI: typecheck, lint, boundaries, format, content, assets, test, build, sim:run  |
+| `pnpm assets:build`    | jen lokálně: z archivů v `assets/vendor/` vyrobí modely a textury v `apps/client/public/game/`  |
+| `pnpm assets:check`    | ověří doručené soubory proti `content/assets.yaml` (SHA-256, rozpočty, licence, `CREDITS.md`)   |
+| `pnpm assets:credits`  | přegeneruje `apps/client/public/CREDITS.md` z manifestu                                         |
+| `pnpm map:generate`    | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)     |
+| `pnpm e2e`             | E2E: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify`, `play`, `look`, `game`, `shell`, `all` …    |
+| `pnpm loadtest`        | boti v zóně (`-- --bots 50 --duration 120 --assert-aoi [--attack]`, `tools/loadtest/README.md`) |
 
 ## Struktura
 
 ```
 apps/
   client/            Vite + three, HTML/CSS UI, @colyseus/sdk (render, ui, net, input, i18n, audio, settings)
+                     public/game/ = zpracované modely a textury (M4.3), public/CREDITS.md = autoři
   server/            Colyseus server: HTTP API (/api), rooms, auth, persistence (Drizzle), metrics
 packages/
   sim/               čistá herní simulace bez I/O: core (World, EventBus, Scheduler, Rng, Clock) + modules
   protocol/          Zod schémata zpráv, PROTOCOL_VERSION, chybové kódy
-  shared/            vzorce řízené konstantami z balance.yaml
+  shared/            vzorce řízené konstantami z balance.yaml, pravidla vzhledu postavy (M4.3)
   content-schema/    Zod schémata obsahu
-content/             YAML obsah, balance.yaml, i18n/cs.yaml, maps/
+content/             YAML obsah, balance.yaml, i18n/cs.yaml, maps/, appearance.yaml, assets.yaml,
+                     visuals/ (co čím kreslit), licenses/ (kopie důkazů licencí)
 tools/
   content-build/     validace a build content bundlu
+  asset-pipeline/    pnpm assets:build|check|credits: archivy → GLB/WebP, manifest licencí (M4.3)
   sim-runner/        headless simulace s invarianty (scénáře idle, walkers a combat)
   map-gen/           deterministický generátor Tiled mapy zóny (pnpm map:generate)
   e2e/               end-to-end scénáře přes veřejný vstup (fetch + @colyseus/sdk)
@@ -412,7 +440,7 @@ platné hodnoty zůstanou a zbytek dostane výchozí hodnoty. Zvuk začne hrát 
 nebo stisku klávesy (pravidla prohlížečů pro automatické přehrávání).
 
 **Dodané soubory a jejich formát** (vše pod `apps/client/public/`, každý jde nahradit, žádný není
-povinný; zvuky jsou CC0, autoři v `apps/client/public/audio/CREDITS.md`):
+povinný; zvuky jsou CC0, autoři od M4.3 v `apps/client/public/CREDITS.md` a `content/assets.yaml`):
 
 | Soubor (kontext v `content/audio.yaml`)                                                     | Formát pro náhradu                                                                                              |
 | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -431,7 +459,43 @@ nedekóduje, takové zvuky (okolí pole a většina krátkých efektů) tam pak 
 v `apps/client/src/ui/art.ts`. Podrobnosti v [docs/milestones/M4.4.md](docs/milestones/M4.4.md)
 §12 a v [docs/modules/client-shell.md](docs/modules/client-shell.md).
 
+## Grafika a assety (M4.3)
+
+Modely a textury jsou zpracované, vybrané soubory z CC0 balíčků (Quaternius, Kenney, KayKit,
+VoxelCoreLab; písma pod OFL). Surové archivy se stahují jen lokálně do `assets/vendor/` (je
+v `.gitignore` i `.dockerignore`) a nikdy se necommitují. Pipeline `tools/asset-pipeline`
+z nich podle receptů deterministicky vyrobí GLB (kvantizované vrcholy, WebP textury 256–1024 px,
+bez Draco/meshopt, aby CSP nemusela povolit WASM) do `apps/client/public/game/`, zapíše strojový
+manifest licencí `content/assets.yaml` (balíček, autor, licence `CC0-1.0` nebo `OFL-1.1`, SHA-256
+archivu a souboru, velikost, rozpočet, skupina načítání), zkopíruje důkazy licencí do
+`content/licenses/` a vygeneruje titulky `apps/client/public/CREDITS.md`:
+
+```bash
+pnpm assets:build      # jen lokálně, potřebuje assets/vendor/; druhý běh nic nezmění
+pnpm assets:check      # v pnpm check i CI, bez assets/vendor/: shoda souborů s manifestem
+pnpm assets:credits    # jen titulky z manifestu
+```
+
+Archivy jsou nedůvěryhodná data: pipeline je rozbaluje jen do scratch adresáře mimo repozitář
+(`RONNAGE_ASSET_SCRATCH`, výchozí `../.ronnage-asset-scratch`) a nic z nich nespouští. Rozpočet:
+všechny doručené soubory dohromady do 40 MB, první vstup do světa (skupiny `lobby` a `world`) do
+5 MB, moby se načítají líně, až se první objeví v okolí. Klient soubory načítá
+z `/game/…?v=<prvních 8 znaků SHA-256>`, nginx je posílá s `Cache-Control: immutable`, typem
+`model/gltf-binary` a gzipem. Každá entita má procedurální náhradu: kreslí se během načítání,
+při chybě a vždy na kvalitě „nízká“. Co čím kreslit (klipy animací, zbraně, moby, vrstvy terénu,
+rekvizity) je v `content/visuals/characters.yaml` a `world.yaml`, možnosti vzhledu postavy
+v `content/appearance.yaml`. Nový asset (jen se souhlasem a důkazem licence) popisuje
+[docs/assets.md](docs/assets.md).
+
+| Kvalita | Co se kreslí                                                                                                   |
+| ------- | -------------------------------------------------------------------------------------------------------------- |
+| nízká   | vzhled před M4.3: jednoduché tvary postav a rekvizit, plochý terén, bez stínů; barvy vzhledu postavy zůstávají |
+| střední | modely postav, mobů a rekvizit, textury terénu do 512 px, statická voda, stíny, 70 % keřů, 24 animací naplno   |
+| vysoká  | vše: textury do 1024 px, animovaná voda, větší stínová mapa, všechny keře, 48 animací naplno                   |
+
 ## Milníky
+
+Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](docs/roadmap.md).
 
 | Milník | Obsah                                                                                                | Akceptace                                                        | Stav   |
 | ------ | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------ |
@@ -442,14 +506,23 @@ v `apps/client/src/ui/art.ts`. Podrobnosti v [docs/milestones/M4.4.md](docs/mile
 | M4     | XP, level, staty                                                                                     | level-up podle `balance.yaml`                                    | hotovo |
 | M4.1   | ověření e-mailu (SMTP)                                                                               | neověřený účet nevstoupí do hry                                  | hotovo |
 | M4.2   | hratelnost: začátečnická oblast, brod, ukazatel cesty, predikce pohybu, kamera 360°, neutrální texty | nová postava úrovně 1 přežije první boj                          | hotovo |
-| M4.3   | grafika světa a postav, customizace postavy                                                          | textury terénu, modely postav, vzhled se uloží a vidí ho ostatní | plán   |
+| M4.3   | grafika světa a postav, customizace postavy                                                          | textury terénu, modely postav, vzhled se uloží a vidí ho ostatní | hotovo |
 | M4.4   | úvodní obrazovka a lobby s ilustrací a logem, herní menu, nastavení, hudba a zvuky                   | menu na Esc, hlasitost a kvalita grafiky se pamatují             | hotovo |
-| M5     | drop, pickup, inventář, equip                                                                        | předmět přežije restart                                          |        |
-| M7     | skilly a třídy (F2), před M6                                                                         | nová třída jen přes YAML                                         |        |
-| M6     | NPC obchod, perzistence, ledger, load test                                                           | 300 botů, tick p99 pod 30 ms                                     |        |
-| M8     | party, enchant (F2)                                                                                  | testy šancí se seedem                                            |        |
-| M9     | trade, craft, klany (F3)                                                                             | trade bez duplikace (test souběhu)                               |        |
-| M10    | PvP/karma, instance (F3–F4)                                                                          | stavový automat karmy pokryt testy                               |        |
+| P1     | provoz: zálohy s testem obnovy, ohlášená údržba, obnova hesla, serverová telemetrie, nahlášení chyby | obnova zálohy v CI projde, restart ohlásí odpočet                | plán   |
+| M4.5   | kompas, minimapa, mapa se špendlíkem, běh na Shift, přemapování kláves, jmenovky, nápis oblasti      | minimapa ukáže okolí, běh se v boji vypne                        | plán   |
+| M4.6   | pohyb WASD s kolizemi, kamera za postavou, průvodce prvními kroky                                    | 50 botů se `steer`, rozdíl pozic pod 0,5 m                       | plán   |
+| M4.7   | chat (okolí, zóna, šepot), blokování a nahlášení, minimální GM nástroje s auditem                    | dva prohlížeče si píšou, GM příkaz je v auditu                   | plán   |
+| M5     | drop, pickup, inventář, equip, právo na kořist, porovnání výbavy, vzácné moby                        | předmět přežije restart                                          | plán   |
+| M5.1   | události lite: invaze na město, víkend dvojnásobných XP                                              | invaze se seedem v `sim:run`, odměna pro všechny, kdo přispěli   | plán   |
+| M7     | skilly a třídy (F2), lišta rychlých akcí, buffy, sednout, assist, dovednosti mobů; před M6           | nová třída jen přes YAML                                         | plán   |
+| M6     | NPC rozhovory a obchod, perzistence, ledger, load test                                               | 300 botů, tick p99 pod 30 ms                                     | plán   |
+| M6.1   | úkoly a deník, úvodní linka, denní zakázky, hostinec, úspěchy                                        | nová postava dojde linkou do úrovně 8 (E2E)                      | plán   |
+| M6.2   | větší svět: zvětšená úžlabina, více zón s přechody, cestovní kameny                                  | přechod do 2. zóny a zpět bez duplikace                          | plán   |
+| M8     | party, přátelé, enchant (F2)                                                                         | testy šancí se seedem                                            | plán   |
+| M8.1   | světový boss, podíl na boji, sezónní akce                                                            | scénář `boss` v `sim:run`, kořist podle podílu                   | plán   |
+| M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                        | trade bez duplikace (test souběhu)                               | plán   |
+| M10    | PvP/karma, instance a první dungeon (F3–F4)                                                          | stavový automat karmy pokryt testy                               | plán   |
+| M11    | úrovně 21–40, druhé povolání, více procesů, angličtina                                               | 300 botů ve 3 zónách na 2 procesech                              | plán   |
 
 ## Známá omezení (M1)
 
@@ -543,12 +616,37 @@ Podrobně v [docs/milestones/M4.2.md](docs/milestones/M4.2.md) §14 a v
 - Bez souborů ilustrací, loga a zvuků hra ukáže CSS pozadí a textové logo a hraje potichu.
 - Panel nastavení neumí kvalitu náhledu v otevřeném lobby změnit za běhu (projeví se při
   dalším otevření lobby); měřič FPS je vpravo dole nad verzí.
-- Náhled postavy v lobby i postavy ve světě jsou zatím jednoduché tvary; skutečné modely přinese
-  M4.3. Náhled potřebuje WebGL, bez něj lobby ukáže jen text.
+- Náhled postavy potřebuje WebGL, bez něj lobby ukáže jen text (modely postav od M4.3).
 - Město pro výběr hudby je obdélník kolem hradeb a bran z mapy (bez nich kruh kolem spawnu).
 
 Podrobně v [docs/milestones/M4.4.md](docs/milestones/M4.4.md) a v
 [ADR 0013](docs/adr/0013-client-shell-settings-audio.md).
+
+## Známá omezení (M4.3)
+
+- Vzhled se volí jen při založení postavy, potom ho změnit nejde. Postavy z doby před M4.3 mají
+  výchozí vzhled svého povolání.
+- Bezplatná verze balíčku oděvů nemá brnění ani róbu: strážce nosí tónovaný oděv hraničáře,
+  runový mág oděv vesničana. Další oděvy půjdou doplnit receptem a záznamem v obsahu bez změny
+  kódu.
+- Animované modely mají jen vlk, pavouk a polní ušák (krysa z FBX); kanec, brouci a kamenný krunýř zůstávají
+  přebarvenými procedurálními tvary.
+- Server a klient se nasazují společně (protokol v5): starší otevřená záložka dostane při vstupu
+  4001 a obnoví se.
+- Archivy assetů nejsou v repozitáři, `pnpm assets:build` proto jde spustit jen tam, kde jsou
+  stažené; CI jen ověřuje shodu doručených souborů s manifestem.
+- Stromy mají 2,7–4,2 tisíce trojúhelníků (listy jsou samostatné karty a skoro se nezjednoduší),
+  v pohledu na okraj lesa tak na vysoké kvalitě vychází kolem 0,8 milionu trojúhelníků.
+- Brána je otevřený oblouk složený z dílů hradby (díl brány ze stavebnice je zavřený); soubor
+  `castle_gate.glb` (13 kB) se dál doručuje, ale svět ho nepoužívá.
+- Strážce má až 9–11 meshů na postavu (cíl 8), hůl runového mága drží postava v klidu šikmo přes
+  tělo a zjednodušená zřícená věž je hrubší; jde o kosmetické ladění receptů a `characters.yaml`.
+- Hráč schovaný za domem není vidět (střechy se neprůhlední).
+- Barva oděvu je jen jemný nádech přes texturu oblečení (například vínová na zeleném oděvu
+  hraničáře vypadá jako tmavší zelená).
+
+Podrobně v [docs/milestones/M4.3.md](docs/milestones/M4.3.md) §15 a v ADR
+[0014](docs/adr/0014-asset-pipeline-licensing.md) a [0015](docs/adr/0015-character-appearance.md).
 
 ## Verze
 

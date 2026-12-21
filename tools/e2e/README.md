@@ -4,8 +4,9 @@ Skript projde scénáře milníků M1 ([docs/milestones/M1.md](../../docs/milest
 M2 ([docs/milestones/M2.md](../../docs/milestones/M2.md) §8.3), M3
 ([docs/milestones/M3.md](../../docs/milestones/M3.md) §8), M4
 ([docs/milestones/M4.md](../../docs/milestones/M4.md) §9), M4.1
-([docs/milestones/M4.1.md](../../docs/milestones/M4.1.md) §10.2) a M4.2
-([docs/milestones/M4.2.md](../../docs/milestones/M4.2.md) §10) stejnou cestou jako prohlížeč: HTTP API pod `/api` a Colyseus pod `/ws` přes nginx
+([docs/milestones/M4.1.md](../../docs/milestones/M4.1.md) §10.2), M4.2
+([docs/milestones/M4.2.md](../../docs/milestones/M4.2.md) §10) a M4.3
+([docs/milestones/M4.3.md](../../docs/milestones/M4.3.md) §12) stejnou cestou jako prohlížeč: HTTP API pod `/api` a Colyseus pod `/ws` přes nginx
 v kontejneru `client` (nebo přes Vite proxy v `pnpm dev`). Používá Node `fetch`
 a `@colyseus/sdk`, cookies řeší ručně. Na první chybě skončí s popisem kroku a nenulovým kódem.
 
@@ -21,9 +22,10 @@ pnpm e2e -- m3                   # moby, boj, smrt a oživení (asi 3–4 minuty
 pnpm e2e -- m4                   # zkušenosti, level-up a jejich uložení (nejvýš 3 minuty)
 pnpm e2e -- verify               # ověření e-mailu přes vývojový mail sink (M4.1)
 pnpm e2e -- play                 # začátečnická louka, brod, částečná cesta, čerstvá úroveň (M4.2, do 6 minut)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + m1 až m4 + play proti pnpm dev (Vite proxy)
+pnpm e2e -- look                 # vzhled postavy: validace, uložení, vidí ho ostatní (M4.3, pár sekund)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + m1 až m4 + play + look proti pnpm dev (Vite proxy)
 pnpm e2e -- shell                # klientská skořápka M4.4 (sestavený klient: compose nebo vite preview)
-pnpm e2e -- all                  # entrypoint + shell + verify + m1 až m4 + play (jen compose stack)
+pnpm e2e -- all                  # entrypoint + assety M4.3 + shell + game (jen compose stack)
 ```
 
 Návratové kódy: `0` vše prošlo, `1` selhala kontrola (zpráva říká který krok a co přišlo),
@@ -66,7 +68,10 @@ hex>@ronnage.test` se strážcem `Lovec<8 náhodných písmen>`, aby vždy zač�
 (spotřebuje jednu registraci z limitu na běh; heslo je stejné `RONNAGE_E2E_PASSWORD`).
 Scénář `verify` si stejně tak založí `e2e-verify-<náhodný hex>@ronnage.test` s postavou
 `Posel<8 náhodných písmen>` a scénář `play` (M4.2) `e2e-play-<náhodný hex>@ronnage.test`
-s runovým mágem `Novic<8 náhodných písmen>`, aby vždy začínal jako nová postava úrovně 1. Oddělené účty zaručí, že chůze v `m2` ani boj a smrt v `m3` nikdy nepohnou
+s runovým mágem `Novic<8 náhodných písmen>`, aby vždy začínal jako nová postava úrovně 1.
+Scénář `look` (M4.3) si při každém běhu založí dva účty `e2e-look-<náhodný hex>@ronnage.test`
+se strážcem a runovým mágem `Vzhled<8 náhodných písmen>` (vzhled je po založení neměnný, takže
+potřebuje postavy bez historie). Oddělené účty zaručí, že chůze v `m2` ani boj a smrt v `m3` nikdy nepohnou
 postavami jiných scénářů. Doména `.test` je rezervovaná, žádný
 skutečný e-mail to není. Při prvním běhu se účty i postavy založí, další běhy je jen použijí
 (skript se nejdřív přihlásí, registruje jen při `invalid_credentials`, takže opakované běhy
@@ -84,10 +89,11 @@ vlastní heslo.
 | `m4`         | `pnpm e2e -- m4`         | zkušenosti, úrovně a jejich uložení (níže)                                                                                                                                                                                                                                                                              |
 | `verify`     | `pnpm e2e -- verify`     | ověření e-mailu nového účtu přes mail sink (M4.1, níže)                                                                                                                                                                                                                                                                 |
 | `play`       | `pnpm e2e -- play`       | hratelnost M4.2: nový runový mág na Medové louce do úrovně 2, brod, částečná cesta a `detour`, čerstvá úroveň hned po odchodu (níže)                                                                                                                                                                                    |
-| `game`       | `pnpm e2e -- game`       | `verify`, `m1` až `m4` a `play` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                                                                                     |
+| `look`       | `pnpm e2e -- look`       | vzhled postavy M4.3: neplatná volba → `appearance_invalid`, dvě postavy s různým vzhledem, vidí ho ostatní i po návratu (níže)                                                                                                                                                                                          |
+| `game`       | `pnpm e2e -- game`       | `verify`, `m1` až `m4`, `play` a `look` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                                                                             |
 | `entrypoint` | `pnpm e2e -- entrypoint` | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` vrací SPA (`index.html`, `no-cache`) |
 | `shell`      | `pnpm e2e -- shell`      | klientská skořápka M4.4 (jen klient, sestavený bundle, níže)                                                                                                                                                                                                                                                            |
-| `all`        | `pnpm e2e -- all`        | `entrypoint`, `shell`, `verify`, `m1`, `m2`, `m3`, `m4` a `play`                                                                                                                                                                                                                                                        |
+| `all`        | `pnpm e2e -- all`        | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `shell`, `verify`, `m1`–`m4`, `play` a `look`                                                                                                                                                                                                  |
 
 `entrypoint` dává smysl jen proti compose stacku (port 8080). Pod Vite dev serverem assety,
 CSP ani `/ws/api/` neplatí.
@@ -235,6 +241,24 @@ scénář má limit 6 minut.
 5. Odchod (consented, mimo boj) a hned **jeden** `GET /api/characters` (bez opakování) → úroveň 2:
    server počká na uložení při odchodu (nález 7 z playtestu). Nikdo nedostal zprávu `error`.
 
+## Co se kontroluje (scénář look)
+
+1. `GET /api/meta` hlásí `PROTOCOL_VERSION` (5), katalog `appearance.slots` není prázdný
+   a `appearanceDefaults` strážce i runového mága pokrývají každý slot.
+2. Dva nové ověřené účty (přes mail sink). `POST /api/characters` s neexistující možností
+   posledního slotu → `400 appearance_invalid` s `params.slot` (postava nevznikne, jméno zůstane
+   volné).
+3. Strážce dostane v každém slotu první nabízenou možnost odlišnou od výchozí, runový mág
+   poslední (obě respektují omezení `classes`), vzhledy se liší. Odpověď `201` i `GET
+/api/characters` vrátí přesně zvolený vzhled.
+4. Obě postavy vstoupí na spawn: každý klient vidí sebe i toho druhého s `PlayerState.appearance`
+   rovným `encodeAppearance(vzhled, pořadí slotů z /api/meta)`.
+5. Runový mág odejde a vrátí se: oba ho vidí se stejným vzhledem.
+
+Jen v `all` (nginx): `/CREDITS.md` odpoví 200 jako text (ne SPA) a zmiňuje CC0; první GLB
+z `content/assets.yaml` na `/game/…glb?v=<sha8>` odpoví 200 s `content-type: model/gltf-binary`,
+`cache-control` s dlouhým `max-age` a `immutable` a tělem binárního glTF (hlavička `glTF`).
+
 ## Co se kontroluje (scénář shell)
 
 M4.4 mění jen klienta (úvodní obrazovka, lobby, herní nabídka, nastavení, zvuk), takže skript
@@ -252,7 +276,7 @@ v prohlížeči podle [docs/milestones/M4.4.md](../../docs/milestones/M4.4.md) �
    i `.ogg`, takže se ověří i typy z nginx). Soubory jsou v repozitáři, chybějící je chyba.
    Sloty `/art/*`: buď skutečný soubor (typ obrázku), nebo 404 či SPA `text/html`, což klient
    bere jako chybějící soubor (zůstane CSS pozadí, žádná chyba).
-5. `GET /api/meta` hlásí stále `PROTOCOL_VERSION` (M4.4 protokol nemění).
+5. `GET /api/meta` hlásí `PROTOCOL_VERSION` skriptu (M4.4 protokol neměnil, od M4.3 je 5).
 
 Proti `pnpm dev` bez Dockeru: `pnpm build`, pak v `apps/client`
 `RONNAGE_SERVER_URL=http://127.0.0.1:2567 npx vite preview` (proxy `/api` a `/ws` jako dev

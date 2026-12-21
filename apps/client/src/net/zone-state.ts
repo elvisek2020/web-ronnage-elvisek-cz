@@ -18,6 +18,8 @@ export interface PlayerSnapshot {
   level: number;
   hpPct: number;
   dead: boolean;
+  /** M4.3: encoded appearance (`PlayerStateView.appearance`; decode with `decodeAppearance`). */
+  appearance: string;
 }
 
 /** Copy of one `state.mobs` entry (see `MobStateView`, M3). */
@@ -95,6 +97,8 @@ export function snapshotOf(player: PlayerStateView): PlayerSnapshot {
     level: player.level,
     hpPct: player.hpPct,
     dead: player.dead,
+    // Static per player (M4.3); a missing field (not decoded yet) reads as "class defaults".
+    appearance: typeof player.appearance === 'string' ? player.appearance : '',
   };
 }
 

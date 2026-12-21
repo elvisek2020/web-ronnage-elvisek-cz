@@ -1,0 +1,7 @@
+Page URL: https://opengameart.org/content/10-impactshield-blocks
+Retrieved (UTC): 2026-12-21 07:54:36
+Author: StarNinjas
+License(s) on page: CC0
+Downloaded (UTC): 2026-12-21 07:54:38
+File: impact_-_starninjas.zip  bytes: 128502  source: https://opengameart.org/sites/default/files/impact_-_starninjas.zip
+sha256: 4592764795344ae010561b0191b059a0e7ed8c2d2e6c0e96171debaa346cf311  impact_-_starninjas.zip

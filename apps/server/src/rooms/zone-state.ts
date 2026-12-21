@@ -31,6 +31,11 @@ export const PlayerState = schema(
     hpPct: t.uint8(),
     /** `vitals.dead` present. */
     dead: t.boolean(),
+    /**
+     * M4.3 (protocol v5): resolved appearance as `encodeAppearance` string; static, set once in
+     * `onPlayerEntered` from the character record (the sim does not know appearance).
+     */
+    appearance: t.string(),
   },
   'PlayerState',
 );

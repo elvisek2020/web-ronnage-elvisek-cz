@@ -1,4 +1,11 @@
-import { PCFShadowMap, PerspectiveCamera, Timer, WebGLRenderer, type Scene } from 'three';
+import {
+  PCFShadowMap,
+  PerspectiveCamera,
+  Timer,
+  WebGLRenderer,
+  type Scene,
+  type WebGLInfo,
+} from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { CameraRig } from './camera-rig';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
@@ -6,6 +13,8 @@ import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 export interface RenderView {
   /** The camera the scene is drawn with (positioned by the rig every frame). */
   readonly camera: PerspectiveCamera;
+  /** Draw statistics of the last frame (M4.3 debug stats, `?debug=render`). */
+  readonly info: WebGLInfo;
   /**
    * Applies a quality profile (M4.4 §4.3): pixel ratio, shadows, camera far plane at once;
    * `antialias` only when the renderer is created (next page load).
@@ -81,6 +90,7 @@ export function startRenderer(
 
   return {
     camera,
+    info: renderer.info,
     setQuality(next) {
       // Every settings change (e.g. a volume slider) re-applies the profile: resizing the
       // drawing buffer clears the canvas, so an unchanged profile must be a no-op.

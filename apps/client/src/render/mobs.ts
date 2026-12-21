@@ -1,8 +1,13 @@
 /**
- * Mob figures (M3): one procedural creature per `state.mobs` entry (only mobs in the area of
- * interest are in the state), drawn from an interpolation buffer like other players, with a DOM
- * nameplate (name + level, HP bar while selected), walk bob and leg swing, attack lunge, hit
- * flash, and a fall + fade when the mob dies (the server removes the corpse after `corpse_s`).
+ * Mob figures (M3): one creature per `state.mobs` entry (only mobs in the area of interest are in
+ * the state), drawn from an interpolation buffer like other players, with a DOM nameplate (name +
+ * level, HP bar while selected), hit flash, and a fall/death clip + fade when the mob dies (the
+ * server removes the corpse after `corpse_s`).
+ *
+ * M4.3: each mob is a `CreatureFigure` – a GLB model with clips where content maps one (wolf;
+ * loaded lazily on the first such mob in the area of interest), else the procedural creature
+ * (walk bob, leg swing, attack lunge, fall), which is also the fallback while loading, on load
+ * errors and on the `low` preset.
  */
 import { Group, type Scene } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -10,13 +15,13 @@ import type { MobSnapshot } from '../net';
 import type { Translate } from '../i18n/translator';
 import { safeColor } from '../util/color';
 import { nameplateVisible, type PickCandidate, type TabCandidate } from '../util/targeting';
-import { buildCreature, creatureModelOf, poseLegs, type Creature } from './creatures';
-import { EntityFx } from './entity-fx';
+import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
+import { renderCatalog, type RenderCatalog } from './assets/catalog';
+import { CreatureFigure } from './figures/creature-figure';
 import { InterpolationBuffer } from './interpolation';
+import type { LodCandidate } from './players';
 import { lerpAngle, smoothingFactor } from './smoothing';
-import { bobOffset, bobPhaseStep } from './walk-bob';
 
-const BOB_FADE_RATE = 10;
 const TURN_RATE = 14;
 /** Gap between the creature's top and its nameplate (m, at scale 1). */
 const NAMEPLATE_GAP = 0.35;
@@ -26,8 +31,7 @@ const MAX_SCALE = 5;
 
 interface MobFigure {
   root: Group;
-  creature: Creature;
-  fx: EntityFx;
+  creature: CreatureFigure;
   label: CSS2DObject;
   nameplate: HTMLElement;
   hpFill: HTMLElement;
@@ -39,22 +43,35 @@ interface MobFigure {
   z: number;
   y: number;
   heading: number;
-  bobPhase: number;
-  bobAmount: number;
+  fullRate: boolean;
 }
 
 export function clampScale(scale: number): number {
   return Number.isFinite(scale) ? Math.min(Math.max(scale, MIN_SCALE), MAX_SCALE) : 1;
 }
 
+export interface MobFiguresOptions {
+  readonly registry?: AssetRegistry;
+  readonly catalog?: RenderCatalog | null;
+  readonly models?: boolean;
+}
+
 export class MobFigures {
   private readonly figures = new Map<number, MobFigure>();
   private selected: number | null = null;
+  private readonly registry: AssetRegistry;
+  private readonly catalog: RenderCatalog | null;
+  private models: boolean;
 
   constructor(
     private readonly scene: Scene,
     private readonly t: Translate,
-  ) {}
+    options: MobFiguresOptions = {},
+  ) {
+    this.catalog = options.catalog === undefined ? renderCatalog() : options.catalog;
+    this.registry = options.registry ?? sharedAssetRegistry();
+    this.models = options.models ?? true;
+  }
 
   get count(): number {
     return this.figures.size;
@@ -80,7 +97,7 @@ export class MobFigures {
       heading: mob.heading,
       moving: mob.moving && !mob.dead,
     });
-    figure.fx.setDead(mob.dead, nowMs);
+    figure.creature.setDead(mob.dead, nowMs);
     if (previous.level !== mob.level || previous.nameKey !== mob.nameKey) this.writeLabel(figure);
     this.writeHp(figure);
   }
@@ -90,13 +107,20 @@ export class MobFigures {
     if (!figure) return;
     figure.label.removeFromParent();
     this.scene.remove(figure.root);
-    for (const material of figure.creature.materials) material.dispose();
+    figure.creature.dispose();
     this.figures.delete(id);
     if (this.selected === id) this.selected = null;
   }
 
   clear(): void {
     for (const id of [...this.figures.keys()]) this.remove(id);
+  }
+
+  /** `RenderQuality.models` changed: GLB creatures swap with the procedural ones. */
+  setModels(enabled: boolean): void {
+    if (enabled === this.models) return;
+    this.models = enabled;
+    for (const figure of this.figures.values()) figure.creature.setModels(enabled);
   }
 
   /** Shows the HP bar on the nameplate of the selected mob. */
@@ -111,15 +135,17 @@ export class MobFigures {
     }
   }
 
-  lunge(id: number, nowMs: number): boolean {
+  /** The mob attacked (combat event `src`). */
+  attack(id: number, nowMs: number): boolean {
     const figure = this.figures.get(id);
-    figure?.fx.lunge(nowMs);
+    figure?.creature.attack(nowMs);
     return figure !== undefined;
   }
 
-  flash(id: number, nowMs: number): boolean {
+  /** The mob was hit (combat event `dst`, not a miss). */
+  hit(id: number, nowMs: number): boolean {
     const figure = this.figures.get(id);
-    figure?.fx.flash(nowMs);
+    figure?.creature.hit(nowMs);
     return figure !== undefined;
   }
 
@@ -153,6 +179,41 @@ export class MobFigures {
     for (const [id, f] of this.figures) yield { id, x: f.x, z: f.z, dead: f.last.dead };
   }
 
+  /** Level-of-detail candidates relative to `(x, z)` (the camera target). */
+  *lodCandidates(x: number, z: number): Iterable<LodCandidate> {
+    for (const figure of this.figures.values()) {
+      if (!figure.creature.animated) {
+        figure.fullRate = true;
+        continue;
+      }
+      const dx = figure.x - x;
+      const dz = figure.z - z;
+      yield {
+        distanceSq: dx * dx + dz * dz,
+        x: figure.x,
+        y: figure.y,
+        z: figure.z,
+        setFullRate: (full) => {
+          figure.fullRate = full;
+        },
+        setCastShadow: (cast) => {
+          figure.creature.setCastShadow(cast);
+        },
+      };
+    }
+  }
+
+  /** Debug stats: figures, figures with a full-rate mixer, GLB figures. */
+  stats(): { figures: number; animated: number; models: number } {
+    let animated = 0;
+    let models = 0;
+    for (const figure of this.figures.values()) {
+      if (figure.creature.modelShown) models += 1;
+      if (figure.creature.animated && figure.fullRate) animated += 1;
+    }
+    return { figures: this.figures.size, animated, models };
+  }
+
   /** Moves every mob for the frame; `focus` is the own character (nameplate distance). */
   update(
     dtS: number,
@@ -160,27 +221,23 @@ export class MobFigures {
     heightAt: (x: number, z: number) => number,
     focus: { x: number; z: number } | null,
   ): void {
-    const fade = smoothingFactor(dtS, BOB_FADE_RATE);
     const turn = smoothingFactor(dtS, TURN_RATE);
     for (const figure of this.figures.values()) {
       const pose = figure.buffer.sample(nowMs);
+      let walked = 0;
+      let moving = false;
       if (pose) {
-        const walked = Math.hypot(pose.x - figure.x, pose.z - figure.z);
+        walked = Math.hypot(pose.x - figure.x, pose.z - figure.z);
         figure.x = pose.x;
         figure.z = pose.z;
-        if (walked < 2) {
-          figure.bobPhase = (figure.bobPhase + bobPhaseStep(walked / figure.scale)) % (Math.PI * 2);
-        }
-        const moving = pose.moving && !figure.last.dead;
-        figure.bobAmount += ((moving ? 1 : 0) - figure.bobAmount) * fade;
+        moving = pose.moving && !figure.last.dead;
         figure.heading = lerpAngle(figure.heading, pose.heading, turn);
       }
       figure.y = heightAt(figure.x, figure.z);
       figure.root.position.set(figure.x, figure.y, figure.z);
       figure.root.rotation.y = figure.heading;
-      figure.creature.body.position.y = bobOffset(figure.bobPhase, figure.bobAmount) * 0.6;
-      poseLegs(figure.creature.legs, figure.bobPhase, figure.bobAmount);
-      figure.fx.apply(nowMs);
+      figure.creature.update(dtS, nowMs, walked, moving, figure.scale, figure.fullRate);
+      figure.label.position.y = (figure.creature.height + NAMEPLATE_GAP) * figure.scale;
       figure.label.visible = focus
         ? nameplateVisible(Math.hypot(figure.x - focus.x, figure.z - focus.z))
         : true;
@@ -188,13 +245,17 @@ export class MobFigures {
   }
 
   private add(mob: MobSnapshot): MobFigure {
-    const creature = buildCreature(creatureModelOf(mob.model), safeColor(mob.color));
+    const creature = new CreatureFigure(mob.model, safeColor(mob.color), {
+      registry: this.registry,
+      catalog: this.catalog,
+      models: this.models,
+    });
     const scale = clampScale(mob.scale);
     const root = new Group();
     root.name = `mob:${mob.id}`;
     const scaled = new Group();
     scaled.scale.setScalar(scale);
-    scaled.add(creature.body);
+    scaled.add(creature.root);
 
     const nameText = document.createElement('span');
     nameText.className = 'nameplate__name';
@@ -221,7 +282,6 @@ export class MobFigures {
     const figure: MobFigure = {
       root,
       creature,
-      fx: new EntityFx(creature.body, creature.materials, true),
       label,
       nameplate,
       hpFill,
@@ -233,8 +293,7 @@ export class MobFigures {
       z: mob.z,
       y: 0,
       heading: mob.heading,
-      bobPhase: 0,
-      bobAmount: 0,
+      fullRate: true,
     };
     this.figures.set(mob.id, figure);
     this.writeLabel(figure);

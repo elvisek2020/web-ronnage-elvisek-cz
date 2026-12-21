@@ -1,0 +1,146 @@
+/**
+ * DOM-free logic of the appearance picker on the character creation screen (M4.3,
+ * docs/milestones/M4.3.md §7.9): rules from `/api/meta` (`appearance` catalog + class
+ * `appearanceDefaults`), the options a class may pick, class defaults, "Náhodně" and the row view
+ * model. The server validates the final choice again (`validateAppearance`); the client always
+ * sends the full selection. Unit-tested; `appearance-panel.ts` wires it to the DOM.
+ */
+import type { AppearanceOptionView, MetaResponse } from '@ronnage/protocol';
+import {
+  defaultAppearance,
+  resolveAppearance,
+  type Appearance,
+  type AppearanceRules,
+} from '@ronnage/shared';
+
+type MetaAppearance = Pick<MetaResponse, 'appearance' | 'classes'>;
+type SlotView = MetaResponse['appearance']['slots'][number];
+
+/** Rules for `@ronnage/shared` from the meta response (meta lists offered options only). */
+export function appearanceRulesFromMeta(meta: MetaAppearance): AppearanceRules {
+  return {
+    slots: meta.appearance.slots.map((slot) => ({
+      id: slot.id,
+      options: slot.options.map((option) => ({ id: option.id, classes: option.classes })),
+    })),
+    defaults: Object.fromEntries(
+      meta.classes.map((playable) => [playable.id, playable.appearanceDefaults]),
+    ),
+  };
+}
+
+/** Options of a slot that `classId` may pick (UI order). */
+export function offeredOptions(slot: SlotView, classId: string): AppearanceOptionView[] {
+  return slot.options.filter(
+    (option) => option.classes === undefined || option.classes.includes(classId),
+  );
+}
+
+/** The look of a new character of `classId` (every slot, class defaults). */
+export function defaultSelection(meta: MetaAppearance, classId: string): Appearance {
+  return defaultAppearance(appearanceRulesFromMeta(meta), classId);
+}
+
+/**
+ * A complete, valid selection for `classId` from anything (missing slots, options of another class
+ * → class defaults). A class change runs every choice through this, but the form resets to the
+ * new class's defaults instead (`defaultSelection`).
+ */
+export function completeSelection(
+  meta: MetaAppearance,
+  classId: string,
+  selection: Readonly<Record<string, string>>,
+): Appearance {
+  return resolveAppearance(selection, appearanceRulesFromMeta(meta), classId);
+}
+
+/** `selection` with `slotId` set to `optionId`, or unchanged when the class may not pick it. */
+export function selectOption(
+  meta: MetaAppearance,
+  classId: string,
+  selection: Readonly<Record<string, string>>,
+  slotId: string,
+  optionId: string,
+): Appearance {
+  const slot = meta.appearance.slots.find((candidate) => candidate.id === slotId);
+  const allowed = slot ? offeredOptions(slot, classId).some((o) => o.id === optionId) : false;
+  const next = completeSelection(meta, classId, selection);
+  if (allowed) next[slotId] = optionId;
+  return next;
+}
+
+/** A random offered option in every slot ("Náhodně"); `random` returns [0, 1). */
+export function randomSelection(
+  meta: MetaAppearance,
+  classId: string,
+  random: () => number = Math.random,
+): Appearance {
+  const result = defaultSelection(meta, classId);
+  for (const slot of meta.appearance.slots) {
+    const options = offeredOptions(slot, classId);
+    if (options.length === 0) continue;
+    const roll = random();
+    const index = Math.min(
+      options.length - 1,
+      Math.max(0, Math.floor((Number.isFinite(roll) ? roll : 0) * options.length)),
+    );
+    result[slot.id] = (options[index] as AppearanceOptionView).id;
+  }
+  return result;
+}
+
+/** Whether two selections pick the same option in every slot of the catalog. */
+export function sameSelection(
+  meta: MetaAppearance,
+  a: Readonly<Record<string, string>>,
+  b: Readonly<Record<string, string>>,
+): boolean {
+  return meta.appearance.slots.every((slot) => a[slot.id] === b[slot.id]);
+}
+
+export interface AppearanceOptionRow {
+  readonly id: string;
+  readonly nameKey: string;
+  /** `#rrggbb` swatch of a tint option, else null (labelled chip). */
+  readonly color: string | null;
+  readonly selected: boolean;
+}
+
+export interface AppearanceSlotRow {
+  readonly id: string;
+  readonly kind: SlotView['kind'];
+  readonly nameKey: string;
+  /** `tint` slots render swatches, the rest labelled chips. */
+  readonly swatches: boolean;
+  readonly options: readonly AppearanceOptionRow[];
+}
+
+/**
+ * One row per catalog slot with at least one option for `classId` (catalog order), the selected
+ * option marked. `selection` is completed first, so exactly one option per row is selected.
+ */
+export function appearanceRows(
+  meta: MetaAppearance,
+  classId: string,
+  selection: Readonly<Record<string, string>>,
+): AppearanceSlotRow[] {
+  const complete = completeSelection(meta, classId, selection);
+  const rows: AppearanceSlotRow[] = [];
+  for (const slot of meta.appearance.slots) {
+    const options = offeredOptions(slot, classId);
+    if (options.length === 0) continue;
+    rows.push({
+      id: slot.id,
+      kind: slot.kind,
+      nameKey: slot.nameKey,
+      swatches: slot.kind === 'tint',
+      options: options.map((option) => ({
+        id: option.id,
+        nameKey: option.nameKey,
+        color: slot.kind === 'tint' && option.color ? option.color : null,
+        selected: complete[slot.id] === option.id,
+      })),
+    });
+  }
+  return rows;
+}

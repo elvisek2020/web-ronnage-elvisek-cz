@@ -1,10 +1,19 @@
-import { Box3, Group, Mesh, MeshLambertMaterial, type BufferGeometry, type Material } from 'three';
+import {
+  Box3,
+  Color,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  type BufferGeometry,
+  type Material,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { FALLBACK_CLASS_COLOR } from '../util/color';
 import {
   CHARACTER_MODEL_HEIGHT,
   IDLE_BOB_AMPLITUDE_M,
   IDLE_BOB_PERIOD_S,
+  PROCEDURAL_SKIN,
   buildCharacterModel,
   idleBobOffset,
 } from './character-model';
@@ -24,17 +33,20 @@ function materialOf(mesh: Mesh): MeshLambertMaterial {
 }
 
 describe('buildCharacterModel', () => {
-  it('builds the world figure from four primitives, feet on the ground, facing +Z', () => {
+  it('builds the world figure from primitives, feet on the ground, facing +Z', () => {
     const model = buildCharacterModel('#3366cc');
     const meshes = meshesOf(model);
-    expect(meshes).toHaveLength(4);
-    const box = new Box3().setFromObject(model.root);
-    expect(box.min.y).toBeCloseTo(0, 5);
-    expect(box.max.y).toBeCloseTo(CHARACTER_MODEL_HEIGHT, 1);
+    // Body, shoulders, head, nose + the hair cap (hidden without hair).
+    expect(meshes).toHaveLength(5);
+    expect(meshes.filter((mesh) => mesh.visible)).toHaveLength(4);
+    const visible = new Box3();
+    for (const mesh of meshes) if (mesh.visible) visible.expandByObject(mesh);
+    expect(visible.min.y).toBeCloseTo(0, 5);
+    expect(visible.max.y).toBeCloseTo(CHARACTER_MODEL_HEIGHT, 1);
     expect(CHARACTER_MODEL_HEIGHT).toBeGreaterThan(1.7);
     expect(CHARACTER_MODEL_HEIGHT).toBeLessThan(1.9);
     // The nose reaches further forward (+Z) than the back of the body.
-    expect(box.max.z).toBeGreaterThan(Math.abs(box.min.z));
+    expect(visible.max.z).toBeGreaterThan(Math.abs(visible.min.z));
   });
 
   it('tints the body with the class colour and the trim darker', () => {
@@ -43,7 +55,7 @@ describe('buildCharacterModel', () => {
     expect(materialOf(torso).color.getHexString()).toBe('3366cc');
     const trim = materialOf(shoulders).color;
     expect(trim.r).toBeLessThan(materialOf(torso).color.r);
-    expect(materialOf(head).color.getHexString()).toBe('e2c29f');
+    expect(materialOf(head).color.getHexString()).toBe(PROCEDURAL_SKIN.slice(1));
 
     model.setColor('#cc3333');
     expect(materialOf(torso).color.getHexString()).toBe('cc3333');
@@ -51,25 +63,45 @@ describe('buildCharacterModel', () => {
     expect(materialOf(torso).color.getHexString()).toBe(FALLBACK_CLASS_COLOR.slice(1));
   });
 
-  it('owns its geometries and materials (two models share nothing)', () => {
+  it('shows the appearance colours (M4.3): outfit tint, skin, hair cap', () => {
+    const model = buildCharacterModel({
+      classColor: '#808080',
+      outfitTint: '#ff8000',
+      skin: '#5a3b2c',
+      hair: '#cfac68',
+    });
+    const [torso, , head, , hair] = meshesOf(model) as [Mesh, Mesh, Mesh, Mesh, Mesh];
+    // Class colour multiplied by the outfit tint.
+    expect(materialOf(torso).color.getHexString()).toBe(
+      new Color('#808080').multiply(new Color('#ff8000')).getHexString(),
+    );
+    expect(materialOf(head).color.getHexString()).toBe('5a3b2c');
+    expect(hair.visible).toBe(true);
+    expect(materialOf(hair).color.getHexString()).toBe('cfac68');
+
+    model.setColors({ classColor: '#808080', outfitTint: '#ffffff', skin: 'bad', hair: null });
+    expect(materialOf(torso).color.getHexString()).toBe('808080');
+    expect(materialOf(head).color.getHexString()).toBe(PROCEDURAL_SKIN.slice(1));
+    expect(hair.visible).toBe(false);
+  });
+
+  it('owns its materials (two models share none) and shares the geometries', () => {
     const a = meshesOf(buildCharacterModel('#808080'));
     const b = meshesOf(buildCharacterModel('#808080'));
     for (let i = 0; i < a.length; i += 1) {
-      expect(a[i]?.geometry).not.toBe(b[i]?.geometry);
+      expect(a[i]?.geometry).toBe(b[i]?.geometry);
       expect(a[i]?.material).not.toBe(b[i]?.material);
     }
   });
 
-  it('disposes every geometry and material once and detaches from the parent', () => {
-    const model = buildCharacterModel('#808080');
-    const resources = new Set<BufferGeometry | Material>();
-    for (const mesh of meshesOf(model)) {
-      resources.add(mesh.geometry);
-      resources.add(materialOf(mesh));
-    }
-    const disposed = new Set<BufferGeometry | Material>();
+  it('disposes every own material once, keeps the shared geometries and detaches', () => {
+    const model = buildCharacterModel('#808080', true);
+    expect(meshesOf(model).every((mesh) => mesh.castShadow)).toBe(true);
+    const materials = new Set<Material>(meshesOf(model).map(materialOf));
+    const geometries = new Set<BufferGeometry>(meshesOf(model).map((mesh) => mesh.geometry));
     let events = 0;
-    for (const resource of resources) {
+    const disposed = new Set<BufferGeometry | Material>();
+    for (const resource of [...materials, ...geometries]) {
       resource.addEventListener('dispose', () => {
         disposed.add(resource);
         events += 1;
@@ -79,9 +111,10 @@ describe('buildCharacterModel', () => {
     parent.add(model.root);
     model.dispose();
     model.dispose();
-    // 4 geometries + 3 materials (body, trim, skin), each exactly once.
-    expect(disposed.size).toBe(7);
-    expect(events).toBe(7);
+    // 4 materials (body, trim, skin, hair), each exactly once; geometries are shared.
+    expect(disposed.size).toBe(4);
+    expect(events).toBe(4);
+    expect(model.materials).toHaveLength(4);
     expect(model.root.parent).toBeNull();
   });
 

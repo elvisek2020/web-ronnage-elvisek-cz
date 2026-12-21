@@ -1,4 +1,4 @@
-import type { ZoneScene } from '@ronnage/content-schema';
+import type { WorldVisuals, ZoneScene } from '@ronnage/content-schema';
 import {
   AmbientLight,
   BoxGeometry,
@@ -14,15 +14,19 @@ import {
   Mesh,
   MeshLambertMaterial,
   PlaneGeometry,
+  RepeatWrapping,
   Scene,
   type BufferGeometry,
   type Material,
   type Object3D,
+  type Texture,
 } from 'three';
-import { buildProps, type Props } from './props';
+import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
+import { renderCatalog } from './assets/catalog';
 import { buildSignposts, type LabelText, type Signposts } from './signposts';
-import type { RenderQuality } from './render-quality';
+import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { buildTerrain, type Terrain } from './terrain';
+import { createPropLayer, type PropLayer } from './world/prop-layer';
 
 const SKY = 0x9cc3d9;
 /** Meadow beyond the zone edge so the horizon never shows the void (fog hides the rim). */
@@ -35,6 +39,45 @@ const SHADOW_EXTENT = 45;
 /** The outer meadow sinks below the stream bed once a zone map is drawn on top of it. */
 const OUTER_GROUND_Y_PLACEHOLDER = -0.05;
 const OUTER_GROUND_Y_UNDER_MAP = -0.7;
+
+/** Textured outer meadow: a little darker than the zone grass, so the zone edge still reads. */
+const OUTER_TEXTURED_COLOR = 0xc4ccb4;
+
+/** Shipped world assets (M4.3); null = procedural look only (tests, bundles without assets). */
+export interface WorldSceneAssets {
+  readonly registry: AssetRegistry;
+  readonly visuals: WorldVisuals;
+}
+
+export interface WorldSceneOptions {
+  /** Defaults to the baked render catalog with the page-wide asset registry. */
+  readonly assets?: WorldSceneAssets | null;
+}
+
+/** The baked catalog's world visuals with the shared registry (null without a catalog). */
+export function defaultWorldAssets(): WorldSceneAssets | null {
+  const catalog = renderCatalog();
+  return catalog ? { registry: sharedAssetRegistry(), visuals: catalog.visuals.world } : null;
+}
+
+/** Whether a quality preset draws anything from shipped world assets (else nothing is fetched). */
+export function usesWorldAssets(quality: RenderQuality): boolean {
+  return quality.terrain === 'textured' || quality.propModels;
+}
+
+/**
+ * Texture offset that keeps the outer meadow's texture fixed in the world while the disc follows
+ * the camera (disc of `radius` m at (x, z), UVs 0–1 across its diameter, `tileM` per repeat).
+ */
+export function outerMeadowOffset(
+  x: number,
+  z: number,
+  radius: number,
+  tileM: number,
+): { u: number; v: number } {
+  const fract = (value: number) => value - Math.floor(value);
+  return { u: fract((x - radius) / tileM), v: fract((-z - radius) / tileM) };
+}
 
 /** Zone extent and spawn point (the subset of `ZoneInfo` the scene needs). */
 export interface ZoneLayout {
@@ -57,7 +100,10 @@ export interface WorldScene {
   heightAt(x: number, z: number): number;
   /** Keeps the sun's shadow frustum around the point the camera looks at. */
   focus(x: number, z: number): void;
-  /** Graphics quality (M4.4 §4.3): sun shadows on/off, shadow map size, fog distances. */
+  /**
+   * Graphics quality (M4.4 §4.3): sun shadows on/off, shadow map size, fog distances; M4.3:
+   * textured terrain, water and outer meadow, GLB props, vegetation density, water animation.
+   */
   setQuality(quality: RenderQuality): void;
 }
 
@@ -146,7 +192,12 @@ const CRATES: ReadonlyArray<readonly [x: number, y: number, z: number]> = [
  * the spawn point. Decoration only (no gameplay meaning); before `placeZone` it sits at the origin.
  * `label` translates the signpost texts of zone maps (i18n keys).
  */
-export function createWorldScene(label: LabelText = (key) => key): WorldScene {
+export function createWorldScene(
+  label: LabelText = (key) => key,
+  options: WorldSceneOptions = {},
+): WorldScene {
+  const assets = options.assets === undefined ? defaultWorldAssets() : options.assets;
+  let quality: RenderQuality = DEFAULT_RENDER_QUALITY;
   const scene = new Scene();
   scene.background = new Color(SKY);
   const fog = new Fog(SKY, 55, 150);
@@ -196,16 +247,71 @@ export function createWorldScene(label: LabelText = (key) => key): WorldScene {
   }
   scene.add(scenery);
 
+  // M4.3: textured outer meadow (loaded on the first textured preset; the flat one until then).
+  let outerTextured: { material: MeshLambertMaterial; map: Texture; tileM: number } | null = null;
+  let outerLoading = false;
+  const placeOuterTexture = () => {
+    if (!outerTextured) return;
+    const { u, v } = outerMeadowOffset(
+      outerGround.position.x,
+      outerGround.position.z,
+      OUTER_GROUND_RADIUS,
+      outerTextured.tileM,
+    );
+    outerTextured.map.offset.set(u, v);
+  };
+  const applyOuter = () => {
+    outerGround.material =
+      quality.terrain === 'textured' && outerTextured ? outerTextured.material : materials.wild;
+  };
+  const loadOuter = (source: WorldSceneAssets) => {
+    if (outerLoading) return;
+    outerLoading = true;
+    const tileM = source.visuals.terrain.tile_m;
+    source.registry.texture(source.visuals.terrain.outer).then(
+      (shared) => {
+        const map = shared.clone();
+        map.wrapS = RepeatWrapping;
+        map.wrapT = RepeatWrapping;
+        const repeats = (OUTER_GROUND_RADIUS * 2) / tileM;
+        map.repeat.set(repeats, repeats);
+        map.needsUpdate = true;
+        outerTextured = {
+          map,
+          tileM,
+          material: new MeshLambertMaterial({
+            map,
+            color: OUTER_TEXTURED_COLOR,
+            flatShading: true,
+          }),
+        };
+        placeOuterTexture();
+        applyOuter();
+      },
+      () => {},
+    );
+  };
+
   const focus = (x: number, z: number) => {
     sun.target.position.set(x, 0, z);
     sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
     outerGround.position.x = x;
     outerGround.position.z = z;
+    placeOuterTexture();
   };
   focus(0, 0);
 
   let zoneHasArea = true;
-  let map: { id: string; terrain: Terrain; props: Props; signposts: Signposts } | null = null;
+  let map: { id: string; terrain: Terrain; props: PropLayer; signposts: Signposts } | null = null;
+  /** Applies the M4.3 quality fields to the map and starts the asset loads they need. */
+  const applyAssetQuality = () => {
+    if (assets && quality.terrain === 'textured') loadOuter(assets);
+    applyOuter();
+    if (!map) return;
+    if (assets && usesWorldAssets(quality)) assets.registry.prefetch('world');
+    map.terrain.setQuality(quality);
+    map.props.setQuality(quality);
+  };
   const showPlaceholder = (show: boolean) => {
     scenery.visible = show;
     zoneGround.visible = show && zoneHasArea;
@@ -231,11 +337,12 @@ export function createWorldScene(label: LabelText = (key) => key): WorldScene {
         map = null;
       }
       if (zoneScene) {
-        const terrain = buildTerrain(zoneScene);
-        const props = buildProps(zoneScene, terrain.heightAt);
+        const terrain = buildTerrain(zoneScene, assets);
+        const props = createPropLayer(zoneScene, terrain.heightAt, assets);
         const signposts = buildSignposts(zoneScene, label, terrain.heightAt);
         scene.add(terrain.group, props.group, signposts.group);
         map = { id: zoneScene.id, terrain, props, signposts };
+        applyAssetQuality();
       }
       showPlaceholder(map === null);
     },
@@ -243,7 +350,9 @@ export function createWorldScene(label: LabelText = (key) => key): WorldScene {
       return map ? map.terrain.heightAt(x, z) : 0;
     },
     focus,
-    setQuality(quality) {
+    setQuality(next) {
+      quality = next;
+      applyAssetQuality();
       fog.near = quality.fogNear;
       fog.far = quality.fogFar;
       const size = quality.shadowMapSize;

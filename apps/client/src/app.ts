@@ -583,10 +583,14 @@ export class App {
         maxCharacters: list.maxCharacters,
         accountEmail: this.session.account?.email ?? null,
         notice,
-        create: async (name, classId) => {
+        create: async (name, classId, appearance) => {
           try {
             await this.session.withAccessToken((token) =>
-              this.deps.api.createCharacter(token, { name, classId }),
+              this.deps.api.createCharacter(token, {
+                name,
+                classId,
+                ...(appearance ? { appearance: { ...appearance } } : {}),
+              }),
             );
           } catch (error) {
             if (!isEmailNotVerified(error)) throw error;
@@ -599,6 +603,7 @@ export class App {
         logout: () => void this.logout(),
         backToTitle: () => this.showTitle(),
         previewPixelRatioCap: qualityProfile(this.settings.get().graphics.quality).pixelRatioCap,
+        previewModels: qualityProfile(this.settings.get().graphics.quality).models,
       }),
     );
   }

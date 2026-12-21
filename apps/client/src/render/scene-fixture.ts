@@ -35,6 +35,9 @@ const PROPS: MapProp[] = [
   { model: 'stall', x: 3.5, z: 1.5, rot: 0, scale: 1 },
   { model: 'fence', x: 0.5, z: 0.2, rot: 0, scale: 1, width: 1 },
   { model: 'gate', x: 3.8, z: 1.5, rot: Math.PI / 2, scale: 1, width: 1 },
+  // M4.3: a small ruined tower and a second bush (density thinning, variants).
+  { model: 'ruin_tower', x: 2, z: 2, rot: 0, scale: 0.5 },
+  { model: 'bush', x: 2.5, z: 2.5, rot: 0, scale: 0.8 },
 ];
 
 export function tinyScene(): ZoneScene {

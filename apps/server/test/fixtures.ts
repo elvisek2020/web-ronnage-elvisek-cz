@@ -87,6 +87,115 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
 };
 
 /**
+ * M4.3: minimal appearance/assets/visuals parts (schema-valid; asset ids need not exist). One
+ * `body` slot with one option; tests of the customisation build a richer catalog.
+ */
+export const TEST_APPEARANCE: ContentBundle['appearance'] = {
+  slots: [{ id: 'body', kind: 'body', name_key: 'ui.appearance.slot.body' }],
+  options: {
+    body: [
+      { id: 'base', name_key: 'appearance.body.base', model: 'asset.test_body', deprecated: false },
+    ],
+  },
+  outfits: { ranger: { parts_by_body: { base: ['asset.test_outfit'] } } },
+};
+/**
+ * M4.3: a richer customisation catalog for the appearance tests (not the real content): a body
+ * slot, a tint with a deprecated option and a part with a warden-only option.
+ */
+export const RICH_APPEARANCE: ContentBundle['appearance'] = {
+  slots: [
+    { id: 'body', kind: 'body', name_key: 'ui.appearance.slot.body' },
+    { id: 'skin', kind: 'tint', target: 'skin', name_key: 'ui.appearance.slot.skin' },
+    { id: 'hair', kind: 'part', name_key: 'ui.appearance.slot.hair' },
+  ],
+  options: {
+    body: [
+      { id: 'sturdy', name_key: 'appearance.body.sturdy', model: 'asset.b1', deprecated: false },
+      { id: 'slender', name_key: 'appearance.body.slender', model: 'asset.b2', deprecated: false },
+    ],
+    skin: [
+      { id: 'fair', name_key: 'appearance.skin.fair', color: '#ecc7ab', deprecated: false },
+      { id: 'tan', name_key: 'appearance.skin.tan', color: '#ad7c55', deprecated: false },
+      { id: 'ashen', name_key: 'appearance.skin.ashen', color: '#999999', deprecated: true },
+    ],
+    hair: [
+      { id: 'none', name_key: 'appearance.hair.none', deprecated: false },
+      { id: 'long', name_key: 'appearance.hair.long', parts: ['asset.h1'], deprecated: false },
+      {
+        id: 'crest',
+        name_key: 'appearance.hair.crest',
+        parts: ['asset.h2'],
+        classes: ['class.warden'],
+        deprecated: false,
+      },
+    ],
+  },
+  outfits: {
+    ranger: { parts_by_body: { sturdy: ['asset.o1'], slender: ['asset.o2'] } },
+    peasant: { parts_by_body: { sturdy: ['asset.o3'], slender: ['asset.o4'] } },
+  },
+};
+
+/** Class defaults matching RICH_APPEARANCE (warden, rune mage and the room tests' fighter). */
+export const RICH_DEFAULTS = {
+  'class.warden': { body: 'sturdy', skin: 'fair', hair: 'crest' },
+  'class.rune_mage': { body: 'slender', skin: 'tan', hair: 'long' },
+  'class.test_fighter': { body: 'slender', skin: 'tan', hair: 'none' },
+} as const satisfies Record<string, Record<string, string>>;
+
+/** `content` with RICH_APPEARANCE and RICH_DEFAULTS on the classes it has. */
+export function withRichAppearance(content: ContentBundle): ContentBundle {
+  const classes = Object.fromEntries(
+    Object.entries(content.classes).map(([id, value]) => [
+      id,
+      {
+        ...value,
+        appearance: {
+          ...value.appearance,
+          defaults: { ...(RICH_DEFAULTS as Record<string, Record<string, string>>)[id] },
+        },
+      },
+    ]),
+  );
+  return { ...content, appearance: RICH_APPEARANCE, classes };
+}
+
+export const TEST_ASSETS: ContentBundle['assets'] = {
+  budget: { total_bytes: 1, first_entry_bytes: 1 },
+  packs: {},
+  files: {},
+};
+const TEST_CLIP = { asset: 'asset.test_anim', clip: 'Idle' } as const;
+export const TEST_VISUALS: ContentBundle['visuals'] = {
+  characters: {
+    animations: {
+      idle: TEST_CLIP,
+      walk: TEST_CLIP,
+      run: TEST_CLIP,
+      attack_melee: TEST_CLIP,
+      attack_cast: TEST_CLIP,
+      hit: TEST_CLIP,
+      death: TEST_CLIP,
+    },
+    gear: {},
+    creatures: {},
+    rules: {
+      run_speed_mps: 3,
+      idle_speed_mps: 0.2,
+      crossfade_s: 0.2,
+      attack_max_speedup: 2,
+      character_height_m: 1.8,
+    },
+  },
+  world: {
+    terrain: { tile_m: 4, layers: {}, outer: 'asset.test_texture' },
+    water: { texture: 'asset.test_texture', flow_mps: 0, color: '#336699', opacity: 0.8 },
+    props: {},
+  },
+};
+
+/**
  * Empty content so server tests do not depend on the real content set (or on content:build
  * having run).
  */
@@ -102,6 +211,9 @@ export function emptyContent(): ContentBundle {
     shops: {},
     maps: {},
     balance: TEST_BALANCE,
+    appearance: TEST_APPEARANCE,
+    assets: TEST_ASSETS,
+    visuals: TEST_VISUALS,
     i18n: { cs: {} },
   };
 }
@@ -121,7 +233,7 @@ export const TEST_CLASS: ContentBundle['classes'][string] = {
   id: 'class.test_fighter',
   name_key: 'class.test_fighter.name',
   description_key: 'class.test_fighter.description',
-  appearance: { color: '#808080' },
+  appearance: { color: '#808080', outfit: 'ranger', attack_anim: 'melee', defaults: {} },
   attributes: { str: 10, dex: 10, con: 10, int: 10, wis: 10, will: 10 },
   base_hp: 100,
   base_mp: 50,

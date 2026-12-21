@@ -19,8 +19,10 @@ import {
   createSessionRepository,
   type Database,
 } from '../src/persistence';
+import { RICH_DEFAULTS, withRichAppearance } from './fixtures';
 import {
   createApiHarness,
+  httpTestContent,
   refreshCookieValue,
   request,
   type RunningApi,
@@ -47,6 +49,8 @@ describe.skipIf(!url)('HTTP API on PostgreSQL', () => {
       sessions: createSessionRepository(database.db),
       characters: createCharacterRepository(database.db),
       now: Date.now,
+      // M4.3: a catalog with several slots, so the stored jsonb round trip is meaningful.
+      content: withRichAppearance(httpTestContent()),
     });
   });
   afterAll(async () => {
@@ -83,6 +87,7 @@ describe.skipIf(!url)('HTTP API on PostgreSQL', () => {
     expect(created.status).toBe(201);
     const { character } = CreateCharacterResponseSchema.parse(created.body);
     expect(character.name).toBe(name);
+    expect(character.appearance).toEqual(RICH_DEFAULTS['class.warden']);
 
     const list = await call('GET', API_ROUTES.characters, { bearer: accessToken });
     expect(CharacterListResponseSchema.parse(list.body).characters).toEqual([character]);
@@ -97,5 +102,37 @@ describe.skipIf(!url)('HTTP API on PostgreSQL', () => {
     ).toBe(204);
     const after = await call('POST', API_ROUTES.refresh, { refreshCookie: rotated, csrf: true });
     expect(after.status).toBe(401);
+  });
+
+  it('M4.3: stores the chosen appearance as jsonb and rejects an invalid one', async () => {
+    const call = (method: string, path: string, options = {}) =>
+      request(api.baseUrl, method, path, { ip: '203.0.113.8', ...options });
+    const email = testEmail('db-look');
+    const password = testPassword();
+    expect((await call('POST', API_ROUTES.register, { body: { email, password } })).status).toBe(
+      201,
+    );
+    const login = await call('POST', API_ROUTES.login, { body: { email, password } });
+    const { accessToken } = SessionResponseSchema.parse(login.body);
+    const letters = [...randomBytes(8)].map((b) => String.fromCharCode(97 + (b % 26))).join('');
+
+    const invalid = await call('POST', API_ROUTES.characters, {
+      body: { name: `Vz${letters}`, classId: 'class.rune_mage', appearance: { hair: 'crest' } },
+      bearer: accessToken,
+    });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body).toEqual(httpErrorBody('appearance_invalid', { slot: 'hair' }));
+
+    const created = await call('POST', API_ROUTES.characters, {
+      body: { name: `Vz${letters}`, classId: 'class.rune_mage', appearance: { body: 'sturdy' } },
+      bearer: accessToken,
+    });
+    expect(created.status).toBe(201);
+    const look = { body: 'sturdy', skin: 'tan', hair: 'long' };
+    expect(CreateCharacterResponseSchema.parse(created.body).character.appearance).toEqual(look);
+    const list = await call('GET', API_ROUTES.characters, { bearer: accessToken });
+    expect(
+      CharacterListResponseSchema.parse(list.body).characters.map((c) => c.appearance),
+    ).toEqual([look]);
   });
 });

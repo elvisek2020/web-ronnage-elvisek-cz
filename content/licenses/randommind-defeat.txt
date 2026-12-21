@@ -1,0 +1,7 @@
+Page URL: https://opengameart.org/content/medieval-defeat-theme
+Retrieved (UTC): 2026-12-21 07:53:26
+Author: RandomMind
+License(s) on page: CC0
+Downloaded (UTC): 2026-12-21 07:53:50
+File: defeat.wav  bytes: 11934230  source: https://opengameart.org/sites/default/files/defeat.wav
+sha256: 832a9062921000cde7044f18838d11682c578067db0c60a124d95473bb122fc8  defeat.wav

@@ -9,9 +9,10 @@
   --shell-glass-solid: rgb(13 18 22 / 97%);
   --shell-edge: rgb(217 180 90 / 22%);
   --shell-gold: #f3dc9a;
+  /* M4.3: Cinzel (OFL) when the optional fonts.css ships it, else the system serif stack. */
   --shell-serif:
-    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
-    serif;
+    Cinzel, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia,
+    'Times New Roman', serif;
   --shell-pad-x: clamp(24px, 5vw, 120px);
   --shell-pad-y: clamp(20px, 5vh, 72px);
   /* Scales the shell with the viewport: ~14 px at 1024–1280 px wide, ~17 px at 1920, 24 px at 4K. */
@@ -715,6 +716,26 @@
   max-width: 38em;
   margin: 0 0 0.6em;
   line-height: 1.55;
+}
+
+.about__packs {
+  max-width: 38em;
+  margin: 0 0 0.6em;
+  padding-left: 1.2em;
+  line-height: 1.5;
+}
+
+.about__pack {
+  margin: 0.15em 0;
+}
+
+.about__link {
+  color: var(--hud-accent);
+}
+
+.about__link:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
 }
 
 .controls__sections {

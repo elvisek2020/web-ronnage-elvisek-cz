@@ -1,0 +1,268 @@
+# Downloaded packs the asset pipeline may read (docs/assets.md, ADR 0014). Metadata for the licence
+# manifest; `vendor` is the archive (or folder of loose files) under assets/vendor/, `evidence` the
+# download evidence in assets/vendor/_evidence/ (copied to content/licenses/ when the pack ships).
+# The archive sha256 values are read from the evidence and re-verified against the vendor files on
+# every `pnpm assets:build`. Only CC0-1.0 and OFL-1.1 may ship (anything else needs a new ADR).
+
+quaternius_base_characters:
+  title: 'Universal Base Characters'
+  author: Quaternius
+  url: https://quaternius.itch.io/universal-base-characters
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: quaternius-universal-base-characters
+  vendor: 'models/quaternius-universal-base-characters/Universal Base Characters[Standard].zip'
+quaternius_outfits_fantasy:
+  title: 'Modular Character Outfits - Fantasy'
+  author: Quaternius
+  url: https://quaternius.itch.io/modular-character-outfits-fantasy
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: quaternius-modular-outfits-fantasy
+  vendor: 'models/quaternius-modular-outfits-fantasy/Modular Character Outfits - Fantasy[Standard].zip'
+quaternius_ual1:
+  title: 'Universal Animation Library'
+  author: Quaternius
+  url: https://quaternius.itch.io/universal-animation-library
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: quaternius-ual1
+  vendor: 'models/quaternius-ual1/Universal Animation Library[Standard].zip'
+quaternius_ual2:
+  title: 'Universal Animation Library 2'
+  author: Quaternius
+  url: https://quaternius.itch.io/universal-animation-library-2
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: quaternius-ual2
+  vendor: 'models/quaternius-ual2/Universal Animation Library 2[Standard].zip'
+quaternius_medieval_weapons:
+  title: 'LowPoly Medieval Weapons'
+  author: Quaternius
+  url: https://quaternius.itch.io/lowpoly-medieval-weapons
+  license: CC0-1.0
+  license_quote: 'CC0 License'
+  downloaded: '2026-12-21'
+  evidence: quaternius-medieval-weapons
+  vendor: 'models/quaternius-medieval-weapons/Medieval Weapons Pack by Quaternius.zip'
+quaternius_fantasy_props:
+  title: 'Fantasy Props MegaKit'
+  author: Quaternius
+  url: https://quaternius.itch.io/fantasy-props-megakit
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: quaternius-fantasy-props
+  vendor: 'models/quaternius-fantasy-props/Fantasy Props MegaKit[Standard].zip'
+kaykit_adventurers:
+  title: 'KayKit - Character Pack: Adventurers'
+  author: Kay Lousberg
+  url: https://kaylousberg.itch.io/kaykit-adventurers
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: kaykit-adventurers
+  vendor: 'models/kaykit-adventurers/KayKit_Adventurers_Free_2.0.zip'
+quaternius_animated_animals_ultimate:
+  title: 'Ultimate Animated Animals'
+  author: Quaternius
+  url: https://quaternius.com/packs/ultimateanimatedanimals.html
+  license: CC0-1.0
+  license_quote: 'https://creativecommons.org/publicdomain/zero/1.0/ (CC0)'
+  downloaded: '2026-12-21'
+  evidence: quaternius-ultimate-animated-animals
+  vendor: 'models/quaternius-ultimate-animated-animals'
+quaternius_easy_enemies:
+  title: 'Animated Easy Enemies'
+  author: Quaternius
+  url: https://quaternius.itch.io/animated-easy-enemies
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: quaternius-easy-enemies
+  vendor: 'models/quaternius-easy-enemies/Easy Animated Enemy Pack - Jan 2019.zip'
+quaternius_farm_animals:
+  title: 'LowPoly Animated Animals (Farm Animals)'
+  author: Quaternius
+  url: https://quaternius.itch.io/lowpoly-animated-animals
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: quaternius-animated-animals
+  vendor: 'models/quaternius-animated-animals/Farm Animals Animated  by Quaternius.zip'
+voxelcorelab_watercolor_terrain:
+  title: 'Watercolor Terrain Textures'
+  author: VoxelCoreLab
+  url: https://voxelcorelab.itch.io/watercolor-terrain-textures
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: voxelcorelab-watercolor-terrain
+  vendor: 'textures/voxelcorelab-watercolor-terrain/VoxelCoreLab_Watercolor_Terrain_Textures_1024px.zip'
+quaternius_stylized_nature:
+  title: 'Stylized Nature MegaKit'
+  author: Quaternius
+  url: https://quaternius.itch.io/stylized-nature-megakit
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: quaternius-stylized-nature
+  vendor: 'models/quaternius-stylized-nature/Stylized Nature MegaKit[Standard].zip'
+quaternius_medieval_village:
+  title: 'Medieval Village MegaKit'
+  author: Quaternius
+  url: https://quaternius.itch.io/medieval-village-megakit
+  license: CC0-1.0
+  license_quote: 'Creative Commons Zero v1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: quaternius-medieval-village
+  vendor: 'models/quaternius-medieval-village/Medieval Village MegaKit[Standard].zip'
+kenney_castle_kit:
+  title: 'Castle Kit'
+  author: Kenney
+  url: https://kenney-assets.itch.io/castle-kit
+  license: CC0-1.0
+  license_quote: 'CC0 1.0 Universal'
+  downloaded: '2026-12-21'
+  evidence: kenney-castle-kit
+  vendor: 'models/kenney-castle-kit/kenney_castle-kit.zip'
+quaternius_modular_ruins:
+  title: 'Ultimate Modular Ruins'
+  author: Quaternius
+  url: https://quaternius.com/packs/ultimatemodularruins.html
+  license: CC0-1.0
+  license_quote: 'https://creativecommons.org/publicdomain/zero/1.0/ (CC0)'
+  downloaded: '2026-12-21'
+  evidence: quaternius-ultimate-modular-ruins
+  vendor: 'models/quaternius-ultimate-modular-ruins'
+font_cinzel:
+  title: 'Cinzel'
+  author: The Cinzel Project Authors
+  url: https://github.com/google/fonts/tree/main/ofl/cinzel
+  license: OFL-1.1
+  license_quote: 'SIL Open Font License 1.1'
+  downloaded: '2026-12-21'
+  evidence: font-cinzel
+  vendor: 'fonts/cinzel'
+font_alegreya_sans:
+  title: 'Alegreya Sans'
+  author: The Alegreya Sans Project Authors
+  url: https://github.com/google/fonts/tree/main/ofl/alegreyasans
+  license: OFL-1.1
+  license_quote: 'SIL Open Font License 1.1'
+  downloaded: '2026-12-21'
+  evidence: font-alegreya-sans
+  vendor: 'fonts/alegreya-sans'
+# Audio of M4.4 (apps/client/public/audio/): transcoded in M4.4, the pipeline only records them.
+randommind_exploration:
+  title: 'Medieval: Exploration'
+  author: RandomMind
+  url: https://opengameart.org/content/medieval-exploration
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: randommind-medieval-exploration
+  vendor: 'audio/randommind-medieval-exploration'
+randommind_harvest_season:
+  title: 'Medieval: Harvest Season'
+  author: RandomMind
+  url: https://opengameart.org/content/medieval-harvest-season
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: randommind-harvest-season
+  vendor: 'audio/randommind-harvest-season'
+randommind_old_tower_inn:
+  title: 'Medieval: The Old Tower Inn'
+  author: RandomMind
+  url: https://opengameart.org/content/medieval-the-old-tower-inn
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: randommind-old-tower-inn
+  vendor: 'audio/randommind-old-tower-inn'
+randommind_battle:
+  title: 'Medieval: Battle'
+  author: RandomMind
+  url: https://opengameart.org/content/medieval-battle
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: randommind-battle
+  vendor: 'audio/randommind-battle'
+randommind_defeat:
+  title: 'Medieval: Defeat Theme'
+  author: RandomMind
+  url: https://opengameart.org/content/medieval-defeat-theme
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: randommind-defeat
+  vendor: 'audio/randommind-defeat'
+thimras_park_ambiences:
+  title: 'Park Ambiences'
+  author: Thimras
+  url: https://opengameart.org/content/park-ambiences
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: thimras-park-river
+  vendor: 'audio/thimras-park-river'
+isaiah658_ambient_birds:
+  title: 'Ambient Bird Sounds'
+  author: isaiah658
+  url: https://opengameart.org/content/ambient-bird-sounds
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: isaiah658-ambient-birds
+  vendor: 'audio/isaiah658-ambient-birds'
+starninjas_impact_blocks:
+  title: '10 Impact/Shield Blocks'
+  author: StarNinjas
+  url: https://opengameart.org/content/10-impactshield-blocks
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: starninjas-impact-shield-blocks
+  vendor: 'audio/starninjas-impact-shield-blocks/impact_-_starninjas.zip'
+rubberduck_rpg_sfx:
+  title: '80 CC0 RPG SFX'
+  author: rubberduck
+  url: https://opengameart.org/content/80-cc0-rpg-sfx
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: rubberduck-80-rpg-sfx
+  vendor: 'audio/rubberduck-80-rpg-sfx/80-CC0-RPG-SFX_0.zip'
+artisticdude_rpg_sound_pack:
+  title: 'RPG Sound Pack'
+  author: artisticdude
+  url: https://opengameart.org/content/rpg-sound-pack
+  license: CC0-1.0
+  license_quote: 'CC0'
+  downloaded: '2026-12-21'
+  evidence: artisticdude-rpg-sound-pack
+  vendor: 'audio/artisticdude-rpg-sound-pack/rpg_sound_pack.zip'
+kenney_music_jingles:
+  title: 'Music Jingles'
+  author: Kenney
+  url: https://kenney.nl/assets/music-jingles
+  license: CC0-1.0
+  license_quote: 'Creative Commons CC0'
+  downloaded: '2026-12-21'
+  evidence: kenney-music-jingles
+  vendor: 'audio/kenney-music-jingles/kenney_music-jingles.zip'
+kenney_interface_sounds:
+  title: 'Interface Sounds'
+  author: Kenney
+  url: https://kenney.nl/assets/interface-sounds
+  license: CC0-1.0
+  license_quote: 'Creative Commons CC0'
+  downloaded: '2026-12-21'
+  evidence: kenney-interface-sounds
+  vendor: 'audio/kenney-interface-sounds/kenney_interface-sounds.zip'

@@ -1,6 +1,13 @@
-import { Box3, Mesh, Vector3 } from 'three';
+import { Box3, Color, Mesh, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { buildCreature, creatureModelOf, poseLegs, type CreatureModel } from './creatures';
+import {
+  buildCreature,
+  creatureModelOf,
+  paletteColor,
+  paletteTrim,
+  poseLegs,
+  type CreatureModel,
+} from './creatures';
 import { clampScale } from './mobs';
 
 const LEGS: Record<CreatureModel, number> = {
@@ -16,7 +23,9 @@ describe('buildCreature', () => {
     const creature = buildCreature(model, '#806040');
     expect(creature.legs).toHaveLength(LEGS[model]);
     expect(creature.materials).toHaveLength(2);
-    expect(creature.materials[0]?.color.getHexString()).toBe('806040');
+    expect(creature.materials[0]?.color.getHexString()).toBe(
+      paletteColor('#806040').getHexString(),
+    );
     const box = new Box3().setFromObject(creature.body);
     // Stands on the ground and fits its declared height (nameplate, picking).
     expect(box.min.y).toBeGreaterThan(-0.1);
@@ -86,5 +95,27 @@ describe('poseLegs', () => {
     expect(Math.sign(frontLeft?.pivot.rotation.x ?? 0)).toBe(
       -Math.sign(frontRight?.pivot.rotation.x ?? 0),
     );
+  });
+});
+
+describe('paletteColor (M4.3 restyle)', () => {
+  it('keeps the hue but washes the colour towards the paper tone', () => {
+    const base = new Color('#806040');
+    const styled = paletteColor('#806040');
+    const a = { h: 0, s: 0, l: 0 };
+    const b = { h: 0, s: 0, l: 0 };
+    base.getHSL(a);
+    styled.getHSL(b);
+    expect(Math.abs(a.h - b.h)).toBeLessThan(0.03);
+    expect(b.s).toBeLessThan(a.s);
+    expect(b.l).toBeGreaterThan(a.l);
+    // Deterministic.
+    expect(paletteColor('#806040').getHexString()).toBe(styled.getHexString());
+  });
+
+  it('gives a darker trim', () => {
+    const body = paletteColor('#9a9a9a');
+    const trim = paletteTrim(body);
+    expect(trim.r + trim.g + trim.b).toBeLessThan(body.r + body.g + body.b);
   });
 });

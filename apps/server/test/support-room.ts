@@ -68,6 +68,7 @@ export class FakeCharacters implements CharacterRepository {
       mp: 50,
       karma: 0,
       pkCount: 0,
+      appearance: {},
       version: 1,
       createdAt: new Date(0),
       ...overrides,
@@ -224,6 +225,7 @@ export function playersOf(room: JoinedRoom): PlayerStateView[] {
       hpPct: p.hpPct,
       dead: p.dead,
       moving: p.moving,
+      appearance: p.appearance,
     });
   });
   return players.sort((a, b) => a.name.localeCompare(b.name));
@@ -325,6 +327,8 @@ export function playerNear(player: {
   level?: number;
   hpPct?: number;
   dead?: boolean;
+  /** M4.3: encoded appearance; any string unless given. */
+  appearance?: string;
 }) {
   return {
     id: player.id === undefined ? (expect.any(Number) as unknown) : player.id,
@@ -338,6 +342,7 @@ export function playerNear(player: {
     level: player.level ?? 1,
     hpPct: player.hpPct ?? 100,
     dead: player.dead ?? false,
+    appearance: player.appearance ?? (expect.any(String) as unknown),
   };
 }
 

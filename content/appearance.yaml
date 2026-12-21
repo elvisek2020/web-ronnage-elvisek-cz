@@ -1,0 +1,70 @@
+# Character customisation catalog (M4.3, docs/milestones/M4.3.md §5.1, ADR 0015).
+# Slot order = order on the creation screen = canonical order of the wire string
+# (PlayerState.appearance "body=sturdy;skin=fair;..."). Option ids are stored per character in the
+# database: never rename or delete one, set `deprecated: true` instead.
+# Names are neutral (no gendered wording): body types are builds, not genders.
+# Models: asset ids from content/assets.yaml (Quaternius Universal Base Characters, hair rigged to
+# the head bone, Modular Character Outfits; one shared 65-joint skeleton).
+
+slots:
+  - { id: body, kind: body, name_key: ui.appearance.slot.body }
+  - { id: skin, kind: tint, target: skin, name_key: ui.appearance.slot.skin }
+  - { id: hair, kind: part, name_key: ui.appearance.slot.hair }
+  - { id: hair_color, kind: tint, target: hair, name_key: ui.appearance.slot.hair_color }
+  - { id: beard, kind: part, name_key: ui.appearance.slot.beard }
+  - { id: outfit_color, kind: tint, target: outfit, name_key: ui.appearance.slot.outfit_color }
+
+options:
+  body:
+    - { id: sturdy, name_key: appearance.body.sturdy, model: asset.body_sturdy }
+    - { id: slender, name_key: appearance.body.slender, model: asset.body_slender }
+
+  # Multiplied into the (neutral, light) skin texture of the head and the bare-skin outfit parts.
+  skin:
+    - { id: pale, name_key: appearance.skin.pale, color: '#f6dfd0' }
+    - { id: fair, name_key: appearance.skin.fair, color: '#ecc7ab' }
+    - { id: olive, name_key: appearance.skin.olive, color: '#cfa27c' }
+    - { id: tan, name_key: appearance.skin.tan, color: '#ad7c55' }
+    - { id: brown, name_key: appearance.skin.brown, color: '#80563a' }
+    - { id: deep, name_key: appearance.skin.deep, color: '#5a3b2c' }
+
+  hair:
+    - { id: none, name_key: appearance.hair.none }
+    - id: short
+      name_key: appearance.hair.short
+      parts_by_body: { sturdy: [asset.hair_short_sturdy], slender: [asset.hair_short_slender] }
+    - { id: parted, name_key: appearance.hair.parted, parts: [asset.hair_parted] }
+    - { id: long, name_key: appearance.hair.long, parts: [asset.hair_long] }
+    - { id: buns, name_key: appearance.hair.buns, parts: [asset.hair_buns] }
+
+  # Multiplied into the (desaturated) hair texture of hair, beard and eyebrows.
+  hair_color:
+    - { id: black, name_key: appearance.hair_color.black, color: '#2b2522' }
+    - { id: dark_brown, name_key: appearance.hair_color.dark_brown, color: '#4b3526' }
+    - { id: chestnut, name_key: appearance.hair_color.chestnut, color: '#7b4b2d' }
+    - { id: copper, name_key: appearance.hair_color.copper, color: '#a4532c' }
+    - { id: blond, name_key: appearance.hair_color.blond, color: '#cfac68' }
+    - { id: ash, name_key: appearance.hair_color.ash, color: '#9d978f' }
+    - { id: white, name_key: appearance.hair_color.white, color: '#e7e3dc' }
+
+  beard:
+    - { id: none, name_key: appearance.beard.none }
+    - { id: full, name_key: appearance.beard.full, parts: [asset.beard_full] }
+
+  # Multiplied into the outfit texture (`natural` = the original colours).
+  outfit_color:
+    - { id: natural, name_key: appearance.outfit_color.natural, color: '#ffffff' }
+    - { id: moss, name_key: appearance.outfit_color.moss, color: '#a9bf92' }
+    - { id: sky, name_key: appearance.outfit_color.sky, color: '#a6bdd6' }
+    - { id: wine, name_key: appearance.outfit_color.wine, color: '#c29097' }
+    - { id: sand, name_key: appearance.outfit_color.sand, color: '#dccba4' }
+    - { id: slate, name_key: appearance.outfit_color.slate, color: '#a8acb3' }
+
+# Clothing sets named by the classes (content/classes/*.yaml appearance.outfit). The free tier has
+# only Ranger and Peasant; armour/robe parts of a paid tier drop in as new entries.
+outfits:
+  ranger:
+    parts_by_body: { sturdy: [asset.outfit_ranger_sturdy], slender: [asset.outfit_ranger_slender] }
+  peasant:
+    parts_by_body:
+      { sturdy: [asset.outfit_peasant_sturdy], slender: [asset.outfit_peasant_slender] }

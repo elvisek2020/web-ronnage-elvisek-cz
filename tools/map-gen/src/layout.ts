@@ -114,6 +114,20 @@ export const MOB_AREAS: readonly { name: string; area: Rect }[] = [
   { name: 'rocky_slope', area: rectSize(170, 175, 65, 60) },
 ];
 
+/**
+ * M4.3 (docs/milestones/M4.3.md §8.1): a ruined watchtower on the rocky slope, west of the
+ * `rocky_slope` mob area (the mini-boss roams its centre) and well away from the south path.
+ * Prop `ruin_tower` 6 x 6 x 7 m; its round footprint (RUIN_TOWER_BLOCK_RADIUS_M) is blocked.
+ */
+export const RUIN_TOWER: Point & { width: number; depth: number; height: number } = {
+  x: 156,
+  z: 206,
+  width: 6,
+  depth: 6,
+  height: 7,
+};
+export const RUIN_TOWER_BLOCK_RADIUS_M = 2.6;
+
 /** Name of the M4.2 beginner mob area (passive level-1 mobs, content/zones/greenhollow.yaml). */
 export const BEGINNER_AREA_NAME = 'honey_meadow';
 /** Centre of `honey_meadow` (the E2E `play` scenario walks there). */

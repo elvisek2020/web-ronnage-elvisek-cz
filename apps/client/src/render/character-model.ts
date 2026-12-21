@@ -1,10 +1,11 @@
 /**
- * Placeholder character model for the lobby preview (M4.4 §3.4): the same low-poly primitives and
- * proportions as the in-world figures (`players.ts`: body cylinder, shoulders, icosahedron head,
- * nose cone, skin `#e2c29f`, trim = class colour × 0.6), tinted with the class colour.
- * Deliberately a separate builder for now (players.ts is not touched in M4.4 to keep the M4.2
- * merge simple); M4.3 swaps both for real models behind this function. Unlike the world figures
- * the model owns its geometries and materials, so `dispose()` frees everything.
+ * Procedural low-poly character (M4.4 §3.4, M4.3 §7.3): body cylinder, shoulders, icosahedron
+ * head, nose cone and (M4.3) a hair cap. It is the look before M4.3, the fallback of every player
+ * figure while its GLB model loads, on load errors and on the `low` preset – in the world and in
+ * the lobby preview (one builder for both). M4.3 tints it with the appearance: body = class colour
+ * × outfit tint, trim = body × 0.6, head = skin colour, hair cap = hair colour (hidden without
+ * hair). Geometries are shared by every model (a few tiny buffers for the page lifetime); each
+ * model owns its materials, so hit flash and fade stay per figure and `dispose()` frees them.
  */
 import {
   Color,
@@ -14,14 +15,15 @@ import {
   IcosahedronGeometry,
   Mesh,
   MeshLambertMaterial,
+  SphereGeometry,
 } from 'three';
 import { safeColor } from '../util/color';
 
-// Proportions mirror players.ts (keep them in sync until M4.3 replaces both).
 const BODY_HEIGHT = 1.25;
 const HEAD_Y = BODY_HEIGHT + 0.3;
 const HEAD_RADIUS = 0.27;
-const SKIN = 0xe2c29f;
+/** Skin colour of the figure before M4.3 (and without an appearance). */
+export const PROCEDURAL_SKIN = '#e2c29f';
 const TRIM_FACTOR = 0.6;
 
 /** Height of the top of the head above the feet (m); frames the preview camera. */
@@ -30,16 +32,41 @@ export const CHARACTER_MODEL_HEIGHT = HEAD_Y + HEAD_RADIUS;
 export const IDLE_BOB_AMPLITUDE_M = 0.008;
 export const IDLE_BOB_PERIOD_S = 3.2;
 
+/** Colours of the procedural figure (all `#rrggbb`). */
+export interface ProceduralColors {
+  readonly classColor: string;
+  /** Multiplied into the class colour (`#ffffff` = the class colour unchanged). */
+  readonly outfitTint: string;
+  readonly skin: string;
+  /** Hair cap colour; null hides the cap (no hair chosen, or no appearance at all). */
+  readonly hair: string | null;
+}
+
 export interface CharacterModel {
   /** Root to add to a scene; feet at y = 0, facing +Z. */
   readonly root: Group;
-  /** Re-tints the model (class colour `#rrggbb`). */
+  /** Everything that bobs, lunges and falls (child of `root`). */
+  readonly body: Group;
+  /** The model's own materials (hit flash, corpse fade). */
+  readonly materials: readonly MeshLambertMaterial[];
+  /** Re-tints the model with a class colour only (skin and hair stay). */
   setColor(color: string): void;
+  /** Re-tints the model with appearance colours. */
+  setColors(colors: ProceduralColors): void;
   /** Idle animation step (breathing/bob), `timeS` = seconds since start. */
   animate(timeS: number): void;
-  /** Frees the model's own geometries/materials. */
+  /** Frees the model's own materials and detaches it. Idempotent. */
   dispose(): void;
 }
+
+// Shared by every procedural character (never disposed).
+const geometries = {
+  body: new CylinderGeometry(0.3, 0.48, BODY_HEIGHT, 7),
+  shoulders: new CylinderGeometry(0.42, 0.34, 0.22, 7),
+  head: new IcosahedronGeometry(HEAD_RADIUS, 0),
+  nose: new ConeGeometry(0.09, 0.32, 5),
+  hair: new SphereGeometry(HEAD_RADIUS + 0.035, 7, 3, 0, Math.PI * 2, 0, Math.PI * 0.55),
+};
 
 /** Vertical offset of the idle bob at `timeS`: 0 at rest, at most 2 × amplitude. */
 export function idleBobOffset(timeS: number): number {
@@ -47,34 +74,47 @@ export function idleBobOffset(timeS: number): number {
   return IDLE_BOB_AMPLITUDE_M * (1 - Math.cos((2 * Math.PI * timeS) / IDLE_BOB_PERIOD_S));
 }
 
-export function buildCharacterModel(color: string): CharacterModel {
-  const bodyGeometry = new CylinderGeometry(0.3, 0.48, BODY_HEIGHT, 7);
-  const shouldersGeometry = new CylinderGeometry(0.42, 0.34, 0.22, 7);
-  const headGeometry = new IcosahedronGeometry(HEAD_RADIUS, 0);
-  const noseGeometry = new ConeGeometry(0.09, 0.32, 5);
-  const geometries = [bodyGeometry, shouldersGeometry, headGeometry, noseGeometry];
+function shadowed(mesh: Mesh, shadows: boolean): Mesh {
+  mesh.castShadow = shadows;
+  mesh.receiveShadow = shadows;
+  return mesh;
+}
 
+/**
+ * Builds the figure from a class colour (lobby before M4.3: no skin/hair choice) or from
+ * appearance colours. `shadows` marks the meshes as shadow casters/receivers (world figures).
+ */
+export function buildCharacterModel(
+  colors: string | ProceduralColors,
+  shadows = false,
+): CharacterModel {
   const bodyMaterial = new MeshLambertMaterial({ flatShading: true });
   const trimMaterial = new MeshLambertMaterial({ flatShading: true });
-  const skinMaterial = new MeshLambertMaterial({ color: SKIN, flatShading: true });
-  const materials = [bodyMaterial, trimMaterial, skinMaterial];
+  const skinMaterial = new MeshLambertMaterial({ color: PROCEDURAL_SKIN, flatShading: true });
+  const hairMaterial = new MeshLambertMaterial({ flatShading: true });
+  const materials = [bodyMaterial, trimMaterial, skinMaterial, hairMaterial];
 
   const root = new Group();
   root.name = 'character-model';
   // Everything that bobs; the root stays on the ground.
   const body = new Group();
 
-  const torso = new Mesh(bodyGeometry, bodyMaterial);
+  const torso = shadowed(new Mesh(geometries.body, bodyMaterial), shadows);
   torso.position.y = BODY_HEIGHT / 2;
-  const shoulders = new Mesh(shouldersGeometry, trimMaterial);
+  const shoulders = shadowed(new Mesh(geometries.shoulders, trimMaterial), shadows);
   shoulders.position.y = BODY_HEIGHT - 0.05;
-  const head = new Mesh(headGeometry, skinMaterial);
+  const head = shadowed(new Mesh(geometries.head, skinMaterial), shadows);
   head.position.y = HEAD_Y;
-  // The nose cone points along +Z (the facing), as on the world figures.
-  const nose = new Mesh(noseGeometry, trimMaterial);
+  // The nose cone points along +Z (the facing): with rotation.y = heading it shows the facing.
+  const nose = shadowed(new Mesh(geometries.nose, trimMaterial), shadows);
   nose.rotation.x = Math.PI / 2;
   nose.position.set(0, HEAD_Y, 0.3);
-  body.add(torso, shoulders, head, nose);
+  // Hair cap: the upper part of a slightly bigger sphere, tilted back a little.
+  const hair = shadowed(new Mesh(geometries.hair, hairMaterial), shadows);
+  hair.position.set(0, HEAD_Y + 0.02, -0.03);
+  hair.rotation.x = -0.25;
+  hair.visible = false;
+  body.add(torso, shoulders, head, nose, hair);
   root.add(body);
 
   const setColor = (next: string): void => {
@@ -82,12 +122,26 @@ export function buildCharacterModel(color: string): CharacterModel {
     bodyMaterial.color.copy(base);
     trimMaterial.color.copy(base).multiplyScalar(TRIM_FACTOR);
   };
-  setColor(color);
+  const setColors = (next: ProceduralColors): void => {
+    const base = new Color(safeColor(next.classColor)).multiply(
+      new Color(safeHex(next.outfitTint, '#ffffff')),
+    );
+    bodyMaterial.color.copy(base);
+    trimMaterial.color.copy(base).multiplyScalar(TRIM_FACTOR);
+    skinMaterial.color.set(safeHex(next.skin, PROCEDURAL_SKIN));
+    hair.visible = next.hair !== null;
+    if (next.hair !== null) hairMaterial.color.set(safeHex(next.hair, '#4b3526'));
+  };
+  if (typeof colors === 'string') setColor(colors);
+  else setColors(colors);
 
   let disposed = false;
   return {
     root,
+    body,
+    materials,
     setColor,
+    setColors,
     animate(timeS) {
       body.position.y = idleBobOffset(timeS);
     },
@@ -95,8 +149,11 @@ export function buildCharacterModel(color: string): CharacterModel {
       if (disposed) return;
       disposed = true;
       root.removeFromParent();
-      for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
     },
   };
+}
+
+function safeHex(value: string, fallback: string): string {
+  return /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
 }

@@ -1,6 +1,6 @@
 # Client audio manifest (M4.4, docs/milestones/M4.4.md §5, ADR 0013). Paths are relative to
 # apps/client/public/audio/ (served at /audio/<path>). Files are CC0 (sources and authors in
-# apps/client/public/audio/CREDITS.md); the client silently skips a missing or undecodable file. Recommended: Ogg Vorbis/Opus 44.1/48 kHz; .mp3/.m4a work too (edit the path).
+# apps/client/public/CREDITS.md and content/assets.yaml since M4.3); the client silently skips a missing or undecodable file. Recommended: Ogg Vorbis/Opus 44.1/48 kHz; .mp3/.m4a work too (edit the path).
 # Volumes are 0–1 gains before the player's bus volumes (master → music/sfx/ui/ambient).
 
 rules:

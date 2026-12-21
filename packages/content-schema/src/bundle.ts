@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { AppearanceCatalogSchema } from './appearance';
+import { AssetManifestSchema } from './assets';
 import { AudioManifestSchema } from './audio';
 import { ZoneMapSchema } from './maps';
 import {
@@ -12,6 +14,7 @@ import {
   SkillSchema,
   ZoneSchema,
 } from './schemas';
+import { VisualsSchema } from './visuals';
 
 /**
  * Bump when the bundle shape changes incompatibly. v2 (M2): `maps`, `balance.movement`/`aoi`.
@@ -22,8 +25,11 @@ import {
  * `balance.movement.max_detour_path_length_m`.
  * M4.4 added the optional `audio` part (client audio manifest), additive: bundles without it
  * stay valid and the server ignores it (docs/milestones/M4.4.md §5).
+ * v6 (M4.3): `appearance` (customisation catalog), `assets` (licence manifest), `visuals` (client
+ * render mapping), class `appearance` {color, outfit, weapon?, offhand?, attack_anim, defaults},
+ * prop model `ruin_tower` (docs/milestones/M4.3.md §5).
  */
-export const CONTENT_FORMAT_VERSION = 5;
+export const CONTENT_FORMAT_VERSION = 6;
 
 /** Supported locales; `cs` is the only one in MVP. */
 export const LOCALES = ['cs'] as const;
@@ -73,6 +79,12 @@ export const ContentBundleSchema = z.strictObject({
   balance: BalanceSchema,
   /** Client audio manifest from content/audio.yaml (M4.4); absent when the file is missing. */
   audio: AudioManifestSchema.optional(),
+  /** Character customisation catalog from content/appearance.yaml (M4.3, server + client). */
+  appearance: AppearanceCatalogSchema,
+  /** Licence manifest of shipped files from content/assets.yaml (M4.3; client credits, tools). */
+  assets: AssetManifestSchema,
+  /** Render mapping from content/visuals/{characters,world}.yaml (M4.3, client only). */
+  visuals: VisualsSchema,
   i18n: z.strictObject({ cs: I18nCatalogSchema }),
 });
 

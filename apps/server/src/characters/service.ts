@@ -2,15 +2,26 @@
  * Character list/create behind `/api/characters` (docs/milestones/M1.md §3.7–3.8). Starting
  * values come from content (level-1 maxHp/maxMp from `derivePlayerStats` since M4, the class
  * starting zone and its spawn point) and
- * the rules from `balance.character`; nothing here is a magic number.
+ * the rules from `balance.character`; nothing here is a magic number. M4.3 (spec §6.2, ADR 0015):
+ * the requested appearance is validated against `content/appearance.yaml` and stored complete;
+ * summaries carry the resolved appearance (class defaults for characters created before M4.3).
  */
 import type { ContentBundle } from '@ronnage/content-schema';
 import type { CharacterSummary, HttpErrorParams } from '@ronnage/protocol';
-import { characterNameRules, derivePlayerStats, validateCharacterName } from '@ronnage/shared';
+import {
+  type AppearanceRules,
+  appearanceRulesOf,
+  characterNameRules,
+  derivePlayerStats,
+  resolveAppearance,
+  validateAppearance,
+  validateCharacterName,
+} from '@ronnage/shared';
 import type { CharacterRecord, CharacterRepository } from './types';
 
 export type CreateCharacterError =
   | 'class_unknown'
+  | 'appearance_invalid'
   | 'character_name_invalid'
   | 'character_name_reserved'
   | 'character_name_taken'
@@ -23,7 +34,7 @@ export type CreateCharacterOutcome =
       ok: false;
       error: CreateCharacterError;
       params?: HttpErrorParams;
-      outcome: 'class_unknown' | 'invalid' | 'reserved' | 'taken' | 'limit';
+      outcome: 'class_unknown' | 'appearance_invalid' | 'invalid' | 'reserved' | 'taken' | 'limit';
     };
 
 export interface CharacterService {
@@ -31,17 +42,27 @@ export interface CharacterService {
   list(accountId: string): Promise<{ characters: CharacterSummary[]; maxCharacters: number }>;
   create(
     accountId: string,
-    request: { name: string; classId: string },
+    request: {
+      name: string;
+      classId: string;
+      /** M4.3: requested `slot -> option`; absent slots take the class defaults. */
+      appearance?: Readonly<Record<string, string>> | undefined;
+    },
   ): Promise<CreateCharacterOutcome>;
 }
 
-export function toCharacterSummary(record: CharacterRecord): CharacterSummary {
+/** M4.3: `appearance` is resolved against the current catalog (never the raw stored value). */
+export function toCharacterSummary(
+  record: CharacterRecord,
+  appearanceRules: AppearanceRules,
+): CharacterSummary {
   return {
     id: record.id,
     name: record.name,
     classId: record.classId,
     level: record.level,
     zoneId: record.zoneId,
+    appearance: resolveAppearance(record.appearance, appearanceRules, record.classId),
   };
 }
 
@@ -53,11 +74,13 @@ export function createCharacterService(deps: {
   const rules = content.balance.character;
   const nameRules = characterNameRules(rules);
   const maxPerAccount = rules.max_per_account;
+  const appearanceRules = appearanceRulesOf(content);
+  const summary = (record: CharacterRecord) => toCharacterSummary(record, appearanceRules);
 
   return {
     async list(accountId) {
       const records = await characters.listByAccount(accountId);
-      return { characters: records.map(toCharacterSummary), maxCharacters: maxPerAccount };
+      return { characters: records.map(summary), maxCharacters: maxPerAccount };
     },
 
     async create(accountId, request): Promise<CreateCharacterOutcome> {
@@ -65,6 +88,17 @@ export function createCharacterService(deps: {
         ? content.classes[request.classId]
         : undefined;
       if (!characterClass) return { ok: false, error: 'class_unknown', outcome: 'class_unknown' };
+
+      // M4.3: before the name, so a bad appearance never costs a name check or a DB round trip.
+      const appearance = validateAppearance(request.appearance, appearanceRules, characterClass.id);
+      if (!appearance.ok) {
+        return {
+          ok: false,
+          error: 'appearance_invalid',
+          ...(appearance.slot === undefined ? {} : { params: { slot: appearance.slot } }),
+          outcome: 'appearance_invalid',
+        };
+      }
 
       const name = validateCharacterName(request.name, nameRules);
       if (!name.ok) {
@@ -99,10 +133,11 @@ export function createCharacterService(deps: {
           z: zone.spawn_point.z,
           hp: start.maxHp,
           mp: start.maxMp,
+          appearance: appearance.appearance,
         },
         maxPerAccount,
       );
-      if (created.ok) return { ok: true, character: toCharacterSummary(created.character) };
+      if (created.ok) return { ok: true, character: summary(created.character) };
       return created.reason === 'name_taken'
         ? { ok: false, error: 'character_name_taken', outcome: 'taken' }
         : {

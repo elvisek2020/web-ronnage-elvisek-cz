@@ -10,6 +10,7 @@ import type { ContentBundle } from '@ronnage/content-schema';
 import {
   API_PATH_PREFIX,
   API_ROUTES,
+  type AppearanceCatalogView,
   type MetaResponse,
   PROTOCOL_VERSION,
 } from '@ronnage/protocol';
@@ -30,6 +31,28 @@ import type { ApiDeps, EmailVerificationSettings } from './types';
 /** Window of the per-account daily send limit (EMAIL_RESEND_MAX_PER_DAY counts per 24 h). */
 const SECONDS_PER_DAY = 24 * 3600;
 
+/**
+ * `MetaResponse.appearance` (M4.3, spec §6.3): the catalog in slot order without render data;
+ * deprecated options are left out (stored ones still resolve on the server).
+ */
+export function appearanceCatalogView(content: ContentBundle): AppearanceCatalogView {
+  return {
+    slots: content.appearance.slots.map((slot) => ({
+      id: slot.id,
+      kind: slot.kind,
+      nameKey: slot.name_key,
+      options: (content.appearance.options[slot.id] ?? [])
+        .filter((option) => !option.deprecated)
+        .map((option) => ({
+          id: option.id,
+          nameKey: option.name_key,
+          ...(option.color === undefined ? {} : { color: option.color }),
+          ...(option.classes === undefined ? {} : { classes: [...option.classes] }),
+        })),
+    })),
+  };
+}
+
 /** GET /api/meta body; content is immutable for the process lifetime, so it is built once. */
 export function buildMeta(
   content: ContentBundle,
@@ -47,6 +70,7 @@ export function buildMeta(
         nameKey: c.name_key,
         descriptionKey: c.description_key,
         color: c.appearance.color,
+        appearanceDefaults: { ...c.appearance.defaults },
       })),
     character: {
       maxPerAccount: rules.max_per_account,
@@ -59,6 +83,7 @@ export function buildMeta(
       resendCooldownS: emailVerification.resendCooldownS,
       linkTtlS: emailVerification.tokenTtlS,
     },
+    appearance: appearanceCatalogView(content),
   };
 }
 

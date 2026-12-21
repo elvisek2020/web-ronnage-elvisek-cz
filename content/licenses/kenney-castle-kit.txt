@@ -1,0 +1,9 @@
+Page URL: https://kenney-assets.itch.io/castle-kit
+Retrieved (UTC): 2026-12-21 07:47:27
+Author: kenney-assets
+License (page sidebar): 
+License mentions on page: CC0 1.0 Universal
+Free uploads on download page: kenney_castle-kit.zip
+Downloaded (UTC): 2026-12-21 07:47:28
+File: kenney_castle-kit.zip  bytes: 2232589
+sha256: 921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df  kenney_castle-kit.zip

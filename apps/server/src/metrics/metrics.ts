@@ -33,8 +33,9 @@ export interface ServerMetrics {
    */
   readonly httpRateLimited: Counter<'route'>;
   /**
-   * result: ok | invalid_request | class_unknown | invalid | reserved | taken | limit |
-   * rate_limited | email_not_verified (M4.1) | error (only authenticated requests are counted)
+   * result: ok | invalid_request | class_unknown | appearance_invalid (M4.3) | invalid | reserved |
+   * taken | limit | rate_limited | email_not_verified (M4.1) | error (only authenticated requests
+   * are counted)
    */
   readonly charactersCreated: Counter<'result'>;
   /**

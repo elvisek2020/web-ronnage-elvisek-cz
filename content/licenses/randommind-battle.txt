@@ -1,0 +1,7 @@
+Page URL: https://opengameart.org/content/medieval-battle
+Retrieved (UTC): 2026-12-21 07:52:06
+Author: RandomMind
+License(s) on page: CC0
+Downloaded (UTC): 2026-12-21 07:53:01
+File: battle_1.wav  bytes: 27841812  source: https://opengameart.org/sites/default/files/battle_1.wav
+sha256: fd92173a70ef2412db138cb43829d91ed631ea433725e659b09548d39d165169  battle_1.wav

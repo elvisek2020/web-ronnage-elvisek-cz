@@ -1,9 +1,12 @@
 /**
- * Procedural low-poly props of a zone scene (placeholder art from primitives, no assets).
+ * Procedural low-poly props of a zone scene (placeholder art from primitives, no assets): the look
+ * before M4.3, kept for the `low` preset and as the fallback while (or when failing) to load the
+ * GLB props of `world/prop-layer.ts`.
  * Many small repeated props (trees, bushes, rocks) are drawn with one `InstancedMesh` per model
- * part; the few large ones (houses, walls, gate, fences, well, bridge, stalls) are merged into a
- * single vertex-coloured mesh; signposts have their own builder (`signposts.ts`). Props are
- * decoration only: collision comes from the map's `collision` layer on the server.
+ * part; the few large ones (houses, walls, gate, fences, well, bridge, stalls, ruined tower) are
+ * merged into one vertex-coloured mesh per model (so a model can be hidden once its GLB look is
+ * ready); signposts have their own builder (`signposts.ts`). Props are decoration only:
+ * collision comes from the map's `collision` layer on the server.
  * Colour/scale/rotation jitter is derived from the prop index, so the scene looks the same on
  * every load.
  */
@@ -26,6 +29,7 @@ import {
   MeshLambertMaterial,
   Quaternion,
   Vector3,
+  type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash01 } from './terrain';
@@ -67,6 +71,8 @@ export const DEFAULT_PROP_SIZE: Readonly<
   stall: { width: 3, depth: 2, height: 2.4 },
   // Drawn by `signposts.ts` (pole + arrow boards with labels), never here; size for reference.
   signpost: { width: 1.4, depth: 0.15, height: 2.4 },
+  // M4.3: ruined watchtower (GLB `asset.ruin_tower`; procedural broken ring as fallback).
+  ruin_tower: { width: 6, depth: 6, height: 7 },
 };
 
 /**
@@ -204,6 +210,30 @@ const mergedMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading
 /** Height of the ground under a prop (terrain surface); 0 without terrain. */
 export type HeightAt = (x: number, z: number) => number;
 
+/** Placement of an instanced (round, facing-independent) prop: ground position, yaw and size jitter. */
+export interface InstancedPlacement {
+  readonly position: Vector3;
+  readonly yaw: number;
+  /** Relative size factor (1 ± SCALE_JITTER). */
+  readonly jitter: number;
+}
+
+/** Sink so the base never floats on uneven ground (m). */
+export const PROP_SINK_M = 0.05;
+
+/** Deterministic placement of instanced prop `index` (shared by the procedural and GLB looks). */
+export function instancedPlacement(
+  prop: MapProp,
+  index: number,
+  heightAt: HeightAt,
+): InstancedPlacement {
+  return {
+    position: new Vector3(prop.x, heightAt(prop.x, prop.z) - PROP_SINK_M, prop.z),
+    yaw: prop.rot + hash01(index, 0, RANDOM_YAW) * Math.PI * 2,
+    jitter: 1 + (hash01(index, 0, SCALE_SALT) * 2 - 1) * SCALE_JITTER,
+  };
+}
+
 /** Instance transform of prop `index` (position on the ground, yaw jitter, scale jitter). */
 export function instanceMatrix(
   prop: MapProp,
@@ -211,20 +241,49 @@ export function instanceMatrix(
   heightAt: HeightAt,
   out = new Matrix4(),
 ): Matrix4 {
-  const yaw = prop.rot + hash01(index, 0, RANDOM_YAW) * Math.PI * 2;
-  const jitter = 1 + (hash01(index, 0, SCALE_SALT) * 2 - 1) * SCALE_JITTER;
+  const { position, yaw, jitter } = instancedPlacement(prop, index, heightAt);
   const scale = propScale(prop).multiplyScalar(jitter);
-  // Sink slightly so the base never floats on uneven ground.
-  const position = new Vector3(prop.x, heightAt(prop.x, prop.z) - 0.05, prop.z);
   return out.compose(position, new Quaternion().setFromEuler(new Euler(0, yaw, 0)), scale);
+}
+
+/** Salt of the vegetation-density thinning threshold (`densityThreshold`). */
+const DENSITY_SALT = 9;
+
+/**
+ * Thinning threshold of prop `index` in [0, 1): with `vegetationDensity` d the prop is drawn when
+ * its threshold is below d (deterministic, the same bushes disappear first on every load).
+ */
+export function densityThreshold(index: number): number {
+  return hash01(index, 0, DENSITY_SALT);
+}
+
+/** Models thinned by `vegetationDensity` (rocks and trees block movement, so they always stay). */
+export const THINNED_MODELS: ReadonlySet<PropModel> = new Set(['bush']);
+
+/**
+ * Prop indices reordered so the ones kept at any density come first (ascending threshold);
+ * `keptCount(sorted, d)` is then the instance count to draw.
+ */
+export function thinningOrder(indices: readonly number[]): number[] {
+  return [...indices].sort((a, b) => densityThreshold(a) - densityThreshold(b) || a - b);
+}
+
+/** How many props of a `thinningOrder` list are drawn at `density` (0–1). */
+export function keptCount(sorted: readonly number[], density: number): number {
+  const d = Number.isFinite(density) ? Math.min(Math.max(density, 0), 1) : 1;
+  if (d >= 1) return sorted.length;
+  let count = 0;
+  while (count < sorted.length && densityThreshold(sorted[count] as number) < d) count++;
+  return count;
 }
 
 function buildInstanced(
   model: InstancedModel,
-  indices: readonly number[],
+  unordered: readonly number[],
   props: readonly MapProp[],
   heightAt: HeightAt,
 ): InstancedMesh[] {
+  const indices = THINNED_MODELS.has(model) ? thinningOrder(unordered) : unordered;
   const matrices = indices.map((index) => instanceMatrix(props[index] as MapProp, index, heightAt));
   const color = new Color();
   return INSTANCED_PARTS[model].map((part, partIndex) => {
@@ -307,6 +366,11 @@ function roof(
   if (alongZ) geometry.rotateY(Math.PI / 2);
   geometry.translate(0, y, 0);
   return { geometry, color };
+}
+
+/** Real size of a prop (map size or the model default, times `scale`), metres. */
+export function propSize(prop: MapProp): { width: number; depth: number; height: number } {
+  return sizeOf(prop);
 }
 
 function sizeOf(prop: MapProp): { width: number; depth: number; height: number } {
@@ -433,6 +497,33 @@ function stallPrimitives(prop: MapProp, index: number): PropPart[] {
   ];
 }
 
+/** Wall pieces of the procedural ruined tower (a broken ring of stone). */
+const RUIN_PIECES = 10;
+
+function ruinTowerPrimitives(prop: MapProp, index: number): PropPart[] {
+  const { width, depth, height } = sizeOf(prop);
+  const radius = Math.min(width, depth) / 2 - 0.5;
+  const thickness = 0.9;
+  const parts: PropPart[] = [];
+  const pieceLength = ((2 * Math.PI * radius) / RUIN_PIECES) * 1.05;
+  for (let i = 0; i < RUIN_PIECES; i++) {
+    const broken = hash01(index, i, 11);
+    // Two pieces are missing entirely (the gap), the rest crumble to random heights.
+    if (i === 3 || i === 4) continue;
+    const pieceHeight = height * (0.25 + 0.75 * broken * broken);
+    const angle = (i / RUIN_PIECES) * Math.PI * 2;
+    const geometry = new BoxGeometry(pieceLength, pieceHeight, thickness);
+    geometry.translate(0, pieceHeight / 2, 0);
+    geometry.rotateY(-angle + Math.PI / 2);
+    geometry.translate(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+    parts.push({ geometry, color: broken < 0.5 ? COLORS.stone : COLORS.stoneDark });
+  }
+  // Fallen blocks inside the ring.
+  parts.push(box(1.1, 0.6, 0.8, -0.6, 0.3, 0.4, COLORS.stoneDark));
+  parts.push(box(0.8, 0.5, 0.7, 0.9, 0.25, -0.5, COLORS.stone));
+  return parts;
+}
+
 /** Primitives of a single (non-instanced) prop in its local space; empty for instanced models. */
 export function propPrimitives(prop: MapProp, index: number): PropPart[] {
   switch (prop.model) {
@@ -450,6 +541,8 @@ export function propPrimitives(prop: MapProp, index: number): PropPart[] {
       return bridgePrimitives(prop);
     case 'stall':
       return stallPrimitives(prop, index);
+    case 'ruin_tower':
+      return ruinTowerPrimitives(prop, index);
     default:
       return [];
   }
@@ -471,6 +564,7 @@ function toMergeable(part: PropPart, world: Matrix4): BufferGeometry {
 }
 
 function buildMerged(
+  model: PropModel,
   indices: readonly number[],
   props: readonly MapProp[],
   heightAt: HeightAt,
@@ -483,7 +577,7 @@ function buildMerged(
     const prop = props[index] as MapProp;
     // Sized models are built at their real size; only the placement is applied here. The bridge
     // stays level at y = 0 (its deck height is part of the model).
-    const y = prop.model === 'bridge' ? 0 : heightAt(prop.x, prop.z) - 0.05;
+    const y = prop.model === 'bridge' ? 0 : heightAt(prop.x, prop.z) - PROP_SINK_M;
     rotation.setFromEuler(new Euler(0, prop.rot, 0));
     world.compose(new Vector3(prop.x, y, prop.z), rotation, unit);
     for (const part of propPrimitives(prop, index)) {
@@ -497,7 +591,7 @@ function buildMerged(
   if (!merged) return null;
   merged.computeBoundingSphere();
   const mesh = new Mesh(merged, mergedMaterial);
-  mesh.name = 'props:merged';
+  mesh.name = `props:${model}`;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -505,6 +599,12 @@ function buildMerged(
 
 export interface Props {
   readonly group: Group;
+  /** Objects drawing each model (procedural look); empty models are absent. */
+  readonly byModel: ReadonlyMap<PropModel, readonly Object3D[]>;
+  /** Shows or hides every object of a model (the GLB look of `prop-layer.ts` replaces it). */
+  setModelVisible(model: PropModel, visible: boolean): void;
+  /** `RenderQuality.vegetationDensity`: draws only the kept share of the thinned models. */
+  setDensity(density: number): void;
   dispose(): void;
 }
 
@@ -512,23 +612,52 @@ export interface Props {
 export function buildProps(scene: ZoneScene, heightAt: HeightAt = () => 0): Props {
   const group = new Group();
   group.name = `props:${scene.id}`;
+  const byModel = new Map<PropModel, Object3D[]>();
+  const thinned: { mesh: InstancedMesh; sorted: number[] }[] = [];
   const { instanced, single } = groupProps(scene.props);
   for (const model of INSTANCED_MODELS) {
     const indices = instanced.get(model);
-    if (indices) group.add(...buildInstanced(model, indices, scene.props, heightAt));
+    if (!indices) continue;
+    const meshes = buildInstanced(model, indices, scene.props, heightAt);
+    if (meshes.length > 0) group.add(...meshes);
+    byModel.set(model, meshes);
+    if (THINNED_MODELS.has(model)) {
+      const sorted = thinningOrder(indices);
+      for (const mesh of meshes) thinned.push({ mesh, sorted });
+    }
   }
-  const merged = buildMerged(single, scene.props, heightAt);
-  if (merged) group.add(merged);
+  const singleByModel = new Map<PropModel, number[]>();
+  for (const index of single) {
+    const model = (scene.props[index] as MapProp).model;
+    const list = singleByModel.get(model) ?? [];
+    list.push(index);
+    singleByModel.set(model, list);
+  }
+  const merged: Mesh[] = [];
+  for (const [model, indices] of singleByModel) {
+    const mesh = buildMerged(model, indices, scene.props, heightAt);
+    if (!mesh) continue;
+    group.add(mesh);
+    merged.push(mesh);
+    byModel.set(model, [mesh]);
+  }
 
   return {
     group,
+    byModel,
+    setModelVisible(model, visible) {
+      for (const object of byModel.get(model) ?? []) object.visible = visible;
+    },
+    setDensity(density) {
+      for (const { mesh, sorted } of thinned) mesh.count = keptCount(sorted, density);
+    },
     dispose() {
       // Instanced part geometries and the materials are shared module-wide; only per-scene data
       // is freed here.
       for (const child of group.children) {
         if (child instanceof InstancedMesh) child.dispose();
       }
-      merged?.geometry.dispose();
+      for (const mesh of merged) mesh.geometry.dispose();
       group.removeFromParent();
     },
   };

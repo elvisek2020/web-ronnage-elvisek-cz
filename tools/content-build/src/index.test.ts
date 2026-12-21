@@ -260,8 +260,12 @@ describe('checkContent edge cases', () => {
   it('requires balance.yaml and i18n catalogs', async () => {
     const dir = await tempDir();
     expect(await issuesOf(dir)).toEqual([
+      { file: 'appearance.yaml', message: 'required file is missing' },
+      { file: 'assets.yaml', message: 'required file is missing' },
       { file: 'balance.yaml', message: 'required file is missing' },
       { file: 'i18n/cs.yaml', message: 'required file is missing' },
+      { file: 'visuals/characters.yaml', message: 'required file is missing' },
+      { file: 'visuals/world.yaml', message: 'required file is missing' },
     ]);
   });
 });

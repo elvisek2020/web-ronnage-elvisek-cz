@@ -57,6 +57,10 @@ jobs:
       - name: Content check
         run: pnpm content:check
 
+      # M4.3: shipped assets match content/assets.yaml (sha256, budgets, licences, credits).
+      - name: Asset manifest
+        run: pnpm assets:check
+
       - name: Test
         run: pnpm test
 

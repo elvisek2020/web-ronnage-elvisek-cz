@@ -1,7 +1,23 @@
 id: class.warden
 name_key: class.warden.name
 description_key: class.warden.description
-appearance: { color: '#b5532f' }
+# M4.3: colour = nameplate/UI/procedural fallback; ranger outfit with a cudgel and a round shield;
+# defaults = the look of a new warden (content/appearance.yaml slots).
+appearance:
+  color: '#b5532f'
+  outfit: ranger
+  weapon: asset.weapon_cudgel
+  offhand: asset.shield_round
+  attack_anim: melee
+  defaults:
+    {
+      body: sturdy,
+      skin: fair,
+      hair: short,
+      hair_color: chestnut,
+      beard: full,
+      outfit_color: natural,
+    }
 attributes: { str: 24, dex: 18, con: 22, int: 10, wis: 10, will: 14 }
 base_hp: 120
 base_mp: 40

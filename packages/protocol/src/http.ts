@@ -5,6 +5,7 @@
  * lenient `z.object`s so an older client tolerates new fields.
  */
 import { z } from 'zod';
+import { AppearanceSelectionSchema } from './appearance';
 import { PROTOCOL_LIMITS } from './client-messages';
 
 /** Full paths as seen by the browser (the server mounts its router at API_PATH_PREFIX). */
@@ -137,6 +138,11 @@ export const HTTP_ERRORS = {
   verification_token_invalid: { status: 400, i18nKey: 'error.verification_token_invalid' },
   /** M4.1: the verification token exists but its validity (EMAIL_VERIFICATION_TTL_S) ended. */
   verification_token_expired: { status: 410, i18nKey: 'error.verification_token_expired' },
+  /**
+   * M4.3: the requested appearance names an unknown slot or option, an option the class may not
+   * use, or a deprecated option. params: `{ slot }` when one slot is to blame.
+   */
+  appearance_invalid: { status: 400, i18nKey: 'error.appearance_invalid' },
 } as const satisfies Record<string, HttpErrorDef>;
 
 export type HttpErrorName = keyof typeof HTTP_ERRORS;
@@ -240,6 +246,11 @@ export const CharacterSummarySchema = z.object({
   classId: z.string(),
   level: z.number().int().positive(),
   zoneId: z.string(),
+  /**
+   * M4.3: the resolved appearance (every slot of the catalog, class defaults filled in for
+   * characters created before M4.3), so the lobby preview can draw it.
+   */
+  appearance: z.record(z.string(), z.string()).default({}),
 });
 export type CharacterSummary = z.output<typeof CharacterSummarySchema>;
 
@@ -254,6 +265,11 @@ export type CharacterListResponse = z.output<typeof CharacterListResponseSchema>
 export const CreateCharacterRequestSchema = z.strictObject({
   name: RawField,
   classId: z.string().max(PROTOCOL_LIMITS.maxContentRefLength),
+  /**
+   * M4.3: chosen appearance (`slot -> option`). Optional: missing slots (or the whole field) take
+   * the class defaults; unknown or disallowed choices answer `appearance_invalid`.
+   */
+  appearance: AppearanceSelectionSchema.optional(),
 });
 export type CreateCharacterRequest = z.output<typeof CreateCharacterRequestSchema>;
 
@@ -267,8 +283,38 @@ export const PlayableClassSchema = z.object({
   descriptionKey: z.string(),
   /** CSS hex colour (`#rrggbb`) used to tint the placeholder figure. */
   color: z.string(),
+  /** M4.3: default appearance of a new character of the class (`slot -> option`). */
+  appearanceDefaults: z.record(z.string(), z.string()).default({}),
 });
 export type PlayableClass = z.output<typeof PlayableClassSchema>;
+
+/** One choice of an appearance slot in `MetaResponse.appearance` (M4.3). */
+export const AppearanceOptionViewSchema = z.object({
+  id: z.string(),
+  nameKey: z.string(),
+  /** `#rrggbb` of a tint option (swatch on the creation screen). */
+  color: z.string().optional(),
+  /** Only these classes may pick it; absent = all. */
+  classes: z.array(z.string()).optional(),
+});
+export type AppearanceOptionView = z.output<typeof AppearanceOptionViewSchema>;
+
+/**
+ * `MetaResponse.appearance` (M4.3): the customisation catalog without render data (model parts
+ * come from the client build). Deprecated options are left out (stored ones still resolve).
+ */
+export const AppearanceCatalogViewSchema = z.object({
+  /** UI order. */
+  slots: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(['body', 'part', 'tint']),
+      nameKey: z.string(),
+      options: z.array(AppearanceOptionViewSchema),
+    }),
+  ),
+});
+export type AppearanceCatalogView = z.output<typeof AppearanceCatalogViewSchema>;
 
 /** `MetaResponse.emailVerification` (M4.1): what the client needs for the "confirm e-mail" screen. */
 export const EmailVerificationInfoSchema = z.object({
@@ -299,6 +345,8 @@ export const MetaResponseSchema = z.object({
   }),
   /** M4.1 (additive). */
   emailVerification: EmailVerificationInfoSchema,
+  /** M4.3: customisation catalog for the creation screen (and bots). */
+  appearance: AppearanceCatalogViewSchema.default({ slots: [] }),
 });
 export type MetaResponse = z.output<typeof MetaResponseSchema>;
 

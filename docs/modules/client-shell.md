@@ -1,33 +1,43 @@
-# Klientská skořápka (`apps/client`, M4.4)
+# Klientská skořápka (`apps/client`, M4.4, vykreslování a assety M4.3)
 
 > Nejde o herní modul simulace (`packages/sim`), ale o architekturu klienta kolem 3D světa:
 > obrazovky, překryvy, klávesa `Esc`, nastavení, kvalita grafiky, zvuk a náhled postavy v lobby.
 > Specifikace: [docs/milestones/M4.4.md](../milestones/M4.4.md), rozhodnutí:
 > [ADR 0013](../adr/0013-client-shell-settings-audio.md), kontrakty:
-> [docs/CONTRACTS.md](../CONTRACTS.md) (oddíl „M4.4 contracts“).
+> [docs/CONTRACTS.md](../CONTRACTS.md) (oddíl „M4.4 contracts“). M4.3 přidal modely postav,
+> mobů a světa, vzhled postavy a titulky: [docs/milestones/M4.3.md](../milestones/M4.3.md),
+> [ADR 0014](../adr/0014-asset-pipeline-licensing.md), [ADR 0015](../adr/0015-character-appearance.md),
+> oddíl „M4.3 contracts“ v CONTRACTS.md.
 
 ## Účel
 
 Klient jen kreslí a posílá záměry (server je autoritativní). Skořápka řeší všechno, co se
 serveru netýká: kudy hráč prochází od načtení stránky do světa a zpět, co dělá `Esc`, co si
-prohlížeč pamatuje (nastavení) a co je slyšet. Nic z toho nemění protokol (v4), HTTP API,
-databázi ani obsah simulace.
+prohlížeč pamatuje (nastavení) a co je slyšet. Nic z toho nemění protokol (v4 v M4.4), HTTP API,
+databázi ani obsah simulace. M4.3 sem přidává načítání assetů, modely postav a světa
+a obrazovku nové postavy se vzhledem; vzhled sám je jediná změna protokolu (v5,
+`PlayerState.appearance`) a databáze (`character.appearance`).
 
 ## Soubory
 
-| Oblast              | Soubory (`apps/client/src/`)                                                                                                          |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Řízení obrazovek    | `app.ts` (třída `App`: navigace, sezení, vstup do světa), `main.ts` (sestavení závislostí)                                            |
-| Obrazovky           | `ui/screens/title-screen.ts`, `auth-screen.ts`, `verify-screen.ts`, `message-screen.ts`, `characters-screen.ts`, `world-hud.ts`       |
-| Pozadí, logo, ikony | `ui/backdrop.ts`, `ui/art.ts` (jediné místo s cestami k ilustracím), `ui/icons.ts`                                                    |
-| Překryvy a `Esc`    | `ui/overlay.ts`, `ui/escape.ts` (čistá funkce `escapeAction`), `input/escape-key.ts`, `ui/game-menu.ts`                               |
-| Panely              | `ui/settings/settings-panel.ts` (+ `settings-model.ts`), `ui/controls-panel.ts` (+ `controls-model.ts`), `ui/about-panel.ts`          |
-| Lobby               | `ui/screens/characters-screen.ts`, `ui/lobby-model.ts`, `render/character-preview.ts`, `render/character-model.ts`                    |
-| Nastavení           | `settings/settings-schema.ts` (kontrakt), `settings-store.ts`, `quality.ts`, `camera-input.ts`                                        |
-| Kvalita grafiky     | `render/render-quality.ts`, `render/renderer.ts` (`setQuality`, `setPaused`), `render/world-view.ts` (`applyQuality`, `setRendering`) |
-| Zvuk                | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts` |
-| FPS                 | `ui/fps-meter.ts`                                                                                                                     |
-| Styly               | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css`, `lobby.css`                                                    |
+| Oblast              | Soubory (`apps/client/src/`)                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Řízení obrazovek    | `app.ts` (třída `App`: navigace, sezení, vstup do světa), `main.ts` (sestavení závislostí)                                                              |
+| Obrazovky           | `ui/screens/title-screen.ts`, `auth-screen.ts`, `verify-screen.ts`, `message-screen.ts`, `characters-screen.ts`, `world-hud.ts`                         |
+| Pozadí, logo, ikony | `ui/backdrop.ts`, `ui/art.ts` (jediné místo s cestami k ilustracím), `ui/icons.ts`                                                                      |
+| Překryvy a `Esc`    | `ui/overlay.ts`, `ui/escape.ts` (čistá funkce `escapeAction`), `input/escape-key.ts`, `ui/game-menu.ts`                                                 |
+| Panely              | `ui/settings/settings-panel.ts` (+ `settings-model.ts`), `ui/controls-panel.ts` (+ `controls-model.ts`), `ui/about-panel.ts`                            |
+| Lobby               | `ui/screens/characters-screen.ts`, `ui/lobby-model.ts`, `render/character-preview.ts`, `render/character-model.ts`                                      |
+| Nastavení           | `settings/settings-schema.ts` (kontrakt), `settings-store.ts`, `quality.ts`, `camera-input.ts`                                                          |
+| Kvalita grafiky     | `render/render-quality.ts`, `render/renderer.ts` (`setQuality`, `setPaused`), `render/world-view.ts` (`applyQuality`, `setRendering`)                   |
+| Zvuk                | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts`                   |
+| FPS                 | `ui/fps-meter.ts`                                                                                                                                       |
+| Styly               | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css`, `lobby.css`                                                                      |
+| Assety (M4.3)       | `render/assets/catalog.ts` (`renderCatalog`, `assetUrl`, `assetIdsOfGroup`), `render/assets/asset-registry.ts` (načítání, cache, klony)                 |
+| Postavy a moby      | `render/figures/` (`appearance-render`, `character-figure`, `creature-figure`, `anim-state`, `animator`, `figure-lod`), `players.ts`, `mobs.ts`         |
+| Svět (M4.3)         | `render/terrain.ts` + `render/world/terrain-material.ts`, `render/props.ts` + `render/world/{prop-layer,prop-placement,house-model,model-instances}.ts` |
+| Vzhled postavy      | `ui/appearance-model.ts` (čistý model voleb), `ui/appearance-panel.ts`, `ui/screens/characters-screen.ts`                                               |
+| Titulky             | `ui/about-panel.ts` (balíčky z `renderCatalog().packs`, odkaz na `/CREDITS.md`)                                                                         |
 
 Logika patří do čistých modulů bez DOM (testy běží ve Vitestu v prostředí node bez DOM, WebGL
 a Web Audio); DOM, WebGL a Web Audio jsou jen tenké lepidlo kolem nich.
@@ -72,9 +82,66 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
   (`visibilitychange`); velikost hlídá `ResizeObserver`. `dispose()` (volá ho `destroy()`
   obrazovky) zastaví smyčku, uvolní geometrie, materiály, renderer a WebGL kontext a odstraní
   plátno i posluchače. Bez WebGL vrátí `null` a lobby ukáže `ui.lobby.preview_unavailable`.
-- Model `buildCharacterModel(color)` je zatím ze stejných primitiv a ve stejných proporcích jako
-  postavy ve světě (`render/players.ts`, který M4.4 nemění); M4.3 oba nahradí skutečnými modely.
+- Od M4.3 náhled používá stejnou stavbu postavy jako svět (`render/figures/character-figure.ts`):
+  nejdřív procedurální postava v barvách vzhledu, po načtení GLB modelu se vymění na místě
+  (bez skoku), přehrává `idle` (s `prefers-reduced-motion` stojí na prvním snímku). Změna jen
+  vzhledu u stejného povolání přebarví nebo vymění díly bez probliknutí. Při otevření lobby se
+  přednačte skupina assetů `lobby`. Rozhraní pro UI zůstává `show({classId, color, appearance})`,
+  `setLabel`, `dispose`.
 - Hlavní renderer světa se mimo svět pozastaví, takže v lobby kreslí jen náhled.
+
+## Vzhled postavy (M4.3)
+
+- Obrazovka nové postavy: pod volbou povolání jeden řádek na slot z `meta.appearance.slots`
+  (barvy jako vzorníky – přepínače s `aria-label` `ui.appearance.option_label`, tělo a díly jako
+  popsané volby), možnosti filtrované podle povolání (`classes`), „Náhodně“ (náhodná nabízená
+  možnost v každém slotu, v klientovi stačí `Math.random`) a „Výchozí vzhled“
+  (`classes[].appearanceDefaults`). Změna povolání vrátí výchozí vzhled nového povolání. Každá
+  změna volá `preview.show({classId, color, appearance})`, `create(name, classId, appearance)`
+  posílá úplný výběr. Ovládání klávesnicí, žádné inline styly (CSP), texty z `ui.appearance.*`
+  a `appearance.<slot>.<možnost>`.
+- Pravidla vzhledu jsou stejná jako na serveru (`@ronnage/shared`: `validateAppearance`,
+  `resolveAppearance`); klient je staví z `/api/meta`, server z content bundlu. Chyba
+  `400 appearance_invalid` (`params.slot`) se ukáže ve formuláři přes `FormError`
+  (`error.appearance_invalid`).
+- Seznam postav ukazuje v náhledu uložený vzhled (`CharacterSummary.appearance`, už vyřešený
+  serverem). Vzhled se po založení nemění.
+- Ostatní hráči: `PlayerSnapshot.appearance` (zakódovaný řetězec ze stavu) → `decodeAppearance`
+  → `resolveAppearance` proti katalogu z buildu → model.
+
+## Vykreslování a assety (M4.3)
+
+- **Katalog** `renderCatalog()` přichází z Vite define `__RENDER_CATALOG__` (z content bundlu:
+  assety s `?v=`, balíčky pro titulky, katalog vzhledu, vzhled povolání, `visuals`). URL vždy
+  `<BASE_URL><soubor>?v=<prvních 8 znaků sha256>` přes `assetUrl`; nginx je cachuje jako
+  immutable.
+- **Registr assetů** (`sharedAssetRegistry()`): `GLTFLoader` bez dekodérů (CSP beze změny),
+  jedna sdílená promise na id, neúspěšné načtení se zapamatuje a zaloguje jednou, materiály se
+  převádí na Lambert se zachovaným `userData.role`, textury se zmenšují na `textureMaxPx`
+  kvality; `prefetch(group)` (`lobby` v lobby, `world` při nastavení scény zóny, `lazy` = moby až
+  při prvním výskytu v AOI), `cloneModel` přes `SkeletonUtils.clone` s vlastními materiály.
+- **Postavy:** tělo (kostra a hlava) + účes/vousy + oděv povolání + zbraně, díly se
+  přivážou ke kostře těla podle jmen kostí, barvy vzhledu se násobí do materiálů podle role
+  (`skin`, `hair`, `outfit`; `eyes` a `gear` se netónují). Animace (`idle`, `walk`, `run`,
+  `attack_melee`/`attack_cast`, `hit`, `death`) řídí čistý stavový automat
+  `render/figures/anim-state.ts` ze stavu (`moving`, rychlost z vykreslené polohy, `dead`)
+  a z `combat_events` (útok, zásah); klipy jsou na místě, pohyb řídí server.
+- **Moby:** vlk je GLB model se stejným automatem (klipy z modelu), ostatní moby zůstávají
+  procedurální v nové paletě. Každá entita má procedurální náhradu (během načítání, při chybě,
+  vždy na kvalitě `low`).
+- **Svět:** terén míchá akvarelové textury podle druhu povrchu (váhy z okolních buněk, dvě
+  `vec4` atributy, `onBeforeCompile` na Lambert materiálu), voda má texturu a na `high` se
+  posouvá, stromy/keře/kameny jsou instancované GLB, domy procedurální kvádr s texturami
+  a dekoracemi, hradby a brána tónované díly hradní stavebnice, rozpadlá věž, ukazatele beze
+  změny. Co čím kreslit je v `content/visuals/world.yaml`.
+- **Kvalita** (`settings/quality.ts`, pole `RenderQuality` z M4.3): `models`, `terrain`
+  (`flat|textured`), `propModels`, `waterAnimated`, `textureMaxPx`, `maxAnimatedFigures`,
+  `animationLodDistanceM`, `vegetationDensity`. `low` = vzhled před M4.3, `medium` modely
+  a textury 512 px, `high` vše 1024 px. Postavy za limitem animací nebo dál než LOD vzdálenost
+  aktualizují mixer jen 10× za sekundu. Stíny vrhají postavy, moby, stromy a budovy, terén je
+  přijímá. Změna kvality za běhu přestaví postavy (`models`) a rekvizity (`propModels`).
+- **Měření:** s `?debug=render` (nebo ve Vite dev) je `globalThis.__ronnageRender` s
+  `renderer.info` a počty postav; výsledky měření jsou v M4.3.md §15.
 
 ## Překryvy a `Esc`
 
@@ -179,12 +246,15 @@ nezvyšuje (změnu zapiš do `docs/CONTRACTS.md`).
 `character-preview` (otáčení, tažení, pixel ratio, kamera), `character-model` (primitiva,
 barva, uvolnění), `escape`, `screen-presentation`, `controls-model`, `settings-store`, `quality`,
 `camera-input`, `settings-model`, `fps-meter`, `escape-key` a zvuk (`game-audio`,
-`music-director`, `sfx`, `town-bounds`). Vzhled a WebGL se ověřují v prohlížeči podle M4.4.md
-§14.2.
+`music-director`, `sfx`, `town-bounds`). M4.3: `asset-registry` (falešný loader), `anim-state`,
+`animator`, `appearance-render`, `character-figure`, `creature-figure`, `terrain-material`
+(váhy povrchů), `prop-placement`/`prop-layer`, `appearance-model`, `about-panel`, `quality`.
+Vzhled a WebGL se ověřují v prohlížeči podle M4.4.md §14.2 a M4.3.md §13.2.
 
 ## Omezení
 
 - Nastavení se nepřenáší mezi zařízeními, klávesy nejde přenastavit.
 - Dva WebGL kontexty současně jen v lobby (náhled); svět se mezitím nekreslí.
-- Náhled i postavy ve světě jsou zatím primitiva; seznam ovládání po sloučení s M4.2 doplní
-  novou kameru (`ui/controls-model.ts`).
+- Vzhled jde zvolit jen při založení postavy. Modely mají vlk, pavouk (lesní snovač) a krysa
+  (polní ušák); kanec, brouci a kamenný krunýř jsou procedurální.
+- Bez WebGL náhled v lobby nefunguje (jen text).

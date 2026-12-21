@@ -1,0 +1,10 @@
+Page URL: https://quaternius.itch.io/medieval-village-megakit
+Retrieved (UTC): Mon Dec 21 07:41:52 UTC 2026
+Author: Quaternius
+License (page sidebar, "Asset license"): Creative Commons Zero v1.0 Universal
+License (page description): "Free to use in personal, educational and commercial projects." "(CC0 License)"
+Price model: Name your own price (Standard file free; Pro $9.99+ and Source $14.99+ not downloaded)
+Tier / file downloaded: Medieval Village MegaKit[Standard].zip
+Downloaded (UTC): Mon Dec 21 07:43:34 UTC 2026
+File size (bytes): 161003471
+sha256: e60dea67c10f30dccccfbff92a7933f5ea5cfe99be0e2a0fa5118cceabeec5c4  Medieval Village MegaKit[Standard].zip

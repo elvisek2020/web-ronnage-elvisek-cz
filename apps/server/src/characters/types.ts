@@ -20,6 +20,11 @@ export interface CharacterRecord {
   readonly mp: number;
   readonly karma: number;
   readonly pkCount: number;
+  /**
+   * M4.3: stored appearance (`slot -> option`); `{}` for characters created before M4.3. Resolve
+   * with `resolveAppearance` (@ronnage/shared) before use: content may have changed since.
+   */
+  readonly appearance: Readonly<Record<string, string>>;
   readonly version: number;
   readonly createdAt: Date;
 }
@@ -36,6 +41,8 @@ export interface NewCharacterInput {
   readonly z: number;
   readonly hp: number;
   readonly mp: number;
+  /** M4.3: validated, complete appearance (`validateAppearance`); absent = `{}` (class defaults). */
+  readonly appearance?: Readonly<Record<string, string>>;
 }
 
 export type CreateCharacterResult =

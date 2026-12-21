@@ -85,7 +85,7 @@ přidávají jen na konec (id dlaždice = pořadí). Externí tilesety (`.tsx`) 
 ### Props (vrstva `props`)
 
 Třída objektu je id modelu: `tree_pine`, `tree_oak`, `bush`, `rock_small`, `rock_large`, `house`,
-`wall`, `gate`, `fence`, `well`, `bridge`, `stall`, `signpost` (M4.2). Vlastní vlastnosti
+`wall`, `gate`, `fence`, `well`, `bridge`, `stall`, `signpost` (M4.2), `ruin_tower` (M4.3). Vlastní vlastnosti
 (číselné jsou typu float a volitelné, `label_key` je string):
 
 | Vlastnost      | Význam                                                                                                 |
@@ -105,7 +105,14 @@ tabule. Ukazatel nemá kolizi (tenký sloup, jen vizuál); generátor kolem slou
 stromů a kamenů. Import odmítne ukazatel bez `label_key`, `label_key` jiného typu než string, klíč
 mimo tvar `tečkovaný.snake_case` i `label_key` na jiném modelu.
 
-- **Bod**: pozice = střed modelu. Takto se zapisují stromy, kameny, keře, studna a „čárové“ modely
+**Rozpadlá věž (`ruin_tower`, M4.3):** zřícenina strážní věže, bod se středem věže a vlastnostmi
+`width_m` = `depth_m` = 6, `height_m` = 7. Klient ji na kvalitě střední a vysoká kreslí modelem
+`variants[0]` z `content/visuals/world.yaml` (`fit: footprint`, roztažený na půdorys), na nízké
+procedurálně. Generátor ji staví jednou na západní okraj Skalnatého svahu (`RUIN_TOWER` v
+`tools/map-gen/src/layout.ts`, střed (156, 206)), mimo střed oblasti minibosse i mimo cesty;
+povrch pod ní a 1,5 m kolem je skála a místo musí být volné, jinak generátor skončí chybou.
+
+- **Bod**: pozice = střed modelu. Takto se zapisují stromy, kameny, keře, studna, rozpadlá věž a „čárové“ modely
   `wall`, `fence`, `gate` (`width_m` = délka, `depth_m` = tloušťka, svislé úseky `rotation_deg: 90`).
 - **Obdélník** (bez rotace): střed obdélníku = pozice, jeho rozměry dávají `width_m` a `depth_m`
   (vlastnosti je mohou přebít). Takto jsou zapsané domy, stánky a most. Otočený objekt v Tiled
@@ -119,6 +126,7 @@ Rozměry kolizí, které generátor maluje (klient k nim velikost modelů přizp
 | `rock_large`                          | kruh o poloměru 1,5 m × `scale`                                  |
 | `rock_small`                          | kruh o poloměru 0,5 m × `scale`                                  |
 | `well`                                | kruh o poloměru 1,25 m (`width_m` = `depth_m` = 2,5)             |
+| `ruin_tower` (M4.3)                   | kruh o poloměru 2,6 m (`RUIN_TOWER_BLOCK_RADIUS_M`)              |
 | `house`, `stall`, `bridge` (průchozí) | celý obdélník                                                    |
 | `wall`, `fence`, `gate` (průchozí)    | pás buněk pod modelem (zeď 1 m, plot 0,5 m)                      |
 | `bush`, `signpost`                    | žádná (jen vizuál)                                               |
@@ -154,6 +162,13 @@ Pěšky (5 m/s, nejkratší cesta, jak ji plánuje server): spawn → střed lou
 střed louky → západ `hollow_meadow` (166, 72) přes brod asi 93 m (asi 19 s; přes most by to bylo
 o víc než 20 m dál), spawn → (166, 72) asi 141 m (asi 28 s, nejkratší cesta vede přes most a pole
 za ním; brod zkracuje cestu z louky). Testy: `tools/map-gen/src/routes.test.ts`.
+
+## Rozvržení M4.3
+
+Specifikace: [M4.3 §8](milestones/M4.3.md). Jediná změna mapy je rozpadlá věž `ruin_tower` na
+(156, 206) na Skalnatém svahu (6 × 6 × 7 m, kolize kruh 2,6 m); povrchy, oblasti, ukazatele
+a cesty zůstávají. Jak se který model kreslí (varianty, textury domů, dekorace stánků, tónování
+hradeb a brány), určuje `content/visuals/world.yaml` (sémantika v M4.3 §8.3); mapa jen umisťuje.
 
 ## Pevné body, na které spoléhají testy
 

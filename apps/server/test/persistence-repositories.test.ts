@@ -232,6 +232,38 @@ function repositoryContract(label: string, setup: () => Repositories) {
         expect(await repos.characters.listByAccount(stranger.id)).toEqual([]);
       });
 
+      it('stores the appearance (M4.3), {} when absent, and saves never touch it', async () => {
+        const account = await newAccount();
+        const look = { body: 'slender', skin: 'olive', hair: 'long', outfit_color: 'sky' };
+        const created = await repos.characters.create(
+          { ...characterInput(account.id), appearance: look },
+          2,
+        );
+        if (!created.ok) throw new Error('create failed');
+        expect(created.character.appearance).toEqual(look);
+        expect(
+          (await repos.characters.findOwned(account.id, created.character.id))?.appearance,
+        ).toEqual(look);
+        const plain = await repos.characters.create(characterInput(account.id), 2);
+        if (!plain.ok) throw new Error('create failed');
+        expect(plain.character.appearance).toEqual({});
+
+        const saved = await repos.characters.saveState({
+          characterId: created.character.id,
+          expectedVersion: 1,
+          zoneId: 'zone.test_meadow',
+          x: 1,
+          z: 2,
+          heading: 0,
+          hp: 10,
+          mp: 5,
+          leftWorld: true,
+        });
+        expect(saved.ok).toBe(true);
+        const list = await repos.characters.listByAccount(account.id);
+        expect(list.map((c) => c.appearance)).toEqual([look, {}]);
+      });
+
       it('enforces the per-account limit and the unique name key', async () => {
         const account = await newAccount();
         const other = await newAccount();

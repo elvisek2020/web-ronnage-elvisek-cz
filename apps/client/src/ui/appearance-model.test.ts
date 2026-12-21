@@ -1,0 +1,187 @@
+import type { MetaResponse } from '@ronnage/protocol';
+import { describe, expect, it } from 'vitest';
+import {
+  appearanceRows,
+  appearanceRulesFromMeta,
+  completeSelection,
+  defaultSelection,
+  offeredOptions,
+  randomSelection,
+  sameSelection,
+  selectOption,
+} from './appearance-model';
+
+/** A catalog shaped like `/api/meta` (content/appearance.yaml subset plus a class-only option). */
+const META: Pick<MetaResponse, 'appearance' | 'classes'> = {
+  classes: [
+    {
+      id: 'class.warden',
+      nameKey: 'class.warden.name',
+      descriptionKey: 'class.warden.description',
+      color: '#b5532f',
+      appearanceDefaults: { body: 'sturdy', skin: 'fair', hair: 'short', outfit_color: 'natural' },
+    },
+    {
+      id: 'class.rune_mage',
+      nameKey: 'class.rune_mage.name',
+      descriptionKey: 'class.rune_mage.description',
+      color: '#3f6fb5',
+      appearanceDefaults: { body: 'slender', skin: 'olive', hair: 'long', outfit_color: 'sky' },
+    },
+  ],
+  appearance: {
+    slots: [
+      {
+        id: 'body',
+        kind: 'body',
+        nameKey: 'ui.appearance.slot.body',
+        options: [
+          { id: 'sturdy', nameKey: 'appearance.body.sturdy' },
+          { id: 'slender', nameKey: 'appearance.body.slender' },
+        ],
+      },
+      {
+        id: 'skin',
+        kind: 'tint',
+        nameKey: 'ui.appearance.slot.skin',
+        options: [
+          { id: 'pale', nameKey: 'appearance.skin.pale', color: '#f2d6c4' },
+          { id: 'fair', nameKey: 'appearance.skin.fair', color: '#e8bfa0' },
+          { id: 'olive', nameKey: 'appearance.skin.olive', color: '#c19a6b' },
+        ],
+      },
+      {
+        id: 'hair',
+        kind: 'part',
+        nameKey: 'ui.appearance.slot.hair',
+        options: [
+          { id: 'none', nameKey: 'appearance.hair.none' },
+          { id: 'short', nameKey: 'appearance.hair.short' },
+          { id: 'long', nameKey: 'appearance.hair.long' },
+          { id: 'crest', nameKey: 'appearance.hair.crest', classes: ['class.warden'] },
+        ],
+      },
+      {
+        id: 'outfit_color',
+        kind: 'tint',
+        nameKey: 'ui.appearance.slot.outfit_color',
+        options: [
+          { id: 'natural', nameKey: 'appearance.outfit_color.natural', color: '#ffffff' },
+          { id: 'sky', nameKey: 'appearance.outfit_color.sky', color: '#7fa7d6' },
+        ],
+      },
+    ],
+  },
+};
+const WARDEN = 'class.warden';
+const MAGE = 'class.rune_mage';
+const hairSlot = META.appearance.slots[2]!;
+
+describe('appearance rules from meta', () => {
+  it('takes the slots, class limits and defaults from the meta response', () => {
+    const rules = appearanceRulesFromMeta(META);
+    expect(rules.slots.map((slot) => slot.id)).toEqual(['body', 'skin', 'hair', 'outfit_color']);
+    expect(rules.slots[2]?.options.find((o) => o.id === 'crest')?.classes).toEqual([WARDEN]);
+    expect(rules.defaults[MAGE]).toEqual(META.classes[1]?.appearanceDefaults);
+  });
+
+  it('filters options by class', () => {
+    expect(offeredOptions(hairSlot, WARDEN).map((o) => o.id)).toContain('crest');
+    expect(offeredOptions(hairSlot, MAGE).map((o) => o.id)).not.toContain('crest');
+  });
+});
+
+describe('selections', () => {
+  it('starts with the class defaults in every slot', () => {
+    expect(defaultSelection(META, WARDEN)).toEqual({
+      body: 'sturdy',
+      skin: 'fair',
+      hair: 'short',
+      outfit_color: 'natural',
+    });
+    expect(defaultSelection(META, MAGE)).toEqual({
+      body: 'slender',
+      skin: 'olive',
+      hair: 'long',
+      outfit_color: 'sky',
+    });
+  });
+
+  it('changes one slot only to an option the class may pick', () => {
+    const start = defaultSelection(META, WARDEN);
+    const crest = selectOption(META, WARDEN, start, 'hair', 'crest');
+    expect(crest).toEqual({ ...start, hair: 'crest' });
+    expect(start.hair).toBe('short');
+    expect(selectOption(META, MAGE, defaultSelection(META, MAGE), 'hair', 'crest').hair).toBe(
+      'long',
+    );
+    expect(selectOption(META, WARDEN, start, 'hair', 'unknown')).toEqual(start);
+    expect(selectOption(META, WARDEN, start, 'tail', 'long')).toEqual(start);
+  });
+
+  it('completes partial or foreign selections with the class defaults', () => {
+    const warden = { ...defaultSelection(META, WARDEN), hair: 'crest', skin: 'pale' };
+    // A class change keeps nothing the new class may not have.
+    expect(completeSelection(META, MAGE, warden)).toEqual({
+      body: 'sturdy',
+      skin: 'pale',
+      hair: 'long',
+      outfit_color: 'natural',
+    });
+    expect(completeSelection(META, MAGE, {})).toEqual(defaultSelection(META, MAGE));
+  });
+
+  it('picks a random offered option per slot (Náhodně)', () => {
+    const rolls = [0, 0.99, 0.6, 0.5];
+    let i = 0;
+    const random = () => rolls[i++ % rolls.length] ?? 0;
+    expect(randomSelection(META, WARDEN, random)).toEqual({
+      body: 'sturdy',
+      skin: 'olive',
+      hair: 'long',
+      outfit_color: 'sky',
+    });
+    for (let seed = 0; seed < 50; seed++) {
+      const look = randomSelection(META, MAGE, () => (seed * 0.137) % 1);
+      expect(look.hair).not.toBe('crest');
+      expect(completeSelection(META, MAGE, look)).toEqual(look);
+    }
+    // A broken random source never yields an invalid choice.
+    expect(randomSelection(META, WARDEN, () => Number.NaN)).toEqual({
+      body: 'sturdy',
+      skin: 'pale',
+      hair: 'none',
+      outfit_color: 'natural',
+    });
+    expect(randomSelection(META, WARDEN, () => 1).hair).toBe('crest');
+  });
+
+  it('compares selections slot by slot', () => {
+    const a = defaultSelection(META, WARDEN);
+    expect(sameSelection(META, a, { ...a })).toBe(true);
+    expect(sameSelection(META, a, { ...a, skin: 'pale' })).toBe(false);
+  });
+});
+
+describe('appearanceRows', () => {
+  it('lists one row per slot with exactly one selected option', () => {
+    const rows = appearanceRows(META, MAGE, { skin: 'pale' });
+    expect(rows.map((row) => [row.id, row.swatches])).toEqual([
+      ['body', false],
+      ['skin', true],
+      ['hair', false],
+      ['outfit_color', true],
+    ]);
+    for (const row of rows) expect(row.options.filter((o) => o.selected)).toHaveLength(1);
+    const skin = rows[1]!;
+    expect(skin.options.find((o) => o.selected)?.id).toBe('pale');
+    expect(skin.options[0]?.color).toBe('#f2d6c4');
+    expect(rows[0]!.options[0]?.color).toBeNull();
+    expect(rows[2]!.options.map((o) => o.id)).toEqual(['none', 'short', 'long']);
+  });
+
+  it('is empty without a catalog (older server)', () => {
+    expect(appearanceRows({ ...META, appearance: { slots: [] } }, WARDEN, {})).toEqual([]);
+    expect(defaultSelection({ ...META, appearance: { slots: [] } }, WARDEN)).toEqual({});
+  });
+});

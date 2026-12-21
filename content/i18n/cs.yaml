@@ -166,6 +166,7 @@ error:
   email_not_verified: Nejdřív potvrď svůj e-mail. Odkaz najdeš ve zprávě, kterou jsme ti poslali po registraci.
   verification_token_invalid: Odkaz pro potvrzení je neplatný, nebo ho nahradil novější. Přihlas se a nech si poslat nový.
   verification_token_expired: Platnost odkazu pro potvrzení vypršela. Přihlas se a nech si poslat nový.
+  appearance_invalid: Tenhle vzhled zvolit nejde. Vyber prosím jinou možnost.
 
 # M4.1: texts of the verification e-mail (rendered by the server, apps/server/src/mail).
 email:
@@ -215,7 +216,7 @@ ui.about:
   title: O hře
   text: RonnAge je online hra na hrdiny v prohlížeči. Bojuje se výběrem cíle, postava sbírá zkušenosti a roste. Svět, příběh i všechny názvy jsou vlastní.
   credits_title: Autoři
-  credits_text: Hru vyvíjí malý nezávislý tým. Hudba a zvuky jsou z volně použitelných balíčků (CC0) z OpenGameArt a od Kenneyho, autoři RandomMind, Thimras, isaiah658, StarNinjas, rubberduck a artisticdude. Děkujeme!
+  credits_text: Hru vyvíjí malý nezávislý tým. Modely postav, zvířat a staveb, textury terénu, hudba i zvuky pocházejí z volně použitelných balíčků (CC0) – grafika hlavně od autorů Quaternius, Kay Lousberg, Kenney a VoxelCoreLab, hudba a zvuky z OpenGameArt (RandomMind, Thimras, isaiah658, StarNinjas, rubberduck a artisticdude). Děkujeme!
   version: 'Verze klienta {version}'
   close: Zavřít
 
@@ -299,6 +300,65 @@ ui.controls:
   character_keys: C
   menu: Herní nabídka (bez vybraného cíle)
   menu_keys: Esc
+
+# M4.3: character customisation (docs/milestones/M4.3.md §9). Option names are neutral.
+ui.appearance:
+  title: Vzhled
+  slot:
+    body: Stavba těla
+    skin: Pleť
+    hair: Účes
+    hair_color: Barva vlasů
+    beard: Vousy
+    outfit_color: Barva oděvu
+  random: Náhodně
+  reset: Výchozí vzhled
+  option_label: '{slot}: {option}'
+  rotate_hint: Postavu otočíš tažením myší.
+  loading: Načítám model postavy…
+
+# M4.3: asset credits in the "O hře" panel (pack titles and authors come from content/assets.yaml).
+ui.credits:
+  title: Grafika, hudba a zvuky
+  intro: Modely, textury, hudba a zvuky pocházejí z volně použitelných balíčků. Děkujeme jejich autorům.
+  line: '{title} – {author} ({license})'
+  file_hint: Úplný seznam souborů je v souboru CREDITS.md.
+
+appearance:
+  body:
+    sturdy: Mohutná
+    slender: Štíhlá
+  skin:
+    pale: Bledá
+    fair: Světlá
+    olive: Olivová
+    tan: Snědá
+    brown: Hnědá
+    deep: Tmavá
+  hair:
+    none: Bez vlasů
+    short: Nakrátko
+    parted: S pěšinkou
+    long: Dlouhé
+    buns: Drdoly
+  hair_color:
+    black: Černá
+    dark_brown: Tmavě hnědá
+    chestnut: Kaštanová
+    copper: Měděná
+    blond: Plavá
+    ash: Popelavá
+    white: Bílá
+  beard:
+    none: Bez vousů
+    full: Plnovous
+  outfit_color:
+    natural: Přírodní
+    moss: Mechová
+    sky: Nebeská
+    wine: Vínová
+    sand: Písková
+    slate: Břidlicová
 
 currency:
   gold:

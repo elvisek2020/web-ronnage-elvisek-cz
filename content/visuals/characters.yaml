@@ -1,0 +1,64 @@
+# Character and creature render mapping (M4.3, docs/milestones/M4.3.md §5.3, client only).
+# Asset ids and clip names must exist in content/assets.yaml (content-build checks them).
+# Presentation numbers only (never game rules): tune freely.
+
+# Logical clip -> clip of an `animations` asset on the shared humanoid skeleton. In-place clips
+# only (the server drives the position). attack_melee/attack_cast follow class attack_anim.
+animations:
+  idle: { asset: asset.anim_ual1, clip: Idle_Loop }
+  walk: { asset: asset.anim_ual1, clip: Walk_Loop }
+  run: { asset: asset.anim_ual1, clip: Jog_Fwd_Loop }
+  attack_melee: { asset: asset.anim_ual2, clip: Sword_Regular_A }
+  attack_cast: { asset: asset.anim_ual1, clip: Spell_Simple_Shoot }
+  hit: { asset: asset.anim_ual1, clip: Hit_Chest }
+  death: { asset: asset.anim_ual1, clip: Death01 }
+
+# Class weapons/shields: bone socket and local offset (metres, degrees XYZ, Euler order XYZ).
+# Hand bones of the shared skeleton: +Y runs along the fingers, +Z towards the thumb/index side,
+# the palm faces local -X on hand_r and +X on hand_l (measured on the idle pose). Gear models
+# have their origin at the grip and the handle along +Y (asset pipeline), so rotating +90° about
+# X lays the handle across the palm (thumb side up); the shield additionally turns its face
+# (+Z) away from the body.
+gear:
+  asset.weapon_cudgel:
+    { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [90, 0, 0], scale: 1 }
+  asset.shield_round:
+    { socket: hand_l, position: [-0.02, 0.08, 0], rotation_deg: [90, -90, 0], scale: 1 }
+  asset.staff:
+    { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [90, 0, 0], scale: 1 }
+
+# One entry per mob model id (MOB_MODELS). Without `asset` the procedural model draws it (and it
+# is the fallback while a model loads or when it fails).
+creatures:
+  wolf:
+    asset: asset.creature_wolf
+    height_m: 0.95
+    radius_m: 0.6
+    yaw_deg: 0
+    tint: false
+    clips:
+      { idle: Idle, walk: Walk, run: Gallop, attack: Attack, hit: Idle_HitReact1, death: Death }
+  boar: {}
+  spider:
+    asset: asset.creature_spider
+    height_m: 0.6
+    radius_m: 0.6
+    yaw_deg: 0
+    tint: true
+    clips: { idle: Spider_Idle, walk: Spider_Walk, attack: Spider_Attack, death: Spider_Death }
+  beetle: {}
+  critter:
+    asset: asset.creature_rat
+    height_m: 0.45
+    radius_m: 0.4
+    yaw_deg: 0
+    tint: true
+    clips: { idle: Rat_Idle, walk: Rat_Walk, run: Rat_Run, attack: Rat_Attack, death: Rat_Death }
+
+rules:
+  # Player speed is 5 m/s (balance.movement.player_speed_mps): full speed plays `run`.
+  run_speed_mps: 3
+  idle_speed_mps: 0.2
+  crossfade_s: 0.18
+  attack_max_speedup: 2.5
+  character_height_m: 1.8

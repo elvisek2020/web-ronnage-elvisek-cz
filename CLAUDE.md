@@ -29,6 +29,10 @@ three r187, PostgreSQL + Drizzle, Zod 4, pnpm workspaces. Hra je česky, kód an
   má tři plurálové tvary `one`/`few`/`other`).
 - **Klient** (`apps/client`) jen renderuje a posílá záměry. Neimportuje `@ronnage/sim` ani server.
 - Pohyb předmětů a měny jen přes InventoryService v DB transakci + ledger (od M5).
+- **Assety** (M4.3, ADR 0014): do repa jen výstup `tools/asset-pipeline` (`apps/client/public/game/`)
+  se záznamem v `content/assets.yaml` (licence jen `CC0-1.0`/`OFL-1.1`, důkaz v `content/licenses/`).
+  Surové archivy (`assets/vendor/`) nikdy necommitovat ani nespouštět, nové balíčky stahovat jen
+  se souhlasem uživatele. Každá entita v klientovi má procedurální náhradu.
 - Hranice hlídá `pnpm lint:boundaries` (dependency-cruiser, `.dependency-cruiser.cjs`).
 
 ## Jak přidat herní systém
@@ -46,22 +50,24 @@ v `packageManager` v `package.json`):
 alias pnpm='npx --yes pnpm@12.30.1'
 ```
 
-| Příkaz                                      | Co dělá                                                                                                                                                       |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                                                                           |
-| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server (tsx watch) + klient (Vite)                                                                           |
-| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → test → build → sim:run)                                                    |
-| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                                                                               |
-| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                                                                        |
-| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                                                                           |
-| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                                                                          |
-| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                                                                      |
-| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                                                                        |
-| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat`)                                                        |
-| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                                                                         |
-| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                                                                          |
-| `pnpm e2e`                                  | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify` (M4.1), `play` (M4.2), `game` (verify + m1–m4 + play), `shell` (M4.4), `all` (+ nginx, shell) |
-| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack]`, `tools/loadtest/README.md`)                                                   |
+| Příkaz                                      | Co dělá                                                                                                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                                                                                     |
+| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server (tsx watch) + klient (Vite)                                                                                     |
+| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → assets:check → test → build → sim:run)                                               |
+| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                                                                                         |
+| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                                                                                  |
+| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                                                                                     |
+| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                                                                                    |
+| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                                                                                |
+| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                                                                                  |
+| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat`)                                                                  |
+| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                                                                                   |
+| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                                                                                    |
+| `pnpm assets:build`                         | jen lokálně (potřebuje `assets/vendor/`): recepty → `apps/client/public/game/`, `content/assets.yaml`, `content/licenses/`, `CREDITS.md` (M4.3)                         |
+| `pnpm assets:check` / `pnpm assets:credits` | shoda doručených souborů s manifestem (SHA-256, rozpočty, důkazy, titulky; CI, bez vendor) / jen přegenerovat `apps/client/public/CREDITS.md`                           |
+| `pnpm e2e`                                  | E2E: `-- m1` (výchozí), `m2`–`m4`, `verify` (M4.1), `play` (M4.2), `look` (M4.3), `game` (verify + m1–m4 + play + look), `shell` (M4.4), `all` (+ nginx, assety, shell) |
+| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack]`, `tools/loadtest/README.md`)                                                             |
 
 Docker: `docker compose up -d --build` (dev, klient na http://127.0.0.1:8080, mail sink na
 http://127.0.0.1:8025),
@@ -74,7 +80,8 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 
 ## Integrační konstanty
 
-- Room `zone`. Join options `{ protocolVersion, accessToken, characterId, resume? }` (protokol v4).
+- Room `zone`. Join options `{ protocolVersion, accessToken, characterId, resume? }` (protokol v5
+  od M4.3; join options se nezměnily).
   `onAuth` odmítá přes `ServerError(code, i18nKey)`: nesoulad verze 4001, chybné options 4002,
   neplatný token 4004, neověřený e-mail 4007 (M4.1, hned po tokenu), cizí nebo neexistující
   postava 4005, chyba DB 4500.
@@ -185,6 +192,45 @@ délku a růst), level_diff_xp, death_xp_penalty_pct}`, `balance.stats` (faktory
   linger; room pak postavu uloží hned na jeho začátku a seznam čeká na toto uložení. Klient před
   načtením seznamu počká na dokončení odchodu z roomu (`LeaveGate`, nejvýš 2 s), takže hned po
   „Opustit svět“ ukazuje čerstvou úroveň.
+- Content bundle má od M4.3 `CONTENT_FORMAT_VERSION` 6: nové povinné části `appearance`
+  (`content/appearance.yaml`), `assets` (`content/assets.yaml`, manifest licencí, generuje
+  `pnpm assets:build`) a `visuals` (`content/visuals/characters.yaml`: klipy animací, zbraně,
+  moby, pravidla animací; `world.yaml`: vrstvy terénu podle povrchu, voda, rekvizity); třída
+  `appearance {color, outfit, weapon?, offhand?, attack_anim: melee|cast, defaults}`; prop
+  `ruin_tower` (rozpadlá věž na Skalnatém svahu, `docs/maps.md`). content-build hlídá katalog
+  (`checkAppearance`: jeden `body` slot první, druhy možností, odkazy na assety a třídy, výchozí
+  vzhled tříd, nejdelší zakódovaný vzhled ≤ 400 znaků, ≤ 12 slotů) a manifest a visuals
+  (`checkAssetManifest`, `checkVisuals`).
+- Vzhled postavy (M4.3, ADR 0015, `docs/milestones/M4.3.md` §5–§6): výběr = mapa `slot → možnost`
+  (id z `content/appearance.yaml`; sloty `body`, `skin`, `hair`, `hair_color`, `beard`,
+  `outfit_color`). Id možností se nikdy nemažou ani nepřejmenovávají (`deprecated: true`).
+  Pravidla v `@ronnage/shared` (`appearanceRulesOf`, `defaultAppearance`, `validateAppearance`,
+  `resolveAppearance`, který nikdy nehází), drát v `@ronnage/protocol` (`encodeAppearance(výběr,
+pořadí slotů)` → `body=sturdy;skin=fair;…`, `decodeAppearance` nikdy nehází;
+  `PROTOCOL_LIMITS.maxAppearanceSlots` 12, `maxAppearanceIdLength` 32, `maxAppearanceLength`
+  400). `POST /api/characters {name, classId, appearance?}`: kontrola třída → vzhled → jméno,
+  chybějící sloty doplní výchozí vzhled třídy, neznámý slot, neznámá, zastaralá nebo třídě
+  nedovolená možnost → 400 `appearance_invalid` (`params.slot`, metrika
+  `ronnage_characters_created_total{result="appearance_invalid"}`), víc než 12 párů nebo
+  ne-snake_case id → 400 `invalid_request`. Ukládá se úplný výběr do
+  `character.appearance jsonb NOT NULL DEFAULT '{}'` (migrace `0003_m4_3_character_appearance`,
+  bez dopočítání: starší postavy mají `{}` = výchozí vzhled třídy, ukládání stavu sloupec nepíše).
+  `GET /api/characters` vrací vyřešený vzhled, `GET /api/meta` katalog `appearance.slots` (bez
+  zastaralých možností a renderovacích dat) a `classes[].appearanceDefaults`.
+  `PlayerState.appearance` (string, **protokol v5**) nastaví `ZoneRoom.onPlayerEntered` na
+  `encodeAppearance(resolveAppearance(record.appearance), pořadí slotů)` a už ho nemění; simulace
+  o vzhledu neví. Vzhled je v M4.3 po založení neměnný.
+- Assety v klientovi (M4.3, ADR 0014): GLB (KHR_mesh_quantization, WebP textury, bez Draco
+  a meshopt, CSP se nemění) a WebP pod `apps/client/public/game/`, URL
+  `<BASE_URL><soubor>?v=<prvních 8 znaků sha256>` (`render/assets/catalog.ts`, Vite define
+  `__RENDER_CATALOG__` z bundlu), nginx `/game/` s `Cache-Control: public, max-age=31536000,
+immutable`, `model/gltf-binary` a gzip; titulky `/CREDITS.md` a panel „O hře“. Rozpočet: vše
+  ≤ 40 MB, první vstup (skupiny `lobby` + `world`) ≤ 5 MB, moby líně (`lazy`). Kvalita `low` =
+  vzhled před M4.3 (procedurální postavy a rekvizity, plochý terén), `medium`/`high` modely,
+  textury, LOD animací (`settings/quality.ts`). Scratch pro rozbalení archivů
+  `RONNAGE_ASSET_SCRATCH` (mimo repo). GLB moby: vlk, pavouk (`spider`), krysa (`critter`) podle
+  `content/visuals/characters.yaml` `creatures`; ostatní procedurální. Debug statistiky kreslení
+  `globalThis.__ronnageRender` jen s `?debug=render` (nebo ve Vite dev).
 - Ověření e-mailu (M4.1, ADR 0011, `docs/milestones/M4.1.md`): účet vzniká neověřený
   (`account.email_verified_at` null, i dřívější účty). Neověřený účet se přihlásí
   (`account.emailVerified` v login/refresh/me), ale `GET|POST /api/characters` vrací 403
@@ -207,7 +253,7 @@ resendCooldownS, linkTtlS}`.
   a boti z ní čtou odkazy (`RONNAGE_E2E_MAIL_SINK_URL`, `--mail-sink-url`) a ověřují skutečným
   API. Žádná zadní vrátka pro ověření účtu.
 - Klientská skořápka (M4.4, ADR 0013, `docs/milestones/M4.4.md`, `docs/modules/client-shell.md`):
-  **jen klient**, protokol (v4), HTTP, DB ani sim se nemění. Obrazovky `title` → `auth` →
+  **jen klient**, protokol (tehdy v4), HTTP, DB ani sim se nemění. Obrazovky `title` → `auth` →
   `verify` | lobby (`characters`) → `world`; úvodní obrazovka je výchozí po startu (ověřovací
   odkaz z M4.1 má přednost). Nastavení v `localStorage` pod klíčem `ronnage.settings.v1`
   (`ClientSettingsSchema` v `apps/client/src/settings/settings-schema.ts`, pole `version` 1):
@@ -263,4 +309,5 @@ resendCooldownS, linkTtlS}`.
 - Žádné názvy, texty, lore, data ani kód z Lineage II / L2J (ADR 0004). Vymýšlej vlastní.
 - Neupgraduj major (u Colyseus a three ani minor) verze závislostí bez ADR.
 - Neměň `PROTOCOL_VERSION` ani DB schéma bez migrace a poznámky.
+- Necommituj surové archivy assetů ani soubory bez záznamu v `content/assets.yaml` (ADR 0014).
 - Žádné hráčské texty natvrdo v kódu.

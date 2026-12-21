@@ -8,6 +8,8 @@ import './ui/hud.css';
 import './ui/styles/shell.css';
 import './ui/styles/settings.css';
 import './ui/styles/lobby.css';
+// M4.3: optional OFL web fonts (W1's `@font-face` sheet); the glob imports it only if it exists.
+import.meta.glob('./ui/styles/fonts.css', { eager: true });
 import { ApiClient } from './api';
 import { App } from './app';
 import { bakedAudioManifest, createGameAudio } from './audio';

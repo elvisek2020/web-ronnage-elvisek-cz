@@ -81,6 +81,7 @@ describe('ApiClient requests', () => {
       classId: 'class.warden',
       level: 1,
       zoneId: 'zone.greenhollow',
+      appearance: { body: 'sturdy' },
     };
     const { api, fetch } = client(
       json(200, { characters: [character], maxCharacters: 1 }),

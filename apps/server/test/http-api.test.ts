@@ -89,12 +89,14 @@ describe('API conventions', () => {
           nameKey: 'class.rune_mage.name',
           descriptionKey: 'class.rune_mage.description',
           color: '#3f6fb5',
+          appearanceDefaults: {},
         },
         {
           id: 'class.warden',
           nameKey: 'class.warden.name',
           descriptionKey: 'class.warden.description',
           color: '#b5532f',
+          appearanceDefaults: {},
         },
       ],
       character: {
@@ -104,6 +106,16 @@ describe('API conventions', () => {
         reservedNames: ['admin', 'spravce'],
       },
       emailVerification: { required: false, resendCooldownS: 60, linkTtlS: 86400 },
+      appearance: {
+        slots: [
+          {
+            id: 'body',
+            kind: 'body',
+            nameKey: 'ui.appearance.slot.body',
+            options: [{ id: 'base', nameKey: 'appearance.body.base' }],
+          },
+        ],
+      },
     });
   });
 

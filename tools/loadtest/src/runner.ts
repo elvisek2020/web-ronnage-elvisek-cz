@@ -16,6 +16,7 @@ import {
   TICK_HISTOGRAM,
   type Histogram,
 } from './metrics';
+import { randomAppearance } from './appearance';
 import { botGridFor, seededRandom, type BotGrid } from './nav';
 import { summarize, type RunSummary, type VisibilitySample } from './summary';
 
@@ -115,13 +116,19 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
   try {
     for (let index = 0; index < options.bots; index++) {
       await sleep(startedMs + index * options.rampMs - Date.now());
+      const classId = botClassId(classIds, index);
+      // M4.3: a separate stream, so the walk of a bot does not depend on the catalog size.
+      const appearanceRandom = seededRandom(
+        (prefixSeed ^ Math.imul(index + 1, 0x85ebca6b) ^ 0x4d343300) >>> 0,
+      );
       const bot = new Bot({
         index,
         label: botLabel(options.prefix, index),
         email: botEmail(options.prefix, index),
         password: deps.password,
         characterName: botCharacterName(options.prefix, index),
-        classId: botClassId(classIds, index),
+        classId,
+        appearance: randomAppearance(meta.appearance, classId, appearanceRandom),
         baseUrl: options.baseUrl,
         wanderRadiusM: options.wanderRadiusM,
         attack: options.attack,

@@ -62,6 +62,7 @@ export type GroundType = z.output<typeof GroundTypeSchema>;
  * Procedural placeholder models the client can draw (class of a Tiled prop object). Sized models
  * (`house`, `wall`, `gate`, `fence`, `bridge`, `stall`) use `width`/`depth`/`height`. M4.2 adds
  * `signpost`: one direction board with a translated label (`label_key`), pointing along `rot`.
+ * M4.3 adds `ruin_tower`: a ruined watchtower (sized like `house`; drawn from a ruin model).
  */
 export const PROP_MODELS = [
   'tree_pine',
@@ -77,6 +78,7 @@ export const PROP_MODELS = [
   'bridge',
   'stall',
   'signpost',
+  'ruin_tower',
 ] as const;
 export const PropModelSchema = z.enum(PROP_MODELS);
 export type PropModel = z.output<typeof PropModelSchema>;

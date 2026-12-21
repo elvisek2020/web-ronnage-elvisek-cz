@@ -1,0 +1,299 @@
+/**
+ * A mob figure (M4.3 §7.5): the procedural creature, swapped in place for its GLB model (wolf)
+ * once that loaded. The GLB loads lazily, on the first mob of that model in the area of interest
+ * (shared registry cache); it is scaled to `height_m` (the parent applies the mob scale), turned
+ * by `yaw_deg`, optionally tinted with the mob colour, and animated by the same state machine as
+ * the characters with the creature's own clips. The procedural creature (walk bob, leg swing,
+ * lunge, fall) is the fallback while loading, on errors and with `models: false`.
+ */
+import type { CreatureClip } from '@ronnage/content-schema';
+import { type AnimationClip, Box3, Color, Group, type Material, Mesh } from 'three';
+import {
+  cloneModel,
+  disposeClone,
+  type AssetRegistry,
+  type LoadedModel,
+} from '../assets/asset-registry';
+import type { RenderCatalog } from '../assets/catalog';
+import { buildCreature, paletteColor, poseLegs, type Creature } from '../creatures';
+import { EntityFx } from '../entity-fx';
+import { bobOffset, bobPhaseStep } from '../walk-bob';
+import { deadElapsedS } from './anim-state';
+import { Animator, type ClipSet } from './animator';
+import { resolveCreature, type CreatureModelVisual } from './creature-render';
+import { setCullingSphere } from './culling';
+import { animRulesOf, figureRulesOf } from './figure-rules';
+
+const BOB_FADE_RATE = 10;
+const SNAP_M = 2;
+/** Culling sphere radius relative to the creature's size (lunge, lying dead). */
+const CREATURE_CULL_FACTOR = 1.6;
+
+const templateHeights = new WeakMap<LoadedModel, number>();
+
+/** Rest-pose height of a model template (cached): the GLB is scaled from it to `height_m`. */
+export function templateHeight(model: LoadedModel): number {
+  let height = templateHeights.get(model);
+  if (height === undefined) {
+    model.scene.updateMatrixWorld(true);
+    const box = new Box3().setFromObject(model.scene);
+    height = box.isEmpty() ? 0 : box.max.y;
+    templateHeights.set(model, height);
+  }
+  return height;
+}
+
+/** Creature clips of a model by the content mapping (missing names are left out). Pure. */
+export function creatureClips(
+  animations: readonly AnimationClip[],
+  mapping: Readonly<Partial<Record<CreatureClip, string>>>,
+): ClipSet {
+  const clips: ClipSet = {};
+  for (const [logical, name] of Object.entries(mapping) as [CreatureClip, string][]) {
+    const clip = animations.find((candidate) => candidate.name === name);
+    if (clip) clips[logical] = clip;
+  }
+  return clips;
+}
+
+interface CreatureModelInstance {
+  readonly object: Group;
+  readonly materials: readonly Material[];
+  readonly animator: Animator;
+  readonly fx: EntityFx;
+  readonly meshCount: number;
+}
+
+export interface CreatureFigureOptions {
+  readonly registry: AssetRegistry;
+  readonly catalog: RenderCatalog | null;
+  readonly models: boolean;
+  readonly onModelChange?: () => void;
+}
+
+export class CreatureFigure {
+  /** Add to the scaled group of the mob figure (faces +Z at mob scale 1). */
+  readonly root = new Group();
+  private readonly procedural: Creature;
+  private readonly proceduralFx: EntityFx;
+  private readonly visual: CreatureModelVisual | null;
+  private instance: CreatureModelInstance | null = null;
+  private models: boolean;
+  private loading = 0;
+  private dead = false;
+  /** `nowMs` of the last frame (null before the first): death time of a model swapped in. */
+  private lastNowMs: number | null = null;
+  private disposed = false;
+  private bobPhase = 0;
+  private bobAmount = 0;
+  private castShadow = true;
+
+  constructor(
+    model: string,
+    private readonly color: string,
+    private readonly options: CreatureFigureOptions,
+  ) {
+    const resolved = resolveCreature(options.catalog, model);
+    this.visual = resolved.visual;
+    this.procedural = buildCreature(resolved.procedural, color);
+    this.proceduralFx = new EntityFx(this.procedural.body, this.procedural.materials, true);
+    this.root.add(this.procedural.body);
+    this.models = options.models;
+    this.requestModel();
+  }
+
+  /** Height of the creature's top at mob scale 1 (nameplate, picking). */
+  get height(): number {
+    return this.useVisual
+      ? (this.visual?.heightM ?? this.procedural.height)
+      : this.procedural.height;
+  }
+
+  /** Picking / selection radius at mob scale 1. */
+  get radius(): number {
+    return this.useVisual
+      ? (this.visual?.radiusM ?? this.procedural.radius)
+      : this.procedural.radius;
+  }
+
+  get modelShown(): boolean {
+    return this.instance !== null;
+  }
+
+  get animated(): boolean {
+    return this.instance !== null;
+  }
+
+  get meshCount(): number {
+    return this.instance ? this.instance.meshCount : this.procedural.materials.length;
+  }
+
+  setModels(enabled: boolean): void {
+    if (enabled === this.models) return;
+    this.models = enabled;
+    if (enabled) this.requestModel();
+    else {
+      this.loading += 1;
+      this.dropModel();
+    }
+  }
+
+  /** Shadow casting of the creature (the world view limits casters to the nearest figures). */
+  setCastShadow(cast: boolean): void {
+    if (cast === this.castShadow) return;
+    this.castShadow = cast;
+    this.applyCastShadow();
+  }
+
+  attack(nowMs: number): void {
+    if (this.instance) this.instance.animator.attack(nowMs);
+    else this.proceduralFx.lunge(nowMs);
+  }
+
+  hit(nowMs: number): void {
+    this.proceduralFx.flash(nowMs);
+    if (this.instance) {
+      this.instance.fx.flash(nowMs);
+      this.instance.animator.hit(nowMs);
+    }
+  }
+
+  setDead(dead: boolean, nowMs: number): void {
+    this.dead = dead;
+    this.proceduralFx.setDead(dead, nowMs);
+    this.instance?.fx.setDead(dead, nowMs);
+  }
+
+  /** `walkedM` = drawn distance this frame (m, world units), `scale` = mob scale. */
+  update(
+    dtS: number,
+    nowMs: number,
+    walkedM: number,
+    moving: boolean,
+    scale: number,
+    full: boolean,
+  ): void {
+    this.lastNowMs = nowMs;
+    if (this.instance) {
+      const walked = walkedM < SNAP_M ? walkedM : 0;
+      // Thresholds are tuned for characters: compare the speed at mob scale 1.
+      const speed = dtS > 0 ? walked / dtS / Math.max(scale, 0.2) : 0;
+      this.instance.animator.update(dtS, nowMs, speed, this.dead, full);
+      this.instance.fx.apply(nowMs);
+      return;
+    }
+    if (walkedM < SNAP_M) {
+      this.bobPhase =
+        (this.bobPhase + bobPhaseStep(walkedM / Math.max(scale, 0.2))) % (Math.PI * 2);
+    }
+    const fade = 1 - Math.exp(-BOB_FADE_RATE * Math.max(dtS, 0));
+    this.bobAmount += ((moving && !this.dead ? 1 : 0) - this.bobAmount) * fade;
+    this.procedural.body.position.y = bobOffset(this.bobPhase, this.bobAmount) * 0.6;
+    poseLegs(this.procedural.legs, this.bobPhase, this.bobAmount);
+    this.proceduralFx.apply(nowMs);
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.loading += 1;
+    this.dropModel();
+    for (const material of this.procedural.materials) material.dispose();
+    this.root.removeFromParent();
+  }
+
+  private get useVisual(): boolean {
+    return this.visual !== null && this.models;
+  }
+
+  private requestModel(): void {
+    const token = ++this.loading;
+    const visual = this.visual;
+    if (!visual || !this.models) {
+      this.dropModel();
+      return;
+    }
+    const cached = this.options.registry.peekModel(visual.assetId);
+    if (cached) {
+      this.showModel(cached, visual);
+      return;
+    }
+    this.options.registry.model(visual.assetId).then(
+      (loaded) => {
+        if (token === this.loading && !this.disposed) this.showModel(loaded, visual);
+      },
+      () => {
+        // Logged once by the registry; the procedural creature stays.
+      },
+    );
+  }
+
+  private showModel(loaded: LoadedModel, visual: CreatureModelVisual): void {
+    this.dropModel(false);
+    const clips = creatureClips(loaded.animations, visual.clips);
+    if (!clips.idle) return;
+    const object = cloneModel(loaded);
+    const height = templateHeight(loaded);
+    object.scale.setScalar(height > 0 ? visual.heightM / height : 1);
+    object.rotation.y = visual.yawRad;
+    const materials: Material[] = [];
+    const tint = visual.tint ? paletteColor(this.color) : null;
+    let meshCount = 0;
+    object.traverse((node) => {
+      if (!(node instanceof Mesh)) return;
+      meshCount += 1;
+      node.castShadow = true;
+      node.receiveShadow = false;
+      const mesh = node as Mesh;
+      const own: Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const material of own) {
+        if (materials.includes(material)) continue;
+        materials.push(material);
+        const color = (material as { color?: Color }).color;
+        if (tint && color instanceof Color) color.multiply(tint);
+      }
+    });
+    const animator = new Animator(object, clips, animRulesOf(figureRulesOf(this.options.catalog)), {
+      deadElapsedS: this.deadElapsedS(),
+    });
+    const fx = new EntityFx(object, materials, { fade: true, motion: false });
+    fx.setDead(this.dead, 0, this.proceduralFx.deadSinceMs);
+    this.instance = { object, materials, animator, fx, meshCount };
+    this.root.add(object);
+    // Fixed culling sphere in mob-scale-1 metres (covers the body lying on its side).
+    setCullingSphere(
+      this.root,
+      visual.heightM / 2,
+      Math.max(visual.heightM, visual.radiusM * 2) * CREATURE_CULL_FACTOR,
+    );
+    this.procedural.body.visible = false;
+    if (!this.castShadow) this.applyCastShadow();
+    animator.update(0, 0, 0, this.dead, true);
+    this.options.onModelChange?.();
+  }
+
+  /** Seconds since death for a model swapped in now (null alive, Infinity when unknown). */
+  private deadElapsedS(): number | null {
+    return deadElapsedS(this.dead, this.proceduralFx.deadSinceMs, this.lastNowMs);
+  }
+
+  private applyCastShadow(): void {
+    const cast = this.castShadow;
+    for (const root of [this.procedural.body, this.instance?.object]) {
+      root?.traverse((node) => {
+        if (node instanceof Mesh) node.castShadow = cast;
+      });
+    }
+  }
+
+  private dropModel(notify = true): void {
+    const instance = this.instance;
+    if (!instance) return;
+    instance.animator.dispose();
+    instance.object.removeFromParent();
+    disposeClone(instance.object);
+    this.instance = null;
+    this.procedural.body.visible = true;
+    if (notify) this.options.onModelChange?.();
+  }
+}

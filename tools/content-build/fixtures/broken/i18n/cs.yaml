@@ -267,3 +267,21 @@ ui.controls.character: x
 ui.controls.character_keys: x
 ui.controls.menu: x
 ui.controls.menu_keys: x
+# M4.3 keys (valid; the fixture's i18n errors are elsewhere).
+ui.appearance.title: x
+ui.appearance.slot.body: x
+ui.appearance.slot.skin: x
+ui.appearance.slot.hair: x
+ui.appearance.slot.hair_color: x
+ui.appearance.slot.beard: x
+ui.appearance.slot.outfit_color: x
+ui.appearance.random: x
+ui.appearance.reset: x
+ui.appearance.option_label: x
+ui.appearance.rotate_hint: x
+ui.appearance.loading: x
+ui.credits.title: x
+ui.credits.intro: x
+ui.credits.line: x
+ui.credits.file_hint: x
+error.appearance_invalid: x

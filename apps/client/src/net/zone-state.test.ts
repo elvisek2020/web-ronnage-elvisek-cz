@@ -78,6 +78,7 @@ describe('watchZoneState', () => {
       level: 1,
       hpPct: 100,
       dead: false,
+      appearance: '',
     };
     callbacks.add.forEach((handler) => handler(live, '3'));
     expect(events.playerAdded).toHaveBeenCalledWith({ ...live });
@@ -95,6 +96,31 @@ describe('watchZoneState', () => {
     expect(events.playerCount).toHaveBeenCalledWith(2);
   });
 
+  it('copies the encoded appearance (M4.3) and reads a missing one as empty', () => {
+    const callbacks = new FakeCallbacks();
+    const events = listener();
+    watchZoneState(room, events, () => callbacks);
+    const base = {
+      id: 7,
+      name: 'Dobra',
+      classId: 'class.rune_mage',
+      x: 0,
+      z: 0,
+      heading: 0,
+      moving: false,
+      level: 2,
+      hpPct: 100,
+      dead: false,
+    };
+    const appearance = 'body=slender;skin=olive;hair=long;hair_color=black;beard=none';
+    callbacks.add.forEach((handler) => handler({ ...base, appearance }, '7'));
+    expect(events.playerAdded.mock.calls[0]?.[0].appearance).toBe(appearance);
+    callbacks.add.forEach((handler) =>
+      handler({ ...base, id: 8, appearance: undefined as unknown as string }, '8'),
+    );
+    expect(events.playerAdded.mock.calls[1]?.[0].appearance).toBe('');
+  });
+
   it('unsubscribes everything, including per-player change handlers', () => {
     const callbacks = new FakeCallbacks();
     const unwatch = watchZoneState(room, listener(), () => callbacks);
@@ -109,6 +135,7 @@ describe('watchZoneState', () => {
       level: 1,
       hpPct: 100,
       dead: false,
+      appearance: '',
     };
     callbacks.add.forEach((handler) => handler(live, '1'));
 

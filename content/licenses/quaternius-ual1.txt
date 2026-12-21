@@ -1,0 +1,9 @@
+Page URL: https://quaternius.itch.io/universal-animation-library
+Retrieved (UTC): 2026-12-21 07:47:22
+Author: quaternius
+License (page sidebar): Creative Commons Zero v1.0 Universal
+License mentions on page: (CC0 License) | Creative Commons Zero v1.0 Universal | a href="https://itch.io/game-assets/assets-cc0" | free animations. Can be used in personal, educational, and commercial projects. CC0
+Free uploads on download page: Universal Animation Library[Standard].zip
+Downloaded (UTC): 2026-12-21 07:47:23
+File: Universal Animation Library[Standard].zip  bytes: 15904933
+sha256: cc73fc4e495b82958207316596317a3f40b9fa38065bde1027937452da537724  Universal Animation Library[Standard].zip

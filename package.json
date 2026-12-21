@@ -18,6 +18,9 @@
     "content:check": "pnpm --filter @ronnage/content-build run check",
     "content:build": "pnpm --filter @ronnage/content-build run build",
     "map:generate": "pnpm --filter @ronnage/map-gen run generate",
+    "assets:build": "pnpm --filter @ronnage/asset-pipeline run build",
+    "assets:check": "pnpm --filter @ronnage/asset-pipeline run check",
+    "assets:credits": "pnpm --filter @ronnage/asset-pipeline run credits",
     "sim:run": "pnpm content:build && pnpm --filter @ronnage/sim-runner run start",
     "e2e": "pnpm --filter @ronnage/e2e run e2e",
     "loadtest": "pnpm --filter @ronnage/loadtest run start",
@@ -25,7 +28,7 @@
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @ronnage/server run db:generate",
     "db:migrate": "pnpm --filter @ronnage/server run db:migrate",
-    "check": "pnpm typecheck && pnpm lint && pnpm lint:boundaries && pnpm format:check && pnpm content:check && pnpm test && pnpm build && pnpm sim:run"
+    "check": "pnpm typecheck && pnpm lint && pnpm lint:boundaries && pnpm format:check && pnpm content:check && pnpm assets:check && pnpm test && pnpm build && pnpm sim:run"
   },
   "devDependencies": {
     "@ronnage/eslint-config": "workspace:*",

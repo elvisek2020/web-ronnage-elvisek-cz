@@ -5,3 +5,4 @@ export * from './server-messages';
 export * from './parse';
 export * from './http';
 export * from './state';
+export * from './appearance';

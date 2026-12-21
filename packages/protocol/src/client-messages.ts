@@ -13,6 +13,12 @@ export const PROTOCOL_LIMITS = {
   maxChatLength: 200,
   /** Most waypoints in one S->C `path` message (sim `balance.movement.max_waypoints` must fit). */
   maxPathPoints: 64,
+  /** M4.3: most `slot -> option` pairs of a character appearance (content-build checks the catalog fits). */
+  maxAppearanceSlots: 12,
+  /** M4.3: longest appearance slot or option id. */
+  maxAppearanceIdLength: 32,
+  /** M4.3: longest encoded appearance string (`encodeAppearance`, `PlayerState.appearance`). */
+  maxAppearanceLength: 400,
 } as const;
 
 const EntityId = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);

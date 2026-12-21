@@ -1,0 +1,6 @@
+Page URL: https://kenney.nl/assets/interface-sounds
+Retrieved (UTC): 2026-12-21 07:59:03
+Author: Kenney (kenney.nl)
+License on page: for free, CC0 licensed! (meta description); license section: Creative Commons CC0
+File: kenney_interface-sounds.zip  bytes: 834536
+sha256: f2193d072726d6758a5f7871b2dcc54dcce0d5c35c6f0a62f92549b327c81232  kenney_interface-sounds.zip

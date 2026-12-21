@@ -8,3 +8,6 @@ wrong `cell_size_m`, an unblocked water cell, a non-snake_case area name, an unk
 and a `signpost` without its `label_key` (M4.2).
 
 `i18n/cs.yaml` also has one gendered message (`error.unauthorized`: "Nejsi přihlášen", M4.2 §8.2).
+
+M4.3: `appearance.yaml`, `assets.yaml`, `visuals/*.yaml` and `licenses/test_pack.txt` are minimal
+_valid_ files (the M4.3 parts are required); the M4.3 i18n keys are appended to `i18n/cs.yaml`.

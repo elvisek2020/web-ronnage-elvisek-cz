@@ -1,0 +1,15 @@
+# M4.3: minimal valid render mapping (the broken fixture's errors are elsewhere).
+terrain:
+  tile_m: 4
+  layers:
+    grass: asset.test_texture
+    forest: asset.test_texture
+    dirt: asset.test_texture
+    cobble: asset.test_texture
+    water: asset.test_texture
+    rock: asset.test_texture
+    bridge: asset.test_texture
+    ford: asset.test_texture
+  outer: asset.test_texture
+water: { texture: asset.test_texture, flow_mps: 0, color: '#336699', opacity: 0.8 }
+props: {}

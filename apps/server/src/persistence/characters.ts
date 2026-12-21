@@ -23,6 +23,7 @@ export function toCharacterRecord(row: Character): CharacterRecord {
     mp: row.mp,
     karma: row.karma,
     pkCount: row.pkCount,
+    appearance: row.appearance,
     version: row.version,
     createdAt: row.createdAt,
   };
@@ -82,6 +83,7 @@ export function createCharacterRepository(db: Db): CharacterRepository {
               z: input.z,
               hp: input.hp,
               mp: input.mp,
+              appearance: { ...input.appearance },
             })
             .returning();
           if (!row) throw new Error('character insert returned no row');

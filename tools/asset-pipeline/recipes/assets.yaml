@@ -1,0 +1,959 @@
+# Asset recipes (docs/assets.md, docs/milestones/M4.3.md §4.2): shipped file per asset id.
+# Asset ids are a contract (content/appearance.yaml, content/classes/*.yaml and
+# content/visuals/*.yaml reference them); `pnpm assets:build` turns every entry into a file under
+# apps/client/public/ and regenerates content/assets.yaml from this file.
+#
+# Paths in `source` are inside the pack's vendor archive (recipes/packs.yaml). Process types:
+#   body        base body: head/neck/arms/hands kept (outfits cover the rest), skin neutralised
+#   part        skinned character part (hair, beard, outfit): roles, merge per material
+#   animations  clips only (shared 65-joint skeleton), resampled, rotations as int16
+#   static      gear/nature/props (glTF, GLB, OBJ or FBX), transforms baked, origin placed
+#   creature    skinned creature with clips, scaled to height_m
+#   assembly    several FBX pieces placed into one static model (ruined tower)
+#   texture     one image → WebP
+#   existing    file already in apps/client/public/ (M4.4 audio): recorded only
+#   font        variable/static font → WOFF2 subset (Latin + Czech)
+#   copy        byte copy (licence texts)
+
+budget:
+  total_bytes: 40000000
+  first_entry_bytes: 5000000
+
+assets:
+  # --- Characters (group lobby) -----------------------------------------------------------------
+  asset.body_sturdy:
+    file: game/characters/body_sturdy.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 450000
+    notes: 'head and neck of the base body (outfits supply the rest); skeleton kept; skin texture neutralised for tinting'
+    process:
+      type: body
+      source: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf'
+      skin_texture: 'Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png'
+      keep_joints: &head [Head, neck_01]
+      skin: { px: 512, quality: 80, desaturate: true, target_mean: 222 }
+      eyes: { px: 128, quality: 85 }
+      eyebrow_grey: 0.6
+  asset.body_slender:
+    file: game/characters/body_slender.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 450000
+    notes: 'head and neck of the base body (outfits supply the rest); skeleton kept; skin texture neutralised for tinting'
+    process:
+      type: body
+      source: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf'
+      skin_texture: 'Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png'
+      keep_joints: *head
+      skin: { px: 512, quality: 80, desaturate: true, target_mean: 222 }
+      eyes: { px: 128, quality: 85 }
+      eyebrow_grey: 0.6
+  asset.hair_short_sturdy:
+    file: game/characters/hair_short_sturdy.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 200000
+    notes: 'hair texture desaturated for tinting'
+    process: &hair
+      type: part
+      source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buzzed.gltf'
+      role: hair
+      texture: { px: 256, quality: 80, desaturate: true, target_mean: 200 }
+  asset.hair_short_slender:
+    file: game/characters/hair_short_slender.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 200000
+    notes: 'hair texture desaturated for tinting'
+    process:
+      <<: *hair
+      source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_BuzzedFemale.gltf'
+  asset.hair_parted:
+    file: game/characters/hair_parted.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 200000
+    notes: 'hair texture desaturated for tinting'
+    process:
+      <<: *hair
+      source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_SimpleParted.gltf'
+  asset.hair_long:
+    file: game/characters/hair_long.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 200000
+    notes: 'hair texture desaturated for tinting, simplified'
+    process:
+      <<: *hair
+      source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf'
+      simplify: 0.6
+  asset.hair_buns:
+    file: game/characters/hair_buns.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 200000
+    notes: 'hair texture desaturated for tinting, simplified'
+    process:
+      <<: *hair
+      source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf'
+      simplify: 0.6
+  asset.beard_full:
+    file: game/characters/beard_full.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: lobby
+    max_bytes: 200000
+    notes: 'hair texture desaturated for tinting'
+    process:
+      <<: *hair
+      source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Beard.gltf'
+  asset.outfit_ranger_sturdy:
+    file: game/characters/outfit_ranger_sturdy.glb
+    kind: model
+    pack: quaternius_outfits_fantasy
+    group: lobby
+    max_bytes: 700000
+    notes: 'hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP'
+    process: &outfit
+      type: part
+      source: 'Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.gltf'
+      role: outfit
+      roles: [{ match: '_Arms$', role: skin }]
+      exclude: ['_Head_Hood$']
+      texture: { px: 512, quality: 80 }
+      simplify: 0.4
+      simplify_error: 0.005
+  asset.outfit_ranger_slender:
+    file: game/characters/outfit_ranger_slender.glb
+    kind: model
+    pack: quaternius_outfits_fantasy
+    group: lobby
+    max_bytes: 700000
+    notes: 'hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP'
+    process:
+      <<: *outfit
+      source: 'Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Ranger.gltf'
+  asset.outfit_peasant_sturdy:
+    file: game/characters/outfit_peasant_sturdy.glb
+    kind: model
+    pack: quaternius_outfits_fantasy
+    group: lobby
+    max_bytes: 700000
+    notes: 'forearms and hands from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP'
+    process:
+      <<: *outfit
+      source: 'Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Peasant.gltf'
+      roles: []
+      exclude: []
+      body_skin:
+        pack: quaternius_base_characters
+        source: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf'
+        skin_texture: 'Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png'
+        keep_joints:
+          &hands [
+            lowerarm_l,
+            lowerarm_r,
+            hand_l,
+            hand_r,
+            index_01_l,
+            index_02_l,
+            index_03_l,
+            middle_01_l,
+            middle_02_l,
+            middle_03_l,
+            pinky_01_l,
+            pinky_02_l,
+            pinky_03_l,
+            ring_01_l,
+            ring_02_l,
+            ring_03_l,
+            thumb_01_l,
+            thumb_02_l,
+            thumb_03_l,
+            index_01_r,
+            index_02_r,
+            index_03_r,
+            middle_01_r,
+            middle_02_r,
+            middle_03_r,
+            pinky_01_r,
+            pinky_02_r,
+            pinky_03_r,
+            ring_01_r,
+            ring_02_r,
+            ring_03_r,
+            thumb_01_r,
+            thumb_02_r,
+            thumb_03_r,
+          ]
+        skin: { px: 256, quality: 80, desaturate: true, target_mean: 222 }
+  asset.outfit_peasant_slender:
+    file: game/characters/outfit_peasant_slender.glb
+    kind: model
+    pack: quaternius_outfits_fantasy
+    group: lobby
+    max_bytes: 700000
+    notes: 'upper chest from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP'
+    process:
+      <<: *outfit
+      source: 'Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf'
+      roles: []
+      exclude: []
+      body_skin:
+        pack: quaternius_base_characters
+        source: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf'
+        skin_texture: 'Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png'
+        keep_joints: [spine_03, neck_01, clavicle_l, clavicle_r]
+        min_y: 1.34
+        inset_m: 0.004
+        skin: { px: 256, quality: 80, desaturate: true, target_mean: 222 }
+  asset.anim_ual1:
+    file: game/animations/ual1.glb
+    kind: animations
+    pack: quaternius_ual1
+    group: lobby
+    max_bytes: 900000
+    notes: 'selected in-place clips only, resampled, rotations as int16, no mesh'
+    process:
+      type: animations
+      source: 'Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb'
+      keep_rest_channels:
+        &rest_differs [
+          Head,
+          neck_01,
+          spine_03,
+          clavicle_l,
+          clavicle_r,
+          foot_l,
+          foot_r,
+          ball_l,
+          ball_r,
+          thumb_01_l,
+          thumb_01_r,
+        ]
+      clips:
+        [
+          Death01,
+          Hit_Chest,
+          Hit_Head,
+          Idle_Loop,
+          Jog_Fwd_Loop,
+          Spell_Simple_Idle_Loop,
+          Spell_Simple_Shoot,
+          Sword_Attack,
+          Sword_Idle,
+          Walk_Loop,
+        ]
+  asset.anim_ual2:
+    file: game/animations/ual2.glb
+    kind: animations
+    pack: quaternius_ual2
+    group: lobby
+    max_bytes: 500000
+    notes: 'selected in-place clips only, resampled, rotations as int16, no mesh'
+    process:
+      type: animations
+      source: 'Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb'
+      keep_rest_channels: *rest_differs
+      clips: [Hit_Knockback, Idle_Shield_Loop, Sword_Block, Sword_Regular_A, Sword_Regular_B]
+
+  # --- Gear (group lobby) -----------------------------------------------------------------------
+  asset.weapon_cudgel:
+    file: game/gear/cudgel.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    group: lobby
+    max_bytes: 80000
+    notes: 'converted from OBJ, 0.8 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)'
+    process:
+      type: static
+      source: 'OBJ/Hammer_Small.obj'
+      mtl: 'OBJ/Hammer_Small.mtl'
+      length_m: 0.8
+      origin: { x: keep, y: 0.14, z: keep }
+      role: gear
+      vertex_colors: true
+      colors:
+        DarkWood: '#5e4029'
+        LightWood: '#86603d'
+        Steel: '#8a9099'
+        LightSteel: '#b9bec6'
+  asset.shield_round:
+    file: game/gear/shield_round.glb
+    kind: model
+    pack: kaykit_adventurers
+    group: lobby
+    max_bytes: 150000
+    notes: 'scaled to 0.62 m, grip at the back centre, texture 256 px WebP'
+    process:
+      type: static
+      source: 'KayKit_Adventurers_2.0_FREE/Assets/gltf/shield_round.gltf'
+      length_m: 0.62
+      origin: { x: center, y: center, z: min }
+      role: gear
+      texture: { px: 256, quality: 85 }
+  asset.staff:
+    file: game/gear/staff.glb
+    kind: model
+    pack: kaykit_adventurers
+    group: lobby
+    max_bytes: 120000
+    notes: 'scaled to 1.7 m, grip at the origin'
+    process:
+      type: static
+      source: 'KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf'
+      length_m: 1.7
+      role: gear
+      texture: { px: 256, quality: 85 }
+
+  # --- Creatures (group lazy) -------------------------------------------------------------------
+  asset.creature_wolf:
+    file: game/creatures/wolf.glb
+    kind: model
+    pack: quaternius_animated_animals_ultimate
+    group: lazy
+    max_bytes: 400000
+    notes: 'six clips kept, scaled to 0.95 m, resampled, colours as vertex colours (one draw call)'
+    process:
+      type: creature
+      source: '1yJXdB/Wolf.gltf'
+      clips: [Attack, Death, Gallop, Idle, Idle_HitReact1, Walk]
+      height_m: 0.95
+      vertex_colors: true
+
+  asset.creature_spider:
+    file: game/creatures/spider.glb
+    kind: model
+    pack: quaternius_easy_enemies
+    group: lazy
+    max_bytes: 400000
+    notes: 'converted from FBX (three FBXLoader), clips renamed without the armature prefix, body recoloured neutral for the mob tint, vertex colours'
+    process:
+      type: creature
+      source: 'Easy Animated Enemy Pack - Jan 2019/FBX/Spider.fbx'
+      clips: [Spider_Attack, Spider_Death, Spider_Idle, Spider_Walk]
+      height_m: 0.6
+      scale: 0.01
+      vertex_colors: true
+      colors: { Material: '#c9c9c4', Material.001: '#b8322a' }
+  asset.creature_rat:
+    file: game/creatures/rat.glb
+    kind: model
+    pack: quaternius_easy_enemies
+    group: lazy
+    max_bytes: 400000
+    notes: 'converted from FBX (three FBXLoader), clips renamed without the armature prefix, fur recoloured neutral for the mob tint, vertex colours'
+    process:
+      type: creature
+      source: 'Easy Animated Enemy Pack - Jan 2019/FBX/Rat.fbx'
+      clips: [Rat_Attack, Rat_Death, Rat_Idle, Rat_Run, Rat_Walk]
+      height_m: 0.45
+      scale: 0.01
+      vertex_colors: true
+      colors: { Grey: '#cfcac2', Pink: '#d9a39b' }
+
+  # --- Terrain (group world) --------------------------------------------------------------------
+  asset.tex_grass:
+    file: game/terrain/grass.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process: &terrain
+      type: texture
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Grass_01.png'
+      image: { px: 512, quality: 90 }
+  asset.tex_meadow:
+    file: game/terrain/meadow.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *terrain
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Grass_02.png'
+  asset.tex_forest:
+    file: game/terrain/forest.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *terrain
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Grass_03.png'
+  asset.tex_dirt:
+    file: game/terrain/dirt.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *terrain
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Dirt_03.png'
+  asset.tex_riverbed:
+    file: game/terrain/riverbed.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *terrain
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Dirt_01.png'
+  asset.tex_cobble:
+    file: game/terrain/cobble.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *terrain
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Stone_01.png'
+  asset.tex_pebbles:
+    file: game/terrain/pebbles.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *terrain
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Stone_03.png'
+  asset.tex_rock:
+    file: game/terrain/rock.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *terrain
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Stone_04.png'
+  asset.tex_water:
+    file: game/terrain/water.webp
+    kind: texture
+    pack: voxelcorelab_watercolor_terrain
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *terrain
+      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Water_02.png'
+
+  # Terrain choice: the watercolour set is smooth washes; light grey stone reads as town paving,
+  # the light brown dirt as paths, the darkest dirt lies under the river.
+
+  # --- Nature (group world) ---------------------------------------------------------------------
+  asset.tree_oak_1:
+    file: game/nature/tree_oak_1.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 300000
+    notes: 'simplified, bark and leaf textures 256 px WebP, leaves alpha-tested'
+    process: &tree
+      type: static
+      source: 'glTF/CommonTree_1.gltf'
+      texture: { px: 256, quality: 78 }
+      keep_colors: false
+      simplify: 0.4
+      simplify_error: 0.01
+  asset.tree_oak_2:
+    file: game/nature/tree_oak_2.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 300000
+    notes: 'simplified, bark and leaf textures 256 px WebP, leaves alpha-tested'
+    process:
+      <<: *tree
+      source: 'glTF/CommonTree_2.gltf'
+  asset.tree_oak_3:
+    file: game/nature/tree_oak_3.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 300000
+    notes: 'simplified, bark and leaf textures 256 px WebP, leaves alpha-tested'
+    process:
+      <<: *tree
+      source: 'glTF/CommonTree_3.gltf'
+  asset.tree_pine_1:
+    file: game/nature/tree_pine_1.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 300000
+    notes: 'simplified, bark and leaf textures 256 px WebP, leaves alpha-tested'
+    process:
+      <<: *tree
+      source: 'glTF/Pine_1.gltf'
+  asset.tree_pine_2:
+    file: game/nature/tree_pine_2.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 300000
+    notes: 'simplified, bark and leaf textures 256 px WebP, leaves alpha-tested'
+    process:
+      <<: *tree
+      source: 'glTF/Pine_2.gltf'
+  asset.tree_pine_3:
+    file: game/nature/tree_pine_3.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 300000
+    notes: 'simplified, bark and leaf textures 256 px WebP, leaves alpha-tested'
+    process:
+      <<: *tree
+      source: 'glTF/Pine_3.gltf'
+  asset.bush_1:
+    file: game/nature/bush_1.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 250000
+    notes: 'simplified, leaf texture 256 px WebP, alpha-tested'
+    process:
+      <<: *tree
+      source: 'glTF/Bush_Common.gltf'
+      simplify: 0.6
+  asset.bush_2:
+    file: game/nature/bush_2.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 250000
+    notes: 'simplified, leaf and flower textures 256 px WebP, alpha-tested'
+    process:
+      <<: *tree
+      source: 'glTF/Bush_Common_Flowers.gltf'
+      simplify: 0.6
+  asset.rock_1:
+    file: game/nature/rock_1.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 250000
+    notes: 'texture 256 px WebP'
+    process: &rock
+      type: static
+      source: 'glTF/Rock_Medium_1.gltf'
+      texture: { px: 256, quality: 78 }
+      keep_colors: false
+  asset.rock_2:
+    file: game/nature/rock_2.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 250000
+    notes: 'texture 256 px WebP'
+    process:
+      <<: *rock
+      source: 'glTF/Rock_Medium_2.gltf'
+  asset.rock_3:
+    file: game/nature/rock_3.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: world
+    max_bytes: 250000
+    notes: 'texture 256 px WebP'
+    process:
+      <<: *rock
+      source: 'glTF/Rock_Medium_3.gltf'
+
+  # --- Town (group world) -----------------------------------------------------------------------
+  asset.tex_plaster:
+    file: game/town/plaster.webp
+    kind: texture
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process: &village_tex
+      type: texture
+      source: 'Medieval Village MegaKit[Standard]/Textures/T_Plaster_BaseColor.png'
+      image: { px: 512, quality: 78 }
+  asset.tex_wood_trim:
+    file: game/town/wood_trim.webp
+    kind: texture
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *village_tex
+      source: 'Medieval Village MegaKit[Standard]/Textures/T_WoodTrim_BaseColor.png'
+  asset.tex_roof_tiles:
+    file: game/town/roof_tiles.webp
+    kind: texture
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *village_tex
+      source: 'Medieval Village MegaKit[Standard]/Textures/T_RoundTiles_BaseColor.png'
+  asset.tex_stone_trim:
+    file: game/town/stone_trim.webp
+    kind: texture
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 200000
+    notes: '512 px WebP'
+    process:
+      <<: *village_tex
+      source: 'Medieval Village MegaKit[Standard]/Textures/T_RockTrim_BaseColor.png'
+  asset.house_chimney:
+    file: game/town/house_chimney.glb
+    kind: model
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 150000
+    notes: 'textures 256 px WebP, origin at the base centre'
+    process: &village_model
+      type: static
+      source: 'Medieval Village MegaKit[Standard]/glTF/Prop_Chimney.gltf'
+      origin: { x: center, y: min, z: center }
+      texture: { px: 256, quality: 78 }
+  asset.house_door:
+    file: game/town/house_door.glb
+    kind: model
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 150000
+    notes: 'glass dropped, textures 256 px WebP, origin at the base centre'
+    process:
+      <<: *village_model
+      source: 'Medieval Village MegaKit[Standard]/glTF/Door_1_Round.gltf'
+      drop_materials: [MI_WindowGlass]
+  asset.house_window:
+    file: game/town/house_window.glb
+    kind: model
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 150000
+    notes: 'glass dropped, textures 256 px WebP, origin at the bottom centre'
+    process:
+      <<: *village_model
+      source: 'Medieval Village MegaKit[Standard]/glTF/Window_Wide_Round1.gltf'
+      drop_materials: [MI_WindowGlass]
+  asset.fence:
+    file: game/town/fence.glb
+    kind: model
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 150000
+    notes: 'texture 256 px WebP, origin at the base centre'
+    process:
+      <<: *village_model
+      source: 'Medieval Village MegaKit[Standard]/glTF/Prop_WoodenFence_Single.gltf'
+  asset.stall:
+    file: game/town/stall.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: world
+    max_bytes: 200000
+    notes: 'textures 256 px WebP, origin at the base centre'
+    process: &props_model
+      type: static
+      source: 'Exports/glTF/Stall_Empty.gltf'
+      origin: { x: center, y: min, z: center }
+      texture: { px: 256, quality: 78 }
+  asset.stall_cart:
+    file: game/town/stall_cart.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: world
+    max_bytes: 200000
+    notes: 'simplified, textures 256 px WebP, origin at the base centre'
+    process:
+      <<: *props_model
+      source: 'Exports/glTF/Stall_Cart_Empty.gltf'
+      simplify: 0.6
+  asset.barrel:
+    file: game/town/barrel.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: world
+    max_bytes: 200000
+    notes: 'textures 256 px WebP, origin at the base centre'
+    process:
+      <<: *props_model
+      source: 'Exports/glTF/Barrel.gltf'
+  asset.crate:
+    file: game/town/crate.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: world
+    max_bytes: 200000
+    notes: 'textures 256 px WebP, origin at the base centre'
+    process:
+      <<: *props_model
+      source: 'Exports/glTF/Crate_Wooden.gltf'
+  asset.castle_wall:
+    file: game/town/castle_wall.glb
+    kind: model
+    pack: kenney_castle_kit
+    group: world
+    max_bytes: 60000
+    notes: 'recoloured to the town palette by the client tint; colour map lossless WebP'
+    process: &kenney
+      type: static
+      source: 'Models/GLB format/wall.glb'
+      origin: { x: center, y: min, z: center }
+      texture: { px: 512, quality: 100, lossless: true }
+  asset.castle_gate:
+    file: game/town/castle_gate.glb
+    kind: model
+    pack: kenney_castle_kit
+    group: world
+    max_bytes: 80000
+    notes: 'recoloured to the town palette by the client tint; colour map lossless WebP'
+    process:
+      <<: *kenney
+      source: 'Models/GLB format/wall-narrow-gate.glb'
+
+  # --- Structures (group world) -----------------------------------------------------------------
+  asset.ruin_tower:
+    file: game/structures/ruin_tower.glb
+    kind: model
+    pack: quaternius_modular_ruins
+    group: world
+    max_bytes: 400000
+    notes: 'static FBX pieces converted (three FBXLoader) and assembled into one ruined round tower, 6 m footprint, recoloured'
+    process:
+      type: assembly
+      unit_scale: 0.01
+      footprint_m: 6
+      flat_simplify: 0.35
+      flat_error: 0.04
+      vertex_colors: true
+      colors:
+        Main: '#8f8b74'
+        Highlights: '#b8b49a'
+        Leaf_Texture: '#5b8a3c'
+        Green: '#6c9a45'
+      pieces:
+        - { source: '1r1KjT/Curve_1.fbx', rotation_deg: [0, 0, 0] }
+        - { source: '1r1KjT/Curve_1_Overgrown.fbx', rotation_deg: [0, 90, 0] }
+        - { source: '1r1KjT/Curve_1.fbx', rotation_deg: [0, 180, 0] }
+        - { source: '1r1KjT/Curve_1.fbx', rotation_deg: [0, 270, 0] }
+        - { source: '1r1KjT/Curve_1.fbx', position: [0, 2, 0], rotation_deg: [0, 90, 0] }
+        - { source: '1r1KjT/Curve_1_Overgrown.fbx', position: [0, 2, 0], rotation_deg: [0, 180, 0] }
+        - { source: '1r1KjT/Curve_1.fbx', position: [0, 4, 0], rotation_deg: [0, 180, 0] }
+        - { source: '1r1KjT/Bricks.fbx', position: [2.4, 0, 1.2], rotation_deg: [0, 30, 0] }
+        - {
+            source: '1r1KjT/Bricks.fbx',
+            position: [0.6, 0, 2.7],
+            rotation_deg: [0, 200, 0],
+            scale: 0.8,
+          }
+
+  # --- Audio of M4.4 (group lazy): already in apps/client/public/audio/, recorded only ----------
+  asset.music_exploration:
+    file: audio/music/exploration.m4a
+    kind: audio
+    pack: randommind_exploration
+    group: lazy
+    max_bytes: 3700000
+    notes: 'WAV → AAC 112 kb/s'
+    process: { type: existing, sources: ['Exploration.wav'] }
+  asset.music_harvest_season:
+    file: audio/music/harvest_season.m4a
+    kind: audio
+    pack: randommind_harvest_season
+    group: lazy
+    max_bytes: 3300000
+    notes: 'WAV → AAC 112 kb/s'
+    process: { type: existing, sources: ['harvestseason.wav'] }
+  asset.music_old_tower_inn:
+    file: audio/music/old_tower_inn.m4a
+    kind: audio
+    pack: randommind_old_tower_inn
+    group: lazy
+    max_bytes: 800000
+    notes: 'WAV → AAC 112 kb/s'
+    process: { type: existing, sources: ['Loop_The_Old_Tower_Inn.wav'] }
+  asset.music_battle:
+    file: audio/music/battle.m4a
+    kind: audio
+    pack: randommind_battle
+    group: lazy
+    max_bytes: 1200000
+    notes: 'WAV → AAC 112 kb/s'
+    process: { type: existing, sources: ['battle_1.wav'] }
+  asset.sfx_player_death:
+    file: audio/sfx/player_death.m4a
+    kind: audio
+    pack: randommind_defeat
+    group: lazy
+    max_bytes: 100000
+    notes: 'first 7 s with a fade-out, AAC'
+    process: { type: existing, sources: ['defeat.wav'] }
+  asset.ambient_river:
+    file: audio/ambient/river.m4a
+    kind: audio
+    pack: thimras_park_ambiences
+    group: lazy
+    max_bytes: 540000
+    notes: '60 s loop (200–260 s), mono, AAC 64 kb/s'
+    process: { type: existing, sources: ['park_ambience_river.wav'] }
+  asset.ambient_birds:
+    file: audio/ambient/birds.ogg
+    kind: audio
+    pack: isaiah658_ambient_birds
+    group: lazy
+    max_bytes: 600000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['birds-isaiah658_0.ogg'] }
+  asset.sfx_hit_1:
+    file: audio/sfx/hit_1.ogg
+    kind: audio
+    pack: starninjas_impact_blocks
+    group: lazy
+    max_bytes: 20000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['impact.1.ogg'] }
+  asset.sfx_hit_2:
+    file: audio/sfx/hit_2.ogg
+    kind: audio
+    pack: starninjas_impact_blocks
+    group: lazy
+    max_bytes: 20000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['impact.3.ogg'] }
+  asset.sfx_hit_3:
+    file: audio/sfx/hit_3.ogg
+    kind: audio
+    pack: starninjas_impact_blocks
+    group: lazy
+    max_bytes: 22000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['impact.5.ogg'] }
+  asset.sfx_crit:
+    file: audio/sfx/crit.ogg
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 22000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['blade_02.ogg'] }
+  asset.sfx_death:
+    file: audio/sfx/death.ogg
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 20000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['creature_die_01.ogg'] }
+  asset.sfx_miss_1:
+    file: audio/sfx/miss_1.m4a
+    kind: audio
+    pack: artisticdude_rpg_sound_pack
+    group: lazy
+    max_bytes: 10000
+    notes: 'WAV → AAC'
+    process: { type: existing, sources: ['RPG Sound Pack/battle/swing.wav'] }
+  asset.sfx_miss_2:
+    file: audio/sfx/miss_2.m4a
+    kind: audio
+    pack: artisticdude_rpg_sound_pack
+    group: lazy
+    max_bytes: 8000
+    notes: 'WAV → AAC'
+    process: { type: existing, sources: ['RPG Sound Pack/battle/swing2.wav'] }
+  asset.sfx_level_up:
+    file: audio/sfx/level_up.ogg
+    kind: audio
+    pack: kenney_music_jingles
+    group: lazy
+    max_bytes: 14000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['Audio/Pizzicato jingles/jingles_PIZZI00.ogg'] }
+  asset.ui_click:
+    file: audio/ui/click.ogg
+    kind: audio
+    pack: kenney_interface_sounds
+    group: lazy
+    max_bytes: 6000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['Audio/click_002.ogg'] }
+  asset.ui_hover:
+    file: audio/ui/hover.ogg
+    kind: audio
+    pack: kenney_interface_sounds
+    group: lazy
+    max_bytes: 6000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['Audio/tick_001.ogg'] }
+  asset.ui_menu_open:
+    file: audio/ui/menu_open.ogg
+    kind: audio
+    pack: kenney_interface_sounds
+    group: lazy
+    max_bytes: 12000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['Audio/open_001.ogg'] }
+  asset.ui_menu_close:
+    file: audio/ui/menu_close.ogg
+    kind: audio
+    pack: kenney_interface_sounds
+    group: lazy
+    max_bytes: 12000
+    notes: 'unchanged'
+    process: { type: existing, sources: ['Audio/close_001.ogg'] }
+
+  # --- Fonts (OFL-1.1, group lobby): Latin + Czech subsets, licence text shipped alongside ------
+  asset.font_cinzel:
+    file: fonts/cinzel.woff2
+    kind: font
+    pack: font_cinzel
+    group: lobby
+    max_bytes: 60000
+    notes: 'subset to Latin and Czech letters, weight axis 400–700, WOFF2'
+    process: { type: font, source: 'Cinzel[wght].ttf', axes: { wght: { min: 400, max: 700 } } }
+  asset.font_cinzel_license:
+    file: fonts/ofl-cinzel.txt
+    kind: license_text
+    pack: font_cinzel
+    group: lazy
+    max_bytes: 10000
+    process: { type: copy, source: 'OFL.txt' }
+  asset.font_alegreya_sans:
+    file: fonts/alegreya-sans-regular.woff2
+    kind: font
+    pack: font_alegreya_sans
+    group: lobby
+    max_bytes: 60000
+    notes: 'subset to Latin and Czech letters, WOFF2'
+    process: { type: font, source: 'AlegreyaSans-Regular.ttf' }
+  asset.font_alegreya_sans_bold:
+    file: fonts/alegreya-sans-bold.woff2
+    kind: font
+    pack: font_alegreya_sans
+    group: lobby
+    max_bytes: 60000
+    notes: 'subset to Latin and Czech letters, WOFF2'
+    process: { type: font, source: 'AlegreyaSans-Bold.ttf' }
+  asset.font_alegreya_sans_license:
+    file: fonts/ofl-alegreya-sans.txt
+    kind: license_text
+    pack: font_alegreya_sans
+    group: lazy
+    max_bytes: 10000
+    process: { type: copy, source: 'OFL.txt' }

@@ -197,6 +197,7 @@ export function createMemoryCharacterRepository(
         mp: input.mp,
         karma: 0,
         pkCount: 0,
+        appearance: { ...input.appearance },
         version: 1,
         createdAt: new Date(now()),
       };

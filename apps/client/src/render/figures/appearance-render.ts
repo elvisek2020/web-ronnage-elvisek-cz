@@ -1,0 +1,179 @@
+/**
+ * Pure mapping from a character's class + appearance selection to what the renderer draws
+ * (M4.3 §7.3): body model, part models (outfit, hair, beard), tints per mesh role, gear with its
+ * mount and the attack clip. Everything comes from the baked render catalog; without a catalog
+ * (bundle without M4.3 parts, unit tests) the look carries only colours for the procedural figure.
+ */
+import type { GearMount, TintTarget } from '@ronnage/content-schema';
+import { decodeAppearance } from '@ronnage/protocol';
+import {
+  appearanceRulesOf,
+  resolveAppearance,
+  type Appearance,
+  type AppearanceRules,
+} from '@ronnage/shared';
+import type { RenderCatalog } from '../assets/catalog';
+
+/** Default colours of a look without catalog data (match the pre-M4.3 figure). */
+export const DEFAULT_SKIN_COLOR = '#e2c29f';
+export const DEFAULT_HAIR_COLOR = '#4b3526';
+export const DEFAULT_OUTFIT_TINT = '#ffffff';
+
+export interface GearPiece {
+  readonly assetId: string;
+  readonly mount: GearMount;
+}
+
+export interface CharacterLook {
+  readonly classId: string;
+  /** Class colour `#rrggbb` (procedural fallback, nameplate swatch). */
+  readonly classColor: string;
+  /** Resolved selection (every slot of the catalog). */
+  readonly appearance: Appearance;
+  /** Body model asset id (skeleton owner), null = procedural only. */
+  readonly body: string | null;
+  /** Skinned parts re-bound to the body skeleton: outfit first, then hair/beard (slot order). */
+  readonly parts: readonly string[];
+  /** Asset ids that must load for the model to be shown (body + outfit parts). */
+  readonly required: readonly string[];
+  readonly tints: Readonly<Record<TintTarget, string>>;
+  readonly gear: readonly GearPiece[];
+  readonly attackClip: 'attack_melee' | 'attack_cast';
+  /** The procedural fallback draws a hair cap (a hair part is chosen). */
+  readonly hasHair: boolean;
+}
+
+const rulesCache = new WeakMap<RenderCatalog, AppearanceRules>();
+
+/** Appearance rules built from the render catalog (cached per catalog object). */
+export function rulesOfCatalog(catalog: RenderCatalog): AppearanceRules {
+  let rules = rulesCache.get(catalog);
+  if (!rules) {
+    rules = appearanceRulesOf({
+      appearance: catalog.appearance,
+      classes: Object.fromEntries(
+        Object.entries(catalog.classes).map(([id, appearance]) => [id, { appearance }]),
+      ),
+    });
+    rulesCache.set(catalog, rules);
+  }
+  return rules;
+}
+
+const DEFAULT_MOUNTS: Record<'weapon' | 'offhand', GearMount> = {
+  weapon: { socket: 'hand_r', position: [0, 0, 0], rotation_deg: [0, 0, 0], scale: 1 },
+  offhand: { socket: 'hand_l', position: [0, 0, 0], rotation_deg: [0, 0, 0], scale: 1 },
+};
+
+/**
+ * Resolves a selection (object from HTTP/meta or an encoded `PlayerState.appearance` string) for
+ * `classId`. Never throws; unknown slots/options fall back to the class defaults.
+ */
+export function resolveLook(
+  catalog: RenderCatalog | null,
+  classId: string,
+  classColor: string,
+  selection: unknown,
+): CharacterLook {
+  const source = typeof selection === 'string' ? decodeAppearance(selection) : selection;
+  if (!catalog) {
+    return {
+      classId,
+      classColor,
+      appearance: {},
+      body: null,
+      parts: [],
+      required: [],
+      tints: { skin: DEFAULT_SKIN_COLOR, hair: DEFAULT_HAIR_COLOR, outfit: DEFAULT_OUTFIT_TINT },
+      gear: [],
+      attackClip: 'attack_melee',
+      hasHair: false,
+    };
+  }
+  const rules = rulesOfCatalog(catalog);
+  const appearance = resolveAppearance(source, rules, classId);
+  const classVisual = Object.hasOwn(catalog.classes, classId)
+    ? catalog.classes[classId]
+    : undefined;
+  const tints: Record<TintTarget, string> = {
+    skin: DEFAULT_SKIN_COLOR,
+    hair: DEFAULT_HAIR_COLOR,
+    outfit: DEFAULT_OUTFIT_TINT,
+  };
+  let body: string | null = null;
+  let bodyOption: string | undefined;
+  const extraParts: string[] = [];
+  let hasHair = false;
+
+  for (const slot of catalog.appearance.slots) {
+    const optionId = appearance[slot.id];
+    const option = catalog.appearance.options[slot.id]?.find((o) => o.id === optionId);
+    if (!option) continue;
+    if (slot.kind === 'body') {
+      body = option.model ?? null;
+      bodyOption = option.id;
+    } else if (slot.kind === 'tint') {
+      if (slot.target && option.color) tints[slot.target] = option.color;
+    } else {
+      const parts =
+        (bodyOption !== undefined ? option.parts_by_body?.[bodyOption] : undefined) ??
+        option.parts ??
+        [];
+      extraParts.push(...parts);
+      if (slot.id === 'hair' && parts.length > 0) hasHair = true;
+    }
+  }
+
+  const outfits = catalog.appearance.outfits;
+  const outfit =
+    (classVisual && Object.hasOwn(outfits, classVisual.outfit)
+      ? outfits[classVisual.outfit]
+      : undefined) ?? Object.values(outfits)[0];
+  const outfitParts =
+    (bodyOption !== undefined ? outfit?.parts_by_body[bodyOption] : undefined) ??
+    Object.values(outfit?.parts_by_body ?? {})[0] ??
+    [];
+
+  const gear: GearPiece[] = [];
+  const mounts = catalog.visuals.characters.gear;
+  for (const [slot, assetId] of [
+    ['weapon', classVisual?.weapon],
+    ['offhand', classVisual?.offhand],
+  ] as const) {
+    if (assetId === undefined) continue;
+    gear.push({ assetId, mount: mounts[assetId] ?? DEFAULT_MOUNTS[slot] });
+  }
+
+  return {
+    classId,
+    classColor,
+    appearance,
+    body,
+    parts: [...outfitParts, ...extraParts],
+    required: body === null ? [] : [body, ...outfitParts],
+    tints,
+    gear,
+    attackClip: classVisual?.attack_anim === 'cast' ? 'attack_cast' : 'attack_melee',
+    hasHair,
+  };
+}
+
+/** Identity of the models a look needs (equal keys = only tints differ, update in place). */
+export function lookModelKey(look: CharacterLook): string {
+  return [look.body ?? '-', ...look.parts, '|', ...look.gear.map((g) => g.assetId)].join(',');
+}
+
+/** Multiplies two `#rrggbb` colours channel by channel (tint over a base colour). */
+export function multiplyColors(a: string, b: string): string {
+  const parse = (hex: string): [number, number, number] => {
+    const value = /^#[0-9a-f]{6}$/i.test(hex) ? Number.parseInt(hex.slice(1), 16) : 0xffffff;
+    return [(value >> 16) & 0xff, (value >> 8) & 0xff, value & 0xff];
+  };
+  const [ar, ag, ab] = parse(a);
+  const [br, bg, bb] = parse(b);
+  const channel = (x: number, y: number) =>
+    Math.round((x * y) / 255)
+      .toString(16)
+      .padStart(2, '0');
+  return `#${channel(ar, br)}${channel(ag, bg)}${channel(ab, bb)}`;
+}

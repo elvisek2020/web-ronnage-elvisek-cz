@@ -49,6 +49,8 @@ import {
   PLAYER_SPAWN,
   rect,
   ROCKY_SLOPE,
+  RUIN_TOWER,
+  RUIN_TOWER_BLOCK_RADIUS_M,
   SIGNPOST_RESERVE_M,
   SIGNPOSTS,
   signRotationDeg,
@@ -249,6 +251,7 @@ export function generateGreenhollow(seed = DEFAULT_SEED): GeneratedMap {
   placeSignposts(props);
   paintBorder(canvas);
   reserveFreeSpace(canvas);
+  placeRuinTower(canvas, props);
   scatterNature(canvas, props, seed, noiseSeed);
 
   const map = buildTiledMap(canvas, props, seed);
@@ -534,6 +537,27 @@ function reserveFreeSpace(canvas: Canvas): void {
       },
     );
   }
+}
+
+/**
+ * M4.3: the ruined tower on the rocky slope. Its round footprint is blocked, the ground under and
+ * around it becomes rock, and its square (plus a margin) is occupied so the scatter keeps clear.
+ * Fails loudly when the spot is not free (layout edited into a path, the stream or the town).
+ */
+function placeRuinTower(canvas: Canvas, props: PropSpec[]): void {
+  const { x, z, width, depth, height } = RUIN_TOWER;
+  const half = Math.max(width, depth) / 2;
+  if (!canvas.isFree(squareAround(x, z, half))) {
+    throw new Error(`map-gen: ruin tower spot (${x}, ${z}) is not free`);
+  }
+  canvas.forCircle(x, z, half + 1.5, (index) => {
+    canvas.ground[index] = GROUND_INDEX.rock;
+  });
+  canvas.forCircle(x, z, RUIN_TOWER_BLOCK_RADIUS_M, (index) => {
+    canvas.blocked[index] = 1;
+  });
+  markOccupied(canvas, x, z, half + 1);
+  props.push({ model: 'ruin_tower', x, z, width, depth, height });
 }
 
 /** Tree trunks block the 2 x 2 cells around the (half-metre aligned) tree position. */

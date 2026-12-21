@@ -1,31 +1,76 @@
 /**
  * Applies the combat effects of one figure (players and mobs): attack lunge along the facing,
  * emissive hit flash, death fall (and fade for mob corpses). Timing comes from `combat-fx.ts`.
+ *
+ * M4.3: works with any material that has `emissive` (Lambert, Standard, Phong; others only fade)
+ * and restores each material's own emissive colour, transparency and opacity. GLB figures pass
+ * `motion: false`: their clips play the attack and the death, so only the flash and the corpse
+ * fade remain here.
  */
-import type { Group, MeshLambertMaterial } from 'three';
+import { Color, type Material, type Object3D } from 'three';
 import { FLASH_S, LUNGE_S, deathPose, flashActive, lungeOffset } from './combat-fx';
 
 const FLASH_LEVEL = 0.75;
+const FLASH_COLOR = new Color().setScalar(FLASH_LEVEL);
+
+export interface EntityFxOptions {
+  /** Fade out after falling (mob corpses). */
+  readonly fade: boolean;
+  /** Lunge forward on attack and roll over on death (procedural figures). Default true. */
+  readonly motion?: boolean;
+}
+
+interface Original {
+  emissive: Color | null;
+  transparent: boolean;
+  opacity: number;
+  depthWrite: boolean;
+}
+
+function emissiveOf(material: Material): Color | null {
+  const emissive = (material as { emissive?: unknown }).emissive;
+  return emissive instanceof Color ? emissive : null;
+}
 
 export class EntityFx {
   private lungeAtMs = Number.NEGATIVE_INFINITY;
   private flashAtMs = Number.NEGATIVE_INFINITY;
   private deadAtMs: number | null = null;
   private flashing = false;
-  private transparent = false;
+  private faded = false;
+  private readonly originals = new Map<Material, Original>();
+  private readonly fade: boolean;
+  private readonly motion: boolean;
 
   /**
-   * `body` is the group that lunges and falls (its parent faces the heading); `fade` makes the
-   * figure fade out after falling (mob corpses).
+   * `body` is the object that lunges and falls (its parent faces the heading). The second
+   * argument is the fade flag (M3 signature) or the options.
    */
   constructor(
-    private readonly body: Group,
-    private readonly materials: readonly MeshLambertMaterial[],
-    private readonly fade: boolean,
-  ) {}
+    private readonly body: Object3D,
+    private readonly materials: readonly Material[],
+    options: boolean | EntityFxOptions,
+  ) {
+    const resolved = typeof options === 'boolean' ? { fade: options } : options;
+    this.fade = resolved.fade;
+    this.motion = resolved.motion ?? true;
+    for (const material of materials) {
+      this.originals.set(material, {
+        emissive: emissiveOf(material)?.clone() ?? null,
+        transparent: material.transparent,
+        opacity: material.opacity,
+        depthWrite: material.depthWrite,
+      });
+    }
+  }
 
   get dead(): boolean {
     return this.deadAtMs !== null;
+  }
+
+  /** When `dead` turned true (null while alive): carried over when a figure swaps its model. */
+  get deadSinceMs(): number | null {
+    return this.deadAtMs;
   }
 
   lunge(nowMs: number): void {
@@ -36,47 +81,64 @@ export class EntityFx {
     this.flashAtMs = nowMs;
   }
 
-  /** Records the `dead` flag from the state (the fall starts when it turns true). */
-  setDead(dead: boolean, nowMs: number): void {
-    if (dead && this.deadAtMs === null) this.deadAtMs = nowMs;
+  /** Records the `dead` flag from the state (the fall starts when it turns true, or at `sinceMs`). */
+  setDead(dead: boolean, nowMs: number, sinceMs?: number | null): void {
+    if (dead && this.deadAtMs === null) this.deadAtMs = sinceMs ?? nowMs;
     else if (!dead && this.deadAtMs !== null) {
       this.deadAtMs = null;
-      this.setOpacity(1);
+      this.restoreOpacity();
     }
   }
 
   /** Updates the body's lunge offset, roll and the materials for the frame. */
   apply(nowMs: number): void {
-    const lungeS = (nowMs - this.lungeAtMs) / 1000;
-    this.body.position.z = lungeS < LUNGE_S ? lungeOffset(lungeS) : 0;
+    if (this.motion) {
+      const lungeS = (nowMs - this.lungeAtMs) / 1000;
+      this.body.position.z = lungeS < LUNGE_S ? lungeOffset(lungeS) : 0;
+    }
 
     const flashS = (nowMs - this.flashAtMs) / 1000;
     const flashing = flashS < FLASH_S && flashActive(flashS);
     if (flashing !== this.flashing) {
       this.flashing = flashing;
-      for (const material of this.materials) {
-        material.emissive.setScalar(flashing ? FLASH_LEVEL : 0);
+      for (const [material, original] of this.originals) {
+        const emissive = emissiveOf(material);
+        if (!emissive || !original.emissive) continue;
+        emissive.copy(flashing ? FLASH_COLOR : original.emissive);
       }
     }
 
     if (this.deadAtMs === null) {
-      this.body.rotation.z = 0;
+      if (this.motion) this.body.rotation.z = 0;
       return;
     }
     const pose = deathPose((nowMs - this.deadAtMs) / 1000, this.fade);
-    this.body.rotation.z = pose.roll;
-    this.setOpacity(pose.opacity);
+    if (this.motion) this.body.rotation.z = pose.roll;
+    if (pose.opacity < 1) this.setOpacity(pose.opacity);
   }
 
   private setOpacity(opacity: number): void {
-    const transparent = opacity < 1;
-    for (const material of this.materials) {
-      if (transparent !== this.transparent) {
-        material.transparent = transparent;
+    for (const [material, original] of this.originals) {
+      if (!this.faded && !original.transparent) {
+        material.transparent = true;
+        material.depthWrite = false;
         material.needsUpdate = true;
       }
-      material.opacity = opacity;
+      material.opacity = original.opacity * opacity;
     }
-    this.transparent = transparent;
+    this.faded = true;
+  }
+
+  private restoreOpacity(): void {
+    if (!this.faded) return;
+    for (const [material, original] of this.originals) {
+      if (material.transparent !== original.transparent) {
+        material.transparent = original.transparent;
+        material.depthWrite = original.depthWrite;
+        material.needsUpdate = true;
+      }
+      material.opacity = original.opacity;
+    }
+    this.faded = false;
   }
 }
