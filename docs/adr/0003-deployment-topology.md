@@ -15,6 +15,8 @@ i v produkci.
   statický build klienta a proxuje:
   - `/ws/` → `server:2567/` (prefix se odřízne, WebSocket upgrade zapnutý),
   - `/health` → `server:2567/health`.
+  - Od M1 navíc `/api/` → `server:2567/api/` (HTTP API, cesta se neodřízne) a `/ws/api/` → 404,
+    viz [ADR 0005](0005-auth-sessions.md).
 
   Klient se připojuje na `` `${location.origin}/ws` ``. NPM proto potřebuje jeden proxy host
   na `client:8080` se zapnutou volbou **Websockets Support**. Vite dev server proxuje stejné

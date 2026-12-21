@@ -1,6 +1,7 @@
 # Tunable constants for @ronnage/shared formulas and the sim. Change numbers here, not in code.
 
-# XP needed for the next level: xp_to_next(L) = round(base * L^exponent), levels 1..max_level.
+# XP curve parameters: xp_to_next(L) = round(base * L^exponent) (`xpToNext` in formulas.ts).
+# max_level is the level cap (M4: 20). The table actually used is progression.xp_to_next below.
 xp_curve:
   base: 100
   exponent: 2.4
@@ -13,3 +14,158 @@ inventory:
 currency:
   id: currency.gold
   name_key: currency.gold.name
+
+# Character creation (M1). One race in the MVP, so there is no race entity yet.
+character:
+  max_per_account: 1
+  # Letters only (incl. Czech diacritics), no spaces or digits.
+  name: { min_length: 3, max_length: 16 }
+  # Compared case-insensitively and without diacritics; write lower-case a-z.
+  reserved_names:
+    [admin, administrator, moderator, spravce, system, server, ronnage, podpora, hra, gm, root]
+
+# Movement and pathfinding (M2, sim module `movement`). The client only sends a target; the
+# server plans an A* path on the zone's 0.5 m navigation grid and walks the character along it.
+movement:
+  # Walking speed of player characters in metres per second.
+  player_speed_mps: 5
+  # A click farther than this (straight line from the character) is refused as too far.
+  max_target_distance_m: 80
+  # A planned path longer than this (detours around houses, the stream...) is refused as too far.
+  max_path_length_m: 160
+  # A click on a blocked spot (house, water) walks to the nearest free spot within this radius.
+  snap_radius_m: 2
+  # Hard cap of one path search (A* node expansions). A search only looks inside the area a path of
+  # max_path_length_m can cover (~98 400 cells of 0.5 m for 160 m); content:check requires the cap
+  # to cover that area, so the cap never refuses a target that is within the length limit.
+  max_search_nodes: 100000
+  # Each character's own search allowance: refills by this many nodes per second, up to
+  # max_search_nodes. A click needing more than what is left gets "busy" for that character only,
+  # so one player spamming long searches never slows down the others.
+  search_credit_per_s: 25000
+  # Zone backstop: once all searches of one server tick used this many nodes, every further search
+  # that tick may use at most search_nodes_when_busy nodes (short clicks still work, long ones get
+  # "busy" and can be retried a tick later).
+  search_budget_per_tick: 120000
+  search_nodes_when_busy: 2000
+  # Most corners a smoothed path may have (protocol limit: 64).
+  max_waypoints: 48
+
+# Area of interest (M2, sim module `aoi`): every player receives only entities in nearby cells.
+aoi:
+  # Edge of one square cell in metres.
+  cell_size_m: 32
+  # 1 = the player's own cell and its 8 neighbours (a 96 x 96 m window).
+  radius_cells: 1
+  # An entity switches cells only after crossing the border by this many metres (no flicker).
+  hysteresis_m: 2
+
+# Tab-target combat (M3, sim module `combat`; damage formula `resolveAttack` in
+# packages/shared/src/formulas.ts). Every swing draws three random numbers: miss, crit, variance.
+combat:
+  # A swing is allowed up to attack_range + this many metres (latency, rounding).
+  range_tolerance_m: 0.5
+  # Chance that a swing misses completely.
+  miss_chance: 0.05
+  # Chance that a hit is critical and its damage multiplier.
+  crit_chance: 0.08
+  crit_multiplier: 1.75
+  # Damage varies uniformly by +-15 %.
+  damage_variance: 0.15
+  # damage = patk * K / (K + pdef): with K = 50, a defence of 50 halves the damage.
+  defense_constant: 50
+  # Every hit deals at least this much.
+  min_damage: 1
+  # When walking to a target, stop this far inside the attack range.
+  approach_margin_m: 0.3
+  # Targets farther than this cannot be selected or attacked; a fight is lost beyond it.
+  max_target_distance_m: 40
+  # A chased target that moves gets a new approach path at most every 500 ms, and only once it
+  # moved at least 1 m away from the previous goal.
+  repath_interval_ms: 500
+  repath_min_shift_m: 1
+  # Longest approach path; a target that can only be reached by a longer detour is lost.
+  max_chase_path_m: 60
+  # A player who leaves during a fight stays in the world (attackable) until out of combat
+  # (regen.out_of_combat_s without a hit) or dead, but at most this many seconds.
+  logout_linger_max_s: 30
+
+# HP/MP regeneration out of combat (M3, sim module `vitals`).
+regen:
+  # Seconds without dealing or taking a hit before regeneration starts.
+  out_of_combat_s: 8
+  # Share of maximum HP/MP regained per second (0.02 = 2 % per second).
+  player_hp_pct_per_s: 0.02
+  player_mp_pct_per_s: 0.02
+  mob_hp_pct_per_s: 0.1
+
+# Mob spawning (M3, sim module `spawn`). Respawn time is per mob (`respawn_s` in content/mobs).
+spawn:
+  # A dead mob lies on the ground this long before it disappears.
+  corpse_s: 4
+  # Random points tried inside a spawn area before taking the nearest walkable spot.
+  spawn_attempts: 20
+
+# Mob behaviour (M3, sim module `ai`). Aggro and leash ranges are per mob (content/mobs).
+ai:
+  # How often each mob looks around (aggro scan, leash check, wandering), in milliseconds.
+  think_interval_ms: 500
+  # Idle mobs stroll within this distance of their spawn point.
+  wander_radius_m: 6
+  # Pause between two strolls, in seconds (random in this range).
+  wander_pause_s: { min: 4, max: 10 }
+  # Strolling speed as a share of the mob's move_speed.
+  wander_speed_factor: 0.4
+
+# Levels and experience (M4, sim module `progression`). XP is kept per level: a character has
+# `xp` points inside its level and levels up when xp reaches xp_to_next of that level.
+progression:
+  # XP needed to advance from level L to L + 1 (L = 1..19), generated with
+  # round(100 * L^2.4) from xp_curve. content:check requires max_level - 1 increasing entries.
+  xp_to_next:
+    [
+      100,
+      528,
+      1397,
+      2786,
+      4759,
+      7372,
+      10672,
+      14703,
+      19507,
+      25119,
+      31575,
+      38908,
+      47148,
+      56326,
+      66469,
+      77605,
+      89759,
+      102957,
+      117222,
+    ]
+  # A mob more than free_levels below the killer gives less XP/SP: -25 % per further level,
+  # never less than 10 %. Higher mobs give no bonus.
+  level_diff_xp: { free_levels: 2, penalty_per_level: 0.25, min_factor: 0.1 }
+  # Share of the current level's xp_to_next lost on death (no level loss). Off in M4.
+  death_xp_penalty_pct: 0
+
+# Derived player stats from attributes (M4, `derivePlayerStats` in formulas.ts). Every attribute
+# point above attribute_base raises the stat by the given share (0.015 = +1.5 % per point), points
+# below it lower it. Base numbers and per-level growth are in content/classes.
+stats:
+  attribute_base: 10
+  # CON -> max HP and physical defence, WILL -> max MP and magic defence.
+  hp_per_con: 0.015
+  pdef_per_con: 0.01
+  mp_per_will: 0.015
+  mdef_per_will: 0.01
+  # STR -> physical attack, INT -> magic attack.
+  patk_per_str: 0.02
+  matk_per_int: 0.02
+  # DEX -> attack speed and crit chance (combat.crit_chance at attribute_base, at most crit_max).
+  atk_speed_per_dex: 0.01
+  # Slowest possible derived attack speed (attacks/s).
+  min_atk_speed: 0.1
+  crit_per_dex: 0.004
+  crit_max: 0.35

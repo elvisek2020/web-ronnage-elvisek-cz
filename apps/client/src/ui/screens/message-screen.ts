@@ -1,0 +1,37 @@
+import type { Translate } from '../../i18n/translator';
+import { button, el, type Screen } from '../dom';
+import type { FormError } from '../forms';
+
+export interface MessageScreenOptions {
+  t: Translate;
+  message: FormError;
+  /** Error look (red accent, `role=alert`) instead of a neutral status. */
+  error?: boolean;
+  action?: { labelKey: string; run: () => void };
+}
+
+/** Centered panel with a single message: loading, or an error with a retry button. */
+export function createMessageScreen(options: MessageScreenOptions): Screen {
+  const { t, message, error = false, action } = options;
+  const text = el('p', {
+    className: error ? 'panel__message panel__message--error' : 'panel__message',
+    text: t(message.i18nKey, message.params),
+    attrs: { role: error ? 'alert' : 'status' },
+  });
+  const actionButton = action
+    ? button(t(action.labelKey), action.run, 'button button--primary')
+    : null;
+  actionButton?.setAttribute('data-autofocus', '');
+  const element = el(
+    'section',
+    { className: 'screen screen--center' },
+    el(
+      'div',
+      { className: 'panel panel--narrow' },
+      el('h1', { className: 'panel__title', text: t('app.title') }),
+      text,
+      actionButton,
+    ),
+  );
+  return { element };
+}

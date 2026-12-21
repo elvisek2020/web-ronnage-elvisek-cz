@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import {
+  FADE_S,
+  FALL_S,
+  FLASH_S,
+  FLOAT_S,
+  LUNGE_M,
+  LUNGE_S,
+  deathPose,
+  flashActive,
+  floatState,
+  floatingTextFor,
+  lungeOffset,
+} from './combat-fx';
+
+const hit = { src: 1, dst: 2, dmg: 12.4, crit: false, miss: false, killed: false };
+
+describe('floatingTextFor', () => {
+  it('shows plain damage rounded', () => {
+    expect(floatingTextFor(hit, 1)).toEqual({ i18nKey: null, plain: '12', kind: 'damage' });
+  });
+
+  it('shows the bigger crit text with the amount', () => {
+    expect(floatingTextFor({ ...hit, crit: true, dmg: 30 }, 1)).toEqual({
+      i18nKey: 'ui.combat.crit',
+      params: { amount: 30 },
+      kind: 'crit',
+    });
+  });
+
+  it('shows the miss text', () => {
+    expect(floatingTextFor({ ...hit, miss: true, dmg: 0 }, 1)).toEqual({
+      i18nKey: 'ui.combat.miss',
+      kind: 'miss',
+    });
+  });
+
+  it('marks damage taken by the own character', () => {
+    expect(floatingTextFor({ ...hit, src: 2, dst: 1 }, 1).kind).toBe('taken');
+    expect(floatingTextFor({ ...hit, src: 2, dst: 1, crit: true }, 1).kind).toBe('taken');
+    expect(floatingTextFor(hit, null).kind).toBe('damage');
+  });
+});
+
+describe('floatState', () => {
+  it('rises and fades over its lifetime', () => {
+    const start = floatState(0);
+    const mid = floatState(FLOAT_S * 0.5);
+    const late = floatState(FLOAT_S * 0.9);
+    expect(start).toEqual({ rise: 0, opacity: 1, alive: true });
+    expect(mid.rise).toBeGreaterThan(start.rise);
+    expect(late.rise).toBeGreaterThan(mid.rise);
+    expect(late.opacity).toBeLessThan(mid.opacity);
+    expect(floatState(FLOAT_S).alive).toBe(false);
+    expect(floatState(-1).alive).toBe(false);
+  });
+
+  it('stacks simultaneous numbers by slot', () => {
+    expect(floatState(0.1, 2).rise).toBeGreaterThan(floatState(0.1, 0).rise);
+  });
+});
+
+describe('lunge, flash and death timing', () => {
+  it('lunges out and back', () => {
+    expect(lungeOffset(0)).toBe(0);
+    expect(lungeOffset(LUNGE_S / 2)).toBeCloseTo(LUNGE_M);
+    expect(lungeOffset(LUNGE_S)).toBe(0);
+    expect(lungeOffset(-0.1)).toBe(0);
+  });
+
+  it('flashes briefly', () => {
+    expect(flashActive(0)).toBe(true);
+    expect(flashActive(FLASH_S)).toBe(false);
+  });
+
+  it('falls on the side, then fades corpses but not players', () => {
+    expect(deathPose(0)).toEqual({ roll: 0, opacity: 1 });
+    expect(deathPose(FALL_S).roll).toBeCloseTo(Math.PI / 2);
+    expect(deathPose(FALL_S + FADE_S / 2).opacity).toBeCloseTo(0.5);
+    expect(deathPose(FALL_S + FADE_S + 1).opacity).toBe(0);
+    expect(deathPose(FALL_S + FADE_S, false)).toEqual({ roll: Math.PI / 2, opacity: 1 });
+  });
+});

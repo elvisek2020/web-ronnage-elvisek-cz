@@ -1,16 +1,101 @@
-# @ronnage/loadtest
+# @ronnage/loadtest – boti v zóně
 
-Zátěžový test serveru. **Zatím jen zástupný balíček**, skuteční boti přijdou v milníku **M6**.
+Bot runner milníků M2 ([docs/milestones/M2.md](../../docs/milestones/M2.md) §8.2) a M3
+([docs/milestones/M3.md](../../docs/milestones/M3.md) §8). Ověřuje
+akceptaci „50 botů chodí po zóně a hráč vidí jen okolí“: každý bot jde stejnou cestou jako
+prohlížeč přes veřejný vstup, tedy HTTP API pod `/api` a Colyseus pod `/ws`
+(`@colyseus/sdk` v Node).
 
-## Plán (M6)
+Co bot dělá:
 
-- 300 botů přes `@colyseus/loadtest`. Boti se připojí do room `zone` s aktuálním
-  `PROTOCOL_VERSION` z `@ronnage/protocol`, chodí, útočí a píšou do chatu.
-- Test běží 30 minut. Cíle podle PRD: tick p99 pod 30 ms, nulová chybovost a paměť serveru
-  bez růstu. Výsledky se odečítají z Grafany (`--profile observability`).
-- Load test pouštěj **z jiného stroje** než server. Při stovkách klientů bývá úzkým hrdlem
-  dekódování patchů v procesu load testu, ne server.
-- Cílová adresa je veřejný vstup (`https://<host>/ws`), stejně jako u prohlížeče.
+1. Přihlásí se účtem `<prefix>-NNN@loadtest.ronnage.test` (NNN = 001, 002, …). Když účet
+   neexistuje, zaregistruje ho a přihlásí se znovu.
+2. Když účet nemá postavu, založí ji. Jméno je z čísla bota, deterministické, jen z písmen a česky
+   znějící (např. „Brodyslav“). Třídy se střídají. Při kolizi jména se připojí písmena.
+3. Vstoupí do zóny. Boti startují postupně po `--ramp-ms`, protože nginx pustí z jedné adresy jen
+   2 matchmakingy za sekundu.
+4. Dokud běh neskončí, chodí. Když stojí a uběhla pauza 1–4 s, vybere náhodné průchozí místo do
+   `--wander-radius` (z navigační mřížky v content bundlu, jen místa spojená se spawnem) a pošle
+   `move_to`. Počítá zprávy `path`, `move_rejected` podle důvodu, `error`, výpadky spojení
+   a požadavky bez odpovědi.
+5. Boj (M3): když bota zabije mob (zpráva `died`), za 1–3 s pošle `respawn` (dokud je mrtvý,
+   zkouší to znovu každých 5 s). Mrtvý ani útočící bot nechodí. S `--attack` bot každých 8–20 s
+   zaútočí (`attack`) na nejbližšího živého moba do 30 m ze svého `state.mobs`. Počítá útoky,
+   zabití, smrti, oživení a `combat_rejected` podle důvodu.
+6. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
+   (`playerCount`). Souhrn bere jen vzorky po doběhnutí rampy.
+7. Na konci odejde (consented leave) a runner vypíše souhrn.
 
-Do té doby obsahuje `src/index.ts` jen konstantu s verzí protokolu, aby balíček prošel
-typecheckem a hlídáním hranic.
+## Spuštění
+
+```bash
+alias pnpm='npx --yes pnpm@12.30.1'
+
+# celý stack v Dockeru (dev override nastaví HTTP_RATE_LIMIT_SCALE=20)
+docker compose up -d --build
+pnpm content:build                       # bundle s mapou zóny pro výběr cílů (stejný commit jako server)
+pnpm loadtest -- --bots 50 --duration 180 --assert-aoi
+pnpm loadtest -- --bots 50 --duration 180 --assert-aoi --attack   # boti navíc bojují s moby
+
+# proti pnpm dev (v .env nastav HTTP_RATE_LIMIT_SCALE=20, metriky jsou na 127.0.0.1:9464)
+pnpm loadtest -- --base-url http://127.0.0.1:5173 \
+  --metrics-url http://127.0.0.1:9464/metrics --max-tick-p99-ms 30 --assert-aoi
+```
+
+V compose stacku jsou metriky jen ve vnitřní síti `ronnage_obs`, z hostitele se na ně
+`--metrics-url` nedostane. Tick p99 se tam čte uvnitř kontejneru serveru (příkaz v M2.md §11.2)
+nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
+
+## Přepínače
+
+| Přepínač                | Výchozí                            | Význam                                                                                       |
+| ----------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| `--bots <n>`            | `50`                               | počet botů (1–999)                                                                           |
+| `--duration <s>`        | `120`                              | délka běhu v sekundách včetně rampy (musí skončit až po startu posledního bota)              |
+| `--base-url <url>`      | `http://127.0.0.1:8080`            | veřejný vstup: nginx compose stacku, nebo `http://127.0.0.1:5173` pro `pnpm dev`             |
+| `--ramp-ms <ms>`        | `600`                              | rozestup startů botů (nginx: 2 matchmakingy/s z jedné adresy, burst 20)                      |
+| `--wander-radius <m>`   | `60`                               | nejdelší vzdálenost náhodného cíle chůze                                                     |
+| `--bundle <cesta>`      | `content/dist/content.bundle.json` | content bundle s navigační mřížkou (výchozí cesta je od kořene repa, jiná od místa spuštění) |
+| `--prefix <jméno>`      | `bot`                              | prefix účtů (malá písmena, číslice, pomlčky); jiný prefix = jiná sada účtů a postav          |
+| `--metrics-url <url>`   | –                                  | `/metrics` serveru: z rozdílu histogramu `ronnage_tick_duration_ms` spočítá tick p99         |
+| `--max-tick-p99-ms <n>` | –                                  | selže, když je tick p99 vyšší (vyžaduje `--metrics-url`)                                     |
+| `--assert-aoi`          | vypnuto                            | selže, když medián viditelných hráčů není menší než medián všech hráčů v zóně                |
+| `--attack`              | vypnuto                            | boti občas zaútočí na nejbližšího viditelného moba (M3)                                      |
+| `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                  |
+
+Návratové kódy skriptu: `0` všichni boti se připojili, žádné chyby a platí zapnuté kontroly,
+`1` selhání (důvody vypíše poslední řádek), `2` špatné argumenty nebo nečitelný bundle. pnpm
+může kód `2` ohlásit jako obecné selhání (1), skutečný důvod je ve výpisu.
+
+Odmítnuté pohyby (`too_far`, `unreachable`, `busy`, u mrtvého bota `immobile`…) ani odmítnuté
+útoky (`combat_rejected`) nejsou chyba, jen se počítají. Chybou jsou
+zprávy `error` od serveru, výpadky spojení a odpojení, o které bot nežádal.
+
+## Limity HTTP API a `HTTP_RATE_LIMIT_SCALE`
+
+Server omezuje registrace (10 za 10 min na IP), přihlášení (20 za minutu na IP) a zakládání
+postav. Všichni boti jdou z jedné adresy, a proto `docker-compose.override.yml` nastavuje
+`HTTP_RATE_LIMIT_SCALE=20` (násobí všechny limity). Pro `pnpm dev` ho dej do `.env`. Při
+prvním běhu bot pošle čtyři až pět HTTP požadavků, při dalších jen přihlášení a seznam postav.
+Hlášení `429 rate_limited` v souhrnu znamená příliš nízký `HTTP_RATE_LIMIT_SCALE` nebo restart
+s plnými limity. V produkci proměnnou nikdy nezvyšuj a boty proti produkci nespouštěj.
+
+## Heslo a testovací účty
+
+Heslo všech botů je v `RONNAGE_LOADTEST_PASSWORD`. Výchozí testovací hodnotu má
+[`.env.example`](.env.example) i skript, volitelně `cp tools/loadtest/.env.example tools/loadtest/.env`.
+Proměnné ze shellu mají přednost. Účty jsou na rezervované doméně `.test`, žádná skutečná osobní
+data. Skript heslo, tokeny ani e-maily nevypisuje, v logu jsou jen štítky `bot-001` apod. Když
+účet existuje s jiným heslem, bot skončí s radou nastavit `RONNAGE_LOADTEST_PASSWORD` nebo použít
+jiný `--prefix`.
+
+Postavy botů zůstávají v databázi i se svou poslední pozicí. Další běh je jen použije.
+
+## Tipy
+
+- Bot runner sám dekóduje stav všech botů. Pro desítky botů stačí stejný stroj, pro stovky (M6)
+  pouštěj test z jiného stroje než server.
+- Kontrola AOI dává smysl, až se boti rozejdou. Noví boti začínají na spawn pointu, takže pro
+  `--assert-aoi` nech běh aspoň 2–3 minuty.
+- Logika je v testovatelných modulech (`src/args.ts`, `identity.ts`, `nav.ts`, `walk.ts`,
+  `metrics.ts`, `summary.ts`), unit testy: `pnpm vitest run --project loadtest`.

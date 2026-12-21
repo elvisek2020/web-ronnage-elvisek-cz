@@ -1,8 +1,12 @@
 id: class.ghost_class
 name_key: item.bone_charm.name
+description_key: item.bone_charm.name
+appearance: { color: '#808080' }
 attributes: { str: 10, dex: 10, con: 10, int: 10, wis: 10, will: 10 }
 base_hp: 100
 base_mp: 50
 hp_per_level: 10
 mp_per_level: 5
+combat: { patk: 10, pdef: 10, matk: 0, mdef: 0, atk_speed: 1, attack_range: 2 }
+growth: { patk: 0, pdef: 0, matk: 0, mdef: 0 }
 starting_zone: zone.missing

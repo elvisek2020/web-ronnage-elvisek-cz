@@ -1,0 +1,27 @@
+import type { EntityId } from '../../core';
+import type { AutoAttackStopReason } from './types';
+
+declare module '../../core/events' {
+  interface SimEvents {
+    /** An auto-attack started, or switched to another target (no `stopped` in between). */
+    'combat.auto_attack_started': { entity: EntityId; target: EntityId };
+    /** An auto-attack ended. */
+    'combat.auto_attack_stopped': {
+      entity: EntityId;
+      target: EntityId;
+      reason: AutoAttackStopReason;
+    };
+    /**
+     * One swing was resolved (emitted BEFORE `applyDamage`, so `vitals.damaged` / `vitals.died`
+     * follow it). `killed` = this hit takes the target to 0 HP.
+     */
+    'combat.attack_resolved': {
+      src: EntityId;
+      dst: EntityId;
+      dmg: number;
+      crit: boolean;
+      miss: boolean;
+      killed: boolean;
+    };
+  }
+}

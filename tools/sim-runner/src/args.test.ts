@@ -8,6 +8,8 @@ describe('parseCliArgs', () => {
       seed: 42,
       tickMs: 100,
       bundle: '/b.json',
+      scenario: 'walkers',
+      walkers: 50,
       help: false,
     });
   });
@@ -15,10 +17,31 @@ describe('parseCliArgs', () => {
   it('parses all options', () => {
     expect(
       parseCliArgs(
-        ['--ticks', '5', '--seed=-3', '--tick-ms', '50', '--bundle', 'x.json', '--help'],
+        [
+          '--ticks',
+          '5',
+          '--seed=-3',
+          '--tick-ms',
+          '50',
+          '--bundle',
+          'x.json',
+          '--scenario',
+          'idle',
+          '--walkers',
+          '0',
+          '--help',
+        ],
         '/b.json',
       ),
-    ).toEqual({ ticks: 5, seed: -3, tickMs: 50, bundle: 'x.json', help: true });
+    ).toEqual({
+      ticks: 5,
+      seed: -3,
+      tickMs: 50,
+      bundle: 'x.json',
+      scenario: 'idle',
+      walkers: 0,
+      help: true,
+    });
   });
 
   it('derives the tick length from --hz, like the server', () => {
@@ -35,6 +58,11 @@ describe('parseCliArgs', () => {
     [['--seed', '1.5']],
     [['--seed', '']],
     [['--tick-ms', '-1']],
+    [['--scenario', 'crowd']],
+    [['--scenario', '']],
+    [['--walkers', '-1']],
+    [['--walkers', '2.5']],
+    [['--walkers', '10001']],
     [['--unknown']],
     [['positional']],
   ])('rejects %j', (argv) => {

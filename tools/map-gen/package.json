@@ -1,0 +1,22 @@
+{
+  "name": "@ronnage/map-gen",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "generate": "tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --root ../.. --project map-gen"
+  },
+  "dependencies": {
+    "@ronnage/content-build": "workspace:*",
+    "@ronnage/content-schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16"
+  }
+}

@@ -9,13 +9,18 @@ export interface Database {
   readonly db: Db;
   /** `SELECT 1`; false when the database is unreachable (never throws). */
   ping(): Promise<boolean>;
-  /** Applies pending drizzle-kit migrations from `migrationsFolder`. */
+  /** Applies pending drizzle-kit migrations from `migrationsFolder` (under an advisory lock). */
   migrate(migrationsFolder: string): Promise<void>;
   close(): Promise<void>;
 }
 
 const CONNECT_TIMEOUT_MS = 2_000;
 const QUERY_TIMEOUT_MS = 5_000;
+/**
+ * Session-level advisory lock key held while migrating, so concurrent migrators (parallel test
+ * files, a second server instance) apply migrations one after another instead of racing.
+ */
+const MIGRATION_LOCK_KEY = 72_150_001;
 
 export function createDatabase(connectionString: string): Database {
   const pool = new pg.Pool({
@@ -38,7 +43,19 @@ export function createDatabase(connectionString: string): Database {
         return false;
       }
     },
-    migrate: (migrationsFolder) => migrate(db, { migrationsFolder }),
+    async migrate(migrationsFolder) {
+      const lock = await pool.connect();
+      try {
+        await lock.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK_KEY]);
+        try {
+          await migrate(db, { migrationsFolder });
+        } finally {
+          await lock.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK_KEY]);
+        }
+      } finally {
+        lock.release();
+      }
+    },
     close: () => pool.end(),
   };
 }

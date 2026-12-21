@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # RonnAge client: static Vite build served by unprivileged nginx, which is also the public
-# entrypoint (proxies /ws/ and /health to the game server).
+# entrypoint (proxies /ws/, /api/ and /health to the game server).
 # Build from the repo root: docker build -f apps/client/Dockerfile .
 
 # The build output is platform independent, so build once on the native platform.

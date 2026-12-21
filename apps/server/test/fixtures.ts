@@ -1,16 +1,94 @@
-import type { ContentBundle } from '@ronnage/content-schema';
+import {
+  CONTENT_FORMAT_VERSION,
+  type ContentBundle,
+  encodeBlockedRuns,
+  encodeGroundRuns,
+  GROUND_TYPES,
+  MAP_CELL_SIZE_M,
+  type MovementRules,
+  SCENE_GROUND_CELL_SIZE_M,
+  type ZoneMap,
+} from '@ronnage/content-schema';
+import { GAME_MODULES } from '@ronnage/sim';
 import { pino } from 'pino';
 import type { GameServerDeps } from '../src/app';
 import { createMetrics } from '../src/metrics';
 
+/** Balance used by server tests (M2: `movement` and `aoi` are read by the sim modules). */
+export const TEST_BALANCE: ContentBundle['balance'] = {
+  xp_curve: { base: 100, exponent: 2, max_level: 10 },
+  inventory: { slots: 20 },
+  currency: { id: 'currency.test_coin', name_key: 'currency.test_coin.name' },
+  character: { max_per_account: 1, name: { min_length: 3, max_length: 16 }, reserved_names: [] },
+  movement: {
+    player_speed_mps: 5,
+    max_target_distance_m: 80,
+    max_path_length_m: 160,
+    snap_radius_m: 2,
+    max_search_nodes: 100000,
+    search_credit_per_s: 25000,
+    search_budget_per_tick: 120000,
+    search_nodes_when_busy: 2000,
+    max_waypoints: 48,
+  },
+  aoi: { cell_size_m: 32, radius_cells: 1, hysteresis_m: 2 },
+  // M3 (combat, vitals, spawn, ai); same numbers as content/balance.yaml at design time.
+  combat: {
+    range_tolerance_m: 0.5,
+    miss_chance: 0.05,
+    crit_chance: 0.08,
+    crit_multiplier: 1.75,
+    damage_variance: 0.15,
+    defense_constant: 50,
+    min_damage: 1,
+    approach_margin_m: 0.3,
+    max_target_distance_m: 40,
+    repath_interval_ms: 500,
+    repath_min_shift_m: 1,
+    max_chase_path_m: 60,
+    logout_linger_max_s: 30,
+  },
+  regen: {
+    out_of_combat_s: 8,
+    player_hp_pct_per_s: 0.02,
+    player_mp_pct_per_s: 0.02,
+    mob_hp_pct_per_s: 0.1,
+  },
+  spawn: { corpse_s: 4, spawn_attempts: 20 },
+  ai: {
+    think_interval_ms: 500,
+    wander_radius_m: 6,
+    wander_pause_s: { min: 4, max: 10 },
+    wander_speed_factor: 0.4,
+  },
+  // M4: xp_to_next = round(100 * L^2) for max_level 10; neutral attributes = class base numbers.
+  progression: {
+    xp_to_next: [100, 400, 900, 1600, 2500, 3600, 4900, 6400, 8100],
+    level_diff_xp: { free_levels: 2, penalty_per_level: 0.25, min_factor: 0.1 },
+    death_xp_penalty_pct: 0,
+  },
+  stats: {
+    attribute_base: 10,
+    hp_per_con: 0.015,
+    pdef_per_con: 0.01,
+    mp_per_will: 0.015,
+    mdef_per_will: 0.01,
+    patk_per_str: 0.02,
+    matk_per_int: 0.02,
+    atk_speed_per_dex: 0.01,
+    min_atk_speed: 0.1,
+    crit_per_dex: 0.004,
+    crit_max: 0.35,
+  },
+};
+
 /**
  * Empty content so server tests do not depend on the real content set (or on content:build
- * having run). M0 registers no sim modules, so nothing reads `balance`; it is left out on
- * purpose instead of tracking the balance schema here.
+ * having run).
  */
 export function emptyContent(): ContentBundle {
-  const empty = {
-    format_version: 1,
+  return {
+    format_version: CONTENT_FORMAT_VERSION,
     mobs: {},
     items: {},
     skills: {},
@@ -18,16 +96,164 @@ export function emptyContent(): ContentBundle {
     zones: {},
     classes: {},
     shops: {},
+    maps: {},
+    balance: TEST_BALANCE,
     i18n: { cs: {} },
-  } satisfies Omit<ContentBundle, 'balance'>;
-  return empty as ContentBundle;
+  };
 }
 
+/** Small zone used by room tests (not the real content). */
+export const TEST_ZONE: ContentBundle['zones'][string] = {
+  id: 'zone.test_meadow',
+  name_key: 'zone.test_meadow.name',
+  size: { width: 100, depth: 100 },
+  spawn_point: { x: 50, z: 50 },
+  spawns: [],
+  npcs: [],
+};
+
+/** Class used by room tests (presence only checks that the class exists). */
+export const TEST_CLASS: ContentBundle['classes'][string] = {
+  id: 'class.test_fighter',
+  name_key: 'class.test_fighter.name',
+  description_key: 'class.test_fighter.description',
+  appearance: { color: '#808080' },
+  attributes: { str: 10, dex: 10, con: 10, int: 10, wis: 10, will: 10 },
+  base_hp: 100,
+  base_mp: 50,
+  hp_per_level: 10,
+  mp_per_level: 5,
+  combat: { patk: 15, pdef: 10, matk: 0, mdef: 0, atk_speed: 1, attack_range: 2 },
+  growth: { patk: 0, pdef: 0, matk: 0, mdef: 0 },
+  starting_zone: TEST_ZONE.id,
+  starting_items: [],
+};
+
+/** Content with TEST_ZONE and TEST_CLASS (what the real GAME_MODULES need to run). */
+export function testContent(): ContentBundle {
+  return {
+    ...emptyContent(),
+    zones: { [TEST_ZONE.id]: TEST_ZONE },
+    classes: { [TEST_CLASS.id]: TEST_CLASS },
+  };
+}
+
+/** TEST_BALANCE with some movement rules replaced (e.g. a higher speed keeps room tests short). */
+export function testBalance(movement: Partial<MovementRules> = {}): ContentBundle['balance'] {
+  return { ...TEST_BALANCE, movement: { ...TEST_BALANCE.movement, ...movement } };
+}
+
+/** Axis-aligned blocked rectangle of a test map in metres: x in [x0, x1), z in [z0, z1). */
+export interface BlockedRect {
+  x0: number;
+  x1: number;
+  z0: number;
+  z1: number;
+}
+
+/**
+ * A compiled map (what content-build produces from a .tmj) of `width` x `depth` metres: all grass
+ * and walkable except the blocked rectangles (cells whose centre lies inside one).
+ */
+export function compiledTestMap(
+  id: ZoneMap['id'],
+  width: number,
+  depth: number,
+  blocked: readonly BlockedRect[],
+): ZoneMap {
+  const cols = Math.round(width / MAP_CELL_SIZE_M);
+  const rows = Math.round(depth / MAP_CELL_SIZE_M);
+  const cells = new Uint8Array(cols * rows);
+  for (let row = 0; row < rows; row++) {
+    const z = (row + 0.5) * MAP_CELL_SIZE_M;
+    for (let col = 0; col < cols; col++) {
+      const x = (col + 0.5) * MAP_CELL_SIZE_M;
+      if (blocked.some((r) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1)) {
+        cells[row * cols + col] = 1;
+      }
+    }
+  }
+  const groundCols = Math.round(width / SCENE_GROUND_CELL_SIZE_M);
+  const groundRows = Math.round(depth / SCENE_GROUND_CELL_SIZE_M);
+  return {
+    id,
+    source: `${id.slice('map.'.length)}.tmj`,
+    width_m: width,
+    depth_m: depth,
+    nav: { cell_size_m: MAP_CELL_SIZE_M, cols, rows, blocked_runs: encodeBlockedRuns(cells) },
+    ground: {
+      cell_size_m: SCENE_GROUND_CELL_SIZE_M,
+      cols: groundCols,
+      rows: groundRows,
+      palette: [...GROUND_TYPES],
+      runs: encodeGroundRuns(new Uint8Array(groundCols * groundRows)),
+    },
+    spawns: [],
+    areas: [],
+    props: [],
+  };
+}
+
+/**
+ * Small walled test zone for movement tests (M2.md §6.7): 120 x 120 m with a compiled map whose
+ * only obstacle is a 10 x 10 m "house" at x in [60, 70), z in [20, 30). Its centre (65, 25) is
+ * 5 m from the nearest walkable cell, beyond `snap_radius_m`, so a move there is `blocked`.
+ */
+export const WALLED_HOUSE: BlockedRect = { x0: 60, x1: 70, z0: 20, z1: 30 };
+export const WALLED_MAP: ZoneMap = compiledTestMap('map.test_walled', 120, 120, [WALLED_HOUSE]);
+export const WALLED_ZONE: ContentBundle['zones'][string] = {
+  id: 'zone.test_walled',
+  name_key: 'zone.test_walled.name',
+  size: { width: 120, depth: 120 },
+  spawn_point: { x: 20, z: 60 },
+  map: WALLED_MAP.id,
+  spawns: [],
+  npcs: [],
+};
+
+/** Large open test zone without a map (all walkable) for AOI tests: 300 x 300 m = 10 x 10 cells of 32 m. */
+export const OPEN_ZONE: ContentBundle['zones'][string] = {
+  id: 'zone.test_plain',
+  name_key: 'zone.test_plain.name',
+  size: { width: 300, depth: 300 },
+  spawn_point: { x: 150, z: 150 },
+  spawns: [],
+  npcs: [],
+};
+
+/** Content with one zone (and its map, if any) plus TEST_CLASS. */
+export function zoneContent(
+  zone: ContentBundle['zones'][string],
+  options: { maps?: readonly ZoneMap[]; balance?: ContentBundle['balance'] } = {},
+): ContentBundle {
+  return {
+    ...emptyContent(),
+    zones: { [zone.id]: zone },
+    classes: { [TEST_CLASS.id]: { ...TEST_CLASS, starting_zone: zone.id } },
+    maps: Object.fromEntries((options.maps ?? []).map((map) => [map.id, map])),
+    balance: options.balance ?? TEST_BALANCE,
+  };
+}
+
+/**
+ * Game server deps for tests: the real GAME_MODULES on test content, and placeholder token
+ * verifier / character repository that reject every join (room tests pass fakes from
+ * `support-room.ts`, HTTP tests pass `api`) through `overrides`.
+ */
 export function testDeps(overrides: Partial<GameServerDeps> = {}): GameServerDeps {
   return {
-    zoneId: 'test_zone',
-    content: emptyContent(),
-    modules: [],
+    zoneId: TEST_ZONE.id,
+    content: testContent(),
+    modules: GAME_MODULES,
+    tokens: { verify: () => Promise.resolve(null) },
+    characters: {
+      listByAccount: () => Promise.resolve([]),
+      findOwned: () => Promise.resolve(null),
+      create: () => Promise.reject(new Error('not used in room tests')),
+      saveState: () => Promise.resolve({ ok: false, reason: 'not_found' }),
+    },
+    reconnectWindowS: 0,
+    autosaveIntervalS: 0,
     tickRateHz: 10,
     serverVersion: '20260101.0000',
     logger: pino({ level: 'silent' }),
@@ -37,4 +263,81 @@ export function testDeps(overrides: Partial<GameServerDeps> = {}): GameServerDep
     gracefulShutdown: false,
     ...overrides,
   };
+}
+
+/** A test mob template (M3) with hand-made numbers; override per scenario. */
+export function testMob(
+  id: `mob.${string}`,
+  overrides: {
+    stats?: Partial<ContentBundle['mobs'][string]['stats']>;
+    ai?: Partial<ContentBundle['mobs'][string]['ai']>;
+    respawnS?: number;
+    level?: number;
+  } = {},
+): ContentBundle['mobs'][string] {
+  return {
+    id,
+    name_key: `${id}.name`,
+    level: overrides.level ?? 1,
+    appearance: { model: 'boar', color: '#7a5230', scale: 1.25 },
+    stats: {
+      hp: 50,
+      mp: 0,
+      patk: 8,
+      pdef: 5,
+      matk: 0,
+      mdef: 0,
+      atk_speed: 1,
+      move_speed: 4,
+      attack_range: 1.5,
+      ...overrides.stats,
+    },
+    ai: { type: 'passive', aggro_range: 0, leash_range: 20, ...overrides.ai },
+    xp: 10,
+    sp: 1,
+    respawn_s: overrides.respawnS ?? 10,
+  };
+}
+
+/**
+ * Combat room tests (M3.md §6): a weak passive mob that dies in a few hits and respawns quickly,
+ * and a strong aggressive mob that kills a test character with one hit. Both spawn exactly at
+ * the centre of their circle (radius 0) so positions are known.
+ */
+export const WEAK_MOB = testMob('mob.test_vole', {
+  level: 2,
+  stats: { hp: 25, patk: 1, pdef: 0, atk_speed: 0.5 },
+  respawnS: 2,
+});
+export const STRONG_MOB = testMob('mob.test_brute', {
+  level: 9,
+  stats: { hp: 5000, patk: 900, pdef: 50, atk_speed: 2, move_speed: 3, attack_range: 2 },
+  ai: { type: 'aggressive', aggro_range: 6, leash_range: 20 },
+  respawnS: 300,
+});
+export const WEAK_MOB_AT = { x: 60, z: 60 } as const;
+export const STRONG_MOB_AT = { x: 240, z: 240 } as const;
+
+/**
+ * 300 x 300 m open zone (no map) for combat tests; the town spawn point (150, 150) lies in an AOI
+ * cell (32 m) that sees neither mob.
+ */
+export const COMBAT_ZONE: ContentBundle['zones'][string] = {
+  id: 'zone.test_arena',
+  name_key: 'zone.test_arena.name',
+  size: { width: 300, depth: 300 },
+  spawn_point: { x: 150, z: 150 },
+  spawns: [
+    { mob: WEAK_MOB.id, count: 1, center: WEAK_MOB_AT, radius: 0 },
+    { mob: STRONG_MOB.id, count: 1, center: STRONG_MOB_AT, radius: 0 },
+  ],
+  npcs: [],
+};
+
+/** Content of the combat zone: both test mobs, TEST_CLASS, a short corpse time. */
+export function combatContent(): ContentBundle {
+  const content = zoneContent(COMBAT_ZONE, {
+    balance: { ...TEST_BALANCE, spawn: { ...TEST_BALANCE.spawn, corpse_s: 1 } },
+  });
+  return { ...content, mobs: { [WEAK_MOB.id]: WEAK_MOB, [STRONG_MOB.id]: STRONG_MOB } };
 }

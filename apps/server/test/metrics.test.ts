@@ -18,6 +18,13 @@ describe('metrics listener', () => {
   it('serves Prometheus text on GET /metrics', async () => {
     metrics.tickDuration.observe({ zone: 'z' }, 3);
     metrics.ccu.set(2);
+    metrics.aiTickDuration.observe({ zone: 'z' }, 0.2);
+    metrics.mobsAlive.set({ zone: 'z' }, 19);
+    metrics.combatEvents.inc({ kind: 'hit' });
+    metrics.deaths.inc({ kind: 'mob' });
+    metrics.combatRejected.inc({ reason: 'not_found' });
+    metrics.xpAwarded.inc(40);
+    metrics.levelUps.inc();
     const res = await fetch(`${base}/metrics`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/plain');
@@ -28,6 +35,13 @@ describe('metrics listener', () => {
       'ronnage_msgs_in_total',
       'ronnage_bytes_out_total',
       'ronnage_entities_per_zone',
+      'ronnage_ai_tick_duration_ms_bucket',
+      'ronnage_mobs_alive',
+      'ronnage_combat_events_total',
+      'ronnage_deaths_total',
+      'ronnage_combat_rejected_total',
+      'ronnage_xp_awarded_total 40',
+      'ronnage_level_ups_total 1',
     ]) {
       expect(body).toContain(name);
     }

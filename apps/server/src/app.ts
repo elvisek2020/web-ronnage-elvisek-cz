@@ -1,21 +1,37 @@
-import { Server } from '@colyseus/core';
+import { matchMaker, Server } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
-import { ZONE_ROOM_NAME } from '@ronnage/protocol';
+import { API_PATH_PREFIX, ZONE_ROOM_NAME } from '@ronnage/protocol';
 import { createHealthHandler } from './health';
+import { createApiRouter } from './http/api';
+import { disableColyseusCors } from './http/cors';
+import type { ApiDeps } from './http/types';
 import { defineZoneRoom, type ZoneRoomDeps } from './rooms/ZoneRoom';
 
+/** FROZEN for the M1 build phase: `api` stays optional so room-only tests can omit it. */
 export interface GameServerDeps extends ZoneRoomDeps {
   pingDb: () => Promise<boolean>;
   /** Install SIGTERM/SIGINT handlers that dispose rooms and exit (off in tests). */
   gracefulShutdown: boolean;
+  /** HTTP API (auth, characters) under `/api`; when omitted, `/api/*` is not mounted. */
+  api?: ApiDeps;
 }
 
 /**
- * Colyseus server with the zone room and `GET /health` on the game port. Not listening yet:
- * call `listen()`. `/metrics` is deliberately not mounted here (see metrics/server.ts).
+ * Matchmaking methods reachable over HTTP (`/matchmake/<method>/<room>`). Colyseus exposes
+ * `create`, `join` and `joinById` too; `create` would let any authenticated client open extra
+ * zone rooms (split world, a character present twice, unbounded sim loops). The client only uses
+ * `joinOrCreate` and the SDK's `reconnect` (ADR 0006 §7).
+ */
+export const EXPOSED_MATCHMAKE_METHODS = ['joinOrCreate', 'reconnect'] as const;
+
+/**
+ * Colyseus server with the zone room, `GET /health` and the `/api` router on the game port. Not
+ * listening yet: call `listen()`. Cross-origin access is disabled (see http/cors.ts). `/metrics` is deliberately not mounted here (see metrics/server.ts).
  */
 export function createGameServer(deps: GameServerDeps): Server {
-  const { pingDb, gracefulShutdown, ...roomDeps } = deps;
+  const { pingDb, gracefulShutdown, api, ...roomDeps } = deps;
+  disableColyseusCors();
+  matchMaker.controller.exposedMethods = [...EXPOSED_MATCHMAKE_METHODS];
   const server = new Server({
     transport: new WebSocketTransport(),
     greet: false,
@@ -24,6 +40,7 @@ export function createGameServer(deps: GameServerDeps): Server {
     express: (app) => {
       app.disable('x-powered-by');
       app.get('/health', createHealthHandler({ version: deps.serverVersion, pingDb }));
+      if (api) app.use(API_PATH_PREFIX, createApiRouter(api));
     },
   });
   server.define(ZONE_ROOM_NAME, defineZoneRoom(roomDeps));

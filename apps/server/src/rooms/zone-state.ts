@@ -1,9 +1,74 @@
 import { schema, t, type SchemaType } from '@colyseus/schema';
+import {
+  STATE_POSITION_MAX_M,
+  type MobStateView,
+  type PlayerStateView,
+  type ZoneStateView,
+} from '@ronnage/protocol';
+
+/**
+ * Positions travel as 16-bit quantised floats (~1.6 cm). NOTE: a quantised field reads back the
+ * dequantised value, so compare against the last projected SIM value, never against the field.
+ */
+const position = () => t.quantized({ min: 0, max: STATE_POSITION_MAX_M, bits: 16 });
+
+/** A visible player character: projection of the sim's `presence.player` + `spatial.position`. */
+export const PlayerState = schema(
+  {
+    /** Sim entity id (also the map key, as a string). */
+    id: t.uint32(),
+    name: t.string(),
+    classId: t.string(),
+    x: position(),
+    z: position(),
+    /** Radians, wrapped into [0, 2π) on the wire (16-bit). */
+    heading: t.angle(),
+    /** `movement` has an active path for the entity (walk animation on clients). */
+    moving: t.boolean(),
+    /** Character level (M3: from the DB record). */
+    level: t.uint8(),
+    /** `hpPercent(hp, maxHp)` of `vitals` (exact HP goes to the owner in `vitals`). */
+    hpPct: t.uint8(),
+    /** `vitals.dead` present. */
+    dead: t.boolean(),
+  },
+  'PlayerState',
+);
+export type PlayerState = SchemaType<typeof PlayerState>;
+
+/**
+ * A visible mob (M3): projection of `spawn.mob` + `spatial.position` + `vitals.health`. Static
+ * fields come from the content template when the mob spawns and never change.
+ */
+export const MobState = schema(
+  {
+    id: t.uint32(),
+    templateId: t.string(),
+    nameKey: t.string(),
+    level: t.uint8(),
+    model: t.string(),
+    color: t.string(),
+    scale: t.float32(),
+    x: position(),
+    z: position(),
+    heading: t.angle(),
+    moving: t.boolean(),
+    hpPct: t.uint8(),
+    dead: t.boolean(),
+  },
+  'MobState',
+);
+export type MobState = SchemaType<typeof MobState>;
 
 /**
  * Root state of a ZoneRoom: a projection of the sim, never the source of truth.
- * M0 carries only zone metadata; entities (M1/M2) are added as a filtered collection.
- * Changing fields is a protocol change: bump PROTOCOL_VERSION.
+ * `players` is keyed by `playerKey(entityId)` (@ronnage/protocol).
+ * Changing fields is a protocol change: bump PROTOCOL_VERSION and update `ZoneStateView`.
+ *
+ * `players` is tagged with `.view()` (AOI, M2.md §6.2): the server-side map holds every player of
+ * the zone, but each client only receives the entries its `client.view` (StateView) contains.
+ * ZoneRoom mirrors the sim's `aoi.entered` / `aoi.left` into `view.add` / `view.remove`; deleting
+ * an entry removes it from every view. `playerCount` counts all players, visible or not.
  */
 export const ZoneState = schema(
   {
@@ -11,7 +76,16 @@ export const ZoneState = schema(
     /** Sim tick of the last projected step. */
     tick: t.uint32(),
     playerCount: t.uint16(),
+    players: t.map(PlayerState).view(),
+    /** AOI-filtered like `players` (M3); keyed by `mobKey(entityId)`. */
+    mobs: t.map(MobState).view(),
   },
   'ZoneState',
 );
 export type ZoneState = SchemaType<typeof ZoneState>;
+
+// Compile-time guard: the Schema must stay readable through the protocol's view interfaces.
+type Assignable<T, U extends T> = U;
+export type _PlayerStateMatchesView = Assignable<PlayerStateView, PlayerState>;
+export type _MobStateMatchesView = Assignable<MobStateView, MobState>;
+export type _ZoneStateMatchesView = Assignable<ZoneStateView, ZoneState>;

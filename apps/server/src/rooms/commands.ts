@@ -1,11 +1,24 @@
 import type { ClientMessageType, ParseResult } from '@ronnage/protocol';
-import type { Command, EntityId } from '@ronnage/sim';
+import {
+  COMBAT_COMMANDS,
+  MOVEMENT_COMMANDS,
+  VITALS_COMMANDS,
+  type Command,
+  type EntityId,
+} from '@ronnage/sim';
 
 /**
- * Validated client message type -> sim command type (`<module_id>.<snake_case>`).
- * Filled in as sim modules land (M2: `move_to: 'movement.move_to'`); M0 registers no modules.
+ * Validated client message type -> sim command type (`<module_id>.<snake_case>`). The validated
+ * message data is the command payload unchanged (`MoveToPayload`, `StopPayload`, `TargetPayload`,
+ * `AttackPayload`, `RespawnPayload`).
  */
-export const MESSAGE_COMMANDS: Partial<Record<ClientMessageType, string>> = {};
+export const MESSAGE_COMMANDS: Partial<Record<ClientMessageType, string>> = {
+  move_to: MOVEMENT_COMMANDS.moveTo,
+  stop: MOVEMENT_COMMANDS.stop,
+  target: COMBAT_COMMANDS.target,
+  attack: COMBAT_COMMANDS.attack,
+  respawn: VITALS_COMMANDS.respawn,
+};
 
 type ValidMessage = Extract<ParseResult, { ok: true }>;
 

@@ -3,6 +3,7 @@ import {
   CLIENT_MESSAGE_RATE_LIMITS,
   CLIENT_MESSAGE_TYPES,
   ERROR_CODES,
+  MOVE_REJECT_REASONS,
   PROTOCOL_LIMITS,
   PROTOCOL_VERSION,
   findErrorByCode,
@@ -12,11 +13,26 @@ import {
 
 const ITEM_UUID = '0b8e2c4a-6f1d-4c1e-9a7b-3d5f8e2a1c90';
 
+describe('movement protocol (M2)', () => {
+  it('accepts move_to without seq and stop with seq', () => {
+    expect(parseClientMessage('move_to', { x: 1, z: 2 }).ok).toBe(true);
+    expect(parseClientMessage('stop', { seq: 0xffff_ffff }).ok).toBe(true);
+  });
+
+  it('maps every move rejection reason to an error i18n key', () => {
+    for (const { i18nKey } of Object.values(MOVE_REJECT_REASONS)) {
+      expect(i18nKey).toMatch(/^error\./);
+    }
+  });
+});
+
 describe('parseClientMessage', () => {
   const valid: Record<(typeof CLIENT_MESSAGE_TYPES)[number], unknown> = {
-    move_to: { x: 12.5, z: -3 },
+    move_to: { x: 12.5, z: -3, seq: 7 },
+    stop: {},
     target: { entityId: 7 },
     attack: { entityId: 7 },
+    respawn: {},
     use_skill: { skillId: 'skill.heavy_blow', targetId: 7 },
     pickup: { dropId: 42 },
     equip: { itemId: ITEM_UUID },
@@ -55,6 +71,10 @@ describe('parseClientMessage', () => {
     ['move_to', { x: PROTOCOL_LIMITS.maxCoord + 1, z: 0 }],
     ['move_to', { x: Number.NaN, z: 0 }],
     ['move_to', { x: 1, z: 2, y: 3 }],
+    ['move_to', { x: 1, z: 2, seq: -1 }],
+    ['move_to', { x: 1, z: 2, seq: 1.5 }],
+    ['stop', { seq: 2 ** 32 }],
+    ['stop', { reason: 'tired' }],
     ['target', { entityId: -1 }],
     ['attack', { entityId: 1.5 }],
     ['use_skill', { skillId: 'Heavy Blow' }],
@@ -75,20 +95,41 @@ describe('parseClientMessage', () => {
   });
 });
 
+const JOIN = {
+  protocolVersion: PROTOCOL_VERSION,
+  accessToken: 'header.payload.signature',
+  characterId: ITEM_UUID,
+};
+
 describe('parseJoinOptions', () => {
-  it('accepts the current protocol version', () => {
-    expect(parseJoinOptions({ protocolVersion: PROTOCOL_VERSION })).toEqual({
+  it('accepts the current protocol version with a token and a character id', () => {
+    expect(parseJoinOptions({ ...JOIN, extra: 1 })).toEqual({ ok: true, data: JOIN });
+  });
+
+  it('accepts the optional resume flag of automatic rejoins', () => {
+    expect(parseJoinOptions({ ...JOIN, resume: true })).toEqual({
       ok: true,
-      data: { protocolVersion: PROTOCOL_VERSION },
+      data: { ...JOIN, resume: true },
     });
+    expect(parseJoinOptions({ ...JOIN, resume: 'yes' }).ok).toBe(false);
+  });
+
+  it.each([
+    { ...JOIN, accessToken: '' },
+    { ...JOIN, characterId: 'not-a-uuid' },
+    { protocolVersion: PROTOCOL_VERSION },
+  ])('rejects malformed options %j as invalid_message (4002)', (options) => {
+    const result = parseJoinOptions(options);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toEqual(ERROR_CODES.invalid_message);
   });
 
   it.each([
     undefined,
     null,
     {},
-    { protocolVersion: PROTOCOL_VERSION + 1 },
-    { protocolVersion: '1' },
+    { ...JOIN, protocolVersion: PROTOCOL_VERSION + 1 },
+    { ...JOIN, protocolVersion: String(PROTOCOL_VERSION) },
   ])('rejects %j as outdated_client (4001)', (options) => {
     const result = parseJoinOptions(options);
     expect(result.ok).toBe(false);

@@ -1,7 +1,7 @@
 id: mob.invalid_stats
 name_key: item.bone_charm.name
 level: 1
-model: hound
+appearance: { model: wolf, color: '#808080' }
 colour: red
 stats:
   hp: -5
@@ -12,6 +12,7 @@ stats:
   mdef: 10
   atk_speed: 1
   move_speed: 4
+  attack_range: 1.5
 ai: { type: passive, aggro_range: 0, leash_range: 10 }
 xp: 10
 sp: 1

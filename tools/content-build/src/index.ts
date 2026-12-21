@@ -2,9 +2,10 @@
  * Content pipeline: YAML in content/ -> validated, cross-checked content.bundle.json.
  *
  * Layout: content/<collection>/<name>.yaml (one entity per file, id `<prefix>.<name>`),
- * content/balance.yaml, content/i18n/<locale>.yaml. See CONTENT_COLLECTIONS.
+ * content/balance.yaml, content/i18n/<locale>.yaml. See CONTENT_COLLECTIONS. Tiled maps
+ * content/maps/<name>.tmj are imported as `map.<name>` (docs/milestones/M2.md §4, docs/maps.md).
  */
-import { mkdir, readdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import {
   BalanceSchema,
@@ -14,19 +15,25 @@ import {
   ContentBundleSchema,
   I18nKey,
   LOCALES,
+  MAP_CELL_SIZE_M,
+  pathSearchAreaCells,
   type Balance,
   type ContentBundle,
   type ContentCollectionKey,
   type I18nCatalog,
   type Locale,
+  type ZoneMap,
 } from '@ronnage/content-schema';
+import { PROTOCOL_LIMITS, STATE_POSITION_MAX_M } from '@ronnage/protocol';
 import type { z } from 'zod';
 import { checkIcuMessage, flattenCatalog, isPlainObject, REQUIRED_I18N_KEYS } from './i18n';
 import { formatPath, type ContentIssue } from './issues';
+import { checkZoneAgainstMap, importTiledMap } from './maps';
 import { loadYamlFile, type YamlFile } from './yaml-file';
 
 export { formatIssues, type ContentIssue } from './issues';
 export { checkIcuMessage, flattenCatalog, REQUIRED_I18N_KEYS } from './i18n';
+export * from './maps';
 
 export type ContentResult =
   { ok: true; bundle: ContentBundle; issues: [] } | { ok: false; issues: ContentIssue[] };
@@ -55,8 +62,12 @@ interface LoadedCatalog {
 
 const COLLECTION_KEYS = Object.keys(CONTENT_COLLECTIONS) as ContentCollectionKey[];
 const YAML_EXTENSIONS = new Set(['.yaml', '.yml']);
+/** Folder of the Tiled maps (`content/maps/<name>.tmj` -> id `map.<name>`). */
+const MAPS_DIR = 'maps';
+const MAP_EXTENSION = '.tmj';
+const MAP_NAME = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 
-/** Load + schema-validate + cross-reference check (drop->item, mob->drop_table, skill->class, shop->item, zone->mob/shop, class->zone/item, *_key->i18n). */
+/** Load + schema-validate + cross-reference check (drop->item, mob->drop_table, skill->class, shop->item, zone->mob/shop/map, class->zone/item, *_key->i18n) + map import. */
 export async function checkContent(contentDir: string): Promise<ContentResult> {
   const issues: ContentIssue[] = [];
   const collections = {} as Record<ContentCollectionKey, Map<string, Loaded<unknown>>>;
@@ -66,6 +77,8 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   for (const key of COLLECTION_KEYS) {
     collections[key] = await loadCollection(contentDir, key, issues, invalidIds);
   }
+  const invalidMapIds = new Set<string>();
+  const maps = await loadMaps(contentDir, issues, invalidMapIds);
   const balance = await loadSingle(contentDir, 'balance.yaml', BalanceSchema, issues);
   const catalogs = new Map<Locale, LoadedCatalog>();
   for (const locale of LOCALES) {
@@ -75,7 +88,10 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
 
   const loaded = collections as LoadedCollections;
   checkReferences(loaded, invalidIds, issues);
+  checkZoneMaps(loaded, maps, invalidMapIds, issues);
   if (balance) checkBalanceBounds(loaded, balance.value, issues);
+  if (balance) checkProtocolLimits(loaded, balance, issues);
+  if (balance) checkXpTable(balance, issues);
   checkI18nReferences(loaded, balance, catalogs, issues);
 
   if (issues.length > 0 || !balance || catalogs.size !== LOCALES.length) {
@@ -93,6 +109,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
         Object.fromEntries([...collections[key]].map(([id, entry]) => [id, entry.value])),
       ]),
     ),
+    maps: Object.fromEntries(maps),
     balance: balance.value,
     i18n,
   };
@@ -136,6 +153,67 @@ async function listYamlFiles(dir: string): Promise<string[]> {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
   }
+}
+
+/** Imports every content/maps/*.tmj (sorted by file name) into a map id -> ZoneMap table. */
+async function loadMaps(
+  contentDir: string,
+  issues: ContentIssue[],
+  invalidMapIds: Set<string>,
+): Promise<Map<string, ZoneMap>> {
+  const maps = new Map<string, ZoneMap>();
+  let names: string[];
+  try {
+    const entries = await readdir(join(contentDir, MAPS_DIR), { withFileTypes: true });
+    names = entries
+      .filter((entry) => entry.isFile() && extname(entry.name) === MAP_EXTENSION)
+      .map((entry) => entry.name)
+      .sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return maps;
+    throw error;
+  }
+  for (const name of names) {
+    const file = `${MAPS_DIR}/${name}`;
+    const stem = basename(name, MAP_EXTENSION);
+    const mapId = `map.${stem}`;
+    if (!MAP_NAME.test(stem)) {
+      issues.push({ file, message: `map file name "${stem}" must be snake_case (id ${mapId})` });
+      continue;
+    }
+    const source = await readFile(join(contentDir, MAPS_DIR, name), 'utf8');
+    let data: unknown;
+    try {
+      data = JSON.parse(source);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const line = jsonErrorLine(source, message);
+      issues.push({
+        file,
+        ...(line === undefined ? {} : { line }),
+        message: `JSON syntax error: ${message}`,
+      });
+      invalidMapIds.add(mapId);
+      continue;
+    }
+    const result = importTiledMap(data, file, mapId);
+    if (!result.ok) {
+      issues.push(...result.issues);
+      invalidMapIds.add(mapId);
+      continue;
+    }
+    maps.set(mapId, result.map);
+  }
+  return maps;
+}
+
+/** Line of a JSON.parse error (V8 reports "line L column C" or "position N"). */
+function jsonErrorLine(source: string, message: string): number | undefined {
+  const line = /line (\d+)/.exec(message);
+  if (line) return Number(line[1]);
+  const position = /position (\d+)/.exec(message);
+  if (!position) return undefined;
+  return source.slice(0, Number(position[1])).split('\n').length;
 }
 
 async function loadCollection(
@@ -293,6 +371,78 @@ function checkReferences(
   }
 }
 
+/** zone.map -> content/maps, and the zone's spawn point / NPCs / mob areas against the map. */
+function checkZoneMaps(
+  content: LoadedCollections,
+  maps: ReadonlyMap<string, ZoneMap>,
+  invalidMapIds: ReadonlySet<string>,
+  issues: ContentIssue[],
+): void {
+  for (const { value, source } of content.zones.values()) {
+    if (value.map === undefined) {
+      // M3: `area` spawns need a map; zones without one use the circle form.
+      value.spawns.forEach((spawn, i) => {
+        if ('area' in spawn) {
+          issues.push(issueAt(source, ['spawns', i, 'area'], 'area spawns need a zone map'));
+        }
+      });
+      continue;
+    }
+    const map = maps.get(value.map);
+    if (!map) {
+      if (!invalidMapIds.has(value.map)) {
+        issues.push(issueAt(source, ['map'], `unknown maps reference "${value.map}"`));
+      }
+      continue;
+    }
+    for (const problem of checkZoneAgainstMap(value, map)) {
+      issues.push(issueAt(source, problem.path, problem.message));
+    }
+  }
+}
+
+/** Content numbers that the wire protocol (or the path search) must be able to carry. */
+function checkProtocolLimits(
+  content: LoadedCollections,
+  balance: Loaded<Balance>,
+  issues: ContentIssue[],
+): void {
+  for (const { value, source } of content.zones.values()) {
+    for (const axis of ['width', 'depth'] as const) {
+      if (value.size[axis] > STATE_POSITION_MAX_M) {
+        issues.push(
+          issueAt(
+            source,
+            ['size', axis],
+            `${value.size[axis]} m exceeds the protocol position range (STATE_POSITION_MAX_M = ${STATE_POSITION_MAX_M})`,
+          ),
+        );
+      }
+    }
+  }
+  const movement = balance.value.movement;
+  const searchArea = pathSearchAreaCells(movement.max_path_length_m, MAP_CELL_SIZE_M);
+  if (movement.max_search_nodes < searchArea) {
+    issues.push(
+      issueAt(
+        balance.source,
+        ['movement', 'max_search_nodes'],
+        `${movement.max_search_nodes} is below the area a ${movement.max_path_length_m} m path search can cover (${searchArea} cells); long reachable paths would be refused`,
+      ),
+    );
+  }
+  const maxWaypoints = movement.max_waypoints;
+  if (maxWaypoints > PROTOCOL_LIMITS.maxPathPoints) {
+    issues.push(
+      issueAt(
+        balance.source,
+        ['movement', 'max_waypoints'],
+        `${maxWaypoints} exceeds the protocol path limit (PROTOCOL_LIMITS.maxPathPoints = ${PROTOCOL_LIMITS.maxPathPoints})`,
+      ),
+    );
+  }
+}
+
 function checkBalanceBounds(
   content: LoadedCollections,
   balance: Balance,
@@ -311,6 +461,35 @@ function checkBalanceBounds(
         );
       }
     });
+  }
+}
+
+/**
+ * M4: `progression.xp_to_next` has exactly `xp_curve.max_level - 1` entries (levels 1..max-1)
+ * and strictly increases.
+ */
+function checkXpTable(balance: Loaded<Balance>, issues: ContentIssue[]): void {
+  const table = balance.value.progression.xp_to_next;
+  const expected = balance.value.xp_curve.max_level - 1;
+  if (table.length !== expected) {
+    issues.push(
+      issueAt(
+        balance.source,
+        ['progression', 'xp_to_next'],
+        `must have ${expected} entries (xp_curve.max_level - 1), got ${table.length}`,
+      ),
+    );
+  }
+  for (let i = 1; i < table.length; i++) {
+    if ((table[i] ?? 0) <= (table[i - 1] ?? 0)) {
+      issues.push(
+        issueAt(
+          balance.source,
+          ['progression', 'xp_to_next', i],
+          'must be greater than the previous entry',
+        ),
+      );
+    }
   }
 }
 

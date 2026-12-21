@@ -1,13 +1,21 @@
 /**
  * Usage: tsx src/cli.ts [--ticks 1000] [--seed 42] [--tick-ms 100 | --hz 10] [--bundle <path>]
- * Exit codes: 0 = no violations, 1 = invariant violation (or sim error), 2 = bad input.
+ *                       [--scenario idle|walkers|combat] [--walkers 50]
+ * Exit codes: 0 = no violations, 1 = invariant violation, sim error, failed walker spawn, failed
+ * spawn.populate or fewer than half of the walkers' moves accepted, 2 = bad input.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { parseContentBundle } from '@ronnage/content-schema';
 import { GAME_MODULES } from '@ronnage/sim';
 import { CliArgsError, parseCliArgs, USAGE } from './args';
 import { DEFAULT_INVARIANTS, runSimulation } from './index';
+import { formatCombatStats } from './combat-scenario';
+import { ScenarioError } from './nav';
+import { createScenario } from './create-scenario';
+import { evaluateMoves, formatMoveStats, type Scenario } from './scenario';
+import { formatTickTimes, TickTimer } from './tick-timer';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
@@ -38,21 +46,74 @@ async function main(): Promise<number> {
     return 2;
   }
 
+  let scenario: Scenario;
+  try {
+    scenario = createScenario(options.scenario, {
+      content,
+      seed: options.seed,
+      walkers: options.walkers,
+    });
+  } catch (error) {
+    if (!(error instanceof ScenarioError)) throw error;
+    console.error(`sim-runner: scenario ${options.scenario}: ${error.message}`);
+    return 2;
+  }
+
+  // Wall-clock tick time (sim step incl. command dispatch; the scenario hooks are outside).
+  const timer = new TickTimer();
   const result = runSimulation({
     ticks: options.ticks,
     seed: options.seed,
     tickMs: options.tickMs,
     content,
     modules: GAME_MODULES,
-    invariants: DEFAULT_INVARIANTS,
+    invariants: [...DEFAULT_INVARIANTS, ...scenario.invariants],
+    beforeTick: (sim, tick) => {
+      scenario.beforeTick(sim, tick);
+      timer.start(performance.now());
+    },
+    afterTick: (sim, report) => {
+      timer.stop(performance.now());
+      scenario.afterTick(sim, report);
+    },
   });
 
+  let failed = result.violations.length > 0;
   for (const v of result.violations) console.error(`tick ${v.tick} [${v.invariant}] ${v.message}`);
+
+  const info = scenario.summary();
+  if (info.populate !== undefined && info.populate !== 'ok') {
+    console.error(`sim-runner: spawn.populate ${info.zoneId} failed: ${info.populate}`);
+    failed = true;
+  }
+  if ((info.scenario === 'walkers' || info.scenario === 'combat') && info.moves) {
+    const failures = Object.entries(info.spawnFailures ?? {}).map(([r, n]) => `${r} ${n}`);
+    console.log(
+      `sim-runner: walkers in ${info.zoneId}: ${info.spawned}/${info.walkers} spawned` +
+        (failures.length > 0 ? ` (failed: ${failures.join(', ')})` : '') +
+        `, ${formatMoveStats(info.moves)}`,
+    );
+    if (failures.length > 0) failed = true;
+    const verdict = evaluateMoves(info.moves);
+    if (verdict.status === 'skipped') {
+      console.warn(`sim-runner: move acceptance check skipped: ${verdict.reason}`);
+    } else if (verdict.status === 'fail') {
+      console.error(
+        `sim-runner: only ${verdict.accepted}/${verdict.considered} moves accepted (< 50 %)`,
+      );
+      failed = true;
+    }
+  }
+
+  if (info.combat)
+    console.log(`sim-runner: combat in ${info.zoneId}: ${formatCombatStats(info.combat)}`);
+  console.log(`sim-runner: tick time ${formatTickTimes(timer.summary())}`);
+
   const summary =
-    `sim-runner: seed ${options.seed}, ${result.ticks}/${options.ticks} ticks, ` +
+    `sim-runner: scenario ${scenario.name}, seed ${options.seed}, ${result.ticks}/${options.ticks} ticks, ` +
     `${GAME_MODULES.length} modules, ${result.eventCount} events, digest ${result.digest}, ` +
     `${result.violations.length} violations`;
-  if (result.violations.length > 0) {
+  if (failed) {
     console.error(summary);
     return 1;
   }

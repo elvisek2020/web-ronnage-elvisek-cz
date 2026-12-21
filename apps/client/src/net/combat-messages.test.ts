@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MAX_COMBAT_EVENTS,
+  isVitalsMessage,
+  toAutoAttack,
+  toCombatEvents,
+  toCombatRejected,
+  toDied,
+} from './combat-messages';
+
+describe('toCombatEvents', () => {
+  it('keeps valid events and skips malformed ones', () => {
+    const message = toCombatEvents({
+      tick: 12,
+      events: [
+        { src: 1, dst: 2, dmg: 7, crit: true, miss: false, killed: false },
+        { src: -1, dst: 2, dmg: 7 },
+        { src: 1, dst: 2, dmg: Number.NaN },
+        'nope',
+        { src: 3, dst: 4, dmg: 0, miss: true, killed: 'yes', skill: 'skill.heavy_blow' },
+      ],
+    });
+    expect(message).toEqual({
+      tick: 12,
+      events: [
+        { src: 1, dst: 2, dmg: 7, crit: true, miss: false, killed: false },
+        {
+          src: 3,
+          dst: 4,
+          dmg: 0,
+          crit: false,
+          miss: true,
+          killed: false,
+          skill: 'skill.heavy_blow',
+        },
+      ],
+    });
+  });
+
+  it('rejects messages without an events array and caps the batch', () => {
+    expect(toCombatEvents(null)).toBeNull();
+    expect(toCombatEvents({ tick: 1 })).toBeNull();
+    const many = Array.from({ length: MAX_COMBAT_EVENTS + 10 }, () => ({ src: 1, dst: 2, dmg: 1 }));
+    expect(toCombatEvents({ tick: 1, events: many })?.events).toHaveLength(MAX_COMBAT_EVENTS);
+  });
+});
+
+describe('isVitalsMessage', () => {
+  it('accepts finite non-negative numbers only', () => {
+    expect(isVitalsMessage({ hp: 10, maxHp: 20, mp: 0, maxMp: 5 })).toBe(true);
+    expect(isVitalsMessage({ hp: -1, maxHp: 20, mp: 0, maxMp: 5 })).toBe(false);
+    expect(isVitalsMessage({ hp: 1, maxHp: '20', mp: 0, maxMp: 5 })).toBe(false);
+    expect(isVitalsMessage(undefined)).toBe(false);
+  });
+});
+
+describe('toAutoAttack', () => {
+  it('parses start and stop with known reasons', () => {
+    expect(toAutoAttack({ target: 5 })).toEqual({ target: 5 });
+    expect(toAutoAttack({ target: null, reason: 'target_died' })).toEqual({
+      target: null,
+      reason: 'target_died',
+    });
+    expect(toAutoAttack({ target: null, reason: 'bogus' })).toEqual({ target: null });
+    expect(toAutoAttack({ target: 'x' })).toBeNull();
+  });
+});
+
+describe('toCombatRejected', () => {
+  it('takes the text from the protocol table and falls back to invalid', () => {
+    expect(toCombatRejected({ action: 'attack', reason: 'target_dead', i18nKey: 'evil' })).toEqual({
+      action: 'attack',
+      reason: 'target_dead',
+      i18nKey: 'error.target_dead',
+    });
+    expect(toCombatRejected({ action: 'target', reason: 'whatever' })).toEqual({
+      action: 'target',
+      reason: 'invalid',
+      i18nKey: 'error.invalid_message',
+    });
+    expect(toCombatRejected({ action: 'dance', reason: 'dead' })).toBeNull();
+  });
+});
+
+describe('toDied', () => {
+  it('keeps a valid killer and drops odd fields', () => {
+    expect(toDied({ killerId: 9, killerNameKey: 'mob.grey_wolf.name' })).toEqual({
+      killerId: 9,
+      killerNameKey: 'mob.grey_wolf.name',
+    });
+    expect(toDied({ killerId: 'x', killerNameKey: '<b>' })).toEqual({ killerId: null });
+    expect(toDied({ killerId: null, killerName: 'Bořek' })).toEqual({
+      killerId: null,
+      killerName: 'Bořek',
+    });
+    expect(toDied(42)).toBeNull();
+  });
+});

@@ -11,6 +11,8 @@ export const PROTOCOL_LIMITS = {
   maxContentRefLength: 64,
   /** Max chat message length after trimming. */
   maxChatLength: 200,
+  /** Most waypoints in one S->C `path` message (sim `balance.movement.max_waypoints` must fit). */
+  maxPathPoints: 64,
 } as const;
 
 const EntityId = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -22,6 +24,11 @@ const ContentRef = z
 const ItemInstanceId = z.uuid();
 const Coord = z.number().min(-PROTOCOL_LIMITS.maxCoord).max(PROTOCOL_LIMITS.maxCoord);
 const Qty = z.number().int().positive().max(PROTOCOL_LIMITS.maxQty);
+/**
+ * Client-chosen request number of a movement intent (wraps at 2^32). The server echoes it in
+ * `path` / `move_rejected`, so the client can ignore answers to clicks it has superseded.
+ */
+const MoveSeq = z.number().int().nonnegative().max(0xffff_ffff);
 
 export const CHAT_CHANNELS = ['local', 'global'] as const;
 export type ChatChannel = (typeof CHAT_CHANNELS)[number];
@@ -34,16 +41,43 @@ const ChatText = z
   .max(PROTOCOL_LIMITS.maxChatLength)
   .regex(/^\P{Cc}*$/u, 'must not contain control characters');
 
-/** Options passed to `client.joinOrCreate(ZONE_ROOM_NAME, options)`. Unknown keys are stripped. */
+/** Upper bound of an access token (compact JWS) accepted in join options. */
+export const MAX_ACCESS_TOKEN_LENGTH = 4096;
+
+/**
+ * Options passed to `client.joinOrCreate(ZONE_ROOM_NAME, options)`. Unknown keys are stripped.
+ * `accessToken` is the short-lived JWT from `POST /api/auth/login|refresh`; `characterId` must
+ * belong to the token's account (checked by the server in `onAuth`).
+ *
+ * `resume: true` marks an AUTOMATIC rejoin (the client's retry after a lost connection, not a
+ * user action). The server never lets a resume take over a character that another connection
+ * currently plays: it is rejected with `kicked_duplicate_login` (4006) instead, so a stale tab or
+ * a laptop waking from sleep cannot steal the character back (ADR 0006 §4). Absent/false = an
+ * explicit join (user clicked "Vstoupit"), which takes over as before.
+ */
 export const JoinOptionsSchema = z.object({
   protocolVersion: z.number().int().nonnegative(),
+  accessToken: z.string().min(1).max(MAX_ACCESS_TOKEN_LENGTH),
+  characterId: z.uuid(),
+  resume: z.boolean().optional(),
 });
 export type JoinOptions = z.output<typeof JoinOptionsSchema>;
 
 export const CLIENT_MESSAGE_SCHEMAS = {
-  move_to: z.strictObject({ x: Coord, z: Coord }),
-  target: z.strictObject({ entityId: EntityId }),
-  attack: z.strictObject({ entityId: EntityId }),
+  /** Walk to a point on the ground (click-to-move). The server plans the path (A*). */
+  move_to: z.strictObject({ x: Coord, z: Coord, seq: MoveSeq.optional() }),
+  /** Stop walking where the character stands now. */
+  stop: z.strictObject({ seq: MoveSeq.optional() }),
+  /** Select an entity (mob or player) as the current target; `null` clears the selection (M3). */
+  target: z.strictObject({ entityId: EntityId.nullable() }),
+  /**
+   * Start auto-attacking a mob (M3): the server walks the character into range and swings every
+   * 1 / atk_speed s until the target dies, the client sends `move_to` / `stop`, or the fight is
+   * lost. `seq` is taken from the movement intent counter: approach paths echo it in `path`.
+   */
+  attack: z.strictObject({ entityId: EntityId, seq: MoveSeq.optional() }),
+  /** Dead character: return to the zone's town spawn point with full HP/MP (M3). */
+  respawn: z.strictObject({}),
   use_skill: z.strictObject({ skillId: ContentRef, targetId: EntityId.optional() }),
   pickup: z.strictObject({ dropId: EntityId }),
   equip: z.strictObject({ itemId: ItemInstanceId }),
@@ -67,8 +101,10 @@ export const CLIENT_MESSAGE_TYPES = Object.keys(CLIENT_MESSAGE_SCHEMAS) as Clien
  */
 export const CLIENT_MESSAGE_RATE_LIMITS = {
   move_to: 10,
+  stop: 5,
   target: 10,
   attack: 5,
+  respawn: 1,
   use_skill: 5,
   pickup: 5,
   equip: 5,

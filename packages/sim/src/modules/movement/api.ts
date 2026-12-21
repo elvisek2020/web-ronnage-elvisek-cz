@@ -1,0 +1,255 @@
+import type { Zone } from '@ronnage/content-schema';
+import { z } from 'zod';
+import {
+  profiled,
+  type CommandResult,
+  type EntityId,
+  type SimContext,
+  type World,
+} from '../../core';
+import {
+  cellAt,
+  InZone,
+  isInsideZone,
+  navGridFor,
+  navRegions,
+  nearestWalkable,
+  Position,
+  type GridCell,
+  type NavGrid,
+} from '../spatial';
+import { Immobile, MovePath, MoveSpeed, SearchCredit } from './components';
+import { PATH_SEARCH_SECTION } from './constants';
+import { findPath, pathCostBound, pathLength, smoothPath } from './pathfinding';
+import { MOVEMENT_ERRORS, type PlanMoveOptions, type StopReason } from './types';
+
+/** `seq` is chosen by the client and echoed back: an unsigned 32-bit integer. */
+const Seq = z.number().int().min(0).max(0xffff_ffff);
+const FiniteNumber = z.number().refine(Number.isFinite);
+const PositiveFinite = FiniteNumber.refine((n) => n > 0);
+
+const TargetSchema = z.object({ x: FiniteNumber, z: FiniteNumber });
+const PlanMoveOptionsSchema = z.object({
+  seq: Seq.optional(),
+  speed: PositiveFinite.optional(),
+  by: z.string().optional(),
+  maxPathLengthM: PositiveFinite.optional(),
+});
+
+/** A goal closer than this to the current position is a trivial move (no search, no path). */
+const ARRIVED_EPSILON_M = 0.01;
+
+const reject = (reason: string): CommandResult => ({ ok: false, reason });
+
+/** @internal Shared by the movement commands and `planMove`. */
+export interface Mover {
+  entity: EntityId;
+  position: Position;
+  zone: Zone;
+  grid: NavGrid;
+  start: GridCell;
+}
+
+/**
+ * @internal Step 1 of every movement action: the entity must exist, have Position + InZone, live
+ * in a known zone and stand inside its grid. Anything else is `invalid_actor`.
+ */
+export function resolveMover(actor: EntityId | null, ctx: SimContext): Mover | null {
+  const { world, content } = ctx;
+  if (actor === null || !world.exists(actor)) return null;
+  const position = world.get(actor, Position);
+  const inZone = world.get(actor, InZone);
+  if (!position || !inZone) return null;
+  const zone = Object.hasOwn(content.zones, inZone.zoneId)
+    ? content.zones[inZone.zoneId]
+    : undefined;
+  if (!zone) return null;
+  const grid = navGridFor(content, inZone.zoneId);
+  const start = cellAt(grid, position.x, position.z);
+  if (!start) return null;
+  return { entity: actor, position, zone, grid, start };
+}
+
+function distance(ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax;
+  const dz = bz - az;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+
+/**
+ * Search work done in the current tick, per world (the module is shared by every simulation).
+ * Reset lazily when the tick changes. Zone-wide backstop only: fairness between entities comes
+ * from each entity's own SearchCredit.
+ */
+const budgetByWorld = new WeakMap<World, { tick: number; used: number }>();
+
+function budgetFor(ctx: SimContext): { tick: number; used: number } {
+  let budget = budgetByWorld.get(ctx.world);
+  if (!budget || budget.tick !== ctx.clock.tick) {
+    budget = { tick: ctx.clock.tick, used: 0 };
+    budgetByWorld.set(ctx.world, budget);
+  }
+  return budget;
+}
+
+/** The entity's search credit now: stored nodes + refill since the last update, capped. */
+function creditNow(ctx: SimContext, entity: EntityId, capacity: number, perSecond: number): number {
+  const credit = ctx.world.get(entity, SearchCredit);
+  if (!credit) return capacity;
+  const refill = (Math.max(0, ctx.clock.nowMs - credit.atMs) * perSecond) / 1000;
+  return Math.min(capacity, credit.nodes + refill);
+}
+
+/** @internal Removes MovePath and emits `movement.stopped` with the current position. */
+export function stopWalking(ctx: SimContext, mover: Mover, reason: StopReason): void {
+  ctx.world.remove(mover.entity, MovePath);
+  const { x, z, heading } = mover.position;
+  ctx.bus.emit('movement.stopped', { entity: mover.entity, reason, x, z, heading });
+}
+
+/**
+ * Plans a path for `entity` to `target` and starts walking (M3, docs/milestones/M3.md §5.1).
+ * Same checks, budgets and events as `movement.move_to` (M2.md §5.3 steps 1-11; step 1 uses
+ * `entity`, step 2 validates `target`/`options`) plus `immobile` after step 2. `move_to` itself
+ * is `planMove(ctx, actor, payload, { seq })`. Returns the command-style result; a rejection
+ * never touches the running MovePath.
+ */
+export function planMove(
+  ctx: SimContext,
+  entity: EntityId,
+  target: { x: number; z: number },
+  options: PlanMoveOptions = {},
+): CommandResult {
+  // 1. entity
+  const mover = resolveMover(entity, ctx);
+  if (!mover) return reject(MOVEMENT_ERRORS.invalid_actor);
+  // 2. target + options
+  const parsedTarget = TargetSchema.safeParse(target);
+  const parsedOptions = PlanMoveOptionsSchema.safeParse(options);
+  if (!parsedTarget.success || !parsedOptions.success) {
+    return reject(MOVEMENT_ERRORS.invalid_payload);
+  }
+  const { x, z } = parsedTarget.data;
+  const { seq = 0, by, speed: speedOption, maxPathLengthM } = parsedOptions.data;
+  // 2b. immobile (dead)
+  if (ctx.world.has(mover.entity, Immobile)) return reject(MOVEMENT_ERRORS.immobile);
+  const rules = ctx.content.balance.movement;
+  const maxLength =
+    maxPathLengthM === undefined
+      ? rules.max_path_length_m
+      : Math.min(rules.max_path_length_m, maxPathLengthM);
+  const { position, grid, start } = mover;
+  // 3. zone rectangle
+  if (!isInsideZone(mover.zone, x, z)) return reject(MOVEMENT_ERRORS.out_of_bounds);
+  // 4. straight-line distance
+  if (distance(position.x, position.z, x, z) > rules.max_target_distance_m) {
+    return reject(MOVEMENT_ERRORS.too_far);
+  }
+  // 5. walkable goal (snapped)
+  const goal = nearestWalkable(grid, x, z, rules.snap_radius_m);
+  if (!goal) return reject(MOVEMENT_ERRORS.blocked);
+  // 6. trivial move: already there
+  if (distance(position.x, position.z, goal.x, goal.z) < ARRIVED_EPSILON_M) {
+    if (ctx.world.has(mover.entity, MovePath)) stopWalking(ctx, mover, 'arrived');
+    return { ok: true };
+  }
+  const goalCell = cellAt(grid, goal.x, goal.z);
+  if (!goalCell) return reject(MOVEMENT_ERRORS.blocked); // unreachable: goal is clamped inside
+  let cells: GridCell[];
+  let expanded = 0;
+  if (goalCell.col === start.col && goalCell.row === start.row) {
+    // 7. same cell: a straight step, no search
+    cells = [start];
+  } else {
+    // 8. connectivity: a goal in another walkable region is refused in O(1), without a search.
+    //    (A start on a blocked cell has no region; A* decides then.)
+    const regions = navRegions(grid);
+    const startRegion = regions[start.row * grid.cols + start.col] as number;
+    const goalRegion = regions[goalCell.row * grid.cols + goalCell.col] as number;
+    if (startRegion !== 0 && startRegion !== goalRegion) {
+      return reject(MOVEMENT_ERRORS.unreachable);
+    }
+    // 9. budgets: the entity's own credit, the zone backstop, the hard cap
+    const cap = rules.max_search_nodes;
+    const credit = creditNow(ctx, mover.entity, cap, rules.search_credit_per_s);
+    const budget = budgetFor(ctx);
+    const zoneLimit =
+      budget.used >= rules.search_budget_per_tick
+        ? rules.search_nodes_when_busy
+        : Number.POSITIVE_INFINITY;
+    const limit = Math.floor(Math.min(cap, credit, zoneLimit));
+    if (limit < 1) return reject(MOVEMENT_ERRORS.busy);
+    // 10. A*, bounded by the path length limit
+    const result = profiled(ctx, PATH_SEARCH_SECTION, () =>
+      findPath(grid, start, goalCell, {
+        maxNodes: limit,
+        maxCost: pathCostBound(maxLength, grid.cellSize),
+      }),
+    );
+    expanded = result.expanded;
+    budget.used += expanded;
+    ctx.world.add(mover.entity, SearchCredit, {
+      nodes: Math.max(0, credit - expanded),
+      atMs: ctx.clock.nowMs,
+    });
+    if (!result.ok) {
+      if (result.reason === 'unreachable') return reject(MOVEMENT_ERRORS.unreachable);
+      // The hard cap covers the whole length-bounded search area (content:check), so reaching
+      // it means "longer than allowed" too; a smaller credit/zone limit means "try later".
+      if (result.reason === 'too_far' || limit >= cap) return reject(MOVEMENT_ERRORS.too_far);
+      return reject(MOVEMENT_ERRORS.busy);
+    }
+    cells = result.cells;
+  }
+  // 11. smoothing + path limits, then walk (replaces a running path without a `stopped`)
+  const points = smoothPath(grid, position, cells, goal);
+  if (pathLength(points) > maxLength || points.length > rules.max_waypoints) {
+    return reject(MOVEMENT_ERRORS.too_far);
+  }
+  const speed =
+    speedOption ?? ctx.world.get(mover.entity, MoveSpeed)?.mps ?? rules.player_speed_mps;
+  const path: MovePath = {
+    waypoints: points.slice(1).map((p) => ({ x: p.x, z: p.z })),
+    speed,
+    seq,
+  };
+  if (by !== undefined) path.by = by;
+  ctx.world.add(mover.entity, MovePath, path);
+  ctx.bus.emit('movement.started', {
+    entity: mover.entity,
+    seq,
+    points: points.map((p) => ({ x: p.x, z: p.z })),
+    speed,
+    tick: ctx.clock.tick,
+    searchNodes: expanded,
+  });
+  return { ok: true };
+}
+
+/**
+ * Stops a walking entity (M3): removes MovePath and emits `movement.stopped { reason }` (default
+ * `halted`). Returns false (no event) when it was not walking.
+ */
+export function stopMoving(
+  ctx: SimContext,
+  entity: EntityId,
+  reason: StopReason = 'halted',
+): boolean {
+  const { world } = ctx;
+  if (!world.exists(entity) || !world.has(entity, MovePath)) return false;
+  const position = world.get(entity, Position);
+  world.remove(entity, MovePath);
+  const { x, z, heading } = position ?? { x: 0, z: 0, heading: 0 };
+  ctx.bus.emit('movement.stopped', { entity, reason, x, z, heading });
+  return true;
+}
+
+/**
+ * Sets or clears `Immobile` (M3). Setting does NOT stop a running path by itself: callers stop it
+ * with `stopMoving` first (vitals does both on death).
+ */
+export function setImmobile(world: World, entity: EntityId, immobile: boolean, by: string): void {
+  if (!world.exists(entity)) return;
+  if (immobile) world.add(entity, Immobile, { by });
+  else world.remove(entity, Immobile);
+}

@@ -1,0 +1,75 @@
+import {
+  COMBAT_REJECT_REASONS,
+  type AutoAttackMessage,
+  type CombatEventMessage,
+  type CombatRejectedMessage,
+  type CombatRejectReason,
+} from '@ronnage/protocol';
+import { COMBAT_COMMANDS, type SimEvents, VITALS_COMMANDS } from '@ronnage/sim';
+
+/**
+ * Translation between combat/vitals sim results and the owner-only protocol messages
+ * `combat_rejected` and `auto_attack`, plus the `combat_events` entries (M3.md §3.2, §6). Pure; the
+ * room decides who receives them.
+ */
+
+/** Sim command type -> `combat_rejected.action` for the intents whose failures are reported. */
+export const COMBAT_INTENT_ACTIONS: ReadonlyMap<string, CombatRejectedMessage['action']> = new Map([
+  [COMBAT_COMMANDS.target, 'target'],
+  [COMBAT_COMMANDS.attack, 'attack'],
+  [VITALS_COMMANDS.respawn, 'respawn'],
+] as const);
+
+/** Protocol reasons that equal the sim's `COMBAT_ERRORS` / `VITALS_ERRORS` code of the same name. */
+const PASS_THROUGH: ReadonlySet<string> = new Set<CombatRejectReason>([
+  'not_found',
+  'out_of_range',
+  'not_attackable',
+  'target_dead',
+  'dead',
+  'not_dead',
+]);
+
+/**
+ * Sim `CommandResult.reason` -> protocol reason. `invalid_actor`, `invalid_payload` and anything
+ * unknown (e.g. a module that is not implemented yet) become `invalid`.
+ */
+export function combatRejectReasonOf(reason: string): CombatRejectReason {
+  return PASS_THROUGH.has(reason) ? (reason as CombatRejectReason) : 'invalid';
+}
+
+export function combatRejectedMessage(
+  action: CombatRejectedMessage['action'],
+  simReason: string,
+): CombatRejectedMessage {
+  const reason = combatRejectReasonOf(simReason);
+  return { action, reason, i18nKey: COMBAT_REJECT_REASONS[reason].i18nKey };
+}
+
+/** `combat.auto_attack_started` -> `auto_attack {target}`. */
+export function autoAttackStartedMessage(
+  event: SimEvents['combat.auto_attack_started'],
+): AutoAttackMessage {
+  return { target: event.target };
+}
+
+/** `combat.auto_attack_stopped` -> `auto_attack {target: null, reason}`. */
+export function autoAttackStoppedMessage(
+  event: SimEvents['combat.auto_attack_stopped'],
+): AutoAttackMessage {
+  return { target: null, reason: event.reason };
+}
+
+/** `combat.attack_resolved` -> one `combat_events` entry (auto-attacks carry no `skill`). */
+export function combatEventOf(event: SimEvents['combat.attack_resolved']): CombatEventMessage {
+  const { src, dst, dmg, crit, miss, killed } = event;
+  return { src, dst, dmg, crit, miss, killed };
+}
+
+/** Metric label of a resolved swing: `miss`, `crit` or `hit`. */
+export function combatEventKind(
+  event: SimEvents['combat.attack_resolved'],
+): 'hit' | 'crit' | 'miss' {
+  if (event.miss) return 'miss';
+  return event.crit ? 'crit' : 'hit';
+}

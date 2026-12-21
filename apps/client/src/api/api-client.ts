@@ -1,0 +1,201 @@
+/**
+ * Same-origin HTTP client for the game API (`/api/*`, see docs/milestones/M1.md §3). Requests go
+ * through the public entrypoint (nginx in prod, Vite proxy in dev). Responses are parsed with the
+ * protocol schemas; every failure becomes an `ApiError` carrying an i18n key for the UI.
+ */
+import {
+  API_ROUTES,
+  CSRF_HEADER,
+  CSRF_HEADER_VALUE,
+  CharacterListResponseSchema,
+  CreateCharacterResponseSchema,
+  HttpErrorBodySchema,
+  MetaResponseSchema,
+  RegisterResponseSchema,
+  SessionResponseSchema,
+  type CharacterListResponse,
+  type CreateCharacterRequest,
+  type CreateCharacterResponse,
+  type CredentialsRequest,
+  type MetaResponse,
+  type RegisterResponse,
+  type SessionResponse,
+} from '@ronnage/protocol';
+import { SERVER_UNAVAILABLE_KEY } from '../net/errors';
+
+export type ApiErrorParams = Record<string, string | number>;
+
+/** Code of an `ApiError` that never reached the API (offline, DNS, proxy without upstream). */
+export const NETWORK_ERROR_CODE = 'network';
+/** Code of an `ApiError` for a response the client could not understand. */
+export const INVALID_RESPONSE_CODE = 'invalid_response';
+const SERVER_ERROR_KEY = 'error.server_error';
+
+/**
+ * A failed API call. `code` is the server's `HttpErrorName` (e.g. `invalid_credentials`) or one
+ * of the client-side codes above; `status` is 0 when no HTTP response arrived.
+ */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly i18nKey: string,
+    readonly params?: ApiErrorParams,
+  ) {
+    super(`API error ${status} ${code}`);
+    this.name = 'ApiError';
+  }
+}
+
+export function isApiError(error: unknown): error is ApiError {
+  return error instanceof ApiError;
+}
+
+/** Structural view of a Zod schema (the client does not depend on zod directly). */
+export interface ResponseParser<T> {
+  safeParse(input: unknown): { success: true; data: T } | { success: false };
+}
+
+export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
+
+export interface ApiClientOptions {
+  /** Defaults to the global `fetch`. */
+  fetch?: FetchLike;
+  /** Prefix for the API routes; empty = same origin as the page. */
+  baseUrl?: string;
+}
+
+interface RequestSpec<T> {
+  method: 'GET' | 'POST';
+  path: string;
+  body?: unknown;
+  accessToken?: string;
+  /** Cookie-authenticated endpoint: send the anti-CSRF header. */
+  csrf?: boolean;
+  /** Omitted for endpoints answering 204. */
+  schema?: ResponseParser<T>;
+}
+
+/** Statuses meaning "the API is not reachable right now" when the body is not an API error. */
+const UNAVAILABLE_STATUSES = new Set([502, 503, 504]);
+
+export class ApiClient {
+  private readonly fetchFn: FetchLike;
+  private readonly baseUrl: string;
+
+  constructor(options: ApiClientOptions = {}) {
+    this.fetchFn = options.fetch ?? ((input, init) => fetch(input, init));
+    this.baseUrl = options.baseUrl ?? '';
+  }
+
+  /** 201; the caller logs in afterwards (no auto-login on the server). */
+  register(credentials: CredentialsRequest): Promise<RegisterResponse> {
+    return this.request({
+      method: 'POST',
+      path: API_ROUTES.register,
+      body: credentials,
+      schema: RegisterResponseSchema,
+    });
+  }
+
+  /** Sets the httpOnly refresh cookie and returns the access token. */
+  login(credentials: CredentialsRequest): Promise<SessionResponse> {
+    return this.request({
+      method: 'POST',
+      path: API_ROUTES.login,
+      body: credentials,
+      schema: SessionResponseSchema,
+    });
+  }
+
+  /** Rotates the refresh cookie; `409 refresh_conflict` when another tab rotated it moments ago. */
+  refresh(): Promise<SessionResponse> {
+    return this.request({
+      method: 'POST',
+      path: API_ROUTES.refresh,
+      csrf: true,
+      schema: SessionResponseSchema,
+    });
+  }
+
+  /** Revokes the refresh family and clears the cookie (idempotent, 204). */
+  async logout(): Promise<void> {
+    await this.request<undefined>({ method: 'POST', path: API_ROUTES.logout, csrf: true });
+  }
+
+  meta(): Promise<MetaResponse> {
+    return this.request({ method: 'GET', path: API_ROUTES.meta, schema: MetaResponseSchema });
+  }
+
+  listCharacters(accessToken: string): Promise<CharacterListResponse> {
+    return this.request({
+      method: 'GET',
+      path: API_ROUTES.characters,
+      accessToken,
+      schema: CharacterListResponseSchema,
+    });
+  }
+
+  createCharacter(
+    accessToken: string,
+    character: CreateCharacterRequest,
+  ): Promise<CreateCharacterResponse> {
+    return this.request({
+      method: 'POST',
+      path: API_ROUTES.characters,
+      accessToken,
+      body: character,
+      schema: CreateCharacterResponseSchema,
+    });
+  }
+
+  private async request<T>(spec: RequestSpec<T>): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (spec.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (spec.csrf) headers[CSRF_HEADER] = CSRF_HEADER_VALUE;
+    if (spec.accessToken) headers.Authorization = `Bearer ${spec.accessToken}`;
+
+    let response: Response;
+    try {
+      response = await this.fetchFn(`${this.baseUrl}${spec.path}`, {
+        method: spec.method,
+        headers,
+        body: spec.body === undefined ? undefined : JSON.stringify(spec.body),
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+    } catch {
+      throw new ApiError(0, NETWORK_ERROR_CODE, SERVER_UNAVAILABLE_KEY);
+    }
+
+    if (!response.ok) throw await errorFromResponse(response);
+    if (!spec.schema) return undefined as T;
+
+    const parsed = spec.schema.safeParse(await readJson(response));
+    if (!parsed.success) {
+      throw new ApiError(response.status, INVALID_RESPONSE_CODE, SERVER_ERROR_KEY);
+    }
+    return parsed.data;
+  }
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return (await response.json()) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Maps a non-2xx response to an `ApiError` (API error body, or a proxy/infra failure). */
+export async function errorFromResponse(response: Response): Promise<ApiError> {
+  const body = HttpErrorBodySchema.safeParse(await readJson(response));
+  if (body.success) {
+    const { code, i18nKey, params } = body.data.error;
+    return new ApiError(response.status, code, i18nKey, params);
+  }
+  if (UNAVAILABLE_STATUSES.has(response.status)) {
+    return new ApiError(response.status, NETWORK_ERROR_CODE, SERVER_UNAVAILABLE_KEY);
+  }
+  return new ApiError(response.status, INVALID_RESPONSE_CODE, SERVER_ERROR_KEY);
+}

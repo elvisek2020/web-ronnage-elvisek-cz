@@ -11,7 +11,15 @@ export const ERROR_CODES = {
   outdated_client: { code: 4001, i18nKey: 'error.outdated_client' },
   invalid_message: { code: 4002, i18nKey: 'error.invalid_message' },
   rate_limited: { code: 4003, i18nKey: 'error.rate_limited' },
+  /** Missing, invalid or expired access token. The client refreshes its token and retries once. */
   unauthorized: { code: 4004, i18nKey: 'error.unauthorized' },
+  /** `characterId` does not exist or belongs to another account. */
+  character_not_found: { code: 4005, i18nKey: 'error.character_not_found' },
+  /**
+   * Sent as an `error` message to the OLDER connection right before the server closes it, when
+   * the same character joins again (another tab/device). The client must not auto-rejoin.
+   */
+  kicked_duplicate_login: { code: 4006, i18nKey: 'error.kicked_duplicate_login' },
   server_error: { code: 4500, i18nKey: 'error.server_error' },
 } as const satisfies Record<string, ProtocolError>;
 

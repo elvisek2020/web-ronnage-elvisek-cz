@@ -1,19 +1,66 @@
 import { Client } from '@colyseus/sdk';
 import {
+  CLIENT_MESSAGE_SCHEMAS,
   COLYSEUS_PATH_PREFIX,
+  ERROR_CODES,
+  MOVE_REJECT_REASONS,
+  PROTOCOL_LIMITS,
   PROTOCOL_VERSION,
   ZONE_ROOM_NAME,
+  type AutoAttackMessage,
+  type ClientMessage,
+  type ClientMessageType,
+  type CombatEventsMessage,
+  type CombatRejectedMessage,
+  type DiedMessage,
   type ErrorMessage,
   type JoinOptions,
+  type LevelUpMessage,
+  type MoveRejectedMessage,
+  type PathMessage,
+  type ProgressMessage,
+  type SelfMessage,
+  type StatsMessage,
+  type VitalsMessage,
   type WelcomeMessage,
+  type XpGainMessage,
 } from '@ronnage/protocol';
-import { SERVER_UNAVAILABLE_KEY, errorCodeOf, errorKeyForCode, isFatalCode } from './errors';
+import {
+  isVitalsMessage,
+  toAutoAttack,
+  toCombatEvents,
+  toCombatRejected,
+  toDied,
+} from './combat-messages';
+import { SERVER_UNAVAILABLE_KEY, errorCodeOf, errorKeyForCode } from './errors';
+import { toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
 
 export type ConnectionStatus =
   | { kind: 'connecting' }
+  /** The socket dropped; the SDK is reconnecting to the same seat (ADR 0006). */
+  | { kind: 'reconnecting' }
   | { kind: 'connected'; serverVersion: string | null }
-  /** `retryInMs: null` means the error is fatal and the client will not retry. */
+  /** `retryInMs: null` means the connection ended for good and will not retry (see `onEnd`). */
   | { kind: 'disconnected'; errorKey: string; retryInMs: number | null };
+
+/** Why the connection stopped for good; the app decides where to go next. */
+export type ConnectionEndReason =
+  /** The access token was rejected even after a refresh: log in again. */
+  | 'unauthorized'
+  /** The character does not exist or belongs to another account: back to the character list. */
+  | 'character_not_found'
+  /** The same character joined from another tab/device: no auto-rejoin, offer "Vstoupit znovu". */
+  | 'kicked_duplicate'
+  /** Protocol version mismatch: reload the page. */
+  | 'outdated';
+
+export interface ConnectionEnd {
+  reason: ConnectionEndReason;
+  errorKey: string;
+}
+
+/** Join credentials (protocol v2) without the protocol version and the `resume` flag. */
+export type JoinCredentials = Omit<JoinOptions, 'protocolVersion' | 'resume'>;
 
 /** The subset of the Colyseus SDK room the client uses (keeps the connection testable). */
 export interface RoomLike {
@@ -22,6 +69,7 @@ export interface RoomLike {
   onDrop(callback: (code: number) => void): unknown;
   onReconnect(callback: () => void): unknown;
   leave(consented?: boolean): Promise<number>;
+  send(type: string, payload?: unknown): void;
 }
 
 export interface ClientLike {
@@ -30,11 +78,57 @@ export interface ClientLike {
 
 export interface ConnectionOptions {
   endpoint: string;
+  /**
+   * Fresh credentials for every join attempt (the access token may have been renewed since the
+   * last one). `null` = not logged in any more, which ends the connection as `unauthorized`;
+   * a rejection counts as a transient failure and is retried.
+   */
+  credentials: () => Promise<JoinCredentials | null>;
+  /**
+   * Called once when a join is rejected with `unauthorized` (4004): renew the access token and
+   * resolve true to retry the join with it, false to give up.
+   */
+  refreshCredentials: () => Promise<boolean>;
   onStatus: (status: ConnectionStatus) => void;
+  /** The connection stopped for good (it will not retry); `start()` begins anew. */
+  onEnd?: (end: ConnectionEnd) => void;
+  /** The current room (after a successful join) or null when it is gone. */
+  onRoom?: (room: RoomLike | null) => void;
+  onWelcome?: (message: WelcomeMessage) => void;
+  /** Own entity id in `state.players` (idempotent; sent again after a reconnection). */
+  onSelf?: (entityId: number) => void;
+  /** The server planned a path for this client's character (owner only, M2). */
+  onPath?: (message: PathMessage) => void;
+  /** The server refused a `move_to` / `stop` of this client (owner only, M2). */
+  onMoveRejected?: (message: MoveRejectedMessage) => void;
+  /** Visible swings of the last tick (M3; only called with at least one event). */
+  onCombatEvents?: (message: CombatEventsMessage) => void;
+  /** Exact HP/MP of the own character (M3). */
+  onVitals?: (message: VitalsMessage) => void;
+  /** The own auto-attack started or stopped (M3). */
+  onAutoAttack?: (message: AutoAttackMessage) => void;
+  /** A `target` / `attack` / `respawn` was refused (M3). */
+  onCombatRejected?: (message: CombatRejectedMessage) => void;
+  /** The own character died (M3). */
+  onDied?: (message: DiedMessage) => void;
+  /** Level, XP inside the level and SP of the own character (M4). */
+  onProgress?: (message: ProgressMessage) => void;
+  /** Attributes and derived stats of the own character (M4). */
+  onStats?: (message: StatsMessage) => void;
+  /** The own character gained XP/SP from a kill (M4). */
+  onXpGain?: (message: XpGainMessage) => void;
+  /** The own character reached a new level (M4). */
+  onLevelUp?: (message: LevelUpMessage) => void;
   createClient?: (endpoint: string) => ClientLike;
   /** Returns [0, 1); jitters reconnect delays so clients do not reconnect in lockstep. */
   random?: () => number;
 }
+
+/** Errors that answer a single message and never precede a close (not a disconnect reason). */
+const NON_FATAL_ERROR_CODES: ReadonlySet<number> = new Set([
+  ERROR_CODES.invalid_message.code,
+  ERROR_CODES.rate_limited.code,
+]);
 
 const RETRY_BASE_MS = 1_000;
 const RETRY_MAX_MS = 15_000;
@@ -50,10 +144,55 @@ export function colyseusEndpoint(origin: string): string {
   return `${origin}${COLYSEUS_PATH_PREFIX}`;
 }
 
+/** Shape check of a `path` message (the server is trusted, but a bad message must not crash). */
+export function isPathMessage(value: unknown): value is PathMessage {
+  if (typeof value !== 'object' || value === null) return false;
+  const { seq, tick, speed, points } = value as Record<string, unknown>;
+  return (
+    Number.isInteger(seq) &&
+    typeof tick === 'number' &&
+    typeof speed === 'number' &&
+    Number.isFinite(speed) &&
+    speed > 0 &&
+    Array.isArray(points) &&
+    points.length >= 2 &&
+    points.length % 2 === 0 &&
+    points.length <= PROTOCOL_LIMITS.maxPathPoints * 2 &&
+    points.every((v) => typeof v === 'number' && Number.isFinite(v))
+  );
+}
+
+/** Shape check of a `move_rejected` message; unknown reasons fall back to `invalid`. */
+export function toMoveRejected(value: unknown): MoveRejectedMessage | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { seq, reason } = value as Record<string, unknown>;
+  if (!Number.isInteger(seq)) return null;
+  const known =
+    typeof reason === 'string' && Object.hasOwn(MOVE_REJECT_REASONS, reason)
+      ? (reason as keyof typeof MOVE_REJECT_REASONS)
+      : 'invalid';
+  // The text always comes from the protocol table, never from the wire.
+  return { seq: seq as number, reason: known, i18nKey: MOVE_REJECT_REASONS[known].i18nKey };
+}
+
+/** Join rejections that end the connection instead of being retried. */
+const END_BY_JOIN_CODE = new Map<number, ConnectionEndReason>([
+  [ERROR_CODES.outdated_client.code, 'outdated'],
+  [ERROR_CODES.character_not_found.code, 'character_not_found'],
+  // An automatic rejoin was refused: another tab/device plays the character now.
+  [ERROR_CODES.kicked_duplicate_login.code, 'kicked_duplicate'],
+]);
+
 /**
- * Keeps the client joined to the zone room: joins with the protocol version, reports status
- * changes and rejoins with backoff. Transient drops are first handled by the SDK's own
- * reconnection; a fatal error (outdated client) stops all retries.
+ * Keeps the client joined to the zone room with one character: joins with fresh credentials,
+ * reports status changes and rejoins with backoff. Transient drops are first handled by the SDK's
+ * own reconnection. An expired token is refreshed once per join; outdated client, unknown
+ * character and a duplicate-login kick end the connection (`onEnd`).
+ *
+ * Only the join started by `start()` (a user action) is explicit; every automatic rejoin sends
+ * `resume: true`, which the server refuses with 4006 while another connection plays the
+ * character. So a stale tab or a device waking from sleep ends as `kicked_duplicate` instead of
+ * stealing the character back from the newer session (ADR 0006 §4).
  */
 export class ZoneConnection {
   private readonly client: ClientLike;
@@ -62,9 +201,10 @@ export class ZoneConnection {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private attempt = 0;
   private stopped = true;
+  private serverVersion: string | null = null;
   /**
-   * Bumped by every start()/stop(). A join that resolves after its generation ended (stop, or
-   * stop + start while it was in flight) leaves its room instead of adopting it, so there is
+   * Bumped by every start()/stop()/end. A join that resolves after its generation ended (stop,
+   * or stop + start while it was in flight) leaves its room instead of adopting it, so there is
    * never more than one live room or retry loop.
    */
   private generation = 0;
@@ -75,84 +215,225 @@ export class ZoneConnection {
     this.random = options.random ?? Math.random;
   }
 
+  get active(): boolean {
+    return !this.stopped;
+  }
+
+  /** True while joined to a room (messages can be sent). */
+  get connected(): boolean {
+    return this.room !== null;
+  }
+
+  /**
+   * Sends an intent to the zone room after validating it with the protocol schema (the server
+   * validates again). Returns false, sending nothing, when the payload is invalid or there is no
+   * room (connecting, reconnecting, stopped).
+   */
+  send<K extends ClientMessageType>(type: K, payload: ClientMessage<K>): boolean {
+    const room = this.room;
+    if (!room) return false;
+    const schema = CLIENT_MESSAGE_SCHEMAS[type];
+    if (!schema) return false;
+    const parsed = schema.safeParse(payload);
+    if (!parsed.success) return false;
+    room.send(type, parsed.data);
+    return true;
+  }
+
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
     this.attempt = 0;
-    void this.join(++this.generation);
+    void this.join(++this.generation, false, false);
   }
 
+  /** Consented leave: the server despawns the character at once. */
   async stop(): Promise<void> {
     this.stopped = true;
     this.generation++;
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.retryTimer = null;
+    this.clearRetry();
     const room = this.room;
-    this.room = null;
+    this.setRoom(null);
     if (room) await room.leave(true);
   }
 
-  private async join(generation: number): Promise<void> {
+  private async join(generation: number, authRetried: boolean, resume: boolean): Promise<void> {
     this.options.onStatus({ kind: 'connecting' });
+    let credentials: JoinCredentials | null;
+    try {
+      credentials = await this.options.credentials();
+    } catch {
+      if (generation === this.generation) this.fail(SERVER_UNAVAILABLE_KEY);
+      return;
+    }
+    if (generation !== this.generation) return;
+    if (!credentials) {
+      this.end('unauthorized', ERROR_CODES.unauthorized.i18nKey);
+      return;
+    }
+
     let room: RoomLike;
     try {
-      room = await this.client.joinOrCreate(ZONE_ROOM_NAME, { protocolVersion: PROTOCOL_VERSION });
+      room = await this.client.joinOrCreate(ZONE_ROOM_NAME, {
+        protocolVersion: PROTOCOL_VERSION,
+        accessToken: credentials.accessToken,
+        characterId: credentials.characterId,
+        ...(resume ? { resume: true } : {}),
+      });
     } catch (error) {
       if (generation !== this.generation) return;
-      const code = errorCodeOf(error);
-      this.fail(errorKeyForCode(code), isFatalCode(code));
+      await this.joinFailed(generation, errorCodeOf(error), authRetried, resume);
       return;
     }
     if (generation !== this.generation) {
       await room.leave(true);
       return;
     }
-    this.room = room;
     this.attempt = 0;
     this.watch(room);
-    this.options.onStatus({ kind: 'connected', serverVersion: null });
+    this.setRoom(room);
+    this.options.onStatus({ kind: 'connected', serverVersion: this.serverVersion });
+  }
+
+  private async joinFailed(
+    generation: number,
+    code: unknown,
+    authRetried: boolean,
+    resume: boolean,
+  ) {
+    if (code === ERROR_CODES.unauthorized.code) {
+      // The access token expired between credentials() and the join: renew it once.
+      const renewed = !authRetried && (await this.options.refreshCredentials().catch(() => false));
+      if (generation !== this.generation) return;
+      if (renewed) await this.join(generation, true, resume);
+      else this.end('unauthorized', ERROR_CODES.unauthorized.i18nKey);
+      return;
+    }
+    const reason = typeof code === 'number' ? END_BY_JOIN_CODE.get(code) : undefined;
+    if (reason) this.end(reason, errorKeyForCode(code));
+    else this.fail(errorKeyForCode(code));
   }
 
   private watch(room: RoomLike): void {
     let serverError: ErrorMessage | null = null;
+    const current = () => this.room === room;
 
     room.onMessage('welcome', (message: WelcomeMessage) => {
-      if (this.room === room) {
-        this.options.onStatus({ kind: 'connected', serverVersion: message.serverVersion });
-      }
+      if (!current()) return;
+      this.serverVersion = message.serverVersion;
+      this.options.onWelcome?.(message);
+      this.options.onStatus({ kind: 'connected', serverVersion: message.serverVersion });
+    });
+    room.onMessage('self', (message: SelfMessage) => {
+      if (current()) this.options.onSelf?.(message.entityId);
+    });
+    room.onMessage('path', (message: unknown) => {
+      if (current() && isPathMessage(message)) this.options.onPath?.(message);
+    });
+    room.onMessage('move_rejected', (message: unknown) => {
+      const rejected = current() ? toMoveRejected(message) : null;
+      if (rejected) this.options.onMoveRejected?.(rejected);
+    });
+    room.onMessage('combat_events', (message: unknown) => {
+      const events = current() ? toCombatEvents(message) : null;
+      if (events && events.events.length > 0) this.options.onCombatEvents?.(events);
+    });
+    room.onMessage('vitals', (message: unknown) => {
+      if (current() && isVitalsMessage(message)) this.options.onVitals?.(message);
+    });
+    room.onMessage('auto_attack', (message: unknown) => {
+      const parsed = current() ? toAutoAttack(message) : null;
+      if (parsed) this.options.onAutoAttack?.(parsed);
+    });
+    room.onMessage('combat_rejected', (message: unknown) => {
+      const parsed = current() ? toCombatRejected(message) : null;
+      if (parsed) this.options.onCombatRejected?.(parsed);
+    });
+    room.onMessage('died', (message: unknown) => {
+      const parsed = current() ? toDied(message) : null;
+      if (parsed) this.options.onDied?.(parsed);
+    });
+    room.onMessage('progress', (message: unknown) => {
+      const parsed = current() ? toProgress(message) : null;
+      if (parsed) this.options.onProgress?.(parsed);
+    });
+    room.onMessage('stats', (message: unknown) => {
+      const parsed = current() ? toStats(message) : null;
+      if (parsed) this.options.onStats?.(parsed);
+    });
+    room.onMessage('xp_gain', (message: unknown) => {
+      const parsed = current() ? toXpGain(message) : null;
+      if (parsed) this.options.onXpGain?.(parsed);
+    });
+    room.onMessage('level_up', (message: unknown) => {
+      const parsed = current() ? toLevelUp(message) : null;
+      if (parsed) this.options.onLevelUp?.(parsed);
     });
     room.onMessage('error', (message: ErrorMessage) => {
-      serverError = message;
+      // Rate-limit and invalid-message errors are answers to single messages, not the reason the
+      // connection ends: keep only errors that come right before the server closes the socket.
+      if (!NON_FATAL_ERROR_CODES.has(message.code)) serverError = message;
+      if (current() && message.code === ERROR_CODES.kicked_duplicate_login.code) {
+        // Another tab/device took over the character. Leave with consent so the SDK does not
+        // auto-reconnect into the seat that now belongs to the other connection.
+        this.setRoom(null);
+        this.end('kicked_duplicate', message.i18nKey);
+        void room.leave(true).catch(() => {});
+      }
     });
     room.onDrop(() => {
-      if (this.room === room) this.options.onStatus({ kind: 'connecting' });
+      if (current()) this.options.onStatus({ kind: 'reconnecting' });
     });
     room.onReconnect(() => {
-      if (this.room === room) this.options.onStatus({ kind: 'connected', serverVersion: null });
+      if (current()) {
+        this.options.onStatus({ kind: 'connected', serverVersion: this.serverVersion });
+      }
     });
     // Close codes here are Colyseus' own (e.g. 4001 = server shutdown), not protocol error codes;
     // the reason for an application-level kick arrives first as an `error` message.
     room.onLeave(() => {
-      if (this.room !== room) return;
-      this.room = null;
-      if (serverError) this.fail(serverError.i18nKey, isFatalCode(serverError.code));
-      else this.fail(SERVER_UNAVAILABLE_KEY, false);
+      if (!current()) return;
+      this.setRoom(null);
+      if (serverError?.code === ERROR_CODES.outdated_client.code) {
+        this.end('outdated', serverError.i18nKey);
+      } else {
+        this.fail(serverError?.i18nKey ?? SERVER_UNAVAILABLE_KEY);
+      }
     });
   }
 
-  private fail(errorKey: string, fatal: boolean): void {
+  private setRoom(room: RoomLike | null): void {
+    if (this.room === room) return;
+    this.room = room;
+    this.options.onRoom?.(room);
+  }
+
+  /** Transient failure: report and rejoin with backoff. */
+  private fail(errorKey: string): void {
     if (this.stopped) return;
-    if (fatal) {
-      this.stopped = true;
-      this.options.onStatus({ kind: 'disconnected', errorKey, retryInMs: null });
-      return;
-    }
     const retryInMs = retryDelayMs(this.attempt++, this.random);
     const generation = this.generation;
     this.options.onStatus({ kind: 'disconnected', errorKey, retryInMs });
+    this.clearRetry();
     this.retryTimer = setTimeout(() => {
       this.retryTimer = null;
-      void this.join(generation);
+      // Automatic rejoin: never takes the character from a connection that plays it now.
+      void this.join(generation, false, true);
     }, retryInMs);
+  }
+
+  /** Final failure: stop retrying and let the app decide. */
+  private end(reason: ConnectionEndReason, errorKey: string): void {
+    if (this.stopped) return;
+    this.stopped = true;
+    this.generation++;
+    this.clearRetry();
+    this.options.onStatus({ kind: 'disconnected', errorKey, retryInMs: null });
+    this.options.onEnd?.({ reason, errorKey });
+  }
+
+  private clearRetry(): void {
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = null;
   }
 }

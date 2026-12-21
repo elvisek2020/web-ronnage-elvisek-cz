@@ -6,6 +6,8 @@
 # Tip: set COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml in .env and plain
 # `docker compose pull && docker compose up -d` does the same.
 #
+# Required in .env: POSTGRES_PASSWORD and JWT_SECRET (compose refuses to start without them).
+#
 # The reverse proxy (Nginx Proxy Manager) joins the ronnage_proxy network and points at
 # client:8080 with "Websockets Support" on. Images are private: docker login ghcr.io first.
 
@@ -19,6 +21,8 @@ services:
     image: ghcr.io/elvisek2020/web-ronnage-elvisek-cz-server:${RONNAGE_TAG:-latest}
     environment:
       DATABASE_URL: postgres://ronnage:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/ronnage
+      # HS256 key of access tokens, min. 32 characters: openssl rand -base64 48
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -base64 48)}
 
   client:
     build: !reset null

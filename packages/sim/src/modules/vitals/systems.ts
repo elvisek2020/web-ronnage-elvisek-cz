@@ -1,0 +1,54 @@
+import type { SystemDef } from '../../core';
+import { CombatClock, Dead, Faction, Health, Mana, RegenCarry } from './components';
+
+/**
+ * `vitals.regen` (post_update, order -10): alive entities out of combat for
+ * `balance.regen.out_of_combat_s` regain `*_pct_per_s * max * tickMs / 1000` HP (and MP for
+ * players), accumulated in RegenCarry and applied in whole points (M3.md §5.3). No events.
+ */
+export const regenSystem: SystemDef = {
+  id: 'vitals.regen',
+  phase: 'post_update',
+  order: -10,
+  run({ world, clock, content, tickMs }) {
+    const rules = content.balance.regen;
+    const quietMs = rules.out_of_combat_s * 1000;
+    const now = clock.nowMs;
+    for (const entity of world.query(Health, CombatClock)) {
+      if (world.has(entity, Dead)) continue;
+      if (now - world.require(entity, CombatClock).lastMs < quietMs) continue;
+      const health = world.require(entity, Health);
+      const mana = world.get(entity, Mana);
+      const monster = world.get(entity, Faction)?.id === 'monster';
+      const hpMissing = health.hp < health.maxHp;
+      const mpMissing = !monster && mana !== undefined && mana.mp < mana.maxMp;
+      if (!hpMissing && !mpMissing) {
+        if (world.has(entity, RegenCarry)) world.remove(entity, RegenCarry);
+        continue;
+      }
+      const carry = world.get(entity, RegenCarry) ?? { hp: 0, mp: 0 };
+      let carryHp = 0;
+      let carryMp = 0;
+      if (hpMissing) {
+        const rate = monster ? rules.mob_hp_pct_per_s : rules.player_hp_pct_per_s;
+        carryHp = carry.hp + (rate * health.maxHp * tickMs) / 1000;
+        const points = Math.floor(carryHp);
+        if (points > 0) {
+          const hp = Math.min(health.maxHp, health.hp + points);
+          world.add(entity, Health, { hp, maxHp: health.maxHp });
+          carryHp = hp >= health.maxHp ? 0 : carryHp - points;
+        }
+      }
+      if (mpMissing && mana) {
+        carryMp = carry.mp + (rules.player_mp_pct_per_s * mana.maxMp * tickMs) / 1000;
+        const points = Math.floor(carryMp);
+        if (points > 0) {
+          const mp = Math.min(mana.maxMp, mana.mp + points);
+          world.add(entity, Mana, { mp, maxMp: mana.maxMp });
+          carryMp = mp >= mana.maxMp ? 0 : carryMp - points;
+        }
+      }
+      world.add(entity, RegenCarry, { hp: carryHp, mp: carryMp });
+    }
+  },
+};

@@ -7,3 +7,62 @@ inventory:
 currency:
   id: currency.gold
   name_key: currency.gold.name
+character:
+  max_per_account: 1
+  name: { min_length: 3, max_length: 16 }
+movement:
+  player_speed_mps: 5
+  max_target_distance_m: 80
+  max_path_length_m: 160
+  snap_radius_m: 2
+  max_search_nodes: 100000
+  search_credit_per_s: 25000
+  search_budget_per_tick: 120000
+  search_nodes_when_busy: 2000
+  max_waypoints: 48
+aoi: { cell_size_m: 32, radius_cells: 1, hysteresis_m: 2 }
+combat:
+  range_tolerance_m: 0.5
+  miss_chance: 0.05
+  crit_chance: 0.08
+  crit_multiplier: 1.75
+  damage_variance: 0.15
+  defense_constant: 50
+  min_damage: 1
+  approach_margin_m: 0.3
+  max_target_distance_m: 40
+  repath_interval_ms: 500
+  repath_min_shift_m: 1
+  max_chase_path_m: 60
+  logout_linger_max_s: 30
+regen:
+  {
+    out_of_combat_s: 8,
+    player_hp_pct_per_s: 0.02,
+    player_mp_pct_per_s: 0.02,
+    mob_hp_pct_per_s: 0.1,
+  }
+spawn: { corpse_s: 4, spawn_attempts: 20 }
+ai:
+  {
+    think_interval_ms: 500,
+    wander_radius_m: 6,
+    wander_pause_s: { min: 4, max: 10 },
+    wander_speed_factor: 0.4,
+  }
+progression:
+  xp_to_next: [100, 528, 1397, 2786, 4759, 7372, 10672, 14703, 19507]
+  level_diff_xp: { free_levels: 2, penalty_per_level: 0.25, min_factor: 0.1 }
+  death_xp_penalty_pct: 0
+stats:
+  attribute_base: 10
+  hp_per_con: 0.015
+  pdef_per_con: 0.01
+  mp_per_will: 0.015
+  mdef_per_will: 0.01
+  patk_per_str: 0.02
+  matk_per_int: 0.02
+  atk_speed_per_dex: 0.01
+  min_atk_speed: 0.1
+  crit_per_dex: 0.004
+  crit_max: 0.35

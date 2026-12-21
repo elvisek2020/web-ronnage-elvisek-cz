@@ -1,7 +1,7 @@
 # RonnAge – local development additions (loaded automatically by `docker compose`).
 #
 # Publishes ports on 127.0.0.1 only (never the whole LAN):
-#   client   127.0.0.1:8080  -> the game (SPA + /ws + /health), same as production entrypoint
+#   client   127.0.0.1:8080  -> the game (SPA + /api + /ws + /health), same as production entrypoint
 #   postgres 127.0.0.1:5432  -> for `pnpm dev` (server runs on the host via tsx)
 #   grafana  127.0.0.1:3000  -> only with --profile observability
 #
@@ -10,6 +10,15 @@
 # Not used in production (docker-compose.prod.yml is passed with -f instead).
 
 services:
+  server:
+    environment:
+      # The container runs with NODE_ENV=production, so the server needs a JWT_SECRET even
+      # locally. Dev-only fallback (public in this repo): never use it outside local development.
+      JWT_SECRET: ${JWT_SECRET:-ronnage-compose-dev-only-jwt-secret-never-use-in-prod}
+      # Relaxed HTTP API limits for local E2E runs and `pnpm loadtest` (50 bot accounts from one
+      # IP); the base file and production keep 1.
+      HTTP_RATE_LIMIT_SCALE: ${HTTP_RATE_LIMIT_SCALE:-20}
+
   postgres:
     ports:
       - '127.0.0.1:${POSTGRES_DEV_PORT:-5432}:5432'

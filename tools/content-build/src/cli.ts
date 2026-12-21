@@ -40,6 +40,7 @@ if (!result.ok) {
 const summary = (bundle: ContentBundle) =>
   (Object.keys(CONTENT_COLLECTIONS) as (keyof typeof CONTENT_COLLECTIONS)[])
     .map((key) => `${Object.keys(bundle[key]).length} ${key}`)
+    .concat(`${Object.keys(bundle.maps).length} maps`)
     .join(', ');
 console.log(`Content OK: ${summary(result.bundle)}.`);
 if (command === 'build')

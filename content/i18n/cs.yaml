@@ -9,7 +9,96 @@ ui:
   connecting: Připojuji se k serveru…
   connected: Připojeno
   disconnected: Spojení se serverem bylo přerušeno.
+  reconnecting: Spojení se přerušilo, obnovuji ho…
+  loading: Načítám…
   players_online: '{count, plural, one {Ve hře je # hráč} few {Ve hře jsou # hráči} other {Ve hře je # hráčů}}'
+  auth:
+    subtitle: Přihlas se, nebo si založ nový účet.
+    tab_login: Přihlášení
+    tab_register: Registrace
+    email: E-mail
+    password: Heslo
+    password_confirm: Heslo znovu
+    password_hint: '{min, plural, one {Heslo musí mít aspoň # znak.} few {Heslo musí mít aspoň # znaky.} other {Heslo musí mít aspoň # znaků.}}'
+    submit_login: Přihlásit se
+    submit_register: Založit účet
+    no_email_verification: E-mail zatím neověřujeme a obnova hesla není. Heslo si dobře zapamatuj.
+    logout: Odhlásit se
+  characters:
+    title_select: Vyber si postavu
+    title_create: Nová postava
+    empty: Na tomto účtu zatím nemáš žádnou postavu.
+    name: Jméno postavy
+    name_hint: '{min}–{max} písmen bez mezer a číslic, diakritika je povolená.'
+    class: Povolání
+    create: Vytvořit postavu
+    enter: Vstoupit do světa
+    level: 'Úroveň {level}'
+  world:
+    leave: Opustit svět
+    rejoin: Vstoupit znovu
+    back_to_characters: Zpět na výběr postavy
+    players_nearby: '{count, plural, =0 {V okolí nikdo není} one {V okolí je # hráč} few {V okolí jsou # hráči} other {V okolí je # hráčů}}'
+    controls_hint: 'Levé tlačítko: chůze a výběr cíle · pravé tlačítko nebo F: útok · Tab: další cíl · Esc: zrušit cíl · kolečko: přiblížení · Q/E nebo tažení pravým: otočení kamery · S: zastavit'
+  combat:
+    nameplate_level: 'Úr. {level}'
+    hp: Zdraví
+    mp: Mana
+    bar_value: '{value} / {max}'
+    miss: Vedle
+    crit: '{amount}!'
+    attack: Útok
+    target_dead: Mrtvý
+    you_killed: 'Zabil jsi: {name}'
+  death:
+    title: Padl jsi
+    killed_by: 'Zabil tě {name}.'
+    killed: Tvé zdraví kleslo na nulu.
+    hint: Vrátíš se na náměstí ve městě s plným zdravím.
+    respawn: Vrátit se do města
+  progress:
+    level: 'Úroveň {level}'
+    xp_label: Zkušenosti
+    xp_bar: '{xp, number} / {max, number} ({pct, number, percent})'
+    xp_max_level: Nejvyšší úroveň
+    xp_gain: '{xp, plural, one {+# zkušenost} few {+# zkušenosti} other {+# zkušeností}}'
+    sp_gain: '{sp, plural, one {+# bod dovedností} few {+# body dovedností} other {+# bodů dovedností}}'
+    level_up: 'Nová úroveň: {level}!'
+    level_up_other: '{name}: nová úroveň {level}!'
+  stats:
+    title: Postava
+    hint: 'C: zavřít'
+    open_hint: 'C: postava'
+    level: Úroveň
+    sp: Body dovedností
+    section_attributes: Vlastnosti
+    section_combat: Bojové hodnoty
+    attr:
+      str: Síla
+      dex: Obratnost
+      con: Odolnost
+      int: Intelekt
+      wis: Moudrost
+      will: Vůle
+    attr_short:
+      str: SÍL
+      dex: OBR
+      con: ODO
+      int: INT
+      wis: MOU
+      will: VŮL
+    max_hp: Zdraví
+    max_mp: Mana
+    patk: Fyzický útok
+    pdef: Fyzická obrana
+    matk: Magický útok
+    mdef: Magická obrana
+    atk_speed: Rychlost útoku
+    atk_speed_value: '{value, number} za sekundu'
+    crit: Šance na kritický zásah
+    crit_value: '{value, number, ::percent .#}'
+    attack_range: Dosah útoku
+    attack_range_value: '{value, number} m'
 
 error:
   outdated_client: Používáš zastaralou verzi hry. Obnov prosím stránku.
@@ -19,6 +108,35 @@ error:
   server_error: Na serveru došlo k chybě. Zkus to prosím znovu.
   server_unavailable: Server je momentálně nedostupný. Zkus to prosím za chvíli.
   webgl_unavailable: Tvůj prohlížeč nepodporuje WebGL, hra nemůže běžet.
+  character_not_found: Tahle postava neexistuje nebo nepatří k tvému účtu.
+  kicked_duplicate_login: Do hry ses s touto postavou přihlásil z jiného okna nebo zařízení, tady jsi byl odpojen.
+  email_invalid: Zadej platnou e-mailovou adresu.
+  password_too_short: '{min, plural, one {Heslo musí mít aspoň # znak.} few {Heslo musí mít aspoň # znaky.} other {Heslo musí mít aspoň # znaků.}}'
+  password_too_long: '{max, plural, one {Heslo může mít nejvýš # znak.} few {Heslo může mít nejvýš # znaky.} other {Heslo může mít nejvýš # znaků.}}'
+  passwords_mismatch: Hesla se neshodují.
+  email_taken: Účet s tímto e-mailem už existuje. Zkus se přihlásit.
+  invalid_credentials: Nesprávný e-mail nebo heslo.
+  account_banned: Tento účet je zablokovaný.
+  session_expired: Přihlášení vypršelo. Přihlas se prosím znovu.
+  too_many_attempts: Příliš mnoho pokusů. Zkus to prosím znovu za chvíli.
+  character_name_invalid: 'Jméno musí mít {min}–{max} písmen a smí obsahovat jen písmena (i s diakritikou), bez mezer a číslic.'
+  character_name_reserved: Toto jméno není povolené, vyber si prosím jiné.
+  character_name_taken: Toto jméno už nosí jiná postava.
+  character_limit_reached: '{max, plural, one {Na jednom účtu můžeš mít jen # postavu.} few {Na jednom účtu můžeš mít nejvýš # postavy.} other {Na jednom účtu můžeš mít nejvýš # postav.}}'
+  class_unknown: Takové povolání neznáme.
+  not_found: Tohle na serveru není.
+  move_out_of_bounds: Tam se dostat nedá, to už je mimo mapu.
+  move_blocked: Na tohle místo se nedá dojít.
+  move_too_far: Cíl je moc daleko, klikni blíž.
+  move_unreachable: K tomu místu nevede žádná cesta.
+  server_busy: Server je právě vytížený, zkus to prosím za okamžik.
+  move_immobile: Teď se nemůžeš pohnout.
+  target_not_found: Tenhle cíl tu není.
+  target_out_of_range: Cíl je příliš daleko.
+  target_not_attackable: Na tohle nemůžeš zaútočit.
+  target_dead: Cíl už je mrtvý.
+  you_are_dead: Jsi mrtvý. Nejdřív se vrať do města.
+  not_dead: Nejsi mrtvý.
 
 currency:
   gold:
@@ -32,6 +150,14 @@ zone:
 mob:
   thornback_boar:
     name: Trnohřbetý kanec
+  grey_wolf:
+    name: Šedý vlk
+  forest_weaver:
+    name: Lesní snovačka
+  rock_beetle:
+    name: Skalní chroust
+  ancient_stoneshell:
+    name: Prastarý kamenokrunýř
 
 item:
   boar_hide:
@@ -48,6 +174,10 @@ skill:
 class:
   warden:
     name: Strážce
+    description: Odolný bojovník na blízko. Vydrží nejvíc ran a kryje ostatní.
+  rune_mage:
+    name: Runový mág
+    description: Vepisuje do run sílu živlů a ničí nepřátele z dálky, sám ale snese méně.
 
 shop:
   greenhollow_herbalist:

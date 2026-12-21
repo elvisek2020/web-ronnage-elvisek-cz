@@ -8,7 +8,8 @@ three r187, PostgreSQL + Drizzle, Zod 4, pnpm workspaces. Hra je česky, kód an
 
 - PRD a research: `_docs/` (jen lokálně, je v `.gitignore`). Kontrakty balíčků: `docs/CONTRACTS.md`.
 - Rozhodnutí: `docs/adr/`. Dokumentace modulů: `docs/modules/<id>.md`.
-- Aktuální milník a tabulka milníků: `README.md`.
+- Aktuální milník a tabulka milníků: `README.md`. Inženýrská specifikace milníku:
+  `docs/milestones/M<n>.md` (anglicky).
 
 ## Architektonická pravidla (MUST)
 
@@ -45,35 +46,117 @@ v `packageManager` v `package.json`):
 alias pnpm='npx --yes pnpm@12.30.1'
 ```
 
-| Příkaz                                      | Co dělá                                                                                                    |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                        |
-| `pnpm dev`                                  | postgres v Dockeru + content build + server (tsx watch) + klient (Vite)                                    |
-| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → test → build → sim:run) |
-| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                            |
-| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                     |
-| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                        |
-| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                       |
-| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                   |
-| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                     |
-| `pnpm sim:run`                              | content build + headless simulace s invarianty (`pnpm sim:run -- --ticks 500 --seed 7`)                    |
-| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                      |
+| Příkaz                                      | Co dělá                                                                                                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                         |
+| `pnpm dev`                                  | postgres v Dockeru + content build + server (tsx watch) + klient (Vite)                                     |
+| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → test → build → sim:run)  |
+| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                             |
+| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                      |
+| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                         |
+| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                        |
+| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                    |
+| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                      |
+| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat`)      |
+| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                       |
+| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                        |
+| `pnpm e2e`                                  | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `game` (m1–m4), `all` (+ nginx kontroly)             |
+| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack]`, `tools/loadtest/README.md`) |
 
 Docker: `docker compose up -d --build` (dev, klient na http://127.0.0.1:8080),
-`--profile observability` přidá Prometheus, Grafanu (127.0.0.1:3000) a Loki.
+`--profile observability` přidá Prometheus, Grafanu (127.0.0.1:3000) a Loki. `docker compose down`
+bez `-v` (data v pojmenovaných volumes zůstávají).
+
+DB testy (`describe.skipIf(!DATABASE_URL)`):
+`DATABASE_URL=postgres://ronnage:ronnage@localhost:5432/ronnage pnpm --filter @ronnage/server test`
+proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 
 ## Integrační konstanty
 
-- Room `zone`. Join options `{ protocolVersion }`. Nesoulad verze → join odmítnut v `onAuth`
-  přes `ServerError(4001, 'error.outdated_client')`.
+- Room `zone`. Join options `{ protocolVersion, accessToken, characterId, resume? }` (protokol v4).
+  `onAuth` odmítá přes `ServerError(code, i18nKey)`: nesoulad verze 4001, chybné options 4002,
+  neplatný token 4004, cizí nebo neexistující postava 4005, chyba DB 4500.
+- Po joinu server pošle `welcome` (s `zone` a `playerSpeedMps`) a `self` `{entityId}` (vlastní
+  hráč ve `state.players`).
+- Pohyb (M2, ADR 0007 a 0008): klient posílá `move_to {x, z, seq?}` (10/s) a `stop {seq?}` (5/s), server
+  plánuje cestu (A\* na mřížce 0,5 m z mapy zóny) a vlastníkovi pošle `path {seq, tick, speed,
+points}` nebo `move_rejected {seq, reason, i18nKey}` (`invalid`, `out_of_bounds`, `blocked`,
+  `too_far`, `unreachable`, `busy`). Chyby pohybu nejdou přes zprávu `error`. Hledání cesty je
+  omezené délkou cesty a férovým rozpočtem (kredit uzlů na postavu + pojistka zóny na tick,
+  ADR 0008); `unreachable` = cesta neexistuje, `busy` = zkus za chvíli.
+- Boj (M3, ADR 0009, `docs/milestones/M3.md`): C→S `target {entityId | null}` (10/s),
+  `attack {entityId, seq?}` (5/s, `seq` ze stejného čítače jako `move_to`), `respawn {}` (1/s).
+  S→C (jen vlastník, není-li uvedeno jinak): `combat_events {tick, events: {src, dst, dmg, crit,
+miss, killed}[]}` (jedna zpráva za tick všem klientům, jejichž AOI obsahuje `src` nebo `dst`),
+  `vitals {hp, maxHp, mp, maxMp}` (po spawnu a při každé změně), `auto_attack {target | null,
+reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, `out_of_range`,
+  `not_attackable`, `target_dead`, `dead`, `not_dead`), `died {killerId, killerNameKey?,
+killerName?}`; `move_rejected` má nový důvod `immobile` (pohyb mrtvého). Auto-útok dojde na dosah
+  (`attack_range` + 0,5 m) přes `planMove` a seká každých `1 / atk_speed` s; ruší ho `move_to`,
+  `stop`, smrt cíle nebo útočníka. Mrtvý hráč (`dead`, hp 0) se nehne, dokud nepošle `respawn` →
+  spawn zóny s plnými HP/MP. HP/MP se ukládají při odchodu a autosave; kdo odejde mrtvý, vrátí
+  se živý na spawnu s plnými HP. Moby se nikdy neukládají.
+- Moby: `ZoneRoom.onCreate` zařadí systémový příkaz `spawn.populate {zoneId}` (actor null), sim
+  pak sám řeší respawn (`respawn_s` z obsahu, mrtvola `balance.spawn.corpse_s`) a AI. Stav:
+  `state.mobs` (Schema `.view()`, klíč `mobKey(id)` = id entity, stejné AOI jako hráči) s
+  `MobState {id, templateId, nameKey, level, model, color, scale, x, z, heading, moving, hpPct,
+dead}`; `PlayerState` má navíc `level`, `hpPct` (0–100, ostatní vidí jen procenta), `dead`.
+- Zkušenosti a úrovně (M4, ADR 0010, `docs/milestones/M4.md`): sim modul `progression`
+  (komponenty `Level`, `Experience {xp, sp}`, `StatSheet`; API `grantXp`, `progressOf`,
+  `statSheetOf`; události `progression.xp_gained`, `progression.leveled_up`). XP dostane ten, kdo
+  moba dorazil (`spawn.mob_killed`), podle `killReward` s modifikátorem rozdílu úrovní; level-up
+  (i o více úrovní, strop `balance.xp_curve.max_level` 20) přepočte vlastnosti přes
+  `derivePlayerStats` a `vitals.applyStats(…, refill)` a doplní HP/MP. Postih XP za smrt je 0.
+  S→C (jen vlastník, nové zprávy, **protokol zůstává v4**): `progress {level, xp, xpToNext, sp}`
+  (`xp` uvnitř úrovně, na stropu `xpToNext` 0), `stats {level, attributes {str, dex, con, int,
+wis, will}, maxHp, maxMp, patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (obojí po
+  spawnu a při změně), `xp_gain {xp, sp, source}`, `level_up {level}`. `PlayerState.level` se
+  promítá ze simulace, takže level-up vidí i ostatní. Úroveň, XP a SP se ukládají s HP při
+  odchodu a autosave (`CharacterStateUpdate.level/xp/sp`, sloupce existují od M1, **žádná
+  migrace**); `GET /api/characters` vrací uloženou úroveň. Klient: lišta XP dole, panel postavy
+  na `C`. `CombatStats.critChance` mají jen hráči (moby berou `balance.combat.crit_chance`).
+- AOI: `state.players` (Schema `.view()`, `StateView` na klienta) obsahuje jen hráče ve 3 × 3
+  buňkách po 32 m kolem vlastní postavy (vždy i ji), `playerCount` počítá všechny v zóně.
+  `x`/`z` jsou kvantované (16 bitů na 0–1024 m), `heading` 16bitový úhel, `moving` při chůzi. Duplicitní přihlášení stejné postavy: starší spojení dostane `error` 4006
+  a zavře se, nové převezme entitu (ADR 0006).
 - Kódy z `ERROR_CODES` se kryjí s close kódy Colyseus (4001 = SERVER_SHUTDOWN). Platí jen
   v odmítnutém joinu nebo ve zprávě `error` `{code, i18nKey}`; po joinu nikdy `client.leave(<kód>)`,
   nejdřív pošli `error`, pak zavři spojení (viz `docs/CONTRACTS.md`).
 - Veřejný vstup je jen kontejner `client` (nginx :8080): `/ws/` → `server:2567` (bez prefixu,
-  websockety), `/health` → server. Klient se připojuje na `` `${location.origin}/ws` ``.
+  websockety), `/api/` → `server:2567/api/` (cesta zůstává), `/health` → server; `/ws/api/` vrací 404.
+  `/ws/matchmake/` má v nginx `limit_req` (2 r/s, burst 20). Matchmaking vystavuje jen
+  `joinOrCreate` a `reconnect`; zónová room je singleton (ADR 0006 §7). Automatický rejoin klienta
+  posílá `resume: true` a nesmí převzít postavu, kterou hraje jiné připojené spojení (4006).
+  Klient se připojuje na `` `${location.origin}/ws` `` a volá `` `${location.origin}/api/…` ``.
+- HTTP API (`API_ROUTES` v `@ronnage/protocol`): `POST /api/auth/{register,login,refresh,logout}`,
+  `GET /api/meta`, `GET|POST /api/characters`. Access token (JWT, 15 min) jen v paměti klienta,
+  refresh token v cookie `ronnage_rt` (httpOnly, SameSite=Strict, rotace + detekce reuse).
+  Refresh a logout vyžadují hlavičku `x-ronnage-csrf: 1` (ADR 0005).
 - `GET /health` → `{status, version, db}`, při výpadku DB 503. `/metrics` jen na interním
   listeneru `METRICS_PORT` 9464 (v compose jen v síti `ronnage_obs`), nikdy přes veřejný vstup.
 - Server tiká 10 Hz (`TICK_RATE_HZ`). Konfigurace z env validovaná Zodem v `apps/server/src/config.ts`.
+  `JWT_SECRET` (min. 32 znaků) je při `NODE_ENV=production` povinný; kontejner serveru běží vždy
+  v produkčním režimu, takže ho compose předává (dev override má veřejnou vývojovou hodnotu,
+  `docker-compose.prod.yml` ho vyžaduje v `.env`). Další M1 proměnné: `ACCESS_TOKEN_TTL_S`,
+  `REFRESH_TOKEN_TTL_S`, `REFRESH_REUSE_GRACE_S`, `COOKIE_SECURE`, `RECONNECT_WINDOW_S`,
+  `AUTOSAVE_INTERVAL_S` (výchozí hodnoty v `.env.example` a `docs/CONTRACTS.md`). M2 přidává
+  `HTTP_RATE_LIMIT_SCALE` (násobič limitů HTTP API, výchozí 1, dev compose 20 kvůli E2E a botům,
+  v produkci vždy 1).
+- Mapa zóny: `content/maps/<jméno>.tmj` (id `map.<jméno>`, generuje `pnpm map:generate`, úpravy
+  v Tiled podle `docs/maps.md`), content-build ji kompiluje do `ContentBundle.maps` (bundle v2).
+  Klient dostává scénu (bez navigační mřížky) z Vite virtuálního modulu při buildu.
+- Content bundle formátu 3 (M3) přidal: mob `appearance {model, color, scale}`,
+  `stats.attack_range`, `ai`, `respawn_s`; třída `combat {patk, pdef, atk_speed, attack_range}`;
+  spawny zóny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center,
+radius}`; `balance.combat/regen/spawn/ai`. Vzorec poškození `resolveAttack` v
+  `packages/shared/src/formulas.ts`.
+- Content bundle má od M4 `CONTENT_FORMAT_VERSION` 4: třída `attributes` (vlastní neutrální
+  názvy Síla, Obratnost, Odolnost, Intelekt, Moudrost, Vůle), `combat {patk, pdef, matk, mdef,
+atk_speed, attack_range}`, `growth {patk, pdef, matk, mdef}`; `balance.xp_curve`,
+  `balance.progression {xp_to_next (max_level − 1 hodnot, round(100·L^2.4), content-build hlídá
+délku a růst), level_diff_xp, death_xp_penalty_pct}`, `balance.stats` (faktory atributů).
+  Vzorce `clampLevel`, `xpRequired`, `levelDiffXpFactor`, `killReward`, `addXp`,
+  `derivePlayerStats` v `packages/shared/src/formulas.ts`.
 
 ## Workflow
 
@@ -93,6 +176,8 @@ Docker: `docker compose up -d --build` (dev, klient na http://127.0.0.1:8080),
   `pids_limit`, healthcheck v Dockerfile i compose (node image nemá curl → `node -e "fetch(…)"`).
 - Sítě `internal: true`. DB jen v síti se serverem. Lokálně se publikuje jen na `127.0.0.1`.
 - Nikdy `docker.sock`, `privileged`, `network_mode: host`. Tajné údaje jen v `.env` (commituje se `.env.example`).
+- Testovací přihlašovací údaje jen v example/seed souborech (např. `tools/e2e/.env.example`),
+  nikdy skutečná osobní data a nikdy hesla ve výpisech.
 
 ## Zákazy
 

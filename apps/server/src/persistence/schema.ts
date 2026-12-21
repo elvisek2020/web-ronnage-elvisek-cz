@@ -4,7 +4,17 @@
  * After editing this file run `pnpm db:generate` and commit the new migration in drizzle/.
  */
 import { sql } from 'drizzle-orm';
-import { index, integer, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  doublePrecision,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 export const account = pgTable(
   'account',
@@ -20,8 +30,11 @@ export const account = pgTable(
 );
 
 /**
- * Login sessions. Rows are immutable (rotation inserts a new row and deletes the old one), so
- * there is no `version`. Only a SHA-256 hash of the opaque session token is stored.
+ * Refresh-token sessions (ADR 0005). Only a SHA-256 hash (hex) of the opaque token is stored.
+ * Rotation marks the presented row `rotated_at` and inserts its successor with the same
+ * `family_id`; rotated rows are kept until `expires_at` so a replayed old token is detected
+ * (reuse => every row of the family gets `revoked_at`). Rows are never updated otherwise, so
+ * there is no `version` column: the rotation UPDATE is guarded by `WHERE rotated_at IS NULL`.
  */
 export const session = pgTable(
   'session',
@@ -30,12 +43,59 @@ export const session = pgTable(
     accountId: uuid('account_id')
       .notNull()
       .references(() => account.id, { onDelete: 'cascade' }),
+    /** All tokens descending from one login share the family (logout/reuse revokes it). */
+    familyId: uuid('family_id').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** Set when this token was exchanged for a successor (it must never be accepted again). */
+    rotatedAt: timestamp('rotated_at', { withTimezone: true }),
+    /** Set on logout or detected reuse, for every row of the family. */
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
   },
   (table) => [
     index('session_account_id_idx').on(table.accountId),
+    index('session_family_id_idx').on(table.familyId),
     index('session_expires_at_idx').on(table.expiresAt),
+  ],
+);
+
+/**
+ * Player characters (PRD §8). Position/HP are saved on leave, periodically and at shutdown with
+ * optimistic locking on `version`. `name_key` = `characterNameKey(name)` from @ronnage/shared
+ * (NFC + Czech lower case) carries the case-insensitive uniqueness; computing it in JS keeps it
+ * independent of the database collation.
+ */
+export const character = pgTable(
+  'character',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    nameKey: text('name_key').notNull(),
+    classId: text('class_id').notNull(),
+    level: integer('level').notNull().default(1),
+    xp: bigint('xp', { mode: 'number' }).notNull().default(0),
+    sp: bigint('sp', { mode: 'number' }).notNull().default(0),
+    zoneId: text('zone_id').notNull(),
+    x: doublePrecision('x').notNull(),
+    z: doublePrecision('z').notNull(),
+    /** Radians, three.js convention (0 faces +Z). */
+    heading: doublePrecision('heading').notNull().default(0),
+    hp: integer('hp').notNull(),
+    mp: integer('mp').notNull(),
+    karma: integer('karma').notNull().default(0),
+    pkCount: integer('pk_count').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Last time the character left the world (null = never played). */
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    version: integer('version').notNull().default(1),
+  },
+  (table) => [
+    uniqueIndex('character_name_key_uq').on(table.nameKey),
+    index('character_account_id_idx').on(table.accountId),
   ],
 );
 
@@ -43,3 +103,5 @@ export type Account = typeof account.$inferSelect;
 export type NewAccount = typeof account.$inferInsert;
 export type Session = typeof session.$inferSelect;
 export type NewSession = typeof session.$inferInsert;
+export type Character = typeof character.$inferSelect;
+export type NewCharacter = typeof character.$inferInsert;

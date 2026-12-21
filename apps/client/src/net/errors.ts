@@ -16,9 +16,19 @@ export function errorKeyForCode(code: unknown): string {
   return (typeof code === 'number' && KEY_BY_CODE.get(code)) || SERVER_UNAVAILABLE_KEY;
 }
 
-/** Errors that a retry cannot fix: the player has to reload a newer client. */
+const FATAL_CODES = new Set<number>([
+  ERROR_CODES.outdated_client.code,
+  ERROR_CODES.character_not_found.code,
+  ERROR_CODES.kicked_duplicate_login.code,
+]);
+
+/**
+ * Errors that an automatic retry cannot fix: reload a newer client, pick another character, or
+ * (duplicate login) let the player decide whether to take the character back. `unauthorized`
+ * is not listed: the client refreshes its token and retries once.
+ */
 export function isFatalCode(code: unknown): boolean {
-  return code === ERROR_CODES.outdated_client.code;
+  return typeof code === 'number' && FATAL_CODES.has(code);
 }
 
 /** Reads `code` from a thrown SDK error (`ServerError`, `MatchMakeError`) or anything else. */

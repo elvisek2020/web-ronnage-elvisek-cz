@@ -1,9 +1,21 @@
 id: mob.thornback_boar
 name_key: mob.thornback_boar.name
 level: 3
-model: boar_brown
-stats: { hp: 120, mp: 0, patk: 14, pdef: 20, matk: 0, mdef: 12, atk_speed: 1.1, move_speed: 4 }
-ai: { type: aggressive, aggro_range: 6, leash_range: 20 }
+appearance: { model: boar, color: '#6b4a2f', scale: 1 }
+# Passive: grazes until somebody hits it, then fights back.
+stats:
+  {
+    hp: 120,
+    mp: 0,
+    patk: 14,
+    pdef: 20,
+    matk: 0,
+    mdef: 12,
+    atk_speed: 0.9,
+    move_speed: 4.5,
+    attack_range: 1.8,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 20 }
 xp: 60
 sp: 4
 drop_table: drop.thornback_boar

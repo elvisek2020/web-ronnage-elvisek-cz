@@ -1,0 +1,80 @@
+import { MOVE_REJECT_REASONS } from '@ronnage/protocol';
+import { MOVEMENT_COMMANDS, MOVEMENT_ERRORS } from '@ronnage/sim';
+import { describe, expect, it } from 'vitest';
+import {
+  MOVEMENT_INTENT_COMMANDS,
+  moveRejectedMessage,
+  moveRejectReasonOf,
+  pathMessage,
+  seqOf,
+} from '../src/rooms/movement-messages';
+
+describe('movement messages', () => {
+  it('maps sim movement errors to protocol reasons', () => {
+    expect(moveRejectReasonOf(MOVEMENT_ERRORS.invalid_actor)).toBe('invalid');
+    expect(moveRejectReasonOf(MOVEMENT_ERRORS.invalid_payload)).toBe('invalid');
+    expect(moveRejectReasonOf('not_implemented')).toBe('invalid');
+    expect(moveRejectReasonOf('unknown_command')).toBe('invalid');
+    for (const reason of [
+      'out_of_bounds',
+      'blocked',
+      'too_far',
+      'unreachable',
+      'busy',
+      'immobile',
+    ] as const) {
+      expect(moveRejectReasonOf(MOVEMENT_ERRORS[reason])).toBe(reason);
+    }
+  });
+
+  it('covers every sim movement error and only protocol reasons', () => {
+    for (const error of Object.values(MOVEMENT_ERRORS)) {
+      expect(Object.keys(MOVE_REJECT_REASONS)).toContain(moveRejectReasonOf(error));
+    }
+  });
+
+  it('reads the client seq (0 when absent or unusable)', () => {
+    expect(seqOf({ x: 1, z: 2, seq: 17 })).toBe(17);
+    expect(seqOf({ x: 1, z: 2 })).toBe(0);
+    expect(seqOf({ seq: -1 })).toBe(0);
+    expect(seqOf({ seq: 1.5 })).toBe(0);
+    expect(seqOf(null)).toBe(0);
+    expect(seqOf('7')).toBe(0);
+  });
+
+  it('builds move_rejected with the i18n key of the reason', () => {
+    expect(moveRejectedMessage({ x: 1, z: 2, seq: 3 }, MOVEMENT_ERRORS.blocked)).toEqual({
+      seq: 3,
+      reason: 'blocked',
+      i18nKey: MOVE_REJECT_REASONS.blocked.i18nKey,
+    });
+    expect(moveRejectedMessage({}, MOVEMENT_ERRORS.invalid_actor)).toEqual({
+      seq: 0,
+      reason: 'invalid',
+      i18nKey: MOVE_REJECT_REASONS.invalid.i18nKey,
+    });
+  });
+
+  it('flattens movement.started into a path message', () => {
+    expect(
+      pathMessage({
+        entity: 4,
+        seq: 9,
+        tick: 120,
+        speed: 5,
+        searchNodes: 33,
+        points: [
+          { x: 1, z: 2 },
+          { x: 3.5, z: 4 },
+          { x: 6, z: 4.25 },
+        ],
+      }),
+    ).toEqual({ seq: 9, tick: 120, speed: 5, points: [1, 2, 3.5, 4, 6, 4.25] });
+  });
+
+  it('reports failures of move_to and stop only', () => {
+    expect([...MOVEMENT_INTENT_COMMANDS].sort()).toEqual(
+      [MOVEMENT_COMMANDS.moveTo, MOVEMENT_COMMANDS.stop].sort(),
+    );
+  });
+});

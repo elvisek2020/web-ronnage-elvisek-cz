@@ -1,0 +1,50 @@
+/** Command types of the presence module (system commands: `actor` must be null). */
+export const PRESENCE_COMMANDS = {
+  spawn: 'presence.spawn',
+  despawn: 'presence.despawn',
+} as const;
+
+/** Why a player left the zone (persistence saves the position for every reason). */
+export type DespawnReason = 'leave' | 'kicked' | 'shutdown';
+
+export interface SpawnPayload {
+  characterId: string;
+  name: string;
+  classId: string;
+  /** Zone the sim simulates (the room's zone); its spawn point is the fallback position. */
+  zoneId: string;
+  /**
+   * Saved position, or null for a fresh character / a character saved in another zone. A position
+   * outside the zone, non-finite or on a blocked navigation cell (M2) is replaced by the zone
+   * spawn point.
+   */
+  position: { x: number; z: number; heading: number } | null;
+  /**
+   * Saved HP/MP (M3). Absent or null = full. `hp <= 0` (the character logged out dead) means: spawn
+   * at the zone spawn point and drop the saved vitals (respawn on rejoin, full HP/MP). Passed on in
+   * `presence.player_entered.vitals` for the `vitals` module.
+   */
+  vitals?: { hp: number; mp: number } | null;
+  /**
+   * Saved level/XP/SP (M4). Absent or null = level 1, 0 XP, 0 SP. Validated as finite numbers
+   * (else `invalid_payload`); clamping (level 1..max_level, 0 <= xp < xpToNext, sp >= 0) is done by
+   * `progression`. Passed on unchanged in `presence.player_entered.progress`.
+   */
+  progress?: { level: number; xp: number; sp: number } | null;
+}
+
+export interface DespawnPayload {
+  characterId: string;
+  reason: DespawnReason;
+}
+
+/** `CommandResult.reason` codes of presence commands. */
+export const PRESENCE_ERRORS = {
+  /** Command sent with a non-null actor (clients can never spawn or despawn). */
+  forbidden: 'forbidden',
+  invalid_payload: 'invalid_payload',
+  unknown_zone: 'unknown_zone',
+  unknown_class: 'unknown_class',
+  already_present: 'already_present',
+  not_present: 'not_present',
+} as const;

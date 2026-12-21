@@ -1,0 +1,58 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "width": 4,
+  "height": 4,
+  "tilewidth": 16,
+  "tileheight": 16,
+  "properties": [{ "name": "cell_size_m", "type": "float", "value": 1 }],
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "name": "terrain",
+      "tilecount": 2,
+      "tiles": [
+        { "id": 0, "properties": [{ "name": "ground", "type": "string", "value": "grass" }] },
+        { "id": 1, "properties": [{ "name": "ground", "type": "string", "value": "water" }] }
+      ]
+    },
+    { "firstgid": 3, "name": "collision", "tilecount": 1 }
+  ],
+  "layers": [
+    {
+      "type": "tilelayer",
+      "name": "ground",
+      "width": 4,
+      "height": 4,
+      "encoding": "csv",
+      "data": [1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1]
+    },
+    {
+      "type": "tilelayer",
+      "name": "collision",
+      "width": 4,
+      "height": 4,
+      "data": [0, 0, 3, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 3, 0]
+    },
+    {
+      "type": "objectgroup",
+      "name": "spawns",
+      "objects": [{ "id": 1, "name": "start", "type": "player_spawn", "x": 16, "y": 16, "point": true }]
+    },
+    {
+      "type": "objectgroup",
+      "name": "areas",
+      "objects": [
+        { "id": 2, "name": "Bad Area", "type": "mob_area", "x": 0, "y": 0, "width": 32, "height": 32 }
+      ]
+    },
+    {
+      "type": "objectgroup",
+      "name": "props",
+      "objects": [{ "id": 3, "name": "", "type": "watchtower", "x": 48, "y": 48, "point": true }]
+    }
+  ]
+}

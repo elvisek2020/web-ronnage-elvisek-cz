@@ -8,6 +8,7 @@ import {
   ClassId,
   CurrencyId,
   DropTableId,
+  HexColor,
   I18nKey,
   ItemId,
   MobId,
@@ -21,6 +22,14 @@ import {
   Vec2,
   ZoneId,
 } from './common';
+import { MapId } from './maps';
+
+/**
+ * Largest zone extent in metres on either axis. Zone state positions travel as 16-bit quantised
+ * floats over 0..MAX_ZONE_EXTENT_M (`STATE_POSITION_MAX_M` in @ronnage/protocol must match;
+ * content-build checks it).
+ */
+export const MAX_ZONE_EXTENT_M = 1024;
 
 export const CombatStatsSchema = z.strictObject({
   hp: PositiveInt,
@@ -33,13 +42,31 @@ export const CombatStatsSchema = z.strictObject({
   atk_speed: Positive,
   /** Metres per second. */
   move_speed: Positive,
+  /** Reach of the auto-attack in metres (centre to centre; M3). */
+  attack_range: Positive,
+});
+
+/**
+ * Procedural low-poly creature models the client can build (M3). The client maps each id to a
+ * primitive-based mesh; content picks one plus a tint and a scale.
+ */
+export const MOB_MODELS = ['wolf', 'boar', 'spider', 'beetle'] as const;
+export const MobModelSchema = z.enum(MOB_MODELS);
+export type MobModel = z.output<typeof MobModelSchema>;
+
+/** Placeholder visuals of a mob until real models exist (M3). */
+export const MobAppearanceSchema = z.strictObject({
+  model: MobModelSchema,
+  color: HexColor,
+  /** Uniform scale of the model (1 = the model's natural size). */
+  scale: Positive.max(5).default(1),
 });
 
 export const MobSchema = z.strictObject({
   id: MobId,
   name_key: I18nKey,
   level: PositiveInt,
-  model: z.string().min(1),
+  appearance: MobAppearanceSchema,
   stats: CombatStatsSchema,
   ai: z
     .strictObject({
@@ -56,9 +83,12 @@ export const MobSchema = z.strictObject({
         });
       }
     }),
+  /** Rewards for the killer, stored for M4 (not applied in M3). */
   xp: NonNegativeInt,
   sp: NonNegativeInt,
+  /** Loot comes in M5; the reference is validated already. */
   drop_table: DropTableId.optional(),
+  /** Seconds from the death of a mob until its replacement spawns (M3, module `spawn`). */
   respawn_s: Positive,
 });
 
@@ -175,18 +205,34 @@ export const DropTableSchema = z.strictObject({
   groups: z.array(z.strictObject({ chance: Probability, items: z.array(DropEntrySchema).min(1) })),
 });
 
+/**
+ * One mob spawn of a zone (M3). `area` names a `mob_area` rectangle of the zone's map (content-build
+ * checks it exists); the circle form (`center` + `radius`) is for zones without a map (tests).
+ * `count` mobs live in the spawn at once; each respawns `respawn_s` after its death.
+ */
+export const ZoneSpawnSchema = z.union([
+  z.strictObject({ mob: MobId, count: PositiveInt, area: z.string().min(1) }),
+  z.strictObject({ mob: MobId, count: PositiveInt, center: Vec2, radius: NonNegative }),
+]);
+export type ZoneSpawn = z.output<typeof ZoneSpawnSchema>;
+
 export const ZoneSchema = z
   .strictObject({
     id: ZoneId,
     name_key: I18nKey,
-    /** Tiled map file under content/maps (optional until M2). */
-    map: z.string().min(1).optional(),
+    /**
+     * Compiled Tiled map (`map.<name>` = content/maps/<name>.tmj, ADR 0007). Without a map the
+     * whole zone rectangle is walkable (test zones).
+     */
+    map: MapId.optional(),
     /** Zone extent in metres; coordinates run from (0, 0) to (width, depth). */
-    size: z.strictObject({ width: Positive, depth: Positive }),
+    size: z.strictObject({
+      width: Positive.max(MAX_ZONE_EXTENT_M),
+      depth: Positive.max(MAX_ZONE_EXTENT_M),
+    }),
     spawn_point: Vec2,
-    spawns: z.array(
-      z.strictObject({ mob: MobId, count: PositiveInt, center: Vec2, radius: NonNegative }),
-    ),
+    /** Mob spawns (M3, module `spawn`): a named map area or a circle (zones without a map). */
+    spawns: z.array(ZoneSpawnSchema),
     npcs: z
       .array(z.strictObject({ name_key: I18nKey, position: Vec2, shop: ShopId.optional() }))
       .default([]),
@@ -203,7 +249,9 @@ export const ZoneSchema = z
       }
     };
     inside(zone.spawn_point, ['spawn_point']);
-    zone.spawns.forEach((spawn, i) => inside(spawn.center, ['spawns', i, 'center']));
+    zone.spawns.forEach((spawn, i) => {
+      if ('center' in spawn) inside(spawn.center, ['spawns', i, 'center']);
+    });
     zone.npcs.forEach((npc, i) => inside(npc.position, ['npcs', i, 'position']));
   });
 
@@ -216,14 +264,44 @@ export const BaseAttributesSchema = z.strictObject({
   will: PositiveInt,
 });
 
+/** Per-level growth of the base combat numbers of a class (M4). */
+export const ClassGrowthSchema = z.strictObject({
+  patk: NonNegative,
+  pdef: NonNegative,
+  matk: NonNegative,
+  mdef: NonNegative,
+});
+
 export const ClassSchema = z.strictObject({
   id: ClassId,
   name_key: I18nKey,
+  /** One-sentence description shown on the character creation screen. */
+  description_key: I18nKey,
+  /** Placeholder visuals until real models exist: tint of the low-poly figure. */
+  appearance: z.strictObject({ color: HexColor }),
   attributes: BaseAttributesSchema,
   base_hp: PositiveInt,
   base_mp: NonNegativeInt,
   hp_per_level: NonNegative,
   mp_per_level: NonNegative,
+  /**
+   * Base combat numbers of a level-1 character with neutral attributes (M3/M4). The final numbers
+   * come from `derivePlayerStats` in @ronnage/shared (attributes, level, `growth`, balance
+   * `stats`); the sim reads them only through the `vitals.combat_stats` component.
+   */
+  combat: z.strictObject({
+    patk: NonNegative,
+    pdef: NonNegative,
+    /** Magic attack / defence (M4: shown in the stats panel; used by skills later). */
+    matk: NonNegative,
+    mdef: NonNegative,
+    /** Attacks per second. */
+    atk_speed: Positive,
+    /** Auto-attack reach in metres. */
+    attack_range: Positive,
+  }),
+  /** Added to the `combat` base numbers for every level above 1 (M4, before attribute factors). */
+  growth: ClassGrowthSchema,
   starting_zone: ZoneId,
   starting_items: z.array(ItemId).default([]),
 });
@@ -237,6 +315,187 @@ export const ShopSchema = z.strictObject({
   sell_ratio: Probability,
 });
 
+export const CharacterRulesSchema = z
+  .strictObject({
+    /** Characters per account (MVP: 1). */
+    max_per_account: PositiveInt,
+    /** Name length in letters (Unicode code points after NFC). */
+    name: z.strictObject({ min_length: PositiveInt, max_length: PositiveInt }),
+    /**
+     * Forbidden names, compared case-insensitively and without diacritics (`spravce` also blocks
+     * "Správce"). Write them lower-case without diacritics.
+     */
+    reserved_names: z.array(z.string().regex(/^[a-z]+$/, 'lower-case a-z only')).default([]),
+  })
+  .superRefine((rules, ctx) => {
+    if (rules.name.max_length < rules.name.min_length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['name', 'max_length'],
+        message: 'name.max_length must be >= name.min_length',
+      });
+    }
+  });
+
+/** Movement rules (M2, module `movement`). See content/balance.yaml for the meaning of each value. */
+export const MovementRulesSchema = z.strictObject({
+  /** Walking speed of player characters in m/s (mobs get their own speed in M3). */
+  player_speed_mps: Positive,
+  /** Straight-line limit from the current position to a `move_to` target (m). */
+  max_target_distance_m: Positive,
+  /** Limit of the smoothed path length (m); longer detours are rejected as `too_far`. */
+  max_path_length_m: Positive,
+  /** A blocked target snaps to the nearest walkable cell within this radius (m); 0 = no snapping. */
+  snap_radius_m: NonNegative,
+  /**
+   * Hard cap of A* node expansions for one search (safety net). content:check requires it to cover
+   * the whole area a `max_path_length_m` search can touch (`pathSearchAreaCells`), so reaching it
+   * means the path is too long (`too_far`). It is also each actor's full search credit.
+   */
+  max_search_nodes: PositiveInt,
+  /** Per-actor search credit refill in A* nodes per second (capacity = `max_search_nodes`). */
+  search_credit_per_s: Positive,
+  /**
+   * Zone backstop: A* node expansions per tick over all searches. Once used up, every further
+   * search that tick may expand at most `search_nodes_when_busy` nodes (then `busy`).
+   */
+  search_budget_per_tick: PositiveInt,
+  /** Expansions every search may still use when the zone's tick budget is used up. */
+  search_nodes_when_busy: PositiveInt,
+  /** Most waypoints a smoothed path may have (<= protocol `maxPathPoints`, checked by content-build). */
+  max_waypoints: z.number().int().min(2),
+});
+
+/** Combat constants (M3, module `combat`, formulas in @ronnage/shared `resolveAttack`). */
+export const CombatRulesSchema = z.strictObject({
+  /** Extra reach allowed on top of the attack range when validating a swing (m). */
+  range_tolerance_m: NonNegative,
+  /** Chance that a swing misses (0..1). */
+  miss_chance: Probability,
+  /** Chance that a hit is critical (0..1). */
+  crit_chance: Probability,
+  /** Damage multiplier of a critical hit. */
+  crit_multiplier: z.number().min(1),
+  /** Damage varies uniformly by +-this fraction (0.15 = +-15 %). */
+  damage_variance: z.number().min(0).max(0.9),
+  /** Defence softening: damage = patk * K / (K + pdef). */
+  defense_constant: Positive,
+  /** Every hit deals at least this much (after rounding). */
+  min_damage: PositiveInt,
+  /** An approach stops this far inside the attack range (m). */
+  approach_margin_m: NonNegative,
+  /** `target` / `attack` refuse entities farther than this; an attack is lost beyond it (m). */
+  max_target_distance_m: Positive,
+  /** Chasing a moving target re-plans the path at most this often (ms) ... */
+  repath_interval_ms: PositiveInt,
+  /** ... and only once the target moved this far from the last goal (m). */
+  repath_min_shift_m: NonNegative,
+  /** Longest approach path (m); farther targets are lost. */
+  max_chase_path_m: Positive,
+  /**
+   * A player who leaves in combat (own hit dealt/taken within `regen.out_of_combat_s`, or the
+   * target of an auto-attack) stays in the world until out of combat or dead, at most this long
+   * (s; server, ADR 0009 §combat logout).
+   */
+  logout_linger_max_s: NonNegative,
+});
+
+/** HP/MP regeneration out of combat (M3, module `vitals`). */
+export const RegenRulesSchema = z.strictObject({
+  /** No hit dealt or received for this long = out of combat (s). */
+  out_of_combat_s: NonNegative,
+  /** Share of max HP / MP regained per second out of combat. */
+  player_hp_pct_per_s: z.number().min(0).max(1),
+  player_mp_pct_per_s: z.number().min(0).max(1),
+  mob_hp_pct_per_s: z.number().min(0).max(1),
+});
+
+/** Mob spawning (M3, module `spawn`). */
+export const SpawnRulesSchema = z.strictObject({
+  /** A dead mob's corpse stays visible this long before its entity is removed (s). */
+  corpse_s: NonNegative,
+  /** Random points tried to find a walkable spawn spot before falling back to the nearest one. */
+  spawn_attempts: PositiveInt,
+});
+
+/** Mob behaviour (M3, module `ai`). */
+export const AiRulesSchema = z.strictObject({
+  /** Each mob decides (aggro scan, leash, wander) at most this often (ms). */
+  think_interval_ms: PositiveInt,
+  /** Idle mobs wander within this distance of their home point (m). */
+  wander_radius_m: NonNegative,
+  /** Pause between two wander walks (s). */
+  wander_pause_s: z
+    .strictObject({ min: NonNegative, max: NonNegative })
+    .refine((range) => range.min <= range.max, { error: 'min must be <= max', path: ['max'] }),
+  /** Wandering speed as a share of the mob's move_speed. */
+  wander_speed_factor: z.number().positive().max(1),
+});
+
+/** Area of interest (M2, module `aoi`): what each player receives from the server. */
+export const AoiRulesSchema = z
+  .strictObject({
+    /** Edge of one square AOI cell in metres. */
+    cell_size_m: Positive,
+    /** Observers see cells within this Chebyshev radius (1 = own cell + 8 neighbours). */
+    radius_cells: PositiveInt,
+    /** An entity changes cell only after crossing the border by this much (m), against flicker. */
+    hysteresis_m: NonNegative,
+  })
+  .superRefine((aoi, ctx) => {
+    if (aoi.hysteresis_m >= aoi.cell_size_m / 2) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['hysteresis_m'],
+        message: 'hysteresis_m must be < cell_size_m / 2',
+      });
+    }
+  });
+
+/**
+ * Levels and experience (M4, module `progression`). `xp_to_next[L - 1]` = XP needed to advance
+ * from level L to L + 1 (L = 1..max_level - 1), generated with `xpToNext(L, xp_curve)` and stored
+ * as data; content-build checks the length (`xp_curve.max_level - 1`) and that it increases.
+ */
+export const ProgressionRulesSchema = z.strictObject({
+  xp_to_next: z.array(PositiveInt).min(1),
+  /**
+   * XP/SP from a mob that is much lower than the killer: factor 1 while `player - mob <=
+   * free_levels`, then `1 - penalty_per_level * (diff - free_levels)`, never below `min_factor`.
+   * Higher mobs give no bonus.
+   */
+  level_diff_xp: z.strictObject({
+    free_levels: NonNegativeInt,
+    penalty_per_level: z.number().min(0).max(1),
+    min_factor: z.number().min(0).max(1),
+  }),
+  /** Share of the current level's `xp_to_next` lost on death (never below 0 XP, no level loss). */
+  death_xp_penalty_pct: z.number().min(0).max(1),
+});
+
+/**
+ * Derived player stats (M4, `derivePlayerStats` in @ronnage/shared). Each attribute point above
+ * (or below) `attribute_base` changes the stat by the given share: factor = 1 + (attr - base) * k.
+ */
+export const StatRulesSchema = z.strictObject({
+  attribute_base: PositiveInt,
+  /** CON -> max HP, WILL -> max MP. */
+  hp_per_con: NonNegative,
+  mp_per_will: NonNegative,
+  /** STR -> patk, CON -> pdef, INT -> matk, WILL -> mdef. */
+  patk_per_str: NonNegative,
+  pdef_per_con: NonNegative,
+  matk_per_int: NonNegative,
+  mdef_per_will: NonNegative,
+  /** DEX -> attack speed. */
+  atk_speed_per_dex: NonNegative,
+  /** Floor of the derived attack speed (attacks/s), keeps 1 / atkSpeed finite. */
+  min_atk_speed: Positive,
+  /** crit chance = clamp(combat.crit_chance + (dex - base) * crit_per_dex, 0, crit_max). */
+  crit_per_dex: NonNegative,
+  crit_max: z.number().min(0).max(1),
+});
+
 /** content/balance.yaml: tunable constants used by @ronnage/shared formulas and the sim. */
 export const BalanceSchema = z.strictObject({
   /** xp_to_next(L) = round(base * L^exponent), levels 1..max_level. */
@@ -248,6 +507,24 @@ export const BalanceSchema = z.strictObject({
   inventory: z.strictObject({ slots: PositiveInt }),
   /** The single in-game currency (MVP): dropped by mobs, used by shops. */
   currency: z.strictObject({ id: CurrencyId, name_key: I18nKey }),
+  /** Character creation rules (M1). Name validation: `validateCharacterName` in @ronnage/shared. */
+  character: CharacterRulesSchema,
+  /** Movement and pathfinding limits (M2). */
+  movement: MovementRulesSchema,
+  /** Area of interest grid (M2). */
+  aoi: AoiRulesSchema,
+  /** Combat constants (M3). */
+  combat: CombatRulesSchema,
+  /** Out-of-combat regeneration (M3). */
+  regen: RegenRulesSchema,
+  /** Mob spawning (M3). */
+  spawn: SpawnRulesSchema,
+  /** Mob AI (M3). */
+  ai: AiRulesSchema,
+  /** XP table, level-difference modifier, death penalty (M4). */
+  progression: ProgressionRulesSchema,
+  /** Attribute factors of derived player stats (M4). */
+  stats: StatRulesSchema,
 });
 
 /**
@@ -272,4 +549,15 @@ export type CharacterClass = z.output<typeof ClassSchema>;
 export type Shop = z.output<typeof ShopSchema>;
 export type Balance = z.output<typeof BalanceSchema>;
 export type XpCurve = Balance['xp_curve'];
+export type CharacterRules = z.output<typeof CharacterRulesSchema>;
+export type MovementRules = z.output<typeof MovementRulesSchema>;
+export type AoiRules = z.output<typeof AoiRulesSchema>;
+export type CombatRules = z.output<typeof CombatRulesSchema>;
+export type RegenRules = z.output<typeof RegenRulesSchema>;
+export type SpawnRules = z.output<typeof SpawnRulesSchema>;
+export type AiRules = z.output<typeof AiRulesSchema>;
+export type ProgressionRules = z.output<typeof ProgressionRulesSchema>;
+export type StatRules = z.output<typeof StatRulesSchema>;
+export type ClassGrowth = z.output<typeof ClassGrowthSchema>;
+export type MobAppearance = z.output<typeof MobAppearanceSchema>;
 export type I18nCatalog = z.output<typeof I18nCatalogSchema>;

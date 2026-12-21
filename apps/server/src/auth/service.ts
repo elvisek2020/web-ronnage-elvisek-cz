@@ -1,0 +1,173 @@
+/**
+ * Account and session logic behind the auth endpoints (docs/milestones/M1.md §3.2–3.5, ADR 0005).
+ * HTTP concerns (rate limits, cookies, CSRF, status codes) live in http/auth-routes.ts; this
+ * service only talks to the repositories, the password hasher and the token service.
+ */
+import { randomUUID } from 'node:crypto';
+import type { AccountView } from '@ronnage/protocol';
+import type { Logger } from '../logger';
+import type { PasswordHasher } from './password';
+import { generateRefreshToken, hashRefreshToken, REFRESH_TOKEN_MAX_LENGTH } from './refresh';
+import type {
+  AccessTokenService,
+  AccountRecord,
+  AccountRepository,
+  SessionRepository,
+} from './types';
+
+export interface AuthServiceDeps {
+  readonly accounts: AccountRepository;
+  readonly sessions: SessionRepository;
+  readonly tokens: AccessTokenService;
+  readonly passwords: PasswordHasher;
+  /** Lifetime of a refresh token (cookie + session row); each rotation starts a new period. */
+  readonly refreshTokenTtlS: number;
+  /** A token rotated at most this long ago answers `refresh_conflict` instead of reuse. */
+  readonly refreshReuseGraceS: number;
+  /** Wall clock in epoch ms. */
+  readonly now: () => number;
+  readonly logger: Logger;
+}
+
+/** What login and refresh hand out; `refreshToken` goes only into the httpOnly cookie. */
+export interface IssuedSession {
+  readonly accessToken: string;
+  readonly expiresInS: number;
+  readonly account: AccountView;
+  readonly refreshToken: string;
+}
+
+export type RegisterResult =
+  { ok: true; account: AccountView } | { ok: false; error: 'email_taken' };
+
+export type LoginResult =
+  | { ok: true; session: IssuedSession }
+  | { ok: false; error: 'invalid_credentials' | 'account_banned' };
+
+/**
+ * `outcome` is the metric label (`authRefreshes{result}`): `expired` (missing/unknown/expired/
+ * revoked token, deleted or banned account), `reuse` (rotated token replayed after the grace
+ * window: the family is revoked), `conflict` (concurrent rotation, nothing revoked).
+ */
+export type RefreshResult =
+  | { ok: true; session: IssuedSession }
+  | {
+      ok: false;
+      error: 'session_expired' | 'account_banned' | 'refresh_conflict';
+      outcome: 'expired' | 'reuse' | 'conflict';
+    };
+
+export interface AuthService {
+  /** `email` must already be normalised and policy-checked (`checkCredentials(…, 'register')`). */
+  register(email: string, password: string): Promise<RegisterResult>;
+  /** Unknown e-mail and wrong password are indistinguishable (result and timing). */
+  login(email: string, password: string): Promise<LoginResult>;
+  refresh(refreshToken: string | undefined): Promise<RefreshResult>;
+  /** Revokes the token's family if the token maps to a session; idempotent. */
+  logout(refreshToken: string | undefined): Promise<void>;
+}
+
+function accountView(account: AccountRecord): AccountView {
+  return { id: account.id, email: account.email };
+}
+
+function isPlausibleToken(token: string | undefined): token is string {
+  return typeof token === 'string' && token.length > 0 && token.length <= REFRESH_TOKEN_MAX_LENGTH;
+}
+
+export function createAuthService(deps: AuthServiceDeps): AuthService {
+  const { accounts, sessions, tokens, passwords, logger } = deps;
+  const ttlMs = deps.refreshTokenTtlS * 1000;
+  const graceMs = deps.refreshReuseGraceS * 1000;
+
+  const isBanned = (account: AccountRecord, nowMs: number) =>
+    account.bannedUntil !== null && account.bannedUntil.getTime() > nowMs;
+
+  async function issue(account: AccountRecord, refreshToken: string): Promise<IssuedSession> {
+    const { token, expiresInS } = await tokens.issue(account.id);
+    return { accessToken: token, expiresInS, account: accountView(account), refreshToken };
+  }
+
+  return {
+    async register(email, password) {
+      const passwordHash = await passwords.hash(password);
+      const created = await accounts.create({ email, passwordHash });
+      if (!created.ok) return { ok: false, error: 'email_taken' };
+      logger.info({ accountId: created.account.id }, 'account registered');
+      return { ok: true, account: accountView(created.account) };
+    },
+
+    async login(email, password) {
+      const account = await accounts.findByEmail(email);
+      if (!account) {
+        await passwords.verifyDummy(password);
+        return { ok: false, error: 'invalid_credentials' };
+      }
+      if (!(await passwords.verify(account.passwordHash, password))) {
+        return { ok: false, error: 'invalid_credentials' };
+      }
+      const nowMs = deps.now();
+      if (isBanned(account, nowMs)) return { ok: false, error: 'account_banned' };
+
+      await sessions.deleteExpired(account.id, new Date(nowMs));
+      const refreshToken = generateRefreshToken();
+      await sessions.insert({
+        tokenHash: hashRefreshToken(refreshToken),
+        accountId: account.id,
+        familyId: randomUUID(),
+        expiresAt: new Date(nowMs + ttlMs),
+      });
+      logger.info({ accountId: account.id }, 'login');
+      return { ok: true, session: await issue(account, refreshToken) };
+    },
+
+    async refresh(refreshToken) {
+      const expired = { ok: false, error: 'session_expired', outcome: 'expired' } as const;
+      const conflict = { ok: false, error: 'refresh_conflict', outcome: 'conflict' } as const;
+      if (!isPlausibleToken(refreshToken)) return expired;
+
+      const nowMs = deps.now();
+      const now = new Date(nowMs);
+      const tokenHash = hashRefreshToken(refreshToken);
+      const row = await sessions.findByHash(tokenHash);
+      if (!row || row.revokedAt !== null || row.expiresAt.getTime() <= nowMs) return expired;
+
+      if (row.rotatedAt !== null) {
+        if (nowMs - row.rotatedAt.getTime() <= graceMs) return conflict;
+        await sessions.revokeFamily(row.familyId, now);
+        logger.warn(
+          { accountId: row.accountId, familyId: row.familyId },
+          'refresh token reuse detected, session family revoked',
+        );
+        return { ok: false, error: 'session_expired', outcome: 'reuse' };
+      }
+
+      const account = await accounts.findById(row.accountId);
+      if (!account) {
+        await sessions.revokeFamily(row.familyId, now);
+        return expired;
+      }
+      if (isBanned(account, nowMs)) {
+        await sessions.revokeFamily(row.familyId, now);
+        return { ok: false, error: 'account_banned', outcome: 'expired' };
+      }
+
+      const successor = generateRefreshToken();
+      const rotated = await sessions.rotate(
+        tokenHash,
+        { tokenHash: hashRefreshToken(successor), expiresAt: new Date(nowMs + ttlMs) },
+        now,
+      );
+      if (!rotated) return conflict;
+      return { ok: true, session: await issue(account, successor) };
+    },
+
+    async logout(refreshToken) {
+      if (!isPlausibleToken(refreshToken)) return;
+      const row = await sessions.findByHash(hashRefreshToken(refreshToken));
+      if (!row) return;
+      await sessions.revokeFamily(row.familyId, new Date(deps.now()));
+      logger.info({ accountId: row.accountId }, 'logout');
+    },
+  };
+}

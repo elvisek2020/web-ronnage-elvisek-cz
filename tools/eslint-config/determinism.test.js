@@ -15,10 +15,19 @@ describe('sim determinism lint rules', () => {
     'packages/sim/src/core/world.ts',
     'packages/sim/src/modules/_template/systems.ts',
     'tools/sim-runner/src/index.ts',
+    'tools/sim-runner/src/scenario.ts',
+    'tools/sim-runner/src/invariants.ts',
   ])('are enabled for %s', async (file) => {
     const config = await new ESLint({ cwd: rootDir }).calculateConfigForFile(file);
     expect(config.rules['no-restricted-globals']?.[0]).toBe(2);
     expect(config.rules['no-restricted-properties']?.[0]).toBe(2);
+  });
+
+  it('are not enabled for the sim-runner CLI', async () => {
+    const config = await new ESLint({ cwd: rootDir }).calculateConfigForFile(
+      'tools/sim-runner/src/cli.ts',
+    );
+    expect(config.rules['no-restricted-globals']).toBeUndefined();
   });
 
   it('are not enabled for the server', async () => {

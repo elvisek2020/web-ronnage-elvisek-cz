@@ -1,0 +1,157 @@
+import { API_ROUTES, CSRF_HEADER, CSRF_HEADER_VALUE, httpErrorBody } from '@ronnage/protocol';
+import { describe, expect, it, vi } from 'vitest';
+import { SERVER_UNAVAILABLE_KEY } from '../net/errors';
+import {
+  ApiClient,
+  ApiError,
+  INVALID_RESPONSE_CODE,
+  NETWORK_ERROR_CODE,
+  type FetchLike,
+} from './api-client';
+
+const ACCOUNT = { id: '0b8f7a7e-4c55-4d7c-9a51-2f3e4d5c6b7a', email: 'hrac@example.test' };
+const SESSION = { accessToken: 'jwt-1', expiresInS: 900, account: ACCOUNT };
+
+function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...headers },
+  });
+}
+
+function client(...responses: Array<Response | Error>) {
+  const fetch = vi.fn<FetchLike>(() => {
+    const next = responses.shift();
+    if (!next) throw new Error('no more responses');
+    return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+  });
+  return { api: new ApiClient({ fetch }), fetch };
+}
+
+function headersOf(fetch: ReturnType<typeof client>['fetch'], call = 0): Record<string, string> {
+  return fetch.mock.calls[call]?.[1].headers as Record<string, string>;
+}
+
+async function rejection(promise: Promise<unknown>): Promise<ApiError> {
+  const error: unknown = await promise.then(
+    () => {
+      throw new Error('expected a rejection');
+    },
+    (failure: unknown) => failure,
+  );
+  expect(error).toBeInstanceOf(ApiError);
+  return error as ApiError;
+}
+
+describe('ApiClient requests', () => {
+  it('posts credentials as same-origin JSON without auth headers', async () => {
+    const { api, fetch } = client(json(200, SESSION));
+    await expect(api.login({ email: ACCOUNT.email, password: 'tajne-heslo-1' })).resolves.toEqual(
+      SESSION,
+    );
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(API_ROUTES.login);
+    expect(init).toMatchObject({ method: 'POST', credentials: 'same-origin', cache: 'no-store' });
+    expect(JSON.parse(init?.body as string)).toEqual({
+      email: ACCOUNT.email,
+      password: 'tajne-heslo-1',
+    });
+    expect(headersOf(fetch)['Content-Type']).toBe('application/json');
+    expect(headersOf(fetch)).not.toHaveProperty(CSRF_HEADER);
+    expect(headersOf(fetch)).not.toHaveProperty('Authorization');
+  });
+
+  it('sends the anti-CSRF header on refresh and logout', async () => {
+    const { api, fetch } = client(json(200, SESSION), new Response(null, { status: 204 }));
+    await api.refresh();
+    await expect(api.logout()).resolves.toBeUndefined();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([API_ROUTES.refresh, API_ROUTES.logout]);
+    expect(headersOf(fetch, 0)[CSRF_HEADER]).toBe(CSRF_HEADER_VALUE);
+    expect(headersOf(fetch, 1)[CSRF_HEADER]).toBe(CSRF_HEADER_VALUE);
+  });
+
+  it('sends the bearer token on character endpoints', async () => {
+    const character = {
+      id: '5d0e9a8b-1c2d-4e3f-8a9b-0c1d2e3f4a5b',
+      name: 'Bořek',
+      classId: 'class.warden',
+      level: 1,
+      zoneId: 'zone.greenhollow',
+    };
+    const { api, fetch } = client(
+      json(200, { characters: [character], maxCharacters: 1 }),
+      json(201, { character }),
+    );
+    await expect(api.listCharacters('jwt-1')).resolves.toEqual({
+      characters: [character],
+      maxCharacters: 1,
+    });
+    await api.createCharacter('jwt-1', { name: 'Bořek', classId: 'class.warden' });
+    expect(headersOf(fetch, 0).Authorization).toBe('Bearer jwt-1');
+    expect(headersOf(fetch, 1).Authorization).toBe('Bearer jwt-1');
+    expect(fetch.mock.calls[1]?.[1].method).toBe('POST');
+  });
+
+  it('tolerates unknown fields in responses', async () => {
+    const { api } = client(json(200, { ...SESSION, future: true }));
+    await expect(api.refresh()).resolves.toMatchObject({ accessToken: 'jwt-1' });
+  });
+});
+
+describe('ApiClient errors', () => {
+  it('maps an API error body to ApiError with i18n key and params', async () => {
+    const { api } = client(
+      json(400, httpErrorBody('password_too_short', { min: 10 })),
+      json(401, httpErrorBody('invalid_credentials')),
+    );
+    const short = await rejection(api.register({ email: ACCOUNT.email, password: 'x' }));
+    expect(short).toMatchObject({
+      status: 400,
+      code: 'password_too_short',
+      i18nKey: 'error.password_too_short',
+      params: { min: 10 },
+    });
+    const wrong = await rejection(api.login({ email: ACCOUNT.email, password: 'spatne-heslo' }));
+    expect(wrong).toMatchObject({ status: 401, code: 'invalid_credentials' });
+  });
+
+  it('keeps the rate-limit params', async () => {
+    const { api } = client(
+      json(429, httpErrorBody('rate_limited', { retryAfterS: 30 }), { 'Retry-After': '30' }),
+    );
+    const error = await rejection(api.login({ email: ACCOUNT.email, password: 'x' }));
+    expect(error).toMatchObject({
+      status: 429,
+      i18nKey: 'error.too_many_attempts',
+      params: { retryAfterS: 30 },
+    });
+  });
+
+  it('maps a network failure to server unavailable', async () => {
+    const { api } = client(new TypeError('Failed to fetch'));
+    const error = await rejection(api.meta());
+    expect(error).toMatchObject({
+      status: 0,
+      code: NETWORK_ERROR_CODE,
+      i18nKey: SERVER_UNAVAILABLE_KEY,
+    });
+  });
+
+  it('maps a proxy error page (502/503/504) to server unavailable', async () => {
+    const { api } = client(new Response('<html>Bad Gateway</html>', { status: 502 }));
+    const error = await rejection(api.meta());
+    expect(error).toMatchObject({ status: 502, i18nKey: SERVER_UNAVAILABLE_KEY });
+  });
+
+  it('maps other non-API failures and malformed success bodies to a server error', async () => {
+    const { api } = client(
+      new Response('oops', { status: 500 }),
+      json(200, { accessToken: '' }),
+      new Response('not json', { status: 200 }),
+    );
+    for (let i = 0; i < 3; i++) {
+      const error = await rejection(api.refresh());
+      expect(error).toMatchObject({ code: INVALID_RESPONSE_CODE, i18nKey: 'error.server_error' });
+    }
+  });
+});

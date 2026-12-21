@@ -1,0 +1,22 @@
+id: mob.grey_wolf
+name_key: mob.grey_wolf.name
+level: 2
+appearance: { model: wolf, color: '#8a8d93', scale: 1 }
+# The weakest aggressive mob of the forest hollow (M3 acceptance: "kill a wolf").
+stats:
+  {
+    hp: 70,
+    mp: 0,
+    patk: 9,
+    pdef: 8,
+    matk: 0,
+    mdef: 6,
+    atk_speed: 1.2,
+    move_speed: 5.5,
+    attack_range: 1.6,
+  }
+ai: { type: aggressive, aggro_range: 7, leash_range: 24 }
+xp: 40
+sp: 3
+drop_table: drop.grey_wolf
+respawn_s: 15

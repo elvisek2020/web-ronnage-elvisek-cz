@@ -1,3 +1,4 @@
+import type { ZoneScene } from '@ronnage/content-schema';
 import {
   AmbientLight,
   BoxGeometry,
@@ -12,16 +13,53 @@ import {
   HemisphereLight,
   Mesh,
   MeshLambertMaterial,
+  PlaneGeometry,
   Scene,
   type BufferGeometry,
   type Material,
 } from 'three';
+import { buildProps, type Props } from './props';
+import { buildTerrain, type Terrain } from './terrain';
 
 const SKY = 0x9cc3d9;
-const GROUND_RADIUS = 120;
+/** Meadow beyond the zone edge so the horizon never shows the void (fog hides the rim). */
+const OUTER_GROUND_RADIUS = 160;
+const PREVIEW_GROUND_SIZE = 240;
+/** Offset of the sun from the point it lights (shadow camera follows the camera target). */
+const SUN_OFFSET = { x: 20, y: 35, z: 12 } as const;
+/** Half extent of the sun's shadow frustum around the focus (m). */
+const SHADOW_EXTENT = 45;
+/** The outer meadow sinks below the stream bed once a zone map is drawn on top of it. */
+const OUTER_GROUND_Y_PLACEHOLDER = -0.05;
+const OUTER_GROUND_Y_UNDER_MAP = -0.7;
+
+/** Zone extent and spawn point (the subset of `ZoneInfo` the scene needs). */
+export interface ZoneLayout {
+  width: number;
+  depth: number;
+  spawnX: number;
+  spawnZ: number;
+}
+
+export interface WorldScene {
+  readonly scene: Scene;
+  /** Places the decorative scenery at the spawn point and sizes the ground to the zone. */
+  placeZone(zone: ZoneLayout): void;
+  /**
+   * Draws the zone map (terrain and props) instead of the placeholder ground and scenery; null
+   * goes back to the placeholder (zones without a map).
+   */
+  setZoneScene(scene: ZoneScene | null): void;
+  /** Ground height at a world point (cosmetic terrain height; 0 on the placeholder). */
+  heightAt(x: number, z: number): number;
+  /** Keeps the sun's shadow frustum around the point the camera looks at. */
+  focus(x: number, z: number): void;
+}
 
 const materials = {
   ground: new MeshLambertMaterial({ color: 0x6f8f4e, flatShading: true }),
+  /** Outside the playable area: a darker, wilder meadow marks the zone edge. */
+  wild: new MeshLambertMaterial({ color: 0x5a7740, flatShading: true }),
   path: new MeshLambertMaterial({ color: 0xa08a63, flatShading: true }),
   bark: new MeshLambertMaterial({ color: 0x6b4a2f, flatShading: true }),
   leaves: new MeshLambertMaterial({ color: 0x3f6b35, flatShading: true }),
@@ -98,39 +136,103 @@ const CRATES: ReadonlyArray<readonly [x: number, y: number, z: number]> = [
   [5.5, 1.35, 3.05],
 ];
 
-/** Low-poly placeholder zone: meadow, path, trees, rocks, a stone circle and a few crates. */
-export function createWorldScene(): Scene {
+/**
+ * Low-poly placeholder zone: meadow, path, trees, rocks, a stone circle and a few crates around
+ * the spawn point. Decoration only (no gameplay meaning); before `placeZone` it sits at the origin.
+ */
+export function createWorldScene(): WorldScene {
   const scene = new Scene();
   scene.background = new Color(SKY);
-  scene.fog = new Fog(SKY, 45, 110);
+  scene.fog = new Fog(SKY, 55, 150);
 
   scene.add(new HemisphereLight(0xdfefff, 0x4a5a33, 1.2));
   scene.add(new AmbientLight(0xffffff, 0.25));
   const sun = new DirectionalLight(0xfff1d6, 2.2);
   sun.position.set(20, 35, 12);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, far: 100 });
-  scene.add(sun);
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, {
+    left: -SHADOW_EXTENT,
+    right: SHADOW_EXTENT,
+    top: SHADOW_EXTENT,
+    bottom: -SHADOW_EXTENT,
+    far: 120,
+  });
+  scene.add(sun, sun.target);
 
-  const ground = new Mesh(new CircleGeometry(GROUND_RADIUS, 48), materials.ground);
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  // The outer meadow follows the focus; the zone ground covers exactly the playable area.
+  const outerGround = new Mesh(new CircleGeometry(OUTER_GROUND_RADIUS, 48), materials.wild);
+  outerGround.rotation.x = -Math.PI / 2;
+  outerGround.position.y = OUTER_GROUND_Y_PLACEHOLDER;
+  outerGround.receiveShadow = true;
+  scene.add(outerGround);
 
+  const zoneGround = new Mesh(new PlaneGeometry(1, 1), materials.ground);
+  zoneGround.rotation.x = -Math.PI / 2;
+  zoneGround.receiveShadow = true;
+  // Until a zone is known (login screens) a generous meadow around the origin.
+  zoneGround.scale.set(PREVIEW_GROUND_SIZE, PREVIEW_GROUND_SIZE, 1);
+  scene.add(zoneGround);
+
+  const scenery = new Group();
   const path = new Mesh(new BoxGeometry(2.4, 0.04, 60), materials.path);
   path.position.set(0, 0.02, 15);
   path.receiveShadow = true;
-  scene.add(path);
-
-  scene.add(stoneCircle(4, 8));
-  for (const [x, z, scale] of TREES) scene.add(tree(x, z, scale));
+  scenery.add(path);
+  scenery.add(stoneCircle(4, 8));
+  for (const [x, z, scale] of TREES) scenery.add(tree(x, z, scale));
   for (const [x, z, size] of ROCKS) {
-    scene.add(mesh(new DodecahedronGeometry(size, 0), materials.rock, x, size * 0.6, z));
+    scenery.add(mesh(new DodecahedronGeometry(size, 0), materials.rock, x, size * 0.6, z));
   }
   for (const [x, y, z] of CRATES) {
-    scene.add(mesh(new BoxGeometry(0.9, 0.9, 0.9), materials.crate, x, y, z));
+    scenery.add(mesh(new BoxGeometry(0.9, 0.9, 0.9), materials.crate, x, y, z));
   }
+  scene.add(scenery);
 
-  return scene;
+  const focus = (x: number, z: number) => {
+    sun.target.position.set(x, 0, z);
+    sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
+    outerGround.position.x = x;
+    outerGround.position.z = z;
+  };
+  focus(0, 0);
+
+  let zoneHasArea = true;
+  let map: { id: string; terrain: Terrain; props: Props } | null = null;
+  const showPlaceholder = (show: boolean) => {
+    scenery.visible = show;
+    zoneGround.visible = show && zoneHasArea;
+    outerGround.position.y = show ? OUTER_GROUND_Y_PLACEHOLDER : OUTER_GROUND_Y_UNDER_MAP;
+  };
+
+  return {
+    scene,
+    placeZone(zone) {
+      scenery.position.set(zone.spawnX, 0, zone.spawnZ);
+      zoneGround.scale.set(zone.width, zone.depth, 1);
+      zoneGround.position.set(zone.width / 2, 0, zone.depth / 2);
+      zoneHasArea = zone.width > 0 && zone.depth > 0;
+      showPlaceholder(map === null);
+      focus(zone.spawnX, zone.spawnZ);
+    },
+    setZoneScene(zoneScene) {
+      if (map && zoneScene && map.id === zoneScene.id) return;
+      if (map) {
+        map.terrain.dispose();
+        map.props.dispose();
+        map = null;
+      }
+      if (zoneScene) {
+        const terrain = buildTerrain(zoneScene);
+        const props = buildProps(zoneScene, terrain.heightAt);
+        scene.add(terrain.group, props.group);
+        map = { id: zoneScene.id, terrain, props };
+      }
+      showPlaceholder(map === null);
+    },
+    heightAt(x, z) {
+      return map ? map.terrain.heightAt(x, z) : 0;
+    },
+    focus,
+  };
 }

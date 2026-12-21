@@ -1,12 +1,18 @@
 import { parseArgs } from 'node:util';
+import { SCENARIOS, WALKER_DEFAULTS, type ScenarioName } from './scenario';
 
 export interface CliOptions {
   ticks: number;
   seed: number;
   tickMs: number;
   bundle: string;
+  scenario: ScenarioName;
+  walkers: number;
   help: boolean;
 }
+
+/** Upper bound of --walkers (a sanity limit, not a capacity claim). */
+export const MAX_WALKERS = 10_000;
 
 export const USAGE = `Usage: pnpm sim:run [-- options]
   --ticks <n>      ticks to simulate (default 1000)
@@ -15,7 +21,16 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
   --hz <n>         tick rate like the server's TICK_RATE_HZ, integer 1-1000 (tick length 1000/n ms);
                    use instead of --tick-ms
   --bundle <path>  content bundle (default content/dist/content.bundle.json; run pnpm content:build)
-  --help           show this help`;
+  --scenario <s>   idle | walkers | combat (default walkers): walkers spawns players that keep
+                   walking to random walkable targets (movement + AOI on the zone map); combat
+                   makes every 2nd walker fight the nearest mob (attack every 2 s, respawn when
+                   dead). Every scenario populates the zone with its mobs (spawn.populate).
+  --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers})
+  --help           show this help
+
+Exit 1 on an invariant violation, a sim error, a failed walker spawn, a failed spawn.populate or
+when fewer than half of the walkers' moves were accepted (moves answered "not_implemented" by the
+movement skeleton do not count).`;
 
 export class CliArgsError extends Error {
   override name = 'CliArgsError';
@@ -56,6 +71,8 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
         'tick-ms': { type: 'string' },
         hz: { type: 'string' },
         bundle: { type: 'string', default: defaultBundle },
+        scenario: { type: 'string', default: 'walkers' },
+        walkers: { type: 'string', default: String(WALKER_DEFAULTS.walkers) },
         help: { type: 'boolean', default: false },
       },
     }));
@@ -67,6 +84,16 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
     seed: integer('seed', values.seed, Number.MIN_SAFE_INTEGER),
     tickMs: tickLength(values['tick-ms'], values.hz),
     bundle: values.bundle,
+    scenario: scenarioName(values.scenario),
+    walkers: integer('walkers', values.walkers, 0, MAX_WALKERS),
     help: values.help,
   };
+}
+
+function scenarioName(raw: string): ScenarioName {
+  const name = SCENARIOS.find((s) => s === raw);
+  if (name === undefined) {
+    throw new CliArgsError(`--scenario must be one of ${SCENARIOS.join(', ')}, got "${raw}"`);
+  }
+  return name;
 }

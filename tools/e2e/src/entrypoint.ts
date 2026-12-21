@@ -1,0 +1,132 @@
+/**
+ * Entrypoint scenario: checks of the production nginx container (client image) that the M1
+ * gameplay scenario does not cover. Meant for the compose stack (http://127.0.0.1:8080); under
+ * the Vite dev server the asset, CSP and `/ws/api/` checks do not apply.
+ *
+ * - the SPA loads: index.html, its content-hashed assets (immutable cache), CSP without inline
+ *   scripts, and the bundle carries the API/i18n wiring of M1;
+ * - internal paths stay unreachable: `/ws/api/*`, `/metrics`, `/ws/metrics` → 404;
+ * - no CORS: neither the API nor Colyseus answers a foreign Origin with `Access-Control-*`;
+ * - the proxy rejects oversized API bodies (`client_max_body_size`) with 413.
+ */
+import { API_ROUTES } from '@ronnage/protocol';
+import { E2eError, check, describeError } from './assert';
+import { TIMEOUTS } from './config';
+
+export interface EntrypointOptions {
+  baseUrl: string;
+  log: (line: string) => void;
+}
+
+const FOREIGN_ORIGIN = 'https://foreign.example';
+
+/** Strings the built client must contain (API routes, CSRF header, join options, Czech UI). */
+const BUNDLE_MARKERS = [
+  API_ROUTES.login,
+  API_ROUTES.refresh,
+  API_ROUTES.characters,
+  'x-ronnage-csrf',
+  'accessToken',
+  'characterId',
+  'Přihlásit',
+  'Strážce',
+  'Runový mág',
+] as const;
+
+async function get(baseUrl: string, path: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    return await fetch(`${baseUrl}${path}`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(TIMEOUTS.http),
+      ...init,
+    });
+  } catch (error) {
+    throw new E2eError(`${init.method ?? 'GET'} ${path}: request failed: ${describeError(error)}`);
+  }
+}
+
+export async function runEntrypoint(options: EntrypointOptions): Promise<void> {
+  const baseUrl = options.baseUrl.replace(/\/+$/, '');
+  const { log } = options;
+  log(`entrypoint: ${baseUrl}`);
+
+  // 1. SPA and assets -------------------------------------------------------------------
+  log('1. index.html + assets');
+  const index = await get(baseUrl, '/');
+  const html = await index.text();
+  check(index.status === 200, `GET /: ${index.status}, expected 200`);
+  const csp = index.headers.get('content-security-policy') ?? '';
+  check(csp.includes("script-src 'self'"), 'GET /: CSP header without script-src self');
+  check(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(html), 'GET /: index.html has an inline script');
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1] ?? '');
+  check(
+    assets.some((a) => a.endsWith('.js')),
+    'GET /: index.html references no hashed JS asset',
+  );
+  let bundle = '';
+  for (const asset of assets) {
+    const response = await get(baseUrl, asset);
+    const body = await response.text();
+    check(response.status === 200, `GET ${asset}: ${response.status}, expected 200`);
+    check(
+      (response.headers.get('cache-control') ?? '').includes('immutable'),
+      `GET ${asset}: not served with an immutable Cache-Control`,
+    );
+    if (asset.endsWith('.js')) bundle += body;
+  }
+  for (const marker of BUNDLE_MARKERS) {
+    check(bundle.includes(marker), `client bundle does not contain "${marker}"`);
+  }
+  log(`  ${assets.length} assets, ${Math.round(bundle.length / 1024)} kB JS`);
+
+  // 2. Internal paths -------------------------------------------------------------------
+  log('2. internal paths are 404');
+  for (const path of [`/ws${API_ROUTES.meta}`, '/metrics', '/ws/metrics']) {
+    const response = await get(baseUrl, path);
+    await response.body?.cancel();
+    check(response.status === 404, `GET ${path}: ${response.status}, expected 404`);
+  }
+
+  // 3. No CORS --------------------------------------------------------------------------
+  log('3. no CORS for a foreign origin');
+  const probes: Array<[string, RequestInit]> = [
+    [API_ROUTES.meta, { headers: { origin: FOREIGN_ORIGIN } }],
+    [
+      API_ROUTES.refresh,
+      {
+        method: 'OPTIONS',
+        headers: {
+          origin: FOREIGN_ORIGIN,
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'x-ronnage-csrf',
+        },
+      },
+    ],
+    [
+      '/ws/matchmake/joinOrCreate/zone',
+      {
+        method: 'OPTIONS',
+        headers: { origin: FOREIGN_ORIGIN, 'access-control-request-method': 'POST' },
+      },
+    ],
+  ];
+  for (const [path, init] of probes) {
+    const response = await get(baseUrl, path, init);
+    await response.body?.cancel();
+    const allowed = response.headers.get('access-control-allow-origin');
+    check(
+      allowed === null,
+      `${init.method ?? 'GET'} ${path} from ${FOREIGN_ORIGIN}: Access-Control-Allow-Origin "${allowed}"`,
+    );
+  }
+
+  // 4. Body size limit ------------------------------------------------------------------
+  log('4. oversized API body is rejected by the proxy');
+  const big = await get(baseUrl, API_ROUTES.login, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'oversized@ronnage.test', password: 'x'.repeat(40_000) }),
+  });
+  await big.body?.cancel();
+  check(big.status === 413, `POST ${API_ROUTES.login} with 40 kB: ${big.status}, expected 413`);
+}

@@ -1,0 +1,167 @@
+/**
+ * Bot run orchestration (docs/milestones/M2.md §8.2): protocol check, ramped bot starts, periodic
+ * visibility samples, optional tick p99 from the server metrics, consented leave, summary.
+ */
+import type { ContentBundle } from '@ronnage/content-schema';
+import { PROTOCOL_VERSION } from '@ronnage/protocol';
+import { BotApi, BotFailure } from './api';
+import type { LoadtestOptions } from './args';
+import { Bot } from './bot';
+import { botCharacterName, botClassId, botEmail, botLabel, hash32 } from './identity';
+import {
+  fetchMetrics,
+  histogramDelta,
+  histogramQuantile,
+  parseHistogram,
+  TICK_HISTOGRAM,
+  type Histogram,
+} from './metrics';
+import { botGridFor, seededRandom, type BotGrid } from './nav';
+import { summarize, type RunSummary, type VisibilitySample } from './summary';
+
+/** Visibility sample interval (M2.md §8.2: every 5 s). */
+export const SAMPLE_INTERVAL_MS = 5_000;
+/** Progress line interval. */
+const PROGRESS_INTERVAL_MS = 30_000;
+
+export interface RunDeps {
+  content: ContentBundle;
+  password: string;
+  /** Progress output (stderr in the CLI). */
+  log: (line: string) => void;
+}
+
+/** The run could not start at all (server unreachable, protocol mismatch). */
+export class RunError extends Error {
+  override name = 'RunError';
+}
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+
+async function tickHistogram(url: string): Promise<Histogram | null> {
+  return parseHistogram(await fetchMetrics(url), TICK_HISTOGRAM);
+}
+
+export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<RunSummary> {
+  const { log } = deps;
+  const api = new BotApi(options.baseUrl);
+  let meta;
+  try {
+    meta = await api.meta();
+  } catch (error) {
+    throw new RunError(error instanceof BotFailure ? error.message : String(error));
+  }
+  if (meta.protocolVersion !== PROTOCOL_VERSION) {
+    throw new RunError(
+      `server speaks protocol v${meta.protocolVersion}, the bots v${PROTOCOL_VERSION}`,
+    );
+  }
+  const classIds = meta.classes.map((c) => c.id);
+  if (classIds.length === 0) throw new RunError('the server offers no playable classes');
+  log(
+    `loadtest: ${options.bots} bots against ${options.baseUrl} (server ${meta.serverVersion}, ` +
+      `protocol v${PROTOCOL_VERSION}), ${options.durationS} s, one start every ${options.rampMs} ms`,
+  );
+
+  let metricsError: string | undefined;
+  let metricsStart: Histogram | null = null;
+  if (options.metricsUrl !== undefined) {
+    try {
+      metricsStart = await tickHistogram(options.metricsUrl);
+    } catch (error) {
+      metricsError = error instanceof Error ? error.message : String(error);
+      log(`loadtest: metrics unavailable at the start: ${metricsError}`);
+    }
+  }
+
+  const grids = new Map<string, BotGrid>();
+  const gridFor = (zoneId: string): BotGrid => {
+    let grid = grids.get(zoneId);
+    if (!grid) {
+      grid = botGridFor(deps.content, zoneId);
+      grids.set(zoneId, grid);
+    }
+    return grid;
+  };
+
+  const startedMs = Date.now();
+  const endMs = startedMs + options.durationS * 1000;
+  const prefixSeed = hash32(options.prefix);
+  const bots: Bot[] = [];
+  const starts: Promise<void>[] = [];
+  const samples: VisibilitySample[] = [];
+  let settled = false;
+
+  const sampler = setInterval(() => {
+    for (const bot of bots) {
+      const sample = bot.sample(settled);
+      if (sample) samples.push(sample);
+    }
+  }, SAMPLE_INTERVAL_MS);
+  const progress = setInterval(() => {
+    const joined = bots.filter((b) => b.report.joined).length;
+    const sent = bots.reduce((sum, b) => sum + b.report.walk.sent, 0);
+    log(
+      `loadtest: ${((Date.now() - startedMs) / 1000).toFixed(0)} s: ${joined}/${options.bots} joined, ${sent} moves sent`,
+    );
+  }, PROGRESS_INTERVAL_MS);
+
+  try {
+    for (let index = 0; index < options.bots; index++) {
+      await sleep(startedMs + index * options.rampMs - Date.now());
+      const bot = new Bot({
+        index,
+        label: botLabel(options.prefix, index),
+        email: botEmail(options.prefix, index),
+        password: deps.password,
+        characterName: botCharacterName(options.prefix, index),
+        classId: botClassId(classIds, index),
+        baseUrl: options.baseUrl,
+        wanderRadiusM: options.wanderRadiusM,
+        attack: options.attack,
+        random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
+        api,
+        gridFor,
+        log,
+      });
+      bots.push(bot);
+      starts.push(bot.start());
+    }
+    void Promise.all(starts).then(() => {
+      settled = true;
+      const joined = bots.filter((b) => b.report.joined).length;
+      log(
+        `loadtest: ramp done after ${((Date.now() - startedMs) / 1000).toFixed(1)} s, ${joined}/${options.bots} joined`,
+      );
+    });
+    await sleep(endMs - Date.now());
+    await Promise.all(starts);
+  } finally {
+    clearInterval(sampler);
+    clearInterval(progress);
+  }
+
+  let tickP99Ms: number | null = null;
+  if (options.metricsUrl !== undefined) {
+    try {
+      const end = await tickHistogram(options.metricsUrl);
+      if (end === null) metricsError = `no ${TICK_HISTOGRAM} histogram in the metrics`;
+      else tickP99Ms = histogramQuantile(histogramDelta(metricsStart, end), 0.99);
+    } catch (error) {
+      metricsError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  await Promise.all(bots.map((bot) => bot.stop()));
+  const extra: { tickP99Ms: number | null; metricsError?: string; durationS: number } = {
+    tickP99Ms,
+    durationS: (Date.now() - startedMs) / 1000,
+  };
+  if (metricsError !== undefined) extra.metricsError = metricsError;
+  return summarize(
+    bots.map((bot) => bot.report),
+    samples,
+    extra,
+  );
+}

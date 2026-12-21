@@ -20,6 +20,8 @@ export interface RunOptions {
   invariants: readonly Invariant[];
   /** Optional scenario hook, e.g. spawn entities / enqueue commands before a tick. */
   beforeTick?: (sim: Simulation, tick: number) => void;
+  /** Optional scenario hook after a tick, before the invariants (e.g. read command outcomes). */
+  afterTick?: (sim: Simulation, report: TickReport) => void;
   /** Stop after this many violations (default 100) so a broken invariant cannot flood output. */
   maxViolations?: number;
 }
@@ -92,7 +94,7 @@ const errorMessage = (error: unknown): string =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 
 export function runSimulation(options: RunOptions): RunResult {
-  const { ticks, invariants, beforeTick, maxViolations = 100 } = options;
+  const { ticks, invariants, beforeTick, afterTick, maxViolations = 100 } = options;
   if (!Number.isSafeInteger(ticks) || ticks < 0) {
     throw new RangeError(`ticks must be a non-negative integer, got ${ticks}`);
   }
@@ -108,6 +110,7 @@ export function runSimulation(options: RunOptions): RunResult {
     try {
       beforeTick?.(sim, tick);
       report = sim.step();
+      afterTick?.(sim, report);
     } catch (error) {
       violations.push({ tick, invariant: SIM_ERROR, message: errorMessage(error) });
       break;

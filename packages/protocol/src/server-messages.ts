@@ -2,21 +2,160 @@
  * Server -> client messages (PRD §9). State itself travels as Colyseus Schema patches; these are
  * discrete events. Texts are never sent: only i18n keys + params, localised on the client.
  */
+/** One resolved swing (M3). `dmg` is 0 for a miss. */
 export interface CombatEventMessage {
+  /** Attacking entity. */
   src: number;
+  /** Attacked entity. */
   dst: number;
+  /** Skill content id (M4); absent for an auto-attack. */
   skill?: string;
   dmg: number;
   crit: boolean;
   miss: boolean;
+  /** This hit killed `dst` (the death itself shows in the state: `dead`). */
+  killed: boolean;
 }
 
+/**
+ * Every swing of the last tick that this client can see (its AOI contains `src` or `dst`), sent at
+ * most once per tick and only when non-empty (M3).
+ */
+export interface CombatEventsMessage {
+  /** Sim tick of the swings. */
+  tick: number;
+  events: CombatEventMessage[];
+}
+
+/** Exact HP/MP of the own character (others only see `hpPct`). Sent on spawn and on every change. */
+export interface VitalsMessage {
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+}
+
+/** Why the own character's auto-attack ended (M3). */
+export const AUTO_ATTACK_STOP_REASONS = [
+  /** The player walked (`move_to`) or stopped (`stop`). */
+  'command',
+  /** The target died. */
+  'target_died',
+  /** The target vanished, left the zone, got too far or cannot be reached. */
+  'target_lost',
+  /** The attacker died. */
+  'attacker_died',
+  /** Mobs only: dragged too far from home. */
+  'leash',
+] as const;
+export type AutoAttackStopReason = (typeof AUTO_ATTACK_STOP_REASONS)[number];
+
+/** The own character started (`target` = entity) or stopped (`target` = null) auto-attacking. */
+export interface AutoAttackMessage {
+  target: number | null;
+  /** Present when it stopped. */
+  reason?: AutoAttackStopReason;
+}
+
+/**
+ * Why the server refused `target`, `attack` or `respawn` (M3):
+ * - `invalid`: malformed or no controllable character
+ * - `not_found`: no such entity in the zone (or not targetable)
+ * - `out_of_range`: farther than `balance.combat.max_target_distance_m`
+ * - `not_attackable`: not an enemy (players, oneself)
+ * - `target_dead`: the target is already dead
+ * - `dead`: the own character is dead (only `respawn` works)
+ * - `not_dead`: `respawn` while alive
+ */
+export const COMBAT_REJECT_REASONS = {
+  invalid: { i18nKey: 'error.invalid_message' },
+  not_found: { i18nKey: 'error.target_not_found' },
+  out_of_range: { i18nKey: 'error.target_out_of_range' },
+  not_attackable: { i18nKey: 'error.target_not_attackable' },
+  target_dead: { i18nKey: 'error.target_dead' },
+  dead: { i18nKey: 'error.you_are_dead' },
+  not_dead: { i18nKey: 'error.not_dead' },
+} as const satisfies Record<string, { i18nKey: string }>;
+export type CombatRejectReason = keyof typeof COMBAT_REJECT_REASONS;
+
+/** A `target`, `attack` or `respawn` of this client was refused. Sent to the owner only. */
+export interface CombatRejectedMessage {
+  action: 'target' | 'attack' | 'respawn';
+  reason: CombatRejectReason;
+  i18nKey: string;
+}
+
+/** The own character died (M3). The client shows the death overlay with the respawn button. */
+export interface DiedMessage {
+  /** Entity that dealt the killing blow, null if unknown. */
+  killerId: number | null;
+  /** i18n key of the killer's name when it was a mob (content `name_key`). */
+  killerNameKey?: string;
+  /** Character name when the killer was a player (PvP comes later). */
+  killerName?: string;
+}
+
+/**
+ * XP/SP the own character just received from one kill, after the level modifier (M4). One message
+ * per kill with xp > 0 or sp > 0; for the floating "+N XP" text. Owner only.
+ */
 export interface XpGainMessage {
-  amount: number;
+  xp: number;
+  sp: number;
+  /** Entity of the killed mob (it may already be gone). */
+  source: number | null;
 }
 
+/**
+ * The own character reached a new level (M4; one message even when several levels were gained at
+ * once). Others see the new level in `PlayerState.level`. Owner only.
+ */
 export interface LevelUpMessage {
   level: number;
+}
+
+/**
+ * Level and experience of the own character (M4). `xp` is the progress inside the current level
+ * (0 <= xp < xpToNext); at the level cap `xpToNext` is 0 and `xp` 0. Sent after spawn, takeover and
+ * reconnect, and after every step where one of the numbers changed. Owner only.
+ */
+export interface ProgressMessage {
+  level: number;
+  xp: number;
+  xpToNext: number;
+  sp: number;
+}
+
+/** Base attributes of the own character (neutral names, M4; labels in i18n `ui.stats.attr.*`). */
+export interface AttributesView {
+  str: number;
+  dex: number;
+  con: number;
+  int: number;
+  wis: number;
+  will: number;
+}
+
+/**
+ * Character sheet of the own character for the stats panel (M4): attributes and derived stats
+ * (`derivePlayerStats` in @ronnage/shared). Sent after spawn, takeover and reconnect, and after
+ * every step where it changed (level-up). Owner only.
+ */
+export interface StatsMessage {
+  level: number;
+  attributes: AttributesView;
+  maxHp: number;
+  maxMp: number;
+  patk: number;
+  pdef: number;
+  matk: number;
+  mdef: number;
+  /** Attacks per second. */
+  atkSpeed: number;
+  /** 0..1. */
+  critChance: number;
+  /** Metres. */
+  attackRange: number;
 }
 
 export interface InventoryDeltaMessage {
@@ -37,18 +176,107 @@ export interface ErrorMessage {
   i18nKey: string;
 }
 
+/** Static description of the zone the client joined (for placing the scene and the camera). */
+export interface ZoneInfo {
+  /** Content id, e.g. `zone.greenhollow`. */
+  id: string;
+  /** i18n key of the zone name (content `name_key`). */
+  nameKey: string;
+  /** Extent in metres; world coordinates run from (0, 0) to (width, depth). */
+  width: number;
+  depth: number;
+  /** Zone spawn point (centre of the starting area). */
+  spawnX: number;
+  spawnZ: number;
+}
+
 /** Sent once right after a successful join. */
 export interface WelcomeMessage {
   protocolVersion: number;
   serverVersion: string;
   tickRateHz: number;
+  zone: ZoneInfo;
+  /**
+   * Base walking speed of player characters (m/s, `balance.movement.player_speed_mps`). The
+   * client uses it to start walking at once after a click, before the server's `path` arrives.
+   */
+  playerSpeedMps: number;
+}
+
+/**
+ * The server accepted a movement intent of THIS client's character and planned a path (sent to
+ * the owner only; everybody else just sees `x`/`z`/`heading`/`moving` in the state).
+ */
+export interface PathMessage {
+  /** `seq` of the `move_to` this answers (0 when the client sent none). */
+  seq: number;
+  /** Sim tick in which the path was planned; the entity starts walking in this tick's update. */
+  tick: number;
+  /** Walking speed along the path in m/s. */
+  speed: number;
+  /**
+   * Waypoints flattened as `[x0, z0, x1, z1, ...]` in metres: the position when the path was
+   * planned first, then the corners after smoothing, the (possibly snapped) target last. At most
+   * `PROTOCOL_LIMITS.maxPathPoints` points.
+   */
+  points: number[];
+}
+
+/**
+ * Why the server refused a movement intent (the character keeps its previous movement):
+ * - `invalid`: malformed payload or no controllable character
+ * - `out_of_bounds`: target outside the zone
+ * - `blocked`: target not walkable and no walkable cell within the snap radius
+ * - `too_far`: target or resulting path longer than the limits in balance.yaml
+ * - `unreachable`: no path exists (the target lies in another walkable region of the map)
+ * - `busy`: the player's own path search allowance (or the zone's per-tick search budget) is
+ *   used up; try again in a moment
+ * - `immobile`: the character cannot move right now (dead, M3)
+ */
+export const MOVE_REJECT_REASONS = {
+  invalid: { i18nKey: 'error.invalid_message' },
+  out_of_bounds: { i18nKey: 'error.move_out_of_bounds' },
+  blocked: { i18nKey: 'error.move_blocked' },
+  too_far: { i18nKey: 'error.move_too_far' },
+  unreachable: { i18nKey: 'error.move_unreachable' },
+  busy: { i18nKey: 'error.server_busy' },
+  /** M3: the character cannot move now (dead). */
+  immobile: { i18nKey: 'error.move_immobile' },
+} as const satisfies Record<string, { i18nKey: string }>;
+export type MoveRejectReason = keyof typeof MOVE_REJECT_REASONS;
+
+/** A `move_to` (or `stop`) of this client was refused. Sent to the owner only. */
+export interface MoveRejectedMessage {
+  /** `seq` of the refused intent (0 when the client sent none). */
+  seq: number;
+  reason: MoveRejectReason;
+  i18nKey: string;
+}
+
+/**
+ * Tells the client which entity in `state.players` is its own character. Sent as soon as the
+ * entity exists: after the spawn command ran (next tick after join), or immediately when the join
+ * took over the entity of an older connection of the same character; sent again after a
+ * successful reconnection. Idempotent for the client.
+ */
+export interface SelfMessage {
+  entityId: number;
 }
 
 export interface ServerMessages {
   welcome: WelcomeMessage;
-  combat_event: CombatEventMessage;
+  self: SelfMessage;
+  path: PathMessage;
+  move_rejected: MoveRejectedMessage;
+  combat_events: CombatEventsMessage;
+  vitals: VitalsMessage;
+  auto_attack: AutoAttackMessage;
+  combat_rejected: CombatRejectedMessage;
+  died: DiedMessage;
   xp_gain: XpGainMessage;
   level_up: LevelUpMessage;
+  progress: ProgressMessage;
+  stats: StatsMessage;
   inventory_delta: InventoryDeltaMessage;
   system_msg: SystemMessage;
   error: ErrorMessage;

@@ -93,7 +93,8 @@ export function createConfig({ rootDir }) {
     {
       // Determinism (ADR 0002): the sim reads time and randomness only through the injected
       // Clock and Rng. dependency-cruiser cannot see globals, so they are banned here.
-      files: ['packages/sim/**/*.ts', 'tools/sim-runner/src/index.ts'],
+      files: ['packages/sim/**/*.ts', 'tools/sim-runner/src/**/*.ts'],
+      ignores: ['tools/sim-runner/src/cli.ts'],
       rules: {
         'no-restricted-globals': ['error', ...SIM_RESTRICTED_GLOBALS],
         'no-restricted-properties': ['error', ...SIM_RESTRICTED_PROPERTIES],

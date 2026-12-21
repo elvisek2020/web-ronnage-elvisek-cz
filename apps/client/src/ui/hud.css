@@ -1,8 +1,12 @@
 :root {
   color-scheme: dark;
   --hud-bg: rgb(16 20 24 / 72%);
+  --panel-bg: rgb(16 20 24 / 86%);
   --hud-fg: #e9e4d8;
   --hud-muted: #a9a294;
+  --hud-line: rgb(233 228 216 / 16%);
+  --hud-accent: #d9b45a;
+  --hud-accent-fg: #1c1810;
   --hud-ok: #6fcf7a;
   --hud-wait: #e3b94f;
   --hud-bad: #e0605a;
@@ -17,6 +21,11 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* Components set `display`; the hidden attribute must still win. */
+[hidden] {
+  display: none !important;
 }
 
 html,
@@ -37,6 +46,28 @@ body {
   display: block;
 }
 
+/* CSS2DRenderer layer (nameplates) on top of the canvas (the container is positioned). */
+.labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.nameplate {
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgb(10 12 14 / 55%);
+  color: var(--hud-fg);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+}
+
+.nameplate--self {
+  color: var(--hud-accent);
+}
+
 /* The overlay never eats clicks meant for the 3D view; interactive widgets opt back in. */
 .hud {
   position: fixed;
@@ -46,20 +77,382 @@ body {
   line-height: 1.4;
 }
 
+.hud__screen,
+.screen {
+  position: absolute;
+  inset: 0;
+}
+
+.screen--center {
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  background: rgb(8 10 12 / 35%);
+  pointer-events: auto;
+}
+
 .hud__panel {
   position: absolute;
   padding: 6px 10px;
   border-radius: var(--hud-radius);
   background: var(--hud-bg);
   backdrop-filter: blur(4px);
+  pointer-events: auto;
 }
 
-.hud__status {
+.hud__banner {
+  bottom: 36px;
+  left: 50%;
+  max-width: min(90vw, 520px);
+  transform: translateX(-50%);
+  border-left: 3px solid var(--hud-bad);
+  text-align: center;
+}
+
+.hud__version {
+  position: absolute;
+  right: 10px;
+  bottom: 20px;
+  font-size: 12px;
+  color: var(--hud-muted);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+/* --- panels and forms --------------------------------------------------------------------- */
+
+.panel {
+  width: 100%;
+  padding: 20px 24px;
+  border: 1px solid var(--hud-line);
+  border-radius: 10px;
+  background: var(--panel-bg);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 45%);
+}
+
+.panel--narrow {
+  max-width: 380px;
+}
+
+.panel--wide {
+  max-width: 560px;
+}
+
+.panel__header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.panel__title {
+  margin: 0 0 4px;
+  font-size: 24px;
+  letter-spacing: 0.02em;
+}
+
+.panel__header .panel__title {
+  margin: 0;
+}
+
+.panel__heading {
+  margin: 8px 0 0;
+  font-size: 17px;
+}
+
+.panel__subtitle,
+.panel__muted {
+  color: var(--hud-muted);
+}
+
+.panel__subtitle {
+  margin: 0 0 16px;
+}
+
+.panel__account {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.panel__message {
+  margin: 12px 0;
+}
+
+.panel__message--error,
+.panel__alert {
+  padding: 8px 10px;
+  border-left: 3px solid var(--hud-bad);
+  border-radius: 4px;
+  background: rgb(224 96 90 / 12%);
+}
+
+.panel__alert {
+  margin: 0 0 12px;
+}
+
+.panel__note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--hud-muted);
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--hud-line);
+}
+
+.tabs__tab {
+  flex: 1;
+  padding: 8px 4px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--hud-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs__tab[aria-selected='true'] {
+  border-bottom-color: var(--hud-accent);
+  color: var(--hud-fg);
+  font-weight: 600;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field__label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.field__input {
+  padding: 8px 10px;
+  border: 1px solid var(--hud-line);
+  border-radius: var(--hud-radius);
+  background: rgb(0 0 0 / 35%);
+  color: var(--hud-fg);
+  font: inherit;
+}
+
+.field__input:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 1px;
+}
+
+.field__input[aria-invalid='true'] {
+  border-color: var(--hud-bad);
+}
+
+.field__hint {
+  margin: -4px 0 0;
+  font-size: 12px;
+  color: var(--hud-muted);
+}
+
+.form__error,
+.field__error {
+  margin: 0;
+  color: var(--hud-bad);
+  font-size: 13px;
+}
+
+.fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.fieldset legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.button {
+  padding: 8px 14px;
+  border: 1px solid var(--hud-line);
+  border-radius: var(--hud-radius);
+  background: rgb(255 255 255 / 6%);
+  color: var(--hud-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 12%);
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.button--primary {
+  border-color: transparent;
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+  font-weight: 600;
+}
+
+.button--primary:hover:not(:disabled) {
+  background: #e6c46f;
+}
+
+.button--ghost {
+  background: none;
+}
+
+.button--small {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+
+/* --- characters ----------------------------------------------------------------------------- */
+
+.swatch {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgb(255 255 255 / 25%);
+  border-radius: 50%;
+}
+
+.character-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.character-card {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--hud-line);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 4%);
+}
+
+.character-card__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.character-card__name {
+  font-size: 16px;
+}
+
+.character-card__meta > * + *::before {
+  content: ' · ';
+}
+
+.class-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.class-card {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px;
+  border: 1px solid var(--hud-line);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 4%);
+  cursor: pointer;
+}
+
+.class-card:has(.class-card__radio:checked) {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 10%);
+}
+
+.class-card:has(.class-card__radio:focus-visible) {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+/* Visually hidden but focusable radio (the whole card is the control). */
+.class-card__radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.class-card .swatch {
+  margin-top: 2px;
+}
+
+.class-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.class-card__description {
+  font-size: 12px;
+  color: var(--hud-muted);
+}
+
+/* --- world HUD ------------------------------------------------------------------------------- */
+
+.hud__info {
   top: 12px;
   left: 12px;
   display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+}
+
+.hud__status {
+  display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.hud__character {
+  font-size: 15px;
+}
+
+.hud__zone,
+.hud__players {
+  font-size: 13px;
+  color: var(--hud-muted);
+}
+
+.hud__menu {
+  top: 12px;
+  right: 12px;
+  display: flex;
+  gap: 6px;
 }
 
 .hud__dot {
@@ -73,7 +466,8 @@ body {
   background: var(--hud-ok);
 }
 
-.hud__status[data-state='connecting'] .hud__dot {
+.hud__status[data-state='connecting'] .hud__dot,
+.hud__status[data-state='reconnecting'] .hud__dot {
   background: var(--hud-wait);
   animation: hud-pulse 1.2s ease-in-out infinite;
 }
@@ -83,21 +477,354 @@ body {
 }
 
 .hud__notice {
-  top: 12px;
+  top: 84px;
   left: 50%;
   max-width: min(90vw, 520px);
+  padding: 10px 14px;
   transform: translateX(-50%);
   border-left: 3px solid var(--hud-bad);
   text-align: center;
 }
 
-.hud__version {
+.hud__notice-text {
+  margin: 0;
+}
+
+.hud__notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.hud__notice-actions:not(:empty) {
+  margin-top: 10px;
+}
+
+.hud__toast {
+  top: 84px;
+  left: 50%;
+  max-width: min(90vw, 440px);
+  transform: translateX(-50%);
+  border-left: 3px solid var(--hud-wait);
+  text-align: center;
+}
+
+/* A connection problem outranks a movement notice in the same spot. */
+.hud__notice:not([hidden]) ~ .hud__toast {
+  top: 144px;
+}
+
+.hud__hint {
   position: absolute;
-  right: 10px;
-  bottom: 8px;
+  bottom: 20px;
+  left: 12px;
+  max-width: min(70vw, 640px);
+  margin: 0;
   font-size: 12px;
   color: var(--hud-muted);
   text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+/* --- combat (M3) ------------------------------------------------------------------------------ */
+
+.nameplate--mob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  color: #f1d9c8;
+}
+
+.nameplate__level {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--hud-muted);
+}
+
+.nameplate__hp {
+  width: 64px;
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: rgb(0 0 0 / 60%);
+  overflow: hidden;
+}
+
+.nameplate__hp-fill {
+  height: 100%;
+  background: var(--hud-bad);
+}
+
+.nameplate--dead {
+  opacity: 0.55;
+}
+
+.floating-text {
+  color: #fff4d6;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 4px rgb(0 0 0 / 70%);
+  pointer-events: none;
+}
+
+.floating-text--crit {
+  color: #ffd257;
+  font-size: 24px;
+}
+
+.floating-text--miss {
+  color: #c9c4ba;
+  font-size: 14px;
+  font-style: italic;
+}
+
+.floating-text--taken {
+  color: #ff5a4f;
+}
+
+.hud__vitals {
+  bottom: 64px;
+  left: 50%;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  transform: translateX(-50%);
+}
+
+.hud__bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 240px;
+}
+
+.bar {
+  position: relative;
+  height: 16px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 55%);
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.bar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  transition: width 0.15s linear;
+}
+
+.bar--hp .bar__fill,
+.bar--target .bar__fill {
+  background: #b8352d;
+}
+
+.bar--mp .bar__fill {
+  background: #2f62b5;
+}
+
+.bar__label,
+.bar__value {
+  position: relative;
+  padding: 0 6px;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 90%);
+}
+
+.bar__value {
+  float: right;
+}
+
+.button--attack {
+  min-width: 72px;
+  font-weight: 600;
+}
+
+.button--active {
+  border-color: var(--hud-bad);
+  box-shadow: 0 0 0 1px var(--hud-bad) inset;
+}
+
+.hud__target {
+  top: 12px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 240px;
+  transform: translateX(-50%);
+}
+
+.target__head {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.target__level {
+  font-size: 12px;
+  color: var(--hud-muted);
+}
+
+.target__dead {
+  font-size: 12px;
+  color: var(--hud-bad);
+}
+
+.hud__death {
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  min-width: min(90vw, 360px);
+  padding: 20px 24px;
+  transform: translate(-50%, -50%);
+  border-top: 3px solid var(--hud-bad);
+  background: var(--panel-bg);
+  text-align: center;
+}
+
+.death__title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.death__text,
+.death__hint {
+  margin: 0;
+}
+
+.death__hint {
+  font-size: 13px;
+  color: var(--hud-muted);
+}
+
+/* --- progression (M4) ------------------------------------------------------------------------ */
+
+.hud__hint-extra::before {
+  content: ' · ';
+}
+
+.nameplate--player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.nameplate__level:empty {
+  display: none;
+}
+
+.hud__own-level {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hud-accent);
+}
+
+/* Thin full-width XP bar along the bottom edge (the controls hint sits above it). */
+.xpbar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 14px;
+  border-top: 1px solid var(--hud-line);
+  background: rgb(0 0 0 / 60%);
+  font-size: 10px;
+  line-height: 13px;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.xpbar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: linear-gradient(90deg, #8a6a1f, var(--hud-accent));
+  transition: width 0.3s ease-out;
+}
+
+.xpbar__label {
+  position: relative;
+  color: var(--hud-fg);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 90%);
+}
+
+.floating-text--xp {
+  color: #b7e07a;
+  font-size: 14px;
+}
+
+.floating-text--level {
+  color: #ffd257;
+  font-size: 20px;
+  letter-spacing: 0.02em;
+}
+
+.hud__stats {
+  top: 96px;
+  right: 12px;
+  width: min(90vw, 300px);
+  max-height: calc(100vh - 200px);
+  padding: 12px 14px;
+  overflow-y: auto;
+  border-top: 3px solid var(--hud-accent);
+  background: var(--panel-bg);
+}
+
+.stats__title {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.stats__heading {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  color: var(--hud-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.stats__list {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.stats__label,
+.stats__value {
+  margin: 0;
+  font-size: 13px;
+}
+
+.stats__value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.stats__short {
+  display: inline-block;
+  min-width: 34px;
+  margin-right: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--hud-muted);
+  text-decoration: none;
+}
+
+.stats__hint {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--hud-muted);
 }
 
 @keyframes hud-pulse {
@@ -107,7 +834,12 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hud__status[data-state='connecting'] .hud__dot {
+  .hud__status[data-state='connecting'] .hud__dot,
+  .hud__status[data-state='reconnecting'] .hud__dot {
     animation: none;
+  }
+
+  .xpbar__fill {
+    transition: none;
   }
 }

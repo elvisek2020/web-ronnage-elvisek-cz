@@ -28,6 +28,7 @@ describe.skipIf(!url)('persistence (PostgreSQL)', () => {
         await tx.insert(session).values({
           tokenHash: `hash-${created?.id}`,
           accountId: created!.id,
+          familyId: crypto.randomUUID(),
           expiresAt: new Date(Date.now() + 60_000),
         });
         const rows = await tx

@@ -1,0 +1,161 @@
+import type { CharacterRepository, SaveCharacterResult } from '../characters/types';
+import type { Logger } from '../logger';
+import type { ServerMetrics } from '../metrics';
+
+/** `ronnage_character_saves_total{trigger}` label values. */
+export type SaveTrigger = 'leave' | 'autosave' | 'shutdown';
+type SaveResultLabel = 'ok' | 'conflict' | 'error';
+
+/** The part of a character the zone room persists (M3: HP/MP; M4: level, XP, SP). */
+export interface CharacterSnapshot {
+  readonly zoneId: string;
+  readonly x: number;
+  readonly z: number;
+  readonly heading: number;
+  readonly hp: number;
+  readonly mp: number;
+  /** M4: level, XP inside the level and SP (`progressOf`, the record's as a fallback). */
+  readonly level: number;
+  readonly xp: number;
+  readonly sp: number;
+}
+
+interface SaveSlot {
+  /** Last version read (onAuth) or written by this room; the next save expects it. */
+  version: number;
+  /** Saves queued or running for the character. */
+  pending: number;
+  /** Tail of the per-character save queue: saves of one character never overlap. */
+  chain: Promise<void>;
+  /** The character left the room; drop the slot once its queue is empty. */
+  released: boolean;
+}
+
+/**
+ * Persists character state for one zone room through `CharacterRepository.saveState` with
+ * optimistic locking (`expectedVersion`). Saves of one character are serialised, so the version
+ * written by one save is the version expected by the next one (leave right after an autosave, a
+ * rejoin while the leave save is still running). Never throws: conflicts and repository errors
+ * are logged and counted in `characterSaves{trigger,result}`.
+ */
+export class CharacterSaver {
+  private readonly slots = new Map<string, SaveSlot>();
+  private readonly inFlight = new Set<Promise<void>>();
+
+  constructor(
+    private readonly repository: CharacterRepository,
+    private readonly metrics: ServerMetrics,
+    private readonly log: Logger,
+  ) {}
+
+  /**
+   * A character (re)enters the room with the version loaded in onAuth. A version this room
+   * already wrote wins when it is newer (the record may have been loaded before a save finished).
+   */
+  track(characterId: string, loadedVersion: number): void {
+    const slot = this.slots.get(characterId);
+    if (slot) {
+      slot.version = Math.max(slot.version, loadedVersion);
+      slot.released = false;
+      return;
+    }
+    this.slots.set(characterId, {
+      version: loadedVersion,
+      pending: 0,
+      chain: Promise.resolve(),
+      released: false,
+    });
+  }
+
+  /** True while a save of the character is queued or running (autosave skips it). */
+  isSaving(characterId: string): boolean {
+    return (this.slots.get(characterId)?.pending ?? 0) > 0;
+  }
+
+  /**
+   * Queues a save; resolves when it finished (successfully or not) with the character's record
+   * version as this room knows it afterwards (the written version, or the expected one on failure).
+   */
+  save(
+    characterId: string,
+    snapshot: CharacterSnapshot,
+    trigger: SaveTrigger,
+    leftWorld: boolean,
+  ): Promise<number> {
+    let slot = this.slots.get(characterId);
+    if (!slot) {
+      // Not tracked (should not happen): save against version 0 so the conflict is visible.
+      this.log.error({ characterId, trigger }, 'save of an untracked character');
+      this.track(characterId, 0);
+      slot = this.slots.get(characterId)!;
+    }
+    const current = slot;
+    current.pending++;
+    const run = async (): Promise<void> => {
+      const outcome = await this.write(characterId, current.version, snapshot, leftWorld);
+      this.metrics.characterSaves.inc({ trigger, result: resultLabel(outcome) });
+      if (outcome.ok) {
+        current.version = outcome.version;
+        return;
+      }
+      this.log.error(
+        {
+          characterId,
+          trigger,
+          expectedVersion: current.version,
+          reason: outcome.reason,
+          err: 'error' in outcome ? outcome.error : undefined,
+        },
+        'character save failed',
+      );
+    };
+    const promise: Promise<void> = current.chain.then(run).finally(() => {
+      current.pending--;
+      this.inFlight.delete(promise);
+      if (current.pending === 0 && current.released && this.slots.get(characterId) === current) {
+        this.slots.delete(characterId);
+      }
+    });
+    current.chain = promise;
+    this.inFlight.add(promise);
+    return promise.then(() => current.version);
+  }
+
+  /** The character is no longer in the room: forget its slot once its queued saves finished. */
+  release(characterId: string): void {
+    const slot = this.slots.get(characterId);
+    if (!slot) return;
+    slot.released = true;
+    if (slot.pending === 0) this.slots.delete(characterId);
+  }
+
+  /** Waits for every queued save (room disposal). */
+  async settle(): Promise<void> {
+    while (this.inFlight.size > 0) await Promise.allSettled([...this.inFlight]);
+  }
+
+  private async write(
+    characterId: string,
+    expectedVersion: number,
+    snapshot: CharacterSnapshot,
+    leftWorld: boolean,
+  ): Promise<SaveCharacterResult | { ok: false; reason: 'error'; error: unknown }> {
+    try {
+      return await this.repository.saveState({
+        characterId,
+        expectedVersion,
+        ...snapshot,
+        leftWorld,
+      });
+    } catch (error) {
+      return { ok: false, reason: 'error', error };
+    }
+  }
+}
+
+function resultLabel(
+  outcome: SaveCharacterResult | { ok: false; reason: 'error' },
+): SaveResultLabel {
+  if (outcome.ok) return 'ok';
+  return outcome.reason === 'version_conflict' ? 'conflict' : 'error';
+}

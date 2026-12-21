@@ -1,0 +1,292 @@
+/**
+ * M1 end-to-end scenario through the public entrypoint (docs/milestones/M1.md §10.3).
+ * Pure of console output; `cli.ts` prints. Fails fast: the first failed check rejects with a
+ * descriptive E2eError. Tokens, cookies and the password never appear in messages.
+ */
+import {
+  API_ROUTES,
+  ERROR_CODES,
+  MetaResponseSchema,
+  PROTOCOL_VERSION,
+  SessionResponseSchema,
+  type CharacterSummary,
+  type PlayerStateView,
+} from '@ronnage/protocol';
+import {
+  ensureCharacter,
+  expectClearedRefreshCookie,
+  expectRefreshCookie,
+  loginOrRegister,
+  type E2eSession,
+} from './api';
+import { E2eError, check, sleep, waitFor } from './assert';
+import { E2E_PLAYERS, TIMEOUTS, e2ePassword, type E2ePlayer } from './config';
+import { E2eHttp, expectError, expectOk, expectStatus } from './http';
+import { expectJoinRejected, joinOptions, joinZone, type ZoneClient } from './zone';
+
+export interface E2eOptions {
+  /** Public entrypoint, e.g. http://127.0.0.1:8080 (nginx) or http://127.0.0.1:5173 (Vite). */
+  baseUrl: string;
+  log: (line: string) => void;
+}
+
+/** Float32 state fields vs. float64 saved positions. */
+const POSITION_EPSILON = 1e-3;
+
+interface Actor {
+  player: E2ePlayer;
+  session: E2eSession;
+  character: CharacterSummary;
+}
+
+/** Resolves when every check passed; rejects with a descriptive Error on the first failure. */
+export async function runM1(options: E2eOptions): Promise<void> {
+  const baseUrl = options.baseUrl.replace(/\/+$/, '');
+  const { log } = options;
+  const http = new E2eHttp(baseUrl);
+  const password = e2ePassword();
+  const open: ZoneClient[] = [];
+
+  log(`m1: ${baseUrl} (protocol v${PROTOCOL_VERSION})`);
+  try {
+    // 1. Health and meta ---------------------------------------------------------------
+    log('1. health + meta');
+    const health = await http.get('/health');
+    expectStatus(health, 200);
+    const healthStatus = (health.body as { status?: unknown } | null)?.status;
+    check(healthStatus === 'ok', `GET /health: status ${String(healthStatus)}, expected ok`);
+    const meta = expectOk(await http.get(API_ROUTES.meta), 200, MetaResponseSchema);
+    check(
+      meta.protocolVersion === PROTOCOL_VERSION,
+      `GET ${API_ROUTES.meta}: server protocol v${meta.protocolVersion}, this script speaks v${PROTOCOL_VERSION}`,
+    );
+    const classIds = meta.classes.map((c) => c.id);
+    for (const player of Object.values(E2E_PLAYERS)) {
+      check(
+        classIds.includes(player.classId),
+        `GET ${API_ROUTES.meta}: class ${player.classId} missing (classes: ${classIds.join(', ')})`,
+      );
+    }
+    log(`  server ${meta.serverVersion}, classes ${classIds.join(', ')}`);
+
+    // 2.-3. Accounts and characters ----------------------------------------------------
+    log('2. accounts (login, register when missing) + 3. characters');
+    expectError(await http.get(API_ROUTES.characters), 401, 'unauthorized');
+    const a = await prepareActor(http, E2E_PLAYERS.a, password, log);
+    const b = await prepareActor(http, E2E_PLAYERS.b, password, log);
+    check(a.character.id !== b.character.id, 'A and B share a character id');
+
+    // 4. Negative joins ----------------------------------------------------------------
+    log('4. rejected joins');
+    await expectJoinRejected(
+      baseUrl,
+      'garbage token',
+      joinOptions('not-a-valid-access-token', a.character.id),
+      ERROR_CODES.unauthorized.code,
+    );
+    await expectJoinRejected(
+      baseUrl,
+      "A's token + B's character",
+      joinOptions(a.session.accessToken, b.character.id),
+      ERROR_CODES.character_not_found.code,
+    );
+    await expectJoinRejected(
+      baseUrl,
+      'outdated protocol',
+      {
+        ...joinOptions(a.session.accessToken, a.character.id),
+        protocolVersion: PROTOCOL_VERSION - 1,
+      },
+      ERROR_CODES.outdated_client.code,
+    );
+
+    // 5. Both join and see each other --------------------------------------------------
+    log('5. A and B join and see each other');
+    const zoneA = track(
+      open,
+      await joinZone(baseUrl, 'A', joinOptions(a.session.accessToken, a.character.id)),
+    );
+    const readyA = await zoneA.ready();
+    check(
+      readyA.welcome.protocolVersion === PROTOCOL_VERSION,
+      `A: welcome.protocolVersion ${readyA.welcome.protocolVersion}, expected ${PROTOCOL_VERSION}`,
+    );
+    check(
+      readyA.welcome.zone.id === a.character.zoneId,
+      `A: welcome.zone.id ${readyA.welcome.zone.id}, expected the character's zone ${a.character.zoneId}`,
+    );
+    const zoneB = track(
+      open,
+      await joinZone(baseUrl, 'B', joinOptions(b.session.accessToken, b.character.id)),
+    );
+    const readyB = await zoneB.ready();
+    check(readyA.self !== readyB.self, `A and B got the same entity id ${readyA.self}`);
+
+    for (const viewer of [zoneA, zoneB]) {
+      await waitFor(
+        `${viewer.label} sees A and B`,
+        TIMEOUTS.visibility,
+        () => matches(viewer.player(readyA.self), a) && matches(viewer.player(readyB.self), b),
+        () => viewer.describe(),
+      );
+    }
+    log(`  ${zoneA.describe()}`);
+    const beforeLeave = zoneA.player(readyA.self);
+    check(beforeLeave, 'A: own player missing from the state');
+    const savedA = { x: beforeLeave.x, z: beforeLeave.z };
+
+    // 6. A leaves -> B sees the removal ------------------------------------------------
+    log('6. A leaves');
+    await zoneA.leave();
+    await waitFor(
+      'B sees A removed',
+      TIMEOUTS.visibility,
+      () => zoneB.player(readyA.self) === undefined,
+      () => zoneB.describe(),
+    );
+
+    // 7. A rejoins at the saved position -----------------------------------------------
+    log('7. A rejoins');
+    const zoneA2 = track(
+      open,
+      await joinZone(baseUrl, 'A (rejoin)', joinOptions(a.session.accessToken, a.character.id)),
+    );
+    const readyA2 = await zoneA2.ready();
+    const rejoined = await waitFor(
+      'A (rejoin) sees its own player',
+      TIMEOUTS.visibility,
+      () => zoneA2.player(readyA2.self),
+      () => zoneA2.describe(),
+    );
+    check(
+      Math.abs(rejoined.x - savedA.x) < POSITION_EPSILON &&
+        Math.abs(rejoined.z - savedA.z) < POSITION_EPSILON,
+      `A (rejoin): position (${rejoined.x}, ${rejoined.z}), expected the position before leaving (${savedA.x}, ${savedA.z})`,
+    );
+    await waitFor(
+      'B sees A again',
+      TIMEOUTS.visibility,
+      () => matches(zoneB.player(readyA2.self), a),
+      () => zoneB.describe(),
+    );
+
+    // 8. Duplicate login of B ----------------------------------------------------------
+    log('8. duplicate login of B');
+    const zoneB2 = track(
+      open,
+      await joinZone(baseUrl, 'B (second tab)', joinOptions(b.session.accessToken, b.character.id)),
+    );
+    const readyB2 = await zoneB2.ready();
+    check(
+      readyB2.self === readyB.self,
+      `B (second tab): self entity ${readyB2.self}, expected the taken-over entity ${readyB.self}`,
+    );
+    await waitFor(
+      'the first B connection is closed',
+      TIMEOUTS.leave,
+      () => zoneB.leftWith !== undefined,
+    );
+    const kick = zoneB.errors.find((e) => e.code === ERROR_CODES.kicked_duplicate_login.code);
+    check(
+      kick,
+      `B (first tab): closed without an error ${ERROR_CODES.kicked_duplicate_login.code} message (errors: ${JSON.stringify(zoneB.errors)})`,
+    );
+    check(
+      kick.i18nKey === ERROR_CODES.kicked_duplicate_login.i18nKey,
+      `B (first tab): kick i18nKey ${kick.i18nKey}, expected ${ERROR_CODES.kicked_duplicate_login.i18nKey}`,
+    );
+    await expectExactlyTwo(zoneA2, readyA2.self, readyB.self);
+    await waitFor(
+      'B (second tab) sees A and B',
+      TIMEOUTS.visibility,
+      () => matches(zoneB2.player(readyA2.self), a) && matches(zoneB2.player(readyB.self), b),
+      () => zoneB2.describe(),
+    );
+
+    // 9. Refresh rotation, conflict, logout --------------------------------------------
+    log('9. refresh rotation + logout');
+    await checkRefreshFlow(http, a.session);
+
+    // 10. Everybody leaves -------------------------------------------------------------
+    log('10. everybody leaves');
+    await zoneB2.leave();
+    await waitFor(
+      'A sees B removed',
+      TIMEOUTS.visibility,
+      () => zoneA2.player(readyB.self) === undefined,
+      () => zoneA2.describe(),
+    );
+    await zoneA2.leave();
+  } finally {
+    await Promise.all(open.map((zone) => zone.leaveQuietly()));
+  }
+}
+
+async function prepareActor(
+  http: E2eHttp,
+  player: E2ePlayer,
+  password: string,
+  log: (line: string) => void,
+): Promise<Actor> {
+  const session = await loginOrRegister(http, player, password, log);
+  const character = await ensureCharacter(http, session, player, log);
+  return { player, session, character };
+}
+
+function track(open: ZoneClient[], zone: ZoneClient): ZoneClient {
+  open.push(zone);
+  return zone;
+}
+
+function matches(view: PlayerStateView | undefined, actor: Actor): boolean {
+  return (
+    view !== undefined &&
+    view.name === actor.character.name &&
+    view.classId === actor.character.classId
+  );
+}
+
+/** A must see exactly A and B, and keep seeing exactly them for a moment (no ghost of the old B). */
+async function expectExactlyTwo(viewer: ZoneClient, selfA: number, selfB: number): Promise<void> {
+  const exact = (): boolean => {
+    const ids = viewer.players().map((p) => p.id);
+    return ids.length === 2 && ids.includes(selfA) && ids.includes(selfB);
+  };
+  await waitFor('A sees exactly A and B', TIMEOUTS.visibility, exact, () => viewer.describe());
+  await sleep(TIMEOUTS.settle);
+  check(exact(), `after the duplicate login: ${viewer.describe()}, expected exactly A and B`);
+  const count = viewer.state?.playerCount;
+  check(count === 2, `after the duplicate login: playerCount ${String(count)}, expected 2`);
+}
+
+/**
+ * Rotation (200 + new cookie), CSRF guard, reuse of the rotated cookie inside the grace window
+ * (409 refresh_conflict), logout (204, cookie cleared) and refresh after logout (401).
+ */
+async function checkRefreshFlow(http: E2eHttp, session: E2eSession): Promise<void> {
+  const original = session.refreshCookie;
+
+  expectError(await http.post(API_ROUTES.refresh, { refreshCookie: original }), 403, 'csrf_failed');
+
+  const rotated = await http.post(API_ROUTES.refresh, { refreshCookie: original, csrf: true });
+  const refreshed = expectOk(rotated, 200, SessionResponseSchema);
+  check(refreshed.account.id === session.accountId, 'refresh: session belongs to another account');
+  const next = expectRefreshCookie(rotated, 'refresh');
+  check(next !== original, 'refresh: the refresh cookie was not rotated');
+
+  const reused = await http.post(API_ROUTES.refresh, { refreshCookie: original, csrf: true });
+  if (reused.status !== 409) {
+    throw new E2eError(
+      `refresh with the rotated cookie: expected 409 refresh_conflict inside the grace window, got ${reused.status}` +
+        ' (REFRESH_REUSE_GRACE_S too small or reuse revoked the family)',
+    );
+  }
+  expectError(reused, 409, 'refresh_conflict');
+
+  const logout = await http.post(API_ROUTES.logout, { refreshCookie: next, csrf: true });
+  expectStatus(logout, 204);
+  expectClearedRefreshCookie(logout, 'logout');
+
+  const afterLogout = await http.post(API_ROUTES.refresh, { refreshCookie: next, csrf: true });
+  expectError(afterLogout, 401, 'session_expired');
+}

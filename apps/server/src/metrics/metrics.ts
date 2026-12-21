@@ -16,10 +16,80 @@ export interface ServerMetrics {
   /** Bytes sent to clients; placeholder until transport-level accounting lands (M6). */
   readonly bytesOut: Counter;
   readonly entitiesPerZone: Gauge<'zone'>;
+
+  // --- M1: auth, characters, zone joins (label values are fixed enums, never user data) ---
+  /** result: ok | invalid_request | email_taken | rate_limited | error */
+  readonly authRegistrations: Counter<'result'>;
+  /** result: ok | invalid_request | invalid_credentials | banned | rate_limited | error */
+  readonly authLogins: Counter<'result'>;
+  /**
+   * result: ok | expired | reuse | conflict | invalid_request (missing CSRF header) |
+   * rate_limited | error. A banned or deleted account counts as `expired`.
+   */
+  readonly authRefreshes: Counter<'result'>;
+  /** HTTP requests rejected by a rate limit; route: register | login | refresh | characters */
+  readonly httpRateLimited: Counter<'route'>;
+  /**
+   * result: ok | invalid_request | class_unknown | invalid | reserved | taken | limit |
+   * rate_limited | error (only authenticated requests are counted)
+   */
+  readonly charactersCreated: Counter<'result'>;
+  /** result: ok | outdated | invalid | unauthorized | character_not_found | error */
+  readonly zoneJoins: Counter<'result'>;
+  /** Older connections kicked because the same character joined again. */
+  readonly duplicateKicks: Counter;
+  /** Successful reconnections within RECONNECT_WINDOW_S. */
+  readonly reconnects: Counter;
+  /** Character state saves; trigger: leave | autosave | shutdown, result: ok | conflict | error */
+  readonly characterSaves: Counter<'trigger' | 'result'>;
+
+  // --- M2: movement and AOI ---
+  /** Wall time of one A* search (sim profiler section `movement.path_search`). */
+  readonly pathSearchDuration: Histogram<'zone'>;
+  /** A* node expansions of successful searches (`movement.started.searchNodes`). */
+  readonly pathSearchNodes: Histogram<'zone'>;
+  /**
+   * Movement intents by outcome; result: ok | invalid | out_of_bounds | blocked | too_far |
+   * unreachable | busy (one per `move_to` command outcome).
+   */
+  readonly pathSearches: Counter<'result'>;
+  /** AOI cells that hold at least one entity (`aoiStats(world).occupiedCells`). */
+  readonly aoiCells: Gauge<'zone'>;
+  /** AOI visibility changes mirrored into client views; kind: entered | left */
+  readonly aoiEvents: Counter<'kind'>;
+
+  // --- M3: mobs, combat, death ---
+  /** Mobs of the zone without `vitals.dead` (sampled after every step). */
+  readonly mobsAlive: Gauge<'zone'>;
+  /** Resolved swings (`combat.attack_resolved`); kind: hit | crit | miss */
+  readonly combatEvents: Counter<'kind'>;
+  /** Wall time of one `ai.think` run (sim profiler section `ai.think`). */
+  readonly aiTickDuration: Histogram<'zone'>;
+  /** Deaths (`vitals.died`); kind: player | mob */
+  readonly deaths: Counter<'kind'>;
+  /**
+   * `combat_rejected` messages sent; reason: invalid | not_found | out_of_range | not_attackable |
+   * target_dead | dead | not_dead
+   */
+  readonly combatRejected: Counter<'reason'>;
+
+  // --- M4: experience and levels ---
+  /** XP points given to players (`progression.xp_gained`, after the level modifier). */
+  readonly xpAwarded: Counter;
+  /** Level-up events (`progression.leveled_up`; one per grant, also for several levels). */
+  readonly levelUps: Counter;
 }
 
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
 const TICK_BUCKETS_MS = [0.5, 1, 2, 5, 10, 20, 30, 50, 100, 250];
+/**
+ * One A* search stays inside the area a max_path_length_m path can cover (<= max_search_nodes,
+ * ~100 000 nodes = some 10-30 ms in the worst case; typical clicks need well under 1 ms).
+ */
+const PATH_SEARCH_BUCKETS_MS = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 50];
+/** One AI think pass over all mobs of a zone (includes their path searches). */
+const AI_TICK_BUCKETS_MS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 25];
+const PATH_NODE_BUCKETS = [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
 
 export function createMetrics(): ServerMetrics {
   const registry = new Registry();
@@ -60,6 +130,131 @@ export function createMetrics(): ServerMetrics {
       name: 'ronnage_entities_per_zone',
       help: 'Simulated entities per zone',
       labelNames: ['zone'],
+      registers,
+    }),
+    authRegistrations: new Counter({
+      name: 'ronnage_auth_registrations_total',
+      help: 'Account registration attempts by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    authLogins: new Counter({
+      name: 'ronnage_auth_logins_total',
+      help: 'Login attempts by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    authRefreshes: new Counter({
+      name: 'ronnage_auth_refreshes_total',
+      help: 'Refresh token exchanges by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    httpRateLimited: new Counter({
+      name: 'ronnage_http_rate_limited_total',
+      help: 'HTTP API requests rejected by rate limits',
+      labelNames: ['route'],
+      registers,
+    }),
+    charactersCreated: new Counter({
+      name: 'ronnage_characters_created_total',
+      help: 'Character creation attempts by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    zoneJoins: new Counter({
+      name: 'ronnage_zone_joins_total',
+      help: 'Zone room join attempts by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    duplicateKicks: new Counter({
+      name: 'ronnage_zone_duplicate_kicks_total',
+      help: 'Connections replaced by a newer login of the same character',
+      registers,
+    }),
+    reconnects: new Counter({
+      name: 'ronnage_zone_reconnects_total',
+      help: 'Clients that reconnected within the reconnection window',
+      registers,
+    }),
+    characterSaves: new Counter({
+      name: 'ronnage_character_saves_total',
+      help: 'Character state saves by trigger and result',
+      labelNames: ['trigger', 'result'],
+      registers,
+    }),
+    pathSearchDuration: new Histogram({
+      name: 'ronnage_path_search_duration_ms',
+      help: 'Duration of one A* path search in milliseconds',
+      labelNames: ['zone'],
+      buckets: PATH_SEARCH_BUCKETS_MS,
+      registers,
+    }),
+    pathSearchNodes: new Histogram({
+      name: 'ronnage_path_search_nodes',
+      help: 'A* node expansions of successful path searches',
+      labelNames: ['zone'],
+      buckets: PATH_NODE_BUCKETS,
+      registers,
+    }),
+    pathSearches: new Counter({
+      name: 'ronnage_path_searches_total',
+      help: 'Movement intents (move_to) by outcome',
+      labelNames: ['result'],
+      registers,
+    }),
+    aoiCells: new Gauge({
+      name: 'ronnage_aoi_cells',
+      help: 'Occupied area-of-interest cells per zone',
+      labelNames: ['zone'],
+      registers,
+    }),
+    aoiEvents: new Counter({
+      name: 'ronnage_aoi_events_total',
+      help: 'Area-of-interest visibility changes by kind',
+      labelNames: ['kind'],
+      registers,
+    }),
+    mobsAlive: new Gauge({
+      name: 'ronnage_mobs_alive',
+      help: 'Living mobs per zone',
+      labelNames: ['zone'],
+      registers,
+    }),
+    combatEvents: new Counter({
+      name: 'ronnage_combat_events_total',
+      help: 'Resolved swings by kind (hit, crit, miss)',
+      labelNames: ['kind'],
+      registers,
+    }),
+    aiTickDuration: new Histogram({
+      name: 'ronnage_ai_tick_duration_ms',
+      help: 'Duration of one AI think pass of a zone in milliseconds',
+      labelNames: ['zone'],
+      buckets: AI_TICK_BUCKETS_MS,
+      registers,
+    }),
+    deaths: new Counter({
+      name: 'ronnage_deaths_total',
+      help: 'Deaths by kind (player, mob)',
+      labelNames: ['kind'],
+      registers,
+    }),
+    combatRejected: new Counter({
+      name: 'ronnage_combat_rejected_total',
+      help: 'Refused target/attack/respawn intents by reason',
+      labelNames: ['reason'],
+      registers,
+    }),
+    xpAwarded: new Counter({
+      name: 'ronnage_xp_awarded_total',
+      help: 'XP points given to players',
+      registers,
+    }),
+    levelUps: new Counter({
+      name: 'ronnage_level_ups_total',
+      help: 'Level-up events of players (one per grant)',
       registers,
     }),
   };

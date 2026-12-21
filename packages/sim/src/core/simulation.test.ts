@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { createTestContent, createTestSimulation, eventLog, runTicks } from '../testing';
 import type { CommandHandler } from './commands';
+import { profiled, type SimProfiler } from './context';
 import type { EntityId } from './types';
 import type { GameModule } from './module';
 import { ModuleRegistryError } from './registry';
@@ -193,5 +194,36 @@ describe('Simulation', () => {
     expect(() =>
       createSimulation({ ...base, modules: [{ id: 'loot', dependsOn: ['inventory'] }] }),
     ).toThrow(ModuleRegistryError);
+  });
+});
+
+describe('profiler hook', () => {
+  const timed: GameModule = {
+    id: 'timed',
+    systems: [
+      {
+        id: 'timed.work',
+        phase: 'update',
+        run: (ctx) => {
+          const value = profiled(ctx, 'timed.section', () => ctx.rng.int(1, 6));
+          ctx.bus.emit('dice.rolled', { entity: 0, value, tick: ctx.clock.tick });
+        },
+      },
+    ],
+  };
+
+  it('measures sections without changing results', () => {
+    const sections: string[] = [];
+    const profiler: SimProfiler = {
+      measure(section, fn) {
+        sections.push(section);
+        return fn();
+      },
+    };
+    const base = { modules: [timed], seed: 42, tickMs: 100, content: createTestContent() };
+    const withProfiler = createSimulation({ ...base, profiler });
+    const without = createSimulation(base);
+    expect(runTicks(withProfiler, 3)).toEqual(runTicks(without, 3));
+    expect(sections).toEqual(['timed.section', 'timed.section', 'timed.section']);
   });
 });

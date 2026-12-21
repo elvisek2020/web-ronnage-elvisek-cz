@@ -1,66 +1,48 @@
 import type { Translate } from '../i18n';
-import type { ConnectionStatus } from '../net';
+import { el, type Screen } from './dom';
 
 export interface Hud {
-  setStatus(status: ConnectionStatus): void;
-  /** Shows a persistent error notice (i18n key), e.g. when WebGL is unavailable. */
+  /** Replaces the current screen (auth, characters, world HUD, loading). */
+  show(screen: Screen): void;
+  /** Shows a persistent error banner (i18n key) that outlives screen changes, e.g. no WebGL. */
   showError(i18nKey: string): void;
+  /** Version of the server the client talks to (shown as a tooltip next to the client version). */
+  setServerVersion(version: string): void;
 }
 
-function element<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-  parent: HTMLElement,
-): HTMLElementTagNameMap[K] {
-  const el = document.createElement(tag);
-  el.className = className;
-  parent.append(el);
-  return el;
-}
-
-const STATUS_KEYS: Record<ConnectionStatus['kind'], string> = {
-  connecting: 'ui.connecting',
-  connected: 'ui.connected',
-  disconnected: 'ui.disconnected',
-};
-
-/** HTML overlay above the canvas: connection status, error notices and the build version. */
+/**
+ * HTML overlay above the canvas: a slot for the current screen, a persistent error banner and the
+ * build version. The overlay ignores pointer events except on interactive panels.
+ */
 export function createHud(root: HTMLElement, t: Translate, version: string): Hud {
   root.classList.add('hud');
 
-  const status = element('div', 'hud__panel hud__status', root);
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-  element('span', 'hud__dot', status).setAttribute('aria-hidden', 'true');
-  const statusText = element('span', 'hud__status-text', status);
+  const slot = el('div', { className: 'hud__screen' });
+  const banner = el('div', { className: 'hud__panel hud__banner', attrs: { role: 'alert' } });
+  banner.hidden = true;
+  const versionLabel = el('footer', {
+    className: 'hud__version',
+    text: t('ui.version', { version }),
+  });
+  root.append(slot, banner, versionLabel);
 
-  const notice = element('div', 'hud__panel hud__notice', root);
-  notice.setAttribute('role', 'alert');
-  notice.hidden = true;
-
-  const versionLabel = element('footer', 'hud__version', root);
-  versionLabel.textContent = t('ui.version', { version });
-
-  // Keys of errors that outlive connection changes (render failure) vs. those that clear on rejoin.
-  let persistentError: string | null = null;
-  const showNotice = (key: string | null) => {
-    const shown = persistentError ?? key;
-    notice.hidden = shown === null;
-    notice.textContent = shown === null ? '' : t(shown);
-  };
+  let current: Screen | null = null;
 
   return {
-    setStatus(next) {
-      status.dataset.state = next.kind;
-      statusText.textContent = t(STATUS_KEYS[next.kind]);
-      showNotice(next.kind === 'disconnected' ? next.errorKey : null);
-      if (next.kind === 'connected' && next.serverVersion) {
-        versionLabel.dataset.serverVersion = next.serverVersion;
-      }
+    show(screen) {
+      current?.destroy?.();
+      current = screen;
+      slot.replaceChildren(screen.element);
+      // Move focus into the new screen for keyboard and screen-reader users.
+      screen.element.querySelector<HTMLElement>('[data-autofocus], input')?.focus();
     },
     showError(key) {
-      persistentError = key;
-      showNotice(null);
+      banner.hidden = false;
+      banner.textContent = t(key);
+    },
+    setServerVersion(serverVersion) {
+      versionLabel.title = serverVersion;
+      versionLabel.dataset.serverVersion = serverVersion;
     },
   };
 }

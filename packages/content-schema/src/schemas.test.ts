@@ -24,7 +24,7 @@ const mob = {
   id: 'mob.thornback_boar',
   name_key: 'mob.thornback_boar.name',
   level: 3,
-  model: 'boar_brown',
+  appearance: { model: 'boar', color: '#6b4a2f', scale: 1 },
   stats: {
     hp: 120,
     mp: 0,
@@ -34,6 +34,7 @@ const mob = {
     mdef: 12,
     atk_speed: 1.1,
     move_speed: 4,
+    attack_range: 1.8,
   },
   ai: { type: 'aggressive', aggro_range: 6, leash_range: 20 },
   xp: 60,

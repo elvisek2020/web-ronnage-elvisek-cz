@@ -1,0 +1,21 @@
+id: mob.forest_weaver
+name_key: mob.forest_weaver.name
+level: 2
+appearance: { model: spider, color: '#3d4a2c', scale: 0.9 }
+stats:
+  {
+    hp: 55,
+    mp: 0,
+    patk: 11,
+    pdef: 5,
+    matk: 0,
+    mdef: 5,
+    atk_speed: 1.0,
+    move_speed: 4.8,
+    attack_range: 1.5,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 18 }
+xp: 35
+sp: 3
+drop_table: drop.forest_weaver
+respawn_s: 20

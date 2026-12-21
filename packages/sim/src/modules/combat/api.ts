@@ -1,0 +1,139 @@
+import type { CommandResult, EntityId, SimContext, World } from '../../core';
+import { MovePath, stopMoving } from '../movement';
+import { InZone, Position } from '../spatial';
+import { CombatStats, Dead, Faction, Health } from '../vitals';
+import { AutoAttack, Target } from './components';
+import { COMBAT_ERRORS, type AutoAttackStopReason } from './types';
+
+/** Module id stored in `MovePath.by` for approach paths. */
+export const COMBAT_MODULE_ID = 'combat';
+
+/** @internal Centre-to-centre distance in the XZ plane. */
+export function distanceXZ(a: { x: number; z: number }, b: { x: number; z: number }): number {
+  const dx = b.x - a.x;
+  const dz = b.z - a.z;
+  return Math.sqrt(dx * dx + dz * dz);
+}
+
+/** Which checks of M3.md §5.4 to run (`target` skips faction and target-dead). */
+interface CheckOptions {
+  faction: boolean;
+  targetDead: boolean;
+}
+
+/**
+ * @internal Shared validation of `combat.target`, `combat.attack` and `startAutoAttack`
+ * (M3.md §5.4; numbering with step 2 = payload): 1 actor, 3 actor dead, 4 target, 5 faction,
+ * 6 distance, 7 target dead. Returns the failure reason or null.
+ */
+export function checkTarget(
+  world: World,
+  maxDistance: number,
+  attacker: EntityId,
+  target: EntityId,
+  options: CheckOptions,
+): string | null {
+  // 1. attacker
+  if (!world.exists(attacker)) return COMBAT_ERRORS.invalid_actor;
+  const position = world.get(attacker, Position);
+  const inZone = world.get(attacker, InZone);
+  if (!position || !inZone || !world.has(attacker, Health) || !world.has(attacker, CombatStats)) {
+    return COMBAT_ERRORS.invalid_actor;
+  }
+  // 3. attacker dead
+  if (world.has(attacker, Dead)) return COMBAT_ERRORS.dead;
+  // 4. target
+  if (!Number.isInteger(target) || !world.exists(target)) return COMBAT_ERRORS.not_found;
+  const targetPosition = world.get(target, Position);
+  const targetZone = world.get(target, InZone);
+  if (
+    !targetPosition ||
+    !targetZone ||
+    !world.has(target, Health) ||
+    targetZone.zoneId !== inZone.zoneId
+  ) {
+    return COMBAT_ERRORS.not_found;
+  }
+  // 5. faction
+  if (options.faction) {
+    const own = world.get(attacker, Faction);
+    const other = world.get(target, Faction);
+    if (!own || !other || own.id === other.id || target === attacker) {
+      return COMBAT_ERRORS.not_attackable;
+    }
+  }
+  // 6. distance
+  if (distanceXZ(position, targetPosition) > maxDistance) return COMBAT_ERRORS.out_of_range;
+  // 7. target dead
+  if (options.targetDead && world.has(target, Dead)) return COMBAT_ERRORS.target_dead;
+  return null;
+}
+
+/**
+ * Starts (or retargets) the auto-attack of `attacker` on `target` (M3.md §5.4): the checks of
+ * `combat.attack` steps 1 and 3-7, then sets Target + AutoAttack and emits
+ * `combat.auto_attack_started` (not when it already attacks that target). Used by the `attack`
+ * command (players) and by `ai` (mobs, seq 0).
+ */
+export function startAutoAttack(
+  ctx: SimContext,
+  attacker: EntityId,
+  target: EntityId,
+  options: { seq?: number } = {},
+): CommandResult {
+  const { world, bus, content } = ctx;
+  const failure = checkTarget(
+    world,
+    content.balance.combat.max_target_distance_m,
+    attacker,
+    target,
+    { faction: true, targetDead: true },
+  );
+  if (failure) return { ok: false, reason: failure };
+  const seq = options.seq ?? 0;
+  world.add(attacker, Target, { entity: target });
+  const current = world.get(attacker, AutoAttack);
+  if (current && current.target === target) {
+    // Same target: no event. A new seq re-plans the approach with that seq (client "newest intent").
+    if (current.seq !== seq)
+      world.add(attacker, AutoAttack, { ...current, seq, repathAtMs: 0, goal: null });
+    return { ok: true };
+  }
+  world.add(attacker, AutoAttack, { target, seq, repathAtMs: 0, goal: null });
+  bus.emit('combat.auto_attack_started', { entity: attacker, target });
+  return { ok: true };
+}
+
+/**
+ * Ends the auto-attack (if any): removes AutoAttack, stops an approach path planned by `combat`
+ * (`stopMoving`, only when `MovePath.by === 'combat'`), emits `combat.auto_attack_stopped`.
+ * Returns false when it was not attacking. Target stays selected.
+ */
+export function stopAutoAttack(
+  ctx: SimContext,
+  attacker: EntityId,
+  reason: AutoAttackStopReason,
+): boolean {
+  const { world, bus } = ctx;
+  if (!world.exists(attacker)) return false;
+  const current = world.get(attacker, AutoAttack);
+  if (!current) return false;
+  world.remove(attacker, AutoAttack);
+  if (world.get(attacker, MovePath)?.by === COMBAT_MODULE_ID) stopMoving(ctx, attacker, 'halted');
+  bus.emit('combat.auto_attack_stopped', { entity: attacker, target: current.target, reason });
+  return true;
+}
+
+/** The entity being auto-attacked by `attacker`, or null. */
+export function autoAttackTargetOf(world: World, attacker: EntityId): EntityId | null {
+  if (!world.exists(attacker)) return null;
+  return world.get(attacker, AutoAttack)?.target ?? null;
+}
+
+/** True when some entity is auto-attacking `entity` (also while it still approaches). */
+export function isAutoAttacked(world: World, entity: EntityId): boolean {
+  for (const attacker of world.query(AutoAttack)) {
+    if (world.get(attacker, AutoAttack)?.target === entity) return true;
+  }
+  return false;
+}

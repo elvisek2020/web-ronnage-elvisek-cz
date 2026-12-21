@@ -40,8 +40,9 @@ module.exports = {
     {
       name: 'no-unresolvable',
       severity: 'error',
+      comment: 'Vite virtual modules (virtual:*) are resolved by a Vite plugin at build time.',
       from: {},
-      to: { couldNotResolve: true },
+      to: { couldNotResolve: true, pathNot: '^virtual:' },
     },
     {
       name: 'no-undeclared-deps',

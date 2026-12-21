@@ -1,5 +1,19 @@
 /** Bump on any incompatible change of messages, join options or state shape. */
-export const PROTOCOL_VERSION = 1;
+/** v2 (M1): join options carry `accessToken` + `characterId`; zone state has `players`. */
+/**
+ * v3 (M2): `move_to.seq`, `stop`, S->C `path` / `move_rejected`, `welcome.playerSpeedMps`;
+ * player state has quantised `x`/`z`/`heading` + `moving`, and `players` is AOI-filtered.
+ */
+/**
+ * v4 (M3): `target {entityId|null}`, `attack.seq`, `respawn`; S->C `combat_events` (batched,
+ * replaces the unused `combat_event`), `vitals`, `auto_attack`, `combat_rejected`, `died`;
+ * `move_rejected` reason `immobile`; player state `level`/`hpPct`/`dead`; AOI-filtered `mobs`.
+ */
+/**
+ * M4 adds S->C `progress`, `stats` and gives the never-sent `xp_gain` its payload; all additive
+ * (old clients ignore unknown messages, no C->S, join or state change), so the version stays 4.
+ */
+export const PROTOCOL_VERSION = 4;
 
 /** Colyseus room name of the zone room (server `define`, client `joinOrCreate`). */
 export const ZONE_ROOM_NAME = 'zone';
@@ -10,3 +24,9 @@ export const ZONE_ROOM_NAME = 'zone';
  * Client: `new Client(`${location.origin}${COLYSEUS_PATH_PREFIX}`)`.
  */
 export const COLYSEUS_PATH_PREFIX = '/ws';
+
+/**
+ * Path prefix of the HTTP API (auth, characters). Unlike `/ws` it is NOT stripped: nginx and the
+ * Vite proxy forward `/api/*` unchanged to the server, which mounts its router at `/api`.
+ */
+export const API_PATH_PREFIX = '/api';

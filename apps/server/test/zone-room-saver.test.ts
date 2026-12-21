@@ -1,0 +1,123 @@
+import { pino } from 'pino';
+import { describe, expect, it } from 'vitest';
+import type { SaveCharacterResult } from '../src/characters/types';
+import { createMetrics } from '../src/metrics';
+import { CharacterSaver, type CharacterSnapshot } from '../src/rooms/character-saver';
+import { counterValue, FakeCharacters } from './support-room';
+
+const at = (x: number): CharacterSnapshot => ({
+  zoneId: 'zone.a',
+  x,
+  z: 0,
+  heading: 0,
+  hp: 1,
+  mp: 1,
+  level: 3,
+  xp: 40 + x,
+  sp: 7,
+});
+
+function setup() {
+  const characters = new FakeCharacters();
+  const metrics = createMetrics();
+  const saver = new CharacterSaver(characters, metrics, pino({ level: 'silent' }));
+  return { characters, metrics, saver };
+}
+
+describe('CharacterSaver', () => {
+  it('serialises saves of one character and chains the versions', async () => {
+    const { characters, saver } = setup();
+    const record = characters.add({ version: 5 });
+    saver.track(record.id, record.version);
+
+    const first = saver.save(record.id, at(1), 'autosave', false);
+    const second = saver.save(record.id, at(2), 'leave', true);
+    expect(saver.isSaving(record.id)).toBe(true);
+    await Promise.all([first, second]);
+
+    expect(characters.saves.map((s) => [s.x, s.expectedVersion, s.leftWorld])).toEqual([
+      [1, 5, false],
+      [2, 6, true],
+    ]);
+    expect(characters.records.get(record.id)).toMatchObject({ x: 2, version: 7 });
+    // M4: level/XP/SP travel with every save.
+    expect(characters.saves.map((s) => [s.level, s.xp, s.sp])).toEqual([
+      [3, 41, 7],
+      [3, 42, 7],
+    ]);
+    expect(characters.records.get(record.id)).toMatchObject({ level: 3, xp: 42, sp: 7 });
+    expect(saver.isSaving(record.id)).toBe(false);
+  });
+
+  it('keeps a newer written version when a character re-enters with a stale record', async () => {
+    const { characters, saver } = setup();
+    const record = characters.add({ version: 1 });
+    saver.track(record.id, 1);
+    const leaving = saver.save(record.id, at(1), 'leave', true);
+    saver.track(record.id, 1); // rejoin loaded before the leave save finished
+    await leaving;
+    await saver.save(record.id, at(2), 'autosave', false);
+    expect(characters.saves.map((s) => s.expectedVersion)).toEqual([1, 2]);
+  });
+
+  it('counts conflicts and repository errors without rejecting', async () => {
+    const { characters, metrics, saver } = setup();
+    const record = characters.add();
+    saver.track(record.id, record.version);
+
+    characters.saveMode = 'conflict';
+    // A failed save resolves with the unchanged expected version.
+    await expect(saver.save(record.id, at(1), 'leave', true)).resolves.toBe(record.version);
+    characters.saveMode = 'throw';
+    await expect(saver.save(record.id, at(1), 'autosave', false)).resolves.toBe(record.version);
+    characters.saveMode = 'ok';
+    await expect(saver.save(record.id, at(1), 'shutdown', true)).resolves.toBe(record.version + 1);
+
+    const saves = metrics.characterSaves;
+    expect(await counterValue(saves, { trigger: 'leave', result: 'conflict' })).toBe(1);
+    expect(await counterValue(saves, { trigger: 'autosave', result: 'error' })).toBe(1);
+    expect(await counterValue(saves, { trigger: 'shutdown', result: 'ok' })).toBe(1);
+  });
+
+  it('maps not_found to the error result', async () => {
+    const { metrics, saver } = setup();
+    saver.track('00000000-0000-4000-8000-000000000000', 1);
+    await saver.save('00000000-0000-4000-8000-000000000000', at(1), 'leave', true);
+    expect(await counterValue(metrics.characterSaves, { result: 'error' })).toBe(1);
+  });
+
+  it('settle() waits for every queued save', async () => {
+    const { characters, saver } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const record = characters.add();
+    const original = characters.saveState.bind(characters);
+    characters.saveState = async (update): Promise<SaveCharacterResult> => {
+      await gate;
+      return original(update);
+    };
+    saver.track(record.id, record.version);
+    void saver.save(record.id, at(9), 'shutdown', true);
+
+    let settled = false;
+    const settling = saver.settle().then(() => (settled = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(settled).toBe(false);
+    release();
+    await settling;
+    expect(characters.records.get(record.id)?.x).toBe(9);
+  });
+
+  it('forgets a released character once its saves finished', async () => {
+    const { characters, saver } = setup();
+    const record = characters.add({ version: 4 });
+    saver.track(record.id, 4);
+    const pending = saver.save(record.id, at(1), 'leave', true);
+    saver.release(record.id);
+    await pending;
+    // A fresh slot starts from the version loaded on the next join.
+    saver.track(record.id, 5);
+    await saver.save(record.id, at(2), 'leave', true);
+    expect(characters.saves.map((s) => s.expectedVersion)).toEqual([4, 5]);
+  });
+});

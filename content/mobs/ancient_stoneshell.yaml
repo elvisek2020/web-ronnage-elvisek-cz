@@ -1,0 +1,22 @@
+id: mob.ancient_stoneshell
+name_key: mob.ancient_stoneshell.name
+level: 6
+appearance: { model: beetle, color: '#4b4f5c', scale: 2.2 }
+# Mini-boss of the rocky slope: one at a time, long respawn. Kills a lone level-1 character.
+stats:
+  {
+    hp: 900,
+    mp: 0,
+    patk: 42,
+    pdef: 40,
+    matk: 0,
+    mdef: 30,
+    atk_speed: 0.8,
+    move_speed: 3.6,
+    attack_range: 2.6,
+  }
+ai: { type: aggressive, aggro_range: 9, leash_range: 26 }
+xp: 400
+sp: 30
+drop_table: drop.ancient_stoneshell
+respawn_s: 300

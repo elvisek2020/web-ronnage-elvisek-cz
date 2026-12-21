@@ -1,0 +1,15 @@
+id: class.rune_mage
+name_key: class.rune_mage.name
+description_key: class.rune_mage.description
+appearance: { color: '#3f6fb5' }
+attributes: { str: 11, dex: 16, con: 14, int: 26, wis: 20, will: 18 }
+base_hp: 80
+base_mp: 110
+hp_per_level: 9
+mp_per_level: 12
+# Auto-attack is a short-range rune bolt. Level-1 base numbers before attribute factors
+# (derivePlayerStats); growth is added per level.
+combat: { patk: 14, pdef: 8, matk: 18, mdef: 12, atk_speed: 0.8, attack_range: 10 }
+growth: { patk: 1.1, pdef: 0.8, matk: 1.9, mdef: 1.2 }
+starting_zone: zone.greenhollow
+starting_items: [item.healing_draught]

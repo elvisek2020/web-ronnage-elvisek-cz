@@ -6,8 +6,9 @@
 #   Monitoring:  add --profile observability
 #
 # Topology: the client container (nginx, :8080) is the only entrypoint. It serves the SPA and
-# proxies /ws/ (Colyseus, websockets) and /health to the server. /metrics lives on a separate
-# server listener (:9464) bound only to the server's address on ronnage_obs (Prometheus).
+# proxies /ws/ (Colyseus, websockets, prefix stripped), /api/ (HTTP API, path kept) and /health
+# to the server. /metrics lives on a separate server listener (:9464) bound only to the server's
+# address on ronnage_obs (Prometheus).
 #
 # Networks:
 #   ronnage_proxy  client only (+ the reverse proxy, e.g. NPM, joins it in production)
@@ -16,8 +17,9 @@
 #   ronnage_db     server <-> postgres only
 # All are internal (no route out); nothing needs egress in M0.
 #
-# Every value has a dev default, so the stack starts without a .env file. Values come from
-# .env through compose interpolation only (no env_file), so each container sees just its own
+# Every value has a dev default, so the stack starts without a .env file (JWT_SECRET: the dev
+# override supplies a dev-only value, production requires it in .env). Values come from .env
+# through compose interpolation only (no env_file), so each container sees just its own
 # variables. See .env.example.
 
 name: ronnage
@@ -87,6 +89,20 @@ services:
       DATABASE_URL: postgres://ronnage:${POSTGRES_PASSWORD:-ronnage}@postgres:5432/ronnage
       LOG_LEVEL: ${LOG_LEVEL:-info}
       TICK_RATE_HZ: ${TICK_RATE_HZ:-10}
+      # Auth (ADR 0005). The server runs with NODE_ENV=production and refuses to start without
+      # JWT_SECRET (min. 32 chars): docker-compose.override.yml sets a dev-only value,
+      # docker-compose.prod.yml requires it in .env.
+      JWT_SECRET: ${JWT_SECRET:-}
+      ACCESS_TOKEN_TTL_S: ${ACCESS_TOKEN_TTL_S:-900}
+      REFRESH_TOKEN_TTL_S: ${REFRESH_TOKEN_TTL_S:-2592000}
+      REFRESH_REUSE_GRACE_S: ${REFRESH_REUSE_GRACE_S:-10}
+      COOKIE_SECURE: ${COOKIE_SECURE:-auto}
+      # Zone (ADR 0006).
+      RECONNECT_WINDOW_S: ${RECONNECT_WINDOW_S:-20}
+      AUTOSAVE_INTERVAL_S: ${AUTOSAVE_INTERVAL_S:-60}
+      # Multiplier of the per-IP HTTP API limits (ADR 0007), 1-1000. Production keeps 1; the dev
+      # override raises it so E2E runs and the bot runner (many accounts from one IP) fit.
+      HTTP_RATE_LIMIT_SCALE: ${HTTP_RATE_LIMIT_SCALE:-1}
       # CONTENT_BUNDLE: default is baked into the image (see apps/server/Dockerfile).
     tmpfs:
       - /tmp:size=64m,mode=1777

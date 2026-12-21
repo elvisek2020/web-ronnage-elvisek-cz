@@ -1,0 +1,345 @@
+/**
+ * Scenario tests for `spawn` (docs/milestones/M3.md §5.5): "given seed 42 + a hand-made test map
+ * with a mob area, when the zone is populated and mobs die, then these mobs, events and timers
+ * follow". Deaths are simulated by emitting `vitals.died` directly (spawn does not need combat).
+ */
+import type { MapArea, Zone, ZoneMap } from '@ronnage/content-schema';
+import { describe, expect, it } from 'vitest';
+import type { Command, EmittedEvent, EntityId, Simulation } from '../../core';
+import {
+  createTestContent,
+  createTestMap,
+  createTestMob,
+  createTestSimulation,
+  createTestZone,
+  eventLog,
+  runTicks,
+} from '../../testing';
+import { MoveSpeed, movementModule } from '../movement';
+import { presenceModule } from '../presence';
+import { InZone, isWalkable, navGridFor, Position, spatialModule } from '../spatial';
+import { CombatClock, CombatStats, Faction, Health, vitalsModule } from '../vitals';
+import { Mob, mobCount, mobTemplateOf, SPAWN_COMMANDS, SPAWN_ERRORS, spawnModule } from './index';
+
+const MODULES = [spatialModule, presenceModule, movementModule, vitalsModule, spawnModule];
+
+const WOLF = createTestMob({
+  id: 'mob.test_wolf',
+  stats: { hp: 40, patk: 7, pdef: 3, atk_speed: 1.5, move_speed: 4.5, attack_range: 1.4 },
+  respawnS: 3,
+});
+
+/** 24 x 24 cells (12 x 12 m); a wall block inside the den area. */
+const MAP_ROWS = Array.from({ length: 24 }, (_, row) =>
+  Array.from({ length: 24 }, (_, col) =>
+    row >= 4 && row < 10 && col >= 4 && col < 10 ? '#' : '.',
+  ).join(''),
+);
+
+function withAreas(map: ZoneMap, areas: MapArea[]): ZoneMap {
+  return { ...map, areas };
+}
+
+const DEN: MapArea = { kind: 'mob_area', name: 'den', x: 1, z: 1, width: 6, depth: 6 };
+
+function mapZone(spawns: Zone['spawns'], map: ZoneMap): Zone {
+  return { ...createTestZone({ id: 'zone.test_den', spawn: { x: 11, z: 11 }, map }), spawns };
+}
+
+function newSim(options: { seed?: number; zone?: Zone; map?: ZoneMap; corpseS?: number } = {}) {
+  const map = options.map ?? withAreas(createTestMap('map.test_den', MAP_ROWS), [DEN]);
+  const zone = options.zone ?? mapZone([{ mob: WOLF.id, count: 4, area: 'den' }], map);
+  const base = createTestContent();
+  return createTestSimulation({
+    modules: MODULES,
+    seed: options.seed ?? 42,
+    content: createTestContent({
+      maps: { [map.id]: map },
+      zones: { [zone.id]: zone },
+      mobs: { [WOLF.id]: WOLF },
+      balance: {
+        ...base.balance,
+        spawn: { corpse_s: options.corpseS ?? 1, spawn_attempts: 20 },
+      },
+    }),
+  });
+}
+
+const populate = (payload: unknown, actor: EntityId | null = null): Command => ({
+  type: SPAWN_COMMANDS.populate,
+  actor,
+  payload,
+});
+
+function ofType<K extends EmittedEvent['type']>(events: EmittedEvent[], type: K) {
+  return events.filter((e): e is Extract<EmittedEvent, { type: K }> => e.type === type);
+}
+
+function populated(sim: Simulation, zoneId = 'zone.test_den') {
+  sim.enqueue(populate({ zoneId }));
+  const report = sim.step();
+  expect(report.commands[0]?.result).toEqual({ ok: true });
+  return report;
+}
+
+function positions(sim: Simulation): { x: number; z: number; heading: number }[] {
+  return sim.world.query(Mob).map((e) => sim.world.require(e, Position));
+}
+
+function kill(sim: Simulation, entity: EntityId, killer: EntityId | null): void {
+  const pos = sim.world.require(entity, Position);
+  sim.bus.emit('vitals.died', { entity, killer, x: pos.x, z: pos.z });
+}
+
+describe('spawn.populate', () => {
+  it('spawns every slot in order with all mob components', () => {
+    const sim = newSim();
+    const report = populated(sim);
+    const spawned = ofType(report.events, 'spawn.mob_spawned');
+    expect(spawned.map((e) => e.payload.slot)).toEqual([0, 1, 2, 3]);
+    expect(mobCount(sim.world)).toBe(4);
+
+    for (const { payload } of spawned) {
+      const e = payload.entity;
+      expect(sim.world.get(e, Mob)).toEqual({
+        templateId: WOLF.id,
+        slot: payload.slot,
+        homeX: payload.x,
+        homeZ: payload.z,
+      });
+      expect(sim.world.get(e, Position)).toEqual({
+        x: payload.x,
+        z: payload.z,
+        heading: payload.heading,
+      });
+      expect(sim.world.get(e, InZone)).toEqual({ zoneId: 'zone.test_den' });
+      expect(sim.world.get(e, Health)).toEqual({ hp: 40, maxHp: 40 });
+      expect(sim.world.get(e, CombatStats)).toEqual({
+        patk: 7,
+        pdef: 3,
+        atkSpeed: 1.5,
+        attackRange: 1.4,
+      });
+      expect(sim.world.get(e, Faction)).toEqual({ id: 'monster' });
+      expect(sim.world.get(e, CombatClock)).toEqual({ lastMs: Number.NEGATIVE_INFINITY });
+      expect(sim.world.get(e, MoveSpeed)).toEqual({ mps: 4.5 });
+      expect(mobTemplateOf(sim.world, sim.content, e)).toBe(sim.content.mobs[WOLF.id]);
+      expect(payload.heading).toBeGreaterThanOrEqual(0);
+      expect(payload.heading).toBeLessThan(2 * Math.PI);
+    }
+  });
+
+  it('places mobs inside the area on walkable cells only', () => {
+    for (const seed of [1, 2, 3, 42, 99]) {
+      const sim = newSim({ seed });
+      populated(sim);
+      const grid = navGridFor(sim.content, 'zone.test_den');
+      for (const p of positions(sim)) {
+        expect(isWalkable(grid, p.x, p.z)).toBe(true);
+        expect(p.x).toBeGreaterThanOrEqual(DEN.x);
+        expect(p.x).toBeLessThanOrEqual(DEN.x + DEN.width);
+        expect(p.z).toBeGreaterThanOrEqual(DEN.z);
+        expect(p.z).toBeLessThanOrEqual(DEN.z + DEN.depth);
+      }
+    }
+  });
+
+  it('is deterministic for a seed', () => {
+    const a = newSim({ seed: 7 });
+    const b = newSim({ seed: 7 });
+    const c = newSim({ seed: 8 });
+    populated(a);
+    populated(b);
+    populated(c);
+    expect(positions(a)).toEqual(positions(b));
+    expect(positions(a)).not.toEqual(positions(c));
+  });
+
+  it('supports the circle form in a zone without a map', () => {
+    const zone: Zone = {
+      ...createTestZone({ id: 'zone.test_open', spawn: { x: 50, z: 50 } }),
+      spawns: [{ mob: WOLF.id, count: 10, center: { x: 30, z: 40 }, radius: 5 }],
+    };
+    const sim = newSim({ zone });
+    populated(sim, zone.id);
+    const all = positions(sim);
+    expect(all).toHaveLength(10);
+    for (const p of all) {
+      expect(Math.sqrt((p.x - 30) ** 2 + (p.z - 40) ** 2)).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it('builds slots across spawn entries in content order', () => {
+    const BOAR = createTestMob({ id: 'mob.test_boar' });
+    const map = withAreas(createTestMap('map.test_den', MAP_ROWS), [DEN]);
+    const zone = mapZone(
+      [
+        { mob: BOAR.id, count: 2, area: 'den' },
+        { mob: WOLF.id, count: 1, area: 'den' },
+      ],
+      map,
+    );
+    const base = createTestContent();
+    const sim = createTestSimulation({
+      modules: MODULES,
+      content: createTestContent({
+        maps: { [map.id]: map },
+        zones: { [zone.id]: zone },
+        mobs: { [WOLF.id]: WOLF, [BOAR.id]: BOAR },
+        balance: base.balance,
+      }),
+    });
+    const spawned = ofType(populated(sim).events, 'spawn.mob_spawned');
+    expect(spawned.map((e) => [e.payload.slot, e.payload.templateId])).toEqual([
+      [0, BOAR.id],
+      [1, BOAR.id],
+      [2, WOLF.id],
+    ]);
+  });
+
+  it('rejects a non-null actor, bad payloads, unknown zones and a second populate', () => {
+    const sim = newSim();
+    sim.enqueue(populate({ zoneId: 'zone.test_den' }, 1));
+    sim.enqueue(populate({}));
+    sim.enqueue(populate({ zoneId: '' }));
+    sim.enqueue(populate(null));
+    sim.enqueue(populate({ zoneId: 'zone.nowhere' }));
+    sim.enqueue(populate({ zoneId: 'zone.test_den' }));
+    sim.enqueue(populate({ zoneId: 'zone.test_den' }));
+    const results = sim.step().commands.map((c) => c.result);
+    expect(results).toEqual([
+      { ok: false, reason: SPAWN_ERRORS.forbidden },
+      { ok: false, reason: SPAWN_ERRORS.invalid_payload },
+      { ok: false, reason: SPAWN_ERRORS.invalid_payload },
+      { ok: false, reason: SPAWN_ERRORS.invalid_payload },
+      { ok: false, reason: SPAWN_ERRORS.unknown_zone },
+      { ok: true },
+      { ok: false, reason: SPAWN_ERRORS.already_populated },
+    ]);
+    expect(mobCount(sim.world)).toBe(4);
+  });
+
+  it('falls back to the only walkable cell of an otherwise blocked area', () => {
+    // 12 x 12 cells, all blocked except cell (col 3, row 2).
+    const rows = Array.from({ length: 12 }, (_, row) =>
+      Array.from({ length: 12 }, (_, col) => (row === 2 && col === 3 ? '.' : '#')).join(''),
+    );
+    const area: MapArea = { kind: 'mob_area', name: 'den', x: 0, z: 0, width: 6, depth: 6 };
+    const map = withAreas(createTestMap('map.test_den', rows), [area]);
+    const zone = {
+      ...mapZone([{ mob: WOLF.id, count: 2, area: 'den' }], map),
+      spawn_point: { x: 1.75, z: 1.25 },
+    };
+    const sim = newSim({ map, zone });
+    populated(sim);
+    for (const p of positions(sim)) {
+      expect(Math.floor(p.x / 0.5)).toBe(3);
+      expect(Math.floor(p.z / 0.5)).toBe(2);
+    }
+    expect(mobCount(sim.world)).toBe(2);
+  });
+
+  it('retries a slot after 5 s when no walkable spot exists', () => {
+    const rows = Array.from({ length: 40 }, (_, row) =>
+      Array.from({ length: 40 }, (_, col) => (row === 39 && col === 39 ? '.' : '#')).join(''),
+    );
+    const area: MapArea = { kind: 'mob_area', name: 'den', x: 0, z: 0, width: 2, depth: 2 };
+    const map = withAreas(createTestMap('map.test_den', rows), [area]);
+    const zone = {
+      ...mapZone([{ mob: WOLF.id, count: 1, area: 'den' }], map),
+      spawn_point: { x: 19.75, z: 19.75 },
+    };
+    const sim = newSim({ map, zone });
+    populated(sim);
+    expect(mobCount(sim.world)).toBe(0);
+    // Each retry consumes draws but still finds nothing; it never throws.
+    const log = eventLog(runTicks(sim, 60));
+    expect(ofType(log, 'spawn.mob_spawned')).toHaveLength(0);
+  });
+});
+
+describe('spawn death bookkeeping', () => {
+  it('emits mob_killed, removes the corpse after corpse_s and respawns after respawn_s', () => {
+    const sim = newSim({ corpseS: 1 });
+    populated(sim); // t = 100
+    const initial = sim.world.query(Mob);
+    const victim = initial[0] as EntityId;
+    const killer = 999;
+    runTicks(sim, 4); // t = 500
+    const victimPos = sim.world.require(victim, Position);
+    kill(sim, victim, killer);
+    const deathMs = sim.clock.nowMs;
+
+    const reports = runTicks(sim, 40); // up to t = 4500
+    const log = eventLog(reports);
+    const killed = ofType(log, 'spawn.mob_killed');
+    expect(killed.map((e) => e.payload)).toEqual([
+      {
+        entity: victim,
+        templateId: WOLF.id,
+        killer,
+        x: victimPos.x,
+        z: victimPos.z,
+        xp: WOLF.xp,
+        sp: WOLF.sp,
+      },
+    ]);
+
+    const removedAt = reports.find((r) =>
+      r.events.some((e) => e.type === 'spawn.mob_removed' && e.payload.entity === victim),
+    )?.nowMs;
+    expect(removedAt).toBe(deathMs + 1000);
+    expect(sim.world.exists(victim)).toBe(false);
+
+    const respawnReport = reports.find((r) => r.events.some((e) => e.type === 'spawn.mob_spawned'));
+    expect(respawnReport?.nowMs).toBe(deathMs + 3000);
+    const respawned = ofType(respawnReport?.events ?? [], 'spawn.mob_spawned')[0]?.payload;
+    expect(respawned?.slot).toBe(0);
+    expect(respawned?.entity).toBeGreaterThan(Math.max(...initial));
+    expect(mobCount(sim.world)).toBe(4);
+
+    // removal: mob_removed right before entity.destroyed
+    const removalIndex = log.findIndex((e) => e.type === 'spawn.mob_removed');
+    expect(log[removalIndex + 1]).toEqual({
+      type: 'entity.destroyed',
+      payload: { entity: victim },
+    });
+  });
+
+  it('removes the corpse and respawns in the same tick when the times coincide', () => {
+    const sim = newSim({ corpseS: 3 });
+    populated(sim);
+    const victim = sim.world.query(Mob)[1] as EntityId;
+    kill(sim, victim, null);
+    const reports = runTicks(sim, 30);
+    const same = reports.find((r) => r.events.some((e) => e.type === 'spawn.mob_removed'));
+    expect(same?.events.map((e) => e.type)).toEqual([
+      'spawn.mob_removed',
+      'entity.destroyed',
+      'entity.created',
+      'spawn.mob_spawned',
+    ]);
+  });
+
+  it('ignores deaths of non-mob entities and of unknown entities', () => {
+    const sim = newSim();
+    populated(sim);
+    const log = eventLog([sim.step()]);
+    sim.bus.emit('vitals.died', { entity: 12345, killer: null, x: 0, z: 0 });
+    expect(ofType(eventLog(runTicks(sim, 50)), 'spawn.mob_killed')).toHaveLength(0);
+    expect(log).toEqual([]);
+    expect(mobCount(sim.world)).toBe(4);
+  });
+
+  it('respawns a slot whose mob was destroyed by someone else', () => {
+    const sim = newSim();
+    populated(sim);
+    const victim = sim.world.query(Mob)[2] as EntityId;
+    sim.world.destroyEntity(victim);
+    const at = sim.clock.nowMs;
+    const reports = runTicks(sim, 40);
+    const spawned = reports.find((r) => r.events.some((e) => e.type === 'spawn.mob_spawned'));
+    expect(spawned?.nowMs).toBe(at + 3000);
+    expect(mobCount(sim.world)).toBe(4);
+  });
+});

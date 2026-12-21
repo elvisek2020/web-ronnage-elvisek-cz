@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ZoneMapSchema } from './maps';
 import {
   BalanceSchema,
   ClassSchema,
@@ -11,8 +12,13 @@ import {
   ZoneSchema,
 } from './schemas';
 
-/** Bump when the bundle shape changes incompatibly. */
-export const CONTENT_FORMAT_VERSION = 1;
+/**
+ * Bump when the bundle shape changes incompatibly. v2 (M2): `maps`, `balance.movement`/`aoi`.
+ * v3 (M3): mob `appearance` + `stats.attack_range`, class `combat`, zone spawns by `area`,
+ * `balance.combat`/`regen`/`spawn`/`ai`. v4 (M4): class `combat.matk/mdef` + `growth`,
+ * `balance.progression` (XP table) and `balance.stats` (attribute factors).
+ */
+export const CONTENT_FORMAT_VERSION = 4;
 
 /** Supported locales; `cs` is the only one in MVP. */
 export const LOCALES = ['cs'] as const;
@@ -54,6 +60,11 @@ export const ContentBundleSchema = z.strictObject({
   zones: z.record(z.string(), ZoneSchema),
   classes: z.record(z.string(), ClassSchema),
   shops: z.record(z.string(), ShopSchema),
+  /**
+   * Compiled Tiled maps keyed by map id (`map.greenhollow` = content/maps/greenhollow.tmj). Not a
+   * YAML collection: content-build imports the .tmj files (ADR 0007).
+   */
+  maps: z.record(z.string(), ZoneMapSchema),
   balance: BalanceSchema,
   i18n: z.strictObject({ cs: I18nCatalogSchema }),
 });

@@ -39,5 +39,10 @@ export const NonNegativeInt = z.number().int().nonnegative();
 export const PositiveInt = z.number().int().positive();
 export const Probability = z.number().min(0).max(1);
 
+/** CSS hex colour `#rrggbb` (lower or upper case). */
+export const HexColor = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'must be a hex colour like "#a1b2c3"');
+
 export const Vec2 = z.strictObject({ x: z.number(), z: z.number() });
 export type Vec2 = z.output<typeof Vec2>;

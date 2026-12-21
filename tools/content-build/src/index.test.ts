@@ -47,6 +47,17 @@ describe('checkContent on the real content', () => {
     expect(result.bundle.i18n.cs['app.title']).toBe('RonnAge');
     expect(result.bundle.balance.currency.id).toBe('currency.gold');
   });
+
+  it('imports the zone map and links it from the zone', async () => {
+    const result = await checkContent(REAL_CONTENT);
+    if (!result.ok) throw new Error(formatIssues(result.issues));
+    expect(Object.keys(result.bundle.maps)).toEqual(['map.greenhollow']);
+    const map = result.bundle.maps['map.greenhollow'];
+    expect(result.bundle.zones['zone.greenhollow']?.map).toBe('map.greenhollow');
+    expect(map).toMatchObject({ source: 'greenhollow.tmj', width_m: 256, depth_m: 256 });
+    expect(map?.nav).toMatchObject({ cols: 512, rows: 512, cell_size_m: 0.5 });
+    expect(map?.props.length).toBeGreaterThan(100);
+  });
 });
 
 describe('checkContent on the broken fixture', () => {
@@ -73,6 +84,10 @@ describe('checkContent on the broken fixture', () => {
       ['zones/ghost_marsh.yaml', 'spawns.0.mob', 'unknown mobs reference "mob.missing"'],
       ['zones/ghost_marsh.yaml', 'npcs.0.shop', 'unknown shops reference "shop.missing"'],
       ['zones/ghost_marsh.yaml', 'npcs.0.name_key', 'i18n key "npc.missing.name" is missing'],
+      ['maps/broken_field.tmj', 'properties', 'map property "cell_size_m" must be 0.5 (got 1)'],
+      ['maps/broken_field.tmj', 'layers.collision', 'water cell not blocked in 1 cell(s)'],
+      ['maps/broken_field.tmj', 'objects.2', 'area name "Bad Area" must be snake_case'],
+      ['maps/broken_field.tmj', 'objects.3', 'unknown prop model "watchtower"'],
     ];
     expect(issues).toHaveLength(expected.length);
     for (const [file, path, message] of expected) {
@@ -116,6 +131,93 @@ describe('checkContent edge cases', () => {
     const issues = await issuesOf(broken);
     expect(issues).toHaveLength(1);
     expect(issues[0]?.message).toMatch(/^YAML syntax error/);
+  });
+
+  it('reports zone <-> map problems against the real map', async () => {
+    const zone = await readFile(join(REAL_CONTENT, 'zones/greenhollow.yaml'), 'utf8');
+    const blocked = zone
+      .replace('spawn_point: { x: 60, z: 140 }', 'spawn_point: { x: 36, z: 111 }')
+      .replace('position: { x: 52, z: 128 }', 'position: { x: 122, z: 60 }')
+      .replace('area: hollow_meadow }', 'area: no_such_area }');
+    const issues = await issuesOf(await contentWith('zones/greenhollow.yaml', blocked));
+    const at = (path: string) =>
+      issues.filter((issue) => issue.path === path).map((i) => i.message);
+    expect(at('spawn_point')).toEqual([
+      'spawn point (36, 111) is not walkable in map.greenhollow',
+      'spawn point (36, 111) is not within 0.5 m of a player_spawn object of map.greenhollow',
+    ]);
+    expect(at('npcs.0.position')).toEqual([
+      'NPC position (122, 60) is not walkable in map.greenhollow',
+    ]);
+    expect(at('spawns.0.area')).toEqual([
+      'unknown mob area "no_such_area" (not in the areas layer of map.greenhollow)',
+    ]);
+    expect(issues).toHaveLength(4);
+    expect(issues[0]?.file).toBe('zones/greenhollow.yaml');
+    expect(issues[0]?.line).toBeGreaterThan(1);
+
+    const resized = zone.replace(
+      'size: { width: 256, depth: 256 }',
+      'size: { width: 300, depth: 256 }',
+    );
+    expect(await issuesOf(await contentWith('zones/greenhollow.yaml', resized))).toEqual([
+      expect.objectContaining({
+        path: 'size',
+        message: 'zone size 300 x 256 m differs from map.greenhollow (256 x 256 m)',
+      }),
+    ]);
+
+    const missing = zone.replace('map: map.greenhollow', 'map: map.missing');
+    expect(await issuesOf(await contentWith('zones/greenhollow.yaml', missing))).toEqual([
+      expect.objectContaining({ path: 'map', message: 'unknown maps reference "map.missing"' }),
+    ]);
+  });
+
+  it('reports map files with invalid JSON (with a line) or a bad name, and no zone issue for them', async () => {
+    const dir = await contentWith('maps/greenhollow.tmj', '{\n  "type": "map",\n  oops\n}\n');
+    const issues = await issuesOf(dir);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ file: 'maps/greenhollow.tmj', line: 3 });
+    expect(issues[0]?.message).toMatch(/^JSON syntax error/);
+
+    await writeFile(
+      join(dir, 'maps/greenhollow.tmj'),
+      await readFile(join(REAL_CONTENT, 'maps/greenhollow.tmj')),
+    );
+    await writeFile(join(dir, 'maps/Bad-Name.tmj'), '{}');
+    expect(await issuesOf(dir)).toEqual([
+      {
+        file: 'maps/Bad-Name.tmj',
+        message: 'map file name "Bad-Name" must be snake_case (id map.Bad-Name)',
+      },
+    ]);
+  });
+
+  it('checks max_waypoints against the protocol path limit', async () => {
+    const balance = await readFile(join(REAL_CONTENT, 'balance.yaml'), 'utf8');
+    const dir = await contentWith(
+      'balance.yaml',
+      balance.replace(/max_waypoints: \d+/, 'max_waypoints: 80'),
+    );
+    expect(await issuesOf(dir)).toEqual([
+      expect.objectContaining({
+        file: 'balance.yaml',
+        path: 'movement.max_waypoints',
+        message: '80 exceeds the protocol path limit (PROTOCOL_LIMITS.maxPathPoints = 64)',
+      }),
+    ]);
+  });
+
+  it('requires max_search_nodes to cover the area of a max_path_length_m search', async () => {
+    const balance = await readFile(join(REAL_CONTENT, 'balance.yaml'), 'utf8');
+    const dir = await contentWith(
+      'balance.yaml',
+      balance.replace(/max_search_nodes: \d+/, 'max_search_nodes: 16000'),
+    );
+    const issues = await issuesOf(dir);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ file: 'balance.yaml', path: 'movement.max_search_nodes' });
+    expect(issues[0]?.message).toContain('16000 is below the area a 160 m path search can cover');
   });
 
   it('requires balance.yaml and i18n catalogs', async () => {

@@ -17,8 +17,11 @@ describe('errorKeyForCode', () => {
 });
 
 describe('isFatalCode', () => {
-  it('stops retrying only for an outdated client', () => {
+  it('stops retrying for an outdated client, unknown character and duplicate login', () => {
     expect(isFatalCode(ERROR_CODES.outdated_client.code)).toBe(true);
+    expect(isFatalCode(ERROR_CODES.character_not_found.code)).toBe(true);
+    expect(isFatalCode(ERROR_CODES.kicked_duplicate_login.code)).toBe(true);
+    expect(isFatalCode(ERROR_CODES.unauthorized.code)).toBe(false);
     expect(isFatalCode(ERROR_CODES.server_error.code)).toBe(false);
     expect(isFatalCode(502)).toBe(false);
   });

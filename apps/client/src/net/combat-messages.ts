@@ -1,0 +1,111 @@
+/**
+ * Shape checks of the M3 combat messages. The server is trusted, but a malformed message must
+ * never crash the client; texts always come from the protocol tables, never from the wire.
+ */
+import {
+  AUTO_ATTACK_STOP_REASONS,
+  COMBAT_REJECT_REASONS,
+  type AutoAttackMessage,
+  type AutoAttackStopReason,
+  type CombatEventMessage,
+  type CombatEventsMessage,
+  type CombatRejectReason,
+  type CombatRejectedMessage,
+  type DiedMessage,
+  type VitalsMessage,
+} from '@ronnage/protocol';
+
+/** Upper bound of events accepted from one `combat_events` message (anything above is dropped). */
+export const MAX_COMBAT_EVENTS = 256;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
+const isEntityId = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && (value as number) >= 0;
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
+
+function toCombatEvent(value: unknown): CombatEventMessage | null {
+  if (!isRecord(value)) return null;
+  const { src, dst, dmg, crit, miss, killed, skill } = value;
+  if (!isEntityId(src) || !isEntityId(dst) || !isCount(dmg)) return null;
+  const event: CombatEventMessage = {
+    src,
+    dst,
+    dmg,
+    crit: crit === true,
+    miss: miss === true,
+    killed: killed === true,
+  };
+  if (typeof skill === 'string') event.skill = skill;
+  return event;
+}
+
+/** Valid events of a `combat_events` message (malformed ones are skipped); null if unusable. */
+export function toCombatEvents(value: unknown): CombatEventsMessage | null {
+  if (!isRecord(value) || !Array.isArray(value.events)) return null;
+  const tick = typeof value.tick === 'number' && Number.isFinite(value.tick) ? value.tick : 0;
+  const events: CombatEventMessage[] = [];
+  for (const raw of value.events.slice(0, MAX_COMBAT_EVENTS)) {
+    const event = toCombatEvent(raw);
+    if (event) events.push(event);
+  }
+  return { tick, events };
+}
+
+export function isVitalsMessage(value: unknown): value is VitalsMessage {
+  if (!isRecord(value)) return false;
+  const { hp, maxHp, mp, maxMp } = value;
+  return isCount(hp) && isCount(maxHp) && isCount(mp) && isCount(maxMp);
+}
+
+export function toAutoAttack(value: unknown): AutoAttackMessage | null {
+  if (!isRecord(value)) return null;
+  const { target, reason } = value;
+  if (target !== null && !isEntityId(target)) return null;
+  const message: AutoAttackMessage = { target };
+  if (
+    typeof reason === 'string' &&
+    (AUTO_ATTACK_STOP_REASONS as readonly string[]).includes(reason)
+  ) {
+    message.reason = reason as AutoAttackStopReason;
+  }
+  return message;
+}
+
+const COMBAT_ACTIONS = ['target', 'attack', 'respawn'] as const;
+
+/** Unknown reasons fall back to `invalid`; the i18n key comes from `COMBAT_REJECT_REASONS`. */
+export function toCombatRejected(value: unknown): CombatRejectedMessage | null {
+  if (!isRecord(value)) return null;
+  const { action, reason } = value;
+  if (typeof action !== 'string' || !(COMBAT_ACTIONS as readonly string[]).includes(action)) {
+    return null;
+  }
+  const known: CombatRejectReason =
+    typeof reason === 'string' && Object.hasOwn(COMBAT_REJECT_REASONS, reason)
+      ? (reason as CombatRejectReason)
+      : 'invalid';
+  return {
+    action: action as CombatRejectedMessage['action'],
+    reason: known,
+    i18nKey: COMBAT_REJECT_REASONS[known].i18nKey,
+  };
+}
+
+/** i18n keys of mob names look like `mob.grey_wolf.name`. */
+const NAME_KEY = /^[a-z0-9_]+(?:\.[a-z0-9_]+)+$/;
+const MAX_NAME_LENGTH = 64;
+
+export function toDied(value: unknown): DiedMessage | null {
+  if (!isRecord(value)) return null;
+  const { killerId, killerNameKey, killerName } = value;
+  const message: DiedMessage = { killerId: isEntityId(killerId) ? killerId : null };
+  if (typeof killerNameKey === 'string' && NAME_KEY.test(killerNameKey)) {
+    message.killerNameKey = killerNameKey;
+  }
+  if (typeof killerName === 'string' && killerName.length <= MAX_NAME_LENGTH) {
+    message.killerName = killerName;
+  }
+  return message;
+}

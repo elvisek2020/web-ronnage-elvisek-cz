@@ -1,0 +1,89 @@
+/**
+ * Click-to-move target marker: a ground ring plus a pulse that expands and fades. Shown at the
+ * clicked point (moved to the server's snapped target when the path arrives), hidden on arrival
+ * or rejection.
+ */
+import { Group, Mesh, MeshBasicMaterial, RingGeometry, type Scene } from 'three';
+
+/** Height of the marker above the sampled terrain height. */
+const MARKER_LIFT_M = 0.12;
+/** Seconds per pulse cycle. */
+const PULSE_PERIOD_S = 0.9;
+const PULSE_MIN_SCALE = 0.35;
+const PULSE_MAX_SCALE = 1.25;
+
+/** Pulse scale and opacity at `phase` in [0, 1) (pure; the ring grows and fades out). */
+export function pulseAt(phase: number): { scale: number; opacity: number } {
+  const p = phase - Math.floor(phase);
+  return {
+    scale: PULSE_MIN_SCALE + (PULSE_MAX_SCALE - PULSE_MIN_SCALE) * p,
+    opacity: 0.85 * (1 - p),
+  };
+}
+
+export class MoveMarker {
+  private readonly root = new Group();
+  private readonly pulseMaterial: MeshBasicMaterial;
+  private readonly pulse: Mesh;
+  private phase = 0;
+
+  constructor(scene: Scene) {
+    const ringMaterial = new MeshBasicMaterial({
+      color: 0xf4dc8a,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      // Stays visible on bumpy ground (cosmetic heights vary within the ring's radius).
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
+    this.pulseMaterial = ringMaterial.clone();
+    const ring = new Mesh(new RingGeometry(0.42, 0.55, 24), ringMaterial);
+    this.pulse = new Mesh(new RingGeometry(0.85, 1, 32), this.pulseMaterial);
+    for (const mesh of [ring, this.pulse]) {
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.renderOrder = 2;
+    }
+    this.root.name = 'move-marker';
+    this.root.add(ring, this.pulse);
+    this.root.visible = false;
+    scene.add(this.root);
+  }
+
+  get visible(): boolean {
+    return this.root.visible;
+  }
+
+  get x(): number {
+    return this.root.position.x;
+  }
+
+  get z(): number {
+    return this.root.position.z;
+  }
+
+  /** Shows the marker at a ground point (`y` = surface height there); restarts the pulse. */
+  show(x: number, z: number, y = 0): void {
+    this.root.position.set(x, y + MARKER_LIFT_M, z);
+    this.root.visible = true;
+    this.phase = 0;
+  }
+
+  /** Moves a visible marker without restarting the pulse (snapped target from the server). */
+  moveTo(x: number, z: number, y = 0): void {
+    this.root.position.set(x, y + MARKER_LIFT_M, z);
+  }
+
+  hide(): void {
+    this.root.visible = false;
+  }
+
+  update(dtS: number): void {
+    if (!this.root.visible) return;
+    this.phase = (this.phase + dtS / PULSE_PERIOD_S) % 1;
+    const { scale, opacity } = pulseAt(this.phase);
+    this.pulse.scale.setScalar(scale);
+    this.pulseMaterial.opacity = opacity;
+  }
+}
