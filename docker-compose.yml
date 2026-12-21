@@ -39,7 +39,7 @@ services:
   postgres:
     <<: *hardening
     image: postgres:19-alpine
-    container_name: ronnage-postgres
+    container_name: 215-ronnage-postgres
     hostname: postgres
     # Run directly as the image's postgres user (uid 70): the entrypoint then skips its
     # chown + su-exec step, so no SETUID/SETGID/CHOWN capabilities are needed. The named
@@ -74,7 +74,7 @@ services:
     build:
       context: .
       dockerfile: apps/server/Dockerfile
-    container_name: ronnage-server
+    container_name: 215-ronnage-server
     hostname: server
     user: '1000:1000'
     init: true
@@ -135,7 +135,7 @@ services:
     build:
       context: .
       dockerfile: apps/client/Dockerfile
-    container_name: ronnage-client
+    container_name: 215-ronnage-client
     hostname: client
     # nginx-unprivileged image: runs as its own non-root user (uid 101) on port 8080.
     user: '101:101'
@@ -164,7 +164,7 @@ services:
     <<: *hardening
     profiles: [observability]
     image: prom/prometheus:v3.17.0
-    container_name: ronnage-prometheus
+    container_name: 215-ronnage-prometheus
     hostname: prometheus
     user: '65534:65534'
     command:
@@ -191,7 +191,7 @@ services:
     <<: *hardening
     profiles: [observability]
     image: grafana/loki:3.7.11
-    container_name: ronnage-loki
+    container_name: 215-ronnage-loki
     hostname: loki
     user: '10001:10001'
     command: ['-config.file=/etc/loki/loki.yml']
@@ -211,7 +211,7 @@ services:
     <<: *hardening
     profiles: [observability]
     image: grafana/grafana:13.4.0
-    container_name: ronnage-grafana
+    container_name: 215-ronnage-grafana
     hostname: grafana
     user: '472:0'
     environment:
