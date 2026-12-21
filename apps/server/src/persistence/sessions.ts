@@ -12,6 +12,7 @@ function toRecord(row: Session): SessionRecord {
     expiresAt: row.expiresAt,
     rotatedAt: row.rotatedAt,
     revokedAt: row.revokedAt,
+    credentialsEpoch: row.credentialsEpoch,
   };
 }
 
@@ -24,6 +25,7 @@ export function createSessionRepository(db: Db): SessionRepository {
         accountId: input.accountId,
         familyId: input.familyId,
         expiresAt: input.expiresAt,
+        credentialsEpoch: input.credentialsEpoch,
       });
     },
 
@@ -50,13 +52,19 @@ export function createSessionRepository(db: Db): SessionRepository {
               isNull(session.revokedAt),
             ),
           )
-          .returning({ accountId: session.accountId, familyId: session.familyId });
+          .returning({
+            accountId: session.accountId,
+            familyId: session.familyId,
+            credentialsEpoch: session.credentialsEpoch,
+          });
         if (!rotated) return false;
         await tx.insert(session).values({
           tokenHash: successor.tokenHash,
           accountId: rotated.accountId,
           familyId: rotated.familyId,
           expiresAt: successor.expiresAt,
+          // A successor never outlives a password change that its predecessor predates.
+          credentialsEpoch: rotated.credentialsEpoch,
         });
         return true;
       });

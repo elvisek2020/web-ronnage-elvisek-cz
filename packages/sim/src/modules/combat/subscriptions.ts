@@ -4,8 +4,9 @@ import { COMBAT_MODULE_ID, stopAutoAttack } from './api';
 import { AutoAttack, Target } from './components';
 
 /**
- * Cancel rules of M3.md §5.4: an own path (`movement.started` with `MovePath.by !== 'combat'`) or
- * `movement.stop` ends the auto-attack (`command`); deaths end the dead entity's attack
+ * Cancel rules of M3.md §5.4: an own path (`movement.started` with `MovePath.by !== 'combat'`),
+ * `movement.stop` or (M4.6) every new keyboard steering intent (`movement.steer_intent`) ends the
+ * auto-attack (`command`); deaths end the dead entity's attack
  * (`attacker_died`) and every attack on it (`target_died`); a destroyed target ends attacks on it
  * (`target_lost`) and clears Targets silently.
  */
@@ -15,6 +16,13 @@ export function subscribeCombat(bus: EventBus, ctx: SimContext): void {
   bus.on('movement.started', ({ entity }) => {
     if (!world.exists(entity) || !world.has(entity, AutoAttack)) return;
     if (world.get(entity, MovePath)?.by === COMBAT_MODULE_ID) return;
+    stopAutoAttack(ctx, entity, 'command');
+  });
+
+  // M4.6 (ADR 0022): steering is an own move intent, like a clicked path. Every new intent
+  // (also a new direction while already steering), not only the start (review fix security-1).
+  bus.on('movement.steer_intent', ({ entity }) => {
+    if (!world.exists(entity) || !world.has(entity, AutoAttack)) return;
     stopAutoAttack(ctx, entity, 'command');
   });
 

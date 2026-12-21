@@ -53,6 +53,7 @@ const WELCOME: WelcomeMessage = {
   serverVersion: 's1',
   tickRateHz: 10,
   playerSpeedMps: 5,
+  runFactor: 1.4,
   zone: {
     id: 'zone.test',
     nameKey: 'zone.test.name',
@@ -332,6 +333,41 @@ describe('ZoneConnection', () => {
     expect(joinOrCreate.mock.calls[1]?.[1]).toMatchObject({ resume: true });
     expect(joinOrCreate.mock.calls[2]?.[1]).toMatchObject({ resume: true });
   });
+
+  it('M4.7: ends as banned when the join is refused with 4008', async () => {
+    const { connection, ends, joinOrCreate } = setup([
+      codeError(ERROR_CODES.banned.code),
+      new FakeRoom(),
+    ]);
+    connection.start();
+    await vi.runAllTimersAsync();
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+    expect(ends).toEqual([{ reason: 'banned', errorKey: ERROR_CODES.banned.i18nKey }]);
+  });
+
+  it.each([
+    ['banned', ERROR_CODES.banned],
+    ['kicked', ERROR_CODES.kicked],
+  ] as const)(
+    'M4.7: a live %s error ends the connection at once and never rejoins',
+    async (reason, error) => {
+      const room = new FakeRoom();
+      const { connection, ends, joinOrCreate, rooms } = setup([room, new FakeRoom()]);
+      connection.start();
+      await flush();
+
+      room.emit('error', error);
+      expect(room.leave).toHaveBeenCalledWith(true);
+      expect(rooms).toEqual([room, null]);
+      expect(ends).toEqual([{ reason, errorKey: error.i18nKey }]);
+
+      // The server closes the socket right after the error.
+      room.leaveHandler(4000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(joinOrCreate).toHaveBeenCalledTimes(1);
+      expect(ends).toHaveLength(1);
+    },
+  );
 
   it('ends as kicked_duplicate when an automatic rejoin is refused with 4006', async () => {
     const first = new FakeRoom();
@@ -654,6 +690,129 @@ describe('ZoneConnection movement messages (M2)', () => {
       ['attack', { entityId: 5, seq: 3 }],
       ['respawn', {}],
     ]);
+  });
+});
+
+describe('ZoneConnection running and ping (M4.5)', () => {
+  it('forwards run_state and re-timed paths, drops malformed ones', async () => {
+    const room = new FakeRoom();
+    const onRunState = vi.fn();
+    const onPath = vi.fn();
+    const { connection } = setup([room], { onRunState, onPath });
+    connection.start();
+    await flush();
+
+    room.emit('run_state', { run: true, locked: false, extra: 1 });
+    room.emit('run_state', { run: 'yes', locked: false });
+    room.emit('run_state', null);
+    const retimed = { seq: 4, tick: 9, speed: 5, points: [0, 0, 1, 1], retimed: true };
+    room.emit('path', retimed);
+    room.emit('path', { ...retimed, retimed: 'yes' });
+
+    expect(onRunState.mock.calls).toEqual([[{ run: true, locked: false }]]);
+    expect(onPath.mock.calls).toEqual([[retimed]]);
+  });
+
+  it('sends set_run and move_to with run after validating them', async () => {
+    const room = new FakeRoom();
+    const { connection } = setup([room]);
+    connection.start();
+    await flush();
+    expect(connection.send('set_run', { run: true })).toBe(true);
+    expect(connection.send('move_to', { x: 3, z: 4, seq: 2, run: false })).toBe(true);
+    expect(connection.send('set_run', { run: 1 } as never)).toBe(false);
+    expect(room.send.mock.calls).toEqual([
+      ['set_run', { run: true }],
+      ['move_to', { x: 3, z: 4, seq: 2, run: false }],
+    ]);
+  });
+
+  it('pings through the room when it can, only for the current room', async () => {
+    const room = new FakeRoom();
+    let answer: ((ms: number) => void) | null = null;
+    const pingRoom = Object.assign(room, {
+      ping: (callback: (ms: number) => void) => {
+        answer = callback;
+      },
+    });
+    const { connection } = setup([pingRoom]);
+    expect(connection.ping(() => {})).toBe(false);
+    connection.start();
+    await flush();
+    const samples: number[] = [];
+    expect(connection.ping((ms) => samples.push(ms))).toBe(true);
+    (answer as ((ms: number) => void) | null)?.(42);
+    expect(samples).toEqual([42]);
+    connection.ping((ms) => samples.push(ms));
+    await connection.stop();
+    (answer as ((ms: number) => void) | null)?.(50);
+    expect(samples).toEqual([42]);
+  });
+
+  it('cannot ping with a room that has no ping (test fakes, old SDK)', async () => {
+    const room = new FakeRoom();
+    const { connection } = setup([room]);
+    connection.start();
+    await flush();
+    expect(connection.ping(() => {})).toBe(false);
+  });
+});
+
+describe('ZoneConnection steering (M4.6)', () => {
+  it('sends steer and forwards valid steer_ack messages only', async () => {
+    const room = new FakeRoom();
+    const onSteerAck = vi.fn();
+    const { connection } = setup([room], { onSteerAck });
+    connection.start();
+    await flush();
+    expect(connection.send('steer', { angle: 16384, seq: 3, run: true })).toBe(true);
+    expect(connection.send('steer', { angle: null, seq: 4 })).toBe(true);
+    expect(connection.send('steer', { angle: 70_000, seq: 5 })).toBe(false);
+    expect(room.send.mock.calls).toEqual([
+      ['steer', { angle: 16384, seq: 3, run: true }],
+      ['steer', { angle: null, seq: 4 }],
+    ]);
+    const ack = { seq: 3, steps: 1, tick: 7, x: 49.5, z: 40, active: true };
+    room.emit('steer_ack', ack);
+    room.emit('steer_ack', { ...ack, x: 'far' });
+    expect(onSteerAck.mock.calls).toEqual([[ack]]);
+  });
+
+  it('simulated lag delays sends and messages by half the round trip, not errors', async () => {
+    const room = new FakeRoom();
+    const onSteerAck = vi.fn();
+    const ends: ConnectionEnd[] = [];
+    const { connection } = setup([room], {
+      onSteerAck,
+      simulatedLagMs: 200,
+      onEnd: (end) => ends.push(end),
+    });
+    connection.start();
+    await flush();
+    connection.send('steer', { angle: 0, seq: 1 });
+    room.emit('steer_ack', { seq: 1, steps: 1, tick: 1, x: 1, z: 1, active: true });
+    expect(room.send).not.toHaveBeenCalled();
+    expect(onSteerAck).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(room.send.mock.calls).toEqual([['steer', { angle: 0, seq: 1 }]]);
+    expect(onSteerAck).toHaveBeenCalledTimes(1);
+    // The reason of a close is never delayed behind the (undelayed) leave.
+    room.emit('error', ERROR_CODES.kicked_duplicate_login);
+    expect(ends.map((end) => end.reason)).toEqual(['kicked_duplicate']);
+  });
+
+  it('drops lagged calls of a room that is gone', async () => {
+    const room = new FakeRoom();
+    const onSteerAck = vi.fn();
+    const { connection } = setup([room], { onSteerAck, simulatedLagMs: 200 });
+    connection.start();
+    await flush();
+    connection.send('stop', { seq: 1 });
+    room.emit('steer_ack', { seq: 1, steps: 1, tick: 1, x: 1, z: 1, active: true });
+    await connection.stop();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(room.send).not.toHaveBeenCalled();
+    expect(onSteerAck).not.toHaveBeenCalled();
   });
 });
 

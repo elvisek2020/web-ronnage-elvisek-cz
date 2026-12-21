@@ -4,6 +4,7 @@ import {
   attackTimeScale,
   deadElapsedS,
   nextBase,
+  runClipTimeScale,
   type AnimOutput,
   type AnimRules,
   type LogicalClip,
@@ -240,5 +241,56 @@ describe('AnimStateMachine started dead (model swap)', () => {
   it('starts alive without the option', () => {
     const m = new AnimStateMachine(RULES, (clip) => LENGTHS[clip], { deadElapsedS: null });
     expect(m.update(0, false, 0, 0)).toMatchObject({ clip: 'idle' });
+  });
+});
+
+describe('run clip time scale (M4.5)', () => {
+  const RUN_RULES: AnimRules = { ...RULES, runClipSpeedMps: 5 };
+  const runMachine = () => new AnimStateMachine(RUN_RULES, (clip) => LENGTHS[clip]);
+
+  it('scales with the speed, clamped to 0.75 … 1.6, and is 1 without a reference', () => {
+    expect(runClipTimeScale(5, 5)).toBe(1);
+    expect(runClipTimeScale(7, 5)).toBeCloseTo(1.4);
+    expect(runClipTimeScale(2, 5)).toBe(0.75);
+    expect(runClipTimeScale(20, 5)).toBe(1.6);
+    expect(runClipTimeScale(7, null)).toBe(1);
+    expect(runClipTimeScale(7, undefined)).toBe(1);
+    expect(runClipTimeScale(Number.NaN, 5)).toBe(1);
+  });
+
+  it('enters the run loop at the scale of the current speed', () => {
+    const m = runMachine();
+    m.update(0, false, 0, 0.016);
+    const output = run(m, 7, 16, 120);
+    expect(output).toMatchObject({ clip: 'run', restart: false });
+    expect(output?.timeScale).toBeCloseTo(1.4, 1);
+  });
+
+  it('updates the scale without restart or crossfade when the speed changes', () => {
+    const m = runMachine();
+    m.update(0, false, 0, 0.016);
+    run(m, 5, 16, 120);
+    expect(m.update(5, false, 3000, 0.016)).toBeNull();
+    const faster = run(m, 7, 3016, 120);
+    expect(faster).toMatchObject({ clip: 'run', restart: false, fadeS: 0, loop: true });
+    expect(faster?.timeScale).toBeCloseTo(1.4, 1);
+    // Small changes (≤ 0.05) are not re-emitted.
+    expect(m.update(7.1, false, 6000, 0.016)).toBeNull();
+    const slower = run(m, 5, 6016, 120);
+    expect(slower?.timeScale).toBeCloseTo(1, 1);
+  });
+
+  it('keeps 1× without a reference speed and does not touch one-shots', () => {
+    const m = machine();
+    m.update(0, false, 0, 0.016);
+    run(m, 5, 16, 120);
+    expect(run(m, 7, 3000, 120)).toBeNull();
+    const r = runMachine();
+    r.update(0, false, 0, 0.016);
+    run(r, 5, 16, 120);
+    r.attack(3000);
+    expect(r.update(7, false, 3016, 0.016)).toMatchObject({ clip: 'attack' });
+    // While the attack plays, speed changes emit nothing.
+    expect(r.update(7, false, 3100, 0.016)).toBeNull();
   });
 });

@@ -13,6 +13,11 @@ describe('parseLoadtestArgs', () => {
       prefix: 'bot',
       assertAoi: false,
       attack: false,
+      runShare: 0.5,
+      steerShare: 0,
+      lagMs: 0,
+      maxDesyncM: 0.5,
+      chatPerMinute: 0,
       mailSinkUrl: 'http://127.0.0.1:8025',
       json: false,
       help: false,
@@ -43,6 +48,16 @@ describe('parseLoadtestArgs', () => {
         '30',
         '--assert-aoi',
         '--attack',
+        '--run',
+        '1',
+        '--steer',
+        '0.5',
+        '--lag',
+        '150',
+        '--max-desync-m',
+        '0.25',
+        '--chat',
+        '4',
         '--mail-sink-url',
         'http://127.0.0.1:18025/',
         '--json',
@@ -59,6 +74,11 @@ describe('parseLoadtestArgs', () => {
       maxTickP99Ms: 30,
       assertAoi: true,
       attack: true,
+      runShare: 1,
+      steerShare: 0.5,
+      lagMs: 150,
+      maxDesyncM: 0.25,
+      chatPerMinute: 4,
       mailSinkUrl: 'http://127.0.0.1:18025',
       json: true,
       help: false,
@@ -98,11 +118,43 @@ describe('parseLoadtestArgs', () => {
     [['--prefix', '-bot']],
     [['--prefix', 'a'.repeat(33)]],
     [['--bundle', ' ']],
+    [['--run', '1.5']],
+    [['--run', '-0.1']],
+    [['--run', 'half']],
+    [['--run', '']],
+    [['--steer', '2']],
+    [['--steer', '-1']],
+    [['--steer', 'all']],
+    [['--lag', '1001']],
+    [['--lag', '-5']],
+    [['--lag', '7.5']],
+    [['--max-desync-m', '0']],
+    [['--max-desync-m', 'small']],
+    [['--chat', '-1']],
+    [['--chat', '61']],
+    [['--chat', 'often']],
+    [['--chat', '']],
     [['--bots', '50', '--ramp-ms', '600', '--duration', '29']], // last start at 29.4 s
     [['--unknown']],
     [['positional']],
   ])('rejects %j', (argv) => {
     expect(() => parseLoadtestArgs(argv)).toThrow(LoadtestArgsError);
+  });
+
+  it('accepts --run shares from 0 to 1 (M4.5)', () => {
+    expect(parseLoadtestArgs(['--run', '0']).runShare).toBe(0);
+    expect(parseLoadtestArgs(['--run=0.25']).runShare).toBe(0.25);
+  });
+
+  it('accepts --steer shares from 0 to 1 (M4.6)', () => {
+    expect(parseLoadtestArgs(['--steer', '1']).steerShare).toBe(1);
+    expect(parseLoadtestArgs(['--steer=0.2']).steerShare).toBe(0.2);
+  });
+
+  it('accepts --chat rates from 0 to 60 per minute (M4.7)', () => {
+    expect(parseLoadtestArgs(['--chat', '0']).chatPerMinute).toBe(0);
+    expect(parseLoadtestArgs(['--chat=0.5']).chatPerMinute).toBe(0.5);
+    expect(parseLoadtestArgs(['--chat', '60']).chatPerMinute).toBe(60);
   });
 
   it('accepts a duration just past the ramp', () => {

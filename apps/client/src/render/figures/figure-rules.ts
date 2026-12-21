@@ -24,5 +24,7 @@ export function animRulesOf(rules: FigureRules): AnimRules {
     idleSpeedMps: rules.idle_speed_mps,
     crossfadeS: rules.crossfade_s,
     attackMaxSpeedup: rules.attack_max_speedup,
+    // M4.5: run clip time scale reference (optional in the content).
+    runClipSpeedMps: rules.run_clip_speed_mps ?? null,
   };
 }

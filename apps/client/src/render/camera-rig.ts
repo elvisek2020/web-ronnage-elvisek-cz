@@ -1,4 +1,5 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import { smoothingFactor } from './smoothing';
 
 export interface CameraRigOptions {
   /** Default horizontal angle around the target in radians (0 = camera south of the target, looking north). */
@@ -127,6 +128,16 @@ export class CameraRig {
   rotateByKeys(direction: number, dtS: number): void {
     if (direction === 0 || !(dtS > 0)) return;
     this.rotate(Math.sign(direction) * this.options.yawPerSecond * dtS);
+  }
+
+  /**
+   * M4.6 camera follow (`camera-follow.ts`): eases the yaw towards `targetYaw` along the shortest
+   * arc by `smoothingFactor(dtS, rate)` of the remaining difference (frame-rate independent).
+   */
+  followYaw(targetYaw: number, dtS: number, rate: number): void {
+    if (!Number.isFinite(targetYaw) || !(dtS > 0) || !(rate > 0)) return;
+    const delta = wrapAngle(targetYaw - this.currentYaw);
+    this.rotate(delta * smoothingFactor(dtS, rate));
   }
 
   /** Back to the default direction. */

@@ -1,0 +1,188 @@
+/**
+ * P1 (docs/milestones/P1.md §4.2): BugReportRepository contract cases shared by the memory
+ * repository (bug-report-repository.test.ts) and the Drizzle one on PostgreSQL
+ * (bug-report.db.test.ts). Not a test file itself.
+ */
+import { randomBytes } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import type { BugReportRepository, NewBugReportInput } from '../src/bug-reports';
+
+const MINUTE_MS = 60_000;
+const DAY_MS = 24 * 3600 * 1000;
+
+export function reportInput(
+  accountId: string,
+  overrides: Partial<NewBugReportInput> = {},
+): NewBugReportInput {
+  return {
+    accountId,
+    characterId: null,
+    category: 'graphics',
+    description: 'Stromy blikají při otáčení kamery.',
+    clientVersion: '20261221.1200',
+    serverVersion: '20261221.1201',
+    zoneId: 'zone.vale',
+    posX: 10.5,
+    posZ: -4,
+    userAgent: 'TestAgent/1.0',
+    viewportWidth: 1280,
+    viewportHeight: 720,
+    clientErrors: [{ atMs: 1, kind: 'error', message: 'boom', source: 'main.js:1:1' }],
+    ...overrides,
+  };
+}
+
+/**
+ * A timestamp ~100 years ahead of the wall clock, later than any real row (a persistent test
+ * database keeps rows between runs; bug-report.db.test.ts deletes such future rows first).
+ */
+export function futureBase(): number {
+  return Date.now() + 100 * 365 * DAY_MS;
+}
+
+/** Two uuids that share their first 8 hex characters (random, so reruns never collide). */
+export function ambiguousIds(): { prefix: string; ids: [string, string] } {
+  const prefix = randomBytes(4).toString('hex');
+  const tail = () => randomBytes(6).toString('hex');
+  return {
+    prefix,
+    ids: [`${prefix}-0000-4000-8000-${tail()}`, `${prefix}-1111-4111-9111-${tail()}`],
+  };
+}
+
+export interface BugReportRepoHarness {
+  readonly repo: BugReportRepository;
+  readonly accountId: string;
+  /** Stores a report with an explicit id (to build an ambiguous reference). */
+  insertWithId(id: string, createdAt: Date): Promise<void>;
+}
+
+export function describeBugReportRepository(
+  name: string,
+  create: () => Promise<BugReportRepoHarness>,
+): void {
+  describe(name, () => {
+    it('insert stores the row as new, version 1, created at `now`', async () => {
+      const { repo, accountId } = await create();
+      const now = new Date(Date.UTC(2026, 11, 21, 12, 0, 0));
+      const record = await repo.insert(reportInput(accountId), now);
+      expect(record).toMatchObject({
+        ...reportInput(accountId),
+        status: 'new',
+        version: 1,
+        statusChangedAt: null,
+      });
+      expect(record.createdAt.getTime()).toBe(now.getTime());
+      expect(record.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(await repo.findByReference(record.id)).toEqual([record]);
+    });
+
+    it('insert keeps nulls and an empty error list', async () => {
+      const { repo, accountId } = await create();
+      const input = reportInput(accountId, {
+        category: null,
+        zoneId: null,
+        posX: null,
+        posZ: null,
+        userAgent: null,
+        viewportWidth: null,
+        viewportHeight: null,
+        clientErrors: [],
+      });
+      const record = await repo.insert(input, new Date(Date.UTC(2026, 11, 21)));
+      expect(record).toMatchObject(input);
+      expect((await repo.findByReference(record.id))[0]).toMatchObject(input);
+    });
+
+    it('list: newest first, status filter, limit', async () => {
+      const { repo, accountId } = await create();
+      const base = futureBase();
+      const a = await repo.insert(reportInput(accountId), new Date(base));
+      const b = await repo.insert(reportInput(accountId), new Date(base + MINUTE_MS));
+      const c = await repo.insert(reportInput(accountId), new Date(base + 2 * MINUTE_MS));
+      expect(await repo.setStatus(b.id, 'seen', 1, new Date(base + 3 * MINUTE_MS))).toBe(true);
+      expect((await repo.list({ limit: 2 })).map((r) => r.id)).toEqual([c.id, b.id]);
+      expect((await repo.list({ status: 'new', limit: 2 })).map((r) => r.id)).toEqual([c.id, a.id]);
+      expect((await repo.list({ status: 'seen', limit: 1 })).map((r) => r.id)).toEqual([b.id]);
+      expect(await repo.list({ status: 'resolved', limit: 500 })).not.toContainEqual(
+        expect.objectContaining({ id: a.id }),
+      );
+    });
+
+    it('findByReference: prefix match (any case), junk → [], unknown → []', async () => {
+      const { repo, accountId } = await create();
+      const record = await repo.insert(reportInput(accountId), new Date(Date.UTC(2026, 11, 21)));
+      expect((await repo.findByReference(record.id.slice(0, 8)))[0]?.id).toBe(record.id);
+      expect((await repo.findByReference(record.id.slice(0, 13)))[0]?.id).toBe(record.id);
+      expect((await repo.findByReference(record.id.toUpperCase()))[0]?.id).toBe(record.id);
+      expect(await repo.findByReference(record.id.slice(0, 7))).toEqual([]);
+      expect(await repo.findByReference('%%%%%%%%')).toEqual([]);
+      expect(await repo.findByReference('________')).toEqual([]);
+      expect(await repo.findByReference(`${record.id.slice(0, 8)}%`)).toEqual([]);
+      expect(await repo.findByReference("'; drop table bug_report; --")).toEqual([]);
+      expect(await repo.findByReference(`${record.id}0`)).toEqual([]);
+      const { prefix } = ambiguousIds();
+      expect(await repo.findByReference(prefix)).toEqual([]);
+    });
+
+    it('findByReference returns two rows for an ambiguous prefix, one for a longer one', async () => {
+      const harness = await create();
+      const { prefix, ids } = ambiguousIds();
+      await harness.insertWithId(ids[0], new Date(Date.UTC(2026, 11, 21, 10)));
+      await harness.insertWithId(ids[1], new Date(Date.UTC(2026, 11, 21, 11)));
+      const both = await harness.repo.findByReference(prefix);
+      expect(both.map((r) => r.id).sort()).toEqual([...ids].sort());
+      expect((await harness.repo.findByReference(ids[0].slice(0, 10))).map((r) => r.id)).toEqual([
+        ids[0],
+      ]);
+      expect((await harness.repo.findByReference(ids[1])).map((r) => r.id)).toEqual([ids[1]]);
+    });
+
+    it('setStatus: optimistic version guard, unknown or malformed id → false', async () => {
+      const { repo, accountId } = await create();
+      const record = await repo.insert(reportInput(accountId), new Date(Date.UTC(2026, 11, 21)));
+      const later = new Date(Date.UTC(2026, 11, 21, 0, 1));
+      expect(await repo.setStatus(record.id, 'seen', 2, later)).toBe(false);
+      expect(await repo.setStatus(record.id, 'seen', 1, later)).toBe(true);
+      expect(await repo.setStatus(record.id, 'resolved', 1, later)).toBe(false);
+      const [updated] = await repo.findByReference(record.id);
+      expect(updated).toMatchObject({ status: 'seen', version: 2 });
+      expect(updated?.statusChangedAt?.getTime()).toBe(later.getTime());
+      expect(await repo.setStatus(record.id, 'resolved', 2, later)).toBe(true);
+      expect((await repo.findByReference(record.id))[0]).toMatchObject({
+        status: 'resolved',
+        version: 3,
+      });
+      const unknown = ambiguousIds().ids[0];
+      expect(await repo.setStatus(unknown, 'seen', 1, later)).toBe(false);
+      expect(await repo.setStatus('not-a-uuid', 'seen', 1, later)).toBe(false);
+    });
+
+    it('deleteOlderThan deletes strictly older rows and counts them', async () => {
+      const { repo, accountId } = await create();
+      // Far in the past so no other row is older.
+      const old = new Date(Date.UTC(2001, 0, 1));
+      const edge = new Date(Date.UTC(2001, 0, 2));
+      const a = await repo.insert(reportInput(accountId), old);
+      const b = await repo.insert(reportInput(accountId), edge);
+      expect(await repo.deleteOlderThan(edge)).toBe(1);
+      expect(await repo.findByReference(a.id)).toEqual([]);
+      expect((await repo.findByReference(b.id))[0]?.id).toBe(b.id);
+      expect(await repo.deleteOlderThan(new Date(Date.UTC(2001, 0, 3)))).toBe(1);
+      expect(await repo.deleteOlderThan(new Date(Date.UTC(2001, 0, 3)))).toBe(0);
+    });
+
+    it('countByStatus includes zeros and follows status changes', async () => {
+      const { repo, accountId } = await create();
+      const before = await repo.countByStatus();
+      expect(Object.keys(before).sort()).toEqual(['new', 'resolved', 'seen']);
+      const record = await repo.insert(reportInput(accountId), new Date(Date.UTC(2026, 11, 21)));
+      expect((await repo.countByStatus()).new).toBe(before.new + 1);
+      await repo.setStatus(record.id, 'resolved', 1, new Date(Date.UTC(2026, 11, 21)));
+      const after = await repo.countByStatus();
+      expect(after.new).toBe(before.new);
+      expect(after.resolved).toBe(before.resolved + 1);
+      expect(after.seen).toBe(before.seen);
+    });
+  });
+}

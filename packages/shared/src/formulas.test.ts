@@ -2,8 +2,10 @@ import type { CombatRules, ProgressionRules, StatRules, XpCurve } from '@ronnage
 import { describe, expect, it } from 'vitest';
 import {
   addXp,
+  areaAt,
   buildXpTable,
   clampLevel,
+  conBand,
   derivePlayerStats,
   killReward,
   levelDiffXpFactor,
@@ -447,5 +449,41 @@ describe('derivePlayerStats', () => {
     expect(d.maxHp).toBe(1);
     expect(d.maxMp).toBe(0);
     expect(d.pdef).toBe(0);
+  });
+});
+
+describe('conBand (M4.5)', () => {
+  const bands = { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 };
+  it.each([
+    [10, 1, 'trivial'],
+    [10, 5, 'trivial'],
+    [10, 6, 'easy'],
+    [10, 8, 'easy'],
+    [10, 9, 'even'],
+    [10, 11, 'even'],
+    [10, 12, 'hard'],
+    [10, 13, 'hard'],
+    [10, 14, 'deadly'],
+  ] as const)('player %i vs mob %i -> %s', (player, mob, band) => {
+    expect(conBand(player, mob, bands)).toBe(band);
+  });
+  it('treats non-finite levels as even', () => {
+    expect(conBand(Number.NaN, 3, bands)).toBe('even');
+  });
+});
+
+describe('areaAt (M4.5)', () => {
+  const areas = [
+    { id: 'ford', rect: { x: 10, z: 10, width: 5, depth: 5 } },
+    { id: 'meadow', rect: { x: 0, z: 0, width: 50, depth: 50 } },
+  ];
+  it('returns the first containing area', () => {
+    expect(areaAt(areas, 12, 12)?.id).toBe('ford');
+    expect(areaAt(areas, 30, 30)?.id).toBe('meadow');
+  });
+  it('treats east/south edges as exclusive and misses outside', () => {
+    expect(areaAt(areas, 15, 12)?.id).toBe('meadow');
+    expect(areaAt(areas, 50, 10)).toBeNull();
+    expect(areaAt(areas, Number.NaN, 1)).toBeNull();
   });
 });

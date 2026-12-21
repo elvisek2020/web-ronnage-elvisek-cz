@@ -56,6 +56,7 @@ function orderFile(file: AssetFile): AssetFile {
     group: file.group,
     ...(file.clips ? { clips: file.clips } : {}),
     ...(file.notes ? { notes: file.notes } : {}),
+    ...(file.planned ? { planned: true as const } : {}),
   };
 }
 
@@ -86,6 +87,8 @@ export function renderCredits(manifest: AssetManifest): string {
   ];
   const usedPacks = new Map<string, [string, AssetFile][]>();
   for (const [id, file] of Object.entries(manifest.files)) {
+    // M4.3.1 planned placeholders ship nothing yet: no credit line.
+    if (file.planned === true) continue;
     usedPacks.set(file.pack, [...(usedPacks.get(file.pack) ?? []), [id, file]]);
   }
   const packIds = Object.keys(manifest.packs).filter((id) => usedPacks.has(id));

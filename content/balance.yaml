@@ -56,6 +56,16 @@ movement:
   search_nodes_when_busy: 2000
   # Most corners a smoothed path may have (protocol limit: 64).
   max_waypoints: 48
+  # M4.5 (ADR 0016, sim module `locomotion`): holding Shift (or the "always run" toggle) runs at
+  # player_speed_mps x run_factor (5 x 1.4 = 7 m/s). No stamina: instead running stops for
+  # run_combat_lockout_s seconds after the character's last swing or hit (dealt or taken, misses
+  # count), so nobody outruns a fight they are in. 1 = running off, 0 s = no lockout.
+  run_factor: 1.4
+  run_combat_lockout_s: 4
+  # M4.6 (ADR 0022): keyboard steering (WASD). The client repeats its steering intent every 200 ms
+  # while a movement key is held; an intent not heard for this long stops the character (two lost
+  # heartbeats are survived, shorter values stop characters on Wi-Fi). Range 0.3-2 s.
+  steer_timeout_s: 0.6
 
 # Area of interest (M2, sim module `aoi`): every player receives only entities in nearby cells.
 aoi:
@@ -175,3 +185,10 @@ stats:
   min_atk_speed: 0.1
   crit_per_dex: 0.004
   crit_max: 0.35
+
+# Presentation rules (M4.5). Difficulty colour ("con") of a mob by mob level - player level:
+# <= trivial_max grey (XP is cut hard, progression.level_diff_xp), <= easy_max green,
+# <= even_max white, <= hard_max orange, above red. `conBand` in packages/shared/src/formulas.ts;
+# the client shows the band by colour and shape.
+ui:
+  con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 }

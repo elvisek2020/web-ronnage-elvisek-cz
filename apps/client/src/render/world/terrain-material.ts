@@ -11,13 +11,16 @@
  *
  * The weight maths is pure and unit-tested; the shader glue only runs in the browser.
  */
-import { GROUND_TYPES, type GroundType } from '@ronnage/content-schema';
+import { GROUND_TYPES, type GroundType, type TerrainDetail } from '@ronnage/content-schema';
 import {
   Color,
   Float32BufferAttribute,
+  LinearMipmapLinearFilter,
   MeshLambertMaterial,
+  SRGBColorSpace,
   type BufferGeometry,
   type Texture,
+  type WebGLProgramParametersWithUniforms,
 } from 'three';
 
 /**
@@ -220,48 +223,282 @@ export function createTerrainMaterial(plan: TerrainShaderPlan, tileM: number): M
   material.customProgramCacheKey = () => `terrain-splat:${plan.textures.length}:${key}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTerrainTile = { value: tileM };
-    plan.textures.forEach((texture, slot) => {
-      shader.uniforms[`uTerrainTex${slot}`] = { value: texture };
-    });
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        [
-          '#include <common>',
-          'attribute vec4 splatA;',
-          'attribute vec4 splatB;',
-          `attribute float ${SHADE_ATTRIBUTE};`,
-          'uniform float uTerrainTile;',
-          'varying vec4 vSplatA;',
-          'varying vec4 vSplatB;',
-          'varying float vTerrainShade;',
-          'varying vec2 vTerrainUv;',
-        ].join('\n'),
-      )
-      .replace(
-        '#include <begin_vertex>',
-        [
-          '#include <begin_vertex>',
-          'vSplatA = splatA;',
-          'vSplatB = splatB;',
-          `vTerrainShade = ${SHADE_ATTRIBUTE};`,
-          // The terrain mesh is not transformed: model space = world space.
-          'vTerrainUv = position.xz / uTerrainTile;',
-        ].join('\n'),
+    patchTerrainShader(shader, plan.textures, terrainFragmentCode(plan));
+  };
+  return material;
+}
+
+// --- M4.3.1 terrain detail (docs/milestones/M4.3.1.md §4.4) ---------------------------------------
+
+/** Most texture samples one terrain fragment may take (two per textured layer: tile + macro). */
+export const MAX_TERRAIN_SAMPLES = 16;
+/** Rotation of the macro sampling (degrees), so its repeats never line up with the detail grid. */
+export const MACRO_ROTATION_DEG = 37;
+/**
+ * The macro sample is read this many times blurrier than its own scale (mip bias via the
+ * gradients): it adds large soft light/dark patches, never magnified ghost copies of the pattern.
+ */
+const MACRO_BLUR = 6;
+/** How much the per-vertex brightness jitter of the flat look survives with detail (0–1). */
+const DETAIL_SHADE_KEEP = 0.45;
+/** Amplitude of the border noise on a layer weight (±half of it). */
+const BORDER_NOISE = 0.9;
+/** Pull of a texture's light/dark grain on the border (stones poke through grass). */
+const BORDER_GRAIN = 0.18;
+/** Weights at or below this are skipped (no samples taken for the layer). */
+const MIN_WEIGHT = 0.0005;
+/**
+ * Procedural micro grain (±half of it) over every layer: the soft watercolour textures get some
+ * crisp detail up close; it fades out once a pixel covers more than a few centimetres (no shimmer).
+ */
+const FINE_GRAIN = 0.22;
+const FINE_GRAIN_FADE_M: readonly [number, number] = [0.015, 0.09];
+/** Mean luminance assumed when a texture's image cannot be read (node tests). */
+const FALLBACK_MEAN_LUMINANCE = 0.2;
+/** Edge of the canvas the mean colour is read from (browser only). */
+const MEAN_SAMPLE_PX = 16;
+
+/** sRGB channel (0–1) to linear. */
+function srgbToLinear(value: number): number {
+  return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+}
+
+/**
+ * Mean linear luminance of a texture's image, read once on the CPU (a small canvas copy) so the
+ * shader needs no extra sample for it. Null when the image cannot be drawn (no DOM, no image).
+ */
+export function textureMeanLuminance(texture: Texture): number | null {
+  const image = texture.image as CanvasImageSource | null | undefined;
+  if (!image || typeof document === 'undefined') return null;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = MEAN_SAMPLE_PX;
+    canvas.height = MEAN_SAMPLE_PX;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(image, 0, 0, MEAN_SAMPLE_PX, MEAN_SAMPLE_PX);
+    const { data } = context.getImageData(0, 0, MEAN_SAMPLE_PX, MEAN_SAMPLE_PX);
+    let sum = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const linear = (channel: number) => srgbToLinear((data[i + channel] as number) / 255);
+      const isSrgb = texture.colorSpace === SRGBColorSpace;
+      const [r, g, b] = isSrgb
+        ? [linear(0), linear(1), linear(2)]
+        : [(data[i] as number) / 255, (data[i + 1] as number) / 255, (data[i + 2] as number) / 255];
+      sum += 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    return Math.max(sum / (data.length / 4), 0.02);
+  } catch {
+    return null;
+  }
+}
+
+/** Everything the detail shader bakes in besides the textures. */
+export interface TerrainDetailPlan {
+  readonly shader: TerrainShaderPlan;
+  /** Metres per repeat per `GROUND_TYPES` index. */
+  readonly layerTiles: readonly number[];
+  /** Mean linear luminance per texture slot. */
+  readonly means: readonly number[];
+  readonly detail: TerrainDetail;
+}
+
+/**
+ * Detail plan: per-layer tile size (`layer_tile_m[type] ?? tileM`) and the texture means (read
+ * from the images, `FALLBACK_MEAN_LUMINANCE` when they cannot be read). Pure except the optional
+ * image read.
+ */
+export function planTerrainDetail(
+  shader: TerrainShaderPlan,
+  detail: TerrainDetail,
+  tileM: number,
+  meanOf: (texture: Texture) => number | null = textureMeanLuminance,
+): TerrainDetailPlan {
+  return {
+    shader,
+    layerTiles: GROUND_TYPES.map((type) => detail.layer_tile_m[type] ?? tileM),
+    means: shader.textures.map((texture) => meanOf(texture) ?? FALLBACK_MEAN_LUMINANCE),
+    detail,
+  };
+}
+
+/** Texture samples one fragment can take at most (every textured layer active at once). */
+export function terrainDetailSampleCount(plan: TerrainDetailPlan): number {
+  return plan.shader.layers.filter((layer) => layer.texture >= 0).length * 2;
+}
+
+/** GLSL helpers of the detail shader: hash-based 2D value noise, two octaves, no texture. */
+const NOISE_GLSL = `
+float terrainHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float terrainValueNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(terrainHash(i), terrainHash(i + vec2(1.0, 0.0)), u.x),
+             mix(terrainHash(i + vec2(0.0, 1.0)), terrainHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float terrainNoise(vec2 p) {
+  return terrainValueNoise(p) * 0.65 + terrainValueNoise(p * 2.13 + 5.7) * 0.35;
+}`;
+
+/**
+ * Fragment code of the detail material (replaces `#include <map_fragment>`, exported for shape
+ * tests): every layer with a weight is sampled at its own tile and at the rotated macro scale,
+ * its weight is perturbed by noise and the texture grain and sharpened (`blend_sharpness`), the
+ * result is renormalised. Layers with zero weight take no samples.
+ */
+export function terrainDetailFragmentCode(plan: TerrainDetailPlan): string {
+  const { detail } = plan;
+  const angle = (MACRO_ROTATION_DEG * Math.PI) / 180;
+  const cos = Math.cos(angle).toFixed(5);
+  const sin = Math.sin(angle).toFixed(5);
+  const luma = 'vec3(0.2126, 0.7152, 0.0722)';
+  const lines = [
+    '{',
+    '  vec2 terrainWp = vTerrainWorld;',
+    '  vec2 terrainDx = dFdx(terrainWp);',
+    '  vec2 terrainDy = dFdy(terrainWp);',
+    `  vec2 terrainMacroUv = mat2(${cos}, ${sin}, -${sin}, ${cos}) * terrainWp / ${f(detail.macro_tile_m)};`,
+    `  vec2 terrainMacroDx = terrainDx * ${f(MACRO_BLUR / detail.macro_tile_m)};`,
+    `  vec2 terrainMacroDy = terrainDy * ${f(MACRO_BLUR / detail.macro_tile_m)};`,
+    `  float terrainMacroNoise = terrainNoise(terrainWp / ${f(detail.macro_tile_m * 0.6)} + 17.3);`,
+    `  float terrainMacroMix = clamp(${f(detail.macro_strength)} * (0.4 + 1.2 * terrainMacroNoise), 0.0, 1.0);`,
+    '  vec3 terrainAcc = vec3(0.0);',
+    '  float terrainWsum = 0.0;',
+  ];
+  plan.shader.layers.forEach((layer, index) => {
+    const weight = weightOf(index);
+    const [r, g, b] = layer.color;
+    const flat = `vec3(${f(r)}, ${f(g)}, ${f(b)})`;
+    const noise = `terrainNoise(terrainWp / ${f(detail.blend_noise_m)} + vec2(${f(index * 13.1)}, ${f(index * 7.7)}))`;
+    lines.push(`  if (${weight} > ${f(MIN_WEIGHT)}) {`);
+    if (layer.texture >= 0) {
+      const t = layer.texture;
+      const tile = plan.layerTiles[index] as number;
+      const mean = f(plan.means[t] as number);
+      lines.push(
+        `    vec3 tex = textureGrad(uTerrainTex${t}, terrainWp / ${f(tile)}, terrainDx / ${f(tile)}, terrainDy / ${f(tile)}).rgb;`,
+        `    vec3 macro = textureGrad(uTerrainTex${t}, terrainMacroUv, terrainMacroDx, terrainMacroDy).rgb;`,
+        `    float grain = dot(tex, ${luma}) / ${mean};`,
+        `    float macroGrain = dot(macro, ${luma}) / ${mean};`,
+        `    vec3 albedo = mix(tex * (${f(layer.targetLuminance)} / ${mean}), ${flat} * grain, ${f(detail.palette_mix)});`,
+        '    albedo *= mix(1.0, macroGrain, terrainMacroMix);',
+        `    float height = ${weight} * (${f(1 - BORDER_NOISE / 2)} + ${f(BORDER_NOISE)} * ${noise}) + (grain - 1.0) * ${f(BORDER_GRAIN)};`,
       );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
+    } else {
+      lines.push(
+        `    vec3 albedo = ${flat} * (0.92 + 0.16 * terrainMacroNoise);`,
+        `    float height = ${weight} * (${f(1 - BORDER_NOISE / 2)} + ${f(BORDER_NOISE)} * ${noise});`,
+      );
+    }
+    lines.push(
+      `    float blend = pow(max(height, 0.0001), ${f(detail.blend_sharpness)});`,
+      '    terrainAcc += albedo * blend;',
+      '    terrainWsum += blend;',
+      '  }',
+    );
+  });
+  lines.push(
+    '  vec3 terrainAlbedo = terrainAcc / max(terrainWsum, 0.00001);',
+    '  float terrainPx = max(length(terrainDx), length(terrainDy));',
+    `  float terrainFineAmp = (1.0 - smoothstep(${f(FINE_GRAIN_FADE_M[0])}, ${f(FINE_GRAIN_FADE_M[1])}, terrainPx)) * ${f(FINE_GRAIN)};`,
+    '  float terrainFine = terrainValueNoise(terrainWp * 7.0) * 0.6 + terrainValueNoise(terrainWp * 17.0 + 3.1) * 0.4;',
+    '  terrainAlbedo *= 1.0 + (terrainFine - 0.5) * terrainFineAmp;',
+    `  float terrainShade = mix(1.0, vTerrainShade, ${f(DETAIL_SHADE_KEEP)});`,
+    `  diffuseColor.rgb *= terrainAlbedo * terrainShade * ${f(TERRAIN_TEXTURE_BRIGHTNESS)};`,
+    '}',
+  );
+  return lines.join('\n');
+}
+
+/** Vertex/fragment declarations shared by the M4.3 splat and the detail material. */
+function patchTerrainShader(
+  shader: WebGLProgramParametersWithUniforms,
+  textures: readonly Texture[],
+  fragmentCode: string,
+  extraFragmentHead = '',
+): void {
+  textures.forEach((texture, slot) => {
+    shader.uniforms[`uTerrainTex${slot}`] = { value: texture };
+  });
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      [
         '#include <common>',
-        [
-          '#include <common>',
-          ...plan.textures.map((_, slot) => `uniform sampler2D uTerrainTex${slot};`),
-          'varying vec4 vSplatA;',
-          'varying vec4 vSplatB;',
-          'varying float vTerrainShade;',
-          'varying vec2 vTerrainUv;',
-        ].join('\n'),
-      )
-      .replace('#include <map_fragment>', terrainFragmentCode(plan));
+        'attribute vec4 splatA;',
+        'attribute vec4 splatB;',
+        `attribute float ${SHADE_ATTRIBUTE};`,
+        'uniform float uTerrainTile;',
+        'varying vec4 vSplatA;',
+        'varying vec4 vSplatB;',
+        'varying float vTerrainShade;',
+        'varying vec2 vTerrainUv;',
+        'varying vec2 vTerrainWorld;',
+      ].join('\n'),
+    )
+    .replace(
+      '#include <begin_vertex>',
+      [
+        '#include <begin_vertex>',
+        'vSplatA = splatA;',
+        'vSplatB = splatB;',
+        `vTerrainShade = ${SHADE_ATTRIBUTE};`,
+        // The terrain mesh is not transformed: model space = world space.
+        'vTerrainUv = position.xz / uTerrainTile;',
+        'vTerrainWorld = position.xz;',
+      ].join('\n'),
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      [
+        '#include <common>',
+        ...textures.map((_, slot) => `uniform sampler2D uTerrainTex${slot};`),
+        'varying vec4 vSplatA;',
+        'varying vec4 vSplatB;',
+        'varying float vTerrainShade;',
+        'varying vec2 vTerrainUv;',
+        'varying vec2 vTerrainWorld;',
+        extraFragmentHead,
+      ].join('\n'),
+    )
+    .replace('#include <map_fragment>', fragmentCode);
+}
+
+/**
+ * Detail terrain material (quality `terrainDetail`): Lambert with smooth or flat shading
+ * (`smooth_normals`), crisp filtering on the layer textures (trilinear + `anisotropy`).
+ */
+export function createTerrainDetailMaterial(
+  plan: TerrainDetailPlan,
+  tileM: number,
+  anisotropy = 1,
+): MeshLambertMaterial {
+  const material = new MeshLambertMaterial({
+    color: 0xffffff,
+    flatShading: !plan.detail.smooth_normals,
+  });
+  material.name = 'terrain:detail';
+  for (const texture of plan.shader.textures) {
+    // Shared registry textures: better filtering helps every user of them.
+    if (texture.anisotropy < anisotropy || texture.minFilter !== LinearMipmapLinearFilter) {
+      texture.anisotropy = Math.max(texture.anisotropy, anisotropy);
+      texture.minFilter = LinearMipmapLinearFilter;
+      texture.needsUpdate = true;
+    }
+  }
+  const code = terrainDetailFragmentCode(plan);
+  let hash = 0;
+  for (let i = 0; i < code.length; i++) hash = (Math.imul(hash, 31) + code.charCodeAt(i)) | 0;
+  material.customProgramCacheKey = () => `terrain-detail:${plan.shader.textures.length}:${hash}`;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTerrainTile = { value: tileM };
+    patchTerrainShader(shader, plan.shader.textures, code, NOISE_GLSL);
   };
   return material;
 }

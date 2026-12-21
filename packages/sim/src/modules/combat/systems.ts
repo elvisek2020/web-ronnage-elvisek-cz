@@ -1,6 +1,13 @@
 import { resolveAttack } from '@ronnage/shared';
 import { profiled, type EntityId, type SimContext, type SystemDef } from '../../core';
-import { MovePath, planMove, stopMoving } from '../movement';
+import {
+  MOVEMENT_ERRORS,
+  MovePath,
+  planMove,
+  steerVelocityOf,
+  stopMoving,
+  stopSteering,
+} from '../movement';
 import { InZone, Position } from '../spatial';
 import { applyDamage, CombatStats, Dead, Health, markInCombat } from '../vitals';
 import { COMBAT_MODULE_ID, distanceXZ, stopAutoAttack } from './api';
@@ -9,6 +16,15 @@ import { COMBAT_SECTION } from './types';
 
 /** `planMove` failure that means "try again later" (path-search budgets, ADR 0008). */
 const BUSY = 'busy';
+/**
+ * M4.6: `planMove` failures of a lead goal in front of a steering target (into a wall, off the
+ * zone, behind water) after which the chase retries once with the standing-target goal.
+ */
+const LEAD_RETRY_REASONS: ReadonlySet<string> = new Set([
+  MOVEMENT_ERRORS.blocked,
+  MOVEMENT_ERRORS.out_of_bounds,
+  MOVEMENT_ERRORS.unreachable,
+]);
 
 /**
  * One swing of `src` at `dst` (M3.md §5.4): always three rng draws (miss, crit, variance) in this
@@ -42,6 +58,32 @@ function swing(ctx: SimContext, src: EntityId, dst: EntityId, stats: CombatStats
   if (world.exists(src)) {
     world.add(src, SwingTimer, { readyAtMs: clock.nowMs + 1000 / stats.atkSpeed });
   }
+}
+
+/**
+ * The point `lead` metres along the polyline from `from` through `waypoints` (the last waypoint
+ * when the polyline is shorter): where a walking target will be after `lead` metres.
+ */
+function leadPoint(
+  from: { x: number; z: number },
+  waypoints: readonly { x: number; z: number }[],
+  lead: number,
+): { x: number; z: number } {
+  let x = from.x;
+  let z = from.z;
+  let left = lead;
+  for (const w of waypoints) {
+    const dx = w.x - x;
+    const dz = w.z - z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d >= left) {
+      return d > 0 ? { x: x + (dx / d) * left, z: z + (dz / d) * left } : { x, z };
+    }
+    x = w.x;
+    z = w.z;
+    left -= d;
+  }
+  return { x, z };
 }
 
 /** Runs one auto-attack (M3.md §5.4 steps 1-3). Re-reads every component. */
@@ -89,6 +131,9 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
     // Any running path ends in reach: the combat approach, and also an own `move_to` path when
     // the attack was started while walking (that path does not cancel the attack).
     if (world.has(attacker, MovePath)) stopMoving(ctx, attacker, 'halted');
+    // M4.6 review fix: never swing while steering (defence in depth; the attack start already
+    // ended it and a new intent cancels the attack).
+    stopSteering(ctx, attacker, 'superseded');
     if (d > 0) {
       const heading = Math.atan2(targetPosition.x - position.x, targetPosition.z - position.z);
       const current = world.require(attacker, Position);
@@ -116,19 +161,42 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
   } else if (attack.goal === null && now < attack.repathAtMs) {
     return;
   }
+  // M4.5 (ADR 0016): a walking target is chased at the point of its own path where it will be
+  // one repath interval from now (no stand-off offset). Aiming at its stale position, short of it,
+  // made the attacker arrive behind a target that walks straight away, waste the arrival tick and
+  // stay out of reach whatever its speed; the reach check above halts the chase in time anyway.
+  const targetPath = world.get(target, MovePath);
+  // M4.6 (ADR 0022): a steering target has no path; it is led by its steering velocity over the
+  // same repath interval. A lead goal that cannot be planned (wall, zone edge, other region) falls
+  // back to the standing-target goal once.
+  const steer = targetPath ? null : steerVelocityOf(world, target);
   const offset = Math.max(0, stats.attackRange - rules.approach_margin_m);
-  const goal =
+  const standingGoal =
     d > 0
       ? {
           x: targetPosition.x + ((position.x - targetPosition.x) / d) * offset,
           z: targetPosition.z + ((position.z - targetPosition.z) / d) * offset,
         }
       : { x: targetPosition.x, z: targetPosition.z };
-  const result = planMove(ctx, attacker, goal, {
-    seq: attack.seq,
-    by: COMBAT_MODULE_ID,
-    maxPathLengthM: rules.max_chase_path_m,
-  });
+  let goal: { x: number; z: number };
+  if (targetPath) {
+    goal = leadPoint(
+      targetPosition,
+      targetPath.waypoints,
+      (targetPath.speed * rules.repath_interval_ms) / 1000,
+    );
+  } else if (steer) {
+    const leadS = rules.repath_interval_ms / 1000;
+    goal = { x: targetPosition.x + steer.vx * leadS, z: targetPosition.z + steer.vz * leadS };
+  } else {
+    goal = standingGoal;
+  }
+  const chase = { seq: attack.seq, by: COMBAT_MODULE_ID, maxPathLengthM: rules.max_chase_path_m };
+  let result = planMove(ctx, attacker, goal, chase);
+  if (steer && !result.ok && LEAD_RETRY_REASONS.has(result.reason)) {
+    goal = standingGoal;
+    result = planMove(ctx, attacker, goal, chase);
+  }
   const repathAtMs = now + rules.repath_interval_ms;
   if (result.ok) {
     if (world.has(attacker, AutoAttack)) {

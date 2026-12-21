@@ -13,11 +13,11 @@
   },
   "dependencies": {
     "@ronnage/content-schema": "workspace:*",
+    "@ronnage/shared": "workspace:*",
     "@ronnage/sim": "workspace:*"
   },
   "devDependencies": {
     "@ronnage/content-build": "workspace:*",
-    "@ronnage/shared": "workspace:*",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16"
   }

@@ -22,6 +22,15 @@ export const API_ROUTES = {
   verifyEmail: '/api/auth/verify-email',
   /** M4.1: sends a new verification link (Bearer); 204 also when already verified. */
   resendVerification: '/api/auth/resend-verification',
+  /**
+   * P1 (ADR 0018): asks for a password reset link `{email}`. No auth; always 204 (also for an
+   * unknown address), so it never reveals whether an account exists. 429 only from the per-IP limit.
+   */
+  passwordResetRequest: '/api/auth/password-reset/request',
+  /** P1 (ADR 0018): sets a new password with the one-time token from the reset link (no auth). */
+  passwordResetConfirm: '/api/auth/password-reset/confirm',
+  /** P1 (ADR 0019): in-game bug report (Bearer). */
+  bugReport: '/api/bug-report',
 } as const;
 
 // --- e-mail verification (M4.1, ADR 0011) ---------------------------------------------------
@@ -47,6 +56,31 @@ export function isEmailVerificationTokenFormat(token: string): boolean {
 /** The verification link (server builds it; tests and tools parse it). `baseUrl` has no trailing slash. */
 export function emailVerificationLink(baseUrl: string, token: string): string {
   return `${baseUrl}${VERIFY_EMAIL_PATH}#${VERIFY_EMAIL_TOKEN_PARAM}=${token}`;
+}
+
+// --- password reset (P1, ADR 0018) -----------------------------------------------------------
+
+/**
+ * SPA route of the link in the password reset e-mail: `${PUBLIC_BASE_URL}/reset-password#token=…`.
+ * Same rules as the verification link: the token travels in the URL fragment (never sent to
+ * nginx, proxies or a Referer) and the page POSTs it with the new password to
+ * `API_ROUTES.passwordResetConfirm`; opening the link changes nothing.
+ */
+export const RESET_PASSWORD_PATH = '/reset-password';
+/** Fragment parameter (`#token=…`) of the reset link. */
+export const RESET_PASSWORD_TOKEN_PARAM = 'token';
+/** Reset token: 32 random bytes, base64url without padding = 43 characters (like verification). */
+export const PASSWORD_RESET_TOKEN_LENGTH = 43;
+export const PASSWORD_RESET_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/** True when `token` has the shape of a reset token (cheap check before any DB access). */
+export function isPasswordResetTokenFormat(token: string): boolean {
+  return PASSWORD_RESET_TOKEN_PATTERN.test(token);
+}
+
+/** The reset link (server builds it; tests and tools parse it). `baseUrl` has no trailing slash. */
+export function passwordResetLink(baseUrl: string, token: string): string {
+  return `${baseUrl}${RESET_PASSWORD_PATH}#${RESET_PASSWORD_TOKEN_PARAM}=${token}`;
 }
 
 /** Wire-level credential limits (not game balance). Lengths count Unicode code points. */
@@ -143,6 +177,13 @@ export const HTTP_ERRORS = {
    * use, or a deprecated option. params: `{ slot }` when one slot is to blame.
    */
   appearance_invalid: { status: 400, i18nKey: 'error.appearance_invalid' },
+  /**
+   * P1 (ADR 0018): unknown, malformed, already used or superseded (a newer link was sent) password
+   * reset token. Unlike verification there is no "already done" answer: a used link is just invalid.
+   */
+  reset_token_invalid: { status: 400, i18nKey: 'error.reset_token_invalid' },
+  /** P1: the reset token exists but its validity (PASSWORD_RESET_TTL_S) ended. */
+  reset_token_expired: { status: 410, i18nKey: 'error.reset_token_expired' },
 } as const satisfies Record<string, HttpErrorDef>;
 
 export type HttpErrorName = keyof typeof HTTP_ERRORS;
@@ -190,12 +231,29 @@ export function checkCredentials(
   const email = normalizeEmail(input.email);
   const { password } = input;
   if (mode === 'login') return { ok: true, email, password };
-  if (
-    codePointLength(email) > AUTH_LIMITS.emailMaxLength ||
-    !EmailFormat.safeParse(email).success
-  ) {
-    return { ok: false, error: 'email_invalid' };
-  }
+  if (!isEmailFormat(email)) return { ok: false, error: 'email_invalid' };
+  const policy = checkPassword(password);
+  if (!policy.ok) return policy;
+  return { ok: true, email, password };
+}
+
+/** True when a normalised e-mail has a valid format and length (registration rules). */
+export function isEmailFormat(normalizedEmail: string): boolean {
+  return (
+    codePointLength(normalizedEmail) <= AUTH_LIMITS.emailMaxLength &&
+    EmailFormat.safeParse(normalizedEmail).success
+  );
+}
+
+export type PasswordCheck =
+  | { ok: true }
+  | { ok: false; error: 'password_too_short' | 'password_too_long'; params: HttpErrorParams };
+
+/**
+ * Password policy of a NEW password (registration, P1 password reset): code point length within
+ * `AUTH_LIMITS.passwordMinLength..passwordMaxLength`. Passwords are never trimmed or normalised.
+ */
+export function checkPassword(password: string): PasswordCheck {
   const length = codePointLength(password);
   if (length < AUTH_LIMITS.passwordMinLength) {
     return {
@@ -211,7 +269,7 @@ export function checkCredentials(
       params: { max: AUTH_LIMITS.passwordMaxLength },
     };
   }
-  return { ok: true, email, password };
+  return { ok: true };
 }
 
 // --- responses --------------------------------------------------------------------------
@@ -330,6 +388,23 @@ export const EmailVerificationInfoSchema = z.object({
 });
 export type EmailVerificationInfo = z.output<typeof EmailVerificationInfoSchema>;
 
+/** `MetaResponse.passwordReset` (P1, ADR 0018): whether to offer "Zapomenuté heslo?". */
+export const PasswordResetInfoSchema = z.object({
+  /**
+   * False when the server cannot send e-mails (no SMTP in production, verification off); the
+   * client then hides the link. The request endpoint answers 204 either way.
+   */
+  enabled: z.boolean(),
+  /** Validity of a reset link in seconds (PASSWORD_RESET_TTL_S), shown after the request. */
+  linkTtlS: z.number().int().positive(),
+  /**
+   * PASSWORD_RESET_COOLDOWN_S: the client keeps "Poslat odkaz" disabled this long after a request
+   * (the server silently drops a second send to the same account within the window anyway).
+   */
+  resendCooldownS: z.number().int().positive(),
+});
+export type PasswordResetInfo = z.output<typeof PasswordResetInfoSchema>;
+
 /** GET /api/meta (public, no auth): what the character screens need from content. */
 export const MetaResponseSchema = z.object({
   serverVersion: z.string(),
@@ -347,6 +422,12 @@ export const MetaResponseSchema = z.object({
   emailVerification: EmailVerificationInfoSchema,
   /** M4.3: customisation catalog for the creation screen (and bots). */
   appearance: AppearanceCatalogViewSchema.default({ slots: [] }),
+  /** P1 (additive; an older server without it means "no reset offered"). */
+  passwordReset: PasswordResetInfoSchema.default({
+    enabled: false,
+    linkTtlS: 3600,
+    resendCooldownS: 60,
+  }),
 });
 export type MetaResponse = z.output<typeof MetaResponseSchema>;
 
@@ -371,3 +452,26 @@ export const VERIFY_EMAIL_STATUSES = ['verified', 'already_verified'] as const;
 export type VerifyEmailStatus = (typeof VERIFY_EMAIL_STATUSES)[number];
 export const VerifyEmailResponseSchema = z.object({ status: z.enum(VERIFY_EMAIL_STATUSES) });
 export type VerifyEmailResponse = z.output<typeof VerifyEmailResponseSchema>;
+
+// --- password reset (P1, ADR 0018, docs/milestones/P1.md §3) ---------------------------------
+
+/**
+ * POST /api/auth/password-reset/request body (strict). The e-mail is normalised by the server
+ * (`normalizeEmail`); a malformed address is answered 204 like an unknown one (no hint).
+ * Response: always `204` (or `429 rate_limited` from the per-IP limit, `400 invalid_request` for a
+ * body of the wrong shape).
+ */
+export const PasswordResetRequestSchema = z.strictObject({ email: RawField });
+export type PasswordResetRequest = z.output<typeof PasswordResetRequestSchema>;
+
+/**
+ * POST /api/auth/password-reset/confirm body (strict). Token format is checked by the server
+ * (`isPasswordResetTokenFormat`, wrong format → `reset_token_invalid`); the password must pass
+ * `checkPassword` (`password_too_short` / `password_too_long` with params). Success: `204`; every
+ * refresh session of the account is revoked and the account counts as e-mail-verified.
+ */
+export const PasswordResetConfirmRequestSchema = z.strictObject({
+  token: RawField,
+  password: RawField,
+});
+export type PasswordResetConfirmRequest = z.output<typeof PasswordResetConfirmRequestSchema>;

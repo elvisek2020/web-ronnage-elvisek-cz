@@ -279,6 +279,46 @@ describe('SelfMotion', () => {
     expect(motion.pose.heading).toBeCloseTo(Math.PI / 2);
   });
 
+  it('applies a re-timed path of the followed route while a newer intent is pending (M4.5)', () => {
+    const motion = placed();
+    motion.intend(1);
+    motion.follow([0, 0, 20, 0], SPEED, 1);
+    motion.authoritative(walking(1, 0));
+    run(motion, 0.2);
+    // `move_to {run}` with seq 2: the server re-times path 1 at run speed, then rejects seq 2.
+    motion.intend(2);
+    expect(motion.retime([1, 0, 20, 0], 7, 1)).toBe(true);
+    expect(motion.pending).toBe(true);
+    expect(motion.latestSeq).toBe(2);
+    expect(motion.reject(2)).toBe(true);
+    expect(motion.mode).toBe('follow');
+    // The lead band now uses the run speed: the figure may lead the server by 7 × FOLLOW_LEAD_S.
+    motion.authoritative(walking(2, 0));
+    run(motion, 1);
+    expect(motion.pose.x).toBeCloseTo(2 + 7 * FOLLOW_LEAD_S, 1);
+    expect(Math.abs(motion.pose.z)).toBeLessThan(1e-9);
+  });
+
+  it('ignores a re-timed path of a route that is no longer followed', () => {
+    const motion = placed();
+    expect(motion.retime([0, 0, 5, 0], 7, 3)).toBe(false);
+    motion.intend(1);
+    motion.follow([0, 0, 10, 0], SPEED, 1);
+    motion.intend(2);
+    expect(motion.retime([0, 0, 10, 0], 7, 9)).toBe(false);
+    motion.stop(3);
+    expect(motion.retime([0, 0, 10, 0], 7, 1)).toBe(false);
+    expect(motion.mode).toBe('idle');
+  });
+
+  it('treats a re-timed path of the newest intent as an ordinary path', () => {
+    const motion = placed();
+    motion.intend(5);
+    expect(motion.retime([0, 0, 0, 5], 7, 5)).toBe(true);
+    expect(motion.pending).toBe(false);
+    expect(motion.mode).toBe('follow');
+  });
+
   it('treats an attack intent like a click intent (expect)', () => {
     const motion = placed();
     motion.expect(4);

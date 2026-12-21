@@ -1,7 +1,10 @@
 # Modul `combat`
 
 Kód: `packages/sim/src/modules/combat/`. Rozhodnutí: [ADR 0009](../adr/0009-mobs-combat-death.md),
-specifikace: [M3 §5.4](../milestones/M3.md).
+specifikace: [M3 §5.4](../milestones/M3.md), změny M4.5: [ADR 0016](../adr/0016-running.md)
+(přečasování cesty neruší útok, pronásledování jdoucího cíle), změny M4.6:
+[ADR 0022](../adr/0022-wasd-steering.md), [M4.6 §4.4](../milestones/M4.6.md) (řízení klávesami
+ruší útok, pronásledování řízeného cíle).
 
 ## Účel
 
@@ -14,7 +17,7 @@ dálku), LOS ani tabulku hrozby.
 ## Závislosti
 
 - `dependsOn`: `['spatial', 'movement', 'vitals']` – `Position`, `InZone` (spatial), `planMove`,
-  `stopMoving`, `MovePath` (movement), `Health`, `Dead`, `CombatStats`, `Faction`, `applyDamage`,
+  `stopMoving`, `MovePath`, `steerVelocityOf`, `MOVEMENT_ERRORS` (movement), `Health`, `Dead`, `CombatStats`, `Faction`, `applyDamage`,
   `markInCombat` (vitals); jen přes `index.ts`.
 - `@ronnage/shared`: `resolveAttack` (čistý vzorec).
 - Obsah (`contentSchemas`): `balance.combat` (dále `R`).
@@ -78,12 +81,25 @@ emituje `combat.auto_attack_stopped { entity, target, reason }`.
 
 ## Odběr událostí (rušení auto-útoku)
 
-| Událost                   | Podmínka                                                   | Akce                                                   |
-| ------------------------- | ---------------------------------------------------------- | ------------------------------------------------------ |
-| `movement.started`        | entita má `AutoAttack` a její `MovePath.by !== 'combat'`   | `stopAutoAttack(…, 'command')` (vlastní `move_to`, AI) |
-| `movement.stop_requested` | každý přijatý příkaz `movement.stop` (i když entita nešla) | `stopAutoAttack(…, 'command')`                         |
-| `vitals.died`             | auto-útok mrtvé entity; každý auto-útok na ni (vzestupně)  | `attacker_died`; `target_died`                         |
-| `entity.destroyed`        | auto-útoky na zničenou entitu; `Target` na ni              | `target_lost`; `Target` se tiše odebere                |
+| Událost                   | Podmínka                                                   | Akce                                                    |
+| ------------------------- | ---------------------------------------------------------- | ------------------------------------------------------- |
+| `movement.started`        | entita má `AutoAttack` a její `MovePath.by !== 'combat'`   | `stopAutoAttack(…, 'command')` (vlastní `move_to`, AI)  |
+| `movement.stop_requested` | každý přijatý příkaz `movement.stop` (i když entita nešla) | `stopAutoAttack(…, 'command')`                          |
+| `movement.steer_intent`   | M4.6: entita s `AutoAttack` poslala nový záměr řízení      | `stopAutoAttack(…, 'command')` (jako vlastní `move_to`) |
+| `vitals.died`             | auto-útok mrtvé entity; každý auto-útok na ni (vzestupně)  | `attacker_died`; `target_died`                          |
+| `entity.destroyed`        | auto-útoky na zničenou entitu; `Target` na ni              | `target_lost`; `Target` se tiše odebere                 |
+
+`movement.retimed` (M4.5, změna rychlosti běžící cesty přes `setSpeedFactor`) auto-útok **nikdy
+neruší**: `combat` ji neodebírá, cesta (`by`, `seq`, body) zůstává stejná. Hráč, který během
+přiblížení přepne chůzi a běh, tedy dál útočí (test v `locomotion.test.ts`).
+
+Řízení klávesami (M4.6): nový záměr s úhlem zastaví běžící cestu (i přiblížení `combat`,
+`movement.stopped { reason: 'steered' }`) a `movement.steer_intent` pak útok ukončí s `command`;
+tuto událost emituje každý nový záměr (i nový směr za řízení), heartbeat ne. Naopak `attack`
+během řízení řízení ukončí: `startAutoAttack` volá `stopSteering(…, 'superseded')`, i když je cíl
+už na dosah, a větev „na dosah“ v `combat.update` ho ukončí také. Vlastní útok a řízení se tedy na
+serveru vylučují; upravený klient nemůže sekat a přitom se novými `seq` pohybovat (oprava po
+revizi, dřív řízení s cílem na dosah běželo dál a rušil ho jen `steer_started`).
 
 ## Systém `combat.update`
 
@@ -102,9 +118,14 @@ Pro každého útočníka (komponenty se čtou znovu, předchozí úder mohl aut
 3. Mimo dosah → přiblížení. Neběží-li cesta `combat` (první plán, po příchodu, po zastavení) →
    plánuje se hned, kromě čekání po `busy` (`goal = null` a `now < repathAtMs`). Běžící cesta
    `combat` se přeplánuje nejdřív v `repathAtMs` a jen když se cíl vzdálil od `goal` o víc než
-   `R.repath_min_shift_m`. `goal` = pozice cíle posunutá k útočníkovi o
-   `max(0, attackRange − R.approach_margin_m)`; `planMove(ctx, útočník, goal, { seq, by: 'combat',
-maxPathLengthM: R.max_chase_path_m })`. Úspěch → `repathAtMs = now + R.repath_interval_ms`,
+   `R.repath_min_shift_m`. `goal`: stojí-li cíl (nemá `MovePath`), pozice cíle posunutá
+   k útočníkovi o `max(0, attackRange − R.approach_margin_m)`; jde-li cíl (M4.5), bod na jeho
+   zbývající cestě ve vzdálenosti `MovePath.speed × R.repath_interval_ms / 1000` od jeho pozice
+   (nejvýš poslední bod cesty), bez odstupu; řídí-li cíl klávesami a posledním krokem se pohnul
+   (M4.6, `steerVelocityOf` není `null`), bod `pozice + v × R.repath_interval_ms / 1000` (bez
+   odstupu). `planMove(ctx, útočník, goal, { seq, by: 'combat', maxPathLengthM:
+R.max_chase_path_m })`; u řízeného cíle se při `blocked`, `out_of_bounds` nebo `unreachable`
+   (bod ve zdi, za okrajem zóny, za vodou) zkusí jednou znovu se stojícím cílem. Úspěch → `repathAtMs = now + R.repath_interval_ms`,
    uloží `goal`; `busy` → `repathAtMs` totéž a `goal = null` (zkusí znovu); jiná chyba →
    `target_lost`.
 
@@ -153,6 +174,33 @@ v `CombatStats` (vitals; hráčům je od M4 počítá `derivePlayerStats` z atri
 - **Nový `seq` na stejný cíl** vynuluje `goal` a `repathAtMs`, takže další cesta přiblížení nese
   nejnovější `seq` klienta (jinak by ji klient ignoroval jako starý záměr).
 
+## Rozhodnutí implementace (M4.5)
+
+- **Přiblížení plánované bez explicitní rychlosti** používá násobič rychlosti útočníka
+  (`SpeedFactor`): běžící hráč se k mobovi přiblíží během, první úder ho ale zamkne (modul
+  `locomotion`) a další přiblížení už jde chůzí.
+- **Pronásledování jdoucího cíle míří před něj** (oprava nalezená scénářovými testy běhu). Do M4.4
+  útočník mířil na odstupový bod za starou pozicí cíle; u cíle, který šel rovně pryč, do něj
+  došel dřív, než se cesta přeplánovala, ztratil tick příchodu a ustálil se 2,1–2,5 m za cílem
+  (dosah moba 2 m), takže žádný mob nedohnal ani chodícího hráče. Nově je `goal` bod na cestě cíle
+  o jeden interval přepočtu (`repath_interval_ms`) dál: útočník rychlejší než cíl se k němu
+  plynule přibližuje a na dosah ho zastaví krok 2. Stojící cíl se řeší jako dřív (s odstupem).
+  Bez nových čísel v balancu; dopad na hru: mob rychlejší než 5 m/s dožene chodícího hráče
+  (v boji, kdy běh nejde), běžící hráč mimo boj uteče i mobovi s 5,5 m/s.
+
+## Rozhodnutí implementace (M4.6)
+
+- **Řízení je vlastní záměr pohybu** jako kliknutí: `movement.steer_intent` ruší auto-útok
+  s `command`. Odebírá se každý nový záměr (nové `seq` s úhlem), ne každý krok, takže heartbeaty
+  nic neruší. Útok naopak řízení ukončí (`stopSteering`), takže obojí současně neběží nikdy.
+- **Řízený cíl nemá cestu**, pronásledování proto bere jeho rychlost ze `steerVelocityOf`
+  (zamýšlený směr × rychlost, i při skluzu po stěně) na stejný interval přepočtu jako u jdoucího
+  cíle. Cíl zatlačený do zdi (`moved` false) se pronásleduje jako stojící. Bod před cílem často
+  padne do zdi nebo za okraj zóny; místo `target_lost` se proto jednou zkusí stojící cíl. Bez
+  nového čísla v balancu.
+- **Dopad na hru (testy):** mob s 5,5 m/s udrží krok s řízeným chodcem a dál sekne, mob
+  s 3 m/s ho nedožene; odemčený běžec (7 m/s) uteče i vlkovi s 6 m/s za `leash_range`.
+
 ## Testy
 
 `packages/sim/src/modules/combat/combat.test.ts` (seed 42, otevřená testovací zóna, třída přes
@@ -173,6 +221,17 @@ jednou), smrt útočníka (`attacker_died` a `target_died` protistrany), zničen
 M4: hráč s vysokou obratností (DEX 60 → `critChance` 0,28) dává kritické zásahy i na hodech nad
 `balance.combat.crit_chance` (řada ověřená proti `resolveAttack` s `crit_chance` 0,28); mob bez
 `critChance` kritizuje přesně podle balancu.
+M4.5: jdoucí cíl se pronásleduje na bod jeho cesty o jeden interval přepočtu dál (bez odstupu);
+utíkající cíl dožene útočník po méně přeplánováních než dřív.
+
+`steer.test.ts` (M4.6): řízení během přiblížení (pořadí `movement.stopped` → `steer_started` → `steer_intent` →
+`auto_attack_stopped command`, cesta i útok pryč) a během sekání na dosah (žádné další údery),
+`attack` během řízení řízení ukončí přiblížením (`superseded`), útok na cíl na dosah za řízení
+řízení ukončí hned (heartbeaty starého `seq` postavou nepohnou), nová `seq` na dosah útok zruší
+a za pohybu žádný úder nepadne, nový směr útok zahájený mezitím zruší; pronásledování řízeného cíle míří
+na `pozice + v × 0,5 s`, cíl zatlačený do okraje zóny na stojící cíl s odstupem, bod za okrajem
+zóny se zkusí znovu se stojícím cílem (útok trvá, cesta `combat`), útočník s 5,5 m/s chodce dožene
+a udeří, s 3 m/s ne. AI scénáře s řízenými hráči jsou v `ai.test.ts`.
 
 `resolveAttack`: `packages/shared/src/formulas.test.ts` (minutí, kritický zásah, meze rozptylu,
 `min_damage`, `pdef` 0, čistota).

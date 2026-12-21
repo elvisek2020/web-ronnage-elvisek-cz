@@ -1,0 +1,353 @@
+/* M4.5 controls and HUD additions: key rebinding rows, run indicator, ping, target of target,
+   difficulty colours and aggression marker on nameplates (docs/milestones/M4.5.md §7.6-7.9).
+   Owner: writer W4. */
+
+/* --- orientation HUD slot (W3's nav HUD lives inside; it opts its widgets into pointer events) */
+
+.hud__nav {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* The compass occupies the top centre: the target frame sits below it. */
+.hud__target {
+  top: 52px;
+}
+
+/* The minimap occupies the top right: the character panel (C) opens on the left instead. */
+.hud__stats {
+  top: 140px;
+  right: auto;
+  left: 12px;
+  max-height: calc(100vh - 220px);
+}
+
+/* --- run pill and ping (bottom left, above the controls hint) ------------------------------- */
+
+.hud__meta {
+  position: absolute;
+  bottom: 40px;
+  left: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.hud__run,
+.hud__ping {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  color: var(--hud-fg);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+}
+
+.hud__run[hidden],
+.hud__ping[hidden] {
+  display: none;
+}
+
+/* Shape next to the colour: hollow circle walking, filled arrow running, bar when locked. */
+.hud__run::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--hud-muted);
+  border-radius: 50%;
+}
+
+.hud__run[data-state='running'] {
+  color: var(--hud-ok);
+}
+
+.hud__run[data-state='running']::before {
+  width: 0;
+  height: 0;
+  border-width: 5px 0 5px 9px;
+  border-style: solid;
+  border-color: transparent transparent transparent var(--hud-ok);
+  border-radius: 0;
+}
+
+.hud__run[data-state='locked'] {
+  color: var(--hud-wait);
+}
+
+.hud__run[data-state='locked']::before {
+  width: 10px;
+  height: 4px;
+  border: 0;
+  border-radius: 1px;
+  background: var(--hud-wait);
+}
+
+.hud__ping {
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-muted);
+}
+
+.hud__ping::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--hud-muted);
+}
+
+.ping--good::before {
+  background: var(--hud-ok);
+}
+
+.ping--ok::before {
+  background: var(--hud-wait);
+}
+
+.ping--bad {
+  color: var(--hud-bad);
+}
+
+.ping--bad::before {
+  border-radius: 1px;
+  background: var(--hud-bad);
+}
+
+/* --- difficulty bands (nameplates and the target frame) -------------------------------------
+   Colour and a glyph (shape) so the band does not depend on colour alone. */
+
+.nameplate--mob {
+  position: relative;
+}
+
+.nameplate--con-trivial .nameplate__level,
+.target__level--con-trivial {
+  color: #9b9b9b;
+}
+
+.nameplate--con-easy .nameplate__level,
+.target__level--con-easy {
+  color: #7fd27f;
+}
+
+.nameplate--con-even .nameplate__level,
+.target__level--con-even {
+  color: #efece4;
+}
+
+.nameplate--con-hard .nameplate__level,
+.target__level--con-hard {
+  color: #f0a54a;
+}
+
+.nameplate--con-deadly .nameplate__level,
+.target__level--con-deadly {
+  color: #ff6457;
+  font-weight: 700;
+}
+
+.nameplate--con-trivial .nameplate__level::before,
+.nameplate--con-easy .nameplate__level::before,
+.target__level--con-trivial::before,
+.target__level--con-easy::before {
+  content: '▼ ';
+}
+
+.nameplate--con-even .nameplate__level::before,
+.target__level--con-even::before {
+  content: '● ';
+}
+
+.nameplate--con-hard .nameplate__level::before,
+.target__level--con-hard::before {
+  content: '▲ ';
+}
+
+.nameplate--con-deadly .nameplate__level::before,
+.target__level--con-deadly::before {
+  content: '▲▲ ';
+}
+
+/* Aggression marker: "!" in a red diamond, left of the nameplate / the target name. */
+.nameplate__aggro,
+.target__aggro {
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: #c8372d;
+  transform: rotate(45deg);
+}
+
+.nameplate__aggro[hidden],
+.target__aggro[hidden] {
+  display: none;
+}
+
+.nameplate__aggro::before,
+.target__aggro::before {
+  content: '!';
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+  transform: rotate(-45deg);
+}
+
+.nameplate__aggro {
+  position: absolute;
+  top: 3px;
+  left: -16px;
+}
+
+.target__head {
+  align-items: center;
+}
+
+.target__name {
+  flex: 1 1 auto;
+}
+
+.target__of {
+  font-size: 12px;
+  color: var(--hud-muted);
+}
+
+.target__of--self {
+  color: var(--hud-bad);
+  font-weight: 600;
+}
+
+.target__of[hidden] {
+  display: none;
+}
+
+/* --- key rebinding (settings "Ovládání") ---------------------------------------------------- */
+
+.keybind__title,
+.keybind__heading {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.keybind__heading {
+  color: var(--hud-muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.keybind__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.keybind__row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 9rem 9rem;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.15rem 0;
+  font-size: 0.9rem;
+}
+
+.keybind__row--fixed {
+  color: var(--hud-muted);
+}
+
+.keybind__fixed-keys {
+  font-size: 0.8rem;
+}
+
+.keybind__fixed {
+  justify-self: end;
+  font-size: 0.75rem;
+  font-style: italic;
+}
+
+.keybind__slot {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.keybind__slot--empty {
+  color: var(--hud-muted);
+  font-style: italic;
+}
+
+.keybind__slot--capturing {
+  border-color: var(--hud-accent);
+  box-shadow: 0 0 0 1px var(--hud-accent) inset;
+  color: var(--hud-accent);
+}
+
+.keybind__message {
+  margin: 0.25rem 0;
+  color: var(--hud-wait);
+  font-size: 0.85rem;
+}
+
+.keybind__conflict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.25rem 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--hud-wait);
+  border-radius: var(--hud-radius);
+  background: rgb(227 185 79 / 10%);
+}
+
+.keybind__conflict[hidden],
+.keybind__message[hidden] {
+  display: none;
+}
+
+.keybind__conflict-text {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.keybind__conflict-actions,
+.keybind__actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.keybind__actions {
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+}
+
+.settings__toggles {
+  display: flex;
+  flex-direction: column;
+}
+
+.controls__note {
+  margin: 0.75rem 0 0;
+  color: var(--hud-muted);
+  font-size: 0.85rem;
+}
+
+@media (width <= 520px) {
+  .keybind__row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .keybind__action {
+    grid-column: 1 / -1;
+  }
+}

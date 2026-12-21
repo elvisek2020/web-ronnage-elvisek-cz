@@ -1,7 +1,7 @@
 # Roadmapa RonnAge po M4.4
 
-Návrh pořadí dalších milníků (prosinec 2026). Hotové jsou M0–M4 a M4.1–M4.4. M4.3 (grafika
-a vzhled postavy) je hotová, v produkci běží jedna zóna Zelená úžlabina. Pořadí určuje
+Návrh pořadí dalších milníků (prosinec 2026). Hotové jsou M0–M4, M4.1–M4.7, M4.3.1 a první část P1
+(M4.6 a M4.7 vycházejí společně s protokolem v7). M4.3 (grafika a vzhled postavy) je hotová, v produkci běží jedna zóna Zelená úžlabina. Pořadí určuje
 **hodnota pro hráčstvo ÷ úsilí a riziko**. Nejdřív jdou levné výhry v orientaci a ovládání, potom
 sociální základ (chat), MVP podle PRD (M5, M7, M6) a nakonec obsah, který na nich stojí (úkoly,
 události, větší svět). Bumpy protokolu se sdružují, **nejvýš jeden na milník**, protože každý
@@ -11,33 +11,34 @@ Nápady uživatele jsou označené ★. Odhady: S = dny, M = do 2 týdnů, L = 2
 
 ## 1. Tabulka milníků
 
-| Milník | Obsah                                                                                                                                               | Přijetí                                                                      | Odhad | Závislosti |
-| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ----- | ---------- |
-| M4.3 ★ | **lepší grafika**: terén, modely postav, vzhled postavy (hotovo)                                                                                    | textury terénu, modely postav, vzhled vidí ostatní                           | L     | M4.2       |
-| P1     | provoz (souběžně): zálohy DB s testem obnovy, ohlášená údržba, obnova hesla, serverová telemetrie, „Nahlásit chybu“, ADR bez placených výhod        | obnova zálohy v CI projde, restart ohlásí odpočet a nic se neztratí          | M     | –          |
-| M4.5 ★ | orientace a ovládání: **kompas**, **minimapa**, mapa na `M` se špendlíkem, **běh na Shift**, registr kláves, jmenovky a barvy úrovní, nápis oblasti | na minimapě je vidět okolí, běh je o 40 % rychlejší a v boji se vypne        | L     | M4.3       |
-| M4.6 ★ | **pohyb WASD** (`steer`, kolize, skluz po stěně), kamera za postavou, průvodce prvními kroky                                                        | WASD bez cukání při 150 ms pingu, 50 botů se `steer`, desync pod 0,5 m       | L     | M4.5       |
-| M4.7   | chat (okolí, zóna, šepot, systém), bubliny, blokování a nahlášení, minimální GM nástroje s auditem                                                  | dva prohlížeče si píšou, blokovaná postava je skrytá, GM příkaz je v auditu  | L     | P1         |
-| M5     | drop, pickup, inventář, equip + štítky kořisti, popisky a porovnání výbavy, vzácné pojmenované moby, pravidla práva na kořist                       | předmět přežije restart, cizí kořist nejde sebrat v ochranné době            | XL    | M4.7       |
-| M5.1 ★ | **události lite**: invaze na město a víkend dvojnásobných XP (rozvrh nebo GM)                                                                       | invaze proběhne se seedem v `sim:run`, odměnu dostanou všichni, kdo přispěli | M     | M5, M4.7   |
-| M7     | skilly a třídy (F2) + lišta rychlých akcí, lišta sesílání a buffů, sednout a odpočívat, cíl cíle a assist, první dovednosti mobů                    | nová třída jen přes YAML, lišta přežije přihlášení na jiném počítači         | XL    | M5         |
-| M6     | NPC obchod, perzistence, ledger, load test + rozhovory s NPC jako vstup do služeb, volitelně sklad                                                  | 300 botů, tick p99 pod 30 ms, nákup jen přes ledger                          | L     | M7         |
-| M6.1 ★ | **úkoly**: quest systém a deník, úvodní linka úžlabiny, interaktivní objekty, denní zakázky, hostinec, úspěchy, centrum oznámení                    | nová postava dojde linkou do úrovně 8 (E2E `quest`)                          | XL    | M6         |
-| M6.2 ★ | **větší svět**: zvětšená úžlabina, více zón s přechody, zóna 10–20, cestovní kameny, přehled světa                                                  | postava přejde do 2. zóny a zpět bez duplikace a bez ztráty stavu            | XL    | M6.1       |
-| M8     | party (sdílené XP, rámečky členů), přátelé a seznam online, enchant (F2)                                                                            | testy šancí se seedem, XP se dělí podle `balance.yaml`                       | L     | M6.2       |
-| M8.1 ★ | **velké události**: světový boss s fázemi a varováním na zemi, podíl na boji, sezónní akce                                                          | boss se seedem v `sim:run` (scénář `boss`), kořist podle podílu              | L     | M8, M5.1   |
-| M9     | trade, craft, klany (F3) + sběr surovin, žebříčky, kosmetika z úspěchů, heuristiky proti botům                                                      | trade bez duplikace (test souběhu)                                           | XL    | M8         |
-| M10    | PvP a karma, instance (F3–F4) + první dungeon pro skupinu                                                                                           | stavový automat karmy pokryt testy, instance se po odchodu zruší             | XL    | M9         |
-| M11    | dlouhodobý růst: úrovně 21–40, druhé povolání, škálování na více procesů (Redis), anglická verze                                                    | 300 botů ve 3 zónách na 2 procesech, p99 pod 30 ms                           | XL    | M10        |
+| Milník   | Obsah                                                                                                                                                                                                        | Přijetí                                                                      | Odhad | Závislosti |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- | ----- | ---------- |
+| M4.3 ★   | **lepší grafika**: terén, modely postav, vzhled postavy (hotovo)                                                                                                                                             | textury terénu, modely postav, vzhled vidí ostatní                           | L     | M4.2       |
+| M4.3.1 ★ | druhý průchod grafikou: světlo a obloha, dlažba, kamenné hradby, voda, travní porost, modely kance a brouků (hotovo)                                                                                         | referenční pohledy výrazně lepší, výkon v rozpočtu M4.3                      | M     | M4.3       |
+| P1       | provoz (souběžně): zálohy DB s testem obnovy, ohlášená údržba, obnova hesla, serverová telemetrie, „Nahlásit chybu“, ADR bez placených výhod (rozpracováno: zálohy, obnova hesla, hlášení chyb a ADR hotové) | obnova zálohy v CI projde, restart ohlásí odpočet a nic se neztratí          | M     | –          |
+| M4.5 ★   | orientace a ovládání: **kompas**, **minimapa**, mapa na `M` se špendlíkem, **běh na Shift**, registr kláves, jmenovky a barvy úrovní, nápis oblasti (hotovo)                                                 | na minimapě je vidět okolí, běh je o 40 % rychlejší a v boji se vypne        | L     | M4.3       |
+| M4.6 ★   | **pohyb WASD** (`steer`, kolize, skluz po stěně), kamera za postavou, průvodce prvními kroky (hotovo)                                                                                                        | WASD bez cukání při 150 ms pingu, 50 botů se `steer`, desync pod 0,5 m       | L     | M4.5       |
+| M4.7     | chat (okolí, zóna, šepot, systém), bubliny, blokování a nahlášení, minimální GM nástroje s auditem (hotovo, protokol v7 společně s M4.6)                                                                     | dva prohlížeče si píšou, blokovaná postava je skrytá, GM příkaz je v auditu  | L     | P1         |
+| M5       | drop, pickup, inventář, equip + štítky kořisti, popisky a porovnání výbavy, vzácné pojmenované moby, pravidla práva na kořist                                                                                | předmět přežije restart, cizí kořist nejde sebrat v ochranné době            | XL    | M4.7       |
+| M5.1 ★   | **události lite**: invaze na město a víkend dvojnásobných XP (rozvrh nebo GM)                                                                                                                                | invaze proběhne se seedem v `sim:run`, odměnu dostanou všichni, kdo přispěli | M     | M5, M4.7   |
+| M7       | skilly a třídy (F2) + lišta rychlých akcí, lišta sesílání a buffů, sednout a odpočívat, cíl cíle a assist, první dovednosti mobů                                                                             | nová třída jen přes YAML, lišta přežije přihlášení na jiném počítači         | XL    | M5         |
+| M6       | NPC obchod, perzistence, ledger, load test + rozhovory s NPC jako vstup do služeb, volitelně sklad                                                                                                           | 300 botů, tick p99 pod 30 ms, nákup jen přes ledger                          | L     | M7         |
+| M6.1 ★   | **úkoly**: quest systém a deník, úvodní linka úžlabiny, interaktivní objekty, denní zakázky, hostinec, úspěchy, centrum oznámení                                                                             | nová postava dojde linkou do úrovně 8 (E2E `quest`)                          | XL    | M6         |
+| M6.2 ★   | **větší svět**: zvětšená úžlabina, více zón s přechody, zóna 10–20, cestovní kameny, přehled světa                                                                                                           | postava přejde do 2. zóny a zpět bez duplikace a bez ztráty stavu            | XL    | M6.1       |
+| M8       | party (sdílené XP, rámečky členů), přátelé a seznam online, enchant (F2)                                                                                                                                     | testy šancí se seedem, XP se dělí podle `balance.yaml`                       | L     | M6.2       |
+| M8.1 ★   | **velké události**: světový boss s fázemi a varováním na zemi, podíl na boji, sezónní akce                                                                                                                   | boss se seedem v `sim:run` (scénář `boss`), kořist podle podílu              | L     | M8, M5.1   |
+| M9       | trade, craft, klany (F3) + sběr surovin, žebříčky, kosmetika z úspěchů, heuristiky proti botům                                                                                                               | trade bez duplikace (test souběhu)                                           | XL    | M8         |
+| M10      | PvP a karma, instance (F3–F4) + první dungeon pro skupinu                                                                                                                                                    | stavový automat karmy pokryt testy, instance se po odchodu zruší             | XL    | M9         |
+| M11      | dlouhodobý růst: úrovně 21–40, druhé povolání, škálování na více procesů (Redis), anglická verze                                                                                                             | 300 botů ve 3 zónách na 2 procesech, p99 pod 30 ms                           | XL    | M10        |
 
 Kde skončily nápady uživatele:
 
 | ★ Nápad                 | Milník     | Poznámka                                                                 |
 | ----------------------- | ---------- | ------------------------------------------------------------------------ |
-| kompas a minimapa       | M4.5       | čistě klient, bez nových dat ze serveru (AOI zůstává)                    |
-| běh na Shift            | M4.5       | příznak `run` v `move_to`, přepínač „vždy běžet“, vypnutí v boji         |
+| kompas a minimapa       | M4.5       | hotovo; čistě klient, bez nových dat ze serveru (AOI zůstává)            |
+| běh na Shift            | M4.5       | hotovo; `run` v `move_to`, `set_run`, „vždy běžet“, zámek v boji         |
 | pohyb WASD              | M4.6       | největší technické riziko sady, vlastní milník a ADR                     |
-| lepší grafika           | M4.3       | hotovo; denní cyklus, počasí a art nových zón v M6.2 a v zásobníku       |
+| lepší grafika           | M4.3       | hotovo (M4.3 + M4.3.1); denní cyklus, počasí a nové zóny v M6.2          |
 | větší svět a další zóny | M6.2       | nejdřív zvětšit úžlabinu, potom více zón                                 |
 | eventy                  | M5.1, M8.1 | lite verze hned po kořisti, boss a sezónní akce po party                 |
 | questy                  | M6.1       | po NPC; když se M7 protáhne, jde M6.1 hned po M5 (ledger existuje od M5) |
@@ -60,6 +61,13 @@ Kde skončily nápady uživatele:
   zpráva, takže se přibalí k bumpu M4.5.
 - **Rizika:** zálohy bez testu obnovy jsou falešný pocit bezpečí. Hlášení chyb nesmí sbírat
   osobní údaje (jen technický kontext).
+- **Stav (2026-12-21, rozpracováno):** první část je hotová ve větvi P1
+  ([docs/milestones/P1.md](milestones/P1.md)): obnova hesla e-mailem (ADR 0018), „Nahlásit
+  chybu“ s tabulkou `bug_report`, CLI `reports` a retencí 90 dní (ADR 0019), služba `backup`
+  v profilu `backup` (pg_dump každých 6 h, rotace, test obnovy v CI job `backup-restore`,
+  ADR 0020) a ADR 0021 „bez placených výhod“. Šifrování záloh a kopie mimo stroj zůstávají na
+  hostiteli (vlastní image s `age` je navazující úkol). Zbývá ohlášená údržba (`server_notice`,
+  přibalí se k bumpu protokolu v M4.5/M4.6) a serverová telemetrie.
 
 ### M4.5 Orientace a ovládání ★
 
@@ -101,6 +109,20 @@ balance.movement.run_factor`, prodleva po boji `balance.movement.run_combat_lock
   z Vite modulu a smiřuje pozici podle potvrzeného `seq`, nad 3 m skočí. Nová ADR (mění 0007
   a 0012), bump protokolu, loadtest boti se `steer`. Nejdřív ověřit vestavěnou predikci
   Colyseus 0.18.
+- **Stav (prosinec 2026):** hotovo ve větvi `wip/wasd` (akceptace 21. 12. 2026: 50 botů se
+  `steer` při simulovaných 150 ms proti skutečnému serveru, p95 odchylky předpovědi 0 m, maximum
+  0,71 m, žádná pozice ve zdi; E2E `steer`, `m1` a `nav` zelené; opravy po revizi: převzetí
+  postavy zapomene uložený záměr řízení, útok a řízení se na serveru vylučují). Ruční kontrola
+  ve světě proběhla 21. 12. 2026 po sloučení s M4.7 v Docker stacku (chůze WASD, běh, skluz po
+  hradbě, průvodce, psaní do chatu nehýbe postavou); kritérium „bez cukání při 150 ms“ je
+  ověřené jen bez prohlížeče (loadtest `--lag 150`), v prohlížeči při místní latenci.
+  Spike vestavěné predikce Colyseus 0.18 skončil rozhodnutím pro vlastní protokol (ADR 0022 bod 1:
+  `@colyseus/sdk/predict` obchází Zod a limity zpráv a smiřuje kvantovaná pole stavu). Kolizní
+  mřížka jde do klienta jako RLE (asi 13 kB místo 32 kB bitmapy), krok je celočíselný (1/1024 m).
+  Protokol v7 je jeden bump společně s M4.7 (chat), obsah formátu 8. Headless měření
+  (`sim:run -- --scenario steer`, 50 chodců, 75 ms + 0–20 ms každým směrem): p95 odchylky
+  predikce 0 m, p99 0,70 m (jeden krok běhu na přechodu mezi směry), maximum 1,5 m, žádný skok.
+  Specifikace a výsledky v [docs/milestones/M4.6.md](milestones/M4.6.md).
 - **Rizika:** smiřování pozice je typické místo desynchronizace a gumového pohybu. Bitmapa
   v klientovi prozradí kolize mapy, což je přijatelné (mapa je veřejná). Spike před milníkem.
 
@@ -120,6 +142,17 @@ balance.movement.run_factor`, prodleva po boji `balance.movement.run_combat_lock
   Ban v `onAuth` novým kódem (4008). ADR (role, moderace), bump protokolu.
 - **Rizika:** spam a toxicita v malé komunitě, proto limit 1/s s burstem a přísnější limity pro
   nové postavy. Webový GM panel až později.
+- **Stav (2026-12-21):** hotovo (vzniklo souběžně s M4.6, vychází s ním v jednom vydání; přejímka
+  v [docs/milestones/M4.7.md](milestones/M4.7.md) §16), specifikace
+  [docs/milestones/M4.7.md](milestones/M4.7.md), rozhodnutí ADR
+  [0023](adr/0023-chat.md) a [0024](adr/0024-roles-moderation.md). Proti plánu: chat je tenká
+  serverová služba (`apps/server/src/chat/`), ne sim modul, protože svět nemění a stojí na datech
+  účtu v DB; jediný zásah do světa (teleport GM) jde přes nový sim modul `gm`. Bump protokolu na
+  v7 je jeden společný s M4.6, formát obsahu M4.7 nemění (`moderation.yaml` je nepovinná část
+  bundlu). Ban z CLI (kód 4008), kick 4009, migrace `0006`, operátorské CLI `moderation`, E2E
+  `chat`, boti `--chat`. Odloženo: start eventu (čeká na M5.1), ban ze hry (jen CLI), kontextová
+  nabídka na postavách ve 3D světě (vstup patří M4.6, jméno v chatu ji má), webový GM panel,
+  trvalá historie chatu a chat skupiny přes zóny.
 
 ### M5.1 Události lite ★
 
@@ -254,10 +287,10 @@ Sloupce podle README (`Milník | Obsah | Akceptace | Stav`). Řádky M5–M10 na
 nové se vloží v tomto pořadí.
 
 ```markdown
-| P1 | provoz: zálohy s testem obnovy, ohlášená údržba, obnova hesla, serverová telemetrie, nahlášení chyby | obnova zálohy v CI projde, restart ohlásí odpočet | plán |
+| P1 | provoz: zálohy s testem obnovy, obnova hesla, nahlášení chyby; později ohlášená údržba, telemetrie | obnova zálohy v CI projde, nové heslo z odkazu v e-mailu funguje | rozpracováno |
 | M4.5 | kompas, minimapa, mapa se špendlíkem, běh na Shift, přemapování kláves, jmenovky, nápis oblasti | minimapa ukáže okolí, běh se v boji vypne | plán |
-| M4.6 | pohyb WASD s kolizemi, kamera za postavou, průvodce prvními kroky | 50 botů se `steer`, rozdíl pozic pod 0,5 m | plán |
-| M4.7 | chat (okolí, zóna, šepot), blokování a nahlášení, minimální GM nástroje s auditem | dva prohlížeče si píšou, GM příkaz je v auditu | plán |
+| M4.6 | pohyb WASD s kolizemi, kamera za postavou, průvodce prvními kroky | 50 botů se `steer`, rozdíl pozic pod 0,5 m | hotovo |
+| M4.7 | chat (okolí, zóna, šepot), blokování a nahlášení, minimální GM nástroje s auditem | dva prohlížeče si píšou, GM příkaz je v auditu | hotovo (vydání spolu s M4.6) |
 | M5 | drop, pickup, inventář, equip, právo na kořist, porovnání výbavy, vzácné moby | předmět přežije restart | plán |
 | M5.1 | události lite: invaze na město, víkend dvojnásobných XP | invaze se seedem v `sim:run`, odměna pro všechny, kdo přispěli | plán |
 | M7 | skilly a třídy (F2), lišta rychlých akcí, buffy, sednout, assist, dovednosti mobů; před M6 | nová třída jen přes YAML | plán |

@@ -7,8 +7,11 @@
  */
 import { el } from './dom';
 
-/** `side` = right part of the title screen, `center` = centred panel, `menu` = the game menu. */
-export type OverlayVariant = 'side' | 'center' | 'menu';
+/**
+ * `side` = right part of the title screen, `center` = centred panel, `menu` = the game menu,
+ * `fullscreen` (M4.5) = the zone map (styles in `ui/styles/nav.css`).
+ */
+export type OverlayVariant = 'side' | 'center' | 'menu' | 'fullscreen';
 
 export interface OverlayOptions {
   /** Panel content (its own heading and close button). */

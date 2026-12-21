@@ -1,0 +1,162 @@
+/**
+ * M4.6 (docs/milestones/M4.6.md §7.4, ADR 0022 §2/§7): decides which `steer` messages the client
+ * sends for the held movement keys. Pure (no DOM, no clocks: time comes in every frame), so the
+ * rules are unit-tested; `app.ts` polls `update` every frame and at once when the held set changes.
+ *
+ * Rules:
+ * - the camera yaw is **latched** when the set of held directions changes and while the player
+ *   turns the camera (drag, Q/E); the camera's own follow rotation never changes the heading
+ *   (otherwise a strafe with auto-follow would walk in circles);
+ * - `angle = steerAngleOfHeading(heading)`; a change (another angle, a release = `null`, or another
+ *   run flag while steering) goes out at most `STEER_CHANGES_PER_SECOND` times a second, the latest
+ *   wins (a quick W → W+D sends only the diagonal);
+ * - while the last sent intent has an angle, a heartbeat repeats it every `STEER_HEARTBEAT_MS`
+ *   (same `seq`, same payload; the app keeps the `seq`);
+ * - `enabled` false (not in the world, dead, menu or overlay, no `self`, not connected) behaves like
+ *   released keys: one `null` if steering, then nothing;
+ * - after a click, stop or attack the keys are ignored until the held set changes
+ *   (`suppressUntilKeysChange`): holding W while clicking lets the click win;
+ * - `restart` forces a new intent on the next update (the server ended the held intent, e.g. it
+ *   expired after a hidden tab or a lag spike).
+ */
+import { steerAngleOfHeading } from '@ronnage/shared';
+import { STEER_HEARTBEAT_MS } from '@ronnage/protocol';
+import {
+  NO_MOVE_AXES,
+  axesKey,
+  hasForward,
+  localSteerAngle,
+  steerHeading,
+  type MoveAxes,
+} from './steer-keys';
+
+/** Client cap of steering changes (heartbeats excluded); the server allows 20 `steer`/s. */
+export const STEER_CHANGES_PER_SECOND = 15;
+const CHANGE_INTERVAL_MS = 1000 / STEER_CHANGES_PER_SECOND;
+
+/** What the controller reads every frame. */
+export interface SteerFrame {
+  /** `performance.now()` (any monotonic ms clock). */
+  nowMs: number;
+  /** Held movement keys (`WorldInput.moveAxes()`). */
+  axes: MoveAxes;
+  /** `CameraRig.currentYaw` (radians). */
+  cameraYaw: number;
+  /** The player turns the camera now (`WorldInput.cameraRotating()`). */
+  userRotating: boolean;
+  /** Effective run state (ADR 0016: always-run XOR held run key). */
+  run: boolean;
+  /** Steering is possible (in the world, alive, connected, no menu/overlay, own entity known). */
+  enabled: boolean;
+}
+
+/** A message to send now. `heartbeat` = repeat the current `seq`, else a new intent (new `seq`). */
+export interface SteerSend {
+  angle: number | null;
+  run: boolean;
+  heartbeat: boolean;
+}
+
+export class SteerController {
+  /** Held direction set of the previous update (`axesKey`). */
+  private heldKey = axesKey(NO_MOVE_AXES);
+  private latchedYaw = 0;
+  /** Last sent intent (angle null = standing / not steering, as far as the server knows). */
+  private sentAngle: number | null = null;
+  private sentRun = false;
+  private sentHeading: number | null = null;
+  private lastChangeMs = Number.NEGATIVE_INFINITY;
+  private lastSendMs = Number.NEGATIVE_INFINITY;
+  private suppressed = false;
+  private forceNew = false;
+  private forwardHeld = false;
+
+  /** Heading (radians) of the last sent intent with an angle, null while standing. */
+  get heading(): number | null {
+    return this.sentHeading;
+  }
+
+  /** The currently held keys have a forward component (camera follow, §7.6). */
+  get forward(): boolean {
+    return this.forwardHeld;
+  }
+
+  /** The last sent intent has an angle (the server is told to steer the character). */
+  get steering(): boolean {
+    return this.sentAngle !== null;
+  }
+
+  update(frame: SteerFrame): SteerSend | null {
+    const axes = frame.enabled ? frame.axes : NO_MOVE_AXES;
+    const key = axesKey(axes);
+    if (key !== this.heldKey) {
+      this.heldKey = key;
+      this.latchedYaw = frame.cameraYaw;
+      this.suppressed = false;
+    } else if (frame.userRotating) {
+      this.latchedYaw = frame.cameraYaw;
+    }
+    this.forwardHeld = !this.suppressed && hasForward(axes);
+    if (this.suppressed) return null;
+
+    const local = localSteerAngle(axes);
+    const heading = local === null ? null : steerHeading(this.latchedYaw, local);
+    const angle = heading === null ? null : steerAngleOfHeading(heading);
+    const run = frame.run;
+    const changed =
+      this.forceNew || angle !== this.sentAngle || (angle !== null && run !== this.sentRun);
+    // Nothing to tell when standing and the run flag alone changed (`set_run` covers that).
+    if (this.forceNew && angle === null) this.forceNew = false;
+
+    if (changed && (angle !== null || this.sentAngle !== null)) {
+      if (frame.nowMs - this.lastChangeMs < CHANGE_INTERVAL_MS) return null;
+      this.forceNew = false;
+      this.lastChangeMs = frame.nowMs;
+      this.lastSendMs = frame.nowMs;
+      this.sentAngle = angle;
+      this.sentRun = run;
+      this.sentHeading = heading;
+      return { angle, run, heartbeat: false };
+    }
+    if (this.sentAngle !== null && frame.nowMs - this.lastSendMs >= STEER_HEARTBEAT_MS) {
+      this.lastSendMs = frame.nowMs;
+      return { angle: this.sentAngle, run: this.sentRun, heartbeat: true };
+    }
+    return null;
+  }
+
+  /**
+   * A click, stop or attack takes over: the server supersedes the steering, the keys count again
+   * only after the held set changes. The app releases the steering first while `steering`.
+   */
+  suppressUntilKeysChange(): void {
+    this.suppressed = true;
+    this.forceNew = false;
+    this.forwardHeld = false;
+    this.markStanding();
+  }
+
+  /** The server ended the held intent (`expired`): send a new one on the next update. */
+  restart(): void {
+    this.forceNew = true;
+    this.markStanding();
+  }
+
+  /** New room, new `self`, leaving the world: forget everything (held keys count as new). */
+  reset(): void {
+    this.heldKey = axesKey(NO_MOVE_AXES);
+    this.latchedYaw = 0;
+    this.sentRun = false;
+    this.lastChangeMs = Number.NEGATIVE_INFINITY;
+    this.lastSendMs = Number.NEGATIVE_INFINITY;
+    this.suppressed = false;
+    this.forceNew = false;
+    this.forwardHeld = false;
+    this.markStanding();
+  }
+
+  private markStanding(): void {
+    this.sentAngle = null;
+    this.sentHeading = null;
+  }
+}

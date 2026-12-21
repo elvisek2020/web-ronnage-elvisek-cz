@@ -7,6 +7,8 @@ export * from './modules/movement';
 export * from './modules/aoi';
 export * from './modules/vitals';
 export * from './modules/combat';
+export * from './modules/locomotion';
 export * from './modules/spawn';
 export * from './modules/ai';
 export * from './modules/progression';
+export * from './modules/gm';

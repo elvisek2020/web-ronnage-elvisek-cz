@@ -1,0 +1,143 @@
+/*
+ * M4.6 first-steps guide panel (docs/milestones/M4.6.md §7.9). Owner: writer W4. Imported once
+ * from main.ts; class names under `.tutorial-panel`.
+ *
+ * Placement without a HUD slot: left edge, below the info panel (`.hud__info`, top-left); inside
+ * the world HUD slot `.hud__tutorial` the slot decides (see below). The compass is centred at
+ * the top and the minimap sits top-right, so a left column never covers them; the width is capped
+ * so the card stays clear of the centred target frame and toasts on narrow screens. The card lives
+ * inside `.hud`, whose `zoom: var(--ui-scale)` scales it; viewport units are divided by the scale
+ * so the caps keep meaning screen space.
+ */
+
+.tutorial-panel {
+  position: absolute;
+  top: 136px;
+  left: 12px;
+  width: min(300px, calc(34vw / var(--ui-scale, 1)));
+  min-width: 200px;
+  max-height: calc((100vh - 220px) / var(--ui-scale, 1));
+  padding: 10px 12px 12px;
+  overflow-y: auto;
+  border-left: 3px solid var(--hud-accent);
+  border-radius: var(--hud-radius);
+  background: var(--panel-bg);
+  pointer-events: auto;
+  animation: tutorial-in 0.25s ease-out;
+}
+
+.tutorial-panel__head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.tutorial-panel__title {
+  flex: 1;
+  color: var(--hud-accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tutorial-panel__progress {
+  color: var(--hud-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tutorial-panel__dismiss {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--hud-muted);
+  cursor: pointer;
+}
+
+.tutorial-panel__dismiss:hover {
+  background: var(--hud-line);
+  color: var(--hud-fg);
+}
+
+.tutorial-panel__dismiss:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 1px;
+}
+
+.tutorial-panel__dismiss .icon {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.tutorial-panel__heading {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.tutorial-panel__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.tutorial-panel--done {
+  border-left-color: var(--hud-ok);
+}
+
+.tutorial-panel--done .tutorial-panel__heading {
+  color: var(--hud-ok);
+}
+
+/*
+ * Inside the world HUD slot (`.hud__tutorial`, WorldHud.mountTutorial) the slot decides where the
+ * card sits; the card only fills it. The absolute placement above is the fallback without a slot.
+ * The slot shares the HUD left column with the M4.7 chat (ui/hud.css `.hud__left`): the card
+ * shrinks to the space above the chat and scrolls inside (`overflow-y: auto` above).
+ */
+.hud__tutorial .tutorial-panel {
+  position: relative;
+  top: auto;
+  left: auto;
+  flex: 0 1 auto;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+@keyframes tutorial-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-panel {
+    animation: none;
+  }
+}
+
+/* Very short windows: keep the card compact so it does not reach the bottom bars. */
+@media (max-height: 520px) {
+  .tutorial-panel {
+    padding: 6px 10px 8px;
+  }
+
+  .tutorial-panel:not(.hud__tutorial *) {
+    top: 112px;
+  }
+
+  .tutorial-panel__text {
+    font-size: 12px;
+  }
+}

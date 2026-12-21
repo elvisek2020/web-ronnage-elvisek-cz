@@ -52,6 +52,7 @@ const PROGRESS_ZONE: ContentBundle['zones'][string] = {
     { mob: SMALL_MOB.id, count: 1, center: SMALL_MOB_AT, radius: 0 },
   ],
   npcs: [],
+  areas: [],
 };
 
 function progressContent(): ContentBundle {

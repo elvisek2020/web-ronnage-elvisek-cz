@@ -7,6 +7,7 @@ import {
   moveRejectReasonOf,
   PartialPathTally,
   pathMessage,
+  retimedPathMessage,
   seqOf,
 } from '../src/rooms/movement-messages';
 
@@ -74,6 +75,21 @@ describe('movement messages', () => {
     ).toEqual({ seq: 9, tick: 120, speed: 5, points: [1, 2, 3.5, 4, 6, 4.25] });
   });
 
+  it('flattens movement.retimed into a path with retimed: true and no partial (M4.5)', () => {
+    expect(
+      retimedPathMessage({
+        entity: 4,
+        seq: 9,
+        tick: 130,
+        speed: 7,
+        points: [
+          { x: 2.5, z: 3 },
+          { x: 6, z: 4.25 },
+        ],
+      }),
+    ).toEqual({ seq: 9, tick: 130, speed: 7, points: [2.5, 3, 6, 4.25], retimed: true });
+  });
+
   it('passes detour through with its own i18n key (M4.2)', () => {
     expect(moveRejectedMessage({ x: 1, z: 2, seq: 5 }, MOVEMENT_ERRORS.detour)).toEqual({
       seq: 5,
@@ -124,9 +140,9 @@ describe('movement messages', () => {
     expect(tally.resultOf(3, { x: 1, z: 1 })).toBe('partial');
   });
 
-  it('reports failures of move_to and stop only', () => {
+  it('reports failures of move_to, stop and (M4.6) steer only', () => {
     expect([...MOVEMENT_INTENT_COMMANDS].sort()).toEqual(
-      [MOVEMENT_COMMANDS.moveTo, MOVEMENT_COMMANDS.stop].sort(),
+      [MOVEMENT_COMMANDS.moveTo, MOVEMENT_COMMANDS.stop, MOVEMENT_COMMANDS.steer].sort(),
     );
   });
 });

@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { ZoneMap, ZoneScene } from '@ronnage/content-schema';
+import type { WorldGuide, WorldGuideSource, ZoneMap, ZoneScene } from '@ronnage/content-schema';
+// The config is bundled by Vite, but workspace packages are loaded by Node at config time (their
+// extensionless relative imports do not resolve there), so the pure, type-only-importing guide
+// builder is imported by path and bundled into the config.
+import { worldGuideOf } from '../../packages/content-schema/src/guide.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const repoRoot = new URL('../../', import.meta.url);
@@ -22,11 +26,49 @@ interface ClientBundleView {
     packs?: Record<string, { title: string; author: string; license: string; url: string }>;
     files?: Record<
       string,
-      { file: string; sha256: string; kind: string; bytes: number; group: string; clips?: string[] }
+      {
+        file: string;
+        sha256: string;
+        kind: string;
+        bytes: number;
+        group: string;
+        clips?: string[];
+        /** M4.3.1 designer placeholder without a file: left out of the catalog. */
+        planned?: boolean;
+      }
     >;
   };
   visuals?: unknown;
   classes?: Record<string, { appearance?: unknown }>;
+  /** M4.5: `balance.ui.con_bands` (world guide). */
+  balance?: { ui?: unknown };
+  /** M4.6: first-steps guide (content/tutorial.yaml), validated by content-build. */
+  tutorial?: unknown;
+  /** M4.7: optional part (content/moderation.yaml); the client only reads the masking lists. */
+  moderation?: {
+    filter?: { leet?: unknown; profanity?: unknown; allow?: unknown };
+    gm?: { context_mute_minutes?: number };
+  };
+}
+
+/** M4.7: the client's masking part of the chat filter (`ChatMaskFilter` of @ronnage/shared). */
+function chatMaskFilterOfBundle(bundle: ClientBundleView): unknown {
+  const filter = bundle.moderation?.filter;
+  return filter ? { leet: filter.leet, profanity: filter.profanity, allow: filter.allow } : null;
+}
+
+/**
+ * M4.5 (docs/milestones/M4.5.md §5.4): zone areas + difficulty bands baked in as
+ * `__WORLD_GUIDE__` (shape `WorldGuide` of @ronnage/content-schema, built by `worldGuideOf`).
+ * Null when the bundle predates M4.5 (no `balance.ui`); the client then shows no area banner and
+ * neutral nameplates.
+ */
+function worldGuideOfBundle(bundle: ClientBundleView): WorldGuide | null {
+  if (!bundle.zones || typeof bundle.balance?.ui !== 'object' || bundle.balance.ui === null) {
+    return null;
+  }
+  // content-build validated the bundle (ZoneSchema areas, UiRulesSchema).
+  return worldGuideOf(bundle as unknown as WorldGuideSource);
 }
 
 /**
@@ -38,18 +80,22 @@ interface ClientBundleView {
 function renderCatalogOf(bundle: ClientBundleView): unknown {
   if (!bundle.assets || !bundle.appearance || !bundle.visuals) return null;
   const files = bundle.assets.files ?? {};
+  // Planned entries (M4.3.1 placeholders) have no file: the client treats them as unknown ids
+  // and keeps the procedural / M4.3 look for whatever references them.
   const assets = Object.fromEntries(
-    Object.entries(files).map(([id, entry]) => [
-      id,
-      {
-        file: entry.file,
-        v: entry.sha256.slice(0, 8),
-        kind: entry.kind,
-        bytes: entry.bytes,
-        group: entry.group,
-        ...(entry.clips ? { clips: entry.clips } : {}),
-      },
-    ]),
+    Object.entries(files)
+      .filter(([, entry]) => entry.planned !== true)
+      .map(([id, entry]) => [
+        id,
+        {
+          file: entry.file,
+          v: entry.sha256.slice(0, 8),
+          kind: entry.kind,
+          bytes: entry.bytes,
+          group: entry.group,
+          ...(entry.clips ? { clips: entry.clips } : {}),
+        },
+      ]),
   );
   const packs = Object.entries(bundle.assets.packs ?? {})
     .map(([id, pack]) => ({
@@ -119,6 +165,57 @@ function zoneScenesOf(bundle: ClientBundleView): Record<string, ZoneScene> {
   return scenes;
 }
 
+/**
+ * M4.6 (ADR 0022 §5, docs/milestones/M4.6.md §7.3): zone id -> collision grid of the zone's map as
+ * RLE runs (`ZoneMap.nav`, ~13 kB JSON for the 512 × 512 grid of zone.greenhollow). The client
+ * predicts keyboard steering with it (`collisionGridFromRuns` of @ronnage/shared). This supersedes
+ * ADR 0007 §4 ("the client never receives the walkability grid"): the map is public anyway.
+ */
+export interface ZoneCollision {
+  cols: number;
+  rows: number;
+  cellSize: number;
+  blockedRuns: number[];
+}
+
+function zoneCollisionsOf(bundle: ClientBundleView): Record<string, ZoneCollision> {
+  const grids: Record<string, ZoneCollision> = {};
+  const maps = bundle.maps ?? {};
+  for (const [zoneId, zone] of Object.entries(bundle.zones ?? {}).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )) {
+    if (typeof zone.map !== 'string') continue;
+    const map = maps[zone.map];
+    if (!map) throw new Error(`Zone ${zoneId} references unknown map ${zone.map}.`);
+    grids[zoneId] = {
+      cols: map.nav.cols,
+      rows: map.nav.rows,
+      cellSize: map.nav.cell_size_m,
+      blockedRuns: map.nav.blocked_runs,
+    };
+  }
+  return grids;
+}
+
+const ZONE_COLLISION_ID = 'virtual:ronnage-zone-collision';
+const RESOLVED_ZONE_COLLISION_ID = `\0${ZONE_COLLISION_ID}`;
+
+/** Serves `virtual:ronnage-zone-collision` (`export default { [zoneId]: ZoneCollision }`), own chunk. */
+function ronnageZoneCollision(bundlePath: string): Plugin {
+  return {
+    name: 'ronnage-zone-collision',
+    resolveId(id) {
+      return id === ZONE_COLLISION_ID ? RESOLVED_ZONE_COLLISION_ID : null;
+    },
+    load(id) {
+      if (id !== RESOLVED_ZONE_COLLISION_ID) return null;
+      this.addWatchFile(bundlePath);
+      const grids = zoneCollisionsOf(readBundle(bundlePath));
+      return `export default JSON.parse(${JSON.stringify(JSON.stringify(grids))});\n`;
+    },
+  };
+}
+
 const ZONE_SCENES_ID = 'virtual:ronnage-zone-scenes';
 const RESOLVED_ZONE_SCENES_ID = `\0${ZONE_SCENES_ID}`;
 
@@ -154,12 +251,21 @@ export default defineConfig(({ mode }) => {
   const bundle = readBundle(bundlePath);
 
   return {
-    plugins: [ronnageZoneScenes(bundlePath)],
+    plugins: [ronnageZoneScenes(bundlePath), ronnageZoneCollision(bundlePath)],
     define: {
       __APP_VERSION__: JSON.stringify(version),
       __I18N_CATALOG_CS__: JSON.stringify(czechCatalogOf(bundle, bundlePath)),
       __AUDIO_MANIFEST__: JSON.stringify(bundle.audio ?? null),
       __RENDER_CATALOG__: JSON.stringify(renderCatalogOf(bundle)),
+      __WORLD_GUIDE__: JSON.stringify(worldGuideOfBundle(bundle)),
+      // M4.6: the first-steps guide (null for a bundle without it).
+      __TUTORIAL__: JSON.stringify(bundle.tutorial ?? null),
+      // M4.7: only the masking lists (`chat/chat-filter.ts`); `blocked` and `links` stay on the
+      // server, so the build never ships the list of refused words (ChatMaskFilter).
+      __CHAT_FILTER__: JSON.stringify(chatMaskFilterOfBundle(bundle)),
+      __GM_CONTEXT_MUTE_MINUTES__: JSON.stringify(
+        bundle.moderation?.gm?.context_mute_minutes ?? null,
+      ),
     },
     server: {
       host: '127.0.0.1',
@@ -186,8 +292,11 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       // Source maps would publish the client source through the public entrypoint.
       sourcemap: false,
-      // three.js alone is ~540 kB minified; it gets its own long-cacheable chunk.
-      chunkSizeWarningLimit: 600,
+      // three.js alone is ~680 kB minified; it gets its own long-cacheable chunk. The app chunk
+      // is ~630 kB since M4.5 (minimap, zone map, key bindings), ~700 kB with P1/M4.3.1; M4.6 adds
+      // steering prediction and the first-steps guide (the collision grid is its own chunk), M4.7
+      // the chat UI and the baked chat filter word lists.
+      chunkSizeWarningLimit: 800,
       rolldownOptions: {
         output: {
           codeSplitting: {

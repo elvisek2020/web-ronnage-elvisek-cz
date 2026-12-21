@@ -37,6 +37,10 @@ export interface MobSnapshot {
   moving: boolean;
   hpPct: number;
   dead: boolean;
+  /** M4.5: attacks on sight (`MobStateView.aggressive`). */
+  aggressive: boolean;
+  /** M4.5: entity the mob attacks, 0 = none (`MobStateView.targetId`). */
+  targetId: number;
 }
 
 export interface ZoneStateListener {
@@ -117,6 +121,9 @@ export function mobSnapshotOf(mob: MobStateView): MobSnapshot {
     moving: mob.moving,
     hpPct: mob.hpPct,
     dead: mob.dead,
+    // M4.5 (protocol v6); a field not decoded yet reads as "not aggressive" / "no target".
+    aggressive: mob.aggressive === true,
+    targetId: typeof mob.targetId === 'number' ? mob.targetId : 0,
   };
 }
 

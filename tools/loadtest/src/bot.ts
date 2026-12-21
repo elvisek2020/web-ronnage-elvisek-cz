@@ -1,7 +1,12 @@
 /**
  * One bot (docs/milestones/M2.md §8.2, M3.md §8): account + character over the HTTP API, then a
  * zone connection with @colyseus/sdk through the public `/ws` prefix, walking with WalkController
- * and fighting/respawning with CombatController. `start` never throws: failures end up in `report`.
+ * and fighting/respawning with CombatController. M4.6: a steering bot (`--steer`) moves with
+ * SteerController (`steer` + heartbeats) instead of clicking and checks every sampled position and
+ * every `steer_ack` against the zone's collision grid; it also predicts its own steering with the
+ * browser client's `SteerPredictor` and records the error against every `steer_ack` (`--lag`
+ * delays its steering traffic like `?lag=` in the client). M4.7: with `--chat` the bot says lines in
+ * Okolí through ChatController. `start` never throws: failures end up in `report`.
  */
 import { Client, type Room } from '@colyseus/sdk';
 import {
@@ -10,19 +15,27 @@ import {
   ZONE_ROOM_NAME,
   playerKey,
   type AutoAttackMessage,
+  type ChatMessage,
+  type ChatRejectedMessage,
   type CombatEventsMessage,
   type CombatRejectedMessage,
   type ErrorMessage,
   type MoveRejectedMessage,
   type PathMessage,
+  type RunStateMessage,
   type SelfMessage,
   type ServerMessageType,
+  type SteerAckMessage,
   type WelcomeMessage,
   type ZoneStateView,
 } from '@ronnage/protocol';
+import { SteerPredictor, type CollisionGrid } from '@ronnage/shared';
 import { BotFailure, type BotApi } from './api';
+import { ChatController, emptyChatCounters } from './chat';
 import { CombatController, type VisibleMob } from './combat';
 import { pickWalkTarget, type BotGrid, type Random } from './nav';
+import { countPathSpeed, emptySpeedCounters } from './run';
+import { isWallViolation, STEER_TIMING, SteerController, steerSpeedLimit } from './steer';
 import type { BotReport, VisibilitySample } from './summary';
 import { verifyBotEmail } from './verify';
 import { WalkController } from './walk';
@@ -40,6 +53,16 @@ export interface BotConfig {
   wanderRadiusM: number;
   /** `--attack`: attack the nearest visible mob now and then (M3). */
   attack: boolean;
+  /** M4.5 `--run` share: this bot runs (`set_run` after every `self`, `run: true` in `move_to`). */
+  run: boolean;
+  /** M4.7 `--chat`: Okolí lines per minute (0 = silent). */
+  chatPerMinute: number;
+  /** `balance.movement.run_factor` of the content bundle (path speed classification). */
+  runFactor: number;
+  /** M4.6 `--steer` share: this bot steers (`steer` with heartbeats) instead of clicking. */
+  steer: boolean;
+  /** M4.6 `--lag`: simulated round trip (ms) of the steering traffic, 0 = none. */
+  lagMs?: number;
   random: Random;
   api: BotApi;
   /**
@@ -49,6 +72,8 @@ export interface BotConfig {
   mailSinkUrl?: string;
   /** Navigation grid of a zone (throws when the bundle does not know it). */
   gridFor: (zoneId: string) => BotGrid;
+  /** M4.6: collision grid of a zone for the wall assertion of steering bots. */
+  collisionFor: (zoneId: string) => CollisionGrid;
   log: (line: string) => void;
 }
 
@@ -67,6 +92,11 @@ const IGNORED_MESSAGES: ServerMessageType[] = [
   'stats',
   'inventory_delta',
   'system_msg',
+  // M4.7: chat status, block list and GM/social answers (bots never block, report or use /gm)
+  'chat_status',
+  'block_list',
+  'gm_result',
+  'social_result',
 ];
 
 function timeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
@@ -94,9 +124,23 @@ export class Bot {
   private self: number | undefined;
   private walker: WalkController | undefined;
   private combat: CombatController | undefined;
+  /** M4.6: steering bots only. */
+  private steerer: SteerController | undefined;
+  private steerTimer: ReturnType<typeof setInterval> | undefined;
+  private collision: CollisionGrid | undefined;
+  /** M4.6: the bot's own prediction of its steering (same code as the browser client). */
+  private predictor: SteerPredictor | undefined;
+  private predictedAtMs = 0;
+  /** The prediction must restart from the state position (spawn, respawn, path, takeover). */
+  private predictorStale = true;
+  /** Server run state (`run_state`); until the first one the bot's own run flag. */
+  private runOn = false;
+  private runLocked = false;
+  private chat: ChatController | undefined;
   private stopping = false;
 
   constructor(private readonly config: BotConfig) {
+    this.runOn = config.run;
     this.report = {
       label: config.label,
       joined: false,
@@ -110,6 +154,9 @@ export class Bot {
         respawns: 0,
         rejected: {},
       },
+      speeds: emptySpeedCounters(),
+      chat: emptyChatCounters(),
+      running: config.run,
       errors: {},
       drops: 0,
       unexpectedLeave: false,
@@ -167,8 +214,19 @@ export class Bot {
       this.report.walk = this.walker.counters;
       this.combat = new CombatController(config.random, { attack: config.attack }, Date.now());
       this.report.combat = this.combat.counters;
+      if (config.steer) {
+        this.collision = config.collisionFor(zoneId);
+        this.steerer = new SteerController(config.random, Date.now(), config.run);
+        this.report.steer = this.steerer.counters;
+      }
+      this.chat = new ChatController(config.random, config.chatPerMinute, Date.now(), config.index);
+      this.report.chat = this.chat.counters;
       this.report.joined = true;
-      if (!this.stopping) this.timer = setInterval(() => this.step(), BOT_TICK_MS);
+      if (!this.stopping) {
+        this.timer = setInterval(() => this.step(), BOT_TICK_MS);
+        if (this.steerer)
+          this.steerTimer = setInterval(() => this.steerStep(), STEER_TIMING.tickMs);
+      }
     } catch (error) {
       this.report.failure =
         error instanceof BotFailure
@@ -187,10 +245,29 @@ export class Bot {
     });
     room.onMessage('self', (message: SelfMessage) => {
       this.self = message.entityId;
+      this.predictorStale = true;
+      // M4.5: the run intent is not persisted; send it after every spawn, takeover, reconnect.
+      if (this.config.run) room.send('set_run', { run: true });
     });
-    room.onMessage('path', (message: PathMessage) => this.walker?.onPath(Date.now(), message));
+    room.onMessage('path', (message: PathMessage) => {
+      if (this.welcome) {
+        countPathSpeed(
+          this.report.speeds,
+          message,
+          this.welcome.playerSpeedMps,
+          this.config.runFactor,
+        );
+      }
+      this.walker?.onPath(Date.now(), message);
+    });
     room.onMessage('move_rejected', (message: MoveRejectedMessage) => {
-      if (this.walker) this.walker.onRejected(Date.now(), message.seq, message.reason);
+      // M4.6: a steering bot never sends move_to, so every refusal answers a `steer`.
+      if (this.steerer) {
+        this.inbound(() => {
+          this.predictorStale = true;
+          this.steerer?.onRejected(Date.now(), message.seq, message.reason);
+        });
+      } else if (this.walker) this.walker.onRejected(Date.now(), message.seq, message.reason);
       else
         this.report.walk.rejected[message.reason] =
           (this.report.walk.rejected[message.reason] ?? 0) + 1;
@@ -213,6 +290,24 @@ export class Bot {
       for (const event of message.events) {
         if (event.src === this.self && event.killed) this.combat?.onKill();
       }
+    });
+    room.onMessage('steer_ack', (message: SteerAckMessage) =>
+      this.inbound(() => this.onSteerAck(message)),
+    );
+    room.onMessage('run_state', (message: RunStateMessage) =>
+      this.inbound(() => this.onRunState(message)),
+    );
+    room.onMessage('chat_message', (message: ChatMessage) => {
+      const own = this.self !== undefined && message.fromEntityId === this.self;
+      if (this.chat) this.chat.onMessage(own);
+      else if (own) this.report.chat.echoed++;
+      else this.report.chat.received++;
+    });
+    room.onMessage('chat_rejected', (message: ChatRejectedMessage) => {
+      if (this.chat) this.chat.onRejected(message.reason);
+      else
+        this.report.chat.rejected[message.reason] =
+          (this.report.chat.rejected[message.reason] ?? 0) + 1;
     });
     room.onMessage('error', (message: ErrorMessage) => {
       const key = String(message.code);
@@ -254,22 +349,141 @@ export class Bot {
     if (!room || !this.walker || this.self === undefined) return;
     const own = this.state?.players?.get(playerKey(this.self));
     const now = Date.now();
+    // M4.7: chatting goes on while dead or fighting.
+    const line = this.chat?.tick(now);
+    if (line) room.send('chat', { channel: 'say', text: line });
     if (this.combat) {
       const action = this.combat.tick(
         now,
         own ? { x: own.x, z: own.z, dead: own.dead } : undefined,
         this.mobs(),
       );
+      if (action?.type === 'respawn' || action?.type === 'attack') this.predictorStale = true;
       if (action?.type === 'respawn') room.send('respawn', {});
       else if (action?.type === 'attack') room.send('attack', { entityId: action.entityId });
       // Dead or auto-attacking: no walking (move_to would cancel the attack / be `immobile`).
       if (this.combat.busy) return;
     }
+    // M4.6: steering bots move in steerStep, never with move_to.
+    if (this.steerer) return;
     const request = this.walker.tick(
       now,
       own ? { x: own.x, z: own.z, moving: own.moving } : undefined,
     );
-    if (request) room.send('move_to', request);
+    if (request) room.send('move_to', this.config.run ? { ...request, run: true } : request);
+  }
+
+  /**
+   * M4.6: one steering decision (every STEER_TIMING.tickMs): the wall assertion on the sampled
+   * own position, then a new intent, a heartbeat or a release (dead or fighting = blocked).
+   */
+  private steerStep(): void {
+    const room = this.room;
+    const steerer = this.steerer;
+    if (!room || !steerer || this.self === undefined) return;
+    const own = this.state?.players?.get(playerKey(this.self));
+    if (own && this.collision && isWallViolation(this.collision, own.x, own.z)) {
+      steerer.recordWallViolation('state', own.x, own.z);
+    }
+    const blocked = !own || own.dead || this.combat?.busy === true;
+    this.advancePredictor();
+    const before = steerer.currentSeq;
+    const wasHolding = steerer.state === 'hold';
+    const message = steerer.tick(Date.now(), blocked);
+    if (!message) return;
+    // A new intent (not a heartbeat): the prediction starts it at once, like a key press.
+    const isNew = !(wasHolding && steerer.state === 'hold' && before === message.seq);
+    if (isNew) this.predictIntent(message.seq, message.angle, own);
+    this.outbound(() => room.send('steer', message));
+  }
+
+  /** Steering bots with `--lag`: half of the round trip before a `steer` leaves. */
+  private outbound(send: () => void): void {
+    const half = (this.config.lagMs ?? 0) / 2;
+    if (half > 0) setTimeout(send, half);
+    else send();
+  }
+
+  /** Steering bots with `--lag`: half of the round trip before a steering message is handled. */
+  private inbound(handle: () => void): void {
+    const half = (this.config.lagMs ?? 0) / 2;
+    if (half > 0 && this.steerer) setTimeout(handle, half);
+    else handle();
+  }
+
+  /** Exact server speed of the bot's steering (ADR 0016: run factor unless combat-locked). */
+  private steerSpeedMps(): number {
+    const welcome = this.welcome;
+    if (!welcome) return 0;
+    return this.runOn && !this.runLocked
+      ? welcome.playerSpeedMps * welcome.runFactor
+      : welcome.playerSpeedMps;
+  }
+
+  private advancePredictor(): void {
+    const now = Date.now();
+    if (this.predictor) this.predictor.advance(now - this.predictedAtMs);
+    this.predictedAtMs = now;
+  }
+
+  /** M4.6: the bot just decided a new intent; its prediction follows it from now on. */
+  private predictIntent(
+    seq: number,
+    angle: number | null,
+    own: { x: number; z: number } | undefined,
+  ): void {
+    const welcome = this.welcome;
+    if (!welcome || !this.collision) return;
+    if (!this.predictor) {
+      this.predictor = new SteerPredictor({
+        grid: this.collision,
+        tickMs: 1000 / welcome.tickRateHz,
+      });
+    }
+    if (angle !== null && this.predictorStale && own) {
+      // Standing still since a spawn/respawn/path: the (16-bit quantised) state position.
+      this.predictor.reset(own.x, own.z);
+      this.predictorStale = false;
+    }
+    this.predictor.setIntent(seq, angle, this.steerSpeedMps());
+    this.predictor.advance(0);
+  }
+
+  /** M4.6: the server's run state; a lockout change re-times the predicted steps. */
+  private onRunState(message: RunStateMessage): void {
+    const before = this.steerSpeedMps();
+    this.runOn = message.run;
+    this.runLocked = message.locked;
+    const after = this.steerSpeedMps();
+    if (this.predictor && after !== before) {
+      this.advancePredictor();
+      this.predictor.setSpeed(after);
+    }
+  }
+
+  /** M4.6: speed and exact wall check of an authoritative steering position. */
+  private onSteerAck(ack: SteerAckMessage): void {
+    const steerer = this.steerer;
+    const welcome = this.welcome;
+    if (!steerer || !welcome) return;
+    const tickMs = 1000 / welcome.tickRateHz;
+    const speed = this.config.run
+      ? welcome.playerSpeedMps * welcome.runFactor
+      : welcome.playerSpeedMps;
+    steerer.onAck(Date.now(), ack, tickMs, steerSpeedLimit(speed, tickMs), speed);
+    if (this.predictor && !this.predictorStale) {
+      this.advancePredictor();
+      const result = this.predictor.reconcile(ack);
+      steerer.recordReconcile(result.error, result.snapped);
+      // Ended by the server for another reason than the bot's own release: a path (superseded)
+      // or death moved the character; restart from the state position next time.
+      if (result.ended && ack.ended !== undefined && ack.ended !== 'released') {
+        this.predictorStale = true;
+      }
+    }
+    if (this.collision && isWallViolation(this.collision, ack.x, ack.z, 0)) {
+      steerer.recordWallViolation('ack', ack.x, ack.z);
+    }
   }
 
   /** Players in this bot's view vs. all players in the zone; null until joined. */
@@ -282,6 +496,8 @@ export class Bot {
   private clearTimer(): void {
     if (this.timer !== undefined) clearInterval(this.timer);
     this.timer = undefined;
+    if (this.steerTimer !== undefined) clearInterval(this.steerTimer);
+    this.steerTimer = undefined;
   }
 
   private async leaveRoom(): Promise<void> {

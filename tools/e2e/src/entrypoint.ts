@@ -11,8 +11,9 @@
  * - M4.1: the verification link target `/verify-email` serves the SPA (index.html, no-cache), so
  *   the client can read the token from the URL fragment (`#token=…`, never sent to nginx) and
  *   POST it.
+ * - P1: the reset link target `/reset-password` serves the SPA the same way (ADR 0018).
  */
-import { API_ROUTES, VERIFY_EMAIL_PATH } from '@ronnage/protocol';
+import { API_ROUTES, RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH } from '@ronnage/protocol';
 import { E2eError, check, describeError } from './assert';
 import { TIMEOUTS } from './config';
 
@@ -136,14 +137,16 @@ export async function runEntrypoint(options: EntrypointOptions): Promise<void> {
   check(big.status === 413, `POST ${API_ROUTES.login} with 40 kB: ${big.status}, expected 413`);
 
   // 5. Verification link target (M4.1) ----------------------------------------------------
-  log(`5. ${VERIFY_EMAIL_PATH} serves the SPA`);
-  const verifyPath = VERIFY_EMAIL_PATH;
-  const verifyPage = await get(baseUrl, verifyPath);
-  const verifyHtml = await verifyPage.text();
-  check(verifyPage.status === 200, `GET ${verifyPath}: ${verifyPage.status}, expected 200`);
-  check(
-    (verifyPage.headers.get('cache-control') ?? '').includes('no-cache'),
-    `GET ${verifyPath}: Cache-Control "${verifyPage.headers.get('cache-control') ?? ''}", expected no-cache`,
-  );
-  check(verifyHtml === html, `GET ${verifyPath}: body is not the SPA index.html`);
+  // P1: the password reset link target is served the same way (ADR 0018).
+  log(`5. ${VERIFY_EMAIL_PATH} and ${RESET_PASSWORD_PATH} serve the SPA`);
+  for (const linkPath of [VERIFY_EMAIL_PATH, RESET_PASSWORD_PATH]) {
+    const page = await get(baseUrl, linkPath);
+    const pageHtml = await page.text();
+    check(page.status === 200, `GET ${linkPath}: ${page.status}, expected 200`);
+    check(
+      (page.headers.get('cache-control') ?? '').includes('no-cache'),
+      `GET ${linkPath}: Cache-Control "${page.headers.get('cache-control') ?? ''}", expected no-cache`,
+    );
+    check(pageHtml === html, `GET ${linkPath}: body is not the SPA index.html`);
+  }
 }

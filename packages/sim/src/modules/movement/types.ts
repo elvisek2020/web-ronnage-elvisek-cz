@@ -2,6 +2,15 @@
 export const MOVEMENT_COMMANDS = {
   moveTo: 'movement.move_to',
   stop: 'movement.stop',
+  /** M4.6 (ADR 0022): keyboard steering intent, payload `SteerPayload`. */
+  steer: 'movement.steer',
+  /**
+   * M4.6 (review fix): trusted room command (never mapped from a client message), payload `{}`:
+   * a new connection took the character over. Ends active steering (`superseded`) and forgets the
+   * stored intent (`Steer` removed), so the new page's `seq` counter (it restarts at 0) can never
+   * collide with the old page's last `seq` and be taken for a heartbeat.
+   */
+  steerReset: 'movement.steer_reset',
 } as const;
 
 /** Payload of `movement.move_to` = the validated `move_to` protocol message. */
@@ -16,6 +25,45 @@ export interface MoveToPayload {
 /** Payload of `movement.stop` = the validated `stop` protocol message. */
 export interface StopPayload {
   seq?: number;
+}
+
+/**
+ * M4.6 (ADR 0022, docs/milestones/M4.6.md §4.2): payload of `movement.steer` = the validated
+ * `steer` protocol message without `run` (the server enqueues `locomotion.set_run` first).
+ */
+export interface SteerPayload {
+  /** 16-bit world heading (0 = +Z, 16384 = +X), null = stand. */
+  angle: number | null;
+  /** Client intent number; a new value starts a new intent, the same value is a heartbeat. */
+  seq: number;
+}
+
+/**
+ * M4.6: why steering ended (`movement.steer_ended`, `Steer.ended`; the server forwards it as
+ * `steer_ack.ended`): `released` = `angle: null`; `expired` = no heartbeat for
+ * `balance.movement.steer_timeout_s`; `immobile` = the entity got `Immobile` (died) while
+ * steering; `superseded` = a path replaced it (`planMove`: own `move_to`, combat approach) or
+ * `movement.stop`.
+ */
+export type SteerEndReason = 'released' | 'expired' | 'immobile' | 'superseded';
+
+/** M4.6: steering state of one entity as the server projects it (`steer_ack`). */
+export interface SteerState {
+  seq: number;
+  /** null = stand. */
+  angle: number | null;
+  /** Steering now (angle set and not ended). */
+  active: boolean;
+  /** Ticks in which `movement.steer` applied intent `seq` (blocked steps count). */
+  steps: number;
+  /** The last applied step changed the position. */
+  moved: boolean;
+  /** m/s used by the last applied step (base speed x SpeedFactor), 0 before the first step. */
+  speed: number;
+  /** Sim tick of the last applied step (or of the end), -1 before the first. */
+  tick: number;
+  /** Present once the intent ended. */
+  ended?: SteerEndReason;
 }
 
 /**
@@ -58,9 +106,9 @@ export type MovementError = (typeof MOVEMENT_ERRORS)[keyof typeof MOVEMENT_ERROR
 /**
  * Why an entity stopped walking: `arrived` at the last waypoint, `stopped` by its own
  * `movement.stop`, `halted` by a game system through `stopMoving` (M3: in attack range, death,
- * respawn).
+ * respawn), `steered` (M4.6) when a new steering intent replaced the path.
  */
-export type StopReason = 'arrived' | 'stopped' | 'halted';
+export type StopReason = 'arrived' | 'stopped' | 'halted' | 'steered';
 
 /** Options of `planMove` (M3): how game systems (combat, ai) make an entity walk. */
 export interface PlanMoveOptions {

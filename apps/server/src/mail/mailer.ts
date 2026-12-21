@@ -3,7 +3,7 @@
  * development log transport and the disabled transport.
  *
  * Secrets: nodemailer's own logger/debug output stays off (it would print the message body with
- * the verification token), SMTP_PASSWORD is never logged, and delivery errors are replaced by a
+ * the action link token), SMTP_PASSWORD is never logged, and delivery errors are replaced by a
  * sanitized `MailDeliveryError` (code + SMTP status only) before anything sees them.
  */
 import { isIP } from 'node:net';
@@ -126,7 +126,7 @@ export function createMailer(
     case 'log':
       if (nodeEnv === 'production') {
         throw new Error(
-          'The log mail transport is not allowed in production (it logs verification links); set SMTP_HOST',
+          'The log mail transport is not allowed in production (it logs action links with tokens); set SMTP_HOST',
         );
       }
       return createLogMailer(logger);
@@ -199,10 +199,10 @@ function createLogMailer(logger: Logger): Mailer {
     transport: 'log',
     send(message: MailMessage): Promise<MailDelivery> {
       // Development only (createMailer refuses this transport in production). The one place that
-      // logs the action URL.
+      // logs the action URL (verification or password reset link, any MailKind).
       logger.info(
         { kind: message.kind, to: maskEmail(message.to), url: message.actionUrl },
-        'e-mail not sent (no SMTP_HOST): verification link',
+        'e-mail not sent (no SMTP_HOST): action link',
       );
       return Promise.resolve('logged');
     },

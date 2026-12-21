@@ -24,7 +24,7 @@ ui:
     password_hint: '{min, plural, one {Heslo musí mít aspoň # znak.} few {Heslo musí mít aspoň # znaky.} other {Heslo musí mít aspoň # znaků.}}'
     submit_login: Přihlásit se
     submit_register: Založit účet
-    register_notice: Na zadaný e-mail pošleme odkaz pro potvrzení účtu. Obnova hesla zatím není, heslo si proto dobře zapamatuj.
+    register_notice: Na zadaný e-mail pošleme odkaz pro potvrzení účtu.
     logout: Odhlásit se
   # M4.1: e-mail verification (docs/milestones/M4.1.md §8). Gender-neutral wording.
   verify:
@@ -167,6 +167,9 @@ error:
   verification_token_invalid: Odkaz pro potvrzení je neplatný, nebo ho nahradil novější. Přihlas se a nech si poslat nový.
   verification_token_expired: Platnost odkazu pro potvrzení vypršela. Přihlas se a nech si poslat nový.
   appearance_invalid: Tenhle vzhled zvolit nejde. Vyber prosím jinou možnost.
+  # P1: password reset (ADR 0018).
+  reset_token_invalid: Odkaz pro obnovu hesla je neplatný, už byl použitý nebo ho nahradil novější. Nech si poslat nový.
+  reset_token_expired: Platnost odkazu pro obnovu hesla vypršela. Nech si poslat nový.
 
 # M4.1: texts of the verification e-mail (rendered by the server, apps/server/src/mail).
 email:
@@ -182,6 +185,20 @@ email:
     expiry_hours: '{hours, plural, one {Odkaz platí # hodinu a použít ho jde jen jednou.} few {Odkaz platí # hodiny a použít ho jde jen jednou.} other {Odkaz platí # hodin a použít ho jde jen jednou.}}'
     expiry_minutes: '{minutes, plural, one {Odkaz platí # minutu a použít ho jde jen jednou.} few {Odkaz platí # minuty a použít ho jde jen jednou.} other {Odkaz platí # minut a použít ho jde jen jednou.}}'
     ignore: Pokud registrace nebyla od tebe, tuto zprávu ignoruj. Účet zůstane nepotvrzený.
+    signature: Tým RonnAge
+    footer: Tuto zprávu poslal server hry RonnAge automaticky, neodpovídej na ni.
+  # P1: password reset e-mail (ADR 0018, docs/milestones/P1.md §3.6).
+  reset:
+    subject: Obnova hesla v RonnAge
+    preheader: Odkaz pro nastavení nového hesla k tvému účtu.
+    heading: Nastav si nové heslo
+    intro: Přišla žádost o obnovu hesla k účtu v RonnAge s touto e-mailovou adresou. Po nastavení nového hesla přestanou platit přihlášení na ostatních zařízeních, nejpozději do několika minut. Hra ve světě, která už běží, se ale sama neukončí.
+    button: Nastavit nové heslo
+    link_hint: 'Pokud tlačítko nefunguje, zkopíruj do prohlížeče tento odkaz:'
+    text_link_hint: 'Nové heslo nastavíš po otevření tohoto odkazu v prohlížeči:'
+    expiry_hours: '{hours, plural, one {Odkaz platí # hodinu a použít ho jde jen jednou.} few {Odkaz platí # hodiny a použít ho jde jen jednou.} other {Odkaz platí # hodin a použít ho jde jen jednou.}}'
+    expiry_minutes: '{minutes, plural, one {Odkaz platí # minutu a použít ho jde jen jednou.} few {Odkaz platí # minuty a použít ho jde jen jednou.} other {Odkaz platí # minut a použít ho jde jen jednou.}}'
+    ignore: Pokud žádost nepochází od tebe, tuto zprávu ignoruj. Heslo zůstane beze změny.
     signature: Tým RonnAge
     footer: Tuto zprávu poslal server hry RonnAge automaticky, neodpovídej na ni.
 
@@ -277,7 +294,7 @@ ui.controls:
   section_movement: Pohyb
   section_combat: Boj
   section_camera: Kamera
-  section_interface: Rozhraní
+  section_interface: Mapa a okna
   move: Chůze na místo
   move_keys: Levé tlačítko na zem
   stop: Zastavit
@@ -316,6 +333,339 @@ ui.appearance:
   option_label: '{slot}: {option}'
   rotate_hint: Postavu otočíš tažením myší.
   loading: Načítám model postavy…
+
+# M4.5: orientation and controls (docs/milestones/M4.5.md §9): compass, minimap, zone map, area
+# banner, running, difficulty colours, target of target, key bindings, interface settings, ping.
+# Dotted top-level blocks (like M4.4) so parallel edits merge cleanly. Gender-neutral wording.
+ui.nav:
+  compass_label: Kompas
+  # Cardinal points on the compass ribbon (sever, východ, jih, západ).
+  dir_n: S
+  dir_ne: SV
+  dir_e: V
+  dir_se: JV
+  dir_s: J
+  dir_sw: JZ
+  dir_w: Z
+  dir_nw: SZ
+  marker_target: 'Cíl: {name}'
+  marker_town: '{name}'
+  marker_pin: Špendlík
+  distance: '{meters, number, integer} m'
+  minimap_label: Minimapa
+  minimap_zoom_in: Přiblížit minimapu
+  minimap_zoom_out: Oddálit minimapu
+  minimap_rotate_on: Minimapa se otáčí s kamerou
+  minimap_rotate_off: Sever je nahoře
+  minimap_hint: Kliknutím do minimapy postava dojde na to místo.
+  map_title: 'Mapa: {zone}'
+  map_close: Zavřít mapu
+  map_hint: 'Kliknutím položíš špendlík, pravým tlačítkem ho odebereš. {key} nebo Esc: zavřít.'
+  map_pin_clear: Odebrat špendlík
+  map_legend_self: Tvoje postava
+  map_legend_player: Další hráči
+  map_legend_mob: Tvorové
+  map_legend_pin: Špendlík
+  map_legend_town: Městečko
+  map_unexplored: Neprozkoumané místo
+  map_forget: Zapomenout prozkoumaná místa
+  # Area banner when entering a named area (`areas` of content/zones).
+  area_levels_label: 'Doporučená úroveň {min}–{max}'
+  area_level_label: 'Doporučená úroveň {min}'
+  area_safe: Bezpečné místo
+
+ui.run:
+  walking: Chůze
+  running: Běh
+  locked: V boji jen chůze
+  always_on: 'Vždy běžet: zapnuto'
+  always_off: 'Vždy běžet: vypnuto'
+
+ui.target:
+  of_target: 'Cílí na: {name}'
+  of_target_self: Cílí na tebe!
+  of_target_unknown: Cílí na někoho mimo dohled
+  aggressive: Útočí bez varování
+  con_label: 'Obtížnost: {band}'
+  con:
+    trivial: velmi snadná
+    easy: snadná
+    even: vyrovnaná
+    hard: těžká
+    deadly: smrtelně nebezpečná
+
+ui.hud:
+  ping: '{ms, number, integer} ms'
+  ping_label: Odezva serveru
+  ping_unknown: '– ms'
+  hint: '{map}: mapa · {character}: postava · {run}: běh · Esc: nabídka'
+
+ui.keybind:
+  title: Klávesy
+  hint: Klikni na klávesu u akce a stiskni novou. Esc změnu zruší, Backspace klávesu odebere.
+  press_key: Stiskni klávesu…
+  unbound: nepřiřazeno
+  primary: Hlavní klávesa
+  secondary: Druhá klávesa
+  slot_label: '{action}: {slot}'
+  conflict: 'Klávesa {key} už patří akci „{action}“.'
+  conflict_swap: Prohodit
+  conflict_cancel: Zrušit
+  reserved: 'Klávesu {key} nejde přiřadit.'
+  reset: Výchozí klávesy
+  fixed: Nejde změnit
+  change_hint: Klávesy změníš v Nastavení, v části Ovládání.
+  # Controls that are not rebindable (mouse, Esc) in the generated controls list.
+  fixed_action:
+    attack_click: Útok kliknutím
+    attack_click_keys: Pravé tlačítko na moba
+    rotate_drag: Otočení kamery myší
+    rotate_drag_keys: Tažení pravým tlačítkem do stran
+    tilt_drag: Náklon pohledu myší
+    tilt_drag_keys: Tažení pravým tlačítkem nahoru a dolů
+    minimap_click: Chůze na místo z minimapy
+    minimap_click_keys: Levé tlačítko do minimapy
+    map_pin: Špendlík na mapě
+    map_pin_keys: Levé tlačítko do mapy (pravé ho odebere)
+  action:
+    stop: Zastavit
+    run_hold: Běžet (podržet)
+    run_toggle: Přepnout chůzi a běh
+    attack: Útok na cíl
+    tab_target: Další nejbližší cíl
+    camera_left: Otočit kameru doleva
+    camera_right: Otočit kameru doprava
+    camera_tilt_up: Pohled k obzoru
+    camera_tilt_down: Pohled víc shora
+    character: Panel postavy
+    map: Mapa zóny
+    minimap_zoom_in: Přiblížit minimapu
+    minimap_zoom_out: Oddálit minimapu
+  # Names of keys that are not a single printed character (`keyLabel` in input/keymap.ts).
+  key:
+    shift_left: Levý Shift
+    shift_right: Pravý Shift
+    control_left: Levý Ctrl
+    control_right: Pravý Ctrl
+    alt_left: Levý Alt
+    alt_right: Pravý Alt
+    space: Mezerník
+    enter: Enter
+    backspace: Backspace
+    tab: Tab
+    escape: Esc
+    caps_lock: Caps Lock
+    arrow_up: '↑'
+    arrow_down: '↓'
+    arrow_left: '←'
+    arrow_right: '→'
+    numpad: 'Num {key}'
+    unknown: '{code}'
+
+ui.interface:
+  section_controls: Ovládání
+  section_interface: Rozhraní
+  always_run: Vždy běžet
+  always_run_hint: Podržená klávesa {key} pak naopak přepne na chůzi.
+  ui_scale: Velikost rozhraní
+  ui_scale_value: '{value, number, percent}'
+  show_compass: Zobrazovat kompas
+  show_minimap: Zobrazovat minimapu
+  minimap_rotate: Minimapa se otáčí s kamerou
+  show_ping: Zobrazovat odezvu serveru
+
+# M4.6: keyboard steering (WASD) and the first-steps guide (docs/milestones/M4.6.md §10). Own dotted
+# blocks right before ui.credits, so the parallel milestone M4.7 (chat) merges cleanly.
+# Gender-neutral wording. Owners: ui.steer = client controls (W3), ui.tutorial = guide (W4).
+ui.steer:
+  # Names of the movement key actions (key registry, controls list and rebinding UI).
+  action:
+    move_forward: Pohyb dopředu
+    move_back: Pohyb dozadu
+    move_left: Úkrok doleva
+    move_right: Úkrok doprava
+  auto_follow: Kamera se při pohybu klávesami natáčí za postavu
+  auto_follow_hint: Natáčí se jen při pohybu dopředu nebo šikmo dopředu. Otáčení myší nebo klávesami má vždy přednost.
+  # One-time notice after the settings upgrade (S used to stop, now it walks backwards).
+  stop_moved: 'Zastavení je teď na klávese {key}, klávesa S chodí dozadu.'
+  # Dev-only latency simulation (?lag=150 under the Vite dev server).
+  lag_active: 'Simulovaná odezva {ms, number, integer} ms (jen pro vývoj)'
+  # Controls hint at the bottom of the world HUD (replaces ui.hud.hint since M4.6).
+  hint: '{forward}{left}{back}{right}: pohyb · {map}: mapa · {character}: postava · {run}: běh · Esc: nabídka'
+
+ui.tutorial:
+  title: První kroky
+  progress: 'Krok {step} z {total}'
+  dismiss: Skrýt průvodce
+  dismissed_notice: Průvodce prvními kroky znovu spustíš v Nastavení, v části Ovládání.
+  done_title: Hotovo
+  done_text: Základy ovládání znáš. Hodně štěstí na cestách po Zelené úžlabině!
+  section: Průvodce prvními kroky
+  restart: Spustit průvodce znovu
+  restart_done: Průvodce se znovu ukáže ve hře.
+  step:
+    move:
+      title: Pohyb
+      text: 'Choď klávesami {forward} {left} {back} {right} nebo klikni levým tlačítkem do terénu.'
+    run:
+      title: Běh
+      text: 'Podrž {run} a postava poběží. Klávesou {toggle} zapneš trvalý běh. Po úderu nebo zásahu v boji postava chvíli jen chodí.'
+    target:
+      title: Výběr cíle
+      text: 'Klávesou {target} vybereš nejbližšího tvora, kliknutím kteréhokoli jiného. Výběr zrušíš klávesou Esc.'
+    attack:
+      title: Útok
+      text: 'Klávesou {attack} zaútočíš na vybraný cíl. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou.'
+    map:
+      title: Mapa
+      text: 'Klávesou {map} otevřeš mapu zóny. Kliknutím do ní položíš špendlík.'
+    character:
+      title: Postava
+      text: 'Klávesou {character} otevřeš panel postavy s úrovní a vlastnostmi.'
+
+# M4.7: chat, moderation and GM tools (docs/milestones/M4.7.md §9). Own dotted blocks so the
+# parallel M4.6 keys merge cleanly; required keys: tools/content-build/src/chat-i18n-keys.ts.
+error.banned: Tento účet je zablokovaný, do hry se teď vstoupit nedá.
+error.kicked: Správa hry odpojila tvoji postavu ze hry. Vrátit se můžeš znovu z výběru postav.
+# Fixed control row "chat" for input/keymap.ts FIXED_CONTROLS, added after the M4.6 merge (§15).
+ui.keybind.fixed_action.chat: Otevřít chat
+ui.keybind.fixed_action.chat_keys: Enter
+
+chat.rejected:
+  muted: 'Teď psát nemůžeš, chat máš zakázaný do {until, date, short} {until, time, short}.'
+  muted_permanent: Teď psát nemůžeš, chat máš zakázaný.
+  rate_limited: '{seconds, plural, one {Píšeš moc rychle. Další zprávu pošleš za # sekundu.} few {Píšeš moc rychle. Další zprávu pošleš za # sekundy.} other {Píšeš moc rychle. Další zprávu pošleš za # sekund.}}'
+  repeated: Stejná zpráva už v chatu před chvílí byla. Zkus napsat něco jiného.
+  blocked_word: Zpráva obsahuje nepovolené slovo, a proto se neodeslala.
+  link: Odkazy na weby se v chatu posílat nedají.
+  not_found: Postava {name} teď není ve hře.
+  self: Sobě šeptat nejde.
+  you_blocked: Postavu {name} blokuješ. Pro šeptání ji nejdřív odblokuj.
+
+system:
+  announce: 'Oznámení ({from}): {text}'
+  muted: 'Chat máš zakázaný do {until, date, short} {until, time, short}.'
+  muted_permanent: Chat máš zakázaný.
+  unmuted: Zákaz chatu skončil, můžeš zase psát.
+  teleported: Správa hry tě přenesla na jiné místo.
+  welcome: Vítej v RonnAge! Enter otevře chat, příkaz /help ukáže, co všechno umí.
+
+ui.chat:
+  panel_label: Chat
+  tab_all: Vše
+  tab_say: Okolí
+  tab_zone: Zóna
+  tab_whisper: Šepot
+  tab_system: Systém
+  tab_journal: Deník
+  channel_say: Okolí
+  channel_zone: Zóna
+  channel_whisper: 'Šepot: {name}'
+  channel_label: Kanál
+  input_label: Zpráva do chatu
+  input_placeholder: Napiš zprávu… Enter odešle, Esc zavře.
+  input_closed_hint: Enter – psát do chatu
+  input_muted: 'Chat máš zakázaný do {until, date, short} {until, time, short}.'
+  input_muted_permanent: Chat máš zakázaný.
+  prefix_say: '[Okolí]'
+  prefix_zone: '[Zóna]'
+  prefix_whisper_from: '[Šepot od {name}]'
+  prefix_whisper_to: '[Šepot pro {name}]'
+  prefix_system: '[Systém]'
+  staff_gm: GM
+  staff_admin: Správa
+  unread: '{count, plural, one {# nepřečtená zpráva} few {# nepřečtené zprávy} other {# nepřečtených zpráv}}'
+  new_messages: Nové zprávy ↓
+  masked_hint: Část zprávy je skrytá filtrem vulgarismů.
+  help_title: Příkazy chatu
+  help_say: '/s nebo /o text – Okolí (hráči kolem tebe)'
+  help_zone: '/z text – celá zóna'
+  help_whisper: '/w Jméno text – šepot jedné postavě'
+  help_reply: '/r text – odpověď na poslední šepot'
+  help_channel: '/s, /o nebo /z bez textu přepne výchozí kanál'
+  help_block: '/block Jméno a /unblock Jméno – blokování'
+  help_report: '/report Jméno – nahlášení postavy'
+  help_help: '/help – tato nápověda'
+  unknown_command: 'Příkaz {command} neznáme. Napiš /help.'
+  whisper_usage: 'Použití: /w Jméno zpráva'
+  name_usage: 'Použití: {command} Jméno'
+  reply_none: Zatím ti nikdo nešeptal.
+  context_label: 'Akce pro postavu {name}'
+  context_whisper: Šeptat
+  context_block: Blokovat
+  context_unblock: Odblokovat
+  context_report: Nahlásit
+  settings_open: Nastavení chatu
+  settings_title: Nastavení chatu
+  settings_close: Zavřít
+  settings_font_size: Velikost písma
+  font_small: Malé
+  font_medium: Střední
+  font_large: Velké
+  settings_bubbles: Bubliny nad hlavami
+  settings_profanity: Skrývat vulgarismy
+  settings_blocked_title: Blokované postavy
+  settings_blocked_empty: Nikoho neblokuješ.
+  settings_blocked_count: '{count} z {max}'
+  unblock: Odblokovat
+  journal_empty: Deník zatím mlčí. Zapisují se sem zkušenosti, nové úrovně a smrti.
+  journal_xp: '{xp, plural, one {+# zkušenost} few {+# zkušenosti} other {+# zkušeností}}'
+  journal_xp_sp: '{xp, plural, one {+# zkušenost} few {+# zkušenosti} other {+# zkušeností}} a {sp, plural, one {+# bod dovedností} few {+# body dovedností} other {+# bodů dovedností}}'
+  journal_level_up: 'Nová úroveň: {level}!'
+  journal_died: 'Tvoje postava zemřela. Útočník: {killer}.'
+  journal_died_unknown: Tvoje postava zemřela.
+  journal_respawned: Tvoje postava se vrátila do města.
+
+ui.moderation:
+  report_title: 'Nahlásit postavu {name}'
+  report_category: Důvod
+  category:
+    spam: Spam nebo reklama
+    harassment: Obtěžování nebo urážky
+    hate: Nenávistné projevy
+    cheating: Podvádění nebo boti
+    name: Nevhodné jméno
+    other: Něco jiného
+  report_note: Poznámka (nepovinná)
+  report_note_hint: K nahlášení přiložíme posledních pár řádků chatu této postavy. Žádné další údaje neposíláme.
+  report_submit: Odeslat nahlášení
+  report_cancel: Zrušit
+  result:
+    blocked: Postavu {name} blokuješ. Její zprávy ani bubliny už neuvidíš.
+    unblocked: Postavu {name} už neblokuješ.
+    reported: Díky, nahlášení postavy {name} je přijaté. Správa hry se na něj podívá.
+    not_found: Postavu {name} se nepodařilo najít.
+    self: Tohle na vlastní postavu použít nejde.
+    limit: Limit je vyčerpaný. Zkus to později, u blokování nejdřív uvolni místo v seznamu.
+    not_blocked: Postavu {name} neblokuješ.
+    already: Postavu {name} už blokuješ.
+
+ui.gm:
+  help_title: Příkazy správy hry
+  help_kick: '/gm kick Jméno [důvod] – odpojit postavu'
+  help_mute: '/gm mute Jméno minuty [důvod] – zakázat chat'
+  help_unmute: '/gm unmute Jméno – zrušit zákaz chatu'
+  help_announce: '/gm announce text – oznámení celé zóně'
+  help_teleport: '/gm tp Jméno – přesun k postavě'
+  help_summon: '/gm summon Jméno – přivolání postavy'
+  usage: 'Použití: {usage}'
+  unknown: 'Příkaz správy {command} neznáme. Napiš /gm help.'
+  context_mute: '{minutes, plural, one {Zakázat chat na # minutu} few {Zakázat chat na # minuty} other {Zakázat chat na # minut}}'
+  context_kick: Odpojit ze hry
+  context_teleport: Přesun k postavě
+  context_summon: Přivolat
+  result:
+    kicked: Postava {name} je odpojená.
+    muted: '{minutes, plural, one {Postava {name} má zakázaný chat na # minutu.} few {Postava {name} má zakázaný chat na # minuty.} other {Postava {name} má zakázaný chat na # minut.}}'
+    unmuted: Postava {name} může zase psát.
+    announced: Oznámení je odeslané.
+    teleported: Přesun k postavě {name} proběhl.
+    summoned: Postava {name} je u tebe.
+    forbidden: Na tento příkaz nemáš oprávnění.
+    not_found: Postava {name} teď není ve hře.
+    protected: Na postavu {name} tento příkaz použít nejde.
+    self: Tento příkaz nejde použít na vlastní postavu.
+    teleport_failed: Přesun se nepodařil, cílové místo není průchozí.
 
 # M4.3: asset credits in the "O hře" panel (pack titles and authors come from content/assets.yaml).
 ui.credits:
@@ -414,6 +764,18 @@ npc:
   herbalist_vesna:
     name: Bylinkářka Vesna
 
+# M4.5: named areas of the zones (content/zones `areas`, docs/milestones/M4.5.md §5.3).
+area:
+  greenhollow:
+    town: Městečko Lipovec
+    ford: Brod přes potok
+    bridge: Most přes potok
+    old_tower: Rozpadlá věž
+    honey_meadow: Medová louka
+    hollow: Kotlina
+    rocky_slope: Skalnatý svah
+    west_pasture: Západní pastviny
+
 # M4.2: signpost boards of the zone map (prop `signpost`, `label_key`; docs/maps.md).
 sign:
   to_town: Do města
@@ -421,3 +783,53 @@ sign:
   to_hollow: Ke Kotlině
   to_hollow_ford: Ke Kotlině přes brod
   to_rocky_slope: Ke Skalnatému svahu
+
+# P1: operations (docs/milestones/P1.md §7). Own dotted blocks, so parallel milestones that edit
+# the older blocks merge cleanly. Gender-neutral wording.
+ui.reset:
+  # Auth screen (login tab) and the "Zapomenuté heslo" screen.
+  forgot_link: Zapomenuté heslo?
+  forgot_title: Zapomenuté heslo
+  forgot_text: Zadej e-mail svého účtu. Pošleme na něj odkaz, kterým si nastavíš nové heslo.
+  forgot_submit: Poslat odkaz
+  forgot_sent: 'Pokud k adrese {email} existuje účet, poslali jsme na ni odkaz pro nastavení nového hesla.'
+  forgot_sent_hint: Nic nepřišlo? Podívej se i do složky s nevyžádanou poštou. Nový odkaz si můžeš nechat poslat, až tlačítko přestane odpočítávat.
+  validity_hours: '{hours, plural, one {Odkaz platí # hodinu.} few {Odkaz platí # hodiny.} other {Odkaz platí # hodin.}}'
+  validity_minutes: '{minutes, plural, one {Odkaz platí # minutu.} few {Odkaz platí # minuty.} other {Odkaz platí # minut.}}'
+  back_to_login: Zpět na přihlášení
+  # The /reset-password#token=… page.
+  title: Nové heslo
+  text: Zvol si nové heslo k účtu. Po uložení přestanou platit přihlášení na ostatních zařízeních, nejpozději do několika minut. Hra ve světě, která už běží, se ale sama neukončí.
+  password: Nové heslo
+  password_confirm: Nové heslo znovu
+  submit: Uložit heslo
+  success: Heslo je změněné. Teď se přihlas novým heslem.
+  missing_token: V odkazu chybí kód pro obnovu hesla. Otevři prosím celý odkaz z e-mailu znovu.
+  request_new: Poslat nový odkaz
+  login: Přihlásit se
+
+ui.bug_report:
+  # Entry in the Esc game menu.
+  menu_item: Nahlásit chybu
+  title: Nahlásit chybu
+  intro: Popiš prosím, co se stalo, co se mělo stát a jak se k tomu dá dostat.
+  description: Popis chyby
+  description_hint: '{min, plural, one {Aspoň # znak} few {Aspoň # znaky} other {Aspoň # znaků}}, nejvýš {max}.'
+  counter: '{count} / {max}'
+  too_short: '{min, plural, one {Popis musí mít aspoň # znak.} few {Popis musí mít aspoň # znaky.} other {Popis musí mít aspoň # znaků.}}'
+  too_long: '{max, plural, one {Popis může mít nejvýš # znak.} few {Popis může mít nejvýš # znaky.} other {Popis může mít nejvýš # znaků.}}'
+  category_label: Kategorie (nepovinné)
+  category_none: Bez kategorie
+  category.gameplay: Hratelnost
+  category.graphics: Grafika
+  category.controls: Ovládání
+  category.connection: Připojení
+  category.performance: Výkon
+  category.text: Texty a překlady
+  category.other: Jiné
+  privacy: Spolu s popisem pošleme verzi hry, zónu, pozici postavy, velikost okna, údaje o prohlížeči (User-Agent) a poslední chyby z konzole. Hlášení se uloží k identifikátoru účtu. Žádné další osobní údaje.
+  submit: Odeslat hlášení
+  cancel: Zrušit
+  sending: Odesílám…
+  sent: 'Díky! Hlášení má číslo {ref}.'
+  close: Zavřít

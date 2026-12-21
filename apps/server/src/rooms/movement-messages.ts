@@ -12,10 +12,15 @@ import { MOVEMENT_COMMANDS, type SimEvents } from '@ronnage/sim';
  * Pure; the room decides who receives them.
  */
 
-/** Sim command types whose failures are reported to the client as `move_rejected`. */
+/**
+ * Sim command types whose failures are reported to the client as `move_rejected`. M4.6
+ * (M4.6.md §8.3): a refused `movement.steer` too (`immobile` passes through, everything else is
+ * `invalid`); it never counts as a path search.
+ */
 export const MOVEMENT_INTENT_COMMANDS: ReadonlySet<string> = new Set([
   MOVEMENT_COMMANDS.moveTo,
   MOVEMENT_COMMANDS.stop,
+  MOVEMENT_COMMANDS.steer,
 ]);
 
 /**
@@ -64,6 +69,16 @@ export function pathMessage(event: SimEvents['movement.started']): PathMessage {
   const message: PathMessage = { seq: event.seq, tick: event.tick, speed: event.speed, points };
   if (event.partial === true) message.partial = true;
   return message;
+}
+
+/**
+ * M4.5 (ADR 0016 §6): `movement.retimed` -> `path {retimed: true}`: the seq of the running path,
+ * points from the current position over the remaining waypoints, the new speed. Never `partial`.
+ */
+export function retimedPathMessage(event: SimEvents['movement.retimed']): PathMessage {
+  const points: number[] = [];
+  for (const point of event.points) points.push(point.x, point.z);
+  return { seq: event.seq, tick: event.tick, speed: event.speed, points, retimed: true };
 }
 
 /** `ronnage_path_searches_total{result}` label of a successful `move_to`: `ok` or `partial`. */

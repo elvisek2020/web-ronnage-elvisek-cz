@@ -32,6 +32,7 @@ const ZONE: Zone = {
   spawn_point: { x: 50, z: 40 },
   spawns: [],
   npcs: [],
+  areas: [],
 };
 
 const CLASS: CharacterClass = {

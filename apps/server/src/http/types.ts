@@ -8,12 +8,14 @@ import type {
   AccessTokenService,
   AccountRepository,
   EmailVerificationRepository,
+  PasswordResetRepository,
   SessionRepository,
 } from '../auth/types';
+import type { BugReportRepository } from '../bug-reports/types';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRepository } from '../characters/types';
 import type { Logger } from '../logger';
-import type { Mailer, VerificationEmailComposer } from '../mail';
+import type { Mailer, PasswordResetEmailComposer, VerificationEmailComposer } from '../mail';
 import type { ServerMetrics } from '../metrics';
 
 /** Fixed-window limit: at most `max` hits per `windowS` seconds per key. */
@@ -32,6 +34,28 @@ export interface HttpRateLimits {
   readonly createCharacterPerAccount: RateLimitRule;
   /** M4.1: POST /api/auth/verify-email (unauthenticated, so per IP). */
   readonly verifyEmailPerIp: RateLimitRule;
+  /** P1: POST /api/auth/password-reset/request per client IP key (the only 429 of that route). */
+  readonly passwordResetRequestPerIp: RateLimitRule;
+  /** P1: POST /api/auth/password-reset/confirm per client IP key. */
+  readonly passwordResetConfirmPerIp: RateLimitRule;
+  /** P1: POST /api/bug-report per account (Bearer). */
+  readonly bugReportPerAccount: RateLimitRule;
+}
+
+/**
+ * P1 password reset settings (config PASSWORD_RESET_* / PUBLIC_BASE_URL, ADR 0018). The
+ * per-account send limits are built from `cooldownS` / `maxPerDay` and are NOT multiplied by
+ * HTTP_RATE_LIMIT_SCALE.
+ */
+export interface PasswordResetSettings {
+  /** False when the mailer is `disabled` (meta `passwordReset.enabled`; requests send nothing). */
+  readonly enabled: boolean;
+  readonly tokenTtlS: number;
+  readonly publicBaseUrl: string;
+  /** At most 1 reset e-mail per account per this many seconds. */
+  readonly cooldownS: number;
+  /** At most this many reset e-mails per account per 24 h. */
+  readonly maxPerDay: number;
 }
 
 /**
@@ -57,6 +81,8 @@ export interface ApiSettings {
   readonly rateLimits: HttpRateLimits;
   /** M4.1. */
   readonly emailVerification: EmailVerificationSettings;
+  /** P1. */
+  readonly passwordReset: PasswordResetSettings;
 }
 
 export interface ApiDeps {
@@ -78,6 +104,12 @@ export interface ApiDeps {
   readonly mailer: Mailer;
   /** M4.1: renders the verification e-mail (`buildVerificationEmail` bound to the catalog). */
   readonly composeVerificationEmail: VerificationEmailComposer;
+  /** P1: password reset tokens. */
+  readonly passwordResets: PasswordResetRepository;
+  /** P1: renders the password reset e-mail (`buildPasswordResetEmail` bound to the catalog). */
+  readonly composePasswordResetEmail: PasswordResetEmailComposer;
+  /** P1: bug report storage. */
+  readonly bugReports: BugReportRepository;
   /**
    * M4.2 §7.2: `GET /api/characters` waits (at most `LEAVE_SAVE_WAIT_MS`) for leave saves of the
    * account. `createGameServer` always sets it to the zone room's barrier (one per process); a

@@ -4,9 +4,18 @@
  * character list; the `/verify-email#token=…` link is handled once at boot (verify_link).
  * M4.4: title screen, Esc game menu, backdrop/music/world rendering per screen
  * (`screenPresentation`), audio hooks; the shell parts live in their own `ui/*` modules.
+ * M4.5: running (run intent → `set_run` / `move_to.run`, `run_state` pill), the orientation HUD
+ * (`NavHud`: compass, minimap, zone map, area banner), difficulty colours and target of target,
+ * key-binding driven hints and the ping indicator.
+ * P1: password reset (forgot_password, and the `/reset-password#token=…` link read once at boot:
+ * reset_password) and the bug report dialog from the game menu.
+ * M4.6: WASD steering (`SteerController` polled every frame → `steer`, prediction and
+ * reconciliation with `steer_ack` in the view), camera follow, the first-steps guide panel and the
+ * dev-only latency simulation (`?lag=<ms>`).
  * Wires the API client, the session, the zone connection, the 3D view and the overlay screens.
  * The client only renders and sends intents; every rule is checked again by the server.
  */
+import type { WorldGuide } from '@ronnage/content-schema';
 import {
   PROTOCOL_VERSION,
   isEmailVerificationTokenFormat,
@@ -16,13 +25,22 @@ import {
   type DiedMessage,
   type LevelUpMessage,
   type MetaResponse,
+  type RunStateMessage,
+  type SteerAckMessage,
   type XpGainMessage,
   type ZoneInfo,
 } from '@ronnage/protocol';
 import { isApiError, type ApiClient } from './api';
 import { createNullGameAudio, type GameAudio } from './audio';
+import type { ErrorBuffer } from './diagnostics/error-buffer';
 import type { Translate } from './i18n/translator';
 import type { EscapeKeyContext } from './input/escape-key';
+import { MAX_MOVES_PER_SECOND } from './input/pointer';
+import { primaryKeyText, type KeyBindings } from './input/keymap';
+import { RunIntentSender } from './input/run-intent';
+import { SteerController, type SteerSend } from './input/steer-controller';
+import type { MoveAxes } from './input/steer-keys';
+import { effectiveRun } from './input/world-keys';
 import {
   ZoneConnection,
   retryDelayMs,
@@ -32,13 +50,34 @@ import {
   type PlayerSnapshot,
 } from './net';
 import type { WorldView } from './render';
+import { wrapAngle } from './render/camera-rig';
 import { floatingTextFor } from './render/combat-fx';
+import { loadZoneCollision } from './render/zone-collision';
 import { loadZoneScene } from './render/zone-scenes';
 import { SessionManager } from './session';
 import { createSettingsStore, qualityProfile, type SettingsStore } from './settings';
+import {
+  createNavHud,
+  type NavEntity,
+  type NavHud,
+  type NavSource,
+  type NavStorage,
+} from './ui/nav';
+import { PING_INTERVAL_MS, PingMeter } from './ui/ping-meter';
 import { levelIncreased } from './ui/progress-model';
+import { withAlwaysRun } from './ui/settings/settings-model';
+import { setTutorialRestartHandler } from './ui/settings/tutorial-restart';
+import {
+  bakedTutorial,
+  createTutorialHud,
+  restartTutorial,
+  type TutorialHud,
+  type TutorialStorage,
+} from './ui/tutorial';
+import { mobConBand, resolveTargetOf } from './ui/target-model';
 import { nearbyCount, nextMoveSeq } from './util/intents';
 import { LeaveGate } from './util/leave-gate';
+import { readResetLink, type ResetLink } from './util/reset-link';
 import { readVerifyLink, type VerifyLink, type VerifyLinkLocation } from './util/verify-link';
 import {
   createAuthScreen,
@@ -61,6 +100,14 @@ import {
   type ShellScreen,
   type WorldHud,
 } from './ui';
+import { openBugReportDialog } from './ui/bug-report-dialog';
+// M4.7: chat panel, Deník, moderation UI and its own settings (`ronnage.chat.v1`).
+import { bakedChatFilter, bakedContextMuteMinutes } from './chat/chat-filter';
+import { browserChatStorage, createChatSettingsStore } from './chat/chat-settings';
+import { createChatUi, type ChatUi } from './ui/chat';
+import { resetLinkProblem } from './ui/reset-model';
+import { createForgotPasswordScreen } from './ui/screens/forgot-password-screen';
+import { createResetPasswordScreen } from './ui/screens/reset-password-screen';
 
 export interface AppDeps {
   t: Translate;
@@ -78,7 +125,26 @@ export interface AppDeps {
   settings?: SettingsStore;
   /** M4.4: music and sounds (silent when absent, e.g. in tests). */
   audio?: GameAudio;
+  /** M4.5: `bakedWorldGuide()` (areas, town, difficulty bands); null/absent = none. */
+  worldGuide?: WorldGuide | null;
+  /** M4.5: storage of the map pin and the explored-area fog (localStorage); null = memory only. */
+  navStorage?: NavStorage | null;
+  /** P1: recent client errors attached to bug reports (none when absent). */
+  errors?: ErrorBuffer;
+  /** M4.6: storage of the first-steps guide progress (localStorage); null/absent = memory only. */
+  tutorialStorage?: TutorialStorage | null;
+  /** M4.6 dev-only: simulated round trip in ms (`?lag=<ms>`, `simulatedLagFromSearch`); 0 = off. */
+  simulatedLagMs?: number;
 }
+
+/** M4.6: what the app reads from the world input for steering (`WorldInput` in main.ts). */
+export interface SteerInput {
+  moveAxes(): MoveAxes;
+  cameraRotating(): boolean;
+}
+
+/** M4.6: a frame of the drawn own figure longer than this (m) is a jump, not walking. */
+const TUTORIAL_MAX_FRAME_MOVE_M = 2;
 
 type ScreenName = ShellScreen;
 
@@ -106,6 +172,29 @@ interface ActiveWorld {
   killedBy: string | null;
   /** `performance.now()` of the last level-up notice: the kill notice of that tick must not hide it. */
   levelUpNoticeAt: number | null;
+  /** M4.5: compass, minimap, zone map and area banner of this world visit. */
+  nav: NavHud;
+  /** M4.5: own level from `progress` (null before the first one). */
+  level: number | null;
+  /** M4.5: ping indicator samples and the timer that takes them. */
+  ping: PingMeter;
+  pingTimer: ReturnType<typeof setInterval> | null;
+  /** P1: `welcome.zone.id` of the current connection (bug report context). */
+  zoneId: string | null;
+  /** M4.6: first-steps guide panel of this world visit (null when it could not be created). */
+  tutorial: TutorialHud | null;
+  /** M4.6: latest `run_state` (null before the first one). */
+  runState: RunStateMessage | null;
+  /** M4.6: `welcome.playerSpeedMps` / `welcome.runFactor` (exact server doubles). */
+  playerSpeedMps: number;
+  runFactor: number;
+  /** M4.6: `seq` of the newest steering intent and its run flag (null = none sent). */
+  steerSeq: number | null;
+  steerRun: boolean;
+  /** M4.6: drawn own position of the previous frame (guide distance). */
+  lastPose: { x: number; z: number } | null;
+  /** M4.7: chat panel and controller of this world visit. */
+  chat: ChatUi;
 }
 
 const LOADING: FormError = { i18nKey: 'ui.loading' };
@@ -135,11 +224,28 @@ export class App {
   private moveSeq = 0;
   /** Verify link opened with the page; handled once after meta + restore (M4.1). */
   private pendingVerify: VerifyLink | null = null;
+  /** P1: reset link opened with the page; handled once after meta (like `pendingVerify`). */
+  private pendingReset: ResetLink | null = null;
   /** M4.4: music and sounds (silent without `deps.audio`). */
   private readonly audio: GameAudio;
   private readonly settings: SettingsStore;
   /** M4.4: the open in-world game menu (Esc), null when closed. */
   private menu: GameMenu | null = null;
+  /** M4.5: a `run_hold` key is held (effective run = alwaysRun XOR held). */
+  private runHold = false;
+  private readonly runIntent = new RunIntentSender();
+  private runTimer: ReturnType<typeof setTimeout> | null = null;
+  /** M4.5: the page is visible (the nav HUD pauses while hidden). */
+  private pageVisible = true;
+  /** M4.5: `performance.now()` of the last minimap move. */
+  private lastMapMoveMs = Number.NEGATIVE_INFINITY;
+  /** M4.6: which `steer` messages the movement keys produce. */
+  private readonly steer = new SteerController();
+  private steerInput: SteerInput | null = null;
+  /** M4.6: the one-time "stop moved to X" notice was shown (settings v2 → v3 migration). */
+  private stopMovedShown = false;
+  /** M4.7: chat settings (own key, kept across world visits). */
+  private readonly chatSettings = createChatSettingsStore({ storage: browserChatStorage() });
 
   constructor(private readonly deps: AppDeps) {
     this.session = new SessionManager({
@@ -148,6 +254,29 @@ export class App {
     });
     this.audio = deps.audio ?? createNullGameAudio();
     this.settings = deps.settings ?? createSettingsStore({ storage: null });
+    // M4.5: "always run" and the key bindings apply at once in the world.
+    let previous = this.settings.get();
+    // M4.6: camera follow setting, the per-frame steering poll, the guide restart button.
+    deps.world?.setCameraFollowEnabled(previous.camera.autoFollow);
+    deps.world?.setFrameHook(() => this.worldFrame());
+    setTutorialRestartHandler(() => this.restartTutorial());
+    this.settings.subscribe((next) => {
+      const before = previous;
+      previous = next;
+      if (next.controls.alwaysRun !== before.controls.alwaysRun) this.syncRun();
+      if (next.camera.autoFollow !== before.camera.autoFollow) {
+        this.deps.world?.setCameraFollowEnabled(next.camera.autoFollow);
+      }
+      const active = this.active;
+      if (!active) return;
+      if (next.controls.bindings !== before.controls.bindings) {
+        active.hud.setHint(this.controlsHint(next.controls.bindings));
+        active.tutorial?.refreshKeys();
+      }
+      if (next.interface.showPing !== before.interface.showPing) {
+        active.hud.setPingVisible(next.interface.showPing);
+      }
+    });
   }
 
   async boot(): Promise<void> {
@@ -156,6 +285,11 @@ export class App {
     const link = this.deps.location ? readVerifyLink(this.deps.location) : null;
     if (link) {
       this.pendingVerify = link;
+      this.deps.history?.replaceState(null, '', '/');
+    }
+    const resetLink = this.deps.location ? readResetLink(this.deps.location) : null;
+    if (resetLink) {
+      this.pendingReset = resetLink;
       this.deps.history?.replaceState(null, '', '/');
     }
     const nav = this.navigate('boot');
@@ -186,6 +320,12 @@ export class App {
       void this.followVerifyLink(verifyLink.token);
       return;
     }
+    const pendingReset = this.pendingReset;
+    if (pendingReset) {
+      this.pendingReset = null;
+      this.showResetPassword(pendingReset.token);
+      return;
+    }
     // M4.4: the title screen (Pokračovat when the session was restored, else Hrát). A transient
     // failure of the restore (server unreachable) is shown as a notice there.
     this.showTitle(restored.status === 'rejected' ? errorOf(restored.reason) : null);
@@ -207,11 +347,58 @@ export class App {
     active.connection.start();
   }
 
-  /** True while joined to the zone and no game menu is open (world input is accepted). */
+  /**
+   * True while joined to the zone and neither the game menu nor another overlay (P1: the bug
+   * report dialog) is open (world input is accepted).
+   */
   get inWorld(): boolean {
     return (
-      this.screen === 'world' && this.active?.connection.connected === true && this.menu === null
+      this.screen === 'world' &&
+      this.active?.connection.connected === true &&
+      this.menu === null &&
+      this.deps.hud.overlays.depth === 0
     );
+  }
+
+  /** M4.5: an overlay (zone map, panel, game menu) is open above the screen. */
+  get overlayOpen(): boolean {
+    return this.deps.hud.overlays.depth > 0;
+  }
+
+  /** M4.5 `document.visibilitychange`: the nav HUD pauses while the tab is hidden. */
+  visibilityChanged(hidden: boolean): void {
+    this.pageVisible = !hidden;
+    this.active?.nav.setActive(this.pageVisible && this.menu === null);
+  }
+
+  /** M4.5 `run_hold` key pressed or released. */
+  setRunHold(held: boolean): void {
+    if (held === this.runHold) return;
+    this.runHold = held;
+    this.syncRun();
+  }
+
+  /** M4.5 `run_toggle`: flips "always run" (persisted) and says so. */
+  toggleRun(): void {
+    const next = !this.settings.get().controls.alwaysRun;
+    this.settings.set(withAlwaysRun(this.settings.get(), next));
+    if (this.screen === 'world') {
+      this.active?.hud.showNotice(next ? 'ui.run.always_on' : 'ui.run.always_off');
+    }
+  }
+
+  /** M4.5 `map`: opens or closes the zone map (never on top of another panel). */
+  toggleMap(): void {
+    const active = this.screen === 'world' ? this.active : null;
+    if (!active) return;
+    if (this.overlayOpen && !active.nav.mapOpen) return;
+    active.nav.toggleMap();
+    if (active.nav.mapOpen) active.tutorial?.panelOpened('map');
+  }
+
+  /** M4.5 minimap zoom keys. */
+  zoomMinimap(steps: number): void {
+    if (this.screen === 'world') this.active?.nav.zoomMinimap(steps);
   }
 
   /**
@@ -258,14 +445,47 @@ export class App {
   /** Opens the game menu (Esc, "Herní nabídka" button). The game keeps running underneath. */
   openMenu(): void {
     if (this.screen !== 'world' || !this.active || this.menu) return;
+    const active = this.active;
+    // M4.5: no map under the menu, and no nav redraws while it is open.
+    if (active.nav.mapOpen) active.nav.toggleMap();
+    active.nav.setActive(false);
     this.menu = openGameMenu({
       ...this.shellContext(),
       audio: this.audio,
       leave: () => this.leaveWorld(),
       logout: () => void this.logout(),
+      reportBug: () => {
+        this.menu?.close();
+        this.openBugReport();
+      },
       onClosed: () => {
         this.menu = null;
+        if (this.active === active) active.nav.setActive(this.pageVisible);
       },
+    });
+  }
+
+  /**
+   * P1: "Nahlásit chybu" (game menu). The context is taken now: the character, the zone of the
+   * connection and the last own position (nulls when not known yet).
+   */
+  private openBugReport(): void {
+    const active = this.screen === 'world' ? this.active : null;
+    if (!active) return;
+    const self = active.selfId === null ? undefined : active.players.get(active.selfId);
+    const errors = this.deps.errors;
+    openBugReportDialog({
+      t: this.deps.t,
+      overlays: this.deps.hud.overlays,
+      clientVersion: __APP_VERSION__,
+      context: {
+        characterId: active.character.id,
+        zoneId: active.zoneId,
+        position: self ? { x: self.x, z: self.z } : null,
+      },
+      errors: () => errors?.entries() ?? [],
+      submit: (body) =>
+        this.session.withAccessToken((token) => this.deps.api.submitBugReport(token, body)),
     });
   }
 
@@ -281,6 +501,7 @@ export class App {
     if (!active || active.targetId === entityId) return;
     if (!active.connection.send('target', { entityId })) return;
     this.setTarget(active, entityId);
+    active.tutorial?.targetSelected();
   }
 
   /** Esc: clears the selection. */
@@ -308,6 +529,7 @@ export class App {
     const id = entityId ?? active.targetId;
     if (id === null) return;
     if (id !== active.targetId) this.selectTarget(id);
+    this.takeOverFromKeys(active);
     const seq = nextMoveSeq(this.moveSeq);
     if (!active.connection.send('attack', { entityId: id, seq })) return;
     this.moveSeq = seq;
@@ -319,6 +541,7 @@ export class App {
     const active = this.active;
     if (!active || this.screen !== 'world') return;
     active.hud.progress.toggleStats();
+    if (active.hud.progress.statsShown) active.tutorial?.panelOpened('character');
   }
 
   /** Death overlay button: back to town. */
@@ -335,16 +558,32 @@ export class App {
   moveTo(x: number, z: number): void {
     const active = this.aliveWorld();
     if (!active) return;
+    this.takeOverFromKeys(active);
     const seq = nextMoveSeq(this.moveSeq);
-    if (!active.connection.send('move_to', { x, z, seq })) return;
+    // M4.5: every move carries the effective run state (the server sets the intent first).
+    const run = this.effectiveRun();
+    if (!active.connection.send('move_to', { x, z, seq, run })) return;
+    this.runIntent.markSent(run);
     this.moveSeq = seq;
     this.deps.world?.moveIntent(x, z, seq);
   }
 
-  /** `S`: stop where the character stands. */
+  /**
+   * M4.5: minimap click → the same `move_to` as a ground click, capped like ground clicks
+   * (`MAX_MOVES_PER_SECOND`, below the server's limit); extra clicks inside the interval drop.
+   */
+  private moveFromMap(x: number, z: number): void {
+    const now = performance.now();
+    if (now - this.lastMapMoveMs < 1000 / MAX_MOVES_PER_SECOND) return;
+    this.lastMapMoveMs = now;
+    this.moveTo(x, z);
+  }
+
+  /** `X` (M4.6, was `S`): stop where the character stands. */
   stopMoving(): void {
     const active = this.aliveWorld();
     if (!active) return;
+    this.takeOverFromKeys(active);
     const seq = nextMoveSeq(this.moveSeq);
     if (!active.connection.send('stop', { seq })) return;
     this.moveSeq = seq;
@@ -403,6 +642,13 @@ export class App {
         back: () => {
           if (this.authPendingNav !== this.nav) this.showTitle();
         },
+        ...(this.meta?.passwordReset.enabled === true
+          ? {
+              forgotPassword: (email: string) => {
+                if (this.authPendingNav !== this.nav) this.showForgotPassword(email);
+              },
+            }
+          : {}),
         login: (email, password) =>
           submit(
             () => this.session.login({ email, password }),
@@ -414,6 +660,79 @@ export class App {
             // The first link was sent with the registration: start the resend countdown.
             () => this.showAccount(this.meta?.emailVerification.resendCooldownS ?? 0),
           ),
+      }),
+    );
+  }
+
+  /** P1: "Zapomenuté heslo" – asks for a reset link (always 204, no hint whether the account exists). */
+  private showForgotPassword(email = ''): void {
+    this.navigate('forgot_password');
+    const meta = this.meta;
+    if (!meta) {
+      void this.boot();
+      return;
+    }
+    this.deps.hud.show(
+      createForgotPasswordScreen({
+        t: this.deps.t,
+        initialEmail: email,
+        linkTtlS: meta.passwordReset.linkTtlS,
+        resendCooldownS: meta.passwordReset.resendCooldownS,
+        request: (address) => this.deps.api.requestPasswordReset(address),
+        back: () => this.showAuth(),
+      }),
+    );
+  }
+
+  /**
+   * P1: the page was opened from the reset e-mail. A missing or malformed token is answered
+   * without a request; otherwise the new-password form POSTs the token with the password (never
+   * on mere opening, so link scanners change nothing).
+   */
+  private showResetPassword(token: string | null): void {
+    const nav = this.navigate('reset_password');
+    const problem = resetLinkProblem(token);
+    if (problem || token === null) {
+      this.showResetDeadLink(problem ?? { i18nKey: 'ui.reset.missing_token' });
+      return;
+    }
+    this.deps.hud.show(
+      createResetPasswordScreen({
+        t: this.deps.t,
+        confirm: async (password) => {
+          await this.deps.api.confirmPasswordReset(token, password);
+          if (nav !== this.nav) return;
+          // The server revoked every refresh session of the account; if this tab was logged in
+          // (as that account or another one), start from a clean login.
+          if (this.session.isAuthenticated) {
+            await this.session.logout();
+            if (nav !== this.nav) return;
+          }
+          this.sessionLost = null;
+          this.deps.hud.show(
+            createMessageScreen({
+              t: this.deps.t,
+              message: { i18nKey: 'ui.reset.success' },
+              action: { labelKey: 'ui.reset.login', run: () => this.showAuth() },
+            }),
+          );
+        },
+        deadLink: (message) => {
+          if (nav === this.nav) this.showResetDeadLink(message);
+        },
+        back: () => this.showAuth(),
+      }),
+    );
+  }
+
+  /** The reset link cannot be used: why, and "Poslat nový odkaz" (→ the forgot screen). */
+  private showResetDeadLink(message: FormError): void {
+    this.deps.hud.show(
+      createMessageScreen({
+        t: this.deps.t,
+        message,
+        error: true,
+        action: { labelKey: 'ui.reset.request_new', run: () => this.showForgotPassword() },
       }),
     );
   }
@@ -609,7 +928,7 @@ export class App {
   }
 
   private enterWorld(character: CharacterSummary): void {
-    const nav = this.navigate('world');
+    const navToken = this.navigate('world');
     const { t, world, hud } = this.deps;
     const worldHud = createWorldHud({
       t,
@@ -620,10 +939,58 @@ export class App {
     });
     hud.show(worldHud);
     world?.clearPlayers();
+    const settings = this.settings.get();
+    worldHud.setHint(this.controlsHint(settings.controls.bindings));
+    worldHud.setPingVisible(settings.interface.showPing);
+    // M4.6: steering starts from scratch in every world visit; dev latency badge; the guide.
+    this.steer.reset();
+    const lagMs = this.deps.simulatedLagMs ?? 0;
+    worldHud.setLagBadge(lagMs > 0 ? lagMs : null);
+    const tutorial = this.createTutorial(worldHud);
 
     let unwatch: (() => void) | null = null;
     const visible = new Set<number>();
     const own = () => (this.active?.connection === connection ? this.active : null);
+    // M4.5: the orientation HUD reads the world through this source (≤ 10 Hz).
+    const source: NavSource = {
+      selfPose: () => world?.selfPose() ?? null,
+      selfLevel: () => {
+        const active = own();
+        if (!active) return 1;
+        const self = active.selfId === null ? undefined : active.players.get(active.selfId);
+        return active.level ?? self?.level ?? 1;
+      },
+      cameraBearing: () => (world ? wrapAngle(-world.rig.currentYaw) : 0),
+      entities: () => navEntities(own()),
+      targetId: () => own()?.targetId ?? null,
+    };
+    const navHud = createNavHud({
+      t,
+      overlays: hud.overlays,
+      settings: this.settings,
+      guide: this.deps.worldGuide ?? null,
+      source,
+      moveTo: (x, z) => this.moveFromMap(x, z),
+      storage: this.deps.navStorage ?? null,
+      characterId: character.id,
+    });
+    worldHud.mountNav(navHud.element);
+    navHud.setActive(this.pageVisible);
+    // M4.7: chat (messages through `onRoom`, intents through `connection.send`).
+    const chat = createChatUi({
+      t,
+      overlays: hud.overlays,
+      settings: this.chatSettings,
+      filter: bakedChatFilter(),
+      contextMuteMinutes: bakedContextMuteMinutes(),
+      ownName: character.name,
+      send: (type, payload) => connection.send(type, payload),
+      bubbles: world,
+      toast: (key, params) => worldHud.showNotice(key, params),
+      canOpen: () => this.inWorld && own() !== null,
+      bindings: () => this.settings.get().controls.bindings,
+    });
+    worldHud.mountChat(chat.element);
     const updateNearby = () => {
       if (this.active?.connection === connection) {
         worldHud.setNearbyCount(nearbyCount(visible, this.active.selfId));
@@ -643,21 +1010,48 @@ export class App {
         }
       },
       onWelcome: (message) => {
+        const active = own();
+        if (active) {
+          active.zoneId = message.zone.id;
+          active.playerSpeedMps = message.playerSpeedMps;
+          active.runFactor = message.runFactor;
+        }
         world?.placeZone(message.zone);
         world?.setPlayerSpeed(message.playerSpeedMps);
+        // M4.6: one predicted steering step per server tick, against the zone's collision grid.
+        world?.setTickRate(message.tickRateHz);
+        this.loadCollision(navToken, message.zone, world);
         worldHud.setZone(message.zone.nameKey);
         this.audio.setZone(message.zone, null);
-        this.showZoneScene(nav, message.zone, world);
+        navHud.setZone(message.zone, null);
+        this.showZoneScene(navToken, message.zone, world, navHud);
       },
       onSelf: (entityId) => {
         const active = own();
-        if (active) active.selfId = entityId;
+        if (active) {
+          active.selfId = entityId;
+          // M4.6: spawn, takeover or reconnect: the server knows no steering intent of ours.
+          active.steerSeq = null;
+          active.lastPose = null;
+        }
+        this.steer.reset();
         world?.setSelf(entityId);
         updateNearby();
         const self = active?.players.get(entityId);
         if (active && self) this.selfChanged(active, self);
+        if (active) this.viewerLevelChanged(active);
+        // M4.5: the server does not keep the run intent across spawn/takeover/reconnect.
+        this.syncRun(true);
       },
       onPath: (message) => {
+        // M4.5: a re-timed path (walk/run switch, ADR 0016) is the same route at another speed
+        // under the seq of the path being walked, which may be older than the newest click
+        // (e.g. `move_to {run}` re-timed the old path and was then rejected): the figure motion
+        // decides whether it applies; the move marker stays where it is.
+        if (message.retimed === true) {
+          world?.retimePath(message.points, message.speed, message.seq);
+          return;
+        }
         // Answers to superseded clicks are dropped; the newest intent decides.
         if (message.seq !== this.moveSeq) return;
         const partial = message.partial === true;
@@ -669,6 +1063,12 @@ export class App {
         if (message.seq !== this.moveSeq) return;
         world?.rejectMove(message.seq);
         worldHud.showMoveRejected(message.i18nKey);
+        // M4.6: a refused steering intent (dead, invalid): the keys count again once changed.
+        if (message.seq === own()?.steerSeq) this.steer.suppressUntilKeysChange();
+      },
+      onSteerAck: (message) => {
+        const active = own();
+        if (active) this.steerAcked(active, message);
       },
       onCombatEvents: (message) => {
         const active = own();
@@ -681,6 +1081,7 @@ export class App {
         if (!own()) return;
         worldHud.combat.setAutoAttacking(message.target !== null);
         this.audio.setAutoAttacking(message.target !== null);
+        if (message.target !== null) own()?.tutorial?.autoAttackStarted();
       },
       onCombatRejected: (message) => {
         if (own()) worldHud.showNotice(message.i18nKey);
@@ -690,9 +1091,18 @@ export class App {
         if (active) this.died(active, message);
       },
       onProgress: (message) => {
-        if (!own()) return;
+        const active = own();
+        if (!active) return;
         worldHud.progress.setProgress(message);
         worldHud.combat.setLevel(message.level);
+        if (active.level !== message.level) {
+          active.level = message.level;
+          this.viewerLevelChanged(active);
+        }
+      },
+      onRunState: (message) => {
+        const active = own();
+        if (active) this.runStateChanged(active, message);
       },
       onStats: (message) => {
         if (own()) worldHud.progress.setStats(message);
@@ -706,6 +1116,7 @@ export class App {
         if (active) this.leveledUp(active, message);
       },
       onRoom: (room) => {
+        chat.setRoom(room);
         unwatch?.();
         unwatch = null;
         world?.clearPlayers();
@@ -716,7 +1127,19 @@ export class App {
           active.players.clear();
           active.mobs.clear();
           this.setTarget(active, null);
+          active.ping.reset();
+          // M4.6: a new room knows nothing of our steering (or of the run lockout).
+          active.steerSeq = null;
+          active.runState = null;
+          active.lastPose = null;
         }
+        this.steer.reset();
+        world?.setCameraFollow(null);
+        // M4.5: a new room knows nothing of the run intent; the pill waits for `run_state`.
+        this.runIntent.reset();
+        this.clearRunTimer();
+        worldHud.setRunState(null);
+        worldHud.setPing(null, null);
         // A new room (rejoin, takeover, reconnect after a restart) re-sends `auto_attack` only when
         // an attack is running, so start from "not attacking".
         worldHud.combat.setAutoAttacking(false);
@@ -755,6 +1178,7 @@ export class App {
         });
       },
       onEnd: (end) => this.onWorldEnded(end),
+      ...(lagMs > 0 ? { simulatedLagMs: lagMs } : {}),
     });
     this.active = {
       character,
@@ -770,8 +1194,293 @@ export class App {
       dead: false,
       killedBy: null,
       levelUpNoticeAt: null,
+      nav: navHud,
+      level: null,
+      ping: new PingMeter(),
+      pingTimer: null,
+      zoneId: null,
+      tutorial,
+      runState: null,
+      playerSpeedMps: 0,
+      runFactor: 1,
+      steerSeq: null,
+      steerRun: false,
+      lastPose: null,
+      chat,
     };
+    this.startPing(this.active);
+    tutorial?.start(character.id, character.level);
+    this.showStopMovedNotice(worldHud);
     connection.start();
+  }
+
+  // --- M4.6: steering, guide ------------------------------------------------------------------
+
+  /** main.ts hands over the world input (movement keys, camera rotation) once it is bound. */
+  setSteerInput(input: SteerInput | null): void {
+    this.steerInput = input;
+  }
+
+  /**
+   * The held movement keys changed (`moveKeysChanged`): poll at once instead of waiting for the
+   * next frame (no frame of latency on a press or release).
+   */
+  moveKeysChanged(): void {
+    this.pollSteer();
+  }
+
+  /** Every rendered frame, before the own figure moves (`WorldView.setFrameHook`). */
+  private worldFrame(): void {
+    this.pollSteer();
+    this.trackGuideDistance();
+  }
+
+  private pollSteer(): void {
+    const active = this.active;
+    const world = this.deps.world;
+    const input = this.steerInput;
+    if (!active || !world || !input) return;
+    const send = this.steer.update({
+      nowMs: performance.now(),
+      axes: input.moveAxes(),
+      cameraYaw: world.rig.currentYaw,
+      userRotating: input.cameraRotating(),
+      run: this.effectiveRun(),
+      enabled: this.inWorld && !active.dead && active.selfId !== null,
+    });
+    const heading = this.steer.heading;
+    world.setCameraFollow(heading === null ? null : { heading, forward: this.steer.forward });
+    if (send) this.sendSteer(active, send);
+  }
+
+  /** Sends a steering message: a heartbeat repeats the current `seq`, a change takes a new one. */
+  private sendSteer(active: ActiveWorld, send: SteerSend): void {
+    if (send.heartbeat) {
+      if (active.steerSeq !== null) {
+        active.connection.send('steer', {
+          angle: send.angle,
+          seq: active.steerSeq,
+          run: send.run,
+        });
+      }
+      return;
+    }
+    const seq = nextMoveSeq(this.moveSeq);
+    if (!active.connection.send('steer', { angle: send.angle, seq, run: send.run })) return;
+    // Shared counter with move_to/stop/attack: answers to older clicks are dropped from now on.
+    this.moveSeq = seq;
+    active.steerSeq = seq;
+    active.steerRun = send.run;
+    this.runIntent.markSent(send.run);
+    this.deps.world?.steerIntent(seq, send.angle, this.steerSpeedMps(active, send.run));
+  }
+
+  /**
+   * A click, minimap click, attack or stop takes over from the keys: release a running steering
+   * first (same tick on the server, so the new intent never races a live one), then ignore the
+   * keys until the held set changes.
+   */
+  private takeOverFromKeys(active: ActiveWorld): void {
+    if (this.steer.steering) {
+      const seq = nextMoveSeq(this.moveSeq);
+      const run = this.effectiveRun();
+      if (active.connection.send('steer', { angle: null, seq, run })) {
+        this.moveSeq = seq;
+        active.steerSeq = seq;
+        active.steerRun = run;
+        this.runIntent.markSent(run);
+        this.deps.world?.steerIntent(seq, null, this.steerSpeedMps(active, run));
+      }
+    }
+    this.steer.suppressUntilKeysChange();
+  }
+
+  /** Exact server speed of a steering intent (ADR 0016: run factor unless locked by combat). */
+  private steerSpeedMps(active: ActiveWorld, run: boolean): number {
+    const running = run && active.runState?.locked !== true;
+    return running ? active.playerSpeedMps * active.runFactor : active.playerSpeedMps;
+  }
+
+  /** `steer_ack`: reconcile; react when the server ended the current intent. */
+  private steerAcked(active: ActiveWorld, message: SteerAckMessage): void {
+    this.deps.world?.steerAck(message);
+    if (message.seq !== active.steerSeq || message.active || !this.steer.steering) return;
+    switch (message.ended) {
+      case 'expired':
+        // Heartbeats did not arrive in time (hidden tab, lag spike): keys still held → new intent.
+        if (!active.dead) this.steer.restart();
+        break;
+      case 'superseded':
+      case 'immobile':
+        // The server took over (planned path, death): no heartbeats for a dead intent.
+        this.steer.suppressUntilKeysChange();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Loads the zone's collision grid (own chunk); without it steering is sent but not predicted. */
+  private loadCollision(nav: number, zone: ZoneInfo, world: WorldView | null): void {
+    if (!world) return;
+    loadZoneCollision(zone).then(
+      (grid) => {
+        if (nav === this.nav) world.setCollisionGrid(grid);
+      },
+      () => {
+        if (nav === this.nav) world.setCollisionGrid(null);
+      },
+    );
+  }
+
+  /** The guide panel of this world visit (null when the build has none or it failed). */
+  private createTutorial(hud: WorldHud): TutorialHud | null {
+    let tutorial: TutorialHud;
+    try {
+      tutorial = createTutorialHud({
+        tutorial: bakedTutorial(),
+        t: this.deps.t,
+        storage: this.deps.tutorialStorage ?? null,
+        bindings: () => this.settings.get().controls.bindings,
+        onDismissed: () => hud.showNotice('ui.tutorial.dismissed_notice'),
+      });
+    } catch {
+      // The guide is a convenience: the game works without it.
+      return null;
+    }
+    hud.mountTutorial(tutorial.element);
+    return tutorial;
+  }
+
+  /** Settings button "Spustit průvodce znovu". */
+  private restartTutorial(): void {
+    const tutorial = this.screen === 'world' ? this.active?.tutorial : null;
+    try {
+      if (tutorial) tutorial.restart();
+      else restartTutorial(this.deps.tutorialStorage ?? null, null);
+    } catch {
+      // A broken guide must not break the settings panel.
+    }
+  }
+
+  /** Feeds the guide with the distance the drawn own figure walked this frame. */
+  private trackGuideDistance(): void {
+    const active = this.active;
+    const pose = active?.tutorial ? (this.deps.world?.selfPose() ?? null) : null;
+    if (!active || !pose) {
+      if (active) active.lastPose = null;
+      return;
+    }
+    const last = active.lastPose;
+    active.lastPose = { x: pose.x, z: pose.z };
+    if (!last) return;
+    const distance = Math.hypot(pose.x - last.x, pose.z - last.z);
+    if (distance <= 0 || distance > TUTORIAL_MAX_FRAME_MOVE_M) return;
+    const running = active.runState?.run === true && !active.runState.locked;
+    active.tutorial?.moved(distance, running);
+  }
+
+  /** Settings v2 → v3 moved `stop` from S to X: say so once, in the first world visit. */
+  private showStopMovedNotice(hud: WorldHud): void {
+    if (this.stopMovedShown || !this.settings.migration.stopMoved) return;
+    this.stopMovedShown = true;
+    const { t } = this.deps;
+    hud.showNotice('ui.steer.stop_moved', {
+      key: primaryKeyText(this.settings.get().controls.bindings, 'stop', t),
+    });
+  }
+
+  /** M4.5: the effective run state (ADR 0016). */
+  private effectiveRun(): boolean {
+    return effectiveRun(this.settings.get().controls.alwaysRun, this.runHold);
+  }
+
+  /**
+   * M4.5: tells the server the effective run state when it changed (coalesced, ≤ 3/s), or again
+   * with `force` (after `self`).
+   */
+  private syncRun(force = false): void {
+    const active = this.active;
+    if (!active?.connection.connected || this.screen !== 'world') return;
+    // M4.6: while steering, the next `steer` intent carries the run flag (same tick on the server
+    // as the intent's first step, so the prediction's speed switch lines up with the server's).
+    if (this.steer.steering && !force) {
+      this.pollSteer();
+      return;
+    }
+    this.sendRun(this.runIntent.update(this.effectiveRun(), performance.now(), force));
+    this.scheduleRun();
+  }
+
+  private sendRun(run: boolean | null): void {
+    if (run === null) return;
+    if (this.active?.connection.send('set_run', { run })) this.runIntent.markSent(run);
+  }
+
+  private scheduleRun(): void {
+    if (this.runTimer) return;
+    const wait = this.runIntent.nextDueInMs(performance.now());
+    if (wait === null) return;
+    this.runTimer = setTimeout(() => {
+      this.runTimer = null;
+      this.sendRun(this.runIntent.due(performance.now()));
+      this.scheduleRun();
+    }, wait);
+  }
+
+  private clearRunTimer(): void {
+    if (this.runTimer) clearTimeout(this.runTimer);
+    this.runTimer = null;
+  }
+
+  private runStateChanged(active: ActiveWorld, message: RunStateMessage): void {
+    active.hud.setRunState(message);
+    const before = active.runState;
+    active.runState = message;
+    // M4.6: the combat lockout changes the speed of the running steering intent.
+    if (this.steer.steering && before?.locked !== message.locked) {
+      this.deps.world?.steerSpeed(this.steerSpeedMps(active, active.steerRun));
+    }
+  }
+
+  /** M4.5: the controls hint with the player's current keys (M4.6: with the movement keys). */
+  private controlsHint(bindings: KeyBindings): string {
+    const { t } = this.deps;
+    return t('ui.steer.hint', {
+      forward: primaryKeyText(bindings, 'move_forward', t),
+      left: primaryKeyText(bindings, 'move_left', t),
+      back: primaryKeyText(bindings, 'move_back', t),
+      right: primaryKeyText(bindings, 'move_right', t),
+      map: primaryKeyText(bindings, 'map', t),
+      character: primaryKeyText(bindings, 'character', t),
+      run: primaryKeyText(bindings, 'run_hold', t),
+    });
+  }
+
+  /** M4.5: ping every PING_INTERVAL_MS while joined (only while the indicator is shown). */
+  private startPing(active: ActiveWorld): void {
+    active.pingTimer = setInterval(() => {
+      if (this.active !== active || !this.settings.get().interface.showPing) return;
+      active.connection.ping((ms) => {
+        if (this.active !== active) return;
+        active.ping.add(ms);
+        active.hud.setPing(active.ping.median, active.ping.band);
+      });
+    }, PING_INTERVAL_MS);
+  }
+
+  /** M4.5: own level changed (progress, self): nameplate colours and the target frame. */
+  private viewerLevelChanged(active: ActiveWorld): void {
+    this.deps.world?.setViewerLevel(
+      this.viewerLevel(active),
+      this.deps.worldGuide?.conBands ?? null,
+    );
+    this.refreshTargetFrame(active);
+  }
+
+  private viewerLevel(active: ActiveWorld): number {
+    const self = active.selfId === null ? undefined : active.players.get(active.selfId);
+    return active.level ?? self?.level ?? 1;
   }
 
   private setTarget(active: ActiveWorld, id: number | null): void {
@@ -786,12 +1495,24 @@ export class App {
     const player = id === null || mob ? undefined : active.players.get(id);
     const frame = active.hud.combat;
     if (mob) {
+      const { t } = this.deps;
       frame.setTarget({
-        name: this.deps.t(mob.nameKey),
+        name: t(mob.nameKey),
         level: mob.level,
         hpPct: mob.hpPct,
         dead: mob.dead,
         kind: 'mob',
+        con: mobConBand(this.viewerLevel(active), mob.level, this.deps.worldGuide?.conBands),
+        aggressive: mob.aggressive,
+        targetOf: resolveTargetOf(
+          mob.targetId,
+          {
+            selfId: active.selfId,
+            playerName: (other) => active.players.get(other)?.name,
+            mobNameKey: (other) => active.mobs.get(other)?.nameKey,
+          },
+          t,
+        ),
       });
     } else if (player) {
       frame.setTarget({
@@ -800,6 +1521,9 @@ export class App {
         hpPct: player.hpPct,
         dead: player.dead,
         kind: 'player',
+        con: null,
+        aggressive: false,
+        targetOf: null,
       });
     } else {
       frame.setTarget(null);
@@ -822,7 +1546,11 @@ export class App {
     }
     if (player) active.players.set(id, player);
     if (mob) active.mobs.set(id, mob);
-    if (id === active.targetId) this.refreshTargetFrame(active);
+    // M4.5: also when the entity named as the target of the target appears or changes.
+    const targetMob = active.targetId === null ? undefined : active.mobs.get(active.targetId);
+    if (id === active.targetId || (targetMob && targetMob.targetId === id)) {
+      this.refreshTargetFrame(active);
+    }
     if (player && id === active.selfId) this.selfChanged(active, player);
   }
 
@@ -837,6 +1565,7 @@ export class App {
   /** The own character's state changed: show or hide the death overlay. */
   private selfChanged(active: ActiveWorld, self: PlayerSnapshot): void {
     this.audio.setSelfPosition(self.x, self.z);
+    active.chat.ownDeadChanged(self.dead);
     if (self.dead && !active.dead) {
       active.dead = true;
       active.hud.combat.showDeath(active.killedBy);
@@ -923,12 +1652,18 @@ export class App {
    * placeholder. A failed load keeps the placeholder too (the game itself does not depend on it).
    * The audio gets the scene too (town bounds from the walls, M4.4).
    */
-  private showZoneScene(nav: number, zone: ZoneInfo, world: WorldView | null): void {
+  private showZoneScene(
+    nav: number,
+    zone: ZoneInfo,
+    world: WorldView | null,
+    navHud: NavHud | null = null,
+  ): void {
     loadZoneScene(zone.id).then(
       (scene) => {
         if (nav !== this.nav) return;
         world?.setZoneScene(scene);
         this.audio.setZone(zone, scene);
+        navHud?.setZone(zone, scene);
       },
       () => {
         if (nav === this.nav) world?.setZoneScene(null);
@@ -962,6 +1697,15 @@ export class App {
       case 'email_not_verified':
         this.emailNotVerified();
         return;
+      case 'banned':
+        // M4.7: the ban revoked every session; the login form says why (login is refused too).
+        if (this.session.isAuthenticated) void this.logoutTo({ i18nKey: end.errorKey });
+        else this.showAuth({ i18nKey: end.errorKey });
+        return;
+      case 'kicked':
+        // M4.7: a GM kick; the player may enter again from the character list.
+        void this.showCharacters({ i18nKey: end.errorKey });
+        return;
     }
   }
 
@@ -989,8 +1733,16 @@ export class App {
     if (this.screen === 'world') this.sessionLost = notice;
     // The title screen switches to its signed-out menu (Hrát) and shows why.
     else if (this.screen === 'title') this.showTitle(notice);
-    // The verify-link result stays visible; its action goes to the login once the session is gone.
-    else if (this.screen !== 'boot' && this.screen !== 'verify_link') this.showAuth(notice);
+    // The verify-link result and the password reset screens stay visible (P1: the reset form or its
+    // result must not be replaced); their actions go to the login once the session is gone.
+    else if (
+      this.screen !== 'boot' &&
+      this.screen !== 'verify_link' &&
+      this.screen !== 'forgot_password' &&
+      this.screen !== 'reset_password'
+    ) {
+      this.showAuth(notice);
+    }
   }
 
   private showMessage(message: FormError, error = message !== LOADING): void {
@@ -1033,6 +1785,22 @@ export class App {
     if (!active) return;
     this.active = null;
     active.unwatch();
+    // M4.5: orientation HUD (saves the fog), ping and run timers.
+    active.nav.destroy();
+    // M4.6: the guide (progress is stored already), steering and camera follow.
+    try {
+      active.tutorial?.stop();
+      active.tutorial?.dispose();
+    } catch {
+      // A broken guide must not block leaving the world.
+    }
+    this.steer.reset();
+    this.deps.world?.setCameraFollow(null);
+    this.deps.world?.setCollisionGrid(null);
+    active.chat.destroy();
+    if (active.pingTimer) clearInterval(active.pingTimer);
+    this.clearRunTimer();
+    this.runIntent.reset();
     this.deps.world?.clearPlayers();
     this.leaveGate.track(active.connection.stop());
   }
@@ -1046,4 +1814,32 @@ function isEmailNotVerified(error: unknown): boolean {
 function isTransient(error: unknown): boolean {
   if (!isApiError(error)) return true;
   return error.status === 0 || error.status === 429 || error.status >= 500;
+}
+
+/** M4.5: the other visible players and the mobs as minimap/map dots (AOI only). */
+function* navEntities(active: ActiveWorld | null): Iterable<NavEntity> {
+  if (!active) return;
+  for (const player of active.players.values()) {
+    if (player.id === active.selfId) continue;
+    yield {
+      id: player.id,
+      kind: 'player',
+      x: player.x,
+      z: player.z,
+      dead: player.dead,
+      level: player.level,
+      aggressive: false,
+    };
+  }
+  for (const mob of active.mobs.values()) {
+    yield {
+      id: mob.id,
+      kind: 'mob',
+      x: mob.x,
+      z: mob.z,
+      dead: mob.dead,
+      level: mob.level,
+      aggressive: mob.aggressive,
+    };
+  }
 }

@@ -250,6 +250,8 @@ export function mobsOf(room: JoinedRoom): MobStateView[] {
       moving: m.moving,
       hpPct: m.hpPct,
       dead: m.dead,
+      aggressive: m.aggressive,
+      targetId: m.targetId,
     });
   });
   return mobs.sort((a, b) => a.id - b.id);

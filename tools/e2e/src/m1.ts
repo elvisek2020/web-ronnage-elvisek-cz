@@ -22,6 +22,7 @@ import {
 import { E2eError, check, sleep, waitFor } from './assert';
 import { E2E_PLAYERS, TIMEOUTS, e2ePassword, type E2ePlayer } from './config';
 import { E2eHttp, expectError, expectOk, expectStatus } from './http';
+import { pathLength } from './movement';
 import { expectJoinRejected, joinOptions, joinZone, type ZoneClient } from './zone';
 
 export interface E2eOptions {
@@ -121,6 +122,7 @@ export async function runM1(options: E2eOptions): Promise<void> {
     );
     const readyB = await zoneB.ready();
     check(readyA.self !== readyB.self, `A and B got the same entity id ${readyA.self}`);
+    await regroup(zoneA, readyA.self, zoneB, readyB.self, log);
 
     for (const viewer of [zoneA, zoneB]) {
       await waitFor(
@@ -231,6 +233,64 @@ async function prepareActor(
   const session = await loginOrRegister(http, player, password, log);
   const character = await ensureCharacter(http, session, player, log);
   return { player, session, character };
+}
+
+/** A walks next to B when they stand farther apart than this (well inside one AOI cell). */
+const REGROUP_DISTANCE_M = 12;
+
+/**
+ * The test characters are ordinary saved characters: a manual browser session with e2e-a (the
+ * documented test account) can leave A anywhere in the zone, outside B's AOI. Then A walks
+ * (repeated clicks, partial paths allowed) to a point next to B before the visibility checks.
+ */
+async function regroup(
+  zoneA: ZoneClient,
+  selfA: number,
+  zoneB: ZoneClient,
+  selfB: number,
+  log: (line: string) => void,
+): Promise<void> {
+  const own = async (zone: ZoneClient, self: number): Promise<PlayerStateView> =>
+    waitFor(
+      `${zone.label} sees itself`,
+      TIMEOUTS.visibility,
+      () => zone.player(self),
+      () => zone.describe(),
+    );
+  const b = await own(zoneB, selfB);
+  const goal = { x: b.x + 2, z: b.z };
+  const far = (p: PlayerStateView): boolean =>
+    Math.hypot(p.x - goal.x, p.z - goal.z) > REGROUP_DISTANCE_M;
+  if (!far(await own(zoneA, selfA))) return;
+  log(`  A stands far from B (stale position from a manual session): walking to B`);
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const seq = zoneA.moveTo(goal.x, goal.z);
+    const answer = await waitFor(
+      `A: answer to move_to #${seq}`,
+      TIMEOUTS.visibility,
+      () =>
+        zoneA.paths.find((p) => p.seq === seq && p.retimed !== true) ??
+        zoneA.moveRejections.find((r) => r.seq === seq),
+      () => zoneA.describe(),
+    );
+    check(
+      'points' in answer,
+      `A: regroup move_to rejected (${'reason' in answer ? answer.reason : '?'})`,
+    );
+    const seconds = Math.ceil(pathLength(answer.points) / Math.max(answer.speed, 1)) + 3;
+    await waitFor(
+      'A stops walking',
+      seconds * 1000,
+      () => {
+        const a = zoneA.player(selfA);
+        return a && !a.moving && (zoneA.paths.at(-1)?.seq ?? seq) === seq ? a : undefined;
+      },
+      () => zoneA.describe(),
+    );
+    const a = zoneA.player(selfA);
+    if (a && !far(a)) return;
+  }
+  throw new E2eError(`A could not reach B for the visibility checks: ${zoneA.describe()}`);
 }
 
 function track(open: ZoneClient[], zone: ZoneClient): ZoneClient {

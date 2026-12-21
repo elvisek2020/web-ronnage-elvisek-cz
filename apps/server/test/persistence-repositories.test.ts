@@ -101,6 +101,7 @@ function repositoryContract(label: string, setup: () => Repositories) {
           accountId: account.id,
           familyId,
           expiresAt: new Date(now.getTime() + hour),
+          credentialsEpoch: 0,
         });
         expect(await repos.sessions.findByHash(tokenHash)).toMatchObject({
           tokenHash,
@@ -148,7 +149,13 @@ function repositoryContract(label: string, setup: () => Repositories) {
         const tokenHash = `hash-${randomUUID()}`;
         const familyId = randomUUID();
         const expiresAt = new Date(Date.now() + hour);
-        await repos.sessions.insert({ tokenHash, accountId: account.id, familyId, expiresAt });
+        await repos.sessions.insert({
+          tokenHash,
+          accountId: account.id,
+          familyId,
+          expiresAt,
+          credentialsEpoch: 0,
+        });
         const successors = Array.from({ length: 5 }, () => `hash-${randomUUID()}`);
         const results = await Promise.all(
           successors.map((hash) =>
@@ -174,18 +181,21 @@ function repositoryContract(label: string, setup: () => Repositories) {
           accountId: account.id,
           familyId: randomUUID(),
           expiresAt: new Date(now.getTime() - 1000),
+          credentialsEpoch: 0,
         });
         await repos.sessions.insert({
           tokenHash: rows.live,
           accountId: account.id,
           familyId: randomUUID(),
           expiresAt: new Date(now.getTime() + hour),
+          credentialsEpoch: 0,
         });
         await repos.sessions.insert({
           tokenHash: rows.otherExpired,
           accountId: other.id,
           familyId: randomUUID(),
           expiresAt: new Date(now.getTime() - 1000),
+          credentialsEpoch: 0,
         });
         await repos.sessions.deleteExpired(account.id, now);
         expect(await repos.sessions.findByHash(rows.expired)).toBeNull();

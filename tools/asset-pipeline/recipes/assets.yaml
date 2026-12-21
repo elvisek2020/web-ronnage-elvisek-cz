@@ -121,7 +121,7 @@ assets:
     pack: quaternius_outfits_fantasy
     group: lobby
     max_bytes: 700000
-    notes: 'hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP'
+    notes: 'hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)'
     process: &outfit
       type: part
       source: 'Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.gltf'
@@ -131,13 +131,15 @@ assets:
       texture: { px: 512, quality: 80 }
       simplify: 0.4
       simplify_error: 0.005
+      # Cloth = the green fabric (leather, metal and buttons keep their colours).
+      tint_mask: { cloth: [{ hue: [60, 170], sat: [0.18, 1], val: [0.06, 1] }] }
   asset.outfit_ranger_slender:
     file: game/characters/outfit_ranger_slender.glb
     kind: model
     pack: quaternius_outfits_fantasy
     group: lobby
     max_bytes: 700000
-    notes: 'hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP'
+    notes: 'hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)'
     process:
       <<: *outfit
       source: 'Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Ranger.gltf'
@@ -147,12 +149,18 @@ assets:
     pack: quaternius_outfits_fantasy
     group: lobby
     max_bytes: 700000
-    notes: 'forearms and hands from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP'
+    notes: 'forearms and hands from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)'
     process:
       <<: *outfit
       source: 'Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Peasant.gltf'
       roles: []
       exclude: []
+      # Cloth = the cream linen shirt and the dark brown fabric of vest, dress and trousers above the
+      # boots (lifted so a tint shows); lighter leather, boots and metal stay as painted.
+      tint_mask:
+        cloth:
+          - { hue: [15, 75], sat: [0, 0.32], val: [0.5, 1], lift_mean: 205 }
+          - { hue: [330, 60], sat: [0, 0.85], val: [0.03, 0.27], lift_mean: 105, y: [0.5, 2] }
       body_skin:
         pack: quaternius_base_characters
         source: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf'
@@ -201,12 +209,18 @@ assets:
     pack: quaternius_outfits_fantasy
     group: lobby
     max_bytes: 700000
-    notes: 'upper chest from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP'
+    notes: 'upper chest from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)'
     process:
       <<: *outfit
       source: 'Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf'
       roles: []
       exclude: []
+      # Cloth = the cream linen shirt and the dark brown fabric of vest, dress and trousers above the
+      # boots (lifted so a tint shows); lighter leather, boots and metal stay as painted.
+      tint_mask:
+        cloth:
+          - { hue: [15, 75], sat: [0, 0.32], val: [0.5, 1], lift_mean: 205 }
+          - { hue: [330, 60], sat: [0, 0.85], val: [0.03, 0.27], lift_mean: 105, y: [0.5, 2] }
       body_skin:
         pack: quaternius_base_characters
         source: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf'
@@ -412,16 +426,6 @@ assets:
     process:
       <<: *terrain
       source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Dirt_01.png'
-  asset.tex_cobble:
-    file: game/terrain/cobble.webp
-    kind: texture
-    pack: voxelcorelab_watercolor_terrain
-    group: world
-    max_bytes: 200000
-    notes: '512 px WebP'
-    process:
-      <<: *terrain
-      source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Stone_01.png'
   asset.tex_pebbles:
     file: game/terrain/pebbles.webp
     kind: texture
@@ -453,8 +457,9 @@ assets:
       <<: *terrain
       source: 'VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Water_02.png'
 
-  # Terrain choice: the watercolour set is smooth washes; light grey stone reads as town paving,
-  # the light brown dirt as paths, the darkest dirt lies under the river.
+  # Terrain choice: the watercolour set is smooth washes; the light brown dirt reads as paths, the
+  # darkest dirt lies under the river. The town square uses the village flagstones (tex_paving, M4.3.1;
+  # the watercolour cobble, Kenney castle_wall and castle_gate were dropped then, ADR 0017).
 
   # --- Nature (group world) ---------------------------------------------------------------------
   asset.tree_oak_1:
@@ -471,6 +476,7 @@ assets:
       keep_colors: false
       simplify: 0.4
       simplify_error: 0.01
+      simplify_materials: [{ match: '^Bark', ratio: 0.3, error: 0.02 }]
   asset.tree_oak_2:
     file: game/nature/tree_oak_2.glb
     kind: model
@@ -527,11 +533,12 @@ assets:
     pack: quaternius_stylized_nature
     group: world
     max_bytes: 250000
-    notes: 'simplified, leaf texture 256 px WebP, alpha-tested'
+    notes: 'simplified, leaf texture 256 px WebP, alpha-tested; the red autumn leaf texture regraded to green (M4.3.1)'
     process:
       <<: *tree
       source: 'glTF/Bush_Common.gltf'
       simplify: 0.6
+      texture: { px: 256, quality: 78, saturation: 0, mean_color: '#4f7f2b' }
   asset.bush_2:
     file: game/nature/bush_2.glb
     kind: model
@@ -705,28 +712,6 @@ assets:
     process:
       <<: *props_model
       source: 'Exports/glTF/Crate_Wooden.gltf'
-  asset.castle_wall:
-    file: game/town/castle_wall.glb
-    kind: model
-    pack: kenney_castle_kit
-    group: world
-    max_bytes: 60000
-    notes: 'recoloured to the town palette by the client tint; colour map lossless WebP'
-    process: &kenney
-      type: static
-      source: 'Models/GLB format/wall.glb'
-      origin: { x: center, y: min, z: center }
-      texture: { px: 512, quality: 100, lossless: true }
-  asset.castle_gate:
-    file: game/town/castle_gate.glb
-    kind: model
-    pack: kenney_castle_kit
-    group: world
-    max_bytes: 80000
-    notes: 'recoloured to the town palette by the client tint; colour map lossless WebP'
-    process:
-      <<: *kenney
-      source: 'Models/GLB format/wall-narrow-gate.glb'
 
   # --- Structures (group world) -----------------------------------------------------------------
   asset.ruin_tower:
@@ -957,3 +942,468 @@ assets:
     group: lazy
     max_bytes: 10000
     process: { type: copy, source: 'OFL.txt' }
+
+  # --- M4.3.1 planned entries (placeholders until built, docs/milestones/M4.3.1.md §3.2) -------
+  asset.tex_paving:
+    file: game/terrain/paving.webp
+    kind: texture
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 220000
+    notes: 'town square flagstones, 1024 px tileable WebP (wrap-around resize, own colours)'
+    process:
+      type: texture
+      source: 'Medieval Village MegaKit[Standard]/Textures/T_UnevenBrick_BaseColor.png'
+      image: { px: 1024, quality: 82, tileable: true }
+  asset.tex_stone_wall:
+    file: game/town/stone_wall.webp
+    kind: texture
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 200000
+    notes: 'town wall masonry, 512 px tileable WebP, desaturated towards a warm grey (mean #b9b3a6)'
+    process:
+      type: texture
+      source: 'Medieval Village MegaKit[Standard]/Textures/T_Brick_BaseColor.png'
+      image: { px: 512, quality: 82, tileable: true, saturation: 0.55, mean_color: '#b9b3a6' }
+  asset.town_well:
+    file: game/town/well.glb
+    kind: model
+    pack: quaternius_medieval_village
+    group: world
+    max_bytes: 150000
+    notes: 'assembled from village pieces: four brick courses, two log posts with a crossbar, wooden gable roof; textures cropped into one atlas, origin at the base centre'
+    process:
+      type: assembly_gltf
+      footprint_m: 2.2
+      texture: { px: 512, quality: 78 }
+      simplify: 0.2
+      simplify_error: 0.03
+      rings:
+        - sources:
+            - 'Medieval Village MegaKit[Standard]/glTF/Prop_Brick1.gltf'
+            - 'Medieval Village MegaKit[Standard]/glTF/Prop_Brick2.gltf'
+            - 'Medieval Village MegaKit[Standard]/glTF/Prop_Brick3.gltf'
+            - 'Medieval Village MegaKit[Standard]/glTF/Prop_Brick4.gltf'
+            - 'Medieval Village MegaKit[Standard]/glTF/Prop_Brick2.gltf'
+          center: [0, 0.11, 0]
+          radius: 0.75
+          count: 14
+          courses: 4
+          course_height: 0.2
+      pieces:
+        - {
+            source: 'Medieval Village MegaKit[Standard]/glTF/Roof_Log.gltf',
+            position: [0.8, 1.05, -0.545],
+            rotation_deg: [90, 0, 0],
+            scale: [0.12, 0.12, 0.196],
+          }
+        - {
+            source: 'Medieval Village MegaKit[Standard]/glTF/Roof_Log.gltf',
+            position: [-0.8, 1.05, -0.545],
+            rotation_deg: [90, 0, 0],
+            scale: [0.12, 0.12, 0.196],
+          }
+        - {
+            source: 'Medieval Village MegaKit[Standard]/glTF/Roof_Log.gltf',
+            position: [0, 1.3, 0],
+            rotation_deg: [0, 90, 0],
+            scale: [0.1, 0.1, 0.165],
+          }
+        - {
+            source: 'Medieval Village MegaKit[Standard]/glTF/Roof_Wooden_2x1.gltf',
+            position: [0, 1.6, 0],
+            scale: 0.8,
+          }
+        - {
+            source: 'Medieval Village MegaKit[Standard]/glTF/Roof_Wooden_2x1.gltf',
+            position: [0, 1.6, 0],
+            rotation_deg: [0, 180, 0],
+            scale: 0.8,
+          }
+  asset.gate_portcullis:
+    file: game/town/portcullis.glb
+    kind: model
+    pack: kenney_castle_kit
+    group: world
+    max_bytes: 60000
+    notes: 'turned to face +Z (width along X), scaled to 1 m width, origin at the bottom centre; palette texture dropped, dark iron colour'
+    process:
+      type: static
+      source: 'Models/GLB format/metal-gate.glb'
+      rotate_deg: [0, 90, 0]
+      width_m: 1
+      origin: { x: center, y: min, z: center }
+      colors: { colormap: '#4a4642' }
+  asset.bucket:
+    file: game/town/bucket.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: detail
+    max_bytes: 80000
+    notes: 'trim textures baked into vertex colours (no texture), simplified, origin at the base centre'
+    process: &decor
+      type: static
+      source: 'Exports/glTF/Bucket_Wooden_1.gltf'
+      origin: { x: center, y: min, z: center }
+      bake_texture: true
+      simplify: 0.35
+      simplify_error: 0.01
+  asset.banner:
+    file: game/town/banner.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: detail
+    max_bytes: 120000
+    notes: 'pole and cloth, trim textures baked into vertex colours, cloth recoloured to the town blue, origin at the pole top (it hangs from a wall)'
+    process:
+      <<: *decor
+      source: 'Exports/glTF/Banner_1.gltf'
+      origin: { x: min, y: max, z: center }
+      colors: { MI_Banner: '#3d5f9e' }
+      vertex_shade: 0
+  asset.lantern_wall:
+    file: game/town/lantern_wall.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: detail
+    max_bytes: 80000
+    notes: 'wall bracket with lantern, metal trim baked into vertex colours, simplified, 0.7 m high, origin at the wall side (z min) bottom centre'
+    process:
+      <<: *decor
+      source: 'Exports/glTF/Lantern_Wall.gltf'
+      origin: { x: center, y: min, z: min }
+      height_m: 0.7
+      simplify: 0.15
+      simplify_error: 0.02
+  asset.barrel_apples:
+    file: game/town/barrel_apples.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: detail
+    max_bytes: 120000
+    notes: 'trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre'
+    process:
+      <<: *decor
+      source: 'Exports/glTF/Barrel_Apples.gltf'
+      vertex_shade: 1
+      simplify: 0.3
+      simplify_error: 0.01
+  asset.crate_produce:
+    file: game/town/crate_produce.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: detail
+    max_bytes: 120000
+    notes: 'trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre'
+    process:
+      <<: *decor
+      source: 'Exports/glTF/FarmCrate_Apple.gltf'
+      vertex_shade: 1
+      simplify: 0.2
+      simplify_error: 0.01
+  asset.cover_grass_short:
+    file: game/nature/cover_grass_short.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 60000
+    notes: 'ground cover: palette texture baked into vertex colours, ≤ 64 triangles, 0.35 m'
+    process: &cover
+      type: static
+      source: 'glTF/Grass_Common_Short.gltf'
+      origin: { x: center, y: min, z: center }
+      bake_texture: true
+      vertex_shade: 0.45
+      height_m: 0.35
+      max_triangles: 64
+      two_sided: true
+  asset.cover_grass_wispy:
+    file: game/nature/cover_grass_wispy.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 60000
+    notes: 'ground cover: palette texture baked into vertex colours, ≤ 64 triangles, 0.3 m'
+    process:
+      <<: *cover
+      source: 'glTF/Grass_Wispy_Short.gltf'
+      height_m: 0.3
+  asset.cover_flowers_a:
+    file: game/nature/cover_flowers_a.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 60000
+    notes: 'ground cover: leaf and flower textures cropped into one atlas (one material), alpha-tested, ≤ 96 triangles'
+    process:
+      <<: *cover
+      source: 'glTF/Flower_3_Group.gltf'
+      bake_texture: false
+      two_sided: false
+      keep_colors: false
+      atlas: true
+      alpha_cutoff: 0.5
+      texture: { px: 256, quality: 80 }
+      height_m: 0.4
+      max_triangles: 96
+  asset.cover_flowers_b:
+    file: game/nature/cover_flowers_b.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 60000
+    notes: 'ground cover: leaf and flower textures cropped into one atlas (one material), alpha-tested, ≤ 96 triangles'
+    process:
+      <<: *cover
+      source: 'glTF/Flower_4_Group.gltf'
+      bake_texture: false
+      two_sided: false
+      keep_colors: false
+      atlas: true
+      alpha_cutoff: 0.5
+      texture: { px: 256, quality: 80 }
+      height_m: 0.45
+      max_triangles: 96
+  asset.cover_clover:
+    file: game/nature/cover_clover.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 60000
+    notes: 'ground cover: low clover-leaved rosette (Plant_7 reads better than the stalky Clover_1 at this size), its violet leaves regraded to clover green, used part of the leaf atlas only, alpha-tested'
+    process:
+      <<: *cover
+      source: 'glTF/Plant_7.gltf'
+      bake_texture: false
+      two_sided: false
+      keep_colors: false
+      atlas: true
+      alpha_cutoff: 0.5
+      texture: { px: 128, quality: 80, saturation: 0, mean_color: '#5d8c38' }
+      length_m: 0.4
+  asset.cover_fern:
+    file: game/nature/cover_fern.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 60000
+    notes: 'ground cover: used part of the leaf atlas only, alpha-tested, ≤ 64 triangles'
+    process:
+      <<: *cover
+      source: 'glTF/Fern_1.gltf'
+      bake_texture: false
+      two_sided: false
+      keep_colors: false
+      atlas: true
+      alpha_cutoff: 0.5
+      texture: { px: 256, quality: 80 }
+      length_m: 0.9
+  asset.cover_mushroom:
+    file: game/nature/cover_mushroom.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 60000
+    notes: 'ground cover: texture baked into vertex colours, three closed mushrooms ≤ 120 triangles (rare: 0.015 per m²), 0.22 m'
+    process:
+      <<: *cover
+      source: 'glTF/Mushroom_Common.gltf'
+      two_sided: false
+      height_m: 0.22
+      max_triangles: 120
+      bake_color: '#b08660'
+  asset.cover_pebbles:
+    file: game/nature/cover_pebbles.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 60000
+    notes: 'ground cover: texture baked into vertex colours, ≤ 64 triangles, 0.35 m long'
+    process:
+      type: static
+      source: 'glTF/Pebble_Round_1.gltf'
+      origin: { x: center, y: min, z: center }
+      bake_texture: true
+      bake_color: '#8e897d'
+      length_m: 0.35
+      max_triangles: 64
+  asset.tree_oak_1_far:
+    file: game/nature/tree_oak_1_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 50000
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+    process: &far_tree
+      type: far_tree
+      source: 'glTF/CommonTree_1.gltf'
+      crowns: 5
+      radius_scale: 2
+  asset.tree_oak_2_far:
+    file: game/nature/tree_oak_2_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 50000
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+    process:
+      <<: *far_tree
+      source: 'glTF/CommonTree_2.gltf'
+  asset.tree_oak_3_far:
+    file: game/nature/tree_oak_3_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 50000
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+    process:
+      <<: *far_tree
+      source: 'glTF/CommonTree_3.gltf'
+  asset.tree_pine_1_far:
+    file: game/nature/tree_pine_1_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 50000
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+    process:
+      <<: *far_tree
+      source: 'glTF/Pine_1.gltf'
+      shape: cones
+      crowns: 4
+      radius_scale: 1.8
+      leaf_tone: 0.85
+  asset.tree_pine_2_far:
+    file: game/nature/tree_pine_2_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 50000
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+    process:
+      <<: *far_tree
+      source: 'glTF/Pine_2.gltf'
+      shape: cones
+      crowns: 4
+      radius_scale: 1.8
+      leaf_tone: 0.85
+  asset.tree_pine_3_far:
+    file: game/nature/tree_pine_3_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    group: detail
+    max_bytes: 50000
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+    process:
+      <<: *far_tree
+      source: 'glTF/Pine_3.gltf'
+      shape: cones
+      crowns: 4
+      radius_scale: 1.8
+      leaf_tone: 0.85
+  asset.creature_boar:
+    file: game/creatures/boar.glb
+    kind: model
+    pack: quaternius_farm_animals
+    group: lazy
+    max_bytes: 400000
+    notes: 'farm pig converted from FBX, recoloured neutral brown for the mob tint, tusks and back spines added (weighted to head and back bones), Jump renamed Attack, Walk and Death synthesised from keyframes, vertex colours'
+    process:
+      type: creature
+      source: 'FBX/Pig.fbx'
+      rename_clips: [{ from: '^Jump$', to: 'Attack' }]
+      clips: [Attack, Death, Idle, Walk]
+      # Mesh space of the FBX: Z up, the snout towards -Y (metres × 100 before scale).
+      cones:
+        - {
+            base: [0.42, -4.9, 2.15],
+            tip: [0.72, -5.45, 2.95],
+            radius: 0.14,
+            color: '#f1e8d2',
+            joint: Head,
+          }
+        - {
+            base: [-0.42, -4.9, 2.15],
+            tip: [-0.72, -5.45, 2.95],
+            radius: 0.14,
+            color: '#f1e8d2',
+            joint: Head,
+          }
+        - {
+            base: [0, -2.7, 3.5],
+            tip: [0, -2.35, 4.05],
+            radius: 0.13,
+            color: '#8a6d4e',
+            snap: true,
+          }
+        - { base: [0, -2.0, 3.5], tip: [0, -1.65, 4.2], radius: 0.13, color: '#8a6d4e', snap: true }
+        - { base: [0, -1.3, 3.5], tip: [0, -0.95, 4.3], radius: 0.13, color: '#8a6d4e', snap: true }
+        - {
+            base: [0, -0.6, 3.5],
+            tip: [0, -0.25, 4.35],
+            radius: 0.13,
+            color: '#8a6d4e',
+            snap: true,
+          }
+        - { base: [0, 0.1, 3.5], tip: [0, 0.45, 4.35], radius: 0.13, color: '#8a6d4e', snap: true }
+        - { base: [0, 0.8, 3.5], tip: [0, 1.15, 4.25], radius: 0.13, color: '#8a6d4e', snap: true }
+        - { base: [0, 1.5, 3.5], tip: [0, 1.85, 4.15], radius: 0.13, color: '#8a6d4e', snap: true }
+        - { base: [0, 2.2, 3.5], tip: [0, 2.55, 4.0], radius: 0.13, color: '#8a6d4e', snap: true }
+      synthesize:
+        body: Body
+        head: Head
+        legs:
+          - { joint: FrontUpLegL, phase: 0 }
+          - { joint: BackUpLegR, phase: 0 }
+          - { joint: FrontUpLegR, phase: 0.5 }
+          - { joint: BackUpLegL, phase: 0.5 }
+        followers:
+          FrontFootL: FrontLowLegL
+          FrontFootR: FrontLowLegR
+          BackFootL: BackLowLegL
+          BackFootR: BackLowLegR
+        walk: { name: Walk, duration_s: 1, keys: 16, swing_deg: 25, bob_m: 0.02, nod_deg: 4 }
+        death: { name: Death, duration_s: 1.2, keys: 12, roll_deg: 90, sink_m: 0.17, relax_deg: 20 }
+      height_m: 0.9
+      scale: 0.01
+      vertex_colors: true
+      colors: { Material.003: '#dcc8ad', Material: '#3b2d24' }
+  asset.creature_beetle:
+    file: game/creatures/beetle.glb
+    kind: model
+    pack: quaternius_easy_enemies
+    group: lazy
+    max_bytes: 400000
+    notes: 'spider rig with the middle-back legs removed (skin weights) and a ridged shell over thorax and abdomen added, clips renamed Beetle_*, neutral colours for the mob tint, vertex colours'
+    process:
+      type: creature
+      source: 'Easy Animated Enemy Pack - Jan 2019/FBX/Spider.fbx'
+      rename_clips: [{ from: '^Spider_', to: 'Beetle_' }]
+      clips: [Beetle_Attack, Beetle_Death, Beetle_Idle, Beetle_Walk]
+      drop_joints:
+        [
+          MidBackLegL,
+          MidBackLeg2L,
+          MidBackLeg3L,
+          MidBackFootL,
+          MidBackLegR,
+          MidBackLeg2R,
+          MidBackLeg3R,
+          MidBackFootR,
+        ]
+      # Mesh space of the FBX: Z up, the head towards -Y (metres × 100 before scale).
+      shell:
+        center: [0, 1.2, 0.85]
+        radii: [1.35, 1.75, 1.1]
+        segments: 16
+        ridge: 0.18
+        up: z
+        forward: y
+        color: '#d9d6cc'
+        joints: [Thorax, Abdomen]
+        blend: [0.4, 1.0]
+      height_m: 0.55
+      scale: 0.01
+      vertex_colors: true
+      colors: { Material: '#c4c1b8', Material.001: '#e6d9a6' }

@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import type { CommandHandler, CommandResult } from '../../core';
-import { planMove, resolveMover, stopWalking } from './api';
-import { MovePath } from './components';
-import { MOVEMENT_COMMANDS, MOVEMENT_ERRORS, type MoveToPayload, type StopPayload } from './types';
+import { endSteering, planMove, resetSteering, resolveMover, stopWalking } from './api';
+import { Immobile, MovePath, Steer } from './components';
+import {
+  MOVEMENT_COMMANDS,
+  MOVEMENT_ERRORS,
+  type MoveToPayload,
+  type SteerPayload,
+  type StopPayload,
+} from './types';
 
 /** `seq` is chosen by the client and echoed back: absent or an unsigned 32-bit integer. */
 const Seq = z.number().int().min(0).max(0xffff_ffff).optional();
@@ -10,6 +16,11 @@ const FiniteNumber = z.number().refine(Number.isFinite);
 
 const MoveToPayloadSchema = z.object({ x: FiniteNumber, z: FiniteNumber, seq: Seq });
 const StopPayloadSchema = z.object({ seq: Seq });
+/** M4.6: `movement.steer` payload (the `steer` message without `run`), strict like the protocol. */
+const SteerPayloadSchema = z.strictObject({
+  angle: z.number().int().min(0).max(65_535).nullable(),
+  seq: z.number().int().min(0).max(0xffff_ffff),
+});
 
 const reject = (reason: string): CommandResult => ({ ok: false, reason });
 
@@ -52,7 +63,96 @@ export const stopCommand: CommandHandler<StopPayload> = {
       return reject(MOVEMENT_ERRORS.invalid_payload);
     }
     if (ctx.world.has(mover.entity, MovePath)) stopWalking(ctx, mover, 'stopped');
+    // M4.6: an explicit stop also ends keyboard steering (ADR 0022).
+    endSteering(ctx, mover.entity, 'superseded');
     ctx.bus.emit('movement.stop_requested', { entity: mover.entity });
+    return { ok: true };
+  },
+};
+
+/**
+ * M4.6 `movement.steer` (ADR 0022, docs/milestones/M4.6.md §4.2). Check order:
+ *
+ * 1. actor (`resolveMover`) else `invalid_actor`; 2. payload (strict Zod) else `invalid_payload`;
+ * 3. the same `seq` as the stored intent = heartbeat: refreshes `heardAtMs` while active, ok either
+ *    way (never revives an ended intent, the angle is ignored);
+ * 4. a new `seq` with `angle: null` ends active steering (`released`) and stores the standing
+ *    intent; ok;
+ * 5. a new `seq` with an angle while `Immobile`: an active old intent ends (`immobile`), the new one
+ *    is stored as ended (`immobile`) and refused with `immobile`;
+ * 6. a new `seq` with an angle: a running path stops (`movement.stopped {reason: 'steered'}`), the
+ *    intent becomes active (steps restart at 0) and `movement.steer_started` is emitted when the
+ *    entity was not steering before; `movement.steer_intent` is emitted for every such intent
+ *    (combat ends the auto-attack on it). The steer system takes the first step in this same tick.
+ *
+ * A takeover by a new connection clears the stored intent first (`movement.steer_reset`), so the
+ * new page's restarted `seq` counter is never mistaken for a heartbeat of the old page's intent.
+ */
+export const steerCommand: CommandHandler<SteerPayload> = {
+  type: MOVEMENT_COMMANDS.steer,
+  handle(command, ctx) {
+    const mover = resolveMover(command.actor, ctx);
+    if (!mover) return reject(MOVEMENT_ERRORS.invalid_actor);
+    const parsed = SteerPayloadSchema.safeParse(command.payload);
+    if (!parsed.success) return reject(MOVEMENT_ERRORS.invalid_payload);
+    const { angle, seq } = parsed.data;
+    const { world, clock, bus } = ctx;
+    const entity = mover.entity;
+    const steer = world.get(entity, Steer);
+    // 3. heartbeat
+    if (steer && steer.seq === seq) {
+      if (steer.active) world.add(entity, Steer, { ...steer, heardAtMs: clock.nowMs });
+      return { ok: true };
+    }
+    const standing = {
+      seq,
+      angle,
+      active: false,
+      heardAtMs: clock.nowMs,
+      steps: 0,
+      moved: false,
+      speed: 0,
+      tick: clock.tick,
+    };
+    // 4. release
+    if (angle === null) {
+      endSteering(ctx, entity, 'released');
+      world.add(entity, Steer, { ...standing, ended: 'released' });
+      return { ok: true };
+    }
+    // 5. dead
+    if (world.has(entity, Immobile)) {
+      endSteering(ctx, entity, 'immobile');
+      world.add(entity, Steer, { ...standing, ended: 'immobile' });
+      return reject(MOVEMENT_ERRORS.immobile);
+    }
+    // 6. steer
+    if (world.has(entity, MovePath)) stopWalking(ctx, mover, 'steered');
+    const wasActive = steer?.active === true;
+    world.add(entity, Steer, { ...standing, active: true, tick: -1 });
+    if (!wasActive) bus.emit('movement.steer_started', { entity, seq, tick: clock.tick });
+    bus.emit('movement.steer_intent', { entity, seq, angle, tick: clock.tick });
+    return { ok: true };
+  },
+};
+
+const SteerResetPayloadSchema = z.strictObject({});
+
+/**
+ * M4.6 review fix `movement.steer_reset` (trusted: only the room enqueues it on a takeover or a
+ * reconnection, no client message maps to it): `resetSteering(actor)`. Unknown actor =
+ * `invalid_actor`; idempotent otherwise.
+ */
+export const steerResetCommand: CommandHandler<Record<string, never>> = {
+  type: MOVEMENT_COMMANDS.steerReset,
+  handle(command, ctx) {
+    if (command.actor === null || !ctx.world.exists(command.actor)) {
+      return reject(MOVEMENT_ERRORS.invalid_actor);
+    }
+    if (!SteerResetPayloadSchema.safeParse(command.payload).success) {
+      return reject(MOVEMENT_ERRORS.invalid_payload);
+    }
+    resetSteering(ctx, command.actor);
     return { ok: true };
   },
 };

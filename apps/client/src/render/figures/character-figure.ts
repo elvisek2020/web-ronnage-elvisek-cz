@@ -9,7 +9,7 @@
  * The procedural figure stays the fallback: while loading, on load errors, with `models: false`
  * (the `low` preset) and without a render catalog.
  */
-import type { FigureRules, TintTarget } from '@ronnage/content-schema';
+import type { CharacterClip, FigureRules, TintTarget } from '@ronnage/content-schema';
 import {
   Color,
   Group,
@@ -38,12 +38,19 @@ import { bobOffset, bobPhaseStep } from '../walk-bob';
 import { deadElapsedS, type LogicalClip } from './anim-state';
 import { Animator, type ClipSet } from './animator';
 import {
+  clipRefCandidates,
   lookModelKey,
   multiplyColors,
   type CharacterLook,
   type GearPiece,
 } from './appearance-render';
 import { clipForBody } from './clips';
+import {
+  OUTFIT_TINT_ATTRIBUTE,
+  patchOutfitTint,
+  setOutfitTint,
+  type OutfitTintUniforms,
+} from './outfit-tint';
 import { mergedGear } from './gear-merge';
 import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS, setCullingSphere } from './culling';
 import { animRulesOf, figureRulesOf } from './figure-rules';
@@ -114,7 +121,7 @@ export function rebindToBody(mesh: SkinnedMesh, bones: ReadonlyMap<string, Bone>
 }
 
 /** The logical clips of a character (attack = the class attack clip). */
-export function characterClipNames(look: CharacterLook): Record<LogicalClip, string> {
+export function characterClipNames(look: CharacterLook): Record<LogicalClip, CharacterClip> {
   return {
     idle: 'idle',
     walk: 'walk',
@@ -163,33 +170,35 @@ export function assembleCharacter(
     socket.add(gear);
   }
 
-  // Materials by role: a material shared by meshes of different roles is split per role.
-  const roleOf = new Map<Material, string>();
+  // Materials by role: a material shared by meshes of different roles is split per role (outfit
+  // materials also per presence of the cloth mask attribute, which picks the shader variant).
+  const rules = figureRulesOf(catalog);
+  const recolour = rules.outfit_tint_strength !== undefined;
+  const keyOf = new Map<Material, string>();
   const materials: Material[] = [];
   const byRole = new Map<string, Material[]>();
+  const masked = new Set<Material>();
   const meshes = meshesOf(object);
   for (const mesh of meshes) {
     const role = typeof mesh.userData.role === 'string' ? mesh.userData.role : 'outfit';
+    const hasMask = role === 'outfit' && mesh.geometry.hasAttribute(OUTFIT_TINT_ATTRIBUTE);
+    const key = hasMask ? `${role}:mask` : role;
+    const register = (material: Material): Material => {
+      keyOf.set(material, key);
+      materials.push(material);
+      if (hasMask) masked.add(material);
+      const list = byRole.get(role) ?? [];
+      list.push(material);
+      byRole.set(role, list);
+      return material;
+    };
     const own = (material: Material): Material => {
-      const known = roleOf.get(material);
-      if (known === undefined || known === role) {
-        if (known === undefined) {
-          roleOf.set(material, role);
-          materials.push(material);
-          const list = byRole.get(role) ?? [];
-          list.push(material);
-          byRole.set(role, list);
-        }
-        return material;
-      }
+      const known = keyOf.get(material);
+      if (known === key) return material;
+      if (known === undefined) return register(material);
       const split = material.clone();
       split.userData = { ...material.userData };
-      roleOf.set(split, role);
-      materials.push(split);
-      const list = byRole.get(role) ?? [];
-      list.push(split);
-      byRole.set(role, list);
-      return split;
+      return register(split);
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
     mesh.castShadow = true;
@@ -197,6 +206,16 @@ export function assembleCharacter(
   }
   // One fixed culling sphere for every clip (lazy skinned bounds would use a stale pose).
   setCullingSphere(object, CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS);
+
+  // Outfit colour v2 (§6.3): cloth re-coloured in the shader instead of a plain multiply.
+  const outfitUniforms = new Map<Material, OutfitTintUniforms>();
+  if (recolour) {
+    for (const material of byRole.get('outfit') ?? []) {
+      if ((material as { map?: unknown }).map) {
+        outfitUniforms.set(material, patchOutfitTint(material, masked.has(material)));
+      }
+    }
+  }
 
   const setTints = (tints: Readonly<Record<TintTarget, string>>): void => {
     for (const [role, list] of byRole) {
@@ -206,23 +225,34 @@ export function assembleCharacter(
         const color = (material as { color?: Color }).color;
         if (!(color instanceof Color)) continue;
         const base: unknown = material.userData.baseColor;
-        color.set(multiplyColors(typeof base === 'string' ? base : '#ffffff', tint));
+        const baseColor = typeof base === 'string' ? base : '#ffffff';
+        const uniforms = outfitUniforms.get(material);
+        if (uniforms) {
+          color.set(baseColor);
+          setOutfitTint(uniforms, tint, rules.outfit_tint_strength ?? 0);
+        } else {
+          color.set(multiplyColors(baseColor, tint));
+        }
       }
     }
   };
   setTints(look.tints);
 
   // Clips: the shared animation sets, adapted to this body.
+  // The class override first (M4.3.1 §6.2), the shared clip when the override is unavailable.
   const clips: ClipSet = {};
-  const refs = catalog.visuals.characters.animations;
+  const visuals = catalog.visuals.characters;
   for (const [logical, name] of Object.entries(characterClipNames(look)) as [
     LogicalClip,
-    keyof typeof refs,
+    CharacterClip,
   ][]) {
-    const ref = refs[name];
-    const source = assets.animations.get(ref.asset);
-    const clip = source?.animations.find((candidate) => candidate.name === ref.clip);
-    if (source && clip) clips[logical] = clipForBody(assets.body.scene, source.scene, clip);
+    for (const ref of clipRefCandidates(visuals, look.classId, name)) {
+      const source = assets.animations.get(ref.asset);
+      const clip = source?.animations.find((candidate) => candidate.name === ref.clip);
+      if (!source || !clip) continue;
+      clips[logical] = clipForBody(assets.body.scene, source.scene, clip);
+      break;
+    }
   }
 
   let disposed = false;
@@ -242,6 +272,16 @@ export function assembleCharacter(
   };
 }
 
+/** Animation asset ids a look may use (class overrides and shared clips), in first-use order. */
+export function animationAssetIds(look: CharacterLook, catalog: RenderCatalog): string[] {
+  const visuals = catalog.visuals.characters;
+  const ids = new Set<string>();
+  for (const name of Object.values(characterClipNames(look))) {
+    for (const ref of clipRefCandidates(visuals, look.classId, name)) ids.add(ref.asset);
+  }
+  return [...ids];
+}
+
 /** Loads every asset of a look; rejects when a required one (body, outfit, idle clip) fails. */
 export async function loadCharacterAssets(
   look: CharacterLook,
@@ -250,10 +290,10 @@ export async function loadCharacterAssets(
 ): Promise<CharacterAssets> {
   if (look.body === null) throw new Error('look without a body model');
   const optional = <T>(promise: Promise<T>): Promise<T | null> => promise.catch(() => null);
-  const refs = catalog.visuals.characters.animations;
-  const clipNames = Object.values(characterClipNames(look)) as (keyof typeof refs)[];
-  const animationIds = [...new Set(clipNames.map((name) => refs[name].asset))];
-  const idleAsset = refs.idle.asset;
+  const visuals = catalog.visuals.characters;
+  const animationIds = animationAssetIds(look, catalog);
+  // The shared idle set is required; class overrides are optional (they fall back to it).
+  const idleAsset = visuals.animations.idle.asset;
   const required = new Set(look.required);
 
   const [body, parts, gear, animations] = await Promise.all([
@@ -278,8 +318,10 @@ export async function loadCharacterAssets(
   ]);
   const sets = new Map<string, LoadedModel>();
   for (const [id, model] of animations) if (model) sets.set(id, model);
-  const idle = sets.get(idleAsset)?.animations.some((clip) => clip.name === refs.idle.clip);
-  if (!idle) throw new Error(`idle clip ${refs.idle.clip} missing`);
+  const idle = clipRefCandidates(visuals, look.classId, 'idle').some((ref) =>
+    sets.get(ref.asset)?.animations.some((clip) => clip.name === ref.clip),
+  );
+  if (!idle) throw new Error(`idle clip ${visuals.animations.idle.clip} missing`);
   return {
     body,
     parts: parts.filter((part): part is LoadedModel => part !== null),
@@ -309,10 +351,8 @@ function peekCharacterAssets(
     if (!model) return null;
     gear.push({ piece, model });
   }
-  const refs = catalog.visuals.characters.animations;
   const animations = new Map<string, LoadedModel>();
-  for (const name of Object.values(characterClipNames(look)) as (keyof typeof refs)[]) {
-    const id = refs[name].asset;
+  for (const id of animationAssetIds(look, catalog)) {
     const model = registry.peekModel(id);
     if (!model) return null;
     animations.set(id, model);

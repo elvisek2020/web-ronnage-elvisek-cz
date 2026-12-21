@@ -31,6 +31,7 @@ const META: MetaResponse = {
   },
   emailVerification: { required: true, resendCooldownS: 60, linkTtlS: 86400 },
   appearance: { slots: [] },
+  passwordReset: { enabled: true, linkTtlS: 3600, resendCooldownS: 60 },
 };
 
 const GOOD_PASSWORD = 'dlouhe-heslo-42';

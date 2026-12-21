@@ -11,6 +11,7 @@ import {
   flattenCatalog,
   formatIssues,
   GENDER_CHECK_EXEMPT_KEYS,
+  NAV_I18N_KEYS,
   type ContentIssue,
 } from './index';
 
@@ -177,6 +178,43 @@ describe('checkContent edge cases', () => {
     ]);
   });
 
+  it('reports a zone area without walkable ground and a town without the spawn point (M4.5)', async () => {
+    const zone = await readFile(join(REAL_CONTENT, 'zones/greenhollow.yaml'), 'utf8');
+    const town = 'rect: { x: 24, z: 100, width: 72, depth: 72 }';
+    const ford = 'rect: { x: 108, z: 88, width: 12, depth: 14 }';
+    expect(zone).toContain(town);
+    expect(zone).toContain(ford);
+    const broken = zone
+      .replace(town, 'rect: { x: 24, z: 150, width: 72, depth: 22 }')
+      // Inside a town house: (36, 111) is blocked (see the test above).
+      .replace(ford, 'rect: { x: 36, z: 111, width: 0.4, depth: 0.4 }');
+    const issues = await issuesOf(await contentWith('zones/greenhollow.yaml', broken));
+    expect(issues.map((issue) => [issue.path, issue.message])).toEqual([
+      ['areas.0.rect', 'town area "town" must contain the spawn point (60, 140)'],
+      ['areas.1.rect', 'zone area "ford" has no walkable cell in map.greenhollow'],
+    ]);
+  });
+
+  it('requires the M4.5 orientation and controls keys (nav-i18n-keys.ts)', async () => {
+    expect(NAV_I18N_KEYS.length).toBeGreaterThan(50);
+    expect(NAV_I18N_KEYS.some((key) => key.startsWith('area.'))).toBe(false);
+    for (const key of ['ui.nav.compass_label', 'ui.run.locked', 'ui.keybind.action.map']) {
+      expect(NAV_I18N_KEYS).toContain(key);
+    }
+    const catalog = await readFile(join(REAL_CONTENT, 'i18n/cs.yaml'), 'utf8');
+    expect(catalog).toContain('  locked: V boji jen chůze\n');
+    const dir = await contentWith(
+      'i18n/cs.yaml',
+      catalog.replace('  locked: V boji jen chůze\n', ''),
+    );
+    expect(await issuesOf(dir)).toEqual([
+      expect.objectContaining({
+        file: 'i18n/cs.yaml',
+        message: 'missing required key "ui.run.locked" (used by code)',
+      }),
+    ]);
+  });
+
   it('reports map files with invalid JSON (with a line) or a bad name, and no zone issue for them', async () => {
     const dir = await contentWith('maps/greenhollow.tmj', '{\n  "type": "map",\n  oops\n}\n');
     const issues = await issuesOf(dir);
@@ -257,6 +295,29 @@ describe('checkContent edge cases', () => {
     expect(issues[0]?.message).toContain('16000 is below the area a 200 m path search can cover');
   });
 
+  it('matches the tutorial step texts with their keys (M4.6 §6.3)', async () => {
+    const tutorial = await readFile(join(REAL_CONTENT, 'tutorial.yaml'), 'utf8');
+    // `{toggle}` of the run text is no longer listed; a `{map}` key nobody uses is added.
+    const edited = tutorial
+      .replace('keys: { run: run_hold, toggle: run_toggle }', 'keys: { run: run_hold }')
+      .replace('keys: { character: character }', 'keys: { character: character, map: map }');
+    const issues = await issuesOf(await contentWith('tutorial.yaml', edited));
+    expect(issues.map(({ file, path, message }) => ({ file, path, message }))).toEqual([
+      {
+        file: 'tutorial.yaml',
+        path: 'steps.1.keys',
+        message:
+          'ui.tutorial.step.run.text in i18n/cs.yaml uses {toggle}, which step "run" does not list in keys',
+      },
+      {
+        file: 'tutorial.yaml',
+        path: 'steps.5.keys',
+        message:
+          'keys {map} of step "character" are not used by ui.tutorial.step.character.text in i18n/cs.yaml',
+      },
+    ]);
+  });
+
   it('requires balance.yaml and i18n catalogs', async () => {
     const dir = await tempDir();
     expect(await issuesOf(dir)).toEqual([
@@ -264,6 +325,7 @@ describe('checkContent edge cases', () => {
       { file: 'assets.yaml', message: 'required file is missing' },
       { file: 'balance.yaml', message: 'required file is missing' },
       { file: 'i18n/cs.yaml', message: 'required file is missing' },
+      { file: 'tutorial.yaml', message: 'required file is missing' },
       { file: 'visuals/characters.yaml', message: 'required file is missing' },
       { file: 'visuals/world.yaml', message: 'required file is missing' },
     ]);

@@ -1,8 +1,9 @@
 /**
  * Usage: tsx src/cli.ts [--ticks 1000] [--seed 42] [--tick-ms 100 | --hz 10] [--bundle <path>]
- *                       [--scenario idle|walkers|combat] [--walkers 50]
+ *                       [--scenario idle|walkers|combat|steer] [--walkers 50] [--max-desync-m 0.5]
  * Exit codes: 0 = no violations, 1 = invariant violation, sim error, failed walker spawn, failed
- * spawn.populate or fewer than half of the walkers' moves accepted, 2 = bad input.
+ * spawn.populate, fewer than half of the walkers' moves accepted or (steer) desync p95 at or above
+ * the limit, 2 = bad input.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -15,6 +16,7 @@ import { formatCombatStats } from './combat-scenario';
 import { ScenarioError } from './nav';
 import { createScenario } from './create-scenario';
 import { evaluateMoves, formatMoveStats, type Scenario } from './scenario';
+import { evaluateDesync, formatDesync, formatSteerStats } from './steer-scenario';
 import { formatTickTimes, TickTimer } from './tick-timer';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
@@ -91,7 +93,7 @@ async function main(): Promise<number> {
     console.log(
       `sim-runner: walkers in ${info.zoneId}: ${info.spawned}/${info.walkers} spawned` +
         (failures.length > 0 ? ` (failed: ${failures.join(', ')})` : '') +
-        `, ${formatMoveStats(info.moves)}`,
+        `, running ${info.running ?? 0}, ${formatMoveStats(info.moves)}`,
     );
     if (failures.length > 0) failed = true;
     const verdict = evaluateMoves(info.moves);
@@ -107,6 +109,30 @@ async function main(): Promise<number> {
 
   if (info.combat)
     console.log(`sim-runner: combat in ${info.zoneId}: ${formatCombatStats(info.combat)}`);
+  if (info.scenario === 'steer' && info.steer && info.desync) {
+    const failures = Object.entries(info.spawnFailures ?? {}).map(([r, n]) => `${r} ${n}`);
+    console.log(
+      `sim-runner: steerers in ${info.zoneId}: ${info.spawned}/${info.walkers} spawned` +
+        (failures.length > 0 ? ` (failed: ${failures.join(', ')})` : '') +
+        `, running ${info.running ?? 0}, ${formatSteerStats(info.steer)}`,
+    );
+    if (failures.length > 0) failed = true;
+    const verdict = evaluateMoves(info.steer.intents);
+    if (verdict.status === 'skipped') {
+      console.warn(`sim-runner: steer acceptance check skipped: ${verdict.reason}`);
+    } else if (verdict.status === 'fail') {
+      console.error(
+        `sim-runner: only ${verdict.accepted}/${verdict.considered} steering intents accepted (< 50 %)`,
+      );
+      failed = true;
+    }
+    console.log(`sim-runner: ${formatDesync(info.desync, options.maxDesyncM)}`);
+    const desync = evaluateDesync(info.desync, options.maxDesyncM);
+    if (!desync.ok) {
+      console.error(`sim-runner: ${desync.reason}`);
+      failed = true;
+    }
+  }
   console.log(`sim-runner: tick time ${formatTickTimes(timer.summary())}`);
 
   const summary =

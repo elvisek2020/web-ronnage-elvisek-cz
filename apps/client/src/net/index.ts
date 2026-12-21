@@ -2,6 +2,7 @@ export {
   ZoneConnection,
   colyseusEndpoint,
   isPathMessage,
+  toRunState,
   toMoveRejected,
   retryDelayMs,
   type ConnectionEnd,
@@ -21,6 +22,14 @@ export {
 } from './combat-messages';
 export { ATTRIBUTE_KEYS, toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
 export { SERVER_UNAVAILABLE_KEY, errorKeyForCode, isFatalCode } from './errors';
+export {
+  LagQueue,
+  MAX_SIMULATED_LAG_MS,
+  simulatedLagFromSearch,
+  withSimulatedLag,
+  type LagScheduler,
+} from './lag';
+export { toSteerAck } from './steer-messages';
 export {
   mobSnapshotOf,
   snapshotOf,

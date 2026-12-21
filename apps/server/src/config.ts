@@ -176,6 +176,38 @@ const BaseConfigSchema = z.object({
    * relay addressed by IP whose certificate names only its host name, or a self-signed one.
    */
   SMTP_VALIDATE_CERTS: BooleanFlag(true),
+  // --- operations (P1, docs/milestones/P1.md §3.7, §5) -------------------------------------
+  /** Validity of a password reset link in seconds (ADR 0018; default 1 h, 10 min – 24 h). */
+  PASSWORD_RESET_TTL_S: z.coerce
+    .number()
+    .int()
+    .min(600)
+    .max(24 * 3600)
+    .default(3600),
+  /** Minimum seconds between two reset e-mails of one account (per account, never scaled). */
+  PASSWORD_RESET_COOLDOWN_S: z.coerce.number().int().min(10).max(3600).default(60),
+  /** Maximum reset e-mails per account within 24 h (per account, never scaled). */
+  PASSWORD_RESET_MAX_PER_DAY: z.coerce.number().int().min(1).max(100).default(5),
+  /** Bug reports older than this are deleted by the housekeeping job (ADR 0019; default 90 days). */
+  BUG_REPORT_RETENTION_DAYS: z.coerce.number().int().min(7).max(3650).default(90),
+  /**
+   * M4.7 (ADR 0024): how often the zone room re-reads role, ban and mute of the connected
+   * accounts, so operator CLI bans and mutes reach live connections; 0 = off. Default 15 s.
+   */
+  MODERATION_POLL_INTERVAL_S: z.coerce.number().int().min(0).max(3600).default(15),
+  /**
+   * M4.7: resolved (actioned/dismissed) player reports older than this are deleted by the
+   * housekeeping job (default 180 days; unresolved reports are kept).
+   */
+  PLAYER_REPORT_RETENTION_DAYS: z.coerce.number().int().min(7).max(3650).default(180),
+  /** Period of the housekeeping job (retention, stale reset tokens); default 6 h, 5 min – 24 h. */
+  HOUSEKEEPING_INTERVAL_S: z.coerce
+    .number()
+    .int()
+    .min(300)
+    .max(24 * 3600)
+    .default(6 * 3600),
+
   /** Replaced variables: read only to refuse a stale .env with a clear message (see superRefine). */
   SMTP_SECURITY: OptionalString,
   SMTP_VERIFY_CERT: OptionalString,
@@ -200,14 +232,22 @@ export const ConfigSchema = BaseConfigSchema.superRefine((config, ctx) => {
           'SMTP_HOST is required in production while EMAIL_VERIFICATION_REQUIRED=true (verification e-mails must be sent)',
       });
     }
-    if (config.PUBLIC_BASE_URL === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['PUBLIC_BASE_URL'],
-        message:
-          'PUBLIC_BASE_URL is required in production while EMAIL_VERIFICATION_REQUIRED=true (e.g. https://ronnage.example.com)',
-      });
-    }
+  }
+  // Every e-mail link (verification M4.1, password reset P1) is built from PUBLIC_BASE_URL. In
+  // production it must never fall back to the development origin: required with verification on
+  // and whenever SMTP is configured (password reset is enabled with any working mailer).
+  if (
+    production &&
+    config.PUBLIC_BASE_URL === undefined &&
+    (config.EMAIL_VERIFICATION_REQUIRED || config.SMTP_HOST !== undefined)
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['PUBLIC_BASE_URL'],
+      message: config.EMAIL_VERIFICATION_REQUIRED
+        ? 'PUBLIC_BASE_URL is required in production while EMAIL_VERIFICATION_REQUIRED=true (e.g. https://ronnage.example.com)'
+        : 'PUBLIC_BASE_URL is required in production when SMTP_HOST is set (password reset links, e.g. https://ronnage.example.com)',
+    });
   }
   if (config.SMTP_HOST !== undefined && config.SMTP_FROM === undefined) {
     ctx.addIssue({

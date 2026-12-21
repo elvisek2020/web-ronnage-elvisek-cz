@@ -10,6 +10,7 @@ describe('parseCliArgs', () => {
       bundle: '/b.json',
       scenario: 'walkers',
       walkers: 50,
+      maxDesyncM: 0.5,
       help: false,
     });
   });
@@ -26,9 +27,11 @@ describe('parseCliArgs', () => {
           '--bundle',
           'x.json',
           '--scenario',
-          'idle',
+          'steer',
           '--walkers',
           '0',
+          '--max-desync-m',
+          '0.25',
           '--help',
         ],
         '/b.json',
@@ -38,8 +41,9 @@ describe('parseCliArgs', () => {
       seed: -3,
       tickMs: 50,
       bundle: 'x.json',
-      scenario: 'idle',
+      scenario: 'steer',
       walkers: 0,
+      maxDesyncM: 0.25,
       help: true,
     });
   });
@@ -63,6 +67,10 @@ describe('parseCliArgs', () => {
     [['--walkers', '-1']],
     [['--walkers', '2.5']],
     [['--walkers', '10001']],
+    [['--max-desync-m', '0']],
+    [['--max-desync-m', '-0.5']],
+    [['--max-desync-m', 'abc']],
+    [['--max-desync-m', '']],
     [['--unknown']],
     [['positional']],
   ])('rejects %j', (argv) => {

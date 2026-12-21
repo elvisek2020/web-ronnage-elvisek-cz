@@ -14,6 +14,7 @@ function toRecord(row: Account): AccountRecord {
     bannedUntil: row.bannedUntil,
     createdAt: row.createdAt,
     emailVerifiedAt: row.emailVerifiedAt,
+    credentialsEpoch: row.credentialsEpoch,
   };
 }
 

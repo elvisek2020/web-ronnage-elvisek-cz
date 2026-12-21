@@ -2,6 +2,12 @@
 type RonnageAudioManifest = import('@ronnage/content-schema').AudioManifest;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageRenderCatalog = import('./render/assets/catalog').RenderCatalog;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageWorldGuide = import('@ronnage/content-schema').WorldGuide;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageTutorial = import('@ronnage/content-schema').Tutorial;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageChatFilter = import('@ronnage/shared').ChatMaskFilter;
 
 /** Injected by Vite `define` from /version.json (CalVer RRRRMMDD.HHMM). */
 declare const __APP_VERSION__: string;
@@ -25,6 +31,33 @@ declare const __AUDIO_MANIFEST__: RonnageAudioManifest | null;
 declare const __RENDER_CATALOG__: RonnageRenderCatalog | null;
 
 /**
+ * M4.5: zone areas and difficulty bands from the content bundle (`worldGuideOf`, vite.config.ts);
+ * null for a bundle without them. Read it through `world-guide.ts` (`bakedWorldGuide`).
+ */
+declare const __WORLD_GUIDE__: RonnageWorldGuide | null;
+
+/**
+ * M4.6: the first-steps guide from the content bundle (content/tutorial.yaml); null for a bundle
+ * without it. Read it through `ui/tutorial` (`bakedTutorial`).
+ */
+declare const __TUTORIAL__: RonnageTutorial | null;
+
+/**
+ * M4.7: the masking part of the chat filter (`leet`, `profanity`, `allow` of
+ * `bundle.moderation.filter`, content/moderation.yaml; never `blocked` or `links`) for the
+ * optional profanity masking; null for a bundle without the part. Read it through
+ * `chat/chat-filter.ts` (`bakedChatFilter`).
+ */
+declare const __CHAT_FILTER__: RonnageChatFilter | null;
+
+/**
+ * M4.7: minutes of the GM quick mute in the chat name context menu
+ * (`bundle.moderation.gm.context_mute_minutes`); null for a bundle without the part. Read it
+ * through `chat/chat-filter.ts` (`bakedContextMuteMinutes`).
+ */
+declare const __GM_CONTEXT_MUTE_MINUTES__: number | null;
+
+/**
  * Zone scenes compiled from the content bundle by the `ronnageZoneScenes()` Vite plugin
  * (zone id -> map without the navigation grid). Import it dynamically (own chunk).
  */
@@ -33,4 +66,16 @@ declare module 'virtual:ronnage-zone-scenes' {
 
   const scenes: Readonly<Record<string, ZoneScene>>;
   export default scenes;
+}
+
+/**
+ * M4.6 (ADR 0022): collision grids of the zones' maps as RLE runs, compiled from the content
+ * bundle by the `ronnageZoneCollision()` Vite plugin (zone id -> grid). Import it dynamically (own
+ * chunk) and decode with `collisionGridFromRuns` (@ronnage/shared).
+ */
+declare module 'virtual:ronnage-zone-collision' {
+  const grids: Readonly<
+    Record<string, { cols: number; rows: number; cellSize: number; blockedRuns: number[] }>
+  >;
+  export default grids;
 }

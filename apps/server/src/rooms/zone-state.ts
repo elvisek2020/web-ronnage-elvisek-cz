@@ -60,6 +60,13 @@ export const MobState = schema(
     moving: t.boolean(),
     hpPct: t.uint8(),
     dead: t.boolean(),
+    /** M4.5 (protocol v6): content `ai.type === 'aggressive'`; static. */
+    aggressive: t.boolean(),
+    /**
+     * M4.5 (protocol v6): entity the mob auto-attacks (`autoAttackTargetOf`), 0 = none. Projected
+     * every step like `moving` (owner: writer W2).
+     */
+    targetId: t.uint32(),
   },
   'MobState',
 );

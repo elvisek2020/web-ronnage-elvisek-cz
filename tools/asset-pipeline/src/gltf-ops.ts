@@ -347,6 +347,8 @@ export async function optimize(doc: Document, options: OptimizeOptions = {}): Pr
   if (options.quantize ?? true) {
     await doc.transform(
       quantize({
+        // The outfit tint mask stays a plain float (M4.3.1, ADR 0017 §8).
+        pattern: /^(?!_TINT_MASK$).*$/,
         quantizePosition: 14,
         quantizeNormal: 10,
         quantizeTexcoord: 12,

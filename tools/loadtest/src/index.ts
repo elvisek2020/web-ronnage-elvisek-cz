@@ -9,10 +9,12 @@ import { PROTOCOL_VERSION } from '@ronnage/protocol';
 export const LOADTEST_PROTOCOL_VERSION = PROTOCOL_VERSION;
 
 export * from './args';
+export * from './chat';
 export * from './combat';
 export * from './identity';
 export * from './metrics';
 export * from './nav';
+export * from './steer';
 export * from './summary';
 export * from './walk';
 export {

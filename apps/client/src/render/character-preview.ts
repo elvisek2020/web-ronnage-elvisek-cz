@@ -27,11 +27,13 @@ import {
   Scene,
   WebGLRenderer,
 } from 'three';
+import type { EnvironmentVisuals } from '@ronnage/content-schema';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CHARACTER_MODEL_HEIGHT } from './character-model';
 import { resolveLook } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
+import { applyColorPipeline, defaultEnvironment } from './lighting';
 
 export interface CharacterPreviewOptions {
   /** Element the canvas is appended to (sized by CSS; the preview follows its size). */
@@ -177,6 +179,84 @@ export function haloAlpha(r: number): number {
   return Math.round(255 * falloff * falloff * 0.9);
 }
 
+/** One light of the preview rig (`#rrggbb`, three.js intensity). */
+export interface PreviewLight {
+  readonly color: string;
+  readonly intensity: number;
+}
+
+/** The preview's three lights: sky/ground fill, warm key from the front left, cool rim behind. */
+export interface PreviewLights {
+  readonly hemisphere: {
+    readonly sky: string;
+    readonly ground: string;
+    readonly intensity: number;
+  };
+  readonly key: PreviewLight;
+  readonly rim: PreviewLight;
+}
+
+/** The M4.3 rig (no tone mapping): used without an environment. */
+export const PREVIEW_LIGHTS_UNTONED: PreviewLights = {
+  hemisphere: { sky: '#dfe8ff', ground: '#2a2118', intensity: 1.3 },
+  key: { color: '#fff1d6', intensity: 2.4 },
+  rim: { color: '#9fc4ff', intensity: 1.4 },
+};
+
+/** Cool rim colour of the tone-mapped rig (the world has no rim light). */
+const PREVIEW_RIM_COLOR = '#a9c8ff';
+/** Key = the world sun scaled by this (the figure is lit closer and from the front). */
+const PREVIEW_KEY_FACTOR = 0.9;
+/** Rim intensity relative to the key. */
+const PREVIEW_RIM_FACTOR = 0.55;
+/** Hemisphere fill relative to the world's (the lobby art is darker than the open world). */
+const PREVIEW_FILL_FACTOR = 1.15;
+/** Ground bounce colour of the fill: the lobby platform is dark, warm stone. */
+const PREVIEW_FILL_GROUND = '#3a3226';
+
+/**
+ * Lights matching the world's tone (M4.3.1 §6.6): warm key = the world sun, sky fill = the world
+ * hemisphere sky, a cool rim; the untoned M4.3 rig without an environment. Pure.
+ */
+export function previewLights(environment: EnvironmentVisuals | null): PreviewLights {
+  if (!environment) return PREVIEW_LIGHTS_UNTONED;
+  const { sun, hemisphere } = environment.lighting;
+  const key = sun.intensity * PREVIEW_KEY_FACTOR;
+  return {
+    hemisphere: {
+      sky: hemisphere.sky,
+      ground: PREVIEW_FILL_GROUND,
+      intensity: hemisphere.intensity * PREVIEW_FILL_FACTOR,
+    },
+    key: { color: sun.color, intensity: key },
+    rim: { color: PREVIEW_RIM_COLOR, intensity: key * PREVIEW_RIM_FACTOR },
+  };
+}
+
+/**
+ * Colour pipeline (sRGB, tone mapping and exposure of the world) and the light rig of the preview
+ * scene. Returns the added lights. Works with any renderer-like object (tests pass a stub).
+ */
+export function setupPreviewLighting(
+  renderer: WebGLRenderer,
+  scene: Scene,
+  environment: EnvironmentVisuals | null,
+): { hemisphere: HemisphereLight; key: DirectionalLight; rim: DirectionalLight } {
+  applyColorPipeline(renderer, environment);
+  const lights = previewLights(environment);
+  const hemisphere = new HemisphereLight(
+    lights.hemisphere.sky,
+    lights.hemisphere.ground,
+    lights.hemisphere.intensity,
+  );
+  const key = new DirectionalLight(lights.key.color, lights.key.intensity);
+  key.position.set(-2.5, 4, 3.5);
+  const rim = new DirectionalLight(lights.rim.color, lights.rim.intensity);
+  rim.position.set(2.5, 2.5, -3.5);
+  scene.add(hemisphere, key, rim);
+  return { hemisphere, key, rim };
+}
+
 // --- WebGL glue --------------------------------------------------------------------------------
 
 function haloTexture(size = 64): DataTexture {
@@ -220,12 +300,8 @@ export function createCharacterPreview(options: CharacterPreviewOptions): Charac
   // Scene: lights, pedestal (disc + glow ring + floor halo), turntable with the figure.
   const scene = new Scene();
   const camera = new PerspectiveCamera(PREVIEW_FOV_DEG, 1, 0.1, 50);
-  scene.add(new HemisphereLight(0xdfe8ff, 0x2a2118, 1.3));
-  const key = new DirectionalLight(0xfff1d6, 2.4);
-  key.position.set(-2.5, 4, 3.5);
-  const rim = new DirectionalLight(0x9fc4ff, 1.4);
-  rim.position.set(2.5, 2.5, -3.5);
-  scene.add(key, rim);
+  // Same colour pipeline and light tone as the world (M4.3.1 §6.6), set before the first frame.
+  setupPreviewLighting(renderer, scene, defaultEnvironment());
 
   const pedestalGeometry = new CylinderGeometry(
     PEDESTAL_RADIUS,

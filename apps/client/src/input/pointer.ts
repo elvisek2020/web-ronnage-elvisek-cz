@@ -1,13 +1,21 @@
 /**
  * World input (M2 §7.1, M3 §7): left click on an entity -> select it, on the ground -> walk there;
  * right click (no drag) on an entity, `F` or the attack button -> auto-attack; Tab -> next nearest
- * mob; Esc -> clear the target; `S` -> stop; right-drag or Q/E -> orbit the camera (360°). The
- * ground is the plane y = 0 (terrain heights are cosmetic). Clicks on HUD panels never reach the
- * canvas; only clicks whose target is the canvas itself count.
- * The pure parts (ray/plane math, throttle, key mapping) are exported for tests.
+ * mob; `X` -> stop (M4.6, was `S`); right-drag or Q/E (←/→) -> orbit the camera (360°).
+ * M4.6: W/A/S/D (`move_*` hold actions) steer relative to the camera: the app polls `moveAxes()`
+ * every frame and is told at once when the held set changes (`moveKeysChanged`). The ground is the plane y = 0
+ * (terrain heights are cosmetic). Clicks on HUD panels never reach the canvas; only clicks whose
+ * target is the canvas itself count. Esc has its own capture-phase handler (`escape-key.ts`).
+ * M4.5: the keys come from the key binding registry (`keymap.ts`, settings `controls.bindings`)
+ * through the pure router in `world-keys.ts`; new actions: run (hold/toggle), zone map, minimap
+ * zoom.
+ * The pure parts (ray/plane math, throttle, key routing) are exported for tests.
  */
 import { Raycaster, Vector2, type Camera, type Ray } from 'three';
 import { isClick } from '../util/targeting';
+import type { KeyActionId, KeyBindings } from './keymap';
+import { NO_MOVE_AXES, hasMove, moveAxesOf, type MoveAxes } from './steer-keys';
+import { WorldKeys, pitchDirection, yawDirection, type HoldChanges } from './world-keys';
 
 export interface GroundHit {
   x: number;
@@ -90,16 +98,6 @@ export class Throttle<T> {
   }
 }
 
-/** Camera tilt direction from held keys: -1 for ↑ (towards the horizon), +1 for ↓ (steeper), 0 for both or none. */
-export function pitchDirection(held: ReadonlySet<string>): number {
-  return (held.has('ArrowDown') ? 1 : 0) - (held.has('ArrowUp') ? 1 : 0);
-}
-
-/** Camera rotation direction from held keys: +1 for Q, -1 for E, 0 for both or none. */
-export function yawDirection(held: ReadonlySet<string>): number {
-  return (held.has('KeyQ') ? 1 : 0) - (held.has('KeyE') ? 1 : 0);
-}
-
 /** Keys typed into form fields belong to the field, not to the game. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) return false;
@@ -131,46 +129,55 @@ export interface WorldInputTarget {
   attack(entityId: number | null): void;
   /** Tab: cycle to the next nearest alive mob. */
   tabTarget(): void;
-  /** Esc: clear the target. */
-  clearTarget(): void;
   /** C: open or close the character stats panel (M4). */
   toggleStats(): void;
-}
-
-/** Game action of a key press (no modifiers), or null when the key is not bound. */
-export type KeyAction = 'stop' | 'attack' | 'tab_target' | 'clear_target' | 'toggle_stats';
-
-export function keyAction(code: string): KeyAction | null {
-  switch (code) {
-    case 'KeyS':
-      return 'stop';
-    case 'KeyF':
-      return 'attack';
-    case 'Tab':
-      return 'tab_target';
-    case 'Escape':
-      return 'clear_target';
-    case 'KeyC':
-      return 'toggle_stats';
-    default:
-      return null;
-  }
+  /** M4.5: an overlay (zone map, panel) is open: only the `map` key is processed. */
+  overlayOpen(): boolean;
+  /** M4.5 `map`: open or close the zone map. */
+  toggleMap(): void;
+  /** M4.5 `minimap_zoom_in` (+1) / `minimap_zoom_out` (-1). */
+  zoomMinimap(steps: number): void;
+  /** M4.5: a `run_hold` key was pressed or released (also on window blur). */
+  runHoldChanged(held: boolean): void;
+  /** M4.5 `run_toggle`: flip "always run". */
+  toggleRun(): void;
+  /**
+   * M4.6: the set of held movement keys changed (press, release, window blur, overlay): poll
+   * `moveAxes()` now instead of waiting for the next frame.
+   */
+  moveKeysChanged(): void;
 }
 
 export interface WorldInput {
-  /** Q/E rotation direction of the keys held now (+1, -1 or 0). */
+  /** `camera_left`/`camera_right` rotation direction of the keys held now (+1, -1 or 0). */
   yawDirection(): number;
-  /** ↑/↓ tilt direction of the keys held now (-1, +1 or 0). */
+  /** `camera_tilt_up`/`camera_tilt_down` direction of the keys held now (-1, +1 or 0). */
   pitchDirection(): number;
+  /** A `run_hold` key is held now. */
+  runHeld(): boolean;
+  /**
+   * M4.6: direction of the held `move_*` keys (opposite keys cancel); 0/0 while the world input is
+   * disabled or an overlay is open.
+   */
+  moveAxes(): MoveAxes;
+  /** M4.6: the player turns the camera now (right-drag that moved, or a `camera_left/right` key). */
+  cameraRotating(): boolean;
   dispose(): void;
 }
 
-/** Binds click-to-move, stop and camera rotation to the canvas inside `viewport`. */
-export function bindWorldInput(viewport: HTMLElement, target: WorldInputTarget): WorldInput {
+/**
+ * Binds click-to-move, targeting and the bound keys to the canvas inside `viewport`; `bindings`
+ * returns the current key bindings (settings v2, read on every key event).
+ */
+export function bindWorldInput(
+  viewport: HTMLElement,
+  target: WorldInputTarget,
+  bindings: () => KeyBindings,
+): WorldInput {
   const raycaster = new Raycaster();
   const ndc = new Vector2();
   const throttle = new Throttle<GroundHit>();
-  const held = new Set<string>();
+  const keys = new WorldKeys(bindings);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let drag: { pointerId: number; lastX: number; lastY: number; travel: number } | null = null;
 
@@ -249,21 +256,7 @@ export function bindWorldInput(viewport: HTMLElement, target: WorldInputTarget):
     if (canvasOf(event.target)) event.preventDefault();
   };
 
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
-    if (!target.enabled()) return;
-    if (event.code === 'KeyQ' || event.code === 'KeyE') {
-      held.add(event.code);
-      return;
-    }
-    if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
-      event.preventDefault(); // no page scroll
-      held.add(event.code);
-      return;
-    }
-    const action = keyAction(event.code);
-    if (action === 'tab_target') event.preventDefault();
-    if (!action || event.repeat) return;
+  const press = (action: KeyActionId) => {
     switch (action) {
       case 'stop':
         throttle.clear();
@@ -275,18 +268,60 @@ export function bindWorldInput(viewport: HTMLElement, target: WorldInputTarget):
       case 'tab_target':
         target.tabTarget();
         break;
-      case 'clear_target':
-        target.clearTarget();
-        break;
-      case 'toggle_stats':
+      case 'character':
         target.toggleStats();
+        break;
+      case 'map':
+        target.toggleMap();
+        break;
+      case 'minimap_zoom_in':
+        target.zoomMinimap(1);
+        break;
+      case 'minimap_zoom_out':
+        target.zoomMinimap(-1);
+        break;
+      case 'run_toggle':
+        target.toggleRun();
+        break;
+      default:
+        // `hold` actions (run_hold, camera_*) are polled or reported through runHoldChanged.
         break;
     }
   };
-  const onKeyUp = (event: KeyboardEvent) => {
-    held.delete(event.code);
+  const holdsChanged = (changes: HoldChanges) => {
+    if (changes.runHoldChanged) target.runHoldChanged(keys.holding('run_hold'));
+    if (!changes.moveChanged) return;
+    // A movement key wins over a click still waiting in the throttle (it would cancel the keys).
+    if (hasMove(moveAxesOf((id) => keys.holding(id)))) throttle.clear();
+    target.moveKeysChanged();
   };
-  const onBlur = () => held.clear();
+  // M4.7: while a text entry (the chat input) has the focus no held key drives the world.
+  const typingFocused = () =>
+    typeof document !== 'undefined' && isTypingTarget(document.activeElement);
+  const active = () => target.enabled() && !target.overlayOpen() && !typingFocused();
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const decision = keys.keyDown(
+      {
+        code: event.code,
+        repeat: event.repeat,
+        ctrlKey: event.ctrlKey,
+        altKey: event.altKey,
+        metaKey: event.metaKey,
+        typing: isTypingTarget(event.target),
+      },
+      { enabled: target.enabled(), overlayOpen: target.overlayOpen() },
+    );
+    if (decision.preventDefault) event.preventDefault();
+    holdsChanged(decision);
+    for (const action of decision.presses) press(action);
+  };
+  const onKeyUp = (event: KeyboardEvent) => holdsChanged(keys.keyUp(event.code));
+  const onBlur = () => holdsChanged(keys.clear());
+  // M4.7: Enter opens the chat input while WASD is held: release the keys (steer {angle: null}).
+  const onFocusIn = (event: FocusEvent) => {
+    if (isTypingTarget(event.target)) holdsChanged(keys.textFocus());
+  };
 
   viewport.addEventListener('pointerdown', onPointerDown);
   viewport.addEventListener('pointermove', onPointerMove);
@@ -296,10 +331,18 @@ export function bindWorldInput(viewport: HTMLElement, target: WorldInputTarget):
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
+  window.addEventListener('focusin', onFocusIn);
 
   return {
-    yawDirection: () => (target.enabled() ? yawDirection(held) : 0),
-    pitchDirection: () => (target.enabled() ? pitchDirection(held) : 0),
+    yawDirection: () => (active() ? yawDirection((id) => keys.holding(id)) : 0),
+    pitchDirection: () => (active() ? pitchDirection((id) => keys.holding(id)) : 0),
+    runHeld: () => keys.holding('run_hold'),
+    moveAxes: () => (active() ? moveAxesOf((id) => keys.holding(id)) : NO_MOVE_AXES),
+    cameraRotating: () =>
+      active() &&
+      ((drag !== null && drag.travel > 0) ||
+        keys.holding('camera_left') ||
+        keys.holding('camera_right')),
     dispose() {
       if (timer) clearTimeout(timer);
       viewport.removeEventListener('pointerdown', onPointerDown);
@@ -310,6 +353,7 @@ export function bindWorldInput(viewport: HTMLElement, target: WorldInputTarget):
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focusin', onFocusIn);
     },
   };
 }

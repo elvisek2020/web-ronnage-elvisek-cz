@@ -151,7 +151,12 @@ describe('ZoneRoom mobs', () => {
     await eventually(() => expect(playerOf(first.room, entityId)?.level).toBe(7));
 
     const second = await joinAs(harness, harness.characters.records.get(character.id)!);
-    await expect(second.log.next<VitalsMessage>('vitals')).resolves.toEqual(firstVitals);
+    const secondVitals = await second.log.next<VitalsMessage>('vitals');
+    expect(secondVitals).toMatchObject({ maxHp: firstVitals.maxHp, maxMp: firstVitals.maxMp });
+    // Real-time room: on a loaded machine out-of-combat regeneration may tick between the two
+    // joins, so the current values may only have grown.
+    expect(secondVitals.hp).toBeGreaterThanOrEqual(firstVitals.hp);
+    expect(secondVitals.mp).toBeGreaterThanOrEqual(firstVitals.mp);
     await second.room.leave();
   });
 });

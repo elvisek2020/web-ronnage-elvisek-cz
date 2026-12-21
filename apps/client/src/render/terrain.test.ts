@@ -29,6 +29,7 @@ import {
 import type { Mesh } from 'three';
 import { Color, InstancedMesh, type MeshLambertMaterial } from 'three';
 import { ALL_WORLD_TEXTURES, fakeRegistry, fakeWorldVisuals } from './world/fake-assets';
+import { fakeEnvironment } from './world/fake-environment';
 
 const field = decodeGround(tinyScene());
 
@@ -324,5 +325,69 @@ describe('textured terrain (M4.3)', () => {
     expect(waterScroll(60_000, 0.12, 6)).toBeCloseTo(0.2);
     expect(waterScroll(1000, 0.12, 0)).toBe(0);
     expect(waterScroll(Number.NaN, 0.12, 6)).toBe(0);
+  });
+});
+
+describe('terrain detail and shader water (M4.3.1)', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const assets = () => ({
+    registry: fakeRegistry({}, ALL_WORLD_TEXTURES),
+    visuals: fakeWorldVisuals(),
+  });
+  const groundOf = (terrain: ReturnType<typeof buildTerrain>) =>
+    (terrain.group.getObjectByName('terrain:ground') as Mesh).material as MeshLambertMaterial;
+  const high = {
+    terrain: 'textured',
+    waterAnimated: true,
+    terrainDetail: true,
+    waterDetail: true,
+  } as const;
+  const low = {
+    terrain: 'flat',
+    waterAnimated: false,
+    terrainDetail: false,
+    waterDetail: false,
+  } as const;
+
+  it('swaps in the smooth detail terrain with an environment, the M4.3 splat without detail', async () => {
+    const terrain = buildTerrain(crossingScene(), assets(), fakeEnvironment());
+    expect(terrain.field.cols).toBe(5);
+    terrain.setQuality(high);
+    await settle();
+    expect(groundOf(terrain).name).toBe('terrain:detail');
+    expect(groundOf(terrain).flatShading).toBe(false);
+    terrain.setQuality({ ...high, terrainDetail: false });
+    expect(groundOf(terrain).name).toBe('terrain:textured');
+    expect(groundOf(terrain).flatShading).toBe(true);
+    terrain.setQuality(low);
+    expect(groundOf(terrain).name).not.toContain('terrain:');
+    terrain.dispose();
+  });
+
+  it('never uses detail without an environment', async () => {
+    const terrain = buildTerrain(crossingScene(), assets(), null);
+    terrain.setQuality(high);
+    await settle();
+    expect(groundOf(terrain).name).toBe('terrain:textured');
+    expect(terrain.group.getObjectByName('terrain:water_detail')).toBeUndefined();
+    terrain.dispose();
+  });
+
+  it('draws the stream with the depth-tinted shader water and the ford with its calm variant', () => {
+    const terrain = buildTerrain(crossingScene(), null, fakeEnvironment());
+    terrain.setQuality(high);
+    const detail = terrain.group.getObjectByName('terrain:water_detail') as Mesh;
+    const plain = terrain.group.getObjectByName('terrain:water') as Mesh;
+    const ford = terrain.group.getObjectByName('terrain:ford') as Mesh;
+    expect(detail.visible).toBe(true);
+    expect(plain.visible).toBe(false);
+    expect(detail.geometry.getAttribute('waterDepth')).toBeDefined();
+    expect((ford.material as MeshLambertMaterial).name).toBe('water:ford_detail');
+    // Low: the M4.3 flat water again, no shader water.
+    terrain.setQuality(low);
+    expect(detail.visible).toBe(false);
+    expect(plain.visible).toBe(true);
+    expect((ford.material as MeshLambertMaterial).name).not.toBe('water:ford_detail');
+    terrain.dispose();
   });
 });

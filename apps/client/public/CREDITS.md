@@ -39,8 +39,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („CC0 1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/kenney-castle-kit.txt`
 - Soubory:
-  - `game/town/castle_gate.glb` (model) – recoloured to the town palette by the client tint; colour map lossless WebP
-  - `game/town/castle_wall.glb` (model) – recoloured to the town palette by the client tint; colour map lossless WebP
+  - `game/town/portcullis.glb` (model) – turned to face +Z (width along X), scaled to 1 m width, origin at the bottom centre; palette texture dropped, dark iron colour
 
 ### Interface Sounds – Kenney
 
@@ -67,6 +66,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („CC0“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-easy-enemies.txt`
 - Soubory:
+  - `game/creatures/beetle.glb` (model) – spider rig with the middle-back legs removed (skin weights) and a ridged shell over thorax and abdomen added, clips renamed Beetle_*, neutral colours for the mob tint, vertex colours
   - `game/creatures/rat.glb` (model) – converted from FBX (three FBXLoader), clips renamed without the armature prefix, fur recoloured neutral for the mob tint, vertex colours
   - `game/creatures/spider.glb` (model) – converted from FBX (three FBXLoader), clips renamed without the armature prefix, body recoloured neutral for the mob tint, vertex colours
 
@@ -76,10 +76,23 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-fantasy-props.txt`
 - Soubory:
+  - `game/town/banner.glb` (model) – pole and cloth, trim textures baked into vertex colours, cloth recoloured to the town blue, origin at the pole top (it hangs from a wall)
+  - `game/town/barrel_apples.glb` (model) – trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre
   - `game/town/barrel.glb` (model) – textures 256 px WebP, origin at the base centre
+  - `game/town/bucket.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/crate_produce.glb` (model) – trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre
   - `game/town/crate.glb` (model) – textures 256 px WebP, origin at the base centre
+  - `game/town/lantern_wall.glb` (model) – wall bracket with lantern, metal trim baked into vertex colours, simplified, 0.7 m high, origin at the wall side (z min) bottom centre
   - `game/town/stall_cart.glb` (model) – simplified, textures 256 px WebP, origin at the base centre
   - `game/town/stall.glb` (model) – textures 256 px WebP, origin at the base centre
+
+### LowPoly Animated Animals (Farm Animals) – Quaternius
+
+- Zdroj: <https://quaternius.itch.io/lowpoly-animated-animals>
+- Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
+- Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-animated-animals.txt`
+- Soubory:
+  - `game/creatures/boar.glb` (model) – farm pig converted from FBX, recoloured neutral brown for the mob tint, tusks and back spines added (weighted to head and back bones), Jump renamed Attack, Walk and Death synthesised from keyframes, vertex colours
 
 ### LowPoly Medieval Weapons – Quaternius
 
@@ -95,6 +108,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-medieval-village.txt`
 - Soubory:
+  - `game/terrain/paving.webp` (textura) – town square flagstones, 1024 px tileable WebP (wrap-around resize, own colours)
   - `game/town/fence.glb` (model) – texture 256 px WebP, origin at the base centre
   - `game/town/house_chimney.glb` (model) – textures 256 px WebP, origin at the base centre
   - `game/town/house_door.glb` (model) – glass dropped, textures 256 px WebP, origin at the base centre
@@ -102,6 +116,8 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/town/plaster.webp` (textura) – 512 px WebP
   - `game/town/roof_tiles.webp` (textura) – 512 px WebP
   - `game/town/stone_trim.webp` (textura) – 512 px WebP
+  - `game/town/stone_wall.webp` (textura) – town wall masonry, 512 px tileable WebP, desaturated towards a warm grey (mean #b9b3a6)
+  - `game/town/well.glb` (model) – assembled from village pieces: four brick courses, two log posts with a crossbar, wooden gable roof; textures cropped into one atlas, origin at the base centre
   - `game/town/wood_trim.webp` (textura) – 512 px WebP
 
 ### Modular Character Outfits - Fantasy – Quaternius
@@ -110,10 +126,10 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-modular-outfits-fantasy.txt`
 - Soubory:
-  - `game/characters/outfit_peasant_slender.glb` (model) – upper chest from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP
-  - `game/characters/outfit_peasant_sturdy.glb` (model) – forearms and hands from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP
-  - `game/characters/outfit_ranger_slender.glb` (model) – hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP
-  - `game/characters/outfit_ranger_sturdy.glb` (model) – hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP
+  - `game/characters/outfit_peasant_slender.glb` (model) – upper chest from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)
+  - `game/characters/outfit_peasant_sturdy.glb` (model) – forearms and hands from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)
+  - `game/characters/outfit_ranger_slender.glb` (model) – hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)
+  - `game/characters/outfit_ranger_sturdy.glb` (model) – hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)
 
 ### Stylized Nature MegaKit – Quaternius
 
@@ -121,16 +137,30 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-stylized-nature.txt`
 - Soubory:
-  - `game/nature/bush_1.glb` (model) – simplified, leaf texture 256 px WebP, alpha-tested
+  - `game/nature/bush_1.glb` (model) – simplified, leaf texture 256 px WebP, alpha-tested; the red autumn leaf texture regraded to green (M4.3.1)
   - `game/nature/bush_2.glb` (model) – simplified, leaf and flower textures 256 px WebP, alpha-tested
+  - `game/nature/cover_clover.glb` (model) – ground cover: low clover-leaved rosette (Plant_7 reads better than the stalky Clover_1 at this size), its violet leaves regraded to clover green, used part of the leaf atlas only, alpha-tested
+  - `game/nature/cover_fern.glb` (model) – ground cover: used part of the leaf atlas only, alpha-tested, ≤ 64 triangles
+  - `game/nature/cover_flowers_a.glb` (model) – ground cover: leaf and flower textures cropped into one atlas (one material), alpha-tested, ≤ 96 triangles
+  - `game/nature/cover_flowers_b.glb` (model) – ground cover: leaf and flower textures cropped into one atlas (one material), alpha-tested, ≤ 96 triangles
+  - `game/nature/cover_grass_short.glb` (model) – ground cover: palette texture baked into vertex colours, ≤ 64 triangles, 0.35 m
+  - `game/nature/cover_grass_wispy.glb` (model) – ground cover: palette texture baked into vertex colours, ≤ 64 triangles, 0.3 m
+  - `game/nature/cover_mushroom.glb` (model) – ground cover: texture baked into vertex colours, three closed mushrooms ≤ 120 triangles (rare: 0.015 per m²), 0.22 m
+  - `game/nature/cover_pebbles.glb` (model) – ground cover: texture baked into vertex colours, ≤ 64 triangles, 0.35 m long
   - `game/nature/rock_1.glb` (model) – texture 256 px WebP
   - `game/nature/rock_2.glb` (model) – texture 256 px WebP
   - `game/nature/rock_3.glb` (model) – texture 256 px WebP
+  - `game/nature/tree_oak_1_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
   - `game/nature/tree_oak_1.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  - `game/nature/tree_oak_2_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
   - `game/nature/tree_oak_2.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  - `game/nature/tree_oak_3_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
   - `game/nature/tree_oak_3.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  - `game/nature/tree_pine_1_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
   - `game/nature/tree_pine_1.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  - `game/nature/tree_pine_2_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
   - `game/nature/tree_pine_2.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  - `game/nature/tree_pine_3_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
   - `game/nature/tree_pine_3.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
 
 ### Ultimate Animated Animals – Quaternius
@@ -253,7 +283,6 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/voxelcorelab-watercolor-terrain.txt`
 - Soubory:
-  - `game/terrain/cobble.webp` (textura) – 512 px WebP
   - `game/terrain/dirt.webp` (textura) – 512 px WebP
   - `game/terrain/forest.webp` (textura) – 512 px WebP
   - `game/terrain/grass.webp` (textura) – 512 px WebP

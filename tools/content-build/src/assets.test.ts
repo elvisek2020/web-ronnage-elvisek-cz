@@ -6,6 +6,7 @@ import {
   type AssetManifest,
   AssetManifestSchema,
   CharacterVisualsSchema,
+  EnvironmentVisualsSchema,
   type Visuals,
   WorldVisualsSchema,
 } from '@ronnage/content-schema';
@@ -97,6 +98,29 @@ describe('checkAssetManifest', () => {
       assets: { value, source: yaml.yaml },
     });
     expect(issues).toEqual([]);
+  });
+
+  it('accepts a planned entry whose pack is not shipped yet (M4.3.1)', async () => {
+    const m = manifest();
+    m.files['asset.planned'] = {
+      file: 'game/planned.glb',
+      kind: 'model',
+      pack: 'pack_not_downloaded',
+      sources: ['x.fbx'],
+      sha256: '0'.repeat(64),
+      bytes: 0,
+      max_bytes: 100,
+      group: 'detail',
+      clips: ['Idle'],
+      planned: true,
+    };
+    expect(await check(m)).toEqual([]);
+  });
+
+  it('counts the detail group outside the first-entry budget (M4.3.1)', async () => {
+    const m = manifest({ budget: { total_bytes: 1000, first_entry_bytes: 100 } });
+    m.files['asset.model_a']!.group = 'detail';
+    expect((await check(m)).map((i) => i.message)).toEqual([]);
   });
 
   it('reports an unknown pack', async () => {
@@ -227,11 +251,16 @@ function visualAssets(): AssetManifest {
   });
 }
 
-function runVisuals(v: ReturnType<typeof visuals>, assets: AssetManifest | null = visualAssets()) {
+function runVisuals(
+  v: ReturnType<typeof visuals>,
+  assets: AssetManifest | null = visualAssets(),
+  classes?: ReadonlyMap<string, unknown>,
+) {
   return checkVisuals({
     characters: loaded(v.characters, 'visuals/characters.yaml'),
     world: loaded(v.world, 'visuals/world.yaml'),
     assets: assets ?? undefined,
+    ...(classes ? { classes } : {}),
   });
 }
 
@@ -288,6 +317,78 @@ describe('checkVisuals', () => {
     expect(runVisuals(v).map((i) => i.message)).toEqual([
       'missing terrain layer ford',
       'wall needs segment_length_m',
+    ]);
+  });
+});
+
+describe('checkVisuals – M4.3.1 additions', () => {
+  async function environment(): Promise<NonNullable<Visuals['environment']>> {
+    const yaml = await loadYamlFile(
+      join(REAL_CONTENT, 'visuals/environment.yaml'),
+      'visuals/environment.yaml',
+    );
+    if (!yaml.ok) throw new Error('environment.yaml does not parse');
+    return EnvironmentVisualsSchema.parse(yaml.yaml.data);
+  }
+
+  function runWithEnvironment(
+    v: ReturnType<typeof visuals>,
+    env: NonNullable<Visuals['environment']>,
+  ) {
+    return checkVisuals({
+      characters: loaded(v.characters, 'visuals/characters.yaml'),
+      world: loaded(v.world, 'visuals/world.yaml'),
+      environment: loaded(env, 'visuals/environment.yaml'),
+      assets: visualAssets(),
+    });
+  }
+
+  it('reports far variants that do not match the variants', () => {
+    const v = visuals();
+    v.world.props.tree_oak = {
+      variants: ['asset.tree'],
+      far_variants: ['asset.tree', 'asset.tex'],
+      fit: 'height',
+    };
+    expect(runVisuals(v).map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'props.tree_oak.far_variants.1: asset asset.tex is a texture, expected model',
+      'props.tree_oak.far_variants: far_variants needs one entry per variant',
+    ]);
+  });
+
+  it('reports a class clip override whose clip is not in the asset', () => {
+    const v = visuals();
+    v.characters.animation_overrides = {
+      'class.warden': { idle: { asset: 'asset.anim', clip: 'Nope' } },
+    };
+    expect(runVisuals(v).map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'animation_overrides.class.warden.idle.clip: clip Nope is not in asset.anim',
+    ]);
+  });
+
+  it('reports a class clip override for an unknown class', () => {
+    const v = visuals();
+    v.characters.animation_overrides = {
+      'class.warden': { idle: { asset: 'asset.anim', clip: 'Idle' } },
+      'class.wardn': { idle: { asset: 'asset.anim', clip: 'Idle' } },
+    };
+    const classes = new Map<string, unknown>([['class.warden', {}]]);
+    expect(runVisuals(v, visualAssets(), classes).map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'animation_overrides.class.wardn: unknown class "class.wardn"',
+    ]);
+  });
+
+  it('reports ground cover of the wrong kind and an inverted scale range', async () => {
+    const env = await environment();
+    env.ground_cover.layers = {
+      grass: [
+        { asset: 'asset.tex', per_m2: 0.1, scale: [0.8, 1.2] },
+        { asset: 'asset.tree', per_m2: 0.1, scale: [1.2, 0.8] },
+      ],
+    };
+    expect(runWithEnvironment(visuals(), env).map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'ground_cover.layers.grass.0.asset: asset asset.tex is a texture, expected model',
+      'ground_cover.layers.grass.1.scale: scale must be [min, max]',
     ]);
   });
 });

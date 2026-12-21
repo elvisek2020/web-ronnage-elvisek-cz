@@ -5,8 +5,8 @@
  */
 import type { SmtpSecurity } from '../config';
 
-/** Kinds of e-mails the server sends (metric label `kind`). */
-export const MAIL_KINDS = ['verify_email'] as const;
+/** Kinds of e-mails the server sends (metric label `kind`). P1 adds `reset_password`. */
+export const MAIL_KINDS = ['verify_email', 'reset_password'] as const;
 export type MailKind = (typeof MAIL_KINDS)[number];
 
 /** A rendered e-mail: multipart/alternative text + HTML, Czech. */
@@ -77,6 +77,18 @@ export interface VerificationEmailInput {
 /** Renders the verification e-mail (bound to the i18n catalog in index.ts). */
 export type VerificationEmailComposer = (input: VerificationEmailInput) => MailMessage;
 
+/** Input of the password reset e-mail (P1, ADR 0018, docs/milestones/P1.md §3.6). */
+export interface PasswordResetEmailInput {
+  readonly to: string;
+  /** `passwordResetLink(PUBLIC_BASE_URL, token)`. */
+  readonly link: string;
+  /** PASSWORD_RESET_TTL_S (the e-mail states the expiry in hours or minutes). */
+  readonly ttlS: number;
+}
+
+/** Renders the password reset e-mail (`kind: 'reset_password'`, bound to the catalog in index.ts). */
+export type PasswordResetEmailComposer = (input: PasswordResetEmailInput) => MailMessage;
+
 /** ICU MessageFormat lookup for server-rendered texts (content/i18n/cs.yaml). */
 export type MailTranslate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -84,4 +96,8 @@ export type MailTranslate = (key: string, params?: Record<string, string | numbe
  * i18n keys the verification e-mail uses. Defined once in `@ronnage/content-schema`, which
  * content-build also uses to require them in content/i18n/cs.yaml.
  */
-export { VERIFICATION_EMAIL_I18N_KEYS } from '@ronnage/content-schema';
+export {
+  PASSWORD_RESET_EMAIL_I18N_KEYS,
+  SERVER_I18N_KEYS,
+  VERIFICATION_EMAIL_I18N_KEYS,
+} from '@ronnage/content-schema';

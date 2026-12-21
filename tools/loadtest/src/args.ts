@@ -1,6 +1,7 @@
 /** CLI arguments of the bot runner (docs/milestones/M2.md §8.2). Pure; throws LoadtestArgsError. */
 import { parseArgs } from 'node:util';
 import { DEFAULT_MAIL_SINK_URL } from '@ronnage/mail-sink';
+import { DEFAULT_MAX_DESYNC_M } from './steer';
 
 export interface LoadtestOptions {
   bots: number;
@@ -25,6 +26,34 @@ export interface LoadtestOptions {
   /** Bots attack the nearest visible mob now and then (M3). */
   attack: boolean;
   /**
+   * M4.5 (ADR 0016): share of bots (0..1) that run: `set_run {run: true}` after every `self` and
+   * `run: true` in every `move_to`.
+   */
+  runShare: number;
+  /**
+   * M4.6 (ADR 0022): share of bots (0..1) that steer with `steer` (keyboard movement: random angle
+   * held 1-4 s, pause 0.5-2 s, 200 ms heartbeats) instead of clicking `move_to`. Above 0 the
+   * steering bots also check that their position never enters a blocked cell (wall assertion).
+   */
+  steerShare: number;
+  /**
+   * M4.6: simulated round trip (ms) of the steering traffic of steering bots: `steer` goes out and
+   * `steer_ack`/`run_state`/`move_rejected` are handled `lagMs / 2` later (like `?lag=` in the
+   * browser client). 0 = no extra delay.
+   */
+  lagMs: number;
+  /**
+   * M4.6: the run fails when the p95 of the steering bots' prediction error (own `SteerPredictor`
+   * against `steer_ack`) reaches this many metres.
+   */
+  maxDesyncM: number;
+  /**
+   * M4.7: `chat say` messages per bot and minute (0 = bots stay silent). Jittered ±30 %; values up
+   * to `CHAT_ASSERT_MAX_PER_MINUTE` must never be refused by the server (new characters may send
+   * about 15 per minute), so any `chat_rejected` fails such a run.
+   */
+  chatPerMinute: number;
+  /**
    * Dev mail sink (M4.1): bots of an unverified account read the verification link there when the
    * server requires verification (ADR 0011 §9).
    */
@@ -43,6 +72,11 @@ export const LOADTEST_DEFAULTS = {
   bundle: 'content/dist/content.bundle.json',
   prefix: 'bot',
   mailSinkUrl: DEFAULT_MAIL_SINK_URL,
+  runShare: 0.5,
+  steerShare: 0,
+  lagMs: 0,
+  maxDesyncM: DEFAULT_MAX_DESYNC_M,
+  chatPerMinute: 0,
 } as const;
 
 /** Env fallback of `--mail-sink-url` (see tools/loadtest/.env.example). */
@@ -53,6 +87,9 @@ export const LOADTEST_LIMITS = {
   maxDurationS: 24 * 3600,
   maxRampMs: 60_000,
   maxWanderRadiusM: 1024,
+  maxLagMs: 1000,
+  /** `--chat`: one message per second at most (the server's rate for established characters). */
+  maxChatPerMinute: 60,
 } as const;
 
 /** Lower-case letters, digits and dashes; becomes the local part of the bot e-mails. */
@@ -68,8 +105,18 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
   --prefix <name>         account prefix, <prefix>-NNN@loadtest.ronnage.test (default ${LOADTEST_DEFAULTS.prefix})
   --metrics-url <url>     server /metrics (e.g. http://127.0.0.1:9464/metrics under pnpm dev) for the tick p99
   --max-tick-p99-ms <n>   fail when the tick p99 exceeds n ms (needs --metrics-url)
-  --assert-aoi            fail unless bots see fewer players than are in the zone (median)
+  --assert-aoi            fail unless bots see fewer players than are in the zone (median) and
+                          every path speed is walk or run (M4.5) and no steering step is faster
+                          than the bot's speed (M4.6)
   --attack                bots also attack the nearest visible mob now and then (M3; default off)
+  --run <share>           share of bots that run, 0-1 (M4.5; default ${LOADTEST_DEFAULTS.runShare})
+  --steer <share>         share of bots that steer with the keyboard protocol instead of clicking,
+                          0-1 (M4.6; default ${LOADTEST_DEFAULTS.steerShare}); fails on positions inside walls
+                          and when the p95 of the bots' prediction error reaches --max-desync-m
+  --lag <ms>              simulated round trip of the steering traffic, 0-${LOADTEST_LIMITS.maxLagMs} (M4.6; default ${LOADTEST_DEFAULTS.lagMs})
+  --max-desync-m <m>      prediction error limit (p95) of steering bots (M4.6; default ${LOADTEST_DEFAULTS.maxDesyncM})
+  --chat <per-minute>     each bot says something in Okolí this often, 0-${LOADTEST_LIMITS.maxChatPerMinute} (M4.7; default ${LOADTEST_DEFAULTS.chatPerMinute});
+                          up to 6 per minute any chat_rejected fails the run
   --mail-sink-url <url>   dev mail sink with the verification e-mails (M4.1; default ${LOADTEST_DEFAULTS.mailSinkUrl})
   --json                  print the summary as JSON
   --help                  show this help
@@ -93,6 +140,22 @@ function positiveNumber(name: string, raw: string, max: number): number {
   const value = Number(raw);
   if (raw.trim() === '' || !Number.isFinite(value) || value <= 0 || value > max) {
     throw new LoadtestArgsError(`--${name} must be a number in (0, ${max}], got "${raw}"`);
+  }
+  return value;
+}
+
+function share(name: string, raw: string): number {
+  const value = Number(raw);
+  if (raw.trim() === '' || !Number.isFinite(value) || value < 0 || value > 1) {
+    throw new LoadtestArgsError(`--${name} must be a number in 0-1, got "${raw}"`);
+  }
+  return value;
+}
+
+function nonNegativeNumber(name: string, raw: string, max: number): number {
+  const value = Number(raw);
+  if (raw.trim() === '' || !Number.isFinite(value) || value < 0 || value > max) {
+    throw new LoadtestArgsError(`--${name} must be a number in 0-${max}, got "${raw}"`);
   }
   return value;
 }
@@ -136,6 +199,11 @@ export function parseLoadtestArgs(
         'max-tick-p99-ms': { type: 'string' },
         'assert-aoi': { type: 'boolean', default: false },
         attack: { type: 'boolean', default: false },
+        run: { type: 'string', default: String(LOADTEST_DEFAULTS.runShare) },
+        steer: { type: 'string', default: String(LOADTEST_DEFAULTS.steerShare) },
+        lag: { type: 'string', default: String(LOADTEST_DEFAULTS.lagMs) },
+        'max-desync-m': { type: 'string', default: String(LOADTEST_DEFAULTS.maxDesyncM) },
+        chat: { type: 'string', default: String(LOADTEST_DEFAULTS.chatPerMinute) },
         'mail-sink-url': { type: 'string' },
         json: { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
@@ -188,6 +256,11 @@ export function parseLoadtestArgs(
     prefix: values.prefix,
     assertAoi: values['assert-aoi'],
     attack: values.attack,
+    runShare: share('run', values.run),
+    steerShare: share('steer', values.steer),
+    lagMs: integer('lag', values.lag, 0, LOADTEST_LIMITS.maxLagMs),
+    maxDesyncM: positiveNumber('max-desync-m', values['max-desync-m'], 100),
+    chatPerMinute: nonNegativeNumber('chat', values.chat, LOADTEST_LIMITS.maxChatPerMinute),
     mailSinkUrl,
     json: values.json,
     help: values.help,

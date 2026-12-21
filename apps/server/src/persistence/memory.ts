@@ -8,6 +8,7 @@ import type {
   AccountRecord,
   AccountRepository,
   EmailVerificationRepository,
+  PasswordResetRepository,
   SessionRecord,
   SessionRepository,
 } from '../auth/types';
@@ -26,6 +27,11 @@ export interface MemoryAccountRepository extends AccountRepository {
    * verification repository calls when a token is consumed).
    */
   setEmailVerifiedAt(id: string, verifiedAt: Date | null): void;
+  /**
+   * P1: sets `passwordHash` of an existing account and bumps `credentialsEpoch` (what the memory
+   * reset repository calls).
+   */
+  setPasswordHash(id: string, passwordHash: string): void;
 }
 
 export function createMemoryAccountRepository(
@@ -54,6 +60,7 @@ export function createMemoryAccountRepository(
         bannedUntil: null,
         createdAt: new Date(now()),
         emailVerifiedAt: null,
+        credentialsEpoch: 0,
       };
       byId.set(record.id, record);
       byEmail.set(key, record.id);
@@ -69,12 +76,22 @@ export function createMemoryAccountRepository(
       if (!record) throw new Error(`unknown account ${id}`);
       byId.set(id, { ...record, emailVerifiedAt });
     },
+    setPasswordHash(id, passwordHash) {
+      const record = byId.get(id);
+      if (!record) throw new Error(`unknown account ${id}`);
+      byId.set(id, { ...record, passwordHash, credentialsEpoch: record.credentialsEpoch + 1 });
+    },
   };
 }
 
 export interface MemorySessionRepository extends SessionRepository {
   /** Test helper: every stored row (rotated and revoked ones included). */
   all(): SessionRecord[];
+  /**
+   * P1: sets `revokedAt` on every not yet revoked row of the account; returns how many (what the
+   * memory reset repository calls, synchronously).
+   */
+  revokeAllForAccount(accountId: string, at: Date): number;
 }
 
 export function createMemorySessionRepository(
@@ -88,6 +105,7 @@ export function createMemorySessionRepository(
     accountId: string;
     familyId: string;
     expiresAt: Date;
+    credentialsEpoch: number;
   }) {
     if (rows.has(input.tokenHash)) throw new Error('duplicate session token hash');
     rows.set(input.tokenHash, {
@@ -116,6 +134,7 @@ export function createMemorySessionRepository(
         accountId: row.accountId,
         familyId: row.familyId,
         expiresAt: successor.expiresAt,
+        credentialsEpoch: row.credentialsEpoch,
       });
       return Promise.resolve(true);
     },
@@ -136,6 +155,16 @@ export function createMemorySessionRepository(
     },
     all() {
       return [...rows.values()];
+    },
+    revokeAllForAccount(accountId, at) {
+      let revoked = 0;
+      for (const [hash, row] of rows) {
+        if (row.accountId === accountId && row.revokedAt === null) {
+          rows.set(hash, { ...row, revokedAt: at });
+          revoked += 1;
+        }
+      }
+      return revoked;
     },
   };
 }
@@ -248,6 +277,11 @@ export interface MemoryVerificationTokenRow {
 export interface MemoryEmailVerificationRepository extends EmailVerificationRepository {
   /** Test helper: every stored row (used ones included). */
   all(): MemoryVerificationTokenRow[];
+  /**
+   * P1: deletes the account's unused tokens synchronously; returns how many (what the memory reset
+   * repository calls when a password reset is consumed).
+   */
+  deleteUnusedForAccount(accountId: string): number;
 }
 
 /**
@@ -314,6 +348,127 @@ export function createMemoryEmailVerificationRepository(
         }
       }
       return Promise.resolve(false);
+    },
+    all() {
+      return [...rows.values()];
+    },
+    deleteUnusedForAccount(accountId) {
+      let deleted = 0;
+      for (const [hash, row] of rows) {
+        if (row.accountId === accountId && row.usedAt === null) {
+          rows.delete(hash);
+          deleted += 1;
+        }
+      }
+      return deleted;
+    },
+  };
+}
+
+/** One stored password reset token (test helper view, P1). */
+export interface MemoryPasswordResetTokenRow {
+  readonly tokenHash: string;
+  readonly accountId: string;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+  readonly usedAt: Date | null;
+}
+
+export interface MemoryPasswordResetRepository extends PasswordResetRepository {
+  /** Test helper: every stored row (used ones included). */
+  all(): MemoryPasswordResetTokenRow[];
+}
+
+/**
+ * In-memory PasswordResetRepository (P1, ADR 0018) with the Drizzle semantics (see the interface
+ * in auth/types.ts): `consume` sets the password through `accounts.setPasswordHash`, confirms the
+ * e-mail through `accounts.setEmailVerifiedAt` (only when null), deletes the account's unused
+ * verification tokens through `emailVerifications.deleteUnusedForAccount` and revokes sessions
+ * through `sessions.revokeAllForAccount` – all synchronously before resolving (atomic like the
+ * transaction: two parallel consumes of one token give exactly one `ok`).
+ */
+export function createMemoryPasswordResetRepository(
+  deps: {
+    accounts: MemoryAccountRepository;
+    sessions: MemorySessionRepository;
+    emailVerifications: MemoryEmailVerificationRepository;
+  },
+  options: MemoryRepositoryOptions = {},
+): MemoryPasswordResetRepository {
+  const clock = options.now ?? Date.now;
+  const rows = new Map<string, MemoryPasswordResetTokenRow>();
+
+  const deleteWhere = (predicate: (row: MemoryPasswordResetTokenRow) => boolean): number => {
+    let deleted = 0;
+    for (const [hash, row] of rows) {
+      if (predicate(row)) {
+        rows.delete(hash);
+        deleted += 1;
+      }
+    }
+    return deleted;
+  };
+
+  type Check =
+    | { ok: true; row: MemoryPasswordResetTokenRow }
+    | { ok: false; reason: 'not_found' | 'used' | 'expired' };
+  const check = (tokenHash: string, now: Date): Check => {
+    const row = rows.get(tokenHash);
+    if (!row) return { ok: false, reason: 'not_found' };
+    if (row.usedAt !== null) return { ok: false, reason: 'used' };
+    if (row.expiresAt.getTime() <= now.getTime()) return { ok: false, reason: 'expired' };
+    return { ok: true, row };
+  };
+
+  return {
+    issue(input, now) {
+      deleteWhere(
+        (row) =>
+          row.accountId === input.accountId &&
+          (row.usedAt === null || row.expiresAt.getTime() <= now.getTime()),
+      );
+      if (rows.has(input.tokenHash)) {
+        return Promise.reject(new Error('duplicate password reset token hash'));
+      }
+      rows.set(input.tokenHash, {
+        tokenHash: input.tokenHash,
+        accountId: input.accountId,
+        createdAt: new Date(clock()),
+        expiresAt: input.expiresAt,
+        usedAt: null,
+      });
+      return Promise.resolve();
+    },
+    peek(tokenHash, now) {
+      const result = check(tokenHash, now);
+      return Promise.resolve(result.ok ? { ok: true, accountId: result.row.accountId } : result);
+    },
+    async consume(tokenHash, passwordHash, now) {
+      // Every write happens synchronously before the first await: the check-and-set of `usedAt`
+      // cannot interleave with another consume, and no other request sees a half-done reset.
+      const result = check(tokenHash, now);
+      if (!result.ok) return result;
+      const { accountId } = result.row;
+      rows.set(tokenHash, { ...result.row, usedAt: now });
+      deps.accounts.setPasswordHash(accountId, passwordHash);
+      deleteWhere((row) => row.accountId === accountId && row.usedAt === null);
+      deps.emailVerifications.deleteUnusedForAccount(accountId);
+      const sessionsRevoked = deps.sessions.revokeAllForAccount(accountId, now);
+      // The memory account repository resolves a stored value. Nothing can confirm the e-mail
+      // in between: the account's unused verification tokens are already gone.
+      const record = await deps.accounts.findById(accountId);
+      const verifiedNow = record !== null && record.emailVerifiedAt === null;
+      if (verifiedNow) deps.accounts.setEmailVerifiedAt(accountId, now);
+      return { ok: true, accountId, verifiedNow, sessionsRevoked };
+    },
+    deleteStale(before) {
+      const t = before.getTime();
+      return Promise.resolve(
+        deleteWhere(
+          (row) =>
+            row.expiresAt.getTime() <= t || (row.usedAt !== null && row.usedAt.getTime() <= t),
+        ),
+      );
     },
     all() {
       return [...rows.values()];

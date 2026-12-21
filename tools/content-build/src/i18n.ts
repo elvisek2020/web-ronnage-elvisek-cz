@@ -6,13 +6,23 @@
 import { parse } from '@formatjs/icu-messageformat-parser';
 import { SERVER_I18N_KEYS } from '@ronnage/content-schema';
 import {
+  CHAT_REJECT_REASONS,
   COMBAT_REJECT_REASONS,
   ERROR_CODES,
+  GM_REJECT_REASONS,
+  GM_SUCCESS_KEYS,
   HTTP_ERRORS,
   MOVE_REJECT_REASONS,
+  SOCIAL_REJECT_REASONS,
+  SOCIAL_SUCCESS_KEYS,
+  SYSTEM_MESSAGE_KEYS,
 } from '@ronnage/protocol';
+import { CHAT_I18N_KEYS } from './chat-i18n-keys';
 import { LOOK_I18N_KEYS } from './look-i18n-keys';
+import { NAV_I18N_KEYS } from './nav-i18n-keys';
+import { OPS_I18N_KEYS } from './ops-i18n-keys';
 import { SHELL_I18N_KEYS } from './shell-i18n-keys';
+import { STEER_I18N_KEYS } from './steer-i18n-keys';
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -137,11 +147,22 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...CLIENT_I18N_KEYS,
     ...SHELL_I18N_KEYS,
     ...LOOK_I18N_KEYS,
+    ...NAV_I18N_KEYS,
+    ...OPS_I18N_KEYS,
+    ...STEER_I18N_KEYS,
+    ...CHAT_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),
     ...Object.values(MOVE_REJECT_REASONS).map((reason) => reason.i18nKey),
     ...Object.values(COMBAT_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // M4.7 (docs/milestones/M4.7.md §3, §9).
+    ...Object.values(CHAT_REJECT_REASONS).map((reason) => reason.i18nKey),
+    ...Object.values(GM_REJECT_REASONS).map((reason) => reason.i18nKey),
+    ...Object.values(GM_SUCCESS_KEYS),
+    ...Object.values(SOCIAL_REJECT_REASONS).map((reason) => reason.i18nKey),
+    ...Object.values(SOCIAL_SUCCESS_KEYS),
+    ...Object.values(SYSTEM_MESSAGE_KEYS),
   ]),
 ];
 

@@ -9,6 +9,7 @@
 import {
   GROUND_TYPES,
   decodeGroundRuns,
+  type EnvironmentVisuals,
   type GroundType,
   type WorldVisuals,
   type ZoneScene,
@@ -30,11 +31,21 @@ import {
   type Texture,
 } from 'three';
 import type { AssetRegistry } from './assets/asset-registry';
+import { textureAnisotropy } from './renderer';
 import {
   addSplatAttributes,
+  createTerrainDetailMaterial,
   createTerrainMaterial,
+  planTerrainDetail,
   planTerrainShader,
+  type TerrainShaderPlan,
 } from './world/terrain-material';
+import {
+  createWaterMaterial,
+  waterDepthField,
+  waterDetailGeometry,
+  type WaterMaterial,
+} from './world/water-material';
 
 /** Base colour per ground type (water = the visible bed under the translucent surface). */
 export const GROUND_COLORS: Readonly<Record<GroundType, number>> = {
@@ -386,6 +397,10 @@ export interface TerrainAssets {
 export interface TerrainQuality {
   readonly terrain: 'flat' | 'textured';
   readonly waterAnimated: boolean;
+  /** M4.3.1: two-scale sampling, noisy borders, smooth normals (needs `textured` + environment). */
+  readonly terrainDetail?: boolean;
+  /** M4.3.1: shader water with depth tint, ripples and shore foam (needs an environment). */
+  readonly waterDetail?: boolean;
 }
 
 /** Ford surface over the textured water: paler and more see-through than the stream. */
@@ -394,6 +409,8 @@ const FORD_TEXTURED_OPACITY = 0.42;
 
 export interface Terrain {
   readonly group: Group;
+  /** The decoded ground grid (ground cover placement reads it). */
+  readonly field: GroundField;
   /** Surface height (terrain or water surface) at a world point, for placing figures and markers. */
   readonly heightAt: (x: number, z: number) => number;
   /**
@@ -412,8 +429,15 @@ export function waterScroll(nowMs: number, flowMps: number, tileM: number): numb
   return repeats - Math.floor(repeats);
 }
 
-/** Builds the terrain mesh and water surface of a zone scene. */
-export function buildTerrain(scene: ZoneScene, assets: TerrainAssets | null = null): Terrain {
+/**
+ * Builds the terrain mesh and water surface of a zone scene. `environment` (M4.3.1) enables the
+ * detail terrain and the shader water when the quality asks for them.
+ */
+export function buildTerrain(
+  scene: ZoneScene,
+  assets: TerrainAssets | null = null,
+  environment: EnvironmentVisuals | null = null,
+): Terrain {
   const field = decodeGround(scene);
   const heights = terrainHeights(field);
   const group = new Group();
@@ -448,6 +472,45 @@ export function buildTerrain(scene: ZoneScene, assets: TerrainAssets | null = nu
   let disposed = false;
   let loading = false;
   let groundTextured: MeshLambertMaterial | null = null;
+  // M4.3.1 detail look (created on first use).
+  let detail = false;
+  let waterDetailOn = false;
+  let groundPlan: TerrainShaderPlan | null = null;
+  let groundDetail: MeshLambertMaterial | null = null;
+  let waterDetail: { mesh: Mesh; water: WaterMaterial; ford: WaterMaterial } | null = null;
+  const tileM = assets?.visuals.terrain.tile_m ?? 1;
+  const groundDetailMaterial = (): MeshLambertMaterial | null => {
+    if (!environment || !groundPlan) return null;
+    groundDetail ??= createTerrainDetailMaterial(
+      planTerrainDetail(groundPlan, environment.terrain_detail, tileM),
+      tileM,
+      textureAnisotropy(),
+    );
+    return groundDetail;
+  };
+  /** Shader water: own per-cell geometry with the depth attribute, ford reuses its surface. */
+  const ensureWaterDetail = () => {
+    if (waterDetail || !environment || (!waterMesh && !fordMesh)) return waterDetail;
+    const flowMps = assets?.visuals.water.flow_mps ?? 0;
+    const sheen = new Color(environment.sky.horizon);
+    const water = createWaterMaterial(environment.water_detail, { flowMps, ford: false, sheen });
+    const ford = createWaterMaterial(environment.water_detail, { flowMps, ford: true, sheen });
+    const geometry = waterMesh
+      ? waterDetailGeometry(
+          field,
+          waterSurfaceMask(field),
+          WATER_SURFACE_Y,
+          waterDepthField(field, heights, WATER_SURFACE_Y, WATER_BED_Y),
+        )
+      : null;
+    const mesh = new Mesh(geometry ?? new BufferGeometry(), water.material);
+    mesh.name = 'terrain:water_detail';
+    mesh.renderOrder = 1;
+    mesh.visible = false;
+    group.add(mesh);
+    waterDetail = { mesh, water, ford };
+    return waterDetail;
+  };
   let waterTextured: {
     water: MeshLambertMaterial;
     ford: MeshLambertMaterial;
@@ -455,10 +518,16 @@ export function buildTerrain(scene: ZoneScene, assets: TerrainAssets | null = nu
   } | null = null;
 
   const applyMaterials = () => {
-    ground.material = textured && groundTextured ? groundTextured : terrainMaterial;
+    const detailGround = textured && detail ? groundDetailMaterial() : null;
+    ground.material =
+      detailGround ?? (textured && groundTextured ? groundTextured : terrainMaterial);
     const useWater = textured && waterTextured !== null;
     if (waterMesh) waterMesh.material = useWater ? waterTextured!.water : waterMaterial;
     if (fordMesh) fordMesh.material = useWater ? waterTextured!.ford : fordMaterial;
+    const shader = waterDetailOn ? ensureWaterDetail() : null;
+    if (waterMesh) waterMesh.visible = !shader;
+    if (waterDetail) waterDetail.mesh.visible = shader !== null && waterMesh !== null;
+    if (shader && fordMesh) fordMesh.material = shader.ford.material;
   };
 
   const loadTextures = (source: TerrainAssets) => {
@@ -477,10 +546,8 @@ export function buildTerrain(scene: ZoneScene, assets: TerrainAssets | null = nu
       if (disposed || !results.some(([, texture]) => texture !== null)) return;
       addSplatAttributes(ground.geometry, field, terrainShades(field));
       const textures = Object.fromEntries(results) as Partial<Record<GroundType, Texture | null>>;
-      groundTextured = createTerrainMaterial(
-        planTerrainShader(textures, GROUND_COLORS),
-        terrain.tile_m,
-      );
+      groundPlan = planTerrainShader(textures, GROUND_COLORS);
+      groundTextured = createTerrainMaterial(groundPlan, terrain.tile_m);
       applyMaterials();
     });
     if (!waterMesh && !fordMesh) return;
@@ -525,16 +592,30 @@ export function buildTerrain(scene: ZoneScene, assets: TerrainAssets | null = nu
       waterTextured.map.offset.y = -waterScroll(performance.now(), flow, tile);
     };
   }
+  // Shader water: one clock for stream and ford, advanced only while animated and drawn.
+  const tickWater = () => {
+    if (!animated || !waterDetail) return;
+    const seconds = performance.now() / 1000;
+    waterDetail.water.setTime(seconds);
+    waterDetail.ford.setTime(seconds);
+  };
 
   return {
     group,
+    field,
     heightAt: (x, z) => surfaceHeightAt(field, heights, x, z),
     setQuality(quality) {
       textured = quality.terrain === 'textured' && assets !== null;
       animated = quality.waterAnimated;
+      detail = quality.terrainDetail === true && environment !== null;
+      waterDetailOn = quality.waterDetail === true && environment !== null;
       if (textured && assets) loadTextures(assets);
       if (!animated && waterTextured) waterTextured.map.offset.y = 0;
       applyMaterials();
+      if (waterDetail) {
+        waterDetail.mesh.onBeforeRender = tickWater;
+        if (fordMesh) fordMesh.onBeforeRender = tickWater;
+      }
     },
     dispose() {
       disposed = true;
@@ -543,6 +624,12 @@ export function buildTerrain(scene: ZoneScene, assets: TerrainAssets | null = nu
       fordMesh?.geometry.dispose();
       stones?.dispose();
       groundTextured?.dispose();
+      groundDetail?.dispose();
+      if (waterDetail) {
+        waterDetail.mesh.geometry.dispose();
+        waterDetail.water.dispose();
+        waterDetail.ford.dispose();
+      }
       if (waterTextured) {
         waterTextured.water.dispose();
         waterTextured.ford.dispose();

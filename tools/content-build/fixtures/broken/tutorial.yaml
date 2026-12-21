@@ -1,0 +1,8 @@
+# M4.6: valid on purpose (the broken fixture tests other files).
+version: 1
+auto_start_max_level: 3
+steps:
+  - id: move
+    title_key: ui.tutorial.step.move.title
+    text_key: ui.tutorial.step.move.text
+    trigger: { type: move, distance_m: 8 }

@@ -20,6 +20,13 @@ describe('escapeAction', () => {
     );
   });
 
+  it('closes the zone map (a fullscreen overlay, M4.5) before the panel and the target', () => {
+    // The map is an overlay without the game menu: App passes overlayOpen = depth > 0.
+    expect(escapeAction({ ...WORLD, overlayOpen: true, statsOpen: true, hasTarget: true })).toBe(
+      'close_overlay',
+    );
+  });
+
   it('in the world: menu, then character panel, then target, else opens the menu', () => {
     expect(escapeAction({ ...WORLD, menuOpen: true, statsOpen: true, hasTarget: true })).toBe(
       'close_menu',
@@ -49,7 +56,16 @@ describe('escapeAction', () => {
   });
 
   it('does nothing on the other screens', () => {
-    for (const screen of ['boot', 'title', 'verify', 'verify_link', 'characters'] as const) {
+    const screens = [
+      'boot',
+      'title',
+      'verify',
+      'verify_link',
+      'forgot_password',
+      'reset_password',
+      'characters',
+    ] as const;
+    for (const screen of screens) {
       expect(escapeAction({ ...WORLD, screen, hasTarget: true, statsOpen: true })).toBe('none');
     }
   });

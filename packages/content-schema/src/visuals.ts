@@ -1,14 +1,15 @@
 /**
  * Client render mapping (M4.3, docs/milestones/M4.3.md §5.3): which shipped assets draw what.
  * `content/visuals/characters.yaml` (character animations, gear sockets, creatures, figure rules)
- * and `content/visuals/world.yaml` (terrain layers, water, props and structures) →
- * `ContentBundle.visuals`. Only the client reads it (baked into the build like the i18n catalog);
+ * and `content/visuals/world.yaml` (terrain layers, water, props and structures), since M4.3.1
+ * `content/visuals/environment.yaml` (lights, sky, fog colour, terrain/water detail, ground cover)
+ * → `ContentBundle.visuals`. Only the client reads it (baked into the build like the i18n catalog);
  * the server ignores it. Presentation numbers live here, not in balance.yaml (they never affect
  * game rules). Every asset/clip reference is checked by content-build against `assets.yaml`.
  */
 import { z } from 'zod';
 import { AssetId } from './appearance';
-import { HexColor, NonNegative, Positive } from './common';
+import { ClassId, HexColor, NonNegative, Positive, Probability } from './common';
 import { GROUND_TYPES, PROP_MODELS } from './maps';
 import { MOB_MODELS } from './schemas';
 
@@ -84,6 +85,19 @@ export const FigureRulesSchema = z.strictObject({
   attack_max_speedup: z.number().min(1),
   /** Height of the character model's head top (m): nameplate, picking, preview framing. */
   character_height_m: Positive,
+  /**
+   * M4.5: ground speed at which the `run` loop plays at time scale 1 (m/s). Faster figures play
+   * it proportionally faster (running at 7 m/s with 5 here = 1.4x), clamped by the client.
+   * Absent = always time scale 1 (pre-M4.5).
+   */
+  run_clip_speed_mps: Positive.optional(),
+  /**
+   * M4.3.1 (docs/milestones/M4.3.1.md §6.3): how strongly the `outfit_color` tint replaces the
+   * cloth colour (0 = untinted texture, 1 = full tint). Applied only where the outfit mesh's
+   * `_TINT_MASK` vertex attribute is 1 (whole outfit without the attribute). Absent = the M4.3
+   * plain multiply.
+   */
+  outfit_tint_strength: Probability.optional(),
 });
 export type FigureRules = z.output<typeof FigureRulesSchema>;
 
@@ -100,6 +114,13 @@ export const CharacterVisualsSchema = z.strictObject({
   /** Every `MOB_MODELS` id needs an entry (content-build). */
   creatures: z.partialRecord(z.enum(MOB_MODELS), CreatureVisualSchema),
   rules: FigureRulesSchema,
+  /**
+   * M4.3.1 (§6.2): per-class replacements of logical clips (e.g. a shield idle for the warden, a
+   * staff idle for the rune mage). Class id -> clip -> clip ref; checked like `animations`.
+   */
+  animation_overrides: z
+    .record(ClassId, z.partialRecord(z.enum(CHARACTER_CLIPS), ClipRefSchema))
+    .optional(),
 });
 export type CharacterVisuals = z.output<typeof CharacterVisualsSchema>;
 
@@ -111,6 +132,12 @@ export type CharacterVisuals = z.output<typeof CharacterVisualsSchema>;
  * `segment_length_m` along the prop; `decor` models are placed deterministically on or around the
  * prop (house: door, windows, chimney; stall: barrels, crates). Models without an entry keep their
  * procedural look (also the fallback while loading, on load errors and on the `low` preset).
+ *
+ * M4.3.1 (docs/milestones/M4.3.1.md §5): `wall`/`gate` with `textures` (`wall`, `cap`, gate also
+ * `roof`) are drawn as textured procedural masonry (+ `battlements`) instead of repeating
+ * `variants`; `well` has `variants` (assembled well) + `decor` (bucket); house `decor` may list a
+ * 4th entry (wall lantern beside the door), gate `decor` = [portcullis, banner], stall `decor` may
+ * list produce crates/barrels after [barrel, crate]; trees may have `far_variants`.
  */
 export const PropVisualSchema = z.strictObject({
   variants: z.array(AssetId).min(1).optional(),
@@ -122,6 +149,18 @@ export const PropVisualSchema = z.strictObject({
   segment_length_m: Positive.optional(),
   /** Colour multiplied into the asset materials (recolour Kenney stone to the town palette). */
   tint: HexColor.optional(),
+  /**
+   * M4.3.1 (§5.2): simplified far versions of `variants` (same length and order, `kind: model`).
+   * Instances farther than the quality preset's `treeLodDistanceM` from the camera draw these.
+   */
+  far_variants: z.array(AssetId).min(1).optional(),
+  /**
+   * M4.3.1 (§5.3): crenellations on top of a textured `wall`/`gate` (merlon width, height and
+   * gap along the wall, metres).
+   */
+  battlements: z
+    .strictObject({ merlon_m: Positive, height_m: Positive, gap_m: Positive })
+    .optional(),
 });
 export type PropVisual = z.output<typeof PropVisualSchema>;
 
@@ -146,8 +185,137 @@ export const WorldVisualsSchema = z.strictObject({
 });
 export type WorldVisuals = z.output<typeof WorldVisualsSchema>;
 
+// --- M4.3.1: environment (docs/milestones/M4.3.1.md §4) ------------------------------------------
+
+/** Renderer tone mapping operator (three: ACESFilmic, AgX, Neutral, none). */
+export const TONE_MAPPINGS = ['aces', 'agx', 'neutral', 'none'] as const;
+export type ToneMappingName = (typeof TONE_MAPPINGS)[number];
+
+/**
+ * Colour pipeline and lights of the world and the lobby preview. Intensities are three.js
+ * physically based units (the renderer keeps `useLegacyLights` off since r155).
+ */
+export const LightingSchema = z.strictObject({
+  tone_mapping: z.enum(TONE_MAPPINGS),
+  /** `renderer.toneMappingExposure`. */
+  exposure: Positive,
+  sun: z.strictObject({
+    color: HexColor,
+    intensity: NonNegative,
+    /** Angle above the horizon (degrees) and compass direction it shines from (0 = north, 90 = east). */
+    elevation_deg: z.number().min(5).max(90),
+    azimuth_deg: z.number().min(0).max(360),
+  }),
+  hemisphere: z.strictObject({ sky: HexColor, ground: HexColor, intensity: NonNegative }),
+  /** Flat fill light; 0 disables it. */
+  ambient: z.strictObject({ color: HexColor, intensity: NonNegative }),
+  shadow: z.strictObject({
+    /** `shadow.bias` (depth, negative pulls shadows towards the light). */
+    bias: z.number().min(-0.01).max(0.01),
+    /** `shadow.normalBias` (world units along the normal). */
+    normal_bias: z.number().min(0).max(0.5),
+    /** PCF soft radius (only `PCFShadowMap`; `PCFSoftShadowMap` ignores it). */
+    radius: z.number().min(0).max(8),
+    /** Half extent of the sun's shadow frustum around the camera focus (m). */
+    extent_m: Positive,
+  }),
+});
+export type Lighting = z.output<typeof LightingSchema>;
+
+/** Gradient sky dome (quality `skyDome`; the flat `horizon` colour otherwise). */
+export const SkySchema = z.strictObject({
+  zenith: HexColor,
+  horizon: HexColor,
+  /** Colour below the horizon (hidden by the ground and fog; avoids a black rim). */
+  ground: HexColor,
+  /** Exponent of the zenith → horizon gradient (higher = thinner horizon band). */
+  exponent: Positive,
+  /** Glow around the sun direction. */
+  sun_glow: HexColor,
+  /** Angular size of the glow (0–1, larger = wider). */
+  sun_glow_size: Probability,
+});
+export type Sky = z.output<typeof SkySchema>;
+
+/** Terrain look beyond M4.3's one-scale splat (quality `terrainDetail`). */
+export const TerrainDetailSchema = z.strictObject({
+  /** Metres per texture repeat per ground type (others use `world.terrain.tile_m`). */
+  layer_tile_m: z.partialRecord(z.enum(GROUND_TYPES), Positive),
+  /** Second, larger sampling scale mixed in against visible repetition (m per repeat). */
+  macro_tile_m: Positive,
+  /** Share of the macro sample (0 = off). */
+  macro_strength: Probability,
+  /** World size of the noise that breaks up ground-type borders (m). */
+  blend_noise_m: Positive,
+  /** Border sharpness: 1 = the soft 1-cell blend of M4.3, higher = crisper, noisy edges. */
+  blend_sharpness: z.number().min(1).max(16),
+  /** Share of the flat palette hue mixed into each texture (M4.3 constant 0.35). */
+  palette_mix: Probability,
+  /** Smooth vertex normals instead of faceted flat shading. */
+  smooth_normals: z.boolean(),
+});
+export type TerrainDetail = z.output<typeof TerrainDetailSchema>;
+
+/** Shader water (quality `waterDetail`; the M4.3 scrolling texture otherwise). */
+export const WaterDetailSchema = z.strictObject({
+  shallow_color: HexColor,
+  deep_color: HexColor,
+  /** Opacity at the shore and in the middle of the stream. */
+  shallow_opacity: Probability,
+  deep_opacity: Probability,
+  foam_color: HexColor,
+  /** Width of the foam line along the shore (m). */
+  foam_width_m: NonNegative,
+  /** Size of one ripple cell (m) and how strongly ripples bend the lighting (0–1). */
+  ripple_m: Positive,
+  ripple_strength: Probability,
+  /** Ford: colour and opacity of the thin surface over the shallow bed. */
+  ford_color: HexColor,
+  ford_opacity: Probability,
+});
+export type WaterDetail = z.output<typeof WaterDetailSchema>;
+
+/** One kind of instanced ground cover on a ground type (grass tufts, flowers, pebbles). */
+export const GroundCoverLayerSchema = z.strictObject({
+  asset: AssetId,
+  /** Instances per square metre at quality `groundCoverDensity` 1. */
+  per_m2: NonNegative,
+  /** Uniform scale range of an instance. */
+  scale: z.tuple([Positive, Positive]),
+  /** Colour multiplied into the model (optional). */
+  tint: HexColor.optional(),
+});
+export type GroundCoverLayer = z.output<typeof GroundCoverLayerSchema>;
+
+export const GroundCoverSchema = z.strictObject({
+  /** Size of a cover cell (m): instances are generated per cell around the camera focus. */
+  cell_m: Positive,
+  /** Keep this far from props that block movement and from paths (m). */
+  clearance_m: NonNegative,
+  /** Ground type -> cover kinds growing there. */
+  layers: z.partialRecord(z.enum(GROUND_TYPES), z.array(GroundCoverLayerSchema).min(1)),
+});
+export type GroundCover = z.output<typeof GroundCoverSchema>;
+
+/** `content/visuals/environment.yaml` (M4.3.1): light, sky, fog colour, terrain/water detail, cover. */
+export const EnvironmentVisualsSchema = z.strictObject({
+  lighting: LightingSchema,
+  sky: SkySchema,
+  /** Fog colour (should match the sky horizon); distances come from the quality preset. */
+  fog: z.strictObject({ color: HexColor }),
+  terrain_detail: TerrainDetailSchema,
+  water_detail: WaterDetailSchema,
+  ground_cover: GroundCoverSchema,
+});
+export type EnvironmentVisuals = z.output<typeof EnvironmentVisualsSchema>;
+
 export const VisualsSchema = z.strictObject({
   characters: CharacterVisualsSchema,
   world: WorldVisualsSchema,
+  /**
+   * M4.3.1, optional so bundles and test fixtures without it stay valid: absent = the M4.3 look
+   * (fixed lights in code, flat sky colour, one-scale terrain, scrolling water, no ground cover).
+   */
+  environment: EnvironmentVisualsSchema.optional(),
 });
 export type Visuals = z.output<typeof VisualsSchema>;

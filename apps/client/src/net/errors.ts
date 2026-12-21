@@ -21,6 +21,9 @@ const FATAL_CODES = new Set<number>([
   ERROR_CODES.character_not_found.code,
   ERROR_CODES.kicked_duplicate_login.code,
   ERROR_CODES.email_not_verified.code,
+  // M4.7: banned account, GM kick (never auto-rejoin).
+  ERROR_CODES.banned.code,
+  ERROR_CODES.kicked.code,
 ]);
 
 /**

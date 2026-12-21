@@ -16,18 +16,23 @@ import { createAccessTokenService } from '../src/auth/tokens';
 import type { ApiDeps, HttpRateLimits, RateLimitRule } from '../src/http/types';
 import {
   createRecordingMailer,
+  type PasswordResetEmailComposer,
   type RecordingMailer,
   type VerificationEmailComposer,
 } from '../src/mail';
 import { createMetrics, type ServerMetrics } from '../src/metrics';
 import {
   createMemoryAccountRepository,
+  createMemoryBugReportRepository,
   createMemoryCharacterRepository,
   createMemoryEmailVerificationRepository,
+  createMemoryPasswordResetRepository,
   createMemorySessionRepository,
   type MemoryAccountRepository,
+  type MemoryBugReportRepository,
   type MemoryCharacterRepository,
   type MemoryEmailVerificationRepository,
+  type MemoryPasswordResetRepository,
   type MemorySessionRepository,
 } from '../src/persistence';
 import { emptyContent, TEST_BALANCE, TEST_ZONE, testDeps, testMob } from './fixtures';
@@ -109,6 +114,7 @@ export function httpTestContent(): ContentBundle {
         ],
       },
       stats: TEST_BALANCE.stats,
+      ui: TEST_BALANCE.ui,
     },
   };
 }
@@ -197,6 +203,9 @@ export const GENEROUS_RATE_LIMITS: HttpRateLimits = {
   refreshPerIp: GENEROUS,
   createCharacterPerAccount: GENEROUS,
   verifyEmailPerIp: GENEROUS,
+  passwordResetRequestPerIp: GENEROUS,
+  passwordResetConfirmPerIp: GENEROUS,
+  bugReportPerAccount: GENEROUS,
 };
 
 /** M4.1: public origin used in test verification links. */
@@ -212,6 +221,19 @@ export const testVerificationComposer: VerificationEmailComposer = (input) => ({
   subject: 'verify',
   text: input.link,
   html: `<a href="${input.link}">verify</a>`,
+  actionUrl: input.link,
+});
+
+/**
+ * P1: trivial reset composer for route tests (the real one is tested in mail-*.test.ts): the link
+ * is the whole text and the only HTML anchor.
+ */
+export const testPasswordResetComposer: PasswordResetEmailComposer = (input) => ({
+  kind: 'reset_password',
+  to: input.to,
+  subject: 'reset',
+  text: input.link,
+  html: `<a href="${input.link}">reset</a>`,
   actionUrl: input.link,
 });
 
@@ -253,6 +275,9 @@ export interface ApiHarness {
   /** M4.1. */
   readonly emailVerifications: MemoryEmailVerificationRepository;
   readonly mailer: RecordingMailer;
+  /** P1. */
+  readonly passwordResets: MemoryPasswordResetRepository;
+  readonly bugReports: MemoryBugReportRepository;
 }
 
 export function createApiHarness(
@@ -264,6 +289,8 @@ export function createApiHarness(
      * tests pass `{ required: true }` (cooldown 60 s, 5 per day, TTL 24 h unless overridden).
      */
     emailVerification?: Partial<ApiDeps['settings']['emailVerification']>;
+    /** P1 settings. Default: enabled, TTL 1 h, cooldown 60 s, 5 per day. */
+    passwordReset?: Partial<ApiDeps['settings']['passwordReset']>;
   } = {},
 ): ApiHarness {
   const clock = manualClock();
@@ -273,6 +300,11 @@ export function createApiHarness(
   const characters = createMemoryCharacterRepository({ now: clock.now });
   const emailVerifications = createMemoryEmailVerificationRepository(accounts, { now: clock.now });
   const mailer = createRecordingMailer();
+  const passwordResets = createMemoryPasswordResetRepository(
+    { accounts, sessions, emailVerifications },
+    { now: clock.now },
+  );
+  const bugReports = createMemoryBugReportRepository({ now: clock.now });
   const deps: ApiDeps = {
     accounts,
     sessions,
@@ -295,14 +327,36 @@ export function createApiHarness(
         resendMaxPerDay: 5,
         ...overrides.emailVerification,
       },
+      passwordReset: {
+        enabled: true,
+        tokenTtlS: 3600,
+        publicBaseUrl: TEST_PUBLIC_BASE_URL,
+        cooldownS: 60,
+        maxPerDay: 5,
+        ...overrides.passwordReset,
+      },
     },
     now: clock.now,
     ...(overrides.passwords ? { passwords: overrides.passwords } : {}),
     emailVerifications,
     mailer,
     composeVerificationEmail: testVerificationComposer,
+    passwordResets,
+    composePasswordResetEmail: testPasswordResetComposer,
+    bugReports,
   };
-  return { deps, clock, metrics, accounts, sessions, characters, emailVerifications, mailer };
+  return {
+    deps,
+    clock,
+    metrics,
+    accounts,
+    sessions,
+    characters,
+    emailVerifications,
+    mailer,
+    passwordResets,
+    bugReports,
+  };
 }
 
 export interface RunningApi {

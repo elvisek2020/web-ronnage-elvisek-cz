@@ -32,6 +32,11 @@ export interface AccountRecord {
   readonly createdAt: Date;
   /** M4.1: when the e-mail was confirmed; null = unverified. */
   readonly emailVerifiedAt: Date | null;
+  /**
+   * P1 (ADR 0018): bumped by every password change. Sessions carry the epoch their login read
+   * before checking the password; refresh rejects a session whose epoch differs.
+   */
+  readonly credentialsEpoch: number;
 }
 
 export interface AccountRepository {
@@ -52,6 +57,8 @@ export interface SessionRecord {
   readonly expiresAt: Date;
   readonly rotatedAt: Date | null;
   readonly revokedAt: Date | null;
+  /** P1: `AccountRecord.credentialsEpoch` read by the family's login (successors copy it). */
+  readonly credentialsEpoch: number;
 }
 
 export interface SessionRepository {
@@ -60,11 +67,14 @@ export interface SessionRepository {
     accountId: string;
     familyId: string;
     expiresAt: Date;
+    /** The account's `credentialsEpoch` as read before the password was verified. */
+    credentialsEpoch: number;
   }): Promise<void>;
   findByHash(tokenHash: string): Promise<SessionRecord | null>;
   /**
    * Atomically marks `tokenHash` rotated (only if not yet rotated or revoked) and inserts the
-   * successor in the same family, in one transaction. False when another request won the race.
+   * successor in the same family with the same `credentialsEpoch`, in one transaction. False when
+   * another request won the race.
    */
   rotate(
     tokenHash: string,
@@ -116,4 +126,57 @@ export type EmailVerificationStatus = 'verified' | 'unverified' | 'unknown_accou
  */
 export interface EmailVerificationGate {
   status(accountId: string): Promise<EmailVerificationStatus>;
+}
+
+// --- password reset (P1, ADR 0018, docs/milestones/P1.md §3.3) -------------------------------
+
+/** Non-locking look-up of a reset token (`PasswordResetRepository.peek`). */
+export type PeekPasswordResetResult =
+  | { ok: true; accountId: string }
+  /** `not_found`: unknown or superseded (deleted); `used`: already used; `expired`: past `expires_at`. */
+  | { ok: false; reason: 'not_found' | 'used' | 'expired' };
+
+/** Outcome of `PasswordResetRepository.consume`. */
+export type ConsumePasswordResetResult =
+  | {
+      ok: true;
+      accountId: string;
+      /** True when this reset also confirmed the e-mail (`email_verified_at` was null). */
+      verifiedNow: boolean;
+      /** Session rows that got `revoked_at` (every not yet revoked refresh token of the account). */
+      sessionsRevoked: number;
+    }
+  | { ok: false; reason: 'not_found' | 'used' | 'expired' };
+
+/**
+ * Storage of one-time password reset tokens (only SHA-256 hex hashes). Implementations:
+ * `persistence/password-resets.ts` (Drizzle) and `persistence/memory.ts`
+ * (`createMemoryPasswordResetRepository`).
+ */
+export interface PasswordResetRepository {
+  /**
+   * One transaction: deletes the account's rows with `used_at IS NULL` or `expires_at <= now`,
+   * then inserts the new row. Afterwards only this token can reset the password (newest link wins).
+   */
+  issue(input: { accountId: string; tokenHash: string; expiresAt: Date }, now: Date): Promise<void>;
+  /**
+   * Plain SELECT (no lock), used before the slow argon2 hash so an invalid token costs no hashing:
+   * unknown → `not_found`, `used_at` set → `used`, `expires_at <= now` → `expired`.
+   */
+  peek(tokenHash: string, now: Date): Promise<PeekPasswordResetResult>;
+  /**
+   * One transaction (`SELECT … FOR UPDATE` on the token row, re-checked: `not_found` / `used` /
+   * `expired` as in `peek`); otherwise: `used_at = now`; `account.password_hash = passwordHash`,
+   * `email_verified_at = COALESCE(email_verified_at, now)`, `credentials_epoch + 1`,
+   * `version + 1`; deletes the account's
+   * other unused reset tokens and its unused e-mail verification tokens; sets `revoked_at = now`
+   * on every session row of the account with `revoked_at IS NULL` → `{ ok: true, … }`. Two
+   * parallel consumes of one token: exactly one `ok`, the other `used`.
+   */
+  consume(tokenHash: string, passwordHash: string, now: Date): Promise<ConsumePasswordResetResult>;
+  /**
+   * Housekeeping: deletes rows whose `expires_at <= before` or `used_at <= before`. Returns the
+   * number of deleted rows.
+   */
+  deleteStale(before: Date): Promise<number>;
 }

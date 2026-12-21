@@ -22,3 +22,43 @@ npcs:
   - name_key: npc.herbalist_vesna.name
     position: { x: 52, z: 128 }
     shop: shop.greenhollow_herbalist
+# M4.5: named areas (area banner, map labels, compass town marker; docs/milestones/M4.5.md §5.3).
+# Rectangles x/z = north-west corner (x east, z south). The FIRST area containing a point wins,
+# so small landmarks come before the large areas around them. Level ranges follow the mobs.
+areas:
+  - id: town
+    name_key: area.greenhollow.town
+    kind: town
+    rect: { x: 24, z: 100, width: 72, depth: 72 }
+  - id: ford
+    name_key: area.greenhollow.ford
+    kind: landmark
+    rect: { x: 108, z: 88, width: 12, depth: 14 }
+  - id: bridge
+    name_key: area.greenhollow.bridge
+    kind: landmark
+    rect: { x: 113, z: 130, width: 19, depth: 12 }
+  - id: old_tower
+    name_key: area.greenhollow.old_tower
+    kind: landmark
+    level_range: { min: 4, max: 6 }
+    rect: { x: 148, z: 198, width: 16, depth: 16 }
+  - id: honey_meadow
+    name_key: area.greenhollow.honey_meadow
+    kind: wild
+    level_range: { min: 1, max: 2 }
+    rect: { x: 54, z: 52, width: 54, depth: 46 }
+  - id: hollow
+    name_key: area.greenhollow.hollow
+    kind: wild
+    level_range: { min: 2, max: 4 }
+    rect: { x: 136, z: 8, width: 114, depth: 102 }
+  - id: rocky_slope
+    name_key: area.greenhollow.rocky_slope
+    kind: wild
+    level_range: { min: 4, max: 6 }
+    rect: { x: 136, z: 150, width: 114, depth: 98 }
+  - id: west_pasture
+    name_key: area.greenhollow.west_pasture
+    kind: wild
+    rect: { x: 2, z: 2, width: 22, depth: 252 }

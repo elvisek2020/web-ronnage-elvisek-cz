@@ -26,6 +26,18 @@ export const ERROR_CODES = {
    * The client shows the "confirm e-mail" screen; it does not retry.
    */
   email_not_verified: { code: 4007, i18nKey: 'error.email_not_verified' },
+  /**
+   * M4.7 (ADR 0024): the account is banned (`account.banned_until` in the future). Rejects the zone
+   * join in onAuth (right after the access token); a live connection gets it as an `error` message
+   * when the moderation poll sees a new ban, then the socket closes. No auto-rejoin.
+   */
+  banned: { code: 4008, i18nKey: 'error.banned' },
+  /**
+   * M4.7 (ADR 0024): a GM kicked the character (`gm_command {cmd: 'kick'}`): sent as an `error`
+   * message right before the server closes the connection. The client returns to the character
+   * list and does not auto-rejoin (joining again by hand is allowed).
+   */
+  kicked: { code: 4009, i18nKey: 'error.kicked' },
   server_error: { code: 4500, i18nKey: 'error.server_error' },
 } as const satisfies Record<string, ProtocolError>;
 

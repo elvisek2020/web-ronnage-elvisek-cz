@@ -61,18 +61,21 @@ stejné změně. Názvy klipů jsou kontrakt stejně.
 
 ## Typy receptů (`process.type`)
 
-| Typ          | Co dělá                                                                                                                                                       |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `body`       | základní tělo: z kůže zůstane hlava a krk (`keep_joints`, trojúhelníky podle vah kloubů), oči (`eyes`), obočí (role `hair`, bez textury, šedá `eyebrow_grey`) |
-| `part`       | skinovaná část postavy (vlasy, vous, oblečení): role podle názvu uzlu (`roles`), `exclude`, sloučení podle materiálu, volitelně `body_skin` (kus těla)        |
-| `animations` | jen klipy (`clips`) bez meshe na sdílené kostře; převzorkování, rotace jako int16                                                                             |
-| `static`     | výbava, příroda, rekvizity (glTF, GLB, OBJ+MTL, FBX): zapečené transformace, `scale`, `rotate_deg`, `height_m`/`length_m`, `origin` po osách                  |
-| `creature`   | skinovaný tvor s klipy, zmenšený na `height_m`, jeden mesh (barvy jako vertex colors)                                                                         |
-| `assembly`   | několik dílů FBX složených do jednoho statického modelu (zřícená věž)                                                                                         |
-| `texture`    | obrázek → WebP (`image.px`, `quality`)                                                                                                                        |
-| `existing`   | soubor už je v `apps/client/public/` (zvuky M4.4) – jen se eviduje                                                                                            |
-| `font`       | písmo → podmnožina WOFF2 (latinka + čeština), u proměnných písem `axes`                                                                                       |
-| `copy`       | kopie bajt po bajtu (licenční texty OFL)                                                                                                                      |
+| Typ             | Co dělá                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `body`          | základní tělo: z kůže zůstane hlava a krk (`keep_joints`, trojúhelníky podle vah kloubů), oči (`eyes`), obočí (role `hair`, bez textury, šedá `eyebrow_grey`)                |
+| `part`          | skinovaná část postavy (vlasy, vous, oblečení): role podle názvu uzlu (`roles`), `exclude`, sloučení podle materiálu, volitelně `body_skin` (kus těla)                       |
+| `animations`    | jen klipy (`clips`) bez meshe na sdílené kostře; převzorkování, rotace jako int16                                                                                            |
+| `static`        | výbava, příroda, rekvizity (glTF, GLB, OBJ+MTL, FBX): zapečené transformace, `scale`, `rotate_deg`, `height_m`/`length_m`, `origin` po osách                                 |
+| `creature`      | skinovaný tvor s klipy, zmenšený na `height_m`, jeden mesh (barvy jako vertex colors); od M4.3.1 i přestavba (`rename_clips`, `drop_joints`, `shell`, `cones`, `synthesize`) |
+| `assembly`      | několik dílů FBX složených do jednoho statického modelu (zřícená věž)                                                                                                        |
+| `assembly_gltf` | (M4.3.1) díly glTF jednoho balíčku (`pieces`, kruhy `rings`) složené do jednoho texturovaného modelu, textury v jednom atlasu (studna)                                       |
+| `far_tree`      | (M4.3.1) vzdálená verze stromu: koruna z elipsoidů podle k-means listů (`shape: blobs`) nebo z kuželů (`cones`), kmen jako zúžená trubka, vertex colors                      |
+| `planned`       | (M4.3.1) plánovaný soubor bez dat: záznam manifestu `planned: true`, 0 B, nulové SHA-256, žádný soubor                                                                       |
+| `texture`       | obrázek → WebP (`image.px`, `quality`)                                                                                                                                       |
+| `existing`      | soubor už je v `apps/client/public/` (zvuky M4.4) – jen se eviduje                                                                                                           |
+| `font`          | písmo → podmnožina WOFF2 (latinka + čeština), u proměnných písem `axes`                                                                                                      |
+| `copy`          | kopie bajt po bajtu (licenční texty OFL)                                                                                                                                     |
 
 Společná pravidla pro GLB: `dedup`, `prune`, `weld`, `join`, kvantizace `KHR_mesh_quantization`
 (pozice 14 bitů, normály 10, UV 12), textury WebP (`EXT_texture_webp`) 256–1024 px, bez normal/ORM
@@ -82,6 +85,44 @@ stínované modely s modelovanými cihlami (hrubé „sloppy“ zjednodušení, 
 `vertex_colors: true` převede barvy materiálů bez textury do vertex colors a sloučí vše do
 jednoho draw callu; `colors` přebarví materiály podle názvu (sRGB hex); `drop_materials` zahodí
 primitivy (např. sklo oken).
+
+Doplňky M4.3.1 (ADR 0017, `docs/milestones/M4.3.1.md` §3):
+
+- **Textury:** `tileable: true` zmenšuje s přesahem přes okraj (dlaždice bez švu), `saturation`
+  a `mean_color` (sRGB hex) přebarví obrázek na cílový průměr (kamenné zdivo do teplé šedé, červené
+  listí keře `bush_1` do zelené).
+- **Drobné modely a porost** (`static`): `bake_texture` vzorkuje texturu ve vrcholech do vertex
+  colors a texturu zahodí (`vertex_shade` určuje, jak moc ztmaví původní vertex colors, `bake_color`
+  přebarví výsledek na průměr); `atlas` ořízne použité části textur a složí je do jedné (jeden
+  materiál); `alpha_cutoff`; `max_triangles` je tvrdý strop (zjednodušení, při nutnosti
+  ponechání největších kusů, např. listů); `two_sided` zdvojí trojúhelníky s opačným pořadím
+  (tráva s normálami nahoru je pak osvětlená z obou stran) a materiál je jednostranný;
+  `simplify_materials` zjednoduší jen primitivy daného materiálu (kůra stromů: −60 % trojúhelníků
+  blízkého stromu); `width_m` škáluje podle šířky (mříž brány 1 m).
+- **Pravidlo porostu:** model `asset.cover_*` má jeden materiál, nejvýš 64 trojúhelníků (květiny
+  96, muchomůrky 120 – jsou vzácné), alfa test 0,5, počátek uprostřed podstavy, skutečná velikost
+  (tráva 0,3–0,35 m). Skupina `detail`.
+- **Vzdálené stromy:** stejný počátek, měřítko a jméno uzlu jako blízký strom (klient je zamění na
+  místě), ≤ 500 trojúhelníků (duby ~420, borovice ~90), bez textury, jeden materiál.
+- **Maska tónování oděvu** (`part`, `tint_mask`): atribut vrcholu `_TINT_MASK` (float 0/1, nikdy
+  kvantizovaný) na meshích s rolí `outfit`. Vrchol je látka, když většina jeho trojúhelníků má
+  v těžišti UV texel podle pravidel HSV (`cloth: [{ hue, sat, val, lift_mean?, y? }]`); `y`
+  omezí pravidlo na výšku v bind póze (boty zůstanou kůží), `lift_mean` zesvětlí texely látky
+  (odstín zůstane), aby barva oděvu byla čistá. Hraničář: zelená látka; selské oblečení: krémová
+  košile a tmavá hnědá látka nad botami.
+- **Přestavba tvorů** (`creature`): `drop_joints` zahodí trojúhelníky ovládané danými klouby (brouk
+  bez prostředních zadních nohou pavouka), `shell` přidá krunýř (půlelipsoid s hřbetem a tmavším
+  švem, váhy plynule mezi dvěma klouby), `cones` kužely (kly kance na hlavě, hřbetní ostny
+  přichycené k povrchu hřbetu `snap`, kloub `auto` podle nejbližšího vrcholu). Souřadnice jsou
+  v prostoru meshe zdroje (u FBX balíčků osa Z nahoru). `synthesize` vytvoří klipy z klíčových
+  snímků na existujících kostech: chůze (nohy po diagonálních párech ±25°, pohup těla 2 cm, kývání
+  hlavy ±4°, smyčka 1 s) a smrt (převalení o 90° kolem podélné osy, klesnutí k zemi, uvolnění
+  nohou, 1,2 s, poslední snímek drží). IK cíle mimo řetězec nohou (kopyta prasete) se posouvají
+  s nohou přes dopřednou kinematiku (`followers`).
+- **Plánované položky:** recept `type: planned` (`sources`, volitelně `clips`) drží id, na které
+  už odkazuje YAML, dokud soubor neexistuje; `assets:check` na něm selže (dovolí ho jen
+  `--allow-planned` nebo `RONNAGE_ALLOW_PLANNED_ASSETS=1` s varováním), klient ho nedostane do
+  katalogu. Hotový milník nemá žádnou.
 
 ## Kontrakty pro klienta (W3/W4)
 
@@ -107,9 +148,20 @@ primitivy (např. sklo oken).
 - **Výbava:** počátek v místě úchopu. Palcát (`asset.weapon_cudgel`) 0,8 m, násada podél +Y;
   hůl (`asset.staff`) 1,7 m s úchopem KayKit; štít (`asset.shield_round`) ⌀ 0,62 m, počátek
   uprostřed zadní strany, líc k +Z. Jemné posuny patří do `content/visuals/characters.yaml` (`gear`).
-- **Tvorové:** čelem k +Z, výška zapečená (vlk 0,95 m, pavouk 0,6 m, krysa 0,45 m), jeden mesh
-  s vertex colors a jedním bílým materiálem (`tint: true` v `characters.yaml` násobí barvu moba).
-  Klipy viz `clips` v `content/assets.yaml` (pavouk `Spider_*`, krysa `Rat_*`, vlk podle balíčku).
+- **Tvorové:** čelem k +Z, výška zapečená (vlk 0,95 m, kanec 0,9 m, pavouk 0,6 m, brouk 0,55 m,
+  krysa 0,45 m), jeden mesh s vertex colors a jedním bílým materiálem (`tint: true`
+  v `characters.yaml` násobí barvu moba, i kly a ostny). Klipy viz `clips` v `content/assets.yaml`
+  (pavouk `Spider_*`, brouk `Beetle_*`, krysa `Rat_*`, kanec `Attack/Death/Idle/Walk`, vlk podle
+  balíčku).
+- **Oděv (M4.3.1):** meshe s rolí `outfit` nesou `_TINT_MASK` (GLTFLoader: `geometry.attributes._tint_mask`),
+  1 = látka (tónuje se barvou oděvu silou `rules.outfit_tint_strength`), 0 = kůže, kov, přezky.
+- **Stavby a dekorace (M4.3.1):** studna (`asset.town_well`) ~1,6 × 2,2 m, výška 2,24 m, počátek
+  uprostřed podstavy; mříž brány (`asset.gate_portcullis`) 1 m široká (osa X), 1,05 m vysoká,
+  počátek dole uprostřed, tmavé železo bez textury; prapor (`asset.banner`) visí z vodorovné
+  žerdi podél +X, počátek na konci žerdi u zdi nahoře (x min, y max), modrá látka; lucerna
+  (`asset.lantern_wall`) 0,7 m, počátek u zdi (z min) dole; vědro, sud s jablky a bedna s
+  ovocem: počátek uprostřed podstavy. Textury dlažby (`asset.tex_paving`, 1024 px) a zdiva
+  (`asset.tex_stone_wall`, 512 px) jsou bezešvé dlaždice.
 - **Doručení:** vše pod `/game/` klient načítá s `?v=<prvních 8 znaků SHA-256>`; nginx posílá
   `Cache-Control: public, max-age=31536000, immutable`, `model/gltf-binary` a gzip. Textury jsou
   ve GLB vložené (žádné externí URI).
@@ -117,8 +169,10 @@ primitivy (např. sklo oken).
 ## Rozpočty
 
 `budget` v `recipes/assets.yaml` (přenáší se do manifestu): všechny doručené soubory ≤ 40 MB,
-první vstup (skupiny `lobby` + `world`) ≤ 5 MB; každý soubor má `max_bytes`. Skupina `lazy`
-(tvorové, zvuky, licenční texty) se stahuje až podle potřeby. `content:check` i `assets:check`
+první vstup (skupiny `lobby` + `world`) ≤ 5 MB; každý soubor má `max_bytes`. Skupina `detail`
+(M4.3.1: porost, vzdálené stromy, drobné dekorace) se stahuje po vstupu do světa jen na
+předvolbách, které ji používají, a do prvního vstupu se nepočítá. Skupina `lazy` (tvorové, zvuky,
+licenční texty) se stahuje až podle potřeby. `content:check` i `assets:check`
 překročení hlásí jako chybu.
 
 ## Co kontroluje `pnpm assets:check`
@@ -127,7 +181,7 @@ Soubor v `apps/client/public/{game,audio,fonts}/` bez záznamu v manifestu (Mark
 jako `audio/CREDITS.md` se ignorují) nebo záznam bez souboru; nesouhlas SHA-256 nebo velikosti;
 překročený `max_bytes` a součtové rozpočty; chybějící kopie důkazu nebo důkaz bez SHA-256
 archivu; `CREDITS.md` jiný než `renderCredits(manifest)`; skinovaný mesh v GLB druhu `model` bez
-`extras.role`. Content-build navíc kontroluje strukturu manifestu a odkazy z `visuals`.
+`extras.role`; plánovaná položka (`planned: true`) bez `--allow-planned`. Content-build navíc kontroluje strukturu manifestu a odkazy z `visuals`.
 
 ## Rozhodnutí pipeline (M4.3)
 
@@ -138,5 +192,19 @@ archivu; `CREDITS.md` jiný než `renderCredits(manifest)`; skinovaný mesh v GL
 - Hraničáři chybí kápě (zakryla by účes); štít je z KayKit (jedna textura místo tří).
 - Zřícená věž je složená z dílů `Curve_1`/`Curve_1_Overgrown` a `Bricks` (FBXLoader v Node),
   přebarvená a zjednodušená („sloppy“), 6 m půdorys.
-- Pavouk a krysa z FBX (Easy Enemies) se převádějí a animují správně (ověřeno v prohlížeči);
-  prase z Farm Animals má jen klipy Jump/Idle, a proto se nedoručuje (kanec zůstává procedurální).
+- Pavouk a krysa z FBX (Easy Enemies) se převádějí a animují správně (ověřeno v prohlížeči).
+
+## Rozhodnutí pipeline (M4.3.1)
+
+- Dlažba náměstí je `T_UnevenBrick` z Medieval Village (bezešvá, 1024 px, 36 kB), zdivo hradeb
+  `T_Brick` přebarvené do teplé šedé; akvarelová `cobble` a Kenney `castle_wall`/`castle_gate`
+  vypadly (hradby jsou procedurální zdivo klienta).
+- Červený keř byl `bush_1` (textura `Leaves_TwistedTree_C` je podzimní červená), ne `bush_2`;
+  `bush_1` má listí přebarvené na zelenou, `bush_2` (kvetoucí) zůstal.
+- Jetel (`asset.cover_clover`) je `Plant_7` (nízká růžice s fialovými lístky): `Clover_1` jsou
+  při velikosti porostu jen stonky.
+- Kanec z prasete Farm Animals: Jump → Attack, chůze a smrt syntetizované; brouk z pavouka
+  (6 nohou, krunýř). Pradávný kamenokrunýř je brouk × 2,2 (barva a měřítko z obsahu moba).
+- Blízké stromy mají kůru zjednodušenou na 30 % (svařené podle pozice): les má o ~60 %
+  méně trojúhelníků a první vstup klesl o ~650 kB.
+- Maska oděvu stojí 4 B na vrchol (glTF zarovnává atributy na 4 B, uint8 by nebyl menší).

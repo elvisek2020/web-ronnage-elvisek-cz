@@ -75,6 +75,9 @@ body {
   pointer-events: none;
   font-size: 14px;
   line-height: 1.4;
+  /* M4.5: UI scale from the settings (main.ts sets --ui-scale; the canvas and the CSS2D
+     nameplates are outside .hud and keep their size). */
+  zoom: var(--ui-scale, 1);
 }
 
 .hud__screen,
@@ -547,8 +550,12 @@ body {
   left: 12px;
   max-width: min(70vw, 640px);
   margin: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
   font-size: 12px;
   color: var(--hud-muted);
+  /* A light veil keeps the hint readable over the bright M4.3.1 paving and grass. */
+  background: rgb(0 0 0 / 35%);
   text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
 }
 
@@ -868,4 +875,66 @@ body {
   .xpbar__fill {
     transition: none;
   }
+}
+
+/* --- M4.6: first-steps guide slot and the dev latency badge ---------------------------------- */
+
+/*
+ * Left column (merge of M4.6 and M4.7): from below the info panel down to the run pill / ping
+ * and the controls hint. The character panel (`.hud__stats`) and the minimap own the right side,
+ * and the guide's last step asks to open the character panel. The M4.7 chat (ui/chat/chat.css)
+ * sits at the bottom with its own height; the M4.6 guide slot above it gets what is left and its
+ * card scrolls inside, so the two panels never overlap, whatever the window height, UI scale or
+ * chat font. Content aligns to the bottom, so on a window too short even for the chat the column
+ * overflows upwards (like the chat alone did before the merge), never onto the bottom bars.
+ */
+.hud__left {
+  position: absolute;
+  top: 160px;
+  bottom: 66px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.hud__tutorial {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  width: min(300px, calc(100vw - 24px));
+  /* Heading and the first line stay visible; the rest of the card scrolls. */
+  min-height: 4em;
+  pointer-events: none;
+}
+
+.hud__tutorial > * {
+  pointer-events: auto;
+}
+
+.hud__tutorial:empty {
+  display: none;
+}
+
+.hud__lag {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  color: var(--hud-wait);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 80%);
+}
+
+.hud__lag[hidden] {
+  display: none;
+}
+
+/* M4.6: toggles of the settings camera section, one per line. */
+.settings__stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
 }

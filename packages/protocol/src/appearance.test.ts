@@ -26,7 +26,7 @@ const SAMPLE = {
 
 describe('protocol v5 (M4.3)', () => {
   it('bumped the protocol version for PlayerState.appearance', () => {
-    expect(PROTOCOL_VERSION).toBe(5);
+    expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(5); // v6 (M4.5) kept the M4.3 limits
     expect(PROTOCOL_LIMITS.maxAppearanceSlots).toBe(12);
     expect(PROTOCOL_LIMITS.maxAppearanceIdLength).toBe(32);
     expect(PROTOCOL_LIMITS.maxAppearanceLength).toBe(400);

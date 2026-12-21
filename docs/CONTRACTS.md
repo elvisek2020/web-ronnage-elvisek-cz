@@ -123,11 +123,11 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
 
 ## Integration constants (all agents)
 
-- **Room and join (protocol v5 since M4.3, v4 since M3, v3 since M2; join options unchanged since M1):** room name `zone`. Join options:
+- **Room and join (protocol v7 since the combined M4.6 + M4.7 release; v6 since M4.5, v5 since M4.3, v4 since M3, v3 since M2; join options unchanged since M1):** room name `zone`. Join options:
   `{ protocolVersion: PROTOCOL_VERSION, accessToken, characterId, resume? }` (`JoinOptionsSchema`:
   `accessToken` = the JWT from login/refresh, max `MAX_ACCESS_TOKEN_LENGTH`; `characterId` = uuid;
   `resume` = optional boolean, `true` only on the client's **automatic** rejoins — additive in
-  M1). `PROTOCOL_VERSION` is 5 since M4.3 (`PlayerState.appearance`, see "M4.3 contracts"); it was 4 from M3 to M4.4 (M4 only adds S→C messages; combat messages, `mobs` and player `level/hpPct/dead` in the state; 3 since M2: movement messages, quantised AOI-filtered state). `onAuth` checks, in this order, each rejecting with
+  M1). `PROTOCOL_VERSION` is 7 since the combined M4.6 + M4.7 release (one shared bump; M4.6: `steer`, `steer_ack`, `welcome.runFactor`, see "M4.6 contracts"; M4.7: chat, GM commands, block, report, new codes 4008/4009, see "M4.7 contracts"); it was 6 with M4.5 (`move_to.run`, `set_run`, `run_state`, `path.retimed`, `MobState.aggressive/targetId`, see "M4.5 contracts"); it was 5 with M4.3 (`PlayerState.appearance`, see "M4.3 contracts") and 4 from M3 to M4.4 (M4 only adds S→C messages; combat messages, `mobs` and player `level/hpPct/dead` in the state; 3 since M2: movement messages, quantised AOI-filtered state). `onAuth` checks, in this order, each rejecting with
   `ServerError(code, i18nKey)`:
   1. `parseJoinOptions`: version mismatch or missing options → `4001 error.outdated_client`;
      other malformed options → `4002 error.invalid_message`.
@@ -135,6 +135,9 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
      M4.1: right after the token, `EmailVerificationGate.status(accountId)` (DB read, only when the
      room has a gate): `unverified` → `4007 error.email_not_verified` (fatal for the client: it shows
      the verify screen, no retry), `unknown_account` → `4004`, gate error → `4500`.
+     M4.7: between the token and the e-mail gate, the moderation profile (`joinProfile`): DB error
+     → `4500`, unknown account → `4004`, `account.banned_until` in the future → `4008
+error.banned` (fatal for the client, no retry).
   3. Character missing or owned by another account → `4005 error.character_not_found`.
   4. Verifier/repository failure → `4500 error.server_error`.
   5. `resume: true` while another **connected** client plays the character →
@@ -154,7 +157,7 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
   has no entity (not spawned yet, replaced, kicked). A client-originated command always carries
   `actor` = the client's entity; `actor = null` is reserved for trusted system commands.
 
-- **Error codes vs close codes:** our `ERROR_CODES` (4001-4007, 4500) overlap Colyseus' own
+- **Error codes vs close codes:** our `ERROR_CODES` (4001-4009, 4500) overlap Colyseus' own
   WebSocket close codes (4001 = SERVER_SHUTDOWN, 4002 = WITH_ERROR, ...). Protocol codes are only
   meaningful in a rejected join or an `error` message `{code, i18nKey}`; a leave/close code after a
   successful join is always a Colyseus code. To kick a joined client, send `error` first, then close
@@ -169,6 +172,9 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
     An older connection that waits for reconnection gets no `error` (no socket); its pending
     reconnection is rejected and its later automatic rejoin (`resume: true`) is refused with 4006
     at matchmaking.
+  - M4.7: `4008 error.banned` (a CLI ban picked up by the moderation poll) and `4009 error.kicked`
+    (GM `kick`) follow the same pattern (`error`, then close CONSENTED, despawn without combat
+    linger); the client never auto-rejoins after them.
 
 - **Movement messages (M2, protocol v3, M2.md §3):**
   - C→S `move_to {x, z, seq?}` (`x`/`z` within ±`PROTOCOL_LIMITS.maxCoord`, `seq` uint32 chosen by
@@ -669,7 +675,7 @@ and deletes the other unused tokens in one transaction; a used token answers `al
 | `EMAIL_VERIFICATION_TTL_S`    | `86400` (300–604800)                                                                              |
 | `EMAIL_RESEND_COOLDOWN_S`     | `60` (10–3600)                                                                                    |
 | `EMAIL_RESEND_MAX_PER_DAY`    | `5` (1–100)                                                                                       |
-| `PUBLIC_BASE_URL`             | http(s) origin, trailing `/` stripped; required with `NODE_ENV=production` + verification on      |
+| `PUBLIC_BASE_URL`             | http(s) origin, trailing `/` stripped; production: required with verification on or `SMTP_HOST`   |
 | `SMTP_HOST`                   | empty = no mail (non-production: link logged at info); required with production + verification on |
 | `SMTP_PORT`                   | empty = by security: `starttls` 587, `tls` 465, `none` 25                                         |
 | `SMTP_USER` / `SMTP_PASSWORD` | empty user = no AUTH; password without user = startup error; never logged                         |
@@ -1070,23 +1076,764 @@ build|check|credits [--only <recipe>,...]` behind the `pnpm assets:*` commands; 
   (`tools/loadtest/src/appearance.ts`, seeded per bot index, separate stream from the walk);
   existing bot characters keep theirs.
 
+## M4.3.1 contracts: second graphics pass (no protocol or content format change, additive) – done
+
+Visual only: protocol, HTTP API, DB, sim, server, i18n and metrics are unchanged. Spec
+[docs/milestones/M4.3.1.md](milestones/M4.3.1.md), decision [ADR 0017](adr/0017-environment-look-v2.md).
+
+### Content (format 6, optional additions)
+
+- New optional file `content/visuals/environment.yaml` → `ContentBundle.visuals.environment`
+  (`EnvironmentVisualsSchema`): `lighting` (`tone_mapping` ∈ `aces|agx|neutral|none`, `exposure`,
+  `sun {color, intensity, elevation_deg, azimuth_deg}` with azimuth 0 = north (−z), 90 = east
+  (+x), `hemisphere`, `ambient`, `shadow {bias, normal_bias, radius, extent_m}`), `sky` (gradient
+  and sun glow), `fog {color}`, `terrain_detail` (per-layer tile, macro scale, border noise and
+  sharpness, palette mix, smooth normals), `water_detail` (shallow/deep colour and opacity, foam,
+  ripples, ford), `ground_cover {cell_m, clearance_m, layers: ground type → [{asset, per_m2,
+scale [min, max], tint?}]}`. Absent = the M4.3 look; the server ignores it.
+- `PropVisual.far_variants` (models, one per `variants` entry), `PropVisual.battlements
+{merlon_m, height_m, gap_m}`; `wall`/`gate` with `textures` (`wall`, `cap`, gate `roof`) are
+  textured procedural masonry; `well` has `variants` + `decor`; house `decor[3]` = wall lantern,
+  gate `decor` = [portcullis, banner], stall `decor[2..3]` = produce.
+- `CharacterVisuals.animation_overrides` (class id → logical clip → clip ref; content-build
+  reports `unknown class "<id>"` for a key that is not a content class) and
+  `FigureRules.outfit_tint_strength` (0–1).
+- Asset load group **`detail`** (after `world`, enhancement-only, outside the first-entry budget).
+- `AssetFile.planned: true`: designer placeholder without a file (`bytes` 0); content-build accepts
+  references (its pack may be absent), `assets:check` fails on it unless `--allow-planned`, the credits ignore
+  it, the client catalog leaves it out. A finished milestone has none.
+- Outfit meshes may carry the vertex attribute `_TINT_MASK` (float 0/1; three.js `_tint_mask`):
+  1 = cloth tinted by `outfit_color`, absent = whole outfit tinted.
+
+### Client (`apps/client`)
+
+- `RenderQuality` adds `skyDome`, `shadowSoftness` (`hard|soft`), `terrainDetail`, `waterDetail`,
+  `groundCoverDensity`, `groundCoverDistanceM`, `treeLodDistanceM` (0 = never), `roofFade`
+  (values per preset in `settings/quality.ts`; no settings schema change).
+- `render/lighting.ts`: `toneMappingOf`, `defaultEnvironment`, `applyColorPipeline(renderer,
+environment)` (sRGB output, tone mapping, exposure; world and lobby preview), `sunDirection`.
+- `render/renderer.ts` `textureAnisotropy()`: anisotropy for tiled world textures (GPU max, ≤ 8).
+- Shadows: three r187 no longer ships `PCFSoftShadowMap`, so the map type stays `PCFShadowMap`;
+  `shadowSoftness: soft` uses `lighting.shadow.radius` as the PCF radius, `hard` radius 1. The sky
+  dome is drawn with `toneMapped: false` so its horizon equals the fog colour exactly (three
+  applies fog after tone mapping).
+- `WorldScene.updateView(camera, focus)` once per frame (sky, ground cover, props);
+  `PropLayer.updateView(camera, focus)` (tree LOD, roof fade), `PropLayerQuality` gains optional
+  `treeLodDistanceM`, `roofFade`.
+
+### Tools (M4.3.1)
+
+- E2E scenario **`assets`** = `runLookAssets` alone (needs an nginx entrypoint with the built
+  client).
+- E2E scenario **`manifest`** (`tools/e2e/src/manifest.ts`): every `files` entry of
+  `content/assets.yaml` is served at `/<file>?v=<sha8>` with HTTP 200, the manifest size and sha256
+  (not the SPA fallback); no `planned` entry; total and first entry (`lobby` + `world`) within the
+  manifest `budget`. Any entrypoint (nginx, `vite preview`, Vite dev); part of `all`.
+- `pnpm assets:check` fails on any `planned: true` entry (`<id>: planned entry without a file …`),
+  so `pnpm check` and CI enforce "a finished milestone has none". `--allow-planned` (or
+  `RONNAGE_ALLOW_PLANNED_ASSETS=1`) accepts them for the parallel-writer phase and prints
+  `Warning: N planned asset(s) allowed …` instead.
+
+## M4.5 contracts: orientation and controls, running (protocol v6, content v7)
+
+Spec: `docs/milestones/M4.5.md`, decision: ADR 0016 (running, combat lockout, path re-timing).
+**`PROTOCOL_VERSION` 5 → 6** (new C→S message, new `MobState` fields), the one bump of the
+milestone; a P1 `server_notice` (S→C) may ride on v6. **`CONTENT_FORMAT_VERSION` 6 → 7.** No DB
+change, no migration, no HTTP change, no new dependency. Client and server deploy together: an
+open v5 tab gets `4001 error.outdated_client` on join and reloads.
+
+### Protocol (`packages/protocol`, v6)
+
+- C→S (Zod strict, rate limits in `CLIENT_MESSAGE_RATE_LIMITS`):
+
+  | Message   | Payload                                            | Rate | Server                                                                                                                                                               |
+  | --------- | -------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `move_to` | `{ x: Coord, z: Coord, seq?: u32, run?: boolean }` | 10/s | `run` present → sim commands `locomotion.set_run {run}` then `movement.move_to {x, z, seq}` in the same tick (`run` stripped); absent → only `move_to` (intent kept) |
+  | `set_run` | `{ run: boolean }`                                 | 4/s  | `locomotion.set_run {run}`; failures (not spawned yet) are only debug-logged, never sent to the client                                                               |
+
+- S→C (owner only):
+  - `path` gains optional `retimed: true`: the running path re-timed after a walk/run switch
+    (intent toggled, lockout started or ended). Same `seq`, `points` = current position then the
+    remaining waypoints, `speed` = new speed, `tick` = current tick; never with `partial`. Clients
+    process it like any `path` whose seq is the newest (no new move marker).
+  - `run_state {run: boolean, locked: boolean}`: after spawn, takeover and reconnect, then
+    whenever one flag changed (diff after each step against the last sent value). `run` = intent,
+    `locked` = combat lockout active (the character walks).
+- State: `MobState` (+ `MobStateView`) gains `aggressive: boolean` (static, template
+  `ai.type === 'aggressive'`) and `targetId: uint32` (the mob's auto-attack target, 0 = none,
+  projected each step, assigned only on change). `PlayerState` unchanged (running is visible
+  through the speed).
+- Speeds: walk = `balance.movement.player_speed_mps` (`welcome.playerSpeedMps`), run = walk ×
+  `balance.movement.run_factor` (5 × 1.4 = 7 m/s). Attack approaches use the same speed rule.
+
+### Sim (`packages/sim`)
+
+- `movement`: component `SpeedFactor {factor}` (absent = 1), `MovePath.fixedSpeed?` (paths planned
+  with an explicit speed, e.g. mob strolls, are never re-timed), `planMove` speed =
+  `options.speed ?? (MoveSpeed?.mps ?? player_speed_mps) × speedFactorOf(world, entity)`,
+  `setSpeedFactor(ctx, entity, factor)` (`SPEED_FACTOR_RANGE` 0.1–4; re-times a running
+  non-fixed path without A*, emits `movement.retimed {entity, seq, points, speed, tick}`),
+  `speedFactorOf(world, entity)`.
+- New module `locomotion` (after `combat`, before `spawn`; docs/modules/locomotion.md): component
+  `Run {intent, lockedUntilMs, active}` (added on `presence.player_entered`), command
+  `locomotion.set_run {run}` (`LOCOMOTION_COMMANDS.setRun`; errors `invalid_actor`,
+  `invalid_payload`; idempotent; allowed while dead), system `locomotion.unlock` (pre_update,
+  order 20, before `movement.advance`), event `locomotion.run_changed {entity, run, locked, lockStarted}`, query
+  `runStateOf(world, nowMs, entity) → {run, locked, active} | null`. Every swing (hit, crit or
+  miss) dealt or taken and every `vitals.damaged` locks running for
+  `balance.movement.run_combat_lockout_s` (0 = never); `vitals.respawned` clears the lock.
+- The run intent is not persisted: the client re-sends `set_run` after every `self`.
+
+### Server adapter (`apps/server`)
+
+- `rooms/commands.ts`: `toCommands(message, actor): Command[]` (replaces `toCommand`),
+  `MESSAGE_COMMANDS.set_run = LOCOMOTION_COMMANDS.setRun`.
+- `rooms/movement-messages.ts`: `retimedPathMessage(event)`.
+- `ZoneRoom`: `Binding.runSent` cache (reset with vitals/progress/stats in `resendOwnerState` and
+  on `player_entered`), `sendRunState()` after `sendProgress()`, `projectMobs` writes
+  `targetId` from `autoAttackTargetOf`.
+- Metrics (no labels): `ronnage_path_retimes_total` (re-timed paths sent),
+  `ronnage_run_lockouts_total` (`locomotion.run_changed` with `lockStarted: true`, i.e. only
+  unlocked → locked; an intent change during a lockout does not count).
+
+### Content v7 (`CONTENT_FORMAT_VERSION = 7`)
+
+- `balance.movement.run_factor` (1–2, 1 = running off) and `run_combat_lockout_s` (≥ 0), both
+  required.
+- `balance.ui.con_bands {trivial_max, easy_max, even_max, hard_max}` (integers, strictly
+  increasing): band of `mob.level − player.level` → trivial / easy / even / hard / deadly
+  (`conBand` in `@ronnage/shared`).
+- Zone `areas` (default `[]`): `{id (snake_case, unique in the zone), name_key, kind: town | wild |
+landmark, level_range? {min, max} (forbidden for town), rect {x, z, width, depth} (NW corner,
+inside the zone)}`. First match in list order wins (`areaAt` in `@ronnage/shared`).
+  Content-build cross-checks (zones with a map): every area contains a walkable nav cell, and the
+  first `town` area contains `spawn_point`.
+- `visuals.characters.rules.run_clip_speed_mps?` (optional): the `run` loop plays at
+  `clamp(speed / run_clip_speed_mps, 0.75, 1.6)`.
+- i18n: M4.5 UI keys live in the dotted blocks `ui.nav`, `ui.run`, `ui.target`, `ui.hud`,
+  `ui.keybind`, `ui.interface` and are required by content-build (`NAV_I18N_KEYS` in
+  `tools/content-build/src/nav-i18n-keys.ts`); area names in `area.<zone>.<id>` are checked as
+  `name_key` references.
+
+### Client (`apps/client`)
+
+- World guide: the build bakes `__WORLD_GUIDE__ = worldGuideOf(bundle)` (`@ronnage/content-schema`
+  `guide.ts`): `{conBands, zones: {[zoneId]: {areas: [{id, nameKey, kind, levelRange | null,
+rect}], town: {x, z} | null}}}` (`town` = centre of the first town area). Access through
+  `bakedWorldGuide()` / `zoneGuideOf()` (`src/world-guide.ts`).
+- Settings stay under the localStorage key `ronnage.settings.v1`, record `version: 2` with new
+  sections `controls {bindings: {[KeyActionId]: [code | null, code | null]}, alwaysRun}` and
+  `interface {uiScale 0.8–1.4, showCompass, showMinimap, minimapRotate, minimapZoom (index into
+MINIMAP_ZOOM_RADII_M = [24, 40, 60, 72] m, the widest below `max_target_distance_m` 80 m), showPing}`; a v1 record migrates in place (missing
+  sections get defaults). Key registry: `src/input/keymap.ts` (`KEY_ACTIONS`, `FIXED_CONTROLS`,
+  `RESERVED_CODES`, `defaultBindings()`); defaults keep every pre-M4.5 key and add `ShiftLeft` /
+  `ShiftRight` (run while held), `KeyR` (always run), `KeyM` (map), `Equal`/`NumpadAdd` and
+  `Minus`/`NumpadSubtract` (minimap zoom). Since the M4.6 + M4.7 merge `Enter`/`NumpadEnter`
+  are in `RESERVED_CODES` (they open the chat input, fixed control `chat`), and while a text
+  entry has the focus the world input fires no game key: a keydown in a text field and a
+  `focusin` on one release every held key (`WorldKeys.textFocus()`), so held WASD stops the
+  steering (`steer {angle: null}`).
+- Map storage (per character and zone, browser only): pin `ronnage.mappin.v1.<characterId>.<zoneId>`
+  = `{"x", "z"}`; explored-area fog `ronnage.mapfog.v1.<characterId>.<zoneId>` = `{"c", "r", "b"}`
+  (grid of 8 m cells, base64 bitset). Invalid data → empty.
+- Minimap and map dots come only from the client's `state.players` / `state.mobs` (AOI);
+  a minimap or map click sends a normal `move_to` (with `run`).
+- Ping: Colyseus protocol-level `room.ping` (no room message, no server change).
+
+### Tools (M4.5)
+
+- E2E scenario **`nav`** (`tools/e2e/src/nav.ts`, in `game` and `all`): fresh verified rune mage;
+  `run_state {false, false}` within 2 s of `self`; `set_run` → `run_state`; `move_to {run: true}`
+  → `path.speed` 7; `set_run {false}` mid-path → `path {retimed: true}` (same seq, speed 5,
+  current position first, same end); fight in the beginner meadow → `run_state.locked`, mob
+  `targetId` = own entity, beginner mobs `aggressive: false`, locked `move_to {run: true}` walks;
+  unlock pushed after lockout + 1.5 s; a 60 m diagonal "minimap click" gets a path; the built
+  bundle contains the world guide (`honey_meadow`, its level range, `conBands`) and the settings key.
+- Load test `--run <share>` (0–1, default 0.5): running bots send `set_run {run: true}` after
+  every `self` and `run: true` with every `move_to`; every bot counts received paths by speed
+  (walk / run / other, re-timed); `--assert-aoi` also fails on any other speed.
+
+## P1 contracts: password reset, bug reports, backups (HTTP only, no protocol change)
+
+Spec: `docs/milestones/P1.md`, decisions: ADR 0018 (password reset), 0019 (bug reports), 0020
+(backups), 0021 (no pay-to-win). HTTP-only and additive: P1 itself does not touch `PROTOCOL_VERSION` (no WebSocket
+message, join option or state change; v6 comes from M4.5), `CONTENT_FORMAT_VERSION` unchanged.
+
+### Protocol (`packages/protocol`)
+
+- `API_ROUTES.passwordResetRequest = '/api/auth/password-reset/request'` (POST, no auth, no CSRF
+  header), `API_ROUTES.passwordResetConfirm = '/api/auth/password-reset/confirm'` (POST, no auth,
+  no CSRF header), `API_ROUTES.bugReport = '/api/bug-report'` (POST, Bearer).
+- `RESET_PASSWORD_PATH = '/reset-password'`, `RESET_PASSWORD_TOKEN_PARAM = 'token'`,
+  `PASSWORD_RESET_TOKEN_LENGTH = 43`, `PASSWORD_RESET_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/`,
+  `isPasswordResetTokenFormat`, `passwordResetLink(baseUrl, token)` →
+  `${baseUrl}/reset-password#token=${token}` (token in the fragment, like the verification link).
+- `checkPassword(password)` and `isEmailFormat(normalizedEmail)` (extracted from
+  `checkCredentials`, same rules: `AUTH_LIMITS.passwordMinLength` 10 … `passwordMaxLength` 128
+  code points).
+- `PasswordResetRequestSchema` (strict `{email}`), `PasswordResetConfirmRequestSchema` (strict
+  `{token, password}`), every field ≤ 1024 chars. `MetaResponseSchema` gains `passwordReset
+{enabled, linkTtlS, resendCooldownS}` (default `{false, 3600, 60}` for an older server).
+- `HTTP_ERRORS`: `reset_token_invalid` 400 (malformed, unknown, used or superseded),
+  `reset_token_expired` 410.
+- `packages/protocol/src/bug-report.ts`: `BUG_REPORT_CATEGORIES` (`gameplay, graphics, controls,
+connection, performance, text, other`), `BUG_REPORT_LIMITS` (description 10–2000 code points
+  after trimming, ≤ 20 client errors, message ≤ 300, source ≤ 200, client version 1–32, zone id
+  1–64, user agent stored ≤ 512, |coordinate| ≤ 100000, viewport ≤ 20000 px, client error
+  `atMs` 0 … `maxClientErrorAtMs` 4102444800000 (2100-01-01), body ≤ 32 kB, client budget
+  `clientBodyBudgetBytes` 31 kB),
+  `CLIENT_ERROR_KINDS` (`error, unhandled_rejection, console`), `ClientErrorEntrySchema`,
+  `BugReportContextSchema {clientVersion, characterId: uuid|null, zoneId|null, position {x, z}|null,
+viewport?, errors}`, `BugReportRequestSchema` (strict `{description, category?, context}`),
+  `BugReportResponseSchema {id}`, `bugReportReference(id)` (first 8 chars),
+  `redactDiagnosticText` (`sanitizeDiagnosticText`, then e-mails → `[email]`, `Bearer …` →
+  `Bearer [token]`, `token=` URL parameters and runs of 32+ token characters → `[token]`; pure,
+  idempotent), `sanitizeDiagnosticText` (drops C0 controls except tab/LF/CR – PostgreSQL rejects
+  U+0000 in `text`/`jsonb` – and replaces lone surrogates with U+FFFD; also applied to the
+  description by the schema), `utf8ByteLength`, `bugReportBodyBytes`,
+  `fitBugReportToBodyLimit(request, budget)` (drops the oldest client errors until the JSON fits;
+  the client sends only fitted bodies, because code-point limits do not bound the byte size).
+
+### HTTP API (`apps/server`)
+
+| Route                                   | Auth   | Rate limit                                                                                                                     | Answers                                                                                                                                               |
+| --------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/auth/password-reset/request` | –      | `passwordResetRequestPerIp` 10 / 600 s (× scale); per account `PASSWORD_RESET_COOLDOWN_S`, `_MAX_PER_DAY` (silent, not scaled) | always `204` (sent before any work; unknown, malformed or banned address and the per-account limits are silent), `400 invalid_request`, `429`         |
+| `POST /api/auth/password-reset/confirm` | –      | `passwordResetConfirmPerIp` 20 / 600 s (× scale)                                                                               | `204`, `400 reset_token_invalid`, `410 reset_token_expired`, `400 password_too_short {min}` / `password_too_long {max}`, `400 invalid_request`, `429` |
+| `POST /api/bug-report`                  | Bearer | `bugReportPerAccount` 5 / 3600 s (× scale)                                                                                     | `201 {id}`, `400 invalid_request` (schema, malformed or > 32 kB body), `401 unauthorized`, `429`; no e-mail verification gate                         |
+
+`GET` on these routes answers `404 not_found`. A successful confirm, in one transaction: marks the
+token used, stores the argon2id hash, sets `email_verified_at` when it was null (the link proves the
+address), deletes the account's other unused reset and verification tokens, revokes every refresh
+session of the account (`session.revoked_at`) and bumps `account.credentials_epoch`; the route then
+clears the failed-login counter of the address. Every session row carries the
+`credentials_epoch` its login read before checking the password (rotation copies it), and
+`POST /api/auth/refresh` revokes the family and answers `401 session_expired` when it differs from
+the account's: a login or rotation racing the reset cannot outlive it. Access tokens already issued
+stay valid until they expire (≤ 15 min) and an open zone connection is not closed (ADR 0018). The bug report
+service keeps `characterId` only when the character belongs to the account (else null), redacts the
+description, error messages and sources, truncates the `User-Agent` header and adds the server
+version; it sanitises the client version, zone id and `User-Agent`; it stores no IP address and no
+e-mail. A failed insert answers `500 server_error` and is logged without the query parameters.
+
+### DB (migrations `0004_p1_password_reset_bug_report.sql`, `0005_p1_credentials_epoch.sql`)
+
+- `password_reset_token (token_hash text PK, account_id uuid NOT NULL → account ON DELETE CASCADE,
+created_at, expires_at, used_at)`, indexes on `account_id` and `expires_at`. Only the SHA-256 hex
+  of the 32-byte base64url token is stored; issuing deletes the account's unused and expired
+  tokens (newest link wins).
+- `bug_report (id uuid PK, account_id → account ON DELETE CASCADE, character_id → character ON
+DELETE SET NULL, category, description, client_version, server_version, zone_id, pos_x, pos_z,
+user_agent, viewport_width, viewport_height, client_errors jsonb DEFAULT '[]', status
+new|seen|resolved (CHECK, default new), created_at, status_changed_at, version)`, indexes
+  `created_at`, `(status, created_at)`, `account_id`.
+- 0005: `account.credentials_epoch integer NOT NULL DEFAULT 0` (bumped by a password reset, not
+  by e-mail verification) and `session.credentials_epoch integer NOT NULL DEFAULT 0`.
+- No existing row changes (existing sessions keep epoch 0 = valid); rollback = drop both tables
+  and both columns (manual).
+
+### Server config (env, `apps/server/src/config.ts`)
+
+| Variable                     | Default / rule                                                      |
+| ---------------------------- | ------------------------------------------------------------------- |
+| `PASSWORD_RESET_TTL_S`       | `3600` (600–86400)                                                  |
+| `PASSWORD_RESET_COOLDOWN_S`  | `60` (10–3600), per account, never scaled                           |
+| `PASSWORD_RESET_MAX_PER_DAY` | `5` (1–100), per account per 24 h, never scaled                     |
+| `BUG_REPORT_RETENTION_DAYS`  | `90` (7–3650)                                                       |
+| `HOUSEKEEPING_INTERVAL_S`    | `21600` (300–86400); first run 60 s after start, runs never overlap |
+
+Compose passes all five through interpolation (`docker-compose.yml`); none is required. In
+production `PUBLIC_BASE_URL` is required with `EMAIL_VERIFICATION_REQUIRED=true` **or whenever
+`SMTP_HOST` is set** (reset links never fall back to the dev origin).
+`meta.passwordReset.enabled` = the mailer can send (transport not `disabled`). Housekeeping deletes
+`bug_report` rows older than the retention and reset tokens that expired or were used before a
+grace period; it never rejects (errors are logged and counted).
+
+### Mail
+
+Kind `reset_password` (`MAIL_KINDS`), texts `email.reset.*` in `content/i18n/cs.yaml` (key list
+`PASSWORD_RESET_EMAIL_I18N_KEYS`, part of `SERVER_I18N_KEYS`), same layout as the verification
+e-mail (`multipart/alternative`, button + plain URL, expiry in hours or minutes, `color-scheme:
+light`). The token, the link and the address are never logged.
+
+### Metrics
+
+`ronnage_auth_password_reset_requests_total{result}` (`sent|invalid_email|unknown_account|banned|
+cooldown|daily_limit|disabled|invalid_request|rate_limited|error`),
+`ronnage_auth_password_resets_total{result}` (`ok|invalid|expired|password_invalid|invalid_request|
+rate_limited|error`), `ronnage_bug_reports_total{result}` (`ok|invalid_request|rate_limited|error`),
+`ronnage_housekeeping_deleted_total{kind}` (`bug_report|password_reset_token`),
+`ronnage_housekeeping_runs_total{result}` (`ok|error`); new label values
+`ronnage_mails_sent_total{kind="reset_password"}` and
+`ronnage_http_rate_limited_total{route=password_reset_request|password_reset_confirm|bug_report}`.
+
+### Operator CLI (`apps/server/src/cli/reports.ts` → `dist/reports.js`)
+
+Reads only `DATABASE_URL` (default `postgres://ronnage:ronnage@localhost:5432/ronnage`); exit 0 /
+1 (error, ambiguous reference) / 2 (usage). Production `docker compose exec server node
+dist/reports.js <command>`, dev `pnpm --filter @ronnage/server reports <command>`:
+
+```
+reports list   [--status new|seen|resolved|all] [--limit 20] [--json]
+reports show   <ref> [--json]
+reports mark   <ref> <new|seen|resolved>
+reports stats
+reports purge  [--days N]       # default BUG_REPORT_RETENTION_DAYS or 90
+```
+
+`<ref>` is the 8-character reference the player sees (or more of the uuid). SQL equivalents are in
+the README (section "Hlášení chyb").
+
+### Compose service `backup` (profile `backup`, `ops/backup/`)
+
+| Property    | Value                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Activation  | only with `--profile backup` or `COMPOSE_PROFILES=backup`                                                                                                                                |
+| Image, user | `postgres:19-alpine`, `user: postgres` (uid 70), `x-hardening` (read-only, `cap_drop: [ALL]`, `no-new-privileges`), tmpfs `/tmp`, 256 MB, 50 pids                                        |
+| Network     | `ronnage_db` only                                                                                                                                                                        |
+| Mounts      | `./ops/backup:/ops/backup:ro`, `${BACKUP_DIR:-backup_data}:/var/lib/postgresql` (named volume `ronnage_backup_data`)                                                                     |
+| Env         | `PGHOST=postgres`, `PGPORT`, `PGUSER`, `PGDATABASE`, `PGPASSWORD=${POSTGRES_PASSWORD}` (`:?` in prod), `BACKUP_INTERVAL_S` 21600, `BACKUP_START_DELAY_S` 300, `BACKUP_KEEP` 28, `TZ=UTC` |
+| Entrypoint  | `sh /ops/backup/backup.sh`; with arguments it runs them instead (`docker compose --profile backup run --rm backup <command>`)                                                            |
+| Healthcheck | `sh /ops/backup/healthcheck.sh` every 5 min (start period 10 min): `last-success` ≤ 2 × interval old, or start grace `BACKUP_START_DELAY_S + 600` s                                      |
+
+Files in the backup directory: `ronnage-<YYYYmmddTHHMMSSZ>.dump` (`pg_dump -Fc -Z 6 --no-owner
+--no-acl`, written as `.partial`, checked with `pg_restore --list`, then renamed),
+`<name>.dump.sha256` (`sha256sum -c` compatible), `last-success` (`<epoch> <name>`), `started`
+(loop start marker). Rotation keeps the newest `BACKUP_KEEP` dumps. `BACKUP_ONCE=1`: one backup,
+exit code 0/1; invalid env: exit 2. `restore-test.sh [dump]`: newest dump unless given, checksum,
+restore into `ronnage_restore_test_<epoch>` (always dropped), checks `account`, `character`,
+`session`, `email_verification_token`, `password_reset_token`, `bug_report`,
+`drizzle.__drizzle_migrations`; `RESTORE_TEST_COMPARE=present` (default: migration count equal,
+non-empty source tables non-empty in the restore) or `exact` (all counts equal); exit 0/1/2.
+`restore.sh --confirm <dump>`: the restore procedure – checksum and archive check, refuses while
+sessions are connected to `PGDATABASE`, restores into a new `<db>_restore_<stamp>` with
+`--single-transaction --exit-on-error` (dropped on failure, the live DB untouched), then swaps in
+one transaction (`<db>` → `<db>_before_restore_<stamp>`, new → `<db>`); never `pg_restore --clean`
+over the live schema; exit 0/1/2. `restore-drill.sh` (only with `RESTORE_DRILL=1`, CI/throwaway):
+simulates a newer live schema, runs `restore.sh` and checks the counts. CI job
+`backup-restore` runs migrate → `test-seed.sql` → one backup → `restore-test.sh` (exact) →
+`restore-drill.sh` in
+`postgres:19-alpine` containers (uid 70, read-only). No encryption and no off-site copy inside the
+stack (ADR 0020 §5–6).
+
+### Tools (P1)
+
+- **Mail sink library:** `extractPasswordResetToken(text)` (`/reset-password#token=<43>` link,
+  same semantics as `extractVerificationToken`), exported from `@ronnage/mail-sink`.
+- **E2E scenario `reset`** (`tools/e2e/src/reset-scenario.ts`, in `game` and `all`): fresh
+  unverified account `e2e-reset-<hex>@ronnage.test`; `meta.passwordReset.enabled`; unknown and
+  malformed addresses → 204 without mail, `{}` / extra key → 400; one reset e-mail (catalog
+  `email.reset.subject`, multipart/alternative, same fragment link in text and HTML,
+  `color-scheme`); a second request inside the cooldown sends nothing; confirm with a malformed
+  token → 400 `reset_token_invalid`, GET → 404, 5-char password → 400 `password_too_short {min: 10}`;
+  confirm → 204, again → 400; the old refresh cookie → 401 `session_expired`, old password → 401,
+  new password → 200 with `emailVerified: true`, characters → 200. The new password is generated
+  per run and never printed.
+- **E2E scenario `report`** (`tools/e2e/src/report-scenario.ts`, in `game` and `all`): fresh
+  verified account `e2e-report-<hex>@ronnage.test` with a character; without Bearer → 401, `{}` and
+  a 5-character description → 400, a full report → 201 `{id}`, a report with a random foreign
+  character id → 201 (dropped server-side, covered by the server tests).
+- **`entrypoint`** also checks that `/reset-password` serves the SPA (`no-cache`).
+
+## M4.6 contracts: WASD steering, prediction, first-steps guide (protocol v7, content v8)
+
+Spec: `docs/milestones/M4.6.md`, decision: ADR 0022 (supersedes ADR 0007 §4/§10 and ADR 0012 §5
+for keyboard movement only). **`PROTOCOL_VERSION` 6 → 7**, one bump shared with the parallel
+milestone M4.7 (chat): both set exactly 7. **`CONTENT_FORMAT_VERSION` 7 → 8** (owned by M4.6).
+No DB change, no migration, no HTTP change, no new npm dependency. Client and server deploy
+together: an open v6 tab gets `4001 error.outdated_client` on join and reloads.
+
+### Protocol (`packages/protocol`, v7, `src/steer.ts`)
+
+- C→S (Zod strict; entries at the END of `CLIENT_MESSAGE_SCHEMAS` / `CLIENT_MESSAGE_RATE_LIMITS`):
+
+  | Message | Payload                                                      | Rate | Server                                                                                                                 |
+  | ------- | ------------------------------------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------- |
+  | `steer` | `{ angle: u16 (0..65535) \| null, seq: u32, run?: boolean }` | 20/s | `run` present → `locomotion.set_run {run}` first, then `movement.steer {angle, seq}` in the same tick (`run` stripped) |
+
+  `angle` is a world heading in the `PlayerState.heading` convention (0 = +Z, 16384 = +X;
+  dx = sin, dz = cos); `null` = keys released. A new `seq` (shared counter with `move_to` /
+  `stop` / `attack`) starts a new intent; the same `seq` is a heartbeat that only refreshes the
+  timeout and never revives an ended intent. Client constants: `STEER_HEARTBEAT_MS` 200 (repeat
+  while an angle is held, none while standing), changes coalesced to ≤ 15/s.
+
+- S→C (owner only): `steer_ack {seq, steps, tick, x, z, active, ended?}` (end of `ServerMessages`).
+  `steps` = ticks the server applied intent `seq` (blocked steps count; 0 for a null or refused
+  intent), `x`/`z` = position after `tick` (multiples of 1/1024 m while active), `ended` ∈
+  `released | expired | immobile | superseded` only when `active` is false. Sent after (a) the
+  first tick a new intent was applied or ended/refused, (b) every `STEER_ACK_INTERVAL_TICKS` (2)
+  ticks while active, (c) the tick the current intent ended (`Binding.steerSent`, reset on spawn,
+  takeover and reconnect). A takeover or reconnection also resets the sim intent
+  (`movement.steer_reset`), so the new connection gets no ack of the previous connection's
+  intent. Rejections go through `move_rejected {seq, reason, i18nKey}`
+  (`immobile`, `invalid`); steering has no `blocked` / `busy` / `too_far` / `detour`.
+- `WelcomeMessage.runFactor` (= `balance.movement.run_factor`): running speed is exactly
+  `playerSpeedMps * runFactor` (the same double the sim uses).
+- State and join options unchanged. `PlayerState.moving` is true while steering moved the
+  character in the last tick, `heading` = the steering angle.
+
+### Shared (`packages/shared`)
+
+- `steering.ts`: `STEER_UNITS_PER_M` 1024, `STEER_ANGLE_STEPS` 65536, `STEER_DIR_SCALE` 16384,
+  `CollisionGrid {cols, rows, cellSize, blocked}` (structurally the sim's `NavGrid`; outside =
+  blocked), `toSteerUnits` / `fromSteerUnits`, `headingOfSteerAngle`, `steerAngleOfHeading`
+  (client only), `steerStepUnits(speed, tickMs) = round(speed·tickMs·1024/1000)`,
+  `cellUnitsOf`, `isUnitWalkable`, `steerDirection(angle)` (integer table, + − × ÷ only, no
+  `Math.sin`), `stepWithCollision(grid, x, z, angle, stepUnits) → {x, z, blockedX, blockedZ}`
+  (units; sub-steps of at most half a cell, x then z, clamp at a blocked cell's edge = sliding,
+  never enters a blocked cell or cuts a corner), `collisionGridFromRuns`, `openCollisionGrid`.
+- `steer-predictor.ts`: `SteerPredictor` (fixed local step = tick, history ring
+  `STEER_HISTORY_STEPS` 64, `setIntent(seq, angle | null, speedMps)`, `setSpeed`,
+  `advance(dtMs)`, `reconcile(ack) → {error, shiftX, shiftZ, snapped, ended}`, `reset`,
+  `position`, `renderPosition`, `heading`, `seq`, `steering`, `moved`), `STEER_SNAP_M` 3. Used by
+  the browser (`render/self-motion.ts`) and the sim-runner desync harness.
+
+### Sim (`packages/sim`, module `movement`)
+
+- Command `movement.steer` (`MOVEMENT_COMMANDS.steer`, payload `SteerPayload {angle, seq}`;
+  errors `invalid_actor`, `invalid_payload`, `immobile`), component `Steer {seq, angle, active,
+heardAtMs, steps, moved, speed, tick, ended?}` (added by the first steer, kept while the entity
+  lives), system `movement.steer` (update, order 1, ascending ids; no A*, no search credit),
+  events `movement.steer_started {entity, seq, tick}` (inactive → active only, metrics),
+  `movement.steer_intent {entity, seq, angle, tick}` (every accepted new intent with an angle,
+  also a new direction while steering; review fix) and
+  `movement.steer_ended {entity, seq, reason, x, z, tick}`, `movement.stopped` reason
+  `steered`, queries `steerStateOf(world, entity) → SteerState | null` and
+  `steerVelocityOf(world, entity) → {vx, vz} | null`; `isMoving` is also true while steering
+  moved the entity.
+- Interplay: a new intent removes a running path (`stopped {reason: 'steered'}`); every new path
+  (`planMove`: own `move_to`, combat approach) and `movement.stop` end steering (`superseded`);
+  death ends it on the next tick (`immobile`); an intent not heard for
+  `balance.movement.steer_timeout_s` ends `expired`. `combat` stops the auto-attack on
+  every `movement.steer_intent` and leads its chase by `velocity × repath_interval`. An own
+  attack and steering are mutually exclusive on the server (review fix): `startAutoAttack`
+  ends active steering (`superseded`, public `stopSteering(ctx, entity, reason?)`), also when
+  the target is already in reach, and the in-reach branch of `combat.update` ends it too, so a
+  modified client never swings while it moves.
+- Trusted command `movement.steer_reset` (`MOVEMENT_COMMANDS.steerReset`, payload `{}`; never
+  mapped from a client message; API `resetSteering(ctx, entity)`): ends active steering
+  (`superseded`) and removes `Steer`, so the next `movement.steer` with any `seq` starts a new
+  intent. `ZoneRoom` enqueues it on every takeover (duplicate login, rejoin while lingering)
+  and reconnection, because a new page's `seq` counter restarts at 0 and could otherwise equal
+  the stored `seq` and be taken for a heartbeat (review fix). Speed = base ×
+  `SpeedFactor` read every tick (running and the combat lockout of ADR 0016 apply unchanged).
+
+### Server adapter (`apps/server`)
+
+- `rooms/commands.ts`: `steer` → `[locomotion.set_run]` + `movement.steer`;
+  `MOVEMENT_COMMANDS.steer` is a movement intent command (failures → `move_rejected`).
+- `rooms/steer-messages.ts`: `shouldSendSteerAck(sent, state)`, `steerAckMessage(state, position,
+tick)`; `ZoneRoom.sendSteerAcks(tick)` after each step (all changes marked `// M4.6`).
+- Metrics (appended): `ronnage_steer_started_total`, `ronnage_steer_ended_total{reason}`,
+  `ronnage_steer_acks_total`.
+
+### Content v8 (`CONTENT_FORMAT_VERSION = 8`)
+
+- `balance.movement.steer_timeout_s` (required, 0.3–2; shipped 0.6).
+- Required `content/tutorial.yaml` → `ContentBundle.tutorial` (`TutorialSchema`,
+  `packages/content-schema/src/tutorial.ts`): `version` (positive int; stored progress of another
+  version is discarded), `auto_start_max_level` (3), `steps[]` (1–20, unique snake_case `id`,
+  `title_key`, `text_key`, optional `keys {param: TutorialKeyAction}` with `TUTORIAL_KEY_ACTIONS`
+  ⊆ the client key registry, `trigger`: `move {distance_m}`, `run {distance_m}`, `target`,
+  `auto_attack`, `open_panel {panel: map | character}`). Client only; the server ignores it.
+- Content-build: `*_key` references of the guide are checked in every catalog; `checkTutorial`
+  (`tools/content-build/src/tutorial.ts`) requires the ICU arguments of each step's `text_key`
+  to equal its `keys` param names, and `title_key` to use only those names, in every locale
+  (issue at `steps.<i>.keys`).
+- i18n: dotted blocks `ui.steer` and `ui.tutorial` before the M4.7 blocks (`chat.rejected`,
+  `system`, `ui.chat`, `ui.moderation`, `ui.gm`) and `ui.credits`, required by content-build (`STEER_I18N_KEYS`,
+  `tools/content-build/src/steer-i18n-keys.ts`); step texts `ui.tutorial.step.<id>.{title,text}`
+  are checked as `*_key` references.
+
+### Client (`apps/client`)
+
+- Key registry (`src/input/keymap.ts`): `hold` actions `move_forward` / `move_back` /
+  `move_left` / `move_right` (defaults W / S / A / D, labels `ui.steer.action.*`), `stop` =
+  `KeyX` (was `KeyS`), `camera_left` / `camera_right` = Q / E with ← / → as secondary keys.
+- Settings: localStorage key still `ronnage.settings.v1`, record `version: 3` adds
+  `camera.autoFollow` (default true); a v2 record migrates its bindings (`stop` on its v2 default
+  S → X; new move actions get their defaults unless the code is taken, then the slot is empty).
+- Build: virtual module `virtual:ronnage-zone-collision` (RLE runs of each zone's nav grid, own
+  chunk, ~13 kB) decoded with `collisionGridFromRuns`; define `__TUTORIAL__` (the bundle's
+  `tutorial`).
+- Dev only: `?lag=<ms>` (0–1000) under the Vite dev server delays outgoing sends and incoming
+  room messages by `lag/2` each (state patches are not delayed).
+- First-steps guide (`src/ui/tutorial/`, `docs/modules/client-tutorial.md`): API
+  `createTutorialHud({tutorial, t, storage, bindings, onDismissed?}) → TutorialHud {element,
+start(characterId, level), stop(), restart(), refreshKeys(), dispose(), moved(distanceM,
+running), targetSelected(), autoAttackStarted(), panelOpened(panel)}`,
+  `restartTutorial(storage, characterId | null)`, `bakedTutorial()`. Progress per character in
+  `ronnage.tutorial.v1.<characterId>` = `{"version", "done": [stepId…], "dismissed",
+"restarted"?}` (invalid or other version → none); key `ronnage.tutorial.v1.*` = "show again to
+  every character" marker. Auto-start: stored unfinished and not dismissed → shown; no record →
+  shown (and stored) only when `level <= auto_start_max_level` or the marker is set; a restarted
+  record shows at any level. Steps complete strictly in order; the done message stays 6 s.
+
+### Tools (M4.6)
+
+- sim-runner scenario **`steer`** (`tools/sim-runner/src/steer-scenario.ts`): walkers steer with
+  `movement.steer` through a deterministic network model (75 ms + 0–20 ms each way, ordered),
+  heartbeats, expiry, runners, respawns; new invariant `steer_state_valid` (active ⇒ angle set,
+  not `Immobile` except in the death tick, no `MovePath`; active with steps > 0 ⇒ position on the
+  1/1024 m grid) for every scenario, `speed_bounded` accepts the steering speed + 2/1024 m;
+  desync harness = one `SteerPredictor` per walker reconciling acks built by the §8.2 rules;
+  summary count / p50 / p95 / p99 / max / non-zero share; `--max-desync-m` (default 0.5) → exit 1
+  when p95 reaches it or nothing was comparable.
+- Load test `--steer <share>` (0–1, default 0): steering bots (hold 1–4 s, pause 0.5–2 s,
+  heartbeat 200 ms, `--run` applies) with a wall assertion against the bundle's collision grid.
+- E2E scenario **`steer`** (`tools/e2e/src/steer.ts`, in `game` and `all`): welcome `runFactor`,
+  acks on the 1/1024 m grid, sliding along the west town wall (x = 25.0), release, expiry without
+  revival, supersede by `move_to`, run steps of 0.7 m, rate limit.
+
+## M4.7 contracts: chat and moderation (protocol v7 shared with M4.6, DB migration 0006)
+
+Spec: `docs/milestones/M4.7.md`, decisions: ADR 0023 (chat: server service, channels, filter,
+block, report) and ADR 0024 (roles, sanctions, GM commands, audit). **`PROTOCOL_VERSION` 6 → 7**,
+one bump shared with the parallel M4.6 (WASD); both milestones ship in the same release. **No
+`CONTENT_FORMAT_VERSION` change** (M4.6 owns the bump to 8): `moderation` is an optional bundle
+part like `audio`. **DB migration `0006_m4_7_chat_moderation`** (owned by M4.7; M4.6 has no
+migration, so 0006 is the only schema change of the combined M4.6 + M4.7 release). No new dependency. Client and server deploy together: an open v6 tab
+gets `4001 error.outdated_client` on join and reloads.
+
+### Protocol (`packages/protocol/src/chat.ts`, v7)
+
+- C→S (Zod strict, rate limits in `CLIENT_MESSAGE_RATE_LIMITS`; M4.7 entries are appended at the
+  end of `CLIENT_MESSAGE_SCHEMAS`/`CLIENT_MESSAGE_RATE_LIMITS`):
+
+  | Message         | Payload                                                                                                                                                                                                         | Rate | Answer                                     |
+  | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------ |
+  | `chat`          | `{channel: 'say'\|'zone', text}` \| `{channel: 'whisper', to: Name, text}` (replaces the never-handled v6 `{channel: 'local'\|'global', text}`)                                                                 | 4/s  | `chat_message` echo or `chat_rejected`     |
+  | `gm_command`    | `{cmd: 'kick', target, reason?}` \| `{cmd: 'mute', target, minutes: 1–10080, reason?}` \| `{cmd: 'unmute', target}` \| `{cmd: 'announce', text}` \| `{cmd: 'teleport_to', target}` \| `{cmd: 'summon', target}` | 2/s  | `gm_result`                                |
+  | `block`         | `{name}`                                                                                                                                                                                                        | 2/s  | `social_result` (+ `block_list` on change) |
+  | `unblock`       | `{name}`                                                                                                                                                                                                        | 2/s  | `social_result` (+ `block_list` on change) |
+  | `report_player` | `{name, category: spam\|harassment\|hate\|cheating\|name\|other, note?}`                                                                                                                                        | 1/s  | `social_result`                            |
+
+  `text` = `ChatTextSchema` (`plainText(200)`): ≤ 800 UTF-16 units pre-check, then
+  `normalizePlainText`: NFKC, invisible format characters (`\p{Cf}`: zero-width space/joiner, soft
+  hyphen, word joiner, BOM, tag characters, LRM/RLM) dropped except a ZWJ between two emoji, runs
+  of combining marks cut to `CHAT_LIMITS.maxCombiningMarks` (3), trimmed; then 1–200 code points,
+  no `\p{Cc}`/`\p{Zl}`/`\p{Zp}`, no bidi controls (U+202A–202E, U+2066–2069; refused). The server
+  filter checks exactly the delivered text. `Name` =
+  `CharacterNameRefSchema` (trimmed, 1–32, letters only); unknown names are an outcome
+  (`not_found`), not a schema error; the server matches with `characterNameKey`. GM `reason`
+  `plainText(120)`, report `note` `plainText(200)`. The 4/s transport limit of `chat` is only a
+  backstop (generic `error 4003 rate_limited`); the gameplay limit is the chat service's.
+
+- S→C (M4.7 entries appended at the end of `ServerMessages`):
+
+  | Message         | Shape                                                                                                  | To                                                                    |
+  | --------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+  | `chat_message`  | `{id, channel: say\|zone\|whisper, fromEntityId?, fromName, toName?, staff?: 'gm'\|'admin', text, ts}` | recipients + sender echo (`toName` only on the sender's whisper echo) |
+  | `chat_rejected` | `{reason, i18nKey, params?, retryInS?}`                                                                | sender                                                                |
+  | `chat_status`   | `{role: player\|gm\|admin, mutedUntil: number\|null}` (`0` = permanent mute)                           | owner, after `self` and on every change                               |
+  | `system_msg`    | `{i18nKey, params?}` (existing type, first real use)                                                   | per key, below                                                        |
+  | `gm_result`     | `{cmd, ok, reason?, i18nKey, params?}`                                                                 | the GM                                                                |
+  | `block_list`    | `{entries: {name}[], max}`                                                                             | owner, after `self` and after every change                            |
+  | `social_result` | `{action: block\|unblock\|report, ok, reason?, i18nKey, params?}`                                      | sender                                                                |
+
+- Reasons → i18n keys (maps in chat.ts, content-build requires every key):
+  - `chat_rejected.reason` (`CHAT_REJECT_REASONS`): `muted` (`params.until` epoch ms; permanent →
+    `i18nKey: 'chat.rejected.muted_permanent'`, no params), `rate_limited` (`retryInS` and
+    `params.seconds`, the same whole number ≥ 1), `repeated`, `blocked_word`, `link`, `not_found`
+    (`params.name`), `self`, `you_blocked` (`params.name`; only for the very character name the
+    sender's account blocked, another character of that account gets a silent drop with the
+    normal echo, so no shared account is revealed), `invalid` (`error.invalid_message`; no
+    spawned character, or the bundle has no `moderation` part).
+  - `gm_result.reason` (`GM_REJECT_REASONS`): `forbidden` (role is not gm/admin, or the account
+    has an active ban – then every connection of the account is also closed with 4008; with the
+    moderation poll running a connection whose role is `player` is refused without a DB read,
+    staff are re-read from the DB on every command; **not audited**), `not_found` (`params.name`), `protected` (`params.name`; target role ≥ own role for
+    kick/mute/unmute/summon), `self`, `teleport_failed`, `error` (`error.server_error`; nothing took
+    effect). Success keys `GM_SUCCESS_KEYS` (`ui.gm.result.*`) with `params.name` (+ `minutes`).
+  - `social_result.reason` (`SOCIAL_REJECT_REASONS`): `not_found`, `self`, `limit` (block list
+    full or 5 reports per hour), `not_blocked`, `already` (only when that very character name is
+    the one stored with the block; another character of an already blocked account gets the
+    answer a fresh block would get: success plus `block_list`, or `limit` on a full list), `error`; success keys
+    `SOCIAL_SUCCESS_KEYS` (`ui.moderation.result.*`), params `{name}`.
+  - `system_msg` keys (`SYSTEM_MESSAGE_KEYS`): `system.welcome` (owner, after spawn and takeover,
+    not after a reconnect), `system.announce {text, from}` (zone), `system.muted {until}` /
+    `system.muted_permanent` / `system.unmuted` (target), `system.teleported` (summoned target).
+- New error codes (`ERROR_CODES`): **`4008 banned`** (`error.banned`) and **`4009 kicked`**
+  (`error.kicked`). `onAuth` order (M4.7): options (4001/4002) → access token (4004) →
+  **moderation profile** `joinProfile` (DB error → 4500, `null` → 4004, `bannedUntil` in the
+  future → **4008**, metric `ronnage_zone_joins_total{result="banned"}`) → e-mail gate (4007) →
+  character (4005) → resume check (4006). After the join: live ban (moderation poll) → `error
+{4008, error.banned}` then close CONSENTED; GM kick → `error {4009, error.kicked}` then close.
+  Both despawn at once **without** combat linger (`DespawnReason 'kicked'`, saved like a leave).
+  A ban or kick that hits a connection waiting for a reconnection (dropped socket) rejects the
+  pending reconnection instead (no `error`, there is no socket): the character despawns at once
+  and the SDK's reconnect is refused; `onReconnect` also refuses a moderated client (a
+  reconnection skips onAuth). A poll snapshot never overrides a GM mute/unmute or role re-read
+  that happened in the room while the poll was in flight (local change sequence).
+  The client ends the connection (`ConnectionEndReason` `banned` → title/login with
+  `error.banned`, `kicked` → character list with `error.kicked`) and never auto-rejoins. Join
+  options and the state schema are unchanged.
+
+### Chat rules (server service `apps/server/src/chat/`, ADR 0023 §1)
+
+- Not a sim module: a pure core (injected wall clock, no Colyseus, no DB) driven by `ZoneSocial`
+  (`apps/server/src/rooms/zone-social.ts`). Text rules are pure functions in
+  `packages/shared/src/moderation.ts` (`tokenizeChat`, `checkChatText`, `maskProfanity`,
+  `collapseRepeatedChars`, `chatSpamKey`, …), shared with the client's optional masking.
+- Order per `chat`: mute → rate (token buckets per **account**: 1/s burst 3 for all channels,
+  `zone` additionally 0.2/s burst 2; characters younger than 30 min: 0.25/s burst 2, zone
+  0.05/s burst 1) → text (`collapseRepeatedChars` to 5, `blocked_word`, `link`) → repeat (same spam
+  key at most twice per 30 s; digits are dropped from the key) → route (`say` = AOI ∩ 30 m,
+  `zone` = everybody, `whisper` by name key: `not_found`/`self`/`you_blocked` for the blocked name,
+  silent drop for another character of a blocked account) → blocks
+  (recipients who blocked the sender get nothing; a whisper to a blocker is delivered to nobody,
+  the sender still gets the echo) → message (zone counter `id`, `ts`, `staff`). Every step after
+  the rate check has consumed a token.
+- Ring buffer per zone (memory only, 500 lines): report context = the target's say/zone lines and
+  whispers between target and reporter (never third-party whispers), ≤ 20 lines of the last 15 min.
+  Chat text is never logged and never stored except as report context.
+
+### Content (`content/moderation.yaml` → optional bundle part `moderation`)
+
+Schema `ModerationSchema` (`packages/content-schema/src/moderation.ts`): `chat {say_radius_m 30,
+rate {per_s 1, burst 3}, zone_rate {0.2, 2}, new_character {age_minutes 30, rate {0.25, 2},
+zone_rate {0.05, 1}}, repeat {window_s 30, max_same 2}, max_repeated_chars 5, ring_buffer_lines
+500}`, `reports {context_lines 20, context_max_age_s 900, max_per_hour 5}`, `blocks
+{max_per_account 100}`, `gm {context_mute_minutes 15}` (GM quick mute of the client's name
+context menu), `filter {leet, blocked, profanity, allow, links {block, tlds}}` (own Czech +
+English lists; `blocked` refuses, `profanity` is delivered and masked on the client; `leet` also
+maps Cyrillic/Greek look-alike letters; `containsLink` treats `。｡．﹒․` as dots).
+content-build checks `say_radius_m ≤ balance.aoi.cell_size_m × radius_cells`, duplicates across
+the lists and entries in `allow`, and requires the M4.7 i18n keys
+(`tools/content-build/src/chat-i18n-keys.ts` + every key of the reason maps; blocks `error.banned`,
+`error.kicked`, `chat.rejected.*`, `system.*`, `ui.chat.*`, `ui.moderation.*`, `ui.gm.*` right
+before `ui.credits`). Without the part the server warns once and refuses `chat` (`invalid`),
+`block`/`report_player` (`social_result error`). Client: Vite define `__CHAT_FILTER__` = only
+`{leet, profanity, allow}` of the filter or null (`ChatMaskFilter`; `blocked` and `links` never
+ship to the browser) and `__GM_CONTEXT_MUTE_MINUTES__` = `gm.context_mute_minutes` or null.
+
+### Sim module `gm` (`packages/sim/src/modules/gm/`)
+
+`dependsOn: ['spatial', 'movement', 'presence']`, no components, no systems; resolved order
+`spatial, movement, presence, aoi, gm, vitals, combat, locomotion, spawn, ai, progression`
+(unchanged by M4.6, which adds no sim module). System command `gm.teleport {entity, x, z}` (actor must be
+null; errors `forbidden`, `invalid_payload`, `not_found`, `blocked`): snaps to the nearest walkable
+cell within `balance.movement.snap_radius_m`, stops movement (`stopMoving`) and M4.6 keyboard
+steering (`stopSteering(…, 'superseded')`: `Steer` stays with the same `seq`, so old heartbeats
+cannot revive it; the owner gets `steer_ack {active: false, ended: 'superseded'}`), sets `Position`; event
+`gm.teleported {entity, x, z, heading}`. The room enqueues it for `teleport_to`/`summon` and
+answers `gm_result` after the tick.
+
+### DB (migration `0006_m4_7_chat_moderation.sql`)
+
+- `account.role text NOT NULL DEFAULT 'player'` (CHECK `player|gm|admin`); existing accounts
+  become `player`.
+- `account_block (account_id, blocked_account_id)` PK, both → `account` ON DELETE CASCADE,
+  `blocked_name`, `blocked_name_key`, `created_at`, CHECK not self; ≤ `blocks.max_per_account`
+  rows per account (serialised by a row lock).
+- `account_sanction (id uuid, account_id → account CASCADE, kind mute|ban, reason, created_at,
+expires_at NULL = permanent, created_by_account_id → account SET NULL, created_by_label,
+revoked_at, revoked_by_label, version)`. A ban also sets `account.banned_until` (permanent =
+  `9999-12-31T23:59:59Z`) and revokes every session of the account in the same transaction; login
+  and refresh refuse it at once (`403 account_banned`).
+- `player_report (id uuid, reporter/target account → CASCADE, reporter/target character → SET
+NULL, target_name, category CHECK, note, zone_id, context jsonb [{ts, channel, from, to?,
+text}], status new|actioned|dismissed, created_at, resolved_at, resolved_by, resolution_note,
+version)`; housekeeping deletes resolved reports after `PLAYER_REPORT_RETENTION_DAYS`.
+- `gm_audit (id bigint identity, created_at, source game|cli, actor_account_id, actor_label,
+actor_role, command, target_account_id, target_label, params jsonb, result, applied)`, **no
+  FKs**; trigger `gm_audit_append_only` rejects UPDATE, DELETE and TRUNCATE (SQLSTATE 42501).
+  Every GM command of a gm/admin (also failed ones, except `forbidden`) and every mutating CLI
+  command is written **before** it takes effect (mute/unmute/ban/unban/role in the same
+  transaction as the change). Labels: `gm:<character>`, `cli[:<operator>]`; never e-mails.
+- Repository contracts: `apps/server/src/moderation/types.ts` (`ModerationRepository` for the
+  room and housekeeping, `ModerationAdminRepository` for the CLI); Drizzle
+  `persistence/moderation.ts`, memory `persistence/memory-moderation.ts` (tests).
+
+### Server config (env, `apps/server/src/config.ts`)
+
+| Variable                       | Default | Meaning                                                                                                                 |
+| ------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `MODERATION_POLL_INTERVAL_S`   | `15`    | 0–3600; the room re-reads role, ban and mute of all connected accounts (0 = off; CLI changes then reach only new joins) |
+| `PLAYER_REPORT_RETENTION_DAYS` | `180`   | 7–3650; resolved player reports older than this are deleted by housekeeping                                             |
+
+Both are passed through by `docker-compose.yml`. A role change by the CLI reaches `chat_status`
+with the next poll; the role itself is re-read from the DB on every GM command.
+
+### Metrics
+
+`ronnage_chat_messages_total{channel}`, `ronnage_chat_rejected_total{reason}`,
+`ronnage_chat_announcements_total`, `ronnage_gm_commands_total{cmd,result}`,
+`ronnage_block_changes_total{action,result}`, `ronnage_player_reports_total{result}`,
+`ronnage_moderation_kicks_total{reason}`, `ronnage_moderation_polls_total{result}`; new label value
+`ronnage_zone_joins_total{result="banned"}` and `ronnage_housekeeping_deleted_total{kind="player_report"}`.
+
+### Operator CLI (`apps/server/src/cli/moderation.ts` → `dist/moderation.js`)
+
+Reads only `DATABASE_URL`; exit 0 / 1 (error, ambiguous reference, unknown target) / 2 (usage);
+user text through `terminalSafe`, never e-mail addresses. Production `docker compose exec server
+node dist/moderation.js <command>`, dev `pnpm --filter @ronnage/server moderation <command>`:
+
+```
+moderation reports list [--status new|actioned|dismissed|all] [--limit 20] [--json]   # default new
+moderation reports show <ref> [--json]
+moderation reports resolve <ref> <actioned|dismissed> [--note <text>]
+moderation mute <target> (--minutes <1..525600> | --permanent) [--reason <text>]
+moderation unmute <target>
+moderation ban <target> (--days <1..3650> | --permanent) [--reason <text>]
+moderation unban <target>
+moderation role <target> <player|gm|admin>
+moderation sanctions <target> [--json]
+moderation audit [--limit 50] [--target <target>] [--json]
+global: --operator <label>          # audit actor `cli:<label>`, default `cli`
+<target> := <character name> | email:<address> | account:<uuid>
+```
+
+Every mutating command appends a `source: 'cli'` audit row in the same transaction. A CLI mute or
+ban reaches a live connection within `MODERATION_POLL_INTERVAL_S`. `--json` prints one document
+(the E2E scenario reads `reports list` and `audit` rows with the field names of `types.ts`:
+`targetName`, `context[].from/text`, `source`, `command`, `actorLabel`, `targetLabel`; it accepts a
+bare array or an object with the list under `reports` / `audit` / `entries`). SQL equivalents are in
+the README (section "Moderace").
+
+### Tools (M4.7)
+
+- **E2E scenario `chat`** (`tools/e2e/src/chat-scenario.ts`, helpers `chat.ts`, in `game` and
+  `all`): two fresh verified accounts `e2e-chat-{a,b}-<hex>@ronnage.test` (characters
+  `Mluvka…`/`Hlasek…`); `chat_status` + empty `block_list` after `self`; say echo + delivery,
+  whisper with `toName`, `not_found`; `link`, `blocked_word` (first whole-word entry of
+  `filter.blocked`), three quick lines → `rate_limited` (`retryInS` = `params.seconds` ≥ 1); block
+  hides say and whisper for 2 s, unblock; report + `moderation reports list --status new --json`
+  with the target's line in `context`; player `gm_command` → `forbidden`; CLI `role B gm`; mute
+  (`chat_status.mutedUntil`, `system.muted`, `chat_rejected muted`) and unmute; announce
+  (`system.announce {text, from}`); `moderation audit --json` (game mute/unmute/announce by
+  `gm:<B>`, cli role change); kick → `error 4009` + close, rejoin; CLI `ban A --days 1` → live
+  `error 4008` within `RONNAGE_E2E_MODERATION_POLL_S` (default 15) + 3 s, join 4008, login 403
+  `account_banned`; cleanup `unban A`, `role B player` (also after a failure). Env:
+  `RONNAGE_E2E_MODERATION_CMD` (default `npx --yes pnpm@12.30.1 --filter @ronnage/server
+moderation`; compose: `docker compose exec -T server node dist/moderation.js`),
+  `RONNAGE_E2E_DATABASE_URL` (→ the CLI's `DATABASE_URL`, never printed). Chat texts carry a
+  counter in Czech digit words because the spam key ignores digits.
+- **Loadtest `--chat <per-minute>`** (default 0, max 60): each bot says a neutral Czech phrase +
+  digit-word counter every `60 / perMinute` s ± 30 %; summary line `chat: sent, echoed, received,
+rejected by reason` (JSON `chat`); with `--chat` ≤ 6 (`CHAT_ASSERT_MAX_PER_MINUTE`) any
+  `chat_rejected` fails the run.
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).
 
-| Goal                        | Command                                                                                                                                                                                                                                                                                                                                                                                                              |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck one package       | `$P --filter @ronnage/sim run typecheck` (or `cd packages/sim && ../../node_modules/.bin/tsc -p tsconfig.json`)                                                                                                                                                                                                                                                                                                      |
-| Test one package            | `$P vitest run --project sim`. Project names: `sim`, `protocol`, `shared`, `content-schema`, `content-build`, `sim-runner`, `map-gen`, `loadtest`, `e2e`, `mail-sink`, `asset-pipeline`, `server`, `client`, `eslint-config`. Or `$P --filter @ronnage/sim test`.                                                                                                                                                    |
-| Lint (whole repo or a path) | `$P lint`, `$P exec eslint packages/sim`                                                                                                                                                                                                                                                                                                                                                                             |
-| Boundaries                  | `$P lint:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                 |
-| Content                     | `$P content:check`, `$P content:build` (writes `content/dist/content.bundle.json`)                                                                                                                                                                                                                                                                                                                                   |
-| Sim runner                  | `$P sim:run` (builds the bundle first; default scenario `walkers` with 50 walkers on the first zone with a map, mobs populated; extra args: `$P sim:run -- --ticks 500 --seed 7 --scenario idle\|combat`)                                                                                                                                                                                                            |
-| Zone map                    | `$P map:generate` (rewrites `content/maps/`; commit the result; CI runs it and fails on a diff)                                                                                                                                                                                                                                                                                                                      |
-| Assets (M4.3)               | `$P assets:check` (CI, no vendor), `$P assets:build` (local, needs `assets/vendor/`), `$P assets:credits`                                                                                                                                                                                                                                                                                                            |
-| Everything CI runs          | `$P check` (typecheck → lint → lint:boundaries → format:check → content:check → assets:check → test → build → sim:run)                                                                                                                                                                                                                                                                                               |
-| E2E (running stack)         | `$P e2e` (= `m1`, default `http://127.0.0.1:8080`), `$P e2e -- m2`, `$P e2e -- m3`, `$P e2e -- m4`, `$P e2e -- verify` (M4.1), `$P e2e -- play` (M4.2), `$P e2e -- look` (M4.3), `$P e2e -- shell` (M4.4, built client), `$P e2e -- game --base-url http://127.0.0.1:5173` against `pnpm dev` (verify + m1–m4 + play + look); `$P e2e -- all` = entrypoint + M4.3 asset delivery + shell + game; needs the mail sink |
-| Bots (running stack)        | `$P loadtest -- --bots 50 --duration 180 --assert-aoi [--attack]` (compose); against `pnpm dev`: `--base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics`                                                                                                                                                                                                                                      |
+| Goal                        | Command                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck one package       | `$P --filter @ronnage/sim run typecheck` (or `cd packages/sim && ../../node_modules/.bin/tsc -p tsconfig.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Test one package            | `$P vitest run --project sim`. Project names: `sim`, `protocol`, `shared`, `content-schema`, `content-build`, `sim-runner`, `map-gen`, `loadtest`, `e2e`, `mail-sink`, `asset-pipeline`, `server`, `client`, `eslint-config`. Or `$P --filter @ronnage/sim test`.                                                                                                                                                                                                                                                                                                                                    |
+| Lint (whole repo or a path) | `$P lint`, `$P exec eslint packages/sim`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Boundaries                  | `$P lint:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Content                     | `$P content:check`, `$P content:build` (writes `content/dist/content.bundle.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Sim runner                  | `$P sim:run` (builds the bundle first; default scenario `walkers` with 50 walkers on the first zone with a map, mobs populated; extra args: `$P sim:run -- --ticks 500 --seed 7 --scenario idle\|combat\|steer`; `steer` (M4.6) also takes `--max-desync-m 0.5`)                                                                                                                                                                                                                                                                                                                                     |
+| Zone map                    | `$P map:generate` (rewrites `content/maps/`; commit the result; CI runs it and fails on a diff)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Assets (M4.3)               | `$P assets:check` (CI, no vendor), `$P assets:build` (local, needs `assets/vendor/`), `$P assets:credits`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Everything CI runs          | `$P check` (typecheck → lint → lint:boundaries → format:check → content:check → assets:check → test → build → sim:run)                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| E2E (running stack)         | `$P e2e` (= `m1`, default `http://127.0.0.1:8080`), `$P e2e -- m2` / `m3` / `m4`, `verify` (M4.1), `reset` and `report` (P1), `play` (M4.2), `look` (M4.3), `nav` (M4.5), `steer` (M4.6), `chat` (M4.7: needs the moderation CLI, `RONNAGE_E2E_DATABASE_URL` or `RONNAGE_E2E_MODERATION_CMD`), `$P e2e -- shell` (M4.4, a fresh built client), `$P e2e -- game --base-url http://127.0.0.1:5173` against `pnpm dev` (verify + reset + report + m1–m4 + play + look + nav + steer + chat); `$P e2e -- all` = entrypoint + M4.3 asset delivery + shell + game; needs the running dev mail sink (M4.1). |
+| Bots (running stack)        | `$P loadtest -- --bots 50 --duration 180 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4]` (compose); against `pnpm dev`: `--base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics`                                                                                                                                                                                                                                                                                                                                                                                   |
+| Bug reports (P1)            | `$P --filter @ronnage/server reports list [--status all]` (dev, `DATABASE_URL`); production `docker compose exec server node dist/reports.js list`                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Moderation (M4.7)           | `$P --filter @ronnage/server moderation reports list` / `audit` / `role <name> gm` / `ban <name> --days 1` (dev, `DATABASE_URL`); production `docker compose exec server node dist/moderation.js …`                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Backups (P1)                | `for f in ops/backup/*.sh; do sh -n "$f"; done`; restore test: `docker compose --profile backup run --rm backup sh /ops/backup/restore-test.sh`; restore: `… backup sh /ops/backup/restore.sh --confirm <dump>` (server stopped); CI job `backup-restore` (+ `restore-drill.sh`)                                                                                                                                                                                                                                                                                                                     |
 
 Tests live next to the code as `src/**/*.test.ts` (or `test/**/*.test.ts`). They must be
 deterministic: seeded `Rng` and `ManualClock`, no wall clock, no network unless gated by an env var

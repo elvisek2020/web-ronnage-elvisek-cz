@@ -34,11 +34,13 @@ export type AssetKind = (typeof ASSET_KINDS)[number];
 
 /**
  * When the client fetches a file: `lobby` = when the lobby opens (character models, animations,
- * gear); `world` = before/while entering the world (terrain, props, town); `lazy` = on demand
+ * gear); `world` = before/while entering the world (terrain, props, town); `detail` (M4.3.1) =
+ * after the `world` group, enhancement-only files the scene is complete without (ground cover,
+ * far tree versions, extra decor), fetched only by presets that use them; `lazy` = on demand
  * (creatures on the first mob of that model in the area of interest, audio by the audio engine).
  * `lobby` + `world` together form the first world entry (`budget.first_entry_bytes`).
  */
-export const ASSET_LOAD_GROUPS = ['lobby', 'world', 'lazy'] as const;
+export const ASSET_LOAD_GROUPS = ['lobby', 'world', 'detail', 'lazy'] as const;
 export type AssetLoadGroup = (typeof ASSET_LOAD_GROUPS)[number];
 
 /** Folder (relative to the repo root) that `AssetFile.file` paths are relative to. */
@@ -114,6 +116,14 @@ export const AssetFileSchema = z.strictObject({
   clips: z.array(z.string().min(1)).optional(),
   /** What the pipeline changed (derivative-work note shown in the credits). */
   notes: z.string().max(300).optional(),
+  /**
+   * M4.3.1 designer placeholder (docs/milestones/M4.3.1.md §3.2): the id, kind, group and clips
+   * are final but no file exists yet (`bytes` 0). content-build accepts references to it,
+   * `assets:check` and the credits skip it, the client catalog leaves it out (loads fall back to
+   * the procedural look). `pnpm assets:build` replaces it with the real entry; the finished
+   * milestone has none.
+   */
+  planned: z.literal(true).optional(),
 });
 export type AssetFile = z.output<typeof AssetFileSchema>;
 

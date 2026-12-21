@@ -27,6 +27,7 @@ import {
   type ProgressMessage,
   PROTOCOL_VERSION,
   type ProtocolError,
+  type RunStateMessage,
   type ServerMessages,
   type StatsMessage,
   type VitalsMessage,
@@ -42,6 +43,7 @@ import {
   type DespawnReason,
   type EntityId,
   type GameModule,
+  GM_COMMANDS,
   Health,
   hpPercent,
   isAlive,
@@ -49,6 +51,7 @@ import {
   isInCombat,
   isMoving,
   Level,
+  LOCOMOTION_COMMANDS,
   Mana,
   Mob,
   mobTemplateOf,
@@ -57,20 +60,24 @@ import {
   Position,
   PRESENCE_COMMANDS,
   progressOf,
+  runStateOf,
   type SimEvents,
   type Simulation,
   SPAWN_COMMANDS,
   type SpawnPayload,
   statSheetOf,
+  steerStateOf, // M4.6
   type TargetPayload,
+  type TeleportPayload,
   type TickReport,
   visibleTo,
 } from '@ronnage/sim';
 import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
-import type { Logger } from '../logger';
+import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
+import type { JoinModerationProfile, ModerationRepository } from '../moderation/types';
 import { CharacterSaver, type CharacterSnapshot, type SaveTrigger } from './character-saver';
 import {
   autoAttackStartedMessage,
@@ -80,12 +87,13 @@ import {
   combatEventOf,
   combatRejectedMessage,
 } from './combat-messages';
-import { toCommand } from './commands';
+import { toCommands } from './commands';
 import {
   MOVEMENT_INTENT_COMMANDS,
   moveRejectedMessage,
   PartialPathTally,
   pathMessage,
+  retimedPathMessage,
 } from './movement-messages';
 import {
   levelUpMessageOf,
@@ -97,7 +105,20 @@ import {
 } from './progress-messages';
 import { MAX_MESSAGES_PER_SECOND, MessageRateLimiter } from './rate-limit';
 import { createZoneProfiler } from './sim-profiler';
+import {
+  shouldSendSteerAck,
+  type SteerAckSent,
+  steerAckMessage,
+  steerAckSentOf,
+} from './steer-messages'; // M4.6
 import { zoneInfoOf } from './zone-info';
+import {
+  isSocialMessage,
+  type SocialMember,
+  type SocialState,
+  socialStateOf,
+  ZoneSocial,
+} from './zone-social';
 import { MobState, PlayerState, ZoneState } from './zone-state';
 
 /** FROZEN for the M1 build phase (app.ts, index.ts and test fixtures construct it). */
@@ -129,6 +150,16 @@ export interface ZoneRoomDeps {
    * settled; `GET /api/characters` waits on it (one instance shared with the HTTP API, app.ts).
    */
   readonly saveBarrier: CharacterSaveBarrier;
+  /**
+   * M4.7 (ADR 0023, ADR 0024): roles, bans, mutes, blocks, reports and the GM audit. Read in
+   * onAuth (ban → 4008, profile), by the moderation poll and by chat/GM/social handlers.
+   */
+  readonly moderation: ModerationRepository;
+  /**
+   * M4.7: config MODERATION_POLL_INTERVAL_S (0 = no poll; CLI bans/mutes then reach live
+   * connections only at their next join). Optional so pre-M4.7 room fixtures compile; default 15.
+   */
+  readonly moderationPollIntervalS?: number;
   /** Fixed sim seed (tests); a random seed is drawn and logged otherwise. */
   readonly seed?: number;
 }
@@ -140,7 +171,12 @@ export interface ZoneAuth {
   readonly character: CharacterRecord;
   /** Automatic rejoin (join option `resume`): must not take over a live connection (ADR 0006 §4). */
   readonly resume: boolean;
+  /** M4.7: role, mute and block list of the account, loaded in onAuth (ADR 0024). */
+  readonly profile: JoinModerationProfile;
 }
+
+/** M4.7: default of `ZoneRoomDeps.moderationPollIntervalS` (config MODERATION_POLL_INTERVAL_S). */
+const DEFAULT_MODERATION_POLL_INTERVAL_S = 15;
 
 /**
  * Process-wide state of one zone definition (one per `defineZoneRoom` call): the single live room
@@ -163,6 +199,11 @@ interface ZoneClientData {
   kicked: boolean;
   /** Pending `allowReconnection` while the connection dropped (ADR 0006). */
   reconnection: Deferred<ZoneClient> | Promise<ZoneClient> | null;
+  /**
+   * M4.7 (ADR 0024 §5): closed by moderation (GM kick 4009, ban 4008). The leave despawns at
+   * once (DespawnReason `kicked`, no combat linger, no reconnection), saved like a leave.
+   */
+  moderated: 'kick' | 'ban' | null;
 }
 
 export type ZoneClient = Client<{
@@ -202,12 +243,24 @@ interface Binding {
   progressSent: ProgressMessage | null;
   statsSent: StatsMessage | null;
   /**
+   * Last `run_state` sent to the current client (M4.5.md §3.2); null = send on the next step
+   * (after spawn, takeover and reconnection).
+   */
+  runSent: RunStateMessage | null;
+  /**
+   * M4.6 (M4.6.md §8.2): last `steer_ack` sent to the current client; null = nothing yet (after
+   * spawn, takeover and reconnection).
+   */
+  steerSent: SteerAckSent | null;
+  /**
    * Combat logout (ADR 0009): sim `nowMs` at which the client left while the character was in
    * combat. The entity stays in the world (attackable, nobody controls it) until it is out of
    * combat or dead, at most `balance.combat.logout_linger_max_s`; then it despawns. Null = played
    * by `client` (or reconnecting).
    */
   lingerSinceMs: number | null;
+  /** M4.7: role, mute and blocks of the account (from `client.auth.profile`, kept by ZoneSocial). */
+  social: SocialState;
 }
 
 /**
@@ -252,6 +305,11 @@ interface ProjectedPlayer extends Projected {
   level: number;
 }
 
+/** Mob projection: also the auto-attack target (M4.5.md §3.3, `MobState.targetId`, 0 = none). */
+interface ProjectedMob extends Projected {
+  targetId: number;
+}
+
 /** Common projected fields of `PlayerState` and `MobState`. */
 type ProjectedState = Projected;
 
@@ -263,15 +321,17 @@ type ZoneJoinResult =
   | 'invalid'
   | 'unauthorized'
   | 'email_not_verified'
+  | 'banned'
   | 'character_not_found'
   | 'duplicate'
   | 'error';
 
 /**
  * Join authentication (matchmaking phase, before a seat is reserved): join options ->
- * access token -> e-mail verification (M4.1) -> character ownership. Rejections are
- * `ServerError(code, i18nKey)` with the protocol codes 4001/4002/4004/4005/4007/4500
- * (docs/milestones/M1.md §6.1, M4.1.md §5.3).
+ * access token -> moderation profile (M4.7: ban -> 4008) -> e-mail verification (M4.1) ->
+ * character ownership -> resume check. Rejections are `ServerError(code, i18nKey)` with the
+ * protocol codes 4001/4002/4004/4005/4006/4007/4008/4500 (docs/milestones/M1.md §6.1, M4.1.md
+ * §5.3, M4.7.md §3.3).
  */
 export async function authenticateZoneJoin(
   deps: ZoneRoomDeps,
@@ -300,6 +360,21 @@ export async function authenticateZoneJoin(
     throw reject('error', ERROR_CODES.server_error);
   }
   if (!claims) throw reject('unauthorized', ERROR_CODES.unauthorized);
+
+  // M4.7 (ADR 0024 §4): a banned account may not play, even with a still valid access token.
+  // The profile (role, mute, blocks) also seeds the connection's chat state.
+  let profile: JoinModerationProfile | null;
+  try {
+    profile = await deps.moderation.joinProfile(claims.accountId, new Date());
+  } catch (err) {
+    deps.logger.error(
+      { err: loggableError(err), accountId: claims.accountId },
+      'zone join: loading the moderation profile failed',
+    );
+    throw reject('error', ERROR_CODES.server_error);
+  }
+  if (!profile) throw reject('unauthorized', ERROR_CODES.unauthorized);
+  if (profile.bannedUntil !== null) throw reject('banned', ERROR_CODES.banned);
 
   // M4.1 (ADR 0011): an unverified account may not play. Read from the DB on every join, so a
   // confirmation takes effect without a new access token.
@@ -338,7 +413,7 @@ export async function authenticateZoneJoin(
   }
 
   metrics.zoneJoins.inc({ result: 'ok' });
-  return { accountId: claims.accountId, character, resume };
+  return { accountId: claims.accountId, character, resume, profile };
 }
 
 /**
@@ -352,7 +427,9 @@ export async function authenticateZoneJoin(
  * from the sim. M4 (M4.md §6): spawns with the saved level/XP/SP, relays `xp_gain` / `level_up`,
  * sends `progress` / `stats` on change, projects `PlayerState.level` and saves level/XP/SP. M4.2
  * (M4.2.md §7): relays `path.partial` and the `detour` reason, and holds the account in the
- * CharacterSaveBarrier from a leave despawn until its save settled. No game rules live here.
+ * CharacterSaveBarrier from a leave despawn until its save settled. M4.7 (M4.7.md §6.3): rejects
+ * banned joins (4008) and hands chat, GM commands, blocks and reports to `ZoneSocial`
+ * (zone-social.ts), which also runs the moderation poll. No game rules live here.
  */
 export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClient }> {
   protected abstract readonly deps: ZoneRoomDeps;
@@ -377,7 +454,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   /** Last projected sim values per player entity (M2.md §6.4), from `player_entered` to `player_left`. */
   private readonly projected = new Map<EntityId, ProjectedPlayer>();
   /** Last projected sim values per mob entity (M3.md §6), from `mob_spawned` to `mob_removed`. */
-  private readonly projectedMobs = new Map<EntityId, Projected>();
+  private readonly projectedMobs = new Map<EntityId, ProjectedMob>();
   /** Swings resolved during the current step, sent AOI-filtered after it (`combat_events`). */
   private combatEvents: CombatEventMessage[] = [];
   /** Despawn commands queued per character whose `player_left` has not happened yet. */
@@ -398,6 +475,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private readonly recentLeaves = new Map<string, RecentLeave>();
   /** Set in onBeforeShutdown: leaving players are saved with trigger `shutdown`, no reconnection. */
   private shuttingDown = false;
+  /** M4.7: chat, GM commands, blocks, reports and the moderation poll (zone-social.ts). */
+  private social!: ZoneSocial;
 
   override onCreate(): void {
     if (this.registry.room && this.registry.room !== this) {
@@ -420,6 +499,26 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       profiler: createZoneProfiler(metrics, zoneId),
     });
     this.state = new ZoneState({ zoneId, tick: 0, playerCount: 0 });
+    const pollS = this.deps.moderationPollIntervalS ?? DEFAULT_MODERATION_POLL_INTERVAL_S;
+    this.social = new ZoneSocial(
+      {
+        zoneId,
+        rules: content.moderation,
+        repository: this.deps.moderation,
+        metrics,
+        log: this.log,
+        now: Date.now,
+        moderationPollEnabled: pollS > 0,
+      },
+      {
+        members: () => this.socialMembers(),
+        isLive: (member) => this.isSocialLive(member),
+        positionOf: (entity) => this.sim.world.get(entity, Position),
+        visibleTo: (entity) => visibleTo(this.sim.world, entity),
+        enqueueTeleport: (member, x, z) => this.enqueueTeleport(member, x, z),
+        kick: (member, error, reason) => this.kickMember(member, error, reason),
+      },
+    );
 
     this.sim.bus.on('presence.player_entered', (event) =>
       this.guard('presence.player_entered', () => this.onPlayerEntered(event)),
@@ -433,6 +532,25 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.sim.bus.on('aoi.left', (event) => this.guard('aoi.left', () => this.onAoi('left', event)));
     this.sim.bus.on('movement.started', (event) =>
       this.guard('movement.started', () => this.onMovementStarted(event)),
+    );
+    this.sim.bus.on('movement.retimed', (event) =>
+      this.guard('movement.retimed', () => this.onMovementRetimed(event)),
+    );
+    this.sim.bus.on('locomotion.run_changed', (event) =>
+      this.guard('locomotion.run_changed', () => {
+        // Diff-based `run_state` goes out after the step (sendRunState); the event is the metric.
+        // Only a started lockout counts, not an intent change while one runs (Shift in a fight).
+        if (event.lockStarted) this.deps.metrics.runLockouts.inc();
+      }),
+    );
+    // M4.6 (M4.6.md §8.4): steering metrics; the acks go out after the step (sendSteerAcks).
+    this.sim.bus.on('movement.steer_started', () =>
+      this.guard('movement.steer_started', () => this.deps.metrics.steerStarted.inc()),
+    );
+    this.sim.bus.on('movement.steer_ended', (event) =>
+      this.guard('movement.steer_ended', () =>
+        this.deps.metrics.steerEnded.inc({ reason: event.reason }),
+      ),
     );
     this.sim.bus.on('spawn.mob_spawned', (event) =>
       this.guard('spawn.mob_spawned', () => this.onMobSpawned(event)),
@@ -488,6 +606,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     if (this.deps.autosaveIntervalS > 0) {
       this.clock.setInterval(() => this.autosave(), this.deps.autosaveIntervalS * 1000);
     }
+    // M4.7 §6.4: CLI bans, mutes and role changes reach live connections through this poll.
+    if (pollS > 0) this.clock.setInterval(() => void this.social.poll(), pollS * 1000);
 
     this.log.info({ seed, tickRateHz }, 'zone room created');
   }
@@ -514,6 +634,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       replaced: false,
       kicked: false,
       reconnection: null,
+      moderated: null,
     };
     this.deps.metrics.ccu.inc();
     if (resume && this.isPlayedLive(character.id)) {
@@ -532,6 +653,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       tickRateHz: this.deps.tickRateHz,
       zone: zoneInfoOf(this.deps.content, this.deps.zoneId),
       playerSpeedMps: this.deps.content.balance.movement.player_speed_mps,
+      // M4.6 (protocol v7): the client predicts steering at playerSpeedMps * runFactor.
+      runFactor: this.deps.content.balance.movement.run_factor,
     });
 
     const existing = this.bindings.get(character.id);
@@ -546,7 +669,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   override onDrop(client: ZoneClient, code?: number): void {
     const data = client.userData;
     const windowS = this.deps.reconnectWindowS;
-    if (!data || data.replaced || data.kicked || this.shuttingDown || windowS <= 0) return;
+    if (
+      !data ||
+      data.replaced ||
+      data.kicked ||
+      data.moderated ||
+      this.shuttingDown ||
+      windowS <= 0
+    ) {
+      return;
+    }
     if (this.bindings.get(data.characterId)?.client !== client) return;
     const reconnection = this.allowReconnection(client, windowS);
     // A rejected reconnection (window expired, takeover, disposal) continues with onLeave.
@@ -568,12 +700,27 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       return;
     }
     binding.client = client;
+    if (data.moderated) {
+      // Defence in depth (kickMember rejects a pending reconnection): a reconnection skips onAuth,
+      // so a moderated connection is refused here. Closing the socket makes Colyseus answer
+      // FAILED_TO_RECONNECT and run onLeave for this client, which despawns with `kicked`.
+      this.log.info(
+        { sessionId: client.sessionId, characterId: data.characterId, reason: data.moderated },
+        'reconnection of a moderated connection refused',
+      );
+      this.closeWithError(client, this.moderationErrorOf(data.moderated));
+      return;
+    }
     this.resendOwnerState(binding);
     data.entity = binding.entity;
     // Colyseus carries the old StateView over; start from a fresh one built from the sim.
     this.resetView(client, binding.entity);
     if (binding.entity !== null) {
       client.send('self', { entityId: binding.entity });
+      // M4.6 review fix: the client starts a new steering intent after `self`; forget the old one
+      // (it may still be active from before the drop) so no `seq` is mistaken for a heartbeat.
+      this.resetSteering(binding);
+      this.social.sendStatus(binding);
       // The client keeps its UI state across a reconnection, but messages sent while the socket
       // was down are lost: re-announce the current auto-attack and a death.
       client.send('auto_attack', {
@@ -602,6 +749,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     if (data.replaced || data.kicked) return;
     const binding = this.bindings.get(data.characterId);
     if (binding?.client !== client) return;
+    if (data.moderated) {
+      // M4.7 (ADR 0024 §5): a kicked or banned character leaves at once, never lingers.
+      this.despawn(binding, this.shuttingDown ? 'shutdown' : 'kicked');
+      return;
+    }
     if (!this.shuttingDown && this.inCombat(binding)) {
       // Combat logout (ADR 0009): no instant escape from a fight by closing the socket.
       binding.lingerSinceMs = this.sim.clock.nowMs;
@@ -639,6 +791,21 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       payload: { entityId: null },
     };
     this.sim.enqueue(clear);
+  }
+
+  /**
+   * M4.6 review fix (correctness-1): queues the trusted `movement.steer_reset` for the entity: ends
+   * active steering and forgets its stored `seq`, so a new connection's steering (its `seq`
+   * counter restarts) is never taken for a heartbeat of the previous connection's intent.
+   */
+  private resetSteering(binding: Binding): void {
+    if (binding.entity === null) return;
+    const reset: Command<Record<string, never>> = {
+      type: MOVEMENT_COMMANDS.steerReset,
+      actor: binding.entity,
+      payload: {},
+    };
+    this.sim.enqueue(reset);
   }
 
   /** Alive and fighting: own hit dealt/taken within `out_of_combat_s`, or auto-attacked. */
@@ -697,7 +864,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       vitalsSent: null,
       progressSent: null,
       statsSent: null,
+      runSent: null,
+      steerSent: null, // M4.6
       lingerSinceMs: null,
+      social: socialStateOf(authOf(client).profile, record.createdAt),
     };
     this.bindings.set(record.id, binding);
     if ((this.pendingDespawns.get(record.id) ?? 0) > 0) {
@@ -800,19 +970,25 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     } else if (!lingering) {
       this.closeWithError(previous, ERROR_CODES.kicked_duplicate_login);
     }
-    const record = authOf(client).character;
+    const { character: record, profile } = authOf(client);
     binding.client = client;
     binding.record = this.newerRecord(binding.record, record);
+    // M4.7: the new connection's profile was loaded just now (onAuth): it replaces the old state.
+    binding.social = socialStateOf(profile, record.createdAt);
     this.resendOwnerState(binding);
     this.saver.track(record.id, record.version);
     dataOf(client).entity = binding.entity;
     this.resetView(client, binding.entity);
     if (binding.entity !== null) {
       client.send('self', { entityId: binding.entity });
+      this.social.sendStatus(binding);
+      this.social.sendWelcome(binding);
       // The new tab starts without a target or an auto-attack: end both in the sim too (next
       // tick; a running attack answers with `auto_attack {target: null, reason: 'command'}`), so
       // the server never fights on for a client that cannot see or stop it. A death is replayed.
       this.clearCombatIntent(binding);
+      // M4.6 review fix: the new page's steering `seq` restarts at 0; forget the old intent.
+      this.resetSteering(binding);
       this.resendDied(binding);
     }
     if (lingering) {
@@ -893,10 +1069,14 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     binding.vitalsSent = null;
     binding.progressSent = null;
     binding.statsSent = null;
+    binding.runSent = null;
+    binding.steerSent = null; // M4.6
     this.byEntity.set(entity, binding);
     if (this.bindings.get(characterId) === binding) {
       dataOf(binding.client).entity = entity;
       binding.client.send('self', { entityId: entity });
+      this.social.sendStatus(binding);
+      this.social.sendWelcome(binding);
     }
   }
 
@@ -1005,6 +1185,17 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   /**
+   * M4.5 (ADR 0016 §6): a walk/run switch re-timed the running path of a character (same seq, no
+   * new A*): its owner gets the remaining path as `path {retimed: true}`.
+   */
+  private onMovementRetimed(event: SimEvents['movement.retimed']): void {
+    const binding = this.currentBindingOf(event.entity);
+    if (!binding) return;
+    this.deps.metrics.pathRetimes.inc();
+    binding.client.send('path', retimedPathMessage(event));
+  }
+
+  /**
    * Movement intents of the last tick: counts every `move_to` outcome (M4.2: a path cut to the
    * walk limit counts as `partial`, not `ok`) and tells the owner about refused `move_to` / `stop`
    * commands (`move_rejected`, M2.md §6.3).
@@ -1042,6 +1233,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         this.onSpawnFailed(command as Command<SpawnPayload>, result.reason);
       } else if (command.type === SPAWN_COMMANDS.populate) {
         this.log.error({ payload: command.payload, reason: result.reason }, 'populate failed');
+      } else if (command.type === LOCOMOTION_COMMANDS.setRun) {
+        // M4.5.md §8.5: not reported to the client (`invalid_actor` before the spawn, a race).
+        this.log.debug({ actor: command.actor, reason: result.reason }, 'set_run refused');
       } else if (command.type === PRESENCE_COMMANDS.despawn) {
         const { payload } = command as Command<DespawnPayload>;
         this.log.warn({ payload, reason: result.reason }, 'despawn failed');
@@ -1136,6 +1330,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       client.send('error', parsed.error);
       return;
     }
+    // M4.7: chat, GM commands, blocks and reports never reach the sim as client commands.
+    if (isSocialMessage(parsed)) {
+      const member = this.socialMemberOf(client);
+      if (member) this.social.handle(member, parsed);
+      else if (!this.social.rejectWithoutEntity(client, parsed.type)) {
+        this.log.debug({ sessionId: client.sessionId, type }, 'social message without a character');
+      }
+      return;
+    }
     // Client commands always carry the client's entity: `actor = null` means a trusted system
     // command in the sim (core/commands.ts), so messages of a client that has not spawned yet or
     // was replaced are dropped here and never reach the sim.
@@ -1144,8 +1347,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.log.debug({ sessionId: client.sessionId, type }, 'message without a spawned entity');
       return;
     }
-    const command = toCommand(parsed, actor);
-    if (command) this.sim.enqueue(command);
+    // M4.5: `move_to {run}` is two commands (set_run, then move_to) in the same tick.
+    for (const command of toCommands(parsed, actor)) this.sim.enqueue(command);
   }
 
   /** The entity a client controls, or null (not spawned yet, or replaced). */
@@ -1154,6 +1357,88 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     if (characterId === undefined) return null;
     const binding = this.bindings.get(characterId);
     return binding?.client === client ? binding.entity : null;
+  }
+
+  // --- M4.7 social host (zone-social.ts) --------------------------------------------------------
+
+  /** Spawned, current, non-lingering bindings that are not being kicked (chat recipients). */
+  private socialMembers(): Binding[] {
+    const members: Binding[] = [];
+    for (const binding of this.bindings.values()) {
+      if (this.isSocialLive(binding)) members.push(binding);
+    }
+    return members;
+  }
+
+  private isSocialLive(member: SocialMember): boolean {
+    const binding = this.bindings.get(member.record.id);
+    return (
+      binding === member &&
+      binding.entity !== null &&
+      binding.lingerSinceMs === null &&
+      !binding.client.userData?.moderated
+    );
+  }
+
+  /** The binding a client plays as a social member, or undefined (not spawned, replaced, kicked). */
+  private socialMemberOf(client: ZoneClient): Binding | undefined {
+    const characterId = client.userData?.characterId;
+    if (characterId === undefined) return undefined;
+    const binding = this.bindings.get(characterId);
+    if (binding?.client !== client || !this.isSocialLive(binding)) return undefined;
+    return binding;
+  }
+
+  /**
+   * GM teleport (M4.7 §6.3): ends the moved entity's combat intent, then queues `gm.teleport`
+   * (the sim command itself stops the path and any M4.6 keyboard steering, `superseded`).
+   */
+  private enqueueTeleport(member: SocialMember, x: number, z: number): Command {
+    const binding = this.bindings.get(member.record.id);
+    if (binding) this.clearCombatIntent(binding);
+    const command: Command<TeleportPayload> = {
+      type: GM_COMMANDS.teleport,
+      actor: null,
+      payload: { entity: member.entity ?? 0, x, z },
+    };
+    this.sim.enqueue(command);
+    return command;
+  }
+
+  /**
+   * Moderated leave (ADR 0024 §5): `error` (4009 kick / 4008 ban), then close with CONSENTED;
+   * onLeave despawns the character at once with DespawnReason `kicked`.
+   */
+  private kickMember(member: SocialMember, error: ProtocolError, reason: 'kick' | 'ban'): void {
+    const binding = this.bindings.get(member.record.id);
+    if (binding !== member) return;
+    const data = dataOf(binding.client);
+    if (data.moderated) return;
+    data.moderated = reason;
+    this.deps.metrics.moderationKicks.inc({ reason });
+    const reconnection = data.reconnection;
+    this.log.info(
+      {
+        sessionId: binding.client.sessionId,
+        characterId: binding.record.id,
+        reason,
+        dropped: !!reconnection,
+      },
+      'connection closed by moderation',
+    );
+    if (reconnection) {
+      // The socket already dropped and waits for a reconnection (which would skip onAuth and its
+      // ban check): end the wait instead, like a takeover. Colyseus then runs onLeave, which
+      // despawns the character with reason `kicked`; the SDK's reconnect attempt is refused.
+      if ('reject' in reconnection) (reconnection.reject as (reason?: unknown) => void)();
+      return;
+    }
+    this.closeWithError(binding.client, error);
+  }
+
+  /** The `error` a moderated connection gets (GM kick 4009, ban 4008). */
+  private moderationErrorOf(reason: 'kick' | 'ban'): ProtocolError {
+    return reason === 'ban' ? ERROR_CODES.banned : ERROR_CODES.kicked;
   }
 
   /** Per-type limits from @ronnage/protocol; excess messages are dropped, not processed. */
@@ -1180,11 +1465,14 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.handleCommandFailures(report);
     this.handleMovementOutcomes(report);
     this.handleCombatOutcomes(report);
+    this.social.handleTickReport(report);
     this.endLingers();
     this.projectPlayers();
     const mobsAlive = this.projectMobs();
     this.sendVitals();
     this.sendProgress();
+    this.sendRunState();
+    this.sendSteerAcks(report.tick); // M4.6
     this.sendCombatEvents(report.tick);
     this.state.tick = report.tick;
     metrics.tickDuration.observe({ zone: zoneId }, performance.now() - started);
@@ -1215,7 +1503,12 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     let alive = 0;
     for (const [entity, last] of this.projectedMobs) {
       const mob = this.state.mobs.get(mobKey(entity));
-      if (mob) this.projectEntity(entity, mob, last);
+      if (mob) {
+        this.projectEntity(entity, mob, last);
+        // M4.5.md §3.3: whom the mob auto-attacks (target of target, nameplates), 0 = nobody.
+        const targetId = autoAttackTargetOf(this.sim.world, entity) ?? 0;
+        if (last.targetId !== targetId) mob.targetId = last.targetId = targetId;
+      }
       if (!last.dead) alive++;
     }
     return alive;
@@ -1290,11 +1583,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     };
   }
 
-  /** A new client (takeover, reconnection) gets vitals, progress and stats again after the step. */
+  /**
+   * A new client (takeover, reconnection) gets vitals, progress, stats and the run state again
+   * after the step.
+   */
   private resendOwnerState(binding: Binding): void {
     binding.vitalsSent = null;
     binding.progressSent = null;
     binding.statsSent = null;
+    binding.runSent = null;
+    binding.steerSent = null; // M4.6
   }
 
   // --- mobs and combat (M3.md §6) -------------------------------------------------------------
@@ -1327,9 +1625,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         moving: false,
         hpPct,
         dead,
+        aggressive: template.ai.type === 'aggressive',
+        targetId: 0,
       }),
     );
-    this.projectedMobs.set(entity, { x, z, heading, moving: false, hpPct, dead });
+    this.projectedMobs.set(entity, { x, z, heading, moving: false, hpPct, dead, targetId: 0 });
   }
 
   /** The corpse is gone: deleting the entry removes it from every client's view. */
@@ -1440,6 +1740,42 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
           binding.client.send('stats', next);
         }
       }
+    }
+  }
+
+  /**
+   * `run_state {run, locked}` to each owner whenever it changed since the last message (M4.5.md
+   * §3.2; diff-based like `vitals`, so a lockout ending in the sim is pushed without a request).
+   */
+  private sendRunState(): void {
+    const { world, clock } = this.sim;
+    for (const binding of this.bindings.values()) {
+      if (binding.entity === null || binding.lingerSinceMs !== null) continue;
+      const state = runStateOf(world, clock.nowMs, binding.entity);
+      if (!state) continue;
+      const last = binding.runSent;
+      if (last && last.run === state.run && last.locked === state.locked) continue;
+      const next: RunStateMessage = { run: state.run, locked: state.locked };
+      binding.runSent = next;
+      binding.client.send('run_state', next);
+    }
+  }
+
+  /**
+   * M4.6 (M4.6.md §8.2, ADR 0022 §5): `steer_ack` to each owner after the first step of a new
+   * steering intent, every `STEER_ACK_INTERVAL_TICKS` steps while it runs and when it ends.
+   */
+  private sendSteerAcks(tick: number): void {
+    const { world } = this.sim;
+    for (const binding of this.bindings.values()) {
+      if (binding.entity === null || binding.lingerSinceMs !== null) continue;
+      const state = steerStateOf(world, binding.entity);
+      if (!state || !shouldSendSteerAck(binding.steerSent, state)) continue;
+      const position = world.get(binding.entity, Position);
+      if (!position) continue;
+      binding.steerSent = steerAckSentOf(state);
+      binding.client.send('steer_ack', steerAckMessage(state, position, tick));
+      this.deps.metrics.steerAcks.inc();
     }
   }
 

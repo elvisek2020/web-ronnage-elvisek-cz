@@ -1,4 +1,11 @@
-import { type Material, Mesh, type MeshLambertMaterial, SkinnedMesh } from 'three';
+import {
+  Float32BufferAttribute,
+  type Material,
+  Mesh,
+  type MeshLambertMaterial,
+  SkinnedMesh,
+} from 'three';
+import type { RenderCatalog } from '../assets/catalog';
 import { describe, expect, it, vi } from 'vitest';
 import type { AssetRegistry, LoadedModel } from '../assets/asset-registry';
 import { CHARACTER_MODEL_HEIGHT } from '../character-model';
@@ -12,6 +19,7 @@ import {
   rebindToBody,
 } from './character-figure';
 import { adaptClip, clipForBody, HIP_BONE } from './clips';
+import { outfitTintOf, OUTFIT_TINT_ATTRIBUTE } from './outfit-tint';
 import { animationSet, gearModel, libraryClip, riggedModel } from './rig-fixture';
 
 const catalog = catalogFixture();
@@ -46,7 +54,10 @@ function models(): Map<string, LoadedModel> {
     gearModel('asset.shield_round'),
     gearModel('asset.staff'),
     animationSet('asset.anim_ual1', clips),
-    animationSet('asset.anim_ual2', [libraryClip('Sword_Regular_A', 0.8)]),
+    animationSet('asset.anim_ual2', [
+      libraryClip('Sword_Regular_A', 0.8),
+      libraryClip('Idle_Shield_Loop', 2),
+    ]),
   ];
   return new Map(entries.map((model) => [model.assetId, model]));
 }
@@ -226,6 +237,140 @@ describe('assembleCharacter', () => {
       if ((node as { isBone?: boolean }).isBone) bones.set(node.name, node as never);
     });
     expect(rebindToBody(hair, bones)).toBe(false);
+  });
+});
+
+/** The fixture catalog with M4.3.1 additions (override clips, outfit recolouring, gear). */
+function catalogV2(): RenderCatalog {
+  const base = catalogFixture();
+  const characters = base.visuals.characters;
+  return {
+    ...base,
+    visuals: {
+      ...base.visuals,
+      characters: {
+        ...characters,
+        rules: { ...characters.rules, outfit_tint_strength: 0.85 },
+        animation_overrides: {
+          'class.warden': { idle: { asset: 'asset.anim_ual2', clip: 'Idle_Shield_Loop' } },
+          'class.rune_mage': { idle: { asset: 'asset.anim_ual2', clip: 'Missing_Clip' } },
+        },
+        gear: {
+          ...characters.gear,
+          'asset.shield_round': {
+            socket: 'hand_l',
+            position: [0.03, -0.06, 0],
+            rotation_deg: [90, -90, 0],
+            scale: 1,
+          },
+          'asset.staff': {
+            socket: 'hand_r',
+            position: [-0.025, 0.085, 0.01],
+            rotation_deg: [-29, 0, -170],
+            scale: 1.1,
+          },
+        },
+      },
+    },
+  };
+}
+
+describe('M4.3.1 character look', () => {
+  it('plays the class idle override and falls back to the shared clip without it', async () => {
+    const v2 = catalogV2();
+    const registry = fakeRegistry();
+    const warden = resolveLook(v2, 'class.warden', '#b5532f', {});
+    const pending = loadCharacterAssets(warden, registry, v2);
+    await registry.resolveAll();
+    const model = assembleCharacter(warden, await pending, v2);
+    expect(model.clips.idle?.name).toBe('Idle_Shield_Loop');
+    expect(model.clips.walk?.name).toBe('Walk_Loop');
+
+    // The mage's override names a clip the set lacks: the shared idle plays.
+    const mage = resolveLook(v2, 'class.rune_mage', '#3f6fb5', {});
+    const mageRegistry = fakeRegistry();
+    const magePending = loadCharacterAssets(mage, mageRegistry, v2);
+    await mageRegistry.resolveAll();
+    expect(mageRegistry.calls).toContain('asset.anim_ual2');
+    const mageModel = assembleCharacter(mage, await magePending, v2);
+    expect(mageModel.clips.idle?.name).toBe('Idle_Loop');
+  });
+
+  it('still shows the model when an override asset fails to load', async () => {
+    const v2 = catalogV2();
+    const registry = fakeRegistry({ fail: ['asset.anim_ual2'] });
+    const warden = resolveLook(v2, 'class.warden', '#b5532f', {});
+    const pending = loadCharacterAssets(warden, registry, v2);
+    await registry.resolveAll();
+    const model = assembleCharacter(warden, await pending, v2);
+    expect(model.clips.idle?.name).toBe('Idle_Loop');
+  });
+
+  it('recolours textured outfit materials in the shader, other roles keep the multiply', async () => {
+    const v2 = catalogV2();
+    const registry = fakeRegistry();
+    const look = resolveLook(v2, 'class.warden', '#b5532f', { outfit_color: 'sky', skin: 'deep' });
+    const pending = loadCharacterAssets(look, registry, v2);
+    await registry.resolveAll();
+    const assets = await pending;
+    // Give the outfit a texture and a cloth mask on one mesh (the arms stay skin).
+    const outfitTemplate = assets.parts.find((p) => p.assetId === 'asset.outfit_ranger_sturdy')!;
+    for (const node of meshes(outfitTemplate.scene)) {
+      (node.material as MeshLambertMaterial).map = {} as never;
+      if (node.name === 'Ranger_Body') {
+        const count = node.geometry.getAttribute('position').count;
+        node.geometry.setAttribute(
+          OUTFIT_TINT_ATTRIBUTE,
+          new Float32BufferAttribute(new Array<number>(count).fill(1), 1),
+        );
+      }
+    }
+    const model = assembleCharacter(look, assets, v2);
+    const material = (name: string) =>
+      meshes(model.object).find((mesh) => mesh.name === name)!.material as MeshLambertMaterial;
+    const cloth = outfitTintOf(material('Ranger_Body'));
+    expect(cloth).not.toBeNull();
+    expect(material('Ranger_Body').customProgramCacheKey()).toBe('outfit-tint-mask');
+    expect(cloth?.uOutfitTint.value.getHexString()).toBe('a6bdd6');
+    expect(cloth?.uOutfitTintStrength.value).toBe(0.85);
+    // The base colour stays (the shader tints), skin roles keep the plain multiply.
+    expect(material('Ranger_Body').color.getHexString()).toBe('ffffff');
+    expect(outfitTintOf(material('Ranger_Arms'))).toBeNull();
+    expect(material('Ranger_Arms').color.getHexString()).toBe('5a3b2c');
+    expect(outfitTintOf(material('Head_Mesh'))).toBeNull();
+
+    // `natural` = the untinted texture.
+    model.setTints({ skin: '#ecc7ab', hair: '#7b4b2d', outfit: '#ffffff' });
+    expect(cloth?.uOutfitTintStrength.value).toBe(0);
+    expect(material('Ranger_Body').color.getHexString()).toBe('ffffff');
+    // Restore the shared template for the other tests.
+    for (const node of meshes(outfitTemplate.scene)) {
+      (node.material as MeshLambertMaterial).map = null;
+    }
+  });
+
+  it('mounts gear on the socket bone with offset, rotation and scale', async () => {
+    const v2 = catalogV2();
+    const registry = fakeRegistry();
+    const mage = resolveLook(v2, 'class.rune_mage', '#3f6fb5', {});
+    const warden = resolveLook(v2, 'class.warden', '#b5532f', {});
+    const pending = Promise.all([
+      loadCharacterAssets(mage, registry, v2),
+      loadCharacterAssets(warden, registry, v2),
+    ]);
+    await registry.resolveAll();
+    const [mageAssets, wardenAssets] = await pending;
+    const staff = assembleCharacter(mage, mageAssets, v2)
+      .object.getObjectByName('hand_r')
+      ?.children.find((child) => child.getObjectByName('Gear'));
+    expect(staff?.scale.x).toBeCloseTo(1.1);
+    expect(staff?.rotation.x).toBeCloseTo((-29 * Math.PI) / 180);
+    expect(staff?.rotation.z).toBeCloseTo((-170 * Math.PI) / 180);
+    const shield = assembleCharacter(warden, wardenAssets, v2)
+      .object.getObjectByName('hand_l')
+      ?.children.find((child) => child.getObjectByName('Gear'));
+    expect(shield?.position.toArray()).toEqual([0.03, -0.06, 0]);
+    expect(shield?.rotation.y).toBeCloseTo(-Math.PI / 2);
   });
 });
 

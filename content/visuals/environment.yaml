@@ -1,0 +1,74 @@
+# Environment look (M4.3.1, docs/milestones/M4.3.1.md §4, client only): colour pipeline and
+# lights, sky dome, fog colour, terrain and water detail, instanced ground cover. Presentation
+# numbers only (never game rules): tune freely. Distances and on/off switches come from the
+# graphics quality preset (apps/client/src/settings/quality.ts); without this file the client
+# keeps the M4.3 look.
+#
+# Light intensities are three.js physically based units; the tone mapper compresses them, so tune
+# `exposure` together with the sun and hemisphere intensities. Directions: azimuth 0 = north (−z),
+# 90 = east (+x); the default camera looks from the south-east, so a south-west sun lights the
+# scene from the side and shadows fall away to the north-east.
+
+lighting:
+  tone_mapping: aces
+  # Tuned on the reference views (M4.3.1 §8.3): paving not blown out, grass saturated, not neon;
+  # the shadow side keeps ~35 % of the lit side through the hemisphere fill.
+  exposure: 0.95
+  sun: { color: '#ffeccc', intensity: 3, elevation_deg: 46, azimuth_deg: 225 }
+  hemisphere: { sky: '#cfe3ff', ground: '#5f5a3e', intensity: 1 }
+  ambient: { color: '#ffffff', intensity: 0.12 }
+  shadow: { bias: -0.0004, normal_bias: 0.03, radius: 3, extent_m: 45 }
+
+sky:
+  zenith: '#5f9fd8'
+  horizon: '#d3e4ec'
+  ground: '#a3ad92'
+  exponent: 0.8
+  sun_glow: '#fff1cf'
+  sun_glow_size: 0.22
+
+# Matches the sky horizon, so distant hills melt into the sky instead of a grey wall.
+fog: { color: '#d3e4ec' }
+
+terrain_detail:
+  # Metres per repeat; the town paving is small so single stones read at the default zoom.
+  layer_tile_m: { grass: 7, forest: 7, dirt: 5, cobble: 3.2, water: 5, rock: 6, bridge: 5, ford: 3 }
+  macro_tile_m: 37
+  macro_strength: 0.28
+  blend_noise_m: 2.5
+  blend_sharpness: 8
+  palette_mix: 0.25
+  smooth_normals: true
+
+water_detail:
+  shallow_color: '#6aaabb'
+  deep_color: '#2f6e86'
+  shallow_opacity: 0.4
+  deep_opacity: 0.86
+  foam_color: '#f1f6f4'
+  foam_width_m: 0.6
+  ripple_m: 1.6
+  ripple_strength: 0.5
+  ford_color: '#5fb0bd'
+  ford_opacity: 0.4
+
+# Instances per m² at density 1 (quality `groundCoverDensity` scales them). Budget on `high`:
+# ≤ 200 k triangles and ≤ 10 draw calls for all cover together (§4.4).
+ground_cover:
+  cell_m: 8
+  clearance_m: 0.6
+  layers:
+    grass:
+      - { asset: asset.cover_grass_short, per_m2: 0.36, scale: [1.3, 2.1] }
+      - { asset: asset.cover_grass_wispy, per_m2: 0.15, scale: [1.2, 1.9] }
+      - { asset: asset.cover_clover, per_m2: 0.06, scale: [1.3, 1.9] }
+      - { asset: asset.cover_flowers_a, per_m2: 0.04, scale: [1, 1.4] }
+      - { asset: asset.cover_flowers_b, per_m2: 0.03, scale: [1, 1.4] }
+    forest:
+      - { asset: asset.cover_fern, per_m2: 0.12, scale: [0.9, 1.5] }
+      - { asset: asset.cover_grass_wispy, per_m2: 0.08, scale: [1, 1.6] }
+      - { asset: asset.cover_mushroom, per_m2: 0.015, scale: [1, 1.5] }
+    dirt:
+      - { asset: asset.cover_pebbles, per_m2: 0.03, scale: [0.8, 1.3] }
+    rock:
+      - { asset: asset.cover_pebbles, per_m2: 0.08, scale: [1, 1.8] }

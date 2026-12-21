@@ -130,6 +130,14 @@ describe('walkers scenario', () => {
     expect(evaluateMoves(moves).status).toBe('ok');
   });
 
+  it('M4.5: even-index walkers switch running on once in tick 2 with the real modules', () => {
+    const { result, summary } = run(GAME_MODULES, { ticks: 120, withMap: true });
+    expect(result.violations).toEqual([]);
+    expect(summary.running).toBe(6);
+    const moves = summary.moves as MoveStats;
+    expect(evaluateMoves(moves).status).toBe('ok');
+  });
+
   it('is deterministic per seed and independent of the sim Rng stream', () => {
     const a = run(modulesWithFakeMovement());
     expect(run(modulesWithFakeMovement()).result.digest).toBe(a.result.digest);

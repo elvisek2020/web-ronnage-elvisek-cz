@@ -6,6 +6,7 @@ import {
   GAME_MODULES,
   Health,
   InZone,
+  LOCOMOTION_COMMANDS,
   Mob,
   Position,
   VITALS_COMMANDS,
@@ -229,6 +230,13 @@ describe('combat scenario', () => {
       expect(typeof payload.entityId).toBe('number');
       expect(typeof payload.seq).toBe('number');
     }
+  });
+
+  it('M4.5: the fighters run too, next to the even-index walkers', () => {
+    const { summary, commands } = runCombat(10, undefined, 6);
+    const setRuns = commands.filter((c) => c.command.type === LOCOMOTION_COMMANDS.setRun);
+    expect(setRuns.map((c) => c.result)).toEqual(Array.from({ length: 6 }, () => ({ ok: true })));
+    expect(summary.running).toBe(6);
   });
 
   it('sends vitals.respawn for dead fighters instead of attacking', () => {

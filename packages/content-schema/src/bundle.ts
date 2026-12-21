@@ -3,6 +3,7 @@ import { AppearanceCatalogSchema } from './appearance';
 import { AssetManifestSchema } from './assets';
 import { AudioManifestSchema } from './audio';
 import { ZoneMapSchema } from './maps';
+import { ModerationSchema } from './moderation';
 import {
   BalanceSchema,
   ClassSchema,
@@ -14,6 +15,7 @@ import {
   SkillSchema,
   ZoneSchema,
 } from './schemas';
+import { TutorialSchema } from './tutorial';
 import { VisualsSchema } from './visuals';
 
 /**
@@ -28,8 +30,15 @@ import { VisualsSchema } from './visuals';
  * v6 (M4.3): `appearance` (customisation catalog), `assets` (licence manifest), `visuals` (client
  * render mapping), class `appearance` {color, outfit, weapon?, offhand?, attack_anim, defaults},
  * prop model `ruin_tower` (docs/milestones/M4.3.md §5).
+ * v7 (M4.5): zone `areas` (named rectangles with kind and level range), `balance.movement`
+ * `run_factor` + `run_combat_lockout_s`, `balance.ui.con_bands`, optional visuals rule
+ * `run_clip_speed_mps` (docs/milestones/M4.5.md §5).
+ * v8 (M4.6): `balance.movement.steer_timeout_s` (keyboard steering) and the required `tutorial`
+ * part from content/tutorial.yaml (first-steps guide, client only; docs/milestones/M4.6.md §6).
+ * M4.7 added the optional `moderation` part (chat limits, report/block rules, word filter from
+ * content/moderation.yaml), additive like `audio`: no format bump (docs/milestones/M4.7.md §5).
  */
-export const CONTENT_FORMAT_VERSION = 6;
+export const CONTENT_FORMAT_VERSION = 8;
 
 /** Supported locales; `cs` is the only one in MVP. */
 export const LOCALES = ['cs'] as const;
@@ -79,12 +88,19 @@ export const ContentBundleSchema = z.strictObject({
   balance: BalanceSchema,
   /** Client audio manifest from content/audio.yaml (M4.4); absent when the file is missing. */
   audio: AudioManifestSchema.optional(),
+  /**
+   * Chat and moderation rules from content/moderation.yaml (M4.7; server chat service, client
+   * profanity masking); absent when the file is missing (the server then disables chat).
+   */
+  moderation: ModerationSchema.optional(),
   /** Character customisation catalog from content/appearance.yaml (M4.3, server + client). */
   appearance: AppearanceCatalogSchema,
   /** Licence manifest of shipped files from content/assets.yaml (M4.3; client credits, tools). */
   assets: AssetManifestSchema,
   /** Render mapping from content/visuals/{characters,world}.yaml (M4.3, client only). */
   visuals: VisualsSchema,
+  /** First-steps guide from content/tutorial.yaml (M4.6, client only; the server ignores it). */
+  tutorial: TutorialSchema,
   i18n: z.strictObject({ cs: I18nCatalogSchema }),
 });
 

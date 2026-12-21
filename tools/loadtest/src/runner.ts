@@ -4,6 +4,7 @@
  */
 import type { ContentBundle } from '@ronnage/content-schema';
 import { PROTOCOL_VERSION } from '@ronnage/protocol';
+import type { CollisionGrid } from '@ronnage/shared';
 import { BotApi, BotFailure } from './api';
 import type { LoadtestOptions } from './args';
 import { Bot } from './bot';
@@ -18,6 +19,8 @@ import {
 } from './metrics';
 import { randomAppearance } from './appearance';
 import { botGridFor, seededRandom, type BotGrid } from './nav';
+import { isRunningBot } from './run';
+import { collisionGridFor, isSteeringBot } from './steer';
 import { summarize, type RunSummary, type VisibilitySample } from './summary';
 
 /** Visibility sample interval (M2.md §8.2: every 5 s). */
@@ -62,7 +65,9 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
   if (classIds.length === 0) throw new RunError('the server offers no playable classes');
   log(
     `loadtest: ${options.bots} bots against ${options.baseUrl} (server ${meta.serverVersion}, ` +
-      `protocol v${PROTOCOL_VERSION}), ${options.durationS} s, one start every ${options.rampMs} ms`,
+      `protocol v${PROTOCOL_VERSION}), ${options.durationS} s, one start every ${options.rampMs} ms, ` +
+      `run share ${options.runShare}, steer share ${options.steerShare}, chat ${options.chatPerMinute}/min per bot` +
+      (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : ''),
   );
   // M4.1: unverified bot accounts confirm their e-mail through the dev mail sink.
   const mailSinkUrl = meta.emailVerification.required ? options.mailSinkUrl : undefined;
@@ -90,6 +95,16 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     }
     return grid;
   };
+  // M4.6: collision grids for the wall assertion of steering bots.
+  const collisions = new Map<string, CollisionGrid>();
+  const collisionFor = (zoneId: string): CollisionGrid => {
+    let grid = collisions.get(zoneId);
+    if (!grid) {
+      grid = collisionGridFor(deps.content, zoneId);
+      collisions.set(zoneId, grid);
+    }
+    return grid;
+  };
 
   const startedMs = Date.now();
   const endMs = startedMs + options.durationS * 1000;
@@ -108,8 +123,13 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
   const progress = setInterval(() => {
     const joined = bots.filter((b) => b.report.joined).length;
     const sent = bots.reduce((sum, b) => sum + b.report.walk.sent, 0);
+    // M4.6: steering bots send no move_to; their new intents count instead.
+    const steered = bots.reduce((sum, b) => sum + (b.report.steer?.intents ?? 0), 0);
+    const said = bots.reduce((sum, b) => sum + b.report.chat.sent, 0);
     log(
-      `loadtest: ${((Date.now() - startedMs) / 1000).toFixed(0)} s: ${joined}/${options.bots} joined, ${sent} moves sent`,
+      `loadtest: ${((Date.now() - startedMs) / 1000).toFixed(0)} s: ${joined}/${options.bots} joined, ${sent} moves sent` +
+        (options.steerShare > 0 ? `, ${steered} steer intents` : '') +
+        (options.chatPerMinute > 0 ? `, ${said} chat lines sent` : ''),
     );
   }, PROGRESS_INTERVAL_MS);
 
@@ -132,10 +152,16 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         baseUrl: options.baseUrl,
         wanderRadiusM: options.wanderRadiusM,
         attack: options.attack,
+        run: isRunningBot(index, options.runShare),
+        chatPerMinute: options.chatPerMinute,
+        runFactor: deps.content.balance.movement.run_factor,
+        steer: isSteeringBot(index, options.steerShare),
+        lagMs: options.lagMs,
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
         api,
         mailSinkUrl,
         gridFor,
+        collisionFor,
         log,
       });
       bots.push(bot);

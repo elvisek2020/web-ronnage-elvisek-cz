@@ -4,7 +4,7 @@ Malý SMTP přijímač pro lokální vývoj, E2E a boty ([ADR 0011](../../docs/a
 §9, [M4.1.md](../../docs/milestones/M4.1.md) §10.1). Přijme každý e-mail (bez TLS a bez AUTH),
 nejnovější zprávy drží v paměti a vydává je přes HTTP jako JSON. E2E (`pnpm e2e`) a bot runner
 (`pnpm loadtest`) si z něj čtou ověřovací odkazy a účty potvrzují skutečným
-`POST /api/auth/verify-email`. **Jen pro vývoj, v produkci neexistuje** (služba je jen
+`POST /api/auth/verify-email`; od P1 také odkazy pro obnovu hesla (scénář `reset`). **Jen pro vývoj, v produkci neexistuje** (služba je jen
 v `docker-compose.override.yml`).
 
 ## Spuštění
@@ -53,5 +53,6 @@ SMTP: `220 mailsink ESMTP`, `EHLO` (8BITMIME, SMTPUTF8, SIZE), `HELO`, `MAIL FRO
 ## Knihovna
 
 `src/client.ts` (export balíčku): `fetchMessages(sinkUrl, to)`, `waitForMessage(sinkUrl, to,
-{afterId, timeoutMs, pollMs})` a `extractVerificationToken(text)` pro E2E a boty. Testy:
+{afterId, timeoutMs, pollMs})`, `extractVerificationToken(text)` (odkaz `/verify-email#token=…`)
+a `extractPasswordResetToken(text)` (odkaz `/reset-password#token=…`, P1) pro E2E a boty. Testy:
 `pnpm vitest run --project mail-sink`.

@@ -17,6 +17,9 @@ import {
   MovePath,
   MoveSpeed,
   Position,
+  SpeedFactor,
+  speedFactorOf,
+  Steer,
   type CommandHandler,
   type GameModule,
   type MoveToPayload,
@@ -47,6 +50,7 @@ export const OPEN_ZONE: Zone = {
   spawn_point: { x: 100, z: 100 },
   spawns: [],
   npcs: [],
+  areas: [],
 };
 
 /**
@@ -94,6 +98,7 @@ export const MAZE_ZONE: Zone = {
   spawn_point: { x: 2, z: 2 },
   spawns: [],
   npcs: [],
+  areas: [],
 };
 
 /** Content with OPEN_ZONE and TEST_CLASS (+ MAZE_ZONE and its map when `withMap`). */
@@ -111,7 +116,8 @@ export function testContent(withMap = false): ContentBundle {
 export const FAKE_MAX_DISTANCE_M = 40;
 
 /**
- * Stand-in for `movement`: walks straight to the target at `player_speed_mps`, rejects targets
+ * Stand-in for `movement`: walks straight to the target at `player_speed_mps` (x the M4.5
+ * `SpeedFactor`), rejects targets
  * farther than FAKE_MAX_DISTANCE_M with `too_far`. Registers the real MovePath component, so
  * `isMoving` works as with the real module.
  */
@@ -126,7 +132,8 @@ export function fakeMovementModule(): GameModule {
       if (d > FAKE_MAX_DISTANCE_M) return { ok: false, reason: 'too_far' };
       world.add(actor, MovePath, {
         waypoints: [{ x: payload.x, z: payload.z }],
-        speed: content.balance.movement.player_speed_mps,
+        // M4.5: honours the running factor like the real module (no re-timing needed here).
+        speed: content.balance.movement.player_speed_mps * speedFactorOf(world, actor),
         seq: payload.seq ?? 0,
       });
       return { ok: true };
@@ -135,7 +142,8 @@ export function fakeMovementModule(): GameModule {
   return {
     id: 'movement',
     dependsOn: ['spatial'],
-    components: [MovePath, MoveSpeed, Immobile],
+    // M4.6: `combat` reads `Steer` (steerVelocityOf), so the stand-ins register it too.
+    components: [MovePath, MoveSpeed, Immobile, SpeedFactor, Steer],
     commands: [moveTo],
     systems: [
       {
@@ -184,7 +192,8 @@ export function modulesWithSkeletonMovement(): GameModule[] {
     {
       id: 'movement',
       dependsOn: ['spatial'],
-      components: [MovePath, MoveSpeed, Immobile],
+      // M4.6: `combat` reads `Steer` (steerVelocityOf), so the stand-ins register it too.
+      components: [MovePath, MoveSpeed, Immobile, SpeedFactor, Steer],
       commands: [
         {
           type: MOVEMENT_COMMANDS.moveTo,

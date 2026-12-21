@@ -17,7 +17,25 @@
  * the path by up to `speed * FOLLOW_LEAD_S`; outside that band, or when idle and off by more than
  * `IDLE_TOLERANCE_M`, it blends towards `a` (+ the allowed lead) with `smoothingFactor(dt, 8)`.
  * An error above `SNAP_ERROR_M` snaps. Pure: no DOM, no clocks (dt is passed in).
+ *
+ * M4.6 (docs/milestones/M4.6.md §7.6, ADR 0022 §4–5): mode `steer` for the movement keys. The
+ * figure is predicted at once by a `SteerPredictor` (fixed local steps of one server tick with the
+ * shared `stepWithCollision` against the zone's collision grid, the same code as the server) and
+ * reconciled with every `steer_ack` (rebase on the server position, replay of the later steps). A
+ * reconciliation never jumps: the shift of the predicted head goes into a visual offset that decays
+ * with `RECONCILE_RATE` (a shift above `STEER_SNAP_M` snaps). State samples are ignored while
+ * steering, except a guard: no ack for `STEER_GUARD_ACK_S` and drawn more than `STEER_GUARD_M`
+ * from the server position = snap to it and stand. After a `null` intent (keys released) the figure stands in steer mode until that
+ * intent's ack arrives (then `idle`) or `STEER_STAND_TIMEOUT_S` passes. Without a collision grid
+ * (not loaded yet) steering is not predicted: the figure blends to the server position (`idle`).
  */
+import {
+  SteerPredictor,
+  STEER_SNAP_M,
+  type CollisionGrid,
+  type SteerAckSample,
+  type SteerReconcileResult,
+} from '@ronnage/shared';
 import type { Pose } from './interpolation';
 import { Polyline, type GroundPoint } from './polyline';
 import { smoothingFactor } from './smoothing';
@@ -38,8 +56,20 @@ const WALKING_SPEED_MPS = 0.6;
 const ARRIVE_EPS_M = 0.01;
 /** The server stands "at the path end" within this distance (quantisation ~1.6 cm). */
 const END_MATCH_M = 0.25;
+/** M4.6: while steering, a drawn figure this far (m) from the server position snaps to it… */
+export const STEER_GUARD_M = 6;
+/**
+ * …but only when no `steer_ack` arrived for this long (s): while acks flow, the reconciliation
+ * itself corrects (and snaps above `STEER_SNAP_M`), and the state may lag the prediction by
+ * speed × (round trip + patch interval), several metres at a high ping.
+ */
+export const STEER_GUARD_ACK_S = 1.5;
+/** M4.6: after a `null` intent, the figure leaves steer mode at the latest after this (s). */
+export const STEER_STAND_TIMEOUT_S = 1;
+/** M4.6: server tick length used until `setTickMs` (10 Hz). */
+const DEFAULT_TICK_MS = 100;
 
-export type SelfMotionMode = 'idle' | 'follow';
+export type SelfMotionMode = 'idle' | 'follow' | 'steer';
 
 export interface AuthoritativeSample {
   x: number;
@@ -64,12 +94,25 @@ export class SelfMotion {
 
   // follow (the path stays known after a superseding click, so a rejected click can resume it)
   private path: Polyline | null = null;
+  /** `seq` of the path being followed (may be older than `seq` while a newer intent waits). */
+  private pathSeq: number | null = null;
   private pathSpeed = 0;
   private s = 0;
   private offsetX = 0;
   private offsetZ = 0;
   /** The server reported `moving` since this path was adopted. */
   private serverWalked = false;
+
+  // M4.6 steer mode
+  private grid: CollisionGrid | null = null;
+  private tickMs = DEFAULT_TICK_MS;
+  private predictor: SteerPredictor | null = null;
+  /** `seq` of the current steering intent (also its predictor intent). */
+  private steerSeq: number | null = null;
+  /** Seconds the figure has stood in steer mode after a `null` intent, null while steering. */
+  private standingFor: number | null = null;
+  /** Seconds since the last `steer_ack` (or since steering started). */
+  private sinceAckS = 0;
 
   constructor(speedMps = 5) {
     this.speed = speedMps;
@@ -112,8 +155,10 @@ export class SelfMotion {
     this.modeValue = 'idle';
     this.pendingFor = null;
     this.path = null;
+    this.pathSeq = null;
     this.offsetX = 0;
     this.offsetZ = 0;
+    this.leaveSteer();
   }
 
   /** Forgets everything (the own character left the view). */
@@ -124,7 +169,9 @@ export class SelfMotion {
     this.pendingFor = null;
     this.modeValue = 'idle';
     this.path = null;
+    this.pathSeq = null;
     this.walking = false;
+    this.leaveSteer();
   }
 
   /** Latest server state of the own character. The first one places the figure. */
@@ -141,6 +188,9 @@ export class SelfMotion {
   intend(seq: number): void {
     this.seq = seq;
     this.pendingFor = 0;
+    // M4.6: a click or an attack ends the steering (the client released it first): stand where
+    // drawn and let the server position pull the figure in until the path arrives.
+    if (this.modeValue === 'steer') this.toIdle();
   }
 
   /** M3 name for an intent whose approach only the server can plan (`attack`): same as `intend`. */
@@ -157,13 +207,23 @@ export class SelfMotion {
     const path = Polyline.fromFlat(points);
     if (!path) return false;
     this.pendingFor = null;
-    this.path = path;
-    this.pathSpeed = Number.isFinite(speed) && speed > 0 ? speed : this.speed;
-    // The path starts where the server stood when it planned it; the figure is drawn at or close
-    // behind/ahead of that point (lead band), so only the start of the path is searched.
-    const start = path.points[0] as GroundPoint;
-    const fromStart = Math.sqrt((this.x - start.x) ** 2 + (this.z - start.z) ** 2);
-    this.enterFollow(fromStart + 0.5);
+    this.adopt(path, speed, seq);
+    return true;
+  }
+
+  /**
+   * M4.5 (ADR 0016): the server re-timed a path (walk/run switch): the same route from where it
+   * stands, at another speed, under the path's original `seq`. Accepted for the newest intent
+   * (then it is an ordinary `follow`) and also for the path the figure is still following while
+   * a newer intent waits for its answer: that intent stays pending, and if it is rejected the
+   * figure goes on along the re-timed path at the new speed. Anything else is ignored (false).
+   */
+  retime(points: readonly number[], speed: number, seq: number): boolean {
+    if (seq === this.seq) return this.follow(points, speed, seq);
+    if (!this.initialized || this.modeValue !== 'follow' || seq !== this.pathSeq) return false;
+    const path = Polyline.fromFlat(points);
+    if (!path) return false;
+    this.adopt(path, speed, seq);
     return true;
   }
 
@@ -175,6 +235,8 @@ export class SelfMotion {
   reject(seq: number): boolean {
     if (seq !== this.seq) return false;
     this.pendingFor = null;
+    // M4.6: a refused steering intent (dead, invalid): stop predicting it.
+    if (this.modeValue === 'steer' && seq === this.steerSeq) this.toIdle();
     return true;
   }
 
@@ -185,6 +247,157 @@ export class SelfMotion {
     this.toIdle();
   }
 
+  // --- M4.6 steering ------------------------------------------------------------------------
+
+  /** The zone's collision grid (build module); null = not loaded (steering is not predicted). */
+  setCollisionGrid(grid: CollisionGrid | null): void {
+    if (grid === this.grid) return;
+    this.grid = grid;
+    this.predictor = null;
+    if (this.modeValue === 'steer') this.toIdle();
+  }
+
+  /** Server tick length (`1000 / welcome.tickRateHz`): one predicted step per tick. */
+  setTickMs(ms: number): void {
+    if (!Number.isFinite(ms) || !(ms > 0) || ms === this.tickMs) return;
+    this.tickMs = ms;
+    this.predictor = null;
+    if (this.modeValue === 'steer') this.toIdle();
+  }
+
+  /** `seq` of the current steering intent, null when not steering. */
+  get steeringSeq(): number | null {
+    return this.modeValue === 'steer' ? this.steerSeq : null;
+  }
+
+  /**
+   * A `steer {angle, seq}` was sent (new intent, not a heartbeat). `speedMps` is the server's exact
+   * double (`playerSpeedMps` or `playerSpeedMps * runFactor`). Returns false when nothing is
+   * predicted (no own figure, or no collision grid yet: the figure then blends to the server).
+   */
+  steer(seq: number, angle: number | null, speedMps: number): boolean {
+    if (!this.initialized) return false;
+    this.seq = seq;
+    this.pendingFor = null;
+    const predictor = this.ensurePredictor();
+    if (!predictor) {
+      if (this.modeValue !== 'idle') this.toIdle();
+      return false;
+    }
+    if (this.modeValue !== 'steer') {
+      if (angle === null) {
+        // Releasing keys that were never predicted: nothing to stand in.
+        if (this.modeValue === 'follow') this.toIdle();
+        return false;
+      }
+      this.enterSteer(predictor);
+    }
+    this.steerSeq = seq;
+    predictor.setIntent(seq, angle, speedMps);
+    this.standingFor = angle === null ? 0 : null;
+    return true;
+  }
+
+  /** New speed for the current steering intent (run lockout from `run_state`). */
+  steerSpeed(speedMps: number): void {
+    if (this.modeValue === 'steer') this.predictor?.setSpeed(speedMps);
+  }
+
+  /**
+   * A `steer_ack`: reconcile the prediction (rebase + replay). The shift of the predicted head
+   * becomes a decaying visual offset (or a snap). An ack that ends the current intent (`active`
+   * false: released, expired, superseded, immobile) leaves steer mode. Null when not steering.
+   */
+  steerAck(ack: SteerAckSample): SteerReconcileResult | null {
+    const predictor = this.predictor;
+    if (this.modeValue !== 'steer' || !predictor) return null;
+    const result = predictor.reconcile(ack);
+    this.sinceAckS = 0;
+    if (result.snapped) {
+      this.offsetX = 0;
+      this.offsetZ = 0;
+    } else {
+      this.offsetX -= result.shiftX;
+      this.offsetZ -= result.shiftZ;
+    }
+    if (Math.hypot(this.offsetX, this.offsetZ) > STEER_SNAP_M) {
+      this.offsetX = 0;
+      this.offsetZ = 0;
+    }
+    if (!ack.active && ack.seq === this.steerSeq) {
+      // Draw the server position (plus the fading offset) once more, then stand there.
+      const at = predictor.renderPosition();
+      this.x = at.x + this.offsetX;
+      this.z = at.z + this.offsetZ;
+      this.toIdle();
+    }
+    return result;
+  }
+
+  private ensurePredictor(): SteerPredictor | null {
+    if (this.predictor) return this.predictor;
+    if (!this.grid) return null;
+    this.predictor = new SteerPredictor({ grid: this.grid, tickMs: this.tickMs });
+    return this.predictor;
+  }
+
+  /** Starts predicting from the server position; the drawn figure keeps its place via the offset. */
+  private enterSteer(predictor: SteerPredictor): void {
+    const base = this.auth ?? { x: this.x, z: this.z };
+    predictor.reset(base.x, base.z);
+    const start = predictor.position;
+    this.offsetX = this.x - start.x;
+    this.offsetZ = this.z - start.z;
+    if (Math.hypot(this.offsetX, this.offsetZ) > SNAP_ERROR_M) {
+      this.offsetX = 0;
+      this.offsetZ = 0;
+    }
+    this.path = null;
+    this.pathSeq = null;
+    this.sinceAckS = 0;
+    this.modeValue = 'steer';
+  }
+
+  private updateSteer(dtS: number): void {
+    const predictor = this.predictor;
+    if (!predictor) {
+      this.toIdle();
+      return;
+    }
+    predictor.advance(dtS * 1000);
+    const k = smoothingFactor(dtS, RECONCILE_RATE);
+    this.offsetX *= 1 - k;
+    this.offsetZ *= 1 - k;
+    const at = predictor.renderPosition();
+    const x = at.x + this.offsetX;
+    const z = at.z + this.offsetZ;
+    const auth = this.auth;
+    this.sinceAckS += dtS;
+    if (
+      auth &&
+      this.sinceAckS > STEER_GUARD_ACK_S &&
+      Math.hypot(x - auth.x, z - auth.z) > STEER_GUARD_M
+    ) {
+      this.snapTo(auth);
+      this.walking = false;
+      return;
+    }
+    this.x = x;
+    this.z = z;
+    const heading = predictor.heading;
+    if (heading !== null) this.heading = heading;
+    this.walking = predictor.steering && predictor.moved;
+    if (this.standingFor !== null) {
+      this.standingFor += dtS;
+      if (this.standingFor > STEER_STAND_TIMEOUT_S) this.toIdle();
+    }
+  }
+
+  private leaveSteer(): void {
+    this.steerSeq = null;
+    this.standingFor = null;
+  }
+
   /** Advances the displayed position by `dtS` seconds and returns it. */
   update(dtS: number): Pose {
     if (!this.initialized || !(dtS > 0)) return this.pose;
@@ -192,6 +405,10 @@ export class SelfMotion {
       this.pendingFor += dtS;
       // No answer in time (lost message): stop waiting; the server position decides.
       if (this.pendingFor > PENDING_TIMEOUT_S) this.pendingFor = null;
+    }
+    if (this.modeValue === 'steer') {
+      this.updateSteer(dtS);
+      return this.pose;
     }
     const fromX = this.x;
     const fromZ = this.z;
@@ -278,6 +495,17 @@ export class SelfMotion {
     if (!auth.moving && distance <= IDLE_TOLERANCE_M) this.heading = auth.heading;
   }
 
+  private adopt(path: Polyline, speed: number, seq: number): void {
+    this.path = path;
+    this.pathSeq = seq;
+    this.pathSpeed = Number.isFinite(speed) && speed > 0 ? speed : this.speed;
+    // The path starts where the server stood when it planned it; the figure is drawn at or close
+    // behind/ahead of that point (lead band), so only the start of the path is searched.
+    const start = path.points[0] as GroundPoint;
+    const fromStart = Math.sqrt((this.x - start.x) ** 2 + (this.z - start.z) ** 2);
+    this.enterFollow(fromStart + 0.5);
+  }
+
   private enterFollow(maxS: number): void {
     const path = this.path;
     if (!path) return;
@@ -293,14 +521,17 @@ export class SelfMotion {
       this.x = point.x;
       this.z = point.z;
     }
+    this.leaveSteer();
     this.modeValue = 'follow';
   }
 
   private toIdle(): void {
     this.modeValue = 'idle';
     this.path = null;
+    this.pathSeq = null;
     this.offsetX = 0;
     this.offsetZ = 0;
+    this.leaveSteer();
   }
 
   private snapTo(auth: AuthoritativeSample): void {

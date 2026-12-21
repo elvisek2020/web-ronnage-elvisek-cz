@@ -5,11 +5,33 @@ export {
   bindWorldInput,
   groundPointFromRay,
   isTypingTarget,
-  keyAction,
   pointerNdc,
-  yawDirection,
   type GroundHit,
-  type KeyAction,
   type WorldInput,
   type WorldInputTarget,
 } from './pointer';
+export {
+  SteerController,
+  STEER_CHANGES_PER_SECOND,
+  type SteerFrame,
+  type SteerSend,
+} from './steer-controller';
+export {
+  NO_MOVE_AXES,
+  hasForward,
+  hasMove,
+  localSteerAngle,
+  moveAxesOf,
+  steerHeading,
+  type MoveAxes,
+} from './steer-keys';
+export {
+  WorldKeys,
+  effectiveRun,
+  pitchDirection,
+  yawDirection,
+  type HoldChanges,
+  type WorldKeyDecision,
+  type WorldKeyEvent,
+  type WorldKeyState,
+} from './world-keys';

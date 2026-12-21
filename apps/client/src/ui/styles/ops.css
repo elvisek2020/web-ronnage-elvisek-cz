@@ -1,0 +1,98 @@
+/* P1 (docs/milestones/P1.md §8): password reset screens and the bug report dialog. Own file so
+   the parallel milestones editing the older stylesheets merge cleanly. */
+
+/* --- password reset ---------------------------------------------------------------------- */
+
+.reset__title {
+  margin: 0 0 6px;
+  font-size: 1.15em;
+  font-weight: 600;
+}
+
+.reset__sent {
+  margin-top: 14px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--hud-ok);
+  border-radius: 4px;
+  background: rgb(111 207 122 / 10%);
+  overflow-wrap: anywhere;
+}
+
+.reset__sent p {
+  margin: 0 0 6px;
+}
+
+.reset__sent p:last-child {
+  margin-bottom: 0;
+}
+
+.reset__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.auth__forgot {
+  align-self: center;
+  border-color: transparent;
+  color: var(--hud-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth__forgot:hover:not(:disabled),
+.auth__forgot:focus-visible {
+  color: var(--hud-fg);
+}
+
+/* --- bug report dialog --------------------------------------------------------------------- */
+
+.bug-report__intro {
+  margin: 0 0 12px;
+}
+
+.bug-report__text {
+  min-height: 8em;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.bug-report__meta {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.bug-report__meta .field__hint {
+  margin: 0;
+}
+
+.bug-report__counter {
+  flex: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-muted);
+}
+
+.bug-report__counter--over {
+  color: var(--hud-bad);
+  font-weight: 600;
+}
+
+.bug-report__category {
+  appearance: auto;
+}
+
+.bug-report__category option {
+  background: #161a1e;
+  color: var(--hud-fg);
+}
+
+.bug-report__actions {
+  margin-top: 0.4em;
+}
+
+.bug-report__sent {
+  overflow-wrap: anywhere;
+}

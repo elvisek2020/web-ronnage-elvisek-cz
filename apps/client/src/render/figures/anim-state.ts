@@ -7,6 +7,9 @@
  * - one-shots: attack (sped up to fit the attack interval) > hit (never interrupts an attack);
  *   both crossfade back to the base loop when the clip is done;
  * - terminal: death (clamped on the last frame) until `dead` turns false (respawn → idle).
+ * - M4.5: the `run` loop plays faster or slower with the ground speed
+ *   (`clamp(speed / runClipSpeedMps, 0.75, 1.6)`); a change of more than 0.05 emits a time-scale
+ *   update of the same clip (no restart, no crossfade).
  *
  * `update` returns an output only when the animator has to change something.
  */
@@ -41,6 +44,11 @@ export interface AnimRules {
   readonly idleSpeedMps: number;
   readonly crossfadeS: number;
   readonly attackMaxSpeedup: number;
+  /**
+   * M4.5: ground speed (m/s) at which the run clip plays at its authored speed
+   * (`run_clip_speed_mps`); null/absent = the run clip always plays at 1×.
+   */
+  readonly runClipSpeedMps?: number | null;
 }
 
 /** Clip lengths (s) of the clips the figure has; null = the clip is missing. */
@@ -56,6 +64,20 @@ export const ATTACK_FILL = 0.9;
 export const SPEED_SMOOTHING_RATE = 10;
 
 type Base = 'idle' | 'walk' | 'run';
+
+/** M4.5: bounds of the run clip time scale and the change that re-emits it. */
+export const RUN_CLIP_SCALE_MIN = 0.75;
+export const RUN_CLIP_SCALE_MAX = 1.6;
+export const RUN_CLIP_SCALE_STEP = 0.05;
+
+/** Time scale of the run loop at a ground speed (pure, tested); 1 without a reference speed. */
+export function runClipTimeScale(
+  speedMps: number,
+  runClipSpeedMps: number | null | undefined,
+): number {
+  if (!runClipSpeedMps || !(runClipSpeedMps > 0) || !Number.isFinite(speedMps)) return 1;
+  return Math.min(Math.max(speedMps / runClipSpeedMps, RUN_CLIP_SCALE_MIN), RUN_CLIP_SCALE_MAX);
+}
 
 /**
  * Seconds since death of a figure whose model swaps in now: null while alive, Infinity when the
@@ -125,6 +147,8 @@ export class AnimStateMachine {
   private lastAttackMs: number | null = null;
   private pending: AnimOutput | null;
   private current: LogicalClip = 'idle';
+  /** Time scale the base loop plays at (M4.5: varies only for `run`). */
+  private baseScale = 1;
 
   constructor(
     private readonly rules: AnimRules,
@@ -234,11 +258,28 @@ export class AnimStateMachine {
       this.oneShot = null;
       return this.emitBase(this.rules.crossfadeS);
     }
-    return baseChanged ? this.emitBase(this.rules.crossfadeS) : null;
+    if (baseChanged) return this.emitBase(this.rules.crossfadeS);
+    if (this.base === 'run' && this.current === 'run') {
+      const scale = runClipTimeScale(this.speed, this.rules.runClipSpeedMps);
+      if (Math.abs(scale - this.baseScale) > RUN_CLIP_SCALE_STEP) {
+        this.baseScale = scale;
+        this.pending = { clip: 'run', loop: true, fadeS: 0, timeScale: scale, restart: false };
+        return this.emit();
+      }
+    }
+    return null;
   }
 
   private emitBase(fadeS: number): AnimOutput | null {
-    this.pending = { clip: this.base, loop: true, fadeS, timeScale: 1, restart: false };
+    this.baseScale =
+      this.base === 'run' ? runClipTimeScale(this.speed, this.rules.runClipSpeedMps) : 1;
+    this.pending = {
+      clip: this.base,
+      loop: true,
+      fadeS,
+      timeScale: this.baseScale,
+      restart: false,
+    };
     return this.emit();
   }
 

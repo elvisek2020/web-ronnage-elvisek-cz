@@ -9,6 +9,10 @@ import {
   findErrorByCode,
   parseClientMessage,
   parseJoinOptions,
+  type MobStateView,
+  type PathMessage,
+  type RunStateMessage,
+  type ServerMessages,
 } from './index';
 
 const ITEM_UUID = '0b8e2c4a-6f1d-4c1e-9a7b-3d5f8e2a1c90';
@@ -26,10 +30,51 @@ describe('movement protocol (M2)', () => {
   });
 });
 
+describe('running protocol (M4.5, v6)', () => {
+  it('is protocol version 7 (M4.6 + M4.7 share one bump after v6)', () => {
+    expect(PROTOCOL_VERSION).toBe(7);
+  });
+
+  it('accepts set_run with a boolean only and no extra keys', () => {
+    expect(parseClientMessage('set_run', { run: true }).ok).toBe(true);
+    expect(parseClientMessage('set_run', { run: false }).ok).toBe(true);
+    for (const payload of [{}, { run: 1 }, { run: 'true' }, { run: null }, { run: true, x: 1 }]) {
+      const result = parseClientMessage('set_run', payload);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toEqual(ERROR_CODES.invalid_message);
+    }
+    expect(CLIENT_MESSAGE_RATE_LIMITS.set_run).toBe(4);
+  });
+
+  it('accepts move_to.run as an optional boolean only', () => {
+    const withRun = parseClientMessage('move_to', { x: 1, z: 2, seq: 3, run: true });
+    expect(withRun.ok).toBe(true);
+    if (withRun.ok) expect(withRun.data).toEqual({ x: 1, z: 2, seq: 3, run: true });
+    expect(parseClientMessage('move_to', { x: 1, z: 2, run: false }).ok).toBe(true);
+    for (const run of [1, 'yes', null]) {
+      expect(parseClientMessage('move_to', { x: 1, z: 2, run }).ok).toBe(false);
+    }
+    expect(CLIENT_MESSAGE_RATE_LIMITS.move_to).toBe(10);
+  });
+
+  it('types the S->C additions (compile-time shape guards)', () => {
+    const runState: ServerMessages['run_state'] = {
+      run: true,
+      locked: false,
+    } satisfies RunStateMessage;
+    const retimed: PathMessage = { seq: 1, tick: 2, speed: 5, points: [0, 0, 1, 1], retimed: true };
+    const mob: Pick<MobStateView, 'aggressive' | 'targetId'> = { aggressive: true, targetId: 0 };
+    expect(runState.locked).toBe(false);
+    expect(retimed.retimed).toBe(true);
+    expect(mob).toEqual({ aggressive: true, targetId: 0 });
+  });
+});
+
 describe('parseClientMessage', () => {
   const valid: Record<(typeof CLIENT_MESSAGE_TYPES)[number], unknown> = {
     move_to: { x: 12.5, z: -3, seq: 7 },
     stop: {},
+    set_run: { run: true },
     target: { entityId: 7 },
     attack: { entityId: 7 },
     respawn: {},
@@ -39,7 +84,12 @@ describe('parseClientMessage', () => {
     unequip: { itemId: ITEM_UUID },
     shop_buy: { npcId: 3, templateId: 'item.healing_draught', qty: 5 },
     shop_sell: { npcId: 3, itemId: ITEM_UUID, qty: 1 },
-    chat: { channel: 'local', text: '  Ahoj světe!  ' },
+    chat: { channel: 'say', text: '  Ahoj světe!  ' },
+    gm_command: { cmd: 'mute', target: 'Bořivoj', minutes: 15 },
+    block: { name: 'Bořivoj' },
+    unblock: { name: 'Bořivoj' },
+    report_player: { name: 'Bořivoj', category: 'spam' },
+    steer: { angle: 16384, seq: 9 },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {
@@ -82,9 +132,10 @@ describe('parseClientMessage', () => {
     ['shop_buy', { npcId: 3, templateId: 'item.healing_draught', qty: 0 }],
     ['shop_buy', { npcId: 3, templateId: 'item.healing_draught', qty: PROTOCOL_LIMITS.maxQty + 1 }],
     ['chat', { channel: 'whisper', text: 'hi' }],
-    ['chat', { channel: 'local', text: '   ' }],
-    ['chat', { channel: 'local', text: 'x'.repeat(PROTOCOL_LIMITS.maxChatLength + 1) }],
-    ['chat', { channel: 'local', text: 'line\nbreak' }],
+    ['chat', { channel: 'local', text: 'hi' }],
+    ['chat', { channel: 'say', text: '   ' }],
+    ['chat', { channel: 'say', text: 'x'.repeat(PROTOCOL_LIMITS.maxChatLength + 1) }],
+    ['chat', { channel: 'say', text: 'line\nbreak' }],
   ] as const)('rejects invalid %s payload %j', (type, payload) => {
     const result = parseClientMessage(type, payload);
     expect(result.ok).toBe(false);

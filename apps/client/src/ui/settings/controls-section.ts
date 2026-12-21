@@ -1,0 +1,372 @@
+/**
+ * M4.5 settings sections (docs/milestones/M4.5.md §7.7): "Ovládání" (always run, the key table
+ * generated from the registry with two slots per action, capture mode, reserved-key and conflict
+ * messages with Prohodit/Zrušit, default keys, read-only fixed controls) and "Rozhraní" (UI scale,
+ * compass, minimap, minimap rotation, ping). The rules live in `settings-model.ts` (pure, tested);
+ * this file is the thin DOM glue.
+ *
+ * Capture: clicking a slot starts it; a window `keydown` listener in the capture phase takes the
+ * next key and consumes it (Esc cancels: `beginKeyCapture` keeps the global Esc handler away,
+ * Backspace clears the slot). Keys with Ctrl/Alt/Meta held go to the browser untouched.
+ */
+import type { Translate } from '../../i18n/translator';
+import { beginKeyCapture } from '../../input/key-capture';
+import { keyActionDef, keyText, primaryKeyText, type KeyBindings } from '../../input/keymap';
+import type { ClientSettings } from '../../settings/settings-schema';
+import type { SettingsStore } from '../../settings/settings-store';
+import { button, el } from '../dom';
+import {
+  IDLE,
+  INTERFACE_TOGGLES,
+  SLOT_LABEL_KEYS,
+  UI_SCALE_RANGE,
+  captureKey,
+  keybindModel,
+  parseRangeValue,
+  resetBindings,
+  resolveConflict,
+  startCapture,
+  withAlwaysRun,
+  withBindings,
+  withInterfaceToggle,
+  withUiScale,
+  type CaptureResult,
+  type CaptureState,
+  type InterfaceToggle,
+  type SlotRef,
+} from './settings-model';
+
+/** Modifier keys: their own keydown carries the modifier flag, the capture still sees them. */
+const MODIFIER_CODES = new Set([
+  'ControlLeft',
+  'ControlRight',
+  'AltLeft',
+  'AltRight',
+  'AltGraph',
+  'MetaLeft',
+  'MetaRight',
+  'OSLeft',
+  'OSRight',
+]);
+
+export interface SettingsSection {
+  readonly element: HTMLElement;
+  render(settings: ClientSettings): void;
+  destroy(): void;
+}
+
+function toggle(text: string) {
+  const input = el('input', { className: 'settings__checkbox', attrs: { type: 'checkbox' } });
+  const element = el(
+    'label',
+    { className: 'settings__toggle' },
+    input,
+    el('span', { className: 'settings__toggle-text', text }),
+  );
+  return { input, element };
+}
+
+const slotId = (ref: SlotRef) => `${ref.action}:${ref.slot}`;
+
+/** "Ovládání": always run + key bindings. */
+export function createControlsSection(
+  t: Translate,
+  store: SettingsStore,
+  idPrefix: string,
+): SettingsSection {
+  const update = (change: (current: ClientSettings) => ClientSettings) =>
+    store.set(change(store.get()));
+
+  const alwaysRun = toggle(t('ui.interface.always_run'));
+  alwaysRun.input.addEventListener('change', () =>
+    update((s) => withAlwaysRun(s, alwaysRun.input.checked)),
+  );
+
+  let state: CaptureState = IDLE;
+  let endCapture: (() => void) | null = null;
+  const slots = new Map<string, { ref: SlotRef; button: HTMLButtonElement; label: string }>();
+  /** Row element per action: the capture message and the conflict box appear right below it. */
+  const rows = new Map<string, HTMLElement>();
+
+  const message = el('p', {
+    className: 'keybind__message',
+    attrs: { role: 'status', 'aria-live': 'polite' },
+  });
+  message.hidden = true;
+  const conflictText = el('p', { className: 'keybind__conflict-text' });
+  const conflict = el(
+    'div',
+    { className: 'keybind__conflict', attrs: { role: 'alert' } },
+    conflictText,
+    el(
+      'div',
+      { className: 'keybind__conflict-actions' },
+      button(
+        t('ui.keybind.conflict_swap'),
+        () => apply(resolveConflict(state, 'swap', bindings())),
+        'button button--small button--primary',
+      ),
+      button(
+        t('ui.keybind.conflict_cancel'),
+        () => apply(resolveConflict(state, 'cancel', bindings())),
+        'button button--small',
+      ),
+    ),
+  );
+  conflict.hidden = true;
+
+  const bindings = (): KeyBindings => store.get().controls.bindings;
+
+  const consume = (event: KeyboardEvent) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (state.kind === 'idle') return;
+    const modified = event.ctrlKey || event.altKey || event.metaKey;
+    if (modified && !MODIFIER_CODES.has(event.code)) return; // browser shortcuts stay intact
+    if (state.kind === 'conflict') {
+      // Only Esc answers a conflict from the keyboard; Tab/Enter/Space reach the buttons.
+      if (event.code === 'Escape') {
+        consume(event);
+        apply(captureKey(state, 'Escape', bindings()));
+      }
+      return;
+    }
+    consume(event);
+    if (event.repeat) return;
+    apply(captureKey(state, event.code, bindings()));
+  };
+
+  const setState = (next: CaptureState) => {
+    const focusBack = state.kind !== 'idle' && next.kind === 'idle' ? slotId(state.target) : null;
+    state = next;
+    if (state.kind !== 'idle' && !endCapture) {
+      endCapture = beginKeyCapture();
+      window.addEventListener('keydown', onKeyDown, { capture: true });
+    } else if (state.kind === 'idle' && endCapture) {
+      endCapture();
+      endCapture = null;
+      window.removeEventListener('keydown', onKeyDown, { capture: true });
+    }
+    renderCapture();
+    if (focusBack) slots.get(focusBack)?.button.focus();
+  };
+
+  const apply = (result: CaptureResult) => {
+    if (result.bindings) update((s) => withBindings(s, result.bindings ?? s.controls.bindings));
+    setState(result.state);
+  };
+
+  const sections = keybindModel(bindings()).map((section) => {
+    const list = el('div', { className: 'keybind__list', attrs: { role: 'group' } });
+    for (const row of section.fixed) {
+      list.append(
+        el(
+          'div',
+          { className: 'keybind__row keybind__row--fixed' },
+          el('span', { className: 'keybind__action', text: t(row.labelKey) }),
+          el('span', { className: 'keybind__fixed-keys', text: t(row.keysKey) }),
+          el('span', { className: 'keybind__fixed', text: t('ui.keybind.fixed') }),
+        ),
+      );
+    }
+    for (const row of section.actions) {
+      const label = t(row.labelKey);
+      const cells = ([0, 1] as const).map((slot) => {
+        const ref: SlotRef = { action: row.action, slot };
+        const slotButton = el('button', {
+          className: 'button button--small keybind__slot',
+          attrs: { type: 'button' },
+        });
+        slotButton.addEventListener('click', () => {
+          if (state.kind === 'capturing' && slotId(state.target) === slotId(ref)) setState(IDLE);
+          else setState(startCapture(ref));
+        });
+        slots.set(slotId(ref), {
+          ref,
+          button: slotButton,
+          label: t('ui.keybind.slot_label', { action: label, slot: t(SLOT_LABEL_KEYS[slot]) }),
+        });
+        return slotButton;
+      });
+      const rowElement = el(
+        'div',
+        { className: 'keybind__row' },
+        el('span', { className: 'keybind__action', text: label }),
+        ...cells,
+      );
+      rows.set(row.action, rowElement);
+      list.append(rowElement);
+    }
+    return el(
+      'div',
+      { className: 'keybind__section' },
+      el('h4', { className: 'keybind__heading', text: t(section.titleKey) }),
+      list,
+    );
+  });
+
+  const renderCapture = () => {
+    const current = bindings();
+    for (const { ref, button: slotButton, label } of slots.values()) {
+      const capturing = state.kind !== 'idle' && slotId(state.target) === slotId(ref);
+      const code = current[ref.action][ref.slot];
+      const text =
+        capturing && state.kind === 'capturing'
+          ? t('ui.keybind.press_key')
+          : code === null
+            ? t('ui.keybind.unbound')
+            : keyText(code, t);
+      slotButton.textContent = text;
+      slotButton.setAttribute('aria-label', `${label}, ${text}`);
+      slotButton.setAttribute('aria-pressed', capturing ? 'true' : 'false');
+      slotButton.classList.toggle('keybind__slot--capturing', capturing);
+      slotButton.classList.toggle('keybind__slot--empty', code === null);
+    }
+    if (state.kind === 'capturing' && state.refused !== null) {
+      message.hidden = false;
+      message.textContent = t('ui.keybind.reserved', { key: keyText(state.refused, t) });
+    } else {
+      message.hidden = true;
+      message.textContent = '';
+    }
+    conflict.hidden = state.kind !== 'conflict';
+    // Show the message and the conflict next to the slot being edited (the table is long).
+    const row = state.kind === 'idle' ? undefined : rows.get(state.target.action);
+    if (row && row.nextElementSibling !== message) row.after(message, conflict);
+    conflictText.textContent =
+      state.kind === 'conflict'
+        ? t('ui.keybind.conflict', {
+            key: keyText(state.code, t),
+            action: t(keyActionDef(state.other.action).labelKey),
+          })
+        : '';
+  };
+
+  // Names the key bound to `run_hold` (rebindable), refreshed on every render.
+  const alwaysRunHint = el('p', { className: 'settings__hint' });
+  const renderAlwaysRunHint = () => {
+    alwaysRunHint.textContent = t('ui.interface.always_run_hint', {
+      key: primaryKeyText(bindings(), 'run_hold', t),
+    });
+  };
+  renderAlwaysRunHint();
+
+  const element = el(
+    'fieldset',
+    { className: 'settings__section keybind', attrs: { id: `${idPrefix}-controls` } },
+    el('legend', { className: 'settings__legend', text: t('ui.interface.section_controls') }),
+    alwaysRun.element,
+    alwaysRunHint,
+    el('h4', { className: 'keybind__title', text: t('ui.keybind.title') }),
+    el('p', { className: 'settings__hint', text: t('ui.keybind.hint') }),
+    message,
+    conflict,
+    ...sections,
+    el(
+      'div',
+      { className: 'keybind__actions' },
+      button(
+        t('ui.keybind.reset'),
+        () => {
+          setState(IDLE);
+          update(resetBindings);
+        },
+        'button button--small button--ghost',
+      ),
+    ),
+  );
+
+  return {
+    element,
+    render(settings) {
+      alwaysRun.input.checked = settings.controls.alwaysRun;
+      renderAlwaysRunHint();
+      renderCapture();
+    },
+    destroy() {
+      if (state.kind !== 'idle') {
+        state = IDLE;
+        endCapture?.();
+        endCapture = null;
+        window.removeEventListener('keydown', onKeyDown, { capture: true });
+      }
+    },
+  };
+}
+
+/** "Rozhraní": UI scale and the orientation HUD toggles. */
+export function createInterfaceSection(
+  t: Translate,
+  store: SettingsStore,
+  idPrefix: string,
+  onRelease: () => void,
+): SettingsSection {
+  const update = (change: (current: ClientSettings) => ClientSettings) =>
+    store.set(change(store.get()));
+
+  const scale = el('input', {
+    className: 'settings__range',
+    attrs: {
+      id: `${idPrefix}-ui-scale`,
+      type: 'range',
+      min: UI_SCALE_RANGE.min,
+      max: UI_SCALE_RANGE.max,
+      step: UI_SCALE_RANGE.step,
+    },
+  });
+  // Applied on release: the panel itself is scaled, so live dragging would move the slider away.
+  scale.addEventListener('change', () => {
+    update((s) => withUiScale(s, parseRangeValue(scale.value)));
+    onRelease();
+  });
+  const scaleValue = el('span', { className: 'settings__value', attrs: { 'aria-hidden': 'true' } });
+  scale.addEventListener('input', () => {
+    const value = parseRangeValue(scale.value);
+    if (Number.isFinite(value))
+      scaleValue.textContent = t('ui.interface.ui_scale_value', { value });
+  });
+
+  const toggles = new Map<InterfaceToggle, HTMLInputElement>();
+  const toggleElements = INTERFACE_TOGGLES.map(({ toggle: id, labelKey }) => {
+    const view = toggle(t(labelKey));
+    view.input.addEventListener('change', () =>
+      update((s) => withInterfaceToggle(s, id, view.input.checked)),
+    );
+    toggles.set(id, view.input);
+    return view.element;
+  });
+
+  const element = el(
+    'fieldset',
+    { className: 'settings__section' },
+    el('legend', { className: 'settings__legend', text: t('ui.interface.section_interface') }),
+    el(
+      'div',
+      { className: 'settings__row settings__row--camera' },
+      el('label', {
+        className: 'settings__label',
+        text: t('ui.interface.ui_scale'),
+        attrs: { for: scale.id },
+      }),
+      scale,
+      scaleValue,
+    ),
+    el('div', { className: 'settings__toggles' }, ...toggleElements),
+  );
+
+  return {
+    element,
+    render(settings) {
+      const value = settings.interface.uiScale;
+      const text = String(value);
+      if (scale.value !== text) scale.value = text;
+      const valueText = t('ui.interface.ui_scale_value', { value });
+      scale.setAttribute('aria-valuetext', valueText);
+      scaleValue.textContent = valueText;
+      for (const [id, input] of toggles) input.checked = settings.interface[id];
+    },
+    destroy() {},
+  };
+}

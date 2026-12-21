@@ -107,6 +107,18 @@ describe('WalkController', () => {
     expect(walk.counters).toMatchObject({ paths: 2, partial: 1 });
   });
 
+  it('does not take a re-timed path (M4.5) for the answer to a request', () => {
+    const { walk } = controller();
+    walk.tick(1000, standing);
+    walk.onPath(1100, { ...path(1), retimed: true });
+    expect(walk.state).toBe('awaiting');
+    expect(walk.counters.paths).toBe(0);
+    walk.onPath(1200, path(1));
+    expect(walk.state).toBe('walking');
+    walk.onPath(1300, { ...path(1), speed: 7, retimed: true });
+    expect(walk.counters.paths).toBe(1);
+  });
+
   it('counts a missing answer and idles again', () => {
     const { walk } = controller();
     walk.tick(1000, standing);

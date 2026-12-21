@@ -2,7 +2,13 @@ import type { MapProp } from '@ronnage/content-schema';
 import { BoxGeometry, Box3, Matrix4, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  BUCKET_HEIGHT_M,
   CHIMNEY_HEIGHT_M,
+  CRATE_HEIGHT_M,
+  DOOR_HALF_WIDTH_M,
+  HOUSE_DECOR_SLOTS,
+  STALL_DECOR_SLOTS,
+  TREE_LOD_HYSTERESIS_M,
   alignLongAxis,
   alignedFitMatrix,
   fitMatrix,
@@ -13,8 +19,10 @@ import {
   planarUvs,
   propShade,
   stallDecor,
+  treeLodFar,
   variantIndex,
   wallSegments,
+  wellDecor,
 } from './prop-placement';
 
 const house: MapProp = {
@@ -116,6 +124,27 @@ describe('houseDecor', () => {
     expect(houseDecor(house, 3)).toEqual(spots);
   });
 
+  it('hangs one lantern beside the door, under the eaves (M4.3.1)', () => {
+    expect(HOUSE_DECOR_SLOTS.indexOf('lantern')).toBe(3);
+    const shape = houseShape(house);
+    const sides = new Set<number>();
+    for (let i = 0; i < 20; i++) {
+      const lanterns = houseDecor(house, i).filter((spot) => spot.slot === 'lantern');
+      expect(lanterns).toHaveLength(1);
+      const lantern = lanterns[0]!;
+      expect(lantern.z).toBe(4);
+      expect(lantern.yaw).toBe(0);
+      expect(Math.abs(lantern.x)).toBeGreaterThan(DOOR_HALF_WIDTH_M);
+      expect(Math.abs(lantern.x)).toBeLessThan(5 * 0.32);
+      const centre = lantern.y + lantern.height / 2;
+      expect(centre).toBeGreaterThan(1.8);
+      expect(centre).toBeLessThan(2.5);
+      expect(lantern.y + lantern.height).toBeLessThan(shape.walls);
+      sides.add(Math.sign(lantern.x));
+    }
+    expect(sides).toEqual(new Set([-1, 1]));
+  });
+
   it('gives a small house fewer windows', () => {
     const small = houseDecor({ ...house, width: 5, depth: 5 }, 1);
     expect(small.filter((spot) => spot.slot === 'window')).toHaveLength(3);
@@ -136,6 +165,54 @@ describe('stallDecor', () => {
     }
     expect(extra).toBeGreaterThan(0);
     expect(extra).toBeLessThan(40);
+  });
+
+  it('adds a barrel of apples and a crate of produce on top of the crate (M4.3.1)', () => {
+    expect(STALL_DECOR_SLOTS.slice(2)).toEqual(['barrel_produce', 'crate_produce']);
+    const stall: MapProp = { model: 'stall', x: 0, z: 0, rot: 0, scale: 1, width: 3, depth: 2 };
+    for (let i = 0; i < 40; i++) {
+      const spots = stallDecor(stall, i);
+      const crate = spots.find((spot) => spot.slot === 'crate')!;
+      const produce = spots.filter((spot) => spot.slot === 'crate_produce');
+      expect(produce).toHaveLength(1);
+      expect(produce[0]).toMatchObject({ x: crate.x, z: crate.z, y: CRATE_HEIGHT_M });
+      const apples = spots.filter((spot) => spot.slot === 'barrel_produce');
+      expect(apples).toHaveLength(1);
+      expect(apples[0]!.y).toBe(0);
+      // Never on top of another ground spot.
+      for (const spot of spots) {
+        if (spot === apples[0] || spot.y > 0) continue;
+        expect(Math.hypot(spot.x - apples[0]!.x, spot.z - apples[0]!.z)).toBeGreaterThan(0.5);
+      }
+      expect(stallDecor(stall, i)).toEqual(spots);
+    }
+  });
+});
+
+describe('wellDecor', () => {
+  it('puts the bucket beside the ring on a deterministic side', () => {
+    const angles = new Set<number>();
+    for (let i = 0; i < 10; i++) {
+      const spot = wellDecor(i, 2.4, 2.4);
+      expect(spot.height).toBe(BUCKET_HEIGHT_M);
+      const radius = Math.hypot(spot.x, spot.z);
+      expect(radius).toBeGreaterThan(0.8);
+      expect(radius).toBeLessThan(1.4);
+      expect(wellDecor(i, 2.4, 2.4)).toEqual(spot);
+      angles.add(Math.round(Math.atan2(spot.z, spot.x) * 10));
+    }
+    expect(angles.size).toBeGreaterThan(5);
+  });
+});
+
+describe('treeLodFar', () => {
+  it('switches far beyond the distance + hysteresis and back below the distance', () => {
+    expect(treeLodFar(false, 61, 60)).toBe(false);
+    expect(treeLodFar(false, 60 + TREE_LOD_HYSTERESIS_M + 0.1, 60)).toBe(true);
+    expect(treeLodFar(true, 61, 60)).toBe(true);
+    expect(treeLodFar(true, 59.9, 60)).toBe(false);
+    expect(treeLodFar(true, 500, 0)).toBe(false);
+    expect(treeLodFar(false, 500, 0)).toBe(false);
   });
 });
 

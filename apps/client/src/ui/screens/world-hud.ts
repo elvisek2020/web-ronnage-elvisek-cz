@@ -3,6 +3,7 @@ import type { ConnectionStatus } from '../../net/connection';
 import { createCombatHud, type CombatHud } from '../combat-hud';
 import { button, el, type Screen } from '../dom';
 import { icon } from '../icons';
+import type { PingBand } from '../ping-meter';
 import { createProgressHud, type ProgressHud } from '../progress-hud';
 
 export interface WorldHudOptions {
@@ -40,6 +41,40 @@ export interface WorldHud extends Screen {
   readonly progress: ProgressHud;
   /** The connection ended for good: show why and what the player can do. */
   showEnded(errorKey: string, actions: EndedActions): void;
+  /** M4.5: places the orientation HUD (compass, minimap, banner; below the overlays). */
+  mountNav(element: HTMLElement): void;
+  /** M4.5: run pill from `run_state`; null hides it (before the first message). */
+  setRunState(state: { run: boolean; locked: boolean } | null): void;
+  /** M4.5: ping indicator (median in ms, null = no sample yet). */
+  setPing(ms: number | null, band: PingBand | null): void;
+  /** M4.5: `settings.interface.showPing`. */
+  setPingVisible(visible: boolean): void;
+  /** M4.5: the controls hint with the current keys (`ui.hud.hint`; M4.6 `ui.steer.hint`). */
+  setHint(text: string): void;
+  /**
+   * M4.6: places the first-steps guide panel. Its slot sits in the left column (`.hud__left`)
+   * above the M4.7 chat slot: the column runs from below the info panel down to the run pill and
+   * the hint, the chat keeps its height at the bottom and the guide card gets the rest (it
+   * scrolls inside when the window is short), so the two never overlap. The compass (top centre),
+   * the minimap and the character panel (right) stay clear.
+   */
+  mountTutorial(element: HTMLElement): void;
+  /** M4.6 dev-only: badge of the simulated latency (`?lag=<ms>`); null hides it. */
+  setLagBadge(ms: number | null): void;
+  /**
+   * M4.7: places the chat panel (bottom of the left column `.hud__left`, above the run pill and
+   * the hint, below the guide slot).
+   */
+  mountChat(element: HTMLElement): void;
+}
+
+/** M4.5: run pill state: `locked` wins while the intent is on (ADR 0016). */
+export function runPillState(state: {
+  run: boolean;
+  locked: boolean;
+}): 'walking' | 'running' | 'locked' {
+  if (!state.run) return 'walking';
+  return state.locked ? 'locked' : 'running';
 }
 
 /** How long a movement rejection stays on screen (ms). */
@@ -78,12 +113,31 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     playersOnline,
     playersNearby,
   );
-  const hint = el(
-    'p',
-    { className: 'hud__hint' },
-    document.createTextNode(t('ui.world.controls_hint')),
-    el('span', { className: 'hud__hint-extra', text: t('ui.stats.open_hint') }),
-  );
+  // M4.5: the text comes from `setHint` (`ui.hud.hint` with the player's current keys).
+  const hint = el('p', { className: 'hud__hint' });
+
+  // M4.5: run pill and ping (bottom left, above the hint).
+  const runPill = el('span', {
+    className: 'hud__run',
+    attrs: { 'aria-live': 'off' },
+  });
+  runPill.hidden = true;
+  const ping = el('span', {
+    className: 'hud__ping',
+    text: t('ui.hud.ping_unknown'),
+    attrs: { title: t('ui.hud.ping_label'), 'aria-label': t('ui.hud.ping_label') },
+  });
+  // M4.6 dev-only badge of the simulated latency (`?lag=<ms>`).
+  const lagBadge = el('span', { className: 'hud__lag' });
+  lagBadge.hidden = true;
+  const meta = el('div', { className: 'hud__meta' }, runPill, ping, lagBadge);
+  const navSlot = el('div', { className: 'hud__nav' });
+  const tutorialSlot = el('div', { className: 'hud__tutorial' });
+  // M4.7: chat panel slot (ui/chat/chat-panel.ts).
+  const chatSlot = el('div', { className: 'hud__chat' });
+  // Merge M4.6 + M4.7: one left column, guide above the chat, so the panels share the space
+  // instead of overlapping on short windows (hud.css `.hud__left`).
+  const leftColumn = el('div', { className: 'hud__left' }, tutorialSlot, chatSlot);
 
   // Movement notices are informational (polite), unlike connection problems (alert).
   const toast = el('div', {
@@ -147,7 +201,10 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     toast,
     ...combat.elements,
     ...progress.elements,
+    meta,
     hint,
+    navSlot,
+    leftColumn,
   );
   zoneName.hidden = true;
   playersOnline.hidden = true;
@@ -184,6 +241,39 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     destroy() {
       clearToastTimer();
+    },
+    mountNav(navElement) {
+      navSlot.replaceChildren(navElement);
+    },
+    mountChat(chatElement) {
+      chatSlot.replaceChildren(chatElement);
+    },
+    setRunState(state) {
+      runPill.hidden = state === null;
+      if (!state) return;
+      const pill = runPillState(state);
+      runPill.dataset.state = pill;
+      runPill.textContent = t(`ui.run.${pill}`);
+    },
+    setPing(ms, band) {
+      ping.textContent = ms === null ? t('ui.hud.ping_unknown') : t('ui.hud.ping', { ms });
+      ping.classList.toggle('ping--good', band === 'good');
+      ping.classList.toggle('ping--ok', band === 'ok');
+      ping.classList.toggle('ping--bad', band === 'bad');
+      ping.setAttribute('aria-label', `${t('ui.hud.ping_label')}: ${ping.textContent}`);
+    },
+    setPingVisible(visible) {
+      ping.hidden = !visible;
+    },
+    setHint(text) {
+      hint.textContent = text;
+    },
+    mountTutorial(tutorialElement) {
+      tutorialSlot.replaceChildren(tutorialElement);
+    },
+    setLagBadge(ms) {
+      lagBadge.hidden = ms === null;
+      lagBadge.textContent = ms === null ? '' : t('ui.steer.lag_active', { ms });
     },
     showEnded(errorKey, actions) {
       showNotice(errorKey);

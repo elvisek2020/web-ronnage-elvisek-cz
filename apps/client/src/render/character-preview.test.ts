@@ -1,5 +1,18 @@
+import type { EnvironmentVisuals } from '@ronnage/content-schema';
+import {
+  ACESFilmicToneMapping,
+  DirectionalLight,
+  HemisphereLight,
+  NoToneMapping,
+  Scene,
+  SRGBColorSpace,
+  type WebGLRenderer,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  PREVIEW_LIGHTS_UNTONED,
+  previewLights,
+  setupPreviewLighting,
   PREVIEW_AUTO_ROTATE_RAD_S,
   PREVIEW_AUTO_ROTATE_RESUME_S,
   PREVIEW_DEFAULT_PIXEL_RATIO_CAP,
@@ -116,5 +129,46 @@ describe('haloAlpha', () => {
     expect(haloAlpha(1)).toBe(0);
     expect(haloAlpha(1.4)).toBe(0);
     expect(haloAlpha(Number.NaN)).toBe(0);
+  });
+});
+
+describe('preview lighting (M4.3.1 §6.6)', () => {
+  const environment = {
+    lighting: {
+      tone_mapping: 'aces',
+      exposure: 1.05,
+      sun: { color: '#fff0d6', intensity: 3.2, elevation_deg: 46, azimuth_deg: 225 },
+      hemisphere: { sky: '#cfe3ff', ground: '#5f5a3e', intensity: 1.1 },
+      ambient: { color: '#ffffff', intensity: 0.15 },
+      shadow: { bias: -0.0004, normal_bias: 0.03, radius: 2, extent_m: 45 },
+    },
+  } as unknown as EnvironmentVisuals;
+
+  it('derives a warm key, sky fill and cool rim from the world lighting', () => {
+    expect(previewLights(null)).toBe(PREVIEW_LIGHTS_UNTONED);
+    const lights = previewLights(environment);
+    expect(lights.key.color).toBe('#fff0d6');
+    expect(lights.key.intensity).toBeGreaterThan(2);
+    expect(lights.hemisphere.sky).toBe('#cfe3ff');
+    expect(lights.rim.intensity).toBeLessThan(lights.key.intensity);
+    expect(lights.rim.color).not.toBe(lights.key.color);
+  });
+
+  it('applies the world colour pipeline and adds the three lights', () => {
+    const renderer = {} as WebGLRenderer;
+    const scene = new Scene();
+    const { hemisphere, key, rim } = setupPreviewLighting(renderer, scene, environment);
+    expect(renderer.outputColorSpace).toBe(SRGBColorSpace);
+    expect(renderer.toneMapping).toBe(ACESFilmicToneMapping);
+    expect(renderer.toneMappingExposure).toBe(1.05);
+    expect(scene.children).toEqual([hemisphere, key, rim]);
+    expect(hemisphere).toBeInstanceOf(HemisphereLight);
+    expect(key).toBeInstanceOf(DirectionalLight);
+    expect(key.color.getHexString()).toBe('fff0d6');
+
+    const untoned = {} as WebGLRenderer;
+    setupPreviewLighting(untoned, new Scene(), null);
+    expect(untoned.toneMapping).toBe(NoToneMapping);
+    expect(untoned.toneMappingExposure).toBe(1);
   });
 });

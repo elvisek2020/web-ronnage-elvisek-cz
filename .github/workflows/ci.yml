@@ -73,6 +73,10 @@ jobs:
       - name: Headless simulation (combat scenario, M3)
         run: pnpm --filter @ronnage/sim-runner run start -- --scenario combat
 
+      # M4.6: keyboard steering (walls, expiry) and the predicted-vs-acked desync (p95 < 0.5 m).
+      - name: Headless simulation (steer scenario, M4.6)
+        run: pnpm --filter @ronnage/sim-runner run start -- --scenario steer
+
   db-tests:
     name: Server tests with PostgreSQL
     runs-on: ubuntu-latest
@@ -113,3 +117,82 @@ jobs:
 
       - name: Server tests (with DATABASE_URL)
         run: pnpm --filter @ronnage/server test
+
+  backup-restore:
+    name: Database backup and restore test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # P1 (ADR 0020): ops/backup/backup.sh writes one pg_dump -Fc of a migrated and seeded database
+    # and restore-test.sh restores it into a temporary database and compares the row counts;
+    # restore-drill.sh then replaces the live database (with a simulated newer schema) through
+    # restore.sh, the documented restore procedure. All run in postgres:19-alpine (same client
+    # major as the server) exactly like the compose service: uid 70, read-only root, no
+    # capabilities.
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_USER: ronnage
+          POSTGRES_PASSWORD: ronnage
+          POSTGRES_DB: ronnage
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ronnage -d ronnage"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://ronnage:ronnage@localhost:5432/ronnage
+      PG_ENV: -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGUSER=ronnage -e PGPASSWORD=ronnage -e PGDATABASE=ronnage
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Shell syntax
+        run: for f in ops/backup/*.sh; do sh -n "$f"; done
+
+      - name: Migrate
+        run: pnpm db:migrate
+
+      - name: Seed test rows
+        run: >-
+          docker run --rm --network host $PG_ENV
+          -v "$PWD/ops/backup:/ops/backup:ro"
+          postgres:19-alpine psql -X -v ON_ERROR_STOP=1 -f /ops/backup/test-seed.sql
+
+      - name: Backup directory (owned by uid 70 like the compose volume)
+        run: mkdir "$RUNNER_TEMP/backups" && sudo chown 70:70 "$RUNNER_TEMP/backups"
+
+      - name: One backup (BACKUP_ONCE=1)
+        run: >-
+          docker run --rm --network host --user 70:70 --read-only --cap-drop ALL
+          --security-opt no-new-privileges:true --tmpfs /tmp $PG_ENV -e BACKUP_ONCE=1
+          -v "$PWD/ops/backup:/ops/backup:ro" -v "$RUNNER_TEMP/backups:/var/lib/postgresql"
+          postgres:19-alpine sh /ops/backup/backup.sh
+
+      - name: Restore test (exact counts)
+        run: >-
+          docker run --rm --network host --user 70:70 --read-only --cap-drop ALL
+          --security-opt no-new-privileges:true --tmpfs /tmp $PG_ENV -e RESTORE_TEST_COMPARE=exact
+          -v "$PWD/ops/backup:/ops/backup:ro" -v "$RUNNER_TEMP/backups:/var/lib/postgresql"
+          postgres:19-alpine sh /ops/backup/restore-test.sh
+
+      - name: Restore over a newer live schema (restore.sh drill)
+        run: >-
+          docker run --rm --network host --user 70:70 --read-only --cap-drop ALL
+          --security-opt no-new-privileges:true --tmpfs /tmp $PG_ENV -e RESTORE_DRILL=1
+          -v "$PWD/ops/backup:/ops/backup:ro" -v "$RUNNER_TEMP/backups:/var/lib/postgresql"
+          postgres:19-alpine sh /ops/backup/restore-drill.sh

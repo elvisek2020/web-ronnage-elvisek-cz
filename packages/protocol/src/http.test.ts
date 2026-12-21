@@ -1,19 +1,29 @@
 import { describe, expect, it } from 'vitest';
 import {
+  API_ROUTES,
   AUTH_LIMITS,
   CredentialsRequestSchema,
   EMAIL_VERIFICATION_TOKEN_LENGTH,
   ERROR_CODES,
   HTTP_ERRORS,
   MeResponseSchema,
+  MetaResponseSchema,
+  PASSWORD_RESET_TOKEN_LENGTH,
+  PasswordResetConfirmRequestSchema,
+  PasswordResetRequestSchema,
+  RESET_PASSWORD_PATH,
   VERIFY_EMAIL_PATH,
   VerifyEmailRequestSchema,
   VerifyEmailResponseSchema,
   checkCredentials,
+  checkPassword,
   emailVerificationLink,
   httpErrorBody,
+  isEmailFormat,
   isEmailVerificationTokenFormat,
+  isPasswordResetTokenFormat,
   normalizeEmail,
+  passwordResetLink,
 } from './index';
 
 describe('normalizeEmail', () => {
@@ -144,5 +154,120 @@ describe('e-mail verification contract (M4.1)', () => {
       code: 4007,
       i18nKey: 'error.email_not_verified',
     });
+  });
+});
+
+describe('password reset contract (P1)', () => {
+  const token = 'Q'.repeat(20) + '_-' + 'a7'.repeat(10) + 'x';
+
+  it('uses its own routes and SPA path', () => {
+    expect(API_ROUTES.passwordResetRequest).toBe('/api/auth/password-reset/request');
+    expect(API_ROUTES.passwordResetConfirm).toBe('/api/auth/password-reset/confirm');
+    expect(RESET_PASSWORD_PATH).toBe('/reset-password');
+  });
+
+  it('accepts exactly 43 base64url characters as a token', () => {
+    expect(token).toHaveLength(PASSWORD_RESET_TOKEN_LENGTH);
+    expect(isPasswordResetTokenFormat(token)).toBe(true);
+    for (const bad of [
+      '',
+      token.slice(1),
+      token + 'b',
+      token.slice(1) + '=',
+      token.slice(1) + '/',
+    ]) {
+      expect(isPasswordResetTokenFormat(bad)).toBe(false);
+    }
+  });
+
+  it('puts the token into the fragment of the link', () => {
+    const link = passwordResetLink('https://hra.example.test', token);
+    expect(link).toBe(`https://hra.example.test${RESET_PASSWORD_PATH}#token=${token}`);
+    // No query string: the token only ever travels in the fragment.
+    expect(link.split('#')[0]).not.toContain('?');
+    expect(link.split('#')[1]).toBe(`token=${token}`);
+  });
+
+  it('checkPassword applies the registration policy in code points', () => {
+    expect(checkPassword('x'.repeat(AUTH_LIMITS.passwordMinLength))).toEqual({ ok: true });
+    expect(checkPassword('x'.repeat(AUTH_LIMITS.passwordMinLength - 1))).toEqual({
+      ok: false,
+      error: 'password_too_short',
+      params: { min: AUTH_LIMITS.passwordMinLength },
+    });
+    expect(checkPassword('x'.repeat(AUTH_LIMITS.passwordMaxLength + 1))).toEqual({
+      ok: false,
+      error: 'password_too_long',
+      params: { max: AUTH_LIMITS.passwordMaxLength },
+    });
+    // 128 astral code points are 256 UTF-16 units and still allowed.
+    expect(checkPassword('\u{1F600}'.repeat(AUTH_LIMITS.passwordMaxLength))).toEqual({ ok: true });
+    // Never trimmed: spaces count.
+    expect(checkPassword(' '.repeat(AUTH_LIMITS.passwordMinLength)).ok).toBe(true);
+  });
+
+  it('isEmailFormat matches the registration rule', () => {
+    expect(isEmailFormat('hrac@example.test')).toBe(true);
+    expect(isEmailFormat('no-at-sign.example.test')).toBe(false);
+    expect(isEmailFormat('')).toBe(false);
+    const long = `${'a'.repeat(AUTH_LIMITS.emailMaxLength)}@example.test`;
+    expect(isEmailFormat(long)).toBe(false);
+    expect(checkCredentials({ email: long, password: 'x'.repeat(10) }, 'register')).toEqual({
+      ok: false,
+      error: 'email_invalid',
+    });
+  });
+
+  it('validates both request bodies strictly with the raw field cap', () => {
+    expect(PasswordResetRequestSchema.safeParse({ email: 'a@example.test' }).success).toBe(true);
+    // Malformed addresses pass the schema (the server answers 204 without a hint).
+    expect(PasswordResetRequestSchema.safeParse({ email: 'nope' }).success).toBe(true);
+    expect(PasswordResetRequestSchema.safeParse({ email: 'a@example.test', x: 1 }).success).toBe(
+      false,
+    );
+    expect(PasswordResetRequestSchema.safeParse({ email: 1 }).success).toBe(false);
+    expect(
+      PasswordResetRequestSchema.safeParse({ email: 'a'.repeat(AUTH_LIMITS.rawFieldMaxLength + 1) })
+        .success,
+    ).toBe(false);
+    const password = 'x'.repeat(12);
+    expect(PasswordResetConfirmRequestSchema.safeParse({ token, password }).success).toBe(true);
+    expect(PasswordResetConfirmRequestSchema.safeParse({ token }).success).toBe(false);
+    expect(
+      PasswordResetConfirmRequestSchema.safeParse({ token, password, email: 'a@example.test' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('maps the reset errors to 400 and 410', () => {
+    expect(HTTP_ERRORS.reset_token_invalid.status).toBe(400);
+    expect(HTTP_ERRORS.reset_token_expired.status).toBe(410);
+    expect(httpErrorBody('reset_token_expired')).toEqual({
+      error: { code: 'reset_token_expired', i18nKey: 'error.reset_token_expired' },
+    });
+  });
+
+  it('defaults meta.passwordReset to disabled for older servers', () => {
+    const meta = {
+      serverVersion: '20260101.0000',
+      protocolVersion: 4,
+      classes: [],
+      character: { maxPerAccount: 1, nameMinLength: 3, nameMaxLength: 16, reservedNames: [] },
+      emailVerification: { required: true, resendCooldownS: 60, linkTtlS: 86400 },
+    };
+    expect(MetaResponseSchema.parse(meta).passwordReset).toEqual({
+      enabled: false,
+      linkTtlS: 3600,
+      resendCooldownS: 60,
+    });
+    const withReset = {
+      ...meta,
+      passwordReset: { enabled: true, linkTtlS: 1800, resendCooldownS: 30 },
+    };
+    expect(MetaResponseSchema.parse(withReset).passwordReset.linkTtlS).toBe(1800);
+    expect(
+      MetaResponseSchema.safeParse({ ...meta, passwordReset: { enabled: true, linkTtlS: 0 } })
+        .success,
+    ).toBe(false);
   });
 });

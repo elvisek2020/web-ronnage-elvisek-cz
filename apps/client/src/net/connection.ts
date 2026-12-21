@@ -19,8 +19,10 @@ import {
   type MoveRejectedMessage,
   type PathMessage,
   type ProgressMessage,
+  type RunStateMessage,
   type SelfMessage,
   type StatsMessage,
+  type SteerAckMessage,
   type VitalsMessage,
   type WelcomeMessage,
   type XpGainMessage,
@@ -33,7 +35,9 @@ import {
   toDied,
 } from './combat-messages';
 import { SERVER_UNAVAILABLE_KEY, errorCodeOf, errorKeyForCode } from './errors';
+import { withSimulatedLag } from './lag';
 import { toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
+import { toSteerAck } from './steer-messages';
 
 export type ConnectionStatus =
   | { kind: 'connecting' }
@@ -54,7 +58,11 @@ export type ConnectionEndReason =
   /** Protocol version mismatch: reload the page. */
   | 'outdated'
   /** M4.1: the account has not confirmed its e-mail (4007): show the "Potvrď e-mail" screen. */
-  | 'email_not_verified';
+  | 'email_not_verified'
+  /** M4.7: the account is banned (4008, join or live): back to the login with `error.banned`. */
+  | 'banned'
+  /** M4.7: a GM kicked the character (4009): back to the character list with `error.kicked`. */
+  | 'kicked';
 
 export interface ConnectionEnd {
   reason: ConnectionEndReason;
@@ -72,6 +80,8 @@ export interface RoomLike {
   onReconnect(callback: () => void): unknown;
   leave(consented?: boolean): Promise<number>;
   send(type: string, payload?: unknown): void;
+  /** M4.5: Colyseus protocol-level ping (round trip in ms); absent in test fakes. */
+  ping?(callback: (ms: number) => void): void;
 }
 
 export interface ClientLike {
@@ -121,6 +131,15 @@ export interface ConnectionOptions {
   onXpGain?: (message: XpGainMessage) => void;
   /** The own character reached a new level (M4). */
   onLevelUp?: (message: LevelUpMessage) => void;
+  /** M4.5: run intent and combat lockout of the own character (ADR 0016). */
+  onRunState?: (message: RunStateMessage) => void;
+  /** M4.6: authoritative result of a steering intent (ADR 0022, reconciliation). */
+  onSteerAck?: (message: SteerAckMessage) => void;
+  /**
+   * M4.6 dev-only latency simulation (`?lag=<ms>`, `net/lag.ts`): simulated round trip in ms; every
+   * outgoing `send` and every incoming room message is delayed by half of it. 0/absent = off.
+   */
+  simulatedLagMs?: number;
   createClient?: (endpoint: string) => ClientLike;
   /** Returns [0, 1); jitters reconnect delays so clients do not reconnect in lockstep. */
   random?: () => number;
@@ -149,11 +168,13 @@ export function colyseusEndpoint(origin: string): string {
 /** Shape check of a `path` message (the server is trusted, but a bad message must not crash). */
 export function isPathMessage(value: unknown): value is PathMessage {
   if (typeof value !== 'object' || value === null) return false;
-  const { seq, tick, speed, points, partial } = value as Record<string, unknown>;
+  const { seq, tick, speed, points, partial, retimed } = value as Record<string, unknown>;
   return (
     Number.isInteger(seq) &&
     // M4.2 (ADR 0012): optional flag of a path cut short of a long detour.
     (partial === undefined || typeof partial === 'boolean') &&
+    // M4.5 (ADR 0016): optional flag of a path re-timed after a walk/run switch.
+    (retimed === undefined || typeof retimed === 'boolean') &&
     typeof tick === 'number' &&
     typeof speed === 'number' &&
     Number.isFinite(speed) &&
@@ -164,6 +185,13 @@ export function isPathMessage(value: unknown): value is PathMessage {
     points.length <= PROTOCOL_LIMITS.maxPathPoints * 2 &&
     points.every((v) => typeof v === 'number' && Number.isFinite(v))
   );
+}
+
+/** M4.5: shape check of a `run_state` message (extra fields are dropped). */
+export function toRunState(value: unknown): RunStateMessage | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { run, locked } = value as Record<string, unknown>;
+  return typeof run === 'boolean' && typeof locked === 'boolean' ? { run, locked } : null;
 }
 
 /** Shape check of a `move_rejected` message; unknown reasons fall back to `invalid`. */
@@ -187,6 +215,18 @@ const END_BY_JOIN_CODE = new Map<number, ConnectionEndReason>([
   [ERROR_CODES.kicked_duplicate_login.code, 'kicked_duplicate'],
   // M4.1: the account must confirm its e-mail before joining; retrying cannot help.
   [ERROR_CODES.email_not_verified.code, 'email_not_verified'],
+  // M4.7: a banned account cannot join until the ban ends.
+  [ERROR_CODES.banned.code, 'banned'],
+]);
+
+/**
+ * M4.7: `error` messages sent right before the server closes the connection for good (live ban
+ * from the moderation poll, GM kick). Like a duplicate-login kick, the client ends at once and
+ * never auto-rejoins.
+ */
+const END_BY_ERROR_CODE = new Map<number, ConnectionEndReason>([
+  [ERROR_CODES.banned.code, 'banned'],
+  [ERROR_CODES.kicked.code, 'kicked'],
 ]);
 
 /**
@@ -204,6 +244,8 @@ export class ZoneConnection {
   private readonly client: ClientLike;
   private readonly random: () => number;
   private room: RoomLike | null = null;
+  /** M4.6: what messages go through: the room itself, or its lag-simulating wrapper. */
+  private transport: (RoomLike & { dispose?: () => void }) | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private attempt = 0;
   private stopped = true;
@@ -236,13 +278,28 @@ export class ZoneConnection {
    * room (connecting, reconnecting, stopped).
    */
   send<K extends ClientMessageType>(type: K, payload: ClientMessage<K>): boolean {
-    const room = this.room;
-    if (!room) return false;
+    const room = this.transport;
+    if (!room || !this.room) return false;
     const schema = CLIENT_MESSAGE_SCHEMAS[type];
     if (!schema) return false;
     const parsed = schema.safeParse(payload);
     if (!parsed.success) return false;
     room.send(type, parsed.data);
+    return true;
+  }
+
+  /**
+   * M4.5: measures the round trip to the server (Colyseus protocol ping, not a room message).
+   * Returns false when there is no room or the SDK room cannot ping; the callback may never run
+   * when the socket drops meanwhile.
+   */
+  ping(callback: (ms: number) => void): boolean {
+    const room = this.room;
+    const transport = this.transport;
+    if (!room || !transport?.ping) return false;
+    transport.ping((ms) => {
+      if (this.room === room && Number.isFinite(ms) && ms >= 0) callback(ms);
+    });
     return true;
   }
 
@@ -296,8 +353,10 @@ export class ZoneConnection {
       return;
     }
     this.attempt = 0;
-    this.watch(room);
-    this.setRoom(room);
+    const lag = this.options.simulatedLagMs ?? 0;
+    const transport = lag > 0 ? withSimulatedLag(room, lag) : room;
+    this.watch(room, transport);
+    this.setRoom(room, transport);
     this.options.onStatus({ kind: 'connected', serverVersion: this.serverVersion });
   }
 
@@ -320,61 +379,71 @@ export class ZoneConnection {
     else this.fail(errorKeyForCode(code));
   }
 
-  private watch(room: RoomLike): void {
+  /** `room` identifies the connection; messages are read through `io` (M4.6: maybe lagged). */
+  private watch(room: RoomLike, io: RoomLike): void {
     let serverError: ErrorMessage | null = null;
     const current = () => this.room === room;
 
-    room.onMessage('welcome', (message: WelcomeMessage) => {
+    io.onMessage('welcome', (message: WelcomeMessage) => {
       if (!current()) return;
       this.serverVersion = message.serverVersion;
       this.options.onWelcome?.(message);
       this.options.onStatus({ kind: 'connected', serverVersion: message.serverVersion });
     });
-    room.onMessage('self', (message: SelfMessage) => {
+    io.onMessage('self', (message: SelfMessage) => {
       if (current()) this.options.onSelf?.(message.entityId);
     });
-    room.onMessage('path', (message: unknown) => {
+    io.onMessage('path', (message: unknown) => {
       if (current() && isPathMessage(message)) this.options.onPath?.(message);
     });
-    room.onMessage('move_rejected', (message: unknown) => {
+    io.onMessage('move_rejected', (message: unknown) => {
       const rejected = current() ? toMoveRejected(message) : null;
       if (rejected) this.options.onMoveRejected?.(rejected);
     });
-    room.onMessage('combat_events', (message: unknown) => {
+    io.onMessage('combat_events', (message: unknown) => {
       const events = current() ? toCombatEvents(message) : null;
       if (events && events.events.length > 0) this.options.onCombatEvents?.(events);
     });
-    room.onMessage('vitals', (message: unknown) => {
+    io.onMessage('vitals', (message: unknown) => {
       if (current() && isVitalsMessage(message)) this.options.onVitals?.(message);
     });
-    room.onMessage('auto_attack', (message: unknown) => {
+    io.onMessage('auto_attack', (message: unknown) => {
       const parsed = current() ? toAutoAttack(message) : null;
       if (parsed) this.options.onAutoAttack?.(parsed);
     });
-    room.onMessage('combat_rejected', (message: unknown) => {
+    io.onMessage('combat_rejected', (message: unknown) => {
       const parsed = current() ? toCombatRejected(message) : null;
       if (parsed) this.options.onCombatRejected?.(parsed);
     });
-    room.onMessage('died', (message: unknown) => {
+    io.onMessage('died', (message: unknown) => {
       const parsed = current() ? toDied(message) : null;
       if (parsed) this.options.onDied?.(parsed);
     });
-    room.onMessage('progress', (message: unknown) => {
+    io.onMessage('progress', (message: unknown) => {
       const parsed = current() ? toProgress(message) : null;
       if (parsed) this.options.onProgress?.(parsed);
     });
-    room.onMessage('stats', (message: unknown) => {
+    io.onMessage('stats', (message: unknown) => {
       const parsed = current() ? toStats(message) : null;
       if (parsed) this.options.onStats?.(parsed);
     });
-    room.onMessage('xp_gain', (message: unknown) => {
+    io.onMessage('xp_gain', (message: unknown) => {
       const parsed = current() ? toXpGain(message) : null;
       if (parsed) this.options.onXpGain?.(parsed);
     });
-    room.onMessage('level_up', (message: unknown) => {
+    io.onMessage('level_up', (message: unknown) => {
       const parsed = current() ? toLevelUp(message) : null;
       if (parsed) this.options.onLevelUp?.(parsed);
     });
+    io.onMessage('run_state', (message: unknown) => {
+      const parsed = current() ? toRunState(message) : null;
+      if (parsed) this.options.onRunState?.(parsed);
+    });
+    io.onMessage('steer_ack', (message: unknown) => {
+      const parsed = current() ? toSteerAck(message) : null;
+      if (parsed) this.options.onSteerAck?.(parsed);
+    });
+    // Not lagged (M4.6): the reason of a close must be known before the (undelayed) leave.
     room.onMessage('error', (message: ErrorMessage) => {
       // Rate-limit and invalid-message errors are answers to single messages, not the reason the
       // connection ends: keep only errors that come right before the server closes the socket.
@@ -384,6 +453,12 @@ export class ZoneConnection {
         // auto-reconnect into the seat that now belongs to the other connection.
         this.setRoom(null);
         this.end('kicked_duplicate', message.i18nKey);
+        void room.leave(true).catch(() => {});
+      }
+      const moderated = END_BY_ERROR_CODE.get(message.code);
+      if (current() && moderated) {
+        this.setRoom(null);
+        this.end(moderated, errorKeyForCode(message.code));
         void room.leave(true).catch(() => {});
       }
     });
@@ -408,9 +483,12 @@ export class ZoneConnection {
     });
   }
 
-  private setRoom(room: RoomLike | null): void {
+  private setRoom(room: RoomLike | null, transport: RoomLike | null = room): void {
     if (this.room === room) return;
+    // M4.6: calls still queued by the lag simulation belong to the old room.
+    this.transport?.dispose?.();
     this.room = room;
+    this.transport = transport;
     this.options.onRoom?.(room);
   }
 

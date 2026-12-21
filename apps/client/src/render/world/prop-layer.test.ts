@@ -1,14 +1,18 @@
 import type { MeshLambertMaterial } from 'three';
 import { Box3, InstancedMesh, Matrix4, Mesh, Vector3, type Object3D } from 'three';
 import { describe, expect, it } from 'vitest';
-import { tinyScene } from '../scene-fixture';
+import { tinyScene, townScene } from '../scene-fixture';
 import {
+  ALL_TOWN_TEXTURES,
   ALL_WORLD_TEXTURES,
+  allTownModels,
   allWorldModels,
   boxModel,
   fakeRegistry,
+  fakeTownVisuals,
   fakeWorldVisuals,
 } from './fake-assets';
+import { MASONRY_COLORS, TRIM_BANDS } from './masonry';
 import { createPropLayer } from './prop-layer';
 import { GATE_POST_M } from './prop-placement';
 
@@ -156,7 +160,8 @@ describe('createPropLayer', () => {
     );
     expect(merged.map((mesh) => mesh.name).sort()).toEqual([
       'props:glb:house:base',
-      'props:glb:house:roof',
+      // M4.3.1: one roof mesh per house (roof fade).
+      'props:glb:house:roof:1',
       'props:glb:house:timber',
       'props:glb:house:wall',
     ]);
@@ -173,7 +178,7 @@ describe('createPropLayer', () => {
     const layer = createPropLayer(scene, () => 0, { registry, visuals: fakeWorldVisuals() });
     layer.setQuality(HIGH);
     await layer.settled();
-    const roof = layer.group.getObjectByName('props:glb:house:roof') as Mesh;
+    const roof = layer.group.getObjectByName('props:glb:house:roof:1') as Mesh;
     expect((roof.material as MeshLambertMaterial).map).toBeNull();
     const wall = layer.group.getObjectByName('props:glb:house:wall') as Mesh;
     expect((wall.material as MeshLambertMaterial).map).not.toBeNull();
@@ -217,5 +222,358 @@ describe('createPropLayer', () => {
     layer.dispose();
     await layer.settled();
     expect(named(layer.group, 'props:glb')).toEqual([]);
+  });
+});
+
+// --- M4.3.1 -------------------------------------------------------------------------------------
+
+const town = townScene();
+
+function townLayer(
+  models = allTownModels(),
+  textures: readonly string[] = ALL_TOWN_TEXTURES,
+  clock = { ms: 0 },
+) {
+  const registry = fakeRegistry(models, textures);
+  const layer = createPropLayer(
+    town,
+    () => 0,
+    { registry, visuals: fakeTownVisuals() },
+    {
+      now: () => clock.ms,
+    },
+  );
+  return { registry, layer, clock };
+}
+
+function meshesOf(root: Object3D, prefix: string): Mesh[] {
+  return named(root, prefix).filter((object): object is Mesh => object instanceof Mesh);
+}
+
+function instanceCount(root: Object3D, prefix: string): number {
+  return named(root, prefix)
+    .filter((object): object is InstancedMesh => object instanceof InstancedMesh)
+    .reduce((sum, mesh) => sum + mesh.count, 0);
+}
+
+/** World bounds of every triangle of a (non-indexed) merged geometry. */
+function triangleBoxes(mesh: Mesh): Box3[] {
+  const position = mesh.geometry.getAttribute('position');
+  const boxes: Box3[] = [];
+  for (let i = 0; i + 2 < position.count; i += 3) {
+    const box = new Box3();
+    for (let k = 0; k < 3; k++)
+      box.expandByPoint(new Vector3().fromBufferAttribute(position, i + k));
+    boxes.push(box);
+  }
+  return boxes;
+}
+
+describe('createPropLayer (M4.3.1 structures)', () => {
+  it('draws every town wall as textured masonry in two merged meshes', async () => {
+    const { layer } = townLayer();
+    layer.setQuality(HIGH);
+    await layer.settled();
+    const look = layer.group.getObjectByName('props:glb:wall')!;
+    const meshes = look.children.filter((child): child is Mesh => child instanceof Mesh);
+    expect(meshes.map((mesh) => mesh.name).sort()).toEqual([
+      'props:glb:wall:cap',
+      'props:glb:wall:wall',
+    ]);
+    expect(meshes.some((mesh) => mesh instanceof InstancedMesh)).toBe(false);
+    for (const mesh of meshes) {
+      expect((mesh.material as MeshLambertMaterial).map).not.toBeNull();
+      expect(mesh.castShadow).toBe(true);
+      expect(mesh.receiveShadow).toBe(true);
+    }
+    expect(proceduralVisible(layer.group, 'wall')).toEqual([false]);
+    // Three walls, each standing on the ground and reaching below it.
+    const bounds = new Box3().setFromObject(look);
+    expect(bounds.min.y).toBeLessThan(0);
+    expect(bounds.max.y).toBeGreaterThan(3.5);
+    layer.dispose();
+  });
+
+  it('cuts stone courses from the trim sheet while the wall texture is missing', async () => {
+    const textures = ALL_TOWN_TEXTURES.filter((id) => id !== 'asset.tex_stone_wall');
+    const { layer } = townLayer(allTownModels(), textures);
+    layer.setQuality(HIGH);
+    await layer.settled();
+    const body = layer.group.getObjectByName('props:glb:wall:wall') as Mesh;
+    const cap = layer.group.getObjectByName('props:glb:wall:cap') as Mesh;
+    const map = (body.material as MeshLambertMaterial).map;
+    expect(map).not.toBeNull();
+    expect(map).toBe((cap.material as MeshLambertMaterial).map);
+    const uv = body.geometry.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) {
+      expect(uv.getY(i)).toBeGreaterThanOrEqual(TRIM_BANDS.bricks[0] - 1e-6);
+      expect(uv.getY(i)).toBeLessThanOrEqual(TRIM_BANDS.bricks[1] + 1e-6);
+    }
+  });
+
+  it('falls back to the flat stone colour without stone textures, procedural without any', async () => {
+    const textures = ALL_TOWN_TEXTURES.filter(
+      (id) => id !== 'asset.tex_stone_wall' && id !== 'asset.tex_stone_trim',
+    );
+    const { layer } = townLayer(allTownModels(), textures);
+    layer.setQuality(HIGH);
+    await layer.settled();
+    // The walls list only stone textures: procedural. The gate still has its roof texture.
+    expect(layer.group.getObjectByName('props:glb:wall')).toBeUndefined();
+    const body = layer.group.getObjectByName('props:glb:gate:wall') as Mesh;
+    const material = body.material as MeshLambertMaterial;
+    expect(material.map).toBeNull();
+    expect(material.color.getHex()).toBe(MASONRY_COLORS.wall);
+
+    const none = townLayer(allTownModels(), ['asset.tex_plaster']).layer;
+    none.setQuality(HIGH);
+    await none.settled();
+    expect(none.group.getObjectByName('props:glb:wall')).toBeUndefined();
+    expect(none.group.getObjectByName('props:glb:gate')).toBeUndefined();
+    expect(proceduralVisible(none.group, 'wall')).toEqual([true]);
+  });
+
+  it('builds the gate with towers, roofs, a raised portcullis and banners, opening clear', async () => {
+    const { layer } = townLayer();
+    layer.setQuality(HIGH);
+    await layer.settled();
+    const gate = layer.group.getObjectByName('props:glb:gate')!;
+    const merged = gate.children.filter(
+      (child): child is Mesh => child instanceof Mesh && !(child instanceof InstancedMesh),
+    );
+    expect(merged.map((mesh) => mesh.name).sort()).toEqual([
+      'props:glb:gate:cap',
+      'props:glb:gate:roof',
+      'props:glb:gate:wall',
+    ]);
+    // Box models have 2 parts: 1 portcullis and 4 banners, one instanced mesh per part.
+    expect(instanceCount(gate, 'props:glb:gate_decor:asset.gate_portcullis')).toBe(2);
+    expect(instanceCount(gate, 'props:glb:gate_decor:asset.banner')).toBe(8);
+    // Opening of the gate at (42, 4), 8 m wide, walkable up to 2.5 m: nothing intrudes.
+    const opening = new Box3(new Vector3(38.01, 0.01, 3.2), new Vector3(45.99, 2.5, 4.8));
+    for (const mesh of merged) {
+      for (const box of triangleBoxes(mesh)) expect(box.intersectsBox(opening)).toBe(false);
+    }
+    const portcullis = named(gate, 'props:glb:gate_decor:asset.gate_portcullis').find(
+      (object): object is InstancedMesh => object instanceof InstancedMesh,
+    )!;
+    const bounds = instanceBounds(portcullis);
+    expect(bounds.getSize(new Vector3()).x).toBeCloseTo(8);
+    expect(bounds.min.y).toBeGreaterThan(2.5);
+    layer.dispose();
+  });
+
+  it('draws procedural portcullis bars while the model is missing', async () => {
+    const models = allTownModels();
+    delete models['asset.gate_portcullis'];
+    delete models['asset.banner'];
+    const { layer } = townLayer(models);
+    layer.setQuality(HIGH);
+    await layer.settled();
+    expect(layer.group.getObjectByName('props:glb:gate:iron')).toBeInstanceOf(Mesh);
+    expect(named(layer.group, 'props:glb:gate_decor')).toEqual([]);
+  });
+
+  it('fits the well model with a bucket and adds lanterns and produce', async () => {
+    const { layer } = townLayer();
+    layer.setQuality(HIGH);
+    await layer.settled();
+    expect(layer.group.getObjectByName('props:glb:well')).toBeDefined();
+    expect(proceduralVisible(layer.group, 'well')).toEqual([false]);
+    expect(instanceCount(layer.group, 'props:glb:well_decor:asset.bucket')).toBe(2);
+    // Two houses, one lantern each (2 parts per box model).
+    expect(instanceCount(layer.group, 'props:glb:house_decor:asset.lantern_wall')).toBe(4);
+    // Two stalls: one crate of produce and one barrel of apples each.
+    expect(instanceCount(layer.group, 'props:glb:stall_decor:asset.crate_produce')).toBe(4);
+    expect(instanceCount(layer.group, 'props:glb:stall_decor:asset.barrel_apples')).toBe(4);
+  });
+
+  it('builds a masonry well from the town textures while its model is missing', async () => {
+    const models = allTownModels();
+    delete models['asset.town_well'];
+    const { layer } = townLayer(models);
+    layer.setQuality(HIGH);
+    await layer.settled();
+    const well = layer.group.getObjectByName('props:glb:well')!;
+    const merged = well.children.filter(
+      (child): child is Mesh => child instanceof Mesh && !(child instanceof InstancedMesh),
+    );
+    expect(merged.map((mesh) => mesh.name).sort()).toEqual([
+      'props:glb:well:cap',
+      'props:glb:well:iron',
+      'props:glb:well:roof',
+      'props:glb:well:timber',
+      'props:glb:well:wall',
+    ]);
+    expect(proceduralVisible(layer.group, 'well')).toEqual([false]);
+    expect(instanceCount(well, 'props:glb:well_decor:asset.bucket')).toBe(2);
+    // The masonry stays inside the 2.5 m footprint, up to the prop height.
+    const bounds = new Box3();
+    for (const mesh of merged) bounds.union(new Box3().setFromObject(mesh));
+    expect(bounds.max.x - bounds.min.x).toBeLessThanOrEqual(2.5 + 1e-6);
+    expect(bounds.max.y).toBeCloseTo(2.4 - 0.05); // PROP_SINK_M
+  });
+
+  it('keeps the procedural well without the model and without textured walls', async () => {
+    const models = allTownModels();
+    delete models['asset.town_well'];
+    const registry = fakeRegistry(models, ALL_TOWN_TEXTURES);
+    const visuals = fakeTownVisuals();
+    const layer = createPropLayer(town, () => 0, {
+      registry,
+      visuals: { ...visuals, props: { ...visuals.props, wall: fakeWorldVisuals().props.wall } },
+    });
+    layer.setQuality(HIGH);
+    await layer.settled();
+    expect(layer.group.getObjectByName('props:glb:well')).toBeUndefined();
+    expect(proceduralVisible(layer.group, 'well')).toEqual([true]);
+  });
+});
+
+describe('createPropLayer roof fade (M4.3.1 §5.4)', () => {
+  const camera = new Vector3(30, 14, 46);
+  const behind = new Vector3(30, 0, 12); // north of house 4 (30, 20), hidden by its roof
+  const front = new Vector3(30, 0, 28);
+
+  function roofs(layer: ReturnType<typeof townLayer>['layer']) {
+    return meshesOf(layer.group, 'props:glb:house:roof:').map(
+      (mesh) => mesh.material as MeshLambertMaterial,
+    );
+  }
+
+  async function run(roofFade: boolean) {
+    const setup = townLayer();
+    setup.layer.setQuality({ ...HIGH, roofFade });
+    await setup.layer.settled();
+    const frames = (focus: Vector3, count: number) => {
+      for (let i = 0; i < count; i++) {
+        setup.clock.ms += 50;
+        setup.layer.updateView(camera, focus);
+      }
+    };
+    return { ...setup, frames };
+  }
+
+  it('builds one roof mesh and material per house', async () => {
+    const { layer } = await run(true);
+    const meshes = meshesOf(layer.group, 'props:glb:house:roof:');
+    expect(meshes.map((mesh) => mesh.name).sort()).toEqual([
+      'props:glb:house:roof:4',
+      'props:glb:house:roof:5',
+    ]);
+    expect(new Set(meshes.map((mesh) => mesh.material)).size).toBe(2);
+    expect(meshes.every((mesh) => mesh.castShadow)).toBe(true);
+  });
+
+  it('fades the roof hiding the character over a quarter second and back', async () => {
+    const { layer, frames } = await run(true);
+    const [first, second] = roofs(layer) as [MeshLambertMaterial, MeshLambertMaterial];
+    frames(behind, 2);
+    expect(first.opacity).toBeGreaterThan(0.2);
+    expect(first.opacity).toBeLessThan(1);
+    frames(behind, 6);
+    expect(first.opacity).toBeCloseTo(0.2);
+    expect(first.transparent).toBe(true);
+    expect(first.depthWrite).toBe(false);
+    expect(second.opacity).toBe(1);
+    expect(second.transparent).toBe(false);
+    frames(front, 8);
+    expect(first.opacity).toBe(1);
+    expect(first.transparent).toBe(false);
+    expect(first.depthWrite).toBe(true);
+  });
+
+  it('keeps roofs opaque without roofFade', async () => {
+    const { layer, frames } = await run(false);
+    frames(behind, 10);
+    expect(roofs(layer).every((material) => material.opacity === 1 && !material.transparent)).toBe(
+      true,
+    );
+  });
+});
+
+describe('createPropLayer tree LOD (M4.3.1 §5.5)', () => {
+  const visibleCount = (root: Object3D, prefix: string) =>
+    named(root, prefix).filter((object) => object instanceof InstancedMesh && object.visible)
+      .length;
+
+  it('loads no far trees on presets without LOD', async () => {
+    const { registry, layer } = townLayer();
+    layer.setQuality({ ...HIGH, treeLodDistanceM: 0 });
+    await layer.settled();
+    layer.updateView(new Vector3(0, 10, 0), new Vector3(0, 0, 0));
+    expect(registry.requests.some((id) => id.endsWith('_far'))).toBe(false);
+    expect(named(layer.group, 'props:glb:tree_oak:far')).toEqual([]);
+  });
+
+  it('swaps chunks to their far twins by camera distance with hysteresis', async () => {
+    const { layer } = townLayer();
+    layer.setQuality({ ...HIGH, treeLodDistanceM: 40 });
+    await layer.settled();
+    // Pine chunk (2, 1): centre (80, 48). Oak chunks (0, 1) at (16, 48) and (2, 0) at (80, 16).
+    expect(named(layer.group, 'props:glb:tree_pine:far').length).toBeGreaterThan(0);
+    const focus = new Vector3(16, 0, 48);
+    layer.updateView(new Vector3(16, 10, 48), focus);
+    expect(visibleCount(layer.group, 'props:glb:tree_pine:far')).toBe(1);
+    expect(visibleCount(layer.group, 'props:glb:tree_pine:asset')).toBe(0);
+    // The near oak chunk stays near; both oak chunk far twins of chunk (2, 0) show.
+    expect(visibleCount(layer.group, 'props:glb:tree_oak:far')).toBeGreaterThan(0);
+    // Same draw calls: one of the two sets per batch.
+    const pineMeshes = named(layer.group, 'props:glb:tree_pine').filter(
+      (object) => object instanceof InstancedMesh,
+    );
+    expect(pineMeshes.filter((mesh) => mesh.visible)).toHaveLength(1);
+
+    // 42 m from the pine chunk: inside the hysteresis band, stays far.
+    layer.updateView(new Vector3(38, 10, 48), focus);
+    expect(visibleCount(layer.group, 'props:glb:tree_pine:far')).toBe(1);
+    // 38 m: back to near (2 parts of the box model).
+    layer.updateView(new Vector3(42, 10, 48), focus);
+    expect(visibleCount(layer.group, 'props:glb:tree_pine:far')).toBe(0);
+    expect(visibleCount(layer.group, 'props:glb:tree_pine:asset')).toBe(2);
+    // 43 m: still near (needs > 44 m).
+    layer.updateView(new Vector3(37, 10, 48), focus);
+    expect(visibleCount(layer.group, 'props:glb:tree_pine:far')).toBe(0);
+
+    // Switching LOD off shows every near tree again.
+    layer.setQuality({ ...HIGH, treeLodDistanceM: 0 });
+    layer.updateView(new Vector3(0, 10, 0), focus);
+    expect(visibleCount(layer.group, 'props:glb:tree_oak:far')).toBe(0);
+    expect(visibleCount(layer.group, 'props:glb:tree_pine:far')).toBe(0);
+  });
+
+  it('keeps the near batch where a far variant fails', async () => {
+    const models = allTownModels();
+    delete models['asset.tree_pine_1_far'];
+    const { layer } = townLayer(models);
+    layer.setQuality({ ...HIGH, treeLodDistanceM: 40 });
+    await layer.settled();
+    layer.updateView(new Vector3(0, 10, 0), new Vector3(0, 0, 0));
+    expect(named(layer.group, 'props:glb:tree_pine:far')).toEqual([]);
+    expect(visibleCount(layer.group, 'props:glb:tree_pine:asset')).toBe(2);
+    expect(visibleCount(layer.group, 'props:glb:tree_oak:far')).toBeGreaterThan(0);
+  });
+
+  it('gives the far twin the same placements as the near batch', async () => {
+    const { layer } = townLayer();
+    layer.setQuality({ ...HIGH, treeLodDistanceM: 40 });
+    await layer.settled();
+    const near = named(layer.group, 'props:glb:tree_pine:asset').find(
+      (object): object is InstancedMesh => object instanceof InstancedMesh,
+    )!;
+    const far = named(layer.group, 'props:glb:tree_pine:far').find(
+      (object): object is InstancedMesh => object instanceof InstancedMesh,
+    )!;
+    expect(far.count).toBe(near.count);
+    const a = new Vector3();
+    const b = new Vector3();
+    const m = new Matrix4();
+    near.getMatrixAt(0, m);
+    a.setFromMatrixPosition(m);
+    far.getMatrixAt(0, m);
+    b.setFromMatrixPosition(m);
+    // Same ground position (x/z); the box models differ only in their part offsets.
+    expect(b.x).toBeCloseTo(a.x);
+    expect(b.z).toBeCloseTo(a.z);
   });
 });

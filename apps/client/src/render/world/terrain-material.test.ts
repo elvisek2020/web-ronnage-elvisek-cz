@@ -9,12 +9,19 @@ import {
   terrainHeights,
   terrainShades,
 } from '../terrain';
+import { fakeEnvironment } from './fake-environment';
 import {
+  MAX_TERRAIN_SAMPLES,
   SHADE_ATTRIBUTE,
   SPLAT_ATTRIBUTES,
   SPLAT_LAYERS,
   addSplatAttributes,
+  createTerrainDetailMaterial,
   createTerrainMaterial,
+  planTerrainDetail,
+  terrainDetailFragmentCode,
+  terrainDetailSampleCount,
+  textureMeanLuminance,
   luminance,
   planTerrainShader,
   splatArrays,
@@ -128,5 +135,85 @@ describe('terrain shader plan', () => {
     expect(material.flatShading).toBe(true);
     material.dispose();
     new BufferGeometry().dispose();
+  });
+});
+
+describe('terrain detail (M4.3.1)', () => {
+  const detail = fakeEnvironment().terrain_detail;
+  const textures = Object.fromEntries(GROUND_TYPES.map((type) => [type, new Texture()]));
+
+  it('uses the per-layer tile size, else the world tile, and the measured texture means', () => {
+    const shader = planTerrainShader(textures, GROUND_COLORS);
+    const plan = planTerrainDetail(shader, detail, 6, () => 0.3);
+    expect(plan.layerTiles[index('cobble')]).toBe(3);
+    expect(plan.layerTiles[index('dirt')]).toBe(5);
+    expect(plan.layerTiles[index('grass')]).toBe(6);
+    expect(plan.means).toEqual(shader.textures.map(() => 0.3));
+    // Images that cannot be read (node) fall back to a typical albedo.
+    const fallback = planTerrainDetail(shader, detail, 6);
+    expect(fallback.means.every((mean) => mean > 0)).toBe(true);
+    expect(textureMeanLuminance(new Texture())).toBeNull();
+  });
+
+  it('takes at most 16 texture samples: tile + macro per textured layer, none for the mean', () => {
+    const plan = planTerrainDetail(
+      planTerrainShader(textures, GROUND_COLORS),
+      detail,
+      6,
+      () => 0.3,
+    );
+    const code = terrainDetailFragmentCode(plan);
+    const samples = code.match(/textureGrad\(uTerrainTex\d/g) ?? [];
+    expect(samples).toHaveLength(terrainDetailSampleCount(plan));
+    expect(samples.length).toBeLessThanOrEqual(MAX_TERRAIN_SAMPLES);
+    expect(code).not.toContain('textureLod');
+    // Every layer is skipped when its weight is 0 (no samples taken).
+    expect(code.match(/if \(vSplat[AB]\.[xyzw] > /g)).toHaveLength(SPLAT_LAYERS);
+    // Macro anti-repetition (rotated), noisy sharpened borders, palette mix from the YAML.
+    expect(code).toContain('terrainMacroUv = mat2(');
+    expect(code).toContain(`pow(max(height, 0.0001), ${detail.blend_sharpness}.0)`);
+    expect(code).toContain(`, ${detail.palette_mix});`);
+    expect(code).toContain('terrainAcc / max(terrainWsum');
+  });
+
+  it('draws flat layers without samples', () => {
+    const plan = planTerrainDetail(
+      planTerrainShader({ grass: textures.grass }, GROUND_COLORS),
+      detail,
+      6,
+    );
+    expect(terrainDetailSampleCount(plan)).toBe(2);
+    expect(terrainDetailFragmentCode(plan).match(/textureGrad\(/g)).toHaveLength(2);
+  });
+
+  it('builds a smooth-shaded material with crisp texture filtering', () => {
+    const grass = new Texture();
+    const plan = planTerrainDetail(
+      planTerrainShader({ grass }, GROUND_COLORS),
+      detail,
+      6,
+      () => 0.3,
+    );
+    const material = createTerrainDetailMaterial(plan, 6, 8);
+    expect(material.flatShading).toBe(false);
+    expect(material.name).toBe('terrain:detail');
+    expect(grass.anisotropy).toBe(8);
+    const faceted = createTerrainDetailMaterial(
+      planTerrainDetail(plan.shader, { ...detail, smooth_normals: false }, 6, () => 0.3),
+      6,
+    );
+    expect(faceted.flatShading).toBe(true);
+    const shader = {
+      uniforms: {} as Record<string, { value: unknown }>,
+      vertexShader: '#include <common>\nvoid main() {\n#include <begin_vertex>\n}',
+      fragmentShader: '#include <common>\nvoid main() {\n#include <map_fragment>\n}',
+    };
+    material.onBeforeCompile(shader as never, undefined as never);
+    expect(shader.vertexShader).toContain('vTerrainWorld = position.xz;');
+    expect(shader.fragmentShader).toContain('float terrainNoise(vec2 p)');
+    expect(shader.fragmentShader).toContain('uniform sampler2D uTerrainTex0;');
+    expect(material.customProgramCacheKey()).toContain('terrain-detail');
+    material.dispose();
+    faceted.dispose();
   });
 });

@@ -6,7 +6,13 @@
  * - `idle`: no commands; only the invariants run (the M0/M1 behaviour).
  * - `walkers`: N players spawn through `presence.spawn` in tick 1 and keep walking to random
  *   walkable targets with `movement.move_to`, which exercises movement + AOI on the real map.
- * - `combat` (M3.md §8, src/combat-scenario.ts): walkers of which every 2nd fights mobs.
+ *   M4.5: every walker with an even index sends `locomotion.set_run {run: true}` once in tick 2
+ *   and runs from then on.
+ * - `combat` (M3.md §8, src/combat-scenario.ts): walkers of which every 2nd fights mobs (M4.5:
+ *   the fighters run too, so combat locks them).
+ * - `steer` (M4.6, docs/milestones/M4.6.md §9.1, src/steer-scenario.ts): walkers steer with
+ *   `movement.steer` through a simulated network, and a client `SteerPredictor` per walker
+ *   measures the prediction desync.
  * Every scenario enqueues `spawn.populate` for its zone in tick 1 (mobs + AI run in all of them).
  */
 import type { ContentBundle } from '@ronnage/content-schema';
@@ -15,6 +21,7 @@ import {
   Dead,
   findPlayerEntity,
   isMoving,
+  LOCOMOTION_COMMANDS,
   MOVEMENT_COMMANDS,
   Position,
   PRESENCE_COMMANDS,
@@ -25,6 +32,7 @@ import {
   type PopulatePayload,
   type RespawnPayload,
   type Rng,
+  type SetRunPayload,
   type Simulation,
   type SpawnPayload,
   type TickReport,
@@ -32,12 +40,14 @@ import {
 import type { Invariant } from './index';
 import {
   createCombatInvariants,
+  createLocomotionInvariants,
   createMovementInvariants,
   createProgressionInvariants,
+  createSteerInvariants,
 } from './invariants';
 import { cellIndexAt, reachableFrom, ScenarioError, scenarioGrid, type ScenarioGrid } from './nav';
 
-export const SCENARIOS = ['idle', 'walkers', 'combat'] as const;
+export const SCENARIOS = ['idle', 'walkers', 'combat', 'steer'] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
 /** Mixed into the run seed for the scenario PRNG (M2.md §8.1). */
@@ -98,6 +108,35 @@ export interface CombatStats {
   highestLevel: number;
 }
 
+/** M4.6: statistics of the `steer` scenario (src/steer-scenario.ts). */
+export interface SteerStats {
+  /** New steering intents (new `seq`, angle or null) the sim answered; `noTarget` stays 0. */
+  intents: MoveStats;
+  /** Heartbeats (same `seq` again). */
+  heartbeats: number;
+  /** `movement.steer_ended` of walkers by reason. */
+  ended: Record<string, number>;
+  /** `steer_ack`s the server model sent (§8.2 rules). */
+  acks: number;
+  /** `vitals.respawn` commands of dead walkers. */
+  respawns: number;
+}
+
+/** M4.6: distribution of `SteerPredictor.reconcile().error` (metres) over every comparable ack. */
+export interface DesyncSummary {
+  count: number;
+  p50: number;
+  p95: number;
+  p99: number;
+  max: number;
+  /** Acks whose error was not exactly 0 (the ±1 step at intent changes, run lock changes). */
+  nonZero: number;
+  /** Reconciliations whose correction exceeded the snap distance. */
+  snaps: number;
+  /** One-way latency model: `baseMs` + uniform 0..`jitterMs` per message. */
+  latency: { baseMs: number; jitterMs: number };
+}
+
 export interface ScenarioSummary {
   scenario: ScenarioName;
   zoneId?: string;
@@ -110,7 +149,12 @@ export interface ScenarioSummary {
   spawned?: number;
   /** Failed spawns by reason (a scenario failure). */
   spawnFailures?: Record<string, number>;
+  /** M4.5: walkers whose `locomotion.set_run {run: true}` was accepted (they run). */
+  running?: number;
   moves?: MoveStats;
+  /** M4.6: steering statistics and the measured desync (scenario `steer` only). */
+  steer?: SteerStats;
+  desync?: DesyncSummary;
 }
 
 export interface Scenario {
@@ -173,7 +217,7 @@ export function pickScenarioZone(content: ContentBundle): string {
 }
 
 /** Every scenario fills the zone with its mobs in tick 1 (M3.md §8): `spawn.populate`, actor null. */
-function populateTracker(zoneId: string) {
+export function populateTracker(zoneId: string) {
   let outcome: string | undefined;
   return {
     enqueue(sim: Simulation): void {
@@ -193,12 +237,17 @@ function populateTracker(zoneId: string) {
   };
 }
 
-/** Invariants of every scenario: M2 movement/AOI, the M3 combat and the M4 progression ones. */
-function scenarioInvariants(content: ContentBundle): Invariant[] {
+/**
+ * Invariants of every scenario: M2 movement/AOI, the M3 combat, the M4 progression and the M4.5
+ * locomotion ones.
+ */
+export function scenarioInvariants(content: ContentBundle): Invariant[] {
   return [
     ...createMovementInvariants(content),
     ...createCombatInvariants(content),
     ...createProgressionInvariants(content),
+    ...createLocomotionInvariants(content),
+    ...createSteerInvariants(),
   ];
 }
 
@@ -236,6 +285,8 @@ export interface WalkersOptions {
 interface WalkerHooks {
   /** Walkers for which this returns true never get random walk targets (fighters). */
   noWalk?: (index: number) => boolean;
+  /** M4.5: walkers that send `locomotion.set_run {run: true}` in tick 2 (default: even index). */
+  run?: (index: number) => boolean;
   /** Start position override for walker `index` (undefined = default pick). */
   start?: (
     index: number,
@@ -300,6 +351,8 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
   const stats: MoveStats = { issued: 0, accepted: 0, rejected: {}, noTarget: 0 };
   const spawnFailures: Record<string, number> = {};
   let spawned = 0;
+  let running = 0;
+  const runs = hooks.run ?? ((index: number): boolean => index % 2 === 0);
 
   /** A random reachable walkable point within `radius` of (x, z), or null. */
   const pickTarget = (x: number, z: number): { x: number; z: number } | null => {
@@ -347,6 +400,16 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
         });
         return;
       }
+      if (tick === 2) {
+        // M4.5: runners switch running on once; the intent stays on for the whole run.
+        for (const [index, walker] of walkers.entries()) {
+          if (!runs(index)) continue;
+          const entity = findPlayerEntity(sim.world, walker.characterId);
+          if (entity === undefined) continue;
+          const payload: SetRunPayload = { run: true };
+          sim.enqueue({ type: LOCOMOTION_COMMANDS.setRun, actor: entity, payload });
+        }
+      }
       for (const [index, walker] of walkers.entries()) {
         if (hooks.noWalk?.(index)) continue;
         const entity = findPlayerEntity(sim.world, walker.characterId);
@@ -390,6 +453,10 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
           else spawnFailures[result.reason] = (spawnFailures[result.reason] ?? 0) + 1;
           continue;
         }
+        if (command.type === LOCOMOTION_COMMANDS.setRun) {
+          if (result.ok) running++;
+          continue;
+        }
         if (command.type !== MOVEMENT_COMMANDS.moveTo || command.actor === null) continue;
         const walker = pending.get(command.actor);
         if (!walker) continue;
@@ -412,6 +479,7 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
         walkers: count,
         spawned,
         spawnFailures: { ...spawnFailures },
+        running,
         moves: { ...stats, rejected: { ...stats.rejected } },
       };
       if (populate.outcome !== undefined) summary.populate = populate.outcome;

@@ -320,6 +320,7 @@ describe('importTiledMap: issues', () => {
       spawn_point: { x: 1, z: 1.5 },
       spawns: [{ center: { x: 3.5, z: 1 } }],
       npcs: [],
+      areas: [],
     };
     expect(checkZoneAgainstMap(zone, map)).toEqual([]);
 
@@ -494,6 +495,34 @@ describe('checkZoneAgainstMap', () => {
     ]);
     expect(problems[0]?.message).toContain('not walkable');
     expect(problems[1]?.message).toContain('not within 0.5 m of a player_spawn');
+  });
+
+  it('accepts named areas on walkable ground with the spawn point in the town (M4.5)', () => {
+    const areas = [
+      { id: 'town', kind: 'town', rect: { x: 0, z: 1, width: 2, depth: 2 } },
+      { id: 'meadow', kind: 'wild', rect: { x: 2.5, z: 0, width: 1.5, depth: 4 } },
+    ];
+    expect(checkZoneAgainstMap({ ...zone, areas }, map)).toEqual([]);
+  });
+
+  it('reports a named area without walkable cells and a town without the spawn point (M4.5)', () => {
+    const areas = [
+      // Inside the blocked water column (x 2-2.5 m), away from the bridge row.
+      { id: 'pond', kind: 'landmark', rect: { x: 2.05, z: 0.1, width: 0.4, depth: 1 } },
+      { id: 'town', kind: 'town', rect: { x: 2.5, z: 0, width: 1.5, depth: 1 } },
+      // Only the first town is the town marker: a second one is not checked against the spawn.
+      { id: 'hamlet', kind: 'town', rect: { x: 3, z: 3, width: 1, depth: 1 } },
+    ];
+    expect(checkZoneAgainstMap({ ...zone, areas }, map)).toEqual([
+      {
+        path: ['areas', 0, 'rect'],
+        message: 'zone area "pond" has no walkable cell in map.test_field',
+      },
+      {
+        path: ['areas', 1, 'rect'],
+        message: 'town area "town" must contain the spawn point (1, 1.5)',
+      },
+    ]);
   });
 
   it('reports a mob area that the spawn point cannot reach (no bridge)', () => {

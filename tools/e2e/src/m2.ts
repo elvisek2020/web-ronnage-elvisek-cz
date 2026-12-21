@@ -100,20 +100,22 @@ export async function join(baseUrl: string, label: string, actor: Actor): Promis
 }
 
 /**
- * Sends `move_to` and waits for the answer to exactly this request (`path` or `move_rejected`
- * with its seq).
+ * Sends `move_to` (M4.5: with `run` when given) and waits for the answer to exactly this request
+ * (`path` or `move_rejected` with its seq).
  */
 export async function requestMove(
   joined: Joined,
   target: Point,
+  run?: boolean,
 ): Promise<{ seq: number; path?: PathMessage; rejected?: MoveRejectedMessage }> {
   const { zone } = joined;
-  const seq = zone.moveTo(target.x, target.z);
+  const seq = zone.moveTo(target.x, target.z, run);
   return waitFor(
     `${zone.label} gets path or move_rejected for move_to ${formatPoint(target)} (seq ${seq})`,
     TIMEOUTS.message,
     () => {
-      const path = zone.paths.find((p) => p.seq === seq);
+      // M4.5: a re-timed path (`retimed: true`) repeats the seq of the plan it re-times.
+      const path = zone.paths.find((p) => p.seq === seq && p.retimed !== true);
       if (path) return { seq, path };
       const rejected = zone.moveRejections.find((r) => r.seq === seq);
       return rejected ? { seq, rejected } : undefined;

@@ -86,13 +86,36 @@ async function rewriteManifest(r: Repo, change: (m: AssetManifest) => void): Pro
   await put(r.root, 'apps/client/public/CREDITS.md', renderCredits(r.manifest));
 }
 
-const messages = async (root: string) =>
-  (await checkAssets({ repoRoot: root })).map((i) => `${i.file}: ${i.message}`);
+const messages = async (root: string, allowPlanned?: boolean) =>
+  (
+    await checkAssets({ repoRoot: root, ...(allowPlanned !== undefined ? { allowPlanned } : {}) })
+  ).map((i) => `${i.file}: ${i.message}`);
 
 describe('checkAssets (pnpm assets:check)', () => {
   it('passes on a consistent repo (doc files in shipped folders are ignored)', async () => {
     const r = await repo();
     expect(await messages(r.root)).toEqual([]);
+  });
+
+  it('fails on planned entries unless allowPlanned (a finished milestone has none)', async () => {
+    const r = await repo();
+    await rewriteManifest(r, (m) => {
+      m.files['asset.demo_future'] = {
+        file: 'game/characters/future.glb',
+        kind: 'model',
+        pack: 'demo_pack',
+        sources: ['future.gltf'],
+        sha256: '0'.repeat(64),
+        bytes: 0,
+        max_bytes: 100_000,
+        group: 'lazy',
+        planned: true,
+      };
+    });
+    expect(await messages(r.root)).toEqual([
+      'content/assets.yaml: asset.demo_future: planned entry without a file (a finished milestone has none; run pnpm assets:build, or pass --allow-planned while writers work in parallel)',
+    ]);
+    expect(await messages(r.root, true)).toEqual([]);
   });
 
   it('reports orphans and missing files', async () => {

@@ -51,14 +51,17 @@ options:
     - { id: none, name_key: appearance.beard.none }
     - { id: full, name_key: appearance.beard.full, parts: [asset.beard_full] }
 
-  # Multiplied into the outfit texture (`natural` = the original colours).
+  # Cloth colour (M4.3.1): GLB outfits are re-coloured in the shader (luminance of the texture ×
+  # this colour, content/visuals/characters.yaml `outfit_tint_strength`), so the values are
+  # saturated; the procedural figure (`low`) multiplies them into the class colour. `natural` =
+  # the original texture colours.
   outfit_color:
     - { id: natural, name_key: appearance.outfit_color.natural, color: '#ffffff' }
-    - { id: moss, name_key: appearance.outfit_color.moss, color: '#a9bf92' }
-    - { id: sky, name_key: appearance.outfit_color.sky, color: '#a6bdd6' }
-    - { id: wine, name_key: appearance.outfit_color.wine, color: '#c29097' }
-    - { id: sand, name_key: appearance.outfit_color.sand, color: '#dccba4' }
-    - { id: slate, name_key: appearance.outfit_color.slate, color: '#a8acb3' }
+    - { id: moss, name_key: appearance.outfit_color.moss, color: '#79a653' }
+    - { id: sky, name_key: appearance.outfit_color.sky, color: '#4f8ad0' }
+    - { id: wine, name_key: appearance.outfit_color.wine, color: '#a63a4c' }
+    - { id: sand, name_key: appearance.outfit_color.sand, color: '#d9bd82' }
+    - { id: slate, name_key: appearance.outfit_color.slate, color: '#6c7889' }
 
 # Clothing sets named by the classes (content/classes/*.yaml appearance.outfit). The free tier has
 # only Ranger and Peasant; armour/robe parts of a paid tier drop in as new entries.

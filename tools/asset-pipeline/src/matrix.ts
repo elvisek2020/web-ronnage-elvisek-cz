@@ -21,6 +21,11 @@ export function translation(x: number, y: number, z: number): Mat4 {
   return [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 }
 
+/** Non-uniform scale. */
+export function scalingXYZ(x: number, y: number, z: number): Mat4 {
+  return [x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1];
+}
+
 export function scaling(s: number): Mat4 {
   return [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, 0, 0, 0, 1];
 }

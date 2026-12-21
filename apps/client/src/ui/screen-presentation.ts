@@ -5,9 +5,17 @@
  */
 import type { AudioScreen } from '../audio/types';
 
-/** Logical screens of the app state machine (`App`). */
+/** Logical screens of the app state machine (`App`). P1 adds the password reset screens. */
 export type ShellScreen =
-  'boot' | 'title' | 'auth' | 'verify' | 'verify_link' | 'characters' | 'world';
+  | 'boot'
+  | 'title'
+  | 'auth'
+  | 'verify'
+  | 'verify_link'
+  | 'forgot_password'
+  | 'reset_password'
+  | 'characters'
+  | 'world';
 
 /** Full-bleed backdrop slots (key art with a CSS fallback); null = transparent (the world). */
 export type BackdropSlot = 'title' | 'lobby';
@@ -32,6 +40,8 @@ export function screenPresentation(screen: ShellScreen): ScreenPresentation {
     case 'auth':
     case 'verify':
     case 'verify_link':
+    case 'forgot_password':
+    case 'reset_password':
       return TITLE;
   }
 }

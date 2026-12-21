@@ -28,7 +28,9 @@ describe('GAME_MODULES', () => {
     // Kahn's algorithm with ties by id: movement and presence both only need spatial, so the
     // smaller id (movement) goes first; aoi needs presence; vitals needs presence, combat needs
     // vitals, spawn needs vitals (tie with combat broken by id), ai needs combat and spawn;
-    // progression (M4) needs presence, vitals and spawn (tie with ai broken by id).
+    // progression (M4) needs presence, vitals and spawn (tie with ai broken by id); locomotion
+    // (M4.5) needs movement, presence, vitals and combat (tie with spawn broken by id); gm (M4.7)
+    // needs spatial, movement and presence (tie with vitals broken by id).
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -38,8 +40,10 @@ describe('GAME_MODULES', () => {
         'movement',
         'presence',
         'aoi',
+        'gm',
         'vitals',
         'combat',
+        'locomotion',
         'spawn',
         'ai',
         'progression',
@@ -61,7 +65,9 @@ describe('GAME_MODULES', () => {
     expect(byPhaseAndOrder).toEqual([
       ['spawn.respawn', 'pre_update', 0],
       ['ai.think', 'pre_update', 10],
+      ['locomotion.unlock', 'pre_update', 20],
       ['movement.advance', 'update', 0],
+      ['movement.steer', 'update', 1],
       ['combat.update', 'update', 10],
       ['vitals.regen', 'post_update', -10],
       ['aoi.update', 'post_update', 0],

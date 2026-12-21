@@ -1,4 +1,4 @@
-# Klientská skořápka (`apps/client`, M4.4, vykreslování a assety M4.3)
+# Klientská skořápka (`apps/client`, M4.4, vykreslování a assety M4.3, ovládání M4.5)
 
 > Nejde o herní modul simulace (`packages/sim`), ale o architekturu klienta kolem 3D světa:
 > obrazovky, překryvy, klávesa `Esc`, nastavení, kvalita grafiky, zvuk a náhled postavy v lobby.
@@ -7,7 +7,12 @@
 > [docs/CONTRACTS.md](../CONTRACTS.md) (oddíl „M4.4 contracts“). M4.3 přidal modely postav,
 > mobů a světa, vzhled postavy a titulky: [docs/milestones/M4.3.md](../milestones/M4.3.md),
 > [ADR 0014](../adr/0014-asset-pipeline-licensing.md), [ADR 0015](../adr/0015-character-appearance.md),
-> oddíl „M4.3 contracts“ v CONTRACTS.md.
+> oddíl „M4.3 contracts“ v CONTRACTS.md. M4.5 přidal registr kláves s přenastavením, běh,
+> nastavení v2, napojení orientačního HUD (kompas, minimapa, mapa zóny; vlastní dokumentace
+> [client-nav.md](client-nav.md)), barvy obtížnosti, cíl cíle, odezvu serveru a velikost rozhraní:
+> [docs/milestones/M4.5.md](../milestones/M4.5.md), [ADR 0016](../adr/0016-running.md).
+> M4.3.1 (druhý průchod grafikou) přidal barevnou pipeline, oblohu, detail terénu, shaderovou vodu a travní porost:
+> [docs/milestones/M4.3.1.md](../milestones/M4.3.1.md), [ADR 0017](../adr/0017-environment-look-v2.md).
 
 ## Účel
 
@@ -20,24 +25,30 @@ a obrazovku nové postavy se vzhledem; vzhled sám je jediná změna protokolu (
 
 ## Soubory
 
-| Oblast              | Soubory (`apps/client/src/`)                                                                                                                            |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Řízení obrazovek    | `app.ts` (třída `App`: navigace, sezení, vstup do světa), `main.ts` (sestavení závislostí)                                                              |
-| Obrazovky           | `ui/screens/title-screen.ts`, `auth-screen.ts`, `verify-screen.ts`, `message-screen.ts`, `characters-screen.ts`, `world-hud.ts`                         |
-| Pozadí, logo, ikony | `ui/backdrop.ts`, `ui/art.ts` (jediné místo s cestami k ilustracím), `ui/icons.ts`                                                                      |
-| Překryvy a `Esc`    | `ui/overlay.ts`, `ui/escape.ts` (čistá funkce `escapeAction`), `input/escape-key.ts`, `ui/game-menu.ts`                                                 |
-| Panely              | `ui/settings/settings-panel.ts` (+ `settings-model.ts`), `ui/controls-panel.ts` (+ `controls-model.ts`), `ui/about-panel.ts`                            |
-| Lobby               | `ui/screens/characters-screen.ts`, `ui/lobby-model.ts`, `render/character-preview.ts`, `render/character-model.ts`                                      |
-| Nastavení           | `settings/settings-schema.ts` (kontrakt), `settings-store.ts`, `quality.ts`, `camera-input.ts`                                                          |
-| Kvalita grafiky     | `render/render-quality.ts`, `render/renderer.ts` (`setQuality`, `setPaused`), `render/world-view.ts` (`applyQuality`, `setRendering`)                   |
-| Zvuk                | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts`                   |
-| FPS                 | `ui/fps-meter.ts`                                                                                                                                       |
-| Styly               | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css`, `lobby.css`                                                                      |
-| Assety (M4.3)       | `render/assets/catalog.ts` (`renderCatalog`, `assetUrl`, `assetIdsOfGroup`), `render/assets/asset-registry.ts` (načítání, cache, klony)                 |
-| Postavy a moby      | `render/figures/` (`appearance-render`, `character-figure`, `creature-figure`, `anim-state`, `animator`, `figure-lod`), `players.ts`, `mobs.ts`         |
-| Svět (M4.3)         | `render/terrain.ts` + `render/world/terrain-material.ts`, `render/props.ts` + `render/world/{prop-layer,prop-placement,house-model,model-instances}.ts` |
-| Vzhled postavy      | `ui/appearance-model.ts` (čistý model voleb), `ui/appearance-panel.ts`, `ui/screens/characters-screen.ts`                                               |
-| Titulky             | `ui/about-panel.ts` (balíčky z `renderCatalog().packs`, odkaz na `/CREDITS.md`)                                                                         |
+| Oblast              | Soubory (`apps/client/src/`)                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Řízení obrazovek    | `app.ts` (třída `App`: navigace, sezení, vstup do světa), `main.ts` (sestavení závislostí)                                                                   |
+| Obrazovky           | `ui/screens/title-screen.ts`, `auth-screen.ts`, `verify-screen.ts`, `message-screen.ts`, `characters-screen.ts`, `world-hud.ts`                              |
+| Pozadí, logo, ikony | `ui/backdrop.ts`, `ui/art.ts` (jediné místo s cestami k ilustracím), `ui/icons.ts`                                                                           |
+| Překryvy a `Esc`    | `ui/overlay.ts`, `ui/escape.ts` (čistá funkce `escapeAction`), `input/escape-key.ts`, `ui/game-menu.ts`                                                      |
+| Panely              | `ui/settings/settings-panel.ts` (+ `settings-model.ts`), `ui/controls-panel.ts` (+ `controls-model.ts`), `ui/about-panel.ts`                                 |
+| Lobby               | `ui/screens/characters-screen.ts`, `ui/lobby-model.ts`, `render/character-preview.ts`, `render/character-model.ts`                                           |
+| Nastavení           | `settings/settings-schema.ts` (kontrakt), `settings-store.ts`, `quality.ts`, `camera-input.ts`                                                               |
+| Kvalita grafiky     | `render/render-quality.ts`, `render/renderer.ts` (`setQuality`, `setPaused`), `render/world-view.ts` (`applyQuality`, `setRendering`)                        |
+| Zvuk                | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts`                        |
+| FPS                 | `ui/fps-meter.ts`                                                                                                                                            |
+| Klávesy (M4.5)      | `input/keymap.ts` (registr akcí, výchozí klávesy, `findConflicts`, `actionsByCode`, `keyLabel`), `input/world-keys.ts` (čisté směrování), `input/pointer.ts` |
+| Běh (M4.5)          | `input/run-intent.ts` (`RunIntentSender`), `input/world-keys.ts` (`effectiveRun`), `app.ts` (`set_run`, `move_to.run`, `run_state`)                          |
+| Přenastavení (M4.5) | `ui/settings/controls-section.ts` (Ovládání, Rozhraní), `ui/settings/settings-model.ts` (stavový automat zachytávání), `input/key-capture.ts`                |
+| HUD (M4.5)          | `ui/screens/world-hud.ts` (`mountNav`, běh, odezva, nápověda), `ui/ping-meter.ts`, `ui/target-model.ts`, `ui/combat-hud.ts`, `ui/styles/controls.css`        |
+| Styly               | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css`, `lobby.css`                                                                           |
+| Assety (M4.3)       | `render/assets/catalog.ts` (`renderCatalog`, `assetUrl`, `assetIdsOfGroup`), `render/assets/asset-registry.ts` (načítání, cache, klony)                      |
+| Postavy a moby      | `render/figures/` (`appearance-render`, `character-figure`, `creature-figure`, `anim-state`, `animator`, `figure-lod`), `players.ts`, `mobs.ts`              |
+| Svět (M4.3)         | `render/terrain.ts` + `render/world/terrain-material.ts`, `render/props.ts` + `render/world/{prop-layer,prop-placement,house-model,model-instances}.ts`      |
+| Vzhled postavy      | `ui/appearance-model.ts` (čistý model voleb), `ui/appearance-panel.ts`, `ui/screens/characters-screen.ts`                                                    |
+| Titulky             | `ui/about-panel.ts` (balíčky z `renderCatalog().packs`, odkaz na `/CREDITS.md`)                                                                              |
+| Prostředí (M4.3.1)  | `render/lighting.ts` (tónování, slunce, stíny), `render/sky.ts`, `render/world/{water-material,ground-cover}.ts`, `content/visuals/environment.yaml`         |
+| Jmenovky            | `render/label-layout.ts` (čisté rozmístění `layoutLabels`, `easeShift`), `render/nameplate-declutter.ts` (lepidlo CSS2D), háček `onLabels` v `renderer.ts`   |
 
 Logika patří do čistých modulů bez DOM (testy běží ve Vitestu v prostředí node bez DOM, WebGL
 a Web Audio); DOM, WebGL a Web Audio jsou jen tenké lepidlo kolem nich.
@@ -143,6 +154,113 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
 - **Měření:** s `?debug=render` (nebo ve Vite dev) je `globalThis.__ronnageRender` s
   `renderer.info` a počty postav; výsledky měření jsou v M4.3.md §15.
 
+## Vykreslování prostředí (M4.3.1)
+
+Čísla jsou v `content/visuals/environment.yaml` (`renderCatalog().visuals.environment`, schéma
+`EnvironmentVisualsSchema`), přepínače a vzdálenosti v předvolbě kvality. Bez souboru (starší
+bundle, testy) klient vypadá jako v M4.3.
+
+- **Barevná pipeline** (`lighting.ts`): `startRenderer` volá `applyColorPipeline` (sRGB výstup,
+  ACES, expozice z YAML) na všech předvolbách. Světla staví `world-scene.ts` z
+  `lighting`: slunce (barva, intenzita, směr `sunDirection` z výšky a azimutu), polokoule
+  (obloha/zem) a volitelně ambient (0 = nepřidá se). Výchozí ladění: slunce z jihozápadu, stín
+  na severovýchod, stinná strana drží asi třetinu jasu osvětlené.
+- **Obloha** (`sky.ts`): obrácená koule kolem kamery (0,9 × dohled), jeden draw call, kreslí se
+  první bez hloubky, gradient horizont → zenit, pod horizontem barva horizontu a dál `ground`,
+  záře kolem slunce. Kopule se **netónuje**: barvy jsou doslova z YAML stejně jako barva mlhy
+  (three ji míchá až po tónování), takže horizont a zamlžený terén na sebe navazují bez švu.
+  Vypnutá kopule (`skyDome: false`) = pozadí v barvě horizontu.
+- **Stíny:** three r187 odstranil `PCFSoftShadowMap` (přepne ho na PCF s varováním), proto
+  `shadowSoftness` mění jen poloměr PCF filtru: `soft` = `lighting.shadow.radius`, `hard` = 1
+  texel; typ mapy zůstává `PCFShadowMap` a nic se nepřekompilovává. Frustum stínu má poloviční
+  rozměr `extent_m` kolem bodu kamery, hloubku těsně kolem něj (slunce 80 m od bodu, ±
+  `extent_m` + 20 m) a střed přichycený na mřížku texelů mapy (`snapShadowCenter`), takže hrany
+  stínů při chůzi neblikají. `bias`/`normal_bias` z YAML.
+- **Detail terénu** (`terrainDetail`, `terrain-material.ts`): každá vrstva má vlastní dlaždici
+  (`layer_tile_m`, jinak `world.terrain.tile_m`) a druhý vzorek v makroměřítku (`macro_tile_m`,
+  otočený o 37°, rozmazaný přes gradienty), který jen ztmavuje a zesvětluje velké plochy proti
+  opakování; hranice povrchů ruší hashovaný šum (`blend_noise_m`) a zrnitost textury a zostří
+  mocnina `blend_sharpness` s renormalizací vah. Vrstva s nulovou váhou nebere žádný vzorek
+  (`if` + `textureGrad` s gradienty spočtenými mimo větve), takže fragment vezme nejvýš 2 vzorky
+  na texturovanou vrstvu (strop 16, hlídá test). Průměrný jas textury se čte jednou na CPU
+  z malé kopie obrázku (žádný `textureLod` ve shaderu). Hladké normály (`smooth_normals`),
+  `anisotropy = textureAnisotropy()` a trilineární filtrování; zblízka přidává procedurální
+  jemné zrno, které s velikostí pixelu mizí (žádné třpytění). Na `low` zůstává plochý terén.
+- **Voda** (`waterDetail`, `water-material.ts`): vlastní geometrie po buňkách s atributem
+  `waterDepth` (čistá funkce `waterDepthField`: u břehu `WATER_SHORE_DEPTH`, ke středu roste
+  podle vzdálenosti, na souši záporná podle výšky terénu, takže nula leží přesně na čáře
+  vody). Shader (Lambert + `onBeforeCompile`) tónuje mělké → hluboké, kreslí pěnu podél čáry
+  vody, dvě posouvané vrstvy šumu ohýbají normálu (vlnky po proudu +z), přidává odlesk slunce
+  a nádech oblohy při ostrém úhlu. Brod má vlastní klidnější variantu (`ford_color`,
+  `ford_opacity`, poloviční vlnky, bez pěny), dno a kameny jsou vidět. Animace jen
+  s `waterAnimated`.
+- **Travní porost** (`ground-cover.ts`): deterministické rozmístění po buňkách `cell_m`
+  (`hash01`) na druzích povrchu z `ground_cover.layers`, ve vzdálenosti `clearance_m` od cest,
+  vody, mostu, brodu a od stromů, kamenů, domů, hradeb a dalších rekvizit; `rank` instance
+  rozhoduje o prořídnutí (`groundCoverDensity` × vzdálenost), takže předvolby jsou vnořené.
+  Kreslí se okno kolem postavy (`groundCoverDistanceM`), na okraji se instance zmenšují do
+  ztracena; jeden `InstancedMesh` na model, matice se přestaví jen po posunu o půl buňky,
+  strop 200 000 trojúhelníků (`MAX_COVER_TRIANGLES`), stíny nevrhá, jemně se vlní ve větru.
+  Modely skupiny `detail` se stahují jen při hustotě > 0 (ne na `low`).
+- **Hradby a brána** (`render/world/masonry.ts`, čistá geometrie): `wall`/`gate` s `textures`
+  jsou procedurální zdivo. UV ve světových metrech (zeď 2,5 m na opakování, střecha 2,2 m),
+  římsa a pás oblouku z kamenného pásu `asset.tex_stone_trim`, sokl 0,5 m, základ zapuštěný pod
+  nejnižší vzorek terénu, cimbuří na obou dlouhých hranách podle YAML `battlements`. Všechny
+  hradby se slijí do 2 draw callů, brána do 3–4 (zeď, římsa, střecha, železo). Brána: věže 2,2 m
+  vně průchodu (sokl do průchodu nezasahuje), o 1,2 m vyšší než brána, s jehlanovými střechami,
+  překlad 28 % výšky brány; mříž (`decor[0]`) je natažená přes průchod od 2,6 m do překladu
+  (bez modelu procedurální železné pruty), prapor (`decor[1]`) visí na obou stranách každé věže.
+  Průchod do 2,5 m zůstává volný (hlídá test). Chybí-li textura zdi, použijí se kamenné řádky
+  z cihlového pásu trim sheetu (`TRIM_BRICK_COURSES`), pak plochá barva.
+- **Studna, lucerny, zboží** (`prop-layer.ts`, `prop-placement.ts`): studna je `fittedLook`
+  s modelem `asset.town_well` a vědrem (`wellDecor`, deterministická strana, stojí vedle
+  roubení); bez modelu zděná náhradní studna (osmiboký věnec, sloupky, jehlanová stříška)
+  z textur zdi a domu. Domy mají lucernu u dveří (`HOUSE_DECOR_SLOTS.lantern`, 0,7 m, asi
+  2,1 m vysoko, strana podle hashe), stánky sud jablek a bednu se zbožím na bedně
+  (`STALL_DECOR_SLOTS`, `StallDecorSpot.y`). Dekor skupiny `detail` se stahuje s ostatními
+  modely daného vzhledu.
+- **Průhledné střechy** (`roofFade`, `render/world/roof-fade.ts`): každý dům má vlastní mesh
+  a materiál střechy (`props:glb:house:roof:<i>`). `roofsToFade` (bez alokací, test úsečky
+  kamera → bod sledování zvednutý o 1 m proti kvádru střechy s poloměrem 0,5 m, plus půdorys)
+  vybere střechy, které se za 0,25 s ztlumí na průhlednost 0,2 (`stepOpacity`); ztlumená střecha
+  je `transparent` s vypnutým `depthWrite` a dál vrhá stín. Jen vzhled GLB, procedurální domy
+  na `low` jsou sloučené a neztlumují se, proto má `low` `roofFade: false`.
+- **LOD stromů** (`treeLodDistanceM`): každá dávka (varianta × chunk 32 m) má vzdálené dvojče
+  z `far_variants` se stejnými maticemi a barvami; chunk přepne na vzdálené dál než L + 4 m
+  a zpět blíž než L (vodorovná vzdálenost kamery od středu chunku, kontrola až po posunu kamery
+  o 1 m). Počet draw callů se nemění; když se vzdálený model nenačte, zůstane blízká dávka.
+  `settled()` čeká i na vzdálené stromy. `createPropLayer` má volitelný 4. parametr
+  `options {now}` (hodiny pro testy).
+- **Postavy** (`render/figures/**`): výbava sedí na kostech rukou s naměřenými posuny
+  v `characters.yaml` (štít na předloktí, v klidu strážce před hrudí; hůl 1,87 m svisle
+  v `Idle_Loop` s úchopem ve 42 % délky). Přepisy klipů povolání `animation_overrides` řeší
+  `resolveClipRef` (přepis, jinak sdílený klip; chybějící nebo nenačtený přepis spadne na sdílený
+  klip): strážce stojí v `Idle_Shield_Loop`, runový mág zůstává v `Idle_Loop`. Barva oděvu v2
+  (`figures/outfit-tint.ts`, jen textury s rolí `outfit` a jen s `rules.outfit_tint_strength`):
+  `mix(texel, min(tint · luma^0,6 · 1,7, 1), maska · síla)`, maska = atribut `_tint_mask`
+  (chybí = 1), `natural` = netónovaná textura, materiál sdílený meshi s maskou i bez ní se
+  rozdělí; procedurální postavy (`low`) dál násobí barvou. `clipForBody` navíc srovná chodidla:
+  svislá korekce boků z prvního snímku klipu (nejvýš 8 cm), takže tělo a figurína stojí stejně.
+- **Moby a lobby:** kanec (`asset.creature_boar`) a brouk (`asset.creature_beetle`, kamenný
+  krunýř = brouk × 2,2) jsou GLB tvorové načítaní líně, procedurální tvary zůstávají jako
+  náhrada (`low`, načítání, chyba). Náhled postavy v lobby používá stejnou barevnou pipeline
+  (`applyColorPipeline` + `defaultEnvironment`) a světla odvozená z `environment.lighting`
+  (`previewLights`: klíč = barva slunce × 0,9, výplň = obloha × 1,15, chladný kontra `#a9c8ff`).
+- **Napojení:** `WorldScene.updateView(camera, focus)` volá `world-view.ts` každý snímek:
+  kopule následuje kameru, porost bod sledování, pak `PropLayer.updateView`. `setQuality` předá
+  celou `RenderQuality` terénu, porostu i rekvizitám.
+
+| Pole kvality           | low  | medium | high |
+| ---------------------- | ---- | ------ | ---- |
+| `skyDome`              | ano  | ano    | ano  |
+| `shadowSoftness`       | hard | hard   | soft |
+| `terrainDetail`        | ne   | ano    | ano  |
+| `waterDetail`          | ne   | ano    | ano  |
+| `groundCoverDensity`   | 0    | 0,5    | 1    |
+| `groundCoverDistanceM` | 0    | 30     | 45   |
+| `treeLodDistanceM`     | 0    | 40     | 60   |
+| `roofFade`             | ne   | ano    | ano  |
+
 ## Překryvy a `Esc`
 
 - `openOverlay({element, label, onClose})` otevře panel jako `role=dialog` s `aria-modal`,
@@ -157,8 +275,120 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
   a tlačítko Zpět je vypnuté; pokračování požadavku navíc kontroluje navigační token (`nav`),
   takže pozdní odpověď nikdy nepřepne jinou obrazovku. Když akci provede, zastaví událost, takže
   `input/pointer.ts` ji nevidí.
-- Otevřená herní nabídka vypne vstup světa (klik, výběr, `Tab`, `F`, `S`, `C`, otáčení kamery),
+- Otevřená herní nabídka vypne vstup světa (klik, výběr, `Tab`, `F`, `W`/`A`/`S`/`D`, `X`, `C`,
+  otáčení kamery),
   ale hra běží dál (MMO bez pauzy): spojení, stav i překryv smrti se dál aktualizují.
+- M4.5: mapa zóny (`M`) je překryv varianty `fullscreen` bez herní nabídky. Dokud je otevřený
+  jakýkoli překryv, vstup světa zpracuje jen akci `map` (mapu zavře) a podržené klávesy
+  (otáčení kamery, běh) zapomene. `Esc` mapu zavře jako každý jiný překryv. Při zachytávání
+  klávesy v nastavení (`input/key-capture.ts`) globální `Esc` nic nedělá: `Esc` patří
+  zachytávání (zruší ho) a překryv nastavení zůstane otevřený.
+
+## Klávesy a vstup světa (M4.5, od M4.6 WASD)
+
+- Jediný seznam přenastavitelných akcí je `KEY_ACTIONS` v `input/keymap.ts` (sekce, druh
+  `press`/`hold`, i18n název, výchozí klávesy). Klávesy jsou hodnoty `KeyboardEvent.code`
+  (nezávislé na rozložení), nejvýš dvě na akci. Výchozí (od M4.6): `W`/`S` dopředu a dozadu,
+  `A`/`D` úkrok doleva a doprava (pohyb vzhledem ke kameře, viz
+  [client-steer](client-steer.md)), `X` zastavit (do M4.6 `S`), `Shift` (oba) běžet podržením,
+  `R` přepnout „vždy běžet“, `F` útok, `Tab` další cíl, `Q`/`E` a `←`/`→` otáčení kamery,
+  `↑`/`↓` náklon, `C` panel postavy, `M` mapa, `=`/`Num +` a `-`/`Num −` přiblížení
+  a oddálení minimapy. Myš, `Esc` a od M4.7 otevření chatu (`Enter`) jsou pevné
+  (`FIXED_CONTROLS`), nejdou přiřadit ani klávesy z `RESERVED_CODES` (`Esc`, `Backspace`,
+  `Enter`, `Num Enter`, Meta, F5, F11, F12, …).
+- `input/world-keys.ts` (`WorldKeys`, čisté): stisk s Ctrl/Alt/Meta nebo v textovém poli se
+  ignoruje (Shift je obyčejná klávesa); od M4.7 stisk v textovém poli i získání fokusu textovým
+  polem (`textFocus()`, posluchač `focusin` v `bindWorldInput`) uvolní všechny držené klávesy,
+  takže držené `W` při otevření chatu přes `Enter` hned pošle `steer {angle: null}` a během psaní
+  nefunguje žádná herní klávesa, `press` jednou na stisk (bez autorepeatu), `hold`
+  trvá, dokud je některá jeho klávesa dole (`keyup`, ztráta fokusu okna). `preventDefault` jen
+  u přiřazeného `Tab`, šipek a kláves minimapy. `bindWorldInput(viewport, target, bindings)`
+  čte klávesy z nastavení při každé události, takže přenastavení platí okamžitě.
+- `keyLabel(code)` vrací text (písmena, číslice, interpunkce, F-klávesy) nebo i18n klíč
+  `ui.keybind.key.*` (Shift, Ctrl, Alt, mezerník, Enter, Tab, Esc, šipky, numerická klávesnice
+  jako `Num {key}`, neznámé jako `{code}`). Panel Ovládání (`controls-model.ts`) i nápověda
+  ve světě (od M4.6 `ui.steer.hint` s klávesami pohybu, mapy, panelu postavy a běhu; dřívější
+  `ui.hud.hint` ve světě už nepoužívá) se generují z registru a aktuálních kláves.
+
+## Běh (M4.5, ADR 0016)
+
+- Efektivní běh = `controls.alwaysRun` XOR podržená klávesa `run_hold`. Změnu klient pošle jako
+  `set_run {run}` (nejvýš 3× za sekundu, poslední hodnota vyhrává; `RunIntentSender`), znovu po
+  každé zprávě `self` (spawn, převzetí, reconnect – server záměr neukládá) a každé `move_to` nese
+  `run`. `R` přepne a uloží „vždy běžet“ a ukáže `ui.run.always_on`/`always_off`.
+- Rychlost rozhoduje jen server. `run_state {run, locked}` ukazuje pilulka vlevo dole
+  (`ui.run.walking`/`running`/`locked`; při zamčení v boji vyhrává `locked`). `path` s
+  `retimed: true` (přepnutí chůze/běhu uprostřed cesty) postava sleduje jako každou cestu,
+  značka cíle zůstává.
+- Animace: smyčka `run` hraje rychlostí `clamp(rychlost / run_clip_speed_mps, 0.75, 1.6)`
+  (`content/visuals/characters.yaml`, `AnimRules.runClipSpeedMps`); změna o víc než 0,05 jen
+  upraví `timeScale` bez restartu a prolnutí.
+
+## Rozmístění jmenovek
+
+Jmenovky hráčů a mobů (CSS2D) se v každém snímku rozestoupí v prostoru obrazovky, aby se moba
+těsně u postavy (boj zblízka) a jeho jmenovka nekryly s jmenovkou postavy ani s bublinou chatu.
+Jen klient, protokol ani simulace se nemění.
+
+- Pořadí ve snímku: `WorldView.frame()` → WebGL render → háček `onLabels(camera, šířka, výška)`
+  ze `startRenderer` → `CSS2DRenderer.render`. Háček má kameru s maticemi aktuálního snímku.
+- `NameplateDeclutter` (`render/nameplate-declutter.ts`) promítne kotvu každé zobrazené jmenovky
+  (`PlayerFigures.collectNameplates()`, `MobFigures.collectNameplates()`; mob skrytý vzdáleností
+  `nameplateVisible` se neúčastní, jmenovka za kamerou také ne) na obdélník v pixelech vrstvy
+  (spodní střed = kotva). U moba se značkou agresivity se obdélník rozšíří o 19 px doleva
+  (`AGGRO_MARKER_PX`: čtverec 12 px na `left: -16px` otočený o 45° sahá asi 18,5 px).
+  Má-li hráč bublinu chatu (`ChatBubbles.anchorOf`), obdélník je sjednocení jmenovky a bubliny.
+  Velikosti prvků (`offsetWidth/offsetHeight`) se čtou u nového prvku, hned po změně obsahu
+  (`sizeKey` jmenovky: zobrazení nebo skrytí HP lišty při výběru cíle, přepsání úrovně, jména,
+  pásma obtížnosti nebo značky vlastní postavy) a jinak nejvýš každých 500 ms
+  (`MEASURE_INTERVAL_MS`), všechna čtení před zápisy snímku. Nová bublina ještě není v DOM
+  (CSS2D ji připojí až po háčku), takže v prvním snímku nemá velikost: posun vlastníka dostane
+  i tak a všechny známé jmenovky si na ten jeden snímek nechají předchozí cílový posun, aby
+  sousedé nezačali klesat a hned zase stoupat. Snímek nealokuje úměrně počtu jmenovek: odkazy
+  na jmenovky a bubliny drží postavy, obdélníky, výsledek a pracovní pole rozmístění se
+  používají znovu.
+- Čistá funkce `layoutLabels` (`render/label-layout.ts`): řadí podle priority (vlastní jmenovka
+  `self` 2, aktuální cíl `target` 1, ostatní 0), pak podle spodní hrany (níž na obrazovce, tedy
+  blíž kameře, první), pak podle id. Umístěný obdélník se už nehne; další, který se s některým
+  vodorovně překrývá, vystoupá do první volné mezery nad svou přirozenou polohou s mezerou 2 px
+  (`LABEL_GAP_PX`). Kdo se s nikým nepřekrývá, zůstane na místě. Posun je nejvýš 240 px
+  (`LABEL_MAX_SHIFT_PX`), v hustém davu se zbytek raději překryje. Posun nikdy nezvedne horní
+  hranu obdélníku nad horní okraj vrstvy (`minTopPx: 0`); jmenovka u okraje tam zůstane a může
+  se překrýt. Hystereze (`labelSortBias`): obdélník, který v minulém snímku posunutý nebyl (nebo
+  je nový), má při řazení bonus 6 px (`LABEL_STICKY_PX`), posunutý se řadí podle spodní hrany,
+  na kterou byl minule umístěn (bonus = minus minulý posun). Dvě jmenovky naskládané nad sebou
+  (typicky dva moby nad vlastní jmenovkou v boji zblízka, oba posunuté) se tak řadí s rozdílem
+  aspoň výšky obdélníku a pár pixelů kolísání je neprohodí; role si vymění, až horní přestane
+  potřebovat stoupat. Složitost O(n log n) řazení + O(n² log n) v nejhorším případě, n je
+  omezené AOI (desítky).
+- Posun se kreslí plynule (`easeShift`: nahoru rychlostí 22/s, zpět 9/s, pod 0,5 px skok)
+  vlastností CSS `translate` na prvku jmenovky (CSS2DRenderer vlastní `transform`, obě se
+  skládají). Bublina dostane stejnou hodnotu jako jmenovka svého vlastníka, takže zůstává nad ní.
+  Jmenovka, která z rozmístění vypadne (skrytá, mimo AOI), se vrátí na své místo.
+- Platí na všech úrovních kvality (`low` včetně), je levné a nemá vlastní nastavení; viditelnost
+  jmenovek podle vzdálenosti (40 m) a vypnutí bublin v nastavení chatu se respektují.
+
+## Orientační HUD, cíl a odezva (M4.5)
+
+- `App.enterWorld` vytvoří `createNavHud` (kompas, minimapa, mapa zóny, oznámení oblasti;
+  implementace v `ui/nav/`, viz [client-nav.md](client-nav.md)) s `NavSource`: vykreslená poloha
+  a natočení vlastní postavy (`WorldView.selfPose()`, natočení jako ve stavu `atan2(dx, dz)`),
+  úroveň z `progress`, směr kamery `wrapAngle(-rig.currentYaw)`, ostatní viditelní hráči a moby
+  (jen z AOI stavu) a vybraný cíl. Prvek se vloží přes `WorldHud.mountNav`, `setZone` se volá
+  po `welcome` a po načtení scény zóny, `setActive(false)` při otevřené herní nabídce nebo
+  skryté kartě, `destroy()` při odchodu ze světa. Klik do minimapy jde přes `App.moveTo` (stejné
+  `move_to` s `run` jako klik na zem). Průvodce světem (`bakedWorldGuide()`) a úložiště pro
+  špendlík a mlhu předává `main.ts`.
+- Jmenovky mobů mají třídu `nameplate--con-<pásmo>` podle `conBand(vlastní úroveň, úroveň
+moba, pásma z průvodce)` (bez průvodce neutrální `even`) a značku agresivity; barva i tvar
+  (▼ ● ▲ ▲▲ přes CSS `::before`) jsou v `ui/styles/controls.css`. Rámeček cíle ukazuje pásmo,
+  agresivitu a cíl cíle (`MobState.targetId`: vlastní postava → `ui.target.of_target_self`,
+  viditelná entita → jméno, jinak `of_target_unknown`; čistá funkce `resolveTargetOf`).
+- Odezva: každé 2 s Colyseus `room.ping` (protokolový ping, ne zpráva místnosti), zobrazuje se
+  medián posledních 5 vzorků (`PingMeter`, pásma `ping--good` < 100 ms, `ping--ok` < 250 ms,
+  jinak `ping--bad`); skryje ho `interface.showPing`.
+- Velikost rozhraní: `main.ts` nastaví `--ui-scale` na `document.documentElement` (CSSOM, ne
+  inline atribut) a `.hud { zoom: var(--ui-scale, 1) }`; plátno a jmenovky (CSS2D) se nemění.
 
 ## Nastavení
 
@@ -175,6 +405,26 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
 - Panel nastavení (`createSettingsPanel`) je stejný na úvodní obrazovce i v herní nabídce; každý
   posuvník zapisuje do store hned a panel se překresluje z `subscribe`, takže kulatá tlačítka
   na úvodní obrazovce i otevřený panel ukazují totéž.
+- **Nastavení v3 (M4.6, aktuální):** stejný klíč `ronnage.settings.v1`, `version` 3, nové pole
+  `camera.autoFollow` (dotáčení kamery za postavou, výchozí ano) a migrace kláves z v2
+  (`migrateBindingsToV3`: výchozí `S` = zastavit se přesune na `X`, WASD dostanou výchozí
+  klávesy, jen když je nepoužívá jiná akce). Podrobnosti v [client-steer](client-steer.md).
+- **Nastavení v2 (M4.5, předchozí verze):** sekce `controls` (`bindings` – dvě klávesy na akci z registru,
+  `alwaysRun`) a `interface` (`uiScale` 0,8–1,4 po 0,05, `showCompass`, `showMinimap`,
+  `minimapRotate`, `minimapZoom` – index do `MINIMAP_ZOOM_RADII_M`, `showPing`). Klíč úložiště
+  zůstává `ronnage.settings.v1`; záznam v1 si ponechá zvuk, grafiku a kameru a nové sekce dostane
+  výchozí (migrace v `parseStoredSettings`). Neplatná dvojice kláves jedné akce → výchozí klávesy
+  té akce.
+- **Ovládání v panelu nastavení** (`controls-section.ts`): „Vždy běžet“, tabulka kláves po
+  sekcích (pevné ovládání jen ke čtení), u každé akce dvě tlačítka. Klik spustí zachytávání
+  (`ui.keybind.press_key`): další stisk (posluchač v capture fázi, událost se spotřebuje) se
+  přiřadí; `Esc` zruší, `Backspace` klávesu odebere, rezervovaná klávesa nebo Ctrl/Alt ukáže
+  `ui.keybind.reserved`, klávesa jiné akce nabídne „Prohodit“ / „Zrušit“
+  (`ui.keybind.conflict`). Stisky s Ctrl/Alt/Meta jdou dál prohlížeči. „Výchozí klávesy“ vrátí
+  `defaultBindings()`. Pravidla jsou čistý automat `idle → capturing → conflict → idle`
+  (`startCapture`, `captureKey`, `resolveConflict`) v `settings-model.ts`.
+- **Rozhraní:** posuvník velikosti rozhraní (projeví se po puštění, protože se zvětšuje i panel)
+  a přepínače kompasu, minimapy, otáčení minimapy a odezvy.
 
 ## Zvuk
 
@@ -249,12 +499,39 @@ barva, uvolnění), `escape`, `screen-presentation`, `controls-model`, `settings
 `music-director`, `sfx`, `town-bounds`). M4.3: `asset-registry` (falešný loader), `anim-state`,
 `animator`, `appearance-render`, `character-figure`, `creature-figure`, `terrain-material`
 (váhy povrchů), `prop-placement`/`prop-layer`, `appearance-model`, `about-panel`, `quality`.
+M4.5: `keymap` (konflikty, mapa kódů, popisky kláves), `world-keys` (stisk/držení, překryv,
+modifikátory, XOR běhu), `run-intent` (slučování `set_run`), `keybind-model` (zachytávání,
+konflikt, prohození, výchozí), `controls-model` (generovaný seznam, klíče existují v `cs.yaml`),
+`target-model` (cíl cíle, pásma), `ping-meter`, `run-pill`, `anim-state` (rychlost klipu běhu),
+`escape` (mapa), `escape-key` (zachytávání), `connection` (`run_state`, `retimed`, ping).
+M4.3.1: `lighting` (tónování, směr slunce, přichycení stínu, poloměr PCF), `sky` (barva oblohy,
+kopule), `terrain-material` (plán detailu, počet vzorků ≤ 16, hladké normály), `terrain`
+(detail a shaderová voda podle kvality), `water-material` (hloubka u břehu, geometrie, brod),
+`ground-cover` (determinismus, druhy povrchu, odstup, prořídnutí, instancování),
+`world-scene` (světla, mlha, kopule, stíny, porost jen s hustotou > 0); pomocné
+`world/fake-environment.ts`. Jmenovky: `label-layout` (překryv, priorita vlastní jmenovky a cíle,
+volná mezera, strop posunu, horní okraj, nezávislost na pořadí, hystereze včetně dvou
+posunutých jmenovek s kolísající výškou, plynulý posun, opakované použití výsledku) a
+`nameplate-declutter` (three.js kamera bez DOM s falešnými prvky: posun moba u postavy, bublina
+s vlastníkem, bublina zvedne cizí jmenovku, návrat skrytých, čekání na velikost, dva kolísající
+moby nad postavou se neprohazují, horní okraj, nová bublina bez velikosti, nové měření po změně
+`sizeKey`, šířka značky agresivity, žádné odkazy mezi snímky).
 Vzhled a WebGL se ověřují v prohlížeči podle M4.4.md §14.2 a M4.3.md §13.2.
 
 ## Omezení
 
-- Nastavení se nepřenáší mezi zařízeními, klávesy nejde přenastavit.
+- Nastavení (včetně kláves) se nepřenáší mezi zařízeními. Myš a `Esc` přenastavit nejde,
+  kombinace s Ctrl/Alt/Meta také ne. Samostatný klip sprintu není (běh = zrychlený klip `run`).
 - Dva WebGL kontexty současně jen v lobby (náhled); svět se mezitím nekreslí.
 - Vzhled jde zvolit jen při založení postavy. Modely mají vlk, pavouk (lesní snovač) a krysa
   (polní ušák); kanec, brouci a kamenný krunýř jsou procedurální.
 - Bez WebGL náhled v lobby nefunguje (jen text).
+- Rozmístění jmenovek posouvá jen nahoru (ne do stran), plovoucí čísla poškození se
+  nerozestupují (krátce překryjí jmenovku). V davu nad strop 240 px a u horního okraje
+  obrazovky se jmenovky překrývají. Změna velikosti bubliny (např. text zalomený jinak po
+  změně měřítka) se projeví nejpozději do 500 ms.
+- M4.3.1: měkké stíny jsou jen širší PCF (three r187 nemá PCFSoft ani levné VSM bez dalšího
+  průchodu), bez ambient occlusion. Pobřeží potoka kopíruje mřížku 1 m (schodovité hrany),
+  pěna je zakrývá jen částečně. Porost se přestavuje po půl buňce, okraj okna se proto posouvá
+  skokem (zmenšování na okraji ho skrývá). Akvarelové textury trávy a hlíny jsou samy o sobě
+  měkké; detail je přidává jen zrnem a porostem.

@@ -1,0 +1,97 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CHAT_SETTINGS_STORAGE_KEY,
+  DEFAULT_CHAT_SETTINGS,
+  createChatSettingsStore,
+  parseChatSettings,
+  type ChatSettingsStorage,
+} from './chat-settings';
+
+function memoryStorage(initial?: string): ChatSettingsStorage & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  if (initial !== undefined) data.set(CHAT_SETTINGS_STORAGE_KEY, initial);
+  return {
+    data,
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => void data.set(key, value),
+  };
+}
+
+describe('parseChatSettings', () => {
+  it('gives the defaults for nothing, garbage, other types and newer versions', () => {
+    expect(DEFAULT_CHAT_SETTINGS).toEqual({
+      version: 1,
+      fontSize: 'medium',
+      bubbles: true,
+      profanityFilter: true,
+      channel: 'say',
+    });
+    expect(parseChatSettings(null)).toEqual(DEFAULT_CHAT_SETTINGS);
+    expect(parseChatSettings('{oops')).toEqual(DEFAULT_CHAT_SETTINGS);
+    expect(parseChatSettings('[1,2]')).toEqual(DEFAULT_CHAT_SETTINGS);
+    expect(parseChatSettings('"text"')).toEqual(DEFAULT_CHAT_SETTINGS);
+    expect(parseChatSettings(JSON.stringify({ version: 2, fontSize: 'large' }))).toEqual(
+      DEFAULT_CHAT_SETTINGS,
+    );
+  });
+
+  it('salvages valid fields and defaults the rest', () => {
+    expect(
+      parseChatSettings(
+        JSON.stringify({ version: 1, fontSize: 'large', bubbles: 'yes', channel: 'zone', x: 1 }),
+      ),
+    ).toEqual({ ...DEFAULT_CHAT_SETTINGS, fontSize: 'large', channel: 'zone' });
+    expect(
+      parseChatSettings(
+        JSON.stringify({ fontSize: 'huge', profanityFilter: false, channel: 'whisper' }),
+      ),
+    ).toEqual({ ...DEFAULT_CHAT_SETTINGS, profanityFilter: false });
+  });
+});
+
+describe('createChatSettingsStore', () => {
+  it('loads, updates, persists and notifies on change only', () => {
+    const storage = memoryStorage(JSON.stringify({ version: 1, fontSize: 'small' }));
+    const store = createChatSettingsStore({ storage });
+    expect(store.get().fontSize).toBe('small');
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.update({ bubbles: false });
+    expect(store.get()).toEqual({ ...DEFAULT_CHAT_SETTINGS, fontSize: 'small', bubbles: false });
+    expect(JSON.parse(storage.data.get(CHAT_SETTINGS_STORAGE_KEY) ?? '{}')).toEqual(store.get());
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.update({ bubbles: false });
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(Object.isFrozen(store.get())).toBe(true);
+  });
+
+  it('rejects invalid values and keeps the old ones', () => {
+    const store = createChatSettingsStore({ storage: null });
+    expect(() => store.set({ ...DEFAULT_CHAT_SETTINGS, fontSize: 'huge' as never })).toThrow();
+    expect(store.get()).toEqual(DEFAULT_CHAT_SETTINGS);
+  });
+
+  it('falls back to memory when the storage throws', () => {
+    const storage: ChatSettingsStorage = {
+      getItem: () => {
+        throw new Error('blocked');
+      },
+      setItem: () => {
+        throw new Error('blocked');
+      },
+    };
+    const store = createChatSettingsStore({ storage });
+    expect(store.get()).toEqual(DEFAULT_CHAT_SETTINGS);
+    store.update({ channel: 'zone' });
+    expect(store.get().channel).toBe('zone');
+  });
+
+  it('unsubscribes', () => {
+    const store = createChatSettingsStore({ storage: null });
+    const listener = vi.fn();
+    const off = store.subscribe(listener);
+    off();
+    store.update({ fontSize: 'large' });
+    expect(listener).not.toHaveBeenCalled();
+  });
+});

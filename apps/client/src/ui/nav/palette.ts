@@ -1,0 +1,61 @@
+/**
+ * Presentation colours of the minimap and the zone map (docs/milestones/M4.5.md §7.3). Not game
+ * data: only the look of the map. Difficulty colours follow `conBand` (@ronnage/shared); every
+ * dot also has a shape, so colour is never the only cue.
+ */
+import type { ConBand, GroundType, PropModel } from '@ronnage/content-schema';
+
+export const GROUND_COLORS: Readonly<Record<GroundType, string>> = {
+  grass: '#5d7a3f',
+  forest: '#3e5a2e',
+  dirt: '#8c7550',
+  cobble: '#8f8a80',
+  water: '#3d6f94',
+  rock: '#77746c',
+  bridge: '#8a6a44',
+  ford: '#5f8fa8',
+};
+
+/** Background of a zone without a map scene (flat placeholder) and outside the zone. */
+export const FLAT_GROUND_COLOR = GROUND_COLORS.grass;
+export const OUTSIDE_COLOR = '#1b2126';
+
+/** Structures drawn as rotated rectangles (darker than the ground around them). */
+export const STRUCTURE_COLORS: Readonly<Partial<Record<PropModel, string>>> = {
+  wall: '#3f3a33',
+  house: '#6b4a35',
+  gate: '#4d4236',
+  fence: '#5a4a36',
+  bridge: '#7a5a38',
+  stall: '#7a5c3c',
+  ruin_tower: '#56524b',
+  well: '#4c5a66',
+};
+
+/** Trees and large rocks drawn as small dots. */
+export const DOT_COLORS: Readonly<Partial<Record<PropModel, string>>> = {
+  tree_pine: '#253d1f',
+  tree_oak: '#2f4a22',
+  rock_large: '#9a978d',
+};
+
+export const CON_COLORS: Readonly<Record<ConBand, string>> = {
+  trivial: '#9a9a9a',
+  easy: '#6fcf7a',
+  even: '#f2efe6',
+  hard: '#f0a043',
+  deadly: '#e0544c',
+};
+
+export const PLAYER_COLOR = '#5aa8f0';
+export const SELF_COLOR = '#f3dc9a';
+export const TARGET_RING_COLOR = '#ffd75e';
+export const PIN_COLOR = '#e4553f';
+export const TOWN_COLOR = '#d9b45a';
+export const OUTLINE_COLOR = 'rgba(8, 10, 12, 0.85)';
+export const RIM_COLOR = 'rgba(217, 180, 90, 0.55)';
+export const NORTH_COLOR = '#f3dc9a';
+/** Unexplored fog cell on the zone map (alpha in the colour). */
+export const FOG_COLOR = 'rgba(10, 13, 16, 0.82)';
+/** Opacity of dead mobs. */
+export const DEAD_ALPHA = 0.35;

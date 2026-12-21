@@ -4,14 +4,24 @@
  * state callbacks; holds no game rules. The own character follows the server paths at once
  * (`SelfMotion`, no straight-line prediction, ADR 0012), everybody else ~120 ms in the past
  * (interpolation buffers).
+ * M4.6 (ADR 0022): keyboard steering is predicted (`SelfMotion` mode `steer` with the zone's
+ * collision grid) and reconciled with `steer_ack`; a per-frame hook lets the app poll the keys
+ * before the figure moves; the camera eases behind a figure steered forward (`camera-follow.ts`).
  */
-import type { ZoneScene } from '@ronnage/content-schema';
+import type { ConBandRules, ZoneScene } from '@ronnage/content-schema';
+import type { CollisionGrid, SteerAckSample, SteerReconcileResult } from '@ronnage/shared';
 import { Frustum, Matrix4, Raycaster, Sphere, Vector2, Vector3, type Camera } from 'three';
 import type { Translate } from '../i18n/translator';
 import type { MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
 import { nextTabTarget, pickEntity } from '../util/targeting';
+import {
+  CAMERA_FOLLOW_RATE as YAW_FOLLOW_RATE,
+  CameraFollow,
+  type CameraFollowIntent,
+} from './camera-follow';
 import { CameraRig } from './camera-rig';
+import { ChatBubbles } from './chat-bubbles';
 import { setSharedTextureMaxPx } from './assets/asset-registry';
 import type { FloatingKind } from './combat-fx';
 import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS } from './figures/culling';
@@ -22,9 +32,11 @@ import {
   type LodEntry,
 } from './figures/figure-lod';
 import { FloatingTexts } from './floating-text';
+import { LABEL_PRIORITY } from './label-layout';
 import { LevelUpEffects } from './level-up-fx';
 import { MobFigures } from './mobs';
 import { MoveMarker } from './move-marker';
+import { NameplateDeclutter, type BubbleRef, type NameplateRef } from './nameplate-declutter';
 import { PlayerFigures } from './players';
 import { SelectionRing } from './selection';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
@@ -65,12 +77,21 @@ export function renderDebugEnabled(search: string, dev: boolean): boolean {
 /** Source of the Q/E camera rotation direction (+1, -1 or 0), read every frame. */
 export type YawInput = () => number;
 
+/** M4.6: called at the start of every frame (before the own figure moves) with the frame time. */
+export type FrameHook = (dtS: number) => void;
+
 export class WorldView {
   readonly rig = new CameraRig();
   private readonly world: WorldScene;
   private readonly players: PlayerFigures;
   private readonly mobs: MobFigures;
   private readonly floating: FloatingTexts;
+  /** Screen-space nameplate declutter (runs between the WebGL render and the CSS2D layer). */
+  private readonly declutter = new NameplateDeclutter();
+  /** Reused list of the nameplates handed to the declutter every frame. */
+  private readonly plateBuffer: NameplateRef[] = [];
+  /** Frame time of the current frame (the declutter eases shifts with it). */
+  private frameDtS = 0;
   private readonly levelUps: LevelUpEffects;
   private readonly ring: SelectionRing;
   private readonly raycaster = new Raycaster();
@@ -80,12 +101,20 @@ export class WorldView {
   private readonly self = new SelfMotion();
   private readonly view: RenderView;
   private readonly selfPosition = new Vector3();
+  /** Camera position of the current frame (M4.3.1 `WorldScene.updateView`). */
+  private readonly cameraPosition = new Vector3();
   /** Where the camera rests when there is no own figure (spawn point of the zone). */
   private readonly home = new Vector3();
   private readonly classColors = new Map<string, string>();
   private selfId: number | null = null;
   private yawInput: YawInput = () => 0;
   private pitchInput: YawInput = () => 0;
+  // M4.6
+  private frameHook: FrameHook | null = null;
+  private readonly cameraFollow = new CameraFollow();
+  private cameraFollowIntent: CameraFollowIntent | null = null;
+  private cameraFollowEnabled = true;
+  private userRotating: () => boolean = () => false;
   private lodTimerS = 0;
   private readonly frustum = new Frustum();
   private readonly projScreen = new Matrix4();
@@ -118,6 +147,7 @@ export class WorldView {
       this.rig,
       (dtS) => this.frame(dtS),
       this.quality,
+      (camera, width, height) => this.layoutLabels(camera, width, height),
     );
     const dev = Boolean((import.meta.env as { DEV?: boolean } | undefined)?.DEV);
     this.debug =
@@ -148,6 +178,54 @@ export class WorldView {
   /** Fallback walking speed of the own figure (`welcome.playerSpeedMps`). */
   setPlayerSpeed(mps: number): void {
     this.self.setSpeed(mps);
+  }
+
+  // --- M4.6 steering and camera follow -------------------------------------------------------
+
+  /** Runs `hook` at the start of every frame (the app polls the movement keys there). */
+  setFrameHook(hook: FrameHook | null): void {
+    this.frameHook = hook;
+  }
+
+  /** Server tick rate (`welcome.tickRateHz`): the steering prediction steps once per tick. */
+  setTickRate(hz: number): void {
+    if (Number.isFinite(hz) && hz > 0) this.self.setTickMs(1000 / hz);
+  }
+
+  /** Collision grid of the current zone (null until loaded: steering is then not predicted). */
+  setCollisionGrid(grid: CollisionGrid | null): void {
+    this.self.setCollisionGrid(grid);
+  }
+
+  /** A new steering intent was sent (`steer {angle, seq}`; heartbeats are not reported). */
+  steerIntent(seq: number, angle: number | null, speedMps: number): void {
+    this.marker.hide();
+    this.self.steer(seq, angle, speedMps);
+  }
+
+  /** The speed of the current steering intent changed (run lockout). */
+  steerSpeed(speedMps: number): void {
+    this.self.steerSpeed(speedMps);
+  }
+
+  /** A `steer_ack` for the own character (reconciliation); null when not steering. */
+  steerAck(ack: SteerAckSample): SteerReconcileResult | null {
+    return this.self.steerAck(ack);
+  }
+
+  /** What the camera follows (steering heading and forward keys), null when not steering. */
+  setCameraFollow(follow: CameraFollowIntent | null): void {
+    this.cameraFollowIntent = follow;
+  }
+
+  /** Setting `camera.autoFollow`. */
+  setCameraFollowEnabled(enabled: boolean): void {
+    this.cameraFollowEnabled = enabled;
+  }
+
+  /** Whether the player turns the camera now (drag, Q/E): user rotation always wins. */
+  setUserRotating(source: () => boolean): void {
+    this.userRotating = source;
   }
 
   placeZone(zone: ZoneLayout): void {
@@ -239,6 +317,38 @@ export class WorldView {
     if (at) this.levelUps.spawn(at.x, at.y, at.z, performance.now());
   }
 
+  // --- M4.7 chat bubbles (docs/milestones/M4.7.md §10.6): created on first use. ---------------
+  private chatBubbles: ChatBubbles | null = null;
+  private chatBubblesEnabled = true;
+
+  /** M4.7: speech bubble above a visible player (Okolí; the text is already masked). */
+  showChatBubble(entityId: number, text: string): void {
+    if (!this.chatBubblesEnabled || !this.players.position(entityId)) return;
+    this.chatBubbles ??= new ChatBubbles(this.world.scene);
+    this.chatBubbles.show(entityId, text, performance.now());
+  }
+
+  /** M4.7: chat setting "Bubliny nad hlavami"; off removes the visible bubbles. */
+  setChatBubbles(enabled: boolean): void {
+    this.chatBubblesEnabled = enabled;
+    this.chatBubbles?.setEnabled(enabled);
+  }
+
+  /**
+   * M4.5: drawn position and heading of the own figure (heading as in the state:
+   * `atan2(dx, dz)`, 0 = facing +z = south), null before `self`.
+   */
+  selfPose(): { x: number; z: number; heading: number } | null {
+    if (this.selfId === null || !this.self.known) return null;
+    const { x, z, heading } = this.self.pose;
+    return { x, z, heading };
+  }
+
+  /** M4.5: own level and difficulty bands for the mob nameplate colours. */
+  setViewerLevel(level: number, bands: ConBandRules | null): void {
+    this.mobs.setViewerLevel(level, bands);
+  }
+
   setSelf(id: number | null): void {
     // `self` is repeated after a reconnection: keep the motion state for the same entity.
     if (id === this.selfId) return;
@@ -274,6 +384,14 @@ export class WorldView {
     return true;
   }
 
+  /**
+   * M4.5: a re-timed path (walk/run switch, ADR 0016) under the `seq` of the path being followed;
+   * accepted even while a newer intent waits for its answer. The move marker stays where it is.
+   */
+  retimePath(points: readonly number[], speed: number, seq: number): boolean {
+    return this.self.retime(points, speed, seq);
+  }
+
   /** The server refused intent `seq`; false (ignored) unless it is the newest one. */
   rejectMove(seq: number): boolean {
     if (!this.self.reject(seq)) return false;
@@ -298,10 +416,14 @@ export class WorldView {
     this.players.clear();
     this.mobs.clear();
     this.floating.clear();
+    this.chatBubbles?.clear();
     this.levelUps.clear();
+    this.declutter.reset();
     this.setTarget(null);
     this.selfId = null;
     this.forgetSelf();
+    this.cameraFollowIntent = null;
+    this.cameraFollow.reset();
   }
 
   /**
@@ -367,9 +489,54 @@ export class WorldView {
     this.marker.hide();
   }
 
+  /**
+   * Moves overlapping nameplates (and the speech bubbles above them) up in screen space; the own
+   * nameplate and then the current target keep their place (label-layout.ts).
+   */
+  private layoutLabels(camera: Camera, width: number, height: number): void {
+    const plates = this.plateBuffer;
+    plates.length = 0;
+    this.players.collectNameplates(plates);
+    this.mobs.collectNameplates(plates);
+    this.declutter.update(
+      camera,
+      width,
+      height,
+      this.frameDtS,
+      performance.now(),
+      plates,
+      this.labelPriorityOf,
+      this.bubbleOf,
+    );
+    // Keep no references to removed figures until the next frame.
+    plates.length = 0;
+  }
+
+  /** Label priority (own nameplate, then the target); bound once, called per label and frame. */
+  private readonly labelPriorityOf = (id: number): number =>
+    id === this.selfId
+      ? LABEL_PRIORITY.self
+      : id === this.targetId
+        ? LABEL_PRIORITY.target
+        : LABEL_PRIORITY.other;
+
+  private readonly bubbleOf = (id: number): BubbleRef | null =>
+    this.chatBubbles?.anchorOf(id) ?? null;
+
   private frame(dtS: number): void {
+    this.frameDtS = dtS;
+    this.frameHook?.(dtS);
     this.rig.rotateByKeys(this.yawInput(), dtS);
     this.rig.tiltByKeys(this.pitchInput(), dtS);
+    // M4.6: ease behind a figure steered forward (never while the player turns the camera).
+    const followYaw = this.cameraFollow.update({
+      dtS,
+      enabled: this.cameraFollowEnabled && this.self.mode === 'steer',
+      follow: this.cameraFollowIntent,
+      userRotating: this.userRotating(),
+      currentYaw: this.rig.currentYaw,
+    });
+    if (followYaw !== null) this.rig.followYaw(followYaw, dtS, YAW_FOLLOW_RATE);
     const selfPose = this.self.known ? this.self.update(dtS) : null;
     const now = performance.now();
     const heightAt = (x: number, z: number) => this.world.heightAt(x, z);
@@ -382,6 +549,7 @@ export class WorldView {
       this.assignLod();
     }
     this.floating.update(now);
+    this.chatBubbles?.update(now, (id) => this.players.position(id));
     this.levelUps.update(now);
     const target = this.targetId;
     const mobAt = target === null ? null : this.mobs.position(target);
@@ -394,5 +562,7 @@ export class WorldView {
     const focus = this.players.selfPosition(this.selfPosition) ? this.selfPosition : this.home;
     this.rig.target.lerp(focus, smoothingFactor(dtS, CAMERA_FOLLOW_RATE));
     this.world.focus(this.rig.target.x, this.rig.target.z);
+    // M4.3.1: sky, ground cover, tree LOD and roof fade follow the camera and the own figure.
+    this.world.updateView(this.rig.position(this.cameraPosition), focus);
   }
 }

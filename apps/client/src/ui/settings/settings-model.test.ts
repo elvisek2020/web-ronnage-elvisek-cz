@@ -9,6 +9,7 @@ import {
   VOLUME_RANGE,
   parseRangeValue,
   settingsPanelModel,
+  withAutoFollow,
   withInvert,
   withMuted,
   withQuality,
@@ -18,6 +19,16 @@ import {
 } from './settings-model';
 
 const BASE: ClientSettings = structuredClone(DEFAULT_SETTINGS);
+
+describe('camera follow setting (M4.6)', () => {
+  it('toggles camera.autoFollow and shows it in the model', () => {
+    const off = withAutoFollow(BASE, false);
+    expect(off.camera).toEqual({ ...BASE.camera, autoFollow: false });
+    expect(ClientSettingsSchema.safeParse(off).success).toBe(true);
+    expect(settingsPanelModel(off, BASE).autoFollow).toBe(false);
+    expect(settingsPanelModel(BASE, BASE).autoFollow).toBe(true);
+  });
+});
 
 describe('settings updates', () => {
   it('change one leaf and leave the input untouched', () => {
@@ -45,7 +56,11 @@ describe('settings updates', () => {
     expect(withMuted(BASE, 'master', true).audio.master).toEqual({ volume: 80, muted: true });
     expect(withQuality(BASE, 'low').graphics).toEqual({ quality: 'low', showFps: false });
     expect(withShowFps(BASE, true).graphics).toEqual({ quality: 'high', showFps: true });
-    expect(withInvert(BASE, true).camera).toEqual({ sensitivity: 1, invert: true });
+    expect(withInvert(BASE, true).camera).toEqual({
+      sensitivity: 1,
+      invert: true,
+      autoFollow: true,
+    });
   });
 
   it('always produce settings the schema accepts', () => {

@@ -13,19 +13,24 @@ import { createEmailVerificationGate } from './auth/email-verification';
 import { createAccessTokenService } from './auth/tokens';
 import { CharacterSaveBarrier } from './characters/save-barrier';
 import { DEFAULT_HTTP_RATE_LIMITS, scaleRateLimits } from './http/rate-limit';
+import { startHousekeeping } from './housekeeping';
 import {
+  buildPasswordResetEmail,
   buildVerificationEmail,
   createMailer,
   createMailTranslator,
   mailerOptionsFromConfig,
-  VERIFICATION_EMAIL_I18N_KEYS,
+  SERVER_I18N_KEYS,
 } from './mail';
 import { createMetrics, createMetricsServer } from './metrics';
 import {
   createAccountRepository,
+  createBugReportRepository,
   createCharacterRepository,
   createDatabase,
   createEmailVerificationRepository,
+  createModerationRepository,
+  createPasswordResetRepository,
   createSessionRepository,
 } from './persistence';
 import { APP_VERSION } from './version';
@@ -52,10 +57,13 @@ async function main(config: Config, log: Logger): Promise<void> {
   });
   const characters = createCharacterRepository(database.db);
   const accounts = createAccountRepository(database.db);
+  // M4.7 (ADR 0023, ADR 0024): roles, blocks, sanctions, reports, GM audit.
+  const moderation = createModerationRepository(database.db);
 
   // M4.1 (ADR 0011): e-mail verification. The translator fails fast on missing e-mail texts; the
   // SMTP check only logs (a mail server outage must not keep the game down).
-  const translate = createMailTranslator(content.i18n.cs, VERIFICATION_EMAIL_I18N_KEYS);
+  // P1: every server-rendered key (verification + password reset e-mails) is compiled up front.
+  const translate = createMailTranslator(content.i18n.cs, SERVER_I18N_KEYS);
   const mailer = createMailer(mailerOptionsFromConfig(config), log, config.NODE_ENV);
   const emailGate = createEmailVerificationGate(accounts, config.EMAIL_VERIFICATION_REQUIRED);
   log.info(
@@ -75,6 +83,22 @@ async function main(config: Config, log: Logger): Promise<void> {
   if (config.NODE_ENV !== 'production' && config.JWT_SECRET === DEV_JWT_SECRET) {
     log.warn('JWT_SECRET is not set: using the insecure development default');
   }
+
+  // P1 (docs/milestones/P1.md §5): retention of bug reports and stale reset tokens; M4.7 §6.6:
+  // resolved player reports.
+  const passwordResets = createPasswordResetRepository(database.db);
+  const bugReports = createBugReportRepository(database.db);
+  const housekeeping = startHousekeeping({
+    bugReports,
+    passwordResets,
+    retentionDays: config.BUG_REPORT_RETENTION_DAYS,
+    playerReports: moderation,
+    playerReportRetentionDays: config.PLAYER_REPORT_RETENTION_DAYS,
+    intervalMs: config.HOUSEKEEPING_INTERVAL_S * 1000,
+    now: Date.now,
+    logger: log,
+    metrics,
+  });
 
   const rateLimitScale = config.HTTP_RATE_LIMIT_SCALE;
   if (rateLimitScale > 1) {
@@ -99,6 +123,8 @@ async function main(config: Config, log: Logger): Promise<void> {
     autosaveIntervalS: config.AUTOSAVE_INTERVAL_S,
     // M4.2 §7.2: one per process; createGameServer hands it to the HTTP API too.
     saveBarrier: new CharacterSaveBarrier(),
+    moderation,
+    moderationPollIntervalS: config.MODERATION_POLL_INTERVAL_S,
     pingDb: () => database.ping(),
     gracefulShutdown: true,
     api: {
@@ -107,6 +133,9 @@ async function main(config: Config, log: Logger): Promise<void> {
       emailVerifications: createEmailVerificationRepository(database.db),
       mailer,
       composeVerificationEmail: (input) => buildVerificationEmail(input, translate),
+      passwordResets,
+      composePasswordResetEmail: (input) => buildPasswordResetEmail(input, translate),
+      bugReports,
       characters,
       tokens,
       content,
@@ -125,11 +154,20 @@ async function main(config: Config, log: Logger): Promise<void> {
           resendCooldownS: config.EMAIL_RESEND_COOLDOWN_S,
           resendMaxPerDay: config.EMAIL_RESEND_MAX_PER_DAY,
         },
+        passwordReset: {
+          // Without a mail transport no link can arrive: the client then hides the link.
+          enabled: mailer.transport !== 'disabled',
+          tokenTtlS: config.PASSWORD_RESET_TTL_S,
+          publicBaseUrl: config.PUBLIC_BASE_URL,
+          cooldownS: config.PASSWORD_RESET_COOLDOWN_S,
+          maxPerDay: config.PASSWORD_RESET_MAX_PER_DAY,
+        },
       },
     },
   });
   gameServer.onBeforeShutdown(() => log.info('shutting down'));
   gameServer.onShutdown(async () => {
+    housekeeping.stop();
     metricsServer.close();
     mailer.close();
     await database.close();

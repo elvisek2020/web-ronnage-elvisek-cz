@@ -18,10 +18,15 @@ import {
   type GridCell,
   type NavGrid,
 } from '../spatial';
-import { Immobile, MovePath, MoveSpeed, SearchCredit } from './components';
+import { Immobile, MovePath, MoveSpeed, SearchCredit, SpeedFactor, Steer } from './components';
 import { PATH_SEARCH_SECTION } from './constants';
 import { findPath, pathCostBound, pathLength, smoothPath, truncatePath } from './pathfinding';
-import { MOVEMENT_ERRORS, type PlanMoveOptions, type StopReason } from './types';
+import {
+  MOVEMENT_ERRORS,
+  type PlanMoveOptions,
+  type SteerEndReason,
+  type StopReason,
+} from './types';
 
 /** `seq` is chosen by the client and echoed back: an unsigned 32-bit integer. */
 const Seq = z.number().int().min(0).max(0xffff_ffff);
@@ -108,6 +113,68 @@ export function stopWalking(ctx: SimContext, mover: Mover, reason: StopReason): 
   ctx.bus.emit('movement.stopped', { entity: mover.entity, reason, x, z, heading });
 }
 
+/** Walking speed without a `SpeedFactor`: `MoveSpeed`, else `balance.movement.player_speed_mps`. */
+function baseSpeed(ctx: SimContext, entity: EntityId): number {
+  return ctx.world.get(entity, MoveSpeed)?.mps ?? ctx.content.balance.movement.player_speed_mps;
+}
+
+/**
+ * @internal M4.5: the speed of a path planned without an explicit speed (base x `SpeedFactor`);
+ * M4.6: also the speed of every steering step.
+ */
+export function factoredSpeed(ctx: SimContext, entity: EntityId): number {
+  return baseSpeed(ctx, entity) * (ctx.world.get(entity, SpeedFactor)?.factor ?? 1);
+}
+
+/**
+ * @internal M4.6 (docs/milestones/M4.6.md §4.3): ends the entity's ACTIVE steering intent with
+ * `reason`: `Steer` keeps its `seq` with `active: false`, `ended` and the current tick, and
+ * `movement.steer_ended` carries the current position. Never touches `MovePath`. Returns false
+ * (no event) when the entity was not steering.
+ */
+export function endSteering(ctx: SimContext, entity: EntityId, reason: SteerEndReason): boolean {
+  const { world, clock } = ctx;
+  if (!world.exists(entity)) return false;
+  const steer = world.get(entity, Steer);
+  if (!steer || !steer.active) return false;
+  world.add(entity, Steer, { ...steer, active: false, ended: reason, tick: clock.tick });
+  const position = world.get(entity, Position);
+  ctx.bus.emit('movement.steer_ended', {
+    entity,
+    seq: steer.seq,
+    reason,
+    x: position?.x ?? 0,
+    z: position?.z ?? 0,
+    tick: clock.tick,
+  });
+  return true;
+}
+
+/**
+ * M4.6 review fix: public form of `endSteering` for other modules (combat ends the steering when
+ * an auto-attack starts, so an own attack and keyboard steering never run together). Returns
+ * false (no event) when the entity was not steering.
+ */
+export function stopSteering(
+  ctx: SimContext,
+  entity: EntityId,
+  reason: SteerEndReason = 'superseded',
+): boolean {
+  return endSteering(ctx, entity, reason);
+}
+
+/**
+ * M4.6 review fix (`movement.steer_reset`): ends active steering (`superseded`, with
+ * `movement.steer_ended`) and removes `Steer`, so the next `movement.steer` with ANY `seq` starts a
+ * new intent. The room calls it (through the command) when a new connection takes the character
+ * over: that page's `seq` counter restarts at 0.
+ */
+export function resetSteering(ctx: SimContext, entity: EntityId): void {
+  if (!ctx.world.exists(entity)) return;
+  endSteering(ctx, entity, 'superseded');
+  ctx.world.remove(entity, Steer);
+}
+
 /**
  * Plans a path for `entity` to `target` and starts walking (M3, docs/milestones/M3.md §5.1).
  * Same checks, budgets and events as `movement.move_to` (M2.md §5.3 steps 1-11; step 1 uses
@@ -120,6 +187,9 @@ export function stopWalking(ctx: SimContext, mover: Mover, reason: StopReason): 
  * max(walkLimit, `max_detour_path_length_m`) with `allowPartial`, else walkLimit. A shortest path
  * between the two limits is cut to its first walkLimit metres (`movement.started.partial`); a
  * longer one is `detour`. `too_far` is only the straight-line check (step 4).
+ *
+ * M4.6 (ADR 0022, M4.6.md §4.4): an accepted plan (a new path, or the trivial "already there"
+ * move) ends the entity's active steering with `superseded`, right after the path is stored.
  */
 export function planMove(
   ctx: SimContext,
@@ -160,6 +230,8 @@ export function planMove(
   // 6. trivial move: already there
   if (distance(position.x, position.z, goal.x, goal.z) < ARRIVED_EPSILON_M) {
     if (ctx.world.has(mover.entity, MovePath)) stopWalking(ctx, mover, 'arrived');
+    // M4.6: an accepted move intent replaces keyboard steering even when there is nothing to walk.
+    endSteering(ctx, mover.entity, 'superseded');
     return { ok: true };
   }
   const goalCell = cellAt(grid, goal.x, goal.z);
@@ -222,15 +294,18 @@ export function planMove(
     partial = true;
   }
   if (points.length > rules.max_waypoints) return reject(MOVEMENT_ERRORS.detour);
-  const speed =
-    speedOption ?? ctx.world.get(mover.entity, MoveSpeed)?.mps ?? rules.player_speed_mps;
+  // M4.5 (ADR 0016): an explicit speed is fixed; otherwise base speed x SpeedFactor.
+  const speed = speedOption ?? factoredSpeed(ctx, mover.entity);
   const path: MovePath = {
     waypoints: points.slice(1).map((p) => ({ x: p.x, z: p.z })),
     speed,
     seq,
   };
   if (by !== undefined) path.by = by;
+  if (speedOption !== undefined) path.fixedSpeed = true;
   ctx.world.add(mover.entity, MovePath, path);
+  // M4.6 (ADR 0022): every new path (own move_to, combat approach, AI) ends keyboard steering.
+  endSteering(ctx, mover.entity, 'superseded');
   ctx.bus.emit('movement.started', {
     entity: mover.entity,
     seq,
@@ -269,4 +344,47 @@ export function setImmobile(world: World, entity: EntityId, immobile: boolean, b
   if (!world.exists(entity)) return;
   if (immobile) world.add(entity, Immobile, { by });
   else world.remove(entity, Immobile);
+}
+
+/** Speeds closer than this count as equal (no re-timing). */
+const SPEED_EPSILON = 1e-9;
+
+/** M4.5: allowed range of a `SpeedFactor` (a factor outside is refused by `setSpeedFactor`). */
+export const SPEED_FACTOR_RANGE = { min: 0.1, max: 4 } as const;
+
+/**
+ * M4.5 (ADR 0016, docs/milestones/M4.5.md §6.2): sets the entity's walking speed multiplier
+ * (`factor` 1 removes the component). When the entity walks a path that was planned without an
+ * explicit speed (`MovePath.fixedSpeed` not set) and the resulting speed differs, the path is
+ * re-timed in place: `MovePath.speed` = base x factor (base = `MoveSpeed`, else
+ * `player_speed_mps`), waypoints and `seq`/`by` unchanged, and `movement.retimed` is emitted.
+ * Returns true when a path was re-timed. No-op (false) for unknown entities and for a factor
+ * that is not finite or outside `SPEED_FACTOR_RANGE`.
+ *
+ * Never runs A*, never touches `SearchCredit` and never emits `movement.started` / `stopped`.
+ */
+export function setSpeedFactor(ctx: SimContext, entity: EntityId, factor: number): boolean {
+  const { world } = ctx;
+  if (!world.exists(entity)) return false;
+  if (
+    !Number.isFinite(factor) ||
+    factor < SPEED_FACTOR_RANGE.min ||
+    factor > SPEED_FACTOR_RANGE.max
+  ) {
+    return false;
+  }
+  if (factor === 1) world.remove(entity, SpeedFactor);
+  else world.add(entity, SpeedFactor, { factor });
+  const path = world.get(entity, MovePath);
+  if (!path || path.fixedSpeed === true) return false;
+  const speed = baseSpeed(ctx, entity) * factor;
+  if (Math.abs(speed - path.speed) <= SPEED_EPSILON) return false;
+  world.add(entity, MovePath, { ...path, speed });
+  const position = world.get(entity, Position);
+  const points = [
+    ...(position ? [{ x: position.x, z: position.z }] : []),
+    ...path.waypoints.map((p) => ({ x: p.x, z: p.z })),
+  ];
+  ctx.bus.emit('movement.retimed', { entity, seq: path.seq, points, speed, tick: ctx.clock.tick });
+  return true;
 }

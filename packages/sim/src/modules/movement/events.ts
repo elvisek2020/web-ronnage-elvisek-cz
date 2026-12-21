@@ -1,5 +1,5 @@
 import type { EntityId } from '../../core';
-import type { StopReason } from './types';
+import type { SteerEndReason, StopReason } from './types';
 
 declare module '../../core/events' {
   interface SimEvents {
@@ -25,6 +25,21 @@ declare module '../../core/events' {
        */
       partial?: boolean;
     };
+    /**
+     * M4.5 (ADR 0016): `setSpeedFactor` changed the speed of a running path WITHOUT planning a
+     * new one (no A*, `MovePath.seq`/`by` unchanged). `points` = the current position, then the
+     * remaining waypoints; `speed` = the new speed. Not emitted for `fixedSpeed` paths. Unlike
+     * `movement.started` it never cancels an auto-attack. The server sends it as `path` with
+     * `retimed: true` to the owner.
+     */
+    'movement.retimed': {
+      entity: EntityId;
+      seq: number;
+      points: { x: number; z: number }[];
+      /** m/s */
+      speed: number;
+      tick: number;
+    };
     /** The entity stopped walking (arrived at the last waypoint, or `movement.stop`). */
     'movement.stopped': {
       entity: EntityId;
@@ -40,6 +55,40 @@ declare module '../../core/events' {
      */
     'movement.stop_requested': {
       entity: EntityId;
+    };
+    /**
+     * M4.6 (ADR 0022): a steering intent with an angle was accepted while the entity was not
+     * steering (inactive -> active; not emitted for a new angle while already steering; metrics).
+     * The auto-attack cancel listens to `movement.steer_intent`, which covers every new intent.
+     */
+    'movement.steer_started': {
+      entity: EntityId;
+      seq: number;
+      tick: number;
+    };
+    /**
+     * M4.6 (review fix): EVERY accepted steering intent with an angle (a new `seq`, also a new
+     * direction while already steering; never a heartbeat). `combat` ends the entity's auto-attack
+     * on it (`command`), so a client cannot keep swinging while it moves with new intents. Emitted
+     * after `movement.steer_started` when both apply.
+     */
+    'movement.steer_intent': {
+      entity: EntityId;
+      seq: number;
+      angle: number;
+      tick: number;
+    };
+    /**
+     * M4.6: steering of intent `seq` ended (active -> inactive). `x`/`z` = position at the end.
+     * The server sends the final `steer_ack {active: false, ended}` to the owner.
+     */
+    'movement.steer_ended': {
+      entity: EntityId;
+      seq: number;
+      reason: SteerEndReason;
+      x: number;
+      z: number;
+      tick: number;
     };
   }
 }

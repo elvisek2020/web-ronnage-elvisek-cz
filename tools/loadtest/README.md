@@ -1,7 +1,10 @@
 # @ronnage/loadtest – boti v zóně
 
-Bot runner milníků M2 ([docs/milestones/M2.md](../../docs/milestones/M2.md) §8.2) a M3
-([docs/milestones/M3.md](../../docs/milestones/M3.md) §8). Ověřuje
+Bot runner milníků M2 ([docs/milestones/M2.md](../../docs/milestones/M2.md) §8.2), M3
+([docs/milestones/M3.md](../../docs/milestones/M3.md) §8), M4.5 (běh,
+[docs/milestones/M4.5.md](../../docs/milestones/M4.5.md) §12.3), M4.6 (pohyb klávesami,
+[docs/milestones/M4.6.md](../../docs/milestones/M4.6.md) §9.2) a M4.7 (chat,
+[docs/milestones/M4.7.md](../../docs/milestones/M4.7.md) §11.2). Ověřuje
 akceptaci „50 botů chodí po zóně a hráč vidí jen okolí“: každý bot jde stejnou cestou jako
 prohlížeč přes veřejný vstup, tedy HTTP API pod `/api` a Colyseus pod `/ws`
 (`@colyseus/sdk` v Node).
@@ -28,9 +31,50 @@ Co bot dělá:
    zkouší to znovu každých 5 s). Mrtvý ani útočící bot nechodí. S `--attack` bot každých 8–20 s
    zaútočí (`attack`) na nejbližšího živého moba do 30 m ze svého `state.mobs`. Počítá útoky,
    zabití, smrti, oživení a `combat_rejected` podle důvodu.
-6. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
+6. Běh (M4.5, ADR 0016): podíl botů daný `--run` (výchozí 0,5 = každý druhý) běhá. Po každé
+   zprávě `self` (vstup, převzetí, obnovení spojení) pošle `set_run {run: true}` a v každém
+   `move_to` posílá `run: true`. Všichni boti počítají přijaté cesty (`path`, včetně přiblížení
+   k mobovi a přečasovaných cest s `retimed: true`) podle rychlosti: chůze
+   (`welcome.playerSpeedMps`), běh (chůze × `balance.movement.run_factor` z bundlu) a jiná.
+   Řádek `path speeds:` v souhrnu ukazuje počty a kolik botů běhá. Běžící bot v boji chodí
+   (bojová prodleva), jeho cesty jsou tedy chůze i běh.
+7. Pohyb klávesami (M4.6, ADR 0022): podíl botů daný `--steer` (výchozí 0) neklikají, ale řídí
+   zprávou `steer`: drží náhodný úhel 1–4 s, pak stojí (`angle: null`) 0,5–2 s a dokud drží
+   směr, opakují zprávu každých 200 ms (heartbeat). Běžící boti (`--run`) posílají u nového
+   záměru `run: true`. Mrtvý nebo bojující bot směr pustí. Počítají `steer_ack`, ukončené záměry
+   podle důvodu (`released` = vlastní pauza, `expired` = server neslyšel heartbeat,
+   `superseded`, `immobile`) a `move_rejected`. **Kontrola zdí:** každých 100 ms ověří svou pozici
+   ze stavu (do 0,05 m od průchozí buňky kolizní mřížky z bundlu, tolerance pokryje 16bitovou
+   kvantizaci stavu) a každé `steer_ack` přesně (pozice musí ležet v průchozí buňce). Jediná
+   pozice ve zdi = selhání běhu. S `--assert-aoi` navíc selže, když je průměrná rychlost mezi
+   dvěma potvrzeními vyšší než rychlost bota (chůze, u běžících běh) + 2/1024 m na tick.
+   Řídící boti se vybírají po dvojicích (podíl 0,5 = boti 2, 3, 6, 7, …), takže s `--run 0.5`
+   běhá polovina řídících i polovina klikajících. Řádek `steering:` v souhrnu (jen s řídícími
+   boty) ukazuje počty, `expired`, porušení zdí, počet zpomalených intervalů (opření o zeď nebo
+   skluz podél ní, tedy důkaz, že kontrola na zeď narazila) a nejvyšší rychlost; JSON má objekt
+   `steer` (`acks`, `expired`, `wallViolations`, `slowed`, …).
+   **Odchylka předpovědi (integrátor M4.6):** každý řídící bot zároveň předpovídá svůj pohyb
+   stejnou třídou jako prohlížeč (`SteerPredictor` z `@ronnage/shared` nad kolizní mřížkou
+   z bundlu, rychlost podle `run_state` včetně bojové prodlevy) a u každého `steer_ack` zapíše
+   vzdálenost předpovědi od potvrzené pozice (`reconcile().error`). Po spawnu, respawnu, útoku
+   nebo serverem ukončeném záměru začne předpověď znovu z pozice ve stavu. Řádek
+   `steering prediction:` ukazuje p50/p95/p99/max, podíl nenulových odchylek a počet skoků
+   (> 3 m); JSON má `steer.desync`. Běh selže, když p95 dosáhne `--max-desync-m` (výchozí 0,5 m,
+   akceptace README „rozdíl pozic pod 0,5 m“). `--lag <ms>` zpozdí provoz řízení (odeslání
+   `steer` a zpracování `steer_ack`, `run_state`, `move_rejected`) o polovinu zadaného round tripu
+   každým směrem, stejně jako `?lag=` v klientovi; stav ani ostatní zprávy nezpožďuje.
+8. Chat (M4.7): s `--chat <za minutu>` (výchozí 0 = boti mlčí) každý bot píše do Okolí
+   (`chat {channel: 'say'}`) zhruba tolikrát za minutu, rozestup je `60 / za minutu` s ± 30 %.
+   Text je krátká neutrální česká věta s počítadlem slovy („Krásné počasí (jedna dva)“), takže
+   se bot nikdy neopakuje (filtr opakovaných zpráv číslice zahazuje, slova ne) a nenarazí na
+   filtr slov ani odkazů. Bot počítá odeslané řádky, vlastní ozvěny, řádky ostatních a každé
+   `chat_rejected` podle důvodu; řádek `chat:` v souhrnu je jen při zapnutém chatu. Nová
+   postava smí psát jednou za 4 s (burst 2), tj. asi 15× za minutu, nejkratší rozestup při
+   `--chat 6` je 7 s: **do 6 zpráv za minutu běh selže při jakémkoli `chat_rejected`**, nad tím se
+   odmítnutí jen počítají.
+9. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
    (`playerCount`). Souhrn bere jen vzorky po doběhnutí rampy.
-7. Na konci odejde (consented leave) a runner vypíše souhrn.
+10. Na konci odejde (consented leave) a runner vypíše souhrn.
 
 ## Spuštění
 
@@ -42,6 +86,11 @@ docker compose up -d --build
 pnpm content:build                       # bundle s mapou zóny pro výběr cílů (stejný commit jako server)
 pnpm loadtest -- --bots 50 --duration 180 --assert-aoi
 pnpm loadtest -- --bots 50 --duration 180 --assert-aoi --attack   # boti navíc bojují s moby
+pnpm loadtest -- --bots 50 --duration 180 --assert-aoi --run 0.5  # akceptace M4.5: půlka botů běhá
+pnpm loadtest -- --bots 50 --duration 120 --attack --run 1        # všichni běhají a bojují (prodleva)
+pnpm loadtest -- --bots 50 --duration 180 --steer 1 --assert-aoi  # akceptace M4.6: všichni řídí klávesami, kontrola zdí
+pnpm loadtest -- --bots 50 --duration 180 --steer 1 --lag 150 --assert-aoi  # totéž při 150 ms odezvě (předpověď p95 < 0,5 m)
+pnpm loadtest -- --bots 20 --duration 90 --chat 4                 # akceptace M4.7: boti si píšou bez odmítnutí
 
 # proti pnpm dev (v .env nastav HTTP_RATE_LIMIT_SCALE=20, metriky jsou na 127.0.0.1:9464)
 pnpm loadtest -- --base-url http://127.0.0.1:5173 \
@@ -54,29 +103,36 @@ nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
 
 ## Přepínače
 
-| Přepínač                | Výchozí                            | Význam                                                                                        |
-| ----------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------- |
-| `--bots <n>`            | `50`                               | počet botů (1–999)                                                                            |
-| `--duration <s>`        | `120`                              | délka běhu v sekundách včetně rampy (musí skončit až po startu posledního bota)               |
-| `--base-url <url>`      | `http://127.0.0.1:8080`            | veřejný vstup: nginx compose stacku, nebo `http://127.0.0.1:5173` pro `pnpm dev`              |
-| `--ramp-ms <ms>`        | `600`                              | rozestup startů botů (nginx: 2 matchmakingy/s z jedné adresy, burst 20)                       |
-| `--wander-radius <m>`   | `60`                               | nejdelší vzdálenost náhodného cíle chůze                                                      |
-| `--bundle <cesta>`      | `content/dist/content.bundle.json` | content bundle s navigační mřížkou (výchozí cesta je od kořene repa, jiná od místa spuštění)  |
-| `--prefix <jméno>`      | `bot`                              | prefix účtů (malá písmena, číslice, pomlčky); jiný prefix = jiná sada účtů a postav           |
-| `--metrics-url <url>`   | –                                  | `/metrics` serveru: z rozdílu histogramu `ronnage_tick_duration_ms` spočítá tick p99          |
-| `--max-tick-p99-ms <n>` | –                                  | selže, když je tick p99 vyšší (vyžaduje `--metrics-url`)                                      |
-| `--assert-aoi`          | vypnuto                            | selže, když medián viditelných hráčů není menší než medián všech hráčů v zóně                 |
-| `--attack`              | vypnuto                            | boti občas zaútočí na nejbližšího viditelného moba (M3)                                       |
-| `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL` |
-| `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                   |
+| Přepínač                | Výchozí                            | Význam                                                                                                                                                                                                                  |
+| ----------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--bots <n>`            | `50`                               | počet botů (1–999)                                                                                                                                                                                                      |
+| `--duration <s>`        | `120`                              | délka běhu v sekundách včetně rampy (musí skončit až po startu posledního bota)                                                                                                                                         |
+| `--base-url <url>`      | `http://127.0.0.1:8080`            | veřejný vstup: nginx compose stacku, nebo `http://127.0.0.1:5173` pro `pnpm dev`                                                                                                                                        |
+| `--ramp-ms <ms>`        | `600`                              | rozestup startů botů (nginx: 2 matchmakingy/s z jedné adresy, burst 20)                                                                                                                                                 |
+| `--wander-radius <m>`   | `60`                               | nejdelší vzdálenost náhodného cíle chůze                                                                                                                                                                                |
+| `--bundle <cesta>`      | `content/dist/content.bundle.json` | content bundle s navigační mřížkou (výchozí cesta je od kořene repa, jiná od místa spuštění)                                                                                                                            |
+| `--prefix <jméno>`      | `bot`                              | prefix účtů (malá písmena, číslice, pomlčky); jiný prefix = jiná sada účtů a postav                                                                                                                                     |
+| `--metrics-url <url>`   | –                                  | `/metrics` serveru: z rozdílu histogramu `ronnage_tick_duration_ms` spočítá tick p99                                                                                                                                    |
+| `--max-tick-p99-ms <n>` | –                                  | selže, když je tick p99 vyšší (vyžaduje `--metrics-url`)                                                                                                                                                                |
+| `--assert-aoi`          | vypnuto                            | selže, když medián viditelných hráčů není menší než medián všech hráčů v zóně, když přišla cesta jinou rychlostí než chůze či běh (M4.5), nebo když řídící bot mezi dvěma `steer_ack` jel rychleji než chůze/běh (M4.6) |
+| `--attack`              | vypnuto                            | boti občas zaútočí na nejbližšího viditelného moba (M3)                                                                                                                                                                 |
+| `--run <podíl>`         | `0.5`                              | podíl běhajících botů 0–1 (M4.5); rozložený rovnoměrně podle čísla bota                                                                                                                                                 |
+| `--steer <podíl>`       | `0`                                | podíl botů, které řídí zprávou `steer` místo klikání (M4.6), rozložený po dvojicích botů (nezávisle na `--run`); zapíná kontrolu zdí                                                                                    |
+| `--lag <ms>`            | `0`                                | simulovaný round trip provozu řízení u řídících botů, 0–1000 ms (M4.6); polovina každým směrem                                                                                                                          |
+| `--max-desync-m <m>`    | `0.5`                              | limit p95 odchylky předpovědi řídících botů od `steer_ack` (M4.6); dosažení = selhání                                                                                                                                   |
+| `--chat <za minutu>`    | `0`                                | řádky do Okolí na bota a minutu, 0–60 (M4.7); do 6 selže běh při jakémkoli `chat_rejected`                                                                                                                              |
+| `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL`                                                                                                                           |
+| `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                                                                                                                                             |
 
 Návratové kódy skriptu: `0` všichni boti se připojili, žádné chyby a platí zapnuté kontroly,
 `1` selhání (důvody vypíše poslední řádek), `2` špatné argumenty nebo nečitelný bundle. pnpm
 může kód `2` ohlásit jako obecné selhání (1), skutečný důvod je ve výpisu.
 
 Odmítnuté pohyby (`too_far`, `detour`, `unreachable`, `busy`, u mrtvého bota `immobile`…) ani odmítnuté
-útoky (`combat_rejected`) nejsou chyba, jen se počítají. Chybou jsou
-zprávy `error` od serveru, výpadky spojení a odpojení, o které bot nežádal.
+útoky (`combat_rejected`) nejsou chyba, jen se počítají, stejně jako vypršené záměry řízení
+(`expired`, M4.6). Odmítnuté řádky chatu jsou chyba jen s `--chat` do 6 (viz výše). Chybou jsou
+zprávy `error` od serveru, výpadky spojení, odpojení, o které bot nežádal, a pozice řídícího bota
+ve zdi.
 
 ## Limity HTTP API a `HTTP_RATE_LIMIT_SCALE`
 
@@ -124,4 +180,5 @@ Postavy botů zůstávají v databázi i se svou poslední pozicí. Další běh
 - Kontrola AOI dává smysl, až se boti rozejdou. Noví boti začínají na spawn pointu, takže pro
   `--assert-aoi` nech běh aspoň 2–3 minuty.
 - Logika je v testovatelných modulech (`src/args.ts`, `identity.ts`, `nav.ts`, `walk.ts`,
-  `metrics.ts`, `summary.ts`, `verify.ts`), unit testy: `pnpm vitest run --project loadtest`.
+  `run.ts`, `steer.ts`, `chat.ts`, `metrics.ts`, `summary.ts`, `verify.ts`), unit testy:
+  `pnpm vitest run --project loadtest`.

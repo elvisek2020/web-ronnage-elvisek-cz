@@ -68,6 +68,7 @@ describe('ZoneRoom join', () => {
         spawnZ: TEST_ZONE.spawn_point.z,
       },
       playerSpeedMps: TEST_BALANCE.movement.player_speed_mps,
+      runFactor: TEST_BALANCE.movement.run_factor,
     });
 
     const self = await log.next<SelfMessage>('self');
@@ -351,7 +352,7 @@ describe('ZoneRoom messages', () => {
   it('drops messages over the per-type rate limit with rate_limited', async () => {
     const { room, log } = await joinAs(harness, harness.characters.add());
     for (let i = 0; i <= CLIENT_MESSAGE_RATE_LIMITS.chat; i++) {
-      room.send('chat', { channel: 'local', text: `ahoj ${i}` });
+      room.send('chat', { channel: 'say', text: `ahoj ${i}` });
     }
     await expect(log.next('error')).resolves.toEqual(ERROR_CODES.rate_limited);
     expect(room.connection.isOpen).toBe(true);

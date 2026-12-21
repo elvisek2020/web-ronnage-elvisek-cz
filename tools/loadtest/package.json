@@ -13,6 +13,7 @@
     "@ronnage/content-schema": "workspace:*",
     "@ronnage/mail-sink": "workspace:*",
     "@ronnage/protocol": "workspace:*",
+    "@ronnage/shared": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -1,0 +1,114 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { FOLLOW_LEAD_S, SNAP_ERROR_M } from '../../render/self-motion';
+import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
+import { TEST_WORLD_GUIDE } from '../../world-guide';
+import type { CircleView } from './geometry';
+import {
+  circleMarks,
+  entityMarkStyle,
+  minimapRadiusM,
+  stepMinimapZoom,
+  type MarkEntity,
+} from './marks';
+import { CON_COLORS, PLAYER_COLOR } from './palette';
+
+const bands = TEST_WORLD_GUIDE.conBands;
+
+const mob = (over: Partial<MarkEntity> = {}): MarkEntity => ({
+  id: 7,
+  kind: 'mob',
+  x: 100,
+  z: 100,
+  dead: false,
+  level: 3,
+  aggressive: false,
+  ...over,
+});
+
+describe('entityMarkStyle', () => {
+  it('players are blue diamonds', () => {
+    expect(entityMarkStyle(mob({ kind: 'player' }), 3, bands, null)).toEqual({
+      shape: 'diamond',
+      color: PLAYER_COLOR,
+      faded: false,
+      ring: false,
+    });
+  });
+
+  it('mobs take the difficulty colour, aggressive ones are triangles, dead ones fade', () => {
+    expect(entityMarkStyle(mob({ level: 3 }), 3, bands, null).color).toBe(CON_COLORS.even);
+    expect(entityMarkStyle(mob({ level: 10 }), 3, bands, null).color).toBe(CON_COLORS.deadly);
+    expect(entityMarkStyle(mob({ level: 1 }), 6, bands, null).color).toBe(CON_COLORS.trivial);
+    expect(entityMarkStyle(mob({ aggressive: true }), 3, bands, null).shape).toBe('triangle');
+    expect(entityMarkStyle(mob({ dead: true }), 3, bands, null).faded).toBe(true);
+    expect(entityMarkStyle(mob(), 3, null, null).color).toBe(CON_COLORS.even);
+  });
+
+  it('rings the target', () => {
+    expect(entityMarkStyle(mob(), 3, bands, 7).ring).toBe(true);
+    expect(entityMarkStyle(mob(), 3, bands, 8).ring).toBe(false);
+  });
+});
+
+describe('circleMarks', () => {
+  const view: CircleView = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 40, radiusPx: 90 };
+  const options = { selfLevel: 3, conBands: bands, targetId: null, pin: null, town: null };
+
+  it('keeps only entities inside the circle', () => {
+    const marks = circleMarks(
+      view,
+      [mob({ id: 1, x: 120 }), mob({ id: 2, x: 150 }), mob({ id: 3, kind: 'player', z: 80 })],
+      options,
+    );
+    expect(marks.map((mark) => mark.key)).toEqual(['mob:1', 'player:3']);
+    expect(marks[0]).toMatchObject({ sx: 45, sy: 0, clamped: false });
+  });
+
+  it('clamps the town and the pin to the rim and draws the target last', () => {
+    const marks = circleMarks(view, [mob({ id: 1 }), mob({ id: 2, x: 110 })], {
+      ...options,
+      targetId: 1,
+      town: { x: 100, z: 300 },
+      pin: { x: 110, z: 100 },
+    });
+    expect(marks.map((mark) => mark.key)).toEqual(['town', 'pin', 'mob:2', 'mob:1']);
+    expect(marks[0]).toMatchObject({ shape: 'town', clamped: true, sx: 0 });
+    expect(marks[0]?.sy).toBeCloseTo(84, 9); // rim 90 − 6 px inset
+    expect(marks[1]).toMatchObject({ shape: 'pin', clamped: false });
+    expect(marks[3]?.ring).toBe(true);
+  });
+});
+
+describe('minimap zoom', () => {
+  it('steps through the radii and clamps', () => {
+    expect(MINIMAP_ZOOM_RADII_M).toEqual([24, 40, 60, 72]);
+    expect(stepMinimapZoom(1, 1)).toBe(0); // zoom in = smaller radius
+    expect(stepMinimapZoom(0, 1)).toBe(0);
+    expect(stepMinimapZoom(1, -1)).toBe(2);
+    expect(stepMinimapZoom(3, -5)).toBe(3);
+    expect(stepMinimapZoom(2.5, 0)).toBe(1);
+    expect(minimapRadiusM(0)).toBe(24);
+    expect(minimapRadiusM(3)).toBe(72);
+    expect(minimapRadiusM(9)).toBe(72);
+  });
+
+  it('keeps a click anywhere in the widest circle inside the server move limit', () => {
+    // balance.yaml is read as text (the client must not import the content tools).
+    const balance = readFileSync(
+      new URL('../../../../../content/balance.yaml', import.meta.url),
+      'utf8',
+    );
+    const movement = balance.slice(balance.indexOf('\nmovement:'));
+    const number = (key: string): number => {
+      const match = new RegExp(`\\n  ${key}: ([0-9.]+)`).exec(movement);
+      if (!match?.[1]) throw new Error(`balance.movement.${key} missing`);
+      return Number(match[1]);
+    };
+    const runSpeed = number('player_speed_mps') * number('run_factor');
+    const widest = Math.max(...MINIMAP_ZOOM_RADII_M);
+    // Drawn vs server position: the lead band while running plus the snap threshold, + 1 m slack.
+    const drift = runSpeed * FOLLOW_LEAD_S + SNAP_ERROR_M + 1;
+    expect(widest + drift).toBeLessThanOrEqual(number('max_target_distance_m'));
+  });
+});

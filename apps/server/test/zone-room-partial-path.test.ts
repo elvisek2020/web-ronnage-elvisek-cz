@@ -42,6 +42,7 @@ const ZONE = {
   map: MAP.id,
   spawns: [],
   npcs: [],
+  areas: [],
 } as const;
 
 let harness: RoomHarness;
@@ -53,7 +54,7 @@ beforeAll(async () => {
       characters,
       zoneId: ZONE.id,
       content: zoneContent(
-        { ...ZONE, spawns: [], npcs: [] },
+        { ...ZONE, spawns: [], npcs: [], areas: [] },
         {
           maps: [MAP],
           balance: testBalance({

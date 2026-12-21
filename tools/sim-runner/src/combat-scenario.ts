@@ -119,6 +119,8 @@ export function createCombatScenario(options: WalkersOptions): Scenario {
 
   const walkers = createWalkersScenario(options, {
     noWalk: isFighter,
+    // M4.5: the fighters run too (combat locks them), besides the default even-index runners.
+    run: (index) => index % 2 === 0 || isFighter(index),
     // Fighters start in the hunting areas (zones without mob areas: the default pick).
     start: (index, pick) => {
       if (!isFighter(index)) return undefined;

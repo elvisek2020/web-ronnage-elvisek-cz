@@ -1,7 +1,8 @@
 /**
  * Settings panel (M4.4 §4.5): sliders 0–100 + mute for master/music/sfx/ui/ambient, graphics
  * quality (low/medium/high) with the reload note for antialias, show FPS, camera sensitivity and
- * invert, "Obnovit výchozí". Every change goes straight to the store (applies at once); the panel
+ * invert, "Obnovit výchozí". M4.5: "Ovládání" (always run, key rebinding) and "Rozhraní" (UI scale,
+ * compass, minimap, ping) from `controls-section.ts`. Every change goes straight to the store (applies at once); the panel
  * re-renders from `store.subscribe`, so two panels or the title toggles stay in sync.
  * The same component is used on the title screen and in the Esc menu; the host (W1) puts it into
  * an overlay that owns focus trapping, Esc and the dialog role.
@@ -10,11 +11,14 @@ import type { Translate } from '../../i18n/translator';
 import type { AudioChannel, ClientSettings, QualityPreset } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
 import { button, el, type Screen } from '../dom';
+import { createControlsSection, createInterfaceSection } from './controls-section';
+import { canRestartTutorial, restartTutorialFromSettings } from './tutorial-restart';
 import {
   SENSITIVITY_RANGE,
   VOLUME_RANGE,
   parseRangeValue,
   settingsPanelModel,
+  withAutoFollow,
   withInvert,
   withMuted,
   withQuality,
@@ -174,6 +178,13 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
   });
   const invert = checkbox('settings__toggle', t('ui.settings.camera_invert'));
   invert.input.addEventListener('change', () => update((s) => withInvert(s, invert.input.checked)));
+  // M4.6: the camera eases behind the character while it moves forward with the keys.
+  const autoFollowHintId = `${id}-auto-follow-hint`;
+  const autoFollow = checkbox('settings__toggle', t('ui.steer.auto_follow'));
+  autoFollow.input.setAttribute('aria-describedby', autoFollowHintId);
+  autoFollow.input.addEventListener('change', () =>
+    update((s) => withAutoFollow(s, autoFollow.input.checked)),
+  );
   const cameraSection = el(
     'fieldset',
     { className: 'settings__section' },
@@ -189,7 +200,42 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       sensitivity,
       sensitivityValue,
     ),
-    invert.element,
+    // M4.6: one toggle per line (`.settings__stack`, hud.css).
+    el('div', { className: 'settings__stack' }, invert.element, autoFollow.element),
+    el('p', {
+      className: 'settings__hint',
+      text: t('ui.steer.auto_follow_hint'),
+      attrs: { id: autoFollowHintId },
+    }),
+  );
+
+  // --- M4.5: controls and interface ------------------------------------------------------------
+  const controlsSection = createControlsSection(t, store, id);
+  const interfaceSection = createInterfaceSection(t, store, id, released);
+
+  // --- M4.6: first-steps guide (inside "Ovládání", where the dismiss notice points) -------------
+  const guideDone = el('p', {
+    className: 'settings__note',
+    text: t('ui.tutorial.restart_done'),
+    attrs: { role: 'status' },
+  });
+  guideDone.hidden = true;
+  const guideButton = button(
+    t('ui.tutorial.restart'),
+    () => {
+      if (restartTutorialFromSettings()) guideDone.hidden = false;
+    },
+    'button button--small',
+  );
+  guideButton.disabled = !canRestartTutorial();
+  controlsSection.element.append(
+    el(
+      'div',
+      { className: 'settings__guide' },
+      el('h3', { className: 'settings__label', text: t('ui.tutorial.section') }),
+      guideButton,
+      guideDone,
+    ),
   );
 
   // --- layout ---------------------------------------------------------------------------------
@@ -202,7 +248,15 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       text: t('ui.settings.title'),
       attrs: { id: titleId },
     }),
-    el('div', { className: 'settings__body' }, audioSection, graphicsSection, cameraSection),
+    el(
+      'div',
+      { className: 'settings__body' },
+      audioSection,
+      graphicsSection,
+      cameraSection,
+      controlsSection.element,
+      interfaceSection.element,
+    ),
     el(
       'div',
       { className: 'settings__footer' },
@@ -240,9 +294,19 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     sensitivity.setAttribute('aria-valuetext', sensitivityText);
     sensitivityValue.textContent = sensitivityText;
     invert.input.checked = model.invert;
+    autoFollow.input.checked = model.autoFollow;
+    controlsSection.render(settings);
+    interfaceSection.render(settings);
   };
   render(store.get());
   const unsubscribe = store.subscribe(render);
 
-  return { element, destroy: unsubscribe };
+  return {
+    element,
+    destroy() {
+      unsubscribe();
+      controlsSection.destroy();
+      interfaceSection.destroy();
+    },
+  };
 }

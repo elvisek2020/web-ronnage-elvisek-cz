@@ -46,7 +46,7 @@ export type LoginResult =
 
 /**
  * `outcome` is the metric label (`authRefreshes{result}`): `expired` (missing/unknown/expired/
- * revoked token, deleted or banned account), `reuse` (rotated token replayed after the grace
+ * revoked token, deleted or banned account, session older than the last password change), `reuse` (rotated token replayed after the grace
  * window: the family is revoked), `conflict` (concurrent rotation, nothing revoked).
  */
 export type RefreshResult =
@@ -117,6 +117,9 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
         accountId: account.id,
         familyId: randomUUID(),
         expiresAt: new Date(nowMs + ttlMs),
+        // The epoch read together with the hash just verified: if a reset committed meanwhile,
+        // this session is born stale and its first refresh rejects it (ADR 0018).
+        credentialsEpoch: account.credentialsEpoch,
       });
       logger.info({ accountId: account.id }, 'login');
       return { ok: true, session: await issue(account, refreshToken) };
@@ -151,6 +154,16 @@ export function createAuthService(deps: AuthServiceDeps): AuthService {
       if (isBanned(account, nowMs)) {
         await sessions.revokeFamily(row.familyId, now);
         return { ok: false, error: 'account_banned', outcome: 'expired' };
+      }
+      if (row.credentialsEpoch !== account.credentialsEpoch) {
+        // The password changed after this family's login checked it (a login or rotation that
+        // raced a password reset): the family must not survive the reset.
+        await sessions.revokeFamily(row.familyId, now);
+        logger.info(
+          { accountId: row.accountId, familyId: row.familyId },
+          'session predates a password change, family revoked',
+        );
+        return expired;
       }
 
       const successor = generateRefreshToken();

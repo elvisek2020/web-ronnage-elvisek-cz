@@ -47,7 +47,7 @@ export function openShellPanel(
       panel.element.classList.add('settings--embedded');
       break;
     case 'controls':
-      panel = createControlsPanel({ t, close });
+      panel = createControlsPanel({ t, close, bindings: context.settings.get().controls.bindings });
       break;
     case 'about':
       panel = createAboutPanel({ t, version: context.version, close });
@@ -88,6 +88,8 @@ export interface GameMenuOptions extends ShellPanelContext {
   leave: () => void;
   /** "Odhlásit se". */
   logout: () => void;
+  /** P1: "Nahlásit chybu" (the app closes the menu and opens the bug report dialog). */
+  reportBug?: () => void;
   /** After the menu closed (any way: Esc, Pokračovat, scrim, navigation). */
   onClosed: () => void;
 }
@@ -110,6 +112,9 @@ export function openGameMenu(options: GameMenuOptions): GameMenu {
     resume,
     menuItem(t('ui.menu.settings'), 'gear', panel('settings')),
     menuItem(t('ui.menu.controls'), 'keyboard', panel('controls')),
+    ...(options.reportBug
+      ? [menuItem(t('ui.bug_report.menu_item'), 'info', options.reportBug)]
+      : []),
     menuItem(t('ui.menu.leave'), 'door', options.leave),
     menuItem(t('ui.menu.logout'), 'logout', options.logout),
   ];

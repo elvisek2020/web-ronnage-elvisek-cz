@@ -1,0 +1,448 @@
+/* M4.7 chat panel, name menu, report dialog, chat settings and speech bubbles
+   (docs/milestones/M4.7.md §10). No inline styles (CSP): the font size is a data attribute. */
+
+/* --- slot and panel (bottom left, above the run pill / ping and the controls hint) ---------- */
+
+/* Bottom of the HUD left column `.hud__left` (ui/hud.css), below the M4.6 guide slot. */
+.hud__chat {
+  flex: none;
+  pointer-events: none;
+}
+
+.hud__chat:empty {
+  display: none;
+}
+
+.chat {
+  --chat-font: 14px;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, 40vw);
+  min-width: 260px;
+  border-radius: var(--hud-radius);
+  background: rgb(16 20 24 / 46%);
+  font-size: var(--chat-font);
+  pointer-events: auto;
+  transition: background-color 0.15s ease;
+}
+
+.chat[data-font='small'] {
+  --chat-font: 12px;
+}
+
+.chat[data-font='large'] {
+  --chat-font: 16px;
+}
+
+.chat:hover,
+.chat[data-open] {
+  background: var(--hud-bg);
+}
+
+/* --- tabs ------------------------------------------------------------------------------------ */
+
+.chat__tabs {
+  display: flex;
+  gap: 1px;
+  padding: 4px 4px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--hud-line);
+}
+
+.chat__tab {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px 4px 0 0;
+  background: transparent;
+  color: var(--hud-muted);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+}
+
+.chat__tab:hover,
+.chat__tab:focus-visible {
+  color: var(--hud-fg);
+}
+
+.chat__tab--active {
+  background: rgb(233 228 216 / 10%);
+  color: var(--hud-accent);
+}
+
+.chat__badge {
+  min-width: 1.3em;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: rgb(233 228 216 / 22%);
+  color: var(--hud-fg);
+  font-size: 0.8em;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.chat__tab--alert .chat__badge {
+  background: #b98be0;
+  color: #16101c;
+  font-weight: 700;
+}
+
+/* --- list ------------------------------------------------------------------------------------ */
+
+.chat__body {
+  position: relative;
+}
+
+/*
+ * Short windows (merge with M4.6): the list gives up height before the HUD left column
+ * (`.hud__left`, 160px from the top to 66px from the bottom) runs out of room for the chat, the
+ * gap and the minimal guide card above it. 370px = the column margins (226px) + tabs and input
+ * bar (~75px at the large font) + gap (8px) + the guide's minimum (4em at 14px) + a few px of
+ * slack. `100vh` is divided by the UI scale because `.hud` uses `zoom` (like tutorial.css).
+ */
+.chat__list {
+  height: clamp(4em, calc(100vh / var(--ui-scale, 1) - 370px), var(--chat-list-max, 12.5em));
+  margin: 0;
+  padding: 4px 8px;
+  overflow-y: auto;
+  list-style: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.chat__line {
+  margin: 0 0 1px;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+.chat__line--say {
+  color: #f3efe6;
+}
+
+.chat__line--zone {
+  color: #f0c98a;
+}
+
+.chat__line--whisper {
+  color: #d3b2f2;
+}
+
+.chat__line--system {
+  color: #ffd76a;
+}
+
+.chat__line--journal {
+  color: #b9dba8;
+}
+
+.chat__line--local {
+  color: var(--hud-muted);
+  font-style: italic;
+}
+
+.chat__line--error {
+  color: #f2a29a;
+}
+
+.chat__prefix {
+  opacity: 0.8;
+}
+
+.chat__staff {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+  font-size: 0.78em;
+  font-style: normal;
+  font-weight: 700;
+  text-shadow: none;
+  vertical-align: 1px;
+}
+
+.chat__staff--admin {
+  background: #e0605a;
+  color: #fff;
+}
+
+.chat__name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+button.chat__name:hover,
+button.chat__name:focus-visible {
+  text-decoration: underline;
+}
+
+.chat__name--own {
+  cursor: default;
+}
+
+.chat__empty {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 8px;
+  color: var(--hud-muted);
+  font-size: 0.9em;
+  font-style: italic;
+  pointer-events: none;
+}
+
+.chat__jump {
+  position: absolute;
+  right: 8px;
+  bottom: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--hud-line);
+  border-radius: 999px;
+  background: var(--panel-bg);
+  color: var(--hud-accent);
+  font: inherit;
+  font-size: 0.8em;
+  cursor: pointer;
+}
+
+/* --- input bar ------------------------------------------------------------------------------- */
+
+.chat__bar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px;
+  border-top: 1px solid var(--hud-line);
+}
+
+.chat__channel {
+  flex: none;
+  max-width: 9em;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 1px solid var(--hud-line);
+  border-radius: 999px;
+  background: transparent;
+  color: #f3efe6;
+  font: inherit;
+  font-size: 0.8em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chat__channel[data-channel='zone'] {
+  color: #f0c98a;
+}
+
+.chat__channel[data-channel='whisper'] {
+  color: #d3b2f2;
+}
+
+.chat__input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--hud-fg);
+  font: inherit;
+}
+
+.chat__input::placeholder {
+  color: var(--hud-muted);
+}
+
+.chat__input:focus {
+  border-color: var(--shell-edge, var(--hud-line));
+  background: rgb(0 0 0 / 35%);
+  outline: none;
+}
+
+.chat__input:disabled {
+  cursor: not-allowed;
+}
+
+.chat--muted .chat__input::placeholder {
+  color: #f2a29a;
+}
+
+.chat__gear {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--hud-muted);
+  cursor: pointer;
+}
+
+.chat__gear:hover,
+.chat__gear:focus-visible {
+  color: var(--hud-fg);
+}
+
+.chat__gear .icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/* --- name menu ------------------------------------------------------------------------------- */
+
+.chat-menu__title {
+  margin: 0 0 0.6em;
+  font-size: 1.2em;
+}
+
+.chat-menu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.chat-menu__item {
+  width: 100%;
+  padding: 0.55em 0.9em;
+  border: 1px solid rgb(233 228 216 / 9%);
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  background: rgb(8 12 15 / 55%);
+  color: var(--hud-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-menu__item:hover,
+.chat-menu__item:focus-visible {
+  border-left-color: var(--hud-accent);
+  background: rgb(8 12 15 / 85%);
+}
+
+.chat-menu__item--gm {
+  color: var(--hud-accent);
+}
+
+/* --- report dialog and chat settings --------------------------------------------------------- */
+
+.chat-report__categories,
+.chat-settings__group {
+  margin: 0 0 1em;
+  padding: 0;
+  border: 0;
+}
+
+.chat-report__choice,
+.chat-settings__choice {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  padding: 0.2em 0;
+  cursor: pointer;
+}
+
+.chat-settings__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 1.2em;
+}
+
+.chat-report__note {
+  width: 100%;
+  resize: vertical;
+}
+
+.chat-report__meta {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 0.85em;
+  color: var(--hud-muted);
+}
+
+.chat-report__counter--over {
+  color: var(--hud-bad);
+}
+
+.chat-settings__toggles {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 1em;
+}
+
+.chat-settings__subtitle {
+  margin: 0 0 0.5em;
+  font-size: 1em;
+}
+
+.chat-settings__count {
+  margin-left: 0.5em;
+  color: var(--hud-muted);
+  font-weight: 400;
+}
+
+.chat-settings__blocked {
+  max-height: 14em;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chat-settings__blocked-item {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25em 0;
+  border-bottom: 1px solid var(--hud-line);
+}
+
+/* --- speech bubbles (CSS2D layer, outside .hud) ---------------------------------------------- */
+
+/* The anchor is the bubble's lower edge; the transparent bottom padding keeps the box clear of
+   the speaker's two-line nameplate at every zoom level. */
+.chat-bubble {
+  max-width: 220px;
+  padding-bottom: 22px;
+  pointer-events: none;
+}
+
+.chat-bubble__text {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgb(250 246 236 / 92%);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 45%);
+  color: #1d1a14;
+  font-size: 13px;
+  line-height: 1.3;
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+@media (width <= 720px) {
+  .chat {
+    width: min(300px, 60vw);
+  }
+
+  .chat__list {
+    --chat-list-max: 8em;
+  }
+}

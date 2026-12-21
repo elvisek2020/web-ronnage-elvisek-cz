@@ -22,6 +22,9 @@ describe('isFatalCode', () => {
     expect(isFatalCode(ERROR_CODES.character_not_found.code)).toBe(true);
     expect(isFatalCode(ERROR_CODES.kicked_duplicate_login.code)).toBe(true);
     expect(isFatalCode(ERROR_CODES.email_not_verified.code)).toBe(true);
+    // M4.7: banned account, GM kick.
+    expect(isFatalCode(ERROR_CODES.banned.code)).toBe(true);
+    expect(isFatalCode(ERROR_CODES.kicked.code)).toBe(true);
     expect(isFatalCode(ERROR_CODES.unauthorized.code)).toBe(false);
     expect(isFatalCode(ERROR_CODES.server_error.code)).toBe(false);
     expect(isFatalCode(502)).toBe(false);

@@ -10,7 +10,9 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --root ../.. --project server",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "reports": "tsx --env-file-if-exists=../../.env src/cli/reports.ts",
+    "moderation": "tsx --env-file-if-exists=../../.env src/cli/moderation.ts"
   },
   "dependencies": {
     "@colyseus/core": "~0.18.30",

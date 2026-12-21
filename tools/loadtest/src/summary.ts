@@ -1,5 +1,20 @@
 /** Summary math and the verdict of a bot run (docs/milestones/M2.md §8.2). Pure. */
+import {
+  CHAT_ASSERT_MAX_PER_MINUTE,
+  addChatCounters,
+  chatRejectedTotal,
+  emptyChatCounters,
+  type ChatCounters,
+} from './chat';
 import type { CombatCounters } from './combat';
+import { addSpeedCounters, emptySpeedCounters, type SpeedCounters } from './run';
+import {
+  addSteerCounters,
+  desyncStats,
+  emptySteerCounters,
+  type SteerCounters,
+  type SteerDesyncStats,
+} from './steer';
 import type { WalkCounters } from './walk';
 
 /** What one bot reports at the end of the run. */
@@ -11,6 +26,14 @@ export interface BotReport {
   walk: WalkCounters;
   /** Combat counters (M3): attacks, kills, deaths, respawns, `combat_rejected` by reason. */
   combat: CombatCounters;
+  /** M4.5: every received `path` (walks, attack approaches, re-timed) by speed class. */
+  speeds: SpeedCounters;
+  /** M4.5: the bot runs (`--run` share). */
+  running: boolean;
+  /** M4.6: steering counters, present only for steering bots (`--steer` share). */
+  steer?: SteerCounters;
+  /** M4.7: `--chat` lines sent, echoed, heard and refused. */
+  chat: ChatCounters;
   /** `error` messages from the server by code. */
   errors: Record<string, number>;
   /** Connection drops (the SDK may have reconnected afterwards). */
@@ -50,6 +73,22 @@ export interface RunSummary {
   };
   /** Summed combat counters of all bots (not part of the verdict). */
   combat: CombatCounters;
+  /** M4.5: summed path speeds; `other` > 0 fails `--assert-aoi`. */
+  speeds: SpeedCounters;
+  /** M4.5: bots that run (`--run` share). */
+  running: number;
+  /**
+   * M4.6: summed steering counters of the steering bots; `acks` = steer acks, `expired` = intents
+   * the server ended for lack of heartbeats, `wallViolations` > 0 fails the run; `desync` = the
+   * prediction error percentiles (the raw samples are not kept in the summary).
+   */
+  steer: Omit<SteerCounters, 'desyncErrors'> & {
+    bots: number;
+    expired: number;
+    desync: SteerDesyncStats;
+  };
+  /** M4.7: summed chat counters; any rejection fails a run with `--chat` ≤ 6. */
+  chat: ChatCounters;
   errors: Record<string, number>;
   drops: number;
   unexpectedLeaves: number;
@@ -109,9 +148,21 @@ export function summarize(
     respawns: 0,
     rejected: {},
   };
+  const speeds = emptySpeedCounters();
+  const steer = emptySteerCounters();
+  let steering = 0;
+  const chat = emptyChatCounters();
+  let running = 0;
   let drops = 0;
   let unexpectedLeaves = 0;
   for (const report of reports) {
+    addSpeedCounters(speeds, report.speeds);
+    addChatCounters(chat, report.chat);
+    if (report.running) running++;
+    if (report.steer) {
+      steering++;
+      addSteerCounters(steer, report.steer);
+    }
     if (!report.joined)
       failures[report.failure ?? 'unknown'] = (failures[report.failure ?? 'unknown'] ?? 0) + 1;
     addCounts(errors, report.errors);
@@ -139,6 +190,15 @@ export function summarize(
     failures,
     moves,
     combat,
+    speeds,
+    running,
+    steer: (({ desyncErrors, ...rest }) => ({
+      ...rest,
+      bots: steering,
+      expired: steer.ended.expired ?? 0,
+      desync: desyncStats(desyncErrors, steer.desyncSnaps),
+    }))(steer),
+    chat,
     errors,
     drops,
     unexpectedLeaves,
@@ -154,6 +214,10 @@ export function summarize(
 export interface VerdictOptions {
   assertAoi: boolean;
   maxTickP99Ms?: number;
+  /** M4.6: p95 limit of the steering prediction error (m); absent = not checked. */
+  maxDesyncM?: number;
+  /** M4.7 `--chat`: up to `CHAT_ASSERT_MAX_PER_MINUTE` every `chat_rejected` is a failure. */
+  chatPerMinute?: number;
 }
 
 /** Reasons the run failed (empty = success, exit 0). */
@@ -165,6 +229,23 @@ export function verdict(summary: RunSummary, options: VerdictOptions): string[] 
   if (summary.drops > 0) problems.push(`${summary.drops} connection drop(s)`);
   if (summary.unexpectedLeaves > 0)
     problems.push(`${summary.unexpectedLeaves} unexpected leave(s)`);
+  // M4.6: a steering position inside a wall is always a failure.
+  if (summary.steer.wallViolations > 0) {
+    problems.push(
+      `steering: ${summary.steer.wallViolations} position(s) inside walls (${summary.steer.wallExamples.join('; ')})`,
+    );
+  }
+  // M4.6 (README acceptance): the steering bots' prediction stays within maxDesyncM (p95).
+  if (options.maxDesyncM !== undefined && summary.steer.bots > 0 && summary.steer.acks > 0) {
+    const { desync } = summary.steer;
+    if (desync.p95 === null) {
+      problems.push('steering: no prediction error could be compared with a steer_ack');
+    } else if (!(desync.p95 < options.maxDesyncM)) {
+      problems.push(
+        `steering: prediction error p95 ${desync.p95.toFixed(3)} m is not below ${options.maxDesyncM} m`,
+      );
+    }
+  }
   if (options.assertAoi) {
     const { median: visible } = summary.visible;
     const { median: total } = summary.total;
@@ -173,6 +254,29 @@ export function verdict(summary: RunSummary, options: VerdictOptions): string[] 
     } else if (!(visible < total)) {
       problems.push(`AOI: median visible ${visible} is not below the median total ${total}`);
     }
+    // M4.5: every path runs at the walking or the running speed (no third speed, no stale factor).
+    if (summary.speeds.other > 0) {
+      problems.push(
+        `paths: ${summary.speeds.other} path(s) neither at walk nor run speed (${summary.speeds.otherSpeeds.join(', ')} m/s)`,
+      );
+    }
+    // M4.6: steering has no paths; its acks must not move faster than the bot's speed.
+    if (summary.steer.tooFast > 0) {
+      problems.push(
+        `steering: ${summary.steer.tooFast} ack interval(s) faster than the bot's speed (max ${summary.steer.maxSpeedMps.toFixed(3)} m/s)`,
+      );
+    }
+  }
+  const chatRejected = chatRejectedTotal(summary.chat);
+  if (
+    options.chatPerMinute !== undefined &&
+    options.chatPerMinute > 0 &&
+    options.chatPerMinute <= CHAT_ASSERT_MAX_PER_MINUTE &&
+    chatRejected > 0
+  ) {
+    problems.push(
+      `chat: ${chatRejected} line(s) rejected at --chat ${options.chatPerMinute} (${counts(summary.chat.rejected)})`,
+    );
   }
   if (options.maxTickP99Ms !== undefined) {
     if (summary.tickP99Ms === null) {
@@ -194,6 +298,8 @@ const counts = (record: Readonly<Record<string, number>>): string => {
 const dist = (d: Distribution): string =>
   d.samples === 0 ? 'no samples' : `min ${d.min} / median ${d.median} / max ${d.max}`;
 
+const metres = (value: number | null): string => (value === null ? 'n/a' : `${value.toFixed(3)} m`);
+
 /** Human-readable summary lines (no credentials, no tokens). */
 export function formatSummary(summary: RunSummary): string[] {
   const rejectedTotal = Object.values(summary.moves.rejected).reduce((a, b) => a + b, 0);
@@ -207,9 +313,35 @@ export function formatSummary(summary: RunSummary): string[] {
     `combat: ${summary.combat.attacks} attacks (${summary.combat.started} started), ` +
       `${summary.combat.kills} kills, ${summary.combat.deaths} deaths, ` +
       `${summary.combat.respawns} respawns, rejected ${counts(summary.combat.rejected)}`,
+    `path speeds: walk ${summary.speeds.walk}, run ${summary.speeds.run}, other ${summary.speeds.other}` +
+      (summary.speeds.other > 0 ? ` (${summary.speeds.otherSpeeds.join(', ')} m/s)` : '') +
+      `, re-timed ${summary.speeds.retimed}; ${summary.running}/${summary.bots} bots run`,
+    ...(summary.chat.sent > 0 || summary.chat.received > 0 || chatRejectedTotal(summary.chat) > 0
+      ? [
+          `chat: ${summary.chat.sent} sent, ${summary.chat.echoed} echoed, ${summary.chat.received} received, ` +
+            `rejected ${counts(summary.chat.rejected)}`,
+        ]
+      : []),
     `errors: ${counts(summary.errors)}; drops ${summary.drops}; unexpected leaves ${summary.unexpectedLeaves}`,
     `visible players per bot: ${dist(summary.visible)} vs. total ${dist(summary.total)} (${summary.visible.samples} samples after the ramp)`,
   ];
+  // M4.6: only runs with steering bots print the steering line.
+  if (summary.steer.bots > 0) {
+    const { steer } = summary;
+    lines.splice(
+      4,
+      0,
+      `steering: ${steer.bots}/${summary.bots} bots, ${steer.intents} intents, ` +
+        `${steer.heartbeats} heartbeats, ${steer.releases} releases, ${steer.acks} acks, ` +
+        `ended ${counts(steer.ended)} (expired ${steer.expired}), rejected ${counts(steer.rejected)}, ` +
+        `wall violations ${steer.wallViolations} (${steer.slowed} slowed intervals), ` +
+        `max speed ${steer.maxSpeedMps.toFixed(2)} m/s`,
+      `steering prediction: ${steer.desync.compared} acks compared, ` +
+        `p50 ${metres(steer.desync.p50)} / p95 ${metres(steer.desync.p95)} / ` +
+        `p99 ${metres(steer.desync.p99)} / max ${metres(steer.desync.max)}, ` +
+        `non-zero ${(steer.desync.nonZero * 100).toFixed(1)} %, snaps ${steer.desync.snaps}`,
+    );
+  }
   if (summary.tickP99Ms !== null) lines.push(`tick p99: ${summary.tickP99Ms.toFixed(2)} ms`);
   else if (summary.metricsError) lines.push(`tick p99: unavailable (${summary.metricsError})`);
   lines.push(`duration: ${summary.durationS.toFixed(1)} s`);

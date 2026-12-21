@@ -2,6 +2,16 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
   COLYSEUS_PATH_PREFIX,
+  type BlockListMessage,
+  type ChatMessage,
+  type ChatPayload,
+  type ChatRejectedMessage,
+  type ChatStatusMessage,
+  type GmCommandPayload,
+  type GmResultMessage,
+  type ReportCategory,
+  type SocialResultMessage,
+  type SystemMessage,
   PROTOCOL_VERSION,
   ZONE_ROOM_NAME,
   mobKey,
@@ -18,7 +28,11 @@ import {
   type PathMessage,
   type PlayerStateView,
   type ProgressMessage,
+  type RunStateMessage,
   type StatsMessage,
+  STEER_HEARTBEAT_MS,
+  type SteerAckMessage,
+  type SteerMessage,
   type VitalsMessage,
   type SelfMessage,
   type WelcomeMessage,
@@ -34,6 +48,10 @@ export type RawJoinOptions = Record<string, unknown>;
 export function joinOptions(accessToken: string, characterId: string): RawJoinOptions {
   return { protocolVersion: PROTOCOL_VERSION, accessToken, characterId };
 }
+
+/** One entry of `ZoneClient.chatLog` (M4.7). */
+export type ChatLogEntry =
+  { kind: 'message'; message: ChatMessage } | { kind: 'rejected'; message: ChatRejectedMessage };
 
 /** One live zone connection plus everything the server told it. */
 export class ZoneClient {
@@ -78,6 +96,27 @@ export class ZoneClient {
     combatEventsAt: number;
     progressAt: number;
   }[] = [];
+  /** M4.5: every `run_state` (own run intent and combat lockout) in arrival order, and the latest. */
+  readonly runStates: RunStateMessage[] = [];
+  runState: RunStateMessage | undefined;
+  /** M4.6: every `steer_ack` (owner-only steering reconciliation) in arrival order. */
+  readonly steerAcks: SteerAckMessage[] = [];
+  /** M4.6: the steering message repeated as heartbeat, while one runs. */
+  private steerTimer: ReturnType<typeof setInterval> | undefined;
+  /**
+   * M4.7: `chat_message` and `chat_rejected` in one arrival-ordered log, so a check can find the
+   * answer to its own `chat` (the first echo or rejection after the send).
+   */
+  readonly chatLog: ChatLogEntry[] = [];
+  /** M4.7: every `chat_status` (role, mute) in arrival order, and the latest. */
+  readonly chatStatuses: ChatStatusMessage[] = [];
+  chatStatus: ChatStatusMessage | undefined;
+  /** M4.7: `system_msg` lines (announce, mute notices, welcome) in arrival order. */
+  readonly systemMessages: SystemMessage[] = [];
+  /** M4.7: `gm_result`, `social_result` and `block_list` messages in arrival order. */
+  readonly gmResults: GmResultMessage[] = [];
+  readonly socialResults: SocialResultMessage[] = [];
+  readonly blockLists: BlockListMessage[] = [];
   /** Close code once the room has left. */
   leftWith: number | undefined;
   private seq = 0;
@@ -140,9 +179,73 @@ export class ZoneClient {
     room.onMessage('died', (message: DiedMessage) => {
       this.deaths.push(message);
     });
+    room.onMessage('run_state', (message: RunStateMessage) => {
+      this.runState = message;
+      this.runStates.push(message);
+    });
+    room.onMessage('steer_ack', (message: SteerAckMessage) => {
+      this.steerAcks.push(message);
+    });
+    room.onMessage('chat_message', (message: ChatMessage) => {
+      this.chatLog.push({ kind: 'message', message });
+    });
+    room.onMessage('chat_rejected', (message: ChatRejectedMessage) => {
+      this.chatLog.push({ kind: 'rejected', message });
+    });
+    room.onMessage('chat_status', (message: ChatStatusMessage) => {
+      this.chatStatus = message;
+      this.chatStatuses.push(message);
+    });
+    room.onMessage('system_msg', (message: SystemMessage) => {
+      this.systemMessages.push(message);
+    });
+    room.onMessage('gm_result', (message: GmResultMessage) => {
+      this.gmResults.push(message);
+    });
+    room.onMessage('social_result', (message: SocialResultMessage) => {
+      this.socialResults.push(message);
+    });
+    room.onMessage('block_list', (message: BlockListMessage) => {
+      this.blockLists.push(message);
+    });
     room.onLeave((code: number) => {
       this.leftWith = code;
+      this.stopSteerHeartbeat();
     });
+  }
+
+  /** Received chat lines (no rejections), in arrival order. */
+  chatMessages(): ChatMessage[] {
+    const list: ChatMessage[] = [];
+    for (const entry of this.chatLog) if (entry.kind === 'message') list.push(entry.message);
+    return list;
+  }
+
+  /** Sends `chat` (M4.7: say / zone / whisper). */
+  chat(payload: ChatPayload): void {
+    this.room.send('chat', payload);
+  }
+
+  /** Sends `gm_command` (M4.7, limit 2/s). */
+  gm(payload: GmCommandPayload): void {
+    this.room.send('gm_command', payload);
+  }
+
+  /** Sends `block` / `unblock` (M4.7). */
+  block(name: string): void {
+    this.room.send('block', { name });
+  }
+
+  unblock(name: string): void {
+    this.room.send('unblock', { name });
+  }
+
+  /** Sends `report_player` (M4.7). */
+  reportPlayer(name: string, category: ReportCategory, note?: string): void {
+    this.room.send(
+      'report_player',
+      note === undefined ? { name, category } : { name, category, note },
+    );
   }
 
   get state(): ZoneStateView | undefined {
@@ -170,11 +273,22 @@ export class ZoneClient {
     return this.state?.mobs?.get(mobKey(entityId));
   }
 
-  /** Sends `move_to` with a fresh `seq` (1, 2, … per connection) and returns that seq. */
-  moveTo(x: number, z: number): number {
+  /**
+   * Sends `move_to` with a fresh `seq` (1, 2, … per connection) and returns that seq. M4.5: `run`
+   * given = the run intent of this click (`move_to.run`); absent = keep the server's intent.
+   */
+  moveTo(x: number, z: number, run?: boolean): number {
     this.seq = (this.seq + 1) >>> 0;
-    this.room.send('move_to', { x, z, seq: this.seq });
+    this.room.send(
+      'move_to',
+      run === undefined ? { x, z, seq: this.seq } : { x, z, seq: this.seq, run },
+    );
     return this.seq;
+  }
+
+  /** Sends `set_run` (M4.5: run intent, limit 4/s). */
+  setRun(run: boolean): void {
+    this.room.send('set_run', { run });
   }
 
   /** Sends `attack` with a fresh `seq` from the same counter as `move_to` (M3) and returns it. */
@@ -189,6 +303,36 @@ export class ZoneClient {
     this.seq = (this.seq + 1) >>> 0;
     this.room.send('stop', { seq: this.seq });
     return this.seq;
+  }
+
+  /**
+   * M4.6: sends `steer {angle, seq, run?}` with a fresh `seq` from the shared counter and returns
+   * the seq. Unless `heartbeat` is false, a non-null intent is repeated every `STEER_HEARTBEAT_MS`
+   * (same payload, like the client) until the next `steer` or `stopSteerHeartbeat()`.
+   */
+  steer(angle: number | null, options: { run?: boolean; heartbeat?: boolean } = {}): number {
+    this.stopSteerHeartbeat();
+    this.seq = (this.seq + 1) >>> 0;
+    const message: SteerMessage =
+      options.run === undefined
+        ? { angle, seq: this.seq }
+        : { angle, seq: this.seq, run: options.run };
+    this.room.send('steer', message);
+    if (angle !== null && options.heartbeat !== false) {
+      this.steerTimer = setInterval(() => this.room.send('steer', message), STEER_HEARTBEAT_MS);
+    }
+    return this.seq;
+  }
+
+  /** M4.6: sends a raw `steer` message (repeats of an old seq, rate-limit floods). */
+  sendSteer(message: SteerMessage): void {
+    this.room.send('steer', message);
+  }
+
+  /** M4.6: stops repeating the current steering intent (the server ends it after the timeout). */
+  stopSteerHeartbeat(): void {
+    if (this.steerTimer !== undefined) clearInterval(this.steerTimer);
+    this.steerTimer = undefined;
   }
 
   /** Sends `target` (M3; null clears the selection). */
@@ -222,6 +366,7 @@ export class ZoneClient {
 
   /** Consented leave; resolves when the room has left (no-op if it already did). */
   async leave(): Promise<void> {
+    this.stopSteerHeartbeat();
     if (this.leftWith !== undefined) return;
     await withTimeout(`${this.label} leaves the zone`, TIMEOUTS.leave, this.room.leave(true));
   }

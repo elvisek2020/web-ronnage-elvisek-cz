@@ -183,6 +183,23 @@ describe('loadConfig', () => {
       expect(message).not.toMatch(/SMTP_HOST/);
     });
 
+    it('production with SMTP but verification off still needs PUBLIC_BASE_URL (reset links)', () => {
+      const message = configError({
+        ...production,
+        ...mail,
+        EMAIL_VERIFICATION_REQUIRED: 'false',
+        PUBLIC_BASE_URL: '',
+      });
+      expect(message).toMatch(/PUBLIC_BASE_URL is required in production when SMTP_HOST is set/);
+      const config = loadConfig({
+        ...production,
+        ...mail,
+        EMAIL_VERIFICATION_REQUIRED: 'false',
+        PUBLIC_BASE_URL: 'https://hra.example.test',
+      });
+      expect(config.PUBLIC_BASE_URL).toBe('https://hra.example.test');
+    });
+
     it('production with verification lists both missing variables', () => {
       expect(configError(production)).toMatch(/SMTP_HOST[\s\S]*PUBLIC_BASE_URL/);
     });
@@ -321,6 +338,87 @@ describe('loadConfig', () => {
       expect(refined).toMatch(/SMTP_HOST[\s\S]*PUBLIC_BASE_URL[\s\S]*SMTP_PASSWORD/);
       expect(refined).not.toContain(PASSWORD);
       expect(refined).not.toContain(JWT);
+    });
+  });
+
+  describe('operations (P1)', () => {
+    const P1_VARIABLES = {
+      PASSWORD_RESET_TTL_S: { default: 3600, min: 600, max: 86_400 },
+      PASSWORD_RESET_COOLDOWN_S: { default: 60, min: 10, max: 3600 },
+      PASSWORD_RESET_MAX_PER_DAY: { default: 5, min: 1, max: 100 },
+      BUG_REPORT_RETENTION_DAYS: { default: 90, min: 7, max: 3650 },
+      HOUSEKEEPING_INTERVAL_S: { default: 21_600, min: 300, max: 86_400 },
+    } as const;
+
+    it('applies the documented defaults', () => {
+      const config = loadConfig({});
+      for (const [name, rule] of Object.entries(P1_VARIABLES)) {
+        expect(config[name as keyof typeof P1_VARIABLES], name).toBe(rule.default);
+      }
+    });
+
+    it('accepts the bounds and coerces numbers', () => {
+      for (const [name, rule] of Object.entries(P1_VARIABLES)) {
+        const key = name as keyof typeof P1_VARIABLES;
+        expect(loadConfig({ [name]: String(rule.min) })[key], name).toBe(rule.min);
+        expect(loadConfig({ [name]: String(rule.max) })[key], name).toBe(rule.max);
+      }
+    });
+
+    it('rejects values out of range, fractions and junk, naming the variable', () => {
+      for (const [name, rule] of Object.entries(P1_VARIABLES)) {
+        for (const value of [String(rule.min - 1), String(rule.max + 1), '1.5', 'abc']) {
+          expect(() => loadConfig({ [name]: value }), `${name}=${value}`).toThrow(ConfigError);
+          expect(() => loadConfig({ [name]: value }), `${name}=${value}`).toThrow(new RegExp(name));
+        }
+      }
+    });
+
+    it('are independent of production and of e-mail verification', () => {
+      const config = loadConfig({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'a-long-enough-test-secret-0123456789abcdef',
+        EMAIL_VERIFICATION_REQUIRED: 'false',
+        PASSWORD_RESET_TTL_S: '1800',
+        BUG_REPORT_RETENTION_DAYS: '30',
+        HOUSEKEEPING_INTERVAL_S: '3600',
+      });
+      expect(config).toMatchObject({
+        PASSWORD_RESET_TTL_S: 1800,
+        BUG_REPORT_RETENTION_DAYS: 30,
+        HOUSEKEEPING_INTERVAL_S: 3600,
+      });
+    });
+  });
+  describe('moderation (M4.7)', () => {
+    const M47_VARIABLES = {
+      MODERATION_POLL_INTERVAL_S: { default: 15, min: 0, max: 3600 },
+      PLAYER_REPORT_RETENTION_DAYS: { default: 180, min: 7, max: 3650 },
+    } as const;
+
+    it('applies the documented defaults', () => {
+      const config = loadConfig({});
+      for (const [name, rule] of Object.entries(M47_VARIABLES)) {
+        expect(config[name as keyof typeof M47_VARIABLES], name).toBe(rule.default);
+      }
+    });
+
+    it('accepts the bounds and coerces numbers (poll interval 0 = off)', () => {
+      for (const [name, rule] of Object.entries(M47_VARIABLES)) {
+        const key = name as keyof typeof M47_VARIABLES;
+        expect(loadConfig({ [name]: String(rule.min) })[key], name).toBe(rule.min);
+        expect(loadConfig({ [name]: String(rule.max) })[key], name).toBe(rule.max);
+      }
+      expect(loadConfig({ MODERATION_POLL_INTERVAL_S: '0' }).MODERATION_POLL_INTERVAL_S).toBe(0);
+    });
+
+    it('rejects values out of range, fractions and junk, naming the variable', () => {
+      for (const [name, rule] of Object.entries(M47_VARIABLES)) {
+        for (const value of [String(rule.min - 1), String(rule.max + 1), '1.5', 'abc']) {
+          expect(() => loadConfig({ [name]: value }), `${name}=${value}`).toThrow(ConfigError);
+          expect(() => loadConfig({ [name]: value }), `${name}=${value}`).toThrow(new RegExp(name));
+        }
+      }
     });
   });
 });

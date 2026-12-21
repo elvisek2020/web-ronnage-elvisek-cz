@@ -1,0 +1,325 @@
+/**
+ * Thin glue between the CSS2D nameplates and the pure `layoutLabels` (label-layout.ts). Runs once
+ * per frame after the WebGL render and before the CSS2D layer is positioned (`startRenderer`
+ * hook): projects every visible nameplate (plus the speech bubble of its owner) with the frame's
+ * camera, builds boxes from cached element sizes, lays them out and moves the elements up with
+ * the CSS `translate` property (CSS2DRenderer owns `transform`; both compose). The speech bubble
+ * gets the same shift as its owner's nameplate, so it stays above it. No box is lifted above the
+ * top edge of the label layer (`minTopPx: 0`).
+ *
+ * Element sizes are read (`offsetWidth/offsetHeight`, unaffected by transforms) when a label is
+ * new, when its `sizeKey` changes (HP bar shown, level or name rewritten) and otherwise at most
+ * every `MEASURE_INTERVAL_MS`, all reads before any write of the frame.
+ *
+ * A speech bubble shown this frame for the first time is not in the label layer's DOM yet (the
+ * CSS2D render appends it after this hook), so it has no size: it still follows its owner's shift,
+ * and for that one frame every known label keeps its previous target, so the neighbours do not
+ * start settling down only to rise again when the bubble's box arrives a frame later.
+ *
+ * Per frame the update allocates nothing in proportion to the labels: the nameplate and bubble
+ * refs are owned by the figures, the boxes, the result map and the layout scratch are reused.
+ */
+import { Vector3, type Camera, type Object3D } from 'three';
+import { easeShift, labelSortBias, layoutLabels, type LabelLayoutOptions } from './label-layout';
+
+/** How often cached element sizes are refreshed without a `sizeKey` change (ms). */
+export const MEASURE_INTERVAL_MS = 500;
+
+/** A nameplate that takes part in the layout (players and mobs share the entity id space). */
+export interface NameplateRef {
+  readonly id: number;
+  /** The CSS2DObject (its world position is the bottom centre of the element). */
+  readonly object: Object3D;
+  readonly element: HTMLElement;
+  /** Extra width left of the element (px): the mob aggression marker sits outside the box. */
+  readonly extraLeftPx?: number;
+  /**
+   * Changes whenever the element's content changes its size (HP bar shown or hidden, level or
+   * name rewritten): the cached size is then read again in the next frame.
+   */
+  readonly sizeKey?: number;
+}
+
+/**
+ * The ref a figure keeps for its nameplate (one object for the figure's lifetime, so collecting
+ * the nameplates allocates nothing); the figure bumps `sizeKey` when the content changes.
+ */
+export interface OwnedNameplateRef extends NameplateRef {
+  extraLeftPx: number;
+  sizeKey: number;
+}
+
+/** The speech bubble of an entity (CSS2DObject anchored at its bottom centre). */
+export interface BubbleRef {
+  readonly object: Object3D;
+  readonly element: HTMLElement;
+}
+
+interface Size {
+  width: number;
+  height: number;
+  atMs: number;
+  key: number | undefined;
+}
+
+interface ShiftState {
+  current: number;
+  target: number;
+  element: HTMLElement;
+  written: string;
+  bubble: HTMLElement | null;
+  bubbleWritten: string;
+  /** Frame stamp of the last update that saw the label. */
+  frame: number;
+}
+
+/** A mutable `LabelRect` of label-layout.ts (reused across frames). */
+interface Box {
+  id: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  priority: number;
+  sortBias: number;
+}
+
+interface Entry {
+  /** Null while the pooled entry is unused (no reference to a removed figure is kept). */
+  ref: NameplateRef | null;
+  bubble: BubbleRef | null;
+  rect: Box;
+}
+
+const scratch = new Vector3();
+/** Output of `project` (valid until the next call). */
+const point = { x: 0, y: 0 };
+
+function shownInScene(object: Object3D): boolean {
+  for (let o: Object3D | null = object; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
+/**
+ * Screen point of `object` in label-layer pixels (written to the shared `point`), or null behind
+ * the camera / outside depth.
+ */
+function project(
+  object: Object3D,
+  camera: Camera,
+  width: number,
+  height: number,
+): { x: number; y: number } | null {
+  scratch.setFromMatrixPosition(object.matrixWorld).project(camera);
+  if (!(scratch.z >= -1 && scratch.z <= 1)) return null;
+  point.x = (scratch.x * 0.5 + 0.5) * width;
+  point.y = (-scratch.y * 0.5 + 0.5) * height;
+  return point;
+}
+
+function translateValue(shift: number): string {
+  return shift > 0.25 ? `0 ${-Math.round(shift * 10) / 10}px` : '';
+}
+
+export class NameplateDeclutter {
+  private readonly sizes = new WeakMap<HTMLElement, Size>();
+  private readonly states = new Map<number, ShiftState>();
+  private readonly layoutOptions: LabelLayoutOptions;
+  private readonly entries: Entry[] = [];
+  private readonly rects: Box[] = [];
+  private readonly targets = new Map<number, number>();
+  private entryCount = 0;
+  private frame = 0;
+  /** Whether the previous update held the targets for an unplaced bubble (at most one frame). */
+  private heldLastFrame = false;
+
+  constructor(options: LabelLayoutOptions = {}) {
+    this.layoutOptions = { minTopPx: 0, ...options };
+  }
+
+  /** Number of labels with a shift state (tests, debug). */
+  get tracked(): number {
+    return this.states.size;
+  }
+
+  /** Current drawn shift of a label (px, 0 when unknown). */
+  shiftOf(id: number): number {
+    return this.states.get(id)?.current ?? 0;
+  }
+
+  /** Target shift of a label from the latest layout (px, 0 when unknown). */
+  targetOf(id: number): number {
+    return this.states.get(id)?.target ?? 0;
+  }
+
+  /**
+   * One frame. `camera` has this frame's matrices (after the WebGL render); `width`/`height` are
+   * the label layer's CSS size; `priorityOf` ranks labels (`LABEL_PRIORITY`).
+   */
+  update(
+    camera: Camera,
+    width: number,
+    height: number,
+    dtS: number,
+    nowMs: number,
+    plates: Iterable<NameplateRef>,
+    priorityOf: (id: number) => number,
+    bubbleOf: (id: number) => BubbleRef | null,
+  ): void {
+    if (!(width > 0) || !(height > 0)) return;
+    this.entryCount = 0;
+    this.rects.length = 0;
+    let bubblePending = false;
+    for (const ref of plates) {
+      if (!shownInScene(ref.object)) continue;
+      const at = project(ref.object, camera, width, height);
+      if (!at) continue;
+      const x = at.x;
+      const y = at.y;
+      const size = this.measure(ref.element, nowMs, ref.sizeKey);
+      if (!size) continue;
+      let left = x - size.width / 2 - (ref.extraLeftPx ?? 0);
+      let right = x + size.width / 2;
+      let top = y - size.height;
+      let bottom = y;
+      const candidate = bubbleOf(ref.id);
+      let bubble: BubbleRef | null = null;
+      if (candidate && shownInScene(candidate.object)) {
+        const bubbleAt = project(candidate.object, camera, width, height);
+        if (bubbleAt) {
+          // Follows its owner's shift even before it has a size of its own.
+          bubble = candidate;
+          const bubbleSize = this.measure(candidate.element, nowMs, undefined);
+          if (bubbleSize) {
+            left = Math.min(left, bubbleAt.x - bubbleSize.width / 2);
+            right = Math.max(right, bubbleAt.x + bubbleSize.width / 2);
+            top = Math.min(top, bubbleAt.y - bubbleSize.height);
+            bottom = Math.max(bottom, bubbleAt.y);
+          } else if (candidate.element.isConnected === false) {
+            bubblePending = true;
+          }
+        }
+      }
+      const entry = this.nextEntry(ref, bubble);
+      const rect = entry.rect;
+      rect.id = ref.id;
+      rect.left = left;
+      rect.right = right;
+      rect.top = top;
+      rect.bottom = bottom;
+      rect.priority = priorityOf(ref.id);
+      rect.sortBias = labelSortBias(this.states.get(ref.id)?.target);
+      this.rects.push(rect);
+    }
+
+    const hold = bubblePending && !this.heldLastFrame;
+    this.heldLastFrame = hold;
+    const targets = layoutLabels(this.rects, this.layoutOptions, this.targets);
+    const frame = ++this.frame;
+    for (let i = 0; i < this.entryCount; i++) {
+      const entry = this.entries[i] as Entry;
+      const ref = entry.ref as NameplateRef;
+      const bubble = entry.bubble;
+      const layoutTarget = targets.get(ref.id) ?? 0;
+      let state = this.states.get(ref.id);
+      if (!state || state.element !== ref.element) {
+        if (state) this.release(state);
+        state = {
+          current: 0,
+          target: layoutTarget,
+          element: ref.element,
+          written: '',
+          bubble: null,
+          bubbleWritten: '',
+          frame,
+        };
+        this.states.set(ref.id, state);
+      } else if (!hold) {
+        state.target = layoutTarget;
+      }
+      state.frame = frame;
+      state.current = easeShift(state.current, state.target, dtS);
+      const value = translateValue(state.current);
+      if (value !== state.written) {
+        state.element.style.translate = value;
+        state.written = value;
+      }
+      const bubbleElement = bubble?.element ?? null;
+      if (bubbleElement !== state.bubble) {
+        if (state.bubble) state.bubble.style.translate = '';
+        state.bubble = bubbleElement;
+        state.bubbleWritten = '';
+      }
+      if (state.bubble && value !== state.bubbleWritten) {
+        state.bubble.style.translate = value;
+        state.bubbleWritten = value;
+      }
+    }
+    // Drop the references the reused entries hold (removed figures can be collected).
+    for (let i = 0; i < this.entryCount; i++) {
+      const entry = this.entries[i] as Entry;
+      entry.ref = null;
+      entry.bubble = null;
+    }
+    this.rects.length = 0;
+    for (const [id, state] of this.states) {
+      if (state.frame === frame) continue;
+      this.release(state);
+      this.states.delete(id);
+    }
+  }
+
+  /** Puts every moved element back and forgets the shifts. */
+  reset(): void {
+    for (const state of this.states.values()) this.release(state);
+    this.states.clear();
+    this.heldLastFrame = false;
+  }
+
+  private nextEntry(ref: NameplateRef, bubble: BubbleRef | null): Entry {
+    let entry = this.entries[this.entryCount];
+    if (!entry) {
+      entry = {
+        ref,
+        bubble,
+        rect: { id: 0, left: 0, right: 0, top: 0, bottom: 0, priority: 0, sortBias: 0 },
+      };
+      this.entries.push(entry);
+    } else {
+      entry.ref = ref;
+      entry.bubble = bubble;
+    }
+    this.entryCount++;
+    return entry;
+  }
+
+  private release(state: ShiftState): void {
+    if (state.written !== '') state.element.style.translate = '';
+    if (state.bubble && state.bubbleWritten !== '') state.bubble.style.translate = '';
+  }
+
+  /**
+   * Cached layout size of `element`; null while it has none (not in the DOM yet or hidden by
+   * CSS2D last frame). Read again after `MEASURE_INTERVAL_MS` or when `key` changed.
+   */
+  private measure(element: HTMLElement, nowMs: number, key: number | undefined): Size | null {
+    const cached = this.sizes.get(element);
+    if (cached && cached.key === key && nowMs - cached.atMs < MEASURE_INTERVAL_MS) return cached;
+    const width = element.offsetWidth;
+    const height = element.offsetHeight;
+    if (!(width > 0 && height > 0)) {
+      // Keep the last known size for an element that is momentarily hidden.
+      return cached ?? null;
+    }
+    if (cached) {
+      cached.width = width;
+      cached.height = height;
+      cached.atMs = nowMs;
+      cached.key = key;
+      return cached;
+    }
+    const size = { width, height, atMs: nowMs, key };
+    this.sizes.set(element, size);
+    return size;
+  }
+}

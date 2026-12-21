@@ -8,7 +8,12 @@
  * loaded lazily on the first such mob in the area of interest), else the procedural creature
  * (walk bob, leg swing, attack lunge, fall), which is also the fallback while loading, on load
  * errors and on the `low` preset.
+ *
+ * M4.5: the nameplate shows the difficulty band for the viewer's level (`nameplate--con-<band>`,
+ * colour + glyph in controls.css) and an aggression marker for mobs that attack on sight.
  */
+import { CON_BANDS, type ConBandRules } from '@ronnage/content-schema';
+import { conBand } from '@ronnage/shared';
 import { Group, type Scene } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { MobSnapshot } from '../net';
@@ -19,6 +24,7 @@ import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { CreatureFigure } from './figures/creature-figure';
 import { InterpolationBuffer } from './interpolation';
+import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import type { LodCandidate } from './players';
 import { lerpAngle, smoothingFactor } from './smoothing';
 
@@ -28,6 +34,11 @@ const NAMEPLATE_GAP = 0.35;
 /** Scale bounds (content is validated, this only guards against a broken state). */
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 5;
+/**
+ * Room the aggression marker takes left of the nameplate (px): `.nameplate__aggro` in CSS is a
+ * 12 px square at `left: -16px` rotated by 45°, so its diagonal (≈ 17 px) reaches ≈ 18.5 px.
+ */
+export const AGGRO_MARKER_PX = 19;
 
 interface MobFigure {
   root: Group;
@@ -36,6 +47,10 @@ interface MobFigure {
   nameplate: HTMLElement;
   hpFill: HTMLElement;
   hpBar: HTMLElement;
+  /** M4.5: aggression marker (glyph from CSS), hidden for passive mobs. */
+  aggro: HTMLElement;
+  /** Layout ref of the nameplate (declutter); `sizeKey` bumps on every content change. */
+  plate: OwnedNameplateRef;
   buffer: InterpolationBuffer;
   last: MobSnapshot;
   scale: number;
@@ -62,6 +77,9 @@ export class MobFigures {
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
   private models: boolean;
+  /** M4.5: own level and the difficulty bands (null = neutral `even` for everyone). */
+  private viewerLevel = 1;
+  private conBands: ConBandRules | null = null;
 
   constructor(
     private readonly scene: Scene,
@@ -99,7 +117,17 @@ export class MobFigures {
     });
     figure.creature.setDead(mob.dead, nowMs);
     if (previous.level !== mob.level || previous.nameKey !== mob.nameKey) this.writeLabel(figure);
+    if (previous.level !== mob.level || previous.aggressive !== mob.aggressive)
+      this.writeCon(figure);
     this.writeHp(figure);
+  }
+
+  /** M4.5: the own level changed (progress, self): re-colour every nameplate. */
+  setViewerLevel(level: number, bands: ConBandRules | null): void {
+    if (level === this.viewerLevel && bands === this.conBands) return;
+    this.viewerLevel = level;
+    this.conBands = bands;
+    for (const figure of this.figures.values()) this.writeCon(figure);
   }
 
   remove(id: number): void {
@@ -126,11 +154,15 @@ export class MobFigures {
   /** Shows the HP bar on the nameplate of the selected mob. */
   setSelected(id: number | null): void {
     const previous = this.selected === null ? undefined : this.figures.get(this.selected);
-    if (previous) previous.hpBar.hidden = true;
+    if (previous) {
+      previous.hpBar.hidden = true;
+      previous.plate.sizeKey++;
+    }
     this.selected = id;
     const figure = id === null ? undefined : this.figures.get(id);
     if (figure) {
       figure.hpBar.hidden = false;
+      figure.plate.sizeKey++;
       this.writeHp(figure);
     }
   }
@@ -177,6 +209,13 @@ export class MobFigures {
 
   *tabCandidates(): Iterable<TabCandidate> {
     for (const [id, f] of this.figures) yield { id, x: f.x, z: f.z, dead: f.last.dead };
+  }
+
+  /** Appends the shown nameplates to `out` (declutter); hidden ones (distance) are left out. */
+  collectNameplates(out: NameplateRef[]): void {
+    for (const figure of this.figures.values()) {
+      if (figure.label.visible) out.push(figure.plate);
+    }
   }
 
   /** Level-of-detail candidates relative to `(x, z)` (the camera target). */
@@ -267,9 +306,15 @@ export class MobFigures {
     hpBar.className = 'nameplate__hp';
     hpBar.append(hpFill);
     hpBar.hidden = true;
+    const aggro = document.createElement('span');
+    aggro.className = 'nameplate__aggro';
+    aggro.setAttribute('role', 'img');
+    aggro.setAttribute('aria-label', this.t('ui.target.aggressive'));
+    aggro.title = this.t('ui.target.aggressive');
+    aggro.hidden = true;
     const nameplate = document.createElement('div');
     nameplate.className = 'nameplate nameplate--mob';
-    nameplate.append(nameText, levelText, hpBar);
+    nameplate.append(nameText, levelText, hpBar, aggro);
     const label = new CSS2DObject(nameplate);
     label.position.y = (creature.height + NAMEPLATE_GAP) * scale;
     label.center.set(0.5, 1);
@@ -286,6 +331,8 @@ export class MobFigures {
       nameplate,
       hpFill,
       hpBar,
+      aggro,
+      plate: { id: mob.id, object: label, element: nameplate, extraLeftPx: 0, sizeKey: 0 },
       buffer: new InterpolationBuffer(),
       last: { ...mob },
       scale,
@@ -297,8 +344,24 @@ export class MobFigures {
     };
     this.figures.set(mob.id, figure);
     this.writeLabel(figure);
-    if (mob.id === this.selected) hpBar.hidden = false;
+    this.writeCon(figure);
+    if (mob.id === this.selected) {
+      hpBar.hidden = false;
+      figure.plate.sizeKey++;
+    }
     return figure;
+  }
+
+  private writeCon(figure: MobFigure): void {
+    const band = this.conBands
+      ? conBand(this.viewerLevel, figure.last.level, this.conBands)
+      : 'even';
+    for (const id of CON_BANDS) {
+      figure.nameplate.classList.toggle(`nameplate--con-${id}`, id === band);
+    }
+    figure.aggro.hidden = !figure.last.aggressive;
+    figure.plate.extraLeftPx = figure.aggro.hidden ? 0 : AGGRO_MARKER_PX;
+    figure.plate.sizeKey++;
   }
 
   private writeLabel(figure: MobFigure): void {
@@ -307,6 +370,7 @@ export class MobFigures {
     if (level) {
       level.textContent = this.t('ui.combat.nameplate_level', { level: figure.last.level });
     }
+    figure.plate.sizeKey++;
   }
 
   private writeHp(figure: MobFigure): void {

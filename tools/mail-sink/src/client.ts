@@ -1,6 +1,7 @@
 /**
- * Helpers for E2E and the load-test bots (M4.1, docs/milestones/M4.1.md §10.2–10.3): read messages
- * from a running mail sink and extract the verification token. Never logs message bodies.
+ * Helpers for E2E and the load-test bots (M4.1, docs/milestones/M4.1.md §10.2–10.3; P1 §10): read
+ * messages from a running mail sink and extract the verification or password reset token. Never
+ * logs message bodies.
  */
 import type { SinkMessage } from './sink';
 
@@ -118,4 +119,14 @@ const TOKEN_IN_LINK = /\/verify-email#token=([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])
  */
 export function extractVerificationToken(text: string): string | null {
   return TOKEN_IN_LINK.exec(text)?.[1] ?? null;
+}
+
+const RESET_TOKEN_IN_LINK = /\/reset-password#token=([A-Za-z0-9_-]{43})(?![A-Za-z0-9_-])/;
+
+/**
+ * The token of the first `/reset-password#token=<43 chars>` link in `text` (plain-text part), or
+ * null (P1, ADR 0018). Uses `PASSWORD_RESET_TOKEN_PATTERN` semantics (base64url, 43 characters).
+ */
+export function extractPasswordResetToken(text: string): string | null {
+  return RESET_TOKEN_IN_LINK.exec(text)?.[1] ?? null;
 }

@@ -156,3 +156,85 @@ export const ALL_WORLD_TEXTURES = [
   'asset.tex_roof_tiles',
   'asset.tex_stone_trim',
 ] as const;
+
+/**
+ * M4.3.1 world visuals shaped like the current content/visuals/world.yaml props block: textured
+ * masonry walls and gate (+ portcullis, banner), the assembled well with a bucket, house lantern,
+ * stall produce and tree far variants.
+ */
+export function fakeTownVisuals(): WorldVisuals {
+  const base = fakeWorldVisuals();
+  return {
+    ...base,
+    props: {
+      ...base.props,
+      tree_oak: {
+        variants: ['asset.tree_oak_1', 'asset.tree_oak_2'],
+        far_variants: ['asset.tree_oak_1_far', 'asset.tree_oak_2_far'],
+        fit: 'height',
+      },
+      tree_pine: {
+        variants: ['asset.tree_pine_1'],
+        far_variants: ['asset.tree_pine_1_far'],
+        fit: 'height',
+      },
+      house: {
+        ...base.props.house,
+        fit: 'height',
+        decor: [
+          'asset.house_door',
+          'asset.house_window',
+          'asset.house_chimney',
+          'asset.lantern_wall',
+        ],
+      },
+      wall: {
+        textures: { wall: 'asset.tex_stone_wall', cap: 'asset.tex_stone_trim' },
+        battlements: { merlon_m: 0.9, height_m: 0.6, gap_m: 0.7 },
+        fit: 'stretch',
+      },
+      gate: {
+        textures: {
+          wall: 'asset.tex_stone_wall',
+          cap: 'asset.tex_stone_trim',
+          roof: 'asset.tex_roof_tiles',
+        },
+        battlements: { merlon_m: 0.9, height_m: 0.6, gap_m: 0.7 },
+        decor: ['asset.gate_portcullis', 'asset.banner'],
+        fit: 'stretch',
+      },
+      well: { variants: ['asset.town_well'], decor: ['asset.bucket'], fit: 'footprint' },
+      stall: {
+        variants: ['asset.stall', 'asset.stall_cart'],
+        decor: ['asset.barrel', 'asset.crate', 'asset.barrel_apples', 'asset.crate_produce'],
+        fit: 'footprint',
+      },
+    },
+  };
+}
+
+/** M4.3.1 model ids of `fakeTownVisuals` beyond `allWorldModels`. */
+export const TOWN_MODEL_IDS = [
+  'asset.town_well',
+  'asset.bucket',
+  'asset.gate_portcullis',
+  'asset.banner',
+  'asset.lantern_wall',
+  'asset.barrel_apples',
+  'asset.crate_produce',
+  'asset.tree_oak_1_far',
+  'asset.tree_oak_2_far',
+  'asset.tree_pine_1_far',
+] as const;
+
+/** Every model of `fakeTownVisuals` as a box model (far trees: one part, the near ones two). */
+export function allTownModels(): Record<string, LoadedModel> {
+  const models = allWorldModels();
+  for (const id of TOWN_MODEL_IDS) {
+    models[id] = id.endsWith('_far') ? boxModel(id, [1, 4, 1], 1) : boxModel(id, [1, 2, 1], 2);
+  }
+  return models;
+}
+
+/** Every texture id of `fakeTownVisuals`. */
+export const ALL_TOWN_TEXTURES = [...ALL_WORLD_TEXTURES, 'asset.tex_stone_wall'] as const;

@@ -3,7 +3,9 @@
  * runs before every other key handler (incl. `input/pointer.ts`). When the handler acts on the
  * key it returns true and the event is consumed (`preventDefault` + `stopImmediatePropagation`),
  * so nobody else sees that Escape.
+ * M4.5: while a key capture runs (rebinding UI, `key-capture.ts`) Escape belongs to the capture.
  */
+import { isKeyCaptureActive } from './key-capture';
 
 /** Input types where Esc belongs to the text field (not to checkboxes, sliders or buttons). */
 const TEXT_INPUT_TYPES = new Set(['text', 'email', 'password', 'search', 'number', 'url', 'tel']);
@@ -68,7 +70,7 @@ export function bindEscapeKey(
   };
   const onKeyDown = (event: Event) => {
     const key = event as KeyboardEvent;
-    if (!isPlainEscape(key)) return;
+    if (!isPlainEscape(key) || isKeyCaptureActive()) return;
     if (key.repeat) {
       if (lastHandled) consume(key);
       return;

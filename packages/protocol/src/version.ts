@@ -30,7 +30,24 @@
  * Join options and messages are unchanged. A v4 client gets 4001 and reloads (client and server
  * deploy together; the reload also fetches the new models).
  */
-export const PROTOCOL_VERSION = 5;
+/**
+ * v6 (M4.5, ADR 0016): C->S `move_to.run?` and the new `set_run {run}` (running, rate limit 4/s);
+ * S->C `run_state {run, locked}` and the optional `path.retimed` (a running path re-timed after a
+ * walk/run change, same `seq`, no new A*); mob state gains `aggressive` and `targetId`. Clients and
+ * server deploy together; a v5 client gets 4001 and reloads. Other S->C additions developed in
+ * parallel (P1 `server_notice`) ride on this bump.
+ */
+/**
+ * v7 (combined release of M4.6 and M4.7; both milestones set exactly 7, one shared bump):
+ * M4.6 (ADR 0022) adds C->S `steer {angle, seq, run?}` (keyboard steering, rate limit 20/s), S->C
+ * `steer_ack {seq, steps, tick, x, z, active, ended?}` and `welcome.runFactor`. M4.7 (ADR 0023,
+ * ADR 0024) changes C->S `chat` to `{channel: 'say'|'zone', text} | {channel: 'whisper', to, text}`
+ * and adds `gm_command`, `block`, `unblock`, `report_player`; S->C `chat_message`,
+ * `chat_rejected`, `chat_status`, `gm_result`, `block_list`, `social_result` and the first real
+ * `system_msg`; join rejection / kick codes 4008 `banned` and 4009 `kicked`. A v6 client gets 4001
+ * and reloads.
+ */
+export const PROTOCOL_VERSION = 7;
 
 /** Colyseus room name of the zone room (server `define`, client `joinOrCreate`). */
 export const ZONE_ROOM_NAME = 'zone';

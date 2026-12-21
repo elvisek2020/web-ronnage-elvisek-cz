@@ -20,13 +20,18 @@ import {
   createEmailVerificationService,
 } from '../auth/email-verification';
 import { createPasswordHasher } from '../auth/password';
+import { createPasswordResetService } from '../auth/password-reset';
+import { createBugReportService } from '../bug-reports';
 import { createAuthService } from '../auth/service';
 import { createCharacterService } from '../characters/service';
+import { loggableError } from '../logger';
 import { createVerificationSender, mountAuthRoutes } from './auth-routes';
+import { mountBugReportRoutes } from './bug-report-routes';
 import { mountCharacterRoutes } from './character-routes';
 import { sendError } from './errors';
+import { mountPasswordResetRoutes } from './password-reset-routes';
 import { createRateLimiter } from './rate-limit';
-import type { ApiDeps, EmailVerificationSettings } from './types';
+import type { ApiDeps, EmailVerificationSettings, PasswordResetSettings } from './types';
 
 /** Window of the per-account daily send limit (EMAIL_RESEND_MAX_PER_DAY counts per 24 h). */
 const SECONDS_PER_DAY = 24 * 3600;
@@ -58,6 +63,7 @@ export function buildMeta(
   content: ContentBundle,
   serverVersion: string,
   emailVerification: EmailVerificationSettings,
+  passwordReset: PasswordResetSettings,
 ): MetaResponse {
   const rules = content.balance.character;
   return {
@@ -84,6 +90,11 @@ export function buildMeta(
       linkTtlS: emailVerification.tokenTtlS,
     },
     appearance: appearanceCatalogView(content),
+    passwordReset: {
+      enabled: passwordReset.enabled,
+      linkTtlS: passwordReset.tokenTtlS,
+      resendCooldownS: passwordReset.cooldownS,
+    },
   };
 }
 
@@ -92,13 +103,19 @@ export function createApiRouter(deps: ApiDeps): Router {
   const now = deps.now ?? Date.now;
   const logger = deps.logger.child({ component: 'api' });
   const limits = settings.rateLimits;
-  const meta = buildMeta(deps.content, settings.serverVersion, settings.emailVerification);
+  const meta = buildMeta(
+    deps.content,
+    settings.serverVersion,
+    settings.emailVerification,
+    settings.passwordReset,
+  );
+  const passwords = deps.passwords ?? createPasswordHasher();
 
   const auth = createAuthService({
     accounts: deps.accounts,
     sessions: deps.sessions,
     tokens: deps.tokens,
-    passwords: deps.passwords ?? createPasswordHasher(),
+    passwords,
     refreshTokenTtlS: settings.refreshTokenTtlS,
     refreshReuseGraceS: settings.refreshReuseGraceS,
     now,
@@ -132,6 +149,35 @@ export function createApiRouter(deps: ApiDeps): Router {
     metrics,
   });
 
+  // P1 (ADR 0018): password reset; per-account send limits never scaled (like M4.1).
+  const resetSettings = settings.passwordReset;
+  const passwordReset = createPasswordResetService({
+    accounts: deps.accounts,
+    tokens: deps.passwordResets,
+    passwords,
+    mailer: deps.mailer,
+    compose: deps.composePasswordResetEmail,
+    enabled: resetSettings.enabled,
+    tokenTtlS: resetSettings.tokenTtlS,
+    publicBaseUrl: resetSettings.publicBaseUrl,
+    cooldown: createRateLimiter({ max: 1, windowS: resetSettings.cooldownS }, now),
+    daily: createRateLimiter({ max: resetSettings.maxPerDay, windowS: SECONDS_PER_DAY }, now),
+    now,
+    logger,
+    metrics,
+  });
+  // P1 (ADR 0019): in-game bug reports.
+  const bugReports = createBugReportService({
+    reports: deps.bugReports,
+    characters: deps.characters,
+    serverVersion: settings.serverVersion,
+    now,
+    logger,
+    metrics,
+  });
+  // Shared by login (counts failures) and password reset confirm (clears the e-mail's counter).
+  const loginFailuresPerEmail = createRateLimiter(limits.loginFailuresPerEmail, now);
+
   const router = Router();
   router.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -147,7 +193,7 @@ export function createApiRouter(deps: ApiDeps): Router {
     limiters: {
       registerPerIp: createRateLimiter(limits.registerPerIp, now),
       loginPerIp: createRateLimiter(limits.loginPerIp, now),
-      loginFailuresPerEmail: createRateLimiter(limits.loginFailuresPerEmail, now),
+      loginFailuresPerEmail,
       refreshPerIp: createRateLimiter(limits.refreshPerIp, now),
       verifyEmailPerIp: createRateLimiter(limits.verifyEmailPerIp, now),
     },
@@ -157,6 +203,17 @@ export function createApiRouter(deps: ApiDeps): Router {
     emailVerifications: deps.emailVerifications,
     sender,
     now,
+  });
+
+  mountPasswordResetRoutes(router, {
+    service: passwordReset,
+    metrics,
+    logger,
+    limiters: {
+      requestPerIp: createRateLimiter(limits.passwordResetRequestPerIp, now),
+      confirmPerIp: createRateLimiter(limits.passwordResetConfirmPerIp, now),
+      loginFailuresPerEmail,
+    },
   });
 
   router.get(API_ROUTES.meta.slice(API_PATH_PREFIX.length), (_req, res) => {
@@ -173,10 +230,21 @@ export function createApiRouter(deps: ApiDeps): Router {
     ...(deps.saveBarrier ? { saveBarrier: deps.saveBarrier } : {}),
   });
 
+  mountBugReportRoutes(router, {
+    service: bugReports,
+    tokens: deps.tokens,
+    limiter: createRateLimiter(limits.bugReportPerAccount, now),
+    metrics,
+    logger,
+  });
+
   router.use((_req, res) => sendError(res, 'not_found'));
 
   const onError: ErrorRequestHandler = (error: unknown, req, res, next) => {
-    logger.error({ err: error, method: req.method, path: req.path }, 'api request failed');
+    logger.error(
+      { err: loggableError(error), method: req.method, path: req.path },
+      'api request failed',
+    );
     if (res.headersSent) {
       next(error);
       return;

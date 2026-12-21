@@ -218,6 +218,41 @@ export const ZoneSpawnSchema = z.union([
 ]);
 export type ZoneSpawn = z.output<typeof ZoneSpawnSchema>;
 
+/**
+ * M4.5: kinds of named zone areas. `town` = safe settlement (compass/map landmark, no level
+ * range), `wild` = hunting ground with a recommended level range, `landmark` = small named place
+ * (ford, bridge, ruin) inside or between the others.
+ */
+export const ZONE_AREA_KINDS = ['town', 'wild', 'landmark'] as const;
+export const ZoneAreaKindSchema = z.enum(ZONE_AREA_KINDS);
+export type ZoneAreaKind = z.output<typeof ZoneAreaKindSchema>;
+
+/**
+ * M4.5: a named area of a zone (area banner, map labels, compass town marker). Axis-aligned
+ * rectangle in metres (`x`/`z` = north-west corner). Areas may overlap: the FIRST area in list
+ * order that contains a point wins (`areaAt` in @ronnage/shared), so list small landmarks before
+ * the large areas around them. A point in no area belongs to the zone itself (no banner).
+ */
+export const ZoneAreaSchema = z
+  .strictObject({
+    /** snake_case, unique within the zone (client fog/pin storage and tests refer to it). */
+    id: z.string().regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must be snake_case'),
+    name_key: I18nKey,
+    kind: ZoneAreaKindSchema,
+    /** Recommended character levels (wild areas; town and landmarks usually have none). */
+    level_range: z
+      .strictObject({ min: PositiveInt, max: PositiveInt })
+      .refine((range) => range.min <= range.max, { error: 'min must be <= max', path: ['max'] })
+      .optional(),
+    rect: z.strictObject({ x: z.number(), z: z.number(), width: Positive, depth: Positive }),
+  })
+  .superRefine((area, ctx) => {
+    if (area.kind === 'town' && area.level_range) {
+      ctx.addIssue({ code: 'custom', path: ['level_range'], message: 'a town has no level range' });
+    }
+  });
+export type ZoneArea = z.output<typeof ZoneAreaSchema>;
+
 export const ZoneSchema = z
   .strictObject({
     id: ZoneId,
@@ -238,6 +273,8 @@ export const ZoneSchema = z
     npcs: z
       .array(z.strictObject({ name_key: I18nKey, position: Vec2, shop: ShopId.optional() }))
       .default([]),
+    /** M4.5: named areas (banner, map, compass); first match wins, see `ZoneAreaSchema`. */
+    areas: z.array(ZoneAreaSchema).default([]),
   })
   .superRefine((zone, ctx) => {
     const inside = (point: Vec2, path: PropertyKey[]) => {
@@ -255,6 +292,20 @@ export const ZoneSchema = z
       if ('center' in spawn) inside(spawn.center, ['spawns', i, 'center']);
     });
     zone.npcs.forEach((npc, i) => inside(npc.position, ['npcs', i, 'position']));
+    const areaIds = new Set<string>();
+    zone.areas.forEach((area, i) => {
+      if (areaIds.has(area.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['areas', i, 'id'],
+          message: `duplicate area id "${area.id}"`,
+        });
+      }
+      areaIds.add(area.id);
+      const { x, z: rz, width, depth } = area.rect;
+      inside({ x, z: rz }, ['areas', i, 'rect']);
+      inside({ x: x + width, z: rz + depth }, ['areas', i, 'rect']);
+    });
   });
 
 export const BaseAttributesSchema = z.strictObject({
@@ -380,6 +431,23 @@ export const MovementRulesSchema = z.strictObject({
   search_nodes_when_busy: PositiveInt,
   /** Most waypoints a smoothed path may have (<= protocol `maxPathPoints`, checked by content-build). */
   max_waypoints: z.number().int().min(2),
+  /**
+   * M4.5 (ADR 0016, module `locomotion`): running speed = `player_speed_mps x run_factor`
+   * (1 = running disabled). Upper bound 2 keeps the per-tick step far below a nav cell row.
+   */
+  run_factor: z.number().min(1).max(2),
+  /**
+   * M4.5: running is suppressed for this many seconds after the character's last swing or hit
+   * (dealt or taken, misses count); 0 = never suppressed.
+   */
+  run_combat_lockout_s: NonNegative,
+  /**
+   * M4.6 (ADR 0022, module `movement`): a keyboard steering intent (`steer`) that was not repeated
+   * for this long stops the character (`steer_ack.ended = 'expired'`). The client heartbeat is
+   * 200 ms (protocol `STEER_HEARTBEAT_MS`), so 0.6 s survives two lost heartbeats; shorter values
+   * stop characters on Wi-Fi.
+   */
+  steer_timeout_s: z.number().min(0.3).max(2),
 });
 
 /** Combat constants (M3, module `combat`, formulas in @ronnage/shared `resolveAttack`). */
@@ -512,6 +580,38 @@ export const StatRulesSchema = z.strictObject({
   crit_max: z.number().min(0).max(1),
 });
 
+/**
+ * M4.5: difficulty colour ("con") bands of a mob relative to the viewing player, by
+ * `mob.level - player.level` (`conBand` in @ronnage/shared): `<= trivial_max` trivial (grey),
+ * `<= easy_max` easy (green), `<= even_max` even (white), `<= hard_max` hard (orange), above
+ * deadly (red). The client shows the band as colour AND shape (accessibility).
+ */
+export const CON_BANDS = ['trivial', 'easy', 'even', 'hard', 'deadly'] as const;
+export type ConBand = (typeof CON_BANDS)[number];
+
+export const ConBandRulesSchema = z
+  .strictObject({
+    trivial_max: z.number().int(),
+    easy_max: z.number().int(),
+    even_max: z.number().int(),
+    hard_max: z.number().int(),
+  })
+  .superRefine((bands, ctx) => {
+    const order = ['trivial_max', 'easy_max', 'even_max', 'hard_max'] as const;
+    for (let i = 1; i < order.length; i++) {
+      const key = order[i] as (typeof order)[number];
+      const previous = order[i - 1] as (typeof order)[number];
+      if (bands[key] <= bands[previous]) {
+        ctx.addIssue({ code: 'custom', path: [key], message: `must be > ${previous}` });
+      }
+    }
+  });
+
+/** M4.5: presentation rules shared by server-side tools and the client build (`balance.ui`). */
+export const UiRulesSchema = z.strictObject({
+  con_bands: ConBandRulesSchema,
+});
+
 /** content/balance.yaml: tunable constants used by @ronnage/shared formulas and the sim. */
 export const BalanceSchema = z.strictObject({
   /** xp_to_next(L) = round(base * L^exponent), levels 1..max_level. */
@@ -541,6 +641,8 @@ export const BalanceSchema = z.strictObject({
   progression: ProgressionRulesSchema,
   /** Attribute factors of derived player stats (M4). */
   stats: StatRulesSchema,
+  /** Difficulty colour bands (M4.5; client nameplates, minimap, target frame). */
+  ui: UiRulesSchema,
 });
 
 /**
@@ -574,6 +676,8 @@ export type SpawnRules = z.output<typeof SpawnRulesSchema>;
 export type AiRules = z.output<typeof AiRulesSchema>;
 export type ProgressionRules = z.output<typeof ProgressionRulesSchema>;
 export type StatRules = z.output<typeof StatRulesSchema>;
+export type ConBandRules = z.output<typeof ConBandRulesSchema>;
+export type UiRules = z.output<typeof UiRulesSchema>;
 export type ClassGrowth = z.output<typeof ClassGrowthSchema>;
 export type MobAppearance = z.output<typeof MobAppearanceSchema>;
 export type I18nCatalog = z.output<typeof I18nCatalogSchema>;

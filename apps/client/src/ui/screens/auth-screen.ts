@@ -1,7 +1,7 @@
 import { AUTH_LIMITS } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { createLogo } from '../backdrop';
-import { el, errorBox, field, showError, type Screen } from '../dom';
+import { button, el, errorBox, field, showError, type Screen } from '../dom';
 import { errorOf, validateAuthForm, type AuthMode, type FormError } from '../forms';
 import { icon } from '../icons';
 
@@ -16,6 +16,11 @@ export interface AuthScreenOptions {
   initialMode?: AuthMode;
   /** M4.4: "Zpět" to the title screen (Esc does the same). */
   back?: () => void;
+  /**
+   * P1: "Zapomenuté heslo?" under the login form (only in login mode; the app passes it only when
+   * `meta.passwordReset.enabled`). Receives what the e-mail field holds, for the prefill.
+   */
+  forgotPassword?: (email: string) => void;
 }
 
 /** Login / registration with two tabs sharing one form. */
@@ -77,6 +82,16 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
   });
   const error = errorBox();
   const submit = el('button', { className: 'button button--primary', attrs: { type: 'submit' } });
+  const forgotPassword = options.forgotPassword;
+  const forgot = forgotPassword
+    ? button(
+        t('ui.reset.forgot_link'),
+        () => {
+          if (!busy) forgotPassword(email.input.value);
+        },
+        'button button--ghost button--small auth__forgot',
+      )
+    : null;
 
   const form = el(
     'form',
@@ -87,6 +102,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     confirm.wrapper,
     error,
     submit,
+    forgot,
     verificationNotice,
   );
 
@@ -103,6 +119,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     confirm.wrapper.hidden = !register;
     confirm.input.disabled = !register;
     verificationNotice.hidden = !register;
+    if (forgot) forgot.hidden = register;
     submit.textContent = t(register ? 'ui.auth.submit_register' : 'ui.auth.submit_login');
     showError(error, t, null);
   }
@@ -125,6 +142,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     busy = true;
     submit.disabled = true;
     if (back) back.disabled = true;
+    if (forgot) forgot.disabled = true;
     showError(error, t, null);
     const action = mode === 'register' ? options.register : options.login;
     action(result.email, result.password)
@@ -136,6 +154,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
         busy = false;
         submit.disabled = false;
         if (back) back.disabled = false;
+        if (forgot) forgot.disabled = false;
       });
   });
 

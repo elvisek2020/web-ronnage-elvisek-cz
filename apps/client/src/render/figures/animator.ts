@@ -121,7 +121,12 @@ export class Animator {
     const next = this.action(output.clip);
     if (!next) return;
     const previous = this.active;
-    if (next === previous && !output.restart) return;
+    if (next === previous && !output.restart) {
+      // M4.5: same loop at another speed (run clip time scale): no restart, no crossfade.
+      next.timeScale = output.timeScale;
+      next.setEffectiveTimeScale(output.timeScale);
+      return;
+    }
     next.enabled = true;
     next.setLoop(output.loop ? LoopRepeat : LoopOnce, Infinity);
     next.clampWhenFinished = !output.loop;

@@ -1,0 +1,135 @@
+/**
+ * Compass ribbon DOM (docs/milestones/M4.5.md §7.2). Thin glue over `compassModel`: a fixed pool
+ * of tick nodes and three marker nodes, positioned with `style.left` (percent) and written only
+ * when a value changed. Decorative for assistive tech as a whole (`role=img` with a label).
+ */
+import type { Translate } from '../../i18n/translator';
+import { el } from '../dom';
+import {
+  COMPASS_TICK_DEG,
+  COMPASS_WINDOW_DEG,
+  type CompassModel,
+  type CompassMarkerId,
+} from './compass-model';
+
+/** Distances below this are not shown under a marker (the player stands on it). */
+const MIN_DISTANCE_SHOWN_M = 3;
+
+interface MarkerNode {
+  root: HTMLElement;
+  distance: HTMLElement;
+  text: string;
+  left: string;
+  edge: number;
+}
+
+export interface CompassView {
+  readonly element: HTMLElement;
+  update(model: CompassModel): void;
+  /** `title` of a marker (town name, pin), '' for none. */
+  setMarkerTitle(id: CompassMarkerId, title: string): void;
+}
+
+export function createCompassView(t: Translate): CompassView {
+  const track = el('div', { className: 'nav-compass__track' });
+  const tickCount = Math.floor(COMPASS_WINDOW_DEG / COMPASS_TICK_DEG) + 2;
+  const ticks = Array.from({ length: tickCount }, () => {
+    const node = el('span', { className: 'nav-compass__tick' });
+    node.hidden = true;
+    track.append(node);
+    return { node, label: '', left: '', className: '' };
+  });
+
+  // Markers in their own layer: the tick track fades out at the edges, clamped markers must not.
+  const markerLayer = el('div', { className: 'nav-compass__markers' });
+  const markers = new Map<CompassMarkerId, MarkerNode>();
+  for (const id of ['town', 'pin', 'target'] as const) {
+    const distance = el('span', { className: 'nav-compass__distance' });
+    const root = el(
+      'span',
+      { className: `nav-compass__marker nav-compass__marker--${id}` },
+      el('span', { className: 'nav-compass__glyph' }),
+      distance,
+    );
+    root.hidden = true;
+    markerLayer.append(root);
+    markers.set(id, { root, distance, text: '', left: '', edge: 0 });
+  }
+
+  const element = el(
+    'div',
+    {
+      className: 'nav-compass',
+      attrs: { role: 'img', 'aria-label': t('ui.nav.compass_label') },
+    },
+    track,
+    el('span', { className: 'nav-compass__notch', attrs: { 'aria-hidden': 'true' } }),
+    markerLayer,
+  );
+
+  const percent = (offset: number) => `${(50 + offset * 50).toFixed(2)}%`;
+
+  return {
+    element,
+    update(model) {
+      ticks.forEach((slot, index) => {
+        const tick = model.ticks[index];
+        if (!tick) {
+          slot.node.hidden = true;
+          return;
+        }
+        slot.node.hidden = false;
+        const left = percent(tick.offset);
+        if (left !== slot.left) {
+          slot.node.style.left = left;
+          slot.left = left;
+        }
+        const className = `nav-compass__tick${tick.labelKey ? ' nav-compass__tick--label' : ''}${
+          tick.major ? ' nav-compass__tick--major' : ''
+        }`;
+        if (className !== slot.className) {
+          slot.node.className = className;
+          slot.className = className;
+        }
+        const label = tick.labelKey ? t(tick.labelKey) : '';
+        if (label !== slot.label) {
+          slot.node.textContent = label;
+          slot.label = label;
+        }
+      });
+
+      const seen = new Set<CompassMarkerId>();
+      for (const marker of model.markers) {
+        const node = markers.get(marker.id);
+        if (!node) continue;
+        seen.add(marker.id);
+        node.root.hidden = false;
+        const left = percent(marker.offset);
+        if (left !== node.left) {
+          node.root.style.left = left;
+          node.left = left;
+        }
+        if (marker.edge !== node.edge) {
+          node.root.classList.toggle('nav-compass__marker--edge-left', marker.edge < 0);
+          node.root.classList.toggle('nav-compass__marker--edge-right', marker.edge > 0);
+          node.edge = marker.edge;
+        }
+        const text =
+          marker.showDistance && marker.distanceM >= MIN_DISTANCE_SHOWN_M
+            ? t('ui.nav.distance', { meters: marker.distanceM })
+            : '';
+        if (text !== node.text) {
+          node.distance.textContent = text;
+          node.text = text;
+        }
+      }
+      for (const [id, node] of markers) if (!seen.has(id)) node.root.hidden = true;
+    },
+    setMarkerTitle(id, title) {
+      const node = markers.get(id);
+      if (!node) return;
+      if (title) node.root.title = title;
+      else node.root.removeAttribute('title');
+    },
+  };
+}

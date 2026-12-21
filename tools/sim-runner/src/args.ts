@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
 import { SCENARIOS, WALKER_DEFAULTS, type ScenarioName } from './scenario';
+import { STEER_DEFAULTS } from './steer-scenario';
 
 export interface CliOptions {
   ticks: number;
@@ -8,6 +9,8 @@ export interface CliOptions {
   bundle: string;
   scenario: ScenarioName;
   walkers: number;
+  /** M4.6: scenario `steer` fails when the desync p95 reaches this (metres). */
+  maxDesyncM: number;
   help: boolean;
 }
 
@@ -21,16 +24,23 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
   --hz <n>         tick rate like the server's TICK_RATE_HZ, integer 1-1000 (tick length 1000/n ms);
                    use instead of --tick-ms
   --bundle <path>  content bundle (default content/dist/content.bundle.json; run pnpm content:build)
-  --scenario <s>   idle | walkers | combat (default walkers): walkers spawns players that keep
-                   walking to random walkable targets (movement + AOI on the zone map); combat
-                   makes every 2nd walker fight the nearest mob (attack every 2 s, respawn when
-                   dead). Every scenario populates the zone with its mobs (spawn.populate).
+  --scenario <s>   idle | walkers | combat | steer (default walkers): walkers spawns players that
+                   keep walking to random walkable targets (movement + AOI on the zone map);
+                   combat makes every 2nd walker fight the nearest mob (attack every 2 s, respawn
+                   when dead); steer (M4.6) makes the walkers steer with movement.steer (random
+                   angles, pauses, heartbeats, expiry, every 2nd runs) through a simulated
+                   network of ${STEER_DEFAULTS.latency.baseMs} ms + 0-${STEER_DEFAULTS.latency.jitterMs} ms each way and measures the client
+                   prediction desync (SteerPredictor vs steer_ack). Every scenario populates the
+                   zone with its mobs (spawn.populate).
   --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers})
+  --max-desync-m <m>
+                   scenario steer: fail when the desync p95 is >= m metres (default ${STEER_DEFAULTS.maxDesyncM})
   --help           show this help
 
-Exit 1 on an invariant violation, a sim error, a failed walker spawn, a failed spawn.populate or
-when fewer than half of the walkers' moves were accepted (moves answered "not_implemented" by the
-movement skeleton do not count).`;
+Exit 1 on an invariant violation, a sim error, a failed walker spawn, a failed spawn.populate,
+when fewer than half of the walkers' moves (steer: new steering intents) were accepted (answers
+"not_implemented" of a skeleton do not count) or, in scenario steer, when no ack was comparable or
+the desync p95 reached --max-desync-m.`;
 
 export class CliArgsError extends Error {
   override name = 'CliArgsError';
@@ -41,6 +51,14 @@ function integer(name: string, raw: string, min: number, max = Number.MAX_SAFE_I
   if (raw.trim() === '' || !Number.isSafeInteger(value) || value < min || value > max) {
     const range = max === Number.MAX_SAFE_INTEGER ? `>= ${min}` : `in ${min}-${max}`;
     throw new CliArgsError(`--${name} must be an integer ${range}, got "${raw}"`);
+  }
+  return value;
+}
+
+function positiveNumber(name: string, raw: string): number {
+  const value = Number(raw);
+  if (raw.trim() === '' || !Number.isFinite(value) || value <= 0) {
+    throw new CliArgsError(`--${name} must be a number > 0, got "${raw}"`);
   }
   return value;
 }
@@ -73,6 +91,7 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
         bundle: { type: 'string', default: defaultBundle },
         scenario: { type: 'string', default: 'walkers' },
         walkers: { type: 'string', default: String(WALKER_DEFAULTS.walkers) },
+        'max-desync-m': { type: 'string', default: String(STEER_DEFAULTS.maxDesyncM) },
         help: { type: 'boolean', default: false },
       },
     }));
@@ -86,6 +105,7 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
     bundle: values.bundle,
     scenario: scenarioName(values.scenario),
     walkers: integer('walkers', values.walkers, 0, MAX_WALKERS),
+    maxDesyncM: positiveNumber('max-desync-m', values['max-desync-m']),
     help: values.help,
   };
 }

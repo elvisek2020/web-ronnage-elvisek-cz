@@ -1,4 +1,5 @@
 import { defineComponent } from '../../core';
+import type { SteerEndReason } from './types';
 
 export interface Waypoint {
   x: number;
@@ -21,6 +22,11 @@ export interface MovePath {
    * approaches, `ai` for wandering / returning home). Absent = the entity's own `move_to`.
    */
   by?: string;
+  /**
+   * M4.5 (ADR 0016): the path was planned with an explicit `PlanMoveOptions.speed` (AI strolls).
+   * Such paths keep their speed when the entity's `SpeedFactor` changes (no re-timing).
+   */
+  fixedSpeed?: boolean;
 }
 
 export const MovePath = defineComponent<MovePath>('movement.path');
@@ -61,3 +67,41 @@ export interface Immobile {
 }
 
 export const Immobile = defineComponent<Immobile>('movement.immobile');
+
+/**
+ * M4.5 (ADR 0016): multiplier of the entity's walking speed (`MoveSpeed`, else
+ * `player_speed_mps`) for paths planned without an explicit speed; absent = 1. Written only
+ * through `setSpeedFactor` (module `locomotion`: running; later buffs), which also re-times a
+ * running path. Read by `planMove` and `speedFactorOf`.
+ */
+export interface SpeedFactor {
+  factor: number;
+}
+
+export const SpeedFactor = defineComponent<SpeedFactor>('movement.speed_factor');
+
+/**
+ * M4.6 (ADR 0022, docs/milestones/M4.6.md §4.1): keyboard steering intent of an entity (players).
+ * Added by the first `movement.steer`, kept afterwards (an ended intent stays with `active: false`
+ * so heartbeats of its `seq` cannot revive it). Owned by `movement`; others read it through
+ * `steerStateOf` / `steerVelocityOf`. Position while steering is an exact multiple of 1/1024 m.
+ */
+export interface Steer {
+  seq: number;
+  /** 16-bit world heading; null = stand (released). */
+  angle: number | null;
+  active: boolean;
+  /** `clock.nowMs` of the last `movement.steer` with this seq (heartbeat). */
+  heardAtMs: number;
+  /** Ticks in which the steer system applied this intent (blocked steps count). */
+  steps: number;
+  /** The last applied step changed the position. */
+  moved: boolean;
+  /** m/s of the last applied step; 0 before the first. */
+  speed: number;
+  /** Tick of the last applied step or of the end; -1 before the first. */
+  tick: number;
+  ended?: SteerEndReason;
+}
+
+export const Steer = defineComponent<Steer>('movement.steer');

@@ -31,6 +31,59 @@ export interface ImageOptions {
   readonly lossless?: boolean;
   /** Drop the alpha channel. */
   readonly opaque?: boolean;
+  /**
+   * Seamlessly tiling source: resize with wrap-around padding (no seam at the repeat edges, no
+   * crop of the visible area).
+   */
+  readonly tileable?: boolean;
+  /** Colour grade (M4.3.1): saturation factor (1 = unchanged, 0 = grey). */
+  readonly saturation?: number;
+  /** Colour grade (M4.3.1): per-channel gain so the mean opaque colour becomes this sRGB colour. */
+  readonly meanColor?: readonly [number, number, number];
+}
+
+/** sRGB hex (`#rrggbb`) → [r, g, b] 0–255. */
+export function hexToRgb(hex: string): [number, number, number] {
+  const value = Number.parseInt(hex.replace('#', ''), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+/**
+ * In-place colour grade of raw RGBA8 pixels: blend towards Rec. 709 luminance by `saturation`,
+ * then scale every channel so the mean of the opaque pixels becomes `meanColor`. Pure integer
+ * output (deterministic).
+ */
+export function gradePixels(
+  data: Uint8Array,
+  options: { saturation?: number; meanColor?: readonly [number, number, number] },
+): void {
+  const s = options.saturation ?? 1;
+  const sum = [0, 0, 0];
+  let count = 0;
+  const graded = new Float64Array((data.length / 4) * 3);
+  for (let i = 0, p = 0; i < data.length; i += 4, p += 3) {
+    const r = data[i] ?? 0;
+    const g = data[i + 1] ?? 0;
+    const b = data[i + 2] ?? 0;
+    const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    const out = [y + (r - y) * s, y + (g - y) * s, y + (b - y) * s];
+    graded.set(out, p);
+    if ((data[i + 3] ?? 0) >= 128) {
+      sum[0] = (sum[0] ?? 0) + (out[0] ?? 0);
+      sum[1] = (sum[1] ?? 0) + (out[1] ?? 0);
+      sum[2] = (sum[2] ?? 0) + (out[2] ?? 0);
+      count++;
+    }
+  }
+  const target = options.meanColor;
+  const gain = [0, 1, 2].map((k) =>
+    target && count > 0 && (sum[k] ?? 0) > 0 ? (target[k] ?? 0) / ((sum[k] ?? 0) / count) : 1,
+  );
+  for (let i = 0, p = 0; i < data.length; i += 4, p += 3) {
+    for (let k = 0; k < 3; k++) {
+      data[i + k] = Math.max(0, Math.min(255, Math.round((graded[p + k] ?? 0) * (gain[k] ?? 1))));
+    }
+  }
 }
 
 export interface ProcessedImage {
@@ -48,12 +101,49 @@ export async function toWebp(input: Uint8Array, options: ImageOptions): Promise<
     const longest = Math.max(image.width, image.height);
     if (longest > options.maxPx) {
       const scale = options.maxPx / longest;
-      const next = image.resize(scale, { kernel: 'lanczos3' });
-      image.delete();
-      image = next;
+      if (options.tileable) {
+        // Wrap-around padding: the filter sees the neighbouring tile at every edge.
+        const pad = Math.ceil(16 / scale);
+        const w = image.width;
+        const h = image.height;
+        const padded = image.embed(pad, pad, w + 2 * pad, h + 2 * pad, { extend: 'repeat' });
+        const resized = padded.resize(scale, { kernel: 'lanczos3' });
+        padded.delete();
+        const outW = Math.round(w * scale);
+        const outH = Math.round(h * scale);
+        const off = Math.round(pad * scale);
+        const next = resized.crop(off, off, outW, outH);
+        resized.delete();
+        image.delete();
+        image = next.copy();
+        next.delete();
+      } else {
+        const next = image.resize(scale, { kernel: 'lanczos3' });
+        image.delete();
+        image = next;
+      }
     }
     if (image.interpretation !== 'srgb' && image.interpretation !== 'b-w') {
       const next = image.colourspace('srgb');
+      image.delete();
+      image = next;
+    }
+    if ((options.saturation !== undefined || options.meanColor) && image.bands >= 3) {
+      const withAlpha = image.hasAlpha() ? image.copy() : image.bandjoin([255]);
+      const raw = new Uint8Array(withAlpha.writeToMemory());
+      const width = withAlpha.width;
+      const height = withAlpha.height;
+      const hadAlpha = image.hasAlpha();
+      withAlpha.delete();
+      gradePixels(raw, {
+        ...(options.saturation !== undefined ? { saturation: options.saturation } : {}),
+        ...(options.meanColor ? { meanColor: options.meanColor } : {}),
+      });
+      const graded = v.Image.newFromMemory(raw, width, height, 4, v.BandFormat.uchar);
+      const next = hadAlpha
+        ? graded.copy({ interpretation: 'srgb' })
+        : graded.extractBand(0, { n: 3 }).copy({ interpretation: 'srgb' });
+      graded.delete();
       image.delete();
       image = next;
     }

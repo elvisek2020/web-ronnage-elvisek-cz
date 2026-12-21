@@ -21,6 +21,9 @@ movement:
   search_budget_per_tick: 120000
   search_nodes_when_busy: 2000
   max_waypoints: 48
+  run_factor: 1.4
+  run_combat_lockout_s: 4
+  steer_timeout_s: 0.6
 aoi: { cell_size_m: 32, radius_cells: 1, hysteresis_m: 2 }
 combat:
   range_tolerance_m: 0.5
@@ -67,3 +70,5 @@ stats:
   min_atk_speed: 0.1
   crit_per_dex: 0.004
   crit_max: 0.35
+ui:
+  con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 }

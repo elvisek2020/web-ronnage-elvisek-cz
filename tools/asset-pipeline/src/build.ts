@@ -27,9 +27,11 @@ import {
 import {
   processAnimations,
   processAssembly,
+  processAssemblyGltf,
   processBody,
   processCopy,
   processCreature,
+  processFarTree,
   processFont,
   processPart,
   type ProcessResult,
@@ -84,12 +86,18 @@ async function runRecipe(
       return processCreature(source, p);
     case 'assembly':
       return processAssembly(source, p);
+    case 'assembly_gltf':
+      return processAssemblyGltf(source, p);
     case 'texture':
       return processTexture(source, p);
     case 'font':
       return processFont(source, p);
     case 'copy':
       return processCopy(source, p);
+    case 'far_tree':
+      return processFarTree(source, p);
+    case 'planned':
+      throw new Error(`${recipe.file}: planned recipes produce no file`);
   }
 }
 
@@ -194,6 +202,10 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
         group: recipe.group,
         ...(recipe.notes ? { notes: recipe.notes } : {}),
       };
+      if (recipe.process.type === 'planned') {
+        files[id] = plannedEntry(base, recipe.process.clips);
+        continue;
+      }
       if (only && !only.has(id)) {
         const old = previousFiles[id];
         if (!old) throw new Error(`${id}: not built yet, run a full assets:build`);
@@ -228,6 +240,8 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
   // Packs actually used, with archive hashes verified against the evidence.
   const usedByPack = new Map<string, Set<string>>();
   for (const recipe of Object.values(recipes.assets)) {
+    // Planned placeholders ship nothing: their pack (maybe not downloaded yet) is not recorded.
+    if (recipe.process.type === 'planned') continue;
     for (const entry of recipeSources(recipe.process)) {
       const { pack, path } = splitSource(entry, recipe.pack);
       const set = usedByPack.get(pack) ?? new Set<string>();
@@ -288,10 +302,28 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
   let totalBytes = 0;
   let firstEntryBytes = 0;
   for (const file of Object.values(manifest.files)) {
+    if (file.planned === true) continue;
     totalBytes += file.bytes;
-    if (file.group !== 'lazy') firstEntryBytes += file.bytes;
+    if (file.group === 'lobby' || file.group === 'world') firstEntryBytes += file.bytes;
   }
   return { written, totalBytes, firstEntryBytes };
+}
+
+/** sha256 of a planned entry (no file yet). */
+export const PLANNED_SHA256 = '0'.repeat(64);
+
+/** Manifest entry of a `planned` recipe: no file, 0 bytes, zero sha256 (M4.3.1 §3.2). */
+export function plannedEntry(
+  base: Omit<AssetFile, 'sha256' | 'bytes' | 'clips' | 'planned'>,
+  clips: readonly string[] | undefined,
+): AssetFile {
+  return {
+    ...base,
+    sha256: PLANNED_SHA256,
+    bytes: 0,
+    ...clipsOf(clips ? [...clips].sort() : undefined),
+    planned: true,
+  };
 }
 
 function clipsOf(clips: readonly string[] | undefined): { clips?: string[] } {

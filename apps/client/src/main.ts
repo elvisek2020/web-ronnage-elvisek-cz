@@ -3,20 +3,29 @@
  * machine (title -> login -> character -> world). The client holds no game rules; it renders what
  * the server decides.
  */
+// P1: first import, so the client error capture is installed before any other module runs
+// (bug reports attach the newest errors, redacted).
+import { clientErrors } from './diagnostics/capture';
 import './ui/hud.css';
 // M4.4: one stylesheet per feature (docs/milestones/M4.4.md §10); order = cascade order.
 import './ui/styles/shell.css';
 import './ui/styles/settings.css';
 import './ui/styles/lobby.css';
+import './ui/styles/nav.css';
+import './ui/styles/controls.css';
 // M4.3: optional OFL web fonts (W1's `@font-face` sheet); the glob imports it only if it exists.
 import.meta.glob('./ui/styles/fonts.css', { eager: true });
+// P1: password reset screens and the bug report dialog.
+import './ui/styles/ops.css';
+// M4.6: first-steps guide panel (W4's sheet).
+import './ui/styles/tutorial.css';
 import { ApiClient } from './api';
 import { App } from './app';
 import { bakedAudioManifest, createGameAudio } from './audio';
 import { LOCALE, t } from './i18n';
 import { bindWheelZoom, bindWorldInput } from './input';
 import { bindEscapeKey } from './input/escape-key';
-import { colyseusEndpoint } from './net';
+import { colyseusEndpoint, simulatedLagFromSearch } from './net';
 import { WorldView } from './render';
 import {
   createSettingsStore,
@@ -24,10 +33,10 @@ import {
   scaleDragPixels,
   scaleTiltPixels,
   scaleYawDirection,
-  type SettingsStorage,
 } from './settings';
 import { createHud } from './ui';
 import { createFpsMeter } from './ui/fps-meter';
+import { bakedWorldGuide } from './world-guide';
 
 function requireElement(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -36,7 +45,7 @@ function requireElement(id: string): HTMLElement {
 }
 
 /** `localStorage`, or null when the browser blocks it (settings then live in memory only). */
-function browserStorage(): SettingsStorage | null {
+function browserStorage(): Storage | null {
   try {
     return window.localStorage;
   } catch {
@@ -48,7 +57,14 @@ document.documentElement.lang = LOCALE;
 document.title = t('app.title');
 
 // M4.4: settings first (the renderer is created with the stored quality), then audio.
-const settings = createSettingsStore({ storage: browserStorage() });
+const storage = browserStorage();
+const settings = createSettingsStore({ storage });
+
+/** M4.5: HUD scale (`.hud { zoom: var(--ui-scale) }` in hud.css; CSSOM, not an inline attribute). */
+function applyUiScale(scale: number): void {
+  document.documentElement.style.setProperty('--ui-scale', String(scale));
+}
+applyUiScale(settings.get().interface.uiScale);
 const audio = createGameAudio({
   manifest: bakedAudioManifest(),
   baseUrl: import.meta.env.BASE_URL,
@@ -77,6 +93,7 @@ settings.subscribe((next) => {
   audio.setVolumes(next.audio);
   world?.applyQuality(qualityProfile(next.graphics.quality));
   fpsMeter.setVisible(next.graphics.showFps);
+  applyUiScale(next.interface.uiScale);
 });
 
 const app = new App({
@@ -89,27 +106,46 @@ const app = new App({
   history: window.history,
   settings,
   audio,
+  worldGuide: bakedWorldGuide(),
+  navStorage: storage,
+  errors: clientErrors,
+  // M4.6: first-steps guide progress; dev-only latency simulation (`?lag=150`).
+  tutorialStorage: storage,
+  simulatedLagMs: simulatedLagFromSearch(window.location.search, import.meta.env.DEV),
 });
 
 if (world) {
   const view = world;
   // Click-to-move, targeting, attack, stop and camera rotation; intents go through the app.
-  const input = bindWorldInput(viewport, {
-    camera: () => view.camera,
-    enabled: () => app.inWorld,
-    moveTo: (x, z) => app.moveTo(x, z),
-    stop: () => app.stopMoving(),
-    rotateByPixels: (dx) => view.rig.rotateByPixels(scaleDragPixels(dx, settings.get().camera)),
-    tiltByPixels: (dy) => view.rig.tiltByPixels(scaleTiltPixels(dy, settings.get().camera)),
-    pick: (x, y) => view.pick(x, y),
-    select: (id) => app.selectTarget(id),
-    attack: (id) => app.attack(id),
-    tabTarget: () => app.tabTarget(),
-    clearTarget: () => app.clearTarget(),
-    toggleStats: () => app.toggleStats(),
-  });
+  // M4.5: keys from the binding registry (settings `controls.bindings`), run, map, minimap zoom.
+  const input = bindWorldInput(
+    viewport,
+    {
+      camera: () => view.camera,
+      enabled: () => app.inWorld,
+      moveTo: (x, z) => app.moveTo(x, z),
+      stop: () => app.stopMoving(),
+      rotateByPixels: (dx) => view.rig.rotateByPixels(scaleDragPixels(dx, settings.get().camera)),
+      tiltByPixels: (dy) => view.rig.tiltByPixels(scaleTiltPixels(dy, settings.get().camera)),
+      pick: (x, y) => view.pick(x, y),
+      select: (id) => app.selectTarget(id),
+      attack: (id) => app.attack(id),
+      tabTarget: () => app.tabTarget(),
+      toggleStats: () => app.toggleStats(),
+      overlayOpen: () => app.overlayOpen,
+      toggleMap: () => app.toggleMap(),
+      zoomMinimap: (steps) => app.zoomMinimap(steps),
+      runHoldChanged: (held) => app.setRunHold(held),
+      toggleRun: () => app.toggleRun(),
+      moveKeysChanged: () => app.moveKeysChanged(),
+    },
+    () => settings.get().controls.bindings,
+  );
   view.setYawInput(() => scaleYawDirection(input.yawDirection(), settings.get().camera));
   view.setPitchInput(() => input.pitchDirection());
+  // M4.6: WASD steering reads the held keys every frame; the player's rotation beats camera follow.
+  app.setSteerInput(input);
+  view.setUserRotating(() => input.cameraRotating());
 }
 // M4.4: the one Esc handler (capture phase, before the world input): overlays, game menu, panels.
 bindEscapeKey((context) => app.escape(context));
@@ -118,6 +154,8 @@ void app.boot();
 // Leave with consent when the page goes away so the server frees the seat at once;
 // rejoin if the browser restores the page from the back/forward cache.
 window.addEventListener('pagehide', () => app.pageHidden());
+// M4.5: the orientation HUD stops redrawing while the tab is hidden.
+document.addEventListener('visibilitychange', () => app.visibilityChanged(document.hidden));
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) app.pageShown();
 });

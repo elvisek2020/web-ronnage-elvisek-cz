@@ -4,7 +4,13 @@
  * mount and the attack clip. Everything comes from the baked render catalog; without a catalog
  * (bundle without M4.3 parts, unit tests) the look carries only colours for the procedural figure.
  */
-import type { GearMount, TintTarget } from '@ronnage/content-schema';
+import type {
+  CharacterClip,
+  CharacterVisuals,
+  ClipRef,
+  GearMount,
+  TintTarget,
+} from '@ronnage/content-schema';
 import { decodeAppearance } from '@ronnage/protocol';
 import {
   appearanceRulesOf,
@@ -176,4 +182,37 @@ export function multiplyColors(a: string, b: string): string {
       .toString(16)
       .padStart(2, '0');
   return `#${channel(ar, br)}${channel(ag, bg)}${channel(ab, bb)}`;
+}
+
+/**
+ * The clip ref drawing logical clip `clip` for class `classId` (M4.3.1 §6.2):
+ * `animation_overrides[classId][clip]` when set, else the shared `animations[clip]`. Pure.
+ */
+export function resolveClipRef(
+  visuals: Pick<CharacterVisuals, 'animations' | 'animation_overrides'>,
+  classId: string,
+  clip: CharacterClip,
+): ClipRef {
+  const overrides = visuals.animation_overrides;
+  const own =
+    overrides && Object.hasOwn(overrides, classId)
+      ? overrides[classId as keyof typeof overrides]?.[clip]
+      : undefined;
+  return own ?? visuals.animations[clip];
+}
+
+/**
+ * Clip refs to try for a logical clip, best first: the class override (if any), then the shared
+ * clip (so a missing override clip or a failed override asset falls back). Pure.
+ */
+export function clipRefCandidates(
+  visuals: Pick<CharacterVisuals, 'animations' | 'animation_overrides'>,
+  classId: string,
+  clip: CharacterClip,
+): readonly ClipRef[] {
+  const resolved = resolveClipRef(visuals, classId, clip);
+  const shared = visuals.animations[clip];
+  return resolved === shared || (resolved.asset === shared.asset && resolved.clip === shared.clip)
+    ? [shared]
+    : [resolved, shared];
 }

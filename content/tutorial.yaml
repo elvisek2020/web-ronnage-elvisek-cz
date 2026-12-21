@@ -1,0 +1,40 @@
+# M4.6: first-steps guide (docs/milestones/M4.6.md §6.2, schema `TutorialSchema` in
+# packages/content-schema/src/tutorial.ts). Client only: baked into the client build
+# (`__TUTORIAL__`), the server ignores it. Progress is kept per character in the browser
+# (localStorage `ronnage.tutorial.v1.<characterId>`); bump `version` to show the guide to everybody
+# again. Texts live in content/i18n/cs.yaml (`ui.tutorial.step.*`); `keys` fill ICU parameters with
+# the player's current key for that action (rebinding changes the text too).
+version: 1
+# Characters up to this level see the guide automatically, once (restart: Settings → Controls).
+auto_start_max_level: 3
+steps:
+  - id: move
+    title_key: ui.tutorial.step.move.title
+    text_key: ui.tutorial.step.move.text
+    keys: { forward: move_forward, left: move_left, back: move_back, right: move_right }
+    trigger: { type: move, distance_m: 8 }
+  - id: run
+    title_key: ui.tutorial.step.run.title
+    text_key: ui.tutorial.step.run.text
+    keys: { run: run_hold, toggle: run_toggle }
+    trigger: { type: run, distance_m: 10 }
+  - id: target
+    title_key: ui.tutorial.step.target.title
+    text_key: ui.tutorial.step.target.text
+    keys: { target: tab_target }
+    trigger: { type: target }
+  - id: attack
+    title_key: ui.tutorial.step.attack.title
+    text_key: ui.tutorial.step.attack.text
+    keys: { attack: attack }
+    trigger: { type: auto_attack }
+  - id: map
+    title_key: ui.tutorial.step.map.title
+    text_key: ui.tutorial.step.map.text
+    keys: { map: map }
+    trigger: { type: open_panel, panel: map }
+  - id: character
+    title_key: ui.tutorial.step.character.title
+    text_key: ui.tutorial.step.character.text
+    keys: { character: character }
+    trigger: { type: open_panel, panel: character }

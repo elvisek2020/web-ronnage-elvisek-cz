@@ -1,0 +1,195 @@
+# M4.7 chat and moderation rules (docs/milestones/M4.7.md §5, ADR 0023). Optional bundle part
+# `moderation` (no content format bump). Every chat number of the server lives here.
+#
+# Word lists: written for RonnAge (Czech + English), not copied from any third-party list. Entries
+# are NORMALISED tokens (`normalizeChatToken` in @ronnage/shared): lower case, no diacritics,
+# leetspeak mapped (see `leet`). A token matches an entry when its plain form (runs of one letter
+# longer than 2 cut to 2) or its collapsed form (every run cut to 1) equals the entry, or starts
+# with it when the entry ends with `*`. `allow` lists whole tokens that never match.
+#   blocked   = severe (slurs, hate, self-harm baiting): the message is refused
+#   profanity = mild swearing: delivered; masked on the client when the player's filter is on
+
+chat:
+  # Okolí reaches players within this radius (≤ AOI coverage 32 m, checked by content-build).
+  say_radius_m: 30
+  # 1 message per second with a burst of 3 (all channels together).
+  rate: { per_s: 1, burst: 3 }
+  # The whole zone hears `zone`: one message per 5 s, burst 2 (on top of `rate`).
+  zone_rate: { per_s: 0.2, burst: 2 }
+  # Characters younger than 30 minutes: one message per 4 s (burst 2), zone once per 20 s.
+  new_character:
+    age_minutes: 30
+    rate: { per_s: 0.25, burst: 2 }
+    zone_rate: { per_s: 0.05, burst: 1 }
+  # The same (normalised) text at most twice per 30 s.
+  repeat: { window_s: 30, max_same: 2 }
+  # "jóóóóóó" -> "jóóóóó" (runs of one character longer than 5 are cut to 5).
+  max_repeated_chars: 5
+  # Lines kept in memory per zone for report context (never written to disk).
+  ring_buffer_lines: 500
+
+reports:
+  # The reported character's last 20 lines of the last 15 minutes go with the report.
+  context_lines: 20
+  context_max_age_s: 900
+  max_per_hour: 5
+
+blocks:
+  max_per_account: 100
+
+gm:
+  # The GM quick mute in the chat name context menu ("Zakázat chat na 15 minut").
+  context_mute_minutes: 15
+
+filter:
+  leet:
+    '0': o
+    '1': i
+    '3': e
+    '4': a
+    '5': s
+    '7': t
+    '8': b
+    '@': a
+    '$': s
+    '!': i
+    '+': t
+    # Look-alike letters of other scripts and Latin letters without a decomposition (the text is
+    # lower-cased before mapping, so only lower-case keys). Cyrillic:
+    'а': a
+    'в': b
+    'е': e
+    'һ': h
+    'н': h
+    'і': i
+    'ј': j
+    'к': k
+    'м': m
+    'о': o
+    'р': p
+    'ԛ': q
+    'с': c
+    'ѕ': s
+    'т': t
+    'у': y
+    'ԝ': w
+    'х': x
+    'ԁ': d
+    # Greek:
+    'α': a
+    'β': b
+    'ε': e
+    'η': n
+    'ι': i
+    'κ': k
+    'ν': v
+    'ο': o
+    'ρ': p
+    'τ': t
+    'υ': u
+    'χ': x
+    'ω': w
+    # Latin without a decomposition:
+    'ı': i
+    'ł': l
+    'đ': d
+    'ø': o
+    'ɑ': a
+  blocked:
+    # English slurs and self-harm baiting
+    - nigger*
+    - nigga*
+    - faggot*
+    - kike
+    - kikes
+    # not `spic`: normalised Czech "špic" (colloquial "top, great") would be refused
+    - spics
+    - tranny*
+    - wetback*
+    - kys
+    # Czech slurs and death wishes
+    # whole forms, not `negr*`: "negramotný" (illiterate) starts with the same letters
+    - negr
+    - negra
+    - negre
+    - negri
+    - negru
+    - negry
+    - negrem
+    - negrum
+    - negrovi
+    - negrove
+    - negrech
+    - buzerant*
+    - buzna
+    - buzny
+    - buzno
+    - buznou
+    - teplous*
+    - cigos*
+    - chcipni*
+    - chcipnete*
+  profanity:
+    # English
+    - fuck*
+    - motherfuck*
+    - shit*
+    - bulshit*
+    - bitch*
+    - ashole*
+    - bastard*
+    - cunt*
+    - dickhead*
+    - retard*
+    # Czech
+    - kurv*
+    - kurev*
+    - prdel*
+    - hovno
+    - hovna
+    - hovnem
+    - sracka*
+    - srack*
+    - zasran*
+    - posran*
+    - debil*
+    - kreten*
+    - curak*
+    - pica
+    - pice
+    - picu
+    - pici
+    - picus*
+    - picovin*
+    - zmrd*
+    - mrdat*
+    - mrdka*
+    - mrdni*
+    - sukat*
+    - sukal*
+    - jebat*
+    - jebni*
+    - jebal*
+    - vyjeb*
+    - najeb*
+    - zajeb*
+    - dojeb*
+    - rozjeb*
+    - hajzl*
+    - kokot*
+    - chcan*
+    - cubka*
+  allow:
+    - picasso
+    - shitake
+    - shiitake
+    # "retardér" (speed bump) and its forms are no insult
+    - retarder
+    - retardery
+    - retarderu
+    - retarderem
+  links:
+    block: true
+    # Not `to` and `co`: a missing space after a full stop ("Jdu tam.To je…", "domů.Co…") is a
+    # common typo and would look like an address.
+    tlds: [cz, sk, com, net, org, eu, io, gg, me, tv, ru, xyz, info, link, ly, app, dev]

@@ -3,12 +3,23 @@
  * store salvages valid fields by hand (defaults for the rest) and validates the result with this
  * schema; every `set()` is validated with it too. Final contract – writers do not change the shape; a new field means a new
  * `version` with a migration in `settings-store.ts`.
+ *
+ * v2 (M4.5, docs/milestones/M4.5.md §7.7): `controls` (key bindings from `input/keymap.ts`,
+ * "always run") and `interface` (UI scale, compass, minimap, ping). A v1 record keeps its audio,
+ * graphics and camera values and gets the new sections' defaults (same storage key).
+ *
+ * v3 (M4.6, docs/milestones/M4.6.md §7.7): `camera.autoFollow` (camera turns behind the character
+ * while it moves forward with the keys) and the M4.6 key actions (`move_*`, `stop` on X). A v2
+ * record is migrated in `settings-store.ts` (writer W3): `stop` still on its v2 default S moves to
+ * X; the new actions get their defaults unless another action already uses that key (then the slot
+ * stays empty).
  */
 import { z } from 'zod';
+import { defaultBindings, isBindableCode, KEY_ACTION_IDS, type KeyActionId } from '../input/keymap';
 
 /** localStorage key; the `v1` suffix and the `version` field both guard future migrations. */
 export const SETTINGS_STORAGE_KEY = 'ronnage.settings.v1';
-export const SETTINGS_VERSION = 1;
+export const SETTINGS_VERSION = 3;
 
 /** Mixer channels: master on top, the other four are buses below it. */
 export const AUDIO_CHANNELS = ['master', 'music', 'sfx', 'ui', 'ambient'] as const;
@@ -55,14 +66,73 @@ export const CameraSettingsSchema = z.strictObject({
   sensitivity: z.number().min(CAMERA_SENSITIVITY_MIN).max(CAMERA_SENSITIVITY_MAX),
   /** Reverses the rotation direction (drag and Q/E). */
   invert: z.boolean(),
+  /**
+   * M4.6: while the character moves forward (or diagonally forward) with the movement keys, the
+   * camera yaw eases behind it; a user rotation (drag, Q/E) always wins.
+   */
+  autoFollow: z.boolean(),
 });
 export type CameraSettings = z.output<typeof CameraSettingsSchema>;
+
+/** M4.5: one binding slot: a bindable `KeyboardEvent.code` or null (empty). */
+export const KeySlotSchema = z
+  .string()
+  .refine(isBindableCode, { error: 'not a bindable key code' })
+  .nullable();
+
+/** M4.5: `[primary, secondary]` keys of every rebindable action (`KEY_ACTIONS`). */
+export const KeyBindingsSchema = z.strictObject(
+  Object.fromEntries(
+    KEY_ACTION_IDS.map((id) => [id, z.tuple([KeySlotSchema, KeySlotSchema])]),
+  ) as Record<KeyActionId, z.ZodTuple<[typeof KeySlotSchema, typeof KeySlotSchema], null>>,
+);
+
+export const ControlsSettingsSchema = z.strictObject({
+  /** Conflicts are allowed by the schema; the rebinding UI prevents them (`findConflicts`). */
+  bindings: KeyBindingsSchema,
+  /** Run by default; holding a `run_hold` key then walks (effective run = alwaysRun XOR held). */
+  alwaysRun: z.boolean(),
+});
+export type ControlsSettings = z.output<typeof ControlsSettingsSchema>;
+
+/** M4.5: UI scale range (multiplier of the HUD's root font size) and slider step. */
+export const UI_SCALE_MIN = 0.8;
+export const UI_SCALE_MAX = 1.4;
+export const UI_SCALE_STEP = 0.05;
+
+/**
+ * M4.5: visible radius of the minimap in metres per zoom step (index = `minimapZoom`). A minimap
+ * click is measured from the drawn position, the server measures `max_target_distance_m` (80 m,
+ * balance.yaml) from its own: the drawn figure may lead by `run speed × FOLLOW_LEAD_S` and differ
+ * by up to `SNAP_ERROR_M`, so the widest radius stays well inside the limit (marks.test.ts).
+ */
+export const MINIMAP_ZOOM_RADII_M = [24, 40, 60, 72] as const;
+
+export const InterfaceSettingsSchema = z.strictObject({
+  uiScale: z.number().min(UI_SCALE_MIN).max(UI_SCALE_MAX),
+  showCompass: z.boolean(),
+  showMinimap: z.boolean(),
+  /** true = the minimap turns with the camera (camera forward is up), false = north up. */
+  minimapRotate: z.boolean(),
+  /** Index into `MINIMAP_ZOOM_RADII_M`. */
+  minimapZoom: z
+    .number()
+    .int()
+    .min(0)
+    .max(MINIMAP_ZOOM_RADII_M.length - 1),
+  showPing: z.boolean(),
+});
+export type InterfaceSettings = z.output<typeof InterfaceSettingsSchema>;
 
 export const ClientSettingsSchema = z.strictObject({
   version: z.literal(SETTINGS_VERSION),
   audio: AudioSettingsSchema,
   graphics: GraphicsSettingsSchema,
   camera: CameraSettingsSchema,
+  /** M4.5 */
+  controls: ControlsSettingsSchema,
+  /** M4.5 */
+  interface: InterfaceSettingsSchema,
 });
 export type ClientSettings = z.output<typeof ClientSettingsSchema>;
 
@@ -77,5 +147,14 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     ambient: { volume: 50, muted: false },
   },
   graphics: { quality: 'high', showFps: false },
-  camera: { sensitivity: 1, invert: false },
+  camera: { sensitivity: 1, invert: false, autoFollow: true },
+  controls: { bindings: defaultBindings(), alwaysRun: false },
+  interface: {
+    uiScale: 1,
+    showCompass: true,
+    showMinimap: true,
+    minimapRotate: true,
+    minimapZoom: 1,
+    showPing: true,
+  },
 };

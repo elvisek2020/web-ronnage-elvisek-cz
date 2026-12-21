@@ -1,0 +1,134 @@
+/**
+ * Outfit colour v2 (M4.3.1 §6.3, ADR 0017 §8): instead of multiplying the outfit colour into the
+ * whole (dark, saturated) cloth texture, which barely changes it, the cloth is re-coloured: its
+ * luminance keeps the texture detail (folds, stitches) and the outfit colour gives the hue,
+ *
+ *   diffuse = mix(texel, min(pow(luminance(texel), GAMMA) * GAIN * tint, 1), mask * strength)
+ *
+ * `mask` is the outfit mesh's `_tint_mask` vertex attribute (asset pipeline `_TINT_MASK`, 1 =
+ * cloth, 0 = skin, leather, metal; GLTFLoader lower-cases custom attribute names). Meshes without
+ * the attribute count as cloth everywhere. `strength` = `rules.outfit_tint_strength`; the
+ * `natural` colour (#ffffff) means "the original texture" and turns the tint off.
+ *
+ * The shader patch is an `onBeforeCompile` on the outfit's Lambert material: one program variant
+ * with and one without the mask attribute (`customProgramCacheKey`), per-material uniforms. The
+ * string transform is pure and unit-tested (Vitest has no WebGL).
+ */
+import { Color, type Material } from 'three';
+
+/** Name of the cloth mask vertex attribute after GLTFLoader (`_TINT_MASK` lower-cased). */
+export const OUTFIT_TINT_ATTRIBUTE = '_tint_mask';
+/**
+ * Tone curve of the re-coloured cloth, `pow(luminance, GAMMA) * GAIN`: the outfit textures are
+ * dark (linear luminance ~0.03–0.3), so the curve lifts the shadows and brings mid-tone cloth back
+ * to about the tint colour's own brightness while folds and seams stay visible.
+ */
+export const OUTFIT_TINT_GAMMA = 0.6;
+export const OUTFIT_TINT_GAIN = 1.7;
+
+/** Uniforms of one patched outfit material (shared with the compiled program). */
+export interface OutfitTintUniforms {
+  readonly uOutfitTint: { value: Color };
+  readonly uOutfitTintStrength: { value: number };
+}
+
+/** The patch state kept on `material.userData.outfitTint`. */
+interface OutfitTintState {
+  readonly uniforms: OutfitTintUniforms;
+  readonly masked: boolean;
+}
+
+const WHITE = /^#?f{6}$/i;
+
+/** Effective strength for an outfit colour: 0 for `natural` (#ffffff) and bad input. Pure. */
+export function outfitTintStrength(tint: string, strength: number): number {
+  if (WHITE.test(tint) || !Number.isFinite(strength)) return 0;
+  return Math.min(Math.max(strength, 0), 1);
+}
+
+const VERTEX_HEADER = '#include <common>';
+const VERTEX_BODY = '#include <begin_vertex>';
+const FRAGMENT_HEADER = '#include <common>';
+const FRAGMENT_MAP = '#include <map_fragment>';
+
+/**
+ * Injects the cloth re-colouring into Lambert (or any built-in material with `map_fragment`)
+ * shader sources. `masked`: read the `_tint_mask` attribute, else the mask is 1. Pure; throws
+ * when a chunk it hooks is missing (a three.js upgrade changed the shader).
+ */
+export function outfitTintShader(
+  source: { readonly vertexShader: string; readonly fragmentShader: string },
+  masked: boolean,
+): { vertexShader: string; fragmentShader: string } {
+  for (const [shader, chunk] of [
+    [source.vertexShader, VERTEX_HEADER],
+    [source.vertexShader, VERTEX_BODY],
+    [source.fragmentShader, FRAGMENT_HEADER],
+    [source.fragmentShader, FRAGMENT_MAP],
+  ] as const) {
+    if (!shader.includes(chunk)) throw new Error(`outfit tint: shader chunk ${chunk} missing`);
+  }
+  const vertexShader = masked
+    ? source.vertexShader
+        .replace(
+          VERTEX_HEADER,
+          `${VERTEX_HEADER}\nattribute float ${OUTFIT_TINT_ATTRIBUTE};\nvarying float vOutfitTintMask;`,
+        )
+        .replace(VERTEX_BODY, `${VERTEX_BODY}\nvOutfitTintMask = ${OUTFIT_TINT_ATTRIBUTE};`)
+    : source.vertexShader;
+  const maskDeclaration = masked ? 'varying float vOutfitTintMask;' : '#define vOutfitTintMask 1.0';
+  const fragmentShader = source.fragmentShader
+    .replace(
+      FRAGMENT_HEADER,
+      `${FRAGMENT_HEADER}\nuniform vec3 uOutfitTint;\nuniform float uOutfitTintStrength;\n${maskDeclaration}`,
+    )
+    .replace(
+      FRAGMENT_MAP,
+      `${FRAGMENT_MAP}
+{
+  float outfitMix = clamp(vOutfitTintMask, 0.0, 1.0) * uOutfitTintStrength;
+  float outfitLuma = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+  float outfitShade = pow(max(outfitLuma, 0.0), ${OUTFIT_TINT_GAMMA.toFixed(3)}) * ${OUTFIT_TINT_GAIN.toFixed(3)};
+  vec3 outfitCloth = min(uOutfitTint * outfitShade, vec3(1.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, outfitCloth, outfitMix);
+}`,
+    );
+  return { vertexShader, fragmentShader };
+}
+
+/** The tint uniforms of a patched material, or null. */
+export function outfitTintOf(material: Material): OutfitTintUniforms | null {
+  const state = material.userData.outfitTint as OutfitTintState | undefined;
+  return state?.uniforms ?? null;
+}
+
+/**
+ * Patches an outfit material once (idempotent): `masked` = its mesh has the `_tint_mask`
+ * attribute. Returns the uniforms to drive with `setOutfitTint`.
+ */
+export function patchOutfitTint(material: Material, masked: boolean): OutfitTintUniforms {
+  const existing = material.userData.outfitTint as OutfitTintState | undefined;
+  if (existing && existing.masked === masked) return existing.uniforms;
+  const uniforms: OutfitTintUniforms = {
+    uOutfitTint: { value: new Color(1, 1, 1) },
+    uOutfitTintStrength: { value: 0 },
+  };
+  const state: OutfitTintState = { uniforms, masked };
+  material.userData.outfitTint = state;
+  material.onBeforeCompile = (shader) => {
+    const patched = outfitTintShader(shader, masked);
+    shader.vertexShader = patched.vertexShader;
+    shader.fragmentShader = patched.fragmentShader;
+    shader.uniforms.uOutfitTint = uniforms.uOutfitTint;
+    shader.uniforms.uOutfitTintStrength = uniforms.uOutfitTintStrength;
+  };
+  material.customProgramCacheKey = () => (masked ? 'outfit-tint-mask' : 'outfit-tint');
+  material.needsUpdate = true;
+  return uniforms;
+}
+
+/** Sets the outfit colour (`#rrggbb`) and strength of a patched material's uniforms. */
+export function setOutfitTint(uniforms: OutfitTintUniforms, tint: string, strength: number): void {
+  uniforms.uOutfitTint.value.set(WHITE.test(tint) ? '#ffffff' : tint);
+  uniforms.uOutfitTintStrength.value = outfitTintStrength(tint, strength);
+}

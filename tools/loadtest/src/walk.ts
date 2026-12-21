@@ -27,6 +27,8 @@ export interface MoveRequest {
   x: number;
   z: number;
   seq: number;
+  /** M4.5: present (true) for running bots. */
+  run?: boolean;
 }
 
 export interface WalkCounters {
@@ -119,6 +121,8 @@ export class WalkController {
   /** The server planned a path; answers to superseded requests are ignored. */
   onPath(nowMs: number, message: PathMessage): void {
     const phase = this.phase;
+    // M4.5: a re-timed path (walk/run switch, combat lockout) is not an answer to a request.
+    if (message.retimed === true) return;
     if (phase.kind !== 'awaiting' || message.seq !== phase.seq) return;
     this.counters.paths++;
     if (message.partial === true) this.counters.partial++;

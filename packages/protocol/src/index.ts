@@ -6,3 +6,6 @@ export * from './parse';
 export * from './http';
 export * from './state';
 export * from './appearance';
+export * from './bug-report';
+export * from './chat';
+export * from './steer';

@@ -1,7 +1,8 @@
 # Modul `ai`
 
 Kód: `packages/sim/src/modules/ai/`. Rozhodnutí: [ADR 0009](../adr/0009-mobs-combat-death.md),
-specifikace: [M3 §5.6](../milestones/M3.md).
+specifikace: [M3 §5.6](../milestones/M3.md), běh hráčů (M4.5): [ADR 0016](../adr/0016-running.md),
+[M4.5 §6.4](../milestones/M4.5.md).
 
 ## Účel
 
@@ -100,8 +101,36 @@ spawn a ai (seed 42, otevřená testovací zóna, `createTestMob` / `createTestC
 - **smrt hráče** (silný mob zabije hráče, vrátí se domů, mrtvého hráče neaggruje, `vitals.respawn`
   → město s plným HP);
 - **procházky** zůstávají v `wander_radius_m` a mají zpomalenou rychlost;
-- **determinismus** (dva běhy, stejný log událostí).
+- **determinismus** (dva běhy, stejný log událostí);
+- **běžící hráči (M4.5, s modulem `locomotion`)**: odemčený běžící hráč (7 m/s) uteče vlkovi
+  s rychlostí 6 m/s dřív, než vlk poprvé sekne (celý útěk nezamčený, `auto_attack_stopped leash`,
+  vlk se vrátí domů s plnými HP); kontrola: stejný útěk chůzí vlk dožene a sekne; hráč zasažený
+  mobem je zamčený a jde 5 m/s, mob s rychlostí 5,5 m/s ho dožene a seká dál.
+
+## Běh hráčů (M4.5)
+
+AI se kvůli běhu nemění: aggro, pronásledování (`startAutoAttack` z `combat`) i leash počítají se
+vzdáleností, ne s rychlostí. Procházky mobů mají explicitní rychlost (`planMove` se `speed`), jsou
+tedy `fixedSpeed` a násobič rychlosti je nemění; cesty domů a pronásledování mobů žádný násobič
+nemají (moby nemají komponentu `Run`).
+
+Scénářový test odhalil skutečný problém v pronásledování (`combat`, ne `ai`): mob mířil na
+odstupový bod za starou pozicí hráče, který šel rovně pryč, docházel do něj, ztrácel tick
+příchodu a na dosah se nedostal nikdy, ať byl jakkoli rychlý (zastavil se 2,1–2,5 m za hráčem
+při dosahu 2 m). Od M4.5 útočník míří na bod na cestě cíle, kde cíl bude za jeden interval
+přepočtu cesty (viz [combat](combat.md)). Rychlejší mob tedy hráče v boji (který jen chodí)
+dožene, běžící hráč mimo boj uteče, jak předpokládá ADR 0016.
 
 Známé omezení: agresivní mob u hráče, na kterého nedojde (jiná oblast mřížky), se v cyklu
 aggro → `target_lost` → návrat opakuje; každý pokus je omezený rozpočty hledání cest (ADR 0008)
 a intervalem přemýšlení.
+
+## Řízení hráčů klávesami (M4.6)
+
+AI se kvůli WASD nemění ([ADR 0022](../adr/0022-wasd-steering.md)): aggro i leash počítají se
+vzdáleností, pronásledování dělá `combat`, který u řízeného hráče (bez `MovePath`) míří na bod
+podle jeho rychlosti ze `steerVelocityOf` (viz [combat](combat.md)). Moby nikdy neřídí. Testy
+v `ai.test.ts` (`steering players`): agresivní mob s 5,5 m/s udrží krok s hráčem, který řízením
+utíká chůzí (5 m/s), a dál seká; odemčený běžec (řízení + `set_run`, 7 m/s) uteče vlkovi s 6 m/s
+bez jediného zásahu, vlk se za `leash_range` vzdá, vyléčí a vrátí domů; kontrola: stejný útěk
+chůzí vlk s 6 m/s dožene.

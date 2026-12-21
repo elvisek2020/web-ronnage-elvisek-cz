@@ -29,7 +29,8 @@ export interface ServerMetrics {
   readonly authRefreshes: Counter<'result'>;
   /**
    * HTTP requests rejected by a rate limit; route: register | login | refresh | characters |
-   * verify_email | resend_verification (M4.1)
+   * verify_email | resend_verification (M4.1) | password_reset_request | password_reset_confirm |
+   * bug_report (P1)
    */
   readonly httpRateLimited: Counter<'route'>;
   /**
@@ -100,8 +101,60 @@ export interface ServerMetrics {
    * daily_limit | error. Login and refresh only count when they try to send.
    */
   readonly verificationSends: Counter<'trigger' | 'result'>;
-  /** Outgoing e-mails by kind (`verify_email`) and result: ok | logged | skipped | error */
+  /** Outgoing e-mails by kind (`verify_email`, `reset_password`) and result: ok | logged | skipped | error */
   readonly mailsSent: Counter<'kind' | 'result'>;
+
+  // --- M4.5: running (ADR 0016) ---
+  /** Running paths re-timed by a walk/run switch (`movement.retimed`, sent as `path {retimed}`). */
+  readonly pathRetimes: Counter;
+  /** Combat lockouts that started (`locomotion.run_changed` with `lockStarted: true`). */
+  readonly runLockouts: Counter;
+  // --- P1: operations (docs/milestones/P1.md §8) ---
+  /**
+   * POST /api/auth/password-reset/request; result: sent | invalid_email | unknown_account | banned |
+   * cooldown | daily_limit | disabled | invalid_request | rate_limited | error. The HTTP answer is
+   * 204 for all but invalid_request / rate_limited.
+   */
+  readonly passwordResetRequests: Counter<'result'>;
+  /**
+   * POST /api/auth/password-reset/confirm; result: ok | invalid | expired | password_invalid |
+   * invalid_request | rate_limited | error
+   */
+  readonly passwordResets: Counter<'result'>;
+  /** POST /api/bug-report; result: ok | invalid_request | rate_limited | error */
+  readonly bugReports: Counter<'result'>;
+  /** Rows deleted by the housekeeping job; kind: bug_report | password_reset_token | player_report */
+  readonly housekeepingDeleted: Counter<'kind'>;
+  /** Housekeeping runs; result: ok | error */
+  readonly housekeepingRuns: Counter<'result'>;
+  // --- M4.6: keyboard steering (ADR 0022) ---
+  /** Steering intents that started (`movement.steer_started`: inactive -> active). */
+  readonly steerStarted: Counter;
+  /** Steering intents that ended (`movement.steer_ended`); reason: released | expired | immobile | superseded */
+  readonly steerEnded: Counter<'reason'>;
+  /** `steer_ack` messages sent to owners. */
+  readonly steerAcks: Counter;
+
+  // --- M4.7: chat and moderation (label values are fixed enums, never user data) ---
+  /** Delivered chat messages; channel: say | zone | whisper */
+  readonly chatMessages: Counter<'channel'>;
+  /** Refused chat messages; reason: `CHAT_REJECT_REASONS` keys */
+  readonly chatRejected: Counter<'reason'>;
+  /** `system_msg` announcements sent to a zone (GM announce). */
+  readonly chatAnnouncements: Counter;
+  /**
+   * GM commands; cmd: `GM_COMMAND_NAMES`, result: ok | forbidden | not_found | protected | self |
+   * teleport_failed | error
+   */
+  readonly gmCommands: Counter<'cmd' | 'result'>;
+  /** Block list changes; action: block | unblock, result: ok | already | limit | not_blocked | not_found | self | error */
+  readonly blockChanges: Counter<'action' | 'result'>;
+  /** Player reports; result: ok | not_found | self | limit | error */
+  readonly playerReports: Counter<'result'>;
+  /** Connections closed by moderation; reason: kick | ban */
+  readonly moderationKicks: Counter<'reason'>;
+  /** Moderation poll runs; result: ok | error */
+  readonly moderationPolls: Counter<'result'>;
 }
 
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
@@ -301,6 +354,109 @@ export function createMetrics(): ServerMetrics {
       name: 'ronnage_mails_sent_total',
       help: 'Outgoing e-mails by kind and result',
       labelNames: ['kind', 'result'],
+      registers,
+    }),
+    pathRetimes: new Counter({
+      name: 'ronnage_path_retimes_total',
+      help: 'Running paths re-timed by a walk/run switch (path with retimed: true)',
+      registers,
+    }),
+    runLockouts: new Counter({
+      name: 'ronnage_run_lockouts_total',
+      help: 'Combat lockouts of running that started',
+      registers,
+    }),
+    passwordResetRequests: new Counter({
+      name: 'ronnage_auth_password_reset_requests_total',
+      help: 'Password reset requests (POST /api/auth/password-reset/request) by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    passwordResets: new Counter({
+      name: 'ronnage_auth_password_resets_total',
+      help: 'Password reset confirmations (POST /api/auth/password-reset/confirm) by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    bugReports: new Counter({
+      name: 'ronnage_bug_reports_total',
+      help: 'In-game bug reports (POST /api/bug-report) by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    housekeepingDeleted: new Counter({
+      name: 'ronnage_housekeeping_deleted_total',
+      help: 'Rows deleted by the housekeeping job by kind',
+      labelNames: ['kind'],
+      registers,
+    }),
+    housekeepingRuns: new Counter({
+      name: 'ronnage_housekeeping_runs_total',
+      help: 'Housekeeping job runs by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    steerStarted: new Counter({
+      name: 'ronnage_steer_started_total',
+      help: 'Keyboard steering intents that started (M4.6)',
+      registers,
+    }),
+    steerEnded: new Counter({
+      name: 'ronnage_steer_ended_total',
+      help: 'Keyboard steering intents that ended by reason (M4.6)',
+      labelNames: ['reason'],
+      registers,
+    }),
+    steerAcks: new Counter({
+      name: 'ronnage_steer_acks_total',
+      help: 'steer_ack messages sent to owners (M4.6)',
+      registers,
+    }),
+    chatMessages: new Counter({
+      name: 'ronnage_chat_messages_total',
+      help: 'Delivered chat messages by channel',
+      labelNames: ['channel'],
+      registers,
+    }),
+    chatRejected: new Counter({
+      name: 'ronnage_chat_rejected_total',
+      help: 'Refused chat messages by reason',
+      labelNames: ['reason'],
+      registers,
+    }),
+    chatAnnouncements: new Counter({
+      name: 'ronnage_chat_announcements_total',
+      help: 'GM announcements sent to a zone',
+      registers,
+    }),
+    gmCommands: new Counter({
+      name: 'ronnage_gm_commands_total',
+      help: 'GM commands by command and result',
+      labelNames: ['cmd', 'result'],
+      registers,
+    }),
+    blockChanges: new Counter({
+      name: 'ronnage_block_changes_total',
+      help: 'Block list changes by action and result',
+      labelNames: ['action', 'result'],
+      registers,
+    }),
+    playerReports: new Counter({
+      name: 'ronnage_player_reports_total',
+      help: 'Player reports by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    moderationKicks: new Counter({
+      name: 'ronnage_moderation_kicks_total',
+      help: 'Connections closed by moderation by reason (kick, ban)',
+      labelNames: ['reason'],
+      registers,
+    }),
+    moderationPolls: new Counter({
+      name: 'ronnage_moderation_polls_total',
+      help: 'Moderation status polls of the zone room by result',
+      labelNames: ['result'],
       registers,
     }),
   };

@@ -180,6 +180,107 @@ describe('ApiClient e-mail verification (M4.1)', () => {
   });
 });
 
+describe('ApiClient password reset (P1)', () => {
+  const TOKEN = 'B'.repeat(43);
+
+  it('requests a reset link without auth and without the CSRF header (204)', async () => {
+    const { api, fetch } = client(new Response(null, { status: 204 }));
+    await expect(api.requestPasswordReset('kdokoli@example.test')).resolves.toBeUndefined();
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(API_ROUTES.passwordResetRequest);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ email: 'kdokoli@example.test' });
+    expect(headersOf(fetch)['Content-Type']).toBe('application/json');
+    expect(headersOf(fetch)).not.toHaveProperty('Authorization');
+    expect(headersOf(fetch)).not.toHaveProperty(CSRF_HEADER);
+  });
+
+  it('maps the per-IP limit of the request to a 429 ApiError', async () => {
+    const { api } = client(
+      json(429, httpErrorBody('rate_limited', { retryAfterS: 120 }), { 'Retry-After': '120' }),
+    );
+    await expect(rejection(api.requestPasswordReset('a@example.test'))).resolves.toMatchObject({
+      status: 429,
+      code: 'rate_limited',
+      i18nKey: 'error.too_many_attempts',
+    });
+  });
+
+  it('confirms the new password with the token (204, no auth headers)', async () => {
+    const { api, fetch } = client(new Response(null, { status: 204 }));
+    await expect(api.confirmPasswordReset(TOKEN, 'nove-heslo-123')).resolves.toBeUndefined();
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(API_ROUTES.passwordResetConfirm);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ token: TOKEN, password: 'nove-heslo-123' });
+    expect(headersOf(fetch)).not.toHaveProperty('Authorization');
+    expect(headersOf(fetch)).not.toHaveProperty(CSRF_HEADER);
+  });
+
+  it('maps invalid, expired and policy failures of the confirm', async () => {
+    const { api } = client(
+      json(400, httpErrorBody('reset_token_invalid')),
+      json(410, httpErrorBody('reset_token_expired')),
+      json(400, httpErrorBody('password_too_short', { min: 10 })),
+    );
+    await expect(rejection(api.confirmPasswordReset(TOKEN, 'x'.repeat(12)))).resolves.toMatchObject(
+      { status: 400, code: 'reset_token_invalid', i18nKey: 'error.reset_token_invalid' },
+    );
+    await expect(rejection(api.confirmPasswordReset(TOKEN, 'x'.repeat(12)))).resolves.toMatchObject(
+      { status: 410, code: 'reset_token_expired', i18nKey: 'error.reset_token_expired' },
+    );
+    await expect(rejection(api.confirmPasswordReset(TOKEN, 'x'))).resolves.toMatchObject({
+      status: 400,
+      code: 'password_too_short',
+      params: { min: 10 },
+    });
+  });
+});
+
+describe('ApiClient bug report (P1)', () => {
+  const ID = '3f2a9c1e-7b4d-4e8a-9c0f-1a2b3c4d5e6f';
+  const REPORT = {
+    description: 'Postava se zasekla u brodu.',
+    category: 'controls' as const,
+    context: {
+      clientVersion: '20261221.1200',
+      characterId: null,
+      zoneId: null,
+      position: null,
+      errors: [],
+    },
+  };
+
+  it('posts the report with the bearer token and parses the 201', async () => {
+    const { api, fetch } = client(json(201, { id: ID }));
+    await expect(api.submitBugReport('jwt-1', REPORT)).resolves.toEqual({ id: ID });
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(API_ROUTES.bugReport);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual(REPORT);
+    expect(headersOf(fetch).Authorization).toBe('Bearer jwt-1');
+    expect(headersOf(fetch)).not.toHaveProperty(CSRF_HEADER);
+  });
+
+  it('rejects a 201 without a uuid and maps 429 and 401', async () => {
+    const { api } = client(
+      json(201, { id: 'nope' }),
+      json(429, httpErrorBody('rate_limited', { retryAfterS: 900 })),
+      json(401, httpErrorBody('unauthorized')),
+    );
+    await expect(rejection(api.submitBugReport('jwt-1', REPORT))).resolves.toMatchObject({
+      code: INVALID_RESPONSE_CODE,
+    });
+    await expect(rejection(api.submitBugReport('jwt-1', REPORT))).resolves.toMatchObject({
+      status: 429,
+    });
+    await expect(rejection(api.submitBugReport('jwt-1', REPORT))).resolves.toMatchObject({
+      status: 401,
+      code: 'unauthorized',
+    });
+  });
+});
+
 describe('ApiClient errors', () => {
   it('maps an API error body to ApiError with i18n key and params', async () => {
     const { api } = client(

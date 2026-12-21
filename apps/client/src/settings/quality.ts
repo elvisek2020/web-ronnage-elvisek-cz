@@ -25,6 +25,17 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       maxAnimatedFigures: 12,
       animationLodDistanceM: 25,
       vegetationDensity: 1,
+      // M4.3.1: cheap extras only (the sky dome is one draw call). No roof fade: it works on the
+      // per-house roof meshes of the GLB house look (`propModels`), the merged procedural houses
+      // of `low` have none.
+      skyDome: true,
+      shadowSoftness: 'hard',
+      terrainDetail: false,
+      waterDetail: false,
+      groundCoverDensity: 0,
+      groundCoverDistanceM: 0,
+      treeLodDistanceM: 0,
+      roofFade: false,
     }),
     medium: Object.freeze({
       pixelRatioCap: 1.5,
@@ -42,6 +53,14 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       maxAnimatedFigures: 24,
       animationLodDistanceM: 30,
       vegetationDensity: 0.7,
+      skyDome: true,
+      shadowSoftness: 'hard',
+      terrainDetail: true,
+      waterDetail: true,
+      groundCoverDensity: 0.5,
+      groundCoverDistanceM: 30,
+      treeLodDistanceM: 40,
+      roofFade: true,
     }),
     high: Object.freeze({ ...DEFAULT_RENDER_QUALITY }),
   });

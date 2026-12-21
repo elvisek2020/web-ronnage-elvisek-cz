@@ -1,6 +1,9 @@
 /**
  * Pure helpers behind the settings panel (M4.4 §4.5): immutable updates of `ClientSettings` and
  * the view model the panel renders. No DOM, tested in node.
+ * M4.5 (docs/milestones/M4.5.md §7.7): "Ovládání" (always run, key rebinding with the capture
+ * state machine idle → capturing → conflict → idle) and "Rozhraní" (UI scale, compass, minimap,
+ * ping).
  */
 import {
   AUDIO_CHANNELS,
@@ -10,11 +13,30 @@ import {
   QUALITY_PRESETS,
   VOLUME_MAX,
   VOLUME_MIN,
+  UI_SCALE_MAX,
+  UI_SCALE_MIN,
+  UI_SCALE_STEP,
   type AudioChannel,
   type ClientSettings,
   type QualityPreset,
 } from '../../settings/settings-schema';
-import { normalizeSensitivity, normalizeVolume } from '../../settings/settings-store';
+import {
+  normalizeSensitivity,
+  normalizeUiScale,
+  normalizeVolume,
+} from '../../settings/settings-store';
+import {
+  BINDING_SLOTS,
+  CONTROL_SECTION_IDS,
+  FIXED_CONTROLS,
+  KEY_ACTIONS,
+  defaultBindings,
+  isBindableCode,
+  type ControlSectionId,
+  type KeyActionId,
+  type KeyBindings,
+  type KeySlots,
+} from '../../input/keymap';
 import { needsReload } from '../../settings/quality';
 import type { MessageParams } from '../../i18n/translator';
 
@@ -58,6 +80,11 @@ export function withSensitivity(settings: ClientSettings, sensitivity: number): 
 
 export function withInvert(settings: ClientSettings, invert: boolean): ClientSettings {
   return { ...settings, camera: { ...settings.camera, invert } };
+}
+
+/** M4.6: camera follow while moving with the keys (`camera.autoFollow`). */
+export function withAutoFollow(settings: ClientSettings, autoFollow: boolean): ClientSettings {
+  return { ...settings, camera: { ...settings.camera, autoFollow } };
 }
 
 /** `<input type=range>` value → number (NaN for an empty or broken value). */
@@ -111,6 +138,8 @@ export interface SettingsPanelModel {
   sensitivityValueKey: 'ui.settings.camera_sensitivity_value';
   sensitivityValueParams: MessageParams;
   invert: boolean;
+  /** M4.6 */
+  autoFollow: boolean;
 }
 
 /** Everything the panel shows for `current`; `loaded` = the settings at page load. */
@@ -143,5 +172,180 @@ export function settingsPanelModel(
     sensitivityValueKey: 'ui.settings.camera_sensitivity_value',
     sensitivityValueParams: { value: current.camera.sensitivity },
     invert: current.camera.invert,
+    autoFollow: current.camera.autoFollow,
   };
+}
+
+// --- M4.5: controls and interface ---------------------------------------------------------------
+
+export function withAlwaysRun(settings: ClientSettings, alwaysRun: boolean): ClientSettings {
+  return { ...settings, controls: { ...settings.controls, alwaysRun } };
+}
+
+export function withBindings(settings: ClientSettings, bindings: KeyBindings): ClientSettings {
+  return { ...settings, controls: { ...settings.controls, bindings } };
+}
+
+/** One of the boolean `interface` toggles. */
+export type InterfaceToggle = 'showCompass' | 'showMinimap' | 'minimapRotate' | 'showPing';
+
+export function withInterfaceToggle(
+  settings: ClientSettings,
+  toggle: InterfaceToggle,
+  value: boolean,
+): ClientSettings {
+  return { ...settings, interface: { ...settings.interface, [toggle]: value } };
+}
+
+export function withUiScale(settings: ClientSettings, uiScale: number): ClientSettings {
+  const value = Number.isFinite(uiScale) ? normalizeUiScale(uiScale) : settings.interface.uiScale;
+  return { ...settings, interface: { ...settings.interface, uiScale: value } };
+}
+
+export const UI_SCALE_RANGE: RangeSpec = {
+  min: String(UI_SCALE_MIN),
+  max: String(UI_SCALE_MAX),
+  step: String(UI_SCALE_STEP),
+};
+
+/** Interface checkboxes in display order with their labels. */
+export const INTERFACE_TOGGLES: ReadonlyArray<{ toggle: InterfaceToggle; labelKey: string }> = [
+  { toggle: 'showCompass', labelKey: 'ui.interface.show_compass' },
+  { toggle: 'showMinimap', labelKey: 'ui.interface.show_minimap' },
+  { toggle: 'minimapRotate', labelKey: 'ui.interface.minimap_rotate' },
+  { toggle: 'showPing', labelKey: 'ui.interface.show_ping' },
+];
+
+/** A binding slot: action and slot index (0 = primary, 1 = secondary). */
+export interface SlotRef {
+  action: KeyActionId;
+  slot: 0 | 1;
+}
+
+/** Rows of the key table: fixed (read-only) controls first, then the rebindable actions. */
+export interface KeybindSectionModel {
+  id: ControlSectionId;
+  titleKey: string;
+  fixed: Array<{ id: string; labelKey: string; keysKey: string }>;
+  actions: Array<{ action: KeyActionId; labelKey: string; slots: KeySlots }>;
+}
+
+export function keybindModel(bindings: KeyBindings): KeybindSectionModel[] {
+  return CONTROL_SECTION_IDS.map((id) => ({
+    id,
+    titleKey: `ui.controls.section_${id}`,
+    fixed: FIXED_CONTROLS.filter((control) => control.section === id).map((control) => ({
+      id: control.id,
+      labelKey: control.labelKey,
+      keysKey: control.keysKey,
+    })),
+    actions: KEY_ACTIONS.filter((def) => def.section === id).map((def) => ({
+      action: def.id,
+      labelKey: def.labelKey,
+      slots: [bindings[def.id][0], bindings[def.id][1]],
+    })),
+  }));
+}
+
+/** Slot index labels (`ui.keybind.primary` / `secondary`). */
+export const SLOT_LABEL_KEYS = ['ui.keybind.primary', 'ui.keybind.secondary'] as const;
+
+/**
+ * Codes the capture refuses although the schema could store them: their own keydown carries a
+ * modifier flag (Ctrl/Alt), which the world input ignores, so the binding would never fire.
+ */
+const CAPTURE_REFUSED: ReadonlySet<string> = new Set([
+  'ControlLeft',
+  'ControlRight',
+  'AltLeft',
+  'AltRight',
+  'AltGraph',
+]);
+
+/** Capture state of the rebinding UI. */
+export type CaptureState =
+  | { kind: 'idle' }
+  /** Waiting for a key; `refused` = the last key could not be bound (message shown). */
+  | { kind: 'capturing'; target: SlotRef; refused: string | null }
+  /** The key is bound elsewhere: offer to swap (Prohodit) or cancel (Zrušit). */
+  | { kind: 'conflict'; target: SlotRef; code: string; other: SlotRef };
+
+export const IDLE: CaptureState = { kind: 'idle' };
+
+export function startCapture(target: SlotRef): CaptureState {
+  return { kind: 'capturing', target, refused: null };
+}
+
+export interface CaptureResult {
+  state: CaptureState;
+  /** New bindings when something changed, else null. */
+  bindings: KeyBindings | null;
+}
+
+function setSlot(bindings: KeyBindings, ref: SlotRef, code: string | null): KeyBindings {
+  const slots: KeySlots = [bindings[ref.action][0], bindings[ref.action][1]];
+  slots[ref.slot] = code;
+  return { ...bindings, [ref.action]: slots };
+}
+
+/** The first slot (registry order) other than `except` holding `code`. */
+function slotWith(bindings: KeyBindings, code: string, except: SlotRef): SlotRef | null {
+  for (const def of KEY_ACTIONS) {
+    for (let slot = 0; slot < BINDING_SLOTS; slot += 1) {
+      const ref: SlotRef = { action: def.id, slot: slot as 0 | 1 };
+      if (ref.action === except.action && ref.slot === except.slot) continue;
+      if (bindings[def.id][slot] === code) return ref;
+    }
+  }
+  return null;
+}
+
+/**
+ * A key pressed while capturing: Esc cancels, Backspace clears the slot, a reserved or refused
+ * code stays in capture with a message, a code bound elsewhere opens the conflict, else the code
+ * is assigned. Other states ignore keys (Esc cancels a conflict).
+ */
+export function captureKey(
+  state: CaptureState,
+  code: string,
+  bindings: KeyBindings,
+): CaptureResult {
+  if (state.kind === 'conflict') {
+    return code === 'Escape' ? { state: IDLE, bindings: null } : { state, bindings: null };
+  }
+  if (state.kind !== 'capturing') return { state, bindings: null };
+  const { target } = state;
+  if (code === 'Escape') return { state: IDLE, bindings: null };
+  if (code === 'Backspace') {
+    const current = bindings[target.action][target.slot];
+    return { state: IDLE, bindings: current === null ? null : setSlot(bindings, target, null) };
+  }
+  if (!isBindableCode(code) || CAPTURE_REFUSED.has(code)) {
+    return { state: { kind: 'capturing', target, refused: code }, bindings: null };
+  }
+  if (bindings[target.action][target.slot] === code) return { state: IDLE, bindings: null };
+  const other = slotWith(bindings, code, target);
+  if (other) return { state: { kind: 'conflict', target, code, other }, bindings: null };
+  return { state: IDLE, bindings: setSlot(bindings, target, code) };
+}
+
+/**
+ * Answer to a conflict: `swap` puts the new code into the target slot and the target's previous
+ * code (possibly none) into the other slot; `cancel` changes nothing.
+ */
+export function resolveConflict(
+  state: CaptureState,
+  choice: 'swap' | 'cancel',
+  bindings: KeyBindings,
+): CaptureResult {
+  if (state.kind !== 'conflict') return { state, bindings: null };
+  if (choice === 'cancel') return { state: IDLE, bindings: null };
+  const previous = bindings[state.target.action][state.target.slot];
+  const swapped = setSlot(setSlot(bindings, state.other, previous), state.target, state.code);
+  return { state: IDLE, bindings: swapped };
+}
+
+/** "Výchozí klávesy". */
+export function resetBindings(settings: ClientSettings): ClientSettings {
+  return withBindings(settings, defaultBindings());
 }

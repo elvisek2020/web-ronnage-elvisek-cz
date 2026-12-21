@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clipRefCandidates,
   DEFAULT_SKIN_COLOR,
   lookModelKey,
   multiplyColors,
+  resolveClipRef,
   resolveLook,
   rulesOfCatalog,
 } from './appearance-render';
@@ -129,5 +131,40 @@ describe('multiplyColors', () => {
     expect(multiplyColors('#808080', '#ff0000')).toBe('#800000');
     expect(multiplyColors('#000000', '#ffffff')).toBe('#000000');
     expect(multiplyColors('nope', '#123456')).toBe('#123456');
+  });
+});
+
+describe('resolveClipRef (M4.3.1 §6.2)', () => {
+  const { animations } = catalogFixture().visuals.characters;
+  const visuals = {
+    animations,
+    animation_overrides: {
+      'class.warden': { idle: { asset: 'asset.anim_ual2', clip: 'Idle_Shield_Loop' } },
+    },
+  } as const;
+
+  it('uses the class override, else the shared clip', () => {
+    expect(resolveClipRef(visuals, 'class.warden', 'idle')).toEqual({
+      asset: 'asset.anim_ual2',
+      clip: 'Idle_Shield_Loop',
+    });
+    expect(resolveClipRef(visuals, 'class.warden', 'walk')).toBe(animations.walk);
+    expect(resolveClipRef(visuals, 'class.rune_mage', 'idle')).toBe(animations.idle);
+    expect(resolveClipRef({ animations }, 'class.warden', 'idle')).toBe(animations.idle);
+    // Inherited object keys are not classes.
+    expect(resolveClipRef(visuals, 'constructor', 'idle')).toBe(animations.idle);
+  });
+
+  it('lists the override first and the shared clip as its fallback', () => {
+    expect(clipRefCandidates(visuals, 'class.warden', 'idle')).toEqual([
+      { asset: 'asset.anim_ual2', clip: 'Idle_Shield_Loop' },
+      animations.idle,
+    ]);
+    expect(clipRefCandidates(visuals, 'class.rune_mage', 'idle')).toEqual([animations.idle]);
+    const same = {
+      animations,
+      animation_overrides: { 'class.warden': { idle: { ...animations.idle } } },
+    };
+    expect(clipRefCandidates(same, 'class.warden', 'idle')).toEqual([animations.idle]);
   });
 });

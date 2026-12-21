@@ -26,7 +26,26 @@ describe('screenPresentation', () => {
       audio: 'world',
       worldRendering: true,
     });
-    const screens: ShellScreen[] = ['boot', 'title', 'auth', 'verify', 'verify_link', 'characters'];
+    const screens: ShellScreen[] = [
+      'boot',
+      'title',
+      'auth',
+      'verify',
+      'verify_link',
+      'forgot_password',
+      'reset_password',
+      'characters',
+    ];
     expect(screens.some((screen) => screenPresentation(screen).worldRendering)).toBe(false);
+  });
+
+  it('keeps the title look on the password reset screens (P1)', () => {
+    for (const screen of ['forgot_password', 'reset_password'] as const) {
+      expect(screenPresentation(screen)).toEqual({
+        art: 'title',
+        audio: 'title',
+        worldRendering: false,
+      });
+    }
   });
 });

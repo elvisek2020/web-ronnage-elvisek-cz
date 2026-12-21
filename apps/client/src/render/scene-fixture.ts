@@ -102,3 +102,53 @@ export function crossingScene(): ZoneScene {
     props: CROSSING_PROPS.map((prop) => ({ ...prop })),
   };
 }
+
+/**
+ * A small town for the M4.3.1 prop tests (96 x 64 m, 8 m ground cells, flat grass with a cobble
+ * square): two collinear walls and a turned one, the gate in line with them, two houses, the well,
+ * two stalls and trees in three 32 m chunks (tree LOD).
+ */
+export function townScene(): ZoneScene {
+  const cols = 12;
+  const rows = 8;
+  const palette = [...GROUND_TYPES];
+  const cells = Array.from({ length: cols * rows }, (_, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    return palette.indexOf(col >= 3 && col <= 6 && row >= 2 && row <= 4 ? 'cobble' : 'grass');
+  });
+  const props: MapProp[] = [
+    { model: 'wall', x: 20, z: 4, rot: 0, scale: 1, width: 12, depth: 1, height: 3.5 },
+    { model: 'wall', x: 32, z: 4, rot: 0, scale: 1, width: 12, depth: 1, height: 3.5 },
+    {
+      model: 'wall',
+      x: 14.5,
+      z: 10,
+      rot: -Math.PI / 2,
+      scale: 1,
+      width: 11,
+      depth: 1,
+      height: 3.5,
+    },
+    { model: 'gate', x: 42, z: 4, rot: 0, scale: 1, width: 8, depth: 1.2, height: 5 },
+    { model: 'house', x: 30, z: 20, rot: 0, scale: 1, width: 10, depth: 8, height: 5 },
+    { model: 'house', x: 52, z: 22, rot: Math.PI / 2, scale: 1, width: 8, depth: 6, height: 5 },
+    { model: 'well', x: 40, z: 30, rot: 0, scale: 1, width: 2.5, depth: 2.5, height: 2.4 },
+    { model: 'stall', x: 34, z: 32, rot: 0, scale: 1, width: 3, depth: 2, height: 2.5 },
+    { model: 'stall', x: 46, z: 33, rot: 0, scale: 1, width: 3, depth: 2, height: 2.5 },
+    { model: 'tree_oak', x: 10, z: 50, rot: 0, scale: 1 },
+    { model: 'tree_oak', x: 12, z: 56, rot: 0, scale: 1 },
+    { model: 'tree_pine', x: 80, z: 50, rot: 0, scale: 1 },
+    { model: 'tree_oak', x: 70, z: 10, rot: 0, scale: 1 },
+  ];
+  return {
+    id: 'map.town',
+    source: 'town.tmj',
+    width_m: 96,
+    depth_m: 64,
+    ground: { cell_size_m: 8, cols, rows, palette, runs: encodeGroundRuns(cells) },
+    spawns: [{ kind: 'player_spawn', name: 'start', x: 40, z: 26 }],
+    areas: [],
+    props,
+  };
+}

@@ -206,6 +206,96 @@ describe('AuthService refresh rotation', () => {
   });
 });
 
+describe('AuthService credentials epoch (P1, ADR 0018)', () => {
+  it('a login whose password check races a password change is born stale', async () => {
+    const clock = manualClock();
+    const accounts = createMemoryAccountRepository({ now: clock.now });
+    const sessions = createMemorySessionRepository({ now: clock.now });
+    const tokens = createAccessTokenService({ secret: TEST_JWT_SECRET, ttlS: 900, now: clock.now });
+    const base = fakePasswordHasher();
+    let releaseVerify: () => void = () => undefined;
+    let verifyStarted: () => void = () => undefined;
+    const started = new Promise<void>((resolve) => {
+      verifyStarted = resolve;
+    });
+    let gate = false;
+    const auth = createAuthService({
+      accounts,
+      sessions,
+      tokens,
+      passwords: {
+        ...base,
+        verify: async (hash, password) => {
+          if (gate) {
+            verifyStarted();
+            await new Promise<void>((resolve) => {
+              releaseVerify = resolve;
+            });
+          }
+          return base.verify(hash, password);
+        },
+      },
+      refreshTokenTtlS: TTL_S,
+      refreshReuseGraceS: GRACE_S,
+      now: clock.now,
+      logger: pino({ level: 'silent' }),
+    });
+    const email = testEmail();
+    const oldPassword = testPassword();
+    const registered = await auth.register(email, oldPassword);
+    if (!registered.ok) throw new Error('register failed');
+    const accountId = registered.account.id;
+
+    gate = true;
+    const racingLogin = auth.login(email, oldPassword);
+    await started;
+    // The reset commits while the login still checks the old hash.
+    accounts.setPasswordHash(accountId, 'fake$changed');
+    expect(sessions.revokeAllForAccount(accountId, new Date(clock.now()))).toBe(0);
+    releaseVerify();
+    const login = await racingLogin;
+    if (!login.ok) throw new Error('the racing login verified the old hash and must succeed');
+    expect(sessions.all()).toHaveLength(1);
+    expect(sessions.all()[0]?.credentialsEpoch).toBe(0);
+    expect((await accounts.findById(accountId))?.credentialsEpoch).toBe(1);
+
+    expect(await auth.refresh(login.session.refreshToken)).toMatchObject({
+      ok: false,
+      error: 'session_expired',
+      outcome: 'expired',
+    });
+    expect(sessions.all().every((row) => row.revokedAt !== null)).toBe(true);
+  });
+
+  it('rotation copies the epoch; a password change kills the successor too', async () => {
+    const ctx = setup();
+    const session = await registeredLogin(ctx);
+    const rotated = await ctx.auth.refresh(session.refreshToken);
+    if (!rotated.ok) throw new Error('rotation failed');
+    expect(ctx.sessions.all().map((row) => row.credentialsEpoch)).toEqual([0, 0]);
+    // A password change that did not see the successor row (rotation racing the reset).
+    ctx.accounts.setPasswordHash(session.account.id, 'fake$changed');
+    expect(await ctx.auth.refresh(rotated.session.refreshToken)).toMatchObject({
+      ok: false,
+      error: 'session_expired',
+    });
+    expect(ctx.sessions.all().every((row) => row.revokedAt !== null)).toBe(true);
+  });
+
+  it('logins after the change carry the new epoch and refresh normally', async () => {
+    const ctx = setup();
+    const email = testEmail();
+    const password = testPassword();
+    const registered = await ctx.auth.register(email, password);
+    if (!registered.ok) throw new Error('register failed');
+    ctx.accounts.setPasswordHash(registered.account.id, `fake$${password}`);
+    const login = await ctx.auth.login(email, password);
+    if (!login.ok) throw new Error('login failed');
+    expect(ctx.sessions.all()[0]?.credentialsEpoch).toBe(1);
+    expect((await ctx.auth.refresh(login.session.refreshToken)).ok).toBe(true);
+  });
+});
+
 describe('AuthService logout', () => {
   it('revokes the family and is idempotent', async () => {
     const ctx = setup();

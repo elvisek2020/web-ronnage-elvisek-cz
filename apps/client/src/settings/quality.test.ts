@@ -13,6 +13,9 @@ const NUMERIC: ReadonlyArray<keyof RenderQuality> = [
   'textureMaxPx',
   'maxAnimatedFigures',
   'animationLodDistanceM',
+  'groundCoverDensity',
+  'groundCoverDistanceM',
+  'treeLodDistanceM',
 ];
 const BOOLEAN: ReadonlyArray<keyof RenderQuality> = [
   'antialias',
@@ -20,6 +23,10 @@ const BOOLEAN: ReadonlyArray<keyof RenderQuality> = [
   'models',
   'propModels',
   'waterAnimated',
+  'skyDome',
+  'terrainDetail',
+  'waterDetail',
+  'roofFade',
 ];
 
 describe('QUALITY_PROFILES', () => {
@@ -41,6 +48,14 @@ describe('QUALITY_PROFILES', () => {
         maxAnimatedFigures: 12,
         animationLodDistanceM: 25,
         vegetationDensity: 1,
+        skyDome: true,
+        shadowSoftness: 'hard',
+        terrainDetail: false,
+        waterDetail: false,
+        groundCoverDensity: 0,
+        groundCoverDistanceM: 0,
+        treeLodDistanceM: 0,
+        roofFade: false,
       },
       medium: {
         pixelRatioCap: 1.5,
@@ -58,6 +73,14 @@ describe('QUALITY_PROFILES', () => {
         maxAnimatedFigures: 24,
         animationLodDistanceM: 30,
         vegetationDensity: 0.7,
+        skyDome: true,
+        shadowSoftness: 'hard',
+        terrainDetail: true,
+        waterDetail: true,
+        groundCoverDensity: 0.5,
+        groundCoverDistanceM: 30,
+        treeLodDistanceM: 40,
+        roofFade: true,
       },
       high: DEFAULT_RENDER_QUALITY,
     });

@@ -4,6 +4,7 @@ import {
   InZone,
   MovePath,
   Position,
+  Run,
   type EntityId,
   type Simulation,
   type TickReport,
@@ -11,7 +12,7 @@ import {
 import { createTestSimulation } from '@ronnage/sim/testing';
 import { describe, expect, it } from 'vitest';
 import type { Invariant } from './index';
-import { createMovementInvariants } from './invariants';
+import { createLocomotionInvariants, createMovementInvariants } from './invariants';
 import { MAZE_ZONE, OPEN_ZONE, testContent } from './testing';
 
 const REPORT: TickReport = { tick: 1, nowMs: 100, commands: [], events: [] };
@@ -107,6 +108,26 @@ describe('speed_bounded', () => {
     sim.world.add(entity, Position, { x: 2.8, z: 2, heading: 0 });
     expect(check.check(sim, REPORT)).toBeNull();
   });
+
+  it('M4.5: uses a movement.retimed speed of this tick (re-timed up, then arrived)', () => {
+    const { sim, invariant } = setup();
+    const check = invariant('speed_bounded');
+    const entity = place(sim, 2, 2);
+    check.check(sim, REPORT);
+    sim.world.add(entity, Position, { x: 2.7, z: 2, heading: 0 }); // 0.7 m, path already gone
+    const retimed: TickReport = {
+      ...REPORT,
+      events: [
+        {
+          type: 'movement.retimed',
+          payload: { entity, seq: 1, points: [{ x: 2, z: 2 }], speed: 7, tick: 1 },
+        },
+      ],
+    };
+    expect(check.check(sim, retimed)).toBeNull();
+    sim.world.add(entity, Position, { x: 3.4, z: 2, heading: 0 });
+    expect(check.check(sim, REPORT)).toBe(`too fast: #${entity} moved 0.700 m > 0.500 m`);
+  });
 });
 
 describe('aoi invariants', () => {
@@ -128,5 +149,49 @@ describe('aoi invariants', () => {
     expect(invariant('aoi_symmetric').check(sim, REPORT)).toBe(
       `asymmetric visibility: #${c} sees #${a} but not vice versa`,
     );
+  });
+});
+
+describe('run_lockout (M4.5)', () => {
+  const lockout = (): { sim: Simulation; check: () => string | null } => {
+    const content = testContent(true);
+    const sim = createTestSimulation({ modules: GAME_MODULES, content });
+    const [invariant] = createLocomotionInvariants(content);
+    if (!invariant) throw new Error('run_lockout expected');
+    return { sim, check: () => invariant.check(sim, REPORT) };
+  };
+  const runner = (sim: Simulation, lockedUntilMs: number, speed: number, fixed = false) => {
+    const e = place(sim, 2, 2);
+    sim.world.add(e, Run, { intent: true, lockedUntilMs, active: lockedUntilMs === 0 });
+    sim.world.add(e, MovePath, {
+      waypoints: [{ x: 3, z: 2 }],
+      speed,
+      seq: 1,
+      ...(fixed ? { fixedSpeed: true } : {}),
+    });
+    return e;
+  };
+
+  it('is the only M4.5 invariant, a fresh instance per call', () => {
+    const content = testContent();
+    const [a] = createLocomotionInvariants(content);
+    expect(createLocomotionInvariants(content).map((i) => i.id)).toEqual(['run_lockout']);
+    expect(createLocomotionInvariants(content)[0]).not.toBe(a);
+  });
+
+  it('accepts unlocked runners, locked walkers and locked fixed-speed paths', () => {
+    const { sim, check } = lockout();
+    runner(sim, 0, 7);
+    runner(sim, 4000, 5);
+    runner(sim, 4000, 7, true);
+    // a lockout that already expired (not swept yet) no longer counts as locked
+    runner(sim, sim.clock.nowMs, 7);
+    expect(check()).toBeNull();
+  });
+
+  it('flags a locked entity walking faster than player_speed_mps', () => {
+    const { sim, check } = lockout();
+    const e = runner(sim, 4000, 7);
+    expect(check()).toBe(`running while locked: #${e} at 7.000 m/s > 5.000 m/s`);
   });
 });

@@ -97,6 +97,9 @@ describe('HTTP fixed-window rate limiter', () => {
       refreshPerIp: { max: 60, windowS: 60 },
       createCharacterPerAccount: { max: 10, windowS: 60 },
       verifyEmailPerIp: { max: 30, windowS: 600 },
+      passwordResetRequestPerIp: { max: 10, windowS: 600 },
+      passwordResetConfirmPerIp: { max: 20, windowS: 600 },
+      bugReportPerAccount: { max: 5, windowS: 3600 },
     });
   });
 });

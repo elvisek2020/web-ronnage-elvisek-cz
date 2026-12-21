@@ -1,14 +1,16 @@
 /**
- * Usage: tsx src/cli.ts <build|check|credits> [--only <recipe>,...]
+ * Usage: tsx src/cli.ts <build|check|credits> [--only <recipe>,...] [--allow-planned]
  * `pnpm assets:build` (local, needs assets/vendor), `pnpm assets:check` (CI), `pnpm assets:credits`.
+ * `check` fails on `planned: true` manifest entries unless `--allow-planned` (or
+ * `RONNAGE_ALLOW_PLANNED_ASSETS=1`) is given for the parallel-writer phase (ADR 0017 §5).
  */
 import { parseArgs } from 'node:util';
-import { buildAssets, checkAssets, writeCredits } from './index';
+import { buildAssets, checkAssets, plannedAssetIds, writeCredits } from './index';
 import { DEFAULT_SCRATCH_DIR, REPO_ROOT } from './paths';
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: { only: { type: 'string' } },
+  options: { only: { type: 'string' }, 'allow-planned': { type: 'boolean' } },
 });
 const command = positionals[0];
 
@@ -21,17 +23,27 @@ if (command === 'build') {
     `Assets built: ${report.written.length} files, ${report.totalBytes} B total, first entry ${report.firstEntryBytes} B.`,
   );
 } else if (command === 'check') {
-  const issues = await checkAssets({ repoRoot: REPO_ROOT });
+  const allowPlanned =
+    values['allow-planned'] === true || process.env.RONNAGE_ALLOW_PLANNED_ASSETS === '1';
+  const issues = await checkAssets({ repoRoot: REPO_ROOT, allowPlanned });
   if (issues.length > 0) {
     console.error(`Asset check failed with ${issues.length} issue(s):`);
     for (const issue of issues) console.error(`${issue.file}: ${issue.message}`);
     process.exit(1);
+  }
+  const planned = await plannedAssetIds(REPO_ROOT);
+  if (planned.length > 0) {
+    console.warn(
+      `Warning: ${planned.length} planned asset(s) allowed without a file (--allow-planned): ${planned.join(', ')}`,
+    );
   }
   console.log('Assets OK: shipped files match content/assets.yaml.');
 } else if (command === 'credits') {
   await writeCredits();
   console.log('CREDITS.md regenerated from content/assets.yaml.');
 } else {
-  console.error('Usage: asset-pipeline <build|check|credits> [--only <recipe>,...]');
+  console.error(
+    'Usage: asset-pipeline <build|check|credits> [--only <recipe>,...] [--allow-planned]',
+  );
   process.exit(2);
 }

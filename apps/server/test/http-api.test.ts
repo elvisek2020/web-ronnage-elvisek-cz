@@ -116,6 +116,7 @@ describe('API conventions', () => {
           },
         ],
       },
+      passwordReset: { enabled: true, linkTtlS: 3600, resendCooldownS: 60 },
     });
   });
 

@@ -2,9 +2,12 @@
  * Combat part of the world HUD (M3 §7): own HP/MP bars, the target frame, the attack button and
  * the death overlay with the respawn button. All texts via i18n keys.
  */
+import type { ConBand } from '@ronnage/content-schema';
+import { CON_BANDS } from '@ronnage/content-schema';
 import type { VitalsMessage } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
 import { button, el } from './dom';
+import { targetOfLine, type TargetOf } from './target-model';
 
 /** What the target frame shows. */
 export interface TargetInfo {
@@ -14,6 +17,12 @@ export interface TargetInfo {
   hpPct: number;
   dead: boolean;
   kind: 'mob' | 'player';
+  /** M4.5: difficulty band for the own level (mobs; null = none shown). */
+  con: ConBand | null;
+  /** M4.5: the mob attacks on sight. */
+  aggressive: boolean;
+  /** M4.5: who the mob attacks (null = nobody or not a mob). */
+  targetOf: TargetOf | null;
 }
 
 export interface CombatHudOptions {
@@ -76,12 +85,25 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   const targetLevel = el('span', { className: 'target__level' });
   const targetBar = bar('bar--target', '');
   const targetDead = el('span', { className: 'target__dead', text: t('ui.combat.target_dead') });
+  // M4.5: aggression marker (glyph from controls.css), target of target.
+  const targetAggro = el('span', {
+    className: 'target__aggro',
+    attrs: {
+      role: 'img',
+      'aria-label': t('ui.target.aggressive'),
+      title: t('ui.target.aggressive'),
+    },
+  });
+  targetAggro.hidden = true;
+  const targetOf = el('span', { className: 'target__of' });
+  targetOf.hidden = true;
   const target = el(
     'div',
     { className: 'hud__panel hud__target', attrs: { 'aria-live': 'polite' } },
-    el('div', { className: 'target__head' }, targetName, targetLevel),
+    el('div', { className: 'target__head' }, targetAggro, targetName, targetLevel),
     targetBar.element,
     targetDead,
+    targetOf,
   );
   target.hidden = true;
 
@@ -129,6 +151,22 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       target.dataset.kind = info.kind;
       targetName.textContent = info.name;
       targetLevel.textContent = t('ui.combat.nameplate_level', { level: info.level });
+      for (const band of CON_BANDS) {
+        targetLevel.classList.toggle(`target__level--con-${band}`, info.con === band);
+      }
+      if (info.con) {
+        const label = t('ui.target.con_label', { band: t(`ui.target.con.${info.con}`) });
+        targetLevel.title = label;
+        targetLevel.setAttribute('aria-label', `${targetLevel.textContent}, ${label}`);
+      } else {
+        targetLevel.removeAttribute('title');
+        targetLevel.removeAttribute('aria-label');
+      }
+      targetAggro.hidden = !info.aggressive;
+      const ofLine = info.dead ? null : targetOfLine(info.targetOf);
+      targetOf.hidden = ofLine === null;
+      targetOf.textContent = ofLine ? t(ofLine.key, ofLine.params) : '';
+      targetOf.classList.toggle('target__of--self', info.targetOf?.kind === 'self');
       targetBar.fill.style.width = `${barPercent(info.hpPct, 100)}%`;
       targetBar.value.textContent = t('ui.combat.bar_value', {
         value: Math.round(info.hpPct),

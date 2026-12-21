@@ -429,9 +429,30 @@ describe('auto-attack approach', () => {
         running += 1;
       }
     }
-    expect(running).toBeGreaterThanOrEqual(5);
+    // M4.5: the chase aims ahead of the walking target (its path one repath interval on), so it
+    // reaches it after fewer re-plans than the M3 stand-off goal did.
+    expect(running).toBeGreaterThanOrEqual(3);
     expect(swings(reports).length).toBeGreaterThan(0);
     expect(sim.world.has(p, AutoAttack)).toBe(true);
+  });
+
+  it('given a walking target, aims at its path one repath interval ahead, without the stand-off (M4.5)', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim, 50, 50);
+    const mob = placeMob(sim, 60, 50); // MoveSpeed 3
+    expect(planMove(contextOf(sim), mob, { x: 61, z: 56 })).toEqual({ ok: true });
+    sim.enqueue(attackCmd(p, mob));
+    sim.step();
+    // the goal lies 1.5 m (3 m/s x 0.5 s) further along the mob's straight path to (61, 56)
+    const at = sim.world.require(mob, Position);
+    const dir = { x: 1 / Math.sqrt(37), z: 6 / Math.sqrt(37) };
+    const goal = sim.world.require(p, AutoAttack).goal;
+    expect(goal?.x).toBeCloseTo(at.x + dir.x * 1.5, 9);
+    expect(goal?.z).toBeCloseTo(at.z + dir.z * 1.5, 9);
+    // a lead longer than the remaining path ends at the target's destination
+    runTicks(sim, 4);
+    const late = sim.world.require(p, AutoAttack).goal;
+    expect(late === null || (late.x <= 61 + 1e-9 && late.z <= 56 + 1e-9)).toBe(true);
   });
 
   it('given a busy path search, keeps the auto-attack and retries every repath_interval_ms', () => {

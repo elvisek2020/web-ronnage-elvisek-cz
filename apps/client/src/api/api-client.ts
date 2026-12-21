@@ -5,6 +5,7 @@
  */
 import {
   API_ROUTES,
+  BugReportResponseSchema,
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
   CharacterListResponseSchema,
@@ -15,12 +16,16 @@ import {
   RegisterResponseSchema,
   SessionResponseSchema,
   VerifyEmailResponseSchema,
+  type BugReportRequest,
+  type BugReportResponse,
   type CharacterListResponse,
   type CreateCharacterRequest,
   type CreateCharacterResponse,
   type CredentialsRequest,
   type MeResponse,
   type MetaResponse,
+  type PasswordResetConfirmRequest,
+  type PasswordResetRequest,
   type RegisterResponse,
   type SessionResponse,
   type VerifyEmailRequest,
@@ -161,6 +166,37 @@ export class ApiClient {
       method: 'POST',
       path: API_ROUTES.resendVerification,
       accessToken,
+    });
+  }
+
+  /**
+   * P1 (ADR 0018): asks for a password reset link. No auth, no CSRF header. Always `204` (also
+   * for an unknown address: the answer never reveals whether an account exists); `429
+   * rate_limited` from the per-IP limit.
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    const body: PasswordResetRequest = { email };
+    await this.request<undefined>({ method: 'POST', path: API_ROUTES.passwordResetRequest, body });
+  }
+
+  /**
+   * P1 (ADR 0018): sets a new password with the one-time token from the reset link (`204`). Errors:
+   * `reset_token_invalid` (400), `reset_token_expired` (410), `password_too_short/long` (400 with
+   * params). Every refresh session of the account is revoked by the server.
+   */
+  async confirmPasswordReset(token: string, password: string): Promise<void> {
+    const body: PasswordResetConfirmRequest = { token, password };
+    await this.request<undefined>({ method: 'POST', path: API_ROUTES.passwordResetConfirm, body });
+  }
+
+  /** P1 (ADR 0019): stores an in-game bug report (`201 {id}`); `429` per account. */
+  submitBugReport(accessToken: string, body: BugReportRequest): Promise<BugReportResponse> {
+    return this.request({
+      method: 'POST',
+      path: API_ROUTES.bugReport,
+      accessToken,
+      body,
+      schema: BugReportResponseSchema,
     });
   }
 

@@ -3,6 +3,12 @@
  * fields, defaults for the rest, the result validated with Zod), keeps them in memory as deep-frozen snapshots, persists every
  * change and notifies subscribers so changes apply at once. Storage failures (private mode, quota,
  * disabled storage) fall back to memory only.
+ *
+ * M4.6 (settings v3, docs/milestones/M4.6.md §7.7): a stored record older than v3 gets its key
+ * bindings migrated (`migrateBindingsToV3`): `stop` still on its v2 default S moves to X (S walks
+ * backwards now), the new `move_*` actions get their default keys unless another stored slot
+ * already uses that key (then the slot stays empty). The store tells the app once
+ * (`migration.stopMoved`) so it can show `ui.steer.stop_moved`.
  */
 import {
   CAMERA_SENSITIVITY_MAX,
@@ -20,9 +26,22 @@ import {
   type AudioSettings,
   type CameraSettings,
   type ClientSettings,
+  type ControlsSettings,
   type GraphicsSettings,
+  type InterfaceSettings,
   type QualityPreset,
+  MINIMAP_ZOOM_RADII_M,
+  UI_SCALE_MAX,
+  UI_SCALE_MIN,
+  UI_SCALE_STEP,
 } from './settings-schema';
+import {
+  isBindableCode,
+  KEY_ACTION_IDS,
+  keyActionDef,
+  type KeyActionId,
+  type KeySlots,
+} from '../input/keymap';
 
 /** The subset of `Storage` the store uses (tests pass a Map-backed fake). */
 export type SettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -59,6 +78,14 @@ export interface SettingsStore {
   reset(): void;
   /** Called after every change (not immediately on subscribe). Returns an unsubscribe function. */
   subscribe(listener: (settings: ClientSettings) => void): () => void;
+  /** M4.6: what the load migrated (the app shows a one-time notice for `stopMoved`). */
+  readonly migration: SettingsMigration;
+}
+
+/** M4.6: result of migrating an older stored record at load. */
+export interface SettingsMigration {
+  /** `stop` was on its v2 default S and now is on X. */
+  stopMoved: boolean;
 }
 
 // --- parsing / salvage --------------------------------------------------------------------------
@@ -135,6 +162,134 @@ function salvageCamera(value: unknown): CameraSettings {
       ? normalizeSensitivity(source.sensitivity)
       : fallback.sensitivity,
     invert: salvageBoolean(source.invert, fallback.invert),
+    // M4.6 (settings v3): absent in v1/v2 records -> default (on).
+    autoFollow: salvageBoolean(source.autoFollow, fallback.autoFollow),
+  };
+}
+
+/** M4.5: UI scale clamped to its range and snapped to `UI_SCALE_STEP`. */
+export function normalizeUiScale(value: number): number {
+  const steps = Math.round(value / UI_SCALE_STEP);
+  const snapped = Math.round(steps * UI_SCALE_STEP * 1e6) / 1e6;
+  return clamp(snapped, UI_SCALE_MIN, UI_SCALE_MAX);
+}
+
+function salvageSlot(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  return typeof value === 'string' && isBindableCode(value) ? value : undefined;
+}
+
+/**
+ * M4.5: per action, a stored `[primary, secondary]` pair whose slots are all valid (bindable code
+ * or null) is kept; anything else falls back to that action's defaults. Unknown actions are
+ * dropped. Conflicts are kept (the rebinding UI shows them).
+ */
+function salvageControls(value: unknown, fromVersion: number): SalvagedControls {
+  const fallback = DEFAULT_SETTINGS.controls;
+  const source = isRecord(value) ? value : {};
+  const stored = isRecord(source.bindings) ? source.bindings : {};
+  const bindings = {} as Record<KeyActionId, KeySlots>;
+  for (const id of KEY_ACTION_IDS) {
+    const pair = stored[id];
+    const first = Array.isArray(pair) && pair.length === 2 ? salvageSlot(pair[0]) : undefined;
+    const second = Array.isArray(pair) && pair.length === 2 ? salvageSlot(pair[1]) : undefined;
+    const defaults = fallback.bindings[id];
+    bindings[id] =
+      first === undefined || second === undefined ? [defaults[0], defaults[1]] : [first, second];
+  }
+  let stopMoved = false;
+  // M4.6: only a stored record that had bindings needs the v3 key migration (a v1 record without
+  // `controls` already got the v3 defaults above).
+  if (fromVersion < 3 && isRecord(source.bindings)) {
+    stopMoved = migrateBindingsToV3(bindings, stored);
+  }
+  return {
+    controls: { bindings, alwaysRun: salvageBoolean(source.alwaysRun, fallback.alwaysRun) },
+    stopMoved,
+  };
+}
+
+interface SalvagedControls {
+  controls: ControlsSettings;
+  stopMoved: boolean;
+}
+
+/** The M4.6 movement actions that did not exist before settings v3. */
+const V3_MOVE_ACTIONS: readonly KeyActionId[] = [
+  'move_forward',
+  'move_back',
+  'move_left',
+  'move_right',
+];
+/** `stop` default of settings v2 (M4.5). */
+const V2_STOP_DEFAULT: KeySlots = ['KeyS', null];
+/** Camera rotation defaults of settings v2: v3 adds ←/→ as their secondary keys. */
+const V2_CAMERA_DEFAULTS: ReadonlyArray<[KeyActionId, string]> = [
+  ['camera_left', 'KeyQ'],
+  ['camera_right', 'KeyE'],
+];
+
+/**
+ * M4.6 settings v2 → v3 key migration, in place on the salvaged `bindings` (`stored` = the raw
+ * stored bindings object): `stop` still on its v2 default `['KeyS', null]` moves to `['KeyX', null]`
+ * (empty when X is used by another action); a custom `stop` is kept. Each `move_*` action gets its
+ * default key unless another action's slot (stored, or migrated before it) already uses that key;
+ * then the slot stays empty (no conflict is created). `camera_left/right` still on their v2
+ * defaults (Q/E, no secondary key) get the new secondary keys ←/→ when those are free. Returns true
+ * when `stop` moved to X.
+ */
+export function migrateBindingsToV3(
+  bindings: Record<KeyActionId, KeySlots>,
+  stored: Readonly<Record<string, unknown>>,
+): boolean {
+  const used = (code: string, except: readonly KeyActionId[]) =>
+    KEY_ACTION_IDS.some((id) => !except.includes(id) && bindings[id].some((slot) => slot === code));
+  // The new actions are not part of the stored record: start from empty slots.
+  for (const id of V3_MOVE_ACTIONS) {
+    if (!Object.hasOwn(stored, id)) bindings[id] = [null, null];
+  }
+  let stopMoved = false;
+  const stop = bindings.stop;
+  if (stop[0] === V2_STOP_DEFAULT[0] && stop[1] === V2_STOP_DEFAULT[1]) {
+    const x = keyActionDef('stop').defaults[0];
+    stopMoved = x !== null && !used(x, ['stop']);
+    bindings.stop = stopMoved ? [x, null] : [null, null];
+  }
+  for (const id of V3_MOVE_ACTIONS) {
+    if (Object.hasOwn(stored, id)) continue;
+    const def = keyActionDef(id).defaults;
+    const slots: KeySlots = [null, null];
+    def.forEach((code, index) => {
+      if (code !== null && !used(code, [id])) slots[index] = code;
+    });
+    bindings[id] = slots;
+  }
+  for (const [id, primary] of V2_CAMERA_DEFAULTS) {
+    const secondary = keyActionDef(id).defaults[1];
+    const slots = bindings[id];
+    if (slots[0] !== primary || slots[1] !== null || secondary === null) continue;
+    if (!used(secondary, [id])) bindings[id] = [primary, secondary];
+  }
+  return stopMoved;
+}
+
+function salvageInterface(value: unknown): InterfaceSettings {
+  const fallback = DEFAULT_SETTINGS.interface;
+  const source = isRecord(value) ? value : {};
+  const zoom = source.minimapZoom;
+  return {
+    uiScale: isFiniteNumber(source.uiScale) ? normalizeUiScale(source.uiScale) : fallback.uiScale,
+    showCompass: salvageBoolean(source.showCompass, fallback.showCompass),
+    showMinimap: salvageBoolean(source.showMinimap, fallback.showMinimap),
+    minimapRotate: salvageBoolean(source.minimapRotate, fallback.minimapRotate),
+    minimapZoom:
+      isFiniteNumber(zoom) &&
+      Number.isInteger(zoom) &&
+      zoom >= 0 &&
+      zoom < MINIMAP_ZOOM_RADII_M.length
+        ? zoom
+        : fallback.minimapZoom,
+    showPing: salvageBoolean(source.showPing, fallback.showPing),
   };
 }
 
@@ -146,21 +301,33 @@ function defaults(): ClientSettings {
  * Parses a stored JSON string: valid → as is; older or missing `version` → every valid leaf kept
  * (numbers rounded/clamped), the rest from `DEFAULT_SETTINGS`, unknown keys dropped; null, broken
  * JSON, a non-object or a newer version → defaults. The salvaged result is then validated with
- * `ClientSettingsSchema` (failure → defaults). Never throws. (There is no version older than
- * 1 yet; a future v2 adds its migration here.)
+ * `ClientSettingsSchema` (failure → defaults). Never throws. M4.5 v2: a v1 record has no
+ * `controls`/`interface` sections, so the salvage gives it their defaults (the v1 → v2 migration).
  */
 export function parseStoredSettings(raw: string | null): ClientSettings {
-  if (raw === null) return defaults();
+  return loadStoredSettings(raw).settings;
+}
+
+/** M4.6: `parseStoredSettings` plus what the migration of an older record changed. */
+export function loadStoredSettings(raw: string | null): {
+  settings: ClientSettings;
+  migration: SettingsMigration;
+} {
+  const fresh = () => ({ settings: defaults(), migration: { stopMoved: false } });
+  if (raw === null) return fresh();
   let data: unknown;
   try {
     data = JSON.parse(raw);
   } catch {
-    return defaults();
+    return fresh();
   }
-  if (!isRecord(data)) return defaults();
+  if (!isRecord(data)) return fresh();
   // Written by a newer client: do not guess, use defaults (nothing is written back until the
   // player changes something).
-  if (isFiniteNumber(data.version) && data.version > SETTINGS_VERSION) return defaults();
+  if (isFiniteNumber(data.version) && data.version > SETTINGS_VERSION) return fresh();
+  // A record without a version is treated as the oldest one (v1).
+  const fromVersion = isFiniteNumber(data.version) ? data.version : 1;
+  const controls = salvageControls(data.controls, fromVersion);
   // Field-by-field salvage first (a single bad leaf must not reset everything), then the result
   // is validated with Zod like every `set()`; should salvage ever produce something the schema
   // rejects, defaults win.
@@ -169,8 +336,12 @@ export function parseStoredSettings(raw: string | null): ClientSettings {
     audio: salvageAudio(data.audio),
     graphics: salvageGraphics(data.graphics),
     camera: salvageCamera(data.camera),
+    controls: controls.controls,
+    interface: salvageInterface(data.interface),
   });
-  return salvaged.success ? salvaged.data : defaults();
+  return salvaged.success
+    ? { settings: salvaged.data, migration: { stopMoved: controls.stopMoved } }
+    : fresh();
 }
 
 // --- store --------------------------------------------------------------------------------------
@@ -218,8 +389,18 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
     fail('read', error);
   }
 
-  let current = deepFreeze(parseStoredSettings(raw));
+  const initial = loadStoredSettings(raw);
+  let current = deepFreeze(initial.settings);
   const loaded = current;
+  const migration = Object.freeze({ ...initial.migration });
+  // M4.6: store the migrated bindings at once, so the "stop moved to X" notice shows only once.
+  if (migration.stopMoved && storage) {
+    try {
+      storage.setItem(key, JSON.stringify(current));
+    } catch (error) {
+      fail('write', error);
+    }
+  }
   const listeners = new Set<(settings: ClientSettings) => void>();
 
   const set = (next: ClientSettings) => {
@@ -240,6 +421,7 @@ export function createSettingsStore(options: SettingsStoreOptions): SettingsStor
 
   return {
     loaded,
+    migration,
     get: () => current,
     set,
     reset: () => set(DEFAULT_SETTINGS),

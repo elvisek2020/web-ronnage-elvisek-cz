@@ -1,0 +1,356 @@
+/**
+ * P1 (docs/milestones/P1.md §5) and M4.7 (docs/milestones/M4.7.md §6.6): the housekeeping job –
+ * schedule (fake timers), cut-off dates, step independence, no overlap, metrics, never rejects.
+ */
+import { pino } from 'pino';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  HOUSEKEEPING_FIRST_RUN_DELAY_MS,
+  RESET_TOKEN_GRACE_MS,
+  startHousekeeping,
+  type Housekeeping,
+  type HousekeepingDeps,
+} from '../src/housekeeping';
+import { createMetrics, type ServerMetrics } from '../src/metrics';
+import { createMemoryBugReportRepository } from '../src/persistence/memory-bug-reports';
+import { reportInput } from './bug-report-cases';
+import { counterValue, TEST_EPOCH_MS } from './support-http';
+
+const DAY_MS = 24 * 3600 * 1000;
+const INTERVAL_MS = 6 * 3600 * 1000;
+const ACCOUNT = '11111111-2222-4333-8444-555555555555';
+
+interface Fakes {
+  readonly bugCalls: Date[];
+  readonly resetCalls: Date[];
+  readonly playerReportCalls: Date[];
+  bugResult: () => Promise<number>;
+  resetResult: () => Promise<number>;
+  playerReportResult: () => Promise<number>;
+}
+
+function capture() {
+  const lines: Record<string, unknown>[] = [];
+  const logger = pino(
+    { level: 'trace' },
+    { write: (chunk: string) => void lines.push(JSON.parse(chunk) as Record<string, unknown>) },
+  );
+  return { logger, lines };
+}
+
+let running: Housekeeping[] = [];
+
+function start(overrides: Partial<HousekeepingDeps> = {}) {
+  const fakes: Fakes = {
+    bugCalls: [],
+    resetCalls: [],
+    playerReportCalls: [],
+    bugResult: () => Promise.resolve(0),
+    resetResult: () => Promise.resolve(0),
+    playerReportResult: () => Promise.resolve(0),
+  };
+  // Metrics first, on real timers: the default process metrics schedule their own timers, which
+  // a fake clock advanced by hours would spin through.
+  const metrics: ServerMetrics = createMetrics();
+  vi.useFakeTimers();
+  const { logger, lines } = capture();
+  const housekeeping = startHousekeeping({
+    bugReports: {
+      deleteOlderThan(before) {
+        fakes.bugCalls.push(before);
+        return fakes.bugResult();
+      },
+    },
+    passwordResets: {
+      deleteStale(before) {
+        fakes.resetCalls.push(before);
+        return fakes.resetResult();
+      },
+    },
+    retentionDays: 90,
+    playerReports: {
+      deleteResolvedReportsBefore(before) {
+        fakes.playerReportCalls.push(before);
+        return fakes.playerReportResult();
+      },
+    },
+    playerReportRetentionDays: 180,
+    intervalMs: INTERVAL_MS,
+    now: () => TEST_EPOCH_MS,
+    logger,
+    metrics,
+    ...overrides,
+  });
+  running.push(housekeeping);
+  return { housekeeping, fakes, metrics, lines };
+}
+
+afterEach(() => {
+  for (const housekeeping of running) housekeeping.stop();
+  running = [];
+  vi.useRealTimers();
+});
+
+describe('housekeeping runOnce', () => {
+  it('deletes bug reports, reset tokens and resolved player reports past their cut-offs', async () => {
+    const { housekeeping, fakes, metrics, lines } = start();
+    fakes.bugResult = () => Promise.resolve(3);
+    fakes.resetResult = () => Promise.resolve(2);
+    fakes.playerReportResult = () => Promise.resolve(7);
+    await expect(housekeeping.runOnce()).resolves.toEqual({
+      bugReportsDeleted: 3,
+      resetTokensDeleted: 2,
+      playerReportsDeleted: 7,
+    });
+    expect(fakes.bugCalls.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 90 * DAY_MS]);
+    expect(fakes.resetCalls.map((d) => d.getTime())).toEqual([
+      TEST_EPOCH_MS - RESET_TOKEN_GRACE_MS,
+    ]);
+    expect(fakes.playerReportCalls.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 180 * DAY_MS]);
+    expect(await counterValue(metrics, 'housekeepingDeleted', { kind: 'player_report' })).toBe(7);
+    expect(await counterValue(metrics, 'housekeepingDeleted', { kind: 'bug_report' })).toBe(3);
+    expect(
+      await counterValue(metrics, 'housekeepingDeleted', { kind: 'password_reset_token' }),
+    ).toBe(2);
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'ok' })).toBe(1);
+    expect(lines.find((line) => line.msg === 'housekeeping deleted stale rows')).toMatchObject({
+      level: 30,
+      bugReportsDeleted: 3,
+      resetTokensDeleted: 2,
+      playerReportsDeleted: 7,
+    });
+  });
+
+  it('logs nothing at info when nothing was deleted', async () => {
+    const { housekeeping, metrics, lines } = start();
+    await housekeeping.runOnce();
+    expect(lines.filter((line) => (line.level as number) >= 30)).toEqual([]);
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'ok' })).toBe(1);
+  });
+
+  it('a failing step does not stop the other one; the run counts as error and resolves', async () => {
+    const { housekeeping, fakes, metrics, lines } = start();
+    fakes.bugResult = () => Promise.reject(new Error('bug table locked'));
+    fakes.resetResult = () => Promise.resolve(4);
+    await expect(housekeeping.runOnce()).resolves.toEqual({
+      bugReportsDeleted: 0,
+      resetTokensDeleted: 4,
+      playerReportsDeleted: 0,
+    });
+    expect(fakes.resetCalls).toHaveLength(1);
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'ok' })).toBe(0);
+    expect(
+      await counterValue(metrics, 'housekeepingDeleted', { kind: 'password_reset_token' }),
+    ).toBe(4);
+    const errors = lines.filter((line) => line.level === 50);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ kind: 'bug_report', msg: 'housekeeping step failed' });
+
+    fakes.bugResult = () => Promise.resolve(1);
+    fakes.resetResult = () => Promise.reject(new Error('reset table locked'));
+    await expect(housekeeping.runOnce()).resolves.toEqual({
+      bugReportsDeleted: 1,
+      resetTokensDeleted: 0,
+      playerReportsDeleted: 0,
+    });
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(2);
+
+    // A failing player report step does not stop the others either.
+    fakes.resetResult = () => Promise.resolve(0);
+    fakes.playerReportResult = () => Promise.reject(new Error('player_report locked'));
+    await expect(housekeeping.runOnce()).resolves.toEqual({
+      bugReportsDeleted: 1,
+      resetTokensDeleted: 0,
+      playerReportsDeleted: 0,
+    });
+    expect(fakes.bugCalls).toHaveLength(3);
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(3);
+    expect(lines.filter((line) => line.level === 50).at(-1)).toMatchObject({
+      kind: 'player_report',
+      msg: 'housekeeping step failed',
+    });
+  });
+
+  it('logs a failing database step without the query parameters', async () => {
+    const { housekeeping, fakes, lines } = start();
+    const queryError = Object.assign(
+      new Error('Failed query: delete … params: 2026-06-23,secret-param'),
+      {
+        name: 'DrizzleQueryError',
+        query: 'delete from "player_report" where …',
+        params: ['secret-param'],
+        cause: Object.assign(new Error('canceling statement due to statement timeout'), {
+          code: '57014',
+        }),
+      },
+    );
+    fakes.playerReportResult = () => Promise.reject(queryError);
+    await housekeeping.runOnce();
+    const failure = lines.find((line) => line.msg === 'housekeeping step failed');
+    expect(failure).toMatchObject({
+      kind: 'player_report',
+      err: {
+        code: '57014',
+        message: 'canceling statement due to statement timeout',
+      },
+    });
+    expect(JSON.stringify(lines)).not.toContain('secret-param');
+  });
+
+  it('uses PLAYER_REPORT_RETENTION_DAYS for the player report cut-off', async () => {
+    const deleted: Date[] = [];
+    const { housekeeping } = start({
+      playerReportRetentionDays: 30,
+      playerReports: {
+        deleteResolvedReportsBefore(before) {
+          deleted.push(before);
+          return Promise.resolve(2);
+        },
+      },
+    });
+    await expect(housekeeping.runOnce()).resolves.toMatchObject({ playerReportsDeleted: 2 });
+    expect(deleted.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 30 * DAY_MS]);
+  });
+
+  it('never rejects, even when a repository throws synchronously or the clock fails', async () => {
+    const { housekeeping, fakes } = start();
+    fakes.bugResult = () => {
+      throw new Error('sync throw');
+    };
+    await expect(housekeeping.runOnce()).resolves.toMatchObject({ bugReportsDeleted: 0 });
+
+    const broken = start({
+      now: () => {
+        throw new Error('clock broken');
+      },
+    });
+    await expect(broken.housekeeping.runOnce()).resolves.toEqual({
+      bugReportsDeleted: 0,
+      resetTokensDeleted: 0,
+      playerReportsDeleted: 0,
+    });
+    expect(await counterValue(broken.metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
+  });
+
+  it('a call while a pass is running returns that pass (no overlap)', async () => {
+    const { housekeeping, fakes } = start();
+    let release: (n: number) => void = () => {};
+    fakes.bugResult = () => new Promise<number>((resolve) => (release = resolve));
+    const first = housekeeping.runOnce();
+    const second = housekeeping.runOnce();
+    expect(second).toBe(first);
+    release(5);
+    await expect(first).resolves.toMatchObject({ bugReportsDeleted: 5 });
+    expect(fakes.bugCalls).toHaveLength(1);
+    // After it settled a new call starts a new pass.
+    fakes.bugResult = () => Promise.resolve(0);
+    await housekeeping.runOnce();
+    expect(fakes.bugCalls).toHaveLength(2);
+  });
+
+  it('works with the memory bug report repository (retention boundary)', async () => {
+    const reports = createMemoryBugReportRepository();
+    const cutoff = TEST_EPOCH_MS - 30 * DAY_MS;
+    const old = await reports.insert(reportInput(ACCOUNT), new Date(cutoff - 1));
+    const edge = await reports.insert(reportInput(ACCOUNT), new Date(cutoff));
+    const fresh = await reports.insert(reportInput(ACCOUNT), new Date(TEST_EPOCH_MS));
+    const { housekeeping } = start({ bugReports: reports, retentionDays: 30 });
+    await expect(housekeeping.runOnce()).resolves.toMatchObject({ bugReportsDeleted: 1 });
+    expect(reports.all().map((r) => r.id)).toEqual([edge.id, fresh.id]);
+    expect(reports.all().map((r) => r.id)).not.toContain(old.id);
+  });
+});
+
+describe('housekeeping schedule', () => {
+  it('first pass after the start delay, then every interval', async () => {
+    const { fakes } = start();
+    await vi.advanceTimersByTimeAsync(HOUSEKEEPING_FIRST_RUN_DELAY_MS - 1);
+    expect(fakes.bugCalls).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fakes.bugCalls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS - 1);
+    expect(fakes.bugCalls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fakes.bugCalls).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(3 * INTERVAL_MS);
+    expect(fakes.bugCalls).toHaveLength(5);
+  });
+
+  it('skips a tick while the previous pass still runs', async () => {
+    const { fakes, lines } = start();
+    let release: (n: number) => void = () => {};
+    fakes.bugResult = () => new Promise<number>((resolve) => (release = resolve));
+    await vi.advanceTimersByTimeAsync(HOUSEKEEPING_FIRST_RUN_DELAY_MS);
+    expect(fakes.bugCalls).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2 * INTERVAL_MS);
+    expect(fakes.bugCalls).toHaveLength(1);
+    expect(
+      lines.some((line) => line.msg === 'housekeeping pass still running, skipping this tick'),
+    ).toBe(true);
+    release(0);
+    fakes.bugResult = () => Promise.resolve(0);
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+    expect(fakes.bugCalls).toHaveLength(2);
+  });
+
+  it('stop() before the first pass prevents every pass and is idempotent', async () => {
+    const { housekeeping, fakes } = start();
+    housekeeping.stop();
+    housekeeping.stop();
+    await vi.advanceTimersByTimeAsync(HOUSEKEEPING_FIRST_RUN_DELAY_MS + 5 * INTERVAL_MS);
+    expect(fakes.bugCalls).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('stop() after passes clears the interval', async () => {
+    const { housekeeping, fakes } = start();
+    await vi.advanceTimersByTimeAsync(HOUSEKEEPING_FIRST_RUN_DELAY_MS + INTERVAL_MS);
+    expect(fakes.bugCalls).toHaveLength(2);
+    housekeeping.stop();
+    await vi.advanceTimersByTimeAsync(5 * INTERVAL_MS);
+    expect(fakes.bugCalls).toHaveLength(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('unrefs its timers (does not keep the process alive)', () => {
+    const metrics = createMetrics();
+    const unrefs: string[] = [];
+    const realSetTimeout = globalThis.setTimeout;
+    const timeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((
+      handler: () => void,
+      ms?: number,
+    ) => {
+      const timer = realSetTimeout(handler, ms);
+      const originalUnref = timer.unref.bind(timer);
+      timer.unref = () => {
+        unrefs.push(`timeout:${ms}`);
+        return originalUnref();
+      };
+      return timer;
+    }) as typeof setTimeout);
+    try {
+      const housekeeping = startHousekeeping({
+        bugReports: { deleteOlderThan: () => Promise.resolve(0) },
+        passwordResets: { deleteStale: () => Promise.resolve(0) },
+        retentionDays: 90,
+        playerReports: { deleteResolvedReportsBefore: () => Promise.resolve(0) },
+        playerReportRetentionDays: 180,
+        intervalMs: INTERVAL_MS,
+        now: () => TEST_EPOCH_MS,
+        logger: pino({ level: 'silent' }),
+        metrics,
+      });
+      expect(unrefs).toEqual([`timeout:${HOUSEKEEPING_FIRST_RUN_DELAY_MS}`]);
+      housekeeping.stop();
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+  });
+
+  it('refuses a non-positive interval or retention', () => {
+    expect(() => start({ intervalMs: 0 })).toThrow(RangeError);
+    expect(() => start({ retentionDays: 0 })).toThrow(RangeError);
+    expect(() => start({ playerReportRetentionDays: 0 })).toThrow(RangeError);
+  });
+});

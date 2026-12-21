@@ -1,5 +1,6 @@
 export {
   DEFAULT_MAIL_SINK_URL,
+  extractPasswordResetToken,
   extractVerificationToken,
   fetchMessages,
   waitForMessage,

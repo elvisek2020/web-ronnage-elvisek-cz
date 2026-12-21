@@ -148,6 +148,17 @@ packs:
       - file: Fantasy Props MegaKit[Standard].zip
         sha256: 8b6f7e806d222e585478f0e1bdc6b271bbc7bc6f84dd6af8ca703a7c64f0cb1e
     evidence: licenses/quaternius-fantasy-props.txt
+  quaternius_farm_animals:
+    title: LowPoly Animated Animals (Farm Animals)
+    author: Quaternius
+    url: https://quaternius.itch.io/lowpoly-animated-animals
+    license: CC0-1.0
+    license_quote: Creative Commons Zero v1.0 Universal
+    downloaded: 2026-12-21
+    archives:
+      - file: Farm Animals Animated  by Quaternius.zip
+        sha256: b4bc5f209368cafc21962934e7d676cf1cfb1f746a363086cd9f45c4385db70e
+    evidence: licenses/quaternius-animated-animals.txt
   quaternius_medieval_village:
     title: Medieval Village MegaKit
     author: Quaternius
@@ -427,22 +438,22 @@ files:
     pack: quaternius_outfits_fantasy
     sources:
       - Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Ranger.gltf
-    sha256: 19fb7ec3d7fc588f85d1a83c9e95129527498861124cf259828829fec8899818
-    bytes: 442740
+    sha256: 31de41ef8c0ccfc5d58e72ef37f524c7d62b15abcd1947e27d332eb30a880922
+    bytes: 487752
     max_bytes: 700000
     group: lobby
-    notes: hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP
+    notes: hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)
   asset.outfit_ranger_slender:
     file: game/characters/outfit_ranger_slender.glb
     kind: model
     pack: quaternius_outfits_fantasy
     sources:
       - Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Ranger.gltf
-    sha256: 16c33c73f25fe246290429ce244e5ad9d4f5213a0d8c3e2089ef8e4ab795b969
-    bytes: 400536
+    sha256: 086621266fea3c8a132f38135ba4f2e0e44f8d06035ff5efa6ca7a5e09631d85
+    bytes: 442668
     max_bytes: 700000
     group: lobby
-    notes: hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP
+    notes: hood removed (hair stays visible), bare arms as tintable skin, parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)
   asset.outfit_peasant_sturdy:
     file: game/characters/outfit_peasant_sturdy.glb
     kind: model
@@ -451,11 +462,11 @@ files:
       - Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Male_Peasant.gltf
       - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
       - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png
-    sha256: 5ce4040acb1205596e53b61481218bc998603c83cc8a63bc47b9eae9b8f3cc44
-    bytes: 173048
+    sha256: 2c3e797ab8af85ddd590e11b51f035e625eee6f382914773dd969f81f0c8884f
+    bytes: 192540
     max_bytes: 700000
     group: lobby
-    notes: forearms and hands from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP
+    notes: forearms and hands from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)
   asset.outfit_peasant_slender:
     file: game/characters/outfit_peasant_slender.glb
     kind: model
@@ -464,11 +475,11 @@ files:
       - Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Outfits/Female_Peasant.gltf
       - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
       - quaternius_base_characters:Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png
-    sha256: e5e92302c6a0c97baa5bacb74ba2289363901c0601f09a036ba29aafa12d4409
-    bytes: 219224
+    sha256: 05525bd067c8aa34ac391e63da853fe5f14b6c3556f6a6c9fff4293138c00365
+    bytes: 247380
     max_bytes: 700000
     group: lobby
-    notes: upper chest from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP
+    notes: upper chest from the base body (pack Universal Base Characters, CC0) added as tintable skin; parts joined per material, simplified, texture WebP, _TINT_MASK on cloth (M4.3.1)
   asset.anim_ual1:
     file: game/animations/ual1.glb
     kind: animations
@@ -648,17 +659,6 @@ files:
     max_bytes: 200000
     group: world
     notes: 512 px WebP
-  asset.tex_cobble:
-    file: game/terrain/cobble.webp
-    kind: texture
-    pack: voxelcorelab_watercolor_terrain
-    sources:
-      - VoxelCoreLab_Watercolor_Terrain_Textures_1024px/Stone_01.png
-    sha256: 74ff0fc8f185fde8f63e242e3b92f646ad92d7911c71e07e22aeb6b6cfa65d41
-    bytes: 11910
-    max_bytes: 200000
-    group: world
-    notes: 512 px WebP
   asset.tex_pebbles:
     file: game/terrain/pebbles.webp
     kind: texture
@@ -698,8 +698,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_1.gltf
-    sha256: 878e79f586909939f0b36644972400a2da623fa7e549994cbce95c6a5cd3f35f
-    bytes: 253548
+    sha256: 24e81380f4b728bcfffc14b53d445580aeca26433bb0e5184d763da95548ef40
+    bytes: 112864
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -709,8 +709,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_2.gltf
-    sha256: 77759d70a73323a74e0a0f29096c7421d752a130a1e35210427dbe38819194f5
-    bytes: 220884
+    sha256: 308789927fc3ed3ffffdb6f38fd3879830f8ac48de47f6cf0ef8ce973c7a89ee
+    bytes: 85868
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -720,8 +720,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_3.gltf
-    sha256: 8b57710f88376630bcb912e46049c325e88f7ab75be1c011c60e4a2e66e2dbc3
-    bytes: 154876
+    sha256: 48b9b9515bb6cfaff70110476b0c2051de13fe3be58a300c0ad6eb1a99e5b1d6
+    bytes: 101020
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -731,8 +731,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_1.gltf
-    sha256: 3d324bdd1701e65fb98668adefbe242eb0b3bd3859f546b8c7591f4e6977e00e
-    bytes: 143500
+    sha256: 9cb6de53362bcca1c1507f068adf8f93aeb5b86976d8afa2aaf5b344a1f6a10f
+    bytes: 43180
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -742,8 +742,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_2.gltf
-    sha256: 76880be92713c420b4be2cbf503a3e27023f1f7527748e9b0cf4bf93439d272c
-    bytes: 133736
+    sha256: ee83044f1700e2b64b6285dae21a6ffb2f8a90951fa42dbeeb4eb81453c27879
+    bytes: 45500
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -753,8 +753,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_3.gltf
-    sha256: a913f83c57ec79ea9dd2758c8cce0ac25d1f1faa86f1d2a5e7a88a5583f775d7
-    bytes: 180312
+    sha256: bb5ecb0847c729fb7372d1f4659879858abb3fb870a881f3e3cf7ddeb15fb84a
+    bytes: 37940
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -764,11 +764,11 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Bush_Common.gltf
-    sha256: 3950b0100a97ebd2733eeba05e3bc94ca7bd1a6e0426bf00d1ae4bd8f4cc7d51
-    bytes: 52376
+    sha256: 0289f291702120f115bd80288d7dcb401a50d8ad022e68a45c8f9b09a01e25eb
+    bytes: 52352
     max_bytes: 250000
     group: world
-    notes: simplified, leaf texture 256 px WebP, alpha-tested
+    notes: simplified, leaf texture 256 px WebP, alpha-tested; the red autumn leaf texture regraded to green (M4.3.1)
   asset.bush_2:
     file: game/nature/bush_2.glb
     kind: model
@@ -945,28 +945,6 @@ files:
     max_bytes: 200000
     group: world
     notes: textures 256 px WebP, origin at the base centre
-  asset.castle_wall:
-    file: game/town/castle_wall.glb
-    kind: model
-    pack: kenney_castle_kit
-    sources:
-      - Models/GLB format/wall.glb
-    sha256: f14aa4a7d27aa363b3dcabd4e234f3a2bbae7d07d378d531d6ac5d92641fa4a3
-    bytes: 13540
-    max_bytes: 60000
-    group: world
-    notes: recoloured to the town palette by the client tint; colour map lossless WebP
-  asset.castle_gate:
-    file: game/town/castle_gate.glb
-    kind: model
-    pack: kenney_castle_kit
-    sources:
-      - Models/GLB format/wall-narrow-gate.glb
-    sha256: 49fca015f5b8dab8ca8916ed766ef4daf2022bc41daa660ce6dbbd91262d1141
-    bytes: 13616
-    max_bytes: 80000
-    group: world
-    notes: recoloured to the town palette by the client tint; colour map lossless WebP
   asset.ruin_tower:
     file: game/structures/ruin_tower.glb
     kind: model
@@ -1242,3 +1220,293 @@ files:
     bytes: 4405
     max_bytes: 10000
     group: lazy
+  asset.tex_paving:
+    file: game/terrain/paving.webp
+    kind: texture
+    pack: quaternius_medieval_village
+    sources:
+      - Medieval Village MegaKit[Standard]/Textures/T_UnevenBrick_BaseColor.png
+    sha256: 4f35ae8a945745e1805879aca75a20d1e17c409309de31958f886ab03fad2347
+    bytes: 35602
+    max_bytes: 220000
+    group: world
+    notes: town square flagstones, 1024 px tileable WebP (wrap-around resize, own colours)
+  asset.tex_stone_wall:
+    file: game/town/stone_wall.webp
+    kind: texture
+    pack: quaternius_medieval_village
+    sources:
+      - Medieval Village MegaKit[Standard]/Textures/T_Brick_BaseColor.png
+    sha256: 99060f71e9a0f37b67d5ec9ee7ecee297d7abf921e2eef7e0eb72b584ad0fbf7
+    bytes: 18280
+    max_bytes: 200000
+    group: world
+    notes: 'town wall masonry, 512 px tileable WebP, desaturated towards a warm grey (mean #b9b3a6)'
+  asset.town_well:
+    file: game/town/well.glb
+    kind: model
+    pack: quaternius_medieval_village
+    sources:
+      - Medieval Village MegaKit[Standard]/glTF/Prop_Brick1.gltf
+      - Medieval Village MegaKit[Standard]/glTF/Prop_Brick2.gltf
+      - Medieval Village MegaKit[Standard]/glTF/Prop_Brick3.gltf
+      - Medieval Village MegaKit[Standard]/glTF/Prop_Brick4.gltf
+      - Medieval Village MegaKit[Standard]/glTF/Roof_Log.gltf
+      - Medieval Village MegaKit[Standard]/glTF/Roof_Wooden_2x1.gltf
+    sha256: 7b57574c35f00dee48c9b5347f0086af84f1e0a228bc9b41411be2cedaa4d017
+    bytes: 82540
+    max_bytes: 150000
+    group: world
+    notes: 'assembled from village pieces: four brick courses, two log posts with a crossbar, wooden gable roof; textures cropped into one atlas, origin at the base centre'
+  asset.gate_portcullis:
+    file: game/town/portcullis.glb
+    kind: model
+    pack: kenney_castle_kit
+    sources:
+      - Models/GLB format/metal-gate.glb
+    sha256: c074cdd9f24b1f2ae329d2bdd21ab057182b359e4721edfddcb419ae9e771964
+    bytes: 7700
+    max_bytes: 60000
+    group: world
+    notes: turned to face +Z (width along X), scaled to 1 m width, origin at the bottom centre; palette texture dropped, dark iron colour
+  asset.bucket:
+    file: game/town/bucket.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Bucket_Wooden_1.gltf
+    sha256: c93e3d75ebd9c88b27e8278b246a675df5a5fd3421eab24aa22a2e267da75df9
+    bytes: 16548
+    max_bytes: 80000
+    group: detail
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.banner:
+    file: game/town/banner.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Banner_1.gltf
+    sha256: db6de42d4819aefb66b64e3a6b8acbbd3344675ee1828e2d3026a7db0924a94a
+    bytes: 5216
+    max_bytes: 120000
+    group: detail
+    notes: pole and cloth, trim textures baked into vertex colours, cloth recoloured to the town blue, origin at the pole top (it hangs from a wall)
+  asset.lantern_wall:
+    file: game/town/lantern_wall.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Lantern_Wall.gltf
+    sha256: 1ea3b0fe3180144fcca03c4fbdbdb523a7a0f21afaf4b00b6b3548a688e8e463
+    bytes: 41216
+    max_bytes: 80000
+    group: detail
+    notes: wall bracket with lantern, metal trim baked into vertex colours, simplified, 0.7 m high, origin at the wall side (z min) bottom centre
+  asset.barrel_apples:
+    file: game/town/barrel_apples.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Barrel_Apples.gltf
+    sha256: 0694732eed72b11fdd1fa24cfba4f0c1db76ab3b19a43a1baf4a3ac71c912736
+    bytes: 51988
+    max_bytes: 120000
+    group: detail
+    notes: trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre
+  asset.crate_produce:
+    file: game/town/crate_produce.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/FarmCrate_Apple.gltf
+    sha256: d60f27b4c98bc4bf2ca34cac3f9b052b956abf911135c67a637ee735da013c65
+    bytes: 49540
+    max_bytes: 120000
+    group: detail
+    notes: trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre
+  asset.cover_grass_short:
+    file: game/nature/cover_grass_short.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Grass_Common_Short.gltf
+    sha256: f570b91e9094d04a097acbd661104ab6fa7ea122af629ea9881e6dd6423ef356
+    bytes: 2576
+    max_bytes: 60000
+    group: detail
+    notes: 'ground cover: palette texture baked into vertex colours, ≤ 64 triangles, 0.35 m'
+  asset.cover_grass_wispy:
+    file: game/nature/cover_grass_wispy.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Grass_Wispy_Short.gltf
+    sha256: 95685197b4c562dd1d18be566747ea8dc93e08b29e284eb02737594bcd6c97bf
+    bytes: 2132
+    max_bytes: 60000
+    group: detail
+    notes: 'ground cover: palette texture baked into vertex colours, ≤ 64 triangles, 0.3 m'
+  asset.cover_flowers_a:
+    file: game/nature/cover_flowers_a.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Flower_3_Group.gltf
+    sha256: 282a89ea646cbb5d5187d354f66c70dd8e65635ced76acd31071a4a18bdc67f3
+    bytes: 14052
+    max_bytes: 60000
+    group: detail
+    notes: 'ground cover: leaf and flower textures cropped into one atlas (one material), alpha-tested, ≤ 96 triangles'
+  asset.cover_flowers_b:
+    file: game/nature/cover_flowers_b.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Flower_4_Group.gltf
+    sha256: fe3530c70acf125ee7b5b086acad86d72fa3a4399cfe3b1048d1003f48486cb2
+    bytes: 11460
+    max_bytes: 60000
+    group: detail
+    notes: 'ground cover: leaf and flower textures cropped into one atlas (one material), alpha-tested, ≤ 96 triangles'
+  asset.cover_clover:
+    file: game/nature/cover_clover.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Plant_7.gltf
+    sha256: 42ca7a6f0d38a87cc3f7a019411e1e4150bd593160a1d2eba5456e8787712b6f
+    bytes: 6688
+    max_bytes: 60000
+    group: detail
+    notes: 'ground cover: low clover-leaved rosette (Plant_7 reads better than the stalky Clover_1 at this size), its violet leaves regraded to clover green, used part of the leaf atlas only, alpha-tested'
+  asset.cover_fern:
+    file: game/nature/cover_fern.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Fern_1.gltf
+    sha256: fb7cdbf4791b3b9c79abf5ad1a29dd0dc18bc1a3791b644877605fb6be3eea68
+    bytes: 14344
+    max_bytes: 60000
+    group: detail
+    notes: 'ground cover: used part of the leaf atlas only, alpha-tested, ≤ 64 triangles'
+  asset.cover_mushroom:
+    file: game/nature/cover_mushroom.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Mushroom_Common.gltf
+    sha256: d6c6b381a55299859260dff761eae7af9466451351b3903d66ac4cefbae0f9ad
+    bytes: 3536
+    max_bytes: 60000
+    group: detail
+    notes: 'ground cover: texture baked into vertex colours, three closed mushrooms ≤ 120 triangles (rare: 0.015 per m²), 0.22 m'
+  asset.cover_pebbles:
+    file: game/nature/cover_pebbles.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Pebble_Round_1.gltf
+    sha256: 3ecadd397c87a715298f3040ecd590573078245b66691ac803a23e4d2394e5fd
+    bytes: 2088
+    max_bytes: 60000
+    group: detail
+    notes: 'ground cover: texture baked into vertex colours, ≤ 64 triangles, 0.35 m long'
+  asset.tree_oak_1_far:
+    file: game/nature/tree_oak_1_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/CommonTree_1.gltf
+    sha256: f972184d9816782fc4840c777ab11e04ddbf97a187e896598ff3070a68b76db0
+    bytes: 8972
+    max_bytes: 50000
+    group: detail
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+  asset.tree_oak_2_far:
+    file: game/nature/tree_oak_2_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/CommonTree_2.gltf
+    sha256: 2dd0e6b4670adb4590c995e3a862d853aac16e63b0db7c92ad961c8016d964d1
+    bytes: 8976
+    max_bytes: 50000
+    group: detail
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+  asset.tree_oak_3_far:
+    file: game/nature/tree_oak_3_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/CommonTree_3.gltf
+    sha256: 6997e45cec475ed053c8e8ea3588684b273d4232895a78a33126da1695035d73
+    bytes: 8968
+    max_bytes: 50000
+    group: detail
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+  asset.tree_pine_1_far:
+    file: game/nature/tree_pine_1_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Pine_1.gltf
+    sha256: 98fde665d6cc27b62f8e30267328991bcbc1f2b95cfdfde90c78bea89a6ee917
+    bytes: 4104
+    max_bytes: 50000
+    group: detail
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+  asset.tree_pine_2_far:
+    file: game/nature/tree_pine_2_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Pine_2.gltf
+    sha256: 34fe91c4aeee7f438975f39c12672f5f451fc98e40fe174ff245c0fe3b13cd27
+    bytes: 4100
+    max_bytes: 50000
+    group: detail
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+  asset.tree_pine_3_far:
+    file: game/nature/tree_pine_3_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Pine_3.gltf
+    sha256: c06ac91786eaf1f1e3199d5c030390a5d720886678ca6f7aa84b7284e82baebc
+    bytes: 4104
+    max_bytes: 50000
+    group: detail
+    notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
+  asset.creature_boar:
+    file: game/creatures/boar.glb
+    kind: model
+    pack: quaternius_farm_animals
+    sources:
+      - FBX/Pig.fbx
+    sha256: 89e22c439af4da8146e091e2ad1d1a3158d4276a049de2ea55968b7bddcd1d39
+    bytes: 105328
+    max_bytes: 400000
+    group: lazy
+    clips:
+      - Attack
+      - Death
+      - Idle
+      - Walk
+    notes: farm pig converted from FBX, recoloured neutral brown for the mob tint, tusks and back spines added (weighted to head and back bones), Jump renamed Attack, Walk and Death synthesised from keyframes, vertex colours
+  asset.creature_beetle:
+    file: game/creatures/beetle.glb
+    kind: model
+    pack: quaternius_easy_enemies
+    sources:
+      - Easy Animated Enemy Pack - Jan 2019/FBX/Spider.fbx
+    sha256: f8308ca6a43ef8697e1d7d98430b297d781075896e6e6cf3f543e03f8092cec8
+    bytes: 269632
+    max_bytes: 400000
+    group: lazy
+    clips:
+      - Beetle_Attack
+      - Beetle_Death
+      - Beetle_Idle
+      - Beetle_Walk
+    notes: spider rig with the middle-back legs removed (skin weights) and a ridged shell over thorax and abdomen added, clips renamed Beetle_*, neutral colours for the mob tint, vertex colours

@@ -1,0 +1,355 @@
+import { Object3D, PerspectiveCamera, Vector3 } from 'three';
+import { describe, expect, it } from 'vitest';
+import { LABEL_GAP_PX, LABEL_PRIORITY } from './label-layout';
+import { AGGRO_MARKER_PX } from './mobs';
+import {
+  MEASURE_INTERVAL_MS,
+  NameplateDeclutter,
+  type BubbleRef,
+  type NameplateRef,
+  type OwnedNameplateRef,
+} from './nameplate-declutter';
+
+const WIDTH = 800;
+const HEIGHT = 600;
+const DT = 1 / 60;
+
+interface FakeElement {
+  offsetWidth: number;
+  offsetHeight: number;
+  isConnected: boolean;
+  style: { translate: string };
+}
+
+/** Just what the declutter touches on an element (layout size, DOM presence, inline style). */
+function fakeElement(width = 80, height = 30, isConnected = true): HTMLElement {
+  const element: FakeElement = {
+    offsetWidth: width,
+    offsetHeight: height,
+    isConnected,
+    style: { translate: '' },
+  };
+  return element as never;
+}
+
+function fake(element: HTMLElement): FakeElement {
+  return element;
+}
+
+function anchor(x: number, y: number, z: number): Object3D {
+  const object = new Object3D();
+  object.position.set(x, y, z);
+  object.updateMatrixWorld();
+  return object;
+}
+
+function camera(): PerspectiveCamera {
+  const cam = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.5, 300);
+  cam.position.set(0, 12, 12);
+  cam.lookAt(0, 0, 0);
+  cam.updateMatrixWorld();
+  return cam;
+}
+
+function plate(id: number, x: number, element = fakeElement()): NameplateRef {
+  return { id, object: anchor(x, 2, 0), element };
+}
+
+function run(
+  declutter: NameplateDeclutter,
+  plates: NameplateRef[],
+  frames: number,
+  priorityOf: (id: number) => number = (id) => (id === 1 ? LABEL_PRIORITY.self : 0),
+  bubbleOf: (id: number) => BubbleRef | null = () => null,
+): void {
+  const cam = camera();
+  for (let i = 0; i < frames; i++) {
+    declutter.update(cam, WIDTH, HEIGHT, DT, i * 16, plates, priorityOf, bubbleOf);
+  }
+}
+
+describe('NameplateDeclutter', () => {
+  it('lifts a nameplate standing in melee range of the own one, which stays put', () => {
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const mob = plate(2, 0.4);
+    run(declutter, [self, mob], 60);
+    expect(self.element.style.translate).toBe('');
+    expect(declutter.shiftOf(1)).toBe(0);
+    // At least the box height (30 px) plus the gap.
+    expect(declutter.shiftOf(2)).toBeGreaterThanOrEqual(30);
+    expect(mob.element.style.translate).toBe(`0 ${-Math.round(declutter.shiftOf(2) * 10) / 10}px`);
+  });
+
+  it('leaves nameplates far apart untouched', () => {
+    const declutter = new NameplateDeclutter();
+    const a = plate(1, -6);
+    const b = plate(2, 6);
+    run(declutter, [a, b], 10);
+    expect(a.element.style.translate).toBe('');
+    expect(b.element.style.translate).toBe('');
+  });
+
+  it('moves the speech bubble together with its owner', () => {
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const other = plate(2, 0.4);
+    const bubble: BubbleRef = { object: anchor(0.4, 2.3, 0), element: fakeElement(160, 60) };
+    run(declutter, [self, other], 60, undefined, (id) => (id === 2 ? bubble : null));
+    expect(bubble.element.style.translate).not.toBe('');
+    expect(bubble.element.style.translate).toBe(other.element.style.translate);
+  });
+
+  it('a bubble lifts the nameplate it would cover', () => {
+    // The own player speaks; a mob stands next to it farther from the camera (higher on screen,
+    // clear of the nameplate itself but under the bubble).
+    const self = plate(1, 0);
+    const mob: NameplateRef = { id: 2, object: anchor(0.5, 2, -1.6), element: fakeElement() };
+    const bubble: BubbleRef = { object: anchor(0, 2.3, 0), element: fakeElement(200, 70) };
+    const quiet = new NameplateDeclutter();
+    run(quiet, [self, mob], 60);
+    expect(quiet.shiftOf(2)).toBe(0);
+    const talking = new NameplateDeclutter();
+    run(talking, [self, mob], 60, undefined, (id) => (id === 1 ? bubble : null));
+    expect(talking.shiftOf(1)).toBe(0);
+    expect(talking.shiftOf(2)).toBeGreaterThan(0);
+  });
+
+  it('resets labels that left the layout and skips hidden ones', () => {
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const mob = plate(2, 0.4);
+    run(declutter, [self, mob], 30);
+    expect(mob.element.style.translate).not.toBe('');
+    mob.object.visible = false;
+    run(declutter, [self, mob], 1);
+    expect(mob.element.style.translate).toBe('');
+    expect(declutter.tracked).toBe(1);
+    mob.object.visible = true;
+    run(declutter, [self, mob], 30);
+    expect(mob.element.style.translate).not.toBe('');
+    run(declutter, [self], 1);
+    expect(mob.element.style.translate).toBe('');
+    declutter.reset();
+    expect(declutter.tracked).toBe(0);
+  });
+
+  it('waits for a size before laying a label out', () => {
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const hidden = plate(2, 0.4, fakeElement(0, 0));
+    run(declutter, [self, hidden], 5);
+    expect(declutter.tracked).toBe(1);
+    expect(hidden.element.style.translate).toBe('');
+  });
+
+  it('keeps two mobs stacked over the own nameplate in order while they jitter (F1)', () => {
+    // Two chasers at the same depth next to the player; their depth wobbles by ±2 cm (about
+    // ±0.7 px on screen) every frame, as re-planned paths do.
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const a: NameplateRef = { id: 2, object: anchor(-0.25, 2, -0.1), element: fakeElement() };
+    const b: NameplateRef = { id: 3, object: anchor(0.25, 2, -0.1), element: fakeElement() };
+    const cam = camera();
+    let seed = 11;
+    const noise = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return (seed / 0x7fffffff - 0.5) * 0.04;
+    };
+    let upper: number | null = null;
+    let swaps = 0;
+    for (let i = 0; i < 600; i++) {
+      for (const ref of [a, b]) {
+        ref.object.position.z = -0.1 + noise();
+        ref.object.updateMatrixWorld();
+      }
+      declutter.update(
+        cam,
+        WIDTH,
+        HEIGHT,
+        DT,
+        i * 16,
+        [self, a, b],
+        (id) => (id === 1 ? LABEL_PRIORITY.self : LABEL_PRIORITY.other),
+        () => null,
+      );
+      expect(declutter.targetOf(2)).toBeGreaterThan(0);
+      expect(declutter.targetOf(3)).toBeGreaterThan(0);
+      const top = declutter.targetOf(2) > declutter.targetOf(3) ? 2 : 3;
+      if (upper !== null && top !== upper) swaps++;
+      upper = top;
+    }
+    expect(swaps).toBe(0);
+  });
+
+  it('does not push a label above the top edge of the layer (F2)', () => {
+    // Two labels about 40 px below the top of the view (the camera looks down from 12 m).
+    const cam = camera();
+    const far = (id: number, x: number, z: number): NameplateRef => ({
+      id,
+      object: anchor(x, 2, z),
+      element: fakeElement(),
+    });
+    const low = far(2, 0, -9);
+    const high = far(3, 0.2, -9.1);
+    const naturalTop = (ref: NameplateRef) => {
+      const p = new Vector3().setFromMatrixPosition(ref.object.matrixWorld).project(cam);
+      return (-p.y * 0.5 + 0.5) * HEIGHT - 30;
+    };
+    // Sanity: without the clamp `high` would climb beyond y = 0.
+    expect(naturalTop(high)).toBeGreaterThan(0);
+    expect(naturalTop(high)).toBeLessThan(30 + LABEL_GAP_PX);
+    const declutter = new NameplateDeclutter();
+    run(declutter, [low, high], 60, () => LABEL_PRIORITY.other);
+    expect(declutter.targetOf(2)).toBe(0);
+    expect(declutter.targetOf(3)).toBeGreaterThan(0);
+    expect(declutter.targetOf(3)).toBeCloseTo(naturalTop(high), 6);
+  });
+
+  it('a new bubble follows its owner from its first frame and holds the neighbours (F3)', () => {
+    // Player 2 stands next to the own player (lifted above it) and talks; mob 3 farther back
+    // sits under the bubble and is lifted above it.
+    const self = plate(1, 0);
+    const talker = plate(2, 0.4);
+    const mob: NameplateRef = { id: 3, object: anchor(0.5, 2, -1.6), element: fakeElement() };
+    const first: BubbleRef = { object: anchor(0.4, 2.3, 0), element: fakeElement(200, 70) };
+    const declutter = new NameplateDeclutter();
+    const cam = camera();
+    let bubble = first;
+    let frame = 0;
+    const step = () =>
+      declutter.update(
+        cam,
+        WIDTH,
+        HEIGHT,
+        DT,
+        frame++ * 16,
+        [self, talker, mob],
+        (id) => (id === 1 ? LABEL_PRIORITY.self : LABEL_PRIORITY.other),
+        (id) => (id === 2 ? bubble : null),
+      );
+    for (let i = 0; i < 60; i++) step();
+    const mobTarget = declutter.targetOf(3);
+    const talkerTarget = declutter.targetOf(2);
+    expect(talkerTarget).toBeGreaterThan(0);
+    expect(mobTarget).toBeGreaterThan(talkerTarget);
+
+    // A new line replaces the bubble: the new element is not in the DOM yet (no size).
+    const next: BubbleRef = { object: anchor(0.4, 2.3, 0), element: fakeElement(0, 0, false) };
+    bubble = next;
+    step();
+    expect(next.element.style.translate).not.toBe('');
+    expect(next.element.style.translate).toBe(talker.element.style.translate);
+    expect(first.element.style.translate).toBe('');
+    expect(declutter.targetOf(3)).toBe(mobTarget);
+    expect(declutter.targetOf(2)).toBe(talkerTarget);
+
+    // The CSS2D render appended it: from now on it is measured and part of the owner's box.
+    Object.assign(fake(next.element), { offsetWidth: 200, offsetHeight: 70, isConnected: true });
+    step();
+    expect(declutter.targetOf(3)).toBe(mobTarget);
+    expect(next.element.style.translate).toBe(talker.element.style.translate);
+  });
+
+  it('holds the targets for at most one frame while a bubble has no size (F3)', () => {
+    const self = plate(1, 0);
+    const talker = plate(2, 0.4);
+    const mob: NameplateRef = { id: 3, object: anchor(0.5, 2, -1.6), element: fakeElement() };
+    const sized: BubbleRef = { object: anchor(0.4, 2.3, 0), element: fakeElement(200, 70) };
+    const detached: BubbleRef = {
+      object: anchor(0.4, 2.3, 0),
+      element: fakeElement(0, 0, false),
+    };
+    let bubble: BubbleRef = sized;
+    const declutter = new NameplateDeclutter();
+    const bubbleOf = (id: number) => (id === 2 ? bubble : null);
+    run(declutter, [self, talker, mob], 60, undefined, bubbleOf);
+    const lifted = declutter.targetOf(3);
+    bubble = detached;
+    run(declutter, [self, talker, mob], 1, undefined, bubbleOf);
+    expect(declutter.targetOf(3)).toBe(lifted);
+    // Still not in the DOM a frame later: lay out without it instead of freezing.
+    run(declutter, [self, talker, mob], 1, undefined, bubbleOf);
+    expect(declutter.targetOf(3)).toBeLessThan(lifted);
+  });
+
+  it('measures a nameplate again as soon as its size key changes (F4)', () => {
+    // The mob is selected: its HP bar appears (+6 px) and it becomes the target.
+    const self = plate(1, 0);
+    const selfAbove: OwnedNameplateRef = {
+      id: 2,
+      object: anchor(0.4, 2, 0),
+      element: fakeElement(),
+      extraLeftPx: 0,
+      sizeKey: 0,
+    };
+    const neighbour = plate(3, 0.2);
+    const cam = camera();
+    const declutter = new NameplateDeclutter();
+    const priority = (id: number) =>
+      id === 1 ? LABEL_PRIORITY.self : id === 2 ? LABEL_PRIORITY.target : LABEL_PRIORITY.other;
+    const at = (nowMs: number) =>
+      declutter.update(
+        cam,
+        WIDTH,
+        HEIGHT,
+        DT,
+        nowMs,
+        [self, selfAbove, neighbour],
+        priority,
+        () => null,
+      );
+    at(0);
+    const before = declutter.targetOf(3);
+    fake(selfAbove.element).offsetHeight = 36;
+    // Without a key change the cached size stays until the interval elapses.
+    at(16);
+    expect(declutter.targetOf(3)).toBe(before);
+    selfAbove.sizeKey++;
+    at(32);
+    expect(32).toBeLessThan(MEASURE_INTERVAL_MS);
+    expect(declutter.targetOf(3)).toBeCloseTo(before + 6, 6);
+  });
+
+  it('widens a mob box by the whole rotated aggression marker (F6)', () => {
+    // `.nameplate__aggro`: 12 px square at left -16 px rotated by 45° (controls.css).
+    const side = 12;
+    const reach = 16 - side / 2 + (side * Math.SQRT2) / 2;
+    expect(AGGRO_MARKER_PX).toBeGreaterThanOrEqual(reach);
+    expect(AGGRO_MARKER_PX).toBeLessThan(reach + 2);
+  });
+
+  it('keeps no references to the nameplates between frames', () => {
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const mob = plate(2, 0.4);
+    run(declutter, [self, mob], 3);
+    const pooled = (declutter as unknown as { entries: { ref: unknown; bubble: unknown }[] })
+      .entries;
+    expect(pooled.length).toBe(2);
+    for (const entry of pooled) {
+      expect(entry.ref).toBeNull();
+      expect(entry.bubble).toBeNull();
+    }
+    // The pool is reused, not grown, frame after frame.
+    run(declutter, [self, mob], 3);
+    expect(pooled.length).toBe(2);
+  });
+
+  it('does nothing without a layer size', () => {
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const mob = plate(2, 0.4);
+    declutter.update(
+      camera(),
+      0,
+      0,
+      DT,
+      0,
+      [self, mob],
+      () => 0,
+      () => null,
+    );
+    expect(declutter.tracked).toBe(0);
+  });
+});

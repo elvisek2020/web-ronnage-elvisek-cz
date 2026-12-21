@@ -1,7 +1,8 @@
 /**
  * M4.3 checks of the licence manifest (content/assets.yaml) and the render mapping
  * (content/visuals/*.yaml) – structure and references only, no I/O on shipped files (that is
- * `pnpm assets:check`). docs/milestones/M4.3.md §4.3, §5.3. Owner: W1.
+ * `pnpm assets:check`). docs/milestones/M4.3.md §4.3, §5.3; M4.3.1 additions (planned entries,
+ * `detail` group, environment, far variants, animation overrides): docs/milestones/M4.3.1.md §3.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -74,7 +75,9 @@ export async function checkAssetManifest(input: AssetCheckInput): Promise<Conten
   let total = 0;
   let firstEntry = 0;
   for (const [id, file] of Object.entries(manifest.files)) {
-    if (!(file.pack in manifest.packs)) {
+    // A planned entry (M4.3.1 designer placeholder) may name a pack that ships only once the
+    // pipeline has built the file (the build adds the pack and its evidence then).
+    if (file.planned !== true && !(file.pack in manifest.packs)) {
       issues.push(issueAt(source, ['files', id, 'pack'], `unknown pack ${file.pack}`));
     }
     const previous = paths.get(file.file);
@@ -129,8 +132,15 @@ export async function checkAssetManifest(input: AssetCheckInput): Promise<Conten
 export interface VisualsCheckInput {
   readonly characters: Loaded<Visuals['characters']>;
   readonly world: Loaded<Visuals['world']>;
+  /** M4.3.1 content/visuals/environment.yaml (optional file). */
+  readonly environment?: Loaded<NonNullable<Visuals['environment']>>;
   /** Undefined when assets.yaml failed to load (skip refs). */
   readonly assets: AssetManifest | undefined;
+  /**
+   * Schema-valid content classes by id (`animation_overrides` keys must exist); undefined = skip
+   * the class check (unit tests of the other rules).
+   */
+  readonly classes?: ReadonlyMap<string, unknown>;
 }
 
 /** Creature clips every GLB creature must map. */
@@ -141,7 +151,8 @@ const REQUIRED_CREATURE_CLIPS = ['idle', 'walk', 'attack', 'death'] as const;
  * creatures/gear/variants/decor → `model`, terrain/water/textures → `texture`); every clip name is
  * listed in the asset's `clips`; every `MOB_MODELS` id has a creature entry, creatures with an
  * asset have `height_m`, `radius_m` and the clips idle/walk/attack/death; every `GROUND_TYPES` id
- * has a terrain layer; `wall` needs `segment_length_m`.
+ * has a terrain layer; `wall` needs `segment_length_m`. M4.3.1: `animation_overrides` like
+ * `animations` and keyed by existing classes; `far_variants` are models, one per variant; ground cover assets are models.
  */
 export function checkVisuals(input: VisualsCheckInput): ContentIssue[] {
   const issues: ContentIssue[] = [];
@@ -258,6 +269,54 @@ export function checkVisuals(input: VisualsCheckInput): ContentIssue[] {
     }
     if (model === 'wall' && prop.variants !== undefined && prop.segment_length_m === undefined) {
       issues.push(issueAt(world.source, ['props', model], 'wall needs segment_length_m'));
+    }
+    if (prop.far_variants !== undefined) {
+      prop.far_variants.forEach((assetId, index) => {
+        ref(world, ['props', model, 'far_variants', index], assetId, 'model');
+      });
+      if (prop.variants === undefined || prop.variants.length !== prop.far_variants.length) {
+        issues.push(
+          issueAt(
+            world.source,
+            ['props', model, 'far_variants'],
+            'far_variants needs one entry per variant',
+          ),
+        );
+      }
+    }
+  }
+
+  // M4.3.1 class clip overrides (a misspelled class id would be ignored by the client silently).
+  for (const [classId, overrides] of Object.entries(ch.animation_overrides ?? {})) {
+    if (input.classes && !input.classes.has(classId)) {
+      issues.push(
+        issueAt(characters.source, ['animation_overrides', classId], `unknown class "${classId}"`),
+      );
+    }
+    for (const [logical, entry] of Object.entries(overrides)) {
+      if (!entry) continue;
+      const path = ['animation_overrides', classId, logical];
+      const clips = ref(characters, [...path, 'asset'], entry.asset, 'animations');
+      clip(characters, [...path, 'clip'], entry.asset, clips, entry.clip);
+    }
+  }
+
+  // M4.3.1 environment.
+  const environment = input.environment;
+  if (environment) {
+    for (const [ground, layers] of Object.entries(environment.value.ground_cover.layers)) {
+      layers?.forEach((layer, index) => {
+        ref(environment, ['ground_cover', 'layers', ground, index, 'asset'], layer.asset, 'model');
+        if (layer.scale[0] > layer.scale[1]) {
+          issues.push(
+            issueAt(
+              environment.source,
+              ['ground_cover', 'layers', ground, index, 'scale'],
+              'scale must be [min, max]',
+            ),
+          );
+        }
+      });
     }
   }
   return issues;

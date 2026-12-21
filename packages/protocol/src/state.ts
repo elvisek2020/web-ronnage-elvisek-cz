@@ -77,6 +77,17 @@ export interface MobStateView {
   readonly hpPct: number;
   /** Dead: the corpse stays for `balance.spawn.corpse_s`, then the entry is removed. */
   readonly dead: boolean;
+  /**
+   * M4.5 (protocol v6): the mob attacks players on sight (content `ai.type === 'aggressive'`).
+   * Static. Nameplates show an aggression marker (shape + colour).
+   */
+  readonly aggressive: boolean;
+  /**
+   * M4.5 (protocol v6): entity id the mob is auto-attacking (or approaching to attack), 0 = none
+   * (entity ids start at 1). Target-of-target in the client's target frame; the entity may be
+   * outside this client's AOI (then the client shows no name).
+   */
+  readonly targetId: number;
 }
 
 /** Minimal map interface shared by Colyseus `MapSchema` and `Map`. */

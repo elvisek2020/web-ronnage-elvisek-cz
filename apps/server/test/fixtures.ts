@@ -15,6 +15,7 @@ import type { GameServerDeps } from '../src/app';
 import { createEmailVerificationGate } from '../src/auth/email-verification';
 import { CharacterSaveBarrier } from '../src/characters/save-barrier';
 import { createMetrics } from '../src/metrics';
+import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
 
 /** Balance used by server tests (M2: `movement` and `aoi` are read by the sim modules). */
 export const TEST_BALANCE: ContentBundle['balance'] = {
@@ -34,6 +35,11 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     search_budget_per_tick: 120000,
     search_nodes_when_busy: 2000,
     max_waypoints: 48,
+    // M4.5 (ADR 0016): running, same numbers as content/balance.yaml at design time.
+    run_factor: 1.4,
+    run_combat_lockout_s: 4,
+    // M4.6 (ADR 0022): keyboard steering timeout, as in content/balance.yaml.
+    steer_timeout_s: 0.6,
   },
   aoi: { cell_size_m: 32, radius_cells: 1, hysteresis_m: 2 },
   // M3 (combat, vitals, spawn, ai); same numbers as content/balance.yaml at design time.
@@ -84,6 +90,8 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     crit_per_dex: 0.004,
     crit_max: 0.35,
   },
+  // M4.5: difficulty colour bands (client presentation; the server only validates them).
+  ui: { con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 } },
 };
 
 /**
@@ -196,6 +204,36 @@ export const TEST_VISUALS: ContentBundle['visuals'] = {
 };
 
 /**
+ * M4.7: chat and moderation rules for server tests (same numbers as content/moderation.yaml at
+ * design time, tiny word lists: `zlobr*` blocked, `bubak*` profanity, `bubakov` allowed).
+ */
+export const TEST_MODERATION: NonNullable<ContentBundle['moderation']> = {
+  chat: {
+    say_radius_m: 30,
+    rate: { per_s: 1, burst: 3 },
+    zone_rate: { per_s: 0.2, burst: 2 },
+    new_character: {
+      age_minutes: 30,
+      rate: { per_s: 0.25, burst: 2 },
+      zone_rate: { per_s: 0.05, burst: 1 },
+    },
+    repeat: { window_s: 30, max_same: 2 },
+    max_repeated_chars: 5,
+    ring_buffer_lines: 500,
+  },
+  reports: { context_lines: 20, context_max_age_s: 900, max_per_hour: 5 },
+  blocks: { max_per_account: 100 },
+  gm: { context_mute_minutes: 15 },
+  filter: {
+    leet: { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', $: 's' },
+    blocked: ['zlobr*'],
+    profanity: ['bubak*'],
+    allow: ['bubakov'],
+    links: { block: true, tlds: ['cz', 'com', 'net', 'org'] },
+  },
+};
+
+/**
  * Empty content so server tests do not depend on the real content set (or on content:build
  * having run).
  */
@@ -214,6 +252,20 @@ export function emptyContent(): ContentBundle {
     appearance: TEST_APPEARANCE,
     assets: TEST_ASSETS,
     visuals: TEST_VISUALS,
+    // M4.6: the first-steps guide (client only; schema-valid minimum).
+    tutorial: {
+      version: 1,
+      auto_start_max_level: 3,
+      steps: [
+        {
+          id: 'move',
+          title_key: 'ui.tutorial.step.move.title',
+          text_key: 'ui.tutorial.step.move.text',
+          trigger: { type: 'move', distance_m: 8 },
+        },
+      ],
+    },
+    moderation: TEST_MODERATION,
     i18n: { cs: {} },
   };
 }
@@ -226,6 +278,7 @@ export const TEST_ZONE: ContentBundle['zones'][string] = {
   spawn_point: { x: 50, z: 50 },
   spawns: [],
   npcs: [],
+  areas: [],
 };
 
 /** Class used by room tests (presence only checks that the class exists). */
@@ -325,6 +378,7 @@ export const WALLED_ZONE: ContentBundle['zones'][string] = {
   map: WALLED_MAP.id,
   spawns: [],
   npcs: [],
+  areas: [],
 };
 
 /** Large open test zone without a map (all walkable) for AOI tests: 300 x 300 m = 10 x 10 cells of 32 m. */
@@ -335,6 +389,7 @@ export const OPEN_ZONE: ContentBundle['zones'][string] = {
   spawn_point: { x: 150, z: 150 },
   spawns: [],
   npcs: [],
+  areas: [],
 };
 
 /** Content with one zone (and its map, if any) plus TEST_CLASS. */
@@ -377,6 +432,9 @@ export function testDeps(overrides: Partial<GameServerDeps> = {}): GameServerDep
     reconnectWindowS: 0,
     autosaveIntervalS: 0,
     saveBarrier: new CharacterSaveBarrier(),
+    // M4.7: every account is a player without sanctions unless a test sets otherwise.
+    moderation: createMemoryModerationRepository(),
+    moderationPollIntervalS: 0,
     tickRateHz: 10,
     serverVersion: '20260101.0000',
     logger: pino({ level: 'silent' }),
@@ -455,6 +513,7 @@ export const COMBAT_ZONE: ContentBundle['zones'][string] = {
     { mob: STRONG_MOB.id, count: 1, center: STRONG_MOB_AT, radius: 0 },
   ],
   npcs: [],
+  areas: [],
 };
 
 /** Content of the combat zone: both test mobs, TEST_CLASS, a short corpse time. */

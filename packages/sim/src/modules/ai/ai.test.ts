@@ -16,7 +16,8 @@ import {
   runTicks,
 } from '../../testing';
 import { COMBAT_COMMANDS, combatModule } from '../combat';
-import { MOVEMENT_COMMANDS, movementModule } from '../movement';
+import { LOCOMOTION_COMMANDS, locomotionModule, runStateOf } from '../locomotion';
+import { MovePath, MOVEMENT_COMMANDS, movementModule } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { Position, spatialModule } from '../spatial';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
@@ -45,6 +46,8 @@ interface Setup {
   corpseS?: number;
   seed?: number;
   profiler?: { measure<T>(section: string, fn: () => T): T };
+  /** M4.5: add the `locomotion` module (running). */
+  running?: boolean;
 }
 
 function newSim(setup: Setup = {}): { sim: Simulation; template: MobTemplate } {
@@ -61,7 +64,7 @@ function newSim(setup: Setup = {}): { sim: Simulation; template: MobTemplate } {
   };
   const base = createTestContent();
   const sim = createTestSimulation({
-    modules: MODULES,
+    modules: setup.running === true ? [...MODULES, locomotionModule] : MODULES,
     seed: setup.seed ?? 42,
     ...(setup.profiler ? { profiler: setup.profiler } : {}),
     content: createTestContent({
@@ -237,7 +240,8 @@ describe('ai: leash', () => {
       (e) => e.payload.entity === mob,
     );
     expect(stops.map((e) => e.payload.reason)).toEqual(['leash']);
-    expect(distanceToHome(sim, mob)).toBeGreaterThan(10);
+    // beyond leash_range when it decided; it has already walked one 0.3 m step home since
+    expect(distanceToHome(sim, mob)).toBeGreaterThan(10 - 0.3);
     expect(sim.world.require(mob, Health)).toEqual({ hp: 400, maxHp: 400 });
     expect(brainOf(sim, mob).enemy).toBeNull();
 
@@ -353,5 +357,179 @@ describe('ai: determinism', () => {
     const a = run();
     expect(a.length).toBeGreaterThan(10);
     expect(run()).toEqual(a);
+  });
+});
+
+describe('ai: running players (M4.5, ADR 0016)', () => {
+  const runAway = (sim: Simulation, player: EntityId, run: boolean): void => {
+    if (run) {
+      sim.enqueue({ type: LOCOMOTION_COMMANDS.setRun, actor: player, payload: { run: true } });
+    }
+    sim.enqueue({
+      type: MOVEMENT_COMMANDS.moveTo,
+      actor: player,
+      payload: { x: HOME.x, z: 115, seq: 2 },
+    });
+  };
+  const mobSwings = (reports: readonly TickReport[], mob: EntityId) =>
+    ofType(eventLog(reports), 'combat.attack_resolved').filter((e) => e.payload.src === mob);
+  const fastWolf = {
+    ai: { type: 'aggressive' as const, aggro_range: 6, leash_range: 20 },
+    stats: { hp: 400, move_speed: 6, patk: 1 },
+  };
+
+  it('an unlocked running player outruns a 6 m/s wolf before its first swing; it leashes home healed', () => {
+    const { sim } = newSim({ running: true, mob: fastWolf });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 5.5);
+    const engage = runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 10);
+    expect(mobSwings(engage, mob)).toEqual([]);
+
+    runAway(sim, player, true);
+    const chase: TickReport[] = [];
+    for (let i = 0; i < 100 && brainOf(sim, mob).state !== 'returning'; i++) {
+      chase.push(sim.step());
+      // never locked: no swing landed, so the whole escape runs at 7 m/s
+      expect(runStateOf(sim.world, sim.clock.nowMs, player)).toEqual({
+        run: true,
+        locked: false,
+        active: true,
+      });
+    }
+    expect(brainOf(sim, mob).state).toBe('returning');
+    expect(mobSwings(chase, mob)).toEqual([]);
+    const stops = ofType(eventLog(chase), 'combat.auto_attack_stopped').filter(
+      (e) => e.payload.entity === mob,
+    );
+    expect(stops.map((e) => e.payload.reason)).toEqual(['leash']);
+    expect(sim.world.require(player, Health).hp).toBe(100);
+
+    runUntil(sim, () => brainOf(sim, mob).state === 'idle', 100);
+    expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(1);
+    expect(sim.world.require(mob, Health)).toEqual({ hp: 400, maxHp: 400 });
+  });
+
+  it('control: the same escape walking (no run intent) is caught by the 6 m/s wolf', () => {
+    const { sim } = newSim({
+      running: true,
+      mob: { ...fastWolf, ai: { ...fastWolf.ai, leash_range: 30 } },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 5.5);
+    runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 10);
+    runAway(sim, player, false);
+    const chase = runTicks(sim, 60);
+    expect(mobSwings(chase, mob).length).toBeGreaterThan(0);
+  });
+
+  it('a player hit by the mob is locked and walks; a 5.5 m/s mob keeps up and swings again', () => {
+    const { sim } = newSim({
+      running: true,
+      mob: {
+        ai: { type: 'aggressive', aggro_range: 6, leash_range: 30 },
+        stats: { hp: 400, move_speed: 5.5, patk: 1 },
+      },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 1.5);
+    runUntil(sim, () => runStateOf(sim.world, sim.clock.nowMs, player)?.locked === true, 30);
+
+    runAway(sim, player, true);
+    const chase: TickReport[] = [];
+    for (let i = 0; i < 60; i++) {
+      chase.push(sim.step());
+      const state = runStateOf(sim.world, sim.clock.nowMs, player);
+      const speed = sim.world.get(player, MovePath)?.speed ?? 0;
+      if (state?.locked === true) expect(speed).toBeLessThanOrEqual(5);
+    }
+    const started = ofType(eventLog(chase), 'movement.started').filter(
+      (e) => e.payload.entity === player,
+    );
+    expect(started[0]?.payload.speed).toBe(5);
+    expect(mobSwings(chase, mob).length).toBeGreaterThan(0);
+    expect(sim.world.require(player, Health).hp).toBeLessThan(100);
+  });
+});
+
+describe('ai: steering players (M4.6, ADR 0022)', () => {
+  /** Steers south (+Z, away from home) for `ticks` ticks with a heartbeat every tick. */
+  function steerAway(sim: Simulation, player: EntityId, ticks: number, run: boolean): TickReport[] {
+    if (run) {
+      sim.enqueue({ type: LOCOMOTION_COMMANDS.setRun, actor: player, payload: { run: true } });
+    }
+    const reports: TickReport[] = [];
+    for (let i = 0; i < ticks; i++) {
+      sim.enqueue({
+        type: MOVEMENT_COMMANDS.steer,
+        actor: player,
+        payload: { angle: 0, seq: 2 },
+      });
+      reports.push(sim.step());
+    }
+    return reports;
+  }
+  const mobSwings = (reports: readonly TickReport[], mob: EntityId) =>
+    ofType(eventLog(reports), 'combat.attack_resolved').filter((e) => e.payload.src === mob);
+
+  it('a 5.5 m/s aggressive mob catches a steering walker and keeps swinging', () => {
+    const { sim } = newSim({
+      mob: {
+        ai: { type: 'aggressive', aggro_range: 6, leash_range: 40 },
+        stats: { hp: 400, move_speed: 5.5, patk: 1 },
+      },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 1.5);
+    runUntil(sim, () => sim.world.require(player, Health).hp < 100, 30);
+    const chase = steerAway(sim, player, 60, false);
+    expect(mobSwings(chase, mob).length).toBeGreaterThan(1);
+    expect(brainOf(sim, mob).state).toBe('engaged');
+    expect(sim.world.require(player, Position).z).toBeGreaterThan(HOME.z + 25);
+    expect(sim.world.require(player, Health).hp).toBeLessThan(99);
+  });
+
+  it('an unlocked steering runner escapes a 6 m/s wolf past the leash; it walks home healed', () => {
+    const { sim } = newSim({
+      running: true,
+      mob: {
+        ai: { type: 'aggressive', aggro_range: 6, leash_range: 20 },
+        stats: { hp: 400, move_speed: 6, patk: 1 },
+      },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 5.5);
+    const engage = runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 10);
+    expect(mobSwings(engage, mob)).toEqual([]);
+
+    const chase: TickReport[] = [];
+    sim.enqueue({ type: LOCOMOTION_COMMANDS.setRun, actor: player, payload: { run: true } });
+    for (let i = 0; i < 100 && brainOf(sim, mob).state !== 'returning'; i++) {
+      sim.enqueue({
+        type: MOVEMENT_COMMANDS.steer,
+        actor: player,
+        payload: { angle: 0, seq: 2 },
+      });
+      chase.push(sim.step());
+      expect(runStateOf(sim.world, sim.clock.nowMs, player)?.locked).toBe(false);
+    }
+    expect(brainOf(sim, mob).state).toBe('returning');
+    expect(mobSwings(chase, mob)).toEqual([]);
+    expect(
+      ofType(eventLog(chase), 'combat.auto_attack_stopped')
+        .filter((e) => e.payload.entity === mob)
+        .map((e) => e.payload.reason),
+    ).toEqual(['leash']);
+    expect(sim.world.require(player, Health).hp).toBe(100);
+    runUntil(sim, () => brainOf(sim, mob).state === 'idle', 100);
+    expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(1);
+    expect(sim.world.require(mob, Health)).toEqual({ hp: 400, maxHp: 400 });
+  });
+
+  it('control: the same escape steering at walking speed is caught by the 6 m/s wolf', () => {
+    const { sim } = newSim({
+      running: true,
+      mob: {
+        ai: { type: 'aggressive', aggro_range: 6, leash_range: 30 },
+        stats: { hp: 400, move_speed: 6, patk: 1 },
+      },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 5.5);
+    runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 10);
+    expect(mobSwings(steerAway(sim, player, 60, false), mob).length).toBeGreaterThan(0);
   });
 });

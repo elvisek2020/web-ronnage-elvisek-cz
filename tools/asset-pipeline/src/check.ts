@@ -23,6 +23,13 @@ export interface AssetCheckIssue {
 export interface CheckOptions {
   /** Repo root (tests pass a temp copy). */
   readonly repoRoot: string;
+  /**
+   * Accept `planned: true` entries (M4.3.1 placeholders while client and pipeline writers work in
+   * parallel, ADR 0017 §5). Default false: a finished milestone has none, so `pnpm assets:check`
+   * (and with it `pnpm check` and CI) fails on them. CLI: `--allow-planned` or
+   * `RONNAGE_ALLOW_PLANNED_ASSETS=1`.
+   */
+  readonly allowPlanned?: boolean;
 }
 
 const MANIFEST = 'content/assets.yaml';
@@ -64,6 +71,24 @@ export function glbNodesWithoutRole(bytes: Uint8Array): string[] {
     .map(({ node, index }) => node.name ?? `#${index}`);
 }
 
+/**
+ * Ids of planned manifest entries (M4.3.1 designer placeholders without a file); empty when the
+ * manifest cannot be read (checkAssets reports that).
+ */
+export async function plannedAssetIds(repoRoot: string): Promise<string[]> {
+  try {
+    const manifest = AssetManifestSchema.parse(
+      parse(await readFile(join(repoRoot, MANIFEST), 'utf8')),
+    );
+    return Object.entries(manifest.files)
+      .filter(([, file]) => file.planned === true)
+      .map(([id]) => id)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
 export async function checkAssets(options: CheckOptions): Promise<AssetCheckIssue[]> {
   const root = options.repoRoot;
   const issues: AssetCheckIssue[] = [];
@@ -88,7 +113,11 @@ export async function checkAssets(options: CheckOptions): Promise<AssetCheckIssu
     }
   }
 
-  const byFile = new Map(Object.entries(manifest.files).map(([id, file]) => [file.file, id]));
+  const byFile = new Map(
+    Object.entries(manifest.files)
+      .filter(([, file]) => file.planned !== true)
+      .map(([id, file]) => [file.file, id]),
+  );
   for (const rel of onDisk) {
     if (!byFile.has(rel)) issue(`${SHIPPED_ASSET_ROOT}/${rel}`, 'file has no manifest entry');
   }
@@ -97,6 +126,17 @@ export async function checkAssets(options: CheckOptions): Promise<AssetCheckIssu
   let firstEntry = 0;
   for (const [id, entry] of Object.entries(manifest.files)) {
     const path = `${SHIPPED_ASSET_ROOT}/${entry.file}`;
+    // M4.3.1 designer placeholder (no file yet, docs/milestones/M4.3.1.md §3.2): never shipped; a
+    // file on disk for it still counts as an orphan above. Only allowed with `allowPlanned`.
+    if (entry.planned === true) {
+      if (options.allowPlanned !== true) {
+        issue(
+          MANIFEST,
+          `${id}: planned entry without a file (a finished milestone has none; run pnpm assets:build, or pass --allow-planned while writers work in parallel)`,
+        );
+      }
+      continue;
+    }
     total += entry.bytes;
     if (entry.group === 'lobby' || entry.group === 'world') firstEntry += entry.bytes;
     if (!onDisk.has(entry.file)) {

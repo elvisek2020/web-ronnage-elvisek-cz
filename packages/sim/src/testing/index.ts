@@ -153,6 +153,11 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
         search_budget_per_tick: 120000,
         search_nodes_when_busy: 2000,
         max_waypoints: 48,
+        // M4.5 (ADR 0016): running, same numbers as content/balance.yaml at design time.
+        run_factor: 1.4,
+        run_combat_lockout_s: 4,
+        // M4.6 (ADR 0022): keyboard steering timeout, as in content/balance.yaml.
+        steer_timeout_s: 0.6,
       },
       aoi: { cell_size_m: 32, radius_cells: 1, hysteresis_m: 2 },
       combat: TEST_COMBAT_RULES,
@@ -171,10 +176,24 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
       },
       progression: TEST_PROGRESSION_RULES,
       stats: TEST_STAT_RULES,
+      ui: { con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 } },
     },
     appearance: TEST_APPEARANCE_CATALOG,
     assets: TEST_ASSET_MANIFEST,
     visuals: TEST_VISUALS,
+    // M4.6: the first-steps guide (client only; schema-valid minimum).
+    tutorial: {
+      version: 1,
+      auto_start_max_level: 3,
+      steps: [
+        {
+          id: 'move',
+          title_key: 'ui.tutorial.step.move.title',
+          text_key: 'ui.tutorial.step.move.text',
+          trigger: { type: 'move', distance_m: 8 },
+        },
+      ],
+    },
     i18n: { cs: {} },
     ...overrides,
   };
@@ -284,6 +303,7 @@ export function createTestZone(options: {
     spawn_point: { x: spawn.x, z: spawn.z },
     spawns: [],
     npcs: [],
+    areas: [],
   };
 }
 

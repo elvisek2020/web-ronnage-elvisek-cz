@@ -2,9 +2,13 @@ export * from './settings-schema';
 export {
   createSettingsStore,
   deepEqual,
+  loadStoredSettings,
+  migrateBindingsToV3,
   normalizeSensitivity,
+  normalizeUiScale,
   normalizeVolume,
   parseStoredSettings,
+  type SettingsMigration,
   type SettingsStorage,
   type SettingsStore,
   type SettingsStoreOptions,

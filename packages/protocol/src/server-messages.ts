@@ -1,7 +1,18 @@
+import type {
+  BlockListMessage,
+  ChatMessage,
+  ChatRejectedMessage,
+  ChatStatusMessage,
+  GmResultMessage,
+  SocialResultMessage,
+} from './chat';
+import type { SteerAckMessage } from './steer';
+
 /**
  * Server -> client messages (PRD §9). State itself travels as Colyseus Schema patches; these are
  * discrete events. Texts are never sent: only i18n keys + params, localised on the client.
  */
+
 /** One resolved swing (M3). `dmg` is 0 for a miss. */
 export interface CombatEventMessage {
   /** Attacking entity. */
@@ -166,6 +177,11 @@ export interface InventoryDeltaMessage {
 
 export type I18nParams = Record<string, string | number>;
 
+/**
+ * A system line for the Systém chat tab (M4.7: GM announcements, mute notices, welcome; keys in
+ * `SYSTEM_MESSAGE_KEYS`). Params are plain values; the client formats them with the i18n catalog
+ * and renders only through `textContent` (an announce `text` param is user text).
+ */
 export interface SystemMessage {
   i18nKey: string;
   params?: I18nParams;
@@ -201,6 +217,11 @@ export interface WelcomeMessage {
    * client uses it to start walking at once after a click, before the server's `path` arrives.
    */
   playerSpeedMps: number;
+  /**
+   * M4.6 (protocol v7): `balance.movement.run_factor`. Running speed = `playerSpeedMps * runFactor`
+   * (this exact expression, so the client's steering prediction uses the server's double).
+   */
+  runFactor: number;
 }
 
 /**
@@ -227,6 +248,27 @@ export interface PathMessage {
    * route and stops at the last point; the player clicks again to go on. Absent otherwise.
    */
   partial?: boolean;
+  /**
+   * M4.5 (ADR 0016), additive: `true` when this is NOT a new plan but the running path re-timed
+   * after the walk/run speed changed (run intent toggled, combat lockout started or ended). `seq`
+   * is the seq of the running path, `points` start at the current position and follow the same
+   * remaining waypoints, `speed` is the new speed. Absent for every freshly planned path.
+   */
+  retimed?: boolean;
+}
+
+/**
+ * M4.5 (ADR 0016): running state of the own character. Sent after spawn, takeover and reconnect
+ * and whenever one of the two flags changed. Owner only.
+ */
+export interface RunStateMessage {
+  /** The run intent the server holds (last `set_run` / `move_to.run`). */
+  run: boolean;
+  /**
+   * Running is suppressed by the combat lockout (`balance.movement.run_combat_lockout_s` after
+   * the character's last swing or hit, dealt or taken). The character walks while true.
+   */
+  locked: boolean;
 }
 
 /**
@@ -279,6 +321,8 @@ export interface ServerMessages {
   self: SelfMessage;
   path: PathMessage;
   move_rejected: MoveRejectedMessage;
+  /** M4.5 */
+  run_state: RunStateMessage;
   combat_events: CombatEventsMessage;
   vitals: VitalsMessage;
   auto_attack: AutoAttackMessage;
@@ -291,6 +335,15 @@ export interface ServerMessages {
   inventory_delta: InventoryDeltaMessage;
   system_msg: SystemMessage;
   error: ErrorMessage;
+  // --- M4.7 chat and moderation (chat.ts) ---
+  chat_message: ChatMessage;
+  chat_rejected: ChatRejectedMessage;
+  chat_status: ChatStatusMessage;
+  gm_result: GmResultMessage;
+  block_list: BlockListMessage;
+  social_result: SocialResultMessage;
+  /** M4.6 (ADR 0022): steering reconciliation, see ./steer.ts. */
+  steer_ack: SteerAckMessage;
 }
 
 export type ServerMessageType = keyof ServerMessages;

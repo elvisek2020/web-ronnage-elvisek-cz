@@ -1,4 +1,13 @@
-import { CircleGeometry, Mesh, type MeshLambertMaterial } from 'three';
+import {
+  CircleGeometry,
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  Vector3,
+  type Fog,
+  type MeshLambertMaterial,
+} from 'three';
 import { describe, expect, it } from 'vitest';
 import { setRenderCatalogForTests } from './assets/catalog';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
@@ -9,6 +18,7 @@ import {
   fakeRegistry,
   fakeWorldVisuals,
 } from './world/fake-assets';
+import { FAKE_COVER_ASSETS, fakeCoverModels, fakeEnvironment } from './world/fake-environment';
 import {
   createWorldScene,
   defaultWorldAssets,
@@ -117,5 +127,98 @@ describe('createWorldScene (M4.3 quality)', () => {
     } finally {
       setRenderCatalogForTests(undefined);
     }
+  });
+});
+
+describe('createWorldScene (M4.3.1 environment)', () => {
+  const env = fakeEnvironment();
+  const make = (environment = env) => {
+    const registry = fakeRegistry(
+      { ...allWorldModels(), ...fakeCoverModels() },
+      ALL_WORLD_TEXTURES,
+    );
+    const world = createWorldScene((key) => key, {
+      assets: { registry, visuals: fakeWorldVisuals() },
+      environment,
+    });
+    return { registry, world };
+  };
+
+  it('builds the lights, fog and background from the environment', () => {
+    const { world } = make();
+    const hemi = world.scene.children.find(
+      (c): c is HemisphereLight => c instanceof HemisphereLight,
+    )!;
+    expect(hemi.intensity).toBe(1.2);
+    expect(hemi.color.getHexString()).toBe(new Color(env.lighting.hemisphere.sky).getHexString());
+    const sun = world.scene.children.find(
+      (c): c is DirectionalLight => c instanceof DirectionalLight,
+    )!;
+    expect(sun.intensity).toBe(3);
+    expect(sun.shadow.bias).toBe(env.lighting.shadow.bias);
+    expect(sun.shadow.normalBias).toBe(env.lighting.shadow.normal_bias);
+    expect(sun.shadow.camera.right).toBe(40);
+    // Ambient intensity 0 = no ambient light at all.
+    expect(world.scene.children.some((c) => c.type === 'AmbientLight')).toBe(false);
+    expect((world.scene.fog as Fog).color.getHexString()).toBe(
+      new Color(env.fog.color).getHexString(),
+    );
+    expect((world.scene.background as Color).getHexString()).toBe(
+      new Color(env.sky.horizon).getHexString(),
+    );
+  });
+
+  it('keeps the sun above the focus along the sun direction', () => {
+    const { world } = make();
+    world.focus(100, 50);
+    const sun = world.scene.children.find(
+      (c): c is DirectionalLight => c instanceof DirectionalLight,
+    )!;
+    const offset = sun.position.clone().sub(sun.target.position).normalize();
+    expect(offset.y).toBeGreaterThan(0.6);
+    expect(sun.target.position.distanceTo(new Vector3(100, 0, 50))).toBeLessThan(0.1);
+  });
+
+  it('shows the sky dome by quality, sized to the view distance, and softens shadows on soft', () => {
+    const { world } = make();
+    world.setQuality(DEFAULT_RENDER_QUALITY);
+    const dome = world.scene.getObjectByName('sky:dome')!;
+    expect(dome.visible).toBe(true);
+    world.updateView(new Vector3(5, 6, 7), new Vector3(5, 0, 0));
+    expect(new Vector3().setFromMatrixPosition(dome.matrix).toArray()).toEqual([5, 6, 7]);
+    const sun = world.scene.children.find(
+      (c): c is DirectionalLight => c instanceof DirectionalLight,
+    )!;
+    expect(sun.shadow.radius).toBe(3);
+    world.setQuality({ ...DEFAULT_RENDER_QUALITY, skyDome: false, shadowSoftness: 'hard' });
+    expect(dome.visible).toBe(false);
+    expect(sun.shadow.radius).toBe(1);
+  });
+
+  it('keeps the M4.3 look without an environment', () => {
+    const { world } = make(null as never);
+    expect(world.scene.getObjectByName('sky:dome')).toBeUndefined();
+    const sun = world.scene.children.find(
+      (c): c is DirectionalLight => c instanceof DirectionalLight,
+    )!;
+    expect(sun.intensity).toBe(2.2);
+    world.setQuality(DEFAULT_RENDER_QUALITY);
+    world.setZoneScene(tinyScene());
+    world.updateView(new Vector3(), new Vector3());
+    expect(world.scene.getObjectByName('ground-cover')).toBeUndefined();
+  });
+
+  it('fetches ground cover only on presets with cover density', async () => {
+    const { registry, world } = make();
+    world.setQuality({ ...LOW, groundCoverDensity: 0, groundCoverDistanceM: 0 });
+    world.setZoneScene(tinyScene());
+    await settle();
+    expect(registry.requests.filter((id) => id.startsWith('asset.cover'))).toEqual([]);
+    world.setQuality(DEFAULT_RENDER_QUALITY);
+    await settle();
+    for (const id of FAKE_COVER_ASSETS) expect(registry.requests).toContain(id);
+    expect(registry.prefetched).toContain('detail');
+    world.updateView(new Vector3(2, 10, 2), new Vector3(1.5, 0, 1.5));
+    expect(world.scene.getObjectByName('ground-cover')).toBeDefined();
   });
 });

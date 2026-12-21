@@ -1,7 +1,8 @@
 /**
  * Cross-checks between a zone (content/zones/*.yaml) and its compiled map (M2.md §4.3): size,
  * walkable spawn point / NPCs / mob spawn centres, mob spawn areas that exist and contain walkable
- * cells (M3), and reachability of every mob area.
+ * cells (M3), and reachability of every mob area. M4.5: every named zone area contains a walkable
+ * cell, and the first `town` area contains the spawn point.
  */
 import { decodeBlockedRuns, type ZoneMap } from '@ronnage/content-schema';
 
@@ -11,6 +12,12 @@ interface ZoneLike {
   spawn_point: { x: number; z: number };
   spawns: readonly ({ center: { x: number; z: number } } | { area: string })[];
   npcs: readonly { position: { x: number; z: number } }[];
+  /** M4.5 named areas (`ZoneSchema.areas`, defaulted to [] by the schema). */
+  areas?: readonly {
+    id: string;
+    kind: string;
+    rect: { x: number; z: number; width: number; depth: number };
+  }[];
 }
 
 export interface ZoneMapProblem {
@@ -144,6 +151,8 @@ export function checkZoneAgainstMap(zone: ZoneLike, map: ZoneMap): ZoneMapProble
     }
   });
 
+  checkNamedAreas(zone, nav, map.id, problems);
+
   if (spawnWalkable) {
     const reached = floodFill(nav, cellIndexAt(nav, spawn.x, spawn.z));
     for (const area of map.areas) {
@@ -156,6 +165,39 @@ export function checkZoneAgainstMap(zone: ZoneLike, map: ZoneMap): ZoneMapProble
     }
   }
   return problems;
+}
+
+/**
+ * M4.5.md §5.6: a named area (banner, map label) must contain walkable ground, and the first
+ * `town` area (the compass/map town marker) must contain the spawn point, so a new character
+ * starts "in town".
+ */
+function checkNamedAreas(
+  zone: ZoneLike,
+  nav: DecodedNav,
+  mapId: string,
+  problems: ZoneMapProblem[],
+): void {
+  const areas = zone.areas ?? [];
+  areas.forEach((area, i) => {
+    if (!areaHasWalkableCell(nav, area.rect)) {
+      problems.push({
+        path: ['areas', i, 'rect'],
+        message: `zone area "${area.id}" has no walkable cell in ${mapId}`,
+      });
+    }
+  });
+  const townIndex = areas.findIndex((area) => area.kind === 'town');
+  const town = areas[townIndex];
+  if (!town) return;
+  const { x, z } = zone.spawn_point;
+  const { rect } = town;
+  if (x < rect.x || x > rect.x + rect.width || z < rect.z || z > rect.z + rect.depth) {
+    problems.push({
+      path: ['areas', townIndex, 'rect'],
+      message: `town area "${town.id}" must contain the spawn point (${x}, ${z})`,
+    });
+  }
 }
 
 /** True when at least one cell whose centre lies inside the rectangle is walkable. */

@@ -142,7 +142,9 @@ Rozměry kolizí, které generátor maluje (klient k nim velikost modelů přizp
 - pozice NPC a středy spawnů mobů jsou průchozí;
 - z spawn pointu se (4-okolí) dá dojít do každé oblasti `mob_area` (zachytí třeba chybějící most);
 - rozměr zóny ≤ 1024 m (rozsah kvantovaných pozic v protokolu) a
-  `balance.movement.max_waypoints` ≤ 64 (limit zprávy `path`).
+  `balance.movement.max_waypoints` ≤ 64 (limit zprávy `path`);
+- (M4.5) každá pojmenovaná oblast zóny (`areas`) obsahuje aspoň jednu průchozí buňku a první
+  oblast druhu `town` obsahuje spawn point zóny.
 
 ## Rozvržení M4.2
 
@@ -170,6 +172,36 @@ Specifikace: [M4.3 §8](milestones/M4.3.md). Jediná změna mapy je rozpadlá v�
 a cesty zůstávají. Jak se který model kreslí (varianty, textury domů, dekorace stánků, tónování
 hradeb a brány), určuje `content/visuals/world.yaml` (sémantika v M4.3 §8.3); mapa jen umisťuje.
 
+## Oblasti zóny (M4.5)
+
+Specifikace: [M4.5 §5.3](milestones/M4.5.md). Pojmenované oblasti pro nápis při vstupu, popisky
+na mapě, popisek pod minimapou a značku městečka na kompasu nejsou v Tiled mapě, ale v YAML zóny
+(`content/zones/<zóna>.yaml`, seznam `areas`). Jsou to osově zarovnané obdélníky v metrech
+(`rect: {x, z, width, depth}`, `x`/`z` = severozápadní roh, celý obdélník uvnitř zóny):
+
+```yaml
+areas:
+  - id: honey_meadow # snake_case, v zóně jedinečné
+    name_key: area.greenhollow.honey_meadow # název v content/i18n/cs.yaml
+    kind: wild # town | wild | landmark
+    level_range: { min: 1, max: 2 } # nepovinné, u town zakázané
+    rect: { x: 54, z: 52, width: 54, depth: 46 }
+```
+
+- Oblasti se smí překrývat. Platí **první** oblast v pořadí seznamu, která bod obsahuje
+  (`areaAt` v `@ronnage/shared`), proto malé orientační body (`landmark`: brod, most, věž) patří
+  před velké oblasti kolem nich. Bod mimo všechny oblasti (cesty mezi nimi, východní břeh) patří
+  zóně: žádný nápis, pod minimapou název zóny.
+- `town` je bezpečné městečko (nápis „Bezpečné místo“, značka na kompasu a mapě ve středu první
+  town oblasti), `wild` je krajina s doporučenou úrovní, `landmark` orientační bod.
+- Oblasti mobů z Tiled (`mob_area`, kde se rodí moby) jsou něco jiného: pojmenované oblasti
+  hratelnost nemění, slouží jen k orientaci. Obdélník oblasti může být větší než oblast mobů.
+- Greenhollow: Městečko Lipovec (`town`, 24–96 × 100–172), Brod přes potok, Most přes potok,
+  Rozpadlá věž (úroveň 4–6), Medová louka (1–2), Kotlina (2–4), Skalnatý svah (4–6) a Západní
+  pastviny. Klient dostane oblasti při buildu (Vite define `__WORLD_GUIDE__`), server je nepoužívá.
+- Hlídá je schéma (jedinečné `id`, obdélník uvnitř zóny, `level_range` jen mimo town) a
+  `content:check` proti mapě (průchozí buňka v každé oblasti, spawn v první town oblasti).
+
 ## Pevné body, na které spoléhají testy
 
 E2E testy (`pnpm e2e -- m2`, `play`) a obsah zóny počítají s těmito místy – při úpravě mapy je
@@ -185,7 +217,9 @@ zachovejte:
   `detour`);
 - střed domu H1 (36, 111) je neprůchozí a do 2 m od něj není průchozí buňka; bod (36,1; 115,8) je
   neprůchozí a nejbližší průchozí střed buňky je (36,25; 116,25);
-- úsečky (60, 140) → (104, 136) a (36,25; 116,25) → (104, 136) vedou jen průchozími buňkami.
+- úsečky (60, 140) → (104, 136) a (36,25; 116,25) → (104, 136) vedou jen průchozími buňkami;
+- (M4.5, scénář `nav`) ze středu Medové louky (83, 76) do (40,6; 33,6) 60 m na severozápad vede
+  cesta asi 60 m („klik do minimapy“).
 
 Generátor tyto body kontroluje sám a testy `tools/map-gen` je ověřují pro výchozí i jiný seed
 (délky cest jen pro výchozí seed, `src/routes.test.ts`).

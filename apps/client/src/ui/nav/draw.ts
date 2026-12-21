@@ -1,0 +1,129 @@
+/**
+ * Canvas drawing shared by the minimap and the zone map (DOM glue, not unit-tested): mark shapes,
+ * the self arrow and the backing-store sizing. Coordinates are CSS pixels (the context is scaled
+ * by the device pixel ratio).
+ */
+import type { MarkStyle } from './marks';
+import { DEAD_ALPHA, OUTLINE_COLOR, SELF_COLOR, TARGET_RING_COLOR } from './palette';
+
+/** Highest device pixel ratio the map canvases render at. */
+export const MAX_DPR = 2;
+
+export function devicePixelRatioCapped(): number {
+  const ratio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  return Math.min(Math.max(ratio, 1), MAX_DPR);
+}
+
+/**
+ * Matches the canvas backing store to its CSS size × DPR and returns a context in CSS pixels, or
+ * null when the canvas is not laid out (hidden) or has no 2D context.
+ */
+export function prepareCanvas(
+  canvas: HTMLCanvasElement,
+): { ctx: CanvasRenderingContext2D; width: number; height: number } | null {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  if (width <= 0 || height <= 0) return null;
+  const dpr = devicePixelRatioCapped();
+  const backingW = Math.round(width * dpr);
+  const backingH = Math.round(height * dpr);
+  if (canvas.width !== backingW) canvas.width = backingW;
+  if (canvas.height !== backingH) canvas.height = backingH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return { ctx, width, height };
+}
+
+/** One mark (dot, diamond, triangle, pin or town icon) centred at (x, y), `size` = radius. */
+export function drawMark(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  style: MarkStyle,
+  size: number,
+): void {
+  ctx.save();
+  if (style.faded) ctx.globalAlpha = DEAD_ALPHA;
+  ctx.fillStyle = style.color;
+  ctx.strokeStyle = OUTLINE_COLOR;
+  ctx.lineWidth = 1.25;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  switch (style.shape) {
+    case 'circle':
+      ctx.arc(x, y, size, 0, Math.PI * 2);
+      break;
+    case 'diamond':
+      ctx.moveTo(x, y - size * 1.2);
+      ctx.lineTo(x + size, y);
+      ctx.lineTo(x, y + size * 1.2);
+      ctx.lineTo(x - size, y);
+      ctx.closePath();
+      break;
+    case 'triangle':
+      ctx.moveTo(x, y - size * 1.25);
+      ctx.lineTo(x + size * 1.15, y + size * 0.85);
+      ctx.lineTo(x - size * 1.15, y + size * 0.85);
+      ctx.closePath();
+      break;
+    case 'pin': {
+      // Tear drop with the point at (x, y).
+      const r = size;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - r * 0.85, y - r * 1.5);
+      ctx.arc(x, y - r * 2, r, Math.PI * 0.84, Math.PI * 0.16);
+      ctx.closePath();
+      break;
+    }
+    case 'town': {
+      // House: square body and a roof.
+      const s = size;
+      ctx.moveTo(x - s, y + s);
+      ctx.lineTo(x - s, y - s * 0.2);
+      ctx.lineTo(x, y - s * 1.2);
+      ctx.lineTo(x + s, y - s * 0.2);
+      ctx.lineTo(x + s, y + s);
+      ctx.closePath();
+      break;
+    }
+  }
+  ctx.fill();
+  ctx.stroke();
+  if (style.ring) {
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = TARGET_RING_COLOR;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, size + 4, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** The own character: an arrow at (x, y) pointing `angle` (clockwise from up). */
+export function drawSelfArrow(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  angle: number,
+  size: number,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.beginPath();
+  ctx.moveTo(0, -size * 1.3);
+  ctx.lineTo(size, size);
+  ctx.lineTo(0, size * 0.45);
+  ctx.lineTo(-size, size);
+  ctx.closePath();
+  ctx.fillStyle = SELF_COLOR;
+  ctx.strokeStyle = OUTLINE_COLOR;
+  ctx.lineWidth = 1.5;
+  ctx.lineJoin = 'round';
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}

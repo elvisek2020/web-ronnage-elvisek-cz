@@ -16,6 +16,20 @@
  * | well, signpost        | procedural (signposts are drawn by `signposts.ts`)                   |
  *
  * `vegetationDensity` thins bushes only (deterministic); rocks and trees block movement.
+ *
+ * M4.3.1 (docs/milestones/M4.3.1.md §5):
+ * - `wall`/`gate` with `textures` → textured procedural masonry (`masonry.ts`): walls merged per
+ *   material (2 draw calls), the gate with towers, pyramid roofs, lintel, battlements, a raised
+ *   portcullis (`decor[0]`, procedural bars while it is missing) and banners (`decor[1]`);
+ * - `well` → `variants` fitted (+ a bucket, `decor[0]`); while the model is missing, a masonry well
+ *   (ring, posts, pyramid roof) from the wall/house textures; house lantern (`decor[3]`), stall
+ *   produce (`decor[2..3]`);
+ * - a missing masonry `wall` texture falls back to stone courses cut from the brick band of the
+ *   `cap` trim sheet (`TRIM_BRICK_COURSES`), then to the flat stone colour;
+ * - roof fade (`roofFade`): every house roof is its own mesh and material, faded in `updateView`
+ *   when it hides the focus (`roof-fade.ts`);
+ * - tree LOD (`treeLodDistanceM`): each tree chunk batch gets a far twin from `far_variants`
+ *   (same matrices, loaded after the near look); `updateView` shows one of the two per chunk.
  */
 import type {
   MapProp,
@@ -35,11 +49,13 @@ import {
   Quaternion,
   RepeatWrapping,
   Vector3,
+  type Box3,
   type BufferGeometry,
   type Object3D,
   type Texture,
 } from 'three';
 import type { AssetRegistry, LoadedModel } from '../assets/asset-registry';
+import { textureAnisotropy } from '../renderer';
 import {
   INSTANCED_MODELS,
   PROP_SINK_M,
@@ -64,6 +80,21 @@ import {
 } from './house-model';
 import { buildInstances, partsBounds, templateParts, type TemplatePart } from './model-instances';
 import {
+  MASONRY_COLORS,
+  TRIM_BRICK_COURSES,
+  buildMasonry,
+  foundationDepth,
+  gateBanners,
+  gateLayout,
+  gateShape,
+  portcullisBars,
+  wallShape,
+  wellShape,
+  type MasonryItem,
+  type MasonryKey,
+  type MasonryOptions,
+} from './masonry';
+import {
   HOUSE_DECOR_SLOTS,
   STALL_DECOR_SLOTS,
   alignLongAxis,
@@ -74,9 +105,12 @@ import {
   houseDecor,
   propShade,
   stallDecor,
+  treeLodFar,
   variantIndex,
   wallSegments,
+  wellDecor,
 } from './prop-placement';
+import { ROOF_FADE_OPACITY, roofBoxOf, roofsToFade, stepOpacity, type RoofBox } from './roof-fade';
 
 /** Shipped assets for the GLB look (null = procedural only). */
 export interface PropLayerAssets {
@@ -88,11 +122,21 @@ export interface PropLayerAssets {
 export interface PropLayerQuality {
   readonly propModels: boolean;
   readonly vegetationDensity: number;
+  /** M4.3.1 (§5.2): trees beyond this camera distance draw `far_variants` (0/absent = never). */
+  readonly treeLodDistanceM?: number;
+  /** M4.3.1 (§5.4): fade house roofs that hide the focus (own character). */
+  readonly roofFade?: boolean;
 }
 
 export interface PropLayer {
   readonly group: Group;
   setQuality(quality: PropLayerQuality): void;
+  /**
+   * M4.3.1 (§5.2, §5.4): called every frame by the world scene with the camera position and the
+   * point the camera follows (own character): tree LOD per chunk, roof fade. Must be cheap
+   * (no allocation per frame; skip work while neither moved noticeably).
+   */
+  updateView(camera: Vector3, focus: Vector3): void;
   /** Resolves once every GLB look has been built or given up (tests, debug). */
   settled(): Promise<void>;
   dispose(): void;
@@ -122,14 +166,68 @@ export function chunkKey(x: number, z: number): string {
 
 /** Wall decor sinks this far into the wall so no gap shows (m). */
 const DECOR_EMBED_M = 0.03;
+/** Depth the portcullis model is stretched to (m). */
+const PORTCULLIS_MODEL_DEPTH_M = 0.16;
+
+/** One instanced batch of trees (variant × chunk) with its far twin (M4.3.1 §5.5). */
+interface LodBatch {
+  /** Near variant id actually drawn (a fallback when the hashed one failed). */
+  readonly nearId: string;
+  readonly near: readonly InstancedMesh[];
+  readonly matrices: readonly Matrix4[];
+  readonly colors: readonly Color[];
+  /** Far meshes once built (null = none: the near batch stays at every distance). */
+  far: InstancedMesh[] | null;
+}
+
+/** A 32 m chunk of trees: its centre and which set it draws. */
+interface LodChunk {
+  readonly x: number;
+  readonly z: number;
+  far: boolean;
+  readonly batches: LodBatch[];
+}
+
+/** Far-variant state of an instanced tree look. */
+interface TreeLod {
+  readonly visual: PropVisual;
+  readonly chunks: LodChunk[];
+  /** The far variants were requested (loaded once per look). */
+  requested: boolean;
+}
+
+/** One house roof that can fade (own mesh and material clone, M4.3.1 §5.4). */
+interface HouseRoof {
+  readonly mesh: Mesh;
+  readonly material: MeshLambertMaterial;
+  opacity: number;
+}
 
 /** A built GLB look of one model. */
 interface Look {
   readonly group: Group;
   /** Instanced meshes thinned by density with their prop order. */
   readonly thinned: ReadonlyArray<{ mesh: InstancedMesh; sorted: number[] }>;
-  /** Materials and geometries this look owns (template ones are the registry's). */
-  readonly owned: ReadonlyArray<{ dispose(): void }>;
+  /** Materials, geometries and textures this look owns (template ones are the registry's). */
+  readonly owned: Array<{ dispose(): void }>;
+  /** Trees with `far_variants`. */
+  readonly lod?: TreeLod;
+  /** Houses: fading roofs and their volumes (same order). */
+  readonly roofs?: { readonly boxes: readonly RoofBox[]; readonly list: readonly HouseRoof[] };
+}
+
+/**
+ * A layer-owned clone of a shared registry texture with anisotropic filtering (M4.3.1 §4.4:
+ * crisp masonry and roofs at grazing angles). The clone shares the image; dispose it with the look.
+ */
+function ownedTexture(texture: Texture, owned: Array<{ dispose(): void }>): Texture {
+  const level = textureAnisotropy();
+  if (level <= 1) return texture;
+  const clone = texture.clone();
+  clone.anisotropy = level;
+  clone.needsUpdate = true;
+  owned.push(clone);
+  return clone;
 }
 
 const yawQuaternion = (yaw: number) => new Quaternion().setFromEuler(new Euler(0, yaw, 0));
@@ -276,7 +374,10 @@ async function instancedLook(
   const group = new Group();
   group.name = `props:glb:${model}`;
   const thinned: Look['thinned'][number][] = [];
-  for (const { id, list } of batches.values()) {
+  const farVariants = visual.far_variants;
+  const lodChunks =
+    farVariants && farVariants.length === variants.length ? new Map<string, LodChunk>() : null;
+  for (const [key, { id, list }] of batches) {
     const template = templates.get(id);
     if (!template) continue;
     const matrices = list.map((index) => {
@@ -300,24 +401,79 @@ async function instancedLook(
     });
     addAll(group, meshes);
     if (thinnedModel) for (const mesh of meshes) thinned.push({ mesh, sorted: list });
+    if (lodChunks) {
+      const chunkId = key.slice(key.indexOf('@') + 1);
+      let chunk = lodChunks.get(chunkId);
+      if (!chunk) {
+        const [cx, cz] = chunkId.split(',').map(Number) as [number, number];
+        chunk = {
+          x: (cx + 0.5) * PROP_CHUNK_M,
+          z: (cz + 0.5) * PROP_CHUNK_M,
+          far: false,
+          batches: [],
+        };
+        lodChunks.set(chunkId, chunk);
+      }
+      chunk.batches.push({ nearId: id, near: meshes, matrices, colors, far: null });
+    }
   }
-  return { group, thinned, owned: [] };
+  const lod = lodChunks ? { visual, chunks: [...lodChunks.values()], requested: false } : undefined;
+  return { group, thinned, owned: [], ...(lod ? { lod } : {}) };
+}
+
+/**
+ * Builds the far twins of every batch of a tree look from `far_variants` (same matrices and
+ * colours; a variant whose far model fails keeps its near batch). Hidden until `updateView`.
+ */
+async function attachFarTrees(
+  look: Look,
+  model: PropModel,
+  registry: AssetRegistry,
+): Promise<boolean> {
+  const lod = look.lod;
+  const variants = lod?.visual.variants ?? [];
+  const farVariants = lod?.visual.far_variants ?? [];
+  if (!lod || farVariants.length !== variants.length) return false;
+  const templates = templatesOf(await loadModels(registry, farVariants));
+  let built = false;
+  for (const chunk of lod.chunks) {
+    for (const batch of chunk.batches) {
+      const farId = farVariants[(variants as readonly string[]).indexOf(batch.nearId)];
+      const template = farId ? templates.get(farId) : undefined;
+      if (!farId || !template) continue;
+      const meshes = buildInstances(
+        `props:glb:${model}:far:${farId}`,
+        template.parts,
+        batch.matrices,
+        { colors: batch.colors, castShadow: SHADOW_CASTERS.has(model) },
+      );
+      for (const mesh of meshes) mesh.visible = false;
+      addAll(look.group, meshes);
+      batch.far = meshes;
+      built = true;
+    }
+  }
+  return built;
 }
 
 function texturedMaterials<K extends string>(
   keys: readonly K[],
   textures: ReadonlyMap<string, Texture>,
+  owned: Array<{ dispose(): void }>,
+  colors: Readonly<Record<string, number>> = SLOT_COLORS,
 ): Map<K, MeshLambertMaterial> {
   const materials = new Map<K, MeshLambertMaterial>();
   for (const key of keys) {
-    const map = textures.get(key) ?? null;
+    const source = textures.get(key);
+    const map = source ? ownedTexture(source, owned) : null;
     const material = new MeshLambertMaterial({
       map,
-      color: map ? 0xffffff : SLOT_COLORS[key as keyof typeof SLOT_COLORS],
+      color: map ? 0xffffff : (colors[key] ?? 0xffffff),
       vertexColors: true,
     });
     material.name = `props:${key}`;
     materials.set(key, material);
+    owned.push(material);
   }
   return materials;
 }
@@ -341,6 +497,45 @@ function mergedMeshes<K extends string>(
   return meshes;
 }
 
+type HouseParts = ReturnType<typeof housePartsLocal>;
+
+/** House parts without the roof (merged over all houses). */
+function houseBodyParts(prop: MapProp, index: number): HouseParts {
+  const parts = housePartsLocal(prop, index);
+  for (const part of parts.roof) part.geometry.dispose();
+  return { ...parts, roof: [] };
+}
+
+/** Only the roof of a house (one mesh per house, so it can fade on its own). */
+function houseRoofParts(prop: MapProp, index: number): HouseParts {
+  const parts = housePartsLocal(prop, index);
+  for (const key of HOUSE_TEXTURE_KEYS) {
+    if (key === 'roof') continue;
+    for (const part of parts[key]) part.geometry.dispose();
+  }
+  return { wall: [], timber: [], roof: parts.roof, base: [] };
+}
+
+/** Wall decor model: back on the wall plane (centre moved out by half its depth), else as placed. */
+function decorMatrix(
+  world: Matrix4,
+  bounds: Box3,
+  spot: { x: number; y: number; z: number; yaw: number; height: number },
+  onWall: boolean,
+): Matrix4 {
+  const fit = fitMatrix(bounds, 'height', {
+    width: spot.height,
+    height: spot.height,
+    depth: spot.height,
+  });
+  const outward = onWall ? fit.size.depth / 2 - DECOR_EMBED_M : 0;
+  const local = new Matrix4()
+    .compose(new Vector3(spot.x, spot.y, spot.z), yawQuaternion(spot.yaw), new Vector3(1, 1, 1))
+    .multiply(new Matrix4().makeTranslation(0, 0, outward))
+    .multiply(fit.matrix);
+  return new Matrix4().multiplyMatrices(world, local);
+}
+
 async function houseLook(
   indices: readonly number[],
   props: readonly MapProp[],
@@ -355,15 +550,34 @@ async function houseLook(
   if (textures.size === 0 && decorModels.size === 0) return null;
   const group = new Group();
   group.name = 'props:glb:house';
-  const materials = texturedMaterials(HOUSE_TEXTURE_KEYS, textures);
-  const geometries = mergeTexturedProps(
-    indices,
-    props,
-    heightAt,
-    housePartsLocal,
-    (key) => TEXTURE_REPEAT_M[key],
-  );
+  const owned: Array<{ dispose(): void }> = [];
+  const materials = texturedMaterials(HOUSE_TEXTURE_KEYS, textures, owned);
+  const repeat = (key: (typeof HOUSE_TEXTURE_KEYS)[number]) => TEXTURE_REPEAT_M[key];
+  const geometries = mergeTexturedProps(indices, props, heightAt, houseBodyParts, repeat);
+  owned.push(...geometries.values());
   addAll(group, mergedMeshes('props:glb:house', geometries, materials, true));
+
+  // One roof mesh and material per house (M4.3.1 §5.4: each roof fades on its own).
+  const roofMaterial = materials.get('roof') as MeshLambertMaterial;
+  const boxes: RoofBox[] = [];
+  const roofs: HouseRoof[] = [];
+  for (const index of indices) {
+    const prop = props[index] as MapProp;
+    const geometry = mergeTexturedProps([index], props, heightAt, houseRoofParts, repeat).get(
+      'roof',
+    );
+    if (!geometry) continue;
+    const material = roofMaterial.clone();
+    material.name = `props:roof:${index}`;
+    const mesh = new Mesh(geometry, material);
+    mesh.name = `props:glb:house:roof:${index}`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    owned.push(geometry, material);
+    boxes.push(roofBoxOf(prop, heightAt(prop.x, prop.z) - PROP_SINK_M));
+    roofs.push({ mesh, material, opacity: 1 });
+  }
 
   const templates = templatesOf(decorModels);
   const batch = new InstanceBatch();
@@ -375,26 +589,15 @@ async function houseLook(
       const assetId = decor[HOUSE_DECOR_SLOTS.indexOf(spot.slot)];
       const template = assetId ? templates.get(assetId) : undefined;
       if (!assetId || !template) continue;
-      const fit = fitMatrix(template.bounds, 'height', {
-        width: spot.height,
-        height: spot.height,
-        depth: spot.height,
-      });
-      // Wall decor: back on the wall plane, so the model centre moves out by half its depth.
-      const outward = spot.slot === 'chimney' ? 0 : fit.size.depth / 2 - DECOR_EMBED_M;
-      const local = new Matrix4()
-        .compose(new Vector3(spot.x, spot.y, spot.z), yawQuaternion(spot.yaw), new Vector3(1, 1, 1))
-        .multiply(new Matrix4().makeTranslation(0, 0, outward))
-        .multiply(fit.matrix);
-      batch.add(assetId, new Matrix4().multiplyMatrices(world, local), grey(1));
+      batch.add(
+        assetId,
+        decorMatrix(world, template.bounds, spot, spot.slot !== 'chimney'),
+        grey(1),
+      );
     }
   }
   addAll(group, batch.build('props:glb:house_decor', templates, false));
-  return {
-    group,
-    thinned: [],
-    owned: [...materials.values(), ...geometries.values()],
-  };
+  return { group, thinned: [], owned, roofs: { boxes, list: roofs } };
 }
 
 async function bridgeLook(
@@ -406,7 +609,8 @@ async function bridgeLook(
 ): Promise<Look | null> {
   const textures = await loadTextures(registry, visual.textures ?? {});
   if (textures.size === 0) return null;
-  const materials = texturedMaterials(BRIDGE_TEXTURE_KEYS, textures);
+  const owned: Array<{ dispose(): void }> = [];
+  const materials = texturedMaterials(BRIDGE_TEXTURE_KEYS, textures, owned);
   const geometries = mergeTexturedProps(
     indices,
     props,
@@ -414,10 +618,11 @@ async function bridgeLook(
     (prop) => bridgePartsLocal(prop),
     (key) => TEXTURE_REPEAT_M[key],
   );
+  owned.push(...geometries.values());
   const group = new Group();
   group.name = 'props:glb:bridge';
   addAll(group, mergedMeshes('props:glb:bridge', geometries, materials, false));
-  return { group, thinned: [], owned: [...materials.values(), ...geometries.values()] };
+  return { group, thinned: [], owned };
 }
 
 /** Walls and fences: `variants[0]` repeated along the prop width, each piece fitted. */
@@ -472,7 +677,10 @@ async function segmentLook(
   return { group, thinned: [], owned: [] };
 }
 
-/** Ruined tower and stalls: one fitted variant per prop (stalls with barrels and crates). */
+/**
+ * Ruined tower, stalls and the well: one fitted variant per prop (stalls with barrels, crates and
+ * produce; the well with a bucket beside it).
+ */
 async function fittedLook(
   model: PropModel,
   indices: readonly number[],
@@ -482,7 +690,7 @@ async function fittedLook(
   registry: AssetRegistry,
 ): Promise<Look | null> {
   const variants = visual.variants ?? [];
-  const decor = model === 'stall' ? (visual.decor ?? []) : [];
+  const decor = model === 'stall' || model === 'well' ? (visual.decor ?? []) : [];
   const templates = templatesOf(await loadModels(registry, [...variants, ...decor]));
   const available = variants.filter((id) => templates.has(id));
   if (available.length === 0) return null;
@@ -505,20 +713,24 @@ async function fittedLook(
         ? alignedFitMatrix(template.bounds, visual.fit, target)
         : fitMatrix(template.bounds, visual.fit, target);
     batch.add(assetId, new Matrix4().multiplyMatrices(world, fitted.matrix), tint.clone());
+    if (model === 'well') {
+      const bucketId = decor[0];
+      const bucket = bucketId ? templates.get(bucketId) : undefined;
+      if (!bucketId || !bucket) continue;
+      const spot = wellDecor(index, fitted.size.width, fitted.size.depth);
+      decorBatch.add(
+        bucketId,
+        decorMatrix(world, bucket.bounds, { ...spot, y: 0 }, false),
+        grey(1),
+      );
+      continue;
+    }
     if (model !== 'stall') continue;
     for (const spot of stallDecor(prop, index)) {
       const decorId = decor[STALL_DECOR_SLOTS.indexOf(spot.slot)];
       const decorTemplate = decorId ? templates.get(decorId) : undefined;
       if (!decorId || !decorTemplate) continue;
-      const fit = fitMatrix(decorTemplate.bounds, 'height', {
-        width: spot.height,
-        height: spot.height,
-        depth: spot.height,
-      }).matrix;
-      const local = new Matrix4()
-        .compose(new Vector3(spot.x, 0, spot.z), yawQuaternion(spot.yaw), new Vector3(1, 1, 1))
-        .multiply(fit);
-      decorBatch.add(decorId, new Matrix4().multiplyMatrices(world, local), grey(1));
+      decorBatch.add(decorId, decorMatrix(world, decorTemplate.bounds, spot, false), grey(1));
     }
   }
   const group = new Group();
@@ -566,6 +778,220 @@ async function gateLook(
   return { group, thinned: [], owned: [] };
 }
 
+// --- masonry (M4.3.1 §5.1, §5.2) -----------------------------------------------------------------
+
+/** Ground heights along a prop's centre line and both faces (to sink the foundation). */
+function groundSamples(prop: MapProp, heightAt: HeightAt, halfLength: number, halfDepth: number) {
+  const cos = Math.cos(prop.rot);
+  const sin = Math.sin(prop.rot);
+  const samples: number[] = [];
+  for (const t of [-1, -0.5, 0, 0.5, 1]) {
+    for (const s of [-1, 0, 1]) {
+      const lx = t * halfLength;
+      const lz = s * halfDepth;
+      // Local → world (three's rotation about +Y).
+      samples.push(heightAt(prop.x + lx * cos + lz * sin, prop.z - lx * sin + lz * cos));
+    }
+  }
+  return samples;
+}
+
+/**
+ * Loads the masonry textures. A missing `wall` texture falls back to stone courses cut from the
+ * brick band of the `cap` trim sheet (`TRIM_BRICK_COURSES`), or to the flat stone colour.
+ */
+async function masonryMaterials(
+  visual: PropVisual,
+  registry: AssetRegistry,
+  owned: Array<{ dispose(): void }>,
+): Promise<{
+  materials: Map<MasonryKey, MeshLambertMaterial>;
+  loaded: number;
+  options: MasonryOptions;
+}> {
+  const textures = await loadTextures(registry, visual.textures ?? {});
+  const loaded = textures.size;
+  const cap = textures.get('cap');
+  const courses = !textures.has('wall') && cap !== undefined;
+  if (courses) textures.set('wall', cap);
+  const materials = texturedMaterials(
+    ['wall', 'cap', 'roof', 'iron', 'timber'] as const,
+    textures,
+    owned,
+    MASONRY_COLORS,
+  );
+  return { materials, loaded, options: courses ? { wallCourses: TRIM_BRICK_COURSES } : {} };
+}
+
+/**
+ * Town walls as textured masonry: every wall prop is a box (map size) with plinth, cap course and
+ * battlements, all merged per material (2 draw calls), per-wall shade jitter.
+ */
+async function masonryWallLook(
+  indices: readonly number[],
+  props: readonly MapProp[],
+  heightAt: HeightAt,
+  visual: PropVisual,
+  registry: AssetRegistry,
+): Promise<Look | null> {
+  const owned: Array<{ dispose(): void }> = [];
+  const { materials, loaded, options } = await masonryMaterials(visual, registry, owned);
+  if (loaded === 0) {
+    for (const item of owned) item.dispose();
+    return null;
+  }
+  const items: MasonryItem[] = indices.map((index) => {
+    const prop = props[index] as MapProp;
+    const size = propSize(prop);
+    const world = propWorld(prop, heightAt);
+    const originY = world.elements[13];
+    const foundation = foundationDepth(
+      originY,
+      groundSamples(prop, heightAt, size.width / 2, size.depth / 2),
+    );
+    return {
+      shape: wallShape(prop, visual.battlements, foundation, propShade(index, WALL_SHADE)),
+      world,
+    };
+  });
+  const geometries = buildMasonry(items, options);
+  owned.push(...geometries.values());
+  const group = new Group();
+  group.name = 'props:glb:wall';
+  addAll(group, mergedMeshes('props:glb:wall', geometries, materials, true));
+  return { group, thinned: [], owned };
+}
+
+/**
+ * The town gate as textured masonry: towers with pyramid roofs beside the walkable opening, a
+ * lintel with battlements, the raised portcullis (`decor[0]`, procedural iron bars while it is
+ * missing) and banners on the towers (`decor[1]`).
+ */
+async function masonryGateLook(
+  indices: readonly number[],
+  props: readonly MapProp[],
+  heightAt: HeightAt,
+  visual: PropVisual,
+  registry: AssetRegistry,
+): Promise<Look | null> {
+  const owned: Array<{ dispose(): void }> = [];
+  const decor = visual.decor ?? [];
+  const [{ materials, loaded, options }, decorModels] = await Promise.all([
+    masonryMaterials(visual, registry, owned),
+    loadModels(registry, decor),
+  ]);
+  if (loaded === 0) {
+    for (const item of owned) item.dispose();
+    return null;
+  }
+  const templates = templatesOf(decorModels);
+  const portcullisId = decor[0];
+  const bannerId = decor[1];
+  const portcullis = portcullisId ? templates.get(portcullisId) : undefined;
+  const banner = bannerId ? templates.get(bannerId) : undefined;
+  const decorBatch = new InstanceBatch();
+  const items: MasonryItem[] = [];
+  for (const index of indices) {
+    const prop = props[index] as MapProp;
+    const layout = gateLayout(prop);
+    const world = propWorld(prop, heightAt);
+    const originY = world.elements[13];
+    const halfLength = layout.opening / 2 + layout.towerSize;
+    const foundation = foundationDepth(
+      originY,
+      groundSamples(prop, heightAt, halfLength, layout.towerSize / 2),
+    );
+    const shape = gateShape(prop, visual.battlements, foundation);
+    if (portcullisId && portcullis) {
+      const { y, height, width } = layout.portcullis;
+      const fit = alignedFitMatrix(portcullis.bounds, 'stretch', {
+        width,
+        height,
+        depth: PORTCULLIS_MODEL_DEPTH_M,
+      }).matrix;
+      const local = new Matrix4().makeTranslation(0, y, 0).multiply(fit);
+      decorBatch.add(portcullisId, new Matrix4().multiplyMatrices(world, local), grey(1));
+    } else {
+      shape.boxes.push(...portcullisBars(layout));
+    }
+    if (bannerId && banner) {
+      for (const spot of gateBanners(layout)) {
+        decorBatch.add(bannerId, decorMatrix(world, banner.bounds, spot, true), grey(1));
+      }
+    }
+    items.push({ shape, world });
+  }
+  const geometries = buildMasonry(items, options);
+  owned.push(...geometries.values());
+  const group = new Group();
+  group.name = 'props:glb:gate';
+  addAll(group, mergedMeshes('props:glb:gate', geometries, materials, true));
+  addAll(group, decorBatch.build('props:glb:gate_decor', templates, true));
+  return { group, thinned: [], owned };
+}
+
+/**
+ * Textures of the masonry well (fallback while `asset.town_well` is missing): the stone of the
+ * town wall, roof tiles and timber of the houses. Null when the world has no textured walls.
+ */
+function wellFallbackVisual(visuals: WorldVisuals): PropVisual | null {
+  const stone = visuals.props.wall?.textures;
+  const house = visuals.props.house?.textures;
+  if (!stone) return null;
+  const textures: NonNullable<PropVisual['textures']> = { ...stone };
+  const roof = house?.roof ?? visuals.props.gate?.textures?.roof;
+  if (roof) textures.roof = roof;
+  if (house?.timber) textures.timber = house.timber;
+  const decor = visuals.props.well?.decor;
+  return { textures, fit: 'footprint', ...(decor ? { decor } : {}) };
+}
+
+/** The well as procedural masonry (ring, posts, pyramid roof) with the bucket beside it. */
+async function masonryWellLook(
+  indices: readonly number[],
+  props: readonly MapProp[],
+  heightAt: HeightAt,
+  visual: PropVisual,
+  registry: AssetRegistry,
+): Promise<Look | null> {
+  const owned: Array<{ dispose(): void }> = [];
+  const decor = visual.decor ?? [];
+  const [{ materials, loaded, options }, decorModels] = await Promise.all([
+    masonryMaterials(visual, registry, owned),
+    loadModels(registry, decor),
+  ]);
+  if (loaded === 0) {
+    for (const item of owned) item.dispose();
+    return null;
+  }
+  const templates = templatesOf(decorModels);
+  const bucketId = decor[0];
+  const bucket = bucketId ? templates.get(bucketId) : undefined;
+  const decorBatch = new InstanceBatch();
+  const items: MasonryItem[] = indices.map((index) => {
+    const prop = props[index] as MapProp;
+    const world = propWorld(prop, heightAt);
+    if (bucketId && bucket) {
+      // Ring diameter (`wellShape`) + a margin, so the bucket stands clear of the ring.
+      const size = Math.min(propSize(prop).width, propSize(prop).depth) * 0.72 + 0.4;
+      const spot = wellDecor(index, size, size);
+      decorBatch.add(
+        bucketId,
+        decorMatrix(world, bucket.bounds, { ...spot, y: 0 }, false),
+        grey(1),
+      );
+    }
+    return { shape: wellShape(prop), world };
+  });
+  const geometries = buildMasonry(items, options);
+  owned.push(...geometries.values());
+  const group = new Group();
+  group.name = 'props:glb:well';
+  addAll(group, mergedMeshes('props:glb:well', geometries, materials, true));
+  addAll(group, decorBatch.build('props:glb:well_decor', templates, false));
+  return { group, thinned: [], owned };
+}
+
 const INSTANCED: ReadonlySet<PropModel> = new Set(INSTANCED_MODELS);
 
 /** The GLB look builder of a model (null = stays procedural). */
@@ -590,12 +1016,21 @@ function lookBuilder(
     case 'bridge':
       return (_m, ...rest) => bridgeLook(...rest);
     case 'wall':
+      // M4.3.1: textured masonry; an entry with only `variants` keeps the M4.3 segment look.
+      return (m, indices, props, heightAt, visual, registry) =>
+        visual.textures
+          ? masonryWallLook(indices, props, heightAt, visual, registry)
+          : segmentLook(m, indices, props, heightAt, visual, registry);
     case 'fence':
       return segmentLook;
     case 'gate':
-      return (_m, ...rest) => gateLook(...rest);
+      return (_m, indices, props, heightAt, visual, registry) =>
+        visual.textures
+          ? masonryGateLook(indices, props, heightAt, visual, registry)
+          : gateLook(indices, props, heightAt, visual, registry);
     case 'ruin_tower':
     case 'stall':
+    case 'well':
       return fittedLook;
     default:
       return null;
@@ -610,21 +1045,87 @@ function disposeLook(look: Look): void {
   look.group.removeFromParent();
 }
 
+/** Options of `createPropLayer` (tests). */
+export interface PropLayerOptions {
+  /** Milliseconds clock for the roof fade (default `performance.now`). */
+  readonly now?: () => number;
+}
+
+/** Longest step fed to the roof fade (s): a background tab resumes without a jump. */
+const MAX_FADE_STEP_S = 0.1;
+/** The tree LOD is re-evaluated once the camera moved this far (m) or the setup changed. */
+const LOD_MOVE_M = 1;
+
+/** Shows the near or the far meshes of a batch (near when it has no far twin). */
+function showLod(batch: LodBatch, far: boolean): void {
+  const useFar = far && batch.far !== null;
+  for (const mesh of batch.near) mesh.visible = !useFar;
+  if (batch.far) for (const mesh of batch.far) mesh.visible = useFar;
+}
+
+/** Applies a roof opacity: transparent without depth writes only while it is faded. */
+function setRoofOpacity(roof: HouseRoof, opacity: number): void {
+  roof.opacity = opacity;
+  const material = roof.material;
+  material.opacity = opacity;
+  const transparent = opacity < 0.999;
+  if (material.transparent !== transparent) {
+    material.transparent = transparent;
+    material.depthWrite = !transparent;
+    // `transparent` is part of the shader program (OPAQUE define).
+    material.needsUpdate = true;
+  }
+}
+
 /** Props of `scene` on `heightAt`, procedural until (and unless) the GLB look is ready. */
 export function createPropLayer(
   scene: ZoneScene,
   heightAt: HeightAt,
   assets: PropLayerAssets | null = null,
+  options: PropLayerOptions = {},
 ): PropLayer {
   const group = new Group();
   group.name = `props:${scene.id}`;
   const procedural: Props = buildProps(scene, heightAt);
   group.add(procedural.group);
+  const now = options.now ?? (() => performance.now());
 
   const looks = new Map<PropModel, Look>();
   let quality: PropLayerQuality = { propModels: false, vegetationDensity: 1 };
   let disposed = false;
   let building: Promise<void> | null = null;
+  /** Far-variant loads in flight (settled() waits for them too). */
+  const pending = new Set<Promise<void>>();
+  // updateView state (preallocated: no allocation per frame).
+  let lastFrameMs: number | null = null;
+  let fadeFlags = new Uint8Array(0);
+  let lodDirty = true;
+  let lodCameraX = Number.NaN;
+  let lodCameraZ = Number.NaN;
+  /** Every tree chunk with a LOD and the house roofs (rebuilt in `apply`, read per frame). */
+  let lodChunks: LodChunk[] = [];
+  let houseRoofs: Look['roofs'] | null = null;
+
+  const lodDistance = () => (quality.propModels ? (quality.treeLodDistanceM ?? 0) : 0);
+
+  /** Starts loading the far trees of every tree look once a preset uses them. */
+  const requestFar = () => {
+    if (!assets || lodDistance() <= 0) return;
+    for (const [model, look] of looks) {
+      const lod = look.lod;
+      if (!lod || lod.requested) continue;
+      lod.requested = true;
+      const job: Promise<void> = attachFarTrees(look, model, assets.registry).then(
+        (built) => {
+          if (disposed || looks.get(model) !== look) return;
+          if (built) lodDirty = true;
+        },
+        () => {},
+      );
+      pending.add(job);
+      void job.finally(() => pending.delete(job));
+    }
+  };
 
   const apply = () => {
     for (const model of procedural.byModel.keys()) {
@@ -637,6 +1138,13 @@ export function createPropLayer(
         mesh.count = keptCount(sorted, quality.vegetationDensity);
       }
     }
+    const roofs = looks.get('house')?.roofs;
+    if (roofs && fadeFlags.length !== roofs.list.length)
+      fadeFlags = new Uint8Array(roofs.list.length);
+    lodChunks = [...looks.values()].flatMap((look) => look.lod?.chunks ?? []);
+    houseRoofs = looks.get('house')?.roofs ?? null;
+    lodDirty = true;
+    requestFar();
   };
 
   const build = (source: PropLayerAssets): Promise<void> => {
@@ -647,12 +1155,21 @@ export function createPropLayer(
       byModel.set(prop.model, list);
     });
     const jobs: Promise<void>[] = [];
+    const wellFallback = wellFallbackVisual(source.visuals);
     for (const [model, indices] of byModel) {
-      const visual = source.visuals.props[model];
+      const visual = source.visuals.props[model] ?? (model === 'well' ? wellFallback : undefined);
       const builder = lookBuilder(model);
       if (!visual || !builder) continue;
+      const job = builder(model, indices, scene.props, heightAt, visual, source.registry).then(
+        // M4.3.1: without the well model, the well is built as masonry from the town textures.
+        async (look) =>
+          look ??
+          (model === 'well' && wellFallback
+            ? masonryWellLook(indices, scene.props, heightAt, wellFallback, source.registry)
+            : null),
+      );
       jobs.push(
-        builder(model, indices, scene.props, heightAt, visual, source.registry).then(
+        job.then(
           (look) => {
             if (!look) return;
             if (disposed) {
@@ -671,16 +1188,67 @@ export function createPropLayer(
     return Promise.all(jobs).then(() => undefined);
   };
 
+  /** Roof fade (§5.4): every frame while a look with roofs is shown. */
+  const updateRoofs = (camera: Vector3, focus: Vector3, dtS: number) => {
+    const roofs = houseRoofs;
+    if (!roofs || roofs.list.length === 0) return;
+    const fade = quality.propModels && quality.roofFade === true;
+    if (fade) roofsToFade(roofs.boxes, camera, focus, fadeFlags);
+    for (let i = 0; i < roofs.list.length; i++) {
+      const roof = roofs.list[i] as HouseRoof;
+      const target = fade && fadeFlags[i] === 1 ? ROOF_FADE_OPACITY : 1;
+      if (roof.opacity === target) continue;
+      // Without fading (preset switched) the roofs snap back at once.
+      setRoofOpacity(roof, fade ? stepOpacity(roof.opacity, target, dtS) : target);
+    }
+  };
+
+  /** Tree LOD (§5.5): per chunk, near or far set by the camera distance to the chunk centre. */
+  const updateLod = (camera: Vector3) => {
+    const dx = camera.x - lodCameraX;
+    const dz = camera.z - lodCameraZ;
+    if (!lodDirty && dx * dx + dz * dz < LOD_MOVE_M * LOD_MOVE_M) return;
+    lodDirty = false;
+    lodCameraX = camera.x;
+    lodCameraZ = camera.z;
+    const distance = lodDistance();
+    for (let l = 0; l < lodChunks.length; l++) {
+      const chunk = lodChunks[l] as LodChunk;
+      const far = treeLodFar(
+        chunk.far,
+        Math.hypot(camera.x - chunk.x, camera.z - chunk.z),
+        distance,
+      );
+      chunk.far = far;
+      for (let b = 0; b < chunk.batches.length; b++) showLod(chunk.batches[b] as LodBatch, far);
+    }
+  };
+
   apply();
   return {
     group,
     setQuality(next) {
-      quality = { propModels: next.propModels, vegetationDensity: next.vegetationDensity };
+      quality = {
+        propModels: next.propModels,
+        vegetationDensity: next.vegetationDensity,
+        ...(next.treeLodDistanceM !== undefined ? { treeLodDistanceM: next.treeLodDistanceM } : {}),
+        ...(next.roofFade !== undefined ? { roofFade: next.roofFade } : {}),
+      };
       if (quality.propModels && assets && !building) building = build(assets);
       apply();
     },
-    settled() {
-      return building ?? Promise.resolve();
+    updateView(camera, focus) {
+      const ms = now();
+      const dtS =
+        lastFrameMs === null ? 0 : Math.min(Math.max(ms - lastFrameMs, 0) / 1000, MAX_FADE_STEP_S);
+      lastFrameMs = ms;
+      if (disposed || looks.size === 0) return;
+      updateRoofs(camera, focus, dtS);
+      updateLod(camera);
+    },
+    async settled() {
+      await (building ?? Promise.resolve());
+      while (pending.size > 0) await Promise.all([...pending]);
     },
     dispose() {
       disposed = true;

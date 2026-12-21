@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { bindEscapeKey, isPlainEscape, isTextEntry, type EscapeKeyLike } from './escape-key';
+import { beginKeyCapture, isKeyCaptureActive } from './key-capture';
 
 const ESC: EscapeKeyLike = {
   key: 'Escape',
@@ -102,5 +103,22 @@ describe('bindEscapeKey', () => {
     target.dispatchEvent(fakeKey({ key: 'Enter' }));
     target.dispatchEvent(fakeKey({ ctrlKey: true }));
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('leaves Escape to an active key capture (rebinding, M4.5)', () => {
+    const target = new EventTarget();
+    const handler = vi.fn(() => true);
+    bindEscapeKey(handler, target);
+    const end = beginKeyCapture();
+    expect(isKeyCaptureActive()).toBe(true);
+    const during = fakeKey();
+    target.dispatchEvent(during);
+    expect(handler).not.toHaveBeenCalled();
+    expect(during.defaultPrevented).toBe(false);
+    end();
+    end();
+    expect(isKeyCaptureActive()).toBe(false);
+    target.dispatchEvent(fakeKey());
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,6 +2,8 @@ import type { GameModule } from '../core';
 import { aiModule } from './ai';
 import { aoiModule } from './aoi';
 import { combatModule } from './combat';
+import { gmModule } from './gm';
+import { locomotionModule } from './locomotion';
 import { movementModule } from './movement';
 import { presenceModule } from './presence';
 import { progressionModule } from './progression';
@@ -22,7 +24,10 @@ export const GAME_MODULES: readonly GameModule[] = [
   aoiModule,
   vitalsModule,
   combatModule,
+  locomotionModule,
   spawnModule,
   aiModule,
   progressionModule,
+  // M4.7: GM world effects (teleport); resolves after aoi (ties by id).
+  gmModule,
 ];

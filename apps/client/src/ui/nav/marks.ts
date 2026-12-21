@@ -1,0 +1,128 @@
+/**
+ * Map marks of the minimap and the zone map (docs/milestones/M4.5.md §7.3–7.4). Pure: which
+ * dots to draw, where and how. Only entities from `NavSource.entities()` (the client's AOI state)
+ * become dots, so the map never shows more than the 3D view could.
+ */
+import type { ConBandRules } from '@ronnage/content-schema';
+import { conBand } from '@ronnage/shared';
+import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
+import { clampToRadius, projectToCircle, type CircleView } from './geometry';
+import { CON_COLORS, PIN_COLOR, PLAYER_COLOR, TOWN_COLOR } from './palette';
+
+/**
+ * The fields of a map entity the marks read; `MarkEntity` (index.ts) has exactly this shape. Kept
+ * structural so the pure modules never import the facade (no import cycle).
+ */
+export interface MarkEntity {
+  id: number;
+  kind: 'player' | 'mob';
+  x: number;
+  z: number;
+  dead: boolean;
+  level: number;
+  aggressive: boolean;
+}
+
+export type MarkShape = 'diamond' | 'circle' | 'triangle' | 'pin' | 'town';
+
+export interface MarkStyle {
+  shape: MarkShape;
+  color: string;
+  /** Dead mob: drawn faded. */
+  faded: boolean;
+  /** The selected target: ring around the dot. */
+  ring: boolean;
+}
+
+/** Shape and colour of an entity dot: players blue diamonds, mobs by difficulty, aggressive = ▲. */
+export function entityMarkStyle(
+  entity: MarkEntity,
+  selfLevel: number,
+  conBands: ConBandRules | null,
+  targetId: number | null,
+): MarkStyle {
+  const ring = targetId !== null && entity.id === targetId;
+  if (entity.kind === 'player') {
+    return { shape: 'diamond', color: PLAYER_COLOR, faded: entity.dead, ring };
+  }
+  const band = conBands ? conBand(selfLevel, entity.level, conBands) : 'even';
+  return {
+    shape: entity.aggressive ? 'triangle' : 'circle',
+    color: CON_COLORS[band],
+    faded: entity.dead,
+    ring,
+  };
+}
+
+/** A mark placed on a round map: pixel offset from the circle centre. */
+export interface CircleMark extends MarkStyle {
+  key: string;
+  sx: number;
+  sy: number;
+  /** Pulled onto the rim because the point lies outside (town and pin only). */
+  clamped: boolean;
+}
+
+export interface CircleMarkOptions {
+  selfLevel: number;
+  conBands: ConBandRules | null;
+  targetId: number | null;
+  pin: { x: number; z: number } | null;
+  town: { x: number; z: number } | null;
+  /** Rim inset in pixels for clamped marks (so the icon stays fully inside). */
+  rimInsetPx?: number;
+}
+
+/**
+ * Marks of a round map in draw order (town, pin, entities, target last): entities outside the
+ * circle are left out, the town and the pin stick to the rim.
+ */
+export function circleMarks(
+  view: CircleView,
+  entities: Iterable<MarkEntity>,
+  options: CircleMarkOptions,
+): CircleMark[] {
+  const marks: CircleMark[] = [];
+  const rim = Math.max(0, view.radiusPx - (options.rimInsetPx ?? 6));
+  const fixed = (key: string, point: { x: number; z: number }, shape: MarkShape, color: string) => {
+    const offset = projectToCircle(view, point.x, point.z);
+    const clamped = clampToRadius(offset.sx, offset.sy, rim);
+    marks.push({ key, shape, color, faded: false, ring: false, ...clamped });
+  };
+  if (options.town) fixed('town', options.town, 'town', TOWN_COLOR);
+  if (options.pin) fixed('pin', options.pin, 'pin', PIN_COLOR);
+
+  const r2 = view.radiusPx * view.radiusPx;
+  let target: CircleMark | null = null;
+  for (const entity of entities) {
+    const { sx, sy } = projectToCircle(view, entity.x, entity.z);
+    if (sx * sx + sy * sy > r2) continue;
+    const style = entityMarkStyle(entity, options.selfLevel, options.conBands, options.targetId);
+    const mark: CircleMark = {
+      key: `${entity.kind}:${entity.id}`,
+      sx,
+      sy,
+      clamped: false,
+      ...style,
+    };
+    if (style.ring) target = mark;
+    else marks.push(mark);
+  }
+  if (target) marks.push(target);
+  return marks;
+}
+
+/** Zoom index after `steps` (+1 = closer, −1 = farther), clamped to `MINIMAP_ZOOM_RADII_M`. */
+export function stepMinimapZoom(current: number, steps: number): number {
+  const max = MINIMAP_ZOOM_RADII_M.length - 1;
+  const base = Number.isInteger(current) ? Math.min(Math.max(current, 0), max) : 1;
+  // Index 0 is the closest view (smallest radius): zooming in moves towards 0.
+  const next = base - Math.trunc(Number.isFinite(steps) ? steps : 0);
+  return Math.min(Math.max(next, 0), max);
+}
+
+export function minimapRadiusM(zoom: number): number {
+  const max = MINIMAP_ZOOM_RADII_M.length - 1;
+  const index = Number.isInteger(zoom) ? Math.min(Math.max(zoom, 0), max) : 1;
+  return MINIMAP_ZOOM_RADII_M[index] as number;
+}

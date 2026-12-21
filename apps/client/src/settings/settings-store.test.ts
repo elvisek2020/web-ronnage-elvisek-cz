@@ -11,8 +11,11 @@ import {
   deepEqual,
   normalizeSensitivity,
   normalizeVolume,
+  loadStoredSettings,
+  migrateBindingsToV3,
   parseStoredSettings,
 } from './settings-store';
+import { defaultBindings, type KeyActionId, type KeySlots } from '../input/keymap';
 
 class MemoryStorage implements SettingsStorage {
   readonly data = new Map<string, string>();
@@ -31,7 +34,7 @@ function changed(settings: ClientSettings): ClientSettings {
     ...settings,
     audio: { ...settings.audio, music: { volume: 25, muted: true } },
     graphics: { quality: 'low', showFps: true },
-    camera: { sensitivity: 1.5, invert: true },
+    camera: { sensitivity: 1.5, invert: true, autoFollow: false },
   };
 }
 
@@ -43,7 +46,7 @@ describe('parseStoredSettings', () => {
   });
 
   it('returns defaults for a newer version', () => {
-    const newer = { ...changed(DEFAULT_SETTINGS), version: 2 };
+    const newer = { ...changed(DEFAULT_SETTINGS), version: 4 };
     expect(parseStoredSettings(JSON.stringify(newer))).toEqual(DEFAULT_SETTINGS);
   });
 
@@ -68,7 +71,7 @@ describe('parseStoredSettings', () => {
       camera: { sensitivity: 0.33, invert: 1 },
     });
     expect(parseStoredSettings(raw)).toEqual({
-      version: 1,
+      version: 3,
       audio: {
         master: { volume: 100, muted: true },
         music: { volume: 56, muted: false },
@@ -77,7 +80,10 @@ describe('parseStoredSettings', () => {
         ambient: { volume: 50, muted: false },
       },
       graphics: { quality: 'high', showFps: true },
-      camera: { sensitivity: 0.35, invert: false },
+      camera: { sensitivity: 0.35, invert: false, autoFollow: true },
+      // M4.5: a v1 record gets the defaults of the v2 sections.
+      controls: DEFAULT_SETTINGS.controls,
+      interface: DEFAULT_SETTINGS.interface,
     } satisfies ClientSettings);
   });
 
@@ -155,7 +161,7 @@ describe('createSettingsStore', () => {
 
   it('does not overwrite settings of a newer version on load', () => {
     const storage = new MemoryStorage();
-    const newer = JSON.stringify({ version: 2, future: true });
+    const newer = JSON.stringify({ version: 4, future: true });
     storage.data.set(SETTINGS_STORAGE_KEY, newer);
     const store = createSettingsStore({ storage });
     expect(store.get()).toEqual(DEFAULT_SETTINGS);
@@ -199,7 +205,7 @@ describe('createSettingsStore', () => {
     const listener = vi.fn();
     store.subscribe(listener);
     const bad = [
-      { ...DEFAULT_SETTINGS, version: 2 },
+      { ...DEFAULT_SETTINGS, version: 4 },
       { ...DEFAULT_SETTINGS, graphics: { quality: 'ultra', showFps: false } },
       {
         ...DEFAULT_SETTINGS,
@@ -209,7 +215,7 @@ describe('createSettingsStore', () => {
         ...DEFAULT_SETTINGS,
         audio: { ...DEFAULT_SETTINGS.audio, ui: { volume: 5.5, muted: false } },
       },
-      { ...DEFAULT_SETTINGS, camera: { sensitivity: 4, invert: false } },
+      { ...DEFAULT_SETTINGS, camera: { sensitivity: 4, invert: false, autoFollow: true } },
       { ...DEFAULT_SETTINGS, extra: true },
     ];
     for (const value of bad) {
@@ -314,5 +320,113 @@ describe('createSettingsStore', () => {
     const store = createSettingsStore({ storage: null });
     store.set(changed(DEFAULT_SETTINGS));
     expect(store.get()).toEqual(changed(DEFAULT_SETTINGS));
+  });
+});
+
+describe('settings v2 → v3 key migration (M4.6)', () => {
+  /** v2 default bindings (M4.5): no move actions, stop on S, camera Q/E without arrows. */
+  function v2Bindings(): Record<string, KeySlots> {
+    const bindings: Record<string, KeySlots> = { ...defaultBindings() };
+    for (const id of ['move_forward', 'move_back', 'move_left', 'move_right']) delete bindings[id];
+    bindings.stop = ['KeyS', null];
+    bindings.camera_left = ['KeyQ', null];
+    bindings.camera_right = ['KeyE', null];
+    return bindings;
+  }
+  const v2Record = (bindings: Record<string, KeySlots>, version: number | null = 2) =>
+    JSON.stringify({
+      ...(version === null ? {} : { version }),
+      controls: { bindings, alwaysRun: true },
+    });
+
+  it('moves stop from S to X and gives the move actions W/S/A/D', () => {
+    const { settings, migration } = loadStoredSettings(v2Record(v2Bindings()));
+    expect(migration.stopMoved).toBe(true);
+    expect(settings.controls.bindings).toEqual(defaultBindings());
+    expect(settings.controls.alwaysRun).toBe(true);
+  });
+
+  it('keeps a custom stop and leaves a move slot empty when its key is taken', () => {
+    const bindings = v2Bindings();
+    bindings.stop = ['KeyB', null];
+    bindings.map = ['KeyW', null];
+    const { settings, migration } = loadStoredSettings(v2Record(bindings));
+    expect(migration.stopMoved).toBe(false);
+    expect(settings.controls.bindings.stop).toEqual(['KeyB', null]);
+    expect(settings.controls.bindings.map).toEqual(['KeyW', null]);
+    expect(settings.controls.bindings.move_forward).toEqual([null, null]);
+    expect(settings.controls.bindings.move_back).toEqual(['KeyS', null]);
+    expect(settings.controls.bindings.move_left).toEqual(['KeyA', null]);
+  });
+
+  it('a custom stop on another key keeps S for walking back free only if unused', () => {
+    const bindings = v2Bindings();
+    bindings.stop = ['KeyS', 'KeyB'];
+    const { settings } = loadStoredSettings(v2Record(bindings));
+    expect(settings.controls.bindings.stop).toEqual(['KeyS', 'KeyB']);
+    expect(settings.controls.bindings.move_back).toEqual([null, null]);
+  });
+
+  it('stop on its v2 default stays empty when X is taken by another action', () => {
+    const bindings = v2Bindings();
+    bindings.attack = ['KeyX', null];
+    const { settings, migration } = loadStoredSettings(v2Record(bindings));
+    expect(migration.stopMoved).toBe(false);
+    expect(settings.controls.bindings.stop).toEqual([null, null]);
+    expect(settings.controls.bindings.move_back).toEqual(['KeyS', null]);
+  });
+
+  it('adds the arrow keys to the camera rotation only when free and still on v2 defaults', () => {
+    const bindings = v2Bindings();
+    bindings.camera_right = ['KeyE', 'KeyG'];
+    bindings.minimap_zoom_in = ['ArrowLeft', null];
+    const { settings } = loadStoredSettings(v2Record(bindings));
+    expect(settings.controls.bindings.camera_left).toEqual(['KeyQ', null]);
+    expect(settings.controls.bindings.camera_right).toEqual(['KeyE', 'KeyG']);
+  });
+
+  it('a record without a version counts as old; a v1 record without controls gets v3 defaults', () => {
+    expect(loadStoredSettings(v2Record(v2Bindings(), null)).migration.stopMoved).toBe(true);
+    const v1 = loadStoredSettings(JSON.stringify({ version: 1, graphics: { quality: 'low' } }));
+    expect(v1.migration.stopMoved).toBe(false);
+    expect(v1.settings.controls.bindings).toEqual(defaultBindings());
+  });
+
+  it('a v3 record is not migrated (S on stop is a deliberate choice then)', () => {
+    const bindings = { ...defaultBindings(), stop: ['KeyS', null] as KeySlots };
+    const { settings, migration } = loadStoredSettings(
+      JSON.stringify({ ...DEFAULT_SETTINGS, controls: { bindings, alwaysRun: false } }),
+    );
+    expect(migration.stopMoved).toBe(false);
+    expect(settings.controls.bindings.stop).toEqual(['KeyS', null]);
+  });
+
+  it('migrateBindingsToV3 never creates a conflict', () => {
+    const bindings = { ...defaultBindings() } as Record<KeyActionId, KeySlots>;
+    bindings.stop = ['KeyS', null];
+    bindings.tab_target = ['KeyD', 'KeyA'];
+    const stored: Record<string, unknown> = {
+      stop: bindings.stop,
+      tab_target: bindings.tab_target,
+    };
+    expect(migrateBindingsToV3(bindings, stored)).toBe(true);
+    const codes = Object.values(bindings)
+      .flat()
+      .filter((code): code is string => code !== null);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect(bindings.move_left).toEqual([null, null]);
+    expect(bindings.move_right).toEqual([null, null]);
+  });
+
+  it('the store exposes the migration and writes the migrated record once', () => {
+    const storage = new MemoryStorage();
+    storage.data.set(SETTINGS_STORAGE_KEY, v2Record(v2Bindings()));
+    const store = createSettingsStore({ storage });
+    expect(store.migration.stopMoved).toBe(true);
+    expect(storage.writes).toHaveLength(1);
+    const reloaded = createSettingsStore({ storage });
+    expect(reloaded.migration.stopMoved).toBe(false);
+    expect(reloaded.get().controls.bindings.stop).toEqual(['KeyX', null]);
+    expect(storage.writes).toHaveLength(1);
   });
 });

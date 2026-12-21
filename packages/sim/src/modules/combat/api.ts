@@ -1,5 +1,5 @@
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
-import { MovePath, stopMoving } from '../movement';
+import { MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
 import { CombatStats, Dead, Faction, Health } from '../vitals';
 import { AutoAttack, Target } from './components';
@@ -72,7 +72,8 @@ export function checkTarget(
 /**
  * Starts (or retargets) the auto-attack of `attacker` on `target` (M3.md §5.4): the checks of
  * `combat.attack` steps 1 and 3-7, then sets Target + AutoAttack and emits
- * `combat.auto_attack_started` (not when it already attacks that target). Used by the `attack`
+ * `combat.auto_attack_started` (not when it already attacks that target). M4.6: ends the
+ * attacker's active keyboard steering (`superseded`). Used by the `attack`
  * command (players) and by `ai` (mobs, seq 0).
  */
 export function startAutoAttack(
@@ -91,6 +92,10 @@ export function startAutoAttack(
   );
   if (failure) return { ok: false, reason: failure };
   const seq = options.seq ?? 0;
+  // M4.6 review fix (security-1): an attack and keyboard steering are mutually exclusive own
+  // intents. A new steering intent cancels the attack (subscriptions), and an accepted attack
+  // ends active steering (`superseded`), also when the target is already in reach.
+  stopSteering(ctx, attacker, 'superseded');
   world.add(attacker, Target, { entity: target });
   const current = world.get(attacker, AutoAttack);
   if (current && current.target === target) {

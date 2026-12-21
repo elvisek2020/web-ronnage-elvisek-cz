@@ -8,5 +8,11 @@
  * - `renderCredits`: the CREDITS.md text for a manifest (pure).
  */
 export { buildAssets, type BuildOptions, type BuildReport, writeCredits } from './build';
-export { type AssetCheckIssue, checkAssets, type CheckOptions, glbNodesWithoutRole } from './check';
+export {
+  type AssetCheckIssue,
+  checkAssets,
+  type CheckOptions,
+  glbNodesWithoutRole,
+  plannedAssetIds,
+} from './check';
 export { parseEvidence, renderCredits, sha256 } from './manifest';

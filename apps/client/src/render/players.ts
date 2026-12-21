@@ -19,6 +19,7 @@ import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { resolveLook } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
 import { InterpolationBuffer, type Pose } from './interpolation';
+import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import { lerpAngle, smoothingFactor } from './smoothing';
 
 /** Gap between the head top and the nameplate (m). */
@@ -52,6 +53,8 @@ interface Figure {
   nameplate: HTMLElement;
   nameText: HTMLElement;
   levelText: HTMLElement;
+  /** Layout ref of the nameplate (declutter); `sizeKey` bumps on every content change. */
+  plate: OwnedNameplateRef;
   ring: Mesh;
   buffer: InterpolationBuffer;
   last: PlayerSnapshot;
@@ -126,7 +129,10 @@ export class PlayerFigures {
       heading: player.heading,
       moving: player.moving,
     });
-    if (figure.nameText.textContent !== player.name) figure.nameText.textContent = player.name;
+    if (figure.nameText.textContent !== player.name) {
+      figure.nameText.textContent = player.name;
+      figure.plate.sizeKey++;
+    }
     if (previous.level !== player.level) this.writeLevel(figure);
     if (previous.appearance !== player.appearance || previous.classId !== player.classId) {
       figure.character.setLook(this.lookOf(player));
@@ -168,6 +174,11 @@ export class PlayerFigures {
         height: f.character.height + PICK_HEAD_MARGIN,
       };
     }
+  }
+
+  /** Appends every nameplate to `out` (screen-space declutter, `NameplateDeclutter`). */
+  collectNameplates(out: NameplateRef[]): void {
+    for (const figure of this.figures.values()) out.push(figure.plate);
   }
 
   /** Level-of-detail candidates relative to `(x, z)` (the camera target). */
@@ -325,6 +336,7 @@ export class PlayerFigures {
       nameplate,
       nameText,
       levelText,
+      plate: { id: player.id, object: label, element: nameplate, extraLeftPx: 0, sizeKey: 0 },
       ring,
       buffer: new InterpolationBuffer(),
       last: { ...player },
@@ -344,10 +356,12 @@ export class PlayerFigures {
     const level = figure.last.level;
     figure.levelText.hidden = !(level > 0);
     figure.levelText.textContent = level > 0 ? this.t('ui.combat.nameplate_level', { level }) : '';
+    figure.plate.sizeKey++;
   }
 
   private markSelf(figure: Figure, self: boolean): void {
     figure.ring.visible = self;
     figure.nameplate.classList.toggle('nameplate--self', self);
+    figure.plate.sizeKey++;
   }
 }

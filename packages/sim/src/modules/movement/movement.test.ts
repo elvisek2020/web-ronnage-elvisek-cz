@@ -27,8 +27,12 @@ import {
   PATH_SEARCH_SECTION,
   planMove,
   setImmobile,
+  setSpeedFactor,
+  SpeedFactor,
+  speedFactorOf,
   stopMoving,
 } from './index';
+import { SearchCredit } from './components';
 
 const MODULES = [spatialModule, movementModule];
 const OPEN = createTestZone({
@@ -735,6 +739,7 @@ describe('planMove (M3)', () => {
       speed: 2,
       seq: 3,
       by: 'combat',
+      fixedSpeed: true,
     });
     const report = sim.step();
     expect(movementEvents([report])[0]).toMatchObject({
@@ -1053,5 +1058,126 @@ describe('partial paths and detour (M4.2, ADR 0012)', () => {
     expect(report.commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.detour });
     sim.enqueue(moveTo(e, 6, 1));
     expect(sim.step().commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.busy });
+  });
+});
+
+describe('SpeedFactor and re-timing (M4.5, ADR 0016)', () => {
+  it('multiplies the speed of new plans: player default and MoveSpeed entities', () => {
+    const sim = newSim();
+    const ctx = contextOf(sim);
+    const player = place(sim, 10, 10);
+    const mob = place(sim, 10, 20);
+    sim.world.add(mob, MoveSpeed, { mps: 3 });
+    expect(setSpeedFactor(ctx, player, 1.4)).toBe(false); // not walking: nothing to re-time
+    expect(setSpeedFactor(ctx, mob, 2)).toBe(false);
+    expect(speedFactorOf(sim.world, player)).toBe(1.4);
+    sim.enqueue(moveTo(player, 30, 10, 1));
+    planMove(ctx, mob, { x: 30, z: 20 });
+    const report = sim.step();
+    expect(sim.world.get(player, MovePath)?.speed).toBeCloseTo(7, 12);
+    expect(sim.world.get(player, MovePath)).not.toHaveProperty('fixedSpeed');
+    expect(sim.world.get(mob, MovePath)?.speed).toBe(6);
+    const started = movementEvents([report]).filter((e) => e.type === 'movement.started');
+    expect(started.map((e) => (e.payload as { speed: number }).speed)).toEqual([
+      6,
+      expect.closeTo(7, 12),
+    ]);
+  });
+
+  it('factor 1 removes the component; speedFactorOf is 1 without it and for unknown entities', () => {
+    const sim = newSim();
+    const ctx = contextOf(sim);
+    const e = place(sim, 10, 10);
+    setSpeedFactor(ctx, e, 1.4);
+    expect(sim.world.get(e, SpeedFactor)).toEqual({ factor: 1.4 });
+    setSpeedFactor(ctx, e, 1);
+    expect(sim.world.has(e, SpeedFactor)).toBe(false);
+    expect(speedFactorOf(sim.world, e)).toBe(1);
+    expect(speedFactorOf(sim.world, 9999)).toBe(1);
+  });
+
+  it('an explicit speed ignores the factor, marks the path fixedSpeed and is never re-timed', () => {
+    const sim = newSim();
+    const ctx = contextOf(sim);
+    const e = place(sim, 10, 10);
+    setSpeedFactor(ctx, e, 1.4);
+    planMove(ctx, e, { x: 30, z: 10 }, { speed: 1.6, by: 'ai' });
+    expect(sim.world.get(e, MovePath)).toMatchObject({ speed: 1.6, fixedSpeed: true, by: 'ai' });
+    expect(setSpeedFactor(ctx, e, 1)).toBe(false);
+    expect(setSpeedFactor(ctx, e, 2)).toBe(false);
+    expect(sim.world.get(e, MovePath)?.speed).toBe(1.6);
+    const events = movementEvents([sim.step()]);
+    expect(events.filter((ev) => ev.type === 'movement.retimed')).toHaveLength(0);
+  });
+
+  it('re-times a running path in place: same waypoints, seq and by, one retimed event, no A*', () => {
+    const sections: string[] = [];
+    const profiler: SimProfiler = {
+      measure(section, fn) {
+        sections.push(section);
+        return fn();
+      },
+    };
+    const zoneId = mapZone(WALL_MAP).id;
+    const sim = newSim({ profiler });
+    const ctx = contextOf(sim);
+    const e = place(sim, 1, 1, zoneId);
+    planMove(ctx, e, { x: 1, z: 5 }, { seq: 7, by: 'combat' }); // around the wall gap
+    sim.step();
+    sim.step();
+    const before = sim.world.require(e, MovePath);
+    const credit = sim.world.get(e, SearchCredit);
+    const searches = sections.length;
+    expect(before.waypoints.length).toBeGreaterThan(1);
+
+    expect(setSpeedFactor(ctx, e, 1.4)).toBe(true);
+    const after = sim.world.require(e, MovePath);
+    expect(after).not.toBe(before);
+    // base x factor, computed exactly like setSpeedFactor does (~7 m/s)
+    expect(after).toEqual({ ...before, speed: 5 * 1.4 });
+    expect(sim.world.get(e, SearchCredit)).toEqual(credit);
+    expect(sections.length).toBe(searches);
+
+    const here = pos(sim, e);
+    const events = movementEvents([sim.step()]);
+    expect(events.map((ev) => ev.type)).toEqual(['movement.retimed']);
+    expect(events[0]?.payload).toEqual({
+      entity: e,
+      seq: 7,
+      points: [{ x: here.x, z: here.z }, ...before.waypoints],
+      speed: 5 * 1.4,
+      tick: 2,
+    });
+    // the same factor again: nothing to do
+    expect(setSpeedFactor(ctx, e, 1.4)).toBe(false);
+  });
+
+  it('a re-timed path arrives sooner, and back to walking it slows down again', () => {
+    const walkTicks = (factor: number | null): number => {
+      const sim = newSim();
+      const ctx = contextOf(sim);
+      const e = place(sim, 10, 10);
+      planMove(ctx, e, { x: 66, z: 10 });
+      sim.step(); // 0.5 m walked
+      if (factor !== null) setSpeedFactor(ctx, e, factor);
+      return walk(sim, e).reports.length + 1;
+    };
+    expect(walkTicks(null)).toBe(112); // 56 m at 0.5 m per tick
+    expect(walkTicks(1.4)).toBe(1 + Math.ceil(55.5 / 0.7));
+    expect(walkTicks(1)).toBe(112);
+  });
+
+  it('refuses invalid factors and unknown entities without a change', () => {
+    const sim = newSim();
+    const ctx = contextOf(sim);
+    const e = place(sim, 10, 10);
+    planMove(ctx, e, { x: 30, z: 10 });
+    for (const bad of [0, 0.05, 4.5, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(setSpeedFactor(ctx, e, bad)).toBe(false);
+    }
+    expect(sim.world.has(e, SpeedFactor)).toBe(false);
+    expect(sim.world.get(e, MovePath)?.speed).toBe(5);
+    expect(setSpeedFactor(ctx, 9999, 1.4)).toBe(false);
+    expect(movementEvents([sim.step()]).map((ev) => ev.type)).toEqual(['movement.started']);
   });
 });

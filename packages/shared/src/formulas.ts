@@ -6,6 +6,8 @@ import type {
   BaseAttributes,
   CharacterClass,
   CombatRules,
+  ConBand,
+  ConBandRules,
   ProgressionRules,
   StatRules,
   XpCurve,
@@ -240,4 +242,42 @@ export function derivePlayerStats(
     attackRange: cls.combat.attack_range,
     critChance: round4(Math.min(k.crit_max, Math.max(0, crit))),
   };
+}
+
+// --- M4.5: difficulty colour bands and named areas (docs/milestones/M4.5.md §5.5) -------------
+
+/**
+ * Difficulty band ("con colour") of a mob of level `mobLevel` seen by a player of level
+ * `playerLevel`: by `mobLevel - playerLevel` against `balance.ui.con_bands` (`<= trivial_max`
+ * trivial, `<= easy_max` easy, `<= even_max` even, `<= hard_max` hard, else deadly). Non-finite
+ * levels count as equal levels (even). Pure.
+ */
+export function conBand(playerLevel: number, mobLevel: number, bands: ConBandRules): ConBand {
+  const diff =
+    Number.isFinite(playerLevel) && Number.isFinite(mobLevel)
+      ? Math.round(mobLevel) - Math.round(playerLevel)
+      : 0;
+  if (diff <= bands.trivial_max) return 'trivial';
+  if (diff <= bands.easy_max) return 'easy';
+  if (diff <= bands.even_max) return 'even';
+  if (diff <= bands.hard_max) return 'hard';
+  return 'deadly';
+}
+
+/** Anything with an axis-aligned `rect` (zone areas from content or the client's world guide). */
+export interface RectArea {
+  rect: { x: number; z: number; width: number; depth: number };
+}
+
+/**
+ * The first area in list order whose rectangle contains (x, z) (west/north edges inclusive,
+ * east/south edges exclusive), or null. Content lists landmarks before the areas around them.
+ */
+export function areaAt<A extends RectArea>(areas: readonly A[], x: number, z: number): A | null {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+  for (const area of areas) {
+    const r = area.rect;
+    if (x >= r.x && x < r.x + r.width && z >= r.z && z < r.z + r.depth) return area;
+  }
+  return null;
 }

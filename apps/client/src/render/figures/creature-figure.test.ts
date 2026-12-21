@@ -84,6 +84,62 @@ describe('resolveCreature', () => {
     delete assets['asset.creature_wolf'];
     expect(resolveCreature({ ...broken, assets }, 'wolf').visual).toBeNull();
   });
+
+  it('maps boar and beetle to their models once shipped, procedural while planned (M4.3.1)', () => {
+    const base = catalogFixture();
+    const creatures = {
+      ...base.visuals.characters.creatures,
+      boar: {
+        asset: 'asset.creature_boar',
+        height_m: 0.9,
+        radius_m: 0.65,
+        yaw_deg: 0,
+        tint: true,
+        clips: { idle: 'Idle', walk: 'Walk', attack: 'Attack', death: 'Death' },
+      },
+      beetle: {
+        asset: 'asset.creature_beetle',
+        height_m: 0.55,
+        radius_m: 0.6,
+        yaw_deg: 0,
+        tint: true,
+        clips: {
+          idle: 'Beetle_Idle',
+          walk: 'Beetle_Walk',
+          attack: 'Beetle_Attack',
+          death: 'Beetle_Death',
+        },
+      },
+    } as const;
+    const visuals = {
+      ...base.visuals,
+      characters: { ...base.visuals.characters, creatures },
+    };
+    // Planned entries are left out of the client catalog (vite.config.ts): procedural look.
+    const planned = { ...base, visuals };
+    expect(resolveCreature(planned, 'boar')).toEqual({ visual: null, procedural: 'boar' });
+    expect(resolveCreature(planned, 'beetle')).toEqual({ visual: null, procedural: 'beetle' });
+
+    const lazy = { ...base.assets['asset.creature_wolf']!, group: 'lazy' as const };
+    const shipped = {
+      ...planned,
+      assets: {
+        ...base.assets,
+        'asset.creature_boar': { ...lazy, file: 'game/creatures/boar.glb' },
+        'asset.creature_beetle': { ...lazy, file: 'game/creatures/beetle.glb' },
+      },
+    };
+    const boar = resolveCreature(shipped, 'boar');
+    expect(boar.procedural).toBe('boar');
+    expect(boar.visual).toMatchObject({ assetId: 'asset.creature_boar', heightM: 0.9, tint: true });
+    const beetle = resolveCreature(shipped, 'beetle');
+    expect(beetle.visual).toMatchObject({
+      assetId: 'asset.creature_beetle',
+      heightM: 0.55,
+      radiusM: 0.6,
+    });
+    expect(beetle.visual?.clips.death).toBe('Beetle_Death');
+  });
 });
 
 describe('creatureClips / templateHeight', () => {

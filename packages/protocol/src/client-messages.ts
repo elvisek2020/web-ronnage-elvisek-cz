@@ -1,5 +1,7 @@
 /** Client -> server messages (PRD §9). Every message has a Zod schema; the server validates all input. */
 import { z } from 'zod';
+import { BlockSchema, CHAT_LIMITS, ChatSchema, GmCommandSchema, ReportPlayerSchema } from './chat';
+import { STEER_RATE_LIMIT, SteerMessageSchema } from './steer';
 
 /** Hard limits of the wire format. Gameplay limits (ranges, cooldowns) live in content/balance.yaml. */
 export const PROTOCOL_LIMITS = {
@@ -9,8 +11,8 @@ export const PROTOCOL_LIMITS = {
   maxQty: 9_999,
   /** Max length of a content id reference such as `skill.heavy_blow`. */
   maxContentRefLength: 64,
-  /** Max chat message length after trimming. */
-  maxChatLength: 200,
+  /** Max chat message length after trimming, in code points (M4.7: `CHAT_LIMITS`). */
+  maxChatLength: CHAT_LIMITS.maxTextCodePoints,
   /** Most waypoints in one S->C `path` message (sim `balance.movement.max_waypoints` must fit). */
   maxPathPoints: 64,
   /** M4.3: most `slot -> option` pairs of a character appearance (content-build checks the catalog fits). */
@@ -36,17 +38,6 @@ const Qty = z.number().int().positive().max(PROTOCOL_LIMITS.maxQty);
  */
 const MoveSeq = z.number().int().nonnegative().max(0xffff_ffff);
 
-export const CHAT_CHANNELS = ['local', 'global'] as const;
-export type ChatChannel = (typeof CHAT_CHANNELS)[number];
-
-/** Control characters (incl. newlines) are rejected; chat is single-line plain text. */
-const ChatText = z
-  .string()
-  .trim()
-  .min(1)
-  .max(PROTOCOL_LIMITS.maxChatLength)
-  .regex(/^\P{Cc}*$/u, 'must not contain control characters');
-
 /** Upper bound of an access token (compact JWS) accepted in join options. */
 export const MAX_ACCESS_TOKEN_LENGTH = 4096;
 
@@ -70,8 +61,24 @@ export const JoinOptionsSchema = z.object({
 export type JoinOptions = z.output<typeof JoinOptionsSchema>;
 
 export const CLIENT_MESSAGE_SCHEMAS = {
-  /** Walk to a point on the ground (click-to-move). The server plans the path (A*). */
-  move_to: z.strictObject({ x: Coord, z: Coord, seq: MoveSeq.optional() }),
+  /**
+   * Walk to a point on the ground (click-to-move). The server plans the path (A*).
+   * M4.5 (ADR 0016): `run` present = set the character's run intent first (same as `set_run`),
+   * then plan; absent = keep the current intent (bots, older code paths).
+   */
+  move_to: z.strictObject({
+    x: Coord,
+    z: Coord,
+    seq: MoveSeq.optional(),
+    run: z.boolean().optional(),
+  }),
+  /**
+   * M4.5 (ADR 0016): the player's run intent (Shift held, "always run" toggle). The server runs
+   * at `player_speed_mps x balance.movement.run_factor` unless the combat lockout is active; a
+   * change while walking re-times the running path (new `path` with the same `seq`, no new A*).
+   * Answered by `run_state` when the effective state changed. Idempotent.
+   */
+  set_run: z.strictObject({ run: z.boolean() }),
   /** Stop walking where the character stands now. */
   stop: z.strictObject({ seq: MoveSeq.optional() }),
   /** Select an entity (mob or player) as the current target; `null` clears the selection (M3). */
@@ -90,7 +97,23 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   unequip: z.strictObject({ itemId: ItemInstanceId }),
   shop_buy: z.strictObject({ npcId: EntityId, templateId: ContentRef, qty: Qty }),
   shop_sell: z.strictObject({ npcId: EntityId, itemId: ItemInstanceId, qty: Qty }),
-  chat: z.strictObject({ channel: z.enum(CHAT_CHANNELS), text: ChatText }),
+  /**
+   * M4.7 (protocol v7, ADR 0023): `{channel: 'say'|'zone', text}` or
+   * `{channel: 'whisper', to, text}` (`ChatSchema` in chat.ts). Answered by `chat_message` (echo)
+   * or `chat_rejected`.
+   */
+  chat: ChatSchema,
+  // --- M4.7 chat and moderation (chat.ts; appended at the end to keep merges clean) ---
+  /** GM command (`/gm …`); role re-checked in the DB, audited; answered by `gm_result`. */
+  gm_command: GmCommandSchema,
+  /** Block a character's account (`/block Jméno`); answered by `social_result` + `block_list`. */
+  block: BlockSchema,
+  /** Remove a name from the block list; answered by `social_result` + `block_list`. */
+  unblock: BlockSchema,
+  /** Report a character (context menu); answered by `social_result`. */
+  report_player: ReportPlayerSchema,
+  /** M4.6 (ADR 0022): keyboard steering, see ./steer.ts. Keep new entries of other milestones above. */
+  steer: SteerMessageSchema,
 } as const;
 
 export type ClientMessageType = keyof typeof CLIENT_MESSAGE_SCHEMAS;
@@ -108,6 +131,8 @@ export const CLIENT_MESSAGE_TYPES = Object.keys(CLIENT_MESSAGE_SCHEMAS) as Clien
 export const CLIENT_MESSAGE_RATE_LIMITS = {
   move_to: 10,
   stop: 5,
+  /** M4.5: Shift press/release + toggle; the client coalesces to the latest value. */
+  set_run: 4,
   target: 10,
   attack: 5,
   respawn: 1,
@@ -117,5 +142,17 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   unequip: 5,
   shop_buy: 5,
   shop_sell: 5,
-  chat: 2,
+  /**
+   * M4.7: transport backstop only (bucket capacity 4 >= the gameplay burst of 3). The gameplay
+   * limit (1/s, burst 3, stricter for new characters) is enforced by the chat service and answered
+   * with `chat_rejected {reason: 'rate_limited', retryInS}`.
+   */
+  chat: 4,
+  gm_command: 2,
+  block: 2,
+  unblock: 2,
+  /** The per-account report limit (`moderation.reports.max_per_hour`) is the real bound. */
+  report_player: 1,
+  /** M4.6: steering changes (client coalesces to <= 15/s) plus 200 ms heartbeats. */
+  steer: STEER_RATE_LIMIT,
 } as const satisfies Record<ClientMessageType, number>;

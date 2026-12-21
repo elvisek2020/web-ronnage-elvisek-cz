@@ -27,6 +27,7 @@ function content(): ContentBundle {
         spawn_point: { x: 2, z: 2 },
         spawns: [],
         npcs: [],
+        areas: [],
       },
       'zone.open': {
         id: 'zone.open',
@@ -35,6 +36,7 @@ function content(): ContentBundle {
         spawn_point: { x: 50, z: 50 },
         spawns: [],
         npcs: [],
+        areas: [],
       },
     },
     maps: {

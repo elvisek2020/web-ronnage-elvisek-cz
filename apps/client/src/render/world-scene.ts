@@ -1,4 +1,4 @@
-import type { WorldVisuals, ZoneScene } from '@ronnage/content-schema';
+import type { EnvironmentVisuals, WorldVisuals, ZoneScene } from '@ronnage/content-schema';
 import {
   AmbientLight,
   BoxGeometry,
@@ -20,12 +20,23 @@ import {
   type Material,
   type Object3D,
   type Texture,
+  Vector3,
 } from 'three';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog } from './assets/catalog';
+import {
+  SHADOW_DEPTH_MARGIN_M,
+  SUN_DISTANCE_M,
+  defaultEnvironment,
+  shadowRadiusOf,
+  snapShadowCenter,
+  sunDirection,
+} from './lighting';
+import { createSkyDome, type SkyDome } from './sky';
 import { buildSignposts, type LabelText, type Signposts } from './signposts';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { buildTerrain, type Terrain } from './terrain';
+import { coverContext, createGroundCover, type GroundCoverLayer } from './world/ground-cover';
 import { createPropLayer, type PropLayer } from './world/prop-layer';
 
 const SKY = 0x9cc3d9;
@@ -42,6 +53,8 @@ const OUTER_GROUND_Y_UNDER_MAP = -0.7;
 
 /** Textured outer meadow: a little darker than the zone grass, so the zone edge still reads. */
 const OUTER_TEXTURED_COLOR = 0xc4ccb4;
+/** Sky dome radius as a share of the camera's far plane (it must stay inside the frustum). */
+const SKY_RADIUS_SHARE = 0.9;
 
 /** Shipped world assets (M4.3); null = procedural look only (tests, bundles without assets). */
 export interface WorldSceneAssets {
@@ -52,6 +65,11 @@ export interface WorldSceneAssets {
 export interface WorldSceneOptions {
   /** Defaults to the baked render catalog with the page-wide asset registry. */
   readonly assets?: WorldSceneAssets | null;
+  /**
+   * M4.3.1 lights, sky, fog colour, terrain/water detail and ground cover; defaults to the baked
+   * catalog's environment, null = the M4.3 look (fixed lights, flat sky colour).
+   */
+  readonly environment?: EnvironmentVisuals | null;
 }
 
 /** The baked catalog's world visuals with the shared registry (null without a catalog). */
@@ -100,6 +118,13 @@ export interface WorldScene {
   heightAt(x: number, z: number): number;
   /** Keeps the sun's shadow frustum around the point the camera looks at. */
   focus(x: number, z: number): void;
+  /**
+   * M4.3.1 (docs/milestones/M4.3.1.md §4.5): once per frame after `focus`, with the camera
+   * position and the point the camera follows (own character, else the zone's home point). The
+   * sky dome follows the camera, ground cover cells follow the focus, props get tree LOD and roof
+   * fade (`PropLayer.updateView`). Cheap; never allocates per frame.
+   */
+  updateView(camera: Vector3, focus: Vector3): void;
   /**
    * Graphics quality (M4.4 §4.3): sun shadows on/off, shadow map size, fog distances; M4.3:
    * textured terrain, water and outer meadow, GLB props, vegetation density, water animation.
@@ -197,26 +222,56 @@ export function createWorldScene(
   options: WorldSceneOptions = {},
 ): WorldScene {
   const assets = options.assets === undefined ? defaultWorldAssets() : options.assets;
+  const environment =
+    options.environment === undefined ? defaultEnvironment() : options.environment;
   let quality: RenderQuality = DEFAULT_RENDER_QUALITY;
   const scene = new Scene();
-  scene.background = new Color(SKY);
-  const fog = new Fog(SKY, 55, 150);
+  const horizon = environment ? environment.sky.horizon : SKY;
+  scene.background = new Color(horizon);
+  const fog = new Fog(environment ? environment.fog.color : SKY, 55, 150);
   scene.fog = fog;
 
-  scene.add(new HemisphereLight(0xdfefff, 0x4a5a33, 1.2));
-  scene.add(new AmbientLight(0xffffff, 0.25));
-  const sun = new DirectionalLight(0xfff1d6, 2.2);
+  // Lights: the environment's (M4.3.1) or the fixed M4.3 rig.
+  const lighting = environment?.lighting ?? null;
+  const shadowExtent = lighting ? lighting.shadow.extent_m : SHADOW_EXTENT;
+  const sunDir = lighting ? sunDirection(lighting) : null;
+  if (lighting) {
+    const { hemisphere, ambient } = lighting;
+    scene.add(new HemisphereLight(hemisphere.sky, hemisphere.ground, hemisphere.intensity));
+    if (ambient.intensity > 0) scene.add(new AmbientLight(ambient.color, ambient.intensity));
+  } else {
+    scene.add(new HemisphereLight(0xdfefff, 0x4a5a33, 1.2));
+    scene.add(new AmbientLight(0xffffff, 0.25));
+  }
+  const sun = lighting
+    ? new DirectionalLight(lighting.sun.color, lighting.sun.intensity)
+    : new DirectionalLight(0xfff1d6, 2.2);
   sun.position.set(20, 35, 12);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {
-    left: -SHADOW_EXTENT,
-    right: SHADOW_EXTENT,
-    top: SHADOW_EXTENT,
-    bottom: -SHADOW_EXTENT,
+    left: -shadowExtent,
+    right: shadowExtent,
+    top: shadowExtent,
+    bottom: -shadowExtent,
     far: 120,
   });
+  if (lighting) {
+    sun.shadow.bias = lighting.shadow.bias;
+    sun.shadow.normalBias = lighting.shadow.normal_bias;
+    sun.shadow.radius = shadowRadiusOf(lighting, DEFAULT_RENDER_QUALITY.shadowSoftness);
+    // Tight depth range around the focus: better depth precision, less acne.
+    sun.shadow.camera.near = Math.max(SUN_DISTANCE_M - shadowExtent - SHADOW_DEPTH_MARGIN_M, 0.5);
+    sun.shadow.camera.far = SUN_DISTANCE_M + shadowExtent + SHADOW_DEPTH_MARGIN_M;
+  }
+  sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
+
+  // M4.3.1 sky dome (one draw call, drawn first); the flat horizon colour behind it otherwise.
+  const sky: SkyDome | null = environment
+    ? createSkyDome(environment.sky, environment.lighting)
+    : null;
+  if (sky) scene.add(sky.mesh);
 
   // The outer meadow follows the focus; the zone ground covers exactly the playable area.
   const outerGround = new Mesh(new CircleGeometry(OUTER_GROUND_RADIUS, 48), materials.wild);
@@ -292,9 +347,18 @@ export function createWorldScene(
     );
   };
 
+  const shadowCenter = new Vector3();
   const focus = (x: number, z: number) => {
-    sun.target.position.set(x, 0, z);
-    sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
+    if (sunDir) {
+      // Texel-snapped frustum centre: shadow edges stay still while the camera glides.
+      const texel = (shadowExtent * 2) / sun.shadow.mapSize.x;
+      snapShadowCenter(x, z, sunDir, texel, shadowCenter);
+      sun.target.position.copy(shadowCenter);
+      sun.position.copy(shadowCenter).addScaledVector(sunDir, SUN_DISTANCE_M);
+    } else {
+      sun.target.position.set(x, 0, z);
+      sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
+    }
     outerGround.position.x = x;
     outerGround.position.z = z;
     placeOuterTexture();
@@ -302,7 +366,13 @@ export function createWorldScene(
   focus(0, 0);
 
   let zoneHasArea = true;
-  let map: { id: string; terrain: Terrain; props: PropLayer; signposts: Signposts } | null = null;
+  let map: {
+    id: string;
+    terrain: Terrain;
+    props: PropLayer;
+    signposts: Signposts;
+    cover: GroundCoverLayer | null;
+  } | null = null;
   /** Applies the M4.3 quality fields to the map and starts the asset loads they need. */
   const applyAssetQuality = () => {
     if (assets && quality.terrain === 'textured') loadOuter(assets);
@@ -311,6 +381,7 @@ export function createWorldScene(
     if (assets && usesWorldAssets(quality)) assets.registry.prefetch('world');
     map.terrain.setQuality(quality);
     map.props.setQuality(quality);
+    map.cover?.setQuality(quality);
   };
   const showPlaceholder = (show: boolean) => {
     scenery.visible = show;
@@ -334,14 +405,29 @@ export function createWorldScene(
         map.terrain.dispose();
         map.props.dispose();
         map.signposts.dispose();
+        map.cover?.dispose();
         map = null;
       }
       if (zoneScene) {
-        const terrain = buildTerrain(zoneScene, assets);
+        const terrain = buildTerrain(zoneScene, assets, environment);
         const props = createPropLayer(zoneScene, terrain.heightAt, assets);
         const signposts = buildSignposts(zoneScene, label, terrain.heightAt);
         scene.add(terrain.group, props.group, signposts.group);
-        map = { id: zoneScene.id, terrain, props, signposts };
+        // M4.3.1 ground cover: only with an environment and shipped assets (models load lazily).
+        const cover =
+          environment && assets
+            ? createGroundCover(
+                coverContext(
+                  terrain.field,
+                  terrain.heightAt,
+                  zoneScene.props,
+                  environment.ground_cover,
+                ),
+                assets.registry,
+              )
+            : null;
+        if (cover) scene.add(cover.group);
+        map = { id: zoneScene.id, terrain, props, signposts, cover };
         applyAssetQuality();
       }
       showPlaceholder(map === null);
@@ -350,11 +436,22 @@ export function createWorldScene(
       return map ? map.terrain.heightAt(x, z) : 0;
     },
     focus,
+    updateView(camera, target) {
+      sky?.follow(camera);
+      map?.cover?.update(target);
+      map?.props.updateView(camera, target);
+    },
     setQuality(next) {
       quality = next;
       applyAssetQuality();
       fog.near = quality.fogNear;
       fog.far = quality.fogFar;
+      if (sky) {
+        sky.mesh.visible = quality.skyDome;
+        sky.setRadius(quality.viewDistance * SKY_RADIUS_SHARE);
+      }
+      // PCF in three r187 (PCFSoft was removed): softness = the filter radius.
+      if (lighting) sun.shadow.radius = shadowRadiusOf(lighting, quality.shadowSoftness);
       const size = quality.shadowMapSize;
       const shadowsChanged = sun.castShadow !== quality.shadows;
       const sizeChanged = sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size;

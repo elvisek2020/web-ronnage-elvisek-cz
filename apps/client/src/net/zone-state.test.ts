@@ -166,6 +166,8 @@ describe('watchZoneState', () => {
       moving: true,
       hpPct: 100,
       dead: false,
+      aggressive: true,
+      targetId: 0,
     };
     callbacks.mobAdd.forEach((handler) => handler(wolf, '42'));
     expect(events.mobAdded).toHaveBeenCalledWith({ ...wolf });

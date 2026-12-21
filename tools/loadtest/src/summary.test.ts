@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emptySteerCounters, type SteerCounters } from './steer';
 import {
   distribution,
   formatSummary,
@@ -23,6 +24,9 @@ function report(overrides: Partial<BotReport> = {}): BotReport {
       respawns: 1,
       rejected: { target_dead: 1 },
     },
+    speeds: { walk: 5, run: 3, other: 0, retimed: 1, otherSpeeds: [] },
+    running: true,
+    chat: { sent: 0, echoed: 0, received: 0, rejected: {} },
     errors: {},
     drops: 0,
     unexpectedLeave: false,
@@ -60,7 +64,7 @@ describe('summarize', () => {
           failure: 'login: 429 rate_limited',
           walk: { sent: 0, paths: 0, partial: 0, rejected: {}, unanswered: 0 },
         }),
-        report({ errors: { '4002': 1 }, unexpectedLeave: true }),
+        report({ errors: { '4002': 1 }, unexpectedLeave: true, running: false }),
       ],
       [sample(50, 50, false), sample(10, 50), sample(20, 50), sample(30, 50)],
       { tickP99Ms: 4.2, durationS: 60 },
@@ -78,6 +82,8 @@ describe('summarize', () => {
         unanswered: 1,
       },
       combat: { attacks: 8, kills: 4, deaths: 4, respawns: 4, rejected: { target_dead: 4 } },
+      speeds: { walk: 20, run: 12, other: 0, retimed: 4, otherSpeeds: [] },
+      running: 3,
       errors: { '4002': 1 },
       drops: 1,
       unexpectedLeaves: 1,
@@ -130,6 +136,18 @@ describe('verdict', () => {
     expect(verdict(crowded, { assertAoi: false })).toEqual([]);
   });
 
+  it('fails --assert-aoi on paths neither at walk nor run speed (M4.5)', () => {
+    const odd = summarize(
+      [report({ speeds: { walk: 1, run: 1, other: 2, retimed: 0, otherSpeeds: [6, 3.5] } })],
+      [sample(2, 10), sample(4, 10)],
+      { tickP99Ms: null, durationS: 1 },
+    );
+    expect(verdict(odd, { assertAoi: true })).toEqual([
+      'paths: 2 path(s) neither at walk nor run speed (6, 3.5 m/s)',
+    ]);
+    expect(verdict(odd, { assertAoi: false })).toEqual([]);
+  });
+
   it('checks the tick p99 bound', () => {
     expect(verdict(clean(), { assertAoi: false, maxTickP99Ms: 10 })).toEqual([
       'tick p99 12.0 ms > 10 ms',
@@ -145,6 +163,50 @@ describe('verdict', () => {
   });
 });
 
+describe('chat (M4.7 --chat)', () => {
+  const chatty = (rejected: Record<string, number> = {}) =>
+    summarize(
+      [
+        report({ chat: { sent: 4, echoed: 4, received: 6, rejected: {} } }),
+        report({ chat: { sent: 3, echoed: 2, received: 5, rejected } }),
+      ],
+      [],
+      { tickP99Ms: null, durationS: 60 },
+    );
+
+  it('sums the chat counters of all bots', () => {
+    expect(chatty({ rate_limited: 1 }).chat).toEqual({
+      sent: 7,
+      echoed: 6,
+      received: 11,
+      rejected: { rate_limited: 1 },
+    });
+  });
+
+  it('fails on any chat_rejected up to 6 lines per minute, only counts above', () => {
+    expect(verdict(chatty(), { assertAoi: false, chatPerMinute: 4 })).toEqual([]);
+    expect(verdict(chatty({ rate_limited: 1 }), { assertAoi: false, chatPerMinute: 4 })).toEqual([
+      'chat: 1 line(s) rejected at --chat 4 (rate_limited 1)',
+    ]);
+    expect(
+      verdict(chatty({ rate_limited: 1 }), { assertAoi: false, chatPerMinute: 6 }),
+    ).toHaveLength(1);
+    expect(verdict(chatty({ rate_limited: 3 }), { assertAoi: false, chatPerMinute: 12 })).toEqual(
+      [],
+    );
+    expect(verdict(chatty({ repeated: 1 }), { assertAoi: false, chatPerMinute: 0 })).toEqual([]);
+    expect(verdict(chatty({ repeated: 1 }), { assertAoi: false })).toEqual([]);
+  });
+
+  it('prints a chat line only when bots chatted', () => {
+    expect(formatSummary(chatty({ link: 1 }))).toContain(
+      'chat: 7 sent, 6 echoed, 11 received, rejected link 1',
+    );
+    const silent = formatSummary(summarize([report()], [], { tickP99Ms: null, durationS: 1 }));
+    expect(silent.some((line) => line.startsWith('chat:'))).toBe(false);
+  });
+});
+
 describe('formatSummary', () => {
   it('prints counts, the AOI distribution and the p99', () => {
     const lines = formatSummary(
@@ -154,10 +216,119 @@ describe('formatSummary', () => {
       'bots: 1/1 joined',
       'moves: 10 sent, 8 paths (1 partial), 2 rejected (detour 1, too_far 1), detour 1, 0 unanswered',
       'combat: 2 attacks (2 started), 1 kills, 1 deaths, 1 respawns, rejected target_dead 1',
+      'path speeds: walk 5, run 3, other 0, re-timed 1; 1/1 bots run',
       'errors: none; drops 0; unexpected leaves 0',
       'visible players per bot: min 3 / median 4 / max 5 vs. total min 9 / median 9 / max 9 (2 samples after the ramp)',
       'tick p99: 3.46 ms',
       'duration: 61.2 s',
     ]);
+  });
+});
+
+describe('steering summary (M4.6)', () => {
+  function steer(overrides: Partial<SteerCounters> = {}): SteerCounters {
+    return {
+      ...emptySteerCounters(),
+      intents: 4,
+      heartbeats: 30,
+      releases: 3,
+      acks: 40,
+      ended: { released: 3, expired: 1 },
+      rejected: { immobile: 1 },
+      maxSpeedMps: 5,
+      ...overrides,
+    };
+  }
+  const samples = [sample(2, 10), sample(4, 10)];
+
+  it('sums the steering bots and counts the expired intents', () => {
+    const summary = summarize(
+      [report({ steer: steer() }), report({ steer: steer({ maxSpeedMps: 7 }) }), report()],
+      samples,
+      { tickP99Ms: null, durationS: 10 },
+    );
+    expect(summary.steer).toMatchObject({
+      bots: 2,
+      intents: 8,
+      heartbeats: 60,
+      acks: 80,
+      expired: 2,
+      ended: { released: 6, expired: 2 },
+      rejected: { immobile: 2 },
+      wallViolations: 0,
+      maxSpeedMps: 7,
+    });
+    expect(verdict(summary, { assertAoi: true })).toEqual([]);
+    expect(formatSummary(summary)[4]).toBe(
+      'steering: 2/3 bots, 8 intents, 60 heartbeats, 6 releases, 80 acks, ended expired 2, released 6 ' +
+        '(expired 2), rejected immobile 2, wall violations 0 (0 slowed intervals), max speed 7.00 m/s',
+    );
+  });
+
+  it('fails on wall violations always and on too fast steps with --assert-aoi', () => {
+    const walls = summarize(
+      [report({ steer: steer({ wallViolations: 2, wallExamples: ['state (24.900, 140.000)'] }) })],
+      samples,
+      { tickP99Ms: null, durationS: 10 },
+    );
+    expect(verdict(walls, { assertAoi: false })).toEqual([
+      'steering: 2 position(s) inside walls (state (24.900, 140.000))',
+    ]);
+    const fast = summarize([report({ steer: steer({ tooFast: 1, maxSpeedMps: 9 }) })], samples, {
+      tickP99Ms: null,
+      durationS: 10,
+    });
+    expect(verdict(fast, { assertAoi: false })).toEqual([]);
+    expect(verdict(fast, { assertAoi: true })).toEqual([
+      "steering: 1 ack interval(s) faster than the bot's speed (max 9.000 m/s)",
+    ]);
+  });
+
+  it('reports the prediction error percentiles and fails at --max-desync-m (p95)', () => {
+    const good = summarize(
+      [
+        report({ steer: steer({ desyncErrors: [0, 0, 0, 0.5], desyncSnaps: 0 }) }),
+        report({ steer: steer({ desyncErrors: Array.from({ length: 36 }, () => 0) }) }),
+      ],
+      samples,
+      { tickP99Ms: null, durationS: 10 },
+    );
+    expect(good.steer.desync).toEqual({
+      compared: 40,
+      p50: 0,
+      p95: 0,
+      p99: 0.5,
+      max: 0.5,
+      nonZero: 1 / 40,
+      snaps: 0,
+    });
+    expect('desyncErrors' in good.steer).toBe(false);
+    expect(verdict(good, { assertAoi: false, maxDesyncM: 0.5 })).toEqual([]);
+    expect(formatSummary(good)[5]).toBe(
+      'steering prediction: 40 acks compared, p50 0.000 m / p95 0.000 m / p99 0.500 m / ' +
+        'max 0.500 m, non-zero 2.5 %, snaps 0',
+    );
+    const bad = summarize(
+      [report({ steer: steer({ desyncErrors: [0.5, 0.7, 0.5, 0], desyncSnaps: 1 }) })],
+      samples,
+      { tickP99Ms: null, durationS: 10 },
+    );
+    expect(verdict(bad, { assertAoi: false, maxDesyncM: 0.5 })).toEqual([
+      'steering: prediction error p95 0.700 m is not below 0.5 m',
+    ]);
+    expect(verdict(bad, { assertAoi: false })).toEqual([]);
+    const none = summarize([report({ steer: steer() })], samples, {
+      tickP99Ms: null,
+      durationS: 10,
+    });
+    expect(verdict(none, { assertAoi: false, maxDesyncM: 0.5 })).toEqual([
+      'steering: no prediction error could be compared with a steer_ack',
+    ]);
+  });
+
+  it('prints no steering line without steering bots', () => {
+    const summary = summarize([report()], samples, { tickP99Ms: null, durationS: 10 });
+    expect(summary.steer.bots).toBe(0);
+    expect(formatSummary(summary).some((line) => line.startsWith('steering:'))).toBe(false);
   });
 });

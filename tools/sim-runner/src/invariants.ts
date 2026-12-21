@@ -10,22 +10,35 @@ import {
   Dead,
   Experience,
   Health,
+  Immobile,
   InZone,
   Level,
   Mob,
   MovePath,
   MoveSpeed,
   Position,
+  Run,
+  runStateOf,
+  Steer,
+  steerStateOf,
   visibleTo,
   type EntityId,
   type Simulation,
   type TickReport,
 } from '@ronnage/sim';
+import { STEER_UNITS_PER_M } from '@ronnage/shared';
 import type { Invariant } from './index';
 import { isWalkablePoint, scenarioGrid, type ScenarioGrid } from './nav';
 
 /** Slack of `speed_bounded` for floating-point error (metres per tick). */
 export const SPEED_EPSILON_M = 1e-6;
+
+/**
+ * M4.6: extra slack of `speed_bounded` for a steering step (metres per tick): the step length is
+ * rounded to whole 1/1024 m units, the direction table is ±4/16384 off unit length and the first
+ * step rounds a path position to the unit grid (docs/milestones/M4.6.md §9.1).
+ */
+export const STEER_SPEED_SLACK_M = 2 / STEER_UNITS_PER_M;
 
 /** At most this many offenders are listed in one violation message. */
 const MAX_LISTED = 5;
@@ -67,9 +80,40 @@ function positionsWalkable(content: ContentBundle): Invariant {
   };
 }
 
-/** Fastest legitimate speed of an entity now: its MovePath speed or its MoveSpeed (mobs). */
-function ownSpeed(world: Simulation['world'], entity: EntityId): number {
-  return Math.max(world.get(entity, MovePath)?.speed ?? 0, world.get(entity, MoveSpeed)?.mps ?? 0);
+/**
+ * True when the world knows the M4.6 `Steer` component (the real `movement` module registers it;
+ * the stand-in modules of the tests do not, and an unregistered component throws on access).
+ */
+export function steerRegistered(world: Simulation['world']): boolean {
+  try {
+    world.query(Steer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Steering speed (m/s) an entity used in tick `tick`: `Steer.speed` while the intent is active or
+ * when its last step or end happened in that tick; 0 otherwise (M4.6).
+ */
+function steerSpeed(world: Simulation['world'], entity: EntityId, tick: number): number {
+  if (!steerRegistered(world)) return 0;
+  const steer = steerStateOf(world, entity);
+  if (!steer) return 0;
+  return steer.active || steer.tick === tick ? steer.speed : 0;
+}
+
+/**
+ * Fastest legitimate speed of an entity now: its MovePath speed, its MoveSpeed (mobs) or (M4.6)
+ * the speed of its steering step in `tick`.
+ */
+function ownSpeed(world: Simulation['world'], entity: EntityId, tick: number): number {
+  return Math.max(
+    world.get(entity, MovePath)?.speed ?? 0,
+    world.get(entity, MoveSpeed)?.mps ?? 0,
+    steerSpeed(world, entity, tick),
+  );
 }
 
 /** Entities teleported by `vitals.respawn` in this tick (exempt from `speed_bounded`). */
@@ -82,10 +126,28 @@ function respawnedIn(report: TickReport): Set<EntityId> {
 }
 
 /**
+ * M4.5: fastest speed each entity's path was re-timed to in this tick (`movement.retimed`). A
+ * re-time in pre_update (`locomotion.unlock`) speeds up the walk of this tick, and the path may
+ * be gone at the end of it (arrival) or slowed down again (a new lock in `combat.update`).
+ */
+function retimedIn(report: TickReport): Map<EntityId, number> {
+  const retimed = new Map<EntityId, number>();
+  for (const event of report.events) {
+    if (event.type !== 'movement.retimed') continue;
+    const { entity, speed } = event.payload;
+    retimed.set(entity, Math.max(retimed.get(entity) ?? 0, speed));
+  }
+  return retimed;
+}
+
+/**
  * Per-tick displacement <= speed * tickMs / 1000 (+ epsilon). Speed = the largest of
  * `balance.movement.player_speed_mps`, the entity's MovePath speed / MoveSpeed at the end of the
- * previous tick (paths are removed in the arrival tick) and now (paths planned in this tick). Entities seen for the first time are skipped, and
+ * previous tick (paths are removed in the arrival tick), now (paths planned in this tick) and any
+ * `movement.retimed` speed of this tick (M4.5). Entities seen for the first time are skipped, and
  * so are entities that `vitals.respawn` put back to the zone spawn point in this tick (M3).
+ * M4.6: the speed of a steering step in this tick counts too, and an entity with a `Steer`
+ * component gets `STEER_SPEED_SLACK_M` on top.
  */
 function speedBounded(content: ContentBundle): Invariant {
   let previous = new Map<EntityId, { x: number; z: number; speed: number }>();
@@ -96,6 +158,8 @@ function speedBounded(content: ContentBundle): Invariant {
       const offenders: string[] = [];
       const next = new Map<EntityId, { x: number; z: number; speed: number }>();
       const respawned = respawnedIn(report);
+      const retimed = retimedIn(report);
+      const steering = steerRegistered(world);
       for (const entity of world.query(Position)) {
         const { x, z } = world.require(entity, Position);
         const before = respawned.has(entity) ? undefined : previous.get(entity);
@@ -105,13 +169,19 @@ function speedBounded(content: ContentBundle): Invariant {
           const moved = Math.sqrt(dx * dx + dz * dz);
           // A path planned in this tick (ai/combat plan in pre_update, movement advances in
           // update) walks at its own speed already: include the current speed too.
-          const speed = Math.max(baseSpeed, before.speed, ownSpeed(world, entity));
-          const limit = (speed * tickMs) / 1000 + SPEED_EPSILON_M;
+          const speed = Math.max(
+            baseSpeed,
+            before.speed,
+            ownSpeed(world, entity, report.tick),
+            retimed.get(entity) ?? 0,
+          );
+          const slack = steering && world.has(entity, Steer) ? STEER_SPEED_SLACK_M : 0;
+          const limit = (speed * tickMs) / 1000 + SPEED_EPSILON_M + slack;
           if (!(moved <= limit)) {
             offenders.push(`#${entity} moved ${fmt(moved)} m > ${fmt(limit)} m`);
           }
         }
-        next.set(entity, { x, z, speed: ownSpeed(world, entity) });
+        next.set(entity, { x, z, speed: ownSpeed(world, entity, report.tick) });
       }
       previous = next;
       return offenders.length === 0 ? null : `too fast: ${listed(offenders)}`;
@@ -302,4 +372,83 @@ function progressionValid(content: ContentBundle): Invariant {
 /** Fresh instances of the M4 progression invariants (docs/milestones/M4.md §9). */
 export function createProgressionInvariants(content: ContentBundle): Invariant[] {
   return [progressionValid(content)];
+}
+
+/** Slack of `run_lockout` for floating-point error (m/s). */
+export const RUN_SPEED_EPSILON = 1e-9;
+
+/**
+ * `run_lockout` (M4.5.md §6.5, ADR 0016): an entity whose combat lockout is on
+ * (`runStateOf(...).locked`) never walks a path planned without an explicit speed (no
+ * `fixedSpeed`) faster than `balance.movement.player_speed_mps`.
+ */
+function runLockout(content: ContentBundle): Invariant {
+  const walkSpeed = content.balance.movement.player_speed_mps;
+  return {
+    id: 'run_lockout',
+    check({ world, clock }) {
+      const offenders: string[] = [];
+      for (const entity of world.query(Run, MovePath)) {
+        if (runStateOf(world, clock.nowMs, entity)?.locked !== true) continue;
+        const path = world.require(entity, MovePath);
+        if (path.fixedSpeed === true) continue;
+        if (!(path.speed <= walkSpeed + RUN_SPEED_EPSILON)) {
+          offenders.push(`#${entity} at ${fmt(path.speed)} m/s > ${fmt(walkSpeed)} m/s`);
+        }
+      }
+      return offenders.length === 0 ? null : `running while locked: ${listed(offenders)}`;
+    },
+  };
+}
+
+/** Fresh instances of the M4.5 locomotion invariants (docs/milestones/M4.5.md §6.5). */
+export function createLocomotionInvariants(content: ContentBundle): Invariant[] {
+  return [runLockout(content)];
+}
+
+/**
+ * `steer_state_valid` (M4.6.md §9.1): an active steering intent has an angle, its entity is not
+ * `Immobile` and walks no `MovePath` (a path or death ends steering); once an active intent took a
+ * step (`steps > 0`) the position lies on the 1/1024 m steering grid (`x·1024`, `z·1024` integers).
+ * Death happens after the steering system of a tick (combat), and the steering system ends the
+ * intent with `immobile` at the start of the next one (M4.6.md §4.4), so an entity that died in
+ * this tick may still be active while `Immobile`.
+ */
+function steerStateValid(): Invariant {
+  return {
+    id: 'steer_state_valid',
+    check({ world }, report) {
+      if (!steerRegistered(world)) return null;
+      const diedNow = new Set<EntityId>();
+      for (const event of report.events) {
+        if (event.type === 'vitals.died') diedNow.add(event.payload.entity);
+      }
+      const offenders: string[] = [];
+      for (const entity of world.query(Steer)) {
+        const steer = steerStateOf(world, entity);
+        if (!steer?.active) continue;
+        if (steer.angle === null) offenders.push(`#${entity} active without an angle`);
+        if (world.has(entity, Immobile) && !diedNow.has(entity)) {
+          offenders.push(`#${entity} steering while Immobile`);
+        }
+        if (world.has(entity, MovePath)) offenders.push(`#${entity} steering with a MovePath`);
+        const position = world.get(entity, Position);
+        if (steer.steps > 0 && position) {
+          const { x, z } = position;
+          if (
+            !Number.isInteger(x * STEER_UNITS_PER_M) ||
+            !Number.isInteger(z * STEER_UNITS_PER_M)
+          ) {
+            offenders.push(`#${entity} at (${x}, ${z}) off the 1/1024 m grid`);
+          }
+        }
+      }
+      return offenders.length === 0 ? null : `invalid steering state: ${listed(offenders)}`;
+    },
+  };
+}
+
+/** Fresh instances of the M4.6 steering invariants (docs/milestones/M4.6.md §9.1). */
+export function createSteerInvariants(): Invariant[] {
+  return [steerStateValid()];
 }

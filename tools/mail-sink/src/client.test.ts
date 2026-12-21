@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { extractVerificationToken, fetchMessages, waitForMessage, type FetchLike } from './client';
+import {
+  extractPasswordResetToken,
+  extractVerificationToken,
+  fetchMessages,
+  waitForMessage,
+  type FetchLike,
+} from './client';
 import type { SinkMessage } from './sink';
 
 const TOKEN = 'Zz9_-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -47,6 +53,31 @@ describe('extractVerificationToken', () => {
     // The pre-fragment link shape (token in the query string) is no longer produced.
     expect(extractVerificationToken(`/verify-email?token=${TOKEN}`)).toBeNull();
     expect(extractVerificationToken('')).toBeNull();
+  });
+});
+
+describe('extractPasswordResetToken', () => {
+  it('finds a 43-character base64url token in the reset link', () => {
+    expect(
+      extractPasswordResetToken(
+        `Nové heslo:\r\nhttps://hra.example/reset-password#token=${TOKEN}\r\n`,
+      ),
+    ).toBe(TOKEN);
+  });
+
+  it('rejects other lengths, other paths and query-string links', () => {
+    expect(extractPasswordResetToken(`/reset-password#token=${TOKEN}x`)).toBeNull();
+    expect(extractPasswordResetToken(`/reset-password#token=${TOKEN.slice(1)}`)).toBeNull();
+    expect(extractPasswordResetToken(`/verify-email#token=${TOKEN}`)).toBeNull();
+    expect(extractPasswordResetToken(`/reset-password?token=${TOKEN}`)).toBeNull();
+    expect(extractPasswordResetToken('')).toBeNull();
+  });
+
+  it('is not confused by a verification link in the same text', () => {
+    const other = 'B'.repeat(43);
+    const text = `/verify-email#token=${other}\n/reset-password#token=${TOKEN}`;
+    expect(extractPasswordResetToken(text)).toBe(TOKEN);
+    expect(extractVerificationToken(text)).toBe(other);
   });
 });
 

@@ -197,10 +197,18 @@ export function houseShape(prop: MapProp): HouseShape {
   return { width, depth, walls, roofHeight, alongZ, length, span };
 }
 
-export type HouseDecorSlot = 'door' | 'window' | 'chimney';
+export type HouseDecorSlot = 'door' | 'window' | 'chimney' | 'lantern';
 
-/** Order of `PropVisual.decor` for houses (world.yaml lists door, window, chimney). */
-export const HOUSE_DECOR_SLOTS: readonly HouseDecorSlot[] = ['door', 'window', 'chimney'];
+/**
+ * Order of `PropVisual.decor` for houses (world.yaml lists door, window, chimney and, since
+ * M4.3.1, the wall lantern beside the door).
+ */
+export const HOUSE_DECOR_SLOTS: readonly HouseDecorSlot[] = [
+  'door',
+  'window',
+  'chimney',
+  'lantern',
+];
 
 /**
  * One decor model on a house, local frame. Wall decor (`door`, `window`) has its back on the wall
@@ -220,6 +228,12 @@ export interface DecorSpot {
 export const DOOR_HEIGHT_M = 2.1;
 export const WINDOW_HEIGHT_M = 1.05;
 export const CHIMNEY_HEIGHT_M = 2;
+/** Wall lantern (M4.3.1 §5.3): model height, centre height and gap beside the door (m). */
+export const LANTERN_HEIGHT_M = 0.7;
+export const LANTERN_CENTER_M = 2.1;
+export const LANTERN_DOOR_GAP_M = 0.4;
+/** Half width of the fitted door model (the lantern hangs this far + the gap from the centre). */
+export const DOOR_HALF_WIDTH_M = 0.6;
 
 /** Positions along a wall of `length` for `count` windows (evenly spread, away from the corners). */
 function spread(length: number, count: number): number[] {
@@ -275,6 +289,18 @@ export function houseDecor(prop: MapProp, index: number): DecorSpot[] {
     });
   }
 
+  // Wall lantern beside the door (side by hash), centred ≈ 2.2 m high but under the eaves.
+  const lanternHeight = Math.min(LANTERN_HEIGHT_M, walls * 0.25);
+  const lanternTop = Math.min(LANTERN_CENTER_M + lanternHeight / 2, walls - 0.15);
+  spots.push({
+    slot: 'lantern',
+    x: (hash01(index, 6, DECOR_SALT) < 0.5 ? -1 : 1) * (DOOR_HALF_WIDTH_M + LANTERN_DOOR_GAP_M),
+    y: Math.max(doorHeight * 0.5, lanternTop - lanternHeight),
+    z: depth / 2,
+    yaw: 0,
+    height: lanternHeight,
+  });
+
   // Chimney: 30 % from one gable along the ridge, a little to one side of it.
   const along = (hash01(index, 2, DECOR_SALT) < 0.5 ? -1 : 1) * shape.length * 0.28;
   const side = (hash01(index, 3, DECOR_SALT) < 0.5 ? -1 : 1) * shape.span * 0.16;
@@ -293,14 +319,24 @@ export function houseDecor(prop: MapProp, index: number): DecorSpot[] {
 
 // --- stalls -------------------------------------------------------------------------------------
 
-export type StallDecorSlot = 'barrel' | 'crate';
+export type StallDecorSlot = 'barrel' | 'crate' | 'barrel_produce' | 'crate_produce';
 
-/** Order of `PropVisual.decor` for stalls (world.yaml lists barrel, crate). */
-export const STALL_DECOR_SLOTS: readonly StallDecorSlot[] = ['barrel', 'crate'];
+/**
+ * Order of `PropVisual.decor` for stalls (world.yaml lists barrel, crate and, since M4.3.1, a
+ * barrel of apples and a crate of produce).
+ */
+export const STALL_DECOR_SLOTS: readonly StallDecorSlot[] = [
+  'barrel',
+  'crate',
+  'barrel_produce',
+  'crate_produce',
+];
 
 export interface StallDecorSpot {
   slot: StallDecorSlot;
   x: number;
+  /** Bottom of the model (0 = on the ground; the produce crate sits on the crate). */
+  y: number;
   z: number;
   yaw: number;
   height: number;
@@ -308,27 +344,109 @@ export interface StallDecorSpot {
 
 export const BARREL_HEIGHT_M = 0.95;
 export const CRATE_HEIGHT_M = 0.7;
+export const PRODUCE_CRATE_HEIGHT_M = 0.42;
 
-/** A barrel on one side of a stall, a crate on the other, sometimes a second barrel (local frame). */
+/**
+ * A barrel on one side of a stall, a crate on the other, sometimes a second barrel (local frame);
+ * M4.3.1: a barrel of apples (beside the crate, or in the second barrel's place) and a crate of
+ * produce stacked on the crate, so the stall takes no more ground than before.
+ */
 export function stallDecor(prop: MapProp, index: number): StallDecorSpot[] {
   const { width, depth } = propSize(prop);
   const flip = hash01(index, 4, DECOR_SALT) < 0.5 ? -1 : 1;
   const x = width / 2 + 0.45;
   const yaw = (i: number) => hash01(index, 10 + i, DECOR_SALT) * Math.PI * 2;
   const spots: StallDecorSpot[] = [
-    { slot: 'barrel', x: -x * flip, z: -depth * 0.2, yaw: yaw(0), height: BARREL_HEIGHT_M },
-    { slot: 'crate', x: x * flip, z: depth * 0.15, yaw: yaw(1), height: CRATE_HEIGHT_M },
+    { slot: 'barrel', x: -x * flip, y: 0, z: -depth * 0.2, yaw: yaw(0), height: BARREL_HEIGHT_M },
+    { slot: 'crate', x: x * flip, y: 0, z: depth * 0.15, yaw: yaw(1), height: CRATE_HEIGHT_M },
   ];
-  if (hash01(index, 5, DECOR_SALT) < 0.5) {
+  const secondBarrel = hash01(index, 5, DECOR_SALT) < 0.5;
+  if (secondBarrel) {
     spots.push({
       slot: 'barrel',
       x: -x * flip,
+      y: 0,
       z: depth * 0.3,
       yaw: yaw(2),
       height: BARREL_HEIGHT_M * 0.9,
     });
   }
+  spots.push(
+    secondBarrel
+      ? {
+          slot: 'barrel_produce',
+          x: x * flip,
+          y: 0,
+          z: -depth * 0.3,
+          yaw: yaw(3),
+          height: BARREL_HEIGHT_M * 0.9,
+        }
+      : {
+          slot: 'barrel_produce',
+          x: -x * flip,
+          y: 0,
+          z: depth * 0.3,
+          yaw: yaw(3),
+          height: BARREL_HEIGHT_M * 0.9,
+        },
+    {
+      slot: 'crate_produce',
+      x: x * flip,
+      y: CRATE_HEIGHT_M,
+      z: depth * 0.15,
+      yaw: yaw(4),
+      height: PRODUCE_CRATE_HEIGHT_M,
+    },
+  );
   return spots;
+}
+
+// --- well ----------------------------------------------------------------------------------------
+
+/** Bucket beside the well (M4.3.1 §5.3): model height (m). */
+export const BUCKET_HEIGHT_M = 0.4;
+
+export interface WellDecorSpot {
+  x: number;
+  z: number;
+  yaw: number;
+  height: number;
+}
+
+/**
+ * The bucket of a well whose fitted model is `fittedWidth` × `fittedDepth` (local frame): on the
+ * ground against the ring, on a deterministic side. (On the ground rather than on the rim: the
+ * rim height of the assembled model is not known here, a floating or sunk bucket would show.)
+ */
+export function wellDecor(index: number, fittedWidth: number, fittedDepth: number): WellDecorSpot {
+  const angle = hash01(index, 7, DECOR_SALT) * Math.PI * 2;
+  const radius = (Math.min(fittedWidth, fittedDepth) / 2) * 0.85 + BUCKET_HEIGHT_M * 0.6;
+  return {
+    x: Math.cos(angle) * radius,
+    z: Math.sin(angle) * radius,
+    yaw: hash01(index, 8, DECOR_SALT) * Math.PI * 2,
+    height: BUCKET_HEIGHT_M,
+  };
+}
+
+// --- tree LOD -------------------------------------------------------------------------------------
+
+/** Hysteresis of the tree LOD switch (m): far beyond `distance + this`, near again below `distance`. */
+export const TREE_LOD_HYSTERESIS_M = 4;
+
+/**
+ * Whether a chunk at `distance` m from the camera draws its far trees (M4.3.1 §5.5), given the
+ * previous state: near → far beyond `lodDistance + hysteresis`, far → near below `lodDistance`
+ * (no flicker at the border). `lodDistance` 0 (or less) = never far.
+ */
+export function treeLodFar(
+  wasFar: boolean,
+  distance: number,
+  lodDistance: number,
+  hysteresis = TREE_LOD_HYSTERESIS_M,
+): boolean {
+  if (!(lodDistance > 0)) return false;
+  return wasFar ? distance >= lodDistance : distance > lodDistance + hysteresis;
 }
 
 // --- textures on procedural boxes -----------------------------------------------------------------

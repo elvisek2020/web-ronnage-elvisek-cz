@@ -29,5 +29,6 @@ coverage/
 
 # Generated content bundle
 content/dist/
-assets/pilot/
-assets/vendor/
+# Raw asset archives (ADR 0014). No trailing slash, so a symlinked worktree copy is ignored too.
+/assets/pilot
+/assets/vendor

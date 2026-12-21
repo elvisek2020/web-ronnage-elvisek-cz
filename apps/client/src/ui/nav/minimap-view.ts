@@ -1,0 +1,185 @@
+/**
+ * Round minimap DOM + canvas (docs/milestones/M4.5.md §7.3). Draws the zone raster around the own
+ * character (rotated with the camera or north up), the marks from `circleMarks` and the self
+ * arrow; below it the area label and the zoom / rotate buttons. A left click inside the circle is
+ * reported as a pixel offset from the centre (the facade turns it into a world point).
+ */
+import type { Translate } from '../../i18n/translator';
+import { el } from '../dom';
+import { drawMark, drawSelfArrow, prepareCanvas } from './draw';
+import { headingOnScreen, type CircleView } from './geometry';
+import type { CircleMark } from './marks';
+import { navIcon } from './nav-icons';
+import { NORTH_COLOR, OUTSIDE_COLOR, RIM_COLOR } from './palette';
+
+export interface MinimapViewOptions {
+  t: Translate;
+  onZoom: (steps: number) => void;
+  onToggleRotate: () => void;
+  /** Left click inside the circle: offset from the centre and the radius, CSS pixels. */
+  onClick: (px: number, py: number, radiusPx: number) => void;
+}
+
+export interface MinimapFrame {
+  /** Centre (own position), rotation and radius in metres; `radiusPx` is filled in by the view. */
+  view: Omit<CircleView, 'radiusPx'>;
+  heading: number;
+  marks: (radiusPx: number) => CircleMark[];
+  raster: HTMLCanvasElement | null;
+  /** Metres → raster pixels. */
+  rasterPxPerM: number;
+  /** Rotating mode: draw the north marker on the rim. */
+  showNorth: boolean;
+}
+
+export interface MinimapView {
+  readonly element: HTMLElement;
+  /** False hides the map and its buttons (the area label stays). */
+  setMapVisible(visible: boolean): void;
+  setAreaLabel(text: string): void;
+  setZoomState(zoom: number, maxZoom: number, rotate: boolean): void;
+  /** Redraws; false when nothing was drawn (hidden or not laid out). */
+  draw(frame: MinimapFrame | null): boolean;
+  destroy(): void;
+}
+
+const MARK_SIZE = 4;
+const SELF_SIZE = 6;
+
+export function createMinimapView(options: MinimapViewOptions): MinimapView {
+  const { t } = options;
+  const canvas = el('canvas', {
+    className: 'nav-minimap__canvas',
+    attrs: {
+      role: 'img',
+      'aria-label': t('ui.nav.minimap_label'),
+      title: t('ui.nav.minimap_hint'),
+    },
+  });
+  const iconButton = (icon: 'plus' | 'minus' | 'rotate', label: string, onClick: () => void) => {
+    const button = el(
+      'button',
+      {
+        className: 'nav-minimap__button',
+        attrs: { type: 'button', 'aria-label': label, title: label },
+      },
+      navIcon(icon),
+    );
+    button.addEventListener('click', onClick);
+    return button;
+  };
+  const zoomOut = iconButton('minus', t('ui.nav.minimap_zoom_out'), () => options.onZoom(-1));
+  const zoomIn = iconButton('plus', t('ui.nav.minimap_zoom_in'), () => options.onZoom(1));
+  const rotate = iconButton('rotate', t('ui.nav.minimap_rotate_on'), options.onToggleRotate);
+  const area = el('p', { className: 'nav-minimap__area' });
+  const controls = el('div', { className: 'nav-minimap__controls' }, zoomOut, rotate, zoomIn);
+  const frameEl = el('div', { className: 'nav-minimap__frame' }, canvas);
+  const element = el('div', { className: 'nav-minimap' }, frameEl, area, controls);
+
+  const onPointer = (event: MouseEvent) => {
+    if (event.button !== 0) return;
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const radius = rect.width / 2;
+    const px = event.clientX - (rect.left + radius);
+    const py = event.clientY - (rect.top + rect.height / 2);
+    if (px * px + py * py > radius * radius) return;
+    event.preventDefault();
+    options.onClick(px, py, radius);
+  };
+  const onContextMenu = (event: MouseEvent) => event.preventDefault();
+  canvas.addEventListener('click', onPointer);
+  canvas.addEventListener('contextmenu', onContextMenu);
+
+  let areaText = '';
+  let mapVisible = true;
+
+  return {
+    element,
+    setMapVisible(visible) {
+      mapVisible = visible;
+      frameEl.hidden = !visible;
+      controls.hidden = !visible;
+      element.classList.toggle('nav-minimap--label-only', !visible);
+    },
+    setAreaLabel(text) {
+      if (text === areaText) return;
+      areaText = text;
+      area.textContent = text;
+    },
+    setZoomState(zoom, maxZoom, rotateOn) {
+      zoomIn.disabled = zoom <= 0;
+      zoomOut.disabled = zoom >= maxZoom;
+      rotate.setAttribute('aria-pressed', String(rotateOn));
+      const label = t(rotateOn ? 'ui.nav.minimap_rotate_on' : 'ui.nav.minimap_rotate_off');
+      rotate.setAttribute('aria-label', label);
+      rotate.title = label;
+    },
+    draw(frame) {
+      if (!mapVisible) return false;
+      const prepared = prepareCanvas(canvas);
+      if (!prepared) return false;
+      const { ctx, width, height } = prepared;
+      const radiusPx = Math.min(width, height) / 2;
+      const cx = width / 2;
+      const cy = height / 2;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radiusPx, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = OUTSIDE_COLOR;
+      ctx.fillRect(0, 0, width, height);
+      if (frame) {
+        const { view } = frame;
+        if (frame.raster && view.radiusM > 0) {
+          // Screen = R(bearing) · (world − centre) · k: canvas rotate(−bearing) (geometry.ts).
+          const k = radiusPx / view.radiusM;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(-view.bearing);
+          ctx.scale(k, k);
+          ctx.translate(-view.centerX, -view.centerZ);
+          ctx.imageSmoothingEnabled = true;
+          const raster = frame.raster;
+          ctx.drawImage(
+            raster,
+            0,
+            0,
+            raster.width / frame.rasterPxPerM,
+            raster.height / frame.rasterPxPerM,
+          );
+          ctx.restore();
+        }
+        for (const mark of frame.marks(radiusPx)) {
+          drawMark(ctx, cx + mark.sx, cy + mark.sy, mark, mark.shape === 'pin' ? 5 : MARK_SIZE);
+        }
+        drawSelfArrow(ctx, cx, cy, headingOnScreen(frame.heading, view.bearing), SELF_SIZE);
+        if (frame.showNorth) {
+          // North (−z) on the rim: offset (−sin b, −cos b).
+          const nx = cx - Math.sin(view.bearing) * (radiusPx - 9);
+          const ny = cy - Math.cos(view.bearing) * (radiusPx - 9);
+          ctx.font = '700 11px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(8, 10, 12, 0.9)';
+          ctx.strokeText(t('ui.nav.dir_n'), nx, ny);
+          ctx.fillStyle = NORTH_COLOR;
+          ctx.fillText(t('ui.nav.dir_n'), nx, ny);
+        }
+      }
+      ctx.restore();
+      ctx.beginPath();
+      ctx.arc(cx, cy, radiusPx - 1, 0, Math.PI * 2);
+      ctx.strokeStyle = RIM_COLOR;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      return true;
+    },
+    destroy() {
+      canvas.removeEventListener('click', onPointer);
+      canvas.removeEventListener('contextmenu', onContextMenu);
+    },
+  };
+}
