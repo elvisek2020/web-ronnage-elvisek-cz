@@ -98,6 +98,15 @@ export class SessionManager {
     }
   }
 
+  /**
+   * Replaces the cached account view (after `GET /api/auth/me` or a confirmed e-mail) and keeps
+   * the tokens. Ignored when logged out or when the view belongs to another account.
+   */
+  updateAccount(account: AccountView): void {
+    if (this.active?.account.id !== account.id) return;
+    this.active = { ...this.active, account };
+  }
+
   async login(credentials: CredentialsRequest): Promise<AccountView> {
     const session = await this.api.login(credentials);
     this.epoch++;

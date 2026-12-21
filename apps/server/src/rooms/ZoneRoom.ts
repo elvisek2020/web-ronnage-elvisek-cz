@@ -59,7 +59,7 @@ import {
   type TickReport,
   visibleTo,
 } from '@ronnage/sim';
-import type { AccessTokenVerifier } from '../auth/types';
+import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
@@ -98,6 +98,13 @@ export interface ZoneRoomDeps {
   readonly metrics: ServerMetrics;
   /** Verifies the `accessToken` join option (M1). */
   readonly tokens: AccessTokenVerifier;
+  /**
+   * M4.1: asked in onAuth right after the token (`unverified` → 4007 `email_not_verified`,
+   * `unknown_account` → 4004). Required, so a server built without it does not compile (the
+   * gate must never fail open); with EMAIL_VERIFICATION_REQUIRED=false pass
+   * `createEmailVerificationGate(accounts, false)`, which answers `verified` without a DB query.
+   */
+  readonly emailGate: EmailVerificationGate;
   /** Loads the joining character and saves its state (M1). */
   readonly characters: CharacterRepository;
   /** Config RECONNECT_WINDOW_S (0 = no reconnection; a drop is a leave). */
@@ -233,12 +240,20 @@ type ProjectedState = Projected;
 type AoiKind = 'entered' | 'left';
 
 type ZoneJoinResult =
-  'ok' | 'outdated' | 'invalid' | 'unauthorized' | 'character_not_found' | 'duplicate' | 'error';
+  | 'ok'
+  | 'outdated'
+  | 'invalid'
+  | 'unauthorized'
+  | 'email_not_verified'
+  | 'character_not_found'
+  | 'duplicate'
+  | 'error';
 
 /**
  * Join authentication (matchmaking phase, before a seat is reserved): join options ->
- * access token -> character ownership. Rejections are `ServerError(code, i18nKey)` with the
- * protocol codes 4001/4002/4004/4005/4500 (docs/milestones/M1.md §6.1).
+ * access token -> e-mail verification (M4.1) -> character ownership. Rejections are
+ * `ServerError(code, i18nKey)` with the protocol codes 4001/4002/4004/4005/4007/4500
+ * (docs/milestones/M1.md §6.1, M4.1.md §5.3).
  */
 export async function authenticateZoneJoin(
   deps: ZoneRoomDeps,
@@ -267,6 +282,23 @@ export async function authenticateZoneJoin(
     throw reject('error', ERROR_CODES.server_error);
   }
   if (!claims) throw reject('unauthorized', ERROR_CODES.unauthorized);
+
+  // M4.1 (ADR 0011): an unverified account may not play. Read from the DB on every join, so a
+  // confirmation takes effect without a new access token.
+  let emailStatus;
+  try {
+    emailStatus = await deps.emailGate.status(claims.accountId);
+  } catch (err) {
+    deps.logger.error(
+      { err, accountId: claims.accountId },
+      'zone join: e-mail verification check failed',
+    );
+    throw reject('error', ERROR_CODES.server_error);
+  }
+  if (emailStatus === 'unknown_account') throw reject('unauthorized', ERROR_CODES.unauthorized);
+  if (emailStatus === 'unverified') {
+    throw reject('email_not_verified', ERROR_CODES.email_not_verified);
+  }
 
   let character: CharacterRecord | null;
   try {

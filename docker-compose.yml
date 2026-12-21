@@ -15,7 +15,10 @@
 #   ronnage_net    client <-> server only (game port 2567)
 #   ronnage_obs    server metrics + Prometheus, Loki, Grafana (the client is not on it)
 #   ronnage_db     server <-> postgres only
-# All are internal (no route out); nothing needs egress in M0.
+#   ronnage_egress server only, outbound SMTP for the verification e-mails (M4.1, ADR 0011)
+# All but ronnage_egress are internal (no route out). ronnage_egress is the only network with a
+# route out and only the server is on it (convention: an app that must go out gets its own
+# <slug>_egress network); the client, the database and observability never join it.
 #
 # Every value has a dev default, so the stack starts without a .env file (JWT_SECRET: the dev
 # override supplies a dev-only value, production requires it in .env). Values come from .env
@@ -103,6 +106,23 @@ services:
       # Multiplier of the per-IP HTTP API limits (ADR 0007), 1-1000. Production keeps 1; the dev
       # override raises it so E2E runs and the bot runner (many accounts from one IP) fit.
       HTTP_RATE_LIMIT_SCALE: ${HTTP_RATE_LIMIT_SCALE:-1}
+      # E-mail verification (M4.1, ADR 0011). With verification on, the production server refuses
+      # to start without PUBLIC_BASE_URL and SMTP_HOST (+ SMTP_FROM): docker-compose.prod.yml
+      # requires PUBLIC_BASE_URL in .env, docker-compose.override.yml points SMTP at the dev mail
+      # sink. Secrets (SMTP_PASSWORD) only in .env; the server never logs them.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      EMAIL_VERIFICATION_REQUIRED: ${EMAIL_VERIFICATION_REQUIRED:-true}
+      EMAIL_VERIFICATION_TTL_S: ${EMAIL_VERIFICATION_TTL_S:-86400}
+      EMAIL_RESEND_COOLDOWN_S: ${EMAIL_RESEND_COOLDOWN_S:-60}
+      EMAIL_RESEND_MAX_PER_DAY: ${EMAIL_RESEND_MAX_PER_DAY:-5}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-RonnAge}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      SMTP_VERIFY_CERT: ${SMTP_VERIFY_CERT:-true}
       # CONTENT_BUNDLE: default is baked into the image (see apps/server/Dockerfile).
     tmpfs:
       - /tmp:size=64m,mode=1777
@@ -129,6 +149,8 @@ services:
       ronnage_net: {}
       ronnage_obs:
         aliases: [server-metrics]
+      # Outbound SMTP only (M4.1); nothing listens on this network.
+      ronnage_egress: {}
 
   client:
     <<: *hardening
@@ -269,3 +291,6 @@ networks:
   ronnage_db:
     name: ronnage_db
     internal: true
+  # Not internal on purpose: the server's route out to the SMTP relay (M4.1, ADR 0011 §7).
+  ronnage_egress:
+    name: ronnage_egress

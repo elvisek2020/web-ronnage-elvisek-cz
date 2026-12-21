@@ -9,13 +9,22 @@ import { createGameServer } from './app';
 import { type Config, DEV_JWT_SECRET, loadConfig } from './config';
 import { defaultZoneId, loadContentBundle } from './content';
 import { createLogger, type Logger } from './logger';
+import { createEmailVerificationGate } from './auth/email-verification';
 import { createAccessTokenService } from './auth/tokens';
 import { DEFAULT_HTTP_RATE_LIMITS, scaleRateLimits } from './http/rate-limit';
+import {
+  buildVerificationEmail,
+  createMailer,
+  createMailTranslator,
+  mailerOptionsFromConfig,
+  VERIFICATION_EMAIL_I18N_KEYS,
+} from './mail';
 import { createMetrics, createMetricsServer } from './metrics';
 import {
   createAccountRepository,
   createCharacterRepository,
   createDatabase,
+  createEmailVerificationRepository,
   createSessionRepository,
 } from './persistence';
 import { APP_VERSION } from './version';
@@ -41,6 +50,27 @@ async function main(config: Config, log: Logger): Promise<void> {
     ttlS: config.ACCESS_TOKEN_TTL_S,
   });
   const characters = createCharacterRepository(database.db);
+  const accounts = createAccountRepository(database.db);
+
+  // M4.1 (ADR 0011): e-mail verification. The translator fails fast on missing e-mail texts; the
+  // SMTP check only logs (a mail server outage must not keep the game down).
+  const translate = createMailTranslator(content.i18n.cs, VERIFICATION_EMAIL_I18N_KEYS);
+  const mailer = createMailer(mailerOptionsFromConfig(config), log, config.NODE_ENV);
+  const emailGate = createEmailVerificationGate(accounts, config.EMAIL_VERIFICATION_REQUIRED);
+  log.info(
+    { required: config.EMAIL_VERIFICATION_REQUIRED, transport: mailer.transport },
+    'e-mail verification configured',
+  );
+  if (!config.EMAIL_VERIFICATION_REQUIRED) {
+    log.warn(
+      'EMAIL_VERIFICATION_REQUIRED=false: accounts can play without confirming their e-mail',
+    );
+  }
+  if (mailer.transport === 'smtp') {
+    // verifyConnection never throws and logs one sanitized warn itself when the check fails.
+    void mailer.verifyConnection();
+  }
+
   if (config.NODE_ENV !== 'production' && config.JWT_SECRET === DEV_JWT_SECRET) {
     log.warn('JWT_SECRET is not set: using the insecure development default');
   }
@@ -63,13 +93,17 @@ async function main(config: Config, log: Logger): Promise<void> {
     metrics,
     tokens,
     characters,
+    emailGate,
     reconnectWindowS: config.RECONNECT_WINDOW_S,
     autosaveIntervalS: config.AUTOSAVE_INTERVAL_S,
     pingDb: () => database.ping(),
     gracefulShutdown: true,
     api: {
-      accounts: createAccountRepository(database.db),
+      accounts,
       sessions: createSessionRepository(database.db),
+      emailVerifications: createEmailVerificationRepository(database.db),
+      mailer,
+      composeVerificationEmail: (input) => buildVerificationEmail(input, translate),
       characters,
       tokens,
       content,
@@ -81,12 +115,20 @@ async function main(config: Config, log: Logger): Promise<void> {
         refreshReuseGraceS: config.REFRESH_REUSE_GRACE_S,
         cookieSecure: config.COOKIE_SECURE,
         rateLimits: scaleRateLimits(DEFAULT_HTTP_RATE_LIMITS, rateLimitScale),
+        emailVerification: {
+          required: config.EMAIL_VERIFICATION_REQUIRED,
+          tokenTtlS: config.EMAIL_VERIFICATION_TTL_S,
+          publicBaseUrl: config.PUBLIC_BASE_URL,
+          resendCooldownS: config.EMAIL_RESEND_COOLDOWN_S,
+          resendMaxPerDay: config.EMAIL_RESEND_MAX_PER_DAY,
+        },
       },
     },
   });
   gameServer.onBeforeShutdown(() => log.info('shutting down'));
   gameServer.onShutdown(async () => {
     metricsServer.close();
+    mailer.close();
     await database.close();
     log.info('server stopped');
   });

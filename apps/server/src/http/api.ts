@@ -1,5 +1,6 @@
 /**
- * Router mounted at `/api` (docs/milestones/M1.md §3): auth, public meta, characters.
+ * Router mounted at `/api` (docs/milestones/M1.md §3): auth, public meta, characters; M4.1 e-mail
+ * verification (docs/milestones/M4.1.md §5.2).
  * Conventions: `Cache-Control: no-store` on every response, errors as
  * `{ error: { code, i18nKey, params? } }`, unknown routes `404 not_found`, unexpected failures
  * `500 server_error` (logged, never echoed). Secrets, passwords, tokens and e-mails are never
@@ -13,17 +14,28 @@ import {
   PROTOCOL_VERSION,
 } from '@ronnage/protocol';
 import { type ErrorRequestHandler, Router } from 'express';
+import {
+  createEmailVerificationGate,
+  createEmailVerificationService,
+} from '../auth/email-verification';
 import { createPasswordHasher } from '../auth/password';
 import { createAuthService } from '../auth/service';
 import { createCharacterService } from '../characters/service';
-import { mountAuthRoutes } from './auth-routes';
+import { createVerificationSender, mountAuthRoutes } from './auth-routes';
 import { mountCharacterRoutes } from './character-routes';
 import { sendError } from './errors';
 import { createRateLimiter } from './rate-limit';
-import type { ApiDeps } from './types';
+import type { ApiDeps, EmailVerificationSettings } from './types';
+
+/** Window of the per-account daily send limit (EMAIL_RESEND_MAX_PER_DAY counts per 24 h). */
+const SECONDS_PER_DAY = 24 * 3600;
 
 /** GET /api/meta body; content is immutable for the process lifetime, so it is built once. */
-export function buildMeta(content: ContentBundle, serverVersion: string): MetaResponse {
+export function buildMeta(
+  content: ContentBundle,
+  serverVersion: string,
+  emailVerification: EmailVerificationSettings,
+): MetaResponse {
   const rules = content.balance.character;
   return {
     serverVersion,
@@ -42,6 +54,11 @@ export function buildMeta(content: ContentBundle, serverVersion: string): MetaRe
       nameMaxLength: rules.name.max_length,
       reservedNames: [...rules.reserved_names],
     },
+    emailVerification: {
+      required: emailVerification.required,
+      resendCooldownS: emailVerification.resendCooldownS,
+      linkTtlS: emailVerification.tokenTtlS,
+    },
   };
 }
 
@@ -50,7 +67,7 @@ export function createApiRouter(deps: ApiDeps): Router {
   const now = deps.now ?? Date.now;
   const logger = deps.logger.child({ component: 'api' });
   const limits = settings.rateLimits;
-  const meta = buildMeta(deps.content, settings.serverVersion);
+  const meta = buildMeta(deps.content, settings.serverVersion, settings.emailVerification);
 
   const auth = createAuthService({
     accounts: deps.accounts,
@@ -65,6 +82,29 @@ export function createApiRouter(deps: ApiDeps): Router {
   const characters = createCharacterService({
     characters: deps.characters,
     content: deps.content,
+  });
+
+  // M4.1 (ADR 0011): verification state is read from the DB on every gated request.
+  const emailSettings = settings.emailVerification;
+  const verification = createEmailVerificationService({
+    tokens: deps.emailVerifications,
+    mailer: deps.mailer,
+    compose: deps.composeVerificationEmail,
+    required: emailSettings.required,
+    tokenTtlS: emailSettings.tokenTtlS,
+    publicBaseUrl: emailSettings.publicBaseUrl,
+    now,
+    logger,
+    metrics,
+  });
+  const emailGate = createEmailVerificationGate(deps.accounts, emailSettings.required);
+  // Per-account send limits: deliberately not part of HttpRateLimits (never scaled).
+  const sender = createVerificationSender({
+    required: emailSettings.required,
+    service: verification,
+    cooldown: createRateLimiter({ max: 1, windowS: emailSettings.resendCooldownS }, now),
+    daily: createRateLimiter({ max: emailSettings.resendMaxPerDay, windowS: SECONDS_PER_DAY }, now),
+    metrics,
   });
 
   const router = Router();
@@ -84,7 +124,14 @@ export function createApiRouter(deps: ApiDeps): Router {
       loginPerIp: createRateLimiter(limits.loginPerIp, now),
       loginFailuresPerEmail: createRateLimiter(limits.loginFailuresPerEmail, now),
       refreshPerIp: createRateLimiter(limits.refreshPerIp, now),
+      verifyEmailPerIp: createRateLimiter(limits.verifyEmailPerIp, now),
     },
+    accounts: deps.accounts,
+    tokens: deps.tokens,
+    verification,
+    emailVerifications: deps.emailVerifications,
+    sender,
+    now,
   });
 
   router.get(API_ROUTES.meta.slice(API_PATH_PREFIX.length), (_req, res) => {
@@ -94,6 +141,7 @@ export function createApiRouter(deps: ApiDeps): Router {
   mountCharacterRoutes(router, {
     characters,
     tokens: deps.tokens,
+    emailGate,
     metrics,
     logger,
     createLimiter: createRateLimiter(limits.createCharacterPerAccount, now),

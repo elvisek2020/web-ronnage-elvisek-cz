@@ -1,7 +1,8 @@
 /**
  * HTTP API steps of a bot (M1.md §3): login, register when the account is missing, list or create
- * the character. Node fetch, no cookies (bots never refresh: the access token is only needed for
- * the join). Error messages carry status and error code only, never tokens or the password.
+ * the character; M4.1: resend the verification e-mail and confirm a token. Node fetch, no cookies
+ * (bots never refresh: the access token is only needed for the join). Error messages carry status
+ * and error code only, never tokens or the password.
  */
 import {
   API_ROUTES,
@@ -11,8 +12,10 @@ import {
   MetaResponseSchema,
   RegisterResponseSchema,
   SessionResponseSchema,
+  VerifyEmailResponseSchema,
   type CharacterSummary,
   type MetaResponse,
+  type VerifyEmailStatus,
 } from '@ronnage/protocol';
 import { nameVariant } from './identity';
 
@@ -28,14 +31,34 @@ const MAX_NAME_ATTEMPTS = 6;
 interface Result {
   status: number;
   body: unknown;
+  headers: Headers;
 }
+
+/** Login result of a bot. */
+export interface BotSession {
+  accessToken: string;
+  /** M4.1: `account.emailVerified` of the login. */
+  emailVerified: boolean;
+}
+
+/** `POST /api/auth/resend-verification`: sent (204) or limited for `retryAfterS` (429). */
+export type ResendResult = { sent: true } | { sent: false; retryAfterS: number };
+
+/** `POST /api/auth/verify-email` outcome. */
+export type VerifyResult = VerifyEmailStatus | 'invalid' | 'expired';
+
+/** Dependency seam for tests (defaults to the global fetch). */
+export type BotFetch = (input: string, init?: RequestInit) => Promise<Response>;
 
 interface Schema<T> {
   safeParse(data: unknown): { success: true; data: T } | { success: false };
 }
 
 export class BotApi {
-  constructor(private readonly baseUrl: string) {}
+  constructor(
+    private readonly baseUrl: string,
+    private readonly fetchImpl: BotFetch = fetch,
+  ) {}
 
   private async request(
     method: 'GET' | 'POST',
@@ -48,7 +71,7 @@ export class BotApi {
     if (bearer !== undefined) headers.authorization = `Bearer ${bearer}`;
     let response: Response;
     try {
-      response = await fetch(`${this.baseUrl}${path}`, {
+      response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method,
         headers,
         body: json === undefined ? undefined : JSON.stringify(json),
@@ -73,7 +96,7 @@ export class BotApi {
         body = null;
       }
     }
-    return { status: response.status, body };
+    return { status: response.status, body, headers: response.headers };
   }
 
   private static code(result: Result): string | undefined {
@@ -107,11 +130,9 @@ export class BotApi {
    * Access token of the account; registers it first when the login says invalid_credentials
    * (login first, so reruns do not spend the per-IP registration budget).
    */
-  async session(email: string, password: string): Promise<string> {
+  async session(email: string, password: string): Promise<BotSession> {
     const first = await this.request('POST', API_ROUTES.login, { email, password });
-    if (first.status === 200) {
-      return BotApi.parse('login', first, 200, SessionResponseSchema).accessToken;
-    }
+    if (first.status === 200) return BotApi.toSession(first);
     if (first.status !== 401 || BotApi.code(first) !== 'invalid_credentials')
       BotApi.fail('login', first);
     const registered = await this.request('POST', API_ROUTES.register, { email, password });
@@ -121,8 +142,48 @@ export class BotApi {
       );
     }
     BotApi.parse('register', registered, 201, RegisterResponseSchema);
-    const second = await this.request('POST', API_ROUTES.login, { email, password });
-    return BotApi.parse('login', second, 200, SessionResponseSchema).accessToken;
+    return BotApi.toSession(await this.request('POST', API_ROUTES.login, { email, password }));
+  }
+
+  private static toSession(result: Result): BotSession {
+    const session = BotApi.parse('login', result, 200, SessionResponseSchema);
+    return { accessToken: session.accessToken, emailVerified: session.account.emailVerified };
+  }
+
+  /** M4.1: asks for a new verification e-mail (204), or reports the cooldown (429). */
+  async resendVerification(accessToken: string): Promise<ResendResult> {
+    const step = 'verify: resend';
+    const result = await this.request(
+      'POST',
+      API_ROUTES.resendVerification,
+      undefined,
+      accessToken,
+    );
+    if (result.status === 204) return { sent: true };
+    if (result.status === 429 && BotApi.code(result) === 'rate_limited') {
+      const parsed = HttpErrorBodySchema.safeParse(result.body);
+      const raw =
+        (parsed.success ? parsed.data.error.params?.retryAfterS : undefined) ??
+        result.headers.get('retry-after') ??
+        undefined;
+      const retryAfterS = Number(raw);
+      if (raw !== undefined && Number.isFinite(retryAfterS) && retryAfterS >= 0) {
+        return { sent: false, retryAfterS };
+      }
+    }
+    BotApi.fail(step, result);
+  }
+
+  /** M4.1: confirms a verification token (no auth). */
+  async verifyEmail(token: string): Promise<VerifyResult> {
+    const result = await this.request('POST', API_ROUTES.verifyEmail, { token });
+    if (result.status === 200) {
+      return BotApi.parse('verify', result, 200, VerifyEmailResponseSchema).status;
+    }
+    const code = BotApi.code(result);
+    if (result.status === 400 && code === 'verification_token_invalid') return 'invalid';
+    if (result.status === 410 && code === 'verification_token_expired') return 'expired';
+    BotApi.fail('verify', result);
   }
 
   /** The account's first character, created with `name` / `classId` when there is none. */

@@ -30,6 +30,8 @@ export interface AccountRecord {
   readonly passwordHash: string;
   readonly bannedUntil: Date | null;
   readonly createdAt: Date;
+  /** M4.1: when the e-mail was confirmed; null = unverified. */
+  readonly emailVerifiedAt: Date | null;
 }
 
 export interface AccountRepository {
@@ -73,4 +75,45 @@ export interface SessionRepository {
   revokeFamily(familyId: string, now: Date): Promise<void>;
   /** Housekeeping: deletes rows of the account whose `expires_at` < now. */
   deleteExpired(accountId: string, now: Date): Promise<void>;
+}
+
+// --- e-mail verification (M4.1, ADR 0011, docs/milestones/M4.1.md §4–5) -----------------------
+
+/** Outcome of `EmailVerificationRepository.consume`. */
+export type ConsumeVerificationResult =
+  | { ok: true; accountId: string }
+  /** `not_found`: unknown or superseded (deleted) token; `used`: already used; `expired`: past `expires_at`. */
+  | { ok: false; reason: 'not_found' | 'used' | 'expired'; accountId?: string };
+
+/**
+ * Storage of one-time verification tokens (only SHA-256 hex hashes). Owned by the server-auth
+ * writer; implementations: `persistence/email-verifications.ts` (Drizzle) and `persistence/memory.ts`.
+ */
+export interface EmailVerificationRepository {
+  /**
+   * One transaction: deletes the account's rows with `used_at IS NULL` (superseded links) or
+   * `expires_at <= now`, then inserts the new row. Afterwards only this token can confirm the account.
+   */
+  issue(input: { accountId: string; tokenHash: string; expiresAt: Date }, now: Date): Promise<void>;
+  /**
+   * One transaction (`SELECT … FOR UPDATE` on the token row): unknown → `not_found`; `used_at` set →
+   * `used`; `expires_at <= now` → `expired`; otherwise sets `used_at = now`, sets
+   * `account.email_verified_at = now` (only when still null, `version + 1`) and deletes the
+   * account's other unused tokens → `{ ok: true, accountId }`.
+   */
+  consume(tokenHash: string, now: Date): Promise<ConsumeVerificationResult>;
+  /** True when the account has an unused token with `expires_at > now` (login auto-send skips then). */
+  hasActiveToken(accountId: string, now: Date): Promise<boolean>;
+}
+
+/** Answer of the verification gate for an authenticated account id. */
+export type EmailVerificationStatus = 'verified' | 'unverified' | 'unknown_account';
+
+/**
+ * What the character routes and the zone join ask before letting an account play (M4.1). With
+ * EMAIL_VERIFICATION_REQUIRED=false the gate answers `verified` without touching the DB
+ * (`createEmailVerificationGate(accounts, false)`), which keeps the pre-M4.1 behaviour.
+ */
+export interface EmailVerificationGate {
+  status(accountId: string): Promise<EmailVerificationStatus>;
 }

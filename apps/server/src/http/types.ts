@@ -4,9 +4,15 @@
  */
 import type { ContentBundle } from '@ronnage/content-schema';
 import type { PasswordHasher } from '../auth/password';
-import type { AccessTokenService, AccountRepository, SessionRepository } from '../auth/types';
+import type {
+  AccessTokenService,
+  AccountRepository,
+  EmailVerificationRepository,
+  SessionRepository,
+} from '../auth/types';
 import type { CharacterRepository } from '../characters/types';
 import type { Logger } from '../logger';
+import type { Mailer, VerificationEmailComposer } from '../mail';
 import type { ServerMetrics } from '../metrics';
 
 /** Fixed-window limit: at most `max` hits per `windowS` seconds per key. */
@@ -23,6 +29,23 @@ export interface HttpRateLimits {
   readonly loginFailuresPerEmail: RateLimitRule;
   readonly refreshPerIp: RateLimitRule;
   readonly createCharacterPerAccount: RateLimitRule;
+  /** M4.1: POST /api/auth/verify-email (unauthenticated, so per IP). */
+  readonly verifyEmailPerIp: RateLimitRule;
+}
+
+/**
+ * M4.1 e-mail verification settings (config EMAIL_VERIFICATION_* / EMAIL_RESEND_* /
+ * PUBLIC_BASE_URL). The per-account send limits are built from `resendCooldownS` and
+ * `resendMaxPerDay` and are NOT multiplied by HTTP_RATE_LIMIT_SCALE (they are per account).
+ */
+export interface EmailVerificationSettings {
+  readonly required: boolean;
+  readonly tokenTtlS: number;
+  readonly publicBaseUrl: string;
+  /** At most 1 verification e-mail per account per this many seconds. */
+  readonly resendCooldownS: number;
+  /** At most this many verification e-mails per account per 24 h. */
+  readonly resendMaxPerDay: number;
 }
 
 export interface ApiSettings {
@@ -31,6 +54,8 @@ export interface ApiSettings {
   readonly refreshReuseGraceS: number;
   readonly cookieSecure: 'auto' | 'true' | 'false';
   readonly rateLimits: HttpRateLimits;
+  /** M4.1. */
+  readonly emailVerification: EmailVerificationSettings;
 }
 
 export interface ApiDeps {
@@ -46,4 +71,10 @@ export interface ApiDeps {
   readonly now?: () => number;
   /** Password hashing; default argon2id (`createPasswordHasher`). Tests may inject a cheap one. */
   readonly passwords?: PasswordHasher;
+  /** M4.1: verification tokens. */
+  readonly emailVerifications: EmailVerificationRepository;
+  /** M4.1: outgoing e-mail (SMTP, dev log, disabled; tests: `createRecordingMailer`). */
+  readonly mailer: Mailer;
+  /** M4.1: renders the verification e-mail (`buildVerificationEmail` bound to the catalog). */
+  readonly composeVerificationEmail: VerificationEmailComposer;
 }

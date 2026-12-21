@@ -1,11 +1,12 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|game|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|game|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1), `m2` (movement, AOI, persistence),
- * `m3` (mobs, combat, death and respawn), `m4` (XP, level-up, progress persistence), `game`
- * (m1 + m2 + m3 + m4), `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body
- * limit; compose stack only), `all` (entrypoint + m1 + m2 + m3 + m4).
- * Env: RONNAGE_E2E_BASE_URL, RONNAGE_E2E_PASSWORD (also read from tools/e2e/.env if present;
- * variables already set in the environment win).
+ * `m3` (mobs, combat, death and respawn), `m4` (XP, level-up, progress persistence), `verify`
+ * (M4.1 e-mail verification through the dev mail sink), `game` (verify + m1 + m2 + m3 + m4),
+ * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email;
+ * compose stack only), `all` (entrypoint + verify + m1 + m2 + m3 + m4).
+ * Env: RONNAGE_E2E_BASE_URL, RONNAGE_E2E_PASSWORD, RONNAGE_E2E_MAIL_SINK_URL (also read from
+ * tools/e2e/.env if present; variables already set in the environment win).
  * Exit codes: 0 = all checks passed, 1 = a check failed, 2 = bad arguments.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -16,21 +17,23 @@ import { runM1 } from './m1';
 import { runM2 } from './m2';
 import { runM3 } from './m3';
 import { runM4 } from './m4';
+import { runVerify } from './verify-scenario';
 
 const SCENARIOS = {
   m1: [runM1],
   m2: [runM2],
   m3: [runM3],
   m4: [runM4],
+  verify: [runVerify],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
-  game: [runM1, runM2, runM3, runM4],
+  game: [runVerify, runM1, runM2, runM3, runM4],
   entrypoint: [runEntrypoint],
-  all: [runEntrypoint, runM1, runM2, runM3, runM4],
+  all: [runEntrypoint, runVerify, runM1, runM2, runM3, runM4],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|game|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|game|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

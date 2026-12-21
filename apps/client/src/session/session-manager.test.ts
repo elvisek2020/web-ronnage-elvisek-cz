@@ -9,7 +9,11 @@ import {
   type SessionApi,
 } from './session-manager';
 
-const ACCOUNT = { id: '0b8f7a7e-4c55-4d7c-9a51-2f3e4d5c6b7a', email: 'hrac@example.test' };
+const ACCOUNT = {
+  id: '0b8f7a7e-4c55-4d7c-9a51-2f3e4d5c6b7a',
+  email: 'hrac@example.test',
+  emailVerified: true,
+};
 const CREDENTIALS = { email: ACCOUNT.email, password: 'tajne-heslo-1' };
 
 const session = (accessToken: string, expiresInS = 900): SessionResponse => ({
@@ -176,6 +180,33 @@ describe('SessionManager', () => {
     expect(api.register).toHaveBeenCalledWith(CREDENTIALS);
     expect(api.login).toHaveBeenCalledWith(CREDENTIALS);
     expect(manager.isAuthenticated).toBe(true);
+  });
+
+  it('updateAccount replaces the cached account and keeps the token (M4.1)', async () => {
+    const { api, manager } = setup();
+    manager.updateAccount({ ...ACCOUNT, emailVerified: false });
+    expect(manager.account).toBeNull();
+
+    api.login.mockResolvedValueOnce({
+      ...session('login-token'),
+      account: { ...ACCOUNT, emailVerified: false },
+    });
+    await manager.login(CREDENTIALS);
+    expect(manager.account?.emailVerified).toBe(false);
+
+    manager.updateAccount({ ...ACCOUNT, emailVerified: true });
+    expect(manager.account).toEqual(ACCOUNT);
+    expect(manager.accessToken).toBe('login-token');
+    expect(manager.isAuthenticated).toBe(true);
+
+    // A view of another account (e.g. a stale answer after re-login) is ignored.
+    manager.updateAccount({ ...ACCOUNT, id: 'ffffffff-4c55-4d7c-9a51-2f3e4d5c6b7a' });
+    expect(manager.account?.id).toBe(ACCOUNT.id);
+
+    // The scheduled refresh still runs with the kept expiry.
+    api.refresh.mockResolvedValueOnce(session('renewed'));
+    await vi.advanceTimersByTimeAsync(840_000);
+    expect(manager.accessToken).toBe('renewed');
   });
 
   it('logout forgets the session, stops refreshing and ignores server failures', async () => {

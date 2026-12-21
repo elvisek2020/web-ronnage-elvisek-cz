@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    // src/sink.ts runs directly under Node's type stripping in the dev container.
+    "erasableSyntaxOnly": true
+  },
+  "include": ["src"]
+}

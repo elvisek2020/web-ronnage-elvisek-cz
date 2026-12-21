@@ -11,6 +11,40 @@ export const JWT_SECRET_MIN_LENGTH = 32;
 
 const Seconds = (fallback: number) => z.coerce.number().int().min(1).default(fallback);
 
+/** Empty string counts as unset (compose passes `${VAR:-}` as ""). */
+const OptionalString = z
+  .string()
+  .optional()
+  .transform((value) => (value === undefined || value.trim() === '' ? undefined : value.trim()));
+
+/** `true` | `false` (also `1`/`0`, `yes`/`no`, any case); empty = default. Anything else is a config error. */
+const BooleanFlag = (fallback: boolean) =>
+  z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      const normalized = value?.trim().toLowerCase() ?? '';
+      if (normalized === '') return fallback;
+      if (['true', '1', 'yes'].includes(normalized)) return true;
+      if (['false', '0', 'no'].includes(normalized)) return false;
+      ctx.addIssue({ code: 'custom', message: 'must be true or false' });
+      return z.NEVER;
+    });
+
+/** Transport security of the SMTP connection (M4.1, ADR 0011 §6). */
+export const SMTP_SECURITY_MODES = ['starttls', 'tls', 'none'] as const;
+export type SmtpSecurity = (typeof SMTP_SECURITY_MODES)[number];
+
+/** SMTP_PORT when unset: submission with STARTTLS, implicit TLS, plain SMTP. */
+export const DEFAULT_SMTP_PORTS: Readonly<Record<SmtpSecurity, number>> = Object.freeze({
+  starttls: 587,
+  tls: 465,
+  none: 25,
+});
+
+/** PUBLIC_BASE_URL when unset outside production (the dev compose entrypoint). */
+export const DEV_PUBLIC_BASE_URL = 'http://127.0.0.1:8080';
+
 /**
  * Server configuration from environment variables, validated at startup (fail fast).
  * Defaults are for local development; docker-compose / .env override them.
@@ -71,17 +105,110 @@ const BaseConfigSchema = z.object({
    * dev compose override raises it (docs/milestones/M2.md §6.6).
    */
   HTTP_RATE_LIMIT_SCALE: z.coerce.number().int().min(1).max(1000).default(1),
+
+  // --- e-mail verification (M4.1, ADR 0011) ----------------------------------------------
+  /**
+   * true (default): an account must confirm its e-mail before it may list/create characters or
+   * join the zone, and registration sends a verification e-mail. false: everything works as
+   * before M4.1 and no e-mail is sent (local experiments only).
+   */
+  EMAIL_VERIFICATION_REQUIRED: BooleanFlag(true),
+  /** Validity of a verification link in seconds (default 24 h; 5 min – 7 days). */
+  EMAIL_VERIFICATION_TTL_S: z.coerce
+    .number()
+    .int()
+    .min(300)
+    .max(7 * 24 * 3600)
+    .default(24 * 3600),
+  /** Minimum seconds between two verification e-mails of one account (registration counts). */
+  EMAIL_RESEND_COOLDOWN_S: z.coerce.number().int().min(10).max(3600).default(60),
+  /** Maximum verification e-mails per account within 24 h (registration counts). */
+  EMAIL_RESEND_MAX_PER_DAY: z.coerce.number().int().min(1).max(100).default(5),
+  /**
+   * Public origin of the game as players open it (scheme + host [+ port], optional path prefix,
+   * no trailing slash), used for the link in the e-mail: `${PUBLIC_BASE_URL}/verify-email#token=…`
+   * (token in the URL fragment, so it never reaches an access log).
+   * Required with NODE_ENV=production and EMAIL_VERIFICATION_REQUIRED=true; otherwise defaults to
+   * DEV_PUBLIC_BASE_URL (`pnpm dev` sets the Vite origin).
+   */
+  PUBLIC_BASE_URL: OptionalString.pipe(
+    z
+      .url({ protocol: /^https?$/, error: 'must be an http(s) URL' })
+      .refine((url) => !url.includes('?') && !url.includes('#'), 'must not contain ? or #')
+      .transform((url) => url.replace(/\/+$/, ''))
+      .optional(),
+  ),
+  /**
+   * SMTP server. Empty: no e-mail is sent; outside production the verification link is logged
+   * (info) instead, in production with EMAIL_VERIFICATION_REQUIRED=true the server refuses to start.
+   */
+  SMTP_HOST: OptionalString,
+  /** Default by SMTP_SECURITY: starttls 587, tls 465, none 25. */
+  SMTP_PORT: OptionalString.pipe(z.optional(z.coerce.number<string>().int().min(1).max(65535))),
+  /** Empty user = no SMTP AUTH. */
+  SMTP_USER: OptionalString,
+  /** Never logged. Must be empty when SMTP_USER is empty. */
+  SMTP_PASSWORD: OptionalString,
+  /** Sender address (envelope + From header); required when SMTP_HOST is set. */
+  SMTP_FROM: OptionalString.pipe(z.email({ error: 'must be an e-mail address' }).optional()),
+  /** Display name of the sender. */
+  SMTP_FROM_NAME: OptionalString.transform((value) => value ?? 'RonnAge'),
+  /** starttls (default, port 587) | tls (implicit TLS, port 465) | none (plain, dev sinks only). */
+  SMTP_SECURITY: OptionalString.pipe(z.enum(SMTP_SECURITY_MODES).optional()).transform(
+    (value): SmtpSecurity => value ?? 'starttls',
+  ),
+  /** Verify the SMTP server certificate (default true; false only for self-signed internal relays). */
+  SMTP_VERIFY_CERT: BooleanFlag(true),
 });
 
 export const ConfigSchema = BaseConfigSchema.superRefine((config, ctx) => {
-  if (config.NODE_ENV === 'production' && config.JWT_SECRET === undefined) {
+  const production = config.NODE_ENV === 'production';
+  if (production && config.JWT_SECRET === undefined) {
     ctx.addIssue({
       code: 'custom',
       path: ['JWT_SECRET'],
       message: `JWT_SECRET is required in production (at least ${JWT_SECRET_MIN_LENGTH} characters)`,
     });
   }
-}).transform((config) => ({ ...config, JWT_SECRET: config.JWT_SECRET ?? DEV_JWT_SECRET }));
+  // M4.1 (ADR 0011 §6): production with verification must be able to send real e-mails.
+  if (production && config.EMAIL_VERIFICATION_REQUIRED) {
+    if (config.SMTP_HOST === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SMTP_HOST'],
+        message:
+          'SMTP_HOST is required in production while EMAIL_VERIFICATION_REQUIRED=true (verification e-mails must be sent)',
+      });
+    }
+    if (config.PUBLIC_BASE_URL === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PUBLIC_BASE_URL'],
+        message:
+          'PUBLIC_BASE_URL is required in production while EMAIL_VERIFICATION_REQUIRED=true (e.g. https://ronnage.example.com)',
+      });
+    }
+  }
+  if (config.SMTP_HOST !== undefined && config.SMTP_FROM === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['SMTP_FROM'],
+      message: 'SMTP_FROM is required when SMTP_HOST is set',
+    });
+  }
+  if (config.SMTP_PASSWORD !== undefined && config.SMTP_USER === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['SMTP_PASSWORD'],
+      message: 'SMTP_PASSWORD is set but SMTP_USER is empty',
+    });
+  }
+}).transform((config) => ({
+  ...config,
+  JWT_SECRET: config.JWT_SECRET ?? DEV_JWT_SECRET,
+  PUBLIC_BASE_URL: config.PUBLIC_BASE_URL ?? DEV_PUBLIC_BASE_URL,
+  SMTP_PORT: config.SMTP_PORT ?? DEFAULT_SMTP_PORTS[config.SMTP_SECURITY],
+}));
 
 export type Config = z.output<typeof ConfigSchema>;
 
@@ -89,7 +216,10 @@ export class ConfigError extends Error {
   override name = 'ConfigError';
 }
 
-/** Throws a ConfigError listing every invalid variable. */
+/**
+ * Throws a ConfigError listing every invalid variable. Messages name variables only, never their
+ * values (SMTP_PASSWORD and JWT_SECRET must not reach the logs).
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const result = ConfigSchema.safeParse(env);
   if (!result.success) {

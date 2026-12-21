@@ -9,7 +9,11 @@ import {
   type FetchLike,
 } from './api-client';
 
-const ACCOUNT = { id: '0b8f7a7e-4c55-4d7c-9a51-2f3e4d5c6b7a', email: 'hrac@example.test' };
+const ACCOUNT = {
+  id: '0b8f7a7e-4c55-4d7c-9a51-2f3e4d5c6b7a',
+  email: 'hrac@example.test',
+  emailVerified: true,
+};
 const SESSION = { accessToken: 'jwt-1', expiresInS: 900, account: ACCOUNT };
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
@@ -95,6 +99,83 @@ describe('ApiClient requests', () => {
   it('tolerates unknown fields in responses', async () => {
     const { api } = client(json(200, { ...SESSION, future: true }));
     await expect(api.refresh()).resolves.toMatchObject({ accessToken: 'jwt-1' });
+  });
+});
+
+describe('ApiClient e-mail verification (M4.1)', () => {
+  const TOKEN = 'A'.repeat(43);
+
+  it('reads the current account with the bearer token', async () => {
+    const unverified = { ...ACCOUNT, emailVerified: false };
+    const { api, fetch } = client(json(200, { account: unverified }));
+    await expect(api.me('jwt-1')).resolves.toEqual({ account: unverified });
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(API_ROUTES.me);
+    expect(init?.method).toBe('GET');
+    expect(headersOf(fetch).Authorization).toBe('Bearer jwt-1');
+  });
+
+  it('posts the verify token without auth and without the CSRF header', async () => {
+    const { api, fetch } = client(
+      json(200, { status: 'verified' }),
+      json(200, { status: 'already_verified' }),
+    );
+    await expect(api.verifyEmail(TOKEN)).resolves.toEqual({ status: 'verified' });
+    await expect(api.verifyEmail(TOKEN)).resolves.toEqual({ status: 'already_verified' });
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(API_ROUTES.verifyEmail);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({ token: TOKEN });
+    expect(headersOf(fetch)).not.toHaveProperty('Authorization');
+    expect(headersOf(fetch)).not.toHaveProperty(CSRF_HEADER);
+  });
+
+  it('maps a dead verify link to its error', async () => {
+    const { api } = client(
+      json(400, httpErrorBody('verification_token_invalid')),
+      json(410, httpErrorBody('verification_token_expired')),
+      json(200, { status: 'maybe' }),
+    );
+    await expect(rejection(api.verifyEmail(TOKEN))).resolves.toMatchObject({
+      status: 400,
+      code: 'verification_token_invalid',
+      i18nKey: 'error.verification_token_invalid',
+    });
+    await expect(rejection(api.verifyEmail(TOKEN))).resolves.toMatchObject({
+      status: 410,
+      code: 'verification_token_expired',
+      i18nKey: 'error.verification_token_expired',
+    });
+    await expect(rejection(api.verifyEmail(TOKEN))).resolves.toMatchObject({
+      code: INVALID_RESPONSE_CODE,
+    });
+  });
+
+  it('resends the link as a bodiless authenticated POST answered with 204', async () => {
+    const { api, fetch } = client(
+      new Response(null, { status: 204 }),
+      json(429, httpErrorBody('rate_limited', { retryAfterS: 42 }), { 'Retry-After': '42' }),
+    );
+    await expect(api.resendVerification('jwt-1')).resolves.toBeUndefined();
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(API_ROUTES.resendVerification);
+    expect(init?.method).toBe('POST');
+    expect(init?.body).toBeUndefined();
+    expect(headersOf(fetch).Authorization).toBe('Bearer jwt-1');
+    expect(headersOf(fetch)).not.toHaveProperty('Content-Type');
+    await expect(rejection(api.resendVerification('jwt-1'))).resolves.toMatchObject({
+      status: 429,
+      params: { retryAfterS: 42 },
+    });
+  });
+
+  it('maps a 403 email_not_verified on the character list', async () => {
+    const { api } = client(json(403, httpErrorBody('email_not_verified')));
+    await expect(rejection(api.listCharacters('jwt-1'))).resolves.toMatchObject({
+      status: 403,
+      code: 'email_not_verified',
+      i18nKey: 'error.email_not_verified',
+    });
   });
 });
 

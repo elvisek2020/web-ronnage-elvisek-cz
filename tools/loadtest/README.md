@@ -9,7 +9,8 @@ prohlížeč přes veřejný vstup, tedy HTTP API pod `/api` a Colyseus pod `/ws
 Co bot dělá:
 
 1. Přihlásí se účtem `<prefix>-NNN@loadtest.ronnage.test` (NNN = 001, 002, …). Když účet
-   neexistuje, zaregistruje ho a přihlásí se znovu.
+   neexistuje, zaregistruje ho a přihlásí se znovu. Když server vyžaduje ověření e-mailu (M4.1)
+   a účet ověřený není, přečte si odkaz z vývojového mail sinku a potvrdí ho (níže).
 2. Když účet nemá postavu, založí ji. Jméno je z čísla bota, deterministické, jen z písmen a česky
    znějící (např. „Brodyslav“). Třídy se střídají. Při kolizi jména se připojí písmena.
 3. Vstoupí do zóny. Boti startují postupně po `--ramp-ms`, protože nginx pustí z jedné adresy jen
@@ -48,20 +49,21 @@ nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
 
 ## Přepínače
 
-| Přepínač                | Výchozí                            | Význam                                                                                       |
-| ----------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------- |
-| `--bots <n>`            | `50`                               | počet botů (1–999)                                                                           |
-| `--duration <s>`        | `120`                              | délka běhu v sekundách včetně rampy (musí skončit až po startu posledního bota)              |
-| `--base-url <url>`      | `http://127.0.0.1:8080`            | veřejný vstup: nginx compose stacku, nebo `http://127.0.0.1:5173` pro `pnpm dev`             |
-| `--ramp-ms <ms>`        | `600`                              | rozestup startů botů (nginx: 2 matchmakingy/s z jedné adresy, burst 20)                      |
-| `--wander-radius <m>`   | `60`                               | nejdelší vzdálenost náhodného cíle chůze                                                     |
-| `--bundle <cesta>`      | `content/dist/content.bundle.json` | content bundle s navigační mřížkou (výchozí cesta je od kořene repa, jiná od místa spuštění) |
-| `--prefix <jméno>`      | `bot`                              | prefix účtů (malá písmena, číslice, pomlčky); jiný prefix = jiná sada účtů a postav          |
-| `--metrics-url <url>`   | –                                  | `/metrics` serveru: z rozdílu histogramu `ronnage_tick_duration_ms` spočítá tick p99         |
-| `--max-tick-p99-ms <n>` | –                                  | selže, když je tick p99 vyšší (vyžaduje `--metrics-url`)                                     |
-| `--assert-aoi`          | vypnuto                            | selže, když medián viditelných hráčů není menší než medián všech hráčů v zóně                |
-| `--attack`              | vypnuto                            | boti občas zaútočí na nejbližšího viditelného moba (M3)                                      |
-| `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                  |
+| Přepínač                | Výchozí                            | Význam                                                                                        |
+| ----------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------- |
+| `--bots <n>`            | `50`                               | počet botů (1–999)                                                                            |
+| `--duration <s>`        | `120`                              | délka běhu v sekundách včetně rampy (musí skončit až po startu posledního bota)               |
+| `--base-url <url>`      | `http://127.0.0.1:8080`            | veřejný vstup: nginx compose stacku, nebo `http://127.0.0.1:5173` pro `pnpm dev`              |
+| `--ramp-ms <ms>`        | `600`                              | rozestup startů botů (nginx: 2 matchmakingy/s z jedné adresy, burst 20)                       |
+| `--wander-radius <m>`   | `60`                               | nejdelší vzdálenost náhodného cíle chůze                                                      |
+| `--bundle <cesta>`      | `content/dist/content.bundle.json` | content bundle s navigační mřížkou (výchozí cesta je od kořene repa, jiná od místa spuštění)  |
+| `--prefix <jméno>`      | `bot`                              | prefix účtů (malá písmena, číslice, pomlčky); jiný prefix = jiná sada účtů a postav           |
+| `--metrics-url <url>`   | –                                  | `/metrics` serveru: z rozdílu histogramu `ronnage_tick_duration_ms` spočítá tick p99          |
+| `--max-tick-p99-ms <n>` | –                                  | selže, když je tick p99 vyšší (vyžaduje `--metrics-url`)                                      |
+| `--assert-aoi`          | vypnuto                            | selže, když medián viditelných hráčů není menší než medián všech hráčů v zóně                 |
+| `--attack`              | vypnuto                            | boti občas zaútočí na nejbližšího viditelného moba (M3)                                       |
+| `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL` |
+| `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                   |
 
 Návratové kódy skriptu: `0` všichni boti se připojili, žádné chyby a platí zapnuté kontroly,
 `1` selhání (důvody vypíše poslední řádek), `2` špatné argumenty nebo nečitelný bundle. pnpm
@@ -79,6 +81,25 @@ postav. Všichni boti jdou z jedné adresy, a proto `docker-compose.override.yml
 prvním běhu bot pošle čtyři až pět HTTP požadavků, při dalších jen přihlášení a seznam postav.
 Hlášení `429 rate_limited` v souhrnu znamená příliš nízký `HTTP_RATE_LIMIT_SCALE` nebo restart
 s plnými limity. V produkci proměnnou nikdy nezvyšuj a boty proti produkci nespouštěj.
+
+## Ověření e-mailu (M4.1)
+
+Server od M4.1 pustí k postavám a do zóny jen účty s potvrzeným e-mailem (ADR 0011). Když
+`GET /api/meta` hlásí `emailVerification.required` a přihlášení vrátí `emailVerified: false`, bot:
+
+1. vezme nejnovější e-mail pro svou adresu z mail sinku (`--mail-sink-url`, chvíli počká, protože
+   server posílá registrační i přihlašovací e-mail na pozadí),
+2. když žádný není, požádá o nový (`POST /api/auth/resend-verification`, při `429` jednou počká
+   `retryAfterS`, nejvýš 120 s),
+3. token pošle na `POST /api/auth/verify-email`; nahrazený nebo prošlý odkaz zkusí jednou znovu
+   s novějším e-mailem.
+
+Účty botů se tak ověří jen jednou (při prvním běhu po M4.1), další běhy už nic neověřují. Mail
+sink běží jen v dev stacku (`docker compose up -d --build` i `pnpm dev`); proti serveru bez něj
+bot skončí chybou `verify: mail sink … unreachable`. Chyby ověření jsou v souhrnu jako
+`verify: …` (např. `verify: no e-mail in the mail sink within 15 s`, `verify: resend daily limit
+reached`). Limity odesílání (1 za 60 s a 5 za den na účet) `HTTP_RATE_LIMIT_SCALE` nenásobí;
+`verify-email` má limit na IP (30 za 10 min), který násobí.
 
 ## Heslo a testovací účty
 
@@ -98,4 +119,4 @@ Postavy botů zůstávají v databázi i se svou poslední pozicí. Další běh
 - Kontrola AOI dává smysl, až se boti rozejdou. Noví boti začínají na spawn pointu, takže pro
   `--assert-aoi` nech běh aspoň 2–3 minuty.
 - Logika je v testovatelných modulech (`src/args.ts`, `identity.ts`, `nav.ts`, `walk.ts`,
-  `metrics.ts`, `summary.ts`), unit testy: `pnpm vitest run --project loadtest`.
+  `metrics.ts`, `summary.ts`, `verify.ts`), unit testy: `pnpm vitest run --project loadtest`.

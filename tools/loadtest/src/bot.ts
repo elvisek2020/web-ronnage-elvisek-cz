@@ -24,6 +24,7 @@ import { BotFailure, type BotApi } from './api';
 import { CombatController, type VisibleMob } from './combat';
 import { pickWalkTarget, type BotGrid, type Random } from './nav';
 import type { BotReport, VisibilitySample } from './summary';
+import { verifyBotEmail } from './verify';
 import { WalkController } from './walk';
 
 export interface BotConfig {
@@ -39,6 +40,11 @@ export interface BotConfig {
   attack: boolean;
   random: Random;
   api: BotApi;
+  /**
+   * M4.1: mail sink to confirm an unverified account through; set only when the server requires
+   * e-mail verification (meta.emailVerification.required).
+   */
+  mailSinkUrl?: string;
   /** Navigation grid of a zone (throws when the bundle does not know it). */
   gridFor: (zoneId: string) => BotGrid;
   log: (line: string) => void;
@@ -111,7 +117,16 @@ export class Bot {
   async start(): Promise<void> {
     const { config } = this;
     try {
-      const accessToken = await config.api.session(config.email, config.password);
+      const { accessToken, emailVerified } = await config.api.session(
+        config.email,
+        config.password,
+      );
+      if (!emailVerified && config.mailSinkUrl !== undefined) {
+        await verifyBotEmail(config.email, accessToken, {
+          api: config.api,
+          sinkUrl: config.mailSinkUrl,
+        });
+      }
       const character = await config.api.character(
         accessToken,
         config.characterName,

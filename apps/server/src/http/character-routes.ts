@@ -1,4 +1,4 @@
-/** `/api/characters` (docs/milestones/M1.md §3.7–3.8). */
+/** `/api/characters` (docs/milestones/M1.md §3.7–3.8; M4.1: only for verified e-mails). */
 import {
   API_PATH_PREFIX,
   API_ROUTES,
@@ -7,11 +7,11 @@ import {
   type CreateCharacterResponse,
 } from '@ronnage/protocol';
 import type { Router } from 'express';
-import type { AccessTokenVerifier } from '../auth/types';
+import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
 import type { CharacterService } from '../characters/service';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
-import { authenticatedAccountId, requireBearer } from './bearer';
+import { authenticatedAccountId, requireBearer, requireVerifiedEmail } from './bearer';
 import { sendError } from './errors';
 import { guarded, jsonBody, rateLimit } from './middleware';
 import type { RateLimiter } from './rate-limit';
@@ -19,6 +19,8 @@ import type { RateLimiter } from './rate-limit';
 export interface CharacterRouteDeps {
   readonly characters: CharacterService;
   readonly tokens: AccessTokenVerifier;
+  /** M4.1: unverified accounts get `403 email_not_verified`. */
+  readonly emailGate: EmailVerificationGate;
   readonly metrics: ServerMetrics;
   readonly logger: Logger;
   readonly createLimiter: RateLimiter;
@@ -29,10 +31,15 @@ export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): 
   const path = API_ROUTES.characters.slice(API_PATH_PREFIX.length);
   const bearer = requireBearer(deps.tokens);
   const created = (result: string) => metrics.charactersCreated.inc({ result });
+  const verifiedForList = requireVerifiedEmail(deps.emailGate);
+  const verifiedForCreate = requireVerifiedEmail(deps.emailGate, () =>
+    created('email_not_verified'),
+  );
 
   router.get(
     path,
     bearer,
+    verifiedForList,
     guarded(
       async (_req, res) => {
         const list = await characters.list(authenticatedAccountId(res));
@@ -45,6 +52,7 @@ export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): 
   router.post(
     path,
     bearer,
+    verifiedForCreate,
     rateLimit(
       deps.createLimiter,
       (_req, res) => authenticatedAccountId(res),

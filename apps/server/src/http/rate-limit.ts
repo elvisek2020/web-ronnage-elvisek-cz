@@ -10,6 +10,7 @@ export const DEFAULT_HTTP_RATE_LIMITS: HttpRateLimits = Object.freeze({
   loginFailuresPerEmail: { max: 5, windowS: 900 },
   refreshPerIp: { max: 60, windowS: 60 },
   createCharacterPerAccount: { max: 10, windowS: 60 },
+  verifyEmailPerIp: { max: 30, windowS: 600 },
 });
 
 /**

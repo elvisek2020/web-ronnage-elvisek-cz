@@ -131,6 +131,9 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
   1. `parseJoinOptions`: version mismatch or missing options → `4001 error.outdated_client`;
      other malformed options → `4002 error.invalid_message`.
   2. Access token invalid/expired → `4004 error.unauthorized` (the client refreshes once and retries).
+     M4.1: right after the token, `EmailVerificationGate.status(accountId)` (DB read, only when the
+     room has a gate): `unverified` → `4007 error.email_not_verified` (fatal for the client: it shows
+     the verify screen, no retry), `unknown_account` → `4004`, gate error → `4500`.
   3. Character missing or owned by another account → `4005 error.character_not_found`.
   4. Verifier/repository failure → `4500 error.server_error`.
   5. `resume: true` while another **connected** client plays the character →
@@ -150,7 +153,7 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
   has no entity (not spawned yet, replaced, kicked). A client-originated command always carries
   `actor` = the client's entity; `actor = null` is reserved for trusted system commands.
 
-- **Error codes vs close codes:** our `ERROR_CODES` (4001-4006, 4500) overlap Colyseus' own
+- **Error codes vs close codes:** our `ERROR_CODES` (4001-4007, 4500) overlap Colyseus' own
   WebSocket close codes (4001 = SERVER_SHUTDOWN, 4002 = WITH_ERROR, ...). Protocol codes are only
   meaningful in a rejected join or an `error` message `{code, i18nKey}`; a leave/close code after a
   successful join is always a Colyseus code. To kick a joined client, send `error` first, then close
@@ -601,22 +604,151 @@ mdef_per_will, patk_per_str, matk_per_int, atk_speed_per_dex, min_atk_speed, cri
   and the highest level.
 - loadtest bots register `progress` and `stats` as ignored messages.
 
+## M4.1 contracts: e-mail verification (protocol still v4)
+
+Spec: `docs/milestones/M4.1.md`, decision: ADR 0011. Everything is additive; `PROTOCOL_VERSION`
+stays 4 (join options, messages and state are unchanged).
+
+### Protocol (`packages/protocol`)
+
+- `ERROR_CODES.email_not_verified = {code: 4007, i18nKey: 'error.email_not_verified'}` (join
+  rejection only, see the onAuth order above).
+- `API_ROUTES.me = '/api/auth/me'` (GET, Bearer), `API_ROUTES.verifyEmail = '/api/auth/verify-email'`
+  (POST, no auth, no CSRF header), `API_ROUTES.resendVerification = '/api/auth/resend-verification'`
+  (POST, Bearer, body ignored).
+- `VERIFY_EMAIL_PATH = '/verify-email'`, `VERIFY_EMAIL_TOKEN_PARAM = 'token'`,
+  `EMAIL_VERIFICATION_TOKEN_LENGTH = 43`, `EMAIL_VERIFICATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/`,
+  `isEmailVerificationTokenFormat`, `emailVerificationLink(baseUrl, token)` →
+  `${baseUrl}/verify-email#token=${token}`. The token travels in the URL **fragment**, which
+  browsers never send: it never reaches the nginx access log, an outer reverse proxy log or a
+  Referer header. The SPA reads it from `location.hash`; a `?token=` query is ignored.
+- `AccountViewSchema` gains `emailVerified: boolean` (register, login, refresh, me).
+  `MetaResponseSchema` gains `emailVerification {required, resendCooldownS, linkTtlS}`.
+  `MeResponseSchema {account}`, `VerifyEmailRequestSchema` (strict `{token}`, ≤ 1024 chars, format
+  checked by the server), `VerifyEmailResponseSchema {status: 'verified' | 'already_verified'}`.
+- `HTTP_ERRORS`: `email_not_verified` 403, `verification_token_invalid` 400 (unknown, malformed or
+  superseded), `verification_token_expired` 410.
+
+### HTTP API (`apps/server`)
+
+| Route                                | Auth   | Rate limit                                                          | Answers                                                                                  |
+| ------------------------------------ | ------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `POST /api/auth/register`            | –      | as before                                                           | `201 {account{emailVerified:false}}`; sends the first link (background, never fails 201) |
+| `POST /api/auth/login`               | –      | as before                                                           | unchanged + `account.emailVerified`; unverified without a live token → auto-send         |
+| `POST /api/auth/refresh`             | cookie | as before                                                           | unchanged + `account.emailVerified`; unverified without a live token → auto-send         |
+| `GET /api/auth/me`                   | Bearer | –                                                                   | `200 {account}`, unknown account `401 unauthorized`                                      |
+| `POST /api/auth/verify-email`        | –      | `verifyEmailPerIp` 30 / 600 s (× `HTTP_RATE_LIMIT_SCALE`)           | `200 {status}`, `400 verification_token_invalid`, `410 verification_token_expired`, 429  |
+| `POST /api/auth/resend-verification` | Bearer | per account: `EMAIL_RESEND_COOLDOWN_S`, `_MAX_PER_DAY` (not scaled) | `204` (also when verified or not required: no mail), `429 rate_limited {retryAfterS}`    |
+| `GET`/`POST /api/characters`         | Bearer | as before                                                           | unverified → `403 email_not_verified` (checked before the create limit)                  |
+
+`GET /api/auth/verify-email` is `404 not_found`: there is no verification by GET (mail scanners).
+Registration, login/refresh auto-send and resend share the per-account send limits (registration
+counts). Refresh auto-send covers sessions resumed from the cookie (pre-M4.1 accounts, links that
+expired while signed in); metric `verificationSends{trigger}` is `register|login|refresh|resend`.
+Verification state is read from the DB on every gated request (`EmailVerificationGate`), never from
+the JWT. With `EMAIL_VERIFICATION_REQUIRED=false` the gate always answers verified, no mail is sent,
+resend answers 204 and `meta.emailVerification.required` is false.
+
+### Tokens and DB
+
+32 random bytes (`node:crypto`, base64url, 43 chars); only the SHA-256 hex is stored in
+`email_verification_token (token_hash PK, account_id → account ON DELETE CASCADE, created_at,
+expires_at, used_at)`; migration `apps/server/drizzle/0002_m4_1_email_verification.sql` also adds
+`account.email_verified_at` (nullable, no default: existing accounts are unverified). Issuing deletes
+the account's unused tokens (newest link wins); consuming marks the token used, verifies the account
+and deletes the other unused tokens in one transaction; a used token answers `already_verified`.
+
+### Server config (env, `apps/server/src/config.ts`)
+
+| Variable                      | Default / rule                                                                                    |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `EMAIL_VERIFICATION_REQUIRED` | `true` (`true/false/1/0/yes/no`, other = startup error)                                           |
+| `EMAIL_VERIFICATION_TTL_S`    | `86400` (300–604800)                                                                              |
+| `EMAIL_RESEND_COOLDOWN_S`     | `60` (10–3600)                                                                                    |
+| `EMAIL_RESEND_MAX_PER_DAY`    | `5` (1–100)                                                                                       |
+| `PUBLIC_BASE_URL`             | http(s) origin, trailing `/` stripped; required with `NODE_ENV=production` + verification on      |
+| `SMTP_HOST`                   | empty = no mail (non-production: link logged at info); required with production + verification on |
+| `SMTP_PORT`                   | empty = by security: `starttls` 587, `tls` 465, `none` 25                                         |
+| `SMTP_USER` / `SMTP_PASSWORD` | empty user = no AUTH; password without user = startup error; never logged                         |
+| `SMTP_FROM`                   | required when `SMTP_HOST` is set                                                                  |
+| `SMTP_FROM_NAME`              | `RonnAge`                                                                                         |
+| `SMTP_SECURITY`               | `starttls` \| `tls` \| `none` (other = startup error)                                             |
+| `SMTP_VERIFY_CERT`            | `true`                                                                                            |
+
+Compose passes all of them through interpolation (`docker-compose.yml`); `docker-compose.prod.yml`
+requires `PUBLIC_BASE_URL` (`:?`); the dev override pins `SMTP_HOST=mailsink`, port 2525, security
+`none`, `SMTP_FROM=noreply@ronnage.test`, empty user/password and
+`PUBLIC_BASE_URL=http://127.0.0.1:${CLIENT_DEV_PORT:-8080}`. The `apps/server` `dev` script points
+SMTP at `127.0.0.1:2525` and `PUBLIC_BASE_URL` at `http://127.0.0.1:5173` (`SMTP_HOST=` = log mode).
+
+### Mail
+
+nodemailer 10.6.8 (exact pin), logger/debug off, `multipart/alternative` (Czech text + HTML with
+`color-scheme: light`, button + plain URL, expiry), texts from `content/i18n/cs.yaml`
+(`email.verify.*`; the key list `VERIFICATION_EMAIL_I18N_KEYS` = `SERVER_I18N_KEYS` lives once in
+`@ronnage/content-schema`, used by content-build and the server). Delivery runs in the background: a failure is logged
+(`logger.error` with a sanitized `MailDeliveryError`, never the token, link, full address or
+password) and counted; the player resends. Log transport (link at info) only outside production.
+
+### Metrics
+
+`ronnage_auth_email_verifications_total{result}` (`verified|already_verified|invalid|expired|
+invalid_request|rate_limited|error`), `ronnage_auth_verification_sends_total{trigger, result}`
+(`register|login|resend` × `sent|already_verified|not_required|cooldown|daily_limit|error`),
+`ronnage_mails_sent_total{kind, result}` (`ok|logged|skipped|error`); new label values
+`ronnage_http_rate_limited_total{route=verify_email|resend_verification}`,
+`ronnage_zone_joins_total{result=email_not_verified}`,
+`ronnage_characters_created_total{result=email_not_verified}`.
+
+### Compose networks
+
+| Network            | Internal | Members                     | Purpose                                                   |
+| ------------------ | -------- | --------------------------- | --------------------------------------------------------- |
+| `ronnage_egress`   | **no**   | server only                 | outbound SMTP (M4.1); nothing listens on it               |
+| `ronnage_dev_mail` | no       | mailsink, server (dev only) | dev override: server → sink SMTP, sink ports on 127.0.0.1 |
+
+All other networks stay internal (see the header of `docker-compose.yml`).
+
+### Tools (M4.1)
+
+- **Mail sink** (`tools/mail-sink`, package `@ronnage/mail-sink`, vitest project `mail-sink`):
+  `src/sink.ts` is self-contained (only `node:` imports, erasable TS) and runs in the dev-only
+  compose service `mailsink` (`node:26-alpine`, `node /sink/sink.ts`, bind mount read-only, user
+  1000, read-only rootfs, `cap_drop: [ALL]`, 128 MB, ports `127.0.0.1:8025` HTTP and
+  `127.0.0.1:2525` SMTP). SMTP: EHLO/HELO, MAIL, RCPT, DATA (dot-unstuffing, `SIZE`, 552 over
+  `MAIL_SINK_MAX_MESSAGE_BYTES`), RSET, NOOP, QUIT; STARTTLS/AUTH 502; 60 s idle timeout. HTTP:
+  `GET /health`, `GET /messages?to=` (newest first, `{messages: SinkMessage[]}`), `DELETE /messages`,
+  `GET /` (escaped HTML). Library (`src/client.ts`): `fetchMessages`, `waitForMessage`,
+  `extractVerificationToken`, `DEFAULT_MAIL_SINK_URL` (`http://127.0.0.1:8025`). Messages live in
+  memory (ring buffer, `MAIL_SINK_MAX_MESSAGES` 500).
+- **E2E:** `RONNAGE_E2E_MAIL_SINK_URL`; `loginOrRegister` calls `ensureVerified` (newest sink
+  message, else resend; a superseded/expired link is retried once), so m1–m4 work with unverified
+  (pre-M4.1) accounts. Scenario `verify` (`pnpm e2e -- verify`, also in `game` and `all`): fresh
+  account, 403 on characters, join 4007, resend 429, exactly one e-mail (multipart/alternative,
+  catalog subject, same link in text and HTML, button + plain URL, `color-scheme`), invalid token
+  400, GET 404, verify → `verified` → `already_verified`, resend 204 without mail, character + join.
+  `entrypoint` checks that `/verify-email` serves the SPA (`no-cache`); `verify` checks that the
+  link carries the token only in the fragment (no query).
+- **Bots:** `--mail-sink-url` / `RONNAGE_LOADTEST_MAIL_SINK_URL`; unverified bot accounts verify
+  through the sink (`src/verify.ts`, `BotFailure('verify: …')`) when `meta.emailVerification.required`.
+- No dev endpoint or DB shortcut verifies accounts: E2E and bots use the real link.
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).
 
-| Goal                        | Command                                                                                                                                                                                                                            |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck one package       | `$P --filter @ronnage/sim run typecheck` (or `cd packages/sim && ../../node_modules/.bin/tsc -p tsconfig.json`)                                                                                                                    |
-| Test one package            | `$P vitest run --project sim`. Project names: `sim`, `protocol`, `shared`, `content-schema`, `content-build`, `sim-runner`, `map-gen`, `loadtest`, `e2e`, `server`, `client`, `eslint-config`. Or `$P --filter @ronnage/sim test`. |
-| Lint (whole repo or a path) | `$P lint`, `$P exec eslint packages/sim`                                                                                                                                                                                           |
-| Boundaries                  | `$P lint:boundaries`                                                                                                                                                                                                               |
-| Content                     | `$P content:check`, `$P content:build` (writes `content/dist/content.bundle.json`)                                                                                                                                                 |
-| Sim runner                  | `$P sim:run` (builds the bundle first; default scenario `walkers` with 50 walkers on the first zone with a map, mobs populated; extra args: `$P sim:run -- --ticks 500 --seed 7 --scenario idle\|combat`)                          |
-| Zone map                    | `$P map:generate` (rewrites `content/maps/`; commit the result; CI runs it and fails on a diff)                                                                                                                                    |
-| Everything CI runs          | `$P check` (typecheck → lint → lint:boundaries → format:check → content:check → test → build → sim:run)                                                                                                                            |
-| E2E (running stack)         | `$P e2e` (= `m1`, default `http://127.0.0.1:8080`), `$P e2e -- m2`, `$P e2e -- m3`, `$P e2e -- m4`, `$P e2e -- game --base-url http://127.0.0.1:5173` against `pnpm dev` (m1–m4); `$P e2e -- all` = entrypoint + m1–m4             |
-| Bots (running stack)        | `$P loadtest -- --bots 50 --duration 180 --assert-aoi [--attack]` (compose); against `pnpm dev`: `--base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics`                                                    |
+| Goal                        | Command                                                                                                                                                                                                                                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck one package       | `$P --filter @ronnage/sim run typecheck` (or `cd packages/sim && ../../node_modules/.bin/tsc -p tsconfig.json`)                                                                                                                                                                          |
+| Test one package            | `$P vitest run --project sim`. Project names: `sim`, `protocol`, `shared`, `content-schema`, `content-build`, `sim-runner`, `map-gen`, `loadtest`, `e2e`, `mail-sink`, `server`, `client`, `eslint-config`. Or `$P --filter @ronnage/sim test`.                                          |
+| Lint (whole repo or a path) | `$P lint`, `$P exec eslint packages/sim`                                                                                                                                                                                                                                                 |
+| Boundaries                  | `$P lint:boundaries`                                                                                                                                                                                                                                                                     |
+| Content                     | `$P content:check`, `$P content:build` (writes `content/dist/content.bundle.json`)                                                                                                                                                                                                       |
+| Sim runner                  | `$P sim:run` (builds the bundle first; default scenario `walkers` with 50 walkers on the first zone with a map, mobs populated; extra args: `$P sim:run -- --ticks 500 --seed 7 --scenario idle\|combat`)                                                                                |
+| Zone map                    | `$P map:generate` (rewrites `content/maps/`; commit the result; CI runs it and fails on a diff)                                                                                                                                                                                          |
+| Everything CI runs          | `$P check` (typecheck → lint → lint:boundaries → format:check → content:check → test → build → sim:run)                                                                                                                                                                                  |
+| E2E (running stack)         | `$P e2e` (= `m1`, default `http://127.0.0.1:8080`), `$P e2e -- m2`, `$P e2e -- m3`, `$P e2e -- m4`, `$P e2e -- verify` (M4.1), `$P e2e -- game --base-url http://127.0.0.1:5173` against `pnpm dev` (verify + m1–m4); `$P e2e -- all` = entrypoint + verify + m1–m4; needs the mail sink |
+| Bots (running stack)        | `$P loadtest -- --bots 50 --duration 180 --assert-aoi [--attack]` (compose); against `pnpm dev`: `--base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics`                                                                                                          |
 
 Tests live next to the code as `src/**/*.test.ts` (or `test/**/*.test.ts`). They must be
 deterministic: seeded `Rng` and `ManualClock`, no wall clock, no network unless gated by an env var

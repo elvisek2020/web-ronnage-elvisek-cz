@@ -13,6 +13,11 @@
  * M4 adds S->C `progress`, `stats` and gives the never-sent `xp_gain` its payload; all additive
  * (old clients ignore unknown messages, no C->S, join or state change), so the version stays 4.
  */
+/**
+ * M4.1 adds the join rejection 4007 `email_not_verified` and HTTP-only changes (new routes, new
+ * response fields); join options, messages and state are unchanged, so the version stays 4
+ * (ADR 0011 §8).
+ */
 export const PROTOCOL_VERSION = 4;
 
 /** Colyseus room name of the zone room (server `define`, client `joinOrCreate`). */

@@ -20,6 +20,12 @@ export const ERROR_CODES = {
    * the same character joins again (another tab/device). The client must not auto-rejoin.
    */
   kicked_duplicate_login: { code: 4006, i18nKey: 'error.kicked_duplicate_login' },
+  /**
+   * M4.1 (ADR 0011): the account has not confirmed its e-mail yet (EMAIL_VERIFICATION_REQUIRED).
+   * Rejects the zone join in onAuth (checked right after the access token, before the character).
+   * The client shows the "confirm e-mail" screen; it does not retry.
+   */
+  email_not_verified: { code: 4007, i18nKey: 'error.email_not_verified' },
   server_error: { code: 4500, i18nKey: 'error.server_error' },
 } as const satisfies Record<string, ProtocolError>;
 

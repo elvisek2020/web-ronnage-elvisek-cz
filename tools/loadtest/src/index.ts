@@ -15,6 +15,14 @@ export * from './metrics';
 export * from './nav';
 export * from './summary';
 export * from './walk';
-export { BotApi, BotFailure } from './api';
+export {
+  BotApi,
+  BotFailure,
+  type BotFetch,
+  type BotSession,
+  type ResendResult,
+  type VerifyResult,
+} from './api';
 export { Bot, BOT_TICK_MS, type BotConfig } from './bot';
 export { runBots, RunError, SAMPLE_INTERVAL_MS, type RunDeps } from './runner';
+export { MAX_RESEND_WAIT_S, verifyBotEmail, type BotVerifyDeps } from './verify';

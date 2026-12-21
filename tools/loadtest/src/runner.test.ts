@@ -32,6 +32,7 @@ const meta = (protocolVersion: number, classes: unknown[] = []) => ({
   protocolVersion,
   classes,
   character: { maxPerAccount: 1, nameMinLength: 3, nameMaxLength: 16, reservedNames: [] },
+  emailVerification: { required: true, resendCooldownS: 60, linkTtlS: 86400 },
 });
 
 const deps = { content: {} as ContentBundle, password: 'unused-test-only', log: () => undefined };

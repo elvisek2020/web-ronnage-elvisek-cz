@@ -1,3 +1,5 @@
+import { DEFAULT_MAIL_SINK_URL } from '@ronnage/mail-sink';
+
 /**
  * Fixed E2E test identities. The accounts live on the reserved `.test` TLD and exist only for
  * this script; they are created on the first run and reused afterwards.
@@ -73,6 +75,18 @@ export function e2ePassword(env: NodeJS.ProcessEnv = process.env): string {
   return value !== undefined && value !== '' ? value : DEFAULT_E2E_PASSWORD;
 }
 
+/** Env variable with the HTTP address of the dev mail sink (M4.1, see tools/e2e/.env.example). */
+export const E2E_MAIL_SINK_URL_ENV = 'RONNAGE_E2E_MAIL_SINK_URL';
+
+/**
+ * Mail sink of the dev stack (docker-compose.override.yml, `pnpm dev`): the E2E run reads
+ * verification links from it (ADR 0011 §9). Default `DEFAULT_MAIL_SINK_URL` (127.0.0.1:8025).
+ */
+export function e2eMailSinkUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const value = env[E2E_MAIL_SINK_URL_ENV]?.trim();
+  return (value !== undefined && value !== '' ? value : DEFAULT_MAIL_SINK_URL).replace(/\/+$/, '');
+}
+
 /** Timeouts (ms). Visibility follows M1.md §10.3 ("within 3 s"). */
 export const TIMEOUTS = {
   /** Another player appears in / disappears from the state. */
@@ -89,6 +103,12 @@ export const TIMEOUTS = {
   walkSlack: 3_000,
   /** How long to make sure a rejected move brought no `path` as well. */
   noPath: 500,
+  /** M4.1: a verification e-mail (sent in the background by the server) reaches the sink. */
+  mail: 10_000,
+  /** M4.1: the login auto-send may still be on its way; poll the sink this long before resending. */
+  autoSendGrace: 2_000,
+  /** M4.1: how long to make sure no e-mail arrived (resend for a verified account). */
+  noMail: 2_000,
 } as const;
 
 /** Polling interval of `waitFor` (ms). */

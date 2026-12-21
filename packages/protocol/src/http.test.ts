@@ -2,9 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   AUTH_LIMITS,
   CredentialsRequestSchema,
+  EMAIL_VERIFICATION_TOKEN_LENGTH,
+  ERROR_CODES,
   HTTP_ERRORS,
+  MeResponseSchema,
+  VERIFY_EMAIL_PATH,
+  VerifyEmailRequestSchema,
+  VerifyEmailResponseSchema,
   checkCredentials,
+  emailVerificationLink,
   httpErrorBody,
+  isEmailVerificationTokenFormat,
   normalizeEmail,
 } from './index';
 
@@ -76,6 +84,65 @@ describe('HTTP_ERRORS', () => {
     });
     expect(httpErrorBody('not_found')).toEqual({
       error: { code: 'not_found', i18nKey: 'error.not_found' },
+    });
+  });
+});
+
+describe('e-mail verification contract (M4.1)', () => {
+  const token = 'A'.repeat(21) + '-_' + 'z9'.repeat(10);
+
+  it('accepts exactly 43 base64url characters as a token', () => {
+    expect(token).toHaveLength(EMAIL_VERIFICATION_TOKEN_LENGTH);
+    expect(isEmailVerificationTokenFormat(token)).toBe(true);
+    for (const bad of [
+      '',
+      token.slice(1),
+      token + 'a',
+      token.slice(1) + '=',
+      token.slice(1) + '+',
+    ]) {
+      expect(isEmailVerificationTokenFormat(bad)).toBe(false);
+    }
+  });
+
+  it('builds the link from the public base URL', () => {
+    expect(emailVerificationLink('https://hra.example.test', token)).toBe(
+      `https://hra.example.test${VERIFY_EMAIL_PATH}#token=${token}`,
+    );
+  });
+
+  it('validates the verify request strictly and the responses leniently', () => {
+    expect(VerifyEmailRequestSchema.safeParse({ token }).success).toBe(true);
+    expect(VerifyEmailRequestSchema.safeParse({ token, extra: 1 }).success).toBe(false);
+    expect(VerifyEmailRequestSchema.safeParse({}).success).toBe(false);
+    expect(VerifyEmailResponseSchema.parse({ status: 'already_verified', more: 1 })).toEqual({
+      status: 'already_verified',
+    });
+    expect(VerifyEmailResponseSchema.safeParse({ status: 'nope' }).success).toBe(false);
+    const account = {
+      id: '0b9d6a52-5b1e-4f7e-9d3f-3f1d2c4b5a69',
+      email: 'a@example.test',
+      emailVerified: false,
+    };
+    expect(MeResponseSchema.parse({ account }).account.emailVerified).toBe(false);
+    expect(
+      MeResponseSchema.safeParse({ account: { ...account, emailVerified: 'no' } }).success,
+    ).toBe(false);
+  });
+
+  it('maps the new HTTP errors to their statuses', () => {
+    expect(HTTP_ERRORS.email_not_verified.status).toBe(403);
+    expect(HTTP_ERRORS.verification_token_invalid.status).toBe(400);
+    expect(HTTP_ERRORS.verification_token_expired.status).toBe(410);
+    expect(httpErrorBody('email_not_verified')).toEqual({
+      error: { code: 'email_not_verified', i18nKey: 'error.email_not_verified' },
+    });
+  });
+
+  it('rejects unverified zone joins with code 4007', () => {
+    expect(ERROR_CODES.email_not_verified).toEqual({
+      code: 4007,
+      i18nKey: 'error.email_not_verified',
     });
   });
 });

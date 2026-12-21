@@ -11,6 +11,7 @@ const projects = [
   { name: 'map-gen', dir: 'tools/map-gen' },
   { name: 'loadtest', dir: 'tools/loadtest' },
   { name: 'e2e', dir: 'tools/e2e' },
+  { name: 'mail-sink', dir: 'tools/mail-sink' },
   { name: 'server', dir: 'apps/server' },
   { name: 'client', dir: 'apps/client' },
   { name: 'eslint-config', dir: 'tools/eslint-config' },

@@ -195,6 +195,18 @@ body {
   margin: 0 0 12px;
 }
 
+/* M4.1: "Potvrď e-mail" screen */
+.verify__sent {
+  overflow-wrap: anywhere;
+}
+
+.verify__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .panel__note {
   margin: 4px 0 0;
   font-size: 12px;

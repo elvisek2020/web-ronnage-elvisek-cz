@@ -13,6 +13,7 @@ describe('parseLoadtestArgs', () => {
       prefix: 'bot',
       assertAoi: false,
       attack: false,
+      mailSinkUrl: 'http://127.0.0.1:8025',
       json: false,
       help: false,
     });
@@ -42,6 +43,8 @@ describe('parseLoadtestArgs', () => {
         '30',
         '--assert-aoi',
         '--attack',
+        '--mail-sink-url',
+        'http://127.0.0.1:18025/',
         '--json',
       ]),
     ).toEqual({
@@ -56,9 +59,24 @@ describe('parseLoadtestArgs', () => {
       maxTickP99Ms: 30,
       assertAoi: true,
       attack: true,
+      mailSinkUrl: 'http://127.0.0.1:18025',
       json: true,
       help: false,
     });
+  });
+
+  it('takes --mail-sink-url from the flag, then RONNAGE_LOADTEST_MAIL_SINK_URL, then the default', () => {
+    const env = { RONNAGE_LOADTEST_MAIL_SINK_URL: 'http://sink.test:8025' };
+    expect(parseLoadtestArgs([], env).mailSinkUrl).toBe('http://sink.test:8025');
+    expect(parseLoadtestArgs(['--mail-sink-url', 'http://other:1'], env).mailSinkUrl).toBe(
+      'http://other:1',
+    );
+    expect(parseLoadtestArgs([], { RONNAGE_LOADTEST_MAIL_SINK_URL: ' ' }).mailSinkUrl).toBe(
+      'http://127.0.0.1:8025',
+    );
+    expect(() => parseLoadtestArgs([], { RONNAGE_LOADTEST_MAIL_SINK_URL: 'smtp://x' })).toThrow(
+      LoadtestArgsError,
+    );
   });
 
   it.each([
@@ -73,6 +91,7 @@ describe('parseLoadtestArgs', () => {
     [['--base-url', 'ftp://host']],
     [['--base-url', 'not a url']],
     [['--metrics-url', 'nope']],
+    [['--mail-sink-url', 'nope']],
     [['--max-tick-p99-ms', '30']], // needs --metrics-url
     [['--metrics-url', 'http://x/metrics', '--max-tick-p99-ms', '-5']],
     [['--prefix', 'Bot']],

@@ -69,7 +69,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
   });
   const verificationNotice = el('p', {
     className: 'panel__note',
-    text: t('ui.auth.no_email_verification'),
+    text: t('ui.auth.register_notice'),
   });
   const error = errorBox();
   const submit = el('button', { className: 'button button--primary', attrs: { type: 'submit' } });

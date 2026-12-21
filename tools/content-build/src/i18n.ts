@@ -4,6 +4,7 @@
  */
 
 import { parse } from '@formatjs/icu-messageformat-parser';
+import { SERVER_I18N_KEYS } from '@ronnage/content-schema';
 import {
   COMBAT_REJECT_REASONS,
   ERROR_CODES,
@@ -33,8 +34,26 @@ const CLIENT_I18N_KEYS = [
   'ui.auth.password_hint',
   'ui.auth.submit_login',
   'ui.auth.submit_register',
-  'ui.auth.no_email_verification',
+  'ui.auth.register_notice',
   'ui.auth.logout',
+  // M4.1: e-mail verification screens (docs/milestones/M4.1.md §8).
+  'ui.verify.title',
+  'ui.verify.sent_to',
+  'ui.verify.explanation',
+  'ui.verify.validity_hours',
+  'ui.verify.validity_minutes',
+  'ui.verify.spam_hint',
+  'ui.verify.resend',
+  'ui.verify.resend_cooldown',
+  'ui.verify.resent',
+  'ui.verify.check',
+  'ui.verify.not_yet',
+  'ui.verify.verifying',
+  'ui.verify.success',
+  'ui.verify.already',
+  'ui.verify.missing_token',
+  'ui.verify.continue',
+  'ui.verify.login',
   'ui.characters.title_select',
   'ui.characters.title_create',
   'ui.characters.empty',
@@ -108,10 +127,11 @@ const CLIENT_I18N_KEYS = [
   'error.passwords_mismatch',
 ] as const;
 
-/** Every key code may render: client UI keys plus all WebSocket, HTTP and move-rejection keys. */
+/** Every key code may render: client UI keys, server e-mail keys and all WebSocket, HTTP and rejection keys. */
 export const REQUIRED_I18N_KEYS: readonly string[] = [
   ...new Set([
     ...CLIENT_I18N_KEYS,
+    ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),
     ...Object.values(MOVE_REJECT_REASONS).map((reason) => reason.i18nKey),

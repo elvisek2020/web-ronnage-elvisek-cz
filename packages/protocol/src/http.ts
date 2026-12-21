@@ -15,7 +15,38 @@ export const API_ROUTES = {
   logout: '/api/auth/logout',
   meta: '/api/meta',
   characters: '/api/characters',
+  /** M4.1: current account (Bearer), e.g. to re-check `emailVerified`. */
+  me: '/api/auth/me',
+  /** M4.1: confirms an e-mail address with the one-time token from the verification link (no auth). */
+  verifyEmail: '/api/auth/verify-email',
+  /** M4.1: sends a new verification link (Bearer); 204 also when already verified. */
+  resendVerification: '/api/auth/resend-verification',
 } as const;
+
+// --- e-mail verification (M4.1, ADR 0011) ---------------------------------------------------
+
+/**
+ * SPA route of the link in the verification e-mail: `${PUBLIC_BASE_URL}/verify-email#token=…`.
+ * The token travels in the URL fragment, which browsers never send: it cannot reach the nginx
+ * access log, a reverse proxy log or a Referer header. The page POSTs the token to
+ * `API_ROUTES.verifyEmail`; nothing is verified on a GET (mail scanners prefetch links).
+ */
+export const VERIFY_EMAIL_PATH = '/verify-email';
+/** Fragment parameter (`#token=…`) of the verification link that carries the token. */
+export const VERIFY_EMAIL_TOKEN_PARAM = 'token';
+/** Verification token: 32 random bytes, base64url without padding = 43 characters. */
+export const EMAIL_VERIFICATION_TOKEN_LENGTH = 43;
+export const EMAIL_VERIFICATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/** True when `token` has the shape of a verification token (cheap check before any DB access). */
+export function isEmailVerificationTokenFormat(token: string): boolean {
+  return EMAIL_VERIFICATION_TOKEN_PATTERN.test(token);
+}
+
+/** The verification link (server builds it; tests and tools parse it). `baseUrl` has no trailing slash. */
+export function emailVerificationLink(baseUrl: string, token: string): string {
+  return `${baseUrl}${VERIFY_EMAIL_PATH}#${VERIFY_EMAIL_TOKEN_PARAM}=${token}`;
+}
 
 /** Wire-level credential limits (not game balance). Lengths count Unicode code points. */
 export const AUTH_LIMITS = {
@@ -70,7 +101,7 @@ export const HTTP_ERRORS = {
   password_too_short: { status: 400, i18nKey: 'error.password_too_short' },
   /** params: { max } */
   password_too_long: { status: 400, i18nKey: 'error.password_too_long' },
-  /** Registration only (no e-mail verification in M1, see ADR 0005). */
+  /** Registration only (ADR 0005 §7). */
   email_taken: { status: 409, i18nKey: 'error.email_taken' },
   /** Login: unknown e-mail and wrong password are indistinguishable (same body, same timing). */
   invalid_credentials: { status: 401, i18nKey: 'error.invalid_credentials' },
@@ -97,6 +128,15 @@ export const HTTP_ERRORS = {
   class_unknown: { status: 400, i18nKey: 'error.class_unknown' },
   not_found: { status: 404, i18nKey: 'error.not_found' },
   server_error: { status: 500, i18nKey: 'error.server_error' },
+  /**
+   * M4.1: the account has not confirmed its e-mail yet (GET/POST /api/characters). Login, refresh,
+   * logout, `me` and `resend-verification` still work for such an account.
+   */
+  email_not_verified: { status: 403, i18nKey: 'error.email_not_verified' },
+  /** M4.1: unknown, malformed or superseded (a newer link was sent) verification token. */
+  verification_token_invalid: { status: 400, i18nKey: 'error.verification_token_invalid' },
+  /** M4.1: the verification token exists but its validity (EMAIL_VERIFICATION_TTL_S) ended. */
+  verification_token_expired: { status: 410, i18nKey: 'error.verification_token_expired' },
 } as const satisfies Record<string, HttpErrorDef>;
 
 export type HttpErrorName = keyof typeof HTTP_ERRORS;
@@ -170,7 +210,15 @@ export function checkCredentials(
 
 // --- responses --------------------------------------------------------------------------
 
-export const AccountViewSchema = z.object({ id: z.uuid(), email: z.string() });
+export const AccountViewSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  /**
+   * M4.1: the account confirmed its e-mail (`account.email_verified_at` is set). Reported as stored
+   * even when the server does not require verification (`MetaResponse.emailVerification.required`).
+   */
+  emailVerified: z.boolean(),
+});
 export type AccountView = z.output<typeof AccountViewSchema>;
 
 /** 201 from register (the client then logs in with the same credentials). */
@@ -222,6 +270,20 @@ export const PlayableClassSchema = z.object({
 });
 export type PlayableClass = z.output<typeof PlayableClassSchema>;
 
+/** `MetaResponse.emailVerification` (M4.1): what the client needs for the "confirm e-mail" screen. */
+export const EmailVerificationInfoSchema = z.object({
+  /**
+   * EMAIL_VERIFICATION_REQUIRED. When true an account with `emailVerified: false` may only log in,
+   * refresh, log out, read `me`, resend the link and verify; the client shows the verify screen.
+   */
+  required: z.boolean(),
+  /** Seconds between two sends for one account (EMAIL_RESEND_COOLDOWN_S): the resend button cooldown. */
+  resendCooldownS: z.number().int().positive(),
+  /** Validity of a link in seconds (EMAIL_VERIFICATION_TTL_S), shown on the verify screen. */
+  linkTtlS: z.number().int().positive(),
+});
+export type EmailVerificationInfo = z.output<typeof EmailVerificationInfoSchema>;
+
 /** GET /api/meta (public, no auth): what the character screens need from content. */
 export const MetaResponseSchema = z.object({
   serverVersion: z.string(),
@@ -235,5 +297,29 @@ export const MetaResponseSchema = z.object({
     nameMaxLength: z.number().int().positive(),
     reservedNames: z.array(z.string()),
   }),
+  /** M4.1 (additive). */
+  emailVerification: EmailVerificationInfoSchema,
 });
 export type MetaResponse = z.output<typeof MetaResponseSchema>;
+
+/** GET /api/auth/me (Bearer, M4.1). */
+export const MeResponseSchema = z.object({ account: AccountViewSchema });
+export type MeResponse = z.output<typeof MeResponseSchema>;
+
+/**
+ * POST /api/auth/verify-email body (strict). The token format is checked by the server
+ * (`isEmailVerificationTokenFormat`): a wrong format answers `verification_token_invalid`, not
+ * `invalid_request`, so the client shows the same "invalid link" message.
+ */
+export const VerifyEmailRequestSchema = z.strictObject({ token: RawField });
+export type VerifyEmailRequest = z.output<typeof VerifyEmailRequestSchema>;
+
+/**
+ * 200 from POST /api/auth/verify-email. `verified`: this request confirmed the address;
+ * `already_verified`: the token was already used (the address is confirmed). No account data:
+ * the caller is not authenticated.
+ */
+export const VERIFY_EMAIL_STATUSES = ['verified', 'already_verified'] as const;
+export type VerifyEmailStatus = (typeof VERIFY_EMAIL_STATUSES)[number];
+export const VerifyEmailResponseSchema = z.object({ status: z.enum(VERIFY_EMAIL_STATUSES) });
+export type VerifyEmailResponse = z.output<typeof VerifyEmailResponseSchema>;

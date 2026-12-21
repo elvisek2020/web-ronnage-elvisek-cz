@@ -1,10 +1,14 @@
 /**
- * Screen state machine: boot -> auth | characters -> world -> characters | auth.
+ * Screen state machine: boot -> auth | verify | characters -> world -> characters | auth.
+ * M4.1: an account that has not confirmed its e-mail sees the verify screen instead of the
+ * character list; the `/verify-email#token=…` link is handled once at boot (verify_link).
  * Wires the API client, the session, the zone connection, the 3D view and the overlay screens.
  * The client only renders and sends intents; every rule is checked again by the server.
  */
 import {
   PROTOCOL_VERSION,
+  isEmailVerificationTokenFormat,
+  type AccountView,
   type CharacterSummary,
   type CombatEventsMessage,
   type DiedMessage,
@@ -28,10 +32,12 @@ import { loadZoneScene } from './render/zone-scenes';
 import { SessionManager } from './session';
 import { levelIncreased } from './ui/progress-model';
 import { nearbyCount, nextMoveSeq } from './util/intents';
+import { readVerifyLink, type VerifyLink, type VerifyLinkLocation } from './util/verify-link';
 import {
   createAuthScreen,
   createCharactersScreen,
   createMessageScreen,
+  createVerifyScreen,
   createWorldHud,
   errorOf,
   MOVE_NOTICE_MS,
@@ -48,9 +54,16 @@ export interface AppDeps {
   world: WorldView | null;
   /** Colyseus endpoint (`colyseusEndpoint(location.origin)`). */
   endpoint: string;
+  /** `window.location`: the verify link (M4.1) is read from it once at boot. */
+  location?: VerifyLinkLocation;
+  /** `window.history`: removes the verify token from the address bar. */
+  history?: Pick<History, 'replaceState'>;
 }
 
-type ScreenName = 'boot' | 'auth' | 'characters' | 'world';
+type ScreenName = 'boot' | 'auth' | 'verify' | 'verify_link' | 'characters' | 'world';
+
+/** Same i18n key as `HTTP_ERRORS.verification_token_invalid`, for a token of the wrong shape. */
+const INVALID_LINK: FormError = { i18nKey: 'error.verification_token_invalid' };
 
 interface ActiveWorld {
   character: CharacterSummary;
@@ -91,6 +104,8 @@ export class App {
   private retryAttempt = 0;
   /** `seq` of the newest movement intent (click or stop); answers to older ones are ignored. */
   private moveSeq = 0;
+  /** Verify link opened with the page; handled once after meta + restore (M4.1). */
+  private pendingVerify: VerifyLink | null = null;
 
   constructor(private readonly deps: AppDeps) {
     this.session = new SessionManager({
@@ -100,6 +115,13 @@ export class App {
   }
 
   async boot(): Promise<void> {
+    // Before any await: take the token out of the address bar, history and Referer at once.
+    // A retried boot finds `/` and keeps the link read the first time.
+    const link = this.deps.location ? readVerifyLink(this.deps.location) : null;
+    if (link) {
+      this.pendingVerify = link;
+      this.deps.history?.replaceState(null, '', '/');
+    }
     const nav = this.navigate('boot');
     this.showMessage(LOADING);
     const [meta, restored] = await Promise.allSettled([
@@ -122,8 +144,14 @@ export class App {
     this.meta = meta.value;
     this.deps.world?.setClassColors(meta.value.classes);
 
+    const verifyLink = this.pendingVerify;
+    if (verifyLink) {
+      this.pendingVerify = null;
+      void this.followVerifyLink(verifyLink.token);
+      return;
+    }
     if (restored.status === 'fulfilled' && restored.value) {
-      void this.showCharacters();
+      this.showAccount();
       return;
     }
     // A transient failure of the restore (server unreachable) is shown on the login form.
@@ -240,12 +268,133 @@ export class App {
         notice,
         login: async (email, password) => {
           await this.session.login({ email, password });
-          void this.showCharacters();
+          this.showAccount();
         },
         register: async (email, password) => {
           await this.session.register({ email, password });
-          void this.showCharacters();
+          // The first link was sent with the registration: start the resend countdown.
+          this.showAccount(this.meta?.emailVerification.resendCooldownS ?? 0);
         },
+      }),
+    );
+  }
+
+  /** True when the server requires a confirmed e-mail and this account has not confirmed it. */
+  private needsVerification(account: AccountView | null = this.session.account): boolean {
+    return this.meta?.emailVerification.required === true && account?.emailVerified === false;
+  }
+
+  /** After login, registration or a restored session: verify screen or the character list. */
+  private showAccount(initialCooldownS = 0): void {
+    if (this.needsVerification()) this.showVerify(null, initialCooldownS);
+    else void this.showCharacters();
+  }
+
+  /**
+   * The server says the e-mail is not confirmed (403 on characters, 4007 on join) although the
+   * cached account said otherwise: remember it and show the verify screen.
+   */
+  private emailNotVerified(): void {
+    const account = this.session.account;
+    if (account?.emailVerified) this.session.updateAccount({ ...account, emailVerified: false });
+    this.showVerify({ i18nKey: 'error.email_not_verified' });
+  }
+
+  /** "Potvrď e-mail" (M4.1) instead of the character list. */
+  private showVerify(notice: FormError | null = null, initialCooldownS = 0): void {
+    const nav = this.navigate('verify');
+    const meta = this.meta;
+    const account = this.session.account;
+    if (!meta) {
+      void this.boot();
+      return;
+    }
+    if (this.sessionLost || !account) {
+      this.showAuth(this.sessionLost);
+      return;
+    }
+    const { api } = this.deps;
+    this.deps.hud.show(
+      createVerifyScreen({
+        t: this.deps.t,
+        email: account.email,
+        linkTtlS: meta.emailVerification.linkTtlS,
+        resendCooldownS: meta.emailVerification.resendCooldownS,
+        initialCooldownS,
+        notice,
+        resend: () => this.session.withAccessToken((token) => api.resendVerification(token)),
+        check: async () => {
+          const me = await this.session.withAccessToken((token) => api.me(token));
+          if (nav !== this.nav) return false;
+          this.session.updateAccount(me.account);
+          if (!me.account.emailVerified) return false;
+          void this.showCharacters();
+          return true;
+        },
+        logout: () => void this.logout(),
+      }),
+    );
+  }
+
+  /**
+   * The page was opened from the verification e-mail: POST the token (never a GET) and show the
+   * outcome. Works logged in or not; the action continues to the game or to the login.
+   */
+  private async followVerifyLink(token: string | null): Promise<void> {
+    const nav = this.navigate('verify_link');
+    if (token === null || !isEmailVerificationTokenFormat(token)) {
+      this.showVerifyOutcome(
+        token === null ? { i18nKey: 'ui.verify.missing_token' } : INVALID_LINK,
+        true,
+      );
+      return;
+    }
+    this.showMessage({ i18nKey: 'ui.verify.verifying' }, false);
+
+    let status;
+    try {
+      ({ status } = await this.deps.api.verifyEmail(token));
+    } catch (error) {
+      if (nav !== this.nav) return;
+      if (isTransient(error)) {
+        this.retryLater(nav, errorOf(error), () => void this.followVerifyLink(token));
+      } else {
+        this.retryAttempt = 0;
+        this.showVerifyOutcome(errorOf(error), true);
+      }
+      return;
+    }
+    if (nav !== this.nav) return;
+    this.retryAttempt = 0;
+    if (this.session.isAuthenticated) {
+      // Logged in (possibly as another account): refresh the cached state for the gate.
+      try {
+        const me = await this.session.withAccessToken((accessToken) =>
+          this.deps.api.me(accessToken),
+        );
+        this.session.updateAccount(me.account);
+      } catch {
+        // The character list or the verify screen re-checks with the server anyway.
+      }
+      if (nav !== this.nav) return;
+    }
+    this.showVerifyOutcome(
+      { i18nKey: status === 'verified' ? 'ui.verify.success' : 'ui.verify.already' },
+      false,
+    );
+  }
+
+  /** Result of the verify link with "Pokračovat" (logged in) or "Přihlásit se". */
+  private showVerifyOutcome(message: FormError, error: boolean): void {
+    const signedIn = this.session.isAuthenticated && !this.sessionLost;
+    this.deps.hud.show(
+      createMessageScreen({
+        t: this.deps.t,
+        message,
+        error,
+        action: signedIn
+          ? { labelKey: 'ui.verify.continue', run: () => this.showAccount() }
+          : { labelKey: 'ui.verify.login', run: () => this.showAuth() },
       }),
     );
   }
@@ -258,6 +407,10 @@ export class App {
       this.showAuth(this.sessionLost);
       return;
     }
+    if (this.needsVerification()) {
+      this.showVerify();
+      return;
+    }
     this.showMessage(LOADING);
 
     let list;
@@ -265,7 +418,9 @@ export class App {
       list = await this.session.withAccessToken((token) => this.deps.api.listCharacters(token));
     } catch (error) {
       if (nav !== this.nav) return;
-      if (!this.session.isAuthenticated || (isApiError(error) && error.status === 401)) {
+      if (isEmailNotVerified(error)) {
+        this.emailNotVerified();
+      } else if (!this.session.isAuthenticated || (isApiError(error) && error.status === 401)) {
         this.showAuth(errorOf(error));
       } else {
         this.retryLater(nav, errorOf(error), () => void this.showCharacters(notice));
@@ -284,9 +439,15 @@ export class App {
         accountEmail: this.session.account?.email ?? null,
         notice,
         create: async (name, classId) => {
-          await this.session.withAccessToken((token) =>
-            this.deps.api.createCharacter(token, { name, classId }),
-          );
+          try {
+            await this.session.withAccessToken((token) =>
+              this.deps.api.createCharacter(token, { name, classId }),
+            );
+          } catch (error) {
+            if (!isEmailNotVerified(error)) throw error;
+            if (nav === this.nav) this.emailNotVerified();
+            return;
+          }
           if (nav === this.nav) void this.showCharacters();
         },
         enter: (character) => this.enterWorld(character),
@@ -629,6 +790,9 @@ export class App {
         // Only a reload helps; the HUD menu still offers leaving and logging out.
         active.hud.showEnded(end.errorKey, {});
         return;
+      case 'email_not_verified':
+        this.emailNotVerified();
+        return;
     }
   }
 
@@ -651,13 +815,12 @@ export class App {
     // An open game connection keeps working (the token is only checked on join); the player
     // returns to the login when leaving the world.
     if (this.screen === 'world') this.sessionLost = notice;
-    else if (this.screen !== 'boot') this.showAuth(notice);
+    // The verify-link result stays visible; its action goes to the login once the session is gone.
+    else if (this.screen !== 'boot' && this.screen !== 'verify_link') this.showAuth(notice);
   }
 
-  private showMessage(message: FormError): void {
-    this.deps.hud.show(
-      createMessageScreen({ t: this.deps.t, message, error: message !== LOADING }),
-    );
+  private showMessage(message: FormError, error = message !== LOADING): void {
+    this.deps.hud.show(createMessageScreen({ t: this.deps.t, message, error }));
   }
 
   /**
@@ -689,4 +852,14 @@ export class App {
     this.deps.world?.clearPlayers();
     void active.connection.stop().catch(() => {});
   }
+}
+
+function isEmailNotVerified(error: unknown): boolean {
+  return isApiError(error) && error.code === 'email_not_verified';
+}
+
+/** The server was unreachable, failed or throttled: worth retrying (not a dead link). */
+function isTransient(error: unknown): boolean {
+  if (!isApiError(error)) return true;
+  return error.status === 0 || error.status === 429 || error.status >= 500;
 }

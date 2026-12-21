@@ -8,16 +8,21 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** milník **M4** – zkušenosti, úrovně a vlastnosti postavy. Zabitý mob dá tomu, kdo ho
-dorazil, zkušenosti (XP) a body dovedností (SP); mob o hodně nižší úrovně dává méně. Po dosažení
-hranice z tabulky v `balance.yaml` postava postoupí na další úroveň (maximum 20), vlastnosti
-spočítané z atributů (Síla, Obratnost, Odolnost, Intelekt, Moudrost, Vůle) a úrovně vzrostou
-a životy i mana se doplní. Úroveň vidí i ostatní hráči. Úroveň, XP a SP přežijí odhlášení. Dole
-na obrazovce je lišta zkušeností a klávesa `C` otevře panel postavy. Navazuje na M3 (moby, AI,
-boj), M2 (pohyb A\*, AOI, mapa zóny) a M1 (účty, postavy, vstup do zóny). Specifikace
-a výsledky akceptace jsou v [docs/milestones/M4.md](docs/milestones/M4.md) (§14), rozhodnutí
-v [ADR 0010](docs/adr/0010-progression-stats.md), starší milníky v
+**Stav:** milník **M4.1** – ověření e-mailu (viz níže), postavený na **M4** – zkušenosti, úrovně a
+vlastnosti postavy. Zabitý mob dá tomu, kdo ho dorazil, zkušenosti (XP) a body dovedností (SP); mob
+o hodně nižší úrovně dává méně. Po dosažení hranice z tabulky v `balance.yaml` postava postoupí na
+další úroveň (maximum 20), vlastnosti spočítané z atributů (Síla, Obratnost, Odolnost, Intelekt,
+Moudrost, Vůle) a úrovně vzrostou a životy i mana se doplní. Úroveň vidí i ostatní hráči. Úroveň, XP
+a SP přežijí odhlášení. Dole na obrazovce je lišta zkušeností a klávesa `C` otevře panel postavy.
+Navazuje na M3 (moby, AI, boj), M2 (pohyb A\*, AOI, mapa zóny) a M1 (účty, postavy, vstup do zóny).
+Specifikace a výsledky akceptace jsou v [docs/milestones/M4.md](docs/milestones/M4.md) (§14),
+rozhodnutí v [ADR 0010](docs/adr/0010-progression-stats.md), starší milníky v
 [M3.md](docs/milestones/M3.md), [M2.md](docs/milestones/M2.md) a [M1.md](docs/milestones/M1.md).
+
+Hotový **M4.1** přidává ověření e-mailu: nový účet (i účty založené před M4.1) musí potvrdit
+e-mail odkazem z e-mailu, jinak nevytvoří postavu ani nevstoupí do hry. Specifikace a výsledky
+akceptace v [docs/milestones/M4.1.md](docs/milestones/M4.1.md) (§14), rozhodnutí v
+[ADR 0011](docs/adr/0011-email-verification.md).
 
 ### Ovládání
 
@@ -45,11 +50,13 @@ pnpm install
 pnpm dev
 ```
 
-`pnpm dev` spustí v Dockeru PostgreSQL (publikovaný na `127.0.0.1:5432`), sestaví content
-bundle a paralelně pustí server (`tsx watch`, port 2567) a klienta (Vite, http://127.0.0.1:5173).
-Vite proxuje `/ws`, `/api` a `/health` na server stejně jako produkční nginx. Na úvodní obrazovce
-si založ účet (e-mail se neověřuje, heslo aspoň 10 znaků), vytvoř postavu a vstup do světa.
-Druhý hráč = druhý profil prohlížeče (nebo anonymní okno) s jiným účtem.
+`pnpm dev` spustí v Dockeru PostgreSQL (publikovaný na `127.0.0.1:5432`) a vývojový mail sink
+(http://127.0.0.1:8025), sestaví content bundle a paralelně pustí server (`tsx watch`, port 2567)
+a klienta (Vite, http://127.0.0.1:5173). Vite proxuje `/ws`, `/api` a `/health` na server stejně
+jako produkční nginx. Na úvodní obrazovce si založ účet (heslo aspoň 10 znaků). Ověřovací e-mail
+nikam neodchází, přistane v mail sinku: otevři http://127.0.0.1:8025, klikni na odkaz
+v e-mailu a pak vytvoř postavu a vstup do světa. `SMTP_HOST= pnpm dev` místo sinku jen zaloguje
+odkaz do výstupu serveru. Druhý hráč = druhý profil prohlížeče (nebo anonymní okno) s jiným účtem.
 
 Ve světě se chodí **levým klikem** do terénu (server naplánuje cestu kolem domů a přes most),
 `S` zastaví. Kamera: kolečko myši přibližuje, pravé tlačítko (tažení) nebo `Q`/`E` ji v omezeném
@@ -78,8 +85,11 @@ viditelnost, odchod, návrat, duplicitní přihlášení, rotace refresh tokenu)
 je odmítnut, klik do zdi se přichytí k nejbližšímu volnému místu, hráč, který odejde z oblasti
 zájmu, zmizí druhému klientovi, pozice se uloží při odchodu) a `m3` (strážce zabije vlka, který
 se brání, mrtvola zmizí a objeví se nový vlk, minibos postavu zabije, oživení ve městečku,
-odchod mrtvé postavy a návrat živé na spawnu s plnými životy; trvá asi 3–4 minuty) a `m4`
-(zabití vlků zvýší zkušenosti, level-up a uložení úrovně a zkušeností po návratu):
+odchod mrtvé postavy a návrat živé na spawnu s plnými životy; trvá asi 3–4 minuty), `m4`
+(zabití vlků zvýší zkušenosti, level-up a uložení úrovně a zkušeností po návratu) a `verify`
+(M4.1: neověřený účet nesmí k postavám ani do zóny, e-mail z mail sinku, potvrzení odkazem).
+Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
+vrátka), stack proto musí běžet s ním (`docker compose up` i `pnpm dev` ho spouští):
 
 ```bash
 docker compose up -d --build
@@ -87,13 +97,15 @@ pnpm e2e                                               # m1, http://127.0.0.1:80
 pnpm e2e -- m2                                         # pohyb, AOI, uložení pozice
 pnpm e2e -- m3                                         # moby, boj, smrt a oživení
 pnpm e2e -- m4                                         # zkušenosti, level-up a jejich uložení
-pnpm e2e -- game --base-url http://127.0.0.1:5173      # m1 až m4 proti pnpm dev
-pnpm e2e -- all                                        # nginx kontroly + m1 až m4 (jen compose)
+pnpm e2e -- verify                                     # ověření e-mailu přes mail sink (M4.1)
+pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + m1 až m4 proti pnpm dev
+pnpm e2e -- all                                        # nginx kontroly + verify + m1 až m4 (jen compose)
 ```
 
 Podrobnosti a testovací účty v [tools/e2e/README.md](tools/e2e/README.md).
 
-Zátěž botů (`tools/loadtest`): N botů si přes HTTP API založí účty a postavy, vstoupí do zóny
+Zátěž botů (`tools/loadtest`): N botů si přes HTTP API založí účty (potvrdí je přes mail sink)
+a postavy, vstoupí do zóny
 a chodí na náhodná průchozí místa. Když bota zabije mob, za 1–3 s pošle `respawn`; s `--attack`
 boti občas zaútočí na nejbližšího viditelného moba. Na konci vypíše souhrn (připojení, pohyby,
 boj, chyby, kolik hráčů každý bot viděl proti celkovému počtu v zóně) a volitelně tick p99 ze
@@ -132,6 +144,28 @@ Všechny proměnné popisuje [`.env.example`](.env.example). Nové v M1 a M2:
 | `AUTOSAVE_INTERVAL_S`   | `60`      | periodické ukládání pozice postav (0 = jen při odchodu a vypnutí)                      |
 | `HTTP_RATE_LIMIT_SCALE` | `1`       | násobí limity HTTP API na IP/účet (M2); dev compose 20 kvůli E2E a botům, v produkci 1 |
 
+Nové v M4.1 (ověření e-mailu, [ADR 0011](docs/adr/0011-email-verification.md)):
+
+| Proměnná                      | Výchozí                 | Význam                                                                                              |
+| ----------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| `PUBLIC_BASE_URL`             | `http://127.0.0.1:8080` | veřejná adresa hry pro odkazy v e-mailech (https, bez `/` na konci); **v produkci povinná**         |
+| `SMTP_HOST`                   | –                       | SMTP relay; prázdný = žádný e-mail (mimo produkci se odkaz jen zaloguje); **v produkci povinný**    |
+| `SMTP_PORT`                   | podle zabezpečení       | prázdný = `starttls` 587, `tls` 465, `none` 25                                                      |
+| `SMTP_SECURITY`               | `starttls`              | `starttls` \| `tls` \| `none`, jiná hodnota = chyba při startu                                      |
+| `SMTP_USER` / `SMTP_PASSWORD` | –                       | přihlášení k relay; prázdný uživatel = bez AUTH; heslo se nikdy neloguje                            |
+| `SMTP_FROM`                   | –                       | adresa odesílatele; povinná se `SMTP_HOST`                                                          |
+| `SMTP_FROM_NAME`              | `RonnAge`               | jméno odesílatele                                                                                   |
+| `SMTP_VERIFY_CERT`            | `true`                  | `false` jen pro relay se self-signed certifikátem                                                   |
+| `EMAIL_VERIFICATION_REQUIRED` | `true`                  | `false` = chování před M4.1 (bez e-mailů a bez omezení), nedoporučeno                               |
+| `EMAIL_VERIFICATION_TTL_S`    | `86400`                 | platnost odkazu (300–604800 s)                                                                      |
+| `EMAIL_RESEND_COOLDOWN_S`     | `60`                    | nejkratší rozestup e-mailů jednomu účtu (registrace se počítá); nenásobí ho `HTTP_RATE_LIMIT_SCALE` |
+| `EMAIL_RESEND_MAX_PER_DAY`    | `5`                     | nejvýš e-mailů jednomu účtu za 24 h (registrace se počítá)                                          |
+
+Lokální compose posílá poštu vždy do vývojového mail sinku (`docker-compose.override.yml`
+nastaví `SMTP_HOST=mailsink` a `PUBLIC_BASE_URL=http://127.0.0.1:8080`, hodnoty z `.env` se tam
+neuplatní). `pnpm dev` míří na sink na `127.0.0.1:2525` a odkazy staví na Vite
+(`http://127.0.0.1:5173`).
+
 `HTTP_RATE_LIMIT_SCALE` nastavuje jen `docker-compose.override.yml` (20); pro boty proti
 `pnpm dev` ho dej do `.env` (např. `HTTP_RATE_LIMIT_SCALE=20`). V produkci ho nikdy nezvyšuj.
 
@@ -143,7 +177,7 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 
 | Příkaz                 | Co dělá                                                                                         |
 | ---------------------- | ----------------------------------------------------------------------------------------------- |
-| `pnpm dev`             | postgres v Dockeru + content build + server a klient ve watch režimu                            |
+| `pnpm dev`             | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                |
 | `pnpm build`           | content bundle + produkční build serveru (tsup) a klienta (Vite)                                |
 | `pnpm typecheck`       | kontrola typů ve všech balíčcích                                                                |
 | `pnpm lint`            | ESLint                                                                                          |
@@ -157,7 +191,7 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 | `pnpm db:migrate`      | aplikuje migrace (server je jinak aplikuje sám při startu)                                      |
 | `pnpm check`           | vše, co spouští CI: typecheck, lint, boundaries, format, content, test, build, sim:run          |
 | `pnpm map:generate`    | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)     |
-| `pnpm e2e`             | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `game` (m1–m4), `entrypoint`, `all`      |
+| `pnpm e2e`             | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify`, `game`, `entrypoint`, `all`    |
 | `pnpm loadtest`        | boti v zóně (`-- --bots 50 --duration 120 --assert-aoi [--attack]`, `tools/loadtest/README.md`) |
 
 ## Struktura
@@ -178,6 +212,7 @@ tools/
   map-gen/           deterministický generátor Tiled mapy zóny (pnpm map:generate)
   e2e/               end-to-end scénáře přes veřejný vstup (fetch + @colyseus/sdk)
   loadtest/          bot runner (pnpm loadtest): boti přes HTTP API a @colyseus/sdk
+  mail-sink/         vývojový SMTP sink pro ověřovací e-maily (jen dev compose a pnpm dev)
   eslint-config/     sdílená ESLint konfigurace
 ops/                 Prometheus, Loki a Grafana (profil observability)
 docs/                ADR, dokumentace modulů, kontrakty balíčků
@@ -194,24 +229,35 @@ Jediný veřejný vstup je kontejner **client** (nginx, port 8080). Servíruje k
 zůstává) a `/health` na server. `/ws/api/` je zablokované (404), aby API nešlo obejít druhou
 cestou. Matchmaking Colyseus (`/ws/matchmake/`) má v nginx rate limit 2 požadavky/s na adresu
 (burst 20) a server z něj vystavuje jen `joinOrCreate` a `reconnect` (zóna je jediná room). Server a databáze nejsou publikované. `/metrics` běží na samostatném portu 9464 jen v síti `ronnage_obs` (Prometheus),
-z klientského kontejneru dostupný není.
+z klientského kontejneru dostupný není. Server posílá ověřovací e-maily (M4.1) přes vlastní síť
+`ronnage_egress`, jedinou síť s cestou ven.
 
-| Služba       | Image                                               | Port (interní)       | Síť                                        |
-| ------------ | --------------------------------------------------- | -------------------- | ------------------------------------------ |
-| `client`     | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-client` | 8080                 | `ronnage_proxy`, `ronnage_net`             |
-| `server`     | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-server` | 2567, 9464 (metriky) | `ronnage_net`, `ronnage_obs`, `ronnage_db` |
-| `postgres`   | `postgres:19-alpine`                                | 5432                 | `ronnage_db`                               |
-| `prometheus` | `prom/prometheus` (profil `observability`)          | 9090                 | `ronnage_obs`                              |
-| `loki`       | `grafana/loki` (profil `observability`)             | 3100                 | `ronnage_obs`                              |
-| `grafana`    | `grafana/grafana` (profil `observability`)          | 3000                 | `ronnage_obs`                              |
+| Služba       | Image                                               | Port (interní)       | Síť                                                          |
+| ------------ | --------------------------------------------------- | -------------------- | ------------------------------------------------------------ |
+| `client`     | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-client` | 8080                 | `ronnage_proxy`, `ronnage_net`                               |
+| `server`     | `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-server` | 2567, 9464 (metriky) | `ronnage_net`, `ronnage_obs`, `ronnage_db`, `ronnage_egress` |
+| `postgres`   | `postgres:19-alpine`                                | 5432                 | `ronnage_db`                                                 |
+| `prometheus` | `prom/prometheus` (profil `observability`)          | 9090                 | `ronnage_obs`                                                |
+| `loki`       | `grafana/loki` (profil `observability`)             | 3100                 | `ronnage_obs`                                                |
+| `grafana`    | `grafana/grafana` (profil `observability`)          | 3000                 | `ronnage_obs`                                                |
+| `mailsink`   | `node:26-alpine` (jen dev override)                 | 2525 (SMTP), 8025    | `ronnage_dev_mail`                                           |
 
-Všechny sítě jsou `internal: true`. Kontejnery běží jako non-root s `read_only`,
-`cap_drop: [ALL]`, `no-new-privileges` a limity paměti a procesů.
+Všechny sítě kromě `ronnage_egress` jsou `internal: true`. `ronnage_egress` (M4.1,
+[ADR 0011](docs/adr/0011-email-verification.md) §7) má cestu ven kvůli SMTP a je na ní jen server
+(konvence: aplikace, která musí ven, dostane vlastní síť `<slug>_egress`); klient, databáze ani
+observabilita na ní nejsou. Kontejnery běží jako non-root s `read_only`, `cap_drop: [ALL]`,
+`no-new-privileges` a limity paměti a procesů.
 
 ### Vývoj (lokální build)
 
 `docker-compose.yml` + automaticky načtený `docker-compose.override.yml`, který publikuje
-porty **jen na 127.0.0.1**: klient `8080`, postgres `5432`, s profilem observability Grafana `3000`.
+porty **jen na 127.0.0.1**: klient `8080`, postgres `5432`, mail sink `8025` (přijaté e-maily)
+a `2525` (SMTP pro `pnpm dev`), s profilem observability Grafana `3000`.
+
+Mail sink (`tools/mail-sink`, služba `mailsink`) existuje jen ve vývoji: server do něj posílá
+všechny ověřovací e-maily, http://127.0.0.1:8025 je ukáže a E2E i boti si z něj čtou odkazy.
+Zprávy drží jen v paměti (restart je smaže). Má vlastní nevnitřní síť `ronnage_dev_mail` (kvůli
+publikování portů), sdílenou jen se serverem. Popis v [tools/mail-sink/README.md](tools/mail-sink/README.md).
 
 ```bash
 docker compose up -d --build                              # build a start
@@ -233,7 +279,8 @@ git clone https://github.com/elvisek2020/web-ronnage-elvisek-cz.git
 cd web-ronnage-elvisek-cz
 cp .env.example .env
 # v .env nastav POSTGRES_PASSWORD (URL-safe znaky; prázdné heslo produkce odmítne),
-# JWT_SECRET (openssl rand -base64 48; bez něj produkce nenastartuje)
+# JWT_SECRET (openssl rand -base64 48; bez něj produkce nenastartuje),
+# PUBLIC_BASE_URL a SMTP (viz níže, bez nich produkce nenastartuje)
 # a odkomentuj COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
 
 docker compose pull
@@ -245,6 +292,24 @@ Bez `COMPOSE_FILE` v `.env` předávej soubory ručně:
 
 Aktualizace: `docker compose pull && docker compose up -d`. Konkrétní verzi připneš přes
 `RONNAGE_TAG=sha-<commit>` v `.env`. Migrace databáze spouští server sám při startu.
+
+**Před nasazením M4.1 nastav v `.env`** (vedle `docker-compose.yml`; jinak server nenastartuje):
+
+- `PUBLIC_BASE_URL=https://<veřejná adresa hry>` (bez `/` na konci; z ní jsou odkazy v e-mailech),
+- `SMTP_HOST` a `SMTP_FROM` (adresa odesílatele), případně `SMTP_FROM_NAME` (výchozí `RonnAge`),
+- `SMTP_SECURITY` (`starttls` výchozí / `tls` / `none`) a `SMTP_PORT`, když relay nepoužívá
+  výchozí port pro dané zabezpečení (587 / 465 / 25),
+- `SMTP_USER` a `SMTP_PASSWORD`, když relay vyžaduje přihlášení,
+- `SMTP_VERIFY_CERT=false` jen pro relay se self-signed certifikátem,
+- volitelně `EMAIL_VERIFICATION_TTL_S`, `EMAIL_RESEND_COOLDOWN_S`, `EMAIL_RESEND_MAX_PER_DAY`;
+  `EMAIL_VERIFICATION_REQUIRED=false` celé ověření vypne (nedoporučeno).
+
+Kontejner serveru potřebuje odchozí TCP na port SMTP (síť `ronnage_egress`, firewall hostitele
+to musí povolit). Migrace `0002_m4_1_email_verification` označí všechny dosavadní účty jako
+neověřené: hráči dostanou odkaz při dalším přihlášení nebo obnovení relace (cookie). Start bez
+SMTP se pozná podle chyby konfigurace v `docker compose logs server` (jméno proměnné, nikdy
+hodnota). Odkaz má token ve fragmentu (`/verify-email#token=…`), takže se nedostane do access logu
+nginx ani reverzní proxy před ním; v proxy kvůli tomu nic nastavovat netřeba.
 
 **Monitoring v produkci (volitelně).** Grafana není v žádné síti, kterou vidí NPM, a bez
 dalšího kroku se k ní nedostaneš. `docker-compose.observability.yml` ji publikuje jen na
@@ -289,24 +354,28 @@ v profilu observability připravený jako datasource Grafany, sběr logů do ně
 
 ## Milníky
 
-| Milník | Obsah                                      | Akceptace                           | Stav   |
-| ------ | ------------------------------------------ | ----------------------------------- | ------ |
-| M0     | monorepo, CI, Docker, CLAUDE.md            | `docker compose up` běží, CI zelené | hotovo |
-| M1     | auth + join zóny                           | 2 prohlížeče se vidí                | hotovo |
-| M2     | pohyb A\*, interpolace, AOI, mapa zóny     | 50 botů, hráč vidí jen okolí        | hotovo |
-| M3     | moby, AI, boj, smrt/respawn                | zabití moba end-to-end              | hotovo |
-| M4     | XP, level, staty                           | level-up podle `balance.yaml`       | hotovo |
-| M5     | drop, pickup, inventář, equip              | předmět přežije restart             |        |
-| M6     | NPC obchod, perzistence, ledger, load test | 300 botů, tick p99 pod 30 ms        |        |
-| M7     | skilly a třídy (F2)                        | nová třída jen přes YAML            |        |
-| M8     | party, enchant (F2)                        | testy šancí se seedem               |        |
-| M9     | trade, craft, klany (F3)                   | trade bez duplikace (test souběhu)  |        |
-| M10    | PvP/karma, instance (F3–F4)                | stavový automat karmy pokryt testy  |        |
+| Milník | Obsah                                                                                                | Akceptace                                                        | Stav   |
+| ------ | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------ |
+| M0     | monorepo, CI, Docker, CLAUDE.md                                                                      | `docker compose up` běží, CI zelené                              | hotovo |
+| M1     | auth + join zóny                                                                                     | 2 prohlížeče se vidí                                             | hotovo |
+| M2     | pohyb A\*, interpolace, AOI, mapa zóny                                                               | 50 botů, hráč vidí jen okolí                                     | hotovo |
+| M3     | moby, AI, boj, smrt/respawn                                                                          | zabití moba end-to-end                                           | hotovo |
+| M4     | XP, level, staty                                                                                     | level-up podle `balance.yaml`                                    | hotovo |
+| M4.1   | ověření e-mailu (SMTP)                                                                               | neověřený účet nevstoupí do hry                                  | hotovo |
+| M4.2   | hratelnost: začátečnická oblast, brod, ukazatel cesty, predikce pohybu, kamera 360°, neutrální texty | nová postava úrovně 1 přežije první boj                          | plán   |
+| M4.3   | grafika světa a postav, customizace postavy                                                          | textury terénu, modely postav, vzhled se uloží a vidí ho ostatní | plán   |
+| M4.4   | úvodní obrazovka a lobby s ilustrací a logem, herní menu, nastavení, hudba a zvuky                   | menu na Esc, hlasitost a kvalita grafiky se pamatují             | plán   |
+| M5     | drop, pickup, inventář, equip                                                                        | předmět přežije restart                                          |        |
+| M7     | skilly a třídy (F2), před M6                                                                         | nová třída jen přes YAML                                         |        |
+| M6     | NPC obchod, perzistence, ledger, load test                                                           | 300 botů, tick p99 pod 30 ms                                     |        |
+| M8     | party, enchant (F2)                                                                                  | testy šancí se seedem                                            |        |
+| M9     | trade, craft, klany (F3)                                                                             | trade bez duplikace (test souběhu)                               |        |
+| M10    | PvP/karma, instance (F3–F4)                                                                          | stavový automat karmy pokryt testy                               |        |
 
 ## Známá omezení (M1)
 
-- E-mail se při registraci neověřuje a heslo nejde obnovit (chybí SMTP). Registrace prozradí,
-  že e-mail už existuje.
+- Heslo nejde obnovit. Registrace prozradí, že e-mail už existuje. (Ověření e-mailu přidává
+  M4.1.)
 - Odhlášení zneplatní refresh cookie, ale vydaný access token platí do vypršení (max. 15 min)
   a otevřené herní spojení se neukončí.
 - Rate limity, reconnect okna a detekce duplicitního přihlášení platí v rámci jednoho procesu.
@@ -355,6 +424,22 @@ Podrobně v [docs/milestones/M3.md](docs/milestones/M3.md) §13 a v
 
 Podrobně v [docs/milestones/M4.md](docs/milestones/M4.md) §13 a v
 [ADR 0010](docs/adr/0010-progression-stats.md).
+
+## Známá omezení (M4.1)
+
+- Obnova hesla ani změna e-mailu zatím nejsou.
+- Limity odesílání e-mailů jsou v paměti procesu: po restartu serveru může přijít odkaz dřív než
+  za 60 s.
+- Doručení nemá frontu ani opakování: když SMTP selže, e-mail se ztratí (zaloguje se chyba)
+  a hráč si nechá poslat nový („Poslat znovu“).
+- Už otevřené herní spojení se nekontroluje znovu (ověření se nikdy neodebírá).
+- Při vypnutí serveru se nečeká na e-maily, které se právě odesílají; hráč si nechá poslat nový.
+- Když se stránka s odkazem znovu načte dřív, než ověření projde (server nedostupný), odkaz
+  z adresy už zmizel a je potřeba ho z e-mailu otevřít znovu (token se v prohlížeči nikde
+  neukládá).
+
+Podrobně v [docs/milestones/M4.1.md](docs/milestones/M4.1.md) a v
+[ADR 0011](docs/adr/0011-email-verification.md).
 
 ## Verze
 

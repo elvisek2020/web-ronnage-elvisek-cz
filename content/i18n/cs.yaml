@@ -22,8 +22,27 @@ ui:
     password_hint: '{min, plural, one {Heslo musí mít aspoň # znak.} few {Heslo musí mít aspoň # znaky.} other {Heslo musí mít aspoň # znaků.}}'
     submit_login: Přihlásit se
     submit_register: Založit účet
-    no_email_verification: E-mail zatím neověřujeme a obnova hesla není. Heslo si dobře zapamatuj.
+    register_notice: Na zadaný e-mail ti pošleme odkaz pro potvrzení účtu. Obnova hesla zatím není, heslo si proto dobře zapamatuj.
     logout: Odhlásit se
+  # M4.1: e-mail verification (docs/milestones/M4.1.md §8). Gender-neutral wording.
+  verify:
+    title: Potvrď svůj e-mail
+    sent_to: 'Na adresu {email} jsme poslali odkaz pro potvrzení účtu.'
+    explanation: Otevři e-mail a klikni na tlačítko „Potvrdit e-mail“. Dokud účet nepotvrdíš, nejde vytvořit postavu ani vstoupit do hry.
+    validity_hours: '{hours, plural, one {Odkaz platí # hodinu.} few {Odkaz platí # hodiny.} other {Odkaz platí # hodin.}}'
+    validity_minutes: '{minutes, plural, one {Odkaz platí # minutu.} few {Odkaz platí # minuty.} other {Odkaz platí # minut.}}'
+    spam_hint: Nic nepřišlo? Podívej se i do složky s nevyžádanou poštou, nebo si nech poslat nový odkaz.
+    resend: Poslat znovu
+    resend_cooldown: '{seconds, plural, one {Znovu za # sekundu} few {Znovu za # sekundy} other {Znovu za # sekund}}'
+    resent: Poslali jsme nový odkaz. Starší odkazy už neplatí.
+    check: Už jsem potvrdil(a)
+    not_yet: E-mail zatím není potvrzený. Klikni na odkaz v e-mailu a zkus to znovu.
+    verifying: Ověřuji odkaz…
+    success: Hotovo, e-mail je potvrzený. Můžeš začít hrát.
+    already: Tento e-mail už je potvrzený.
+    missing_token: V odkazu chybí ověřovací kód. Otevři prosím celý odkaz z e-mailu znovu.
+    continue: Pokračovat
+    login: Přihlásit se
   characters:
     title_select: Vyber si postavu
     title_create: Nová postava
@@ -137,6 +156,27 @@ error:
   target_dead: Cíl už je mrtvý.
   you_are_dead: Jsi mrtvý. Nejdřív se vrať do města.
   not_dead: Nejsi mrtvý.
+  # M4.1: e-mail verification.
+  email_not_verified: Nejdřív potvrď svůj e-mail. Odkaz najdeš ve zprávě, kterou jsme ti poslali po registraci.
+  verification_token_invalid: Odkaz pro potvrzení je neplatný, nebo ho nahradil novější. Přihlas se a nech si poslat nový.
+  verification_token_expired: Platnost odkazu pro potvrzení vypršela. Přihlas se a nech si poslat nový.
+
+# M4.1: texts of the verification e-mail (rendered by the server, apps/server/src/mail).
+email:
+  verify:
+    subject: Potvrď svůj účet v RonnAge
+    preheader: Jedno kliknutí a můžeš vstoupit do hry.
+    heading: Vítej v RonnAge
+    intro: Díky za registraci! Zbývá jen potvrdit, že tahle e-mailová adresa patří tobě.
+    button: Potvrdit e-mail
+    link_hint: 'Pokud tlačítko nefunguje, zkopíruj do prohlížeče tento odkaz:'
+    # Plain-text part of the e-mail (no button there).
+    text_link_hint: 'Účet potvrdíš otevřením tohoto odkazu v prohlížeči:'
+    expiry_hours: '{hours, plural, one {Odkaz platí # hodinu a použít ho jde jen jednou.} few {Odkaz platí # hodiny a použít ho jde jen jednou.} other {Odkaz platí # hodin a použít ho jde jen jednou.}}'
+    expiry_minutes: '{minutes, plural, one {Odkaz platí # minutu a použít ho jde jen jednou.} few {Odkaz platí # minuty a použít ho jde jen jednou.} other {Odkaz platí # minut a použít ho jde jen jednou.}}'
+    ignore: Pokud registrace nebyla od tebe, tuto zprávu ignoruj. Účet zůstane nepotvrzený.
+    signature: Tým RonnAge
+    footer: Tuto zprávu poslal server hry RonnAge automaticky, neodpovídej na ni.
 
 currency:
   gold:

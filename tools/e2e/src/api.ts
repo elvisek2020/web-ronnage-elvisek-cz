@@ -9,7 +9,7 @@ import {
   type CharacterSummary,
 } from '@ronnage/protocol';
 import { E2eError, check } from './assert';
-import { E2E_PASSWORD_ENV, type E2ePlayer } from './config';
+import { E2E_PASSWORD_ENV, e2eMailSinkUrl, type E2ePlayer } from './config';
 import {
   errorCodeOf,
   expectError,
@@ -18,13 +18,10 @@ import {
   type E2eHttp,
   type HttpResult,
 } from './http';
+import type { E2eSession } from './session';
+import { ensureVerified } from './verify';
 
-export interface E2eSession {
-  accountId: string;
-  accessToken: string;
-  /** Current value of the refresh cookie (never logged). */
-  refreshCookie: string;
-}
+export type { E2eSession } from './session';
 
 /**
  * Asserts the refresh cookie of a login/refresh response (HttpOnly, SameSite=Strict,
@@ -76,6 +73,8 @@ function sessionFrom(result: HttpResult, player: E2ePlayer): E2eSession {
   );
   return {
     accountId: session.account.id,
+    email: session.account.email,
+    emailVerified: session.account.emailVerified,
     accessToken: session.accessToken,
     refreshCookie: expectRefreshCookie(result, context),
   };
@@ -83,9 +82,22 @@ function sessionFrom(result: HttpResult, player: E2ePlayer): E2eSession {
 
 /**
  * Logs the player in; registers the account first when it does not exist yet. Login comes
- * first so reruns do not spend the per-IP registration budget (10 per 10 min).
+ * first so reruns do not spend the per-IP registration budget (10 per 10 min). When the server
+ * requires e-mail verification (M4.1) and the account is unverified, confirms it through the
+ * dev mail sink (`ensureVerified`), so the gameplay scenarios can list characters and join.
  */
 export async function loginOrRegister(
+  http: E2eHttp,
+  player: E2ePlayer,
+  password: string,
+  log: (line: string) => void,
+): Promise<E2eSession> {
+  const session = await loginOrRegisterUnverified(http, player, password, log);
+  return ensureVerified(http, session, player, { sinkUrl: e2eMailSinkUrl(), log });
+}
+
+/** `loginOrRegister` without the verification step. */
+export async function loginOrRegisterUnverified(
   http: E2eHttp,
   player: E2ePlayer,
   password: string,

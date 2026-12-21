@@ -46,24 +46,25 @@ v `packageManager` v `package.json`):
 alias pnpm='npx --yes pnpm@12.30.1'
 ```
 
-| Příkaz                                      | Co dělá                                                                                                     |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                         |
-| `pnpm dev`                                  | postgres v Dockeru + content build + server (tsx watch) + klient (Vite)                                     |
-| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → test → build → sim:run)  |
-| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                             |
-| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                      |
-| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                         |
-| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                        |
-| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                    |
-| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                      |
-| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat`)      |
-| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                       |
-| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                        |
-| `pnpm e2e`                                  | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `game` (m1–m4), `all` (+ nginx kontroly)             |
-| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack]`, `tools/loadtest/README.md`) |
+| Příkaz                                      | Co dělá                                                                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                                       |
+| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server (tsx watch) + klient (Vite)                                       |
+| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → test → build → sim:run)                |
+| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                                           |
+| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                                    |
+| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                                       |
+| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                                      |
+| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                                  |
+| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                                    |
+| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat`)                    |
+| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                                     |
+| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                                      |
+| `pnpm e2e`                                  | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify` (M4.1), `game` (verify + m1–m4), `all` (+ nginx kontroly) |
+| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack]`, `tools/loadtest/README.md`)               |
 
-Docker: `docker compose up -d --build` (dev, klient na http://127.0.0.1:8080),
+Docker: `docker compose up -d --build` (dev, klient na http://127.0.0.1:8080, mail sink na
+http://127.0.0.1:8025),
 `--profile observability` přidá Prometheus, Grafanu (127.0.0.1:3000) a Loki. `docker compose down`
 bez `-v` (data v pojmenovaných volumes zůstávají).
 
@@ -75,7 +76,8 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 
 - Room `zone`. Join options `{ protocolVersion, accessToken, characterId, resume? }` (protokol v4).
   `onAuth` odmítá přes `ServerError(code, i18nKey)`: nesoulad verze 4001, chybné options 4002,
-  neplatný token 4004, cizí nebo neexistující postava 4005, chyba DB 4500.
+  neplatný token 4004, neověřený e-mail 4007 (M4.1, hned po tokenu), cizí nebo neexistující
+  postava 4005, chyba DB 4500.
 - Po joinu server pošle `welcome` (s `zone` a `playerSpeedMps`) a `self` `{entityId}` (vlastní
   hráč ve `state.players`).
 - Pohyb (M2, ADR 0007 a 0008): klient posílá `move_to {x, z, seq?}` (10/s) a `stop {seq?}` (5/s), server
@@ -129,7 +131,9 @@ wis, will}, maxHp, maxMp, patk, pdef, matk, mdef, atkSpeed, critChance, attackRa
   posílá `resume: true` a nesmí převzít postavu, kterou hraje jiné připojené spojení (4006).
   Klient se připojuje na `` `${location.origin}/ws` `` a volá `` `${location.origin}/api/…` ``.
 - HTTP API (`API_ROUTES` v `@ronnage/protocol`): `POST /api/auth/{register,login,refresh,logout}`,
-  `GET /api/meta`, `GET|POST /api/characters`. Access token (JWT, 15 min) jen v paměti klienta,
+  `GET /api/meta`, `GET|POST /api/characters`; od M4.1 `GET /api/auth/me` (Bearer),
+  `POST /api/auth/verify-email {token}` (bez přihlášení, limit na IP) a
+  `POST /api/auth/resend-verification` (Bearer, 204 nebo 429 `{retryAfterS}`). Access token (JWT, 15 min) jen v paměti klienta,
   refresh token v cookie `ronnage_rt` (httpOnly, SameSite=Strict, rotace + detekce reuse).
   Refresh a logout vyžadují hlavičku `x-ronnage-csrf: 1` (ADR 0005).
 - `GET /health` → `{status, version, db}`, při výpadku DB 503. `/metrics` jen na interním
@@ -158,12 +162,37 @@ délku a růst), level_diff_xp, death_xp_penalty_pct}`, `balance.stats` (faktory
   Vzorce `clampLevel`, `xpRequired`, `levelDiffXpFactor`, `killReward`, `addXp`,
   `derivePlayerStats` v `packages/shared/src/formulas.ts`.
 
+- Ověření e-mailu (M4.1, ADR 0011, `docs/milestones/M4.1.md`): účet vzniká neověřený
+  (`account.email_verified_at` null, i dřívější účty). Neověřený účet se přihlásí
+  (`account.emailVerified` v login/refresh/me), ale `GET|POST /api/characters` vrací 403
+  `email_not_verified` a join 4007; stav čte `EmailVerificationGate` z DB. Token: 32 B
+  base64url (43 znaků), v tabulce `email_verification_token` jen SHA-256, 24 h, jednorázový,
+  nový odkaz zneplatní starší. Odkaz `${PUBLIC_BASE_URL}/verify-email#token=…` (token ve
+  fragmentu, takže se nedostane do access logu nginx ani proxy) otevře SPA, ta token pošle POSTem
+  (nikdy ověření GETem). Odesílání (registrace, přihlášení nebo refresh bez platného tokenu,
+  resend) sdílí limity na účet `EMAIL_RESEND_COOLDOWN_S`/`EMAIL_RESEND_MAX_PER_DAY`
+  (nenásobí je `HTTP_RATE_LIMIT_SCALE`). `GET /api/meta` má `emailVerification {required,
+resendCooldownS, linkTtlS}`.
+- Pošta: nodemailer, SMTP jen z env (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
+  `SMTP_FROM`, `SMTP_FROM_NAME`, `SMTP_SECURITY` starttls|tls|none, `SMTP_VERIFY_CERT`) +
+  `PUBLIC_BASE_URL`, `EMAIL_VERIFICATION_REQUIRED`, `EMAIL_VERIFICATION_TTL_S`. Produkce se
+  zapnutým ověřením bez `SMTP_HOST`/`SMTP_FROM`/`PUBLIC_BASE_URL` nenastartuje. Token, odkaz ani
+  `SMTP_PASSWORD` se nelogují (odkaz jen v log režimu mimo produkci). Server jde ven jen sítí
+  `ronnage_egress` (ne interní, jen server). Vývoj: dev-only služba `mailsink`
+  (`tools/mail-sink`, SMTP 127.0.0.1:2525, HTTP 127.0.0.1:8025, síť `ronnage_dev_mail`); E2E
+  a boti z ní čtou odkazy (`RONNAGE_E2E_MAIL_SINK_URL`, `--mail-sink-url`) a ověřují skutečným
+  API. Žádná zadní vrátka pro ověření účtu.
+
 ## Workflow
 
 - Před změnou modulu si přečti `docs/modules/<id>.md` a relevantní ADR.
 - Malé kroky: jeden milník = více PR, každý PR s testy. Testy jsou deterministické (seed, `ManualClock`).
 - Před commitem: `pnpm check` (minimálně `pnpm test && pnpm content:check && pnpm lint:boundaries`).
 - Architektonickou změnu zapiš jako ADR do `docs/adr/`.
+- Dokumentaci udržuj průběžně v každé změně, ne až na konci: tabulka milníků v `README.md`
+  (stav, nové milníky), `docs/milestones/M<n>.md`, `docs/CONTRACTS.md`, `docs/modules/<id>.md`,
+  integrační konstanty v tomto souboru a env tabulka v README. Změna bez aktualizované
+  dokumentace není hotová.
 - Verze aplikace je CalVer `RRRRMMDD.HHMM` v `/version.json`. Při vydání ji zvyš: server ji
   vrací v `/health`, klient ji má zapečenou v buildu a ukazuje v rohu.
 - Commit, push ani změnu git konfigurace nedělej bez výslovného pokynu.
@@ -175,6 +204,8 @@ délku a růst), level_diff_xp, death_xp_penalty_pct}`, `balance.stats` (faktory
 - Non-root, `read_only: true` + `tmpfs`, `cap_drop: [ALL]`, `no-new-privileges`, `mem_limit`,
   `pids_limit`, healthcheck v Dockerfile i compose (node image nemá curl → `node -e "fetch(…)"`).
 - Sítě `internal: true`. DB jen v síti se serverem. Lokálně se publikuje jen na `127.0.0.1`.
+  Výjimka: služba, která musí ven, dostane vlastní nevnitřní síť `<slug>_egress` (u nás
+  `ronnage_egress` jen pro server kvůli SMTP); dev-only publikované služby mají vlastní dev síť.
 - Nikdy `docker.sock`, `privileged`, `network_mode: host`. Tajné údaje jen v `.env` (commituje se `.env.example`).
 - Testovací přihlašovací údaje jen v example/seed souborech (např. `tools/e2e/.env.example`),
   nikdy skutečná osobní data a nikdy hesla ve výpisech.

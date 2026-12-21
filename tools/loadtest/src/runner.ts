@@ -63,6 +63,11 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     `loadtest: ${options.bots} bots against ${options.baseUrl} (server ${meta.serverVersion}, ` +
       `protocol v${PROTOCOL_VERSION}), ${options.durationS} s, one start every ${options.rampMs} ms`,
   );
+  // M4.1: unverified bot accounts confirm their e-mail through the dev mail sink.
+  const mailSinkUrl = meta.emailVerification.required ? options.mailSinkUrl : undefined;
+  if (mailSinkUrl !== undefined) {
+    log(`loadtest: e-mail verification required, unverified bots read links from ${mailSinkUrl}`);
+  }
 
   let metricsError: string | undefined;
   let metricsStart: Histogram | null = null;
@@ -122,6 +127,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         attack: options.attack,
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
         api,
+        mailSinkUrl,
         gridFor,
         log,
       });

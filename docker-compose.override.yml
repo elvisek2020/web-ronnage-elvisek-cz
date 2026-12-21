@@ -4,10 +4,18 @@
 #   client   127.0.0.1:8080  -> the game (SPA + /api + /ws + /health), same as production entrypoint
 #   postgres 127.0.0.1:5432  -> for `pnpm dev` (server runs on the host via tsx)
 #   grafana  127.0.0.1:3000  -> only with --profile observability
+#   mailsink 127.0.0.1:8025  -> dev mail sink: received e-mails (HTML list, JSON /messages)
+#            127.0.0.1:2525  -> its SMTP port, for `pnpm dev` (server on the host)
 #
 # Port publishing does not work on internal networks, so each published service gets an
-# extra non-internal dev network. Postgres has its own, so it never shares one with the client.
+# extra non-internal dev network. Postgres has its own, so it never shares one with the client;
+# the mail sink has its own too (ronnage_dev_mail, shared only with the server).
 # Not used in production (docker-compose.prod.yml is passed with -f instead).
+#
+# E-mail verification (M4.1, ADR 0011 §9): the server sends every e-mail to the dev-only
+# `mailsink` service (tools/mail-sink, a dependency-free Node SMTP receiver that keeps messages in
+# memory). E2E runs and the bot runner read verification links from it and confirm accounts
+# through the real API, so verification stays on locally and there is no backdoor anywhere.
 
 services:
   server:
@@ -18,6 +26,66 @@ services:
       # Relaxed HTTP API limits for local E2E runs and `pnpm loadtest` (50 bot accounts from one
       # IP); the base file and production keep 1.
       HTTP_RATE_LIMIT_SCALE: ${HTTP_RATE_LIMIT_SCALE:-20}
+      # Verification e-mails go to the dev mail sink (plain SMTP inside ronnage_dev_mail), never
+      # to a real relay, whatever .env says. Links point at the local entrypoint.
+      PUBLIC_BASE_URL: http://127.0.0.1:${CLIENT_DEV_PORT:-8080}
+      SMTP_HOST: mailsink
+      SMTP_PORT: '2525'
+      SMTP_SECURITY: none
+      SMTP_USER: ''
+      SMTP_PASSWORD: ''
+      SMTP_FROM: noreply@ronnage.test
+    depends_on:
+      mailsink:
+        condition: service_healthy
+    networks:
+      ronnage_dev_mail: {}
+
+  # Dev-only SMTP sink (M4.1). Runs tools/mail-sink/src/sink.ts directly with Node's type
+  # stripping (self-contained file, no dependencies, no build). Hardening is written out here
+  # because the x-hardening anchor of docker-compose.yml does not cross files.
+  mailsink:
+    image: node:26-alpine
+    container_name: 215-ronnage-mailsink
+    hostname: mailsink
+    user: '1000:1000'
+    init: true
+    command: ['node', '/sink/sink.ts']
+    environment:
+      MAIL_SINK_SMTP_PORT: 2525
+      MAIL_SINK_HTTP_PORT: 8025
+    volumes:
+      - ./tools/mail-sink/src/sink.ts:/sink/sink.ts:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    mem_limit: 128m
+    pids_limit: 50
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8025/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    ports:
+      - '127.0.0.1:${MAILSINK_DEV_HTTP_PORT:-8025}:8025'
+      - '127.0.0.1:${MAILSINK_DEV_SMTP_PORT:-2525}:2525'
+    networks:
+      - ronnage_dev_mail
 
   postgres:
     ports:
@@ -42,3 +110,6 @@ networks:
     name: ronnage_dev_ingress
   ronnage_dev_db:
     name: ronnage_dev_db
+  # Non-internal because the sink publishes ports on 127.0.0.1 (dev only, never in production).
+  ronnage_dev_mail:
+    name: ronnage_dev_mail

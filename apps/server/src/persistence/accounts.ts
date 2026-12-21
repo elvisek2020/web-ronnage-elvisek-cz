@@ -13,6 +13,7 @@ function toRecord(row: Account): AccountRecord {
     passwordHash: row.passwordHash,
     bannedUntil: row.bannedUntil,
     createdAt: row.createdAt,
+    emailVerifiedAt: row.emailVerifiedAt,
   };
 }
 

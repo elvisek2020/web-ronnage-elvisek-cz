@@ -1,19 +1,33 @@
-/** `/api/auth/*` (docs/milestones/M1.md §3.2–3.5). */
+/**
+ * `/api/auth/*` (docs/milestones/M1.md §3.2–3.5; M4.1 e-mail verification: register/login send the
+ * link, `me`, `verify-email`, `resend-verification` – docs/milestones/M4.1.md §5.2, ADR 0011).
+ */
 import {
   API_PATH_PREFIX,
   API_ROUTES,
   checkCredentials,
   CSRF_HEADER,
   CSRF_HEADER_VALUE,
+  type AccountView,
   LoginRequestSchema,
+  type MeResponse,
   RegisterRequestSchema,
   type RegisterResponse,
   type SessionResponse,
+  VerifyEmailRequestSchema,
+  type VerifyEmailResponse,
 } from '@ronnage/protocol';
 import type { Request, Response, Router } from 'express';
-import type { AuthService, IssuedSession } from '../auth/service';
+import type { EmailVerificationService } from '../auth/email-verification';
+import { accountView, type AuthService, type IssuedSession } from '../auth/service';
+import type {
+  AccessTokenVerifier,
+  AccountRepository,
+  EmailVerificationRepository,
+} from '../auth/types';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
+import { authenticatedAccountId, requireBearer } from './bearer';
 import { clientIp, clientRateLimitKey } from './client-ip';
 import { clearRefreshCookie, readRefreshToken, setRefreshCookie } from './cookies';
 import { sendError, sendRateLimited } from './errors';
@@ -31,6 +45,95 @@ export interface AuthRouteDeps {
     readonly loginPerIp: RateLimiter;
     readonly loginFailuresPerEmail: RateLimiter;
     readonly refreshPerIp: RateLimiter;
+    /** M4.1: POST /api/auth/verify-email per client IP key (scaled like the other HTTP limits). */
+    readonly verifyEmailPerIp: RateLimiter;
+  };
+  /** M4.1: `me` and `resend-verification` reload the account. */
+  readonly accounts: Pick<AccountRepository, 'findById'>;
+  /** M4.1: Bearer check of `me` and `resend-verification`. */
+  readonly tokens: AccessTokenVerifier;
+  /** M4.1: issue/verify tokens and hand e-mails to the mailer. */
+  readonly verification: EmailVerificationService;
+  /** M4.1: login auto-sends only when the account has no live token. */
+  readonly emailVerifications: Pick<EmailVerificationRepository, 'hasActiveToken'>;
+  /** M4.1: per-account send limits shared by register, login and resend. */
+  readonly sender: VerificationSender;
+  /** Wall clock in epoch ms. */
+  readonly now: () => number;
+}
+
+// --- verification sends (M4.1 §5.2) ---------------------------------------------------------
+
+export type VerificationSendTrigger = 'register' | 'login' | 'refresh' | 'resend';
+
+export type TrySendOutcome =
+  | 'sent'
+  | 'already_verified'
+  | 'not_required'
+  | { readonly limited: number; readonly result: 'cooldown' | 'daily_limit' };
+
+export interface VerificationSender {
+  /**
+   * `not_required` / `already_verified` short-circuit before any limit is counted; then the
+   * per-account cooldown and daily limits (a daily rejection gives the cooldown hit back), then
+   * `sendVerification`. A failure (DB) gives both hits back, counts `error` and rethrows.
+   * Every outcome increments `verificationSends{trigger, result}`.
+   */
+  trySend(account: AccountView, trigger: VerificationSendTrigger): Promise<TrySendOutcome>;
+}
+
+export function createVerificationSender(deps: {
+  readonly required: boolean;
+  readonly service: Pick<EmailVerificationService, 'sendVerification'>;
+  /** `{ max: 1, windowS: EMAIL_RESEND_COOLDOWN_S }` – never scaled by HTTP_RATE_LIMIT_SCALE. */
+  readonly cooldown: RateLimiter;
+  /** `{ max: EMAIL_RESEND_MAX_PER_DAY, windowS: 86400 }` – never scaled. */
+  readonly daily: RateLimiter;
+  readonly metrics: ServerMetrics;
+}): VerificationSender {
+  const { service, cooldown, daily, metrics } = deps;
+  const count = (trigger: VerificationSendTrigger, result: string) =>
+    metrics.verificationSends.inc({ trigger, result });
+
+  return {
+    async trySend(account, trigger) {
+      if (!deps.required) {
+        count(trigger, 'not_required');
+        return 'not_required';
+      }
+      if (account.emailVerified) {
+        count(trigger, 'already_verified');
+        return 'already_verified';
+      }
+      const key = account.id;
+      const first = cooldown.hit(key);
+      if (!first.ok) {
+        count(trigger, 'cooldown');
+        return { limited: first.retryAfterS, result: 'cooldown' };
+      }
+      const day = daily.hit(key);
+      if (!day.ok) {
+        cooldown.release(key);
+        count(trigger, 'daily_limit');
+        return { limited: day.retryAfterS, result: 'daily_limit' };
+      }
+      let outcome: Awaited<ReturnType<EmailVerificationService['sendVerification']>>;
+      try {
+        outcome = await service.sendVerification(account);
+      } catch (error) {
+        // Nothing was sent: the attempt must not use up the account's sends.
+        cooldown.release(key);
+        daily.release(key);
+        count(trigger, 'error');
+        throw error;
+      }
+      if (outcome !== 'sent') {
+        cooldown.release(key);
+        daily.release(key);
+      }
+      count(trigger, outcome);
+      return outcome;
+    },
   };
 }
 
@@ -49,7 +152,10 @@ function sessionBody(session: IssuedSession): SessionResponse {
 }
 
 export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
-  const { auth, settings, metrics, logger, limiters } = deps;
+  const { auth, settings, metrics, logger, limiters, accounts, verification, sender } = deps;
+  const required = settings.emailVerification.required;
+  const bearer = requireBearer(deps.tokens);
+  const verified = (result: string) => metrics.emailVerifications.inc({ result });
   const registration = (result: string) => metrics.authRegistrations.inc({ result });
   const login = (result: string) => metrics.authLogins.inc({ result });
   const refresh = (result: string) => metrics.authRefreshes.inc({ result });
@@ -80,11 +186,40 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
           return sendError(res, 'email_taken');
         }
         registration('ok');
+        // M4.1: link #1 (counts in the account's send limits). Delivery runs in the background;
+        // a failure here (DB) is logged and never changes the 201: the player can resend.
+        try {
+          await sender.trySend(result.account, 'register');
+        } catch (err) {
+          logger.error(
+            { err, accountId: result.account.id },
+            'registration: verification e-mail not sent',
+          );
+        }
         res.status(201).json({ account: result.account } satisfies RegisterResponse);
       },
       () => registration('error'),
     ),
   );
+
+  /**
+   * M4.1: an unverified account without a live link (accounts from before M4.1, expired links) gets
+   * one when a session starts or resumes: at login and at refresh (the client resumes a session
+   * from the refresh cookie and then shows "we sent you a link"). Limits skip it silently;
+   * nothing here can fail the login or the refresh.
+   */
+  async function autoSendForSession(
+    account: AccountView,
+    trigger: 'login' | 'refresh',
+  ): Promise<void> {
+    if (!required || account.emailVerified) return;
+    try {
+      if (await deps.emailVerifications.hasActiveToken(account.id, new Date(deps.now()))) return;
+      await sender.trySend(account, trigger);
+    } catch (err) {
+      logger.error({ err, accountId: account.id }, `${trigger}: verification e-mail not sent`);
+    }
+  }
 
   router.post(
     local(API_ROUTES.login),
@@ -133,6 +268,7 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
         }
         setRefreshCookie(req, res, result.session.refreshToken, settings);
         login('ok');
+        await autoSendForSession(result.session.account, 'login');
         res.status(200).json(sessionBody(result.session));
       },
       () => login('error'),
@@ -153,6 +289,7 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
         refresh(result.ok ? 'ok' : result.outcome);
         if (result.ok) {
           setRefreshCookie(req, res, result.session.refreshToken, settings);
+          await autoSendForSession(result.session.account, 'refresh');
           res.status(200).json(sessionBody(result.session));
           return;
         }
@@ -161,6 +298,66 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
         sendError(res, result.error);
       },
       () => refresh('error'),
+    ),
+  );
+
+  // M4.1: the current account (e.g. the "I have confirmed" re-check). No rate limit, like
+  // GET /api/characters.
+  router.get(
+    local(API_ROUTES.me),
+    bearer,
+    guarded(
+      async (_req, res) => {
+        const account = await accounts.findById(authenticatedAccountId(res));
+        if (!account) return sendError(res, 'unauthorized');
+        res.status(200).json({ account: accountView(account) } satisfies MeResponse);
+      },
+      () => {},
+    ),
+  );
+
+  // M4.1: confirms an address with the token from the link. No auth and no CSRF header: the token
+  // is the secret and the caller's session is not touched. POST only (mail scanners prefetch GETs).
+  router.post(
+    local(API_ROUTES.verifyEmail),
+    rateLimit(limiters.verifyEmailPerIp, clientRateLimitKey, limited('verify_email', verified)),
+    jsonBody(() => verified('invalid_request')),
+    guarded(
+      async (req, res) => {
+        const body = VerifyEmailRequestSchema.safeParse(req.body);
+        if (!body.success) {
+          verified('invalid_request');
+          return sendError(res, 'invalid_request');
+        }
+        const result = await verification.verify(body.data.token);
+        if (!result.ok) {
+          verified(result.error === 'verification_token_expired' ? 'expired' : 'invalid');
+          return sendError(res, result.error);
+        }
+        verified(result.status);
+        res.status(200).json({ status: result.status } satisfies VerifyEmailResponse);
+      },
+      () => verified('error'),
+    ),
+  );
+
+  // M4.1: a new link for the authenticated account. The body is ignored. 204 also when already
+  // verified or when verification is off (then nothing is sent).
+  router.post(
+    local(API_ROUTES.resendVerification),
+    bearer,
+    guarded(
+      async (_req, res) => {
+        const account = await accounts.findById(authenticatedAccountId(res));
+        if (!account) return sendError(res, 'unauthorized');
+        const outcome = await sender.trySend(accountView(account), 'resend');
+        if (typeof outcome === 'object') {
+          metrics.httpRateLimited.inc({ route: 'resend_verification' });
+          return sendRateLimited(res, outcome.limited);
+        }
+        res.status(204).end();
+      },
+      () => {},
     ),
   );
 

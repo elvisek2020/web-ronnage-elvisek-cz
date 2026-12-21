@@ -13,13 +13,20 @@ import { createGameServer } from '../src/app';
 import type { PasswordHasher } from '../src/auth/password';
 import { createAccessTokenService } from '../src/auth/tokens';
 import type { ApiDeps, HttpRateLimits, RateLimitRule } from '../src/http/types';
+import {
+  createRecordingMailer,
+  type RecordingMailer,
+  type VerificationEmailComposer,
+} from '../src/mail';
 import { createMetrics, type ServerMetrics } from '../src/metrics';
 import {
   createMemoryAccountRepository,
   createMemoryCharacterRepository,
+  createMemoryEmailVerificationRepository,
   createMemorySessionRepository,
   type MemoryAccountRepository,
   type MemoryCharacterRepository,
+  type MemoryEmailVerificationRepository,
   type MemorySessionRepository,
 } from '../src/persistence';
 import { emptyContent, TEST_BALANCE, TEST_ZONE, testDeps } from './fixtures';
@@ -112,7 +119,24 @@ export const GENEROUS_RATE_LIMITS: HttpRateLimits = {
   loginFailuresPerEmail: { max: 5, windowS: 900 },
   refreshPerIp: GENEROUS,
   createCharacterPerAccount: GENEROUS,
+  verifyEmailPerIp: GENEROUS,
 };
+
+/** M4.1: public origin used in test verification links. */
+export const TEST_PUBLIC_BASE_URL = 'http://ronnage.test';
+
+/**
+ * M4.1: trivial composer for route tests (the real one is tested in mail-*.test.ts): the link is
+ * the whole text and the only HTML anchor.
+ */
+export const testVerificationComposer: VerificationEmailComposer = (input) => ({
+  kind: 'verify_email',
+  to: input.to,
+  subject: 'verify',
+  text: input.link,
+  html: `<a href="${input.link}">verify</a>`,
+  actionUrl: input.link,
+});
 
 /** Cheap deterministic hasher for service-level tests (never use outside tests). */
 export function fakePasswordHasher(): PasswordHasher {
@@ -149,16 +173,29 @@ export interface ApiHarness {
   readonly accounts: MemoryAccountRepository;
   readonly sessions: MemorySessionRepository;
   readonly characters: MemoryCharacterRepository;
+  /** M4.1. */
+  readonly emailVerifications: MemoryEmailVerificationRepository;
+  readonly mailer: RecordingMailer;
 }
 
 export function createApiHarness(
-  overrides: { rateLimits?: Partial<HttpRateLimits>; passwords?: PasswordHasher } = {},
+  overrides: {
+    rateLimits?: Partial<HttpRateLimits>;
+    passwords?: PasswordHasher;
+    /**
+     * M4.1 settings. Default `required: false` keeps the pre-M4.1 tests unchanged; verification
+     * tests pass `{ required: true }` (cooldown 60 s, 5 per day, TTL 24 h unless overridden).
+     */
+    emailVerification?: Partial<ApiDeps['settings']['emailVerification']>;
+  } = {},
 ): ApiHarness {
   const clock = manualClock();
   const metrics = createMetrics();
   const accounts = createMemoryAccountRepository({ now: clock.now });
   const sessions = createMemorySessionRepository({ now: clock.now });
   const characters = createMemoryCharacterRepository({ now: clock.now });
+  const emailVerifications = createMemoryEmailVerificationRepository(accounts, { now: clock.now });
+  const mailer = createRecordingMailer();
   const deps: ApiDeps = {
     accounts,
     sessions,
@@ -173,11 +210,22 @@ export function createApiHarness(
       refreshReuseGraceS: 10,
       cookieSecure: 'auto',
       rateLimits: { ...GENEROUS_RATE_LIMITS, ...overrides.rateLimits },
+      emailVerification: {
+        required: false,
+        tokenTtlS: 24 * 3600,
+        publicBaseUrl: TEST_PUBLIC_BASE_URL,
+        resendCooldownS: 60,
+        resendMaxPerDay: 5,
+        ...overrides.emailVerification,
+      },
     },
     now: clock.now,
     ...(overrides.passwords ? { passwords: overrides.passwords } : {}),
+    emailVerifications,
+    mailer,
+    composeVerificationEmail: testVerificationComposer,
   };
-  return { deps, clock, metrics, accounts, sessions, characters };
+  return { deps, clock, metrics, accounts, sessions, characters, emailVerifications, mailer };
 }
 
 export interface RunningApi {

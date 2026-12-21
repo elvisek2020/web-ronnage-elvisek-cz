@@ -24,9 +24,38 @@ export const account = pgTable(
     passwordHash: text('password_hash').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     bannedUntil: timestamp('banned_until', { withTimezone: true }),
+    /**
+     * M4.1 (ADR 0011): when the e-mail was confirmed; null = unverified. Accounts created before
+     * M4.1 start unverified too (the migration adds the column without a default).
+     */
+    emailVerifiedAt: timestamp('email_verified_at', { withTimezone: true }),
     version: integer('version').notNull().default(1),
   },
   (table) => [uniqueIndex('account_email_lower_uq').on(sql`lower(${table.email})`)],
+);
+
+/**
+ * One-time e-mail verification tokens (M4.1, ADR 0011). Only the SHA-256 hex of the token (32
+ * random bytes, base64url) is stored. Issuing a token deletes the account's unused (and expired)
+ * tokens, so only the newest link works; using one sets `used_at`, confirms the account and deletes
+ * the account's other unused tokens. Used rows stay so a second click answers `already_verified`.
+ * Rows are only inserted, marked used once (guarded by `used_at IS NULL`) or deleted: no `version`.
+ */
+export const emailVerificationToken = pgTable(
+  'email_verification_token',
+  {
+    tokenHash: text('token_hash').primaryKey(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => account.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('email_verification_token_account_id_idx').on(table.accountId),
+    index('email_verification_token_expires_at_idx').on(table.expiresAt),
+  ],
 );
 
 /**
@@ -101,6 +130,8 @@ export const character = pgTable(
 
 export type Account = typeof account.$inferSelect;
 export type NewAccount = typeof account.$inferInsert;
+export type EmailVerificationToken = typeof emailVerificationToken.$inferSelect;
+export type NewEmailVerificationToken = typeof emailVerificationToken.$inferInsert;
 export type Session = typeof session.$inferSelect;
 export type NewSession = typeof session.$inferInsert;
 export type Character = typeof character.$inferSelect;

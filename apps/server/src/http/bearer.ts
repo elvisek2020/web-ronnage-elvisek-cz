@@ -1,5 +1,5 @@
 import type { Request, RequestHandler, Response } from 'express';
-import type { AccessTokenVerifier } from '../auth/types';
+import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
 import { sendError } from './errors';
 
 const BEARER_PATTERN = /^Bearer[ ]+([A-Za-z0-9._~+/-]+=*)[ ]*$/i;
@@ -18,6 +18,32 @@ export function requireBearer(tokens: AccessTokenVerifier): RequestHandler {
     const claims = match?.[1] ? await tokens.verify(match[1]) : null;
     if (!claims) return sendError(res, 'unauthorized');
     res.locals.accountId = claims.accountId;
+    next();
+  };
+}
+
+/**
+ * M4.1 (ADR 0011): only after `requireBearer`. Asks the verification gate (DB, every request):
+ * `unverified` → `403 email_not_verified` (and `onRejected`, for metrics), `unknown_account` →
+ * `401 unauthorized`. A gate failure reaches the router's error handler (`500 server_error`).
+ */
+export function requireVerifiedEmail(
+  gate: EmailVerificationGate,
+  onRejected: () => void = () => {},
+): RequestHandler {
+  return async (_req: Request, res: Response, next) => {
+    let status;
+    try {
+      status = await gate.status(authenticatedAccountId(res));
+    } catch (error) {
+      next(error);
+      return;
+    }
+    if (status === 'unknown_account') return sendError(res, 'unauthorized');
+    if (status === 'unverified') {
+      onRejected();
+      return sendError(res, 'email_not_verified');
+    }
     next();
   };
 }

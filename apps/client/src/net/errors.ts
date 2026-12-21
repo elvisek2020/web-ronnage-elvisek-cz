@@ -20,11 +20,13 @@ const FATAL_CODES = new Set<number>([
   ERROR_CODES.outdated_client.code,
   ERROR_CODES.character_not_found.code,
   ERROR_CODES.kicked_duplicate_login.code,
+  ERROR_CODES.email_not_verified.code,
 ]);
 
 /**
- * Errors that an automatic retry cannot fix: reload a newer client, pick another character, or
- * (duplicate login) let the player decide whether to take the character back. `unauthorized`
+ * Errors that an automatic retry cannot fix: reload a newer client, pick another character,
+ * (duplicate login) let the player decide whether to take the character back, or (M4.1) confirm
+ * the e-mail first. `unauthorized`
  * is not listed: the client refreshes its token and retries once.
  */
 export function isFatalCode(code: unknown): boolean {

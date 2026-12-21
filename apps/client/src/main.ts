@@ -38,6 +38,8 @@ const app = new App({
   api: new ApiClient(),
   world,
   endpoint: colyseusEndpoint(window.location.origin),
+  location: window.location,
+  history: window.history,
 });
 
 if (world) {

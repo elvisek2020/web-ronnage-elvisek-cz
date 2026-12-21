@@ -1,8 +1,8 @@
 /**
  * Usage: pnpm loadtest [-- --bots 50 --duration 120 --base-url http://127.0.0.1:8080 ...]
  * Bot runner of M2 (docs/milestones/M2.md §8.2); see `--help` and tools/loadtest/README.md.
- * Env: RONNAGE_LOADTEST_PASSWORD (also read from tools/loadtest/.env if present; variables already
- * set in the environment win). Progress goes to stderr, the summary to stdout.
+ * Env: RONNAGE_LOADTEST_PASSWORD, RONNAGE_LOADTEST_MAIL_SINK_URL (also read from tools/loadtest/.env
+ * if present; variables already set in the environment win). Progress goes to stderr, the summary to stdout.
  * Exit codes: 0 = all bots joined, no errors and the assertions hold, 1 = failure, 2 = bad args.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -42,9 +42,10 @@ async function loadBundle(path: string): Promise<ContentBundle> {
 }
 
 async function main(): Promise<number> {
+  loadLocalEnv();
   let options: LoadtestOptions;
   try {
-    options = parseLoadtestArgs(process.argv.slice(2));
+    options = parseLoadtestArgs(process.argv.slice(2), process.env);
   } catch (error) {
     if (!(error instanceof LoadtestArgsError)) throw error;
     console.error(`loadtest: ${error.message}\n${USAGE}`);
@@ -54,7 +55,6 @@ async function main(): Promise<number> {
     console.log(USAGE);
     return 0;
   }
-  loadLocalEnv();
 
   let content: ContentBundle;
   try {

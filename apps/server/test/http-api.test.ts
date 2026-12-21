@@ -103,6 +103,7 @@ describe('API conventions', () => {
         nameMaxLength: 16,
         reservedNames: ['admin', 'spravce'],
       },
+      emailVerification: { required: false, resendCooldownS: 60, linkTtlS: 86400 },
     });
   });
 

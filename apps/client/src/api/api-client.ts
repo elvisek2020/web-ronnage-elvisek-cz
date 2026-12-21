@@ -10,16 +10,21 @@ import {
   CharacterListResponseSchema,
   CreateCharacterResponseSchema,
   HttpErrorBodySchema,
+  MeResponseSchema,
   MetaResponseSchema,
   RegisterResponseSchema,
   SessionResponseSchema,
+  VerifyEmailResponseSchema,
   type CharacterListResponse,
   type CreateCharacterRequest,
   type CreateCharacterResponse,
   type CredentialsRequest,
+  type MeResponse,
   type MetaResponse,
   type RegisterResponse,
   type SessionResponse,
+  type VerifyEmailRequest,
+  type VerifyEmailResponse,
 } from '@ronnage/protocol';
 import { SERVER_UNAVAILABLE_KEY } from '../net/errors';
 
@@ -121,6 +126,42 @@ export class ApiClient {
   /** Revokes the refresh family and clears the cookie (idempotent, 204). */
   async logout(): Promise<void> {
     await this.request<undefined>({ method: 'POST', path: API_ROUTES.logout, csrf: true });
+  }
+
+  /** M4.1: the current account (e.g. to re-check `emailVerified` after the player clicked the link). */
+  me(accessToken: string): Promise<MeResponse> {
+    return this.request({
+      method: 'GET',
+      path: API_ROUTES.me,
+      accessToken,
+      schema: MeResponseSchema,
+    });
+  }
+
+  /**
+   * M4.1: confirms the e-mail with the one-time token from the link. No auth and no CSRF header
+   * (the token itself is the credential); `already_verified` when the link was used before.
+   */
+  verifyEmail(token: string): Promise<VerifyEmailResponse> {
+    const body: VerifyEmailRequest = { token };
+    return this.request({
+      method: 'POST',
+      path: API_ROUTES.verifyEmail,
+      body,
+      schema: VerifyEmailResponseSchema,
+    });
+  }
+
+  /**
+   * M4.1: sends a new verification link (older links stop working). 204, also when the account is
+   * already verified (then no mail); `429 rate_limited {retryAfterS}` while cooling down.
+   */
+  async resendVerification(accessToken: string): Promise<void> {
+    await this.request<undefined>({
+      method: 'POST',
+      path: API_ROUTES.resendVerification,
+      accessToken,
+    });
   }
 
   meta(): Promise<MetaResponse> {

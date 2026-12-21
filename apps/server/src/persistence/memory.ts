@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   AccountRecord,
   AccountRepository,
+  EmailVerificationRepository,
   SessionRecord,
   SessionRepository,
 } from '../auth/types';
@@ -20,6 +21,11 @@ export interface MemoryRepositoryOptions {
 export interface MemoryAccountRepository extends AccountRepository {
   /** Test helper: sets `bannedUntil` of an existing account. */
   setBannedUntil(id: string, bannedUntil: Date | null): void;
+  /**
+   * M4.1: sets `emailVerifiedAt` of an existing account (test helper, and what the memory
+   * verification repository calls when a token is consumed).
+   */
+  setEmailVerifiedAt(id: string, verifiedAt: Date | null): void;
 }
 
 export function createMemoryAccountRepository(
@@ -47,6 +53,7 @@ export function createMemoryAccountRepository(
         passwordHash: input.passwordHash,
         bannedUntil: null,
         createdAt: new Date(now()),
+        emailVerifiedAt: null,
       };
       byId.set(record.id, record);
       byEmail.set(key, record.id);
@@ -56,6 +63,11 @@ export function createMemoryAccountRepository(
       const record = byId.get(id);
       if (!record) throw new Error(`unknown account ${id}`);
       byId.set(id, { ...record, bannedUntil });
+    },
+    setEmailVerifiedAt(id, emailVerifiedAt) {
+      const record = byId.get(id);
+      if (!record) throw new Error(`unknown account ${id}`);
+      byId.set(id, { ...record, emailVerifiedAt });
     },
   };
 }
@@ -219,6 +231,91 @@ export function createMemoryCharacterRepository(
     },
     lastSeenAt(characterId) {
       return byId.get(characterId)?.lastSeenAt ?? null;
+    },
+  };
+}
+
+/** One stored verification token (test helper view). */
+export interface MemoryVerificationTokenRow {
+  readonly tokenHash: string;
+  readonly accountId: string;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+  readonly usedAt: Date | null;
+}
+
+export interface MemoryEmailVerificationRepository extends EmailVerificationRepository {
+  /** Test helper: every stored row (used ones included). */
+  all(): MemoryVerificationTokenRow[];
+}
+
+/**
+ * In-memory EmailVerificationRepository (M4.1) with the Drizzle semantics. `consume` confirms the
+ * account through `accounts.setEmailVerifiedAt` (only when still unverified). Every method works
+ * synchronously before resolving, which makes it as atomic as the transactions of the Drizzle
+ * version (two parallel consumes of one token: exactly one `ok`).
+ */
+export function createMemoryEmailVerificationRepository(
+  accounts: MemoryAccountRepository,
+  options: MemoryRepositoryOptions = {},
+): MemoryEmailVerificationRepository {
+  const clock = options.now ?? Date.now;
+  const rows = new Map<string, MemoryVerificationTokenRow>();
+
+  const deleteWhere = (predicate: (row: MemoryVerificationTokenRow) => boolean) => {
+    for (const [hash, row] of rows) if (predicate(row)) rows.delete(hash);
+  };
+
+  return {
+    issue(input, now) {
+      deleteWhere(
+        (row) =>
+          row.accountId === input.accountId &&
+          (row.usedAt === null || row.expiresAt.getTime() <= now.getTime()),
+      );
+      if (rows.has(input.tokenHash)) {
+        return Promise.reject(new Error('duplicate verification token hash'));
+      }
+      rows.set(input.tokenHash, {
+        tokenHash: input.tokenHash,
+        accountId: input.accountId,
+        createdAt: new Date(clock()),
+        expiresAt: input.expiresAt,
+        usedAt: null,
+      });
+      return Promise.resolve();
+    },
+    async consume(tokenHash, now) {
+      const row = rows.get(tokenHash);
+      if (!row) return { ok: false, reason: 'not_found' } as const;
+      if (row.usedAt !== null)
+        return { ok: false, reason: 'used', accountId: row.accountId } as const;
+      if (row.expiresAt.getTime() <= now.getTime()) {
+        return { ok: false, reason: 'expired', accountId: row.accountId } as const;
+      }
+      rows.set(tokenHash, { ...row, usedAt: now });
+      // Synchronous like the rest of this block (findById of the memory repo resolves a stored value).
+      const accountRecord = await accounts.findById(row.accountId);
+      if (accountRecord && accountRecord.emailVerifiedAt === null) {
+        accounts.setEmailVerifiedAt(row.accountId, now);
+      }
+      deleteWhere((other) => other.accountId === row.accountId && other.usedAt === null);
+      return { ok: true, accountId: row.accountId } as const;
+    },
+    hasActiveToken(accountId, now) {
+      for (const row of rows.values()) {
+        if (
+          row.accountId === accountId &&
+          row.usedAt === null &&
+          row.expiresAt.getTime() > now.getTime()
+        ) {
+          return Promise.resolve(true);
+        }
+      }
+      return Promise.resolve(false);
+    },
+    all() {
+      return [...rows.values()];
     },
   };
 }

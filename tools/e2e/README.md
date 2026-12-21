@@ -2,8 +2,9 @@
 
 Skript projde scénáře milníků M1 ([docs/milestones/M1.md](../../docs/milestones/M1.md) §10.3),
 M2 ([docs/milestones/M2.md](../../docs/milestones/M2.md) §8.3), M3
-([docs/milestones/M3.md](../../docs/milestones/M3.md) §8) a M4
-([docs/milestones/M4.md](../../docs/milestones/M4.md) §9) stejnou cestou jako prohlížeč: HTTP API pod `/api` a Colyseus pod `/ws` přes nginx
+([docs/milestones/M3.md](../../docs/milestones/M3.md) §8), M4
+([docs/milestones/M4.md](../../docs/milestones/M4.md) §9) a M4.1
+([docs/milestones/M4.1.md](../../docs/milestones/M4.1.md) §10.2) stejnou cestou jako prohlížeč: HTTP API pod `/api` a Colyseus pod `/ws` přes nginx
 v kontejneru `client` (nebo přes Vite proxy v `pnpm dev`). Používá Node `fetch`
 a `@colyseus/sdk`, cookies řeší ručně. Na první chybě skončí s popisem kroku a nenulovým kódem.
 
@@ -17,8 +18,9 @@ pnpm e2e                         # scénář m1, výchozí adresa http://127.0.0
 pnpm e2e -- m2                   # pohyb, AOI a uložení pozice
 pnpm e2e -- m3                   # moby, boj, smrt a oživení (asi 3–4 minuty)
 pnpm e2e -- m4                   # zkušenosti, level-up a jejich uložení (nejvýš 3 minuty)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # m1 až m4 proti pnpm dev (Vite proxy)
-pnpm e2e -- all                  # entrypoint + m1 až m4 (jen compose stack)
+pnpm e2e -- verify               # ověření e-mailu přes vývojový mail sink (M4.1)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + m1 až m4 proti pnpm dev (Vite proxy)
+pnpm e2e -- all                  # entrypoint + verify + m1 až m4 (jen compose stack)
 ```
 
 Návratové kódy: `0` vše prošlo, `1` selhala kontrola (zpráva říká který krok a co přišlo),
@@ -28,17 +30,39 @@ Návratové kódy: `0` vše prošlo, `1` selhala kontrola (zpráva říká kter�
 
 Volitelně `cp tools/e2e/.env.example tools/e2e/.env`. Proměnné nastavené v shellu mají přednost.
 
-| Proměnná               | Výchozí hodnota                    | Význam                                             |
-| ---------------------- | ---------------------------------- | -------------------------------------------------- |
-| `RONNAGE_E2E_BASE_URL` | `http://127.0.0.1:8080`            | veřejný vstup (přepíše ho `--base-url`)            |
-| `RONNAGE_E2E_PASSWORD` | testovací hodnota z `.env.example` | heslo všech testovacích účtů (nikdy se nevypisuje) |
+| Proměnná                    | Výchozí hodnota                    | Význam                                                  |
+| --------------------------- | ---------------------------------- | ------------------------------------------------------- |
+| `RONNAGE_E2E_BASE_URL`      | `http://127.0.0.1:8080`            | veřejný vstup (přepíše ho `--base-url`)                 |
+| `RONNAGE_E2E_PASSWORD`      | testovací hodnota z `.env.example` | heslo všech testovacích účtů (nikdy se nevypisuje)      |
+| `RONNAGE_E2E_MAIL_SINK_URL` | `http://127.0.0.1:8025`            | HTTP adresa vývojového mail sinku s ověřovacími e-maily |
+
+## Ověření e-mailu (M4.1)
+
+Server od M4.1 pouští k postavám a do zóny jen účty s potvrzeným e-mailem (ADR 0011). Testovací
+účty skript potvrzuje stejně jako hráč: odkaz si přečte z vývojového **mail sinku**
+(`tools/mail-sink`, služba `mailsink` v `docker-compose.override.yml`, kterou spouští i `pnpm dev`)
+a token pošle na `POST /api/auth/verify-email`. Žádná zadní vrátka ani přímý zápis do DB.
+
+- `loginOrRegister` (všechny scénáře) po přihlášení zkontroluje `account.emailVerified`. Když
+  `GET /api/meta` říká `emailVerification.required` a účet potvrzený není, vezme nejnovější
+  e-mail pro adresu ze sinku (chvíli, asi 2 s, počká, protože přihlášení posílá odkaz na pozadí).
+  Když žádný nepřišel, požádá o nový (`POST /api/auth/resend-verification`; při `429` jednou
+  počká `retryAfterS`). Neplatný (nahrazený novějším) nebo prošlý odkaz zkusí jednou znovu
+  s novějším e-mailem. Účty z doby před M4.1 jsou po migraci neověřené a potvrdí se při prvním
+  běhu, další běhy už nic neověřují.
+- Sink drží zprávy jen v paměti. Po jeho restartu skript nový odkaz vyžádá sám (cooldown 60 s
+  může běh jednou zdržet).
+- Bez běžícího sinku (a se zapnutým ověřením) skript skončí s radou `docker compose up -d mailsink`.
+  Proti serveru s `EMAIL_VERIFICATION_REQUIRED=false` sink nepotřebuje (kromě scénáře `verify`).
 
 Testovací účty jsou pevné: `e2e-a@ronnage.test` (postava Jiskřena, Runový mág)
 a `e2e-b@ronnage.test` (postava Kamenoslav, Strážce) pro `m1`, `e2e-c@ronnage.test` (Brouzdal,
 Strážce) a `e2e-d@ronnage.test` (Hlídalka, Runový mág) pro `m2`, `e2e-e@ronnage.test` (Vlkobijec,
 Strážce) pro `m3`. Scénář `m4` si při každém běhu založí nový účet `e2e-m4-<náhodný
 hex>@ronnage.test` se strážcem `Lovec<8 náhodných písmen>`, aby vždy začínal na úrovni 1 s 0 XP
-(spotřebuje jednu registraci z limitu na běh; heslo je stejné `RONNAGE_E2E_PASSWORD`). Oddělené účty zaručí, že chůze v `m2` ani boj a smrt v `m3` nikdy nepohnou
+(spotřebuje jednu registraci z limitu na běh; heslo je stejné `RONNAGE_E2E_PASSWORD`).
+Scénář `verify` si stejně tak založí `e2e-verify-<náhodný hex>@ronnage.test` s postavou
+`Posel<8 náhodných písmen>`. Oddělené účty zaručí, že chůze v `m2` ani boj a smrt v `m3` nikdy nepohnou
 postavami jiných scénářů. Doména `.test` je rezervovaná, žádný
 skutečný e-mail to není. Při prvním běhu se účty i postavy založí, další běhy je jen použijí
 (skript se nejdřív přihlásí, registruje jen při `invalid_credentials`, takže opakované běhy
@@ -48,15 +72,16 @@ vlastní heslo.
 
 ## Scénáře
 
-| Scénář       | Spuštění                 | Co dělá                                                                                                                                                                                                                                                           |
-| ------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `m1`         | `pnpm e2e` (výchozí)     | herní akceptace M1 (níže)                                                                                                                                                                                                                                         |
-| `m2`         | `pnpm e2e -- m2`         | pohyb, AOI a uložení pozice (níže)                                                                                                                                                                                                                                |
-| `m3`         | `pnpm e2e -- m3`         | moby, boj, smrt a oživení (níže)                                                                                                                                                                                                                                  |
-| `m4`         | `pnpm e2e -- m4`         | zkušenosti, úrovně a jejich uložení (níže)                                                                                                                                                                                                                        |
-| `game`       | `pnpm e2e -- game`       | `m1` až `m4` (herní scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                                            |
-| `entrypoint` | `pnpm e2e -- entrypoint` | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413 |
-| `all`        | `pnpm e2e -- all`        | `entrypoint`, `m1`, `m2`, `m3` a `m4`                                                                                                                                                                                                                             |
+| Scénář       | Spuštění                 | Co dělá                                                                                                                                                                                                                                                                                                                 |
+| ------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `m1`         | `pnpm e2e` (výchozí)     | herní akceptace M1 (níže)                                                                                                                                                                                                                                                                                               |
+| `m2`         | `pnpm e2e -- m2`         | pohyb, AOI a uložení pozice (níže)                                                                                                                                                                                                                                                                                      |
+| `m3`         | `pnpm e2e -- m3`         | moby, boj, smrt a oživení (níže)                                                                                                                                                                                                                                                                                        |
+| `m4`         | `pnpm e2e -- m4`         | zkušenosti, úrovně a jejich uložení (níže)                                                                                                                                                                                                                                                                              |
+| `verify`     | `pnpm e2e -- verify`     | ověření e-mailu nového účtu přes mail sink (M4.1, níže)                                                                                                                                                                                                                                                                 |
+| `game`       | `pnpm e2e -- game`       | `verify` a `m1` až `m4` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                                                                                             |
+| `entrypoint` | `pnpm e2e -- entrypoint` | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` vrací SPA (`index.html`, `no-cache`) |
+| `all`        | `pnpm e2e -- all`        | `entrypoint`, `verify`, `m1`, `m2`, `m3` a `m4`                                                                                                                                                                                                                                                                         |
 
 `entrypoint` dává smysl jen proti compose stacku (port 8080). Pod Vite dev serverem assety,
 CSP ani `/ws/api/` neplatí.
@@ -150,6 +175,33 @@ Nový strážce F (čerstvý účet, viz Nastavení) loví vlky na louce. Celý 
    postavu podle ADR 0009 §10 nechal ve světě a uložil později), poslední `progress`. Odchod
    (mrtvou postavu nejdřív oživí, postih XP je 0), `GET /api/characters` vrací dosaženou úroveň, nový vstup pošle stejný `progress` (úroveň,
    XP, `xpToNext`, SP) a `stats` i `PlayerState.level` mají stejnou úroveň. Nikdo nedostal `error`.
+
+## Co se kontroluje (scénář verify)
+
+Čerstvý účet `e2e-verify-…` (viz Nastavení), server se zapnutým ověřením a běžící mail sink.
+
+1. `GET /api/meta` má `emailVerification.required: true` (jinak skončí s radou), registrace → 201
+   s `emailVerified: false`.
+2. Přihlášení → 200 s `emailVerified: false`, `GET /api/auth/me` taky `false`.
+3. `GET` i `POST /api/characters` → 403 `email_not_verified`.
+4. Join do zóny s tokenem a náhodným `characterId` → odmítnutí kódem 4007.
+5. Hned `POST /api/auth/resend-verification` → 429 `rate_limited` s kladným `retryAfterS`
+   (registrační e-mail se do limitu počítá).
+6. V sinku je do 10 s právě jeden e-mail pro adresu: `multipart/alternative`, předmět podle
+   `email.verify.subject` z `content/i18n/cs.yaml`, textová i HTML část obsahují stejný odkaz
+   `<PUBLIC_BASE_URL>/verify-email#token=<43 znaků>` s originem veřejného vstupu (token jen ve
+   fragmentu, žádná query), HTML má odkaz jako tlačítko (`href`) i jako viditelnou adresu
+   a deklaruje `color-scheme`.
+7. `POST /api/auth/verify-email {token: "x"}` → 400 `verification_token_invalid`,
+   `GET /api/auth/verify-email` → 404 (ověření GETem neexistuje; token se do URL nedává, skončil
+   by v access logu).
+8. `POST /api/auth/verify-email` se skutečným tokenem → 200 `verified`, podruhé `already_verified`.
+9. `me` → `emailVerified: true`, `resend-verification` → 204 a do 2 s žádný další e-mail.
+10. Založení postavy, vstup do zóny (`welcome` se zónou postavy, `self`) a odchod.
+
+Krok 5 počítá s výchozím `EMAIL_RESEND_COOLDOWN_S` (60 s), kroky 1–5 trvají jednotky sekund.
+Krok 6 vyžaduje, aby `PUBLIC_BASE_URL` serveru odpovídal adrese, proti které E2E běží (dev compose
+`http://127.0.0.1:8080`, `pnpm dev` `http://127.0.0.1:5173`).
 
 ## Poznámky
 

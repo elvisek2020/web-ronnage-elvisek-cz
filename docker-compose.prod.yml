@@ -6,7 +6,12 @@
 # Tip: set COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml in .env and plain
 # `docker compose pull && docker compose up -d` does the same.
 #
-# Required in .env: POSTGRES_PASSWORD and JWT_SECRET (compose refuses to start without them).
+# Required in .env: POSTGRES_PASSWORD, JWT_SECRET and PUBLIC_BASE_URL (compose refuses to start
+# without them), plus the SMTP relay for the verification e-mails (M4.1, ADR 0011): SMTP_HOST,
+# SMTP_FROM and, as the relay needs, SMTP_USER/SMTP_PASSWORD, SMTP_SECURITY, SMTP_PORT. The server
+# itself refuses to start without SMTP_HOST/SMTP_FROM while EMAIL_VERIFICATION_REQUIRED is true.
+# The server reaches the relay through the ronnage_egress network; the host firewall must allow
+# outbound TCP to the SMTP port.
 #
 # The reverse proxy (Nginx Proxy Manager) joins the ronnage_proxy network and points at
 # client:8080 with "Websockets Support" on. Images are private: docker login ghcr.io first.
@@ -23,6 +28,8 @@ services:
       DATABASE_URL: postgres://ronnage:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/ronnage
       # HS256 key of access tokens, min. 32 characters: openssl rand -base64 48
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env (openssl rand -base64 48)}
+      # Origin of the links in the verification e-mails, e.g. https://ronnage.example (no trailing /).
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env (public https origin of the game)}
 
   client:
     build: !reset null

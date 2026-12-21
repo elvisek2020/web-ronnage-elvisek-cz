@@ -256,6 +256,26 @@ describe('ZoneConnection', () => {
     ]);
   });
 
+  it('ends with email_not_verified on 4007 without retrying (M4.1)', async () => {
+    const { connection, statuses, ends, joinOrCreate, refreshCredentials } = setup([
+      codeError(ERROR_CODES.email_not_verified.code),
+      new FakeRoom(),
+    ]);
+    connection.start();
+    await vi.runAllTimersAsync();
+    expect(ERROR_CODES.email_not_verified.code).toBe(4007);
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+    expect(refreshCredentials).not.toHaveBeenCalled();
+    expect(ends).toEqual([
+      { reason: 'email_not_verified', errorKey: ERROR_CODES.email_not_verified.i18nKey },
+    ]);
+    expect(statuses.at(-1)).toEqual({
+      kind: 'disconnected',
+      errorKey: ERROR_CODES.email_not_verified.i18nKey,
+      retryInMs: null,
+    });
+  });
+
   it('stops for good when the server rejects an outdated client', async () => {
     const { connection, statuses, joinOrCreate, ends } = setup([
       codeError(ERROR_CODES.outdated_client.code),

@@ -12,6 +12,7 @@ import {
 import { GAME_MODULES } from '@ronnage/sim';
 import { pino } from 'pino';
 import type { GameServerDeps } from '../src/app';
+import { createEmailVerificationGate } from '../src/auth/email-verification';
 import { createMetrics } from '../src/metrics';
 
 /** Balance used by server tests (M2: `movement` and `aoi` are read by the sim modules). */
@@ -252,6 +253,12 @@ export function testDeps(overrides: Partial<GameServerDeps> = {}): GameServerDep
       create: () => Promise.reject(new Error('not used in room tests')),
       saveState: () => Promise.resolve({ ok: false, reason: 'not_found' }),
     },
+    // Verification off (answers `verified`, never touches the repository); zone-join-email tests
+    // pass their own gate.
+    emailGate: createEmailVerificationGate(
+      { findById: () => Promise.reject(new Error('not used: verification is off')) },
+      false,
+    ),
     reconnectWindowS: 0,
     autosaveIntervalS: 0,
     tickRateHz: 10,

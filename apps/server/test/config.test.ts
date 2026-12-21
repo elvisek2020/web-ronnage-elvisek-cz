@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, DEV_JWT_SECRET, loadConfig } from '../src/config';
+import {
+  ConfigError,
+  DEFAULT_SMTP_PORTS,
+  DEV_JWT_SECRET,
+  DEV_PUBLIC_BASE_URL,
+  loadConfig,
+} from '../src/config';
 
 describe('loadConfig', () => {
   it('applies development defaults to an empty environment', () => {
@@ -39,7 +45,15 @@ describe('loadConfig', () => {
     it('is required in production (empty counts as unset)', () => {
       expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/JWT_SECRET/);
       expect(() => loadConfig({ NODE_ENV: 'production', JWT_SECRET: '' })).toThrow(ConfigError);
-      expect(loadConfig({ NODE_ENV: 'production', JWT_SECRET: secret }).JWT_SECRET).toBe(secret);
+      // M4.1: production with e-mail verification also needs SMTP and the public URL.
+      const mail = {
+        SMTP_HOST: 'smtp.example.test',
+        SMTP_FROM: 'noreply@example.test',
+        PUBLIC_BASE_URL: 'https://ronnage.example.test',
+      };
+      expect(loadConfig({ NODE_ENV: 'production', JWT_SECRET: secret, ...mail }).JWT_SECRET).toBe(
+        secret,
+      );
     });
 
     it('must have at least 32 characters', () => {
@@ -71,6 +85,219 @@ describe('loadConfig', () => {
 
     it.each(['0', '1001', '2.5', 'many'])('rejects %s', (value) => {
       expect(() => loadConfig({ HTTP_RATE_LIMIT_SCALE: value })).toThrow(/HTTP_RATE_LIMIT_SCALE/);
+    });
+  });
+
+  describe('e-mail verification and SMTP (M4.1)', () => {
+    /** Generated for tests only; asserted never to appear in error messages. */
+    const JWT = 'test-only-jwt-secret-0123456789abcdef';
+    const PASSWORD = 'test-only-smtp-password-7c1e';
+    const production = { NODE_ENV: 'production', JWT_SECRET: JWT };
+    const mail = {
+      SMTP_HOST: 'smtp.example.test',
+      SMTP_FROM: 'noreply@example.test',
+      PUBLIC_BASE_URL: 'https://hra.example.test',
+    };
+
+    function configError(env: NodeJS.ProcessEnv): string {
+      try {
+        loadConfig(env);
+      } catch (error) {
+        expect(error).toBeInstanceOf(ConfigError);
+        return (error as Error).message;
+      }
+      throw new Error('expected loadConfig to throw');
+    }
+
+    it('applies development defaults', () => {
+      expect(loadConfig({})).toMatchObject({
+        EMAIL_VERIFICATION_REQUIRED: true,
+        EMAIL_VERIFICATION_TTL_S: 86_400,
+        EMAIL_RESEND_COOLDOWN_S: 60,
+        EMAIL_RESEND_MAX_PER_DAY: 5,
+        PUBLIC_BASE_URL: DEV_PUBLIC_BASE_URL,
+        SMTP_PORT: 587,
+        SMTP_SECURITY: 'starttls',
+        SMTP_FROM_NAME: 'RonnAge',
+        SMTP_VERIFY_CERT: true,
+      });
+      const config = loadConfig({});
+      expect(config.SMTP_HOST).toBeUndefined();
+      expect(config.SMTP_USER).toBeUndefined();
+      expect(config.SMTP_PASSWORD).toBeUndefined();
+      expect(config.SMTP_FROM).toBeUndefined();
+    });
+
+    it('treats empty values (compose `${VAR:-}`) as unset', () => {
+      const config = loadConfig({
+        SMTP_HOST: '',
+        SMTP_PORT: '',
+        SMTP_USER: ' ',
+        SMTP_PASSWORD: '',
+        SMTP_FROM: '',
+        SMTP_FROM_NAME: '',
+        SMTP_SECURITY: '',
+        SMTP_VERIFY_CERT: '',
+        PUBLIC_BASE_URL: '',
+        EMAIL_VERIFICATION_REQUIRED: '',
+      });
+      expect(config).toMatchObject({
+        SMTP_PORT: 587,
+        SMTP_FROM_NAME: 'RonnAge',
+        SMTP_SECURITY: 'starttls',
+        SMTP_VERIFY_CERT: true,
+        PUBLIC_BASE_URL: DEV_PUBLIC_BASE_URL,
+        EMAIL_VERIFICATION_REQUIRED: true,
+      });
+      expect(config.SMTP_HOST).toBeUndefined();
+      expect(config.SMTP_USER).toBeUndefined();
+    });
+
+    it('production with verification starts with SMTP_HOST, SMTP_FROM and PUBLIC_BASE_URL', () => {
+      const config = loadConfig({
+        ...production,
+        ...mail,
+        PUBLIC_BASE_URL: 'https://hra.example.test/',
+      });
+      expect(config).toMatchObject({
+        EMAIL_VERIFICATION_REQUIRED: true,
+        SMTP_HOST: 'smtp.example.test',
+        SMTP_FROM: 'noreply@example.test',
+        PUBLIC_BASE_URL: 'https://hra.example.test',
+      });
+    });
+
+    it('production with verification and no SMTP_HOST fails naming SMTP_HOST', () => {
+      const message = configError({ ...production, ...mail, SMTP_HOST: '' });
+      expect(message).toMatch(/SMTP_HOST is required in production/);
+      expect(message).not.toMatch(/PUBLIC_BASE_URL/);
+    });
+
+    it('production with verification and no PUBLIC_BASE_URL fails naming PUBLIC_BASE_URL', () => {
+      const message = configError({ ...production, ...mail, PUBLIC_BASE_URL: '' });
+      expect(message).toMatch(/PUBLIC_BASE_URL is required in production/);
+      expect(message).not.toMatch(/SMTP_HOST/);
+    });
+
+    it('production with verification lists both missing variables', () => {
+      expect(configError(production)).toMatch(/SMTP_HOST[\s\S]*PUBLIC_BASE_URL/);
+    });
+
+    it.each(['false', 'FALSE', '0', 'no'])(
+      'EMAIL_VERIFICATION_REQUIRED=%s lets production start without SMTP',
+      (value) => {
+        const config = loadConfig({ ...production, EMAIL_VERIFICATION_REQUIRED: value });
+        expect(config.EMAIL_VERIFICATION_REQUIRED).toBe(false);
+        expect(config.SMTP_HOST).toBeUndefined();
+      },
+    );
+
+    it.each(['true', 'True', '1', 'yes', 'YES'])(
+      'EMAIL_VERIFICATION_REQUIRED=%s is on',
+      (value) => {
+        expect(loadConfig({ EMAIL_VERIFICATION_REQUIRED: value }).EMAIL_VERIFICATION_REQUIRED).toBe(
+          true,
+        );
+      },
+    );
+
+    it.each([
+      ['EMAIL_VERIFICATION_REQUIRED', 'maybe'],
+      ['SMTP_VERIFY_CERT', 'sometimes'],
+      ['SMTP_SECURITY', 'ssl'],
+      ['SMTP_SECURITY', 'STARTTLS'],
+      ['SMTP_PORT', 'abc'],
+      ['SMTP_PORT', '70000'],
+      ['SMTP_FROM', 'not-an-address'],
+      ['PUBLIC_BASE_URL', 'ftp://hra.example.test'],
+      ['PUBLIC_BASE_URL', 'not a url'],
+      ['PUBLIC_BASE_URL', 'https://hra.example.test/?x=1'],
+      ['PUBLIC_BASE_URL', 'https://hra.example.test/#top'],
+      ['EMAIL_VERIFICATION_TTL_S', '299'],
+      ['EMAIL_VERIFICATION_TTL_S', '604801'],
+      ['EMAIL_RESEND_COOLDOWN_S', '9'],
+      ['EMAIL_RESEND_MAX_PER_DAY', '0'],
+    ])('rejects %s=%s', (name, value) => {
+      expect(configError({ [name]: value })).toContain(name);
+    });
+
+    it.each([
+      ['starttls', 587],
+      ['tls', 465],
+      ['none', 25],
+    ] as const)('SMTP_SECURITY=%s defaults SMTP_PORT to %i', (security, port) => {
+      expect(DEFAULT_SMTP_PORTS[security]).toBe(port);
+      const config = loadConfig({ SMTP_SECURITY: security });
+      expect(config.SMTP_SECURITY).toBe(security);
+      expect(config.SMTP_PORT).toBe(port);
+    });
+
+    it('an explicit SMTP_PORT wins over the default', () => {
+      expect(loadConfig({ SMTP_SECURITY: 'tls', SMTP_PORT: '2465' }).SMTP_PORT).toBe(2465);
+    });
+
+    it('SMTP_FROM is required when SMTP_HOST is set (also outside production)', () => {
+      expect(configError({ SMTP_HOST: 'mailsink' })).toMatch(
+        /SMTP_FROM is required when SMTP_HOST is set/,
+      );
+      expect(
+        loadConfig({ SMTP_HOST: 'mailsink', SMTP_FROM: 'noreply@ronnage.test' }),
+      ).toMatchObject({ SMTP_HOST: 'mailsink', SMTP_FROM: 'noreply@ronnage.test' });
+    });
+
+    it('SMTP_PASSWORD without SMTP_USER fails', () => {
+      expect(configError({ SMTP_PASSWORD: PASSWORD })).toMatch(
+        /SMTP_PASSWORD is set but SMTP_USER is empty/,
+      );
+      expect(loadConfig({ SMTP_USER: 'relay-user', SMTP_PASSWORD: PASSWORD })).toMatchObject({
+        SMTP_USER: 'relay-user',
+        SMTP_PASSWORD: PASSWORD,
+      });
+    });
+
+    it('accepts SMTP_FROM_NAME and SMTP_VERIFY_CERT=false', () => {
+      expect(loadConfig({ SMTP_FROM_NAME: 'Kronikář', SMTP_VERIFY_CERT: 'false' })).toMatchObject({
+        SMTP_FROM_NAME: 'Kronikář',
+        SMTP_VERIFY_CERT: false,
+      });
+    });
+
+    it('never echoes secret or invalid values in error messages', () => {
+      const shortJwt = 'short-test-jwt';
+      const message = configError({
+        NODE_ENV: 'production',
+        JWT_SECRET: shortJwt,
+        SMTP_PASSWORD: PASSWORD,
+        SMTP_SECURITY: `x-${PASSWORD}`,
+        SMTP_VERIFY_CERT: `y-${PASSWORD}`,
+        SMTP_FROM: `z-${PASSWORD}`,
+        SMTP_PORT: `p-${PASSWORD}`,
+        EMAIL_VERIFICATION_REQUIRED: `q-${PASSWORD}`,
+        PUBLIC_BASE_URL: `r-${PASSWORD}`,
+      });
+      for (const name of [
+        'JWT_SECRET',
+        'SMTP_SECURITY',
+        'SMTP_VERIFY_CERT',
+        'SMTP_FROM',
+        'SMTP_PORT',
+        'EMAIL_VERIFICATION_REQUIRED',
+        'PUBLIC_BASE_URL',
+      ]) {
+        expect(message).toContain(name);
+      }
+      expect(message).not.toContain(PASSWORD);
+      expect(message).not.toContain(shortJwt);
+
+      // Cross-field rules run once every variable parses; they name variables only too.
+      const refined = configError({
+        NODE_ENV: 'production',
+        JWT_SECRET: JWT,
+        SMTP_PASSWORD: PASSWORD,
+      });
+      expect(refined).toMatch(/SMTP_HOST[\s\S]*PUBLIC_BASE_URL[\s\S]*SMTP_PASSWORD/);
+      expect(refined).not.toContain(PASSWORD);
+      expect(refined).not.toContain(JWT);
     });
   });
 });

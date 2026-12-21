@@ -1,5 +1,6 @@
 /** CLI arguments of the bot runner (docs/milestones/M2.md §8.2). Pure; throws LoadtestArgsError. */
 import { parseArgs } from 'node:util';
+import { DEFAULT_MAIL_SINK_URL } from '@ronnage/mail-sink';
 
 export interface LoadtestOptions {
   bots: number;
@@ -23,6 +24,11 @@ export interface LoadtestOptions {
   assertAoi: boolean;
   /** Bots attack the nearest visible mob now and then (M3). */
   attack: boolean;
+  /**
+   * Dev mail sink (M4.1): bots of an unverified account read the verification link there when the
+   * server requires verification (ADR 0011 §9).
+   */
+  mailSinkUrl: string;
   /** Print the summary as JSON instead of text. */
   json: boolean;
   help: boolean;
@@ -36,7 +42,11 @@ export const LOADTEST_DEFAULTS = {
   wanderRadiusM: 60,
   bundle: 'content/dist/content.bundle.json',
   prefix: 'bot',
+  mailSinkUrl: DEFAULT_MAIL_SINK_URL,
 } as const;
+
+/** Env fallback of `--mail-sink-url` (see tools/loadtest/.env.example). */
+export const LOADTEST_MAIL_SINK_URL_ENV = 'RONNAGE_LOADTEST_MAIL_SINK_URL';
 
 export const LOADTEST_LIMITS = {
   maxBots: 999,
@@ -60,9 +70,11 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
   --max-tick-p99-ms <n>   fail when the tick p99 exceeds n ms (needs --metrics-url)
   --assert-aoi            fail unless bots see fewer players than are in the zone (median)
   --attack                bots also attack the nearest visible mob now and then (M3; default off)
+  --mail-sink-url <url>   dev mail sink with the verification e-mails (M4.1; default ${LOADTEST_DEFAULTS.mailSinkUrl})
   --json                  print the summary as JSON
   --help                  show this help
-Env: RONNAGE_LOADTEST_PASSWORD (password of the bot accounts; default in tools/loadtest/.env.example).
+Env: RONNAGE_LOADTEST_PASSWORD (password of the bot accounts; default in tools/loadtest/.env.example),
+     ${LOADTEST_MAIL_SINK_URL_ENV} (default of --mail-sink-url).
 Exit codes: 0 = all bots joined, no errors and the assertions hold, 1 = failure, 2 = bad arguments.`;
 
 export class LoadtestArgsError extends Error {
@@ -98,8 +110,14 @@ function httpUrl(name: string, raw: string): string {
   return raw;
 }
 
-/** Parses CLI arguments (a leading `--` from `pnpm loadtest -- …` is ignored). */
-export function parseLoadtestArgs(argv: readonly string[]): LoadtestOptions {
+/**
+ * Parses CLI arguments (a leading `--` from `pnpm loadtest -- …` is ignored). `env` supplies
+ * fallbacks for options that also have an env variable (`RONNAGE_LOADTEST_MAIL_SINK_URL`).
+ */
+export function parseLoadtestArgs(
+  argv: readonly string[],
+  env: Readonly<Record<string, string | undefined>> = {},
+): LoadtestOptions {
   let values;
   try {
     ({ values } = parseArgs({
@@ -118,6 +136,7 @@ export function parseLoadtestArgs(argv: readonly string[]): LoadtestOptions {
         'max-tick-p99-ms': { type: 'string' },
         'assert-aoi': { type: 'boolean', default: false },
         attack: { type: 'boolean', default: false },
+        'mail-sink-url': { type: 'string' },
         json: { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
       },
@@ -149,6 +168,11 @@ export function parseLoadtestArgs(argv: readonly string[]): LoadtestOptions {
     throw new LoadtestArgsError('--max-tick-p99-ms needs --metrics-url');
   }
   if (values.bundle.trim() === '') throw new LoadtestArgsError('--bundle must not be empty');
+  const envSink = env[LOADTEST_MAIL_SINK_URL_ENV]?.trim();
+  const mailSinkUrl = httpUrl(
+    'mail-sink-url',
+    values['mail-sink-url'] ?? (envSink ? envSink : LOADTEST_DEFAULTS.mailSinkUrl),
+  ).replace(/\/+$/, '');
 
   const options: LoadtestOptions = {
     bots,
@@ -164,6 +188,7 @@ export function parseLoadtestArgs(argv: readonly string[]): LoadtestOptions {
     prefix: values.prefix,
     assertAoi: values['assert-aoi'],
     attack: values.attack,
+    mailSinkUrl,
     json: values.json,
     help: values.help,
   };

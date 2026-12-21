@@ -27,6 +27,7 @@ const META: MetaResponse = {
     nameMaxLength: 16,
     reservedNames: ['admin', 'spravce'],
   },
+  emailVerification: { required: true, resendCooldownS: 60, linkTtlS: 86400 },
 };
 
 const GOOD_PASSWORD = 'dlouhe-heslo-42';

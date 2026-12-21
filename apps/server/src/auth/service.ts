@@ -67,8 +67,9 @@ export interface AuthService {
   logout(refreshToken: string | undefined): Promise<void>;
 }
 
-function accountView(account: AccountRecord): AccountView {
-  return { id: account.id, email: account.email };
+/** Wire view of an account (`emailVerified` = stored truth, also when verification is off). */
+export function accountView(account: AccountRecord): AccountView {
+  return { id: account.id, email: account.email, emailVerified: account.emailVerifiedAt !== null };
 }
 
 function isPlausibleToken(token: string | undefined): token is string {

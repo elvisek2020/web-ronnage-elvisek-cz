@@ -52,7 +52,9 @@ export type ConnectionEndReason =
   /** The same character joined from another tab/device: no auto-rejoin, offer "Vstoupit znovu". */
   | 'kicked_duplicate'
   /** Protocol version mismatch: reload the page. */
-  | 'outdated';
+  | 'outdated'
+  /** M4.1: the account has not confirmed its e-mail (4007): show the "Potvrď e-mail" screen. */
+  | 'email_not_verified';
 
 export interface ConnectionEnd {
   reason: ConnectionEndReason;
@@ -181,6 +183,8 @@ const END_BY_JOIN_CODE = new Map<number, ConnectionEndReason>([
   [ERROR_CODES.character_not_found.code, 'character_not_found'],
   // An automatic rejoin was refused: another tab/device plays the character now.
   [ERROR_CODES.kicked_duplicate_login.code, 'kicked_duplicate'],
+  // M4.1: the account must confirm its e-mail before joining; retrying cannot help.
+  [ERROR_CODES.email_not_verified.code, 'email_not_verified'],
 ]);
 
 /**

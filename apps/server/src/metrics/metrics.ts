@@ -27,14 +27,20 @@ export interface ServerMetrics {
    * rate_limited | error. A banned or deleted account counts as `expired`.
    */
   readonly authRefreshes: Counter<'result'>;
-  /** HTTP requests rejected by a rate limit; route: register | login | refresh | characters */
+  /**
+   * HTTP requests rejected by a rate limit; route: register | login | refresh | characters |
+   * verify_email | resend_verification (M4.1)
+   */
   readonly httpRateLimited: Counter<'route'>;
   /**
    * result: ok | invalid_request | class_unknown | invalid | reserved | taken | limit |
-   * rate_limited | error (only authenticated requests are counted)
+   * rate_limited | email_not_verified (M4.1) | error (only authenticated requests are counted)
    */
   readonly charactersCreated: Counter<'result'>;
-  /** result: ok | outdated | invalid | unauthorized | character_not_found | error */
+  /**
+   * result: ok | outdated | invalid | unauthorized | email_not_verified (M4.1) |
+   * character_not_found | duplicate | error
+   */
   readonly zoneJoins: Counter<'result'>;
   /** Older connections kicked because the same character joined again. */
   readonly duplicateKicks: Counter;
@@ -78,6 +84,21 @@ export interface ServerMetrics {
   readonly xpAwarded: Counter;
   /** Level-up events (`progression.leveled_up`; one per grant, also for several levels). */
   readonly levelUps: Counter;
+
+  // --- M4.1: e-mail verification ---
+  /**
+   * POST /api/auth/verify-email; result: verified | already_verified | invalid | expired |
+   * invalid_request | rate_limited | error
+   */
+  readonly emailVerifications: Counter<'result'>;
+  /**
+   * Verification e-mail requests (resend endpoint, registration, login/refresh auto-send); trigger:
+   * register | login | refresh | resend, result: sent | already_verified | not_required | cooldown |
+   * daily_limit | error. Login and refresh only count when they try to send.
+   */
+  readonly verificationSends: Counter<'trigger' | 'result'>;
+  /** Outgoing e-mails by kind (`verify_email`) and result: ok | logged | skipped | error */
+  readonly mailsSent: Counter<'kind' | 'result'>;
 }
 
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
@@ -255,6 +276,24 @@ export function createMetrics(): ServerMetrics {
     levelUps: new Counter({
       name: 'ronnage_level_ups_total',
       help: 'Level-up events of players (one per grant)',
+      registers,
+    }),
+    emailVerifications: new Counter({
+      name: 'ronnage_auth_email_verifications_total',
+      help: 'E-mail verification attempts (POST /api/auth/verify-email) by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    verificationSends: new Counter({
+      name: 'ronnage_auth_verification_sends_total',
+      help: 'Verification e-mail requests by trigger and result',
+      labelNames: ['trigger', 'result'],
+      registers,
+    }),
+    mailsSent: new Counter({
+      name: 'ronnage_mails_sent_total',
+      help: 'Outgoing e-mails by kind and result',
+      labelNames: ['kind', 'result'],
       registers,
     }),
   };
