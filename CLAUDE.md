@@ -93,7 +93,8 @@ points}` nebo `move_rejected {seq, reason, i18nKey}` (`invalid`, `out_of_bounds`
   `max_search_nodes` 160 000) = `move_rejected detour` (`error.move_detour`). Boj a AI plánují bez
   `allowPartial`, jejich dlouhé cesty jsou `detour`. Klient po kliknutí jen ukáže značku a postavou
   hýbe až po serverové `path` (žádná předpověď po přímce), u částečné cesty ukáže
-  `ui.world.partial_path`. Kamera se otáčí dokola (360°, yaw bez omezení).
+  `ui.world.partial_path`. Kamera se otáčí dokola (360°, yaw bez omezení)
+  a naklání v rozmezí 20–89° (`↑`/`↓` nebo tažení pravým nahoru a dolů, `CameraRig.tilt`).
 - Boj (M3, ADR 0009, `docs/milestones/M3.md`): C→S `target {entityId | null}` (10/s),
   `attack {entityId, seq?}` (5/s, `seq` ze stejného čítače jako `move_to`), `respawn {}` (1/s).
   S→C (jen vlastník, není-li uvedeno jinak): `combat_events {tick, events: {src, dst, dmg, crit,

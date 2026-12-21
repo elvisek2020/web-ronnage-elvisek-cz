@@ -51,6 +51,7 @@ export class WorldView {
   private readonly classColors = new Map<string, string>();
   private selfId: number | null = null;
   private yawInput: YawInput = () => 0;
+  private pitchInput: YawInput = () => 0;
 
   /** Throws when WebGL is unavailable. `quality` (M4.4) is the initial graphics profile. */
   constructor(
@@ -86,6 +87,11 @@ export class WorldView {
   /** Class tints from `GET /api/meta` (set before figures appear). */
   setClassColors(classes: ReadonlyArray<{ id: string; color: string }>): void {
     for (const { id, color } of classes) this.classColors.set(id, safeColor(color));
+  }
+
+  /** ↑/↓ tilt direction each frame (-1, +1 or 0), same shape as the yaw input. */
+  setPitchInput(input: YawInput): void {
+    this.pitchInput = input;
   }
 
   setYawInput(input: YawInput): void {
@@ -277,6 +283,7 @@ export class WorldView {
 
   private frame(dtS: number): void {
     this.rig.rotateByKeys(this.yawInput(), dtS);
+    this.rig.tiltByKeys(this.pitchInput(), dtS);
     const selfPose = this.self.known ? this.self.update(dtS) : null;
     const now = performance.now();
     const heightAt = (x: number, z: number) => this.world.heightAt(x, z);

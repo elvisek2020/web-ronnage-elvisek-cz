@@ -11,4 +11,4 @@ export {
   type StorageFailureKind,
 } from './settings-store';
 export { QUALITY_PROFILES, needsReload, nextQualityPreset, qualityProfile } from './quality';
-export { scaleDragPixels, scaleYawDirection } from './camera-input';
+export { scaleDragPixels, scaleTiltPixels, scaleYawDirection } from './camera-input';

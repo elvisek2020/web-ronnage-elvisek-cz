@@ -60,7 +60,7 @@ ui:
     rejoin: Vstoupit znovu
     back_to_characters: Zpět na výběr postavy
     players_nearby: '{count, plural, =0 {V okolí nikdo není} one {V okolí je # hráč} few {V okolí jsou # hráči} other {V okolí je # hráčů}}'
-    controls_hint: 'Levé tlačítko: chůze a výběr cíle · pravé tlačítko nebo F: útok · Tab: další cíl · Esc: zrušit cíl nebo herní nabídka · kolečko: přiblížení · Q/E nebo tažení pravým: otáčení kamery dokola · S: zastavit'
+    controls_hint: 'Levé tlačítko: chůze a výběr cíle · pravé tlačítko nebo F: útok · Tab: další cíl · Esc: zrušit cíl nebo herní nabídka · kolečko: přiblížení · Q/E nebo tažení pravým: otáčení kamery dokola · ↑/↓ nebo tažení pravým nahoru a dolů: náklon pohledu · S: zastavit'
     # M4.2: shown when the server cut a long detour (`path.partial`).
     partial_path: Cesta k cíli vede oklikou, postava ujde kus cesty. Pak klikni znovu.
   combat:
@@ -293,6 +293,8 @@ ui.controls:
   zoom_keys: Kolečko myši
   rotate: Otočení kamery dokola (360°)
   rotate_keys: Q / E, tažení pravým tlačítkem
+  tilt: Náklon pohledu (rozhlédnutí po krajině až pohled shora)
+  tilt_keys: ↑ / ↓, tažení pravým tlačítkem nahoru a dolů
   character: Panel postavy
   character_keys: C
   menu: Herní nabídka (bez vybraného cíle)

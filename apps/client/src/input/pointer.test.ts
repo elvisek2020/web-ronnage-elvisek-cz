@@ -4,6 +4,7 @@ import {
   Throttle,
   groundPointFromRay,
   isTypingTarget,
+  pitchDirection,
   pointerNdc,
   yawDirection,
 } from './pointer';
@@ -77,6 +78,13 @@ describe('keys', () => {
     expect(yawDirection(new Set(['KeyE']))).toBe(-1);
     expect(yawDirection(new Set(['KeyQ', 'KeyE']))).toBe(0);
     expect(yawDirection(new Set())).toBe(0);
+  });
+
+  it('maps held ↑/↓ to a tilt direction (↑ towards the horizon)', () => {
+    expect(pitchDirection(new Set(['ArrowUp']))).toBe(-1);
+    expect(pitchDirection(new Set(['ArrowDown']))).toBe(1);
+    expect(pitchDirection(new Set(['ArrowUp', 'ArrowDown']))).toBe(0);
+    expect(pitchDirection(new Set(['KeyQ']))).toBe(0);
   });
 
   it('treats non-elements as no typing target', () => {

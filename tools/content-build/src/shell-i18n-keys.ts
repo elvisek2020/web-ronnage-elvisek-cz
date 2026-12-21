@@ -98,6 +98,8 @@ export const SHELL_I18N_KEYS = [
   'ui.controls.zoom_keys',
   'ui.controls.rotate',
   'ui.controls.rotate_keys',
+  'ui.controls.tilt',
+  'ui.controls.tilt_keys',
   'ui.controls.character',
   'ui.controls.character_keys',
   'ui.controls.menu',

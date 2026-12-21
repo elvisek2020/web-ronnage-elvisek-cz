@@ -166,3 +166,55 @@ describe('CameraRig', () => {
     expect(hit!.z - 140).toBeCloseTo(-dx * Math.sin(yaw) + dz * Math.cos(yaw), 5);
   });
 });
+
+describe('CameraRig tilt (20°–89°)', () => {
+  it('starts at the default 45° and clamps tilt to the limits', () => {
+    const rig = new CameraRig();
+    expect(rig.currentPitch).toBeCloseTo(deg(45));
+    rig.tilt(deg(-100));
+    expect(rig.currentPitch).toBeCloseTo(deg(20));
+    rig.tilt(deg(200));
+    expect(rig.currentPitch).toBeCloseTo(deg(89));
+    rig.tilt(Number.NaN);
+    expect(rig.currentPitch).toBeCloseTo(deg(89));
+    rig.resetPitch();
+    expect(rig.currentPitch).toBeCloseTo(deg(45));
+  });
+
+  it('drag up (negative dy) lowers the view, ↓ held makes it steeper over time', () => {
+    const rig = new CameraRig();
+    rig.tiltByPixels(-40);
+    expect(rig.currentPitch).toBeCloseTo(deg(45) - 40 * DEFAULT_CAMERA_RIG.pitchPerPixel);
+    rig.resetPitch();
+    rig.tiltByKeys(1, 0.5);
+    expect(rig.currentPitch).toBeCloseTo(deg(45) + 0.5 * DEFAULT_CAMERA_RIG.pitchPerSecond);
+    rig.tiltByKeys(0, 1);
+    rig.tiltByKeys(-1, 0);
+    expect(rig.currentPitch).toBeCloseTo(deg(45) + 0.5 * DEFAULT_CAMERA_RIG.pitchPerSecond);
+  });
+
+  it('keeps the distance and puts the camera higher when the view is steeper', () => {
+    const rig = new CameraRig();
+    rig.target.set(60, 0, 140);
+    rig.tilt(deg(-100));
+    const low = rig.position();
+    rig.tilt(deg(200));
+    const high = rig.position();
+    expect(low.distanceTo(rig.target)).toBeCloseTo(rig.currentDistance);
+    expect(high.distanceTo(rig.target)).toBeCloseTo(rig.currentDistance);
+    expect(high.y).toBeGreaterThan(low.y);
+    expect(low.y).toBeCloseTo(Math.sin(deg(20)) * rig.currentDistance);
+  });
+
+  it('click-to-move still hits the ground under the screen centre at both limits', () => {
+    const rig = new CameraRig();
+    rig.target.set(60, 0, 140);
+    for (const pitch of [-100, 200]) {
+      rig.tilt(deg(pitch));
+      const hit = groundUnder(rig, 0, 0);
+      expect(hit).not.toBeNull();
+      expect(hit!.x).toBeCloseTo(60, 3);
+      expect(hit!.z).toBeCloseTo(140, 3);
+    }
+  });
+});

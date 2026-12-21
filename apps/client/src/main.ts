@@ -20,6 +20,7 @@ import {
   createSettingsStore,
   qualityProfile,
   scaleDragPixels,
+  scaleTiltPixels,
   scaleYawDirection,
   type SettingsStorage,
 } from './settings';
@@ -97,6 +98,7 @@ if (world) {
     moveTo: (x, z) => app.moveTo(x, z),
     stop: () => app.stopMoving(),
     rotateByPixels: (dx) => view.rig.rotateByPixels(scaleDragPixels(dx, settings.get().camera)),
+    tiltByPixels: (dy) => view.rig.tiltByPixels(scaleTiltPixels(dy, settings.get().camera)),
     pick: (x, y) => view.pick(x, y),
     select: (id) => app.selectTarget(id),
     attack: (id) => app.attack(id),
@@ -105,6 +107,7 @@ if (world) {
     toggleStats: () => app.toggleStats(),
   });
   view.setYawInput(() => scaleYawDirection(input.yawDirection(), settings.get().camera));
+  view.setPitchInput(() => input.pitchDirection());
 }
 // M4.4: the one Esc handler (capture phase, before the world input): overlays, game menu, panels.
 bindEscapeKey((context) => app.escape(context));

@@ -45,18 +45,19 @@ Specifikace v [docs/milestones/M4.4.md](docs/milestones/M4.4.md), rozhodnutí v
 
 ### Ovládání
 
-| Vstup                         | Akce                                                            |
-| ----------------------------- | --------------------------------------------------------------- |
-| levé tlačítko na zem          | chůze na místo (zruší auto-útok)                                |
-| levé tlačítko na moba/hráče   | výběr cíle (kroužek pod cílem, rámeček cíle s úrovní a životy)  |
-| `Tab`                         | další nejbližší viditelný živý mob                              |
-| pravé tlačítko na moba, `F`   | auto-útok na cíl (postava dojde na dosah), také tlačítko „Útok“ |
-| `Esc`                         | zavře otevřený panel, pak zruší výběr cíle, jinak herní nabídka |
-| tlačítko „Vrátit se do města“ | po smrti návrat na spawn ve městečku s plnými životy            |
-| `C`                           | panel postavy: úroveň, SP, atributy a bojové vlastnosti         |
-| `S`                           | zastavení                                                       |
-| `Q`/`E`, tažení pravým        | otáčení kamery dokola (360°)                                    |
-| kolečko myši                  | přiblížení a oddálení kamery                                    |
+| Vstup                              | Akce                                                            |
+| ---------------------------------- | --------------------------------------------------------------- |
+| levé tlačítko na zem               | chůze na místo (zruší auto-útok)                                |
+| levé tlačítko na moba/hráče        | výběr cíle (kroužek pod cílem, rámeček cíle s úrovní a životy)  |
+| `Tab`                              | další nejbližší viditelný živý mob                              |
+| pravé tlačítko na moba, `F`        | auto-útok na cíl (postava dojde na dosah), také tlačítko „Útok“ |
+| `Esc`                              | zavře otevřený panel, pak zruší výběr cíle, jinak herní nabídka |
+| tlačítko „Vrátit se do města“      | po smrti návrat na spawn ve městečku s plnými životy            |
+| `C`                                | panel postavy: úroveň, SP, atributy a bojové vlastnosti         |
+| `S`                                | zastavení                                                       |
+| `Q`/`E`, tažení pravým             | otáčení kamery dokola (360°)                                    |
+| `↑`/`↓`, tažení pravým nahoru/dolů | náklon pohledu 20–89° (rozhlédnutí po krajině až pohled shora)  |
+| kolečko myši                       | přiblížení a oddálení kamery                                    |
 
 **Kde začít (M4.2):** z tržiště vyjdi východní branou. Hned za ní stojí ukazatel: na sever vede
 cesta k **Medové louce** (asi 20 s chůze), kde se pasou pasivní moby úrovně 1. Sami nikoho

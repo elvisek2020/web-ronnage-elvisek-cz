@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { scaleDragPixels, scaleYawDirection } from './camera-input';
+import { scaleDragPixels, scaleTiltPixels, scaleYawDirection } from './camera-input';
 
 describe('scaleDragPixels', () => {
   it('multiplies by the sensitivity', () => {
@@ -25,5 +25,13 @@ describe('scaleYawDirection', () => {
     expect(scaleYawDirection(1, { sensitivity: 3, invert: true })).toBe(-1);
     expect(scaleYawDirection(-1, { sensitivity: 1, invert: true })).toBe(1);
     expect(Object.is(scaleYawDirection(0, { sensitivity: 1, invert: true }), 0)).toBe(true);
+  });
+});
+
+describe('scaleTiltPixels', () => {
+  it('applies the sensitivity but not the turn inversion', () => {
+    expect(scaleTiltPixels(10, { sensitivity: 1, invert: false })).toBe(10);
+    expect(scaleTiltPixels(10, { sensitivity: 0.5, invert: true })).toBe(5);
+    expect(Object.is(scaleTiltPixels(0, { sensitivity: 2, invert: true }), 0)).toBe(true);
   });
 });

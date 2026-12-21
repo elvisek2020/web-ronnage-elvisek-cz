@@ -6,7 +6,7 @@
 export const CONTROL_SECTIONS = [
   { id: 'movement', actions: ['move', 'stop'] },
   { id: 'combat', actions: ['select', 'tab_target', 'attack', 'clear_target'] },
-  { id: 'camera', actions: ['zoom', 'rotate'] },
+  { id: 'camera', actions: ['zoom', 'rotate', 'tilt'] },
   { id: 'interface', actions: ['character', 'menu'] },
 ] as const;
 

@@ -261,6 +261,8 @@ ui.controls.zoom: x
 ui.controls.zoom_keys: x
 ui.controls.rotate: x
 ui.controls.rotate_keys: x
+ui.controls.tilt: x
+ui.controls.tilt_keys: x
 ui.controls.character: x
 ui.controls.character_keys: x
 ui.controls.menu: x

@@ -90,6 +90,11 @@ export class Throttle<T> {
   }
 }
 
+/** Camera tilt direction from held keys: -1 for ↑ (towards the horizon), +1 for ↓ (steeper), 0 for both or none. */
+export function pitchDirection(held: ReadonlySet<string>): number {
+  return (held.has('ArrowDown') ? 1 : 0) - (held.has('ArrowUp') ? 1 : 0);
+}
+
 /** Camera rotation direction from held keys: +1 for Q, -1 for E, 0 for both or none. */
 export function yawDirection(held: ReadonlySet<string>): number {
   return (held.has('KeyQ') ? 1 : 0) - (held.has('KeyE') ? 1 : 0);
@@ -116,6 +121,8 @@ export interface WorldInputTarget {
   stop(): void;
   /** Turns the camera (radians are computed by the rig). */
   rotateByPixels(dx: number): void;
+  /** Tilts the camera by vertical right-drag pixels (radians are computed by the rig). */
+  tiltByPixels(dy: number): void;
   /** Entity under a point in normalised device coordinates, or null (M3). */
   pick(ndcX: number, ndcY: number): number | null;
   /** Select an entity as the target (left click on it). */
@@ -153,6 +160,8 @@ export function keyAction(code: string): KeyAction | null {
 export interface WorldInput {
   /** Q/E rotation direction of the keys held now (+1, -1 or 0). */
   yawDirection(): number;
+  /** ↑/↓ tilt direction of the keys held now (-1, +1 or 0). */
+  pitchDirection(): number;
   dispose(): void;
 }
 
@@ -216,10 +225,13 @@ export function bindWorldInput(viewport: HTMLElement, target: WorldInputTarget):
   const onPointerMove = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const dx = event.clientX - drag.lastX;
-    drag.travel += Math.abs(dx) + Math.abs(event.clientY - drag.lastY);
+    const dy = event.clientY - drag.lastY;
+    drag.travel += Math.abs(dx) + Math.abs(dy);
     drag.lastX = event.clientX;
     drag.lastY = event.clientY;
-    if (target.enabled()) target.rotateByPixels(dx);
+    if (!target.enabled()) return;
+    if (dx !== 0) target.rotateByPixels(dx);
+    if (dy !== 0) target.tiltByPixels(dy);
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
@@ -241,6 +253,11 @@ export function bindWorldInput(viewport: HTMLElement, target: WorldInputTarget):
     if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return;
     if (!target.enabled()) return;
     if (event.code === 'KeyQ' || event.code === 'KeyE') {
+      held.add(event.code);
+      return;
+    }
+    if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
+      event.preventDefault(); // no page scroll
       held.add(event.code);
       return;
     }
@@ -282,6 +299,7 @@ export function bindWorldInput(viewport: HTMLElement, target: WorldInputTarget):
 
   return {
     yawDirection: () => (target.enabled() ? yawDirection(held) : 0),
+    pitchDirection: () => (target.enabled() ? pitchDirection(held) : 0),
     dispose() {
       if (timer) clearTimeout(timer);
       viewport.removeEventListener('pointerdown', onPointerDown);

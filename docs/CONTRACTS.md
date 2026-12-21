@@ -825,7 +825,8 @@ the server `path` (`SelfMotion.intend(seq)`, `PENDING_TIMEOUT_S` 2 s); a partial
 marker at the clicked point and shows `ui.world.partial_path`. A `move_rejected` only clears the
 pending intent: the drawn figure keeps what it was doing (a running path is followed to its end, a
 standing figure stays put). Camera yaw is unclamped and wrapped
-into `(-π, π]` (360° orbit with right-drag / `Q`/`E`). Ground `ford` and `signpost` props are
+into `(-π, π]` (360° orbit with right-drag / `Q`/`E`); the pitch tilts within 20°–89°
+(vertical right-drag / `↑`/`↓`, `CameraRig.tilt`, default 45°). Ground `ford` and `signpost` props are
 rendered from the bundle (boards with `t(label_key)`), mob model `critter`.
 
 ### Tools (M4.2)

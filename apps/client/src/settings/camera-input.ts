@@ -19,3 +19,9 @@ export function scaleYawDirection(direction: number, camera: CameraSettings): nu
   const scaled = direction * sign(camera);
   return scaled === 0 ? 0 : scaled;
 }
+
+/** Vertical right-drag pixels → pixels for `rig.tiltByPixels` (sensitivity only; invert is for turning). */
+export function scaleTiltPixels(dy: number, camera: CameraSettings): number {
+  const scaled = dy * camera.sensitivity;
+  return scaled === 0 ? 0 : scaled;
+}

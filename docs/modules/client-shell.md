@@ -100,7 +100,7 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
   výchozí). `set()` validuje Zodem, uloží a oznámí odběratelům, `reset()` vrátí výchozí,
   `loaded` je stav při načtení stránky (podle něj se hlásí „projeví se po obnovení stránky“).
 - `main.ts` odebírá změny: hlasitosti → `audio.setVolumes`, kvalita → `world.applyQuality`,
-  FPS → `fps-meter` (vpravo dole nad verzí), kamera → `scaleDragPixels`/`scaleYawDirection`
+  FPS → `fps-meter` (vpravo dole nad verzí), kamera → `scaleDragPixels`/`scaleYawDirection`/`scaleTiltPixels` (náklon jen citlivost, bez obrácení)
   před rigem kamery.
 - Kvalita `low|medium|high` (`settings/quality.ts`) mapuje na `RenderQuality` (strop pixel
   ratio, stíny, velikost stínové mapy, mlha, dohled; tabulka v M4.4.md §4.3). Vše se mění za

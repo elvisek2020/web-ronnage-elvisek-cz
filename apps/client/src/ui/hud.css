@@ -200,11 +200,25 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* Primary action on its own full-width row, the two secondary ones as equal halves below
+   (three buttons do not fit one row of the narrow panel, and "Poslat znovu" becomes the longer
+   countdown "Znovu za 59 sekund"). */
 .verify__actions {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  /* The resend column is wider: it also shows the countdown ("Znovu za 59 sekund"). */
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 16px;
+}
+
+.verify__actions .button {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.verify__actions .button--primary {
+  grid-column: 1 / -1;
+  padding-block: 10px;
 }
 
 .panel__note {
