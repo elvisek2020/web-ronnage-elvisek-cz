@@ -54,7 +54,7 @@ export interface SmtpOptions {
   readonly from: string;
   /** Sender display name (SMTP_FROM_NAME). */
   readonly fromName: string;
-  /** SMTP_VERIFY_CERT. */
+  /** SMTP_VALIDATE_CERTS. */
   readonly verifyCert: boolean;
 }
 

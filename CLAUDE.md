@@ -196,7 +196,8 @@ délku a růst), level_diff_xp, death_xp_penalty_pct}`, `balance.stats` (faktory
   (nenásobí je `HTTP_RATE_LIMIT_SCALE`). `GET /api/meta` má `emailVerification {required,
 resendCooldownS, linkTtlS}`.
 - Pošta: nodemailer, SMTP jen z env (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`,
-  `SMTP_FROM`, `SMTP_FROM_NAME`, `SMTP_SECURITY` starttls|tls|none, `SMTP_VERIFY_CERT`) +
+  `SMTP_FROM`, `SMTP_FROM_NAME`, `SMTP_USE_TLS` (výchozí true: STARTTLS, port 465 implicitní TLS),
+  `SMTP_VALIDATE_CERTS` (výchozí true); staré `SMTP_SECURITY`/`SMTP_VERIFY_CERT` = chyba při startu) +
   `PUBLIC_BASE_URL`, `EMAIL_VERIFICATION_REQUIRED`, `EMAIL_VERIFICATION_TTL_S`. Produkce se
   zapnutým ověřením bez `SMTP_HOST`/`SMTP_FROM`/`PUBLIC_BASE_URL` nenastartuje. Token, odkaz ani
   `SMTP_PASSWORD` se nelogují (odkaz jen v log režimu mimo produkci). Server jde ven jen sítí

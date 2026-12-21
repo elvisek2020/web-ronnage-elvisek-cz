@@ -187,12 +187,12 @@ Nové v M4.1 (ověření e-mailu, [ADR 0011](docs/adr/0011-email-verification.md
 | ----------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
 | `PUBLIC_BASE_URL`             | `http://127.0.0.1:8080` | veřejná adresa hry pro odkazy v e-mailech (https, bez `/` na konci); **v produkci povinná**         |
 | `SMTP_HOST`                   | –                       | SMTP relay; prázdný = žádný e-mail (mimo produkci se odkaz jen zaloguje); **v produkci povinný**    |
-| `SMTP_PORT`                   | podle zabezpečení       | prázdný = `starttls` 587, `tls` 465, `none` 25                                                      |
-| `SMTP_SECURITY`               | `starttls`              | `starttls` \| `tls` \| `none`, jiná hodnota = chyba při startu                                      |
+| `SMTP_PORT`                   | 587 / 25                | prázdný = 587 se `SMTP_USE_TLS=true`, 25 s `false`; port 465 = implicitní TLS                       |
+| `SMTP_USE_TLS`                | `true`                  | TLS k relayi (STARTTLS, na portu 465 implicitní TLS); `false` jen pro vývojový mail sink            |
 | `SMTP_USER` / `SMTP_PASSWORD` | –                       | přihlášení k relay; prázdný uživatel = bez AUTH; heslo se nikdy neloguje                            |
 | `SMTP_FROM`                   | –                       | adresa odesílatele; povinná se `SMTP_HOST`                                                          |
 | `SMTP_FROM_NAME`              | `RonnAge`               | jméno odesílatele                                                                                   |
-| `SMTP_VERIFY_CERT`            | `true`                  | `false` jen pro relay se self-signed certifikátem                                                   |
+| `SMTP_VALIDATE_CERTS`         | `true`                  | `false` vypne ověření certifikátu (relay zadaný IP adresou, self-signed certifikát)                 |
 | `EMAIL_VERIFICATION_REQUIRED` | `true`                  | `false` = chování před M4.1 (bez e-mailů a bez omezení), nedoporučeno                               |
 | `EMAIL_VERIFICATION_TTL_S`    | `86400`                 | platnost odkazu (300–604800 s)                                                                      |
 | `EMAIL_RESEND_COOLDOWN_S`     | `60`                    | nejkratší rozestup e-mailů jednomu účtu (registrace se počítá); nenásobí ho `HTTP_RATE_LIMIT_SCALE` |
@@ -334,10 +334,12 @@ Aktualizace: `docker compose pull && docker compose up -d`. Konkrétní verzi p�
 
 - `PUBLIC_BASE_URL=https://<veřejná adresa hry>` (bez `/` na konci; z ní jsou odkazy v e-mailech),
 - `SMTP_HOST` a `SMTP_FROM` (adresa odesílatele), případně `SMTP_FROM_NAME` (výchozí `RonnAge`),
-- `SMTP_SECURITY` (`starttls` výchozí / `tls` / `none`) a `SMTP_PORT`, když relay nepoužívá
-  výchozí port pro dané zabezpečení (587 / 465 / 25),
+- `SMTP_USE_TLS` (výchozí `true` = STARTTLS, na portu 465 implicitní TLS) a `SMTP_PORT`, když
+  relay nepoužívá 587,
 - `SMTP_USER` a `SMTP_PASSWORD`, když relay vyžaduje přihlášení,
-- `SMTP_VERIFY_CERT=false` jen pro relay se self-signed certifikátem,
+- `SMTP_VALIDATE_CERTS=false`, když relay nemá certifikát platný pro `SMTP_HOST` (třeba interní
+  relay zadaný IP adresou nebo self-signed certifikát); spojení je pak šifrované, ale neověřené,
+- staré názvy `SMTP_SECURITY` a `SMTP_VERIFY_CERT` server odmítne s chybou, která řekne nový název,
 - volitelně `EMAIL_VERIFICATION_TTL_S`, `EMAIL_RESEND_COOLDOWN_S`, `EMAIL_RESEND_MAX_PER_DAY`;
   `EMAIL_VERIFICATION_REQUIRED=false` celé ověření vypne (nedoporučeno).
 

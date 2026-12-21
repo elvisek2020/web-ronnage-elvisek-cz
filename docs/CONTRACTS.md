@@ -674,8 +674,8 @@ and deletes the other unused tokens in one transaction; a used token answers `al
 | `SMTP_USER` / `SMTP_PASSWORD` | empty user = no AUTH; password without user = startup error; never logged                         |
 | `SMTP_FROM`                   | required when `SMTP_HOST` is set                                                                  |
 | `SMTP_FROM_NAME`              | `RonnAge`                                                                                         |
-| `SMTP_SECURITY`               | `starttls` \| `tls` \| `none` (other = startup error)                                             |
-| `SMTP_VERIFY_CERT`            | `true`                                                                                            |
+| `SMTP_USE_TLS`                | `true` (STARTTLS; implicit TLS on port 465); `false` = plain SMTP (dev sinks only)                |
+| `SMTP_VALIDATE_CERTS`         | `true`; `false` skips the certificate check (relay by IP, self-signed)                            |
 
 Compose passes all of them through interpolation (`docker-compose.yml`); `docker-compose.prod.yml`
 requires `PUBLIC_BASE_URL` (`:?`); the dev override pins `SMTP_HOST=mailsink`, port 2525, security

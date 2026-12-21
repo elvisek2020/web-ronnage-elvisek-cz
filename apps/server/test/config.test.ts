@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   ConfigError,
-  DEFAULT_SMTP_PORTS,
+  DEFAULT_SMTP_PORT_PLAIN,
+  DEFAULT_SMTP_PORT_TLS,
+  smtpSecurityOf,
   DEV_JWT_SECRET,
   DEV_PUBLIC_BASE_URL,
   loadConfig,
@@ -117,9 +119,9 @@ describe('loadConfig', () => {
         EMAIL_RESEND_MAX_PER_DAY: 5,
         PUBLIC_BASE_URL: DEV_PUBLIC_BASE_URL,
         SMTP_PORT: 587,
-        SMTP_SECURITY: 'starttls',
+        SMTP_USE_TLS: true,
         SMTP_FROM_NAME: 'RonnAge',
-        SMTP_VERIFY_CERT: true,
+        SMTP_VALIDATE_CERTS: true,
       });
       const config = loadConfig({});
       expect(config.SMTP_HOST).toBeUndefined();
@@ -136,6 +138,8 @@ describe('loadConfig', () => {
         SMTP_PASSWORD: '',
         SMTP_FROM: '',
         SMTP_FROM_NAME: '',
+        SMTP_USE_TLS: '',
+        SMTP_VALIDATE_CERTS: '',
         SMTP_SECURITY: '',
         SMTP_VERIFY_CERT: '',
         PUBLIC_BASE_URL: '',
@@ -144,8 +148,8 @@ describe('loadConfig', () => {
       expect(config).toMatchObject({
         SMTP_PORT: 587,
         SMTP_FROM_NAME: 'RonnAge',
-        SMTP_SECURITY: 'starttls',
-        SMTP_VERIFY_CERT: true,
+        SMTP_USE_TLS: true,
+        SMTP_VALIDATE_CERTS: true,
         PUBLIC_BASE_URL: DEV_PUBLIC_BASE_URL,
         EMAIL_VERIFICATION_REQUIRED: true,
       });
@@ -203,9 +207,10 @@ describe('loadConfig', () => {
 
     it.each([
       ['EMAIL_VERIFICATION_REQUIRED', 'maybe'],
-      ['SMTP_VERIFY_CERT', 'sometimes'],
-      ['SMTP_SECURITY', 'ssl'],
-      ['SMTP_SECURITY', 'STARTTLS'],
+      ['SMTP_VALIDATE_CERTS', 'sometimes'],
+      ['SMTP_USE_TLS', 'starttls'],
+      ['SMTP_SECURITY', 'starttls'],
+      ['SMTP_VERIFY_CERT', 'false'],
       ['SMTP_PORT', 'abc'],
       ['SMTP_PORT', '70000'],
       ['SMTP_FROM', 'not-an-address'],
@@ -221,19 +226,35 @@ describe('loadConfig', () => {
       expect(configError({ [name]: value })).toContain(name);
     });
 
-    it.each([
-      ['starttls', 587],
-      ['tls', 465],
-      ['none', 25],
-    ] as const)('SMTP_SECURITY=%s defaults SMTP_PORT to %i', (security, port) => {
-      expect(DEFAULT_SMTP_PORTS[security]).toBe(port);
-      const config = loadConfig({ SMTP_SECURITY: security });
-      expect(config.SMTP_SECURITY).toBe(security);
-      expect(config.SMTP_PORT).toBe(port);
+    it('SMTP_USE_TLS defaults SMTP_PORT to 587 (true) or 25 (false)', () => {
+      expect(loadConfig({}).SMTP_PORT).toBe(DEFAULT_SMTP_PORT_TLS);
+      expect(loadConfig({ SMTP_USE_TLS: 'false' })).toMatchObject({
+        SMTP_USE_TLS: false,
+        SMTP_PORT: DEFAULT_SMTP_PORT_PLAIN,
+      });
     });
 
     it('an explicit SMTP_PORT wins over the default', () => {
-      expect(loadConfig({ SMTP_SECURITY: 'tls', SMTP_PORT: '2465' }).SMTP_PORT).toBe(2465);
+      expect(loadConfig({ SMTP_USE_TLS: 'true', SMTP_PORT: '2465' }).SMTP_PORT).toBe(2465);
+    });
+
+    it.each([
+      [true, 587, 'starttls'],
+      [true, 2525, 'starttls'],
+      [true, 465, 'tls'],
+      [false, 25, 'none'],
+      [false, 465, 'none'],
+    ] as const)('smtpSecurityOf(useTls=%s, port=%i) = %s', (useTls, port, security) => {
+      expect(smtpSecurityOf(useTls, port)).toBe(security);
+    });
+
+    it.each([
+      ['SMTP_SECURITY', 'starttls', 'SMTP_USE_TLS'],
+      ['SMTP_VERIFY_CERT', 'true', 'SMTP_VALIDATE_CERTS'],
+    ])('a stale %s=%s fails with a pointer to %s', (name, value, replacement) => {
+      const message = configError({ [name]: value });
+      expect(message).toContain(name);
+      expect(message).toContain(replacement);
     });
 
     it('SMTP_FROM is required when SMTP_HOST is set (also outside production)', () => {
@@ -255,10 +276,12 @@ describe('loadConfig', () => {
       });
     });
 
-    it('accepts SMTP_FROM_NAME and SMTP_VERIFY_CERT=false', () => {
-      expect(loadConfig({ SMTP_FROM_NAME: 'Kronikář', SMTP_VERIFY_CERT: 'false' })).toMatchObject({
+    it('accepts SMTP_FROM_NAME and SMTP_VALIDATE_CERTS=false', () => {
+      expect(
+        loadConfig({ SMTP_FROM_NAME: 'Kronikář', SMTP_VALIDATE_CERTS: 'false' }),
+      ).toMatchObject({
         SMTP_FROM_NAME: 'Kronikář',
-        SMTP_VERIFY_CERT: false,
+        SMTP_VALIDATE_CERTS: false,
       });
     });
 
@@ -268,8 +291,8 @@ describe('loadConfig', () => {
         NODE_ENV: 'production',
         JWT_SECRET: shortJwt,
         SMTP_PASSWORD: PASSWORD,
-        SMTP_SECURITY: `x-${PASSWORD}`,
-        SMTP_VERIFY_CERT: `y-${PASSWORD}`,
+        SMTP_USE_TLS: `x-${PASSWORD}`,
+        SMTP_VALIDATE_CERTS: `y-${PASSWORD}`,
         SMTP_FROM: `z-${PASSWORD}`,
         SMTP_PORT: `p-${PASSWORD}`,
         EMAIL_VERIFICATION_REQUIRED: `q-${PASSWORD}`,
@@ -277,8 +300,8 @@ describe('loadConfig', () => {
       });
       for (const name of [
         'JWT_SECRET',
-        'SMTP_SECURITY',
-        'SMTP_VERIFY_CERT',
+        'SMTP_USE_TLS',
+        'SMTP_VALIDATE_CERTS',
         'SMTP_FROM',
         'SMTP_PORT',
         'EMAIL_VERIFICATION_REQUIRED',

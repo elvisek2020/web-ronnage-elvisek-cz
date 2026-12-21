@@ -57,8 +57,10 @@ zůstanou zelené E2E testy a boti, kteří zakládají desítky účtů.
    build skriptů, typy přibalené) a `intl-messageformat` na serveru pro české texty e-mailu
    z `content/i18n/cs.yaml` (klíče `email.verify.*`). Konfigurace jen z prostředí: `SMTP_HOST`,
    `SMTP_PORT` (výchozí podle zabezpečení 587/465/25), `SMTP_USER`, `SMTP_PASSWORD` (prázdné =
-   bez AUTH), `SMTP_FROM`, `SMTP_FROM_NAME` (výchozí `RonnAge`), `SMTP_SECURITY`
-   `starttls|tls|none` (jiná hodnota = chyba při startu), `SMTP_VERIFY_CERT` (výchozí true).
+   bez AUTH), `SMTP_FROM`, `SMTP_FROM_NAME` (výchozí `RonnAge`), `SMTP_USE_TLS` (výchozí true:
+   STARTTLS, na portu 465 implicitní TLS; false jen pro vývojový mail sink) a `SMTP_VALIDATE_CERTS`
+   (výchozí true). Původní `SMTP_SECURITY` a `SMTP_VERIFY_CERT` nahradily tyto názvy 21. 12. 2026
+   po prvním nasazení (sjednocení s konvencí provozovatele); staré názvy server při startu odmítne.
    Odkaz staví z `PUBLIC_BASE_URL`. Pravidla startu:
    - `NODE_ENV=production` + `EMAIL_VERIFICATION_REQUIRED=true` bez `SMTP_HOST` nebo bez
      `PUBLIC_BASE_URL` → server odmítne start s jasnou chybou konfigurace.
@@ -99,7 +101,7 @@ zůstanou zelené E2E testy a boti, kteří zakládají desítky účtů.
 ## Důsledky
 
 - Před nasazením musí produkční `.env` obsahovat `PUBLIC_BASE_URL` a SMTP údaje (`SMTP_HOST`,
-  `SMTP_FROM`, případně `SMTP_USER`/`SMTP_PASSWORD`, `SMTP_SECURITY`, `SMTP_PORT`), jinak server
+  `SMTP_FROM`, případně `SMTP_USER`/`SMTP_PASSWORD`, `SMTP_USE_TLS`, `SMTP_PORT`, `SMTP_VALIDATE_CERTS`), jinak server
   nenastartuje. Stávající hráči se po nasazení musí potvrdit (odkaz jim přijde při přihlášení
   nebo při obnovení relace z cookie).
 - Registrace dál prozrazuje obsazený e-mail (`email_taken`, ADR 0005 §7). Skrýt to by šlo až

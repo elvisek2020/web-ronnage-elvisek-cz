@@ -284,10 +284,10 @@ describe('mailerOptionsFromConfig', () => {
     const config = loadConfig({
       SMTP_HOST: 'smtp.example.test',
       SMTP_FROM: 'noreply@example.test',
-      SMTP_SECURITY: 'tls',
+      SMTP_PORT: '465',
       SMTP_USER: 'relay-user',
       SMTP_PASSWORD: SMTP_TEST_PASSWORD,
-      SMTP_VERIFY_CERT: 'false',
+      SMTP_VALIDATE_CERTS: 'false',
     });
     expect(mailerOptionsFromConfig(config)).toEqual({
       kind: 'smtp',

@@ -8,7 +8,7 @@
  */
 import { isIP } from 'node:net';
 import { createTransport } from 'nodemailer';
-import type { Config } from '../config';
+import { smtpSecurityOf, type Config } from '../config';
 import type { Logger } from '../logger';
 import type { MailDelivery, Mailer, MailerOptions, MailMessage, SmtpOptions } from './types';
 
@@ -82,12 +82,12 @@ export function mailerOptionsFromConfig(
     | 'NODE_ENV'
     | 'SMTP_HOST'
     | 'SMTP_PORT'
-    | 'SMTP_SECURITY'
+    | 'SMTP_USE_TLS'
     | 'SMTP_USER'
     | 'SMTP_PASSWORD'
     | 'SMTP_FROM'
     | 'SMTP_FROM_NAME'
-    | 'SMTP_VERIFY_CERT'
+    | 'SMTP_VALIDATE_CERTS'
   >,
 ): MailerOptions {
   if (config.SMTP_HOST !== undefined) {
@@ -99,11 +99,11 @@ export function mailerOptionsFromConfig(
     const smtp: SmtpOptions = {
       host: config.SMTP_HOST,
       port: config.SMTP_PORT,
-      security: config.SMTP_SECURITY,
+      security: smtpSecurityOf(config.SMTP_USE_TLS, config.SMTP_PORT),
       ...(user !== undefined ? { user, password: config.SMTP_PASSWORD ?? '' } : {}),
       from: config.SMTP_FROM,
       fromName: config.SMTP_FROM_NAME,
-      verifyCert: config.SMTP_VERIFY_CERT,
+      verifyCert: config.SMTP_VALIDATE_CERTS,
     };
     return { kind: 'smtp', smtp };
   }

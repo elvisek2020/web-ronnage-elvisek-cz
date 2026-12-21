@@ -31,16 +31,29 @@ const BooleanFlag = (fallback: boolean) =>
       return z.NEVER;
     });
 
-/** Transport security of the SMTP connection (M4.1, ADR 0011 §6). */
-export const SMTP_SECURITY_MODES = ['starttls', 'tls', 'none'] as const;
-export type SmtpSecurity = (typeof SMTP_SECURITY_MODES)[number];
+/** Transport security of the SMTP connection (M4.1, ADR 0011 §6), derived from SMTP_USE_TLS. */
+export type SmtpSecurity = 'starttls' | 'tls' | 'none';
 
-/** SMTP_PORT when unset: submission with STARTTLS, implicit TLS, plain SMTP. */
-export const DEFAULT_SMTP_PORTS: Readonly<Record<SmtpSecurity, number>> = Object.freeze({
-  starttls: 587,
-  tls: 465,
-  none: 25,
-});
+/** Port of implicit TLS (SMTPS); with SMTP_USE_TLS=true every other port uses STARTTLS. */
+export const SMTP_IMPLICIT_TLS_PORT = 465;
+/** SMTP_PORT when unset: submission with STARTTLS (SMTP_USE_TLS=true) or plain SMTP (false). */
+export const DEFAULT_SMTP_PORT_TLS = 587;
+export const DEFAULT_SMTP_PORT_PLAIN = 25;
+
+/**
+ * SMTP_USE_TLS=true: implicit TLS on port 465, STARTTLS (required) on any other port;
+ * SMTP_USE_TLS=false: plain SMTP without TLS (dev mail sinks only).
+ */
+export function smtpSecurityOf(useTls: boolean, port: number): SmtpSecurity {
+  if (!useTls) return 'none';
+  return port === SMTP_IMPLICIT_TLS_PORT ? 'tls' : 'starttls';
+}
+
+/** Variables replaced by SMTP_USE_TLS / SMTP_VALIDATE_CERTS (startup error if still set). */
+export const REPLACED_SMTP_VARIABLES = {
+  SMTP_SECURITY: 'SMTP_USE_TLS (true = STARTTLS, or implicit TLS on port 465; false = no TLS)',
+  SMTP_VERIFY_CERT: 'SMTP_VALIDATE_CERTS (true/false)',
+} as const;
 
 /** PUBLIC_BASE_URL when unset outside production (the dev compose entrypoint). */
 export const DEV_PUBLIC_BASE_URL = 'http://127.0.0.1:8080';
@@ -143,7 +156,7 @@ const BaseConfigSchema = z.object({
    * (info) instead, in production with EMAIL_VERIFICATION_REQUIRED=true the server refuses to start.
    */
   SMTP_HOST: OptionalString,
-  /** Default by SMTP_SECURITY: starttls 587, tls 465, none 25. */
+  /** Default by SMTP_USE_TLS: true 587 (STARTTLS), false 25. Port 465 means implicit TLS. */
   SMTP_PORT: OptionalString.pipe(z.optional(z.coerce.number<string>().int().min(1).max(65535))),
   /** Empty user = no SMTP AUTH. */
   SMTP_USER: OptionalString,
@@ -153,12 +166,19 @@ const BaseConfigSchema = z.object({
   SMTP_FROM: OptionalString.pipe(z.email({ error: 'must be an e-mail address' }).optional()),
   /** Display name of the sender. */
   SMTP_FROM_NAME: OptionalString.transform((value) => value ?? 'RonnAge'),
-  /** starttls (default, port 587) | tls (implicit TLS, port 465) | none (plain, dev sinks only). */
-  SMTP_SECURITY: OptionalString.pipe(z.enum(SMTP_SECURITY_MODES).optional()).transform(
-    (value): SmtpSecurity => value ?? 'starttls',
-  ),
-  /** Verify the SMTP server certificate (default true; false only for self-signed internal relays). */
-  SMTP_VERIFY_CERT: BooleanFlag(true),
+  /**
+   * TLS to the relay (default true): STARTTLS (required) on 587 or any port other than 465,
+   * implicit TLS on 465. false = plain SMTP, only for dev mail sinks.
+   */
+  SMTP_USE_TLS: BooleanFlag(true),
+  /**
+   * Validate the relay certificate (default true). false skips the check, e.g. for an internal
+   * relay addressed by IP whose certificate names only its host name, or a self-signed one.
+   */
+  SMTP_VALIDATE_CERTS: BooleanFlag(true),
+  /** Replaced variables: read only to refuse a stale .env with a clear message (see superRefine). */
+  SMTP_SECURITY: OptionalString,
+  SMTP_VERIFY_CERT: OptionalString,
 });
 
 export const ConfigSchema = BaseConfigSchema.superRefine((config, ctx) => {
@@ -196,6 +216,15 @@ export const ConfigSchema = BaseConfigSchema.superRefine((config, ctx) => {
       message: 'SMTP_FROM is required when SMTP_HOST is set',
     });
   }
+  for (const [name, replacement] of Object.entries(REPLACED_SMTP_VARIABLES)) {
+    if (config[name as keyof typeof REPLACED_SMTP_VARIABLES] !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [name],
+        message: `${name} was replaced by ${replacement}; rename it in .env`,
+      });
+    }
+  }
   if (config.SMTP_PASSWORD !== undefined && config.SMTP_USER === undefined) {
     ctx.addIssue({
       code: 'custom',
@@ -203,12 +232,15 @@ export const ConfigSchema = BaseConfigSchema.superRefine((config, ctx) => {
       message: 'SMTP_PASSWORD is set but SMTP_USER is empty',
     });
   }
-}).transform((config) => ({
-  ...config,
-  JWT_SECRET: config.JWT_SECRET ?? DEV_JWT_SECRET,
-  PUBLIC_BASE_URL: config.PUBLIC_BASE_URL ?? DEV_PUBLIC_BASE_URL,
-  SMTP_PORT: config.SMTP_PORT ?? DEFAULT_SMTP_PORTS[config.SMTP_SECURITY],
-}));
+}).transform(
+  ({ SMTP_SECURITY: _replacedSecurity, SMTP_VERIFY_CERT: _replacedVerify, ...config }) => ({
+    ...config,
+    JWT_SECRET: config.JWT_SECRET ?? DEV_JWT_SECRET,
+    PUBLIC_BASE_URL: config.PUBLIC_BASE_URL ?? DEV_PUBLIC_BASE_URL,
+    SMTP_PORT:
+      config.SMTP_PORT ?? (config.SMTP_USE_TLS ? DEFAULT_SMTP_PORT_TLS : DEFAULT_SMTP_PORT_PLAIN),
+  }),
+);
 
 export type Config = z.output<typeof ConfigSchema>;
 

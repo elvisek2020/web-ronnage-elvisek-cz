@@ -31,7 +31,7 @@ services:
       PUBLIC_BASE_URL: http://127.0.0.1:${CLIENT_DEV_PORT:-8080}
       SMTP_HOST: mailsink
       SMTP_PORT: '2525'
-      SMTP_SECURITY: none
+      SMTP_USE_TLS: 'false'
       SMTP_USER: ''
       SMTP_PASSWORD: ''
       SMTP_FROM: noreply@ronnage.test

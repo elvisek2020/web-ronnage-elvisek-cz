@@ -121,8 +121,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-RonnAge}
-      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
-      SMTP_VERIFY_CERT: ${SMTP_VERIFY_CERT:-true}
+      SMTP_USE_TLS: ${SMTP_USE_TLS:-true}
+      SMTP_VALIDATE_CERTS: ${SMTP_VALIDATE_CERTS:-true}
       # CONTENT_BUNDLE: default is baked into the image (see apps/server/Dockerfile).
     tmpfs:
       - /tmp:size=64m,mode=1777

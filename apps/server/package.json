@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "HOST=127.0.0.1 CONTENT_BUNDLE=${CONTENT_BUNDLE:-../../content/dist/content.bundle.json} PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://127.0.0.1:5173} SMTP_HOST=${SMTP_HOST-127.0.0.1} SMTP_PORT=${SMTP_PORT:-2525} SMTP_SECURITY=${SMTP_SECURITY:-none} SMTP_FROM=${SMTP_FROM:-noreply@ronnage.test} tsx watch --clear-screen=false --env-file-if-exists=../../.env src/index.ts",
+    "dev": "HOST=127.0.0.1 CONTENT_BUNDLE=${CONTENT_BUNDLE:-../../content/dist/content.bundle.json} PUBLIC_BASE_URL=${PUBLIC_BASE_URL:-http://127.0.0.1:5173} SMTP_HOST=${SMTP_HOST-127.0.0.1} SMTP_PORT=${SMTP_PORT:-2525} SMTP_USE_TLS=${SMTP_USE_TLS:-false} SMTP_FROM=${SMTP_FROM:-noreply@ronnage.test} tsx watch --clear-screen=false --env-file-if-exists=../../.env src/index.ts",
     "build": "tsup",
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json",
