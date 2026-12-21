@@ -91,6 +91,8 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
         player_speed_mps: 5,
         max_target_distance_m: 80,
         max_path_length_m: 160,
+        // M4.2: equal to max_path_length_m, so fixtures never produce partial paths unless a test raises it.
+        max_detour_path_length_m: 160,
         snap_radius_m: 2,
         max_search_nodes: 100000,
         search_credit_per_s: 25000,

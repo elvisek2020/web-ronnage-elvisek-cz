@@ -13,6 +13,7 @@ import { GAME_MODULES } from '@ronnage/sim';
 import { pino } from 'pino';
 import type { GameServerDeps } from '../src/app';
 import { createEmailVerificationGate } from '../src/auth/email-verification';
+import { CharacterSaveBarrier } from '../src/characters/save-barrier';
 import { createMetrics } from '../src/metrics';
 
 /** Balance used by server tests (M2: `movement` and `aoi` are read by the sim modules). */
@@ -25,6 +26,8 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     player_speed_mps: 5,
     max_target_distance_m: 80,
     max_path_length_m: 160,
+    // M4.2: equal to max_path_length_m, so fixtures never produce partial paths unless a test raises it.
+    max_detour_path_length_m: 160,
     snap_radius_m: 2,
     max_search_nodes: 100000,
     search_credit_per_s: 25000,
@@ -261,6 +264,7 @@ export function testDeps(overrides: Partial<GameServerDeps> = {}): GameServerDep
     ),
     reconnectWindowS: 0,
     autosaveIntervalS: 0,
+    saveBarrier: new CharacterSaveBarrier(),
     tickRateHz: 10,
     serverVersion: '20260101.0000',
     logger: pino({ level: 'silent' }),

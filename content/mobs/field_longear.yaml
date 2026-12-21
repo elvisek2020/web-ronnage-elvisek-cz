@@ -1,0 +1,24 @@
+id: mob.field_longear
+name_key: mob.field_longear.name
+level: 1
+appearance: { model: critter, color: '#b39a72', scale: 1 }
+# M4.2 beginner mob (honey_meadow north of the town): passive, weak, quick to kill. A level-1
+# warden or rune mage beats it with most of its HP left (tools/sim-runner beginner test,
+# docs/milestones/M4.2.md §4.2). 16 XP: 7 kills from level 1 to 2 (xp_to_next[0] = 100).
+stats:
+  {
+    hp: 40,
+    mp: 0,
+    patk: 5,
+    pdef: 4,
+    matk: 0,
+    mdef: 3,
+    atk_speed: 1.0,
+    move_speed: 4.5,
+    attack_range: 1.2,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 16 }
+xp: 16
+sp: 1
+drop_table: drop.field_longear
+respawn_s: 10

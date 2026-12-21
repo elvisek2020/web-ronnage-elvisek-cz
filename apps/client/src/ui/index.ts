@@ -1,4 +1,4 @@
-export { createHud, type Hud } from './hud';
+export { createHud, type Hud, type HudOptions, type HudUiSound } from './hud';
 export { type Screen } from './dom';
 export {
   errorOf,
@@ -10,6 +10,7 @@ export {
 export { createAuthScreen, type AuthScreenOptions } from './screens/auth-screen';
 export { createCharactersScreen, type CharactersScreenOptions } from './screens/characters-screen';
 export { createMessageScreen, type MessageScreenOptions } from './screens/message-screen';
+export { createTitleScreen, type TitleScreenOptions } from './screens/title-screen';
 export { createVerifyScreen, type VerifyScreenOptions } from './screens/verify-screen';
 export {
   createWorldHud,
@@ -17,3 +18,18 @@ export {
   type EndedActions,
   type WorldHud,
 } from './screens/world-hud';
+export { escapeAction, type EscapeAction, type EscapeState } from './escape';
+export {
+  openGameMenu,
+  openShellPanel,
+  type GameMenu,
+  type ShellPanel,
+  type ShellPanelContext,
+} from './game-menu';
+export type { OverlayHost } from './overlay';
+export {
+  screenPresentation,
+  type BackdropSlot,
+  type ScreenPresentation,
+  type ShellScreen,
+} from './screen-presentation';

@@ -20,6 +20,7 @@ export {
   pathCostBound,
   smoothPath,
   STEP_COST,
+  truncatePath,
   type PathSearchFailure,
   type PathSearchLimits,
   type PathSearchResult,

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { tinyScene } from './scene-fixture';
+import { crossingScene, tinyScene } from './scene-fixture';
 import {
+  FORD_BED_Y,
+  FORD_SURFACE_Y,
   GROUND_COLORS,
   WATER_BED_Y,
   WATER_SURFACE_Y,
   buildTerrain,
   decodeGround,
+  fordStones,
+  fordSurfaceGeometry,
+  groundMask,
   groundTypeAt,
   hash01,
   maskRuns,
@@ -18,7 +23,7 @@ import {
   waterGeometry,
   waterSurfaceMask,
 } from './terrain';
-import { Color } from 'three';
+import { Color, InstancedMesh } from 'three';
 
 const field = decodeGround(tinyScene());
 
@@ -158,5 +163,86 @@ describe('terrain geometry', () => {
     expect(terrain.group.children).toHaveLength(2);
     expect(terrain.heightAt(2.5, 1.5)).toBe(WATER_SURFACE_Y);
     terrain.dispose();
+  });
+});
+
+describe('ford (M4.2)', () => {
+  const crossing = decodeGround(crossingScene());
+
+  it('has a shallow bed, far above the deep stream bed', () => {
+    expect(vertexHeight(['ford'], 3, 3)).toBe(FORD_BED_Y);
+    expect(vertexHeight(['ford', 'dirt'], 3, 3)).toBe(FORD_BED_Y);
+    expect(vertexHeight(['ford', 'water'], 3, 3)).toBe(WATER_BED_Y);
+    expect(FORD_BED_Y).toBeGreaterThan(WATER_SURFACE_Y);
+    expect(FORD_SURFACE_Y).toBeGreaterThan(FORD_BED_Y);
+    expect(FORD_SURFACE_Y).toBeLessThan(0);
+    const heights = terrainHeights(crossing);
+    // Vertex (2, 2) touches only ford cells.
+    expect(heights[2 * 6 + 2]).toBeCloseTo(FORD_BED_Y);
+    // Figures wade in the ford (on its bed), not on the deep stream bed.
+    expect(surfaceHeightAt(crossing, heights, 2.5, 2)).toBeCloseTo(FORD_BED_Y);
+  });
+
+  it('looks clearly different from deep water (lighter, sandy)', () => {
+    const ford = new Color(GROUND_COLORS.ford);
+    const water = new Color(GROUND_COLORS.water);
+    const luminance = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    expect(luminance(ford)).toBeGreaterThan(luminance(water) * 2);
+    // Sand: more red than blue (the deep bed is blue-green).
+    expect(ford.r).toBeGreaterThan(ford.b);
+    expect(water.b).toBeGreaterThan(water.r);
+  });
+
+  it('gets its own thin surface; the deep water surface leaves the ford out', () => {
+    expect(Array.from(groundMask(crossing, 'ford'))).toEqual([
+      0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0,
+    ]);
+    expect(maskRuns(waterSurfaceMask(crossing), crossing.cols, crossing.rows)).toEqual([
+      [0, 0, 5],
+      [1, 0, 1],
+      [1, 4, 5],
+      [2, 0, 1],
+      [2, 4, 5],
+      [3, 0, 5],
+    ]);
+    const surface = fordSurfaceGeometry(crossing);
+    const position = surface?.getAttribute('position');
+    expect(position?.count).toBe(2 * 6);
+    for (let i = 0; i < (position?.count ?? 0); i++) {
+      expect(position?.getY(i)).toBeCloseTo(FORD_SURFACE_Y);
+      expect(position?.getX(i)).toBeGreaterThanOrEqual(1);
+      expect(position?.getX(i)).toBeLessThanOrEqual(4);
+    }
+    expect(fordSurfaceGeometry(field)).toBeNull();
+  });
+
+  it('places deterministic stepping stones inside ford cells only', () => {
+    const big = {
+      ...crossing,
+      cols: 40,
+      rows: 40,
+      cells: new Uint8Array(1600).fill(crossing.palette.indexOf('ford')),
+    };
+    const stones = fordStones(big);
+    expect(stones.length).toBeGreaterThan(1600 * 0.2);
+    expect(stones.length).toBeLessThan(1600 * 0.4);
+    expect(fordStones(big)).toEqual(stones);
+    for (const stone of stones) {
+      expect(groundTypeAt(big, Math.floor(stone.x), Math.floor(stone.z))).toBe('ford');
+      expect(stone.radius).toBeGreaterThan(0.2);
+      expect(stone.radius).toBeLessThan(0.4);
+    }
+    expect(fordStones(field)).toEqual([]);
+  });
+
+  it('builds ground, water, ford surface and stones', () => {
+    const terrain = buildTerrain(crossingScene());
+    const names = terrain.group.children.map((child) => child.name);
+    expect(names).toContain('terrain:ford');
+    const stones = terrain.group.children.find((child) => child instanceof InstancedMesh);
+    expect(stones === undefined || stones.name === 'terrain:ford_stones').toBe(true);
+    expect(terrain.heightAt(2.5, 2)).toBeCloseTo(FORD_BED_Y);
+    terrain.dispose();
+    expect(terrain.group.parent).toBeNull();
   });
 });

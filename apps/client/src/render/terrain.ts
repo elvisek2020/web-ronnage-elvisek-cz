@@ -1,18 +1,25 @@
 /**
  * Zone ground from the compiled map (`ZoneScene.ground`, 1 m cells): one low-poly terrain mesh
  * with vertex colours per ground type and cosmetic heights, plus a translucent water surface over
- * the water cells. Heights are decoration only: the server's walkability grid decides where one
+ * the water cells. A ford (M4.2, walkable) gets a light sandy bed just under a thin, paler surface
+ * and a few stepping stones, so it reads clearly as "shallow, cross here" next to the deep stream.
+ * Heights are decoration only: the server's walkability grid decides where one
  * can walk and clicks are projected onto the plane y = 0 (M2 §7.1).
  */
 import { decodeGroundRuns, type GroundType, type ZoneScene } from '@ronnage/content-schema';
 import {
   BufferGeometry,
   Color,
+  DodecahedronGeometry,
   Float32BufferAttribute,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshLambertMaterial,
   PlaneGeometry,
+  Quaternion,
+  Vector3,
 } from 'three';
 
 /** Base colour per ground type (water = the visible bed under the translucent surface). */
@@ -24,6 +31,8 @@ export const GROUND_COLORS: Readonly<Record<GroundType, number>> = {
   water: 0x3a5f6e,
   rock: 0x8c8b85,
   bridge: 0x8b6b47,
+  // Light sand: seen through the pale ford surface it reads sandy blue, far lighter than the stream.
+  ford: 0xb09766,
 };
 
 /** Half range of the cosmetic height noise per ground type (m); paths and the bridge stay flat. */
@@ -35,6 +44,7 @@ export const GROUND_HEIGHT_AMPLITUDE: Readonly<Record<GroundType, number>> = {
   cobble: 0,
   bridge: 0,
   water: 0,
+  ford: 0,
 };
 
 /** Ground types that force a vertex to height 0 (walkways read better flat). */
@@ -44,11 +54,21 @@ const FLAT_TYPES: ReadonlySet<GroundType> = new Set(['dirt', 'cobble', 'bridge']
 export const WATER_BED_Y = -0.6;
 /** Height of the translucent water surface. */
 export const WATER_SURFACE_Y = -0.15;
+/** Height of every vertex that touches a ford cell but no deep water (the shallow bed). */
+export const FORD_BED_Y = -0.12;
+/** Height of the thin translucent surface over the ford (above its bed, figures wade in it). */
+export const FORD_SURFACE_Y = -0.04;
 /** Relative brightness jitter of vertex colours (±). */
 const COLOR_JITTER = 0.07;
 
 const HEIGHT_SALT = 1;
 const COLOR_SALT = 2;
+const STONE_SALT = 3;
+const STONE_X_SALT = 4;
+const STONE_Z_SALT = 5;
+const STONE_SIZE_SALT = 6;
+/** Share of ford cells with a stepping stone (deterministic per cell). */
+const STONE_CHANCE = 0.3;
 
 /**
  * Deterministic hash of two integers (and a salt) to [0, 1). Same inputs give the same value on
@@ -99,10 +119,12 @@ export function vertexGroundTypes(field: GroundField, ix: number, iz: number): G
 
 /**
  * Cosmetic height of vertex (ix, iz) from the types of its cells: touching water -> stream bed,
- * touching a walkway -> 0, else deterministic noise with the largest amplitude among its types.
+ * touching a ford -> shallow ford bed, touching a walkway -> 0, else deterministic noise with the
+ * largest amplitude among its types.
  */
 export function vertexHeight(types: readonly GroundType[], ix: number, iz: number): number {
   if (types.includes('water')) return WATER_BED_Y;
+  if (types.includes('ford')) return FORD_BED_Y;
   let amplitude = 0;
   for (const type of types) {
     if (FLAT_TYPES.has(type)) return 0;
@@ -163,7 +185,8 @@ export function surfaceHeightAt(
 
 /**
  * Cells covered by the water surface: water cells grown by one cell in every direction, so the
- * surface also covers the shore slope down to the bed (higher ground hides the overlap).
+ * surface also covers the shore slope down to the bed (higher ground hides the overlap). Ford
+ * cells are left to the ford surface (two translucent layers would double the tint).
  */
 export function waterSurfaceMask(field: GroundField): Uint8Array {
   const { cols, rows } = field;
@@ -175,7 +198,8 @@ export function waterSurfaceMask(field: GroundField): Uint8Array {
         for (let dx = -1; dx <= 1; dx++) {
           const c = col + dx;
           const r = row + dz;
-          if (c >= 0 && r >= 0 && c < cols && r < rows) mask[r * cols + c] = 1;
+          if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+          if (groundTypeAt(field, c, r) !== 'ford') mask[r * cols + c] = 1;
         }
       }
     }
@@ -232,12 +256,59 @@ export function terrainGeometry(field: GroundField, heights: Float32Array): Buff
   return geometry;
 }
 
+/** Cells of one ground type. */
+export function groundMask(field: GroundField, type: GroundType): Uint8Array {
+  const index = field.palette.indexOf(type);
+  const mask = new Uint8Array(field.cols * field.rows);
+  if (index < 0) return mask;
+  for (let i = 0; i < mask.length; i++) mask[i] = field.cells[i] === index ? 1 : 0;
+  return mask;
+}
+
 /** Flat quads at the water surface height over the masked cells (null when there is no water). */
 export function waterGeometry(field: GroundField): BufferGeometry | null {
-  const runs = maskRuns(waterSurfaceMask(field), field.cols, field.rows);
+  return surfaceGeometry(field, waterSurfaceMask(field), WATER_SURFACE_Y);
+}
+
+/** Thin translucent surface over the ford cells (null when the map has no ford). */
+export function fordSurfaceGeometry(field: GroundField): BufferGeometry | null {
+  return surfaceGeometry(field, groundMask(field, 'ford'), FORD_SURFACE_Y);
+}
+
+/** One stepping stone in a ford: centre on the ground plane, radius and yaw (visual only). */
+export interface SteppingStone {
+  x: number;
+  z: number;
+  radius: number;
+  yaw: number;
+}
+
+/**
+ * Deterministic stepping stones in the ford: about every third ford cell gets one, jittered
+ * inside the cell. Same map, same stones on every load.
+ */
+export function fordStones(field: GroundField): SteppingStone[] {
+  const stones: SteppingStone[] = [];
+  const size = field.cellSize;
+  for (let row = 0; row < field.rows; row++) {
+    for (let col = 0; col < field.cols; col++) {
+      if (groundTypeAt(field, col, row) !== 'ford') continue;
+      if (hash01(col, row, STONE_SALT) >= STONE_CHANCE) continue;
+      stones.push({
+        x: (col + 0.25 + hash01(col, row, STONE_X_SALT) * 0.5) * size,
+        z: (row + 0.25 + hash01(col, row, STONE_Z_SALT) * 0.5) * size,
+        radius: (0.22 + hash01(col, row, STONE_SIZE_SALT) * 0.14) * size,
+        yaw: hash01(row, col, STONE_SALT) * Math.PI * 2,
+      });
+    }
+  }
+  return stones;
+}
+
+function surfaceGeometry(field: GroundField, mask: Uint8Array, y: number): BufferGeometry | null {
+  const runs = maskRuns(mask, field.cols, field.rows);
   if (runs.length === 0) return null;
   const size = field.cellSize;
-  const y = WATER_SURFACE_Y;
   const positions = new Float32Array(runs.length * 18);
   runs.forEach(([row, start, end], i) => {
     const x0 = start * size;
@@ -261,6 +332,16 @@ const waterMaterial = new MeshLambertMaterial({
   opacity: 0.72,
   depthWrite: false,
 });
+/** Pale, mostly see-through: the sandy bed shows, unlike the dark deep stream. */
+const fordMaterial = new MeshLambertMaterial({
+  color: 0x6fb4cf,
+  transparent: true,
+  opacity: 0.4,
+  depthWrite: false,
+});
+const stoneMaterial = new MeshLambertMaterial({ color: 0x9a968c, flatShading: true });
+/** Flattened stepping stone of radius 1 (scaled per instance), its base at y = 0. */
+const stoneGeometry = new DodecahedronGeometry(1, 0).scale(1, 0.32, 1).translate(0, 0.2, 0);
 
 export interface Terrain {
   readonly group: Group;
@@ -287,13 +368,53 @@ export function buildTerrain(scene: ZoneScene): Terrain {
     group.add(waterMesh);
   }
 
+  const ford = fordSurfaceGeometry(field);
+  const fordMesh = ford ? new Mesh(ford, fordMaterial) : null;
+  if (fordMesh) {
+    fordMesh.name = 'terrain:ford';
+    fordMesh.renderOrder = 1;
+    group.add(fordMesh);
+  }
+  const stones = buildStones(fordStones(field), (x, z) => surfaceHeightAt(field, heights, x, z));
+  if (stones) group.add(stones);
+
   return {
     group,
     heightAt: (x, z) => surfaceHeightAt(field, heights, x, z),
     dispose() {
       ground.geometry.dispose();
       waterMesh?.geometry.dispose();
+      fordMesh?.geometry.dispose();
+      stones?.dispose();
       group.removeFromParent();
     },
   };
+}
+
+/** Stepping stones as one instanced mesh, sunk into the ford bed with their tops above water. */
+function buildStones(
+  stones: readonly SteppingStone[],
+  heightAt: (x: number, z: number) => number,
+): InstancedMesh | null {
+  if (stones.length === 0) return null;
+  const mesh = new InstancedMesh(stoneGeometry, stoneMaterial, stones.length);
+  mesh.name = 'terrain:ford_stones';
+  const matrix = new Matrix4();
+  const rotation = new Quaternion();
+  const up = new Vector3(0, 1, 0);
+  stones.forEach((stone, i) => {
+    rotation.setFromAxisAngle(up, stone.yaw);
+    const base = Math.min(heightAt(stone.x, stone.z), FORD_BED_Y);
+    matrix.compose(
+      new Vector3(stone.x, base, stone.z),
+      rotation,
+      new Vector3(stone.radius, stone.radius, stone.radius),
+    );
+    mesh.setMatrixAt(i, matrix);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.computeBoundingSphere();
+  return mesh;
 }

@@ -95,6 +95,18 @@ describe('WalkController', () => {
     expect(walk.counters.rejected).toEqual({ busy: 1, too_far: 1 });
   });
 
+  it('counts partial paths (M4.2) among the paths', () => {
+    const { walk } = controller();
+    walk.tick(1000, standing);
+    walk.onPath(1100, { ...path(1), partial: true });
+    expect(walk.state).toBe('walking');
+    expect(walk.counters).toMatchObject({ paths: 1, partial: 1 });
+    walk.tick(9_000_000, standing);
+    walk.tick(9_100_000, standing);
+    walk.onPath(9_100_100, path(2));
+    expect(walk.counters).toMatchObject({ paths: 2, partial: 1 });
+  });
+
   it('counts a missing answer and idles again', () => {
     const { walk } = controller();
     walk.tick(1000, standing);

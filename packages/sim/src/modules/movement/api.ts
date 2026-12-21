@@ -20,7 +20,7 @@ import {
 } from '../spatial';
 import { Immobile, MovePath, MoveSpeed, SearchCredit } from './components';
 import { PATH_SEARCH_SECTION } from './constants';
-import { findPath, pathCostBound, pathLength, smoothPath } from './pathfinding';
+import { findPath, pathCostBound, pathLength, smoothPath, truncatePath } from './pathfinding';
 import { MOVEMENT_ERRORS, type PlanMoveOptions, type StopReason } from './types';
 
 /** `seq` is chosen by the client and echoed back: an unsigned 32-bit integer. */
@@ -34,6 +34,7 @@ const PlanMoveOptionsSchema = z.object({
   speed: PositiveFinite.optional(),
   by: z.string().optional(),
   maxPathLengthM: PositiveFinite.optional(),
+  allowPartial: z.boolean().optional(),
 });
 
 /** A goal closer than this to the current position is a trivial move (no search, no path). */
@@ -111,8 +112,14 @@ export function stopWalking(ctx: SimContext, mover: Mover, reason: StopReason): 
  * Plans a path for `entity` to `target` and starts walking (M3, docs/milestones/M3.md §5.1).
  * Same checks, budgets and events as `movement.move_to` (M2.md §5.3 steps 1-11; step 1 uses
  * `entity`, step 2 validates `target`/`options`) plus `immobile` after step 2. `move_to` itself
- * is `planMove(ctx, actor, payload, { seq })`. Returns the command-style result; a rejection
- * never touches the running MovePath.
+ * is `planMove(ctx, actor, payload, { seq, allowPartial: true })`. Returns the command-style
+ * result; a rejection never touches the running MovePath.
+ *
+ * M4.2 (ADR 0012, M4.2.md §6.1): two length limits. `walkLimit` (`max_path_length_m`, tightened
+ * by `maxPathLengthM`) is the longest walk; `searchLimit` bounds the A* search and is
+ * max(walkLimit, `max_detour_path_length_m`) with `allowPartial`, else walkLimit. A shortest path
+ * between the two limits is cut to its first walkLimit metres (`movement.started.partial`); a
+ * longer one is `detour`. `too_far` is only the straight-line check (step 4).
  */
 export function planMove(
   ctx: SimContext,
@@ -130,14 +137,16 @@ export function planMove(
     return reject(MOVEMENT_ERRORS.invalid_payload);
   }
   const { x, z } = parsedTarget.data;
-  const { seq = 0, by, speed: speedOption, maxPathLengthM } = parsedOptions.data;
+  const { seq = 0, by, speed: speedOption, maxPathLengthM, allowPartial } = parsedOptions.data;
   // 2b. immobile (dead)
   if (ctx.world.has(mover.entity, Immobile)) return reject(MOVEMENT_ERRORS.immobile);
   const rules = ctx.content.balance.movement;
-  const maxLength =
+  const walkLimit =
     maxPathLengthM === undefined
       ? rules.max_path_length_m
       : Math.min(rules.max_path_length_m, maxPathLengthM);
+  const searchLimit =
+    allowPartial === true ? Math.max(walkLimit, rules.max_detour_path_length_m) : walkLimit;
   const { position, grid, start } = mover;
   // 3. zone rectangle
   if (!isInsideZone(mover.zone, x, z)) return reject(MOVEMENT_ERRORS.out_of_bounds);
@@ -179,11 +188,11 @@ export function planMove(
         : Number.POSITIVE_INFINITY;
     const limit = Math.floor(Math.min(cap, credit, zoneLimit));
     if (limit < 1) return reject(MOVEMENT_ERRORS.busy);
-    // 10. A*, bounded by the path length limit
+    // 10. A*, bounded by the search length limit
     const result = profiled(ctx, PATH_SEARCH_SECTION, () =>
       findPath(grid, start, goalCell, {
         maxNodes: limit,
-        maxCost: pathCostBound(maxLength, grid.cellSize),
+        maxCost: pathCostBound(searchLimit, grid.cellSize),
       }),
     );
     expanded = result.expanded;
@@ -196,16 +205,23 @@ export function planMove(
       if (result.reason === 'unreachable') return reject(MOVEMENT_ERRORS.unreachable);
       // The hard cap covers the whole length-bounded search area (content:check), so reaching
       // it means "longer than allowed" too; a smaller credit/zone limit means "try later".
-      if (result.reason === 'too_far' || limit >= cap) return reject(MOVEMENT_ERRORS.too_far);
+      if (result.reason === 'too_far' || limit >= cap) return reject(MOVEMENT_ERRORS.detour);
       return reject(MOVEMENT_ERRORS.busy);
     }
     cells = result.cells;
   }
   // 11. smoothing + path limits, then walk (replaces a running path without a `stopped`)
-  const points = smoothPath(grid, position, cells, goal);
-  if (pathLength(points) > maxLength || points.length > rules.max_waypoints) {
-    return reject(MOVEMENT_ERRORS.too_far);
+  let points = smoothPath(grid, position, cells, goal);
+  const length = pathLength(points);
+  // Smoothing never lengthens a path, but the grid cost bound has GRID_PATH_SLACK.
+  if (length > searchLimit) return reject(MOVEMENT_ERRORS.detour);
+  let partial = false;
+  if (length > walkLimit) {
+    if (allowPartial !== true) return reject(MOVEMENT_ERRORS.detour);
+    points = truncatePath(points, walkLimit);
+    partial = true;
   }
+  if (points.length > rules.max_waypoints) return reject(MOVEMENT_ERRORS.detour);
   const speed =
     speedOption ?? ctx.world.get(mover.entity, MoveSpeed)?.mps ?? rules.player_speed_mps;
   const path: MovePath = {
@@ -222,6 +238,7 @@ export function planMove(
     speed,
     tick: ctx.clock.tick,
     searchNodes: expanded,
+    ...(partial ? { partial: true } : {}),
   });
   return { ok: true };
 }

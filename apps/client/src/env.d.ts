@@ -1,3 +1,6 @@
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- a top-level import would turn this global declaration file into a module.
+type RonnageAudioManifest = import('@ronnage/content-schema').AudioManifest;
+
 /** Injected by Vite `define` from /version.json (CalVer RRRRMMDD.HHMM). */
 declare const __APP_VERSION__: string;
 
@@ -6,6 +9,12 @@ declare const __APP_VERSION__: string;
  * i18n key -> ICU MessageFormat string.
  */
 declare const __I18N_CATALOG_CS__: Readonly<Record<string, string>>;
+
+/**
+ * Injected by Vite `define` from the content bundle (`bundle.audio`, content/audio.yaml, M4.4);
+ * null when the bundle has no audio part. Read it through `audio/manifest.ts`.
+ */
+declare const __AUDIO_MANIFEST__: RonnageAudioManifest | null;
 
 /**
  * Zone scenes compiled from the content bundle by the `ronnageZoneScenes()` Vite plugin

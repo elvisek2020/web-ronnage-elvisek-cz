@@ -2,15 +2,14 @@ import type { MessageParams, Translate } from '../../i18n/translator';
 import type { ConnectionStatus } from '../../net/connection';
 import { createCombatHud, type CombatHud } from '../combat-hud';
 import { button, el, type Screen } from '../dom';
+import { icon } from '../icons';
 import { createProgressHud, type ProgressHud } from '../progress-hud';
 
 export interface WorldHudOptions {
   t: Translate;
   characterName: string;
-  /** "Opustit svět": consented leave, back to the character list. */
-  leave: () => void;
-  /** "Odhlásit se": leave and log out. */
-  logout: () => void;
+  /** M4.4: "Herní nabídka" button (the menu offers leaving the world and logging out). */
+  openMenu: () => void;
   /** Attack button (M3): auto-attack the current target. */
   attack: () => void;
   /** Respawn button of the death overlay (M3). */
@@ -54,8 +53,8 @@ const STATUS_KEYS: Record<ConnectionStatus['kind'], string> = {
 };
 
 /**
- * In-world overlay: connection status, character and zone, players online and nearby,
- * leave/logout, the controls hint and short movement notices.
+ * In-world overlay: connection status, character and zone, players online and nearby, the game
+ * menu button, the controls hint and short movement notices.
  */
 export function createWorldHud(options: WorldHudOptions): WorldHud {
   const { t } = options;
@@ -98,12 +97,18 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     toastTimer = null;
   };
 
-  const menu = el(
-    'div',
-    { className: 'hud__panel hud__menu' },
-    button(t('ui.world.leave'), options.leave, 'button button--small'),
-    button(t('ui.auth.logout'), options.logout, 'button button--small button--ghost'),
+  const menuButton = el(
+    'button',
+    {
+      className: 'button button--small hud__menu-button',
+      // The menu plays its own open sound.
+      attrs: { type: 'button', 'aria-haspopup': 'dialog', 'data-ui-sound': 'off' },
+    },
+    icon('menu'),
+    el('span', { text: t('ui.menu.title') }),
   );
+  menuButton.addEventListener('click', options.openMenu);
+  const menu = el('div', { className: 'hud__panel hud__menu' }, menuButton);
 
   const noticeText = el('p', { className: 'hud__notice-text' });
   const noticeActions = el('div', { className: 'hud__notice-actions' });

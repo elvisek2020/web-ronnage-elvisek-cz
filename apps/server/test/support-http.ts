@@ -11,6 +11,7 @@ import { CSRF_HEADER, CSRF_HEADER_VALUE, REFRESH_COOKIE_NAME } from '@ronnage/pr
 import { pino } from 'pino';
 import { createGameServer } from '../src/app';
 import type { PasswordHasher } from '../src/auth/password';
+import type { CharacterRepository } from '../src/characters/types';
 import { createAccessTokenService } from '../src/auth/tokens';
 import type { ApiDeps, HttpRateLimits, RateLimitRule } from '../src/http/types';
 import {
@@ -29,7 +30,7 @@ import {
   type MemoryEmailVerificationRepository,
   type MemorySessionRepository,
 } from '../src/persistence';
-import { emptyContent, TEST_BALANCE, TEST_ZONE, testDeps } from './fixtures';
+import { emptyContent, TEST_BALANCE, TEST_ZONE, testDeps, testMob } from './fixtures';
 
 export const TEST_JWT_SECRET = 'test-only-jwt-secret-0123456789abcdef-0123456789';
 /** 2026-12-20T12:00:00Z. */
@@ -109,6 +110,82 @@ export function httpTestContent(): ContentBundle {
       },
       stats: TEST_BALANCE.stats,
     },
+  };
+}
+
+/**
+ * M4.2 §7.2 tests: a level-1 mob whose XP (150) exceeds the level-1 requirement (100), standing
+ * 3 m east of the TEST_ZONE spawn point (respawns after 1 + 1 s), so a fresh character levels up
+ * with one kill.
+ */
+export const LEVEL_UP_MOB: ContentBundle['mobs'][string] = {
+  ...testMob('mob.test_hare', {
+    stats: { hp: 20, patk: 1, pdef: 0, atk_speed: 0.5 },
+    respawnS: 1,
+  }),
+  xp: 150,
+  sp: 3,
+};
+
+/**
+ * `httpTestContent()` with LEVEL_UP_MOB next to the spawn and a short out-of-combat time (a leave
+ * right after the fight despawns instead of lingering, ADR 0009): room + HTTP API in one server.
+ */
+export function levelUpHttpContent(
+  /** balance.regen.out_of_combat_s; null keeps the base value (8 s, as in content). */
+  outOfCombatS: number | null = 0.5,
+): ContentBundle {
+  const base = httpTestContent();
+  const { spawn_point } = TEST_ZONE;
+  return {
+    ...base,
+    zones: {
+      [TEST_ZONE.id]: {
+        ...TEST_ZONE,
+        spawns: [
+          {
+            mob: LEVEL_UP_MOB.id,
+            count: 1,
+            center: { x: spawn_point.x + 3, z: spawn_point.z },
+            radius: 0,
+          },
+        ],
+      },
+    },
+    mobs: { [LEVEL_UP_MOB.id]: LEVEL_UP_MOB },
+    balance: {
+      ...base.balance,
+      regen: {
+        ...base.balance.regen,
+        out_of_combat_s: outOfCombatS ?? base.balance.regen.out_of_combat_s,
+      },
+      // Quick corpse + respawn: every test of a file finds the mob alive again.
+      spawn: { ...base.balance.spawn, corpse_s: 1 },
+    },
+  };
+}
+
+/** A CharacterRepository whose saves take `delayMs` longer; `savesDone()` counts finished saves. */
+export function withDelayedSaves(
+  repository: CharacterRepository,
+  delayMs: number,
+): { repository: CharacterRepository; savesDone: () => number } {
+  let done = 0;
+  return {
+    repository: {
+      listByAccount: (accountId) => repository.listByAccount(accountId),
+      findOwned: (accountId, characterId) => repository.findOwned(accountId, characterId),
+      create: (input, maxPerAccount) => repository.create(input, maxPerAccount),
+      saveState: async (update) => {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+        try {
+          return await repository.saveState(update);
+        } finally {
+          done += 1;
+        }
+      },
+    },
+    savesDone: () => done,
   };
 }
 

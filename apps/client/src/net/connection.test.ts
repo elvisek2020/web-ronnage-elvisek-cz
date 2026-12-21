@@ -517,6 +517,13 @@ describe('ZoneConnection movement messages (M2)', () => {
     room.emit('path', path);
     expect(onPath).toHaveBeenCalledWith(path);
 
+    const partial = { seq: 5, tick: 121, speed: 5, points: [60, 140, 20, 140], partial: true };
+    room.emit('path', partial);
+    expect(onPath).toHaveBeenLastCalledWith(partial);
+    const whole = { ...partial, seq: 6, partial: false };
+    room.emit('path', whole);
+    expect(onPath).toHaveBeenLastCalledWith(whole);
+
     room.emit('move_rejected', { seq: 4, reason: 'blocked', i18nKey: 'error.move_blocked' });
     expect(onMoveRejected).toHaveBeenCalledWith({
       seq: 4,
@@ -537,12 +544,20 @@ describe('ZoneConnection movement messages (M2)', () => {
     room.emit('path', { seq: 1, tick: 1, speed: 0, points: [1, 2, 3, 4] });
     room.emit('path', { seq: 1, tick: 1, speed: 5, points: [1, Number.NaN] });
     room.emit('path', null);
+    room.emit('path', { seq: 1, tick: 1, speed: 5, points: [1, 2, 3, 4], partial: 'yes' });
+    room.emit('path', { seq: 1, tick: 1, speed: 5, points: [1, 2, 3, 4], partial: 1 });
+    room.emit('path', { seq: 1, tick: 1, speed: 5, points: [1, 2, 3, 4], partial: null });
     expect(onPath).not.toHaveBeenCalled();
 
     room.emit('move_rejected', { seq: 2, reason: 'teleported', i18nKey: 'evil.key' });
     room.emit('move_rejected', { seq: 'x', reason: 'blocked' });
+    // M4.2 reasons: `detour` is known, `too_far` keeps its own key.
+    room.emit('move_rejected', { seq: 3, reason: 'detour', i18nKey: 'evil.key' });
+    room.emit('move_rejected', { seq: 4, reason: 'too_far' });
     expect(onMoveRejected.mock.calls).toEqual([
       [{ seq: 2, reason: 'invalid', i18nKey: 'error.invalid_message' }],
+      [{ seq: 3, reason: 'detour', i18nKey: 'error.move_detour' }],
+      [{ seq: 4, reason: 'too_far', i18nKey: 'error.move_too_far' }],
     ]);
   });
 

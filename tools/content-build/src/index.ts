@@ -4,10 +4,13 @@
  * Layout: content/<collection>/<name>.yaml (one entity per file, id `<prefix>.<name>`),
  * content/balance.yaml, content/i18n/<locale>.yaml. See CONTENT_COLLECTIONS. Tiled maps
  * content/maps/<name>.tmj are imported as `map.<name>` (docs/milestones/M2.md §4, docs/maps.md).
+ * Optional content/audio.yaml (client audio manifest, docs/milestones/M4.4.md §5) becomes
+ * `bundle.audio`.
  */
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import {
+  AudioManifestSchema,
   BalanceSchema,
   CONTENT_COLLECTIONS,
   CONTENT_FORMAT_VERSION,
@@ -26,13 +29,26 @@ import {
 } from '@ronnage/content-schema';
 import { PROTOCOL_LIMITS, STATE_POSITION_MAX_M } from '@ronnage/protocol';
 import type { z } from 'zod';
-import { checkIcuMessage, flattenCatalog, isPlainObject, REQUIRED_I18N_KEYS } from './i18n';
+import {
+  checkIcuMessage,
+  findGenderedWording,
+  flattenCatalog,
+  GENDER_CHECK_EXEMPT_KEYS,
+  isPlainObject,
+  REQUIRED_I18N_KEYS,
+} from './i18n';
 import { formatPath, type ContentIssue } from './issues';
-import { checkZoneAgainstMap, importTiledMap } from './maps';
+import { checkZoneAgainstMap, importTiledMap, type MapLabelRef } from './maps';
 import { loadYamlFile, type YamlFile } from './yaml-file';
 
 export { formatIssues, type ContentIssue } from './issues';
-export { checkIcuMessage, flattenCatalog, REQUIRED_I18N_KEYS } from './i18n';
+export {
+  checkIcuMessage,
+  findGenderedWording,
+  flattenCatalog,
+  GENDER_CHECK_EXEMPT_KEYS,
+  REQUIRED_I18N_KEYS,
+} from './i18n';
 export * from './maps';
 
 export type ContentResult =
@@ -66,6 +82,8 @@ const YAML_EXTENSIONS = new Set(['.yaml', '.yml']);
 const MAPS_DIR = 'maps';
 const MAP_EXTENSION = '.tmj';
 const MAP_NAME = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
+/** Optional client audio manifest (M4.4); the bundle has no `audio` part without it. */
+const AUDIO_FILE = 'audio.yaml';
 
 /** Load + schema-validate + cross-reference check (drop->item, mob->drop_table, skill->class, shop->item, zone->mob/shop/map, class->zone/item, *_key->i18n) + map import. */
 export async function checkContent(contentDir: string): Promise<ContentResult> {
@@ -78,8 +96,10 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     collections[key] = await loadCollection(contentDir, key, issues, invalidIds);
   }
   const invalidMapIds = new Set<string>();
-  const maps = await loadMaps(contentDir, issues, invalidMapIds);
+  const mapLabels: MapLabels[] = [];
+  const maps = await loadMaps(contentDir, issues, invalidMapIds, mapLabels);
   const balance = await loadSingle(contentDir, 'balance.yaml', BalanceSchema, issues);
+  const audio = await loadOptionalSingle(contentDir, AUDIO_FILE, AudioManifestSchema, issues);
   const catalogs = new Map<Locale, LoadedCatalog>();
   for (const locale of LOCALES) {
     const catalog = await loadCatalog(contentDir, locale, issues);
@@ -93,6 +113,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   if (balance) checkProtocolLimits(loaded, balance, issues);
   if (balance) checkXpTable(balance, issues);
   checkI18nReferences(loaded, balance, catalogs, issues);
+  checkMapLabels(mapLabels, catalogs, issues);
 
   if (issues.length > 0 || !balance || catalogs.size !== LOCALES.length) {
     return { ok: false, issues: sortIssues(issues) };
@@ -111,6 +132,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     ),
     maps: Object.fromEntries(maps),
     balance: balance.value,
+    ...(audio ? { audio: audio.value } : {}),
     i18n,
   };
   const parsed = ContentBundleSchema.safeParse(bundle);
@@ -155,11 +177,21 @@ async function listYamlFiles(dir: string): Promise<string[]> {
   }
 }
 
-/** Imports every content/maps/*.tmj (sorted by file name) into a map id -> ZoneMap table. */
+/** The `label_key`s of one imported map file (M4.2 signposts). */
+interface MapLabels {
+  file: string;
+  labels: MapLabelRef[];
+}
+
+/**
+ * Imports every content/maps/*.tmj (sorted by file name) into a map id -> ZoneMap table; the
+ * props' i18n keys go to `mapLabels` for the catalog check.
+ */
 async function loadMaps(
   contentDir: string,
   issues: ContentIssue[],
   invalidMapIds: Set<string>,
+  mapLabels: MapLabels[],
 ): Promise<Map<string, ZoneMap>> {
   const maps = new Map<string, ZoneMap>();
   let names: string[];
@@ -203,6 +235,7 @@ async function loadMaps(
       continue;
     }
     maps.set(mapId, result.map);
+    mapLabels.push({ file, labels: result.labels });
   }
   return maps;
 }
@@ -272,6 +305,32 @@ async function loadSingle<T extends z.ZodType>(
   return { value: parsed.data, source: loaded };
 }
 
+/** Like loadSingle, but a missing file is not an issue (undefined). */
+async function loadOptionalSingle<T extends z.ZodType>(
+  contentDir: string,
+  file: string,
+  schema: T,
+  issues: ContentIssue[],
+): Promise<Loaded<z.output<T>> | undefined> {
+  let loaded;
+  try {
+    loaded = await loadYamlFile(join(contentDir, file), file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  if (!loaded.ok) {
+    issues.push(...loaded.issues);
+    return undefined;
+  }
+  const parsed = schema.safeParse(loaded.yaml.data);
+  if (!parsed.success) {
+    issues.push(...zodIssues(loaded.yaml, parsed.error.issues));
+    return undefined;
+  }
+  return { value: parsed.data, source: loaded.yaml };
+}
+
 async function loadRequiredYaml(
   contentDir: string,
   file: string,
@@ -313,6 +372,13 @@ async function loadCatalog(
     } else {
       const icuError = checkIcuMessage(value);
       if (icuError) at(`invalid ICU message: ${icuError}`);
+      // M4.2: the player is addressed gender-neutrally (docs/milestones/M4.2.md §8.2).
+      const gendered = GENDER_CHECK_EXEMPT_KEYS.has(key) ? undefined : findGenderedWording(value);
+      if (gendered !== undefined) {
+        at(
+          `gendered wording "${gendered}" (address the player neutrally, docs/milestones/M4.2.md §8.2)`,
+        );
+      }
       catalog[key] = value;
     }
   }
@@ -421,13 +487,24 @@ function checkProtocolLimits(
     }
   }
   const movement = balance.value.movement;
-  const searchArea = pathSearchAreaCells(movement.max_path_length_m, MAP_CELL_SIZE_M);
+  // M4.2 (ADR 0012): a player's move_to searches up to max_detour_path_length_m.
+  if (movement.max_detour_path_length_m < movement.max_path_length_m) {
+    issues.push(
+      issueAt(
+        balance.source,
+        ['movement', 'max_detour_path_length_m'],
+        `${movement.max_detour_path_length_m} must be >= max_path_length_m (${movement.max_path_length_m})`,
+      ),
+    );
+  }
+  const searchLength = Math.max(movement.max_path_length_m, movement.max_detour_path_length_m);
+  const searchArea = pathSearchAreaCells(searchLength, MAP_CELL_SIZE_M);
   if (movement.max_search_nodes < searchArea) {
     issues.push(
       issueAt(
         balance.source,
         ['movement', 'max_search_nodes'],
-        `${movement.max_search_nodes} is below the area a ${movement.max_path_length_m} m path search can cover (${searchArea} cells); long reachable paths would be refused`,
+        `${movement.max_search_nodes} is below the area a ${searchLength} m path search can cover (${searchArea} cells); long reachable paths would be refused`,
       ),
     );
   }
@@ -507,6 +584,23 @@ function checkI18nReferences(
       for (const { catalog, file } of catalogs.values()) {
         if (!Object.hasOwn(catalog, key)) {
           issues.push(issueAt(source, path, `i18n key "${key}" is missing in ${file}`));
+        }
+      }
+    }
+  }
+}
+
+/** M4.2: every map `label_key` (signpost boards) must exist in every locale's catalog. */
+function checkMapLabels(
+  mapLabels: readonly MapLabels[],
+  catalogs: ReadonlyMap<Locale, LoadedCatalog>,
+  issues: ContentIssue[],
+): void {
+  for (const { file, labels } of mapLabels) {
+    for (const { path, key } of labels) {
+      for (const { catalog, file: catalogFile } of catalogs.values()) {
+        if (!Object.hasOwn(catalog, key)) {
+          issues.push({ file, path, message: `i18n key "${key}" is missing in ${catalogFile}` });
         }
       }
     }

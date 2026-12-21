@@ -169,13 +169,45 @@ function pickWolf(joined: Joined): MobStateView | undefined {
   return best;
 }
 
-type FightResult = 'killed' | 'died' | 'timeout';
+export type FightResult = 'killed' | 'died' | 'timeout';
 
 /**
- * Attacks `wolfId` until the own character lands the killing blow, dies, or `deadline` passes
- * (then the auto-attack is stopped). Re-attacks when the auto-attack stops early (as in m3).
+ * Since M4.2 the hollow has 4 wolves instead of 6, so the nearest living one may stand past
+ * `balance.combat.max_target_distance_m` (40 m) and `attack` would be rejected with
+ * `out_of_range`. Wolves farther than this are approached first (as m3 does for the mini-boss).
  */
-async function fightWolf(
+const WOLF_CLOSE_IN_M = 30;
+
+/**
+ * Walks towards a wolf beyond WOLF_CLOSE_IN_M until it is about 25 m away (best effort: a blocked
+ * or rejected walk is ignored and the attack is tried from where the character stands).
+ */
+async function closeInOnWolf(
+  joined: Joined,
+  wolf: MobStateView,
+  log: (line: string) => void,
+): Promise<'ok' | 'died'> {
+  const here = ownPosition(joined);
+  if (!here || ownDead(joined)) return 'ok';
+  const gap = distance(here, wolf);
+  if (gap <= WOLF_CLOSE_IN_M) return 'ok';
+  const share = (gap - WOLF_CLOSE_IN_M + 5) / gap;
+  const step = { x: here.x + (wolf.x - here.x) * share, z: here.z + (wolf.z - here.z) * share };
+  log(`  wolf #${wolf.id} ${gap.toFixed(1)} m away: closing in to ${formatPoint(step)}`);
+  try {
+    return (await walkRoute(joined, [step])) === 'died' ? 'died' : 'ok';
+  } catch (error) {
+    log(`  closing in failed (${(error as Error).message}); attacking from here`);
+    return 'ok';
+  }
+}
+
+/**
+ * Attacks the mob `wolfId` until the own character lands the killing blow, dies, or `deadline`
+ * passes (then the auto-attack is stopped). Re-attacks when the auto-attack stops early (as in
+ * m3). Also used for the beginner mobs of the `play` scenario (M4.2).
+ */
+export async function fightMob(
   joined: Joined,
   wolfId: number,
   deadline: number,
@@ -194,7 +226,7 @@ async function fightWolf(
     if (ownDead(joined) || zone.deaths.length > deathsBefore) return 'died';
     const target = zone.mob(wolfId);
     if (!target || target.dead) {
-      // Somebody else (or nothing we saw) finished the wolf: no XP for us, pick the next one.
+      // Somebody else (or nothing we saw) finished the mob: no XP for us, pick the next one.
       return 'timeout';
     }
     const last = zone.autoAttacks[zone.autoAttacks.length - 1];
@@ -216,7 +248,7 @@ async function fightWolf(
 }
 
 /** Waits for the `xp_gain` of a kill and the matching `progress`; returns both. */
-async function expectXpForKill(
+export async function expectXpForKill(
   joined: Joined,
   wolfId: number,
   before: ProgressMessage,
@@ -225,7 +257,7 @@ async function expectXpForKill(
 ): Promise<{ gain: XpGainMessage; after: ProgressMessage }> {
   const { zone } = joined;
   const gain = await waitFor(
-    `${zone.label}: xp_gain for wolf #${wolfId}`,
+    `${zone.label}: xp_gain for mob #${wolfId}`,
     M4_LIMITS.answer,
     () => zone.xpGains[gainsBefore],
     () => `xp_gain ${JSON.stringify(zone.xpGains.slice(gainsBefore))}`,
@@ -236,7 +268,7 @@ async function expectXpForKill(
   );
   check(
     gain.source === wolfId,
-    `${zone.label}: xp_gain.source ${gain.source}, expected the killed wolf #${wolfId}`,
+    `${zone.label}: xp_gain.source ${gain.source}, expected the killed mob #${wolfId}`,
   );
   let mismatch: string | null = 'no progress after the xp_gain';
   const after = await waitFor(
@@ -255,7 +287,7 @@ async function expectXpForKill(
 }
 
 /** Level-up checks of M4.md §9 step 3 (reported, not required). */
-async function checkLevelUp(joined: Joined, index: number, log: (line: string) => void) {
+export async function checkLevelUp(joined: Joined, index: number, log: (line: string) => void) {
   const { zone } = joined;
   const mark = zone.levelUps[index];
   check(mark, `${zone.label}: level_up #${index} missing`);
@@ -278,7 +310,7 @@ async function checkLevelUp(joined: Joined, index: number, log: (line: string) =
     () => zone.player(joined.self)?.level === level,
     () => describeOwn(joined),
   );
-  // The refill: the first vitals after level_up carries the new maxHp at full HP. A wolf may hit in
+  // The refill: the first vitals after level_up carries the new maxHp at full HP. A mob may hit in
   // the same tick, so a lower hp is only accepted when a hit on us arrived after the level_up.
   const refill = await waitFor(
     `${zone.label}: vitals with the new maxHp ${stats.maxHp} after level_up`,
@@ -294,7 +326,7 @@ async function checkLevelUp(joined: Joined, index: number, log: (line: string) =
       hit,
       `${zone.label}: vitals ${refill.hp}/${refill.maxHp} right after level_up ${level}, expected a full refill`,
     );
-    log(`  vitals ${refill.hp}/${refill.maxHp} after level_up (a wolf hit in the same tick)`);
+    log(`  vitals ${refill.hp}/${refill.maxHp} after level_up (a mob hit in the same tick)`);
   }
   log(
     `  level_up ${level}: maxHp ${stats.maxHp}, patk ${stats.patk}, pdef ${stats.pdef}, ` +
@@ -372,8 +404,9 @@ export async function runM4(options: E2eOptions): Promise<void> {
       const gainsBefore = f.zone.xpGains.length;
       const levelUpsBefore = f.zone.levelUps.length;
       const before = f.zone.progress ?? last;
+      if ((await closeInOnWolf(f, wolf, log)) === 'died') return 'died';
       log(`  attacking wolf #${wolf.id} at ${formatPoint(wolf)} (HP ${f.zone.vitals?.hp})`);
-      const result = await fightWolf(f, wolf.id, deadline, log);
+      const result = await fightMob(f, wolf.id, deadline, log);
       if (result !== 'killed') return result;
       const { gain, after } = await expectXpForKill(
         f,

@@ -145,6 +145,7 @@ export function createApiRouter(deps: ApiDeps): Router {
     metrics,
     logger,
     createLimiter: createRateLimiter(limits.createCharacterPerAccount, now),
+    ...(deps.saveBarrier ? { saveBarrier: deps.saveBarrier } : {}),
   });
 
   router.use((_req, res) => sendError(res, 'not_found'));

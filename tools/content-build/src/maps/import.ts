@@ -8,6 +8,7 @@ import {
   encodeBlockedRuns,
   encodeGroundRuns,
   GROUND_TYPES,
+  I18nKey,
   MAP_CELL_SIZE_M,
   PROP_MODELS,
   SCENE_GROUND_CELL_SIZE_M,
@@ -34,13 +35,29 @@ import {
   type TiledTileLayer,
 } from './tiled-schema';
 
-export type MapImportResult = { ok: true; map: ZoneMap } | { ok: false; issues: ContentIssue[] };
+/** A map prop's i18n key with the Tiled object path (`objects.<id>`) for issues (M4.2). */
+export interface MapLabelRef {
+  path: string;
+  key: string;
+}
+
+export type MapImportResult =
+  | {
+      ok: true;
+      map: ZoneMap;
+      /** Every `label_key` of the props (signposts), checked against the catalogs by checkContent. */
+      labels: MapLabelRef[];
+    }
+  | { ok: false; issues: ContentIssue[] };
 
 const SNAKE_NAME = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 const PLAYER_SPAWN_CLASS = 'player_spawn';
 const MOB_AREA_CLASS = 'mob_area';
 const GROUND_INDEX = new Map<string, number>(GROUND_TYPES.map((type, index) => [type, index]));
 const WATER_INDEX = GROUND_TYPES.indexOf('water');
+const FORD_INDEX = GROUND_TYPES.indexOf('ford');
+/** Prop model that carries a translated board text (`label_key`, M4.2). */
+const LABELLED_MODEL: PropModel = 'signpost';
 const PROP_MODEL_SET = new Set<string>(PROP_MODELS);
 
 /** Rounds to 1 mm (and turns -0 into 0) so the compiled bundle stays deterministic. */
@@ -176,7 +193,18 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
     openWater.report(cols, (summary) =>
       issue(
         `layers.${TILED_LAYERS.collision}`,
-        `water cell not blocked ${summary} (paint the collision layer; use ground "bridge" for crossings)`,
+        `water cell not blocked ${summary} (paint the collision layer; use ground "bridge" or "ford" for crossings)`,
+      ),
+    );
+    // M4.2: a ford is a crossing, so it must be walkable.
+    const blockedFord = new CellCounter();
+    for (let i = 0; i < ground.length; i++) {
+      if (ground[i] === FORD_INDEX && blocked[i] !== 0) blockedFord.add(i);
+    }
+    blockedFord.report(cols, (summary) =>
+      issue(
+        `layers.${TILED_LAYERS.collision}`,
+        `ford cell blocked ${summary} (a ford is a walkable crossing; clear the collision layer there)`,
       ),
     );
   }
@@ -245,6 +273,7 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
   }
 
   const props: MapProp[] = [];
+  const labels: MapLabelRef[] = [];
   for (const object of propLayer?.objects ?? []) {
     const prop = convertProp(object, pxToM, objectPath(object), issue);
     if (!prop) continue;
@@ -253,6 +282,8 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
       continue;
     }
     props.push(prop);
+    if (prop.label_key !== undefined)
+      labels.push({ path: objectPath(object), key: prop.label_key });
   }
 
   if (issues.length > 0) return { ok: false, issues };
@@ -300,7 +331,7 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
       })),
     };
   }
-  return { ok: true, map: compiled.data };
+  return { ok: true, map: compiled.data, labels };
 }
 
 // --- helpers --------------------------------------------------------------------------------
@@ -451,6 +482,32 @@ function convertProp(
   const height = numeric(TILED_PROP_PROPERTIES.height);
   if ([rotationDeg, scale, width, depth, height].includes(null)) return undefined;
 
+  // M4.2: board text of a signpost (required there, forbidden on every other model).
+  const label = propertyValue(object.properties, TILED_PROP_PROPERTIES.label);
+  if (model === LABELLED_MODEL) {
+    if (label === undefined) {
+      issue(at, `${LABELLED_MODEL} needs a "${TILED_PROP_PROPERTIES.label}" string property`);
+      return undefined;
+    }
+    if (typeof label !== 'string') {
+      issue(at, `property "${TILED_PROP_PROPERTIES.label}" must be a string`);
+      return undefined;
+    }
+    if (!I18nKey.safeParse(label).success) {
+      issue(
+        at,
+        `property "${TILED_PROP_PROPERTIES.label}" "${label}" is not an i18n key (dotted snake_case, e.g. "sign.to_town")`,
+      );
+      return undefined;
+    }
+  } else if (label !== undefined) {
+    issue(
+      at,
+      `property "${TILED_PROP_PROPERTIES.label}" is only allowed on "${LABELLED_MODEL}" props (got "${model}")`,
+    );
+    return undefined;
+  }
+
   const isRect = object.point !== true && object.width > 0 && object.height > 0;
   let x = object.x * pxToM;
   let z = object.y * pxToM;
@@ -484,6 +541,7 @@ function convertProp(
   if (width !== undefined && width !== null) prop.width = roundMm(width);
   if (depth !== undefined && depth !== null) prop.depth = roundMm(depth);
   if (height !== undefined && height !== null) prop.height = roundMm(height);
+  if (typeof label === 'string') prop.label_key = label;
   return prop;
 }
 

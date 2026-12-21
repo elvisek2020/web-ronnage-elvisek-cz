@@ -10,6 +10,7 @@ import type {
   EmailVerificationRepository,
   SessionRepository,
 } from '../auth/types';
+import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRepository } from '../characters/types';
 import type { Logger } from '../logger';
 import type { Mailer, VerificationEmailComposer } from '../mail';
@@ -77,4 +78,10 @@ export interface ApiDeps {
   readonly mailer: Mailer;
   /** M4.1: renders the verification e-mail (`buildVerificationEmail` bound to the catalog). */
   readonly composeVerificationEmail: VerificationEmailComposer;
+  /**
+   * M4.2 §7.2: `GET /api/characters` waits (at most `LEAVE_SAVE_WAIT_MS`) for leave saves of the
+   * account. `createGameServer` always sets it to the zone room's barrier (one per process); a
+   * router built without it (HTTP-only tests) lists immediately.
+   */
+  readonly saveBarrier?: CharacterSaveBarrier;
 }

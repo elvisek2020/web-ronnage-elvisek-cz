@@ -3,6 +3,7 @@ export { InterpolationBuffer, INTERP_DELAY_MS, type Pose, type Sample } from './
 export { MoveMarker } from './move-marker';
 export { PlayerFigures } from './players';
 export { buildProps, groupProps } from './props';
+export { buildSignposts, layoutSignposts, type Signposts } from './signposts';
 export { startRenderer, type RenderView } from './renderer';
 export { SelfMotion, type SelfMotionMode } from './self-motion';
 export {

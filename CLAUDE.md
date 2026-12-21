@@ -46,22 +46,22 @@ v `packageManager` v `package.json`):
 alias pnpm='npx --yes pnpm@12.30.1'
 ```
 
-| Příkaz                                      | Co dělá                                                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                                       |
-| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server (tsx watch) + klient (Vite)                                       |
-| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → test → build → sim:run)                |
-| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                                           |
-| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                                    |
-| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                                       |
-| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                                      |
-| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                                  |
-| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                                    |
-| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat`)                    |
-| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                                     |
-| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                                      |
-| `pnpm e2e`                                  | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify` (M4.1), `game` (verify + m1–m4), `all` (+ nginx kontroly) |
-| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack]`, `tools/loadtest/README.md`)               |
+| Příkaz                                      | Co dělá                                                                                                                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                                                                           |
+| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server (tsx watch) + klient (Vite)                                                                           |
+| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → test → build → sim:run)                                                    |
+| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                                                                               |
+| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                                                                        |
+| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                                                                           |
+| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                                                                          |
+| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                                                                      |
+| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                                                                        |
+| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat`)                                                        |
+| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                                                                         |
+| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                                                                          |
+| `pnpm e2e`                                  | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify` (M4.1), `play` (M4.2), `game` (verify + m1–m4 + play), `shell` (M4.4), `all` (+ nginx, shell) |
+| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack]`, `tools/loadtest/README.md`)                                                   |
 
 Docker: `docker compose up -d --build` (dev, klient na http://127.0.0.1:8080, mail sink na
 http://127.0.0.1:8025),
@@ -83,9 +83,17 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - Pohyb (M2, ADR 0007 a 0008): klient posílá `move_to {x, z, seq?}` (10/s) a `stop {seq?}` (5/s), server
   plánuje cestu (A\* na mřížce 0,5 m z mapy zóny) a vlastníkovi pošle `path {seq, tick, speed,
 points}` nebo `move_rejected {seq, reason, i18nKey}` (`invalid`, `out_of_bounds`, `blocked`,
-  `too_far`, `unreachable`, `busy`). Chyby pohybu nejdou přes zprávu `error`. Hledání cesty je
-  omezené délkou cesty a férovým rozpočtem (kredit uzlů na postavu + pojistka zóny na tick,
-  ADR 0008); `unreachable` = cesta neexistuje, `busy` = zkus za chvíli.
+  `too_far`, `unreachable`, `busy`, od M4.2 `detour`). Chyby pohybu nejdou přes zprávu `error`.
+  Hledání cesty je omezené délkou cesty a férovým rozpočtem (kredit uzlů na postavu + pojistka
+  zóny na tick, ADR 0008); `unreachable` = cesta neexistuje, `busy` = zkus za chvíli.
+- Částečné cesty (M4.2, ADR 0012): `too_far` = jen vzdušná čára nad `max_target_distance_m`
+  (80 m). Hráčův `move_to` hledá cesty do `balance.movement.max_detour_path_length_m` (200 m):
+  nejkratší cesta do `max_path_length_m` (160 m) normálně, 160–200 m se zkrátí na prvních 160 m
+  a `path` nese `partial: true` (aditivně, **protokol zůstává v4**), delší (nebo strop
+  `max_search_nodes` 160 000) = `move_rejected detour` (`error.move_detour`). Boj a AI plánují bez
+  `allowPartial`, jejich dlouhé cesty jsou `detour`. Klient po kliknutí jen ukáže značku a postavou
+  hýbe až po serverové `path` (žádná předpověď po přímce), u částečné cesty ukáže
+  `ui.world.partial_path`. Kamera se otáčí dokola (360°, yaw bez omezení).
 - Boj (M3, ADR 0009, `docs/milestones/M3.md`): C→S `target {entityId | null}` (10/s),
   `attack {entityId, seq?}` (5/s, `seq` ze stejného čítače jako `move_to`), `respawn {}` (1/s).
   S→C (jen vlastník, není-li uvedeno jinak): `combat_events {tick, events: {src, dst, dmg, crit,
@@ -162,6 +170,20 @@ délku a růst), level_diff_xp, death_xp_penalty_pct}`, `balance.stats` (faktory
   Vzorce `clampLevel`, `xpRequired`, `levelDiffXpFactor`, `killReward`, `addXp`,
   `derivePlayerStats` v `packages/shared/src/formulas.ts`.
 
+- Content bundle má od M4.2 `CONTENT_FORMAT_VERSION` 5: povrch `ford` (průchozí brod, content-build
+  hlásí `ford cell blocked`), prop `signpost` s povinným `label_key` (Tiled string vlastnost, klíč
+  musí existovat v každém katalogu, jinde zakázaný), model moba `critter`,
+  `balance.movement.max_detour_path_length_m`. Začátečnická oblast `honey_meadow` (x 64–102,
+  z 62–90, asi 20 s chůze od spawnu přes bránu) s pasivními moby úrovně 1 `mob.field_longear` ×7
+  a `mob.moss_beetle` ×5; vlci v `hollow_meadow` 4 místo 6, aggro 5 m. Mapa: brod
+  `rect(111, 92, 117, 98)`, cesta brána → louka → brod → Kotlina, ukazatele S1–S4
+  (`docs/maps.md`). content:check odmítá rodově zabarvené texty (`findGenderedWording`, M4.2 §8.2).
+- Seznam postav po odchodu (M4.2): `GET /api/characters` počká na dokončení ukládání při odchodu
+  (`CharacterSaveBarrier`, nejvýš `LEAVE_SAVE_WAIT_MS` 2 s). Odchod v boji (do
+  `out_of_combat_s` po zásahu, např. hned po zabití, které dalo level-up) spustí combat-logout
+  linger; room pak postavu uloží hned na jeho začátku a seznam čeká na toto uložení. Klient před
+  načtením seznamu počká na dokončení odchodu z roomu (`LeaveGate`, nejvýš 2 s), takže hned po
+  „Opustit svět“ ukazuje čerstvou úroveň.
 - Ověření e-mailu (M4.1, ADR 0011, `docs/milestones/M4.1.md`): účet vzniká neověřený
   (`account.email_verified_at` null, i dřívější účty). Neověřený účet se přihlásí
   (`account.emailVerified` v login/refresh/me), ale `GET|POST /api/characters` vrací 403
@@ -182,6 +204,30 @@ resendCooldownS, linkTtlS}`.
   (`tools/mail-sink`, SMTP 127.0.0.1:2525, HTTP 127.0.0.1:8025, síť `ronnage_dev_mail`); E2E
   a boti z ní čtou odkazy (`RONNAGE_E2E_MAIL_SINK_URL`, `--mail-sink-url`) a ověřují skutečným
   API. Žádná zadní vrátka pro ověření účtu.
+- Klientská skořápka (M4.4, ADR 0013, `docs/milestones/M4.4.md`, `docs/modules/client-shell.md`):
+  **jen klient**, protokol (v4), HTTP, DB ani sim se nemění. Obrazovky `title` → `auth` →
+  `verify` | lobby (`characters`) → `world`; úvodní obrazovka je výchozí po startu (ověřovací
+  odkaz z M4.1 má přednost). Nastavení v `localStorage` pod klíčem `ronnage.settings.v1`
+  (`ClientSettingsSchema` v `apps/client/src/settings/settings-schema.ts`, pole `version` 1):
+  při načtení se platné hodnoty ručně zachrání, zbytek dostane výchozí, novější verze se
+  ignoruje a výsledek se validuje Zodem (stejně jako každé `set()`); změny se ukládají a projeví hned (`SettingsStore.subscribe`). Kvalita
+  grafiky `low|medium|high` (`settings/quality.ts`) mění za běhu pixel ratio, stíny, mlhu
+  a dohled, antialias až po obnovení stránky. Zvuk jen přes rozhraní `GameAudio`
+  (`apps/client/src/audio/types.ts`; Web Audio, sběrnice master → music/sfx/ui/ambient,
+  `AudioContext` až po prvním gestu). Manifest `content/audio.yaml` → nepovinná část bundlu
+  `audio` (přidaná bez zvýšení `CONTENT_FORMAT_VERSION`, od M4.2 je 5; server ji ignoruje) → Vite define
+  `__AUDIO_MANIFEST__`; soubory pod `apps/client/public/audio/`, chybějící klient tiše přeskočí.
+  Sloty ilustrací a loga `apps/client/public/art/{title.webp,lobby.webp,logo-wordmark.svg}`
+  (jediné místo: `apps/client/src/ui/art.ts`), bez nich CSS pozadí a textové logo; URL vždy
+  z `import.meta.env.BASE_URL`. Pořadí `Esc` (jeden posluchač v capture fázi,
+  `input/escape-key.ts`): zavřít horní překryv → zavřít herní nabídku → zavřít panel postavy →
+  zrušit cíl → otevřít nabídku; otevřená nabídka blokuje vstup světa, hra běží dál. Lobby má
+  vlastní `WebGLRenderer` náhledu (`render/character-preview.ts`, uvolní se při odchodu), hlavní
+  renderer se mimo svět pozastaví. Nové texty jen v blocích `ui.title|lobby|menu|settings|controls|about`
+  (povinné klíče v `tools/content-build/src/shell-i18n-keys.ts`). V textovém poli platí z pořadí
+  `Esc` jen zavření překryvu a návrat z přihlášení na úvodní obrazovku, herní akce ne; během
+  rozpracovaného přihlášení nebo registrace přihlášení opustit nejde (Zpět vypnuté, `Esc` nic). Klikací
+  zvuk rozhraní jde jedním delegovaným posluchačem v HUD; prvek s `data-ui-sound="off"` ho nemá.
 
 ## Workflow
 

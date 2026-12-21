@@ -55,8 +55,10 @@ export interface ServerMetrics {
   /** A* node expansions of successful searches (`movement.started.searchNodes`). */
   readonly pathSearchNodes: Histogram<'zone'>;
   /**
-   * Movement intents by outcome; result: ok | invalid | out_of_bounds | blocked | too_far |
-   * unreachable | busy (one per `move_to` command outcome).
+   * Movement intents by outcome; result: ok | partial | invalid | out_of_bounds | blocked |
+   * too_far | detour | unreachable | busy | immobile (one per `move_to` command outcome). M4.2
+   * (ADR 0012): `partial` = a path cut to `max_path_length_m` (not counted as `ok`), `too_far` =
+   * straight line only, `detour` = path longer than the search limit.
    */
   readonly pathSearches: Counter<'result'>;
   /** AOI cells that hold at least one entity (`aoiStats(world).occupiedCells`). */
@@ -104,13 +106,17 @@ export interface ServerMetrics {
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
 const TICK_BUCKETS_MS = [0.5, 1, 2, 5, 10, 20, 30, 50, 100, 250];
 /**
- * One A* search stays inside the area a max_path_length_m path can cover (<= max_search_nodes,
- * ~100 000 nodes = some 10-30 ms in the worst case; typical clicks need well under 1 ms).
+ * One A* search stays inside the area a path of the search limit can cover (M4.2: player clicks
+ * up to max_detour_path_length_m; <= max_search_nodes, ~160 000 nodes = some 15-50 ms in the worst
+ * case; typical clicks need well under 1 ms, the longest real detours 4-12 ms).
  */
 const PATH_SEARCH_BUCKETS_MS = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 50];
 /** One AI think pass over all mobs of a zone (includes their path searches). */
 const AI_TICK_BUCKETS_MS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 25];
-const PATH_NODE_BUCKETS = [10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
+/** A* expansions; the last bucket is the M4.2 `max_search_nodes` cap (160 000). */
+const PATH_NODE_BUCKETS = [
+  10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 160000,
+];
 
 export function createMetrics(): ServerMetrics {
   const registry = new Registry();

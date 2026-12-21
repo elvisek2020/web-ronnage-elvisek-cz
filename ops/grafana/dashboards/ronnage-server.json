@@ -553,6 +553,7 @@
       "id": 15,
       "type": "timeseries",
       "title": "Path searches (move_to) by result (per second)",
+      "description": "ok = full path; partial = path longer than max_path_length_m cut to it (M4.2, the character walks closer); detour = path longer than max_detour_path_length_m; too_far = straight line over max_target_distance_m; busy = search budget exhausted (ADR 0008, 0012).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

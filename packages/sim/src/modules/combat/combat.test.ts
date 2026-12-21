@@ -474,7 +474,7 @@ describe('auto-attack approach', () => {
     expect(sim.world.get(p, MovePath)).toMatchObject({ by: 'combat' });
   });
 
-  it('given an unreachable approach (too_far for the chase limit), stops with target_lost', () => {
+  it('given an unreachable approach (detour over the chase limit), stops with target_lost', () => {
     const base = content();
     const sim = createTestSimulation({
       modules: MODULES,

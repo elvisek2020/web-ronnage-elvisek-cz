@@ -7,8 +7,10 @@ import {
   buildContent,
   checkContent,
   checkIcuMessage,
+  findGenderedWording,
   flattenCatalog,
   formatIssues,
+  GENDER_CHECK_EXEMPT_KEYS,
   type ContentIssue,
 } from './index';
 
@@ -73,6 +75,7 @@ describe('checkContent on the broken fixture', () => {
       ['i18n/cs.yaml', undefined, 'missing required key "ui.version"'],
       ['i18n/cs.yaml', 'ui.players_online', 'must have an "other" branch'],
       ['i18n/cs.yaml', 'item.Bad_Key', 'key must be dotted snake_case'],
+      ['i18n/cs.yaml', 'error.unauthorized', 'gendered wording "Nejsi přihlášen"'],
       ['mobs/ghost_hound.yaml', 'name_key', 'i18n key "mob.ghost_hound.name" is missing'],
       ['mobs/ghost_hound.yaml', 'level', 'exceeds balance xp_curve.max_level (10)'],
       ['mobs/ghost_hound.yaml', 'drop_table', 'unknown drop_tables reference'],
@@ -88,6 +91,7 @@ describe('checkContent on the broken fixture', () => {
       ['maps/broken_field.tmj', 'layers.collision', 'water cell not blocked in 1 cell(s)'],
       ['maps/broken_field.tmj', 'objects.2', 'area name "Bad Area" must be snake_case'],
       ['maps/broken_field.tmj', 'objects.3', 'unknown prop model "watchtower"'],
+      ['maps/broken_field.tmj', 'objects.4', 'signpost needs a "label_key" string property'],
     ];
     expect(issues).toHaveLength(expected.length);
     for (const [file, path, message] of expected) {
@@ -138,7 +142,7 @@ describe('checkContent edge cases', () => {
     const blocked = zone
       .replace('spawn_point: { x: 60, z: 140 }', 'spawn_point: { x: 36, z: 111 }')
       .replace('position: { x: 52, z: 128 }', 'position: { x: 122, z: 60 }')
-      .replace('area: hollow_meadow }', 'area: no_such_area }');
+      .replace('area: honey_meadow }', 'area: no_such_area }');
     const issues = await issuesOf(await contentWith('zones/greenhollow.yaml', blocked));
     const at = (path: string) =>
       issues.filter((issue) => issue.path === path).map((i) => i.message);
@@ -193,6 +197,39 @@ describe('checkContent edge cases', () => {
     ]);
   });
 
+  it('requires every signpost label_key of a map in every catalog', async () => {
+    const catalog = await readFile(join(REAL_CONTENT, 'i18n/cs.yaml'), 'utf8');
+    expect(catalog).toContain('  to_rocky_slope: Ke Skalnatému svahu\n');
+    const dir = await contentWith(
+      'i18n/cs.yaml',
+      catalog.replace('  to_rocky_slope: Ke Skalnatému svahu\n', ''),
+    );
+    const issues = await issuesOf(dir);
+    // S1 and S4 each have one "Ke Skalnatému svahu" board.
+    expect(issues).toHaveLength(2);
+    for (const issue of issues) {
+      expect(issue.file).toBe('maps/greenhollow.tmj');
+      expect(issue.path).toMatch(/^objects\.\d+$/);
+      expect(issue.message).toBe('i18n key "sign.to_rocky_slope" is missing in i18n/cs.yaml');
+    }
+  });
+
+  it('rejects gendered wording in the catalog', async () => {
+    const catalog = await readFile(join(REAL_CONTENT, 'i18n/cs.yaml'), 'utf8');
+    const dir = await contentWith(
+      'i18n/cs.yaml',
+      catalog.replace('title: Tvoje postava padla', 'title: Padl jsi'),
+    );
+    expect(await issuesOf(dir)).toEqual([
+      expect.objectContaining({
+        file: 'i18n/cs.yaml',
+        path: 'ui.death.title',
+        message:
+          'gendered wording "Padl jsi" (address the player neutrally, docs/milestones/M4.2.md §8.2)',
+      }),
+    ]);
+  });
+
   it('checks max_waypoints against the protocol path limit', async () => {
     const balance = await readFile(join(REAL_CONTENT, 'balance.yaml'), 'utf8');
     const dir = await contentWith(
@@ -208,7 +245,7 @@ describe('checkContent edge cases', () => {
     ]);
   });
 
-  it('requires max_search_nodes to cover the area of a max_path_length_m search', async () => {
+  it('requires max_search_nodes to cover the area of a max_detour_path_length_m search', async () => {
     const balance = await readFile(join(REAL_CONTENT, 'balance.yaml'), 'utf8');
     const dir = await contentWith(
       'balance.yaml',
@@ -217,7 +254,7 @@ describe('checkContent edge cases', () => {
     const issues = await issuesOf(dir);
     expect(issues).toHaveLength(1);
     expect(issues[0]).toMatchObject({ file: 'balance.yaml', path: 'movement.max_search_nodes' });
-    expect(issues[0]?.message).toContain('16000 is below the area a 160 m path search can cover');
+    expect(issues[0]?.message).toContain('16000 is below the area a 200 m path search can cover');
   });
 
   it('requires balance.yaml and i18n catalogs', async () => {
@@ -271,5 +308,54 @@ describe('i18n helpers', () => {
     ],
   ])('checkIcuMessage(%j)', (message, error) => {
     expect(checkIcuMessage(message)).toBe(error);
+  });
+
+  it.each([
+    // 1. bracket / slash suffixes
+    ['Potvrdil(a) jsem.', 'Potvrdil(a)'],
+    ['Jsi přihlášen/a.', 'přihlášen/a'],
+    ['Vítej, hráč(ka)!', 'hráč(ka)'],
+    // 2. past tense + jsi
+    ['Padl jsi.', 'Padl jsi'],
+    ['Zabila jsi vlka.', 'Zabila jsi'],
+    // 3. jsi / ses / sis + past tense
+    ['Už jsi byl přihlášen.', 'jsi byl'],
+    ['Právě ses přihlásila.', 'ses přihlásila'],
+    // 4. jsi + adjective / passive participle
+    ['Jsi mrtvý.', 'Jsi mrtvý'],
+    ['Nejsi přihlášen.', 'Nejsi přihlášen'],
+    ['Jsi připravena?', 'Jsi připravena'],
+    // 5. -l tě / ti / tebe
+    ['Zabil tě vlk.', 'Zabil tě'],
+    ['ŘEKL TI TO.', 'ŘEKL TI'],
+  ])('findGenderedWording flags %j', (message, match) => {
+    expect(findGenderedWording(message)).toBe(match);
+  });
+
+  it.each([
+    'Cíl už je mrtvý.',
+    'Vrátíš se na tržiště.',
+    'Spojení bylo přerušeno.',
+    'Tvoje postava padla.',
+    'Nepřítel poražen: {name}',
+    'Na zadaný e-mail pošleme odkaz.',
+    'Smrtelný úder: {name}.',
+    'Už mám potvrzeno',
+    '{count, plural, one {# hráč} few {# hráči} other {# hráčů}}',
+    'Pokud registrace nebyla od tebe, tuto zprávu ignoruj.',
+    'Zkus to prosím za chvíli.',
+    'cesta a/b',
+  ])('findGenderedWording accepts the neutral %j', (message) => {
+    expect(findGenderedWording(message)).toBeUndefined();
+  });
+
+  it('has no gender-check exemptions and a clean real catalog', async () => {
+    expect([...GENDER_CHECK_EXEMPT_KEYS]).toEqual([]);
+    const result = await checkContent(REAL_CONTENT);
+    if (!result.ok) throw new Error(formatIssues(result.issues));
+    const gendered = Object.entries(result.bundle.i18n.cs).filter(
+      ([, message]) => findGenderedWording(message) !== undefined,
+    );
+    expect(gendered).toEqual([]);
   });
 });

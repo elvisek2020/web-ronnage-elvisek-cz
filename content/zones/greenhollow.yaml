@@ -7,9 +7,13 @@ size: { width: 256, depth: 256 }
 # Market square of the walled town, must match the `player_spawn` object of the map.
 spawn_point: { x: 60, z: 140 }
 # Mob spawns (M3): `area` names a mob_area rectangle of the map (docs/milestones/M3.md §4).
-# Forest hollow = hollow_meadow + hollow_edge, rocky slope = rocky_slope.
+# Forest hollow = hollow_meadow + hollow_edge, rocky slope = rocky_slope. M4.2: honey_meadow is the
+# beginner area north of the town (passive level-1 mobs, docs/milestones/M4.2.md §4); the wolf
+# pack of the hollow is smaller (6 -> 4).
 spawns:
-  - { mob: mob.grey_wolf, count: 6, area: hollow_meadow }
+  - { mob: mob.field_longear, count: 7, area: honey_meadow }
+  - { mob: mob.moss_beetle, count: 5, area: honey_meadow }
+  - { mob: mob.grey_wolf, count: 4, area: hollow_meadow }
   - { mob: mob.thornback_boar, count: 3, area: hollow_meadow }
   - { mob: mob.forest_weaver, count: 4, area: hollow_edge }
   - { mob: mob.rock_beetle, count: 5, area: rocky_slope }

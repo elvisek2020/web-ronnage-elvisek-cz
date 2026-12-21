@@ -17,8 +17,9 @@ Co bot dělá:
    2 matchmakingy za sekundu.
 4. Dokud běh neskončí, chodí. Když stojí a uběhla pauza 1–4 s, vybere náhodné průchozí místo do
    `--wander-radius` (z navigační mřížky v content bundlu, jen místa spojená se spawnem) a pošle
-   `move_to`. Počítá zprávy `path`, `move_rejected` podle důvodu, `error`, výpadky spojení
-   a požadavky bez odpovědi.
+   `move_to`. Počítá zprávy `path` (z nich zvlášť částečné cesty s `partial: true`, M4.2),
+   `move_rejected` podle důvodu (včetně `detour`, M4.2), `error`, výpadky spojení a požadavky bez
+   odpovědi. Řádek `moves:` v souhrnu ukazuje `N paths (P partial)` a zvlášť `detour D`.
 5. Boj (M3): když bota zabije mob (zpráva `died`), za 1–3 s pošle `respawn` (dokud je mrtvý,
    zkouší to znovu každých 5 s). Mrtvý ani útočící bot nechodí. S `--attack` bot každých 8–20 s
    zaútočí (`attack`) na nejbližšího živého moba do 30 m ze svého `state.mobs`. Počítá útoky,
@@ -69,7 +70,7 @@ Návratové kódy skriptu: `0` všichni boti se připojili, žádné chyby a pla
 `1` selhání (důvody vypíše poslední řádek), `2` špatné argumenty nebo nečitelný bundle. pnpm
 může kód `2` ohlásit jako obecné selhání (1), skutečný důvod je ve výpisu.
 
-Odmítnuté pohyby (`too_far`, `unreachable`, `busy`, u mrtvého bota `immobile`…) ani odmítnuté
+Odmítnuté pohyby (`too_far`, `detour`, `unreachable`, `busy`, u mrtvého bota `immobile`…) ani odmítnuté
 útoky (`combat_rejected`) nejsou chyba, jen se počítají. Chybou jsou
 zprávy `error` od serveru, výpadky spojení a odpojení, o které bot nežádal.
 

@@ -69,7 +69,10 @@ ukládat. M4 (statistiky, XP) a M5 (loot) na to navážou, takže hranice musí 
     `balance.combat.logout_linger_max_s` (30 s), proběhne běžný odchod a uložení (mrtvá = `hp 0`
     → příště spawn na náměstí). Nový vstup téže postavy během čekání převezme existující entitu
     (stejné id, stejné HP) jako při převzetí jiným tabem. Vypnutí serveru (`shutdown`) čekání
-    nepoužije.
+    nepoužije. Od M4.2 (`docs/milestones/M4.2.md` §7.2) room postavu uloží hned na začátku čekání
+    (úroveň, XP, SP, HP/MP, pozice; účet drží `CharacterSaveBarrier`, dokud uložení neskončí),
+    aby seznam postav hned po odchodu ukazoval aktuální úroveň; závěrečné uložení při odebrání
+    proběhne jako dřív.
 11. **Převzetí a reconnect přenášejí bojový stav (doplněno po revizi M3).** Převzetí postavy
     novým tabem/zařízením ukončí na serveru auto-útok i `Target` (nový klient začíná bez cíle,
     server tedy nebojuje za klienta, který boj nevidí ani nezastaví); mrtvé postavě se znovu pošle

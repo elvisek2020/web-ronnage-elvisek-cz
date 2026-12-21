@@ -1,0 +1,7 @@
+id: drop.field_longear
+# Loot is implemented in M5; the table is already validated. Beginner mob: little money.
+currency: { min: 1, max: 3, chance: 0.5 }
+groups:
+  - chance: 0.05
+    items:
+      - { item: item.healing_draught, min: 1, max: 1, weight: 100 }

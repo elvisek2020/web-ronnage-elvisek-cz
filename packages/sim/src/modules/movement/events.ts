@@ -18,6 +18,12 @@ declare module '../../core/events' {
       tick: number;
       /** A* node expansions of the search (deterministic; for metrics). */
       searchNodes: number;
+      /**
+       * M4.2 (ADR 0012): `true` when the path was cut to the walk limit because the shortest path
+       * is longer (`PlanMoveOptions.allowPartial`); `points` then end at the cut point, not at the
+       * target. Absent otherwise.
+       */
+      partial?: boolean;
     };
     /** The entity stopped walking (arrived at the last waypoint, or `movement.stop`). */
     'movement.stopped': {

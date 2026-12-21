@@ -5,7 +5,15 @@ import { pathSearchAreaCells } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import { createTestContent, createTestMap, createTestZone } from '../../testing';
 import { isCellWalkable, navGridFor, type GridCell, type NavGrid } from '../spatial';
-import { findPath, hasLineOfSight, pathCostBound, smoothPath, STEP_COST } from './index';
+import {
+  findPath,
+  hasLineOfSight,
+  pathCostBound,
+  smoothPath,
+  STEP_COST,
+  truncatePath,
+} from './index';
+import { pathLength } from './pathfinding';
 
 /** Grid from ASCII rows (`#` blocked), via a test zone + compiled test map. */
 function gridOf(rows: readonly string[]): NavGrid {
@@ -349,5 +357,64 @@ describe('movement.smoothPath', () => {
     for (let i = 2; i < points.length; i++) {
       expect(hasLineOfSight(grid, points[i - 1]!, points[i]!)).toBe(true);
     }
+  });
+});
+
+describe('truncatePath (M4.2, ADR 0012)', () => {
+  const L = [
+    { x: 0, z: 0 },
+    { x: 10, z: 0 },
+    { x: 10, z: 10 },
+  ];
+
+  it('cuts inside a segment at exactly the limit', () => {
+    const cut = truncatePath(L, 13);
+    expect(cut).toEqual([
+      { x: 0, z: 0 },
+      { x: 10, z: 0 },
+      { x: 10, z: 3 },
+    ]);
+    expect(pathLength(cut)).toBeCloseTo(13, 9);
+  });
+
+  it('cuts the first segment, keeping >= 2 points', () => {
+    const cut = truncatePath(L, 4);
+    expect(cut).toEqual([
+      { x: 0, z: 0 },
+      { x: 4, z: 0 },
+    ]);
+  });
+
+  it('interpolates along a diagonal segment', () => {
+    const cut = truncatePath(
+      [
+        { x: 1, z: 1 },
+        { x: 4, z: 5 },
+      ],
+      2.5,
+    );
+    expect(cut[1]?.x).toBeCloseTo(2.5, 12);
+    expect(cut[1]?.z).toBeCloseTo(3, 12);
+    expect(pathLength(cut)).toBeCloseTo(2.5, 12);
+  });
+
+  it('given a corner exactly on the cut, ends at the corner without a duplicate', () => {
+    expect(truncatePath(L, 10)).toEqual([
+      { x: 0, z: 0 },
+      { x: 10, z: 0 },
+    ]);
+  });
+
+  it('given a path no longer than the limit, returns a fresh copy', () => {
+    const exact = truncatePath(L, 20);
+    const longer = truncatePath(L, 100);
+    expect(exact).toEqual(L);
+    expect(longer).toEqual(L);
+    expect(longer).not.toBe(L);
+    expect(longer[0]).not.toBe(L[0]);
+  });
+
+  it('given an empty input, returns an empty path', () => {
+    expect(truncatePath([], 5)).toEqual([]);
   });
 });

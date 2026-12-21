@@ -1,5 +1,7 @@
 /**
- * Tiny hand-written zone scene for unit tests (4 x 3 m, 1 m ground cells). Not used by the app.
+ * Tiny hand-written zone scenes for unit tests (1 m ground cells). Not used by the app.
+ *
+ * `tinyScene` (4 x 3 m):
  *
  * Ground (row 0 = north):   grass  grass  water  dirt
  *                           rock   grass  water  bridge
@@ -47,5 +49,53 @@ export function tinyScene(): ZoneScene {
     spawns: [{ kind: 'player_spawn', name: 'start', x: 1.5, z: 1.5 }],
     areas: [],
     props: PROPS.map((prop) => ({ ...prop })),
+  };
+}
+
+/**
+ * Stream crossing for M4.2 tests (5 x 4 m): a ford across the water and two signposts, one with
+ * three boards (same x/z, stacked top-down) and one with a single board.
+ *
+ * Ground (row 0 = north):   grass  water  water  water  grass
+ *                           dirt   ford   ford   ford   dirt
+ *                           grass  ford   ford   ford   grass
+ *                           grass  water  water  water  grass
+ */
+const CROSSING: GroundType[][] = [
+  ['grass', 'water', 'water', 'water', 'grass'],
+  ['dirt', 'ford', 'ford', 'ford', 'dirt'],
+  ['grass', 'ford', 'ford', 'ford', 'grass'],
+  ['grass', 'water', 'water', 'water', 'grass'],
+];
+
+const CROSSING_PROPS: MapProp[] = [
+  // West pole: towards the east bank (+x), back north (-z), south (+z).
+  { model: 'signpost', x: 0.5, z: 2.5, rot: Math.PI / 2, scale: 1, label_key: 'sign.to_hollow' },
+  { model: 'tree_pine', x: 0.5, z: 0.5, rot: 0, scale: 1 },
+  { model: 'signpost', x: 0.5, z: 2.5, rot: Math.PI, scale: 1, label_key: 'sign.to_town' },
+  {
+    model: 'signpost',
+    x: 0.505,
+    z: 2.495,
+    rot: 0,
+    scale: 1,
+    label_key: 'sign.to_honey_meadow',
+  },
+  // East pole: one board pointing west (-x).
+  { model: 'signpost', x: 4.5, z: 2.5, rot: -Math.PI / 2, scale: 1, label_key: 'sign.to_town' },
+];
+
+export function crossingScene(): ZoneScene {
+  const palette = [...GROUND_TYPES];
+  const cells = CROSSING.flat().map((type) => palette.indexOf(type));
+  return {
+    id: 'map.crossing',
+    source: 'crossing.tmj',
+    width_m: 5,
+    depth_m: 4,
+    ground: { cell_size_m: 1, cols: 5, rows: 4, palette, runs: encodeGroundRuns(cells) },
+    spawns: [{ kind: 'player_spawn', name: 'start', x: 0.5, z: 1.5 }],
+    areas: [],
+    props: CROSSING_PROPS.map((prop) => ({ ...prop })),
   };
 }

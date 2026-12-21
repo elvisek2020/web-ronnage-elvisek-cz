@@ -1,7 +1,9 @@
 import { AUTH_LIMITS } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
+import { createLogo } from '../backdrop';
 import { el, errorBox, field, showError, type Screen } from '../dom';
 import { errorOf, validateAuthForm, type AuthMode, type FormError } from '../forms';
+import { icon } from '../icons';
 
 export interface AuthScreenOptions {
   t: Translate;
@@ -12,6 +14,8 @@ export interface AuthScreenOptions {
   /** Shown when the screen opens (e.g. "session expired"). */
   notice?: FormError | null;
   initialMode?: AuthMode;
+  /** M4.4: "Zpět" to the title screen (Esc does the same). */
+  back?: () => void;
 }
 
 /** Login / registration with two tabs sharing one form. */
@@ -103,6 +107,9 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     showError(error, t, null);
   }
 
+  // Disabled while a request is in flight: its result navigates, so the player stays on the form.
+  const back = options.back ? backButton(t('ui.title.back'), options.back) : null;
+
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (busy) return;
@@ -117,6 +124,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     }
     busy = true;
     submit.disabled = true;
+    if (back) back.disabled = true;
     showError(error, t, null);
     const action = mode === 'register' ? options.register : options.login;
     action(result.email, result.password)
@@ -127,6 +135,7 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
       .finally(() => {
         busy = false;
         submit.disabled = false;
+        if (back) back.disabled = false;
       });
   });
 
@@ -135,15 +144,28 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
 
   const element = el(
     'section',
-    { className: 'screen screen--center' },
+    { className: 'screen screen--center screen--shell' },
     el(
       'div',
-      { className: 'panel panel--narrow' },
-      el('h1', { className: 'panel__title', text: t('app.title') }),
+      { className: 'panel panel--narrow panel--glass' },
+      back,
+      el('h1', { className: 'panel__title panel__title--logo' }, createLogo(t, 'small')),
       el('p', { className: 'panel__subtitle', text: t('ui.auth.subtitle') }),
       tabs,
       form,
     ),
   );
   return { element };
+}
+
+/** Small "← Zpět" button in the panel's top-left corner (M4.4). */
+export function backButton(label: string, onClick: () => void): HTMLButtonElement {
+  const element = el(
+    'button',
+    { className: 'button button--ghost button--small shell-back', attrs: { type: 'button' } },
+    icon('back'),
+    el('span', { text: label }),
+  );
+  element.addEventListener('click', onClick);
+  return element;
 }

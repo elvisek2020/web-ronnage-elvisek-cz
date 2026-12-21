@@ -12,6 +12,8 @@ const { version } = JSON.parse(readFileSync(new URL('version.json', repoRoot), '
 /** The parts of the content bundle the client build reads (validated by content-build). */
 interface ClientBundleView {
   i18n?: { cs?: unknown };
+  /** Client audio manifest (M4.4), validated by content-build; absent without content/audio.yaml. */
+  audio?: unknown;
   zones?: Record<string, { map?: unknown }>;
   maps?: Record<string, ZoneMap>;
 }
@@ -101,12 +103,14 @@ export default defineConfig(({ mode }) => {
   // /api/* -> server (path kept), /health -> server.
   const serverUrl = env.RONNAGE_SERVER_URL ?? 'http://127.0.0.1:2567';
   const bundlePath = bundlePathOf(env);
+  const bundle = readBundle(bundlePath);
 
   return {
     plugins: [ronnageZoneScenes(bundlePath)],
     define: {
       __APP_VERSION__: JSON.stringify(version),
-      __I18N_CATALOG_CS__: JSON.stringify(czechCatalogOf(readBundle(bundlePath), bundlePath)),
+      __I18N_CATALOG_CS__: JSON.stringify(czechCatalogOf(bundle, bundlePath)),
+      __AUDIO_MANIFEST__: JSON.stringify(bundle.audio ?? null),
     },
     server: {
       host: '127.0.0.1',

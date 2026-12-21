@@ -1,8 +1,9 @@
 /**
  * The 3D view: zone terrain and props (or the placeholder scenery), player figures, the move
  * marker and a camera that follows the own character. Fed by the app from server messages and
- * state callbacks; holds no game rules. The own character is drawn with light prediction
- * (`SelfMotion`), everybody else ~120 ms in the past (interpolation buffers).
+ * state callbacks; holds no game rules. The own character follows the server paths at once
+ * (`SelfMotion`, no straight-line prediction, ADR 0012), everybody else ~120 ms in the past
+ * (interpolation buffers).
  */
 import type { ZoneScene } from '@ronnage/content-schema';
 import { Raycaster, Vector2, Vector3, type Camera } from 'three';
@@ -18,7 +19,8 @@ import { MobFigures } from './mobs';
 import { MoveMarker } from './move-marker';
 import { PlayerFigures } from './players';
 import { SelectionRing } from './selection';
-import { startRenderer, type RenderView } from './renderer';
+import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
+import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
 import { SelfMotion } from './self-motion';
 import { smoothingFactor } from './smoothing';
 import { createWorldScene, type WorldScene, type ZoneLayout } from './world-scene';
@@ -50,9 +52,14 @@ export class WorldView {
   private selfId: number | null = null;
   private yawInput: YawInput = () => 0;
 
-  /** Throws when WebGL is unavailable. */
-  constructor(container: HTMLElement, t: Translate) {
-    this.world = createWorldScene();
+  /** Throws when WebGL is unavailable. `quality` (M4.4) is the initial graphics profile. */
+  constructor(
+    container: HTMLElement,
+    t: Translate,
+    private quality: RenderQuality = DEFAULT_RENDER_QUALITY,
+  ) {
+    this.world = createWorldScene((key) => t(key));
+    this.world.setQuality(this.quality);
     this.players = new PlayerFigures(
       this.world.scene,
       (classId) => this.classColors.get(classId) ?? FALLBACK_CLASS_COLOR,
@@ -63,7 +70,13 @@ export class WorldView {
     this.levelUps = new LevelUpEffects(this.world.scene);
     this.ring = new SelectionRing(this.world.scene);
     this.marker = new MoveMarker(this.world.scene);
-    this.view = startRenderer(container, this.world.scene, this.rig, (dtS) => this.frame(dtS));
+    this.view = startRenderer(
+      container,
+      this.world.scene,
+      this.rig,
+      (dtS) => this.frame(dtS),
+      this.quality,
+    );
   }
 
   get camera(): Camera {
@@ -79,7 +92,7 @@ export class WorldView {
     this.yawInput = input;
   }
 
-  /** Walking speed for prediction (`welcome.playerSpeedMps`). */
+  /** Fallback walking speed of the own figure (`welcome.playerSpeedMps`). */
   setPlayerSpeed(mps: number): void {
     this.self.setSpeed(mps);
   }
@@ -171,7 +184,7 @@ export class WorldView {
   }
 
   setSelf(id: number | null): void {
-    // `self` is repeated after a reconnection: keep the prediction state for the same entity.
+    // `self` is repeated after a reconnection: keep the motion state for the same entity.
     if (id === this.selfId) return;
     this.selfId = id;
     this.players.setSelf(id);
@@ -180,15 +193,22 @@ export class WorldView {
     if (snapshot) this.self.authoritative(snapshot);
   }
 
-  /** A `move_to` with `seq` was sent: show the marker and start walking at once. */
-  predictMove(x: number, z: number, seq: number): void {
+  /**
+   * A `move_to` with `seq` was sent: show the marker at once; the figure starts the new route only
+   * when its server `path` arrives (it never guesses a straight line through obstacles).
+   */
+  moveIntent(x: number, z: number, seq: number): void {
     this.marker.show(x, z, this.world.heightAt(x, z));
-    this.self.predict(x, z, seq);
+    this.self.intend(seq);
   }
 
-  /** The server's path for `seq`; false (ignored) unless it answers the newest intent. */
-  followPath(points: readonly number[], speed: number, seq: number): boolean {
+  /**
+   * The server's path for `seq`; false (ignored) unless it answers the newest intent. A partial
+   * path (long detour, ADR 0012) ends short of the target: the marker stays at the clicked point.
+   */
+  followPath(points: readonly number[], speed: number, seq: number, partial = false): boolean {
     if (!this.self.follow(points, speed, seq)) return false;
+    if (partial) return true;
     // Show where the character really goes (the server may have snapped the target).
     const x = points.at(-2);
     const z = points.at(-1);
@@ -228,6 +248,22 @@ export class WorldView {
     this.forgetSelf();
   }
 
+  /**
+   * Graphics quality (M4.4 §4.3): renderer + scene (fog, sun shadow map). Applies at once except
+   * antialias (next page load).
+   */
+  applyQuality(quality: RenderQuality): void {
+    if (sameRenderQuality(this.quality, quality)) return;
+    this.quality = quality;
+    this.view.setQuality(quality);
+    this.world.setQuality(quality);
+  }
+
+  /** Draw frames only while the world is visible (M4.4 §3.6): false pauses the render loop. */
+  setRendering(enabled: boolean): void {
+    this.view.setPaused(!enabled);
+  }
+
   dispose(): void {
     this.view.dispose();
     this.players.clear();
@@ -253,8 +289,8 @@ export class WorldView {
     const mobAt = target === null ? null : this.mobs.position(target);
     const at = mobAt ?? (target === null ? null : this.players.position(target));
     this.ring.place(at, mobAt ? 'mob' : 'player', dtS);
-    // Arrived, stopped or gave up: the target marker has done its job.
-    if (this.marker.visible && this.self.mode === 'idle') this.marker.hide();
+    // Arrived, stopped or gave up (no answer): the target marker has done its job.
+    if (this.marker.visible && this.self.mode === 'idle' && !this.self.pending) this.marker.hide();
     this.marker.update(dtS);
 
     const focus = this.players.selfPosition(this.selfPosition) ? this.selfPosition : this.home;

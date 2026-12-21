@@ -10,7 +10,8 @@ error:
   outdated_client: Zastaralý klient
   invalid_message: Neplatná zpráva
   rate_limited: Zpomal
-  unauthorized: Nepřihlášen
+  # Gendered on purpose (M4.2 §8.2): content:check must flag it.
+  unauthorized: Nejsi přihlášen
   server_error: Chyba serveru
   server_unavailable: Server nedostupný
   webgl_unavailable: Bez WebGL
@@ -49,6 +50,7 @@ ui.world.rejoin: x
 ui.world.back_to_characters: x
 ui.world.players_nearby: x
 ui.world.controls_hint: x
+ui.world.partial_path: x
 error.passwords_mismatch: x
 error.character_not_found: x
 error.kicked_duplicate_login: x
@@ -69,6 +71,7 @@ error.not_found: x
 error.move_out_of_bounds: x
 error.move_blocked: x
 error.move_too_far: x
+error.move_detour: x
 error.move_unreachable: x
 error.server_busy: x
 ui.combat.nameplate_level: x
@@ -163,3 +166,102 @@ email.verify.expiry_minutes: x
 email.verify.ignore: x
 email.verify.signature: x
 email.verify.footer: x
+# M4.4 shell keys (required by content-build).
+ui.title.wordmark: x
+ui.title.tagline: x
+ui.title.menu_label: x
+ui.title.play: x
+ui.title.continue: x
+ui.title.signed_in_as: x
+ui.title.settings: x
+ui.title.controls: x
+ui.title.about: x
+ui.title.logout: x
+ui.title.back: x
+ui.title.sound_on: x
+ui.title.sound_off: x
+ui.title.quality_toggle: x
+ui.title.hints_label: x
+ui.title.hint_navigate_keys: x
+ui.title.hint_navigate: x
+ui.title.hint_confirm_keys: x
+ui.title.hint_confirm: x
+ui.title.hint_back_keys: x
+ui.title.hint_back: x
+ui.about.title: x
+ui.about.text: x
+ui.about.credits_title: x
+ui.about.credits_text: x
+ui.about.version: x
+ui.about.close: x
+ui.lobby.title: x
+ui.lobby.list_label: x
+ui.lobby.slots: x
+ui.lobby.new_character: x
+ui.lobby.cancel_create: x
+ui.lobby.account: x
+ui.lobby.back_to_title: x
+ui.lobby.preview_label: x
+ui.lobby.preview_new: x
+ui.lobby.preview_unavailable: x
+ui.lobby.selected_class: x
+ui.menu.title: x
+ui.menu.resume: x
+ui.menu.settings: x
+ui.menu.controls: x
+ui.menu.leave: x
+ui.menu.logout: x
+ui.menu.close_hint: x
+ui.menu.running_note: x
+ui.settings.title: x
+ui.settings.section_audio: x
+ui.settings.section_graphics: x
+ui.settings.section_camera: x
+ui.settings.master: x
+ui.settings.music: x
+ui.settings.sfx: x
+ui.settings.ui: x
+ui.settings.ambient: x
+ui.settings.mute: x
+ui.settings.volume_value: x
+ui.settings.audio_locked: x
+ui.settings.quality: x
+ui.settings.quality_low: x
+ui.settings.quality_medium: x
+ui.settings.quality_high: x
+ui.settings.quality_hint: x
+ui.settings.reload_note: x
+ui.settings.show_fps: x
+ui.settings.fps: x
+ui.settings.camera_sensitivity: x
+ui.settings.camera_sensitivity_value: x
+ui.settings.camera_invert: x
+ui.settings.reset: x
+ui.settings.close: x
+ui.settings.stored_note: x
+ui.controls.title: x
+ui.controls.close: x
+ui.controls.section_movement: x
+ui.controls.section_combat: x
+ui.controls.section_camera: x
+ui.controls.section_interface: x
+ui.controls.move: x
+ui.controls.move_keys: x
+ui.controls.stop: x
+ui.controls.stop_keys: x
+ui.controls.select: x
+ui.controls.select_keys: x
+ui.controls.tab_target: x
+ui.controls.tab_target_keys: x
+ui.controls.attack: x
+ui.controls.attack_keys: x
+ui.controls.clear_target: x
+ui.controls.clear_target_keys: x
+ui.controls.zoom: x
+ui.controls.zoom_keys: x
+ui.controls.rotate: x
+ui.controls.rotate_keys: x
+ui.controls.character: x
+ui.controls.character_keys: x
+ui.controls.menu: x
+ui.controls.menu_keys: x

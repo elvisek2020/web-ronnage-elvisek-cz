@@ -24,14 +24,17 @@ import {
 } from '@ronnage/content-schema';
 import { zlibDeflate } from './deflate';
 import {
+  BEGINNER_AREA_NAME,
   BORDER_M,
   BRIDGE,
   CLEARING,
   EAST_FIELDS,
+  FORD,
   FOREST,
   GATE_PROP,
   GATE_Z0,
   GATE_Z1,
+  HONEY_MEADOW_BUSHES,
   HOUSES,
   KEEP_FREE_POINTS,
   KEEP_FREE_SEGMENTS,
@@ -46,6 +49,9 @@ import {
   PLAYER_SPAWN,
   rect,
   ROCKY_SLOPE,
+  SIGNPOST_RESERVE_M,
+  SIGNPOSTS,
+  signRotationDeg,
   STALLS,
   STREAM_HALF_WIDTH_M,
   streamCentreX,
@@ -105,6 +111,7 @@ const TERRAIN_COLORS: Record<GroundType, Rgba> = {
   water: [64, 124, 190, 255],
   rock: [122, 116, 108, 255],
   bridge: [140, 92, 46, 255],
+  ford: [128, 176, 196, 255],
 };
 
 const GROUND_INDEX = Object.fromEntries(GROUND_TYPES.map((type, index) => [type, index])) as Record<
@@ -217,6 +224,8 @@ interface PropSpec {
   height?: number;
   /** Write as an axis-aligned rectangle (footprint) instead of a point. */
   rect?: boolean;
+  /** `signpost` only: i18n key of the board text (string property `label_key`, M4.2). */
+  labelKey?: string;
 }
 
 function floatProperty(name: string, value: number): TiledProperty {
@@ -236,6 +245,8 @@ export function generateGreenhollow(seed = DEFAULT_SEED): GeneratedMap {
   paintTown(canvas, props);
   paintStreamAndBridge(canvas, props);
   paintPasture(canvas, props);
+  placeBeginnerMeadow(props);
+  placeSignposts(props);
   paintBorder(canvas);
   reserveFreeSpace(canvas);
   scatterNature(canvas, props, seed, noiseSeed);
@@ -408,6 +419,8 @@ function paintStreamAndBridge(canvas: Canvas, props: PropSpec[]): void {
     }
   });
   canvas.paint(BRIDGE, 'bridge', 0);
+  // M4.2: shallow ford north of the bridge (walkable, drawn differently from deep water).
+  canvas.paint(FORD, 'ford', 0);
   props.push({
     model: 'bridge',
     x: (BRIDGE.x0 + BRIDGE.x1) / 2,
@@ -444,6 +457,31 @@ function paintPasture(canvas: Canvas, props: PropSpec[]): void {
   }
 }
 
+/** M4.2 beginner meadow: clean grass (reserved from scatter) with a few fixed bushes. */
+function placeBeginnerMeadow(props: PropSpec[]): void {
+  HONEY_MEADOW_BUSHES.forEach((bush, i) =>
+    props.push({ model: 'bush', x: bush.x, z: bush.z, rotationDeg: (i * 71) % 360, scale: 0.85 }),
+  );
+}
+
+/**
+ * M4.2 signposts: one `signpost` prop per board at the pole position, boards in the listed order
+ * (top-down), each turned towards its target. Visual only: no collision is painted.
+ */
+function placeSignposts(props: PropSpec[]): void {
+  for (const post of SIGNPOSTS) {
+    for (const board of post.boards) {
+      props.push({
+        model: 'signpost',
+        x: post.at.x,
+        z: post.at.z,
+        rotationDeg: round2(signRotationDeg(post.at, board.toward)),
+        labelKey: board.labelKey,
+      });
+    }
+  }
+}
+
 function paintBorder(canvas: Canvas): void {
   const s = ZONE_SIZE_M;
   const b = BORDER_M;
@@ -464,6 +502,10 @@ function reserveFreeSpace(canvas: Canvas): void {
   };
   canvas.forRect(expand(TOWN, 4), reserve);
   canvas.forRect(expand(BRIDGE, 4), reserve);
+  canvas.forRect(expand(FORD, 3), reserve);
+  const beginnerArea = MOB_AREAS.find((entry) => entry.name === BEGINNER_AREA_NAME)?.area;
+  if (beginnerArea) canvas.forRect(expand(beginnerArea, 1), reserve);
+  for (const post of SIGNPOSTS) canvas.forCircle(post.at.x, post.at.z, SIGNPOST_RESERVE_M, reserve);
   canvas.forRect(expand(PASTURE, 1.5), reserve);
   canvas.forRect(expand(CLEARING, 2), reserve);
   canvas.forRect(rect(0, 0, ZONE_SIZE_M, ZONE_SIZE_M), (index, x, z) => {
@@ -700,6 +742,9 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
   }));
   const propObjects: TiledObject[] = props.map((prop) => {
     const properties: TiledProperty[] = [];
+    if (prop.labelKey !== undefined) {
+      properties.push({ name: TILED_PROP_PROPERTIES.label, type: 'string', value: prop.labelKey });
+    }
     if (prop.rotationDeg)
       properties.push(floatProperty(TILED_PROP_PROPERTIES.rotation, prop.rotationDeg));
     if (prop.scale !== undefined && prop.scale !== 1) {

@@ -1,8 +1,9 @@
 /**
  * World input (M2 §7.1, M3 §7): left click on an entity -> select it, on the ground -> walk there;
  * right click (no drag) on an entity, `F` or the attack button -> auto-attack; Tab -> next nearest
- * mob; Esc -> clear the target; `S` -> stop; right-drag or Q/E -> turn the camera (limited). The ground is the plane y = 0 (terrain heights are cosmetic). Clicks
- * on HUD panels never reach the canvas; only clicks whose target is the canvas itself count.
+ * mob; Esc -> clear the target; `S` -> stop; right-drag or Q/E -> orbit the camera (360°). The
+ * ground is the plane y = 0 (terrain heights are cosmetic). Clicks on HUD panels never reach the
+ * canvas; only clicks whose target is the canvas itself count.
  * The pure parts (ray/plane math, throttle, key mapping) are exported for tests.
  */
 import { Raycaster, Vector2, type Camera, type Ray } from 'three';

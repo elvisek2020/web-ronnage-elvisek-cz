@@ -457,9 +457,9 @@ describe('movement on hand-made maps', () => {
     expect(isMoving(sim.world, e)).toBe(false);
   });
 
-  it('given the hard node cap, rejects a search that needs more expansions as too_far', () => {
+  it('given the hard node cap, rejects a search that needs more expansions as detour', () => {
     // content:check keeps the real cap above the length-bounded search area, so reaching it
-    // means "longer than allowed", never "no path".
+    // means "longer than allowed" (M4.2: detour), never "no path".
     const sim = newSim({ movement: { max_search_nodes: 5, search_credit_per_s: 1000 } });
     const e = place(sim, 10, 10);
     sim.enqueue(moveTo(e, 10.6, 10)); // 2 cells away: 2 expansions
@@ -467,7 +467,7 @@ describe('movement on hand-made maps', () => {
     sim.enqueue(moveTo(e, 20, 10)); // 20 cells away
     const report = sim.step();
     expect(report.commands.map((c) => c.result)).toEqual([
-      { ok: false, reason: MOVEMENT_ERRORS.too_far },
+      { ok: false, reason: MOVEMENT_ERRORS.detour },
     ]);
   });
 
@@ -489,14 +489,14 @@ describe('movement on hand-made maps', () => {
     expect(sections).toEqual([]);
   });
 
-  it('given a detour longer than max_path_length_m, proves too_far within the bounded area', () => {
+  it('given a detour longer than the search limit, proves detour within the bounded area', () => {
     const zoneId = mapZone(WALL_MAP).id;
-    const sim = newSim({ movement: { max_path_length_m: 8 } });
+    const sim = newSim({ movement: { max_path_length_m: 8, max_detour_path_length_m: 8 } });
     const e = place(sim, 1, 1, zoneId);
     sim.enqueue(moveTo(e, 1, 5)); // 4 m straight, ~15 m around the wall: > 8 m x 1.1
     expect(sim.step().commands[0]?.result).toEqual({
       ok: false,
-      reason: MOVEMENT_ERRORS.too_far,
+      reason: MOVEMENT_ERRORS.detour,
     });
   });
 
@@ -533,14 +533,16 @@ describe('movement on hand-made maps', () => {
     });
   });
 
-  it('rejects a detour longer than max_path_length_m or with too many waypoints as too_far', () => {
+  it('rejects a detour longer than the search limit or with too many waypoints as detour', () => {
     const zoneId = mapZone(WALL_MAP).id;
-    const short = newSim({ movement: { max_path_length_m: 12 } });
+    // The grid bound (12 m x GRID_PATH_SLACK) lets A* find the ~15 m path; the smoothed length
+    // check refuses it.
+    const short = newSim({ movement: { max_path_length_m: 12, max_detour_path_length_m: 12 } });
     const a = place(short, 1, 1, zoneId);
     short.enqueue(moveTo(a, 1, 5)); // 4 m straight, ~15 m around the wall
     short.enqueue(moveTo(a, 6, 1)); // 5 m straight, no wall in between
     expect(short.step().commands.map((c) => c.result)).toEqual([
-      { ok: false, reason: MOVEMENT_ERRORS.too_far },
+      { ok: false, reason: MOVEMENT_ERRORS.detour },
       { ok: true },
     ]);
 
@@ -549,7 +551,7 @@ describe('movement on hand-made maps', () => {
     few.enqueue(moveTo(b, 1, 5));
     few.enqueue(moveTo(b, 6, 1));
     expect(few.step().commands.map((c) => c.result)).toEqual([
-      { ok: false, reason: MOVEMENT_ERRORS.too_far },
+      { ok: false, reason: MOVEMENT_ERRORS.detour },
       { ok: true },
     ]);
   });
@@ -587,10 +589,10 @@ describe('movement search budget', () => {
     });
     const a = place(sim, 10, 10);
     const b = place(sim, 30, 30);
-    sim.enqueue(moveTo(a, 20, 10)); // needs 21 > the hard cap 12 -> too_far, 12 expansions used
+    sim.enqueue(moveTo(a, 20, 10)); // needs 21 > the hard cap 12 -> detour, 12 expansions used
     sim.enqueue(moveTo(b, 35, 30)); // needs 11 > 5
     expect(sim.step().commands.map((c) => c.result)).toEqual([
-      { ok: false, reason: MOVEMENT_ERRORS.too_far },
+      { ok: false, reason: MOVEMENT_ERRORS.detour },
       { ok: false, reason: MOVEMENT_ERRORS.busy },
     ]);
   });
@@ -602,7 +604,7 @@ describe('movement search budget', () => {
     const b = place(sim, 30, 30);
     sim.enqueue(moveTo(a, 20, 10)); // 21 -> 29 left
     sim.enqueue(moveTo(a, 0, 10)); // 21 -> 8 left
-    sim.enqueue(moveTo(a, 15, 10)); // needs 11 > 8: busy (not too_far: the cap was not the limit)
+    sim.enqueue(moveTo(a, 15, 10)); // needs 11 > 8: busy (not detour: the cap was not the limit)
     sim.enqueue(moveTo(b, 35, 30)); // another actor: own full credit
     expect(sim.step().commands.map((c) => c.result)).toEqual([
       { ok: true },
@@ -618,8 +620,8 @@ describe('movement search budget', () => {
 
   it('given three actors spamming expensive searches every tick, never refuses another actor’s short move', () => {
     // 60 x 30 m with a wall at z = 15 m open only at both ends. The attackers click 4 m across
-    // the wall from its middle: the detour (~60 m) is longer than max_path_length_m (40 m), so
-    // every such search explores the whole length-bounded area before answering too_far.
+    // the wall from its middle: the detour (~60 m) is longer than both path limits (40 m), so
+    // every such search explores the whole length-bounded area before answering detour.
     const fence = createTestMap(
       'map.test_fence',
       Array.from({ length: 60 }, (_, row) =>
@@ -631,6 +633,7 @@ describe('movement search budget', () => {
     const movement = {
       ...base.balance.movement,
       max_path_length_m: 40,
+      max_detour_path_length_m: 40,
       max_search_nodes: 7000,
       search_credit_per_s: 5000,
       search_budget_per_tick: 3000,
@@ -659,10 +662,10 @@ describe('movement search budget', () => {
       expect(results.at(-1), `victim at tick ${tick}`).toEqual({ ok: true });
       for (const r of results.slice(0, 3)) attackerResults.push(r.ok ? 'ok' : r.reason);
     }
-    expect(new Set(attackerResults)).toEqual(new Set(['too_far', 'busy']));
+    expect(new Set(attackerResults)).toEqual(new Set(['detour', 'busy']));
     // Each attacker is held to its own credit (one full search, then 500 nodes per tick) and the
     // zone budget: most of the 90 attempts are refused cheaply.
-    expect(attackerResults.filter((r) => r === 'too_far').length).toBeLessThanOrEqual(12);
+    expect(attackerResults.filter((r) => r === 'detour').length).toBeLessThanOrEqual(12);
   });
 
   it('keeps budgets of two simulations apart', () => {
@@ -782,14 +785,14 @@ describe('planMove (M3)', () => {
     expect(sim.world.get(e, MovePath)?.speed).toBe(5);
   });
 
-  it('given maxPathLengthM shorter than the detour, rejects with too_far; the default allows it', () => {
+  it('given maxPathLengthM shorter than the detour, rejects with detour; the default allows it', () => {
     const zoneId = mapZone(WALL_MAP).id;
     const sim = newSim();
     const e = place(sim, 1, 1, zoneId);
     // 4 m straight, ~15 m around the wall
     expect(planMove(contextOf(sim), e, { x: 1, z: 5 }, { maxPathLengthM: 8 })).toEqual({
       ok: false,
-      reason: MOVEMENT_ERRORS.too_far,
+      reason: MOVEMENT_ERRORS.detour,
     });
     expect(isMoving(sim.world, e)).toBe(false);
     expect(planMove(contextOf(sim), e, { x: 1, z: 5 }, { maxPathLengthM: 40 })).toEqual({
@@ -803,7 +806,7 @@ describe('planMove (M3)', () => {
     const e = place(sim, 1, 1, zoneId);
     expect(planMove(contextOf(sim), e, { x: 1, z: 5 }, { maxPathLengthM: 100 })).toEqual({
       ok: false,
-      reason: MOVEMENT_ERRORS.too_far,
+      reason: MOVEMENT_ERRORS.detour,
     });
   });
 
@@ -907,5 +910,148 @@ describe('stopMoving (M3)', () => {
     sim.step();
     stopMoving(contextOf(sim), e, 'stopped');
     expect(movementEvents([sim.step()])[0]).toMatchObject({ payload: { reason: 'stopped' } });
+  });
+});
+
+describe('partial paths and detour (M4.2, ADR 0012)', () => {
+  const zoneId = mapZone(WALL_MAP).id;
+  // From (1, 1) to (1, 5): 4 m straight, ~15.7 m around the wall through the gap at x 8..9.
+  const WALK = 6;
+  const SEARCH = 20;
+
+  function startedOf(reports: readonly TickReport[]) {
+    const started = movementEvents(reports).find((e) => e.type === 'movement.started');
+    if (started?.type !== 'movement.started') throw new Error('started expected');
+    return started.payload;
+  }
+
+  it('given a shortest path between the walk and the search limit, walks its first walk-limit metres as partial', () => {
+    const sim = newSim({
+      movement: { max_path_length_m: WALK, max_detour_path_length_m: SEARCH },
+    });
+    const grid = navGridFor(sim.content, zoneId);
+    const e = place(sim, 1, 1, zoneId);
+    sim.enqueue(moveTo(e, 1, 5, 7));
+    const first = sim.step();
+    expect(first.commands[0]?.result).toEqual({ ok: true });
+    const started = startedOf([first]);
+    expect(started.partial).toBe(true);
+    expect(started.seq).toBe(7);
+    expect(polylineLength(started.points)).toBeCloseTo(WALK, 6);
+    for (let i = 1; i < started.points.length; i++) {
+      expect(hasLineOfSight(grid, started.points[i - 1]!, started.points[i]!)).toBe(true);
+    }
+    const end = started.points.at(-1)!;
+    expect(isWalkable(grid, end.x, end.z)).toBe(true);
+    // The cut point lies before the gap, still south of the wall.
+    expect(end.z).toBeLessThan(3);
+    expect(sim.world.get(e, MovePath)?.waypoints.at(-1)).toEqual(end);
+    const { trail } = walk(sim, e);
+    for (const p of trail) expect(isWalkable(grid, p.x, p.z)).toBe(true);
+    expect(pos(sim, e)).toMatchObject(end);
+  });
+
+  it('omits partial when the whole path fits the walk limit', () => {
+    const sim = newSim({
+      movement: { max_path_length_m: WALK, max_detour_path_length_m: SEARCH },
+    });
+    const e = place(sim, 1, 1, zoneId);
+    sim.enqueue(moveTo(e, 6, 1));
+    const started = startedOf([sim.step()]);
+    expect(started).not.toHaveProperty('partial');
+    expect(started.points.at(-1)).toEqual({ x: 6, z: 1 });
+  });
+
+  it('given planMove without allowPartial (combat, AI), refuses the same detour as detour', () => {
+    const sim = newSim({
+      movement: { max_path_length_m: WALK, max_detour_path_length_m: SEARCH },
+    });
+    const e = place(sim, 1, 1, zoneId);
+    expect(planMove(contextOf(sim), e, { x: 1, z: 5 })).toEqual({
+      ok: false,
+      reason: MOVEMENT_ERRORS.detour,
+    });
+    expect(isMoving(sim.world, e)).toBe(false);
+    expect(planMove(contextOf(sim), e, { x: 1, z: 5 }, { allowPartial: true })).toEqual({
+      ok: true,
+    });
+  });
+
+  it('given maxPathLengthM with allowPartial, cuts at the tighter walk limit', () => {
+    const sim = newSim({
+      movement: { max_path_length_m: 12, max_detour_path_length_m: SEARCH },
+    });
+    const e = place(sim, 1, 1, zoneId);
+    const ctx = contextOf(sim);
+    expect(planMove(ctx, e, { x: 1, z: 5 }, { maxPathLengthM: 5, allowPartial: true })).toEqual({
+      ok: true,
+    });
+    const waypoints = sim.world.require(e, MovePath).waypoints;
+    expect(polylineLength([{ x: 1, z: 1 }, ...waypoints])).toBeCloseTo(5, 6);
+  });
+
+  it('given a shortest path longer than the search limit, rejects as detour', () => {
+    // 12 m x GRID_PATH_SLACK still lets A* find the grid path; the smoothed length (~15.7 m) is
+    // above the search limit.
+    const sim = newSim({ movement: { max_path_length_m: WALK, max_detour_path_length_m: 12 } });
+    const e = place(sim, 1, 1, zoneId);
+    sim.enqueue(moveTo(e, 1, 5));
+    const report = sim.step();
+    expect(report.commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.detour });
+    expect(movementEvents([report])).toEqual([]);
+    // A tighter search bound is proved by A* itself (the bounded area runs dry).
+    const proved = newSim({ movement: { max_path_length_m: 5, max_detour_path_length_m: 5 } });
+    const f = place(proved, 1, 1, zoneId);
+    proved.enqueue(moveTo(f, 1, 5));
+    expect(proved.step().commands[0]?.result).toEqual({
+      ok: false,
+      reason: MOVEMENT_ERRORS.detour,
+    });
+  });
+
+  it('keeps too_far for the straight line, also with allowPartial', () => {
+    const sim = newSim({ movement: { max_detour_path_length_m: 200 } });
+    const e = place(sim, 10, 10);
+    expect(planMove(contextOf(sim), e, { x: 90.01, z: 10 }, { allowPartial: true })).toEqual({
+      ok: false,
+      reason: MOVEMENT_ERRORS.too_far,
+    });
+  });
+
+  it('given more waypoints than max_waypoints after the cut, rejects as detour', () => {
+    // The cut path is start, the corner before the gap... at least 3 points > 2.
+    const sim = newSim({
+      movement: { max_path_length_m: 10, max_detour_path_length_m: SEARCH, max_waypoints: 2 },
+    });
+    const e = place(sim, 1, 1, zoneId);
+    sim.enqueue(moveTo(e, 1, 5));
+    expect(sim.step().commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.detour });
+    // A cut on the first segment fits (start + cut point).
+    const short = newSim({
+      movement: { max_path_length_m: 3, max_detour_path_length_m: SEARCH, max_waypoints: 2 },
+    });
+    const f = place(short, 1, 1, zoneId);
+    short.enqueue(moveTo(f, 1, 5));
+    const report = short.step();
+    expect(report.commands[0]?.result).toEqual({ ok: true });
+    expect(startedOf([report]).points).toHaveLength(2);
+  });
+
+  it('charges the partial search against the own credit like any other search', () => {
+    const sim = newSim({
+      movement: {
+        max_path_length_m: WALK,
+        max_detour_path_length_m: SEARCH,
+        max_search_nodes: 40,
+        search_credit_per_s: 10,
+      },
+    });
+    const e = place(sim, 1, 1, zoneId);
+    sim.enqueue(moveTo(e, 1, 5));
+    const report = sim.step();
+    // The grid detour needs more than 40 expansions: the cap answers detour, the credit is spent.
+    expect(report.commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.detour });
+    sim.enqueue(moveTo(e, 6, 1));
+    expect(sim.step().commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.busy });
   });
 });

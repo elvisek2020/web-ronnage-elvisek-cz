@@ -17,3 +17,7 @@ ops
 **/.env.*
 docker-compose*.yml
 apps/server/drizzle
+# Local raw art/audio packs and pilot renders (not in git, about 1.25 GB); the build uses only
+# the curated files under apps/client/public/.
+assets
+**/_evidence

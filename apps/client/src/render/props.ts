@@ -2,9 +2,10 @@
  * Procedural low-poly props of a zone scene (placeholder art from primitives, no assets).
  * Many small repeated props (trees, bushes, rocks) are drawn with one `InstancedMesh` per model
  * part; the few large ones (houses, walls, gate, fences, well, bridge, stalls) are merged into a
- * single vertex-coloured mesh. Props are decoration only: collision comes from the map's
- * `collision` layer on the server. Colour/scale/rotation jitter is derived from the prop index,
- * so the scene looks the same on every load.
+ * single vertex-coloured mesh; signposts have their own builder (`signposts.ts`). Props are
+ * decoration only: collision comes from the map's `collision` layer on the server.
+ * Colour/scale/rotation jitter is derived from the prop index, so the scene looks the same on
+ * every load.
  */
 import type { MapProp, PropModel, ZoneScene } from '@ronnage/content-schema';
 import {
@@ -64,9 +65,14 @@ export const DEFAULT_PROP_SIZE: Readonly<
   well: { width: 2.2, depth: 2.2, height: 2.6 },
   bridge: { width: 13, depth: 6, height: 1 },
   stall: { width: 3, depth: 2, height: 2.4 },
+  // Drawn by `signposts.ts` (pole + arrow boards with labels), never here; size for reference.
+  signpost: { width: 1.4, depth: 0.15, height: 2.4 },
 };
 
-/** Indices into `scene.props`, split into instanced groups per model and merged single props. */
+/**
+ * Indices into `scene.props`, split into instanced groups per model and merged single props.
+ * Signposts are left out: `signposts.ts` draws them (shared poles, text labels).
+ */
 export interface PropGroups {
   instanced: Map<InstancedModel, number[]>;
   single: number[];
@@ -76,6 +82,7 @@ export function groupProps(props: readonly MapProp[]): PropGroups {
   const instanced = new Map<InstancedModel, number[]>();
   const single: number[] = [];
   props.forEach((prop, index) => {
+    if (prop.model === 'signpost') return;
     if (isInstancedModel(prop.model)) {
       const list = instanced.get(prop.model) ?? [];
       list.push(index);

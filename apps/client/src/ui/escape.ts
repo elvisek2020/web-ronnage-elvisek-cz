@@ -1,0 +1,49 @@
+/**
+ * What the Esc key does (M4.4 §3.8). Pure so every branch is unit-tested; `App.escape()` feeds it
+ * the current state and performs the action. Order: an open overlay first (settings, controls,
+ * about – also inside the game menu), then in the world the game menu, the character panel and the
+ * target; otherwise Esc opens the game menu. On the login screen Esc goes back to the title (not
+ * while a login/registration request is in flight).
+ */
+import type { ShellScreen } from './screen-presentation';
+
+export interface EscapeState {
+  screen: ShellScreen;
+  /** An overlay panel is open above the screen (not counting the game menu itself). */
+  overlayOpen: boolean;
+  /** The in-world game menu is open. */
+  menuOpen: boolean;
+  /** The character stats panel (C) is open. */
+  statsOpen: boolean;
+  /** A target is selected and can be cleared now (alive and connected). */
+  hasTarget: boolean;
+  /**
+   * The key was pressed in a text field (e-mail, password, character name). Only "leave this
+   * panel" actions apply there (close an overlay, back to the title); world actions do not.
+   */
+  textEntry?: boolean;
+  /**
+   * A login/registration request from the auth screen is in flight: Esc must not leave the screen
+   * (the request's result would otherwise navigate away from wherever the player went).
+   */
+  authPending?: boolean;
+}
+
+export type EscapeAction =
+  | 'close_overlay'
+  | 'close_menu'
+  | 'close_stats'
+  | 'clear_target'
+  | 'open_menu'
+  | 'back_to_title'
+  | 'none';
+
+export function escapeAction(state: EscapeState): EscapeAction {
+  if (state.overlayOpen) return 'close_overlay';
+  if (state.screen === 'auth') return state.authPending === true ? 'none' : 'back_to_title';
+  if (state.screen !== 'world' || state.textEntry === true) return 'none';
+  if (state.menuOpen) return 'close_menu';
+  if (state.statsOpen) return 'close_stats';
+  if (state.hasTarget) return 'clear_target';
+  return 'open_menu';
+}

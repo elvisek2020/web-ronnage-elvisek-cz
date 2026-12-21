@@ -1,5 +1,7 @@
 # Czech texts (ICU MessageFormat). Keys may be nested; content-build flattens them to dotted keys
 # (ui.players_online). Czech plurals for whole numbers: one (1), few (2-4), other (0, 5+).
+# M4.2: every text addresses the player gender-neutrally (no "Padl jsi", "potvrdil(a)"):
+# content:check rejects typical gendered patterns (docs/milestones/M4.2.md §8.2).
 
 app:
   title: RonnAge
@@ -22,7 +24,7 @@ ui:
     password_hint: '{min, plural, one {Heslo musí mít aspoň # znak.} few {Heslo musí mít aspoň # znaky.} other {Heslo musí mít aspoň # znaků.}}'
     submit_login: Přihlásit se
     submit_register: Založit účet
-    register_notice: Na zadaný e-mail ti pošleme odkaz pro potvrzení účtu. Obnova hesla zatím není, heslo si proto dobře zapamatuj.
+    register_notice: Na zadaný e-mail pošleme odkaz pro potvrzení účtu. Obnova hesla zatím není, heslo si proto dobře zapamatuj.
     logout: Odhlásit se
   # M4.1: e-mail verification (docs/milestones/M4.1.md §8). Gender-neutral wording.
   verify:
@@ -35,7 +37,7 @@ ui:
     resend: Poslat znovu
     resend_cooldown: '{seconds, plural, one {Znovu za # sekundu} few {Znovu za # sekundy} other {Znovu za # sekund}}'
     resent: Poslali jsme nový odkaz. Starší odkazy už neplatí.
-    check: Už jsem potvrdil(a)
+    check: Už mám potvrzeno
     not_yet: E-mail zatím není potvrzený. Klikni na odkaz v e-mailu a zkus to znovu.
     verifying: Ověřuji odkaz…
     success: Hotovo, e-mail je potvrzený. Můžeš začít hrát.
@@ -58,7 +60,9 @@ ui:
     rejoin: Vstoupit znovu
     back_to_characters: Zpět na výběr postavy
     players_nearby: '{count, plural, =0 {V okolí nikdo není} one {V okolí je # hráč} few {V okolí jsou # hráči} other {V okolí je # hráčů}}'
-    controls_hint: 'Levé tlačítko: chůze a výběr cíle · pravé tlačítko nebo F: útok · Tab: další cíl · Esc: zrušit cíl · kolečko: přiblížení · Q/E nebo tažení pravým: otočení kamery · S: zastavit'
+    controls_hint: 'Levé tlačítko: chůze a výběr cíle · pravé tlačítko nebo F: útok · Tab: další cíl · Esc: zrušit cíl nebo herní nabídka · kolečko: přiblížení · Q/E nebo tažení pravým: otáčení kamery dokola · S: zastavit'
+    # M4.2: shown when the server cut a long detour (`path.partial`).
+    partial_path: Cesta k cíli vede oklikou, postava ujde kus cesty. Pak klikni znovu.
   combat:
     nameplate_level: 'Úr. {level}'
     hp: Zdraví
@@ -67,11 +71,11 @@ ui:
     miss: Vedle
     crit: '{amount}!'
     attack: Útok
-    target_dead: Mrtvý
-    you_killed: 'Zabil jsi: {name}'
+    target_dead: Bez života
+    you_killed: 'Nepřítel poražen: {name}'
   death:
-    title: Padl jsi
-    killed_by: 'Zabil tě {name}.'
+    title: Tvoje postava padla
+    killed_by: 'Smrtelný úder: {name}.'
     killed: Tvé zdraví kleslo na nulu.
     hint: Vrátíš se na náměstí ve městě s plným zdravím.
     respawn: Vrátit se do města
@@ -123,12 +127,12 @@ error:
   outdated_client: Používáš zastaralou verzi hry. Obnov prosím stránku.
   invalid_message: Server odmítl neplatný požadavek.
   rate_limited: Příliš mnoho akcí najednou. Zpomal prosím.
-  unauthorized: Nejsi přihlášen nebo ti vypršelo přihlášení.
+  unauthorized: Přihlášení chybí nebo vypršelo. Přihlas se prosím znovu.
   server_error: Na serveru došlo k chybě. Zkus to prosím znovu.
   server_unavailable: Server je momentálně nedostupný. Zkus to prosím za chvíli.
   webgl_unavailable: Tvůj prohlížeč nepodporuje WebGL, hra nemůže běžet.
   character_not_found: Tahle postava neexistuje nebo nepatří k tvému účtu.
-  kicked_duplicate_login: Do hry ses s touto postavou přihlásil z jiného okna nebo zařízení, tady jsi byl odpojen.
+  kicked_duplicate_login: Tahle postava vstoupila do hry z jiného okna nebo zařízení, toto spojení proto skončilo.
   email_invalid: Zadej platnou e-mailovou adresu.
   password_too_short: '{min, plural, one {Heslo musí mít aspoň # znak.} few {Heslo musí mít aspoň # znaky.} other {Heslo musí mít aspoň # znaků.}}'
   password_too_long: '{max, plural, one {Heslo může mít nejvýš # znak.} few {Heslo může mít nejvýš # znaky.} other {Heslo může mít nejvýš # znaků.}}'
@@ -147,6 +151,8 @@ error:
   move_out_of_bounds: Tam se dostat nedá, to už je mimo mapu.
   move_blocked: Na tohle místo se nedá dojít.
   move_too_far: Cíl je moc daleko, klikni blíž.
+  # M4.2: the target is near, but the only way there is a very long detour (reason `detour`).
+  move_detour: K tomu místu vede jen velmi dlouhá oklika. Klikni nejdřív na místo na cestě k němu, třeba u brány, mostu nebo brodu.
   move_unreachable: K tomu místu nevede žádná cesta.
   server_busy: Server je právě vytížený, zkus to prosím za okamžik.
   move_immobile: Teď se nemůžeš pohnout.
@@ -154,8 +160,8 @@ error:
   target_out_of_range: Cíl je příliš daleko.
   target_not_attackable: Na tohle nemůžeš zaútočit.
   target_dead: Cíl už je mrtvý.
-  you_are_dead: Jsi mrtvý. Nejdřív se vrať do města.
-  not_dead: Nejsi mrtvý.
+  you_are_dead: Tvoje postava je mrtvá. Nejdřív se vrať do města.
+  not_dead: Tvoje postava není mrtvá.
   # M4.1: e-mail verification.
   email_not_verified: Nejdřív potvrď svůj e-mail. Odkaz najdeš ve zprávě, kterou jsme ti poslali po registraci.
   verification_token_invalid: Odkaz pro potvrzení je neplatný, nebo ho nahradil novější. Přihlas se a nech si poslat nový.
@@ -178,6 +184,120 @@ email:
     signature: Tým RonnAge
     footer: Tuto zprávu poslal server hry RonnAge automaticky, neodpovídej na ni.
 
+# M4.4: title screen, lobby, game menu, settings, controls and about (docs/milestones/M4.4.md §9).
+# Dotted top-level blocks (`ui.title:` = keys `ui.title.*`) keep these keys apart from the `ui:`
+# block above, so parallel edits of older texts merge cleanly. Gender-neutral wording.
+ui.title:
+  # Text logo while apps/client/public/art/logo-wordmark.svg is missing.
+  wordmark: RonnAge
+  tagline: Svět čeká na tvůj příběh.
+  menu_label: Hlavní nabídka
+  play: Hrát
+  continue: Pokračovat
+  signed_in_as: 'Přihlášený účet: {email}'
+  settings: Nastavení
+  controls: Ovládání
+  about: O hře
+  logout: Odhlásit se
+  back: Zpět
+  sound_on: Zapnout zvuk
+  sound_off: Vypnout zvuk
+  quality_toggle: 'Kvalita grafiky: {quality}'
+  hints_label: Ovládání nabídky
+  hint_navigate_keys: '↑ ↓'
+  hint_navigate: Výběr
+  hint_confirm_keys: Enter
+  hint_confirm: Potvrdit
+  hint_back_keys: Esc
+  hint_back: Zpět
+
+ui.about:
+  title: O hře
+  text: RonnAge je online hra na hrdiny v prohlížeči. Bojuje se výběrem cíle, postava sbírá zkušenosti a roste. Svět, příběh i všechny názvy jsou vlastní.
+  credits_title: Autoři
+  credits_text: Hru vyvíjí malý nezávislý tým. Hudba a zvuky jsou z volně použitelných balíčků (CC0) z OpenGameArt a od Kenneyho, autoři RandomMind, Thimras, isaiah658, StarNinjas, rubberduck a artisticdude. Děkujeme!
+  version: 'Verze klienta {version}'
+  close: Zavřít
+
+ui.lobby:
+  title: Výběr postavy
+  list_label: Postavy na účtu
+  slots: '{count, plural, one {# postava z {max}} few {# postavy z {max}} other {# postav z {max}}}'
+  new_character: Nová postava
+  cancel_create: Zrušit
+  account: 'Účet: {email}'
+  back_to_title: Hlavní nabídka
+  preview_label: 'Náhled postavy {name}'
+  preview_new: Náhled nové postavy
+  preview_unavailable: Náhled postavy teď není k dispozici.
+  selected_class: 'Povolání: {name}'
+
+ui.menu:
+  title: Herní nabídka
+  resume: Pokračovat ve hře
+  settings: Nastavení
+  controls: Ovládání
+  leave: Opustit svět
+  logout: Odhlásit se
+  close_hint: 'Esc: zavřít'
+  running_note: Hra mezitím běží dál.
+
+ui.settings:
+  title: Nastavení
+  section_audio: Zvuk
+  section_graphics: Grafika
+  section_camera: Kamera
+  master: Celková hlasitost
+  music: Hudba
+  sfx: Efekty
+  ui: Zvuky rozhraní
+  ambient: Zvuky okolí
+  mute: Ztlumit
+  volume_value: '{value} %'
+  audio_locked: Zvuk se zapne po prvním kliknutí nebo stisku klávesy.
+  quality: Kvalita grafiky
+  quality_low: Nízká
+  quality_medium: Střední
+  quality_high: Vysoká
+  quality_hint: Nižší kvalita zjednoduší stíny (nízká je vypne), zkrátí dohled a sníží rozlišení vykreslování.
+  reload_note: Vyhlazování hran se změní až po obnovení stránky.
+  show_fps: Zobrazovat FPS
+  fps: '{fps} FPS'
+  camera_sensitivity: Citlivost otáčení kamery
+  camera_sensitivity_value: '{value, number, ::.00}×'
+  camera_invert: Obrátit směr otáčení
+  reset: Obnovit výchozí
+  close: Zavřít
+  stored_note: Nastavení se ukládá jen v tomto prohlížeči.
+
+ui.controls:
+  title: Ovládání
+  close: Zavřít
+  section_movement: Pohyb
+  section_combat: Boj
+  section_camera: Kamera
+  section_interface: Rozhraní
+  move: Chůze na místo
+  move_keys: Levé tlačítko na zem
+  stop: Zastavit
+  stop_keys: S
+  select: Výběr cíle
+  select_keys: Levé tlačítko na moba nebo hráče
+  tab_target: Další nejbližší cíl
+  tab_target_keys: Tab
+  attack: Útok na cíl
+  attack_keys: Pravé tlačítko na moba, F
+  clear_target: Zrušit výběr cíle
+  clear_target_keys: Esc
+  zoom: Přiblížení a oddálení
+  zoom_keys: Kolečko myši
+  rotate: Otočení kamery dokola (360°)
+  rotate_keys: Q / E, tažení pravým tlačítkem
+  character: Panel postavy
+  character_keys: C
+  menu: Herní nabídka (bez vybraného cíle)
+  menu_keys: Esc
+
 currency:
   gold:
     name: Zlaťáky
@@ -198,6 +318,11 @@ mob:
     name: Skalní chroust
   ancient_stoneshell:
     name: Prastarý kamenokrunýř
+  # M4.2 beginner mobs (honey_meadow).
+  field_longear:
+    name: Polní ušák
+  moss_beetle:
+    name: Mechový brouk
 
 item:
   boar_hide:
@@ -226,3 +351,11 @@ shop:
 npc:
   herbalist_vesna:
     name: Bylinkářka Vesna
+
+# M4.2: signpost boards of the zone map (prop `signpost`, `label_key`; docs/maps.md).
+sign:
+  to_town: Do města
+  to_honey_meadow: Medová louka
+  to_hollow: Ke Kotlině
+  to_hollow_ford: Ke Kotlině přes brod
+  to_rocky_slope: Ke Skalnatému svahu

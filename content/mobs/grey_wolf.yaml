@@ -15,7 +15,9 @@ stats:
     move_speed: 5.5,
     attack_range: 1.6,
   }
-ai: { type: aggressive, aggro_range: 7, leash_range: 24 }
+# M4.2: aggro 7 -> 5 m (half the rune mage's 10 m range, so a single wolf can be pulled without
+# waking its neighbours; docs/milestones/M4.2.md §4.3).
+ai: { type: aggressive, aggro_range: 5, leash_range: 24 }
 xp: 40
 sp: 3
 drop_table: drop.grey_wolf

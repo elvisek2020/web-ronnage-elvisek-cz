@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AudioManifestSchema } from './audio';
 import { ZoneMapSchema } from './maps';
 import {
   BalanceSchema,
@@ -16,9 +17,13 @@ import {
  * Bump when the bundle shape changes incompatibly. v2 (M2): `maps`, `balance.movement`/`aoi`.
  * v3 (M3): mob `appearance` + `stats.attack_range`, class `combat`, zone spawns by `area`,
  * `balance.combat`/`regen`/`spawn`/`ai`. v4 (M4): class `combat.matk/mdef` + `growth`,
- * `balance.progression` (XP table) and `balance.stats` (attribute factors).
+ * `balance.progression` (XP table) and `balance.stats` (attribute factors). v5 (M4.2): ground type
+ * `ford`, prop model `signpost` + `MapProp.label_key`, mob model `critter`,
+ * `balance.movement.max_detour_path_length_m`.
+ * M4.4 added the optional `audio` part (client audio manifest), additive: bundles without it
+ * stay valid and the server ignores it (docs/milestones/M4.4.md §5).
  */
-export const CONTENT_FORMAT_VERSION = 4;
+export const CONTENT_FORMAT_VERSION = 5;
 
 /** Supported locales; `cs` is the only one in MVP. */
 export const LOCALES = ['cs'] as const;
@@ -66,6 +71,8 @@ export const ContentBundleSchema = z.strictObject({
    */
   maps: z.record(z.string(), ZoneMapSchema),
   balance: BalanceSchema,
+  /** Client audio manifest from content/audio.yaml (M4.4); absent when the file is missing. */
+  audio: AudioManifestSchema.optional(),
   i18n: z.strictObject({ cs: I18nCatalogSchema }),
 });
 

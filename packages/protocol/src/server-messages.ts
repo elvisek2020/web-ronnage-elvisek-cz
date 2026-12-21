@@ -220,6 +220,13 @@ export interface PathMessage {
    * `PROTOCOL_LIMITS.maxPathPoints` points.
    */
   points: number[];
+  /**
+   * M4.2 (ADR 0012), additive: `true` when the shortest path to the target is longer than
+   * `balance.movement.max_path_length_m` (but within `max_detour_path_length_m`) and was cut to
+   * its first `max_path_length_m` metres: the character walks towards the target along the real
+   * route and stops at the last point; the player clicks again to go on. Absent otherwise.
+   */
+  partial?: boolean;
 }
 
 /**
@@ -227,7 +234,9 @@ export interface PathMessage {
  * - `invalid`: malformed payload or no controllable character
  * - `out_of_bounds`: target outside the zone
  * - `blocked`: target not walkable and no walkable cell within the snap radius
- * - `too_far`: target or resulting path longer than the limits in balance.yaml
+ * - `too_far`: target farther (straight line) than `balance.movement.max_target_distance_m`
+ * - `detour` (M4.2): the target is close enough, but every path to it is longer than
+ *   `max_detour_path_length_m` (or would need more than `max_waypoints` corners); walk closer first
  * - `unreachable`: no path exists (the target lies in another walkable region of the map)
  * - `busy`: the player's own path search allowance (or the zone's per-tick search budget) is
  *   used up; try again in a moment
@@ -238,6 +247,8 @@ export const MOVE_REJECT_REASONS = {
   out_of_bounds: { i18nKey: 'error.move_out_of_bounds' },
   blocked: { i18nKey: 'error.move_blocked' },
   too_far: { i18nKey: 'error.move_too_far' },
+  /** M4.2: a long detour (path length), unlike `too_far` (straight-line distance). */
+  detour: { i18nKey: 'error.move_detour' },
   unreachable: { i18nKey: 'error.move_unreachable' },
   busy: { i18nKey: 'error.server_busy' },
   /** M3: the character cannot move now (dead). */

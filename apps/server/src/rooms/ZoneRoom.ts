@@ -60,10 +60,11 @@ import {
   visibleTo,
 } from '@ronnage/sim';
 import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
+import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
-import { CharacterSaver, type SaveTrigger } from './character-saver';
+import { CharacterSaver, type CharacterSnapshot, type SaveTrigger } from './character-saver';
 import {
   autoAttackStartedMessage,
   autoAttackStoppedMessage,
@@ -73,7 +74,12 @@ import {
   combatRejectedMessage,
 } from './combat-messages';
 import { toCommand } from './commands';
-import { MOVEMENT_INTENT_COMMANDS, moveRejectedMessage, pathMessage } from './movement-messages';
+import {
+  MOVEMENT_INTENT_COMMANDS,
+  moveRejectedMessage,
+  PartialPathTally,
+  pathMessage,
+} from './movement-messages';
 import {
   levelUpMessageOf,
   progressMessageOf,
@@ -111,6 +117,11 @@ export interface ZoneRoomDeps {
   readonly reconnectWindowS: number;
   /** Config AUTOSAVE_INTERVAL_S (0 = save only on leave and shutdown). */
   readonly autosaveIntervalS: number;
+  /**
+   * M4.2 §7.2: held per account from the despawn of a leaving character until its final save
+   * settled; `GET /api/characters` waits on it (one instance shared with the HTTP API, app.ts).
+   */
+  readonly saveBarrier: CharacterSaveBarrier;
   /** Fixed sim seed (tests); a random seed is drawn and logged otherwise. */
   readonly seed?: number;
 }
@@ -332,8 +343,9 @@ export async function authenticateZoneJoin(
  * populates the zone's mobs, projects them into `state.mobs` (same AOI views), relays combat
  * outcomes (`combat_events`, `vitals`, `auto_attack`, `died`, `combat_rejected`) and saves HP/MP
  * from the sim. M4 (M4.md §6): spawns with the saved level/XP/SP, relays `xp_gain` / `level_up`,
- * sends `progress` / `stats` on change, projects `PlayerState.level` and saves level/XP/SP. No
- * game rules live here.
+ * sends `progress` / `stats` on change, projects `PlayerState.level` and saves level/XP/SP. M4.2
+ * (M4.2.md §7): relays `path.partial` and the `detour` reason, and holds the account in the
+ * CharacterSaveBarrier from a leave despawn until its save settled. No game rules live here.
  */
 export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClient }> {
   protected abstract readonly deps: ZoneRoomDeps;
@@ -360,6 +372,13 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private combatEvents: CombatEventMessage[] = [];
   /** Despawn commands queued per character whose `player_left` has not happened yet. */
   private readonly pendingDespawns = new Map<string, number>();
+  /**
+   * Save-barrier releases of the queued despawns, FIFO per character (M4.2 §7.2): released when
+   * the leave save settled, or when the despawn failed.
+   */
+  private readonly leaveHolds = new Map<string, Array<() => void>>();
+  /** Partial `movement.started` events of the current step (metric `partial` vs `ok`). */
+  private readonly partialPaths = new PartialPathTally();
   /**
    * Bindings of characters that joined again while their previous entity was still leaving: the
    * spawn command is enqueued once the leave ran, from the position it left at (M2.md §6.5).
@@ -576,10 +595,27 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       binding.lingerSinceMs = this.sim.clock.nowMs;
       // Nobody controls it any more: its own auto-attack ends (it only takes hits now).
       this.clearCombatIntent(binding);
+      this.saveLingerStart(binding);
       this.log.info({ characterId: data.characterId }, 'left in combat: lingering');
       return;
     }
     this.despawn(binding, this.shuttingDown ? 'shutdown' : 'leave');
+  }
+
+  /**
+   * M4.2 §7.2 (finding 7): a character that starts a combat-logout linger is saved at once (level,
+   * XP, SP, HP, position), and the account's character list waits for that save. The linger may
+   * last up to `logout_linger_max_s`, far longer than `LEAVE_SAVE_WAIT_MS`, and a level-up always
+   * comes from a kill, so leaving right after one always lingers. The lingering entity has no
+   * auto-attack (cleared above), so its level cannot change before the final despawn save.
+   */
+  private saveLingerStart(binding: Binding): void {
+    const { id } = binding.record;
+    const snapshot = this.liveSnapshotOf(binding);
+    if (!snapshot) return;
+    const release = this.deps.saveBarrier.hold(binding.accountId);
+    // leftWorld false: the entity is still in the world; the despawn save marks the real leave.
+    void this.saver.save(id, snapshot, 'leave', false).finally(release);
   }
 
   /** Queues `combat.target {null}` for the entity: clears the Target and ends an auto-attack. */
@@ -626,6 +662,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.log.error({ err }, 'final zone step failed');
     }
     await this.saver.settle();
+    // Despawns the failed final step never ran: nothing will save them any more (M4.2 §7.2).
+    for (const holds of this.leaveHolds.values()) for (const release of holds) release();
+    this.leaveHolds.clear();
     this.deps.metrics.entitiesPerZone.remove({ zone: this.deps.zoneId });
     this.deps.metrics.aoiCells.remove({ zone: this.deps.zoneId });
     this.deps.metrics.mobsAlive.remove({ zone: this.deps.zoneId });
@@ -702,6 +741,14 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.sim.enqueue(command);
   }
 
+  /** The save-barrier release of the oldest queued despawn of the character (M4.2 §7.2). */
+  private takeLeaveHold(characterId: string): () => void {
+    const holds = this.leaveHolds.get(characterId);
+    const release = holds?.shift();
+    if (holds?.length === 0) this.leaveHolds.delete(characterId);
+    return release ?? (() => {});
+  }
+
   /** A despawn of the character resolved (left or failed): run a deferred rejoin spawn. */
   private despawnResolved(characterId: string): void {
     const remaining = (this.pendingDespawns.get(characterId) ?? 1) - 1;
@@ -776,6 +823,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       return;
     }
     this.pendingDespawns.set(id, (this.pendingDespawns.get(id) ?? 0) + 1);
+    // M4.2 §7.2: the character list of the account waits until this leave is saved.
+    const release = this.deps.saveBarrier.hold(binding.accountId);
+    const holds = this.leaveHolds.get(id);
+    if (holds) holds.push(release);
+    else this.leaveHolds.set(id, [release]);
     const command: Command<DespawnPayload> = {
       type: PRESENCE_COMMANDS.despawn,
       actor: null,
@@ -833,9 +885,12 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.projected.delete(entity);
     this.state.playerCount = this.state.players.size;
 
+    // Every `player_left` answers one queued despawn of this room (FIFO per character).
+    const releaseHold = this.takeLeaveHold(characterId);
     const binding = this.byEntity.get(entity);
     this.byEntity.delete(entity);
     if (!binding) {
+      releaseHold();
       this.log.error({ characterId, entity }, 'player left without a binding');
       return;
     }
@@ -867,7 +922,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       .then((version) => {
         left.version = version;
         left.settledAtMs = Date.now();
-      });
+      })
+      // The saver never rejects; `finally` keeps the barrier safe even if that changes.
+      .finally(releaseHold);
     if (!this.bindings.has(characterId)) this.saver.release(characterId);
     this.despawnResolved(characterId);
   }
@@ -921,12 +978,14 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   /** A planned path of a character goes to its owner only (M2.md §6.3). */
   private onMovementStarted(event: SimEvents['movement.started']): void {
     this.deps.metrics.pathSearchNodes.observe({ zone: this.deps.zoneId }, event.searchNodes);
+    this.partialPaths.started(event);
     this.currentBindingOf(event.entity)?.client.send('path', pathMessage(event));
   }
 
   /**
-   * Movement intents of the last tick: counts every `move_to` outcome and tells the owner about
-   * refused `move_to` / `stop` commands (`move_rejected`, M2.md §6.3).
+   * Movement intents of the last tick: counts every `move_to` outcome (M4.2: a path cut to the
+   * walk limit counts as `partial`, not `ok`) and tells the owner about refused `move_to` / `stop`
+   * commands (`move_rejected`, M2.md §6.3).
    */
   private handleMovementOutcomes(report: TickReport): void {
     const { pathSearches } = this.deps.metrics;
@@ -934,11 +993,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       if (!MOVEMENT_INTENT_COMMANDS.has(command.type)) continue;
       const rejected = result.ok ? null : moveRejectedMessage(command.payload, result.reason);
       if (command.type === MOVEMENT_COMMANDS.moveTo) {
-        pathSearches.inc({ result: rejected ? rejected.reason : 'ok' });
+        const success =
+          command.actor === null
+            ? 'ok'
+            : this.partialPaths.resultOf(command.actor, command.payload);
+        pathSearches.inc({ result: rejected ? rejected.reason : success });
       }
       if (!rejected || command.actor === null) continue;
       this.currentBindingOf(command.actor)?.client.send('move_rejected', rejected);
     }
+    this.partialPaths.clear();
   }
 
   private takeAwaitingSpawn(characterId: string): Binding | undefined {
@@ -959,6 +1023,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       } else if (command.type === PRESENCE_COMMANDS.despawn) {
         const { payload } = command as Command<DespawnPayload>;
         this.log.warn({ payload, reason: result.reason }, 'despawn failed');
+        this.takeLeaveHold(payload.characterId)();
         this.despawnResolved(payload.characterId);
       }
     }
@@ -995,29 +1060,34 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private autosave(): void {
     for (const [characterId, binding] of this.bindings) {
       if (binding.entity === null || this.saver.isSaving(characterId)) continue;
-      const position = this.sim.world.get(binding.entity, Position);
-      if (!position) continue;
-      const { hp, mp } = this.savedVitalsOf(binding.entity, binding.record);
-      const { level, xp, sp } = this.savedProgressOf(binding.entity, binding.record);
-      // Keeps the in-room record current (a takeover with an older DB record keeps these).
-      binding.record = { ...binding.record, level, xp, sp };
-      void this.saver.save(
-        characterId,
-        {
-          zoneId: this.deps.zoneId,
-          x: position.x,
-          z: position.z,
-          heading: position.heading,
-          hp,
-          mp,
-          level,
-          xp,
-          sp,
-        },
-        'autosave',
-        false,
-      );
+      const snapshot = this.liveSnapshotOf(binding);
+      if (snapshot) void this.saver.save(characterId, snapshot, 'autosave', false);
     }
+  }
+
+  /**
+   * The live state of a spawned character to persist (autosave, linger start), or null while it
+   * has no entity or position. Keeps the in-room record's progress current as a side effect (a
+   * takeover with an older DB record keeps these).
+   */
+  private liveSnapshotOf(binding: Binding): CharacterSnapshot | null {
+    if (binding.entity === null) return null;
+    const position = this.sim.world.get(binding.entity, Position);
+    if (!position) return null;
+    const { hp, mp } = this.savedVitalsOf(binding.entity, binding.record);
+    const { level, xp, sp } = this.savedProgressOf(binding.entity, binding.record);
+    binding.record = { ...binding.record, level, xp, sp };
+    return {
+      zoneId: this.deps.zoneId,
+      x: position.x,
+      z: position.z,
+      heading: position.heading,
+      hp,
+      mp,
+      level,
+      xp,
+      sp,
+    };
   }
 
   /** Sim event handlers must never throw into `sim.step()` (that would abort the tick). */

@@ -1,7 +1,9 @@
 /**
- * Screen state machine: boot -> auth | verify | characters -> world -> characters | auth.
+ * Screen state machine: boot -> title -> auth | verify | characters -> world -> characters | title.
  * M4.1: an account that has not confirmed its e-mail sees the verify screen instead of the
  * character list; the `/verify-email#token=…` link is handled once at boot (verify_link).
+ * M4.4: title screen, Esc game menu, backdrop/music/world rendering per screen
+ * (`screenPresentation`), audio hooks; the shell parts live in their own `ui/*` modules.
  * Wires the API client, the session, the zone connection, the 3D view and the overlay screens.
  * The client only renders and sends intents; every rule is checked again by the server.
  */
@@ -15,9 +17,12 @@ import {
   type LevelUpMessage,
   type MetaResponse,
   type XpGainMessage,
+  type ZoneInfo,
 } from '@ronnage/protocol';
 import { isApiError, type ApiClient } from './api';
+import { createNullGameAudio, type GameAudio } from './audio';
 import type { Translate } from './i18n/translator';
+import type { EscapeKeyContext } from './input/escape-key';
 import {
   ZoneConnection,
   retryDelayMs,
@@ -30,19 +35,30 @@ import type { WorldView } from './render';
 import { floatingTextFor } from './render/combat-fx';
 import { loadZoneScene } from './render/zone-scenes';
 import { SessionManager } from './session';
+import { createSettingsStore, qualityProfile, type SettingsStore } from './settings';
 import { levelIncreased } from './ui/progress-model';
 import { nearbyCount, nextMoveSeq } from './util/intents';
+import { LeaveGate } from './util/leave-gate';
 import { readVerifyLink, type VerifyLink, type VerifyLinkLocation } from './util/verify-link';
 import {
   createAuthScreen,
   createCharactersScreen,
   createMessageScreen,
+  createTitleScreen,
   createVerifyScreen,
   createWorldHud,
   errorOf,
+  escapeAction,
   MOVE_NOTICE_MS,
+  openGameMenu,
+  openShellPanel,
+  screenPresentation,
   type FormError,
+  type GameMenu,
   type Hud,
+  type ShellPanel,
+  type ShellPanelContext,
+  type ShellScreen,
   type WorldHud,
 } from './ui';
 
@@ -58,9 +74,13 @@ export interface AppDeps {
   location?: VerifyLinkLocation;
   /** `window.history`: removes the verify token from the address bar. */
   history?: Pick<History, 'replaceState'>;
+  /** M4.4: client settings (settings panel on the title screen and in the Esc menu). */
+  settings?: SettingsStore;
+  /** M4.4: music and sounds (silent when absent, e.g. in tests). */
+  audio?: GameAudio;
 }
 
-type ScreenName = 'boot' | 'auth' | 'verify' | 'verify_link' | 'characters' | 'world';
+type ScreenName = ShellScreen;
 
 /** Same i18n key as `HTTP_ERRORS.verification_token_invalid`, for a token of the wrong shape. */
 const INVALID_LINK: FormError = { i18nKey: 'error.verification_token_invalid' };
@@ -89,6 +109,11 @@ interface ActiveWorld {
 }
 
 const LOADING: FormError = { i18nKey: 'ui.loading' };
+/**
+ * Longest wait for the consented leave of the zone room before the character list is requested
+ * anyway (M4.2 §7.2: the list must follow the server-side leave; a hung socket must not block).
+ */
+const LEAVE_WAIT_MS = 2000;
 
 export class App {
   private readonly session: SessionManager;
@@ -96,22 +121,33 @@ export class App {
   private screen: ScreenName = 'boot';
   /** Bumped on every navigation; async continuations of an older screen are dropped. */
   private nav = 0;
+  /** Nav token of the auth screen while its login/registration request is in flight. */
+  private authPendingNav: number | null = null;
   private active: ActiveWorld | null = null;
   /** The session expired while in the world; shown when the player leaves it. */
   private sessionLost: FormError | null = null;
   /** Automatic retry of a failed screen load (server unreachable); cleared on navigation. */
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryAttempt = 0;
+  /** The consented leave of the last world connection (M4.2 §7.2). */
+  private readonly leaveGate = new LeaveGate(LEAVE_WAIT_MS);
   /** `seq` of the newest movement intent (click or stop); answers to older ones are ignored. */
   private moveSeq = 0;
   /** Verify link opened with the page; handled once after meta + restore (M4.1). */
   private pendingVerify: VerifyLink | null = null;
+  /** M4.4: music and sounds (silent without `deps.audio`). */
+  private readonly audio: GameAudio;
+  private readonly settings: SettingsStore;
+  /** M4.4: the open in-world game menu (Esc), null when closed. */
+  private menu: GameMenu | null = null;
 
   constructor(private readonly deps: AppDeps) {
     this.session = new SessionManager({
       api: deps.api,
       onExpired: (i18nKey) => this.onSessionExpired({ i18nKey }),
     });
+    this.audio = deps.audio ?? createNullGameAudio();
+    this.settings = deps.settings ?? createSettingsStore({ storage: null });
   }
 
   async boot(): Promise<void> {
@@ -150,12 +186,9 @@ export class App {
       void this.followVerifyLink(verifyLink.token);
       return;
     }
-    if (restored.status === 'fulfilled' && restored.value) {
-      this.showAccount();
-      return;
-    }
-    // A transient failure of the restore (server unreachable) is shown on the login form.
-    this.showAuth(restored.status === 'rejected' ? errorOf(restored.reason) : null);
+    // M4.4: the title screen (Pokračovat when the session was restored, else Hrát). A transient
+    // failure of the restore (server unreachable) is shown as a notice there.
+    this.showTitle(restored.status === 'rejected' ? errorOf(restored.reason) : null);
   }
 
   /** `pagehide`: leave with consent so the server frees the seat at once. */
@@ -174,9 +207,66 @@ export class App {
     active.connection.start();
   }
 
-  /** True while joined to the zone (world input is accepted). */
+  /** True while joined to the zone and no game menu is open (world input is accepted). */
   get inWorld(): boolean {
-    return this.screen === 'world' && this.active?.connection.connected === true;
+    return (
+      this.screen === 'world' && this.active?.connection.connected === true && this.menu === null
+    );
+  }
+
+  /**
+   * Esc (M4.4 §3.8, bound in the capture phase by `bindEscapeKey`): closes the top overlay, the
+   * game menu, the character panel or the target, else opens the game menu; on the login screen
+   * goes back to the title. Returns true when it acted (the key is then consumed).
+   */
+  escape(context: Partial<EscapeKeyContext> = {}): boolean {
+    const active = this.screen === 'world' ? this.active : null;
+    const action = escapeAction({
+      screen: this.screen,
+      overlayOpen: this.deps.hud.overlays.depth > (this.menu ? 1 : 0),
+      menuOpen: this.menu !== null,
+      statsOpen: active?.hud.progress.statsShown === true,
+      hasTarget:
+        active !== null && !active.dead && active.targetId !== null && active.connection.connected,
+      textEntry: context.textEntry === true,
+      authPending: this.screen === 'auth' && this.authPendingNav === this.nav,
+    });
+    switch (action) {
+      case 'close_overlay':
+        this.deps.hud.overlays.closeTop();
+        return true;
+      case 'close_menu':
+        this.menu?.close();
+        return true;
+      case 'close_stats':
+        this.toggleStats();
+        return true;
+      case 'clear_target':
+        this.clearTarget();
+        return true;
+      case 'open_menu':
+        this.openMenu();
+        return true;
+      case 'back_to_title':
+        this.showTitle();
+        return true;
+      case 'none':
+        return false;
+    }
+  }
+
+  /** Opens the game menu (Esc, "Herní nabídka" button). The game keeps running underneath. */
+  openMenu(): void {
+    if (this.screen !== 'world' || !this.active || this.menu) return;
+    this.menu = openGameMenu({
+      ...this.shellContext(),
+      audio: this.audio,
+      leave: () => this.leaveWorld(),
+      logout: () => void this.logout(),
+      onClosed: () => {
+        this.menu = null;
+      },
+    });
   }
 
   /** The joined world while the own character is alive (movement and combat input allowed). */
@@ -238,14 +328,17 @@ export class App {
     active.connection.send('respawn', {});
   }
 
-  /** Click-to-move: sends `move_to` and starts walking towards the point at once. */
+  /**
+   * Click-to-move: sends `move_to` and marks the point at once; the figure walks when the server's
+   * `path` arrives (ADR 0012: no straight-line prediction through obstacles).
+   */
   moveTo(x: number, z: number): void {
     const active = this.aliveWorld();
     if (!active) return;
     const seq = nextMoveSeq(this.moveSeq);
     if (!active.connection.send('move_to', { x, z, seq })) return;
     this.moveSeq = seq;
-    this.deps.world?.predictMove(x, z, seq);
+    this.deps.world?.moveIntent(x, z, seq);
   }
 
   /** `S`: stop where the character stands. */
@@ -258,23 +351,69 @@ export class App {
     this.deps.world?.stopMove(seq);
   }
 
+  /** M4.4: title screen; Hrát/Pokračovat leads to the login or to the account (verify, lobby). */
+  private showTitle(notice: FormError | null = null): void {
+    this.navigate('title');
+    const signedIn = this.session.isAuthenticated && !this.sessionLost;
+    this.deps.hud.show(
+      createTitleScreen({
+        t: this.deps.t,
+        signedIn,
+        email: signedIn ? (this.session.account?.email ?? null) : null,
+        notice,
+        settings: this.settings,
+        play: () => (signedIn ? this.showAccount() : this.showAuth(this.sessionLost)),
+        logout: () => void this.logout(),
+        openPanel: (panel: ShellPanel) => openShellPanel(panel, this.shellContext(), 'side'),
+      }),
+    );
+  }
+
+  private shellContext(): ShellPanelContext {
+    return {
+      t: this.deps.t,
+      overlays: this.deps.hud.overlays,
+      settings: this.settings,
+      version: __APP_VERSION__,
+    };
+  }
+
   private showAuth(notice: FormError | null = null): void {
-    this.navigate('auth');
+    const nav = this.navigate('auth');
     this.sessionLost = null;
     const { t } = this.deps;
+    // While a login/registration request is in flight the player cannot leave the screen (Zpět is
+    // disabled, Esc does nothing); the nav guard below is the safety net if something else (e.g. a
+    // session-expiry notice) navigates away meanwhile.
+    const submit = async (request: () => Promise<unknown>, then: () => void): Promise<void> => {
+      this.authPendingNav = nav;
+      try {
+        await request();
+      } finally {
+        if (this.authPendingNav === nav) this.authPendingNav = null;
+      }
+      if (nav === this.nav) then();
+      // Left meanwhile and now on an untouched title screen: refresh its menu to the signed-in one.
+      else if (this.screen === 'title' && this.deps.hud.overlays.depth === 0) this.showTitle();
+    };
     this.deps.hud.show(
       createAuthScreen({
         t,
         notice,
-        login: async (email, password) => {
-          await this.session.login({ email, password });
-          this.showAccount();
+        back: () => {
+          if (this.authPendingNav !== this.nav) this.showTitle();
         },
-        register: async (email, password) => {
-          await this.session.register({ email, password });
-          // The first link was sent with the registration: start the resend countdown.
-          this.showAccount(this.meta?.emailVerification.resendCooldownS ?? 0);
-        },
+        login: (email, password) =>
+          submit(
+            () => this.session.login({ email, password }),
+            () => this.showAccount(),
+          ),
+        register: (email, password) =>
+          submit(
+            () => this.session.register({ email, password }),
+            // The first link was sent with the registration: start the resend countdown.
+            () => this.showAccount(this.meta?.emailVerification.resendCooldownS ?? 0),
+          ),
       }),
     );
   }
@@ -412,6 +551,12 @@ export class App {
       return;
     }
     this.showMessage(LOADING);
+    // Right after leaving the world: the server must have processed the leave first, so the list
+    // waits for the leave save (save barrier) instead of racing it on another connection.
+    if (this.leaveGate.leaving) {
+      await this.leaveGate.wait();
+      if (nav !== this.nav) return;
+    }
 
     let list;
     try {
@@ -452,6 +597,8 @@ export class App {
         },
         enter: (character) => this.enterWorld(character),
         logout: () => void this.logout(),
+        backToTitle: () => this.showTitle(),
+        previewPixelRatioCap: qualityProfile(this.settings.get().graphics.quality).pixelRatioCap,
       }),
     );
   }
@@ -462,8 +609,7 @@ export class App {
     const worldHud = createWorldHud({
       t,
       characterName: character.name,
-      leave: () => this.leaveWorld(),
-      logout: () => void this.logout(),
+      openMenu: () => this.openMenu(),
       attack: () => this.attack(),
       respawn: () => this.respawn(),
     });
@@ -495,7 +641,8 @@ export class App {
         world?.placeZone(message.zone);
         world?.setPlayerSpeed(message.playerSpeedMps);
         worldHud.setZone(message.zone.nameKey);
-        if (world) this.showZoneScene(nav, message.zone.id, world);
+        this.audio.setZone(message.zone, null);
+        this.showZoneScene(nav, message.zone, world);
       },
       onSelf: (entityId) => {
         const active = own();
@@ -508,7 +655,10 @@ export class App {
       onPath: (message) => {
         // Answers to superseded clicks are dropped; the newest intent decides.
         if (message.seq !== this.moveSeq) return;
-        world?.followPath(message.points, message.speed, message.seq);
+        const partial = message.partial === true;
+        world?.followPath(message.points, message.speed, message.seq, partial);
+        // Long detour (ADR 0012): the character walks the first part; the player clicks again.
+        if (partial && own()) worldHud.showNotice('ui.world.partial_path');
       },
       onMoveRejected: (message) => {
         if (message.seq !== this.moveSeq) return;
@@ -523,7 +673,9 @@ export class App {
         if (own()) worldHud.combat.setVitals(message);
       },
       onAutoAttack: (message) => {
-        if (own()) worldHud.combat.setAutoAttacking(message.target !== null);
+        if (!own()) return;
+        worldHud.combat.setAutoAttacking(message.target !== null);
+        this.audio.setAutoAttacking(message.target !== null);
       },
       onCombatRejected: (message) => {
         if (own()) worldHud.showNotice(message.i18nKey);
@@ -563,6 +715,7 @@ export class App {
         // A new room (rejoin, takeover, reconnect after a restart) re-sends `auto_attack` only when
         // an attack is running, so start from "not attacking".
         worldHud.combat.setAutoAttacking(false);
+        this.audio.setAutoAttacking(false);
         if (!room) return;
         unwatch = watchZoneState(room, {
           playerAdded: (player) => {
@@ -678,6 +831,7 @@ export class App {
 
   /** The own character's state changed: show or hide the death overlay. */
   private selfChanged(active: ActiveWorld, self: PlayerSnapshot): void {
+    this.audio.setSelfPosition(self.x, self.z);
     if (self.dead && !active.dead) {
       active.dead = true;
       active.hud.combat.showDeath(active.killedBy);
@@ -695,6 +849,7 @@ export class App {
     active.dead = true;
     active.killedBy = killer;
     active.hud.combat.showDeath(killer);
+    this.audio.died();
   }
 
   /** Floating `+N zkušeností` (and SP) above the own character. */
@@ -715,6 +870,7 @@ export class App {
     const text = t('ui.progress.level_up', { level: message.level });
     active.hud.showNotice('ui.progress.level_up', { level: message.level });
     active.levelUpNoticeAt = performance.now();
+    this.audio.levelUp();
     const self = active.selfId;
     if (self === null || !world) return;
     world.showLevelUp(self);
@@ -735,6 +891,11 @@ export class App {
 
   private showCombatEvents(active: ActiveWorld, message: CombatEventsMessage): void {
     const { t, world } = this.deps;
+    this.audio.combatEvents(
+      message,
+      active.selfId,
+      (id) => active.players.get(id) ?? active.mobs.get(id) ?? null,
+    );
     for (const event of message.events) {
       world?.showSwing(event.src, event.dst, event.miss);
       const spec = floatingTextFor(event, active.selfId);
@@ -755,14 +916,17 @@ export class App {
   /**
    * Loads the zone's map from the build (own chunk) and draws it; zones without a map keep the
    * placeholder. A failed load keeps the placeholder too (the game itself does not depend on it).
+   * The audio gets the scene too (town bounds from the walls, M4.4).
    */
-  private showZoneScene(nav: number, zoneId: string, world: WorldView): void {
-    loadZoneScene(zoneId).then(
+  private showZoneScene(nav: number, zone: ZoneInfo, world: WorldView | null): void {
+    loadZoneScene(zone.id).then(
       (scene) => {
-        if (nav === this.nav) world.setZoneScene(scene);
+        if (nav !== this.nav) return;
+        world?.setZoneScene(scene);
+        this.audio.setZone(zone, scene);
       },
       () => {
-        if (nav === this.nav) world.setZoneScene(null);
+        if (nav === this.nav) world?.setZoneScene(null);
       },
     );
   }
@@ -787,7 +951,7 @@ export class App {
         });
         return;
       case 'outdated':
-        // Only a reload helps; the HUD menu still offers leaving and logging out.
+        // Only a reload helps; the game menu still offers leaving and logging out.
         active.hud.showEnded(end.errorKey, {});
         return;
       case 'email_not_verified':
@@ -804,17 +968,22 @@ export class App {
     await this.logoutTo(null);
   }
 
+  /** Without a notice back to the title screen (M4.4), with one to the login form. */
   private async logoutTo(notice: FormError | null): Promise<void> {
-    const nav = this.navigate('auth');
+    const nav = this.navigate(notice ? 'auth' : 'title');
     this.showMessage(LOADING);
     await this.session.logout();
-    if (nav === this.nav) this.showAuth(notice);
+    if (nav !== this.nav) return;
+    if (notice) this.showAuth(notice);
+    else this.showTitle();
   }
 
   private onSessionExpired(notice: FormError): void {
     // An open game connection keeps working (the token is only checked on join); the player
     // returns to the login when leaving the world.
     if (this.screen === 'world') this.sessionLost = notice;
+    // The title screen switches to its signed-out menu (Hrát) and shows why.
+    else if (this.screen === 'title') this.showTitle(notice);
     // The verify-link result stays visible; its action goes to the login once the session is gone.
     else if (this.screen !== 'boot' && this.screen !== 'verify_link') this.showAuth(notice);
   }
@@ -841,7 +1010,17 @@ export class App {
     this.retryTimer = null;
     if (screen !== 'world' || this.screen === 'world') this.teardownWorld();
     this.screen = screen;
+    this.present(screen);
     return ++this.nav;
+  }
+
+  /** M4.4: backdrop art, music context and world rendering of the screen; overlays close. */
+  private present(screen: ScreenName): void {
+    const presentation = screenPresentation(screen);
+    this.deps.hud.overlays.closeAll();
+    this.deps.hud.setBackdrop(presentation.art);
+    this.deps.world?.setRendering(presentation.worldRendering);
+    this.audio.setScreen(presentation.audio);
   }
 
   private teardownWorld(): void {
@@ -850,7 +1029,7 @@ export class App {
     this.active = null;
     active.unwatch();
     this.deps.world?.clearPlayers();
-    void active.connection.stop().catch(() => {});
+    this.leaveGate.track(active.connection.stop());
   }
 }
 

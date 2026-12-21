@@ -13,7 +13,7 @@ function report(overrides: Partial<BotReport> = {}): BotReport {
   return {
     label: 'bot-001',
     joined: true,
-    walk: { sent: 10, paths: 8, rejected: { too_far: 2 }, unanswered: 0 },
+    walk: { sent: 10, paths: 8, partial: 1, rejected: { too_far: 1, detour: 1 }, unanswered: 0 },
     combat: {
       attacks: 2,
       started: 2,
@@ -51,11 +51,14 @@ describe('summarize', () => {
     const summary = summarize(
       [
         report(),
-        report({ walk: { sent: 5, paths: 4, rejected: { busy: 1 }, unanswered: 1 }, drops: 1 }),
+        report({
+          walk: { sent: 5, paths: 4, partial: 0, rejected: { busy: 1 }, unanswered: 1 },
+          drops: 1,
+        }),
         report({
           joined: false,
           failure: 'login: 429 rate_limited',
-          walk: { sent: 0, paths: 0, rejected: {}, unanswered: 0 },
+          walk: { sent: 0, paths: 0, partial: 0, rejected: {}, unanswered: 0 },
         }),
         report({ errors: { '4002': 1 }, unexpectedLeave: true }),
       ],
@@ -67,7 +70,13 @@ describe('summarize', () => {
       joined: 3,
       failed: 1,
       failures: { 'login: 429 rate_limited': 1 },
-      moves: { sent: 25, paths: 20, rejected: { too_far: 4, busy: 1 }, unanswered: 1 },
+      moves: {
+        sent: 25,
+        paths: 20,
+        partial: 2,
+        rejected: { too_far: 2, detour: 2, busy: 1 },
+        unanswered: 1,
+      },
       combat: { attacks: 8, kills: 4, deaths: 4, respawns: 4, rejected: { target_dead: 4 } },
       errors: { '4002': 1 },
       drops: 1,
@@ -143,7 +152,7 @@ describe('formatSummary', () => {
     );
     expect(lines).toEqual([
       'bots: 1/1 joined',
-      'moves: 10 sent, 8 paths, 2 rejected (too_far 2), 0 unanswered',
+      'moves: 10 sent, 8 paths (1 partial), 2 rejected (detour 1, too_far 1), detour 1, 0 unanswered',
       'combat: 2 attacks (2 started), 1 kills, 1 deaths, 1 respawns, rejected target_dead 1',
       'errors: none; drops 0; unexpected leaves 0',
       'visible players per bot: min 3 / median 4 / max 5 vs. total min 9 / median 9 / max 9 (2 samples after the ramp)',

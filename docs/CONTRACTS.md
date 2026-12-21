@@ -191,7 +191,9 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
     covers that whole area, so it also means `too_far`), smoothed length ≤ `max_path_length_m`
     and ≤ `max_waypoints` points (`too_far`). `unreachable` therefore means "no path exists",
     `busy` means "retry in a moment" (ADR 0008). Speed = `balance.movement.player_speed_mps`
-    (also `welcome.playerSpeedMps`).
+    (also `welcome.playerSpeedMps`). **Changed in M4.2 (ADR 0012):** path-length failures are
+    `detour`, `too_far` is only the straight-line check, and a player's `move_to` may get a
+    partial path – see "M4.2 contracts" below.
 
 - **Server messages:**
   - `welcome` `{protocolVersion, serverVersion, tickRateHz, zone: ZoneInfo, playerSpeedMps}` once
@@ -733,22 +735,232 @@ All other networks stay internal (see the header of `docker-compose.yml`).
   through the sink (`src/verify.ts`, `BotFailure('verify: …')`) when `meta.emailVerification.required`.
 - No dev endpoint or DB shortcut verifies accounts: E2E and bots use the real link.
 
+## M4.2 contracts: playability (protocol still v4, content v5)
+
+Spec: `docs/milestones/M4.2.md`, decision: ADR 0012 (refines ADR 0007 client prediction and
+ADR 0008 path bounds). **No C→S change, no new Zod schema or rate limit, no DB migration,
+`PROTOCOL_VERSION` stays 4**: both protocol changes are S→C and additive.
+
+### Protocol (`packages/protocol`)
+
+| Message         | Change                                                                                                                                                                                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `path`          | optional `partial?: boolean` – `true` only when the shortest path was longer than `max_path_length_m` (≤ `max_detour_path_length_m`) and was cut to exactly `max_path_length_m`; `points` then end at the cut point, not at the target. Omitted otherwise |
+| `move_rejected` | new reason `detour` (`error.move_detour`): every path is longer than `max_detour_path_length_m` (A\* bound proved, `max_search_nodes` cap reached, smoothed length over the bound, or more than `max_waypoints` corners after the cut)                    |
+
+`too_far` (`error.move_too_far`) now means **only** a straight-line distance over
+`max_target_distance_m` (80 m). An older client maps the unknown reason to `invalid` and walks a
+partial path like a normal one.
+
+### Sim (`movement`)
+
+- `MOVEMENT_ERRORS.detour`; `PlanMoveOptions.allowPartial?: boolean` (default false). The
+  `movement.move_to` command plans with `allowPartial: true`; combat approach and AI do not (their
+  too-long paths are `detour` instead of `too_far`, they only check `ok`).
+- Limits: `walkLimit = min(max_path_length_m, maxPathLengthM ?? ∞)`, `searchLimit = allowPartial ?
+max(walkLimit, max_detour_path_length_m) : walkLimit`; A\* cost bound `pathCostBound(searchLimit)`.
+  A smoothed path longer than `walkLimit` is cut with `truncatePath(points, walkLimit)` (new pure
+  export: prefix ≤ the limit + the interpolated point at exactly the limit) when `allowPartial`,
+  otherwise `detour`.
+- Event `movement.started` gains `partial?: true` (only when cut). Budgets of ADR 0008 unchanged
+  in mechanism (own credit, zone backstop, `max_search_nodes` cap = full credit).
+
+### Server adapter (`apps/server`)
+
+- `movement-messages.ts`: `detour` passes through, `path.partial = true` copied from the event
+  (omitted otherwise). Metric `ronnage_path_searches_total{result}` gains `detour` and `partial`
+  (a cut path counts as `partial`, not `ok`); `ronnage_path_search_nodes` gains the 160000 bucket.
+- **Save barrier (finding 7):** `CharacterSaveBarrier` (`src/characters/save-barrier.ts`):
+  `hold(accountId) → release` (count-based, idempotent release) and `waitFor(accountId, timeoutMs)`
+  (resolves when no holds or on timeout, never rejects). One instance is shared by the zone room
+  (`ZoneRoomDeps.saveBarrier`) and the HTTP API. From the decision to despawn a character for a
+  leave or shutdown until its final save settled (ok or failed, or the despawn failed / was
+  skipped), the account is held. A combat-logout linger (left within `out_of_combat_s` of a hit,
+  e.g. right after a level-up kill) writes an immediate save of the live state at the linger start
+  (`leftWorld: false`) and holds the account until that save settled; the despawn save at the
+  linger end follows as before.
+  `GET /api/characters` awaits `waitFor(accountId, LEAVE_SAVE_WAIT_MS)` before listing,
+  **`LEAVE_SAVE_WAIT_MS = 2000`** (server constant, not a game number). `POST` unchanged. The
+  client awaits the consented leave (`Connection.stop()`, at most `LEAVE_WAIT_MS` 2000 ms, client
+  constant) before it re-fetches the list, so the leave reaches the room before the `GET`.
+
+### Content v5 (`CONTENT_FORMAT_VERSION = 5`)
+
+- Ground type `ford` (appended to `GROUND_TYPES`, tile id 7): a walkable shallow crossing, drawn
+  differently from `water`, normal walking speed. content-build: `ford cell blocked …` when a ford
+  tile is painted in the collision layer (`water` must still be blocked).
+- Prop model `signpost` with `MapProp.label_key?: I18nKey` (Tiled string property `label_key`,
+  `TILED_PROP_PROPERTIES.label`): required on `signpost`, forbidden on every other model, must parse
+  as an i18n key and exist in every locale catalog (issue at `maps/<name>.tmj @ objects.<id>`).
+  One prop per board; boards at the same x/z (±0.01 m) share one pole and stack top-down in prop
+  order; the board points along `rot` (direction `(sin rot, cos rot)`). Visual only, no collision.
+  `importTiledMap` returns `labels: MapLabelRef[] {path, key}` next to the map.
+- Mob model `critter`; `balance.movement.max_detour_path_length_m` (200, content:check: ≥
+  `max_path_length_m`), `max_search_nodes` 160000 (≥ `pathSearchAreaCells(max(path, detour))` =
+  153 439).
+- Beginner content: mob area `honey_meadow` (x 64–102, z 62–90) with `mob.field_longear` ×7 and
+  `mob.moss_beetle` ×5 (passive, level 1); `mob.grey_wolf` aggro 7 → 5, count 6 → 4.
+- i18n: new keys `mob.field_longear.name`, `mob.moss_beetle.name`, `sign.to_town`,
+  `sign.to_honey_meadow`, `sign.to_hollow`, `sign.to_hollow_ford`, `sign.to_rocky_slope`,
+  `error.move_detour`, `ui.world.partial_path` (required client key); `ui.world.controls_hint`
+  says the camera turns all around. **Gender-neutral check:** content-build
+  `findGenderedWording(message)` (exported with `GENDER_CHECK_EXEMPT_KEYS`, empty) runs over every
+  message of every locale and reports `gendered wording "<match>" (address the player neutrally,
+docs/milestones/M4.2.md §8.2)` for `…(a)`, `…/a`, `-l jsi`, `jsi/ses/sis -l`, `(ne)jsi` +
+  adjective/participle and `-l tě/ti/tebe` (Unicode letter boundaries, case-insensitive).
+
+### Map (`tools/map-gen`, `content/maps/greenhollow.tmj`)
+
+Ford `rect(111, 92, 117, 98)` across the stream; new dirt path `(100,136) → (104,112) → (106,95) →
+(120,95) → (142,86) → (166,72)`; signposts S1 (103.5, 131.5), S2 (101.5, 97), S3 (123, 99),
+S4 (146.5, 131.5) with 5/3/3/3 boards; `honey_meadow` reserved from the random scatter (5 fixed
+bushes); keep-free points += (83, 76), (106, 95), (114, 95), (120, 95). Layout constants and helpers
+exported from `@ronnage/map-gen`: `FORD`, `SIGNPOSTS`, `SIGNPOST_RESERVE_M`, `signRotationDeg`,
+`HONEY_MEADOW_CENTRE`, `HONEY_MEADOW_BUSHES`, `BEGINNER_AREA_NAME`. Details: docs/maps.md.
+
+### Client (`apps/client`)
+
+No straight-line prediction: a click shows the marker at once and the own figure moves only along
+the server `path` (`SelfMotion.intend(seq)`, `PENDING_TIMEOUT_S` 2 s); a partial path keeps the
+marker at the clicked point and shows `ui.world.partial_path`. A `move_rejected` only clears the
+pending intent: the drawn figure keeps what it was doing (a running path is followed to its end, a
+standing figure stays put). Camera yaw is unclamped and wrapped
+into `(-π, π]` (360° orbit with right-drag / `Q`/`E`). Ground `ford` and `signpost` props are
+rendered from the bundle (boards with `t(label_key)`), mob model `critter`.
+
+### Tools (M4.2)
+
+- **E2E `play`** (`pnpm e2e -- play`, also in `game` and `all`): fresh rune mage (account
+  `e2e-play-<hex>@ronnage.test`, character `Novic<8 letters>`, verified through the mail sink);
+  spawn → (96,136) → (104,112) → (83,76); first beginner-mob kill with ≥ 50 % HP and `xp_gain`;
+  hunt until `level_up` 2 (≤ 4 min, rests below 50 % HP); ford (106,95) → (120,95) with a path ≤
+  20 m and arrival x > 117; at the spawn `move_to (20,140)` → `path.partial` of 160 ± 1 m; at
+  (28,140) `move_to (10,140)` → `move_rejected detour`; consented leave and **one** immediate
+  `GET /api/characters` → level 2 (save barrier). m4 exports `fightMob`, `expectXpForKill`,
+  `checkLevelUp` for reuse.
+- **map-gen tests:** `src/routes.test.ts` mirrors the sim planner (A\* + supercover LOS + string
+  pulling) on the generated nav grid: partial pair shortest path in (164, 196) m, detour pair
+  > 204 m, spawn → honey_meadow < 25 s, beginner meadow → hollow via the ford < 20 s.
+- **Loadtest:** `WalkCounters.partial` / `RunSummary.moves.partial` (paths with `partial: true`);
+  the summary line shows `N paths (P partial)` and `detour D` (the reason is counted in
+  `rejected` like any other).
+- **sim-runner** (W1): `src/beginner.test.ts` – each class × each beginner mob, 50 seeds, player
+  alive with ≥ 50 % HP; kills to level 2 in 5..8 (real content via `checkContent`).
+
+## M4.4 contracts: client shell, settings, audio (protocol still v4; content v5 from M4.2, audio part additive)
+
+Spec: `docs/milestones/M4.4.md`, decision: ADR 0013, client notes: `docs/modules/client-shell.md`.
+**Client only.** No new C→S or S→C message, no Zod protocol schema, no rate limit, no HTTP route,
+no migration, no sim module, no metric. `PROTOCOL_VERSION` stays 4. `CONTENT_FORMAT_VERSION` is
+5 (bumped by M4.2); the optional `audio` part is additive and did not bump it further.
+
+### Content: optional `audio` part
+
+- Source `content/audio.yaml` (optional file), schema `AudioManifestSchema` in
+  `packages/content-schema/src/audio.ts` (exports `MUSIC_CONTEXTS` = `title, lobby, town, field,
+combat`, `AMBIENT_IDS` = `town, field`, `SFX_IDS` = `hit, crit, miss, death, player_death,
+level_up, ui_click, ui_hover, menu_open, menu_close`, `SFX_BUSES` = `sfx, ui`,
+  `AUDIO_FILE_EXTENSIONS` = `ogg, opus, mp3, m4a, wav, webm`, `AudioFilePath`).
+- Shape: `rules {crossfade_s, combat_linger_s, sfx_ref_distance_m, sfx_max_distance_m (> ref),
+max_voices_per_sfx 1..16, town_padding_m, town_fallback_radius_m}`, `music` and `ambient` with
+  exactly the context/ambient keys → `{file, volume 0..1}`, `sfx` with exactly the `SFX_IDS` →
+  `{files: 1..8 paths, volume 0..1, bus}`. Paths are relative to `apps/client/public/audio/`
+  (URL `<BASE_URL>audio/<path>`): lower-case `_`/`-` segments, no `..`, no leading `/`.
+- `ContentBundle.audio?: AudioManifest`. **Additive and optional, so the format version is not
+  bumped**: bundles without `audio` stay valid, the server ignores the part. Without
+  `audio.yaml` the bundle has no `audio` key and the client is silent. Content-build does not
+  check that the audio files exist.
+- The client bakes it in at build time as the Vite define `__AUDIO_MANIFEST__`
+  (`AudioManifest | null`, read via `apps/client/src/audio/manifest.ts` → `bakedAudioManifest()`;
+  tests pass manifests explicitly).
+- i18n: new dotted top-level blocks `ui.title.*`, `ui.about.*`, `ui.lobby.*`, `ui.menu.*`,
+  `ui.settings.*`, `ui.controls.*` (between `email:` and `currency:` in `cs.yaml`), required via
+  `SHELL_I18N_KEYS` in `tools/content-build/src/shell-i18n-keys.ts`. Audio has no i18n.
+
+### Client settings (`apps/client/src/settings/`)
+
+- localStorage key `ronnage.settings.v1` (`SETTINGS_STORAGE_KEY`), JSON of `ClientSettingsSchema`:
+
+  ```ts
+  {
+    version: 1,
+    audio: { master | music | sfx | ui | ambient: { volume: int 0..100, muted: boolean } },
+    graphics: { quality: 'low' | 'medium' | 'high', showFps: boolean },
+    camera: { sensitivity: 0.25..3 (step 0.05), invert: boolean },
+  }
+  // defaults: master 80, music 60, sfx 80, ui 60, ambient 50, nothing muted,
+  // quality 'high' (= the pre-M4.4 renderer), showFps false, sensitivity 1, invert false
+  ```
+
+- Load (`parseStoredSettings`): never throws; broken JSON / non-object → defaults; `version` > 1 →
+  defaults (nothing written until the player changes something); otherwise every leaf is
+  salvaged (clamped/rounded numbers, known enums, booleans) and unknown keys are dropped.
+- `SettingsStore`: `get()` (frozen snapshot), `loaded` (snapshot at page load, decides
+  "needs reload"), `set(next)` (Zod-validated, no-op when equal, persists, notifies), `reset()`,
+  `subscribe(listener) → unsubscribe`. Storage failures → memory only.
+- Graphics presets (`settings/quality.ts`, `RenderQuality` in `render/render-quality.ts`):
+
+  | field           | low    | medium | high   |
+  | --------------- | ------ | ------ | ------ |
+  | `pixelRatioCap` | 1      | 1.5    | 2      |
+  | `antialias`     | false  | true   | true   |
+  | `shadows`       | false  | true   | true   |
+  | `shadowMapSize` | 512    | 1024   | 2048   |
+  | `fogNear/Far`   | 35/100 | 50/130 | 55/150 |
+  | `viewDistance`  | 140    | 220    | 320    |
+
+  Applied at runtime (`WorldView.applyQuality`, `RenderView.setQuality`) except `antialias`
+  (context attribute: after a reload, `needsReload(loaded, current)`). The lobby preview uses
+  `pixelRatioCap` of the current preset (`CharactersScreenOptions.previewPixelRatioCap`).
+
+- Camera: `scaleDragPixels(dx, camera)` / `scaleYawDirection(direction, camera)` are applied in
+  `main.ts` before the camera rig (the rig itself is unchanged).
+
+### Client audio (`apps/client/src/audio/`)
+
+- The app talks to audio only through `GameAudio` (`audio/types.ts`): `setVolumes`, `setScreen
+('title' | 'lobby' | 'world')`, `ui('click' | 'hover' | 'menu_open' | 'menu_close')`, `setZone`,
+  `setSelfPosition`, `setAutoAttacking`, `combatEvents(message, selfId, positionOf)`, `levelUp`,
+  `died`, `dispose`. `createNullGameAudio()` is the silent implementation (tests, no Web Audio).
+- Graph: `destination ← master ← {music, sfx, ui, ambient}` (GainNodes, gain = `muted ? 0 :
+(volume/100)²`). The `AudioContext` is created on the first `pointerdown`/`keydown`.
+- Missing, failing or undecodable files (incl. the SPA fallback `index.html`) are marked missing
+  for the page lifetime, logged once at `console.debug` (`[audio] missing <path>`), never retried.
+
+### Client shell (screens, Esc, art)
+
+- `ScreenName` gains `'title'` (default after boot; a pending M4.1 verify link still wins).
+- Esc (`input/escape-key.ts`, one capture-phase listener; it always calls the handler and
+  passes `textEntry`) → `escapeAction(state)` (`ui/escape.ts`): close the top overlay → close the
+  game menu → close the character panel → clear the target → open the menu (world); `auth` →
+  back to title. In a text field only "close the top overlay" and "auth → title" apply, world
+  actions do not. While a login/registration request is in flight (`authPending`) Esc does not
+  leave `auth` and the "Zpět" button is disabled; the request's continuation also checks the
+  navigation token, so a late result never navigates away from another screen. While the
+  menu is open the world input is disabled; the simulation and the connection keep running.
+- Art slots (`ui/art.ts`, URLs from `import.meta.env.BASE_URL`): `art/title.webp`,
+  `art/lobby.webp`, `art/logo-wordmark.svg` under `apps/client/public/`; probed at runtime with an
+  `Image`, fallback CSS gradient / text wordmark.
+- Lobby preview (`render/character-preview.ts`): own `WebGLRenderer` (alpha), loop only while
+  attached, on screen and the tab is visible, disposed with the lobby screen; `null` without
+  WebGL (text fallback). The world renderer is paused outside the world (`WorldView.setRendering`).
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).
 
-| Goal                        | Command                                                                                                                                                                                                                                                                                  |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck one package       | `$P --filter @ronnage/sim run typecheck` (or `cd packages/sim && ../../node_modules/.bin/tsc -p tsconfig.json`)                                                                                                                                                                          |
-| Test one package            | `$P vitest run --project sim`. Project names: `sim`, `protocol`, `shared`, `content-schema`, `content-build`, `sim-runner`, `map-gen`, `loadtest`, `e2e`, `mail-sink`, `server`, `client`, `eslint-config`. Or `$P --filter @ronnage/sim test`.                                          |
-| Lint (whole repo or a path) | `$P lint`, `$P exec eslint packages/sim`                                                                                                                                                                                                                                                 |
-| Boundaries                  | `$P lint:boundaries`                                                                                                                                                                                                                                                                     |
-| Content                     | `$P content:check`, `$P content:build` (writes `content/dist/content.bundle.json`)                                                                                                                                                                                                       |
-| Sim runner                  | `$P sim:run` (builds the bundle first; default scenario `walkers` with 50 walkers on the first zone with a map, mobs populated; extra args: `$P sim:run -- --ticks 500 --seed 7 --scenario idle\|combat`)                                                                                |
-| Zone map                    | `$P map:generate` (rewrites `content/maps/`; commit the result; CI runs it and fails on a diff)                                                                                                                                                                                          |
-| Everything CI runs          | `$P check` (typecheck → lint → lint:boundaries → format:check → content:check → test → build → sim:run)                                                                                                                                                                                  |
-| E2E (running stack)         | `$P e2e` (= `m1`, default `http://127.0.0.1:8080`), `$P e2e -- m2`, `$P e2e -- m3`, `$P e2e -- m4`, `$P e2e -- verify` (M4.1), `$P e2e -- game --base-url http://127.0.0.1:5173` against `pnpm dev` (verify + m1–m4); `$P e2e -- all` = entrypoint + verify + m1–m4; needs the mail sink |
-| Bots (running stack)        | `$P loadtest -- --bots 50 --duration 180 --assert-aoi [--attack]` (compose); against `pnpm dev`: `--base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics`                                                                                                          |
+| Goal                        | Command                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck one package       | `$P --filter @ronnage/sim run typecheck` (or `cd packages/sim && ../../node_modules/.bin/tsc -p tsconfig.json`)                                                                                                                                                                                                                                                                 |
+| Test one package            | `$P vitest run --project sim`. Project names: `sim`, `protocol`, `shared`, `content-schema`, `content-build`, `sim-runner`, `map-gen`, `loadtest`, `e2e`, `mail-sink`, `server`, `client`, `eslint-config`. Or `$P --filter @ronnage/sim test`.                                                                                                                                 |
+| Lint (whole repo or a path) | `$P lint`, `$P exec eslint packages/sim`                                                                                                                                                                                                                                                                                                                                        |
+| Boundaries                  | `$P lint:boundaries`                                                                                                                                                                                                                                                                                                                                                            |
+| Content                     | `$P content:check`, `$P content:build` (writes `content/dist/content.bundle.json`)                                                                                                                                                                                                                                                                                              |
+| Sim runner                  | `$P sim:run` (builds the bundle first; default scenario `walkers` with 50 walkers on the first zone with a map, mobs populated; extra args: `$P sim:run -- --ticks 500 --seed 7 --scenario idle\|combat`)                                                                                                                                                                       |
+| Zone map                    | `$P map:generate` (rewrites `content/maps/`; commit the result; CI runs it and fails on a diff)                                                                                                                                                                                                                                                                                 |
+| Everything CI runs          | `$P check` (typecheck → lint → lint:boundaries → format:check → content:check → test → build → sim:run)                                                                                                                                                                                                                                                                         |
+| E2E (running stack)         | `$P e2e` (= `m1`, default `http://127.0.0.1:8080`), `$P e2e -- m2`, `$P e2e -- m3`, `$P e2e -- m4`, `$P e2e -- verify` (M4.1), `$P e2e -- play` (M4.2), `$P e2e -- shell` (M4.4, built client), `$P e2e -- game --base-url http://127.0.0.1:5173` against `pnpm dev` (verify + m1–m4 + play); `$P e2e -- all` = entrypoint + shell + verify + m1–m4 + play; needs the mail sink |
+| Bots (running stack)        | `$P loadtest -- --bots 50 --duration 180 --assert-aoi [--attack]` (compose); against `pnpm dev`: `--base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics`                                                                                                                                                                                                 |
 
 Tests live next to the code as `src/**/*.test.ts` (or `test/**/*.test.ts`). They must be
 deterministic: seeded `Rng` and `ManualClock`, no wall clock, no network unless gated by an env var

@@ -98,7 +98,7 @@ export class Bot {
     this.report = {
       label: config.label,
       joined: false,
-      walk: { sent: 0, paths: 0, rejected: {}, unanswered: 0 },
+      walk: { sent: 0, paths: 0, partial: 0, rejected: {}, unanswered: 0 },
       combat: {
         attacks: 0,
         started: 0,

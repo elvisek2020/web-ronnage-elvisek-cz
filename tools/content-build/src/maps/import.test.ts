@@ -7,12 +7,12 @@ import { checkZoneAgainstMap, groundTypeAt, importTiledMap, roundMm } from './in
 const FILE = 'maps/test_field.tmj';
 const SIZE = 8; // 8 x 8 tiles = 4 x 4 m
 
-/** Gids: 1..7 = GROUND_TYPES (grass, forest, dirt, cobble, water, rock, bridge), 8 = collision. */
+/** Gids: 1..8 = GROUND_TYPES (grass, forest, dirt, cobble, water, rock, bridge, ford), 9 = collision. */
 const G = Object.fromEntries(GROUND_TYPES.map((type, i) => [type, i + 1])) as Record<
   (typeof GROUND_TYPES)[number],
   number
 >;
-const COLLISION = 8;
+const COLLISION = GROUND_TYPES.length + 1;
 
 function u32le(gids: readonly number[]): Buffer {
   const bytes = Buffer.alloc(gids.length * 4);
@@ -280,7 +280,7 @@ describe('importTiledMap: issues', () => {
     const badTileset = tiledMap({
       tilesets: [
         { firstgid: 1, tiles: [{ id: 0, properties: [{ name: 'ground', value: 'lava' }] }] },
-        { firstgid: 8 },
+        { firstgid: COLLISION },
       ],
     });
     expectIssue(issuesOf(badTileset), 'tilesets.0.tiles.0', 'unknown ground type "lava"');
@@ -302,6 +302,88 @@ describe('importTiledMap: issues', () => {
       'layers.collision',
       'water cell not blocked in 7 cell(s)',
     );
+  });
+
+  it('compiles a ford crossing and reports blocked ford cells', () => {
+    // The water column crossed by a ford tile instead of the bridge.
+    const ground = Array.from({ length: SIZE * SIZE }, (_, i) => {
+      const col = i % SIZE;
+      const row = Math.floor(i / SIZE);
+      if (col === 4) return row === 6 ? G.ford : G.water;
+      return G.grass;
+    });
+    const map = importOk(tiledMap({ ground }));
+    expect(groundTypeAt(map, 2.2, 3.2)).toBe('ford');
+    expect(decodeBlockedRuns(map.nav.blocked_runs, SIZE * SIZE)[6 * SIZE + 4]).toBe(0);
+    const zone = {
+      size: { width: 4, depth: 4 },
+      spawn_point: { x: 1, z: 1.5 },
+      spawns: [{ center: { x: 3.5, z: 1 } }],
+      npcs: [],
+    };
+    expect(checkZoneAgainstMap(zone, map)).toEqual([]);
+
+    const collision = ground.map((gid) => (gid === G.water || gid === G.ford ? COLLISION : 0));
+    expectIssue(
+      issuesOf(tiledMap({ ground, collision })),
+      'layers.collision',
+      'ford cell blocked in 1 cell(s), first at col 4, row 6',
+    );
+  });
+
+  it('compiles signposts with their label_key and checks the property', () => {
+    const sign = (id: number, properties?: object[]) => ({
+      id,
+      name: '',
+      type: 'signpost',
+      x: 32,
+      y: 32,
+      point: true,
+      ...(properties ? { properties } : {}),
+    });
+    const map = importOk(
+      tiledMap({
+        props: [
+          sign(3, [
+            { name: 'label_key', type: 'string', value: 'sign.to_town' },
+            { name: 'rotation_deg', type: 'float', value: -90 },
+          ]),
+          sign(4, [{ name: 'label_key', type: 'string', value: 'sign.to_hollow' }]),
+        ],
+      }),
+    );
+    expect(map.props).toEqual([
+      { model: 'signpost', x: 1, z: 1, rot: 1.571, scale: 1, label_key: 'sign.to_town' },
+      { model: 'signpost', x: 1, z: 1, rot: 0, scale: 1, label_key: 'sign.to_hollow' },
+    ]);
+    const result = importTiledMap(
+      tiledMap({ props: [sign(7, [{ name: 'label_key', value: 'sign.to_town' }])] }),
+      FILE,
+      'map.test_field',
+    );
+    expect(result.ok && result.labels).toEqual([{ path: 'objects.7', key: 'sign.to_town' }]);
+
+    const issues = issuesOf(
+      tiledMap({
+        props: [
+          sign(10),
+          sign(11, [{ name: 'label_key', type: 'int', value: 3 }]),
+          sign(12, [{ name: 'label_key', type: 'string', value: 'To Town' }]),
+          {
+            id: 13,
+            type: 'bush',
+            x: 0,
+            y: 0,
+            point: true,
+            properties: [{ name: 'label_key', type: 'string', value: 'sign.to_town' }],
+          },
+        ],
+      }),
+    );
+    expectIssue(issues, 'objects.10', 'signpost needs a "label_key" string property');
+    expectIssue(issues, 'objects.11', 'property "label_key" must be a string');
+    expectIssue(issues, 'objects.12', 'property "label_key" "To Town" is not an i18n key');
+    expectIssue(issues, 'objects.13', 'property "label_key" is only allowed on "signpost" props');
   });
 
   it('reports bad props', () => {

@@ -8,7 +8,7 @@
  * around +Y in the three.js convention (0 faces +Z).
  */
 import { z } from 'zod';
-import { contentId, NonNegativeInt, Positive, PositiveInt } from './common';
+import { contentId, I18nKey, NonNegativeInt, Positive, PositiveInt } from './common';
 
 export const MapId = contentId('map');
 export type MapId = z.output<typeof MapId>;
@@ -39,7 +39,12 @@ export function pathSearchAreaCells(maxPathLengthM: number, cellSizeM: number): 
 /** Edge length of one cell of the client ground grid (`ZoneMap.ground`), a downsample of the tiles. */
 export const SCENE_GROUND_CELL_SIZE_M = 1;
 
-/** Ground types of the `ground` tile layer (Tiled tileset tile property `ground`). */
+/**
+ * Ground types of the `ground` tile layer (Tiled tileset tile property `ground`). Order = tileset
+ * tile ids, so new types are only ever appended. M4.2 adds `ford`: a walkable shallow crossing of
+ * a stream, drawn differently from deep `water` (which must always be blocked); walking speed is
+ * the same as on any other walkable ground.
+ */
 export const GROUND_TYPES = [
   'grass',
   'forest',
@@ -48,13 +53,15 @@ export const GROUND_TYPES = [
   'water',
   'rock',
   'bridge',
+  'ford',
 ] as const;
 export const GroundTypeSchema = z.enum(GROUND_TYPES);
 export type GroundType = z.output<typeof GroundTypeSchema>;
 
 /**
  * Procedural placeholder models the client can draw (class of a Tiled prop object). Sized models
- * (`house`, `wall`, `gate`, `fence`, `bridge`, `stall`) use `width`/`depth`/`height`.
+ * (`house`, `wall`, `gate`, `fence`, `bridge`, `stall`) use `width`/`depth`/`height`. M4.2 adds
+ * `signpost`: one direction board with a translated label (`label_key`), pointing along `rot`.
  */
 export const PROP_MODELS = [
   'tree_pine',
@@ -69,6 +76,7 @@ export const PROP_MODELS = [
   'well',
   'bridge',
   'stall',
+  'signpost',
 ] as const;
 export const PropModelSchema = z.enum(PROP_MODELS);
 export type PropModel = z.output<typeof PropModelSchema>;
@@ -177,6 +185,14 @@ export const MapPropSchema = z.strictObject({
   width: Positive.optional(),
   depth: Positive.optional(),
   height: Positive.optional(),
+  /**
+   * M4.2, `signpost` only (required there, forbidden elsewhere; content-build checks both and
+   * that the key exists in every locale): i18n key of the board text, e.g. `sign.to_town`. The
+   * board points in the direction `rot` (heading convention: direction (sin rot, cos rot) in x/z).
+   * Several signposts at the same x/z (within 0.01 m) share one pole; boards stack top-down in
+   * prop order. Tiled: string property `label_key`.
+   */
+  label_key: I18nKey.optional(),
 });
 export type MapProp = z.output<typeof MapPropSchema>;
 

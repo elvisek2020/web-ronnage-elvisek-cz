@@ -34,7 +34,9 @@ export interface WalkCounters {
   sent: number;
   /** `path` answers to this bot's current request. */
   paths: number;
-  /** `move_rejected` by reason. */
+  /** M4.2: of those, paths cut to `max_path_length_m` (`partial: true`, a long detour). */
+  partial: number;
+  /** `move_rejected` by reason (M4.2: `detour` = path longer than `max_detour_path_length_m`). */
   rejected: Record<string, number>;
   /** Requests without an answer within answerTimeoutMs. */
   unanswered: number;
@@ -57,7 +59,7 @@ export function pathLength(points: readonly number[]): number {
 }
 
 export class WalkController {
-  readonly counters: WalkCounters = { sent: 0, paths: 0, rejected: {}, unanswered: 0 };
+  readonly counters: WalkCounters = { sent: 0, paths: 0, partial: 0, rejected: {}, unanswered: 0 };
   private phase: Phase;
   private seq = 0;
 
@@ -119,6 +121,7 @@ export class WalkController {
     const phase = this.phase;
     if (phase.kind !== 'awaiting' || message.seq !== phase.seq) return;
     this.counters.paths++;
+    if (message.partial === true) this.counters.partial++;
     const durationMs = message.speed > 0 ? (pathLength(message.points) / message.speed) * 1000 : 0;
     this.phase = { kind: 'walking', etaMs: nowMs + durationMs, sawMoving: false };
   }

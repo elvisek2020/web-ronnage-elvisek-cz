@@ -1,0 +1,209 @@
+/**
+ * Title screen (M4.4 §3.2): logo slot, a left vertical menu of big icon buttons (Hrát /
+ * Pokračovat, Nastavení, Ovládání, O hře, Odhlásit se), round sound and graphics-quality toggles
+ * in the top-right corner and a keyboard hint bar at the bottom. Sits on the title backdrop.
+ */
+import type { Translate } from '../../i18n/translator';
+import {
+  needsReload,
+  nextQualityPreset,
+  type ClientSettings,
+  type SettingsStore,
+} from '../../settings';
+import { createLogo } from '../backdrop';
+import { el, showError, type Screen } from '../dom';
+import type { FormError } from '../forms';
+import type { ShellPanel } from '../game-menu';
+import { menuItem } from '../game-menu';
+import { icon, type IconName } from '../icons';
+import { bindMenuKeys } from '../overlay';
+
+export type TitleMenuItemId = 'play' | 'continue' | 'settings' | 'controls' | 'about' | 'logout';
+
+export interface TitleMenuItem {
+  id: TitleMenuItemId;
+  labelKey: string;
+  icon: IconName;
+  /** The highlighted first item (autofocus). */
+  primary: boolean;
+}
+
+/** Menu items by sign-in state: Hrát when signed out, Pokračovat + Odhlásit se when signed in. */
+export function titleMenuItems(signedIn: boolean): TitleMenuItem[] {
+  const items: TitleMenuItem[] = [
+    signedIn
+      ? { id: 'continue', labelKey: 'ui.title.continue', icon: 'play', primary: true }
+      : { id: 'play', labelKey: 'ui.title.play', icon: 'play', primary: true },
+    { id: 'settings', labelKey: 'ui.title.settings', icon: 'gear', primary: false },
+    { id: 'controls', labelKey: 'ui.title.controls', icon: 'keyboard', primary: false },
+    { id: 'about', labelKey: 'ui.title.about', icon: 'info', primary: false },
+  ];
+  if (signedIn) {
+    items.push({ id: 'logout', labelKey: 'ui.title.logout', icon: 'logout', primary: false });
+  }
+  return items;
+}
+
+/** Keyboard hints of the bottom bar: [keys key, label key]. */
+export const TITLE_HINTS = [
+  ['ui.title.hint_navigate_keys', 'ui.title.hint_navigate'],
+  ['ui.title.hint_confirm_keys', 'ui.title.hint_confirm'],
+  ['ui.title.hint_back_keys', 'ui.title.hint_back'],
+] as const;
+
+/** How long the "after reload" note of the quality toggle stays visible (ms). */
+const TOGGLE_NOTE_MS = 5_000;
+
+export interface TitleScreenOptions {
+  t: Translate;
+  /** A session exists: Pokračovat and Odhlásit se instead of Hrát. */
+  signedIn: boolean;
+  email: string | null;
+  /** Shown under the menu (e.g. the server was unreachable while restoring the session). */
+  notice?: FormError | null;
+  settings: SettingsStore;
+  /** Hrát / Pokračovat. */
+  play: () => void;
+  logout: () => void;
+  openPanel: (panel: ShellPanel) => void;
+}
+
+export function createTitleScreen(options: TitleScreenOptions): Screen {
+  const { t, settings } = options;
+
+  const actions: Record<TitleMenuItemId, () => void> = {
+    play: options.play,
+    continue: options.play,
+    settings: () => options.openPanel('settings'),
+    controls: () => options.openPanel('controls'),
+    about: () => options.openPanel('about'),
+    logout: options.logout,
+  };
+  const buttons = titleMenuItems(options.signedIn).map((item) => {
+    const button = menuItem(t(item.labelKey), item.icon, actions[item.id], item.primary);
+    button.dataset.item = item.id;
+    if (item.primary) button.setAttribute('data-autofocus', '');
+    return button;
+  });
+  const menu = el(
+    'nav',
+    { className: 'title__menu', attrs: { 'aria-label': t('ui.title.menu_label') } },
+    ...buttons,
+  );
+  const unbindKeys = bindMenuKeys(menu, () => buttons);
+
+  const signedInLine =
+    options.signedIn && options.email
+      ? el('p', {
+          className: 'title__account',
+          text: t('ui.title.signed_in_as', { email: options.email }),
+        })
+      : null;
+  const notice = el('p', { className: 'title__notice', attrs: { role: 'status' } });
+  showError(notice, t, options.notice ?? null);
+
+  // Round toggles (top right): sound on/off (master mute) and the graphics quality preset.
+  const soundIcon = el('span', { className: 'round-toggle__icon' });
+  const sound = el(
+    'button',
+    { className: 'round-toggle round-toggle--sound', attrs: { type: 'button' } },
+    soundIcon,
+  );
+  const qualityDots = el(
+    'span',
+    { className: 'round-toggle__dots', attrs: { 'aria-hidden': 'true' } },
+    el('span', { className: 'round-toggle__dot' }),
+    el('span', { className: 'round-toggle__dot' }),
+    el('span', { className: 'round-toggle__dot' }),
+  );
+  const quality = el(
+    'button',
+    { className: 'round-toggle round-toggle--quality', attrs: { type: 'button' } },
+    icon('sparkle', 'icon round-toggle__icon'),
+    qualityDots,
+  );
+  const toggleNote = el('p', { className: 'title__toggle-note', attrs: { role: 'status' } });
+  toggleNote.hidden = true;
+  let noteTimer: ReturnType<typeof setTimeout> | null = null;
+  const clearNoteTimer = () => {
+    if (noteTimer) clearTimeout(noteTimer);
+    noteTimer = null;
+  };
+
+  const render = (current: ClientSettings) => {
+    const muted = current.audio.master.muted;
+    const soundLabel = t(muted ? 'ui.title.sound_on' : 'ui.title.sound_off');
+    sound.setAttribute('aria-label', soundLabel);
+    sound.title = soundLabel;
+    sound.dataset.muted = String(muted);
+    soundIcon.replaceChildren(icon(muted ? 'speaker_off' : 'speaker'));
+    const preset = current.graphics.quality;
+    const qualityLabel = t('ui.title.quality_toggle', {
+      quality: t(`ui.settings.quality_${preset}`),
+    });
+    quality.setAttribute('aria-label', qualityLabel);
+    quality.title = qualityLabel;
+    quality.dataset.quality = preset;
+  };
+
+  sound.addEventListener('click', () => {
+    const current = settings.get();
+    const master = current.audio.master;
+    settings.set({
+      ...current,
+      audio: { ...current.audio, master: { ...master, muted: !master.muted } },
+    });
+  });
+  quality.addEventListener('click', () => {
+    const current = settings.get();
+    const next = nextQualityPreset(current.graphics.quality);
+    settings.set({ ...current, graphics: { ...current.graphics, quality: next } });
+    clearNoteTimer();
+    toggleNote.hidden = !needsReload(settings.loaded.graphics.quality, next);
+    toggleNote.textContent = toggleNote.hidden ? '' : t('ui.settings.reload_note');
+    if (!toggleNote.hidden) {
+      noteTimer = setTimeout(() => {
+        noteTimer = null;
+        toggleNote.hidden = true;
+      }, TOGGLE_NOTE_MS);
+    }
+  });
+  render(settings.get());
+  const unsubscribe = settings.subscribe(render);
+
+  const hints = el('footer', {
+    className: 'hintbar',
+    attrs: { 'aria-label': t('ui.title.hints_label') },
+  });
+  for (const [keysKey, labelKey] of TITLE_HINTS) {
+    const keys = t(keysKey)
+      .split(/\s+/)
+      .filter((key) => key.length > 0)
+      .map((key) => el('kbd', { className: 'kbd', text: key }));
+    hints.append(
+      el(
+        'span',
+        { className: 'hintbar__item' },
+        ...keys,
+        el('span', { className: 'hintbar__label', text: t(labelKey) }),
+      ),
+    );
+  }
+
+  const element = el(
+    'section',
+    { className: 'screen screen--shell title' },
+    el('header', { className: 'title__brand' }, createLogo(t, 'large')),
+    el('div', { className: 'title__main' }, menu, signedInLine, notice),
+    el('div', { className: 'title__toggles' }, sound, quality, toggleNote),
+    hints,
+  );
+  return {
+    element,
+    destroy() {
+      unbindKeys();
+      unsubscribe();
+      clearNoteTimer();
+    },
+  };
+}

@@ -8,9 +8,18 @@ import {
   createAccountRepository,
   createCharacterRepository,
   createDatabase,
+  createSessionRepository,
 } from '../src/persistence';
 import { account } from '../src/persistence/schema';
 import { TEST_CLASS, TEST_ZONE, testContent, testDeps } from './fixtures';
+import { createApiHarness, levelUpHttpContent, withDelayedSaves } from './support-http';
+import {
+  type CombinedServer,
+  createPlayer,
+  joinAndLevelUp,
+  listedLevel,
+  startCombinedServer,
+} from './support-leave';
 import {
   eventually,
   joinAs,
@@ -232,4 +241,63 @@ describe.skipIf(!url)('ZoneRoom with PostgreSQL', () => {
     });
     await second.room.leave();
   });
+});
+
+/**
+ * Finding 7 (M4.2 §7.2) on PostgreSQL: the zone room and the HTTP API share the save barrier, so
+ * `GET /api/characters` right after leaving lists the level the leave save writes. Saves are
+ * delayed by SAVE_DELAY_MS on top of the real query, so the race is certain.
+ */
+describe.skipIf(!url)('Character list right after leaving, with PostgreSQL (M4.2)', () => {
+  const SAVE_DELAY_MS = 300;
+  const database = createDatabase(url ?? '');
+  const accountIds: string[] = [];
+  let server: CombinedServer;
+  let savesDone: () => number;
+
+  beforeAll(async () => {
+    await database.migrate(migrations);
+    const harness = createApiHarness();
+    const content = levelUpHttpContent();
+    const accounts = createAccountRepository(database.db);
+    const slow = withDelayedSaves(createCharacterRepository(database.db), SAVE_DELAY_MS);
+    savesDone = slow.savesDone;
+    server = await startCombinedServer(
+      testDeps({
+        api: {
+          ...harness.deps,
+          content,
+          accounts,
+          sessions: createSessionRepository(database.db),
+          characters: slow.repository,
+          // Real wall clock: the rows get database timestamps (tokens keep the harness clock).
+          now: Date.now,
+        },
+        zoneId: TEST_ZONE.id,
+        content,
+        tokens: harness.deps.tokens,
+        characters: slow.repository,
+        metrics: harness.metrics,
+      }),
+    );
+  });
+  afterAll(async () => {
+    await server?.colyseus.shutdown();
+    for (const id of accountIds) await database.db.delete(account).where(eq(account.id, id));
+    await database.close();
+  });
+
+  it('lists the new level at once after the leave', async () => {
+    const letters = [...randomBytes(6)].map((b) => String.fromCharCode(97 + (b % 26))).join('');
+    const player = await createPlayer(server, `Lov${letters}`);
+    accountIds.push(player.accountId);
+    expect(await listedLevel(server, player)).toBe(1);
+
+    const room = await joinAndLevelUp(server, player);
+    const before = savesDone();
+    await room.leave();
+    expect(savesDone()).toBe(before);
+    expect(await listedLevel(server, player)).toBe(2);
+    expect(savesDone()).toBe(before + 1);
+  }, 20_000);
 });

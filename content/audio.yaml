@@ -1,0 +1,42 @@
+# Client audio manifest (M4.4, docs/milestones/M4.4.md §5, ADR 0013). Paths are relative to
+# apps/client/public/audio/ (served at /audio/<path>). Files are CC0 (sources and authors in
+# apps/client/public/audio/CREDITS.md); the client silently skips a missing or undecodable file. Recommended: Ogg Vorbis/Opus 44.1/48 kHz; .mp3/.m4a work too (edit the path).
+# Volumes are 0–1 gains before the player's bus volumes (master → music/sfx/ui/ambient).
+
+rules:
+  # Crossfade between two music contexts (title → lobby → town/field/combat).
+  crossfade_s: 2.5
+  # Combat music stays this long after the last own attack or hit.
+  combat_linger_s: 8
+  # Positional one-shots: full volume up to ref distance, silent at max distance (metres).
+  sfx_ref_distance_m: 6
+  sfx_max_distance_m: 40
+  # A busy tick (many hits at once) plays at most this many voices of one sound.
+  max_voices_per_sfx: 4
+  # Leaving the town needs this many metres beyond its walls (no flapping at the gate).
+  town_padding_m: 4
+  # Town radius around the zone spawn when the map has no town walls.
+  town_fallback_radius_m: 30
+
+music:
+  title: { file: music/exploration.m4a, volume: 0.8 }
+  lobby: { file: music/harvest_season.m4a, volume: 0.7 }
+  town: { file: music/old_tower_inn.m4a, volume: 0.6 }
+  field: { file: music/exploration.m4a, volume: 0.6 }
+  combat: { file: music/battle.m4a, volume: 0.7 }
+
+ambient:
+  town: { file: ambient/river.m4a, volume: 0.4 }
+  field: { file: ambient/birds.ogg, volume: 0.5 }
+
+sfx:
+  hit: { files: [sfx/hit_1.ogg, sfx/hit_2.ogg, sfx/hit_3.ogg], volume: 0.8, bus: sfx }
+  crit: { files: [sfx/crit.ogg], volume: 0.9, bus: sfx }
+  miss: { files: [sfx/miss_1.m4a, sfx/miss_2.m4a], volume: 0.6, bus: sfx }
+  death: { files: [sfx/death.ogg], volume: 0.8, bus: sfx }
+  player_death: { files: [sfx/player_death.m4a], volume: 1, bus: sfx }
+  level_up: { files: [sfx/level_up.ogg], volume: 1, bus: sfx }
+  ui_click: { files: [ui/click.ogg], volume: 0.7, bus: ui }
+  ui_hover: { files: [ui/hover.ogg], volume: 0.4, bus: ui }
+  menu_open: { files: [ui/menu_open.ogg], volume: 0.7, bus: ui }
+  menu_close: { files: [ui/menu_close.ogg], volume: 0.7, bus: ui }

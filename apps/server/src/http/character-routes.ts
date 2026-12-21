@@ -8,6 +8,7 @@ import {
 } from '@ronnage/protocol';
 import type { Router } from 'express';
 import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
+import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterService } from '../characters/service';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
@@ -15,6 +16,13 @@ import { authenticatedAccountId, requireBearer, requireVerifiedEmail } from './b
 import { sendError } from './errors';
 import { guarded, jsonBody, rateLimit } from './middleware';
 import type { RateLimiter } from './rate-limit';
+
+/**
+ * M4.2 §7.2: how long `GET /api/characters` waits for the final save of a character of the account
+ * that is leaving the world (server constant, not a game number; docs/CONTRACTS.md). A leave save
+ * normally takes a few milliseconds; after the timeout the list is served as it is.
+ */
+export const LEAVE_SAVE_WAIT_MS = 2000;
 
 export interface CharacterRouteDeps {
   readonly characters: CharacterService;
@@ -24,6 +32,8 @@ export interface CharacterRouteDeps {
   readonly metrics: ServerMetrics;
   readonly logger: Logger;
   readonly createLimiter: RateLimiter;
+  /** M4.2: absent = no waiting (HTTP-only tests). */
+  readonly saveBarrier?: CharacterSaveBarrier;
 }
 
 export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): void {
@@ -42,7 +52,10 @@ export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): 
     verifiedForList,
     guarded(
       async (_req, res) => {
-        const list = await characters.list(authenticatedAccountId(res));
+        const accountId = authenticatedAccountId(res);
+        // Right after "Opustit svět" the leave save may still run: list the saved level (M4.2).
+        await deps.saveBarrier?.waitFor(accountId, LEAVE_SAVE_WAIT_MS);
+        const list = await characters.list(accountId);
         res.status(200).json(list satisfies CharacterListResponse);
       },
       () => {},

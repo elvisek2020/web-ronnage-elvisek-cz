@@ -11,6 +11,7 @@ import {
   HTTP_ERRORS,
   MOVE_REJECT_REASONS,
 } from '@ronnage/protocol';
+import { SHELL_I18N_KEYS } from './shell-i18n-keys';
 
 /**
  * Keys used directly by client UI code, not referenced from content. Keep in sync with
@@ -68,6 +69,8 @@ const CLIENT_I18N_KEYS = [
   'ui.world.back_to_characters',
   'ui.world.players_nearby',
   'ui.world.controls_hint',
+  // M4.2: hint after a partial (cut) path (docs/milestones/M4.2.md §8).
+  'ui.world.partial_path',
   'ui.combat.nameplate_level',
   'ui.combat.hp',
   'ui.combat.mp',
@@ -131,6 +134,7 @@ const CLIENT_I18N_KEYS = [
 export const REQUIRED_I18N_KEYS: readonly string[] = [
   ...new Set([
     ...CLIENT_I18N_KEYS,
+    ...SHELL_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),
@@ -181,4 +185,35 @@ export function checkIcuMessage(message: string): string | undefined {
     const kind = error instanceof Error ? error.message : String(error);
     return ICU_ERROR_MESSAGES[kind] ?? `invalid ICU message (${kind})`;
   }
+}
+
+/**
+ * M4.2 (docs/milestones/M4.2.md §8.2): Czech texts address the player gender-neutrally. Typical
+ * gendered forms of the 2nd person – past tense with "jsi" ("Padl jsi", "jsi byl"), adjectives and
+ * passive participles after "jsi" ("Jsi mrtvý", "Nejsi přihlášen"), "-l tě" ("Zabil tě") and
+ * slash or bracket suffixes ("potvrdil(a)", "přihlášen/a") – fail content:check. Unicode-aware
+ * letter boundaries (`\p{L}`, not `\b`, which does not know Czech letters), case-insensitive.
+ */
+const GENDERED_PATTERNS: readonly RegExp[] = [
+  /\p{L}+\((?:a|ka|á)\)/iu,
+  /\p{L}+\/(?:a|ka|á)(?!\p{L})/iu,
+  /(?<!\p{L})\p{L}+l[aoiy]?\s+jsi(?!\p{L})/iu,
+  /(?<!\p{L})(?:jsi|ses|sis)\s+\p{L}+l[aoiy]?(?!\p{L})/iu,
+  /(?<!\p{L})(?:ne)?jsi\s+\p{L}+(?:ý|á|en|na)(?!\p{L})/iu,
+  /(?<!\p{L})\p{L}+l\s+(?:tě|ti|tebe)(?!\p{L})/iu,
+];
+
+/**
+ * Keys reviewed as false positives of `findGenderedWording` (each needs a comment why). Empty:
+ * the whole catalog passes.
+ */
+export const GENDER_CHECK_EXEMPT_KEYS: ReadonlySet<string> = new Set<string>([]);
+
+/** The first gendered phrase of a message (see GENDERED_PATTERNS), or undefined. */
+export function findGenderedWording(message: string): string | undefined {
+  for (const pattern of GENDERED_PATTERNS) {
+    const match = pattern.exec(message);
+    if (match) return match[0];
+  }
+  return undefined;
 }

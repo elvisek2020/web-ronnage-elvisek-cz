@@ -149,9 +149,11 @@ export function colyseusEndpoint(origin: string): string {
 /** Shape check of a `path` message (the server is trusted, but a bad message must not crash). */
 export function isPathMessage(value: unknown): value is PathMessage {
   if (typeof value !== 'object' || value === null) return false;
-  const { seq, tick, speed, points } = value as Record<string, unknown>;
+  const { seq, tick, speed, points, partial } = value as Record<string, unknown>;
   return (
     Number.isInteger(seq) &&
+    // M4.2 (ADR 0012): optional flag of a path cut short of a long detour.
+    (partial === undefined || typeof partial === 'boolean') &&
     typeof tick === 'number' &&
     typeof speed === 'number' &&
     Number.isFinite(speed) &&

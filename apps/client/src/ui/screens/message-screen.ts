@@ -1,4 +1,5 @@
 import type { Translate } from '../../i18n/translator';
+import { createLogo } from '../backdrop';
 import { button, el, type Screen } from '../dom';
 import type { FormError } from '../forms';
 
@@ -24,11 +25,11 @@ export function createMessageScreen(options: MessageScreenOptions): Screen {
   actionButton?.setAttribute('data-autofocus', '');
   const element = el(
     'section',
-    { className: 'screen screen--center' },
+    { className: 'screen screen--center screen--shell' },
     el(
       'div',
-      { className: 'panel panel--narrow' },
-      el('h1', { className: 'panel__title', text: t('app.title') }),
+      { className: 'panel panel--narrow panel--glass' },
+      el('h1', { className: 'panel__title panel__title--logo' }, createLogo(t, 'small')),
       text,
       actionButton,
     ),

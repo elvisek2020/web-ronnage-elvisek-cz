@@ -16,9 +16,11 @@ import {
   type ZoneMap,
 } from '@ronnage/content-schema';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { I18nKey } from '@ronnage/content-schema';
 import {
   BRIDGE,
   CLEARING,
+  FORD,
   FOREST,
   generateGreenhollow,
   HOUSES,
@@ -28,6 +30,7 @@ import {
   MOB_AREAS,
   PATHS,
   PLAYER_SPAWN,
+  SIGNPOSTS,
   STALLS,
   TOWN,
   GATE_Z0,
@@ -170,7 +173,7 @@ describe('generateGreenhollow: files', () => {
   it('writes decodable PNG tileset images', () => {
     const { files } = generateGreenhollow();
     for (const [path, width] of [
-      ['terrain.png', 16 * 7],
+      ['terrain.png', 16 * 8],
       ['collision.png', 16],
     ] as const) {
       const png = Buffer.from(files.find((file) => file.path === path)?.contents ?? []);
@@ -203,6 +206,7 @@ describe('generateGreenhollow: §4.4 layout', () => {
     expect(map.nav).toMatchObject({ cols: 512, rows: 512, cell_size_m: MAP_CELL_SIZE_M });
     expect(map.spawns).toEqual([{ kind: 'player_spawn', name: 'market_square', x: 60, z: 140 }]);
     expect(map.areas.map((area) => [area.name, area.x, area.z, area.width, area.depth])).toEqual([
+      ['honey_meadow', 64, 62, 38, 28],
       ['hollow_meadow', 165, 40, 50, 45],
       ['hollow_edge', 140, 15, 25, 45],
       ['rocky_slope', 170, 175, 65, 60],
@@ -250,7 +254,7 @@ describe('generateGreenhollow: §4.4 layout', () => {
     expect(walkable(nav, 60, 132)).toBe(false); // well
   });
 
-  it('blocks all water and makes the bridge the only crossing of the stream', () => {
+  it('blocks all water; the bridge and the ford are the only crossings of the stream', () => {
     let water = 0;
     for (let r = 0; r < 512; r++) {
       for (let c = 0; c < 512; c++) {
@@ -266,12 +270,101 @@ describe('generateGreenhollow: §4.4 layout', () => {
     expect(bridge.every((index) => nav.blocked[index] === 0)).toBe(true);
     expect(groundTypeAt(map, 122.5, 136)).toBe('bridge');
 
+    const ford = cellsIn(nav, FORD);
+    expect(ford.every((index) => nav.blocked[index] === 0)).toBe(true);
+    expect(groundTypeAt(map, 114, 95)).toBe('ford');
+    expect(groundAt(114.25, 95.25)).toBe('ford');
+
     const east = cellIndexAt(nav, 150, 136);
     const spawn = cellIndexAt(nav, PLAYER_SPAWN.x, PLAYER_SPAWN.z);
     expect(floodFill(nav, spawn)[east]).toBe(1);
-    const withoutBridge: DecodedNav = { ...nav, blocked: nav.blocked.slice() };
-    for (const index of bridge) withoutBridge.blocked[index] = 1;
-    expect(floodFill(withoutBridge, spawn)[east]).toBe(0);
+    const close = (cells: number[]): DecodedNav => {
+      const copy: DecodedNav = { ...nav, blocked: nav.blocked.slice() };
+      for (const index of cells) copy.blocked[index] = 1;
+      return copy;
+    };
+    // Either crossing alone connects the banks; without both they are separated.
+    expect(floodFill(close(bridge), spawn)[east]).toBe(1);
+    expect(floodFill(close(ford), spawn)[east]).toBe(1);
+    expect(floodFill(close([...bridge, ...ford]), spawn)[east]).toBe(0);
+  });
+
+  it('paints the ford across the whole stream (shallow, walkable, own ground type)', () => {
+    let fordCells = 0;
+    for (let r = 0; r < 512; r++) {
+      for (let c = 0; c < 512; c++) {
+        const x = (c + 0.5) * 0.5;
+        const z = (r + 0.5) * 0.5;
+        if (groundAt(x, z) !== 'ford') continue;
+        fordCells++;
+        expect(x >= FORD.x0 && x < FORD.x1 && z >= FORD.z0 && z < FORD.z1, `${x},${z}`).toBe(true);
+        expect(nav.blocked[r * 512 + c]).toBe(0);
+      }
+    }
+    expect(fordCells).toBe(12 * 12);
+    // Deep water directly north and south of the ford stays blocked.
+    expect(groundAt(114.25, FORD.z0 - 0.25)).toBe('water');
+    expect(groundAt(114.25, FORD.z1 + 0.25)).toBe('water');
+    expect(walkable(nav, 114.25, FORD.z0 - 0.25)).toBe(false);
+    expect(segmentFree(nav, { x: 106, z: 95 }, { x: 120, z: 95 })).toBe(true);
+  });
+
+  it('places the signposts S1-S4 with one board per label, pointing at their targets', () => {
+    const signs = map.props.filter((prop) => prop.model === 'signpost');
+    expect(signs).toHaveLength(SIGNPOSTS.reduce((sum, post) => sum + post.boards.length, 0));
+    let i = 0;
+    for (const post of SIGNPOSTS) {
+      for (const board of post.boards) {
+        const sign = signs[i++];
+        expect(sign).toMatchObject({ x: post.at.x, z: post.at.z, scale: 1 });
+        expect(sign?.label_key).toBe(board.labelKey);
+        expect(I18nKey.safeParse(sign?.label_key).success).toBe(true);
+        expect(sign?.label_key?.startsWith('sign.')).toBe(true);
+        // Heading convention: direction (sin rot, cos rot) points at the target.
+        const rot = sign?.rot ?? NaN;
+        const dx = board.toward.x - post.at.x;
+        const dz = board.toward.z - post.at.z;
+        const length = Math.hypot(dx, dz);
+        expect(Math.sin(rot)).toBeCloseTo(dx / length, 2);
+        expect(Math.cos(rot)).toBeCloseTo(dz / length, 2);
+      }
+      // Visual only: the pole stands on walkable ground and nothing blocks 1.5 m around it.
+      expect(walkable(nav, post.at.x, post.at.z), post.name).toBe(true);
+      const others = map.props.filter(
+        (prop) =>
+          prop.model !== 'signpost' &&
+          prop.model !== 'bush' &&
+          Math.hypot(prop.x - post.at.x, prop.z - post.at.z) < 1.5,
+      );
+      expect(others, post.name).toEqual([]);
+    }
+    expect(map.props.filter((prop) => prop.model !== 'signpost' && prop.label_key)).toEqual([]);
+    expect(new Set(signs.map((sign) => sign.label_key))).toEqual(
+      new Set([
+        'sign.to_town',
+        'sign.to_honey_meadow',
+        'sign.to_hollow',
+        'sign.to_hollow_ford',
+        'sign.to_rocky_slope',
+      ]),
+    );
+  });
+
+  it('keeps the beginner meadow free of trees and rocks', () => {
+    const area = MOB_AREAS.find((entry) => entry.name === 'honey_meadow')?.area;
+    expect(area).toBeDefined();
+    if (!area) return;
+    const cells = cellsIn(nav, area);
+    expect(cells.every((index) => nav.blocked[index] === 0)).toBe(true);
+    const obstacles = map.props.filter(
+      (prop) =>
+        prop.model !== 'bush' &&
+        prop.x >= area.x0 - 1 &&
+        prop.x < area.x1 + 1 &&
+        prop.z >= area.z0 - 1 &&
+        prop.z < area.z1 + 1,
+    );
+    expect(obstacles).toEqual([]);
   });
 
   it('keeps paths and 2 m around them free (except the stream banks beside the bridge)', () => {
@@ -290,6 +383,9 @@ describe('generateGreenhollow: §4.4 layout', () => {
     }
     expect(groundTypeAt(map, 105, 136)).toBe('dirt');
     expect(groundTypeAt(map, 160, 100)).toBe('dirt');
+    // M4.2 north path: gate -> meadow corner -> ford -> forest edge.
+    expect(groundTypeAt(map, 104, 112)).toBe('dirt');
+    expect(groundTypeAt(map, 142, 86)).toBe('dirt');
   });
 
   it('keeps the mob areas mostly walkable and the clearing free of trees', () => {
@@ -338,6 +434,11 @@ describe('generateGreenhollow: §4.4 layout', () => {
     expect(checkZoneAgainstMap(GREENHOLLOW_ZONE, other)).toEqual([]);
     const otherNav = decodeNav(other);
     for (const [a, b] of KEEP_FREE_SEGMENTS) expect(segmentFree(otherNav, a, b)).toBe(true);
+    for (const point of KEEP_FREE_POINTS) expect(walkable(otherNav, point.x, point.z)).toBe(true);
     expect(nearestWalkable(otherNav, 36.1, 115.8, 2)).toEqual({ x: 36.25, z: 116.25 });
+    expect(segmentFree(otherNav, { x: 106, z: 95 }, { x: 120, z: 95 })).toBe(true);
+    expect(other.props.filter((prop) => prop.model === 'signpost')).toEqual(
+      map.props.filter((prop) => prop.model === 'signpost'),
+    );
   });
 });

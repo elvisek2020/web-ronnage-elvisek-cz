@@ -20,7 +20,7 @@ import {
 } from 'three';
 
 /** Procedural models known to the client (content `appearance.model`, `MOB_MODELS`). */
-export type CreatureModel = 'wolf' | 'boar' | 'spider' | 'beetle';
+export type CreatureModel = 'wolf' | 'boar' | 'spider' | 'beetle' | 'critter';
 
 /** How a leg swings while walking. */
 export interface LegRig {
@@ -77,6 +77,16 @@ const geometry = {
     head: box(0.32, 0.22, 0.24),
     horn: new ConeGeometry(0.05, 0.28, 4),
     leg: box(0.05, 0.05, 0.42),
+  },
+  // M4.2: small long-eared field animal (beginner mob), about 0.45 m tall to the ear tips.
+  critter: {
+    body: box(0.26, 0.2, 0.38),
+    haunch: box(0.28, 0.16, 0.16),
+    head: box(0.18, 0.16, 0.18),
+    nose: box(0.06, 0.05, 0.04),
+    ear: box(0.05, 0.15, 0.025),
+    leg: box(0.06, 0.08, 0.06),
+    tail: new IcosahedronGeometry(0.06, 0),
   },
 } satisfies Record<CreatureModel, Record<string, BufferGeometry>>;
 
@@ -243,6 +253,29 @@ function buildBeetle(body: Group, main: MeshLambertMaterial, trim: MeshLambertMa
   return legs;
 }
 
+function buildCritter(body: Group, main: MeshLambertMaterial, trim: MeshLambertMaterial): LegRig[] {
+  const g = geometry.critter;
+  const torso = mesh(g.body, main);
+  torso.position.set(0, 0.18, 0);
+  const haunch = mesh(g.haunch, main);
+  haunch.position.set(0, 0.17, -0.14);
+  const head = mesh(g.head, main);
+  head.position.set(0, 0.28, 0.22);
+  const nose = mesh(g.nose, trim);
+  nose.position.set(0, 0.27, 0.32);
+  // Two tall ears, slightly spread and tilted back.
+  const earL = mesh(g.ear, trim);
+  earL.position.set(-0.045, 0.42, 0.2);
+  earL.rotation.set(-0.25, 0, 0.12);
+  const earR = mesh(g.ear, trim);
+  earR.position.set(0.045, 0.42, 0.2);
+  earR.rotation.set(-0.25, 0, -0.12);
+  const tail = mesh(g.tail, trim);
+  tail.position.set(0, 0.22, -0.24);
+  body.add(torso, haunch, head, nose, earL, earR, tail);
+  return quadrupedLegs(body, g.leg, trim, 0.08, 0.09, 0.13);
+}
+
 const BUILDERS: Record<
   CreatureModel,
   {
@@ -255,6 +288,7 @@ const BUILDERS: Record<
   boar: { build: buildBoar, height: 1.05, radius: 0.65 },
   spider: { build: buildSpider, height: 0.95, radius: 0.85 },
   beetle: { build: buildBeetle, height: 0.6, radius: 0.7 },
+  critter: { build: buildCritter, height: 0.5, radius: 0.32 },
 };
 
 /** Builds a creature of `model` tinted with `color` (`#rrggbb`) at scale 1. */

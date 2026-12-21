@@ -43,6 +43,8 @@ export interface RunSummary {
   moves: {
     sent: number;
     paths: number;
+    /** M4.2: paths cut to max_path_length_m (long detours); `detour` refusals are in `rejected`. */
+    partial: number;
     rejected: Record<string, number>;
     unanswered: number;
   };
@@ -97,7 +99,7 @@ export function summarize(
   const failures: Record<string, number> = {};
   const errors: Record<string, number> = {};
   const rejected: Record<string, number> = {};
-  const moves = { sent: 0, paths: 0, rejected, unanswered: 0 };
+  const moves = { sent: 0, paths: 0, partial: 0, rejected, unanswered: 0 };
   const combat: CombatCounters = {
     attacks: 0,
     started: 0,
@@ -116,6 +118,7 @@ export function summarize(
     addCounts(rejected, report.walk.rejected);
     moves.sent += report.walk.sent;
     moves.paths += report.walk.paths;
+    moves.partial += report.walk.partial;
     moves.unanswered += report.walk.unanswered;
     combat.attacks += report.combat.attacks;
     combat.started += report.combat.started;
@@ -197,9 +200,10 @@ export function formatSummary(summary: RunSummary): string[] {
   const lines = [
     `bots: ${summary.joined}/${summary.bots} joined` +
       (summary.failed > 0 ? ` (failed: ${counts(summary.failures)})` : ''),
-    `moves: ${summary.moves.sent} sent, ${summary.moves.paths} paths, ${rejectedTotal} rejected` +
+    `moves: ${summary.moves.sent} sent, ${summary.moves.paths} paths (${summary.moves.partial} partial), ` +
+      `${rejectedTotal} rejected` +
       (rejectedTotal > 0 ? ` (${counts(summary.moves.rejected)})` : '') +
-      `, ${summary.moves.unanswered} unanswered`,
+      `, detour ${summary.moves.rejected.detour ?? 0}, ${summary.moves.unanswered} unanswered`,
     `combat: ${summary.combat.attacks} attacks (${summary.combat.started} started), ` +
       `${summary.combat.kills} kills, ${summary.combat.deaths} deaths, ` +
       `${summary.combat.respawns} respawns, rejected ${counts(summary.combat.rejected)}`,

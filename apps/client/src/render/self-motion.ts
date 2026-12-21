@@ -1,12 +1,16 @@
 /**
- * Displayed position of the own character with light prediction (PRD §3, M2 §7.3). The server
- * stays authoritative; this only decides where to draw the figure between its updates:
+ * Displayed position of the own character (PRD §3, M2 §7.3, ADR 0012 §5). The server stays
+ * authoritative; this only decides where to draw the figure between its updates:
  *
- * - `predict`: right after a click, walk straight to the clicked point at the welcome speed for at
- *   most `PREDICT_MAX_S` (until the server's `path` arrives);
  * - `follow`: walk along the server path from the displayed position (projected onto the path,
  *   any sideways offset fades out) at the path speed;
  * - `idle`: stand.
+ *
+ * There is no straight-line prediction after a click (it walked through water while the server
+ * routed over the bridge, M4.2): `intend` only records the newest intent as *pending*; the figure
+ * keeps doing what it did (a running path goes on, the server keeps walking it until it plans the
+ * new one) and starts the new route when the server's `path` for that intent arrives. A pending
+ * intent without answer is dropped after `PENDING_TIMEOUT_S`.
  *
  * Every frame the displayed position is compared with the latest authoritative position `a`
  * (server `x`/`z`, ~RTT/2 + up to one patch old). While following, the figure may lead `a` along
@@ -18,8 +22,8 @@ import type { Pose } from './interpolation';
 import { Polyline, type GroundPoint } from './polyline';
 import { smoothingFactor } from './smoothing';
 
-/** Longest straight-line prediction without a server path (s). */
-export const PREDICT_MAX_S = 0.5;
+/** How long an intent waits for its `path` / `move_rejected` before it is dropped (s). */
+export const PENDING_TIMEOUT_S = 2;
 /** How far (in seconds of walking) the figure may run ahead of the server along the path. */
 export const FOLLOW_LEAD_S = 0.35;
 /** Blend rate towards the authoritative position (1/s). */
@@ -35,7 +39,7 @@ const ARRIVE_EPS_M = 0.01;
 /** The server stands "at the path end" within this distance (quantisation ~1.6 cm). */
 const END_MATCH_M = 0.25;
 
-export type SelfMotionMode = 'idle' | 'predict' | 'follow';
+export type SelfMotionMode = 'idle' | 'follow';
 
 export interface AuthoritativeSample {
   x: number;
@@ -55,9 +59,8 @@ export class SelfMotion {
   private seq: number | null = null;
   private speed: number;
 
-  // predict
-  private target: GroundPoint = { x: 0, z: 0 };
-  private predictElapsed = 0;
+  /** Seconds the newest intent has waited for its answer, null when nothing is pending. */
+  private pendingFor: number | null = null;
 
   // follow (the path stays known after a superseding click, so a rejected click can resume it)
   private path: Polyline | null = null;
@@ -81,6 +84,11 @@ export class SelfMotion {
     return this.seq;
   }
 
+  /** The newest intent was sent and neither its path nor its rejection has arrived yet. */
+  get pending(): boolean {
+    return this.pendingFor !== null;
+  }
+
   get known(): boolean {
     return this.initialized;
   }
@@ -89,7 +97,7 @@ export class SelfMotion {
     return { x: this.x, z: this.z, heading: this.heading, moving: this.walking };
   }
 
-  /** Walking speed used for prediction (`welcome.playerSpeedMps`). */
+  /** Fallback walking speed for a path without a valid speed (`welcome.playerSpeedMps`). */
   setSpeed(mps: number): void {
     if (Number.isFinite(mps) && mps > 0) this.speed = mps;
   }
@@ -102,6 +110,7 @@ export class SelfMotion {
     this.initialized = true;
     this.walking = false;
     this.modeValue = 'idle';
+    this.pendingFor = null;
     this.path = null;
     this.offsetX = 0;
     this.offsetZ = 0;
@@ -112,6 +121,7 @@ export class SelfMotion {
     this.initialized = false;
     this.auth = null;
     this.seq = null;
+    this.pendingFor = null;
     this.modeValue = 'idle';
     this.path = null;
     this.walking = false;
@@ -123,13 +133,19 @@ export class SelfMotion {
     if (!this.initialized) this.reset(sample.x, sample.z, sample.heading);
   }
 
-  /** A click was sent: start walking towards it at once. */
-  predict(x: number, z: number, seq: number): void {
+  /**
+   * A movement intent (`move_to`, or `attack` with its approach) with `seq` was sent. It becomes
+   * the newest intent and waits for the server's answer; the displayed motion goes on unchanged
+   * (no guess where the server will route).
+   */
+  intend(seq: number): void {
     this.seq = seq;
-    if (!this.initialized) return;
-    this.modeValue = 'predict';
-    this.target = { x, z };
-    this.predictElapsed = 0;
+    this.pendingFor = 0;
+  }
+
+  /** M3 name for an intent whose approach only the server can plan (`attack`): same as `intend`. */
+  expect(seq: number): void {
+    this.intend(seq);
   }
 
   /**
@@ -140,69 +156,50 @@ export class SelfMotion {
     if (seq !== this.seq || !this.initialized) return false;
     const path = Polyline.fromFlat(points);
     if (!path) return false;
+    this.pendingFor = null;
     this.path = path;
     this.pathSpeed = Number.isFinite(speed) && speed > 0 ? speed : this.speed;
-    // The figure ran ahead of the path start by at most what it walked since the click.
+    // The path starts where the server stood when it planned it; the figure is drawn at or close
+    // behind/ahead of that point (lead band), so only the start of the path is searched.
     const start = path.points[0] as GroundPoint;
-    const walked = Math.sqrt((this.x - start.x) ** 2 + (this.z - start.z) ** 2);
-    this.enterFollow(walked + 0.5);
+    const fromStart = Math.sqrt((this.x - start.x) ** 2 + (this.z - start.z) ** 2);
+    this.enterFollow(fromStart + 0.5);
     return true;
   }
 
   /**
-   * The server refused the newest intent: its previous movement goes on unchanged. Resume the
-   * previous path if the server still walks it, else stand and blend to the server position.
-   * Ignored (false) for an older intent.
+   * The server refused the newest intent: its previous movement goes on unchanged, and so does
+   * the drawn one (the figure never left it while the intent was pending): a running path is
+   * followed to its end, a standing figure keeps standing. Ignored (false) for an older intent.
    */
   reject(seq: number): boolean {
     if (seq !== this.seq) return false;
-    if (this.path && this.auth?.moving) this.enterFollow(Number.POSITIVE_INFINITY);
-    else this.toIdle();
+    this.pendingFor = null;
     return true;
-  }
-
-  /**
-   * An intent whose path only the server can plan was sent (M3 `attack`: approach to range):
-   * it becomes the newest intent without any straight-line guess; its `path` is followed as usual.
-   */
-  expect(seq: number): void {
-    this.seq = seq;
   }
 
   /** A stop was sent: stand where drawn and let the server position pull the figure in. */
   stop(seq: number): void {
     this.seq = seq;
+    this.pendingFor = null;
     this.toIdle();
   }
 
   /** Advances the displayed position by `dtS` seconds and returns it. */
   update(dtS: number): Pose {
     if (!this.initialized || !(dtS > 0)) return this.pose;
+    if (this.pendingFor !== null) {
+      this.pendingFor += dtS;
+      // No answer in time (lost message): stop waiting; the server position decides.
+      if (this.pendingFor > PENDING_TIMEOUT_S) this.pendingFor = null;
+    }
     const fromX = this.x;
     const fromZ = this.z;
-    if (this.modeValue === 'predict') this.updatePredict(dtS);
     if (this.modeValue === 'follow') this.updateFollow(dtS);
     else if (this.modeValue === 'idle') this.updateIdle(dtS);
     const moved = Math.sqrt((this.x - fromX) ** 2 + (this.z - fromZ) ** 2);
     this.walking = moved / dtS > WALKING_SPEED_MPS;
     return this.pose;
-  }
-
-  private updatePredict(dtS: number): void {
-    this.predictElapsed += dtS;
-    if (this.predictElapsed > PREDICT_MAX_S) {
-      // No path in time: stop guessing and let the server position decide.
-      this.toIdle();
-      return;
-    }
-    const dx = this.target.x - this.x;
-    const dz = this.target.z - this.z;
-    const distance = Math.sqrt(dx * dx + dz * dz);
-    if (distance <= ARRIVE_EPS_M) return;
-    const step = Math.min(this.speed * dtS, distance);
-    this.x += (dx / distance) * step;
-    this.z += (dz / distance) * step;
-    this.heading = Math.atan2(dx, dz);
   }
 
   private updateFollow(dtS: number): void {

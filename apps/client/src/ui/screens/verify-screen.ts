@@ -1,4 +1,5 @@
 import type { Translate } from '../../i18n/translator';
+import { createLogo } from '../backdrop';
 import { button, el, showError, type Screen } from '../dom';
 import { errorOf, type FormError } from '../forms';
 import {
@@ -112,10 +113,11 @@ export function createVerifyScreen(options: VerifyScreenOptions): Screen {
 
   const element = el(
     'section',
-    { className: 'screen screen--center' },
+    { className: 'screen screen--center screen--shell' },
     el(
       'div',
-      { className: 'panel panel--narrow verify' },
+      { className: 'panel panel--narrow panel--glass verify' },
+      createLogo(t, 'small'),
       el('h1', { className: 'panel__title', text: t('ui.verify.title') }),
       el('p', {
         className: 'verify__sent',

@@ -47,6 +47,17 @@ describe('metrics listener', () => {
     }
   });
 
+  it('has a path_search_nodes bucket at the M4.2 search cap (160000) and partial/detour results', async () => {
+    metrics.pathSearchNodes.observe({ zone: 'z' }, 150_000);
+    metrics.pathSearches.inc({ result: 'partial' });
+    metrics.pathSearches.inc({ result: 'detour' });
+    const body = await (await fetch(`${base}/metrics`)).text();
+    expect(body).toContain('ronnage_path_search_nodes_bucket{le="100000",zone="z"} 0');
+    expect(body).toContain('ronnage_path_search_nodes_bucket{le="160000",zone="z"} 1');
+    expect(body).toContain('ronnage_path_searches_total{result="partial"} 1');
+    expect(body).toContain('ronnage_path_searches_total{result="detour"} 1');
+  });
+
   it('answers 404 for anything else', async () => {
     expect((await fetch(`${base}/`)).status).toBe(404);
     expect((await fetch(`${base}/metrics`, { method: 'POST' })).status).toBe(404);

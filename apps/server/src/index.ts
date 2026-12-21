@@ -11,6 +11,7 @@ import { defaultZoneId, loadContentBundle } from './content';
 import { createLogger, type Logger } from './logger';
 import { createEmailVerificationGate } from './auth/email-verification';
 import { createAccessTokenService } from './auth/tokens';
+import { CharacterSaveBarrier } from './characters/save-barrier';
 import { DEFAULT_HTTP_RATE_LIMITS, scaleRateLimits } from './http/rate-limit';
 import {
   buildVerificationEmail,
@@ -96,6 +97,8 @@ async function main(config: Config, log: Logger): Promise<void> {
     emailGate,
     reconnectWindowS: config.RECONNECT_WINDOW_S,
     autosaveIntervalS: config.AUTOSAVE_INTERVAL_S,
+    // M4.2 §7.2: one per process; createGameServer hands it to the HTTP API too.
+    saveBarrier: new CharacterSaveBarrier(),
     pingDb: () => database.ping(),
     gracefulShutdown: true,
     api: {

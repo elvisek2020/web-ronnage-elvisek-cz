@@ -17,8 +17,11 @@ import {
   Scene,
   type BufferGeometry,
   type Material,
+  type Object3D,
 } from 'three';
 import { buildProps, type Props } from './props';
+import { buildSignposts, type LabelText, type Signposts } from './signposts';
+import type { RenderQuality } from './render-quality';
 import { buildTerrain, type Terrain } from './terrain';
 
 const SKY = 0x9cc3d9;
@@ -46,7 +49,7 @@ export interface WorldScene {
   /** Places the decorative scenery at the spawn point and sizes the ground to the zone. */
   placeZone(zone: ZoneLayout): void;
   /**
-   * Draws the zone map (terrain and props) instead of the placeholder ground and scenery; null
+   * Draws the zone map (terrain, props and signposts) instead of the placeholder ground and scenery; null
    * goes back to the placeholder (zones without a map).
    */
   setZoneScene(scene: ZoneScene | null): void;
@@ -54,6 +57,8 @@ export interface WorldScene {
   heightAt(x: number, z: number): number;
   /** Keeps the sun's shadow frustum around the point the camera looks at. */
   focus(x: number, z: number): void;
+  /** Graphics quality (M4.4 §4.3): sun shadows on/off, shadow map size, fog distances. */
+  setQuality(quality: RenderQuality): void;
 }
 
 const materials = {
@@ -139,11 +144,13 @@ const CRATES: ReadonlyArray<readonly [x: number, y: number, z: number]> = [
 /**
  * Low-poly placeholder zone: meadow, path, trees, rocks, a stone circle and a few crates around
  * the spawn point. Decoration only (no gameplay meaning); before `placeZone` it sits at the origin.
+ * `label` translates the signpost texts of zone maps (i18n keys).
  */
-export function createWorldScene(): WorldScene {
+export function createWorldScene(label: LabelText = (key) => key): WorldScene {
   const scene = new Scene();
   scene.background = new Color(SKY);
-  scene.fog = new Fog(SKY, 55, 150);
+  const fog = new Fog(SKY, 55, 150);
+  scene.fog = fog;
 
   scene.add(new HemisphereLight(0xdfefff, 0x4a5a33, 1.2));
   scene.add(new AmbientLight(0xffffff, 0.25));
@@ -198,7 +205,7 @@ export function createWorldScene(): WorldScene {
   focus(0, 0);
 
   let zoneHasArea = true;
-  let map: { id: string; terrain: Terrain; props: Props } | null = null;
+  let map: { id: string; terrain: Terrain; props: Props; signposts: Signposts } | null = null;
   const showPlaceholder = (show: boolean) => {
     scenery.visible = show;
     zoneGround.visible = show && zoneHasArea;
@@ -220,13 +227,15 @@ export function createWorldScene(): WorldScene {
       if (map) {
         map.terrain.dispose();
         map.props.dispose();
+        map.signposts.dispose();
         map = null;
       }
       if (zoneScene) {
         const terrain = buildTerrain(zoneScene);
         const props = buildProps(zoneScene, terrain.heightAt);
-        scene.add(terrain.group, props.group);
-        map = { id: zoneScene.id, terrain, props };
+        const signposts = buildSignposts(zoneScene, label, terrain.heightAt);
+        scene.add(terrain.group, props.group, signposts.group);
+        map = { id: zoneScene.id, terrain, props, signposts };
       }
       showPlaceholder(map === null);
     },
@@ -234,5 +243,35 @@ export function createWorldScene(): WorldScene {
       return map ? map.terrain.heightAt(x, z) : 0;
     },
     focus,
+    setQuality(quality) {
+      fog.near = quality.fogNear;
+      fog.far = quality.fogFar;
+      const size = quality.shadowMapSize;
+      const shadowsChanged = sun.castShadow !== quality.shadows;
+      const sizeChanged = sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size;
+      sun.castShadow = quality.shadows;
+      sun.shadow.mapSize.set(size, size);
+      // A null map is recreated by the renderer at the new size; without shadows it frees memory.
+      if (sizeChanged || !quality.shadows) {
+        sun.shadow.map?.dispose();
+        sun.shadow.map = null;
+      }
+      // Shadow state is compiled into the shader programs: recompile every material once.
+      if (shadowsChanged) markMaterialsForUpdate(scene);
+    },
   };
+}
+
+function markMaterialsForUpdate(root: Object3D): void {
+  const seen = new Set<Material>();
+  root.traverse((object) => {
+    if (!(object instanceof Mesh)) return;
+    const material = (object as Mesh).material;
+    const list = Array.isArray(material) ? material : [material];
+    for (const entry of list) {
+      if (seen.has(entry)) continue;
+      seen.add(entry);
+      entry.needsUpdate = true;
+    }
+  });
 }

@@ -1,0 +1,814 @@
+/*
+ * M4.4 client shell (W1): full-bleed backdrop (key art + gradient fallback), logo slot, left
+ * vertical menu, round toggles, bottom hint bar, restyled auth/verify/message panels, game menu
+ * overlay, controls and about panels. Uses the tokens from hud.css (:root).
+ */
+
+:root {
+  --shell-glass: rgb(11 16 20 / 74%);
+  --shell-glass-solid: rgb(13 18 22 / 97%);
+  --shell-edge: rgb(217 180 90 / 22%);
+  --shell-gold: #f3dc9a;
+  --shell-serif:
+    'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman',
+    serif;
+  --shell-pad-x: clamp(24px, 5vw, 120px);
+  --shell-pad-y: clamp(20px, 5vh, 72px);
+  /* Scales the shell with the viewport: ~14 px at 1024–1280 px wide, ~17 px at 1920, 24 px at 4K. */
+  --shell-font: clamp(14px, calc(0.42vw + 9px), 24px);
+}
+
+/* --- backdrop: CSS fallback, optional key art, legibility shades ----------------------------- */
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #0b1418;
+}
+
+.backdrop--title {
+  background:
+    radial-gradient(ellipse 45% 55% at 74% 36%, rgb(236 178 96 / 26%), transparent 70%),
+    radial-gradient(ellipse 70% 50% at 85% 88%, rgb(48 112 104 / 30%), transparent 70%),
+    linear-gradient(170deg, #0b1820 0%, #12303a 38%, #173a3c 58%, #0a1418 100%);
+}
+
+.backdrop--lobby {
+  background:
+    radial-gradient(ellipse 40% 55% at 70% 48%, rgb(120 150 220 / 20%), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 70% 96%, rgb(217 180 90 / 14%), transparent 70%),
+    linear-gradient(175deg, #0d1322 0%, #17223a 45%, #121a26 70%, #080b10 100%);
+}
+
+/* A low moon / warm glow right of centre (where the key art's focal point will be). */
+.backdrop__glow {
+  position: absolute;
+  top: 12%;
+  right: 17%;
+  width: 36vmin;
+  height: 36vmin;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 232 186 / 52%) 0,
+    rgb(255 210 140 / 16%) 36%,
+    transparent 70%
+  );
+}
+
+.backdrop--lobby .backdrop__glow {
+  top: 26%;
+  right: 20%;
+  width: 52vmin;
+  height: 52vmin;
+  background: radial-gradient(circle, rgb(160 186 255 / 20%) 0, transparent 66%);
+}
+
+.backdrop__ridges {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 42vh;
+}
+
+.backdrop__ridge--1 {
+  fill: #14282e;
+}
+
+.backdrop__ridge--2 {
+  fill: #0e1d22;
+}
+
+.backdrop__ridge--3 {
+  fill: #081114;
+}
+
+.backdrop--lobby .backdrop__ridge--1 {
+  fill: #151e31;
+}
+
+.backdrop--lobby .backdrop__ridge--2 {
+  fill: #0f1627;
+}
+
+.backdrop--lobby .backdrop__ridge--3 {
+  fill: #090d17;
+}
+
+.backdrop__art {
+  position: absolute;
+  inset: 0;
+  background-position: 70% center;
+  background-size: cover;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.backdrop--art .backdrop__art {
+  opacity: 1;
+}
+
+.backdrop--art .backdrop__glow,
+.backdrop--art .backdrop__ridges {
+  visibility: hidden;
+}
+
+/* Dark from the left (menu legibility), dark at the bottom (hint bar), soft vignette. */
+.backdrop__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgb(4 7 9 / 85%) 0%, rgb(4 7 9 / 60%) 22%, rgb(4 7 9 / 0%) 45%),
+    linear-gradient(0deg, rgb(4 7 9 / 70%) 0%, rgb(4 7 9 / 0%) 24%),
+    radial-gradient(ellipse 120% 100% at 60% 45%, transparent 55%, rgb(0 0 0 / 50%) 100%);
+}
+
+@media (max-width: 1099px) {
+  .backdrop__shade {
+    background:
+      linear-gradient(0deg, rgb(4 7 9 / 78%) 0%, rgb(4 7 9 / 40%) 60%, rgb(4 7 9 / 55%) 100%),
+      radial-gradient(ellipse 120% 100% at 50% 45%, transparent 55%, rgb(0 0 0 / 50%) 100%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop--art .backdrop__art {
+    animation: backdrop-drift 48s ease-in-out infinite alternate;
+  }
+
+  .backdrop__glow {
+    animation: backdrop-glow 9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes backdrop-drift {
+  from {
+    transform: scale(1.02);
+  }
+
+  to {
+    transform: scale(1.08) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+@keyframes backdrop-glow {
+  from {
+    opacity: 0.8;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* --- logo slot ---------------------------------------------------------------------------- */
+
+.logo {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.35em;
+  line-height: 1;
+}
+
+.logo__text {
+  font-family: var(--shell-serif);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  color: var(--hud-accent);
+  background: linear-gradient(180deg, #f7e3a6 0%, #d9b45a 55%, #9b7428 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 6px rgb(0 0 0 / 75%));
+}
+
+.logo__image {
+  display: block;
+  width: auto;
+  filter: drop-shadow(0 2px 8px rgb(0 0 0 / 70%));
+}
+
+.logo--large .logo__text {
+  font-size: clamp(56px, 9vh, 120px);
+}
+
+.logo--large .logo__image {
+  height: clamp(56px, 9vh, 120px);
+}
+
+.logo__tagline {
+  padding-left: 0.2em;
+  font-size: 1.05em;
+  font-style: italic;
+  letter-spacing: 0.05em;
+  color: var(--hud-muted);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
+}
+
+.logo--small .logo__text {
+  font-size: 30px;
+  letter-spacing: 0.12em;
+}
+
+.logo--small .logo__image {
+  height: 40px;
+}
+
+/* --- shell screens ------------------------------------------------------------------------ */
+
+.screen--shell {
+  font-size: var(--shell-font);
+}
+
+.screen--center.screen--shell {
+  background: none;
+}
+
+@media (min-width: 1100px) {
+  .screen--center.screen--shell {
+    justify-items: start;
+    padding-left: clamp(48px, 9vw, 200px);
+  }
+}
+
+/* The auth/verify/message panels use px sizes from hud.css: enlarge them on big screens. */
+@media (min-width: 1800px) {
+  .screen--center.screen--shell > .panel {
+    zoom: 1.15;
+  }
+}
+
+@media (min-width: 2400px) {
+  .screen--center.screen--shell > .panel {
+    zoom: 1.45;
+  }
+}
+
+.panel--glass {
+  position: relative;
+  border-color: var(--shell-edge);
+  background: var(--shell-glass);
+  backdrop-filter: blur(12px) saturate(1.1);
+  box-shadow:
+    0 18px 60px rgb(0 0 0 / 55%),
+    inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+
+/* Thin gold line along the top edge. */
+.panel--glass::before {
+  position: absolute;
+  top: -1px;
+  right: 24px;
+  left: 24px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--hud-accent), transparent);
+  content: '';
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .panel--glass,
+  .overlay__dialog {
+    background: var(--shell-glass-solid);
+  }
+}
+
+.panel__title--logo {
+  margin: 0 0 8px;
+  line-height: 1;
+}
+
+.verify .logo {
+  margin-bottom: 10px;
+}
+
+.shell-back {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin: -6px 0 10px -8px;
+  color: var(--hud-muted);
+}
+
+.shell-back:hover:not(:disabled) {
+  color: var(--hud-fg);
+}
+
+.shell-back .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Tabs had no visible keyboard focus (fix). */
+.tabs__tab:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: -2px;
+}
+
+/* --- title screen ------------------------------------------------------------------------- */
+
+.title {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(18em, 24em) 1fr;
+  gap: 1.5em 2em;
+  padding: var(--shell-pad-y) var(--shell-pad-x) calc(var(--shell-pad-y) * 0.6 + 24px);
+  overflow: hidden auto;
+  pointer-events: auto;
+}
+
+.title__brand {
+  grid-row: 1;
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.title__main {
+  display: flex;
+  grid-row: 2;
+  grid-column: 1;
+  flex-direction: column;
+  gap: 0.9em;
+  align-self: center;
+}
+
+.title__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55em;
+}
+
+.title__account {
+  margin: 0.3em 0 0;
+  padding-left: 1.2em;
+  font-size: 0.9em;
+  color: var(--hud-muted);
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
+}
+
+.title__notice {
+  margin: 0;
+  padding: 0.55em 0.8em;
+  border-left: 3px solid var(--hud-wait);
+  border-radius: 4px;
+  background: rgb(8 12 15 / 70%);
+  font-size: 0.9em;
+}
+
+.title__toggles {
+  position: absolute;
+  top: var(--shell-pad-y);
+  right: var(--shell-pad-x);
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+}
+
+.title__toggle-note {
+  position: absolute;
+  top: calc(100% + 0.6em);
+  right: 0;
+  width: max-content;
+  max-width: 20em;
+  margin: 0;
+  padding: 0.5em 0.8em;
+  border-left: 3px solid var(--hud-wait);
+  border-radius: 4px;
+  background: var(--shell-glass-solid);
+  font-size: 0.85em;
+}
+
+@media (max-width: 1099px) {
+  .title {
+    grid-template-columns: minmax(0, 26em);
+    justify-content: center;
+  }
+
+  .title__brand {
+    justify-self: center;
+    text-align: center;
+  }
+
+  .title__brand .logo {
+    align-items: center;
+  }
+
+  .title__main {
+    width: 100%;
+  }
+}
+
+@media (max-height: 640px) {
+  .logo--large .logo__text {
+    font-size: 48px;
+  }
+
+  .logo--large .logo__image {
+    height: 48px;
+  }
+
+  .title .menu-item {
+    padding-block: 0.55em;
+  }
+}
+
+/* --- big menu items (title menu, game menu) ------------------------------------------------ */
+
+.menu-item {
+  display: flex;
+  gap: 0.85em;
+  align-items: center;
+  width: 100%;
+  padding: 0.8em 1.1em 0.8em 1em;
+  border: 1px solid rgb(233 228 216 / 9%);
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgb(8 12 15 / 74%), rgb(8 12 15 / 30%));
+  color: var(--hud-fg);
+  font: inherit;
+  font-size: 1.2em;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+  cursor: pointer;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s,
+    transform 0.12s;
+}
+
+.menu-item__icon {
+  flex: none;
+  width: 1.35em;
+  height: 1.35em;
+  color: var(--hud-muted);
+  transition: color 0.12s;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  border-left-color: var(--hud-accent);
+  background: linear-gradient(90deg, rgb(217 180 90 / 20%), rgb(8 12 15 / 45%));
+  transform: translateX(4px);
+}
+
+.menu-item:hover .menu-item__icon,
+.menu-item:focus-visible .menu-item__icon {
+  color: var(--hud-accent);
+}
+
+.menu-item:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.menu-item:active {
+  transform: translateX(2px);
+}
+
+.menu-item--primary {
+  color: var(--shell-gold);
+  font-weight: 600;
+}
+
+.menu-item--primary .menu-item__icon {
+  color: var(--hud-accent);
+}
+
+.menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+
+/* --- round toggles ------------------------------------------------------------------------ */
+
+.round-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75em;
+  min-width: 40px;
+  height: 2.75em;
+  min-height: 40px;
+  padding: 0;
+  border: 1px solid rgb(233 228 216 / 22%);
+  border-radius: 50%;
+  background: rgb(8 12 15 / 62%);
+  color: var(--hud-fg);
+  font: inherit;
+  backdrop-filter: blur(6px);
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    color 0.12s;
+}
+
+.round-toggle .icon {
+  display: block;
+  width: 1.3em;
+  height: 1.3em;
+}
+
+.round-toggle:hover {
+  border-color: var(--hud-accent);
+  color: var(--hud-accent);
+}
+
+.round-toggle:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 3px;
+}
+
+.round-toggle[data-muted='true'] {
+  color: var(--hud-muted);
+}
+
+.round-toggle--quality .round-toggle__icon {
+  margin-top: -0.25em;
+}
+
+/* Quality level as one to three dots under the icon. */
+.round-toggle__dots {
+  position: absolute;
+  bottom: 0.4em;
+  display: flex;
+  gap: 2px;
+}
+
+.round-toggle__dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgb(233 228 216 / 25%);
+}
+
+.round-toggle[data-quality='low'] .round-toggle__dot:nth-child(1),
+.round-toggle[data-quality='medium'] .round-toggle__dot:nth-child(-n + 2),
+.round-toggle[data-quality='high'] .round-toggle__dot {
+  background: var(--hud-accent);
+}
+
+/* --- bottom hint bar and key caps --------------------------------------------------------- */
+
+.hintbar {
+  display: flex;
+  flex-wrap: wrap;
+  grid-row: 3;
+  grid-column: 1 / -1;
+  gap: 0.5em 1.6em;
+  align-items: center;
+  justify-content: center;
+  justify-self: center;
+  padding: 0.45em 1.1em;
+  border: 1px solid rgb(233 228 216 / 8%);
+  border-radius: 999px;
+  background: rgb(6 9 11 / 58%);
+  color: var(--hud-muted);
+  font-size: 0.85em;
+}
+
+.hintbar__item {
+  display: inline-flex;
+  gap: 0.35em;
+  align-items: center;
+}
+
+.hintbar__label {
+  margin-left: 0.2em;
+}
+
+@media (max-height: 719px), (hover: none) {
+  .hintbar {
+    display: none;
+  }
+}
+
+.kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0.1em 0.45em;
+  border: 1px solid rgb(233 228 216 / 28%);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 6%);
+  color: var(--hud-fg);
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* --- overlays (settings, controls, about, game menu) -------------------------------------- */
+
+.hud__overlays {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  font-size: var(--shell-font);
+  pointer-events: auto;
+}
+
+.overlay__scrim {
+  position: absolute;
+  inset: 0;
+  background: rgb(3 5 7 / 55%);
+}
+
+.overlay__dialog {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  width: min(92vw, 40em);
+  max-height: min(88vh, 60em);
+  padding: 1.4em 1.6em;
+  overflow-y: auto;
+  border: 1px solid var(--shell-edge);
+  border-radius: 10px;
+  background: var(--shell-glass);
+  color: var(--hud-fg);
+  backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 60%);
+  outline: none;
+}
+
+.overlay--side .overlay__scrim {
+  background: linear-gradient(90deg, rgb(3 5 7 / 15%) 0, rgb(3 5 7 / 45%) 35%, rgb(3 5 7 / 65%));
+}
+
+@media (min-width: 1100px) {
+  .overlay--side .overlay__dialog {
+    justify-self: end;
+    width: min(40em, calc(100vw - 30em - 12vw));
+    margin-right: clamp(32px, 6vw, 140px);
+  }
+}
+
+.overlay--menu .overlay__scrim {
+  background: rgb(3 5 7 / 50%);
+  backdrop-filter: blur(2px);
+}
+
+.overlay--menu .overlay__dialog {
+  width: min(92vw, 24em);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overlay__dialog {
+    animation: overlay-in 0.1s ease-out;
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* --- shell panels (controls, about) ------------------------------------------------------- */
+
+.shell-panel__title {
+  margin: 0 0 0.8em;
+  font-family: var(--shell-serif);
+  font-size: 1.6em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--shell-gold);
+}
+
+.shell-panel__heading {
+  margin: 1.1em 0 0.5em;
+  font-size: 0.85em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--hud-accent);
+}
+
+.shell-panel__muted {
+  font-size: 0.9em;
+  color: var(--hud-muted);
+}
+
+.shell-panel__actions {
+  display: flex;
+  gap: 0.6em;
+  justify-content: flex-end;
+  margin-top: 1.4em;
+}
+
+.about__text {
+  max-width: 38em;
+  margin: 0 0 0.6em;
+  line-height: 1.55;
+}
+
+.controls__sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30em), 1fr));
+  gap: 0 2.5em;
+}
+
+.controls__section .shell-panel__heading {
+  margin-top: 0.4em;
+}
+
+.controls__list {
+  display: grid;
+  grid-template-columns: minmax(8em, 1fr) auto;
+  gap: 0.45em 1em;
+  align-items: center;
+  margin: 0 0 0.8em;
+}
+
+.controls__action {
+  margin: 0;
+}
+
+.controls__keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.controls__keys .kbd {
+  max-width: 18em;
+  white-space: normal;
+}
+
+/* --- game menu ---------------------------------------------------------------------------- */
+
+.game-menu__title {
+  margin: 0 0 0.9em;
+  font-family: var(--shell-serif);
+  font-size: 1.5em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--shell-gold);
+}
+
+.game-menu__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+}
+
+.game-menu .menu-item {
+  font-size: 1.08em;
+}
+
+.game-menu__footer {
+  margin-top: 1.1em;
+  font-size: 0.85em;
+  text-align: center;
+  color: var(--hud-muted);
+}
+
+.game-menu__note,
+.game-menu__hint {
+  margin: 0.2em 0;
+}
+
+/* The world HUD's "Herní nabídka" button (top right). */
+.hud__menu-button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.hud__menu-button .icon {
+  width: 16px;
+  height: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-item,
+  .menu-item__icon,
+  .round-toggle,
+  .backdrop__art {
+    transition: none;
+  }
+
+  .menu-item:hover,
+  .menu-item:focus-visible,
+  .menu-item:active {
+    transform: none;
+  }
+}

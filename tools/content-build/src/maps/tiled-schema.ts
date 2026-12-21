@@ -25,7 +25,7 @@ export const TILED_LAYERS = {
   props: 'props',
 } as const;
 
-/** Custom properties of prop objects (all optional). */
+/** Custom properties of prop objects (all optional except `label_key` on a `signpost`). */
 export const TILED_PROP_PROPERTIES = {
   /** Clockwise degrees as seen in Tiled (y down); the importer converts to `rot = -deg * PI / 180`. */
   rotation: 'rotation_deg',
@@ -33,6 +33,11 @@ export const TILED_PROP_PROPERTIES = {
   width: 'width_m',
   depth: 'depth_m',
   height: 'height_m',
+  /**
+   * M4.2: string property, i18n key of a `signpost` board text (required there, forbidden on
+   * every other model; the key must exist in every locale catalog).
+   */
+  label: 'label_key',
 } as const;
 
 /** Bits 29-31 of a gid are flip/rotation flags; mask them off before looking up the tile. */

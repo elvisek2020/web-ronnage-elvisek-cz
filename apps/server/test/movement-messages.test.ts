@@ -5,6 +5,7 @@ import {
   MOVEMENT_INTENT_COMMANDS,
   moveRejectedMessage,
   moveRejectReasonOf,
+  PartialPathTally,
   pathMessage,
   seqOf,
 } from '../src/rooms/movement-messages';
@@ -19,6 +20,7 @@ describe('movement messages', () => {
       'out_of_bounds',
       'blocked',
       'too_far',
+      'detour',
       'unreachable',
       'busy',
       'immobile',
@@ -70,6 +72,56 @@ describe('movement messages', () => {
         ],
       }),
     ).toEqual({ seq: 9, tick: 120, speed: 5, points: [1, 2, 3.5, 4, 6, 4.25] });
+  });
+
+  it('passes detour through with its own i18n key (M4.2)', () => {
+    expect(moveRejectedMessage({ x: 1, z: 2, seq: 5 }, MOVEMENT_ERRORS.detour)).toEqual({
+      seq: 5,
+      reason: 'detour',
+      i18nKey: MOVE_REJECT_REASONS.detour.i18nKey,
+    });
+    expect(MOVE_REJECT_REASONS.detour.i18nKey).not.toBe(MOVE_REJECT_REASONS.too_far.i18nKey);
+  });
+
+  it('copies partial only when the sim cut the path (otherwise the field is absent)', () => {
+    const started = {
+      entity: 4,
+      seq: 2,
+      tick: 7,
+      speed: 5,
+      searchNodes: 10,
+      points: [
+        { x: 0, z: 0 },
+        { x: 3, z: 4 },
+      ],
+    };
+    expect(pathMessage({ ...started, partial: true })).toEqual({
+      seq: 2,
+      tick: 7,
+      speed: 5,
+      points: [0, 0, 3, 4],
+      partial: true,
+    });
+    expect(pathMessage(started)).not.toHaveProperty('partial');
+    expect(pathMessage({ ...started, partial: false })).not.toHaveProperty('partial');
+  });
+
+  it('tells partial from ok paths of successful move_to commands by entity and seq', () => {
+    const tally = new PartialPathTally();
+    const base = { tick: 1, speed: 5, searchNodes: 1, points: [{ x: 0, z: 0 }] };
+    tally.started({ ...base, entity: 1, seq: 3, partial: true });
+    tally.started({ ...base, entity: 2, seq: 3 });
+    tally.started({ ...base, entity: 3, seq: 0, partial: true });
+    expect(tally.resultOf(1, { x: 1, z: 1, seq: 3 })).toBe('partial');
+    // Consumed: a second move_to with the same seq is a normal path.
+    expect(tally.resultOf(1, { x: 1, z: 1, seq: 3 })).toBe('ok');
+    expect(tally.resultOf(2, { x: 1, z: 1, seq: 3 })).toBe('ok');
+    expect(tally.resultOf(1, { x: 1, z: 1, seq: 4 })).toBe('ok');
+    // No seq in the payload = seq 0 (as in the sim).
+    tally.clear();
+    expect(tally.resultOf(3, { x: 1, z: 1 })).toBe('ok');
+    tally.started({ ...base, entity: 3, seq: 0, partial: true });
+    expect(tally.resultOf(3, { x: 1, z: 1 })).toBe('partial');
   });
 
   it('reports failures of move_to and stop only', () => {

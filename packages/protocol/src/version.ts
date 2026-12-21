@@ -18,6 +18,12 @@
  * response fields); join options, messages and state are unchanged, so the version stays 4
  * (ADR 0011 §8).
  */
+/**
+ * M4.2 adds the optional `path.partial` flag and the `move_rejected` reason `detour`
+ * (`error.move_detour`); `too_far` now means only the straight-line limit. S->C only and
+ * additive (no C->S, join or state change; an older client shows the i18n key it is sent), so the
+ * version stays 4 (ADR 0012).
+ */
 export const PROTOCOL_VERSION = 4;
 
 /** Colyseus room name of the zone room (server `define`, client `joinOrCreate`). */

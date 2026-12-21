@@ -8,8 +8,9 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** milník **M4.1** – ověření e-mailu (viz níže), postavený na **M4** – zkušenosti, úrovně a
-vlastnosti postavy. Zabitý mob dá tomu, kdo ho dorazil, zkušenosti (XP) a body dovedností (SP); mob
+**Stav:** milníky **M4.4** – úvodní obrazovka, lobby, nastavení a zvuk a **M4.2** – průchod
+hratelností (obojí viz níže), postavené na **M4.1** – ověření e-mailu a **M4** – zkušenosti,
+úrovně a vlastnosti postavy. Zabitý mob dá tomu, kdo ho dorazil, zkušenosti (XP) a body dovedností (SP); mob
 o hodně nižší úrovně dává méně. Po dosažení hranice z tabulky v `balance.yaml` postava postoupí na
 další úroveň (maximum 20), vlastnosti spočítané z atributů (Síla, Obratnost, Odolnost, Intelekt,
 Moudrost, Vůle) a úrovně vzrostou a životy i mana se doplní. Úroveň vidí i ostatní hráči. Úroveň, XP
@@ -24,6 +25,24 @@ e-mail odkazem z e-mailu, jinak nevytvoří postavu ani nevstoupí do hry. Speci
 akceptace v [docs/milestones/M4.1.md](docs/milestones/M4.1.md) (§14), rozhodnutí v
 [ADR 0011](docs/adr/0011-email-verification.md).
 
+Hotový **M4.2** je průchod hratelností po prvním produkčním playtestu: začátečnická
+**Medová louka** severně od městečka s pasivními moby úrovně 1 (Polní ušák, Mechový brouk), menší
+a méně útočná vlčí smečka v Kotlině, **brod** přes potok severně od mostu a nová cesta od brány
+přes louku a brod do Kotliny, **ukazatele cest** u brány a na rozcestích, pohyb postavy jen po
+cestě od serveru (žádné předbíhání přes vodu), částečná cesta u dlouhých objížděk místo odmítnutí,
+kamera dokola o 360° a texty, které hráče oslovují bez rozlišení rodu. Specifikace a výsledky
+akceptace v [docs/milestones/M4.2.md](docs/milestones/M4.2.md) (§15), rozhodnutí v
+[ADR 0012](docs/adr/0012-partial-paths-client-movement.md).
+
+Hotový **M4.4** (jen klient, protokol ani databáze se nemění) přidává úvodní obrazovku
+s ilustrací a logem, lobby s živým 3D náhledem postavy, herní nabídku na `Esc`, nastavení
+(hlasitost, kvalita grafiky, kamera, FPS), které si prohlížeč pamatuje, a hudbu se zvuky přes
+Web Audio. Ilustrace, logo, ikony a CC0 hudba se zvuky jsou v `apps/client/public/` (autoři zvuků
+v `apps/client/public/audio/CREDITS.md`); když některý soubor chybí, hra ukáže CSS pozadí
+a textové logo a hraje potichu (viz [Úvodní obrazovka, nastavení a zvuk](#úvodní-obrazovka-nastavení-a-zvuk-m44)).
+Specifikace v [docs/milestones/M4.4.md](docs/milestones/M4.4.md), rozhodnutí v
+[ADR 0013](docs/adr/0013-client-shell-settings-audio.md).
+
 ### Ovládání
 
 | Vstup                         | Akce                                                            |
@@ -32,9 +51,20 @@ akceptace v [docs/milestones/M4.1.md](docs/milestones/M4.1.md) (§14), rozhodnut
 | levé tlačítko na moba/hráče   | výběr cíle (kroužek pod cílem, rámeček cíle s úrovní a životy)  |
 | `Tab`                         | další nejbližší viditelný živý mob                              |
 | pravé tlačítko na moba, `F`   | auto-útok na cíl (postava dojde na dosah), také tlačítko „Útok“ |
-| `Esc`                         | zrušení výběru cíle                                             |
+| `Esc`                         | zavře otevřený panel, pak zruší výběr cíle, jinak herní nabídka |
 | tlačítko „Vrátit se do města“ | po smrti návrat na spawn ve městečku s plnými životy            |
 | `C`                           | panel postavy: úroveň, SP, atributy a bojové vlastnosti         |
+| `S`                           | zastavení                                                       |
+| `Q`/`E`, tažení pravým        | otáčení kamery dokola (360°)                                    |
+| kolečko myši                  | přiblížení a oddálení kamery                                    |
+
+**Kde začít (M4.2):** z tržiště vyjdi východní branou. Hned za ní stojí ukazatel: na sever vede
+cesta k **Medové louce** (asi 20 s chůze), kde se pasou pasivní moby úrovně 1. Sami nikoho
+nenapadnou, brání se jen, když na ně postava zaútočí, a nová postava s nimi vyhraje i jako runový
+mág. Po úrovni 2 až 3 pokračuj
+po stejné cestě přes **brod** („Ke Kotlině přes brod“) k vlkům v Kotlině, nebo z brány rovně
+přes most na rozcestí („Ke Kotlině“, „Ke Skalnatému svahu“). Ukazatele stojí u brány, na rohu
+louky, za brodem a na rozcestí za mostem.
 
 ## Požadavky
 
@@ -58,9 +88,11 @@ nikam neodchází, přistane v mail sinku: otevři http://127.0.0.1:8025, klikni
 v e-mailu a pak vytvoř postavu a vstup do světa. `SMTP_HOST= pnpm dev` místo sinku jen zaloguje
 odkaz do výstupu serveru. Druhý hráč = druhý profil prohlížeče (nebo anonymní okno) s jiným účtem.
 
-Ve světě se chodí **levým klikem** do terénu (server naplánuje cestu kolem domů a přes most),
-`S` zastaví. Kamera: kolečko myši přibližuje, pravé tlačítko (tažení) nebo `Q`/`E` ji v omezeném
-rozsahu otáčí. Klik do domu dojde k jeho zdi, klik příliš daleko hra odmítne s hláškou.
+Ve světě se chodí **levým klikem** do terénu (server naplánuje cestu kolem domů, přes most
+nebo brod; postava se rozejde, až cesta od serveru dorazí), `S` zastaví. Kamera: kolečko myši
+přibližuje, pravé tlačítko (tažení) nebo `Q`/`E` ji dokola otáčí. Klik do domu dojde k jeho zdi.
+K místu za dlouhou objížďkou postava ujde kus cesty (nápověda řekne, ať pak klikne znovu), klik
+dál než 80 m vzdušnou čarou nebo za velmi dlouhou objížďku hra odmítne s hláškou.
 
 Celý stack v kontejnerech (stejná topologie jako produkce):
 
@@ -86,8 +118,11 @@ je odmítnut, klik do zdi se přichytí k nejbližšímu volnému místu, hráč
 zájmu, zmizí druhému klientovi, pozice se uloží při odchodu) a `m3` (strážce zabije vlka, který
 se brání, mrtvola zmizí a objeví se nový vlk, minibos postavu zabije, oživení ve městečku,
 odchod mrtvé postavy a návrat živé na spawnu s plnými životy; trvá asi 3–4 minuty), `m4`
-(zabití vlků zvýší zkušenosti, level-up a uložení úrovně a zkušeností po návratu) a `verify`
-(M4.1: neověřený účet nesmí k postavám ani do zóny, e-mail z mail sinku, potvrzení odkazem).
+(zabití vlků zvýší zkušenosti, level-up a uložení úrovně a zkušeností po návratu), `verify`
+(M4.1: neověřený účet nesmí k postavám ani do zóny, e-mail z mail sinku, potvrzení odkazem)
+a `play` (M4.2: nový runový mág vyhraje první boj na Medové louce, dojde na úroveň 2, přebrodí
+potok, dostane částečnou cestu i odmítnutí `detour` a hned po odchodu vidí v seznamu postav
+úroveň 2).
 Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
 vrátka), stack proto musí běžet s ním (`docker compose up` i `pnpm dev` ho spouští):
 
@@ -98,8 +133,10 @@ pnpm e2e -- m2                                         # pohyb, AOI, uložení p
 pnpm e2e -- m3                                         # moby, boj, smrt a oživení
 pnpm e2e -- m4                                         # zkušenosti, level-up a jejich uložení
 pnpm e2e -- verify                                     # ověření e-mailu přes mail sink (M4.1)
-pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + m1 až m4 proti pnpm dev
-pnpm e2e -- all                                        # nginx kontroly + verify + m1 až m4 (jen compose)
+pnpm e2e -- play                                       # začátečnická louka, brod, částečná cesta (M4.2)
+pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + m1 až m4 + play proti pnpm dev
+pnpm e2e -- shell                                      # klientská skořápka M4.4 (sestavený klient)
+pnpm e2e -- all                                        # nginx kontroly + shell + verify + m1 až m4 + play (jen compose)
 ```
 
 Podrobnosti a testovací účty v [tools/e2e/README.md](tools/e2e/README.md).
@@ -175,30 +212,30 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 
 ## Skripty
 
-| Příkaz                 | Co dělá                                                                                         |
-| ---------------------- | ----------------------------------------------------------------------------------------------- |
-| `pnpm dev`             | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                |
-| `pnpm build`           | content bundle + produkční build serveru (tsup) a klienta (Vite)                                |
-| `pnpm typecheck`       | kontrola typů ve všech balíčcích                                                                |
-| `pnpm lint`            | ESLint                                                                                          |
-| `pnpm lint:boundaries` | hranice mezi balíčky a moduly (dependency-cruiser)                                              |
-| `pnpm test`            | unit testy (Vitest)                                                                             |
-| `pnpm content:check`   | validace obsahu: schémata, křížové reference, i18n klíče                                        |
-| `pnpm content:build`   | zápis `content/dist/content.bundle.json`                                                        |
-| `pnpm sim:run`         | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí) nebo `combat` |
-| `pnpm format`          | Prettier (`pnpm format:check` jen kontroluje)                                                   |
-| `pnpm db:generate`     | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                           |
-| `pnpm db:migrate`      | aplikuje migrace (server je jinak aplikuje sám při startu)                                      |
-| `pnpm check`           | vše, co spouští CI: typecheck, lint, boundaries, format, content, test, build, sim:run          |
-| `pnpm map:generate`    | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)     |
-| `pnpm e2e`             | E2E proti stacku: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify`, `game`, `entrypoint`, `all`    |
-| `pnpm loadtest`        | boti v zóně (`-- --bots 50 --duration 120 --assert-aoi [--attack]`, `tools/loadtest/README.md`) |
+| Příkaz                 | Co dělá                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `pnpm dev`             | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                 |
+| `pnpm build`           | content bundle + produkční build serveru (tsup) a klienta (Vite)                                 |
+| `pnpm typecheck`       | kontrola typů ve všech balíčcích                                                                 |
+| `pnpm lint`            | ESLint                                                                                           |
+| `pnpm lint:boundaries` | hranice mezi balíčky a moduly (dependency-cruiser)                                               |
+| `pnpm test`            | unit testy (Vitest)                                                                              |
+| `pnpm content:check`   | validace obsahu: schémata, křížové reference, i18n klíče                                         |
+| `pnpm content:build`   | zápis `content/dist/content.bundle.json`                                                         |
+| `pnpm sim:run`         | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí) nebo `combat`  |
+| `pnpm format`          | Prettier (`pnpm format:check` jen kontroluje)                                                    |
+| `pnpm db:generate`     | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                            |
+| `pnpm db:migrate`      | aplikuje migrace (server je jinak aplikuje sám při startu)                                       |
+| `pnpm check`           | vše, co spouští CI: typecheck, lint, boundaries, format, content, test, build, sim:run           |
+| `pnpm map:generate`    | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)      |
+| `pnpm e2e`             | E2E: `-- m1` (výchozí), `m2`, `m3`, `m4`, `verify`, `play`, `game`, `shell`, `entrypoint`, `all` |
+| `pnpm loadtest`        | boti v zóně (`-- --bots 50 --duration 120 --assert-aoi [--attack]`, `tools/loadtest/README.md`)  |
 
 ## Struktura
 
 ```
 apps/
-  client/            Vite + three, HTML/CSS UI, @colyseus/sdk (render, ui, net, input, i18n)
+  client/            Vite + three, HTML/CSS UI, @colyseus/sdk (render, ui, net, input, i18n, audio, settings)
   server/            Colyseus server: HTTP API (/api), rooms, auth, persistence (Drizzle), metrics
 packages/
   sim/               čistá herní simulace bez I/O: core (World, EventBus, Scheduler, Rng, Clock) + modules
@@ -352,6 +389,45 @@ Server loguje strukturovaně do stdout (pino JSON), `docker compose logs server`
 v profilu observability připravený jako datasource Grafany, sběr logů do něj se doplní v M6
 (viz [ADR 0003](docs/adr/0003-deployment-topology.md)).
 
+## Úvodní obrazovka, nastavení a zvuk (M4.4)
+
+Po načtení stránky se ukáže úvodní obrazovka: ilustrace přes celou plochu, logo, svislá nabídka
+vlevo (Hrát nebo Pokračovat, Nastavení, Ovládání, O hře, Odhlásit se), kulatá přepínací tlačítka
+zvuku a kvality grafiky vpravo nahoře a lišta s klávesami dole. „Hrát“ vede na přihlášení nebo
+registraci, přihlášeného hráče rovnou do lobby (případně na ověření e-mailu z M4.1). V lobby je
+vlevo seznam postav (šipky a `Enter`, dvojklik vstoupí do světa), tlačítka Vstoupit do světa,
+Nová postava, Hlavní nabídka a Odhlásit se, vpravo se otáčí 3D náhled vybrané postavy (tažením
+myší jde otočit, s `prefers-reduced-motion` stojí). Ve světě `Esc` (nebo tlačítko Herní nabídka)
+otevře nabídku Pokračovat ve hře, Nastavení, Ovládání, Opustit svět a Odhlásit se; hra mezitím
+běží dál, jen klik do světa a herní klávesy nereagují.
+
+Nastavení (hlasitost hlavní, hudby, efektů, rozhraní a okolí se ztlumením, kvalita grafiky
+nízká/střední/vysoká, zobrazení FPS, citlivost a obrácení kamery) se ukládá do `localStorage`
+pod klíčem `ronnage.settings.v1` a projeví se hned. Jen vyhlazování hran (součást kvality) se
+změní až po obnovení stránky; nastavení na to upozorní. Poškozená uložená data hru nerozbijí,
+platné hodnoty zůstanou a zbytek dostane výchozí hodnoty. Zvuk začne hrát až po prvním kliknutí
+nebo stisku klávesy (pravidla prohlížečů pro automatické přehrávání).
+
+**Dodané soubory a jejich formát** (vše pod `apps/client/public/`, každý jde nahradit, žádný není
+povinný; zvuky jsou CC0, autoři v `apps/client/public/audio/CREDITS.md`):
+
+| Soubor (kontext v `content/audio.yaml`)                                                     | Formát pro náhradu                                                                                              |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `art/title.webp`                                                                            | ilustrace úvodní obrazovky, přihlášení a ověření; WebP 16:9, 2560×1440 (min. 1920×1080), ≤ 600 kB, bez textu    |
+| `art/lobby.webp`                                                                            | pozadí lobby; stejný formát, klidnější kompozice, pravá polovina zůstane volná pro 3D náhled                    |
+| `art/logo-wordmark.svg`, `art/logo-wordmark-light.svg`, `art/logo-emblem.svg`               | logo „RonnAge“; SVG s průhledným pozadím, text převedený na křivky, bez skriptů a externích odkazů, poměr ≈ 4:1 |
+| `audio/music/exploration.m4a` (`title`, `field`), `harvest_season.m4a` (`lobby`)            | hudební smyčky 1–3 min, stereo, AAC ≈ 112–160 kb/s, ≈ −16 LUFS                                                  |
+| `audio/music/old_tower_inn.m4a` (`town`), `battle.m4a` (`combat`)                           | stejně jako výše                                                                                                |
+| `audio/ambient/river.m4a` (`town`), `birds.ogg` (`field`)                                   | smyčky okolí 30–90 s, ≈ −24 LUFS                                                                                |
+| `audio/sfx/{hit_1,hit_2,hit_3,crit,death,level_up}.ogg`, `{miss_1,miss_2,player_death}.m4a` | krátké efekty (< 2 s, level_up < 4 s, player_death ≈ 7 s), mono, špička ≤ −1 dBFS                               |
+| `audio/ui/{click,hover,menu_open,menu_close}.ogg`                                           | velmi krátké zvuky rozhraní (< 0,3 s), mono                                                                     |
+
+Jiné názvy nebo formáty (ogg, mp3, m4a, opus, wav, webm) nastavíš v `content/audio.yaml`; skript
+`pnpm e2e -- shell` ověří, že každý soubor z manifestu jde stáhnout. Starší Safari Ogg
+nedekóduje, takové zvuky (okolí pole a většina krátkých efektů) tam pak nejsou slyšet. Cesty k ilustracím jsou na jednom místě
+v `apps/client/src/ui/art.ts`. Podrobnosti v [docs/milestones/M4.4.md](docs/milestones/M4.4.md)
+§12 a v [docs/modules/client-shell.md](docs/modules/client-shell.md).
+
 ## Milníky
 
 | Milník | Obsah                                                                                                | Akceptace                                                        | Stav   |
@@ -362,9 +438,9 @@ v profilu observability připravený jako datasource Grafany, sběr logů do ně
 | M3     | moby, AI, boj, smrt/respawn                                                                          | zabití moba end-to-end                                           | hotovo |
 | M4     | XP, level, staty                                                                                     | level-up podle `balance.yaml`                                    | hotovo |
 | M4.1   | ověření e-mailu (SMTP)                                                                               | neověřený účet nevstoupí do hry                                  | hotovo |
-| M4.2   | hratelnost: začátečnická oblast, brod, ukazatel cesty, predikce pohybu, kamera 360°, neutrální texty | nová postava úrovně 1 přežije první boj                          | plán   |
+| M4.2   | hratelnost: začátečnická oblast, brod, ukazatel cesty, predikce pohybu, kamera 360°, neutrální texty | nová postava úrovně 1 přežije první boj                          | hotovo |
 | M4.3   | grafika světa a postav, customizace postavy                                                          | textury terénu, modely postav, vzhled se uloží a vidí ho ostatní | plán   |
-| M4.4   | úvodní obrazovka a lobby s ilustrací a logem, herní menu, nastavení, hudba a zvuky                   | menu na Esc, hlasitost a kvalita grafiky se pamatují             | plán   |
+| M4.4   | úvodní obrazovka a lobby s ilustrací a logem, herní menu, nastavení, hudba a zvuky                   | menu na Esc, hlasitost a kvalita grafiky se pamatují             | hotovo |
 | M5     | drop, pickup, inventář, equip                                                                        | předmět přežije restart                                          |        |
 | M7     | skilly a třídy (F2), před M6                                                                         | nová třída jen přes YAML                                         |        |
 | M6     | NPC obchod, perzistence, ledger, load test                                                           | 300 botů, tick p99 pod 30 ms                                     |        |
@@ -391,7 +467,8 @@ Podrobně v [docs/milestones/M1.md](docs/milestones/M1.md) §12 a v ADR
 
 - Postavy se navzájem neblokují (kolize entit nebudou nikdy), všichni hráči mají stejnou rychlost.
 - Objížďky delší než `max_path_length_m` z `balance.yaml` server odmítne jako „příliš daleko“;
-  hráč klikne blíž. „Nedosažitelné“ znamená, že cesta opravdu neexistuje (cíl v jiné průchozí
+  hráč klikne blíž (od M4.2 postava ujde prvních 160 m a odmítne se až objížďka nad
+  `max_detour_path_length_m`, viz ADR 0012). „Nedosažitelné“ znamená, že cesta opravdu neexistuje (cíl v jiné průchozí
   oblasti mapy). Hledání cesty má férový rozpočet: každá postava má vlastní kredit uzlů A\*
   a zóna pojistku na tick, takže hráč, který spamuje dlouhá hledání, dostává „Server je vytížený“
   jen sám (ADR [0008](docs/adr/0008-fair-path-search.md), výsledky v M2.md §14).
@@ -440,6 +517,35 @@ Podrobně v [docs/milestones/M4.md](docs/milestones/M4.md) §13 a v
 
 Podrobně v [docs/milestones/M4.1.md](docs/milestones/M4.1.md) a v
 [ADR 0011](docs/adr/0011-email-verification.md).
+
+## Známá omezení (M4.2)
+
+- Částečná cesta nepokračuje sama: po dojití je potřeba kliknout znovu.
+- Brod se prochází stejnou rychlostí jako souš, jinde se plavat nedá.
+- Ukazatele nemají kolizi (tenký sloup, jen vizuál).
+- Medovou louku sdílí všichni: při mnoha nových hráčích naráz může být mobů málo.
+- Úroveň 2 → 3 jde na louce pomalu (528 XP, asi 26–33 zabití); dalším krokem jsou vlci v Kotlině.
+- Hladina potoka se kreslí i přes svah břehu, takže postava stojící na krajním průchozím políčku
+  vypadá, jako by stála na okraji vody (kosmetika z M2, chůze vodou to není).
+- Kdo bez oddechu útočí na další moby (třeba opakovaně `Tab` a `F` uprostřed boje), může mít
+  proti sobě dva naráz a runový mág pak klesne nízko; jednotlivý souboj je bezpečný.
+
+Podrobně v [docs/milestones/M4.2.md](docs/milestones/M4.2.md) §14 a v
+[ADR 0012](docs/adr/0012-partial-paths-client-movement.md).
+
+## Známá omezení (M4.4)
+
+- Nastavení se ukládá jen v prohlížeči, mezi zařízeními se nepřenáší a nejde přenastavit klávesy.
+- Vyhlazování hran (kvalita grafiky) se změní až po obnovení stránky.
+- Bez souborů ilustrací, loga a zvuků hra ukáže CSS pozadí a textové logo a hraje potichu.
+- Panel nastavení neumí kvalitu náhledu v otevřeném lobby změnit za běhu (projeví se při
+  dalším otevření lobby); měřič FPS je vpravo dole nad verzí.
+- Náhled postavy v lobby i postavy ve světě jsou zatím jednoduché tvary; skutečné modely přinese
+  M4.3. Náhled potřebuje WebGL, bez něj lobby ukáže jen text.
+- Město pro výběr hudby je obdélník kolem hradeb a bran z mapy (bez nich kruh kolem spawnu).
+
+Podrobně v [docs/milestones/M4.4.md](docs/milestones/M4.4.md) a v
+[ADR 0013](docs/adr/0013-client-shell-settings-audio.md).
 
 ## Verze
 

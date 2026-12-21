@@ -48,9 +48,10 @@ export const CombatStatsSchema = z.strictObject({
 
 /**
  * Procedural low-poly creature models the client can build (M3). The client maps each id to a
- * primitive-based mesh; content picks one plus a tint and a scale.
+ * primitive-based mesh; content picks one plus a tint and a scale. M4.2 adds `critter`: a small
+ * long-eared field animal (beginner mobs); an unknown model falls back to the wolf on the client.
  */
-export const MOB_MODELS = ['wolf', 'boar', 'spider', 'beetle'] as const;
+export const MOB_MODELS = ['wolf', 'boar', 'spider', 'beetle', 'critter'] as const;
 export const MobModelSchema = z.enum(MOB_MODELS);
 export type MobModel = z.output<typeof MobModelSchema>;
 
@@ -343,14 +344,25 @@ export const MovementRulesSchema = z.strictObject({
   player_speed_mps: Positive,
   /** Straight-line limit from the current position to a `move_to` target (m). */
   max_target_distance_m: Positive,
-  /** Limit of the smoothed path length (m); longer detours are rejected as `too_far`. */
+  /**
+   * Longest path one movement walks (m). M4.2 (ADR 0012): a player's `move_to` whose shortest
+   * path is longer is cut to its first `max_path_length_m` metres (`partial`), as long as the
+   * path is at most `max_detour_path_length_m`; game systems (combat, AI) never get partial paths.
+   */
   max_path_length_m: Positive,
+  /**
+   * M4.2 (ADR 0012): A* length bound of a player's `move_to` (m, >= `max_path_length_m`, checked
+   * by content-build). Paths up to this long are found and walked partially; longer detours are
+   * refused as `detour`. Straight-line distance stays limited by `max_target_distance_m`.
+   */
+  max_detour_path_length_m: Positive,
   /** A blocked target snaps to the nearest walkable cell within this radius (m); 0 = no snapping. */
   snap_radius_m: NonNegative,
   /**
    * Hard cap of A* node expansions for one search (safety net). content:check requires it to cover
-   * the whole area a `max_path_length_m` search can touch (`pathSearchAreaCells`), so reaching it
-   * means the path is too long (`too_far`). It is also each actor's full search credit.
+   * the whole area a search bounded by max(`max_path_length_m`, `max_detour_path_length_m`) can
+   * touch (`pathSearchAreaCells`), so reaching it means the path is too long (`detour`, M4.2). It is
+   * also each actor's full search credit.
    */
   max_search_nodes: PositiveInt,
   /** Per-actor search credit refill in A* nodes per second (capacity = `max_search_nodes`). */

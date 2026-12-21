@@ -439,3 +439,37 @@ export function pathLength(points: readonly Point2[]): number {
   }
   return total;
 }
+
+/**
+ * M4.2 (ADR 0012): the prefix of a polyline up to `maxLengthM` metres along it. Keeps every point
+ * whose cumulative length is <= the limit and appends the point interpolated at exactly
+ * `maxLengthM` on the segment that crosses it (not when a point already lies there). A polyline
+ * no longer than the limit is returned as a copy. Fresh objects (never aliases the input); with
+ * >= 2 input points and a positive limit the result has >= 2 points. The cut point lies on a
+ * segment of the (smoothed, line-of-sight) path, so it is walkable when the path is.
+ */
+export function truncatePath(points: readonly Point2[], maxLengthM: number): Point2[] {
+  const first = points[0];
+  if (first === undefined) return [];
+  const result: Point2[] = [{ x: first.x, z: first.z }];
+  let travelled = 0;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1] as Point2;
+    const b = points[i] as Point2;
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const segment = Math.sqrt(dx * dx + dz * dz);
+    if (travelled + segment <= maxLengthM) {
+      result.push({ x: b.x, z: b.z });
+      travelled += segment;
+      continue;
+    }
+    const remaining = maxLengthM - travelled;
+    if (remaining > 0) {
+      const t = remaining / segment;
+      result.push({ x: a.x + dx * t, z: a.z + dz * t });
+    }
+    break;
+  }
+  return result;
+}

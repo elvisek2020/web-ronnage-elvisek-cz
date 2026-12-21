@@ -31,14 +31,20 @@ movement:
   player_speed_mps: 5
   # A click farther than this (straight line from the character) is refused as too far.
   max_target_distance_m: 80
-  # A planned path longer than this (detours around houses, the stream...) is refused as too far.
+  # Longest path one click walks. M4.2 (ADR 0012): when the shortest path to a click is longer
+  # (detour around the town wall, the stream...), the character walks its first 160 m along the
+  # real route ("partial" path) and the player clicks again.
   max_path_length_m: 160
+  # Longest detour the search looks for (m, >= max_path_length_m). A click whose every path is
+  # longer is refused as "detour" (walk closer first). 200 m covers going round the whole town
+  # from the market square (~190 m).
+  max_detour_path_length_m: 200
   # A click on a blocked spot (house, water) walks to the nearest free spot within this radius.
   snap_radius_m: 2
   # Hard cap of one path search (A* node expansions). A search only looks inside the area a path of
-  # max_path_length_m can cover (~98 400 cells of 0.5 m for 160 m); content:check requires the cap
-  # to cover that area, so the cap never refuses a target that is within the length limit.
-  max_search_nodes: 100000
+  # max_detour_path_length_m can cover (~153 400 cells of 0.5 m for 200 m); content:check requires
+  # the cap to cover that area, so the cap never refuses a target that is within the length limit.
+  max_search_nodes: 160000
   # Each character's own search allowance: refills by this many nodes per second, up to
   # max_search_nodes. A click needing more than what is left gets "busy" for that character only,
   # so one player spamming long searches never slows down the others.

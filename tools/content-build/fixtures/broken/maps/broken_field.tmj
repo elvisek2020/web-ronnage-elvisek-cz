@@ -52,7 +52,10 @@
     {
       "type": "objectgroup",
       "name": "props",
-      "objects": [{ "id": 3, "name": "", "type": "watchtower", "x": 48, "y": 48, "point": true }]
+      "objects": [
+        { "id": 3, "name": "", "type": "watchtower", "x": 48, "y": 48, "point": true },
+        { "id": 4, "name": "", "type": "signpost", "x": 16, "y": 48, "point": true }
+      ]
     }
   ]
 }

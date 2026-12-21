@@ -1,0 +1,273 @@
+/* M4.4 lobby (character list left, live 3D preview right; W4). Uses the tokens from hud.css. */
+
+/* Transparent screen: the lobby art backdrop (HUD layer below) shows outside the panels. */
+.screen--lobby {
+  display: grid;
+  grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
+  gap: clamp(16px, 3vw, 56px);
+  align-items: stretch;
+  padding: clamp(16px, 4vh, 48px) clamp(16px, 4vw, 72px) 48px;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.lobby__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-self: center;
+  max-width: none;
+  max-height: 100%;
+  overflow-y: auto;
+  background: rgb(12 15 18 / 80%);
+}
+
+.lobby__header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lobby__account,
+.lobby__slots {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.lobby__panel .panel__alert {
+  margin: 0;
+}
+
+.lobby__view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* --- character list (role=listbox) ---------------------------------------------------------- */
+
+.lobby-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lobby-list__option {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--hud-line);
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 4%);
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.lobby-list__option:hover {
+  background: rgb(255 255 255 / 9%);
+}
+
+.lobby-list__option[aria-selected='true'] {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 13%);
+}
+
+.lobby-list__option:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.lobby-list__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lobby-list__name {
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby-list__meta {
+  font-size: 13px;
+  color: var(--hud-muted);
+}
+
+.lobby-list__meta > * + *::before {
+  content: ' · ';
+}
+
+.lobby__actions,
+.lobby__form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lobby__enter {
+  flex: 1 1 auto;
+  padding: 12px 18px;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.lobby__form-actions > .button--primary {
+  flex: 1 1 auto;
+}
+
+.lobby__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--hud-line);
+}
+
+.lobby__footer > :only-child {
+  margin-left: auto;
+}
+
+/* --- preview stage ---------------------------------------------------------------------------- */
+
+.lobby__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.lobby__preview {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 900px;
+  min-height: 280px;
+  max-height: min(78vh, 1100px);
+}
+
+.character-preview__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.character-preview__canvas--dragging {
+  cursor: grabbing;
+}
+
+.lobby__preview--unavailable {
+  display: grid;
+  place-items: center;
+}
+
+.lobby__preview-note {
+  max-width: 320px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--hud-radius);
+  background: var(--hud-bg);
+  color: var(--hud-muted);
+  text-align: center;
+}
+
+.lobby__caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  min-width: 220px;
+  max-width: 100%;
+  padding: 8px 20px;
+  border: 1px solid var(--hud-line);
+  border-radius: 999px;
+  background: rgb(12 15 18 / 70%);
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+}
+
+.lobby__caption-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(20px, 2.2vw, 30px);
+  letter-spacing: 0.04em;
+  color: var(--hud-accent);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lobby__caption-meta {
+  font-size: 13px;
+  color: var(--hud-muted);
+}
+
+/* --- responsive ------------------------------------------------------------------------------- */
+
+@media (min-width: 2200px) {
+  .screen--lobby {
+    grid-template-columns: minmax(420px, 560px) minmax(0, 1fr);
+    font-size: 16px;
+  }
+}
+
+/* Below 1024 px: panel first, preview under it; the screen scrolls. */
+@media (max-width: 1023px) {
+  .screen--lobby {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
+    justify-items: center;
+    overflow-y: auto;
+  }
+
+  .lobby__panel {
+    width: 100%;
+    max-width: 560px;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .lobby__stage {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .lobby__preview {
+    flex: none;
+    height: clamp(240px, 45vh, 420px);
+    min-height: 0;
+  }
+}
+
+@media (max-height: 640px) and (min-width: 1024px) {
+  .lobby__preview {
+    min-height: 200px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-list__option {
+    transition: none;
+  }
+}

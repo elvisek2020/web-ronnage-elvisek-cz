@@ -3,8 +3,6 @@ import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
 export interface CameraRigOptions {
   /** Default horizontal angle around the target in radians (0 = camera south of the target, looking north). */
   yaw: number;
-  /** Largest rotation away from the default yaw, either way (radians). */
-  maxYawOffset: number;
   /** Angle above the ground plane in radians. */
   pitch: number;
   minDistance: number;
@@ -19,7 +17,6 @@ export interface CameraRigOptions {
 /** Angled third-person view in the spirit of classic tab-target MMOs (M2 §7.1). */
 export const DEFAULT_CAMERA_RIG: CameraRigOptions = {
   yaw: MathUtils.degToRad(45),
-  maxYawOffset: MathUtils.degToRad(75),
   pitch: MathUtils.degToRad(45),
   minDistance: 10,
   maxDistance: 40,
@@ -28,9 +25,19 @@ export const DEFAULT_CAMERA_RIG: CameraRigOptions = {
   yawPerSecond: MathUtils.degToRad(90),
 };
 
+/** Wraps an angle into (-π, π]. */
+export function wrapAngle(radians: number): number {
+  const turn = Math.PI * 2;
+  const wrapped = radians - turn * Math.floor((radians + Math.PI) / turn);
+  // floor() maps exactly +π to -π; keep the half-open interval (-π, π].
+  return wrapped === -Math.PI ? Math.PI : wrapped;
+}
+
 /**
  * Third-person camera that looks at a target (the own character) from a fixed pitch. The player
- * can zoom within limits and turn the view a limited amount around the default direction.
+ * can zoom within limits and orbit the view all the way around the target (M4.2: 360°, no clamp).
+ * Angles are kept wrapped into (-π, π]; the camera position comes from sin/cos, so it moves
+ * continuously across the wrap.
  */
 export class CameraRig {
   readonly target = new Vector3();
@@ -45,12 +52,12 @@ export class CameraRig {
     return this.distance;
   }
 
-  /** Current horizontal angle (default yaw plus the clamped player rotation). */
+  /** Current horizontal angle (default yaw plus the player rotation), in (-π, π]. */
   get currentYaw(): number {
-    return this.options.yaw + this.yawOffset;
+    return wrapAngle(this.options.yaw + this.yawOffset);
   }
 
-  /** Player rotation away from the default yaw, in [-maxYawOffset, maxYawOffset]. */
+  /** Player rotation away from the default yaw, in (-π, π]. */
   get currentYawOffset(): number {
     return this.yawOffset;
   }
@@ -62,11 +69,10 @@ export class CameraRig {
     this.distance = MathUtils.clamp(this.distance * 1.1 ** steps, minDistance, maxDistance);
   }
 
-  /** Turns the view by `radians` (positive = counter-clockwise seen from above), clamped. */
+  /** Turns the view by `radians` (positive = counter-clockwise seen from above), any amount. */
   rotate(radians: number): void {
     if (!Number.isFinite(radians)) return;
-    const max = this.options.maxYawOffset;
-    this.yawOffset = MathUtils.clamp(this.yawOffset + radians, -max, max);
+    this.yawOffset = wrapAngle(this.yawOffset + radians);
   }
 
   /** Right-drag: dragging to the right turns the view clockwise. */

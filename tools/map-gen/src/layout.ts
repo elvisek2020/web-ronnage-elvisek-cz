@@ -62,8 +62,14 @@ export const STALLS: readonly Rect[] = [
 /** Centre line of the stream: water where |x - streamCentreX(z)| < STREAM_HALF_WIDTH_M. */
 export const streamCentreX = (z: number): number => 120 + 6 * Math.sin((2 * Math.PI * z) / 128);
 export const STREAM_HALF_WIDTH_M = 2;
-/** The only walkable crossing of the stream (ground `bridge`). */
+/** Walkable crossing of the stream on the gate -> forest-hollow road (ground `bridge`). */
 export const BRIDGE = rect(116, 133, 129, 139);
+/**
+ * M4.2 (docs/milestones/M4.2.md §5): shallow ford north of the bridge on the direct path from the
+ * gate to the forest hollow. Painted after the water as ground `ford`, walkable (normal speed).
+ * The stream centre is x ≈ 114 here (water 112-116), so the rect covers it with 1 m of bank.
+ */
+export const FORD = rect(111, 92, 117, 98);
 
 // --- paths (dirt, 3 m wide, kept free of obstacles 2 m around) --------------------------------------
 export const PATH_HALF_WIDTH_M = 1.5;
@@ -73,6 +79,15 @@ export const PATHS: readonly (readonly Point[])[] = [
   [{ x: 96, z: 136 }, CROSSROADS], // gate -> bridge -> crossroads
   [CROSSROADS, { x: 160, z: 100 }, { x: 190, z: 60 }], // north branch into the forest clearing
   [CROSSROADS, { x: 165, z: 180 }, { x: 195, z: 210 }], // south branch onto the rocky slope
+  // M4.2: gate -> past the beginner meadow -> ford -> forest edge -> west side of hollow_meadow.
+  [
+    { x: 100, z: 136 },
+    { x: 104, z: 112 },
+    { x: 106, z: 95 },
+    { x: 120, z: 95 },
+    { x: 142, z: 86 },
+    { x: 166, z: 72 },
+  ],
 ];
 
 // --- natural regions -------------------------------------------------------------------------------
@@ -92,9 +107,27 @@ export const PASTURE_OPENING_Z1 = 45;
 
 // --- object layers -----------------------------------------------------------------------------------
 export const MOB_AREAS: readonly { name: string; area: Rect }[] = [
+  // M4.2 beginner area north of the town, west of the stream (docs/milestones/M4.2.md §5).
+  { name: 'honey_meadow', area: rectSize(64, 62, 38, 28) },
   { name: 'hollow_meadow', area: rectSize(165, 40, 50, 45) },
   { name: 'hollow_edge', area: rectSize(140, 15, 25, 45) },
   { name: 'rocky_slope', area: rectSize(170, 175, 65, 60) },
+];
+
+/** Name of the M4.2 beginner mob area (passive level-1 mobs, content/zones/greenhollow.yaml). */
+export const BEGINNER_AREA_NAME = 'honey_meadow';
+/** Centre of `honey_meadow` (the E2E `play` scenario walks there). */
+export const HONEY_MEADOW_CENTRE: Point = { x: 83, z: 76 };
+/**
+ * Fixed bushes in the beginner meadow (visual only, no collision): the meadow is reserved from
+ * the random scatter so it stays clean grass, these few make it look less bare.
+ */
+export const HONEY_MEADOW_BUSHES: readonly Point[] = [
+  { x: 67, z: 65 },
+  { x: 98.5, z: 66 },
+  { x: 72, z: 86.5 },
+  { x: 95, z: 84 },
+  { x: 81, z: 64.5 },
 ];
 
 /** Points that must stay walkable (E2E, zone YAML): spawn, E2E targets, NPC, mob spawn centre. */
@@ -104,7 +137,77 @@ export const KEEP_FREE_POINTS: readonly Point[] = [
   { x: 104, z: 136 },
   { x: 52, z: 128 }, // NPC npc.herbalist_vesna
   { x: 190, z: 62 }, // mob spawn centre (zone YAML spawns[0])
+  // M4.2: beginner meadow centre, the ford approach (west bank, middle, east bank).
+  HONEY_MEADOW_CENTRE,
+  { x: 106, z: 95 },
+  { x: 114, z: 95 },
+  { x: 120, z: 95 },
 ];
+
+/** One board of a signpost: i18n key of the label and the point it points at. */
+export interface SignBoard {
+  labelKey: string;
+  toward: Point;
+}
+/** A signpost: one pole at `at` with boards stacked top-down in the listed order. */
+export interface Signpost {
+  name: string;
+  at: Point;
+  boards: readonly SignBoard[];
+}
+/** Scatter keeps this radius around every signpost pole free (the post has no collision). */
+export const SIGNPOST_RESERVE_M = 1.5;
+
+/** M4.2 signposts S1-S4 (docs/milestones/M4.2.md §5); one `signpost` prop per board. */
+export const SIGNPOSTS: readonly Signpost[] = [
+  {
+    name: 'S1 gate fork',
+    at: { x: 103.5, z: 131.5 },
+    boards: [
+      { labelKey: 'sign.to_honey_meadow', toward: { x: 104, z: 112 } },
+      { labelKey: 'sign.to_hollow_ford', toward: { x: 104, z: 112 } },
+      { labelKey: 'sign.to_hollow', toward: { x: 122.5, z: 136 } },
+      { labelKey: 'sign.to_rocky_slope', toward: { x: 122.5, z: 136 } },
+      { labelKey: 'sign.to_town', toward: { x: 96, z: 136 } },
+    ],
+  },
+  {
+    name: 'S2 meadow corner',
+    at: { x: 101.5, z: 97 },
+    boards: [
+      { labelKey: 'sign.to_honey_meadow', toward: HONEY_MEADOW_CENTRE },
+      { labelKey: 'sign.to_hollow_ford', toward: { x: 120, z: 95 } },
+      { labelKey: 'sign.to_town', toward: { x: 100, z: 136 } },
+    ],
+  },
+  {
+    name: 'S3 ford east bank',
+    at: { x: 123, z: 99 },
+    boards: [
+      { labelKey: 'sign.to_hollow', toward: { x: 142, z: 86 } },
+      { labelKey: 'sign.to_honey_meadow', toward: { x: 106, z: 95 } },
+      { labelKey: 'sign.to_town', toward: { x: 106, z: 95 } },
+    ],
+  },
+  {
+    name: 'S4 crossroads',
+    at: { x: 146.5, z: 131.5 },
+    boards: [
+      { labelKey: 'sign.to_hollow', toward: { x: 160, z: 100 } },
+      { labelKey: 'sign.to_rocky_slope', toward: { x: 165, z: 180 } },
+      { labelKey: 'sign.to_town', toward: { x: 122.5, z: 136 } },
+    ],
+  },
+];
+
+/**
+ * Heading of a board in the prop convention (`rot`, direction (sin rot, cos rot) in x/z) and the
+ * Tiled `rotation_deg` the generator writes for it (the importer turns it back into
+ * `rot = -deg * PI / 180`).
+ */
+export function signRotationDeg(from: Point, toward: Point): number {
+  return (-Math.atan2(toward.x - from.x, toward.z - from.z) * 180) / Math.PI;
+}
 
 /** Straight segments the E2E walks; every cell they touch must stay walkable. */
 export const KEEP_FREE_SEGMENTS: readonly (readonly [Point, Point])[] = [

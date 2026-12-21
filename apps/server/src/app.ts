@@ -40,7 +40,10 @@ export function createGameServer(deps: GameServerDeps): Server {
     express: (app) => {
       app.disable('x-powered-by');
       app.get('/health', createHealthHandler({ version: deps.serverVersion, pingDb }));
-      if (api) app.use(API_PATH_PREFIX, createApiRouter(api));
+      // M4.2 §7.2: the API shares the room's save barrier (GET /api/characters after a leave).
+      if (api) {
+        app.use(API_PATH_PREFIX, createApiRouter({ ...api, saveBarrier: roomDeps.saveBarrier }));
+      }
     },
   });
   server.define(ZONE_ROOM_NAME, defineZoneRoom(roomDeps));

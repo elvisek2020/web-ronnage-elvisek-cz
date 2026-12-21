@@ -30,10 +30,17 @@ export const MOVEMENT_ERRORS = {
   /** Target outside the zone rectangle. */
   out_of_bounds: 'out_of_bounds',
   /**
-   * Straight line farther than `max_target_distance_m`; every path longer than the length bound
-   * (the A* search proved it); smoothed path longer than `max_path_length_m`; or too many waypoints.
+   * Straight line farther than `max_target_distance_m` (M4.2: only this; path length problems are
+   * `detour`).
    */
   too_far: 'too_far',
+  /**
+   * M4.2 (ADR 0012): every path is longer than the search's length bound (the A* search proved it,
+   * or reached the `max_search_nodes` cap); the smoothed path is longer than allowed (without
+   * `allowPartial`: `max_path_length_m` / `maxPathLengthM`; with it: `max_detour_path_length_m`);
+   * or the (possibly truncated) path has more than `max_waypoints` points.
+   */
+  detour: 'detour',
   /** Target blocked and no walkable cell within `snap_radius_m`. */
   blocked: 'blocked',
   /**
@@ -68,4 +75,11 @@ export interface PlanMoveOptions {
    * `balance.movement.max_path_length_m`); also bounds the A* search area.
    */
   maxPathLengthM?: number;
+  /**
+   * M4.2 (ADR 0012), player `move_to` only: search up to
+   * max(limit, `balance.movement.max_detour_path_length_m`) and, when the shortest path is longer
+   * than the walk limit (`max_path_length_m` / `maxPathLengthM`), walk only its first limit metres
+   * (`movement.started.partial = true`) instead of refusing. Default false (combat, AI).
+   */
+  allowPartial?: boolean;
 }

@@ -1,0 +1,23 @@
+id: mob.moss_beetle
+name_key: mob.moss_beetle.name
+level: 1
+appearance: { model: beetle, color: '#5f7d3c', scale: 0.6 }
+# M4.2 beginner mob (honey_meadow): passive and slow (a rune mage gets several bolts in before it
+# arrives), a bit tougher than the field longear. 20 XP: 5 kills from level 1 to 2.
+stats:
+  {
+    hp: 60,
+    mp: 0,
+    patk: 6,
+    pdef: 10,
+    matk: 0,
+    mdef: 6,
+    atk_speed: 0.7,
+    move_speed: 2.5,
+    attack_range: 1.4,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 14 }
+xp: 20
+sp: 2
+drop_table: drop.moss_beetle
+respawn_s: 14

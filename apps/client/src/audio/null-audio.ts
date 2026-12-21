@@ -1,0 +1,18 @@
+import type { GameAudio } from './types';
+
+/** Silent `GameAudio` (tests, no Web Audio support). */
+export function createNullGameAudio(): GameAudio {
+  const noop = () => {};
+  return {
+    setVolumes: noop,
+    setScreen: noop,
+    ui: noop,
+    setZone: noop,
+    setSelfPosition: noop,
+    setAutoAttacking: noop,
+    combatEvents: noop,
+    levelUp: noop,
+    died: noop,
+    dispose: noop,
+  };
+}
