@@ -70,7 +70,8 @@ Základ:
 - `pnpm check` – vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check →
   assets:check → content:build → test → build → sim:run).
 - `pnpm typecheck` – `tsc` (TS 7) ve všech balíčcích. `pnpm lint` / `pnpm format` – ESLint / Prettier
-  (`pnpm format:check` jen kontroluje). `pnpm lint:boundaries` – hranice modulů.
+  (`pnpm format:check` jen kontroluje; ESLint má haldu 4 GB, výchozí 2 GB na CI runneru nestačí).
+  `pnpm lint:boundaries` – hranice modulů.
 - `pnpm content:check` / `pnpm content:build` – validace YAML a referencí / zápis
   `content/dist/content.bundle.json`.
 - `pnpm test` – Vitest (projekty: `pnpm vitest run --project sim` apod.).
