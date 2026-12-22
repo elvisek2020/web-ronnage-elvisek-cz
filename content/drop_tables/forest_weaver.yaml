@@ -1,7 +1,14 @@
 id: drop.forest_weaver
-# Loot is implemented in M5; the table is already validated.
+# M5: silk, money, rarely the silk gloves.
 currency: { min: 2, max: 8, chance: 0.6 }
 groups:
-  - chance: 0.15
+  - chance: 0.35
     items:
-      - { item: item.healing_draught, min: 1, max: 1, weight: 100 }
+      - { item: item.weaver_silk, min: 1, max: 1, weight: 100 }
+  - chance: 0.12
+    items:
+      - { item: item.healing_draught, min: 1, max: 1, weight: 50 }
+      - { item: item.mana_tonic, min: 1, max: 1, weight: 50 }
+  - chance: 0.03
+    items:
+      - { item: item.weaver_silk_gloves, min: 1, max: 1, weight: 100 }

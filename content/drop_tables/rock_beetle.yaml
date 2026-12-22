@@ -1,7 +1,15 @@
 id: drop.rock_beetle
-# Loot is implemented in M5; the table is already validated.
-currency: { min: 2, max: 8, chance: 0.6 }
+# M5: shards, money, rarely stoneshell fragments.
+currency: { min: 3, max: 10, chance: 0.6 }
 groups:
-  - chance: 0.15
+  - chance: 0.4
     items:
-      - { item: item.healing_draught, min: 1, max: 1, weight: 100 }
+      - { item: item.beetle_shell_shard, min: 1, max: 3, weight: 100 }
+  - chance: 0.12
+    items:
+      - { item: item.healing_draught, min: 1, max: 1, weight: 60 }
+      - { item: item.mana_tonic, min: 1, max: 1, weight: 40 }
+  - chance: 0.04
+    items:
+      - { item: item.stoneshell_fragment, min: 1, max: 1, weight: 70 }
+      - { item: item.ringmail_shirt, min: 1, max: 1, weight: 30 }

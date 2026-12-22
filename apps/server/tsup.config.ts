@@ -6,11 +6,19 @@ import { defineConfig } from 'tsup';
 // dist/reports.js list`), built from src/cli/reports.ts.
 // M4.7: `dist/moderation.js` is the moderation CLI (reports, mute, ban, roles, audit), built from
 // src/cli/moderation.ts.
+// P1.2: `dist/maintenance.js` (announced maintenance) and `dist/telemetry.js` (heat map read-out).
+// M5: `dist/inventory.js` is the read-only inventory CLI (show, ledger, verify), built from
+// src/cli/inventory.ts.
 export default defineConfig({
   entry: {
     index: 'src/index.ts',
     reports: 'src/cli/reports.ts',
     moderation: 'src/cli/moderation.ts',
+    maintenance: 'src/cli/maintenance.ts',
+    telemetry: 'src/cli/telemetry.ts',
+    inventory: 'src/cli/inventory.ts',
+    // M5.1: `dist/events.js` (status, start, stop, xp, history through the event_request queue).
+    events: 'src/cli/events.ts',
   },
   format: ['esm'],
   platform: 'node',

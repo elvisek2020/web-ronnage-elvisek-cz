@@ -1,0 +1,10 @@
+# M7 acceptance fixture (tools/sim-runner/fixtures/new-class), appended by new-class.test.ts.
+class.test_ranger:
+  name: Zkušební stopař
+  description: Pohyblivá třída pro test, která existuje jen v YAML.
+skill.test_volley:
+  name: Zkušební výstřel
+  desc: Rychlý výstřel do vybraného cíle.
+skill.test_focus:
+  name: Zkušební soustředění
+  desc: Na chvíli zesílí a zrychlí tvoje útoky.

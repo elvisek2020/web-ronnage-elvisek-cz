@@ -1,0 +1,105 @@
+import type { SimContext, SystemDef } from '../../core';
+import { isMoving, MovePath, stopMoving } from '../movement';
+import { Mob } from '../spawn';
+import { Dead, Health, isInCombat } from '../vitals';
+import { DamageTally, Loot, LootApproach } from './components';
+import { removeLoot } from './drops';
+import { distanceTo, dropInZone, pickUpDrop, resolvePicker } from './pickup';
+import { lootStateOf } from './state';
+import { LOOT_ERRORS, LOOT_MODULE_ID, type LootError } from './types';
+
+/**
+ * `loot.approach` (phase `update`, order 20, after `movement.advance` and `combat.update`): a player with
+ * `LootApproach` within `pickup_range_m` of its drop picks it up (same checks as the command,
+ * failures as `loot.pickup_failed`); a vanished drop → `not_found`; a walk that ended out of range
+ * → `out_of_range` (M5.md §4.3 "Approach").
+ */
+export const approachSystem: SystemDef = {
+  id: 'loot.approach',
+  phase: 'update',
+  order: 20,
+  run(ctx) {
+    const { world, content, bus } = ctx;
+    const range = content.balance.loot.pickup_range_m;
+    for (const entity of world.query(LootApproach)) {
+      const approach = world.require(entity, LootApproach);
+      const failed = (reason: LootError): void => {
+        world.remove(entity, LootApproach);
+        if (world.get(entity, MovePath)?.by === LOOT_MODULE_ID) stopMoving(ctx, entity, 'halted');
+        bus.emit('loot.pickup_failed', { entity, lootId: approach.lootId, reason });
+      };
+      const picker = resolvePicker(ctx, entity);
+      if (typeof picker === 'string') {
+        failed(picker);
+        continue;
+      }
+      const loot = dropInZone(ctx, picker, approach.lootId);
+      if (!loot) {
+        failed(LOOT_ERRORS.not_found);
+        continue;
+      }
+      if (distanceTo(ctx, picker, approach.lootId) <= range) {
+        world.remove(entity, LootApproach);
+        if (world.get(entity, MovePath)?.by === LOOT_MODULE_ID) {
+          stopMoving(ctx, entity, 'arrived');
+        }
+        const result = pickUpDrop(ctx, picker, approach.lootId, loot, {
+          seq: approach.seq,
+          approach: false,
+        });
+        if (!result.ok) {
+          bus.emit('loot.pickup_failed', {
+            entity,
+            lootId: approach.lootId,
+            reason: result.reason as LootError,
+          });
+        }
+        continue;
+      }
+      if (!isMoving(world, entity)) failed(LOOT_ERRORS.out_of_range);
+    }
+  },
+};
+
+/**
+ * `loot.expire` (phase `post_update`): emits `loot.unprotected` when `protectUntilMs` passed (once)
+ * and removes unclaimed drops at `despawnAtMs` (`loot.removed` despawned; a claimed drop waits for
+ * its commit); clears the `DamageTally` of living mobs back at full health and out of combat.
+ */
+export const expireSystem: SystemDef = {
+  id: 'loot.expire',
+  phase: 'post_update',
+  order: 5,
+  run(ctx) {
+    const { world, bus, clock } = ctx;
+    const now = clock.nowMs;
+    for (const entity of world.query(Loot)) {
+      const loot = world.require(entity, Loot);
+      if (!loot.protectionEnded && now >= loot.protectUntilMs) {
+        world.add(entity, Loot, { ...loot, protectionEnded: true });
+        bus.emit('loot.unprotected', { entity });
+      }
+      if (now >= loot.despawnAtMs && loot.claimMutationId === null) {
+        removeLoot(ctx, entity, 'despawned');
+      }
+    }
+    clearSettledTallies(ctx);
+  },
+};
+
+/**
+ * A mob that healed up and left combat starts a new fight: its old damage no longer counts. Also
+ * records every mob's HP at the end of the tick (regen and leash resets happen before hits of
+ * the next tick are tallied).
+ */
+function clearSettledTallies(ctx: SimContext): void {
+  const { world } = ctx;
+  const { lastHp } = lootStateOf(world);
+  for (const entity of world.query(Mob, Health))
+    lastHp.set(entity, world.require(entity, Health).hp);
+  for (const entity of world.query(DamageTally, Mob, Health)) {
+    if (world.has(entity, Dead)) continue;
+    const health = world.require(entity, Health);
+    if (health.hp >= health.maxHp && !isInCombat(ctx, entity)) world.remove(entity, DamageTally);
+  }
+}

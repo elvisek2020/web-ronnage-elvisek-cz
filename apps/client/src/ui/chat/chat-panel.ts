@@ -6,6 +6,12 @@
  * (empty closes), Esc closes keeping the draft, ↑/↓ browse the last sent lines. Game keys never
  * fire while it has the focus (the world input ignores text entries, the M4.4 Esc listener leaves
  * Esc in a text entry to it).
+ *
+ * Chat collapse (M4.8.1, `chat-collapse.ts`): the header button (and the
+ * `chat_toggle` key, bound in `index.ts`) hides the panel to a small tab bottom-left with the
+ * badge of lines that arrived meanwhile; the tab shows it again. While hidden, opening the input
+ * (Enter, `/`, Šeptat) shows the panel temporarily ("peek"); a send, Esc or the focus leaving the
+ * panel hides it again.
  */
 import { CHAT_LIMITS } from '@ronnage/protocol';
 import type { ChatController } from '../../chat/chat-controller';
@@ -22,6 +28,8 @@ import type { StickyChannel } from '../../chat/slash-commands';
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
 import { icon } from '../icons';
+import { chatIcon } from './chat-icons';
+import { collapsedBadgeText, type ChatCollapseModel } from './chat-collapse';
 
 export interface ChatPanelOptions {
   t: Translate;
@@ -31,6 +39,10 @@ export interface ChatPanelOptions {
   openContextMenu: (name: string, viaPointer: boolean) => void;
   /** The gear button. */
   openSettings: (viaPointer: boolean) => void;
+  /** Collapse state (hide to the tab, peek while typing). */
+  collapse: ChatCollapseModel;
+  /** Display text of the first `chat_toggle` key, null when unbound (button titles). */
+  toggleKeyText: () => string | null;
 }
 
 export interface ChatPanel {
@@ -69,7 +81,7 @@ export function stickyLabel(t: Translate, sticky: StickyChannel): string {
 }
 
 export function createChatPanel(options: ChatPanelOptions): ChatPanel {
-  const { t, controller, settings } = options;
+  const { t, controller, settings, collapse } = options;
   const model = controller.model;
   const id = `chat-${++panelCounter}`;
   const lock = new ScrollLock();
@@ -100,6 +112,33 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     tabButtons.set(tab, { button, badge });
     tablist.append(button);
   }
+
+  // --- header and collapsed tab ---------------------------------------------------------------
+  const collapseButton = el(
+    'button',
+    {
+      className: 'chat__collapse',
+      attrs: { type: 'button', 'aria-expanded': 'true', 'aria-controls': `${id}-content` },
+    },
+    chatIcon('collapse'),
+  );
+  const head = el('div', { className: 'chat__head' }, tablist, collapseButton);
+  const collapsedBadge = el('span', {
+    className: 'chat__badge chat__collapsed-badge',
+    attrs: { 'aria-hidden': 'true' },
+  });
+  collapsedBadge.hidden = true;
+  const collapsedTab = el(
+    'button',
+    {
+      className: 'chat__collapsed',
+      attrs: { type: 'button', 'aria-expanded': 'false', 'aria-controls': `${id}-content` },
+    },
+    chatIcon('bubble'),
+    el('span', { className: 'chat__collapsed-label', text: t('ui.chat.collapsed_tab') }),
+    collapsedBadge,
+  );
+  collapsedTab.hidden = true;
 
   // --- list ----------------------------------------------------------------------------------
   const list = el('ol', {
@@ -149,12 +188,18 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   );
   const bar = el('div', { className: 'chat__bar' }, channel, input, gear);
 
+  const content = el(
+    'div',
+    { className: 'chat__content', attrs: { id: `${id}-content` } },
+    head,
+    body,
+    bar,
+  );
   const element = el(
     'section',
     { className: 'chat', attrs: { 'aria-label': t('ui.chat.panel_label') } },
-    tablist,
-    body,
-    bar,
+    content,
+    collapsedTab,
   );
 
   // --- rendering -----------------------------------------------------------------------------
@@ -260,10 +305,13 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       refreshTabs();
       return;
     }
+    collapse.lineAdded(change.line);
     const tab = model.activeTab;
     if (!change.tabs.includes(tab)) return;
-    const atBottom = isNearBottom(list.scrollTop, list.scrollHeight, list.clientHeight);
-    lock.scrolled(atBottom);
+    // A hidden list has no layout (it is shown scrolled to its end again, `renderCollapse`).
+    if (!content.hidden) {
+      lock.scrolled(isNearBottom(list.scrollTop, list.scrollHeight, list.clientHeight));
+    }
     if (change.dropped.includes(tab)) list.firstElementChild?.remove();
     list.append(renderLine(change.line, tab));
     refreshEmpty();
@@ -317,6 +365,77 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   applySettings();
   const unsubscribeSettings = settings.subscribe(applySettings);
 
+  // --- collapse ------------------------------------------------------------------------------
+  const refreshCollapseTitles = () => {
+    const key = options.toggleKeyText();
+    collapseButton.setAttribute('aria-label', t('ui.chat.collapse'));
+    collapseButton.title =
+      key === null ? t('ui.chat.collapse') : t('ui.chat.collapse_title', { key });
+    collapsedTab.title = key === null ? t('ui.chat.expand') : t('ui.chat.expand_title', { key });
+  };
+  const renderCollapse = () => {
+    const state = collapse.snapshot();
+    // Keyboard focus inside a part that is about to hide moves to its counterpart.
+    const active = typeof document === 'undefined' ? null : document.activeElement;
+    const focusInContent = active !== null && content.contains(active);
+    const focusOnTab = active === collapsedTab;
+    const wasExpanded = !content.hidden;
+    content.hidden = !state.expanded;
+    collapsedTab.hidden = state.expanded;
+    element.classList.toggle('chat--collapsed', !state.expanded);
+    element.classList.toggle('chat--peek', state.peeking);
+    const badge = collapsedBadgeText(state.unseen);
+    collapsedBadge.hidden = badge === '';
+    collapsedBadge.textContent = badge;
+    collapsedTab.classList.toggle('chat__collapsed--unread', state.unseen > 0);
+    collapsedTab.setAttribute(
+      'aria-label',
+      state.unseen > 0
+        ? t('ui.chat.collapsed_unread', { count: state.unseen })
+        : t('ui.chat.expand'),
+    );
+    refreshCollapseTitles();
+    if (state.expanded && !wasExpanded) {
+      // The list lost its layout (and scroll position) while hidden: show its end.
+      lock.jump();
+      jump.hidden = true;
+      scrollToBottom();
+      if (focusOnTab) collapseButton.focus();
+    } else if (!state.expanded && wasExpanded && focusInContent) {
+      collapsedTab.focus();
+    }
+  };
+  const unsubscribeCollapse = collapse.subscribe(renderCollapse);
+  // The key can be rebound at any time: titles are re-read when they are about to show.
+  for (const button of [collapseButton, collapsedTab]) {
+    button.addEventListener('pointerenter', refreshCollapseTitles);
+    button.addEventListener('focus', refreshCollapseTitles);
+  }
+  collapseButton.addEventListener('click', (event) => {
+    // A mouse click must not leave the focus on a button (Enter would click it again).
+    if (event.detail > 0) collapseButton.blur();
+    collapse.collapse();
+  });
+  collapsedTab.addEventListener('click', (event) => {
+    if (event.detail > 0) collapsedTab.blur();
+    collapse.expand();
+  });
+  // A peek ends when the player clicks or tabs out of the panel (back to the world).
+  const onWindowPointerDown = (event: Event) => {
+    if (!collapse.peeking) return;
+    const target = event.target;
+    if (target instanceof Node && element.contains(target)) return;
+    if (document.activeElement === input) input.blur();
+    collapse.endPeek();
+  };
+  window.addEventListener('pointerdown', onWindowPointerDown, true);
+  element.addEventListener('focusout', (event) => {
+    const next = event.relatedTarget;
+    // null = the focus went to the page (a click elsewhere is handled on pointerdown, a mouse
+    // click on a panel button blurs it on purpose): only a real move out of the panel ends it.
+    if (next instanceof Node && !element.contains(next)) collapse.endPeek();
+  });
+
   // --- input ---------------------------------------------------------------------------------
   let muteTimer: ReturnType<typeof setTimeout> | null = null;
   const placeholder = () => {
@@ -334,7 +453,10 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     if (muteTimer) clearTimeout(muteTimer);
     muteTimer = null;
     const muted = controller.mutedAt();
-    if (muted && document.activeElement === input) input.blur();
+    if (muted && document.activeElement === input) {
+      input.blur();
+      collapse.endPeek();
+    }
     input.disabled = muted;
     element.classList.toggle('chat--muted', muted);
     input.placeholder = placeholder();
@@ -372,6 +494,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
         if (outcome.clear) {
           input.value = '';
           input.blur();
+          collapse.endPeek();
         }
         return;
       }
@@ -379,6 +502,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
         // The M4.4 Esc listener leaves Esc in a text entry to the field (nothing else is open).
         event.preventDefault();
         input.blur();
+        collapse.endPeek();
         return;
       case 'ArrowUp': {
         const previous = controller.history.previous(input.value);
@@ -401,6 +525,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
 
   refreshTabs();
   renderAll();
+  renderCollapse();
 
   return {
     element,
@@ -410,11 +535,15 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     open(prefill = '', replace = false) {
       if (input.disabled) return;
       if (prefill !== '' && (replace || input.value === '')) input.value = prefill;
+      // A hidden panel shows while typing (a hidden input cannot take the focus).
+      collapse.peek();
       input.focus();
       setValue(input.value);
     },
     destroy() {
       if (muteTimer) clearTimeout(muteTimer);
+      window.removeEventListener('pointerdown', onWindowPointerDown, true);
+      unsubscribeCollapse();
       unsubscribeModel();
       unsubscribeSticky();
       unsubscribeSettings();

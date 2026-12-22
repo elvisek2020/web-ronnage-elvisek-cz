@@ -2,13 +2,16 @@ import {
   COLYSEUS_PATH_PREFIX,
   ERROR_CODES,
   PROTOCOL_VERSION,
+  SERVER_NOTICE_KEYS,
   ZONE_ROOM_NAME,
   type WelcomeMessage,
 } from '@ronnage/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  MAINTENANCE_RETRY_MS,
   ZoneConnection,
   colyseusEndpoint,
+  maintenanceRetryDelayMs,
   retryDelayMs,
   type ClientLike,
   type ConnectionEnd,
@@ -727,6 +730,145 @@ describe('ZoneConnection running and ping (M4.5)', () => {
     ]);
   });
 
+  it('M4.8: forwards sit_state and sit_rejected, drops malformed ones', async () => {
+    const room = new FakeRoom();
+    const onSitState = vi.fn();
+    const onSitRejected = vi.fn();
+    const { connection } = setup([room], { onSitState, onSitRejected });
+    connection.start();
+    await flush();
+
+    room.emit('sit_state', { sitting: false, regenFactor: 3 });
+    room.emit('sit_state', { sitting: true, regenFactor: 3, reason: 'command', extra: 1 });
+    room.emit('sit_state', { sitting: false, regenFactor: 3, reason: 'teleported' });
+    room.emit('sit_state', { sitting: 'yes', regenFactor: 3 });
+    room.emit('sit_state', { sitting: true });
+    room.emit('sit_state', null);
+    room.emit('sit_rejected', { reason: 'in_combat', i18nKey: 'evil.key' });
+    room.emit('sit_rejected', { reason: 'nonsense' });
+    room.emit('sit_rejected', 'x');
+
+    expect(onSitState.mock.calls).toEqual([
+      [{ sitting: false, regenFactor: 3 }],
+      [{ sitting: true, regenFactor: 3, reason: 'command' }],
+      [{ sitting: false, regenFactor: 3 }],
+    ]);
+    expect(onSitRejected.mock.calls).toEqual([
+      [{ reason: 'in_combat', i18nKey: 'error.sit_in_combat' }],
+      [{ reason: 'invalid', i18nKey: 'error.invalid_message' }],
+    ]);
+  });
+
+  it('M4.8: sends sit after validating it', async () => {
+    const room = new FakeRoom();
+    const { connection } = setup([room]);
+    connection.start();
+    await flush();
+    expect(connection.send('sit', { sit: true })).toBe(true);
+    expect(connection.send('sit', { sit: 'yes' } as never)).toBe(false);
+    expect(room.send.mock.calls).toEqual([['sit', { sit: true }]]);
+  });
+
+  it('M7: forwards the skill, cast, effect and hotbar messages after their shape checks', async () => {
+    const room = new FakeRoom();
+    const handlers = {
+      onSkills: vi.fn(),
+      onCooldowns: vi.fn(),
+      onSkillRejected: vi.fn(),
+      onCast: vi.fn(),
+      onCastEnd: vi.fn(),
+      onEffects: vi.fn(),
+      onHotbar: vi.fn(),
+      onHotbarRejected: vi.fn(),
+    };
+    const { connection } = setup([room], handlers);
+    connection.start();
+    await flush();
+
+    room.emit('skills', { known: ['skill.a'] });
+    room.emit('skills', 'nope');
+    room.emit('cooldowns', { gcdMs: 500, gcdTotalMs: 1000, entries: [] });
+    room.emit('skill_rejected', { skillId: 'skill.a', reason: 'cooldown' });
+    room.emit('cast', { skillId: 'skill.a', targetId: 4, castMs: 1500 });
+    room.emit('cast', { skillId: 'skill.a', castMs: -1 });
+    room.emit('cast_end', { skillId: 'skill.a', result: 'completed' });
+    room.emit('effects', { entity: 4, list: [] });
+    room.emit('hotbar', { slots: [null, { type: 'action', id: 'sit' }] });
+    room.emit('hotbar_rejected', { slot: 2, reason: 'unavailable' });
+
+    expect(handlers.onSkills.mock.calls).toEqual([[{ known: ['skill.a'] }]]);
+    expect(handlers.onCooldowns.mock.calls).toEqual([
+      [{ gcdMs: 500, gcdTotalMs: 1000, entries: [] }],
+    ]);
+    expect(handlers.onSkillRejected.mock.calls[0]?.[0]).toMatchObject({ reason: 'cooldown' });
+    expect(handlers.onCast.mock.calls).toEqual([
+      [{ skillId: 'skill.a', targetId: 4, castMs: 1500 }],
+    ]);
+    expect(handlers.onCastEnd).toHaveBeenCalledTimes(1);
+    expect(handlers.onEffects.mock.calls).toEqual([[{ entity: 4, list: [] }]]);
+    expect(handlers.onHotbar.mock.calls).toEqual([
+      [{ slots: [null, { type: 'action', id: 'sit' }] }],
+    ]);
+    expect(handlers.onHotbarRejected.mock.calls).toEqual([
+      [{ slot: 2, reason: 'unavailable', i18nKey: 'error.hotbar_unavailable' }],
+    ]);
+  });
+
+  it('M5.1: forwards event_state, event_progress and event_reward after their checks', async () => {
+    const room = new FakeRoom();
+    const handlers = { onEventState: vi.fn(), onEventProgress: vi.fn(), onEventReward: vi.fn() };
+    const { connection } = setup([room], handlers);
+    connection.start();
+    await flush();
+
+    const state = {
+      id: 'event.gate_drill',
+      kind: 'invasion',
+      nameKey: 'event.gate_drill.name',
+      phase: 'announced',
+      wave: 0,
+      waves: 1,
+      remainingMs: 5000,
+    };
+    room.emit('event_state', state);
+    room.emit('event_state', { ...state, phase: 'nope' });
+    room.emit('event_progress', { id: 'event.gate_drill', share: 0.5, eligible: true });
+    room.emit('event_progress', { id: 'event.gate_drill', share: 2, eligible: true });
+    const reward = {
+      id: 'event.gate_drill',
+      nameKey: 'event.gate_drill.name',
+      xp: 50,
+      sp: 5,
+      currency: 20,
+      items: [],
+    };
+    room.emit('event_reward', reward);
+    room.emit('event_reward', { ...reward, xp: -5 });
+
+    expect(handlers.onEventState.mock.calls).toEqual([[state]]);
+    expect(handlers.onEventProgress.mock.calls).toEqual([
+      [{ id: 'event.gate_drill', share: 0.5, eligible: true }],
+    ]);
+    expect(handlers.onEventReward.mock.calls).toEqual([[reward]]);
+  });
+
+  it('M7: sends skill_use and hotbar_set after validating them', async () => {
+    const room = new FakeRoom();
+    const { connection } = setup([room]);
+    connection.start();
+    await flush();
+    expect(connection.send('skill_use', { skillId: 'skill.spark_rune', targetId: 7 })).toBe(true);
+    expect(connection.send('skill_use', { skillId: 'Spark' })).toBe(false);
+    expect(connection.send('hotbar_set', { slot: 2, entry: null })).toBe(true);
+    expect(
+      connection.send('hotbar_set', { slot: 2, entry: { type: 'action', id: 'dance' } } as never),
+    ).toBe(false);
+    expect(room.send.mock.calls).toEqual([
+      ['skill_use', { skillId: 'skill.spark_rune', targetId: 7 }],
+      ['hotbar_set', { slot: 2, entry: null }],
+    ]);
+  });
+
   it('pings through the room when it can, only for the current room', async () => {
     const room = new FakeRoom();
     let answer: ((ms: number) => void) | null = null;
@@ -816,6 +958,218 @@ describe('ZoneConnection steering (M4.6)', () => {
   });
 });
 
+describe('ZoneConnection maintenance (P1.2)', () => {
+  const MAINTENANCE = ERROR_CODES.maintenance;
+  /** `random: () => 1` → 1.2 × MAINTENANCE_RETRY_MS. */
+  const DELAY = Math.round(MAINTENANCE_RETRY_MS * 1.2);
+
+  it('a join refused with 4010 enters maintenance mode and retries with resume', async () => {
+    const room = new FakeRoom();
+    const { connection, statuses, ends, joinOrCreate } = setup([codeError(MAINTENANCE.code), room]);
+    connection.start();
+    await flush();
+    expect(statuses).toEqual([{ kind: 'connecting' }, { kind: 'maintenance', retryInMs: DELAY }]);
+    expect(ends).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(DELAY - 1);
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(joinOrCreate).toHaveBeenCalledTimes(2);
+    expect(joinOrCreate.mock.calls[1]?.[1]).toMatchObject({ resume: true });
+    expect(statuses.slice(2)).toEqual([
+      { kind: 'maintenance', retryInMs: null },
+      { kind: 'connected', serverVersion: null },
+    ]);
+    expect(connection.connected).toBe(true);
+  });
+
+  it('jitters the maintenance retry between 0.8 and 1.2 times the base delay', () => {
+    expect(maintenanceRetryDelayMs(() => 0)).toBe(MAINTENANCE_RETRY_MS * 0.8);
+    expect(maintenanceRetryDelayMs(() => 0.5)).toBe(MAINTENANCE_RETRY_MS);
+    expect(maintenanceRetryDelayMs(() => 1)).toBe(DELAY);
+  });
+
+  it('error 4010 followed by the close enters maintenance mode (no onEnd)', async () => {
+    const first = new FakeRoom();
+    const second = new FakeRoom();
+    const { connection, statuses, ends, joinOrCreate } = setup([first, second]);
+    connection.start();
+    await flush();
+    first.emit('error', MAINTENANCE);
+    expect(connection.connected).toBe(true);
+    first.leaveHandler(4000);
+    expect(connection.connected).toBe(false);
+    expect(statuses.at(-1)).toEqual({ kind: 'maintenance', retryInMs: DELAY });
+    expect(ends).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(joinOrCreate).toHaveBeenCalledTimes(2);
+    expect(joinOrCreate.mock.calls[1]?.[1]).toMatchObject({ resume: true });
+    expect(statuses.at(-1)).toEqual({ kind: 'connected', serverVersion: null });
+  });
+
+  it('a drop right after error 4010 ends the SDK reconnection and enters maintenance', async () => {
+    const room = new FakeRoom();
+    const { connection, statuses, rooms } = setup([room]);
+    connection.start();
+    await flush();
+    room.emit('error', MAINTENANCE);
+    room.dropHandler(4010);
+    expect(statuses.map((status) => status.kind)).not.toContain('reconnecting');
+    expect(statuses.at(-1)).toEqual({ kind: 'maintenance', retryInMs: DELAY });
+    expect(room.leave).toHaveBeenCalledWith(true);
+    expect(rooms.at(-1)).toBeNull();
+    // The SDK reports the leave of that room afterwards: ignored (not the current room).
+    room.leaveHandler(4000);
+    expect(statuses.filter((status) => status.kind === 'maintenance')).toHaveLength(1);
+    expect(connection.active).toBe(true);
+  });
+
+  it('a plain drop (no 4010) still lets the SDK reconnect', async () => {
+    const room = new FakeRoom();
+    const { connection, statuses } = setup([room]);
+    connection.start();
+    await flush();
+    room.dropHandler(1006);
+    expect(statuses.at(-1)).toEqual({ kind: 'reconnecting' });
+    expect(room.leave).not.toHaveBeenCalled();
+  });
+
+  it('network failures while the server restarts keep maintenance mode', async () => {
+    const room = new FakeRoom();
+    const { connection, statuses } = setup([
+      codeError(MAINTENANCE.code),
+      new Error('connect ECONNREFUSED'),
+      codeError(ERROR_CODES.server_error.code),
+      room,
+    ]);
+    connection.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(statuses.at(-1)).toEqual({ kind: 'maintenance', retryInMs: DELAY });
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(statuses.at(-1)).toEqual({ kind: 'maintenance', retryInMs: DELAY });
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(statuses.at(-1)).toEqual({ kind: 'connected', serverVersion: null });
+    expect(statuses.map((status) => status.kind)).not.toContain('disconnected');
+  });
+
+  it('leaves maintenance mode after a successful join (later drops use the normal backoff)', async () => {
+    const room = new FakeRoom();
+    const { connection, statuses } = setup([codeError(MAINTENANCE.code), room]);
+    connection.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(DELAY);
+    room.emit('error', ERROR_CODES.server_error);
+    room.leaveHandler(4002);
+    expect(statuses.at(-1)).toEqual({
+      kind: 'disconnected',
+      errorKey: ERROR_CODES.server_error.i18nKey,
+      retryInMs: retryDelayMs(0, () => 1),
+    });
+  });
+
+  it('a new deploy (4001) during maintenance still ends as outdated', async () => {
+    const { connection, statuses, ends } = setup([
+      codeError(MAINTENANCE.code),
+      codeError(ERROR_CODES.outdated_client.code),
+    ]);
+    connection.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(ends.map((end) => end.reason)).toEqual(['outdated']);
+    expect(statuses.at(-1)).toEqual({
+      kind: 'disconnected',
+      errorKey: ERROR_CODES.outdated_client.i18nKey,
+      retryInMs: null,
+    });
+    await vi.advanceTimersByTimeAsync(DELAY * 3);
+    expect(connection.active).toBe(false);
+  });
+
+  it('banned (4008) during maintenance ends as banned', async () => {
+    const { connection, ends } = setup([
+      codeError(MAINTENANCE.code),
+      codeError(ERROR_CODES.banned.code),
+    ]);
+    connection.start();
+    await flush();
+    await vi.advanceTimersByTimeAsync(DELAY);
+    expect(ends.map((end) => end.reason)).toEqual(['banned']);
+  });
+
+  it('retryNow joins at once while a retry is pending, otherwise does nothing', async () => {
+    const room = new FakeRoom();
+    const { connection, joinOrCreate, statuses } = setup([codeError(MAINTENANCE.code), room]);
+    connection.retryNow();
+    expect(joinOrCreate).not.toHaveBeenCalled();
+    connection.start();
+    await flush();
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+    connection.retryNow();
+    await flush();
+    expect(joinOrCreate).toHaveBeenCalledTimes(2);
+    expect(joinOrCreate.mock.calls[1]?.[1]).toMatchObject({ resume: true });
+    expect(statuses.at(-1)).toEqual({ kind: 'connected', serverVersion: null });
+    // Joined: nothing pending, and the cancelled timer never fires a third join.
+    connection.retryNow();
+    await vi.advanceTimersByTimeAsync(DELAY * 2);
+    expect(joinOrCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it('retryNow also skips the wait of a transient disconnect', async () => {
+    const room = new FakeRoom();
+    const { connection, joinOrCreate } = setup([new Error('offline'), room]);
+    connection.start();
+    await flush();
+    connection.retryNow();
+    await flush();
+    expect(joinOrCreate).toHaveBeenCalledTimes(2);
+    expect(connection.connected).toBe(true);
+  });
+
+  it('stop() during maintenance cancels the retry', async () => {
+    const { connection, joinOrCreate } = setup([codeError(MAINTENANCE.code)]);
+    connection.start();
+    await flush();
+    await connection.stop();
+    await vi.advanceTimersByTimeAsync(DELAY * 2);
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+    connection.retryNow();
+    expect(joinOrCreate).toHaveBeenCalledTimes(1);
+  });
+
+  it('forwards valid server_notice messages of the current room and drops invalid ones', async () => {
+    const room = new FakeRoom();
+    const onServerNotice = vi.fn();
+    const { connection } = setup([room], { onServerNotice });
+    connection.start();
+    await flush();
+    const scheduled = {
+      kind: 'scheduled',
+      i18nKey: SERVER_NOTICE_KEYS.scheduledMinutes,
+      params: { minutes: 10 },
+      shutdownAt: 1_000_000,
+      remainingMs: 600_000,
+      reason: 'update',
+    };
+    room.emit('server_notice', scheduled);
+    room.emit('server_notice', { kind: 'cancelled', i18nKey: SERVER_NOTICE_KEYS.cancelled });
+    room.emit('server_notice', { ...scheduled, kind: 'shutdown' });
+    room.emit('server_notice', { ...scheduled, remainingMs: -1 });
+    room.emit('server_notice', { ...scheduled, reason: 'whim' });
+    room.emit('server_notice', { ...scheduled, extra: true });
+    room.emit('server_notice', null);
+    expect(onServerNotice.mock.calls).toEqual([
+      [scheduled],
+      [{ kind: 'cancelled', i18nKey: SERVER_NOTICE_KEYS.cancelled }],
+    ]);
+    await connection.stop();
+    room.emit('server_notice', scheduled);
+    expect(onServerNotice).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('retryDelayMs', () => {
   it('doubles up to the cap and applies jitter', () => {
     expect(retryDelayMs(0, () => 1)).toBe(1_000);
@@ -830,5 +1184,49 @@ describe('colyseusEndpoint', () => {
     expect(colyseusEndpoint('https://ronnage.example')).toBe(
       `https://ronnage.example${COLYSEUS_PATH_PREFIX}`,
     );
+  });
+});
+
+describe('ZoneConnection inventory (M5)', () => {
+  it('sends the M5 intents and forwards valid inventory and loot messages only', async () => {
+    const room = new FakeRoom();
+    const onInventory = vi.fn();
+    const onInventoryDelta = vi.fn();
+    const onInventoryRejected = vi.fn();
+    const onLootRejected = vi.fn();
+    const { connection } = setup([room], {
+      onInventory,
+      onInventoryDelta,
+      onInventoryRejected,
+      onLootRejected,
+    });
+    connection.start();
+    await flush();
+    expect(connection.send('loot_pickup', { lootId: 12, seq: 4 })).toBe(true);
+    expect(connection.send('loot_pickup_nearest', {})).toBe(true);
+    expect(connection.send('item_move', { from: 'bag:0', to: 'bag:01' })).toBe(false);
+    expect(room.send.mock.calls).toEqual([
+      ['loot_pickup', { lootId: 12, seq: 4 }],
+      ['loot_pickup_nearest', {}],
+    ]);
+
+    const full = { revision: 3, bagSlots: 40, currency: 12, items: [] };
+    room.emit('inventory', full);
+    room.emit('inventory', { ...full, bagSlots: 0 });
+    expect(onInventory.mock.calls).toEqual([[full]]);
+
+    const delta = { revision: 4, reason: 'loot', upserted: [], removed: [], currency: 20 };
+    room.emit('inventory_delta', delta);
+    room.emit('inventory_delta', { ...delta, reason: 'stolen' });
+    expect(onInventoryDelta.mock.calls).toEqual([[delta]]);
+
+    room.emit('inventory_rejected', { action: 'equip', reason: 'wrong_class', i18nKey: 'x' });
+    expect(onInventoryRejected.mock.calls).toEqual([
+      [{ action: 'equip', reason: 'wrong_class', i18nKey: 'error.inventory.wrong_class' }],
+    ]);
+    room.emit('loot_rejected', { lootId: null, reason: 'nothing_nearby', i18nKey: 'x' });
+    expect(onLootRejected.mock.calls).toEqual([
+      [{ lootId: null, reason: 'nothing_nearby', i18nKey: 'error.loot.nothing_nearby' }],
+    ]);
   });
 });

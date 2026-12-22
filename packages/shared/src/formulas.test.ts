@@ -5,11 +5,13 @@ import {
   areaAt,
   buildXpTable,
   clampLevel,
+  clampXpFactor,
   conBand,
   derivePlayerStats,
   killReward,
   levelDiffXpFactor,
   levelForTotalXp,
+  regenPerTick,
   resolveAttack,
   totalXpForLevel,
   type StatClass,
@@ -253,6 +255,45 @@ describe('levelDiffXpFactor / killReward', () => {
   });
 });
 
+describe('M5.1: clampXpFactor / killReward with the XP boost', () => {
+  it('clamps to 1..maxFactor with one decimal; nonsense means no boost', () => {
+    expect(clampXpFactor(2, 3)).toBe(2);
+    expect(clampXpFactor(2.04, 3)).toBe(2);
+    expect(clampXpFactor(1.55, 3)).toBe(1.6);
+    expect(clampXpFactor(5, 3)).toBe(3);
+    expect(clampXpFactor(1, 3)).toBe(1);
+    expect(clampXpFactor(0.5, 3)).toBe(1);
+    expect(clampXpFactor(Number.NaN, 3)).toBe(1);
+    expect(clampXpFactor(Number.POSITIVE_INFINITY, 3)).toBe(1);
+    // A broken max (below 1, not finite) allows no boost at all.
+    expect(clampXpFactor(2, 0.5)).toBe(1);
+    expect(clampXpFactor(2, Number.NaN)).toBe(1);
+  });
+
+  it('multiplies the XP (after the level modifier), never the SP', () => {
+    const wolf = { xp: 40, sp: 3 };
+    expect(killReward(wolf, 1, 2, DIFF, 2)).toEqual({ xp: 80, sp: 3 });
+    expect(killReward(wolf, 5, 2, DIFF, 2)).toEqual({ xp: 60, sp: 2 });
+    expect(killReward(wolf, 1, 2, DIFF, 1.5)).toEqual({ xp: 60, sp: 3 });
+    expect(killReward({ xp: 20, sp: 2 }, 1, 2, DIFF, 3)).toEqual({ xp: 60, sp: 2 });
+    // Default and neutral factors leave the M4 numbers.
+    expect(killReward(wolf, 1, 2, DIFF)).toEqual(wolf);
+    expect(killReward(wolf, 1, 2, DIFF, 1)).toEqual(wolf);
+    expect(killReward(wolf, 1, 2, DIFF, 0.5)).toEqual(wolf);
+    expect(killReward(wolf, 1, 2, DIFF, Number.NaN)).toEqual(wolf);
+  });
+
+  it('is exact for one-decimal factors (no floating-point floor loss)', () => {
+    expect(killReward({ xp: 45, sp: 0 }, 1, 1, DIFF, 1.4).xp).toBe(63);
+    for (let xp = 1; xp <= 500; xp += 1) {
+      for (let tenths = 11; tenths <= 30; tenths += 1) {
+        const expected = Math.floor((xp * tenths) / 10);
+        expect(killReward({ xp, sp: 0 }, 1, 1, DIFF, tenths / 10).xp).toBe(expected);
+      }
+    }
+  });
+});
+
 describe('addXp', () => {
   it('adds inside the level without a level-up', () => {
     expect(addXp(1, 0, 40, XP_TABLE, MAX)).toEqual({ level: 1, xp: 40, gained: 0 });
@@ -485,5 +526,40 @@ describe('areaAt (M4.5)', () => {
     expect(areaAt(areas, 15, 12)?.id).toBe('meadow');
     expect(areaAt(areas, 50, 10)).toBeNull();
     expect(areaAt(areas, Number.NaN, 1)).toBeNull();
+  });
+});
+
+describe('regenPerTick (M4.8)', () => {
+  it('is pctPerS × max × tickMs / 1000 with the default factor 1', () => {
+    expect(regenPerTick(1000, 0.02, 100)).toBe(2);
+    expect(regenPerTick(500, 0.02, 100)).toBe(1);
+    expect(regenPerTick(50, 0.1, 100)).toBe(0.5);
+    expect(regenPerTick(1000, 0.02, 100, 1)).toBe(regenPerTick(1000, 0.02, 100));
+  });
+
+  it('multiplies by the factor (sitting ×3)', () => {
+    expect(regenPerTick(1000, 0.02, 100, 3)).toBe(6);
+    expect(regenPerTick(500, 0.02, 100, 3)).toBe(3);
+    expect(regenPerTick(333, 0.02, 100, 3)).toBeCloseTo(1.998, 12);
+  });
+
+  it('scales linearly with the tick length', () => {
+    expect(regenPerTick(1000, 0.02, 1000)).toBe(20);
+    expect(regenPerTick(1000, 0.02, 50, 3)).toBe(3);
+  });
+
+  it.each([
+    [0, 0.02, 100, 3],
+    [1000, 0, 100, 3],
+    [1000, 0.02, 0, 3],
+    [1000, 0.02, 100, 0],
+    [-1000, 0.02, 100, 1],
+    [1000, -0.02, 100, 1],
+    [1000, 0.02, 100, -3],
+    [Number.NaN, 0.02, 100, 1],
+    [1000, Number.POSITIVE_INFINITY, 100, 1],
+    [1000, 0.02, 100, Number.NaN],
+  ])('gives 0 for regenPerTick(%s, %s, %s, %s)', (max, pct, tickMs, factor) => {
+    expect(regenPerTick(max, pct, tickMs, factor)).toBe(0);
   });
 });

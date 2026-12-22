@@ -1,0 +1,14 @@
+# M7: warden, level 8. Catch breath: heals over ten seconds, usable in combat.
+id: skill.second_wind
+name_key: skill.second_wind.name
+desc_key: skill.second_wind.desc
+icon: second_wind
+vfx: nature
+level_required: 8
+mp_cost: 12
+cooldown_s: 40
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - { kind: hot, power: 9, scaling: 0.2, ticks: 5, interval_s: 2 }

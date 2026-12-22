@@ -1,0 +1,24 @@
+# M5 (docs/milestones/M5.md §5.2): named rare mob of the beginner meadow. Appears instead of a moss
+# beetle (zone spawn `rare`, chance 0.06); still passive, a bit tougher, much better drops.
+id: mob.mossback_matriarch
+name_key: mob.mossback_matriarch.name
+level: 2
+rank: rare
+appearance: { model: beetle, color: '#7fa33a', scale: 0.85 }
+stats:
+  {
+    hp: 140,
+    mp: 0,
+    patk: 8,
+    pdef: 12,
+    matk: 0,
+    mdef: 8,
+    atk_speed: 0.7,
+    move_speed: 2.6,
+    attack_range: 1.5,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 14 }
+xp: 70
+sp: 6
+drop_table: drop.mossback_matriarch
+respawn_s: 14

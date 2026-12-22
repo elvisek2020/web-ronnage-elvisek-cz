@@ -50,6 +50,34 @@
       "when": 1797864113483,
       "tag": "0006_m4_7_chat_moderation",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797886712477,
+      "tag": "0007_m5_inventory",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797886772477,
+      "tag": "0008_p1_2_maintenance_telemetry",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797891871172,
+      "tag": "0009_m7_character_hotbar",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797904245187,
+      "tag": "0010_m5_1_events",
+      "breakpoints": true
     }
   ]
 }

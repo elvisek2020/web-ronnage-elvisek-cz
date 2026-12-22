@@ -4,11 +4,18 @@
  * the step's `keys` map, so for every step and every locale the set of ICU arguments of
  * `text_key` must equal the set of `keys` param names and `title_key` may use only those names (a
  * title usually names no key). A missing param would render `{forward}` literally, an unused one
- * a key the text never mentions. Missing catalog keys are
+ * a key the text never mentions. M4.8: the `TUTORIAL_SETTING_PARAMS` (`{click_attack}`) are filled
+ * from the settings for every step, so texts and titles may use them freely, but `keys` must not
+ * reuse their names. Missing catalog keys are
  * reported by the generic `*_key` check, broken ICU by `checkIcuMessage`; both are skipped here.
  */
 import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messageformat-parser';
-import type { I18nCatalog, Locale, Tutorial } from '@ronnage/content-schema';
+import {
+  TUTORIAL_SETTING_PARAMS,
+  type I18nCatalog,
+  type Locale,
+  type Tutorial,
+} from '@ronnage/content-schema';
 import type { ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
 
@@ -71,6 +78,17 @@ export function checkTutorial(
   const issues: ContentIssue[] = [];
   tutorial.value.steps.forEach((step, index) => {
     const params = new Set(Object.keys(step.keys ?? {}));
+    const settingParams = new Set<string>(TUTORIAL_SETTING_PARAMS);
+    const clashing = [...params].filter((name) => settingParams.has(name));
+    if (clashing.length > 0) {
+      issues.push(
+        issueAt(
+          tutorial.source,
+          ['steps', index, 'keys'],
+          `keys ${listOf(clashing)} of step "${step.id}" clash with params filled from the settings`,
+        ),
+      );
+    }
     for (const field of ['title_key', 'text_key'] as const) {
       const key = step[field];
       for (const { catalog, file } of catalogs) {
@@ -80,7 +98,7 @@ export function checkTutorial(
         const used = icuArgumentNames(message);
         if (!used) continue; // reported by checkIcuMessage
         // Titles may use a subset (usually none); texts must name every key exactly.
-        const missing = [...used].filter((name) => !params.has(name));
+        const missing = [...used].filter((name) => !params.has(name) && !settingParams.has(name));
         const unused = field === 'text_key' ? [...params].filter((name) => !used.has(name)) : [];
         if (missing.length > 0) {
           issues.push(

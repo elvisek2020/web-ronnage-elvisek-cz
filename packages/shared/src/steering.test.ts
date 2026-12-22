@@ -137,6 +137,8 @@ describe('units and helpers', () => {
     expect(steerAngleOfHeading(-Math.PI / 2)).toBe(W);
     expect(steerStepUnits(5, 100)).toBe(512);
     expect(steerStepUnits(5 * 1.4, 100)).toBe(717);
+    // 2026-12: balance.movement.run_factor 1.8 -> 9 m/s running, 0.9 m per 10 Hz tick
+    expect(steerStepUnits(5 * 1.8, 100)).toBe(922);
     expect(steerStepUnits(0, 100)).toBe(0);
     expect(cellUnitsOf(openCollisionGrid(10, 10))).toBe(CELL);
   });
@@ -207,6 +209,21 @@ describe('stepWithCollision', () => {
       x: 5 * CELL,
       blockedX: true,
     });
+  });
+
+  it('never tunnels through a one-cell wall at the 9 m/s running step (922 > 512 units)', () => {
+    const run = steerStepUnits(5 * 1.8, 100);
+    const z = 1_000;
+    for (let start = 0; start < 4 * CELL; start += 37) {
+      let x = start;
+      for (let i = 0; i < 6; i++) {
+        const r = stepWithCollision(wall, x, z, E, run);
+        expect(isUnitWalkable(wall, r.x, r.z)).toBe(true);
+        expect(r.x).toBeLessThan(4 * CELL);
+        x = r.x;
+      }
+      expect(x).toBe(4 * CELL - 1);
+    }
   });
 
   it('slides along a wall at 45 degrees with the parallel component intact', () => {

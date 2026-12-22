@@ -186,6 +186,8 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
           return sendError(res, 'email_taken');
         }
         registration('ok');
+        // P1.2 (docs/milestones/P1.2.md §5.5): newcomer funnel, no per-account label.
+        metrics.newcomerFunnel.inc({ step: 'account_created' });
         // M4.1: link #1 (counts in the account's send limits). Delivery runs in the background;
         // a failure here (DB) is logged and never changes the 201: the player can resend.
         try {
@@ -335,6 +337,8 @@ export function mountAuthRoutes(router: Router, deps: AuthRouteDeps): void {
           return sendError(res, result.error);
         }
         verified(result.status);
+        // P1.2: only the first confirmation counts (`already_verified` is a repeated click).
+        if (result.status === 'verified') metrics.newcomerFunnel.inc({ step: 'email_verified' });
         res.status(200).json({ status: result.status } satisfies VerifyEmailResponse);
       },
       () => verified('error'),

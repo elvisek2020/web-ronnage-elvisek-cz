@@ -1,6 +1,7 @@
 import { schema, t, type SchemaType } from '@colyseus/schema';
 import {
   STATE_POSITION_MAX_M,
+  type LootStateView,
   type MobStateView,
   type PlayerStateView,
   type ZoneStateView,
@@ -32,10 +33,31 @@ export const PlayerState = schema(
     /** `vitals.dead` present. */
     dead: t.boolean(),
     /**
+     * M4.8 (protocol v8, ADR 0025): `rest.Sitting` present (`isSitting`); projected by ZoneRoom
+     * (writer W2), false until then.
+     */
+    sitting: t.boolean(),
+    /**
      * M4.3 (protocol v5): resolved appearance as `encodeAppearance` string; static, set once in
      * `onPlayerEntered` from the character record (the sim does not know appearance).
      */
     appearance: t.string(),
+    /**
+     * M5 (protocol v9): item id in `equip:right_hand` ('' = none), from
+     * `inventory.equipment_changed` / the spawn inventory (zone-inventory.ts, writer W2).
+     */
+    weapon: t.string(),
+    /** M5: item id in `equip:left_hand` ('' = none). */
+    offhand: t.string(),
+    /**
+     * M7 (protocol v9, ADR 0031): skill id being cast (`skills.castingOf`), '' when none;
+     * projected by ZoneRoom (writer W2), '' until then.
+     */
+    casting: t.string(),
+    /** M7: full cast length in ms (0 when not casting); max 65 s fits (casts are <= 10 s). */
+    castMs: t.uint16(),
+    /** M7: selected target (`combat.Target`), 0 = none; projected by ZoneRoom (W2). */
+    targetId: t.uint32(),
   },
   'PlayerState',
 );
@@ -67,10 +89,43 @@ export const MobState = schema(
      * every step like `moving` (owner: writer W2).
      */
     targetId: t.uint32(),
+    /** M5 (protocol v9): template `rank === 'rare'`; static. */
+    rare: t.boolean(),
+    /** M7 (protocol v9): skill id being cast, '' when none (mob skills are instant in M7). */
+    casting: t.string(),
+    /** M7: full cast length in ms (0 when not casting). */
+    castMs: t.uint16(),
+    /**
+     * M5.1 (protocol v9, ADR 0033): spawned by a town invasion (sim `events.mob_spawned`); set by
+     * ZoneEvents right after the mob was projected, static afterwards.
+     */
+    eventMob: t.boolean(),
   },
   'MobState',
 );
 export type MobState = SchemaType<typeof MobState>;
+
+/**
+ * M5 (protocol v9): a ground drop (sim `loot.loot` + `spatial.position`), keyed by
+ * `lootKey(entityId)`. Created on `loot.dropped`, `ownerId` follows `loot.owner_changed`, `ownerId`
+ * 0 and `isProtected` false on `loot.unprotected`, deleted
+ * on `loot.removed` (zone-inventory.ts, writer W2). Same AOI views as players and mobs.
+ */
+export const LootState = schema(
+  {
+    id: t.uint32(),
+    itemId: t.string(),
+    nameKey: t.string(),
+    rarity: t.string(),
+    qty: t.uint32(),
+    x: position(),
+    z: position(),
+    ownerId: t.uint32(),
+    isProtected: t.boolean(),
+  },
+  'LootState',
+);
+export type LootState = SchemaType<typeof LootState>;
 
 /**
  * Root state of a ZoneRoom: a projection of the sim, never the source of truth.
@@ -91,6 +146,8 @@ export const ZoneState = schema(
     players: t.map(PlayerState).view(),
     /** AOI-filtered like `players` (M3); keyed by `mobKey(entityId)`. */
     mobs: t.map(MobState).view(),
+    /** M5: AOI-filtered like `players`; keyed by `lootKey(entityId)`. */
+    loot: t.map(LootState).view(),
   },
   'ZoneState',
 );
@@ -100,4 +157,5 @@ export type ZoneState = SchemaType<typeof ZoneState>;
 type Assignable<T, U extends T> = U;
 export type _PlayerStateMatchesView = Assignable<PlayerStateView, PlayerState>;
 export type _MobStateMatchesView = Assignable<MobStateView, MobState>;
+export type _LootStateMatchesView = Assignable<LootStateView, LootState>;
 export type _ZoneStateMatchesView = Assignable<ZoneStateView, ZoneState>;

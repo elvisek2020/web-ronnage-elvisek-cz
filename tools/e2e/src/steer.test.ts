@@ -11,6 +11,7 @@ import {
   freshSteerPlayer,
   isUnitExact,
   stepUnitsOf,
+  walkSpeedProblem,
   wallSlideProblem,
 } from './steer';
 
@@ -31,9 +32,11 @@ function westAcks(count: number): SteerAckMessage[] {
 }
 
 describe('steer scenario constants', () => {
-  it('walks 512 and runs 717 units per 100 ms tick', () => {
-    expect(stepUnitsOf(STEER_CONTENT.walkMps)).toBe(512);
-    expect(stepUnitsOf(STEER_CONTENT.walkMps * STEER_CONTENT.runFactor)).toBe(717);
+  it('walks 512 and runs 922 units per 100 ms tick (5 m/s, x1.8; 717 at the old x1.4)', () => {
+    expect(stepUnitsOf(5)).toBe(512);
+    expect(stepUnitsOf(5 * 1.8)).toBe(922);
+    expect(stepUnitsOf(5 * 1.4)).toBe(717);
+    expect(stepUnitsOf(5, 50)).toBe(256);
   });
 
   it('uses the 16-bit heading convention (0 = +Z, 16384 = +X)', () => {
@@ -43,12 +46,17 @@ describe('steer scenario constants', () => {
   });
 
   it('reaches the wall in time and keeps the slide on the straight wall section', () => {
-    const walk = STEER_POINTS.spawn.x - STEER_POINTS.wallX;
-    expect((walk / STEER_CONTENT.walkMps) * 1000).toBeLessThan(STEER_LIMITS.reachWall - 3000);
-    // North-west slide: 362/1024 m of z per step for at most the slide time.
+    expect(walkSpeedProblem(5)).toBeNull();
+    // North-west slide at 5 m/s: 362/1024 m of z per step for at most the slide time.
     const maxSlide = (STEER_LIMITS.slide / STEER_CONTENT.tickMs + 5) * u(362);
     expect(STEER_POINTS.spawn.z - maxSlide).toBeGreaterThan(STEER_POINTS.wallZ.min);
     expect(maxSlide - 5 * u(362)).toBeGreaterThan(STEER_LIMITS.minSlideM);
+  });
+
+  it('refuses walking speeds the fixed points and timeouts do not fit', () => {
+    expect(walkSpeedProblem(2)).toContain('to the wall');
+    expect(walkSpeedProblem(12)).toContain('past the wall end');
+    expect(walkSpeedProblem(0.25)).toContain('to the wall');
   });
 
   it('generates letters-only names within 3..16 on the .test domain', () => {

@@ -1,7 +1,15 @@
 id: drop.moss_beetle
-# Loot is implemented in M5; the table is already validated. Beginner mob: little money.
+# M5: beginner mob - a little money, shell shards, rarely a draught or a common armour piece.
 currency: { min: 1, max: 3, chance: 0.5 }
 groups:
-  - chance: 0.05
+  - chance: 0.3
     items:
-      - { item: item.healing_draught, min: 1, max: 1, weight: 100 }
+      - { item: item.beetle_shell_shard, min: 1, max: 2, weight: 100 }
+  - chance: 0.06
+    items:
+      - { item: item.healing_draught, min: 1, max: 1, weight: 60 }
+      - { item: item.mana_tonic, min: 1, max: 1, weight: 40 }
+  - chance: 0.04
+    items:
+      - { item: item.quilted_vest, min: 1, max: 1, weight: 50 }
+      - { item: item.wool_trousers, min: 1, max: 1, weight: 50 }

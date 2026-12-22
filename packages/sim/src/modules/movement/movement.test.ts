@@ -28,8 +28,10 @@ import {
   planMove,
   setImmobile,
   setSpeedFactor,
+  SPEED_FACTOR_RANGE,
   SpeedFactor,
   speedFactorOf,
+  SpeedSources,
   stopMoving,
 } from './index';
 import { SearchCredit } from './components';
@@ -1179,5 +1181,35 @@ describe('SpeedFactor and re-timing (M4.5, ADR 0016)', () => {
     expect(sim.world.get(e, MovePath)?.speed).toBe(5);
     expect(setSpeedFactor(ctx, 9999, 1.4)).toBe(false);
     expect(movementEvents([sim.step()]).map((ev) => ev.type)).toEqual(['movement.started']);
+  });
+});
+
+describe('SpeedFactor sources (M7, ADR 0031 §9)', () => {
+  it('composes the factor of each source multiplicatively and re-times a running path', () => {
+    const sim = newSim();
+    const ctx = contextOf(sim);
+    const e = place(sim, 10, 10);
+    planMove(ctx, e, { x: 60, z: 10 });
+    expect(setSpeedFactor(ctx, e, 1.8)).toBe(true); // default source: locomotion
+    expect(setSpeedFactor(ctx, e, 0.5, 'effects')).toBe(true);
+    expect(speedFactorOf(sim.world, e)).toBeCloseTo(0.9, 12);
+    expect(sim.world.get(e, SpeedSources)).toEqual({ bySource: { locomotion: 1.8, effects: 0.5 } });
+    expect(sim.world.require(e, MovePath).speed).toBeCloseTo(4.5, 12);
+    // Removing one source keeps the other.
+    expect(setSpeedFactor(ctx, e, 1)).toBe(true);
+    expect(speedFactorOf(sim.world, e)).toBe(0.5);
+    expect(setSpeedFactor(ctx, e, 1, 'effects')).toBe(true);
+    expect(sim.world.has(e, SpeedFactor)).toBe(false);
+    expect(sim.world.has(e, SpeedSources)).toBe(false);
+    expect(sim.world.require(e, MovePath).speed).toBe(5);
+  });
+
+  it('clamps the product to SPEED_FACTOR_RANGE', () => {
+    const sim = newSim();
+    const ctx = contextOf(sim);
+    const e = place(sim, 10, 10);
+    setSpeedFactor(ctx, e, 0.2, 'effects');
+    setSpeedFactor(ctx, e, 0.3);
+    expect(speedFactorOf(sim.world, e)).toBe(SPEED_FACTOR_RANGE.min);
   });
 });

@@ -47,7 +47,6 @@ export function catalogFixture(): RenderCatalog {
         group: 'world',
       },
     },
-    packs: [],
     appearance: {
       slots: [
         { id: 'body', kind: 'body', name_key: 'ui.appearance.slot.body' },

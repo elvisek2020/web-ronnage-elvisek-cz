@@ -9,13 +9,29 @@ spawn_point: { x: 60, z: 140 }
 # Mob spawns (M3): `area` names a mob_area rectangle of the map (docs/milestones/M3.md §4).
 # Forest hollow = hollow_meadow + hollow_edge, rocky slope = rocky_slope. M4.2: honey_meadow is the
 # beginner area north of the town (passive level-1 mobs, docs/milestones/M4.2.md §4); the wolf
-# pack of the hollow is smaller (6 -> 4).
+# pack of the hollow is smaller (6 -> 4). M5: `rare` = a named rare mob replaces a slot's mob with the
+# given chance each time the slot (re)spawns (docs/milestones/M5.md §5.2).
 spawns:
   - { mob: mob.field_longear, count: 7, area: honey_meadow }
-  - { mob: mob.moss_beetle, count: 5, area: honey_meadow }
-  - { mob: mob.grey_wolf, count: 4, area: hollow_meadow }
+  - {
+      mob: mob.moss_beetle,
+      count: 5,
+      area: honey_meadow,
+      rare: { mob: mob.mossback_matriarch, chance: 0.06 },
+    }
+  - {
+      mob: mob.grey_wolf,
+      count: 4,
+      area: hollow_meadow,
+      rare: { mob: mob.greyfang_elder, chance: 0.05 },
+    }
   - { mob: mob.thornback_boar, count: 3, area: hollow_meadow }
-  - { mob: mob.forest_weaver, count: 4, area: hollow_edge }
+  - {
+      mob: mob.forest_weaver,
+      count: 4,
+      area: hollow_edge,
+      rare: { mob: mob.silkmother, chance: 0.05 },
+    }
   - { mob: mob.rock_beetle, count: 5, area: rocky_slope }
   - { mob: mob.ancient_stoneshell, count: 1, area: rocky_slope }
 npcs:

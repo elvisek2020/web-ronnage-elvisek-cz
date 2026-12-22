@@ -1,10 +1,14 @@
+import { regenPerTick } from '@ronnage/shared';
 import type { SystemDef } from '../../core';
+import { regenFactorOf } from './api';
 import { CombatClock, Dead, Faction, Health, Mana, RegenCarry } from './components';
 
 /**
  * `vitals.regen` (post_update, order -10): alive entities out of combat for
- * `balance.regen.out_of_combat_s` regain `*_pct_per_s * max * tickMs / 1000` HP (and MP for
- * players), accumulated in RegenCarry and applied in whole points (M3.md §5.3). No events.
+ * `balance.regen.out_of_combat_s` regain `regenPerTick(max, *_pct_per_s, tickMs, factor)` HP (and
+ * MP for players), accumulated in RegenCarry and applied in whole points (M3.md §5.3). M4.8: the
+ * factor is the entity's `RegenFactor` (1 when absent; `rest` sets `sit_factor` while seated).
+ * No events.
  */
 export const regenSystem: SystemDef = {
   id: 'vitals.regen',
@@ -27,11 +31,12 @@ export const regenSystem: SystemDef = {
         continue;
       }
       const carry = world.get(entity, RegenCarry) ?? { hp: 0, mp: 0 };
+      const factor = regenFactorOf(world, entity);
       let carryHp = 0;
       let carryMp = 0;
       if (hpMissing) {
         const rate = monster ? rules.mob_hp_pct_per_s : rules.player_hp_pct_per_s;
-        carryHp = carry.hp + (rate * health.maxHp * tickMs) / 1000;
+        carryHp = carry.hp + regenPerTick(health.maxHp, rate, tickMs, factor);
         const points = Math.floor(carryHp);
         if (points > 0) {
           const hp = Math.min(health.maxHp, health.hp + points);
@@ -40,7 +45,7 @@ export const regenSystem: SystemDef = {
         }
       }
       if (mpMissing && mana) {
-        carryMp = carry.mp + (rules.player_mp_pct_per_s * mana.maxMp * tickMs) / 1000;
+        carryMp = carry.mp + regenPerTick(mana.maxMp, rules.player_mp_pct_per_s, tickMs, factor);
         const points = Math.floor(carryMp);
         if (points > 0) {
           const mp = Math.min(mana.maxMp, mana.mp + points);

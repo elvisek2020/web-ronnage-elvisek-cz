@@ -1,0 +1,13 @@
+id: item.weaver_silk_staff
+name_key: item.weaver_silk_staff.name
+type: weapon
+slot: right_hand
+rarity: rare
+icon: staff
+visual: asset.staff
+classes: [class.rune_mage]
+req_level: 4
+stats: { patk: 9, matk: 11, atk_speed_pct: 8 }
+price: 430
+stackable: false
+enchantable: true

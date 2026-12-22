@@ -1,0 +1,15 @@
+# M7: rune mage, level 5. Heals at once and keeps healing for ten seconds.
+id: skill.mending_rune
+name_key: skill.mending_rune.name
+desc_key: skill.mending_rune.desc
+icon: mending
+vfx: nature
+level_required: 5
+mp_cost: 14
+cooldown_s: 12
+cast_time_s: 1
+range_m: 18
+target: ally
+effects:
+  - { kind: heal, power: 10, scaling: 0.5 }
+  - { kind: hot, power: 6, scaling: 0.35, ticks: 5, interval_s: 2 }

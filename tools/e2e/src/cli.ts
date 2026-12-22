@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1), `m2` (movement, AOI, persistence),
  * `m3` (mobs, combat, death and respawn), `m4` (XP, level-up, progress persistence), `verify`
  * (M4.1 e-mail verification through the dev mail sink), `reset` (P1 password reset through the
@@ -11,8 +11,18 @@
  * along the west town wall, release, expiry, superseded by move_to, running, auto-attack cancel,
  * rate limit), `chat` (M4.7 chat and moderation: say, whisper, filter, rate limit, block, report,
  * GM mute/announce/kick through a CLI-granted role, CLI ban → 4008; needs the operator CLI and the
- * stack's database, see tools/e2e/README.md), `game` (verify + reset + report + m1 + m2 + m3 + m4
- * + play + look + nav + steer + chat),
+ * stack's database, see tools/e2e/README.md), `rest` (M4.8 sitting: sit_state, PlayerState.sitting,
+ * move_to stands up, sit refused in combat, seated regeneration ≥ 2.5× standing, stand up),
+ * `loot` (M5 drops, loot rights, pickup, equipment and stats, destroy, inventory after a relog),
+ * `skills` (M7 skills and hotbar: known skills, default hotbar, self buff + cooldown refusal +
+ * expiry, a damage skill on a beginner mob in `combat_events`, hotbar_set / hotbar_rejected, the
+ * bar survives a rejoin), `events` (M5.1 town invasion: GM-started drill, two fighters, one reward
+ * each also after a rejoin, the XP boost doubles a kill, CLI start/stop; needs the moderation,
+ * events and inventory CLIs), `maintenance` (P1.2 announced maintenance through the operator CLI:
+ * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
+ * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
+ * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
+ * play + look + nav + steer + chat + rest + loot + skills + events + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -20,8 +30,11 @@
  * byte-identical, no planned entry, budgets; any entrypoint), `all` (entrypoint + M4.3 asset
  * delivery + manifest + shell + game).
  * Env: RONNAGE_E2E_BASE_URL, RONNAGE_E2E_PASSWORD, RONNAGE_E2E_MAIL_SINK_URL, M4.7 `chat`:
- * RONNAGE_E2E_MODERATION_CMD, RONNAGE_E2E_DATABASE_URL, RONNAGE_E2E_MODERATION_POLL_S (also read from
- * tools/e2e/.env if present; variables already set in the environment win).
+ * RONNAGE_E2E_MODERATION_CMD, RONNAGE_E2E_DATABASE_URL, RONNAGE_E2E_MODERATION_POLL_S, P1.2
+ * `maintenance`: RONNAGE_E2E_MAINTENANCE_CMD, RONNAGE_E2E_MAINTENANCE_POLL_S,
+ * RONNAGE_E2E_MAINTENANCE_DRAIN_S, RONNAGE_E2E_RESTART_CMD, M5.1 `events`: RONNAGE_E2E_EVENTS_CMD,
+ * RONNAGE_E2E_INVENTORY_CMD (also read from tools/e2e/.env if
+ * present; variables already set in the environment win).
  * Exit codes: 0 = all checks passed, 1 = a check failed, 2 = bad arguments.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -29,17 +42,22 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import { runChat } from './chat-scenario';
 import { runEntrypoint } from './entrypoint';
+import { runEvents } from './events-scenario';
 import { runLook, runLookAssets } from './look';
+import { runLoot } from './loot-scenario';
 import { runM1 } from './m1';
 import { runM2 } from './m2';
 import { runM3 } from './m3';
 import { runM4 } from './m4';
+import { runMaintenance } from './maintenance-scenario';
 import { runManifest } from './manifest';
 import { runNav } from './nav';
 import { runPlay } from './play';
 import { runReport } from './report-scenario';
 import { runReset } from './reset-scenario';
+import { runRest } from './rest';
 import { runShell } from './shell';
+import { runSkills } from './skills';
 import { runSteer } from './steer';
 import { runVerify } from './verify-scenario';
 
@@ -56,6 +74,13 @@ const SCENARIOS = {
   nav: [runNav],
   steer: [runSteer],
   chat: [runChat],
+  rest: [runRest],
+  loot: [runLoot],
+  skills: [runSkills],
+  /** M5.1: town invasion drill (GM + CLI), rewards, XP boost. */
+  events: [runEvents],
+  /** P1.2: disconnects everyone at its time, so it is always last in a list. */
+  maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
   game: [
     runVerify,
@@ -70,6 +95,11 @@ const SCENARIOS = {
     runNav,
     runSteer,
     runChat,
+    runRest,
+    runLoot,
+    runSkills,
+    runEvents,
+    runMaintenance,
   ],
   entrypoint: [runEntrypoint],
   /** M4.4 client shell (built client: compose entrypoint or `vite preview`). */
@@ -96,12 +126,17 @@ const SCENARIOS = {
     runNav,
     runSteer,
     runChat,
+    runRest,
+    runLoot,
+    runSkills,
+    runEvents,
+    runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

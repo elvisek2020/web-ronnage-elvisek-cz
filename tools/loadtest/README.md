@@ -3,8 +3,9 @@
 Bot runner milníků M2 ([docs/milestones/M2.md](../../docs/milestones/M2.md) §8.2), M3
 ([docs/milestones/M3.md](../../docs/milestones/M3.md) §8), M4.5 (běh,
 [docs/milestones/M4.5.md](../../docs/milestones/M4.5.md) §12.3), M4.6 (pohyb klávesami,
-[docs/milestones/M4.6.md](../../docs/milestones/M4.6.md) §9.2) a M4.7 (chat,
-[docs/milestones/M4.7.md](../../docs/milestones/M4.7.md) §11.2). Ověřuje
+[docs/milestones/M4.6.md](../../docs/milestones/M4.6.md) §9.2), M4.7 (chat,
+[docs/milestones/M4.7.md](../../docs/milestones/M4.7.md) §11.2) a M7 (dovednosti,
+[docs/milestones/M7.md](../../docs/milestones/M7.md) §12.2). Ověřuje
 akceptaci „50 botů chodí po zóně a hráč vidí jen okolí“: každý bot jde stejnou cestou jako
 prohlížeč přes veřejný vstup, tedy HTTP API pod `/api` a Colyseus pod `/ws`
 (`@colyseus/sdk` v Node).
@@ -35,7 +36,8 @@ Co bot dělá:
    zprávě `self` (vstup, převzetí, obnovení spojení) pošle `set_run {run: true}` a v každém
    `move_to` posílá `run: true`. Všichni boti počítají přijaté cesty (`path`, včetně přiblížení
    k mobovi a přečasovaných cest s `retimed: true`) podle rychlosti: chůze
-   (`welcome.playerSpeedMps`), běh (chůze × `balance.movement.run_factor` z bundlu) a jiná.
+   (`welcome.playerSpeedMps`), běh (chůze × `welcome.runFactor`, od M4.8.1 5 × 1,8 = 9 m/s; stejný
+   zdroj jako strop rychlosti řízení) a jiná.
    Řádek `path speeds:` v souhrnu ukazuje počty a kolik botů běhá. Běžící bot v boji chodí
    (bojová prodleva), jeho cesty jsou tedy chůze i běh.
 7. Pohyb klávesami (M4.6, ADR 0022): podíl botů daný `--steer` (výchozí 0) neklikají, ale řídí
@@ -72,9 +74,33 @@ Co bot dělá:
    postava smí psát jednou za 4 s (burst 2), tj. asi 15× za minutu, nejkratší rozestup při
    `--chat 6` je 7 s: **do 6 zpráv za minutu běh selže při jakémkoli `chat_rejected`**, nad tím se
    odmítnutí jen počítají.
-9. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
-   (`playerCount`). Souhrn bere jen vzorky po doběhnutí rampy.
-10. Na konci odejde (consented leave) a runner vypíše souhrn.
+9. Kořist (M5): s `--loot` (jen spolu s `--attack`) bot po každém svém zabití sebere kořist
+   (`loot_pickup_nearest`, první za 0,6 s, pak nejvýš 1× za sekundu, nejvýš 4× za zabití,
+   skončí po `nothing_nearby`, `inventory_full` nebo smrti). Dokud čeká na odpověď, nechodí
+   (nový `move_to` by zrušil cestu ke kořisti). Sleduje revizi inventáře z `inventory`
+   a `inventory_delta`; řádek `loot:` v souhrnu ukazuje odeslaná sebrání, sebrané kusy a zlaťáky,
+   odmítnutí podle důvodu a počty zpráv inventáře. **Mezera v revizích je chyba vždy**, s `--loot`
+   navíc každé sebrání `failed`/`busy` a každé `inventory_rejected` (boti inventářem nehýbou).
+10. Dovednosti (M7): s `--attack --skills <podíl>` (výchozí 0) ten podíl botů (rovnoměrně po
+    celých kolech tříd, které se střídají podle indexu, takže stejný podíl z každé třídy) použije první známou dovednost své třídy s poškozením na nepřítele (strážce
+    `skill.heavy_blow`, runový mág `skill.spark_rune`) na cíl svého auto-útoku, kdykoli podle
+    vlastních `cooldowns` (globální přebíjení i přebíjení dovednosti) smí. Poprvé až po prvním
+    vlastním úderu na ten cíl (je na dosah: dosah dovedností s poškozením je aspoň dosah
+    auto-útoku), během sesílání ne, nezodpovězené použití vzdá po 2 s a po odmítnutí čeká 1 s.
+    Během vlastního sesílání (a než přijde odpověď na `skill_use`) bot nechodí, neřídí ani nejde
+    pro kořist, takže si sesílání sám nepřeruší (`moved`).
+    Souhrn má řádek `skills:` (použití, zásahy, minutí, dokončená a přerušená sesílání,
+    `skill_rejected` podle důvodu); do verdiktu nevstupuje. Bez `--attack` je `--skills` chyba
+    argumentů. Ostatní zprávy M7 (`effects`, `hotbar`, `hotbar_rejected`) boti ignorují.
+11. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
+    (`playerCount`). Souhrn bere jen vzorky po doběhnutí rampy.
+12. Na konci odejde (consented leave) a runner vypíše souhrn.
+
+Bot má obsluhu pro každou zprávu serveru (`BOT_SERVER_MESSAGES` v `src/bot.ts`, nová zpráva
+protokolu je chyba typové kontroly, dokud se tam nezapíše). Zprávy, které nepotřebuje (životy,
+zkušenosti, stav chatu, sezení, oznámení údržby `server_notice` z P1.2, efekty a akční lišta z M7
+a další), přijme naprázdno, takže SDK nevypisuje „onMessage() not registered“. Hlídá to
+`src/bot.test.ts`.
 
 ## Spuštění
 
@@ -91,6 +117,8 @@ pnpm loadtest -- --bots 50 --duration 120 --attack --run 1        # všichni bě
 pnpm loadtest -- --bots 50 --duration 180 --steer 1 --assert-aoi  # akceptace M4.6: všichni řídí klávesami, kontrola zdí
 pnpm loadtest -- --bots 50 --duration 180 --steer 1 --lag 150 --assert-aoi  # totéž při 150 ms odezvě (předpověď p95 < 0,5 m)
 pnpm loadtest -- --bots 20 --duration 90 --chat 4                 # akceptace M4.7: boti si píšou bez odmítnutí
+pnpm loadtest -- --bots 20 --duration 90 --attack --loot          # akceptace M5: boti sbírají kořist svých zabití
+pnpm loadtest -- --bots 20 --duration 60 --attack --skills 0.5    # M7: půlka botů používá dovednosti v boji
 
 # proti pnpm dev (v .env nastav HTTP_RATE_LIMIT_SCALE=20, metriky jsou na 127.0.0.1:9464)
 pnpm loadtest -- --base-url http://127.0.0.1:5173 \
@@ -116,11 +144,13 @@ nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
 | `--max-tick-p99-ms <n>` | –                                  | selže, když je tick p99 vyšší (vyžaduje `--metrics-url`)                                                                                                                                                                |
 | `--assert-aoi`          | vypnuto                            | selže, když medián viditelných hráčů není menší než medián všech hráčů v zóně, když přišla cesta jinou rychlostí než chůze či běh (M4.5), nebo když řídící bot mezi dvěma `steer_ack` jel rychleji než chůze/běh (M4.6) |
 | `--attack`              | vypnuto                            | boti občas zaútočí na nejbližšího viditelného moba (M3)                                                                                                                                                                 |
+| `--loot`                | vypnuto                            | po každém zabití bot sebere kořist (`loot_pickup_nearest`, nejvýš 1/s; M5, jen s `--attack`); mezera v revizi inventáře, `failed`/`busy` = selhání                                                                      |
 | `--run <podíl>`         | `0.5`                              | podíl běhajících botů 0–1 (M4.5); rozložený rovnoměrně podle čísla bota                                                                                                                                                 |
 | `--steer <podíl>`       | `0`                                | podíl botů, které řídí zprávou `steer` místo klikání (M4.6), rozložený po dvojicích botů (nezávisle na `--run`); zapíná kontrolu zdí                                                                                    |
 | `--lag <ms>`            | `0`                                | simulovaný round trip provozu řízení u řídících botů, 0–1000 ms (M4.6); polovina každým směrem                                                                                                                          |
 | `--max-desync-m <m>`    | `0.5`                              | limit p95 odchylky předpovědi řídících botů od `steer_ack` (M4.6); dosažení = selhání                                                                                                                                   |
 | `--chat <za minutu>`    | `0`                                | řádky do Okolí na bota a minutu, 0–60 (M4.7); do 6 selže běh při jakémkoli `chat_rejected`                                                                                                                              |
+| `--skills <podíl>`      | `0`                                | podíl botů 0–1, které v boji používají první dovednost s poškozením, kdykoli je připravená (M7); potřebuje `--attack`                                                                                                   |
 | `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL`                                                                                                                           |
 | `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                                                                                                                                             |
 
@@ -180,5 +210,6 @@ Postavy botů zůstávají v databázi i se svou poslední pozicí. Další běh
 - Kontrola AOI dává smysl, až se boti rozejdou. Noví boti začínají na spawn pointu, takže pro
   `--assert-aoi` nech běh aspoň 2–3 minuty.
 - Logika je v testovatelných modulech (`src/args.ts`, `identity.ts`, `nav.ts`, `walk.ts`,
-  `run.ts`, `steer.ts`, `chat.ts`, `metrics.ts`, `summary.ts`, `verify.ts`), unit testy:
+  `run.ts`, `steer.ts`, `chat.ts`, `loot.ts`, `skills.ts`, `metrics.ts`, `summary.ts`,
+  `verify.ts`), unit testy:
   `pnpm vitest run --project loadtest`.

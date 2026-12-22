@@ -248,11 +248,12 @@ describe('run clip time scale (M4.5)', () => {
   const RUN_RULES: AnimRules = { ...RULES, runClipSpeedMps: 5 };
   const runMachine = () => new AnimStateMachine(RUN_RULES, (clip) => LENGTHS[clip]);
 
-  it('scales with the speed, clamped to 0.75 … 1.6, and is 1 without a reference', () => {
+  it('scales with the speed, clamped to 0.75 … 1.8, and is 1 without a reference', () => {
     expect(runClipTimeScale(5, 5)).toBe(1);
     expect(runClipTimeScale(7, 5)).toBeCloseTo(1.4);
     expect(runClipTimeScale(2, 5)).toBe(0.75);
-    expect(runClipTimeScale(20, 5)).toBe(1.6);
+    expect(runClipTimeScale(9, 5)).toBeCloseTo(1.8);
+    expect(runClipTimeScale(20, 5)).toBe(1.8);
     expect(runClipTimeScale(7, null)).toBe(1);
     expect(runClipTimeScale(7, undefined)).toBe(1);
     expect(runClipTimeScale(Number.NaN, 5)).toBe(1);

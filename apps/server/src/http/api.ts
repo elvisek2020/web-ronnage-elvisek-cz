@@ -95,6 +95,8 @@ export function buildMeta(
       linkTtlS: passwordReset.tokenTtlS,
       resendCooldownS: passwordReset.cooldownS,
     },
+    // P1.2: the static part has no window; the route fills in the live one per request (§5.5).
+    maintenance: null,
   };
 }
 
@@ -216,8 +218,10 @@ export function createApiRouter(deps: ApiDeps): Router {
     },
   });
 
+  // P1.2 (docs/milestones/P1.2.md §3.3, §5.5): the static body plus the live maintenance window.
   router.get(API_ROUTES.meta.slice(API_PATH_PREFIX.length), (_req, res) => {
-    res.status(200).json(meta);
+    const body: MetaResponse = { ...meta, maintenance: deps.maintenance?.info(now()) ?? null };
+    res.status(200).json(body);
   });
 
   mountCharacterRoutes(router, {

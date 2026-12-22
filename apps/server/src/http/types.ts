@@ -15,6 +15,7 @@ import type { BugReportRepository } from '../bug-reports/types';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRepository } from '../characters/types';
 import type { Logger } from '../logger';
+import type { MaintenanceMonitor } from '../maintenance/types';
 import type { Mailer, PasswordResetEmailComposer, VerificationEmailComposer } from '../mail';
 import type { ServerMetrics } from '../metrics';
 
@@ -116,4 +117,9 @@ export interface ApiDeps {
    * router built without it (HTTP-only tests) lists immediately.
    */
   readonly saveBarrier?: CharacterSaveBarrier;
+  /**
+   * P1.2 (docs/milestones/P1.2.md §5.5): the open maintenance window for `GET /api/meta`
+   * (`maintenance`). `createGameServer` passes the room's monitor; absent = `maintenance: null`.
+   */
+  readonly maintenance?: MaintenanceMonitor;
 }

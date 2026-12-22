@@ -39,6 +39,12 @@ export interface CombatStats {
    * Crit chance 0..1 (M4, players: `derivePlayerStats`). Absent (mobs) = `balance.combat.crit_chance`.
    */
   critChance?: number;
+  /**
+   * M7 (ADR 0031): magic attack / defence for skills (players: `derivePlayerStats`, mobs: content
+   * `stats.matk`/`mdef`). Absent = 0.
+   */
+  matk?: number;
+  mdef?: number;
 }
 export const CombatStats = defineComponent<CombatStats>('vitals.combat_stats');
 
@@ -58,9 +64,62 @@ export interface CombatClock {
 }
 export const CombatClock = defineComponent<CombatClock>('vitals.combat_clock');
 
+/**
+ * M5 (docs/milestones/M5.md §4.2): summed bonuses of the equipped items (`gearBonusOf` of
+ * @ronnage/shared). Written by `vitals` on spawn (from `presence.player_entered.inventory`) and by
+ * `inventory` through `setGearBonus` when equipment changes; read by every `derivePlayerStats`
+ * call (`vitals` spawn, `progression` spawn / level-up / `refreshStats`). Absent = no bonus.
+ */
+export interface GearBonusComponent {
+  patk: number;
+  pdef: number;
+  matk: number;
+  mdef: number;
+  atkSpeedPct: number;
+  maxHp: number;
+  maxMp: number;
+}
+export const GearBonus = defineComponent<GearBonusComponent>('vitals.gear_bonus');
+
 /** Fractional HP/MP regenerated but not applied yet (integers only in Health/Mana). Private. */
 export interface RegenCarry {
   hp: number;
   mp: number;
 }
 export const RegenCarry = defineComponent<RegenCarry>('vitals.regen_carry');
+
+/**
+ * M4.8 (ADR 0025, docs/milestones/M4.8.md §5.3): multiplier of this entity's out-of-combat
+ * regeneration (HP and MP). Absent = 1. Written only through `setRegenFactor`; the `rest` module
+ * sets `balance.regen.sit_factor` while the character sits and removes it when it stands up.
+ * Owned by `vitals`.
+ */
+export interface RegenFactor {
+  factor: number;
+}
+export const RegenFactor = defineComponent<RegenFactor>('vitals.regen_factor');
+
+/**
+ * M7 (ADR 0031 §5): the factor of each source of `RegenFactor` (`rest` = sitting, `effects` =
+ * buffs). `RegenFactor.factor` is their product in source-id order. Private to `vitals`; written
+ * only through `setRegenFactor`.
+ */
+export interface RegenSources {
+  bySource: Record<string, number>;
+}
+export const RegenSources = defineComponent<RegenSources>('vitals.regen_sources');
+
+/**
+ * M7 (ADR 0031 §4): multiplicative buff/debuff factors of the combat stats (1 = unchanged),
+ * written only through `setStatModifiers` (module `effects`). `CombatStats` stays the base (class,
+ * level, later equipment); readers that need the fighting numbers use `effectiveCombatStats`.
+ * Absent = no modifiers. Owned by `vitals`.
+ */
+export interface StatModifiers {
+  patk: number;
+  pdef: number;
+  matk: number;
+  mdef: number;
+  atkSpeed: number;
+}
+export const StatModifiers = defineComponent<StatModifiers>('vitals.stat_modifiers');

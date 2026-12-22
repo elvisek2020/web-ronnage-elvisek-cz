@@ -1,0 +1,14 @@
+id: drop.mossback_matriarch
+# M5: rare beginner mob - always money and a draught, one uncommon piece in two kills.
+currency: { min: 12, max: 25, chance: 1 }
+groups:
+  - chance: 1
+    items:
+      - { item: item.healing_draught, min: 1, max: 2, weight: 60 }
+      - { item: item.mana_tonic, min: 1, max: 2, weight: 40 }
+  - chance: 0.5
+    items:
+      - { item: item.chalk_rune_focus, min: 1, max: 1, weight: 30 }
+      - { item: item.iron_studded_club, min: 1, max: 1, weight: 25 }
+      - { item: item.ashwood_staff, min: 1, max: 1, weight: 25 }
+      - { item: item.hide_leggings, min: 1, max: 1, weight: 20 }

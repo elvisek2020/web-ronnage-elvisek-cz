@@ -1,0 +1,15 @@
+# M7: mob skill of the forest weaver (content/mobs/forest_weaver.yaml `skills`). Sticky web that
+# roots its enemy for a moment. Mob skills are instant and target an enemy (content-build).
+id: skill.weaver_web
+name_key: skill.weaver_web.name
+desc_key: skill.weaver_web.desc
+icon: web
+vfx: nature
+level_required: 1
+mp_cost: 0
+cooldown_s: 12
+cast_time_s: 0
+range_m: 8
+target: enemy
+effects:
+  - { kind: debuff, root: true, duration_s: 2.5 }

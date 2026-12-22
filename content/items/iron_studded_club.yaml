@@ -1,0 +1,13 @@
+id: item.iron_studded_club
+name_key: item.iron_studded_club.name
+type: weapon
+slot: right_hand
+rarity: uncommon
+icon: cudgel
+visual: asset.weapon_cudgel
+classes: [class.warden]
+req_level: 3
+stats: { patk: 8 }
+price: 140
+stackable: false
+enchantable: true

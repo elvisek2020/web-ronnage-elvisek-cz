@@ -26,22 +26,28 @@ export const PICK_GENEROSITY = 1.35;
 /** Smallest hit radius (m). */
 export const MIN_PICK_RADIUS_M = 0.6;
 
+/** A ray hit: the entity id and its distance along the (normalised) ray. */
+export interface PickHit {
+  id: number;
+  t: number;
+}
+
 /**
- * Nearest entity hit by the ray (`direction` need not be normalised), or null. Each entity is a
- * sphere around the middle of its body with a radius covering its height and width (inflated).
+ * Nearest entity hit by the ray with its distance along it (`direction` need not be normalised),
+ * or null. Each entity is a sphere around the middle of its body with a radius covering its
+ * height and width (inflated).
  */
-export function pickEntity(
+export function pickHit(
   origin: Vec3,
   direction: Vec3,
   candidates: Iterable<PickCandidate>,
-): number | null {
+): PickHit | null {
   const len = Math.hypot(direction.x, direction.y, direction.z);
   if (!(len > 0)) return null;
   const dx = direction.x / len;
   const dy = direction.y / len;
   const dz = direction.z / len;
-  let best: number | null = null;
-  let bestT = Number.POSITIVE_INFINITY;
+  let best: PickHit | null = null;
   for (const c of candidates) {
     const r = Math.max(Math.max(c.radius, c.height / 2) * PICK_GENEROSITY, MIN_PICK_RADIUS_M);
     const cx = c.x - origin.x;
@@ -51,12 +57,33 @@ export function pickEntity(
     if (along < 0) continue;
     const distSq = cx * cx + cy * cy + cz * cz - along * along;
     if (distSq > r * r) continue;
-    if (along < bestT) {
-      bestT = along;
-      best = c.id;
-    }
+    if (best === null || along < best.t) best = { id: c.id, t: along };
   }
   return best;
+}
+
+/** Nearest entity hit by the ray (`direction` need not be normalised), or null. */
+export function pickEntity(
+  origin: Vec3,
+  direction: Vec3,
+  candidates: Iterable<PickCandidate>,
+): number | null {
+  return pickHit(origin, direction, candidates)?.id ?? null;
+}
+
+/**
+ * M5 §10.6 + M4.8 click picking: a creature or player hit (`entity`) against a ground drop hit
+ * (`loot`). The drop wins when it is nearer along the ray, when nothing else was hit, or when the
+ * entity is a dead mob (a drop usually lies right at the corpse, which can only be selected).
+ */
+export function preferLootHit(
+  entity: PickHit | null,
+  loot: PickHit | null,
+  isDeadMob: (id: number) => boolean,
+): number | null {
+  if (loot === null) return entity?.id ?? null;
+  if (entity === null || loot.t <= entity.t || isDeadMob(entity.id)) return loot.id;
+  return entity.id;
 }
 
 export interface TabCandidate {
@@ -99,6 +126,13 @@ export const NAMEPLATE_MAX_DISTANCE_M = 40;
 export function nameplateVisible(distance: number, max = NAMEPLATE_MAX_DISTANCE_M): boolean {
   return Number.isFinite(distance) && distance <= max;
 }
+
+/**
+ * M5 × M4.8: attribute (with the drop's entity id) of a ground-drop label in the label layer above
+ * the canvas (`render/loot.ts`). The world pointer handler (`input/pointer.ts`) treats a right
+ * press on such a label like one on the drop itself (right click = interact, right drag = camera).
+ */
+export const LOOT_LABEL_ID_ATTRIBUTE = 'data-loot-id';
 
 /** Right-click shorter than this (px of pointer travel) counts as a click, not a camera drag. */
 export const CLICK_MAX_TRAVEL_PX = 5;

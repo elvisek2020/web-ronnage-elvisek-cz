@@ -37,9 +37,9 @@ const zone = {
 
 const bands = { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 };
 
-describe('content format (M4.6)', () => {
-  it('is format 8', () => {
-    expect(CONTENT_FORMAT_VERSION).toBe(8);
+describe('content format (M4.8 + M5 + M7)', () => {
+  it('is format 10 (M4.8 v9 ships inside the shared M5 + M7 bump)', () => {
+    expect(CONTENT_FORMAT_VERSION).toBe(10);
   });
 });
 

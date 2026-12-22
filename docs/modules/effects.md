@@ -1,0 +1,96 @@
+# Modul `effects`
+
+Kód: `packages/sim/src/modules/effects/`. Rozhodnutí: [ADR 0031](../adr/0031-skills-effects.md),
+specifikace: [M7 §6.2](../milestones/M7.md).
+
+## Účel
+
+Časové účinky na entitách: posílení a oslabení (násobky bojových vlastností, rychlosti pohybu
+a regenerace), znehybnění (`root`) a poškození či léčení v čase (dot/hot). Účinky vznikají
+z dovedností (`skills`), ale modul na dovednostech nezávisí, takže je později mohou dávat
+i lektvary nebo aury. Složené násobky předává dál: `vitals` (bojové vlastnosti, regenerace)
+a `movement` (rychlost, znehybnění). Neukládá se: odchod i smrt účinky smažou.
+
+## Závislosti
+
+- `dependsOn`: `['spatial', 'movement', 'vitals']` – `stopMoving`, `stopSteering`,
+  `setImmobile`, `setSpeedFactor`, `Immobile` (movement); `Health`, `isAlive`, `applyDamage`,
+  `applyHeal`, `setStatModifiers`, `setRegenFactor` a událost `vitals.died` (vitals). Pořadí
+  rozlišení: hned za `combat`.
+- Obsah (`contentSchemas`): `balance.skills` (`max_effects_per_entity`).
+- `@ronnage/shared`: `composeModifiers` (součin násobků podle vlastnosti, oříznutý na
+  `MODIFIER_FACTOR_BOUNDS`).
+
+## Veřejné rozhraní (`index.ts`)
+
+| Export                                                                                                         | Popis                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effectsModule`                                                                                                | Definice modulu.                                                                                                                                |
+| `ActiveEffects`                                                                                                | Komponenta `effects.active` (mimo modul jen ke čtení).                                                                                          |
+| `applyEffect(ctx, entity, spec)`                                                                               | Nasadí nebo obnoví účinek (pravidla níže); `false` pro mrtvé a neznámé entity, `durationMs <= 0` a dot/hot bez kladného intervalu a počtu tiků. |
+| `removeEffect(ctx, entity, key, reason)`                                                                       | Odebere jeden účinek (`effects.removed`), přepočítá násobky; `false`, když ho entita nemá.                                                      |
+| `clearEffects(ctx, entity, reason)`                                                                            | Odebere všechny účinky (jedna událost na účinek, jeden přepočet); vrací počet.                                                                  |
+| `effectsOf(world, entity)`                                                                                     | Aktivní účinky (prázdné pole, když žádné).                                                                                                      |
+| `effectFactorsOf(world, entity)`                                                                               | Složené násobky `StatFactors` všech účinků (`composeModifiers`); server z nich staví `moveFactor` a panel vlastností.                           |
+| `isRooted(world, entity)`                                                                                      | `true`, dokud entitu drží znehybňující oslabení.                                                                                                |
+| `effectKey(skillId, index)`                                                                                    | Identita účinku `skillId#index`.                                                                                                                |
+| `EffectSpec`, `ActiveEffect`, `EffectRemoveReason`, `ActiveEffectKind`, `EFFECTS_MODULE_ID`, `EFFECTS_SECTION` | Typy a konstanty.                                                                                                                               |
+
+## Komponenty
+
+| Komponenta (`defineComponent`) | Pole                   | Popis                                                                                                                                                                                                                                                         |
+| ------------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effects.active`               | `list: ActiveEffect[]` | Účinky seřazené podle `appliedAtMs`, pak `key`. Každý nese `EffectSpec` (dovednost, index, druh, zdroj, trvání, modifikátory, `root`, `perTick`, `ticks`, `intervalMs`) a `key`, `appliedAtMs`, `expiresAtMs`, `nextTickMs`, `ticksLeft`. Prázdná se odebere. |
+
+## Pravidla
+
+- **Jedna instance na klíč** (`skillId#index`) a nositele. Opakované nasazení stejného klíče
+  (od kohokoli) účinek **obnoví**: nová čísla, `appliedAtMs = now`, `expiresAtMs = now +
+durationMs`, u dot/hot `nextTickMs = now + intervalMs` a `ticksLeft = ticks`; v seznamu se tím
+  stane nejnovějším. Událost `effects.applied {refreshed: true}`. Žádné stohování.
+- **Strop** `balance.skills.max_effects_per_entity` (12): nový klíč na plném seznamu nejdřív
+  odebere nejstarší účinek (`capacity`).
+- **Přepočet** (jen když se množina změnila): `composeModifiers` všech modifikátorů →
+  `vitals.setStatModifiers({patk, pdef, matk, mdef, atkSpeed})` (neutrální = odebrání);
+  znehybnění: `isRooted` a entita ještě nemá `Immobile` → `stopMoving(…, 'halted')`,
+  `stopSteering(…, 'immobile')`, `setImmobile(…, true, 'effects')`; už ne-znehybněná entita
+  s `Immobile.by === 'effects'` → `setImmobile(false)`. **Cizí `Immobile` (smrt, `by: 'vitals'`)
+  se nikdy neuvolní.** Pak `movement.setSpeedFactor(…, f.moveSpeed, 'effects')` a u entit
+  s `Health` `vitals.setRegenFactor(…, f.regen, 'effects')`.
+- **Skládání se zdroji ostatních modulů** (ADR 0031 §9) je násobení: rychlost = základ ×
+  `effects` × `locomotion` (běh 1,8 × zpomalení 0,5 = 0,9), regenerace = `effects` × `rest`
+  (sezení 3 × buff 1,5 = 4,5, oříznuto na 1–10), bojová čísla = `CombatStats` × `StatModifiers`
+  (`vitals.effectiveCombatStats`).
+- **Smrt** nositele (`vitals.died`) smaže všechny jeho účinky (`died`).
+- Znehybněná entita: `move_to` a nový směr řízení se odmítnou s `immobile`; auto-útok běží dál
+  (pronásledování čeká jako při `busy`), sesílání se nepřeruší.
+
+## Události
+
+| Událost (`SimEvents`) | Payload                                                        | Kdo ji emituje                        | Kdo poslouchá (známé moduly)                          |
+| --------------------- | -------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------- |
+| `effects.applied`     | `{entity, source, skillId, key, kind, expiresAtMs, refreshed}` | `applyEffect` (před přepočtem)        | `ai` (oslabení zapojí tvora), `rest` (vstání), server |
+| `effects.removed`     | `{entity, skillId, key, kind, reason}`                         | vypršení, smrt, strop, `remove/clear` | server (`effects`)                                    |
+| `effects.ticked`      | `{entity, source, skillId, key, kind, amount, killed}`         | `effects.update`                      | server (`combat_events` s `periodic`)                 |
+
+Dot: `effects.ticked` **před** `applyDamage` (zdroj = sesilatel, pokud ještě existuje, jinak
+`null`), `killed` = tik srazí HP na 0. Hot: po `applyHeal`, jen když se něco obnovilo.
+
+## Systémy
+
+| Systém           | Fáze     | Pořadí | Co dělá                                                                                                                                                                                                        |
+| ---------------- | -------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `effects.update` | `update` | 20     | Pro entity s účinky (vzestupně): splatné tiky dot/hot v pořadí seznamu (první tik jeden interval po nasazení), pak odebrání prošlých (`expiresAtMs <= now` nebo dot/hot bez tiků, `expired`) a jeden přepočet. |
+
+Za `combat.update` (10) a `skills.cast` (15). Poslední tik dot/hot připadá přesně na
+`expiresAtMs` a proběhne před odebráním. Profilovací sekce `effects.update`.
+
+## Testy
+
+`packages/sim/src/modules/effects/effects.test.ts`: buff mění `effectiveCombatStats` a vyprší
+přesně po `duration_s`; buffy a oslabení mění auto-útok i interval úderů; obnovení drží jednu
+instanci; strop vyhodí nejstarší; dot (počet, časy, kredit za zabití, smrt smaže zbytek) a hot;
+znehybnění zastaví cestu i řízení, `move_to` a řízení odmítne s `immobile`, uvolní se při
+vypršení, znehybněný útočník útok drží; smrt neuvolní `Immobile` od `vitals` a smaže účinky;
+zpomalení × běh (přečasovaná cesta 5 × 1,4 × 0,5 m/s) a buff regenerace × sezení (přesné HP za
+tick).

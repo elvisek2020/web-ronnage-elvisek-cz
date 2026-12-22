@@ -1,0 +1,7 @@
+id: item.stoneshell_fragment
+name_key: item.stoneshell_fragment.name
+type: material
+rarity: rare
+icon: ore
+price: 60
+stackable: true

@@ -37,6 +37,8 @@ import {
   CombatStats,
   Dead,
   Faction,
+  GearBonus,
+  gearBonusOfEntity,
   healFull,
   Health,
   hpPercent,
@@ -44,6 +46,17 @@ import {
   isInCombat,
   Mana,
   markInCombat,
+  applyHeal,
+  effectiveCombatStats,
+  REGEN_FACTOR_RANGE,
+  RegenFactor,
+  regenFactorOf,
+  restoreVitals,
+  setGearBonus,
+  setRegenFactor,
+  setStatModifiers,
+  spendMana,
+  StatModifiers,
   VITALS_COMMANDS,
   VITALS_ERRORS,
   vitalsModule,
@@ -139,6 +152,9 @@ describe('vitals on presence.player_entered', () => {
       attackRange: 2,
       // M4: level 1 with neutral attributes = class base numbers + balance crit chance.
       critChance: 0.08,
+      // M7: magic attack / defence (test class: 0).
+      matk: 0,
+      mdef: 0,
     });
     expect(sim.world.get(e, Faction)).toEqual({ id: 'player' });
     expect(sim.world.get(e, CombatClock)).toEqual({ lastMs: Number.NEGATIVE_INFINITY });
@@ -343,6 +359,70 @@ describe('vitals.regen', () => {
   });
 });
 
+describe('vitals.regen with RegenFactor (M4.8)', () => {
+  it('multiplies player HP and MP regeneration by the factor (exact with the carry)', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim, { vitals: { hp: 100, mp: 10 } });
+    expect(sim.world.get(p, Health)?.hp).toBe(102);
+    expect(setRegenFactor(contextOf(sim), p, 3)).toBe(true);
+    runTicks(sim, 10);
+    expect(sim.world.get(p, Health)?.hp).toBe(162);
+    expect(sim.world.get(p, Mana)?.mp).toBe(41);
+    // A fractional factor accumulates in RegenCarry: 1.5 × 2 HP = 3 HP, 1.5 × 1 MP = 1.5 MP per tick.
+    expect(setRegenFactor(contextOf(sim), p, 1.5)).toBe(true);
+    runTicks(sim, 2);
+    expect(sim.world.get(p, Health)?.hp).toBe(168);
+    expect(sim.world.get(p, Mana)?.mp).toBe(44);
+    expect(setRegenFactor(contextOf(sim), p, 1)).toBe(true);
+    runTicks(sim, 10);
+    expect(sim.world.get(p, Health)?.hp).toBe(188);
+    expect(sim.world.get(p, Mana)?.mp).toBe(54);
+  });
+
+  it('never regenerates in combat or dead, whatever the factor; stops at the maximum', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim, { vitals: { hp: 990, mp: 499 } });
+    setRegenFactor(contextOf(sim), p, 10);
+    applyDamage(contextOf(sim), p, 10, null);
+    runTicks(sim, 79);
+    expect(sim.world.get(p, Health)?.hp).toBe(982);
+    sim.step();
+    runTicks(sim, 5);
+    expect(sim.world.get(p, Health)).toEqual({ hp: 1000, maxHp: 1000 });
+    expect(sim.world.get(p, Mana)).toEqual({ mp: 500, maxMp: 500 });
+    const mob = placeMob(sim, 30, 30, 50);
+    sim.world.add(mob, Health, { hp: 45, maxHp: 50 });
+    setRegenFactor(contextOf(sim), mob, 2); // mobs use the factor too when someone sets it
+    sim.step();
+    expect(sim.world.get(mob, Health)?.hp).toBe(46);
+    applyDamage(contextOf(sim), p, 5000, null);
+    runTicks(sim, 100);
+    expect(sim.world.get(p, Health)?.hp).toBe(0);
+  });
+
+  it('setRegenFactor: 1 removes the component, out of range or non-finite is refused, unknown false', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    const ctx = contextOf(sim);
+    expect(regenFactorOf(sim.world, p)).toBe(1);
+    expect(setRegenFactor(ctx, p, REGEN_FACTOR_RANGE.max)).toBe(true);
+    expect(sim.world.get(p, RegenFactor)).toEqual({ factor: 10 });
+    expect(regenFactorOf(sim.world, p)).toBe(10);
+    for (const bad of [0, 0.5, 10.5, -3, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(setRegenFactor(ctx, p, bad)).toBe(false);
+    }
+    expect(regenFactorOf(sim.world, p)).toBe(10);
+    expect(setRegenFactor(ctx, p, REGEN_FACTOR_RANGE.min)).toBe(true);
+    expect(sim.world.has(p, RegenFactor)).toBe(false);
+    expect(regenFactorOf(sim.world, p)).toBe(1);
+    expect(setRegenFactor(ctx, 9999, 3)).toBe(false);
+    expect(regenFactorOf(sim.world, 9999)).toBe(1);
+    const bare = sim.world.createEntity(); // no Health
+    expect(setRegenFactor(ctx, bare, 3)).toBe(false);
+    expect(sim.world.has(bare, RegenFactor)).toBe(false);
+  });
+});
+
 describe('vitals.respawn', () => {
   it('rejects a missing actor, a bad payload and a living actor in this order', () => {
     const sim = newSim();
@@ -431,6 +511,8 @@ describe('vitals stats from level and attributes (M4)', () => {
       atkSpeed: 1.2,
       attackRange: 2,
       critChance: 0.16,
+      matk: 0,
+      mdef: 0,
     });
     expect(sim.world.get(e, Health)?.maxHp).toBe(115);
   });
@@ -491,5 +573,152 @@ describe('vitals.applyStats (M4)', () => {
     applyStats(contextOf(sim), e, STATS, true);
     expect(sim.world.has(e, Health)).toBe(false);
     expect(sim.world.has(e, CombatStats)).toBe(false);
+  });
+});
+
+describe('M5: gear bonus and restoreVitals', () => {
+  it('derives the spawn maxima with the equipped items of the spawn inventory', () => {
+    const items = {
+      'item.test_amulet': {
+        id: 'item.test_amulet' as const,
+        name_key: 'item.test_amulet.name',
+        type: 'armor' as const,
+        slot: 'chest' as const,
+        grade: 'none' as const,
+        rarity: 'common' as const,
+        icon: 'chest_light' as const,
+        req_level: 1,
+        stats: { max_hp: 40, max_mp: 10, pdef: 3 },
+        price: 1,
+        stackable: false,
+        enchantable: false,
+      },
+    };
+    const sim = createTestSimulation({
+      modules: MODULES,
+      content: createTestContent({ ...content(), items }),
+    });
+    const a = spawnPlayer(sim, {
+      inventory: {
+        revision: 1,
+        currency: 0,
+        items: [
+          { slot: 'equip:chest', instanceId: 'i-1', itemId: 'item.test_amulet', qty: 1 },
+          { slot: 'bag:0', instanceId: 'i-2', itemId: 'item.test_amulet', qty: 1 },
+        ],
+      },
+    });
+    expect(sim.world.require(a, Health).maxHp).toBe(1040);
+    expect(sim.world.require(a, Mana).maxMp).toBe(510);
+    expect(sim.world.require(a, CombatStats).pdef).toBe(15);
+    expect(gearBonusOfEntity(sim.world, a)).toMatchObject({ maxHp: 40, maxMp: 10, pdef: 3 });
+    expect(sim.world.require(a, GearBonus).patk).toBe(0);
+  });
+
+  it('gearBonusOfEntity is zero without a bonus; setGearBonus needs Health', () => {
+    const sim = newSim();
+    const loose = sim.world.createEntity();
+    expect(gearBonusOfEntity(sim.world, loose)).toEqual({
+      patk: 0,
+      pdef: 0,
+      matk: 0,
+      mdef: 0,
+      atkSpeedPct: 0,
+      maxHp: 0,
+      maxMp: 0,
+    });
+    setGearBonus(sim.world, loose, { ...gearBonusOfEntity(sim.world, loose), patk: 3 });
+    expect(sim.world.has(loose, GearBonus)).toBe(false);
+  });
+
+  it('restoreVitals adds up to the maxima (integers), never to the dead', () => {
+    const sim = newSim();
+    const a = spawnPlayer(sim);
+    const ctx = contextOf(sim);
+    applyDamage(ctx, a, 30, null);
+    sim.world.add(a, Mana, { mp: 490, maxMp: 500 });
+    expect(restoreVitals(ctx, a, { hp: 12.7, mp: 50 })).toEqual({ hp: 12, mp: 10 });
+    expect(sim.world.require(a, Health).hp).toBe(982);
+    expect(sim.world.require(a, Mana).mp).toBe(500);
+    expect(restoreVitals(ctx, a, { hp: -5 })).toEqual({ hp: 0, mp: 0 });
+    expect(restoreVitals(ctx, a, { hp: 1000 })).toEqual({ hp: 18, mp: 0 });
+    applyDamage(ctx, a, 10_000, null);
+    expect(restoreVitals(ctx, a, { hp: 100, mp: 100 })).toEqual({ hp: 0, mp: 0 });
+    expect(sim.world.require(a, Health).hp).toBe(0);
+    expect(restoreVitals(ctx, 9999, { hp: 1 })).toEqual({ hp: 0, mp: 0 });
+  });
+});
+
+describe('vitals M7 additions (ADR 0031)', () => {
+  it('setRegenFactor composes sources multiplicatively (rest × effects), clamped to the range', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    const ctx = contextOf(sim);
+    expect(setRegenFactor(ctx, p, 3)).toBe(true); // default source: rest
+    expect(setRegenFactor(ctx, p, 1.5, 'effects')).toBe(true);
+    expect(regenFactorOf(sim.world, p)).toBe(4.5);
+    expect(setRegenFactor(ctx, p, 1)).toBe(true);
+    expect(regenFactorOf(sim.world, p)).toBe(1.5);
+    expect(setRegenFactor(ctx, p, 8)).toBe(true);
+    expect(setRegenFactor(ctx, p, 3, 'effects')).toBe(true);
+    expect(regenFactorOf(sim.world, p)).toBe(REGEN_FACTOR_RANGE.max);
+    setRegenFactor(ctx, p, 1);
+    setRegenFactor(ctx, p, 1, 'effects');
+    expect(sim.world.has(p, RegenFactor)).toBe(false);
+  });
+
+  it('setStatModifiers + effectiveCombatStats: base stays, effective scales; neutral removes', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    const ctx = contextOf(sim);
+    const base = sim.world.require(p, CombatStats);
+    expect(effectiveCombatStats(ctx, p)).toBe(base);
+    setStatModifiers(ctx, p, { patk: 1.5, pdef: 0.5, matk: 2, mdef: 1, atkSpeed: 0.01 });
+    expect(effectiveCombatStats(ctx, p)).toMatchObject({
+      patk: 30,
+      pdef: 6,
+      matk: 0,
+      mdef: 0,
+      // floored at balance.stats.min_atk_speed
+      atkSpeed: 0.1,
+      attackRange: 2,
+    });
+    expect(sim.world.require(p, CombatStats)).toEqual(base);
+    setStatModifiers(ctx, p, { patk: 1, pdef: 1, matk: 1, mdef: 1, atkSpeed: 1 });
+    expect(sim.world.has(p, StatModifiers)).toBe(false);
+    setStatModifiers(ctx, p, { patk: 2, pdef: 1, matk: 1, mdef: 1, atkSpeed: 1 });
+    setStatModifiers(ctx, p, null);
+    expect(sim.world.has(p, StatModifiers)).toBe(false);
+    expect(effectiveCombatStats(ctx, 9999)).toBeUndefined();
+  });
+
+  it('applyHeal restores up to maxHp, emits vitals.healed only when something was restored', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    const ctx = contextOf(sim);
+    expect(applyHeal(ctx, p, 50, null)).toBe(0);
+    applyDamage(ctx, p, 30, null);
+    expect(applyHeal(ctx, p, 12.7, p)).toBe(12);
+    expect(applyHeal(ctx, p, 100, p)).toBe(18);
+    expect(sim.world.require(p, Health).hp).toBe(1000);
+    const healed = eventLog([sim.step()]).filter((e) => e.type === 'vitals.healed');
+    expect(healed.map((e) => e.payload)).toEqual([
+      { entity: p, source: p, amount: 12, hp: 982, maxHp: 1000 },
+      { entity: p, source: p, amount: 18, hp: 1000, maxHp: 1000 },
+    ]);
+    applyDamage(ctx, p, 100_000, null);
+    expect(applyHeal(ctx, p, 10, null)).toBe(0);
+  });
+
+  it('spendMana spends whole points only when enough MP is left', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    const ctx = contextOf(sim);
+    expect(spendMana(ctx, p, 0)).toBe(true);
+    expect(spendMana(ctx, p, 100.9)).toBe(true);
+    expect(sim.world.require(p, Mana).mp).toBe(400);
+    expect(spendMana(ctx, p, 401)).toBe(false);
+    expect(sim.world.require(p, Mana).mp).toBe(400);
+    expect(spendMana(ctx, 9999, 1)).toBe(false);
   });
 });

@@ -45,10 +45,10 @@ Entita hráče má navíc `spatial.position` a `spatial.in_zone` `{ zoneId }` (v
 Oba příkazy jsou **systémové**: posílá je jen serverový adaptér s `actor = null`, klient je
 poslat nemůže (žádná C→S zpráva v `@ronnage/protocol`).
 
-| Typ příkazu        | Payload                                                                                                                                          | Zdroj                                                               | Chyby (`reason`), v pořadí kontrol                                                     |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `presence.spawn`   | `{ characterId, name, classId, zoneId, position: { x, z, heading } \| null, vitals?: { hp, mp } \| null, progress?: { level, xp, sp } \| null }` | `ZoneRoom` po úspěšném `onJoin` (ověřený token, postava patří účtu) | `forbidden` → `invalid_payload` → `unknown_zone` → `unknown_class` → `already_present` |
-| `presence.despawn` | `{ characterId, reason: 'leave' \| 'kicked' \| 'shutdown' }`                                                                                     | `ZoneRoom` v `onLeave`, po vypršení reconnect okna a v `onDispose`  | `forbidden` → `invalid_payload` → `not_present`                                        |
+| Typ příkazu        | Payload                                                                                                                                                                                               | Zdroj                                                               | Chyby (`reason`), v pořadí kontrol                                                     |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `presence.spawn`   | `{ characterId, name, classId, zoneId, position: { x, z, heading } \| null, vitals?: { hp, mp } \| null, progress?: { level, xp, sp } \| null, inventory?: { revision, currency, items[] } \| null }` | `ZoneRoom` po úspěšném `onJoin` (ověřený token, postava patří účtu) | `forbidden` → `invalid_payload` → `unknown_zone` → `unknown_class` → `already_present` |
+| `presence.despawn` | `{ characterId, reason: 'leave' \| 'kicked' \| 'shutdown' }`                                                                                                                                          | `ZoneRoom` v `onLeave`, po vypršení reconnect okna a v `onDispose`  | `forbidden` → `invalid_payload` → `not_present`                                        |
 
 ### `presence.spawn`
 
@@ -58,7 +58,9 @@ poslat nemůže (žádná C→S zpráva v `@ronnage/protocol`).
    Hodnoty `NaN` a `±Infinity` jsou pořád čísla, payload tedy nekazí, jen se pozice nepoužije
    (viz bod 6). (M3) `vitals` chybí, je `null`, nebo objekt s **konečnými** čísly `hp`, `mp` →
    jinak `invalid_payload`. (M4) Totéž pro `progress`: chybí, `null`, nebo objekt s konečnými
-   čísly `level`, `xp`, `sp`.
+   čísly `level`, `xp`, `sp`. (M5) `inventory` chybí, je `null`, nebo objekt `{ revision: int ≥ 0,
+currency: int 0..MAX_SAFE_INTEGER, items: ≤ 256 × { slot, instanceId, itemId: neprázdné
+řetězce, qty: int ≥ 1 } }` – jen tvar; klíče míst a id obsahu kontroluje modul `inventory`.
 3. `content.zones[zoneId]` neexistuje → `unknown_zone` (zděděné klíče objektu jako `toString` se
    nepočítají).
 4. `content.classes[classId]` neexistuje → `unknown_class`.
@@ -76,7 +78,9 @@ poslat nemůže (žádná C→S zpráva v `@ronnage/protocol`).
    Událost dostane pole `vitals: { hp, mp }` jen tehdy, když payload `vitals` měl a `hp > 0`;
    jinak pole chybí (plné HP/MP, rozhoduje modul `vitals`). (M4) Pole `progress: { level, xp, sp }`
    dostane, kdykoli payload `progress` měl (ne `null`), **i u mrtvého save**; hodnoty předá beze
-   změny, ořez dělají `vitals` (úroveň pro max. HP/MP) a `progression`.
+   změny, ořez dělají `vitals` (úroveň pro max. HP/MP) a `progression`. (M5) Pole `inventory`
+   (kopie, payload se nesdílí) dostane, kdykoli ho payload měl (ne `null`); `vitals` z něj
+   spočítá bonus výstroje, `inventory` z něj sestaví obraz inventáře.
 
 ### `presence.despawn`
 
@@ -90,10 +94,10 @@ poslat nemůže (žádná C→S zpráva v `@ronnage/protocol`).
 
 ## Události
 
-| Událost (`SimEvents`)     | Payload                                                                     | Kdo ji emituje            | Kdo poslouchá                                                                                                                                                                            |
-| ------------------------- | --------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `presence.player_entered` | `{ entity, characterId, name, classId, x, z, heading, vitals?, progress? }` | příkaz `presence.spawn`   | `ZoneRoom` (projekce `ZoneState.players`, zpráva `self`), metriky, modul `aoi` (přidá `AoiObserver`), modul `vitals` (HP/MP, bojové staty, frakce), modul `progression` (úroveň, XP, SP) |
-| `presence.player_left`    | `{ entity, characterId, x, z, heading, reason }`                            | příkaz `presence.despawn` | `ZoneRoom` (odebrání z projekce, uložení pozice přes `CharacterRepository`)                                                                                                              |
+| Událost (`SimEvents`)     | Payload                                                                                 | Kdo ji emituje            | Kdo poslouchá                                                                                                                                                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `presence.player_entered` | `{ entity, characterId, name, classId, x, z, heading, vitals?, progress?, inventory? }` | příkaz `presence.spawn`   | `ZoneRoom` (projekce `ZoneState.players`, zpráva `self`), metriky, modul `aoi` (přidá `AoiObserver`), modul `vitals` (HP/MP, bojové staty, frakce, M5 bonus výstroje), modul `progression` (úroveň, XP, SP), modul `inventory` (M5, obraz inventáře) |
+| `presence.player_left`    | `{ entity, characterId, x, z, heading, reason }`                                        | příkaz `presence.despawn` | `ZoneRoom` (odebrání z projekce, uložení pozice přes `CharacterRepository`)                                                                                                                                                                          |
 
 Pořadí v rámci jednoho příkazu: `entity.created` → `presence.player_entered`, resp.
 `presence.player_left` → `entity.destroyed`. Události vznikají jen v obsluze příkazů, tedy na
@@ -140,6 +144,13 @@ promítá do stavu.
   postavy uložené mrtvé: úroveň se smrtí neztrácí (postih za smrt je v M4 0).
 - Presence úroveň neořezává (nezná `max_level`); validuje jen konečná čísla.
 
+## Rozhodnutí implementace (M5)
+
+- **Volitelné pole `inventory`** (aditivní; `SpawnInventory` = `InventorySnapshot` z
+  `@ronnage/shared`). Server ho načte z DB (InventoryService, včetně jednorázové startovní sady)
+  před spawnem. Presence kontroluje jen tvar a strop 256 položek (taška max. 100 + výstroj),
+  slot klíče a id předmětů nechává na modulu `inventory` (pravdou je DB, neznámá místa se drží).
+
 ## Testy
 
 - `packages/sim/src/modules/presence/presence.test.ts` (seed 42, malá testovací zóna 100 × 80
@@ -161,7 +172,10 @@ promítá do stavu.
     spawn point a událost bez `vitals`; `vitals: null` jako bez pole; `NaN`, nekonečno, řetězec
     nebo chybějící `mp` → `invalid_payload` bez entity;
   - M4: `progress` se předá beze změny (i zlomky), i u mrtvého save (bez `vitals`); chybějící
-    a `null` → událost bez pole; `NaN`, nekonečno, řetězec nebo chybějící `sp` → `invalid_payload`.
-- `packages/sim/src/modules/registry.test.ts`: pořadí `spatial`, `movement`, `presence`, `aoi`,
-  `vitals`, `combat`, `spawn`, `ai`, `progression` při libovolném pořadí v seznamu, tabulka fází systémů M3
-  a headless běh se všemi moduly.
+    a `null` → událost bez pole; `NaN`, nekonečno, řetězec nebo chybějící `sp` → `invalid_payload`;
+  - M5: platný `inventory` se zkopíruje do události (pozdější změna payloadu se neprojeví),
+    chybějící a `null` → událost bez pole; záporná revize, zlomkové peníze, prázdný slot,
+    `qty` 0 a 257 položek → `invalid_payload`.
+- `packages/sim/src/modules/registry.test.ts`: pořadí modulů (od M5 končí `progression`,
+  `inventory`, `loot`) při libovolném pořadí v seznamu, tabulka fází systémů a headless běh se
+  všemi moduly.

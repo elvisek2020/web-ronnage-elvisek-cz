@@ -4,7 +4,6 @@ import { distance } from './movement';
 import {
   NAV_CONTENT,
   NAV_POINTS,
-  RUN_MPS,
   WORLD_GUIDE_MARKERS,
   chunkPathsOf,
   freshNavPlayer,
@@ -14,7 +13,7 @@ import {
   speedIs,
 } from './nav';
 
-const planned: PathMessage = { seq: 4, tick: 10, speed: 7, points: [60, 140, 96, 136, 104, 136] };
+const planned: PathMessage = { seq: 4, tick: 10, speed: 9, points: [60, 140, 96, 136, 104, 136] };
 const retimed: PathMessage = {
   seq: 4,
   tick: 16,
@@ -24,15 +23,14 @@ const retimed: PathMessage = {
 };
 
 describe('nav scenario constants', () => {
-  it('runs at 7 m/s and keeps the minimap target on the rim of zoom step 2, diagonally', () => {
-    expect(RUN_MPS).toBeCloseTo(7, 9);
+  it('keeps the minimap target on the rim of zoom step 2, diagonally', () => {
     const gap = distance(NAV_POINTS.meadow, NAV_POINTS.minimapTarget);
     expect(gap).toBeGreaterThan(NAV_CONTENT.minimapRadiusM - 1);
     expect(gap).toBeLessThanOrEqual(NAV_CONTENT.minimapRadiusM + 0.5);
     expect(NAV_POINTS.minimapTarget.x).not.toBe(NAV_POINTS.meadow.x);
     expect(NAV_POINTS.minimapTarget.z).not.toBe(NAV_POINTS.meadow.z);
-    // Long enough to switch speed after 0.6 s of running (> 10 m).
-    expect(distance(NAV_POINTS.spawn, NAV_POINTS.outsideGate)).toBeGreaterThan(10);
+    // Long enough to switch speed after 0.6 s of running, even at 9 m/s (> 10 m left).
+    expect(distance(NAV_POINTS.spawn, NAV_POINTS.outsideGate)).toBeGreaterThan(9 * 0.6 + 10);
   });
 
   it('generates a letters-only character name within 3..16 on the .test domain', () => {
@@ -46,8 +44,9 @@ describe('nav scenario constants', () => {
 
 describe('run helpers', () => {
   it('compares speeds within 1e-6 and run states exactly', () => {
-    expect(speedIs(7.0000001, 7)).toBe(true);
-    expect(speedIs(7.01, 7)).toBe(false);
+    expect(speedIs(9.0000001, 9)).toBe(true);
+    expect(speedIs(9.01, 9)).toBe(false);
+    expect(speedIs(5 * 1.8, 9)).toBe(true);
     expect(runStateIs({ run: true, locked: false }, true, false)).toBe(true);
     expect(runStateIs({ run: true, locked: true }, true, false)).toBe(false);
     expect(runStateIs(undefined, false, false)).toBe(false);
@@ -62,7 +61,7 @@ describe('run helpers', () => {
     const { retimed: _flag, ...unflagged } = retimed;
     expect(retimedPathMismatch(unflagged, planned, 5, own)).toContain('retimed is undefined');
     expect(retimedPathMismatch({ ...retimed, seq: 5 }, planned, 5, own)).toContain('seq 5');
-    expect(retimedPathMismatch(retimed, planned, 7, own)).toContain('speed 5, expected 7');
+    expect(retimedPathMismatch(retimed, planned, 9, own)).toContain('speed 5, expected 9');
     expect(retimedPathMismatch({ ...retimed, partial: true }, planned, 5, own)).toContain(
       'partial',
     );

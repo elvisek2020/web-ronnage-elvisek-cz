@@ -1,7 +1,7 @@
-import { addXp, derivePlayerStats, xpRequired } from '@ronnage/shared';
+import { addXp, clampXpFactor, derivePlayerStats, xpRequired } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
 import { Player } from '../presence';
-import { applyStats } from '../vitals';
+import { applyStats, gearBonusOfEntity, withStatModifiers } from '../vitals';
 import { Experience, Level, StatSheet } from './components';
 
 /** Non-negative integer amount; non-finite → 0. */
@@ -70,7 +70,12 @@ export function grantXp(
     world.add(entity, Level, { level: advance.level });
     const cls = classOf(world, content, entity);
     if (cls) {
-      const stats = derivePlayerStats(cls, advance.level, balance);
+      const stats = derivePlayerStats(
+        cls,
+        advance.level,
+        balance,
+        gearBonusOfEntity(world, entity),
+      );
       world.add(entity, StatSheet, { attributes: { ...cls.attributes }, stats });
       applyStats(ctx, entity, stats, true);
     }
@@ -116,4 +121,69 @@ export function progressOf(
 export function statSheetOf(world: World, entity: EntityId): StatSheet | undefined {
   if (!world.exists(entity)) return undefined;
   return world.get(entity, StatSheet);
+}
+
+/**
+ * M5 (docs/milestones/M5.md §4.2): recomputes the player's stats at its current level with its
+ * current gear bonus (`vitals.gearBonusOfEntity`): `StatSheet` and `vitals.applyStats(…, refill =
+ * false)` (HP/MP clamped to the new maxima), then emits `progression.stats_changed` when the derived
+ * stats changed. No-op without Level/class. Called by `inventory` after an equipment change.
+ */
+export function refreshStats(ctx: SimContext, entity: EntityId): void {
+  const { world, bus, content } = ctx;
+  if (!world.exists(entity)) return;
+  const level = world.get(entity, Level);
+  const cls = classOf(world, content, entity);
+  if (!level || !cls) return;
+  const stats = derivePlayerStats(
+    cls,
+    level.level,
+    content.balance,
+    gearBonusOfEntity(world, entity),
+  );
+  const before = world.get(entity, StatSheet)?.stats;
+  world.add(entity, StatSheet, { attributes: { ...cls.attributes }, stats });
+  applyStats(ctx, entity, stats, false);
+  const changed =
+    before === undefined ||
+    (Object.keys(stats) as (keyof typeof stats)[]).some((key) => stats[key] !== before[key]);
+  if (changed) bus.emit('progression.stats_changed', { entity });
+}
+
+/**
+ * M7 (review fix architecture-3): the sheet with the active buff/debuff factors applied to its
+ * derived stats (`vitals.withStatModifiers`, the same rule as the swing's `effectiveCombatStats`),
+ * so the server only projects it into `stats`. Neutral modifiers return the stored sheet.
+ */
+export function effectiveStatSheetOf(
+  ctx: Pick<SimContext, 'world' | 'content'>,
+  entity: EntityId,
+): StatSheet | undefined {
+  const sheet = statSheetOf(ctx.world, entity);
+  if (!sheet) return undefined;
+  const stats = withStatModifiers(ctx, entity, sheet.stats);
+  return stats === sheet.stats ? sheet : { ...sheet, stats };
+}
+
+/** M5.1: XP boost factor per simulation (module state; absent = 1). */
+const xpFactors = new WeakMap<World, number>();
+
+/**
+ * M5.1 (ADR 0033, docs/milestones/M5.1.md §6.4): sets the XP boost factor of the simulation (one
+ * per world, default 1), clamped with `clampXpFactor(factor, maxFactor)` from @ronnage/shared
+ * (`maxFactor` = content `events.xp_boost.max_factor`, 1 without the events part). Kill XP
+ * (`spawn.mob_killed` → `killReward(…, xpFactorOf(world))`) uses it; event rewards and SP do not.
+ * Returns the factor now in effect. Called only by the `events` module (`events.set_xp_boost`).
+ */
+export function setXpFactor(ctx: SimContext, factor: number): number {
+  const maxFactor = ctx.content.events?.xp_boost.max_factor ?? 1;
+  const clamped = clampXpFactor(factor, maxFactor);
+  if (clamped === 1) xpFactors.delete(ctx.world);
+  else xpFactors.set(ctx.world, clamped);
+  return clamped;
+}
+
+/** M5.1: the XP boost factor in effect (1 = none). */
+export function xpFactorOf(world: World): number {
+  return xpFactors.get(world) ?? 1;
 }

@@ -47,8 +47,11 @@ export function deathPose(elapsedS: number, fade = true): DeathPose {
   return { roll, opacity };
 }
 
-/** Floating text styles: M3 damage numbers, M4 XP/SP gains and level-up texts. */
-export type FloatingKind = 'damage' | 'crit' | 'miss' | 'taken' | 'xp' | 'level';
+/**
+ * Floating text styles: M3 damage numbers, M4 XP/SP gains and level-up texts, M7 heals (green
+ * `+N`) and damage-over-time ticks (smaller numbers).
+ */
+export type FloatingKind = 'damage' | 'crit' | 'miss' | 'taken' | 'xp' | 'level' | 'heal' | 'dot';
 
 export interface FloatingTextSpec {
   /** i18n key and params of the text (plain numbers use `null` key: the number itself). */
@@ -62,14 +65,22 @@ export interface FloatingTextSpec {
 /**
  * What to float above `dst` for one swing: a miss shows the miss text, a crit the bigger crit
  * text, damage taken by the own character is red. The caller translates `i18nKey`.
+ * M7: skill hits use the same styles (crit reused); a heal floats a green `+N`
+ * (`ui.skills.float_heal`), a damage-over-time tick a smaller number (red when taken).
  */
 export function floatingTextFor(
   event: CombatEventMessage,
   selfId: number | null,
 ): FloatingTextSpec {
-  if (event.miss) return { i18nKey: 'ui.combat.miss', kind: 'miss' };
   const amount = Math.round(event.dmg);
+  if (event.heal === true) {
+    return { i18nKey: 'ui.skills.float_heal', params: { amount }, kind: 'heal' };
+  }
+  if (event.miss) return { i18nKey: 'ui.combat.miss', kind: 'miss' };
   const taken = selfId !== null && event.dst === selfId;
+  if (event.periodic === true) {
+    return { i18nKey: null, plain: String(amount), kind: taken ? 'taken' : 'dot' };
+  }
   if (event.crit) {
     return { i18nKey: 'ui.combat.crit', params: { amount }, kind: taken ? 'taken' : 'crit' };
   }

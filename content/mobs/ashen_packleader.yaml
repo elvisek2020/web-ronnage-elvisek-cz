@@ -1,0 +1,23 @@
+id: mob.ashen_packleader
+name_key: mob.ashen_packleader.name
+level: 4
+appearance: { model: wolf, color: '#2e2a28', scale: 1.4 }
+# M5.1 (ADR 0033): leader of the last invasion wave (content/events.yaml). No pack call: the M7
+# pack call alerts only mobs of the same template and each wave has a single leader, so it could
+# never call the whelps (cross-template calls are a known gap). No drop table (see mob.ashen_whelp).
+stats:
+  {
+    hp: 320,
+    mp: 0,
+    patk: 16,
+    pdef: 18,
+    matk: 0,
+    mdef: 12,
+    atk_speed: 1,
+    move_speed: 4.5,
+    attack_range: 2,
+  }
+ai: { type: aggressive, aggro_range: 8, leash_range: 30 }
+xp: 120
+sp: 10
+respawn_s: 60

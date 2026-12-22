@@ -13,11 +13,13 @@ describe('parseLoadtestArgs', () => {
       prefix: 'bot',
       assertAoi: false,
       attack: false,
+      loot: false,
       runShare: 0.5,
       steerShare: 0,
       lagMs: 0,
       maxDesyncM: 0.5,
       chatPerMinute: 0,
+      skillShare: 0,
       mailSinkUrl: 'http://127.0.0.1:8025',
       json: false,
       help: false,
@@ -48,6 +50,7 @@ describe('parseLoadtestArgs', () => {
         '30',
         '--assert-aoi',
         '--attack',
+        '--loot',
         '--run',
         '1',
         '--steer',
@@ -58,6 +61,8 @@ describe('parseLoadtestArgs', () => {
         '0.25',
         '--chat',
         '4',
+        '--skills',
+        '0.5',
         '--mail-sink-url',
         'http://127.0.0.1:18025/',
         '--json',
@@ -74,15 +79,25 @@ describe('parseLoadtestArgs', () => {
       maxTickP99Ms: 30,
       assertAoi: true,
       attack: true,
+      loot: true,
       runShare: 1,
       steerShare: 0.5,
       lagMs: 150,
       maxDesyncM: 0.25,
       chatPerMinute: 4,
+      skillShare: 0.5,
       mailSinkUrl: 'http://127.0.0.1:18025',
       json: true,
       help: false,
     });
+  });
+
+  it('validates --skills as a share and requires --attack (M7)', () => {
+    expect(parseLoadtestArgs(['--attack', '--skills', '1']).skillShare).toBe(1);
+    expect(parseLoadtestArgs(['--skills', '0']).skillShare).toBe(0);
+    expect(() => parseLoadtestArgs(['--skills', '0.5'])).toThrow(/needs --attack/);
+    expect(() => parseLoadtestArgs(['--attack', '--skills', '1.5'])).toThrow(LoadtestArgsError);
+    expect(() => parseLoadtestArgs(['--attack', '--skills', 'x'])).toThrow(/--skills/);
   });
 
   it('takes --mail-sink-url from the flag, then RONNAGE_LOADTEST_MAIL_SINK_URL, then the default', () => {
@@ -139,6 +154,12 @@ describe('parseLoadtestArgs', () => {
     [['positional']],
   ])('rejects %j', (argv) => {
     expect(() => parseLoadtestArgs(argv)).toThrow(LoadtestArgsError);
+  });
+
+  it('refuses --loot without --attack (M5)', () => {
+    expect(() => parseLoadtestArgs(['--loot'])).toThrow(LoadtestArgsError);
+    expect(() => parseLoadtestArgs(['--loot'])).toThrow(/--loot needs --attack/);
+    expect(parseLoadtestArgs(['--attack', '--loot']).loot).toBe(true);
   });
 
   it('accepts --run shares from 0 to 1 (M4.5)', () => {

@@ -5,7 +5,7 @@ import { Run } from './components';
 /**
  * M4.5.md §6.3: `presence.player_entered` adds `Run` (intent off, unlocked); every
  * `combat.attack_resolved` locks `src` and `dst`, every `vitals.damaged` locks `entity` and
- * `source` (lockout = now + `run_combat_lockout_s`; on lock start the factor drops to 1 and
+ * `source`, M7: every `skills.hit` locks `src` and `dst` (lockout = now + `run_combat_lockout_s`; on lock start the factor drops to 1 and
  * `locomotion.run_changed` is emitted); `vitals.respawned` clears the lockout.
  */
 export function subscribeLocomotion(bus: EventBus, ctx: SimContext): void {
@@ -15,6 +15,11 @@ export function subscribeLocomotion(bus: EventBus, ctx: SimContext): void {
       world.add(entity, Run, { intent: false, lockedUntilMs: 0, active: false });
   });
   bus.on('combat.attack_resolved', ({ src, dst }) => {
+    lockRun(ctx, src);
+    lockRun(ctx, dst);
+  });
+  // M7 (M7.md §6.3): a skill hit (also a miss) locks like a swing.
+  bus.on('skills.hit', ({ src, dst }) => {
     lockRun(ctx, src);
     lockRun(ctx, dst);
   });

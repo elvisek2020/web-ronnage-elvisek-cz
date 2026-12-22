@@ -13,6 +13,8 @@
 > [docs/milestones/M4.5.md](../milestones/M4.5.md), [ADR 0016](../adr/0016-running.md).
 > M4.3.1 (druhý průchod grafikou) přidal barevnou pipeline, oblohu, detail terénu, shaderovou vodu a travní porost:
 > [docs/milestones/M4.3.1.md](../milestones/M4.3.1.md), [ADR 0017](../adr/0017-environment-look-v2.md).
+> M4.8 přidal schéma myši (levé tlačítko na tvora útočí, pravé interaguje), sezení a nastavení v4:
+> [client-mouse.md](client-mouse.md), [ADR 0025](../adr/0025-mouse-controls-resting.md).
 
 ## Účel
 
@@ -41,12 +43,13 @@ a obrazovku nové postavy se vzhledem; vzhled sám je jediná změna protokolu (
 | Běh (M4.5)          | `input/run-intent.ts` (`RunIntentSender`), `input/world-keys.ts` (`effectiveRun`), `app.ts` (`set_run`, `move_to.run`, `run_state`)                          |
 | Přenastavení (M4.5) | `ui/settings/controls-section.ts` (Ovládání, Rozhraní), `ui/settings/settings-model.ts` (stavový automat zachytávání), `input/key-capture.ts`                |
 | HUD (M4.5)          | `ui/screens/world-hud.ts` (`mountNav`, běh, odezva, nápověda), `ui/ping-meter.ts`, `ui/target-model.ts`, `ui/combat-hud.ts`, `ui/styles/controls.css`        |
+| Bojový HUD (M4.8.1) | `ui/combat-hud.ts`, `ui/orbs.ts`, `ui/action-bar.ts`, `ui/styles/orbs.css` – viz [client-hud.md](client-hud.md)                                              |
 | Styly               | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css`, `lobby.css`                                                                           |
 | Assety (M4.3)       | `render/assets/catalog.ts` (`renderCatalog`, `assetUrl`, `assetIdsOfGroup`), `render/assets/asset-registry.ts` (načítání, cache, klony)                      |
 | Postavy a moby      | `render/figures/` (`appearance-render`, `character-figure`, `creature-figure`, `anim-state`, `animator`, `figure-lod`), `players.ts`, `mobs.ts`              |
 | Svět (M4.3)         | `render/terrain.ts` + `render/world/terrain-material.ts`, `render/props.ts` + `render/world/{prop-layer,prop-placement,house-model,model-instances}.ts`      |
 | Vzhled postavy      | `ui/appearance-model.ts` (čistý model voleb), `ui/appearance-panel.ts`, `ui/screens/characters-screen.ts`                                                    |
-| Titulky             | `ui/about-panel.ts` (balíčky z `renderCatalog().packs`, odkaz na `/CREDITS.md`)                                                                              |
+| Panel „O hře“       | `ui/about-panel.ts` (`aboutPanelModel`: příběh, Autoři, `ui.credits.intro`, verze, PS; od M4.8.1 bez balíčků a odkazu na `/CREDITS.md`)                      |
 | Prostředí (M4.3.1)  | `render/lighting.ts` (tónování, slunce, stíny), `render/sky.ts`, `render/world/{water-material,ground-cover}.ts`, `content/visuals/environment.yaml`         |
 | Jmenovky            | `render/label-layout.ts` (čisté rozmístění `layoutLabels`, `easeShift`), `render/nameplate-declutter.ts` (lepidlo CSS2D), háček `onLabels` v `renderer.ts`   |
 
@@ -269,7 +272,8 @@ bundle, testy) klient vypadá jako v M4.3.
 - Jediný posluchač `Esc` (`input/escape-key.ts`, `keydown` na `window` v capture fázi, bez
   modifikátorů; v textovém poli předá `textEntry`) volá `App.escape()`, které podle čisté funkce
   `escapeAction` provede první platné: zavřít horní překryv → (ve světě) zavřít herní nabídku →
-  zavřít panel postavy (`C`) → zrušit cíl → otevřít herní nabídku; na přihlášení zpět na úvodní
+  (M7) zavřít knihu dovedností (`K`) → zavřít panel postavy (`C`) → zrušit cíl → otevřít herní
+  nabídku; na přihlášení zpět na úvodní
   obrazovku. V textovém poli platí jen zavření překryvu a návrat z přihlášení, herní akce ne.
   Během rozpracovaného přihlášení nebo registrace (`authPending`) `Esc` přihlášení neopustí
   a tlačítko Zpět je vypnuté; pokračování požadavku navíc kontroluje navigační token (`nav`),
@@ -291,9 +295,10 @@ bundle, testy) klient vypadá jako v M4.3.
   (nezávislé na rozložení), nejvýš dvě na akci. Výchozí (od M4.6): `W`/`S` dopředu a dozadu,
   `A`/`D` úkrok doleva a doprava (pohyb vzhledem ke kameře, viz
   [client-steer](client-steer.md)), `X` zastavit (do M4.6 `S`), `Shift` (oba) běžet podržením,
-  `R` přepnout „vždy běžet“, `F` útok, `Tab` další cíl, `Q`/`E` a `←`/`→` otáčení kamery,
+  `R` přepnout „vždy běžet“, od M4.8 `V` sednout si / vstát, `F` útok, `Tab` další cíl, `Q`/`E` a `←`/`→` otáčení kamery,
   `↑`/`↓` náklon, `C` panel postavy, `M` mapa, `=`/`Num +` a `-`/`Num −` přiblížení
-  a oddálení minimapy. Myš, `Esc` a od M4.7 otevření chatu (`Enter`) jsou pevné
+  a oddálení minimapy. Myš (od M4.8 levé tlačítko na tvora útočí, pravé bez tažení interaguje,
+  [client-mouse](client-mouse.md)), `Esc` a od M4.7 otevření chatu (`Enter`) jsou pevné
   (`FIXED_CONTROLS`), nejdou přiřadit ani klávesy z `RESERVED_CODES` (`Esc`, `Backspace`,
   `Enter`, `Num Enter`, Meta, F5, F11, F12, …).
 - `input/world-keys.ts` (`WorldKeys`, čisté): stisk s Ctrl/Alt/Meta nebo v textovém poli se
@@ -387,8 +392,25 @@ moba, pásma z průvodce)` (bez průvodce neutrální `even`) a značku agresivi
 - Odezva: každé 2 s Colyseus `room.ping` (protokolový ping, ne zpráva místnosti), zobrazuje se
   medián posledních 5 vzorků (`PingMeter`, pásma `ping--good` < 100 ms, `ping--ok` < 250 ms,
   jinak `ping--bad`); skryje ho `interface.showPing`.
+- Nápověda ovládání (`.hud__hint`) je od M4.8.1 vždy na jednom řádku (šířka
+  `min(100vw − 180px, 780px)`, na úzkém okně se konec zkrátí výpustkou), protože zalomená
+  nápověda zajela pod pilulku běhu a odezvu (`.hud__meta` je pevně 40 px nad spodkem).
 - Velikost rozhraní: `main.ts` nastaví `--ui-scale` na `document.documentElement` (CSSOM, ne
   inline atribut) a `.hud { zoom: var(--ui-scale, 1) }`; plátno a jmenovky (CSS2D) se nemění.
+
+## Panel „O hře“ (M4.4, od M4.8.1 nové rozložení)
+
+Panel z herní nabídky (`ui/about-panel.ts`, volá ho `game-menu.ts` s `{t, version, close}`).
+Pořadí: nadpis `ui.about.title`, dva odstavce příběhu `ui.about.story_1|2`, nadpis
+`ui.about.credits_title` („Autoři“) a seznam bez odrážek `ui.about.authors.<role>` v pořadí game,
+characters, creatures, buildings, textures, music, sounds, fonts (každý řádek „Role: jména“),
+nadpis `ui.credits.title` a věta `ui.credits.intro`, pak vystředěná verze `ui.about.version`
+a pod ní s mezerou jednoho řádku věnování `ui.about.ps`; počáteční fokus má nadpis (`tabindex=-1`,
+`data-autofocus`), aby se panel na malém okně neotevřel odrolovaný na konec; `Tab` vede na Zavřít.
+Texty skládá čistá funkce `aboutPanelModel(t, version)` (bez DOM). Seznam balíčků a odkaz na
+`/CREDITS.md` zmizely (M4.8.1); soubor se dál doručuje a hlídají ho `assets:check` a E2E `look`.
+Klíče `ui.about.text`, `ui.about.credits_text`, `ui.credits.line` a `ui.credits.file_hint` jsou
+smazané, `RenderCatalog.packs` také.
 
 ## Nastavení
 
@@ -405,7 +427,19 @@ moba, pásma z průvodce)` (bez průvodce neutrální `even`) a značku agresivi
 - Panel nastavení (`createSettingsPanel`) je stejný na úvodní obrazovce i v herní nabídce; každý
   posuvník zapisuje do store hned a panel se překresluje z `subscribe`, takže kulatá tlačítka
   na úvodní obrazovce i otevřený panel ukazují totéž.
-- **Nastavení v3 (M4.6, aktuální):** stejný klíč `ronnage.settings.v1`, `version` 3, nové pole
+- **Nastavení v5 (M7, aktuální):** stejný klíč `ronnage.settings.v1`, `version` 5, nové akce
+  `hotbar_1`…`hotbar_5` (1–5), `target_attacker` (T) a `skill_book` (K). Migrace
+  (`migrateBindingsToV5`): záznam s klávesami dostane každou novou klávesu, jen když ji
+  nepoužívá jiná akce (jinak zůstane prázdná, žádný konflikt). Podrobnosti v
+  [client-skills](client-skills.md).
+- **Nastavení v4 (M4.8, předchozí verze):** stejný klíč `ronnage.settings.v1`, `version` 4, nové pole
+  `controls.clickAttack` (`instant` výchozí = levé tlačítko na tvora hned útočí, `second_click` =
+  první kliknutí vybere, útočí až kliknutí na vybraného tvora; volba „Útok levým tlačítkem“
+  v sekci Ovládání) a akce `sit` (výchozí `V`). Migrace (`migrateBindingsToV4` v
+  `settings-store.ts`): záznam v1–v3 s klávesami dostane `V` pro `sit`, jen když `V` nepoužívá
+  jiná akce (jinak zůstane prázdná, žádný konflikt); záznam v1/v2 projde nejdřív migrací na v3.
+  Neplatné `clickAttack` → výchozí. Podrobnosti v [client-mouse](client-mouse.md).
+- **Nastavení v3 (M4.6, předchozí verze):** stejný klíč `ronnage.settings.v1`, `version` 3, nové pole
   `camera.autoFollow` (dotáčení kamery za postavou, výchozí ano) a migrace kláves z v2
   (`migrateBindingsToV3`: výchozí `S` = zastavit se přesune na `X`, WASD dostanou výchozí
   klávesy, jen když je nepoužívá jiná akce). Podrobnosti v [client-steer](client-steer.md).
@@ -516,6 +550,9 @@ posunutých jmenovek s kolísající výškou, plynulý posun, opakované použi
 s vlastníkem, bublina zvedne cizí jmenovku, návrat skrytých, čekání na velikost, dva kolísající
 moby nad postavou se neprohazují, horní okraj, nová bublina bez velikosti, nové měření po změně
 `sizeKey`, šířka značky agresivity, žádné odkazy mezi snímky).
+M4.8.1: `about-panel` (pořadí textů, žádné zrušené klíče, klíče v `cs.yaml`, řádky autorů
+z katalogu), `combat-hud` (koule, lišta akcí, model nízkých životů, styl útoku podle třídy),
+`chat-collapse`, `anim-state` (strop 1,8).
 Vzhled a WebGL se ověřují v prohlížeči podle M4.4.md §14.2 a M4.3.md §13.2.
 
 ## Omezení

@@ -2,11 +2,17 @@ import type { GameModule } from '../core';
 import { aiModule } from './ai';
 import { aoiModule } from './aoi';
 import { combatModule } from './combat';
+import { effectsModule } from './effects';
+import { eventsModule } from './events';
 import { gmModule } from './gm';
+import { inventoryModule } from './inventory';
 import { locomotionModule } from './locomotion';
+import { lootModule } from './loot';
 import { movementModule } from './movement';
 import { presenceModule } from './presence';
 import { progressionModule } from './progression';
+import { restModule } from './rest';
+import { skillsModule } from './skills';
 import { spatialModule } from './spatial';
 import { spawnModule } from './spawn';
 import { vitalsModule } from './vitals';
@@ -30,4 +36,14 @@ export const GAME_MODULES: readonly GameModule[] = [
   progressionModule,
   // M4.7: GM world effects (teleport); resolves after aoi (ties by id).
   gmModule,
+  // M4.8 (ADR 0025): sitting and resting; resolves after locomotion (ties by id).
+  restModule,
+  // M5: inventory (after progression) and loot (after spawn, combat and inventory).
+  inventoryModule,
+  lootModule,
+  // M7 (ADR 0031): timed effects and skills.
+  effectsModule,
+  skillsModule,
+  // M5.1 (ADR 0033): town invasions and the XP boost; resolves right after ai (ties by id).
+  eventsModule,
 ];

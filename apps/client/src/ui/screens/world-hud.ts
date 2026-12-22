@@ -1,6 +1,9 @@
 import type { MessageParams, Translate } from '../../i18n/translator';
 import type { ConnectionStatus } from '../../net/connection';
+import { renderCatalog } from '../../render/assets/catalog';
+import { attackStyleOf } from '../action-bar';
 import { createCombatHud, type CombatHud } from '../combat-hud';
+import type { HotbarDragPayload } from '../hotbar-drag';
 import { button, el, type Screen } from '../dom';
 import { icon } from '../icons';
 import type { PingBand } from '../ping-meter';
@@ -15,6 +18,21 @@ export interface WorldHudOptions {
   attack: () => void;
   /** Respawn button of the death overlay (M3). */
   respawn: () => void;
+  /** M4.8: sit / stand (M4.8.1: slot 2 of the action bar). */
+  toggleSit: () => void;
+  /**
+   * M4.8.1: class of the character; its `appearance.attack_anim` (render catalog) picks the
+   * attack slot icon (sword for melee, staff for casters). Missing = sword.
+   */
+  classId?: string;
+  /** M7: a bar slot (0-based) was clicked (`App.useHotbarSlot`). */
+  activateSlot?: (slot: number) => void;
+  /** M7: right click on a bar slot: clear it. */
+  clearSlot?: (slot: number) => void;
+  /** M7: a skill book row or another slot was dropped onto a bar slot. */
+  dropOnSlot?: (slot: number, payload: HotbarDragPayload) => void;
+  /** M7: number of bar slots (`balance.skills.hotbar_slots`). */
+  slots?: number;
 }
 
 export interface EndedActions {
@@ -35,7 +53,7 @@ export interface WorldHud extends Screen {
   showMoveRejected(i18nKey: string): void;
   /** Short-lived notice in the same line (combat rejections, kills; M3). */
   showNotice(i18nKey: string, params?: MessageParams): void;
-  /** Own bars, target frame, attack button and death overlay (M3). */
+  /** Own HP/MP orbs and action bar (M4.8.1), target frame and death overlay (M3). */
   readonly combat: CombatHud;
   /** XP bar and stats panel (M4). */
   readonly progress: ProgressHud;
@@ -66,6 +84,20 @@ export interface WorldHud extends Screen {
    * the hint, below the guide slot).
    */
   mountChat(element: HTMLElement): void;
+  /**
+   * P1.2: places the maintenance countdown banner and the "Probíhá údržba" screen (a full-screen
+   * layer above the other HUD widgets; ui/maintenance-banner.ts, ui/maintenance-screen.ts).
+   */
+  mountMaintenance(...elements: HTMLElement[]): void;
+  /** M5: places the loot toasts („Získáno: …“, above the bottom bars; ui/inventory/loot-toast.ts). */
+  mountLootToasts(element: HTMLElement): void;
+  /** M7: places the skill book panel (right side, left of the character panel). */
+  mountSkillBook(element: HTMLElement): void;
+  /**
+   * M5.1: places the invasion banner and the reward card (top centre right below the compass,
+   * stacked below the P1.2 maintenance banner; ui/event-hud.ts, styles/events.css).
+   */
+  mountEvents(...elements: HTMLElement[]): void;
 }
 
 /** M4.5: run pill state: `locked` wins while the intent is on (ADR 0016). */
@@ -85,6 +117,8 @@ const STATUS_KEYS: Record<ConnectionStatus['kind'], string> = {
   reconnecting: 'ui.reconnecting',
   connected: 'ui.connected',
   disconnected: 'ui.disconnected',
+  // P1.2: the maintenance screen explains it; the status line just names it.
+  maintenance: 'ui.maintenance.screen_title',
 };
 
 /**
@@ -138,6 +172,12 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   // Merge M4.6 + M4.7: one left column, guide above the chat, so the panels share the space
   // instead of overlapping on short windows (hud.css `.hud__left`).
   const leftColumn = el('div', { className: 'hud__left' }, tutorialSlot, chatSlot);
+  // M5: loot toast slot (the toasts position themselves, inventory.css `.loot-toasts`).
+  const lootSlot = el('div', { className: 'hud__loot' });
+  // M5.1: invasion banner + reward card (below the compass, under the maintenance banner).
+  const eventsSlot = el('div', { className: 'hud__events' });
+  // P1.2: maintenance banner + screen, last so the screen covers every other widget.
+  const maintenanceSlot = el('div', { className: 'hud__maintenance' });
 
   // Movement notices are informational (polite), unlike connection problems (alert).
   const toast = el('div', {
@@ -180,7 +220,19 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     noticeActions.replaceChildren();
   };
 
-  const combat = createCombatHud({ t, attack: options.attack, respawn: options.respawn });
+  const combat = createCombatHud({
+    t,
+    attack: options.attack,
+    respawn: options.respawn,
+    toggleSit: options.toggleSit,
+    attackStyle: attackStyleOf(options.classId, renderCatalog()?.classes),
+    ...(options.activateSlot ? { activateSlot: options.activateSlot } : {}),
+    ...(options.clearSlot ? { clearSlot: options.clearSlot } : {}),
+    ...(options.dropOnSlot ? { dropOnSlot: options.dropOnSlot } : {}),
+    ...(options.slots ? { slots: options.slots } : {}),
+  });
+  // M7: the skill book panel slot.
+  const skillBookSlot = el('div', { className: 'hud__skills-slot' });
   const progress = createProgressHud(t);
   const showToast = (text: string) => {
     clearToastTimer();
@@ -205,6 +257,11 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     hint,
     navSlot,
     leftColumn,
+    lootSlot,
+    skillBookSlot,
+    eventsSlot,
+    // P1.2: last, the maintenance screen covers every other widget.
+    maintenanceSlot,
   );
   zoneName.hidden = true;
   playersOnline.hidden = true;
@@ -247,6 +304,18 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     mountChat(chatElement) {
       chatSlot.replaceChildren(chatElement);
+    },
+    mountMaintenance(...elements) {
+      maintenanceSlot.replaceChildren(...elements);
+    },
+    mountLootToasts(toastsElement) {
+      lootSlot.replaceChildren(toastsElement);
+    },
+    mountSkillBook(bookElement) {
+      skillBookSlot.replaceChildren(bookElement);
+    },
+    mountEvents(...elements) {
+      eventsSlot.replaceChildren(...elements);
     },
     setRunState(state) {
       runPill.hidden = state === null;

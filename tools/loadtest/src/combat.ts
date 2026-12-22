@@ -107,6 +107,11 @@ export class CombatController {
     return this.respawnAtMs !== null;
   }
 
+  /** M7: the current (or requested) auto-attack target, null when not fighting. */
+  get target(): number | null {
+    return this.attacking?.target ?? null;
+  }
+
   onDied(nowMs: number): void {
     this.counters.deaths++;
     this.attacking = null;

@@ -1,6 +1,13 @@
+# M7 shape (ADR 0031): valid itself; the broken reference is the class's skill list.
 id: skill.ghost_bite
 name_key: item.bone_charm.name
-classes: [class.missing]
-levels:
-  - { level: 1, req_char_level: 1, mp_cost: 5, cooldown_s: 3, cast_s: 0, range: 2, power: 10 }
-effect: { kind: physical_damage, scaling: patk }
+desc_key: item.bone_charm.name
+icon: strike
+level_required: 1
+mp_cost: 5
+cooldown_s: 3
+cast_time_s: 0
+range_m: 2
+target: enemy
+effects:
+  - { kind: damage, school: physical, power: 10, scaling: 1 }

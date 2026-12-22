@@ -13,7 +13,13 @@ import { subscribeCombat } from './subscriptions';
 import { combatSystem } from './systems';
 
 export { AutoAttack, SwingTimer, Target } from './components';
-export { autoAttackTargetOf, isAutoAttacked, startAutoAttack, stopAutoAttack } from './api';
+export {
+  autoAttackTargetOf,
+  delaySwing,
+  isAutoAttacked,
+  startAutoAttack,
+  stopAutoAttack,
+} from './api';
 export {
   COMBAT_COMMANDS,
   COMBAT_ERRORS,

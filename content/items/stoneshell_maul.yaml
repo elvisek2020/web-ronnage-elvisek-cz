@@ -1,0 +1,13 @@
+id: item.stoneshell_maul
+name_key: item.stoneshell_maul.name
+type: weapon
+slot: right_hand
+rarity: epic
+icon: mace
+visual: asset.weapon_cudgel
+classes: [class.warden]
+req_level: 6
+stats: { patk: 17, pdef: 3 }
+price: 1200
+stackable: false
+enchantable: true

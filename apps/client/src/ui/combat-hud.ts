@@ -1,12 +1,36 @@
 /**
- * Combat part of the world HUD (M3 §7): own HP/MP bars, the target frame, the attack button and
- * the death overlay with the respawn button. All texts via i18n keys.
+ * Combat part of the world HUD (M3 §7): own vitals, the target frame, the attack control and the
+ * death overlay with the respawn button. All texts via i18n keys.
+ * M4.8 (ADR 0025): sit / stand and the "Odpočíváš (regenerace ×N)" indicator, both driven by
+ * `sit_state` (`rest-model.ts`).
+ * M4.8.1: the bottom vitals panel became a red HP orb (left), the action bar (attack, sit,
+ * three empty skill slots; `action-bar.ts`) and a blue MP orb (right, `orbs.ts`), with the level
+ * badge and the rest chip above the bar centre (styles/orbs.css).
+ * M7 (docs/milestones/M7.md §9.4–§9.7): the configurable action bar (hotbar entries, skill slots
+ * with cooldown sweep, GCD shading, no-mana tint, level lock), the own cast bar above the bar,
+ * the own effect icons above the HP orb and the target's cast bar and effect icons in the target
+ * frame. Time-dependent parts are read from a `SkillHudSource` on every animation frame (cast
+ * bars) and ten times a second (bar, effect rows).
  */
 import type { ConBand } from '@ronnage/content-schema';
 import { CON_BANDS } from '@ronnage/content-schema';
-import type { VitalsMessage } from '@ronnage/protocol';
+import type { SitStateMessage, VitalsMessage } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
+import {
+  boundKeyText,
+  createActionBar,
+  initialActionBarState,
+  type ActionBarState,
+  type AttackStyle,
+} from './action-bar';
 import { button, el } from './dom';
+import type { HotbarDragPayload } from './hotbar-drag';
+import { createOrb } from './orbs';
+import { createCastBar, createEffectRow, type CastBarView } from './skill-hud';
+import type { EffectIconModel, Timer } from '../skills/skill-state';
+import { restIndicatorModel } from './rest-model';
+import './styles/orbs.css';
+import './styles/skills.css';
 import { targetOfLine, type TargetOf } from './target-model';
 
 /** What the target frame shows. */
@@ -31,6 +55,40 @@ export interface CombatHudOptions {
   attack: () => void;
   /** Death overlay button: return to town. */
   respawn: () => void;
+  /** M4.8: the sit / stand button (the server decides, `sit_state` answers). */
+  toggleSit: () => void;
+  /** M4.8.1: icon of the attack slot (sword / staff); default melee. */
+  attackStyle?: AttackStyle;
+  /**
+   * M7: a slot (0-based) was activated by a click; absent = attack / sit slots call `attack` /
+   * `toggleSit` (the M4.8.1 behaviour).
+   */
+  activateSlot?: (slot: number) => void;
+  /** M7: right click on a slot (clear it). */
+  clearSlot?: (slot: number) => void;
+  /** M7: something dropped onto a slot (skill book row or another slot). */
+  dropOnSlot?: (slot: number, payload: HotbarDragPayload) => void;
+  /** M7: number of bar slots (`balance.skills.hotbar_slots`, default 5). */
+  slots?: number;
+}
+
+/** M7: the slow-changing skill context of the action bar. */
+export type SkillBarContext = Partial<
+  Pick<ActionBarState, 'entries' | 'slotKeys' | 'skillBookKey' | 'catalog' | 'known' | 'level'>
+>;
+
+/** M7: time-dependent skill state, read by the HUD while it animates. */
+export interface SkillHudSource {
+  /** Running cooldowns, the GCD and the own cast's skill at `nowMs`. */
+  timers(nowMs: number): {
+    cooldowns: Readonly<Record<string, Timer>>;
+    gcd: Timer | null;
+    casting: string | null;
+  };
+  ownCast(nowMs: number): CastBarView | null;
+  selfEffects(nowMs: number): EffectIconModel[];
+  targetEffects(nowMs: number): EffectIconModel[];
+  targetCast(nowMs: number): CastBarView | null;
 }
 
 export interface CombatHud {
@@ -40,6 +98,21 @@ export interface CombatHud {
   setLevel(level: number): void;
   setTarget(target: TargetInfo | null): void;
   setAutoAttacking(active: boolean): void;
+  /** M4.8: the last `sit_state` (null = none yet in this room). */
+  setSitState(state: SitStateMessage | null): void;
+  /**
+   * M4.8: display text of the `sit` key (`primaryKeyText`) for the slot hint and tooltip; the
+   * "unbound" text or null hides the hint.
+   */
+  setSitKey(keyText: string | null): void;
+  /** M4.8.1: display text of the `attack` key, same rules as `setSitKey`. */
+  setAttackKey(keyText: string | null): void;
+  /** M7: hotbar entries, slot keys, catalog, known skills, level (re-renders the bar). */
+  setSkillContext(context: SkillBarContext): void;
+  /** M7: where cooldowns, casts and effects are read from (null = none: static bar). */
+  setSkillSource(source: SkillHudSource | null): void;
+  /** M7: the current bar entries (what a slot key activates). */
+  readonly entries: ActionBarState['entries'];
   /** Shows the death overlay; `killedBy` is the killer's display name if known. */
   showDeath(killedBy: string | null): void;
   hideDeath(): void;
@@ -68,17 +141,51 @@ function bar(className: string, label: string) {
 export function createCombatHud(options: CombatHudOptions): CombatHud {
   const { t } = options;
 
-  const hp = bar('bar--hp', t('ui.combat.hp'));
-  const mp = bar('bar--mp', t('ui.combat.mp'));
-  const attackButton = button(t('ui.combat.attack'), options.attack, 'button button--attack');
-  attackButton.disabled = true;
-  const ownLevel = el('span', { className: 'hud__own-level' });
+  const hp = createOrb('hp', t);
+  const mp = createOrb('mp', t);
+  const slots: ActionBarState = initialActionBarState(options.attackStyle ?? 'melee');
+  const activate = (slot: number) => {
+    if (options.activateSlot) {
+      options.activateSlot(slot);
+      return;
+    }
+    const entry = slots.entries[slot];
+    if (entry?.type === 'action') (entry.id === 'attack' ? options.attack : options.toggleSit)();
+  };
+  const actionBar = createActionBar({
+    t,
+    activate,
+    ...(options.clearSlot ? { clear: options.clearSlot } : {}),
+    ...(options.dropOnSlot ? { drop: options.dropOnSlot } : {}),
+    ...(options.slots ? { slots: options.slots } : {}),
+  });
+  // M7: own cast bar (above the bar), own effects (above the HP orb), target cast + effects.
+  const ownCast = createCastBar(t, 'own');
+  const selfEffects = createEffectRow(t, 'self');
+  const targetCast = createCastBar(t, 'target');
+  const targetEffects = createEffectRow(t, 'target');
+  const ownLevel = el('span', { className: 'action-bar__level', attrs: { role: 'img' } });
   ownLevel.hidden = true;
+  // M4.8 rest indicator: a chip above the bar centre (same text, role and test id as before).
+  const restIndicator = el('span', {
+    className: 'hud__rest',
+    attrs: { role: 'status', 'data-testid': 'rest-indicator' },
+  });
+  restIndicator.hidden = true;
   const own = el(
     'div',
-    { className: 'hud__panel hud__vitals' },
-    el('div', { className: 'hud__bars' }, ownLevel, hp.element, mp.element),
-    attackButton,
+    { className: 'combat-hud', attrs: { 'data-testid': 'combat-hud' } },
+    hp.element,
+    el(
+      'div',
+      { className: 'combat-hud__center' },
+      ownCast.element,
+      el('div', { className: 'action-bar__top' }, restIndicator, ownLevel),
+      actionBar.element,
+    ),
+    mp.element,
+    hp.note,
+    selfEffects.element,
   );
 
   const targetName = el('strong', { className: 'target__name' });
@@ -104,6 +211,8 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     targetBar.element,
     targetDead,
     targetOf,
+    targetCast.element,
+    targetEffects.element,
   );
   target.hidden = true;
 
@@ -123,29 +232,75 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   );
   death.hidden = true;
 
-  let hasTarget = false;
-  let attackable = false;
-  let dead = false;
-  const updateAttackButton = () => {
-    attackButton.disabled = !hasTarget || !attackable || dead;
+  const unbound = t('ui.keybind.unbound');
+  if (options.slots && options.slots !== slots.entries.length) {
+    slots.entries = Array.from({ length: options.slots }, (_, i) => slots.entries[i] ?? null);
+    slots.slotKeys = Array.from({ length: options.slots }, () => null);
+  }
+  let source: SkillHudSource | null = null;
+  const render = () => {
+    if (source) Object.assign(slots, source.timers(performance.now()));
+    actionBar.render(slots);
+    own.classList.toggle('combat-hud--attacking', slots.autoAttacking && !slots.dead);
+    own.classList.toggle('combat-hud--sitting', slots.sitState?.sitting === true && !slots.dead);
+    own.classList.toggle('combat-hud--dead', slots.dead);
+    const indicator = slots.dead ? null : restIndicatorModel(slots.sitState);
+    restIndicator.hidden = indicator === null;
+    restIndicator.textContent = indicator ? t(indicator.key, indicator.params) : '';
   };
+  render();
+
+  // M7: the animation loop (cast bars every frame, bar and effect rows ten times a second). It
+  // runs while the HUD is in the document and stops for good once it was removed.
+  const SLOW_MS = 100;
+  let lastSlow = Number.NEGATIVE_INFINITY;
+  let mounted = false;
+  let wasActive = false;
+  const frame = () => {
+    if (own.isConnected) mounted = true;
+    else if (mounted) return;
+    const now = performance.now();
+    if (source) {
+      ownCast.set(source.ownCast(now), slots.catalog);
+      targetCast.set(target.hidden ? null : source.targetCast(now), slots.catalog);
+      if (now - lastSlow >= SLOW_MS) {
+        lastSlow = now;
+        const timers = source.timers(now);
+        const active =
+          timers.gcd !== null ||
+          timers.casting !== null ||
+          Object.keys(timers.cooldowns).length > 0;
+        // Re-render while timers run and once more when they stopped (clears the sweep).
+        if (active || wasActive) render();
+        wasActive = active;
+        selfEffects.set(source.selfEffects(now), slots.catalog);
+        targetEffects.set(target.hidden ? [] : source.targetEffects(now), slots.catalog);
+      }
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
 
   return {
     elements: [own, target, death],
     setVitals(vitals) {
-      hp.fill.style.width = `${barPercent(vitals.hp, vitals.maxHp)}%`;
-      hp.value.textContent = t('ui.combat.bar_value', { value: vitals.hp, max: vitals.maxHp });
-      mp.fill.style.width = `${barPercent(vitals.mp, vitals.maxMp)}%`;
-      mp.value.textContent = t('ui.combat.bar_value', { value: vitals.mp, max: vitals.maxMp });
+      hp.set(vitals.hp, vitals.maxHp);
+      mp.set(vitals.mp, vitals.maxMp);
+      slots.mp = vitals.mp;
+      render();
+      own.classList.toggle('combat-hud--low-hp', hp.model?.low === true);
     },
     setLevel(level) {
       ownLevel.hidden = false;
       ownLevel.textContent = t('ui.progress.level', { level });
+      ownLevel.title = t('ui.action_bar.level_label', { level });
+      ownLevel.setAttribute('aria-label', ownLevel.title);
     },
     setTarget(info) {
-      hasTarget = info !== null;
-      attackable = info !== null && info.kind === 'mob' && !info.dead;
-      updateAttackButton();
+      slots.hasTarget = info !== null;
+      slots.attackable = info !== null && info.kind === 'mob' && !info.dead;
+      slots.targetDead = info?.dead === true;
+      render();
       target.hidden = info === null;
       if (!info) return;
       target.dataset.kind = info.kind;
@@ -176,11 +331,53 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       targetBar.element.hidden = info.dead;
     },
     setAutoAttacking(active) {
-      attackButton.classList.toggle('button--active', active);
+      slots.autoAttacking = active;
+      render();
+    },
+    setSitState(state) {
+      slots.sitState = state;
+      render();
+    },
+    setSitKey(keyText) {
+      slots.sitKey = boundKeyText(keyText, unbound);
+      render();
+    },
+    setAttackKey(keyText) {
+      slots.attackKey = boundKeyText(keyText, unbound);
+      render();
+    },
+    setSkillContext(context) {
+      if (context.entries) slots.entries = context.entries;
+      if (context.slotKeys) {
+        slots.slotKeys = context.slotKeys.map((key) => boundKeyText(key, unbound));
+      }
+      if (context.skillBookKey !== undefined) {
+        slots.skillBookKey = boundKeyText(context.skillBookKey, unbound);
+      }
+      if (context.catalog !== undefined) slots.catalog = context.catalog;
+      if (context.known !== undefined) slots.known = context.known;
+      if (context.level !== undefined) slots.level = context.level;
+      render();
+    },
+    setSkillSource(next) {
+      source = next;
+      if (!next) {
+        slots.cooldowns = {};
+        slots.gcd = null;
+        slots.casting = null;
+        ownCast.set(null, slots.catalog);
+        targetCast.set(null, slots.catalog);
+        selfEffects.set([], slots.catalog);
+        targetEffects.set([], slots.catalog);
+      }
+      render();
+    },
+    get entries() {
+      return slots.entries;
     },
     showDeath(killedBy) {
-      dead = true;
-      updateAttackButton();
+      slots.dead = true;
+      render();
       deathText.textContent =
         killedBy === null ? t('ui.death.killed') : t('ui.death.killed_by', { name: killedBy });
       if (death.hidden) {
@@ -189,8 +386,8 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       }
     },
     hideDeath() {
-      dead = false;
-      updateAttackButton();
+      slots.dead = false;
+      render();
       death.hidden = true;
     },
     get deathShown() {

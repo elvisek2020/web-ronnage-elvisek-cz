@@ -142,6 +142,15 @@ export class SteerController {
     this.markStanding();
   }
 
+  /**
+   * M7 (docs/milestones/M7.md §9.10): a root ended the held intent (`immobile`) and is gone now:
+   * the keys count again at once (a new intent on the next update while they are still held).
+   */
+  resume(): void {
+    this.suppressed = false;
+    this.restart();
+  }
+
   /** New room, new `self`, leaving the world: forget everything (held keys count as new). */
   reset(): void {
     this.heldKey = axesKey(NO_MOVE_AXES);

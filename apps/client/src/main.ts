@@ -23,8 +23,9 @@ import { ApiClient } from './api';
 import { App } from './app';
 import { bakedAudioManifest, createGameAudio } from './audio';
 import { LOCALE, t } from './i18n';
-import { bindWheelZoom, bindWorldInput } from './input';
+import { bindWheelZoom, bindWorldInput, isTypingTarget } from './input';
 import { bindEscapeKey } from './input/escape-key';
+import { bindInventoryKeys } from './input/inventory-keys';
 import { colyseusEndpoint, simulatedLagFromSearch } from './net';
 import { WorldView } from './render';
 import {
@@ -128,8 +129,15 @@ if (world) {
       rotateByPixels: (dx) => view.rig.rotateByPixels(scaleDragPixels(dx, settings.get().camera)),
       tiltByPixels: (dy) => view.rig.tiltByPixels(scaleTiltPixels(dy, settings.get().camera)),
       pick: (x, y) => view.pick(x, y),
+      // M4.8: click scheme (left click on a creature attacks, right click interacts, `sit`).
+      classify: (id) => app.classifyEntity(id),
+      targetId: () => app.targetId,
+      clickAttackMode: () => settings.get().controls.clickAttack,
       select: (id) => app.selectTarget(id),
       attack: (id) => app.attack(id),
+      interact: (id) => app.interact(id),
+      pickup: (id) => app.pickupAt(id),
+      toggleSit: () => app.toggleSit(),
       tabTarget: () => app.tabTarget(),
       toggleStats: () => app.toggleStats(),
       overlayOpen: () => app.overlayOpen,
@@ -138,6 +146,10 @@ if (world) {
       runHoldChanged: (held) => app.setRunHold(held),
       toggleRun: () => app.toggleRun(),
       moveKeysChanged: () => app.moveKeysChanged(),
+      // M7: action bar slots 1–5, the skill book (K), "target my attacker" (T).
+      hotbar: (slot) => app.useHotbarSlot(slot),
+      toggleSkillBook: () => app.toggleSkillBook(),
+      targetAttacker: () => app.targetAttacker(),
     },
     () => settings.get().controls.bindings,
   );
@@ -149,6 +161,15 @@ if (world) {
 }
 // M4.4: the one Esc handler (capture phase, before the world input): overlays, game menu, panels.
 bindEscapeKey((context) => app.escape(context));
+// M5: `I` inventory panel and `G` pick up the nearest drop (own listener; clicks on drops go
+// through `bindWorldInput`: left click `pickup`, right click `interact`).
+bindInventoryKeys(window, {
+  bindings: () => settings.get().controls.bindings,
+  state: () => ({ inWorld: app.inWorld, inventoryOpen: app.inventoryOpen }),
+  toggleInventory: () => app.toggleInventory(),
+  pickup: () => app.pickupNearest(),
+  isTyping: isTypingTarget,
+});
 void app.boot();
 
 // Leave with consent when the page goes away so the server frees the seat at once;

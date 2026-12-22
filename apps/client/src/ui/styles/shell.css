@@ -712,30 +712,39 @@
   margin-top: 1.4em;
 }
 
+/* M4.8.1: the title holds the initial focus (about-panel.ts) without a focus ring. */
+.about__title:focus {
+  outline: none;
+}
+
 .about__text {
   max-width: 38em;
   margin: 0 0 0.6em;
   line-height: 1.55;
 }
 
-.about__packs {
+.about__authors {
   max-width: 38em;
   margin: 0 0 0.6em;
-  padding-left: 1.2em;
+  padding: 0;
+  list-style: none;
   line-height: 1.5;
 }
 
-.about__pack {
+.about__author {
   margin: 0.15em 0;
 }
 
-.about__link {
-  color: var(--hud-accent);
+.about__version {
+  margin: 1.4em 0 0;
+  text-align: center;
 }
 
-.about__link:focus-visible {
-  outline: 2px solid var(--hud-accent);
-  outline-offset: 2px;
+/* The empty line before the dedication is the top margin (one line of text). */
+.about__ps {
+  margin: 1.5em 0 0;
+  text-align: center;
+  line-height: 1.5;
 }
 
 .controls__sections {

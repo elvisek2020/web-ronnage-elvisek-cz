@@ -1,7 +1,20 @@
+import { applyModifiers, type ModifiableStats, NEUTRAL_FACTORS } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
 import { setImmobile, stopMoving } from '../movement';
 import { Position } from '../spatial';
-import { CombatClock, CombatStats, Dead, Health, Mana, RegenCarry } from './components';
+import {
+  CombatClock,
+  CombatStats,
+  Dead,
+  GearBonus,
+  Health,
+  Mana,
+  RegenCarry,
+  RegenFactor,
+  RegenSources,
+  StatModifiers,
+  type GearBonusComponent,
+} from './components';
 
 /** Module id written into `Immobile.by` on death. */
 export const VITALS_MODULE_ID = 'vitals';
@@ -110,6 +123,9 @@ export interface StatsUpdate {
   atkSpeed: number;
   attackRange: number;
   critChance: number;
+  /** M7: magic attack / defence (written into `CombatStats` when present). */
+  matk?: number;
+  mdef?: number;
 }
 
 /**
@@ -144,6 +160,213 @@ export function applyStats(
     atkSpeed: stats.atkSpeed,
     attackRange: stats.attackRange,
     critChance: stats.critChance,
+    ...(stats.matk === undefined ? {} : { matk: stats.matk }),
+    ...(stats.mdef === undefined ? {} : { mdef: stats.mdef }),
   });
   if (refill && alive) world.remove(entity, RegenCarry);
+}
+
+/** M4.8: allowed range of a `RegenFactor` (same bounds as `balance.regen.sit_factor`). */
+export const REGEN_FACTOR_RANGE = { min: 1, max: 10 } as const;
+
+/**
+ * M4.8 (ADR 0025, docs/milestones/M4.8.md §5.3): sets the entity's regeneration multiplier
+ * (`factor` 1 removes `RegenFactor`). `vitals.regen` multiplies the HP and MP gained per tick by it
+ * (`regenPerTick` of @ronnage/shared); the out-of-combat rule is unchanged. Returns false (no-op)
+ * for unknown entities, entities without Health and factors that are not finite or outside
+ * `REGEN_FACTOR_RANGE`. No event. FINAL CONTRACT (designer).
+ */
+export function setRegenFactor(
+  ctx: SimContext,
+  entity: EntityId,
+  factor: number,
+  source = 'rest',
+): boolean {
+  const { world } = ctx;
+  if (!world.exists(entity) || !world.has(entity, Health)) return false;
+  if (
+    !Number.isFinite(factor) ||
+    factor < REGEN_FACTOR_RANGE.min ||
+    factor > REGEN_FACTOR_RANGE.max
+  ) {
+    return false;
+  }
+  // M7 (ADR 0031 §5): one factor per source, the component holds their product (source-id order,
+  // clamped to the range), so sitting (`rest`) and buffs (`effects`) compose multiplicatively.
+  const bySource = { ...(world.get(entity, RegenSources)?.bySource ?? {}) };
+  if (factor === 1) delete bySource[source];
+  else bySource[source] = factor;
+  const ids = Object.keys(bySource).sort();
+  if (ids.length === 0) {
+    world.remove(entity, RegenSources);
+    world.remove(entity, RegenFactor);
+    return true;
+  }
+  world.add(entity, RegenSources, { bySource });
+  const product = ids.reduce((acc, id) => acc * (bySource[id] ?? 1), 1);
+  const composed = Math.min(REGEN_FACTOR_RANGE.max, Math.max(REGEN_FACTOR_RANGE.min, product));
+  if (composed === 1) world.remove(entity, RegenFactor);
+  else world.add(entity, RegenFactor, { factor: composed });
+  return true;
+}
+
+/** M4.8: the entity's regeneration multiplier (1 when it has no `RegenFactor`). */
+export function regenFactorOf(world: World, entity: EntityId): number {
+  if (!world.exists(entity)) return 1;
+  return world.get(entity, RegenFactor)?.factor ?? 1;
+}
+
+/** M5: the gear bonus of an entity (zero when it has none). */
+export function gearBonusOfEntity(world: World, entity: EntityId): GearBonusComponent {
+  const bonus = world.exists(entity) ? world.get(entity, GearBonus) : undefined;
+  return bonus
+    ? { ...bonus }
+    : { patk: 0, pdef: 0, matk: 0, mdef: 0, atkSpeedPct: 0, maxHp: 0, maxMp: 0 };
+}
+
+/**
+ * M5: stores the gear bonus of an entity with Health (`inventory` after an equipment change).
+ * Does NOT recompute stats: call `refreshStats` of `progression` afterwards. No event.
+ */
+export function setGearBonus(world: World, entity: EntityId, bonus: GearBonusComponent): void {
+  if (!world.exists(entity) || !world.has(entity, Health)) return;
+  world.add(entity, GearBonus, { ...bonus });
+}
+
+/** M5: what `restoreVitals` actually added (after clamping to the maxima). */
+export interface RestoreResult {
+  hp: number;
+  mp: number;
+}
+
+/**
+ * M5 (consumables, M5.md §4.4): adds up to `hp` HP and `mp` MP to an ALIVE entity, clamped to the
+ * maxima (integers, negative amounts count as 0); `{0, 0}` for dead or unknown entities. Does not
+ * touch CombatClock (drinking is not combat). No event: the server projects `vitals`.
+ */
+export function restoreVitals(
+  ctx: SimContext,
+  entity: EntityId,
+  amounts: { hp?: number; mp?: number },
+): RestoreResult {
+  const { world } = ctx;
+  if (!isAlive(world, entity)) return { hp: 0, mp: 0 };
+  const points = (value: number | undefined): number =>
+    value !== undefined && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  const result: RestoreResult = { hp: 0, mp: 0 };
+  const health = world.require(entity, Health);
+  const hp = Math.min(points(amounts.hp), Math.max(0, health.maxHp - health.hp));
+  if (hp > 0) {
+    world.add(entity, Health, { hp: health.hp + hp, maxHp: health.maxHp });
+    result.hp = hp;
+  }
+  const mana = world.get(entity, Mana);
+  if (mana) {
+    const mp = Math.min(points(amounts.mp), Math.max(0, mana.maxMp - mana.mp));
+    if (mp > 0) {
+      world.add(entity, Mana, { mp: mana.mp + mp, maxMp: mana.maxMp });
+      result.mp = mp;
+    }
+  }
+  return result;
+}
+
+/**
+ * M7 (ADR 0031 §4): sets the buff/debuff factors of an entity's combat stats (`null` or all
+ * factors 1 removes `StatModifiers`). Written only by the `effects` module (composed with
+ * `composeModifiers` of @ronnage/shared). No event. FINAL CONTRACT (designer).
+ */
+export function setStatModifiers(
+  ctx: SimContext,
+  entity: EntityId,
+  factors: StatModifiers | null,
+): void {
+  const { world } = ctx;
+  if (!world.exists(entity)) return;
+  const neutral =
+    factors === null ||
+    (factors.patk === 1 &&
+      factors.pdef === 1 &&
+      factors.matk === 1 &&
+      factors.mdef === 1 &&
+      factors.atkSpeed === 1);
+  if (neutral) world.remove(entity, StatModifiers);
+  else world.add(entity, StatModifiers, { ...factors });
+}
+
+/**
+ * M7: the fighting numbers of an entity = `CombatStats` with `StatModifiers` applied
+ * (`applyModifiers` of @ronnage/shared, attack speed floored at `balance.stats.min_atk_speed`), or
+ * undefined without CombatStats. `combat` (swings) and `skills` (damage, heals) read stats only
+ * through this. FINAL CONTRACT (designer).
+ */
+export function effectiveCombatStats(
+  ctx: Pick<SimContext, 'world' | 'content'>,
+  entity: EntityId,
+): CombatStats | undefined {
+  const { world } = ctx;
+  if (!world.exists(entity)) return undefined;
+  const base = world.get(entity, CombatStats);
+  if (!base) return undefined;
+  return withStatModifiers(ctx, entity, base);
+}
+
+/**
+ * M7: `stats` with the entity's `StatModifiers` applied - the single rule behind
+ * `effectiveCombatStats` and `progression.effectiveStatSheetOf` (`applyModifiers` of
+ * @ronnage/shared, attack speed floored at `balance.stats.min_atk_speed`). Returns `stats` itself
+ * when no modifier is active.
+ */
+export function withStatModifiers<T extends ModifiableStats>(
+  ctx: Pick<SimContext, 'world' | 'content'>,
+  entity: EntityId,
+  stats: T,
+): T {
+  const { world, content } = ctx;
+  const mods = world.exists(entity) ? world.get(entity, StatModifiers) : undefined;
+  if (!mods) return stats;
+  return applyModifiers(
+    stats,
+    { ...NEUTRAL_FACTORS, ...mods },
+    content.balance.stats.min_atk_speed,
+  );
+}
+
+/**
+ * M7: raises HP of an alive entity by `amount` (floored, clamped at maxHp) and emits
+ * `vitals.healed` when something was restored. Does not mark either side in combat. Returns the
+ * HP actually restored (0 for dead/unknown entities). FINAL CONTRACT (designer).
+ */
+export function applyHeal(
+  ctx: SimContext,
+  target: EntityId,
+  amount: number,
+  source: EntityId | null,
+): number {
+  const { world, bus } = ctx;
+  if (!isAlive(world, target)) return 0;
+  const health = world.require(target, Health);
+  const points = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+  const hp = Math.min(health.maxHp, health.hp + points);
+  const restored = hp - health.hp;
+  if (restored <= 0) return 0;
+  world.add(target, Health, { hp, maxHp: health.maxHp });
+  bus.emit('vitals.healed', { entity: target, source, amount: restored, hp, maxHp: health.maxHp });
+  return restored;
+}
+
+/**
+ * M7: spends `amount` MP (integer >= 0) of an entity with Mana. Returns false (and spends nothing)
+ * when it has less or no Mana; `amount` 0 always succeeds. No event (the server projects `vitals`).
+ * FINAL CONTRACT (designer).
+ */
+export function spendMana(ctx: SimContext, entity: EntityId, amount: number): boolean {
+  const { world } = ctx;
+  const points = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+  if (points === 0) return true;
+  if (!world.exists(entity)) return false;
+  const mana = world.get(entity, Mana);
+  if (!mana || mana.mp < points) return false;
+  world.add(entity, Mana, { mp: mana.mp - points, maxMp: mana.maxMp });
+  return true;
 }

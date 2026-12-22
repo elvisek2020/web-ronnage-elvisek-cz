@@ -81,6 +81,17 @@ export interface SpeedFactor {
 export const SpeedFactor = defineComponent<SpeedFactor>('movement.speed_factor');
 
 /**
+ * M7 (ADR 0031 §5): the factor of each source of `SpeedFactor` (`locomotion` = running,
+ * `effects` = buffs/slows). `SpeedFactor.factor` is their product in source-id order (`effects`
+ * before `locomotion`), clamped to `SPEED_FACTOR_RANGE`. Private to `movement`; written only
+ * through `setSpeedFactor`.
+ */
+export interface SpeedSources {
+  bySource: Record<string, number>;
+}
+export const SpeedSources = defineComponent<SpeedSources>('movement.speed_sources');
+
+/**
  * M4.6 (ADR 0022, docs/milestones/M4.6.md §4.1): keyboard steering intent of an entity (players).
  * Added by the first `movement.steer`, kept afterwards (an ended intent stays with `active: false`
  * so heartbeats of its `seq` cannot revive it). Owned by `movement`; others read it through

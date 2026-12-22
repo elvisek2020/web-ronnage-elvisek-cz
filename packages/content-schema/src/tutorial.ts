@@ -25,8 +25,19 @@ export const TUTORIAL_KEY_ACTIONS = [
   'attack',
   'map',
   'character',
+  /** M4.8 (docs/milestones/M4.8.md §6.3): sit down / stand up (key registry action `sit`). */
+  'sit',
 ] as const;
 export type TutorialKeyAction = (typeof TUTORIAL_KEY_ACTIONS)[number];
+
+/**
+ * M4.8 (docs/milestones/M4.8.md §6.3): ICU params the client fills from the settings for every
+ * step text and title, not from `keys`: `click_attack` = `controls.clickAttack` (`instant` |
+ * `second_click`, used in an ICU `select`). A step may use them and need not; `keys` must not
+ * reuse their names (content-build `checkTutorial`).
+ */
+export const TUTORIAL_SETTING_PARAMS = ['click_attack'] as const;
+export type TutorialSettingParam = (typeof TUTORIAL_SETTING_PARAMS)[number];
 
 /** Panels a step can wait for (`open_panel`). */
 export const TUTORIAL_PANELS = ['map', 'character'] as const;
@@ -56,7 +67,10 @@ export const TutorialStepSchema = z.strictObject({
   /** snake_case, unique; the stored progress refers to it. */
   id: z.string().regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must be snake_case'),
   title_key: I18nKey,
-  /** ICU text; `{param}`s listed in `keys` are filled with the action's primary key label. */
+  /**
+   * ICU text; `{param}`s listed in `keys` are filled with the action's primary key label, the
+   * `TUTORIAL_SETTING_PARAMS` with the player's settings (M4.8).
+   */
   text_key: I18nKey,
   keys: z.record(ParamName, z.enum(TUTORIAL_KEY_ACTIONS)).optional(),
   trigger: TutorialTriggerSchema,

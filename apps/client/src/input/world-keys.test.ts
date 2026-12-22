@@ -49,7 +49,10 @@ describe('WorldKeys presses', () => {
     expect(pressOf('KeyR')).toEqual(['run_toggle']);
     expect(pressOf('Equal')).toEqual(['minimap_zoom_in']);
     expect(pressOf('NumpadSubtract')).toEqual(['minimap_zoom_out']);
-    expect(pressOf('KeyZ')).toEqual([]);
+    // M5: the presses are performed by input/inventory-keys.ts (own listener).
+    expect(pressOf('KeyG')).toEqual(['pickup']);
+    expect(pressOf('KeyI')).toEqual(['inventory']);
+    expect(pressOf('KeyJ')).toEqual([]);
   });
 
   it('follows rebinding at once', () => {
@@ -111,7 +114,7 @@ describe('WorldKeys holds', () => {
     expect(keys.keyUp('ShiftLeft').runHoldChanged).toBe(false);
     expect(keys.keyUp('ShiftRight')).toEqual({ runHoldChanged: true, moveChanged: false });
     expect(keys.holding('run_hold')).toBe(false);
-    expect(keys.keyUp('KeyZ')).toEqual({ runHoldChanged: false, moveChanged: false });
+    expect(keys.keyUp('KeyG')).toEqual({ runHoldChanged: false, moveChanged: false });
   });
 
   it('Shift held with another key still triggers that key', () => {

@@ -21,6 +21,7 @@ import {
   type EntityId,
   type MoveToPayload,
   type RespawnPayload,
+  type Simulation,
   type World,
 } from '@ronnage/sim';
 import { cellIndexAt, reachableFrom, scenarioGrid } from './nav';
@@ -31,6 +32,7 @@ import {
   WALKER_DEFAULTS,
   type CombatStats,
   type Scenario,
+  type WalkerHooks,
   type WalkersOptions,
 } from './scenario';
 
@@ -47,6 +49,12 @@ export const COMBAT_DEFAULTS = {
 
 /** Salt of the combat scenario's own PRNG (separate from the walkers' stream). */
 const COMBAT_SEED_SALT = 0x27d4eb2f;
+
+/**
+ * M4.8: plain walkers (not fighters) whose index has this remainder modulo 10 sit down at their idle
+ * pauses in the combat scenario (with the default `every` 2 the fighters are the odd indices).
+ */
+export const COMBAT_SITTER_REMAINDER = 4;
 
 interface Fighter {
   readonly characterId: string;
@@ -90,14 +98,31 @@ function spawnAreas(content: ContentBundle, zoneId: string): MapArea[] {
   return areas;
 }
 
-export function createCombatScenario(options: WalkersOptions): Scenario {
+/** True when walker `index` is a fighter of the combat scenario (every `fighterEvery`-th). */
+export function isCombatFighter(index: number): boolean {
+  const every = COMBAT_DEFAULTS.fighterEvery;
+  return index % every === every - 1;
+}
+
+/** Hooks of the `loot` (M5) and `skills` (M7) scenarios into the combat scenario (internal). */
+export interface CombatHooks extends Pick<WalkerHooks, 'inventory'> {
+  /** Class of fighter number `ordinal` (0-based among the fighters; undefined = default class). */
+  fighterClass?: (ordinal: number) => string | undefined;
+  /**
+   * While this returns true for a living fighter, its decision (attack / approach) waits for the
+   * next tick (e.g. during a cast, which an attack or a move would interrupt).
+   */
+  holdDecision?: (sim: Simulation, entity: EntityId) => boolean;
+}
+
+export function createCombatScenario(options: WalkersOptions, hooks: CombatHooks = {}): Scenario {
   const { content } = options;
   const count = options.walkers ?? WALKER_DEFAULTS.walkers;
   const zoneId = pickScenarioZone(content);
   const zone = content.zones[zoneId];
   const rules = content.balance.combat;
   const every = COMBAT_DEFAULTS.fighterEvery;
-  const isFighter = (index: number): boolean => index % every === every - 1;
+  const isFighter = isCombatFighter;
 
   const rng = createRng(options.seed ^ SCENARIO_SEED_SALT ^ COMBAT_SEED_SALT);
   const grid = scenarioGrid(content, zoneId);
@@ -118,9 +143,17 @@ export function createCombatScenario(options: WalkersOptions): Scenario {
   };
 
   const walkers = createWalkersScenario(options, {
+    // M5: the loot scenario's starter kits.
+    ...(hooks.inventory ? { inventory: hooks.inventory } : {}),
     noWalk: isFighter,
     // M4.5: the fighters run too (combat locks them), besides the default even-index runners.
     run: (index) => index % 2 === 0 || isFighter(index),
+    // M4.8: fighters never take idle pauses, so a deterministic 10 % of the plain walkers sits
+    // instead (the default `isSitter` indices are fighters here).
+    sit: (index) => !isFighter(index) && index % 10 === COMBAT_SITTER_REMAINDER,
+    // M7: the skills scenario picks the fighters' classes.
+    classOf: (index) =>
+      isFighter(index) ? hooks.fighterClass?.((index - (every - 1)) / every) : undefined,
     // Fighters start in the hunting areas (zones without mob areas: the default pick).
     start: (index, pick) => {
       if (!isFighter(index)) return undefined;
@@ -173,6 +206,10 @@ export function createCombatScenario(options: WalkersOptions): Scenario {
         if (sim.world.has(entity, Dead)) {
           const payload: RespawnPayload = {};
           sim.enqueue({ type: VITALS_COMMANDS.respawn, actor: entity, payload });
+          continue;
+        }
+        if (hooks.holdDecision?.(sim, entity)) {
+          fighter.nextTick = tick + 1;
           continue;
         }
         const own = sim.world.require(entity, Position);

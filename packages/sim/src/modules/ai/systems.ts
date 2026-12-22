@@ -3,11 +3,18 @@ import { profiled, type EntityId, type SimContext, type SystemDef } from '../../
 import { autoAttackTargetOf, startAutoAttack, stopAutoAttack } from '../combat';
 import { isMoving, planMove } from '../movement';
 import { InZone, Position } from '../spatial';
+import { isSkillReady, useSkill } from '../skills';
 import { mobTemplateOf } from '../spawn';
 import { Faction, healFull, isAlive } from '../vitals';
-import { Brain } from './components';
-import { AI_MOVE_BY, AI_THINK_SECTION, HOME_REACHED_M, WANDER_PATH_RADII } from './constants';
-import { distance, haltWander, planHome } from './helpers';
+import { Brain, March } from './components';
+import {
+  AI_MOVE_BY,
+  AI_THINK_SECTION,
+  HOME_REACHED_M,
+  MARCH_ARRIVED_M,
+  WANDER_PATH_RADII,
+} from './constants';
+import { distance, haltWander, planHome, shouldFlee, startFlee } from './helpers';
 
 const TWO_PI = 2 * Math.PI;
 
@@ -75,6 +82,49 @@ function wander(ctx: SimContext, mob: EntityId, brain: Brain, template: MobTempl
   );
 }
 
+/**
+ * M7 (M7.md §6.3 d): an engaged mob with template `skills` and a living enemy draws exactly one
+ * `rng.next()`; below `balance.skills.mob_use_chance` it tries its skills in template order and
+ * uses the first ready one that `useSkill` accepts (out of range, cooldown etc. fall through).
+ */
+function useMobSkill(
+  ctx: SimContext,
+  mob: EntityId,
+  template: MobTemplate,
+  enemy: EntityId | null,
+): void {
+  if (template.skills.length === 0 || enemy === null || !isAlive(ctx.world, enemy)) return;
+  if (ctx.rng.next() >= ctx.content.balance.skills.mob_use_chance) return;
+  const now = ctx.clock.nowMs;
+  for (const skillId of template.skills) {
+    if (!isSkillReady(ctx.world, mob, skillId, now)) continue;
+    if (useSkill(ctx, mob, skillId, { targetId: enemy }).ok) return;
+  }
+}
+
+/**
+ * M5.1 (docs/milestones/M5.1.md §6.3): an idle marching mob. Its home follows it (so leash and the
+ * way home after a fight start where the fight started, not at the spawn circle); while it does not
+ * walk it plans a path to the goal (`by: 'ai'`, template speed, default path limit; a refusal is
+ * retried at the next think). Within `MARCH_ARRIVED_M` the march ends: home = goal, the next idle
+ * thinks wander around it as usual.
+ */
+function marchOn(
+  ctx: SimContext,
+  mob: EntityId,
+  next: Brain,
+  march: March,
+  pos: { x: number; z: number },
+): Brain {
+  const { world } = ctx;
+  if (distance(pos.x, pos.z, march.x, march.z) <= MARCH_ARRIVED_M) {
+    world.remove(mob, March);
+    return { ...next, homeX: march.x, homeZ: march.z };
+  }
+  if (!isMoving(world, mob)) planMove(ctx, mob, { x: march.x, z: march.z }, { by: AI_MOVE_BY });
+  return { ...next, homeX: pos.x, homeZ: pos.z };
+}
+
 /** One decision of one mob (M3.md §5.6); returns the new Brain. */
 function decide(
   ctx: SimContext,
@@ -98,11 +148,24 @@ function decide(
         planHome(ctx, mob, home, template.ai.leash_range);
         return { ...next, state: 'returning', enemy: null };
       }
-      if (autoAttackTargetOf(world, mob) === null) {
+      const enemy = autoAttackTargetOf(world, mob);
+      if (enemy === null) {
         planHome(ctx, mob, home, template.ai.leash_range);
         return { ...next, state: 'returning', enemy: null };
       }
+      // M7: flee at low HP, else maybe use a skill on the enemy.
+      if (shouldFlee(ctx, mob, template)) {
+        const from = world.get(enemy, Position);
+        return startFlee(ctx, mob, next, template, from ?? null);
+      }
+      useMobSkill(ctx, mob, template, enemy);
       return next;
+    }
+    case 'fleeing': {
+      // M7: the flight ends when the mob stops walking or its time is up; then it walks home.
+      if (isMoving(world, mob) && now < brain.fleeUntilMs) return next;
+      planHome(ctx, mob, home, template.ai.leash_range);
+      return { ...next, state: 'returning', enemy: null, fleeUntilMs: 0 };
     }
     case 'returning': {
       if (isMoving(world, mob)) return next;
@@ -125,6 +188,9 @@ function decide(
           return { ...next, state: 'engaged', enemy };
         }
       }
+      // M5.1: a marching mob walks to its goal instead of wandering (march draws no rng).
+      const march = world.get(mob, March);
+      if (march) return marchOn(ctx, mob, next, march, pos);
       if (now >= brain.nextWanderMs && !isMoving(world, mob)) {
         wander(ctx, mob, brain, template);
         return { ...next, nextWanderMs: nextWanderAt(ctx, now) };
@@ -152,7 +218,8 @@ function think(ctx: SimContext): void {
 /**
  * `ai.think` (pre_update, order 10 = after `spawn.respawn`): the whole run goes through
  * `profiled(ctx, AI_THINK_SECTION, ...)`; each alive mob whose `nextThinkMs` passed decides:
- * leash / return home / aggro scan / wander (M3.md §5.6).
+ * leash / return home / aggro scan / wander (M3.md §5.6); M7: flee and mob skills while engaged,
+ * the end of a flight; M5.1: an idle marching mob walks to its march goal instead of wandering.
  */
 export const thinkSystem: SystemDef = {
   id: 'ai.think',

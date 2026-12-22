@@ -6,6 +6,30 @@ export { createEmailVerificationRepository } from './email-verifications';
 export { createPasswordResetRepository } from './password-resets';
 export { createBugReportRepository } from './bug-reports';
 export { createModerationRepository } from './moderation';
+// P1.2 (docs/milestones/P1.2.md §4).
+export { createMaintenanceRepository } from './maintenance';
+export { createTelemetryHeatRepository } from './telemetry';
+export {
+  createMemoryMaintenanceRepository,
+  type MemoryMaintenanceRepository,
+} from './memory-maintenance';
+export {
+  createMemoryTelemetryHeatRepository,
+  type MemoryTelemetryHeatRepository,
+} from './memory-telemetry';
+// M5 (docs/milestones/M5.md).
+export { createInventoryAdminRepository, createInventoryRepository } from './inventory';
+export {
+  createMemoryInventoryRepository,
+  type MemoryInventoryRepository,
+  type MemoryLedgerRow,
+} from './memory-inventory';
+// M5.1 (docs/milestones/M5.1.md §4, ADR 0033).
+export { createEventRepository } from './events';
+export { createMemoryEventRepository, type MemoryEventRepository } from './memory-events';
+// M7 (docs/milestones/M7.md, ADR 0032).
+export { createHotbarRepository } from './hotbars';
+export { createMemoryHotbarRepository, type MemoryHotbarRepository } from './memory-hotbars';
 export {
   createMemoryModerationRepository,
   type MemoryModerationRepository,

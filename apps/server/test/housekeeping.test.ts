@@ -1,6 +1,8 @@
 /**
- * P1 (docs/milestones/P1.md §5) and M4.7 (docs/milestones/M4.7.md §6.6): the housekeeping job –
- * schedule (fake timers), cut-off dates, step independence, no overlap, metrics, never rejects.
+ * P1 (docs/milestones/P1.md §5), M4.7 (docs/milestones/M4.7.md §6.6), P1.2
+ * (docs/milestones/P1.2.md §5.4, heat map retention) and M5 (loot claims,
+ * docs/milestones/M5.md §6.8): the housekeeping job – schedule (fake timers), cut-off dates, step
+ * independence, no overlap, metrics, never rejects.
  */
 import { pino } from 'pino';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +15,7 @@ import {
 } from '../src/housekeeping';
 import { createMetrics, type ServerMetrics } from '../src/metrics';
 import { createMemoryBugReportRepository } from '../src/persistence/memory-bug-reports';
+import { createMemoryTelemetryHeatRepository } from '../src/persistence/memory-telemetry';
 import { reportInput } from './bug-report-cases';
 import { counterValue, TEST_EPOCH_MS } from './support-http';
 
@@ -101,6 +104,8 @@ describe('housekeeping runOnce', () => {
       bugReportsDeleted: 3,
       resetTokensDeleted: 2,
       playerReportsDeleted: 7,
+      telemetryHeatDeleted: 0,
+      lootClaimsDeleted: 0,
     });
     expect(fakes.bugCalls.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 90 * DAY_MS]);
     expect(fakes.resetCalls.map((d) => d.getTime())).toEqual([
@@ -118,6 +123,7 @@ describe('housekeeping runOnce', () => {
       bugReportsDeleted: 3,
       resetTokensDeleted: 2,
       playerReportsDeleted: 7,
+      lootClaimsDeleted: 0,
     });
   });
 
@@ -136,6 +142,8 @@ describe('housekeeping runOnce', () => {
       bugReportsDeleted: 0,
       resetTokensDeleted: 4,
       playerReportsDeleted: 0,
+      telemetryHeatDeleted: 0,
+      lootClaimsDeleted: 0,
     });
     expect(fakes.resetCalls).toHaveLength(1);
     expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
@@ -153,6 +161,8 @@ describe('housekeeping runOnce', () => {
       bugReportsDeleted: 1,
       resetTokensDeleted: 0,
       playerReportsDeleted: 0,
+      telemetryHeatDeleted: 0,
+      lootClaimsDeleted: 0,
     });
     expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(2);
 
@@ -163,6 +173,8 @@ describe('housekeeping runOnce', () => {
       bugReportsDeleted: 1,
       resetTokensDeleted: 0,
       playerReportsDeleted: 0,
+      telemetryHeatDeleted: 0,
+      lootClaimsDeleted: 0,
     });
     expect(fakes.bugCalls).toHaveLength(3);
     expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(3);
@@ -229,6 +241,8 @@ describe('housekeeping runOnce', () => {
       bugReportsDeleted: 0,
       resetTokensDeleted: 0,
       playerReportsDeleted: 0,
+      telemetryHeatDeleted: 0,
+      lootClaimsDeleted: 0,
     });
     expect(await counterValue(broken.metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
   });
@@ -259,6 +273,145 @@ describe('housekeeping runOnce', () => {
     await expect(housekeeping.runOnce()).resolves.toMatchObject({ bugReportsDeleted: 1 });
     expect(reports.all().map((r) => r.id)).toEqual([edge.id, fresh.id]);
     expect(reports.all().map((r) => r.id)).not.toContain(old.id);
+  });
+});
+
+describe('housekeeping telemetry_heat step (P1.2)', () => {
+  it('deletes heat rows older than TELEMETRY_RETENTION_DAYS and counts them', async () => {
+    const cutoffs: Date[] = [];
+    const { housekeeping, metrics, lines } = start({
+      telemetryHeat: {
+        deleteOlderThan(cutoff) {
+          cutoffs.push(cutoff);
+          return Promise.resolve(12);
+        },
+      },
+      telemetryRetentionDays: 90,
+    });
+    await expect(housekeeping.runOnce()).resolves.toEqual({
+      bugReportsDeleted: 0,
+      resetTokensDeleted: 0,
+      playerReportsDeleted: 0,
+      telemetryHeatDeleted: 12,
+      lootClaimsDeleted: 0,
+    });
+    expect(cutoffs.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 90 * DAY_MS]);
+    expect(await counterValue(metrics, 'housekeepingDeleted', { kind: 'telemetry_heat' })).toBe(12);
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'ok' })).toBe(1);
+    expect(lines.find((line) => line.msg === 'housekeeping deleted stale rows')).toMatchObject({
+      level: 30,
+      telemetryHeatDeleted: 12,
+    });
+  });
+
+  it('is not run when the heat repository or the retention is missing', async () => {
+    const calls: Date[] = [];
+    const telemetryHeat = {
+      deleteOlderThan(cutoff: Date) {
+        calls.push(cutoff);
+        return Promise.resolve(1);
+      },
+    };
+    const onlyRepo = start({ telemetryHeat });
+    await expect(onlyRepo.housekeeping.runOnce()).resolves.toMatchObject({
+      telemetryHeatDeleted: 0,
+    });
+    const onlyDays = start({ telemetryRetentionDays: 90 });
+    await expect(onlyDays.housekeeping.runOnce()).resolves.toMatchObject({
+      telemetryHeatDeleted: 0,
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it('a failing heat step is isolated: the others run, the pass counts as error', async () => {
+    const { housekeeping, fakes, metrics, lines } = start({
+      telemetryHeat: { deleteOlderThan: () => Promise.reject(new Error('heat locked')) },
+      telemetryRetentionDays: 90,
+    });
+    fakes.bugResult = () => Promise.resolve(2);
+    await expect(housekeeping.runOnce()).resolves.toEqual({
+      bugReportsDeleted: 2,
+      resetTokensDeleted: 0,
+      playerReportsDeleted: 0,
+      telemetryHeatDeleted: 0,
+      lootClaimsDeleted: 0,
+    });
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
+    expect(lines.filter((line) => line.level === 50).at(-1)).toMatchObject({
+      kind: 'telemetry_heat',
+      msg: 'housekeeping step failed',
+    });
+  });
+
+  it('works with the memory heat repository (retention boundary)', async () => {
+    const heat = createMemoryTelemetryHeatRepository();
+    const cutoff = TEST_EPOCH_MS - 90 * DAY_MS;
+    const row = (at: number, cellX: number) => ({
+      zoneId: 'zone.start',
+      bucketStart: new Date(at),
+      cellX,
+      cellZ: 0,
+      samples: 1,
+    });
+    await heat.addSamples([row(cutoff - 3600_000, 1), row(cutoff, 2), row(TEST_EPOCH_MS, 3)]);
+    const { housekeeping } = start({ telemetryHeat: heat, telemetryRetentionDays: 90 });
+    await expect(housekeeping.runOnce()).resolves.toMatchObject({ telemetryHeatDeleted: 1 });
+    expect(heat.all().map((r) => r.cellX)).toEqual([2, 3]);
+  });
+
+  it('refuses a non-positive heat retention', () => {
+    expect(() => start({ telemetryRetentionDays: 0 })).toThrow(RangeError);
+    expect(() => start({ telemetryRetentionDays: Number.NaN })).toThrow(RangeError);
+  });
+});
+
+describe('housekeeping loot claims (M5)', () => {
+  it('deletes loot claims older than LOOT_CLAIM_RETENTION_DAYS and counts them', async () => {
+    const calls: Date[] = [];
+    const { housekeeping, metrics, lines } = start({
+      lootClaims: {
+        deleteOlderThan(before) {
+          calls.push(before);
+          return Promise.resolve(12);
+        },
+      },
+      lootClaimRetentionDays: 7,
+    });
+    await expect(housekeeping.runOnce()).resolves.toEqual({
+      bugReportsDeleted: 0,
+      resetTokensDeleted: 0,
+      playerReportsDeleted: 0,
+      telemetryHeatDeleted: 0,
+      lootClaimsDeleted: 12,
+    });
+    expect(calls.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 7 * DAY_MS]);
+    expect(await counterValue(metrics, 'housekeepingDeleted', { kind: 'loot_claim' })).toBe(12);
+    expect(lines.find((line) => line.msg === 'housekeeping deleted stale rows')).toMatchObject({
+      lootClaimsDeleted: 12,
+    });
+  });
+
+  it('a failing loot claim step is logged, counted as error and does not stop the others', async () => {
+    const { housekeeping, fakes, metrics, lines } = start({
+      lootClaims: { deleteOlderThan: () => Promise.reject(new Error('loot_claim locked')) },
+      lootClaimRetentionDays: 1,
+    });
+    fakes.bugResult = () => Promise.resolve(2);
+    await expect(housekeeping.runOnce()).resolves.toMatchObject({
+      bugReportsDeleted: 2,
+      lootClaimsDeleted: 0,
+    });
+    expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
+    expect(lines.filter((line) => line.level === 50).at(-1)).toMatchObject({
+      kind: 'loot_claim',
+      msg: 'housekeeping step failed',
+    });
+  });
+
+  it('refuses loot claims without a positive retention', () => {
+    const lootClaims = { deleteOlderThan: () => Promise.resolve(0) };
+    expect(() => start({ lootClaims })).toThrow(RangeError);
+    expect(() => start({ lootClaims, lootClaimRetentionDays: 0 })).toThrow(RangeError);
   });
 });
 

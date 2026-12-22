@@ -1,10 +1,11 @@
-import type { MobStateView, PlayerStateView } from '@ronnage/protocol';
+import type { LootStateView, MobStateView, PlayerStateView } from '@ronnage/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import type { RoomLike } from './connection';
 import { watchZoneState, type ZoneStateCallbacks, type ZoneStateListener } from './zone-state';
 
 type PlayerHandler = (player: PlayerStateView, key: string) => void;
 type MobHandler = (mob: MobStateView, key: string) => void;
+type LootHandler = (loot: LootStateView, key: string) => void;
 
 /** Minimal stand-in for the SDK callback strategy: records handlers, lets tests fire them. */
 class FakeCallbacks implements ZoneStateCallbacks {
@@ -12,7 +13,9 @@ class FakeCallbacks implements ZoneStateCallbacks {
   removeHandlers: PlayerHandler[] = [];
   mobAdd: MobHandler[] = [];
   mobRemove: MobHandler[] = [];
-  change = new Map<PlayerStateView | MobStateView, Array<() => void>>();
+  lootAdd: LootHandler[] = [];
+  lootRemove: LootHandler[] = [];
+  change = new Map<PlayerStateView | MobStateView | LootStateView, Array<() => void>>();
   count: Array<(value: number, previous: number) => void> = [];
   unsubscribed = 0;
 
@@ -25,19 +28,26 @@ class FakeCallbacks implements ZoneStateCallbacks {
   }
   onAdd(property: 'players', handler: PlayerHandler): () => void;
   onAdd(property: 'mobs', handler: MobHandler): () => void;
-  onAdd(property: 'players' | 'mobs', handler: PlayerHandler | MobHandler) {
+  onAdd(property: 'loot', handler: LootHandler): () => void;
+  onAdd(property: 'players' | 'mobs' | 'loot', handler: PlayerHandler | MobHandler | LootHandler) {
+    if (property === 'loot') return this.track(this.lootAdd, handler as LootHandler);
     return property === 'players'
       ? this.track(this.add, handler as PlayerHandler)
       : this.track(this.mobAdd, handler as MobHandler);
   }
   onRemove(property: 'players', handler: PlayerHandler): () => void;
   onRemove(property: 'mobs', handler: MobHandler): () => void;
-  onRemove(property: 'players' | 'mobs', handler: PlayerHandler | MobHandler) {
+  onRemove(property: 'loot', handler: LootHandler): () => void;
+  onRemove(
+    property: 'players' | 'mobs' | 'loot',
+    handler: PlayerHandler | MobHandler | LootHandler,
+  ) {
+    if (property === 'loot') return this.track(this.lootRemove, handler as LootHandler);
     return property === 'players'
       ? this.track(this.removeHandlers, handler as PlayerHandler)
       : this.track(this.mobRemove, handler as MobHandler);
   }
-  onChange(instance: PlayerStateView | MobStateView, handler: () => void) {
+  onChange(instance: PlayerStateView | MobStateView | LootStateView, handler: () => void) {
     const list = this.change.get(instance) ?? [];
     this.change.set(instance, list);
     return this.track(list, handler);
@@ -78,7 +88,13 @@ describe('watchZoneState', () => {
       level: 1,
       hpPct: 100,
       dead: false,
+      sitting: false,
       appearance: '',
+      weapon: '',
+      offhand: '',
+      casting: '',
+      castMs: 0,
+      targetId: 0,
     };
     callbacks.add.forEach((handler) => handler(live, '3'));
     expect(events.playerAdded).toHaveBeenCalledWith({ ...live });
@@ -111,6 +127,12 @@ describe('watchZoneState', () => {
       level: 2,
       hpPct: 100,
       dead: false,
+      sitting: false,
+      weapon: '',
+      offhand: '',
+      casting: '',
+      castMs: 0,
+      targetId: 0,
     };
     const appearance = 'body=slender;skin=olive;hair=long;hair_color=black;beard=none';
     callbacks.add.forEach((handler) => handler({ ...base, appearance }, '7'));
@@ -135,7 +157,13 @@ describe('watchZoneState', () => {
       level: 1,
       hpPct: 100,
       dead: false,
+      sitting: false,
       appearance: '',
+      weapon: '',
+      offhand: '',
+      casting: '',
+      castMs: 0,
+      targetId: 0,
     };
     callbacks.add.forEach((handler) => handler(live, '1'));
 
@@ -168,6 +196,10 @@ describe('watchZoneState', () => {
       dead: false,
       aggressive: true,
       targetId: 0,
+      rare: false,
+      casting: '',
+      castMs: 0,
+      eventMob: false,
     };
     callbacks.mobAdd.forEach((handler) => handler(wolf, '42'));
     expect(events.mobAdded).toHaveBeenCalledWith({ ...wolf });
@@ -185,5 +217,50 @@ describe('watchZoneState', () => {
     expect(callbacks.change.get(wolf)).toEqual([]);
     expect(events.playerAdded).not.toHaveBeenCalled();
     unwatch();
+  });
+});
+
+describe('watchZoneState loot (M5)', () => {
+  const drop = {
+    id: 41,
+    itemId: 'item.wolf_pelt',
+    nameKey: 'item.wolf_pelt.name',
+    rarity: 'common',
+    qty: 2,
+    x: 10,
+    z: 12,
+    ownerId: 3,
+    isProtected: true,
+  };
+
+  it('forwards added, changed (protection ended) and removed drops', () => {
+    const callbacks = new FakeCallbacks();
+    const lootAdded = vi.fn();
+    const lootChanged = vi.fn();
+    const lootRemoved = vi.fn();
+    const unwatch = watchZoneState(
+      room,
+      { ...listener(), lootAdded, lootChanged, lootRemoved },
+      () => callbacks,
+    );
+    const live = { ...drop };
+    callbacks.lootAdd.forEach((handler) => handler(live, '41'));
+    expect(lootAdded).toHaveBeenCalledWith(drop);
+    live.ownerId = 0;
+    live.isProtected = false;
+    callbacks.change.get(live)?.forEach((handler) => handler());
+    expect(lootChanged).toHaveBeenCalledWith({ ...drop, ownerId: 0, isProtected: false });
+    callbacks.lootRemove.forEach((handler) => handler(live, '41'));
+    expect(lootRemoved).toHaveBeenCalledWith(41);
+    expect(callbacks.change.get(live)).toEqual([]);
+    unwatch();
+    expect(callbacks.lootAdd).toEqual([]);
+  });
+
+  it('does not subscribe to the loot map for listeners without loot methods', () => {
+    const callbacks = new FakeCallbacks();
+    watchZoneState(room, listener(), () => callbacks);
+    expect(callbacks.lootAdd).toEqual([]);
+    expect(callbacks.lootRemove).toEqual([]);
   });
 });

@@ -9,6 +9,12 @@
  * content/moderation.yaml (bundle part `moderation`), not here: these are wire bounds only.
  */
 import { z } from 'zod';
+import {
+  EVENT_GM_COMMAND_NAMES,
+  EVENT_GM_COMMAND_SCHEMAS,
+  EVENT_GM_REJECT_REASONS,
+  EVENT_GM_SUCCESS_KEYS,
+} from './events';
 
 /** Unicode code points of a string (local copy: importing http.ts here would be an import cycle). */
 const codePoints = (text: string): number => [...text].length;
@@ -163,6 +169,10 @@ const GmReasonSchema = plainText(CHAT_LIMITS.maxGmReasonCodePoints).optional();
  * - `announce`: `system_msg {i18nKey: 'system.announce', params: {text}}` to the whole zone.
  * - `teleport_to`: the GM jumps to the target (sim `gm.teleport`).
  * - `summon`: the target jumps to the GM (sim `gm.teleport`).
+ * - `give` (M5, docs/milestones/M5.md §6.6): `qty` of `itemId` (or the currency id) into the bag of
+ *   a character online in the zone, through the InventoryService (ledger reason `gm_grant`).
+ * - `event_start` / `event_stop` / `event_xp` (M5.1, docs/milestones/M5.1.md §3.4, events.ts):
+ *   start or stop an invasion of the zone, set or clear the manual XP boost.
  */
 export const GM_COMMAND_NAMES = [
   'kick',
@@ -171,7 +181,13 @@ export const GM_COMMAND_NAMES = [
   'announce',
   'teleport_to',
   'summon',
+  'give',
+  // M5.1 (events.ts); keep at the END.
+  ...EVENT_GM_COMMAND_NAMES,
 ] as const;
+
+/** M5: most pieces of one `/gm give` (money too). */
+export const GM_GIVE_MAX_QTY = 999;
 export type GmCommandName = (typeof GM_COMMAND_NAMES)[number];
 
 export const GmCommandSchema = z.discriminatedUnion('cmd', [
@@ -190,6 +206,18 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
   z.strictObject({ cmd: z.literal('announce'), text: ChatTextSchema }),
   z.strictObject({ cmd: z.literal('teleport_to'), target: CharacterNameRefSchema }),
   z.strictObject({ cmd: z.literal('summon'), target: CharacterNameRefSchema }),
+  // M5: `/gm give <name> <itemId> [qty]`; the item id must exist in content (else `unknown_item`).
+  z.strictObject({
+    cmd: z.literal('give'),
+    target: CharacterNameRefSchema,
+    itemId: z
+      .string()
+      .max(64)
+      .regex(/^(?:item|currency)\.[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must look like "item.some_name"'),
+    qty: z.number().int().min(1).max(GM_GIVE_MAX_QTY),
+  }),
+  // M5.1: `/gm event start|stop|xp` (events.ts); keep at the END.
+  ...EVENT_GM_COMMAND_SCHEMAS,
 ]);
 export type GmCommandPayload = z.output<typeof GmCommandSchema>;
 
@@ -302,6 +330,8 @@ export interface ChatStatusMessage {
  *   `teleport_to` is allowed to anybody
  * - `self`: kick/mute/unmute/summon/teleport_to aimed at the own character
  * - `teleport_failed`: the sim refused the teleport (no walkable spot near the destination)
+ * - `unknown_item` (M5 `give`): the item id does not exist in content
+ * - `give_failed` (M5 `give`): the bag has no room or the grant failed in the DB
  * - `error`: database failure (role check, audit or sanction write); nothing took effect
  */
 export const GM_REJECT_REASONS = {
@@ -310,7 +340,13 @@ export const GM_REJECT_REASONS = {
   protected: { i18nKey: 'ui.gm.result.protected' },
   self: { i18nKey: 'ui.gm.result.self' },
   teleport_failed: { i18nKey: 'ui.gm.result.teleport_failed' },
+  /** M5 `give`: the item id does not exist in content (`params.name` = the typed id). */
+  unknown_item: { i18nKey: 'ui.gm.result.unknown_item' },
+  /** M5 `give`: the bag has no room (or the grant failed in the DB). */
+  give_failed: { i18nKey: 'ui.gm.result.give_failed' },
   error: { i18nKey: 'error.server_error' },
+  // M5.1 event commands (events.ts).
+  ...EVENT_GM_REJECT_REASONS,
 } as const satisfies Record<string, { i18nKey: string }>;
 export type GmRejectReason = keyof typeof GM_REJECT_REASONS;
 
@@ -322,6 +358,9 @@ export const GM_SUCCESS_KEYS = {
   announce: 'ui.gm.result.announced',
   teleport_to: 'ui.gm.result.teleported',
   summon: 'ui.gm.result.summoned',
+  give: 'ui.gm.result.given',
+  // M5.1 (events.ts).
+  ...EVENT_GM_SUCCESS_KEYS,
 } as const satisfies Record<GmCommandName, string>;
 
 /** Outcome of one `gm_command` (to the GM only). */

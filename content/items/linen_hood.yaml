@@ -1,0 +1,10 @@
+id: item.linen_hood
+name_key: item.linen_hood.name
+type: armor
+slot: head
+rarity: common
+icon: hood
+stats: { mdef: 2 }
+price: 20
+stackable: false
+enchantable: false

@@ -82,6 +82,13 @@ describe('chat (protocol v7)', () => {
       { cmd: 'announce', text: 'Restart za 5 minut' },
       { cmd: 'teleport_to', target: 'Bořivoj' },
       { cmd: 'summon', target: 'Bořivoj' },
+      // M5
+      { cmd: 'give', target: 'Bořivoj', itemId: 'item.oak_cudgel', qty: 1 },
+      // M5.1
+      { cmd: 'event_start', eventId: 'event.ashen_raid' },
+      { cmd: 'event_stop' },
+      { cmd: 'event_xp', factor: 2 },
+      { cmd: 'event_xp', factor: null },
     ];
     for (const payload of valid) expect(parseClientMessage('gm_command', payload).ok).toBe(true);
     expect(new Set(valid.map((v) => v.cmd))).toEqual(new Set(GM_COMMAND_NAMES));
@@ -92,6 +99,7 @@ describe('chat (protocol v7)', () => {
       { cmd: 'kick', target: 'Bořivoj', reason: 'x'.repeat(CHAT_LIMITS.maxGmReasonCodePoints + 1) },
       { cmd: 'teleport_to', target: 'Bořivoj Druhý' },
       { cmd: 'summon' },
+      { cmd: 'give', target: 'Bořivoj', itemId: 'item.oak_cudgel' },
     ]) {
       expect(parseClientMessage('gm_command', payload).ok).toBe(false);
     }

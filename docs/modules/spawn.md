@@ -1,13 +1,14 @@
 # Modul `spawn`
 
 Kód: `packages/sim/src/modules/spawn/`. Rozhodnutí: [ADR 0009](../adr/0009-mobs-combat-death.md),
-specifikace: [M3 §5.5](../milestones/M3.md).
+specifikace: [M3 §5.5](../milestones/M3.md), vzácní moby [M5 §4.5](../milestones/M5.md).
 
 ## Účel
 
 Moby zóny: počáteční zalidnění (`spawn.populate`), evidence smrti (`spawn.mob_killed` s vrahem
 a odměnami pro M4), odklizení mrtvoly po `corpse_s` a respawn nového moba po `respawn_s`. Moby se
-nikdy neukládají. Neřeší chování mobů (to je `ai`), boj (`combat`) ani loot (M5).
+nikdy neukládají. M5: vzácní pojmenovaní moby (`rare` u spawnu zóny) nahrazují s malou šancí
+základního moba slotu. Neřeší chování mobů (to je `ai`), boj (`combat`) ani loot (`loot`).
 
 ## Závislosti
 
@@ -39,7 +40,9 @@ Další komponenty nového moba (zapisuje je `spawn` při vytvoření, vlastní 
 monster`, `CombatClock {lastMs: −∞}`, `MoveSpeed {mps: stats.move_speed}`.
 
 Soukromý stav modulu je v `WeakMap<World, SpawnState>` (žádný stav sdílený mezi simulacemi):
-zalidněné zóny a pole slotů `{ index, zoneId, mobId, area, entity, respawnAtMs, corpses }`.
+zalidněné zóny a pole slotů `{ index, zoneId, mobId, rare, templateId, area, entity, respawnAtMs,
+corpses }` (M5: `rare = {mobId, chance} | null` ze spawnu zóny, `templateId` = šablona aktuálního
+nebo posledního moba slotu).
 
 ## Příkazy
 
@@ -50,11 +53,15 @@ zalidněné zóny a pole slotů `{ index, zoneId, mobId, area, entity, respawnAt
 Pořadí kontrol: `actor !== null` → `forbidden`; payload (Zod, `zoneId` neprázdný řetězec) →
 `invalid_payload`; neznámá zóna → `unknown_zone`; zóna už zalidněná → `already_populated`.
 Pak vzniknou sloty v pořadí `spawns` zóny a v rámci položky podle `count` (`slot` = průběžný
-index) a každý slot hned spawne moba. Odkaz na neznámého moba nebo neexistující `mob_area` je chyba
-obsahu (content-build ji odmítne); simulace v tom případě vyhodí výjimku dřív, než cokoli změní.
+index) a každý slot hned spawne moba. Odkaz na neznámého moba (i v `rare`) nebo neexistující
+`mob_area` je chyba obsahu (content-build ji odmítne); simulace v tom případě vyhodí výjimku dřív,
+než cokoli změní.
 
 ### Spawn slotu
 
+0. M5: šablona – slot s `rare` táhne při každém pokusu o (re)spawn jedno číslo ze sdíleného proudu
+   (`rng.chance(rare.chance)`) a při zásahu vezme `rare.mobId`, jinak `mobId`. Sloty bez `rare`
+   netáhnou nic, takže obsah bez vzácných spawnů má beze změny stejný proud náhody.
 1. Oblast: obdélník `mob_area` z mapy zóny (`area`), nebo kruh `center` + `radius` (zóny bez mapy).
 2. Až `balance.spawn.spawn_attempts` náhodných bodů přes `ctx.rng` (obdélník: `x = rng.float(x0,
 x0 + width)`, `z = rng.float(z0, z0 + depth)`; kruh: `r = radius·√rng.next()`, `a =
@@ -71,13 +78,17 @@ rng.float(0, 2π)`); bere se první průchozí (`isWalkable`).
 | `spawn.mob_killed`    | `{ entity, templateId, killer, x, z, xp, sp }` | odběr `vitals.died`                        | M4 (XP/SP), M5 (loot), metriky                          |
 | `spawn.mob_removed`   | `{ entity, templateId }`                       | `spawn.respawn` těsně před `destroyEntity` | `ZoneRoom` (smaže mob ze stavu); pak `entity.destroyed` |
 
+`templateId` je vždy šablona konkrétního moba (u vzácného moba jeho vlastní, M5); server podle
+`rank: rare` počítá `ronnage_rare_spawns_total` ze `spawn.mob_spawned`.
+
 ## Odběry (`subscribe`)
 
 - `vitals.died` moba → `spawn.mob_killed` (vrah, `xp`/`sp` ze šablony); slot: `entity = null`,
   mrtvola s `removeAtMs = now + corpse_s·1000`, `respawnAtMs = now + respawn_s·1000` (počítá se
-  od smrti, ne od odklizení).
+  od smrti, ne od odklizení; `respawn_s` mrtvého moba, u vzácného tedy jeho vlastní).
 - `entity.destroyed` živého moba slotu (zničil ho někdo jiný než `spawn`) → slot se uvolní
-  a respawne za `respawn_s`; zničená mrtvola se z evidence vyřadí.
+  a respawne za `respawn_s` zničeného moba (`templateId` slotu); zničená mrtvola se z evidence
+  vyřadí.
 
 ## Systémy
 
@@ -87,9 +98,13 @@ rng.float(0, 2π)`); bere se první průchozí (`isWalkable`).
 
 ## Data a balanc
 
-- Moby: `content/mobs/*.yaml` (`stats`, `ai`, `xp`, `sp`, `respawn_s`, `appearance`), spawny:
-  `content/zones/*.yaml` (`spawns: [{ mob, count, area }]`), oblasti: vrstva `areas` mapy
-  (`docs/maps.md`).
+- Moby: `content/mobs/*.yaml` (`stats`, `ai`, `xp`, `sp`, `respawn_s`, `appearance`, M5 `rank`
+  a `drop_table`), spawny: `content/zones/*.yaml` (`spawns: [{ mob, count, area, rare? }]`, M5
+  `rare: { mob, chance }`; content-build vyžaduje `rank: rare` u vzácného a `normal` u základního
+  moba), oblasti: vrstva `areas` mapy (`docs/maps.md`).
+- M5 obsah: Stará mechovka (`mob.mossback_matriarch`, Medová louka, 6 %), Šedotesák
+  (`mob.greyfang_elder`, vlci v Kotlině, 5 %), Pramatka snovaček (`mob.silkmother`, okraj Kotliny,
+  5 %).
 - `balance.spawn`: `corpse_s` (4 s), `spawn_attempts` (20).
 - Nový mob = vždy nová entita s novým id (id se nerecyklují).
 
@@ -100,6 +115,34 @@ rng.float(0, 2π)`); bere se první průchozí (`isWalkable`).
   forma, pořadí přes více položek `spawns`, všechny chyby příkazu, nouzová nejbližší buňka,
   opakování bez průchozího místa, `mob_killed` s vrahem, odklizení přesně po `corpse_s`, respawn
   přesně po `respawn_s` s novým id, odklizení i respawn v jednom ticku, respawn po cizím zničení.
-  Smrt se simuluje přímo událostí `vitals.died` (spawn boj nepotřebuje).
+  Smrt se simuluje přímo událostí `vitals.died` (spawn boj nepotřebuje). M5: vzácné spawny
+  (šance 1 a 0, deterministický hod pro seed, slot bez `rare` netáhne náhodu navíc, respawn
+  a `mob_removed` podle šablony vzácného moba, neznámý vzácný mob).
 - Křížové scénáře se všemi moduly (zabití a respawn s vrahem) jsou v `ai/ai.test.ts`.
 - Invarianty pro sim-runner: počet mobů ≤ počet slotů, moby jen na průchozích buňkách zóny.
+
+## M7 (ADR 0031)
+
+`spawnSlot` píše mobům do `CombatStats` také `matk` a `mdef` ze `stats` šablony (dovednosti).
+Šablona má nově `skills` (čte `ai` a `skills`), `ai.pack_call` a `ai.flee` (čte `ai`); `spawn`
+je jen předává přes `mobTemplateOf`. Kredit za zabití dovedností nebo tikem dot jde stejnou
+cestou (`vitals.died.killer` = sesilatel → `spawn.mob_killed`).
+
+## M5.1 (ADR 0033, [M5.1 §6.2](../milestones/M5.1.md))
+
+- **`spawnMobAt(ctx, {templateId, zoneId, x, z, heading?})`**: jeden mob mimo spawn sloty (útočníci
+  invaze, modul `events`). Stejné komponenty jako mob slotu (společná `createMobEntity` v
+  `slots.ts`), `Mob.slot` = `LOOSE_SLOT` (-1), domov = bod objevení; bod se přichytí na nejbližší
+  průchozí buňku do `balance.movement.snap_radius_m` (žádná → `null`). Pak `spawn.mob_spawned`
+  se `slot: -1`. Sám nebere nic ze sdíleného `ctx.rng` (Brain z `ai` ano, jako u každého moba).
+  Neznámá šablona → výjimka (rozbitý obsah).
+- **Volné mrtvoly:** smrt moba bez slotu přidá jeho mrtvolu do `SpawnState.looseCorpses`
+  (`removeAtMs = smrt + corpse_s`); `spawn.respawn` je po smyčce slotů odstraní
+  (`spawn.mob_removed` + destroy). Takový mob se nikdy neobnovuje. `entity.destroyed` ho ze
+  seznamu vyřadí.
+- **`removeMob(ctx, entity)`**: odstraní živého i mrtvého moba hned (`spawn.mob_removed`, pak
+  `world.destroyEntity`); slot se obnoví jako po každém zničení, volná mrtvola se zapomene. Pro
+  nemoby `false`.
+- Chování slotů, pořadí a proudy náhody se nemění (stávající testy beze změny); sim-runner
+  `mob_count_bounded` počítá jen moby slotů.
+- Testy: `spawn.test.ts` (`spawnMobAt and removeMob (M5.1)`).

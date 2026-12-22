@@ -1,0 +1,10 @@
+id: item.leather_cap
+name_key: item.leather_cap.name
+type: armor
+slot: head
+rarity: common
+icon: helmet
+stats: { pdef: 2 }
+price: 20
+stackable: false
+enchantable: false

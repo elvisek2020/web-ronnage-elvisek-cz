@@ -17,7 +17,14 @@ stats:
     move_speed: 4.5,
     attack_range: 1.2,
   }
-ai: { type: passive, aggro_range: 0, leash_range: 16 }
+# M7: at 35 % HP it stops fighting back and runs 14 m away, then returns home.
+ai:
+  {
+    type: passive,
+    aggro_range: 0,
+    leash_range: 16,
+    flee: { hp_pct: 0.35, distance_m: 14, speed_factor: 1.3 },
+  }
 xp: 16
 sp: 1
 drop_table: drop.field_longear

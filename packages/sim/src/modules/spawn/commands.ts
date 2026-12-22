@@ -28,12 +28,19 @@ export const populateCommand: CommandHandler<PopulatePayload> = {
           `spawn: zone "${zoneId}" spawn #${spawnIndex} uses unknown mob "${spawn.mob}"`,
         );
       }
+      if (spawn.rare && !Object.hasOwn(content.mobs, spawn.rare.mob)) {
+        throw new Error(
+          `spawn: zone "${zoneId}" spawn #${spawnIndex} uses unknown rare mob "${spawn.rare.mob}"`,
+        );
+      }
       const area = resolveArea(ctx, zone, spawnIndex);
       for (let i = 0; i < spawn.count; i++) {
         created.push({
           index: state.slots.length + created.length,
           zoneId,
           mobId: spawn.mob,
+          rare: spawn.rare ? { mobId: spawn.rare.mob, chance: spawn.rare.chance } : null,
+          templateId: null,
           area,
           entity: null,
           respawnAtMs: null,

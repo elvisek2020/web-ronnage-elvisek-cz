@@ -12,7 +12,14 @@ import { subscribeSpawn } from './subscriptions';
 import { respawnSystem } from './systems';
 
 export { Mob } from './components';
-export { mobCount, mobTemplateOf } from './api';
+export {
+  LOOSE_SLOT,
+  mobCount,
+  mobTemplateOf,
+  removeMob,
+  spawnMobAt,
+  type SpawnMobAtOptions,
+} from './api';
 export { SPAWN_COMMANDS, SPAWN_ERRORS, type PopulatePayload, type SpawnError } from './types';
 
 export const spawnModule: GameModule = {

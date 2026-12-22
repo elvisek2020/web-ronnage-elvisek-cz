@@ -37,7 +37,14 @@ const t = (key: string, params?: Record<string, string | number>) =>
   params ? `${key}${JSON.stringify(params)}` : key;
 
 function setup(
-  options: { connected?: boolean; now?: number; contextMuteMinutes?: number | null } = {},
+  options: {
+    connected?: boolean;
+    now?: number;
+    contextMuteMinutes?: number | null;
+    sit?: (sit: boolean | null) => void;
+    itemName?: (itemId: string) => string;
+    assist?: (name: string) => { i18nKey: string; params?: Record<string, string> } | null;
+  } = {},
 ) {
   const sent: Array<{ type: string; payload: unknown }> = [];
   const connected = { value: options.connected ?? true };
@@ -60,6 +67,9 @@ function setup(
     bubbles,
     toast,
     now: () => options.now ?? 5_000,
+    ...(options.sit ? { sit: options.sit } : {}),
+    ...(options.itemName ? { itemName: options.itemName } : {}),
+    ...(options.assist ? { assist: options.assist } : {}),
   });
   const room = new FakeRoom();
   controller.setRoom(room);
@@ -338,6 +348,43 @@ describe('ChatController: input', () => {
     expect(linesOf(controller, 'system').slice(-GM_HELP_KEYS.length)).toEqual([...GM_HELP_KEYS]);
   });
 
+  it('M4.8: /sednout and /vstat go to the app, never to the server as chat', () => {
+    const sit = vi.fn();
+    const { controller, sent } = setup({ sit });
+    expect(controller.submit('/sednout')).toEqual({ clear: true });
+    expect(controller.submit('/vstat')).toEqual({ clear: true });
+    expect(sit.mock.calls).toEqual([[null], [false]]);
+    expect(sent).toEqual([]);
+    expect(CHAT_HELP_KEYS).toContain('ui.rest.chat_help');
+  });
+
+  it('M7: /assist goes to the app and shows its notice; never sent as chat', () => {
+    const assist = vi.fn((name: string) =>
+      name === 'Bořek' ? null : { i18nKey: 'ui.skills.assist_not_found', params: { name } },
+    );
+    const { controller, sent } = setup({ assist });
+    expect(controller.submit('/assist Bořek')).toEqual({ clear: true });
+    expect(controller.submit('/assist Dana')).toEqual({ clear: true });
+    expect(assist.mock.calls).toEqual([['Bořek'], ['Dana']]);
+    expect(linesOf(controller, 'system')).toEqual(['ui.skills.assist_not_found']);
+    expect(controller.submit('/assist')).toEqual({ clear: false });
+    expect(sent).toEqual([]);
+    expect(CHAT_HELP_KEYS).toContain('ui.skills.assist_help');
+  });
+
+  it('M7: without the app hook /assist is an unknown command', () => {
+    const { controller } = setup();
+    expect(controller.submit('/assist Bořek')).toEqual({ clear: false });
+    expect(linesOf(controller, 'system')).toEqual(['ui.chat.unknown_command']);
+  });
+
+  it('M4.8: without the app hook /sednout is an unknown command', () => {
+    const { controller, sent } = setup();
+    expect(controller.submit('/sednout')).toEqual({ clear: false });
+    expect(linesOf(controller, 'system')).toEqual(['ui.chat.unknown_command']);
+    expect(sent).toEqual([]);
+  });
+
   it('shows usage notices locally and keeps the typed text', () => {
     const { controller, sent } = setup();
     expect(controller.submit('/w')).toEqual({ clear: false });
@@ -471,5 +518,118 @@ describe('chat keys', () => {
     expect(preventDefault).toHaveBeenCalledTimes(2);
     unbind();
     expect(target.removeEventListener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ChatController M5 (GM give, Deník lines)', () => {
+  it('translates the item id of a /gm give result through the catalog', () => {
+    const { controller, room } = setup({ itemName: (id) => `name:${id}` });
+    room.emit('gm_result', {
+      cmd: 'give',
+      ok: true,
+      params: { name: 'Borek', qty: 2, item: 'item.wolf_pelt' },
+    });
+    const lines = controller.model.linesOf('system');
+    expect(lines.map((line) => (line.kind === 'chat' ? '' : line.params))).toEqual([
+      { name: 'Borek', qty: 2, item: 'name:item.wolf_pelt' },
+    ]);
+    room.emit('gm_result', { cmd: 'give', ok: false, reason: 'give_failed' });
+    expect(linesOf(controller, 'system')).toEqual([
+      'ui.gm.result.given',
+      'ui.gm.result.give_failed',
+    ]);
+  });
+
+  it('adds Deník lines from outside (loot) and lists /gm give in the GM help', () => {
+    const { controller } = setup();
+    controller.addJournal({ i18nKey: 'ui.loot.journal_item', params: { item: 'Kyj' } });
+    controller.addJournal(null);
+    expect(linesOf(controller, 'journal')).toEqual(['ui.loot.journal_item']);
+    expect(GM_HELP_KEYS).toContain('ui.gm.help_give');
+  });
+});
+
+describe('ChatController M5.1 (event announcements, GM event results)', () => {
+  /** A controller whose translator marks what it translated. */
+  function eventSetup() {
+    const controller = new ChatController({
+      t: (key, params) => (params ? `T(${key})${JSON.stringify(params)}` : `T(${key})`),
+      send: () => true,
+      settings: createChatSettingsStore({ storage: null }),
+      filter: null,
+      ownName: 'Ája',
+      now: () => 1,
+    });
+    const room = new FakeRoom();
+    controller.setRoom(room);
+    const paramsOf = (tab: ChatTab) =>
+      controller.model.linesOf(tab).map((line) => (line.kind === 'chat' ? null : line.params));
+    return { controller, room, paramsOf };
+  }
+
+  it('translates the event name of notice.event.* and copies outcomes to the Deník', () => {
+    const { controller, room, paramsOf } = eventSetup();
+    room.emit('system_msg', {
+      i18nKey: 'notice.event.announced',
+      params: { name: 'event.ashen_raid.name', seconds: 60 },
+    });
+    room.emit('system_msg', {
+      i18nKey: 'notice.event.success',
+      params: { name: 'event.ashen_raid.name' },
+    });
+    room.emit('system_msg', { i18nKey: 'notice.event.xp_boost_on', params: { factor: 2 } });
+    room.emit('system_msg', { i18nKey: 'system.announce', params: { name: 'event.x.name' } });
+    expect(paramsOf('system')).toEqual([
+      { name: 'T(event.ashen_raid.name)', seconds: 60 },
+      { name: 'T(event.ashen_raid.name)' },
+      { factor: 2 },
+      { name: 'event.x.name' },
+    ]);
+    expect(linesOf(controller, 'journal')).toEqual([
+      'notice.event.success',
+      'notice.event.xp_boost_on',
+    ]);
+    expect(paramsOf('journal')).toEqual([{ name: 'T(event.ashen_raid.name)' }, { factor: 2 }]);
+  });
+
+  it('translates the event param of GM event results; xp off keeps its own key', () => {
+    const { controller, room, paramsOf } = eventSetup();
+    room.emit('gm_result', {
+      cmd: 'event_start',
+      ok: true,
+      params: { event: 'event.gate_drill.name' },
+    });
+    room.emit('gm_result', { cmd: 'event_xp', ok: true, i18nKey: 'ui.gm.result.event_xp_off' });
+    room.emit('gm_result', {
+      cmd: 'event_xp',
+      ok: true,
+      i18nKey: 'ui.gm.result.event_xp_set',
+      params: { factor: 2 },
+    });
+    room.emit('gm_result', {
+      cmd: 'event_start',
+      ok: false,
+      reason: 'unknown_event',
+      params: { name: 'event.nope' },
+    });
+    expect(linesOf(controller, 'system')).toEqual([
+      'ui.gm.result.event_started',
+      'ui.gm.result.event_xp_off',
+      'ui.gm.result.event_xp_set',
+      'ui.gm.result.unknown_event',
+    ]);
+    expect(paramsOf('system')).toEqual([
+      { event: 'T(event.gate_drill.name)' },
+      undefined,
+      { factor: 2 },
+      { name: 'event.nope' },
+    ]);
+    expect(GM_HELP_KEYS).toEqual(
+      expect.arrayContaining([
+        'ui.gm.help_event_start',
+        'ui.gm.help_event_stop',
+        'ui.gm.help_event_xp',
+      ]),
+    );
   });
 });

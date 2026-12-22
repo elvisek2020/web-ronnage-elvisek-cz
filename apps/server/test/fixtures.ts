@@ -15,12 +15,25 @@ import type { GameServerDeps } from '../src/app';
 import { createEmailVerificationGate } from '../src/auth/email-verification';
 import { CharacterSaveBarrier } from '../src/characters/save-barrier';
 import { createMetrics } from '../src/metrics';
+import { inventoryRulesOf } from '../src/inventory';
+import { createMemoryEventRepository } from '../src/persistence/memory-events';
+import { createMemoryInventoryRepository } from '../src/persistence/memory-inventory';
 import { createMemoryModerationRepository } from '../src/persistence/memory-moderation';
 
 /** Balance used by server tests (M2: `movement` and `aoi` are read by the sim modules). */
 export const TEST_BALANCE: ContentBundle['balance'] = {
   xp_curve: { base: 100, exponent: 2, max_level: 10 },
-  inventory: { slots: 20 },
+  // M5: bag of 20 places; loot rules as content/balance.yaml at M5 design time.
+  inventory: { slots: 20, max_stack: 999, use_cooldown_s: 10 },
+  loot: {
+    protect_s: 30,
+    despawn_s: 120,
+    pickup_range_m: 2.5,
+    approach_max_m: 30,
+    nearest_radius_m: 12,
+    scatter_radius_m: 0.9,
+    max_ground_items: 400,
+  },
   currency: { id: 'currency.test_coin', name_key: 'currency.test_coin.name' },
   character: { max_per_account: 1, name: { min_length: 3, max_length: 16 }, reserved_names: [] },
   movement: {
@@ -35,7 +48,8 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     search_budget_per_tick: 120000,
     search_nodes_when_busy: 2000,
     max_waypoints: 48,
-    // M4.5 (ADR 0016): running, same numbers as content/balance.yaml at design time.
+    // M4.5 (ADR 0016): running at the M4.5 design value; tests pin it on purpose and do not follow
+    // content/balance.yaml (M4.8.1 raised the real run_factor to 1.8).
     run_factor: 1.4,
     run_combat_lockout_s: 4,
     // M4.6 (ADR 0022): keyboard steering timeout, as in content/balance.yaml.
@@ -63,6 +77,7 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     player_hp_pct_per_s: 0.02,
     player_mp_pct_per_s: 0.02,
     mob_hp_pct_per_s: 0.1,
+    sit_factor: 3,
   },
   spawn: { corpse_s: 4, spawn_attempts: 20 },
   ai: {
@@ -91,7 +106,23 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     crit_max: 0.35,
   },
   // M4.5: difficulty colour bands (client presentation; the server only validates them).
-  ui: { con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 } },
+  ui: {
+    con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 },
+    rarity_colors: { common: '#d9d4c7', uncommon: '#62c556', rare: '#4f95e8', epic: '#b06ae6' },
+    rare_mob_color: '#e8c04a',
+  },
+  // M7 (ADR 0031): as in content/balance.yaml at design time.
+  skills: {
+    gcd_s: 1,
+    range_tolerance_m: 0.5,
+    miss_chance: 0.03,
+    magic_crit_chance: 0.05,
+    heal_variance: 0.1,
+    max_effects_per_entity: 12,
+    mob_use_chance: 0.35,
+    interrupt_on_damage: false,
+    hotbar_slots: 5,
+  },
 };
 
 /**
@@ -296,6 +327,8 @@ export const TEST_CLASS: ContentBundle['classes'][string] = {
   growth: { patk: 0, pdef: 0, matk: 0, mdef: 0 },
   starting_zone: TEST_ZONE.id,
   starting_items: [],
+  // M7: skill tests pass their own class (`skills` content of M7.md §8.6).
+  skills: [],
 };
 
 /** Content with TEST_ZONE and TEST_CLASS (what the real GAME_MODULES need to run). */
@@ -435,6 +468,10 @@ export function testDeps(overrides: Partial<GameServerDeps> = {}): GameServerDep
     // M4.7: every account is a player without sanctions unless a test sets otherwise.
     moderation: createMemoryModerationRepository(),
     moderationPollIntervalS: 0,
+    // M5: in-memory InventoryService on the test content (room tests may pass their own).
+    inventory: createMemoryInventoryRepository(inventoryRulesOf(testContent())),
+    // M5.1: in-memory event history and CLI queue (room tests may pass their own).
+    events: createMemoryEventRepository(),
     tickRateHz: 10,
     serverVersion: '20260101.0000',
     logger: pino({ level: 'silent' }),
@@ -460,6 +497,7 @@ export function testMob(
     id,
     name_key: `${id}.name`,
     level: overrides.level ?? 1,
+    rank: 'normal',
     appearance: { model: 'boar', color: '#7a5230', scale: 1.25 },
     stats: {
       hp: 50,
@@ -477,6 +515,7 @@ export function testMob(
     xp: 10,
     sp: 1,
     respawn_s: overrides.respawnS ?? 10,
+    skills: [],
   };
 }
 

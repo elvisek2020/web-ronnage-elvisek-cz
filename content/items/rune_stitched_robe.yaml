@@ -1,0 +1,12 @@
+id: item.rune_stitched_robe
+name_key: item.rune_stitched_robe.name
+type: armor
+slot: chest
+rarity: rare
+icon: robe
+classes: [class.rune_mage]
+req_level: 4
+stats: { matk: 3, mdef: 6, max_mp: 15 }
+price: 400
+stackable: false
+enchantable: false

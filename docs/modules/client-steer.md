@@ -141,7 +141,11 @@ v produkčním buildu se parametr ignoruje.
 Blok `ui.steer` v `content/i18n/cs.yaml` (povinné klíče v
 `tools/content-build/src/steer-i18n-keys.ts`): názvy akcí `ui.steer.action.*`, `auto_follow`,
 `auto_follow_hint`, `stop_moved {key}`, `lag_active {ms}` a nápověda ovládání `ui.steer.hint`
-(nahrazuje `ui.hud.hint`, ukazuje i pohybové klávesy podle aktuálního přiřazení).
+(nahrazuje `ui.hud.hint`, ukazuje i pohybové klávesy podle aktuálního přiřazení). Od M4.8 začíná
+nápověda schématem myši („Levé tlačítko: chůze, na tvora útok“, v režimu `second_click` „na
+vybraného tvora útok“ přes ICU `select` parametru `{clickAttack}`) a má navíc parametr `{sit}`
+(první klávesa akce `sit`, výchozí `V`); aplikace je vyplní v `controlsHint` a obnoví při změně
+kláves nebo režimu útoku ([client-mouse.md](client-mouse.md)).
 
 ## Testy
 
@@ -155,7 +159,10 @@ doznívání odchylky, skok, `null` záměr, ukončující potvrzení, pojistka,
 
 ## Omezení
 
-- Kolize kamery se zdmi, skákání a ovládání myší oběma tlačítky nejsou (mimo rozsah M4.6).
+- Kolize kamery se zdmi a skákání nejsou (mimo rozsah M4.6). Schéma myši (levé tlačítko útočí,
+  pravé interaguje) přidal M4.8, viz [client-mouse.md](client-mouse.md).
+- M4.8: sezení zastaví řízení klávesami na serveru; klient před odesláním `sit {sit: true}`
+  uvolní držené klávesy (`takeOverFromKeys`), nová klávesa postavu zvedne a rozejde.
 - Na přechodu mezi záměry může server udělat o krok víc nebo méně než klient (zpráva dorazí těsně
   před tickem nebo po něm); projeví se jako krátká plynulá korekce (ADR 0022 §5).
 - Ostatní hráči vidí řízenou postavu přes běžnou interpolaci `PlayerState` (asi 120 ms zpět).

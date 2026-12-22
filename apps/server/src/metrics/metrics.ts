@@ -40,8 +40,8 @@ export interface ServerMetrics {
    */
   readonly charactersCreated: Counter<'result'>;
   /**
-   * result: ok | outdated | invalid | unauthorized | email_not_verified (M4.1) |
-   * character_not_found | duplicate | error
+   * result: ok | outdated | invalid | unauthorized | email_not_verified (M4.1) | banned (M4.7) |
+   * maintenance (P1.2) | character_not_found | duplicate | error
    */
   readonly zoneJoins: Counter<'result'>;
   /** Older connections kicked because the same character joined again. */
@@ -123,7 +123,10 @@ export interface ServerMetrics {
   readonly passwordResets: Counter<'result'>;
   /** POST /api/bug-report; result: ok | invalid_request | rate_limited | error */
   readonly bugReports: Counter<'result'>;
-  /** Rows deleted by the housekeeping job; kind: bug_report | password_reset_token | player_report */
+  /**
+   * Rows deleted by the housekeeping job; kind: bug_report | password_reset_token | player_report |
+   * telemetry_heat (P1.2)
+   */
   readonly housekeepingDeleted: Counter<'kind'>;
   /** Housekeeping runs; result: ok | error */
   readonly housekeepingRuns: Counter<'result'>;
@@ -155,6 +158,94 @@ export interface ServerMetrics {
   readonly moderationKicks: Counter<'reason'>;
   /** Moderation poll runs; result: ok | error */
   readonly moderationPolls: Counter<'result'>;
+
+  // --- M4.8: resting (ADR 0025) ---
+  /** `sit` intents processed by the sim; result: ok | invalid | dead | in_combat */
+  readonly sitRequests: Counter<'result'>;
+  /** Seated characters that stood up; reason: command | action | attacked | died */
+  readonly standUps: Counter<'reason'>;
+
+  // --- P1.2: announced maintenance (ADR 0026, docs/milestones/P1.2.md §7) ---
+  /** 0 = no open window, 1 = scheduled (countdown), 2 = closed (joins refused with 4010). */
+  readonly maintenanceState: Gauge;
+  /** `server_notice` broadcasts (one per broadcast, not per client); kind: `SERVER_NOTICE_KINDS` */
+  readonly maintenanceNotices: Counter<'kind'>;
+  /** Wall time of a maintenance drain (despawn every character, final saves, close connections). */
+  readonly maintenanceDrainDuration: Histogram;
+  /** Maintenance window polls (MaintenanceMonitor); result: ok | error */
+  readonly maintenancePolls: Counter<'result'>;
+
+  // --- P1.2: server telemetry from the sim EventBus (low cardinality, no per-user labels) ---
+  /** Level-ups by the level reached, in bands of five; band: 2-5 | 6-10 | 11-15 | 16-20 */
+  readonly levelUpsByBand: Counter<'band'>;
+  /** Player deaths (`vitals.died` of a player entity); cause: mob | other */
+  readonly playerDeaths: Counter<'cause'>;
+  /**
+   * Newcomer funnel, one increment per account/character reaching a step; step:
+   * `NEWCOMER_FUNNEL_STEPS` (account_created | email_verified | character_created | first_kill |
+   * level_2 | level_5)
+   */
+  readonly newcomerFunnel: Counter<'step'>;
+  /** Length of a play session in seconds (`presence.player_entered` → `presence.player_left`). */
+  readonly sessionDuration: Histogram;
+  /** Live players per zone area (sampled every TELEMETRY_SAMPLE_INTERVAL_S); area: area id | none */
+  readonly playersByArea: Gauge<'zone' | 'area'>;
+  /** Player position samples added to the heat map (each = one player for one sample interval). */
+  readonly telemetryHeatSamples: Counter;
+  /** Heat map flushes to `telemetry_heat`; result: ok | error */
+  readonly telemetryHeatFlushes: Counter<'result'>;
+
+  // --- M5: loot and inventory (label values are fixed enums, never ids or names) ---
+  /** Drops that fell; kind: item | currency, rarity: common | uncommon | rare | epic */
+  readonly lootDropped: Counter<'kind' | 'rarity'>;
+  /** Drops that left the ground; reason: picked_up | despawned | evicted */
+  readonly lootRemoved: Counter<'reason'>;
+  /** Refused pickups; reason: `LOOT_REJECT_REASONS` keys */
+  readonly lootRejected: Counter<'reason'>;
+  /** Drops on the ground now. */
+  readonly lootOnGround: Gauge<'zone'>;
+  /**
+   * InventoryService transactions; reason: ledger reason, result: ok | conflict | already_claimed |
+   * invalid_state | not_found | db_error
+   */
+  readonly inventoryTx: Counter<'reason' | 'result'>;
+  /** Duration of one InventoryService transaction (ms), by ledger reason. */
+  readonly inventoryTxDuration: Histogram<'reason'>;
+  /** Refused inventory actions; action: equip | unequip | move | destroy | use, reason: keys */
+  readonly inventoryRejected: Counter<'action' | 'reason'>;
+  /** Currency moved; direction: in | out, reason: ledger reason */
+  readonly currencyFlow: Counter<'direction' | 'reason'>;
+  /** Named rare mobs spawned. */
+  readonly rareSpawns: Counter;
+  // --- M7: skills, effects, hotbar (ADR 0031, ADR 0032) ---
+  /** Player `skill_use` intents processed by the sim; skill: content id or `unknown`; result: ok | SKILL_REJECT_REASONS */
+  readonly skillUses: Counter<'skill' | 'result'>;
+  /** Skills executed by mobs (AI); skill: content id */
+  readonly mobSkillUses: Counter<'skill'>;
+  /** Ended casts (players and mobs); result: completed | interrupted */
+  readonly skillCasts: Counter<'result'>;
+  /** Interrupted casts; reason: CAST_INTERRUPT_REASONS */
+  readonly castInterrupts: Counter<'reason'>;
+  /** Effects put on entities (refreshes included); kind: buff | debuff | dot | hot */
+  readonly effectsApplied: Counter<'kind'>;
+  /** `hotbar_set` requests; result: ok | HOTBAR_REJECT_REASONS */
+  readonly hotbarSets: Counter<'result'>;
+  // --- M5.1: events lite (ADR 0033, docs/milestones/M5.1.md §7) ---
+  /** Invasions started; event: content id, source: schedule | gm | cli */
+  readonly eventsStarted: Counter<'event' | 'source'>;
+  /** Invasions ended; event: content id, outcome: EVENT_OUTCOMES */
+  readonly eventsEnded: Counter<'event' | 'outcome'>;
+  /**
+   * Invasion rewards; result: delivered | items_forfeited | inventory_failed | xp_forfeited (the
+   * inventory part committed after the despawn, no rejoin within hold_s) | forfeited (hold expired)
+   */
+  readonly eventRewards: Counter<'result'>;
+  /** Living invasion mobs of a zone (updated each step while a run exists). */
+  readonly eventMobsAlive: Gauge<'zone'>;
+  /** Effective XP factor of a zone (1 = no boost). */
+  readonly xpBoostFactor: Gauge<'zone'>;
+  /** `events` CLI requests applied by the server; action: start | stop | xp, result: EventRequestResult */
+  readonly eventRequests: Counter<'action' | 'result'>;
 }
 
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
@@ -168,9 +259,16 @@ const PATH_SEARCH_BUCKETS_MS = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 25, 50];
 /** One AI think pass over all mobs of a zone (includes their path searches). */
 const AI_TICK_BUCKETS_MS = [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 25];
 /** A* expansions; the last bucket is the M4.2 `max_search_nodes` cap (160 000). */
+/** M5: one InventoryService transaction (a few queries under a row lock). */
+const INVENTORY_TX_BUCKETS_MS = [0.5, 1, 2, 5, 10, 20, 50, 100, 250, 1000];
 const PATH_NODE_BUCKETS = [
   10, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 160000,
 ];
+
+/** P1.2: a maintenance drain is bounded by MAINTENANCE_DRAIN_TIMEOUT_S (default 20 s). */
+const MAINTENANCE_DRAIN_BUCKETS_MS = [50, 100, 250, 500, 1000, 2500, 5000, 10000, 20000, 30000];
+/** P1.2: play sessions from one minute to a long evening. */
+const SESSION_BUCKETS_S = [60, 300, 600, 1800, 3600, 7200, 14400, 28800];
 
 export function createMetrics(): ServerMetrics {
   const registry = new Registry();
@@ -457,6 +555,210 @@ export function createMetrics(): ServerMetrics {
       name: 'ronnage_moderation_polls_total',
       help: 'Moderation status polls of the zone room by result',
       labelNames: ['result'],
+      registers,
+    }),
+    sitRequests: new Counter({
+      name: 'ronnage_sit_requests_total',
+      help: 'sit intents by result (ok, invalid, dead, in_combat) (M4.8)',
+      labelNames: ['result'],
+      registers,
+    }),
+    standUps: new Counter({
+      name: 'ronnage_stand_ups_total',
+      help: 'Seated characters that stood up by reason (command, action, attacked, died) (M4.8)',
+      labelNames: ['reason'],
+      registers,
+    }),
+    // --- P1.2 ---
+    maintenanceState: new Gauge({
+      name: 'ronnage_maintenance_state',
+      help: 'Announced maintenance: 0 none, 1 scheduled, 2 closed (joins refused)',
+      registers,
+    }),
+    maintenanceNotices: new Counter({
+      name: 'ronnage_maintenance_notices_total',
+      help: 'server_notice broadcasts by kind',
+      labelNames: ['kind'],
+      registers,
+    }),
+    maintenanceDrainDuration: new Histogram({
+      name: 'ronnage_maintenance_drain_duration_ms',
+      help: 'Wall time of a maintenance drain (despawn, final saves, close)',
+      buckets: MAINTENANCE_DRAIN_BUCKETS_MS,
+      registers,
+    }),
+    maintenancePolls: new Counter({
+      name: 'ronnage_maintenance_polls_total',
+      help: 'Maintenance window polls by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    levelUpsByBand: new Counter({
+      name: 'ronnage_level_ups_by_band_total',
+      help: 'Level-ups by band of the level reached',
+      labelNames: ['band'],
+      registers,
+    }),
+    playerDeaths: new Counter({
+      name: 'ronnage_player_deaths_total',
+      help: 'Player deaths by cause (mob, other)',
+      labelNames: ['cause'],
+      registers,
+    }),
+    newcomerFunnel: new Counter({
+      name: 'ronnage_newcomer_funnel_total',
+      help: 'Newcomer funnel steps reached (account, verification, character, first kill, levels)',
+      labelNames: ['step'],
+      registers,
+    }),
+    sessionDuration: new Histogram({
+      name: 'ronnage_session_duration_seconds',
+      help: 'Play session length from spawn to leave',
+      buckets: SESSION_BUCKETS_S,
+      registers,
+    }),
+    playersByArea: new Gauge({
+      name: 'ronnage_players_by_area',
+      help: 'Live players per zone area (sampled)',
+      labelNames: ['zone', 'area'],
+      registers,
+    }),
+    telemetryHeatSamples: new Counter({
+      name: 'ronnage_telemetry_heat_samples_total',
+      help: 'Player position samples added to the heat map',
+      registers,
+    }),
+    telemetryHeatFlushes: new Counter({
+      name: 'ronnage_telemetry_heat_flushes_total',
+      help: 'Heat map flushes to the database by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    // --- M5 ---
+    lootDropped: new Counter({
+      name: 'ronnage_loot_dropped_total',
+      help: 'Ground drops by kind (item, currency) and rarity',
+      labelNames: ['kind', 'rarity'],
+      registers,
+    }),
+    lootRemoved: new Counter({
+      name: 'ronnage_loot_removed_total',
+      help: 'Ground drops removed by reason (picked_up, despawned, evicted)',
+      labelNames: ['reason'],
+      registers,
+    }),
+    lootRejected: new Counter({
+      name: 'ronnage_loot_rejected_total',
+      help: 'Refused loot pickups by reason',
+      labelNames: ['reason'],
+      registers,
+    }),
+    lootOnGround: new Gauge({
+      name: 'ronnage_loot_on_ground',
+      help: 'Ground drops lying in a zone',
+      labelNames: ['zone'],
+      registers,
+    }),
+    inventoryTx: new Counter({
+      name: 'ronnage_inventory_tx_total',
+      help: 'InventoryService transactions by ledger reason and result',
+      labelNames: ['reason', 'result'],
+      registers,
+    }),
+    inventoryTxDuration: new Histogram({
+      name: 'ronnage_inventory_tx_duration_ms',
+      help: 'Duration of one InventoryService transaction in milliseconds',
+      labelNames: ['reason'],
+      buckets: INVENTORY_TX_BUCKETS_MS,
+      registers,
+    }),
+    inventoryRejected: new Counter({
+      name: 'ronnage_inventory_rejected_total',
+      help: 'Refused inventory actions by action and reason',
+      labelNames: ['action', 'reason'],
+      registers,
+    }),
+    currencyFlow: new Counter({
+      name: 'ronnage_currency_flow_total',
+      help: 'Currency moved into (in) or out of (out) characters by ledger reason',
+      labelNames: ['direction', 'reason'],
+      registers,
+    }),
+    rareSpawns: new Counter({
+      name: 'ronnage_rare_spawns_total',
+      help: 'Named rare mobs spawned',
+      registers,
+    }),
+    skillUses: new Counter({
+      name: 'ronnage_skill_uses_total',
+      help: 'Player skill_use intents by skill and result (ok or reject reason) (M7)',
+      labelNames: ['skill', 'result'],
+      registers,
+    }),
+    mobSkillUses: new Counter({
+      name: 'ronnage_mob_skill_uses_total',
+      help: 'Skills executed by mobs by skill (M7)',
+      labelNames: ['skill'],
+      registers,
+    }),
+    skillCasts: new Counter({
+      name: 'ronnage_skill_casts_total',
+      help: 'Ended casts by result (completed, interrupted) (M7)',
+      labelNames: ['result'],
+      registers,
+    }),
+    castInterrupts: new Counter({
+      name: 'ronnage_cast_interrupts_total',
+      help: 'Interrupted casts by reason (M7)',
+      labelNames: ['reason'],
+      registers,
+    }),
+    effectsApplied: new Counter({
+      name: 'ronnage_effects_applied_total',
+      help: 'Effects applied or refreshed by kind (buff, debuff, dot, hot) (M7)',
+      labelNames: ['kind'],
+      registers,
+    }),
+    hotbarSets: new Counter({
+      name: 'ronnage_hotbar_sets_total',
+      help: 'hotbar_set requests by result (ok or reject reason) (M7)',
+      labelNames: ['result'],
+      registers,
+    }),
+    eventsStarted: new Counter({
+      name: 'ronnage_events_started_total',
+      help: 'Town invasions started by event and source (M5.1)',
+      labelNames: ['event', 'source'],
+      registers,
+    }),
+    eventsEnded: new Counter({
+      name: 'ronnage_events_ended_total',
+      help: 'Town invasions ended by event and outcome (M5.1)',
+      labelNames: ['event', 'outcome'],
+      registers,
+    }),
+    eventRewards: new Counter({
+      name: 'ronnage_event_rewards_total',
+      help: 'Invasion rewards by result (M5.1)',
+      labelNames: ['result'],
+      registers,
+    }),
+    eventMobsAlive: new Gauge({
+      name: 'ronnage_event_mobs_alive',
+      help: 'Living invasion mobs in a zone (M5.1)',
+      labelNames: ['zone'],
+      registers,
+    }),
+    xpBoostFactor: new Gauge({
+      name: 'ronnage_xp_boost_factor',
+      help: 'Effective XP factor of a zone, 1 = no boost (M5.1)',
+      labelNames: ['zone'],
+      registers,
+    }),
+    eventRequests: new Counter({
+      name: 'ronnage_event_requests_total',
+      help: 'events CLI requests applied by the server by action and result (M5.1)',
+      labelNames: ['action', 'result'],
       registers,
     }),
   };

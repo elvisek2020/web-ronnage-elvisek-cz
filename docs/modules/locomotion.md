@@ -12,9 +12,9 @@ při běhu, jinak 1. Změna za chůze přečasuje rozběhnutou cestu (bez novéh
 
 ## Závislosti
 
-- `dependsOn`: `['movement', 'presence', 'vitals', 'combat']` – `setSpeedFactor` (movement),
-  události `presence.player_entered`, `vitals.damaged`, `vitals.respawned` a
-  `combat.attack_resolved`; vše jen přes `index.ts` a `EventBus`. Pravidla běhu nejsou přímo
+- `dependsOn`: `['movement', 'presence', 'vitals', 'combat', 'skills']` (M7 přidal `skills`) –
+  `setSpeedFactor` (movement), události `presence.player_entered`, `vitals.damaged`,
+  `vitals.respawned`, `combat.attack_resolved` a (M7) `skills.hit`; vše jen přes `index.ts` a `EventBus`. Pravidla běhu nejsou přímo
   v `movement`, protože ten nesmí záviset na `vitals` a `combat` (ty závisí na něm).
 - Obsah (`contentSchemas`): `balance.movement` (`run_factor`, `run_combat_lockout_s`).
 
@@ -95,27 +95,35 @@ ještě doběhne a od dalšího jde.
 **Řízení klávesami (M4.6, [ADR 0022](../adr/0022-wasd-steering.md)):** modul se nemění. Záměr
 běhu platí i pro WASD: server ze zprávy `steer {…, run}` zařadí nejdřív `locomotion.set_run`
 a pak `movement.steer` ve stejném ticku. Systém `movement.steer` čte násobič `SpeedFactor` při
-každém kroku (5 m/s → 512 jednotek po 1/1024 m, běh 7 m/s → 717), takže přepnutí běhu, bojový zámek
+každém kroku (5 m/s → 512 jednotek po 1/1024 m, běh 9 m/s → 922, s testovací balancí 7 m/s → 717),
+takže přepnutí běhu, bojový zámek
 i odemčení platí od dalšího kroku řízení; `movement.retimed` se u řízení neemituje (žádná cesta).
-Testy v `locomotion.test.ts` (`keyboard steering`): `set_run` + řízení dává kroky 717 jednotek,
+Testy v `locomotion.test.ts` (`keyboard steering`, testovací `run_factor` 1,4): `set_run` + řízení
+dává kroky 717 jednotek,
 vypnutí běhu 512 bez `retimed`, zámek po zásahu 512 a po vypršení prodlevy znovu 717.
 
 ## Data a balanc
 
 `content/balance.yaml`, sekce `movement`:
 
-| Klíč                   | Hodnota | Význam                                                                                |
-| ---------------------- | ------- | ------------------------------------------------------------------------------------- |
-| `run_factor`           | 1,4     | rychlost běhu = `player_speed_mps × run_factor` (5 × 1,4 = 7 m/s); 1 = běh vypnutý    |
-| `run_combat_lockout_s` | 4       | po každém úderu nebo zásahu (rozdaném i přijatém) se 4 s nedá běžet; 0 = běh i v boji |
+| Klíč                   | Hodnota | Význam                                                                                                         |
+| ---------------------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| `run_factor`           | 1,8     | rychlost běhu = `player_speed_mps × run_factor` (5 × 1,8 = 9 m/s od M4.8.1, dřív 1,4 = 7 m/s); 1 = běh vypnutý |
+| `run_combat_lockout_s` | 4       | po každém úderu nebo zásahu (rozdaném i přijatém) se 4 s nedá běžet; 0 = běh i v boji                          |
 
 Hráčské texty (indikátor „V boji jen chůze“, přepínač běhu) jsou v `content/i18n/cs.yaml`
 (blok `ui.run`, klient).
 
+Krok řízení při 9 m/s a 10 Hz je 922/1024 m a kolize ho dělí na 4 podkroky po nejvýš půl buňky,
+takže zdi platí přesně (`packages/shared/src/steering.test.ts`). Klient zrychlí klip běhu až na
+1,8× (`RUN_CLIP_SCALE_MAX`), aby nohy neklouzaly.
+
 ## Testy
 
 `locomotion/locomotion.test.ts` (seed 42, `ManualClock`, skutečné moduly spatial, presence,
-movement, vitals, combat, spawn, ai a locomotion, ručně sestavený mob bez mozku):
+movement, vitals, combat, spawn, ai a locomotion, ručně sestavený mob bez mozku). Testovací
+balance (`packages/sim/src/testing`) drží `run_factor` 1,4 záměrně, čísla níže (7 m/s, 717) jsou
+proto testovací:
 
 - `Run` po vstupu bez události, `runStateOf` `null` u moba a neznámé entity;
 - `set_run` zapnutý → `move_to` jde 7 m/s, událost `run_changed`, idempotentní opakování bez
@@ -141,3 +149,14 @@ Křížové scénáře v `ai/ai.test.ts`: odemčený běžící hráč uteče ry
 jde a mob ho dožene. Invariant `run_lockout` v `tools/sim-runner`: zamčená entita nikdy nejde po
 cestě bez `fixedSpeed` rychleji než `player_speed_mps` (+1e-9). Scénář `walkers` nechá běhat
 každého druhého chodce (sudé indexy), scénář `combat` i bojovníky.
+
+## M7 (ADR 0031)
+
+- Každé `skills.hit` (i minutí) zamkne běh útočníkovi i cíli stejně jako úder auto-útoku. Tik
+  dot zamyká přes `vitals.damaged`, samotné oslabení bez poškození běh nezamyká (zpomalení už
+  rychlost snižuje).
+- `setSpeedFactor` má od M7 zdroje: `locomotion` volá výchozí zdroj `locomotion` (běh), modul
+  `effects` zdroj `effects` (zpomalení, zrychlení). `SpeedFactor` je jejich součin: běh 1,8 ×
+  zpomalení 0,5 = 0,9. Konec běhu nebo konec zpomalení přečasuje běžící cestu jen o svou část.
+- Pořadí rozlišení: `… progression, skills, ai, locomotion, rest`. Test zámku po zásahu
+  dovedností: `skills/skills.test.ts`, skládání se zpomalením: `effects/effects.test.ts`.

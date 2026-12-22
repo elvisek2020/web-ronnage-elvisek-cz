@@ -27,4 +27,16 @@ mp_per_level: 4
 combat: { patk: 16, pdef: 15, matk: 6, mdef: 10, atk_speed: 1.0, attack_range: 1.8 }
 growth: { patk: 1.6, pdef: 1.4, matk: 0.5, mdef: 0.9 }
 starting_zone: zone.greenhollow
-starting_items: [item.oak_cudgel, item.healing_draught]
+# M5: starter kit, granted once on the first entry into the world (ledger reason `starter_kit`);
+# equipment pieces go straight onto the paper doll, the rest into the bag (a repeated id = one more
+# piece; stackables stack).
+starting_items:
+  [
+    item.oak_cudgel,
+    item.wooden_buckler,
+    item.leather_cap,
+    item.healing_draught,
+    item.healing_draught,
+  ]
+# M7 (ADR 0031): skill book order; the first three fill hotbar slots 3-5 by default.
+skills: [skill.heavy_blow, skill.iron_skin, skill.battle_cry, skill.hamstring, skill.second_wind]

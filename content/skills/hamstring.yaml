@@ -1,0 +1,17 @@
+# M7: warden, level 5. A low cut that slows the target down.
+id: skill.hamstring
+name_key: skill.hamstring.name
+desc_key: skill.hamstring.desc
+icon: tendon
+vfx: physical
+level_required: 5
+mp_cost: 8
+cooldown_s: 10
+cast_time_s: 0
+range_m: 2.5
+target: enemy
+effects:
+  - { kind: damage, school: physical, power: 8, scaling: 0.7 }
+  - kind: debuff
+    modifiers: [{ stat: move_speed, factor: 0.6 }, { stat: atk_speed, factor: 0.85 }]
+    duration_s: 5

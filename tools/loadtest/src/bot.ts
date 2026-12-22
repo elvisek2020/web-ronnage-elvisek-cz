@@ -6,7 +6,10 @@
  * every `steer_ack` against the zone's collision grid; it also predicts its own steering with the
  * browser client's `SteerPredictor` and records the error against every `steer_ack` (`--lag`
  * delays its steering traffic like `?lag=` in the client). M4.7: with `--chat` the bot says lines in
- * Okolí through ChatController. `start` never throws: failures end up in `report`.
+ * Okolí through ChatController. M5: with `--loot` the bot picks up drops after its kills through
+ * LootController and tracks its inventory revision. M7: with `--skills` the bot uses its first
+ * known damage skill on its auto-attack target through SkillController. `start` never throws:
+ * failures end up in `report`.
  */
 import { Client, type Room } from '@colyseus/sdk';
 import {
@@ -15,16 +18,25 @@ import {
   ZONE_ROOM_NAME,
   playerKey,
   type AutoAttackMessage,
+  type CastEndMessage,
+  type CastMessage,
   type ChatMessage,
   type ChatRejectedMessage,
   type CombatEventsMessage,
   type CombatRejectedMessage,
+  type CooldownsMessage,
   type ErrorMessage,
+  type InventoryDeltaMessage,
+  type InventoryMessage,
+  type InventoryRejectedMessage,
+  type LootRejectedMessage,
   type MoveRejectedMessage,
   type PathMessage,
   type RunStateMessage,
   type SelfMessage,
   type ServerMessageType,
+  type SkillRejectedMessage,
+  type SkillsMessage,
   type SteerAckMessage,
   type WelcomeMessage,
   type ZoneStateView,
@@ -33,8 +45,10 @@ import { SteerPredictor, type CollisionGrid } from '@ronnage/shared';
 import { BotFailure, type BotApi } from './api';
 import { ChatController, emptyChatCounters } from './chat';
 import { CombatController, type VisibleMob } from './combat';
+import { emptyLootCounters, LootController } from './loot';
 import { pickWalkTarget, type BotGrid, type Random } from './nav';
 import { countPathSpeed, emptySpeedCounters } from './run';
+import { SkillController, type SkillInfo } from './skills';
 import { isWallViolation, STEER_TIMING, SteerController, steerSpeedLimit } from './steer';
 import type { BotReport, VisibilitySample } from './summary';
 import { verifyBotEmail } from './verify';
@@ -53,16 +67,23 @@ export interface BotConfig {
   wanderRadiusM: number;
   /** `--attack`: attack the nearest visible mob now and then (M3). */
   attack: boolean;
+  /** M5 `--loot`: pick up drops after own kills. */
+  loot?: boolean;
+  /** M5: `balance.currency.id` (tells money from items in `inventory_delta.gained`). */
+  currencyId?: string;
   /** M4.5 `--run` share: this bot runs (`set_run` after every `self`, `run: true` in `move_to`). */
   run: boolean;
   /** M4.7 `--chat`: Okolí lines per minute (0 = silent). */
   chatPerMinute: number;
-  /** `balance.movement.run_factor` of the content bundle (path speed classification). */
-  runFactor: number;
   /** M4.6 `--steer` share: this bot steers (`steer` with heartbeats) instead of clicking. */
   steer: boolean;
   /** M4.6 `--lag`: simulated round trip (ms) of the steering traffic, 0 = none. */
   lagMs?: number;
+  /**
+   * M7 `--skills` share: skills of the content bundle (target, effect kinds) when this bot uses
+   * its first known damage skill on its auto-attack target; undefined = it never uses skills.
+   */
+  skillCatalog?: Readonly<Record<string, SkillInfo>>;
   random: Random;
   api: BotApi;
   /**
@@ -83,21 +104,66 @@ const JOIN_TIMEOUT_MS = 10_000;
 const READY_TIMEOUT_MS = 5_000;
 const LEAVE_TIMEOUT_MS = 5_000;
 
-/** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
-const IGNORED_MESSAGES: ServerMessageType[] = [
-  'vitals',
-  'xp_gain',
-  'level_up',
-  'progress',
-  'stats',
-  'inventory_delta',
-  'system_msg',
+/**
+ * Every S→C message type and whether the bot uses it (`handled`: an own `onMessage` in `listen`)
+ * or not (`ignored`: registered as a no-op so the SDK does not warn "onMessage() not registered").
+ * `satisfies` makes a new protocol message a type error until it is listed here.
+ */
+export const BOT_SERVER_MESSAGES = {
+  welcome: 'handled',
+  self: 'handled',
+  path: 'handled',
+  move_rejected: 'handled',
+  run_state: 'handled',
+  combat_events: 'handled',
+  vitals: 'ignored',
+  auto_attack: 'handled',
+  combat_rejected: 'handled',
+  died: 'handled',
+  xp_gain: 'ignored',
+  level_up: 'ignored',
+  progress: 'ignored',
+  stats: 'ignored',
+  system_msg: 'ignored',
+  error: 'handled',
   // M4.7: chat status, block list and GM/social answers (bots never block, report or use /gm)
-  'chat_status',
-  'block_list',
-  'gm_result',
-  'social_result',
-];
+  chat_message: 'handled',
+  chat_rejected: 'handled',
+  chat_status: 'ignored',
+  gm_result: 'ignored',
+  block_list: 'ignored',
+  social_result: 'ignored',
+  steer_ack: 'handled',
+  // M4.8: seated state and refused sit (bots never sit)
+  sit_state: 'ignored',
+  sit_rejected: 'ignored',
+  // M5: inventory and loot (LootController)
+  inventory: 'handled',
+  inventory_delta: 'handled',
+  inventory_rejected: 'handled',
+  loot_rejected: 'handled',
+  // P1.2: maintenance countdown/cancel/close notices (the zone closes the connection itself)
+  server_notice: 'ignored',
+  // M7: skills, cooldowns, refusals and casts (SkillController of `--skills` bots)
+  skills: 'handled',
+  cooldowns: 'handled',
+  skill_rejected: 'handled',
+  cast: 'handled',
+  cast_end: 'handled',
+  // M7: effect icons and the action bar (bots never edit their bar)
+  effects: 'ignored',
+  hotbar: 'ignored',
+  hotbar_rejected: 'ignored',
+  // M5.1 events lite (bots just fight; the event messages are ignored).
+  event_state: 'ignored',
+  event_progress: 'ignored',
+  event_reward: 'ignored',
+} as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
+
+/** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
+const IGNORED_MESSAGES = (Object.keys(BOT_SERVER_MESSAGES) as ServerMessageType[]).filter(
+  (type) => BOT_SERVER_MESSAGES[type] === 'ignored',
+);
 
 function timeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -137,10 +203,16 @@ export class Bot {
   private runOn = false;
   private runLocked = false;
   private chat: ChatController | undefined;
+  /** M5: created in the constructor (inventory messages may arrive before `ready`). */
+  private readonly looter: LootController;
+  /** M7: skill bots only (created at construction, fed before the join completes). */
+  private readonly skills: SkillController | undefined;
   private stopping = false;
 
   constructor(private readonly config: BotConfig) {
     this.runOn = config.run;
+    this.looter = new LootController(config.loot === true, config.currencyId);
+    this.skills = config.skillCatalog ? new SkillController(config.skillCatalog) : undefined;
     this.report = {
       label: config.label,
       joined: false,
@@ -156,7 +228,9 @@ export class Bot {
       },
       speeds: emptySpeedCounters(),
       chat: emptyChatCounters(),
+      loot: emptyLootCounters(),
       running: config.run,
+      ...(this.skills ? { skills: this.skills.counters } : {}),
       errors: {},
       drops: 0,
       unexpectedLeave: false,
@@ -221,6 +295,7 @@ export class Bot {
       }
       this.chat = new ChatController(config.random, config.chatPerMinute, Date.now(), config.index);
       this.report.chat = this.chat.counters;
+      this.report.loot = this.looter.counters;
       this.report.joined = true;
       if (!this.stopping) {
         this.timer = setInterval(() => this.step(), BOT_TICK_MS);
@@ -255,7 +330,9 @@ export class Bot {
           this.report.speeds,
           message,
           this.welcome.playerSpeedMps,
-          this.config.runFactor,
+          // The server's run factor (not the local bundle's): a running path is exactly
+          // playerSpeedMps * runFactor of the server that planned it.
+          this.welcome.runFactor,
         );
       }
       this.walker?.onPath(Date.now(), message);
@@ -288,9 +365,41 @@ export class Bot {
     room.onMessage('combat_events', (message: CombatEventsMessage) => {
       if (this.self === undefined) return;
       for (const event of message.events) {
-        if (event.src === this.self && event.killed) this.combat?.onKill();
+        if (event.src !== this.self) continue;
+        if (event.killed) {
+          this.combat?.onKill();
+          this.looter.onKill(Date.now());
+        }
+        // M7: a swing means the target is in reach; hits of the chosen skill are counted.
+        if (event.skill === undefined) this.skills?.onSwing(event.dst);
+        else if (event.skill === this.skills?.skill && event.heal !== true) {
+          this.skills.onHit(event.miss);
+        }
       }
     });
+    room.onMessage('inventory', (message: InventoryMessage) => {
+      this.looter.onInventory(message.revision);
+    });
+    room.onMessage('inventory_delta', (message: InventoryDeltaMessage) => {
+      this.looter.onDelta(message);
+    });
+    room.onMessage('loot_rejected', (message: LootRejectedMessage) => {
+      this.looter.onLootRejected(message.reason);
+    });
+    room.onMessage('inventory_rejected', (message: InventoryRejectedMessage) => {
+      this.looter.onInventoryRejected(message.reason);
+    });
+    room.onMessage('skills', (message: SkillsMessage) => this.skills?.onSkills(message.known));
+    room.onMessage('cooldowns', (message: CooldownsMessage) =>
+      this.skills?.onCooldowns(Date.now(), message),
+    );
+    room.onMessage('skill_rejected', (message: SkillRejectedMessage) =>
+      this.skills?.onRejected(Date.now(), message.reason),
+    );
+    room.onMessage('cast', (message: CastMessage) =>
+      this.skills?.onCast(Date.now(), message.castMs),
+    );
+    room.onMessage('cast_end', (message: CastEndMessage) => this.skills?.onCastEnd(message));
     room.onMessage('steer_ack', (message: SteerAckMessage) =>
       this.inbound(() => this.onSteerAck(message)),
     );
@@ -361,9 +470,20 @@ export class Bot {
       if (action?.type === 'respawn' || action?.type === 'attack') this.predictorStale = true;
       if (action?.type === 'respawn') room.send('respawn', {});
       else if (action?.type === 'attack') room.send('attack', { entityId: action.entityId });
+      // M7: a skill bot uses its damage skill on its auto-attack target when ready.
+      const use = this.skills?.tick(now, own?.dead ? null : this.combat.target);
+      if (use) room.send('skill_use', use);
       // Dead or auto-attacking: no walking (move_to would cancel the attack / be `immobile`).
       if (this.combat.busy) return;
     }
+    // M7: casting (or waiting for the answer to a skill_use): no walking or loot approach.
+    if (this.skills?.holding(now) === true) return;
+    // M5: pick up the drops of an own kill; walking waits for the answer (approach path).
+    if (this.looter.tick(now, own?.dead === true)) {
+      this.predictorStale = true;
+      room.send('loot_pickup_nearest', {});
+    }
+    if (this.looter.busy) return;
     // M4.6: steering bots move in steerStep, never with move_to.
     if (this.steerer) return;
     const request = this.walker.tick(
@@ -385,7 +505,12 @@ export class Bot {
     if (own && this.collision && isWallViolation(this.collision, own.x, own.z)) {
       steerer.recordWallViolation('state', own.x, own.z);
     }
-    const blocked = !own || own.dead || this.combat?.busy === true;
+    const blocked =
+      !own ||
+      own.dead ||
+      this.combat?.busy === true ||
+      this.looter.busy ||
+      this.skills?.holding(Date.now()) === true;
     this.advancePredictor();
     const before = steerer.currentSeq;
     const wasHolding = steerer.state === 'hold';

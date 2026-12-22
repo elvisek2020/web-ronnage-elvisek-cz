@@ -10,6 +10,7 @@ import {
 } from '@ronnage/protocol';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hashRefreshToken } from '../src/auth/refresh';
+import type { MaintenanceMonitor, MaintenanceWindowView } from '../src/maintenance/types';
 import {
   type ApiHarness,
   counterValue,
@@ -117,7 +118,64 @@ describe('API conventions', () => {
         ],
       },
       passwordReset: { enabled: true, linkTtlS: 3600, resendCooldownS: 60 },
+      maintenance: null,
     });
+  });
+
+  it('GET /api/meta carries the live maintenance window of the monitor (P1.2)', async () => {
+    let window: MaintenanceWindowView | null = null;
+    const nowSeen: number[] = [];
+    // Minimal fake with the documented info() semantics (docs/milestones/P1.2.md §3.3).
+    const monitor: MaintenanceMonitor = {
+      start: () => Promise.resolve(),
+      stop: () => {},
+      pollNow: () => Promise.resolve(),
+      current: () => window,
+      isClosed: (nowMs) => window !== null && nowMs >= window.shutdownAtMs,
+      info(nowMs) {
+        nowSeen.push(nowMs);
+        if (window === null) return null;
+        return {
+          shutdownAt: window.shutdownAtMs,
+          remainingMs: Math.max(0, window.shutdownAtMs - nowMs),
+          reason: window.reason,
+          closed: nowMs >= window.shutdownAtMs,
+        };
+      },
+      subscribe: () => () => {},
+    };
+    const local = createApiHarness();
+    const server = await startApiServer({ ...local.deps, maintenance: monitor });
+    try {
+      const meta = async () => {
+        const response = await request(server.baseUrl, 'GET', API_ROUTES.meta);
+        expect(response.status).toBe(200);
+        expect(response.headers.get('cache-control')).toBe('no-store');
+        return MetaResponseSchema.parse(response.body).maintenance;
+      };
+      expect(await meta()).toBeNull();
+      const shutdownAtMs = local.clock.now() + 10 * 60_000;
+      window = { id: 'w1', shutdownAtMs, reason: 'update', announcedAtMs: local.clock.now() };
+      expect(await meta()).toEqual({
+        shutdownAt: shutdownAtMs,
+        remainingMs: 600_000,
+        reason: 'update',
+        closed: false,
+      });
+      local.clock.advance(11 * 60_000);
+      expect(await meta()).toEqual({
+        shutdownAt: shutdownAtMs,
+        remainingMs: 0,
+        reason: 'update',
+        closed: true,
+      });
+      // The route asks the monitor with the API clock (deps.now), not Date.now().
+      expect(nowSeen.at(-1)).toBe(local.clock.now());
+      window = null;
+      expect(await meta()).toBeNull();
+    } finally {
+      await server.close();
+    }
   });
 
   it('rejects malformed JSON, wrong shapes, unknown fields and oversized bodies', async () => {

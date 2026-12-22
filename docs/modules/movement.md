@@ -260,20 +260,27 @@ na `movement.started` s jinou cestou než vlastní a na `stop_requested`). Cesty
 
 ## Události
 
-| Událost (`SimEvents`)           | Payload                                                       | Kdo ji emituje                                                                                                                                                                               | Kdo poslouchá                                                                                                  |
-| ------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `movement.started`              | `{ entity, seq, points, speed, tick, searchNodes, partial? }` | `planMove` (příkaz `movement.move_to`, systém `combat.update`, `ai`; i při nahrazení cesty)                                                                                                  | `ZoneRoom` (zpráva `path` vlastníkovi, histogram `path_search_nodes`), `combat` (zrušení auto-útoku)           |
-| `movement.stopped`              | `{ entity, reason, x, z, heading }`                           | systém `movement.advance` (`arrived`), `planMove` (`arrived` u triviálního kroku za chůze), `movement.stop` (`stopped`), `stopMoving` (`halted`), `movement.steer` (`steered`, M4.6)         | `ZoneRoom` (projekce `moving`), sim-runner                                                                     |
-| `movement.stop_requested`       | `{ entity }`                                                  | `movement.stop` při každém přijatém příkazu (po případném `stopped`)                                                                                                                         | `combat` (ruší auto-útok i bez chůze)                                                                          |
-| `movement.retimed` (M4.5)       | `{ entity, seq, points, speed, tick }`                        | `setSpeedFactor`, když přečasuje rozběhnutou cestu bez `fixedSpeed`                                                                                                                          | `ZoneRoom` (zpráva `path` s `retimed: true` vlastníkovi), sim-runner (`speed_bounded`)                         |
-| `movement.steer_started` (M4.6) | `{ entity, seq, tick }`                                       | `movement.steer` při přechodu neaktivní → aktivní (ne při novém úhlu za řízení)                                                                                                              | `ZoneRoom` (metrika `ronnage_steer_started_total`)                                                             |
-| `movement.steer_intent` (M4.6)  | `{ entity, seq, angle, tick }`                                | `movement.steer` při každém přijatém novém záměru s úhlem (i nový směr za řízení; ne heartbeat), po případném `steer_started`                                                                | `combat` (zrušení auto-útoku `command`)                                                                        |
-| `movement.steer_ended` (M4.6)   | `{ entity, seq, reason, x, z, tick }`                         | `movement.steer` (`released`, `immobile`), `planMove`, `movement.stop`, `stopSteering`, `movement.steer_reset` (`superseded`), systém `movement.steer` (`immobile`, `expired`, `superseded`) | `ZoneRoom` (metrika `ronnage_steer_ended_total{reason}`); potvrzení `steer_ack` server staví ze `steerStateOf` |
+| Událost (`SimEvents`)           | Payload                                                       | Kdo ji emituje                                                                                                                                                                               | Kdo poslouchá                                                                                                               |
+| ------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `movement.started`              | `{ entity, seq, points, speed, tick, searchNodes, partial? }` | `planMove` (příkaz `movement.move_to`, systém `combat.update`, `ai`; i při nahrazení cesty)                                                                                                  | `ZoneRoom` (zpráva `path` vlastníkovi, histogram `path_search_nodes`), `combat` (zrušení auto-útoku), `rest` (vstání, M4.8) |
+| `movement.stopped`              | `{ entity, reason, x, z, heading }`                           | systém `movement.advance` (`arrived`), `planMove` (`arrived` u triviálního kroku za chůze), `movement.stop` (`stopped`), `stopMoving` (`halted`), `movement.steer` (`steered`, M4.6)         | `ZoneRoom` (projekce `moving`), sim-runner                                                                                  |
+| `movement.stop_requested`       | `{ entity }`                                                  | `movement.stop` při každém přijatém příkazu (po případném `stopped`)                                                                                                                         | `combat` (ruší auto-útok i bez chůze)                                                                                       |
+| `movement.retimed` (M4.5)       | `{ entity, seq, points, speed, tick }`                        | `setSpeedFactor`, když přečasuje rozběhnutou cestu bez `fixedSpeed`                                                                                                                          | `ZoneRoom` (zpráva `path` s `retimed: true` vlastníkovi), sim-runner (`speed_bounded`)                                      |
+| `movement.steer_started` (M4.6) | `{ entity, seq, tick }`                                       | `movement.steer` při přechodu neaktivní → aktivní (ne při novém úhlu za řízení)                                                                                                              | `ZoneRoom` (metrika `ronnage_steer_started_total`)                                                                          |
+| `movement.steer_intent` (M4.6)  | `{ entity, seq, angle, tick }`                                | `movement.steer` při každém přijatém novém záměru s úhlem (i nový směr za řízení; ne heartbeat), po případném `steer_started`                                                                | `combat` (zrušení auto-útoku `command`), `rest` (vstání `action`, M4.8)                                                     |
+| `movement.steer_ended` (M4.6)   | `{ entity, seq, reason, x, z, tick }`                         | `movement.steer` (`released`, `immobile`), `planMove`, `movement.stop`, `stopSteering`, `movement.steer_reset` (`superseded`), systém `movement.steer` (`immobile`, `expired`, `superseded`) | `ZoneRoom` (metrika `ronnage_steer_ended_total{reason}`); potvrzení `steer_ack` server staví ze `steerStateOf`              |
 
 `movement.started` u `move_to` vzniká v obsluze příkazu, tedy před posunem v tomtéž ticku;
 přibližování v boji plánuje `combat.update` až po `movement.advance`, entita se tedy rozejde
 v dalším ticku. `points[0]` je vždy přesná pozice při plánování, poslední bod je (případně
 přichycený) cíl, u částečné cesty (`partial: true`, M4.2) bod řezu ve vzdálenosti `walkLimit`. `MovePath` je při emitování už zapsaná, posluchač tedy může číst `MovePath.by`.
+
+Sezení (M4.8, modul [rest](rest.md)): `movement` o sezení neví. Sedící postava vstane
+(`rest.sit_changed {reason: 'action'}`) ve stejném ticku, kdy pro ni vznikne `movement.started`
+(vlastní `move_to` i přiblížení `combat`) nebo `movement.steer_intent` (nový záměr řízení s úhlem).
+Odmítnutý `move_to`, heartbeat řízení (stejné `seq`), záměr bez úhlu ani `movement.stop` ji
+nezvednou. Příkaz `rest.sit` sám zastaví běžící cestu (`stopMoving` `halted`) a řízení
+(`stopSteering` `superseded`), než postava usedne.
 
 ## Systémy
 
@@ -288,7 +295,8 @@ Systém `movement.steer` (M4.6.md §4.3) pro každou aktivní entitu:
    `expired` (bez kroku); existuje `MovePath` (pojistka) → konec `superseded`.
 2. `speed = (MoveSpeed?.mps ?? player_speed_mps) × (SpeedFactor?.factor ?? 1)` (stejná funkce jako
    u `planMove`, čte se každý tick, takže běh i bojová prodleva platí od dalšího kroku),
-   `stepUnits = steerStepUnits(speed, tickMs)` (5 m/s → 512 jednotek, 7 m/s → 717).
+   `stepUnits = steerStepUnits(speed, tickMs)` (5 m/s → 512 jednotek, běh 9 m/s od M4.8.1 → 922 =
+   4 podkroky kolize, dřívějších 7 m/s → 717).
 3. `stepWithCollision(navGridFor(zóna), x, z, angle, stepUnits)` v jednotkách 1/1024 m: krok po
    osách v podkrocích nejvýš půl buňky, na zablokované buňce nebo okraji zóny se osa zastaví na
    hraně své buňky (skluz podél stěny, šikmou mezerou mezi dvěma blokovanými buňkami neprojde).
@@ -361,7 +369,7 @@ posílá jako `path {…, partial: true}`, klient ukáže `ui.world.partial_path
 
 - Základní rychlost (`MoveSpeed`, jinak `player_speed_mps`) a násobená rychlost počítají
   interní funkce v `api.ts` jedním způsobem pro `planMove` i `setSpeedFactor`, takže přečasovaná
-  a nově naplánovaná cesta mají přesně stejnou rychlost (5 × 1,4).
+  a nově naplánovaná cesta mají přesně stejnou rychlost (5 × 1,8 v obsahu, 5 × 1,4 v testech).
 - `setSpeedFactor` zapisuje komponentu i tehdy, když entita nejde nebo jde po cestě s
   `fixedSpeed`: násobič platí pro příští plán.
 - `points[0]` v `movement.retimed` je aktuální pozice entity (chybí-li `Position`, pole začíná
@@ -438,7 +446,7 @@ posílá jako `path {…, partial: true}`, klient ukáže `ui.world.partial_path
 - `steer.test.ts` (M4.6, seed 42, ručně kreslené mapy): první krok v ticku příkazu, 0,5 m/tick
   přesně na mřížce 1/1024 m, `steer_started` jen při přechodu do řízení, nový úhel restartuje
   `steps` a emituje jen `steer_intent`, `movement.steer_reset` (po resetu uložené ukončené `seq`
-  znovu rozjede postavu, aktivní záměr skončí `superseded`, idempotence a pořadí kontrol), `SpeedFactor` čtený každý tick (717 jednotek); pořadí kontrol (`invalid_actor` před
+  znovu rozjede postavu, aktivní záměr skončí `superseded`, idempotence a pořadí kontrol), `SpeedFactor` čtený každý tick (717 jednotek s testovacím násobičem 1,4); pořadí kontrol (`invalid_actor` před
   `invalid_payload`, striktní payload včetně zakázaného `run`), heartbeat a vypršení přesně po
   `steer_timeout_s` (bez kroku v ticku konce), heartbeat ukončený záměr neoživí, nové `seq` ano,
   `released` (i opakované bez události), `Immobile` (smrt za řízení → `immobile` v dalším ticku,
@@ -460,3 +468,21 @@ posílá jako `path {…, partial: true}`, klient ukáže `ui.world.partial_path
 - `tools/sim-runner/src/detour.test.ts` (M4.2, skutečný obsah a mapa): z tržiště (60,140) klik na
   (20,140) → částečná cesta dlouhá `max_path_length_m`; z (28,140) na (10,140) a z (112,250) na
   (126,250) → `detour`.
+
+## M7 (ADR 0031 §9)
+
+- **`setSpeedFactor(ctx, entity, factor, source = 'locomotion')`**: násobič se pamatuje pro každý
+  zdroj (`movement.speed_sources`, privátní: `locomotion` = běh, `effects` = zpomalení
+  a zrychlení), `SpeedFactor` je jejich součin v pořadí id zdroje oříznutý na
+  `SPEED_FACTOR_RANGE` (0,1–4). Násobek 1 zdroj odebere. Přečasování běžící cesty funguje jako
+  v M4.5 (podle výsledného součinu). Klient předpovídá stejně: `playerSpeedMps × (effects ×
+běh)`.
+- **Znehybnění** (`root` z modulu `effects`) je `Immobile {by: 'effects'}`: `effects` předtím
+  zastaví cestu (`stopMoving(…, 'halted')`) a řízení (`stopSteering(…, 'immobile')`), `move_to`
+  a nový směr řízení se pak odmítnou s `immobile`. Uvolní ho jen `effects` a jen s vlastním `by`;
+  smrt přepíše `by` na `vitals`.
+- Vlastní `movement.started`, `movement.steer_intent` a `movement.stop_requested` přeruší sesílání
+  dovednosti (odběr v `skills`).
+
+Testy: `movement.test.ts` (zdroje `SpeedFactor`, mez součinu), `effects/effects.test.ts`
+(zpomalení × běh, znehybnění).

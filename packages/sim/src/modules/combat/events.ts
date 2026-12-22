@@ -12,6 +12,13 @@ declare module '../../core/events' {
       reason: AutoAttackStopReason;
     };
     /**
+     * M7: the actor cleared its selection with `combat.target {entityId: null}` (Esc, takeover
+     * `clearCombatIntent`, combat-logout linger). Emitted after the Target removal and the
+     * `stopAutoAttack`, also when nothing was selected. `skills` drops the auto-attack resume of a
+     * running cast on it (the server never fights on for a client that cleared its intent).
+     */
+    'combat.target_cleared': { entity: EntityId };
+    /**
      * One swing was resolved (emitted BEFORE `applyDamage`, so `vitals.damaged` / `vitals.died`
      * follow it). `killed` = this hit takes the target to 0 HP.
      */

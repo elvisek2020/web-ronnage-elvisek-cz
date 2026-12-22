@@ -38,7 +38,9 @@ import {
 } from './chat-net';
 import type { ChatSettings, ChatSettingsStore } from './chat-settings';
 import {
+  eventSystemParams,
   journalOfDeath,
+  journalOfEventSystem,
   journalOfLevelUp,
   journalOfXpGain,
   RespawnTracker,
@@ -78,6 +80,21 @@ export interface ChatControllerOptions {
   toast?: (i18nKey: string, params?: MessageParams) => void;
   /** Epoch ms of local lines (tests pass a fixed clock). */
   now?: () => number;
+  /**
+   * M4.8 `/sednout` (null = toggle) and `/vstat` (false): `App.requestSit`. Absent = the command
+   * is answered like an unknown one.
+   */
+  sit?: (sit: boolean | null) => void;
+  /**
+   * M5: display name of an item or currency id (`gm_result` of `/gm give` carries the raw id in
+   * `params.item`); absent = the id stays as it is.
+   */
+  itemName?: (itemId: string) => string;
+  /**
+   * M7 `/assist <name>`: `App.assist` (takes the named player's target); returns the notice to
+   * show (not found, no target) or null when the target was taken. Absent = unknown command.
+   */
+  assist?: (name: string) => { i18nKey: string; params?: MessageParams } | null;
 }
 
 /** What the input does after `submit`. */
@@ -99,6 +116,10 @@ export const CHAT_HELP_KEYS = [
   'ui.chat.help_channel',
   'ui.chat.help_block',
   'ui.chat.help_report',
+  // M4.8: `/sednout`.
+  'ui.rest.chat_help',
+  // M7: `/assist`.
+  'ui.skills.assist_help',
   'ui.chat.help_help',
 ] as const;
 export const GM_HELP_KEYS = [
@@ -109,7 +130,15 @@ export const GM_HELP_KEYS = [
   'ui.gm.help_announce',
   'ui.gm.help_teleport',
   'ui.gm.help_summon',
+  'ui.gm.help_give',
+  // M5.1: `/gm event start|stop|xp`.
+  'ui.gm.help_event_start',
+  'ui.gm.help_event_stop',
+  'ui.gm.help_event_xp',
 ] as const;
+
+/** M5.1: an event name key in `gm_result.params.event` (`event.ashen_raid.name`). */
+const GM_EVENT_PARAM_KEY = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/u;
 
 /** Notices after which the typed text is kept (the player fixes a typo). */
 const KEEP_TEXT_NOTICES = new Set([
@@ -118,6 +147,8 @@ const KEEP_TEXT_NOTICES = new Set([
   'ui.chat.unknown_command',
   'ui.gm.usage',
   'ui.gm.unknown',
+  // M7: `/assist` without a valid name keeps the text.
+  'ui.skills.assist_help',
   'error.invalid_message',
 ]);
 
@@ -271,16 +302,20 @@ export class ChatController {
       this.chatStatus = status;
       this.statusListeners.emit(status);
     });
-    on('system_msg', toSystemMessage, (message) =>
+    on('system_msg', toSystemMessage, (message) => {
+      // M5.1: the `name` of an event announcement is an i18n key (translated first); outcomes and
+      // XP boost switches also go to the Deník.
+      const params = eventSystemParams(message.i18nKey, message.params, this.t);
       this.add({
         kind: 'system',
         ts: this.now(),
         i18nKey: message.i18nKey,
-        ...(message.params ? { params: message.params } : {}),
-      }),
-    );
+        ...(params ? { params } : {}),
+      });
+      this.journal(journalOfEventSystem(message.i18nKey, params));
+    });
     on('gm_result', toGmResult, (result) =>
-      this.notice(result.i18nKey, result.params, result.ok ? 'info' : 'error'),
+      this.notice(result.i18nKey, this.gmParams(result.params), result.ok ? 'info' : 'error'),
     );
     on('block_list', toBlockList, (list) => {
       this.blocks = list;
@@ -294,6 +329,24 @@ export class ChatController {
     on('xp_gain', toXpGain, (message) => this.journal(journalOfXpGain(message)));
     on('level_up', toLevelUp, (message) => this.journal(journalOfLevelUp(message)));
     on('died', toDied, (message) => this.journal(journalOfDeath(message, this.t)));
+  }
+
+  /**
+   * M5: `/gm give` results name the item by id: translate it through the item catalog. M5.1: the
+   * `event` param of the event commands is the event's name key: translate it.
+   */
+  private gmParams(params: MessageParams | undefined): MessageParams | undefined {
+    if (!params) return params;
+    const out: MessageParams = { ...params };
+    const { item, event } = params;
+    if (typeof item === 'string' && this.options.itemName) out.item = this.options.itemName(item);
+    if (typeof event === 'string' && GM_EVENT_PARAM_KEY.test(event)) out.event = this.t(event);
+    return out;
+  }
+
+  /** M5: a Deník line from outside the chat messages (loot, consumed and destroyed items). */
+  addJournal(entry: JournalEntry | null): void {
+    this.journal(entry);
   }
 
   /** The own `dead` flag from the state (respawn line in the Deník). */
@@ -352,6 +405,22 @@ export class ChatController {
         return { clear: true };
       case 'gm':
         return { clear: this.gm(intent.payload) };
+      case 'sit':
+        if (!this.options.sit) {
+          this.notice('ui.chat.unknown_command', { command: '/sednout' }, 'error');
+          return { clear: false };
+        }
+        this.options.sit(intent.sit);
+        return { clear: true };
+      case 'assist': {
+        if (!this.options.assist) {
+          this.notice('ui.chat.unknown_command', { command: '/assist' }, 'error');
+          return { clear: false };
+        }
+        const result = this.options.assist(intent.name);
+        if (result) this.notice(result.i18nKey, result.params, 'error');
+        return { clear: true };
+      }
       case 'notice': {
         const params = intent.usageKey
           ? { ...intent.params, usage: this.t(intent.usageKey) }

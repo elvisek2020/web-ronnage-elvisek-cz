@@ -9,22 +9,86 @@ i commity.
 alias pnpm='npx --yes pnpm@12.30.1'
 pnpm sim:run                                        # content build + scénář walkers, 1000 ticků
 pnpm sim:run -- --scenario combat
+pnpm sim:run -- --scenario loot                     # boj + kořist a inventář (M5)
 pnpm --filter @ronnage/sim-runner run start -- --scenario steer   # bez content buildu
+pnpm --filter @ronnage/sim-runner run start -- --scenario skills  # M7: dovednosti
+pnpm --filter @ronnage/sim-runner run start -- --scenario invasion  # M5.1: invaze na město
 pnpm --filter @ronnage/sim-runner run start -- --help
 ```
 
 ## Scénáře
 
-| Scénář    | Co dělá                                                                                                                                                                                 |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `idle`    | žádné příkazy, jen moby (`spawn.populate`) a invarianty                                                                                                                                 |
-| `walkers` | výchozí; 50 chodců chodí klikem (`movement.move_to`) na náhodné průchozí cíle, každý sudý běží (M4.5)                                                                                   |
-| `combat`  | jako `walkers`, každý druhý bojuje s nejbližším mobem a po smrti se oživí (M3, M4)                                                                                                      |
-| `steer`   | M4.6: chodci se řídí klávesami (`movement.steer`) přes simulovanou síť a model klienta měří odchylku predikce ([docs/milestones/M4.6.md](../../docs/milestones/M4.6.md) §9.1, ADR 0022) |
+| Scénář     | Co dělá                                                                                                                                                                                                                                                                                                                                                         |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `idle`     | žádné příkazy, jen moby (`spawn.populate`) a invarianty                                                                                                                                                                                                                                                                                                         |
+| `walkers`  | výchozí; 50 chodců chodí klikem (`movement.move_to`) na náhodné průchozí cíle, každý sudý běží (M4.5), každý desátý (index mod 10 = 5) si v cíli sedne (`rest.sit`, M4.8)                                                                                                                                                                                       |
+| `combat`   | jako `walkers`, každý druhý bojuje s nejbližším mobem a po smrti se oživí (M3, M4); sedá si 10 % chodců, kteří nebojují (index mod 10 = 4, M4.8)                                                                                                                                                                                                                |
+| `loot`     | M5: jako `combat`, bojovníci začínají se startovní výbavou třídy a starají se o kořist: pod 50 % HP vypijí lektvar, nasadí lepší předmět, při plné tašce zničí nejlevnější materiál a seberou nejbližší drop, který smějí vzít (`loot.pickup_nearest`); změny inventáře potvrzuje falešná InventoryService (`autoCommitInventory`, paměťová DB s účetní knihou) |
+| `steer`    | M4.6: chodci se řídí klávesami (`movement.steer`) přes simulovanou síť a model klienta měří odchylku predikce ([docs/milestones/M4.6.md](../../docs/milestones/M4.6.md) §9.1, ADR 0022)                                                                                                                                                                         |
+| `skills`   | M7: jako `combat`, bojovníci jsou střídavě třídy s dovednostmi (podle id) a kromě auto-útoku používají své známé dovednosti (`skills.use`), kdykoli je některá připravená ([docs/milestones/M7.md](../../docs/milestones/M7.md) §7.4, ADR 0031)                                                                                                                 |
+| `invasion` | M5.1: invaze `event.ashen_raid` z obsahu proti malé družině u východní brány (4 strážci, 2 runoví mágové, nečinná postava na náměstí, „odcházející“ strážce); běh skončí, jakmile invaze skončí a odměny jsou rozdané ([docs/milestones/M5.1.md](../../docs/milestones/M5.1.md) §6.6, ADR 0033)                                                                 |
 
 Každý scénář na začátku zaplní zónu moby a běží s invarianty pohybu (`positions_walkable`,
-`speed_bounded`, AOI), boje, progrese, běhu (`run_lockout`) a od M4.6 řízení
-(`steer_state_valid`).
+`speed_bounded`, AOI), boje, progrese, běhu (`run_lockout`), od M4.6 řízení
+(`steer_state_valid`), od M4.8 sezení (`sit_consistent`: sedící entita není mrtvá, nejde po
+`MovePath` a aktivně se neřídí) a od M7 dovedností (moby je používají ve všech scénářích):
+`mp_non_negative` (mana v 0..maxMp), `cooldown_respected` (žádné `skills.used` téže dovednosti
+dřív než po `cooldown_s` a žádný začátek dovednosti, tj. `skills.cast_started` nebo použití
+okamžité dovednosti, dřív než `balance.skills.gcd_s` po předchozím začátku), `effects_capped`
+(nejvýš `max_effects_per_entity` efektů) a `cast_not_moving` (sesílající entita nejde po
+`MovePath` a aktivně se neřídí).
+
+Scénář `loot` navíc kontroluje invarianty inventáře (M5, ADR 0027 a 0028):
+`ledger_matches_inventory` (součet řádků účetní knihy = držení v DB a obraz simulace bez čekající
+změny = řádek DB), `loot_committed_once` (žádný drop se nepotvrdí dvakrát) a `no_stale_claim`
+(zabraný drop patří čekající změně a na potvrzení čeká nejvýš omezený počet ticků). Souhrn vypíše
+`loot in <zóna>: drops …, pickups …, pickup requests … (accepted …), …, equips …, uses …,
+destroys …, commits …, rare spawns …` vedle souhrnu chodců (včetně sezení).
+
+Sedící chodec (M4.8) pošle `rest.sit {sit: true}` při každém příchodu do cíle a odpočívá po dobu
+pauzy; postavit ho nechává na simulaci (další `move_to` → `movement.started` → vstání `action`).
+Souhrn chodců končí `sits N: accepted A, rejected (…), stood up (…)` (odmítnutí `in_combat` po
+ráně moba, vstání podle důvodu `rest.sit_changed`).
+
+## Scénář `invasion` (M5.1)
+
+Běží na skutečném obsahu: zóna invaze `event.ashen_raid` (`content/events.yaml`), seed jako
+ostatní scénáře (výchozí 42). V ticku 1 se zaplní zóna moby a objeví se boti: 4 strážci úrovně 3
+a 2 runoví mágové úrovně 5 (znají `skill.mending_rune`) na krátké čáře pár metrů za východní
+branou, 1 nečinná postava na tržišti (nic nedělá, takže nemá příspěvek) a 1 „odcházející“ strážce.
+V ticku 10 přijde systémový příkaz `events.start {eventId: 'event.ashen_raid'}`. Každé 3 ticky:
+mrtvý bot pošle `vitals.respawn`, mág vyléčí nejzraněnějšího bojovníka pod 60 % HP runou
+uzdravení (je-li připravená), bot bez živého cíle zaútočí na nejbližšího živého útočníka do 22 m
+(`combat.attack`), jinak se vrátí na své místo. Odcházející strážce odejde (`presence.despawn`),
+jakmile začne vlna 2 a má aspoň 80 bodů, a vrátí se (se svým inventářem z falešné DB) 3 s po
+úspěchu, tedy dávno v `reward.hold_s`. Změny inventáře potvrzuje `autoCommitInventory`.
+
+Výchozí `--ticks` je u tohoto scénáře 12 000 (horní mez); běh skončí dřív, jakmile invaze skončí
+(`ended`), všechny naplánované odměny jsou doručené nebo propadlé a odcházející strážce je zpět.
+Na konci se kontroluje přijetí: výsledek `success`, odměnění = oprávnění přispěvatelé podle
+`contributionsOf` v okamžiku úspěchu (včetně odcházejícího), nikdo dvakrát, nic nepropadlo,
+nečinná postava nic nedostala a nemá řádky `event_reward` v účetní knize, každý odměněný má
+právě jednu skupinu řádků `event_reward` s penězi `reward.currency`. Souhrn:
+`invasion: success waves 3/3 contributors 7 rewarded 7 held 1 forfeited 0 duration 115.3s`.
+
+Invarianty událostí běží ve všech scénářích (bez invaze nic nekontrolují): `event_mobs_bounded`
+(živých útočníků je nejvýš `max_alive` běhu, patří aktuálnímu běhu, nemají spawn slot) a
+`event_rewards_once` (každé `events.reward_delivered` / `reward_forfeited` má plán z
+`events.rewards_planned` a skončí nejvýš jednou). `mob_count_bounded` od M5.1 počítá jen moby
+spawn slotů (útočníci invaze mají `Mob.slot` -1).
+
+## Scénář `skills` (M7)
+
+Stejné jako `combat` (každý druhý chodec bojuje s nejbližším mobem), ale bojovníci dostávají
+střídavě třídy, které mají dovednosti (seřazené podle id: runový mág, strážce). Každých 300 ms
+bojovník, který žije a nesesílá, vezme první známou dovednost v pořadí třídy, která je mimo
+cooldown i GCD (`isSkillReady`), na kterou má manu a kterou jde použít: na sebe (`self`/`ally`),
+nebo na cíl auto-útoku či nejbližšího živého moba v dosahu `range_m + range_tolerance_m`. Během
+sesílání bojovník neútočí ani nejde k mobovi (to by sesílání přerušilo). Souhrn vypíše počty podle
+tříd, použití (přijatá, odmítnutá podle důvodu), provedení podle dovednosti (hráči a moby),
+sesílání (dokončená, přerušená podle důvodu), zásahy, léčení, provokace, efekty a nově naučené
+dovednosti. Běh skončí kódem 1, když bojovníci poslali nějaké `skills.use`, ale simulace nepřijala
+ani jedno.
 
 ## Scénář `steer` (M4.6)
 
@@ -57,17 +121,22 @@ dorovná. Viz ADR 0022 bod 5.
 
 ## Volby
 
-| Volba                | Význam                                                                |
-| -------------------- | --------------------------------------------------------------------- |
-| `--ticks <n>`        | počet ticků (výchozí 1000)                                            |
-| `--seed <n>`         | seed (výchozí 42)                                                     |
-| `--tick-ms <n>`      | délka ticku v ms (výchozí 100)                                        |
-| `--hz <n>`           | frekvence ticků jako `TICK_RATE_HZ` serveru (místo `--tick-ms`)       |
-| `--bundle <cesta>`   | content bundle (výchozí `content/dist/content.bundle.json`)           |
-| `--scenario <s>`     | `idle`, `walkers`, `combat` nebo `steer` (výchozí `walkers`)          |
-| `--walkers <n>`      | počet chodců 0–10 000 (výchozí 50)                                    |
-| `--max-desync-m <m>` | scénář `steer`: hranice p95 odchylky predikce v metrech (výchozí 0,5) |
+| Volba                | Význam                                                                         |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `--ticks <n>`        | počet ticků (výchozí 1000)                                                     |
+| `--seed <n>`         | seed (výchozí 42)                                                              |
+| `--tick-ms <n>`      | délka ticku v ms (výchozí 100)                                                 |
+| `--hz <n>`           | frekvence ticků jako `TICK_RATE_HZ` serveru (místo `--tick-ms`)                |
+| `--bundle <cesta>`   | content bundle (výchozí `content/dist/content.bundle.json`)                    |
+| `--scenario <s>`     | `idle`, `walkers`, `combat`, `steer`, `loot` nebo `skills` (výchozí `walkers`) |
+| `--walkers <n>`      | počet chodců 0–10 000 (výchozí 50)                                             |
+| `--max-desync-m <m>` | scénář `steer`: hranice p95 odchylky predikce v metrech (výchozí 0,5)          |
 
 Kód 0 = bez porušení, 1 = porušený invariant, chyba simulace, neúspěšný spawn, `spawn.populate`,
-méně než polovina přijatých pohybů (u `steer` nových záměrů) nebo (u `steer`) odchylka nad hranicí,
-2 = chybný vstup.
+méně než polovina přijatých pohybů (u `steer` nových záměrů), (u `steer`) odchylka nad hranicí
+nebo (u `skills`) žádné přijaté použití dovednosti, 2 = chybný vstup.
+
+Test `src/new-class.test.ts` (M7 §7.3) ověřuje přijetí „nová třída jen přes YAML“: zkopíruje
+`content/` do dočasné složky, přidá třídu a dvě dovednosti z `fixtures/new-class/`, projde
+content-build, katalog dovedností klienta a skutečnou simulaci (`skills.use` → `skills.hit`
+a `effects.applied`).

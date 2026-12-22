@@ -42,7 +42,15 @@ export function createGameServer(deps: GameServerDeps): Server {
       app.get('/health', createHealthHandler({ version: deps.serverVersion, pingDb }));
       // M4.2 §7.2: the API shares the room's save barrier (GET /api/characters after a leave).
       if (api) {
-        app.use(API_PATH_PREFIX, createApiRouter({ ...api, saveBarrier: roomDeps.saveBarrier }));
+        // P1.2: and the maintenance monitor (GET /api/meta `maintenance`).
+        app.use(
+          API_PATH_PREFIX,
+          createApiRouter({
+            ...api,
+            saveBarrier: roomDeps.saveBarrier,
+            ...(roomDeps.maintenance ? { maintenance: roomDeps.maintenance } : {}),
+          }),
+        );
       }
     },
   });

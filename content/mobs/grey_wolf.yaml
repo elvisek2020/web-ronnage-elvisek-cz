@@ -17,7 +17,8 @@ stats:
   }
 # M4.2: aggro 7 -> 5 m (half the rune mage's 10 m range, so a single wolf can be pulled without
 # waking its neighbours; docs/milestones/M4.2.md §4.3).
-ai: { type: aggressive, aggro_range: 5, leash_range: 24 }
+# M7: a hit wolf calls idle wolves within 10 m into the fight (pack call).
+ai: { type: aggressive, aggro_range: 5, leash_range: 24, pack_call: { radius_m: 10 } }
 xp: 40
 sp: 3
 drop_table: drop.grey_wolf

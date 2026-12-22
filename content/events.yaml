@@ -1,0 +1,89 @@
+# M5.1 events lite (ADR 0033, docs/milestones/M5.1.md §5): optional bundle part `events`.
+# Read by the sim module `events` (invasions) and by the server (schedule, XP boost windows).
+# Every wall-clock time below is in `timezone`; only the server reads the calendar, the sim gets
+# system commands (`events.start`, `events.set_xp_boost`).
+timezone: Europe/Prague
+
+invasions:
+  # "Popelavý nájezd": three waves of ash-grey wolves and boars come from the east, cross the
+  # creek bridge, enter the town through the east gate (96, 136) and march to the market square.
+  - id: event.ashen_raid
+    name_key: event.ashen_raid.name
+    zone: zone.greenhollow
+    # Defended area (zones/greenhollow.yaml `areas`, kind town) and the march goal inside it.
+    area: town
+    target: { x: 60, z: 140 }
+    # Outside the east gate, between the gate and the creek (walkable, outside the town rect).
+    spawn: { center: { x: 104, z: 138 }, radius: 3 }
+    announce_s: 60
+    duration_s: 600
+    wave_gap_s: 10
+    wave_interval_s: 120
+    result_s: 20
+    max_alive: 20
+    waves:
+      - mobs: [{ mob: mob.ashen_whelp, count: 4 }]
+      - mobs: [{ mob: mob.ashen_whelp, count: 4 }, { mob: mob.cinder_boar, count: 2 }]
+      - mobs:
+          [
+            { mob: mob.ashen_whelp, count: 3 },
+            { mob: mob.cinder_boar, count: 2 },
+            { mob: mob.ashen_packleader, count: 1 },
+          ]
+    contribution:
+      # Points per HP healed on players fighting the invasion (damage to event mobs = 1 per HP).
+      heal_weight: 1
+    reward:
+      # Rewarded: points >= max(1, all points x min_share).
+      min_share: 0.02
+      # Somebody eligible but away at the end keeps the reward this long (s) for the next join.
+      hold_s: 600
+      xp: 300
+      sp: 30
+      currency: 120
+      item_chance: 0.4
+      items:
+        - { item: item.healing_draught, weight: 4, qty: 2 }
+        - { item: item.mana_tonic, weight: 3, qty: 2 }
+        - { item: item.wolfhide_hood, weight: 1, qty: 1 }
+
+  # "Cvičný poplach u brány": a short drill for GMs, the E2E scenario `events` and smoke tests on a
+  # live server (never scheduled). Two whelps right outside the gate, rewards are symbolic.
+  - id: event.gate_drill
+    name_key: event.gate_drill.name
+    zone: zone.greenhollow
+    area: town
+    target: { x: 60, z: 140 }
+    spawn: { center: { x: 104, z: 138 }, radius: 2 }
+    announce_s: 5
+    duration_s: 180
+    wave_gap_s: 3
+    wave_interval_s: 60
+    result_s: 5
+    max_alive: 4
+    waves:
+      - mobs: [{ mob: mob.ashen_whelp, count: 2 }]
+    contribution:
+      heal_weight: 1
+    reward:
+      min_share: 0.02
+      hold_s: 120
+      xp: 50
+      sp: 5
+      currency: 20
+      item_chance: 0
+      items: []
+
+xp_boost:
+  # Highest factor of a window, a GM (`/gm event xp`) or the CLI (`events xp`).
+  max_factor: 3
+  # A manual boost without `off` ends by itself after this many hours.
+  manual_max_hours: 72
+  windows:
+    # Weekend double XP: Saturday 00:00 to Sunday 23:59 (`to` is exclusive: Monday 00:00).
+    - { id: weekend, factor: 2, from: { day: sat, time: '00:00' }, to: { day: mon, time: '00:00' } }
+
+schedule:
+  invasions:
+    # Weekend evenings (the server starts the announcement at this time; first wave announce_s later).
+    - { event: event.ashen_raid, days: [sat, sun], at: '19:00' }

@@ -18,6 +18,27 @@
  *
  * M4.7 (docs/milestones/M4.7.md §15): Enter / NumpadEnter open the chat input (fixed control
  * `chat`), so they are reserved and can never be bound to a game action.
+ *
+ * M4.8 (docs/milestones/M4.8.md §7.2, ADR 0025): `press` action `sit` (default V, label
+ * `ui.rest.action_sit`) toggles sitting; settings v4 migrates stored v3 bindings (V only when no
+ * other action uses it). The fixed mouse rows change with the new click scheme (writer W3).
+ *
+ * Chat collapse (M4.8.1): `press` action `chat_toggle` (default H, label
+ * `ui.keybind.action.chat_toggle`) hides or shows the chat panel. The world input ignores it; the
+ * chat UI listens for it itself (`ui/chat/chat-collapse.ts` `chatToggleKeyAction`).
+ *
+ * M5 (docs/milestones/M5.md §10.5): `pickup` (G, pick up the nearest drop; not Z, which QWERTZ swaps with Y) and `inventory` (I,
+ * open/close the inventory panel); fixed rows `loot_labels` (hold Alt) and `loot_click`. Their
+ * presses are handled by `input/inventory-keys.ts` (own listener, so `pointer.ts` stays untouched
+ * for the parallel M4.8 work). The salvage fills the new defaults when the keys are free
+ * (`ADDITIVE_ACTIONS` in settings-store.ts; shipped with the settings v5 bump shared with M7).
+ *
+ * M7 (docs/milestones/M7.md §9.3): `press` actions `hotbar_1`…`hotbar_5` (section `combat`,
+ * defaults 1–5, activate the action bar slots), `target_attacker` (`combat`, T: the nearest mob
+ * attacking the own character) and `skill_book` (`interface`, K). Labels in `ui.skills.*`.
+ * Settings v5 (M5 + M7) migrates stored v4 bindings (each default only when no other action uses
+ * the key).
+ * `attack` (F) and `sit` (V) keep their own actions next to the slots.
  */
 
 /** Sections of the controls list (`ui.controls.section_<id>`), in display order. */
@@ -33,16 +54,27 @@ export const KEY_ACTION_IDS = [
   'stop',
   'run_hold',
   'run_toggle',
+  'sit',
   'attack',
   'tab_target',
+  'pickup',
+  'hotbar_1',
+  'hotbar_2',
+  'hotbar_3',
+  'hotbar_4',
+  'hotbar_5',
+  'target_attacker',
   'camera_left',
   'camera_right',
   'camera_tilt_up',
   'camera_tilt_down',
   'character',
+  'inventory',
   'map',
   'minimap_zoom_in',
   'minimap_zoom_out',
+  'chat_toggle',
+  'skill_book',
 ] as const;
 export type KeyActionId = (typeof KEY_ACTION_IDS)[number];
 
@@ -89,17 +121,53 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('stop', 'movement', 'press', ['KeyX', null]),
   action('run_hold', 'movement', 'hold', ['ShiftLeft', 'ShiftRight']),
   action('run_toggle', 'movement', 'press', ['KeyR', null]),
+  action('sit', 'movement', 'press', ['KeyV', null], 'ui.rest.action_sit'),
   action('attack', 'combat', 'press', ['KeyF', null]),
   action('tab_target', 'combat', 'press', ['Tab', null]),
+  action('pickup', 'combat', 'press', ['KeyG', null]),
+  // M7: action bar slots 1–5, "target my attacker" (T).
+  action('hotbar_1', 'combat', 'press', ['Digit1', null], 'ui.skills.action_hotbar_1'),
+  action('hotbar_2', 'combat', 'press', ['Digit2', null], 'ui.skills.action_hotbar_2'),
+  action('hotbar_3', 'combat', 'press', ['Digit3', null], 'ui.skills.action_hotbar_3'),
+  action('hotbar_4', 'combat', 'press', ['Digit4', null], 'ui.skills.action_hotbar_4'),
+  action('hotbar_5', 'combat', 'press', ['Digit5', null], 'ui.skills.action_hotbar_5'),
+  action('target_attacker', 'combat', 'press', ['KeyT', null], 'ui.skills.action_target_attacker'),
   action('camera_left', 'camera', 'hold', ['KeyQ', 'ArrowLeft']),
   action('camera_right', 'camera', 'hold', ['KeyE', 'ArrowRight']),
   action('camera_tilt_up', 'camera', 'hold', ['ArrowUp', null]),
   action('camera_tilt_down', 'camera', 'hold', ['ArrowDown', null]),
   action('character', 'interface', 'press', ['KeyC', null]),
+  action('inventory', 'interface', 'press', ['KeyI', null]),
   action('map', 'interface', 'press', ['KeyM', null]),
   action('minimap_zoom_in', 'interface', 'press', ['Equal', 'NumpadAdd']),
   action('minimap_zoom_out', 'interface', 'press', ['Minus', 'NumpadSubtract']),
+  // Chat collapse: H (free after M4.8; handled by the chat UI, `ui/chat/chat-collapse.ts`).
+  action('chat_toggle', 'interface', 'press', ['KeyH', null]),
+  // M7: the skill book panel.
+  action('skill_book', 'interface', 'press', ['KeyK', null], 'ui.skills.action_skill_book'),
 ];
+
+/** M7: the action bar slot actions in slot order (`hotbar_1` = slot index 0). */
+export const HOTBAR_KEY_ACTIONS = [
+  'hotbar_1',
+  'hotbar_2',
+  'hotbar_3',
+  'hotbar_4',
+  'hotbar_5',
+] as const satisfies readonly KeyActionId[];
+
+/** M7: the key actions added by settings v5 (migrated only onto free keys). */
+export const V5_KEY_ACTIONS: readonly KeyActionId[] = [
+  ...HOTBAR_KEY_ACTIONS,
+  'target_attacker',
+  'skill_book',
+];
+
+/** M7: slot index (0-based) of a hotbar key action, null for other actions. */
+export function hotbarSlotOfAction(action: KeyActionId): number | null {
+  const index = (HOTBAR_KEY_ACTIONS as readonly KeyActionId[]).indexOf(action);
+  return index < 0 ? null : index;
+}
 
 /** A control that cannot be rebound (mouse, Esc): label and keys text are i18n keys. */
 export interface FixedControl {
@@ -121,8 +189,18 @@ export const FIXED_CONTROLS: readonly FixedControl[] = [
   fixed('move', 'movement', 'ui.controls.move'),
   fixed('minimap_click', 'movement', 'ui.keybind.fixed_action.minimap_click'),
   fixed('select', 'combat', 'ui.controls.select'),
+  // M4.8: the keys text follows `controls.clickAttack` (`fixedControlKeysKey` in controls-model).
   fixed('attack_click', 'combat', 'ui.keybind.fixed_action.attack_click'),
+  // M4.8: right click without dragging (`interact`, the M6 NPC dialogue entry point).
+  {
+    id: 'interact',
+    section: 'combat',
+    labelKey: 'ui.mouse.interact',
+    keysKey: 'ui.mouse.interact_keys',
+  },
   fixed('clear_target', 'combat', 'ui.controls.clear_target'),
+  fixed('loot_click', 'combat', 'ui.keybind.fixed_action.loot_click'),
+  fixed('loot_labels', 'combat', 'ui.keybind.fixed_action.loot_labels'),
   fixed('zoom', 'camera', 'ui.controls.zoom'),
   fixed('rotate_drag', 'camera', 'ui.keybind.fixed_action.rotate_drag'),
   fixed('tilt_drag', 'camera', 'ui.keybind.fixed_action.tilt_drag'),

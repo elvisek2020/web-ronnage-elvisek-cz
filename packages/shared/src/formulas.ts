@@ -2,6 +2,7 @@
  * Game formulas. Pure functions parameterised by balance constants from content/balance.yaml —
  * never hard-code tuning numbers here (PRD §6).
  */
+import { ZERO_GEAR, type GearBonus } from './inventory';
 import type {
   BaseAttributes,
   CharacterClass,
@@ -133,15 +134,42 @@ export function levelDiffXpFactor(
   return Math.max(rules.min_factor, 1 - rules.penalty_per_level * over);
 }
 
-/** Reward of one kill after the level modifier: `floor(base * factor)` for XP and SP. */
+/**
+ * M5.1 (ADR 0033): the XP boost factor actually applied: non-finite or < 1 → 1, above `maxFactor`
+ * → `maxFactor` (content `events.xp_boost.max_factor`; `maxFactor` < 1 counts as 1), rounded to one
+ * decimal (GM input `1.5` stays 1.5, float noise does not leak into rewards).
+ */
+export function clampXpFactor(factor: number, maxFactor: number): number {
+  const max = Number.isFinite(maxFactor) && maxFactor >= 1 ? maxFactor : 1;
+  if (!Number.isFinite(factor) || factor <= 1) return 1;
+  return Math.round(Math.min(factor, max) * 10) / 10;
+}
+
+/**
+ * Reward of one kill after the level modifier: `floor(base * factor)` for XP and SP.
+ * M5.1: `xpFactor` (the XP boost, already clamped with `clampXpFactor`, default 1) multiplies the
+ * XP only: `floor(base.xp * levelFactor * xpFactor)`; SP is never boosted.
+ */
+/** Guards `floor` against binary floating-point error of a boosted kill reward (not a game number). */
+const XP_BOOST_EPSILON = 1e-9;
+
 export function killReward(
   base: { xp: number; sp: number },
   playerLevel: number,
   mobLevel: number,
   rules: ProgressionRules['level_diff_xp'],
+  xpFactor = 1,
 ): { xp: number; sp: number } {
   const factor = levelDiffXpFactor(playerLevel, mobLevel, rules);
-  return { xp: Math.floor(base.xp * factor), sp: Math.floor(base.sp * factor) };
+  const boostTenths = Number.isFinite(xpFactor) && xpFactor > 1 ? Math.round(xpFactor * 10) : 10;
+  const baseXp = base.xp * factor;
+  // The boost has one decimal (clampXpFactor): multiply by integer tenths, then divide, with a tiny
+  // epsilon so e.g. 45 × 1.4 gives 63 and not 62 (binary floating point).
+  const xp =
+    boostTenths === 10
+      ? Math.floor(baseXp)
+      : Math.floor((baseXp * boostTenths) / 10 + XP_BOOST_EPSILON);
+  return { xp, sp: Math.floor(base.sp * factor) };
 }
 
 /** Result of adding XP within the level/xp model (xp = progress inside the current level). */
@@ -214,11 +242,17 @@ const round4 = (value: number): number => Math.round(value * 10_000) / 10_000;
  * - attackRange = combat.attack_range
  * With every attribute at `attribute_base` and level 1 the result equals the class base numbers
  * (M3 behaviour). `level` is truncated and clamped to >= 1.
+ *
+ * M5 (docs/milestones/M5.md §4.2): `gear` (`gearBonusOf` of the equipped items) is added AFTER the
+ * attribute factors: maxHp/maxMp/patk/pdef/matk/mdef + the flat bonus, atkSpeed =
+ * max(min_atk_speed, round3(combat.atk_speed * f(dex) * (1 + atkSpeedPct / 100))). Absent gear =
+ * zero bonus (the M4 numbers).
  */
 export function derivePlayerStats(
   cls: StatClass,
   level: number,
   rules: { stats: StatRules; combat: Pick<CombatRules, 'crit_chance'> },
+  gear: Readonly<GearBonus> = ZERO_GEAR,
 ): DerivedStats {
   const k = rules.stats;
   const a: BaseAttributes = cls.attributes;
@@ -228,16 +262,17 @@ export function derivePlayerStats(
   const grow = (base: number, perLevel: number, factor: number) =>
     Math.round((base + perLevel * steps) * factor);
   const crit = rules.combat.crit_chance + (a.dex - k.attribute_base) * k.crit_per_dex;
+  const speedFactor = Math.max(0, 1 + gear.atkSpeedPct / 100);
   return {
-    maxHp: Math.max(1, grow(cls.base_hp, cls.hp_per_level, f(a.con, k.hp_per_con))),
-    maxMp: grow(cls.base_mp, cls.mp_per_level, f(a.will, k.mp_per_will)),
-    patk: grow(cls.combat.patk, cls.growth.patk, f(a.str, k.patk_per_str)),
-    pdef: grow(cls.combat.pdef, cls.growth.pdef, f(a.con, k.pdef_per_con)),
-    matk: grow(cls.combat.matk, cls.growth.matk, f(a.int, k.matk_per_int)),
-    mdef: grow(cls.combat.mdef, cls.growth.mdef, f(a.will, k.mdef_per_will)),
+    maxHp: Math.max(1, grow(cls.base_hp, cls.hp_per_level, f(a.con, k.hp_per_con)) + gear.maxHp),
+    maxMp: grow(cls.base_mp, cls.mp_per_level, f(a.will, k.mp_per_will)) + gear.maxMp,
+    patk: grow(cls.combat.patk, cls.growth.patk, f(a.str, k.patk_per_str)) + gear.patk,
+    pdef: grow(cls.combat.pdef, cls.growth.pdef, f(a.con, k.pdef_per_con)) + gear.pdef,
+    matk: grow(cls.combat.matk, cls.growth.matk, f(a.int, k.matk_per_int)) + gear.matk,
+    mdef: grow(cls.combat.mdef, cls.growth.mdef, f(a.will, k.mdef_per_will)) + gear.mdef,
     atkSpeed: Math.max(
       k.min_atk_speed,
-      round3(cls.combat.atk_speed * f(a.dex, k.atk_speed_per_dex)),
+      round3(cls.combat.atk_speed * f(a.dex, k.atk_speed_per_dex) * speedFactor),
     ),
     attackRange: cls.combat.attack_range,
     critChance: round4(Math.min(k.crit_max, Math.max(0, crit))),
@@ -280,4 +315,17 @@ export function areaAt<A extends RectArea>(areas: readonly A[], x: number, z: nu
     if (x >= r.x && x < r.x + r.width && z >= r.z && z < r.z + r.depth) return area;
   }
   return null;
+}
+
+/**
+ * M4.8 (ADR 0025, docs/milestones/M4.8.md §5.4): HP or MP regenerated in one tick (fractional;
+ * `vitals.regen` accumulates it in `RegenCarry` and applies whole points):
+ * `pctPerS × max × factor × tickMs / 1000`. `factor` is the entity's regeneration multiplier
+ * (`balance.regen.sit_factor` while sitting, else 1). Non-finite or negative inputs give 0.
+ *
+ * FINAL CONTRACT (designer): the sim (`vitals.regen`) and the E2E `rest` scenario use it.
+ */
+export function regenPerTick(max: number, pctPerS: number, tickMs: number, factor = 1): number {
+  const value = (pctPerS * max * factor * tickMs) / 1000;
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }

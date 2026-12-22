@@ -25,6 +25,7 @@ describe('parseChatSettings', () => {
       bubbles: true,
       profanityFilter: true,
       channel: 'say',
+      collapsed: false,
     });
     expect(parseChatSettings(null)).toEqual(DEFAULT_CHAT_SETTINGS);
     expect(parseChatSettings('{oops')).toEqual(DEFAULT_CHAT_SETTINGS);
@@ -46,6 +47,31 @@ describe('parseChatSettings', () => {
         JSON.stringify({ fontSize: 'huge', profanityFilter: false, channel: 'whisper' }),
       ),
     ).toEqual({ ...DEFAULT_CHAT_SETTINGS, profanityFilter: false });
+  });
+});
+
+describe('chat collapse field', () => {
+  it('salvages `collapsed` (absent or invalid = false) without a version change', () => {
+    expect(parseChatSettings(JSON.stringify({ version: 1, collapsed: true })).collapsed).toBe(true);
+    expect(parseChatSettings(JSON.stringify({ version: 1, collapsed: 'yes' })).collapsed).toBe(
+      false,
+    );
+    expect(parseChatSettings(JSON.stringify({ version: 1, fontSize: 'large' }))).toEqual({
+      ...DEFAULT_CHAT_SETTINGS,
+      fontSize: 'large',
+      collapsed: false,
+    });
+  });
+
+  it('persists `collapsed` under the same key', () => {
+    const storage = memoryStorage();
+    const store = createChatSettingsStore({ storage });
+    store.update({ collapsed: true });
+    const stored = JSON.parse(storage.data.get(CHAT_SETTINGS_STORAGE_KEY) ?? '{}') as {
+      collapsed?: unknown;
+    };
+    expect(stored.collapsed).toBe(true);
+    expect(createChatSettingsStore({ storage }).get().collapsed).toBe(true);
   });
 });
 

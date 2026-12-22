@@ -7,6 +7,7 @@
  */
 import {
   ACCOUNT_ROLES,
+  EVENT_GM_XP_OFF_KEY,
   CHAT_MESSAGE_CHANNELS,
   CHAT_REJECT_REASONS,
   GM_COMMAND_NAMES,
@@ -135,7 +136,14 @@ export function toGmResult(value: unknown): GmResultMessage | null {
   const { cmd, ok } = value;
   if (!oneOf<GmCommandName>(GM_COMMAND_NAMES, cmd) || typeof ok !== 'boolean') return null;
   const params = toParams(value.params);
-  if (ok) return withParams({ cmd, ok, i18nKey: GM_SUCCESS_KEYS[cmd] }, params);
+  if (ok) {
+    // M5.1: `/gm event xp off` answers with its own success key (the only alternative allowed).
+    const i18nKey =
+      cmd === 'event_xp' && value.i18nKey === EVENT_GM_XP_OFF_KEY
+        ? EVENT_GM_XP_OFF_KEY
+        : GM_SUCCESS_KEYS[cmd];
+    return withParams({ cmd, ok, i18nKey }, params);
+  }
   const reason: GmRejectReason = keyOf(GM_REJECT_REASONS, value.reason) ? value.reason : 'error';
   return withParams({ cmd, ok, reason, i18nKey: GM_REJECT_REASONS[reason].i18nKey }, params);
 }

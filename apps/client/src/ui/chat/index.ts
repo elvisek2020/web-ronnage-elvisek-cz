@@ -4,11 +4,15 @@
  * the chat settings overlay and the window key listener (Enter / `/`). The app only mounts
  * `element` (`WorldHud.mountChat`), hands over the room (`setRoom` from `onRoom`), reports the own
  * `dead` flag and destroys it when leaving the world.
+ *
+ * Chat collapse (M4.8.1): the collapse model (`chat-collapse.ts`, stored in the
+ * chat settings field `collapsed`) and the window listener of the rebindable `chat_toggle` key
+ * (default H; the world input ignores that action) live here too.
  */
 import './chat.css';
 import type { ChatMaskFilter } from '@ronnage/shared';
 import type { MessageParams, Translate } from '../../i18n/translator';
-import { actionsByCode, type KeyBindings } from '../../input/keymap';
+import { actionsByCode, primaryKeyText, type KeyBindings } from '../../input/keymap';
 import {
   bindChatKeys,
   ChatController,
@@ -17,6 +21,11 @@ import {
   type ChatSend,
 } from '../../chat/chat-controller';
 import type { ChatSettingsStore } from '../../chat/chat-settings';
+import {
+  ChatCollapseModel,
+  chatSettingsCollapseStorage,
+  chatToggleKeyAction,
+} from './chat-collapse';
 import type { OverlayHost } from '../overlay';
 import { createChatPanel } from './chat-panel';
 import { openChatSettings } from './chat-settings-panel';
@@ -41,13 +50,21 @@ export interface ChatUiOptions {
   canOpen: () => boolean;
   /** Current key bindings: a `/` bound to a game action stays that action. */
   bindings: () => KeyBindings;
+  /** M4.8 `/sednout` (null = toggle) and `/vstat` (false): `App.requestSit`. */
+  sit?: (sit: boolean | null) => void;
+  /** M7 `/assist <name>`: `App.assist` (the notice to show, null when it worked). */
+  assist?: (name: string) => { i18nKey: string; params?: MessageParams } | null;
   /** Window for the key listener (tests: a fake target). */
   keyTarget?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
+  /** M5: display name of an item or currency id (GM give results). */
+  itemName?: (itemId: string) => string;
 }
 
 export interface ChatUi {
   readonly element: HTMLElement;
   readonly controller: ChatController;
+  /** Hide / show state of the panel (the `chat_toggle` key is already bound). */
+  readonly collapse: ChatCollapseModel;
   setRoom(room: ChatRoom | null): void;
   ownDeadChanged(dead: boolean): void;
   destroy(): void;
@@ -55,6 +72,7 @@ export interface ChatUi {
 
 export function createChatUi(options: ChatUiOptions): ChatUi {
   const { t, overlays, settings } = options;
+  const collapse = new ChatCollapseModel(chatSettingsCollapseStorage(settings));
   const controller = new ChatController({
     t,
     send: options.send,
@@ -64,6 +82,9 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     ownName: options.ownName,
     bubbles: options.bubbles,
     toast: options.toast,
+    ...(options.sit ? { sit: options.sit } : {}),
+    ...(options.itemName ? { itemName: options.itemName } : {}),
+    ...(options.assist ? { assist: options.assist } : {}),
   });
 
   const report = (name: string) => openReportDialog({ t, overlays, controller, name });
@@ -83,6 +104,13 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
       }),
     openSettings: (viaPointer) =>
       openChatSettings({ t, overlays, controller, settings, viaPointer }),
+    collapse,
+    toggleKeyText: () => {
+      const bindings = options.bindings();
+      return bindings.chat_toggle.some((code) => code !== null)
+        ? primaryKeyText(bindings, 'chat_toggle', t)
+        : null;
+    },
   });
   const unsubscribeReport = controller.onReportRequest(report);
 
@@ -102,14 +130,28 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     }),
     open: (prefill) => panel.open(prefill),
   });
+  const keyTarget = options.keyTarget ?? window;
+  const onToggleKey = (event: Event) => {
+    const key = event as KeyboardEvent;
+    const toggle = chatToggleKeyAction(key, {
+      canToggle: options.canOpen(),
+      bindings: options.bindings(),
+    });
+    if (!toggle) return;
+    key.preventDefault();
+    collapse.toggle();
+  };
+  keyTarget.addEventListener('keydown', onToggleKey);
 
   return {
     element: panel.element,
     controller,
+    collapse,
     setRoom: (room) => controller.setRoom(room),
     ownDeadChanged: (dead) => controller.ownDeadChanged(dead),
     destroy() {
       unbindKeys();
+      keyTarget.removeEventListener('keydown', onToggleKey);
       unsubscribeReport();
       panel.destroy();
       controller.destroy();

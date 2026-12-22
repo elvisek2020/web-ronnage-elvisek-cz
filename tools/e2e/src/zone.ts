@@ -9,19 +9,35 @@ import {
   type ChatStatusMessage,
   type GmCommandPayload,
   type GmResultMessage,
+  type InventoryDeltaMessage,
+  type InventoryMessage,
+  type InventoryRejectedMessage,
+  type LootRejectedMessage,
+  type LootStateView,
   type ReportCategory,
   type SocialResultMessage,
   type SystemMessage,
   PROTOCOL_VERSION,
   ZONE_ROOM_NAME,
+  lootKey,
   mobKey,
   playerKey,
   type AutoAttackMessage,
+  type CastEndMessage,
+  type CastMessage,
   type CombatEventMessage,
   type CombatEventsMessage,
   type CombatRejectedMessage,
+  type CooldownsMessage,
   type DiedMessage,
+  type EffectsMessage,
   type ErrorMessage,
+  type EventProgressMessage,
+  type EventRewardMessage,
+  type EventStateMessage,
+  type HotbarEntry,
+  type HotbarMessage,
+  type HotbarRejectedMessage,
   type LevelUpMessage,
   type MobStateView,
   type MoveRejectedMessage,
@@ -29,18 +45,24 @@ import {
   type PlayerStateView,
   type ProgressMessage,
   type RunStateMessage,
+  type SitRejectedMessage,
+  type SitStateMessage,
+  type SkillRejectedMessage,
+  type SkillsMessage,
   type StatsMessage,
   STEER_HEARTBEAT_MS,
   type SteerAckMessage,
   type SteerMessage,
   type VitalsMessage,
   type SelfMessage,
+  type ServerNoticeMessage,
   type WelcomeMessage,
   type XpGainMessage,
   type ZoneStateView,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
 import { TIMEOUTS } from './config';
+import { applyInventoryDelta, type InventoryView } from './inventory';
 
 /** Join options as sent on the wire; `unknown` fields let the scenario send invalid ones on purpose. */
 export type RawJoinOptions = Record<string, unknown>;
@@ -48,6 +70,16 @@ export type RawJoinOptions = Record<string, unknown>;
 export function joinOptions(accessToken: string, characterId: string): RawJoinOptions {
   return { protocolVersion: PROTOCOL_VERSION, accessToken, characterId };
 }
+
+/**
+ * P1.2: one entry of `ZoneClient.timeline`: `welcome`, `server_notice`, `error` and the leave, in
+ * arrival order with the local receipt time, so a check can assert their order and timing.
+ */
+export type ZoneTimelineEntry =
+  | { type: 'welcome'; at: number }
+  | { type: 'notice'; at: number; notice: ServerNoticeMessage }
+  | { type: 'error'; at: number; error: ErrorMessage }
+  | { type: 'leave'; at: number; code: number };
 
 /** One entry of `ZoneClient.chatLog` (M4.7). */
 export type ChatLogEntry =
@@ -78,6 +110,8 @@ export class ZoneClient {
   readonly deaths: DiedMessage[] = [];
   /** Every `vitals` message in arrival order (M4: the refill right after a level-up). */
   readonly vitalsLog: VitalsMessage[] = [];
+  /** M4.8: `Date.now()` at the arrival of each `vitalsLog` entry (same index; regen rates). */
+  readonly vitalsTimes: number[] = [];
   /** Latest `progress` (M4) and every one in arrival order. */
   progress: ProgressMessage | undefined;
   readonly progressLog: ProgressMessage[] = [];
@@ -99,6 +133,11 @@ export class ZoneClient {
   /** M4.5: every `run_state` (own run intent and combat lockout) in arrival order, and the latest. */
   readonly runStates: RunStateMessage[] = [];
   runState: RunStateMessage | undefined;
+  /** M4.8: every `sit_state` (own seated state) in arrival order, and the latest. */
+  readonly sitStates: SitStateMessage[] = [];
+  sitState: SitStateMessage | undefined;
+  /** M4.8: `sit_rejected` answers to this client's `sit {sit: true}`. */
+  readonly sitRejections: SitRejectedMessage[] = [];
   /** M4.6: every `steer_ack` (owner-only steering reconciliation) in arrival order. */
   readonly steerAcks: SteerAckMessage[] = [];
   /** M4.6: the steering message repeated as heartbeat, while one runs. */
@@ -117,6 +156,47 @@ export class ZoneClient {
   readonly gmResults: GmResultMessage[] = [];
   readonly socialResults: SocialResultMessage[] = [];
   readonly blockLists: BlockListMessage[] = [];
+  /** P1.2: every `server_notice` in arrival order. */
+  readonly notices: ServerNoticeMessage[] = [];
+  /** P1.2: welcome, notices, errors and the leave with receipt times. */
+  readonly timeline: ZoneTimelineEntry[] = [];
+  /**
+   * M5: the own inventory as the server described it: the latest full `inventory` with every
+   * later `inventory_delta` applied (`applyInventoryDelta`); undefined before the first one.
+   */
+  inventory: InventoryView | undefined;
+  /** M5: every full `inventory` in arrival order (spawn, takeover, resync). */
+  readonly inventoryFulls: InventoryMessage[] = [];
+  /** M5: every `inventory_delta` in arrival order. */
+  readonly inventoryDeltas: InventoryDeltaMessage[] = [];
+  /** M5: revision gaps seen while applying deltas (always a server bug). */
+  readonly inventoryGaps: string[] = [];
+  /** M5: `inventory_rejected` / `loot_rejected` answers in arrival order. */
+  readonly inventoryRejections: InventoryRejectedMessage[] = [];
+  readonly lootRejections: LootRejectedMessage[] = [];
+  /** M7: latest `skills {known}` and every one in arrival order. */
+  skills: SkillsMessage | undefined;
+  readonly skillsLog: SkillsMessage[] = [];
+  /** M7: every `cooldowns` snapshot in arrival order (with `Date.now()` at arrival), and the latest. */
+  readonly cooldownsLog: { message: CooldownsMessage; atMs: number }[] = [];
+  cooldowns: CooldownsMessage | undefined;
+  /** M7: `skill_rejected` answers to this client's `skill_use`. */
+  readonly skillRejections: SkillRejectedMessage[] = [];
+  /** M7: own `cast` / `cast_end` in arrival order. */
+  readonly casts: CastMessage[] = [];
+  readonly castEnds: CastEndMessage[] = [];
+  /** M7: every `effects` message (own character and the selected target) in arrival order. */
+  readonly effectsLog: EffectsMessage[] = [];
+  /** M7: latest `hotbar` and every one in arrival order; `hotbar_rejected` answers. */
+  hotbar: HotbarMessage | undefined;
+  readonly hotbarLog: HotbarMessage[] = [];
+  readonly hotbarRejections: HotbarRejectedMessage[] = [];
+  /** M5.1: every `event_state` (invasion and XP boost), in arrival order. */
+  readonly eventStates: EventStateMessage[] = [];
+  /** M5.1: own `event_progress` messages. */
+  readonly eventProgress: EventProgressMessage[] = [];
+  /** M5.1: own `event_reward` messages. */
+  readonly eventRewards: EventRewardMessage[] = [];
   /** Close code once the room has left. */
   leftWith: number | undefined;
   private seq = 0;
@@ -127,12 +207,18 @@ export class ZoneClient {
   ) {
     room.onMessage('welcome', (message: WelcomeMessage) => {
       this.welcome = message;
+      this.timeline.push({ type: 'welcome', at: Date.now() });
     });
     room.onMessage('self', (message: SelfMessage) => {
       this.self = message.entityId;
     });
     room.onMessage('error', (message: ErrorMessage) => {
       this.errors.push(message);
+      this.timeline.push({ type: 'error', at: Date.now(), error: message });
+    });
+    room.onMessage('server_notice', (message: ServerNoticeMessage) => {
+      this.notices.push(message);
+      this.timeline.push({ type: 'notice', at: Date.now(), notice: message });
     });
     room.onMessage('path', (message: PathMessage) => {
       this.paths.push(message);
@@ -150,6 +236,7 @@ export class ZoneClient {
       this.vitals = message;
       this.vitalsCount++;
       this.vitalsLog.push(message);
+      this.vitalsTimes.push(Date.now());
     });
     room.onMessage('progress', (message: ProgressMessage) => {
       this.progress = message;
@@ -183,6 +270,13 @@ export class ZoneClient {
       this.runState = message;
       this.runStates.push(message);
     });
+    room.onMessage('sit_state', (message: SitStateMessage) => {
+      this.sitState = message;
+      this.sitStates.push(message);
+    });
+    room.onMessage('sit_rejected', (message: SitRejectedMessage) => {
+      this.sitRejections.push(message);
+    });
     room.onMessage('steer_ack', (message: SteerAckMessage) => {
       this.steerAcks.push(message);
     });
@@ -208,8 +302,70 @@ export class ZoneClient {
     room.onMessage('block_list', (message: BlockListMessage) => {
       this.blockLists.push(message);
     });
+    room.onMessage('inventory', (message: InventoryMessage) => {
+      this.inventoryFulls.push(message);
+      this.inventory = {
+        revision: message.revision,
+        bagSlots: message.bagSlots,
+        currency: message.currency,
+        items: message.items.map((item) => ({ ...item })),
+      };
+    });
+    room.onMessage('inventory_delta', (message: InventoryDeltaMessage) => {
+      this.inventoryDeltas.push(message);
+      if (!this.inventory) {
+        this.inventoryGaps.push(`delta r${message.revision} before the first inventory`);
+        return;
+      }
+      const applied = applyInventoryDelta(this.inventory, message);
+      if (typeof applied === 'string') this.inventoryGaps.push(applied);
+      else this.inventory = applied;
+    });
+    room.onMessage('inventory_rejected', (message: InventoryRejectedMessage) => {
+      this.inventoryRejections.push(message);
+    });
+    room.onMessage('loot_rejected', (message: LootRejectedMessage) => {
+      this.lootRejections.push(message);
+    });
+    room.onMessage('skills', (message: SkillsMessage) => {
+      this.skills = message;
+      this.skillsLog.push(message);
+    });
+    room.onMessage('cooldowns', (message: CooldownsMessage) => {
+      this.cooldowns = message;
+      this.cooldownsLog.push({ message, atMs: Date.now() });
+    });
+    room.onMessage('skill_rejected', (message: SkillRejectedMessage) => {
+      this.skillRejections.push(message);
+    });
+    room.onMessage('cast', (message: CastMessage) => {
+      this.casts.push(message);
+    });
+    room.onMessage('cast_end', (message: CastEndMessage) => {
+      this.castEnds.push(message);
+    });
+    room.onMessage('effects', (message: EffectsMessage) => {
+      this.effectsLog.push(message);
+    });
+    room.onMessage('hotbar', (message: HotbarMessage) => {
+      this.hotbar = message;
+      this.hotbarLog.push(message);
+    });
+    room.onMessage('hotbar_rejected', (message: HotbarRejectedMessage) => {
+      this.hotbarRejections.push(message);
+    });
+    room.onMessage('event_state', (message: EventStateMessage) => {
+      this.eventStates.push(message);
+    });
+    room.onMessage('event_progress', (message: EventProgressMessage) => {
+      this.eventProgress.push(message);
+    });
+    room.onMessage('event_reward', (message: EventRewardMessage) => {
+      this.eventRewards.push(message);
+    });
     room.onLeave((code: number) => {
       this.leftWith = code;
+      this.timeline.push({ type: 'leave', at: Date.now(), code });
       this.stopSteerHeartbeat();
     });
   }
@@ -291,6 +447,11 @@ export class ZoneClient {
     this.room.send('set_run', { run });
   }
 
+  /** Sends `sit` (M4.8: sit down `true` / stand up `false`, limit 2/s). */
+  sit(sit: boolean): void {
+    this.room.send('sit', { sit });
+  }
+
   /** Sends `attack` with a fresh `seq` from the same counter as `move_to` (M3) and returns it. */
   attack(entityId: number): number {
     this.seq = (this.seq + 1) >>> 0;
@@ -333,6 +494,79 @@ export class ZoneClient {
   stopSteerHeartbeat(): void {
     if (this.steerTimer !== undefined) clearInterval(this.steerTimer);
     this.steerTimer = undefined;
+  }
+
+  /** M5: ground drops in this client's view, ascending by id. */
+  loot(): LootStateView[] {
+    const list: LootStateView[] = [];
+    this.state?.loot?.forEach((drop) => list.push(drop));
+    return list.sort((a, b) => a.id - b.id);
+  }
+
+  lootDrop(entityId: number): LootStateView | undefined {
+    return this.state?.loot?.get(lootKey(entityId));
+  }
+
+  /** M5: `loot_pickup` with a fresh `seq` from the movement counter (approach path); returns it. */
+  lootPickup(lootId: number): number {
+    this.seq = (this.seq + 1) >>> 0;
+    this.room.send('loot_pickup', { lootId, seq: this.seq });
+    return this.seq;
+  }
+
+  /** M5: `loot_pickup_nearest` with a fresh `seq`; returns it. */
+  lootPickupNearest(): number {
+    this.seq = (this.seq + 1) >>> 0;
+    this.room.send('loot_pickup_nearest', { seq: this.seq });
+    return this.seq;
+  }
+
+  /** M5: inventory actions (`item_equip`, `item_unequip`, `item_move`, `item_destroy`, `item_use`). */
+  itemEquip(instanceId: string): void {
+    this.room.send('item_equip', { instanceId });
+  }
+
+  itemUnequip(slot: string, toSlot?: string): void {
+    this.room.send('item_unequip', toSlot === undefined ? { slot } : { slot, toSlot });
+  }
+
+  itemMove(from: string, to: string): void {
+    this.room.send('item_move', { from, to });
+  }
+
+  itemDestroy(instanceId: string): void {
+    this.room.send('item_destroy', { instanceId });
+  }
+
+  itemUse(instanceId: string): void {
+    this.room.send('item_use', { instanceId });
+  }
+
+  /**
+   * M7: sends `skill_use {skillId, targetId?, seq}` with a fresh `seq` from the shared counter and
+   * returns it.
+   */
+  skillUse(skillId: string, targetId?: number): number {
+    this.seq = (this.seq + 1) >>> 0;
+    this.room.send(
+      'skill_use',
+      targetId === undefined ? { skillId, seq: this.seq } : { skillId, targetId, seq: this.seq },
+    );
+    return this.seq;
+  }
+
+  /** M7: sends `hotbar_set {slot, entry}` (null clears the slot; limit 4/s). */
+  hotbarSet(slot: number, entry: HotbarEntry | null): void {
+    this.room.send('hotbar_set', { slot, entry });
+  }
+
+  /** M7: the latest `effects` list of `entity` (undefined before the first message about it). */
+  effectsOf(entity: number): EffectsMessage | undefined {
+    for (let i = this.effectsLog.length - 1; i >= 0; i--) {
+      const message = this.effectsLog[i] as EffectsMessage;
+      if (message.entity === entity) return message;
+    }
+    return undefined;
   }
 
   /** Sends `target` (M3; null clears the selection). */

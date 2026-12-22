@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { SKILL_ICONS } from '@ronnage/content-schema';
+import { SKILL_ICON_PATHS } from './icons';
+
+/** Absolute and relative SVG path commands with numbers only (no external references). */
+const PATH = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]+$/;
+
+describe('skill icons (M7)', () => {
+  it('draws every SKILL_ICONS id of the content (own drawings, no downloads)', () => {
+    for (const id of SKILL_ICONS) {
+      const paths = SKILL_ICON_PATHS[id];
+      expect(paths, id).toBeDefined();
+      expect(paths.length, id).toBeGreaterThan(0);
+      for (const d of paths) expect(d, id).toMatch(PATH);
+    }
+  });
+
+  it('has no drawing for an id the content does not know', () => {
+    expect(Object.keys(SKILL_ICON_PATHS).sort()).toEqual([...SKILL_ICONS].sort());
+  });
+});

@@ -1,5 +1,6 @@
 id: item.bone_charm
 name_key: item.bone_charm.name
 type: material
+icon: bone
 price: 5
 stackable: true

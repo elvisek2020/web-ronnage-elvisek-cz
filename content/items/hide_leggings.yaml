@@ -1,0 +1,11 @@
+id: item.hide_leggings
+name_key: item.hide_leggings.name
+type: armor
+slot: legs
+rarity: uncommon
+icon: legs
+req_level: 3
+stats: { pdef: 4 }
+price: 110
+stackable: false
+enchantable: false

@@ -2,7 +2,8 @@
  * M4.5 settings sections (docs/milestones/M4.5.md §7.7): "Ovládání" (always run, the key table
  * generated from the registry with two slots per action, capture mode, reserved-key and conflict
  * messages with Prohodit/Zrušit, default keys, read-only fixed controls) and "Rozhraní" (UI scale,
- * compass, minimap, minimap rotation, ping). The rules live in `settings-model.ts` (pure, tested);
+ * compass, minimap, minimap rotation, ping). M4.8: "Útok levým tlačítkem" (radio group,
+ * `controls.clickAttack`); the attack-click fixed row text follows it. The rules live in `settings-model.ts` (pure, tested);
  * this file is the thin DOM glue.
  *
  * Capture: clicking a slot starts it; a window `keydown` listener in the capture phase takes the
@@ -16,6 +17,7 @@ import type { ClientSettings } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
 import { button, el } from '../dom';
 import {
+  CLICK_ATTACK_OPTIONS,
   IDLE,
   INTERFACE_TOGGLES,
   SLOT_LABEL_KEYS,
@@ -28,6 +30,7 @@ import {
   startCapture,
   withAlwaysRun,
   withBindings,
+  withClickAttack,
   withInterfaceToggle,
   withUiScale,
   type CaptureResult,
@@ -81,6 +84,34 @@ export function createControlsSection(
   alwaysRun.input.addEventListener('change', () =>
     update((s) => withAlwaysRun(s, alwaysRun.input.checked)),
   );
+
+  // M4.8: left click on a creature attacks at once or on the second click.
+  const clickAttackName = `${idPrefix}-click-attack`;
+  const clickAttackInputs = CLICK_ATTACK_OPTIONS.map(({ mode, labelKey }) => {
+    const input = el('input', {
+      className: 'settings__radio',
+      attrs: { type: 'radio', name: clickAttackName, value: mode },
+    });
+    input.addEventListener('change', () => {
+      if (input.checked) update((s) => withClickAttack(s, mode));
+    });
+    const element = el(
+      'label',
+      { className: 'settings__toggle' },
+      input,
+      el('span', { className: 'settings__toggle-text', text: t(labelKey) }),
+    );
+    return { mode, input, element };
+  });
+  const clickAttack = el(
+    'fieldset',
+    { className: 'settings__choices settings__choices--stack' },
+    el('legend', { className: 'settings__label', text: t('ui.mouse.click_attack') }),
+    ...clickAttackInputs.map((option) => option.element),
+    el('p', { className: 'settings__hint', text: t('ui.mouse.click_attack_hint') }),
+  );
+  /** Fixed rows whose keys text depends on the click-attack mode (`attack_click`). */
+  const fixedKeys = new Map<string, HTMLElement>();
 
   let state: CaptureState = IDLE;
   let endCapture: (() => void) | null = null;
@@ -158,15 +189,17 @@ export function createControlsSection(
     setState(result.state);
   };
 
-  const sections = keybindModel(bindings()).map((section) => {
+  const sections = keybindModel(bindings(), store.get().controls.clickAttack).map((section) => {
     const list = el('div', { className: 'keybind__list', attrs: { role: 'group' } });
     for (const row of section.fixed) {
+      const keys = el('span', { className: 'keybind__fixed-keys', text: t(row.keysKey) });
+      fixedKeys.set(row.id, keys);
       list.append(
         el(
           'div',
           { className: 'keybind__row keybind__row--fixed' },
           el('span', { className: 'keybind__action', text: t(row.labelKey) }),
-          el('span', { className: 'keybind__fixed-keys', text: t(row.keysKey) }),
+          keys,
           el('span', { className: 'keybind__fixed', text: t('ui.keybind.fixed') }),
         ),
       );
@@ -259,6 +292,7 @@ export function createControlsSection(
     el('legend', { className: 'settings__legend', text: t('ui.interface.section_controls') }),
     alwaysRun.element,
     alwaysRunHint,
+    clickAttack,
     el('h4', { className: 'keybind__title', text: t('ui.keybind.title') }),
     el('p', { className: 'settings__hint', text: t('ui.keybind.hint') }),
     message,
@@ -282,6 +316,18 @@ export function createControlsSection(
     element,
     render(settings) {
       alwaysRun.input.checked = settings.controls.alwaysRun;
+      for (const option of clickAttackInputs) {
+        option.input.checked = option.mode === settings.controls.clickAttack;
+      }
+      for (const section of keybindModel(
+        settings.controls.bindings,
+        settings.controls.clickAttack,
+      )) {
+        for (const row of section.fixed) {
+          const keys = fixedKeys.get(row.id);
+          if (keys) keys.textContent = t(row.keysKey);
+        }
+      }
       renderAlwaysRunHint();
       renderCapture();
     },

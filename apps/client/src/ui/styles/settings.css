@@ -256,3 +256,12 @@
     transition: none;
   }
 }
+
+/* M4.8: a radio group with long option texts, one option per line (click-attack mode). */
+.settings__choices--stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  /* Separates the group from the "Vždy běžet" hint above it. */
+  margin-top: 0.6rem;
+}

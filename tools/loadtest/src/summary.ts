@@ -7,6 +7,8 @@ import {
   type ChatCounters,
 } from './chat';
 import type { CombatCounters } from './combat';
+import { addLootCounters, emptyLootCounters, type LootCounters } from './loot';
+import { addSkillCounters, emptySkillCounters, type SkillCounters } from './skills';
 import { addSpeedCounters, emptySpeedCounters, type SpeedCounters } from './run';
 import {
   addSteerCounters,
@@ -34,6 +36,10 @@ export interface BotReport {
   steer?: SteerCounters;
   /** M4.7: `--chat` lines sent, echoed, heard and refused. */
   chat: ChatCounters;
+  /** M5: `--loot` pickups, gains, rejections and inventory revision tracking. */
+  loot: LootCounters;
+  /** M7: skill counters, present only for skill bots (`--skills` share). */
+  skills?: SkillCounters;
   /** `error` messages from the server by code. */
   errors: Record<string, number>;
   /** Connection drops (the SDK may have reconnected afterwards). */
@@ -89,6 +95,10 @@ export interface RunSummary {
   };
   /** M4.7: summed chat counters; any rejection fails a run with `--chat` ≤ 6. */
   chat: ChatCounters;
+  /** M5: summed loot counters; revision gaps and `failed` pickups fail a `--loot` run. */
+  loot: LootCounters;
+  /** M7: summed skill counters of the skill bots (not part of the verdict). */
+  skills: SkillCounters & { bots: number };
   errors: Record<string, number>;
   drops: number;
   unexpectedLeaves: number;
@@ -152,13 +162,21 @@ export function summarize(
   const steer = emptySteerCounters();
   let steering = 0;
   const chat = emptyChatCounters();
+  const loot = emptyLootCounters();
+  const skills = emptySkillCounters();
+  let skillBots = 0;
   let running = 0;
   let drops = 0;
   let unexpectedLeaves = 0;
   for (const report of reports) {
     addSpeedCounters(speeds, report.speeds);
     addChatCounters(chat, report.chat);
+    addLootCounters(loot, report.loot);
     if (report.running) running++;
+    if (report.skills) {
+      skillBots++;
+      addSkillCounters(skills, report.skills);
+    }
     if (report.steer) {
       steering++;
       addSteerCounters(steer, report.steer);
@@ -199,6 +217,8 @@ export function summarize(
       desync: desyncStats(desyncErrors, steer.desyncSnaps),
     }))(steer),
     chat,
+    loot,
+    skills: { ...skills, bots: skillBots },
     errors,
     drops,
     unexpectedLeaves,
@@ -218,6 +238,8 @@ export interface VerdictOptions {
   maxDesyncM?: number;
   /** M4.7 `--chat`: up to `CHAT_ASSERT_MAX_PER_MINUTE` every `chat_rejected` is a failure. */
   chatPerMinute?: number;
+  /** M5 `--loot`: revision gaps, `failed` pickups and inventory rejections are failures. */
+  loot?: boolean;
 }
 
 /** Reasons the run failed (empty = success, exit 0). */
@@ -278,6 +300,25 @@ export function verdict(summary: RunSummary, options: VerdictOptions): string[] 
       `chat: ${chatRejected} line(s) rejected at --chat ${options.chatPerMinute} (${counts(summary.chat.rejected)})`,
     );
   }
+  // M5: the inventory protocol must never skip a revision, and the InventoryService must not fail.
+  if (summary.loot.gaps > 0) {
+    problems.push(`inventory: ${summary.loot.gaps} revision gap(s) in inventory_delta`);
+  }
+  if (options.loot === true) {
+    const failed = (summary.loot.rejected.failed ?? 0) + (summary.loot.rejected.busy ?? 0);
+    if (failed > 0) {
+      problems.push(`loot: ${failed} pickup(s) failed or busy (${counts(summary.loot.rejected)})`);
+    }
+    const inventoryRejected = Object.values(summary.loot.inventoryRejected).reduce(
+      (a, b) => a + b,
+      0,
+    );
+    if (inventoryRejected > 0) {
+      problems.push(
+        `inventory: ${inventoryRejected} unexpected inventory_rejected (${counts(summary.loot.inventoryRejected)})`,
+      );
+    }
+  }
   if (options.maxTickP99Ms !== undefined) {
     if (summary.tickP99Ms === null) {
       problems.push(
@@ -320,6 +361,22 @@ export function formatSummary(summary: RunSummary): string[] {
       ? [
           `chat: ${summary.chat.sent} sent, ${summary.chat.echoed} echoed, ${summary.chat.received} received, ` +
             `rejected ${counts(summary.chat.rejected)}`,
+        ]
+      : []),
+    ...(summary.loot.sent > 0 || summary.loot.picked > 0
+      ? [
+          `loot: ${summary.loot.sent} pickups sent, ${summary.loot.picked} picked up ` +
+            `(${summary.loot.items} item(s), ${summary.loot.currency} money), ` +
+            `rejected ${counts(summary.loot.rejected)}, ${summary.loot.unanswered} unanswered; ` +
+            `inventory ${summary.loot.inventories} full / ${summary.loot.deltas} deltas, ${summary.loot.gaps} gaps`,
+        ]
+      : []),
+    ...(summary.skills.bots > 0
+      ? [
+          `skills: ${summary.skills.bots}/${summary.bots} bots, ${summary.skills.uses} uses, ` +
+            `${summary.skills.hits} hits (${summary.skills.misses} missed), casts completed ` +
+            `${summary.skills.castsCompleted} / interrupted ${summary.skills.castsInterrupted}, ` +
+            `rejected ${counts(summary.skills.rejected)}`,
         ]
       : []),
     `errors: ${counts(summary.errors)}; drops ${summary.drops}; unexpected leaves ${summary.unexpectedLeaves}`,

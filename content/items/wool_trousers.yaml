@@ -1,0 +1,10 @@
+id: item.wool_trousers
+name_key: item.wool_trousers.name
+type: armor
+slot: legs
+rarity: common
+icon: legs
+stats: { pdef: 2 }
+price: 20
+stackable: false
+enchantable: false

@@ -20,6 +20,8 @@ import {
   type DiedMessage,
   encodeAppearance,
   ERROR_CODES,
+  type HotbarSetMessage,
+  lootKey,
   mobKey,
   parseClientMessage,
   parseJoinOptions,
@@ -29,17 +31,23 @@ import {
   type ProtocolError,
   type RunStateMessage,
   type ServerMessages,
+  type SitChangeReason,
+  type SitStateMessage,
   type StatsMessage,
   type VitalsMessage,
 } from '@ronnage/protocol';
 import {
   aoiStats,
   autoAttackTargetOf,
+  castingOf, // M7
+  cooldownsOf, // M7
   COMBAT_COMMANDS,
   type Command,
   createSimulation,
   Dead,
   type DespawnPayload,
+  effectFactorsOf, // M7
+  effectsOf, // M7
   type DespawnReason,
   type EntityId,
   type GameModule,
@@ -50,6 +58,8 @@ import {
   isAutoAttacked,
   isInCombat,
   isMoving,
+  isSitting, // M4.8
+  knownSkillsOf, // M7
   Level,
   LOCOMOTION_COMMANDS,
   Mana,
@@ -60,24 +70,37 @@ import {
   Position,
   PRESENCE_COMMANDS,
   progressOf,
+  REST_COMMANDS, // M4.8
+  restStateOf, // M4.8
   runStateOf,
   type SimEvents,
+  SKILLS_COMMANDS, // M7
   type Simulation,
   SPAWN_COMMANDS,
   type SpawnPayload,
-  statSheetOf,
+  effectiveStatSheetOf, // M7
   steerStateOf, // M4.6
+  Target, // M7
   type TargetPayload,
   type TeleportPayload,
   type TickReport,
+  type RestoreCooldownsPayload, // M7 review fix
+  type UseSkillPayload, // M7
   visibleTo,
 } from '@ronnage/sim';
 import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
+import type { HotbarRepository } from '../characters/hotbars'; // M7
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
+import type { InventoryRepository, InventorySnapshot } from '../inventory/types';
+import type { EventRepository } from '../events/types';
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
+import { restartingNotice } from '../maintenance/schedule';
+import type { MaintenanceMonitor, MaintenanceWindowView } from '../maintenance/types';
 import type { JoinModerationProfile, ModerationRepository } from '../moderation/types';
+import type { TelemetryHeatRepository, TelemetrySettings } from '../telemetry/types';
+import { createMemoryHotbarRepository } from '../persistence/memory-hotbars'; // M7
 import { CharacterSaver, type CharacterSnapshot, type SaveTrigger } from './character-saver';
 import {
   autoAttackStartedMessage,
@@ -88,6 +111,14 @@ import {
   combatRejectedMessage,
 } from './combat-messages';
 import { toCommands } from './commands';
+import {
+  applyHotbarSet,
+  defaultHotbar,
+  type Hotbar,
+  hotbarMessageOf,
+  hotbarRejectedMessage,
+  resolveHotbar,
+} from './hotbar'; // M7
 import {
   MOVEMENT_INTENT_COMMANDS,
   moveRejectedMessage,
@@ -103,8 +134,31 @@ import {
   statsMessageOf,
   xpGainMessageOf,
 } from './progress-messages';
+import { createKeyedSeeds } from './keyed-seeds';
 import { MAX_MESSAGES_PER_SECOND, MessageRateLimiter } from './rate-limit';
+import { shouldSendSitState, sitRejectedMessage, sitStateMessage } from './rest-messages'; // M4.8
 import { createZoneProfiler } from './sim-profiler';
+import {
+  castEndMessageOf,
+  castMessageOf,
+  castProjectionOf,
+  cooldownsMessageOf,
+  carriedCooldownsOf,
+  type CarriedCooldowns,
+  cooldownSnapshotAt,
+  effectsDigest,
+  effectsMessageOf,
+  freshSkillSent,
+  knownSkillsChanged,
+  periodicEventOf,
+  resumedCastMessageOf,
+  type SkillSent,
+  skillHealEventOf,
+  skillHitEventOf,
+  skillLabelOf,
+  skillRejectedMessage,
+  skillsMessageOf,
+} from './skill-messages'; // M7
 import {
   shouldSendSteerAck,
   type SteerAckSent,
@@ -112,6 +166,9 @@ import {
   steerAckSentOf,
 } from './steer-messages'; // M4.6
 import { zoneInfoOf } from './zone-info';
+import { ZoneEvents } from './zone-events'; // M5.1
+import { INVENTORY_DRAIN_TIMEOUT_MS, loadJoinInventory, ZoneInventory } from './zone-inventory';
+import { ZoneMaintenance } from './zone-maintenance';
 import {
   isSocialMessage,
   type SocialMember,
@@ -119,7 +176,8 @@ import {
   socialStateOf,
   ZoneSocial,
 } from './zone-social';
-import { MobState, PlayerState, ZoneState } from './zone-state';
+import { type LootState, MobState, PlayerState, ZoneState } from './zone-state';
+import { type TelemetryPlayer, ZoneTelemetry } from './zone-telemetry';
 
 /** FROZEN for the M1 build phase (app.ts, index.ts and test fixtures construct it). */
 export interface ZoneRoomDeps {
@@ -160,8 +218,47 @@ export interface ZoneRoomDeps {
    * connections only at their next join). Optional so pre-M4.7 room fixtures compile; default 15.
    */
   readonly moderationPollIntervalS?: number;
+  /**
+   * M7 (ADR 0032): stored action bars (table `character_hotbar`), loaded in onAuth and written by
+   * `hotbar_set`. Optional so pre-M7 fixtures compile: `defineZoneRoom` then uses one in-memory
+   * repository per room definition (bars live as long as the process; app.ts/index.ts wire pg).
+   */
+  readonly hotbars?: HotbarRepository;
   /** Fixed sim seed (tests); a random seed is drawn and logged otherwise. */
   readonly seed?: number;
+  /**
+   * P1.2 (ADR 0026, docs/milestones/P1.2.md §5.2): the process-wide maintenance window view (shared
+   * with `GET /api/meta`). Optional so older room fixtures compile; absent = no announced
+   * maintenance (SIGTERM still drains with a `restarting` notice).
+   */
+  readonly maintenance?: MaintenanceMonitor;
+  /** P1.2: config MAINTENANCE_DRAIN_TIMEOUT_S (bound of the final saves of a drain); default 20. */
+  readonly maintenanceDrainTimeoutS?: number;
+  /**
+   * P1.2 (docs/milestones/P1.2.md §5.3): server telemetry settings and the heat map store.
+   * Optional; absent = telemetry off for this room.
+   */
+  readonly telemetry?: {
+    readonly settings: TelemetrySettings;
+    readonly heat: TelemetryHeatRepository | null;
+  };
+  /**
+   * M5 (ADR 0027, docs/milestones/M5.md §6.1): the InventoryService. The room loads each joining
+   * character's inventory (starter kit included) and applies every mutation the sim requests
+   * (`inventory.mutation_requested` → `apply` → `inventory.commit`). Required: items must never
+   * move outside a DB transaction.
+   */
+  readonly inventory: InventoryRepository;
+  /**
+   * M5.1 (ADR 0033, docs/milestones/M5.1.md §6): event run history, manual XP boosts and the CLI
+   * request queue. Optional so older fixtures compile; absent = runs are not recorded, the CLI cannot
+   * reach the room (GM commands and the schedule still work).
+   */
+  readonly events?: EventRepository;
+  /** M5.1: config EVENTS_POLL_INTERVAL_S (schedule + CLI requests; 0 = off). Default 5. */
+  readonly eventsPollIntervalS?: number;
+  /** M5.1: config EVENTS_SCHEDULE_ENABLED (automatic invasions and boost windows). Default true. */
+  readonly eventsScheduleEnabled?: boolean;
 }
 
 /** Returned by `onAuth`, available as `client.auth` in onJoin. */
@@ -173,10 +270,37 @@ export interface ZoneAuth {
   readonly resume: boolean;
   /** M4.7: role, mute and block list of the account, loaded in onAuth (ADR 0024). */
   readonly profile: JoinModerationProfile;
+  /** M5: the character's inventory loaded in onAuth (starter kit granted), for the spawn. */
+  readonly inventory: InventorySnapshot;
+  /**
+   * M7 (ADR 0032 §5): the character's action bar, resolved from the stored rows in onAuth (the
+   * default bar when none are stored or loading failed: a bar never fails a join).
+   */
+  readonly hotbar: Hotbar;
 }
 
 /** M4.7: default of `ZoneRoomDeps.moderationPollIntervalS` (config MODERATION_POLL_INTERVAL_S). */
 const DEFAULT_MODERATION_POLL_INTERVAL_S = 15;
+/** P1.2: default of `ZoneRoomDeps.maintenanceDrainTimeoutS` (config MAINTENANCE_DRAIN_TIMEOUT_S). */
+const DEFAULT_MAINTENANCE_DRAIN_TIMEOUT_S = 20;
+/** M5.1: default of `ZoneRoomDeps.eventsPollIntervalS` (config EVENTS_POLL_INTERVAL_S). */
+const DEFAULT_EVENTS_POLL_INTERVAL_S = 5;
+
+/**
+ * Resolves after `promise` or after `ms`, whichever comes first; true when `promise` won. The
+ * timer is cleared either way (it never keeps the process alive).
+ */
+async function settledWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<false>((resolve) => {
+    timer = setTimeout(() => resolve(false), Math.max(0, ms));
+  });
+  try {
+    return await Promise.race([promise.then(() => true as const), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /**
  * Process-wide state of one zone definition (one per `defineZoneRoom` call): the single live room
@@ -253,6 +377,20 @@ interface Binding {
    */
   steerSent: SteerAckSent | null;
   /**
+   * M4.8 (M4.8.md §8.2): last `sit_state` sent to the current client; null = send on the next step
+   * (after spawn, takeover and reconnection, without `reason`).
+   */
+  sitSent: SitStateMessage | null;
+  /**
+   * M7 (M7.md §8.2): what the current client was last told about known skills, cooldowns and
+   * effects (fresh = send on the next step: after spawn, takeover and reconnection).
+   */
+  skillSent: SkillSent;
+  /** M7 (ADR 0032): the character's action bar (changed only after a successful `hotbar_set` save). */
+  hotbar: Hotbar;
+  /** M7: send `hotbar` after the next step (spawn, takeover, reconnection). */
+  hotbarDirty: boolean;
+  /**
    * Combat logout (ADR 0009): sim `nowMs` at which the client left while the character was in
    * combat. The entity stays in the world (attackable, nobody controls it) until it is out of
    * combat or dead, at most `balance.combat.logout_linger_max_s`; then it despawns. Null = played
@@ -261,6 +399,8 @@ interface Binding {
   lingerSinceMs: number | null;
   /** M4.7: role, mute and blocks of the account (from `client.auth.profile`, kept by ZoneSocial). */
   social: SocialState;
+  /** M5: inventory loaded in onAuth, carried into the spawn payload (null once spawned). */
+  inventory: InventorySnapshot | null;
 }
 
 /**
@@ -300,14 +440,22 @@ interface Projected {
   dead: boolean;
 }
 
-/** Player projection: also the level (M4.md §3). */
+/** Player projection: also the level (M4.md §3) and the seated state (M4.8, `isSitting`). */
 interface ProjectedPlayer extends Projected {
   level: number;
+  sitting: boolean;
+  /** M7: running cast (`castingOf`) and selected target (`combat.Target`, 0 = none). */
+  casting: string;
+  castMs: number;
+  targetId: number;
 }
 
 /** Mob projection: also the auto-attack target (M4.5.md §3.3, `MobState.targetId`, 0 = none). */
 interface ProjectedMob extends Projected {
   targetId: number;
+  /** M7: running cast. */
+  casting: string;
+  castMs: number;
 }
 
 /** Common projected fields of `PlayerState` and `MobState`. */
@@ -322,13 +470,14 @@ type ZoneJoinResult =
   | 'unauthorized'
   | 'email_not_verified'
   | 'banned'
+  | 'maintenance'
   | 'character_not_found'
   | 'duplicate'
   | 'error';
 
 /**
  * Join authentication (matchmaking phase, before a seat is reserved): join options ->
- * access token -> moderation profile (M4.7: ban -> 4008) -> e-mail verification (M4.1) ->
+ * maintenance (P1.2: zone closed -> 4010) -> access token -> moderation profile (M4.7: ban -> 4008) -> e-mail verification (M4.1) ->
  * character ownership -> resume check. Rejections are `ServerError(code, i18nKey)` with the
  * protocol codes 4001/4002/4004/4005/4006/4007/4008/4500 (docs/milestones/M1.md §6.1, M4.1.md
  * §5.3, M4.7.md §3.3).
@@ -348,6 +497,11 @@ export async function authenticateZoneJoin(
   if (!parsed.ok) {
     const outdated = parsed.error.code === ERROR_CODES.outdated_client.code;
     throw reject(outdated ? 'outdated' : 'invalid', parsed.error);
+  }
+  // P1.2 (ADR 0026 §4): from `shutdownAt` until the window ends the zone is closed. Checked after
+  // the options, so an outdated client still learns that it must reload (4001) first.
+  if (deps.maintenance?.isClosed(Date.now()) || registry?.room?.maintenanceClosed()) {
+    throw reject('maintenance', ERROR_CODES.maintenance);
   }
   const { accessToken, characterId } = parsed.data;
   const resume = parsed.data.resume === true;
@@ -412,8 +566,50 @@ export async function authenticateZoneJoin(
     throw reject('duplicate', ERROR_CODES.kicked_duplicate_login);
   }
 
+  // M5 (M5.md §6.3 item 1): transactions of a previous session settle first, then the inventory
+  // (starter kit granted once) is loaded for the spawn.
+  let inventory: InventorySnapshot | null;
+  try {
+    await registry?.room?.inventoryIdle(character.id);
+    inventory = await loadJoinInventory(deps.inventory, deps.content, character);
+  } catch (err) {
+    deps.logger.error(
+      { err: loggableError(err), characterId: character.id },
+      'zone join: loading the inventory failed',
+    );
+    throw reject('error', ERROR_CODES.server_error);
+  }
+  if (!inventory) throw reject('character_not_found', ERROR_CODES.character_not_found);
+
+  // M7 (ADR 0032 §5): the action bar never fails a join (default bar on any error).
+  const hotbar = await loadHotbar(deps, character, registry);
   metrics.zoneJoins.inc({ result: 'ok' });
-  return { accountId: claims.accountId, character, resume, profile };
+  return { accountId: claims.accountId, character, resume, profile, inventory, hotbar };
+}
+
+/**
+ * M7 (ADR 0032 §5): the joining character's bar. Waits for a `hotbar_set` save of the character
+ * that is still running in the room (a quick rejoin must not read the bar before it), then loads
+ * and resolves the stored rows. Any failure gives the default bar and a log line, never a join error.
+ */
+async function loadHotbar(
+  deps: ZoneRoomDeps,
+  character: CharacterRecord,
+  registry?: ZoneRegistry,
+): Promise<Hotbar> {
+  const { content } = deps;
+  if (!deps.hotbars) return defaultHotbar(character.classId, content);
+  try {
+    await registry?.room?.hotbarSettled(character.id);
+    const rows = await deps.hotbars.load(character.id);
+    return resolveHotbar(rows, character.classId, content);
+  } catch (err) {
+    deps.logger.error(
+      { err: loggableError(err), characterId: character.id },
+      'zone join: loading the hotbar failed, using the default bar',
+    );
+    return defaultHotbar(character.classId, content);
+  }
 }
 
 /**
@@ -455,6 +651,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private readonly projected = new Map<EntityId, ProjectedPlayer>();
   /** Last projected sim values per mob entity (M3.md §6), from `mob_spawned` to `mob_removed`. */
   private readonly projectedMobs = new Map<EntityId, ProjectedMob>();
+  /** M4.8: reason of the last `rest.sit_changed` per entity in the current tick (cleared after `sendSitState`). */
+  private readonly sitReasons = new Map<EntityId, SitChangeReason>();
   /** Swings resolved during the current step, sent AOI-filtered after it (`combat_events`). */
   private combatEvents: CombatEventMessage[] = [];
   /** Despawn commands queued per character whose `player_left` has not happened yet. */
@@ -477,6 +675,32 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private shuttingDown = false;
   /** M4.7: chat, GM commands, blocks, reports and the moderation poll (zone-social.ts). */
   private social!: ZoneSocial;
+  /** P1.2: announced maintenance (notices, join refusal, drain at `shutdownAt`). */
+  private maintenance!: ZoneMaintenance;
+  /** P1.2: server telemetry (null when off). */
+  private telemetry: ZoneTelemetry | null = null;
+  /** P1.2: a maintenance drain is running (no reconnection, no linger, joins closed at once). */
+  private draining = false;
+  /** P1.2: resolved at the end of the next `step()` (the drain waits for its despawns to run). */
+  private stepWaiters: Array<() => void> = [];
+  /** M5: loot, inventory and equipment adapter (zone-inventory.ts). */
+  private inventory!: ZoneInventory;
+  /** M5.1: invasions and XP boost adapter (zone-events.ts). */
+  private events!: ZoneEvents;
+  /**
+   * M7 (ADR 0032): the running `hotbar_set` chain per character id (validate, save, answer one
+   * after another, so two quick drags never overwrite each other); removed when it settled.
+   */
+  private readonly hotbarChains = new Map<string, Promise<void>>();
+  /**
+   * M7 review fix (security-1, ADR 0031 §11): running cooldowns of characters that left, in sim
+   * time (`readyAtMs` = `clock.nowMs` based), re-applied by `skills.restore_cooldowns` after their
+   * next spawn in this room process (the zone is a singleton), so a relog never resets them.
+   * Entries whose every timer ran out are pruned on each leave and spawn.
+   */
+  private readonly carriedCooldowns = new Map<string, CarriedCooldowns>();
+  /** M7: used only when `deps.hotbars` is missing (a room not built by `defineZoneRoom`). */
+  private readonly fallbackHotbars = createMemoryHotbarRepository();
 
   override onCreate(): void {
     if (this.registry.room && this.registry.room !== this) {
@@ -497,9 +721,53 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       seed,
       tickMs,
       profiler: createZoneProfiler(metrics, zoneId),
+      // Drop rolls from a secret per-room key (the seed above is logged and only 31 bits).
+      keyedSeeds: createKeyedSeeds(),
     });
     this.state = new ZoneState({ zoneId, tick: 0, playerCount: 0 });
     const pollS = this.deps.moderationPollIntervalS ?? DEFAULT_MODERATION_POLL_INTERVAL_S;
+    this.inventory = new ZoneInventory(
+      {
+        zoneId,
+        content,
+        repository: this.deps.inventory,
+        metrics,
+        log: this.log,
+        sim: this.sim,
+        state: this.state,
+      },
+      { ownerOf: (entity) => this.currentBindingOf(entity) },
+    );
+    // M5.1 (docs/milestones/M5.1.md §7.1-§7.2): invasions and the XP boost.
+    this.events = new ZoneEvents(
+      {
+        zoneId,
+        content,
+        sim: this.sim,
+        state: this.state,
+        metrics,
+        log: this.log,
+        repository: this.deps.events ?? null,
+        pollIntervalS: this.deps.eventsPollIntervalS ?? DEFAULT_EVENTS_POLL_INTERVAL_S,
+        scheduleEnabled: this.deps.eventsScheduleEnabled ?? true,
+        now: Date.now,
+      },
+      {
+        broadcast: (type, message) => this.broadcast(type, message),
+        sendToEntity: (entity, type, message) => {
+          const binding = this.currentBindingOf(entity);
+          // A dropped client waiting for its reconnection would lose the message (Colyseus
+          // drops sends to a leaving client): false, so the adapter keeps it for the next `self`.
+          if (binding === undefined || binding.client.userData?.reconnection) return false;
+          binding.client.send(type, message);
+          return true;
+        },
+        liveBindings: () => this.eventBindings(),
+        enqueue: (command) => this.sim.enqueue(command),
+        setInterval: (callback, ms) => this.clock.setInterval(callback, ms),
+        isClosed: () => this.shuttingDown || this.maintenanceClosed(),
+      },
+    );
     this.social = new ZoneSocial(
       {
         zoneId,
@@ -517,14 +785,49 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         visibleTo: (entity) => visibleTo(this.sim.world, entity),
         enqueueTeleport: (member, x, z) => this.enqueueTeleport(member, x, z),
         kick: (member, error, reason) => this.kickMember(member, error, reason),
+        isGrantable: (itemId) => this.inventory.isGrantable(itemId),
+        grant: (member, itemId, qty, sourceRef) =>
+          this.inventory.grant(member.entity ?? 0, itemId, qty, sourceRef),
+        events: this.events, // M5.1
       },
     );
+    // P1.2 (docs/milestones/P1.2.md §5.2-§5.3): announced maintenance and server telemetry.
+    this.maintenance = new ZoneMaintenance(
+      { monitor: this.deps.maintenance ?? null, metrics, log: this.log },
+      {
+        broadcast: (notice) => this.broadcast('server_notice', notice),
+        drain: (window) => this.drainForMaintenance(window),
+      },
+    );
+    const telemetry = this.deps.telemetry;
+    if (telemetry?.settings.enabled) {
+      this.telemetry = new ZoneTelemetry(
+        {
+          zoneId,
+          content,
+          metrics,
+          log: this.log,
+          settings: telemetry.settings,
+          heat: telemetry.heat,
+        },
+        {
+          livePlayers: () => this.livePlayers(),
+          isMob: (entity) => this.sim.world.has(entity, Mob),
+        },
+      );
+    }
 
     this.sim.bus.on('presence.player_entered', (event) =>
-      this.guard('presence.player_entered', () => this.onPlayerEntered(event)),
+      this.guard('presence.player_entered', () => {
+        this.onPlayerEntered(event);
+        this.telemetry?.playerEntered(event, Date.now());
+      }),
     );
     this.sim.bus.on('presence.player_left', (event) =>
-      this.guard('presence.player_left', () => this.onPlayerLeft(event)),
+      this.guard('presence.player_left', () => {
+        this.onPlayerLeft(event);
+        this.telemetry?.playerLeft(event, Date.now());
+      }),
     );
     this.sim.bus.on('aoi.entered', (event) =>
       this.guard('aoi.entered', () => this.onAoi('entered', event)),
@@ -552,6 +855,14 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         this.deps.metrics.steerEnded.inc({ reason: event.reason }),
       ),
     );
+    // M4.8 (M4.8.md §8.2): the reason of the tick's last change goes into the diff-based
+    // `sit_state` after the step (sendSitState); stand-ups are counted here.
+    this.sim.bus.on('rest.sit_changed', (event) =>
+      this.guard('rest.sit_changed', () => {
+        this.sitReasons.set(event.entity, event.reason);
+        if (!event.sitting) this.deps.metrics.standUps.inc({ reason: event.reason });
+      }),
+    );
     this.sim.bus.on('spawn.mob_spawned', (event) =>
       this.guard('spawn.mob_spawned', () => this.onMobSpawned(event)),
     );
@@ -577,19 +888,30 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         ),
       ),
     );
-    this.sim.bus.on('vitals.died', (event) => this.guard('vitals.died', () => this.onDied(event)));
+    this.sim.bus.on('vitals.died', (event) =>
+      this.guard('vitals.died', () => {
+        this.onDied(event);
+        this.telemetry?.died(event);
+      }),
+    );
     this.sim.bus.on('progression.xp_gained', (event) =>
       this.guard('progression.xp_gained', () => {
         this.deps.metrics.xpAwarded.inc(event.xp);
         this.currentBindingOf(event.entity)?.client.send('xp_gain', xpGainMessageOf(event));
+        this.telemetry?.xpGained(event);
       }),
     );
+    this.subscribeSkillEvents(); // M7
     this.sim.bus.on('progression.leveled_up', (event) =>
       this.guard('progression.leveled_up', () => {
         this.deps.metrics.levelUps.inc();
         this.currentBindingOf(event.entity)?.client.send('level_up', levelUpMessageOf(event));
+        this.telemetry?.leveledUp(event);
       }),
     );
+    // M5: after the room's own handlers (PlayerState exists when it sets weapon/offhand).
+    this.inventory.subscribe();
+    this.events.subscribe(); // M5.1: after onMobSpawned (MobState exists when it sets eventMob)
     // Mobs of the zone (M3.md §6): created by the first step, never persisted.
     const populate: Command<PopulatePayload> = {
       type: SPAWN_COMMANDS.populate,
@@ -608,8 +930,23 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
     // M4.7 §6.4: CLI bans, mutes and role changes reach live connections through this poll.
     if (pollS > 0) this.clock.setInterval(() => void this.social.poll(), pollS * 1000);
+    // M5.1: closes runs of a previous process, restores a manual boost, starts the events poll.
+    void this.events.start();
 
     this.log.info({ seed, tickRateHz }, 'zone room created');
+  }
+
+  /**
+   * M7 (ADR 0032): resolves when no `hotbar_set` save of the character is running (onAuth of a
+   * rejoin waits for it before loading the stored bar). Never rejects.
+   */
+  hotbarSettled(characterId: string): Promise<void> {
+    return this.hotbarChains.get(characterId) ?? Promise.resolve();
+  }
+
+  /** M7 + P1.2: resolves when every running `hotbar_set` save settled (drain, shutdown). */
+  private allHotbarsSettled(): Promise<void> {
+    return Promise.all([...this.hotbarChains.values()]).then(() => {});
   }
 
   /**
@@ -621,6 +958,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const binding = this.bindings.get(characterId);
     // A lingering character (left in combat) has no connection: a rejoin takes it over.
     return !!binding && binding.lingerSinceMs === null && !binding.client.userData?.reconnection;
+  }
+
+  /** P1.2: joins are refused with 4010 (a maintenance drain runs, or the zone is closed). */
+  maintenanceClosed(): boolean {
+    return this.draining || this.maintenance.isClosed(Date.now());
+  }
+
+  /** M5: resolves once the character's in-flight inventory transactions settled (join path). */
+  inventoryIdle(characterId: string): Promise<void> {
+    return this.inventory.idle(characterId);
   }
 
   override onJoin(client: ZoneClient): void {
@@ -637,15 +984,22 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       moderated: null,
     };
     this.deps.metrics.ccu.inc();
+    // P1.2: a join that passed onAuth just before the zone closed (the drain raced its websocket)
+    // is turned away with the same 4010 as in onAuth.
+    if (this.maintenanceClosed()) {
+      this.log.info(
+        { sessionId: client.sessionId, characterId: character.id },
+        'join refused: zone closed for maintenance',
+      );
+      this.refuseJoin(client, ERROR_CODES.maintenance);
+    }
     if (resume && this.isPlayedLive(character.id)) {
       // Lost the race against a newer explicit join after onAuth: same answer as in onAuth.
-      client.userData.kicked = true;
-      this.closeWithError(client, ERROR_CODES.kicked_duplicate_login);
       this.log.info(
         { sessionId: client.sessionId, characterId: character.id },
         'automatic rejoin refused: the character is played by another connection',
       );
-      return;
+      this.refuseJoin(client, ERROR_CODES.kicked_duplicate_login);
     }
     client.send('welcome', {
       protocolVersion: PROTOCOL_VERSION,
@@ -656,6 +1010,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       // M4.6 (protocol v7): the client predicts steering at playerSpeedMps * runFactor.
       runFactor: this.deps.content.balance.movement.run_factor,
     });
+    const notice = this.maintenance.noticeForJoin(Date.now());
+    if (notice) client.send('server_notice', notice);
 
     const existing = this.bindings.get(character.id);
     if (existing) this.takeOver(existing, client);
@@ -675,6 +1031,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       data.kicked ||
       data.moderated ||
       this.shuttingDown ||
+      this.maintenanceClosed() ||
       windowS <= 0
     ) {
       return;
@@ -721,12 +1078,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       // (it may still be active from before the drop) so no `seq` is mistaken for a heartbeat.
       this.resetSteering(binding);
       this.social.sendStatus(binding);
+      this.inventory.sendFull(binding, binding.entity); // M5
+      this.events.sendJoinState(client, binding.record.id); // M5.1
       // The client keeps its UI state across a reconnection, but messages sent while the socket
       // was down are lost: re-announce the current auto-attack and a death.
       client.send('auto_attack', {
         target: autoAttackTargetOf(this.sim.world, binding.entity),
       });
       this.resendDied(binding);
+      this.resendCast(binding); // M7
     }
     this.deps.metrics.reconnects.inc();
     this.log.info(
@@ -754,7 +1114,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.despawn(binding, this.shuttingDown ? 'shutdown' : 'kicked');
       return;
     }
-    if (!this.shuttingDown && this.inCombat(binding)) {
+    const closing = this.shuttingDown || this.maintenanceClosed();
+    if (!closing && this.inCombat(binding)) {
       // Combat logout (ADR 0009): no instant escape from a fight by closing the socket.
       binding.lingerSinceMs = this.sim.clock.nowMs;
       // Nobody controls it any more: its own auto-attack ends (it only takes hits now).
@@ -763,7 +1124,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.log.info({ characterId: data.characterId }, 'left in combat: lingering');
       return;
     }
-    this.despawn(binding, this.shuttingDown ? 'shutdown' : 'leave');
+    this.despawn(binding, closing ? 'shutdown' : 'leave');
   }
 
   /**
@@ -827,26 +1188,65 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
   }
 
+  /**
+   * SIGTERM (P1.2, ADR 0026 §6): every client learns that the server restarts (`server_notice
+   * {restarting}`, then `error` 4010, so the client shows the maintenance screen and retries)
+   * before Colyseus closes the connections; onLeave then despawns everyone with `shutdown`.
+   */
   override onBeforeShutdown(): void {
     this.shuttingDown = true;
+    // M5.1: a running invasion ends `aborted` (no rewards) in the next (or the final) step.
+    this.events.drain('shutdown');
+    const notice = restartingNotice();
+    this.deps.metrics.maintenanceNotices.inc({ kind: notice.kind });
+    for (const client of this.clients) {
+      // Closed by a maintenance drain (or a kick) already: nothing more to say.
+      if (client.userData?.kicked) continue;
+      client.send('server_notice', notice);
+      client.send('error', ERROR_CODES.maintenance);
+    }
     super.onBeforeShutdown();
   }
 
   override async onDispose(): Promise<void> {
-    for (const binding of [...this.bindings.values()]) this.despawn(binding, 'shutdown');
+    for (const binding of [...this.bindings.values()]) {
+      binding.lingerSinceMs = null;
+      this.despawn(binding, 'shutdown');
+    }
+    // P1.2: one deadline below compose's stop_grace_period (30 s) for everything that follows,
+    // so the process exits in time.
+    const timeoutMs = this.drainTimeoutMs();
+    const deadline = Date.now() + timeoutMs;
+    // M5 (M5.md §6.3 item 9): in-flight inventory transactions finish first (at most 5 s, and
+    // never past the shared deadline).
+    await this.inventory.drain(Math.min(INVENTORY_DRAIN_TIMEOUT_MS, timeoutMs));
     try {
       // Flush queued despawns: `presence.player_left` triggers the final saves.
       this.step();
     } catch (err) {
       this.log.error({ err }, 'final zone step failed');
     }
-    await this.saver.settle();
+    // M7: running `hotbar_set` saves finish too (before index.ts closes the DB pool). M5.1: and
+    // the event run history writes (the final step ended a running invasion `aborted`).
+    const finalSaves = Promise.all([
+      this.saver.settle(),
+      this.allHotbarsSettled(),
+      this.events.settled(),
+    ]);
+    if (!(await settledWithin(finalSaves, Math.max(0, deadline - Date.now())))) {
+      this.log.warn({ timeoutMs }, 'final saves did not finish before the shutdown timeout');
+    }
     // Despawns the failed final step never ran: nothing will save them any more (M4.2 §7.2).
     for (const holds of this.leaveHolds.values()) for (const release of holds) release();
     this.leaveHolds.clear();
     this.deps.metrics.entitiesPerZone.remove({ zone: this.deps.zoneId });
     this.deps.metrics.aoiCells.remove({ zone: this.deps.zoneId });
     this.deps.metrics.mobsAlive.remove({ zone: this.deps.zoneId });
+    this.inventory.dispose(); // M5
+    this.events.dispose(); // M5.1
+    // P1.2: final heat map flush (before index.ts closes the DB pool), then stop listening.
+    if (this.telemetry) await this.telemetry.dispose();
+    this.maintenance.dispose();
     // Released only after the final saves: a successor room must load the saved positions.
     if (this.registry.room === this) this.registry.room = null;
     this.log.info('zone room disposed');
@@ -866,8 +1266,13 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       statsSent: null,
       runSent: null,
       steerSent: null, // M4.6
+      sitSent: null, // M4.8
+      skillSent: freshSkillSent(), // M7
+      hotbar: authOf(client).hotbar, // M7
+      hotbarDirty: true, // M7
       lingerSinceMs: null,
       social: socialStateOf(authOf(client).profile, record.createdAt),
+      inventory: authOf(client).inventory, // M5
     };
     this.bindings.set(record.id, binding);
     if ((this.pendingDespawns.get(record.id) ?? 0) > 0) {
@@ -914,6 +1319,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         position,
         vitals,
         progress,
+        // M5: the DB inventory loaded in onAuth (the sim view starts from it).
+        inventory: binding.inventory,
       },
     };
     binding.spawn = command;
@@ -983,6 +1390,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       client.send('self', { entityId: binding.entity });
       this.social.sendStatus(binding);
       this.social.sendWelcome(binding);
+      this.inventory.sendFull(binding, binding.entity); // M5
+      this.events.sendJoinState(client, binding.record.id); // M5.1
       // The new tab starts without a target or an auto-attack: end both in the sim too (next
       // tick; a running attack answers with `auto_attack {target: null, reason: 'command'}`), so
       // the server never fights on for a client that cannot see or stop it. A death is replayed.
@@ -990,6 +1399,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       // M4.6 review fix: the new page's steering `seq` restarts at 0; forget the old intent.
       this.resetSteering(binding);
       this.resendDied(binding);
+      this.resendCast(binding); // M7
     }
     if (lingering) {
       this.log.info({ characterId: record.id, next: client.sessionId }, 'rejoined while lingering');
@@ -1004,6 +1414,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
 
   private despawn(binding: Binding, reason: DespawnReason): void {
     const { id } = binding.record;
+    this.carryCooldowns(binding);
     this.bindings.delete(id);
     if (this.spawnAfterLeave.get(id) === binding) {
       // Left again before its deferred spawn was even queued: nothing to despawn or save.
@@ -1053,11 +1464,31 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         level,
         hpPct,
         dead,
+        sitting: false, // M4.8: a spawned character always stands (posture is never persisted)
         // M4.3 (spec §6.4, ADR 0015 §5): static, never updated afterwards (not in `projected`).
         appearance: this.appearanceOf(binding?.record.appearance, classId),
+        // M5: set from the spawn inventory / equipment events by zone-inventory.ts (writer W2).
+        weapon: '',
+        offhand: '',
+        // M7 (protocol v9): projected every step (projectPlayers).
+        casting: '',
+        castMs: 0,
+        targetId: 0,
       }),
     );
-    this.projected.set(entity, { x, z, heading, moving: false, hpPct, dead, level });
+    this.projected.set(entity, {
+      x,
+      z,
+      heading,
+      moving: false,
+      hpPct,
+      dead,
+      level,
+      sitting: false,
+      casting: '',
+      castMs: 0,
+      targetId: 0,
+    });
     this.state.playerCount = this.state.players.size;
 
     if (!binding) {
@@ -1066,17 +1497,23 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
     binding.entity = entity;
     binding.spawn = null;
+    binding.inventory = null; // M5: the sim view owns it now
     binding.vitalsSent = null;
     binding.progressSent = null;
     binding.statsSent = null;
     binding.runSent = null;
     binding.steerSent = null; // M4.6
+    binding.sitSent = null; // M4.8
+    binding.skillSent = freshSkillSent(); // M7
+    binding.hotbarDirty = true; // M7
+    this.restoreCarriedCooldowns(characterId, entity); // M7 review fix
     this.byEntity.set(entity, binding);
     if (this.bindings.get(characterId) === binding) {
       dataOf(binding.client).entity = entity;
       binding.client.send('self', { entityId: entity });
       this.social.sendStatus(binding);
       this.social.sendWelcome(binding);
+      this.events.sendJoinState(binding.client, characterId); // M5.1
     }
   }
 
@@ -1157,9 +1594,13 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.deps.metrics.aoiEvents.inc({ kind });
   }
 
-  /** The Schema entry of a player or mob entity (ids are unique across both maps). */
-  private projectedStateOf(entity: EntityId): PlayerState | MobState | undefined {
-    return this.state.players.get(playerKey(entity)) ?? this.state.mobs.get(mobKey(entity));
+  /** The Schema entry of a player, mob or (M5) ground drop (ids are unique across the maps). */
+  private projectedStateOf(entity: EntityId): PlayerState | MobState | LootState | undefined {
+    return (
+      this.state.players.get(playerKey(entity)) ??
+      this.state.mobs.get(mobKey(entity)) ??
+      this.state.loot.get(lootKey(entity))
+    );
   }
 
   /**
@@ -1273,6 +1714,115 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     client.leave(CloseCode.CONSENTED);
   }
 
+  /**
+   * Refuses a join from inside onJoin (the client has not finished joining yet). An `error`
+   * message sent now would wait in Colyseus' queue for the JOIN_ROOM acknowledgement and die with
+   * the socket, so the refusal is thrown instead: Colyseus answers with a protocol ERROR frame
+   * (`code`, `i18nKey` as the message) and closes the socket, and the SDK rejects the join with
+   * `ServerError(code, i18nKey)` exactly like a refusal from onAuth. Colyseus then calls onDrop and
+   * onLeave, which see `kicked` and only release the counters.
+   */
+  private refuseJoin(client: ZoneClient, error: ProtocolError): never {
+    if (client.userData) client.userData.kicked = true;
+    throw new ServerError(error.code, error.i18nKey);
+  }
+
+  // --- P1.2: maintenance drain and telemetry host ------------------------------------------------
+
+  /** MAINTENANCE_DRAIN_TIMEOUT_S in ms (bound of the final saves of a drain or a shutdown). */
+  private drainTimeoutMs(): number {
+    return (this.deps.maintenanceDrainTimeoutS ?? DEFAULT_MAINTENANCE_DRAIN_TIMEOUT_S) * 1000;
+  }
+
+  /** Resolves at the end of the next completed `step()`. */
+  private nextStep(): Promise<void> {
+    return new Promise((resolve) => this.stepWaiters.push(resolve));
+  }
+
+  /**
+   * The drain at `shutdownAt` (docs/milestones/P1.2.md §5.2 "Drain", ADR 0026 §4): despawns every
+   * character with reason `shutdown` (lingering ones and those waiting for a reconnection too),
+   * waits until the next step ran the despawns and their saves (and, since M5, the in-flight
+   * inventory transactions) settled (bounded by MAINTENANCE_DRAIN_TIMEOUT_S), then sends `error`
+   * 4010 and closes every connection. The save barrier holds are released by the normal
+   * `onPlayerLeft` path. Never rejects.
+   */
+  private async drainForMaintenance(window: MaintenanceWindowView): Promise<void> {
+    const started = Date.now();
+    this.draining = true;
+    let characters = 0;
+    // M5.1: a running invasion ends `aborted` in the step the drain waits for (before the despawns).
+    this.events.drain('maintenance');
+    try {
+      for (const binding of [...this.bindings.values()]) {
+        characters++;
+        const data = binding.client.userData;
+        const reconnection = data?.reconnection;
+        if (binding.lingerSinceMs !== null) {
+          // Left in combat: its connection is gone already, the entity leaves now.
+          binding.lingerSinceMs = null;
+        } else if (data && reconnection) {
+          // Waiting for a reconnection (which would skip onAuth): end the wait like kickMember;
+          // Colyseus then runs onLeave, which has nothing left to do.
+          data.kicked = true;
+          if ('reject' in reconnection) (reconnection.reject as (reason?: unknown) => void)();
+        }
+        this.despawn(binding, 'shutdown');
+      }
+      const timeoutMs = this.drainTimeoutMs();
+      // M5 (M5.md §6.3 item 9): in-flight inventory transactions settle too (commits are in the
+      // DB already; this only lets their results reach the room before the connections close).
+      // M7: so do running `hotbar_set` saves.
+      const saved = await settledWithin(
+        this.nextStep().then(() =>
+          Promise.all([this.saver.settle(), this.inventory.drain(), this.allHotbarsSettled()]),
+        ),
+        timeoutMs,
+      );
+      if (!saved) {
+        this.log.warn(
+          { window: window.id, timeoutMs },
+          'maintenance drain: final saves did not finish in time',
+        );
+      }
+      for (const client of [...this.clients]) {
+        if (client.userData) client.userData.kicked = true;
+        this.closeWithError(client, ERROR_CODES.maintenance);
+      }
+    } catch (err) {
+      this.log.error({ err: loggableError(err), window: window.id }, 'maintenance drain failed');
+    } finally {
+      this.draining = false;
+      const ms = Date.now() - started;
+      this.deps.metrics.maintenanceDrainDuration.observe(ms);
+      this.log.info({ window: window.id, characters, ms }, 'maintenance drain finished');
+    }
+  }
+
+  /** M5.1: spawned, controlled (not lingering) characters for `event_progress`. */
+  private *eventBindings(): Iterable<{
+    entity: EntityId;
+    characterId: string;
+    client: ZoneClient;
+  }> {
+    for (const binding of this.bindings.values()) {
+      if (binding.entity === null || binding.lingerSinceMs !== null) continue;
+      if (this.currentBindingOf(binding.entity) !== binding) continue;
+      yield { entity: binding.entity, characterId: binding.record.id, client: binding.client };
+    }
+  }
+
+  /** Telemetry sampling: spawned, controlled (not lingering), alive players with a position. */
+  private *livePlayers(): Iterable<TelemetryPlayer> {
+    const { world } = this.sim;
+    for (const binding of this.bindings.values()) {
+      const { entity } = binding;
+      if (entity === null || binding.lingerSinceMs !== null || !isAlive(world, entity)) continue;
+      const position = world.get(entity, Position);
+      if (position) yield { x: position.x, z: position.z };
+    }
+  }
+
   private autosave(): void {
     for (const [characterId, binding] of this.bindings) {
       if (binding.entity === null || this.saver.isSaving(characterId)) continue;
@@ -1337,6 +1887,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       else if (!this.social.rejectWithoutEntity(client, parsed.type)) {
         this.log.debug({ sessionId: client.sessionId, type }, 'social message without a character');
       }
+      return;
+    }
+    // M7 (ADR 0032): the action bar belongs to the character, not to the sim.
+    if (parsed.type === 'hotbar_set') {
+      this.handleHotbarSet(client, parsed.data);
       return;
     }
     // Client commands always carry the client's entity: `actor = null` means a trusted system
@@ -1465,13 +2020,19 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.handleCommandFailures(report);
     this.handleMovementOutcomes(report);
     this.handleCombatOutcomes(report);
+    this.handleSitOutcomes(report); // M4.8
+    this.handleSkillOutcomes(report); // M7
     this.social.handleTickReport(report);
+    this.inventory.handleTickReport(report); // M5
+    this.events.handleTickReport(report); // M5.1
     this.endLingers();
     this.projectPlayers();
     const mobsAlive = this.projectMobs();
     this.sendVitals();
     this.sendProgress();
     this.sendRunState();
+    this.sendSitState(); // M4.8
+    this.sendSkillState(); // M7
     this.sendSteerAcks(report.tick); // M4.6
     this.sendCombatEvents(report.tick);
     this.state.tick = report.tick;
@@ -1479,6 +2040,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     metrics.entitiesPerZone.set({ zone: zoneId }, this.sim.world.entityCount);
     metrics.aoiCells.set({ zone: zoneId }, aoiStats(this.sim.world).occupiedCells);
     metrics.mobsAlive.set({ zone: zoneId }, mobsAlive);
+    this.inventory.afterStep(); // M5
+    this.events.afterStep(); // M5.1
+    // P1.2: wake a drain waiting for this step's despawns, then maintenance and telemetry (a
+    // drain started by this tick waits for the next step).
+    const waiters = this.stepWaiters;
+    this.stepWaiters = [];
+    for (const resolve of waiters) resolve();
+    const now = Date.now();
+    this.maintenance.tick(now);
+    this.telemetry?.tick(now);
   }
 
   /**
@@ -1493,6 +2064,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.projectEntity(entity, player, last);
       const level = this.levelOf(entity, last.level);
       if (last.level !== level) player.level = last.level = level;
+      // M4.8 (M4.8.md §8.4): others see the posture; never true together with `dead`.
+      const sitting = isSitting(this.sim.world, entity);
+      if (last.sitting !== sitting) player.sitting = last.sitting = sitting;
+      // M7 (M7.md §8.2): others see a cast bar and the target of target.
+      const { casting, castMs } = castProjectionOf(castingOf(this.sim.world, entity));
+      if (last.casting !== casting) player.casting = last.casting = casting;
+      if (last.castMs !== castMs) player.castMs = last.castMs = castMs;
+      const targetId = this.selectedTargetOf(entity);
+      if (last.targetId !== targetId) player.targetId = last.targetId = targetId;
     }
     // Every player of the zone, also those outside a client's AOI.
     this.state.playerCount = this.state.players.size;
@@ -1508,6 +2088,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         // M4.5.md §3.3: whom the mob auto-attacks (target of target, nameplates), 0 = nobody.
         const targetId = autoAttackTargetOf(this.sim.world, entity) ?? 0;
         if (last.targetId !== targetId) mob.targetId = last.targetId = targetId;
+        // M7: mob skills are instant in M7, but the projection is generic.
+        const { casting, castMs } = castProjectionOf(castingOf(this.sim.world, entity));
+        if (last.casting !== casting) mob.casting = last.casting = casting;
+        if (last.castMs !== castMs) mob.castMs = last.castMs = castMs;
       }
       if (!last.dead) alive++;
     }
@@ -1584,8 +2168,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   /**
-   * A new client (takeover, reconnection) gets vitals, progress, stats and the run state again
-   * after the step.
+   * A new client (takeover, reconnection) gets vitals, progress, stats, the run state and the
+   * seated state again after the step.
    */
   private resendOwnerState(binding: Binding): void {
     binding.vitalsSent = null;
@@ -1593,6 +2177,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     binding.statsSent = null;
     binding.runSent = null;
     binding.steerSent = null; // M4.6
+    binding.sitSent = null; // M4.8
+    binding.skillSent = freshSkillSent(); // M7
+    binding.hotbarDirty = true; // M7
   }
 
   // --- mobs and combat (M3.md §6) -------------------------------------------------------------
@@ -1627,9 +2214,25 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         dead,
         aggressive: template.ai.type === 'aggressive',
         targetId: 0,
+        rare: template.rank === 'rare',
+        // M7 (protocol v9).
+        casting: '',
+        castMs: 0,
+        // M5.1: set to true by ZoneEvents on `events.mob_spawned` (same tick).
+        eventMob: false,
       }),
     );
-    this.projectedMobs.set(entity, { x, z, heading, moving: false, hpPct, dead, targetId: 0 });
+    this.projectedMobs.set(entity, {
+      x,
+      z,
+      heading,
+      moving: false,
+      hpPct,
+      dead,
+      targetId: 0,
+      casting: '',
+      castMs: 0,
+    });
   }
 
   /** The corpse is gone: deleting the entry removes it from every client's view. */
@@ -1689,6 +2292,264 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     }
   }
 
+  /**
+   * M4.8 (M4.8.md §8.3): `rest.sit` commands of the last tick -> metric
+   * `ronnage_sit_requests_total{result}`; refused ones answer `sit_rejected` to the current client
+   * (expected game outcomes, not logged as errors).
+   */
+  private handleSitOutcomes(report: TickReport): void {
+    for (const { command, result } of report.commands) {
+      if (command.type !== REST_COMMANDS.sit) continue;
+      if (result.ok) {
+        this.deps.metrics.sitRequests.inc({ result: 'ok' });
+        continue;
+      }
+      const message = sitRejectedMessage(result.reason);
+      this.deps.metrics.sitRequests.inc({ result: message.reason });
+      if (command.actor === null) continue;
+      this.currentBindingOf(command.actor)?.client.send('sit_rejected', message);
+    }
+  }
+
+  // --- M7: skills, effects, hotbar (M7.md §8.2–§8.4, ADR 0031, ADR 0032) -----------------------
+
+  /**
+   * Sim events of skills and effects: owner messages that belong to the moment (`cast`,
+   * `cast_end`), the skill entries of `combat_events` (sent AOI-filtered after the step), the
+   * "cooldowns changed" marks for the diff after the step, and the M7 metrics.
+   */
+  private subscribeSkillEvents(): void {
+    const { bus } = this.sim;
+    const { metrics } = this.deps;
+    bus.on('skills.cast_started', (event) =>
+      this.guard('skills.cast_started', () => {
+        const binding = this.currentBindingOf(event.entity);
+        if (!binding) return;
+        binding.skillSent.cooldownsDirty = true; // the GCD started with the cast
+        binding.client.send('cast', castMessageOf(event));
+      }),
+    );
+    bus.on('skills.cast_ended', (event) =>
+      this.guard('skills.cast_ended', () => {
+        metrics.skillCasts.inc({ result: event.result });
+        if (event.result === 'interrupted') {
+          metrics.castInterrupts.inc({ reason: event.reason ?? 'unknown' });
+        }
+        this.currentBindingOf(event.entity)?.client.send('cast_end', castEndMessageOf(event));
+      }),
+    );
+    bus.on('skills.used', (event) =>
+      this.guard('skills.used', () => {
+        if (this.sim.world.has(event.entity, Mob)) {
+          metrics.mobSkillUses.inc({ skill: skillLabelOf(event.skillId, this.deps.content) });
+          return;
+        }
+        const binding = this.currentBindingOf(event.entity);
+        if (binding) binding.skillSent.cooldownsDirty = true;
+      }),
+    );
+    bus.on('skills.hit', (event) =>
+      this.guard('skills.hit', () => this.combatEvents.push(skillHitEventOf(event))),
+    );
+    bus.on('skills.healed', (event) =>
+      this.guard('skills.healed', () => this.combatEvents.push(skillHealEventOf(event))),
+    );
+    bus.on('effects.ticked', (event) =>
+      this.guard('effects.ticked', () => this.combatEvents.push(periodicEventOf(event))),
+    );
+    bus.on('effects.applied', (event) =>
+      this.guard('effects.applied', () => metrics.effectsApplied.inc({ kind: event.kind })),
+    );
+    // `skills.learned` needs no message: the owner gets the new `skills {known}` after the step
+    // and the client writes the Deník line from that diff (M7.md §8.2, decision documented there).
+  }
+
+  /** The selected target of an entity (`combat.Target`), 0 when none. */
+  private selectedTargetOf(entity: EntityId): number {
+    return this.sim.world.get(entity, Target)?.entity ?? 0;
+  }
+
+  /** M7 review fix (security-1): remembers the running cooldowns of a leaving character. */
+  private carryCooldowns(binding: Binding): void {
+    const now = this.sim.clock.nowMs;
+    this.pruneCarriedCooldowns(now);
+    if (binding.entity === null || !this.sim.world.exists(binding.entity)) return;
+    const carried = carriedCooldownsOf(cooldownsOf(this.sim.world, binding.entity, now), now);
+    if (carried) this.carriedCooldowns.set(binding.record.id, carried);
+    else this.carriedCooldowns.delete(binding.record.id);
+  }
+
+  /**
+   * M7 review fix (security-1): queues `skills.restore_cooldowns` for a freshly spawned entity
+   * whose character left with running cooldowns. Enqueued together with `self`, so it runs before
+   * any `skill_use` of the new client; the owner gets `cooldowns` after that step.
+   */
+  private restoreCarriedCooldowns(characterId: string, entity: EntityId): void {
+    const now = this.sim.clock.nowMs;
+    this.pruneCarriedCooldowns(now);
+    const carried = this.carriedCooldowns.get(characterId);
+    if (!carried) return;
+    this.carriedCooldowns.delete(characterId);
+    const command: Command<RestoreCooldownsPayload> = {
+      type: SKILLS_COMMANDS.restoreCooldowns,
+      actor: entity,
+      payload: cooldownSnapshotAt(carried, now),
+    };
+    this.sim.enqueue(command);
+  }
+
+  private pruneCarriedCooldowns(nowMs: number): void {
+    for (const [characterId, carried] of this.carriedCooldowns) {
+      if (carried.untilMs <= nowMs) this.carriedCooldowns.delete(characterId);
+    }
+  }
+
+  /** Takeover/reconnection during a cast: the new client gets `cast` with the time left. */
+  private resendCast(binding: Binding): void {
+    if (binding.entity === null) return;
+    const cast = castingOf(this.sim.world, binding.entity);
+    if (cast) binding.client.send('cast', resumedCastMessageOf(cast, this.sim.clock.nowMs));
+  }
+
+  /**
+   * `skills.use` commands of the last tick -> metric `ronnage_skill_uses_total{skill, result}`;
+   * refused ones answer `skill_rejected` (with the request's `seq`) to the current client.
+   */
+  private handleSkillOutcomes(report: TickReport): void {
+    const { metrics, content } = this.deps;
+    for (const { command, result } of report.commands) {
+      if (command.type === SKILLS_COMMANDS.restoreCooldowns && command.actor !== null) {
+        // M7 review fix: carried cooldowns are running again; the owner gets a fresh `cooldowns`.
+        const binding = result.ok ? this.currentBindingOf(command.actor) : undefined;
+        if (binding) binding.skillSent.cooldownsDirty = true;
+        continue;
+      }
+      if (command.type !== SKILLS_COMMANDS.use || command.actor === null) continue;
+      const payload = command.payload as Partial<UseSkillPayload>;
+      const skill = skillLabelOf(payload.skillId, content);
+      if (result.ok) {
+        metrics.skillUses.inc({ skill, result: 'ok' });
+        continue;
+      }
+      const skillId = typeof payload.skillId === 'string' ? payload.skillId : '';
+      const message = skillRejectedMessage(skillId, result.reason, payload.seq);
+      metrics.skillUses.inc({ skill, result: message.reason });
+      this.currentBindingOf(command.actor)?.client.send('skill_rejected', message);
+    }
+  }
+
+  /**
+   * After every step, per owner (M7.md §8.2): `hotbar` when due (spawn, takeover, reconnection),
+   * `skills` when the known list changed, `cooldowns` when due or a cooldown / the GCD started,
+   * `effects` of the own entity and of the selected target (only while it is in the client's AOI)
+   * when their set changed (or the target changed or re-entered the AOI). Lingering characters
+   * have no client.
+   */
+  private sendSkillState(): void {
+    const { world, content, clock } = this.sim;
+    const now = clock.nowMs;
+    for (const binding of this.bindings.values()) {
+      const { entity } = binding;
+      if (entity === null || binding.lingerSinceMs !== null) continue;
+      const sent = binding.skillSent;
+      const { client } = binding;
+      if (binding.hotbarDirty) {
+        binding.hotbarDirty = false;
+        client.send('hotbar', hotbarMessageOf(binding.hotbar));
+      }
+      const known = knownSkillsOf({ world, content }, entity);
+      if (knownSkillsChanged(sent.known, known)) {
+        sent.known = [...known];
+        client.send('skills', skillsMessageOf(known));
+      }
+      if (sent.cooldownsDirty) {
+        sent.cooldownsDirty = false;
+        client.send('cooldowns', cooldownsMessageOf(cooldownsOf(world, entity, now)));
+      }
+      const own = effectsOf(world, entity);
+      const ownDigest = effectsDigest(own);
+      if (sent.effectsSelf !== ownDigest) {
+        sent.effectsSelf = ownDigest;
+        const moveFactor = effectFactorsOf(world, entity).moveSpeed;
+        client.send('effects', effectsMessageOf(entity, own, now, moveFactor));
+      }
+      const target = this.selectedTargetOf(entity);
+      // Only while the target is in this client's AOI: a selection outlives AOI (and may be made
+      // up to `max_target_distance_m` away), which would otherwise feed another player's buffs and
+      // debuffs zone-wide. Re-entering the AOI sends the list again (effectsTarget reset).
+      if (
+        target === 0 ||
+        target === entity ||
+        !world.exists(target) ||
+        !visibleTo(world, entity).includes(target)
+      ) {
+        sent.effectsTarget = null;
+        continue;
+      }
+      const theirs = effectsOf(world, target);
+      const digest = effectsDigest(theirs);
+      const last = sent.effectsTarget;
+      if (last && last.entity === target && last.digest === digest) continue;
+      sent.effectsTarget = { entity: target, digest };
+      client.send('effects', effectsMessageOf(target, theirs, now));
+    }
+  }
+
+  /**
+   * `hotbar_set` (ADR 0032 §4): validated and saved one after another per character (a promise
+   * chain), validated against the bar as it is when the request's turn comes. Success: the
+   * binding's bar changes and the current client gets the whole `hotbar`; a refused set or a failed
+   * save answers `hotbar_rejected` (the bar stays as it was).
+   */
+  private handleHotbarSet(client: ZoneClient, message: HotbarSetMessage): void {
+    const { metrics } = this.deps;
+    const characterId = client.userData?.characterId;
+    const binding = characterId === undefined ? undefined : this.bindings.get(characterId);
+    if (characterId === undefined || !binding || binding.client !== client) {
+      metrics.hotbarSets.inc({ result: 'invalid' });
+      client.send('hotbar_rejected', hotbarRejectedMessage(message.slot, 'invalid'));
+      return;
+    }
+    const previous = this.hotbarChains.get(characterId) ?? Promise.resolve();
+    const run = previous.then(() => this.runHotbarSet(binding, message));
+    const chain = run.catch(() => {}); // runHotbarSet never rejects; keep the chain safe anyway
+    this.hotbarChains.set(characterId, chain);
+    void chain.then(() => {
+      if (this.hotbarChains.get(characterId) === chain) this.hotbarChains.delete(characterId);
+    });
+  }
+
+  private async runHotbarSet(binding: Binding, message: HotbarSetMessage): Promise<void> {
+    const { metrics, content, hotbars } = this.deps;
+    const { record } = binding;
+    const answer = (reason: 'ok' | Parameters<typeof hotbarRejectedMessage>[1]) => {
+      metrics.hotbarSets.inc({ result: reason });
+      // The current connection of the character (a takeover may have happened meanwhile).
+      const current = this.bindings.get(record.id) === binding ? binding : undefined;
+      if (!current || current.lingerSinceMs !== null) return;
+      if (reason === 'ok') current.client.send('hotbar', hotbarMessageOf(current.hotbar));
+      else current.client.send('hotbar_rejected', hotbarRejectedMessage(message.slot, reason));
+    };
+    const result = applyHotbarSet(binding.hotbar, message, record.classId, content);
+    if (!result.ok) {
+      answer(result.reason);
+      return;
+    }
+    try {
+      // `defineZoneRoom` always provides a repository; the fallback keeps a hand-built room safe.
+      await (hotbars ?? this.fallbackHotbars).save(record.id, result.slots);
+    } catch (err) {
+      this.log.error(
+        { err: loggableError(err), characterId: record.id, slot: message.slot },
+        'saving the hotbar failed',
+      );
+      answer('unavailable');
+      return;
+    }
+    binding.hotbar = result.slots;
+    answer('ok');
+  }
+
   /** Exact HP/MP to each owner whenever they changed since the last `vitals` message. */
   private sendVitals(): void {
     const { world } = this.sim;
@@ -1731,7 +2592,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
           binding.client.send('progress', next);
         }
       }
-      const sheet = statSheetOf(world, binding.entity);
+      // M7 (M7.md §8.2): effective numbers (the sim applies the buffs/debuffs), so a buff updates
+      // the character panel.
+      const sheet = effectiveStatSheetOf({ world, content }, binding.entity);
       if (sheet) {
         const level = progress?.level ?? world.get(binding.entity, Level)?.level ?? 1;
         const next = statsMessageOf(level, sheet);
@@ -1759,6 +2622,29 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       binding.runSent = next;
       binding.client.send('run_state', next);
     }
+  }
+
+  /**
+   * M4.8 (M4.8.md §3.2, §8.2): `sit_state {sitting, regenFactor, reason?}` to each owner once after
+   * spawn, takeover and reconnection (no reason) and whenever the seated state differs from the
+   * last message (reason of the tick's last `rest.sit_changed`). Sitting down and standing up in
+   * one tick sends nothing. Lingering characters have no client.
+   */
+  private sendSitState(): void {
+    const { world, content } = this.sim;
+    const factor = content.balance.regen.sit_factor;
+    for (const binding of this.bindings.values()) {
+      if (binding.entity === null || binding.lingerSinceMs !== null) continue;
+      const state = restStateOf(world, binding.entity);
+      if (!state) continue;
+      const last = binding.sitSent;
+      if (!shouldSendSitState(last, state.sitting)) continue;
+      const reason = last === null ? undefined : this.sitReasons.get(binding.entity);
+      const next = sitStateMessage(state.sitting, factor, reason);
+      binding.sitSent = next;
+      binding.client.send('sit_state', next);
+    }
+    this.sitReasons.clear();
   }
 
   /**
@@ -1795,7 +2681,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
 }
 
 /** Binds dependencies to a concrete room class (Colyseus instantiates rooms without arguments). */
-export function defineZoneRoom(deps: ZoneRoomDeps) {
+export function defineZoneRoom(input: ZoneRoomDeps) {
+  // M7 (ADR 0032): one bar store per room definition; onAuth and the room share it.
+  const deps: ZoneRoomDeps = input.hotbars
+    ? input
+    : { ...input, hotbars: createMemoryHotbarRepository() };
   const registry: ZoneRegistry = { room: null };
   return class BoundZoneRoom extends ZoneRoom {
     protected readonly deps = deps;

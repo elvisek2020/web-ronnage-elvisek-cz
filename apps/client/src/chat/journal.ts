@@ -2,10 +2,29 @@
  * M4.7 Deník (docs/milestones/M4.7.md §10.5): local log lines of the own character's progress
  * from the owner messages `xp_gain`, `level_up`, `died` and the own `dead` flag going back to
  * false (respawn). Pure; the controller adds the entries to the chat model's Deník tab. Session
- * only (nothing is stored), at most `JOURNAL_CAP` entries; loot joins in M5.
+ * only (nothing is stored), at most `JOURNAL_CAP` entries.
+ * M5 (docs/milestones/M5.md §10.4): „Získáno: …“ lines from `inventory_delta.gained` (loot, GM
+ * grant) plus „Použito: …“ / „Zničeno: …“ for consumed and destroyed items
+ * (`journalOfInventoryDelta`, fed by the inventory controller, which knows the places before).
+ * M5.1 (docs/milestones/M5.1.md §3.5, §8.1): the reward of an invasion (`journalOfEventReward`)
+ * and the success / failure / XP boost announcements (`journalOfEventSystem`); the `name` param of
+ * the `notice.event.*` system messages is an i18n key the client translates first
+ * (`eventSystemParams`).
  */
-import type { DiedMessage, LevelUpMessage, XpGainMessage } from '@ronnage/protocol';
+import type { ItemCatalog } from '@ronnage/content-schema';
+import {
+  EVENT_SYSTEM_KEYS,
+  EVENT_SYSTEM_KEY_PARAMS,
+  type DiedMessage,
+  type EventRewardMessage,
+  type InventoryDeltaMessage,
+  type LevelUpMessage,
+  type XpGainMessage,
+} from '@ronnage/protocol';
+import { eventRewardText } from '../events/event-reward';
 import type { MessageParams, Translate } from '../i18n/translator';
+import { currencyAmountText, itemDisplayName } from '../inventory/item-catalog';
+import { EVENT_UI_KEYS } from '../ui/event-banner-model';
 
 /** Deník lines kept per world visit. */
 export const JOURNAL_CAP = 200;
@@ -50,4 +69,124 @@ export class RespawnTracker {
   reset(): void {
     this.dead = null;
   }
+}
+
+/** The places of the inventory before a delta (slot -> item id and quantity). */
+export type InventoryPlaces = ReadonlyMap<string, { itemId: string; qty: number }>;
+
+/**
+ * M5: Deník lines of one applied inventory change: one „Získáno“ line per gained entry (money as
+ * its amount text), and for `use` / `destroy` one line per item whose place shrank or emptied.
+ */
+export function journalOfInventoryDelta(
+  delta: InventoryDeltaMessage,
+  before: InventoryPlaces,
+  catalog: ItemCatalog | null,
+  t: Translate,
+): JournalEntry[] {
+  const entries: JournalEntry[] = [];
+  for (const gained of delta.gained ?? []) {
+    if (catalog && gained.itemId === catalog.currency.id) {
+      entries.push({
+        i18nKey: 'ui.loot.journal_currency',
+        params: { amount: currencyAmountText(catalog, gained.qty, t) },
+      });
+      continue;
+    }
+    const item = itemDisplayName(catalog, gained.itemId, t);
+    entries.push(
+      gained.qty > 1
+        ? { i18nKey: 'ui.loot.journal_item_qty', params: { item, qty: gained.qty } }
+        : { i18nKey: 'ui.loot.journal_item', params: { item } },
+    );
+  }
+  if (delta.reason === 'use' || delta.reason === 'destroy') {
+    const key = delta.reason === 'use' ? 'ui.loot.journal_used' : 'ui.loot.journal_destroyed';
+    for (const itemId of shrunkItems(delta, before)) {
+      entries.push({ i18nKey: key, params: { item: itemDisplayName(catalog, itemId, t) } });
+    }
+  }
+  return entries;
+}
+
+/** Item ids whose place was emptied or holds fewer pieces of the same item after the delta. */
+function shrunkItems(delta: InventoryDeltaMessage, before: InventoryPlaces): string[] {
+  const result: string[] = [];
+  for (const slot of delta.removed) {
+    const old = before.get(slot);
+    if (old) result.push(old.itemId);
+  }
+  for (const item of delta.upserted) {
+    const old = before.get(item.slot);
+    if (old && old.itemId === item.itemId && item.qty < old.qty) result.push(old.itemId);
+  }
+  return result;
+}
+
+// --- M5.1 events lite ---------------------------------------------------------------------------
+
+/** A dotted i18n key (`event.ashen_raid.name`); anything else is never looked up. */
+const I18N_KEY = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/u;
+const EVENT_SYSTEM_KEY_SET: ReadonlySet<string> = new Set(Object.values(EVENT_SYSTEM_KEYS));
+/** Announcements that also go to the Deník (the outcome and the XP boost switching). */
+const EVENT_JOURNAL_KEYS: ReadonlySet<string> = new Set([
+  EVENT_SYSTEM_KEYS.success,
+  EVENT_SYSTEM_KEYS.failure,
+  EVENT_SYSTEM_KEYS.xpBoostOn,
+  EVENT_SYSTEM_KEYS.xpBoostOff,
+]);
+
+/** True for the `notice.event.*` keys of M5.1. */
+export function isEventSystemKey(i18nKey: string): boolean {
+  return EVENT_SYSTEM_KEY_SET.has(i18nKey);
+}
+
+/**
+ * Params of a `notice.event.*` system message with every param of `EVENT_SYSTEM_KEY_PARAMS`
+ * (`name`) translated (it is the event's `name_key`, never free text). Other keys and other params
+ * stay as they are; a value that is not an i18n key is kept verbatim.
+ */
+export function eventSystemParams(
+  i18nKey: string,
+  params: MessageParams | undefined,
+  t: Translate,
+): MessageParams | undefined {
+  if (!params || !isEventSystemKey(i18nKey)) return params;
+  const out: MessageParams = { ...params };
+  for (const name of EVENT_SYSTEM_KEY_PARAMS) {
+    const value = out[name];
+    if (typeof value === 'string' && I18N_KEY.test(value)) out[name] = t(value);
+  }
+  return out;
+}
+
+/** The Deník copy of an event announcement (success, failure, XP boost on/off), else null. */
+export function journalOfEventSystem(
+  i18nKey: string,
+  params: MessageParams | undefined,
+): JournalEntry | null {
+  if (!EVENT_JOURNAL_KEYS.has(i18nKey)) return null;
+  return params ? { i18nKey, params } : { i18nKey };
+}
+
+/**
+ * Deník lines of an invasion reward: `journal_reward {name, details}` (XP and SP, money, items)
+ * and `reward_items_forfeited` when the rolled item did not fit into the bag, `reward_xp_forfeited`
+ * when the XP/SP was lost (the character came back after `hold_s`).
+ */
+export function journalOfEventReward(
+  reward: EventRewardMessage,
+  catalog: ItemCatalog | null,
+  t: Translate,
+): JournalEntry[] {
+  const text = eventRewardText(reward, catalog, t);
+  const entries: JournalEntry[] = [
+    {
+      i18nKey: EVENT_UI_KEYS.journalReward,
+      params: { name: text.name, details: text.parts.join(', ') },
+    },
+  ];
+  if (text.forfeited !== null) entries.push({ i18nKey: EVENT_UI_KEYS.rewardItemsForfeited });
+  if (text.xpForfeited !== null) entries.push({ i18nKey: EVENT_UI_KEYS.rewardXpForfeited });
+  return entries;
 }

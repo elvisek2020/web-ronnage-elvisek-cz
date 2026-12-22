@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { TEST_SKILL_CATALOG } from './catalog';
+import {
+  CAST_INTERRUPTED_SHOW_MS,
+  CAST_STALE_SLACK_MS,
+  SkillClientState,
+  effectRowModel,
+  predictedSpeedMps,
+  remainingLabel,
+  timerFraction,
+} from './skill-state';
+
+const state = () => new SkillClientState(TEST_SKILL_CATALOG, 'class.warden');
+
+describe('SkillClientState', () => {
+  it('starts with the default bar and takes the server bar', () => {
+    const skills = state();
+    expect(skills.hotbar[2]).toEqual({ type: 'skill', id: 'skill.heavy_blow' });
+    expect(skills.hotbarFromServer).toBe(false);
+    skills.setHotbar([{ type: 'action', id: 'sit' }, null]);
+    expect(skills.hotbar).toEqual([{ type: 'action', id: 'sit' }, null, null, null, null]);
+    expect(skills.hotbarFromServer).toBe(true);
+  });
+
+  it('reverts optimistic changes to the last confirmed bar', () => {
+    const skills = state();
+    skills.setHotbar([null, null, null, null, { type: 'action', id: 'attack' }]);
+    skills.hotbar = [null, null, null, null, null];
+    skills.revertHotbar();
+    expect(skills.hotbar[4]).toEqual({ type: 'action', id: 'attack' });
+  });
+
+  it('reports learned skills only after the first list of a room', () => {
+    const skills = state();
+    expect(skills.setKnown(['skill.heavy_blow'])).toEqual([]);
+    expect(skills.setKnown(['skill.heavy_blow', 'skill.battle_cry'])).toEqual(['skill.battle_cry']);
+    skills.resetRoom();
+    expect(skills.known).toBeNull();
+    expect(skills.setKnown(['skill.heavy_blow', 'skill.battle_cry'])).toEqual([]);
+  });
+
+  it('counts cooldowns and the GCD down from the receive time', () => {
+    const skills = state();
+    skills.setCooldowns(
+      {
+        gcdMs: 1000,
+        gcdTotalMs: 1000,
+        entries: [{ skillId: 'skill.heavy_blow', remainingMs: 5000, totalMs: 6000 }],
+      },
+      10_000,
+    );
+    expect(skills.cooldownOf('skill.heavy_blow', 11_000)).toEqual({
+      remainingMs: 4000,
+      totalMs: 6000,
+    });
+    expect(skills.gcdAt(10_500)).toEqual({ remainingMs: 500, totalMs: 1000 });
+    expect(skills.gcdAt(11_000)).toBeNull();
+    expect(skills.cooldownsAt(14_999)).toEqual({
+      'skill.heavy_blow': { remainingMs: 1, totalMs: 6000 },
+    });
+    expect(skills.anyTimerRunning(14_999)).toBe(true);
+    expect(skills.anyTimerRunning(15_000)).toBe(false);
+    // A new snapshot replaces the old one.
+    skills.setCooldowns({ gcdMs: 0, gcdTotalMs: 0, entries: [] }, 12_000);
+    expect(skills.cooldownOf('skill.heavy_blow', 12_000)).toBeNull();
+  });
+
+  it('own cast bar: progress, completion, interrupted flash', () => {
+    const skills = state();
+    skills.startCast({ skillId: 'skill.spark_rune', targetId: 5, castMs: 1500 }, 1000);
+    expect(skills.castBarAt(1750)).toEqual({
+      skillId: 'skill.spark_rune',
+      fraction: 0.5,
+      remainingMs: 750,
+      interrupted: false,
+    });
+    skills.endCast({ skillId: 'skill.spark_rune', result: 'interrupted', reason: 'moved' }, 1800);
+    expect(skills.cast).toBeNull();
+    expect(skills.castBarAt(1900)).toMatchObject({ interrupted: true, fraction: 1 });
+    expect(skills.castBarAt(1800 + CAST_INTERRUPTED_SHOW_MS)).toBeNull();
+    skills.startCast({ skillId: 'skill.spark_rune', targetId: 5, castMs: 1500 }, 2000);
+    skills.endCast({ skillId: 'skill.spark_rune', result: 'completed' }, 3500);
+    expect(skills.castBarAt(3600)).toBeNull();
+  });
+
+  it('drops the own cast on `self` (reconnection) and after a lost cast_end', () => {
+    const skills = state();
+    skills.startCast({ skillId: 'skill.spark_rune', targetId: 5, castMs: 1500 }, 1000);
+    skills.resyncOwner();
+    expect(skills.cast).toBeNull();
+    expect(skills.castBarAt(1200)).toBeNull();
+    // No cast_end at all: still casting shortly after the planned end, over after the slack.
+    skills.startCast({ skillId: 'skill.spark_rune', targetId: 5, castMs: 1500 }, 5000);
+    expect(skills.castAt(6500 + CAST_STALE_SLACK_MS)?.skillId).toBe('skill.spark_rune');
+    expect(skills.castAt(6501 + CAST_STALE_SLACK_MS)).toBeNull();
+    expect(skills.cast).toBeNull();
+    expect(skills.castBarAt(6600 + CAST_STALE_SLACK_MS)).toBeNull();
+  });
+
+  it('ignores the end of another cast', () => {
+    const skills = state();
+    skills.startCast({ skillId: 'skill.spark_rune', targetId: 5, castMs: 1500 }, 0);
+    skills.endCast({ skillId: 'skill.other', result: 'completed' }, 10);
+    expect(skills.cast?.skillId).toBe('skill.spark_rune');
+  });
+
+  it('effects: per entity, expiry, root, own moveFactor, pruning on target change', () => {
+    const skills = state();
+    skills.setEffects(
+      {
+        entity: 1,
+        moveFactor: 0.5,
+        list: [{ skillId: 'skill.frost_rune', kind: 'debuff', remainingMs: 6000, totalMs: 6000 }],
+      },
+      0,
+      1,
+    );
+    skills.setEffects(
+      {
+        entity: 9,
+        list: [
+          {
+            skillId: 'skill.weaver_web',
+            kind: 'debuff',
+            remainingMs: 2500,
+            totalMs: 2500,
+            root: true,
+          },
+        ],
+      },
+      0,
+      1,
+    );
+    expect(skills.moveFactor).toBe(0.5);
+    expect(skills.rooted(9, 1000)).toBe(true);
+    expect(skills.rooted(9, 2500)).toBe(false);
+    expect(skills.effectsOf(1, 5999)).toHaveLength(1);
+    expect(skills.effectsOf(1, 6000)).toHaveLength(0);
+    skills.keepEffectsOf(1, null);
+    expect(skills.effectsOf(9, 0)).toEqual([]);
+    skills.setEffects({ entity: 1, list: [] }, 0, 1);
+    expect(skills.moveFactor).toBe(1);
+    expect(skills.effectsOf(1, 0)).toEqual([]);
+  });
+});
+
+describe('timers and effect rows', () => {
+  it('timerFraction', () => {
+    expect(timerFraction({ remainingMs: 250, totalMs: 1000 })).toBe(0.25);
+    expect(timerFraction({ remainingMs: 2000, totalMs: 1000 })).toBe(1);
+    expect(timerFraction({ remainingMs: 5, totalMs: 0 })).toBe(0);
+    expect(timerFraction(null)).toBe(0);
+  });
+
+  it('remainingLabel: seconds rounded up, minutes from two minutes on', () => {
+    expect(remainingLabel(4100)).toEqual({ key: 'ui.buffs.remaining_s', params: { seconds: 5 } });
+    expect(remainingLabel(0)).toEqual({ key: 'ui.buffs.remaining_s', params: { seconds: 0 } });
+    expect(remainingLabel(119_000)).toEqual({
+      key: 'ui.buffs.remaining_s',
+      params: { seconds: 119 },
+    });
+    expect(remainingLabel(150_000)).toEqual({
+      key: 'ui.buffs.remaining_min',
+      params: { minutes: 3 },
+    });
+  });
+
+  it('orders helpful before harmful, longest first; drops expired', () => {
+    const row = effectRowModel(
+      [
+        { skillId: 'skill.a', kind: 'debuff', endsAtMs: 5000, totalMs: 5000, root: true },
+        { skillId: 'skill.b', kind: 'buff', endsAtMs: 2000, totalMs: 4000, root: false },
+        { skillId: 'skill.c', kind: 'hot', endsAtMs: 9000, totalMs: 10_000, root: false },
+        { skillId: 'skill.d', kind: 'dot', endsAtMs: 500, totalMs: 1000, root: false },
+      ],
+      1000,
+    );
+    expect(row.map((icon) => icon.skillId)).toEqual(['skill.c', 'skill.b', 'skill.a']);
+    expect(row[1]).toEqual({
+      skillId: 'skill.b',
+      kind: 'buff',
+      harmful: false,
+      root: false,
+      remaining: { key: 'ui.buffs.remaining_s', params: { seconds: 1 } },
+      fraction: 0.25,
+    });
+    expect(row[2]).toMatchObject({ harmful: true, root: true });
+  });
+});
+
+describe('predictedSpeedMps (steering prediction, §9.10)', () => {
+  it('composes the effects factor with running like the server', () => {
+    expect(predictedSpeedMps(5, 1.8, 0.5, true)).toBeCloseTo(4.5);
+    expect(predictedSpeedMps(5, 1.8, 0.5, false)).toBeCloseTo(2.5);
+    expect(predictedSpeedMps(5, 1.8, 1, true)).toBeCloseTo(9);
+    expect(predictedSpeedMps(5, 1.8, Number.NaN, false)).toBe(5);
+  });
+});

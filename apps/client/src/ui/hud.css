@@ -548,8 +548,16 @@ body {
   position: absolute;
   bottom: 20px;
   left: 12px;
-  max-width: min(70vw, 640px);
+  /* M4.8.1: always one line. A wrapped hint ran into the run pill and ping (.hud__meta sits at a
+     fixed 40px above the bottom); the width leaves room for the version label bottom right, and
+     on narrow screens the end is cut with an ellipsis (all keys are in Esc -> Ovládání). The
+     `vw` inside the zoomed .hud is not divided by --ui-scale, so the width does it (as
+     tutorial.css). */
+  max-width: min(calc(100vw / var(--ui-scale, 1) - 180px), 780px);
+  overflow: hidden;
   margin: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   padding: 2px 8px;
   border-radius: 6px;
   font-size: 12px;
@@ -619,22 +627,19 @@ body {
   color: #ff5a4f;
 }
 
-.hud__vitals {
-  bottom: 64px;
-  left: 50%;
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  transform: translateX(-50%);
+/* M7: skill heals and damage-over-time ticks. */
+.floating-text--heal {
+  color: #7ee08a;
+  font-size: 17px;
 }
 
-.hud__bars {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  width: 240px;
+.floating-text--dot {
+  color: #f0d9a8;
+  font-size: 13px;
 }
 
+/* M4.8.1: the own vitals (HP/MP orbs, action bar, level badge, rest chip) live in
+   styles/orbs.css; `.bar` stays for the target frame. */
 .bar {
   position: relative;
   height: 16px;
@@ -652,13 +657,8 @@ body {
   transition: width 0.15s linear;
 }
 
-.bar--hp .bar__fill,
 .bar--target .bar__fill {
   background: #b8352d;
-}
-
-.bar--mp .bar__fill {
-  background: #2f62b5;
 }
 
 .bar__label,
@@ -670,16 +670,6 @@ body {
 
 .bar__value {
   float: right;
-}
-
-.button--attack {
-  min-width: 72px;
-  font-weight: 600;
-}
-
-.button--active {
-  border-color: var(--hud-bad);
-  box-shadow: 0 0 0 1px var(--hud-bad) inset;
 }
 
 .hud__target {
@@ -754,12 +744,6 @@ body {
 
 .nameplate__level:empty {
   display: none;
-}
-
-.hud__own-level {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--hud-accent);
 }
 
 /* Thin full-width XP bar along the bottom edge (the controls hint sits above it). */

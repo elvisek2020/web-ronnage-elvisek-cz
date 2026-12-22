@@ -15,6 +15,7 @@ const weapon = {
   name_key: 'item.oak_cudgel.name',
   type: 'weapon',
   slot: 'right_hand',
+  icon: 'cudgel',
   stats: { patk: 9 },
   price: 300,
   stackable: false,
@@ -77,12 +78,45 @@ describe('ItemSchema', () => {
     const item = ItemSchema.parse(weapon);
     expect(item.grade).toBe('none');
     expect(item.enchantable).toBe(false);
+    // M5
+    expect(item.rarity).toBe('common');
+    expect(item.req_level).toBe(1);
+  });
+
+  it('M5: bounds stats, weapon slots and equipment-only fields', () => {
+    expect(issuePaths(ItemSchema.safeParse({ ...weapon, stats: {} }))).toEqual(['stats']);
+    expect(issuePaths(ItemSchema.safeParse({ ...weapon, stats: { atk_speed: 1 } }))).toContain(
+      'stats',
+    );
+    expect(issuePaths(ItemSchema.safeParse({ ...weapon, slot: 'head' }))).toEqual(['slot']);
+    expect(issuePaths(ItemSchema.safeParse({ ...weapon, icon: 'ring' }))).toEqual(['icon']);
+    const hide = {
+      id: 'item.boar_hide',
+      name_key: 'item.boar_hide.name',
+      type: 'material',
+      icon: 'hide',
+      price: 8,
+      stackable: true,
+    };
+    expect(ItemSchema.safeParse(hide).success).toBe(true);
+    expect(issuePaths(ItemSchema.safeParse({ ...hide, classes: ['class.warden'] }))).toEqual([
+      'classes',
+    ]);
+    expect(issuePaths(ItemSchema.safeParse({ ...hide, visual: 'asset.staff' }))).toEqual([
+      'visual',
+    ]);
   });
 
   it('enforces type-specific fields', () => {
     expect(issuePaths(ItemSchema.safeParse({ ...weapon, slot: undefined }))).toEqual(['slot']);
     expect(issuePaths(ItemSchema.safeParse({ ...weapon, stackable: true }))).toEqual(['stackable']);
-    const potion = { ...weapon, type: 'consumable', slot: undefined, stats: undefined };
+    const potion = {
+      ...weapon,
+      type: 'consumable',
+      slot: undefined,
+      stats: undefined,
+      icon: 'potion_red',
+    };
     expect(issuePaths(ItemSchema.safeParse(potion))).toEqual(['use']);
     expect(
       ItemSchema.safeParse({ ...potion, use: { kind: 'restore_hp', amount: 50 } }).success,
@@ -90,40 +124,65 @@ describe('ItemSchema', () => {
   });
 });
 
-describe('SkillSchema', () => {
-  const level = { req_char_level: 1, mp_cost: 8, cooldown_s: 5, cast_s: 0, range: 2.5, power: 20 };
+describe('SkillSchema (M7)', () => {
   const skill = {
     id: 'skill.heavy_blow',
     name_key: 'skill.heavy_blow.name',
-    classes: ['class.warden'],
-    levels: [
-      { level: 1, ...level },
-      { level: 2, ...level, req_char_level: 4 },
-    ],
-    effect: { kind: 'physical_damage', scaling: 'patk' },
+    desc_key: 'skill.heavy_blow.desc',
+    icon: 'strike',
+    level_required: 1,
+    mp_cost: 6,
+    cooldown_s: 6,
+    cast_time_s: 0,
+    range_m: 2.5,
+    target: 'enemy',
+    effects: [{ kind: 'damage', school: 'physical', power: 14, scaling: 1.2 }],
   };
 
-  it('accepts consecutive levels', () => {
-    expect(SkillSchema.safeParse(skill).success).toBe(true);
+  it('accepts a flat skill and fills defaults (vfx, effect on)', () => {
+    const parsed = SkillSchema.parse(skill);
+    expect(parsed.vfx).toBe('physical');
+    expect(parsed.effects[0]?.on).toBe('target');
   });
 
-  it('rejects gaps and decreasing level requirements', () => {
-    const gap = {
+  it('rejects the pre-M7 shape (classes/levels/effect)', () => {
+    const old = { id: skill.id, name_key: skill.name_key, classes: ['class.warden'], levels: [] };
+    expect(SkillSchema.safeParse(old).success).toBe(false);
+  });
+
+  it('checks target, range and effect recipients', () => {
+    expect(issuePaths(SkillSchema.safeParse({ ...skill, target: 'self' }))).toEqual([
+      'range_m',
+      'effects.0.kind',
+    ]);
+    expect(issuePaths(SkillSchema.safeParse({ ...skill, range_m: 0 }))).toEqual(['range_m']);
+    const heal = { kind: 'heal', power: 5, scaling: 0.5 };
+    expect(issuePaths(SkillSchema.safeParse({ ...skill, effects: [heal] }))).toEqual([
+      'effects.0.kind',
+    ]);
+    const selfDamage = { ...skill.effects[0], on: 'self' };
+    expect(issuePaths(SkillSchema.safeParse({ ...skill, effects: [selfDamage] }))).toEqual([
+      'effects.0.on',
+    ]);
+  });
+
+  it('bounds modifier factors per stat and needs modifiers or root on a debuff', () => {
+    const debuff = (extra: object) => ({
       ...skill,
-      levels: [
-        { level: 1, ...level },
-        { level: 3, ...level },
-      ],
-    };
-    expect(issuePaths(SkillSchema.safeParse(gap))).toEqual(['levels.1.level']);
-    const decreasing = {
-      ...skill,
-      levels: [
-        { level: 1, ...level, req_char_level: 5 },
-        { level: 2, ...level, req_char_level: 3 },
-      ],
-    };
-    expect(issuePaths(SkillSchema.safeParse(decreasing))).toEqual(['levels.1.req_char_level']);
+      effects: [{ kind: 'debuff', duration_s: 5, ...extra }],
+    });
+    expect(SkillSchema.safeParse(debuff({ root: true })).success).toBe(true);
+    expect(issuePaths(SkillSchema.safeParse(debuff({})))).toEqual(['effects.0.modifiers']);
+    const slow = { stat: 'move_speed', factor: 0.5 };
+    expect(SkillSchema.safeParse(debuff({ modifiers: [slow] })).success).toBe(true);
+    const lowRegen = { stat: 'regen', factor: 0.5 };
+    expect(issuePaths(SkillSchema.safeParse(debuff({ modifiers: [lowRegen] })))).toEqual([
+      'effects.0.modifiers.0.factor',
+    ]);
+    const neutral = { stat: 'patk', factor: 1 };
+    expect(issuePaths(SkillSchema.safeParse(debuff({ modifiers: [neutral] })))).toEqual([
+      'effects.0.modifiers.0.factor',
+    ]);
   });
 });
 

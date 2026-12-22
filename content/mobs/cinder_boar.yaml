@@ -1,0 +1,22 @@
+id: mob.cinder_boar
+name_key: mob.cinder_boar.name
+level: 3
+appearance: { model: boar, color: '#5a3022', scale: 1.05 }
+# M5.1 (ADR 0033): town invasion mob only (content/events.yaml). Slower and tougher than the
+# whelps; no drop table (see mob.ashen_whelp).
+stats:
+  {
+    hp: 110,
+    mp: 0,
+    patk: 12,
+    pdef: 16,
+    matk: 0,
+    mdef: 10,
+    atk_speed: 0.9,
+    move_speed: 4,
+    attack_range: 1.8,
+  }
+ai: { type: aggressive, aggro_range: 7, leash_range: 30 }
+xp: 35
+sp: 3
+respawn_s: 60

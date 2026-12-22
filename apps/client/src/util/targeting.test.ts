@@ -6,6 +6,8 @@ import {
   nameplateVisible,
   nextTabTarget,
   pickEntity,
+  pickHit,
+  preferLootHit,
   type PickCandidate,
   type TabCandidate,
 } from './targeting';
@@ -35,6 +37,35 @@ describe('pickEntity', () => {
     const high = { ...wolf, y: 5 };
     expect(pickEntity({ x: 0, y: 0.6, z: 0 }, { x: 1, y: 0, z: 0 }, [high])).toBeNull();
     expect(pickEntity({ x: 0, y: 5.6, z: 0 }, { x: 1, y: 0, z: 0 }, [high])).toBe(7);
+  });
+});
+
+describe('pickHit / preferLootHit (M5 §10.6)', () => {
+  const origin = { x: 0, y: 0.6, z: 0 };
+  const ray = { x: 1, y: 0, z: 0 };
+  const drop: PickCandidate = { id: 30, x: 15, y: 0, z: 0, radius: 0.35, height: 0.5 };
+  const alive = () => false;
+
+  it('pickHit reports the distance along the ray', () => {
+    const hit = pickHit(origin, ray, [boar, wolf]);
+    expect(hit?.id).toBe(7);
+    expect(hit?.t).toBeCloseTo(10, 5);
+    expect(pickHit(origin, ray, [])).toBeNull();
+  });
+
+  it('a drop behind a living creature loses, a nearer one wins', () => {
+    const entity = pickHit(origin, ray, [wolf]);
+    expect(preferLootHit(entity, pickHit(origin, ray, [drop]), alive)).toBe(7);
+    const near = { ...drop, x: 5 };
+    expect(preferLootHit(entity, pickHit(origin, ray, [near]), alive)).toBe(30);
+  });
+
+  it('a drop wins over a corpse in front of it and when nothing else was hit', () => {
+    const corpse = pickHit(origin, ray, [wolf]);
+    expect(preferLootHit(corpse, pickHit(origin, ray, [drop]), (id) => id === 7)).toBe(30);
+    expect(preferLootHit(null, pickHit(origin, ray, [drop]), alive)).toBe(30);
+    expect(preferLootHit(corpse, null, alive)).toBe(7);
+    expect(preferLootHit(null, null, alive)).toBeNull();
   });
 });
 

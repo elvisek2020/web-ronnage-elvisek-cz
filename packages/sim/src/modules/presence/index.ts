@@ -16,6 +16,7 @@ export {
   PRESENCE_ERRORS,
   type DespawnPayload,
   type DespawnReason,
+  type SpawnInventory,
   type SpawnPayload,
 } from './types';
 

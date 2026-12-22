@@ -25,6 +25,7 @@ import {
   CharacterVisualsSchema,
   CONTENT_COLLECTIONS,
   EnvironmentVisualsSchema,
+  EventsContentSchema,
   CONTENT_FORMAT_VERSION,
   CONTENT_ID_PREFIXES,
   ContentBundleSchema,
@@ -46,6 +47,8 @@ import { PROTOCOL_LIMITS, STATE_POSITION_MAX_M } from '@ronnage/protocol';
 import type { z } from 'zod';
 import {
   checkIcuMessage,
+  DECIMAL_ARGUMENT_BLOCKS,
+  findBareNumberArgument,
   findGenderedWording,
   flattenCatalog,
   GENDER_CHECK_EXEMPT_KEYS,
@@ -57,13 +60,17 @@ import { checkAssetManifest, checkVisuals } from './assets';
 import { formatPath, type ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
 import { checkZoneAgainstMap, importTiledMap, type MapLabelRef } from './maps';
+import { checkEvents } from './events';
+import { checkInventoryContent } from './inventory';
 import { checkModeration } from './moderation';
+import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
 import { loadYamlFile, type YamlFile } from './yaml-file';
 
 export { formatIssues, type ContentIssue } from './issues';
 export {
   checkIcuMessage,
+  findBareNumberArgument,
   findGenderedWording,
   flattenCatalog,
   GENDER_CHECK_EXEMPT_KEYS,
@@ -73,8 +80,13 @@ export * from './maps';
 export { LOOK_I18N_KEYS } from './look-i18n-keys';
 export { NAV_I18N_KEYS } from './nav-i18n-keys';
 export { STEER_I18N_KEYS } from './steer-i18n-keys';
+export { REST_I18N_KEYS } from './rest-i18n-keys';
 export { checkTutorial, icuArgumentNames } from './tutorial';
 export { CHAT_I18N_KEYS } from './chat-i18n-keys';
+export { ACTION_BAR_I18N_KEYS } from './action-bar-i18n-keys';
+export { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
+export { SKILLS_I18N_KEYS } from './skills-i18n-keys';
+export { checkSkills, type SkillCheckInput } from './skills';
 export { issueAt, type Loaded } from './loaded';
 
 export type ContentResult =
@@ -107,6 +119,8 @@ const MAP_NAME = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 const AUDIO_FILE = 'audio.yaml';
 /** M4.7: optional chat and moderation rules; the bundle has no `moderation` part without it. */
 const MODERATION_FILE = 'moderation.yaml';
+/** M5.1: optional invasions, XP boost and schedule; the bundle has no `events` part without it. */
+const EVENTS_FILE = 'events.yaml';
 /** M4.3: customisation catalog, licence manifest and render mapping (all required). */
 const APPEARANCE_FILE = 'appearance.yaml';
 const ASSETS_FILE = 'assets.yaml';
@@ -138,6 +152,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     ModerationSchema,
     issues,
   );
+  const events = await loadOptionalSingle(contentDir, EVENTS_FILE, EventsContentSchema, issues);
   const appearance = await loadSingle(contentDir, APPEARANCE_FILE, AppearanceCatalogSchema, issues);
   const assets = await loadSingle(contentDir, ASSETS_FILE, AssetManifestSchema, issues);
   const characterVisuals = await loadSingle(
@@ -166,8 +181,32 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   if (balance) checkBalanceBounds(loaded, balance.value, issues);
   if (balance) checkProtocolLimits(loaded, balance, issues);
   if (balance) checkXpTable(balance, issues);
+  // M7 (docs/milestones/M7.md §5.5): skill references, bounds and rules (skills.ts).
+  issues.push(
+    ...checkSkills({
+      skills: loaded.skills,
+      classes: loaded.classes,
+      mobs: loaded.mobs,
+      balance,
+      invalidIds,
+    }),
+  );
   // M4.7 (docs/milestones/M4.7.md §5.2).
   if (moderation) issues.push(...checkModeration(moderation, balance?.value));
+  // M5.1 (docs/milestones/M5.1.md §5.3).
+  if (events) {
+    issues.push(
+      ...checkEvents({
+        events,
+        mobs: loaded.mobs,
+        items: loaded.items,
+        zones: loaded.zones,
+        maps,
+        balance: balance?.value,
+        invalidIds,
+      }),
+    );
+  }
   // M4.3 (docs/milestones/M4.3.md §4.3, §5.4).
   if (assets) issues.push(...(await checkAssetManifest({ contentDir, assets })));
   if (appearance) {
@@ -190,8 +229,22 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     worldVisuals,
     environmentVisuals,
     tutorial,
+    events,
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
   checkI18nReferences(loaded, balance, catalogs, issues, extraI18nSources);
+  // M5 (docs/milestones/M5.md §5.5).
+  issues.push(
+    ...checkInventoryContent({
+      items: loaded.items,
+      mobs: loaded.mobs,
+      dropTables: loaded.drop_tables,
+      zones: loaded.zones,
+      classes: loaded.classes,
+      balance,
+      characterVisuals,
+      catalogs: [...catalogs.values()],
+    }),
+  );
   checkMapLabels(mapLabels, catalogs, issues);
   // M4.6 (docs/milestones/M4.6.md §6.3): step texts use exactly the `keys` params.
   if (tutorial) {
@@ -231,6 +284,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     balance: balance.value,
     ...(audio ? { audio: audio.value } : {}),
     ...(moderation ? { moderation: moderation.value } : {}),
+    ...(events ? { events: events.value } : {}),
     appearance: appearance.value,
     assets: assets.value,
     visuals: {
@@ -478,6 +532,13 @@ async function loadCatalog(
     } else {
       const icuError = checkIcuMessage(value);
       if (icuError) at(`invalid ICU message: ${icuError}`);
+      // M7 review fix: fractional numbers need `{x, number}` for the Czech decimal comma.
+      const bare = DECIMAL_ARGUMENT_BLOCKS.some((block) => key.startsWith(block))
+        ? findBareNumberArgument(value)
+        : undefined;
+      if (bare !== undefined) {
+        at(`argument "{${bare}}" may be fractional: write "{${bare}, number}" (decimal comma)`);
+      }
       // M4.2: the player is addressed gender-neutrally (docs/milestones/M4.2.md §8.2).
       const gendered = GENDER_CHECK_EXEMPT_KEYS.has(key) ? undefined : findGenderedWording(value);
       if (gendered !== undefined) {
@@ -524,9 +585,6 @@ function checkReferences(
         requireRef(source, ['groups', g, 'items', i, 'item'], 'items', entry.item),
       ),
     );
-  }
-  for (const { value, source } of content.skills.values()) {
-    value.classes.forEach((id, i) => requireRef(source, ['classes', i], 'classes', id));
   }
   for (const { value, source } of content.shops.values()) {
     value.items.forEach((entry, i) =>
@@ -635,15 +693,6 @@ function checkBalanceBounds(
   const tooHigh = (level: number) => `${level} exceeds balance xp_curve.max_level (${maxLevel})`;
   for (const { value, source } of content.mobs.values()) {
     if (value.level > maxLevel) issues.push(issueAt(source, ['level'], tooHigh(value.level)));
-  }
-  for (const { value, source } of content.skills.values()) {
-    value.levels.forEach((entry, i) => {
-      if (entry.req_char_level > maxLevel) {
-        issues.push(
-          issueAt(source, ['levels', i, 'req_char_level'], tooHigh(entry.req_char_level)),
-        );
-      }
-    });
   }
 }
 

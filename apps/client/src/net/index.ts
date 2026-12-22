@@ -5,6 +5,8 @@ export {
   toRunState,
   toMoveRejected,
   retryDelayMs,
+  MAINTENANCE_RETRY_MS,
+  maintenanceRetryDelayMs,
   type ConnectionEnd,
   type ConnectionEndReason,
   type ConnectionOptions,
@@ -29,11 +31,20 @@ export {
   withSimulatedLag,
   type LagScheduler,
 } from './lag';
+export { toSitRejected, toSitState } from './rest-messages';
 export { toSteerAck } from './steer-messages';
 export {
+  toInventory,
+  toInventoryDelta,
+  toInventoryRejected,
+  toLootRejected,
+} from './inventory-messages';
+export {
+  lootSnapshotOf,
   mobSnapshotOf,
   snapshotOf,
   watchZoneState,
+  type LootSnapshot,
   type MobSnapshot,
   type PlayerSnapshot,
   type ZoneStateCallbacks,

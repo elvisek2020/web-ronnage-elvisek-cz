@@ -5,8 +5,15 @@
  */
 import type { MapArea, Zone, ZoneMap } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
-import type { Command, EmittedEvent, EntityId, Simulation } from '../../core';
 import {
+  createRng,
+  type Command,
+  type EmittedEvent,
+  type EntityId,
+  type Simulation,
+} from '../../core';
+import {
+  contextOf,
   createTestContent,
   createTestMap,
   createTestMob,
@@ -19,7 +26,16 @@ import { MoveSpeed, movementModule } from '../movement';
 import { presenceModule } from '../presence';
 import { InZone, isWalkable, navGridFor, Position, spatialModule } from '../spatial';
 import { CombatClock, CombatStats, Faction, Health, vitalsModule } from '../vitals';
-import { Mob, mobCount, mobTemplateOf, SPAWN_COMMANDS, SPAWN_ERRORS, spawnModule } from './index';
+import {
+  Mob,
+  mobCount,
+  mobTemplateOf,
+  removeMob,
+  SPAWN_COMMANDS,
+  SPAWN_ERRORS,
+  spawnMobAt,
+  spawnModule,
+} from './index';
 
 const MODULES = [spatialModule, presenceModule, movementModule, vitalsModule, spawnModule];
 
@@ -119,6 +135,9 @@ describe('spawn.populate', () => {
         pdef: 3,
         atkSpeed: 1.5,
         attackRange: 1.4,
+        // M7: magic attack / defence from the template (test mob: 0).
+        matk: 0,
+        mdef: 0,
       });
       expect(sim.world.get(e, Faction)).toEqual({ id: 'monster' });
       expect(sim.world.get(e, CombatClock)).toEqual({ lastMs: Number.NEGATIVE_INFINITY });
@@ -341,5 +360,223 @@ describe('spawn death bookkeeping', () => {
     const spawned = reports.find((r) => r.events.some((e) => e.type === 'spawn.mob_spawned'));
     expect(spawned?.nowMs).toBe(at + 3000);
     expect(mobCount(sim.world)).toBe(4);
+  });
+});
+
+describe('rare spawns (M5)', () => {
+  const ELDER = createTestMob({
+    id: 'mob.test_elder',
+    rank: 'rare',
+    stats: { hp: 90, patk: 12, pdef: 6, atk_speed: 1.2, move_speed: 4, attack_range: 1.6 },
+    respawnS: 7,
+  });
+
+  function rareSim(chance: number | null, seed = 42) {
+    const map = withAreas(createTestMap('map.test_den', MAP_ROWS), [DEN]);
+    const spawn =
+      chance === null
+        ? { mob: WOLF.id, count: 4, area: 'den' }
+        : { mob: WOLF.id, count: 4, area: 'den', rare: { mob: ELDER.id, chance } };
+    const zone = mapZone([spawn], map);
+    const base = createTestContent();
+    return createTestSimulation({
+      modules: MODULES,
+      seed,
+      content: createTestContent({
+        maps: { [map.id]: map },
+        zones: { [zone.id]: zone },
+        mobs: { [WOLF.id]: WOLF, [ELDER.id]: ELDER },
+        balance: { ...base.balance, spawn: { corpse_s: 1, spawn_attempts: 20 } },
+      }),
+    });
+  }
+
+  const templates = (sim: Simulation) =>
+    sim.world.query(Mob).map((e) => sim.world.require(e, Mob).templateId);
+
+  it('chance 1 always spawns the rare template, chance 0 never', () => {
+    const always = rareSim(1);
+    const report = populated(always);
+    expect(templates(always)).toEqual([ELDER.id, ELDER.id, ELDER.id, ELDER.id]);
+    expect(ofType(report.events, 'spawn.mob_spawned').map((e) => e.payload.templateId)).toEqual([
+      ELDER.id,
+      ELDER.id,
+      ELDER.id,
+      ELDER.id,
+    ]);
+    expect(always.world.require(always.world.query(Mob)[0] as EntityId, Health)).toEqual({
+      hp: 90,
+      maxHp: 90,
+    });
+    const never = rareSim(0);
+    populated(never);
+    expect(templates(never)).toEqual([WOLF.id, WOLF.id, WOLF.id, WOLF.id]);
+  });
+
+  it('rolls once per (re)spawn of a slot with rare: deterministic per seed', () => {
+    const picks = (seed: number) => {
+      const sim = rareSim(0.5, seed);
+      populated(sim);
+      const first = templates(sim);
+      for (const mob of sim.world.query(Mob)) kill(sim, mob, null);
+      runTicks(sim, 100);
+      return [...first, ...templates(sim)];
+    };
+    const a = picks(42);
+    expect(a).toEqual(picks(42));
+    expect(a).toHaveLength(8);
+    expect(a).toContain(ELDER.id);
+    expect(a).toContain(WOLF.id);
+  });
+
+  it('slots without rare draw nothing extra: chance 0 changes the stream, no rare keeps it', () => {
+    // Same positions as the pre-M5 behaviour without `rare` (one draw fewer per spawn).
+    const plain = rareSim(null);
+    populated(plain);
+    const reference = newSim();
+    populated(reference);
+    expect(positions(plain)).toEqual(positions(reference));
+    const zero = rareSim(0);
+    populated(zero);
+    expect(positions(zero)).not.toEqual(positions(reference));
+  });
+
+  it('a dead rare mob respawns after its own respawn_s; its corpse removal names its template', () => {
+    const sim = rareSim(1);
+    populated(sim);
+    const victim = sim.world.query(Mob)[0] as EntityId;
+    const at = sim.clock.nowMs;
+    kill(sim, victim, null);
+    const reports = runTicks(sim, 80);
+    const removed = ofType(eventLog(reports), 'spawn.mob_removed');
+    expect(removed[0]?.payload).toEqual({ entity: victim, templateId: ELDER.id });
+    const respawned = reports.find((r) => r.events.some((e) => e.type === 'spawn.mob_spawned'));
+    expect(respawned?.nowMs).toBe(at + 7000);
+  });
+
+  it('a rare mob destroyed by someone else respawns after its own respawn_s', () => {
+    const sim = rareSim(1);
+    populated(sim);
+    const victim = sim.world.query(Mob)[1] as EntityId;
+    sim.world.destroyEntity(victim);
+    const at = sim.clock.nowMs;
+    const reports = runTicks(sim, 80);
+    const respawned = reports.find((r) => r.events.some((e) => e.type === 'spawn.mob_spawned'));
+    expect(respawned?.nowMs).toBe(at + 7000);
+  });
+
+  it('refuses a rare spawn that references an unknown mob', () => {
+    const map = withAreas(createTestMap('map.test_den', MAP_ROWS), [DEN]);
+    const zone = mapZone(
+      [{ mob: WOLF.id, count: 1, area: 'den', rare: { mob: 'mob.test_ghost', chance: 0.5 } }],
+      map,
+    );
+    const sim = createTestSimulation({
+      modules: MODULES,
+      content: createTestContent({
+        maps: { [map.id]: map },
+        zones: { [zone.id]: zone },
+        mobs: { [WOLF.id]: WOLF },
+      }),
+    });
+    sim.enqueue(populate({ zoneId: zone.id }));
+    expect(() => sim.step()).toThrow(/unknown rare mob/);
+  });
+});
+
+describe('spawnMobAt and removeMob (M5.1)', () => {
+  const at = (sim: Simulation, x: number, z: number, heading?: number) =>
+    spawnMobAt(contextOf(sim), {
+      templateId: WOLF.id,
+      zoneId: 'zone.test_den',
+      x,
+      z,
+      ...(heading === undefined ? {} : { heading }),
+    });
+
+  it('spawns one slot-less mob with every component, snapped to a walkable cell, without rng', () => {
+    const sim = newSim();
+    const rngBefore = createRng(42);
+    const entity = at(sim, 1.1, 1.2, 1.5);
+    expect(entity).not.toBeNull();
+    const e = entity as EntityId;
+    expect(sim.world.get(e, Mob)).toEqual({
+      templateId: WOLF.id,
+      slot: -1,
+      homeX: 1.1,
+      homeZ: 1.2,
+    });
+    expect(sim.world.get(e, Position)).toEqual({ x: 1.1, z: 1.2, heading: 1.5 });
+    expect(sim.world.get(e, InZone)).toEqual({ zoneId: 'zone.test_den' });
+    expect(sim.world.get(e, Health)).toEqual({ hp: 40, maxHp: 40 });
+    expect(sim.world.has(e, CombatStats)).toBe(true);
+    expect(sim.world.get(e, Faction)).toEqual({ id: 'monster' });
+    expect(sim.world.has(e, CombatClock)).toBe(true);
+    expect(sim.world.get(e, MoveSpeed)).toEqual({ mps: 4.5 });
+    const report = sim.step();
+    expect(ofType(report.events, 'spawn.mob_spawned').map((x) => x.payload)).toEqual([
+      { entity: e, templateId: WOLF.id, slot: -1, x: 1.1, z: 1.2, heading: 1.5 },
+    ]);
+    // The simulation's stream did not move (no spawn module draw).
+    expect(sim.rng.next()).toBe(rngBefore.next());
+    // Inside the wall block (2..5 m): snapped to the nearest walkable cell within snap_radius_m.
+    const snapped = at(sim, 3.5, 3.5) as EntityId;
+    const p = sim.world.require(snapped, Position);
+    expect(isWalkable(navGridFor(sim.content, 'zone.test_den'), p.x, p.z)).toBe(true);
+    expect(Math.hypot(p.x - 3.5, p.z - 3.5)).toBeLessThanOrEqual(2);
+  });
+
+  it('returns null without a walkable cell near and throws for unknown templates', () => {
+    const sim = newSim({
+      map: createTestMap(
+        'map.test_den',
+        Array.from({ length: 24 }, (_, row) => (row < 20 ? '#'.repeat(24) : '.'.repeat(24))),
+      ),
+      zone: mapZone(
+        [],
+        createTestMap(
+          'map.test_den',
+          Array.from({ length: 24 }, (_, row) => (row < 20 ? '#'.repeat(24) : '.'.repeat(24))),
+        ),
+      ),
+    });
+    expect(at(sim, 3, 3)).toBeNull();
+    expect(() =>
+      spawnMobAt(contextOf(sim), { templateId: 'mob.ghost', zoneId: 'zone.test_den', x: 1, z: 11 }),
+    ).toThrow(/unknown mob/);
+  });
+
+  it('a dead slot-less mob never respawns; its corpse goes after corpse_s', () => {
+    const sim = newSim({ corpseS: 1 });
+    const e = at(sim, 11, 11) as EntityId;
+    sim.step();
+    kill(sim, e, null);
+    const reports = runTicks(sim, 30);
+    const events = eventLog(reports);
+    expect(ofType(events, 'spawn.mob_removed').map((r) => r.payload)).toEqual([
+      { entity: e, templateId: WOLF.id },
+    ]);
+    expect(ofType(events, 'spawn.mob_spawned')).toEqual([]);
+    expect(sim.world.exists(e)).toBe(false);
+  });
+
+  it('removeMob removes a mob now (slot mobs respawn as usual, loose corpses are forgotten)', () => {
+    const sim = newSim({ corpseS: 5 });
+    populated(sim);
+    const slotMob = sim.world.query(Mob)[0] as EntityId;
+    const loose = at(sim, 11, 11) as EntityId;
+    kill(sim, loose, null);
+    expect(removeMob(contextOf(sim), loose)).toBe(true);
+    expect(removeMob(contextOf(sim), slotMob)).toBe(true);
+    expect(removeMob(contextOf(sim), loose)).toBe(false);
+    expect(removeMob(contextOf(sim), 9999)).toBe(false);
+    const events = eventLog(runTicks(sim, 40));
+    // The loose spawn (reported in the next step), then the slot's respawn (respawn_s 3); the loose
+    // corpse was not removed a second time.
+    expect(ofType(events, 'spawn.mob_spawned').map((s) => s.payload.slot)).toEqual([-1, 0]);
+    expect(ofType(events, 'spawn.mob_removed').map((r) => r.payload.entity)).toEqual([
+      loose,
+      slotMob,
+    ]);
   });
 });

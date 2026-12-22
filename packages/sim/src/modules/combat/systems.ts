@@ -9,7 +9,14 @@ import {
   stopSteering,
 } from '../movement';
 import { InZone, Position } from '../spatial';
-import { applyDamage, CombatStats, Dead, Health, markInCombat } from '../vitals';
+import {
+  applyDamage,
+  Dead,
+  effectiveCombatStats,
+  Health,
+  markInCombat,
+  type CombatStats,
+} from '../vitals';
 import { COMBAT_MODULE_ID, distanceXZ, stopAutoAttack } from './api';
 import { AutoAttack, SwingTimer } from './components';
 import { COMBAT_SECTION } from './types';
@@ -29,11 +36,13 @@ const LEAD_RETRY_REASONS: ReadonlySet<string> = new Set([
 /**
  * One swing of `src` at `dst` (M3.md §5.4): always three rng draws (miss, crit, variance) in this
  * order, `resolveAttack`, `combat.attack_resolved` BEFORE `applyDamage`, then the SwingTimer.
+ * M7 (ADR 0031 §8): `stats` are the attacker's effective stats and the defender's `pdef` comes from
+ * `effectiveCombatStats` too, so buffs and debuffs change auto-attacks (and the swing interval).
  */
 function swing(ctx: SimContext, src: EntityId, dst: EntityId, stats: CombatStats): void {
   const { world, rng, bus, clock, content } = ctx;
   const rolls = { miss: rng.next(), crit: rng.next(), variance: rng.next() };
-  const pdef = world.get(dst, CombatStats)?.pdef ?? 0;
+  const pdef = effectiveCombatStats(ctx, dst)?.pdef ?? 0;
   // M4: players carry their own crit chance (derivePlayerStats); mobs use the balance value.
   const rules = content.balance.combat;
   const critRules =
@@ -99,7 +108,8 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
   }
   const position = world.get(attacker, Position);
   const inZone = world.get(attacker, InZone);
-  const stats = world.get(attacker, CombatStats);
+  // M7: effective stats (buffs/debuffs of `effects` applied); attackRange is never modified.
+  const stats = effectiveCombatStats(ctx, attacker);
   const target = attack.target;
   // 1. target validity
   const targetPosition = world.exists(target) ? world.get(target, Position) : undefined;
@@ -202,7 +212,8 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
     if (world.has(attacker, AutoAttack)) {
       world.add(attacker, AutoAttack, { ...world.require(attacker, AutoAttack), repathAtMs, goal });
     }
-  } else if (result.reason === BUSY) {
+  } else if (result.reason === BUSY || result.reason === MOVEMENT_ERRORS.immobile) {
+    // M7: a rooted attacker (`Immobile` by `effects`) keeps its attack and retries like `busy`.
     world.add(attacker, AutoAttack, { ...attack, repathAtMs, goal: null });
   } else {
     stopAutoAttack(ctx, attacker, 'target_lost');

@@ -1,0 +1,13 @@
+id: item.ashwood_staff
+name_key: item.ashwood_staff.name
+type: weapon
+slot: right_hand
+rarity: uncommon
+icon: staff
+visual: asset.staff
+classes: [class.rune_mage]
+req_level: 3
+stats: { patk: 6, matk: 7 }
+price: 140
+stackable: false
+enchantable: true

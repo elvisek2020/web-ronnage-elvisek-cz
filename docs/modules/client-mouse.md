@@ -1,0 +1,180 @@
+# Ovládání myší a odpočinek v klientovi (`apps/client`, M4.8)
+
+> Nejde o herní modul simulace (`packages/sim`), ale o část klienta: co znamená kliknutí levým
+> a pravým tlačítkem ve světě, vstupní bod interakcí (`interact`) pro rozhovory s NPC (M6)
+> a sbírání kořisti (M5), sezení (klávesa `V`, tlačítko v HUD, příkaz `/sednout`) a sedící póza
+> postavy. Specifikace: [docs/milestones/M4.8.md](../milestones/M4.8.md) §4 a §7, rozhodnutí
+> [ADR 0025](../adr/0025-mouse-controls-resting.md), serverová strana sezení v [rest.md](rest.md)
+> a [vitals.md](vitals.md), kontrakty v [docs/CONTRACTS.md](../CONTRACTS.md).
+
+## Účel
+
+Útok má být o kliknutí rychlejší a pravé tlačítko volné pro „mluvit, sebrat, prohlédnout“. Klient
+dál jen posílá záměry: na tvora pošle stávající `attack`, sezení je zpráva `sit {sit}` a jestli
+postava sedí, rozhoduje jen server (`sit_state`, `PlayerState.sitting`). Klient sezení nepředpovídá.
+
+## Schéma myši (`input/click-intent.ts`)
+
+Čistá pravidla (`leftClickIntent`, `rightClickIntent`), `input/pointer.ts` jen zjistí, co je pod
+kurzorem (`pick`), nechá aplikaci entitu zařadit (`classify` → mob, jiný hráč, vlastní postava,
+kořist, mrtvý) a výsledek provede.
+
+| Vstup                                   | `instant` (výchozí)               | `second_click`                           |
+| --------------------------------------- | --------------------------------- | ---------------------------------------- |
+| levé tlačítko na zem                    | chůze (`move_to`, beze změny)     | totéž                                    |
+| levé na živého tvora                    | `attack` (vybere ho i zaútočí)    | vybraný tvor → `attack`, jinak jen výběr |
+| levé na mrtvého tvora                   | výběr                             | výběr                                    |
+| levé na jiného hráče                    | výběr (PvP není)                  | výběr                                    |
+| levé na vlastní postavu                 | nic (postava se kliknout nedá)    | nic                                      |
+| levé na kořist na zemi (M5)             | `pickup` (sebrat, případně dojít) | totéž                                    |
+| levé na cizí chráněnou kořist (M5)      | jako by tam nebyla (zem, tvor)    | totéž                                    |
+| pravé bez tažení na kořist (M5)         | `interact` → sebrat               | totéž                                    |
+| pravé bez tažení na popisek kořisti     | `interact` → sebrat, bez menu     | totéž                                    |
+| pravé bez tažení na postavu nebo tvora  | `interact` (zatím jen výběr)      | totéž                                    |
+| pravé bez tažení na zem, tažení pravým  | nic / otáčení a náklon kamery     | totéž                                    |
+| `F`, tlačítko útoku, `Tab`, `Esc`, WASD | beze změny                        | beze změny                               |
+
+„Kliknutí“ = stávající pravidlo `isClick` (pohyb ukazatele pod 5 px). Levé tlačítko rozhoduje při
+stisku (netáhne se), pravé při puštění. Útok kliknutím, sebrání kořisti levým i `interact` na
+kořist zahodí klik na zem čekající v omezovači (jinak by postava od tvora nebo dropu odešla);
+`interact` na tvora nebo hráče ho nechá (jen výběr, chůze pokračuje). Útok převezme řízení od kláves
+jako každý útok.
+
+**Popisky kořisti** (M5 × M4.8) leží ve vrstvě popisků nad plátnem, takže jejich cílem není plátno.
+Levý stisk si popisek nechá (jeho `click` kořist sebere), pravý stisk nechá probublat: popisek nese
+`data-loot-id` (`LOOT_LABEL_ID_ATTRIBUTE` v `util/targeting.ts`) a `pointer.ts` (`lootLabelIdOf`)
+z pravého kliknutí na něj udělá `interact` na ten drop, z tažení pravým otáčení kamery a potlačí
+kontextové menu prohlížeče (stejně jako na plátně).
+
+**Cizí chráněná kořist** (M5 × M4.8): `WorldView.pick` nabízí jen dropy, které vlastní postava smí
+sebrat (`isMine`: nechráněné nebo chráněné pro ni, `LootFigures.pickCandidates({mineOnly: true})`).
+Klik na drop jiného hráče by skončil jen `loot_rejected not_owner` bez kroku, takže projde na zem
+nebo tvora za ním (chůze na místo zabití, kde leží cizí kořist, funguje jako před M5). Vlastní drop
+při plné tašce se kliknout dá: server odpoví `inventory_full` a hláška řekne proč.
+
+**Omezovač útoků** (`input/attack-intent.ts`, `AttackIntentSender`, oprava po revizi M4.8): útok
+levým tlačítkem svádí k rychlému klikání, server ale pustí jen 5 `attack`/s a zbytek tiše zahodí
+(`rate_limited` je nefatální), takže po rychlém přepnutí cíle mohl rámeček cíle ukazovat jiného
+tvora, než do kterého postava sekala. Každý útok (klik, `F`, tlačítko) proto jde přes omezovač:
+nejvýš `ATTACK_SENDS_PER_SECOND` (4/s), další kliky čekají v jednom slotu, kde vyhrává poslední
+kliknutý cíl (přepnutí se nikdy neztratí, jen o chvíli zpozdí; odešle se, jen když je ten tvor
+pořád vybraný). Klik na tvora, na kterého už server potvrdil auto-útok (`auto_attack`), nic
+neposílá, pokud mezitím neodešel žádný vlastní pohybový záměr (`move_to`, `stop`, nový `steer`,
+zrušení cíle `Esc`, sednutí); ty potvrzení zapomenou a čekající útok zahodí. Výběr cíle (`target`)
+jde dál hned při kliku.
+
+Nastavení `controls.clickAttack` (nastavení v4, panel Nastavení → Ovládání → „Útok levým
+tlačítkem“, `ui.mouse.click_attack*`) přepíná oba režimy. Text řádku „Útok kliknutím“ v seznamu
+ovládání se řídí režimem (`fixedControlKeysKey` v `ui/controls-model.ts`,
+`ui.mouse.attack_click_keys_instant|_second_click`), nový pevný řádek `interact`
+(`ui.mouse.interact`, `ui.mouse.interact_keys`) je v sekci Boj.
+
+## Vstupní bod interakcí (`App.interact(entityId)`)
+
+Pravé kliknutí bez tažení na entitu volá `App.interact`. **Sem patří M6** (NPC: otevřít dialog
+s úkoly nebo obchodem) **a M5** (kořist: sebrat). Od sloučení s M5 `interact` kořist sebere
+(`pickupAt`, server případně nejdřív dojde); jinou entitu jen vybere (`selectTarget`, nikdy
+neútočí) a jednou za návštěvu světa ukáže `ui.mouse.interact_soon`. Kořist je v `classify` druh
+`loot` a `WorldView.pick` zahrnuje dropy, které vlastní postava smí sebrat (přednost před
+mrtvolou, `preferLootHit`), levý klik na ně dává záměr `pickup`
+(`docs/modules/client-inventory.md`). Až přibudou NPC, aplikace podle druhu
+entity (nový druh v `classify`) rozhodne, co otevřít.
+
+## Sezení
+
+- **Spuštění:** klávesa `sit` z registru (výchozí `V`, přemapovatelná, sekce Pohyb), tlačítko
+  „Sednout si“ / „Vstát“ vedle tlačítka útoku a příkaz chatu `/sednout` (alias `/sit`, přepne)
+  a `/vstat` (jen vstát), řádek nápovědy `ui.rest.chat_help`.
+- **`App.requestSit(desired)`** (`toggleSit` = opak posledního `sit_state`): jen živá postava ve
+  světě se spojením; stisky do 500 ms od posledního odeslání se zahodí (`SitPressGate`, server
+  dovolí 2/s). Před sednutím klient uvolní řízení klávesami (`takeOverFromKeys`), aby heartbeat
+  nedržel mrtvý záměr. Nová klávesa WASD nebo klik postavu zvedne na serveru.
+- **Zprávy** (`net/rest-messages.ts`, `ZoneConnection.onSitState` / `onSitRejected`):
+  `sit_state {sitting, regenFactor, reason?}` se kontroluje jako `run_state` (navíc pole zahozena,
+  `regenFactor` 1–10, neznámý důvod zahozen); `sit_rejected` bere text vždy z
+  `SIT_REJECT_REASONS` (neznámý důvod = `invalid`). Odmítnutí se ukáže jako hláška
+  (`error.sit_dead`, `error.sit_in_combat`), zvednutí útokem (`reason: 'attacked'`) jako
+  `ui.rest.stood_up_attacked`. Nová místnost (převzetí, obnovení spojení) stav vynuluje a čeká na
+  první `sit_state`.
+- **HUD** (`ui/combat-hud.ts`, čistý model `ui/rest-model.ts`): tlačítko podle `sit_state`
+  (`ui.rest.sit` / `ui.rest.stand`, `aria-pressed`, titulek `ui.rest.button_hint {key}` s první
+  klávesou akce `sit`), vypnuté mrtvé postavě a před prvním `sit_state`; pod lištami zdraví a many
+  zelená pilulka `ui.rest.indicator {factor}` („Odpočíváš (regenerace ×3)“), násobič je vždy
+  z `sit_state.regenFactor`, nikdy natvrdo. Nápověda dole (`ui.steer.hint`) má parametry `{sit}`
+  a `{clickAttack}` (text útoku levým tlačítkem podle režimu).
+
+## Sedící póza (`render/figures/sit-pose.ts`)
+
+Dodané animační sady nemají klip sezení na zemi (ADR 0025 §12), póza je procedurální a platí pro
+vlastní i cizí postavy podle `PlayerSnapshot.sitting` (`PlayerFigures.upsert` →
+`CharacterFigure.setSitting`).
+
+- Váha 0 (stojí) … 1 (sedí) se mění lineárně za `sit_pose.blend_s` (`sitBlend`). Smrt vyhrává:
+  mrtvá postava se zvedne do stoje a hraje klip smrti.
+- **Model GLB** (`medium`/`high`): hraje `idle` (rychlost chůze se vsedě nepočítá) a po kroku
+  mixéru `SitPoseApplier` natočí kosti `thigh_l/thigh_r` dopředu, `calf_l/calf_r` v kolenou
+  a `spine_01` (záklon/předklon) a sníží kořen modelu o `drop_m × váha`. Stehna a lýtka se před
+  natočením prolnou z animované pózy do klidové (uzly glTF, nohy rovně dolů) stejnou vahou: stání
+  `idle` má jednu nohu vpředu a druhou vzadu, takže by jinak jedna noha trčela do vzduchu a druhá
+  se zabořila do země. Vsedě tak obě nohy leží natažené před postavou (kotníky 6–9 cm nad zemí),
+  páteř si nechá animaci (dýchání). Applier proto vzniká před prvním krokem mixéru. Osa je vždy pravolevá osa
+  postavy (+X modelu), převedená do lokálního rámce kosti přes řetěz lokálních rotací, takže
+  nezáleží na orientaci kostí (export z Blenderu otáčí armaturu o −90° kolem X). Posun se nikdy
+  nesčítá: kost, kterou mixér od minula nepřepsal, dostane nejdřív zpět animovanou pózu. Sedící
+  postava se animuje každý snímek (bez snížené frekvence). Chybějící kosti = jen snížení.
+- **Procedurální postava** (`low`, záloha při načítání): horní část (ramena, hlava) klesne na
+  kratší a širší trup (`CharacterModel.setSit`, `proceduralSitDrop`: pokles přepočtený na výšku
+  procedurální postavy, trup si nechá aspoň 45 % výšky).
+- Jmenovka a výška pro výběr klesnou s postavou (`CharacterFigure.height`).
+- Čísla v `content/visuals/characters.yaml` `rules.sit_pose` (`drop_m` 0,7, `thigh_pitch_deg` 85,
+  `knee_bend_deg` 15, `spine_lean_deg` −8, `blend_s` 0,3); bez nich `DEFAULT_SIT_POSE` se stejnými
+  hodnotami.
+
+## Soubory
+
+| Soubor                                                                                                | Obsah                                                                                                      |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `input/click-intent.ts`                                                                               | čistá pravidla kliknutí (`leftClickIntent`, `rightClickIntent`, typy `ClickedEntity`, `ClickIntent`)       |
+| `input/pointer.ts`                                                                                    | `WorldInputTarget.classify/targetId/clickAttackMode/interact/toggleSit`, provedení záměru, `lootLabelIdOf` |
+| `render/loot.ts`, `render/world-view.ts`, `util/targeting.ts`                                         | M5: `pickCandidates({mineOnly})`, `pick` jen s vlastními dropy, `data-loot-id` na popisku kořisti          |
+| `input/keymap.ts`                                                                                     | akce `sit` (výchozí `V`), pevný řádek `interact`                                                           |
+| `net/rest-messages.ts`, `net/connection.ts`                                                           | `toSitState`, `toSitRejected`, `onSitState`, `onSitRejected`                                               |
+| `ui/rest-model.ts`, `ui/combat-hud.ts`, `ui/hud.css`                                                  | model tlačítka a indikátoru, `SitPressGate`, tlačítko a pilulka v HUD                                      |
+| `ui/controls-model.ts`, `ui/settings/*`                                                               | text řádku útoku kliknutím podle režimu, volba „Útok levým tlačítkem“                                      |
+| `chat/slash-commands.ts`, `chat/chat-controller.ts`                                                   | `/sednout`, `/sit`, `/vstat` (`ChatIntent {kind: 'sit'}`), řádek nápovědy                                  |
+| `render/figures/sit-pose.ts`, `character-figure.ts`, `render/character-model.ts`, `render/players.ts` | sedící póza                                                                                                |
+| `app.ts`, `main.ts`                                                                                   | `interact`, `classifyEntity`, `targetId`, `toggleSit`, `requestSit`, zapojení zpráv a HUD                  |
+
+## Texty (i18n)
+
+Bloky `ui.mouse` a `ui.rest` v `content/i18n/cs.yaml` (povinné klíče
+`tools/content-build/src/rest-i18n-keys.ts`), chyby `error.sit_dead`, `error.sit_in_combat`
+(povinné přes `SIT_REJECT_REASONS`). Upravené texty: `ui.controls.select_keys`, `attack_keys`,
+`ui.keybind.fixed_action.attack_click_keys`, `ui.steer.hint` (`{sit}`), kroky průvodce `target`
+a `attack` (`{sit}`). Bez rodově zabarvených tvarů.
+
+## Testy
+
+`input/click-intent.test.ts` (každý řádek tabulky v obou režimech, pravé kliknutí vs. tažení),
+`input/pointer-mouse.test.ts` (zapojení v `bindWorldInput` s falešným plátnem: levé na zem jde,
+levé na tvora útočí, `second_click`, hráč a mrtvý tvor jen výběr, pravé = `interact`, tažení
+pravým = kamera, klávesa `V`; M5: levé na kořist = `pickup`, pravé na kořist i na její popisek =
+`interact` bez kontextového menu, tažení pravým z popisku = kamera, `interact` na kořist zahodí
+čekající klik na zem, na tvora ne), `render/loot.test.ts` (výběr jen vlastních a nechráněných dropů,
+`data-loot-id` na popisku, levý stisk zastaví, pravý probublá, klik na popisek sebere),
+`net/rest-messages.test.ts` a `net/connection.test.ts` (tvar `sit_state`, `sit_rejected`, odeslání
+`sit`), `ui/rest-model.test.ts` (popisek, vypnutí, indikátor, hláška, `SitPressGate`),
+`ui/controls-model.test.ts` (řádek útoku podle režimu, `interact`, `sit` s `V`),
+`settings/settings-store.test.ts` (migrace v3 → v4 i s konfliktem), `chat/slash-commands.test.ts`
+a `chat/chat-controller.test.ts` (`/sednout`, `/vstat`), `render/figures/sit-pose.test.ts`
+(prolínání, kosti skutečné kostry `body_sturdy.glb`, žádné sčítání, obě nohy stejně při
+nesouměrném postoji `idle`), `character-figure.test.ts`
+a `character-model.test.ts` (váha, smrt, procedurální póza), `ui/tutorial/tutorial-panel.test.ts`
+(parametry kroku útoku).
+
+## Omezení
+
+- `interact` kořist sebere (M5), jinou entitu zatím jen vybere; dialogy s NPC přijdou v M6.
+- Póza je procedurální (žádný klip sezení na zemi); nohy se mohou na svahu mírně zanořit do terénu
+  (výšky terénu jsou kosmetické).
+- Sezení se neukládá: po přihlášení postava stojí.

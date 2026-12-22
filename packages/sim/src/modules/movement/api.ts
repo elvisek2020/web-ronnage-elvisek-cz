@@ -18,7 +18,15 @@ import {
   type GridCell,
   type NavGrid,
 } from '../spatial';
-import { Immobile, MovePath, MoveSpeed, SearchCredit, SpeedFactor, Steer } from './components';
+import {
+  Immobile,
+  MovePath,
+  MoveSpeed,
+  SearchCredit,
+  SpeedFactor,
+  SpeedSources,
+  Steer,
+} from './components';
 import { PATH_SEARCH_SECTION } from './constants';
 import { findPath, pathCostBound, pathLength, smoothPath, truncatePath } from './pathfinding';
 import {
@@ -363,7 +371,12 @@ export const SPEED_FACTOR_RANGE = { min: 0.1, max: 4 } as const;
  *
  * Never runs A*, never touches `SearchCredit` and never emits `movement.started` / `stopped`.
  */
-export function setSpeedFactor(ctx: SimContext, entity: EntityId, factor: number): boolean {
+export function setSpeedFactor(
+  ctx: SimContext,
+  entity: EntityId,
+  factor: number,
+  source = 'locomotion',
+): boolean {
   const { world } = ctx;
   if (!world.exists(entity)) return false;
   if (
@@ -373,11 +386,21 @@ export function setSpeedFactor(ctx: SimContext, entity: EntityId, factor: number
   ) {
     return false;
   }
-  if (factor === 1) world.remove(entity, SpeedFactor);
-  else world.add(entity, SpeedFactor, { factor });
+  // M7 (ADR 0031 §5): one factor per source; SpeedFactor holds their product in source-id order
+  // starting from 1 (client prediction: playerSpeedMps * (effects * run)), clamped to the range.
+  const bySource = { ...(world.get(entity, SpeedSources)?.bySource ?? {}) };
+  if (factor === 1) delete bySource[source];
+  else bySource[source] = factor;
+  const ids = Object.keys(bySource).sort();
+  if (ids.length === 0) world.remove(entity, SpeedSources);
+  else world.add(entity, SpeedSources, { bySource });
+  const product = ids.reduce((acc, id) => acc * (bySource[id] ?? 1), 1);
+  const composed = Math.min(SPEED_FACTOR_RANGE.max, Math.max(SPEED_FACTOR_RANGE.min, product));
+  if (composed === 1) world.remove(entity, SpeedFactor);
+  else world.add(entity, SpeedFactor, { factor: composed });
   const path = world.get(entity, MovePath);
   if (!path || path.fixedSpeed === true) return false;
-  const speed = baseSpeed(ctx, entity) * factor;
+  const speed = baseSpeed(ctx, entity) * composed;
   if (Math.abs(speed - path.speed) <= SPEED_EPSILON) return false;
   world.add(entity, MovePath, { ...path, speed });
   const position = world.get(entity, Position);

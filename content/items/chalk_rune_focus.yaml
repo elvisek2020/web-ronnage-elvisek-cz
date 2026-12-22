@@ -1,0 +1,12 @@
+id: item.chalk_rune_focus
+name_key: item.chalk_rune_focus.name
+type: armor
+slot: left_hand
+rarity: uncommon
+icon: focus
+classes: [class.rune_mage]
+req_level: 2
+stats: { matk: 4, mdef: 2 }
+price: 110
+stackable: false
+enchantable: false

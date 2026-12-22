@@ -1,0 +1,10 @@
+id: item.work_gloves
+name_key: item.work_gloves.name
+type: armor
+slot: hands
+rarity: common
+icon: gloves
+stats: { pdef: 1 }
+price: 15
+stackable: false
+enchantable: false

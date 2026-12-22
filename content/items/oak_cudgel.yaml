@@ -1,9 +1,13 @@
+# M5: Starter weapon of the warden.
 id: item.oak_cudgel
 name_key: item.oak_cudgel.name
 type: weapon
 slot: right_hand
-grade: none
-stats: { patk: 9, atk_speed: 1.0 }
-price: 300
+rarity: common
+icon: cudgel
+visual: asset.weapon_cudgel
+classes: [class.warden]
+stats: { patk: 4 }
+price: 30
 stackable: false
 enchantable: true

@@ -60,7 +60,7 @@ ui:
     rejoin: Vstoupit znovu
     back_to_characters: Zpět na výběr postavy
     players_nearby: '{count, plural, =0 {V okolí nikdo není} one {V okolí je # hráč} few {V okolí jsou # hráči} other {V okolí je # hráčů}}'
-    controls_hint: 'Levé tlačítko: chůze a výběr cíle · pravé tlačítko nebo F: útok · Tab: další cíl · Esc: zrušit cíl nebo herní nabídka · kolečko: přiblížení · Q/E nebo tažení pravým: otáčení kamery dokola · ↑/↓ nebo tažení pravým nahoru a dolů: náklon pohledu · S: zastavit'
+    controls_hint: 'Levé tlačítko: chůze, na tvora útok · pravé tlačítko: výběr cíle · F: útok · Tab: další cíl · Esc: zrušit cíl nebo herní nabídka · kolečko: přiblížení · Q/E nebo tažení pravým: otáčení kamery dokola · ↑/↓ nebo tažení pravým nahoru a dolů: náklon pohledu · X: zastavit · V: sednout si'
     # M4.2: shown when the server cut a long detour (`path.partial`).
     partial_path: Cesta k cíli vede oklikou, postava ujde kus cesty. Pak klikni znovu.
   combat:
@@ -231,9 +231,22 @@ ui.title:
 
 ui.about:
   title: O hře
-  text: RonnAge je online hra na hrdiny v prohlížeči. Bojuje se výběrem cíle, postava sbírá zkušenosti a roste. Svět, příběh i všechny názvy jsou vlastní.
+  # Story text of the "O hře" panel (two paragraphs).
+  story_1: Zelená úžlabina byla dlouho klidným krajem včelařů a pastevců. Pak se nad Rozpadlou věží na Skalnatém svahu znovu rozsvítily staré runy a z Kotliny začali vylézat vlci a tvorové, jaké tu nikdo nepamatuje. Městečko Lipovec zavřelo bránu a hledá ty, kdo se nebojí vyjít za hradby.
+  story_2: Začínáš na Medové louce mezi ušáky a mechovými brouky, ale cesta přes brod vede dál – ke Kotlině, k věži a k tajemství, proč se runy probudily.
   credits_title: Autoři
-  credits_text: Hru vyvíjí malý nezávislý tým. Modely postav, zvířat a staveb, textury terénu, hudba i zvuky pocházejí z volně použitelných balíčků (CC0) – grafika hlavně od autorů Quaternius, Kay Lousberg, Kenney a VoxelCoreLab, hudba a zvuky z OpenGameArt (RandomMind, Thimras, isaiah658, StarNinjas, rubberduck a artisticdude). Děkujeme!
+  # Credit lines under "Autoři", each rendered as "Role: names".
+  authors:
+    game: 'Hra: ElvisEK a Anthropic Claude Code'
+    characters: 'Postavy, výstroj a animace: Quaternius, Kay Lousberg'
+    creatures: 'Zvířata a nestvůry: Quaternius'
+    buildings: 'Stavby, hradby a příroda: Quaternius, Kenney'
+    textures: 'Textury terénu: VoxelCoreLab'
+    music: 'Hudba: RandomMind, Kenney'
+    sounds: 'Zvuky: artisticdude, rubberduck, StarNinjas, Thimras, isaiah658, Kenney'
+    fonts: 'Písma: Cinzel, Alegreya Sans'
+  # Closing line of the panel: the author's personal dedication.
+  ps: 'PS: Velké poděkování své ženě Ronny ❤️'
   version: 'Verze klienta {version}'
   close: Zavřít
 
@@ -300,11 +313,11 @@ ui.controls:
   stop: Zastavit
   stop_keys: S
   select: Výběr cíle
-  select_keys: Levé tlačítko na moba nebo hráče
+  select_keys: Levé tlačítko na hráče, pravé tlačítko na kohokoli
   tab_target: Další nejbližší cíl
   tab_target_keys: Tab
   attack: Útok na cíl
-  attack_keys: Pravé tlačítko na moba, F
+  attack_keys: Levé tlačítko na tvora, F
   clear_target: Zrušit výběr cíle
   clear_target_keys: Esc
   zoom: Přiblížení a oddálení
@@ -418,7 +431,7 @@ ui.keybind:
   # Controls that are not rebindable (mouse, Esc) in the generated controls list.
   fixed_action:
     attack_click: Útok kliknutím
-    attack_click_keys: Pravé tlačítko na moba
+    attack_click_keys: Levé tlačítko na tvora
     rotate_drag: Otočení kamery myší
     rotate_drag_keys: Tažení pravým tlačítkem do stran
     tilt_drag: Náklon pohledu myší
@@ -441,6 +454,8 @@ ui.keybind:
     map: Mapa zóny
     minimap_zoom_in: Přiblížit minimapu
     minimap_zoom_out: Oddálit minimapu
+    # Rebindable action `chat_toggle` (collapse the chat panel to a tab and back).
+    chat_toggle: Skrýt nebo zobrazit chat
   # Names of keys that are not a single printed character (`keyLabel` in input/keymap.ts).
   key:
     shift_left: Levý Shift
@@ -490,8 +505,9 @@ ui.steer:
   stop_moved: 'Zastavení je teď na klávese {key}, klávesa S chodí dozadu.'
   # Dev-only latency simulation (?lag=150 under the Vite dev server).
   lag_active: 'Simulovaná odezva {ms, number, integer} ms (jen pro vývoj)'
-  # Controls hint at the bottom of the world HUD (replaces ui.hud.hint since M4.6).
-  hint: '{forward}{left}{back}{right}: pohyb · {map}: mapa · {character}: postava · {run}: běh · Esc: nabídka'
+  # Controls hint at the bottom of the world HUD (replaces ui.hud.hint since M4.6). M4.8:
+  # {clickAttack} is the setting controls.clickAttack (instant | second_click).
+  hint: 'Levé tlačítko: chůze, {clickAttack, select, second_click {na vybraného tvora útok} other {na tvora útok}} · {forward}{left}{back}{right}: pohyb · {sit}: sednout si · {map}: mapa · {character}: postava · {run}: běh · Esc: nabídka'
 
 ui.tutorial:
   title: První kroky
@@ -512,10 +528,11 @@ ui.tutorial:
       text: 'Podrž {run} a postava poběží. Klávesou {toggle} zapneš trvalý běh. Po úderu nebo zásahu v boji postava chvíli jen chodí.'
     target:
       title: Výběr cíle
-      text: 'Klávesou {target} vybereš nejbližšího tvora, kliknutím kteréhokoli jiného. Výběr zrušíš klávesou Esc.'
+      text: 'Klávesou {target} vybereš nejbližšího tvora. Hráče vybereš levým tlačítkem, kohokoli pravým. Výběr zrušíš klávesou Esc.'
     attack:
       title: Útok
-      text: 'Klávesou {attack} zaútočíš na vybraný cíl. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou.'
+      # M4.8: {click_attack} is the setting controls.clickAttack (instant | second_click).
+      text: '{click_attack, select, second_click {Klikni levým tlačítkem na tvora a vybereš ho, dalším kliknutím na vybraného tvora postava zaútočí} other {Klikni levým tlačítkem na tvora a postava zaútočí}}, vybraný cíl napadneš i klávesou {attack}. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou. Po boji si klávesou {sit} sedni, zdraví se vsedě obnovuje rychleji.'
     map:
       title: Mapa
       text: 'Klávesou {map} otevřeš mapu zóny. Kliknutím do ní položíš špendlík.'
@@ -615,6 +632,13 @@ ui.chat:
   journal_died: 'Tvoje postava zemřela. Útočník: {killer}.'
   journal_died_unknown: Tvoje postava zemřela.
   journal_respawned: Tvoje postava se vrátila do města.
+  # Collapsing the chat panel to a small tab bottom-left (button in the panel header, the tab).
+  collapse: Skrýt chat
+  collapse_title: 'Skrýt chat ({key})'
+  expand: Zobrazit chat
+  expand_title: 'Zobrazit chat ({key})'
+  collapsed_tab: Chat
+  collapsed_unread: '{count, plural, one {Zobrazit chat, # nepřečtená zpráva} few {Zobrazit chat, # nepřečtené zprávy} other {Zobrazit chat, # nepřečtených zpráv}}'
 
 ui.moderation:
   report_title: 'Nahlásit postavu {name}'
@@ -667,12 +691,437 @@ ui.gm:
     self: Tento příkaz nejde použít na vlastní postavu.
     teleport_failed: Přesun se nepodařil, cílové místo není průchozí.
 
-# M4.3: asset credits in the "O hře" panel (pack titles and authors come from content/assets.yaml).
+# M4.8: mouse controls and resting (docs/milestones/M4.8.md §9). Own dotted blocks right before
+# ui.credits; required keys: tools/content-build/src/rest-i18n-keys.ts (the error keys come from
+# SIT_REJECT_REASONS). Gender-neutral wording. Owner of the texts: client writer (W3).
+error.sit_dead: Tvoje postava je mrtvá, teď si sednout nemůže.
+error.sit_in_combat: Uprostřed boje si sednout nejde. Počkej pár sekund, až boj utichne.
+
+ui.mouse:
+  # Settings → Controls: what a left click on a creature does (settings controls.clickAttack).
+  click_attack: Útok levým tlačítkem
+  click_attack_instant: Hned prvním kliknutím na tvora
+  click_attack_second_click: Prvním kliknutím vybrat, druhým zaútočit
+  click_attack_hint: Kliknutí na postavu jiného hráče ji vždy jen vybere.
+  # Fixed row "attack_click" of the controls list, by the setting above.
+  attack_click_keys_instant: Levé tlačítko na tvora
+  attack_click_keys_second_click: Druhé kliknutí levým tlačítkem na vybraného tvora
+  # Fixed row "interact": right click without dragging (M5 picks up loot, M6 adds dialogues).
+  interact: Interakce (sebrání kořisti, jinak výběr cíle)
+  interact_keys: Pravé tlačítko na kořist, postavu nebo tvora
+  interact_soon: Rozhovory s postavami přibudou později, zatím pravé tlačítko cíl jen vybere. Kořist sebere.
+
+ui.rest:
+  # Key registry action `sit` (controls list, rebinding UI).
+  action_sit: Sednout si / vstát
+  # HUD button next to the attack button.
+  sit: Sednout si
+  stand: Vstát
+  button_hint: '{key}: sednout si nebo vstát. Vsedě se zdraví a mana obnovují rychleji.'
+  # HUD indicator while seated; factor = sit_state.regenFactor (balance.regen.sit_factor).
+  indicator: 'Odpočíváš (regenerace ×{factor})'
+  # Notice when a swing or damage stood the character up (sit_state.reason = attacked).
+  stood_up_attacked: Útok tě vyrušil z odpočinku.
+  # Line of the chat help (/help); the command itself is /sednout.
+  chat_help: '/sednout – sednout si nebo vstát, /vstat – vstát'
+
+# HP/MP orbs and the action bar replacing the bottom vitals panel. Own dotted blocks right before
+# ui.credits; required keys: tools/content-build/src/action-bar-i18n-keys.ts. The orb titles, the
+# value inside ('cur / max'), the level badge and the rest indicator reuse ui.combat.hp|mp|bar_value,
+# ui.progress.level, ui.rest.*.
+ui.orbs:
+  # aria-valuetext of the orbs (role=meter).
+  hp_valuetext: 'Zdraví {value} z {max}'
+  mp_valuetext: 'Mana {value} z {max}'
+  # Screen-reader note when health drops under 25 %.
+  hp_low: Zdraví dochází!
+
+ui.action_bar:
+  label: Akční lišta
+  # Slot labels (aria-label).
+  slot_attack: Útok
+  slot_sit: Sednout / vstát
+  slot_empty: Volná pozice
+  # Tooltips; {key} = the bound key from the key registry.
+  attack_hint: '{key}: útok na vybraný cíl. Útok pokračuje, dokud cíl nepadne nebo se nepohneš.'
+  attack_hint_unbound: Útok na vybraný cíl. Útok pokračuje, dokud cíl nepadne nebo se nepohneš.
+  attack_no_target: Nejdřív vyber cíl.
+  # A target is selected but cannot be attacked (a dead mob / a player or another non-mob).
+  attack_target_dead: Vybraný cíl už je mrtvý.
+  attack_not_attackable: Na vybraný cíl zaútočit nejde.
+  attack_active: Útok probíhá
+  sit_hint_unbound: Sednout si nebo vstát. Vsedě se zdraví a mana obnovují rychleji.
+  empty_hint: Tady časem přibudou dovednosti.
+  disabled_dead: Tvoje postava je mrtvá.
+  # Level badge above the bar centre (the visible text is ui.progress.level).
+  level_label: 'Úroveň postavy: {level}'
+
+# P1.2: announced maintenance (docs/milestones/P1.2.md §8, ADR 0026). Own dotted blocks right
+# before ui.credits so parallel milestones merge cleanly; required keys:
+# tools/content-build/src/maintenance-i18n-keys.ts (+ protocol SERVER_NOTICE_KEYS, reasons).
+error.maintenance: Probíhá údržba serveru. Postava je uložená, zkus to za chvíli znovu.
+notice.maintenance:
+  scheduled_minutes: '{minutes, plural, one {Za # minutu začne údržba serveru. Postava se před vypnutím sama uloží.} few {Za # minuty začne údržba serveru. Postava se před vypnutím sama uloží.} other {Za # minut začne údržba serveru. Postava se před vypnutím sama uloží.}}'
+  scheduled_seconds: '{seconds, plural, one {Za # sekundu začne údržba serveru. Postava se před vypnutím sama uloží.} few {Za # sekundy začne údržba serveru. Postava se před vypnutím sama uloží.} other {Za # sekund začne údržba serveru. Postava se před vypnutím sama uloží.}}'
+  cancelled: Plánovaná údržba je zrušená, hra běží dál.
+  closing: Začíná údržba serveru. Postava je uložená, spojení se teď ukončí.
+  restarting: Server se restartuje. Postava se ukládá, připojení se za chvíli obnoví samo.
+  reason:
+    update: 'Důvod: nová verze hry.'
+    fix: 'Důvod: oprava chyby.'
+    database: 'Důvod: údržba databáze.'
+    hardware: 'Důvod: údržba serveru.'
+ui.maintenance:
+  banner_minutes: '{minutes, plural, one {Údržba serveru za # minutu} few {Údržba serveru za # minuty} other {Údržba serveru za # minut}}'
+  banner_seconds: '{seconds, plural, one {Údržba serveru za # sekundu} few {Údržba serveru za # sekundy} other {Údržba serveru za # sekund}}'
+  banner_hint: Postava se před vypnutím sama uloží.
+  banner_closing: Začíná údržba, postava se ukládá…
+  screen_title: Probíhá údržba
+  screen_text: Probíhá údržba, zkus to za chvíli. Postava je uložená, nic se neztratilo.
+  screen_retry_in: '{seconds, plural, one {Další pokus o připojení za # sekundu.} few {Další pokus o připojení za # sekundy.} other {Další pokus o připojení za # sekund.}}'
+  screen_retrying: Probíhá pokus o připojení…
+  screen_retry_now: Zkusit hned
+  screen_back: Zpět na výběr postav
+  title_scheduled: 'Plánovaná údržba serveru začne dnes v {at, time, short}. Postava se před vypnutím sama uloží.'
+  title_scheduled_date: 'Plánovaná údržba serveru začne {at, date, short} v {at, time, short}. Postava se před vypnutím sama uloží.'
+  title_closed: Probíhá údržba serveru, vstup do hry je na chvíli zavřený.
+
+# M5: loot, inventory and equipment (docs/milestones/M5.md §8). Own dotted blocks right before
+# ui.credits, so parallel milestones that edit the older blocks merge cleanly. Gender-neutral.
+# Item names: the three M4 items stay in the `item` block below; the new ones are flat keys here.
+item.iron_studded_club.name: Okovaný kyj
+item.boar_tusk_mace.name: Palcát z kančích klů
+item.stoneshell_maul.name: Kamenokrunýřový tlouk
+item.wooden_buckler.name: Dřevěný štítek
+item.hide_bound_shield.name: Štít potažený kůží
+item.stoneshell_shield.name: Štít z kamenného krunýře
+item.apprentice_staff.name: Učednická hůl
+item.ashwood_staff.name: Jasanová hůl
+item.weaver_silk_staff.name: Hůl ovinutá pavučinou
+item.runecarved_staff.name: Hůl s vyrytými runami
+item.chalk_rune_focus.name: Křídová runa
+item.linen_hood.name: Lněná kápě
+item.leather_cap.name: Kožená čepice
+item.wolfhide_hood.name: Kápě z vlčí kůže
+item.quilted_vest.name: Prošívaná vesta
+item.boarhide_jerkin.name: Kazajka z kančí kůže
+item.rune_stitched_robe.name: Roucho s vyšitými runami
+item.ringmail_shirt.name: Kroužková košile
+item.wool_trousers.name: Vlněné kalhoty
+item.hide_leggings.name: Kožené nohavice
+item.work_gloves.name: Pracovní rukavice
+item.weaver_silk_gloves.name: Rukavice z pavoučího hedvábí
+item.worn_boots.name: Prošlapané boty
+item.wolfrunner_boots.name: Boty vlčího běžce
+item.mana_tonic.name: Runový tonik
+item.wolf_pelt.name: Vlčí kožešina
+item.longear_fur.name: Ušákova srst
+item.beetle_shell_shard.name: Úlomek krunýře
+item.weaver_silk.name: Pavoučí hedvábí
+item.stoneshell_fragment.name: Kus kamenného krunýře
+# Named rare mobs (content/mobs, rank: rare).
+mob.mossback_matriarch.name: Stará mechovka
+mob.greyfang_elder.name: Šedotesák
+mob.silkmother.name: Pramatka snovaček
+
+ui.inventory:
+  title: Inventář
+  close: Zavřít
+  bag: Batoh
+  equipment: Výbava
+  currency_label: Peníze
+  slots_used: '{used}/{total}'
+  empty_slot: Prázdné místo
+  hint: Kliknutím předmět vybereš, pravým tlačítkem ho nasadíš nebo použiješ, tažením ho přesuneš.
+  busy: Ukládám…
+  slot:
+    right_hand: Pravá ruka
+    left_hand: Levá ruka
+    head: Hlava
+    chest: Tělo
+    legs: Nohy
+    hands: Ruce
+    feet: Chodidla
+  type:
+    weapon: Zbraň
+    armor: Zbroj
+    consumable: Spotřební předmět
+    material: Surovina
+  rarity:
+    common: Běžný
+    uncommon: Neobvyklý
+    rare: Vzácný
+    epic: Epický
+  stat:
+    patk: Fyzický útok
+    pdef: Fyzická obrana
+    matk: Magický útok
+    mdef: Magická obrana
+    atk_speed_pct: Rychlost útoku
+    max_hp: Životy
+    max_mp: Mana
+  stat_value: '{value}'
+  stat_value_pct: '{value} %'
+  compare_title: Oproti nasazenému
+  compare_up: '▲ {value}'
+  compare_down: '▼ {value}'
+  compare_nothing: V tomto místě nic nemáš.
+  equipped: Nasazeno
+  req_level: 'Vyžaduje úroveň {level}'
+  req_class: 'Jen pro povolání: {classes}'
+  use_hp: '{amount, plural, one {Obnoví # život} few {Obnoví # životy} other {Obnoví # životů}}'
+  use_mp: '{amount, plural, one {Obnoví # bod many} few {Obnoví # body many} other {Obnoví # bodů many}}'
+  qty: '{qty} ks'
+  action_equip: Nasadit
+  action_unequip: Sundat
+  action_use: Použít
+  action_destroy: Zničit
+  destroy_title: Zničit předmět?
+  destroy_text: '{qty, plural, one {Předmět {name} zmizí natrvalo.} few {# kusy předmětu {name} zmizí natrvalo.} other {# kusů předmětu {name} zmizí natrvalo.}}'
+  destroy_confirm: Zničit
+  destroy_cancel: Ponechat
+
+ui.loot:
+  label: '{name}'
+  label_qty: '{name} ×{qty}'
+  label_protected: '{name} (cizí)'
+  alt_hint: Podržením Altu uvidíš názvy veškeré kořisti.
+  toast_item: 'Získáno: {item}'
+  toast_item_qty: 'Získáno: {qty}× {item}'
+  toast_currency: 'Získáno: {amount}'
+  journal_item: 'Získáno: {item}'
+  journal_item_qty: 'Získáno: {qty}× {item}'
+  journal_currency: 'Získáno: {amount}'
+  journal_used: 'Použito: {item}'
+  journal_destroyed: 'Zničeno: {item}'
+  rare_mob: Vzácný tvor
+
+error.loot:
+  not_found: Ta kořist už tu není.
+  not_owner: Tahle kořist patří někomu jinému. Za chvíli bude volná pro všechny.
+  claimed: Tuhle kořist právě sbírá někdo jiný.
+  out_of_range: Kořist je moc daleko.
+  unreachable: Ke kořisti se nedá dojít.
+  inventory_full: Batoh je plný.
+  nothing_nearby: Poblíž není nic k sebrání.
+
+error.inventory:
+  not_found: Ten předmět už v inventáři není.
+  not_equippable: Tenhle předmět se nasadit nedá.
+  wrong_class: Tenhle předmět tvoje povolání nosit nemůže.
+  level_too_low: 'Na tenhle předmět je potřeba úroveň {level}.'
+  bag_full: V batohu není místo.
+  not_usable: Tenhle předmět se použít nedá.
+  not_needed: Teď to není potřeba.
+  cooldown: '{seconds, plural, one {Další předmět půjde použít za # sekundu.} few {Další předmět půjde použít za # sekundy.} other {Další předmět půjde použít za # sekund.}}'
+  busy: Předchozí změna se ještě ukládá, zkus to za chvilku.
+  failed: Změnu se nepodařilo uložit. Nic se neztratilo.
+
+ui.keybind.action.inventory: Inventář
+ui.keybind.action.pickup: Sebrat kořist
+ui.keybind.fixed_action.loot_labels: Názvy kořisti
+ui.keybind.fixed_action.loot_labels_keys: Alt (podržet)
+ui.keybind.fixed_action.loot_click: Sebrat kořist
+ui.keybind.fixed_action.loot_click_keys: Kliknutí na kořist nebo její název
+ui.gm.help_give: '/gm give Jméno item.id [počet] – předat předmět nebo peníze'
+ui.gm.result.given: 'Postava {name} dostala {qty}× {item}.'
+ui.gm.result.unknown_item: Předmět {name} ve hře neexistuje.
+ui.gm.result.give_failed: Předmět se nepodařilo předat (plný batoh nebo chyba uložení).
+
+# M7: skills, casting, buffs and the configurable action bar (docs/milestones/M7.md §10). Own
+# dotted blocks right before ui.credits, so the parallel M5 and P1.2 merge cleanly; required keys:
+# tools/content-build/src/skills-i18n-keys.ts (the error keys come from SKILL_REJECT_REASONS and
+# HOTBAR_REJECT_REASONS). Gender-neutral wording. Owner of the ui.* texts: client writer (W3).
+error.skill_unknown: Tuhle dovednost tvoje povolání nezná.
+error.skill_level: Na tuhle dovednost máš zatím nízkou úroveň.
+error.skill_cooldown: Dovednost se ještě obnovuje.
+error.skill_no_mana: Na tuhle dovednost ti nestačí mana.
+error.skill_casting: Právě sesíláš jinou dovednost.
+error.skill_no_target: Tahle dovednost potřebuje cíl.
+error.skill_invalid_target: Na tenhle cíl tuhle dovednost použít nejde.
+error.skill_out_of_range: Cíl je pro tuhle dovednost příliš daleko.
+error.hotbar_invalid: Tohle na lištu dát nejde.
+error.hotbar_unavailable: Lištu se teď nepodařilo uložit. Zkus to prosím znovu.
+
+skill.heavy_blow:
+  desc: Mocný úder zbraní do vybraného cíle.
+skill.iron_skin:
+  name: Železná kůže
+  desc: Zatneš se a na chvíli sneseš mnohem víc ran.
+skill.battle_cry:
+  name: Bojový pokřik
+  desc: Zahřmíš na okolní tvory, ti se obrátí proti tobě a tvoje rány na chvíli zesílí.
+skill.hamstring:
+  name: Podseknutí
+  desc: Nízký sek, po kterém cíl zpomalí a útočí pomaleji.
+skill.second_wind:
+  name: Druhý dech
+  desc: Popadneš dech a během deseti sekund se postupně uzdravíš, i uprostřed boje.
+skill.spark_rune:
+  name: Jiskrová runa
+  desc: Krátce vepisuješ runu, která udeří do cíle jiskrou magie.
+skill.ward_rune:
+  name: Ochranná runa
+  desc: Runa, která tobě nebo jinému hráči na chvíli zvýší obranu, hlavně proti magii.
+skill.frost_rune:
+  name: Mrazivá runa
+  desc: Okamžitý mrazivý úder, po kterém cíl na chvíli zpomalí.
+skill.mending_rune:
+  name: Hojivá runa
+  desc: Hned trochu uzdraví a pak hojí ještě deset sekund. Funguje na tebe i na jiné hráče.
+skill.rune_burst:
+  name: Runový výbuch
+  desc: Dlouhé sesílání, které uvolní ničivý výbuch runové síly.
+skill.weaver_web:
+  name: Lepkavá síť
+  desc: Síť lesní snovačky, která cíl na chvíli přikove k zemi.
+
+ui.skills:
+  # Skill book panel (key K).
+  book_title: Kniha dovedností
+  book_empty: Toto povolání zatím nemá žádné dovednosti.
+  book_hint: Přetáhni dovednost na lištu dole. Pravým tlačítkem na liště pozici vyprázdníš.
+  close: Zavřít
+  book_actions: Základní akce
+  book_skills: Dovednosti povolání
+  add_to_bar: Na lištu
+  on_bar: Už je na liště, přidat další kopii
+  on_slots: 'Na liště: {slots}'
+  # Key registry labels (controls list, rebinding).
+  action_skill_book: Kniha dovedností
+  action_hotbar_1: Pozice 1 na liště
+  action_hotbar_2: Pozice 2 na liště
+  action_hotbar_3: Pozice 3 na liště
+  action_hotbar_4: Pozice 4 na liště
+  action_hotbar_5: Pozice 5 na liště
+  action_target_attacker: Zaměřit toho, kdo na mě útočí
+  # Skill book rows and tooltips.
+  level_required: 'Od úrovně {level}'
+  locked: 'Dostupné od úrovně {level}'
+  mp_cost: 'Mana: {mp, number}'
+  cooldown: 'Obnovení: {seconds, number} s'
+  cast_time: 'Sesílání: {seconds, number} s'
+  instant: Okamžité
+  range: 'Dosah: {meters, number} m'
+  target_self: Na sebe
+  target_enemy: Na nepřítele
+  target_ally: Na sebe nebo jiného hráče
+  effect_damage_physical: 'Fyzické poškození {power, number} + {scaling, number} % útoku'
+  effect_damage_magic: 'Magické poškození {power, number} + {scaling, number} % magického útoku'
+  effect_heal: 'Uzdravení {power, number} + {scaling, number} % magického útoku'
+  effect_buff: 'Posílení na {seconds, number} s: {mods}'
+  effect_debuff: 'Oslabení na {seconds, number} s: {mods}'
+  effect_root: 'Cíl se {seconds, number} s nemůže pohnout'
+  effect_dot: '{ticks} × poškození, každé {interval, number} s'
+  effect_hot: '{ticks} × uzdravení, každé {interval, number} s'
+  effect_taunt: '{count, plural, one {Jeden tvor do {meters, number} m zaútočí na tebe} few {Až # tvorové do {meters, number} m zaútočí na tebe} other {Až # tvorů do {meters, number} m zaútočí na tebe}}'
+  # One modifier inside {mods}: '{stat} {value}' with value like '+15 %' (formatted by the client).
+  mod_entry: '{stat} {value}'
+  stat_patk: útok
+  stat_pdef: obrana
+  stat_matk: magický útok
+  stat_mdef: magická obrana
+  stat_atk_speed: rychlost útoku
+  stat_move_speed: rychlost pohybu
+  stat_regen: regenerace
+  # Action bar slots holding a skill.
+  slot_skill_hint: '{key}: {name}'
+  slot_locked: 'Dovednost {name} se naučíš na úrovni {level}.'
+  slot_no_mana: Nedostatek many
+  slot_clear: Vyprázdnit pozici
+  slot_empty_hint: 'Volná pozice. Přetáhni sem dovednost z knihy dovedností ({key}).'
+  slot_empty_hint_unbound: Volná pozice. Přetáhni sem dovednost z knihy dovedností.
+  slot_cooldown: 'Znovu za {seconds, number} s'
+  slot_clear_hint: Pravým tlačítkem pozici vyprázdníš, tažením ji přesuneš jinam.
+  # Notice and Deník line when a level-up unlocks skills.
+  learned: 'Nová dovednost: {name}'
+  # Chat commands (/help lines and answers).
+  assist_help: '/assist Jméno – převzít cíl jiného hráče'
+  assist_not_found: 'Postava {name} teď není poblíž.'
+  assist_no_target: 'Postava {name} teď nemá žádný cíl.'
+  target_attacker_none: Nikdo na tebe právě neútočí.
+  # Skill book "Na lištu" with no empty slot; the green number of a heal above the healed entity.
+  bar_full: Lišta je plná. Nejdřív některou pozici vyprázdni pravým tlačítkem.
+  float_heal: '+{amount}'
+
+ui.cast:
+  # Own cast bar under the character and the target frame's cast bar.
+  casting: 'Sesíláš: {name}'
+  target_casting: '{name}'
+  interrupted: Přerušeno
+  remaining: '{seconds, number} s'
+
+ui.buffs:
+  label_self: Účinky na tvé postavě
+  label_target: Účinky na cíli
+  remaining_s: '{seconds, number} s'
+  remaining_min: '{minutes, number} min'
+  kind_buff: Posílení
+  kind_debuff: Oslabení
+  kind_dot: Poškození v čase
+  kind_hot: Uzdravování v čase
+  rooted: Nemůže se pohnout
+
+# M5.1: events lite - town invasion and XP boost (docs/milestones/M5.1.md §8, ADR 0033). Own dotted
+# blocks right before ui.credits; required keys: tools/content-build/src/events-i18n-keys.ts (+ the
+# protocol's EVENT_SYSTEM_KEYS and EVENT_GM_* maps). `{name}` / `{event}` params are i18n keys the
+# client translates first. Gender-neutral wording. Owner of the texts: client writer (W3).
+event.ashen_raid.name: Popelavý nájezd
+event.gate_drill.name: Cvičný poplach u brány
+event.xp_boost.name: Zvýšené zkušenosti
+mob.ashen_whelp.name: Popelavé vlče
+mob.cinder_boar.name: Uhlíkový kanec
+mob.ashen_packleader.name: Vůdce popelavé smečky
+notice.event:
+  announced: '{seconds, plural, one {{name}: útočníci dorazí k východní bráně za # sekundu. Braňte město!} few {{name}: útočníci dorazí k východní bráně za # sekundy. Braňte město!} other {{name}: útočníci dorazí k východní bráně za # sekund. Braňte město!}}'
+  started: '{name}: útočníci táhnou od východní brány k tržišti!'
+  wave: '{name}: blíží se {wave}. vlna útočníků (celkem {waves}).'
+  success: '{name}: město je ubráněné! Odměnu dostanou všichni, kdo pomohli.'
+  failure: '{name}: útok se odrazit nepodařilo, útočníci se stáhli. Příště to vyjde.'
+  stopped: '{name}: událost je ukončená.'
+  xp_boost_on: 'Zkušenosti z boje jsou teď zvýšené: ×{factor, number}.'
+  xp_boost_off: Zvýšené zkušenosti skončily.
+ui.events:
+  banner_label: Událost
+  banner_announced: 'Začátek za {time}'
+  banner_wave: 'Vlna {wave}/{waves}'
+  banner_mobs_left: '{count, plural, one {Zbývá # útočník} few {Zbývají # útočníci} other {Zbývá # útočníků}}'
+  banner_time_left: 'Zbývá {time}'
+  banner_success: Město je ubráněné!
+  banner_failure: Útok se odrazit nepodařilo.
+  contribution_label: 'Tvůj podíl: {share, number, percent}'
+  contribution_eligible: Na odměnu máš nárok.
+  contribution_not_eligible: Pro odměnu se zapoj víc do boje.
+  reward_title: Odměna za obranu města
+  reward_xp: '{xp, plural, one {+# zkušenost} few {+# zkušenosti} other {+# zkušeností}}{sp, plural, =0 {} one {, +# bod dovedností} few {, +# body dovedností} other {, +# bodů dovedností}}'
+  reward_item_qty: '{qty}× {item}'
+  reward_items_forfeited: Předmět z odměny se už do batohu nevešel a propadl.
+  reward_xp_forfeited: 'Zkušenosti z odměny propadly: postava se do světa nevrátila včas.'
+  journal_reward: 'Odměna za událost {name}: {details}'
+  xp_badge: 'XP ×{factor, number}'
+  xp_badge_title: 'Zkušenosti z boje jsou zvýšené: ×{factor, number}'
+  xp_badge_until: 'Platí do {at, date, ::dM} v {at, time, short}'
+  xp_badge_manual: Zapnuto správou hry
+  event_mob: Útočník z nájezdu
+ui.gm.help_event_start: '/gm event start id – ohlásit a spustit invazi (např. ashen_raid, gate_drill)'
+ui.gm.help_event_stop: '/gm event stop – ukončit invazi bez odměn'
+ui.gm.help_event_xp: '/gm event xp násobek|off – ruční násobek zkušeností (např. 2 nebo 1,5), off vrátí rozvrh'
+ui.gm.result.event_started: 'Událost {event} je spuštěná.'
+ui.gm.result.event_stopped: 'Událost {event} je ukončená.'
+ui.gm.result.event_xp_set: 'Zkušenosti jsou zvýšené: ×{factor, number}.'
+ui.gm.result.event_xp_off: Ruční zvýšení zkušeností je vypnuté, platí rozvrh.
+ui.gm.result.unknown_event: 'Událost {name} v této zóně neexistuje.'
+ui.gm.result.event_running: Jiná událost už probíhá. Nejdřív ji ukonči.
+ui.gm.result.no_event: Žádná událost teď neprobíhá.
+ui.gm.result.invalid_factor: 'Násobek může být nejvýš {max, number}.'
+ui.gm.result.events_disabled: Události nejsou v obsahu hry zapnuté.
+ui.gm.result.server_closed: Server se zavírá kvůli údržbě, událost teď spustit nejde.
+
+# M4.3: asset credits in the "O hře" panel. M4.8.1: the panel shows only the title and intro;
+# the per-pack list is gone (the full list stays in the shipped /CREDITS.md, no longer linked).
 ui.credits:
   title: Grafika, hudba a zvuky
   intro: Modely, textury, hudba a zvuky pocházejí z volně použitelných balíčků. Děkujeme jejich autorům.
-  line: '{title} – {author} ({license})'
-  file_hint: Úplný seznam souborů je v souboru CREDITS.md.
 
 appearance:
   body:

@@ -1,11 +1,13 @@
 import { clampLevel, derivePlayerStats, killReward, xpRequired } from '@ronnage/shared';
 import type { EventBus, SimContext } from '../../core';
-import { grantXp } from './api';
+import { gearBonusOfEntity } from '../vitals';
+import { grantXp, xpFactorOf } from './api';
 import { Experience, Level, StatSheet } from './components';
 
 /**
  * M4.md §5.3: `presence.player_entered` → Level/Experience/StatSheet from `progress` (clamped);
- * `spawn.mob_killed` → `grantXp` to the killer (player with Level) with `killReward`;
+ * `spawn.mob_killed` → `grantXp` to the killer (player with Level) with `killReward` (M5.1: times
+ * the XP boost `xpFactorOf`);
  * `vitals.died` of a player → death XP penalty (`death_xp_penalty_pct`, 0 in M4).
  */
 export function subscribeProgression(bus: EventBus, ctx: SimContext): void {
@@ -26,7 +28,8 @@ export function subscribeProgression(bus: EventBus, ctx: SimContext): void {
     world.add(entity, Experience, { xp, sp });
     world.add(entity, StatSheet, {
       attributes: { ...cls.attributes },
-      stats: derivePlayerStats(cls, level, balance),
+      // M5: `vitals` stored the gear bonus of the spawn inventory first.
+      stats: derivePlayerStats(cls, level, balance, gearBonusOfEntity(world, entity)),
     });
   });
 
@@ -42,6 +45,8 @@ export function subscribeProgression(bus: EventBus, ctx: SimContext): void {
       level.level,
       mobLevel,
       content.balance.progression.level_diff_xp,
+      // M5.1 (ADR 0033): the XP boost (weekend window or GM), kill XP only.
+      xpFactorOf(world),
     );
     grantXp(ctx, killer, reward.xp, reward.sp, entity);
   });

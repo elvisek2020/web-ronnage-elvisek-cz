@@ -8,24 +8,43 @@ import {
   PROTOCOL_VERSION,
   ZONE_ROOM_NAME,
   type AutoAttackMessage,
+  type CastEndMessage,
+  type CastMessage,
+  type CooldownsMessage,
+  type EffectsMessage,
+  type HotbarMessage,
+  type HotbarRejectedMessage,
+  type SkillRejectedMessage,
+  type SkillsMessage,
   type ClientMessage,
   type ClientMessageType,
   type CombatEventsMessage,
   type CombatRejectedMessage,
   type DiedMessage,
   type ErrorMessage,
+  type EventProgressMessage,
+  type EventRewardMessage,
+  type EventStateMessage,
+  type InventoryDeltaMessage,
+  type InventoryMessage,
+  type InventoryRejectedMessage,
   type JoinOptions,
+  type LootRejectedMessage,
   type LevelUpMessage,
   type MoveRejectedMessage,
   type PathMessage,
   type ProgressMessage,
   type RunStateMessage,
   type SelfMessage,
+  type ServerNoticeMessage,
+  type SitRejectedMessage,
+  type SitStateMessage,
   type StatsMessage,
   type SteerAckMessage,
   type VitalsMessage,
   type WelcomeMessage,
   type XpGainMessage,
+  parseServerNotice,
 } from '@ronnage/protocol';
 import {
   isVitalsMessage,
@@ -35,8 +54,26 @@ import {
   toDied,
 } from './combat-messages';
 import { SERVER_UNAVAILABLE_KEY, errorCodeOf, errorKeyForCode } from './errors';
+import { toEventProgress, toEventReward, toEventState } from './event-messages';
+import {
+  toInventory,
+  toInventoryDelta,
+  toInventoryRejected,
+  toLootRejected,
+} from './inventory-messages';
 import { withSimulatedLag } from './lag';
 import { toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
+import { toSitRejected, toSitState } from './rest-messages';
+import {
+  toCast,
+  toCastEnd,
+  toCooldowns,
+  toEffects,
+  toHotbar,
+  toHotbarRejected,
+  toSkillRejected,
+  toSkills,
+} from './skill-messages';
 import { toSteerAck } from './steer-messages';
 
 export type ConnectionStatus =
@@ -45,7 +82,14 @@ export type ConnectionStatus =
   | { kind: 'reconnecting' }
   | { kind: 'connected'; serverVersion: string | null }
   /** `retryInMs: null` means the connection ended for good and will not retry (see `onEnd`). */
-  | { kind: 'disconnected'; errorKey: string; retryInMs: number | null };
+  | { kind: 'disconnected'; errorKey: string; retryInMs: number | null }
+  /**
+   * P1.2 (ADR 0026): the zone is closed for maintenance (join refused or closed with 4010, then
+   * every failure until a join succeeds). `retryInMs` = delay of the next automatic join attempt,
+   * null while an attempt is running. Never final: only 4001 (new deploy) and the other end codes
+   * stop the retries.
+   */
+  | { kind: 'maintenance'; retryInMs: number | null };
 
 /** Why the connection stopped for good; the app decides where to go next. */
 export type ConnectionEndReason =
@@ -135,6 +179,40 @@ export interface ConnectionOptions {
   onRunState?: (message: RunStateMessage) => void;
   /** M4.6: authoritative result of a steering intent (ADR 0022, reconciliation). */
   onSteerAck?: (message: SteerAckMessage) => void;
+  /** M4.8: seated state of the own character and the regeneration factor (ADR 0025). */
+  onSitState?: (message: SitStateMessage) => void;
+  /** M4.8: a `sit {sit: true}` of this client was refused (dead, in combat, invalid). */
+  onSitRejected?: (message: SitRejectedMessage) => void;
+  /** P1.2: validated `server_notice` of the current room (maintenance countdown, close, restart). */
+  onServerNotice?: (notice: ServerNoticeMessage) => void;
+  /** M5: full own inventory (after `self` and after a server-side resync). */
+  onInventory?: (message: InventoryMessage) => void;
+  /** M5: one committed change of the own inventory. */
+  onInventoryDelta?: (message: InventoryDeltaMessage) => void;
+  /** M5: an `item_*` intent was refused. */
+  onInventoryRejected?: (message: InventoryRejectedMessage) => void;
+  /** M5: a `loot_pickup*` intent was refused. */
+  onLootRejected?: (message: LootRejectedMessage) => void;
+  /** M7: skills the own character knows now (spawn, takeover, reconnection, level-up). */
+  onSkills?: (message: SkillsMessage) => void;
+  /** M7: running cooldowns and the global cooldown (relative times). */
+  onCooldowns?: (message: CooldownsMessage) => void;
+  /** M7: a `skill_use` of this client was refused. */
+  onSkillRejected?: (message: SkillRejectedMessage) => void;
+  /** M7: an own cast started / ended. */
+  onCast?: (message: CastMessage) => void;
+  onCastEnd?: (message: CastEndMessage) => void;
+  /** M7: active effects of the own character or of its current target. */
+  onEffects?: (message: EffectsMessage) => void;
+  /** M7 (ADR 0032): the whole server-side hotbar / a refused `hotbar_set`. */
+  onHotbar?: (message: HotbarMessage) => void;
+  onHotbarRejected?: (message: HotbarRejectedMessage) => void;
+  /** M5.1 (ADR 0033): invasion / XP boost state of the zone (on change and after `self`). */
+  onEventState?: (message: EventStateMessage) => void;
+  /** M5.1: own contribution to the running invasion (owner only, throttled by the server). */
+  onEventProgress?: (message: EventProgressMessage) => void;
+  /** M5.1: the own reward of a successful invasion (owner only, once per run). */
+  onEventReward?: (message: EventRewardMessage) => void;
   /**
    * M4.6 dev-only latency simulation (`?lag=<ms>`, `net/lag.ts`): simulated round trip in ms; every
    * outgoing `send` and every incoming room message is delayed by half of it. 0/absent = off.
@@ -153,6 +231,13 @@ const NON_FATAL_ERROR_CODES: ReadonlySet<number> = new Set([
 
 const RETRY_BASE_MS = 1_000;
 const RETRY_MAX_MS = 15_000;
+/** P1.2: base delay between join attempts while the zone is closed for maintenance. */
+export const MAINTENANCE_RETRY_MS = 15_000;
+
+/** P1.2: 0.8–1.2 × MAINTENANCE_RETRY_MS, so clients do not rejoin in lockstep after maintenance. */
+export function maintenanceRetryDelayMs(random: () => number = Math.random): number {
+  return Math.round(MAINTENANCE_RETRY_MS * (0.8 + 0.4 * random()));
+}
 
 /** Exponential backoff with jitter: attempt 0 waits 0.5-1 s, capped at RETRY_MAX_MS. */
 export function retryDelayMs(attempt: number, random: () => number = Math.random): number {
@@ -256,6 +341,11 @@ export class ZoneConnection {
    * never more than one live room or retry loop.
    */
   private generation = 0;
+  /**
+   * P1.2: maintenance mode (4010 seen, no successful join since). Every failed attempt stays in it
+   * and retries after `maintenanceRetryDelayMs` instead of the exponential backoff.
+   */
+  private maintenance = false;
 
   constructor(private readonly options: ConnectionOptions) {
     const createClient = options.createClient ?? ((endpoint: string) => new Client(endpoint));
@@ -307,12 +397,24 @@ export class ZoneConnection {
     if (!this.stopped) return;
     this.stopped = false;
     this.attempt = 0;
+    this.maintenance = false;
     void this.join(++this.generation, false, false);
+  }
+
+  /**
+   * P1.2: "Zkusit hned" – while a retry is pending (maintenance mode, or a transient disconnect)
+   * cancels its timer and joins at once (automatic join, `resume: true`). Otherwise a no-op.
+   */
+  retryNow(): void {
+    if (this.stopped || this.retryTimer === null) return;
+    this.clearRetry();
+    void this.join(this.generation, false, true);
   }
 
   /** Consented leave: the server despawns the character at once. */
   async stop(): Promise<void> {
     this.stopped = true;
+    this.maintenance = false;
     this.generation++;
     this.clearRetry();
     const room = this.room;
@@ -321,7 +423,9 @@ export class ZoneConnection {
   }
 
   private async join(generation: number, authRetried: boolean, resume: boolean): Promise<void> {
-    this.options.onStatus({ kind: 'connecting' });
+    this.options.onStatus(
+      this.maintenance ? { kind: 'maintenance', retryInMs: null } : { kind: 'connecting' },
+    );
     let credentials: JoinCredentials | null;
     try {
       credentials = await this.options.credentials();
@@ -353,6 +457,7 @@ export class ZoneConnection {
       return;
     }
     this.attempt = 0;
+    this.maintenance = false;
     const lag = this.options.simulatedLagMs ?? 0;
     const transport = lag > 0 ? withSimulatedLag(room, lag) : room;
     this.watch(room, transport);
@@ -376,6 +481,8 @@ export class ZoneConnection {
     }
     const reason = typeof code === 'number' ? END_BY_JOIN_CODE.get(code) : undefined;
     if (reason) this.end(reason, errorKeyForCode(code));
+    // P1.2: the zone is closed for maintenance (fail() keeps maintenance mode for other errors).
+    else if (code === ERROR_CODES.maintenance.code) this.enterMaintenance();
     else this.fail(errorKeyForCode(code));
   }
 
@@ -443,6 +550,57 @@ export class ZoneConnection {
       const parsed = current() ? toSteerAck(message) : null;
       if (parsed) this.options.onSteerAck?.(parsed);
     });
+    io.onMessage('sit_state', (message: unknown) => {
+      const parsed = current() ? toSitState(message) : null;
+      if (parsed) this.options.onSitState?.(parsed);
+    });
+    io.onMessage('sit_rejected', (message: unknown) => {
+      const parsed = current() ? toSitRejected(message) : null;
+      if (parsed) this.options.onSitRejected?.(parsed);
+    });
+    io.onMessage('server_notice', (message: unknown) => {
+      const parsed = current() ? parseServerNotice(message) : null;
+      if (parsed) this.options.onServerNotice?.(parsed);
+    });
+    // M5 (protocol v9): inventory and loot owner messages.
+    io.onMessage('inventory', (message: unknown) => {
+      const parsed = current() ? toInventory(message) : null;
+      if (parsed) this.options.onInventory?.(parsed);
+    });
+    io.onMessage('inventory_delta', (message: unknown) => {
+      const parsed = current() ? toInventoryDelta(message) : null;
+      if (parsed) this.options.onInventoryDelta?.(parsed);
+    });
+    io.onMessage('inventory_rejected', (message: unknown) => {
+      const parsed = current() ? toInventoryRejected(message) : null;
+      if (parsed) this.options.onInventoryRejected?.(parsed);
+    });
+    io.onMessage('loot_rejected', (message: unknown) => {
+      const parsed = current() ? toLootRejected(message) : null;
+      if (parsed) this.options.onLootRejected?.(parsed);
+    });
+    // M7 (protocol v9): skills, casting, effects, hotbar.
+    const relay = <T>(
+      type: string,
+      parse: (value: unknown) => T | null,
+      handler?: (m: T) => void,
+    ) =>
+      io.onMessage(type, (message: unknown) => {
+        const parsed = current() ? parse(message) : null;
+        if (parsed) handler?.(parsed);
+      });
+    relay('skills', toSkills, this.options.onSkills);
+    relay('cooldowns', toCooldowns, this.options.onCooldowns);
+    relay('skill_rejected', toSkillRejected, this.options.onSkillRejected);
+    relay('cast', toCast, this.options.onCast);
+    relay('cast_end', toCastEnd, this.options.onCastEnd);
+    relay('effects', toEffects, this.options.onEffects);
+    relay('hotbar', toHotbar, this.options.onHotbar);
+    relay('hotbar_rejected', toHotbarRejected, this.options.onHotbarRejected);
+    // M5.1 (protocol v9): events lite.
+    relay('event_state', toEventState, this.options.onEventState);
+    relay('event_progress', toEventProgress, this.options.onEventProgress);
+    relay('event_reward', toEventReward, this.options.onEventReward);
     // Not lagged (M4.6): the reason of a close must be known before the (undelayed) leave.
     room.onMessage('error', (message: ErrorMessage) => {
       // Rate-limit and invalid-message errors are answers to single messages, not the reason the
@@ -463,7 +621,17 @@ export class ZoneConnection {
       }
     });
     room.onDrop(() => {
-      if (current()) this.options.onStatus({ kind: 'reconnecting' });
+      if (!current()) return;
+      if (serverError?.code === ERROR_CODES.maintenance.code) {
+        // P1.2: the server announced the close (maintenance or SIGTERM): reconnecting to the seat
+        // cannot work. Leaving from the drop ends the SDK's reconnection at once (no frame reaches
+        // the server, the socket is gone) and the maintenance retries take over.
+        this.setRoom(null);
+        this.enterMaintenance();
+        void room.leave(true).catch(() => {});
+        return;
+      }
+      this.options.onStatus({ kind: 'reconnecting' });
     });
     room.onReconnect(() => {
       if (current()) {
@@ -477,6 +645,9 @@ export class ZoneConnection {
       this.setRoom(null);
       if (serverError?.code === ERROR_CODES.outdated_client.code) {
         this.end('outdated', serverError.i18nKey);
+      } else if (serverError?.code === ERROR_CODES.maintenance.code) {
+        // P1.2: `error` 4010 came right before the close: transient, retry until the zone reopens.
+        this.enterMaintenance();
       } else {
         this.fail(serverError?.i18nKey ?? SERVER_UNAVAILABLE_KEY);
       }
@@ -495,6 +666,11 @@ export class ZoneConnection {
   /** Transient failure: report and rejoin with backoff. */
   private fail(errorKey: string): void {
     if (this.stopped) return;
+    // P1.2: while the server is down for maintenance (restarting, network gone) keep waiting.
+    if (this.maintenance) {
+      this.enterMaintenance();
+      return;
+    }
     const retryInMs = retryDelayMs(this.attempt++, this.random);
     const generation = this.generation;
     this.options.onStatus({ kind: 'disconnected', errorKey, retryInMs });
@@ -506,9 +682,27 @@ export class ZoneConnection {
     }, retryInMs);
   }
 
+  /**
+   * P1.2: the zone is closed for maintenance (4010): report it and try an automatic join after
+   * ~15 s; stays in this mode until a join succeeds or the connection ends/stops.
+   */
+  private enterMaintenance(): void {
+    if (this.stopped) return;
+    this.maintenance = true;
+    const retryInMs = maintenanceRetryDelayMs(this.random);
+    const generation = this.generation;
+    this.options.onStatus({ kind: 'maintenance', retryInMs });
+    this.clearRetry();
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      void this.join(generation, false, true);
+    }, retryInMs);
+  }
+
   /** Final failure: stop retrying and let the app decide. */
   private end(reason: ConnectionEndReason, errorKey: string): void {
     if (this.stopped) return;
+    this.maintenance = false;
     this.stopped = true;
     this.generation++;
     this.clearRetry();

@@ -5,28 +5,47 @@
  */
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
+  ActiveEffects,
   AoiObserver,
   AutoAttack,
+  Casting,
   Dead,
+  Inventory,
+  inventorySnapshotOf,
+  isInventoryBusy,
+  Loot,
+  pendingMutations,
   Experience,
   Health,
   Immobile,
   InZone,
   Level,
+  Mana,
   Mob,
+  EventMob,
+  eventRunOf,
   MovePath,
   MoveSpeed,
   Position,
   Run,
   runStateOf,
+  Sitting,
   Steer,
   steerStateOf,
   visibleTo,
   type EntityId,
   type Simulation,
   type TickReport,
+  type ComponentDef,
 } from '@ronnage/sim';
-import { STEER_UNITS_PER_M } from '@ronnage/shared';
+import {
+  ledgerTotals,
+  snapshotTotals,
+  STEER_UNITS_PER_M,
+  totalsEqual,
+  type InventorySnapshot,
+} from '@ronnage/shared';
+import type { AutoCommitInventory } from '@ronnage/sim/testing';
 import type { Invariant } from './index';
 import { isWalkablePoint, scenarioGrid, type ScenarioGrid } from './nav';
 
@@ -129,11 +148,16 @@ function respawnedIn(report: TickReport): Set<EntityId> {
  * M4.5: fastest speed each entity's path was re-timed to in this tick (`movement.retimed`). A
  * re-time in pre_update (`locomotion.unlock`) speeds up the walk of this tick, and the path may
  * be gone at the end of it (arrival) or slowed down again (a new lock in `combat.update`).
+ * M7: the start speed of a path planned in this tick (`movement.started`) counts too: a running
+ * path planned by a command walks its first step at the running speed in `movement.advance`,
+ * and a hit later in the same tick (combat lock) re-times it down to walking before the check.
  */
 function retimedIn(report: TickReport): Map<EntityId, number> {
   const retimed = new Map<EntityId, number>();
   for (const event of report.events) {
-    if (event.type !== 'movement.retimed') continue;
+    // M5: a path planned AND ended in the same tick (a loot approach that arrives within one step,
+    // `loot.approach` stops it) is gone at the end of the tick: its planned speed counts too.
+    if (event.type !== 'movement.retimed' && event.type !== 'movement.started') continue;
     const { entity, speed } = event.payload;
     retimed.set(entity, Math.max(retimed.get(entity) ?? 0, speed));
   }
@@ -144,7 +168,7 @@ function retimedIn(report: TickReport): Map<EntityId, number> {
  * Per-tick displacement <= speed * tickMs / 1000 (+ epsilon). Speed = the largest of
  * `balance.movement.player_speed_mps`, the entity's MovePath speed / MoveSpeed at the end of the
  * previous tick (paths are removed in the arrival tick), now (paths planned in this tick) and any
- * `movement.retimed` speed of this tick (M4.5). Entities seen for the first time are skipped, and
+ * `movement.retimed` (M4.5) or `movement.started` (M7) speed of this tick. Entities seen for the first time are skipped, and
  * so are entities that `vitals.respawn` put back to the zone spawn point in this tick (M3).
  * M4.6: the speed of a steering step in this tick counts too, and an entity with a `Steer`
  * component gets `STEER_SPEED_SLACK_M` on top.
@@ -270,16 +294,21 @@ export function slotCount(content: ContentBundle): number {
 }
 
 /**
- * `mob_count_bounded`: living mobs (Mob without Dead) never outnumber the spawn slots of the
+ * `mob_count_bounded`: living slot mobs (Mob without Dead) never outnumber the spawn slots of the
  * content (corpses are not counted: with `respawn_s < corpse_s` a corpse and its successor may
- * coexist for a moment).
+ * coexist for a moment). M5.1: slot-less mobs (`spawnMobAt`, `Mob.slot` -1: invasions) are bounded
+ * by `event_mobs_bounded` instead.
  */
 function mobCountBounded(content: ContentBundle): Invariant {
   const slots = slotCount(content);
   return {
     id: 'mob_count_bounded',
     check({ world }) {
-      const alive = world.query(Mob).filter((entity) => !world.has(entity, Dead)).length;
+      const alive = world
+        .query(Mob)
+        .filter(
+          (entity) => !world.has(entity, Dead) && world.require(entity, Mob).slot >= 0,
+        ).length;
       return alive <= slots ? null : `${alive} living mobs > ${slots} spawn slots`;
     },
   };
@@ -451,4 +480,369 @@ function steerStateValid(): Invariant {
 /** Fresh instances of the M4.6 steering invariants (docs/milestones/M4.6.md §9.1). */
 export function createSteerInvariants(): Invariant[] {
   return [steerStateValid()];
+}
+
+/**
+ * True when the world knows the M4.8 `Sitting` component (the real `rest` module registers it; a
+ * module list without `rest` does not, and an unregistered component throws on access).
+ */
+export function sittingRegistered(world: Simulation['world']): boolean {
+  try {
+    world.query(Sitting);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `sit_consistent` (M4.8.md §5.6, ADR 0025): a seated entity (`Sitting`) is never `Dead`, never
+ * walks a `MovePath` and never steers actively (sitting stops all three, and death, an own path or
+ * a new steering intent stand the character up in the same tick).
+ */
+function sitConsistent(): Invariant {
+  return {
+    id: 'sit_consistent',
+    check({ world }) {
+      if (!sittingRegistered(world)) return null;
+      const steering = steerRegistered(world);
+      const offenders: string[] = [];
+      for (const entity of world.query(Sitting)) {
+        if (world.has(entity, Dead)) offenders.push(`#${entity} seated while Dead`);
+        if (world.has(entity, MovePath)) offenders.push(`#${entity} seated with a MovePath`);
+        if (steering && steerStateOf(world, entity)?.active === true) {
+          offenders.push(`#${entity} seated while steering`);
+        }
+      }
+      return offenders.length === 0 ? null : `inconsistent sitting: ${listed(offenders)}`;
+    },
+  };
+}
+
+/** Fresh instances of the M4.8 rest invariants (docs/milestones/M4.8.md §5.6). */
+export function createRestInvariants(): Invariant[] {
+  return [sitConsistent()];
+}
+
+/** M5: claimed drops older than this many ticks without a commit are a bug (M5.md §7). */
+export const MAX_CLAIM_AGE_TICKS = 50;
+
+/** Item and currency totals as a short text (violation messages). */
+function totalsText(snapshot: Pick<InventorySnapshot, 'items' | 'currency'>): string {
+  const totals = snapshotTotals(snapshot);
+  const items = [...totals.items.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([id, qty]) => `${id}×${qty}`);
+  return `[${items.join(', ')}] + ${totals.currency}`;
+}
+
+/**
+ * `ledger_matches_inventory` (M5.md §7, ADR 0027): for every character the fake DB knows, the sum
+ * of its ledger rows equals its DB holdings (`totalsEqual`), and the sim view of a present player
+ * without a pending mutation equals the DB row (revision, money, every item and place).
+ */
+function ledgerMatchesInventory(service: { get(): AutoCommitInventory | undefined }): Invariant {
+  return {
+    id: 'ledger_matches_inventory',
+    check({ world }) {
+      const db = service.get();
+      if (!db) return null;
+      const offenders: string[] = [];
+      for (const entity of world.query(Inventory)) {
+        const { characterId } = world.require(entity, Inventory);
+        const stored = db.snapshotOf(characterId);
+        if (!stored) continue;
+        const ledger = ledgerTotals(db.ledgerOf(characterId));
+        if (!totalsEqual(ledger, snapshotTotals(stored))) {
+          offenders.push(`${characterId}: ledger != DB ${totalsText(stored)}`);
+          continue;
+        }
+        if (isInventoryBusy(world, entity)) continue;
+        const view = inventorySnapshotOf(world, entity);
+        if (!view) continue;
+        if (JSON.stringify(view) !== JSON.stringify(stored)) {
+          offenders.push(
+            `${characterId}: sim r${view.revision} ${totalsText(view)} != DB r${stored.revision} ${totalsText(stored)}`,
+          );
+        }
+      }
+      return offenders.length === 0 ? null : `inventory mismatch: ${listed(offenders)}`;
+    },
+  };
+}
+
+/**
+ * `loot_committed_once` (M5.md §7, ADR 0028): no drop is committed twice – neither as a DB loot key
+ * nor as an applied or not applied `inventory.committed` of a loot mutation.
+ */
+function lootCommittedOnce(service: { get(): AutoCommitInventory | undefined }): Invariant {
+  const committed = new Set<number>();
+  return {
+    id: 'loot_committed_once',
+    check(_sim, report) {
+      const offenders: string[] = [];
+      for (const event of report.events) {
+        if (event.type !== 'inventory.committed' || !event.payload.mutation.loot) continue;
+        const { lootId } = event.payload.mutation.loot;
+        if (committed.has(lootId)) offenders.push(`drop #${lootId} committed again`);
+        committed.add(lootId);
+      }
+      const keys = service.get()?.lootKeys() ?? [];
+      if (new Set(keys).size !== keys.length) offenders.push('a DB loot key appears twice');
+      return offenders.length === 0 ? null : `duplicated loot: ${listed(offenders)}`;
+    },
+  };
+}
+
+/**
+ * `no_stale_claim` (M5.md §7): a claimed drop belongs to a pending mutation and waits at most
+ * MAX_CLAIM_AGE_TICKS for its commit.
+ */
+function noStaleClaim(): Invariant {
+  const claimedAt = new Map<EntityId, number>();
+  return {
+    id: 'no_stale_claim',
+    check({ world }, report) {
+      for (const event of report.events) {
+        if (event.type === 'loot.claimed') claimedAt.set(event.payload.entity, report.tick);
+        if (event.type === 'entity.destroyed') claimedAt.delete(event.payload.entity);
+      }
+      const pending = new Set(pendingMutations(world).map((m) => m.mutationId));
+      const offenders: string[] = [];
+      for (const entity of world.query(Loot)) {
+        const { claimMutationId } = world.require(entity, Loot);
+        if (claimMutationId === null) {
+          claimedAt.delete(entity);
+          continue;
+        }
+        if (!pending.has(claimMutationId)) {
+          offenders.push(`#${entity} claimed by settled mutation ${claimMutationId}`);
+        }
+        const since = claimedAt.get(entity);
+        if (since !== undefined && report.tick - since > MAX_CLAIM_AGE_TICKS) {
+          offenders.push(`#${entity} claimed for ${report.tick - since} ticks`);
+        }
+      }
+      return offenders.length === 0 ? null : `stale loot claims: ${listed(offenders)}`;
+    },
+  };
+}
+
+/**
+ * Fresh instances of the M5 inventory invariants (docs/milestones/M5.md §7). `service` gives the
+ * fake InventoryService once the scenario attached it (undefined before: the checks pass).
+ */
+export function createInventoryInvariants(service: {
+  get(): AutoCommitInventory | undefined;
+}): Invariant[] {
+  return [ledgerMatchesInventory(service), lootCommittedOnce(service), noStaleClaim()];
+}
+
+/**
+ * True when the world knows `component` (its module is registered); querying an unregistered
+ * component throws, and the stand-in module lists of some tests leave M7 modules out.
+ */
+function registered(world: Simulation['world'], component: ComponentDef): boolean {
+  try {
+    world.query(component);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `mp_non_negative` (M7.md §7.4): every Mana has a finite `mp` in 0..maxMp. */
+function mpNonNegative(): Invariant {
+  return {
+    id: 'mp_non_negative',
+    check({ world }) {
+      const offenders: string[] = [];
+      for (const entity of world.query(Mana)) {
+        const { mp, maxMp } = world.require(entity, Mana);
+        if (!(Number.isFinite(mp) && mp >= 0 && mp <= maxMp)) {
+          offenders.push(`#${entity} mp ${fmt(mp)} of ${fmt(maxMp)}`);
+        }
+      }
+      return offenders.length === 0 ? null : `invalid mana: ${listed(offenders)}`;
+    },
+  };
+}
+
+/**
+ * `cooldown_respected` (M7.md §7.4, ADR 0031): no `skills.used` of an entity earlier than
+ * `cooldown_s` after its previous `skills.used` of the same skill, and no skill start (a
+ * `skills.cast_started`, or the `skills.used` of an instant skill) earlier than
+ * `balance.skills.gcd_s` after the entity's previous start. Times are `report.nowMs`; the history
+ * of an entity is dropped when it is destroyed. Unknown skill ids are ignored (no content to
+ * compare with).
+ */
+function cooldownRespected(content: ContentBundle): Invariant {
+  const gcdMs = content.balance.skills.gcd_s * 1000;
+  /** entity -> skill id -> `nowMs` of its last `skills.used`. */
+  const lastUsed = new Map<EntityId, Map<string, number>>();
+  /** entity -> `nowMs` of its last skill start. */
+  const lastStart = new Map<EntityId, number>();
+  return {
+    id: 'cooldown_respected',
+    check(_sim, report) {
+      const offenders: string[] = [];
+      const now = report.nowMs;
+      const start = (entity: EntityId, skillId: string): void => {
+        const previous = lastStart.get(entity);
+        if (previous !== undefined && now - previous < gcdMs) {
+          offenders.push(
+            `#${entity} started ${skillId} ${now - previous} ms after its last start (gcd ${gcdMs} ms)`,
+          );
+        }
+        lastStart.set(entity, now);
+      };
+      for (const event of report.events) {
+        switch (event.type) {
+          case 'skills.cast_started':
+            start(event.payload.entity, event.payload.skillId);
+            break;
+          case 'skills.used': {
+            const { entity, skillId } = event.payload;
+            const skill = content.skills[skillId];
+            if (!skill) break;
+            if (skill.cast_time_s === 0) start(entity, skillId);
+            let used = lastUsed.get(entity);
+            if (!used) {
+              used = new Map();
+              lastUsed.set(entity, used);
+            }
+            const previous = used.get(skillId);
+            const cooldownMs = skill.cooldown_s * 1000;
+            if (previous !== undefined && now - previous < cooldownMs) {
+              offenders.push(
+                `#${entity} used ${skillId} ${now - previous} ms after the last use (cooldown ${cooldownMs} ms)`,
+              );
+            }
+            used.set(skillId, now);
+            break;
+          }
+          case 'entity.destroyed':
+            lastUsed.delete(event.payload.entity);
+            lastStart.delete(event.payload.entity);
+            break;
+          default:
+            break;
+        }
+      }
+      return offenders.length === 0 ? null : `cooldown broken: ${listed(offenders)}`;
+    },
+  };
+}
+
+/** `effects_capped` (M7.md §7.4): no entity carries more than `max_effects_per_entity` effects. */
+function effectsCapped(content: ContentBundle): Invariant {
+  const max = content.balance.skills.max_effects_per_entity;
+  return {
+    id: 'effects_capped',
+    check({ world }) {
+      if (!registered(world, ActiveEffects)) return null;
+      const offenders: string[] = [];
+      for (const entity of world.query(ActiveEffects)) {
+        const { list } = world.require(entity, ActiveEffects);
+        if (list.length > max) offenders.push(`#${entity} has ${list.length} effects`);
+      }
+      return offenders.length === 0 ? null : `more than ${max} effects: ${listed(offenders)}`;
+    },
+  };
+}
+
+/**
+ * `cast_not_moving` (M7.md §7.4): an entity with `Casting` walks no `MovePath` and does not steer
+ * actively (a cast stops both when it starts, and an own move or steering intent interrupts it).
+ */
+function castNotMoving(): Invariant {
+  return {
+    id: 'cast_not_moving',
+    check({ world }) {
+      if (!registered(world, Casting)) return null;
+      const steering = steerRegistered(world);
+      const offenders: string[] = [];
+      for (const entity of world.query(Casting)) {
+        if (world.has(entity, MovePath)) offenders.push(`#${entity} casting with a MovePath`);
+        if (steering && steerStateOf(world, entity)?.active === true) {
+          offenders.push(`#${entity} casting while steering`);
+        }
+      }
+      return offenders.length === 0 ? null : `moving while casting: ${listed(offenders)}`;
+    },
+  };
+}
+
+/** Fresh instances of the M7 skill invariants (docs/milestones/M7.md §7.4). */
+export function createSkillInvariants(content: ContentBundle): Invariant[] {
+  return [mpNonNegative(), cooldownRespected(content), effectsCapped(content), castNotMoving()];
+}
+
+/**
+ * `event_mobs_bounded` (M5.1, docs/milestones/M5.1.md §6.6): living invasion mobs never outnumber
+ * the run's `max_alive`, belong to the current run and never to a spawn slot. No-op when the events
+ * module is not registered.
+ */
+function eventMobsBounded(content: ContentBundle): Invariant {
+  return {
+    id: 'event_mobs_bounded',
+    check({ world }) {
+      if (!registered(world, EventMob)) return null;
+      const living = world.query(EventMob).filter((entity) => !world.has(entity, Dead));
+      const offenders: string[] = [];
+      for (const entity of living) {
+        if ((world.get(entity, Mob)?.slot ?? -1) >= 0)
+          offenders.push(`#${entity} has a spawn slot`);
+      }
+      const run = eventRunOf(world);
+      if (run === null) {
+        if (living.length > 0) offenders.push(`${living.length} living event mobs without a run`);
+      } else {
+        const invasion = content.events?.invasions.find((i) => i.id === run.eventId);
+        const max = invasion?.max_alive ?? 0;
+        if (living.length > max)
+          offenders.push(`${living.length} living event mobs > max_alive ${max}`);
+        const foreign = living.filter((e) => world.get(e, EventMob)?.runId !== run.runId);
+        if (foreign.length > 0) offenders.push(`${foreign.length} event mobs of another run`);
+      }
+      return offenders.length === 0 ? null : `event mobs: ${listed(offenders)}`;
+    },
+  };
+}
+
+/**
+ * `event_rewards_once` (M5.1, ADR 0033): every `events.reward_delivered` / `reward_forfeited`
+ * belongs to a planned reward of its run (`events.rewards_planned`) and each planned reward ends at
+ * most once (delivered XOR forfeited, never twice).
+ */
+function eventRewardsOnce(): Invariant {
+  const planned = new Set<string>();
+  const finished = new Set<string>();
+  return {
+    id: 'event_rewards_once',
+    check(_sim, report) {
+      const offenders: string[] = [];
+      for (const event of report.events) {
+        if (event.type === 'events.rewards_planned') {
+          for (const reward of event.payload.rewards) {
+            planned.add(`${reward.runId}:${reward.characterId}`);
+          }
+        } else if (
+          event.type === 'events.reward_delivered' ||
+          event.type === 'events.reward_forfeited'
+        ) {
+          const key = `${event.payload.runId}:${event.payload.characterId}`;
+          if (!planned.has(key)) offenders.push(`${key} ended without a plan`);
+          if (finished.has(key)) offenders.push(`${key} ended twice`);
+          finished.add(key);
+        }
+      }
+      return offenders.length === 0 ? null : `event rewards: ${listed(offenders)}`;
+    },
+  };
+}
+
+/** Fresh instances of the M5.1 event invariants (active only with the events module). */
+export function createEventInvariants(content: ContentBundle): Invariant[] {
+  return [eventMobsBounded(content), eventRewardsOnce()];
 }

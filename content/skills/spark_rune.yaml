@@ -1,0 +1,14 @@
+# M7: rune mage, level 1. The basic damage spell with a short cast (the E2E damage skill of mages).
+id: skill.spark_rune
+name_key: skill.spark_rune.name
+desc_key: skill.spark_rune.desc
+icon: spark
+vfx: arcane
+level_required: 1
+mp_cost: 8
+cooldown_s: 2
+cast_time_s: 1.5
+range_m: 18
+target: enemy
+effects:
+  - { kind: damage, school: magic, power: 16, scaling: 1 }

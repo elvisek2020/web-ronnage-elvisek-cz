@@ -7,12 +7,16 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { ColyseusTestServer } from '@colyseus/testing';
 import {
+  type MaintenanceInfo,
+  type MaintenanceReason,
   PROTOCOL_VERSION,
   ZONE_ROOM_NAME,
   type MobStateView,
   type PlayerStateView,
   type ZoneStateView,
 } from '@ronnage/protocol';
+import type { ContentBundle } from '@ronnage/content-schema';
+import { createSimulation, GAME_MODULES } from '@ronnage/sim';
 import { expect, vi } from 'vitest';
 import { createGameServer, type GameServerDeps } from '../src/app';
 import type { AccessClaims, AccessTokenVerifier } from '../src/auth/types';
@@ -23,7 +27,12 @@ import type {
   CreateCharacterResult,
   SaveCharacterResult,
 } from '../src/characters/types';
-import { TEST_CLASS, TEST_ZONE } from './fixtures';
+import type {
+  MaintenanceListener,
+  MaintenanceMonitor,
+  MaintenanceWindowView,
+} from '../src/maintenance/types';
+import { TEST_BALANCE, TEST_CLASS, TEST_ZONE } from './fixtures';
 
 /** Access tokens are random strings mapped to account ids (no JWT involved). */
 export class FakeTokens implements AccessTokenVerifier {
@@ -225,7 +234,16 @@ export function playersOf(room: JoinedRoom): PlayerStateView[] {
       hpPct: p.hpPct,
       dead: p.dead,
       moving: p.moving,
+      // M4.8 (protocol v8).
+      sitting: p.sitting,
       appearance: p.appearance,
+      // M5 (protocol v9)
+      weapon: p.weapon,
+      offhand: p.offhand,
+      // M7 (protocol v9).
+      casting: p.casting,
+      castMs: p.castMs,
+      targetId: p.targetId,
     });
   });
   return players.sort((a, b) => a.name.localeCompare(b.name));
@@ -252,6 +270,12 @@ export function mobsOf(room: JoinedRoom): MobStateView[] {
       dead: m.dead,
       aggressive: m.aggressive,
       targetId: m.targetId,
+      rare: m.rare,
+      // M7 (protocol v9).
+      casting: m.casting,
+      castMs: m.castMs,
+      // M5.1 (protocol v9).
+      eventMob: m.eventMob,
     });
   });
   return mobs.sort((a, b) => a.id - b.id);
@@ -329,8 +353,17 @@ export function playerNear(player: {
   level?: number;
   hpPct?: number;
   dead?: boolean;
+  /** M4.8: seated (default false). */
+  sitting?: boolean;
   /** M4.3: encoded appearance; any string unless given. */
   appearance?: string;
+  /** M5: equipped weapon / off-hand item ids; any string unless given. */
+  weapon?: string;
+  offhand?: string;
+  /** M7: cast skill id ('' unless given), cast length, selected target (any number unless given). */
+  casting?: string;
+  castMs?: number;
+  targetId?: number;
 }) {
   return {
     id: player.id === undefined ? (expect.any(Number) as unknown) : player.id,
@@ -344,7 +377,13 @@ export function playerNear(player: {
     level: player.level ?? 1,
     hpPct: player.hpPct ?? 100,
     dead: player.dead ?? false,
+    sitting: player.sitting ?? false,
     appearance: player.appearance ?? (expect.any(String) as unknown),
+    weapon: player.weapon ?? (expect.any(String) as unknown),
+    offhand: player.offhand ?? (expect.any(String) as unknown),
+    casting: player.casting ?? '',
+    castMs: player.castMs ?? 0,
+    targetId: player.targetId === undefined ? (expect.any(Number) as unknown) : player.targetId,
   };
 }
 
@@ -369,4 +408,223 @@ export async function eventually(
   timeout = 3000,
 ): Promise<void> {
   await vi.waitFor(assertion, { timeout, interval: 20 });
+}
+
+/**
+ * P1.2: a hand-written MaintenanceMonitor whose open window the test sets (`set` notifies the
+ * listeners like a poll that saw a change). Independent of the repository implementations.
+ */
+export class FakeMaintenanceMonitor implements MaintenanceMonitor {
+  private window: MaintenanceWindowView | null = null;
+  private readonly listeners = new Set<MaintenanceListener>();
+
+  /** Opens (or replaces) the window: shutdown at `shutdownAtMs`, optional reason. */
+  open(
+    shutdownAtMs: number,
+    reason: MaintenanceReason | null = null,
+    id = randomUUID(),
+  ): MaintenanceWindowView {
+    const window = { id, shutdownAtMs, reason, announcedAtMs: Date.now() };
+    this.set(window);
+    return window;
+  }
+
+  set(window: MaintenanceWindowView | null): void {
+    this.window = window;
+    for (const listener of [...this.listeners]) listener(window);
+  }
+
+  listenerCount(): number {
+    return this.listeners.size;
+  }
+
+  start(): Promise<void> {
+    return Promise.resolve();
+  }
+  stop(): void {}
+  pollNow(): Promise<void> {
+    return Promise.resolve();
+  }
+  current(): MaintenanceWindowView | null {
+    return this.window;
+  }
+  isClosed(nowMs: number): boolean {
+    return this.window !== null && nowMs >= this.window.shutdownAtMs;
+  }
+  info(nowMs: number): MaintenanceInfo | null {
+    if (!this.window) return null;
+    const { shutdownAtMs, reason } = this.window;
+    return {
+      shutdownAt: shutdownAtMs,
+      remainingMs: Math.max(0, shutdownAtMs - nowMs),
+      reason,
+      closed: nowMs >= shutdownAtMs,
+    };
+  }
+  subscribe(listener: MaintenanceListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+}
+
+// --- M5: loot and inventory (docs/milestones/M5.md §12.1 server/W2) ------------------------------
+
+/**
+ * Whether the sim implements a command yet (the M5 sim bodies are written in parallel, writer W1):
+ * a stub answers `not_implemented` even to a system command with an empty payload. Room tests that
+ * need the real sim behaviour run only once it is there (`describe.skipIf(!simImplements(…))`).
+ */
+export function simImplements(content: ContentBundle, commandType: string): boolean {
+  const sim = createSimulation({ modules: GAME_MODULES, content, seed: 1, tickMs: 100 });
+  sim.enqueue({ type: commandType, actor: null, payload: {} });
+  const result = sim.step().commands[0]?.result;
+  return !(result && !result.ok && result.reason === 'not_implemented');
+}
+
+/** Test items (own names, no real content): ids used by the M5 room tests. */
+export const INV_ITEMS = {
+  club: 'item.test_club',
+  axe: 'item.test_axe',
+  blade: 'item.test_blade',
+  buckler: 'item.test_buckler',
+  wand: 'item.test_wand',
+  draught: 'item.test_draught',
+  hide: 'item.test_hide',
+} as const;
+
+/** Item templates of the M5 room tests (schema-valid, fixed numbers). */
+export const INV_ITEM_TEMPLATES: ContentBundle['items'] = {
+  [INV_ITEMS.club]: {
+    id: INV_ITEMS.club,
+    name_key: 'item.test_club.name',
+    type: 'weapon',
+    slot: 'right_hand',
+    grade: 'none',
+    rarity: 'common',
+    icon: 'cudgel',
+    req_level: 1,
+    stats: { patk: 4 },
+    price: 1,
+    stackable: false,
+    enchantable: false,
+  },
+  [INV_ITEMS.axe]: {
+    id: INV_ITEMS.axe,
+    name_key: 'item.test_axe.name',
+    type: 'weapon',
+    slot: 'right_hand',
+    grade: 'none',
+    rarity: 'uncommon',
+    icon: 'mace',
+    req_level: 1,
+    stats: { patk: 10 },
+    price: 1,
+    stackable: false,
+    enchantable: false,
+  },
+  [INV_ITEMS.blade]: {
+    id: INV_ITEMS.blade,
+    name_key: 'item.test_blade.name',
+    type: 'weapon',
+    slot: 'right_hand',
+    grade: 'none',
+    rarity: 'rare',
+    icon: 'sword',
+    req_level: 5,
+    stats: { patk: 20 },
+    price: 1,
+    stackable: false,
+    enchantable: false,
+  },
+  [INV_ITEMS.buckler]: {
+    id: INV_ITEMS.buckler,
+    name_key: 'item.test_buckler.name',
+    type: 'armor',
+    slot: 'left_hand',
+    grade: 'none',
+    rarity: 'common',
+    icon: 'shield',
+    req_level: 1,
+    stats: { pdef: 3 },
+    price: 1,
+    stackable: false,
+    enchantable: false,
+  },
+  [INV_ITEMS.wand]: {
+    id: INV_ITEMS.wand,
+    name_key: 'item.test_wand.name',
+    type: 'weapon',
+    slot: 'right_hand',
+    grade: 'none',
+    rarity: 'common',
+    icon: 'staff',
+    classes: ['class.test_mystic'],
+    req_level: 1,
+    stats: { matk: 6 },
+    price: 1,
+    stackable: false,
+    enchantable: false,
+  },
+  [INV_ITEMS.draught]: {
+    id: INV_ITEMS.draught,
+    name_key: 'item.test_draught.name',
+    type: 'consumable',
+    grade: 'none',
+    rarity: 'common',
+    icon: 'potion_red',
+    req_level: 1,
+    use: { kind: 'restore_hp', amount: 30 },
+    price: 1,
+    stackable: true,
+    enchantable: false,
+  },
+  [INV_ITEMS.hide]: {
+    id: INV_ITEMS.hide,
+    name_key: 'item.test_hide.name',
+    type: 'material',
+    grade: 'none',
+    rarity: 'common',
+    icon: 'hide',
+    req_level: 1,
+    price: 1,
+    stackable: true,
+    enchantable: false,
+  },
+};
+
+/**
+ * `content` with the M5 test items and a starter kit for TEST_CLASS: the club goes to the right
+ * hand, two draughts onto `bag:0`, the axe (right hand taken) to `bag:1`, the buckler to the left
+ * hand. `balance` overrides (e.g. shorter loot timers) are merged into `content.balance`.
+ */
+export function withInventoryContent(
+  content: ContentBundle,
+  balance: { loot?: Partial<ContentBundle['balance']['loot']> } = {},
+): ContentBundle {
+  const classes = Object.fromEntries(
+    Object.entries(content.classes).map(([id, cls]) => [
+      id,
+      {
+        ...cls,
+        starting_items: [
+          INV_ITEMS.club,
+          INV_ITEMS.draught,
+          INV_ITEMS.draught,
+          INV_ITEMS.axe,
+          INV_ITEMS.buckler,
+        ],
+      },
+    ]),
+  );
+  return {
+    ...content,
+    items: { ...content.items, ...INV_ITEM_TEMPLATES },
+    classes,
+    balance: {
+      ...content.balance,
+      loot: { ...TEST_BALANCE.loot, ...content.balance.loot, ...balance.loot },
+    },
+  };
 }

@@ -11,7 +11,17 @@ import { Experience, Level, StatSheet } from './components';
 import { subscribeProgression } from './subscriptions';
 
 export { Experience, Level, StatSheet } from './components';
-export { grantXp, progressOf, statSheetOf, type GrantResult, type ProgressSnapshot } from './api';
+export {
+  effectiveStatSheetOf,
+  grantXp,
+  progressOf,
+  refreshStats,
+  setXpFactor,
+  statSheetOf,
+  xpFactorOf,
+  type GrantResult,
+  type ProgressSnapshot,
+} from './api';
 export { PROGRESSION_MODULE_ID } from './types';
 
 export const progressionModule: GameModule = {

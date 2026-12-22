@@ -1,0 +1,11 @@
+id: item.boarhide_jerkin
+name_key: item.boarhide_jerkin.name
+type: armor
+slot: chest
+rarity: uncommon
+icon: chest_light
+req_level: 3
+stats: { pdef: 7, max_hp: 10 }
+price: 160
+stackable: false
+enchantable: false

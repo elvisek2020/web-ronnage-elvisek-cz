@@ -1,0 +1,189 @@
+/* P1.2 announced maintenance (docs/milestones/P1.2.md §9, docs/modules/client-maintenance.md):
+   countdown banner below the compass, the "Probíhá údržba" screen over the world view and the
+   one-line note of the title screen and the lobby. Tokens from hud.css and shell.css. */
+
+:root {
+  /* Height reserved below the compass while the banner is visible (target frame, notices). */
+  --maintenance-banner-h: 54px;
+}
+
+/* --- countdown banner ------------------------------------------------------------------------ */
+
+.hud__maintenance {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Below the compass ribbon and its distance labels (nav.css: top 8 px + 30 px + labels), between
+   the info panel (top left) and the minimap (top right). */
+.maintenance-banner {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  align-items: center;
+  width: max-content;
+  max-width: min(440px, calc(100vw - 440px));
+  min-width: min(260px, 90vw);
+  padding: 6px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--shell-edge);
+  border-left: 3px solid var(--hud-wait);
+  border-radius: var(--hud-radius);
+  background: var(--hud-bg);
+  backdrop-filter: blur(4px);
+  color: var(--hud-fg);
+  text-align: center;
+  pointer-events: none;
+}
+
+.maintenance-banner__title {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--shell-gold);
+}
+
+.maintenance-banner__details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5em;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--hud-muted);
+}
+
+.maintenance-banner--urgent {
+  border-left-color: var(--hud-bad);
+}
+
+.maintenance-banner--urgent .maintenance-banner__title {
+  color: #ffd2a8;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .maintenance-banner--closing {
+    animation: maintenance-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes maintenance-pulse {
+  50% {
+    border-left-color: var(--hud-wait);
+  }
+}
+
+/* The banner sits where the target frame and the notices start: move them down meanwhile. */
+.screen--world[data-maintenance-banner] .hud__target {
+  top: calc(52px + var(--maintenance-banner-h));
+}
+
+.screen--world[data-maintenance-banner] .hud__notice,
+.screen--world[data-maintenance-banner] .hud__toast {
+  top: calc(84px + var(--maintenance-banner-h));
+}
+
+.screen--world[data-maintenance-banner] .hud__notice:not([hidden]) ~ .hud__toast {
+  top: calc(144px + var(--maintenance-banner-h));
+}
+
+/* Narrow windows: the minimap and the info panel leave no room in between; full width under them. */
+@media (max-width: 760px) {
+  .maintenance-banner {
+    top: 250px;
+    max-width: 92vw;
+  }
+}
+
+/* --- maintenance screen ------------------------------------------------------------------------ */
+
+.maintenance-screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(3 5 7 / 62%);
+  backdrop-filter: blur(3px) saturate(0.8);
+  pointer-events: auto;
+}
+
+.maintenance-screen__panel {
+  width: min(92vw, 30em);
+  padding: 1.4em 1.6em;
+  border: 1px solid var(--shell-edge);
+  border-radius: 10px;
+  background: var(--shell-glass);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 60%);
+  color: var(--hud-fg);
+  font-size: var(--shell-font);
+  text-align: center;
+}
+
+.maintenance-screen__title {
+  margin: 0 0 0.6em;
+  font-family: var(--shell-serif);
+  font-size: 1.6em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--shell-gold);
+}
+
+.maintenance-screen__text {
+  margin: 0 0 0.8em;
+  line-height: 1.5;
+}
+
+.maintenance-screen__retry {
+  min-height: 1.4em;
+  margin: 0 0 1.1em;
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-muted);
+}
+
+.maintenance-screen__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  justify-content: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .maintenance-screen__panel {
+    animation: overlay-in 0.15s ease-out;
+  }
+}
+
+/* --- title screen and lobby note ------------------------------------------------------------- */
+
+.maintenance-note {
+  margin: 0;
+  padding: 0.55em 0.8em;
+  border-left: 3px solid var(--hud-wait);
+  border-radius: 4px;
+  background: rgb(8 12 15 / 70%);
+  font-size: 0.9em;
+  color: var(--hud-fg);
+}
+
+.maintenance-note[data-closed='true'] {
+  border-left-color: var(--hud-bad);
+}
+
+.title__maintenance {
+  margin-top: 0.6em;
+}
+
+.lobby__maintenance {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+/* World HUD status line while the zone is closed (P1.2 status `maintenance`). */
+.hud__status[data-state='maintenance'] .hud__dot {
+  background: var(--hud-wait);
+}

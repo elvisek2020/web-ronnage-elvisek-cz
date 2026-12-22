@@ -5,6 +5,10 @@ import {
   MovePath,
   Position,
   Run,
+  Sitting,
+  Steer,
+  Dead,
+  Health,
   type EntityId,
   type Simulation,
   type TickReport,
@@ -12,7 +16,12 @@ import {
 import { createTestSimulation } from '@ronnage/sim/testing';
 import { describe, expect, it } from 'vitest';
 import type { Invariant } from './index';
-import { createLocomotionInvariants, createMovementInvariants } from './invariants';
+import {
+  createLocomotionInvariants,
+  createMovementInvariants,
+  createRestInvariants,
+  sittingRegistered,
+} from './invariants';
 import { MAZE_ZONE, OPEN_ZONE, testContent } from './testing';
 
 const REPORT: TickReport = { tick: 1, nowMs: 100, commands: [], events: [] };
@@ -128,6 +137,32 @@ describe('speed_bounded', () => {
     sim.world.add(entity, Position, { x: 3.4, z: 2, heading: 0 });
     expect(check.check(sim, REPORT)).toBe(`too fast: #${entity} moved 0.700 m > 0.500 m`);
   });
+  it('uses the start speed of a path planned in this tick (run started, then locked by a hit)', () => {
+    const { sim, invariant } = setup();
+    const check = invariant('speed_bounded');
+    const entity = place(sim, 2, 2);
+    check.check(sim, REPORT);
+    // Ran 0.9 m (9 m/s) in movement.advance, then a hit re-timed the path down to 5 m/s.
+    sim.world.add(entity, Position, { x: 2.9, z: 2, heading: 0 });
+    sim.world.add(entity, MovePath, { waypoints: [{ x: 9, z: 2 }], speed: 5, seq: 1 });
+    const points = [
+      { x: 2, z: 2 },
+      { x: 9, z: 2 },
+    ];
+    const started: TickReport = {
+      ...REPORT,
+      events: [
+        {
+          type: 'movement.started',
+          payload: { entity, seq: 1, points, speed: 9, tick: 1, searchNodes: 3 },
+        },
+        { type: 'movement.retimed', payload: { entity, seq: 1, points, speed: 5, tick: 1 } },
+      ],
+    };
+    expect(check.check(sim, started)).toBeNull();
+    sim.world.add(entity, Position, { x: 3.8, z: 2, heading: 0 });
+    expect(check.check(sim, REPORT)).toBe(`too fast: #${entity} moved 0.900 m > 0.500 m`);
+  });
 });
 
 describe('aoi invariants', () => {
@@ -193,5 +228,73 @@ describe('run_lockout (M4.5)', () => {
     const { sim, check } = lockout();
     const e = runner(sim, 4000, 7);
     expect(check()).toBe(`running while locked: #${e} at 7.000 m/s > 5.000 m/s`);
+  });
+});
+
+describe('sit_consistent (M4.8)', () => {
+  const rest = (): { sim: Simulation; check: () => string | null } => {
+    const content = testContent(true);
+    const sim = createTestSimulation({ modules: GAME_MODULES, content });
+    const [invariant] = createRestInvariants();
+    if (!invariant) throw new Error('sit_consistent expected');
+    return { sim, check: () => invariant.check(sim, REPORT) };
+  };
+  const steer = (active: boolean): Steer => ({
+    seq: 1,
+    angle: active ? 0 : null,
+    active,
+    heardAtMs: 0,
+    steps: 0,
+    moved: false,
+    speed: 5,
+    tick: -1,
+  });
+
+  it('is the only M4.8 invariant, a fresh instance per call', () => {
+    const [a] = createRestInvariants();
+    expect(createRestInvariants().map((i) => i.id)).toEqual(['sit_consistent']);
+    expect(createRestInvariants()[0]).not.toBe(a);
+  });
+
+  it('accepts seated entities that stand still, alive and without active steering', () => {
+    const { sim, check } = rest();
+    const a = place(sim, 2, 2);
+    sim.world.add(a, Sitting, { sinceMs: 0 });
+    const b = place(sim, 3, 2);
+    sim.world.add(b, Sitting, { sinceMs: 0 });
+    sim.world.add(b, Steer, steer(false));
+    // A walking or dead entity that does not sit is fine.
+    const c = place(sim, 4, 2);
+    sim.world.add(c, MovePath, { waypoints: [{ x: 5, z: 2 }], speed: 5, seq: 1 });
+    expect(check()).toBeNull();
+  });
+
+  it('flags a seated entity that is dead, walks a path or steers', () => {
+    const { sim, check } = rest();
+    const dead = place(sim, 2, 2);
+    sim.world.add(dead, Sitting, { sinceMs: 0 });
+    sim.world.add(dead, Health, { hp: 0, maxHp: 10 });
+    sim.world.add(dead, Dead, { atMs: 0, killer: null });
+    const walker = place(sim, 3, 2);
+    sim.world.add(walker, Sitting, { sinceMs: 0 });
+    sim.world.add(walker, MovePath, { waypoints: [{ x: 5, z: 2 }], speed: 5, seq: 1 });
+    const steerer = place(sim, 4, 2);
+    sim.world.add(steerer, Sitting, { sinceMs: 0 });
+    sim.world.add(steerer, Steer, steer(true));
+    expect(check()).toBe(
+      `inconsistent sitting: #${dead} seated while Dead; #${walker} seated with a MovePath; ` +
+        `#${steerer} seated while steering`,
+    );
+  });
+
+  it('is skipped when the rest module is not registered', () => {
+    const content = testContent(true);
+    const sim = createTestSimulation({
+      modules: GAME_MODULES.filter((m) => m.id !== 'rest'),
+      content,
+    });
+    expect(sittingRegistered(sim.world)).toBe(false);
+    const [invariant] = createRestInvariants();
+    expect(invariant?.check(sim, REPORT)).toBeNull();
   });
 });

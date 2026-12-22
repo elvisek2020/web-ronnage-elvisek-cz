@@ -1,8 +1,13 @@
 /**
- * Inline line icons for the shell menus (M4.4 §3.2): 24×24 viewBox, stroked with `currentColor`,
- * decorative (`aria-hidden`; the button label carries the meaning). Built with
- * `createElementNS` (no innerHTML, CSP-safe).
+ * Inline line icons for the shell menus (M4.4 §3.2) and the world action bar: 24×24 viewBox,
+ * stroked with `currentColor`, decorative (`aria-hidden`; the button label carries the meaning).
+ * Built with `createElementNS` (no innerHTML, CSP-safe).
+ *
+ * M7 (docs/milestones/M7.md §9.4): one own drawing per skill icon id of the content
+ * (`SKILL_ICONS` of @ronnage/content-schema, `SKILL_ICON_PATHS` below; a test checks every id has
+ * one) and a small lock for skills not learned yet. Never downloaded, same grid and stroke.
  */
+import type { SkillIcon } from '@ronnage/content-schema';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -29,15 +34,115 @@ const ICONS = {
   back: ['M19.5 12h-15M10 6.5L4.5 12l5.5 5.5'],
   menu: ['M4.5 7h15M4.5 12h15M4.5 17h15'],
   close: ['M6 6l12 12M18 6L6 18'],
+  // Action bar (M4.8.1): the attack slot (sword for melee classes, staff for casters) and the
+  // sit / stand slot. Own drawings, same 24×24 grid and stroke as the menu icons.
+  sword: [
+    'M20.5 3.5h-4l-9 9 4 4 9-9z',
+    'M18.5 5.5L10 14',
+    'M5.5 12.5l6 6',
+    'M8.5 15.5L5 19',
+    'M3 19.75a1.25 1.25 0 1 0 2.5 0 1.25 1.25 0 1 0-2.5 0z',
+  ],
+  staff: [
+    'M17.5 3.5a3 3 0 1 0 0 6 3 3 0 1 0 0-6z',
+    'M15.4 8.6L3.5 20.5',
+    'M12.5 9.5l2 2',
+    'M21 1.75v2M20 2.75h2',
+    'M13.25 3.25v.01M21.75 9.75v.01',
+  ],
+  sit: [
+    'M9 2.5a2 2 0 1 0 0 4 2 2 0 1 0 0-4z',
+    'M9 8.5V15h6.5v5.5H18',
+    'M9 11l3.5 2.5',
+    'M4.5 15H9M5.5 15v5.5',
+  ],
+  // M7: the level lock badge of a skill slot / skill book row.
+  lock: ['M7.5 11V8a4.5 4.5 0 0 1 9 0v3', 'M5.5 11h13v9.5h-13z', 'M12 14.5v2.5'],
 } as const;
+
+/**
+ * M7: skill icons (own drawings, one per `SKILL_ICONS` id; content picks them in
+ * content/skills/*.yaml `icon`). Same 24×24 grid and stroke as `ICONS`.
+ */
+export const SKILL_ICON_PATHS: Readonly<Record<SkillIcon, readonly string[]>> = {
+  // A heavy mace striking, with impact sparks.
+  strike: [
+    'M14.5 3.5l6 6-3 3-6-6z',
+    'M12.5 9.5L4.75 17.25a1.6 1.6 0 0 0 2 2L14.5 11.5',
+    'M3 6l2 2M6.5 2.75V5.5M2.75 10H5.5',
+  ],
+  // A tower shield with a riveted band (iron skin).
+  shield: [
+    'M12 3l7.5 3v5.25c0 4.6-3.1 8.1-7.5 9.75-4.4-1.65-7.5-5.15-7.5-9.75V6z',
+    'M7.5 11h9',
+    'M9.25 7.75v.01M14.75 7.75v.01M12 14.5v3',
+  ],
+  // A war horn with sound lines (battle cry).
+  shout: [
+    'M3 10.5l10.5-5.5v14L3 13.5z',
+    'M5.5 13.75l1 4.5h2.75l-1-3.75',
+    'M16.5 8.5l3-2M17 12h3.75M16.5 15.5l3 2',
+  ],
+  // A leg cut low across the tendon (hamstring).
+  tendon: [
+    'M9.5 2.5v11l-4 4.25v2.75h10v-2.75l-3-3V2.5',
+    'M3.5 15.5l17-5.5',
+    'M18 6.5l2.5-1M18.75 13.5l2 .75',
+  ],
+  // Swirling breath (second wind).
+  second_wind: [
+    'M3 8.5h10a3 3 0 1 0-3-3',
+    'M3 12.5h14.5a3 3 0 1 1-3 3',
+    'M3 16.5h6',
+    'M19.5 6.5v.01',
+  ],
+  // A lightning spark (spark rune).
+  spark: ['M13.5 2.5L5.5 13.5h6l-1.5 8 8.5-11.5h-6z', 'M19.5 3.5l1.5-1M3 20l1.5-1'],
+  // A rune inside a protective circle (ward rune).
+  ward: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M12 6.5v11', 'M8.5 9.5l3.5 3 3.5-3', 'M9 16h6'],
+  // A snowflake (frost rune).
+  frost: [
+    'M12 2.75v18.5M4 7.4l16 9.2M4 16.6l16-9.2',
+    'M9.75 4.25L12 6l2.25-1.75M9.75 19.75L12 18l2.25 1.75',
+    'M4.6 10.4l2.6-1-.4-2.75M19.4 13.6l-2.6 1 .4 2.75',
+  ],
+  // A heart with a cross (mending rune).
+  mending: [
+    'M12 20.25s-7.5-4.6-7.5-10.5a4.25 4.25 0 0 1 7.5-2.75 4.25 4.25 0 0 1 7.5 2.75c0 5.9-7.5 10.5-7.5 10.5z',
+    'M12 9.5v6M9 12.5h6',
+  ],
+  // An eight-pointed burst around a glowing core (rune burst).
+  burst: [
+    'M12 2.5l1.75 4.8 4.95-2-2 4.95 4.8 1.75-4.8 1.75 2 4.95-4.95-2L12 21.5l-1.75-4.8-4.95 2 2-4.95L2.5 12l4.8-1.75-2-4.95 4.95 2z',
+    'M12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  ],
+  // A spider web (weaver web).
+  web: [
+    'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4',
+    'M12 7.5l3.2 1.3 1.3 3.2-1.3 3.2-3.2 1.3-3.2-1.3L7.5 12l1.3-3.2z',
+    'M12 4.5l5.3 2.2 2.2 5.3-2.2 5.3-5.3 2.2-5.3-2.2L4.5 12l2.2-5.3z',
+  ],
+};
 
 export type IconName = keyof typeof ICONS;
 
 /** A decorative `<svg class="icon icon--<name>">`. */
 export function icon(name: IconName, className = 'icon'): SVGSVGElement {
+  return drawIcon(ICONS[name], `${className} icon--${name}`);
+}
+
+/** M7: a decorative skill icon `<svg class="icon icon--skill-<id>">`. */
+export function skillIcon(id: SkillIcon, className = 'icon'): SVGSVGElement {
+  const paths = Object.hasOwn(SKILL_ICON_PATHS, id)
+    ? SKILL_ICON_PATHS[id]
+    : SKILL_ICON_PATHS.strike;
+  return drawIcon(paths, `${className} icon--skill icon--skill-${id}`);
+}
+
+function drawIcon(paths: readonly string[], classes: string): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('class', `${className} icon--${name}`);
+  svg.setAttribute('class', classes);
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('focusable', 'false');
   svg.setAttribute('fill', 'none');
@@ -45,7 +150,7 @@ export function icon(name: IconName, className = 'icon'): SVGSVGElement {
   svg.setAttribute('stroke-width', '1.75');
   svg.setAttribute('stroke-linecap', 'round');
   svg.setAttribute('stroke-linejoin', 'round');
-  for (const d of ICONS[name]) {
+  for (const d of paths) {
     const path = document.createElementNS(SVG_NS, 'path');
     path.setAttribute('d', d);
     svg.append(path);

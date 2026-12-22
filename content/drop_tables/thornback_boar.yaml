@@ -1,10 +1,12 @@
 id: drop.thornback_boar
+# M5: hides, money, rarely a jerkin or the tusk mace.
 currency: { min: 6, max: 15, chance: 0.7 }
 groups:
-  - chance: 0.4
+  - chance: 0.45
     items:
       - { item: item.boar_hide, min: 1, max: 2, weight: 80 }
       - { item: item.healing_draught, min: 1, max: 1, weight: 20 }
-  - chance: 0.02
+  - chance: 0.05
     items:
-      - { item: item.oak_cudgel, min: 1, max: 1, weight: 100 }
+      - { item: item.boarhide_jerkin, min: 1, max: 1, weight: 70 }
+      - { item: item.boar_tusk_mace, min: 1, max: 1, weight: 30 }

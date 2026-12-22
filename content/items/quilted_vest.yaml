@@ -1,0 +1,10 @@
+id: item.quilted_vest
+name_key: item.quilted_vest.name
+type: armor
+slot: chest
+rarity: common
+icon: chest_light
+stats: { pdef: 4 }
+price: 35
+stackable: false
+enchantable: false

@@ -1,0 +1,7 @@
+id: item.longear_fur
+name_key: item.longear_fur.name
+type: material
+rarity: common
+icon: junk
+price: 1
+stackable: true

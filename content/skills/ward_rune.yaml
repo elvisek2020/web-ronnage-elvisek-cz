@@ -1,0 +1,16 @@
+# M7: rune mage, level 1. Protective rune on oneself or another player.
+id: skill.ward_rune
+name_key: skill.ward_rune.name
+desc_key: skill.ward_rune.desc
+icon: ward
+vfx: guard
+level_required: 1
+mp_cost: 10
+cooldown_s: 20
+cast_time_s: 0
+range_m: 18
+target: ally
+effects:
+  - kind: buff
+    modifiers: [{ stat: mdef, factor: 1.3 }, { stat: pdef, factor: 1.15 }]
+    duration_s: 12

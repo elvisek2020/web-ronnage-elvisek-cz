@@ -11,3 +11,7 @@ and a `signpost` without its `label_key` (M4.2).
 
 M4.3: `appearance.yaml`, `assets.yaml`, `visuals/*.yaml` and `licenses/test_pack.txt` are minimal
 _valid_ files (the M4.3 parts are required); the M4.3 i18n keys are appended to `i18n/cs.yaml`.
+
+M5.1: `events.yaml` has four `checkEvents` errors: an unknown area of the zone, an invasion mob
+with a `drop_table`, `max_alive` below the largest wave and a schedule entry of an unknown
+invasion.

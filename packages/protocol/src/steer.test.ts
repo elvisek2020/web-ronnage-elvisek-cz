@@ -63,10 +63,10 @@ describe('steering protocol (M4.6, v7)', () => {
     };
     const welcome: Pick<WelcomeMessage, 'playerSpeedMps' | 'runFactor'> = {
       playerSpeedMps: 5,
-      runFactor: 1.4,
+      runFactor: 1.8,
     };
     const check: SteerAckMessage = ack;
     expect(STEER_END_REASONS).toContain(check.ended);
-    expect(welcome.playerSpeedMps * welcome.runFactor).toBe(7);
+    expect(welcome.playerSpeedMps * welcome.runFactor).toBe(9);
   });
 });

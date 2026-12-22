@@ -259,7 +259,7 @@ describe('SelfMotion steer mode', () => {
     const motion = motionAt(10, 10);
     motion.steer(1, EAST, SPEED);
     run(motion, 0.5);
-    motion.steerSpeed(SPEED * 1.4);
+    motion.steerSpeed(SPEED * 1.8);
     const start = motion.pose.x;
     const end = runFollowing(motion, 1).x;
     expect(end - start).toBeGreaterThan(6.5);

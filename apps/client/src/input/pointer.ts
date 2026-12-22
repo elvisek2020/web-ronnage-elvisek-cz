@@ -1,19 +1,35 @@
 /**
- * World input (M2 §7.1, M3 §7): left click on an entity -> select it, on the ground -> walk there;
- * right click (no drag) on an entity, `F` or the attack button -> auto-attack; Tab -> next nearest
- * mob; `X` -> stop (M4.6, was `S`); right-drag or Q/E (←/→) -> orbit the camera (360°).
+ * World input (M2 §7.1, M3 §7, M4.8 §4): left click on the ground -> walk there; left click on a
+ * living mob -> select it and auto-attack (setting `controls.clickAttack`: `instant`, or
+ * `second_click` = only a click on the already selected mob attacks); left click on a player or a
+ * dead mob -> select only; left click on a ground drop (M5 §10.6) -> pickup; right click (no drag)
+ * on an entity -> `interact` (picks up a ground drop, otherwise selects; the entry point of the M6
+ * NPC dialogue); `F` or the attack button -> auto-attack
+ * the target; Tab -> next nearest mob; `X` -> stop (M4.6, was `S`); `V` (`sit`) -> sit down or
+ * stand up; right-drag or Q/E (←/→) -> orbit the camera (360°). The click rules are the pure
+ * `click-intent.ts`; the app classifies the picked entity (`classify`).
  * M4.6: W/A/S/D (`move_*` hold actions) steer relative to the camera: the app polls `moveAxes()`
  * every frame and is told at once when the held set changes (`moveKeysChanged`). The ground is the plane y = 0
  * (terrain heights are cosmetic). Clicks on HUD panels never reach the canvas; only clicks whose
- * target is the canvas itself count. Esc has its own capture-phase handler (`escape-key.ts`).
+ * target is the canvas itself count, except (M5 × M4.8) a right press on a ground-drop label in the
+ * label layer (`data-loot-id`): a right click on it interacts with the drop (pickup), a right drag
+ * from it turns the camera and the browser menu stays closed. Esc has its own capture-phase
+ * handler (`escape-key.ts`).
  * M4.5: the keys come from the key binding registry (`keymap.ts`, settings `controls.bindings`)
  * through the pure router in `world-keys.ts`; new actions: run (hold/toggle), zone map, minimap
  * zoom.
  * The pure parts (ray/plane math, throttle, key routing) are exported for tests.
  */
 import { Raycaster, Vector2, type Camera, type Ray } from 'three';
-import { isClick } from '../util/targeting';
-import type { KeyActionId, KeyBindings } from './keymap';
+import { LOOT_LABEL_ID_ATTRIBUTE, isClick } from '../util/targeting';
+import type { ClickAttackMode } from '../settings/settings-schema';
+import {
+  leftClickIntent,
+  rightClickIntent,
+  type ClickIntent,
+  type ClickedEntity,
+} from './click-intent';
+import { hotbarSlotOfAction, type KeyActionId, type KeyBindings } from './keymap';
 import { NO_MOVE_AXES, hasMove, moveAxesOf, type MoveAxes } from './steer-keys';
 import { WorldKeys, pitchDirection, yawDirection, type HoldChanges } from './world-keys';
 
@@ -98,6 +114,22 @@ export class Throttle<T> {
   }
 }
 
+/**
+ * M5 × M4.8: entity id of the ground-drop label (`data-loot-id`, `render/loot.ts`) that contains
+ * `eventTarget` inside `viewport`, else null. Duck typed (`closest`) so node tests can fake it.
+ */
+export function lootLabelIdOf(
+  eventTarget: EventTarget | null,
+  viewport: Pick<HTMLElement, 'contains'>,
+): number | null {
+  const node = eventTarget as Partial<Pick<Element, 'closest'>> | null;
+  if (!node || typeof node.closest !== 'function') return null;
+  const label = node.closest(`[${LOOT_LABEL_ID_ATTRIBUTE}]`);
+  if (!label || !viewport.contains(label)) return null;
+  const id = Number(label.getAttribute(LOOT_LABEL_ID_ATTRIBUTE));
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
 /** Keys typed into form fields belong to the field, not to the game. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) return false;
@@ -123,10 +155,28 @@ export interface WorldInputTarget {
   tiltByPixels(dy: number): void;
   /** Entity under a point in normalised device coordinates, or null (M3). */
   pick(ndcX: number, ndcY: number): number | null;
-  /** Select an entity as the target (left click on it). */
+  /**
+   * M4.8: kind of a picked entity from the zone state (mob, other player, own character) and
+   * whether it is dead; null when it is not known (then the click falls through to the ground).
+   */
+  classify(entityId: number): ClickedEntity | null;
+  /** The current target (M4.8 `second_click`: a click on it attacks). */
+  targetId(): number | null;
+  /** M4.8 setting `controls.clickAttack` (read on every click). */
+  clickAttackMode(): ClickAttackMode;
+  /** Select an entity as the target (left click on a player or a dead mob). */
   select(entityId: number): void;
-  /** Auto-attack an entity (right click on it) or, with null, the current target (`F`). */
+  /** Auto-attack an entity (left click on a mob) or, with null, the current target (`F`). */
   attack(entityId: number | null): void;
+  /**
+   * M4.8: right click without dragging on an entity (`App.interact`): picks up a ground drop
+   * (M5), otherwise selects it for now; M6 opens the NPC dialogue here.
+   */
+  interact(entityId: number): void;
+  /** M5 §10.6: left click on a ground drop picks it up (`App.pickupAt`). */
+  pickup(entityId: number): void;
+  /** M4.8 `sit`: sit down or stand up (the server decides, `sit_state` answers). */
+  toggleSit(): void;
   /** Tab: cycle to the next nearest alive mob. */
   tabTarget(): void;
   /** C: open or close the character stats panel (M4). */
@@ -146,6 +196,12 @@ export interface WorldInputTarget {
    * `moveAxes()` now instead of waiting for the next frame.
    */
   moveKeysChanged(): void;
+  /** M7 `hotbar_1`…`hotbar_5`: activate action bar slot `slot` (0-based). */
+  hotbar?(slot: number): void;
+  /** M7 `skill_book` (K): open or close the skill book. */
+  toggleSkillBook?(): void;
+  /** M7 `target_attacker` (T): select the nearest mob attacking the own character. */
+  targetAttacker?(): void;
 }
 
 export interface WorldInput {
@@ -179,7 +235,14 @@ export function bindWorldInput(
   const throttle = new Throttle<GroundHit>();
   const keys = new WorldKeys(bindings);
   let timer: ReturnType<typeof setTimeout> | null = null;
-  let drag: { pointerId: number; lastX: number; lastY: number; travel: number } | null = null;
+  let drag: {
+    pointerId: number;
+    lastX: number;
+    lastY: number;
+    travel: number;
+    /** The press started on a ground-drop label (its drop id), else null. */
+    lootId: number | null;
+  } | null = null;
 
   const canvasOf = (eventTarget: EventTarget | null): HTMLCanvasElement | null =>
     eventTarget instanceof HTMLCanvasElement && viewport.contains(eventTarget) ? eventTarget : null;
@@ -210,22 +273,75 @@ export function bindWorldInput(
     return groundPointFromRay(ray.origin, ray.direction);
   };
 
+  /** The classified entity under the pointer (null: none, or not in the zone state). */
+  const entityAt = (event: PointerEvent, canvas: HTMLCanvasElement): ClickedEntity | null => {
+    const point = ndcOf(event, canvas);
+    const id = point ? target.pick(point.x, point.y) : null;
+    return id === null ? null : target.classify(id);
+  };
+
+  const dispatch = (intent: ClickIntent) => {
+    switch (intent.kind) {
+      case 'move':
+        send(throttle.offer({ x: intent.x, z: intent.z }, performance.now()));
+        schedule();
+        break;
+      case 'select':
+        target.select(intent.id);
+        break;
+      case 'attack':
+        // A click still waiting in the throttle would walk away from the attacked mob.
+        throttle.clear();
+        target.attack(intent.id);
+        break;
+      case 'interact':
+        // Interacting with a drop picks it up (App.interact → pickupAt): like `pickup`, a click
+        // still waiting in the throttle would walk away from it.
+        if (target.classify(intent.id)?.kind === 'loot') throttle.clear();
+        target.interact(intent.id);
+        break;
+      case 'pickup':
+        // A click still waiting in the throttle would walk away from the drop.
+        throttle.clear();
+        target.pickup(intent.id);
+        break;
+      case 'none':
+        break;
+    }
+  };
+
   const onPointerDown = (event: PointerEvent) => {
     const canvas = canvasOf(event.target);
-    if (!canvas || !target.enabled()) return;
+    if (!canvas) {
+      // M5 × M4.8: a right press on a drop label (the label stops left presses itself).
+      const lootId = event.button === 2 ? lootLabelIdOf(event.target, viewport) : null;
+      if (lootId === null || !target.enabled()) return;
+      drag = {
+        pointerId: event.pointerId,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        travel: 0,
+        lootId,
+      };
+      (event.target as Partial<Pick<Element, 'setPointerCapture'>>).setPointerCapture?.(
+        event.pointerId,
+      );
+      return;
+    }
+    if (!target.enabled()) return;
     if (event.button === 0) {
-      const point = ndcOf(event, canvas);
-      const entity = point ? target.pick(point.x, point.y) : null;
-      if (entity !== null) {
-        target.select(entity);
-        return;
-      }
-      const hit = groundHit(event, canvas);
-      if (!hit) return;
-      send(throttle.offer(hit, performance.now()));
-      schedule();
+      const entity = entityAt(event, canvas);
+      // The ground ray is only needed when no entity was hit.
+      const ground = entity === null ? groundHit(event, canvas) : null;
+      dispatch(leftClickIntent(entity, ground, target.targetId(), target.clickAttackMode()));
     } else if (event.button === 2) {
-      drag = { pointerId: event.pointerId, lastX: event.clientX, lastY: event.clientY, travel: 0 };
+      drag = {
+        pointerId: event.pointerId,
+        lastX: event.clientX,
+        lastY: event.clientY,
+        travel: 0,
+        lootId: null,
+      };
       canvas.setPointerCapture(event.pointerId);
     }
   };
@@ -243,17 +359,24 @@ export function bindWorldInput(
   const onPointerUp = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     const click = event.type === 'pointerup' && isClick(drag.travel);
+    const { lootId } = drag;
     drag = null;
-    // A right click without dragging on an entity attacks it.
+    if (lootId !== null) {
+      // A right click on a drop label interacts with that drop (the label sits above the sack).
+      if (click && target.enabled()) dispatch(rightClickIntent(target.classify(lootId), false));
+      return;
+    }
+    // M4.8: a right click without dragging on an entity interacts with it (never attacks).
     const canvas = click ? canvasOf(event.target) : null;
     if (!canvas || !target.enabled()) return;
-    const point = ndcOf(event, canvas);
-    const entity = point ? target.pick(point.x, point.y) : null;
-    if (entity !== null) target.attack(entity);
+    dispatch(rightClickIntent(entityAt(event, canvas), !click));
   };
-  // Right button turns the camera; the browser menu would only get in the way on the canvas.
+  // Right button turns the camera; the browser menu would only get in the way on the canvas and on
+  // a drop label (a right click there picks the drop up).
   const onContextMenu = (event: MouseEvent) => {
-    if (canvasOf(event.target)) event.preventDefault();
+    if (canvasOf(event.target) || lootLabelIdOf(event.target, viewport) !== null) {
+      event.preventDefault();
+    }
   };
 
   const press = (action: KeyActionId) => {
@@ -283,9 +406,25 @@ export function bindWorldInput(
       case 'run_toggle':
         target.toggleRun();
         break;
-      default:
+      case 'sit':
+        target.toggleSit();
+        break;
+      case 'skill_book':
+        target.toggleSkillBook?.();
+        break;
+      case 'target_attacker':
+        target.targetAttacker?.();
+        break;
+      default: {
+        // M7: action bar slots 1–5.
+        const slot = hotbarSlotOfAction(action);
+        if (slot !== null) {
+          target.hotbar?.(slot);
+          break;
+        }
         // `hold` actions (run_hold, camera_*) are polled or reported through runHoldChanged.
         break;
+      }
     }
   };
   const holdsChanged = (changes: HoldChanges) => {

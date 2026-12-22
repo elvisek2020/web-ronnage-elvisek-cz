@@ -7,6 +7,7 @@
 import { z } from 'zod';
 import { AppearanceSelectionSchema } from './appearance';
 import { PROTOCOL_LIMITS } from './client-messages';
+import { MaintenanceInfoSchema } from './maintenance';
 
 /** Full paths as seen by the browser (the server mounts its router at API_PATH_PREFIX). */
 export const API_ROUTES = {
@@ -428,6 +429,11 @@ export const MetaResponseSchema = z.object({
     linkTtlS: 3600,
     resendCooldownS: 60,
   }),
+  /**
+   * P1.2 (ADR 0026, additive): the open maintenance window, or null. Built per request (the rest
+   * of the meta body is static); an older server without the field means "none".
+   */
+  maintenance: MaintenanceInfoSchema.nullable().default(null),
 });
 export type MetaResponse = z.output<typeof MetaResponseSchema>;
 

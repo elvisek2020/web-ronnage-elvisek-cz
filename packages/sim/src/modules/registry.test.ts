@@ -30,7 +30,13 @@ describe('GAME_MODULES', () => {
     // vitals, spawn needs vitals (tie with combat broken by id), ai needs combat and spawn;
     // progression (M4) needs presence, vitals and spawn (tie with ai broken by id); locomotion
     // (M4.5) needs movement, presence, vitals and combat (tie with spawn broken by id); gm (M4.7)
-    // needs spatial, movement and presence (tie with vitals broken by id).
+    // needs spatial, movement and presence (tie with vitals broken by id); rest (M4.8) needs
+    // movement, presence, vitals and combat. Inventory (M5) needs presence, vitals and
+    // progression; loot (M5) needs spawn, combat and inventory.
+    // M7 (ADR 0031): effects needs spatial, movement and vitals (right after combat by id);
+    // skills needs combat, effects, spawn and progression (after inventory and loot by id);
+    // ai, locomotion and rest need skills (M7.md §6.3), so they come last (ties by id).
+    // M5.1 (ADR 0033): events needs ai, progression and inventory (right after ai by id).
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -43,10 +49,16 @@ describe('GAME_MODULES', () => {
         'gm',
         'vitals',
         'combat',
-        'locomotion',
+        'effects',
         'spawn',
-        'ai',
         'progression',
+        'inventory',
+        'loot',
+        'skills',
+        'ai',
+        'events',
+        'locomotion',
+        'rest',
       ]);
     }
   });
@@ -65,12 +77,17 @@ describe('GAME_MODULES', () => {
     expect(byPhaseAndOrder).toEqual([
       ['spawn.respawn', 'pre_update', 0],
       ['ai.think', 'pre_update', 10],
+      ['events.run', 'pre_update', 15],
       ['locomotion.unlock', 'pre_update', 20],
       ['movement.advance', 'update', 0],
       ['movement.steer', 'update', 1],
       ['combat.update', 'update', 10],
+      ['skills.cast', 'update', 15],
+      ['effects.update', 'update', 20],
+      ['loot.approach', 'update', 20],
       ['vitals.regen', 'post_update', -10],
       ['aoi.update', 'post_update', 0],
+      ['loot.expire', 'post_update', 5],
     ]);
   });
 

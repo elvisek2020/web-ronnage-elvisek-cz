@@ -20,6 +20,7 @@ import {
 } from './character-figure';
 import { adaptClip, clipForBody, HIP_BONE } from './clips';
 import { outfitTintOf, OUTFIT_TINT_ATTRIBUTE } from './outfit-tint';
+import { sitPoseOf } from './sit-pose';
 import { animationSet, gearModel, libraryClip, riggedModel } from './rig-fixture';
 
 const catalog = catalogFixture();
@@ -464,6 +465,38 @@ describe('CharacterFigure', () => {
     low.setModels(false);
     expect(low.modelShown).toBe(false);
     expect(low.root.children[0]?.visible).toBe(true);
+  });
+
+  it('M4.8: blends the seated pose in and out; death wins over sitting', async () => {
+    const registry = fakeRegistry();
+    const figure = new CharacterFigure(wardenLook(), { registry, catalog, models: true });
+    await registry.resolveAll();
+    const model = figure.root.children[1];
+    const pose = sitPoseOf(catalog.visuals.characters.rules);
+    figure.setSitting(true);
+    figure.update(pose.blend_s / 2, 100, { walkedM: 0, moving: false, full: false });
+    expect(figure.seatedWeight).toBeCloseTo(0.5);
+    figure.update(pose.blend_s, 400, { walkedM: 0, moving: false, full: false });
+    expect(figure.seatedWeight).toBe(1);
+    expect(model?.position.y).toBeCloseTo(-pose.drop_m);
+    expect(figure.height).toBeCloseTo(1.8 - pose.drop_m);
+    figure.setDead(true, 500);
+    figure.update(pose.blend_s, 800, { walkedM: 0, moving: false, full: false });
+    expect(figure.seatedWeight).toBe(0);
+    expect(model?.position.y).toBeCloseTo(0);
+    figure.dispose();
+  });
+
+  it('M4.8: the procedural figure sits on a shorter torso (low preset)', () => {
+    const registry = fakeRegistry();
+    const low = new CharacterFigure(wardenLook(), { registry, catalog, models: false });
+    low.setSitting(true);
+    low.update(5, 0, { walkedM: 0, moving: false, full: true });
+    expect(low.seatedWeight).toBe(1);
+    expect(low.height).toBeLessThan(CHARACTER_MODEL_HEIGHT - 0.3);
+    low.setSitting(false);
+    low.update(5, 16, { walkedM: 0, moving: false, full: true });
+    expect(low.height).toBeCloseTo(CHARACTER_MODEL_HEIGHT);
   });
 
   it('keeps the procedural figure without a catalog', () => {

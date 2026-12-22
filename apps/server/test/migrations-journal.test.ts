@@ -1,0 +1,95 @@
+/**
+ * Shape of the Drizzle migration folder after the parallel M5 / P1.2 / M7 work (docs/CONTRACTS.md
+ * "Migration order after the M5 merge"; M7 appends 0009 after both). drizzle-orm applies a journal entry only when its `when`
+ * is greater than the `created_at` of the last applied migration, so the journal must be ordered
+ * by both `idx` and `when`; the snapshots must form one `prevId` chain (otherwise the next
+ * `db:generate` would diff against the wrong parent); and 0008 must be safe to run again on a
+ * database that applied the P1.2-only 0008 before 0007 existed there.
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const DIR = fileURLToPath(new URL('../drizzle', import.meta.url));
+
+interface JournalEntry {
+  idx: number;
+  when: number;
+  tag: string;
+}
+
+const journal = JSON.parse(readFileSync(`${DIR}/meta/_journal.json`, 'utf8')) as {
+  entries: JournalEntry[];
+};
+const snapshot = (idx: number) =>
+  JSON.parse(readFileSync(`${DIR}/meta/${String(idx).padStart(4, '0')}_snapshot.json`, 'utf8')) as {
+    id: string;
+    prevId: string;
+    tables: Record<string, unknown>;
+  };
+
+describe('drizzle migration journal', () => {
+  it('orders the entries by idx and strictly by when, each with its SQL file', () => {
+    journal.entries.forEach((entry, i) => {
+      expect(entry.idx).toBe(i);
+      expect(entry.tag.startsWith(String(i).padStart(4, '0'))).toBe(true);
+      expect(existsSync(`${DIR}/${entry.tag}.sql`)).toBe(true);
+      if (i > 0) expect(entry.when).toBeGreaterThan(journal.entries[i - 1]!.when);
+    });
+    expect(journal.entries.slice(7).map((e) => e.tag)).toEqual([
+      '0007_m5_inventory',
+      '0008_p1_2_maintenance_telemetry',
+      '0009_m7_character_hotbar',
+      // M5.1 (ADR 0033): event_run, event_request, ledger reason `event_reward`.
+      '0010_m5_1_events',
+    ]);
+    // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
+    expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);
+  });
+
+  it('chains the snapshots and the last one holds the M5, P1.2 and M7 tables', () => {
+    for (let i = 1; i < journal.entries.length; i++) {
+      expect(snapshot(i).prevId).toBe(snapshot(i - 1).id);
+    }
+    const last = snapshot(journal.entries.length - 1);
+    for (const table of [
+      'public.item_instance',
+      'public.item_ledger',
+      'public.loot_claim',
+      'public.maintenance_window',
+      'public.telemetry_heat',
+      'public.character_hotbar',
+      'public.event_run',
+      'public.event_request',
+    ]) {
+      expect(last.tables).toHaveProperty([table]);
+    }
+  });
+
+  it('0008 only creates objects IF NOT EXISTS (it re-runs on the local P1.2 dev database)', () => {
+    const sql = readFileSync(`${DIR}/0008_p1_2_maintenance_telemetry.sql`, 'utf8');
+    const statements = sql
+      .split('--> statement-breakpoint')
+      .map((s) =>
+        s
+          .split('\n')
+          .filter((line) => !line.startsWith('--'))
+          .join('\n')
+          .trim(),
+      )
+      .filter((s) => s.length > 0);
+    expect(statements.length).toBeGreaterThan(0);
+    for (const statement of statements) {
+      expect(statement).toMatch(/^CREATE (UNIQUE )?(TABLE|INDEX) IF NOT EXISTS /);
+    }
+  });
+
+  it('keeps the hand-written append-only triggers of 0006 and 0007', () => {
+    expect(readFileSync(`${DIR}/0007_m5_inventory.sql`, 'utf8')).toContain(
+      'CREATE TRIGGER "item_ledger_no_update_delete"',
+    );
+    expect(readFileSync(`${DIR}/0006_m4_7_chat_moderation.sql`, 'utf8')).toMatch(
+      /CREATE TRIGGER "gm_audit_/,
+    );
+  });
+});

@@ -156,8 +156,11 @@ describe('ackSpeedMps / steerSpeedLimit', () => {
 
   it('allows 2/1024 m of rounding per tick above the speed', () => {
     expect(steerSpeedLimit(7, 100)).toBeCloseTo(7 + 2 / 1024 / 0.1, 12);
-    // A running step of 717 units at 10 Hz is within the limit of 7 m/s.
+    // A running step of 717 units at 10 Hz is within the limit of 7 m/s (run_factor 1.4) and one
+    // of 922 units within the limit of 9 m/s (run_factor 1.8, 2026-12).
     expect((717 / 1024) * 10).toBeLessThanOrEqual(steerSpeedLimit(7, 100));
+    expect((922 / 1024) * 10).toBeLessThanOrEqual(steerSpeedLimit(9, 100));
+    expect((922 / 1024) * 10).toBeGreaterThan(steerSpeedLimit(7, 100));
   });
 });
 

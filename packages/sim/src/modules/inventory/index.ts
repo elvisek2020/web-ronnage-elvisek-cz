@@ -1,0 +1,80 @@
+/**
+ * `inventory` (M5, ADR 0027, docs/modules/inventory.md): the in-memory view of each player's bag,
+ * paper doll and money, the planning of every change (equip, unequip, move, destroy, use, loot
+ * pickups through `loot`, GM grants) and its application once the server's InventoryService
+ * committed it to the database (`inventory.commit`). The sim never changes an inventory before the
+ * DB did (no optimistic state): one pending mutation per character.
+ */
+import { BalanceSchema, ClassSchema, ItemSchema } from '@ronnage/content-schema';
+import { z } from 'zod';
+import type { GameModule } from '../../core';
+import './events';
+import {
+  commitCommand,
+  destroyCommand,
+  equipCommand,
+  grantCommand,
+  moveCommand,
+  reloadCommand,
+  unequipCommand,
+  useCommand,
+} from './commands';
+import { Inventory, PendingMutation, UseCooldown } from './components';
+import { subscribeInventory } from './subscriptions';
+
+export { Inventory, PendingMutation, UseCooldown } from './components';
+export {
+  equippedItemOf,
+  inventoryOf,
+  inventorySnapshotOf,
+  isInventoryBusy,
+  pendingMutations,
+  planGrant,
+  requestMutation,
+  useCooldownLeftMs,
+} from './api';
+export {
+  COMMIT_FAILURES,
+  INVENTORY_COMMANDS,
+  INVENTORY_ERRORS,
+  type CommitFailure,
+  type CommitPayload,
+  type DestroyPayload,
+  type EquipPayload,
+  type GrantPayload,
+  type InventoryError,
+  type InventoryMutation,
+  type InventoryMutationReason,
+  type InventorySnapshotPayload,
+  type MovePayload,
+  type MutationDraft,
+  type ReloadPayload,
+  type UnequipPayload,
+  type UsePayload,
+} from './types';
+
+export const inventoryModule: GameModule = {
+  id: 'inventory',
+  dependsOn: ['presence', 'vitals', 'progression'],
+  contentSchemas: {
+    items: z.record(z.string(), ItemSchema),
+    classes: z.record(z.string(), ClassSchema),
+    balance: z.looseObject({
+      inventory: BalanceSchema.shape.inventory,
+      currency: BalanceSchema.shape.currency,
+    }),
+  },
+  components: [Inventory, PendingMutation, UseCooldown],
+  commands: [
+    equipCommand,
+    unequipCommand,
+    moveCommand,
+    destroyCommand,
+    useCommand,
+    grantCommand,
+    commitCommand,
+    reloadCommand,
+  ],
+  systems: [],
+  subscribe: subscribeInventory,
+};

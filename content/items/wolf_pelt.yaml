@@ -1,0 +1,7 @@
+id: item.wolf_pelt
+name_key: item.wolf_pelt.name
+type: material
+rarity: common
+icon: hide
+price: 6
+stackable: true

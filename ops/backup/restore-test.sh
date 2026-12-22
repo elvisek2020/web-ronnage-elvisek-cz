@@ -26,8 +26,9 @@ export PGHOST PGPORT PGUSER PGDATABASE
 BACKUP_ROOT="${BACKUP_ROOT:-/var/lib/postgresql}"
 RESTORE_TEST_COMPARE="${RESTORE_TEST_COMPARE:-present}"
 
-# Key tables (schema-qualified, quoted); the migrations table comes first.
-TABLES='drizzle.__drizzle_migrations public.account public.character public.session public.email_verification_token public.password_reset_token public.bug_report'
+# Key tables (schema-qualified, quoted); the migrations table comes first. M5/M7 (night release)
+# added the inventory ledger and the hotbar, M5.1 the event run history.
+TABLES='drizzle.__drizzle_migrations public.account public.character public.session public.email_verification_token public.password_reset_token public.bug_report public.item_instance public.item_ledger public.character_hotbar public.event_run'
 MIGRATIONS_TABLE='drizzle.__drizzle_migrations'
 
 source_db="$PGDATABASE"

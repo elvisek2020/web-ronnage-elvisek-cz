@@ -4,7 +4,8 @@
  *
  * 1. A fresh verified rune mage joins and gets `run_state {run: false, locked: false}`.
  * 2. `set_run {run: true}` -> `run_state {run: true, locked: false}`.
- * 3. `move_to {run: true}` from the spawn -> `path.speed` = walk speed × run factor (7 m/s).
+ * 3. `move_to {run: true}` from the spawn -> `path.speed` = walk speed × run factor (both from
+ *    `welcome`, `run-speed.ts`; 5 × 1.8 = 9 m/s with the current balance).
  * 4. `set_run {run: false}` while walking -> `path {retimed: true}` with the same seq, the walking
  *    speed, the current position first and the same last point (no new A*).
  * 5. In the beginner meadow it attacks a passive mob: the first own swing locks running
@@ -38,17 +39,14 @@ import { describeMobs, describeOwn, ownDead, walkRoute } from './m3';
 import { fightMob } from './m4';
 import { distance, formatPoint, pathEnd, type Point } from './movement';
 import { PLAY_CONTENT, PLAY_POINTS, pickBeginnerMob } from './play';
+import { describeRunSpeeds, runSpeedsOf, type RunSpeeds } from './run-speed';
 import type { ZoneClient } from './zone';
 
 /**
- * Content the scenario relies on (content/balance.yaml `movement`, M4.5.md §5.1). The server's
- * walking speed is also checked against `welcome.playerSpeedMps`.
+ * Content the scenario relies on (content/balance.yaml `movement`, M4.5.md §5.1). The walking
+ * speed and the run factor are not here: they come from the server's `welcome` (`runSpeedsOf`).
  */
 export const NAV_CONTENT = {
-  /** balance.movement.player_speed_mps */
-  walkMps: 5,
-  /** balance.movement.run_factor: running = 5 × 1.4 = 7 m/s. */
-  runFactor: 1.4,
   /** balance.movement.run_combat_lockout_s */
   lockoutS: 4,
   /** Radius of minimap zoom step 2 (`MINIMAP_ZOOM_RADII_M[2]` in the client settings). */
@@ -95,8 +93,6 @@ export const NAV_LIMITS = {
   /** How long the retimed path's first point may lie from the decoded own position (m). */
   retimeStartToleranceM: 1,
 } as const;
-
-export const RUN_MPS = NAV_CONTENT.walkMps * NAV_CONTENT.runFactor;
 
 const BEGINNER_MOBS: readonly string[] = PLAY_CONTENT.beginnerMobs;
 
@@ -253,7 +249,11 @@ async function waitStanding(joined: Joined, timeout: number): Promise<Point> {
  * §12.2 step 5-6: fights beginner mobs until one was seen targeting the own character; checks the
  * lock at the first own swing, the walking speed while locked and the unlock after the lockout.
  */
-async function fightLocked(joined: Joined, log: (line: string) => void): Promise<void> {
+async function fightLocked(
+  joined: Joined,
+  speeds: RunSpeeds,
+  log: (line: string) => void,
+): Promise<void> {
   const { zone } = joined;
   const lockoutMs = NAV_CONTENT.lockoutS * 1000;
   for (let fight = 1; fight <= NAV_LIMITS.maxFights; fight++) {
@@ -318,8 +318,8 @@ async function fightLocked(joined: Joined, log: (line: string) => void): Promise
     check(own, `${zone.label}: own player missing`);
     if (Date.now() - lastSwingAt < lockoutMs - 1000 && zone.runState?.locked === true) {
       const aside = { x: own.x + 2, z: own.z };
-      await expectMoveSpeed(joined, aside, true, NAV_CONTENT.walkMps, 'locked by combat');
-      log(`  move_to {run: true} while locked: ${NAV_CONTENT.walkMps} m/s`);
+      await expectMoveSpeed(joined, aside, true, speeds.walkMps, 'locked by combat');
+      log(`  move_to {run: true} while locked: ${speeds.walkMps} m/s`);
     } else {
       log('  (lockout nearly over after the kill: locked move_to check skipped)');
     }
@@ -360,10 +360,8 @@ export async function runNav(options: E2eOptions): Promise<void> {
     const actor = await prepareActor(http, freshNavPlayer(), password, log);
     const n = await join(baseUrl, 'N', actor);
     open.push(n.zone);
-    check(
-      n.zone.welcome?.playerSpeedMps === NAV_CONTENT.walkMps,
-      `N: welcome.playerSpeedMps ${String(n.zone.welcome?.playerSpeedMps)}, NAV_CONTENT expects ${NAV_CONTENT.walkMps}`,
-    );
+    const speeds = runSpeedsOf('N', n.zone.welcome);
+    log(`  ${describeRunSpeeds(speeds)} (welcome)`);
     await expectRunState(n.zone, false, false, NAV_LIMITS.firstRunState);
     const spawn = ownPosition(n);
     check(spawn, 'N: own player missing');
@@ -379,8 +377,14 @@ export async function runNav(options: E2eOptions): Promise<void> {
     await expectRunState(n.zone, true, false);
 
     // 3. Running path ------------------------------------------------------------------------
-    log(`3. move_to ${formatPoint(NAV_POINTS.outsideGate)} with run: true -> ${RUN_MPS} m/s`);
-    const planned = await expectMoveSpeed(n, NAV_POINTS.outsideGate, true, RUN_MPS, 'running');
+    log(`3. move_to ${formatPoint(NAV_POINTS.outsideGate)} with run: true -> ${speeds.runMps} m/s`);
+    const planned = await expectMoveSpeed(
+      n,
+      NAV_POINTS.outsideGate,
+      true,
+      speeds.runMps,
+      'running',
+    );
     check(planned.retimed === undefined, 'N: a freshly planned path carries retimed');
 
     // 4. Walk/run switch mid-path -> re-timed path -----------------------------------------
@@ -396,7 +400,7 @@ export async function runNav(options: E2eOptions): Promise<void> {
     );
     const own = ownPosition(n);
     check(own, 'N: own player missing');
-    const problem = retimedPathMismatch(retimed, planned, NAV_CONTENT.walkMps, own);
+    const problem = retimedPathMismatch(retimed, planned, speeds.walkMps, own);
     check(problem === null, `N: re-timed path: ${problem}`);
     await expectRunState(n.zone, false, false);
     check(
@@ -421,9 +425,9 @@ export async function runNav(options: E2eOptions): Promise<void> {
     n.zone.setRun(true);
     await expectRunState(n.zone, true, false);
     check((await walkRoute(n, NAV_ROUTES.gateToMeadow)) === 'arrived', 'N died on the way');
-    await fightLocked(n, log);
+    await fightLocked(n, speeds, log);
     log('6. unlocked: move_to {run: true} runs again');
-    await expectMoveSpeed(n, NAV_POINTS.meadow, true, RUN_MPS, 'unlocked');
+    await expectMoveSpeed(n, NAV_POINTS.meadow, true, speeds.runMps, 'unlocked');
 
     // 7. Minimap click -----------------------------------------------------------------------
     log(`7. "minimap click": move_to ${NAV_CONTENT.minimapRadiusM} m away diagonally`);

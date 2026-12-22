@@ -12,9 +12,10 @@ import type { ConBandRules, ZoneScene } from '@ronnage/content-schema';
 import type { CollisionGrid, SteerAckSample, SteerReconcileResult } from '@ronnage/shared';
 import { Frustum, Matrix4, Raycaster, Sphere, Vector2, Vector3, type Camera } from 'three';
 import type { Translate } from '../i18n/translator';
-import type { MobSnapshot, PlayerSnapshot } from '../net';
+import { bakedItemCatalog } from '../inventory/item-catalog';
+import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
-import { nextTabTarget, pickEntity } from '../util/targeting';
+import { nextTabTarget, pickEntity, pickHit, preferLootHit } from '../util/targeting';
 import {
   CAMERA_FOLLOW_RATE as YAW_FOLLOW_RATE,
   CameraFollow,
@@ -34,6 +35,7 @@ import {
 import { FloatingTexts } from './floating-text';
 import { LABEL_PRIORITY } from './label-layout';
 import { LevelUpEffects } from './level-up-fx';
+import { LootFigures } from './loot';
 import { MobFigures } from './mobs';
 import { MoveMarker } from './move-marker';
 import { NameplateDeclutter, type BubbleRef, type NameplateRef } from './nameplate-declutter';
@@ -42,6 +44,7 @@ import { SelectionRing } from './selection';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
 import { SelfMotion } from './self-motion';
+import { SkillEffects } from './skill-fx';
 import { smoothingFactor } from './smoothing';
 import { createWorldScene, type WorldScene, type ZoneLayout } from './world-scene';
 
@@ -85,6 +88,8 @@ export class WorldView {
   private readonly world: WorldScene;
   private readonly players: PlayerFigures;
   private readonly mobs: MobFigures;
+  /** M5: ground drops with their labels (render/loot.ts). */
+  private readonly loot: LootFigures;
   private readonly floating: FloatingTexts;
   /** Screen-space nameplate declutter (runs between the WebGL render and the CSS2D layer). */
   private readonly declutter = new NameplateDeclutter();
@@ -93,6 +98,8 @@ export class WorldView {
   /** Frame time of the current frame (the declutter eases shifts with it). */
   private frameDtS = 0;
   private readonly levelUps: LevelUpEffects;
+  /** M7: cast glows, impact bursts and root rings. */
+  private readonly skillFx: SkillEffects;
   private readonly ring: SelectionRing;
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
@@ -137,8 +144,11 @@ export class WorldView {
       { models: this.quality.models },
     );
     this.mobs = new MobFigures(this.world.scene, t, { models: this.quality.models });
+    this.loot = new LootFigures(this.world.scene, t, { catalog: bakedItemCatalog() });
     this.floating = new FloatingTexts(this.world.scene);
     this.levelUps = new LevelUpEffects(this.world.scene);
+    this.skillFx = new SkillEffects(this.world.scene);
+    this.skillFx.setMinimal(!this.quality.models);
     this.ring = new SelectionRing(this.world.scene);
     this.marker = new MoveMarker(this.world.scene);
     this.view = startRenderer(
@@ -247,6 +257,7 @@ export class WorldView {
 
   removePlayer(id: number): void {
     this.players.remove(id);
+    this.skillFx.forget(id);
     if (id === this.selfId) this.forgetSelf();
   }
 
@@ -256,6 +267,36 @@ export class WorldView {
 
   removeMob(id: number): void {
     this.mobs.remove(id);
+    this.skillFx.forget(id);
+  }
+
+  // --- M5 ground loot (docs/milestones/M5.md §10.1) -------------------------------------------
+
+  upsertLoot(loot: LootSnapshot): void {
+    this.loot.upsert(loot);
+  }
+
+  removeLoot(id: number): void {
+    this.loot.remove(id);
+  }
+
+  clearLoot(): void {
+    this.loot.clear();
+  }
+
+  /** A click on a loot label calls `handler` (the app: pick it up). */
+  setLootClick(handler: ((id: number) => void) | null): void {
+    this.loot.setLabelClick(handler);
+  }
+
+  /**
+   * M5: only the drop under a point in normalised device coordinates (-1..1), or null. The M4.8
+   * click handlers use `pick`, which already includes drops.
+   */
+  lootIdAt(ndcX: number, ndcY: number): number | null {
+    this.raycaster.setFromCamera(this.ndc.set(ndcX, ndcY), this.view.camera);
+    const { origin, direction } = this.raycaster.ray;
+    return pickEntity(origin, direction, this.loot.pickCandidates());
   }
 
   /** Latest snapshot of a visible mob. */
@@ -275,16 +316,21 @@ export class WorldView {
   }
 
   /**
-   * Entity under a point in normalised device coordinates (-1..1), mobs and other players, or
-   * null (then the click goes to the ground).
+   * Entity under a point in normalised device coordinates (-1..1): mobs, other players and (M5
+   * §10.6) ground drops, or null (then the click goes to the ground). A drop wins when it is
+   * nearer along the ray or the creature in front of it is a corpse (`preferLootHit`). Only drops
+   * the own character may pick up count: another player's protected drop would only earn a
+   * `not_owner` rejection, so a click on it walks to the ground (or hits the creature) behind it.
    */
   pick(ndcX: number, ndcY: number): number | null {
     this.raycaster.setFromCamera(this.ndc.set(ndcX, ndcY), this.view.camera);
     const { origin, direction } = this.raycaster.ray;
-    return pickEntity(origin, direction, [
+    const entity = pickHit(origin, direction, [
       ...this.mobs.pickCandidates(),
       ...this.players.pickCandidates(),
     ]);
+    const loot = pickHit(origin, direction, this.loot.pickCandidates({ mineOnly: true }));
+    return preferLootHit(entity, loot, (id) => this.mobs.snapshot(id)?.dead === true);
   }
 
   /** Next Tab target among the alive visible mobs around the own character. */
@@ -315,6 +361,23 @@ export class WorldView {
   showLevelUp(entityId: number): void {
     const at = this.players.position(entityId);
     if (at) this.levelUps.spawn(at.x, at.y, at.z, performance.now());
+  }
+
+  // --- M7 skill effects (docs/milestones/M7.md §9.8) -----------------------------------------
+
+  /** Cast glow of an entity (VFX family of the skill), null ends it. */
+  setCasting(entityId: number, vfx: string | null): void {
+    this.skillFx.setCasting(entityId, vfx);
+  }
+
+  /** Impact burst of a skill hit or heal at a visible entity. */
+  showSkillImpact(entityId: number, vfx: string): void {
+    this.skillFx.impact(entityId, vfx, performance.now());
+  }
+
+  /** Root ring under an entity (own character, target) while it is rooted. */
+  setRooted(entityId: number, rooted: boolean): void {
+    this.skillFx.setRooted(entityId, rooted);
   }
 
   // --- M4.7 chat bubbles (docs/milestones/M4.7.md §10.6): created on first use. ---------------
@@ -354,6 +417,7 @@ export class WorldView {
     if (id === this.selfId) return;
     this.selfId = id;
     this.players.setSelf(id);
+    this.loot.setSelf(id);
     this.forgetSelf();
     const snapshot = id === null ? null : this.players.snapshot(id);
     if (snapshot) this.self.authoritative(snapshot);
@@ -415,9 +479,11 @@ export class WorldView {
   clearPlayers(): void {
     this.players.clear();
     this.mobs.clear();
+    this.loot.clear();
     this.floating.clear();
     this.chatBubbles?.clear();
     this.levelUps.clear();
+    this.skillFx.clear();
     this.declutter.reset();
     this.setTarget(null);
     this.selfId = null;
@@ -439,6 +505,7 @@ export class WorldView {
     this.view.setQuality(quality);
     this.players.setModels(quality.models);
     this.mobs.setModels(quality.models);
+    this.skillFx.setMinimal(!quality.models);
     this.lodTimerS = LOD_INTERVAL_S;
     this.world.setQuality(quality);
   }
@@ -452,6 +519,7 @@ export class WorldView {
     this.view.dispose();
     this.players.clear();
     this.mobs.clear();
+    this.loot.dispose();
     if (globalThis.__ronnageRender === this.debug) globalThis.__ronnageRender = undefined;
   }
 
@@ -498,6 +566,7 @@ export class WorldView {
     plates.length = 0;
     this.players.collectNameplates(plates);
     this.mobs.collectNameplates(plates);
+    this.loot.collectLabels(plates);
     this.declutter.update(
       camera,
       width,
@@ -519,6 +588,10 @@ export class WorldView {
       : id === this.targetId
         ? LABEL_PRIORITY.target
         : LABEL_PRIORITY.other;
+
+  /** M7: drawn position of a visible mob or player (bound once). */
+  private readonly fxPositionOf = (id: number) =>
+    this.mobs.position(id) ?? this.players.position(id);
 
   private readonly bubbleOf = (id: number): BubbleRef | null =>
     this.chatBubbles?.anchorOf(id) ?? null;
@@ -543,6 +616,7 @@ export class WorldView {
     this.players.update(dtS, now, selfPose, heightAt);
     const hasSelf = this.players.selfPosition(this.selfPosition);
     this.mobs.update(dtS, now, heightAt, hasSelf ? this.selfPosition : null);
+    this.loot.update(dtS, heightAt, hasSelf ? this.selfPosition : null);
     this.lodTimerS += dtS;
     if (this.lodTimerS >= LOD_INTERVAL_S) {
       this.lodTimerS = 0;
@@ -551,6 +625,7 @@ export class WorldView {
     this.floating.update(now);
     this.chatBubbles?.update(now, (id) => this.players.position(id));
     this.levelUps.update(now);
+    this.skillFx.update(now, this.fxPositionOf);
     const target = this.targetId;
     const mobAt = target === null ? null : this.mobs.position(target);
     const at = mobAt ?? (target === null ? null : this.players.position(target));

@@ -13,13 +13,25 @@
  * record is migrated in `settings-store.ts` (writer W3): `stop` still on its v2 default S moves to
  * X; the new actions get their defaults unless another action already uses that key (then the slot
  * stays empty).
+ *
+ * v4 (M4.8, docs/milestones/M4.8.md §7.3): `controls.clickAttack` ('instant' = a left click on a
+ * creature selects and attacks it at once, the default; 'second_click' = the first click selects,
+ * a click on the already selected creature attacks) and the key action `sit` (default V). A v3
+ * record is migrated in `settings-store.ts` (writer W3): `clickAttack` gets the default, `sit`
+ * gets V unless another action already uses V (then the slot stays empty).
+ *
+ * v5 (M5 + M7, one bump, docs/milestones/M7.md §9.3 and §15): the M5 key actions `pickup` (G) and
+ * `inventory` (I) and the M7 key actions `hotbar_1`…`hotbar_5` (1–5), `target_attacker` (T) and
+ * `skill_book` (K). A v4 record is migrated once in `settings-store.ts`: the M5 actions through
+ * `ADDITIVE_ACTIONS`, then the M7 actions through `migrateBindingsToV5`; each new action gets its
+ * default key only when no other action already uses it.
  */
 import { z } from 'zod';
 import { defaultBindings, isBindableCode, KEY_ACTION_IDS, type KeyActionId } from '../input/keymap';
 
 /** localStorage key; the `v1` suffix and the `version` field both guard future migrations. */
 export const SETTINGS_STORAGE_KEY = 'ronnage.settings.v1';
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 5;
 
 /** Mixer channels: master on top, the other four are buses below it. */
 export const AUDIO_CHANNELS = ['master', 'music', 'sfx', 'ui', 'ambient'] as const;
@@ -87,11 +99,17 @@ export const KeyBindingsSchema = z.strictObject(
   ) as Record<KeyActionId, z.ZodTuple<[typeof KeySlotSchema, typeof KeySlotSchema], null>>,
 );
 
+/** M4.8: what a left click on a creature does (`controls.clickAttack`). */
+export const CLICK_ATTACK_MODES = ['instant', 'second_click'] as const;
+export type ClickAttackMode = (typeof CLICK_ATTACK_MODES)[number];
+
 export const ControlsSettingsSchema = z.strictObject({
   /** Conflicts are allowed by the schema; the rebinding UI prevents them (`findConflicts`). */
   bindings: KeyBindingsSchema,
   /** Run by default; holding a `run_hold` key then walks (effective run = alwaysRun XOR held). */
   alwaysRun: z.boolean(),
+  /** M4.8: left click on a creature attacks at once (`instant`) or on the second click. */
+  clickAttack: z.enum(CLICK_ATTACK_MODES),
 });
 export type ControlsSettings = z.output<typeof ControlsSettingsSchema>;
 
@@ -148,7 +166,7 @@ export const DEFAULT_SETTINGS: ClientSettings = {
   },
   graphics: { quality: 'high', showFps: false },
   camera: { sensitivity: 1, invert: false, autoFollow: true },
-  controls: { bindings: defaultBindings(), alwaysRun: false },
+  controls: { bindings: defaultBindings(), alwaysRun: false, clickAttack: 'instant' },
   interface: {
     uiScale: 1,
     showCompass: true,

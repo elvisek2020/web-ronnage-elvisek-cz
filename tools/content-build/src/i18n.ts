@@ -3,25 +3,36 @@
  * flat `dotted.key -> ICU message` map.
  */
 
-import { parse } from '@formatjs/icu-messageformat-parser';
+import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messageformat-parser';
 import { SERVER_I18N_KEYS } from '@ronnage/content-schema';
 import {
   CHAT_REJECT_REASONS,
   COMBAT_REJECT_REASONS,
+  INVENTORY_REJECT_REASONS,
+  LOOT_REJECT_REASONS,
   ERROR_CODES,
   GM_REJECT_REASONS,
   GM_SUCCESS_KEYS,
   HTTP_ERRORS,
   MOVE_REJECT_REASONS,
+  HOTBAR_REJECT_REASONS,
+  SIT_REJECT_REASONS,
+  SKILL_REJECT_REASONS,
   SOCIAL_REJECT_REASONS,
   SOCIAL_SUCCESS_KEYS,
   SYSTEM_MESSAGE_KEYS,
 } from '@ronnage/protocol';
+import { ACTION_BAR_I18N_KEYS } from './action-bar-i18n-keys';
 import { CHAT_I18N_KEYS } from './chat-i18n-keys';
+import { EVENTS_I18N_KEYS } from './events-i18n-keys';
+import { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
 import { LOOK_I18N_KEYS } from './look-i18n-keys';
+import { MAINTENANCE_I18N_KEYS } from './maintenance-i18n-keys';
 import { NAV_I18N_KEYS } from './nav-i18n-keys';
 import { OPS_I18N_KEYS } from './ops-i18n-keys';
+import { REST_I18N_KEYS } from './rest-i18n-keys';
 import { SHELL_I18N_KEYS } from './shell-i18n-keys';
+import { SKILLS_I18N_KEYS } from './skills-i18n-keys';
 import { STEER_I18N_KEYS } from './steer-i18n-keys';
 
 /**
@@ -151,6 +162,16 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...OPS_I18N_KEYS,
     ...STEER_I18N_KEYS,
     ...CHAT_I18N_KEYS,
+    ...REST_I18N_KEYS,
+    ...ACTION_BAR_I18N_KEYS,
+    // P1.2 (docs/milestones/P1.2.md §8).
+    ...MAINTENANCE_I18N_KEYS,
+    // M5 (docs/milestones/M5.md §8).
+    ...INVENTORY_I18N_KEYS,
+    // M7 (docs/milestones/M7.md §10).
+    ...SKILLS_I18N_KEYS,
+    // M5.1 (docs/milestones/M5.1.md §8).
+    ...EVENTS_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),
@@ -163,6 +184,14 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...Object.values(SOCIAL_REJECT_REASONS).map((reason) => reason.i18nKey),
     ...Object.values(SOCIAL_SUCCESS_KEYS),
     ...Object.values(SYSTEM_MESSAGE_KEYS),
+    // M4.8 (docs/milestones/M4.8.md §3.3).
+    ...Object.values(SIT_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // M5 (docs/milestones/M5.md §3, §8).
+    ...Object.values(LOOT_REJECT_REASONS).map((reason) => reason.i18nKey),
+    ...Object.values(INVENTORY_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // M7 (docs/milestones/M7.md §10).
+    ...Object.values(SKILL_REJECT_REASONS).map((reason) => reason.i18nKey),
+    ...Object.values(HOTBAR_REJECT_REASONS).map((reason) => reason.i18nKey),
   ]),
 ];
 
@@ -208,6 +237,50 @@ export function checkIcuMessage(message: string): string | undefined {
     const kind = error instanceof Error ? error.message : String(error);
     return ICU_ERROR_MESSAGES[kind] ?? `invalid ICU message (${kind})`;
   }
+}
+
+/**
+ * M7 review fix (architecture-1): blocks whose numeric arguments may be fractional (seconds,
+ * metres, scaling) and those argument names. A bare `{seconds}` prints `0.9` under locale cs;
+ * only `{seconds, number}` gives the Czech decimal comma `0,9`.
+ */
+export const DECIMAL_ARGUMENT_BLOCKS: readonly string[] = ['ui.skills.', 'ui.cast.', 'ui.buffs.'];
+export const DECIMAL_ARGUMENT_NAMES: ReadonlySet<string> = new Set([
+  'seconds',
+  'meters',
+  'interval',
+  'power',
+  'scaling',
+  'minutes',
+]);
+
+/**
+ * The first argument of `names` used as a plain `{name}` (not `{name, number}`), also inside
+ * plural/select branches; undefined when none or when the message does not parse.
+ */
+export function findBareNumberArgument(
+  message: string,
+  names: ReadonlySet<string> = DECIMAL_ARGUMENT_NAMES,
+): string | undefined {
+  let elements: MessageFormatElement[];
+  try {
+    elements = parse(message, { requiresOtherClause: true, ignoreTag: true });
+  } catch {
+    return undefined;
+  }
+  const walk = (list: readonly MessageFormatElement[]): string | undefined => {
+    for (const element of list) {
+      if (element.type === TYPE.argument && names.has(element.value)) return element.value;
+      if (element.type === TYPE.plural || element.type === TYPE.select) {
+        for (const option of Object.values(element.options)) {
+          const found = walk(option.value);
+          if (found !== undefined) return found;
+        }
+      }
+    }
+    return undefined;
+  };
+  return walk(elements);
 }
 
 /**

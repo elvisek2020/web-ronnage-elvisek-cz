@@ -14,6 +14,7 @@ import {
   type ChatPayload,
   type ChatStatusMessage,
   ERROR_CODES,
+  EVENT_GM_XP_OFF_KEY,
   GM_REJECT_REASONS,
   GM_SUCCESS_KEYS,
   type GmCommandName,
@@ -122,6 +123,52 @@ export interface ZoneSocialHost {
   enqueueTeleport(member: SocialMember, x: number, z: number): Command;
   /** Sends `error` and closes the connection (moderated leave: despawn without linger). */
   kick(member: SocialMember, error: ProtocolError, reason: 'kick' | 'ban'): void;
+  /** M5 `/gm give`: an item id of the content or the currency id. */
+  isGrantable(itemId: string): boolean;
+  /**
+   * M5 `/gm give`: queues the sim's `inventory.grant` for the member; resolves once the sim
+   * refused it or the InventoryService committed / refused the resulting mutation.
+   */
+  grant(
+    member: SocialMember,
+    itemId: string,
+    qty: number,
+    sourceRef: string,
+  ): Promise<{ ok: true } | { ok: false; reason: string }>;
+  /**
+   * M5.1 `/gm event start|stop|xp` (docs/milestones/M5.1.md §7.4): the room's ZoneEvents. Absent =
+   * every event command answers `events_disabled`.
+   */
+  readonly events?: SocialEvents;
+}
+
+/** Outcome of an event action (ZoneEvents `EventActionOutcome`). */
+export type SocialEventOutcome =
+  | { readonly ok: true; readonly nameKey?: string; readonly factor?: number }
+  | {
+      readonly ok: false;
+      readonly reason: Extract<
+        GmRejectReason,
+        | 'unknown_event'
+        | 'event_running'
+        | 'no_event'
+        | 'invalid_factor'
+        | 'events_disabled'
+        | 'server_closed'
+        | 'error'
+      >;
+      readonly params?: Record<string, string | number>;
+    };
+
+/** The part of ZoneEvents the GM commands use. */
+export interface SocialEvents {
+  precheck(
+    action:
+      { kind: 'start'; eventId: string } | { kind: 'stop' } | { kind: 'xp'; factor: number | null },
+  ): SocialEventOutcome;
+  startInvasion(eventId: string, source: 'gm', by: string): Promise<SocialEventOutcome>;
+  stopInvasion(reason: 'gm', by: string): Promise<SocialEventOutcome>;
+  setManualXp(factor: number | null, by: string): Promise<SocialEventOutcome>;
 }
 
 export interface ZoneSocialDeps {
@@ -396,6 +443,16 @@ export class ZoneSocial {
       return;
     }
 
+    // M5.1 (docs/milestones/M5.1.md §7.4): `/gm event start|stop|xp` have no target.
+    if (
+      payload.cmd === 'event_start' ||
+      payload.cmd === 'event_stop' ||
+      payload.cmd === 'event_xp'
+    ) {
+      await this.eventCommand(run, payload);
+      return;
+    }
+
     // 2. Target: online only.
     const typed = payload.target;
     const target = this.memberByName(typed);
@@ -407,6 +464,11 @@ export class ZoneSocial {
     }
     const targetRef = { accountId: target.accountId, label: target.record.name };
     run.target = target;
+    if (payload.cmd === 'give') {
+      // M5 (M5.md §6.6): giving is harmless, so `self` is allowed and rank protection does not apply.
+      await this.give(run, target, targetRef, payload.itemId, payload.qty);
+      return;
+    }
     if (target.record.id === gm.record.id) {
       if (await this.audit(run, targetRef, 'self', false)) this.gmFinish(run, 'self');
       return;
@@ -456,6 +518,136 @@ export class ZoneSocial {
         this.teleport(run, target);
         return;
     }
+  }
+
+  /**
+   * M5 `/gm give` (M5.md §6.6): unknown id → `unknown_item`; audit row first (its id becomes the
+   * ledger `source_ref` `gm:<audit id>`), then `inventory.grant`; `given` only after the DB
+   * committed, `give_failed` (plus a failure audit row) when the sim or the DB refused.
+   */
+  private async give(
+    run: GmRun,
+    target: SocialMember,
+    targetRef: { accountId: string; label: string },
+    itemId: string,
+    qty: number,
+  ): Promise<void> {
+    if (!this.host.isGrantable(itemId)) {
+      if (await this.audit(run, targetRef, 'unknown_item', false)) {
+        this.gmFinish(run, 'unknown_item', { name: itemId });
+      }
+      return;
+    }
+    let audit: { id: number };
+    try {
+      audit = await this.deps.repository.appendAudit(
+        this.auditEntry(run, targetRef, 'ok', true),
+        new Date(this.deps.now()),
+      );
+    } catch (err) {
+      this.deps.log.error(
+        { err: loggableError(err), accountId: run.gm.accountId, cmd: run.cmd },
+        'gm command: audit write failed, nothing done',
+      );
+      this.gmFinish(run, 'error');
+      return;
+    }
+    const outcome =
+      target.entity !== null && this.host.isLive(target)
+        ? await this.host.grant(target, itemId, qty, `gm:${audit.id}`)
+        : { ok: false as const, reason: 'not_found' };
+    if (outcome.ok) {
+      this.gmFinish(run, 'ok', { name: target.record.name, qty, item: itemId });
+      return;
+    }
+    this.deps.log.info(
+      { accountId: run.gm.accountId, cmd: run.cmd, reason: outcome.reason },
+      'gm give failed',
+    );
+    try {
+      await this.deps.repository.appendAudit(
+        this.auditEntry(run, targetRef, 'give_failed', false),
+        new Date(this.deps.now()),
+      );
+    } catch (err) {
+      this.deps.log.error(
+        { err: loggableError(err), cmd: run.cmd },
+        'gm give: failure audit failed',
+      );
+    }
+    this.gmFinish(run, 'give_failed');
+  }
+
+  /**
+   * M5.1 event commands (docs/milestones/M5.1.md §3.4, §7.4): the synchronous checks decide the
+   * audit result (`ok` or the reject reason), the audit row is written first, then ZoneEvents acts
+   * (resolved from the next tick). A refusal the sim decides later (a race, e.g. the run ended in
+   * between) gets a second audit row with that reason, like a failed `/gm give`.
+   */
+  private async eventCommand(
+    run: GmRun,
+    payload: Extract<GmCommandPayload, { cmd: 'event_start' | 'event_stop' | 'event_xp' }>,
+  ): Promise<void> {
+    const events = this.host.events;
+    const by = this.actorOf(run).label;
+    const finish = (outcome: SocialEventOutcome) => {
+      if (!outcome.ok) {
+        this.gmFinish(run, outcome.reason, outcome.params);
+      } else if (payload.cmd === 'event_xp') {
+        if (payload.factor === null) this.gmFinish(run, 'ok', undefined, EVENT_GM_XP_OFF_KEY);
+        else this.gmFinish(run, 'ok', { factor: outcome.factor ?? payload.factor });
+      } else {
+        this.gmFinish(run, 'ok', outcome.nameKey ? { event: outcome.nameKey } : undefined);
+      }
+    };
+    if (!events) {
+      if (await this.audit(run, null, 'events_disabled', false)) {
+        this.gmFinish(run, 'events_disabled');
+      }
+      return;
+    }
+    const action =
+      payload.cmd === 'event_start'
+        ? ({ kind: 'start', eventId: payload.eventId } as const)
+        : payload.cmd === 'event_stop'
+          ? ({ kind: 'stop' } as const)
+          : ({ kind: 'xp', factor: payload.factor } as const);
+    const check = events.precheck(action);
+    if (!(await this.audit(run, null, check.ok ? 'ok' : check.reason, check.ok))) return;
+    if (!check.ok) {
+      finish(check);
+      return;
+    }
+    let outcome: SocialEventOutcome;
+    try {
+      outcome =
+        action.kind === 'start'
+          ? await events.startInvasion(action.eventId, 'gm', by)
+          : action.kind === 'stop'
+            ? await events.stopInvasion('gm', by)
+            : await events.setManualXp(action.factor, by);
+    } catch (err) {
+      this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'gm event command failed');
+      outcome = { ok: false, reason: 'error' };
+    }
+    if (!outcome.ok) {
+      this.deps.log.info(
+        { accountId: run.gm.accountId, cmd: run.cmd, reason: outcome.reason },
+        'gm event command refused by the simulation',
+      );
+      try {
+        await this.deps.repository.appendAudit(
+          this.auditEntry(run, null, outcome.reason, false),
+          new Date(this.deps.now()),
+        );
+      } catch (err) {
+        this.deps.log.error(
+          { err: loggableError(err), cmd: run.cmd },
+          'gm event command: failure audit failed',
+        );
+      }
+    }
+    finish(outcome);
   }
 
   private actorOf(run: GmRun): ModerationActor {
@@ -665,11 +857,13 @@ export class ZoneSocial {
     run: GmRun,
     result: 'ok' | GmRejectReason,
     params?: Record<string, string | number>,
+    /** M5.1: success key override (`event_xp` off → `ui.gm.result.event_xp_off`). */
+    successKey?: string,
   ): void {
     this.deps.metrics.gmCommands.inc({ cmd: run.cmd, result });
     const message: GmResultMessage =
       result === 'ok'
-        ? { cmd: run.cmd, ok: true, i18nKey: GM_SUCCESS_KEYS[run.cmd] }
+        ? { cmd: run.cmd, ok: true, i18nKey: successKey ?? GM_SUCCESS_KEYS[run.cmd] }
         : { cmd: run.cmd, ok: false, reason: result, i18nKey: GM_REJECT_REASONS[result].i18nKey };
     if (params) message.params = params;
     if (this.host.isLive(run.gm)) run.gm.client.send('gm_result', message);

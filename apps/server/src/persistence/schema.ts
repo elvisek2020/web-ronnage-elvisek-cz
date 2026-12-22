@@ -3,6 +3,7 @@
  * every UPDATE must `SET version = version + 1 WHERE id = ? AND version = ?`.
  * After editing this file run `pnpm db:generate` and commit the new migration in drizzle/.
  */
+import type { EventKind, EventOutcome, MaintenanceReason } from '@ronnage/protocol';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -14,6 +15,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -151,12 +153,134 @@ export const character = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     /** Last time the character left the world (null = never played). */
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    /**
+     * M5 (ADR 0027): currency balance. Changed ONLY by the InventoryService transaction (with
+     * `item_ledger` rows), never by `saveState`; guarded by `inventory_version`, not `version`.
+     */
+    currency: bigint('currency', { mode: 'number' }).notNull().default(0),
+    /**
+     * M5: +1 per committed inventory transaction (the sim's `Inventory.revision`). The service
+     * locks the character row (`SELECT … FOR UPDATE`) and refuses a mutation planned against
+     * another value (`conflict`). Independent of `version` (position/HP saves never conflict with
+     * inventory changes).
+     */
+    inventoryVersion: integer('inventory_version').notNull().default(0),
+    /** M5: when the class starter kit was granted (null = not yet; granted on the first load). */
+    starterKitAt: timestamp('starter_kit_at', { withTimezone: true }),
     version: integer('version').notNull().default(1),
   },
   (table) => [
     uniqueIndex('character_name_key_uq').on(table.nameKey),
     index('character_account_id_idx').on(table.accountId),
+    check('character_currency_ck', sql`${table.currency} >= 0`),
   ],
+);
+
+/** M5: the ledger reasons (= `INVENTORY_REASONS` of @ronnage/protocol). */
+export const LEDGER_REASONS = [
+  'loot',
+  'equip',
+  'unequip',
+  'move',
+  'destroy',
+  'use',
+  'gm_grant',
+  'starter_kit',
+  // M5.1 (ADR 0033, migration 0010_m5_1_events).
+  'event_reward',
+] as const;
+export type LedgerReason = (typeof LEDGER_REASONS)[number];
+
+/** M5: ledger row kinds (= `LEDGER_OPS` of @ronnage/shared). */
+export const LEDGER_ROW_OPS = ['create', 'delete', 'qty', 'move', 'currency'] as const;
+export type LedgerRowOp = (typeof LEDGER_ROW_OPS)[number];
+
+/**
+ * M5 (ADR 0027): one item stack of a character in a bag place (`bag:<n>`) or on the paper doll
+ * (`equip:<slot>`), slot key format of @ronnage/shared. Written ONLY by the InventoryService inside
+ * its transaction, which holds the character row lock, so rows need no `version` (the character's
+ * `inventory_version` is the optimistic guard). `tmp:<id>` slots exist only inside a transaction
+ * (swaps under the unique index). Destroyed stacks are deleted; `item_ledger` keeps their history.
+ */
+export const itemInstance = pgTable(
+  'item_instance',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    /** Content id (`item.oak_cudgel`). */
+    itemId: text('item_id').notNull(),
+    qty: integer('qty').notNull(),
+    slot: text('slot').notNull(),
+    /** Ledger reason of the transaction that created the stack. */
+    createdReason: text('created_reason').$type<LedgerReason>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('item_instance_character_slot_uq').on(table.characterId, table.slot),
+    check('item_instance_qty_ck', sql`${table.qty} >= 1`),
+    check(
+      'item_instance_slot_ck',
+      sql`${table.slot} ~ '^(bag:(0|[1-9][0-9]?)|equip:(right_hand|left_hand|head|chest|legs|hands|feet)|tmp:.+)$'`,
+    ),
+  ],
+);
+
+/**
+ * M5 (ADR 0027): append-only audit of every item and currency movement. One InventoryService
+ * transaction = one `tx_id` with one row per `LedgerEntry` (@ronnage/shared `applyInventoryOps`).
+ * Per character and item the sum of `qty_delta` equals the quantity held, the sum of
+ * `currency_delta` equals `character.currency` (DB test + `inventory verify` CLI). A trigger in
+ * migration 0007 rejects UPDATE, DELETE and TRUNCATE. No foreign keys (the audit outlives
+ * characters and items).
+ */
+export const itemLedger = pgTable(
+  'item_ledger',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    txId: uuid('tx_id').notNull(),
+    characterId: uuid('character_id').notNull(),
+    reason: text('reason').$type<LedgerReason>().notNull(),
+    op: text('op').$type<LedgerRowOp>().notNull(),
+    instanceId: uuid('instance_id'),
+    itemId: text('item_id'),
+    qtyDelta: integer('qty_delta').notNull().default(0),
+    currencyDelta: bigint('currency_delta', { mode: 'number' }).notNull().default(0),
+    fromSlot: text('from_slot'),
+    toSlot: text('to_slot'),
+    /** Loot key (`<room instance>:<drop entity>`), `gm:<audit id>`, … (null when none). */
+    sourceRef: text('source_ref'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('item_ledger_character_id_id_idx').on(table.characterId, table.id),
+    index('item_ledger_tx_id_idx').on(table.txId),
+    index('item_ledger_created_at_idx').on(table.createdAt),
+    check(
+      'item_ledger_reason_ck',
+      sql`${table.reason} in ('loot', 'equip', 'unequip', 'move', 'destroy', 'use', 'gm_grant', 'starter_kit', 'event_reward')`,
+    ),
+    check('item_ledger_op_ck', sql`${table.op} in ('create', 'delete', 'qty', 'move', 'currency')`),
+  ],
+);
+
+/**
+ * M5 (ADR 0028): one row per ground drop ever picked up, inserted in the pickup transaction; the
+ * primary key makes a second pickup of the same drop fail (`already_claimed`) even if two
+ * transactions race. `loot_key` = `<room instance uuid>:<drop entity id>` (unique across restarts).
+ * Rows older than LOOT_CLAIM_RETENTION_DAYS are deleted by housekeeping.
+ */
+export const lootClaim = pgTable(
+  'loot_claim',
+  {
+    lootKey: text('loot_key').primaryKey(),
+    characterId: uuid('character_id').notNull(),
+    txId: uuid('tx_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('loot_claim_created_at_idx').on(table.createdAt)],
 );
 
 /**
@@ -400,6 +524,176 @@ export const gmAudit = pgTable(
   ],
 );
 
+/**
+ * P1.2 (ADR 0026, docs/milestones/P1.2.md §4.1): announced maintenance windows. The operator CLI
+ * (`maintenance announce|cancel`) writes rows, the server polls the open one every
+ * MAINTENANCE_POLL_INTERVAL_S. At most one window is open (neither cancelled nor completed), enforced
+ * by the partial unique index. Rows are kept as history (tiny table, no retention).
+ */
+export const maintenanceWindow = pgTable(
+  'maintenance_window',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** When the server stops accepting joins, saves everyone and closes the connections. */
+    shutdownAt: timestamp('shutdown_at', { withTimezone: true }).notNull(),
+    /** `MAINTENANCE_REASONS` of @ronnage/protocol, or null (no reason line). */
+    reason: text('reason').$type<MaintenanceReason>(),
+    announcedAt: timestamp('announced_at', { withTimezone: true }).notNull().defaultNow(),
+    /** Operator label (`cli[:<operator>]`), like `gm_audit.actor_label`. */
+    announcedBy: text('announced_by').notNull(),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledBy: text('cancelled_by'),
+    /** Set by the first server process that starts after `shutdown_at` (the maintenance is over). */
+    completedAt: timestamp('completed_at', { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('maintenance_window_one_open_idx')
+      .on(sql`(true)`)
+      .where(sql`${table.cancelledAt} IS NULL AND ${table.completedAt} IS NULL`),
+    index('maintenance_window_announced_at_idx').on(table.announcedAt),
+    check(
+      'maintenance_window_reason_ck',
+      sql`${table.reason} IS NULL OR ${table.reason} in ('update', 'fix', 'database', 'hardware')`,
+    ),
+  ],
+);
+
+/**
+ * P1.2 (ADR 0026, docs/milestones/P1.2.md §5.4): aggregated heat map of player positions. One row
+ * per zone, UTC hour and 8 m cell (`TELEMETRY_HEAT_CELL_M`); `samples` = player samples taken every
+ * TELEMETRY_SAMPLE_INTERVAL_S in that cell and hour. No account or character ids (pseudonymous by
+ * construction). Upserted by the server (`samples = samples + excluded.samples`), deleted by the
+ * housekeeping job after TELEMETRY_RETENTION_DAYS (90).
+ */
+export const telemetryHeat = pgTable(
+  'telemetry_heat',
+  {
+    zoneId: text('zone_id').notNull(),
+    /** Start of the UTC hour of the samples. */
+    bucketStart: timestamp('bucket_start', { withTimezone: true }).notNull(),
+    /** floor(x / 8), floor(z / 8) (0..127 on a 1024 m zone). */
+    cellX: smallint('cell_x').notNull(),
+    cellZ: smallint('cell_z').notNull(),
+    samples: integer('samples').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.zoneId, table.bucketStart, table.cellX, table.cellZ] }),
+    index('telemetry_heat_bucket_start_idx').on(table.bucketStart),
+    check('telemetry_heat_samples_ck', sql`${table.samples} > 0`),
+  ],
+);
+
+/** M7: kinds of hotbar rows (`empty` = a slot the player cleared on purpose). */
+export const HOTBAR_ENTRY_TYPES = ['action', 'skill', 'empty'] as const;
+export type HotbarEntryType = (typeof HOTBAR_ENTRY_TYPES)[number];
+
+/**
+ * M7 (ADR 0032): the action bar of a character, one row per slot (0-based, slot 0 = key 1).
+ * A character without rows has the default bar (attack, sit, first class skills); the first
+ * `hotbar_set` writes every slot of the bar in one transaction (cleared slots as `empty` with
+ * ref ''), so "default" and "cleared" stay distinguishable. `ref` = `attack`/`sit` for actions,
+ * the skill id for skills. Rows are replaced as a whole bar (delete + insert), never updated in
+ * place, so there is no `version`. Deleted with the character.
+ */
+export const characterHotbar = pgTable(
+  'character_hotbar',
+  {
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    slot: smallint('slot').notNull(),
+    type: text('type').$type<HotbarEntryType>().notNull(),
+    ref: text('ref').notNull().default(''),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.characterId, table.slot] }),
+    check('character_hotbar_slot_ck', sql`${table.slot} >= 0 and ${table.slot} < 12`),
+    check('character_hotbar_type_ck', sql`${table.type} in ('action', 'skill', 'empty')`),
+  ],
+);
+
+/** M5.1: actions of the operator request queue (`event_request.action`). */
+export const EVENT_REQUEST_ACTIONS = ['start', 'stop', 'xp'] as const;
+export type EventRequestAction = (typeof EVENT_REQUEST_ACTIONS)[number];
+
+/**
+ * M5.1 (ADR 0033, docs/milestones/M5.1.md §4.1): history of invasions and MANUAL XP boosts (the
+ * scheduled weekend boost is derived from content and never stored). The server inserts a row when
+ * a run starts and closes it when it ends; at most one open row per zone and kind (partial unique
+ * index). A server start closes open invasion rows (`aborted`, a run never survives a restart) and
+ * re-applies an open, unexpired manual boost. Read by the `events` CLI (`status`, `history`).
+ */
+export const eventRun = pgTable(
+  'event_run',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Content id (`event.ashen_raid`) or `xp_boost`. */
+    eventId: text('event_id').notNull(),
+    kind: text('kind').$type<EventKind>().notNull(),
+    zoneId: text('zone_id').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    /** `schedule`, `gm:<character name>` or `cli[:<operator>]`. */
+    startedBy: text('started_by').notNull(),
+    /** xp_boost only: the manual factor. */
+    xpFactor: doublePrecision('xp_factor'),
+    /** xp_boost: when the manual boost ends by itself (`manual_max_hours`); invasion: time limit. */
+    endsAt: timestamp('ends_at', { withTimezone: true }),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    /** Invasion: `EVENT_OUTCOMES`; xp_boost: `stopped` (off/replaced), `aborted`, or null (expired by time). */
+    outcome: text('outcome').$type<EventOutcome>(),
+    endedBy: text('ended_by'),
+    /** Invasion statistics written when the run ends (null for boosts). */
+    wavesTotal: integer('waves_total'),
+    wavesCleared: integer('waves_cleared'),
+    contributors: integer('contributors'),
+    rewarded: integer('rewarded'),
+  },
+  (table) => [
+    uniqueIndex('event_run_one_open_idx')
+      .on(table.zoneId, table.kind)
+      .where(sql`${table.endedAt} IS NULL`),
+    index('event_run_started_at_idx').on(table.startedAt),
+    check('event_run_kind_ck', sql`${table.kind} in ('invasion', 'xp_boost')`),
+    check(
+      'event_run_outcome_ck',
+      sql`${table.outcome} IS NULL OR ${table.outcome} in ('success', 'failure', 'stopped', 'aborted')`,
+    ),
+  ],
+);
+
+/**
+ * M5.1 (ADR 0033, docs/milestones/M5.1.md §4.1): operator requests from the `events` CLI to the
+ * running server (DB poll like P1.2 maintenance: the CLI never talks to the server directly). The
+ * server reads unhandled rows oldest first every EVENTS_POLL_INTERVAL_S, applies them and writes
+ * `handled_at` + `result` (`ok` or a reject reason); the CLI waits for that. Unhandled rows older
+ * than `EVENT_REQUEST_MAX_AGE_S` are answered `expired` instead of applied (a stopped server must not
+ * start a forgotten invasion hours later).
+ */
+export const eventRequest = pgTable(
+  'event_request',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    action: text('action').$type<EventRequestAction>().notNull(),
+    /** `start`: the invasion id. */
+    eventId: text('event_id'),
+    /** `xp`: the factor, null = off. */
+    xpFactor: doublePrecision('xp_factor'),
+    /** `cli[:<operator>]`. */
+    requestedBy: text('requested_by').notNull(),
+    requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
+    handledAt: timestamp('handled_at', { withTimezone: true }),
+    /** `ok` or a reject reason (`unknown_event`, `event_running`, `no_event`, `invalid_factor`, `events_disabled`, `server_closed`, `expired`, `error`). */
+    result: text('result'),
+  },
+  (table) => [
+    index('event_request_pending_idx')
+      .on(table.id)
+      .where(sql`${table.handledAt} IS NULL`),
+    check('event_request_action_ck', sql`${table.action} in ('start', 'stop', 'xp')`),
+  ],
+);
+
 export type Account = typeof account.$inferSelect;
 export type NewAccount = typeof account.$inferInsert;
 export type EmailVerificationToken = typeof emailVerificationToken.$inferSelect;
@@ -416,3 +710,13 @@ export type AccountBlock = typeof accountBlock.$inferSelect;
 export type AccountSanction = typeof accountSanction.$inferSelect;
 export type PlayerReport = typeof playerReport.$inferSelect;
 export type GmAudit = typeof gmAudit.$inferSelect;
+export type MaintenanceWindow = typeof maintenanceWindow.$inferSelect;
+export type TelemetryHeat = typeof telemetryHeat.$inferSelect;
+export type ItemInstance = typeof itemInstance.$inferSelect;
+export type NewItemInstance = typeof itemInstance.$inferInsert;
+export type ItemLedger = typeof itemLedger.$inferSelect;
+export type NewItemLedger = typeof itemLedger.$inferInsert;
+export type LootClaim = typeof lootClaim.$inferSelect;
+export type CharacterHotbarRow = typeof characterHotbar.$inferSelect;
+export type EventRun = typeof eventRun.$inferSelect;
+export type EventRequest = typeof eventRequest.$inferSelect;

@@ -8,9 +8,10 @@
  *   │ Choď klávesami W A S D, nebo klikni …   │
  *   └─────────────────────────────────────────┘
  */
-import type { Tutorial } from '@ronnage/content-schema';
+import type { Tutorial, TutorialSettingParam } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText, type KeyBindings } from '../../input/keymap';
+import type { ClickAttackMode } from '../../settings/settings-schema';
 import { el } from '../dom';
 import { icon } from '../icons';
 import { stepNumber, type TutorialProgress } from './tutorial-model';
@@ -45,6 +46,16 @@ export function stepKeyParams(
   return params;
 }
 
+/**
+ * M4.8: ICU params every step text and title gets from the settings (`TUTORIAL_SETTING_PARAMS`):
+ * `click_attack` = `controls.clickAttack`, so the attack step matches the left-click mode.
+ */
+export function stepSettingParams(
+  clickAttack: ClickAttackMode,
+): Record<TutorialSettingParam, string> {
+  return { click_attack: clickAttack };
+}
+
 /** Texts of the panel for a view; null when the panel is hidden. */
 export function tutorialPanelContent(
   tutorial: Tutorial | null,
@@ -52,6 +63,7 @@ export function tutorialPanelContent(
   progress: TutorialProgress | null,
   t: Translate,
   bindings: KeyBindings,
+  clickAttack: ClickAttackMode = 'instant',
 ): TutorialPanelContent | null {
   if (!tutorial || view.kind === 'hidden') return null;
   const title = t('ui.tutorial.title');
@@ -73,7 +85,10 @@ export function tutorialPanelContent(
   return {
     title,
     heading: t(step.title_key),
-    text: t(step.text_key, stepKeyParams(step.keys, bindings, t)),
+    text: t(step.text_key, {
+      ...stepSettingParams(clickAttack),
+      ...stepKeyParams(step.keys, bindings, t),
+    }),
     progress: t('ui.tutorial.progress', number),
     dismiss: t('ui.tutorial.dismiss'),
     done: false,

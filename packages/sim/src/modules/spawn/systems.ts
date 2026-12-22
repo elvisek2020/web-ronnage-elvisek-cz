@@ -1,11 +1,13 @@
 import type { SystemDef } from '../../core';
+import { Mob } from './components';
 import { spawnSlot } from './slots';
 import { spawnStateOf } from './state';
 
 /**
  * `spawn.respawn` (pre_update, order 0): removes corpses whose `corpse_s` elapsed
  * (`spawn.mob_removed` + destroy) and spawns replacements whose `respawn_s` elapsed (M3.md §5.5).
- * Slots ascending; within a slot the corpse removal comes first.
+ * Slots ascending; within a slot the corpse removal comes first. M5.1: then the corpses of slot-less
+ * mobs (`spawnMobAt`) whose `corpse_s` elapsed.
  */
 export const respawnSystem: SystemDef = {
   id: 'spawn.respawn',
@@ -14,17 +16,33 @@ export const respawnSystem: SystemDef = {
   run(ctx) {
     const { world, clock, bus } = ctx;
     const now = clock.nowMs;
-    for (const slot of spawnStateOf(world).slots) {
+    const state = spawnStateOf(world);
+    for (const slot of state.slots) {
       while (slot.corpses.length > 0 && (slot.corpses[0]?.removeAtMs ?? Infinity) <= now) {
         const corpse = slot.corpses.shift();
         if (!corpse) break;
         if (world.exists(corpse.entity)) {
-          bus.emit('spawn.mob_removed', { entity: corpse.entity, templateId: slot.mobId });
+          // M5: the corpse's own template (a named rare mob replaces the slot's base mob).
+          const templateId = world.get(corpse.entity, Mob)?.templateId ?? slot.mobId;
+          bus.emit('spawn.mob_removed', { entity: corpse.entity, templateId });
           world.destroyEntity(corpse.entity);
         }
       }
       if (slot.entity === null && slot.respawnAtMs !== null && now >= slot.respawnAtMs) {
         spawnSlot(ctx, slot);
+      }
+    }
+    // M5.1: corpses of slot-less mobs (`spawnMobAt`), after the slots.
+    while (
+      state.looseCorpses.length > 0 &&
+      (state.looseCorpses[0]?.removeAtMs ?? Infinity) <= now
+    ) {
+      const corpse = state.looseCorpses.shift();
+      if (!corpse) break;
+      if (world.exists(corpse.entity)) {
+        const templateId = world.get(corpse.entity, Mob)?.templateId ?? '';
+        bus.emit('spawn.mob_removed', { entity: corpse.entity, templateId });
+        world.destroyEntity(corpse.entity);
       }
     }
   },

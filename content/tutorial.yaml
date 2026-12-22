@@ -26,7 +26,7 @@ steps:
   - id: attack
     title_key: ui.tutorial.step.attack.title
     text_key: ui.tutorial.step.attack.text
-    keys: { attack: attack }
+    keys: { attack: attack, sit: sit }
     trigger: { type: auto_attack }
   - id: map
     title_key: ui.tutorial.step.map.title

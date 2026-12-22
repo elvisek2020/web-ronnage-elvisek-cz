@@ -1,0 +1,13 @@
+id: item.runecarved_staff
+name_key: item.runecarved_staff.name
+type: weapon
+slot: right_hand
+rarity: epic
+icon: staff
+visual: asset.staff
+classes: [class.rune_mage]
+req_level: 6
+stats: { patk: 13, matk: 16 }
+price: 1250
+stackable: false
+enchantable: true

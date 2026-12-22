@@ -72,3 +72,10 @@ znamenala nový ukazatel, regeneraci a balanc. Pohyb je autoritativní na server
   zvlášť. Prodleva 0 s běh v boji povolí.
 - Loadtest a `sim:run` mají boty, kteří běhají; invariant hlídá, že zamčená postava neběží.
 - Pozdější WASD (M4.6) přidá `steer {…, run?}` se stejným modulem `locomotion`.
+- _Dodatek M4.8.1 (prosinec 2026):_ `run_factor` se zvýšil z 1,4 na **1,8** (běh 9 m/s, +80 %),
+  bez změny kódu serveru, simulace i protokolu (rozsah 1–2 platí dál). Důsledky: krok za tick
+  je 0,9 m (922/1024 m), kolize řízení ho dělí na 4 podkroky po nejvýš půl buňky, takže zdi
+  platí přesně; běžící hráč mimo boj uteče i rychlejším mobům (vlk 6 m/s), v boji se nic nemění
+  (bojová prodleva). Klient zvedl strop zrychlení klipu běhu na 1,8× (`RUN_CLIP_SCALE_MAX`),
+  `run_clip_speed_mps` zůstává 5. E2E `nav`/`steer` a boti berou rychlosti z `welcome`, testovací
+  balance serveru a simulace drží 1,4 záměrně.

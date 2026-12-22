@@ -9,6 +9,7 @@ import type {
   CharacterVisuals,
   ClipRef,
   GearMount,
+  ItemCatalog,
   TintTarget,
 } from '@ronnage/content-schema';
 import { decodeAppearance } from '@ronnage/protocol';
@@ -66,6 +67,34 @@ export function rulesOfCatalog(catalog: RenderCatalog): AppearanceRules {
   return rules;
 }
 
+/**
+ * M5: gear asset ids from the equipped items (`PlayerState.weapon/offhand` → item catalog
+ * `visual`). `null` = nothing in that hand; `undefined` = the class default (lobby preview, and an
+ * equipped item without its own model).
+ */
+export interface EquippedGear {
+  readonly weapon?: string | null;
+  readonly offhand?: string | null;
+}
+
+/**
+ * M5: the gear of a world figure from `PlayerState.weapon` / `offhand` (item ids): '' = nothing in
+ * that hand, an item with a `visual` = that model, an item without one (or unknown to this build)
+ * = the class default.
+ */
+export function equippedGearOf(
+  weapon: string,
+  offhand: string,
+  catalog: ItemCatalog | null,
+): EquippedGear {
+  const visualOf = (itemId: string): string | null | undefined => {
+    if (itemId === '') return null;
+    const entry = catalog && Object.hasOwn(catalog.items, itemId) ? catalog.items[itemId] : null;
+    return entry?.visual ?? undefined;
+  };
+  return { weapon: visualOf(weapon), offhand: visualOf(offhand) };
+}
+
 const DEFAULT_MOUNTS: Record<'weapon' | 'offhand', GearMount> = {
   weapon: { socket: 'hand_r', position: [0, 0, 0], rotation_deg: [0, 0, 0], scale: 1 },
   offhand: { socket: 'hand_l', position: [0, 0, 0], rotation_deg: [0, 0, 0], scale: 1 },
@@ -73,13 +102,15 @@ const DEFAULT_MOUNTS: Record<'weapon' | 'offhand', GearMount> = {
 
 /**
  * Resolves a selection (object from HTTP/meta or an encoded `PlayerState.appearance` string) for
- * `classId`. Never throws; unknown slots/options fall back to the class defaults.
+ * `classId`. Never throws; unknown slots/options fall back to the class defaults. M5: `equipped`
+ * replaces the class default gear per hand (world figures; the lobby passes nothing).
  */
 export function resolveLook(
   catalog: RenderCatalog | null,
   classId: string,
   classColor: string,
   selection: unknown,
+  equipped?: EquippedGear,
 ): CharacterLook {
   const source = typeof selection === 'string' ? decodeAppearance(selection) : selection;
   if (!catalog) {
@@ -142,12 +173,17 @@ export function resolveLook(
 
   const gear: GearPiece[] = [];
   const mounts = catalog.visuals.characters.gear;
-  for (const [slot, assetId] of [
+  for (const [slot, classAsset] of [
     ['weapon', classVisual?.weapon],
     ['offhand', classVisual?.offhand],
   ] as const) {
-    if (assetId === undefined) continue;
-    gear.push({ assetId, mount: mounts[assetId] ?? DEFAULT_MOUNTS[slot] });
+    const chosen = equipped?.[slot];
+    const assetId = chosen === undefined ? classAsset : chosen;
+    if (assetId === undefined || assetId === null) continue;
+    const mount = Object.hasOwn(mounts, assetId)
+      ? mounts[assetId as keyof typeof mounts]
+      : undefined;
+    gear.push({ assetId, mount: mount ?? DEFAULT_MOUNTS[slot] });
   }
 
   return {

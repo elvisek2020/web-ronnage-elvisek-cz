@@ -1,0 +1,23 @@
+# M5: named rare weaver at the hollow's edge (zone spawn `rare` of the forest weavers, chance 0.05).
+id: mob.silkmother
+name_key: mob.silkmother.name
+level: 5
+rank: rare
+appearance: { model: spider, color: '#8c7aa8', scale: 1.35 }
+stats:
+  {
+    hp: 260,
+    mp: 0,
+    patk: 20,
+    pdef: 12,
+    matk: 0,
+    mdef: 14,
+    atk_speed: 1.0,
+    move_speed: 5.0,
+    attack_range: 1.8,
+  }
+ai: { type: aggressive, aggro_range: 7, leash_range: 22 }
+xp: 220
+sp: 16
+drop_table: drop.silkmother
+respawn_s: 20

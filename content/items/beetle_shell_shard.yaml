@@ -1,0 +1,7 @@
+id: item.beetle_shell_shard
+name_key: item.beetle_shell_shard.name
+type: material
+rarity: common
+icon: shell
+price: 3
+stackable: true

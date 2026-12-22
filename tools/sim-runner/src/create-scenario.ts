@@ -1,5 +1,8 @@
 /** Scenario factory of the CLI (separate file: combat-scenario.ts builds on scenario.ts). */
 import { createCombatScenario } from './combat-scenario';
+import { createInvasionScenario } from './invasion-scenario';
+import { createLootScenario } from './loot-scenario';
+import { createSkillsScenario } from './skills-scenario';
 import { createSteerScenario } from './steer-scenario';
 import {
   createIdleScenario,
@@ -13,5 +16,8 @@ export function createScenario(name: ScenarioName, options: WalkersOptions): Sce
   if (name === 'idle') return createIdleScenario(options.content);
   if (name === 'combat') return createCombatScenario(options);
   if (name === 'steer') return createSteerScenario(options);
+  if (name === 'loot') return createLootScenario(options);
+  if (name === 'skills') return createSkillsScenario(options);
+  if (name === 'invasion') return createInvasionScenario(options);
   return createWalkersScenario(options);
 }

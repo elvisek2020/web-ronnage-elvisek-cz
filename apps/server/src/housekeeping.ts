@@ -2,14 +2,17 @@
  * Periodic housekeeping of the server process (P1, docs/milestones/P1.md §5): bug report
  * retention (BUG_REPORT_RETENTION_DAYS, ADR 0019), stale password reset tokens (ADR 0018) and,
  * since M4.7 (docs/milestones/M4.7.md §6.6), resolved player reports
- * (PLAYER_REPORT_RETENTION_DAYS). index.ts starts it after the database is migrated and stops it
- * on shutdown.
+ * (PLAYER_REPORT_RETENTION_DAYS), since P1.2 (docs/milestones/P1.2.md §5.4), heat map rows
+ * (`telemetry_heat`, TELEMETRY_RETENTION_DAYS) and, since M5 (docs/milestones/M5.md §6.8,
+ * ADR 0028), loot claims (LOOT_CLAIM_RETENTION_DAYS; the item ledger is never deleted). index.ts
+ * starts it after the database is migrated and stops it on shutdown.
  */
 import type { PasswordResetRepository } from './auth/types';
 import type { BugReportRepository } from './bug-reports/types';
 import { loggableError, type Logger } from './logger';
 import type { ServerMetrics } from './metrics';
 import type { ModerationRepository } from './moderation/types';
+import type { TelemetryHeatRepository } from './telemetry/types';
 
 /** Used/expired reset tokens are kept this long after `used_at`/`expires_at` (debugging), then deleted. */
 export const RESET_TOKEN_GRACE_MS = 24 * 3600 * 1000;
@@ -24,6 +27,22 @@ export interface HousekeepingDeps {
   readonly playerReports: Pick<ModerationRepository, 'deleteResolvedReportsBefore'>;
   /** PLAYER_REPORT_RETENTION_DAYS: resolved reports are kept this long after `resolved_at`. */
   readonly playerReportRetentionDays: number;
+  /**
+   * P1.2 (docs/milestones/P1.2.md §5.4): heat map rows (`telemetry_heat`) older than
+   * `telemetryRetentionDays` are deleted (step kind `telemetry_heat`). Optional so older callers
+   * compile; both must be set for the step to run.
+   */
+  readonly telemetryHeat?: Pick<TelemetryHeatRepository, 'deleteOlderThan'>;
+  /** TELEMETRY_RETENTION_DAYS (default 90). */
+  readonly telemetryRetentionDays?: number;
+  /**
+   * M5: `loot_claim` rows (ADR 0028). A claim only matters while its room instance runs (the key
+   * contains the instance id), so old rows are only kept for investigations. Optional: without it
+   * the step is skipped (tests of the older steps).
+   */
+  readonly lootClaims?: { deleteOlderThan(before: Date): Promise<number> };
+  /** LOOT_CLAIM_RETENTION_DAYS (required with `lootClaims`). */
+  readonly lootClaimRetentionDays?: number;
   /** HOUSEKEEPING_INTERVAL_S × 1000. */
   readonly intervalMs: number;
   /** Wall clock in epoch ms. */
@@ -36,13 +55,19 @@ export interface HousekeepingResult {
   readonly bugReportsDeleted: number;
   readonly resetTokensDeleted: number;
   readonly playerReportsDeleted: number;
+  /** P1.2: heat map rows (0 when the `telemetry_heat` step is not configured). */
+  readonly telemetryHeatDeleted: number;
+  /** M5: loot claims older than LOOT_CLAIM_RETENTION_DAYS (0 without `lootClaims`). */
+  readonly lootClaimsDeleted: number;
 }
 
 export interface Housekeeping {
   /**
    * One pass: `bugReports.deleteOlderThan(now − retentionDays)`, `passwordResets.deleteStale(now −
    * RESET_TOKEN_GRACE_MS)`, `playerReports.deleteResolvedReportsBefore(now −
-   * playerReportRetentionDays)`; counts `housekeepingDeleted{kind}` and `housekeepingRuns{result}`;
+   * playerReportRetentionDays)` and, when configured, `telemetryHeat.deleteOlderThan(now −
+   * telemetryRetentionDays)` and `lootClaims.deleteOlderThan(now − lootClaimRetentionDays)`;
+   * counts `housekeepingDeleted{kind}` and `housekeepingRuns{result}`;
    * logs info with the counts when anything was deleted. A failing step is logged (`error`) and
    * does not stop the other steps; the promise never rejects. A call while a pass is running
    * returns that pass (passes never overlap).
@@ -58,7 +83,16 @@ export interface Housekeeping {
  */
 export const HOUSEKEEPING_FIRST_RUN_DELAY_MS = 60_000;
 
-type Step = 'bug_report' | 'password_reset_token' | 'player_report';
+type Step =
+  'bug_report' | 'password_reset_token' | 'player_report' | 'telemetry_heat' | 'loot_claim';
+
+const NOTHING_DELETED: HousekeepingResult = {
+  bugReportsDeleted: 0,
+  resetTokensDeleted: 0,
+  playerReportsDeleted: 0,
+  telemetryHeatDeleted: 0,
+  lootClaimsDeleted: 0,
+};
 
 export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
   const { metrics } = deps;
@@ -73,6 +107,19 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
     throw new RangeError(
       `player report retention must be > 0 days, got ${deps.playerReportRetentionDays}`,
     );
+  }
+  if (deps.telemetryRetentionDays !== undefined && !(deps.telemetryRetentionDays > 0)) {
+    throw new RangeError(
+      `telemetry retention must be > 0 days, got ${deps.telemetryRetentionDays}`,
+    );
+  }
+  // Both must be set for the heat map step (P1.2); the deps of older callers omit them.
+  const telemetryHeat = deps.telemetryHeat;
+  const telemetryRetentionDays = deps.telemetryRetentionDays;
+  const lootClaims = deps.lootClaims;
+  const lootClaimRetentionDays = deps.lootClaimRetentionDays ?? 0;
+  if (lootClaims && !(lootClaimRetentionDays > 0)) {
+    throw new RangeError(`loot claim retention must be > 0 days, got ${lootClaimRetentionDays}`);
   }
 
   let inFlight: Promise<HousekeepingResult> | null = null;
@@ -107,17 +154,37 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
           new Date(nowMs - deps.playerReportRetentionDays * DAY_MS),
         ),
       );
-      const ok = bugReports !== null && resetTokens !== null && playerReports !== null;
+      const heat =
+        telemetryHeat !== undefined && telemetryRetentionDays !== undefined
+          ? await step('telemetry_heat', () =>
+              telemetryHeat.deleteOlderThan(new Date(nowMs - telemetryRetentionDays * DAY_MS)),
+            )
+          : 0;
+      const lootClaimsDeleted = lootClaims
+        ? await step('loot_claim', () =>
+            lootClaims.deleteOlderThan(new Date(nowMs - lootClaimRetentionDays * DAY_MS)),
+          )
+        : 0;
+      const ok =
+        bugReports !== null &&
+        resetTokens !== null &&
+        playerReports !== null &&
+        heat !== null &&
+        lootClaimsDeleted !== null;
       metrics.housekeepingRuns.inc({ result: ok ? 'ok' : 'error' });
       const result: HousekeepingResult = {
         bugReportsDeleted: bugReports ?? 0,
         resetTokensDeleted: resetTokens ?? 0,
         playerReportsDeleted: playerReports ?? 0,
+        telemetryHeatDeleted: heat ?? 0,
+        lootClaimsDeleted: lootClaimsDeleted ?? 0,
       };
       if (
         result.bugReportsDeleted > 0 ||
         result.resetTokensDeleted > 0 ||
-        result.playerReportsDeleted > 0
+        result.playerReportsDeleted > 0 ||
+        result.telemetryHeatDeleted > 0 ||
+        result.lootClaimsDeleted > 0
       ) {
         logger.info(result, 'housekeeping deleted stale rows');
       } else {
@@ -132,7 +199,7 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
       } catch {
         // ignore
       }
-      return { bugReportsDeleted: 0, resetTokensDeleted: 0, playerReportsDeleted: 0 };
+      return NOTHING_DELETED;
     }
   }
 

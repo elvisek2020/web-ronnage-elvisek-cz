@@ -31,6 +31,21 @@ export interface SpawnPayload {
    * `progression`. Passed on unchanged in `presence.player_entered.progress`.
    */
   progress?: { level: number; xp: number; sp: number } | null;
+  /**
+   * M5 (docs/milestones/M5.md §4.5): the character's inventory loaded from the DB (starter kit
+   * already granted). Absent or null = empty (tests, sim-runner without inventory). Validated
+   * structurally here (`invalid_payload` when malformed); `vitals` derives the gear bonus from its
+   * `equip:*` items and `inventory` keeps it. Passed on unchanged in
+   * `presence.player_entered.inventory`.
+   */
+  inventory?: SpawnInventory | null;
+}
+
+/** M5: = `InventorySnapshot` of @ronnage/shared (slot keys not checked here, see `inventory`). */
+export interface SpawnInventory {
+  revision: number;
+  currency: number;
+  items: Array<{ slot: string; instanceId: string; itemId: string; qty: number }>;
 }
 
 export interface DespawnPayload {

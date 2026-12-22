@@ -164,6 +164,21 @@ describe('toGmResult', () => {
     });
   });
 
+  it('M5.1: allows only the xp-off key as the alternative success key of event_xp', () => {
+    expect(
+      toGmResult({ cmd: 'event_xp', ok: true, i18nKey: 'ui.gm.result.event_xp_off' })?.i18nKey,
+    ).toBe('ui.gm.result.event_xp_off');
+    expect(toGmResult({ cmd: 'event_xp', ok: true, i18nKey: 'x' })?.i18nKey).toBe(
+      'ui.gm.result.event_xp_set',
+    );
+    expect(
+      toGmResult({ cmd: 'event_start', ok: true, i18nKey: 'ui.gm.result.event_xp_off' })?.i18nKey,
+    ).toBe('ui.gm.result.event_started');
+    expect(toGmResult({ cmd: 'event_xp', ok: false, reason: 'invalid_factor' })?.i18nKey).toBe(
+      'ui.gm.result.invalid_factor',
+    );
+  });
+
   it('rejects unknown commands', () => {
     expect(toGmResult({ cmd: 'ban', ok: true })).toBeNull();
     expect(toGmResult({ cmd: 'kick', ok: 'yes' })).toBeNull();

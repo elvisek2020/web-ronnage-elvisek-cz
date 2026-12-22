@@ -10,3 +10,5 @@ mp_per_level: 5
 combat: { patk: 10, pdef: 10, matk: 0, mdef: 0, atk_speed: 1, attack_range: 2 }
 growth: { patk: 0, pdef: 0, matk: 0, mdef: 0 }
 starting_zone: zone.missing
+# M7: the second skill does not exist.
+skills: [skill.ghost_bite, skill.missing]

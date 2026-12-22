@@ -50,26 +50,30 @@ v `packageManager` v `package.json`):
 alias pnpm='npx --yes pnpm@12.30.1'
 ```
 
-| Příkaz                                      | Co dělá                                                                                                                                                                                                                                                                                                |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                                                                                                                                                                                                                    |
-| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server (tsx watch) + klient (Vite)                                                                                                                                                                                                                    |
-| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → assets:check → test → build → sim:run)                                                                                                                                                                              |
-| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                                                                                                                                                                                                                        |
-| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                                                                                                                                                                                                                 |
-| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                                                                                                                                                                                                                    |
-| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                                                                                                                                                                                                                   |
-| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                                                                                                                                                                                                               |
-| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                                                                                                                                                                                                                 |
-| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat\|steer`; `steer` měří odchylku predikce, `--max-desync-m`)                                                                                                                                        |
-| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                                                                                                                                                                                                                  |
-| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                                                                                                                                                                                                                   |
-| `pnpm assets:build`                         | jen lokálně (potřebuje `assets/vendor/`): recepty → `apps/client/public/game/`, `content/assets.yaml`, `content/licenses/`, `CREDITS.md` (M4.3)                                                                                                                                                        |
-| `pnpm assets:check` / `pnpm assets:credits` | shoda doručených souborů s manifestem (SHA-256, rozpočty, důkazy, titulky; CI, bez vendor) / jen přegenerovat `apps/client/public/CREDITS.md`                                                                                                                                                          |
-| `pnpm e2e`                                  | E2E: `-- m1` (výchozí), `m2`–`m4`, `verify` (M4.1), `reset`, `report` (P1), `play`, `look`, `nav` (M4.5), `steer` (M4.6), `chat` (M4.7), `game` (verify + reset + report + m1–m4 + play + look + nav + steer + chat), `shell`, `assets`/`manifest` (M4.3.1), `all` (+ nginx, assety, manifest a shell) |
-| `pnpm --filter @ronnage/server reports`     | hlášení chyb z DB (P1): `list [--status new\|seen\|resolved\|all] [--limit N] [--json]`, `show <ref>`, `mark <ref> <stav>`, `stats`, `purge [--days N]`; produkce `docker compose exec server node dist/reports.js …`                                                                                  |
-| `pnpm --filter @ronnage/server moderation`  | moderace z DB (M4.7): `reports list\|show\|resolve`, `mute`, `unmute`, `ban`, `unban`, `role`, `sanctions`, `audit` (`--json`, `--operator`); produkce `docker compose exec server node dist/moderation.js …`                                                                                          |
-| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack] [--run 0.5] [--steer 1 [--lag 150]] [--chat 4]`, `tools/loadtest/README.md`)                                                                                                                                             |
+| Příkaz                                      | Co dělá                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`                              | instalace (CI: `--frozen-lockfile`)                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server (tsx watch) + klient (Vite)                                                                                                                                                                                                                                                                                                                                                                                         |
+| `pnpm check`                                | vše, co spouští CI (typecheck → lint → boundaries → format:check → content:check → assets:check → test → build → sim:run)                                                                                                                                                                                                                                                                                                                                                   |
+| `pnpm typecheck`                            | `tsc` (TS 7) ve všech balíčcích                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `pnpm lint` / `pnpm format`                 | ESLint / Prettier (`pnpm format:check` jen kontroluje)                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `pnpm lint:boundaries`                      | hranice modulů (dependency-cruiser)                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `pnpm content:check` / `pnpm content:build` | validace YAML a referencí / zápis `content/dist/content.bundle.json`                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `pnpm test`                                 | Vitest (projekty: `pnpm vitest run --project sim` apod.)                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `pnpm build`                                | content bundle + build serveru (tsup) a klienta (Vite)                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `pnpm sim:run`                              | content build + headless simulace s invarianty a moby, scénář `walkers` (`-- --scenario idle\|combat\|steer\|loot\|skills\|invasion`; `steer` měří odchylku predikce, `--max-desync-m`; `loot` kořist a inventář, M5; `skills` dovednosti v boji, M7)                                                                                                                                                                                                                       |
+| `pnpm db:generate` / `pnpm db:migrate`      | Drizzle migrace (`apps/server/drizzle`, commitují se)                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `pnpm map:generate`                         | deterministický generátor mapy zóny → `content/maps/` (commituje se, CI hlídá shodu)                                                                                                                                                                                                                                                                                                                                                                                        |
+| `pnpm assets:build`                         | jen lokálně (potřebuje `assets/vendor/`): recepty → `apps/client/public/game/`, `content/assets.yaml`, `content/licenses/`, `CREDITS.md` (M4.3)                                                                                                                                                                                                                                                                                                                             |
+| `pnpm assets:check` / `pnpm assets:credits` | shoda doručených souborů s manifestem (SHA-256, rozpočty, důkazy, titulky; CI, bez vendor) / jen přegenerovat `apps/client/public/CREDITS.md`                                                                                                                                                                                                                                                                                                                               |
+| `pnpm e2e`                                  | E2E: `-- m1` (výchozí), `m2`–`m4`, `verify` (M4.1), `reset`, `report` (P1), `play`, `look`, `nav` (M4.5), `steer` (M4.6), `chat` (M4.7), `rest` (M4.8), `loot` (M5), `skills` (M7), `events` (M5.1), `maintenance` (P1.2, odpojí všechny, proto běží poslední), `game` (verify + reset + report + m1–m4 + play + look + nav + steer + chat + rest + loot + skills + events + maintenance), `shell`, `assets`/`manifest` (M4.3.1), `all` (+ nginx, assety, manifest a shell) |
+| `pnpm --filter @ronnage/server reports`     | hlášení chyb z DB (P1): `list [--status new\|seen\|resolved\|all] [--limit N] [--json]`, `show <ref>`, `mark <ref> <stav>`, `stats`, `purge [--days N]`; produkce `docker compose exec server node dist/reports.js …`                                                                                                                                                                                                                                                       |
+| `pnpm --filter @ronnage/server moderation`  | moderace z DB (M4.7): `reports list\|show\|resolve`, `mute`, `unmute`, `ban`, `unban`, `role`, `sanctions`, `audit` (`--json`, `--operator`); produkce `docker compose exec server node dist/moderation.js …`                                                                                                                                                                                                                                                               |
+| `pnpm --filter @ronnage/server inventory`   | inventář z DB jen pro čtení (M5): `show <postava>`, `ledger <postava> [--limit N] [--json]`, `verify [<postava>]` (1 = nesoulad); produkce `docker compose exec server node dist/inventory.js …`                                                                                                                                                                                                                                                                            |
+| `pnpm --filter @ronnage/server maintenance` | ohlášená údržba (P1.2): `announce --in 10m [--reason update\|fix\|database\|hardware]`, `cancel`, `status`, `history [--limit N]` (`--json`, `--operator`); produkce `docker compose exec server node dist/maintenance.js …`                                                                                                                                                                                                                                                |
+| `pnpm --filter @ronnage/server events`      | události (M5.1): `status`, `start <eventId> [--wait S]`, `stop`, `xp <násobek\|off>`, `history [--limit N]` (`--json`, `--operator`); fronta `event_request`, server ji čte každých `EVENTS_POLL_INTERVAL_S`; produkce `docker compose exec server node dist/events.js …`                                                                                                                                                                                                   |
+| `pnpm --filter @ronnage/server telemetry`   | teplotní mapa (P1.2): `heat [--zone id] [--since 7d] [--until ISO] [--format grid\|csv\|json] [--top N]`, `stats [--json]`, `purge [--days N]`; produkce `docker compose exec server node dist/telemetry.js …`                                                                                                                                                                                                                                                              |
+| `pnpm loadtest`                             | boti přes veřejný vstup (`-- --bots 50 --duration 180 --assert-aoi [--attack] [--run 0.5] [--steer 1 [--lag 150]] [--chat 4] [--loot] [--attack --skills 0.5]`, `tools/loadtest/README.md`)                                                                                                                                                                                                                                                                                 |
 
 Docker: `docker compose up -d --build` (dev, klient na http://127.0.0.1:8080, mail sink na
 http://127.0.0.1:8025),
@@ -83,10 +87,12 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 
 ## Integrační konstanty
 
-- Room `zone`. Join options `{ protocolVersion, accessToken, characterId, resume? }` (protokol v7
-  od společného vydání M4.6 + M4.7, v6 od M4.5, v5 od M4.3; join options se nezměnily).
+- Room `zone`. Join options `{ protocolVersion, accessToken, characterId, resume? }` (protokol v9
+  od nočního vydání M4.8 + P1.2 + M5 + M7, jedno zvýšení z produkční v7; vývojová v8 z M4.8 se
+  nevydala), v7 od společného vydání M4.6 + M4.7, v6 od M4.5, v5 od M4.3; join options se
+  nezměnily).
   `onAuth` odmítá přes `ServerError(code, i18nKey)`: nesoulad verze 4001, chybné options 4002,
-  neplatný token 4004, ban 4008 (M4.7, moderační profil hned po tokenu), neověřený e-mail 4007
+  zóna zavřená pro údržbu 4010 (P1.2, hned po options), neplatný token 4004, ban 4008 (M4.7, moderační profil hned po tokenu), neověřený e-mail 4007
   (M4.1), cizí nebo neexistující postava 4005, chyba DB 4500.
 - Po joinu server pošle `welcome` (s `zone` a `playerSpeedMps`) a `self` `{entityId}` (vlastní
   hráč ve `state.players`).
@@ -143,7 +149,7 @@ wis, will}, maxHp, maxMp, patk, pdef, matk, mdef, atkSpeed, critChance, attackRa
 - Kódy z `ERROR_CODES` se kryjí s close kódy Colyseus (4001 = SERVER_SHUTDOWN). Platí jen
   v odmítnutém joinu nebo ve zprávě `error` `{code, i18nKey}`; po joinu nikdy `client.leave(<kód>)`,
   nejdřív pošli `error`, pak zavři spojení (viz `docs/CONTRACTS.md`). Takto i M4.7 ban (4008)
-  a kick (4009).
+  a kick (4009) a P1.2 údržba (4010, pro klienta přechodná: obrazovka údržby a nové pokusy).
 - Veřejný vstup je jen kontejner `client` (nginx :8080): `/ws/` → `server:2567` (bez prefixu,
   websockety), `/api/` → `server:2567/api/` (cesta zůstává), `/health` → server; `/ws/api/` vrací 404.
   `/ws/matchmake/` má v nginx `limit_req` (2 r/s, burst 20). Matchmaking vystavuje jen
@@ -228,7 +234,8 @@ pořadí slotů)` → `body=sturdy;skin=fair;…`, `decodeAppearance` nikdy neh�
   a meshopt, CSP se nemění) a WebP pod `apps/client/public/game/`, URL
   `<BASE_URL><soubor>?v=<prvních 8 znaků sha256>` (`render/assets/catalog.ts`, Vite define
   `__RENDER_CATALOG__` z bundlu), nginx `/game/` s `Cache-Control: public, max-age=31536000,
-immutable`, `model/gltf-binary` a gzip; titulky `/CREDITS.md` a panel „O hře“. Rozpočet: vše
+immutable`, `model/gltf-binary` a gzip; titulky `/CREDITS.md` (dál se doručuje, od M4.8.1 na
+  něj panel „O hře“ neodkazuje: ukazuje příběh, autory a jen větu `ui.credits.intro`). Rozpočet: vše
   ≤ 40 MB, první vstup (skupiny `lobby` + `world`) ≤ 5 MB, moby líně (`lazy`). Kvalita `low` =
   vzhled před M4.3 (procedurální postavy a rekvizity, plochý terén; od M4.3.1 navíc tónové
   mapování a kopule oblohy, bez průhledných střech), `medium`/`high` modely,
@@ -327,8 +334,9 @@ errors[≤20]}`) → `201 {id}` (hráč vidí prvních 8 znaků). Server přidá
   Sloty ilustrací a loga `apps/client/public/art/{title.webp,lobby.webp,logo-wordmark.svg}`
   (jediné místo: `apps/client/src/ui/art.ts`), bez nich CSS pozadí a textové logo; URL vždy
   z `import.meta.env.BASE_URL`. Pořadí `Esc` (jeden posluchač v capture fázi,
-  `input/escape-key.ts`): zavřít horní překryv → zavřít herní nabídku → zavřít panel postavy →
-  zrušit cíl → otevřít nabídku; otevřená nabídka blokuje vstup světa, hra běží dál. Lobby má
+  `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít horní překryv → zavřít herní
+  nabídku → (M7) zavřít knihu dovedností (`K`) → zavřít panel postavy → zrušit cíl → otevřít
+  nabídku; otevřená nabídka blokuje vstup světa, hra běží dál. Lobby má
   vlastní `WebGLRenderer` náhledu (`render/character-preview.ts`, uvolní se při odchodu), hlavní
   renderer se mimo svět pozastaví. Nové texty jen v blocích `ui.title|lobby|menu|settings|controls|about`
   (povinné klíče v `tools/content-build/src/shell-i18n-keys.ts`). V textovém poli platí z pořadí
@@ -342,7 +350,8 @@ errors[≤20]}`) → `201 {id}` (hráč vidí prvních 8 znaků). Server přidá
   obnovení spojení a při každé změně (diff po kroku, `Binding.runSent`) a `path` s
   `retimed: true` (přepnutí chůze/běhu za chůze přečasuje stejnou cestu: stejné `seq`, body od
   aktuální pozice, nová `speed`, žádné nové A\*, auto-útok neruší). Rychlost běhu =
-  `player_speed_mps × balance.movement.run_factor` (5 × 1,4 = 7 m/s); každý úder (i minutí)
+  `player_speed_mps × balance.movement.run_factor` (5 × 1,8 = 9 m/s od M4.8.1, dříve 1,4 =
+  7 m/s; testovací balance serveru a sim drží 1,4); každý úder (i minutí)
   a zásah, rozdaný i schytaný, zamkne běh na `run_combat_lockout_s` (4 s), respawn zámek
   zruší. Sim modul `locomotion` (komponenta `Run`, příkaz `locomotion.set_run`, systém
   `locomotion.unlock`, událost `locomotion.run_changed`, dotaz `runStateOf`) mění jen násobič
@@ -456,6 +465,236 @@ z}` (událost `gm.teleported`; zastaví cestu i řízení klávesami přes `stop
   `tools/content-build/src/chat-i18n-keys.ts`). E2E `pnpm e2e -- chat` (potřebuje CLI:
   `RONNAGE_E2E_MODERATION_CMD`, `RONNAGE_E2E_DATABASE_URL`, `RONNAGE_E2E_MODERATION_POLL_S`), boti
   `--chat <za minutu>` (do 6 žádné odmítnutí).
+- Ovládání myší a sezení (M4.8, ADR 0025, `docs/milestones/M4.8.md`, **protokol v9** společně
+  s P1.2, M5 a M7, vyvíjený jako v8, která se nevydala; obsah formátu 9, po sloučení s M5 a M7 10; DB beze změny). Myš (jen klient, čistá funkce `input/click-intent.ts`): levé na zem
+  = `move_to`, levé na živého moba (každého, i pasivní zvíře) = výběr + `attack` hned (nastavení
+  `controls.clickAttack` `instant`) nebo až kliknutím na už vybraného moba (`second_click`), levé
+  na mrtvého moba nebo jiného hráče = jen výběr (PvP není), levé na kořist = `pickup` (M5, jen
+  drop, který vlastní postava smí sebrat: `WorldView.pick` cizí chráněný drop přeskočí, klik projde
+  na zem), pravé bez tažení na postavu, moba či kořist (i na popisek kořisti, `data-loot-id`) =
+  `App.interact(entityId)` (vstupní bod interakcí: kořist na zemi sebere přes `pickupAt` (M5,
+  server k ní postavu nejdřív dovede), jinak jen výběr a jednou za relaci `ui.mouse.interact_soon`;
+  rozhovory NPC v M6), tažení pravým = kamera (i z popisku kořisti); útok pravým
+  tlačítkem skončil (`F`, tlačítko „Útok“). Sezení: C→S `sit {sit: boolean}` (2/s,
+  `packages/protocol/src/rest.ts`) → sim `rest.sit` 1:1. S→C (jen vlastník) `sit_state {sitting,
+regenFactor, reason?}` (`regenFactor` = `balance.regen.sit_factor` v každé zprávě; `reason`
+  `command|action|attacked|died` jen při změně, bez něj po spawnu, převzetí a obnovení spojení;
+  diff po kroku přes `Binding.sitSent` jako `run_state`, sednout a vstát v jednom ticku = nic)
+  a `sit_rejected {reason, i18nKey}` (`invalid` → `error.invalid_message`, `dead` →
+  `error.sit_dead`, `in_combat` → `error.sit_in_combat`; vstát jde vždy). `PlayerState.sitting`
+  (ostatní vidí sedící postavu, nikdy spolu s `dead`). Sim modul `rest` (komponenta `Sitting
+{sinceMs}`, událost `rest.sit_changed`, dotazy `isSitting`/`restStateOf`): sednout nejde mrtvé
+  postavě ani v boji (`isInCombat`, okno `balance.regen.out_of_combat_s` 8 s, stejné jako
+  regenerace); sednutí zastaví auto-útok, cestu i řízení; vstává se synchronně z událostí ve
+  stejném ticku (vlastní `movement.started`, nový `movement.steer_intent`,
+  `combat.auto_attack_started` → `action`; úder na postavu i minutí, `vitals.damaged` →
+  `attacked`; `vitals.died` → `died`), adaptér žádné „nejdřív vstaň“ neřadí, takže odmítnutý pohyb
+  ani heartbeat WASD postavu nezvedne. Regenerace HP i MP vsedě × `balance.regen.sit_factor` (3)
+  přes obecný `vitals.RegenFactor` (`setRegenFactor`, `regenFactorOf`, rozsah 1–10, vzorec
+  `regenPerTick` v `@ronnage/shared`; od M7 je sezení jeden zdroj, `source` `rest`, a násobky
+  zdrojů se násobí); sezení se neukládá (vstup = stojí). Obsah formátu 9:
+  povinné `balance.regen.sit_factor`, nepovinné `rules.sit_pose` v `content/visuals/characters.yaml`
+  (procedurální sed, GLB klip sezení na zemi není), akce průvodce `sit`. Klient: klávesa `sit`
+  (výchozí `V`), tlačítko vedle útoku, `/sednout` (`/sit`) přepíná, `/vstat` zvedne, indikátor
+  `ui.rest.indicator {factor}`; nastavení `version` 4 pod `ronnage.settings.v1` (`clickAttack`,
+  migrace v3: `sit` dostane `V`, pokud ji nemá jiná akce). Texty v blocích `ui.mouse|rest`
+  (povinné klíče v `tools/content-build/src/rest-i18n-keys.ts`). Metriky
+  `ronnage_sit_requests_total{result}`, `ronnage_stand_ups_total{reason}`. `sim:run` invariant
+  `sit_consistent`. E2E `pnpm e2e -- rest` (vsedě regenerace ≥ 2,5× vestoje).
+- Dávka UI M4.8.1 (`docs/milestones/M4.8.md` §M4.8.1, **jen klient a obsah**, protokol v9,
+  obsah formátu 9, nastavení v4 a DB beze změny): běh 9 m/s (`balance.movement.run_factor` 1,8,
+  strop časového měřítka klipu běhu `RUN_CLIP_SCALE_MAX` 1,8; E2E `nav`/`steer` a boti berou obě
+  rychlosti z `welcome`, `tools/e2e/src/run-speed.ts`); skrytí chatu (akce `chat_toggle`, výchozí
+  `H`, sekce Rozhraní; pole `collapsed` v `ronnage.chat.v1` bez zvýšení verze; sbalený panel je
+  záložka s počtem nepřečtených, Enter nebo `/` ho dočasně otevře; uložený záznam bez
+  `chat_toggle` dostane `H`, jen když ji nemá jiná akce, `migrateChatToggleBinding`); panel
+  „O hře“ (příběh, Autoři, `ui.credits.intro`, verze a PS; bez seznamu balíčků a odkazu na
+  `/CREDITS.md`); bojový HUD `.combat-hud` (koule HP a MP `ui/orbs.ts`, lišta akcí
+  `ui/action-bar.ts` s 5 sloty: 1 útok s mečem nebo holí podle `attack_anim` třídy, 2 sednout/vstát,
+  3–5 prázdné; `CombatHud.setAttackKey`/`setSitKey`; `docs/modules/client-hud.md`; od M7
+  nastavitelná, sloty `action|skill`, viz níže).
+- Ohlášená údržba a telemetrie (P1.2, ADR 0026, `docs/milestones/P1.2.md`, **protokol v9**
+  společný bump nočního vydání s M4.8, M5 a M7 (v8 z M4.8 se nevydala), obsah
+  beze změny, sim beze změny, **migrace `0008_p1_2_maintenance_telemetry`** po `0007_m5_inventory`, rostoucí `when` v journalu,
+  SQL jen `IF NOT EXISTS`, protože se na lokální dev DB s dřívější 0008 spustí znovu; viz
+  `docs/CONTRACTS.md` „Migration order after the M5 merge“): operátor `node dist/maintenance.js announce --in <45s|10m|1h30m> [--reason
+update|fix|database|hardware]`, `cancel`, `status`, `history` zapíše tabulku `maintenance_window`
+  (nejvýš jedno otevřené okno, částečný unikátní index, 23505 → `already_open`); jeden
+  `MaintenanceMonitor` na proces ji čte každých `MAINTENANCE_POLL_INTERVAL_S` (5 s, 0 = vypnuto)
+  a sdílí ho zóna i `GET /api/meta` (`maintenance {shutdownAt, remainingMs, reason, closed} | null`,
+  počítané na každý požadavek). S→C `server_notice {kind scheduled|cancelled|closing|restarting,
+i18nKey, params?, shutdownAt?, remainingMs?, reason?}` (`packages/protocol/src/maintenance.ts`,
+  všem v zóně mimo AOI, novému joinu po `welcome`): při ohlášení, T-30/15/10/5/1 min, T-30 s,
+  posledních 10 s každou sekundu, při zrušení; minuty od 60 s výš (`ceil`), jinak sekundy. Hráč
+  vidí jen klíče `notice.maintenance.*` a čísla, nikdy text operátora. V čase T: join → **4010
+  `maintenance`** (`error.maintenance`), `closing` všem, despawn každé postavy (i linger
+  a čekající reconnect) s důvodem `shutdown`, čekání na uložení ≤ `MAINTENANCE_DRAIN_TIMEOUT_S`
+  (20 s), pak `error 4010` + zavření; proces běží dál se zavřenou zónou. Konec okna: první start
+  serveru po T (`completeDue`) nebo `maintenance cancel`. SIGTERM: `restarting` + `error 4010`,
+  stejný limit uložení (pod `stop_grace_period` 30 s). Telemetrie (`ZoneTelemetry` ze stávajících
+  handlerů událostí ZoneRoom, `TELEMETRY_ENABLED`): metriky `ronnage_level_ups_by_band_total{band}`,
+  `ronnage_player_deaths_total{cause mob|other}`, `ronnage_newcomer_funnel_total{step}`
+  (`account_created`, `email_verified` a `character_created` z HTTP rout, `first_kill`, `level_2`,
+  `level_5` ze zóny), `ronnage_session_duration_seconds`, `ronnage_players_by_area{zone, area}`
+  (oblasti z obsahu + `none`), `ronnage_maintenance_*`, `ronnage_telemetry_heat_*`; žádná id ve
+  štítcích. Teplotní mapa: každých `TELEMETRY_SAMPLE_INTERVAL_S` (10 s) buňka 8 m a hodina UTC
+  v paměti, upsert do `telemetry_heat` každých `TELEMETRY_HEAT_FLUSH_INTERVAL_S` (300 s) a při
+  vypnutí, úklid po `TELEMETRY_RETENTION_DAYS` (90), CLI `telemetry heat|stats|purge`. Grafana:
+  sekce „Údržba a telemetrie“ na konci `ops/grafana/dashboards/ronnage-server.json`. Klient: pruh
+  s odpočtem, řádek v kanálu Systém, obrazovka „Probíhá údržba“ s novými pokusy (`resume: true`),
+  údržba na úvodní obrazovce a v seznamu postav z meta; texty `notice.maintenance.*`,
+  `ui.maintenance.*` před `ui.credits` (klíče `tools/content-build/src/maintenance-i18n-keys.ts`).
+  E2E `pnpm e2e -- maintenance` (poslední v `game`, `RONNAGE_E2E_MAINTENANCE_CMD`,
+  `RONNAGE_E2E_DATABASE_URL`, `RONNAGE_E2E_MAINTENANCE_POLL_S`, nepovinně `RONNAGE_E2E_RESTART_CMD`).
+- Kořist, inventář a výbava (M5, ADR 0027 a 0028, `docs/milestones/M5.md`, **protokol v9** jeden
+  bump společně s M4.8, P1.2 a M7, **obsah formátu 10** (obsahuje i změny formátu 9 z M4.8
+  a obsah M7), **migrace `0007_m5_inventory`**). Rozhoduje
+  DB, sim jen plánuje a pak použije: příkaz hráče (`inventory.equip|unequip|move|destroy|use`,
+  `loot.pickup|pickup_nearest`, systémový `inventory.grant`) vydá událost
+  `inventory.mutation_requested {mutationId, characterId, reason, expectedRevision, ops, loot?,
+sourceRef?, gained?}`, server (`rooms/zone-inventory.ts`) ji provede jako JEDNU transakci
+  `InventoryRepository.apply` (`apps/server/src/inventory/types.ts`; Drizzle
+  `persistence/inventory.ts`, paměťová `persistence/memory-inventory.ts` pro testy) a vrátí
+  systémový příkaz `inventory.commit` (ok s `revision` a `created`, nebo `conflict`,
+  `already_claimed`, `invalid_state`, `not_found`, `db_error`); žádný optimistický stav, jedna
+  čekající změna na postavu (jinak `busy`). Výsledek každé změny počítá jediná čistá funkce
+  `applyInventoryOps` (`packages/shared/src/inventory.ts`; operace `create|add|remove|move|swap|
+currency`, sloty `bag:<n>` a `equip:<right_hand|left_hand|head|chest|legs|hands|feet>`) v simu,
+  paměťové i Drizzle implementaci. Transakce: `SELECT … FOR UPDATE` řádku postavy,
+  `inventory_version` = očekávaná revize (nikdy `version`, ukládání pozice/HP se s inventářem
+  nepere), u kořisti `INSERT loot_claim` (klíč `<instance roomu>:<entita kořisti>`, existující
+  = `already_claimed`), přepis `item_instance` přes dočasné sloty `tmp:<id>`, řádky
+  `item_ledger` se společným `tx_id` (jen přidávání, trigger odmítne UPDATE/DELETE/TRUNCATE),
+  `currency` a `inventory_version + 1`; chyba DB = `db_error`, nikdy výjimka. `load(id,
+starterKit)` při `starter_kit_at IS NULL` jednou udělí startovní výbavu třídy (`planStarterKit`,
+  důvod `starter_kit`, i postavám z doby před M5). Součet ledgeru = držené předměty a zlaťáky
+  (`inventory verify`, invariant `sim:run`). Kořist (sim modul `loot`): drop tabulky se hází
+  vlastním Rng proudem na kill (ostatní náhoda beze změny): server jeho seed odvozuje z tajného
+  klíče místnosti (`SimContext.keyedSeeds`, HMAC-SHA256 `loot:tick:mob`, 256 b z `node:crypto`,
+  nikdy se neloguje ani neposílá), testy a `sim:run` bez klíče `lootSeed(seed, tick, mob)`, právo má hráč
+  s největším poškozením (shoda: kdo ho dosáhl dřív) po `balance.loot.protect_s` (30 s), pak
+  kdokoli, zmizí po `despawn_s` (120 s); sebrání do `pickup_range_m` (2,5 m), dál až do
+  `approach_max_m` (30 m) postava nejdřív dojde (cesta s `seq`), nejbližší do `nearest_radius_m`
+  (12 m). C→S (`packages/protocol/src/inventory.ts`, na konci seznamů jedním spreadem):
+  `loot_pickup {lootId, seq?}` (5/s), `loot_pickup_nearest {seq?}` (4/s), `item_equip
+{instanceId}` (5/s), `item_unequip {slot, toSlot?}` (5/s), `item_move {from, to}` (8/s),
+  `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět `item_*` navíc
+  sdílí rozpočet `INVENTORY_MUTATION_RATE_LIMIT` (2/s, nárazově 6, klient ho zrcadlí).
+  Přeskládání batohu se do `item_ledger` nezapisuje (ADR 0027 §9). S→C (jen vlastník):
+  `inventory {revision, bagSlots, currency, items}` po `self` a po resynchronizaci,
+  `inventory_delta {revision, reason, upserted, removed, currency?, gained?}` po každé potvrzené
+  transakci (revize bez mezer), `inventory_rejected {action, reason, i18nKey, params?}`,
+  `loot_rejected {lootId, reason, i18nKey}`; změnu vlastností nese dosavadní `stats`. Stav:
+  `state.loot` (`.view()`, AOI, `LootState {id, itemId, nameKey, rarity, qty, x, z, ownerId,
+isProtected}`; chráněný drop má `ownerId` = aktuální entitu vlastníka, 0 když není v zóně,
+  nechráněný 0 = kdokoli), `PlayerState.weapon`/`offhand` (id předmětu, '' = nic), `MobState.rare`.
+  GM `/gm give Jméno id [počet]` (`gm_command {cmd: 'give', target, itemId, qty ≤ 999}`, audit,
+  ledger `gm_grant`, `source_ref gm:<audit id>`). Obsah formátu 10: předmět `rarity`, `icon`,
+  `visual`, `classes`, `req_level`, `stats {patk, pdef, matk, mdef, atk_speed_pct, max_hp,
+max_mp}`, mob `rank: normal|rare`, spawn zóny `rare {mob, chance}`, `balance.inventory {slots 40,
+max_stack 999, use_cooldown_s 10}`, `balance.loot`, `ui.rarity_colors`, `ui.rare_mob_color`;
+  `derivePlayerStats(cls, level, rules, gear)` přičítá výbavu (`gearBonusOf`; buffy a debuffy M7
+  se skládají až navrch: základ → výbava → `applyModifiers`). Měna zůstává
+  `currency.gold` (zlaťáky). Klient: `__ITEM_CATALOG__`, inventář na `I`, `G` sebere nejbližší,
+  `Alt` ukáže popisky, klik na popisek (levý i pravý) sebere; `pickupNearest()`/`pickupAt(entityId)`
+  (levý klik M4.8 na kořist = záměr `pickup`, krátký pravý klik na kořist volá přes `App.interact`
+  `pickupAt`, cizí chráněný drop se kliknout nedá, `docs/milestones/M5.md` §10.6). Posazení během
+  přibližovací cesty ke kořisti ji tiše zruší (sim `loot` poslouchá `rest.sit_changed`). Texty v blocích `item.*`,
+  `ui.inventory|loot`, `error.loot|inventory` před `ui.credits` (klíče
+  `tools/content-build/src/inventory-i18n-keys.ts`). Env `LOOT_CLAIM_RETENTION_DAYS` (7, úklid
+  `loot_claim`; ledger se nemaže). CLI `inventory show|ledger|verify` (jen čtení). Metriky
+  `ronnage_loot_*`, `ronnage_inventory_tx_total|tx_duration_ms|rejected_total`,
+  `ronnage_currency_flow_total`, `ronnage_rare_spawns_total`. E2E `pnpm e2e -- loot`, boti
+  `--attack --loot`.
+- Dovednosti, efekty a lišta akcí (M7, ADR 0031 a 0032, `docs/milestones/M7.md`, **protokol v9**
+  společně s M4.8, M5 a P1.2, **obsah formátu 10** společně s M4.8 (formát 9) a M5, **migrace
+  `0009_m7_character_hotbar`** po `0007_m5_inventory` a `0008_p1_2_maintenance_telemetry`).
+  Obsah: `content/skills/*.yaml` (`SkillSchema` v `packages/content-schema/src/skills.ts`: `icon`
+  z `SKILL_ICONS` (vlastní SVG v klientovi), `vfx`, `level_required`, `mp_cost`, `cooldown_s`,
+  `cast_time_s` (0 = hned), `range_m`, `target self|enemy|ally`, `effects` 1–4 jako unie podle
+  `kind`: `damage`, `heal`, `buff`, `debuff` (modifikátory, `root`), `dot`, `hot`, `taunt`, každý
+  s `on: target|self`), třída `skills` (pořadí knihy, 5 na třídu, úrovně 1–8), mob `skills`,
+  `ai.pack_call {radius_m}` (vlk) a `ai.flee {hp_pct, distance_m, speed_factor}` (ušák, vše povinné), povinné
+  `balance.skills` (`gcd_s` 1, `range_tolerance_m`, `miss_chance`, `magic_crit_chance`,
+  `heal_variance`, `max_effects_per_entity` 12, `mob_use_chance`, `interrupt_on_damage` false,
+  `hotbar_slots` 5, meze `HOTBAR_SLOT_BOUNDS` 2–5 = klávesy lišty v klientovi); nová třída jde čistě přes YAML (`tools/sim-runner` `new-class.test.ts`).
+  Vzorce `resolveSkillDamage`, `skillHealAmount`, `periodicAmount`, `composeModifiers`,
+  `applyModifiers` v `packages/shared/src/skills.ts` (buffy jsou vrstva navrch: základ →
+  výbava M5 v `derivePlayerStats(cls, level, rules, gear)` → `applyModifiers`). Sim moduly `effects` (aktivní efekty s vypršením, obnovení místo vrstvení, strop,
+  root = `Immobile` od `effects`) a `skills` (příkaz `skills.use`, kontroly v pořadí
+  `SKILLS_ERRORS`, globální přebíjení + přebíjení dovednosti, sesílání s přerušením vlastním
+  pohybem, smrtí, ztrátou cíle, ne zásahem; mana se platí až na konci sesílání; mimo dosah =
+  odmítnutí, žádné docházení). Skládání násobků: rychlost = základ × Π(`effects`, `locomotion`),
+  regenerace = Π(`effects`, `rest`) v rozsahu 1–10 (`setSpeedFactor`/`setRegenFactor` s
+  `source`), bojové staty = `vitals.effectiveCombatStats` (pravidlo `vitals.withStatModifiers`).
+  Nic z toho se neukládá do DB; běžící cooldowny ale přežijí odchod a návrat: room si je při
+  odchodu pamatuje v čase simulace a po spawnu je vrátí důvěryhodným `skills.restore_cooldowns`
+  (restart je ztratí). `combat.target {null}` (Esc, převzetí, linger) vydá
+  `combat.target_cleared` a sesílání pak auto-útok neobnoví. C→S
+  `skill_use {skillId, targetId?, seq?}` (5/s) → `skills.use` 1:1, `hotbar_set {slot 0–11, entry
+{type: 'action', id: 'attack'|'sit'} | {type: 'skill', id} | null}` (4/s, služba lišty v room,
+  ne sim). S→C (jen vlastník): `skills {known}` (po spawnu, převzetí, obnovení a při změně; řádek
+  Deníku „Nová dovednost“ si klient odvodí z rozdílu), `cooldowns {gcdMs, gcdTotalMs, entries}`
+  (relativní, po spawnu a když přebíjení začalo), `skill_rejected {skillId, reason, i18nKey,
+seq?}`, `cast` / `cast_end`, `effects {entity, list, moveFactor?}` (vlastní postava a vybraný
+  cíl při změně množiny nebo cíle; cíl jen dokud je v AOI klienta, po návratu do AOI znovu), `hotbar {slots}` (po spawnu, převzetí, obnovení a po každém
+  přijatém `hotbar_set`), `hotbar_rejected {slot, reason, i18nKey}` (`invalid`,
+  `slot_out_of_range`, `not_class_skill`, `unavailable`). `combat_events` nese i dovednosti
+  (`skill`), léčení (`heal: true`) a tiky (`periodic: true`, zdroj 0 = žádný). Stav:
+  `PlayerState.casting/castMs/targetId`, `MobState.casting/castMs`. `stats` ukazuje efektivní
+  čísla (`progression.effectiveStatSheetOf`, server jen promítá). Lišta: tabulka `character_hotbar (character_id,
+slot, type action|skill|empty, ref)`, bez řádků = výchozí lišta (útok, sednutí, první 3
+  dovednosti třídy), zápis celé lišty v transakci, `HotbarRepository` (pg
+  `persistence/hotbars.ts`, paměťová `memory-hotbars.ts` jako výchozí `ZoneRoomDeps.hotbars`),
+  načtení v `onAuth` (selhání = výchozí lišta, nikdy chyba vstupu), zápisy po sobě za postavu.
+  Metriky `ronnage_skill_uses_total{skill,result}`, `ronnage_mob_skill_uses_total{skill}`,
+  `ronnage_skill_casts_total{result}`, `ronnage_cast_interrupts_total{reason}`,
+  `ronnage_effects_applied_total{kind}`, `ronnage_hotbar_sets_total{result}`. Klient: klávesy
+  lišty `1`–`5` (`hotbar_1..5`), kniha dovedností `K`, `T` útočník na mě, `/assist Jméno`,
+  nastavení `version` 5 (jedno zvýšení M5 + M7, jedna migrace v4 → v5: M5 `pickup` G a
+  `inventory` I, M7 `hotbar_1..5`, `skill_book` K, `target_attacker` T; nová akce dostane výchozí
+  klávesu, jen když ji nemá jiná akce); texty v blocích `error.skill_*`,
+  `error.hotbar_*`, `skill.<id>.*`, `ui.skills|cast|buffs` (`skills-i18n-keys.ts`; desetinná
+  čísla jako `{seconds, number}`, content-build holé `{seconds}` odmítne). Klient po každém
+  `self` vlastní sesílání zahodí (běžící server pošle znovu). E2E
+  `pnpm e2e -- skills`, boti `--attack --skills <podíl>`, `sim:run -- --scenario skills`.
+- Události lite (M5.1, ADR 0033, `docs/milestones/M5.1.md`, **protokol v9 jen rozšířený** (bez
+  zvýšení), obsah formátu 10 s nepovinnou částí `events` z `content/events.yaml`, **migrace
+  `0010_m5_1_events`**): invaze na město (vlny mobů bez `drop_table` z kruhu za východní branou
+  pochodují na tržiště, `announced` → `running` → `success|failure` → `ended`, výsledky
+  `success|failure|stopped|aborted`) a násobek XP (jen XP za zabití, `killReward(…, xpFactor)`,
+  `clampXpFactor`; `grantXp` a odměny nikdy). Sim modul `events` (systémové příkazy
+  `events.start {eventId}`, `events.stop {reason gm|cli|maintenance|shutdown}`,
+  `events.set_xp_boost {factor, source}`), kalendář má **jen server** (`src/events/schedule.ts`,
+  `Intl` s `timezone`, správně přes změnu času): účinný násobek = ruční (GM/CLI, uložený jako
+  otevřený řádek `event_run` druhu `xp_boost`, sám skončí po `manual_max_hours`) ?? okno z rozvrhu
+  (`EVENTS_SCHEDULE_ENABLED` a poll > 0) ?? 1; plánované invaze od minulého pollu (zmeškané se
+  nedohánějí). Zavřená zóna (drain údržby, zavřené okno, vypínání) žádnou invazi nespustí
+  (`server_closed` pro GM, CLI i rozvrh).
+  Adaptér `rooms/zone-events.ts` (`ZoneEvents`): poll každých `EVENTS_POLL_INTERVAL_S` (5 s; násobek,
+  rozvrh, fronta CLI `event_request`, požadavek starší 120 s = `expired`), při startu roomu otevřené
+  invaze → `aborted` (`server_restart`) a obnoví ruční násobek, drain údržby a SIGTERM běh ukončí
+  `aborted` bez odměn (běh už v `success` jen skončí zobrazení, odměny se doručí). `events status`
+  čte `EVENTS_SCHEDULE_ENABLED`/`EVENTS_POLL_INTERVAL_S` ze svého prostředí. S→C (protokol v9): `event_state {id, kind, nameKey, phase, wave?, waves?,
+mobsLeft?, endsAt?, remainingMs?, xpFactor?, xpSource?, outcome?}` celé zóně (změna, `mobsLeft`
+  nejvýš 1×/s, po každém `self`), `event_progress {id, share, eligible}` vlastníkovi (nejvýš 1×/2 s
+  a hned po každém `self`), `event_reward {id, nameKey, xp, sp, currency, items, itemsForfeited?,
+xpForfeited?}` vlastníkovi jednou za běh (doručená bez spojení, i při čekání na reconnect, počká na
+  další `self`; `xp` je vždy skutečně udělené – zápis po odchodu postavy nechá XP čekat na další
+  vstup do `hold_s`, pak `xpForfeited`), `system_msg` `notice.event.*` (param `name` je vždy
+  i18n klíč), `MobState.eventMob`. GM `gm_command` `event_start {eventId}` / `event_stop` /
+  `event_xp {factor|null}` (role znovu z DB, audit napřed, důvody `unknown_event`, `event_running`,
+  `no_event`, `invalid_factor {max}`, `events_disabled`, `server_closed`; `event_xp_off` jako
+  přepis klíče úspěchu). Odměna: příspěvek = poškození útočníkům + `heal_weight` × léčení HP, která
+  léčený ztratil s útočníky (každé HP jednou, smrt je vynuluje), oprávněný má aspoň
+  `max(1, součet × min_share)` bodů, všichni stejně; XP přes `grantXp`, peníze a předmět přes
+  InventoryService s důvodem ledgeru `event_reward` a klíčem `event:<instance roomu>:<běh>:<postava>`
+  v `loot_claim` (přesně jednou i přes reconnect). Tabulky `event_run` (historie, nejvýš jeden
+  otevřený řádek na zónu a druh) a `event_request` (fronta CLI). Metriky
+  `ronnage_events_started_total{event,source}`, `ronnage_events_ended_total{event,outcome}`,
+  `ronnage_event_rewards_total{result}`, `ronnage_event_mobs_alive{zone}`,
+  `ronnage_xp_boost_factor{zone}`, `ronnage_event_requests_total{action,result}`. E2E
+  `pnpm e2e -- events` (CLI moderace, událostí a inventáře), `sim:run -- --scenario invasion`.
 
 ## Workflow
 

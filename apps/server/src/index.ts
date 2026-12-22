@@ -22,6 +22,7 @@ import {
   mailerOptionsFromConfig,
   SERVER_I18N_KEYS,
 } from './mail';
+import { createMaintenanceMonitor } from './maintenance';
 import { createMetrics, createMetricsServer } from './metrics';
 import {
   createAccountRepository,
@@ -29,10 +30,17 @@ import {
   createCharacterRepository,
   createDatabase,
   createEmailVerificationRepository,
+  createHotbarRepository,
+  createInventoryRepository,
+  createEventRepository,
+  createMaintenanceRepository,
   createModerationRepository,
   createPasswordResetRepository,
   createSessionRepository,
+  createTelemetryHeatRepository,
 } from './persistence';
+import { inventoryRulesOf } from './inventory';
+import { createLootClaimRepository } from './persistence/inventory';
 import { APP_VERSION } from './version';
 
 async function main(config: Config, log: Logger): Promise<void> {
@@ -59,6 +67,10 @@ async function main(config: Config, log: Logger): Promise<void> {
   const accounts = createAccountRepository(database.db);
   // M4.7 (ADR 0023, ADR 0024): roles, blocks, sanctions, reports, GM audit.
   const moderation = createModerationRepository(database.db);
+  // M5 (ADR 0027): the InventoryService (every item/currency movement = one transaction + ledger).
+  const inventory = createInventoryRepository(database.db, inventoryRulesOf(content), {
+    logger: log,
+  });
 
   // M4.1 (ADR 0011): e-mail verification. The translator fails fast on missing e-mail texts; the
   // SMTP check only logs (a mail server outage must not keep the game down).
@@ -88,12 +100,30 @@ async function main(config: Config, log: Logger): Promise<void> {
   // resolved player reports.
   const passwordResets = createPasswordResetRepository(database.db);
   const bugReports = createBugReportRepository(database.db);
+  // P1.2 (docs/milestones/P1.2.md §5): heat map store (also cleaned by housekeeping) and the
+  // maintenance window monitor (zone room notices/drain + GET /api/meta).
+  const telemetryHeat = createTelemetryHeatRepository(database.db);
+  const maintenance = createMaintenanceMonitor({
+    repository: createMaintenanceRepository(database.db),
+    intervalMs: config.MAINTENANCE_POLL_INTERVAL_S * 1000,
+    now: Date.now,
+    logger: log,
+    metrics,
+  });
+  // Completes a window whose shutdown time passed (this start ends that maintenance), first poll.
+  await maintenance.start();
+
   const housekeeping = startHousekeeping({
     bugReports,
     passwordResets,
     retentionDays: config.BUG_REPORT_RETENTION_DAYS,
     playerReports: moderation,
     playerReportRetentionDays: config.PLAYER_REPORT_RETENTION_DAYS,
+    telemetryHeat,
+    telemetryRetentionDays: config.TELEMETRY_RETENTION_DAYS,
+    // M5 (ADR 0028): loot claims are only needed while their room instance runs.
+    lootClaims: createLootClaimRepository(database.db),
+    lootClaimRetentionDays: config.LOOT_CLAIM_RETENTION_DAYS,
     intervalMs: config.HOUSEKEEPING_INTERVAL_S * 1000,
     now: Date.now,
     logger: log,
@@ -125,6 +155,25 @@ async function main(config: Config, log: Logger): Promise<void> {
     saveBarrier: new CharacterSaveBarrier(),
     moderation,
     moderationPollIntervalS: config.MODERATION_POLL_INTERVAL_S,
+    // P1.2: announced maintenance and server telemetry.
+    maintenance,
+    maintenanceDrainTimeoutS: config.MAINTENANCE_DRAIN_TIMEOUT_S,
+    telemetry: {
+      settings: {
+        enabled: config.TELEMETRY_ENABLED,
+        sampleIntervalMs: config.TELEMETRY_SAMPLE_INTERVAL_S * 1000,
+        heatFlushIntervalMs: config.TELEMETRY_HEAT_FLUSH_INTERVAL_S * 1000,
+      },
+      heat: telemetryHeat,
+    },
+    // M5 (ADR 0027): InventoryService for loot pickups and inventory actions.
+    inventory,
+    // M7 (ADR 0032): action bars in `character_hotbar`.
+    hotbars: createHotbarRepository(database.db),
+    // M5.1 (ADR 0033): event runs, manual XP boosts and the `events` CLI request queue.
+    events: createEventRepository(database.db),
+    eventsPollIntervalS: config.EVENTS_POLL_INTERVAL_S,
+    eventsScheduleEnabled: config.EVENTS_SCHEDULE_ENABLED,
     pingDb: () => database.ping(),
     gracefulShutdown: true,
     api: {
@@ -168,6 +217,7 @@ async function main(config: Config, log: Logger): Promise<void> {
   gameServer.onBeforeShutdown(() => log.info('shutting down'));
   gameServer.onShutdown(async () => {
     housekeeping.stop();
+    maintenance.stop();
     metricsServer.close();
     mailer.close();
     await database.close();

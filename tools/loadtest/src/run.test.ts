@@ -24,19 +24,21 @@ describe('isRunningBot', () => {
 
 describe('path speeds', () => {
   it('classifies walk, run and other speeds within 1e-6', () => {
-    expect(classifySpeed(5, 5, 1.4)).toBe('walk');
-    expect(classifySpeed(7.0000000001, 5, 1.4)).toBe('run');
-    expect(classifySpeed(6, 5, 1.4)).toBe('other');
+    expect(classifySpeed(5, 5, 1.8)).toBe('walk');
+    expect(classifySpeed(9.0000000001, 5, 1.8)).toBe('run');
+    expect(classifySpeed(6, 5, 1.8)).toBe('other');
+    // The old run factor 1.4 (7 m/s) is "other" once the server runs at 1.8.
+    expect(classifySpeed(7, 5, 1.8)).toBe('other');
     // run_factor 1: running is walking.
     expect(classifySpeed(5, 5, 1)).toBe('walk');
   });
 
   it('counts paths, re-timed ones and distinct unexpected speeds', () => {
     const counters = emptySpeedCounters();
-    countPathSpeed(counters, { speed: 5 }, 5, 1.4);
-    countPathSpeed(counters, { speed: 7, retimed: true }, 5, 1.4);
-    countPathSpeed(counters, { speed: 6 }, 5, 1.4);
-    countPathSpeed(counters, { speed: 6 }, 5, 1.4);
+    countPathSpeed(counters, { speed: 5 }, 5, 1.8);
+    countPathSpeed(counters, { speed: 9, retimed: true }, 5, 1.8);
+    countPathSpeed(counters, { speed: 6 }, 5, 1.8);
+    countPathSpeed(counters, { speed: 6 }, 5, 1.8);
     expect(counters).toEqual({ walk: 1, run: 1, other: 2, retimed: 1, otherSpeeds: [6] });
     const total = emptySpeedCounters();
     addSpeedCounters(total, counters);

@@ -1,0 +1,10 @@
+id: item.worn_boots
+name_key: item.worn_boots.name
+type: armor
+slot: feet
+rarity: common
+icon: boots
+stats: { pdef: 1 }
+price: 15
+stackable: false
+enchantable: false

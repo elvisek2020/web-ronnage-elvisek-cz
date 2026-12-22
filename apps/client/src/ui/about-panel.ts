@@ -1,83 +1,109 @@
 /**
- * "O hře" panel (M4.4 §3.7): a short description, credits and the client version. M4.3 adds the
- * asset credits (§7.10): one line per pack of the baked render catalog (title, author, licence)
- * and a link to the generated `/CREDITS.md` with every shipped file.
+ * "O hře" panel (M4.4 §3.7, new layout in M4.8.1): title, a two-paragraph story,
+ * the authors (one "Role: names" line per role), the asset credits sentence, the centred client
+ * version and a centred closing dedication.
+ *
+ * The per-pack list and the link to `/CREDITS.md` are gone from the panel; the file itself is still
+ * shipped (the OFL fonts require it), it is just not linked from here.
  */
 import type { Translate } from '../i18n/translator';
-import { renderCatalog, type RenderPackCredit } from '../render/assets/catalog';
 import { button, el, type Screen } from './dom';
+
+/** Story paragraphs, in order. */
+export const ABOUT_STORY_KEYS = ['ui.about.story_1', 'ui.about.story_2'] as const;
+
+/** Roles under "Autoři", in display order; each key holds the whole "Role: names" line. */
+export const ABOUT_AUTHOR_ROLES = [
+  'game',
+  'characters',
+  'creatures',
+  'buildings',
+  'textures',
+  'music',
+  'sounds',
+  'fonts',
+] as const;
+
+export type AboutAuthorRole = (typeof ABOUT_AUTHOR_ROLES)[number];
+
+/** i18n key of one author line. */
+export function aboutAuthorKey(role: AboutAuthorRole): string {
+  return `ui.about.authors.${role}`;
+}
+
+/** Every i18n key the panel renders (for the catalog test). */
+export const ABOUT_I18N_KEYS: readonly string[] = [
+  'ui.about.title',
+  ...ABOUT_STORY_KEYS,
+  'ui.about.credits_title',
+  ...ABOUT_AUTHOR_ROLES.map(aboutAuthorKey),
+  'ui.credits.title',
+  'ui.credits.intro',
+  'ui.about.version',
+  'ui.about.ps',
+  'ui.about.close',
+];
+
+/** Translated texts of the panel, in display order (pure, no DOM). */
+export interface AboutPanelModel {
+  title: string;
+  story: string[];
+  authorsTitle: string;
+  authors: string[];
+  creditsTitle: string;
+  creditsIntro: string;
+  version: string;
+  ps: string;
+  close: string;
+}
+
+export function aboutPanelModel(t: Translate, version: string): AboutPanelModel {
+  return {
+    title: t('ui.about.title'),
+    story: ABOUT_STORY_KEYS.map((key) => t(key)),
+    authorsTitle: t('ui.about.credits_title'),
+    authors: ABOUT_AUTHOR_ROLES.map((role) => t(aboutAuthorKey(role))),
+    creditsTitle: t('ui.credits.title'),
+    creditsIntro: t('ui.credits.intro'),
+    version: t('ui.about.version', { version }),
+    ps: t('ui.about.ps'),
+    close: t('ui.about.close'),
+  };
+}
 
 export interface AboutPanelOptions {
   t: Translate;
   /** Client build version (`__APP_VERSION__`). */
   version: string;
   close: () => void;
-  /** Asset packs to credit; defaults to the baked render catalog (none without it). */
-  packs?: readonly RenderPackCredit[];
-}
-
-/** Params of `ui.credits.line` per pack, sorted by title (stable, locale-aware). */
-export function creditLineParams(
-  packs: readonly RenderPackCredit[],
-): Array<{ title: string; author: string; license: string }> {
-  return [...packs]
-    .sort((a, b) => a.title.localeCompare(b.title, 'cs') || a.id.localeCompare(b.id))
-    .map((pack) => ({ title: pack.title, author: pack.author, license: pack.license }));
-}
-
-/** URL of the generated credits file under the site base. */
-export function creditsFileUrl(base: string | undefined): string {
-  const root = typeof base === 'string' && base.length > 0 ? base : '/';
-  return `${root.endsWith('/') ? root : `${root}/`}CREDITS.md`;
 }
 
 export function createAboutPanel(options: AboutPanelOptions): Screen {
-  const { t } = options;
-  const close = button(t('ui.about.close'), options.close, 'button button--primary');
-  close.setAttribute('data-autofocus', '');
-  const packs = options.packs ?? renderCatalog()?.packs ?? [];
-  const lines = creditLineParams(packs);
-  const credits =
-    lines.length > 0
-      ? el(
-          'div',
-          { className: 'about__credits' },
-          el('h3', { className: 'shell-panel__heading', text: t('ui.credits.title') }),
-          el('p', { className: 'about__text', text: t('ui.credits.intro') }),
-          el(
-            'ul',
-            { className: 'about__packs' },
-            ...lines.map((line) =>
-              el('li', { className: 'about__pack', text: t('ui.credits.line', line) }),
-            ),
-          ),
-          el(
-            'p',
-            { className: 'shell-panel__muted' },
-            el('a', {
-              className: 'about__link',
-              text: t('ui.credits.file_hint'),
-              attrs: {
-                href: creditsFileUrl(import.meta.env.BASE_URL),
-                target: '_blank',
-                rel: 'noopener',
-              },
-            }),
-          ),
-        )
-      : null;
+  const model = aboutPanelModel(options.t, options.version);
+  const close = button(model.close, options.close, 'button button--primary');
+  // M4.8.1: the panel is taller than a small window now (story + authors). Focusing the close
+  // button at the bottom would open it scrolled to the end, so the title takes the initial focus
+  // (programmatic only, tabindex -1); Tab reaches the close button, Esc closes.
+  const title = el('h2', {
+    className: 'shell-panel__title about__title',
+    text: model.title,
+    attrs: { tabindex: '-1', 'data-autofocus': '' },
+  });
   const element = el(
     'section',
     { className: 'shell-panel about' },
-    el('h2', { className: 'shell-panel__title', text: t('ui.about.title') }),
-    el('p', { className: 'about__text', text: t('ui.about.text') }),
-    el('h3', { className: 'shell-panel__heading', text: t('ui.about.credits_title') }),
-    el('p', { className: 'about__text', text: t('ui.about.credits_text') }),
-    credits,
-    el('p', {
-      className: 'shell-panel__muted',
-      text: t('ui.about.version', { version: options.version }),
-    }),
+    title,
+    ...model.story.map((text) => el('p', { className: 'about__text', text })),
+    el('h3', { className: 'shell-panel__heading', text: model.authorsTitle }),
+    el(
+      'ul',
+      { className: 'about__authors' },
+      ...model.authors.map((text) => el('li', { className: 'about__author', text })),
+    ),
+    el('h3', { className: 'shell-panel__heading', text: model.creditsTitle }),
+    el('p', { className: 'about__text', text: model.creditsIntro }),
+    el('p', { className: 'shell-panel__muted about__version', text: model.version }),
+    el('p', { className: 'about__ps', text: model.ps }),
     el('div', { className: 'shell-panel__actions' }, close),
   );
   return { element };

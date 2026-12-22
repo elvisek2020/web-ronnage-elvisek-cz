@@ -7,10 +7,30 @@ xp_curve:
   exponent: 2.4
   max_level: 20
 
+# M5 (docs/milestones/M5.md §5.3, ADR 0027): the bag has `slots` places (bag:0 .. bag:39, 8 x 5 grid);
+# stackable items stack up to max_stack per place; one consumable every use_cooldown_s seconds.
 inventory:
   slots: 40
+  max_stack: 999
+  use_cooldown_s: 10
 
-# The single MVP currency ("zlaťáky"); its display texts live in i18n/cs.yaml.
+# M5 (ADR 0028, sim module `loot`): drops of a killed mob lie on the ground. The player who dealt the
+# most damage owns them for protect_s seconds (ties: who reached that damage first), then anybody
+# may pick them up; a drop vanishes despawn_s seconds after it fell. A click on a drop farther than
+# pickup_range_m walks there first (up to approach_max_m, like an attack approach); `G` (key registry `pickup`) picks up
+# the nearest pickable drop within nearest_radius_m. Several drops of one kill lie on a small spiral
+# (scatter_radius_m). max_ground_items is a zone safety cap (the oldest drop goes first).
+loot:
+  protect_s: 30
+  despawn_s: 120
+  pickup_range_m: 2.5
+  approach_max_m: 30
+  nearest_radius_m: 12
+  scatter_radius_m: 0.9
+  max_ground_items: 400
+
+# The single MVP currency ("zlaťáky"); its display texts live in i18n/cs.yaml. M5: mobs drop it
+# (drop tables `currency`), it lies on the ground like an item and is counted per character.
 currency:
   id: currency.gold
   name_key: currency.gold.name
@@ -57,10 +77,12 @@ movement:
   # Most corners a smoothed path may have (protocol limit: 64).
   max_waypoints: 48
   # M4.5 (ADR 0016, sim module `locomotion`): holding Shift (or the "always run" toggle) runs at
-  # player_speed_mps x run_factor (5 x 1.4 = 7 m/s). No stamina: instead running stops for
-  # run_combat_lockout_s seconds after the character's last swing or hit (dealt or taken, misses
-  # count), so nobody outruns a fight they are in. 1 = running off, 0 s = no lockout.
-  run_factor: 1.4
+  # player_speed_mps x run_factor (5 x 1.8 = 9 m/s; 1.4 = 7 m/s until 2026-12). No stamina: instead
+  # running stops for run_combat_lockout_s seconds after the character's last swing or hit (dealt
+  # or taken, misses count), so nobody outruns a fight they are in. 1 = running off, 0 s = no
+  # lockout. Steering at 9 m/s and 10 Hz moves 922/1024 m per tick in 4 collision sub-steps of at
+  # most half a cell (stepWithCollision), so walls stay exact.
+  run_factor: 1.8
   run_combat_lockout_s: 4
   # M4.6 (ADR 0022): keyboard steering (WASD). The client repeats its steering intent every 200 ms
   # while a movement key is held; an intent not heard for this long stops the character (two lost
@@ -114,6 +136,10 @@ regen:
   player_hp_pct_per_s: 0.02
   player_mp_pct_per_s: 0.02
   mob_hp_pct_per_s: 0.1
+  # M4.8 (ADR 0025, sim module `rest`): a sitting character regenerates HP and MP this many times
+  # faster (3 = 6 % per second instead of 2 %). Sitting is only allowed out of combat
+  # (out_of_combat_s), and any own movement, attack or hit taken stands the character up.
+  sit_factor: 3
 
 # Mob spawning (M3, sim module `spawn`). Respawn time is per mob (`respawn_s` in content/mobs).
 spawn:
@@ -192,3 +218,32 @@ stats:
 # the client shows the band by colour and shape.
 ui:
   con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 }
+  # M5: loot labels, inventory and tooltips colour item names by rarity; named rare mobs get their
+  # own nameplate colour (with a star marker, so colour is never the only cue).
+  rarity_colors: { common: '#d9d4c7', uncommon: '#62c556', rare: '#4f95e8', epic: '#b06ae6' }
+  rare_mob_color: '#e8c04a'
+  # M5.1 (ADR 0033): nameplate colour of town invasion mobs (MobState.eventMob), with an own
+  # marker so colour is never the only cue.
+  event_mob_color: '#e0703a'
+
+# Skills (M7, ADR 0031, sim modules `skills` and `effects`; formulas `resolveSkillDamage`,
+# `skillHealAmount`, `periodicAmount`, `composeModifiers` in packages/shared/src/skills.ts).
+skills:
+  # Global cooldown after every skill use, in seconds (starts at use, for cast skills at cast start).
+  gcd_s: 1
+  # A skill reaches up to range_m + this many metres, checked at use and again when a cast ends.
+  range_tolerance_m: 0.5
+  # Chance that a damage effect misses (auto-attacks: combat.miss_chance).
+  miss_chance: 0.03
+  # Crit chance of magic damage; physical skills use the attacker's own crit chance.
+  magic_crit_chance: 0.05
+  # Instant heals vary uniformly by +-10 %; heal-over-time ticks are fixed (snapshotted, no roll).
+  heal_variance: 0.1
+  # Most buffs/debuffs/periodic effects on one entity; applying one more drops the oldest.
+  max_effects_per_entity: 12
+  # An engaged mob with a ready skill uses it with this chance per AI think (ai.think_interval_ms).
+  mob_use_chance: 0.35
+  # Taking damage interrupts a cast (false: only own movement, death, a lost target or no mana do).
+  interrupt_on_damage: false
+  # Slots of the action bar (hotbar): 1 attack, 2 sit, 3-5 the first class skills by default.
+  hotbar_slots: 5

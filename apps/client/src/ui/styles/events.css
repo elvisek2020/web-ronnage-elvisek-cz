@@ -1,0 +1,326 @@
+/* M5.1 events lite (docs/milestones/M5.1.md §8, docs/modules/client-events.md): the invasion banner
+   below the compass (stacked below the P1.2 maintenance banner), the reward card below it, the
+   `XP ×N` badge in the XP bar and the invasion mob nameplates. Tokens from hud.css and shell.css. */
+
+:root {
+  /* Fixed heights reserved below the compass (the banner keeps its height in every phase). */
+  --event-banner-h: 84px;
+  --event-reward-h: 108px;
+}
+
+/* --- stacking ---------------------------------------------------------------------------------
+   Top centre, from the compass down: maintenance banner (P1.2, --maintenance-banner-h) → event
+   banner → reward card → target frame and notices. --events-top = where the event stack starts;
+   --event-stack-h = what the event stack takes. */
+
+.screen--world {
+  --events-top: 0px;
+  --event-stack-h: 0px;
+}
+
+.screen--world[data-maintenance-banner] {
+  --events-top: var(--maintenance-banner-h);
+}
+
+.screen--world[data-event-banner] {
+  --event-stack-h: var(--event-banner-h);
+}
+
+.screen--world[data-event-reward] {
+  --event-stack-h: var(--event-reward-h);
+}
+
+.screen--world[data-event-banner][data-event-reward] {
+  --event-stack-h: calc(var(--event-banner-h) + var(--event-reward-h));
+}
+
+.hud__events {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* While the event stack is visible the target frame and the notices move below it (and below the
+   maintenance banner). `:is()` + the doubled class outrank maintenance.css, whatever the order the
+   stylesheets load in. */
+.screen--world:is([data-event-banner], [data-event-reward]) .hud__target.hud__target {
+  top: calc(52px + var(--events-top) + var(--event-stack-h));
+}
+
+.screen--world:is([data-event-banner], [data-event-reward]) .hud__skills.hud__skills {
+  /* The skill book (M7, skills.css) starts below the whole top-centre stack (6 px gap); in narrow
+     windows it drops below the target frame instead (52 + stack + 142 + 6, like skills.css). */
+  --skills-top: calc(
+    52px + var(--events-top) + var(--event-stack-h) + 6px + var(--skills-narrow) * 142
+  );
+}
+
+.screen--world:is([data-event-banner], [data-event-reward]) .hud__notice.hud__notice,
+.screen--world:is([data-event-banner], [data-event-reward]) .hud__toast.hud__toast {
+  top: calc(84px + var(--events-top) + var(--event-stack-h));
+}
+
+.screen--world:is([data-event-banner], [data-event-reward])
+  .hud__notice:not([hidden])
+  ~ .hud__toast.hud__toast {
+  top: calc(144px + var(--events-top) + var(--event-stack-h));
+}
+
+/* --- banner ----------------------------------------------------------------------------------- */
+
+.event-banner,
+.event-reward {
+  position: absolute;
+  left: 50%;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw / var(--ui-scale, 1) - 440px));
+  min-width: min(300px, 90vw);
+  transform: translateX(-50%);
+  border: 1px solid var(--shell-edge);
+  border-radius: var(--hud-radius);
+  background: var(--hud-bg);
+  backdrop-filter: blur(4px);
+  color: var(--hud-fg);
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Below the compass ribbon (nav.css) and the maintenance banner when it is up. */
+.event-banner {
+  top: calc(52px + var(--events-top));
+  display: grid;
+  grid-template-rows: auto auto 18px;
+  gap: 2px;
+  height: calc(var(--event-banner-h) - 6px);
+  padding: 6px 14px;
+  border-left: 3px solid var(--event-color, #e0703a);
+  overflow: hidden;
+}
+
+.event-banner__head {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  justify-content: center;
+  min-width: 0;
+}
+
+.event-banner__label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hud-muted);
+}
+
+.event-banner__title {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--shell-gold);
+}
+
+.event-banner__status {
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-banner__contribution {
+  display: grid;
+  grid-template-columns: minmax(60px, 1fr) auto auto;
+  gap: 0 8px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--hud-muted);
+}
+
+.event-banner__contribution--empty {
+  visibility: hidden;
+}
+
+.event-banner__bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 12%);
+}
+
+.event-banner__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--hud-muted);
+  transition: width 0.4s ease-out;
+}
+
+.event-banner__contribution--eligible .event-banner__fill {
+  background: var(--hud-ok);
+}
+
+.event-banner__share {
+  font-variant-numeric: tabular-nums;
+  color: var(--hud-fg);
+  white-space: nowrap;
+}
+
+.event-banner__note {
+  white-space: nowrap;
+}
+
+.event-banner__contribution--eligible .event-banner__note {
+  color: var(--hud-ok);
+}
+
+.event-banner--announced {
+  border-left-color: var(--hud-wait);
+}
+
+.event-banner--urgent .event-banner__status {
+  color: #ffd2a8;
+}
+
+.event-banner--success {
+  border-left-color: var(--hud-ok);
+}
+
+.event-banner--success .event-banner__status {
+  font-weight: 600;
+  color: var(--hud-ok);
+}
+
+.event-banner--failure {
+  border-left-color: var(--hud-bad);
+}
+
+.event-banner--failure .event-banner__status {
+  color: var(--hud-bad);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .event-banner--announced {
+    animation: event-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes event-pulse {
+  50% {
+    border-left-color: var(--event-color, #e0703a);
+  }
+}
+
+/* --- reward card (below the banner, or in its place once the banner is gone) ------------------ */
+
+.event-reward {
+  top: calc(52px + var(--events-top));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: calc(var(--event-reward-h) - 6px);
+  padding: 6px 14px;
+  overflow: hidden;
+  border-left: 3px solid var(--hud-accent);
+}
+
+.screen--world[data-event-banner] .event-reward {
+  top: calc(52px + var(--events-top) + var(--event-banner-h));
+}
+
+.event-reward__title {
+  font-size: 14px;
+  color: var(--shell-gold);
+}
+
+.event-reward__name {
+  font-size: 11px;
+  color: var(--hud-muted);
+}
+
+.event-reward__details {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: #b7e07a;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.event-reward__forfeited {
+  font-size: 11px;
+  color: var(--hud-bad);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .event-reward:not([hidden]) {
+    animation: event-reward-in 0.18s ease-out;
+  }
+}
+
+/* Own keyframes: the card is centred with a transform, which `overlay-in` would replace. */
+@keyframes event-reward-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
+
+/* Narrow windows: like the maintenance banner, full width under the minimap and the info panel. */
+@media (max-width: 760px) {
+  .event-banner,
+  .event-reward {
+    width: 92vw;
+    min-width: 0;
+  }
+
+  .event-banner {
+    top: calc(250px + var(--events-top));
+  }
+
+  .event-reward {
+    top: calc(250px + var(--events-top));
+  }
+
+  .screen--world[data-event-banner] .event-reward {
+    top: calc(250px + var(--events-top) + var(--event-banner-h));
+  }
+}
+
+/* --- XP ×N badge inside the XP bar ----------------------------------------------------------- */
+
+.xpbar__boost {
+  position: relative;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: help;
+}
+
+/* --- invasion mob nameplates (render/mobs.ts) ------------------------------------------------- */
+
+.nameplate--event .nameplate__name {
+  color: var(--event-mob-color, #e0703a);
+}
+
+.nameplate__event {
+  margin-right: 3px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--event-mob-color, #e0703a);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+}
+
+.nameplate__event::before {
+  content: '\2694';
+}

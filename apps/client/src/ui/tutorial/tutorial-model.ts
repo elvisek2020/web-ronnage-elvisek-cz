@@ -12,7 +12,7 @@ import type { Tutorial, TutorialPanel, TutorialStep } from '@ronnage/content-sch
 
 /**
  * One `moved` sample larger than this (metres) is ignored: a respawn, a reconnect snap or a long
- * frame hitch is not walking. Running at 7 m/s covers well under 1 m per rendered frame.
+ * frame hitch is not walking. Running at 9 m/s covers well under 1 m per rendered frame.
  */
 export const MAX_SAMPLE_DISTANCE_M = 3;
 

@@ -16,6 +16,7 @@ import {
   PROCEDURAL_SKIN,
   buildCharacterModel,
   idleBobOffset,
+  proceduralSitDrop,
 } from './character-model';
 
 function meshesOf(model: ReturnType<typeof buildCharacterModel>): Mesh[] {
@@ -139,5 +140,32 @@ describe('idleBobOffset', () => {
     }
     expect(idleBobOffset(Number.NaN)).toBe(0);
     expect(idleBobOffset(Number.POSITIVE_INFINITY)).toBe(0);
+  });
+});
+
+describe('procedural seated pose (M4.8)', () => {
+  it('scales the GLB drop to the procedural height and caps it', () => {
+    expect(proceduralSitDrop(0, 0.72, 1.8)).toBe(0);
+    expect(proceduralSitDrop(1, 0.4, 1.8)).toBeCloseTo((0.4 * CHARACTER_MODEL_HEIGHT) / 1.8);
+    expect(proceduralSitDrop(0.5, 0.4, 1.8)).toBeCloseTo((0.2 * CHARACTER_MODEL_HEIGHT) / 1.8);
+    // The torso keeps 45 % of its 1.25 m height.
+    expect(proceduralSitDrop(1, 0.72, 1.8)).toBeCloseTo(1.25 * 0.55);
+    expect(proceduralSitDrop(1, 1.5, 1.8)).toBeCloseTo(1.25 * 0.55);
+    expect(proceduralSitDrop(1, 0.72, 0)).toBe(0);
+    expect(proceduralSitDrop(Number.NaN, 0.72, 1.8)).toBe(0);
+  });
+
+  it('lowers the head onto a shorter, wider torso and stands back up exactly', () => {
+    const model = buildCharacterModel('#3366cc');
+    const top = () => {
+      model.root.updateMatrixWorld(true);
+      return Math.max(...meshesOf(model).map((mesh) => mesh.position.y));
+    };
+    const standing = top();
+    model.setSit(1, 0.5);
+    expect(top()).toBeCloseTo(standing - 0.5);
+    model.setSit(0, 0);
+    expect(top()).toBeCloseTo(standing);
+    model.dispose();
   });
 });

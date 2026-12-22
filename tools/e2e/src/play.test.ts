@@ -27,6 +27,10 @@ const mob = (id: number, templateId: string, x: number, z: number, dead = false)
   dead,
   aggressive: false,
   targetId: 0,
+  rare: false,
+  casting: '',
+  castMs: 0,
+  eventMob: false,
 });
 
 describe('freshPlayPlayer', () => {

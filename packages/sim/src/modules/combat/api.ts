@@ -2,7 +2,7 @@ import type { CommandResult, EntityId, SimContext, World } from '../../core';
 import { MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
 import { CombatStats, Dead, Faction, Health } from '../vitals';
-import { AutoAttack, Target } from './components';
+import { AutoAttack, SwingTimer, Target } from './components';
 import { COMBAT_ERRORS, type AutoAttackStopReason } from './types';
 
 /** Module id stored in `MovePath.by` for approach paths. */
@@ -141,4 +141,16 @@ export function isAutoAttacked(world: World, entity: EntityId): boolean {
     if (world.get(attacker, AutoAttack)?.target === entity) return true;
   }
   return false;
+}
+
+/**
+ * M7 (ADR 0031): the next auto-attack swing of `entity` happens no earlier than `untilMs`
+ * (`SwingTimer.readyAtMs` = max(current, untilMs)). Used by `skills` so a completed cast and an
+ * instant skill do not overlap with a swing in the same tick. No event. FINAL CONTRACT (designer).
+ */
+export function delaySwing(ctx: SimContext, entity: EntityId, untilMs: number): void {
+  const { world } = ctx;
+  if (!world.exists(entity) || !Number.isFinite(untilMs)) return;
+  const readyAtMs = Math.max(world.get(entity, SwingTimer)?.readyAtMs ?? 0, untilMs);
+  world.add(entity, SwingTimer, { readyAtMs });
 }

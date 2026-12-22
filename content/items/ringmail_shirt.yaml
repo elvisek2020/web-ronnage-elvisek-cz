@@ -1,0 +1,12 @@
+id: item.ringmail_shirt
+name_key: item.ringmail_shirt.name
+type: armor
+slot: chest
+rarity: rare
+icon: chest_heavy
+classes: [class.warden]
+req_level: 5
+stats: { pdef: 11, max_hp: 20 }
+price: 480
+stackable: false
+enchantable: false

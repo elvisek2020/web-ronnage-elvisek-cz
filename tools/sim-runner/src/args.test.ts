@@ -48,6 +48,12 @@ describe('parseCliArgs', () => {
     });
   });
 
+  it('accepts every scenario, including loot (M5) and skills (M7)', () => {
+    for (const scenario of ['idle', 'walkers', 'combat', 'steer', 'loot', 'skills']) {
+      expect(parseCliArgs(['--scenario', scenario], '/b.json').scenario).toBe(scenario);
+    }
+  });
+
   it('derives the tick length from --hz, like the server', () => {
     expect(parseCliArgs(['--hz', '30'], '/b.json').tickMs).toBe(1000 / 30);
   });

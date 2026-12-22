@@ -27,7 +27,7 @@ const isCount = (value: unknown): value is number =>
 
 function toCombatEvent(value: unknown): CombatEventMessage | null {
   if (!isRecord(value)) return null;
-  const { src, dst, dmg, crit, miss, killed, skill } = value;
+  const { src, dst, dmg, crit, miss, killed, skill, heal, periodic } = value;
   if (!isEntityId(src) || !isEntityId(dst) || !isCount(dmg)) return null;
   const event: CombatEventMessage = {
     src,
@@ -38,6 +38,15 @@ function toCombatEvent(value: unknown): CombatEventMessage | null {
     killed: killed === true,
   };
   if (typeof skill === 'string') event.skill = skill;
+  // M7 (protocol v9): a skill heal / heal-over-time tick restores `dmg` HP (never a miss, crit or
+  // kill); `periodic` marks damage- and heal-over-time ticks.
+  if (heal === true) {
+    event.heal = true;
+    event.crit = false;
+    event.miss = false;
+    event.killed = false;
+  }
+  if (periodic === true) event.periodic = true;
   return event;
 }
 

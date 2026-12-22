@@ -25,5 +25,10 @@ declare module '../../core/events' {
       level: number;
       previousLevel: number;
     };
+    /**
+     * M5: `refreshStats` changed the derived stats without a level-up (equipment changed). The
+     * server's diff-based `stats` message covers it; the event is for tests and tools.
+     */
+    'progression.stats_changed': { entity: EntityId };
   }
 }

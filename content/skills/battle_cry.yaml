@@ -1,0 +1,15 @@
+# M7: warden, level 3. Shout: nearby hostile creatures turn on the warden, who hits harder for a while.
+id: skill.battle_cry
+name_key: skill.battle_cry.name
+desc_key: skill.battle_cry.desc
+icon: shout
+vfx: guard
+level_required: 3
+mp_cost: 10
+cooldown_s: 18
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - { kind: taunt, radius_m: 8, max_targets: 4 }
+  - { kind: buff, modifiers: [{ stat: patk, factor: 1.15 }], duration_s: 8 }

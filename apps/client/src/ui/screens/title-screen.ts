@@ -66,6 +66,8 @@ export interface TitleScreenOptions {
   play: () => void;
   logout: () => void;
   openPanel: (panel: ShellPanel) => void;
+  /** P1.2: the app's maintenance note (ui/maintenance-note.ts), placed under the menu. */
+  maintenanceNote?: HTMLElement | null;
 }
 
 export function createTitleScreen(options: TitleScreenOptions): Screen {
@@ -194,7 +196,14 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
     'section',
     { className: 'screen screen--shell title' },
     el('header', { className: 'title__brand' }, createLogo(t, 'large')),
-    el('div', { className: 'title__main' }, menu, signedInLine, notice),
+    el(
+      'div',
+      { className: 'title__main' },
+      menu,
+      signedInLine,
+      options.maintenanceNote ?? null,
+      notice,
+    ),
     el('div', { className: 'title__toggles' }, sound, quality, toggleNote),
     hints,
   );

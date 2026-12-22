@@ -78,8 +78,11 @@ creatures:
 rules:
   # Player speed is 5 m/s (balance.movement.player_speed_mps): full speed plays `run`.
   run_speed_mps: 3
-  # M4.5: the `run` loop plays at time scale 1 at this ground speed and faster above it, so a
-  # running character (7 m/s, ADR 0016) is visibly quicker than a walking one (5 m/s).
+  # M4.5: the `run` loop plays at time scale 1 at this ground speed (the clip's own stride speed,
+  # matched to walking at 5 m/s) and faster above it, so a running character (9 m/s since
+  # run_factor 1.8, ADR 0016) is visibly quicker than a walking one. Keep it at the stride speed:
+  # a higher value would make the 5 m/s walk skate; the run time scale (9 / 5 = 1.8) is capped by
+  # RUN_CLIP_SCALE_MAX in apps/client/src/render/figures/anim-state.ts.
   run_clip_speed_mps: 5
   idle_speed_mps: 0.2
   crossfade_s: 0.18
@@ -87,6 +90,11 @@ rules:
   character_height_m: 1.8
   # M4.3.1 (§6.3): cloth tint strength where the outfit's `_TINT_MASK` is 1.
   outfit_tint_strength: 0.85
+  # M4.8 (ADR 0025): seated pose (no ground-sitting clip ships): the root drops so the hip joints
+  # (0.92 m in the idle pose) end ~0.22 m up and the seat rests on the ground; thighs point
+  # forward, knees bend a little (ankles stay just above the ground), the back leans slightly.
+  sit_pose:
+    { drop_m: 0.7, thigh_pitch_deg: 85, knee_bend_deg: 15, spine_lean_deg: -8, blend_s: 0.3 }
 
 # M4.3.1 (§6.2): per-class clip replacements (both clips ship in the animation sets already).
 # The rune mage keeps Idle_Loop: Spell_Simple_Idle_Loop holds the left arm stretched forward all

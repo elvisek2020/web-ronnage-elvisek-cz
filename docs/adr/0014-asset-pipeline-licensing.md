@@ -49,6 +49,11 @@ a první vstup do světa má být rychlý.
 5. **Lidské titulky** `apps/client/public/CREDITS.md` se generují z manifestu (doručují se
    na `/CREDITS.md`) a panel „O hře“ ukazuje seznam balíčků s autory a licencemi přes i18n klíče
    `ui.credits.*`. Místo `assets/LICENSES.md` z PRD je tak záznam strojově ověřitelný.
+   _Dodatek M4.8.1:_ panel „O hře“ seznam balíčků ani odkaz na `/CREDITS.md` už neukazuje;
+   místo něj má ručně psaný seznam autorů podle rolí (`ui.about.authors.*`) a jen větu
+   `ui.credits.intro`. `/CREDITS.md` se dál generuje, doručuje a ověřuje (`assets:check`, E2E
+   `look`/`all`), takže licenční záznam zůstává úplný a strojově ověřitelný. Autory v `cs.yaml`
+   je při přidání balíčku nového autora potřeba doplnit ručně.
 6. **Doručení:** soubory v `apps/client/public/game/` kopíruje Vite do buildu beze změny, takže je
    obsahuje klientský image i bez úprav `.dockerignore` (vylučuje jen `assets/` v kořeni). Klient
    je načítá z `<BASE_URL><soubor>?v=<prvních 8 znaků SHA-256>`; nginx pro `/game/` posílá

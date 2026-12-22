@@ -46,9 +46,16 @@ export function openShellPanel(
       // The overlay dialog already draws the card (W2's host modifier).
       panel.element.classList.add('settings--embedded');
       break;
-    case 'controls':
-      panel = createControlsPanel({ t, close, bindings: context.settings.get().controls.bindings });
+    case 'controls': {
+      const { controls } = context.settings.get();
+      panel = createControlsPanel({
+        t,
+        close,
+        bindings: controls.bindings,
+        clickAttack: controls.clickAttack,
+      });
       break;
+    }
     case 'about':
       panel = createAboutPanel({ t, version: context.version, close });
       break;

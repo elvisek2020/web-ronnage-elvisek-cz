@@ -16,6 +16,21 @@ import {
 const hit = { src: 1, dst: 2, dmg: 12.4, crit: false, miss: false, killed: false };
 
 describe('floatingTextFor', () => {
+  it('M7: a heal floats a green +N, a skill crit reuses the crit style, a dot tick is small', () => {
+    expect(floatingTextFor({ ...hit, dmg: 18.6, heal: true, skill: 'skill.x' }, 1)).toEqual({
+      i18nKey: 'ui.skills.float_heal',
+      params: { amount: 19 },
+      kind: 'heal',
+    });
+    expect(floatingTextFor({ ...hit, crit: true, dmg: 40, skill: 'skill.x' }, 1).kind).toBe('crit');
+    expect(floatingTextFor({ ...hit, periodic: true, skill: 'skill.x' }, 1)).toEqual({
+      i18nKey: null,
+      plain: '12',
+      kind: 'dot',
+    });
+    expect(floatingTextFor({ ...hit, dst: 1, periodic: true }, 1).kind).toBe('taken');
+  });
+
   it('shows plain damage rounded', () => {
     expect(floatingTextFor(hit, 1)).toEqual({ i18nKey: null, plain: '12', kind: 'damage' });
   });

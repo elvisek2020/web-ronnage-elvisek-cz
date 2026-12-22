@@ -1,0 +1,217 @@
+/**
+ * M7 public API of `effects` (docs/milestones/M7.md §6.2, ADR 0031 §13).
+ */
+import { composeModifiers, type StatFactors } from '@ronnage/shared';
+import type { EntityId, SimContext, World } from '../../core';
+import { Immobile, setImmobile, setSpeedFactor, stopMoving, stopSteering } from '../movement';
+import { Health, isAlive, setRegenFactor, setStatModifiers } from '../vitals';
+import { ActiveEffects } from './components';
+import {
+  EFFECTS_MODULE_ID,
+  type ActiveEffect,
+  type EffectRemoveReason,
+  type EffectSpec,
+} from './types';
+
+/** Identity of an effect slot: one instance per skill effect per bearer. */
+export function effectKey(skillId: string, index: number): string {
+  return `${skillId}#${index}`;
+}
+
+/** Plain code-unit comparison (deterministic, unlike `localeCompare`). */
+const compareKeys = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/** List order of `ActiveEffects`: `appliedAtMs`, then `key`. */
+function byAge(a: ActiveEffect, b: ActiveEffect): number {
+  return a.appliedAtMs - b.appliedAtMs || compareKeys(a.key, b.key);
+}
+
+const isPeriodic = (kind: ActiveEffect['kind']): boolean => kind === 'dot' || kind === 'hot';
+
+/** @internal Writes the list (removes the component when empty). */
+export function storeEffects(world: World, entity: EntityId, list: ActiveEffect[]): void {
+  if (list.length === 0) world.remove(entity, ActiveEffects);
+  else world.add(entity, ActiveEffects, { list });
+}
+
+/**
+ * @internal Re-applies the composed factors of the entity's effects (M7.md §6.2): stat
+ * modifiers (`vitals.setStatModifiers`), the root (`stopMoving` + `stopSteering('immobile')` +
+ * `setImmobile(…, 'effects')`; lifted only when `Immobile.by === 'effects'`, so a death
+ * `Immobile` of `vitals` is never lifted), the movement factor (`setSpeedFactor(…, 'effects')`,
+ * after the root so a rooted entity has no path to re-time) and the regeneration factor
+ * (`setRegenFactor(…, 'effects')`, entities with Health). Called only when the set changed.
+ */
+export function reapplyEffects(ctx: SimContext, entity: EntityId): void {
+  const { world } = ctx;
+  if (!world.exists(entity)) return;
+  const list = effectsOf(world, entity);
+  const factors = composeModifiers(list.flatMap((effect) => effect.modifiers));
+  setStatModifiers(ctx, entity, {
+    patk: factors.patk,
+    pdef: factors.pdef,
+    matk: factors.matk,
+    mdef: factors.mdef,
+    atkSpeed: factors.atkSpeed,
+  });
+  const rooted = list.some((effect) => effect.root);
+  const immobile = world.get(entity, Immobile);
+  if (rooted && !immobile) {
+    stopMoving(ctx, entity, 'halted');
+    stopSteering(ctx, entity, 'immobile');
+    setImmobile(world, entity, true, EFFECTS_MODULE_ID);
+  } else if (!rooted && immobile?.by === EFFECTS_MODULE_ID) {
+    setImmobile(world, entity, false, EFFECTS_MODULE_ID);
+  }
+  setSpeedFactor(ctx, entity, factors.moveSpeed, EFFECTS_MODULE_ID);
+  if (world.has(entity, Health)) setRegenFactor(ctx, entity, factors.regen, EFFECTS_MODULE_ID);
+}
+
+/** True for a spec `applyEffect` accepts (finite numbers, a tick interval for dot/hot). */
+function validSpec(spec: EffectSpec): boolean {
+  if (!(Number.isFinite(spec.durationMs) && spec.durationMs > 0)) return false;
+  if (!isPeriodic(spec.kind)) return true;
+  return (
+    Number.isFinite(spec.intervalMs) &&
+    spec.intervalMs > 0 &&
+    Number.isInteger(spec.ticks) &&
+    spec.ticks > 0 &&
+    Number.isFinite(spec.perTick) &&
+    spec.perTick >= 0
+  );
+}
+
+/**
+ * Puts (or refreshes) an effect on a living entity with Health (M7.md §6.2). Same key
+ * (`effectKey(skillId, index)`) already present → it is replaced by the new numbers and times
+ * (it becomes the newest entry; `effects.applied {refreshed: true}`), whoever the source is. A new
+ * key at `balance.skills.max_effects_per_entity` first drops the oldest effects (`capacity`).
+ * Then the composed modifiers and a root are re-applied. Dot/hot: first tick one `intervalMs`
+ * after application. Returns false (no-op) for dead/unknown entities, a spec with
+ * `durationMs <= 0` and a dot/hot without a positive interval and tick count.
+ */
+export function applyEffect(ctx: SimContext, entity: EntityId, spec: EffectSpec): boolean {
+  const { world, bus, clock, content } = ctx;
+  if (!isAlive(world, entity) || !validSpec(spec)) return false;
+  const now = clock.nowMs;
+  const key = effectKey(spec.skillId, spec.index);
+  const periodic = isPeriodic(spec.kind);
+  const effect: ActiveEffect = {
+    skillId: spec.skillId,
+    index: spec.index,
+    kind: spec.kind,
+    source: spec.source,
+    durationMs: spec.durationMs,
+    modifiers: spec.modifiers.map((m) => ({ stat: m.stat, factor: m.factor })),
+    root: spec.root,
+    perTick: periodic ? spec.perTick : 0,
+    ticks: periodic ? spec.ticks : 0,
+    intervalMs: periodic ? spec.intervalMs : 0,
+    key,
+    appliedAtMs: now,
+    expiresAtMs: now + spec.durationMs,
+    nextTickMs: periodic ? now + spec.intervalMs : Number.POSITIVE_INFINITY,
+    ticksLeft: periodic ? spec.ticks : 0,
+  };
+  let list = [...effectsOf(world, entity)];
+  const refreshed = list.some((e) => e.key === key);
+  if (refreshed) {
+    list = list.filter((e) => e.key !== key);
+  } else {
+    const cap = content.balance.skills.max_effects_per_entity;
+    while (list.length >= cap && list.length > 0) {
+      const oldest = list.shift() as ActiveEffect;
+      storeEffects(world, entity, list);
+      bus.emit('effects.removed', {
+        entity,
+        skillId: oldest.skillId,
+        key: oldest.key,
+        kind: oldest.kind,
+        reason: 'capacity',
+      });
+    }
+  }
+  list.push(effect);
+  list.sort(byAge);
+  storeEffects(world, entity, list);
+  bus.emit('effects.applied', {
+    entity,
+    source: spec.source,
+    skillId: spec.skillId,
+    key,
+    kind: spec.kind,
+    expiresAtMs: effect.expiresAtMs,
+    refreshed,
+  });
+  reapplyEffects(ctx, entity);
+  return true;
+}
+
+/** Removes one effect by key (emits `effects.removed`, re-applies modifiers). */
+export function removeEffect(
+  ctx: SimContext,
+  entity: EntityId,
+  key: string,
+  reason: EffectRemoveReason,
+): boolean {
+  const { world, bus } = ctx;
+  const list = effectsOf(world, entity);
+  const effect = list.find((e) => e.key === key);
+  if (!effect) return false;
+  storeEffects(
+    world,
+    entity,
+    list.filter((e) => e.key !== key),
+  );
+  bus.emit('effects.removed', {
+    entity,
+    skillId: effect.skillId,
+    key: effect.key,
+    kind: effect.kind,
+    reason,
+  });
+  reapplyEffects(ctx, entity);
+  return true;
+}
+
+/**
+ * Removes every effect of the entity (one `effects.removed` each, in list order, then one
+ * re-apply); returns how many.
+ */
+export function clearEffects(
+  ctx: SimContext,
+  entity: EntityId,
+  reason: EffectRemoveReason,
+): number {
+  const { world, bus } = ctx;
+  const list = effectsOf(world, entity);
+  if (list.length === 0) return 0;
+  world.remove(entity, ActiveEffects);
+  for (const effect of list) {
+    bus.emit('effects.removed', {
+      entity,
+      skillId: effect.skillId,
+      key: effect.key,
+      kind: effect.kind,
+      reason,
+    });
+  }
+  reapplyEffects(ctx, entity);
+  return list.length;
+}
+
+/** Active effects of an entity (empty when none). */
+export function effectsOf(world: World, entity: EntityId): readonly ActiveEffect[] {
+  if (!world.exists(entity)) return [];
+  return world.get(entity, ActiveEffects)?.list ?? [];
+}
+
+/** Composed modifier factors of all active buffs/debuffs of the entity (`composeModifiers`). */
+export function effectFactorsOf(world: World, entity: EntityId): StatFactors {
+  return composeModifiers(effectsOf(world, entity).flatMap((effect) => effect.modifiers));
+}
+
+/** True while an active debuff roots the entity. */
+export function isRooted(world: World, entity: EntityId): boolean {
+  return effectsOf(world, entity).some((effect) => effect.root);
+}

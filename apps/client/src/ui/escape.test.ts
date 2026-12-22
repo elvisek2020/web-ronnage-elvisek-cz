@@ -10,6 +10,17 @@ const WORLD: EscapeState = {
 };
 
 describe('escapeAction', () => {
+  it('M7: closes the skill book after the menu and before the character panel', () => {
+    expect(escapeAction({ ...WORLD, menuOpen: true, skillBookOpen: true })).toBe('close_menu');
+    expect(escapeAction({ ...WORLD, skillBookOpen: true, statsOpen: true, hasTarget: true })).toBe(
+      'close_skill_book',
+    );
+    expect(escapeAction({ ...WORLD, overlayOpen: true, skillBookOpen: true })).toBe(
+      'close_overlay',
+    );
+    expect(escapeAction({ ...WORLD, skillBookOpen: true, textEntry: true })).toBe('none');
+  });
+
   it('closes an open overlay first, on any screen', () => {
     expect(escapeAction({ ...WORLD, overlayOpen: true, menuOpen: true, statsOpen: true })).toBe(
       'close_overlay',

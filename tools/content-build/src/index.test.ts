@@ -84,7 +84,7 @@ describe('checkContent on the broken fixture', () => {
       ['mobs/invalid_stats.yaml', 'stats.hp', 'Too small'],
       ['mobs/misnamed.yaml', 'id', 'id "mob.other_name" must be "mob.misnamed" (file name)'],
       ['shops/ghost_shop.yaml', 'items.0.item', 'unknown items reference'],
-      ['skills/ghost_bite.yaml', 'classes.0', 'unknown classes reference "class.missing"'],
+      ['classes/ghost_class.yaml', 'skills.1', 'unknown skills reference "skill.missing"'],
       ['zones/ghost_marsh.yaml', 'spawns.0.mob', 'unknown mobs reference "mob.missing"'],
       ['zones/ghost_marsh.yaml', 'npcs.0.shop', 'unknown shops reference "shop.missing"'],
       ['zones/ghost_marsh.yaml', 'npcs.0.name_key', 'i18n key "npc.missing.name" is missing'],
@@ -93,6 +93,15 @@ describe('checkContent on the broken fixture', () => {
       ['maps/broken_field.tmj', 'objects.2', 'area name "Bad Area" must be snake_case'],
       ['maps/broken_field.tmj', 'objects.3', 'unknown prop model "watchtower"'],
       ['maps/broken_field.tmj', 'objects.4', 'signpost needs a "label_key" string property'],
+      // M5.1 (docs/milestones/M5.1.md §5.3): checkEvents.
+      ['events.yaml', 'invasions.0.area', 'zone "zone.ghost_marsh" has no area "gate"'],
+      [
+        'events.yaml',
+        'invasions.0.waves.0.mobs.0.mob',
+        'invasion mob must not have a drop_table (no loot from events)',
+      ],
+      ['events.yaml', 'invasions.0.max_alive', 'max_alive 1 < the largest wave (2 mobs)'],
+      ['events.yaml', 'schedule.invasions.0.event', 'unknown invasion "event.missing"'],
     ];
     expect(issues).toHaveLength(expected.length);
     for (const [file, path, message] of expected) {
@@ -189,9 +198,20 @@ describe('checkContent edge cases', () => {
       // Inside a town house: (36, 111) is blocked (see the test above).
       .replace(ford, 'rect: { x: 36, z: 111, width: 0.4, depth: 0.4 }');
     const issues = await issuesOf(await contentWith('zones/greenhollow.yaml', broken));
-    expect(issues.map((issue) => [issue.path, issue.message])).toEqual([
-      ['areas.0.rect', 'town area "town" must contain the spawn point (60, 140)'],
-      ['areas.1.rect', 'zone area "ford" has no walkable cell in map.greenhollow'],
+    expect(issues.map((issue) => [issue.file, issue.path, issue.message])).toEqual([
+      // M5.1: both invasions defend the town and march to (60, 140), now outside it.
+      ['events.yaml', 'invasions.0.target', 'target (60, 140) is outside area "town"'],
+      ['events.yaml', 'invasions.1.target', 'target (60, 140) is outside area "town"'],
+      [
+        'zones/greenhollow.yaml',
+        'areas.0.rect',
+        'town area "town" must contain the spawn point (60, 140)',
+      ],
+      [
+        'zones/greenhollow.yaml',
+        'areas.1.rect',
+        'zone area "ford" has no walkable cell in map.greenhollow',
+      ],
     ]);
   });
 

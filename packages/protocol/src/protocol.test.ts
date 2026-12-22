@@ -31,8 +31,8 @@ describe('movement protocol (M2)', () => {
 });
 
 describe('running protocol (M4.5, v6)', () => {
-  it('is protocol version 7 (M4.6 + M4.7 share one bump after v6)', () => {
-    expect(PROTOCOL_VERSION).toBe(7);
+  it('is protocol version 9 (M4.8 + P1.2 + M5 share one bump after v7; M7 adds to it)', () => {
+    expect(PROTOCOL_VERSION).toBe(9);
   });
 
   it('accepts set_run with a boolean only and no extra keys', () => {
@@ -78,10 +78,6 @@ describe('parseClientMessage', () => {
     target: { entityId: 7 },
     attack: { entityId: 7 },
     respawn: {},
-    use_skill: { skillId: 'skill.heavy_blow', targetId: 7 },
-    pickup: { dropId: 42 },
-    equip: { itemId: ITEM_UUID },
-    unequip: { itemId: ITEM_UUID },
     shop_buy: { npcId: 3, templateId: 'item.healing_draught', qty: 5 },
     shop_sell: { npcId: 3, itemId: ITEM_UUID, qty: 1 },
     chat: { channel: 'say', text: '  Ahoj světe!  ' },
@@ -90,6 +86,18 @@ describe('parseClientMessage', () => {
     unblock: { name: 'Bořivoj' },
     report_player: { name: 'Bořivoj', category: 'spam' },
     steer: { angle: 16384, seq: 9 },
+    sit: { sit: true },
+    // M5 (inventory.ts)
+    loot_pickup: { lootId: 42, seq: 3 },
+    loot_pickup_nearest: {},
+    item_equip: { instanceId: ITEM_UUID },
+    item_unequip: { slot: 'right_hand', toSlot: 'bag:3' },
+    item_move: { from: 'bag:0', to: 'bag:39' },
+    item_destroy: { instanceId: ITEM_UUID },
+    item_use: { instanceId: ITEM_UUID },
+    // M7 (skills.ts)
+    skill_use: { skillId: 'skill.heavy_blow', targetId: 7, seq: 3 },
+    hotbar_set: { slot: 2, entry: { type: 'skill', id: 'skill.heavy_blow' } },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {
@@ -115,6 +123,8 @@ describe('parseClientMessage', () => {
       error: ERROR_CODES.invalid_message,
     });
     expect(parseClientMessage('__proto__', {}).ok).toBe(false);
+    // The M0 placeholder `use_skill` was removed in v9 (replaced by `skill_use`, M7).
+    expect(parseClientMessage('use_skill', { skillId: 'skill.heavy_blow' }).ok).toBe(false);
   });
 
   it.each([
@@ -127,8 +137,8 @@ describe('parseClientMessage', () => {
     ['stop', { reason: 'tired' }],
     ['target', { entityId: -1 }],
     ['attack', { entityId: 1.5 }],
-    ['use_skill', { skillId: 'Heavy Blow' }],
-    ['equip', { itemId: 'not-a-uuid' }],
+    ['skill_use', { skillId: 'Heavy Blow' }],
+    ['item_equip', { instanceId: 'not-a-uuid' }],
     ['shop_buy', { npcId: 3, templateId: 'item.healing_draught', qty: 0 }],
     ['shop_buy', { npcId: 3, templateId: 'item.healing_draught', qty: PROTOCOL_LIMITS.maxQty + 1 }],
     ['chat', { channel: 'whisper', text: 'hi' }],

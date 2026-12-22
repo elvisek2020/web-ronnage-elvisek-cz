@@ -86,6 +86,21 @@ describe('checkTutorial', () => {
     ]);
   });
 
+  it('allows the params filled from the settings, but not as keys (M4.8)', () => {
+    const tutorial = loaded([step({ forward: 'move_forward' })]);
+    const text =
+      '{click_attack, select, second_click {Klikni dvakrát} other {Klikni}} a jdi {forward}.';
+    expect(checkTutorial(tutorial, catalog(text))).toEqual([]);
+    expect(checkTutorial(tutorial, catalog('Jdi {forward}.', '{click_attack}'))).toEqual([]);
+    const clash = loaded([step({ click_attack: 'attack' })]);
+    expect(checkTutorial(clash, catalog('Útok {click_attack}.'))).toEqual([
+      expect.objectContaining({
+        path: 'steps.0.keys',
+        message: 'keys {click_attack} of step "move" clash with params filled from the settings',
+      }),
+    ]);
+  });
+
   it('skips missing catalog keys and broken messages (reported elsewhere)', () => {
     const tutorial = loaded([step({ forward: 'move_forward' })]);
     expect(checkTutorial(tutorial, [{ locale: 'cs', file: 'i18n/cs.yaml', catalog: {} }])).toEqual(

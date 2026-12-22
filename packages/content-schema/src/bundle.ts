@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppearanceCatalogSchema } from './appearance';
 import { AssetManifestSchema } from './assets';
 import { AudioManifestSchema } from './audio';
+import { EventsContentSchema } from './events';
 import { ZoneMapSchema } from './maps';
 import { ModerationSchema } from './moderation';
 import {
@@ -12,9 +13,9 @@ import {
   ItemSchema,
   MobSchema,
   ShopSchema,
-  SkillSchema,
   ZoneSchema,
 } from './schemas';
+import { SkillSchema } from './skills';
 import { TutorialSchema } from './tutorial';
 import { VisualsSchema } from './visuals';
 
@@ -37,8 +38,22 @@ import { VisualsSchema } from './visuals';
  * part from content/tutorial.yaml (first-steps guide, client only; docs/milestones/M4.6.md §6).
  * M4.7 added the optional `moderation` part (chat limits, report/block rules, word filter from
  * content/moderation.yaml), additive like `audio`: no format bump (docs/milestones/M4.7.md §5).
+ * v9 (M4.8, ADR 0025): required `balance.regen.sit_factor` (regeneration multiplier while sitting),
+ * optional visuals rule `sit_pose` and the tutorial key action `sit` (docs/milestones/M4.8.md §6).
+ * M4.8 was never released on its own: its v9 ships inside v10.
+ * v10 (one shared bump of the night release: M5 + M7, includes all v9 changes of M4.8 above).
+ * M5: item `rarity`/`icon`/`visual`/`classes`/`req_level`/`description_key` and the new `stats`
+ * shape (`ItemStatsSchema`: flat bonuses + `atk_speed_pct`), mob `rank`, zone spawn `rare`,
+ * `balance.inventory` {slots, max_stack, use_cooldown_s}, `balance.loot`,
+ * `balance.ui.rarity_colors` + `rare_mob_color` (docs/milestones/M5.md §5).
+ * M7 (ADR 0031): skills are flat records with an effect union (`SkillSchema` in skills.ts:
+ * `desc_key`, `icon`, `vfx`, `level_required`, `mp_cost`, `cooldown_s`, `cast_time_s`, `range_m`,
+ * `target`, `effects`; the old `classes`/`levels`/`effect` are gone), class `skills`, mob `skills`
+ * and `ai.pack_call`/`ai.flee`, required `balance.skills` (docs/milestones/M7.md §4).
+ * M5.1 (ADR 0033) added the optional `events` part (content/events.yaml: invasions, XP boost,
+ * schedule) and the optional `balance.ui.event_mob_color`, additive: no format bump.
  */
-export const CONTENT_FORMAT_VERSION = 8;
+export const CONTENT_FORMAT_VERSION = 10;
 
 /** Supported locales; `cs` is the only one in MVP. */
 export const LOCALES = ['cs'] as const;
@@ -93,6 +108,11 @@ export const ContentBundleSchema = z.strictObject({
    * profanity masking); absent when the file is missing (the server then disables chat).
    */
   moderation: ModerationSchema.optional(),
+  /**
+   * M5.1 town invasions, XP boost rules and schedule from content/events.yaml (sim module
+   * `events`, server schedule); absent when the file is missing (no events, XP factor 1).
+   */
+  events: EventsContentSchema.optional(),
   /** Character customisation catalog from content/appearance.yaml (M4.3, server + client). */
   appearance: AppearanceCatalogSchema,
   /** Licence manifest of shipped files from content/assets.yaml (M4.3; client credits, tools). */

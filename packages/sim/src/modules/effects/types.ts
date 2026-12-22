@@ -1,0 +1,60 @@
+/**
+ * M7 (ADR 0031, docs/milestones/M7.md §6.2): types of the `effects` module.
+ * FINAL CONTRACT (designer): ids, payloads, reasons. Bodies of api/systems/subscriptions are W1's.
+ */
+import type { ModifierStat } from '@ronnage/content-schema';
+import type { EntityId } from '../../core';
+
+/** Module id: `Immobile.by` of a root and the `setSpeedFactor` / `setRegenFactor` source. */
+export const EFFECTS_MODULE_ID = 'effects';
+
+/** Kinds of timed effects (protocol `EFFECT_KINDS`). */
+export type ActiveEffectKind = 'buff' | 'debuff' | 'dot' | 'hot';
+
+/**
+ * What `applyEffect` puts on an entity (built by `skills` from a skill effect; amounts already
+ * computed and snapshotted). `key` identity = `${skillId}#${index}`: applying the same key again
+ * refreshes the effect (new numbers and times, `refreshed: true`), whoever the source is.
+ */
+export interface EffectSpec {
+  skillId: string;
+  /** Index of the effect in the skill's `effects` list. */
+  index: number;
+  kind: ActiveEffectKind;
+  /** Caster (credit for dot kills, heal source); null for environment/tests. */
+  source: EntityId | null;
+  /** Buff/debuff: `duration_s × 1000`; dot/hot: `ticks × intervalMs`. */
+  durationMs: number;
+  /** Buff/debuff modifiers (empty for dot/hot). */
+  modifiers: readonly { stat: ModifierStat; factor: number }[];
+  /** Debuff root. */
+  root: boolean;
+  /** Dot/hot: HP per tick (snapshotted, `periodicAmount`); 0 otherwise. */
+  perTick: number;
+  /** Dot/hot: number of ticks; 0 otherwise. */
+  ticks: number;
+  /** Dot/hot: ms between ticks (first tick one interval after application); 0 otherwise. */
+  intervalMs: number;
+}
+
+/** One effect on an entity (component `effects.active`). */
+export interface ActiveEffect extends EffectSpec {
+  key: string;
+  appliedAtMs: number;
+  expiresAtMs: number;
+  /** Dot/hot: `clock.nowMs` of the next tick (Infinity for buff/debuff). */
+  nextTickMs: number;
+  /** Dot/hot: ticks still to come. */
+  ticksLeft: number;
+}
+
+/**
+ * Why an effect ended: `expired` (time up / last tick done), `died` (bearer died), `cleared`
+ * (`clearEffects`, e.g. GM, tests), `replaced` (never emitted: a refresh keeps the key and emits
+ * `effects.applied {refreshed: true}`), `capacity` (dropped as the oldest when
+ * `balance.skills.max_effects_per_entity` was reached).
+ */
+export type EffectRemoveReason = 'expired' | 'died' | 'cleared' | 'capacity';
+
+/** Profiler section of the effects system. */
+export const EFFECTS_SECTION = 'effects.update';

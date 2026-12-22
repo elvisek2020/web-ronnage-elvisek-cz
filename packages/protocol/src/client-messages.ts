@@ -1,6 +1,17 @@
 /** Client -> server messages (PRD §9). Every message has a Zod schema; the server validates all input. */
 import { z } from 'zod';
 import { BlockSchema, CHAT_LIMITS, ChatSchema, GmCommandSchema, ReportPlayerSchema } from './chat';
+import {
+  INVENTORY_CLIENT_MESSAGE_RATE_LIMITS,
+  INVENTORY_CLIENT_MESSAGE_SCHEMAS,
+} from './inventory';
+import { SIT_RATE_LIMIT, SitMessageSchema } from './rest';
+import {
+  HOTBAR_SET_RATE_LIMIT,
+  HotbarSetSchema,
+  SKILL_USE_RATE_LIMIT,
+  SkillUseSchema,
+} from './skills';
 import { STEER_RATE_LIMIT, SteerMessageSchema } from './steer';
 
 /** Hard limits of the wire format. Gameplay limits (ranges, cooldowns) live in content/balance.yaml. */
@@ -91,10 +102,6 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   attack: z.strictObject({ entityId: EntityId, seq: MoveSeq.optional() }),
   /** Dead character: return to the zone's town spawn point with full HP/MP (M3). */
   respawn: z.strictObject({}),
-  use_skill: z.strictObject({ skillId: ContentRef, targetId: EntityId.optional() }),
-  pickup: z.strictObject({ dropId: EntityId }),
-  equip: z.strictObject({ itemId: ItemInstanceId }),
-  unequip: z.strictObject({ itemId: ItemInstanceId }),
   shop_buy: z.strictObject({ npcId: EntityId, templateId: ContentRef, qty: Qty }),
   shop_sell: z.strictObject({ npcId: EntityId, itemId: ItemInstanceId, qty: Qty }),
   /**
@@ -114,6 +121,14 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   report_player: ReportPlayerSchema,
   /** M4.6 (ADR 0022): keyboard steering, see ./steer.ts. Keep new entries of other milestones above. */
   steer: SteerMessageSchema,
+  // --- M5 loot, inventory and equipment (inventory.ts; one spread to keep merges clean) ---
+  ...INVENTORY_CLIENT_MESSAGE_SCHEMAS,
+  /** M4.8 (ADR 0025): sit down to rest / stand up, see ./rest.ts. Answered by `sit_state` or `sit_rejected`. */
+  sit: SitMessageSchema,
+  /** M7 (ADR 0031): use a skill, see ./skills.ts. Answered by `skill_rejected`, `cast` or the effects. */
+  skill_use: SkillUseSchema,
+  /** M7 (ADR 0032): set or clear one hotbar slot, see ./skills.ts. Answered by `hotbar` or `hotbar_rejected`. */
+  hotbar_set: HotbarSetSchema,
 } as const;
 
 export type ClientMessageType = keyof typeof CLIENT_MESSAGE_SCHEMAS;
@@ -136,10 +151,6 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   target: 10,
   attack: 5,
   respawn: 1,
-  use_skill: 5,
-  pickup: 5,
-  equip: 5,
-  unequip: 5,
   shop_buy: 5,
   shop_sell: 5,
   /**
@@ -155,4 +166,12 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   report_player: 1,
   /** M4.6: steering changes (client coalesces to <= 15/s) plus 200 ms heartbeats. */
   steer: STEER_RATE_LIMIT,
+  /** M5 (inventory.ts). */
+  ...INVENTORY_CLIENT_MESSAGE_RATE_LIMITS,
+  /** M4.8: sit key / HUD button presses. */
+  sit: SIT_RATE_LIMIT,
+  /** M7: skill key presses (the global cooldown is the gameplay bound). */
+  skill_use: SKILL_USE_RATE_LIMIT,
+  /** M7: hotbar drag and drop / clearing. */
+  hotbar_set: HOTBAR_SET_RATE_LIMIT,
 } as const satisfies Record<ClientMessageType, number>;

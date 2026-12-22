@@ -6,6 +6,20 @@ import type {
   GmResultMessage,
   SocialResultMessage,
 } from './chat';
+import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from './events';
+import type { InventoryServerMessages } from './inventory';
+import type { ServerNoticeMessage } from './maintenance';
+import type { SitRejectedMessage, SitStateMessage } from './rest';
+import type {
+  CastEndMessage,
+  CastMessage,
+  CooldownsMessage,
+  EffectsMessage,
+  HotbarMessage,
+  HotbarRejectedMessage,
+  SkillRejectedMessage,
+  SkillsMessage,
+} from './skills';
 import type { SteerAckMessage } from './steer';
 
 /**
@@ -26,6 +40,13 @@ export interface CombatEventMessage {
   miss: boolean;
   /** This hit killed `dst` (the death itself shows in the state: `dead`). */
   killed: boolean;
+  /**
+   * M7 (protocol v9): `dmg` is HP restored, not damage (a skill heal or a heal-over-time tick;
+   * `miss`/`crit`/`killed` false). Absent for damage.
+   */
+  heal?: boolean;
+  /** M7: a damage-over-time or heal-over-time tick (`skill` = the skill that applied it). */
+  periodic?: boolean;
 }
 
 /**
@@ -169,11 +190,7 @@ export interface StatsMessage {
   attackRange: number;
 }
 
-export interface InventoryDeltaMessage {
-  added: Array<{ itemId: string; templateId: string; qty: number; slot: number }>;
-  removed: string[];
-  changed: Array<{ itemId: string; qty: number; slot: number }>;
-}
+// M5: `InventoryDeltaMessage` (formerly an unused placeholder here) lives in ./inventory.ts.
 
 export type I18nParams = Record<string, string | number>;
 
@@ -316,7 +333,11 @@ export interface SelfMessage {
   entityId: number;
 }
 
-export interface ServerMessages {
+/**
+ * M5 (protocol v9): `inventory`, `inventory_delta`, `inventory_rejected`, `loot_rejected` come from
+ * ./inventory.ts (`InventoryServerMessages`; `inventory_delta` was an unused placeholder before M5).
+ */
+export interface ServerMessages extends InventoryServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;
@@ -332,7 +353,6 @@ export interface ServerMessages {
   level_up: LevelUpMessage;
   progress: ProgressMessage;
   stats: StatsMessage;
-  inventory_delta: InventoryDeltaMessage;
   system_msg: SystemMessage;
   error: ErrorMessage;
   // --- M4.7 chat and moderation (chat.ts) ---
@@ -344,6 +364,29 @@ export interface ServerMessages {
   social_result: SocialResultMessage;
   /** M4.6 (ADR 0022): steering reconciliation, see ./steer.ts. */
   steer_ack: SteerAckMessage;
+  /** M4.8 (ADR 0025): seated state of the own character, see ./rest.ts. */
+  sit_state: SitStateMessage;
+  /** M4.8: a `sit {sit: true}` was refused. */
+  sit_rejected: SitRejectedMessage;
+  // --- M7 skills, casting, effects, hotbar (skills.ts) ---
+  skills: SkillsMessage;
+  cooldowns: CooldownsMessage;
+  skill_rejected: SkillRejectedMessage;
+  cast: CastMessage;
+  cast_end: CastEndMessage;
+  effects: EffectsMessage;
+  hotbar: HotbarMessage;
+  hotbar_rejected: HotbarRejectedMessage;
+  // --- P1.2 announced maintenance (maintenance.ts); keep at the END (parallel milestones append) ---
+  /** P1.2 (ADR 0026): maintenance countdown, cancel and close notices to every client. */
+  server_notice: ServerNoticeMessage;
+  // --- M5.1 events lite (events.ts, ADR 0033); appended after P1.2 ---
+  /** M5.1: invasion / XP boost state to every client of the zone (on change and after `self`). */
+  event_state: EventStateMessage;
+  /** M5.1: own contribution share of the running invasion (owner only, throttled). */
+  event_progress: EventProgressMessage;
+  /** M5.1: reward of a successful invasion (owner only, once per run). */
+  event_reward: EventRewardMessage;
 }
 
 export type ServerMessageType = keyof ServerMessages;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { emptyLootCounters } from './loot';
 import { emptySteerCounters, type SteerCounters } from './steer';
 import {
   distribution,
@@ -27,6 +28,7 @@ function report(overrides: Partial<BotReport> = {}): BotReport {
     speeds: { walk: 5, run: 3, other: 0, retimed: 1, otherSpeeds: [] },
     running: true,
     chat: { sent: 0, echoed: 0, received: 0, rejected: {} },
+    loot: emptyLootCounters(),
     errors: {},
     drops: 0,
     unexpectedLeave: false,
@@ -204,6 +206,63 @@ describe('chat (M4.7 --chat)', () => {
     );
     const silent = formatSummary(summarize([report()], [], { tickP99Ms: null, durationS: 1 }));
     expect(silent.some((line) => line.startsWith('chat:'))).toBe(false);
+  });
+});
+
+describe('loot (M5 --loot)', () => {
+  const looted = (overrides: Partial<ReturnType<typeof emptyLootCounters>> = {}) =>
+    summarize(
+      [
+        report({
+          loot: { ...emptyLootCounters(), sent: 4, picked: 2, items: 1, currency: 3, deltas: 2 },
+        }),
+        report({
+          loot: {
+            ...emptyLootCounters(),
+            sent: 2,
+            picked: 1,
+            items: 2,
+            inventories: 1,
+            deltas: 1,
+            rejected: { nothing_nearby: 1 },
+            ...overrides,
+          },
+        }),
+      ],
+      [],
+      { tickP99Ms: null, durationS: 60 },
+    );
+
+  it('sums the loot counters and prints a loot line', () => {
+    const summary = looted();
+    expect(summary.loot).toMatchObject({
+      sent: 6,
+      picked: 3,
+      items: 3,
+      currency: 3,
+      deltas: 3,
+      inventories: 1,
+      rejected: { nothing_nearby: 1 },
+    });
+    expect(formatSummary(summary)).toContain(
+      'loot: 6 pickups sent, 3 picked up (3 item(s), 3 money), rejected nothing_nearby 1, 0 unanswered; inventory 1 full / 3 deltas, 0 gaps',
+    );
+    const quiet = formatSummary(summarize([report()], [], { tickP99Ms: null, durationS: 1 }));
+    expect(quiet.some((line) => line.startsWith('loot:'))).toBe(false);
+  });
+
+  it('fails on revision gaps always, on failed/busy pickups and inventory rejections with --loot', () => {
+    expect(verdict(looted(), { assertAoi: false, loot: true })).toEqual([]);
+    expect(verdict(looted({ gaps: 1 }), { assertAoi: false })).toEqual([
+      'inventory: 1 revision gap(s) in inventory_delta',
+    ]);
+    expect(
+      verdict(looted({ rejected: { failed: 1, claimed: 2 } }), { assertAoi: false, loot: true }),
+    ).toEqual(['loot: 1 pickup(s) failed or busy (claimed 2, failed 1)']);
+    expect(verdict(looted({ rejected: { failed: 1 } }), { assertAoi: false })).toEqual([]);
+    expect(
+      verdict(looted({ inventoryRejected: { busy: 1 } }), { assertAoi: false, loot: true }),
+    ).toEqual(['inventory: 1 unexpected inventory_rejected (busy 1)']);
   });
 });
 

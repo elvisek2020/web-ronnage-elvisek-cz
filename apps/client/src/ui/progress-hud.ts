@@ -15,6 +15,8 @@ export interface ProgressHud {
   /** Opens or closes the stats panel; returns whether it is open now. */
   toggleStats(): boolean;
   readonly statsShown: boolean;
+  /** M5.1: places the `XP ×N` badge inside the XP bar, after its label (ui/xp-boost-badge.ts). */
+  mountBoostBadge(element: HTMLElement): void;
 }
 
 export function createProgressHud(t: Translate): ProgressHud {
@@ -97,6 +99,9 @@ export function createProgressHud(t: Translate): ProgressHud {
     },
     get statsShown() {
       return !panel.hidden;
+    },
+    mountBoostBadge(badge) {
+      label.after(badge);
     },
   };
 }

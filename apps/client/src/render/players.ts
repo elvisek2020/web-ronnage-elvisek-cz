@@ -8,15 +8,18 @@
  * appearance (`PlayerSnapshot.appearance`, decoded and resolved against the render catalog), with
  * idle/walk/run/attack or cast/hit/death clips; the procedural figure tinted with the appearance
  * colours shows while the model loads, on load errors and on the `low` preset.
+ * M4.8: `PlayerSnapshot.sitting` drives the seated pose of the figure (`CharacterFigure.setSitting`).
  */
 import { MeshBasicMaterial, Mesh, RingGeometry, Group, type Scene, type Vector3 } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import type { ItemCatalog } from '@ronnage/content-schema';
 import type { Translate } from '../i18n/translator';
+import { bakedItemCatalog } from '../inventory/item-catalog';
 import type { PlayerSnapshot } from '../net';
 import type { PickCandidate } from '../util/targeting';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
-import { resolveLook } from './figures/appearance-render';
+import { equippedGearOf, resolveLook } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
 import { InterpolationBuffer, type Pose } from './interpolation';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
@@ -73,6 +76,8 @@ export interface PlayerFiguresOptions {
   readonly catalog?: RenderCatalog | null;
   /** `RenderQuality.models` at creation. */
   readonly models?: boolean;
+  /** M5: item catalog (equipped weapon models); defaults to the baked one. */
+  readonly itemCatalog?: ItemCatalog | null;
 }
 
 /** One figure's level-of-detail candidate (distance to the camera target). */
@@ -93,6 +98,7 @@ export class PlayerFigures {
   private selfId: number | null = null;
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
+  private readonly itemCatalog: ItemCatalog | null;
   private models: boolean;
 
   /** `colorOf` maps a class id to a `#rrggbb` colour; `t` formats the level on nameplates. */
@@ -103,6 +109,7 @@ export class PlayerFigures {
     options: PlayerFiguresOptions = {},
   ) {
     this.catalog = options.catalog === undefined ? renderCatalog() : options.catalog;
+    this.itemCatalog = options.itemCatalog === undefined ? bakedItemCatalog() : options.itemCatalog;
     this.registry = options.registry ?? sharedAssetRegistry();
     this.models = options.models ?? true;
   }
@@ -134,10 +141,18 @@ export class PlayerFigures {
       figure.plate.sizeKey++;
     }
     if (previous.level !== player.level) this.writeLevel(figure);
-    if (previous.appearance !== player.appearance || previous.classId !== player.classId) {
+    if (
+      previous.appearance !== player.appearance ||
+      previous.classId !== player.classId ||
+      // M5: the equipped weapon / off-hand item is drawn in the hands.
+      previous.weapon !== player.weapon ||
+      previous.offhand !== player.offhand
+    ) {
       figure.character.setLook(this.lookOf(player));
     }
     figure.character.setDead(player.dead, nowMs);
+    // M4.8: seated players (own and others) blend into the seated pose.
+    figure.character.setSitting(player.sitting);
   }
 
   /** The figure attacked (combat event `src`): attack/cast clip or the procedural lunge. */
@@ -294,6 +309,7 @@ export class PlayerFigures {
       player.classId,
       this.colorOf(player.classId),
       player.appearance,
+      equippedGearOf(player.weapon, player.offhand, this.itemCatalog),
     );
   }
 

@@ -1,5 +1,5 @@
-import type { Zone } from '@ronnage/content-schema';
-import type { SimContext } from '../../core';
+import type { Mob as MobTemplate, Zone } from '@ronnage/content-schema';
+import type { EntityId, SimContext } from '../../core';
 import { MoveSpeed } from '../movement';
 import { InZone, isWalkable, navGridFor, nearestWalkable, Position, type Point2 } from '../spatial';
 import { CombatClock, CombatStats, Faction, Health } from '../vitals';
@@ -75,14 +75,62 @@ function findSpawnPoint(ctx: SimContext, slot: Slot): Point2 | null {
 }
 
 /**
+ * M5 (M5.md §4.5): the template of the slot's next mob. A slot with `rare` draws ONE number from
+ * the shared stream per spawn attempt (`rng.chance`) and picks the rare template on a hit; slots
+ * without `rare` draw nothing, so content without rare spawns keeps its random streams.
+ */
+function pickTemplateId(ctx: SimContext, slot: Slot): string {
+  if (slot.rare === null) return slot.mobId;
+  return ctx.rng.chance(slot.rare.chance) ? slot.rare.mobId : slot.mobId;
+}
+
+/**
+ * Creates one mob entity with every component of a living mob (M3.md §5.5): Mob (home = `point`),
+ * Position, InZone, Health, CombatStats, Faction, CombatClock and MoveSpeed. Emits nothing; the
+ * caller emits `spawn.mob_spawned` once its own bookkeeping is done. Shared by slot spawns and
+ * M5.1 `spawnMobAt` (`slot` -1).
+ */
+export function createMobEntity(
+  ctx: SimContext,
+  template: MobTemplate,
+  zoneId: string,
+  slot: number,
+  point: Point2,
+  heading: number,
+): EntityId {
+  const { world } = ctx;
+  const { stats } = template;
+  const entity = world.createEntity();
+  world.add(entity, Mob, { templateId: template.id, slot, homeX: point.x, homeZ: point.z });
+  world.add(entity, Position, { x: point.x, z: point.z, heading });
+  world.add(entity, InZone, { zoneId });
+  world.add(entity, Health, { hp: stats.hp, maxHp: stats.hp });
+  world.add(entity, CombatStats, {
+    patk: stats.patk,
+    pdef: stats.pdef,
+    atkSpeed: stats.atk_speed,
+    attackRange: stats.attack_range,
+    // M7 (ADR 0031 §8): magic attack / defence for skills.
+    matk: stats.matk,
+    mdef: stats.mdef,
+  });
+  world.add(entity, Faction, { id: 'monster' });
+  world.add(entity, CombatClock, { lastMs: Number.NEGATIVE_INFINITY });
+  world.add(entity, MoveSpeed, { mps: stats.move_speed });
+  return entity;
+}
+
+/**
  * Spawns the slot's next mob now (M3.md §5.5): Mob, Position, InZone, Health, CombatStats,
  * Faction, CombatClock and MoveSpeed, then `spawn.mob_spawned`. Without a walkable spot the slot
- * retries after SPAWN_RETRY_MS. Returns whether a mob was created.
+ * retries after SPAWN_RETRY_MS. Returns whether a mob was created. M5: the template is the slot's
+ * base mob or, by chance, its named rare mob (`pickTemplateId`).
  */
 export function spawnSlot(ctx: SimContext, slot: Slot): boolean {
-  const { world, content, clock } = ctx;
-  const template = Object.hasOwn(content.mobs, slot.mobId) ? content.mobs[slot.mobId] : undefined;
-  if (!template) throw new Error(`spawn: unknown mob "${slot.mobId}"`);
+  const { content, clock } = ctx;
+  const templateId = pickTemplateId(ctx, slot);
+  const template = Object.hasOwn(content.mobs, templateId) ? content.mobs[templateId] : undefined;
+  if (!template) throw new Error(`spawn: unknown mob "${templateId}"`);
 
   const point = findSpawnPoint(ctx, slot);
   if (!point) {
@@ -90,29 +138,9 @@ export function spawnSlot(ctx: SimContext, slot: Slot): boolean {
     return false;
   }
   const heading = ctx.rng.float(0, TWO_PI);
-  const { stats } = template;
-
-  const entity = world.createEntity();
-  world.add(entity, Mob, {
-    templateId: template.id,
-    slot: slot.index,
-    homeX: point.x,
-    homeZ: point.z,
-  });
-  world.add(entity, Position, { x: point.x, z: point.z, heading });
-  world.add(entity, InZone, { zoneId: slot.zoneId });
-  world.add(entity, Health, { hp: stats.hp, maxHp: stats.hp });
-  world.add(entity, CombatStats, {
-    patk: stats.patk,
-    pdef: stats.pdef,
-    atkSpeed: stats.atk_speed,
-    attackRange: stats.attack_range,
-  });
-  world.add(entity, Faction, { id: 'monster' });
-  world.add(entity, CombatClock, { lastMs: Number.NEGATIVE_INFINITY });
-  world.add(entity, MoveSpeed, { mps: stats.move_speed });
-
+  const entity = createMobEntity(ctx, template, slot.zoneId, slot.index, point, heading);
   slot.entity = entity;
+  slot.templateId = template.id;
   slot.respawnAtMs = null;
   ctx.bus.emit('spawn.mob_spawned', {
     entity,

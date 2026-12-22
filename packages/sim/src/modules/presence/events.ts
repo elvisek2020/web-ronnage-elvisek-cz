@@ -1,5 +1,5 @@
 import type { EntityId } from '../../core';
-import type { DespawnReason } from './types';
+import type { DespawnReason, SpawnInventory } from './types';
 
 declare module '../../core/events' {
   interface SimEvents {
@@ -22,6 +22,8 @@ declare module '../../core/events' {
        * Absent = level 1, 0 XP, 0 SP. `vitals` derives max HP/MP from `progress.level`.
        */
       progress?: { level: number; xp: number; sp: number };
+      /** M5: `SpawnPayload.inventory` when given (absent = empty inventory). */
+      inventory?: SpawnInventory;
     };
     /**
      * Emitted by `presence.despawn` BEFORE the entity is destroyed (then `entity.destroyed`

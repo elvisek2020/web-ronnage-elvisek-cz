@@ -19,3 +19,5 @@ xp: 35
 sp: 3
 drop_table: drop.forest_weaver
 respawn_s: 20
+# M7: roots its enemy with a sticky web now and then (balance.skills.mob_use_chance).
+skills: [skill.weaver_web]

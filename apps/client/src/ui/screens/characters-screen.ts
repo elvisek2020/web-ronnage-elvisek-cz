@@ -46,6 +46,8 @@ export interface CharactersScreenOptions {
   previewPixelRatioCap?: number;
   /** M4.3: rigged GLB model in the preview (`qualityProfile(settings).models`); default true. */
   previewModels?: boolean;
+  /** P1.2: the app's maintenance note (ui/maintenance-note.ts), placed under the header. */
+  maintenanceNote?: HTMLElement | null;
 }
 
 /**
@@ -312,6 +314,7 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     'div',
     { className: 'panel lobby__panel' },
     header,
+    options.maintenanceNote ?? null,
     notice,
     characters.length > 0 ? listView : null,
     createView,

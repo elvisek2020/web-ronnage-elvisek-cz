@@ -1,0 +1,192 @@
+/**
+ * M5 (docs/milestones/M5.md §10.1): one small inline SVG per `ITEM_ICONS` id, drawn here in code
+ * from a few primitives (no asset files, nothing downloaded). 24 × 24 view box; outlines use
+ * `currentColor` (the slot's text colour), fills are fixed tones so the icons read on the dark
+ * panel. Built with `createElementNS` (presentation attributes, no inline style: CSP-safe).
+ */
+import { ITEM_ICONS, type ItemIcon } from '@ronnage/content-schema';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+type Shape = readonly [tag: 'path' | 'rect' | 'circle' | 'ellipse', attrs: Record<string, string>];
+
+const METAL = '#b9c0c7';
+const DARK_METAL = '#7d858d';
+const WOOD = '#9a6a3f';
+const DARK_WOOD = '#6e4a2b';
+const LEATHER = '#8a5a3a';
+const CLOTH = '#7f8fa6';
+const LINEN = '#cfc3a5';
+const GOLD = '#d9b45a';
+const RUNE = '#7fc4e8';
+
+const p = (d: string, fill: string, extra: Record<string, string> = {}): Shape => [
+  'path',
+  { d, fill, ...extra },
+];
+
+/** The drawings (outline stroke is added to every shape unless it sets its own). */
+export const ICON_SHAPES: Readonly<Record<ItemIcon, readonly Shape[]>> = {
+  sword: [
+    p('M17.5 3.5 20.5 3.5 20.5 6.5 9 18 6 15Z', METAL),
+    p('M5 13.5 10.5 19 9 20.5 3.5 15Z', GOLD),
+    p('M5.5 18.5 3 21', 'none', { 'stroke-width': '2.2', 'stroke-linecap': 'round' }),
+  ],
+  cudgel: [
+    p('M6 20 4 18 13 9 15 11Z', WOOD),
+    p('M12 8.5C13 5 16.5 3 19 4.5 21 6 20 10 15.5 12Z', DARK_WOOD),
+    ['circle', { cx: '16.5', cy: '7', r: '0.9', fill: LINEN }],
+  ],
+  mace: [
+    p('M6 20 4 18 12.5 9.5 14.5 11.5Z', WOOD),
+    ['circle', { cx: '16', cy: '8', r: '4.2', fill: DARK_METAL }],
+    p('M16 2.5V4M21.5 8H20M16 13.5V12M10.5 8H12', 'none', {
+      'stroke-width': '1.8',
+      'stroke-linecap': 'round',
+    }),
+  ],
+  staff: [
+    p('M6.5 21 5 19.5 15 7 16.5 8.5Z', WOOD),
+    ['circle', { cx: '17.5', cy: '5.5', r: '3', fill: RUNE }],
+    p('M17.5 3.8V7.2M15.8 5.5H19.2', 'none', { stroke: '#ffffff', 'stroke-width': '1' }),
+  ],
+  shield: [
+    p('M12 3 19.5 5.5V11C19.5 16 16 19.5 12 21 8 19.5 4.5 16 4.5 11V5.5Z', WOOD),
+    p('M12 5.5V18.5M7 10H17', 'none', { stroke: DARK_METAL, 'stroke-width': '1.6' }),
+  ],
+  focus: [
+    p('M12 2.5 18.5 9 12 21.5 5.5 9Z', LINEN),
+    p('M12 7V16M9.5 10.5 12 13 14.5 10.5', 'none', { stroke: RUNE, 'stroke-width': '1.6' }),
+  ],
+  helmet: [
+    p('M4 15C4 8.5 7.5 4.5 12 4.5S20 8.5 20 15V17H4Z', DARK_METAL),
+    p('M12 4.5V12M4 15H20', 'none', { 'stroke-width': '1.4' }),
+  ],
+  hood: [
+    p(
+      'M12 3C7 3 4.5 7.5 4.5 12V20H8V13C8 10 9.8 8 12 8S16 10 16 13V20H19.5V12C19.5 7.5 17 3 12 3Z',
+      CLOTH,
+    ),
+  ],
+  chest_heavy: [
+    p('M8 3.5H16L20.5 6.5 19 11 17.5 10.5V20.5H6.5V10.5L5 11 3.5 6.5Z', DARK_METAL),
+    p('M8.5 9H15.5M8.5 12.5H15.5M8.5 16H15.5', 'none', { 'stroke-width': '1.1' }),
+  ],
+  chest_light: [
+    p('M8 3.5H16L20.5 6.5 19 11 17.5 10.5V20.5H6.5V10.5L5 11 3.5 6.5Z', LEATHER),
+    p('M12 4V20', 'none', {
+      stroke: DARK_WOOD,
+      'stroke-width': '1.3',
+      'stroke-dasharray': '2 1.5',
+    }),
+  ],
+  robe: [
+    p('M8.5 3.5H15.5L19.5 7 18 10.5 16.5 10 19 21H5L7.5 10 6 10.5 4.5 7Z', CLOTH),
+    p('M12 4V21', 'none', { stroke: RUNE, 'stroke-width': '1.3' }),
+    ['circle', { cx: '12', cy: '14', r: '1.5', fill: RUNE }],
+  ],
+  gloves: [
+    p(
+      'M7 21V12L5.5 8.5C5 7 6.8 6.3 7.5 7.5L9 10V4.5C9 3.2 11 3.2 11 4.5V9.5V3.5C11 2.2 13 2.2 13 3.5V9.5V4.5C13 3.2 15 3.2 15 4.5V10V6.5C15 5.2 17 5.2 17 6.5V14C17 17 16 18.5 15.5 21Z',
+      LEATHER,
+    ),
+  ],
+  boots: [
+    p('M7 3H13V13L19 15.5C20.5 16.2 20.5 18 20.5 19.5V21H5V13Z', LEATHER),
+    p('M5 18.5H20.5', 'none', { 'stroke-width': '1.3' }),
+  ],
+  legs: [
+    p('M6 3H18L19 21H14L12 9.5 10 21H5Z', CLOTH),
+    p('M6 6H18', 'none', { stroke: DARK_WOOD, 'stroke-width': '1.4' }),
+  ],
+  potion_red: [
+    p('M10 3H14V8L18 13C19.5 15.5 18 20.5 12 20.5S4.5 15.5 6 13L10 8Z', '#d1495b'),
+    ['rect', { x: '9.5', y: '2', width: '5', height: '2.5', rx: '0.8', fill: WOOD }],
+    p('M7.5 13.5H16.5', 'none', { stroke: '#ffffff', 'stroke-opacity': '0.5' }),
+  ],
+  potion_blue: [
+    p('M10 3H14V8L18 13C19.5 15.5 18 20.5 12 20.5S4.5 15.5 6 13L10 8Z', '#4f7fe0'),
+    ['rect', { x: '9.5', y: '2', width: '5', height: '2.5', rx: '0.8', fill: WOOD }],
+    p('M7.5 13.5H16.5', 'none', { stroke: '#ffffff', 'stroke-opacity': '0.5' }),
+  ],
+  hide: [
+    p('M6 4 9 6H15L18 4 19.5 8 17.5 11 19 16 16 20H8L5 16 6.5 11 4.5 8Z', LEATHER),
+    p('M9 10 12 12.5 15 10', 'none', { stroke: DARK_WOOD, 'stroke-width': '1.2' }),
+  ],
+  fang: [
+    p('M7 4C10 4 14 4 17 4 17 10 14.5 16 12 21 9.5 16 7 10 7 4Z', LINEN),
+    p('M7 6.5H17', 'none', { 'stroke-width': '1.2' }),
+  ],
+  shell: [
+    p('M12 3C17 3 20.5 7 20.5 12S17 20.5 12 20.5 3.5 17 3.5 12 7 3 12 3Z', '#6f8a5a'),
+    p('M12 3V20.5M5 8.5 12 12 19 8.5M5 15.5 12 12 19 15.5', 'none', { 'stroke-width': '1.1' }),
+  ],
+  silk: [
+    ['circle', { cx: '12', cy: '12', r: '8', fill: '#e6e2f2' }],
+    p('M5 9.5C9 12 15 12 19 9.5M5 14.5C9 12 15 12 19 14.5M9 4.8C11 9 11 15 9 19.2', 'none', {
+      stroke: '#9b94b8',
+      'stroke-width': '1.1',
+    }),
+  ],
+  bone: [
+    p(
+      'M6.5 4.5C8.2 3 10 4.7 9.5 6.5L17.5 14.5C19.3 14 21 15.8 19.5 17.5 21 19.2 18.8 21 17.5 19.5 15.8 21 14 19.2 14.5 17.5L6.5 9.5C4.7 10 3 8.2 4.5 6.5 3 4.8 5.2 3 6.5 4.5Z',
+      LINEN,
+    ),
+  ],
+  ore: [
+    p('M4 15 7 7 13 4.5 19.5 8.5 20 16 13 20 6.5 19Z', '#6d6a72'),
+    p('M9 10 11 12M14.5 9.5 15.5 13M10 16 12 15.5', 'none', {
+      stroke: GOLD,
+      'stroke-width': '1.8',
+    }),
+  ],
+  herb: [
+    p('M12 21V9', 'none', { stroke: '#4f8a3a', 'stroke-width': '1.8' }),
+    p('M12 12C8 12 5.5 9 5.5 6 9.5 6 12 8.5 12 12Z', '#62c556'),
+    p('M12 9.5C15.5 9.5 18.5 7 18.5 3.5 14.5 3.5 12 6 12 9.5Z', '#62c556'),
+  ],
+  gem: [
+    p('M7 4H17L21 9.5 12 20.5 3 9.5Z', '#b06ae6'),
+    p('M3 9.5H21M9 4 12 20.5 15 4', 'none', { 'stroke-width': '1.1' }),
+  ],
+  junk: [
+    p('M5 10 8 5.5 12.5 7.5 17 5 19.5 10.5 17.5 17.5 11 20 5.5 16.5Z', '#8f8a80'),
+    p('M9 11.5 12 13.5 15.5 11', 'none', { 'stroke-width': '1.2' }),
+  ],
+};
+
+/** True for a known icon id. */
+export function isItemIcon(value: string): value is ItemIcon {
+  return (ITEM_ICONS as readonly string[]).includes(value);
+}
+
+/** The SVG of an icon id (`junk` for unknown ids), `aria-hidden` (the slot carries the name). */
+export function itemIcon(id: string, className = 'item-icon'): SVGSVGElement {
+  const shapes = ICON_SHAPES[isItemIcon(id) ? id : 'junk'];
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', className);
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('focusable', 'false');
+  for (const [tag, attrs] of shapes) {
+    const node = document.createElementNS(SVG_NS, tag);
+    node.setAttribute('stroke', 'currentColor');
+    node.setAttribute('stroke-width', '1');
+    node.setAttribute('stroke-linejoin', 'round');
+    for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+    svg.append(node);
+  }
+  return svg;
+}
+
+/** An empty paper-doll slot's silhouette icon (faint). */
+export const EQUIP_SLOT_ICONS = {
+  right_hand: 'sword',
+  left_hand: 'shield',
+  head: 'helmet',
+  chest: 'chest_light',
+  legs: 'legs',
+  hands: 'gloves',
+  feet: 'boots',
+} as const satisfies Record<string, ItemIcon>;

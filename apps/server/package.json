@@ -12,7 +12,11 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "reports": "tsx --env-file-if-exists=../../.env src/cli/reports.ts",
-    "moderation": "tsx --env-file-if-exists=../../.env src/cli/moderation.ts"
+    "moderation": "tsx --env-file-if-exists=../../.env src/cli/moderation.ts",
+    "maintenance": "tsx --env-file-if-exists=../../.env src/cli/maintenance.ts",
+    "telemetry": "tsx --env-file-if-exists=../../.env src/cli/telemetry.ts",
+    "inventory": "tsx --env-file-if-exists=../../.env src/cli/inventory.ts",
+    "events": "tsx --env-file-if-exists=../../.env src/cli/events.ts"
   },
   "dependencies": {
     "@colyseus/core": "~0.18.30",

@@ -1,0 +1,24 @@
+id: mob.ashen_whelp
+name_key: mob.ashen_whelp.name
+level: 2
+appearance: { model: wolf, color: '#4a4440', scale: 0.85 }
+# M5.1 (ADR 0033): town invasion mob only (content/events.yaml), never in a zone spawn. Aggressive,
+# marches to the town square (ai march goal) and fights every player on the way. No drop table:
+# invasion mobs give kill XP but no loot (anti-farming); the event reward comes at the end.
+stats:
+  {
+    hp: 60,
+    mp: 0,
+    patk: 8,
+    pdef: 7,
+    matk: 0,
+    mdef: 5,
+    atk_speed: 1.2,
+    move_speed: 4.5,
+    attack_range: 1.6,
+  }
+ai: { type: aggressive, aggro_range: 7, leash_range: 30 }
+xp: 20
+sp: 2
+# Not used (event mobs never respawn), required by the schema.
+respawn_s: 60

@@ -18,6 +18,4 @@ export const LOOK_I18N_KEYS = [
   'ui.appearance.loading',
   'ui.credits.title',
   'ui.credits.intro',
-  'ui.credits.line',
-  'ui.credits.file_hint',
 ] as const;

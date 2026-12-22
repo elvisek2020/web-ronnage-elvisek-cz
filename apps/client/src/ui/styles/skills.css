@@ -1,0 +1,455 @@
+/*
+ * M7 (docs/milestones/M7.md §9.4–§9.7): skill slots of the action bar (cooldown sweep, GCD
+ * shading, no-mana tint, level lock, drop target), the own and target cast bars, the effect icon
+ * rows and the skill book panel (K). No inline styles (CSP): the sweep, cast progress and effect
+ * drain are custom properties (`--sweep`, `--cast`, `--left`, 0..1) set from script.
+ */
+
+/* --- skill slots ------------------------------------------------------------------------------ */
+
+.action-slot--skill {
+  border-style: solid;
+}
+
+/* Cooldown sweep: the dark part is what is still left, clockwise from the top. */
+.action-slot__sweep {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: conic-gradient(rgb(0 0 0 / 68%) calc(var(--sweep, 0) * 360deg), transparent 0);
+  pointer-events: none;
+}
+
+/* Global cooldown: a lighter shading of every ready skill slot. */
+.action-slot--gcd .action-slot__sweep {
+  background: conic-gradient(rgb(0 0 0 / 40%) calc(var(--sweep, 0) * 360deg), transparent 0);
+}
+
+.action-slot__sweep[hidden],
+.action-slot__seconds[hidden],
+.action-slot__lock[hidden] {
+  display: none;
+}
+
+/* Whole seconds of a running cooldown in the middle of the slot. */
+.action-slot__seconds {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 4px rgb(0 0 0 / 90%);
+  pointer-events: none;
+}
+
+.action-slot__key {
+  z-index: 3;
+}
+
+/* Not enough mana: blue tint over the icon. */
+.action-slot--no-mana {
+  color: #7fa8ff;
+  box-shadow:
+    inset 0 0 8px rgb(0 0 0 / 85%),
+    inset 0 0 0 40px rgb(30 60 160 / 28%);
+}
+
+/* Not learned yet: dimmed icon and a lock badge in the bottom left corner. */
+.action-slot--locked .action-slot__icon {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.action-slot__lock {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 70%);
+  color: var(--hud-accent);
+  pointer-events: none;
+}
+
+.action-slot__lock-icon {
+  width: 11px;
+  height: 11px;
+}
+
+/* The skill being cast. */
+.action-slot--skill.action-slot--active {
+  border-color: #b680ff;
+  box-shadow:
+    inset 0 0 0 1px #b680ff,
+    inset 0 0 12px rgb(182 128 255 / 55%),
+    0 0 10px rgb(182 128 255 / 50%);
+}
+
+/* A drag hovers the slot. */
+.action-slot--drop {
+  border-color: var(--hud-accent);
+  border-style: solid;
+  box-shadow:
+    inset 0 0 0 1px var(--hud-accent),
+    0 0 10px rgb(217 180 90 / 60%);
+}
+
+.action-slot--empty.action-slot--drop {
+  background: rgb(217 180 90 / 18%);
+}
+
+.hotbar-drag--source {
+  opacity: 0.55;
+}
+
+/* --- cast bars -------------------------------------------------------------------------------- */
+
+.cast-bar {
+  position: relative;
+  width: 100%;
+  height: 16px;
+  overflow: hidden;
+  border: 1px solid rgb(182 128 255 / 55%);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 65%);
+  color: #fff;
+  font-size: 11px;
+  line-height: 14px;
+  pointer-events: none;
+}
+
+.cast-bar[hidden] {
+  display: none;
+}
+
+.cast-bar__fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #5d3a9e, #b680ff);
+  transform: scaleX(var(--cast, 0));
+  transform-origin: left center;
+}
+
+.cast-bar__label,
+.cast-bar__time {
+  position: relative;
+  padding: 0 6px;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 95%);
+  white-space: nowrap;
+}
+
+.cast-bar__label {
+  float: left;
+  max-width: 75%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cast-bar__time {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cast-bar--interrupted {
+  border-color: var(--hud-bad);
+}
+
+.cast-bar--interrupted .cast-bar__fill {
+  background: rgb(224 96 90 / 70%);
+}
+
+/* The own bar sits above the level badge, the target's under the target's HP bar. */
+.cast-bar--own {
+  margin-bottom: 2px;
+}
+
+.cast-bar--target {
+  height: 12px;
+  font-size: 10px;
+  line-height: 10px;
+}
+
+/* --- effect rows ------------------------------------------------------------------------------ */
+
+.effect-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  pointer-events: auto;
+}
+
+.effect-row[hidden] {
+  display: none;
+}
+
+/*
+ * Own effects: above the HP orb (left end of the cluster), growing upwards. As wide as the orb
+ * (three icons per row), so a long row never runs under the own cast bar above the action bar
+ * (checked at 1280 × 720); further rows stack upwards (wrap-reverse), the first one stays next to
+ * the orb.
+ */
+.effect-row--self {
+  position: absolute;
+  bottom: calc(var(--orb-size) + 6px);
+  left: 0;
+  flex-wrap: wrap-reverse;
+  width: var(--orb-size);
+}
+
+.effect-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  overflow: hidden;
+  border: 2px solid var(--hud-ok);
+  background: rgb(10 12 14 / 82%);
+  color: var(--hud-fg);
+}
+
+/* Shape as well as colour: helpful round, harmful square. */
+.effect-icon--helpful {
+  border-radius: 50%;
+}
+
+.effect-icon--harmful {
+  border-color: var(--hud-bad);
+  border-radius: 3px;
+}
+
+.effect-icon--root {
+  outline: 1px dashed #7ee08a;
+  outline-offset: 1px;
+}
+
+.effect-icon__icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* What has run out drains from the top. */
+.effect-icon__drain {
+  position: absolute;
+  inset: 0;
+  background: rgb(0 0 0 / 55%);
+  transform: scaleY(calc(1 - var(--left, 1)));
+  transform-origin: top center;
+  pointer-events: none;
+}
+
+.effect-icon__time {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 10px;
+  text-align: center;
+  text-shadow:
+    0 1px 1px rgb(0 0 0 / 95%),
+    0 0 2px rgb(0 0 0 / 95%);
+}
+
+.effect-row--target {
+  margin-top: 2px;
+}
+
+.effect-row--target .effect-icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* --- skill book ------------------------------------------------------------------------------- */
+
+/*
+ * Merge M5 + M7 + P1.2 (checked at 1280 × 720, 1920 × 1080 and 1024 × 768, UI scale 1–1.4): the
+ * book sits left of the minimap column (nav.css, 180 px wide at right 12 px; the character panel
+ * opens on the left since M4.5), below the maintenance banner (top 52 px +
+ * `--maintenance-banner-h`) and above the bottom cluster (orbs, action bar, cast bar and rest chip,
+ * ~200 px; same reserve as the inventory panel). Wide HUDs: right of the target frame (240 px,
+ * centred at top 52 px; the width shrinks to stay 12 px clear of it). Once that room is below the
+ * 260 px floor (HUD narrower than ~1190 px after dividing by `--ui-scale`, e.g. 1024 × 768, or
+ * 1280 × 720 at scale 1.2), the book drops below the tallest target frame instead: 142 px = padding
+ * 12 + head 20 + HP bar 16 + target-of-target 17 + cast bar 12 + two effect rows 49 + gaps 16
+ * (hud.css, controls.css, this file), 6 px apart. `--skills-narrow` is a step: 0px when the
+ * book fits beside the frame, 1px when it does not (clamp of a huge multiple), so the drop is
+ * `--skills-narrow × --skills-drop`. Viewport units inside the zoomed `.hud` are divided by
+ * `--ui-scale` (hud.css). Tiny windows: the floors win and it scrolls.
+ */
+.hud__skills {
+  --skills-fit: calc(50vw / var(--ui-scale, 1) - 120px - 12px - 204px);
+  --skills-narrow: clamp(0px, calc((260px - var(--skills-fit)) * 1000), 1px);
+  /* Narrow: 52 + 142 + 6 = 200 px instead of 52 + 54 + 6 = 112 px (88 px lower). */
+  --skills-drop: 88;
+  --skills-top: calc(
+    52px + var(--maintenance-banner-h, 54px) + 6px + var(--skills-narrow) * var(--skills-drop)
+  );
+
+  top: var(--skills-top);
+  right: calc(12px + 180px + 12px);
+  width: max(260px, min(340px, var(--skills-fit)));
+  max-height: max(12em, calc(100vh / var(--ui-scale, 1) - var(--skills-top) - 220px));
+  padding: 10px 12px 12px;
+  overflow-y: auto;
+  border-top: 3px solid var(--hud-accent);
+  background: var(--panel-bg);
+}
+
+/* The banner pushes the target frame down by its height (maintenance.css): 106 + 142 + 6 = 254 px. */
+.screen--world[data-maintenance-banner] .hud__skills {
+  --skills-drop: 142;
+}
+
+.hud__skills[hidden] {
+  display: none;
+}
+
+.skill-book__head {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.skill-book__title {
+  margin: 0;
+  font-size: 17px;
+}
+
+.skill-book__close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--hud-line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--hud-fg);
+  cursor: pointer;
+}
+
+.skill-book__close .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.skill-book__close:hover,
+.skill-book__close:focus-visible {
+  border-color: var(--hud-accent);
+}
+
+.skill-book__hint {
+  margin: 4px 0 6px;
+  color: var(--hud-muted);
+  font-size: 12px;
+}
+
+.skill-book__section {
+  margin: 10px 0 4px;
+  color: var(--hud-accent);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.skill-book__row {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hud-line);
+}
+
+.skill-book__row--locked .skill-book__icon,
+.skill-book__row--locked .skill-book__text {
+  opacity: 0.5;
+}
+
+.skill-book__icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgb(217 180 90 / 50%);
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 35%, #423b30 0%, #1c1914 80%);
+  color: var(--hud-fg);
+  cursor: grab;
+  touch-action: none;
+}
+
+.skill-book__icon .icon {
+  width: 26px;
+  height: 26px;
+}
+
+.skill-book__name-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+
+.skill-book__name {
+  font-size: 14px;
+}
+
+.skill-book__slots,
+.skill-book__level {
+  color: var(--hud-muted);
+  font-size: 11px;
+}
+
+.skill-book__row--locked .skill-book__level {
+  color: var(--hud-wait);
+}
+
+.skill-book__stats,
+.skill-book__desc {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+.skill-book__stats {
+  color: var(--hud-muted);
+}
+
+.skill-book__effects {
+  margin: 2px 0 0;
+  padding-left: 16px;
+  font-size: 12px;
+}
+
+.skill-book__add {
+  align-self: center;
+  white-space: nowrap;
+}
+
+.skill-book__empty {
+  margin: 4px 0;
+  color: var(--hud-muted);
+  font-size: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cast-bar__fill,
+  .effect-icon__drain {
+    transition: none;
+  }
+}

@@ -11,6 +11,7 @@
 import type { Tutorial, TutorialPanel } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
 import type { KeyBindings } from '../../input/keymap';
+import type { ClickAttackMode } from '../../settings/settings-schema';
 import { createTutorialPanel, tutorialPanelContent } from './tutorial-panel';
 import { TUTORIAL_DONE_MS, TutorialSession, type TutorialView } from './tutorial-session';
 import { forgetProgress, restartAll, saveProgress, TUTORIAL_PREFIX } from './tutorial-storage';
@@ -55,7 +56,7 @@ export interface TutorialHud extends TutorialEvents {
   stop(): void;
   /** Starts over from step 1 for the current character and shows the panel (settings button). */
   restart(): void;
-  /** Key bindings changed: re-render the key labels in the step text. */
+  /** Key bindings or the click-attack mode changed: re-render the step text (M4.8). */
   refreshKeys(): void;
   dispose(): void;
 }
@@ -67,6 +68,8 @@ export interface TutorialHudOptions {
   storage: TutorialStorage | null;
   /** Current key bindings (settings), read when rendering a step. */
   bindings: () => KeyBindings;
+  /** M4.8: current `controls.clickAttack` (attack step text); default `instant`. */
+  clickAttack?: () => ClickAttackMode;
   /** The player hid the guide (the app shows `ui.tutorial.dismissed_notice`). */
   onDismissed?: () => void;
 }
@@ -84,7 +87,16 @@ export function createTutorialHud(options: TutorialHudOptions): TutorialHud {
   };
   let view: TutorialView = { kind: 'hidden' };
   const render = () =>
-    panel.render(tutorialPanelContent(tutorial, view, session.progress, t, bindings()));
+    panel.render(
+      tutorialPanelContent(
+        tutorial,
+        view,
+        session.progress,
+        t,
+        bindings(),
+        options.clickAttack?.() ?? 'instant',
+      ),
+    );
   const session: TutorialSession = new TutorialSession({
     tutorial,
     storage: options.storage,

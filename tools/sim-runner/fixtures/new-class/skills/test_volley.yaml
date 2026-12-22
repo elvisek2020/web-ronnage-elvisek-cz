@@ -1,0 +1,14 @@
+# M7 acceptance fixture: ranged damage skill of class.test_ranger (instant).
+id: skill.test_volley
+name_key: skill.test_volley.name
+desc_key: skill.test_volley.desc
+icon: strike
+vfx: physical
+level_required: 1
+mp_cost: 5
+cooldown_s: 4
+cast_time_s: 0
+range_m: 12
+target: enemy
+effects:
+  - { kind: damage, school: physical, power: 12, scaling: 1 }

@@ -27,15 +27,27 @@ import {
 } from '../presence';
 import { spatialModule } from '../spatial';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
-import { applyDamage, CombatStats, Dead, Health, Mana, vitalsModule } from '../vitals';
+import {
+  applyDamage,
+  CombatStats,
+  Dead,
+  gearBonusOfEntity,
+  Health,
+  Mana,
+  setGearBonus,
+  vitalsModule,
+} from '../vitals';
 import {
   Experience,
   grantXp,
   Level,
   progressionModule,
   progressOf,
+  refreshStats,
+  setXpFactor,
   StatSheet,
   statSheetOf,
+  xpFactorOf,
 } from './index';
 
 const MODULES = [
@@ -410,5 +422,97 @@ describe('death XP penalty', () => {
     applyDamage(contextOf(low.sim), p, 1_000_000, null);
     expect(low.sim.world.get(p, Experience)).toEqual({ xp: 0, sp: 0 });
     expect(low.sim.world.get(p, Level)).toEqual({ level: 3 });
+  });
+});
+
+describe('M5: equipment bonuses', () => {
+  it('refreshStats applies the gear bonus without refilling and emits stats_changed once', () => {
+    const world = newWorld();
+    const a = spawnPlayer(world);
+    const { sim } = world;
+    const ctx = contextOf(sim);
+    const base = statSheetOf(sim.world, a)?.stats;
+    applyDamage(ctx, a, 30, null);
+    setGearBonus(sim.world, a, {
+      ...gearBonusOfEntity(sim.world, a),
+      patk: 5,
+      maxHp: 20,
+      atkSpeedPct: 50,
+    });
+    world.log.length = 0;
+    refreshStats(ctx, a);
+    const stats = statSheetOf(sim.world, a)?.stats;
+    expect(stats?.patk).toBe((base?.patk ?? 0) + 5);
+    expect(stats?.maxHp).toBe((base?.maxHp ?? 0) + 20);
+    expect(stats?.atkSpeed).toBe(1.5);
+    expect(sim.world.require(a, CombatStats).patk).toBe(stats?.patk);
+    expect(sim.world.require(a, Health)).toEqual({ hp: 70, maxHp: 120 });
+    expect(world.log.filter((e) => e.type === 'progression.stats_changed')).toHaveLength(1);
+    refreshStats(ctx, a);
+    expect(world.log.filter((e) => e.type === 'progression.stats_changed')).toHaveLength(1);
+    refreshStats(ctx, 9999); // unknown entity: no-op
+  });
+
+  it('a level-up keeps the gear bonus in the derived stats', () => {
+    const world = newWorld();
+    const a = spawnPlayer(world);
+    const { sim } = world;
+    setGearBonus(sim.world, a, { ...gearBonusOfEntity(sim.world, a), patk: 7 });
+    refreshStats(contextOf(sim), a);
+    grantXp(contextOf(sim), a, 100, 0, null);
+    const expected = derivePlayerStats(CLASS, 2, sim.content.balance, {
+      ...gearBonusOfEntity(sim.world, a),
+    });
+    expect(statSheetOf(sim.world, a)?.stats).toEqual(expected);
+    expect(expected.patk).toBe(derivePlayerStats(CLASS, 2, sim.content.balance).patk + 7);
+  });
+});
+
+describe('M5.1: XP boost factor', () => {
+  const boosted = (maxFactor: number | null): World => {
+    const base = content();
+    const sim = createTestSimulation({
+      modules: MODULES,
+      content:
+        maxFactor === null
+          ? base
+          : {
+              ...base,
+              events: {
+                timezone: 'Europe/Prague',
+                invasions: [],
+                xp_boost: { max_factor: maxFactor, manual_max_hours: 1, windows: [] },
+                schedule: { invasions: [] },
+              },
+            },
+    });
+    const log: EmittedEvent[] = [];
+    sim.bus.onAny((e) => log.push(e));
+    sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId: ZONE_BASE.id } });
+    sim.step();
+    return { sim, log };
+  };
+
+  it('setXpFactor clamps to the content max_factor (1 without an events part)', () => {
+    const world = boosted(2);
+    const ctx = contextOf(world.sim);
+    expect(xpFactorOf(world.sim.world)).toBe(1);
+    expect(setXpFactor(ctx, 1.55)).toBe(1.6);
+    expect(setXpFactor(ctx, 5)).toBe(2);
+    expect(xpFactorOf(world.sim.world)).toBe(2);
+    expect(setXpFactor(ctx, 0.5)).toBe(1);
+    expect(xpFactorOf(world.sim.world)).toBe(1);
+    const plain = boosted(null);
+    expect(setXpFactor(contextOf(plain.sim), 2)).toBe(1);
+  });
+
+  it('multiplies the kill XP only: SP and grantXp stay exact', () => {
+    const world = boosted(3);
+    const e = spawnPlayer(world);
+    setXpFactor(contextOf(world.sim), 2);
+    const events = kill(world, CUB.id, e);
+    expect(progressEvents(events).map((ev) => ev.payload)).toMatchObject([{ xp: 80, sp: 3 }]);
+    grantXp(contextOf(world.sim), e, 5, 1, null);
+    expect(progressOf(world.sim.world, world.sim.content, e)).toMatchObject({ xp: 85, sp: 4 });
   });
 });

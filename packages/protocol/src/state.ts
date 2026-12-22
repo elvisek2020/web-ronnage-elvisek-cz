@@ -1,3 +1,5 @@
+import type { LootStateView } from './inventory';
+
 /**
  * Read-only view of the zone room's Colyseus Schema state (server: apps/server/src/rooms/zone-state.ts,
  * which must stay assignable to these interfaces). The protocol package cannot import
@@ -40,11 +42,36 @@ export interface PlayerStateView {
   /** Dead and waiting for `respawn`. */
   readonly dead: boolean;
   /**
+   * M4.8 (protocol v8, ADR 0025): the character sits and rests (seated pose on every client;
+   * `sit_state` tells the owner the details). Never true together with `dead` or `moving`.
+   */
+  readonly sitting: boolean;
+  /**
    * M4.3 (protocol v5): the character's resolved appearance as `encodeAppearance` string
    * (`slot=option;…` in catalog slot order). Static: set when the player enters, never changed.
    * Decode with `decodeAppearance`, then `resolveAppearance` (@ronnage/shared) against the class.
    */
   readonly appearance: string;
+  /**
+   * M5 (protocol v9): item id of the equipped weapon (`equip:right_hand`), '' = none. The client
+   * draws its `visual` gear model (item catalog) in the right hand; changes on equip/unequip.
+   */
+  readonly weapon: string;
+  /** M5: item id in `equip:left_hand` (shield, focus), '' = none. */
+  readonly offhand: string;
+  /**
+   * M7 (protocol v9, ADR 0031): skill id the character is casting, '' when none (cast bar over the
+   * nameplate and in the target frame). Set at cast start, cleared when it completes or is
+   * interrupted.
+   */
+  readonly casting: string;
+  /** M7: full length of the running cast in ms (0 when not casting; progress = time since seen). */
+  readonly castMs: number;
+  /**
+   * M7: entity the character has selected as its target (`combat.Target`), 0 = none (`/assist`,
+   * target-of-target). May be outside this client's AOI.
+   */
+  readonly targetId: number;
 }
 
 /**
@@ -88,6 +115,20 @@ export interface MobStateView {
    * outside this client's AOI (then the client shows no name).
    */
   readonly targetId: number;
+  /**
+   * M5 (protocol v9): a named rare mob (content `rank: rare`). Static. Nameplates use
+   * `balance.ui.rare_mob_color` plus a star marker.
+   */
+  readonly rare: boolean;
+  /** M7 (protocol v9): skill id the mob is casting, '' when none (mob skills are instant in M7). */
+  readonly casting: string;
+  /** M7: full length of the running cast in ms (0 when not casting). */
+  readonly castMs: number;
+  /**
+   * M5.1 (protocol v9, ADR 0033): the mob belongs to a running town invasion (spawned by the sim
+   * module `events`). Static. Nameplates use `balance.ui.event_mob_color`.
+   */
+  readonly eventMob: boolean;
 }
 
 /** Minimal map interface shared by Colyseus `MapSchema` and `Map`. */
@@ -108,6 +149,8 @@ export interface ZoneStateView {
   readonly players: ReadonlyStateMap<PlayerStateView>;
   /** Mobs in this client's area of interest (M3); keyed by `mobKey(entityId)`. */
   readonly mobs: ReadonlyStateMap<MobStateView>;
+  /** M5: ground drops in this client's area of interest; keyed by `lootKey(entityId)` (inventory.ts). */
+  readonly loot: ReadonlyStateMap<LootStateView>;
 }
 
 /** Map key of a mob in `ZoneStateView.mobs` (entity ids are unique across players and mobs). */

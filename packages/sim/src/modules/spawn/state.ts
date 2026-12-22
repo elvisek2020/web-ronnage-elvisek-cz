@@ -16,7 +16,15 @@ export interface Slot {
   /** Running index over all slots of the simulation (= `Mob.slot`). */
   index: number;
   zoneId: string;
+  /** Base template of the slot (`ZoneSpawn.mob`). */
   mobId: string;
+  /**
+   * M5 (M5.md §4.5): named rare template that replaces `mobId` with probability `chance` on each
+   * (re)spawn of the slot (`ZoneSpawn.rare`); null = never.
+   */
+  rare: { mobId: string; chance: number } | null;
+  /** Template of the slot's current (or last spawned) mob; null before its first spawn. */
+  templateId: string | null;
   area: SpawnArea;
   /** Living (or not yet dead) mob of the slot; null while dead / waiting. */
   entity: EntityId | null;
@@ -30,6 +38,11 @@ export interface Slot {
 export interface SpawnState {
   zones: Set<string>;
   slots: Slot[];
+  /**
+   * M5.1: corpses of slot-less mobs (`spawnMobAt`, `Mob.slot` -1), oldest first; `spawn.respawn`
+   * removes them after `balance.spawn.corpse_s` like slot corpses (no respawn).
+   */
+  looseCorpses: Corpse[];
 }
 
 const states = new WeakMap<World, SpawnState>();
@@ -38,7 +51,7 @@ const states = new WeakMap<World, SpawnState>();
 export function spawnStateOf(world: World): SpawnState {
   let state = states.get(world);
   if (!state) {
-    state = { zones: new Set(), slots: [] };
+    state = { zones: new Set(), slots: [], looseCorpses: [] };
     states.set(world, state);
   }
   return state;

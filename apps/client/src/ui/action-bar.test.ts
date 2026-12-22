@@ -1,0 +1,148 @@
+import { describe, expect, it } from 'vitest';
+import type { MessageParams } from '../i18n/translator';
+import { TEST_SKILL_CATALOG, defaultHotbar } from '../skills/catalog';
+import {
+  actionBarModel,
+  initialActionBarState,
+  skillKnown,
+  slotTooltipText,
+  type ActionBarState,
+} from './action-bar';
+
+const state = (patch: Partial<ActionBarState> = {}): ActionBarState => ({
+  ...initialActionBarState('melee'),
+  catalog: TEST_SKILL_CATALOG,
+  entries: defaultHotbar(TEST_SKILL_CATALOG, 'class.warden'),
+  slotKeys: ['1', '2', '3', '4', '5'],
+  attackKey: 'F',
+  sitKey: 'V',
+  sitState: { sitting: false, regenFactor: 3 },
+  hasTarget: true,
+  attackable: true,
+  mp: 100,
+  level: 1,
+  ...patch,
+});
+
+const slot = (patch: Partial<ActionBarState>, index: number) => {
+  const model = actionBarModel(state(patch))[index];
+  if (!model) throw new Error(`slot ${index}`);
+  return model;
+};
+
+describe('action bar M7 slots', () => {
+  it('shows the hotbar entries in order with the slot keys (1–5)', () => {
+    const slots = actionBarModel(state());
+    expect(slots.map((s) => s.kind)).toEqual(['attack', 'sit', 'skill', 'skill', 'skill']);
+    expect(slots.map((s) => s.keyHint)).toEqual(['1', '2', '3', '4', '5']);
+    expect(slots[2]).toMatchObject({
+      skillId: 'skill.heavy_blow',
+      skillIcon: 'strike',
+      labelKey: 'skill.heavy_blow.name',
+      disabled: false,
+      locked: false,
+      noMana: false,
+      sweep: null,
+    });
+  });
+
+  it('falls back to F / V on the action slots when their slot key is unbound', () => {
+    const slots = actionBarModel(state({ slotKeys: [null, null, null, null, null] }));
+    expect(slots[0]?.keyHint).toBe('F');
+    expect(slots[1]?.keyHint).toBe('V');
+    expect(slots[2]?.keyHint).toBeNull();
+  });
+
+  it('follows any arrangement (actions moved, empty slots, unknown skills)', () => {
+    const slots = actionBarModel(
+      state({
+        entries: [
+          null,
+          { type: 'skill', id: 'skill.iron_skin' },
+          { type: 'action', id: 'attack' },
+          { type: 'skill', id: 'skill.gone' },
+          { type: 'action', id: 'sit' },
+        ],
+      }),
+    );
+    expect(slots.map((s) => s.kind)).toEqual(['empty', 'skill', 'attack', 'empty', 'sit']);
+    expect(slots[0]?.tooltip).toEqual([{ key: 'ui.skills.slot_empty_hint_unbound' }]);
+    const withKey = actionBarModel(state({ entries: [null], skillBookKey: 'K' }))[0];
+    expect(withKey?.tooltip).toEqual([{ key: 'ui.skills.slot_empty_hint', params: { key: 'K' } }]);
+  });
+
+  it('locks a skill above the level (badge, disabled, reason line)', () => {
+    const cry = slot({}, 4);
+    expect(cry).toMatchObject({ skillId: 'skill.battle_cry', locked: true, disabled: true });
+    expect(cry.tooltip[0]).toEqual({
+      key: 'ui.skills.slot_locked',
+      params: { level: 3 },
+      keyParams: { name: 'skill.battle_cry.name' },
+    });
+    expect(slot({ level: 3 }, 4).locked).toBe(false);
+    // The `skills` list wins over the level once it arrived.
+    expect(slot({ level: 9, known: ['skill.heavy_blow'] }, 4).locked).toBe(true);
+    expect(skillKnown({ known: null, level: 2 }, 'x', 3)).toBe(false);
+  });
+
+  it('disables an enemy skill without an attackable target, not a self skill', () => {
+    const blow = slot({ hasTarget: false, attackable: false }, 2);
+    expect(blow.disabled).toBe(true);
+    expect(blow.tooltip).toContainEqual({ key: 'error.skill_no_target' });
+    expect(slot({ hasTarget: true, attackable: false }, 2).tooltip).toContainEqual({
+      key: 'error.skill_invalid_target',
+    });
+    expect(slot({ hasTarget: false, attackable: false }, 3).disabled).toBe(false);
+  });
+
+  it('disables skills while dead or while another skill is cast; highlights the cast one', () => {
+    expect(slot({ dead: true }, 3).disabled).toBe(true);
+    expect(slot({ dead: true }, 3).tooltip[0]).toEqual({ key: 'ui.action_bar.disabled_dead' });
+    expect(slot({ casting: 'skill.heavy_blow' }, 3)).toMatchObject({ disabled: true });
+    expect(slot({ casting: 'skill.heavy_blow' }, 3).tooltip).toContainEqual({
+      key: 'error.skill_casting',
+    });
+    expect(slot({ casting: 'skill.heavy_blow' }, 2)).toMatchObject({
+      active: true,
+      disabled: false,
+    });
+  });
+
+  it('cooldown sweep with seconds, GCD shading on the other skills', () => {
+    const patch = {
+      cooldowns: { 'skill.heavy_blow': { remainingMs: 4200, totalMs: 6000 } },
+      gcd: { remainingMs: 250, totalMs: 1000 },
+    };
+    expect(slot(patch, 2).sweep).toEqual({ kind: 'cooldown', fraction: 0.7, seconds: 5 });
+    expect(slot(patch, 2).tooltip).toContainEqual({
+      key: 'ui.skills.slot_cooldown',
+      params: { seconds: 5 },
+    });
+    expect(slot(patch, 3).sweep).toEqual({ kind: 'gcd', fraction: 0.25, seconds: null });
+    // Cooldowns never disable the slot (the server answers), and action slots have none.
+    expect(slot(patch, 2).disabled).toBe(false);
+    expect(slot(patch, 0).sweep).toBeNull();
+    // A locked skill shows no sweep.
+    expect(slot(patch, 4).sweep).toBeNull();
+  });
+
+  it('tints a skill without enough mana (unknown MP never tints)', () => {
+    expect(slot({ mp: 5 }, 2).noMana).toBe(true);
+    expect(slot({ mp: 5 }, 2).tooltip).toContainEqual({ key: 'ui.skills.slot_no_mana' });
+    expect(slot({ mp: 6 }, 2).noMana).toBe(false);
+    expect(slot({ mp: null }, 2).noMana).toBe(false);
+  });
+
+  it('builds the tooltip: key + name, details, then the status lines', () => {
+    const t = (key: string, params?: MessageParams) =>
+      params ? `${key}(${Object.values(params).join('|')})` : key;
+    const text = slotTooltipText(slot({ mp: 1 }, 2), TEST_SKILL_CATALOG, t);
+    const lines = text.split('\n');
+    expect(lines[0]).toBe('ui.skills.slot_skill_hint(3|skill.heavy_blow.name)');
+    expect(lines).toContain('skill.heavy_blow.desc');
+    expect(lines).toContain('ui.skills.slot_no_mana');
+    expect(lines.at(-1)).toBe('ui.skills.slot_clear_hint');
+    const locked = slotTooltipText(slot({}, 4), TEST_SKILL_CATALOG, t).split('\n');
+    expect(locked).toContain('ui.skills.slot_locked(3|skill.battle_cry.name)');
+  });
+});

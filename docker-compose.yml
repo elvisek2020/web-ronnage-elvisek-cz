@@ -133,6 +133,7 @@ services:
       # Bug reports (P1, ADR 0019): the housekeeping job deletes older reports and stale reset
       # tokens every HOUSEKEEPING_INTERVAL_S.
       BUG_REPORT_RETENTION_DAYS: ${BUG_REPORT_RETENTION_DAYS:-90}
+      LOOT_CLAIM_RETENTION_DAYS: ${LOOT_CLAIM_RETENTION_DAYS:-7}
       HOUSEKEEPING_INTERVAL_S: ${HOUSEKEEPING_INTERVAL_S:-21600}
       # Chat moderation (M4.7, ADR 0024): the zone room re-reads role, ban and mute of the
       # connected accounts every MODERATION_POLL_INTERVAL_S (0 = off), so operator CLI bans and
@@ -140,6 +141,20 @@ services:
       # PLAYER_REPORT_RETENTION_DAYS.
       MODERATION_POLL_INTERVAL_S: ${MODERATION_POLL_INTERVAL_S:-15}
       PLAYER_REPORT_RETENTION_DAYS: ${PLAYER_REPORT_RETENTION_DAYS:-180}
+      # Announced maintenance (P1.2, ADR 0026): the server re-reads the window written by
+      # `node dist/maintenance.js announce|cancel` every MAINTENANCE_POLL_INTERVAL_S; the final saves
+      # of a maintenance or SIGTERM drain are bounded by MAINTENANCE_DRAIN_TIMEOUT_S (< 30 s grace).
+      MAINTENANCE_POLL_INTERVAL_S: ${MAINTENANCE_POLL_INTERVAL_S:-5}
+      MAINTENANCE_DRAIN_TIMEOUT_S: ${MAINTENANCE_DRAIN_TIMEOUT_S:-20}
+      # Server telemetry (P1.2): metrics from sim events + heat map in telemetry_heat (90 days).
+      TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-true}
+      TELEMETRY_SAMPLE_INTERVAL_S: ${TELEMETRY_SAMPLE_INTERVAL_S:-10}
+      TELEMETRY_HEAT_FLUSH_INTERVAL_S: ${TELEMETRY_HEAT_FLUSH_INTERVAL_S:-300}
+      TELEMETRY_RETENTION_DAYS: ${TELEMETRY_RETENTION_DAYS:-90}
+      # Events lite (M5.1, ADR 0033): scheduled invasions and the weekend XP window from
+      # content/events.yaml; EVENTS_SCHEDULE_ENABLED=false keeps only GM/CLI starts and boosts.
+      EVENTS_POLL_INTERVAL_S: ${EVENTS_POLL_INTERVAL_S:-5}
+      EVENTS_SCHEDULE_ENABLED: ${EVENTS_SCHEDULE_ENABLED:-true}
       # CONTENT_BUNDLE: default is baked into the image (see apps/server/Dockerfile).
     tmpfs:
       - /tmp:size=64m,mode=1777

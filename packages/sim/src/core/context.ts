@@ -18,6 +18,16 @@ export function profiled<T>(ctx: SimContext, section: string, fn: () => T): T {
   return ctx.profiler ? ctx.profiler.measure(section, fn) : fn();
 }
 
+/**
+ * Host-injected keyed seed derivation (server: HMAC-SHA256 with a secret per-room key, never sent
+ * to clients). Seeds streams whose other inputs a client can observe (tick, entity id), so their
+ * outcomes cannot be predicted by recovering the public sim seed (security review, loot drops).
+ * Must be a pure function of its arguments (deterministic for one key) and return a uint32.
+ */
+export interface KeyedSeeds {
+  seed(stream: string, a: number, b: number): number;
+}
+
 /** Everything a system, command handler or subscriber may touch. No I/O, ever. */
 export interface SimContext {
   readonly world: World;
@@ -29,4 +39,6 @@ export interface SimContext {
   readonly tickMs: number;
   /** Host timing hook (absent in tests and the sim-runner). */
   readonly profiler?: SimProfiler;
+  /** Host keyed seeds (absent in tests and the sim-runner: streams fall back to the sim seed). */
+  readonly keyedSeeds?: KeyedSeeds;
 }

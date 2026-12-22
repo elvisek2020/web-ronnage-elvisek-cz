@@ -1,8 +1,12 @@
 import type { ClientMessageType, ParseResult } from '@ronnage/protocol';
 import {
   COMBAT_COMMANDS,
+  INVENTORY_COMMANDS,
   LOCOMOTION_COMMANDS,
+  LOOT_COMMANDS,
   MOVEMENT_COMMANDS,
+  REST_COMMANDS,
+  SKILLS_COMMANDS,
   VITALS_COMMANDS,
   type Command,
   type EntityId,
@@ -14,7 +18,14 @@ import {
 /**
  * Validated client message type -> sim command type (`<module_id>.<snake_case>`). The validated
  * message data is the command payload unchanged (`MoveToPayload`, `StopPayload`, `TargetPayload`,
- * `AttackPayload`, `RespawnPayload`, `SetRunPayload`), except `move_to.run` (see `toCommands`).
+ * `AttackPayload`, `RespawnPayload`, `SetRunPayload`, `SitPayload`; M5: `PickupPayload`,
+ * `PickupNearestPayload`, `EquipPayload`, `UnequipPayload`, `MovePayload`, `DestroyPayload`,
+ * `UsePayload`), except `move_to.run` (see `toCommands`). M4.8 (M4.8.md §8.1, ADR 0025 §8): `sit`
+ * is mapped 1:1; the sim's `rest` module stands a seated character up by itself (own path,
+ * steering, attack, hit taken, death), so no message needs a "stand first" command in front of it.
+ * M7 (M7.md §8.1, ADR 0031): `skill_use` is mapped 1:1 to `skills.use` (`UseSkillPayload`);
+ * `hotbar_set` is not a sim command (the room's hotbar service handles it, ADR 0032), so it has no
+ * entry here.
  */
 export const MESSAGE_COMMANDS: Partial<Record<ClientMessageType, string>> = {
   move_to: MOVEMENT_COMMANDS.moveTo,
@@ -24,6 +35,16 @@ export const MESSAGE_COMMANDS: Partial<Record<ClientMessageType, string>> = {
   attack: COMBAT_COMMANDS.attack,
   respawn: VITALS_COMMANDS.respawn,
   steer: MOVEMENT_COMMANDS.steer,
+  sit: REST_COMMANDS.sit, // M4.8
+  // M5 (docs/milestones/M5.md §3.2): loot pickups and inventory actions.
+  loot_pickup: LOOT_COMMANDS.pickup,
+  loot_pickup_nearest: LOOT_COMMANDS.pickupNearest,
+  item_equip: INVENTORY_COMMANDS.equip,
+  item_unequip: INVENTORY_COMMANDS.unequip,
+  item_move: INVENTORY_COMMANDS.move,
+  item_destroy: INVENTORY_COMMANDS.destroy,
+  item_use: INVENTORY_COMMANDS.use,
+  skill_use: SKILLS_COMMANDS.use, // M7
 };
 
 type ValidMessage = Extract<ParseResult, { ok: true }>;

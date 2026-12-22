@@ -1,0 +1,13 @@
+# M5: Starter weapon of the rune mage.
+id: item.apprentice_staff
+name_key: item.apprentice_staff.name
+type: weapon
+slot: right_hand
+rarity: common
+icon: staff
+visual: asset.staff
+classes: [class.rune_mage]
+stats: { patk: 3, matk: 4 }
+price: 30
+stackable: false
+enchantable: true

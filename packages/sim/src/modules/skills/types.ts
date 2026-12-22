@@ -1,0 +1,94 @@
+/**
+ * M7 (ADR 0031, docs/milestones/M7.md §6.1): types of the `skills` module.
+ * FINAL CONTRACT (designer): ids, payloads, reasons. Bodies of commands/systems/subscriptions and
+ * of the STUB API functions are W1's.
+ */
+import type { EntityId } from '../../core';
+
+/** Module id. */
+export const SKILLS_MODULE_ID = 'skills';
+
+/** Command types of the skills module (client intent: `actor` = the player's entity). */
+export const SKILLS_COMMANDS = {
+  /** `skill_use {skillId, targetId?, seq?}` from the client. */
+  use: 'skills.use',
+  /**
+   * M7 review fix (security-1), trusted: only the room enqueues it, right after the spawn of a
+   * character that left with running cooldowns (no client message maps to it).
+   */
+  restoreCooldowns: 'skills.restore_cooldowns',
+} as const;
+
+/** Payload of `skills.use` = the validated `skill_use` protocol message. */
+export interface UseSkillPayload {
+  skillId: string;
+  targetId?: EntityId;
+  seq?: number;
+}
+
+/**
+ * `CommandResult.reason` codes of `skills.use` / `useSkill`, in check order (M7.md §6.1.2). The
+ * server maps them 1:1 to protocol `SKILL_REJECT_REASONS` (`invalid_actor` / `invalid_payload`
+ * and unknown codes -> `invalid`).
+ */
+export const SKILLS_ERRORS = {
+  /** No actor, or the actor has no Position/InZone/Health/CombatStats. */
+  invalid_actor: 'invalid_actor',
+  /** Payload is not `{skillId: string, targetId?: int >= 0, seq?: uint32}`. */
+  invalid_payload: 'invalid_payload',
+  /** No such skill, or not in the player's class `skills` / the mob's template `skills`. */
+  unknown_skill: 'unknown_skill',
+  /** Player level below `level_required`. */
+  level_too_low: 'level_too_low',
+  /** The caster is dead. */
+  dead: 'dead',
+  /** A cast is already running. */
+  casting: 'casting',
+  /** The skill's cooldown or the global cooldown is running. */
+  cooldown: 'cooldown',
+  /** Not enough MP (players only). */
+  no_mana: 'no_mana',
+  /** An `enemy` skill without a target. */
+  no_target: 'no_target',
+  /** The target entity does not exist, has no Health/Position or is in another zone. */
+  not_found: 'not_found',
+  /** Wrong kind of target (enemy skill on the own faction / oneself, ally skill on a mob). */
+  invalid_target: 'invalid_target',
+  /** The target is dead. */
+  target_dead: 'target_dead',
+  /** Farther than `range_m + balance.skills.range_tolerance_m`. */
+  out_of_range: 'out_of_range',
+} as const;
+export type SkillsError = (typeof SKILLS_ERRORS)[keyof typeof SKILLS_ERRORS];
+
+/** Why a cast ended without effect (protocol `CAST_INTERRUPT_REASONS`). */
+export type CastEndReason =
+  'moved' | 'target_lost' | 'out_of_range' | 'no_mana' | 'died' | 'damaged';
+
+/** A running cast (query `castingOf`). */
+export interface CastState {
+  skillId: string;
+  /** Resolved target (the caster for self skills). */
+  target: EntityId;
+  startedMs: number;
+  endsMs: number;
+  seq: number;
+}
+
+/** Cooldowns of one entity relative to `nowMs` (query `cooldownsOf`, protocol `cooldowns`). */
+export interface CooldownSnapshot {
+  gcdMs: number;
+  gcdTotalMs: number;
+  /** Running cooldowns only (remainingMs > 0), sorted by skill id. */
+  entries: { skillId: string; remainingMs: number; totalMs: number }[];
+}
+
+/** Payload of `skills.restore_cooldowns` (relative times, like `cooldownsOf`). */
+export type RestoreCooldownsPayload = CooldownSnapshot;
+
+/** Options of `useSkill`. */
+export interface UseSkillOptions {
+  targetId?: EntityId;
+  /** Movement-intent counter of the client (echoed in `cast` / `skill_rejected`); 0 when absent. */
+  seq?: number;
+}

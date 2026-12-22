@@ -11,6 +11,13 @@
  *
  * M4.5: the nameplate shows the difficulty band for the viewer's level (`nameplate--con-<band>`,
  * colour + glyph in controls.css) and an aggression marker for mobs that attack on sight.
+ *
+ * M5: named rare mobs (`MobSnapshot.rare`) get a star before the name and the name in
+ * `balance.ui.rare_mob_color` (item catalog `rareMobColor`, `.nameplate--rare` in inventory.css).
+ *
+ * M5.1: town invasion mobs (`MobSnapshot.eventMob`) get a crossed-swords marker before the name and
+ * the name in `balance.ui.event_mob_color` (item catalog `eventMobColor`, `.nameplate--event` in
+ * styles/events.css); it overrides the rare look.
  */
 import { CON_BANDS, type ConBandRules } from '@ronnage/content-schema';
 import { conBand } from '@ronnage/shared';
@@ -18,6 +25,7 @@ import { Group, type Scene } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { MobSnapshot } from '../net';
 import type { Translate } from '../i18n/translator';
+import { bakedItemCatalog } from '../inventory/item-catalog';
 import { safeColor } from '../util/color';
 import { nameplateVisible, type PickCandidate, type TabCandidate } from '../util/targeting';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
@@ -49,6 +57,10 @@ interface MobFigure {
   hpBar: HTMLElement;
   /** M4.5: aggression marker (glyph from CSS), hidden for passive mobs. */
   aggro: HTMLElement;
+  /** M5: star before the name of a rare mob (hidden otherwise). */
+  rareMark: HTMLElement;
+  /** M5.1: marker before the name of an invasion mob (hidden otherwise). */
+  eventMark: HTMLElement;
   /** Layout ref of the nameplate (declutter); `sizeKey` bumps on every content change. */
   plate: OwnedNameplateRef;
   buffer: InterpolationBuffer;
@@ -69,7 +81,13 @@ export interface MobFiguresOptions {
   readonly registry?: AssetRegistry;
   readonly catalog?: RenderCatalog | null;
   readonly models?: boolean;
+  /** M5: name colour of rare mobs; defaults to the baked item catalog's `rareMobColor`. */
+  readonly rareColor?: string | null;
+  /** M5.1: name colour of invasion mobs; defaults to the baked item catalog's `eventMobColor`. */
+  readonly eventColor?: string | null;
 }
+
+const HEX = /^#[0-9a-f]{6}$/i;
 
 export class MobFigures {
   private readonly figures = new Map<number, MobFigure>();
@@ -77,6 +95,8 @@ export class MobFigures {
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
   private models: boolean;
+  private readonly rareColor: string | null;
+  private readonly eventColor: string | null;
   /** M4.5: own level and the difficulty bands (null = neutral `even` for everyone). */
   private viewerLevel = 1;
   private conBands: ConBandRules | null = null;
@@ -89,6 +109,12 @@ export class MobFigures {
     this.catalog = options.catalog === undefined ? renderCatalog() : options.catalog;
     this.registry = options.registry ?? sharedAssetRegistry();
     this.models = options.models ?? true;
+    const rare =
+      options.rareColor === undefined ? bakedItemCatalog()?.rareMobColor : options.rareColor;
+    this.rareColor = rare && HEX.test(rare) ? rare : null;
+    const event =
+      options.eventColor === undefined ? bakedItemCatalog()?.eventMobColor : options.eventColor;
+    this.eventColor = event && HEX.test(event) ? event : null;
   }
 
   get count(): number {
@@ -116,7 +142,14 @@ export class MobFigures {
       moving: mob.moving && !mob.dead,
     });
     figure.creature.setDead(mob.dead, nowMs);
-    if (previous.level !== mob.level || previous.nameKey !== mob.nameKey) this.writeLabel(figure);
+    if (
+      previous.level !== mob.level ||
+      previous.nameKey !== mob.nameKey ||
+      previous.rare !== mob.rare ||
+      previous.eventMob !== mob.eventMob
+    ) {
+      this.writeLabel(figure);
+    }
     if (previous.level !== mob.level || previous.aggressive !== mob.aggressive)
       this.writeCon(figure);
     this.writeHp(figure);
@@ -298,6 +331,18 @@ export class MobFigures {
 
     const nameText = document.createElement('span');
     nameText.className = 'nameplate__name';
+    const rareMark = document.createElement('span');
+    rareMark.className = 'nameplate__rare';
+    rareMark.setAttribute('role', 'img');
+    rareMark.setAttribute('aria-label', this.t('ui.loot.rare_mob'));
+    rareMark.title = this.t('ui.loot.rare_mob');
+    rareMark.hidden = true;
+    const eventMark = document.createElement('span');
+    eventMark.className = 'nameplate__event';
+    eventMark.setAttribute('role', 'img');
+    eventMark.setAttribute('aria-label', this.t('ui.events.event_mob'));
+    eventMark.title = this.t('ui.events.event_mob');
+    eventMark.hidden = true;
     const levelText = document.createElement('span');
     levelText.className = 'nameplate__level';
     const hpFill = document.createElement('div');
@@ -314,7 +359,10 @@ export class MobFigures {
     aggro.hidden = true;
     const nameplate = document.createElement('div');
     nameplate.className = 'nameplate nameplate--mob';
+    if (this.rareColor) nameplate.style.setProperty('--rare-mob-color', this.rareColor);
+    if (this.eventColor) nameplate.style.setProperty('--event-mob-color', this.eventColor);
     nameplate.append(nameText, levelText, hpBar, aggro);
+    nameplate.prepend(rareMark, eventMark);
     const label = new CSS2DObject(nameplate);
     label.position.y = (creature.height + NAMEPLATE_GAP) * scale;
     label.center.set(0.5, 1);
@@ -332,6 +380,8 @@ export class MobFigures {
       hpFill,
       hpBar,
       aggro,
+      rareMark,
+      eventMark,
       plate: { id: mob.id, object: label, element: nameplate, extraLeftPx: 0, sizeKey: 0 },
       buffer: new InterpolationBuffer(),
       last: { ...mob },
@@ -365,11 +415,20 @@ export class MobFigures {
   }
 
   private writeLabel(figure: MobFigure): void {
-    const [name, level] = figure.nameplate.children;
+    const name = figure.nameplate.querySelector('.nameplate__name');
+    const level = figure.nameplate.querySelector('.nameplate__level');
     if (name) name.textContent = this.t(figure.last.nameKey);
     if (level) {
       level.textContent = this.t('ui.combat.nameplate_level', { level: figure.last.level });
     }
+    // M5.1: the invasion look wins over the rare one.
+    const event = figure.last.eventMob;
+    const rare = figure.last.rare && !event;
+    figure.rareMark.hidden = !rare;
+    figure.nameplate.classList.toggle('nameplate--rare', rare);
+    figure.eventMark.hidden = !event;
+    figure.nameplate.classList.toggle('nameplate--event', event);
+    figure.nameplate.title = event ? this.t('ui.events.event_mob') : '';
     figure.plate.sizeKey++;
   }
 

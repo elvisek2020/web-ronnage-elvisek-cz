@@ -1,14 +1,14 @@
 /**
  * The render catalog baked into the build (M4.3, docs/milestones/M4.3.md §7.1): shipped asset
  * files with their cache-busting version, the customisation catalog, class visuals, the render
- * mapping (`visuals`) and the pack credits. Built by `renderCatalogOf` in vite.config.ts from the
+ * mapping (`visuals`); M4.8.1 dropped the pack credits (the "O hře" panel no longer lists packs,
+ * the full list stays in the shipped `/CREDITS.md`). Built by `renderCatalogOf` in vite.config.ts from the
  * content bundle; read only through this module (tests inject one with `setRenderCatalogForTests`).
  * FINAL (designer): shape changes go through the integrator.
  */
 import type {
   AppearanceCatalog,
   AssetKind,
-  AssetLicense,
   AssetLoadGroup,
   ClassAppearance,
   Visuals,
@@ -27,19 +27,9 @@ export interface RenderAsset {
   readonly clips?: readonly string[];
 }
 
-/** One pack of the credits (sorted by title). */
-export interface RenderPackCredit {
-  readonly id: string;
-  readonly title: string;
-  readonly author: string;
-  readonly license: AssetLicense;
-  readonly url: string;
-}
-
 export interface RenderCatalog {
   /** Asset id (`asset.*`) -> file. */
   readonly assets: Readonly<Record<string, RenderAsset>>;
-  readonly packs: readonly RenderPackCredit[];
   readonly appearance: AppearanceCatalog;
   /** Class id -> class visuals (colour, outfit, gear, attack clip, default appearance). */
   readonly classes: Readonly<Record<string, ClassAppearance>>;

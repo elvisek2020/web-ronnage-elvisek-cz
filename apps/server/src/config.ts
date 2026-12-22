@@ -18,7 +18,7 @@ const OptionalString = z
   .transform((value) => (value === undefined || value.trim() === '' ? undefined : value.trim()));
 
 /** `true` | `false` (also `1`/`0`, `yes`/`no`, any case); empty = default. Anything else is a config error. */
-const BooleanFlag = (fallback: boolean) =>
+export const BooleanFlag = (fallback: boolean) =>
   z
     .string()
     .optional()
@@ -200,6 +200,12 @@ const BaseConfigSchema = z.object({
    * housekeeping job (default 180 days; unresolved reports are kept).
    */
   PLAYER_REPORT_RETENTION_DAYS: z.coerce.number().int().min(7).max(3650).default(180),
+  /**
+   * M5 (ADR 0028): housekeeping deletes `loot_claim` rows older than this. Keys contain the room
+   * instance id, so a claim only matters while its room runs; a day is plenty, a week leaves time
+   * for investigations.
+   */
+  LOOT_CLAIM_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
   /** Period of the housekeeping job (retention, stale reset tokens); default 6 h, 5 min – 24 h. */
   HOUSEKEEPING_INTERVAL_S: z.coerce
     .number()
@@ -207,6 +213,39 @@ const BaseConfigSchema = z.object({
     .min(300)
     .max(24 * 3600)
     .default(6 * 3600),
+
+  // --- P1.2 (ADR 0026, docs/milestones/P1.2.md §6) ---
+  /**
+   * How often the server re-reads the open maintenance window written by the operator CLI
+   * (`maintenance announce|cancel`); 0 = off (announcements then never reach the server). Default 5 s.
+   */
+  MAINTENANCE_POLL_INTERVAL_S: z.coerce.number().int().min(0).max(300).default(5),
+  /**
+   * Upper bound of the final saves when a maintenance window closes the zone or SIGTERM drains it
+   * (stays below compose `stop_grace_period: 30s`). Default 20 s.
+   */
+  MAINTENANCE_DRAIN_TIMEOUT_S: z.coerce.number().int().min(1).max(25).default(20),
+  /** Server telemetry (level bands, deaths, funnel, sessions, players per area, heat map). */
+  TELEMETRY_ENABLED: BooleanFlag(true),
+  /** Players-per-area gauge and heat map sampling period. Default 10 s. */
+  TELEMETRY_SAMPLE_INTERVAL_S: z.coerce.number().int().min(1).max(600).default(10),
+  /** How often the aggregated heat map is upserted into `telemetry_heat`. Default 5 min. */
+  TELEMETRY_HEAT_FLUSH_INTERVAL_S: z.coerce.number().int().min(10).max(3600).default(300),
+  /** Heat map rows older than this are deleted by the housekeeping job. Default 90 days. */
+  TELEMETRY_RETENTION_DAYS: z.coerce.number().int().min(7).max(3650).default(90),
+  // --- M5.1 (ADR 0033, docs/milestones/M5.1.md §6.6) ---
+  /**
+   * How often the zone room evaluates the event schedule (XP boost windows, scheduled invasions)
+   * and applies `events` CLI requests from `event_request`; 0 = off (no schedule at all, CLI
+   * requests never reach the server; GM commands and the expiry of a manual boost still work).
+   * Default 5 s.
+   */
+  EVENTS_POLL_INTERVAL_S: z.coerce.number().int().min(0).max(300).default(5),
+  /**
+   * Automatic invasions and XP boost windows from content/events.yaml `schedule` / `xp_boost.windows`
+   * (false: only GM and CLI start events, e.g. on a test server). Default true.
+   */
+  EVENTS_SCHEDULE_ENABLED: BooleanFlag(true),
 
   /** Replaced variables: read only to refuse a stale .env with a clear message (see superRefine). */
   SMTP_SECURITY: OptionalString,

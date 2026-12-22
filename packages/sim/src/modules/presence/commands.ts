@@ -26,6 +26,9 @@ const AnyNumber = z.custom<number>((value) => typeof value === 'number');
 
 const FiniteNumber = z.number().refine(Number.isFinite);
 
+/** M5: upper bound of inventory rows in a spawn payload (bag cap 100 + paper doll, generous). */
+const MAX_SPAWN_INVENTORY_ITEMS = 256;
+
 const SpawnPayloadSchema = z.object({
   characterId: z.string().min(1),
   name: z.string().min(1),
@@ -38,6 +41,24 @@ const SpawnPayloadSchema = z.object({
   // `progression` clamps them.
   progress: z
     .object({ level: FiniteNumber, xp: FiniteNumber, sp: FiniteNumber })
+    .nullable()
+    .optional(),
+  // M5: the DB inventory (structure only; `inventory` checks slot keys and content ids).
+  inventory: z
+    .object({
+      revision: z.number().int().min(0),
+      currency: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+      items: z
+        .array(
+          z.object({
+            slot: z.string().min(1),
+            instanceId: z.string().min(1),
+            itemId: z.string().min(1),
+            qty: z.number().int().min(1),
+          }),
+        )
+        .max(MAX_SPAWN_INVENTORY_ITEMS),
+    })
     .nullable()
     .optional(),
 });
@@ -58,7 +79,16 @@ export const spawnCommand: CommandHandler<SpawnPayload> = {
     if (command.actor !== null) return { ok: false, reason: PRESENCE_ERRORS.forbidden };
     const parsed = SpawnPayloadSchema.safeParse(command.payload);
     if (!parsed.success) return { ok: false, reason: PRESENCE_ERRORS.invalid_payload };
-    const { characterId, name, classId, zoneId, position: saved, vitals, progress } = parsed.data;
+    const {
+      characterId,
+      name,
+      classId,
+      zoneId,
+      position: saved,
+      vitals,
+      progress,
+      inventory,
+    } = parsed.data;
 
     const zone = Object.hasOwn(content.zones, zoneId) ? content.zones[zoneId] : undefined;
     if (!zone) return { ok: false, reason: PRESENCE_ERRORS.unknown_zone };
@@ -97,6 +127,16 @@ export const spawnCommand: CommandHandler<SpawnPayload> = {
       // M4: progress is kept also for a character saved dead (only vitals are dropped).
       ...(progress != null
         ? { progress: { level: progress.level, xp: progress.xp, sp: progress.sp } }
+        : {}),
+      // M5: copied, so later changes of the command payload never leak into the sim.
+      ...(inventory != null
+        ? {
+            inventory: {
+              revision: inventory.revision,
+              currency: inventory.currency,
+              items: inventory.items.map((item) => ({ ...item })),
+            },
+          }
         : {}),
     });
     return { ok: true };

@@ -47,7 +47,31 @@
  * `system_msg`; join rejection / kick codes 4008 `banned` and 4009 `kicked`. A v6 client gets 4001
  * and reloads.
  */
-export const PROTOCOL_VERSION = 7;
+/**
+ * v8 (M4.8, ADR 0025): C->S `sit {sit}` (rate limit 2/s), S->C `sit_state {sitting, regenFactor,
+ * reason?}` and `sit_rejected {reason, i18nKey}`; player state gains `sitting` (incompatible
+ * state change, others see the seated pose). The mouse scheme of M4.8 (left click on a mob
+ * attacks) is client only. M4.8 was never released on its own: its v8 ships inside the v9 bump.
+ */
+/**
+ * v9 (one shared bump of the night release: M4.8 + P1.2 + M5 + M7; production is v7, v8 was
+ * never released, everybody sets exactly 9): all v8 changes of M4.8 above, plus P1.2 (ADR 0026)
+ * adds S->C `server_notice {kind, i18nKey, params?, shutdownAt?, remainingMs?, reason?}`
+ * (announced maintenance, ./maintenance.ts), the join rejection / close reason 4010
+ * `maintenance` and the additive `GET /api/meta` field `maintenance`. M5 (ADR 0027, ADR 0028,
+ * docs/milestones/M5.md §3) adds C->S `loot_pickup`, `loot_pickup_nearest`, `item_equip`,
+ * `item_unequip`, `item_move`, `item_destroy`, `item_use` (inventory.ts; the unused placeholders
+ * `pickup`/`equip`/`unequip` are gone) and the GM command `give`; S->C `inventory`,
+ * `inventory_delta` (new shape), `inventory_rejected`, `loot_rejected`; state: the AOI-filtered
+ * `loot` map (`LootState`), player `weapon`/`offhand`, mob `rare`.
+ * M7 (ADR 0031, ADR 0032, docs/milestones/M7.md §3) adds C->S `skill_use {skillId, targetId?,
+ * seq?}` (5/s) and `hotbar_set {slot, entry|null}` (4/s); S->C `skills`, `cooldowns`,
+ * `skill_rejected`, `cast`, `cast_end`, `effects`, `hotbar`, `hotbar_rejected`; `combat_events`
+ * entries gain optional `heal` / `periodic` (skill hits use the existing `skill` field); player
+ * state gains `casting`, `castMs`, `targetId`, mob state `casting`, `castMs`. A v7 or v8 client
+ * gets 4001 and reloads.
+ */
+export const PROTOCOL_VERSION = 9;
 
 /** Colyseus room name of the zone room (server `define`, client `joinOrCreate`). */
 export const ZONE_ROOM_NAME = 'zone';

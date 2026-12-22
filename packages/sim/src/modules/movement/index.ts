@@ -9,10 +9,26 @@ import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
 import { moveToCommand, steerCommand, steerResetCommand, stopCommand } from './commands';
-import { Immobile, MovePath, MoveSpeed, SearchCredit, SpeedFactor, Steer } from './components';
+import {
+  Immobile,
+  MovePath,
+  MoveSpeed,
+  SearchCredit,
+  SpeedFactor,
+  SpeedSources,
+  Steer,
+} from './components';
 import { advanceSystem, steerSystem } from './systems';
 
-export { Immobile, MovePath, MoveSpeed, SpeedFactor, Steer, type Waypoint } from './components';
+export {
+  Immobile,
+  MovePath,
+  MoveSpeed,
+  SpeedFactor,
+  SpeedSources,
+  Steer,
+  type Waypoint,
+} from './components';
 export {
   planMove,
   resetSteering,
@@ -56,7 +72,7 @@ export const movementModule: GameModule = {
     zones: z.record(z.string(), ZoneSchema),
     balance: z.looseObject({ movement: BalanceSchema.shape.movement }),
   },
-  components: [MovePath, SearchCredit, MoveSpeed, Immobile, SpeedFactor, Steer],
+  components: [MovePath, SearchCredit, MoveSpeed, Immobile, SpeedFactor, SpeedSources, Steer],
   commands: [moveToCommand, stopCommand, steerCommand, steerResetCommand],
   systems: [advanceSystem, steerSystem],
 };

@@ -49,6 +49,7 @@ const CLASS: CharacterClass = {
   growth: { patk: 0, pdef: 0, matk: 0, mdef: 0 },
   starting_zone: 'zone.test_meadow',
   starting_items: [],
+  skills: [],
 };
 
 const MODULES = [spatialModule, presenceModule];
@@ -629,5 +630,66 @@ describe('presence.spawn saved progress (M4)', () => {
       reason: PRESENCE_ERRORS.invalid_payload,
     });
     expect(sim.world.entityCount).toBe(0);
+  });
+});
+
+describe('M5: spawn inventory', () => {
+  const inventory = {
+    revision: 4,
+    currency: 12,
+    items: [{ slot: 'bag:0', instanceId: 'i-1', itemId: 'item.test_fur', qty: 3 }],
+  };
+
+  it('copies a valid inventory into presence.player_entered', () => {
+    const sim = newSim();
+    const payload = spawnPayload({ inventory });
+    sim.enqueue(spawn(payload));
+    const report = sim.step();
+    expect(report.commands[0]?.result).toEqual({ ok: true });
+    const entered = report.events.find((e) => e.type === 'presence.player_entered');
+    expect(entered?.type === 'presence.player_entered' && entered.payload.inventory).toEqual(
+      inventory,
+    );
+    // A copy: later changes of the command payload never reach the sim.
+    payload.inventory?.items.splice(0, 1);
+    expect(
+      entered?.type === 'presence.player_entered' && entered.payload.inventory?.items,
+    ).toHaveLength(1);
+  });
+
+  it('accepts null / absent and refuses a malformed inventory', () => {
+    for (const ok of [null, undefined]) {
+      const sim = newSim();
+      sim.enqueue(spawn(spawnPayload(ok === null ? { inventory: null } : {})));
+      const report = sim.step();
+      expect(report.commands[0]?.result).toEqual({ ok: true });
+      const entered = report.events.find((e) => e.type === 'presence.player_entered');
+      expect(entered?.type === 'presence.player_entered' && 'inventory' in entered.payload).toBe(
+        false,
+      );
+    }
+    const bad = [
+      { ...inventory, revision: -1 },
+      { ...inventory, currency: 1.5 },
+      { ...inventory, items: [{ slot: '', instanceId: 'i', itemId: 'item.x', qty: 1 }] },
+      { ...inventory, items: [{ slot: 'bag:0', instanceId: 'i', itemId: 'item.x', qty: 0 }] },
+      {
+        ...inventory,
+        items: Array.from({ length: 257 }, (_, i) => ({
+          slot: `bag:${i}`,
+          instanceId: `i-${i}`,
+          itemId: 'item.x',
+          qty: 1,
+        })),
+      },
+    ];
+    for (const value of bad) {
+      const sim = newSim();
+      sim.enqueue(spawn({ ...spawnPayload(), inventory: value }));
+      expect(sim.step().commands[0]?.result).toEqual({
+        ok: false,
+        reason: PRESENCE_ERRORS.invalid_payload,
+      });
+    }
   });
 });

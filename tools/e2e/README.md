@@ -8,8 +8,11 @@ M2 ([docs/milestones/M2.md](../../docs/milestones/M2.md) §8.3), M3
 ([docs/milestones/M4.2.md](../../docs/milestones/M4.2.md) §10) a M4.3
 ([docs/milestones/M4.3.md](../../docs/milestones/M4.3.md) §12), M4.5
 ([docs/milestones/M4.5.md](../../docs/milestones/M4.5.md)), M4.7
-([docs/milestones/M4.7.md](../../docs/milestones/M4.7.md) §11.1) a P1
-([docs/milestones/P1.md](../../docs/milestones/P1.md) §10) stejnou cestou jako prohlížeč: HTTP API pod `/api` a Colyseus pod `/ws` přes nginx
+([docs/milestones/M4.7.md](../../docs/milestones/M4.7.md) §11.1), M4.8
+([docs/milestones/M4.8.md](../../docs/milestones/M4.8.md) §10.1), M5
+([docs/milestones/M5.md](../../docs/milestones/M5.md) §7), P1
+([docs/milestones/P1.md](../../docs/milestones/P1.md) §10) a P1.2
+([docs/milestones/P1.2.md](../../docs/milestones/P1.2.md) §10.1) stejnou cestou jako prohlížeč: HTTP API pod `/api` a Colyseus pod `/ws` přes nginx
 v kontejneru `client` (nebo přes Vite proxy v `pnpm dev`). Používá Node `fetch`
 a `@colyseus/sdk`, cookies řeší ručně. Na první chybě skončí s popisem kroku a nenulovým kódem.
 
@@ -31,7 +34,12 @@ pnpm e2e -- look                 # vzhled postavy: validace, uložení, vidí ho
 pnpm e2e -- nav                  # běh, přečasovaná cesta, zámek běhu v boji, klik do minimapy (M4.5, asi 1 minuta)
 pnpm e2e -- steer                # pohyb klávesami: steer_ack, skluz po zdi, puštění, vypršení, běh (M4.6, asi 1 minuta)
 pnpm e2e -- chat                 # chat, filtr, blokování, nahlášení, GM a ban přes CLI (M4.7, asi 1–2 minuty)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat proti pnpm dev (Vite proxy)
+pnpm e2e -- rest                 # sezení: sit_state, vstání pohybem, odmítnutí v boji, regenerace ×3 (M4.8, asi 1 minuta)
+pnpm e2e -- loot                 # kořist, právo na ni, výbava a vlastnosti, inventář po návratu (M5, do 6 minut)
+pnpm e2e -- skills               # dovednosti a lišta: buff, přebíjení, úder na moba, hotbar_set, lišta po novém vstupu (M7, asi 1,5 minuty)
+pnpm e2e -- events               # invaze: GM spustí cvičný poplach, dva bojují, odměna jednou, XP ×2, CLI start/stop (M5.1, asi 2 minuty)
+pnpm e2e -- maintenance          # ohlášená údržba přes CLI: zrušení, zavření, 4010, návrat (P1.2, asi 1–2 minuty)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + maintenance proti pnpm dev (Vite proxy)
 pnpm e2e -- shell                # klientská skořápka M4.4 (sestavený klient: compose nebo vite preview)
 pnpm e2e -- assets               # jen doručení assetů (nginx se sestaveným klientem, M4.3.1)
 pnpm e2e -- manifest             # každý soubor z content/assets.yaml beze změny, rozpočty, žádný planned (M4.3.1)
@@ -45,14 +53,20 @@ Návratové kódy: `0` vše prošlo, `1` selhala kontrola (zpráva říká kter�
 
 Volitelně `cp tools/e2e/.env.example tools/e2e/.env`. Proměnné nastavené v shellu mají přednost.
 
-| Proměnná                        | Výchozí hodnota                                              | Význam                                                                                            |
-| ------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `RONNAGE_E2E_BASE_URL`          | `http://127.0.0.1:8080`                                      | veřejný vstup (přepíše ho `--base-url`)                                                           |
-| `RONNAGE_E2E_PASSWORD`          | testovací hodnota z `.env.example`                           | heslo všech testovacích účtů (nikdy se nevypisuje)                                                |
-| `RONNAGE_E2E_MAIL_SINK_URL`     | `http://127.0.0.1:8025`                                      | HTTP adresa vývojového mail sinku s ověřovacími e-maily                                           |
-| `RONNAGE_E2E_MODERATION_CMD`    | `npx --yes pnpm@12.30.1 --filter @ronnage/server moderation` | operátorské CLI pro scénář `chat` (argumenty se připojí na konec)                                 |
-| `RONNAGE_E2E_DATABASE_URL`      | – (pak `DATABASE_URL` nebo kořenový `.env`)                  | databáze testovaného stacku, předá se CLI jako `DATABASE_URL` (nikdy se nevypisuje)               |
-| `RONNAGE_E2E_MODERATION_POLL_S` | `15`                                                         | `MODERATION_POLL_INTERVAL_S` serveru: ban z CLI musí dorazit do živého spojení do této doby + 3 s |
+| Proměnná                          | Výchozí hodnota                                               | Význam                                                                                                |
+| --------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `RONNAGE_E2E_BASE_URL`            | `http://127.0.0.1:8080`                                       | veřejný vstup (přepíše ho `--base-url`)                                                               |
+| `RONNAGE_E2E_PASSWORD`            | testovací hodnota z `.env.example`                            | heslo všech testovacích účtů (nikdy se nevypisuje)                                                    |
+| `RONNAGE_E2E_MAIL_SINK_URL`       | `http://127.0.0.1:8025`                                       | HTTP adresa vývojového mail sinku s ověřovacími e-maily                                               |
+| `RONNAGE_E2E_MODERATION_CMD`      | `npx --yes pnpm@12.30.1 --filter @ronnage/server moderation`  | operátorské CLI pro scénář `chat` (argumenty se připojí na konec)                                     |
+| `RONNAGE_E2E_DATABASE_URL`        | – (pak `DATABASE_URL` nebo kořenový `.env`)                   | databáze testovaného stacku, předá se CLI jako `DATABASE_URL` (nikdy se nevypisuje)                   |
+| `RONNAGE_E2E_MODERATION_POLL_S`   | `15`                                                          | `MODERATION_POLL_INTERVAL_S` serveru: ban z CLI musí dorazit do živého spojení do této doby + 3 s     |
+| `RONNAGE_E2E_MAINTENANCE_CMD`     | `npx --yes pnpm@12.30.1 --filter @ronnage/server maintenance` | operátorské CLI údržby pro scénář `maintenance` (argumenty se připojí na konec)                       |
+| `RONNAGE_E2E_MAINTENANCE_POLL_S`  | `5`                                                           | `MAINTENANCE_POLL_INTERVAL_S` serveru: ohlášení a zrušení musí dorazit do této doby + 3 s             |
+| `RONNAGE_E2E_MAINTENANCE_DRAIN_S` | `20`                                                          | `MAINTENANCE_DRAIN_TIMEOUT_S` serveru: spojení se zavřou nejpozději tolik sekund po čase údržby + 3 s |
+| `RONNAGE_E2E_RESTART_CMD`         | – (kroky se přeskočí)                                         | restart serveru (SIGTERM + start) pro kroky 7–8, např. `docker compose restart server`                |
+| `RONNAGE_E2E_EVENTS_CMD`          | `npx --yes pnpm@12.30.1 --filter @ronnage/server events`      | operátorské CLI událostí pro scénář `events` (argumenty se připojí na konec)                          |
+| `RONNAGE_E2E_INVENTORY_CMD`       | `npx --yes pnpm@12.30.1 --filter @ronnage/server inventory`   | CLI inventáře (jen čtení) pro kontrolu účetní knihy ve scénáři `events`                               |
 
 ## Ověření e-mailu (M4.1)
 
@@ -90,7 +104,14 @@ se strážcem a runovým mágem `Vzhled<8 náhodných písmen>` (vzhled je po za
 potřebuje postavy bez historie). Scénář `nav` (M4.5) si založí `e2e-nav-<náhodný hex>@ronnage.test`
 s runovým mágem `Bezec<8 náhodných písmen>`, aby začínal na spawnu. Scénář `steer` (M4.6) si
 založí dva účty `e2e-steer-s-…` a `e2e-steer-o-…@ronnage.test` se strážci `Ridic…` (řídí)
-a `Divak…` (pozoruje). Oddělené účty zaručí, že chůze v `m2` ani boj a smrt v `m3` nikdy nepohnou
+a `Divak…` (pozoruje). Scénář `rest` (M4.8) si založí `e2e-rest-<náhodný hex>@ronnage.test`
+s runovým mágem `Sedi<8 náhodných písmen>`, scénář `loot` (M5) dva účty
+`e2e-loot-a-…` a `e2e-loot-b-…@ronnage.test` se strážcem a runovým mágem `Lup…`, scénář `skills`
+(M7) `e2e-skills-<náhodný hex>@ronnage.test` se strážcem `Dovedn<8 náhodných písmen>` (výchozí
+lišta a úroveň 1 potřebují postavu bez historie), scénář `events` (M5.1) dva účty
+`e2e-events-a-…` (strážce `Hlidka…`, dočasně GM) a `e2e-events-b-…@ronnage.test` (runový mág
+`Obrance…`) a scénář `maintenance` (P1.2) dva účty
+`e2e-maint-a-…` a `e2e-maint-b-…@ronnage.test`. Oddělené účty zaručí, že chůze v `m2` ani boj a smrt v `m3` nikdy nepohnou
 postavami jiných scénářů. Doména `.test` je rezervovaná, žádný
 skutečný e-mail to není. Při prvním běhu se účty i postavy založí, další běhy je jen použijí
 (skript se nejdřív přihlásí, registruje jen při `invalid_credentials`, takže opakované běhy
@@ -100,25 +121,30 @@ vlastní heslo.
 
 ## Scénáře
 
-| Scénář       | Spuštění                 | Co dělá                                                                                                                                                                                                                                                                                                                                     |
-| ------------ | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `m1`         | `pnpm e2e` (výchozí)     | herní akceptace M1 (níže)                                                                                                                                                                                                                                                                                                                   |
-| `m2`         | `pnpm e2e -- m2`         | pohyb, AOI a uložení pozice (níže)                                                                                                                                                                                                                                                                                                          |
-| `m3`         | `pnpm e2e -- m3`         | moby, boj, smrt a oživení (níže)                                                                                                                                                                                                                                                                                                            |
-| `m4`         | `pnpm e2e -- m4`         | zkušenosti, úrovně a jejich uložení (níže)                                                                                                                                                                                                                                                                                                  |
-| `verify`     | `pnpm e2e -- verify`     | ověření e-mailu nového účtu přes mail sink (M4.1, níže)                                                                                                                                                                                                                                                                                     |
-| `reset`      | `pnpm e2e -- reset`      | obnova hesla přes mail sink (P1, níže)                                                                                                                                                                                                                                                                                                      |
-| `report`     | `pnpm e2e -- report`     | nahlášení chyby `POST /api/bug-report` (P1, níže)                                                                                                                                                                                                                                                                                           |
-| `play`       | `pnpm e2e -- play`       | hratelnost M4.2: nový runový mág na Medové louce do úrovně 2, brod, částečná cesta a `detour`, čerstvá úroveň hned po odchodu (níže)                                                                                                                                                                                                        |
-| `look`       | `pnpm e2e -- look`       | vzhled postavy M4.3: neplatná volba → `appearance_invalid`, dvě postavy s různým vzhledem, vidí ho ostatní i po návratu (níže)                                                                                                                                                                                                              |
-| `nav`        | `pnpm e2e -- nav`        | běh M4.5: `run_state`, běh 7 m/s, přečasovaná cesta, zámek běhu v boji a jeho uvolnění, `MobState.targetId`/`aggressive`, klik do minimapy, data oblastí v bundlu (níže)                                                                                                                                                                    |
-| `steer`      | `pnpm e2e -- steer`      | pohyb klávesami M4.6: `steer_ack` po krocích přesně 0,5 m v násobcích 1/1024 m, skluz po západní hradbě města, puštění, vypršení bez heartbeatu, `superseded` po `move_to`, běh 0,7 m na krok, zrušení auto-útoku, limit zpráv (níže)                                                                                                       |
-| `chat`       | `pnpm e2e -- chat`       | chat a moderace M4.7: Okolí, šepot, filtr, limit, blokování, nahlášení, GM přes roli z CLI (umlčení, oznámení, kick 4009), ban z CLI (4008, přihlášení 403) (níže)                                                                                                                                                                          |
-| `game`       | `pnpm e2e -- game`       | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer` a `chat` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                                                      |
-| `entrypoint` | `pnpm e2e -- entrypoint` | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`) |
-| `shell`      | `pnpm e2e -- shell`      | klientská skořápka M4.4 (jen klient, sestavený bundle, níže)                                                                                                                                                                                                                                                                                |
-| `assets`     | `pnpm e2e -- assets`     | jen doručení assetů z `all` (`/CREDITS.md`, GLB s typem a immutable cache); potřebuje nginx se sestaveným klientem (M4.3.1)                                                                                                                                                                                                                 |
-| `all`        | `pnpm e2e -- all`        | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer` a `chat`                                                                                                                                                               |
+| Scénář        | Spuštění                  | Co dělá                                                                                                                                                                                                                                                                                                                                     |
+| ------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `m1`          | `pnpm e2e` (výchozí)      | herní akceptace M1 (níže)                                                                                                                                                                                                                                                                                                                   |
+| `m2`          | `pnpm e2e -- m2`          | pohyb, AOI a uložení pozice (níže)                                                                                                                                                                                                                                                                                                          |
+| `m3`          | `pnpm e2e -- m3`          | moby, boj, smrt a oživení (níže)                                                                                                                                                                                                                                                                                                            |
+| `m4`          | `pnpm e2e -- m4`          | zkušenosti, úrovně a jejich uložení (níže)                                                                                                                                                                                                                                                                                                  |
+| `verify`      | `pnpm e2e -- verify`      | ověření e-mailu nového účtu přes mail sink (M4.1, níže)                                                                                                                                                                                                                                                                                     |
+| `reset`       | `pnpm e2e -- reset`       | obnova hesla přes mail sink (P1, níže)                                                                                                                                                                                                                                                                                                      |
+| `report`      | `pnpm e2e -- report`      | nahlášení chyby `POST /api/bug-report` (P1, níže)                                                                                                                                                                                                                                                                                           |
+| `play`        | `pnpm e2e -- play`        | hratelnost M4.2: nový runový mág na Medové louce do úrovně 2, brod, částečná cesta a `detour`, čerstvá úroveň hned po odchodu (níže)                                                                                                                                                                                                        |
+| `look`        | `pnpm e2e -- look`        | vzhled postavy M4.3: neplatná volba → `appearance_invalid`, dvě postavy s různým vzhledem, vidí ho ostatní i po návratu (níže)                                                                                                                                                                                                              |
+| `nav`         | `pnpm e2e -- nav`         | běh M4.5: `run_state`, běh rychlostí z `welcome`, přečasovaná cesta, zámek běhu v boji a jeho uvolnění, `MobState.targetId`/`aggressive`, klik do minimapy, data oblastí v bundlu (níže)                                                                                                                                                    |
+| `steer`       | `pnpm e2e -- steer`       | pohyb klávesami M4.6: `steer_ack` po krocích přesně 0,5 m v násobcích 1/1024 m, skluz po západní hradbě města, puštění, vypršení bez heartbeatu, `superseded` po `move_to`, běh 0,7 m na krok, zrušení auto-útoku, limit zpráv (níže)                                                                                                       |
+| `chat`        | `pnpm e2e -- chat`        | chat a moderace M4.7: Okolí, šepot, filtr, limit, blokování, nahlášení, GM přes roli z CLI (umlčení, oznámení, kick 4009), ban z CLI (4008, přihlášení 403) (níže)                                                                                                                                                                          |
+| `rest`        | `pnpm e2e -- rest`        | sezení M4.8: `sit_state`, `PlayerState.sitting`, `move_to` postavu zvedne, `sit` hned po úderu → `sit_rejected in_combat`, regenerace vsedě aspoň 2,5× rychlejší než vestoje, vstání (níže)                                                                                                                                                 |
+| `loot`        | `pnpm e2e -- loot`        | kořist a inventář M5: startovní výbava, cizí kořist v ochranné době → `not_owner`, sebrání → `inventory_delta`, výbava mění `pdef`, zničení, inventář po návratu (níže)                                                                                                                                                                     |
+| `skills`      | `pnpm e2e -- skills`      | dovednosti a lišta M7: `skills`, výchozí `hotbar`, buff `iron_skin` v `effects` + `cooldowns` + `skill_rejected cooldown` + vypršení, `heavy_blow` na moba v `combat_events`, `hotbar_set` / `hotbar_rejected`, lišta po novém vstupu (níže)                                                                                                |
+| `events`      | `pnpm e2e -- events`      | události M5.1: GM `/gm event xp 1`, `/gm event start gate_drill` → `event_state` announced a running, dva útočníci s `eventMob`, XP za zabití 20 a po `/gm event xp 2` 40, každý právě jedno `event_reward` (i po novém vstupu), jeden řádek `event_reward` v účetní knize, CLI `events start` / `stop` / `status` (níže)                   |
+| `maintenance` | `pnpm e2e -- maintenance` | ohlášená údržba P1.2 přes CLI: ohlášení a zrušení před časem, zavření v čase (připomínky v posledních 10 s, `closing`, `error` 4010, zavření), vstup → 4010, zrušení po čase → návrat na uloženou pozici, volitelně restart serveru (níže); odpojí všechny, proto běží poslední                                                             |
+| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                           |
+| `entrypoint`  | `pnpm e2e -- entrypoint`  | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`) |
+| `shell`       | `pnpm e2e -- shell`       | klientská skořápka M4.4 (jen klient, sestavený bundle, níže)                                                                                                                                                                                                                                                                                |
+| `assets`      | `pnpm e2e -- assets`      | jen doručení assetů z `all` (`/CREDITS.md`, GLB s typem a immutable cache); potřebuje nginx se sestaveným klientem (M4.3.1)                                                                                                                                                                                                                 |
+| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events` a nakonec `maintenance`                                                                                                    |
 
 `entrypoint` dává smysl jen proti compose stacku (port 8080). Pod Vite dev serverem assety,
 CSP ani `/ws/api/` neplatí.
@@ -185,7 +211,8 @@ skalnatý svah `rocky_slope` kolem (195, 210). Celý scénář má limit 4 minut
    (`src` = vlk, `dst` = postava). Když postava padne dřív, pošle `respawn` a krok 2–3 jednou
    zopakuje.
 4. Vlk má ve stavu `dead: true`, jeho záznam do `corpse_s + 2` s (6 s) od zabití zmizí a do
-   `respawn_s + 10` s (25 s) se na louce objeví nový vlk s vyšším id.
+   `respawn_s + 10` s (25 s) se na louce objeví nový vlk s vyšším id (od M5 to může být i vzácný Šedotesák `mob.greyfang_elder`,
+   který slot vlka s šancí 5 % nahradí).
 5. Chůze na skalnatý svah, `attack` na minibosse `mob.ancient_stoneshell`, do 60 s přijde `died`
    s `killerNameKey` minibosse (zabil-li postavu cestou někdo jiný, oživí se a krok zopakuje).
    Vlastní `PlayerState.dead` je `true`, `vitals.hp` 0 a `move_to` dostane `move_rejected`
@@ -330,20 +357,22 @@ z `content/assets.yaml` na `/game/…glb?v=<sha8>` odpoví 200 s `content-type: 
 
 ## Co se kontroluje (scénář nav)
 
-Čísla z obsahu (konstanty `NAV_CONTENT` v `src/nav.ts`): chůze 5 m/s, `run_factor` 1,4 (běh
-7 m/s), bojová prodleva 4 s, poloměr minimapy na druhém stupni přiblížení 60 m.
+Rychlost chůze a běhu bere scénář ze serverového `welcome` (`runSpeedsOf` v `src/run-speed.ts`:
+`playerSpeedMps`, `runFactor`, běh = jejich součin, od M4.8.1 5 × 1,8 = 9 m/s; scénář selže, když
+`welcome` chybí nebo je běh vypnutý). Ostatní čísla z obsahu (konstanty `NAV_CONTENT`
+v `src/nav.ts`): bojová prodleva 4 s, poloměr minimapy na druhém stupni přiblížení 60 m.
 
 1. Nový ověřený runový mág vstoupí na spawn (60, 140) a do 2 s po `self` dostane
-   `run_state {run: false, locked: false}`; `welcome.playerSpeedMps` je 5.
+   `run_state {run: false, locked: false}`; rychlosti z `welcome` se zalogují.
 2. `set_run {run: true}` → `run_state {run: true, locked: false}`.
-3. `move_to (104, 136)` s `run: true` → `path.speed` 7 (± 1e-6), bez `retimed`.
-4. Po 0,6 s `set_run {run: false}` → `path {retimed: true}` se stejným `seq`, rychlostí 5, prvním
+3. `move_to (104, 136)` s `run: true` → `path.speed` = rychlost běhu (± 1e-6), bez `retimed`.
+4. Po 0,6 s `set_run {run: false}` → `path {retimed: true}` se stejným `seq`, rychlostí chůze, prvním
    bodem do 1 m od dekódované pozice a stejným posledním bodem; žádná nová naplánovaná cesta.
 5. Během na Medovou louku, boj s pasivním mobem: po prvním vlastním úderu `run_state.locked`,
    `targetId` moba je vlastní entita, dokud se brání (jinak další boj, nejvýš 4), žádný
-   začátečnický mob nemá `aggressive`; hned po zabití `move_to {run: true}` dá rychlost 5.
+   začátečnický mob nemá `aggressive`; hned po zabití `move_to {run: true}` dá rychlost chůze.
 6. Nejpozději 4 s + 1,5 s po posledním úderu server sám pošle `run_state {locked: false}`
-   a `move_to {run: true}` dá zase 7.
+   a `move_to {run: true}` dá zase rychlost běhu.
 7. „Klik do minimapy“: ze středu louky (83, 76) `move_to (40,6; 33,6)` 60 m na severozápad →
    `path` (ne `too_far`).
 8. Sestavený klient (ne pod Vite dev serverem) obsahuje v některém chunku data oblastí
@@ -353,12 +382,14 @@ z `content/assets.yaml` na `/game/…glb?v=<sha8>` odpoví 200 s `content-type: 
 
 Pohyb klávesami (M4.6, ADR 0022) bez prohlížeče: skript posílá `steer` jako klient (nový `seq` =
 nový záměr, heartbeat každých 200 ms se stejnou zprávou) a čte `steer_ack`. Čísla (konstanty
-`STEER_CONTENT` v `src/steer.ts`): chůze 5 m/s = 512/1024 m na tick, běh × 1,4 = 717/1024 m,
-`steer_timeout_s` 0,6 s; souřadnice zóny greenhollow: spawn (60, 140), západní hradba města
+`STEER_CONTENT` v `src/steer.ts`): `steer_timeout_s` 0,6 s, tick 100 ms; délky kroků se počítají
+z rychlostí ve `welcome` (`runSpeedsOf`, `stepUnitsOf`): chůze 5 m/s = 512/1024 m na tick, běh
+od M4.8.1 9 m/s = 922/1024 m (dříve 7 m/s = 717); souřadnice zóny greenhollow: spawn (60, 140), západní hradba města
 blokuje x < 25,0 mezi z 110 a 170.
 
-1. Noví ověření strážci S (řídí) a O (pozoruje) vstoupí na spawn; `welcome.runFactor` je 1,4
-   a `welcome.playerSpeedMps` 5, protokol v7.
+1. Noví ověření strážci S (řídí) a O (pozoruje) vstoupí na spawn; rychlosti z `welcome` musí
+   mít zapnutý běh a chůze se musí vejít do pevných bodů a časových limitů kroků 2–3
+   (`walkSpeedProblem`).
 2. `steer` na západ (úhel 49152) s heartbeaty 1 s: všechna potvrzení aktivní, první má `steps` 1,
    pozice jsou násobky 1/1024 m a mezi dvěma potvrzeními ubude x přesně o 0,5 m na krok.
 3. Dál na západ, dokud se x nepřestane měnit (hradba, x ∈ [25,0; 25,05]), pak 4 s na
@@ -369,7 +400,8 @@ blokuje x < 25,0 mezi z 110 a 170.
 5. Nový záměr bez heartbeatu → do 1,5 s `ended: 'expired'`; opakování téhož `seq` postavou
    nepohne (žádné aktivní potvrzení do 0,5 s).
 6. `steer` na východ, pak `move_to` na spawn → `ended: 'superseded'` a `path`; S dojde na spawn.
-7. `steer` na východ s `run: true` → kroky přesně 717/1024 m; `angle: null, run: false`.
+7. `steer` na východ s `run: true` → kroky přesně podle rychlosti běhu (9 m/s → 922/1024 m);
+   `angle: null, run: false`.
 8. Na Medové louce útok na pasivního moba, pak `steer` → `auto_attack {target: null, reason:
 'command'}` (když mob padne dřív, zkusí se další, nejvýš 3).
 9. 30 zpráv `steer` za méně než sekundu → `error` 4003 `rate_limited`, spojení zůstane a další
@@ -430,6 +462,163 @@ system.muted`, jeho zpráva → `chat_rejected muted`; B zruší umlčení → `
 Úklid (i po chybě): `moderation unban A` a `moderation role B player`. Účty zůstávají v databázi
 (jako u `verify`), řádky auditu se smazat nedají (append-only). Chatové texty jsou jen vlastní
 texty skriptu; výstup CLI se při chybě zkrátí a hesla z adres databáze se v něm nahradí `***`.
+
+## Co se kontroluje (scénář rest)
+
+Sezení a rychlejší regenerace (M4.8, [ADR 0025](../../docs/adr/0025-mouse-controls-resting.md),
+[docs/milestones/M4.8.md](../../docs/milestones/M4.8.md) §10.1) bez prohlížeče: skript posílá
+`sit` jako klient a čte `sit_state`, `sit_rejected`, `vitals` a `PlayerState.sitting`. Čísla
+(konstanty `REST_CONTENT` v `src/rest.ts`, test je porovná s `content/balance.yaml`):
+`sit_factor` 3, `out_of_combat_s` 8, regenerace 2 % maxima HP za sekundu.
+
+1. Nový ověřený účet R (runový mág na spawnu) vstoupí do zóny → `sit_state {sitting: false,
+regenFactor: 3}` bez důvodu, vlastní `PlayerState.sitting` je `false`.
+2. `sit {sit: true}` → `sit_state {sitting: true, reason: 'command'}` a `PlayerState.sitting` `true`.
+3. `move_to` k bráně → `path` a `sit_state {sitting: false, reason: 'action'}` (pohyb postavu
+   zvedne na serveru, klient nic dalšího neposílá).
+4. Cesta na Medovou louku, útok na pasivního moba (od M7 přednostně mechový brouk
+   `REST_PREFERRED_MOBS`, protože ušák na nízkém HP utíká a přestane útočit, takže by HP
+   nechybělo dost); hned po první události boje s vlastní postavou
+   `sit {sit: true}` → `sit_rejected {reason: 'in_combat', i18nKey: 'error.sit_in_combat'}` a žádná
+   změna `sit_state`.
+5. Po zabití (další boje, nejvýš 4, takže žádný level-up nedoplní HP; dokud HP nechybí aspoň tolik, kolik obě měřicí okna doplní,
+   s rezervou asi 22 % maxima HP) skript počká `out_of_combat_s` + 1 s od posledního úderu, 3 s měří
+   regeneraci vestoje, sedne si a 2 s měří vsedě. Rychlost je rozdíl HP mezi první a poslední
+   zprávou `vitals` v okně dělený časem mezi nimi (HP roste po celých bodech, takže je to přesnější
+   než přírůstek za pevné okno). Vsedě musí být aspoň 2,5× rychlejší (čekané 3×).
+6. `sit {sit: false}` → `sit_state {sitting: false, reason: 'command'}`. Žádná zpráva `error` za
+   celý scénář nepřijde.
+
+## Co se kontroluje (scénář loot)
+
+Scénář M5 (kořist, inventář a výbava, [docs/milestones/M5.md](../../docs/milestones/M5.md) §7)
+si při každém běhu založí dva účty `e2e-loot-a-<hex>@ronnage.test` (strážce) a
+`e2e-loot-b-<hex>@ronnage.test` (runový mág) s postavami `Lup<8 náhodných písmen>` a ověří je
+přes mail sink. Kontroluje:
+
+1. První `inventory` po vstupu nese startovní výbavu: strážce má kyj, štít a koženou čepici na
+   panelu výbavy a 2 léčivé lektvary v batohu (revize ≥ 1, 0 zlaťáků), mág učednickou hůl.
+   Mág vidí u strážce `weapon` a `offhand`.
+2. Oba dojdou na Medovou louku, strážce zabíjí pasivní moby (nejvýš 15 zabití, nejvýš 200 s),
+   dokud mu jedno zabití nenechá kořist s `ownerId` = strážce.
+3. Mág kořist vidí, během ochranné doby ji zkusí sebrat a dostane `loot_rejected not_owner`
+   (kořist zůstane ležet).
+4. Strážce ji sebere: `inventory_delta` s důvodem `loot` a `gained` přesně podle kořisti, množství
+   v inventáři (nebo zlaťáky) vzroste, kořist zmizí z pohledu obou a mágův inventář se nezmění.
+5. Sundání štítu (`item_unequip left_hand`) sníží `stats.pdef` a mág vidí prázdné `offhand`,
+   nasazení zpět (`item_equip`) `pdef` vrátí a mág vidí štít znovu.
+6. Zničení stohu lektvarů dá `inventory_delta destroy` s uvolněným místem; zničení neznámého
+   předmětu `inventory_rejected destroy not_found`.
+7. Žádná zpráva `error` a žádná mezera v revizích inventáře; po odhlášení a návratu má strážce
+   přesně stejný inventář (revize, instance, místa, množství, zlaťáky) i zbraň v ruce.
+
+## Co se kontroluje (scénář skills)
+
+Dovednosti, přebíjení, efekty a lišta akcí uložená na serveru (M7,
+[ADR 0031](../../docs/adr/0031-skills-effects.md), [ADR 0032](../../docs/adr/0032-hotbar-persistence.md),
+[docs/milestones/M7.md](../../docs/milestones/M7.md) §12.1) bez prohlížeče: skript posílá
+`skill_use` a `hotbar_set` jako klient a čte `skills`, `cooldowns`, `skill_rejected`, `effects`,
+`combat_events`, `hotbar` a `hotbar_rejected`. Čísla (konstanty `SKILLS_CONTENT` v `src/skills.ts`,
+test je porovná s `content/classes/warden.yaml`, `content/skills/*.yaml` a `content/balance.yaml`):
+`heavy_blow` dosah 2,5 m a přebíjení 6 s, `iron_skin` 10 s s přebíjením 20 s, lišta 5 pozic.
+
+1. Nový ověřený účet S (strážce na spawnu) vstoupí do zóny → `skills.known` obsahuje
+   `skill.heavy_blow` a `skill.iron_skin`, `hotbar` je výchozí lišta [útok, sednutí, heavy_blow,
+   iron_skin, battle_cry].
+2. `skill_use skill.iron_skin` → vlastní `effects` s buffem (`totalMs` 10 000), `cooldowns` ho
+   obsahuje; okamžitě druhé použití → `skill_rejected {reason: 'cooldown'}` se stejným `seq`.
+3. Buff z vlastních `effects` zmizí do `duration_s` + 1,5 s od použití.
+4. Cesta na Medovou louku, útok na pasivního moba (přednostně mechový brouk, ušák na nízkém HP
+   utíká); po prvním vlastním úderu (dosah strážce 1,8 m < 2,5 m) `skill_use skill.heavy_blow` →
+   záznam `combat_events` se `skill: 'skill.heavy_blow'` a `src` = vlastní postava (při minutí
+   nový pokus po přebití, nejvýš 3); hned znovu → `skill_rejected cooldown`. Pak skript moba
+   dorazí, aby odchod nebyl odchodem z boje.
+5. `hotbar_set` pozice 4 → útok, pozice 3 → prázdná: každá odpověď je celá `hotbar`; dovednost
+   runového mága → `hotbar_rejected {reason: 'not_class_skill'}`.
+6. Odchod a nový vstup jiným spojením → `hotbar` je uložená lišta. Žádná zpráva `error` za celý
+   scénář nepřijde.
+
+## Co se kontroluje (scénář events)
+
+Události lite (M5.1, [ADR 0033](../../docs/adr/0033-events-lite.md),
+[docs/milestones/M5.1.md](../../docs/milestones/M5.1.md) §11) bez prohlížeče. Čísla (konstanty
+`EVENTS_CONTENT` v `src/events.ts`): cvičný poplach `event.gate_drill` (jedna vlna, dvě popelavá
+vlčata, odpočet 5 s, odměna 50 XP, 5 SP a 20 peněz bez předmětu), vlče dává 20 XP.
+
+1. Dva nové ověřené účty: A strážec (před vstupem dostane roli GM z CLI moderace), B runový mág;
+   oba dojdou dovnitř východní brány (90, 138).
+2. A `/gm event xp 1` (ruční násobek, aby víkendové okno nezkreslilo XP) → `gm_result
+event_xp_set {factor: 1}`; běží-li invaze, A ji napřed `/gm event stop`.
+3. A `/gm event start gate_drill` → `event_started {event: event.gate_drill.name}`; A i B dostanou
+   `event_state` announced a pak running (vlna 1/1), A vidí dva útočníky s `eventMob`.
+4. Oba bijí první vlče → `xp_gain` vraha je 20. A `/gm event xp 2` → oba vidí `event_state
+xp_boost running` s násobkem 2. Oba bijí druhé vlče → `xp_gain` vraha je 40. Kdo padne, oživí
+   se ve městě (vlčata jdou na tržiště) a bojuje dál.
+5. Oba dostanou `event_state success`, oprávněné `event_progress`, právě jedno `event_reward`
+   (50 XP, 5 SP, 20 peněz, bez předmětu) a `inventory_delta` s důvodem `event_reward`.
+6. B odejde a vstoupí znovu → do 5 s žádné další `event_reward`; `inventory ledger <B> --json` má
+   právě jeden řádek `event_reward` s +20 penězi.
+7. Po konci zobrazení výsledku CLI `events start event.gate_drill --wait 20` → `ok`, A vidí
+   oznámení; `events stop` → `ok`, A i B vidí `ended` (`stopped`); `events status` ukazuje ruční
+   násobek ×2.
+8. Úklid (vždy): `/gm event xp off` (bez spojení `events xp off` z CLI), případná invaze
+   zastavena, role A zpět na hráče.
+
+Potřebuje stejné nastavení jako `chat` (CLI moderace a `RONNAGE_E2E_DATABASE_URL`) a k tomu CLI
+událostí a inventáře (`RONNAGE_E2E_EVENTS_CMD`, `RONNAGE_E2E_INVENTORY_CMD`; compose
+`docker compose exec -T server node dist/events.js` a `… dist/inventory.js`). Server musí běžet
+s `EVENTS_POLL_INTERVAL_S` > 0 (výchozí 5 s), jinak krok 7 skončí `no answer within 20 s`.
+
+## Co se kontroluje (scénář maintenance)
+
+Scénář P1.2 ([docs/milestones/P1.2.md](../../docs/milestones/P1.2.md) §10.1,
+[ADR 0026](../../docs/adr/0026-maintenance-telemetry.md)) potřebuje vedle mail sinku
+**operátorské CLI** `maintenance` s přístupem k databázi stacku (okno údržby se zakládá jen jím,
+server ho čte pollem). Příkaz je v `RONNAGE_E2E_MAINTENANCE_CMD` (výchozí `npx --yes
+pnpm@12.30.1 --filter @ronnage/server maintenance`, spouští se z kořene repa
+s `DATABASE_URL=$RONNAGE_E2E_DATABASE_URL`):
+
+```bash
+# pnpm dev nebo dev compose (postgres publikovaný na 127.0.0.1:5432)
+RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage pnpm e2e -- maintenance
+# compose stack: CLI uvnitř kontejneru serveru, včetně kroku s restartem
+RONNAGE_E2E_MAINTENANCE_CMD='docker compose exec -T server node dist/maintenance.js' \
+  RONNAGE_E2E_RESTART_CMD='docker compose restart server' pnpm e2e -- maintenance
+# server s rychlejším pollem údržby (MAINTENANCE_POLL_INTERVAL_S=2)
+RONNAGE_E2E_MAINTENANCE_POLL_S=2 pnpm e2e -- maintenance --base-url http://127.0.0.1:5299
+```
+
+Scénář odpojí všechny hráče v zóně, proto je v `game` i `all` poslední. Nikdy nenechá otevřené
+okno: na konci (i po chybě) zavolá `maintenance cancel` a odpověď „no open maintenance window“
+ignoruje.
+
+1. `maintenance status --json`; otevřené okno z dřívějšího běhu se zruší a skript počká, až
+   `GET /api/meta` hlásí `maintenance: null`.
+2. Dva nové ověřené účty A a B (`e2e-maint-a-…@ronnage.test`, postavy `Udrzba…` a `Vyckal…`);
+   A vstoupí a dojde na první dosažitelné místo 4 m od spawnu (pozice se zapamatuje).
+3. `announce --in 90s --reason fix` → A dostane do `RONNAGE_E2E_MAINTENANCE_POLL_S` + 3 s
+   `server_notice {kind: scheduled}` s klíčem a parametrem odpovídajícím `remainingMs` (minuty
+   od 60 s, jinak sekundy), `shutdownAt` a důvodem `fix`; `GET /api/meta` má `maintenance
+{closed: false, reason: fix}`. `cancel` → A dostane `{kind: cancelled}`, zůstane připojený
+   a meta je zase `null`.
+4. `announce --in 20s --reason update` → A dostane `scheduled` (sekundy, `remainingMs ≤ 20 000`).
+   B vstoupí během odpočtu a dostane `welcome` a po něm `scheduled`. A dostane aspoň 5
+   připomínek v posledních 10 s. V čase T dostanou A i B `closing`, pak `error 4010` a spojení
+   se zavře (v tomto pořadí, nejpozději T + `RONNAGE_E2E_MAINTENANCE_DRAIN_S` + 3 s).
+5. Nový vstup A → odmítnutí 4010; `GET /api/meta` má `maintenance.closed === true`.
+6. `cancel` → do poll + 3 s se A znovu připojí (pokus každou sekundu) a stojí do 0,5 m od
+   zapamatované pozice. A od kroku 2 stojí, takže ji zapsalo uložení při zavření (nebo autosave;
+   s `AUTOSAVE_INTERVAL_S` delším než běh scénáře jen uložení při zavření).
+7. Jen s `RONNAGE_E2E_RESTART_CMD`: `announce --in 15s`, A se v čase zavře, restart serveru,
+   `/health` do 60 s `ok`, `status --json` → `null` (okno dokončil start nového procesu) a A se
+   připojí.
+8. Jen s `RONNAGE_E2E_RESTART_CMD` (stejný příkaz, musí server zastavit signálem SIGTERM): A dojde
+   na jiné místo, restart serveru s A uvnitř → A dostane `restarting`, pak `error 4010` a spojení
+   se zavře; po `/health` se A připojí do 0,5 m od místa, kde stál (uložení při SIGTERM).
+   Bez proměnné se kroky 7 a 8 přeskočí s informačním řádkem.
+
+Účty zůstávají v databázi (jako u `verify`). Výstup CLI se při chybě zkrátí a hesla z adres
+databáze se v něm nahradí `***`.
 
 ## Co se kontroluje (scénář shell)
 

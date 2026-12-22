@@ -1,7 +1,15 @@
 id: drop.grey_wolf
-# Loot is implemented in M5; the table is already validated.
+# M5: pelts, money, now and then an uncommon piece.
 currency: { min: 2, max: 8, chance: 0.6 }
 groups:
-  - chance: 0.15
+  - chance: 0.4
+    items:
+      - { item: item.wolf_pelt, min: 1, max: 1, weight: 100 }
+  - chance: 0.12
     items:
       - { item: item.healing_draught, min: 1, max: 1, weight: 100 }
+  - chance: 0.05
+    items:
+      - { item: item.wolfhide_hood, min: 1, max: 1, weight: 40 }
+      - { item: item.wolfrunner_boots, min: 1, max: 1, weight: 40 }
+      - { item: item.hide_bound_shield, min: 1, max: 1, weight: 20 }

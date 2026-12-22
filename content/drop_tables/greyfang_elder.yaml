@@ -1,0 +1,14 @@
+id: drop.greyfang_elder
+# M5: rare wolf - money, pelts and one uncommon or rare piece every kill.
+currency: { min: 30, max: 60, chance: 1 }
+groups:
+  - chance: 1
+    items:
+      - { item: item.wolf_pelt, min: 2, max: 4, weight: 100 }
+  - chance: 1
+    items:
+      - { item: item.wolfhide_hood, min: 1, max: 1, weight: 25 }
+      - { item: item.wolfrunner_boots, min: 1, max: 1, weight: 25 }
+      - { item: item.boar_tusk_mace, min: 1, max: 1, weight: 20 }
+      - { item: item.weaver_silk_staff, min: 1, max: 1, weight: 20 }
+      - { item: item.boarhide_jerkin, min: 1, max: 1, weight: 10 }

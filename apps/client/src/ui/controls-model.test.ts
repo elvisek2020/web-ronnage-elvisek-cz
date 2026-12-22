@@ -63,6 +63,41 @@ describe('controlsModel', () => {
     ]);
   });
 
+  it('M4.8: the attack-click text follows the click-attack mode; right click interacts', () => {
+    const combat = (mode?: 'instant' | 'second_click') =>
+      controlsModel(defaultBindings(), mode).find(
+        (section) => section.titleKey === 'ui.controls.section_combat',
+      )?.rows ?? [];
+    const attackClick = (mode?: 'instant' | 'second_click') =>
+      combat(mode).find((row) => row.actionKey === 'ui.keybind.fixed_action.attack_click');
+    expect(attackClick()?.fixedKeysKey).toBe('ui.mouse.attack_click_keys_instant');
+    expect(attackClick('instant')?.fixedKeysKey).toBe('ui.mouse.attack_click_keys_instant');
+    expect(attackClick('second_click')?.fixedKeysKey).toBe(
+      'ui.mouse.attack_click_keys_second_click',
+    );
+    expect(combat().find((row) => row.actionKey === 'ui.mouse.interact')).toEqual({
+      actionKey: 'ui.mouse.interact',
+      keys: [],
+      fixedKeysKey: 'ui.mouse.interact_keys',
+    });
+    expect(controlsI18nKeys()).toEqual(
+      expect.arrayContaining([
+        'ui.mouse.attack_click_keys_instant',
+        'ui.mouse.attack_click_keys_second_click',
+        'ui.mouse.interact',
+        'ui.mouse.interact_keys',
+        'ui.rest.action_sit',
+      ]),
+    );
+  });
+
+  it('M4.8: sit is listed under movement with its default key V', () => {
+    const movement = controlsModel(defaultBindings())[0]?.rows ?? [];
+    expect(movement.find((row) => row.actionKey === 'ui.rest.action_sit')?.keys).toEqual([
+      { text: 'V' },
+    ]);
+  });
+
   it('uses only keys that exist in cs.yaml', () => {
     const catalog = catalogKeys();
     expect(catalog.size).toBeGreaterThan(200);

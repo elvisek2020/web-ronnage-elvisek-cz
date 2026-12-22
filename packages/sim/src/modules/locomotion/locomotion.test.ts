@@ -36,6 +36,9 @@ import {
 } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { InZone, Position, spatialModule } from '../spatial';
+import { effectsModule } from '../effects';
+import { progressionModule } from '../progression';
+import { skillsModule } from '../skills';
 import { spawnModule } from '../spawn';
 import {
   CombatClock,
@@ -55,6 +58,10 @@ const MODULES = [
   vitalsModule,
   combatModule,
   spawnModule,
+  // M7: ai and locomotion depend on skills (effects, progression).
+  effectsModule,
+  progressionModule,
+  skillsModule,
   aiModule,
   locomotionModule,
 ];

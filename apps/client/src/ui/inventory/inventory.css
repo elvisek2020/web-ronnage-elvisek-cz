@@ -1,0 +1,445 @@
+/*
+ * M5 (docs/milestones/M5.md §9, §10): inventory panel, item tooltip, destroy dialog, loot toasts,
+ * ground loot labels and the rare mob nameplate. Uses the tokens from hud.css / shell.css (:root).
+ * Rarity colours come from content (`balance.ui.rarity_colors`) through `--rarity-color`, set from
+ * script on the element (CSP: no inline style attributes in markup).
+ */
+
+/* --- panel ------------------------------------------------------------------------------------ */
+
+/*
+ * M4.8.1 + M5: the panel sits at the top and stays clear of the bottom HUD cluster (HP/MP orbs,
+ * action bar, level badge and rest chip: orbs.css, bottom 64px + at most ~130px), so the vitals
+ * stay visible while the bag is open (the game runs on). Viewport units inside the zoomed `.hud`
+ * are not divided by the M4.5 `--ui-scale` (hud.css), so every vw/vh here is divided by it; the
+ * px reserve is local and scales with the cluster. On a very small window the floor wins and
+ * the panel scrolls / overlaps the cluster instead of becoming unusable.
+ */
+.overlay__dialog:has(> .inventory) {
+  --inv-local-vh: calc(100vh / var(--ui-scale, 1));
+
+  align-self: start;
+  margin-top: 16px;
+  width: min(calc(96vw / var(--ui-scale, 1)), 52em);
+  max-height: max(16em, min(calc(var(--inv-local-vh) - 230px), 64em));
+}
+
+/*
+ * Merge with P1.2 (checked at 1280 × 720): while the maintenance countdown banner is shown (top
+ * 52 px + `--maintenance-banner-h`, maintenance.css) the panel starts below it, so the countdown
+ * stays readable behind the backdrop, and ends above the chat (bottom of the left column, at most
+ * ~300 px from the bottom, chat.css); the bag scrolls inside meanwhile.
+ */
+.hud:has(.screen--world[data-maintenance-banner]) .overlay__dialog:has(> .inventory) {
+  --inv-top: calc(52px + var(--maintenance-banner-h, 54px) + 6px);
+
+  margin-top: var(--inv-top);
+  max-height: max(12em, min(calc(var(--inv-local-vh) - 311px - var(--inv-top)), 64em));
+}
+
+.inventory {
+  --slot: clamp(2.6em, calc(4.6vh / var(--ui-scale, 1)), 3.4em);
+
+  position: relative;
+}
+
+.inventory--busy,
+.inventory--busy .inv-slot {
+  cursor: progress;
+}
+
+.inventory__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.inventory__title {
+  margin-bottom: 0.4em;
+}
+
+.inventory__body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.4em;
+  align-items: flex-start;
+}
+
+.inventory__column--bag {
+  flex: 1 1 auto;
+}
+
+.inventory__bag-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.inventory__used {
+  color: var(--hud-muted);
+  font-size: 0.85em;
+}
+
+.inventory__doll {
+  display: grid;
+  grid-template-areas:
+    '. head .'
+    'right chest left'
+    'hands legs feet';
+  grid-template-columns: repeat(3, var(--slot));
+  gap: 0.45em;
+}
+
+.inv-slot--head {
+  grid-area: head;
+}
+
+.inv-slot--right_hand {
+  grid-area: right;
+}
+
+.inv-slot--chest {
+  grid-area: chest;
+}
+
+.inv-slot--left_hand {
+  grid-area: left;
+}
+
+.inv-slot--hands {
+  grid-area: hands;
+}
+
+.inv-slot--legs {
+  grid-area: legs;
+}
+
+.inv-slot--feet {
+  grid-area: feet;
+}
+
+.inventory__grid {
+  display: grid;
+  grid-template-columns: repeat(8, var(--slot));
+  gap: 0.3em;
+}
+
+.inv-slot {
+  --rarity-color: var(--hud-line);
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--slot);
+  height: var(--slot);
+  padding: 0.25em;
+  border: 1px solid color-mix(in srgb, var(--rarity-color) 70%, transparent);
+  border-radius: 5px;
+  background: rgb(6 9 12 / 55%);
+  color: var(--hud-fg);
+  cursor: pointer;
+}
+
+.inv-slot--empty {
+  border-color: var(--hud-line);
+  cursor: default;
+}
+
+.inv-slot--equip.inv-slot--empty {
+  background: rgb(6 9 12 / 35%);
+}
+
+.inv-slot:hover:not(.inv-slot--empty),
+.inv-slot:focus-visible {
+  border-color: var(--rarity-color);
+  box-shadow: 0 0 0 1px var(--rarity-color) inset;
+  outline: none;
+}
+
+.inv-slot--selected {
+  box-shadow:
+    0 0 0 2px var(--hud-accent),
+    0 0 10px color-mix(in srgb, var(--rarity-color) 60%, transparent);
+}
+
+.inv-slot--target {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 18%);
+}
+
+.inv-slot--dragging {
+  opacity: 0.45;
+}
+
+.item-icon {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.item-icon--ghost {
+  opacity: 0.22;
+}
+
+.inv-slot__qty {
+  position: absolute;
+  right: 0.2em;
+  bottom: 0.05em;
+  color: #fff;
+  font-size: 0.75em;
+  font-weight: 700;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 2px rgb(0 0 0 / 95%);
+  pointer-events: none;
+}
+
+.inventory__footer {
+  display: grid;
+  gap: 0.5em;
+  margin-top: 1em;
+}
+
+.inventory__money {
+  display: flex;
+  gap: 0.6em;
+  align-items: baseline;
+  margin: 0;
+}
+
+.inventory__money-label {
+  color: var(--hud-muted);
+}
+
+.inventory__money-value {
+  color: var(--shell-gold, #f3dc9a);
+  font-weight: 700;
+}
+
+.inventory__busy {
+  color: var(--hud-wait);
+  font-size: 0.9em;
+}
+
+.inventory__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em;
+  align-items: center;
+  min-height: 2em;
+}
+
+.inventory__selected-name {
+  color: var(--rarity-color, var(--hud-fg));
+  font-weight: 600;
+}
+
+.inventory__action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+}
+
+.inventory__hint {
+  margin: 0;
+}
+
+.button--danger {
+  border-color: rgb(224 96 90 / 55%);
+  color: #f3b0ac;
+}
+
+.button--danger:hover:not(:disabled) {
+  background: rgb(224 96 90 / 22%);
+}
+
+/* --- tooltip ---------------------------------------------------------------------------------- */
+
+.item-tooltip {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: 19em;
+  padding: 0.6em 0.8em;
+  border: 1px solid var(--shell-edge, var(--hud-line));
+  border-radius: 6px;
+  background: var(--shell-glass-solid, rgb(13 18 22 / 97%));
+  box-shadow: 0 10px 30px rgb(0 0 0 / 55%);
+  font-size: 0.9em;
+  pointer-events: none;
+}
+
+.item-tooltip p {
+  margin: 0.15em 0;
+}
+
+.item-tooltip__name {
+  color: var(--rarity-color, var(--hud-fg));
+  font-size: 1.08em;
+  font-weight: 700;
+}
+
+.item-tooltip__meta,
+.item-tooltip__muted,
+.item-tooltip__desc {
+  color: var(--hud-muted);
+}
+
+.item-tooltip__desc {
+  font-style: italic;
+}
+
+.item-tooltip__equipped {
+  color: var(--hud-accent);
+  font-weight: 600;
+}
+
+.item-tooltip__stats {
+  margin: 0.3em 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item-tooltip__stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.2em;
+}
+
+.item-tooltip__stat-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.item-tooltip__compare {
+  margin-top: 0.4em;
+  padding-top: 0.35em;
+  border-top: 1px solid var(--hud-line);
+}
+
+.item-tooltip__compare-title {
+  color: var(--hud-muted);
+  font-size: 0.9em;
+}
+
+.item-tooltip__delta--up .item-tooltip__stat-value {
+  color: var(--hud-ok);
+}
+
+.item-tooltip__delta--down .item-tooltip__stat-value {
+  color: var(--hud-bad);
+}
+
+.item-tooltip__use {
+  color: var(--hud-ok);
+}
+
+.item-tooltip__req--unmet {
+  color: var(--hud-bad);
+}
+
+/* --- destroy dialog --------------------------------------------------------------------------- */
+
+.destroy-dialog__item {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+}
+
+.destroy-dialog__icon {
+  display: inline-grid;
+  width: 2.2em;
+  height: 2.2em;
+}
+
+.destroy-dialog__name {
+  color: var(--rarity-color, var(--hud-fg));
+}
+
+.destroy-dialog__actions {
+  display: flex;
+  gap: 0.6em;
+  justify-content: flex-end;
+}
+
+/* --- loot toasts (world HUD) ------------------------------------------------------------------ */
+
+/* Above the M4.8.1 bottom cluster (orbs.css: bottom 64px, orbs 88px, rest chip above the bar up to
+   ~190px), local px inside the zoomed `.hud`. */
+.loot-toasts {
+  position: absolute;
+  bottom: 212px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.loot-toast {
+  margin: 0;
+  padding: 3px 12px;
+  border-radius: var(--hud-radius);
+  background: var(--hud-bg);
+  color: var(--rarity-color, var(--hud-fg));
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loot-toast {
+    animation: loot-toast-in 0.18s ease-out;
+  }
+}
+
+@keyframes loot-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* --- ground loot labels (CSS2D layer, render/loot.ts) ---------------------------------------- */
+
+.loot-label {
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--rarity-color, #d9d4c7) 45%, transparent);
+  border-radius: 3px;
+  background: rgb(10 12 14 / 70%);
+  color: var(--rarity-color, #d9d4c7);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.loot-label:hover {
+  border-color: var(--rarity-color, #d9d4c7);
+  background: rgb(20 24 28 / 85%);
+}
+
+.loot-label--protected {
+  font-weight: 500;
+  font-style: italic;
+}
+
+/* --- rare mob nameplate (render/mobs.ts) ----------------------------------------------------- */
+
+.nameplate--rare .nameplate__name {
+  color: var(--rare-mob-color, #e8c04a);
+}
+
+.nameplate__rare {
+  margin-right: 3px;
+  color: var(--rare-mob-color, #e8c04a);
+}
+
+.nameplate__rare::before {
+  content: '\2605';
+}

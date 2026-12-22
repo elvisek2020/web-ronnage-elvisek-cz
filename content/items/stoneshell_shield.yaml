@@ -1,0 +1,13 @@
+id: item.stoneshell_shield
+name_key: item.stoneshell_shield.name
+type: armor
+slot: left_hand
+rarity: rare
+icon: shield
+visual: asset.shield_round
+classes: [class.warden]
+req_level: 5
+stats: { pdef: 10, mdef: 3 }
+price: 450
+stackable: false
+enchantable: false

@@ -1,0 +1,7 @@
+id: item.weaver_silk
+name_key: item.weaver_silk.name
+type: material
+rarity: uncommon
+icon: silk
+price: 12
+stackable: true

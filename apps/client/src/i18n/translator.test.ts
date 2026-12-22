@@ -6,6 +6,9 @@ const catalog = {
   'ui.players_online':
     '{count, plural, one {# hráč online} few {# hráči online} other {# hráčů online}}',
   'ui.broken': '{count, plural, one {unclosed',
+  // M7 review fix: fractional numbers need the `number` type for the Czech decimal comma.
+  'ui.cast.remaining': '{seconds, number} s',
+  'ui.bare': '{seconds} s',
 };
 
 describe('createTranslator', () => {
@@ -25,6 +28,11 @@ describe('createTranslator', () => {
     expect(t('ui.missing')).toBe('ui.missing');
     expect(t('ui.broken', { count: 1 })).toBe('ui.broken');
     expect(t('toString')).toBe('toString');
+  });
+
+  it('formats `{x, number}` with the Czech decimal comma (a bare `{x}` does not)', () => {
+    expect(t('ui.cast.remaining', { seconds: 0.9 })).toBe('0,9 s');
+    expect(t('ui.bare', { seconds: 0.9 })).toBe('0.9 s');
   });
 
   it('falls back to the key when a parameter is missing', () => {

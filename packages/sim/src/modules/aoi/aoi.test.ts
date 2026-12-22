@@ -38,6 +38,7 @@ const CLASS: CharacterClass = {
   growth: { patk: 0, pdef: 0, matk: 0, mdef: 0 },
   starting_zone: ZONE.id,
   starting_items: [],
+  skills: [],
 };
 
 const MODULES = [spatialModule, presenceModule, aoiModule];

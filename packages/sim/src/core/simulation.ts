@@ -2,7 +2,7 @@ import type { ContentBundle } from '@ronnage/content-schema';
 import { prettifyError } from 'zod';
 import { createManualClock, type Clock } from './clock';
 import { UNKNOWN_COMMAND, type Command, type CommandHandler, type CommandResult } from './commands';
-import type { SimContext, SimProfiler } from './context';
+import type { KeyedSeeds, SimContext, SimProfiler } from './context';
 import { createEventBus, type EmittedEvent, type EventBus } from './events';
 import type { GameModule } from './module';
 import { createModuleRegistry } from './registry';
@@ -18,6 +18,8 @@ export interface SimulationOptions {
   tickMs: number;
   /** Optional timing hook (`SimContext.profiler`); never changes results. */
   profiler?: SimProfiler;
+  /** Optional keyed seed derivation (`SimContext.keyedSeeds`); deterministic for one key. */
+  keyedSeeds?: KeyedSeeds;
 }
 
 export interface CommandOutcome {
@@ -95,9 +97,16 @@ export function createSimulation(options: SimulationOptions): Simulation {
     for (const system of module.systems ?? []) scheduler.add(system, index);
   });
 
-  const ctx: SimContext = options.profiler
-    ? { world, bus, rng, clock, content, tickMs, profiler: options.profiler }
-    : { world, bus, rng, clock, content, tickMs };
+  const ctx: SimContext = {
+    world,
+    bus,
+    rng,
+    clock,
+    content,
+    tickMs,
+    ...(options.profiler ? { profiler: options.profiler } : {}),
+    ...(options.keyedSeeds ? { keyedSeeds: options.keyedSeeds } : {}),
+  };
 
   let events: EmittedEvent[] = [];
   bus.onAny((event) => events.push(event));

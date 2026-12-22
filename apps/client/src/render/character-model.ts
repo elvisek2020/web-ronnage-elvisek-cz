@@ -6,6 +6,8 @@
  * × outfit tint, trim = body × 0.6, head = skin colour, hair cap = hair colour (hidden without
  * hair). Geometries are shared by every model (a few tiny buffers for the page lifetime); each
  * model owns its materials, so hit flash and fade stay per figure and `dispose()` frees them.
+ * M4.8: `setSit` lowers the upper body onto a shortened, wider torso (a figure sitting with crossed
+ * legs; the cylinder has no legs to fold).
  */
 import {
   Color,
@@ -28,6 +30,23 @@ const TRIM_FACTOR = 0.6;
 
 /** Height of the top of the head above the feet (m); frames the preview camera. */
 export const CHARACTER_MODEL_HEIGHT = HEAD_Y + HEAD_RADIUS;
+/** M4.8: the seated torso widens by this share at full weight (crossed legs). */
+const SIT_WIDEN = 0.3;
+/** M4.8: the procedural torso never gets shorter than this share of its height. */
+const SIT_MIN_TORSO = 0.45;
+
+/**
+ * M4.8: how far the procedural figure's top goes down at a seated weight, for a GLB drop of
+ * `dropM` on a figure `characterHeightM` tall (scaled to the procedural height, capped so the
+ * torso keeps `SIT_MIN_TORSO` of its height). Pure, tested.
+ */
+export function proceduralSitDrop(weight: number, dropM: number, characterHeightM: number): number {
+  const w = Number.isFinite(weight) ? Math.min(Math.max(weight, 0), 1) : 0;
+  if (!(characterHeightM > 0) || !(dropM > 0)) return 0;
+  const scaled = (dropM * CHARACTER_MODEL_HEIGHT) / characterHeightM;
+  return Math.min(scaled, BODY_HEIGHT * (1 - SIT_MIN_TORSO)) * w;
+}
+
 /** Breathing bob: amplitude (m; the offset stays within 0 … 2 × amplitude ≤ 2 cm) and period (s). */
 export const IDLE_BOB_AMPLITUDE_M = 0.008;
 export const IDLE_BOB_PERIOD_S = 3.2;
@@ -55,6 +74,11 @@ export interface CharacterModel {
   setColors(colors: ProceduralColors): void;
   /** Idle animation step (breathing/bob), `timeS` = seconds since start. */
   animate(timeS: number): void;
+  /**
+   * M4.8: seated pose: the upper body goes down by `dropM` (from `proceduralSitDrop`) onto a
+   * shortened torso that widens with `weight` (0 = standing).
+   */
+  setSit(weight: number, dropM: number): void;
   /** Frees the model's own materials and detaches it. Idempotent. */
   dispose(): void;
 }
@@ -144,6 +168,17 @@ export function buildCharacterModel(
     setColors,
     animate(timeS) {
       body.position.y = idleBobOffset(timeS);
+    },
+    setSit(weight, dropM) {
+      const w = Number.isFinite(weight) ? Math.min(Math.max(weight, 0), 1) : 0;
+      const drop = Number.isFinite(dropM) ? Math.min(Math.max(dropM, 0), BODY_HEIGHT) : 0;
+      const torsoHeight = BODY_HEIGHT - drop;
+      torso.scale.set(1 + SIT_WIDEN * w, torsoHeight / BODY_HEIGHT, 1 + SIT_WIDEN * w);
+      torso.position.y = torsoHeight / 2;
+      shoulders.position.y = BODY_HEIGHT - 0.05 - drop;
+      head.position.y = HEAD_Y - drop;
+      nose.position.y = HEAD_Y - drop;
+      hair.position.y = HEAD_Y + 0.02 - drop;
     },
     dispose() {
       if (disposed) return;

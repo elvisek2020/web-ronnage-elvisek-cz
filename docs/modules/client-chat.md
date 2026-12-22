@@ -30,6 +30,7 @@ bubliny, parametry systémových zpráv) jde do DOM výhradně přes `textConten
 | Řadič                 | `chat/chat-controller.ts` – `ChatController`, logika kláves `chatKeyAction` / `bindChatKeys`                                             |
 | Sestavení UI          | `ui/chat/index.ts` – `createChatUi` (řadič, panel, nabídka, dialogy, posluchač kláves)                                                   |
 | Panel                 | `ui/chat/chat-panel.ts`, styly `ui/chat/chat.css`                                                                                        |
+| Skrytí (M4.8.1)       | `ui/chat/chat-collapse.ts` – `ChatCollapseModel`, `chatSettingsCollapseStorage`, `collapsedBadgeText`; ikony `ui/chat/chat-icons.ts`     |
 | Nabídka jména         | `ui/chat/context-menu.ts` (`chatMenuEntries`, `openChatContextMenu`)                                                                     |
 | Nahlášení             | `ui/chat/report-dialog.ts` (`reportFormState`, `openReportDialog`)                                                                       |
 | Nastavení + blokovaní | `ui/chat/chat-settings-panel.ts` (`openChatSettings`)                                                                                    |
@@ -103,17 +104,18 @@ v prostředí node; DOM (`ui/chat/*`) a CSS2D (`ChatBubbles`) jsou jen tenké le
 
 ## Příkazy (`parseChatInput`)
 
-| Vstup                                                                  | Výsledek                                                                           |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| text bez `/`                                                           | `chat` do výchozího kanálu (šepot → `whisper {to}`)                                |
-| `/s text`, `/o text` / `/z text`                                       | `chat say` / `chat zone`; bez textu přepne výchozí kanál                           |
-| `/w Jméno text`                                                        | `chat whisper`; `/w Jméno` nastaví výchozí `Šepot: Jméno`; `/w` → `whisper_usage`  |
-| `/r text`                                                              | šepot poslednímu, kdo šeptal; nikdo → `reply_none`; `/r` bez textu = výchozí šepot |
-| `/block Jméno`, `/unblock Jméno`                                       | `block` / `unblock`; bez jména `name_usage {command}`                              |
-| `/report Jméno`                                                        | dialog nahlášení                                                                   |
-| `/help`, `/?`, `/pomoc`                                                | nápověda (`ui.chat.help_*`, správa navíc `ui.gm.help_*`)                           |
-| `/gm kick\|mute\|unmute\|announce\|tp\|teleport\|summon …`, `/gm help` | `gm_command`; špatné argumenty `ui.gm.usage {usage}`, neznámý `ui.gm.unknown`      |
-| jiné `/x`                                                              | `ui.chat.unknown_command {command}`                                                |
+| Vstup                                                                      | Výsledek                                                                                                                                                                                              |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| text bez `/`                                                               | `chat` do výchozího kanálu (šepot → `whisper {to}`)                                                                                                                                                   |
+| `/s text`, `/o text` / `/z text`                                           | `chat say` / `chat zone`; bez textu přepne výchozí kanál                                                                                                                                              |
+| `/w Jméno text`                                                            | `chat whisper`; `/w Jméno` nastaví výchozí `Šepot: Jméno`; `/w` → `whisper_usage`                                                                                                                     |
+| `/r text`                                                                  | šepot poslednímu, kdo šeptal; nikdo → `reply_none`; `/r` bez textu = výchozí šepot                                                                                                                    |
+| `/block Jméno`, `/unblock Jméno`                                           | `block` / `unblock`; bez jména `name_usage {command}`                                                                                                                                                 |
+| `/report Jméno`                                                            | dialog nahlášení                                                                                                                                                                                      |
+| `/help`, `/?`, `/pomoc`                                                    | nápověda (`ui.chat.help_*`, správa navíc `ui.gm.help_*`)                                                                                                                                              |
+| `/gm kick\|mute\|unmute\|announce\|tp\|teleport\|summon …`, `/gm help`     | `gm_command`; špatné argumenty `ui.gm.usage {usage}`, neznámý `ui.gm.unknown`                                                                                                                         |
+| `/gm event start id`, `/gm event stop`, `/gm event xp násobek\|off` (M5.1) | `gm_command` `event_start` (předponu `event.` doplní) / `event_stop` / `event_xp` (`1,5` i `1.5`, jedno desetinné místo, `off`/`vyp` = `null`); špatné argumenty `ui.gm.usage` s `ui.gm.help_event_*` |
+| jiné `/x`                                                                  | `ui.chat.unknown_command {command}`                                                                                                                                                                   |
 
 Jména se kontrolují jako na drátě (jen písmena, ≤ 32). `ui.gm.usage` dostane jako `usage` řádek
 nápovědy daného příkazu. Po chybě použití text v poli zůstane, aby šel opravit.
@@ -134,10 +136,39 @@ nápovědy daného příkazu. Po chybě použití text v poli zůstane, aby šel
   `.chat[data-font]`, bez inline stylů), bubliny, skrývání vulgarismů, seznam blokovaných
   s Odblokovat a počtem `{count} z {max}`.
 - Úložiště `localStorage['ronnage.chat.v1']`: `{version: 1, fontSize, bubbles, profanityFilter,
-channel: 'say'|'zone'}`, výchozí `medium, true, true, 'say'`. Při načtení se platná pole
+channel: 'say'|'zone', collapsed}`, výchozí `medium, true, true, 'say', false` (`collapsed` přibylo
+  v M4.8.1 aditivně, verze zůstává 1, starší záznam ho načte jako `false`). Při načtení se platná pole
   zachrání, zbytek dostane výchozí hodnotu, novější verze se ignoruje, výsledek se validuje Zodem
   (stejně každé `set`). Vlastní klíč, aby se neměnila verze hlavních nastavení (mění ji M4.6).
   Šepot jako výchozí kanál se neukládá.
+
+## Skrytí chatu (M4.8.1)
+
+- Akce `chat_toggle` v registru kláves (`input/keymap.ts`, typ `press`, sekce Rozhraní, výchozí
+  `H`, popisek `ui.keybind.action.chat_toggle`, jde přemapovat). Vstup světa (`pointer.ts`) ji
+  ignoruje, poslouchá ji chat sám (`ui/chat/index.ts`, posluchač `keydown` na okně, odebere ho
+  `destroy`). Platí jen ve světě (`App.inWorld`) a nikdy s Ctrl/Alt/Meta, při opakování klávesy,
+  během IME, v textovém poli ani pro rezervované kódy.
+- Čistý model `ChatCollapseModel` (`ui/chat/chat-collapse.ts`, bez DOM): uložená volba
+  `collapsed`, dočasné „nahlédnutí“ `peeking` při psaní a počet nepřečtených řádků pro odznak.
+  Akce přepnout, sbalit, rozbalit, nahlédnout, ukončit nahlédnutí a započítat řádek. Odznak
+  počítá zprávy ostatních a systémové řádky ve všech kanálech, nikdy vlastní zprávy, místní
+  hlášky ani Deník (jinak by ho zvedal každý zisk XP); nad 99 ukazuje `99+`.
+- Panel: hlavička `.chat__head` (záložky + tlačítko sbalit se šipkou), obsah `.chat__content`.
+  Sbalený chat je malé tlačítko „Chat“ (`ui.chat.collapsed_tab`) s odznakem ve stejném slotu
+  `.hud__chat` vlevo dole; kliknutí ho rozbalí. `aria-label` záložky je
+  `ui.chat.collapsed_unread {count}` nebo `ui.chat.expand`, titulky tlačítek
+  `ui.chat.collapse_title|expand_title {key}` (klávesa se čte při najetí nebo fokusu, takže
+  přemapování platí hned; bez klávesy obyčejné `ui.chat.collapse|expand`).
+- `Enter`, `/` nebo Šeptat v nabídce jména u sbaleného chatu panel dočasně otevřou; znovu se
+  schová po odeslání, `Esc`, umlčení, kliknutí mimo panel nebo odchodu fokusu. Po znovuobjevení
+  seznam skočí na konec. Pravidla fokusu a `Esc` z M4.7/M4.8 se nemění, bubliny skrytí neovlivní.
+- Volba se ukládá do `ronnage.chat.v1` (`collapsed`). Hlavní nastavení zůstávají ve verzi 4:
+  uložený záznam s klávesami, ale bez `chat_toggle`, dostane `H` jen tehdy, když ji nemá žádná
+  jiná akce (`migrateChatToggleBinding` v `settings/settings-store.ts`), jinak slot zůstane prázdný.
+- Testy: `ui/chat/chat-collapse.test.ts` (16 čistých testů), `chat/chat-settings.test.ts`
+  (výchozí `collapsed`, záchrana pole), `settings/settings-store.test.ts` (migrace `H`),
+  `input/keymap.test.ts` (záznam akce, volná výchozí `H`).
 
 ## Bubliny
 
@@ -167,6 +198,13 @@ channel: 'say'|'zone'}`, výchozí `medium, true, true, 'say'`. Při načtení s
 - Deník: `xp_gain` → `ui.chat.journal_xp` / `journal_xp_sp`, `level_up` → `journal_level_up`,
   `died` → `journal_died {killer}` (jméno moba přes `t(killerNameKey)` nebo jméno hráče) nebo
   `journal_died_unknown`, návrat do života → `journal_respawned`. Kořist přibude v M5.
+- M5.1 ([client-events.md](client-events.md)): oznámení událostí `notice.event.*` mají parametr
+  `name` jako i18n klíč (`EVENT_SYSTEM_KEY_PARAMS`), controller ho před uložením řádku přeloží
+  (`eventSystemParams`); `notice.event.success|failure|xp_boost_on|xp_boost_off` jdou navíc do
+  Deníku (`journalOfEventSystem`). Odměna z invaze → `ui.events.journal_reward {name, details}`
+  (a `reward_items_forfeited`, `reward_xp_forfeited`), přidává ji `ui/event-hud.ts` přes `addJournal`. `gm_result`
+  příkazů událostí: parametr `event` (klíč názvu) se přeloží, `event_xp` smí nést klíč
+  `ui.gm.result.event_xp_off` místo `event_xp_set`.
 
 ## Konec spojení
 

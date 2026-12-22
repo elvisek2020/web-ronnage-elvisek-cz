@@ -20,6 +20,7 @@ import {
 import { randomAppearance } from './appearance';
 import { botGridFor, seededRandom, type BotGrid } from './nav';
 import { isRunningBot } from './run';
+import { isSkillBot, type SkillInfo } from './skills';
 import { collisionGridFor, isSteeringBot } from './steer';
 import { summarize, type RunSummary, type VisibilitySample } from './summary';
 
@@ -67,6 +68,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     `loadtest: ${options.bots} bots against ${options.baseUrl} (server ${meta.serverVersion}, ` +
       `protocol v${PROTOCOL_VERSION}), ${options.durationS} s, one start every ${options.rampMs} ms, ` +
       `run share ${options.runShare}, steer share ${options.steerShare}, chat ${options.chatPerMinute}/min per bot` +
+      (options.skillShare > 0 ? `, skill share ${options.skillShare}` : '') +
       (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : ''),
   );
   // M4.1: unverified bot accounts confirm their e-mail through the dev mail sink.
@@ -105,6 +107,15 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     }
     return grid;
   };
+
+  // M7: what the skill bots need to pick a damage skill (target and effect kinds).
+  const skillCatalog: Record<string, SkillInfo> = {};
+  for (const [id, skill] of Object.entries(deps.content.skills)) {
+    skillCatalog[id] = {
+      target: skill.target,
+      effects: skill.effects.map((e) => ({ kind: e.kind })),
+    };
+  }
 
   const startedMs = Date.now();
   const endMs = startedMs + options.durationS * 1000;
@@ -152,11 +163,13 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         baseUrl: options.baseUrl,
         wanderRadiusM: options.wanderRadiusM,
         attack: options.attack,
+        loot: options.loot,
+        currencyId: deps.content.balance.currency.id,
         run: isRunningBot(index, options.runShare),
         chatPerMinute: options.chatPerMinute,
-        runFactor: deps.content.balance.movement.run_factor,
         steer: isSteeringBot(index, options.steerShare),
         lagMs: options.lagMs,
+        ...(isSkillBot(index, options.skillShare, classIds.length) ? { skillCatalog } : {}),
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
         api,
         mailSinkUrl,

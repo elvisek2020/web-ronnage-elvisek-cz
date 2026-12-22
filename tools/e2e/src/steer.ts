@@ -2,7 +2,8 @@
  * M4.6 end-to-end scenario `steer` through the public entrypoint (docs/milestones/M4.6.md §9.3,
  * ADR 0022): server-authoritative keyboard steering.
  *
- * 1. A fresh verified character S and an observer O join (protocol v7, `welcome.runFactor` 1.4).
+ * 1. A fresh verified character S and an observer O join; walking speed and run factor come from
+ *    S's `welcome` (`run-speed.ts`, currently 5 m/s and 1.8).
  * 2. `steer {angle: west}` with 200 ms heartbeats for 1 s -> active `steer_ack`s, steps >= 1,
  *    x decreasing by exactly 0.5 m per step, positions multiples of 1/1024 m.
  * 3. Keeps steering west until x stops changing (the west town wall, x = 25.0), then north-west
@@ -12,7 +13,7 @@
  * 5. A new seq without heartbeats -> `ended: 'expired'` within 1.5 s; repeating that seq does not
  *    move the character (no active ack within 0.5 s).
  * 6. Steering east, then `move_to` -> `ended: 'superseded'` for the steer seq and a `path`.
- * 7. `run: true` -> steps of 717/1024 m (7 m/s at 10 Hz).
+ * 7. `run: true` -> steps of `stepUnitsOf(walk × runFactor)`/1024 m (9 m/s at 10 Hz = 922).
  * 8. In the beginner meadow: attack a passive mob, steer -> `auto_attack {target: null}`.
  * 9. 30 `steer` messages in under a second -> `error` rate_limited, the connection stays.
  * 10. A duplicate login S2 takes S over (S closes with 4006) and steers east with S's last
@@ -38,17 +39,17 @@ import { join, ownPosition, prepareActor, requestMove, type Joined } from './m2'
 import { describeMobs, describeOwn, ownDead, startAttack, walkRoute } from './m3';
 import { distance, formatPoint, walkTimeoutMs, type Point } from './movement';
 import { PLAY_POINTS, PLAY_ROUTES, pickBeginnerMob } from './play';
+import { describeRunSpeeds, runSpeedsOf } from './run-speed';
 import type { ZoneClient } from './zone';
 
 /** Steering positions are integers in units of 1/1024 m (`STEER_UNITS_PER_M` in @ronnage/shared). */
 export const STEER_UNITS_PER_M = 1024;
 
-/** Content the scenario relies on (content/balance.yaml `movement`, server tick rate). */
+/**
+ * Content the scenario relies on (content/balance.yaml `movement`, server tick rate). The walking
+ * speed and the run factor are not here: they come from the server's `welcome` (`runSpeedsOf`).
+ */
 export const STEER_CONTENT = {
-  /** balance.movement.player_speed_mps (also checked against `welcome.playerSpeedMps`). */
-  walkMps: 5,
-  /** balance.movement.run_factor (checked against `welcome.runFactor`). */
-  runFactor: 1.4,
   /** balance.movement.steer_timeout_s */
   timeoutS: 0.6,
   /** TICK_RATE_HZ 10 */
@@ -104,6 +105,28 @@ export const STEER_LIMITS = {
 /** Units the server moves a steering character per tick at `speedMps` (`steerStepUnits`). Pure. */
 export function stepUnitsOf(speedMps: number, tickMs: number = STEER_CONTENT.tickMs): number {
   return Math.round((speedMps * tickMs * STEER_UNITS_PER_M) / 1000);
+}
+
+/**
+ * Why the fixed points and timeouts of steps 2-3 do not fit a walking speed (`welcome`), or null:
+ * the walk from the spawn to the wall must leave 3 s of `reachWall` slack and the north-west
+ * slide (`slide` plus 5 ticks of latency, `cos 45°` of each step along z) must reach `minSlideM`
+ * while staying on the straight wall section (z > `wallZ.min`). Pure.
+ */
+export function walkSpeedProblem(walkMps: number): string | null {
+  const reachMs = ((STEER_POINTS.spawn.x - STEER_POINTS.wallX) / walkMps) * 1000;
+  if (reachMs > STEER_LIMITS.reachWall - 3000) {
+    return `walking ${walkMps} m/s needs ${Math.round(reachMs)} ms to the wall (limit ${STEER_LIMITS.reachWall} ms incl. 3 s slack)`;
+  }
+  const slideStepM = (stepUnitsOf(walkMps) * Math.SQRT1_2) / STEER_UNITS_PER_M;
+  const maxSlideM = (STEER_LIMITS.slide / STEER_CONTENT.tickMs + 5) * slideStepM;
+  if (STEER_POINTS.spawn.z - maxSlideM <= STEER_POINTS.wallZ.min) {
+    return `walking ${walkMps} m/s slides up to ${maxSlideM.toFixed(1)} m, past the wall end at z ${STEER_POINTS.wallZ.min}`;
+  }
+  if (maxSlideM - 10 * slideStepM < STEER_LIMITS.minSlideM) {
+    return `walking ${walkMps} m/s slides less than ${STEER_LIMITS.minSlideM} m in ${STEER_LIMITS.slide} ms`;
+  }
+  return null;
 }
 
 /** Whether a position in metres is an exact multiple of 1/1024 m. Pure. */
@@ -307,8 +330,6 @@ export async function runSteer(options: E2eOptions): Promise<void> {
   const password = e2ePassword();
   const open: ZoneClient[] = [];
   const started = Date.now();
-  const walkUnits = stepUnitsOf(STEER_CONTENT.walkMps);
-  const runUnits = stepUnitsOf(STEER_CONTENT.walkMps * STEER_CONTENT.runFactor);
 
   log(`steer: ${baseUrl} (protocol v${PROTOCOL_VERSION})`);
   try {
@@ -325,14 +346,11 @@ export async function runSteer(options: E2eOptions): Promise<void> {
     open.push(s.zone);
     const o = await join(baseUrl, 'O', observer);
     open.push(o.zone);
-    check(
-      s.zone.welcome?.runFactor === STEER_CONTENT.runFactor,
-      `S: welcome.runFactor ${String(s.zone.welcome?.runFactor)}, expected ${STEER_CONTENT.runFactor}`,
-    );
-    check(
-      s.zone.welcome?.playerSpeedMps === STEER_CONTENT.walkMps,
-      `S: welcome.playerSpeedMps ${String(s.zone.welcome?.playerSpeedMps)}, expected ${STEER_CONTENT.walkMps}`,
-    );
+    const speeds = runSpeedsOf('S', s.zone.welcome);
+    const walkUnits = stepUnitsOf(speeds.walkMps);
+    const runUnits = stepUnitsOf(speeds.runMps);
+    const walkProblem = walkSpeedProblem(speeds.walkMps);
+    check(walkProblem === null, `S: ${walkProblem}`);
     const spawn = ownPosition(s);
     check(spawn, 'S: own player missing');
     check(
@@ -345,10 +363,10 @@ export async function runSteer(options: E2eOptions): Promise<void> {
       () => o.zone.player(s.self),
       () => o.zone.describe(),
     );
-    log(`  S at ${formatPoint(spawn)}, runFactor ${s.zone.welcome?.runFactor}`);
+    log(`  S at ${formatPoint(spawn)}, ${describeRunSpeeds(speeds)} (welcome)`);
 
     // 2. Free steering west ----------------------------------------------------------------------
-    log('2. steer west with heartbeats for 1 s: exact 0.5 m steps');
+    log(`2. steer west with heartbeats for 1 s: exact ${walkUnits}/1024 m steps`);
     const west = s.zone.steer(STEER_ANGLES.west);
     await sleep(STEER_LIMITS.freeSteer);
     const free = acksOfSeq(s.zone.steerAcks, west);

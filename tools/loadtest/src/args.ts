@@ -26,6 +26,11 @@ export interface LoadtestOptions {
   /** Bots attack the nearest visible mob now and then (M3). */
   attack: boolean;
   /**
+   * M5: after each own kill the bot sends `loot_pickup_nearest` (at most 1/s, a few times per
+   * kill). Needs `attack`.
+   */
+  loot: boolean;
+  /**
    * M4.5 (ADR 0016): share of bots (0..1) that run: `set_run {run: true}` after every `self` and
    * `run: true` in every `move_to`.
    */
@@ -54,6 +59,11 @@ export interface LoadtestOptions {
    */
   chatPerMinute: number;
   /**
+   * M7 (ADR 0031): share of bots (0..1) that use their class's first known damage skill on their
+   * auto-attack target whenever their `cooldowns` say ready. Needs `--attack`.
+   */
+  skillShare: number;
+  /**
    * Dev mail sink (M4.1): bots of an unverified account read the verification link there when the
    * server requires verification (ADR 0011 §9).
    */
@@ -77,6 +87,7 @@ export const LOADTEST_DEFAULTS = {
   lagMs: 0,
   maxDesyncM: DEFAULT_MAX_DESYNC_M,
   chatPerMinute: 0,
+  skillShare: 0,
 } as const;
 
 /** Env fallback of `--mail-sink-url` (see tools/loadtest/.env.example). */
@@ -109,6 +120,8 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
                           every path speed is walk or run (M4.5) and no steering step is faster
                           than the bot's speed (M4.6)
   --attack                bots also attack the nearest visible mob now and then (M3; default off)
+  --loot                  after each kill the bot picks up nearby drops (loot_pickup_nearest, 1/s at
+                          most; M5, needs --attack); inventory revision gaps and failed pickups fail the run
   --run <share>           share of bots that run, 0-1 (M4.5; default ${LOADTEST_DEFAULTS.runShare})
   --steer <share>         share of bots that steer with the keyboard protocol instead of clicking,
                           0-1 (M4.6; default ${LOADTEST_DEFAULTS.steerShare}); fails on positions inside walls
@@ -117,6 +130,8 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
   --max-desync-m <m>      prediction error limit (p95) of steering bots (M4.6; default ${LOADTEST_DEFAULTS.maxDesyncM})
   --chat <per-minute>     each bot says something in Okolí this often, 0-${LOADTEST_LIMITS.maxChatPerMinute} (M4.7; default ${LOADTEST_DEFAULTS.chatPerMinute});
                           up to 6 per minute any chat_rejected fails the run
+  --skills <share>        share of bots that use their first damage skill on their target when ready,
+                          0-1 (M7; default ${LOADTEST_DEFAULTS.skillShare}; needs --attack)
   --mail-sink-url <url>   dev mail sink with the verification e-mails (M4.1; default ${LOADTEST_DEFAULTS.mailSinkUrl})
   --json                  print the summary as JSON
   --help                  show this help
@@ -199,11 +214,13 @@ export function parseLoadtestArgs(
         'max-tick-p99-ms': { type: 'string' },
         'assert-aoi': { type: 'boolean', default: false },
         attack: { type: 'boolean', default: false },
+        loot: { type: 'boolean', default: false },
         run: { type: 'string', default: String(LOADTEST_DEFAULTS.runShare) },
         steer: { type: 'string', default: String(LOADTEST_DEFAULTS.steerShare) },
         lag: { type: 'string', default: String(LOADTEST_DEFAULTS.lagMs) },
         'max-desync-m': { type: 'string', default: String(LOADTEST_DEFAULTS.maxDesyncM) },
         chat: { type: 'string', default: String(LOADTEST_DEFAULTS.chatPerMinute) },
+        skills: { type: 'string', default: String(LOADTEST_DEFAULTS.skillShare) },
         'mail-sink-url': { type: 'string' },
         json: { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
@@ -236,11 +253,19 @@ export function parseLoadtestArgs(
     throw new LoadtestArgsError('--max-tick-p99-ms needs --metrics-url');
   }
   if (values.bundle.trim() === '') throw new LoadtestArgsError('--bundle must not be empty');
+  if (values.loot && !values.attack) {
+    throw new LoadtestArgsError('--loot needs --attack (bots only loot their own kills)');
+  }
   const envSink = env[LOADTEST_MAIL_SINK_URL_ENV]?.trim();
   const mailSinkUrl = httpUrl(
     'mail-sink-url',
     values['mail-sink-url'] ?? (envSink ? envSink : LOADTEST_DEFAULTS.mailSinkUrl),
   ).replace(/\/+$/, '');
+
+  const skillShare = share('skills', values.skills);
+  if (skillShare > 0 && !values.attack) {
+    throw new LoadtestArgsError('--skills needs --attack (skills are used on the attack target)');
+  }
 
   const options: LoadtestOptions = {
     bots,
@@ -256,11 +281,13 @@ export function parseLoadtestArgs(
     prefix: values.prefix,
     assertAoi: values['assert-aoi'],
     attack: values.attack,
+    loot: values.loot,
     runShare: share('run', values.run),
     steerShare: share('steer', values.steer),
     lagMs: integer('lag', values.lag, 0, LOADTEST_LIMITS.maxLagMs),
     maxDesyncM: positiveNumber('max-desync-m', values['max-desync-m'], 100),
     chatPerMinute: nonNegativeNumber('chat', values.chat, LOADTEST_LIMITS.maxChatPerMinute),
+    skillShare,
     mailSinkUrl,
     json: values.json,
     help: values.help,

@@ -1,0 +1,13 @@
+id: item.hide_bound_shield
+name_key: item.hide_bound_shield.name
+type: armor
+slot: left_hand
+rarity: uncommon
+icon: shield
+visual: asset.shield_round
+classes: [class.warden]
+req_level: 3
+stats: { pdef: 6 }
+price: 130
+stackable: false
+enchantable: false

@@ -1,0 +1,122 @@
+import type { ContentBundle } from '@ronnage/content-schema';
+import {
+  HOTBAR_ACTIONS,
+  HOTBAR_REJECT_REASONS,
+  type HotbarAction,
+  type HotbarEntry,
+  type HotbarMessage,
+  type HotbarRejectedMessage,
+  type HotbarRejectReason,
+  type HotbarSetMessage,
+} from '@ronnage/protocol';
+import type { HotbarRow } from '../characters/hotbars';
+
+/**
+ * M7 (ADR 0032, docs/milestones/M7.md §8.3): the server-side action bar. Pure helpers; the room
+ * loads the stored rows in onAuth, keeps the resolved bar on the binding, serialises `hotbar_set`
+ * writes per character and answers with `hotbar` / `hotbar_rejected`. The sim knows nothing of it.
+ */
+
+/** A whole bar: exactly `balance.skills.hotbar_slots` entries (null = empty slot). */
+export type Hotbar = (HotbarEntry | null)[];
+
+type HotbarContent = Pick<ContentBundle, 'classes' | 'skills' | 'balance'>;
+
+/** Slots of a bar (`balance.skills.hotbar_slots`). */
+export function hotbarSlotCount(content: HotbarContent): number {
+  return content.balance.skills.hotbar_slots;
+}
+
+/** Skill ids of the class that exist in the content (class order; unknown class = none). */
+function classSkillsOf(classId: string, content: HotbarContent): string[] {
+  if (!Object.hasOwn(content.classes, classId)) return [];
+  return (content.classes[classId]?.skills ?? []).filter((id) => Object.hasOwn(content.skills, id));
+}
+
+/** True when `skillId` exists and is in the class's `skills` (level is not checked: ADR 0032 §4). */
+export function isClassSkill(classId: string, skillId: string, content: HotbarContent): boolean {
+  return classSkillsOf(classId, content).includes(skillId);
+}
+
+/**
+ * The default bar (ADR 0032 §2): slot 0 attack, slot 1 sit, then the first `slots − 2` skills of
+ * the class's `skills` list (also those not learned yet), padded with null.
+ */
+export function defaultHotbar(classId: string, content: HotbarContent): Hotbar {
+  const slots = hotbarSlotCount(content);
+  const entries: (HotbarEntry | null)[] = [
+    { type: 'action', id: 'attack' },
+    { type: 'action', id: 'sit' },
+    ...classSkillsOf(classId, content).map((id): HotbarEntry => ({ type: 'skill', id })),
+  ];
+  const bar: Hotbar = entries.slice(0, slots);
+  while (bar.length < slots) bar.push(null);
+  return bar;
+}
+
+function isHotbarAction(ref: string): ref is HotbarAction {
+  return (HOTBAR_ACTIONS as readonly string[]).includes(ref);
+}
+
+/**
+ * Stored rows -> the bar the client gets (ADR 0032 §2, §6): no rows = the default bar; otherwise
+ * slots 0..n−1 from the rows, where a missing row, an `empty` row, an unknown action, or a skill the
+ * class no longer has (or that no longer exists) is an empty slot; rows at slot ≥ n are ignored
+ * (the bar shrank in the content). Never throws.
+ */
+export function resolveHotbar(
+  rows: readonly HotbarRow[],
+  classId: string,
+  content: HotbarContent,
+): Hotbar {
+  if (rows.length === 0) return defaultHotbar(classId, content);
+  const slots = hotbarSlotCount(content);
+  const bar: Hotbar = Array.from({ length: slots }, () => null);
+  for (const row of rows) {
+    if (!Number.isInteger(row.slot) || row.slot < 0 || row.slot >= slots) continue;
+    if (row.type === 'action' && isHotbarAction(row.ref)) {
+      bar[row.slot] = { type: 'action', id: row.ref };
+    } else if (row.type === 'skill' && isClassSkill(classId, row.ref, content)) {
+      bar[row.slot] = { type: 'skill', id: row.ref };
+    }
+  }
+  return bar;
+}
+
+export type HotbarSetResult =
+  { ok: true; slots: Hotbar } | { ok: false; reason: HotbarRejectReason };
+
+/**
+ * Applies a validated `hotbar_set` to the current bar: `slot_out_of_range` when slot ≥ the bar
+ * length (the protocol allows up to 11), `not_class_skill` for a skill that does not exist or is not
+ * in the class's `skills`; otherwise a new bar (the input is not modified). The same entry may sit
+ * in several slots.
+ */
+export function applyHotbarSet(
+  current: readonly (HotbarEntry | null)[],
+  message: HotbarSetMessage,
+  classId: string,
+  content: HotbarContent,
+): HotbarSetResult {
+  if (message.slot >= current.length) return { ok: false, reason: 'slot_out_of_range' };
+  const { entry } = message;
+  if (entry?.type === 'skill' && !isClassSkill(classId, entry.id, content)) {
+    return { ok: false, reason: 'not_class_skill' };
+  }
+  const slots: Hotbar = current.map((slot) => (slot === null ? null : { ...slot }));
+  slots[message.slot] = entry === null ? null : { ...entry };
+  return { ok: true, slots };
+}
+
+/** `hotbar {slots}` (copied, so later changes of the binding's bar never leak into a sent message). */
+export function hotbarMessageOf(slots: readonly (HotbarEntry | null)[]): HotbarMessage {
+  return { slots: slots.map((slot) => (slot === null ? null : { ...slot })) };
+}
+
+/** `hotbar_rejected {slot, reason, i18nKey}`. */
+export function hotbarRejectedMessage(
+  slot: number,
+  reason: HotbarRejectReason,
+): HotbarRejectedMessage {
+  return { slot, reason, i18nKey: HOTBAR_REJECT_REASONS[reason].i18nKey };
+}

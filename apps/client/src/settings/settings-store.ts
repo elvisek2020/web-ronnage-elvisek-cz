@@ -9,6 +9,19 @@
  * backwards now), the new `move_*` actions get their default keys unless another stored slot
  * already uses that key (then the slot stays empty). The store tells the app once
  * (`migration.stopMoved`) so it can show `ui.steer.stop_moved`.
+ *
+ * M4.8 (settings v4, docs/milestones/M4.8.md §7.3): `controls.clickAttack` defaults to `instant`;
+ * the new `sit` action gets V unless another stored action already uses V (`migrateBindingsToV4`,
+ * after the v3 migration for v1/v2 records). No notice: the key is listed in the controls.
+ *
+ * M4.8.1 (still settings v4, the action is additive): a stored record with bindings but without
+ * `chat_toggle` gets H only when no other stored action uses H (`migrateChatToggleBinding`).
+ * M5 adds `pickup` (G) and `inventory` (I) the same way (`ADDITIVE_ACTIONS`).
+ *
+ * Settings v5 (M5 + M7, one bump, docs/milestones/M7.md §9.3 and §15): besides the M5 additive
+ * actions above, the M7 actions `hotbar_1`…`hotbar_5`, `target_attacker` and `skill_book` get
+ * their default keys (1–5, T, K) only when no other stored action uses them
+ * (`migrateBindingsToV5`, after the older migrations and the additive actions). No notice.
  */
 import {
   CAMERA_SENSITIVITY_MAX,
@@ -39,6 +52,7 @@ import {
   isBindableCode,
   KEY_ACTION_IDS,
   keyActionDef,
+  V5_KEY_ACTIONS,
   type KeyActionId,
   type KeySlots,
 } from '../input/keymap';
@@ -198,13 +212,39 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
       first === undefined || second === undefined ? [defaults[0], defaults[1]] : [first, second];
   }
   let stopMoved = false;
+  // M4.8: `sit` did not exist before v4: start it empty so the v3 migration below never counts
+  // its default V as taken; `migrateBindingsToV4` gives it V afterwards when V is free.
+  const migrateV4 = fromVersion < 4 && isRecord(source.bindings);
+  if (migrateV4 && !Object.hasOwn(stored, 'sit')) bindings.sit = [null, null];
+  // M4.8.1 / M5: the same for the additive actions (`chat_toggle` H, `pickup` G, `inventory` I) in
+  // any stored record that had bindings without them.
+  const additive = isRecord(source.bindings)
+    ? ADDITIVE_ACTIONS.filter((id) => !Object.hasOwn(stored, id))
+    : [];
+  for (const id of additive) bindings[id] = [null, null];
+  // M7: the v5 actions start empty too (so no older migration counts their defaults as taken).
+  const migrateV5 = isRecord(source.bindings)
+    ? V5_KEY_ACTIONS.filter((id) => !Object.hasOwn(stored, id))
+    : [];
+  for (const id of migrateV5) bindings[id] = [null, null];
   // M4.6: only a stored record that had bindings needs the v3 key migration (a v1 record without
   // `controls` already got the v3 defaults above).
   if (fromVersion < 3 && isRecord(source.bindings)) {
     stopMoved = migrateBindingsToV3(bindings, stored);
   }
+  if (migrateV4) migrateBindingsToV4(bindings, stored);
+  for (const id of additive) assignNewActionDefaults(bindings, stored, id);
+  if (migrateV5.length > 0) migrateBindingsToV5(bindings, stored);
   return {
-    controls: { bindings, alwaysRun: salvageBoolean(source.alwaysRun, fallback.alwaysRun) },
+    controls: {
+      bindings,
+      alwaysRun: salvageBoolean(source.alwaysRun, fallback.alwaysRun),
+      // M4.8 (settings v4): absent in older records -> default (instant).
+      clickAttack:
+        source.clickAttack === 'instant' || source.clickAttack === 'second_click'
+          ? source.clickAttack
+          : fallback.clickAttack,
+    },
     stopMoved,
   };
 }
@@ -213,6 +253,13 @@ interface SalvagedControls {
   controls: ControlsSettings;
   stopMoved: boolean;
 }
+
+/**
+ * Additive actions (M4.8.1 `chat_toggle` within v4, M5 `pickup` and `inventory` shipped with the
+ * v5 bump shared with M7): a stored record without them gets each default key only when it is
+ * free, whatever its version.
+ */
+const ADDITIVE_ACTIONS: readonly KeyActionId[] = ['chat_toggle', 'pickup', 'inventory'];
 
 /** The M4.6 movement actions that did not exist before settings v3. */
 const V3_MOVE_ACTIONS: readonly KeyActionId[] = [
@@ -271,6 +318,70 @@ export function migrateBindingsToV3(
     if (!used(secondary, [id])) bindings[id] = [primary, secondary];
   }
   return stopMoved;
+}
+
+/**
+ * M4.8 settings v3 → v4 key migration, in place on the salvaged `bindings` (`stored` = the raw
+ * stored bindings object): the new `sit` action gets its default key (V) unless the stored record
+ * already has a `sit` entry or another action already uses that key (then the slot stays empty, so
+ * no conflict is created). Runs after the v3 migration for v1/v2 records. Returns true when `sit`
+ * got its default key.
+ */
+export function migrateBindingsToV4(
+  bindings: Record<KeyActionId, KeySlots>,
+  stored: Readonly<Record<string, unknown>>,
+): boolean {
+  return assignNewActionDefaults(bindings, stored, 'sit');
+}
+
+/**
+ * M4.8.1 key migration of the additive `chat_toggle` action (settings stay v4), in place like
+ * `migrateBindingsToV4`: a stored record without a `chat_toggle` entry gets its default key (H)
+ * only when no other action already uses it, so an older H binding never turns into a conflict.
+ * Returns true when `chat_toggle` got its default key.
+ */
+export function migrateChatToggleBinding(
+  bindings: Record<KeyActionId, KeySlots>,
+  stored: Readonly<Record<string, unknown>>,
+): boolean {
+  return assignNewActionDefaults(bindings, stored, 'chat_toggle');
+}
+
+/**
+ * M7 settings v4 → v5 key migration, in place like `migrateBindingsToV4`: each of
+ * `V5_KEY_ACTIONS` (hotbar 1–5, T, K) without a stored entry gets its default key only when no
+ * other action already uses it (registry order decides between the new actions themselves).
+ * Returns the actions that got their default key.
+ */
+export function migrateBindingsToV5(
+  bindings: Record<KeyActionId, KeySlots>,
+  stored: Readonly<Record<string, unknown>>,
+): KeyActionId[] {
+  return V5_KEY_ACTIONS.filter((id) => assignNewActionDefaults(bindings, stored, id));
+}
+
+/** A new action's default keys, each only when no other action uses that key (no conflict). */
+function assignNewActionDefaults(
+  bindings: Record<KeyActionId, KeySlots>,
+  stored: Readonly<Record<string, unknown>>,
+  action: KeyActionId,
+): boolean {
+  if (Object.hasOwn(stored, action)) return false;
+  const def = keyActionDef(action).defaults;
+  const slots: KeySlots = [null, null];
+  let assigned = false;
+  def.forEach((code, index) => {
+    if (code === null) return;
+    const taken = KEY_ACTION_IDS.some(
+      (id) => id !== action && bindings[id].some((slot) => slot === code),
+    );
+    if (!taken) {
+      slots[index] = code;
+      assigned = true;
+    }
+  });
+  bindings[action] = slots;
+  return assigned;
 }
 
 function salvageInterface(value: unknown): InterfaceSettings {

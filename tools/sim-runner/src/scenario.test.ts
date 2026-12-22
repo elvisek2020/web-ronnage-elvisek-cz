@@ -17,6 +17,8 @@ import {
   createWalkersScenario,
   evaluateMoves,
   formatMoveStats,
+  formatSitStats,
+  isSitter,
   pickScenarioZone,
   type MoveStats,
   type ScenarioName,
@@ -136,6 +138,38 @@ describe('walkers scenario', () => {
     expect(summary.running).toBe(6);
     const moves = summary.moves as MoveStats;
     expect(evaluateMoves(moves).status).toBe('ok');
+  });
+
+  it('M4.8: every 10th walker sits down at its idle pauses and its next walk stands it up', () => {
+    const { result, summary } = run(GAME_MODULES, { walkers: 20, ticks: 400, withMap: true });
+    expect(result.violations).toEqual([]);
+    const sits = summary.sits;
+    if (!sits) throw new Error('sit statistics expected');
+    expect(sits.issued).toBeGreaterThan(0);
+    expect(sits.accepted).toBeGreaterThan(0);
+    expect(sits.accepted + Object.values(sits.rejected).reduce((a, b) => a + b, 0)).toBe(
+      sits.issued,
+    );
+    expect(sits.stoodUp.action ?? 0).toBeGreaterThan(0);
+    const stood = Object.values(sits.stoodUp).reduce((a, b) => a + b, 0);
+    expect(stood).toBeLessThanOrEqual(sits.accepted);
+    expect(evaluateMoves(summary.moves as MoveStats).status).toBe('ok');
+  });
+
+  it('M4.8: isSitter picks a deterministic 10 %; formatSitStats prints one line', () => {
+    const picked = Array.from({ length: 50 }, (_, i) => i).filter(isSitter);
+    expect(picked).toEqual([5, 15, 25, 35, 45]);
+    expect(
+      formatSitStats({
+        issued: 7,
+        accepted: 5,
+        rejected: { in_combat: 2 },
+        stoodUp: { attacked: 1, action: 3 },
+      }),
+    ).toBe('sits 7: accepted 5, rejected (in_combat 2), stood up (action 3, attacked 1)');
+    expect(formatSitStats({ issued: 0, accepted: 0, rejected: {}, stoodUp: {} })).toBe(
+      'sits 0: accepted 0',
+    );
   });
 
   it('is deterministic per seed and independent of the sim Rng stream', () => {

@@ -4,6 +4,7 @@
  * about – also inside the game menu), then in the world the game menu, the character panel and the
  * target; otherwise Esc opens the game menu. On the login screen Esc goes back to the title (not
  * while a login/registration request is in flight).
+ * M7: the skill book (K) closes after the game menu and before the character panel.
  */
 import type { ShellScreen } from './screen-presentation';
 
@@ -15,6 +16,8 @@ export interface EscapeState {
   menuOpen: boolean;
   /** The character stats panel (C) is open. */
   statsOpen: boolean;
+  /** M7: the skill book panel (K) is open. */
+  skillBookOpen?: boolean;
   /** A target is selected and can be cleared now (alive and connected). */
   hasTarget: boolean;
   /**
@@ -32,6 +35,7 @@ export interface EscapeState {
 export type EscapeAction =
   | 'close_overlay'
   | 'close_menu'
+  | 'close_skill_book'
   | 'close_stats'
   | 'clear_target'
   | 'open_menu'
@@ -43,6 +47,7 @@ export function escapeAction(state: EscapeState): EscapeAction {
   if (state.screen === 'auth') return state.authPending === true ? 'none' : 'back_to_title';
   if (state.screen !== 'world' || state.textEntry === true) return 'none';
   if (state.menuOpen) return 'close_menu';
+  if (state.skillBookOpen === true) return 'close_skill_book';
   if (state.statsOpen) return 'close_stats';
   if (state.hasTarget) return 'clear_target';
   return 'open_menu';

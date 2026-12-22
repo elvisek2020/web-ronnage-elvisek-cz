@@ -5,6 +5,7 @@
  */
 import type { Translate } from '../i18n/translator';
 import { DEFAULT_SETTINGS } from '../settings/settings-schema';
+import type { ClickAttackMode } from '../settings/settings-schema';
 import type { KeyBindings, KeyLabel } from '../input/keymap';
 import { CONTROLS_NOTE_KEY, controlsModel, keyCaps } from './controls-model';
 import { button, el, type Screen } from './dom';
@@ -14,6 +15,8 @@ export interface ControlsPanelOptions {
   close: () => void;
   /** Current key bindings (settings v2); defaults when omitted. */
   bindings?: KeyBindings;
+  /** M4.8: `controls.clickAttack` (text of the attack-click row); default `instant`. */
+  clickAttack?: ClickAttackMode;
 }
 
 function labelText(t: Translate, label: KeyLabel): string {
@@ -23,7 +26,8 @@ function labelText(t: Translate, label: KeyLabel): string {
 export function createControlsPanel(options: ControlsPanelOptions): Screen {
   const { t } = options;
   const bindings = options.bindings ?? DEFAULT_SETTINGS.controls.bindings;
-  const sections = controlsModel(bindings).map((section) => {
+  const clickAttack = options.clickAttack ?? DEFAULT_SETTINGS.controls.clickAttack;
+  const sections = controlsModel(bindings, clickAttack).map((section) => {
     const list = el('dl', { className: 'controls__list' });
     for (const row of section.rows) {
       const keys = el('dd', { className: 'controls__keys' });

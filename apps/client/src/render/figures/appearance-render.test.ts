@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   clipRefCandidates,
   DEFAULT_SKIN_COLOR,
+  equippedGearOf,
   lookModelKey,
   multiplyColors,
   resolveClipRef,
   resolveLook,
   rulesOfCatalog,
 } from './appearance-render';
+import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
 import { catalogFixture } from './catalog-fixture';
 
 describe('resolveLook', () => {
@@ -166,5 +168,50 @@ describe('resolveClipRef (M4.3.1 §6.2)', () => {
       animation_overrides: { 'class.warden': { idle: { ...animations.idle } } },
     };
     expect(clipRefCandidates(same, 'class.warden', 'idle')).toEqual([animations.idle]);
+  });
+});
+
+describe('equipped gear (M5)', () => {
+  const catalog = catalogFixture();
+
+  it('maps equipped item ids to their models; empty hands draw nothing', () => {
+    expect(equippedGearOf('item.test_club', '', TEST_ITEM_CATALOG)).toEqual({
+      weapon: 'asset.weapon_cudgel',
+      offhand: null,
+    });
+    // An item without a model (or unknown to this build) keeps the class default.
+    expect(equippedGearOf('item.test_cap', 'item.nope', TEST_ITEM_CATALOG)).toEqual({
+      weapon: undefined,
+      offhand: undefined,
+    });
+    expect(equippedGearOf('', '', null)).toEqual({ weapon: null, offhand: null });
+  });
+
+  it('replaces the class default gear per hand; the lobby (no override) keeps it', () => {
+    const bare = resolveLook(
+      catalog,
+      'class.warden',
+      '#b5532f',
+      {},
+      { weapon: null, offhand: null },
+    );
+    expect(bare.gear).toEqual([]);
+    const staffOnly = resolveLook(
+      catalog,
+      'class.warden',
+      '#b5532f',
+      {},
+      {
+        weapon: 'asset.staff',
+        offhand: null,
+      },
+    );
+    expect(staffOnly.gear.map((g) => g.assetId)).toEqual(['asset.staff']);
+    const defaults = resolveLook(catalog, 'class.warden', '#b5532f', {}, {});
+    expect(defaults.gear.map((g) => g.assetId)).toEqual([
+      'asset.weapon_cudgel',
+      'asset.shield_round',
+    ]);
+    expect(lookModelKey(bare)).not.toBe(lookModelKey(defaults));
   });
 });

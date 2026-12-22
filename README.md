@@ -8,7 +8,13 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** nejnovější jsou společně vydané milníky **M4.6** – pohyb WASD s kolizemi, kamera za
+**Stav:** hotové (zatím nevydané, vyjdou v jednom nočním vydání s protokolem v9 a obsahem
+formátu 10) jsou milník **M4.8** – ovládání myší (levé tlačítko na tvora útočí, pravé tlačítko je
+interakce) a sezení s trojnásobnou regenerací s dávkou úprav rozhraní **M4.8.1** (rychlejší běh,
+skrytí chatu, nový panel „O hře“, koule životů a many s lištou akcí), druhá část provozu
+**P1.2** – ohlášená údržba a serverová telemetrie, **M5** – kořist, inventář, výbava a účetní
+kniha předmětů, **M7** – dovednosti tříd, efekty, dovednosti mobů a nastavitelná lišta akcí
+a **M5.1** – události lite (invaze na město a víkend dvojnásobných zkušeností). Nejnovější vydané jsou společně vydané milníky **M4.6** – pohyb WASD s kolizemi, kamera za
 postavou a průvodce prvními kroky a **M4.7** – chat, blokování, nahlášení a minimální GM nástroje
 (protokol v7), před nimi **M4.5** – orientace, ovládání a běh, **P1** – provoz (zálohy, obnova
 hesla, nahlášení chyby), **M4.3.1** – druhý průchod grafikou, **M4.3** – grafika světa a postav
@@ -98,7 +104,34 @@ v [docs/milestones/M4.7.md](docs/milestones/M4.7.md), rozhodnutí v
 [ADR 0023](docs/adr/0023-chat.md) (chat) a [ADR 0024](docs/adr/0024-roles-moderation.md) (role,
 sankce, audit).
 
-Rozpracovaný **P1** (provoz, běží souběžně s herními milníky) přidává **obnovu hesla e-mailem**
+Hotový **M4.8** (přání z prosince 2026, zatím nevydaný) mění **ovládání myší** a přidává **sezení**. Levé
+tlačítko na zem dál vede postavu, levé tlačítko na tvora (útočného, neutrálního i pasivní zvíře)
+ho vybere a hned na něj zaútočí; kdo chce omylem nezačínat boje, přepne v Nastavení → Ovládání
+„Útok levým tlačítkem“ na druhé kliknutí. Levé tlačítko na jiného hráče jen vybírá (PvP zatím
+není). Pravé tlačítko bez tažení je **interakce**: kořist na zemi sebere (M5), postavu či tvora zatím
+jen vybere, v M6 tu otevře rozhovor s NPC (úkoly, obchod); tažení pravým dál otáčí kamerou. Klávesa `V`, tlačítko
+„Sednout si“ vedle tlačítka útoku nebo příkaz `/sednout` postavu posadí: mimo boj pak doplňuje
+životy i manu **třikrát rychleji** (`balance.regen.sit_factor`) a HUD ukazuje „Odpočíváš
+(regenerace ×3)“. Sednout si nejde v boji (8 s od posledního úderu) ani mrtvý; vlastní pohyb,
+útok, zásah nebo smrt postavu zvednou. Ostatní hráči sedící postavu vidí. O sezení rozhoduje
+server (protokol v9, vychází v jednom vydání s P1.2, M5 a M7, obsah formátu 9, po sloučení s M5
+a M7 10, databáze beze změny). Specifikace a výsledky akceptace
+v [docs/milestones/M4.8.md](docs/milestones/M4.8.md) (§15), rozhodnutí v
+[ADR 0025](docs/adr/0025-mouse-controls-resting.md).
+
+Dávka **M4.8.1** (jen klient a obsah, protokol, databáze ani nastavení se nemění) dolaďuje
+rozhraní. **Běh** je rychlejší: 9 m/s místo 7 (`balance.movement.run_factor` 1,8), animace běhu
+se zrychlí stejně. **Chat** jde skrýt klávesou `H` nebo šipkou v jeho hlavičce: zůstane z něj
+malá záložka „Chat“ s počtem nových zpráv, `Enter` nebo `/` ho dočasně otevře k napsání zprávy
+a prohlížeč si volbu pamatuje. Panel **„O hře“** ukazuje příběh, autory, poděkování, verzi
+a věnování (úplný seznam souborů je dál v `/CREDITS.md`, panel na něj už neodkazuje). Dole
+uprostřed jsou místo pruhů **koule životů a many** a mezi nimi **lišta akcí** s pěti sloty:
+1 útok (meč, u runového mága hůl), 2 sednout si / vstát, 3–5 prázdné pro budoucí dovednosti (M7).
+Při větším měřítku rozhraní se koule a lišta zmenší, aby zůstaly celé na obrazovce vedle chatu,
+a vypnutý slot útoku v tooltipu řekne proč (cíl je mrtvý nebo na něj zaútočit nejde).
+Popis a výsledky v [docs/milestones/M4.8.md](docs/milestones/M4.8.md) (§M4.8.1).
+
+Hotový **P1** (provoz, běží souběžně s herními milníky) přidává **obnovu hesla e-mailem**
 („Zapomenuté heslo?“ na přihlášení, jednorázový odkaz platný 1 h, nové heslo zneplatní
 přihlášení na ostatních zařízeních), **nahlášení chyby ze hry** (`Esc` → „Nahlásit chybu“, popis, kategorie a technický
 kontext bez osobních údajů, provozovatel hlášení čte CLI nebo SQL, po 90 dnech se mažou)
@@ -107,30 +140,113 @@ v CI). Viz [Zálohy a obnova](#zálohy-a-obnova-p1) a [Hlášení chyb](#hláše
 Specifikace v [docs/milestones/P1.md](docs/milestones/P1.md), rozhodnutí v ADR
 [0018](docs/adr/0018-password-reset.md) (obnova hesla), [0019](docs/adr/0019-bug-reports.md)
 (hlášení chyb), [0020](docs/adr/0020-database-backups.md) (zálohy) a
-[0021](docs/adr/0021-no-pay-to-win.md) (bez placených výhod).
+[0021](docs/adr/0021-no-pay-to-win.md) (bez placených výhod). Druhá část **P1.2** přidává
+**ohlášenou údržbu**: operátor příkazem `maintenance announce --in 10m` spustí odpočet, hráči
+vidí nahoře pruh „Údržba serveru za 10 minut“ a řádek v kanálu Systém, v čase údržby server
+všechny uloží, odpojí a do konce údržby nikoho nepustí (kód 4010, hráč vidí „Probíhá údržba“
+a klient se sám připojuje znovu); totéž slušné ukončení s uložením platí pro restart bez
+ohlášení (SIGTERM). K tomu **serverovou telemetrii** (úrovně podle pásem, smrti hráčů, trychtýř
+nováčků, délka sezení, hráči podle oblastí v Prometheu a Grafaně, teplotní mapa pozic po 8 m
+v databázi s retencí 90 dní). Viz [Údržba](#údržba-p12) a [Telemetrie](#telemetrie-p12),
+specifikace v [docs/milestones/P1.2.md](docs/milestones/P1.2.md), rozhodnutí v
+[ADR 0026](docs/adr/0026-maintenance-telemetry.md).
+
+Hotový **M5** (kořist, inventář a výbava; vydáno 22. 12. 2026 spolu s M4.8, P1.2, M7 a M5.1,
+protokol v9, obsah formátu 10, migrace `0007_m5_inventory`) přidává **kořist**: zabitý mob nechá
+na zemi předměty a zlaťáky (svítící váček s popiskem v barvě vzácnosti, `Alt` ukáže všechny
+popisky). Prvních 30 s patří kořist tomu, kdo mobovi způsobil nejvíc poškození, pak komukoli;
+nesebraná zmizí po 2 minutách. `G` sebere nejbližší kořist (postava k ní dojde), stejně tak
+levé i pravé tlačítko na váček nebo jeho popisek (cizí chráněná kořist se kliknout nedá, klik
+projde na zem za ní). **Inventář** na `I` má panel výbavy (zbraň, druhá ruka, hlava, hruď, nohy,
+ruce, chodidla) a batoh se 40 místy; předměty jde přetahovat, pravým tlačítkem nasadit nebo
+použít (léčivý lektvar, tonikum many, společné čekání 10 s) a se souhlasem zničit. Nápověda
+ukazuje vlastnosti předmětu a porovnání s nasazeným (▲ zeleně, ▼ červeně). Výbava mění bojové
+vlastnosti a ostatní hráči vidí zbraň a štít v ruce. Vzácní pojmenovaní mobové (Stará mechovka,
+Šedotesák, Pramatka snovaček) mají zlatou jmenovku s hvězdičkou a lepší kořist. Nová postava
+(i postava založená před M5) dostane při prvním vstupu startovní výbavu své třídy. Každý pohyb
+předmětu nebo peněz je jedna databázová transakce se záznamem v účetní knize (`item_ledger`, jen
+pro přidávání), takže se nic nezdvojí ani neztratí a inventář přežije odhlášení i restart serveru.
+Správce může předmět dát příkazem `/gm give Jméno id [počet]` (v auditu), provozovatel inventář
+čte CLI `inventory` (viz [Inventář](#inventář-m5)). Specifikace v
+[docs/milestones/M5.md](docs/milestones/M5.md), rozhodnutí v
+[ADR 0027](docs/adr/0027-inventory-ledger.md) (inventář a účetní kniha) a
+[ADR 0028](docs/adr/0028-loot-rights.md) (kořist a právo na ni).
+
+Hotový **M7** (dovednosti a třídy, první iterace; akceptace prošla na dočasném stacku, čeká na
+noční vydání spolu s M4.8, P1.2 a M5) dává každé třídě **pět aktivních dovedností** odemykaných na úrovních 1–8. Strážce má Drtivý úder,
+Železnou kůži (obranný buff), Bojový pokřik (strhne pozornost mobů a posílí útok), Podseknutí
+(zpomalí cíl) a Druhý dech (léčení v čase); runový mág Jiskrovou runu (sesílání 1,5 s), Ochrannou
+runu (buff i na spojence), Mrazivou runu (zpomalení), Hojivou runu a Runový výbuch (silné kouzlo na
+úrovni 8). Dovednosti stojí manu, mají vlastní přebíjení a společné globální přebíjení 1 s;
+sesílání přeruší vlastní pohyb, ne zásah. Buffy a debuffy násobí útok, obranu, rychlost útoku,
+pohybu a regenerace (zpomalení se násobí s během, buff regenerace se sezením). Moby mají první
+dovednosti: vlk zavolá smečku, pavouk znehybní sítí, ušák při nízkých životech uteče. **Lišta akcí**
+je nastavitelná: klávesy `1`–`5`, dovednosti se na ni přetahují z **knihy dovedností** (`K`),
+pravé tlačítko pozici vyprázdní a lišta se ukládá na serveru, takže přežije přihlášení na jiném
+počítači. Přibyl ukazatel sesílání (vlastní i cíle), přebíjení na liště, ikony buffů a debuffů
+u koule životů i v rámečku cíle, klávesa `T` (vybrat tvora, který útočí na mě) a příkaz
+`/assist Jméno`. Celá třída jde přidat jen přes YAML (test v sim-runneru). Protokol v9 (jedno zvýšení
+s M4.8, P1.2 a M5), obsah formátu 10, migrace `0009_m7_character_hotbar` (po `0007` z M5 a `0008`
+z P1.2), nastavení klienta verze 5 (společně s M5). Specifikace v
+[docs/milestones/M7.md](docs/milestones/M7.md), rozhodnutí v
+[ADR 0031](docs/adr/0031-skills-effects.md) (dovednosti a efekty) a
+[ADR 0032](docs/adr/0032-hotbar-persistence.md) (lišta na serveru).
+
+Hotový **M5.1** (události lite; vydáno 22. 12. 2026 ve verzi 20261222.0536 spolu s M4.8, P1.2, M5 a M7) přináší první společný boj
+bez úkolů. **Popelavý nájezd**: o víkendu v 19:00 (nebo když ho spustí správce) se ozve oznámení
+v kanálu Systém a pod kompasem se objeví pruh s odpočtem. Pak od řeky ke **východní bráně** přijdou
+tři vlny popelavých vlčat, uhlíkových kanců a nakonec vůdce smečky; jdou na tržiště a útočí na
+každého hráče po cestě. Pruh ukazuje vlnu (např. 2/3), počet zbylých útočníků, zbývající čas a
+**vlastní příspěvek** (podíl na boji a zda už odměna platí). Útočníci mají vlastní barvu jmenovky
+se značkou ⚔, dávají běžné XP za zabití, ale **žádnou kořist**. Kdo útočníkům ubral životy nebo
+léčil zranění, která hráči utrpěli od útočníků (léčení ran od běžných mobů se nepočítá), a má aspoň
+2 % všech bodů, dostane po vítězství stejnou pevnou odměnu (XP,
+SP, peníze a s určitou pravděpodobností předmět; čísla jsou v `content/events.yaml`); ukáže se
+upozornění a řádek v Deníku. Když vlny nikdo neporazí do časového limitu, útočníci zmizí a odměna není. Druhá událost je **víkend
+dvojnásobných XP** (sobota 0:00 až neděle 23:59 pražského času): u lišty zkušeností svítí odznak
+`XP ×2` a zabití dává dvojnásobné XP (SP ani odměna z invaze se nezdvojují). Správce ho může
+ručně zapnout, změnit (1–3, i desetiny) nebo potlačit. Protokol v9 jen rozšiřuje (S→C
+`event_state`, `event_progress`, `event_reward`, `MobState.eventMob`), obsah formátu 10 dostal
+nepovinnou část `events` (`content/events.yaml`), migrace `0010_m5_1_events`. Specifikace
+v [docs/milestones/M5.1.md](docs/milestones/M5.1.md), rozhodnutí v
+[ADR 0033](docs/adr/0033-events-lite.md), správa v [Události](#události-m51).
 
 ### Ovládání
 
-| Vstup                              | Akce                                                                                                                                  |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `W`/`A`/`S`/`D` (podržet)          | pohyb vzhledem ke kameře: dopředu, úkrok doleva, dozadu, úkrok doprava (M4.6); zruší chůzi klikem i auto-útok, puštění kláves zastaví |
-| levé tlačítko na zem / do minimapy | chůze na místo (zruší auto-útok)                                                                                                      |
-| levé tlačítko na moba/hráče        | výběr cíle (rámeček cíle s úrovní, životy, obtížností a cílem cíle)                                                                   |
-| `Tab`                              | další nejbližší viditelný živý mob                                                                                                    |
-| pravé tlačítko na moba, `F`        | auto-útok na cíl (postava dojde na dosah), také tlačítko „Útok“                                                                       |
-| `Shift` (podržet)                  | běh (o 40 % rychleji; v boji a 4 s po posledním úderu jen chůze), i s WASD                                                            |
-| `R`                                | přepnout „vždy běžet“ (pak `Shift` naopak zpomalí na chůzi)                                                                           |
-| `M`                                | mapa zóny se špendlíkem (levé tlačítko položí, pravé odebere)                                                                         |
-| `+` / `−`                          | přiblížení a oddálení minimapy                                                                                                        |
-| `Esc`                              | zavře otevřený panel nebo mapu, pak zruší výběr cíle, jinak herní nabídka                                                             |
-| tlačítko „Vrátit se do města“      | po smrti návrat na spawn ve městečku s plnými životy                                                                                  |
-| `C`                                | panel postavy: úroveň, SP, atributy a bojové vlastnosti                                                                               |
-| `X`                                | zastavení (do M4.6 na `S`; uložené výchozí klávesy se samy převedou)                                                                  |
-| `Enter`                            | psaní do chatu (`Enter` odešle, `Esc` zavře; při psaní herní klávesy mlčí)                                                            |
-| `/`                                | psaní do chatu s příkazem (`/w`, `/r`, `/z`, `/o`, `/help`, správce `/gm`)                                                            |
-| `Q`/`E`, `←`/`→`, tažení pravým    | otáčení kamery dokola (360°); při chůzi dopředu klávesami se kamera sama natáčí za postavu (vypnout: Nastavení → Kamera)              |
-| `↑`/`↓`, tažení pravým nahoru/dolů | náklon pohledu 20–89°                                                                                                                 |
-| kolečko myši                       | přiblížení a oddálení kamery                                                                                                          |
+| Vstup                                      | Akce                                                                                                                                                               |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `W`/`A`/`S`/`D` (podržet)                  | pohyb vzhledem ke kameře: dopředu, úkrok doleva, dozadu, úkrok doprava (M4.6); zruší chůzi klikem i auto-útok, puštění kláves zastaví                              |
+| levé tlačítko na zem / do minimapy         | chůze na místo (zruší auto-útok)                                                                                                                                   |
+| levé tlačítko na tvora                     | výběr a hned auto-útok, postava dojde na dosah (M4.8; v Nastavení → Ovládání jde přepnout na útok až druhým kliknutím na vybraného tvora)                          |
+| levé tlačítko na hráče                     | výběr cíle (rámeček cíle s úrovní, životy, obtížností a cílem cíle); na hráče se neútočí                                                                           |
+| levé tlačítko na kořist či její popisek    | sebrat, postava k ní dojde (M5); cizí chráněná kořist se kliknout nedá, klik projde na zem za ní                                                                   |
+| pravé tlačítko na postavu, tvora či kořist | interakce: kořist na zemi (i její popisek) sebere, postava k ní dojde (M5); postavu či tvora jen vybere bez útoku (M4.8; v M6 rozhovor s NPC)                      |
+| `Tab`                                      | další nejbližší viditelný živý mob                                                                                                                                 |
+| `T`                                        | vybrat nejbližšího tvora, který útočí na mou postavu (M7)                                                                                                          |
+| `/assist Jméno`                            | vybrat cíl jiného hráče v okolí (M7)                                                                                                                               |
+| `F`                                        | auto-útok na vybraný cíl (postava dojde na dosah), ve výchozí liště také slot 1 (meč nebo hůl)                                                                     |
+| `V`, `/sednout`                            | sednout si / vstát (M4.8): mimo boj trojnásobná regenerace životů a many, také slot 2 lišty akcí; pohyb, útok i zásah postavu zvednou                              |
+| `1`–`5`, lišta akcí dole uprostřed         | pozice lišty mezi koulemi životů a many (M4.8.1, nastavitelná od M7): výchozí 1 útok, 2 sednout si / vstát, 3–5 první dovednosti třídy; lišta se ukládá na serveru |
+| přetažení z knihy na lištu                 | dá dovednost na pozici lišty (M7); pravé tlačítko na pozici ji vyprázdní                                                                                           |
+| `Shift` (podržet)                          | běh 9 m/s (o 80 % rychleji, od M4.8.1; v boji a 4 s po posledním úderu jen chůze), i s WASD                                                                        |
+| `R`                                        | přepnout „vždy běžet“ (pak `Shift` naopak zpomalí na chůzi)                                                                                                        |
+| `M`                                        | mapa zóny se špendlíkem (levé tlačítko položí, pravé odebere)                                                                                                      |
+| `+` / `−`                                  | přiblížení a oddálení minimapy                                                                                                                                     |
+| `Esc`                                      | zavře otevřený panel nebo mapu, pak zruší výběr cíle, jinak herní nabídka                                                                                          |
+| tlačítko „Vrátit se do města“              | po smrti návrat na spawn ve městečku s plnými životy                                                                                                               |
+| `C`                                        | panel postavy: úroveň, SP, atributy a bojové vlastnosti                                                                                                            |
+| `K`                                        | kniha dovedností třídy: úroveň, mana, přebíjení, sesílání, dosah a popis; zamčené dovednosti jsou ztlumené (M7)                                                    |
+| `I`                                        | inventář: výbava a batoh, přetahování, pravé tlačítko nasadí, sundá nebo použije, nápověda s porovnáním (M5)                                                       |
+| `G`                                        | sebrat nejbližší kořist (do 12 m, postava k ní dojde; M5)                                                                                                          |
+| `Alt` (podržet)                            | popisky veškeré kořisti kolem (M5); kliknutí na popisek kořist sebere                                                                                              |
+| `X`                                        | zastavení (do M4.6 na `S`; uložené výchozí klávesy se samy převedou)                                                                                               |
+| `Enter`                                    | psaní do chatu (`Enter` odešle, `Esc` zavře; při psaní herní klávesy mlčí)                                                                                         |
+| `/`                                        | psaní do chatu s příkazem (`/w`, `/r`, `/z`, `/o`, `/sednout`, `/vstat`, `/assist`, `/help`, správce `/gm`)                                                        |
+| `/gm event start\|stop\|xp …`              | jen správce (M5.1): `/gm event start gate_drill` spustí invazi, `/gm event stop` ji ukončí bez odměn, `/gm event xp 2` / `off` násobek XP                          |
+| `H`                                        | skrýt / ukázat chat (M4.8.1, také šipka v hlavičce chatu); skrytý chat je záložka s počtem nových zpráv, `Enter` ho dočasně otevře                                 |
+| `Q`/`E`, `←`/`→`, tažení pravým            | otáčení kamery dokola (360°); při chůzi dopředu klávesami se kamera sama natáčí za postavu (vypnout: Nastavení → Kamera)                                           |
+| `↑`/`↓`, tažení pravým nahoru/dolů         | náklon pohledu 20–89°                                                                                                                                              |
+| kolečko myši                               | přiblížení a oddálení kamery                                                                                                                                       |
 
 Klávesy jde změnit v Nastavení → Ovládání (od M4.5). Tam je od M4.6 i tlačítko „Spustit průvodce
 znovu“: panel **První kroky** se sám ukáže postavám do úrovně 3
@@ -212,13 +328,30 @@ s typem `model/gltf-binary` a dlouhou cache), `reset` (P1: neověřený účet p
 neznámá adresa dostane také 204 a žádný e-mail, druhá žádost v cooldownu nic nepošle, odkaz
 z mail sinku nastaví nové heslo jen jednou, staré heslo i refresh cookie přestanou platit a účet
 je ověřený), `report` (P1: hlášení chyby bez přihlášení 401, neplatné 400, platné 201 s id)
-a `nav` (M4.5: `run_state` po vstupu, běh 7 m/s,
+a `nav` (M4.5: `run_state` po vstupu, běh rychlostí z `welcome` – od M4.8.1 9 m/s,
 přečasovaná cesta při přepnutí chůze a běhu, zámek běhu v boji a jeho uvolnění po 4 s, cíl moba
 v `MobState.targetId`, klik do minimapy na 60 m a data oblastí v sestaveném klientovi)
 a `chat` (M4.7: dva noví hráči si píšou v Okolí a šeptem, odkaz, urážka a rychlé zprávy jsou
 odmítnuté, blokování skryje zprávy, nahlášení se uloží s kontextem, roli GM dá CLI, umlčení,
 oznámení a vyhození fungují a jsou v auditu, ban z CLI odpojí živé spojení kódem 4008; potřebuje
-operátorské CLI s přístupem k databázi, viz [tools/e2e/README.md](tools/e2e/README.md)).
+operátorské CLI s přístupem k databázi, viz [tools/e2e/README.md](tools/e2e/README.md))
+a `rest` (M4.8: `sit_state` po vstupu, posazení a `PlayerState.sitting`, `move_to` postavu zvedne,
+sednout si hned po úderu odmítne `in_combat`, regenerace vsedě je aspoň 2,5× rychlejší než
+vestoje, vstání),
+`loot` (M5: strážce a runový mág dostanou startovní výbavu, mág vidí strážcův kyj a štít,
+strážce na Medové louce zabíjí moby, dokud mu jeden nenechá kořist, mág ji během ochrany
+nesebere (`not_owner`), strážce ano a kořist zmizí oběma, sundání a nasazení štítu sníží a vrátí
+`pdef`, zničení lektvarů, neznámý předmět odmítnut a po odhlášení a návratu je inventář stejný)
+a `skills` (M7: nový strážce zná Drtivý úder a Železnou kůži a má výchozí lištu,
+buff je v `effects` a přebíjí se, druhé použití odmítne `cooldown`, buff vyprší, Drtivý úder zasáhne
+moba na Medové louce v `combat_events`, `hotbar_set` změní lištu, cizí dovednost odmítne
+`not_class_skill` a lišta přežije nový vstup jiným spojením)
+a `events` (M5.1: strážce s rolí GM z CLI a runový mág u východní brány, `/gm event xp 1`,
+`/gm event start gate_drill` → oznámení, vlna 1/1 a dva útočníci s `eventMob`, první vlče dá
+vrahovi 20 XP, po `/gm event xp 2` druhé 40 XP, oba dostanou právě jednu odměnu 50 XP a 20 peněz
+i `inventory_delta event_reward`, po novém vstupu druhou ne a účetní kniha má jediný řádek
+`event_reward`; `events start` a `events stop` z CLI dojdou k serveru; potřebuje CLI moderace,
+událostí a inventáře, viz [tools/e2e/README.md](tools/e2e/README.md)).
 Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
 vrátka), stack proto musí běžet s ním (`docker compose up` i `pnpm dev` ho spouští):
 
@@ -236,7 +369,14 @@ pnpm e2e -- look                                       # vzhled postavy: validac
 pnpm e2e -- nav                                        # běh, zámek běhu v boji, klik do minimapy (M4.5)
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
   pnpm e2e -- chat                                     # chat, blokování, nahlášení, GM a ban přes CLI (M4.7)
-pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + reset + report + m1 až m4 + play + look + nav + steer + chat proti pnpm dev
+pnpm e2e -- rest                                       # sezení: vstání pohybem, odmítnutí v boji, regenerace ×3 (M4.8)
+pnpm e2e -- loot                                       # kořist, právo na ni, výbava a vlastnosti, inventář po návratu (M5)
+pnpm e2e -- skills                                     # dovednosti, přebíjení, buff, lišta uložená na serveru (M7)
+RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
+  pnpm e2e -- events                                   # invaze spuštěná GM a CLI, odměna jednou, XP ×2 (M5.1)
+RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
+  pnpm e2e -- maintenance                              # ohlášená údržba přes CLI, odmítnutý vstup 4010, uložení, zrušení (P1.2)
+pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + maintenance proti pnpm dev
 pnpm e2e -- shell                                      # klientská skořápka M4.4 (sestavený klient)
 pnpm e2e -- assets                                     # doručení assetů přes nginx se sestaveným klientem (M4.3.1)
 pnpm e2e -- manifest                                   # každý soubor z content/assets.yaml se doručí beze změny (M4.3.1)
@@ -248,7 +388,9 @@ Podrobnosti a testovací účty v [tools/e2e/README.md](tools/e2e/README.md).
 Zátěž botů (`tools/loadtest`): N botů si přes HTTP API založí účty (potvrdí je přes mail sink)
 a postavy (každá nová s náhodným platným vzhledem z `/api/meta`), vstoupí do zóny
 a chodí na náhodná průchozí místa. Když bota zabije mob, za 1–3 s pošle `respawn`; s `--attack`
-boti občas zaútočí na nejbližšího viditelného moba. Na konci vypíše souhrn (připojení, pohyby,
+boti občas zaútočí na nejbližšího viditelného moba a s `--loot` (M5, jen spolu s `--attack`)
+po každém svém zabití sbírají kořist (`loot_pickup_nearest`, nejvýš 1× za sekundu); s `--attack
+--skills <podíl>` (M7) ten podíl botů používá první dovednost třídy s poškozením na cíl. Na konci vypíše souhrn (připojení, pohyby,
 boj, chyby, kolik hráčů každý bot viděl proti celkovému počtu v zóně) a volitelně tick p99 ze
 serverových metrik:
 
@@ -257,6 +399,8 @@ docker compose up -d --build                           # dev override zvedá HTT
 pnpm loadtest -- --bots 50 --duration 180 --assert-aoi
 pnpm loadtest -- --bots 50 --duration 180 --attack     # boti bojují s moby
 pnpm loadtest -- --bots 20 --duration 90 --chat 4      # boti si píšou 4× za minutu, žádné odmítnutí (M4.7)
+pnpm loadtest -- --bots 20 --duration 90 --attack --loot   # boti sbírají kořist, mezera v revizi inventáře = chyba (M5)
+pnpm loadtest -- --bots 20 --duration 60 --attack --skills 0.5   # půlka botů v boji používá dovednosti (M7)
 pnpm loadtest -- --base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics   # pnpm dev
 ```
 
@@ -266,7 +410,11 @@ celé číslo v 0..max, mrtvý právě při 0, počet mobů, moby na průchozíc
 a vypíše zabití, smrti a dobu ticku. `pnpm sim:run -- --scenario steer` (M4.6) nechá chodce řídit
 klávesami přes simulovanou síť (75 ms + 0–20 ms každým směrem), hlídá, že nikdo neprojde zdí,
 a změří odchylku předpovědi klienta od potvrzených pozic (p95 musí být pod 0,5 m,
-`--max-desync-m`). Popis v [tools/sim-runner/README.md](tools/sim-runner/README.md).
+`--max-desync-m`). `pnpm sim:run -- --scenario loot` (M5) nechá bojovníky sbírat kořist, nasazovat
+výbavu a pít lektvary přes falešnou InventoryService a hlídá, že účetní kniha sedí s inventářem
+a žádný drop se nepotvrdí dvakrát. `pnpm --filter @ronnage/sim-runner run start -- --scenario skills` (M7) nechá
+bojující strážce a runové mágy používat jejich dovednosti a hlídá, že mana neklesne pod nulu,
+přebíjení a globální přebíjení platí, efektů není víc než strop a sesílající postava se nehýbe. Popis v [tools/sim-runner/README.md](tools/sim-runner/README.md).
 
 M4.6 přidává botům pohyb klávesami a E2E scénář `steer` (klouzání po západní hradbě městečka,
 heartbeat a vypršení záměru, přerušení klikem, běh, limit zpráv):
@@ -344,6 +492,38 @@ Nové v M4.7 (chat a moderace, ADR [0023](docs/adr/0023-chat.md),
 Limity chatu, poloměr Okolí a seznamy slov nejsou proměnné prostředí, ale obsah
 v [`content/moderation.yaml`](content/moderation.yaml).
 
+Nové v M5 (kořist a inventář, ADR [0027](docs/adr/0027-inventory-ledger.md),
+[0028](docs/adr/0028-loot-rights.md)):
+
+| Proměnná                    | Výchozí | Význam                                                                                                                  |
+| --------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `LOOT_CLAIM_RETENTION_DAYS` | `7`     | po kolika dnech úklid smaže záznamy o sebrané kořisti (`loot_claim`, 1–365); účetní kniha `item_ledger` se nemaže nikdy |
+
+Velikost batohu, stohování, ochrana a mizení kořisti, dosahy sbírání a barvy vzácnosti jsou obsah
+v [`content/balance.yaml`](content/balance.yaml) (`inventory`, `loot`, `ui.rarity_colors`).
+
+Nové v M5.1 (události, [ADR 0033](docs/adr/0033-events-lite.md)), obě nepovinné:
+
+| Proměnná                  | Výchozí | Význam                                                                                                                                                                               |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `EVENTS_POLL_INTERVAL_S`  | `5`     | jak často server přepočítá násobek XP a rozvrh invazí a čte požadavky CLI `events` (0–300 s, 0 = vypnuto: rozvrh ani CLI nefungují, příkazy `/gm event` a konec ručního násobku ano) |
+| `EVENTS_SCHEDULE_ENABLED` | `true`  | automatické invaze a víkendová okna z `content/events.yaml`; `false` nechá jen ruční spuštění (GM, CLI)                                                                              |
+
+Vlny, odměny, okna zvýšených XP a rozvrh jsou obsah v [`content/events.yaml`](content/events.yaml)
+(časy v pásmu `timezone`, Europe/Prague).
+
+Nové v P1.2 (ohlášená údržba a telemetrie, [ADR 0026](docs/adr/0026-maintenance-telemetry.md)),
+všechny nepovinné:
+
+| Proměnná                          | Výchozí | Význam                                                                                                                    |
+| --------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `MAINTENANCE_POLL_INTERVAL_S`     | `5`     | jak často server čte okno údržby zapsané CLI `maintenance` (0–300 s, 0 = vypnuto: ohlášení z CLI se ke hráčům nedostanou) |
+| `MAINTENANCE_DRAIN_TIMEOUT_S`     | `20`    | nejdelší čekání na uložení postav při zavření zóny i při SIGTERM (1–25 s, pod `stop_grace_period` 30 s)                   |
+| `TELEMETRY_ENABLED`               | `true`  | telemetrie zóny (metriky z herních událostí, teplotní mapa); `false` ji vypne, čítače registrace a postav z HTTP běží dál |
+| `TELEMETRY_SAMPLE_INTERVAL_S`     | `10`    | jak často se počítají hráči podle oblastí a pozice do teplotní mapy (1–600 s)                                             |
+| `TELEMETRY_HEAT_FLUSH_INTERVAL_S` | `300`   | jak často se teplotní mapa zapíše do tabulky `telemetry_heat` (10–3600 s; zapíše se i při vypnutí)                        |
+| `TELEMETRY_RETENTION_DAYS`        | `90`    | po kolika dnech úklid smaže řádky teplotní mapy (7–3650)                                                                  |
+
 Lokální compose posílá poštu vždy do vývojového mail sinku (`docker-compose.override.yml`
 nastaví `SMTP_HOST=mailsink` a `PUBLIC_BASE_URL=http://127.0.0.1:8080`, hodnoty z `.env` se tam
 neuplatní). `pnpm dev` míří na sink na `127.0.0.1:2525` a odkazy staví na Vite
@@ -358,29 +538,33 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 
 ## Skripty
 
-| Příkaz                                     | Co dělá                                                                                                                                              |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm dev`                                 | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                                                                     |
-| `pnpm build`                               | content bundle + produkční build serveru (tsup) a klienta (Vite)                                                                                     |
-| `pnpm typecheck`                           | kontrola typů ve všech balíčcích                                                                                                                     |
-| `pnpm lint`                                | ESLint                                                                                                                                               |
-| `pnpm lint:boundaries`                     | hranice mezi balíčky a moduly (dependency-cruiser)                                                                                                   |
-| `pnpm test`                                | unit testy (Vitest)                                                                                                                                  |
-| `pnpm content:check`                       | validace obsahu: schémata, křížové reference, i18n klíče                                                                                             |
-| `pnpm content:build`                       | zápis `content/dist/content.bundle.json`                                                                                                             |
-| `pnpm sim:run`                             | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí), `combat`, `steer` (M4.6) nebo `idle`                              |
-| `pnpm format`                              | Prettier (`pnpm format:check` jen kontroluje)                                                                                                        |
-| `pnpm db:generate`                         | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                                                                                |
-| `pnpm db:migrate`                          | aplikuje migrace (server je jinak aplikuje sám při startu)                                                                                           |
-| `pnpm check`                               | vše, co spouští CI: typecheck, lint, boundaries, format, content, assets, test, build, sim:run                                                       |
-| `pnpm assets:build`                        | jen lokálně: z archivů v `assets/vendor/` vyrobí modely a textury v `apps/client/public/game/`                                                       |
-| `pnpm assets:check`                        | ověří doručené soubory proti `content/assets.yaml` (SHA-256, rozpočty, licence, `CREDITS.md`)                                                        |
-| `pnpm assets:credits`                      | přegeneruje `apps/client/public/CREDITS.md` z manifestu                                                                                              |
-| `pnpm map:generate`                        | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)                                                          |
-| `pnpm e2e`                                 | E2E: `-- m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`, `nav`, `steer`, `chat`, `game`, `shell`, `assets`, `manifest`, `all` |
-| `pnpm --filter @ronnage/server reports`    | hlášení chyb z databáze: `list`, `show <ref>`, `mark <ref> <stav>`, `stats`, `purge` (P1)                                                            |
-| `pnpm --filter @ronnage/server moderation` | moderace (M4.7): nahlášení hráčů, umlčení, ban, role GM, sankce, audit (viz [Moderace](#moderace-m47))                                               |
-| `pnpm loadtest`                            | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4]`, `tools/loadtest/README.md`)                                  |
+| Příkaz                                      | Co dělá                                                                                                                                                                                                                                |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                  | postgres a mail sink v Dockeru + content build + server a klient ve watch režimu                                                                                                                                                       |
+| `pnpm build`                                | content bundle + produkční build serveru (tsup) a klienta (Vite)                                                                                                                                                                       |
+| `pnpm typecheck`                            | kontrola typů ve všech balíčcích                                                                                                                                                                                                       |
+| `pnpm lint`                                 | ESLint                                                                                                                                                                                                                                 |
+| `pnpm lint:boundaries`                      | hranice mezi balíčky a moduly (dependency-cruiser)                                                                                                                                                                                     |
+| `pnpm test`                                 | unit testy (Vitest)                                                                                                                                                                                                                    |
+| `pnpm content:check`                        | validace obsahu: schémata, křížové reference, i18n klíče                                                                                                                                                                               |
+| `pnpm content:build`                        | zápis `content/dist/content.bundle.json`                                                                                                                                                                                               |
+| `pnpm sim:run`                              | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí), `combat`, `steer` (M4.6), `loot` (M5), `skills` (M7), `invasion` (M5.1) nebo `idle`                                                                 |
+| `pnpm format`                               | Prettier (`pnpm format:check` jen kontroluje)                                                                                                                                                                                          |
+| `pnpm db:generate`                          | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                                                                                                                                                                  |
+| `pnpm db:migrate`                           | aplikuje migrace (server je jinak aplikuje sám při startu)                                                                                                                                                                             |
+| `pnpm check`                                | vše, co spouští CI: typecheck, lint, boundaries, format, content, assets, test, build, sim:run                                                                                                                                         |
+| `pnpm assets:build`                         | jen lokálně: z archivů v `assets/vendor/` vyrobí modely a textury v `apps/client/public/game/`                                                                                                                                         |
+| `pnpm assets:check`                         | ověří doručené soubory proti `content/assets.yaml` (SHA-256, rozpočty, licence, `CREDITS.md`)                                                                                                                                          |
+| `pnpm assets:credits`                       | přegeneruje `apps/client/public/CREDITS.md` z manifestu                                                                                                                                                                                |
+| `pnpm map:generate`                         | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)                                                                                                                                            |
+| `pnpm e2e`                                  | E2E: `-- m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`, `nav`, `steer`, `chat`, `rest` (M4.8), `loot` (M5), `skills` (M7), `events` (M5.1), `maintenance` (P1.2), `game`, `shell`, `assets`, `manifest`, `all` |
+| `pnpm --filter @ronnage/server reports`     | hlášení chyb z databáze: `list`, `show <ref>`, `mark <ref> <stav>`, `stats`, `purge` (P1)                                                                                                                                              |
+| `pnpm --filter @ronnage/server moderation`  | moderace (M4.7): nahlášení hráčů, umlčení, ban, role GM, sankce, audit (viz [Moderace](#moderace-m47))                                                                                                                                 |
+| `pnpm --filter @ronnage/server inventory`   | inventář jen pro čtení (M5): `show <postava>`, `ledger <postava>`, `verify [<postava>]` (viz [Inventář](#inventář-m5))                                                                                                                 |
+| `pnpm --filter @ronnage/server maintenance` | ohlášená údržba (P1.2): `announce --in 10m [--reason …]`, `cancel`, `status`, `history` (viz [Údržba](#údržba-p12))                                                                                                                    |
+| `pnpm --filter @ronnage/server events`      | události (M5.1): `status`, `start <id>`, `stop`, `xp <násobek\|off>`, `history` (viz [Události](#události-m51))                                                                                                                        |
+| `pnpm --filter @ronnage/server telemetry`   | teplotní mapa pozic hráčů (P1.2): `heat [--since 7d] [--format grid\|csv\|json]`, `stats`, `purge` (viz [Telemetrie](#telemetrie-p12))                                                                                                 |
+| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--skills 0.5]`, `tools/loadtest/README.md`)                                                                                            |
 
 ## Struktura
 
@@ -400,7 +584,8 @@ content/             YAML obsah, balance.yaml, i18n/cs.yaml, maps/, appearance.y
 tools/
   content-build/     validace a build content bundlu
   asset-pipeline/    pnpm assets:build|check|credits: archivy → GLB/WebP, manifest licencí (M4.3)
-  sim-runner/        headless simulace s invarianty (scénáře idle, walkers, combat a steer s měřením predikce)
+  sim-runner/        headless simulace s invarianty (scénáře idle, walkers, combat, steer s měřením
+                     predikce, loot s inventářem a účetní knihou a skills s dovednostmi)
   map-gen/           deterministický generátor Tiled mapy zóny (pnpm map:generate)
   e2e/               end-to-end scénáře přes veřejný vstup (fetch + @colyseus/sdk)
   loadtest/          bot runner (pnpm loadtest): boti přes HTTP API a @colyseus/sdk
@@ -595,6 +780,47 @@ docker compose --profile backup run --rm backup sh /ops/backup/restore-test.sh #
    Návrat k ní (když se obnova nepovedla): zastav server a přejmenuj databáze zpět
    (`ALTER DATABASE … RENAME TO …` v `psql -d postgres`).
 
+**Před nasazením M4.8** (ovládání myší a sezení, vychází v jednom vydání s P1.2, M5 a M7, protokol v9,
+obsah formátu 10 společně s M5 a M7):
+
+- Žádná nová proměnná ani migrace. Otevřené záložky se starším klientem (protokol v7) po nasazení
+  dostanou při vstupu `error.outdated_client` a načtou se znovu. Uložené nastavení klienta se samo
+  převede na verzi 4 (klávesa `V` pro sezení, pokud ji hráč nemá přiřazenou jinde; od M4.8.1
+  stejně `H` pro skrytí chatu); ve společném vydání s M5 a M7 rovnou na verzi 5.
+- Nové metriky `ronnage_sit_requests_total{result}` a `ronnage_stand_ups_total{reason}`.
+- M4.8.1: běh je 9 m/s (`run_factor` 1,8 v obsahu, server ho čte při startu z bundlu), protokol
+  se nemění.
+
+**Před nasazením M5** (kořist, inventář a výbava; noční vydání spolu s M4.8, P1.2 a M7, protokol v9,
+obsah formátu 10):
+
+- Žádná nová povinná proměnná. Migrace `0007_m5_inventory` se spustí sama při startu serveru:
+  sloupce `character.currency`, `inventory_version` a `starter_kit_at` a tabulky `item_instance`,
+  `item_ledger` (účetní kniha, trigger zakáže úpravy, mazání i `TRUNCATE`) a `loot_claim`. Nic se
+  nedopočítává: každá postava (i stará) dostane startovní výbavu při prvním vstupu po nasazení.
+  Volitelně `LOOT_CLAIM_RETENTION_DAYS` (tabulka výše).
+- Migrace jen přidává, takže návrat ke staršímu image je možný (starší server nové sloupce
+  a tabulky ignoruje, inventář jen neuvidí).
+- Otevřené záložky se starším klientem po nasazení dostanou při vstupu `error.outdated_client`
+  a načtou se znovu. Uložené nastavení klienta se samo převede na verzi 5 (jedno zvýšení s M7):
+  klávesa `G` pro sebrání a `I` pro inventář, pokud je hráč nemá přiřazené jinde (jinak zůstanou
+  nepřiřazené a jde je nastavit v Nastavení → Ovládání).
+- Po nasazení zkontroluj `docker compose exec server node dist/inventory.js verify` (účetní kniha
+  sedí s inventáři, návratový kód 0).
+
+**Před nasazením M7** (dovednosti a lišta akcí; noční vydání spolu s M4.8, P1.2 a M5, protokol v9,
+obsah formátu 10):
+
+- Žádná nová proměnná. Migrace `0009_m7_character_hotbar` se spustí sama při startu serveru (po
+  `0007_m5_inventory` a `0008_p1_2_maintenance_telemetry`): tabulka `character_hotbar` (lišta
+  postavy, mazaná s postavou). Postavy bez řádků mají výchozí lištu, nic se nedopočítává.
+  Otevřené záložky se starším klientem (protokol v7) po nasazení dostanou při vstupu
+  `error.outdated_client` a načtou se znovu. Uložené nastavení klienta se samo převede na verzi 5
+  (jedno zvýšení s M5: klávesy `1`–`5`, `K`, `T`, `G` a `I`, pokud je hráč nemá přiřazené jinde).
+- Nové metriky `ronnage_skill_uses_total{skill,result}`, `ronnage_mob_skill_uses_total{skill}`,
+  `ronnage_skill_casts_total{result}`, `ronnage_cast_interrupts_total{reason}`,
+  `ronnage_effects_applied_total{kind}` a `ronnage_hotbar_sets_total{result}`.
+
 **Před nasazením M4.7** (chat a moderace; vychází společně s M4.6, protokol v7):
 
 - Žádná nová povinná proměnná. Migrace `0006_m4_7_chat_moderation` se spustí sama při startu
@@ -714,6 +940,184 @@ Ban a role patří do CLI (zapíše se audit a ban zároveň zruší relace); ru
 obchází. Audit nejde aplikací změnit ani smazat; jeho retence by vyžadovala novou migraci s ADR
 ([ADR 0024](docs/adr/0024-roles-moderation.md)).
 
+### Údržba (P1.2)
+
+Ohlášená údržba ([ADR 0026](docs/adr/0026-maintenance-telemetry.md)) dá hráčům odpočet a zaručí,
+že se před odpojením všechno uloží. Operátor zapíše okno údržby CLI v kontejneru serveru (čte jen
+`DATABASE_URL`), běžící server ho do `MAINTENANCE_POLL_INTERVAL_S` (5 s) převezme:
+
+```bash
+docker compose exec server node dist/maintenance.js announce --in 10m --reason update   # odpočet
+docker compose exec server node dist/maintenance.js status                              # zbývající čas
+docker compose exec server node dist/maintenance.js cancel                              # zrušení
+docker compose exec server node dist/maintenance.js history --limit 20                  # dřívější okna
+pnpm --filter @ronnage/server maintenance status                                        # vývoj (DATABASE_URL z .env)
+```
+
+- `--in` přijme `45s`, `10m`, `2h`, `1h30m` nebo počet sekund (10 s až 24 h). `--reason` je
+  nepovinný výčet `update` (nová verze), `fix` (oprava chyb), `database` (práce na databázi),
+  `hardware` (údržba serveru); hráč vidí jen přeložený text, nikdy nic, co operátor napíše.
+  `--operator <jméno>` zapíše do `announced_by`/`cancelled_by` `cli:<jméno>`, `--json` vypíše
+  JSON. Návratové kódy: 0 v pořádku (i `status` bez okna), 1 chyba (okno už je otevřené, není co
+  zrušit, databáze), 2 špatné použití. Otevřené smí být jen jedno okno; nové ohlášení napřed
+  vyžaduje `cancel`.
+- Co vidí hráči: pruh nahoře s odpočtem a řádek v kanálu Systém při ohlášení a v T-30, 15, 10, 5
+  a 1 minutě, T-30 s a v posledních 10 s každou sekundu; kdo se připojí během odpočtu, dostane ho
+  hned. Úvodní obrazovka a seznam postav ukazují čas údržby z `GET /api/meta`.
+- V čase údržby (T) zóna přestane přijímat vstupy (kód 4010 `error.maintenance`), všem pošle
+  „zavírá se“, uloží každou postavu (i tu v boji nebo s výpadkem spojení; nejvýš
+  `MAINTENANCE_DRAIN_TIMEOUT_S`, 20 s) a zavře spojení. Klient ukáže „Probíhá údržba, zkus to za
+  chvíli“ a asi každých 15 s se zkusí připojit sám. Proces serveru běží dál se zavřenou zónou.
+  Od M5 čeká ve stejném limitu i na rozpracované transakce inventáře (sebrání, nasazení, lektvar,
+  zničení), takže se každá zapíše, nebo selže celá, ještě před odpojením. Kořist ležící na zemi se
+  neukládá (ADR 0028): zůstane v zavřené zóně a restart serveru ji smaže.
+- Údržba končí **novým startem serveru** (první start po T okno uzavře jako dokončené) nebo
+  **`cancel`** (zavřenou zónu znovu otevře bez restartu). Restart serveru před T okno neruší.
+
+**Nasazení s odpočtem (ohlásit → počkat → nasadit):**
+
+1. `docker compose exec server node dist/maintenance.js announce --in 10m --reason update`
+2. Počkej na T a pár sekund navíc: `status` ukáže `closed since …`, v logu serveru
+   (`docker compose logs server`) je záznam o dokončeném drainu (počet postav a doba) a všichni
+   jsou uložení a odpojení.
+3. Záloha těsně před změnou (zóna je zavřená, data se nemění):
+   `docker compose --profile backup run --rm -e BACKUP_ONCE=1 backup`
+4. `docker compose pull && docker compose up -d` – nový proces okno dokončí a pustí hráče
+   (klienti se připojí sami; starší klient s jiným protokolem dostane 4001 a obnoví stránku).
+5. `docker compose exec server node dist/maintenance.js status` → `no open maintenance window`.
+
+Údržba bez nasazení (práce na databázi, hostiteli): kroky 1–3, práce, pak `maintenance cancel`.
+Zapomenuté nebo omylem ohlášené okno vždy ukončí `cancel`. Nasazení bez ohlášení
+(`docker compose up -d` s novou image, `docker stop`) je taky bezpečné: server při SIGTERM pošle
+hráčům „restartuje se“, uloží všechny (do `MAINTENANCE_DRAIN_TIMEOUT_S`, pod
+`stop_grace_period: 30s`) a klient ukáže obrazovku údržby a připojí se sám, jen bez odpočtu.
+
+Totéž v SQL (`docker compose exec postgres psql -U ronnage -d ronnage`):
+
+```sql
+SELECT left(id::text, 8) AS id, shutdown_at, reason, announced_by, cancelled_at, completed_at
+FROM maintenance_window ORDER BY announced_at DESC LIMIT 10;
+UPDATE maintenance_window SET cancelled_at = now(), cancelled_by = 'sql'      -- jako cancel
+WHERE cancelled_at IS NULL AND completed_at IS NULL;
+```
+
+### Telemetrie (P1.2)
+
+Server sám počítá provozní statistiky z herních událostí, bez id účtů, postav i jmen
+([ADR 0026](docs/adr/0026-maintenance-telemetry.md)): Prometheus (`/metrics` na interním
+listeneru) a v Grafaně sekce „Údržba a telemetrie“ ukazují stav údržby, trychtýř nováčků (účet →
+ověřený e-mail → postava → první úlovek → úroveň 2 → úroveň 5), postupy na úroveň podle pásem,
+smrti hráčů podle příčiny (tvor / jiné), délku sezení a počet hráčů podle oblastí zóny.
+
+Teplotní mapa pozic je kvůli počtu buněk mimo Prometheus: každých `TELEMETRY_SAMPLE_INTERVAL_S`
+(10 s) se každý živý hráč započítá do buňky 8 × 8 m a hodiny UTC, server agregát každých
+`TELEMETRY_HEAT_FLUSH_INTERVAL_S` (5 min) a při vypnutí přičte do tabulky `telemetry_heat`; úklid
+maže řádky starší než `TELEMETRY_RETENTION_DAYS` (90 dní). Čtení:
+
+```bash
+docker compose exec server node dist/telemetry.js heat                         # posledních 7 dní, mřížka
+docker compose exec server node dist/telemetry.js heat --since 24h --zone zone.greenhollow
+docker compose exec server node dist/telemetry.js heat --format csv > heat.csv # zone_id,cell_x,cell_z,x_m,z_m,samples
+docker compose exec server node dist/telemetry.js heat --top 20 --format json  # 20 nejrušnějších buněk
+docker compose exec server node dist/telemetry.js stats                        # řádky, nejstarší a nejnovější hodina
+docker compose exec server node dist/telemetry.js purge --days 30              # ruční úklid
+pnpm --filter @ronnage/server telemetry heat --since 1h                        # vývoj (DATABASE_URL z .env)
+```
+
+`--since`/`--until` berou `7d`, `24h`, `90m` nebo datum a čas ISO (bez zóny UTC). Mřížka má sever
+nahoře (menší z) a znak na buňku podle hustoty (` .:-=+*#%@`), řádky začínají souřadnicí z v
+metrech; `x_m`/`z_m` v CSV a JSON jsou středy buněk. Návratové kódy 0/1/2 jako u ostatních CLI.
+SQL:
+
+```sql
+SELECT zone_id, cell_x * 8 AS x_m, cell_z * 8 AS z_m, sum(samples) AS samples
+FROM telemetry_heat WHERE bucket_start >= now() - interval '7 days'
+GROUP BY 1, 2, 3 ORDER BY 4 DESC LIMIT 20;
+DELETE FROM telemetry_heat WHERE bucket_start < now() - interval '90 days';   -- ruční úklid
+```
+
+**Před nasazením P1.2** (vychází v jednom vydání s M4.8, M5 a M7, protokol v9; migrace `0007_m5_inventory`
+proběhne před `0008`, `0009_m7_character_hotbar` po ní):
+
+- Žádná nová povinná proměnná (tabulka výše, compose předává výchozí hodnoty). Migrace
+  `0008_p1_2_maintenance_telemetry` se spustí sama při startu serveru: dvě nové tabulky
+  `maintenance_window` a `telemetry_heat`, stávající data se nemění.
+- Otevřené záložky se starším klientem dostanou při vstupu `error.outdated_client` a načtou se
+  znovu (protokol v9).
+- Grafana načte rozšířený dashboard sama (provisioning) po `docker compose --profile observability
+up -d`.
+
+### Události (M5.1)
+
+Invaze na město a zvýšené zkušenosti ([ADR 0033](docs/adr/0033-events-lite.md)). Rozvrh
+(Popelavý nájezd v sobotu a neděli v 19:00, víkend ×2) je v `content/events.yaml` a vyhodnocuje
+ho server sám (`EVENTS_SCHEDULE_ENABLED`). Ručně jde invaze spustit a zastavit **příkazem ve hře**
+(role GM nebo admin, každý příkaz jde do `gm_audit`) nebo **operátorským CLI**:
+
+```text
+/gm event start gate_drill     cvičný poplach (2 vlčata, 5 s odpočet); event. se doplní samo
+/gm event start ashen_raid     plná invaze (3 vlny, 60 s odpočet, limit 10 min)
+/gm event stop                 ukončí invazi bez odměn (během zobrazení výsledku jen skryje pruh)
+/gm event xp 2                 ruční násobek XP (1–3, i 1,5); 1 potlačí víkend
+/gm event xp off               zpět na rozvrh
+```
+
+```bash
+docker compose exec server node dist/events.js status                    # invaze, ruční a plánovaný násobek, další invaze
+docker compose exec server node dist/events.js start event.ashen_raid    # spustí invazi (čeká na odpověď serveru)
+docker compose exec server node dist/events.js stop                      # ukončí ji bez odměn
+docker compose exec server node dist/events.js xp 2                      # ruční násobek XP (off = zpět na rozvrh)
+docker compose exec server node dist/events.js history --limit 20        # dřívější invaze a ruční násobky
+pnpm --filter @ronnage/server events status                              # vývoj (DATABASE_URL z .env)
+```
+
+- CLI se se serverem nebaví přímo: zapíše požadavek do tabulky `event_request` a běžící server ho
+  do `EVENTS_POLL_INTERVAL_S` (5 s) provede a zapíše výsledek; CLI na něj čeká `--wait` sekund
+  (výchozí 15, `0` = nečekat). Výstup `ok: …` (kód 0), `refused: <důvod>` (kód 1: `unknown_event`,
+  `event_running`, `no_event`, `invalid_factor`, `events_disabled`, `server_closed`, `expired`) nebo `queued <id>,
+no answer within …` (kód 1, server neběží). Požadavek starší než 120 s server neprovede
+  (`expired`), aby po startu nespustil zapomenutou invazi. `--operator <jméno>` zapíše
+  `cli:<jméno>`, `--json` vypíše JSON, špatné použití kód 2.
+- Ruční násobek XP se ukládá (přežije restart) a sám skončí po 72 h (`manual_max_hours`). Běžící
+  invaze restart ani údržbu nepřežije: údržba, SIGTERM i restart ji ukončí jako `aborted` bez
+  odměn (invaze, která už vyhrála, jen skryje pruh a odměny se doručí). Když je zóna kvůli údržbě
+  zavřená, žádná invaze nezačne: plánovaná se přeskočí, GM i CLI dostanou `server_closed`.
+- `status` bere `EVENTS_SCHEDULE_ENABLED` a `EVENTS_POLL_INTERVAL_S` ze svého prostředí (v produkci
+  z kontejneru serveru): při vypnutém rozvrhu píše `schedule disabled on the server` a plánovaná
+  okna ani další invazi nepočítá.
+- Co vidí hráči: řádky v kanálu Systém (oznámení s odpočtem, začátek, další vlna, výsledek,
+  zapnutí a vypnutí ×2; výsledky a ×2 i v Deníku), pruh pod kompasem (s pruhem údržby se
+  skládají pod sebe), odznak `XP ×2` u lišty zkušeností a odměnu jako upozornění. Odměna jde přes
+  účetní knihu (důvod `event_reward`) a každý ji za jeden běh dostane nejvýš jednou, i po výpadku
+  spojení; kdo v okamžiku vítězství ve hře není, má ji 10 minut (`hold_s`) uschovanou v paměti
+  serveru pro další vstup. Po obnovení spojení nebo převzetí postavy hráč hned znovu vidí svůj
+  podíl i odměnu, která mezitím přišla.
+- Metriky `ronnage_events_started_total`, `ronnage_events_ended_total`,
+  `ronnage_event_rewards_total`, `ronnage_event_mobs_alive`, `ronnage_xp_boost_factor`,
+  `ronnage_event_requests_total` (Grafana, sekce „Události“).
+
+SQL:
+
+```sql
+SELECT left(id::text, 8) AS id, kind, event_id, started_at, started_by, ended_at, outcome,
+       waves_cleared || '/' || waves_total AS waves, contributors, rewarded, xp_factor
+FROM event_run ORDER BY started_at DESC LIMIT 20;
+SELECT id, action, event_id, xp_factor, requested_by, requested_at, handled_at, result
+FROM event_request ORDER BY id DESC LIMIT 20;
+```
+
+**Před nasazením M5.1** (vychází s nočním vydáním, protokol v9, obsah formátu 10):
+
+- Žádná nová povinná proměnná (`EVENTS_POLL_INTERVAL_S`, `EVENTS_SCHEDULE_ENABLED` mají výchozí
+  hodnoty, compose je předává do serveru). Migrace `0010_m5_1_events` se spustí sama při startu serveru
+  (po `0009`): tabulky `event_run` a `event_request` a důvod `event_reward` v kontrole
+  `item_ledger.reason`; jen přidává, starší server obě tabulky ignoruje.
+- Rozvrh platí hned po startu: první Popelavý nájezd přijde v nejbližší sobotu nebo neděli v 19:00
+  pražského času, víkend ×2 od soboty 0:00. Kdo to nechce, nastaví v `.env` `EVENTS_SCHEDULE_ENABLED=false`
+  a znovu vytvoří kontejner serveru (`docker compose up -d server`).
+- Po nasazení `docker compose exec server node dist/events.js status` (kód 0) a jednou
+  `/gm event start gate_drill` jako kouřový test.
+
 ### Reverzní proxy (Nginx Proxy Manager)
 
 - Připoj NPM do sítě aplikace: `docker network connect ronnage_proxy <npm-kontejner>`,
@@ -808,37 +1212,77 @@ v `content/appearance.yaml`. Nový asset (jen se souhlasem a důkazem licence) p
 | střední | modely postav, mobů a rekvizit, textury terénu do 512 px, statická voda, stíny, 70 % keřů, 24 animací naplno   |
 | vysoká  | vše: textury do 1024 px, animovaná voda, větší stínová mapa, všechny keře, 48 animací naplno                   |
 
+### Inventář (M5)
+
+Inventář, výbava a zlaťáky se mění jen ve hře přes InventoryService serveru: každá změna (sebrání
+kořisti, nasazení, sundání, přesun, zničení, použití, `/gm give`, startovní výbava) je jedna
+databázová transakce, která zamkne řádek postavy, zkontroluje `inventory_version`, zapíše předměty
+a jeden řádek účetní knihy `item_ledger` na každý pohyb se společným `tx_id` (čisté přeskládání
+batohu mezi dvěma místy se nezapisuje, nic nemění vlastníka ani množství). Všechny změny batohu
+a výbavy jednoho hráče sdílí rozpočet 2 za sekundu (nárazově 6), takže účetní kniha neroste
+neomezeně; retence je popsaná v ADR 0027. Součet `qty_delta`
+podle předmětu se rovná tomu, co postava drží, součet `currency_delta` jejím zlaťákům. Kořist
+nejde sebrat dvakrát: klíč `<instance zóny>:<entita kořisti>` v tabulce `loot_claim` pustí jen
+jednu transakci. Provozovatel inventář jen čte (CLI čte `DATABASE_URL` a pro názvy předmětů
+`CONTENT_BUNDLE`, nikdy nic nemění):
+
+```bash
+docker compose exec server node dist/inventory.js show Jméno                  # výbava, batoh, zlaťáky, revize
+docker compose exec server node dist/inventory.js ledger Jméno --limit 20     # nejnovější pohyby (i --json)
+docker compose exec server node dist/inventory.js verify                       # účetní kniha = inventáře, 1 = nesoulad
+docker compose exec server node dist/inventory.js verify Jméno
+pnpm --filter @ronnage/server inventory show Jméno                             # vývoj (DATABASE_URL z .env)
+```
+
+Postava jde zadat jménem (bez ohledu na velikost písmen) nebo UUID. Návratové kódy 0 v pořádku,
+1 chyba nebo nesoulad, 2 špatné použití. Totéž v SQL
+(`docker compose exec postgres psql -U ronnage -d ronnage`):
+
+```sql
+SELECT c.name, i.slot, i.item_id, i.qty FROM item_instance i JOIN character c ON c.id = i.character_id
+WHERE c.name_key = lower('Jméno') ORDER BY i.slot;
+SELECT created_at, reason, op, item_id, qty_delta, currency_delta, from_slot, to_slot, source_ref
+FROM item_ledger WHERE character_id = '<uuid>' ORDER BY id DESC LIMIT 50;
+DELETE FROM item_ledger;   -- selže: účetní kniha je jen pro přidávání (trigger, 42501)
+```
+
+Předmět hráči dá správce ve hře `/gm give Jméno item.<id> [počet]` (zlaťáky `currency.gold`);
+příkaz je v GM auditu a v účetní knize s důvodem `gm_grant`. Ruční `UPDATE` inventáře v SQL
+účetní knihu obchází a `inventory verify` ho ohlásí jako nesoulad (bez argumentu kontroluje každou
+postavu s řádky v účetní knize, s předměty nebo s nenulovými zlaťáky).
+
 ## Milníky
 
 Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](docs/roadmap.md).
 
-| Milník | Obsah                                                                                                | Akceptace                                                        | Stav                                     |
-| ------ | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------- |
-| M0     | monorepo, CI, Docker, CLAUDE.md                                                                      | `docker compose up` běží, CI zelené                              | hotovo                                   |
-| M1     | auth + join zóny                                                                                     | 2 prohlížeče se vidí                                             | hotovo                                   |
-| M2     | pohyb A\*, interpolace, AOI, mapa zóny                                                               | 50 botů, hráč vidí jen okolí                                     | hotovo                                   |
-| M3     | moby, AI, boj, smrt/respawn                                                                          | zabití moba end-to-end                                           | hotovo                                   |
-| M4     | XP, level, staty                                                                                     | level-up podle `balance.yaml`                                    | hotovo                                   |
-| M4.1   | ověření e-mailu (SMTP)                                                                               | neověřený účet nevstoupí do hry                                  | hotovo                                   |
-| M4.2   | hratelnost: začátečnická oblast, brod, ukazatel cesty, predikce pohybu, kamera 360°, neutrální texty | nová postava úrovně 1 přežije první boj                          | hotovo                                   |
-| M4.3   | grafika světa a postav, customizace postavy                                                          | textury terénu, modely postav, vzhled se uloží a vidí ho ostatní | hotovo                                   |
-| M4.4   | úvodní obrazovka a lobby s ilustrací a logem, herní menu, nastavení, hudba a zvuky                   | menu na Esc, hlasitost a kvalita grafiky se pamatují             | hotovo                                   |
-| M4.3.1 | druhý průchod grafikou: světlo, obloha, dlažba, kamenné hradby, voda, porost, modely kance a brouků  | referenční pohledy výrazně lepší, výkon v rozpočtu M4.3          | hotovo                                   |
-| P1     | provoz: zálohy s testem obnovy, obnova hesla, nahlášení chyby; později ohlášená údržba, telemetrie   | obnova zálohy v CI projde, nové heslo z odkazu v e-mailu funguje | část 1 hotová (zbývá údržba, telemetrie) |
-| M4.5   | kompas, minimapa, mapa se špendlíkem, běh na Shift, přemapování kláves, jmenovky, nápis oblasti      | minimapa ukáže okolí, běh se v boji vypne                        | hotovo                                   |
-| M4.6   | pohyb WASD s kolizemi, kamera za postavou, průvodce prvními kroky                                    | 50 botů se `steer`, rozdíl pozic pod 0,5 m                       | hotovo                                   |
-| M4.7   | chat (okolí, zóna, šepot), blokování a nahlášení, minimální GM nástroje s auditem                    | dva prohlížeče si píšou, GM příkaz je v auditu                   | hotovo (vydání spolu s M4.6)             |
-| M5     | drop, pickup, inventář, equip, právo na kořist, porovnání výbavy, vzácné moby                        | předmět přežije restart                                          | plán                                     |
-| M5.1   | události lite: invaze na město, víkend dvojnásobných XP                                              | invaze se seedem v `sim:run`, odměna pro všechny, kdo přispěli   | plán                                     |
-| M7     | skilly a třídy (F2), lišta rychlých akcí, buffy, sednout, assist, dovednosti mobů; před M6           | nová třída jen přes YAML                                         | plán                                     |
-| M6     | NPC rozhovory a obchod, perzistence, ledger, load test                                               | 300 botů, tick p99 pod 30 ms                                     | plán                                     |
-| M6.1   | úkoly a deník, úvodní linka, denní zakázky, hostinec, úspěchy                                        | nová postava dojde linkou do úrovně 8 (E2E)                      | plán                                     |
-| M6.2   | větší svět: zvětšená úžlabina, více zón s přechody, cestovní kameny                                  | přechod do 2. zóny a zpět bez duplikace                          | plán                                     |
-| M8     | party, přátelé, enchant (F2)                                                                         | testy šancí se seedem                                            | plán                                     |
-| M8.1   | světový boss, podíl na boji, sezónní akce                                                            | scénář `boss` v `sim:run`, kořist podle podílu                   | plán                                     |
-| M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                        | trade bez duplikace (test souběhu)                               | plán                                     |
-| M10    | PvP/karma, instance a první dungeon (F3–F4)                                                          | stavový automat karmy pokryt testy                               | plán                                     |
-| M11    | úrovně 21–40, druhé povolání, více procesů, angličtina                                               | 300 botů ve 3 zónách na 2 procesech                              | plán                                     |
+| Milník | Obsah                                                                                                                                                                     | Akceptace                                                           | Stav                         |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------- |
+| M0     | monorepo, CI, Docker, CLAUDE.md                                                                                                                                           | `docker compose up` běží, CI zelené                                 | hotovo                       |
+| M1     | auth + join zóny                                                                                                                                                          | 2 prohlížeče se vidí                                                | hotovo                       |
+| M2     | pohyb A\*, interpolace, AOI, mapa zóny                                                                                                                                    | 50 botů, hráč vidí jen okolí                                        | hotovo                       |
+| M3     | moby, AI, boj, smrt/respawn                                                                                                                                               | zabití moba end-to-end                                              | hotovo                       |
+| M4     | XP, level, staty                                                                                                                                                          | level-up podle `balance.yaml`                                       | hotovo                       |
+| M4.1   | ověření e-mailu (SMTP)                                                                                                                                                    | neověřený účet nevstoupí do hry                                     | hotovo                       |
+| M4.2   | hratelnost: začátečnická oblast, brod, ukazatel cesty, predikce pohybu, kamera 360°, neutrální texty                                                                      | nová postava úrovně 1 přežije první boj                             | hotovo                       |
+| M4.3   | grafika světa a postav, customizace postavy                                                                                                                               | textury terénu, modely postav, vzhled se uloží a vidí ho ostatní    | hotovo                       |
+| M4.4   | úvodní obrazovka a lobby s ilustrací a logem, herní menu, nastavení, hudba a zvuky                                                                                        | menu na Esc, hlasitost a kvalita grafiky se pamatují                | hotovo                       |
+| M4.3.1 | druhý průchod grafikou: světlo, obloha, dlažba, kamenné hradby, voda, porost, modely kance a brouků                                                                       | referenční pohledy výrazně lepší, výkon v rozpočtu M4.3             | hotovo                       |
+| P1     | provoz: zálohy s testem obnovy, obnova hesla, nahlášení chyby, ohlášená údržba, telemetrie (P1.2)                                                                         | obnova zálohy v CI projde, restart ohlásí odpočet a nic se neztratí | hotovo                       |
+| M4.5   | kompas, minimapa, mapa se špendlíkem, běh na Shift, přemapování kláves, jmenovky, nápis oblasti                                                                           | minimapa ukáže okolí, běh se v boji vypne                           | hotovo                       |
+| M4.6   | pohyb WASD s kolizemi, kamera za postavou, průvodce prvními kroky                                                                                                         | 50 botů se `steer`, rozdíl pozic pod 0,5 m                          | hotovo                       |
+| M4.7   | chat (okolí, zóna, šepot), blokování a nahlášení, minimální GM nástroje s auditem                                                                                         | dva prohlížeče si píšou, GM příkaz je v auditu                      | hotovo (vydání spolu s M4.6) |
+| M4.8   | ovládání myší (levé tlačítko na tvora útočí, pravé = interakce), sezení s trojnásobnou regenerací; dávka UI M4.8.1 (běh 9 m/s, skrytí chatu, „O hře“, koule a lišta akcí) | útok levým tlačítkem, vsedě regenerace ×3, v boji si sednout nejde  | hotovo                       |
+| M5     | drop, pickup, inventář, equip, právo na kořist, porovnání výbavy, vzácné moby                                                                                             | předmět přežije restart                                             | hotovo                       |
+| M5.1   | události lite: invaze na město, víkend dvojnásobných XP                                                                                                                   | invaze se seedem v `sim:run`, odměna pro všechny, kdo přispěli      | hotovo                       |
+| M7     | skilly a třídy (F2), lišta rychlých akcí, buffy, assist, dovednosti mobů; před M6                                                                                         | nová třída jen přes YAML, lišta přežije přihlášení jinde            | hotovo                       |
+| M6     | NPC rozhovory a obchod, perzistence, ledger, load test                                                                                                                    | 300 botů, tick p99 pod 30 ms                                        | plán                         |
+| M6.1   | úkoly a deník, úvodní linka, denní zakázky, hostinec, úspěchy                                                                                                             | nová postava dojde linkou do úrovně 8 (E2E)                         | plán                         |
+| M6.2   | větší svět: zvětšená úžlabina, více zón s přechody, cestovní kameny                                                                                                       | přechod do 2. zóny a zpět bez duplikace                             | plán                         |
+| M8     | party, přátelé, enchant (F2)                                                                                                                                              | testy šancí se seedem                                               | plán                         |
+| M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                 | scénář `boss` v `sim:run`, kořist podle podílu                      | plán                         |
+| M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                             | trade bez duplikace (test souběhu)                                  | plán                         |
+| M10    | PvP/karma, instance a první dungeon (F3–F4)                                                                                                                               | stavový automat karmy pokryt testy                                  | plán                         |
+| M11    | úrovně 21–40, druhé povolání, více procesů, angličtina                                                                                                                    | 300 botů ve 3 zónách na 2 procesech                                 | plán                         |
 
 ## Známá omezení (M1)
 
@@ -1044,6 +1488,73 @@ Podrobně v [docs/milestones/M4.6.md](docs/milestones/M4.6.md) §15 a v
 Podrobně v [docs/milestones/M4.7.md](docs/milestones/M4.7.md) a v ADR
 [0023](docs/adr/0023-chat.md) a [0024](docs/adr/0024-roles-moderation.md).
 
+## Známá omezení (M4.8)
+
+- Sedící póza je procedurální (sed na zemi s nataženýma nohama, snížená figura na smyčce stání),
+  dodané animační sady klip sezení na zemi nemají; přechod do sedu je krátké prolnutí, ne animace
+  usedání. Na svahu se nohy mohou mírně zanořit do terénu, ruce a zbraň zůstávají v pozici stání.
+- Pravé tlačítko (interakce) na postavě či tvorovi zatím jen vybere cíl, na kořisti ji sebere
+  (od M5); rozhovory s NPC přijdou v M6. Kdo byl zvyklý útočit pravým tlačítkem, má `F`, tlačítko
+  „Útok“ nebo levé tlačítko.
+- Sezení se neukládá: po přihlášení postava vždy stojí (převzetí postavy a obnovení spojení ho
+  zachovají). V boji (8 s od posledního úderu) si sednout nejde, protože by regenerace stejně
+  neběžela.
+- Odmítnutý pohyb (klik do vody, mimo zónu) ani heartbeat kláves postavu nezvedne; zvedne ji až
+  pohyb, který opravdu začne. Moby si nesedají a jejich AI na sedící postavu nereaguje jinak.
+- M4.8.1: sloty 3–5 lišty akcí byly jen prázdné rámečky; od M7 je lišta nastavitelná a výchozí
+  sloty 3–5 nesou první dovednosti třídy. Na velmi úzkém
+  okně (pod asi 560 px) se chat a koule s lištou mírně překrývají; skrytý chat (`H`) místo uvolní.
+
+Podrobně v [docs/milestones/M4.8.md](docs/milestones/M4.8.md) §15 a v
+[ADR 0025](docs/adr/0025-mouse-controls-resting.md).
+
+## Známá omezení (M5)
+
+- Kořist na zemi je jen v paměti zóny: po restartu serveru zmizí (sebrané předměty zůstávají).
+- Stohy nejde dělit, předměty nejde zahodit na zem, obchod (M6), sklad, dělení kořisti ve skupině
+  (M8) ani vylepšování (M8) zatím nejsou. Zbraně jsou jen jednoruční.
+- Lobby ukazuje u postavy výchozí zbraň třídy, ne nasazenou (`GET /api/characters` se nemění).
+- Zvuk sebrání je zatím obecný zvuk rozhraní (vlastní zvuk kořisti chybí).
+
+Podrobně v [docs/milestones/M5.md](docs/milestones/M5.md) a v ADR
+[0027](docs/adr/0027-inventory-ledger.md) a [0028](docs/adr/0028-loot-rights.md).
+
+## Známá omezení (M5.1)
+
+- Odměna uschovaná pro hráče, který v okamžiku vítězství chyběl, je jen v paměti serveru: restart
+  ji smaže (a po `hold_s` propadne). Kdo odejde během transakce odměny, dostane peníze a předmět
+  hned a XP při dalším vstupu do `hold_s`; vrátí-li se později (nebo po restartu), XP propadne
+  a upozornění to řekne (nikdy neukáže XP, které hráč nedostal).
+- Odměna je pro všechny oprávněné stejná (ne podle podílu). Pevný práh `min_share` (2 %) může při
+  desítkách hráčů vyřadit i poctivé hráče; práh je v obsahu.
+- Invaze nepoškozuje město ani NPC a běží jen v zóně serveru. Běžící invaze restart nepřežije
+  (`aborted`), zmeškaný plánovaný start se nedohání.
+- Časy v rozvrhu jsou pražské; klient ukazuje odpočty, ne místní čas začátku.
+- Útočníci táhnou na tržiště, které je zároveň místem oživení: hráče nízké úrovně ve městě
+  o víkendu v 19:00 napadnou i tam (smrt nestojí XP). Cvičný poplach (`gate_drill`) zvládne
+  postava úrovně 1 jen s oživováním; je určený pro správce a E2E.
+
+Podrobně v [docs/milestones/M5.1.md](docs/milestones/M5.1.md) a v
+[ADR 0033](docs/adr/0033-events-lite.md).
+
+## Známá omezení (M7)
+
+- Dovednosti nemají úrovně (ranky) a SP se zatím za nic neutrácí; trenéři dovedností nejsou.
+  Plošné poškození, omráčení a umlčení nejsou, zásah sesílání nepřeruší a viditelnost cíle
+  (překážky) se nekontroluje. Dovednost mimo dosah server odmítne (`out_of_range`), postava
+  k cíli sama nedojde.
+- Efekty se neukládají: po odhlášení a novém přihlášení jsou pryč (převzetí postavy a obnovení
+  spojení je zachovají). Běžící přebíjení odhlášení přežije (server si ho pamatuje do dalšího
+  vstupu), restart serveru ho ale smaže. Lišta má jednu řadu s pěti pozicemi (12 + 12 z roadmapy je
+  pozdější rozšíření) a jen útok, sednutí a dovednosti (předměty z M5 přijdou později).
+- Ikony efektů jsou jen u vlastní postavy a v rámečku cíle, nad hlavami ostatních ne. Nové
+  zvuky dovedností nejsou (hrají existující zvuky zásahu), efekty jsou procedurální.
+- Spojenecké dovednosti (Ochranná a Hojivá runa) jdou na sebe nebo na vybraného hráče; skupiny
+  (party) přijdou v M8.
+
+Podrobně v [docs/milestones/M7.md](docs/milestones/M7.md) (§1, §17) a v
+[ADR 0031](docs/adr/0031-skills-effects.md) a [ADR 0032](docs/adr/0032-hotbar-persistence.md).
+
 ## Známá omezení (P1)
 
 - Po obnově hesla platí už vydaný access token do vypršení (nejvýš 15 min) a otevřené herní
@@ -1054,12 +1565,33 @@ Podrobně v [docs/milestones/M4.7.md](docs/milestones/M4.7.md) a v ADR
   odkaz dřív než za 60 s). Doručení nemá frontu ani opakování.
 - Zálohy se nešifrují a nekopírují mimo stroj; obojí musí zařídit hostitel (ADR 0020 §5–6).
   Ztráta dat je při výchozím intervalu nejvýš 6 h.
-- Hlášení chyb nemá webové rozhraní, jen CLI a SQL. Ohlášená údržba (`server_notice`)
-  a serverová telemetrie z roadmapy P1 zatím nejsou (čekají na změnu protokolu v M4.5/M4.6).
+- Hlášení chyb nemá webové rozhraní, jen CLI a SQL. Ohlášená údržba a telemetrie přišly v P1.2
+  (viz níže).
 
 Podrobně v [docs/milestones/P1.md](docs/milestones/P1.md) a v ADR
 [0018](docs/adr/0018-password-reset.md), [0019](docs/adr/0019-bug-reports.md) a
 [0020](docs/adr/0020-database-backups.md).
+
+## Známá omezení (P1.2)
+
+- Údržbu jde ohlásit jen s předstihem (`--in`), ne na pevný čas (`--at`), a bez opakování. Zavřená
+  zóna nepustí ani GM (žádná výjimka pro správce). Záloha před údržbou se nespouští sama.
+- Server okno údržby vidí až pollem (`MAINTENANCE_POLL_INTERVAL_S`, 5 s): odpočet i zrušení se
+  k hráčům dostanou s tímto zpožděním. Okno ohlášené kratší dobou než poll může zóna zavřít až
+  s ním.
+- Zavřená zóna drží proces naživu, dokud ho operátor nerestartuje nebo okno nezruší.
+- Zrušení během už běžícího ukládání při zavření ho nezastaví: hráči se odpojí, ale hned se můžou
+  vrátit. Po krátkém obnovení spojení (stejné místo v roomu) se pruh s odpočtem ukáže až
+  s další připomínkou serveru a řádek o údržbě na úvodní obrazovce a v lobby se obnoví jen při
+  jejich zobrazení.
+- Trychtýř nováčků je čítač událostí, ne sledování jednotlivců: `character_created` počítá každou
+  založenou postavu (i druhou na účtu), ověření e-mailu přes odkaz z obnovy hesla se nepočítá
+  a pád serveru mezi zabitím a uložením může krok „první úlovek“ započítat dvakrát.
+- Teplotní mapa je hrubá (8 m, hodina UTC), v Grafaně není (jen CLI a SQL) a vzorkuje se jen
+  u živých hráčů, kteří nejsou v combat-logout lingeru.
+
+Podrobně v [docs/milestones/P1.2.md](docs/milestones/P1.2.md) a v
+[ADR 0026](docs/adr/0026-maintenance-telemetry.md).
 
 ## Verze
 

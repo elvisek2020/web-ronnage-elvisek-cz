@@ -2,7 +2,8 @@
 
 Kód: `packages/sim/src/modules/vitals/`. Rozhodnutí: [ADR 0009](../adr/0009-mobs-combat-death.md),
 specifikace: [M3 §5.3](../milestones/M3.md); M4 (staty z úrovně): [ADR 0010](../adr/0010-progression-stats.md),
-[M4 §5.2](../milestones/M4.md).
+[M4 §5.2](../milestones/M4.md); M4.8 (násobič regenerace při sezení): [ADR 0025](../adr/0025-mouse-controls-resting.md),
+[M4.8 §5.4](../milestones/M4.8.md); M5 (výstroj, spotřební předměty): [M5 §4.2](../milestones/M5.md).
 
 ## Účel
 
@@ -19,35 +20,50 @@ simulace).
   Vše jen přes `index.ts` těch modulů.
 - Obsah (`contentSchemas`): `zones` (spawn point pro respawn), `classes` (`attributes`, `base_hp`,
   `base_mp`, `hp_per_level`, `mp_per_level`, bloky `combat` a `growth`), `balance.regen`,
-  `balance.xp_curve` (`max_level`), `balance.stats`, `balance.combat` (`crit_chance`).
-- `@ronnage/shared`: `clampLevel`, `derivePlayerStats` (jediný zdroj hráčských statů, M4).
+  `balance.xp_curve` (`max_level`), `balance.stats`, `balance.combat` (`crit_chance`); M5 `items`
+  (staty nasazené výstroje).
+- `@ronnage/shared`: `clampLevel`, `derivePlayerStats` (jediný zdroj hráčských statů, M4; M5 s
+  bonusem výstroje), `gearBonusOf` (M5), `regenPerTick` (M4.8, přírůstek regenerace za tick).
 
 ## Veřejné rozhraní (`index.ts`)
 
-| Export                                                                         | Popis                                                                                    |
-| ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `vitalsModule`                                                                 | Definice modulu pro `modules/registry.ts`.                                               |
-| `Health`, `Mana`, `Dead`, `CombatStats`, `Faction`, `CombatClock`, `FactionId` | Komponenty (viz níže); `spawn` je zapisuje mobům při vytvoření entity.                   |
-| `applyDamage(ctx, target, amount, source)`                                     | Sníží HP, vrací `{ hp, died }`. Viz níže.                                                |
-| `healFull(ctx, entity)`                                                        | Živé entitě nastaví HP (a MP) na maximum, bez události (AI při resetu po leashi).        |
-| `markInCombat(ctx, entity)`                                                    | `CombatClock.lastMs = now` (jen entity s `Health`); volá ho `combat` i při minutí.       |
-| `isAlive(world, entity)`                                                       | Existuje, má `Health` a nemá `Dead`.                                                     |
-| `isInCombat({world, clock, content}, entity)`                                  | Zásah (daný či přijatý) před méně než `regen.out_of_combat_s`; server: odchod z boje.    |
-| `hpPercent(hp, maxHp)`                                                         | Procenta HP pro stav: `ceil(hp / maxHp · 100)`, živý 1..100, mrtvý 0 (server, `hpPct`).  |
-| `applyStats(ctx, entity, stats, refill)`, `StatsUpdate`                        | M4: zapíše nová max. HP/MP a `CombatStats` (volá `progression` při level-upu). Viz níže. |
-| `VITALS_COMMANDS`, `VITALS_ERRORS`, `RespawnPayload`, `VitalsError`            | Příkaz `vitals.respawn` a jeho kódy chyb.                                                |
+| Export                                                                              | Popis                                                                                    |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `vitalsModule`                                                                      | Definice modulu pro `modules/registry.ts`.                                               |
+| `Health`, `Mana`, `Dead`, `CombatStats`, `Faction`, `CombatClock`, `FactionId`      | Komponenty (viz níže); `spawn` je zapisuje mobům při vytvoření entity.                   |
+| `applyDamage(ctx, target, amount, source)`                                          | Sníží HP, vrací `{ hp, died }`. Viz níže.                                                |
+| `healFull(ctx, entity)`                                                             | Živé entitě nastaví HP (a MP) na maximum, bez události (AI při resetu po leashi).        |
+| `markInCombat(ctx, entity)`                                                         | `CombatClock.lastMs = now` (jen entity s `Health`); volá ho `combat` i při minutí.       |
+| `isAlive(world, entity)`                                                            | Existuje, má `Health` a nemá `Dead`.                                                     |
+| `isInCombat({world, clock, content}, entity)`                                       | Zásah (daný či přijatý) před méně než `regen.out_of_combat_s`; server: odchod z boje.    |
+| `hpPercent(hp, maxHp)`                                                              | Procenta HP pro stav: `ceil(hp / maxHp · 100)`, živý 1..100, mrtvý 0 (server, `hpPct`).  |
+| `applyStats(ctx, entity, stats, refill)`, `StatsUpdate`                             | M4: zapíše nová max. HP/MP a `CombatStats` (volá `progression` při level-upu). Viz níže. |
+| `GearBonus`, `GearBonusComponent`                                                   | M5: součet bonusů nasazené výstroje (komponenta `vitals.gear_bonus`).                    |
+| `gearBonusOfEntity(world, entity)`                                                  | M5: bonus výstroje entity (nulový, když komponentu nemá).                                |
+| `setGearBonus(world, entity, bonus)`                                                | M5: uloží bonus entitě s `Health` (`inventory` po změně výstroje); staty nepřepočítá.    |
+| `restoreVitals(ctx, entity, {hp?, mp?})`, `RestoreResult`                           | M5: doplní HP/MP živé entitě (spotřební předměty). Viz níže.                             |
+| `VITALS_COMMANDS`, `VITALS_ERRORS`, `RespawnPayload`, `VitalsError`                 | Příkaz `vitals.respawn` a jeho kódy chyb.                                                |
+| `RegenFactor`, `setRegenFactor(ctx, entity, factor, source?)`, `REGEN_FACTOR_RANGE` | M4.8 / M7: násobič regenerace (komponenta, jediný zapisovač, zdroje, 1–10). Viz níže.    |
+| `regenFactorOf(world, entity)`                                                      | M4.8: násobič regenerace entity (1, nemá-li `RegenFactor` nebo neexistuje).              |
+| `StatModifiers`, `setStatModifiers(ctx, entity, factors \| null)`                   | M7: násobky bojových vlastností z buffů a oslabení (zapisuje jen `effects`). Viz níže.   |
+| `effectiveCombatStats(ctx, entity)`                                                 | M7: `CombatStats` s použitými `StatModifiers` (čte `combat` a `skills`). Viz níže.       |
+| `withStatModifiers(ctx, entity, stats)`                                             | M7: jediné pravidlo skládání: `stats` s použitými `StatModifiers` (bez nich beze změny). |
+| `applyHeal(ctx, target, amount, source)`                                            | M7: léčení živé entity, událost `vitals.healed`, vrací obnovené HP. Viz níže.            |
+| `spendMana(ctx, entity, amount)`                                                    | M7: zaplatí manu (dovednosti), `false` bez dostatku. Viz níže.                           |
 
 ## Komponenty
 
-| Komponenta (`defineComponent`)  | Pole                                                     | Popis                                                                                                                                                                |
-| ------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vitals.health`                 | `hp`, `maxHp`                                            | Celé HP v `0..maxHp`; 0 jen spolu s `Dead`.                                                                                                                          |
-| `vitals.mana`                   | `mp`, `maxMp`                                            | Mana (v M3 jen hráči, utrácet ji budou skilly v M4).                                                                                                                 |
-| `vitals.dead`                   | `atMs`, `killer`                                         | Entita je mrtvá: čas smrti a entita, která zasadila poslední ránu (už nemusí existovat).                                                                             |
-| `vitals.combat_stats`           | `patk`, `pdef`, `atkSpeed`, `attackRange`, `critChance?` | Bojová čísla pro `combat`. Hráčům je píše `vitals` z `derivePlayerStats` (M4, včetně `critChance`), mobům `spawn` ze `stats` (bez `critChance` = hodnota z balancu). |
-| `vitals.faction`                | `id: 'player' \| 'monster'`                              | Strana; `combat` dovolí útok jen mezi různými frakcemi (žádné PvP v M3).                                                                                             |
-| `vitals.combat_clock`           | `lastMs`                                                 | Kdy entita naposledy dala nebo dostala ránu (i minutí); řídí regeneraci. Na startu `-Infinity`.                                                                      |
-| `vitals.regen_carry` (privátní) | `hp`, `mp`                                               | Zlomky regenerovaných bodů, které se ještě nepřičetly (HP/MP jsou celá čísla).                                                                                       |
+| Komponenta (`defineComponent`)  | Pole                                                            | Popis                                                                                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vitals.health`                 | `hp`, `maxHp`                                                   | Celé HP v `0..maxHp`; 0 jen spolu s `Dead`.                                                                                                                                    |
+| `vitals.mana`                   | `mp`, `maxMp`                                                   | Mana (v M3 jen hráči, utrácet ji budou skilly v M4).                                                                                                                           |
+| `vitals.dead`                   | `atMs`, `killer`                                                | Entita je mrtvá: čas smrti a entita, která zasadila poslední ránu (už nemusí existovat).                                                                                       |
+| `vitals.combat_stats`           | `patk`, `pdef`, `atkSpeed`, `attackRange`, `critChance?`        | Bojová čísla pro `combat`. Hráčům je píše `vitals` z `derivePlayerStats` (M4, včetně `critChance`), mobům `spawn` ze `stats` (bez `critChance` = hodnota z balancu).           |
+| `vitals.faction`                | `id: 'player' \| 'monster'`                                     | Strana; `combat` dovolí útok jen mezi různými frakcemi (žádné PvP v M3).                                                                                                       |
+| `vitals.combat_clock`           | `lastMs`                                                        | Kdy entita naposledy dala nebo dostala ránu (i minutí); řídí regeneraci. Na startu `-Infinity`.                                                                                |
+| `vitals.regen_carry` (privátní) | `hp`, `mp`                                                      | Zlomky regenerovaných bodů, které se ještě nepřičetly (HP/MP jsou celá čísla).                                                                                                 |
+| `vitals.gear_bonus` (M5)        | `patk`, `pdef`, `matk`, `mdef`, `atkSpeedPct`, `maxHp`, `maxMp` | Součet `stats` nasazených předmětů (`gearBonusOf`). Píše ho `vitals` při spawnu a `inventory` přes `setGearBonus`; čte ho každé `derivePlayerStats` (`vitals`, `progression`). |
+| `vitals.regen_factor` (M4.8)    | `factor: number`                                                | Násobič regenerace HP i MP (1–10). Chybí = 1. Zapisuje ho jen `setRegenFactor` jako součin zdrojů (M7): `rest` (sezení, `sit_factor`, při vstání 1) × `effects` (buffy).       |
 
 Vše se zapisuje vždy novým objektem přes `world.add`. Při smrti modul nastaví `movement.immobile`
 (`by: 'vitals'`) a při respawnu ho odebere.
@@ -55,8 +71,10 @@ Vše se zapisuje vždy novým objektem přes `world.add`. Při smrti modul nasta
 ## Odběr událostí
 
 `presence.player_entered` (třída z `classId` události = `Player.classId`):
-`level = clampLevel(progress?.level ?? 1, balance.xp_curve.max_level)`, `d =
-derivePlayerStats(třída, level, balance)` (M4); `maxHp = d.maxHp`, `maxMp = d.maxMp`;
+`level = clampLevel(progress?.level ?? 1, balance.xp_curve.max_level)`, M5: `gear =
+gearBonusOf(inventory?.items ?? [], items)` (jen místa `equip:*`) se uloží jako `GearBonus`, `d =
+derivePlayerStats(třída, level, balance, gear)`; `maxHp = d.maxHp`, `maxMp = d.maxMp` (uložené HP
+se tedy ořízne na maximum s výstrojí);
 `hp = clamp(round(vitals.hp), 1, maxHp)`, chybí-li `vitals`, pak `maxHp`;
 `mp = clamp(round(vitals.mp), 0, maxMp)`, jinak `maxMp`. Přidá `Health`, `Mana`, `CombatStats
 { patk, pdef, atkSpeed, attackRange, critChance }` z `d`, `Faction { id: 'player' }` a `CombatClock
@@ -83,6 +101,22 @@ Neexistující entita nebo entita bez `Health` → nic. Jinak `maxHp = max(1, ro
 živá entita s `refill` dostane `hp = maxHp`, bez `refill` `hp = min(hp, maxHp)`, mrtvá zůstává na
 `hp 0`. `Mana` (je-li) obdobně s `maxMp`. `CombatStats` se přepíše pěti čísly ze `stats`. Při
 doplnění se zahodí `RegenCarry`. Žádná událost: server změnu pošle přes `vitals` a `stats`.
+
+### `restoreVitals(ctx, entity, {hp?, mp?})` (M5)
+
+Mrtvá nebo neznámá entita → `{hp: 0, mp: 0}`. Jinak `floor` množství (záporné, nekonečné a `NaN`
+= 0), přičte nejvýš do maxima a vrátí, co opravdu přičetl. `CombatClock` se nemění (pití není
+boj), žádná událost (server pošle `vitals`). Volá ho `inventory` při commitu změny `use`.
+
+### `setRegenFactor(ctx, entity, factor, source = 'rest')` (M4.8, zdroje od M7)
+
+Neexistující entita, entita bez `Health`, nekonečný `factor` nebo `factor` mimo
+`REGEN_FACTOR_RANGE` (1–10, stejné meze jako `balance.regen.sit_factor` ve schématu obsahu) →
+`false`, nic se nezmění. Od M7 má každý zdroj (`source`) vlastní násobek: `factor` 1 zdroj
+odebere, jiná hodnota ho zapíše; `RegenFactor` je součin zdrojů oříznutý na 1–10 (součin 1 nebo
+žádný zdroj = komponenta se odebere). Sezení je zdroj `rest` (modul `rest` ho předává výslovně),
+buffy zdroj `effects`, takže sezení × 3 platí přesně i bez buffu. Vrací `true`. Žádná událost (stav sezení hlásí `rest.sit_changed`). Pravidlo „mimo boj“ se
+nemění: v boji entita neregeneruje při žádném násobiči.
 
 Pořadí událostí jedné smrtelné rány: (`combat.attack_resolved`) → `vitals.damaged` →
 (`movement.stopped`) → `vitals.died` → reakce posluchačů `died` (`combat` zruší auto-útoky,
@@ -118,9 +152,12 @@ Pořadí událostí jedné smrtelné rány: (`combat.attack_resolved`) → `vita
 
 Regenerace: pro entity s `Health` a `CombatClock` vzestupně, mrtvé se přeskočí. Sazba HP =
 `mob_hp_pct_per_s` pro `Faction monster`, jinak `player_hp_pct_per_s`; MP (jen ne-monstra
-s `Mana`) `player_mp_pct_per_s`. `carry += sazba · max · tickMs / 1000`, přičte se
+s `Mana`) `player_mp_pct_per_s`. `carry += regenPerTick(max, sazba, tickMs, násobič)`
+(= `sazba · max · násobič · tickMs / 1000`, `násobič = regenFactorOf(entity)`, M4.8), přičte se
 `floor(carry)` bodů (nejvýš do maxima), zlomek zůstává v `RegenCarry`. Při dosažení maxima se
-zlomek nuluje; když nic nechybí, `RegenCarry` se odebere.
+zlomek nuluje; když nic nechybí, `RegenCarry` se odebere. S násobičem 1 je výpočet bit po bitu
+stejný jako před M4.8 (násobení jedničkou je přesné), takže dřívější deterministické běhy se
+nemění. Moby `RegenFactor` nedostávají (nikdy nesedí), systém by ho ale respektoval i u nich.
 
 ## Data a balanc
 
@@ -128,7 +165,7 @@ zlomek nuluje; když nic nechybí, `RegenCarry` se odebere.
   blok `combat { patk, pdef, matk, mdef, atk_speed, attack_range }` a `growth` (vzorec
   `derivePlayerStats` v `packages/shared/src/formulas.ts`, faktory v `balance.stats`).
 - `content/balance.yaml`, sekce `regen`: `out_of_combat_s`, `player_hp_pct_per_s`,
-  `player_mp_pct_per_s`, `mob_hp_pct_per_s`.
+  `player_mp_pct_per_s`, `mob_hp_pct_per_s`; od M4.8 `sit_factor` (3, čte ho modul `rest`).
 - Hráčské texty (`error.not_dead`, `ui.death.*`) mapuje server a klient.
 
 ## Rozhodnutí implementace (M3)
@@ -156,6 +193,46 @@ neregenerují); `vitals.respawn` (pořadí chyb, úspěch: pozice, HP/MP, odebra
 reset `CombatClock`, událost, `move_to` pak funguje). M4: neutrální úroveň 1 = čísla povolání
 (+ `critChance` z balancu), uložená úroveň 3 → max. HP/MP podle vzorce a zachované uložené HP,
 úroveň nad stropem se ořízne, atributy + růst → odvozené `CombatStats`; `applyStats` s doplněním,
-bez něj (ořez na nižší maxima), mrtvá entita zůstává na 0, entita bez `Health` se nemění.
+bez něj (ořez na nižší maxima), mrtvá entita zůstává na 0, entita bez `Health` se nemění. M5:
+maxima a `CombatStats` s nasazenou výstrojí ze spawnového inventáře (taška se nepočítá),
+`gearBonusOfEntity` / `setGearBonus`, `restoreVitals` (ořez na maximum, celá čísla, záporné
+množství, mrtvá a neznámá entita).
+
+M4.8 (`vitals.test.ts`, „vitals.regen with RegenFactor“): násobič 3 dá přesně +60 HP / +30 MP za
+sekundu (1000 HP / 500 MP, 2 % za s), zlomkový násobič 1,5 se sčítá v `RegenCarry`, návrat na 1;
+v boji ani mrtvá entita neregeneruje ani s násobičem 10, zastavení na maximu, mob s násobičem;
+meze `setRegenFactor` (1 komponentu odebere, 0 / 0,5 / 10,5 / záporné / `NaN` / nekonečno
+odmítnuto, neznámá entita a entita bez `Health` → `false`). Celé sezení testuje
+`rest.test.ts` (modul [rest](rest.md)); vzorec `regenPerTick` testuje
+`packages/shared/src/formulas.test.ts`.
 
 Invarianty pro `tools/sim-runner` (W5): `Health.hp` celé číslo v `0..maxHp`, `Dead ⇔ hp == 0`.
+
+## M7 (ADR 0031)
+
+- **`CombatStats.matk` / `mdef`** (nepovinné, chybí = 0): hráčům je při vstupu do zóny i při
+  level-upu (`applyStats`) píše `vitals` z `derivePlayerStats`, mobům `spawn` ze `stats.matk` /
+  `stats.mdef`. Čtou je dovednosti (magické poškození, léčení, dot/hot).
+- **`vitals.stat_modifiers`** (`patk`, `pdef`, `matk`, `mdef`, `atkSpeed`, násobky, chybí = beze
+  změny) zapisuje jen `setStatModifiers` (modul `effects`, složeno `composeModifiers`); `null`
+  nebo samé jedničky komponentu odeberou. `CombatStats` zůstává základ (třída, úroveň, v M5
+  výbava).
+- **`effectiveCombatStats(ctx, entity)`** = `applyModifiers(CombatStats, StatModifiers,
+balance.stats.min_atk_speed)` z `@ronnage/shared` (`patk`… zaokrouhlené, rychlost útoku
+  nejméně `min_atk_speed`), bez modifikátorů přímo `CombatStats`, bez `CombatStats`
+  `undefined`. Bojová čísla čte všechno jen přes ni (`combat`, `skills`). Samotné skládání je
+  `withStatModifiers` (oprava z revize architecture-3), stejné pravidlo používá
+  `progression.effectiveStatSheetOf` pro zprávu `stats`.
+- **`setRegenFactor(ctx, entity, factor, source = 'rest')`**: násobič se pamatuje pro každý zdroj
+  (`vitals.regen_sources`, privátní), `RegenFactor` je jejich součin v pořadí id zdroje oříznutý
+  na 1–10: sezení (`rest`) 3 × buff (`effects`) 1,5 = 4,5. Násobek 1 zdroj odebere.
+- **`applyHeal(ctx, target, amount, source)`**: živé entitě přičte `floor(amount)` HP (nejvýš do
+  `maxHp`) a emituje `vitals.healed {entity, source, amount, hp, maxHp}`, jen když se něco
+  obnovilo; vrací obnovené HP (mrtvá nebo neznámá entita 0). Nikoho neoznačí v boji.
+- **`spendMana(ctx, entity, amount)`**: odečte `floor(amount)` MP; méně many nebo bez `Mana` →
+  `false` a nic; 0 vždy `true`. Bez události (server posílá `vitals`).
+- Při smrti modul `effects` smaže účinky; `Immobile` od `vitals` přitom zůstává (účinky uvolňují
+  jen vlastní `by: 'effects'`).
+
+Testy (`vitals.test.ts`, část M7): skládání zdrojů regenerace, `setStatModifiers`
+a `effectiveCombatStats` (včetně spodní meze rychlosti útoku), `applyHeal`, `spendMana`.

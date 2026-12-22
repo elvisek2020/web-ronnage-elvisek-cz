@@ -29,6 +29,16 @@ Schéma `TutorialSchema` (`packages/content-schema/src/tutorial.ts`), v bundlu p
 | `trigger`              | `move {distance_m}`, `run {distance_m}`, `target`, `auto_attack`, `open_panel {panel}` |
 
 Dodané kroky: pohyb 8 m → běh 10 m → výběr cíle → auto-útok → mapa (`M`) → panel postavy (`C`).
+Od M4.8 (beze změny `version`, dokončený průvodce se znovu neukáže) krok výběru cíle říká, že
+hráče vybere levé tlačítko a kohokoli pravé, a krok útoku má `keys: {attack: attack, sit: sit}`:
+útok levým tlačítkem na tvora, klávesa útoku a po boji sezení klávesou `{sit}` (rychlejší
+obnova zdraví). Útok levým kliknutím na nevybraného tvora splní oba kroky za sebou (aplikace
+tvora nejdřív vybere, pak přijde `auto_attack`). Text kroku útoku se řídí nastavením
+`controls.clickAttack`: parametry `TUTORIAL_SETTING_PARAMS` (zatím `click_attack` = `instant` |
+`second_click`) klient doplní z nastavení do každého textu kroku (`stepSettingParams`), text je
+vybere ICU `select` (při `second_click` „vybereš ho, dalším kliknutím … zaútočí“). Změna nastavení
+text hned překreslí (`refreshKeys`). Content-build tyto parametry v textech povoluje, ale v `keys`
+je zakazuje (kolize jmen).
 Texty jsou v `content/i18n/cs.yaml` v bloku `ui.tutorial` (`ui.tutorial.step.<id>.title|text`)
 a oslovují hráče bez rozlišení rodu. Akce v `keys` musí být z `TUTORIAL_KEY_ACTIONS`; klientský
 test hlídá, že každá existuje v registru kláves (`KEY_ACTION_IDS`). Přemapovaná klávesa se v textu

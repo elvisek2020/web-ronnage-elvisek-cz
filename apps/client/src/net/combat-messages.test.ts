@@ -96,3 +96,39 @@ describe('toDied', () => {
     expect(toDied(42)).toBeNull();
   });
 });
+
+describe('M7 combat_events fields', () => {
+  it('keeps skill, heal and periodic; a heal is never a miss, crit or kill', () => {
+    const parsed = toCombatEvents({
+      tick: 3,
+      events: [
+        { src: 1, dst: 2, dmg: 30, crit: true, miss: false, killed: false, skill: 'skill.a' },
+        {
+          src: 1,
+          dst: 1,
+          dmg: 12,
+          crit: true,
+          miss: true,
+          killed: true,
+          heal: true,
+          periodic: true,
+        },
+        { src: 1, dst: 2, dmg: 4, crit: false, miss: false, killed: false, periodic: 'yes' },
+      ],
+    });
+    expect(parsed?.events).toEqual([
+      { src: 1, dst: 2, dmg: 30, crit: true, miss: false, killed: false, skill: 'skill.a' },
+      {
+        src: 1,
+        dst: 1,
+        dmg: 12,
+        crit: false,
+        miss: false,
+        killed: false,
+        heal: true,
+        periodic: true,
+      },
+      { src: 1, dst: 2, dmg: 4, crit: false, miss: false, killed: false },
+    ]);
+  });
+});

@@ -7,7 +7,11 @@ type RonnageWorldGuide = import('@ronnage/content-schema').WorldGuide;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageTutorial = import('@ronnage/content-schema').Tutorial;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageSkillCatalog = import('@ronnage/content-schema').SkillCatalog;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageChatFilter = import('@ronnage/shared').ChatMaskFilter;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageItemCatalog = import('@ronnage/content-schema').ItemCatalog;
 
 /** Injected by Vite `define` from /version.json (CalVer RRRRMMDD.HHMM). */
 declare const __APP_VERSION__: string;
@@ -37,6 +41,12 @@ declare const __RENDER_CATALOG__: RonnageRenderCatalog | null;
 declare const __WORLD_GUIDE__: RonnageWorldGuide | null;
 
 /**
+ * M7: the skill catalog from the content bundle (`skillCatalogOf`, vite.config.ts); null for a
+ * bundle without skills. Read it through `skills/catalog.ts` (`bakedSkillCatalog`).
+ */
+declare const __SKILL_CATALOG__: RonnageSkillCatalog | null;
+
+/**
  * M4.6: the first-steps guide from the content bundle (content/tutorial.yaml); null for a bundle
  * without it. Read it through `ui/tutorial` (`bakedTutorial`).
  */
@@ -56,6 +66,13 @@ declare const __CHAT_FILTER__: RonnageChatFilter | null;
  * through `chat/chat-filter.ts` (`bakedContextMuteMinutes`).
  */
 declare const __GM_CONTEXT_MUTE_MINUTES__: number | null;
+
+/**
+ * M5: the item catalog from the content bundle (`itemCatalogOf`, vite.config.ts); null for a
+ * bundle without items/inventory rules. Read it through `inventory/item-catalog.ts`
+ * (`bakedItemCatalog`).
+ */
+declare const __ITEM_CATALOG__: RonnageItemCatalog | null;
 
 /**
  * Zone scenes compiled from the content bundle by the `ronnageZoneScenes()` Vite plugin

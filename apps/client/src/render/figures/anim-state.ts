@@ -8,8 +8,9 @@
  *   both crossfade back to the base loop when the clip is done;
  * - terminal: death (clamped on the last frame) until `dead` turns false (respawn → idle).
  * - M4.5: the `run` loop plays faster or slower with the ground speed
- *   (`clamp(speed / runClipSpeedMps, 0.75, 1.6)`); a change of more than 0.05 emits a time-scale
- *   update of the same clip (no restart, no crossfade).
+ *   (`clamp(speed / runClipSpeedMps, 0.75, 1.8)`; M4.8.1 raised the cap from 1.6 to 9 / 5 for
+ *   the 9 m/s run); a change of more than 0.05 emits a time-scale update of the same clip (no
+ *   restart, no crossfade).
  *
  * `update` returns an output only when the animator has to change something.
  */
@@ -67,7 +68,7 @@ type Base = 'idle' | 'walk' | 'run';
 
 /** M4.5: bounds of the run clip time scale and the change that re-emits it. */
 export const RUN_CLIP_SCALE_MIN = 0.75;
-export const RUN_CLIP_SCALE_MAX = 1.6;
+export const RUN_CLIP_SCALE_MAX = 1.8;
 export const RUN_CLIP_SCALE_STEP = 0.05;
 
 /** Time scale of the run loop at a ground speed (pure, tested); 1 without a reference speed. */

@@ -73,6 +73,24 @@ export const CreatureVisualSchema = z.strictObject({
 });
 export type CreatureVisual = z.output<typeof CreatureVisualSchema>;
 
+/**
+ * M4.8: seated pose of a player character, applied on top of the idle loop (bone rotations of the
+ * shared humanoid skeleton) or to the procedural figure. Presentation numbers only.
+ */
+export const SitPoseSchema = z.strictObject({
+  /** The figure root goes down by this much while seated (m), so the pelvis rests on the ground. */
+  drop_m: z.number().min(0).max(1.5),
+  /** Thighs rotate forward by this angle (deg; 90 = horizontal, legs stretched forward). */
+  thigh_pitch_deg: z.number().min(0).max(150),
+  /** Knees bend back by this angle (deg; 0 = straight legs). */
+  knee_bend_deg: z.number().min(0).max(150),
+  /** Upper body leans by this angle (deg; positive = forward, negative = back). */
+  spine_lean_deg: z.number().min(-45).max(45),
+  /** Blend time between standing and the seated pose (s). */
+  blend_s: z.number().min(0).max(2),
+});
+export type SitPose = z.output<typeof SitPoseSchema>;
+
 /** Presentation tuning of animated figures (players and creatures). */
 export const FigureRulesSchema = z.strictObject({
   /** Interpolated ground speed above which `walk` turns into `run` (m/s). */
@@ -98,6 +116,12 @@ export const FigureRulesSchema = z.strictObject({
    * plain multiply.
    */
   outfit_tint_strength: Probability.optional(),
+  /**
+   * M4.8 (ADR 0025, docs/milestones/M4.8.md §7.6): procedural seated pose of a player character
+   * (the shipped animation sets have no ground-sitting clip). Absent = the client defaults
+   * (`DEFAULT_SIT_POSE` in apps/client/src/render/figures/sit-pose.ts).
+   */
+  sit_pose: SitPoseSchema.optional(),
 });
 export type FigureRules = z.output<typeof FigureRulesSchema>;
 

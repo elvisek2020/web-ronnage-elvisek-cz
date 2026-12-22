@@ -25,7 +25,8 @@ export {
 
 export const locomotionModule: GameModule = {
   id: 'locomotion',
-  dependsOn: ['movement', 'presence', 'vitals', 'combat'],
+  // M7 (ADR 0031): `skills` (a skill hit locks running like a swing).
+  dependsOn: ['movement', 'presence', 'vitals', 'combat', 'skills'],
   contentSchemas: {
     balance: z.looseObject({ movement: BalanceSchema.shape.movement }),
   },

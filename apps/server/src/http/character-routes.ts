@@ -89,6 +89,8 @@ export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): 
           return sendError(res, result.error, result.params);
         }
         created('ok');
+        // P1.2 (docs/milestones/P1.2.md §5.5): newcomer funnel (every created character counts).
+        metrics.newcomerFunnel.inc({ step: 'character_created' });
         logger.info({ accountId, characterId: result.character.id }, 'character created');
         res.status(201).json({ character: result.character } satisfies CreateCharacterResponse);
       },

@@ -9,3 +9,8 @@ export * from './appearance';
 export * from './bug-report';
 export * from './chat';
 export * from './steer';
+export * from './rest';
+export * from './maintenance';
+export * from './inventory';
+export * from './skills';
+export * from './events';

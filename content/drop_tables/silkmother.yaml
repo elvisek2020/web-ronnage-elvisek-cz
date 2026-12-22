@@ -1,0 +1,12 @@
+id: drop.silkmother
+# M5: rare weaver - money, silk and one rare piece every kill.
+currency: { min: 40, max: 80, chance: 1 }
+groups:
+  - chance: 1
+    items:
+      - { item: item.weaver_silk, min: 2, max: 5, weight: 100 }
+  - chance: 1
+    items:
+      - { item: item.weaver_silk_staff, min: 1, max: 1, weight: 35 }
+      - { item: item.weaver_silk_gloves, min: 1, max: 1, weight: 35 }
+      - { item: item.rune_stitched_robe, min: 1, max: 1, weight: 30 }

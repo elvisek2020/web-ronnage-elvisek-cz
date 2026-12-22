@@ -1,0 +1,268 @@
+/**
+ * M5 test double of the server's InventoryService (docs/milestones/M5.md §4.6): an in-memory
+ * "database" that answers every `inventory.mutation_requested` with `inventory.commit`, exactly
+ * like the room adapter does after its DB transaction. Deterministic (instance ids from a counter,
+ * commits after a fixed number of ticks), so scenario tests and the sim-runner stay reproducible.
+ * Pure like the rest of sim; never imported by production code.
+ */
+import type { ContentBundle } from '@ronnage/content-schema';
+import {
+  applyInventoryOps,
+  compareSlotKeys,
+  type InventorySnapshot,
+  type LedgerEntry,
+} from '@ronnage/shared';
+import type { EntityId, Simulation, TickReport } from '../core';
+import {
+  INVENTORY_COMMANDS,
+  inventorySnapshotOf,
+  type CommitFailure,
+  type CommitPayload,
+  type InventoryMutation,
+  type InventoryMutationReason,
+} from '../modules/inventory';
+
+/** One ledger row of the fake DB (the service adds the reason, the tx and the loot key). */
+export interface FakeLedgerRow extends LedgerEntry {
+  mutationId: number;
+  reason: InventoryMutationReason;
+  /** `run:<lootId>` for loot pickups, `sourceRef` otherwise (null without either; M5.1 event
+   * rewards: `event:<eventId>#<runId>`). */
+  sourceRef: string | null;
+}
+
+export interface AutoCommitOptions {
+  /**
+   * Ticks between the request and the commit: the commit is dispatched in step
+   * `requestTick + 1 + delayTicks` (default 0 = the next step, like a fast DB).
+   */
+  delayTicks?: number;
+}
+
+export interface AutoCommitInventory {
+  /** The next mutation fails with `reason` (nothing is written), e.g. `db_error`, `already_claimed`. */
+  failNext(reason: CommitFailure): void;
+  /** Change the commit delay of later mutations. */
+  setDelayTicks(ticks: number): void;
+  /** Ledger rows of a character in commit order (synthetic `create` rows for its spawn items). */
+  ledgerOf(characterId: string): readonly FakeLedgerRow[];
+  /** The fake DB snapshot of a character (items sorted by slot), undefined when unknown. */
+  snapshotOf(characterId: string): InventorySnapshot | undefined;
+  /**
+   * Every claim key the fake DB committed (`run:<lootId>`, M5.1 `event:<runId>:<characterId>`), in
+   * commit order.
+   */
+  lootKeys(): readonly string[];
+  /** Counters for summaries. */
+  readonly stats: {
+    requested: number;
+    committed: number;
+    failed: Record<string, number>;
+  };
+  /** Stops answering (later requests stay pending). */
+  detach(): void;
+}
+
+/** Instance id `00000000-0000-4000-8000-<12-digit counter>` (a valid v4-shaped UUID). */
+export function fakeInstanceId(counter: number): string {
+  return `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`;
+}
+
+function cloneSnapshot(snapshot: InventorySnapshot): InventorySnapshot {
+  return {
+    revision: snapshot.revision,
+    currency: snapshot.currency,
+    items: snapshot.items
+      .map((item) => ({ ...item }))
+      .sort((a, b) => compareSlotKeys(a.slot, b.slot)),
+  };
+}
+
+function maxStackOf(content: ContentBundle, itemId: string): number {
+  const item = Object.hasOwn(content.items, itemId) ? content.items[itemId] : undefined;
+  return item?.stackable === true ? content.balance.inventory.max_stack : 1;
+}
+
+/**
+ * Attaches the fake InventoryService to `sim`: it seeds a character's DB row from the first
+ * `inventory.loaded` (with synthetic `create`/`currency` ledger rows, so ledger totals equal the
+ * holdings from the start), applies every requested mutation at request time with
+ * `applyInventoryOps` (conflict, loot key and failure checks like the real service) and enqueues
+ * `inventory.commit` for the step `requestTick + 1 + delayTicks`. Wraps `sim.step` to enqueue
+ * delayed commits right before the step that is due.
+ */
+export function autoCommitInventory(
+  sim: Simulation,
+  options: AutoCommitOptions = {},
+): AutoCommitInventory {
+  const db = new Map<string, InventorySnapshot>();
+  const ledger = new Map<string, FakeLedgerRow[]>();
+  const keys = new Set<string>();
+  const keyOrder: string[] = [];
+  let delayTicks = Math.max(0, Math.floor(options.delayTicks ?? 0));
+  let nextInstance = 1;
+  let failure: CommitFailure | null = null;
+  let attached = true;
+  const due: Array<{ tick: number; payload: CommitPayload }> = [];
+  const stats = { requested: 0, committed: 0, failed: {} as Record<string, number> };
+
+  const rowsOf = (characterId: string): FakeLedgerRow[] => {
+    let rows = ledger.get(characterId);
+    if (!rows) {
+      rows = [];
+      ledger.set(characterId, rows);
+    }
+    return rows;
+  };
+
+  /** First sight of a character: its current sim view becomes the DB row. */
+  const seed = (characterId: string, entity: EntityId): void => {
+    if (db.has(characterId)) return;
+    const snapshot = inventorySnapshotOf(sim.world, entity) ?? {
+      revision: 0,
+      currency: 0,
+      items: [],
+    };
+    db.set(characterId, cloneSnapshot(snapshot));
+    const rows = rowsOf(characterId);
+    for (const item of snapshot.items) {
+      rows.push({
+        op: 'create',
+        instanceId: item.instanceId,
+        itemId: item.itemId,
+        qtyDelta: item.qty,
+        currencyDelta: 0,
+        fromSlot: null,
+        toSlot: item.slot,
+        mutationId: 0,
+        reason: 'starter_kit',
+        sourceRef: null,
+      });
+    }
+    if (snapshot.currency !== 0) {
+      rows.push({
+        op: 'currency',
+        instanceId: null,
+        itemId: null,
+        qtyDelta: 0,
+        currencyDelta: snapshot.currency,
+        fromSlot: null,
+        toSlot: null,
+        mutationId: 0,
+        reason: 'starter_kit',
+        sourceRef: null,
+      });
+    }
+  };
+
+  const schedule = (payload: CommitPayload): void => {
+    const tick = sim.clock.tick + 1 + delayTicks;
+    if (tick === sim.clock.tick + 1) {
+      // Enqueued during a step (or between steps): dispatched by the next step.
+      sim.enqueue({ type: INVENTORY_COMMANDS.commit, actor: null, payload });
+    } else {
+      due.push({ tick, payload });
+    }
+  };
+
+  const transact = (mutation: InventoryMutation): CommitPayload => {
+    const { mutationId, characterId } = mutation;
+    const reject = (reason: CommitFailure): CommitPayload => {
+      stats.failed[reason] = (stats.failed[reason] ?? 0) + 1;
+      return { mutationId, ok: false, reason };
+    };
+    if (failure !== null) {
+      const reason = failure;
+      failure = null;
+      return reject(reason);
+    }
+    const current = db.get(characterId);
+    if (!current) return reject('not_found');
+    if (current.revision !== mutation.expectedRevision) return reject('conflict');
+    // M5.1: an invasion reward claims `event:<runId>:<characterId>` like the server's claim key
+    // (ADR 0033), so a second commit of the same reward fails with `already_claimed`.
+    const lootKey = mutation.loot
+      ? `run:${mutation.loot.lootId}`
+      : mutation.eventReward
+        ? `event:${mutation.eventReward.runId}:${characterId}`
+        : null;
+    if (lootKey !== null && keys.has(lootKey)) return reject('already_claimed');
+    const made = new Map<number, string>();
+    const result = applyInventoryOps(current, mutation.ops, {
+      bagSlots: sim.content.balance.inventory.slots,
+      maxStackOf: (itemId) => maxStackOf(sim.content, itemId),
+      newInstanceId: (opIndex) => {
+        let id = made.get(opIndex);
+        if (id === undefined) {
+          id = fakeInstanceId(nextInstance++);
+          made.set(opIndex, id);
+        }
+        return id;
+      },
+    });
+    if (!result.ok) return reject('invalid_state');
+    db.set(characterId, cloneSnapshot(result.snapshot));
+    if (lootKey !== null) {
+      keys.add(lootKey);
+      keyOrder.push(lootKey);
+    }
+    const rows = rowsOf(characterId);
+    for (const entry of result.ledger) {
+      rows.push({
+        ...entry,
+        mutationId,
+        reason: mutation.reason,
+        sourceRef: mutation.loot ? lootKey : (mutation.sourceRef ?? null),
+      });
+    }
+    stats.committed++;
+    return { mutationId, ok: true, revision: result.snapshot.revision, created: result.created };
+  };
+
+  const unsubscribeLoaded = sim.bus.on('inventory.loaded', ({ entity, characterId }) => {
+    if (attached) seed(characterId, entity);
+  });
+  const unsubscribeRequested = sim.bus.on('inventory.mutation_requested', ({ mutation }) => {
+    if (!attached) return;
+    stats.requested++;
+    seed(mutation.characterId, mutation.entity);
+    schedule(transact(mutation));
+  });
+
+  const step = sim.step.bind(sim);
+  sim.step = (): TickReport => {
+    const upcoming = sim.clock.tick + 1;
+    for (let i = 0; i < due.length;) {
+      const entry = due[i];
+      if (entry && entry.tick <= upcoming) {
+        sim.enqueue({ type: INVENTORY_COMMANDS.commit, actor: null, payload: entry.payload });
+        due.splice(i, 1);
+      } else {
+        i++;
+      }
+    }
+    return step();
+  };
+
+  return {
+    failNext(reason) {
+      failure = reason;
+    },
+    setDelayTicks(ticks) {
+      delayTicks = Math.max(0, Math.floor(ticks));
+    },
+    ledgerOf: (characterId) => [...(ledger.get(characterId) ?? [])],
+    snapshotOf: (characterId) => {
+      const snapshot = db.get(characterId);
+      return snapshot ? cloneSnapshot(snapshot) : undefined;
+    },
+    lootKeys: () => [...keyOrder],
+    stats,
+    detach() {
+      attached = false;
+      unsubscribeLoaded();
+      unsubscribeRequested();
+      sim.step = step;
+    },
+  };
+}

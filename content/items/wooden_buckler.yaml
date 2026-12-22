@@ -1,0 +1,13 @@
+# M5: Starter shield of the warden.
+id: item.wooden_buckler
+name_key: item.wooden_buckler.name
+type: armor
+slot: left_hand
+rarity: common
+icon: shield
+visual: asset.shield_round
+classes: [class.warden]
+stats: { pdef: 3 }
+price: 25
+stackable: false
+enchantable: false

@@ -62,6 +62,7 @@ export function httpTestContent(): ContentBundle {
     mp_per_level: 5,
     starting_zone: TEST_ZONE.id,
     starting_items: [],
+    skills: [],
   };
   return {
     ...base,
@@ -92,7 +93,8 @@ export function httpTestContent(): ContentBundle {
     },
     balance: {
       xp_curve: { base: 100, exponent: 2.4, max_level: 20 },
-      inventory: { slots: 40 },
+      inventory: { slots: 40, max_stack: 999, use_cooldown_s: 10 },
+      loot: TEST_BALANCE.loot,
       currency: { id: 'currency.gold', name_key: 'currency.gold.name' },
       character: {
         max_per_account: 1,
@@ -115,6 +117,7 @@ export function httpTestContent(): ContentBundle {
       },
       stats: TEST_BALANCE.stats,
       ui: TEST_BALANCE.ui,
+      skills: TEST_BALANCE.skills,
     },
   };
 }

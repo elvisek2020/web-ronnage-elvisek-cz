@@ -19,6 +19,7 @@ import {
   Position,
   SpeedFactor,
   speedFactorOf,
+  SpeedSources,
   Steer,
   type CommandHandler,
   type GameModule,
@@ -40,6 +41,7 @@ export const TEST_CLASS: CharacterClass = {
   growth: { patk: 0, pdef: 0, matk: 0, mdef: 0 },
   starting_zone: 'zone.test_field',
   starting_items: [],
+  skills: [],
 };
 
 /** Open zone without a map (fully walkable). */
@@ -119,22 +121,32 @@ export const FAKE_MAX_DISTANCE_M = 40;
  * Stand-in for `movement`: walks straight to the target at `player_speed_mps` (x the M4.5
  * `SpeedFactor`), rejects targets
  * farther than FAKE_MAX_DISTANCE_M with `too_far`. Registers the real MovePath component, so
- * `isMoving` works as with the real module.
+ * `isMoving` works as with the real module, and emits `movement.started` for an accepted move.
  */
 export function fakeMovementModule(): GameModule {
   const moveTo: CommandHandler<MoveToPayload> = {
     type: MOVEMENT_COMMANDS.moveTo,
-    handle({ actor, payload }, { world, content }) {
+    handle({ actor, payload }, { world, content, bus, clock }) {
       if (actor === null || !world.has(actor, Position))
         return { ok: false, reason: 'invalid_actor' };
       const { x, z } = world.require(actor, Position);
       const d = Math.sqrt((payload.x - x) ** 2 + (payload.z - z) ** 2);
       if (d > FAKE_MAX_DISTANCE_M) return { ok: false, reason: 'too_far' };
-      world.add(actor, MovePath, {
-        waypoints: [{ x: payload.x, z: payload.z }],
-        // M4.5: honours the running factor like the real module (no re-timing needed here).
-        speed: content.balance.movement.player_speed_mps * speedFactorOf(world, actor),
-        seq: payload.seq ?? 0,
+      // M4.5: honours the running factor like the real module (no re-timing needed here).
+      const speed = content.balance.movement.player_speed_mps * speedFactorOf(world, actor);
+      const seq = payload.seq ?? 0;
+      world.add(actor, MovePath, { waypoints: [{ x: payload.x, z: payload.z }], speed, seq });
+      // M4.8: like the real module, so listeners (combat cancel, rest stand-up) see the new path.
+      bus.emit('movement.started', {
+        entity: actor,
+        seq,
+        points: [
+          { x, z },
+          { x: payload.x, z: payload.z },
+        ],
+        speed,
+        tick: clock.tick,
+        searchNodes: 0,
       });
       return { ok: true };
     },
@@ -143,7 +155,7 @@ export function fakeMovementModule(): GameModule {
     id: 'movement',
     dependsOn: ['spatial'],
     // M4.6: `combat` reads `Steer` (steerVelocityOf), so the stand-ins register it too.
-    components: [MovePath, MoveSpeed, Immobile, SpeedFactor, Steer],
+    components: [MovePath, MoveSpeed, Immobile, SpeedFactor, SpeedSources, Steer],
     commands: [moveTo],
     systems: [
       {
@@ -193,7 +205,7 @@ export function modulesWithSkeletonMovement(): GameModule[] {
       id: 'movement',
       dependsOn: ['spatial'],
       // M4.6: `combat` reads `Steer` (steerVelocityOf), so the stand-ins register it too.
-      components: [MovePath, MoveSpeed, Immobile, SpeedFactor, Steer],
+      components: [MovePath, MoveSpeed, Immobile, SpeedFactor, SpeedSources, Steer],
       commands: [
         {
           type: MOVEMENT_COMMANDS.moveTo,

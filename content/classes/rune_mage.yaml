@@ -19,4 +19,16 @@ mp_per_level: 12
 combat: { patk: 14, pdef: 8, matk: 18, mdef: 12, atk_speed: 0.8, attack_range: 10 }
 growth: { patk: 1.1, pdef: 0.8, matk: 1.9, mdef: 1.2 }
 starting_zone: zone.greenhollow
-starting_items: [item.healing_draught]
+# M5: starter kit, granted once on the first entry into the world (ledger reason `starter_kit`);
+# equipment pieces go straight onto the paper doll, the rest into the bag (a repeated id = one more
+# piece; stackables stack).
+starting_items:
+  [
+    item.apprentice_staff,
+    item.linen_hood,
+    item.healing_draught,
+    item.healing_draught,
+    item.mana_tonic,
+  ]
+# M7 (ADR 0031): skill book order; the first three fill hotbar slots 3-5 by default.
+skills: [skill.spark_rune, skill.ward_rune, skill.frost_rune, skill.mending_rune, skill.rune_burst]

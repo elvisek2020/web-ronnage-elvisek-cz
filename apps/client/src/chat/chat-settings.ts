@@ -5,6 +5,10 @@
  * salvages valid fields, gives the rest their defaults, ignores a newer version and validates the
  * result with Zod (like `settings/settings-store.ts`); every `set()` is validated too. Storage
  * failures (private mode, quota) fall back to memory.
+ *
+ * Chat collapse (M4.8.1): field `collapsed` (the panel is hidden to a tab,
+ * `ui/chat/chat-collapse.ts`). Additive: older records without it salvage to `false`, so the
+ * version stays 1.
  */
 import { z } from 'zod';
 
@@ -24,6 +28,8 @@ export const ChatSettingsSchema = z.strictObject({
   profanityFilter: z.boolean(),
   /** The sticky channel restored with the page (a whisper target is never stored). */
   channel: z.enum(['say', 'zone']),
+  /** The panel is hidden to the small tab bottom-left (`ui/chat/chat-collapse.ts`). */
+  collapsed: z.boolean(),
 });
 export type ChatSettings = z.output<typeof ChatSettingsSchema>;
 
@@ -33,6 +39,7 @@ export const DEFAULT_CHAT_SETTINGS: ChatSettings = Object.freeze({
   bubbles: true,
   profanityFilter: true,
   channel: 'say',
+  collapsed: false,
 });
 
 export type ChatSettingsStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -73,6 +80,7 @@ export function parseChatSettings(raw: string | null): ChatSettings {
     bubbles: pick('bubbles', (v) => typeof v === 'boolean'),
     profanityFilter: pick('profanityFilter', (v) => typeof v === 'boolean'),
     channel: pick('channel', (v) => v === 'say' || v === 'zone'),
+    collapsed: pick('collapsed', (v) => typeof v === 'boolean'),
   };
   const parsed = ChatSettingsSchema.safeParse(salvaged);
   return parsed.success ? Object.freeze(parsed.data) : DEFAULT_CHAT_SETTINGS;

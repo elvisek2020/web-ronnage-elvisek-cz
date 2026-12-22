@@ -22,7 +22,8 @@ import {
   Vec2,
   ZoneId,
 } from './common';
-import { ClassAppearanceSchema } from './appearance';
+import { AssetId, ClassAppearanceSchema } from './appearance';
+import { MobFleeSchema, MobPackCallSchema, SkillRulesSchema } from './skills';
 import { MapId } from './maps';
 
 /**
@@ -64,10 +65,21 @@ export const MobAppearanceSchema = z.strictObject({
   scale: Positive.max(5).default(1),
 });
 
+/**
+ * M5 (docs/milestones/M5.md §5.2): `rare` = a named rare mob (own template, better drops, distinct
+ * nameplate colour `balance.ui.rare_mob_color`, `MobState.rare`). Zone spawns reference rare
+ * templates through `ZoneSpawn.rare`; content-build requires `rank: rare` there.
+ */
+export const MOB_RANKS = ['normal', 'rare'] as const;
+export const MobRankSchema = z.enum(MOB_RANKS);
+export type MobRank = z.output<typeof MobRankSchema>;
+
 export const MobSchema = z.strictObject({
   id: MobId,
   name_key: I18nKey,
   level: PositiveInt,
+  /** M5: normal (default) or a named rare mob. */
+  rank: MobRankSchema.default('normal'),
   appearance: MobAppearanceSchema,
   stats: CombatStatsSchema,
   ai: z
@@ -75,6 +87,10 @@ export const MobSchema = z.strictObject({
       type: z.enum(['passive', 'aggressive']),
       aggro_range: NonNegative,
       leash_range: Positive,
+      /** M7 (ADR 0031): hit -> idle mobs of the same template within the radius join in. */
+      pack_call: MobPackCallSchema.optional(),
+      /** M7: run away at low HP, then return home (`MobFleeSchema`). */
+      flee: MobFleeSchema.optional(),
     })
     .superRefine((ai, ctx) => {
       if (ai.leash_range < ai.aggro_range) {
@@ -88,14 +104,23 @@ export const MobSchema = z.strictObject({
   /** Rewards for the killer, stored for M4 (not applied in M3). */
   xp: NonNegativeInt,
   sp: NonNegativeInt,
-  /** Loot comes in M5; the reference is validated already. */
+  /** M5 (module `loot`): rolled when the mob dies; absent = the mob drops nothing. */
   drop_table: DropTableId.optional(),
   /** Seconds from the death of a mob until its replacement spawns (M3, module `spawn`). */
   respawn_s: Positive,
+  /**
+   * M7 (ADR 0031): skills the mob's AI may use on its enemy (target `enemy`, instant, checked by
+   * content-build); mobs pay no MP and ignore `level_required`.
+   */
+  skills: z.array(SkillId).max(4).default([]),
 });
 
 export const ItemTypeSchema = z.enum(['weapon', 'armor', 'consumable', 'material']);
-export const EquipSlotSchema = z.enum([
+/**
+ * Equipment slots (paper doll). M5: `right_hand` = weapon, `left_hand` = shield or focus (no
+ * two-handed weapons in M5). Must equal `EQUIP_SLOTS` of @ronnage/protocol (content-build checks).
+ */
+export const EQUIP_SLOTS = [
   'right_hand',
   'left_hand',
   'head',
@@ -103,9 +128,73 @@ export const EquipSlotSchema = z.enum([
   'legs',
   'hands',
   'feet',
-]);
+] as const;
+export const EquipSlotSchema = z.enum(EQUIP_SLOTS);
 /** Own grade ladder (F2 mechanic); `none` for starter gear. */
 export const GradeSchema = z.enum(['none', 'bronze', 'silver', 'gold', 'platinum']);
+
+/**
+ * M5: rarity tiers (label colour `balance.ui.rarity_colors`, drop tables decide how often).
+ * Ordered from the most common.
+ */
+export const RARITIES = ['common', 'uncommon', 'rare', 'epic'] as const;
+export const RaritySchema = z.enum(RARITIES);
+export type Rarity = z.output<typeof RaritySchema>;
+
+/**
+ * M5: inventory icon of an item. The client draws every id as its own simple SVG (no asset files,
+ * `apps/client/src/ui/inventory/item-icons.ts`); unknown ids never reach the client because the
+ * schema rejects them.
+ */
+export const ITEM_ICONS = [
+  'sword',
+  'cudgel',
+  'mace',
+  'staff',
+  'shield',
+  'focus',
+  'helmet',
+  'hood',
+  'chest_heavy',
+  'chest_light',
+  'robe',
+  'gloves',
+  'boots',
+  'legs',
+  'potion_red',
+  'potion_blue',
+  'hide',
+  'fang',
+  'shell',
+  'silk',
+  'bone',
+  'ore',
+  'herb',
+  'gem',
+  'junk',
+] as const;
+export const ItemIconSchema = z.enum(ITEM_ICONS);
+export type ItemIcon = z.output<typeof ItemIconSchema>;
+
+/**
+ * M5: stat bonuses of an equipped item, flat amounts added AFTER the attribute factors of
+ * `derivePlayerStats` (`atk_speed_pct` multiplies the attack speed: +10 = 10 % faster). Summed over
+ * all equipped items by `gearBonusOf` (@ronnage/shared). Every field optional, at least one set.
+ */
+export const ItemStatsSchema = z
+  .strictObject({
+    patk: NonNegativeInt.optional(),
+    pdef: NonNegativeInt.optional(),
+    matk: NonNegativeInt.optional(),
+    mdef: NonNegativeInt.optional(),
+    atk_speed_pct: z.number().int().min(-50).max(100).optional(),
+    max_hp: NonNegativeInt.optional(),
+    max_mp: NonNegativeInt.optional(),
+  })
+  .refine((stats) => Object.values(stats).some((v) => v !== undefined && v !== 0), {
+    error: 'stats must set at least one non-zero bonus',
+  });
+export type ItemStats = z.output<typeof ItemStatsSchema>;
 
 const EQUIPMENT_TYPES: ReadonlySet<string> = new Set(['weapon', 'armor']);
 
@@ -113,15 +202,31 @@ export const ItemSchema = z
   .strictObject({
     id: ItemId,
     name_key: I18nKey,
+    /** M5: optional flavour line in the tooltip. */
+    description_key: I18nKey.optional(),
     type: ItemTypeSchema,
     slot: EquipSlotSchema.optional(),
     grade: GradeSchema.default('none'),
-    stats: CombatStatsSchema.partial().optional(),
+    /** M5: label colour and drop rarity tier. */
+    rarity: RaritySchema.default('common'),
+    /** M5: inventory icon (procedural SVG on the client). */
+    icon: ItemIconSchema,
+    /**
+     * M5: 3D model shown in the character's hand when equipped (an asset with a
+     * `visuals.characters.gear` mount; content-build checks). Absent = no model (armour, focus).
+     */
+    visual: AssetId.optional(),
+    /** M5: equippable only by these classes; absent = every class. */
+    classes: z.array(ClassId).min(1).optional(),
+    /** M5: minimum character level to equip (or use). */
+    req_level: PositiveInt.default(1),
+    stats: ItemStatsSchema.optional(),
     use: z
       .strictObject({ kind: z.enum(['restore_hp', 'restore_mp']), amount: PositiveInt })
       .optional(),
     /** Base price in currency units (shops may override). */
     price: NonNegativeInt,
+    /** Stacks up to `balance.inventory.max_stack` (equipment never stacks). */
     stackable: z.boolean(),
     enchantable: z.boolean().default(false),
   })
@@ -132,53 +237,18 @@ export const ItemSchema = z
     if (equipment && !item.slot) issue('slot', `${item.type} must have a slot`);
     if (!equipment && item.slot) issue('slot', `only weapon/armor may have a slot`);
     if (!equipment && item.stats) issue('stats', `only weapon/armor may have stats`);
+    if (!equipment && item.visual) issue('visual', `only weapon/armor may have a visual`);
+    if (!equipment && item.classes) issue('classes', `only weapon/armor may be class-bound`);
     if (equipment && item.stackable) issue('stackable', `${item.type} must not be stackable`);
     if (!equipment && item.enchantable) issue('enchantable', `only weapon/armor are enchantable`);
+    if (item.type === 'weapon' && item.slot && item.slot !== 'right_hand') {
+      issue('slot', 'a weapon goes to right_hand (shields and foci are armor in left_hand)');
+    }
     if (item.type === 'consumable' && !item.use) issue('use', 'consumable must define use');
     if (item.type !== 'consumable' && item.use) issue('use', 'only consumables may define use');
   });
 
-export const SkillLevelSchema = z.strictObject({
-  level: PositiveInt,
-  req_char_level: PositiveInt,
-  mp_cost: NonNegativeInt,
-  cooldown_s: NonNegative,
-  cast_s: NonNegative,
-  range: Positive,
-  power: NonNegative,
-});
-
-export const SkillSchema = z.strictObject({
-  id: SkillId,
-  name_key: I18nKey,
-  classes: z.array(ClassId).min(1),
-  levels: z
-    .array(SkillLevelSchema)
-    .min(1)
-    .superRefine((levels, ctx) => {
-      levels.forEach((entry, index) => {
-        if (entry.level !== index + 1) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [index, 'level'],
-            message: `levels must be listed as 1, 2, 3, ... (expected ${index + 1})`,
-          });
-        }
-        const previous = levels[index - 1];
-        if (previous && entry.req_char_level < previous.req_char_level) {
-          ctx.addIssue({
-            code: 'custom',
-            path: [index, 'req_char_level'],
-            message: 'req_char_level must not decrease between skill levels',
-          });
-        }
-      });
-    }),
-  effect: z.strictObject({
-    kind: z.enum(['physical_damage', 'magic_damage', 'heal']),
-    scaling: z.enum(['patk', 'matk']),
-  }),
-});
+// M7 (ADR 0031): the skill schema moved to ./skills.ts (effect union, flat records, no ranks).
 
 /** Reports an issue on `max` when `min > max`. */
 function minNotAboveMax(value: { min: number; max: number }, ctx: z.RefinementCtx) {
@@ -212,9 +282,27 @@ export const DropTableSchema = z.strictObject({
  * checks it exists); the circle form (`center` + `radius`) is for zones without a map (tests).
  * `count` mobs live in the spawn at once; each respawns `respawn_s` after its death.
  */
+/**
+ * M5 (docs/milestones/M5.md §5.2): each time a slot of the spawn (re)spawns, the `rare.mob` template
+ * appears instead of `mob` with probability `chance` (a named rare mob, `rank: rare`).
+ */
+export const RareSpawnSchema = z.strictObject({ mob: MobId, chance: Probability });
+export type RareSpawn = z.output<typeof RareSpawnSchema>;
+
 export const ZoneSpawnSchema = z.union([
-  z.strictObject({ mob: MobId, count: PositiveInt, area: z.string().min(1) }),
-  z.strictObject({ mob: MobId, count: PositiveInt, center: Vec2, radius: NonNegative }),
+  z.strictObject({
+    mob: MobId,
+    count: PositiveInt,
+    area: z.string().min(1),
+    rare: RareSpawnSchema.optional(),
+  }),
+  z.strictObject({
+    mob: MobId,
+    count: PositiveInt,
+    center: Vec2,
+    radius: NonNegative,
+    rare: RareSpawnSchema.optional(),
+  }),
 ]);
 export type ZoneSpawn = z.output<typeof ZoneSpawnSchema>;
 
@@ -360,6 +448,12 @@ export const ClassSchema = z.strictObject({
   growth: ClassGrowthSchema,
   starting_zone: ZoneId,
   starting_items: z.array(ItemId).default([]),
+  /**
+   * M7 (ADR 0031): skills of the class in skill book order. A skill is known from its
+   * `level_required`; the first `balance.skills.hotbar_slots - 2` entries fill the default hotbar
+   * after the attack and sit actions. A new class with its own skills needs only YAML.
+   */
+  skills: z.array(SkillId).max(12).default([]),
 });
 
 export const ShopSchema = z.strictObject({
@@ -492,6 +586,11 @@ export const RegenRulesSchema = z.strictObject({
   player_hp_pct_per_s: z.number().min(0).max(1),
   player_mp_pct_per_s: z.number().min(0).max(1),
   mob_hp_pct_per_s: z.number().min(0).max(1),
+  /**
+   * M4.8 (ADR 0025): multiplier of the player HP and MP regeneration while the character sits
+   * (`rest` module, `vitals.RegenFactor`). 1 = sitting gives no bonus. Range 1-10.
+   */
+  sit_factor: z.number().min(1).max(10),
 });
 
 /** Mob spawning (M3, module `spawn`). */
@@ -610,6 +709,48 @@ export const ConBandRulesSchema = z
 /** M4.5: presentation rules shared by server-side tools and the client build (`balance.ui`). */
 export const UiRulesSchema = z.strictObject({
   con_bands: ConBandRulesSchema,
+  /** M5: label / tooltip colour of each rarity tier (loot labels, inventory, chat Deník). */
+  rarity_colors: z.strictObject({
+    common: HexColor,
+    uncommon: HexColor,
+    rare: HexColor,
+    epic: HexColor,
+  }),
+  /** M5: nameplate colour of named rare mobs (shown together with a star marker). */
+  rare_mob_color: HexColor,
+  /**
+   * M5.1 (optional, additive): nameplate colour of town invasion mobs (`MobState.eventMob`);
+   * absent = `rare_mob_color`.
+   */
+  event_mob_color: HexColor.optional(),
+});
+
+/** M5: inventory rules (modules `inventory`, server InventoryService). */
+export const InventoryRulesSchema = z.strictObject({
+  /** Bag slots per character (`bag:0` .. `bag:<slots-1>`; protocol cap `INVENTORY_LIMITS.maxBagSlots`). */
+  slots: PositiveInt,
+  /** Largest stack of a stackable item (protocol cap `PROTOCOL_LIMITS.maxQty`). */
+  max_stack: PositiveInt,
+  /** Seconds between two uses of consumables (shared by all consumables). */
+  use_cooldown_s: NonNegative,
+});
+
+/** M5: ground loot (module `loot`, docs/milestones/M5.md §4.3). */
+export const LootRulesSchema = z.strictObject({
+  /** The top damage dealer owns a drop this long; after that anybody may pick it up (s). */
+  protect_s: NonNegative,
+  /** A drop nobody picked up disappears this long after it fell (s, > protect_s). */
+  despawn_s: Positive,
+  /** A character picks a drop up within this distance (m, centre to drop). */
+  pickup_range_m: Positive,
+  /** A farther drop up to this distance is walked to first (like an attack approach), else refused. */
+  approach_max_m: Positive,
+  /** `loot_pickup_nearest` looks for pickable drops within this radius (m). */
+  nearest_radius_m: Positive,
+  /** Several drops of one kill are spread on a golden-angle spiral of this radius (m). */
+  scatter_radius_m: NonNegative,
+  /** Zone safety cap: beyond it the oldest unclaimed drop is removed first (`evicted`). */
+  max_ground_items: PositiveInt,
 });
 
 /** content/balance.yaml: tunable constants used by @ronnage/shared formulas and the sim. */
@@ -620,7 +761,10 @@ export const BalanceSchema = z.strictObject({
     exponent: Positive,
     max_level: z.number().int().min(2),
   }),
-  inventory: z.strictObject({ slots: PositiveInt }),
+  /** M5: bag size, stack size and consumable cooldown. */
+  inventory: InventoryRulesSchema,
+  /** M5: ground loot rules (protection, despawn, pickup range). */
+  loot: LootRulesSchema,
   /** The single in-game currency (MVP): dropped by mobs, used by shops. */
   currency: z.strictObject({ id: CurrencyId, name_key: I18nKey }),
   /** Character creation rules (M1). Name validation: `validateCharacterName` in @ronnage/shared. */
@@ -643,6 +787,8 @@ export const BalanceSchema = z.strictObject({
   stats: StatRulesSchema,
   /** Difficulty colour bands (M4.5; client nameplates, minimap, target frame). */
   ui: UiRulesSchema,
+  /** M7 (ADR 0031): global cooldown, skill rolls, effect cap, mob skill use, hotbar size. */
+  skills: SkillRulesSchema,
 });
 
 /**
@@ -657,8 +803,6 @@ export type ItemType = z.output<typeof ItemTypeSchema>;
 export type EquipSlot = z.output<typeof EquipSlotSchema>;
 export type Grade = z.output<typeof GradeSchema>;
 export type Item = z.output<typeof ItemSchema>;
-export type SkillLevel = z.output<typeof SkillLevelSchema>;
-export type Skill = z.output<typeof SkillSchema>;
 export type DropEntry = z.output<typeof DropEntrySchema>;
 export type DropTable = z.output<typeof DropTableSchema>;
 export type Zone = z.output<typeof ZoneSchema>;
@@ -678,6 +822,8 @@ export type ProgressionRules = z.output<typeof ProgressionRulesSchema>;
 export type StatRules = z.output<typeof StatRulesSchema>;
 export type ConBandRules = z.output<typeof ConBandRulesSchema>;
 export type UiRules = z.output<typeof UiRulesSchema>;
+export type InventoryRules = z.output<typeof InventoryRulesSchema>;
+export type LootRules = z.output<typeof LootRulesSchema>;
 export type ClassGrowth = z.output<typeof ClassGrowthSchema>;
 export type MobAppearance = z.output<typeof MobAppearanceSchema>;
 export type I18nCatalog = z.output<typeof I18nCatalogSchema>;

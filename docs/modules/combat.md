@@ -61,9 +61,9 @@ dálku), LOS ani tabulku hrozby.
 | `combat.attack` | `{ entityId, seq? }`   | `attack {entityId, seq}` (5/s) | `invalid_payload` → `invalid_actor` → `dead` → `not_found` → `not_attackable` → `out_of_range` → `target_dead` |
 
 - **`combat.target`**: payload (`entityId` celé číslo ≥ 0 nebo `null`). `null` → jen kontrola 1,
-  odebere `Target` a ukončí běžící auto-útok (`auto_attack_stopped`, důvod `command`), viz
-  rozhodnutí níže. Jinak kontroly 1, 3, 4 a 6 (mrtvý cíl i vlastní frakci lze vybrat, mrtvý aktér
-  ne) → `Target`. Výběr nemá události.
+  odebere `Target`, ukončí běžící auto-útok (`auto_attack_stopped`, důvod `command`), viz
+  rozhodnutí níže, a vždy vydá `combat.target_cleared` (M7). Jinak kontroly 1, 3, 4 a 6 (mrtvý
+  cíl i vlastní frakci lze vybrat, mrtvý aktér ne) → `Target`. Výběr nemá události.
 - **`combat.attack`**: payload (`entityId` celé číslo ≥ 0, `seq` volitelně uint32), pak
   `startAutoAttack(actor, entityId, { seq })`.
 
@@ -142,11 +142,18 @@ Celý běh je v `profiled(ctx, COMBAT_SECTION, …)` (měření je volitelné a 
 
 ## Události
 
-| Událost (`SimEvents`)        | Payload                                 | Kdo ji emituje         | Kdo poslouchá                                                            |
-| ---------------------------- | --------------------------------------- | ---------------------- | ------------------------------------------------------------------------ |
-| `combat.auto_attack_started` | `{ entity, target }`                    | `startAutoAttack`      | server (`auto_attack` vlastníkovi)                                       |
-| `combat.auto_attack_stopped` | `{ entity, target, reason }`            | `stopAutoAttack`       | server (`auto_attack {target: null, reason}`), `ai` (při dalším myšlení) |
-| `combat.attack_resolved`     | `{ src, dst, dmg, crit, miss, killed }` | systém `combat.update` | server (dávka `combat_events`, metriky)                                  |
+| Událost (`SimEvents`)        | Payload                                 | Kdo ji emituje                | Kdo poslouchá                                                                      |
+| ---------------------------- | --------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
+| `combat.auto_attack_started` | `{ entity, target }`                    | `startAutoAttack`             | server (`auto_attack` vlastníkovi), `rest` (vstání `action`, M4.8)                 |
+| `combat.auto_attack_stopped` | `{ entity, target, reason }`            | `stopAutoAttack`              | server (`auto_attack {target: null, reason}`), `ai` (při dalším myšlení)           |
+| `combat.attack_resolved`     | `{ src, dst, dmg, crit, miss, killed }` | systém `combat.update`        | server (dávka `combat_events`, metriky), `locomotion`, `rest` (vstání `dst`, M4.8) |
+| `combat.target_cleared`      | `{ entity }`                            | příkaz `combat.target {null}` | `skills` (zahodí obnovení auto-útoku po sesílání, M7 oprava z revize)              |
+
+Sezení (M4.8, modul [rest](rest.md)): `combat` o sezení neví. Modul `rest` poslouchá
+`combat.auto_attack_started` (sedící útočník vstane s důvodem `action`) a `combat.attack_resolved`
+(sedící `dst` vstane s důvodem `attacked`, i při minutí). Příkaz `rest.sit` naopak sám ukončí
+běžící auto-útok přes `stopAutoAttack(…, 'command')`, než postava usedne. Chování `combat` se tím
+nemění.
 
 ## Data a balanc
 
@@ -199,7 +206,7 @@ v `CombatStats` (vitals; hráčům je od M4 počítá `derivePlayerStats` z atri
   padne do zdi nebo za okraj zóny; místo `target_lost` se proto jednou zkusí stojící cíl. Bez
   nového čísla v balancu.
 - **Dopad na hru (testy):** mob s 5,5 m/s udrží krok s řízeným chodcem a dál sekne, mob
-  s 3 m/s ho nedožene; odemčený běžec (7 m/s) uteče i vlkovi s 6 m/s za `leash_range`.
+  s 3 m/s ho nedožene; odemčený běžec (7 m/s v testech, ve hře od M4.8.1 9 m/s) uteče i vlkovi s 6 m/s za `leash_range`.
 
 ## Testy
 
@@ -237,3 +244,21 @@ a udeří, s 3 m/s ne. AI scénáře s řízenými hráči jsou v `ai.test.ts`.
 `min_damage`, `pdef` 0, čistota).
 
 Invariant pro `tools/sim-runner` (W5): žádný `AutoAttack` u mrtvého útočníka.
+
+## M7 (ADR 0031)
+
+- **Efektivní vlastnosti:** `updateAttacker` a úder čtou `vitals.effectiveCombatStats`
+  (`CombatStats` × `StatModifiers` z modulu `effects`) pro útočníka i `pdef` obránce, takže
+  posílení a oslabení mění auto-útok i interval úderů (`SwingTimer` = `1 / atkSpeed` po
+  modifikátorech). Bez účinků je výsledek stejný jako dřív (vrací se přímo `CombatStats`).
+- **Znehybněný útočník:** `planMove` pronásledování selže s `immobile` (oslabení `root`) → stejně
+  jako `busy`: útok trvá a nový pokus přijde po `repath_interval_ms`; na dosah se dál útočí.
+- **`delaySwing(ctx, entity, untilMs)`:** `SwingTimer.readyAtMs = max(současný, untilMs)`. Volá
+  ho `skills` při provedení dovednosti (o jeden tick), aby dovednost a úder nepadly do stejného
+  ticku. Okamžitá dovednost auto-útok neruší, sesílání ho zastaví a po dokončení obnoví
+  (`startAutoAttack`), zastavení přes `stopAutoAttack` je pak `command`.
+- `combat.auto_attack_started` vlastní entity přeruší její sesílání (odběr v `skills`).
+
+Testy: `effects/effects.test.ts` (buff a oslabení mění poškození, rychlost útoku zkrátí interval,
+znehybněný útočník drží útok), `skills/skills.test.ts` (`delaySwing`, obnovení útoku po
+sesílání).

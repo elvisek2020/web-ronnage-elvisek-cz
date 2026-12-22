@@ -1,0 +1,11 @@
+id: item.wolfrunner_boots
+name_key: item.wolfrunner_boots.name
+type: armor
+slot: feet
+rarity: uncommon
+icon: boots
+req_level: 3
+stats: { pdef: 3 }
+price: 120
+stackable: false
+enchantable: false

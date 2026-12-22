@@ -1,0 +1,37 @@
+# M5.1 broken fixture (docs/milestones/M5.1.md §5.3): four checkEvents errors, see README.md.
+timezone: Europe/Prague
+invasions:
+  - id: event.ghost_raid
+    name_key: item.bone_charm.name
+    zone: zone.ghost_marsh
+    # Error 1: the zone has no such area.
+    area: gate
+    target: { x: 50, z: 50 }
+    spawn: { center: { x: 70, z: 50 }, radius: 2 }
+    announce_s: 5
+    duration_s: 60
+    wave_gap_s: 1
+    wave_interval_s: 30
+    result_s: 5
+    # Error 3: fewer than the largest wave (2 mobs).
+    max_alive: 1
+    waves:
+      # Error 2: mob.ghost_hound has a drop_table.
+      - mobs: [{ mob: mob.ghost_hound, count: 2 }]
+    contribution: { heal_weight: 1 }
+    reward:
+      min_share: 0.05
+      hold_s: 60
+      xp: 10
+      sp: 1
+      currency: 5
+      item_chance: 0
+      items: []
+xp_boost:
+  max_factor: 2
+  manual_max_hours: 24
+  windows: []
+schedule:
+  invasions:
+    # Error 4: no such invasion.
+    - { event: event.missing, days: [sat], at: '19:00' }

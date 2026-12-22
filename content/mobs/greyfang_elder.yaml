@@ -1,0 +1,23 @@
+# M5: named rare wolf of the forest hollow (zone spawn `rare` of the grey wolves, chance 0.05).
+id: mob.greyfang_elder
+name_key: mob.greyfang_elder.name
+level: 4
+rank: rare
+appearance: { model: wolf, color: '#c9ccd1', scale: 1.25 }
+stats:
+  {
+    hp: 210,
+    mp: 0,
+    patk: 16,
+    pdef: 14,
+    matk: 0,
+    mdef: 10,
+    atk_speed: 1.2,
+    move_speed: 5.8,
+    attack_range: 1.8,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26 }
+xp: 160
+sp: 12
+drop_table: drop.greyfang_elder
+respawn_s: 15

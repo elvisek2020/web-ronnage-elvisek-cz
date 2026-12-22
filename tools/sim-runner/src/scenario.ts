@@ -7,12 +7,22 @@
  * - `walkers`: N players spawn through `presence.spawn` in tick 1 and keep walking to random
  *   walkable targets with `movement.move_to`, which exercises movement + AOI on the real map.
  *   M4.5: every walker with an even index sends `locomotion.set_run {run: true}` once in tick 2
- *   and runs from then on.
+ *   and runs from then on. M4.8: every 10th walker (`isSitter`) sits down (`rest.sit {sit:
+ *   true}`) whenever it arrives and rests through its idle pause; its next `move_to` stands it
+ *   up again (the sim does that, the scenario sends no `sit: false`).
  * - `combat` (M3.md §8, src/combat-scenario.ts): walkers of which every 2nd fights mobs (M4.5:
  *   the fighters run too, so combat locks them).
  * - `steer` (M4.6, docs/milestones/M4.6.md §9.1, src/steer-scenario.ts): walkers steer with
  *   `movement.steer` through a simulated network, and a client `SteerPredictor` per walker
  *   measures the prediction desync.
+ * - `loot` (M5, docs/milestones/M5.md §7, src/loot-scenario.ts): the combat scenario whose
+ *   fighters start with their starter kit, pick up their drops, equip better items, drink draughts
+ *   and destroy junk; commits through the fake InventoryService `autoCommitInventory`.
+ * - `skills` (M7, docs/milestones/M7.md §7.4, src/skills-scenario.ts): the combat scenario whose
+ *   fighters are of the classes with skills (in turn) and use their known skills on their target
+ *   whenever the snapshot says ready, besides the auto-attack.
+ * - `invasion` (M5.1, docs/milestones/M5.1.md §6.6, src/invasion-scenario.ts): the content's town
+ *   invasion against a small party of bots; stops when the invasion ended and its rewards are out.
  * Every scenario enqueues `spawn.populate` for its zone in tick 1 (mobs + AI run in all of them).
  */
 import type { ContentBundle } from '@ronnage/content-schema';
@@ -25,6 +35,7 @@ import {
   MOVEMENT_COMMANDS,
   Position,
   PRESENCE_COMMANDS,
+  REST_COMMANDS,
   SPAWN_COMMANDS,
   VITALS_COMMANDS,
   type EntityId,
@@ -34,20 +45,33 @@ import {
   type Rng,
   type SetRunPayload,
   type Simulation,
+  type SitPayload,
+  type SpawnInventory,
   type SpawnPayload,
   type TickReport,
 } from '@ronnage/sim';
 import type { Invariant } from './index';
 import {
   createCombatInvariants,
+  createEventInvariants,
   createLocomotionInvariants,
   createMovementInvariants,
   createProgressionInvariants,
+  createRestInvariants,
+  createSkillInvariants,
   createSteerInvariants,
 } from './invariants';
 import { cellIndexAt, reachableFrom, ScenarioError, scenarioGrid, type ScenarioGrid } from './nav';
 
-export const SCENARIOS = ['idle', 'walkers', 'combat', 'steer'] as const;
+export const SCENARIOS = [
+  'idle',
+  'walkers',
+  'combat',
+  'steer',
+  'loot',
+  'skills',
+  'invasion',
+] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
 /** Mixed into the run seed for the scenario PRNG (M2.md §8.1). */
@@ -65,6 +89,40 @@ export const WALKER_DEFAULTS = {
   /** Random tries per target pick before the walker idles again. */
   targetAttempts: 16,
 } as const;
+
+/** M4.8: walkers whose index has this remainder modulo 10 sit down at their idle pauses. */
+export const SITTER_REMAINDER = 5;
+
+/** M4.8: default sitter pick of the walkers scenario: a deterministic 10 % (no PRNG draw). */
+export function isSitter(index: number): boolean {
+  return index % 10 === SITTER_REMAINDER;
+}
+
+/** M4.8: `rest.sit {sit: true}` commands of the sitters and the resulting stand-ups. */
+export interface SitStats {
+  issued: number;
+  accepted: number;
+  /** Refused sits by `CommandResult.reason` (e.g. `in_combat` after a mob's hit). */
+  rejected: Record<string, number>;
+  /** `rest.sit_changed {sitting: false}` of walkers by reason (`action`, `attacked`, …). */
+  stoodUp: Record<string, number>;
+}
+
+/** One line of sit statistics for the CLI. */
+export function formatSitStats(stats: SitStats): string {
+  const part = (record: Readonly<Record<string, number>>): string =>
+    Object.entries(record)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, count]) => `${key} ${count}`)
+      .join(', ');
+  const rejected = part(stats.rejected);
+  const stood = part(stats.stoodUp);
+  return (
+    `sits ${stats.issued}: accepted ${stats.accepted}` +
+    (rejected.length > 0 ? `, rejected (${rejected})` : '') +
+    (stood.length > 0 ? `, stood up (${stood})` : '')
+  );
+}
 
 /**
  * Reason the movement skeleton (designer phase, before the sim writer lands) returns for every
@@ -108,6 +166,36 @@ export interface CombatStats {
   highestLevel: number;
 }
 
+/** M7: statistics of the `skills` scenario (src/skills-scenario.ts). */
+export interface SkillStats {
+  /** Fighters per class id (classes with skills, in turn). */
+  classes: Record<string, number>;
+  /** `skills.use` commands of fighters (the sim answered). */
+  issued: number;
+  accepted: number;
+  /** Refused uses by `CommandResult.reason`. */
+  rejected: Record<string, number>;
+  /** `skills.used` of players / of mobs by skill id (executions, cast skills at completion). */
+  uses: Record<string, number>;
+  mobUses: Record<string, number>;
+  /** `skills.cast_started`, completed casts and interrupted casts by reason (players and mobs). */
+  casts: { started: number; completed: number; interrupted: Record<string, number> };
+  /** `skills.hit` (misses included) and misses, `skills.healed`, `skills.taunted`. */
+  hits: number;
+  misses: number;
+  heals: number;
+  taunts: number;
+  /** `effects.applied` (new / refreshed), `effects.ticked`, `effects.removed` by reason. */
+  effects: {
+    applied: number;
+    refreshed: number;
+    ticks: number;
+    removed: Record<string, number>;
+  };
+  /** `skills.learned` events (skills unlocked by level-ups). */
+  learned: number;
+}
+
 /** M4.6: statistics of the `steer` scenario (src/steer-scenario.ts). */
 export interface SteerStats {
   /** New steering intents (new `seq`, angle or null) the sim answered; `noTarget` stays 0. */
@@ -137,13 +225,60 @@ export interface DesyncSummary {
   latency: { baseMs: number; jitterMs: number };
 }
 
+/** M5: statistics of the `loot` scenario (src/loot-scenario.ts). */
+export interface LootStats {
+  /** `loot.dropped` (any killer). */
+  drops: number;
+  /** `loot.picked_up` (committed pickups). */
+  pickups: number;
+  /** `loot.pickup_nearest` commands of fighters and their outcome. */
+  pickupRequests: { issued: number; accepted: number; rejected: Record<string, number> };
+  /** `loot.pickup_failed` by reason (arrival failures, refused commits). */
+  pickupFailures: Record<string, number>;
+  /** `loot.removed` by reason. */
+  removed: Record<string, number>;
+  /** Applied `inventory.committed` of fighters' equip / use / destroy mutations. */
+  equips: number;
+  uses: number;
+  destroys: number;
+  /** `spawn.mob_spawned` of `rank: rare` templates. */
+  rareSpawns: number;
+  /** Every `inventory.committed` and every `inventory.mutation_failed` by reason. */
+  commits: number;
+  commitFailures: Record<string, number>;
+}
+
+/** M5.1: statistics and acceptance problems of the `invasion` scenario (src/invasion-scenario.ts). */
+export interface InvasionStats {
+  eventId: string;
+  outcome: string | null;
+  waves: number;
+  wavesCleared: number;
+  contributors: number;
+  eligible: number;
+  rewarded: number;
+  /** Planned rewards of characters absent at success (held). */
+  held: number;
+  forfeited: number;
+  /** Ticks from the start command to `ended` (0 when it never ended). */
+  durationTicks: number;
+  /** Characters by role (`warden-0` …) and their final points. */
+  points: Record<string, number>;
+  leaverLeft: boolean;
+  leaverBack: boolean;
+  /** Acceptance problems found by `evaluateInvasion` (empty = ok). */
+  problems: string[];
+}
+
 export interface ScenarioSummary {
   scenario: ScenarioName;
   zoneId?: string;
   /** Outcome of `spawn.populate` for the zone ('ok' or the failure reason; M3.md §8). */
   populate?: string;
-  /** Combat statistics (scenario `combat` only). */
+  /** Combat statistics (scenarios `combat` and `skills`). */
   combat?: CombatStats;
+  /** M7: skill statistics (scenario `skills` only). */
+  skills?: SkillStats;
   walkers?: number;
   /** Walkers whose `presence.spawn` succeeded. */
   spawned?: number;
@@ -151,10 +286,16 @@ export interface ScenarioSummary {
   spawnFailures?: Record<string, number>;
   /** M4.5: walkers whose `locomotion.set_run {run: true}` was accepted (they run). */
   running?: number;
+  /** M4.8: sit commands of the sitters (scenarios `walkers` and `combat`). */
+  sits?: SitStats;
   moves?: MoveStats;
   /** M4.6: steering statistics and the measured desync (scenario `steer` only). */
   steer?: SteerStats;
   desync?: DesyncSummary;
+  /** M5: loot statistics (scenario `loot` only). */
+  loot?: LootStats;
+  /** M5.1: invasion statistics and acceptance problems (scenario `invasion` only). */
+  invasion?: InvasionStats;
 }
 
 export interface Scenario {
@@ -164,6 +305,8 @@ export interface Scenario {
   beforeTick(sim: Simulation, tick: number): void;
   afterTick(sim: Simulation, report: TickReport): void;
   summary(): ScenarioSummary;
+  /** M5.1: true when the scenario is finished and the run may stop early (scenario `invasion`). */
+  done?(sim: Simulation): boolean;
 }
 
 export type MoveVerdict =
@@ -238,8 +381,9 @@ export function populateTracker(zoneId: string) {
 }
 
 /**
- * Invariants of every scenario: M2 movement/AOI, the M3 combat, the M4 progression and the M4.5
- * locomotion ones.
+ * Invariants of every scenario: M2 movement/AOI, the M3 combat, the M4 progression, the M4.5
+ * locomotion, the M4.6 steering, the M4.8 rest, the M7 skill and the M5.1 event ones (mobs use skills in every
+ * scenario, the M7 checks are cheap: a few component queries per tick).
  */
 export function scenarioInvariants(content: ContentBundle): Invariant[] {
   return [
@@ -248,6 +392,10 @@ export function scenarioInvariants(content: ContentBundle): Invariant[] {
     ...createProgressionInvariants(content),
     ...createLocomotionInvariants(content),
     ...createSteerInvariants(),
+    ...createRestInvariants(),
+    ...createSkillInvariants(content),
+    // M5.1: invasion mobs and rewards (no-ops while no invasion runs).
+    ...createEventInvariants(content),
   ];
 }
 
@@ -281,17 +429,23 @@ export interface WalkersOptions {
   idleMaxTicks?: number;
 }
 
-/** Hooks of the combat scenario into the walkers scenario (internal). */
-interface WalkerHooks {
+/** Hooks of the combat and loot scenarios into the walkers scenario (internal). */
+export interface WalkerHooks {
   /** Walkers for which this returns true never get random walk targets (fighters). */
   noWalk?: (index: number) => boolean;
   /** M4.5: walkers that send `locomotion.set_run {run: true}` in tick 2 (default: even index). */
   run?: (index: number) => boolean;
+  /** M4.8: walkers that sit down at their idle pauses (default: `isSitter`). */
+  sit?: (index: number) => boolean;
+  /** M7: class of walker `index` (undefined = the default: the first class by id). */
+  classOf?: (index: number) => string | undefined;
   /** Start position override for walker `index` (undefined = default pick). */
   start?: (
     index: number,
     pick: () => { x: number; z: number; heading: number } | null,
   ) => { x: number; z: number; heading: number } | null | undefined;
+  /** M5: spawn inventory of walker `index` (undefined = empty, the pre-M5 behaviour). */
+  inventory?: (index: number, classId: string) => SpawnInventory | undefined;
 }
 
 interface Walker {
@@ -353,6 +507,12 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
   let spawned = 0;
   let running = 0;
   const runs = hooks.run ?? ((index: number): boolean => index % 2 === 0);
+  const sitters = hooks.sit ?? isSitter;
+  const sits: SitStats = { issued: 0, accepted: 0, rejected: {}, stoodUp: {} };
+  /** Sitter entities with a `rest.sit` queued for the next step (resolved in afterTick). */
+  const pendingSits = new Set<EntityId>();
+  /** Entities that ever sent `rest.sit` (their stand-ups are counted). */
+  const sitterEntities = new Set<EntityId>();
 
   /** A random reachable walkable point within `radius` of (x, z), or null. */
   const pickTarget = (x: number, z: number): { x: number; z: number } | null => {
@@ -389,12 +549,15 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
         // Walker 0 uses the zone spawn point (saved position null), the others random spots.
         walkers.forEach((walker, i) => {
           const custom = hooks.start?.(i, pickStart);
+          const walkerClass = hooks.classOf?.(i) ?? classId;
+          const inventory = hooks.inventory?.(i, walkerClass);
           const payload: SpawnPayload = {
             characterId: walker.characterId,
             name: walker.characterId,
-            classId,
+            classId: walkerClass,
             zoneId,
             position: custom !== undefined ? custom : i === 0 ? null : pickStart(),
+            ...(inventory ? { inventory } : {}),
           };
           sim.enqueue({ type: PRESENCE_COMMANDS.spawn, actor: null, payload });
         });
@@ -426,6 +589,13 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
         if (walker.walking) {
           if (isMoving(sim.world, entity)) continue;
           idle(walker, tick); // arrived (or the move was trivial)
+          if (sitters(index)) {
+            // M4.8: rest through the idle pause; the next move_to stands the walker up.
+            const payload: SitPayload = { sit: true };
+            sim.enqueue({ type: REST_COMMANDS.sit, actor: entity, payload });
+            pendingSits.add(entity);
+            sitterEntities.add(entity);
+          }
           continue;
         }
         if (tick < walker.idleUntil) continue;
@@ -457,6 +627,13 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
           if (result.ok) running++;
           continue;
         }
+        if (command.type === REST_COMMANDS.sit) {
+          if (command.actor === null || !pendingSits.delete(command.actor)) continue;
+          sits.issued++;
+          if (result.ok) sits.accepted++;
+          else sits.rejected[result.reason] = (sits.rejected[result.reason] ?? 0) + 1;
+          continue;
+        }
         if (command.type !== MOVEMENT_COMMANDS.moveTo || command.actor === null) continue;
         const walker = pending.get(command.actor);
         if (!walker) continue;
@@ -470,6 +647,12 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
           idle(walker, report.tick);
         }
       }
+      for (const event of report.events) {
+        if (event.type !== 'rest.sit_changed' || event.payload.sitting) continue;
+        if (!sitterEntities.has(event.payload.entity)) continue;
+        const { reason } = event.payload;
+        sits.stoodUp[reason] = (sits.stoodUp[reason] ?? 0) + 1;
+      }
     },
 
     summary: () => {
@@ -480,6 +663,7 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
         spawned,
         spawnFailures: { ...spawnFailures },
         running,
+        sits: { ...sits, rejected: { ...sits.rejected }, stoodUp: { ...sits.stoodUp } },
         moves: { ...stats, rejected: { ...stats.rejected } },
       };
       if (populate.outcome !== undefined) summary.populate = populate.outcome;

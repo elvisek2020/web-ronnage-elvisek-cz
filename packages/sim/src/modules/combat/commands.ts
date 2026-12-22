@@ -16,7 +16,7 @@ const reject = (reason: string): CommandResult => ({ ok: false, reason });
  * `combat.target` (M3.md §5.4): select or clear the actor's Target. Payload first; `null` clears
  * (actor check only) and ends a running auto-attack (`auto_attack_stopped`, reason `command`);
  * otherwise checks 1, 3, 4 and 6 (dead targets and the own faction may be selected, a dead actor
- * may not). Selecting emits no events.
+ * may not). Clearing emits `combat.target_cleared` (M7); selecting emits no events.
  */
 export const targetCommand: CommandHandler<TargetPayload> = {
   type: COMBAT_COMMANDS.target,
@@ -39,6 +39,7 @@ export const targetCommand: CommandHandler<TargetPayload> = {
       // Clearing the selection (Esc) also ends a running auto-attack: a player standing in reach
       // has no other way to stop swinging (`movement.stop` is silent when not walking).
       stopAutoAttack(ctx, actor, 'command');
+      ctx.bus.emit('combat.target_cleared', { entity: actor });
       return { ok: true };
     }
     const failure = checkTarget(

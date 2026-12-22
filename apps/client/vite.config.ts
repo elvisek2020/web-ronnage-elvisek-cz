@@ -1,10 +1,24 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { WorldGuide, WorldGuideSource, ZoneMap, ZoneScene } from '@ronnage/content-schema';
+import type {
+  ItemCatalog,
+  ItemCatalogSource,
+  WorldGuide,
+  WorldGuideSource,
+  ZoneMap,
+  ZoneScene,
+} from '@ronnage/content-schema';
 // The config is bundled by Vite, but workspace packages are loaded by Node at config time (their
 // extensionless relative imports do not resolve there), so the pure, type-only-importing guide
 // builder is imported by path and bundled into the config.
 import { worldGuideOf } from '../../packages/content-schema/src/guide.ts';
+import { itemCatalogOf } from '../../packages/content-schema/src/item-catalog.ts';
+// M7: same reason (pure, type-only imports): the skill catalog builder.
+import { skillCatalogOf } from '../../packages/content-schema/src/skill-catalog.ts';
+import type {
+  SkillCatalog,
+  SkillCatalogSource,
+} from '../../packages/content-schema/src/skill-catalog.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const repoRoot = new URL('../../', import.meta.url);
@@ -23,7 +37,6 @@ interface ClientBundleView {
   /** M4.3 parts, validated by content-build (shapes: @ronnage/content-schema). */
   appearance?: unknown;
   assets?: {
-    packs?: Record<string, { title: string; author: string; license: string; url: string }>;
     files?: Record<
       string,
       {
@@ -40,8 +53,15 @@ interface ClientBundleView {
   };
   visuals?: unknown;
   classes?: Record<string, { appearance?: unknown }>;
-  /** M4.5: `balance.ui.con_bands` (world guide). */
-  balance?: { ui?: unknown };
+  /**
+   * M4.5: `balance.ui.con_bands` (world guide); M5: `inventory`, `currency`, rarity colours;
+   * M7: `balance.skills` (skill catalog).
+   */
+  balance?: { ui?: unknown; inventory?: unknown; skills?: unknown };
+  /** M5: item templates (item catalog). */
+  items?: Record<string, unknown>;
+  /** M7: skills (content/skills/*.yaml), validated by content-build. */
+  skills?: Record<string, unknown>;
   /** M4.6: first-steps guide (content/tutorial.yaml), validated by content-build. */
   tutorial?: unknown;
   /** M4.7: optional part (content/moderation.yaml); the client only reads the masking lists. */
@@ -72,6 +92,32 @@ function worldGuideOfBundle(bundle: ClientBundleView): WorldGuide | null {
 }
 
 /**
+ * M5 (docs/milestones/M5.md §5.4): item names, icons, slots, stats and rules plus rarity colours,
+ * currency texts and bag size baked in as `__ITEM_CATALOG__` (shape `ItemCatalog` of
+ * @ronnage/content-schema, built by `itemCatalogOf`). Null when the bundle predates M5.
+ */
+function itemCatalogOfBundle(bundle: ClientBundleView): ItemCatalog | null {
+  const ui = bundle.balance?.ui as { rarity_colors?: unknown } | undefined;
+  if (!bundle.items || !bundle.balance?.inventory || !ui?.rarity_colors) return null;
+  // content-build validated the bundle (ItemSchema, BalanceSchema).
+  return itemCatalogOf(bundle as unknown as ItemCatalogSource);
+}
+
+/**
+ * M7 (docs/milestones/M7.md §9.1): the skill catalog baked in as `__SKILL_CATALOG__` (shape
+ * `SkillCatalog` of @ronnage/content-schema, built by `skillCatalogOf`): names, icons, numbers for
+ * the tooltips and the skill book, class skill lists, GCD and hotbar size. Null when the bundle
+ * predates M7 (no `skills` / `balance.skills`); the client then shows the M4.8.1 bar.
+ */
+function skillCatalogOfBundle(bundle: ClientBundleView): SkillCatalog | null {
+  if (!bundle.skills || typeof bundle.balance?.skills !== 'object' || !bundle.balance.skills) {
+    return null;
+  }
+  // content-build validated the bundle (SkillSchema, ClassSchema.skills, SkillRulesSchema).
+  return skillCatalogOf(bundle as unknown as SkillCatalogSource);
+}
+
+/**
  * M4.3 (docs/milestones/M4.3.md §7.1): the client's render catalog, baked into the build as
  * `__RENDER_CATALOG__` (shape: `RenderCatalog` in src/render/assets/catalog.ts). Asset files are
  * served from `public/` (`<BASE_URL><file>?v=<sha8>`); the version query busts the immutable cache.
@@ -97,19 +143,10 @@ function renderCatalogOf(bundle: ClientBundleView): unknown {
         },
       ]),
   );
-  const packs = Object.entries(bundle.assets.packs ?? {})
-    .map(([id, pack]) => ({
-      id,
-      title: pack.title,
-      author: pack.author,
-      license: pack.license,
-      url: pack.url,
-    }))
-    .sort((a, b) => (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
   const classes = Object.fromEntries(
     Object.entries(bundle.classes ?? {}).map(([id, entry]) => [id, entry.appearance]),
   );
-  return { assets, packs, appearance: bundle.appearance, classes, visuals: bundle.visuals };
+  return { assets, appearance: bundle.appearance, classes, visuals: bundle.visuals };
 }
 
 function bundlePathOf(env: Record<string, string>): string {
@@ -258,6 +295,10 @@ export default defineConfig(({ mode }) => {
       __AUDIO_MANIFEST__: JSON.stringify(bundle.audio ?? null),
       __RENDER_CATALOG__: JSON.stringify(renderCatalogOf(bundle)),
       __WORLD_GUIDE__: JSON.stringify(worldGuideOfBundle(bundle)),
+      // M5: item catalog (inventory panel, tooltips, loot labels).
+      __ITEM_CATALOG__: JSON.stringify(itemCatalogOfBundle(bundle)),
+      // M7: skill catalog (skill book, action bar, tooltips, effect icons).
+      __SKILL_CATALOG__: JSON.stringify(skillCatalogOfBundle(bundle)),
       // M4.6: the first-steps guide (null for a bundle without it).
       __TUTORIAL__: JSON.stringify(bundle.tutorial ?? null),
       // M4.7: only the masking lists (`chat/chat-filter.ts`); `blocked` and `links` stay on the
@@ -295,8 +336,10 @@ export default defineConfig(({ mode }) => {
       // three.js alone is ~680 kB minified; it gets its own long-cacheable chunk. The app chunk
       // is ~630 kB since M4.5 (minimap, zone map, key bindings), ~700 kB with P1/M4.3.1; M4.6 adds
       // steering prediction and the first-steps guide (the collision grid is its own chunk), M4.7
-      // the chat UI and the baked chat filter word lists.
-      chunkSizeWarningLimit: 800,
+      // the chat UI and the baked chat filter word lists; M5 the inventory panel, ground loot and
+      // the baked item catalog; M4.8/M7 the action bar, the skill book, cast bars, effect rows and
+      // the baked skill catalog (~920 kB with M5 + M7).
+      chunkSizeWarningLimit: 1000,
       rolldownOptions: {
         output: {
           codeSplitting: {

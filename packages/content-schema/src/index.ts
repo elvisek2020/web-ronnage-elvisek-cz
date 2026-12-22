@@ -1,8 +1,11 @@
 export * from './common';
 export * from './schemas';
+export * from './skills';
+export * from './skill-catalog';
 export * from './maps';
 export * from './audio';
 export * from './moderation';
+export * from './events';
 export * from './appearance';
 export * from './assets';
 export * from './visuals';
@@ -10,3 +13,4 @@ export * from './bundle';
 export * from './server-i18n';
 export * from './guide';
 export * from './tutorial';
+export * from './item-catalog';

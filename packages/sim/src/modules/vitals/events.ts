@@ -18,6 +18,17 @@ declare module '../../core/events' {
       x: number;
       z: number;
     };
+    /**
+     * M7: `applyHeal` raised HP (amount > 0, after clamping at maxHp). Not emitted for heals that
+     * restored nothing.
+     */
+    'vitals.healed': {
+      entity: EntityId;
+      source: EntityId | null;
+      amount: number;
+      hp: number;
+      maxHp: number;
+    };
     /** `vitals.respawn`: alive again at the zone spawn point with full HP/MP. */
     'vitals.respawned': {
       entity: EntityId;

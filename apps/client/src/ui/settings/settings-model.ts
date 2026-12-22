@@ -4,12 +4,15 @@
  * M4.5 (docs/milestones/M4.5.md §7.7): "Ovládání" (always run, key rebinding with the capture
  * state machine idle → capturing → conflict → idle) and "Rozhraní" (UI scale, compass, minimap,
  * ping).
+ * M4.8 (docs/milestones/M4.8.md §7.3): "Útok levým tlačítkem" (`controls.clickAttack`) in
+ * "Ovládání"; the attack-click fixed row text follows it.
  */
 import {
   AUDIO_CHANNELS,
   CAMERA_SENSITIVITY_MAX,
   CAMERA_SENSITIVITY_MIN,
   CAMERA_SENSITIVITY_STEP,
+  CLICK_ATTACK_MODES,
   QUALITY_PRESETS,
   VOLUME_MAX,
   VOLUME_MIN,
@@ -17,6 +20,7 @@ import {
   UI_SCALE_MIN,
   UI_SCALE_STEP,
   type AudioChannel,
+  type ClickAttackMode,
   type ClientSettings,
   type QualityPreset,
 } from '../../settings/settings-schema';
@@ -38,6 +42,7 @@ import {
   type KeySlots,
 } from '../../input/keymap';
 import { needsReload } from '../../settings/quality';
+import { fixedControlKeysKey } from '../controls-model';
 import type { MessageParams } from '../../i18n/translator';
 
 export function withVolume(
@@ -182,6 +187,18 @@ export function withAlwaysRun(settings: ClientSettings, alwaysRun: boolean): Cli
   return { ...settings, controls: { ...settings.controls, alwaysRun } };
 }
 
+/** M4.8: what a left click on a creature does. */
+export function withClickAttack(
+  settings: ClientSettings,
+  clickAttack: ClickAttackMode,
+): ClientSettings {
+  return { ...settings, controls: { ...settings.controls, clickAttack } };
+}
+
+/** M4.8: the click-attack options in display order with their labels. */
+export const CLICK_ATTACK_OPTIONS: ReadonlyArray<{ mode: ClickAttackMode; labelKey: string }> =
+  CLICK_ATTACK_MODES.map((mode) => ({ mode, labelKey: `ui.mouse.click_attack_${mode}` }));
+
 export function withBindings(settings: ClientSettings, bindings: KeyBindings): ClientSettings {
   return { ...settings, controls: { ...settings.controls, bindings } };
 }
@@ -230,14 +247,17 @@ export interface KeybindSectionModel {
   actions: Array<{ action: KeyActionId; labelKey: string; slots: KeySlots }>;
 }
 
-export function keybindModel(bindings: KeyBindings): KeybindSectionModel[] {
+export function keybindModel(
+  bindings: KeyBindings,
+  clickAttack: ClickAttackMode = 'instant',
+): KeybindSectionModel[] {
   return CONTROL_SECTION_IDS.map((id) => ({
     id,
     titleKey: `ui.controls.section_${id}`,
     fixed: FIXED_CONTROLS.filter((control) => control.section === id).map((control) => ({
       id: control.id,
       labelKey: control.labelKey,
-      keysKey: control.keysKey,
+      keysKey: fixedControlKeysKey(control, clickAttack),
     })),
     actions: KEY_ACTIONS.filter((def) => def.section === id).map((def) => ({
       action: def.id,

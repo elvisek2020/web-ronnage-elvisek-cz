@@ -24,6 +24,8 @@ export interface RunOptions {
   afterTick?: (sim: Simulation, report: TickReport) => void;
   /** Stop after this many violations (default 100) so a broken invariant cannot flood output. */
   maxViolations?: number;
+  /** M5.1: checked after each tick (after the invariants); true ends the run early. */
+  stopWhen?: (sim: Simulation) => boolean;
 }
 
 export interface InvariantViolation {
@@ -94,7 +96,7 @@ const errorMessage = (error: unknown): string =>
   error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 
 export function runSimulation(options: RunOptions): RunResult {
-  const { ticks, invariants, beforeTick, afterTick, maxViolations = 100 } = options;
+  const { ticks, invariants, beforeTick, afterTick, stopWhen, maxViolations = 100 } = options;
   if (!Number.isSafeInteger(ticks) || ticks < 0) {
     throw new RangeError(`ticks must be a non-negative integer, got ${ticks}`);
   }
@@ -128,6 +130,7 @@ export function runSimulation(options: RunOptions): RunResult {
       }
       if (message !== null) violations.push({ tick, invariant: invariant.id, message });
     }
+    if (stopWhen?.(sim) === true) break;
   }
 
   return {

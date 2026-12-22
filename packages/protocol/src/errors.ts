@@ -38,6 +38,13 @@ export const ERROR_CODES = {
    * list and does not auto-rejoin (joining again by hand is allowed).
    */
   kicked: { code: 4009, i18nKey: 'error.kicked' },
+  /**
+   * P1.2 (ADR 0026): announced maintenance. Rejects a zone join from `shutdownAt` until the window
+   * ends (restart or `maintenance cancel`); sent as an `error` message right before the server
+   * closes a live connection at `shutdownAt` (after every character was saved) and on SIGTERM.
+   * The client shows the maintenance screen and keeps retrying the join (it is not a final end).
+   */
+  maintenance: { code: 4010, i18nKey: 'error.maintenance' },
   server_error: { code: 4500, i18nKey: 'error.server_error' },
 } as const satisfies Record<string, ProtocolError>;
 

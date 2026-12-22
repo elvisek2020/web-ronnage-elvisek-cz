@@ -1,0 +1,14 @@
+# M7: rune mage, level 8. A long cast that releases a heavy blast.
+id: skill.rune_burst
+name_key: skill.rune_burst.name
+desc_key: skill.rune_burst.desc
+icon: burst
+vfx: arcane
+level_required: 8
+mp_cost: 24
+cooldown_s: 25
+cast_time_s: 2.5
+range_m: 18
+target: enemy
+effects:
+  - { kind: damage, school: magic, power: 40, scaling: 1.8 }

@@ -7,22 +7,29 @@ import type { Mob as MobTemplate, Zone } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { Command, EmittedEvent, EntityId, Simulation, TickReport } from '../../core';
 import {
+  contextOf,
   createTestClass,
   createTestContent,
   createTestMob,
   createTestSimulation,
+  createTestSkill,
   createTestZone,
   eventLog,
   runTicks,
+  TEST_SKILL_RULES,
+  testEffect,
 } from '../../testing';
-import { COMBAT_COMMANDS, combatModule } from '../combat';
+import { AutoAttack as AutoAttackOf, COMBAT_COMMANDS, combatModule } from '../combat';
 import { LOCOMOTION_COMMANDS, locomotionModule, runStateOf } from '../locomotion';
-import { MovePath, MOVEMENT_COMMANDS, movementModule } from '../movement';
+import { Immobile, MovePath, MOVEMENT_COMMANDS, movementModule } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { Position, spatialModule } from '../spatial';
+import { applyEffect, effectsModule, effectsOf } from '../effects';
+import { progressionModule } from '../progression';
+import { SKILLS_COMMANDS, skillsModule } from '../skills';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
-import { Dead, Health, VITALS_COMMANDS, vitalsModule } from '../vitals';
-import { AI_THINK_SECTION, aiModule, Brain } from './index';
+import { applyDamage, Dead, Health, VITALS_COMMANDS, vitalsModule } from '../vitals';
+import { AI_THINK_SECTION, aiModule, Brain, MARCH_ARRIVED_M, setMarchGoal } from './index';
 
 const MODULES = [
   spatialModule,
@@ -31,6 +38,10 @@ const MODULES = [
   vitalsModule,
   combatModule,
   spawnModule,
+  // M7: ai depends on effects and skills (skills needs progression).
+  effectsModule,
+  progressionModule,
+  skillsModule,
   aiModule,
 ];
 
@@ -531,5 +542,314 @@ describe('ai: steering players (M4.6, ADR 0022)', () => {
     const { mob, player } = start(sim, HOME.x, HOME.z + 5.5);
     runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 10);
     expect(mobSwings(steerAway(sim, player, 60, false), mob).length).toBeGreaterThan(0);
+  });
+});
+
+// --- M7 (docs/milestones/M7.md §6.3): taunt, pack call, debuffs, mob skills, flee -------------
+
+const TAUNT = createTestSkill({
+  id: 'skill.test_taunt',
+  target: 'self',
+  effects: [testEffect.taunt(8, 2)],
+});
+const SLOW = createTestSkill({
+  id: 'skill.test_slow',
+  rangeM: 10,
+  effects: [testEffect.debuff([{ stat: 'move_speed', factor: 0.5 }], 3)],
+});
+const WEB = createTestSkill({
+  id: 'skill.test_web',
+  rangeM: 8,
+  cooldownS: 12,
+  effects: [testEffect.debuff([], 2.5, true)],
+});
+
+interface PackSetup {
+  template: Partial<Parameters<typeof createTestMob>[0]>;
+  /** Spawn points (radius 0) of mobs of the one template. */
+  at: { x: number; z: number }[];
+  mobUseChance?: number;
+}
+
+function newPackSim(setup: PackSetup): Simulation {
+  const template = createTestMob({ id: 'mob.test_wolf', ...setup.template });
+  const cls = createTestClass({
+    id: 'class.test_fighter',
+    zoneId: ZONE_ID,
+    baseHp: 2000,
+    combat: { patk: 15, pdef: 10, atk_speed: 1, attack_range: 2 },
+    skills: [TAUNT.id, SLOW.id],
+  });
+  const zone: Zone = {
+    ...createTestZone({ id: ZONE_ID, spawn: TOWN, size: { width: 120, depth: 120 } }),
+    spawns: setup.at.map((center) => ({ mob: template.id, count: 1, center, radius: 0 })),
+  };
+  const base = createTestContent();
+  return createTestSimulation({
+    modules: MODULES,
+    content: createTestContent({
+      zones: { [zone.id]: zone },
+      classes: { [cls.id]: cls },
+      mobs: { [template.id]: template },
+      skills: Object.fromEntries([TAUNT, SLOW, WEB].map((k) => [k.id, k])),
+      balance: {
+        ...base.balance,
+        skills: { ...TEST_SKILL_RULES, mob_use_chance: setup.mobUseChance ?? 1 },
+      },
+    }),
+  });
+}
+
+/** Populates, spawns the player at (x, z); returns the mobs (ascending) and the player. */
+function startPack(sim: Simulation, x: number, z: number): { mobs: EntityId[]; player: EntityId } {
+  sim.enqueue(populate());
+  sim.enqueue(spawnPlayer(x, z));
+  sim.step();
+  return {
+    mobs: sim.world.query(Mob),
+    player: findPlayerEntity(sim.world, CHAR) as EntityId,
+  };
+}
+
+describe('ai: pack call (M7)', () => {
+  it('a hit wolf calls idle wolves of its template within radius_m to attack the source', () => {
+    const passive = { type: 'passive' as const, aggro_range: 0, pack_call: { radius_m: 10 } };
+    const sim = newPackSim({
+      template: { ai: passive, stats: { hp: 400 } },
+      at: [HOME, { x: HOME.x + 6, z: HOME.z }, { x: HOME.x + 30, z: HOME.z }],
+    });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const [hit, near, far] = mobs as [EntityId, EntityId, EntityId];
+    applyDamage(contextOf(sim), hit, 5, player);
+    const log = eventLog(runTicks(sim, 1));
+    const started = ofType(log, 'combat.auto_attack_started').map((e) => e.payload);
+    expect(started).toEqual([
+      { entity: hit, target: player },
+      { entity: near, target: player },
+    ]);
+    expect(brainOf(sim, near)).toMatchObject({ state: 'engaged', enemy: player });
+    expect(brainOf(sim, far).state).toBe('idle');
+  });
+
+  it('mobs without pack_call do not call anybody', () => {
+    const sim = newPackSim({
+      template: { ai: { type: 'passive', aggro_range: 0 }, stats: { hp: 400 } },
+      at: [HOME, { x: HOME.x + 3, z: HOME.z }],
+    });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    applyDamage(contextOf(sim), mobs[0] as EntityId, 5, player);
+    runTicks(sim, 1);
+    expect(brainOf(sim, mobs[1] as EntityId).state).toBe('idle');
+  });
+});
+
+describe('ai: taunt and debuffs (M7)', () => {
+  it('a taunt switches the nearest hostile mobs (max_targets) to the taunter', () => {
+    const sim = newPackSim({
+      template: { ai: { type: 'passive', aggro_range: 0 }, stats: { hp: 400 } },
+      at: [
+        { x: HOME.x, z: HOME.z + 3 },
+        { x: HOME.x, z: HOME.z + 5 },
+        { x: HOME.x, z: HOME.z + 7 },
+      ],
+    });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z);
+    const report = runTicks(sim, 1);
+    sim.enqueue({ type: SKILLS_COMMANDS.use, actor: player, payload: { skillId: TAUNT.id } });
+    const log = eventLog([...report, ...runTicks(sim, 1)]);
+    expect(ofType(log, 'skills.taunted').map((e) => e.payload.mob)).toEqual([mobs[0], mobs[1]]);
+    expect(brainOf(sim, mobs[0] as EntityId)).toMatchObject({ state: 'engaged', enemy: player });
+    expect(brainOf(sim, mobs[1] as EntityId)).toMatchObject({ state: 'engaged', enemy: player });
+    expect(brainOf(sim, mobs[2] as EntityId).state).toBe('idle');
+  });
+
+  it('a debuff from a player engages an idle mob like a hit', () => {
+    const sim = newPackSim({
+      template: { ai: { type: 'passive', aggro_range: 0 }, stats: { hp: 400 } },
+      at: [HOME],
+    });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 6);
+    const mob = mobs[0] as EntityId;
+    sim.enqueue({
+      type: SKILLS_COMMANDS.use,
+      actor: player,
+      payload: { skillId: SLOW.id, targetId: mob },
+    });
+    const log = eventLog(runTicks(sim, 1));
+    expect(ofType(log, 'effects.applied')[0]?.payload).toMatchObject({
+      entity: mob,
+      kind: 'debuff',
+    });
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: player });
+  });
+});
+
+describe('ai: mob skills (M7)', () => {
+  it('an engaged weaver roots its enemy with its web skill', () => {
+    const sim = newPackSim({
+      template: {
+        ai: { type: 'aggressive', aggro_range: 6 },
+        stats: { hp: 400, patk: 1 },
+        skills: [WEB.id],
+      },
+      at: [HOME],
+    });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 5);
+    const mob = mobs[0] as EntityId;
+    const log = eventLog(runTicks(sim, 12));
+    const used = ofType(log, 'skills.used').map((e) => e.payload);
+    expect(used).toHaveLength(1);
+    expect(used[0]).toMatchObject({ entity: mob, skillId: WEB.id, target: player });
+    expect(effectsOf(sim.world, player).map((e) => e.root)).toEqual([true]);
+    expect(sim.world.get(player, Immobile)).toEqual({ by: 'effects' });
+    // Cooldown 12 s: no second web soon after.
+    const later = eventLog(runTicks(sim, 60));
+    expect(ofType(later, 'skills.used')).toEqual([]);
+    expect(sim.world.has(player, Immobile)).toBe(false);
+  });
+
+  it('never uses a skill with mob_use_chance 0', () => {
+    const sim = newPackSim({
+      template: {
+        ai: { type: 'aggressive', aggro_range: 6 },
+        stats: { hp: 400 },
+        skills: [WEB.id],
+      },
+      at: [HOME],
+      mobUseChance: 0,
+    });
+    startPack(sim, HOME.x, HOME.z - 5);
+    expect(ofType(eventLog(runTicks(sim, 40)), 'skills.used')).toEqual([]);
+  });
+});
+
+describe('ai: flee (M7)', () => {
+  it('flees away from the enemy at low HP at speed_factor × speed, then returns home', () => {
+    const sim = newPackSim({
+      template: {
+        ai: {
+          type: 'passive',
+          aggro_range: 0,
+          leash_range: 30,
+          flee: { hp_pct: 0.35, distance_m: 10, speed_factor: 1.5 },
+        },
+        stats: { hp: 100, move_speed: 4, patk: 1 },
+      },
+      at: [HOME],
+    });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    applyDamage(contextOf(sim), mob, 10, player);
+    const first = runTicks(sim, 1);
+    expect(brainOf(sim, mob).state).toBe('engaged');
+    expect(ofType(eventLog(first), 'movement.started')).toEqual([]);
+    applyDamage(contextOf(sim), mob, 60, player);
+    const fled = eventLog(runTicks(sim, 1));
+    expect(brainOf(sim, mob).state).toBe('fleeing');
+    expect(sim.world.has(mob, AutoAttackOf)).toBe(false);
+    const path = ofType(fled, 'movement.started').find((e) => e.payload.entity === mob)?.payload;
+    expect(path?.speed).toBeCloseTo(6);
+    const last = path?.points.at(-1);
+    // Straight away from the player (south of it): north, 10 m.
+    expect(last?.z).toBeGreaterThan(HOME.z + 9);
+    runUntil(sim, () => brainOf(sim, mob).state === 'returning', 60);
+    runUntil(sim, () => brainOf(sim, mob).state === 'idle', 200);
+    expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(1);
+    expect(sim.world.require(mob, Health).hp).toBe(100);
+  });
+
+  it('a fleeing mob ignores taunts and pack calls', () => {
+    const sim = newPackSim({
+      template: {
+        ai: {
+          type: 'passive',
+          aggro_range: 0,
+          flee: { hp_pct: 0.5, distance_m: 10, speed_factor: 1.3 },
+        },
+        stats: { hp: 100 },
+      },
+      at: [HOME],
+    });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    applyDamage(contextOf(sim), mob, 60, player);
+    sim.step();
+    expect(brainOf(sim, mob).state).toBe('fleeing');
+    sim.enqueue({ type: SKILLS_COMMANDS.use, actor: player, payload: { skillId: TAUNT.id } });
+    sim.step();
+    expect(brainOf(sim, mob).state).toBe('fleeing');
+    applyEffect(contextOf(sim), mob, {
+      skillId: SLOW.id,
+      index: 0,
+      kind: 'debuff',
+      source: player,
+      durationMs: 1000,
+      modifiers: [{ stat: 'move_speed', factor: 0.5 }],
+      root: false,
+      perTick: 0,
+      ticks: 0,
+      intervalMs: 0,
+    });
+    expect(brainOf(sim, mob).state).toBe('fleeing');
+  });
+});
+
+describe('ai: march (M5.1)', () => {
+  const GOAL = { x: 30, z: 60 };
+
+  it('setMarchGoal needs a Brain', () => {
+    const { sim } = newSim();
+    const { player } = start(sim, TOWN.x, TOWN.z);
+    expect(setMarchGoal(contextOf(sim), player, GOAL)).toBe(false);
+    expect(setMarchGoal(contextOf(sim), 9999, GOAL)).toBe(false);
+  });
+
+  it('a marching mob walks to its goal, then stops marching and lives around the goal', () => {
+    const { sim } = newSim();
+    const { mob } = start(sim, TOWN.x, TOWN.z);
+    expect(setMarchGoal(contextOf(sim), mob, GOAL)).toBe(true);
+    runUntil(
+      sim,
+      () => {
+        const p = sim.world.require(mob, Position);
+        return Math.hypot(p.x - GOAL.x, p.z - GOAL.z) <= MARCH_ARRIVED_M;
+      },
+      400,
+    );
+    // The next think ends the march: home = goal.
+    runTicks(sim, 6);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'idle', homeX: GOAL.x, homeZ: GOAL.z });
+    expect(setMarchGoal(contextOf(sim), mob, null)).toBe(true);
+  });
+
+  it('fights a player on the way (leash from where the fight started) and resumes the march', () => {
+    const { sim } = newSim();
+    // The player stands on the march line, 15 m from the mob's spawn.
+    const { mob } = start(sim, 45, 60);
+    setMarchGoal(contextOf(sim), mob, GOAL);
+    runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 300);
+    const engagedHome = brainOf(sim, mob);
+    // Home moved with the march (not the spawn point 60, 60).
+    expect(engagedHome.homeX).toBeLessThan(HOME.x - 3);
+    sim.enqueue({
+      type: PRESENCE_COMMANDS.despawn,
+      actor: null,
+      payload: { characterId: CHAR, reason: 'leave' },
+    });
+    runUntil(
+      sim,
+      () => {
+        const p = sim.world.require(mob, Position);
+        return Math.hypot(p.x - GOAL.x, p.z - GOAL.z) <= MARCH_ARRIVED_M;
+      },
+      600,
+    );
+  });
+
+  it('a mob without a march goal still wanders around its spawn point', () => {
+    const { sim } = newSim();
+    const { mob } = start(sim, TOWN.x, TOWN.z);
+    runTicks(sim, 300);
+    expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(6 + 1e-9);
   });
 });

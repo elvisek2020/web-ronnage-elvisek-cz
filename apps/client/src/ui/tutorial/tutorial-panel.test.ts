@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createTranslator } from '../../i18n/translator';
 import { defaultBindings, KEY_ACTION_IDS } from '../../input/keymap';
 import { testTutorial } from './test-fixtures';
-import { stepKeyParams, tutorialPanelContent } from './tutorial-panel';
+import { stepKeyParams, stepSettingParams, tutorialPanelContent } from './tutorial-panel';
 
 const t = createTranslator('cs', {
   'ui.tutorial.title': 'První kroky',
@@ -15,6 +15,9 @@ const t = createTranslator('cs', {
   'ui.tutorial.step.move.text': 'Choď klávesami {forward} {left} {back} {right}.',
   'ui.tutorial.step.run.title': 'Běh',
   'ui.tutorial.step.run.text': 'Podrž {run}, trvalý běh {toggle}.',
+  'ui.tutorial.step.attack.title': 'Útok',
+  'ui.tutorial.step.attack.text':
+    '{click_attack, select, second_click {Vyber tvora a klikni znovu} other {Klikni na tvora}}, nebo {attack}.',
   'ui.keybind.key.shift_left': 'Levý Shift',
   'ui.keybind.unbound': 'nepřiřazeno',
 });
@@ -56,6 +59,31 @@ describe('tutorial panel content', () => {
     ).toBe(`Podrž Levý Shift, trvalý běh nepřiřazeno.`);
     expect(stepKeyParams({ x: 'no_such_action' }, bindings, t)).toEqual({});
     expect(stepKeyParams(undefined, bindings, t)).toEqual({});
+  });
+
+  it('M4.8: the attack step names the attack and the sit key (rebindable)', () => {
+    const bindings = defaultBindings();
+    expect(stepKeyParams({ attack: 'attack', sit: 'sit' }, bindings, t)).toEqual({
+      attack: 'F',
+      sit: 'V',
+    });
+    bindings.sit = ['KeyB', null];
+    expect(stepKeyParams({ sit: 'sit' }, bindings, t)).toEqual({ sit: 'B' });
+  });
+
+  it('M4.8: the attack step text follows controls.clickAttack', () => {
+    const view = { kind: 'step', stepIndex: 3 } as const;
+    const bindings = defaultBindings();
+    expect(tutorialPanelContent(tutorial, view, null, t, bindings)?.text).toBe(
+      'Klikni na tvora, nebo F.',
+    );
+    expect(tutorialPanelContent(tutorial, view, null, t, bindings, 'instant')?.text).toBe(
+      'Klikni na tvora, nebo F.',
+    );
+    expect(tutorialPanelContent(tutorial, view, null, t, bindings, 'second_click')?.text).toBe(
+      'Vyber tvora a klikni znovu, nebo F.',
+    );
+    expect(stepSettingParams('second_click')).toEqual({ click_attack: 'second_click' });
   });
 
   it('done message and hidden view', () => {

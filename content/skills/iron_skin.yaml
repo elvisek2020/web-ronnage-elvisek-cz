@@ -1,0 +1,16 @@
+# M7: warden, level 1. Defensive self buff (the E2E `skills` scenario waits for it to expire).
+id: skill.iron_skin
+name_key: skill.iron_skin.name
+desc_key: skill.iron_skin.desc
+icon: shield
+vfx: guard
+level_required: 1
+mp_cost: 8
+cooldown_s: 20
+cast_time_s: 0
+range_m: 0
+target: self
+effects:
+  - kind: buff
+    modifiers: [{ stat: pdef, factor: 1.35 }, { stat: mdef, factor: 1.15 }]
+    duration_s: 10

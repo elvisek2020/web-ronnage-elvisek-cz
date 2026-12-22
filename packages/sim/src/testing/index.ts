@@ -11,6 +11,8 @@ import {
   type CombatRules,
   type ContentBundle,
   type Mob as MobTemplate,
+  type Skill,
+  type SkillEffect,
   type Zone,
   type ZoneMap,
 } from '@ronnage/content-schema';
@@ -39,6 +41,17 @@ export const TEST_COMBAT_RULES: CombatRules = {
   repath_min_shift_m: 1,
   max_chase_path_m: 60,
   logout_linger_max_s: 30,
+};
+
+/** M5 loot rules of `createTestContent` (= content/balance.yaml at M5 design time). */
+export const TEST_LOOT_RULES: Balance['loot'] = {
+  protect_s: 30,
+  despawn_s: 120,
+  pickup_range_m: 2.5,
+  approach_max_m: 30,
+  nearest_radius_m: 12,
+  scatter_radius_m: 0.9,
+  max_ground_items: 400,
 };
 
 /** Test progression rules (M4): xp_to_next = round(100 * L^2) for max_level 10. */
@@ -109,6 +122,19 @@ export const TEST_VISUALS: ContentBundle['visuals'] = {
     props: {},
   },
 };
+/** M7 skill rules of `createTestContent` (= content/balance.yaml `skills` at M7 design time). */
+export const TEST_SKILL_RULES: ContentBundle['balance']['skills'] = {
+  gcd_s: 1,
+  range_tolerance_m: 0.5,
+  miss_chance: 0.03,
+  magic_crit_chance: 0.05,
+  heal_variance: 0.1,
+  max_effects_per_entity: 12,
+  mob_use_chance: 0.35,
+  interrupt_on_damage: false,
+  hotbar_slots: 5,
+};
+
 /** Class visuals of test classes (M4.3 shape). */
 export const TEST_CLASS_APPEARANCE: CharacterClass['appearance'] = {
   color: '#808080',
@@ -134,7 +160,9 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
     maps: {},
     balance: {
       xp_curve: { base: 100, exponent: 2, max_level: 10 },
-      inventory: { slots: 20 },
+      // M5: bag of 20 places; loot rules = content/balance.yaml at M5 design time.
+      inventory: { slots: 20, max_stack: 999, use_cooldown_s: 10 },
+      loot: TEST_LOOT_RULES,
       currency: { id: 'currency.test_coin', name_key: 'currency.test_coin.name' },
       character: {
         max_per_account: 1,
@@ -153,7 +181,8 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
         search_budget_per_tick: 120000,
         search_nodes_when_busy: 2000,
         max_waypoints: 48,
-        // M4.5 (ADR 0016): running, same numbers as content/balance.yaml at design time.
+        // M4.5 (ADR 0016): running at the M4.5 design value; tests pin it on purpose and do not
+        // follow content/balance.yaml (M4.8.1 raised the real run_factor to 1.8).
         run_factor: 1.4,
         run_combat_lockout_s: 4,
         // M4.6 (ADR 0022): keyboard steering timeout, as in content/balance.yaml.
@@ -166,6 +195,8 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
         player_hp_pct_per_s: 0.02,
         player_mp_pct_per_s: 0.02,
         mob_hp_pct_per_s: 0.1,
+        // M4.8 (ADR 0025): regeneration multiplier while sitting, as in content/balance.yaml.
+        sit_factor: 3,
       },
       spawn: { corpse_s: 4, spawn_attempts: 20 },
       ai: {
@@ -176,7 +207,13 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
       },
       progression: TEST_PROGRESSION_RULES,
       stats: TEST_STAT_RULES,
-      ui: { con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 } },
+      ui: {
+        con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 },
+        rarity_colors: { common: '#d9d4c7', uncommon: '#62c556', rare: '#4f95e8', epic: '#b06ae6' },
+        rare_mob_color: '#e8c04a',
+      },
+      // M7 (ADR 0031): as in content/balance.yaml at design time.
+      skills: TEST_SKILL_RULES,
     },
     appearance: TEST_APPEARANCE_CATALOG,
     assets: TEST_ASSET_MANIFEST,
@@ -320,6 +357,8 @@ export function createTestClass(options: {
   /** M4: per-level growth (default all 0) and attributes (default all 10 = neutral). */
   growth?: Partial<CharacterClass['growth']>;
   attributes?: Partial<CharacterClass['attributes']>;
+  /** M7: skill ids of the class (skill book order). */
+  skills?: CharacterClass['skills'];
 }): CharacterClass {
   return {
     id: options.id,
@@ -343,6 +382,8 @@ export function createTestClass(options: {
     growth: { patk: 0, pdef: 0, matk: 0, mdef: 0, ...options.growth },
     starting_zone: options.zoneId,
     starting_items: [],
+    // M7: no skills unless a test passes them.
+    skills: options.skills ?? [],
   };
 }
 
@@ -356,11 +397,18 @@ export function createTestMob(options: {
   /** M4: kill reward (defaults 10 XP / 1 SP). */
   xp?: number;
   sp?: number;
+  /** M5: rank (default normal) and drop table (default none). */
+  rank?: MobTemplate['rank'];
+  dropTable?: MobTemplate['drop_table'];
+  /** M7: skill ids the mob's AI may use. */
+  skills?: MobTemplate['skills'];
 }): MobTemplate {
   return {
     id: options.id,
     name_key: `${options.id}.name`,
     level: options.level ?? 1,
+    rank: options.rank ?? 'normal',
+    ...(options.dropTable ? { drop_table: options.dropTable } : {}),
     appearance: { model: 'wolf', color: '#808080', scale: 1 },
     stats: {
       hp: 50,
@@ -378,5 +426,103 @@ export function createTestMob(options: {
     xp: options.xp ?? 10,
     sp: options.sp ?? 1,
     respawn_s: options.respawnS ?? 10,
+    // M7: mob skills (template `skills`); none unless a test passes them.
+    skills: options.skills ?? [],
   };
 }
+
+// M5: fake InventoryService for scenario tests and the sim-runner (docs/milestones/M5.md §4.6).
+export {
+  autoCommitInventory,
+  fakeInstanceId,
+  type AutoCommitInventory,
+  type AutoCommitOptions,
+  type FakeLedgerRow,
+} from './inventory';
+
+/**
+ * M7: test skill (output shape of `SkillSchema`: defaults filled in). Defaults: an instant enemy
+ * skill, level 1, 0 MP, no cooldown, range 2 m, icon `strike`; pass `effects` (see
+ * `testEffect`). Never use real game content in sim tests.
+ */
+export function createTestSkill(options: {
+  id: `skill.${string}`;
+  effects: SkillEffect[];
+  target?: Skill['target'];
+  levelRequired?: number;
+  mpCost?: number;
+  cooldownS?: number;
+  castTimeS?: number;
+  /** Default 0 for `self`, else 2. */
+  rangeM?: number;
+}): Skill {
+  const target = options.target ?? 'enemy';
+  return {
+    id: options.id,
+    name_key: `${options.id}.name`,
+    desc_key: `${options.id}.desc`,
+    icon: 'strike',
+    vfx: 'physical',
+    level_required: options.levelRequired ?? 1,
+    mp_cost: options.mpCost ?? 0,
+    cooldown_s: options.cooldownS ?? 0,
+    cast_time_s: options.castTimeS ?? 0,
+    range_m: options.rangeM ?? (target === 'self' ? 0 : 2),
+    target,
+    effects: options.effects,
+  };
+}
+
+/**
+ * M7: skill effects in the output shape of `SkillEffectSchema` (`on` defaults to `target`,
+ * debuff `modifiers`/`root` filled in).
+ */
+export const testEffect = {
+  damage: (power: number, scaling = 0, school: 'physical' | 'magic' = 'physical'): SkillEffect => ({
+    kind: 'damage',
+    on: 'target',
+    school,
+    power,
+    scaling,
+  }),
+  heal: (power: number, scaling = 0): SkillEffect => ({
+    kind: 'heal',
+    on: 'target',
+    power,
+    scaling,
+  }),
+  buff: (
+    modifiers: { stat: SkillModifier['stat']; factor: number }[],
+    durationS: number,
+    on: 'target' | 'self' = 'target',
+  ): SkillEffect => ({ kind: 'buff', on, modifiers, duration_s: durationS }),
+  debuff: (
+    modifiers: { stat: SkillModifier['stat']; factor: number }[],
+    durationS: number,
+    root = false,
+  ): SkillEffect => ({ kind: 'debuff', on: 'target', modifiers, root, duration_s: durationS }),
+  dot: (power: number, ticks: number, intervalS: number, scaling = 0): SkillEffect => ({
+    kind: 'dot',
+    on: 'target',
+    school: 'physical',
+    power,
+    scaling,
+    ticks,
+    interval_s: intervalS,
+  }),
+  hot: (power: number, ticks: number, intervalS: number, scaling = 0): SkillEffect => ({
+    kind: 'hot',
+    on: 'target',
+    power,
+    scaling,
+    ticks,
+    interval_s: intervalS,
+  }),
+  taunt: (radiusM: number, maxTargets: number): SkillEffect => ({
+    kind: 'taunt',
+    on: 'target',
+    radius_m: radiusM,
+    max_targets: maxTargets,
+  }),
+};
+type SkillModifier = Extract<SkillEffect, { kind: 'buff' }>['modifiers'][number];

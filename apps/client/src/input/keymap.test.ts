@@ -1,15 +1,20 @@
+import { HOTBAR_SLOT_BOUNDS } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import {
   FIXED_CONTROLS,
+  HOTBAR_KEY_ACTIONS,
   KEY_ACTIONS,
   KEY_ACTION_IDS,
   actionsByCode,
   defaultBindings,
   findConflicts,
+  hotbarSlotOfAction,
   isBindableCode,
+  keyActionDef,
   keyLabel,
   keyText,
   primaryKeyText,
+  V5_KEY_ACTIONS,
   type KeyActionId,
   type KeySlots,
 } from './keymap';
@@ -68,6 +73,61 @@ describe('M4.7 chat keys', () => {
   });
 });
 
+describe('chat collapse key', () => {
+  it('chat_toggle is a press action in the interface section on a free default (H)', () => {
+    const def = KEY_ACTIONS.find((entry) => entry.id === 'chat_toggle');
+    expect(def).toEqual({
+      id: 'chat_toggle',
+      section: 'interface',
+      kind: 'press',
+      labelKey: 'ui.keybind.action.chat_toggle',
+      defaults: ['KeyH', null],
+    });
+    const defaults = defaultBindings();
+    // No other default uses H (M4.8 keys included: V sit, X stop, R run, F attack, M map, C).
+    expect(actionsByCode(defaults).get('KeyH')).toEqual(['chat_toggle']);
+    expect(findConflicts(defaults)).toEqual([]);
+    expect(primaryKeyText(defaults, 'chat_toggle', t)).toBe('H');
+  });
+});
+
+describe('M7 keys', () => {
+  it('ships one slot key action per allowed hotbar slot (HOTBAR_SLOT_BOUNDS.max)', () => {
+    expect(HOTBAR_KEY_ACTIONS).toHaveLength(HOTBAR_SLOT_BOUNDS.max);
+  });
+
+  it('hotbar_1..5 (1–5) and target_attacker (T) are combat presses, skill_book (K) interface', () => {
+    const defaults = defaultBindings();
+    HOTBAR_KEY_ACTIONS.forEach((id, i) => {
+      expect(KEY_ACTIONS.find((entry) => entry.id === id)).toEqual({
+        id,
+        section: 'combat',
+        kind: 'press',
+        labelKey: `ui.skills.action_hotbar_${i + 1}`,
+        defaults: [`Digit${i + 1}`, null],
+      });
+      expect(hotbarSlotOfAction(id)).toBe(i);
+      expect(primaryKeyText(defaults, id, t)).toBe(String(i + 1));
+    });
+    expect(keyActionDef('target_attacker')).toMatchObject({
+      section: 'combat',
+      defaults: ['KeyT', null],
+      labelKey: 'ui.skills.action_target_attacker',
+    });
+    expect(keyActionDef('skill_book')).toMatchObject({
+      section: 'interface',
+      defaults: ['KeyK', null],
+      labelKey: 'ui.skills.action_skill_book',
+    });
+    expect(hotbarSlotOfAction('attack')).toBeNull();
+    expect(V5_KEY_ACTIONS).toHaveLength(7);
+    // F and V keep their own actions; no default conflicts.
+    expect(defaults.attack).toEqual(['KeyF', null]);
+    expect(defaults.sit).toEqual(['KeyV', null]);
+    expect(findConflicts(defaults)).toEqual([]);
+  });
+});
+
 describe('findConflicts', () => {
   it('reports a code bound to two actions', () => {
     const conflicts = findConflicts(bindings({ map: ['KeyX', null] }));
@@ -97,7 +157,10 @@ describe('actionsByCode', () => {
     expect(map.get('NumpadAdd')).toEqual(['minimap_zoom_in']);
     expect(map.get('KeyW')).toEqual(['move_forward']);
     expect(map.get('KeyX')).toEqual(['stop']);
-    expect(map.get('KeyZ')).toBeUndefined();
+    // M5: pick up the nearest drop / open the inventory.
+    expect(map.get('KeyG')).toEqual(['pickup']);
+    expect(map.get('KeyI')).toEqual(['inventory']);
+    expect(map.get('KeyJ')).toBeUndefined();
   });
 
   it('lists all actions of a conflicting code and skips reserved codes', () => {
@@ -165,5 +228,40 @@ describe('keyText / primaryKeyText', () => {
     expect(primaryKeyText(defaultBindings(), 'run_hold', t)).toBe('ui.keybind.key.shift_left');
     expect(primaryKeyText(bindings({ map: [null, 'KeyN'] }), 'map', t)).toBe('N');
     expect(primaryKeyText(bindings({ map: [null, null] }), 'map', t)).toBe('ui.keybind.unbound');
+  });
+});
+
+describe('M5 key actions', () => {
+  it('adds pickup (G, combat) and inventory (I, interface) without conflicts', () => {
+    expect(keyActionDef('pickup')).toMatchObject({
+      section: 'combat',
+      kind: 'press',
+      labelKey: 'ui.keybind.action.pickup',
+      defaults: ['KeyG', null],
+    });
+    expect(keyActionDef('inventory')).toMatchObject({
+      section: 'interface',
+      kind: 'press',
+      labelKey: 'ui.keybind.action.inventory',
+      defaults: ['KeyI', null],
+    });
+    expect(findConflicts(defaultBindings())).toEqual([]);
+  });
+
+  it('lists the loot fixed rows in the combat section', () => {
+    expect(FIXED_CONTROLS.filter((control) => control.id.startsWith('loot_'))).toEqual([
+      {
+        id: 'loot_click',
+        section: 'combat',
+        labelKey: 'ui.keybind.fixed_action.loot_click',
+        keysKey: 'ui.keybind.fixed_action.loot_click_keys',
+      },
+      {
+        id: 'loot_labels',
+        section: 'combat',
+        labelKey: 'ui.keybind.fixed_action.loot_labels',
+        keysKey: 'ui.keybind.fixed_action.loot_labels_keys',
+      },
+    ]);
   });
 });

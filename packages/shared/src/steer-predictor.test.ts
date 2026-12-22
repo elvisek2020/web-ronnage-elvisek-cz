@@ -17,7 +17,8 @@ import {
 
 const TICK_MS = 100;
 const WALK = 5;
-const RUN = 7;
+/** Running speed of the current balance: 5 m/s x run_factor 1.8 (7 m/s at 1.4 until 2026-12). */
+const RUN = 5 * 1.8;
 const E = 16_384;
 
 function prng(seed: number): () => number {
@@ -107,7 +108,7 @@ describe('SteerPredictor: local stepping', () => {
     expect(p.position).toEqual({ x: 6, z: 5.5 });
     p.setSpeed(RUN);
     p.advance(100);
-    expect(toSteerUnits(p.position.z) - toSteerUnits(5.5)).toBe(717);
+    expect(toSteerUnits(p.position.z) - toSteerUnits(5.5)).toBe(922);
   });
 
   it('interpolates the drawn position between the last two steps and settles when standing', () => {
@@ -446,7 +447,7 @@ describe('SteerPredictor: desync under latency (event-time model)', () => {
     const p95 = percentile(errors, 0.95);
     const max = Math.max(...errors);
     // measured (M4.6): p50 0, p95 ~0.5 step at most; corrections at intent changes are at most
-    // about one step (0.5 m walking, 0.7 m running).
+    // about one step (0.5 m walking, 0.9 m running).
     expect(p50).toBe(0);
     expect(p95).toBeLessThan(0.5);
     expect(max).toBeLessThanOrEqual(2 * fromSteerUnits(steerStepUnits(RUN, TICK_MS)) + 1e-9);
