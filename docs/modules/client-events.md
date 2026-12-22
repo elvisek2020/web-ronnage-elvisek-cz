@@ -110,7 +110,8 @@ vzhled vzácného moba (hvězda se neukáže).
   (`eventSystemParams`; hodnota, která nevypadá jako klíč, zůstane beze změny). Úspěch, neúspěch
   a zapnutí či vypnutí zvýšených zkušeností jdou navíc do Deníku (`journalOfEventSystem`).
 - `gm_result` příkazů událostí: parametr `event` je klíč názvu, klient ho přeloží; `event_xp`
-  smí mít místo `event_xp_set` klíč `event_xp_off` (jediná povolená výjimka v `toGmResult`).
+  smí mít místo `event_xp_set` klíč `event_xp_off` (výjimka v `toGmResult`; od M4.12 ještě
+  `ui.gm.result.banned_permanent` u `ban`).
 - `/gm event start <id>` (předponu `event.` doplní), `/gm event stop`, `/gm event xp
 <násobek|off>` (`1,5` i `1.5`, jedno desetinné místo, `off`/`vyp`); špatné argumenty =
   `ui.gm.usage` s řádkem nápovědy `ui.gm.help_event_*`. Nápověda správy (`/gm help`) je má na konci.

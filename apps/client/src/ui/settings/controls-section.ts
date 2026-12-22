@@ -3,14 +3,19 @@
  * generated from the registry with two slots per action, capture mode, reserved-key and conflict
  * messages with Prohodit/Zrušit, default keys, read-only fixed controls) and "Rozhraní" (UI scale,
  * compass, minimap, minimap rotation, ping). M4.8: "Útok levým tlačítkem" (radio group,
- * `controls.clickAttack`); the attack-click fixed row text follows it. The rules live in `settings-model.ts` (pure, tested);
- * this file is the thin DOM glue.
+ * `controls.clickAttack`); the attack-click fixed row text follows it. M4.10: „Automaticky sbírat
+ * kořist“ (`controls.autoLoot`) with the radius from the baked item catalog. M4.11: both are tabs
+ * of the settings panel (ADR 0043); the separate "Ovládání" panel is gone, "Rozhraní" starts with
+ * the status box toggle (with a hint) and a tab change cancels a running key capture
+ * (`cancelCapture`). The rules live in `settings-model.ts` (pure, tested); this file is the thin
+ * DOM glue.
  *
  * Capture: clicking a slot starts it; a window `keydown` listener in the capture phase takes the
  * next key and consumes it (Esc cancels: `beginKeyCapture` keeps the global Esc handler away,
  * Backspace clears the slot). Keys with Ctrl/Alt/Meta held go to the browser untouched.
  */
 import type { Translate } from '../../i18n/translator';
+import { bakedItemCatalog } from '../../inventory/item-catalog';
 import { beginKeyCapture } from '../../input/key-capture';
 import { keyActionDef, keyText, primaryKeyText, type KeyBindings } from '../../input/keymap';
 import type { ClientSettings } from '../../settings/settings-schema';
@@ -29,6 +34,7 @@ import {
   resolveConflict,
   startCapture,
   withAlwaysRun,
+  withAutoLoot,
   withBindings,
   withClickAttack,
   withInterfaceToggle,
@@ -58,6 +64,14 @@ export interface SettingsSection {
   destroy(): void;
 }
 
+/** M4.11: the "Ovládání" section can drop a running key capture (the tab was switched away). */
+export interface ControlsSettingsSection extends SettingsSection {
+  /** Ends a running capture or conflict without changing a binding and without moving focus. */
+  cancelCapture(): void;
+  /** M4.11 round 3: puts `guide` between the options and the key table (replaces any earlier). */
+  placeGuide(guide: HTMLElement): void;
+}
+
 function toggle(text: string) {
   const input = el('input', { className: 'settings__checkbox', attrs: { type: 'checkbox' } });
   const element = el(
@@ -76,7 +90,7 @@ export function createControlsSection(
   t: Translate,
   store: SettingsStore,
   idPrefix: string,
-): SettingsSection {
+): ControlsSettingsSection {
   const update = (change: (current: ClientSettings) => ClientSettings) =>
     store.set(change(store.get()));
 
@@ -84,6 +98,19 @@ export function createControlsSection(
   alwaysRun.input.addEventListener('change', () =>
     update((s) => withAlwaysRun(s, alwaysRun.input.checked)),
   );
+
+  // M4.10: automatic loot pickup (server side; the client sends `set_auto_loot` after `self`).
+  const autoLoot = toggle(t('ui.auto_loot.setting'));
+  autoLoot.input.setAttribute('data-testid', 'setting-auto-loot');
+  autoLoot.input.addEventListener('change', () =>
+    update((s) => withAutoLoot(s, autoLoot.input.checked)),
+  );
+  const autoLootRadius = bakedItemCatalog()?.loot.autoPickupRadiusM ?? null;
+  const autoLootHint = el('p', {
+    className: 'settings__hint settings__hint--toggle',
+    text: autoLootRadius === null ? '' : t('ui.auto_loot.setting_hint', { radius: autoLootRadius }),
+  });
+  autoLootHint.hidden = autoLootRadius === null;
 
   // M4.8: left click on a creature attacks at once or on the second click.
   const clickAttackName = `${idPrefix}-click-attack`;
@@ -184,6 +211,15 @@ export function createControlsSection(
     if (focusBack) slots.get(focusBack)?.button.focus();
   };
 
+  /** Back to idle without focusing the slot (tab switch, panel closed). */
+  const stopCapture = () => {
+    if (state.kind === 'idle') return;
+    state = IDLE;
+    endCapture?.();
+    endCapture = null;
+    window.removeEventListener('keydown', onKeyDown, { capture: true });
+  };
+
   const apply = (result: CaptureResult) => {
     if (result.bindings) update((s) => withBindings(s, result.bindings ?? s.controls.bindings));
     setState(result.state);
@@ -278,7 +314,7 @@ export function createControlsSection(
   };
 
   // Names the key bound to `run_hold` (rebindable), refreshed on every render.
-  const alwaysRunHint = el('p', { className: 'settings__hint' });
+  const alwaysRunHint = el('p', { className: 'settings__hint settings__hint--toggle' });
   const renderAlwaysRunHint = () => {
     alwaysRunHint.textContent = t('ui.interface.always_run_hint', {
       key: primaryKeyText(bindings(), 'run_hold', t),
@@ -286,13 +322,18 @@ export function createControlsSection(
   };
   renderAlwaysRunHint();
 
+  // M4.11 round 3: where the settings panel puts the first-steps guide (`placeGuide`).
+  const guideSlot = el('div', { className: 'settings__guide-slot' });
   const element = el(
     'fieldset',
     { className: 'settings__section keybind', attrs: { id: `${idPrefix}-controls` } },
     el('legend', { className: 'settings__legend', text: t('ui.interface.section_controls') }),
     alwaysRun.element,
     alwaysRunHint,
+    autoLoot.element,
+    autoLootHint,
     clickAttack,
+    guideSlot,
     el('h4', { className: 'keybind__title', text: t('ui.keybind.title') }),
     el('p', { className: 'settings__hint', text: t('ui.keybind.hint') }),
     message,
@@ -316,6 +357,7 @@ export function createControlsSection(
     element,
     render(settings) {
       alwaysRun.input.checked = settings.controls.alwaysRun;
+      autoLoot.input.checked = settings.controls.autoLoot;
       for (const option of clickAttackInputs) {
         option.input.checked = option.mode === settings.controls.clickAttack;
       }
@@ -331,13 +373,16 @@ export function createControlsSection(
       renderAlwaysRunHint();
       renderCapture();
     },
+    placeGuide(guide) {
+      guideSlot.replaceChildren(guide);
+    },
+    cancelCapture() {
+      if (state.kind === 'idle') return;
+      stopCapture();
+      renderCapture();
+    },
     destroy() {
-      if (state.kind !== 'idle') {
-        state = IDLE;
-        endCapture?.();
-        endCapture = null;
-        window.removeEventListener('keydown', onKeyDown, { capture: true });
-      }
+      stopCapture();
     },
   };
 }
@@ -375,13 +420,23 @@ export function createInterfaceSection(
   });
 
   const toggles = new Map<InterfaceToggle, HTMLInputElement>();
-  const toggleElements = INTERFACE_TOGGLES.map(({ toggle: id, labelKey }) => {
+  const toggleElements = INTERFACE_TOGGLES.flatMap(({ toggle: id, labelKey, hintKey }) => {
     const view = toggle(t(labelKey));
+    view.input.setAttribute('data-testid', `setting-${id}`);
     view.input.addEventListener('change', () =>
       update((s) => withInterfaceToggle(s, id, view.input.checked)),
     );
     toggles.set(id, view.input);
-    return view.element;
+    if (!hintKey) return [view.element];
+    // M4.11: a hint under the toggle (the status box: what it shows), read with the checkbox.
+    const hintId = `${idPrefix}-${id}-hint`;
+    view.input.setAttribute('aria-describedby', hintId);
+    const hint = el('p', {
+      className: 'settings__hint settings__hint--toggle',
+      text: t(hintKey),
+      attrs: { id: hintId },
+    });
+    return [view.element, hint];
   });
 
   const element = el(

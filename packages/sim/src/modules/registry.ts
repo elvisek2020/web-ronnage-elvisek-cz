@@ -2,6 +2,7 @@ import type { GameModule } from '../core';
 import { aiModule } from './ai';
 import { aoiModule } from './aoi';
 import { combatModule } from './combat';
+import { discoveryModule } from './discovery';
 import { effectsModule } from './effects';
 import { eventsModule } from './events';
 import { gmModule } from './gm';
@@ -15,6 +16,7 @@ import { restModule } from './rest';
 import { skillsModule } from './skills';
 import { spatialModule } from './spatial';
 import { spawnModule } from './spawn';
+import { travelModule } from './travel';
 import { vitalsModule } from './vitals';
 
 /**
@@ -46,4 +48,7 @@ export const GAME_MODULES: readonly GameModule[] = [
   skillsModule,
   // M5.1 (ADR 0033): town invasions and the XP boost; resolves right after ai (ties by id).
   eventsModule,
+  // M6.2 (ADR 0040): discoveries (waystones, landmark areas) and waystone travel / respawn points.
+  discoveryModule,
+  travelModule,
 ];

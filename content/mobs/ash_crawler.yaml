@@ -1,0 +1,26 @@
+# M6.2 (ash_waste, docs/world/greenhollow-world.md §9): Ash crawler: webs its prey in the ash.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (spider) and rank (normal).
+id: mob.ash_crawler
+name_key: mob.ash_crawler.name
+level: 18
+appearance: { model: spider, color: '#5a5550', scale: 1.2 }
+stats:
+  {
+    hp: 745,
+    mp: 0,
+    patk: 51,
+    pdef: 42,
+    matk: 0,
+    mdef: 33,
+    atk_speed: 1,
+    move_speed: 4.8,
+    attack_range: 1.5,
+  }
+ai: { type: aggressive, aggro_range: 7, leash_range: 30 }
+xp: 1190
+sp: 99
+drop_table: drop.ash_crawler
+respawn_s: 35
+skills: [skill.weaver_web]

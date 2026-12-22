@@ -1,5 +1,8 @@
 /**
- * M1 end-to-end scenario through the public entrypoint (docs/milestones/M1.md §10.3).
+ * M1 end-to-end scenario through the public entrypoint (docs/milestones/M1.md §10.3). M4.9
+ * step 3b: account A fills its character slots (`maxCharacters` 3) with random letters-only names,
+ * the next creation answers `409 character_limit_reached {max: 3}`, and A joins with its second
+ * character.
  * Pure of console output; `cli.ts` prints. Fails fast: the first failed check rejects with a
  * descriptive E2eError. Tokens, cookies and the password never appear in messages.
  */
@@ -16,6 +19,7 @@ import {
   ensureCharacter,
   expectClearedRefreshCookie,
   expectRefreshCookie,
+  fillCharacterSlots,
   loginOrRegister,
   type E2eSession,
 } from './api';
@@ -33,6 +37,9 @@ export interface E2eOptions {
 
 /** Float32 state fields vs. float64 saved positions. */
 const POSITION_EPSILON = 1e-3;
+
+/** M4.9: content/balance.yaml `character.max_per_account` (checked by m1.test.ts). */
+export const M1_MAX_CHARACTERS = 3;
 
 interface Actor {
   player: E2ePlayer;
@@ -76,6 +83,40 @@ export async function runM1(options: E2eOptions): Promise<void> {
     const a = await prepareActor(http, E2E_PLAYERS.a, password, log);
     const b = await prepareActor(http, E2E_PLAYERS.b, password, log);
     check(a.character.id !== b.character.id, 'A and B share a character id');
+
+    // 3b. More characters (M4.9) -------------------------------------------------------
+    log(`3b. more characters on A (up to ${M1_MAX_CHARACTERS}), then character_limit_reached`);
+    const filled = await fillCharacterSlots(http, a.session, a.player, M1_MAX_CHARACTERS, log);
+    check(
+      filled.characters[0]?.id === a.character.id,
+      `A: the first character is ${filled.characters[0]?.name}, expected ${a.character.name}`,
+    );
+    const second = filled.characters[1];
+    check(second, 'A: no second character after filling the slots');
+    log(
+      `  A: ${filled.characters.length}/${filled.maxCharacters} characters (${filled.created} created now), 409 at the limit`,
+    );
+    const zoneSecond = track(
+      open,
+      await joinZone(
+        baseUrl,
+        'A (second character)',
+        joinOptions(a.session.accessToken, second.id),
+      ),
+    );
+    const readySecond = await zoneSecond.ready();
+    check(
+      readySecond.welcome.zone.id === second.zoneId,
+      `A (second character): welcome.zone.id ${readySecond.welcome.zone.id}, expected ${second.zoneId}`,
+    );
+    await waitFor(
+      'A (second character) sees itself',
+      TIMEOUTS.visibility,
+      () => zoneSecond.player(readySecond.self)?.name === second.name,
+      () => zoneSecond.describe(),
+    );
+    await zoneSecond.leave();
+    log(`  A joined with the second character ${second.name} and left`);
 
     // 4. Negative joins ----------------------------------------------------------------
     log('4. rejected joins');

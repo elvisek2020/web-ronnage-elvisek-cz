@@ -1,12 +1,15 @@
-# Dovednosti v klientovi: kniha dovedností, lišta, sesílání, účinky, assist (`apps/client`, M7)
+# Dovednosti v klientovi: kniha dovedností, lišta, sesílání, účinky, assist (`apps/client`, M7, M4.9)
 
 > Nejde o herní modul simulace (dovednosti počítá `packages/sim`, moduly `skills` a `effects`,
 > viz [skills.md](skills.md) a [effects.md](effects.md)), ale o část klienta. Specifikace:
 > [docs/milestones/M7.md](../milestones/M7.md) §9, rozhodnutí
 > [ADR 0031](../adr/0031-skills-effects.md) (dovednosti a účinky) a
 > [ADR 0032](../adr/0032-hotbar-persistence.md) (lišta na serveru), kontrakty v
-> [docs/CONTRACTS.md](../CONTRACTS.md) (protokol v9). Lišta akcí a koule:
-> [client-hud.md](client-hud.md).
+> [docs/CONTRACTS.md](../CONTRACTS.md) (protokol v9 z M7; M4.9 žádný tvar nepřidává a vydává se
+> v protokolu v10 společně s M4.10, který přidal předměty na liště, viz
+> [ADR 0036](../adr/0036-hotbar-items.md)). Lišta akcí a runové ukazatele:
+> [client-hud.md](client-hud.md). M4.9 (lišta s 10 sloty, široká kniha dovedností, nastavení v6):
+> [docs/milestones/M4.9.md](../milestones/M4.9.md) §5.5–§5.6.
 
 ## Účel
 
@@ -24,12 +27,12 @@ které server posílá relativně (`remainingMs`).
 | Texty dovedností       | `skills/skill-text.ts` – řádky tooltipu a knihy (`skillTooltipLines`, `skillStatsLines`, `effectLines`, `modifierValueText`)                                                                |
 | Assist                 | `skills/assist.ts` – `nearestAttacker` (`T`), `assistTarget` (`/assist`)                                                                                                                    |
 | Zprávy                 | `net/skill-messages.ts` – kontroly tvaru 8 nových S→C zpráv; `net/connection.ts` (`onSkills` … `onHotbarRejected`); `net/combat-messages.ts` (`heal`, `periodic`)                           |
-| Kniha dovedností       | `ui/skill-book.ts` (panel), `ui/skill-book-model.ts` (čistý model, `firstEmptySlot`)                                                                                                        |
+| Kniha dovedností       | `ui/skill-book.ts` (panel), `ui/skill-book-model.ts` (čistý model, `firstEmptySlot`, M4.9 `skillCardText`, `slotsText`)                                                                     |
 | Lišta, přetahování     | `ui/action-bar.ts`, `ui/hotbar-drag.ts` (viz [client-hud.md](client-hud.md))                                                                                                                |
 | Lišty sesílání, účinky | `ui/skill-hud.ts`, napojení v `ui/combat-hud.ts` (`SkillHudSource`)                                                                                                                         |
 | Efekty ve 3D           | `render/skill-fx.ts` – `SkillEffects` (záře sesílání, záblesk zásahu, kruh znehybnění), `WorldView.setCasting/showSkillImpact/setRooted`                                                    |
 | Plovoucí čísla         | `render/combat-fx.ts` (`floatingTextFor`: zelené `+N` u uzdravení, menší čísla tiků), styly v `ui/hud.css`                                                                                  |
-| Klávesy, nastavení     | `input/keymap.ts` (`hotbar_1`…`hotbar_5`, `target_attacker`, `skill_book`), `settings/settings-store.ts` (`migrateBindingsToV5`)                                                            |
+| Klávesy, nastavení     | `input/keymap.ts` (`hotbar_1`…`hotbar_10`, `target_attacker`, `skill_book`), `settings/settings-store.ts` (`migrateBindingsToV5`, M4.9 `migrateBindingsToV6`)                               |
 | Chat                   | `chat/slash-commands.ts` (`/assist`), `chat/chat-controller.ts` (volba `assist`)                                                                                                            |
 | Napojení               | `app.ts` (`useHotbarSlot`, `useSkill`, `toggleSkillBook`, `targetAttacker`, `assist`, obsluha zpráv), `main.ts`                                                                             |
 
@@ -45,9 +48,11 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
 ## Lišta a dovednosti
 
 - Výchozí lišta (`defaultHotbar`, stejné pravidlo jako server): útok, sednout, první
-  `hotbar_slots − 2` dovednosti třídy. Ukazuje se, než po spawnu, převzetí nebo obnovení spojení
-  dorazí `hotbar`.
-- Aktivace slotu (klávesa 1–5 nebo klik, `App.useHotbarSlot`): útok → stejný záměr jako `F`,
+  `hotbar_slots − 2` dovednosti třídy v pořadí knihy (M4.9: 10 slotů, takže se vejde všech pět
+  dovedností třídy a tři sloty zůstanou prázdné). Ukazuje se, než po spawnu, převzetí nebo
+  obnovení spojení dorazí `hotbar`. Bez katalogu (starší bundle) má lišta
+  `FALLBACK_HOTBAR_SLOTS` (10) slotů.
+- Aktivace slotu (klávesa 1–9 a 0 nebo klik, `App.useHotbarSlot`): útok → stejný záměr jako `F`,
   sednout → jako `V`, dovednost → `App.useSkill`.
 - `useSkill` odmítne lokálně (stejnými texty jako server) nenaučenou dovednost
   (`error.skill_level`), běžící sesílání (`error.skill_casting`), běžící obnovení nebo GCD
@@ -65,20 +70,31 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
 ## Kniha dovedností (`K`)
 
 - Neblokující panel HUD vpravo, vlevo od sloupce minimapy (`.hud__skills`, `data-testid=skill-book`),
-  svět běží dál a lišta zůstává dosažitelná. Rozložení po sloučení s M5 a P1.2 (ověřeno při
-  1280 × 720, `ui/styles/skills.css`): panel začíná pod bannerem údržby (52 px +
-  `--maintenance-banner-h` + 6 px), šířka (260–340 px) se zúží, aby nezasahoval do rámečku cíle
-  uprostřed, a končí nad spodním shlukem (koule, lišta, lišta sesílání, ~220 px rezerva), jinak
-  se posouvá uvnitř. Když vedle rámečku cíle nezbývá ani 260 px (HUD užší než asi 1190 px po
-  vydělení `--ui-scale`, např. 1024 × 768 nebo 1280 × 720 se škálou 1,2), panel sjede pod
-  nejvyšší rámeček cíle (cíl cíle, lišta sesílání, dvě řady účinků): začíná na 200 px, s bannerem
-  údržby na 254 px (skok v CSS přes `--skills-narrow`; ověřeno v Chromiu i se škálou 1,4). Panel postavy (`C`) je od M4.5 vlevo, s knihou se nepřekrývá. `Esc` ho zavře v pořadí překryv → herní nabídka →
-  kniha dovedností → panel postavy → cíl (`ui/escape.ts`, akce `close_skill_book`).
-- Sekce „Základní akce“ (útok, sednout) a „Dovednosti povolání“ v pořadí obsahu: ikona (táhne se na
-  lištu), jméno, sloty, na kterých už je (`ui.skills.on_slots`), úroveň (`level_required`, u
-  nenaučené ztlumený řádek a `locked`), mana · obnovení · sesílání nebo okamžité · dosah · cíl,
-  popis a řádky účinků. Tlačítko „Na lištu“ dá řádek do prvního prázdného slotu (bez myši),
-  plná lišta → `ui.skills.bar_full`.
+  svět běží dál a lišta zůstává dosažitelná. `Esc` ho zavře v pořadí překryv → herní nabídka →
+  kniha dovedností → panel postavy → cíl (`ui/escape.ts`, akce `close_skill_book`). Panel postavy
+  (`C`) je od M4.5 vlevo, s knihou se nepřekrývá.
+- **Rozložení (M4.9, `ui/styles/skills.css`):** nahoře hlavička a krátká nápověda, pak **Základní
+  akce** jako jedna řada kompaktních dlaždic (ikona = úchyt pro přetažení, jméno, `Na liště: N`,
+  „Na lištu“) a **Dovednosti povolání** jako mřížka kompaktních karet: ikona (úchyt), jméno,
+  jeden řádek údajů (`Od úrovně N` nebo u nenaučené zvýrazněné `Dostupné od úrovně N`, pak mana,
+  obnovení, sesílání nebo okamžité, dosah, cíl; části oddělené tečkou, tečka na začátku
+  zalomeného řádku se ořízne), popis oříznutý na dva řádky, dole `Na liště: 3, 7` a „Na lištu“.
+  Úplné údaje včetně řádků účinků jsou v tooltipu karty (`skillCardText`). Nenaučená karta je
+  ztlumená. Dva sloupce karet, když má panel aspoň 540 px (container query `skill-book` na obsah
+  ≥ 516 px, ne na okno), jinak jeden.
+- **Umístění:** dvě polohy. Vedle rámečku cíle (240 px uprostřed nahoře), pokud tam je místo na
+  dva sloupce (`--skills-fit` ≥ 540 px, např. 1920 × 1080 při měřítku 1: 624 px), šířka nejvýš
+  680 px. Jinak, když je místo pod rámečkem cíle širší (`--skills-wide` = místní šířka − sloupec
+  minimapy − sloupec chatu, takže kniha nezakryje chat ani průvodce), sjede pod nejvyšší rámeček
+  cíle (200 px, s bannerem údržby 254 px) a vezme tuto šířku (do 680 px): 1280 × 720 → 648 px
+  a 1440 × 900 → 680 px, oba dva sloupce, 1024 × 768 → 392 px, jeden sloupec. Pod rámeček sjede
+  i vždy, když vedle něj nezbývá ani 260 px (pravidlo M7). Skok je v CSS přes schod
+  `--skills-narrow` (0 nebo 1 px), spodní mez šířky 260 px (na velmi malém okně pak panel může
+  zasahovat do chatu). Pruh invaze a karta odměny (M5.1) posunou `--skills-top` níž
+  (`styles/events.css`, kontrakt hlídá `ui/events-css.test.ts`). Dole končí 190 px nad spodkem
+  (spodní celek: ukazatele, lišta, lišta sesílání, řada účinků), jinak se posouvá uvnitř.
+- Tlačítko „Na lištu“ dá položku do prvního prázdného z 10 slotů (bez myši), plná lišta →
+  `ui.skills.bar_full`; přetáhnout jde na kterýkoli slot.
 - Nenaučené dovednosti jdou na lištu taky (server to dovolí), na liště mají zámek.
 
 ## Lišty sesílání
@@ -99,9 +115,9 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
   zahodí seznam starého cíle (server pošle seznam nového). Účinky cíle server posílá jen, dokud
   je cíl v AOI klienta (po návratu do AOI pošle seznam znovu), aby výběr nesledoval cizí
   postavu po celé zóně.
-- Vlastní řada stojí nad koulí zdraví a je široká jako koule (tři ikony na řádek); další řádky
-  přibývají nahoru (`wrap-reverse`), takže řada nikdy nezajede pod vlastní lištu sesílání nad
-  akční lištou (ověřeno při 1280 × 720 s 12 účinky).
+- Vlastní řada stojí nad ukazatelem životů. M4.9: začíná nad špičkou krystalu, která je výš než
+  vlastní lišta sesílání nad akční lištou, takže je široká na pět ikon (`2,4 × --gauge-w`); další
+  řádky přibývají nahoru (`wrap-reverse`) a pod lištu sesílání nikdy nezajedou.
 - Řada ikon: posílení a léčení v čase kulatě se zeleným okrajem, oslabení a poškození v čase
   hranatě s červeným okrajem (tvar i barva), znehybnění s čárkovaným obrysem; zbývající čas
   (`ui.buffs.remaining_s`, od 2 minut `remaining_min`), uplynulá část ztmavne shora, tooltip
@@ -136,11 +152,18 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
 ## Klávesy a nastavení
 
 Nové akce registru: `hotbar_1`…`hotbar_5` (boj, 1–5), `target_attacker` (boj, T), `skill_book`
-(rozhraní, K). Nastavení `version` 5 (stejný klíč `ronnage.settings.v1`): uložený záznam v4 dostane
+(rozhraní, K); M4.9 `hotbar_6`…`hotbar_10` (boj, 6–9 a 0, popisky `ui.skills.action_hotbar_6…10`,
+v Nastavení → Ovládání je tedy 10 řádků pozic lišty). Nastavení `version` 5 (stejný klíč `ronnage.settings.v1`): uložený záznam v4 dostane
 každou novou klávesu jen tehdy, když ji nepoužívá jiná akce (`migrateBindingsToV5`), jinak zůstane
 slot prázdný. `F` (útok) a `V` (sednout) zůstávají. Verze 5 je společná s M5: jedna migrace
 v4 → v5 dá nejdřív akcím M5 `pickup` (G) a `inventory` (I) jejich klávesy (`ADDITIVE_ACTIONS`)
 a pak akcím M7 (`migrateBindingsToV5`), vždy jen volnou klávesu.
+
+**Nastavení v6 (M4.9):** uložený záznam v5 (nebo starší) dostane pro `hotbar_6`…`hotbar_10` výchozí
+klávesu 6–9, 0 jen tehdy, když ji nepoužívá jiná akce (`migrateBindingsToV6`, po všech starších
+krocích, takže záznam v4 projde v5 i v6); jinak slot zůstane bez klávesy. Uložená položka, i
+prázdná, je volba hráče a zůstává. Záznam novější verze dostane výchozí nastavení. Bez upozornění,
+klávesy jsou v přehledu ovládání.
 
 ## Texty
 
@@ -155,10 +178,13 @@ desetinná čárka „0,9 s“); content-build holé `{seconds}` v těchto bloc�
 
 `net/skill-messages.test.ts`, `net/combat-messages.test.ts` (M7 pole), `net/connection.test.ts`
 (předávání a odesílání), `skills/catalog.test.ts`, `skills/skill-state.test.ts`,
-`skills/skill-text.test.ts`, `skills/assist.test.ts`, `ui/skill-book-model.test.ts`,
+`skills/skill-text.test.ts`, `skills/assist.test.ts`, `ui/skill-book-model.test.ts` (M4.9 karty: řádek údajů, zamčená karta, tooltip, 10 slotů),
 `ui/action-bar.test.ts`, `ui/hotbar-drag.test.ts`, `ui/icons.test.ts`, `ui/escape.test.ts`,
-`render/skill-fx.test.ts`, `render/combat-fx.test.ts`, `input/keymap.test.ts`,
-`settings/settings-store.test.ts` (migrace v4 → v5), `chat/slash-commands.test.ts`,
+`render/skill-fx.test.ts`, `render/combat-fx.test.ts`, `input/keymap.test.ts` (10 kláves lišty),
+`settings/settings-store.test.ts` (migrace v4 → v5, M4.9 v5 → v6: volné klávesy, obsazená
+klávesa nechá slot prázdný, v4 → v6 projde všemi kroky, novější verze = výchozí),
+`ui/controls-model.test.ts` (10 řádků pozic lišty), `ui/hud-scale-css.test.ts` (šířka, poloha
+a dva sloupce knihy), `chat/slash-commands.test.ts`,
 `chat/chat-controller.test.ts` (`/assist`). Vzhled se ověřuje v prohlížeči (M7.md §16).
 
 ## Omezení
@@ -167,8 +193,7 @@ desetinná čárka „0,9 s“); content-build holé `{seconds}` v těchto bloc�
 - Lišta sesílání cíle začíná, když klient změnu uvidí (zpoždění interpolace ~1 tik).
 - Přetahování na dotyku jen náhradou přes ukazatel (podržet, táhnout, pustit nad slotem).
 - Žádné nové zvuky, jen stávající `hit` / `crit` / `miss`.
-- Předměty z inventáře (M5) zatím nejdou dát na lištu: slot je jen `action` (`attack`, `sit`)
-  nebo `skill`. Lektvar se pije z inventáře (`I`, dvojklik). Sloty předmětů by byly nový typ
-  položky v `HotbarEntry`, ve sloupci `character_hotbar.type` a v protokolu (budoucí milník).
+- Od M4.10 jde na lištu dát i použitelný předmět (`{type: 'item', id}`, protokol v10, migrace
+  `0011`); viz [client-inventory.md](client-inventory.md) a [client-hud.md](client-hud.md).
 - Hlavní chunk klienta má s M5 + M7 asi 920 kB; `chunkSizeWarningLimit` ve `vite.config.ts` je
   proto 1000 kB.

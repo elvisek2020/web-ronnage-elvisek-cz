@@ -2,8 +2,10 @@ import {
   AoiObserver,
   GAME_MODULES,
   InZone,
+  MoveHold,
   MovePath,
   Position,
+  REST_HOLD,
   Run,
   Sitting,
   Steer,
@@ -231,7 +233,7 @@ describe('run_lockout (M4.5)', () => {
   });
 });
 
-describe('sit_consistent (M4.8)', () => {
+describe('sit_consistent (M4.8, M4.9 hold)', () => {
   const rest = (): { sim: Simulation; check: () => string | null } => {
     const content = testContent(true);
     const sim = createTestSimulation({ modules: GAME_MODULES, content });
@@ -256,13 +258,22 @@ describe('sit_consistent (M4.8)', () => {
     expect(createRestInvariants()[0]).not.toBe(a);
   });
 
+  /** Seats `entity` the way `rest` does (M4.9: `Sitting` + the `rest` hold). */
+  const seat = (sim: Simulation, entity: EntityId, holders: string[] = [REST_HOLD]): void => {
+    sim.world.add(entity, Sitting, { sinceMs: 0 });
+    sim.world.add(entity, MoveHold, { by: holders });
+  };
+
   it('accepts seated entities that stand still, alive and without active steering', () => {
     const { sim, check } = rest();
     const a = place(sim, 2, 2);
-    sim.world.add(a, Sitting, { sinceMs: 0 });
+    seat(sim, a);
     const b = place(sim, 3, 2);
-    sim.world.add(b, Sitting, { sinceMs: 0 });
+    seat(sim, b, ['emote', REST_HOLD]);
     sim.world.add(b, Steer, steer(false));
+    // A hold by another module without sitting is fine.
+    const d = place(sim, 5, 2);
+    sim.world.add(d, MoveHold, { by: ['emote'] });
     // A walking or dead entity that does not sit is fine.
     const c = place(sim, 4, 2);
     sim.world.add(c, MovePath, { waypoints: [{ x: 5, z: 2 }], speed: 5, seq: 1 });
@@ -272,14 +283,14 @@ describe('sit_consistent (M4.8)', () => {
   it('flags a seated entity that is dead, walks a path or steers', () => {
     const { sim, check } = rest();
     const dead = place(sim, 2, 2);
-    sim.world.add(dead, Sitting, { sinceMs: 0 });
+    seat(sim, dead);
     sim.world.add(dead, Health, { hp: 0, maxHp: 10 });
     sim.world.add(dead, Dead, { atMs: 0, killer: null });
     const walker = place(sim, 3, 2);
-    sim.world.add(walker, Sitting, { sinceMs: 0 });
+    seat(sim, walker);
     sim.world.add(walker, MovePath, { waypoints: [{ x: 5, z: 2 }], speed: 5, seq: 1 });
     const steerer = place(sim, 4, 2);
-    sim.world.add(steerer, Sitting, { sinceMs: 0 });
+    seat(sim, steerer);
     sim.world.add(steerer, Steer, steer(true));
     expect(check()).toBe(
       `inconsistent sitting: #${dead} seated while Dead; #${walker} seated with a MovePath; ` +
@@ -287,10 +298,25 @@ describe('sit_consistent (M4.8)', () => {
     );
   });
 
+  it('M4.9: flags a seated entity without the rest hold and an orphan rest hold', () => {
+    const { sim, check } = rest();
+    const loose = place(sim, 2, 2);
+    sim.world.add(loose, Sitting, { sinceMs: 0 });
+    const other = place(sim, 3, 2);
+    seat(sim, other, ['emote']);
+    const orphan = place(sim, 4, 2);
+    sim.world.add(orphan, MoveHold, { by: [REST_HOLD] });
+    expect(check()).toBe(
+      `inconsistent sitting: #${loose} seated without the rest hold; ` +
+        `#${other} seated without the rest hold; #${orphan} rest hold while standing`,
+    );
+  });
+
   it('is skipped when the rest module is not registered', () => {
     const content = testContent(true);
     const sim = createTestSimulation({
-      modules: GAME_MODULES.filter((m) => m.id !== 'rest'),
+      // M6.2: `travel` depends on `rest`, so it goes too.
+      modules: GAME_MODULES.filter((m) => m.id !== 'rest' && m.id !== 'travel'),
       content,
     });
     expect(sittingRegistered(sim.world)).toBe(false);

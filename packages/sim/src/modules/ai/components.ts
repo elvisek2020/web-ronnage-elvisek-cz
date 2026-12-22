@@ -32,3 +32,15 @@ export interface March {
   z: number;
 }
 export const March = defineComponent<March>('ai.march');
+
+/**
+ * M6.2 (docs/milestones/M6.2.md §7.2, `balance.ai.dormancy`): marks an idle mob whose last think
+ * was skipped because no living player was near (AOI cells). Module internal: others use
+ * `isDormant` / `dormantMobCount`. Removed whenever the Brain is written by a decision or an
+ * engagement (`writeBrain`), so a dormant mob never has an auto-attack target or a path.
+ */
+export interface Dormant {
+  /** `clock.nowMs` of the first skipped think of this dormant stretch. */
+  sinceMs: number;
+}
+export const Dormant = defineComponent<Dormant>('ai.dormant');

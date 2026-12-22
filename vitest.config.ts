@@ -26,6 +26,8 @@ export default defineConfig({
         name,
         include: [`${dir}/src/**/*.test.ts`, `${dir}/test/**/*.test.ts`, `${dir}/*.test.js`],
         environment: 'node',
+        // Long simulated runs over the 1 km world pass the 5 s default on a loaded machine.
+        testTimeout: 20_000,
       },
     })),
   },

@@ -21,13 +21,18 @@ import {
   SOCIAL_REJECT_REASONS,
   SOCIAL_SUCCESS_KEYS,
   SYSTEM_MESSAGE_KEYS,
+  TRAVEL_REJECT_REASONS,
 } from '@ronnage/protocol';
 import { ACTION_BAR_I18N_KEYS } from './action-bar-i18n-keys';
 import { CHAT_I18N_KEYS } from './chat-i18n-keys';
 import { EVENTS_I18N_KEYS } from './events-i18n-keys';
 import { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
+import { LOBBY_HUD_I18N_KEYS } from './lobby-hud-i18n-keys';
 import { LOOK_I18N_KEYS } from './look-i18n-keys';
+import { LOOT_ADMIN_I18N_KEYS } from './loot-admin-i18n-keys';
+import { ADMIN_TOOLS_I18N_KEYS } from './admin-tools-i18n-keys';
 import { MAINTENANCE_I18N_KEYS } from './maintenance-i18n-keys';
+import { WORLD_I18N_KEYS } from './world-i18n-keys';
 import { NAV_I18N_KEYS } from './nav-i18n-keys';
 import { OPS_I18N_KEYS } from './ops-i18n-keys';
 import { REST_I18N_KEYS } from './rest-i18n-keys';
@@ -90,7 +95,6 @@ const CLIENT_I18N_KEYS = [
   'ui.world.rejoin',
   'ui.world.back_to_characters',
   'ui.world.players_nearby',
-  'ui.world.controls_hint',
   // M4.2: hint after a partial (cut) path (docs/milestones/M4.2.md §8).
   'ui.world.partial_path',
   'ui.combat.nameplate_level',
@@ -172,6 +176,14 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...SKILLS_I18N_KEYS,
     // M5.1 (docs/milestones/M5.1.md §8).
     ...EVENTS_I18N_KEYS,
+    // M4.10 (loot-admin-i18n-keys.ts).
+    ...LOOT_ADMIN_I18N_KEYS,
+    // M6.2 (docs/milestones/M6.2.md §14).
+    ...WORLD_I18N_KEYS,
+    // M4.11 (lobby-hud-i18n-keys.ts).
+    ...LOBBY_HUD_I18N_KEYS,
+    // M4.12 (admin-tools-i18n-keys.ts).
+    ...ADMIN_TOOLS_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),
@@ -192,6 +204,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // M7 (docs/milestones/M7.md §10).
     ...Object.values(SKILL_REJECT_REASONS).map((reason) => reason.i18nKey),
     ...Object.values(HOTBAR_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // M6.2 (docs/milestones/M6.2.md §5).
+    ...Object.values(TRAVEL_REJECT_REASONS).map((reason) => reason.i18nKey),
   ]),
 ];
 

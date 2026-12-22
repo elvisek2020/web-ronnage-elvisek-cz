@@ -30,6 +30,12 @@ export { createMemoryEventRepository, type MemoryEventRepository } from './memor
 // M7 (docs/milestones/M7.md, ADR 0032).
 export { createHotbarRepository } from './hotbars';
 export { createMemoryHotbarRepository, type MemoryHotbarRepository } from './memory-hotbars';
+// M6.2 (ADR 0040): discoveries of characters.
+export { createDiscoveryRepository } from './discoveries';
+export {
+  createMemoryDiscoveryRepository,
+  type MemoryDiscoveryRepository,
+} from './memory-discoveries';
 export {
   createMemoryModerationRepository,
   type MemoryModerationRepository,

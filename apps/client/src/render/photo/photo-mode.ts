@@ -1,0 +1,338 @@
+/**
+ * M6.2 photo mode (docs/milestones/M6.2.md §11.10, §17; URL contract in ./photo-params.ts).
+ *
+ * `?debug=photo&view=<name>` boots straight into the world scene of `zone.greenhollow` - no login,
+ * no server, no network besides the build's own chunks and assets - with a free camera, a fixed
+ * time of day and weather, an optional character figure and an optional atlas overlay, the HUD
+ * hidden. When the view is complete it publishes `globalThis.__ronnagePhoto` (`ready`, draw
+ * statistics, fps) for the capture script of the polish loop. Works in dev and production builds.
+ */
+import { DefaultLoadingManager, MathUtils, Mesh, RingGeometry, Vector3 } from 'three';
+import type { Translate } from '../../i18n/translator';
+import { createWorldAtlas } from '../../ui/atlas';
+import { bakedWorldGuide, zoneGuideOf } from '../../world-guide';
+import type { PlayerSnapshot } from '../../net';
+import { setSharedTextureMaxPx } from '../assets/asset-registry';
+import { renderCatalog } from '../assets/catalog';
+import { CameraRig, yawOfLookHeading } from '../camera-rig';
+import { PlayerFigures } from '../players';
+import type { RenderQuality } from '../render-quality';
+import { startRenderer } from '../renderer';
+import { createWorldScene } from '../world-scene';
+import { loadMapCollision } from '../zone-collision';
+import { loadZoneScene } from '../zone-scenes';
+import type { PhotoParams, PhotoReadiness } from './photo-params';
+import { FpsWindow, PhotoReadinessTracker } from './photo-readiness';
+
+/** The zone photo mode shows (the only zone of M6.2). */
+export const PHOTO_ZONE_ID = 'zone.greenhollow';
+/** `freeze=1`: animation time pinned to this (s) for repeatable shots. */
+export const PHOTO_FROZEN_TIME_S = 100;
+/** Walking and running speeds of the optional figure (m/s, as the game's defaults). */
+const FIGURE_SPEED: Readonly<Record<'walk' | 'run', number>> = { walk: 5, run: 9 };
+/** Fixed frame step of the figure under `freeze=1` (deterministic pose per frame). */
+const FROZEN_FIGURE_DT_S = 1 / 60;
+const FIGURE_ID = 1;
+
+export interface PhotoModeOptions {
+  readonly container: HTMLElement;
+  /** The HUD root: hidden unless `hud=1`; the atlas and the stats overlay mount here. */
+  readonly hudRoot: HTMLElement;
+  readonly params: PhotoParams;
+  readonly quality: RenderQuality;
+  readonly t: Translate;
+}
+
+/** Counts three's loader activity (GLB, textures) so readiness waits for pending assets. */
+function trackLoads(): { pending: () => number } {
+  let pending = 0;
+  const manager = DefaultLoadingManager;
+  const start = manager.itemStart.bind(manager);
+  const end = manager.itemEnd.bind(manager);
+  const error = manager.itemError.bind(manager);
+  manager.itemStart = (url: string) => {
+    pending++;
+    start(url);
+  };
+  manager.itemEnd = (url: string) => {
+    pending = Math.max(0, pending - 1);
+    end(url);
+  };
+  manager.itemError = (url: string) => {
+    // itemError is followed by itemEnd in three's loaders; count only the end.
+    error(url);
+  };
+  return { pending: () => pending };
+}
+
+function publish(state: PhotoReadiness): void {
+  globalThis.__ronnagePhoto = { ...state };
+}
+
+/** Starts photo mode. Throws when WebGL is unavailable. */
+export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
+  const { container, hudRoot, params, quality, t } = options;
+  const state: PhotoReadiness = {
+    ready: false,
+    view: params.view,
+    frame: 0,
+    calls: 0,
+    triangles: 0,
+    fps: 0,
+    resolutionScale: 1,
+  };
+  publish(state);
+  const loads = trackLoads();
+  hudRoot.hidden = !params.hud;
+  document.documentElement.dataset.photo = params.view;
+
+  setSharedTextureMaxPx(quality.textureMaxPx);
+  const world = createWorldScene((key) => t(key));
+  world.setQuality(quality);
+  const atmosphere = world.atmosphere;
+  // Dev only: the scene for console experiments (hide objects by name, inspect materials).
+  if ((import.meta.env as { DEV?: boolean } | undefined)?.DEV) {
+    (globalThis as { __ronnagePhotoScene?: unknown }).__ronnagePhotoScene = world.scene;
+  }
+  atmosphere.setTimeOverride(params.time);
+  atmosphere.setWeatherOverride(params.weather);
+  if (params.freeze) atmosphere.setAnimationTime(PHOTO_FROZEN_TIME_S);
+
+  // Free camera: look-at point, heading of the view, tilt and distance from the URL.
+  const rig = new CameraRig({
+    yaw: yawOfLookHeading(params.look),
+    pitch: MathUtils.degToRad(params.tilt),
+    minPitch: MathUtils.degToRad(2),
+    maxPitch: MathUtils.degToRad(89),
+    minDistance: 1,
+    maxDistance: 900,
+    distance: params.dist,
+    yawPerPixel: 0,
+    yawPerSecond: 0,
+    pitchPerPixel: 0,
+    pitchPerSecond: 0,
+  });
+  rig.setGround((x, z) => world.heightAt(x, z));
+  const lookAt = new Vector3(params.x, 0, params.z);
+  const placeTarget = () => {
+    lookAt.y = world.heightAt(lookAt.x, lookAt.z) + params.h;
+    rig.target.copy(lookAt);
+  };
+  placeTarget();
+
+  // Optional character figure (the game's own player figure code, models per quality).
+  const catalog = renderCatalog();
+  const classIds = catalog ? Object.keys(catalog.classes) : [];
+  const classId = classIds[0] ?? 'class.warrior';
+  const classColor = catalog?.classes[classId]?.color ?? '#c8a060';
+  const figures =
+    params.figure === 'none'
+      ? null
+      : new PlayerFigures(world.scene, () => classColor, t, { models: quality.models });
+  const heading = (params.look * Math.PI) / 180;
+  const dirX = Math.sin(heading);
+  const dirZ = Math.cos(heading);
+  const moving = params.figure === 'walk' || params.figure === 'run';
+  const speed = params.figure === 'run' ? FIGURE_SPEED.run : FIGURE_SPEED.walk;
+  const figure = { x: params.x, z: params.z };
+  const snapshot = (): PlayerSnapshot => ({
+    id: FIGURE_ID,
+    name: '',
+    classId,
+    x: figure.x,
+    z: figure.z,
+    heading,
+    moving,
+    level: 1,
+    hpPct: 100,
+    dead: false,
+    sitting: false,
+    appearance: '',
+    weapon: '',
+    offhand: '',
+    casting: '',
+    castMs: 0,
+    targetId: 0,
+  });
+  if (figures) {
+    figures.upsert(snapshot(), performance.now());
+    figures.setSelf(FIGURE_ID);
+    // A clean picture: no own-character ground ring (the only ring decal of a player figure).
+    world.scene.traverse((object) => {
+      if (object instanceof Mesh && (object as Mesh).geometry instanceof RingGeometry) {
+        object.visible = false;
+      }
+    });
+  }
+
+  let sceneReady = false;
+  const readiness = new PhotoReadinessTracker();
+  const fps = new FpsWindow();
+  const cameraPosition = new Vector3();
+  let statsOverlay: HTMLPreElement | null = null;
+  if (params.hud) {
+    statsOverlay = document.createElement('pre');
+    statsOverlay.className = 'photo-stats';
+    Object.assign(statsOverlay.style, {
+      position: 'fixed',
+      left: '8px',
+      top: '8px',
+      margin: '0',
+      padding: '6px 8px',
+      font: '12px/1.35 monospace',
+      color: '#e8f0e0',
+      background: 'rgba(0, 0, 0, 0.55)',
+      zIndex: '50',
+      pointerEvents: 'none',
+    });
+    document.body.append(statsOverlay);
+  }
+
+  // Labels (nameplates, signposts) stay hidden: a clean picture.
+  const view = startRenderer(
+    container,
+    world.scene,
+    rig,
+    (dtRealS) => {
+      const dtS = params.freeze ? FROZEN_FIGURE_DT_S : dtRealS;
+      if (figures) {
+        if (moving) {
+          figure.x += dirX * speed * dtS;
+          figure.z += dirZ * speed * dtS;
+        }
+        const now = performance.now();
+        figures.update(dtS, now, { x: figure.x, z: figure.z, heading, moving }, (x, z) =>
+          world.heightAt(x, z),
+        );
+        // The camera follows the walking figure.
+        lookAt.set(figure.x, 0, figure.z);
+      }
+      placeTarget();
+      world.focus(rig.target.x, rig.target.z);
+      world.updateView(rig.position(cameraPosition), rig.target);
+    },
+    quality,
+  );
+  if ((import.meta.env as { DEV?: boolean } | undefined)?.DEV) {
+    (globalThis as { __ronnagePhotoDebug?: unknown }).__ronnagePhotoDebug = {
+      world,
+      view,
+      quality,
+    };
+  }
+  globalThis.__ronnagePhotoFullRes = () => view.setDynamicResolution(false);
+  if (params.fixedRes) view.setDynamicResolution(false);
+  view.camera.fov = params.fov;
+  view.camera.updateProjectionMatrix();
+  const labels = container.querySelector<HTMLElement>('.labels');
+  if (labels) labels.style.display = params.hud ? '' : 'none';
+
+  const zoneScene = await loadZoneScene(PHOTO_ZONE_ID).catch(() => null);
+  // The rock relief needs the map's collision grid (walkable ground keeps its exact height).
+  const zoneCollision = zoneScene ? await loadMapCollision(zoneScene.id).catch(() => null) : null;
+  // The world scene hands the zone's biome grid to the atmosphere itself (region moods).
+  world.setZoneScene(zoneScene, zoneCollision);
+  world.placeZone({
+    width: zoneScene?.width_m ?? 256,
+    depth: zoneScene?.depth_m ?? 256,
+    spawnX: params.x,
+    spawnZ: params.z,
+  });
+
+  if (params.awaken !== null) {
+    atmosphere.playAwakening(params.x, world.heightAt(params.x, params.z), params.z, params.awaken);
+  }
+
+  if (params.ui === 'atlas' && zoneScene) {
+    // A broken atlas must not block the shot of the scene behind it.
+    try {
+      const guide = zoneGuideOf(bakedWorldGuide(), PHOTO_ZONE_ID);
+      const atlas = createWorldAtlas({
+        zoneId: PHOTO_ZONE_ID,
+        scene: zoneScene,
+        guide,
+        t,
+        fog: null,
+        zoneNameKey: `${PHOTO_ZONE_ID}.name`,
+        conBands: bakedWorldGuide()?.conBands ?? null,
+      });
+      if (params.discover === 'all') {
+        const stones = new Set((guide.waystones ?? []).map((stone) => stone.id));
+        const landmarks = new Set(
+          guide.areas
+            .filter((area) => area.kind === 'landmark' || area.discover || area.vista)
+            .map((area) => area.id),
+        );
+        atlas.setDiscoveries(stones, landmarks);
+      } else {
+        atlas.setDiscoveries(new Set(), new Set());
+      }
+      hudRoot.hidden = false;
+      // The game's fullscreen overlay frame (ui/styles/nav.css), as when the map opens in play.
+      const overlay = document.createElement('div');
+      overlay.className = 'overlay overlay--fullscreen';
+      const scrim = document.createElement('div');
+      scrim.className = 'overlay__scrim';
+      const dialog = document.createElement('div');
+      dialog.className = 'overlay__dialog';
+      dialog.append(atlas.element);
+      overlay.append(scrim, dialog);
+      hudRoot.append(overlay);
+      atlas.open();
+    } catch (error) {
+      document.documentElement.dataset.photoError = `atlas: ${String(error)}`;
+    }
+  }
+
+  sceneReady = true;
+
+  // Readiness and stats once per animation frame (after the renderer's frame).
+  let last = performance.now();
+  let worldPaused = false;
+  const watch = () => {
+    const now = performance.now();
+    const dtS = (now - last) / 1000;
+    last = now;
+    fps.push(dtS);
+    state.frame++;
+    state.calls = view.info.render.calls;
+    state.triangles = view.info.render.triangles;
+    state.fps = fps.fps;
+    state.resolutionScale = view.resolutionScale;
+    const ready = readiness.frame({
+      sceneReady,
+      pendingLoads: loads.pending(),
+      calls: state.calls,
+      triangles: state.triangles,
+      dtS,
+    });
+    if (ready && !state.ready) {
+      state.ready = true;
+      // A timed-out view is still published (the capture script sees the flag on <html>).
+      if (readiness.timedOut) document.documentElement.dataset.photoTimedOut = '1';
+    }
+    // Round 3: in the game the world behind the opaque atlas draws at most 5 fps
+    // (`world-occlusion.ts`); once the shot is ready the photo mode stops it and the stats count
+    // the atlas only (the budgets apply to the world views).
+    if (params.ui === 'atlas' && state.ready && !worldPaused) {
+      worldPaused = true;
+      view.setPaused(true);
+    }
+    if (worldPaused) {
+      state.calls = 0;
+      state.triangles = 0;
+    }
+    publish(state);
+    if (statsOverlay) {
+      const a = atmosphere.state();
+      statsOverlay.textContent = [
+        `view ${state.view}  ready ${state.ready ? 'yes' : 'no'}  frame ${state.frame}`,
+        `calls ${state.calls}  tris ${state.triangles}  fps ${state.fps}`,
+        `post ${view.postMode}  time ${a.timeOfDay.toFixed(3)}  ${a.weather}  ${a.biome}`,
+        `exposure ${a.exposure.toFixed(2)}  pending ${loads.pending()}`,
+      ].join('\n');
+    }
+    requestAnimationFrame(watch);
+  };
+  requestAnimationFrame(watch);
+}

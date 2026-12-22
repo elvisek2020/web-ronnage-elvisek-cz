@@ -27,6 +27,9 @@ export const FUNNEL_LEVEL_STEPS: ReadonlyArray<{ level: number; step: NewcomerFu
   { level: 5, step: 'level_5' },
 ];
 
+/** M4.9: the highest level of `FUNNEL_LEVEL_STEPS` (above it a character can reach no funnel step). */
+export const LAST_FUNNEL_LEVEL = Math.max(...FUNNEL_LEVEL_STEPS.map((s) => s.level));
+
 /** `ronnage_player_deaths_total{cause}`: killed by a mob, or anything else (player, environment). */
 export const DEATH_CAUSES = ['mob', 'other'] as const;
 export type DeathCause = (typeof DEATH_CAUSES)[number];

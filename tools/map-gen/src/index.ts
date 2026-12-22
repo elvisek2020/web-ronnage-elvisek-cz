@@ -1,13 +1,19 @@
 /**
- * Deterministic generator of the zone map `zone.greenhollow` ("Zelená úžlabina"): a Tiled map
- * (content/maps/greenhollow.tmj) plus its tileset images. Layout and fixed coordinates:
- * docs/milestones/M2.md §4.4 (constants in ./layout); file format: §4.2 (`TiledMapSchema` in
- * @ronnage/content-build). Editing conventions: docs/maps.md.
+ * Deterministic generator of the zone map `zone.greenhollow` ("Lipovské pomezí", 1024 × 1024 m
+ * since M6.2): a Tiled map (content/maps/greenhollow.tmj), its tileset images and the height
+ * field (greenhollow.height.png). The old valley window 0–256 m ("Zelená úžlabina") is drawn by
+ * the M2–M5.1 pipeline below with its own constants (./layout, docs/milestones/M2.md §4.4) and
+ * stays byte-identical except the three exceptions of docs/milestones/M6.2.md §3.1
+ * (`applyValleyExceptions`); the nine new regions come from ./world (layout ./world-layout,
+ * heights ./heights). File format: M2.md §4.2 (`TiledMapSchema` in @ronnage/content-build).
+ * Editing conventions: docs/maps.md.
  *
  * Pure: the same seed gives byte-identical files (own seeded PRNG, own deflate encoder, no Date /
  * Math.random, no I/O; src/cli.ts writes the files).
  */
 import {
+  TILED_BIOME_LAYER,
+  TILED_BIOME_PROPERTY,
   TILED_CELL_SIZE_PROPERTY,
   TILED_GROUND_PROPERTY,
   TILED_LAYERS,
@@ -17,12 +23,16 @@ import {
   type TiledProperty,
 } from '@ronnage/content-build';
 import {
+  BIOMES,
   GROUND_TYPES,
   MAP_CELL_SIZE_M,
+  type Biome,
   type GroundType,
   type PropModel,
 } from '@ronnage/content-schema';
+import { Canvas, COLS, distanceToSegment, expand, GROUND_INDEX, inRect, ROWS } from './canvas';
 import { zlibDeflate } from './deflate';
+import { buildHeights, HEIGHT_SAMPLES, type HeightResult } from './heights';
 import {
   BEGINNER_AREA_NAME,
   BORDER_M,
@@ -61,15 +71,28 @@ import {
   TOWN_ROAD,
   WALL_THICKNESS_M,
   WELL,
+  VALLEY_SIZE_M,
   WEST_MEADOW,
-  ZONE_SIZE_M,
   type Point,
   type Rect,
 } from './layout';
-import { createImage, encodePng, setPixel, type Rgba } from './png';
+import { createImage, encodeGrey16Png, encodePng, setPixel, type Rgba } from './png';
 import { fbm, hashInts, stream, valueNoise, type Rand } from './random';
+import { paintWorld, type PropSpec, type WorldPaintResult } from './world';
+import {
+  ROAD_HALF_WIDTH_M,
+  ROADS,
+  VALLEY_SIGNPOSTS,
+  WAYSTONE_BLOCK_RADIUS_M,
+  WAYSTONES,
+  WORLD_MOB_AREAS,
+} from './world-layout';
 
 export * from './layout';
+export * from './world-layout';
+export { buildHeights, HEIGHT_SAMPLES, HEIGHT_SPACING_M, quadSlope, ROAD_GRADE } from './heights';
+export { biomeAtPoint, floodFrom, scatterFootprint, scatterLookup, type PropSpec } from './world';
+export { Canvas, COLS, ROWS } from './canvas';
 
 export interface GeneratedFile {
   /** Path relative to content/maps, e.g. `greenhollow.tmj` or `terrain.png`. */
@@ -80,14 +103,26 @@ export interface GeneratedFile {
 export interface GeneratedMap {
   /** The Tiled document (written as JSON to `greenhollow.tmj`). */
   map: TiledMap;
-  /** Every file to write under content/maps (the .tmj and the tileset PNGs). */
+  /** Every file to write under content/maps (the .tmj, the tileset PNGs, the height PNG). */
   files: GeneratedFile[];
+  /** M6.2: the final canvas (tests and tools read it; not written anywhere). */
+  canvas: Canvas;
+  /** M6.2: heights, river and road profiles. */
+  heights: HeightResult;
+  /** M6.2: scatter instances, pocket count and props of the new regions. */
+  world: WorldPaintResult;
+  /** M6.2: props removed from the valley window by the road extensions (§3.1 exception 2). */
+  removedValleyProps: number;
 }
 
 export const DEFAULT_SEED = 20261221;
 export const MAP_FILE = 'greenhollow.tmj';
 export const TERRAIN_IMAGE = 'terrain.png';
 export const COLLISION_IMAGE = 'collision.png';
+/** M6.2: tileset image of the biome layer (editor colours). */
+export const BIOME_IMAGE = 'biome.png';
+/** M6.2: 16-bit height field next to the map (`<map>.height.png`, ADR 0039). */
+export const HEIGHT_IMAGE = 'greenhollow.height.png';
 /** Editor pixels per tile (display only; metres = px / TILE_PX * MAP_CELL_SIZE_M). */
 export const TILE_PX = 16;
 const PX_PER_M = TILE_PX / MAP_CELL_SIZE_M;
@@ -95,6 +130,8 @@ const PX_PER_M = TILE_PX / MAP_CELL_SIZE_M;
 /** First gid of the terrain tileset (tile id i = GROUND_TYPES[i]) and of the collision tile. */
 export const TERRAIN_FIRST_GID = 1;
 export const COLLISION_GID = TERRAIN_FIRST_GID + GROUND_TYPES.length;
+/** M6.2: first gid of the biome tileset (tile id i = BIOMES[i]). */
+export const BIOME_FIRST_GID = COLLISION_GID + 1;
 
 /**
  * Collision radii of round props (documented in docs/maps.md; the client sizes its models to
@@ -114,80 +151,31 @@ const TERRAIN_COLORS: Record<GroundType, Rgba> = {
   rock: [122, 116, 108, 255],
   bridge: [140, 92, 46, 255],
   ford: [128, 176, 196, 255],
+  // M6.2 (docs/milestones/M6.2.md §3.5), editor colours only.
+  sand: [206, 186, 138, 255],
+  mud: [94, 75, 53, 255],
+  heath: [125, 95, 128, 255],
+  boardwalk: [127, 98, 67, 255],
+  ash: [119, 114, 108, 255],
+  ember: [150, 52, 26, 255],
+  snow: [233, 238, 242, 255],
 };
 
-const GROUND_INDEX = Object.fromEntries(GROUND_TYPES.map((type, index) => [type, index])) as Record<
-  GroundType,
-  number
->;
+/** Editor colours of the biome tiles (display only). */
+const BIOME_COLORS: Record<Biome, Rgba> = {
+  valley: [120, 170, 90, 255],
+  glades: [170, 196, 96, 255],
+  heath: [150, 110, 150, 255],
+  lake: [90, 160, 190, 255],
+  marsh: [110, 130, 100, 255],
+  dusk_forest: [40, 90, 70, 255],
+  alder_wood: [60, 70, 50, 255],
+  highland: [160, 150, 130, 255],
+  barrow_vale: [180, 190, 150, 255],
+  ash_waste: [130, 90, 70, 255],
+};
 
-// --- grid canvas ----------------------------------------------------------------------------------
-
-const COLS = ZONE_SIZE_M / MAP_CELL_SIZE_M;
-const ROWS = ZONE_SIZE_M / MAP_CELL_SIZE_M;
-const centre = (index: number) => (index + 0.5) * MAP_CELL_SIZE_M;
-
-class Canvas {
-  readonly ground = new Uint8Array(COLS * ROWS);
-  readonly blocked = new Uint8Array(COLS * ROWS);
-  /** Cells where no random obstacle may go (town, paths + clearance, stream banks, ...). */
-  readonly reserved = new Uint8Array(COLS * ROWS);
-  /** Cells covered by a placed prop (plus margin): natural props never overlap. */
-  readonly occupied = new Uint8Array(COLS * ROWS);
-
-  /** Calls fn for every cell whose centre lies in the rect. */
-  forRect(area: Rect, fn: (index: number, x: number, z: number) => void): void {
-    const c0 = Math.max(0, Math.ceil(area.x0 / MAP_CELL_SIZE_M - 0.5));
-    const c1 = Math.min(COLS - 1, Math.ceil(area.x1 / MAP_CELL_SIZE_M - 0.5) - 1);
-    const r0 = Math.max(0, Math.ceil(area.z0 / MAP_CELL_SIZE_M - 0.5));
-    const r1 = Math.min(ROWS - 1, Math.ceil(area.z1 / MAP_CELL_SIZE_M - 0.5) - 1);
-    for (let r = r0; r <= r1; r++) {
-      for (let c = c0; c <= c1; c++) fn(r * COLS + c, centre(c), centre(r));
-    }
-  }
-
-  /** Calls fn for every cell whose centre is within `radius` of (x, z). */
-  forCircle(x: number, z: number, radius: number, fn: (index: number) => void): void {
-    this.forRect(rect(x - radius, z - radius, x + radius, z + radius), (index, cx, cz) => {
-      const dx = cx - x;
-      const dz = cz - z;
-      if (dx * dx + dz * dz <= radius * radius) fn(index);
-    });
-  }
-
-  forAll(fn: (index: number, x: number, z: number) => void): void {
-    this.forRect(rect(0, 0, ZONE_SIZE_M, ZONE_SIZE_M), fn);
-  }
-
-  paint(area: Rect, ground: GroundType | null, blocked: 0 | 1 | null): void {
-    this.forRect(area, (index) => {
-      if (ground !== null) this.ground[index] = GROUND_INDEX[ground];
-      if (blocked !== null) this.blocked[index] = blocked;
-    });
-  }
-
-  /** True when every cell of the area is walkable, unreserved and unoccupied. */
-  isFree(area: Rect): boolean {
-    let free = true;
-    this.forRect(area, (index) => {
-      if (this.blocked[index] || this.reserved[index] || this.occupied[index]) free = false;
-    });
-    return free;
-  }
-}
-
-// --- geometry helpers -------------------------------------------------------------------------------
-
-function distanceToSegment(px: number, pz: number, a: Point, b: Point): number {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const lengthSq = dx * dx + dz * dz;
-  const t =
-    lengthSq === 0 ? 0 : Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / lengthSq));
-  const ex = a.x + t * dx - px;
-  const ez = a.z + t * dz - pz;
-  return Math.sqrt(ex * ex + ez * ez);
-}
+// --- old valley helpers (M2–M5.1) -----------------------------------------------------------------
 
 function distanceToPaths(x: number, z: number): number {
   let best = Infinity;
@@ -199,10 +187,6 @@ function distanceToPaths(x: number, z: number): number {
   return best;
 }
 
-const inRect = (area: Rect, x: number, z: number) =>
-  x >= area.x0 && x < area.x1 && z >= area.z0 && z < area.z1;
-const expand = (area: Rect, margin: number): Rect =>
-  rect(area.x0 - margin, area.z0 - margin, area.x1 + margin, area.z1 + margin);
 /** 0 at the rect edge (or outside), 1 at `fade` metres inside. */
 function edgeFade(area: Rect, x: number, z: number, fade: number): number {
   const inside = Math.min(x - area.x0, area.x1 - x, z - area.z0, area.z1 - z);
@@ -214,34 +198,27 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 
 // --- props -------------------------------------------------------------------------------------------
 
-interface PropSpec {
-  model: PropModel;
-  x: number;
-  z: number;
-  /** Clockwise degrees as seen in Tiled. */
-  rotationDeg?: number;
-  scale?: number;
-  width?: number;
-  depth?: number;
-  height?: number;
-  /** Write as an axis-aligned rectangle (footprint) instead of a point. */
-  rect?: boolean;
-  /** `signpost` only: i18n key of the board text (string property `label_key`, M4.2). */
-  labelKey?: string;
-}
-
 function floatProperty(name: string, value: number): TiledProperty {
   return { name, type: 'float', value };
 }
 
 // --- generator ------------------------------------------------------------------------------------
 
+export interface GenerateOptions {
+  /** Return a map even when the world checks fail (debugging only; `world.problems` lists them). */
+  lenient?: boolean;
+}
+
 /** Same seed => byte-identical files (seeded PRNG, no Date / Math.random). */
-export function generateGreenhollow(seed = DEFAULT_SEED): GeneratedMap {
+export function generateGreenhollow(
+  seed = DEFAULT_SEED,
+  options: GenerateOptions = {},
+): GeneratedMap {
   const canvas = new Canvas();
   const props: PropSpec[] = [];
   const noiseSeed = hashInts(seed, 1);
 
+  // The M2–M5.1 valley window (unchanged order and random streams).
   paintNaturalGround(canvas, noiseSeed);
   paintPaths(canvas);
   paintTown(canvas, props);
@@ -254,23 +231,168 @@ export function generateGreenhollow(seed = DEFAULT_SEED): GeneratedMap {
   placeRuinTower(canvas, props);
   scatterNature(canvas, props, seed, noiseSeed);
 
+  // M6.2: the three allowed exceptions inside the window, then the new regions.
+  const removedValleyProps = applyValleyExceptions(canvas, props);
+  const heights = buildHeights(seed);
+  const world = paintWorld(canvas, seed, heights);
+  if (world.problems.length > 0 && !options.lenient) {
+    throw new Error(`map-gen world checks failed:\n  ${world.problems.slice(0, 40).join('\n  ')}`);
+  }
+  props.push(...world.props);
+
   const map = buildTiledMap(canvas, props, seed);
   const json = `${JSON.stringify(sortKeys(map), null, 2)}\n`;
   return {
     map,
+    canvas,
+    heights,
+    world,
+    removedValleyProps,
     files: [
       { path: MAP_FILE, contents: new TextEncoder().encode(json) },
       { path: TERRAIN_IMAGE, contents: terrainTilesetImage() },
       { path: COLLISION_IMAGE, contents: collisionTileImage() },
+      { path: BIOME_IMAGE, contents: biomeTilesetImage() },
+      {
+        path: HEIGHT_IMAGE,
+        contents: encodeGrey16Png(HEIGHT_SAMPLES, HEIGHT_SAMPLES, heights.samples),
+      },
     ],
   };
+}
+
+/** Scatter props of the old window that a road extension may remove (§3.1 exception 2). */
+const VALLEY_SCATTER_MODELS = new Set<PropModel>([
+  'tree_pine',
+  'tree_oak',
+  'rock_large',
+  'rock_small',
+  'bush',
+]);
+
+/** Footprint radius of an old scatter prop (trunk 0.5, rocks by scale, bush 0.75 visual). */
+function valleyPropRadius(prop: PropSpec): number {
+  const scale = prop.scale ?? 1;
+  if (prop.model === 'rock_large') return ROCK_LARGE_RADIUS_M * scale;
+  if (prop.model === 'rock_small') return ROCK_SMALL_RADIUS_M * scale;
+  if (prop.model === 'bush') return 0.75;
+  return 0.75;
+}
+
+/** The valley window parts of the M6.2 roads (gate trail, crossroads -> gate, clearing -> cut). */
+export const VALLEY_ROAD_EXTENSIONS: readonly (readonly Point[])[] = ROADS.filter((road) =>
+  ['trade_valley', 'forest_cut', 'linden_trail'].includes(road.id),
+).map((road) => road.points.filter((p) => p.x <= VALLEY_SIZE_M && p.z <= VALLEY_SIZE_M));
+
+/** M6.2 §3.1: openings in the valley border ring at the three passes. */
+export const VALLEY_BORDER_OPENINGS: readonly Rect[] = [
+  rect(VALLEY_SIZE_M - BORDER_M, 112, VALLEY_SIZE_M, 152), // Lipová brána
+  rect(VALLEY_SIZE_M - BORDER_M, 56, VALLEY_SIZE_M, 72), // Lesní průsek
+  rect(96, VALLEY_SIZE_M - BORDER_M, 152, VALLEY_SIZE_M), // Potoční soutěska
+];
+
+function distanceToPolyline(points: readonly Point[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0; i + 1 < points.length; i++) {
+    best = Math.min(best, distanceToSegment(x, z, points[i] as Point, points[i + 1] as Point));
+  }
+  return best;
+}
+
+/**
+ * The only changes inside the old window (docs/milestones/M6.2.md §3.1): (1) openings in the
+ * border ring at the passes, (2) dirt road extensions to the passes (they only remove scatter,
+ * so cells only become walkable), (3) the Lipovec waystone at the market and new signpost boards
+ * at S4 and the passes. Returns how many scatter props the roads removed.
+ */
+function applyValleyExceptions(canvas: Canvas, props: PropSpec[]): number {
+  const clearance = ROAD_HALF_WIDTH_M + 1;
+  let removed = 0;
+  for (let i = props.length - 1; i >= 0; i--) {
+    const prop = props[i] as PropSpec;
+    if (!VALLEY_SCATTER_MODELS.has(prop.model)) continue;
+    const radius = valleyPropRadius(prop);
+    const near = VALLEY_ROAD_EXTENSIONS.some(
+      (points) => distanceToPolyline(points, prop.x, prop.z) < clearance + radius,
+    );
+    if (!near) continue;
+    // Revert the footprint the old scatter blocked (trees 2 x 2 cells, rocks their disc).
+    if (prop.model === 'tree_pine' || prop.model === 'tree_oak') {
+      canvas.paint(rect(prop.x - 0.5, prop.z - 0.5, prop.x + 0.5, prop.z + 0.5), null, 0);
+    } else if (prop.model !== 'bush') {
+      canvas.forCircle(prop.x, prop.z, radius, (index) => {
+        canvas.blocked[index] = 0;
+      });
+    }
+    props.splice(i, 1);
+    removed++;
+  }
+  for (const points of VALLEY_ROAD_EXTENSIONS) {
+    canvas.forRect(rect(0, 0, VALLEY_SIZE_M, VALLEY_SIZE_M), (index, x, z) => {
+      if (distanceToPolyline(points, x, z) > ROAD_HALF_WIDTH_M) return;
+      const ground = canvas.ground[index] as number;
+      if (
+        ground === GROUND_INDEX.water ||
+        ground === GROUND_INDEX.cobble ||
+        ground === GROUND_INDEX.bridge ||
+        ground === GROUND_INDEX.ford
+      ) {
+        return;
+      }
+      canvas.ground[index] = GROUND_INDEX.dirt;
+    });
+  }
+  for (const opening of VALLEY_BORDER_OPENINGS) {
+    canvas.forRect(opening, (index, x, z) => {
+      if (canvas.ground[index] === GROUND_INDEX.water) return;
+      // The stream keeps flowing through the south opening (the old ring was painted over it).
+      if (isWater(x, z)) {
+        canvas.ground[index] = GROUND_INDEX.water;
+        canvas.blocked[index] = 1;
+        return;
+      }
+      const onRoad = VALLEY_ROAD_EXTENSIONS.some(
+        (points) => distanceToPolyline(points, x, z) <= ROAD_HALF_WIDTH_M,
+      );
+      canvas.ground[index] = onRoad ? GROUND_INDEX.dirt : GROUND_INDEX.grass;
+      canvas.blocked[index] = 0;
+    });
+  }
+  // Road cells inside the window must be walkable (nothing but removed scatter blocked them).
+  for (const points of VALLEY_ROAD_EXTENSIONS) {
+    canvas.forRect(rect(0, 0, VALLEY_SIZE_M, VALLEY_SIZE_M), (index, x, z) => {
+      if (distanceToPolyline(points, x, z) > ROAD_HALF_WIDTH_M - 0.5) return;
+      if (canvas.blocked[index] && canvas.ground[index] !== GROUND_INDEX.water) {
+        throw new Error(`map-gen: valley road extension blocked at (${x}, ${z})`);
+      }
+    });
+  }
+  const lipovec = WAYSTONES.find((stone) => stone.id === 'lipovec');
+  if (lipovec) {
+    canvas.forCircle(lipovec.x, lipovec.z, WAYSTONE_BLOCK_RADIUS_M, (index) => {
+      canvas.blocked[index] = 1;
+    });
+    props.push({ model: 'waystone', x: lipovec.x, z: lipovec.z, rotationDeg: 90 });
+  }
+  for (const post of VALLEY_SIGNPOSTS) {
+    for (const board of post.boards) {
+      props.push({
+        model: 'signpost',
+        x: post.at.x,
+        z: post.at.z,
+        rotationDeg: round2(signRotationDeg(post.at, board.toward)),
+        labelKey: board.labelKey,
+      });
+    }
+  }
+  return removed;
 }
 
 function paintNaturalGround(canvas: Canvas, noiseSeed: number): void {
   const forestSeed = hashInts(noiseSeed, 11);
   const rockSeed = hashInts(noiseSeed, 12);
   const meadowSeed = hashInts(noiseSeed, 13);
-  canvas.forAll((index, x, z) => {
+  canvas.forWindow((index, x, z) => {
     let ground: GroundType = 'grass';
     const forestness = edgeFade(FOREST, x, z, 10) * (1 - 0.85 * edgeFade(CLEARING, x, z, 6));
     if (forestness > 0 && fbm(forestSeed, x, z, 18) < forestness * 0.72) ground = 'forest';
@@ -283,7 +405,7 @@ function paintNaturalGround(canvas: Canvas, noiseSeed: number): void {
 }
 
 function paintPaths(canvas: Canvas): void {
-  canvas.forAll((index, x, z) => {
+  canvas.forWindow((index, x, z) => {
     if (distanceToPaths(x, z) <= PATH_HALF_WIDTH_M) canvas.ground[index] = GROUND_INDEX.dirt;
   });
 }
@@ -415,7 +537,7 @@ function paintTown(canvas: Canvas, props: PropSpec[]): void {
 }
 
 function paintStreamAndBridge(canvas: Canvas, props: PropSpec[]): void {
-  canvas.forAll((index, x, z) => {
+  canvas.forWindow((index, x, z) => {
     if (isWater(x, z)) {
       canvas.ground[index] = GROUND_INDEX.water;
       canvas.blocked[index] = 1;
@@ -486,7 +608,7 @@ function placeSignposts(props: PropSpec[]): void {
 }
 
 function paintBorder(canvas: Canvas): void {
-  const s = ZONE_SIZE_M;
+  const s = VALLEY_SIZE_M;
   const b = BORDER_M;
   for (const strip of [
     rect(0, 0, s, b),
@@ -511,12 +633,12 @@ function reserveFreeSpace(canvas: Canvas): void {
   for (const post of SIGNPOSTS) canvas.forCircle(post.at.x, post.at.z, SIGNPOST_RESERVE_M, reserve);
   canvas.forRect(expand(PASTURE, 1.5), reserve);
   canvas.forRect(expand(CLEARING, 2), reserve);
-  canvas.forRect(rect(0, 0, ZONE_SIZE_M, ZONE_SIZE_M), (index, x, z) => {
+  canvas.forRect(rect(0, 0, VALLEY_SIZE_M, VALLEY_SIZE_M), (index, x, z) => {
     if (
       x < 3 ||
       z < 3 ||
-      x > ZONE_SIZE_M - 3 ||
-      z > ZONE_SIZE_M - 3 ||
+      x > VALLEY_SIZE_M - 3 ||
+      z > VALLEY_SIZE_M - 3 ||
       distanceToPaths(x, z) <= PATH_HALF_WIDTH_M + PATH_CLEARANCE_M ||
       Math.abs(x - streamCentreX(z)) < STREAM_HALF_WIDTH_M + 3
     ) {
@@ -732,9 +854,11 @@ function encodeLayer(gids: Uint32Array): string {
 function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMap {
   const groundGids = new Uint32Array(COLS * ROWS);
   const collisionGids = new Uint32Array(COLS * ROWS);
+  const biomeGids = new Uint32Array(COLS * ROWS);
   for (let i = 0; i < groundGids.length; i++) {
     groundGids[i] = TERRAIN_FIRST_GID + (canvas.ground[i] as number);
     collisionGids[i] = canvas.blocked[i] ? COLLISION_GID : 0;
+    biomeGids[i] = BIOME_FIRST_GID + (canvas.biome[i] as number);
   }
 
   let nextObjectId = 1;
@@ -753,7 +877,7 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
       visible: true,
     },
   ];
-  const areaObjects: TiledObject[] = MOB_AREAS.map(({ name, area }) => ({
+  const areaObjects: TiledObject[] = [...MOB_AREAS, ...WORLD_MOB_AREAS].map(({ name, area }) => ({
     id: nextObjectId++,
     name,
     type: 'mob_area',
@@ -853,7 +977,7 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
     height: ROWS,
     tilewidth: TILE_PX,
     tileheight: TILE_PX,
-    nextlayerid: 6,
+    nextlayerid: 7,
     nextobjectid: nextObjectId,
     properties: [
       { name: TILED_CELL_SIZE_PROPERTY, type: 'float', value: MAP_CELL_SIZE_M },
@@ -895,10 +1019,28 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
         margin: 0,
         spacing: 0,
       },
+      {
+        firstgid: BIOME_FIRST_GID,
+        name: 'biome',
+        image: BIOME_IMAGE,
+        imagewidth: TILE_PX * BIOMES.length,
+        imageheight: TILE_PX,
+        tilewidth: TILE_PX,
+        tileheight: TILE_PX,
+        tilecount: BIOMES.length,
+        columns: BIOMES.length,
+        margin: 0,
+        spacing: 0,
+        tiles: BIOMES.map((biome, id) => ({
+          id,
+          properties: [{ name: TILED_BIOME_PROPERTY, type: 'string', value: biome }],
+        })),
+      },
     ],
     layers: [
       tileLayer(1, TILED_LAYERS.ground, groundGids, {}),
       tileLayer(2, TILED_LAYERS.collision, collisionGids, { opacity: 0.5 }),
+      tileLayer(6, TILED_BIOME_LAYER, biomeGids, { opacity: 0.35, visible: false }),
       objectLayer(3, TILED_LAYERS.spawns, spawnObjects),
       objectLayer(4, TILED_LAYERS.areas, areaObjects),
       objectLayer(5, TILED_LAYERS.props, propObjects),
@@ -932,6 +1074,21 @@ function terrainTilesetImage(): Uint8Array {
   GROUND_TYPES.forEach((type, tile) => {
     const fill = TERRAIN_COLORS[type];
     const edge = darker(fill, 0.8);
+    for (let y = 0; y < TILE_PX; y++) {
+      for (let x = 0; x < TILE_PX; x++) {
+        const border = x === 0 || y === 0 || x === TILE_PX - 1 || y === TILE_PX - 1;
+        setPixel(image, tile * TILE_PX + x, y, border ? edge : fill);
+      }
+    }
+  });
+  return encodePng(image);
+}
+
+function biomeTilesetImage(): Uint8Array {
+  const image = createImage(TILE_PX * BIOMES.length, TILE_PX);
+  BIOMES.forEach((biome, tile) => {
+    const fill = BIOME_COLORS[biome];
+    const edge = darker(fill, 0.75);
     for (let y = 0; y < TILE_PX; y++) {
       for (let x = 0; x < TILE_PX; x++) {
         const border = x === 0 || y === 0 || x === TILE_PX - 1 || y === TILE_PX - 1;

@@ -37,9 +37,9 @@ const zone = {
 
 const bands = { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 };
 
-describe('content format (M4.8 + M5 + M7)', () => {
-  it('is format 10 (M4.8 v9 ships inside the shared M5 + M7 bump)', () => {
-    expect(CONTENT_FORMAT_VERSION).toBe(10);
+describe('content format (M4.10 + M6.2)', () => {
+  it('is format 11 (one bump shared by M4.10 and M6.2, after the M4.8 + M5 + M7 bump to 10)', () => {
+    expect(CONTENT_FORMAT_VERSION).toBe(11);
   });
 });
 
@@ -155,7 +155,12 @@ describe('worldGuideOf', () => {
       balance: { ui: { con_bands: bands } },
     });
     expect(Object.keys(guide.zones)).toEqual(['zone.a', 'zone.b']);
-    expect(guide.zones['zone.a']).toEqual({ areas: [], town: null });
+    expect(guide.zones['zone.a']).toEqual({
+      areas: [],
+      town: null,
+      waystones: [],
+      respawnPoints: [],
+    });
     expect(guide.zones['zone.b']).toEqual({
       areas: [
         {
@@ -164,6 +169,8 @@ describe('worldGuideOf', () => {
           kind: 'wild',
           levelRange: { min: 1, max: 2 },
           rect: { x: 10, z: 10, width: 30, depth: 20 },
+          discover: null,
+          vista: null,
         },
         {
           id: 'town',
@@ -171,11 +178,25 @@ describe('worldGuideOf', () => {
           kind: 'town',
           levelRange: null,
           rect: { x: 50, z: 20, width: 20, depth: 20 },
+          discover: null,
+          vista: null,
         },
       ],
       town: { x: 60, z: 30 },
+      waystones: [],
+      respawnPoints: [],
     });
     expect(guide.conBands).toEqual(bands);
+    // No `balance.world` = no travel numbers.
+    expect(guide.travel).toBeUndefined();
+  });
+
+  it('carries the waystone use radius of balance.world (M6.2)', () => {
+    const guide = worldGuideOf({
+      zones: {},
+      balance: { ui: { con_bands: bands }, world: { waystone_use_radius_m: 6.5 } },
+    });
+    expect(guide.travel).toEqual({ waystoneUseRadiusM: 6.5 });
   });
 
   it('serialises to plain JSON (baked into the client build)', () => {

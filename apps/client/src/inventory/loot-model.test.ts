@@ -8,6 +8,7 @@ import {
   lootLabel,
   lootLabelVisible,
   rarityColor,
+  lootLabelHints,
 } from './loot-model';
 
 const t = (key: string, params?: Record<string, string | number>) =>
@@ -23,6 +24,7 @@ const drop: LootSnapshot = {
   z: 2,
   ownerId: 7,
   isProtected: true,
+  expiring: false,
 };
 
 describe('loot rights on the client', () => {
@@ -103,5 +105,28 @@ describe('LootModel', () => {
     expect(model.remove(50)).toBe(false);
     model.clear();
     expect(model.size).toBe(0);
+  });
+});
+
+describe('M4.10 near labels and label hints', () => {
+  const NEAR = TEST_ITEM_CATALOG.loot.labelRadiusM;
+
+  it('every drop within the label radius shows its label, also another player’s protected one', () => {
+    expect(lootLabelVisible(drop, 9, NEAR - 0.1, false, NEAR)).toBe(true);
+    expect(lootLabelVisible(drop, 9, NEAR + 0.1, false, NEAR)).toBe(false);
+    // Without a radius (no catalog) the M5 rule applies.
+    expect(lootLabelVisible(drop, 9, 1, false, 0)).toBe(false);
+    expect(lootLabelVisible(drop, 9, 1, false)).toBe(false);
+    // Own drops: up to the nameplate distance as before; Alt shows all.
+    expect(lootLabelVisible(drop, 7, 30, false, NEAR)).toBe(true);
+    expect(lootLabelVisible(drop, 9, 30, true, NEAR)).toBe(true);
+  });
+
+  it('names why a label is dimmed or about to vanish', () => {
+    expect(lootLabelHints(drop, 7)).toEqual([]);
+    expect(lootLabelHints(drop, 9)).toEqual(['ui.loot_ground.protected_other']);
+    expect(lootLabelHints({ ...drop, isProtected: false, expiring: true }, 9)).toEqual([
+      'ui.loot_ground.expiring',
+    ]);
   });
 });

@@ -96,7 +96,7 @@ function dropRabbit(world: M5World): EntityId[] {
 describe('skills during a loot walk (M7 × M5)', () => {
   it('starting a cast ends the walk silently (no out_of_range)', () => {
     const world = skillLootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 45, z: 50 });
+    const a = spawnPlayer(world, 'char-a', { x: 45, z: 50, autoLoot: false });
     const [drop] = dropRabbit(world) as [EntityId];
     expect(run(world, cmd(LOOT_COMMANDS.pickup, a, { lootId: drop }))).toEqual({ ok: true });
     world.sim.step();
@@ -117,7 +117,7 @@ describe('skills during a loot walk (M7 × M5)', () => {
 
   it('an instant skill keeps the walk and the drop is picked up on arrival', () => {
     const world = skillLootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 45, z: 50 });
+    const a = spawnPlayer(world, 'char-a', { x: 45, z: 50, autoLoot: false });
     const [drop] = dropRabbit(world) as [EntityId];
     expect(run(world, cmd(LOOT_COMMANDS.pickup, a, { lootId: drop }))).toEqual({ ok: true });
     world.sim.step();

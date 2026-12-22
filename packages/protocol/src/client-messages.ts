@@ -1,5 +1,9 @@
 /** Client -> server messages (PRD §9). Every message has a Zod schema; the server validates all input. */
 import { z } from 'zod';
+import {
+  AUTO_LOOT_CLIENT_MESSAGE_RATE_LIMITS,
+  AUTO_LOOT_CLIENT_MESSAGE_SCHEMAS,
+} from './auto-loot';
 import { BlockSchema, CHAT_LIMITS, ChatSchema, GmCommandSchema, ReportPlayerSchema } from './chat';
 import {
   INVENTORY_CLIENT_MESSAGE_RATE_LIMITS,
@@ -13,6 +17,7 @@ import {
   SkillUseSchema,
 } from './skills';
 import { STEER_RATE_LIMIT, SteerMessageSchema } from './steer';
+import { TRAVEL_CLIENT_MESSAGE_RATE_LIMITS, TRAVEL_CLIENT_MESSAGE_SCHEMAS } from './travel';
 
 /** Hard limits of the wire format. Gameplay limits (ranges, cooldowns) live in content/balance.yaml. */
 export const PROTOCOL_LIMITS = {
@@ -129,6 +134,10 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   skill_use: SkillUseSchema,
   /** M7 (ADR 0032): set or clear one hotbar slot, see ./skills.ts. Answered by `hotbar` or `hotbar_rejected`. */
   hotbar_set: HotbarSetSchema,
+  // --- M4.10 automatic loot pickup (auto-loot.ts; one spread, keep at the END) ---
+  ...AUTO_LOOT_CLIENT_MESSAGE_SCHEMAS,
+  // --- M6.2 waystone travel (travel.ts, ADR 0040); one spread at the END to keep merges clean ---
+  ...TRAVEL_CLIENT_MESSAGE_SCHEMAS,
 } as const;
 
 export type ClientMessageType = keyof typeof CLIENT_MESSAGE_SCHEMAS;
@@ -174,4 +183,8 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   skill_use: SKILL_USE_RATE_LIMIT,
   /** M7: hotbar drag and drop / clearing. */
   hotbar_set: HOTBAR_SET_RATE_LIMIT,
+  /** M4.10 (auto-loot.ts). */
+  ...AUTO_LOOT_CLIENT_MESSAGE_RATE_LIMITS,
+  /** M6.2 (travel.ts). */
+  ...TRAVEL_CLIENT_MESSAGE_RATE_LIMITS,
 } as const satisfies Record<ClientMessageType, number>;

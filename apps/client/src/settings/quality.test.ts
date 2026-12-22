@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RENDER_QUALITY, type RenderQuality } from '../render/render-quality';
+import {
+  DEFAULT_RENDER_QUALITY,
+  usesCanvasAntialias,
+  type RenderQuality,
+} from '../render/render-quality';
 import { sameRenderQuality } from '../render/renderer';
 import { QUALITY_PROFILES, needsReload, nextQualityPreset, qualityProfile } from './quality';
 import { QUALITY_PRESETS } from './settings-schema';
@@ -16,6 +20,12 @@ const NUMERIC: ReadonlyArray<keyof RenderQuality> = [
   'groundCoverDensity',
   'groundCoverDistanceM',
   'treeLodDistanceM',
+  // M6.2
+  'terrainDetailM',
+  'propViewM',
+  'landmarkViewM',
+  'particleBudget',
+  'nightLightPool',
 ];
 const BOOLEAN: ReadonlyArray<keyof RenderQuality> = [
   'antialias',
@@ -27,6 +37,10 @@ const BOOLEAN: ReadonlyArray<keyof RenderQuality> = [
   'terrainDetail',
   'waterDetail',
   'roofFade',
+  // M6.2
+  'vegetationWind',
+  'cloudShadows',
+  'weatherEffects',
 ];
 
 describe('QUALITY_PROFILES', () => {
@@ -37,9 +51,9 @@ describe('QUALITY_PROFILES', () => {
         antialias: false,
         shadows: false,
         shadowMapSize: 512,
-        fogNear: 35,
-        fogFar: 100,
-        viewDistance: 140,
+        fogNear: 60,
+        fogFar: 220,
+        viewDistance: 320,
         models: false,
         terrain: 'flat',
         propModels: false,
@@ -56,19 +70,31 @@ describe('QUALITY_PROFILES', () => {
         groundCoverDistanceM: 0,
         treeLodDistanceM: 0,
         roofFade: false,
+        lootBeams: false,
+        lootMotion: false,
+        terrainDetailM: 140,
+        propViewM: 160,
+        landmarkViewM: 600,
+        vegetationWind: false,
+        fogMode: 'linear',
+        cloudShadows: false,
+        postProcessing: 'none',
+        particleBudget: 0,
+        weatherEffects: false,
+        nightLightPool: 0,
       },
       medium: {
-        pixelRatioCap: 1.5,
+        pixelRatioCap: 1,
         antialias: true,
         shadows: true,
         shadowMapSize: 1024,
-        fogNear: 50,
-        fogFar: 130,
-        viewDistance: 220,
+        fogNear: 70,
+        fogFar: 420,
+        viewDistance: 1500,
         models: true,
         terrain: 'textured',
         propModels: true,
-        waterAnimated: false,
+        waterAnimated: true,
         textureMaxPx: 512,
         maxAnimatedFigures: 24,
         animationLodDistanceM: 30,
@@ -78,9 +104,21 @@ describe('QUALITY_PROFILES', () => {
         terrainDetail: true,
         waterDetail: true,
         groundCoverDensity: 0.5,
-        groundCoverDistanceM: 30,
-        treeLodDistanceM: 40,
+        groundCoverDistanceM: 24,
+        treeLodDistanceM: 34,
         roofFade: true,
+        lootBeams: true,
+        lootMotion: true,
+        terrainDetailM: 220,
+        propViewM: 260,
+        landmarkViewM: 900,
+        vegetationWind: true,
+        fogMode: 'height',
+        cloudShadows: true,
+        postProcessing: 'fxaa',
+        particleBudget: 1500,
+        weatherEffects: true,
+        nightLightPool: 4,
       },
       high: DEFAULT_RENDER_QUALITY,
     });
@@ -150,12 +188,19 @@ describe('nextQualityPreset', () => {
 });
 
 describe('needsReload', () => {
-  it('is true only when antialias differs', () => {
-    expect(needsReload('high', 'low')).toBe(true);
-    expect(needsReload('low', 'medium')).toBe(true);
-    expect(needsReload('high', 'medium')).toBe(false);
-    expect(needsReload('medium', 'high')).toBe(false);
-    for (const preset of QUALITY_PRESETS) expect(needsReload(preset, preset)).toBe(false);
+  it('canvas antialiasing is used only without post-processing', () => {
+    expect(usesCanvasAntialias({ antialias: true, postProcessing: 'none' })).toBe(true);
+    expect(usesCanvasAntialias({ antialias: false, postProcessing: 'none' })).toBe(false);
+    expect(usesCanvasAntialias({ antialias: true, postProcessing: 'fxaa' })).toBe(false);
+    expect(usesCanvasAntialias({ antialias: true, postProcessing: 'full' })).toBe(false);
+  });
+
+  it('is true only when the canvas antialiasing differs: never between the M6.2 presets', () => {
+    for (const from of QUALITY_PRESETS) {
+      for (const to of QUALITY_PRESETS) {
+        expect(needsReload(from, to), `${from} → ${to}`).toBe(false);
+      }
+    }
   });
 });
 

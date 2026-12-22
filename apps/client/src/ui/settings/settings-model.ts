@@ -6,6 +6,8 @@
  * ping).
  * M4.8 (docs/milestones/M4.8.md §7.3): "Útok levým tlačítkem" (`controls.clickAttack`) in
  * "Ovládání"; the attack-click fixed row text follows it.
+ * M4.11 (docs/milestones/M4.11.md §5.2, §6): the panel is split into tabs (`settings-tabs.ts`);
+ * "Rozhraní" starts with the status box toggle (`interface.showStatus`).
  */
 import {
   AUDIO_CHANNELS,
@@ -136,7 +138,7 @@ export interface QualityOptionModel {
 export interface SettingsPanelModel {
   audio: AudioRowModel[];
   quality: QualityOptionModel[];
-  /** Antialias differs from the renderer created at page load: show `ui.settings.reload_note`. */
+  /** The canvas antialiasing differs from page load (`needsReload`): show `reload_note`. */
   reloadNote: boolean;
   showFps: boolean;
   sensitivity: number;
@@ -187,6 +189,11 @@ export function withAlwaysRun(settings: ClientSettings, alwaysRun: boolean): Cli
   return { ...settings, controls: { ...settings.controls, alwaysRun } };
 }
 
+/** M4.10: „Automaticky sbírat kořist“ (`controls.autoLoot`). */
+export function withAutoLoot(settings: ClientSettings, autoLoot: boolean): ClientSettings {
+  return { ...settings, controls: { ...settings.controls, autoLoot } };
+}
+
 /** M4.8: what a left click on a creature does. */
 export function withClickAttack(
   settings: ClientSettings,
@@ -203,8 +210,9 @@ export function withBindings(settings: ClientSettings, bindings: KeyBindings): C
   return { ...settings, controls: { ...settings.controls, bindings } };
 }
 
-/** One of the boolean `interface` toggles. */
-export type InterfaceToggle = 'showCompass' | 'showMinimap' | 'minimapRotate' | 'showPing';
+/** One of the boolean `interface` toggles (M4.11: `showStatus`, the top-left status box). */
+export type InterfaceToggle =
+  'showStatus' | 'showCompass' | 'showMinimap' | 'minimapRotate' | 'showPing';
 
 export function withInterfaceToggle(
   settings: ClientSettings,
@@ -225,8 +233,18 @@ export const UI_SCALE_RANGE: RangeSpec = {
   step: String(UI_SCALE_STEP),
 };
 
-/** Interface checkboxes in display order with their labels. */
-export const INTERFACE_TOGGLES: ReadonlyArray<{ toggle: InterfaceToggle; labelKey: string }> = [
+/** Interface checkboxes in display order with their labels and optional hints under them. */
+export const INTERFACE_TOGGLES: ReadonlyArray<{
+  toggle: InterfaceToggle;
+  labelKey: string;
+  hintKey?: string;
+}> = [
+  // M4.11 (docs/milestones/M4.11.md §5.2): first, with a hint naming what the box shows.
+  {
+    toggle: 'showStatus',
+    labelKey: 'ui.status_box.setting',
+    hintKey: 'ui.status_box.setting_hint',
+  },
   { toggle: 'showCompass', labelKey: 'ui.interface.show_compass' },
   { toggle: 'showMinimap', labelKey: 'ui.interface.show_minimap' },
   { toggle: 'minimapRotate', labelKey: 'ui.interface.minimap_rotate' },

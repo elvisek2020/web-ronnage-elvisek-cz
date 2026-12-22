@@ -1,0 +1,13 @@
+# M6.2: ridge gear tier (req 12, docs/world/greenhollow-world.md §9.4).
+id: item.ridge_armor
+name_key: item.ridge_armor.name
+type: armor
+slot: chest
+rarity: rare
+icon: chest_heavy
+classes: [class.warden]
+req_level: 12
+stats: { pdef: 18, mdef: 6, max_hp: 52 }
+price: 1488
+stackable: false
+enchantable: false

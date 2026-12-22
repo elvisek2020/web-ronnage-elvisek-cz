@@ -1,0 +1,31 @@
+# M6.2 (alder_wood, docs/world/greenhollow-world.md §9): Mist fox: quick bites, slips away when hurt.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (fox) and rank (normal).
+id: mob.mist_fox
+name_key: mob.mist_fox.name
+level: 13
+appearance: { model: fox, color: '#9aa3a8', scale: 1.05 }
+stats:
+  {
+    hp: 500,
+    mp: 0,
+    patk: 38,
+    pdef: 31,
+    matk: 0,
+    mdef: 25,
+    atk_speed: 1.3,
+    move_speed: 6.2,
+    attack_range: 1.5,
+  }
+ai:
+  {
+    type: aggressive,
+    aggro_range: 6,
+    leash_range: 30,
+    flee: { hp_pct: 0.2, distance_m: 16, speed_factor: 1.2 },
+  }
+xp: 742
+sp: 62
+drop_table: drop.mist_fox
+respawn_s: 35

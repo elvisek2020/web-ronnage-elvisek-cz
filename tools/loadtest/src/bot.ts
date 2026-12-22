@@ -46,13 +46,14 @@ import { BotFailure, type BotApi } from './api';
 import { ChatController, emptyChatCounters } from './chat';
 import { CombatController, type VisibleMob } from './combat';
 import { emptyLootCounters, LootController } from './loot';
-import { pickWalkTarget, type BotGrid, type Random } from './nav';
+import { pickWalkTarget, type BotGrid, type Point, type Random } from './nav';
 import { countPathSpeed, emptySpeedCounters } from './run';
 import { SkillController, type SkillInfo } from './skills';
 import { isWallViolation, STEER_TIMING, SteerController, steerSpeedLimit } from './steer';
 import type { BotReport, VisibilitySample } from './summary';
 import { verifyBotEmail } from './verify';
 import { WalkController } from './walk';
+import { SpreadRoute, spreadPicker, type SpreadRegion } from './world-routes';
 
 export interface BotConfig {
   index: number;
@@ -69,6 +70,11 @@ export interface BotConfig {
   attack: boolean;
   /** M5 `--loot`: pick up drops after own kills. */
   loot?: boolean;
+  /**
+   * M4.10 `--auto-loot` share: this bot keeps the server's automatic pickup on (default true);
+   * false = `set_auto_loot {on: false}` after every `self`.
+   */
+  autoLoot?: boolean;
   /** M5: `balance.currency.id` (tells money from items in `inventory_delta.gained`). */
   currencyId?: string;
   /** M4.5 `--run` share: this bot runs (`set_run` after every `self`, `run: true` in `move_to`). */
@@ -84,6 +90,11 @@ export interface BotConfig {
    * its first known damage skill on its auto-attack target; undefined = it never uses skills.
    */
   skillCatalog?: Readonly<Record<string, SkillInfo>>;
+  /**
+   * M6.2 `--spread`: the region this clicking bot runs to first (road waypoints, then the usual
+   * wandering); undefined = it wanders around the spawn. Steering bots ignore it.
+   */
+  spreadRegion?: SpreadRegion;
   random: Random;
   api: BotApi;
   /**
@@ -158,6 +169,19 @@ export const BOT_SERVER_MESSAGES = {
   event_state: 'ignored',
   event_progress: 'ignored',
   event_reward: 'ignored',
+  // M4.10 admin menu answer (bots are never staff).
+  gm_who: 'ignored',
+  // M6.2 waystones (bots never travel; a `--spread` bot may still discover stones on its road).
+  discoveries: 'ignored',
+  discovery_found: 'ignored',
+  travel_state: 'ignored',
+  travel_rejected: 'ignored',
+  // M4.12 admin tools answers (bots are never staff).
+  gm_player: 'ignored',
+  gm_bug_reports: 'ignored',
+  gm_bug_report: 'ignored',
+  gm_announcements: 'ignored',
+  gm_maintenance_history: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -207,11 +231,17 @@ export class Bot {
   private readonly looter: LootController;
   /** M7: skill bots only (created at construction, fed before the join completes). */
   private readonly skills: SkillController | undefined;
+  /** M6.2 `--spread`: the road route of this bot (clicking bots only). */
+  private spread: SpreadRoute | undefined;
   private stopping = false;
 
   constructor(private readonly config: BotConfig) {
     this.runOn = config.run;
-    this.looter = new LootController(config.loot === true, config.currencyId);
+    this.looter = new LootController(
+      config.loot === true,
+      config.currencyId,
+      config.autoLoot !== false,
+    );
     this.skills = config.skillCatalog ? new SkillController(config.skillCatalog) : undefined;
     this.report = {
       label: config.label,
@@ -229,6 +259,7 @@ export class Bot {
       speeds: emptySpeedCounters(),
       chat: emptyChatCounters(),
       loot: emptyLootCounters(),
+      autoLoot: config.autoLoot !== false,
       running: config.run,
       ...(this.skills ? { skills: this.skills.counters } : {}),
       errors: {},
@@ -280,9 +311,16 @@ export class Bot {
       }
       const { zoneId } = await this.ready();
       const grid = config.gridFor(zoneId);
+      const wander = (from: Point) =>
+        pickWalkTarget(grid, from, config.random, { radiusM: config.wanderRadiusM });
+      // M6.2 `--spread`: the road to the bot's region first, then the usual wandering.
+      if (config.spreadRegion !== undefined && !config.steer) {
+        this.spread = new SpreadRoute(config.spreadRegion);
+        this.report.spread = this.spread.counters;
+      }
       this.walker = new WalkController(
         config.random,
-        (from) => pickWalkTarget(grid, from, config.random, { radiusM: config.wanderRadiusM }),
+        this.spread ? spreadPicker(this.spread, wander) : wander,
         Date.now(),
       );
       this.report.walk = this.walker.counters;
@@ -323,6 +361,8 @@ export class Bot {
       this.predictorStale = true;
       // M4.5: the run intent is not persisted; send it after every spawn, takeover, reconnect.
       if (this.config.run) room.send('set_run', { run: true });
+      // M4.10: the auto-loot preference is not persisted either (default on: nothing to send).
+      if (this.config.autoLoot === false) room.send('set_auto_loot', { on: false });
     });
     room.onMessage('path', (message: PathMessage) => {
       if (this.welcome) {
@@ -350,6 +390,7 @@ export class Bot {
           (this.report.walk.rejected[message.reason] ?? 0) + 1;
     });
     room.onMessage('died', () => {
+      this.spread?.restart();
       if (this.combat) this.combat.onDied(Date.now());
       else this.report.combat.deaths++;
     });
@@ -384,7 +425,7 @@ export class Bot {
       this.looter.onDelta(message);
     });
     room.onMessage('loot_rejected', (message: LootRejectedMessage) => {
-      this.looter.onLootRejected(message.reason);
+      this.looter.onLootRejected(message.reason, message.auto === true);
     });
     room.onMessage('inventory_rejected', (message: InventoryRejectedMessage) => {
       this.looter.onInventoryRejected(message.reason);

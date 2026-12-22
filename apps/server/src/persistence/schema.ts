@@ -168,9 +168,18 @@ export const character = pgTable(
     /** M5: when the class starter kit was granted (null = not yet; granted on the first load). */
     starterKitAt: timestamp('starter_kit_at', { withTimezone: true }),
     version: integer('version').notNull().default(1),
+    /**
+     * M4.11 (ADR 0042, migration 0013_m4_11_character_delete): soft delete. Null = live. A deleted
+     * character vanishes from the list, joins and the per-account limit, and its name becomes free
+     * again; its items, ledger rows and history stay.
+     */
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (table) => [
-    uniqueIndex('character_name_key_uq').on(table.nameKey),
+    // M4.11: the normalised name (`characterNameKey`) is unique among LIVE characters only.
+    uniqueIndex('character_name_key_live_uq')
+      .on(table.nameKey)
+      .where(sql`${table.deletedAt} IS NULL`),
     index('character_account_id_idx').on(table.accountId),
     check('character_currency_ck', sql`${table.currency} >= 0`),
   ],
@@ -583,8 +592,11 @@ export const telemetryHeat = pgTable(
   ],
 );
 
-/** M7: kinds of hotbar rows (`empty` = a slot the player cleared on purpose). */
-export const HOTBAR_ENTRY_TYPES = ['action', 'skill', 'empty'] as const;
+/**
+ * M7: kinds of hotbar rows (`empty` = a slot the player cleared on purpose). M4.10 (ADR 0036,
+ * migration `0011_m4_10_hotbar_items`): `item` = a usable item template (`ref` = item id).
+ */
+export const HOTBAR_ENTRY_TYPES = ['action', 'skill', 'empty', 'item'] as const;
 export type HotbarEntryType = (typeof HOTBAR_ENTRY_TYPES)[number];
 
 /**
@@ -592,7 +604,7 @@ export type HotbarEntryType = (typeof HOTBAR_ENTRY_TYPES)[number];
  * A character without rows has the default bar (attack, sit, first class skills); the first
  * `hotbar_set` writes every slot of the bar in one transaction (cleared slots as `empty` with
  * ref ''), so "default" and "cleared" stay distinguishable. `ref` = `attack`/`sit` for actions,
- * the skill id for skills. Rows are replaced as a whole bar (delete + insert), never updated in
+ * the skill id for skills, the item id for items (M4.10). Rows are replaced as a whole bar (delete + insert), never updated in
  * place, so there is no `version`. Deleted with the character.
  */
 export const characterHotbar = pgTable(
@@ -609,7 +621,36 @@ export const characterHotbar = pgTable(
   (table) => [
     primaryKey({ columns: [table.characterId, table.slot] }),
     check('character_hotbar_slot_ck', sql`${table.slot} >= 0 and ${table.slot} < 12`),
-    check('character_hotbar_type_ck', sql`${table.type} in ('action', 'skill', 'empty')`),
+    check('character_hotbar_type_ck', sql`${table.type} in ('action', 'skill', 'empty', 'item')`),
+  ],
+);
+
+/** M6.2: kinds of stored discoveries (protocol `DISCOVERY_KINDS`). */
+export const CHARACTER_DISCOVERY_KINDS = ['waystone', 'landmark'] as const;
+export type CharacterDiscoveryKind = (typeof CHARACTER_DISCOVERY_KINDS)[number];
+
+/**
+ * M6.2 (ADR 0040, docs/milestones/M6.2.md §6.6): waystones and landmark areas a character has
+ * discovered. Insert-only (`INSERT … ON CONFLICT DO NOTHING`), never updated; rows go with the
+ * character (cascade). `known_by_default` stones are never stored. `ref_id` = content id inside the
+ * zone (waystone id or area id, snake_case, <= 32 characters); `zone_id` keeps the ids unique per
+ * zone once there are several zones (M6.3).
+ */
+export const characterDiscovery = pgTable(
+  'character_discovery',
+  {
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    zoneId: text('zone_id').notNull(),
+    kind: text('kind').$type<CharacterDiscoveryKind>().notNull(),
+    refId: text('ref_id').notNull(),
+    discoveredAt: timestamp('discovered_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.characterId, table.zoneId, table.kind, table.refId] }),
+    check('character_discovery_kind_ck', sql`${table.kind} in ('waystone', 'landmark')`),
+    check('character_discovery_ref_ck', sql`char_length(${table.refId}) between 1 and 32`),
   ],
 );
 
@@ -718,5 +759,6 @@ export type ItemLedger = typeof itemLedger.$inferSelect;
 export type NewItemLedger = typeof itemLedger.$inferInsert;
 export type LootClaim = typeof lootClaim.$inferSelect;
 export type CharacterHotbarRow = typeof characterHotbar.$inferSelect;
+export type CharacterDiscoveryRow = typeof characterDiscovery.$inferSelect;
 export type EventRun = typeof eventRun.$inferSelect;
 export type EventRequest = typeof eventRequest.$inferSelect;

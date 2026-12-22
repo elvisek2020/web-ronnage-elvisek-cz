@@ -163,6 +163,7 @@ describe('skill counters in the summary', () => {
       running: false,
       chat: { sent: 0, echoed: 0, received: 0, rejected: {} },
       loot: emptyLootCounters(),
+      autoLoot: true,
       ...(skills ? { skills } : {}),
       errors: {},
       drops: 0,

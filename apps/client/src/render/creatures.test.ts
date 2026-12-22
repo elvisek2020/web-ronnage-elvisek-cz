@@ -16,6 +16,14 @@ const LEGS: Record<CreatureModel, number> = {
   spider: 8,
   beetle: 6,
   critter: 4,
+  // M6.2 stand-ins: no legs on the snake, wings count as legs on the wasp, frogs have four limbs.
+  snake: 0,
+  frog: 4,
+  wasp: 2,
+  stag: 4,
+  deer: 4,
+  fox: 4,
+  bull: 4,
 };
 
 describe('buildCreature', () => {

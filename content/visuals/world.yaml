@@ -7,8 +7,10 @@
 #   source textures keep the scene's tonal balance; `tile_m` = metres per repeat (also the water);
 # - water: `color` is multiplied into the (light) water texture, `flow_mps` scrolls it on presets
 #   with animated water;
-# - `decor` order matters: house = [door, window, chimney, lantern], stall = [barrel, crate,
-#   barrel of apples, crate of produce], gate = [portcullis, banner], well = [bucket];
+# - `decor` order matters: house = [door, window, chimney, lantern, barrel, crate, bench, wagon,
+#   crate of produce], stall = [barrel, crate, barrel of apples, crate of produce], gate =
+#   [portcullis, banner], well = [bucket, bench, lantern for the lamp posts, barrel of apples,
+#   crate of produce] (M6.2 round 4: town dressing, visual only);
 # - M4.3 drew walls by repeating a Kenney piece every `segment_length_m` and the gate as an archway
 #   of those pieces; that still applies to a wall/gate entry with `variants` and no `textures`.
 #
@@ -30,6 +32,15 @@ terrain:
     rock: asset.tex_rock
     bridge: asset.tex_dirt
     ford: asset.tex_pebbles
+    # M6.2 (docs/milestones/M6.2.md §3.5): tinted existing textures, no new files. Designer
+    # placeholders; W3 tunes the shader tints, W1 owns this file.
+    sand: asset.tex_pebbles
+    mud: asset.tex_dirt
+    heath: asset.tex_forest
+    boardwalk: asset.tex_dirt
+    ash: asset.tex_rock
+    ember: asset.tex_rock
+    snow: asset.tex_rock
   outer: asset.tex_meadow
 
 water:
@@ -48,15 +59,35 @@ props:
     far_variants: [asset.tree_pine_1_far, asset.tree_pine_2_far, asset.tree_pine_3_far]
     fit: height
   bush: { variants: [asset.bush_1, asset.bush_2], fit: footprint }
-  rock_small: { variants: [asset.rock_1, asset.rock_2, asset.rock_3], fit: footprint }
-  rock_large: { variants: [asset.rock_1, asset.rock_2, asset.rock_3], fit: footprint }
+  # M6.2 round 2: baked far variants for the merged mid band (cliff boulders read from afar).
+  rock_small:
+    variants: [asset.rock_1, asset.rock_2, asset.rock_3]
+    far_variants: [asset.rock_1_far, asset.rock_2_far, asset.rock_3_far]
+    fit: footprint
+  rock_large:
+    variants: [asset.rock_1, asset.rock_2, asset.rock_3]
+    far_variants: [asset.rock_1_far, asset.rock_2_far, asset.rock_3_far]
+    fit: footprint
   house:
     textures:
       wall: asset.tex_plaster
       timber: asset.tex_wood_trim
       roof: asset.tex_roof_tiles
       base: asset.tex_stone_trim
-    decor: [asset.house_door, asset.house_window, asset.house_chimney, asset.lantern_wall]
+    # M6.2 round 3: + barrel and crate against the walls (street clutter of the towns).
+    # Round 4: + bench by the door, hand wagon by the back wall, crate of carrots by a side wall.
+    decor:
+      [
+        asset.house_door,
+        asset.house_window,
+        asset.house_chimney,
+        asset.lantern_wall,
+        asset.barrel,
+        asset.crate,
+        asset.bench,
+        asset.wagon,
+        asset.crate_carrots,
+      ]
   bridge:
     textures: { planks: asset.tex_wood_trim, base: asset.tex_stone_trim }
   wall:
@@ -68,10 +99,40 @@ props:
     battlements: { merlon_m: 0.9, height_m: 0.6, gap_m: 0.7 }
     decor: [asset.gate_portcullis, asset.banner]
     fit: stretch
-  well: { variants: [asset.town_well], decor: [asset.bucket], fit: footprint }
+  # Round 4: + plaza dressing around the well (benches, lamp posts with the wall lantern, a barrel
+  # of apples and a crate of carrots by a post; visual only).
+  well:
+    variants: [asset.town_well]
+    decor: [asset.bucket, asset.bench, asset.lantern_wall, asset.barrel_apples, asset.crate_carrots]
+    fit: footprint
   fence: { variants: [asset.fence], fit: stretch }
   stall:
     variants: [asset.stall, asset.stall_cart]
     decor: [asset.barrel, asset.crate, asset.barrel_apples, asset.crate_produce]
     fit: footprint
   ruin_tower: { variants: [asset.ruin_tower], fit: footprint }
+  # M6.2 (docs/milestones/M6.2.md §9): props of the new regions (group `region` except the
+  # waystone). Models without an entry (standing_stone, dock, palisade, campfire, tent, waterfall)
+  # keep their procedural look (apps/client/src/render/props.ts).
+  waystone: { variants: [asset.waystone], fit: height }
+  tree_giant: { variants: [asset.tree_giant], fit: height }
+  # Round 2: every tree kind has GLB far variants (no faceted procedural trees in the mid band).
+  tree_dead:
+    variants: [asset.tree_dead_1, asset.tree_dead_2]
+    far_variants: [asset.tree_dead_1_far, asset.tree_dead_2_far]
+    fit: height
+  tree_twisted:
+    variants: [asset.tree_twisted_1, asset.tree_twisted_2]
+    far_variants: [asset.tree_twisted_1_far, asset.tree_twisted_2_far]
+    fit: height
+  tree_birch:
+    variants: [asset.tree_birch_1, asset.tree_birch_2]
+    far_variants: [asset.tree_birch_1_far, asset.tree_birch_2_far]
+    fit: height
+  reeds: { variants: [asset.reeds], fit: footprint }
+  ruin_arch: { variants: [asset.ruin_arch], fit: footprint }
+  ruin_wall: { variants: [asset.ruin_wall], fit: stretch }
+  ruin_column: { variants: [asset.ruin_column], fit: height }
+  statue_stag: { variants: [asset.statue_stag], fit: footprint }
+  fortress_tower: { variants: [asset.fortress_tower], fit: footprint }
+  fortress_wall: { variants: [asset.fortress_wall], fit: stretch }

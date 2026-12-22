@@ -179,8 +179,18 @@ describe('toGmResult', () => {
     );
   });
 
+  it('M4.12: allows only the permanent-ban key as the alternative success key of ban', () => {
+    expect(
+      toGmResult({ cmd: 'ban', ok: true, i18nKey: 'ui.gm.result.banned_permanent' })?.i18nKey,
+    ).toBe('ui.gm.result.banned_permanent');
+    expect(toGmResult({ cmd: 'ban', ok: true, i18nKey: 'x' })?.i18nKey).toBe('ui.gm.result.banned');
+    expect(
+      toGmResult({ cmd: 'mute', ok: true, i18nKey: 'ui.gm.result.banned_permanent' })?.i18nKey,
+    ).toBe('ui.gm.result.muted');
+  });
+
   it('rejects unknown commands', () => {
-    expect(toGmResult({ cmd: 'ban', ok: true })).toBeNull();
+    expect(toGmResult({ cmd: 'jail', ok: true })).toBeNull(); // 'ban' exists since M4.12
     expect(toGmResult({ cmd: 'kick', ok: 'yes' })).toBeNull();
   });
 });

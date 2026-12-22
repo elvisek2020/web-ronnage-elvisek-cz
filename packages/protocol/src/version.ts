@@ -71,7 +71,16 @@
  * state gains `casting`, `castMs`, `targetId`, mob state `casting`, `castMs`. A v7 or v8 client
  * gets 4001 and reloads.
  */
-export const PROTOCOL_VERSION = 9;
+/**
+ * v10 (M4.10, docs/milestones/M4.10.md §3, ADR 0035–0037; production runs v9): the hotbar entry
+ * union gains `{type: 'item', id}` (hotbar-items.ts; an S->C `hotbar` a v9 client would reject) and
+ * the `hotbar_rejected` reason `not_usable`; C->S `set_auto_loot {on}` (auto-loot.ts, rate limit
+ * 2/s); loot state gains `expiring` (incompatible state change); `loot_rejected.auto?`; GM commands
+ * `who`, `maintenance_announce {inS, reason?}`, `maintenance_cancel` with their reject reasons and
+ * success keys, and S->C `gm_who` (admin.ts). Developed in parallel with M4.9; the integrator makes
+ * both milestones share this one bump. A v9 client gets 4001 and reloads.
+ */
+export const PROTOCOL_VERSION = 10;
 
 /** Colyseus room name of the zone room (server `define`, client `joinOrCreate`). */
 export const ZONE_ROOM_NAME = 'zone';

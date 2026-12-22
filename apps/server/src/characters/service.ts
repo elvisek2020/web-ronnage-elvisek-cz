@@ -7,7 +7,7 @@
  * summaries carry the resolved appearance (class defaults for characters created before M4.3).
  */
 import type { ContentBundle } from '@ronnage/content-schema';
-import type { CharacterSummary, HttpErrorParams } from '@ronnage/protocol';
+import { type CharacterSummary, confirmNameMatches, type HttpErrorParams } from '@ronnage/protocol';
 import {
   type AppearanceRules,
   appearanceRulesOf,
@@ -17,6 +17,7 @@ import {
   validateAppearance,
   validateCharacterName,
 } from '@ronnage/shared';
+import { CharacterDeletionGate } from './presence-gate';
 import type { CharacterRecord, CharacterRepository } from './types';
 
 export type CreateCharacterError =
@@ -29,12 +30,29 @@ export type CreateCharacterError =
 
 /** `outcome` is the `charactersCreated{result}` metric label. */
 export type CreateCharacterOutcome =
-  | { ok: true; character: CharacterSummary }
+  | {
+      ok: true;
+      character: CharacterSummary;
+      /** M4.9: the account's first character (newcomer funnel `character_created`). */
+      firstOfAccount: boolean;
+    }
   | {
       ok: false;
       error: CreateCharacterError;
       params?: HttpErrorParams;
       outcome: 'class_unknown' | 'appearance_invalid' | 'invalid' | 'reserved' | 'taken' | 'limit';
+    };
+
+/**
+ * M4.11 (ADR 0042): result of `CharacterService.delete`; `outcome` is the
+ * `charactersDeleted{result}` metric label.
+ */
+export type DeleteCharacterOutcome =
+  | { ok: true }
+  | {
+      ok: false;
+      error: 'not_found' | 'character_confirm_mismatch' | 'character_online';
+      outcome: 'not_found' | 'confirm_mismatch' | 'online';
     };
 
 export interface CharacterService {
@@ -49,6 +67,16 @@ export interface CharacterService {
       appearance?: Readonly<Record<string, string>> | undefined;
     },
   ): Promise<CreateCharacterOutcome>;
+  /**
+   * M4.11 (ADR 0042, docs/milestones/M4.11.md §8.3–§8.4): soft-deletes a live character of the
+   * account when `confirmName` matches its name (`confirmNameMatches`) and the zone does not hold
+   * it (`CharacterDeletionGate`). The checks run synchronously under the DB row locks.
+   */
+  delete(
+    accountId: string,
+    characterId: string,
+    confirmName: string,
+  ): Promise<DeleteCharacterOutcome>;
 }
 
 /** M4.3: `appearance` is resolved against the current catalog (never the raw stored value). */
@@ -69,8 +97,11 @@ export function toCharacterSummary(
 export function createCharacterService(deps: {
   characters: CharacterRepository;
   content: ContentBundle;
+  /** M4.11: the process' deletion gate; absent (HTTP-only tests) = a private one, nobody present. */
+  gate?: CharacterDeletionGate;
 }): CharacterService {
   const { characters, content } = deps;
+  const gate = deps.gate ?? new CharacterDeletionGate();
   const rules = content.balance.character;
   const nameRules = characterNameRules(rules);
   const maxPerAccount = rules.max_per_account;
@@ -137,7 +168,13 @@ export function createCharacterService(deps: {
         },
         maxPerAccount,
       );
-      if (created.ok) return { ok: true, character: summary(created.character) };
+      if (created.ok) {
+        return {
+          ok: true,
+          character: summary(created.character),
+          firstOfAccount: created.firstOfAccount,
+        };
+      }
       return created.reason === 'name_taken'
         ? { ok: false, error: 'character_name_taken', outcome: 'taken' }
         : {
@@ -146,6 +183,32 @@ export function createCharacterService(deps: {
             params: { max: maxPerAccount },
             outcome: 'limit',
           };
+    },
+
+    async delete(accountId, characterId, confirmName): Promise<DeleteCharacterOutcome> {
+      // Set by `decide` (a holder object: TS does not track assignments inside callbacks).
+      const mark: { finish: ((committed: boolean) => void) | null } = { finish: null };
+      try {
+        const result = await characters.softDelete(accountId, characterId, (record) => {
+          if (!confirmNameMatches(confirmName, record.name)) return 'confirm_mismatch';
+          // Presence check and the "deleting" mark in one synchronous step (no race with joins).
+          mark.finish = gate.tryBeginDelete(record.id);
+          return mark.finish ? 'ok' : 'online';
+        });
+        mark.finish?.(result.ok);
+        if (result.ok) return { ok: true };
+        switch (result.reason) {
+          case 'confirm_mismatch':
+            return { ok: false, error: 'character_confirm_mismatch', outcome: 'confirm_mismatch' };
+          case 'online':
+            return { ok: false, error: 'character_online', outcome: 'online' };
+          default:
+            return { ok: false, error: 'not_found', outcome: 'not_found' };
+        }
+      } catch (error) {
+        mark.finish?.(false);
+        throw error;
+      }
     },
   };
 }

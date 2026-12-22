@@ -172,6 +172,24 @@ describe('ZoneRoom telemetry', () => {
     await veteran.room.leave();
   }, 20_000);
 
+  it('does not count the funnel of an alternative character of an account (M4.9)', async () => {
+    const [kills, level2] = await Promise.all([funnel('first_kill'), funnel('level_2')]);
+    // The account's first character exists (never joins); the fresh alt is not a newcomer.
+    const first = harness.characters.add({ name: `Prvni${names}`, zoneId: ZONE });
+    const alt = await joinAt(WEAK_MOB_AT.x + 2, WEAK_MOB_AT.z, { accountId: first.accountId });
+    let mobId = 0;
+    await eventually(() => {
+      const mob = mobsOf(alt.room).find((m) => m.templateId === WEAK_MOB.id && !m.dead);
+      expect(mob).toBeDefined();
+      mobId = mob!.id;
+    }, 6000);
+    alt.room.send('attack', { entityId: mobId, seq: 1 });
+    await alt.log.next<LevelUpMessage>('level_up', 1, 10_000);
+    expect(await funnel('first_kill')).toBe(kills);
+    expect(await funnel('level_2')).toBe(level2);
+    await alt.room.leave();
+  }, 20_000);
+
   it('counts a death by a mob and the session length', async () => {
     const [deaths, sessions] = await Promise.all([
       counterValue(metrics.playerDeaths, { cause: 'mob' }),

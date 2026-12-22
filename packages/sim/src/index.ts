@@ -18,3 +18,5 @@ export * from './modules/loot';
 export * from './modules/effects';
 export * from './modules/skills';
 export * from './modules/events';
+export * from './modules/discovery';
+export * from './modules/travel';

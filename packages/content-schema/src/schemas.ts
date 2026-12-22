@@ -25,6 +25,14 @@ import {
 import { AssetId, ClassAppearanceSchema } from './appearance';
 import { MobFleeSchema, MobPackCallSchema, SkillRulesSchema } from './skills';
 import { MapId } from './maps';
+import {
+  AiDormancySchema,
+  AreaDiscoverSchema,
+  AreaVistaSchema,
+  RespawnPointSchema,
+  WaystoneSchema,
+  WorldRulesSchema,
+} from './world';
 
 /**
  * Largest zone extent in metres on either axis. Zone state positions travel as 16-bit quantised
@@ -52,8 +60,25 @@ export const CombatStatsSchema = z.strictObject({
  * Procedural low-poly creature models the client can build (M3). The client maps each id to a
  * primitive-based mesh; content picks one plus a tint and a scale. M4.2 adds `critter`: a small
  * long-eared field animal (beginner mobs); an unknown model falls back to the wolf on the client.
+ * M6.2 (docs/milestones/M6.2.md §9.1) appends `snake`, `frog`, `wasp`, `stag` (GLB from the CC0
+ * packs, priority 1) and `deer`, `fox`, `bull` (priority 2; until their GLB exists they render as
+ * tinted stag / wolf / boar through `content/visuals/characters.yaml` `creatures`).
  */
-export const MOB_MODELS = ['wolf', 'boar', 'spider', 'beetle', 'critter'] as const;
+export const MOB_MODELS = [
+  'wolf',
+  'boar',
+  'spider',
+  'beetle',
+  'critter',
+  // --- M6.2 ---
+  'snake',
+  'frog',
+  'wasp',
+  'stag',
+  'deer',
+  'fox',
+  'bull',
+] as const;
 export const MobModelSchema = z.enum(MOB_MODELS);
 export type MobModel = z.output<typeof MobModelSchema>;
 
@@ -333,10 +358,17 @@ export const ZoneAreaSchema = z
       .refine((range) => range.min <= range.max, { error: 'min must be <= max', path: ['max'] })
       .optional(),
     rect: z.strictObject({ x: z.number(), z: z.number(), width: Positive, depth: Positive }),
+    /** M6.2: one-time discovery with XP on the first entry (hidden places), see world.ts. */
+    discover: AreaDiscoverSchema.optional(),
+    /** M6.2: viewpoint camera move on the first entry (client), see world.ts. */
+    vista: AreaVistaSchema.optional(),
   })
   .superRefine((area, ctx) => {
     if (area.kind === 'town' && area.level_range) {
       ctx.addIssue({ code: 'custom', path: ['level_range'], message: 'a town has no level range' });
+    }
+    if (area.kind === 'town' && (area.discover || area.vista)) {
+      ctx.addIssue({ code: 'custom', path: ['kind'], message: 'a town is never a discovery' });
     }
   });
 export type ZoneArea = z.output<typeof ZoneAreaSchema>;
@@ -363,6 +395,13 @@ export const ZoneSchema = z
       .default([]),
     /** M4.5: named areas (banner, map, compass); first match wins, see `ZoneAreaSchema`. */
     areas: z.array(ZoneAreaSchema).default([]),
+    /**
+     * M6.2 (ADR 0040): waystones of the zone (discovery + fast travel), see world.ts. Optional
+     * (not defaulted) so zone fixtures of other milestones stay valid; absent = none.
+     */
+    waystones: z.array(WaystoneSchema).optional(),
+    /** M6.2: where dead characters return (nearest discovered), see world.ts; absent = none. */
+    respawn_points: z.array(RespawnPointSchema).optional(),
   })
   .superRefine((zone, ctx) => {
     const inside = (point: Vec2, path: PropertyKey[]) => {
@@ -393,6 +432,54 @@ export const ZoneSchema = z
       const { x, z: rz, width, depth } = area.rect;
       inside({ x, z: rz }, ['areas', i, 'rect']);
       inside({ x: x + width, z: rz + depth }, ['areas', i, 'rect']);
+    });
+    // M6.2: waystone and respawn point ids are unique and refer to each other / to areas.
+    const waystones = zone.waystones ?? [];
+    const stoneIds = new Set<string>();
+    waystones.forEach((stone, i) => {
+      if (stoneIds.has(stone.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['waystones', i, 'id'],
+          message: `duplicate waystone id "${stone.id}"`,
+        });
+      }
+      stoneIds.add(stone.id);
+      inside({ x: stone.x, z: stone.z }, ['waystones', i]);
+    });
+    if (waystones.length > 0 && !waystones.some((stone) => stone.known_by_default)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['waystones'],
+        message: 'at least one waystone must be known_by_default',
+      });
+    }
+    const pointIds = new Set<string>();
+    (zone.respawn_points ?? []).forEach((point, i) => {
+      if (pointIds.has(point.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['respawn_points', i, 'id'],
+          message: `duplicate respawn point id "${point.id}"`,
+        });
+      }
+      pointIds.add(point.id);
+      inside(point.point, ['respawn_points', i, 'point']);
+      if (!stoneIds.has(point.waystone)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['respawn_points', i, 'waystone'],
+          message: `unknown waystone "${point.waystone}"`,
+        });
+      }
+      const area = zone.areas.find((candidate) => candidate.id === point.area);
+      if (!area || area.kind !== 'town') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['respawn_points', i, 'area'],
+          message: `"${point.area}" is not a town area of the zone`,
+        });
+      }
     });
   });
 
@@ -613,6 +700,8 @@ export const AiRulesSchema = z.strictObject({
     .refine((range) => range.min <= range.max, { error: 'min must be <= max', path: ['max'] }),
   /** Wandering speed as a share of the mob's move_speed. */
   wander_speed_factor: z.number().positive().max(1),
+  /** M6.2 (optional): idle mobs far from every player think rarely, see world.ts. */
+  dormancy: AiDormancySchema.optional(),
 });
 
 /** Area of interest (M2, module `aoi`): what each player receives from the server. */
@@ -723,6 +812,11 @@ export const UiRulesSchema = z.strictObject({
    * absent = `rare_mob_color`.
    */
   event_mob_color: HexColor.optional(),
+  /**
+   * M4.10 (client presentation): ground drops within this distance of the own character always show
+   * a short label (name × quantity); farther ones only while `Alt` is held (m).
+   */
+  loot_label_radius_m: Positive,
 });
 
 /** M5: inventory rules (modules `inventory`, server InventoryService). */
@@ -751,6 +845,17 @@ export const LootRulesSchema = z.strictObject({
   scatter_radius_m: NonNegative,
   /** Zone safety cap: beyond it the oldest unclaimed drop is removed first (`evicted`). */
   max_ground_items: PositiveInt,
+  /**
+   * M4.10 (ADR 0035): a living character with automatic pickup on (the default, C->S
+   * `set_auto_loot`) picks up every drop it may take within this distance (m, centre to drop)
+   * without walking. content-build: `pickup_range_m <= auto_pickup_radius_m <= nearest_radius_m`.
+   */
+  auto_pickup_radius_m: Positive,
+  /**
+   * M4.10: the last this many seconds before `despawn_s` the drop is flagged `expiring` (state) so
+   * the client fades it. content-build: `< despawn_s`.
+   */
+  expiry_warning_s: NonNegative,
 });
 
 /** content/balance.yaml: tunable constants used by @ronnage/shared formulas and the sim. */
@@ -789,6 +894,8 @@ export const BalanceSchema = z.strictObject({
   ui: UiRulesSchema,
   /** M7 (ADR 0031): global cooldown, skill rolls, effect cap, mob skill use, hotbar size. */
   skills: SkillRulesSchema,
+  /** M6.2 (ADR 0040, optional): waystones and discoveries; absent = both off. */
+  world: WorldRulesSchema.optional(),
 });
 
 /**

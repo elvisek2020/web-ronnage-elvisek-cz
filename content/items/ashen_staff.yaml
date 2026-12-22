@@ -1,0 +1,14 @@
+# M6.2: ashen gear tier (req 16, docs/world/greenhollow-world.md §9.4).
+id: item.ashen_staff
+name_key: item.ashen_staff.name
+type: weapon
+slot: right_hand
+rarity: epic
+icon: staff
+visual: asset.staff
+classes: [class.rune_mage]
+req_level: 16
+stats: { patk: 32, matk: 44 }
+price: 3960
+stackable: false
+enchantable: true

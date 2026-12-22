@@ -14,12 +14,14 @@ describe('parseLoadtestArgs', () => {
       assertAoi: false,
       attack: false,
       loot: false,
+      autoLootShare: 1,
       runShare: 0.5,
       steerShare: 0,
       lagMs: 0,
       maxDesyncM: 0.5,
       chatPerMinute: 0,
       skillShare: 0,
+      spread: false,
       mailSinkUrl: 'http://127.0.0.1:8025',
       json: false,
       help: false,
@@ -51,6 +53,8 @@ describe('parseLoadtestArgs', () => {
         '--assert-aoi',
         '--attack',
         '--loot',
+        '--auto-loot',
+        '0.25',
         '--run',
         '1',
         '--steer',
@@ -80,12 +84,14 @@ describe('parseLoadtestArgs', () => {
       assertAoi: true,
       attack: true,
       loot: true,
+      autoLootShare: 0.25,
       runShare: 1,
       steerShare: 0.5,
       lagMs: 150,
       maxDesyncM: 0.25,
       chatPerMinute: 4,
       skillShare: 0.5,
+      spread: false,
       mailSinkUrl: 'http://127.0.0.1:18025',
       json: true,
       help: false,
@@ -156,6 +162,13 @@ describe('parseLoadtestArgs', () => {
     expect(() => parseLoadtestArgs(argv)).toThrow(LoadtestArgsError);
   });
 
+  it('validates --auto-loot as a share (M4.10)', () => {
+    expect(parseLoadtestArgs(['--auto-loot', '0']).autoLootShare).toBe(0);
+    expect(parseLoadtestArgs(['--auto-loot', '1']).autoLootShare).toBe(1);
+    expect(() => parseLoadtestArgs(['--auto-loot', '1.5'])).toThrow(/--auto-loot/);
+    expect(() => parseLoadtestArgs(['--auto-loot', 'x'])).toThrow(LoadtestArgsError);
+  });
+
   it('refuses --loot without --attack (M5)', () => {
     expect(() => parseLoadtestArgs(['--loot'])).toThrow(LoadtestArgsError);
     expect(() => parseLoadtestArgs(['--loot'])).toThrow(/--loot needs --attack/);
@@ -182,5 +195,13 @@ describe('parseLoadtestArgs', () => {
     expect(
       parseLoadtestArgs(['--bots', '50', '--ramp-ms', '600', '--duration', '30']).durationS,
     ).toBe(30);
+  });
+});
+
+describe('--spread (M6.2)', () => {
+  it('is off by default and a flag', () => {
+    expect(parseLoadtestArgs([]).spread).toBe(false);
+    expect(parseLoadtestArgs(['--spread']).spread).toBe(true);
+    expect(parseLoadtestArgs(['--', '--spread', '--attack', '--run', '0.5']).spread).toBe(true);
   });
 });

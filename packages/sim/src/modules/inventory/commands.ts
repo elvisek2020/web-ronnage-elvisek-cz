@@ -17,8 +17,14 @@ import type { Command, CommandHandler, CommandResult, EntityId, SimContext } fro
 import { Player } from '../presence';
 import { Level } from '../progression';
 import { Dead, Health, Mana, restoreVitals } from '../vitals';
-import { inventoryOf, planGrant, requestMutation, useCooldownLeftMs } from './api';
-import { Inventory, PendingMutation, UseCooldown } from './components';
+import {
+  inventoryOf,
+  isBackgroundPending,
+  planGrant,
+  requestMutation,
+  useCooldownLeftMs,
+} from './api';
+import { DeferredIntent, Inventory, PendingMutation, UseCooldown } from './components';
 import {
   applyEquipmentChanges,
   applyOptionsOf,
@@ -90,7 +96,9 @@ type Prefixed<T> = { ok: true; value: T } | { ok: false; result: CommandResult }
 /**
  * Common prefix of the player commands (M5.md §4.4): actor null → `forbidden`; payload →
  * `invalid_payload`; actor with `Inventory` → `invalid_actor`; `Dead` → `dead`; pending mutation
- * → `busy`.
+ * → `busy`. M4.10 (ADR 0035 §7, review correctness-1): when the pending mutation is a BACKGROUND
+ * one (automatic loot pickup) and no other intent waits, the command is stored as `DeferredIntent`
+ * and answers `ok` (accepted, runs after the pending mutation settled: `inventory.resume_deferred`).
  */
 function playerPrefix<S extends z.ZodType>(
   command: Command<unknown>,
@@ -106,6 +114,14 @@ function playerPrefix<S extends z.ZodType>(
   if (!inventory) return { ok: false, result: fail(INVENTORY_ERRORS.invalid_actor) };
   if (world.has(entity, Dead)) return { ok: false, result: fail(INVENTORY_ERRORS.dead) };
   if (world.has(entity, PendingMutation)) {
+    if (isBackgroundPending(world, entity) && !world.has(entity, DeferredIntent)) {
+      world.add(entity, DeferredIntent, {
+        type: command.type,
+        payload: command.payload,
+        sinceTick: ctx.clock.tick,
+      });
+      return { ok: false, result: { ok: true } };
+    }
     return { ok: false, result: fail(INVENTORY_ERRORS.busy) };
   }
   return { ok: true, value: { actor: { entity, inventory }, payload: parsed.data } };
@@ -274,6 +290,8 @@ export const useCommand: CommandHandler<UsePayload> = {
     if (!item) return fail(INVENTORY_ERRORS.not_found);
     const template = itemOf(content, item.itemId);
     if (template?.type !== 'consumable' || !template.use) return fail(INVENTORY_ERRORS.not_usable);
+    const level = world.get(entity, Level)?.level ?? 1;
+    if (template.req_level > level) return fail(INVENTORY_ERRORS.level_too_low);
     if (useCooldownLeftMs(ctx, entity) > 0) return fail(INVENTORY_ERRORS.cooldown);
     const { kind, amount } = template.use;
     if (kind === 'restore_hp') {

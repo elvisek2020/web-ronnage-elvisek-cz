@@ -29,6 +29,7 @@ function report(overrides: Partial<BotReport> = {}): BotReport {
     running: true,
     chat: { sent: 0, echoed: 0, received: 0, rejected: {} },
     loot: emptyLootCounters(),
+    autoLoot: true,
     errors: {},
     drops: 0,
     unexpectedLeave: false,
@@ -247,8 +248,59 @@ describe('loot (M5 --loot)', () => {
     expect(formatSummary(summary)).toContain(
       'loot: 6 pickups sent, 3 picked up (3 item(s), 3 money), rejected nothing_nearby 1, 0 unanswered; inventory 1 full / 3 deltas, 0 gaps',
     );
+    expect(formatSummary(summary)).toContain(
+      'loot paths: auto 0 picked (0 item(s), 0 money), manual 0 picked (0 item(s), 0 money); auto rejected none, busy during auto pickup 0; 2/2 bots auto-loot',
+    );
     const quiet = formatSummary(summarize([report()], [], { tickP99Ms: null, durationS: 1 }));
     expect(quiet.some((line) => line.startsWith('loot:'))).toBe(false);
+  });
+
+  it('M4.10: splits auto and manual gains, counts auto-loot bots, auto refusals never fail', () => {
+    const summary = summarize(
+      [
+        report({
+          autoLoot: true,
+          loot: {
+            ...emptyLootCounters(),
+            picked: 3,
+            items: 1,
+            currency: 7,
+            auto: { picked: 3, items: 1, currency: 7 },
+            autoRejected: { inventory_full: 2 },
+            busyWithAuto: 1,
+            deltas: 3,
+          },
+        }),
+        report({
+          autoLoot: false,
+          loot: {
+            ...emptyLootCounters(),
+            sent: 2,
+            picked: 1,
+            items: 2,
+            manual: { picked: 1, items: 2, currency: 0 },
+            rejected: { nothing_nearby: 1 },
+            deltas: 1,
+          },
+        }),
+      ],
+      [],
+      { tickP99Ms: null, durationS: 60 },
+    );
+    expect(summary.autoLootBots).toBe(1);
+    expect(summary.loot.auto).toEqual({ picked: 3, items: 1, currency: 7 });
+    expect(summary.loot.manual).toEqual({ picked: 1, items: 2, currency: 0 });
+    expect(formatSummary(summary)).toContain(
+      'loot paths: auto 3 picked (1 item(s), 7 money), manual 1 picked (2 item(s), 0 money); auto rejected inventory_full 2, busy during auto pickup 1; 1/2 bots auto-loot',
+    );
+    expect(verdict(summary, { assertAoi: false, loot: true })).toEqual([]);
+    // Auto refusals alone print the loot lines.
+    const full = summarize(
+      [report({ loot: { ...emptyLootCounters(), autoRejected: { inventory_full: 1 } } })],
+      [],
+      { tickP99Ms: null, durationS: 1 },
+    );
+    expect(formatSummary(full).some((line) => line.startsWith('loot paths:'))).toBe(true);
   });
 
   it('fails on revision gaps always, on failed/busy pickups and inventory rejections with --loot', () => {

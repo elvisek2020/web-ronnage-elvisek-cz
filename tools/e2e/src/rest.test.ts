@@ -1,24 +1,35 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import type { MobStateView } from '@ronnage/protocol';
 import {
+  FAR_MOB_MARGIN_M,
   REST_CONTENT,
   REST_LIMITS,
   REST_PREFERRED_MOBS,
   freshRestPlayer,
+  isStandFirstAttack,
+  isStandFirstMove,
+  pickFarMob,
   hpSamplesOf,
   regenRate,
   regenRatioProblem,
+  measurementWindows,
   requiredDeficit,
   sitStateIs,
 } from './rest';
 
-/** `<key>: <number>` inside the `regen:` block of content/balance.yaml (no YAML dependency here). */
-function regenNumber(yaml: string, key: string): number {
-  const block = /^regen:\n((?:[ \t]+.*\n|\s*\n)+)/m.exec(yaml)?.[1] ?? '';
+/** `<key>: <number>` inside a top-level block of content/balance.yaml (no YAML dependency here). */
+function blockNumber(yaml: string, section: string, key: string): number {
+  const block = new RegExp(`^${section}:\\n((?:[ \\t]+.*\\n|\\s*\\n)+)`, 'm').exec(yaml)?.[1] ?? '';
   const match = new RegExp(`^\\s+${key}:\\s*([0-9.]+)`, 'm').exec(block);
-  if (!match) throw new Error(`regen.${key} not found`);
+  if (!match) throw new Error(`${section}.${key} not found`);
   return Number(match[1]);
+}
+
+/** `<key>: <number>` inside the `regen:` block of content/balance.yaml. */
+function regenNumber(yaml: string, key: string): number {
+  return blockNumber(yaml, 'regen', key);
 }
 
 describe('rest scenario constants', () => {
@@ -28,6 +39,23 @@ describe('rest scenario constants', () => {
     expect(regenNumber(yaml, 'sit_factor')).toBe(REST_CONTENT.sitFactor);
     expect(regenNumber(yaml, 'out_of_combat_s')).toBe(REST_CONTENT.outOfCombatS);
     expect(regenNumber(yaml, 'player_hp_pct_per_s')).toBe(REST_CONTENT.hpPctPerS);
+  });
+
+  it('M4.9: match the rune mage reach and the combat target limit', () => {
+    const balance = readFileSync(
+      fileURLToPath(new URL('../../../content/balance.yaml', import.meta.url)),
+      'utf8',
+    );
+    expect(blockNumber(balance, 'combat', 'range_tolerance_m')).toBe(REST_CONTENT.rangeToleranceM);
+    expect(blockNumber(balance, 'combat', 'max_target_distance_m')).toBe(
+      REST_CONTENT.maxTargetDistanceM,
+    );
+    const mage = readFileSync(
+      fileURLToPath(new URL('../../../content/classes/rune_mage.yaml', import.meta.url)),
+      'utf8',
+    );
+    expect(/attack_range:\s*([0-9.]+)/.exec(mage)?.[1]).toBe(String(REST_CONTENT.mageAttackRangeM));
+    expect(REST_CONTENT.standFirstKey).toBe('error.sit_stand_first');
   });
 
   it('prefers beginner mobs that never flee (M7 ai.flee)', () => {
@@ -140,5 +168,75 @@ describe('regeneration rate', () => {
       (perS * REST_LIMITS.standingWindow) / 1000 +
         (perS * REST_CONTENT.sitFactor * REST_LIMITS.seatedWindow) / 1000,
     );
+  });
+});
+
+describe('measurement windows', () => {
+  it('keeps the full windows when the deficit is enough', () => {
+    expect(measurementWindows(requiredDeficit(85), 85)).toEqual({
+      standing: REST_LIMITS.standingWindow,
+      seated: REST_LIMITS.seatedWindow,
+    });
+  });
+
+  it('shrinks both windows for a smaller deficit and keeps the HP below the maximum', () => {
+    const maxHp = 85;
+    const windows = measurementWindows(16, maxHp);
+    expect(windows).not.toBeNull();
+    expect(windows!.standing).toBeLessThan(REST_LIMITS.standingWindow);
+    expect(windows!.seated).toBeLessThan(REST_LIMITS.seatedWindow);
+    expect(windows!.standing).toBeGreaterThanOrEqual(REST_LIMITS.minStandingWindow);
+    expect(windows!.seated).toBeGreaterThanOrEqual(REST_LIMITS.minSeatedWindow);
+    const perS = maxHp * REST_CONTENT.hpPctPerS;
+    const regen =
+      (perS * windows!.standing) / 1000 + (perS * REST_CONTENT.sitFactor * windows!.seated) / 1000;
+    expect(regen + maxHp * REST_LIMITS.deficitMarginShare).toBeLessThanOrEqual(16);
+  });
+
+  it('gives up when even the minimum windows would refill the HP', () => {
+    expect(measurementWindows(5, 85)).toBeNull();
+    expect(measurementWindows(0, 85)).toBeNull();
+  });
+});
+
+describe('M4.9 stand-first helpers', () => {
+  it('recognises the stand-first move and attack refusals', () => {
+    const key = REST_CONTENT.standFirstKey;
+    expect(isStandFirstMove({ seq: 1, reason: 'immobile', i18nKey: key })).toBe(true);
+    expect(isStandFirstMove({ seq: 1, reason: 'immobile', i18nKey: 'error.move_immobile' })).toBe(
+      false,
+    );
+    expect(isStandFirstMove({ seq: 1, reason: 'blocked', i18nKey: key })).toBe(false);
+    expect(isStandFirstMove(undefined)).toBe(false);
+    expect(isStandFirstAttack({ action: 'attack', reason: 'out_of_range', i18nKey: key })).toBe(
+      true,
+    );
+    expect(
+      isStandFirstAttack({
+        action: 'attack',
+        reason: 'out_of_range',
+        i18nKey: 'error.combat.out_of_range',
+      }),
+    ).toBe(false);
+    expect(isStandFirstAttack({ action: 'target', reason: 'out_of_range', i18nKey: key })).toBe(
+      false,
+    );
+    expect(isStandFirstAttack(undefined)).toBe(false);
+  });
+
+  it('picks the nearest living mob clearly out of reach and inside the target limit', () => {
+    const mob = (id: number, x: number, dead = false) =>
+      ({ id, x, z: 0, dead, templateId: 'mob.x' }) as unknown as MobStateView;
+    const reach = REST_CONTENT.mageAttackRangeM + REST_CONTENT.rangeToleranceM;
+    const own = { x: 0, z: 0 };
+    const inReach = mob(1, reach);
+    const justBeyond = mob(2, reach + FAR_MOB_MARGIN_M - 0.1);
+    const far = mob(3, reach + FAR_MOB_MARGIN_M + 2);
+    const farther = mob(4, reach + FAR_MOB_MARGIN_M + 6);
+    const tooFar = mob(5, REST_CONTENT.maxTargetDistanceM - FAR_MOB_MARGIN_M + 0.5);
+    const deadFar = mob(6, reach + FAR_MOB_MARGIN_M + 1, true);
+    expect(pickFarMob([inReach, justBeyond, farther, far, tooFar, deadFar], own)?.id).toBe(3);
+    expect(pickFarMob([inReach, justBeyond, tooFar, deadFar], own)).toBeUndefined();
+    expect(pickFarMob([], own)).toBeUndefined();
   });
 });

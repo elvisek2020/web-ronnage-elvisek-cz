@@ -34,9 +34,28 @@ export interface SplatField {
   readonly cells: Uint8Array;
 }
 
-/** Number of ground types (two vec4 attributes carry up to 8 weights). */
-export const SPLAT_LAYERS = GROUND_TYPES.length;
-if (SPLAT_LAYERS > 8) throw new Error('terrain splatting supports at most 8 ground types');
+/**
+ * Ground types with their own splat layer (two vec4 attributes carry up to 8 weights): the M4
+ * types. M6.2 (designer interim, W3 replaces it with tinted layers, docs/milestones/M6.2.md §11.1)
+ * draws every later type with the layer of a related M4 type (`SPLAT_LAYER_OF`).
+ */
+export const SPLAT_GROUND_TYPES = GROUND_TYPES.slice(0, 8) as readonly GroundType[];
+export const SPLAT_LAYERS = SPLAT_GROUND_TYPES.length;
+
+/** Splat layer of every ground type (M4 types: their own index). */
+export const SPLAT_LAYER_OF: Readonly<Record<GroundType, number>> = {
+  ...(Object.fromEntries(SPLAT_GROUND_TYPES.map((type, index) => [type, index])) as Record<
+    GroundType,
+    number
+  >),
+  sand: 7,
+  mud: 2,
+  heath: 1,
+  boardwalk: 6,
+  ash: 5,
+  ember: 5,
+  snow: 5,
+};
 
 /** Attribute names on the terrain geometry (textured material only). */
 export const SPLAT_ATTRIBUTES = ['splatA', 'splatB'] as const;
@@ -51,9 +70,7 @@ export const TERRAIN_TEXTURE_BRIGHTNESS = 1;
  */
 export const TERRAIN_PALETTE_MIX = 0.35;
 
-const GROUND_INDEX: Readonly<Record<GroundType, number>> = Object.fromEntries(
-  GROUND_TYPES.map((type, index) => [type, index]),
-) as Record<GroundType, number>;
+const GROUND_INDEX = SPLAT_LAYER_OF;
 
 /**
  * Weights of every `GROUND_TYPES` entry at vertex (ix, iz): the share of each type among the (up
@@ -154,7 +171,7 @@ export function planTerrainShader(
 ): TerrainShaderPlan {
   const unique: Texture[] = [];
   const color = new Color();
-  const layers = GROUND_TYPES.map((type): TerrainLayerPlan => {
+  const layers = SPLAT_GROUND_TYPES.map((type): TerrainLayerPlan => {
     const texture = textures[type] ?? null;
     let slot = -1;
     if (texture) {
@@ -316,7 +333,7 @@ export function planTerrainDetail(
 ): TerrainDetailPlan {
   return {
     shader,
-    layerTiles: GROUND_TYPES.map((type) => detail.layer_tile_m[type] ?? tileM),
+    layerTiles: SPLAT_GROUND_TYPES.map((type) => detail.layer_tile_m[type] ?? tileM),
     means: shader.textures.map((texture) => meanOf(texture) ?? FALLBACK_MEAN_LUMINANCE),
     detail,
   };

@@ -19,7 +19,20 @@ import type {
   SkillCatalog,
   SkillCatalogSource,
 } from '../../packages/content-schema/src/skill-catalog.ts';
+// M4.10: same reason (pure, type-only imports): the admin menu catalog builder.
+import { adminCatalogOf } from '../../packages/content-schema/src/admin-catalog.ts';
+import type {
+  AdminCatalog,
+  AdminCatalogSource,
+} from '../../packages/content-schema/src/admin-catalog.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+// M6.2: compact run encoding of the scene and collision modules (pure, type-only imports).
+import {
+  packRuns,
+  packZoneScene,
+  type PackedZoneCollision,
+  type PackedZoneScene,
+} from './src/render/scene-codec.ts';
 
 const repoRoot = new URL('../../', import.meta.url);
 
@@ -69,6 +82,17 @@ interface ClientBundleView {
     filter?: { leet?: unknown; profanity?: unknown; allow?: unknown };
     gm?: { context_mute_minutes?: number };
   };
+  /** M5.1: optional events part (content/events.yaml), validated by content-build. */
+  events?: unknown;
+}
+
+/**
+ * M4.10 (docs/milestones/M4.10.md §8.5): what the admin menu needs from content (invasion ids and
+ * names, the XP factor cap), baked in as `__ADMIN_CATALOG__` (shape `AdminCatalog`). Every client
+ * gets it (nothing secret; players never see the panel and the server re-checks every command).
+ */
+function adminCatalogOfBundle(bundle: ClientBundleView): AdminCatalog {
+  return adminCatalogOf(bundle as unknown as AdminCatalogSource);
 }
 
 /** M4.7: the client's masking part of the chat filter (`ChatMaskFilter` of @ronnage/shared). */
@@ -184,10 +208,12 @@ function czechCatalogOf(bundle: ClientBundleView, bundlePath: string): Record<st
 
 /**
  * zone id -> scene (the zone's compiled map without the navigation grid). Zones without a map
- * are left out; the client draws its flat fallback ground for them.
+ * are left out; the client draws its flat fallback ground for them. M6.2 (docs/milestones/M6.2.md
+ * §10.1): the ground and biome run arrays travel as base64 varints (`packZoneScene`, decoded by
+ * `render/zone-scenes.ts`), the height field is already base64.
  */
-function zoneScenesOf(bundle: ClientBundleView): Record<string, ZoneScene> {
-  const scenes: Record<string, ZoneScene> = {};
+function zoneScenesOf(bundle: ClientBundleView): Record<string, PackedZoneScene> {
+  const scenes: Record<string, PackedZoneScene> = {};
   const maps = bundle.maps ?? {};
   for (const [zoneId, zone] of Object.entries(bundle.zones ?? {}).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
@@ -197,26 +223,20 @@ function zoneScenesOf(bundle: ClientBundleView): Record<string, ZoneScene> {
     if (!map) throw new Error(`Zone ${zoneId} references unknown map ${zone.map}.`);
     // The client never receives the walkability grid (the server decides where one can walk).
     const { nav: _nav, ...scene } = map;
-    scenes[zoneId] = scene;
+    scenes[zoneId] = packZoneScene(scene satisfies ZoneScene);
   }
   return scenes;
 }
 
 /**
  * M4.6 (ADR 0022 §5, docs/milestones/M4.6.md §7.3): zone id -> collision grid of the zone's map as
- * RLE runs (`ZoneMap.nav`, ~13 kB JSON for the 512 × 512 grid of zone.greenhollow). The client
- * predicts keyboard steering with it (`collisionGridFromRuns` of @ronnage/shared). This supersedes
- * ADR 0007 §4 ("the client never receives the walkability grid"): the map is public anyway.
+ * RLE runs (`ZoneMap.nav`). The client predicts keyboard steering with it (`collisionGridFromRuns`
+ * of @ronnage/shared). This supersedes ADR 0007 §4 ("the client never receives the walkability
+ * grid"): the map is public anyway. M6.2 (§10.1): the runs travel as base64 varints and each entry
+ * names its map, so the world scene can find the grid of a scene (thicket fill, `zone-collision.ts`).
  */
-export interface ZoneCollision {
-  cols: number;
-  rows: number;
-  cellSize: number;
-  blockedRuns: number[];
-}
-
-function zoneCollisionsOf(bundle: ClientBundleView): Record<string, ZoneCollision> {
-  const grids: Record<string, ZoneCollision> = {};
+function zoneCollisionsOf(bundle: ClientBundleView): Record<string, PackedZoneCollision> {
+  const grids: Record<string, PackedZoneCollision> = {};
   const maps = bundle.maps ?? {};
   for (const [zoneId, zone] of Object.entries(bundle.zones ?? {}).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
@@ -225,10 +245,11 @@ function zoneCollisionsOf(bundle: ClientBundleView): Record<string, ZoneCollisio
     const map = maps[zone.map];
     if (!map) throw new Error(`Zone ${zoneId} references unknown map ${zone.map}.`);
     grids[zoneId] = {
+      mapId: map.id,
       cols: map.nav.cols,
       rows: map.nav.rows,
       cellSize: map.nav.cell_size_m,
-      blockedRuns: map.nav.blocked_runs,
+      blockedRuns: packRuns(map.nav.blocked_runs),
     };
   }
   return grids;
@@ -237,7 +258,7 @@ function zoneCollisionsOf(bundle: ClientBundleView): Record<string, ZoneCollisio
 const ZONE_COLLISION_ID = 'virtual:ronnage-zone-collision';
 const RESOLVED_ZONE_COLLISION_ID = `\0${ZONE_COLLISION_ID}`;
 
-/** Serves `virtual:ronnage-zone-collision` (`export default { [zoneId]: ZoneCollision }`), own chunk. */
+/** Serves `virtual:ronnage-zone-collision` (`export default { [zoneId]: PackedZoneCollision }`), own chunk. */
 function ronnageZoneCollision(bundlePath: string): Plugin {
   return {
     name: 'ronnage-zone-collision',
@@ -257,7 +278,7 @@ const ZONE_SCENES_ID = 'virtual:ronnage-zone-scenes';
 const RESOLVED_ZONE_SCENES_ID = `\0${ZONE_SCENES_ID}`;
 
 /**
- * Serves `virtual:ronnage-zone-scenes` (`export default { [zoneId]: ZoneScene }`) from the content
+ * Serves `virtual:ronnage-zone-scenes` (`export default { [zoneId]: PackedZoneScene }`) from the content
  * bundle (ADR 0007 §4). The client imports it dynamically, so it becomes its own hashed chunk.
  */
 function ronnageZoneScenes(bundlePath: string): Plugin {
@@ -307,6 +328,8 @@ export default defineConfig(({ mode }) => {
       __GM_CONTEXT_MUTE_MINUTES__: JSON.stringify(
         bundle.moderation?.gm?.context_mute_minutes ?? null,
       ),
+      // M4.10: the admin menu (invasions, XP factor cap).
+      __ADMIN_CATALOG__: JSON.stringify(adminCatalogOfBundle(bundle)),
     },
     server: {
       host: '127.0.0.1',

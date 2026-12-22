@@ -112,17 +112,45 @@ now`) → `forbidden` a všechna spojení účtu se zavřou s 4008 stejně jako 
    `gm command refused {accountId, cmd, why}` jde do logu nejvýš jednou za minutu na účet
    (`why` = `cached` | `not_staff` | `banned`). Načtená role, která se liší od role spojení,
    se hned promítne do `chat_status`.
-2. Cíl jen online podle jména: nikdo → `not_found`, vlastní postava → `self`, u `kick`, `mute`,
-   `unmute`, `summon` role cíle (znovu z DB) stejná nebo vyšší → `protected`. Všechny tři
-   výsledky se auditují (`applied: false`).
+2. Cíl podle jména: `kick`, `teleport_to`, `summon` a `give` jen online (nikdo → `not_found`);
+   `mute` a `unmute` od M4.12 i offline (nikdo online toho jména → `findCharacterAccount` v DB,
+   teprve neexistující postava → `not_found`). Vlastní postava → `self`, u `mute`/`unmute` (a
+   M4.12 `ban`/`unban`) **vlastní účet** → `self` (i jeho druhá postava). U `kick`, `mute`,
+   `unmute`, `summon` (a `ban`, `unban`) role cíle (znovu z DB) stejná nebo vyšší → `protected`.
+   Všechny tři výsledky se auditují (`applied: false`).
 3. Účinek, **audit napřed**: `kick` → audit, odpojení 4009; `mute` / `unmute` → jedna transakce
    sankce + audit, pak `chat_status` a systémová zpráva cíli (všem jeho postavám); `announce` →
    audit (`params.text`), `system_msg system.announce {text, from}` celé zóně; `teleport_to` /
-   `summon` → audit, sim `gm.teleport`, výsledek po ticku. Selže-li zápis auditu nebo sankce,
-   nestane se nic (`gm_result error`).
+   `summon` → audit, sim `gm.teleport`, výsledek po ticku; M4.12 `ban` → jedna transakce
+   (audit + sankce + `banned_until` + zneplatnění relací), pak 4008 všem živým spojením účtu.
+   Selže-li zápis auditu nebo sankce, nestane se nic (`gm_result error`).
 
 Popisky auditu: `actorLabel = gm:<jméno postavy>`, `targetLabel = jméno cíle`, `params` = payload
 bez `cmd`. E-maily se nikdy nezapisují.
+
+### Seznam příkazů `gm_command` (protokol v10)
+
+| `cmd`                                                         | Od    | Kdo           | Cíl                             | Poznámka                                                                                                                                                           |
+| ------------------------------------------------------------- | ----- | ------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `kick`, `mute`, `unmute`, `announce`, `teleport_to`, `summon` | M4.7  | gm, admin     | online jméno (kromě `announce`) | viz výše                                                                                                                                                           |
+| `give`                                                        | M5    | gm, admin     | online jméno, i sám sebe        | audit napřed, id řádku auditu = `source_ref gm:<id>` v ledgeru, `given` až po commitu                                                                              |
+| `event_start`, `event_stop`, `event_xp`                       | M5.1  | gm, admin     | –                               | `ZoneEvents`: kontrola napřed rozhodne výsledek auditu, pozdější odmítnutí simulací = druhý řádek auditu                                                           |
+| `who`                                                         | M4.10 | gm, admin     | –                               | audit `ok`, pak `gm_who` (jen tazateli) a `gm_result ok {count}`                                                                                                   |
+| `maintenance_announce`, `maintenance_cancel`                  | M4.10 | **jen admin** | –                               | gm dostane `admin_only` (auditováno); P1.2 repozitář údržby, popisek `gm:<jméno>`, viz [maintenance.md](maintenance.md) a [gm.md](gm.md) „Menu správce“            |
+| `ban {target, days, reason}`, `unban {target}`                | M4.12 | gm, admin     | jméno online i offline          | jen nižší role, nikdy vlastní účet; ban = transakce jako CLI, pak 4008 všem spojením účtu; `unban` bez platného banu → `not_banned`                                |
+| `player_lookup {target}`                                      | M4.12 | gm, admin     | jméno online i offline          | audit `ok`, pak `gm_player` (jen tazateli) a `gm_result ok {name}`; vlastní účet smí (`own: true`)                                                                 |
+| `bug_reports_list`, `bug_report_show`, `bug_report_mark`      | M4.12 | gm, admin     | –                               | schránka hlášení chyb přes `ZoneAdmin`, `gm_bug_reports` / `gm_bug_report` jen tazateli, bez repozitáře `bug_reports_disabled`                                     |
+| `announce_history {}`, `maintenance_history {}`               | M4.12 | gm, admin     | –                               | tiché čtení: `gm_announcements` (≤ 8, z řádků `announce` v `gm_audit`) a `gm_maintenance_history` (≤ 6, bez repozitáře údržby `maintenance_disabled`) jen tazateli |
+
+Ban a unban jdou od M4.12 i ze hry (gm i admin, jen na nižší roli, audit napřed, role z DB;
+ADR 0045), jen přes dialog panelu „Správa hry“ – `/gm ban` v chatu není. CLI `moderation ban|unban`
+zůstává.
+
+**Tiché příkazy (M4.12):** výsledek čtecích příkazů panelu `ADMIN_QUIET_GM_COMMANDS` (`who`,
+`player_lookup`, `bug_reports_list`, `bug_report_show`, od kola 2 i `announce_history`
+a `maintenance_history`) klient do kanálu Systém nevypisuje (ani odmítnutí), panel ho ukazuje
+u akce. Server je posílá i audituje stejně jako ostatní; sankce, oznámení a změny stavu hlášení
+řádek v Systému dál mají.
 
 ## Blokování a nahlášení
 
@@ -161,4 +189,7 @@ dvojitý bucket zóny, okno opakování, směrování, štítek správce, id),
 `chat-ring-buffer.test.ts` (kapacita, soukromí kontextu, stáří, úklid),
 `chat-memory-moderation.test.ts`, `chat-filter-content.test.ts` (skutečné seznamy),
 `zone-room-chat.test.ts`, `zone-room-gm.test.ts`, `zone-room-moderation.test.ts` (Colyseus),
+`zone-room-admin.test.ts` a `zone-admin.test.ts` (M4.10 menu správce),
+`zone-room-admin-tools.test.ts`, `zone-admin-inbox.test.ts` a `zone-room-admin-tools.db.test.ts`
+(M4.12 ban, hledání hráče, offline umlčení, schránka hlášení chyb),
 `packages/shared/src/moderation.test.ts` (pravidla textu).

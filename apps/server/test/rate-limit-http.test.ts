@@ -100,6 +100,7 @@ describe('HTTP fixed-window rate limiter', () => {
       passwordResetRequestPerIp: { max: 10, windowS: 600 },
       passwordResetConfirmPerIp: { max: 20, windowS: 600 },
       bugReportPerAccount: { max: 5, windowS: 3600 },
+      deleteCharacterPerAccount: { max: 10, windowS: 600 },
     });
   });
 });

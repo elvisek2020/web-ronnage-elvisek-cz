@@ -12,6 +12,12 @@
  * `raster-spec.ts`, `area-tracker.ts`, `nav-storage.ts` (unit-tested, they never import this
  * file) – to the DOM/canvas glue in `*-view.ts`, `draw.ts`, `raster.ts`. Module docs:
  * docs/modules/client-nav.md.
+ *
+ * M6.2 (docs/milestones/M6.2.md §12.1, docs/modules/client-world-map.md): once the zone scene is
+ * loaded the `map` key opens the painted world atlas (`ui/atlas`) instead of the M4.5 zone map
+ * (which stays the fallback for a zone without a scene); the minimap crops the atlas' painted
+ * base once it is ready and shows the waystones; the area banner skips a repeated region
+ * (`AreaAnnouncer`, the `valley` catch-all).
  */
 import type { WorldGuide, ZoneScene } from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
@@ -19,10 +25,12 @@ import type { Translate } from '../../i18n/translator';
 import { primaryKeyText } from '../../input/keymap';
 import type { ClientSettings, InterfaceSettings, SettingsStore } from '../../settings';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
+import { createWorldAtlas, type AtlasDot, type WorldAtlas } from '../atlas';
+import { isWaystoneKnown, nearestCompassWaystone } from '../atlas/atlas-model';
 import { el, type Screen } from '../dom';
 import type { OverlayHandle, OverlayHost } from '../overlay';
 import { createAreaBannerView } from './area-banner-view';
-import { areaSubtitle } from './area-tracker';
+import { AreaAnnouncer, areaSubtitle } from './area-tracker';
 import { bearingChanged, compassModel, type CompassMarkerInput } from './compass-model';
 import { createCompassView } from './compass-view';
 import { circleToWorld, clampToZone } from './geometry';
@@ -80,6 +88,8 @@ export interface NavHudOptions {
   storage: NavStorage | null;
   /** Character id: pin and fog are stored per character and zone. */
   characterId: string;
+  /** M6.2: a click on a known waystone in the atlas while standing at a known stone. */
+  onTravel?: (waystoneId: string) => void;
 }
 
 export interface NavHud extends Screen {
@@ -94,6 +104,12 @@ export interface NavHud extends Screen {
   setActive(active: boolean): void;
   /** Stops timers, closes the map, saves the fog (leaving the world). */
   destroy(): void;
+  /** M6.2: known waystones and landmark areas (`discoveries` / `discovery_found`). */
+  setDiscoveries(waystones: ReadonlySet<string>, landmarks: ReadonlySet<string>): void;
+  /** M6.2: the known stone the character stands at (travel from the atlas), null otherwise. */
+  setNearWaystone(waystoneId: string | null): void;
+  /** M6.2: the world atlas of the current zone (null before its scene is loaded). */
+  readonly atlas: WorldAtlas | null;
 }
 
 /** Nav tick period (≤ 10 Hz redraws, docs §7.3). */
@@ -138,10 +154,21 @@ export function createNavHud(options: NavHudOptions): NavHud {
   let lastMinimapBearing: number | null = null;
 
   let raster: HTMLCanvasElement | null = null;
+  let rasterPxPerM = RASTER_PX_PER_M;
   let rasterZoneId: string | null = null;
   let rasterHasScene = false;
 
   let map: { handle: OverlayHandle; view: ZoneMapView } | null = null;
+  // M6.2: the painted world atlas of the zone (replaces the zone map once the scene is loaded).
+  let atlas: WorldAtlas | null = null;
+  let atlasZoneId: string | null = null;
+  let atlasHandle: OverlayHandle | null = null;
+  let atlasFogVersion = -1;
+  let waystonesKnown: ReadonlySet<string> = new Set();
+  let landmarksKnown: ReadonlySet<string> = new Set();
+  let nearWaystoneId: string | null = null;
+  const announcer = new AreaAnnouncer();
+  let compassStoneId: string | null = null;
 
   // --- views -------------------------------------------------------------------------------
 
@@ -213,6 +240,18 @@ export function createNavHud(options: NavHudOptions): NavHud {
     if (town && model.area?.kind !== 'town') markers.push({ id: 'town', x: town.x, z: town.z });
     const pin = model.pin;
     if (pin) markers.push({ id: 'pin', x: pin.x, z: pin.z });
+    // M6.2: the nearest known waystone (not the one the character stands at, not next to town).
+    const stone = pose ? nearestCompassWaystone(model.zoneGuide, waystonesKnown, pose, town) : null;
+    if (stone) {
+      markers.push({ id: 'waystone', x: stone.x, z: stone.z });
+      if (stone.id !== compassStoneId) {
+        compassStoneId = stone.id;
+        compass.setMarkerTitle(
+          'waystone',
+          t('ui.atlas.waystone_tooltip', { name: t(stone.nameKey) }),
+        );
+      }
+    }
     const targetId = source.targetId();
     const target = targetId === null ? null : findEntity(targetId);
     if (target && !target.dead) markers.push({ id: 'target', x: target.x, z: target.z });
@@ -234,7 +273,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       view,
       heading: pose.heading,
       raster,
-      rasterPxPerM: RASTER_PX_PER_M,
+      rasterPxPerM,
       showNorth: ui.minimapRotate,
       marks: (radiusPx) =>
         circleMarks({ ...view, radiusPx }, source.entities(), {
@@ -243,11 +282,50 @@ export function createNavHud(options: NavHudOptions): NavHud {
           targetId: source.targetId(),
           pin: model.pin,
           town: model.zoneGuide.town,
+          waystones: (model.zoneGuide.waystones ?? []).map((stone) => ({
+            id: stone.id,
+            x: stone.x,
+            z: stone.z,
+            known: isWaystoneKnown(stone, waystonesKnown),
+          })),
         }),
     });
   };
 
+  /** M6.2: the minimap crops the atlas' painted base once it is complete. */
+  const useAtlasRaster = () => {
+    if (!atlas || !atlas.painted || !model.zone) return;
+    raster = atlas.baseCanvas();
+    rasterPxPerM = raster.width / Math.max(1, model.zone.width);
+    lastTick = Number.NEGATIVE_INFINITY;
+    schedule();
+  };
+
+  const drawAtlas = (pose: { x: number; z: number; heading: number } | null) => {
+    if (!atlas || !atlas.isOpen()) return;
+    if (pose) atlas.setSelf(pose.x, pose.z, pose.heading);
+    const selfLevel = source.selfLevel();
+    const targetId = source.targetId();
+    const dots: AtlasDot[] = [];
+    for (const entity of source.entities()) {
+      dots.push({
+        x: entity.x,
+        z: entity.z,
+        ...entityMarkStyle(entity, selfLevel, model.conBands, targetId),
+      });
+    }
+    dots.sort((a, b) => Number(a.ring) - Number(b.ring));
+    atlas.setDots(dots);
+    atlas.setPin(model.pin);
+    atlas.setSelfLevel(selfLevel);
+    if (atlasFogVersion !== model.fogVersion) {
+      atlasFogVersion = model.fogVersion;
+      atlas.refreshFog();
+    }
+  };
+
   const drawMap = (pose: { x: number; z: number; heading: number } | null) => {
+    drawAtlas(pose);
     if (!map) return;
     const selfLevel = source.selfLevel();
     const targetId = source.targetId();
@@ -284,7 +362,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     const pose = source.selfPose();
     const bearing = source.cameraBearing();
     const update = model.tick(pose, time);
-    if (update.entered) {
+    if (update.entered && announcer.enter(update.entered)) {
       const sub = areaSubtitle(update.entered);
       banner.show(t(update.entered.nameKey), sub ? t(sub.key, sub.params) : null);
     }
@@ -312,7 +390,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       ) {
         drawMinimap(source.selfPose(), bearing);
       }
-    } else if (map && time - lastTick >= NAV_TICK_MS) {
+    } else if ((map || atlasHandle) && time - lastTick >= NAV_TICK_MS) {
       // Paused HUD (e.g. the app gates on open overlays) but the map is open: keep it live.
       lastTick = time;
       drawMap(source.selfPose());
@@ -327,7 +405,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
   };
 
   const schedule = () => {
-    if (rafId !== null || destroyed || !(active || map)) return;
+    if (rafId !== null || destroyed || !(active || map || atlasHandle)) return;
     if (typeof requestAnimationFrame !== 'function') return;
     rafId = requestAnimationFrame(loop);
   };
@@ -356,11 +434,74 @@ export function createNavHud(options: NavHudOptions): NavHud {
 
   const closeMap = () => {
     map?.handle.close();
+    atlasHandle?.close();
+  };
+
+  /** M6.2: (re)creates the atlas of the current zone from its scene. */
+  const createAtlas = (zone: ZoneInfo, scene: ZoneScene) => {
+    atlasHandle?.close();
+    atlas?.dispose();
+    atlasZoneId = zone.id;
+    atlasFogVersion = -1;
+    const created = createWorldAtlas({
+      zoneId: zone.id,
+      scene,
+      guide: model.zoneGuide,
+      t,
+      fog: model.fog,
+      zoneNameKey: zone.nameKey,
+      conBands: model.conBands,
+      mapKey: primaryKeyText(settings.get().controls.bindings, 'map', t),
+      onTravel: (id) => options.onTravel?.(id),
+      onSetPin: (x, z) => {
+        model.setPin(x, z);
+        drawMap(source.selfPose());
+      },
+      onClearPin: () => {
+        model.clearPin();
+        drawMap(source.selfPose());
+      },
+      onForget: () => {
+        model.forgetFog();
+        model.tick(source.selfPose(), now());
+        atlas?.refreshFog();
+        drawMap(source.selfPose());
+      },
+      onClose: closeMap,
+    });
+    created.setDiscoveries(waystonesKnown, landmarksKnown);
+    created.setNearWaystone(nearWaystoneId);
+    atlas = created;
+    void created.ready.then(() => {
+      if (atlas === created && !destroyed) useAtlasRaster();
+    });
+  };
+
+  const openAtlas = (zone: ZoneInfo) => {
+    if (!atlas || atlasHandle || destroyed) return;
+    const view = atlas;
+    const title = t('ui.atlas.title');
+    atlasHandle = options.overlays.open({
+      content: view.element,
+      label: `${title}: ${t(zone.nameKey)}`,
+      variant: 'fullscreen',
+      onClose: () => {
+        view.close();
+        atlasHandle = null;
+      },
+    });
+    view.open();
+    drawMap(source.selfPose());
+    schedule();
   };
 
   const openMap = () => {
     const zone = model.zone;
     if (!zone || map || destroyed) return;
+    if (atlas && atlasZoneId === zone.id) {
+      openAtlas(zone);
+      return;
+    }
     const title = t('ui.nav.map_title', { zone: t(zone.nameKey) });
     const view = createZoneMapView({
       t,
@@ -409,9 +550,20 @@ export function createNavHud(options: NavHudOptions): NavHud {
     const keep = rasterZoneId === zone.id && rasterHasScene && scene === null;
     if (!keep && (rasterZoneId !== zone.id || scene !== null || raster === null)) {
       raster = paintRaster(minimapRasterSpec(scene, { width: zone.width, depth: zone.depth }));
+      rasterPxPerM = RASTER_PX_PER_M;
       rasterZoneId = zone.id;
       rasterHasScene = scene !== null;
     }
+    // M6.2: a new zone starts a new region announcement; the atlas follows the scene.
+    if (atlasZoneId !== null && atlasZoneId !== zone.id) {
+      atlasHandle?.close();
+      atlas?.dispose();
+      atlas = null;
+      atlasZoneId = null;
+      announcer.reset();
+    }
+    if (scene !== null && (atlas === null || atlasZoneId !== zone.id)) createAtlas(zone, scene);
+    else if (atlas?.painted) useAtlasRaster();
     const town = model.townArea;
     compass.setMarkerTitle('town', town ? t('ui.nav.marker_town', { name: t(town.nameKey) }) : '');
     compass.setMarkerTitle('pin', t('ui.nav.marker_pin'));
@@ -426,11 +578,26 @@ export function createNavHud(options: NavHudOptions): NavHud {
     element,
     setZone,
     toggleMap() {
-      if (map) closeMap();
+      if (map || atlasHandle) closeMap();
       else openMap();
     },
     get mapOpen() {
-      return map !== null;
+      return map !== null || atlasHandle !== null;
+    },
+    setDiscoveries(waystones, landmarks) {
+      waystonesKnown = new Set(waystones);
+      landmarksKnown = new Set(landmarks);
+      atlas?.setDiscoveries(waystonesKnown, landmarksKnown);
+      lastTick = Number.NEGATIVE_INFINITY;
+      schedule();
+    },
+    setNearWaystone(id) {
+      if (id === nearWaystoneId) return;
+      nearWaystoneId = id;
+      atlas?.setNearWaystone(id);
+    },
+    get atlas() {
+      return atlas;
     },
     zoomMinimap,
     setActive(next) {
@@ -439,7 +606,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       if (!active) {
         banner.hide();
         model.flush(now());
-        if (!map) cancel();
+        if (!map && !atlasHandle) cancel();
       } else {
         lastTick = Number.NEGATIVE_INFINITY;
         schedule();
@@ -449,6 +616,8 @@ export function createNavHud(options: NavHudOptions): NavHud {
       if (destroyed) return;
       closeMap();
       destroyed = true;
+      atlas?.dispose();
+      atlas = null;
       cancel();
       unsubscribe();
       banner.destroy();

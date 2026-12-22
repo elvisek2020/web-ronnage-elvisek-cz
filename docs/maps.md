@@ -5,15 +5,18 @@ Mapa zóny je soubor ve formátu [Tiled](https://www.mapeditor.org/) JSON (`.tmj
 `map:` (např. `content/zones/greenhollow.yaml` → `map: map.greenhollow`). Rozhodnutí a důvody:
 [ADR 0007](adr/0007-map-movement-aoi.md), technická specifikace: [M2 §4](milestones/M2.md).
 
-Jediná mapa v MVP je **Zelená úžlabina** (`zone.greenhollow`, 256 × 256 m): opevněné městečko s
-tržištěm a východní bránou, potok s mostem a (od M4.2) brodem, začátečnická Medová louka severně
-od městečka, lesní úžlabina s mýtinou (SV), kamenitý svah (JV) a západní louka s ohradou. U brány
-a na rozcestích stojí ukazatele cest.
+Jediná mapa je **Lipovské pomezí** (`zone.greenhollow`, od M6.2 **1024 × 1024 m**, id zóny se
+nezměnilo). V severozápadním rohu (x 0–256, z 0–256) leží beze změny původní **Zelená úžlabina**:
+opevněné městečko s tržištěm a východní bránou, potok s mostem a (od M4.2) brodem, začátečnická
+Medová louka severně od městečka, lesní úžlabina s mýtinou (SV), kamenitý svah (JV) a západní louka
+s ohradou. Kolem ní je devět nových regionů (úrovně 5–20) s hřbety a průsmyky, třemi řekami,
+jezerem, osadami, orientačními body a cestovními kameny, viz [Rozvržení M6.2](#rozvržení-m62)
+a bibli světa [docs/world/greenhollow-world.md](world/greenhollow-world.md).
 
 ## Jak mapa vzniká
 
 ```bash
-npx --yes pnpm@12.30.1 map:generate          # tools/map-gen → content/maps/greenhollow.tmj + terrain.png + collision.png
+npx --yes pnpm@12.30.1 map:generate          # tools/map-gen → content/maps/greenhollow.tmj, greenhollow.height.png, terrain.png, collision.png, biome.png
 npx --yes pnpm@12.30.1 content:check         # import mapy + kontroly zóny
 npx --yes pnpm@12.30.1 content:build         # zkompilovaná mapa v content/dist/content.bundle.json
 ```
@@ -21,10 +24,14 @@ npx --yes pnpm@12.30.1 content:build         # zkompilovaná mapa v content/dist
 - Generátor (`tools/map-gen`) je **deterministický**: stejný seed dá bajtově stejné soubory (vlastní
   PRNG, vlastní kodér deflate, žádné stahování assetů). Výchozí seed je `20261221`, jiný se zadá
   `pnpm map:generate -- --seed 7`, jiná cílová složka `-- --out <složka>`.
-- Pevné rozvržení (město, domy, most, brod, cesty, oblasti mobů, ukazatele, body pro E2E) je v
-  `tools/map-gen/src/layout.ts` a odpovídá tabulce v M2 §4.4 a M4.2 §5 (viz „Rozvržení M4.2“
-  níže). Náhodně (podle seedu) se rozmisťují jen stromy, kameny a keře.
-- Výstup se commituje. CI mapu vygeneruje znovu a selže, pokud se liší od commitnuté.
+- Pevné rozvržení úžlabiny (město, domy, most, brod, cesty, oblasti mobů, ukazatele, body pro E2E)
+  je v `tools/map-gen/src/layout.ts` a odpovídá tabulce v M2 §4.4 a M4.2 §5 (viz „Rozvržení M4.2“
+  níže). Rozvržení nových regionů (M6.2) je v `tools/map-gen/src/world-layout.ts`, výšky
+  v `heights.ts`, malování regionů ve `world.ts`. Náhodně se rozmisťují jen stromy, kameny a keře.
+- Výstup se commituje. CI mapu vygeneruje znovu a selže, pokud se liší od commitnuté. Generování
+  trvá asi 7 s, `greenhollow.tmj` má asi 1,1 MB a výškové pole asi 110 kB.
+- Mapa je vyladěná na výchozí seed: jiný seed vygeneruje jinou úžlabinu i jiný šum regionů a nemusí
+  projít kontrolami světa (generátor pak skončí chybou se seznamem problémů).
 
 > **Pozor: `pnpm map:generate` přepíše ruční úpravy.** Kdo mapu upraví v Tiled, musí buď přestat
 > generátor spouštět (a vypnout kontrolu v CI), nebo úpravu přenést do generátoru. Doporučený
@@ -33,7 +40,8 @@ npx --yes pnpm@12.30.1 content:build         # zkompilovaná mapa v content/dist
 ## Úprava v Tiled
 
 1. Otevřete `content/maps/greenhollow.tmj` v Tiled 1.10 nebo novějším. Obrázky tilesetů
-   (`terrain.png`, `collision.png`) leží vedle mapy, jsou to jen barevné čtverce pro editor.
+   (`terrain.png`, `collision.png`, `biome.png`) leží vedle mapy, jsou to jen barevné čtverce pro
+   editor. Výškové pole (`greenhollow.height.png`) Tiled nezobrazí.
 2. Upravte vrstvy podle konvencí níže a uložte (formát JSON, vrstvy klidně Base64 + zlib, jak je
    generátor zapisuje; import zvládne i CSV a gzip, **ne** zstd).
 3. Spusťte `pnpm content:check`. Chyby hlásí soubor a místo, např.
@@ -43,11 +51,14 @@ npx --yes pnpm@12.30.1 content:build         # zkompilovaná mapa v content/dist
 ## Souřadnice a mřížka
 
 - Jedna dlaždice = jedna navigační buňka **0,5 × 0,5 m** (vlastnost mapy `cell_size_m` musí být
-  `0.5`). Zóna 256 × 256 m má 512 × 512 dlaždic. Počet dlaždic musí být sudý (zóny mají celé metry).
+  `0.5`). Zóna 1024 × 1024 m má 2048 × 2048 dlaždic (úžlabina zabírá prvních 512 × 512). Počet
+  dlaždic musí být sudý (zóny mají celé metry).
 - Dlaždice má v editoru 16 × 16 px, tedy **32 px = 1 m**. Metry = pixely / 16 × 0,5.
 - Osa x roste na východ (Tiled x), osa z na jih (Tiled y). Buňka (sloupec c, řádek r) pokrývá
   x ∈ [c·0,5; (c+1)·0,5), z ∈ [r·0,5; (r+1)·0,5).
 - Klient dostává povrch převzorkovaný na 1 m: buňka (c, r) přebírá typ dlaždice (2c, 2r).
+- (M6.2) Biomy se převzorkují na buňky 8 m (typ dlaždice v severozápadním rohu bloku 16 × 16),
+  výškové pole má vzorky po 4 m (257 × 257, vzorek (i, j) leží na x = 4i, z = 4j).
 
 ## Vrstvy (názvy přesně, každá právě jednou)
 
@@ -58,8 +69,27 @@ npx --yes pnpm@12.30.1 content:build         # zkompilovaná mapa v content/dist
 | `spawns`    | objektová  | body třídy `player_spawn` (aspoň jeden); spawn point zóny musí ležet do 0,5 m od některého |
 | `areas`     | objektová  | obdélníky třídy `mob_area`, jméno unikátní v `snake_case`, bez rotace, celé uvnitř mapy    |
 | `props`     | objektová  | dekorace: body (nebo osově zarovnané obdélníky) třídy = id modelu, viz níže                |
+| `biome`     | dlaždicová | (M6.2, nepovinná) region každé buňky z tilesetu `biome` (vlastnost dlaždice `biome`)       |
 
 Jiné vrstvy (skupiny, obrázkové vrstvy, pomocné vrstvy s jiným jménem) import ignoruje.
+
+### Výškové pole (M6.2, ADR 0039)
+
+Vedle mapy leží `content/maps/<jméno>.height.png`: 16bitový šedotónový PNG 257 × 257 (vzorky po
+4 m), hodnota = round((výška + 100) · 100), tedy rozsah −100 až 555 m s krokem 1 cm. Content-build
+ho dekóduje (`readHeightPng`) do `ZoneMap.height`; bez souboru je mapa plochá. Výšky jsou **jen
+vizuální**: server ani simulace je nečtou, chůze zůstává na 2D mřížce. Aby pohyb nikdy nevypadal
+jako lezení po stěně, platí pravidlo sklonu: v každém čtverci 4 × 4 m s rozdílem výšek po hranách
+víc než 0,15 · 4 m jsou všechny buňky neprůchozí (generátor je zablokuje a povrch změní na `rock`,
+pokud to není voda, sníh nebo žhavá puklina) a content-build to kontroluje. Úžlabina má výšku
+přesně 0 (kosmetické zvlnění přidává klient).
+
+### Biomy (M6.2)
+
+Tileset `biome` má jednu dlaždici na region (`valley`, `glades`, `heath`, `lake`, `marsh`,
+`dusk_forest`, `alder_wood`, `highland`, `barrow_vale`, `ash_waste`; jen přidávat na konec).
+Biom rozhoduje o předvolbě rozptylu stromů, náladě, částicích a počasí na klientovi a o tónu atlasu;
+server ho ignoruje. Generátor hranice regionů zvlní (kolo vzhledu 3: dvě oktávy posunu, ±45 m šumem v měřítku 180 m a ±12 m v měřítku 50 m; dřív jedna oktáva ±26 m), úžlabina je vždy `valley`.
 
 Třída objektu je pole _Class_ (Tiled 1.10 ji ukládá jako `type`, Tiled 1.9 jako `class`; obojí
 funguje).
@@ -68,8 +98,11 @@ funguje).
 
 Vložený (embedded) tileset, jedna dlaždice na typ povrchu. Typ určuje **vlastnost dlaždice
 `ground`**, ne pořadí dlaždic: `grass` (tráva), `forest` (lesní půda), `dirt` (hlína, cesty),
-`cobble` (dlažba), `water` (voda), `rock` (skála), `bridge` (most), `ford` (brod, M4.2). Typy se
-přidávají jen na konec (id dlaždice = pořadí). Externí tilesety (`.tsx`) import odmítne.
+`cobble` (dlažba), `water` (voda), `rock` (skála), `bridge` (most), `ford` (brod, M4.2) a od M6.2
+`sand` (písek, pláže, břehy, štěrkové krajnice cest), `mud` (bahno), `heath` (vřes), `boardwalk`
+(povalový chodník a mola, průchozí i nad vodou), `ash` (popel), `ember` (žhavá puklina, vždy
+neprůchozí) a `snow` (sníh na štítech, vždy neprůchozí). Typy se přidávají jen na konec (id
+dlaždice = pořadí). Externí tilesety (`.tsx`) import odmítne.
 
 ### Kolize
 
@@ -80,12 +113,19 @@ přidávají jen na konec (id dlaždice = pořadí). Externí tilesety (`.tsx`) 
 - **Brod musí být průchozí** (M4.2): dlaždice `ford` v kolizní vrstvě import hlásí jako
   `ford cell blocked`. Brod je mělký přechod, klient ho kreslí jinak než hlubokou vodu (světlé dno
   těsně pod hladinou); chodí se jím stejnou rychlostí jako po souši.
-- Okraj mapy (1 m) je neprůchozí, aby nikdo nestál na hraně zóny.
+- (M6.2) Povrchy `ember` a `snow` musí být neprůchozí (`ember cell not blocked`,
+  `snow cell not blocked`), `boardwalk` průchozí (`boardwalk cell blocked`).
+- Okraj mapy je neprůchozí, aby nikdo nestál na hraně zóny: úžlabina má 1 m okraj (otevřený
+  v průsmycích), nové regiony 16–30 m široký skalní lem, na který navazuje horský prstenec klienta.
 
 ### Props (vrstva `props`)
 
 Třída objektu je id modelu: `tree_pine`, `tree_oak`, `bush`, `rock_small`, `rock_large`, `house`,
-`wall`, `gate`, `fence`, `well`, `bridge`, `stall`, `signpost` (M4.2), `ruin_tower` (M4.3). Vlastní vlastnosti
+`wall`, `gate`, `fence`, `well`, `bridge`, `stall`, `signpost` (M4.2), `ruin_tower` (M4.3) a od M6.2
+`waystone`, `tree_giant`, `tree_dead`, `tree_twisted`, `tree_birch`, `reeds`, `ruin_arch`,
+`ruin_wall`, `ruin_column`, `statue_stag`, `standing_stone`, `dock`, `fortress_tower`,
+`fortress_wall`, `palisade`, `campfire`, `tent`, `waterfall`. Mimo zónu smí stát jen `waterfall`
+(vodopády na pozadí; jinak import hlásí `prop outside the zone`). Vlastní vlastnosti
 (číselné jsou typu float a volitelné, `label_key` je string):
 
 | Vlastnost      | Význam                                                                                                 |
@@ -120,16 +160,34 @@ povrch pod ní a 1,5 m kolem je skála a místo musí být volné, jinak generá
 
 Rozměry kolizí, které generátor maluje (klient k nim velikost modelů přizpůsobuje):
 
-| Model                                 | Kolize                                                           |
-| ------------------------------------- | ---------------------------------------------------------------- |
-| `tree_*`                              | kmen 2 × 2 buňky (1 × 1 m) kolem pozice stromu (pozice na 0,5 m) |
-| `rock_large`                          | kruh o poloměru 1,5 m × `scale`                                  |
-| `rock_small`                          | kruh o poloměru 0,5 m × `scale`                                  |
-| `well`                                | kruh o poloměru 1,25 m (`width_m` = `depth_m` = 2,5)             |
-| `ruin_tower` (M4.3)                   | kruh o poloměru 2,6 m (`RUIN_TOWER_BLOCK_RADIUS_M`)              |
-| `house`, `stall`, `bridge` (průchozí) | celý obdélník                                                    |
-| `wall`, `fence`, `gate` (průchozí)    | pás buněk pod modelem (zeď 1 m, plot 0,5 m)                      |
-| `bush`, `signpost`                    | žádná (jen vizuál)                                               |
+| Model                                                  | Kolize                                                           |
+| ------------------------------------------------------ | ---------------------------------------------------------------- |
+| `tree_*`                                               | kmen 2 × 2 buňky (1 × 1 m) kolem pozice stromu (pozice na 0,5 m) |
+| `rock_large`                                           | kruh o poloměru 1,5 m × `scale`                                  |
+| `rock_small`                                           | kruh o poloměru 0,5 m × `scale`                                  |
+| `well`                                                 | kruh o poloměru 1,25 m (`width_m` = `depth_m` = 2,5)             |
+| `ruin_tower` (M4.3)                                    | kruh o poloměru 2,6 m (`RUIN_TOWER_BLOCK_RADIUS_M`)              |
+| `house`, `stall`, `bridge` (průchozí)                  | celý obdélník                                                    |
+| `wall`, `fence`, `gate` (průchozí)                     | pás buněk pod modelem (zeď 1 m, plot 0,5 m)                      |
+| `bush`, `signpost`                                     | žádná (jen vizuál)                                               |
+| `waystone` (M6.2)                                      | kruh o poloměru 0,6 m; okolí 4 m průchozí (dlažba do 7,5 m)      |
+| `tree_giant`                                           | kruh o poloměru 4 m                                              |
+| `tree_dead`, `tree_twisted`, `tree_birch`              | kmen 2 × 2 buňky jako ostatní stromy                             |
+| `ruin_arch` (měřítko s)                                | dva pilíře, kruh 0,6 m · s ve vzdálenosti ±2,4 m · s od středu   |
+| `ruin_wall`, `fortress_wall`, `fortress_tower`, `tent` | celý obdélník půdorysu (zapsaný jako obdélník)                   |
+| `ruin_column`, `standing_stone`                        | kruh o poloměru 0,6 m · `scale`                                  |
+| `statue_stag`                                          | kruh o poloměru 1,2 m                                            |
+| `campfire`                                             | kruh o poloměru 0,6 m                                            |
+| `palisade`, `fence`                                    | pás pod úsečkou (palisáda 0,6 m, plot 0,3 m)                     |
+| `dock`, `waterfall`, `reeds`                           | žádná (pod molem je průchozí `boardwalk`, pod vodopádem voda)    |
+
+**Rozptyl nových regionů (M6.2, ADR 0039):** stromy, keře, kameny a rákosí v nových regionech
+nejsou v souboru mapy. Kreslí je klient sdílenou deterministickou funkcí `scatterCell`
+(`packages/shared/src/scatter.ts`, buňka 32 m, seed `SCATTER_SEED`) podle biomu (8 m) a povrchu
+(1 m) v místě kandidáta; generátor stejnou funkcí zablokuje kmeny (2 × 2 buňky) a kameny (kruh
+`radiusM · scale`, nejvýš 1,68 m) a nic jiného. Povrchy bez předvolby (cesty, dlažba, písek, voda,
+brody, mola, sníh, pukliny) nedostanou nic, proto mají cesty 1,5 m širokou písčitou krajnici
+a cestovní kameny dlážděný kruh 7,5 m. Úžlabina (`valley`) nikdy nic nerozptyluje.
 
 ## Co hlídá `content:check`
 
@@ -144,7 +202,16 @@ Rozměry kolizí, které generátor maluje (klient k nim velikost modelů přizp
 - rozměr zóny ≤ 1024 m (rozsah kvantovaných pozic v protokolu) a
   `balance.movement.max_waypoints` ≤ 64 (limit zprávy `path`);
 - (M4.5) každá pojmenovaná oblast zóny (`areas`) obsahuje aspoň jednu průchozí buňku a první
-  oblast druhu `town` obsahuje spawn point zóny.
+  oblast druhu `town` obsahuje spawn point zóny;
+- (M6.2, `checkWorldRules` v `tools/content-build/src/maps/world-checks.ts`) pravidlo sklonu
+  výškového pole; ke každému cestovnímu kameni stojí prop `waystone` do 1 m, okolí 4 m je průchozí
+  a kámen je dosažitelný ze spawnu (a zóna s kameny má `balance.world`); body oživení jsou průchozí,
+  dosažitelné a leží ve své `town` oblasti; oblasti mobů nových regionů (`<region>_<k>`
+  a `highland_boss`, `barrow_boss`, `ash_boss`, `ash_watch`) leží ve svém regionu, aspoň 20 m od
+  osy cesty (žádná hlína, dlažba, most ani povalový chodník blíž než 17,75 m), 40 m od osad a 25 m
+  od kamenů; oblast `landmark`/`town` je v seznamu před každou `wild` oblastí, kterou překrývá;
+  oblasti s `discover` nebo `vista` mají dosažitelnou průchozí buňku;
+- (M6.2) mimo zónu smí stát jen `waterfall`; výškové pole má rozměr mapy (vzorky na rozích buněk).
 
 ## Rozvržení M4.2
 
@@ -202,6 +269,56 @@ areas:
 - Hlídá je schéma (jedinečné `id`, obdélník uvnitř zóny, `level_range` jen mimo town) a
   `content:check` proti mapě (průchozí buňka v každé oblasti, spawn v první town oblasti).
 
+## Rozvržení M6.2
+
+Specifikace: [M6.2 §3](milestones/M6.2.md), bible [§3–§7](world/greenhollow-world.md), konstanty
+v `tools/map-gen/src/world-layout.ts`. Souřadnice v metrech.
+
+**Úžlabina (x 0–256, z 0–256)** se kreslí původním postupem bajtově stejně (test proti
+`tools/map-gen/src/fixtures/valley-window.json`) až na tři výjimky: otevřený okraj v průsmycích
+(V: z 112–152 a 56–72, J: x 96–152, potok tu dál teče jako voda), hliněné prodloužení cest
+k průsmykům (křižovatka (150, 136) → (256, 136), mýtina (190, 60) → (256, 64), od brány po západním
+břehu potoka → (108, 256)), které jen ubírají stromy a kameny (19 kusů), a cestovní kámen na tržišti
+(70, 128) s novými tabulemi u S4 a v průsmycích. Žádná buňka úžlabiny se nezablokovala kromě
+kruhu kamene.
+
+| Prvek               | Kde                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Regiony (biomy)     | paseky 272–560 × 0–272, návrší 0–300 × 272–450, jezero 300–700 × 272–620, blata 0–340 × 450–760, hvozd 576–1024 × 0–300, olšiny 0–340 × 760–1024, skály 700–1024 × 300–640, mohyly 340–640 × 620–1024, pustina 640–1024 × 640–1024 (kde se obdélníky kryjí, vyhrává pořadí paseky, návrší, blata, hvozd, olšiny, skály, mohyly, pustina, jezero)                                                                                                           |
+| Hřbety (neprůchozí) | Úžlabinský val x 256–272 (průsmyky Lesní průsek z 56–72, Lipová brána z 112–152), Lipový práh z 256–272 (Potoční soutěska x 96–152), Jelení hřbet x 560–576, z 0–300 (Smolná brána z 120–160)                                                                                                                                                                                                                                                              |
+| Masivy              | 880–1008 × 330–450 (uvnitř kotlina kolosa kolem (944, 398) s přístupem od západu a stezkou na Orlí římsu (1000, 350)) a 900–1008 × 490–580, sníh nad 90 m                                                                                                                                                                                                                                                                                                  |
+| Řeky                | Lipovka (úžlabina → soutěska → jezero (416, 463)), Bystřina (tůň Bílé stužky (970, 470) → soutěskou mezi masivy → jezero (626, 460)), Mlžná (výtok (450, 520) → blata → západní okraj (0, 790)); voda je mělká (0,55 m pod břehy), takže mosty a brody zůstávají v rovině                                                                                                                                                                                  |
+| Jezero              | elipsa 220 × 160 m se středem (520, 460), hladina −2 m, písčitá pláž, ostrůvek se sochou jelena (540, 456) a skrytá Kamenná lávka (brod) od SV břehu                                                                                                                                                                                                                                                                                                       |
+| Cesty               | Stará kupecká, Lesní průsek, Lipovská stezka, Blatní hať (povalový chodník přes blata), Olšová stezka (brod přes Mlžnou), Pobřežní, Mohylová a Kotelní (`ROADS`); hlína 4,5 m, do 40 m od osad dlažba, sklon ≤ 0,08 (test ≤ 0,10), každé křížení řeky je most (prop `bridge`)                                                                                                                                                                              |
+| Osady               | Rákosná 370–410 × 380–420 (domy, mola), Sedlo 776–808 × 400–432 (věž, hradby), Tábor u Hlásky 814–846 × 724–756 (palisáda, stany), Smolná huť 456–484 × 106–134, Rákosná jih 456–484 × 578–606                                                                                                                                                                                                                                                             |
+| Cestovní kameny     | lipovec (70, 128), paseky (470, 140), navrsi (200, 312), rakosna (400, 416), blata (150, 600), hvozd (700, 170), sedlo (800, 440), mohyly (480, 760), hlaska (830, 762)                                                                                                                                                                                                                                                                                    |
+| Orientační body     | Kamenný stůl (330, 150) v kruhu houštiny, vyhlídka (270, 300) na pahorku, Utopená kaple (110, 560) v tůni, Obří jedle (760, 80), Poustevníkova sluj (640, 240), Liščí doupě (40, 900), Bílá stužka (vodopád z východního lemu), Kamenný kruh (480, 720), Velký oblouk (560, 860, měřítko 4), Zapomenutá mohyla (560, 980), Černá Hláska (746, 600) na 40m stolové hoře, Pobořená brána (850, 600), Popelný kotel (900, 900) se žhavým dnem a průrvou od SZ |
+| Vodopády na pozadí  | Lipový vodopád (120, −20) nad úžlabinou a horní stupeň Bílé stužky (1042, 468)                                                                                                                                                                                                                                                                                                                                                                             |
+| Oblasti mobů        | 38 obdélníků `WORLD_MOB_AREAS` (3–5 na region + bossové oblasti), spawny v `content/zones/greenhollow.yaml`                                                                                                                                                                                                                                                                                                                                                |
+
+Výšky (`heights.ts`): úrovně regionů (paseky 2–9 m, návrší 3–12, jezero 0–3, blata kolem 0, hvozd
+6–20, olšiny 0–6, skály 11–31, mohyly 4–11 s mírnými mohylami, pustina 12–22) se prolínají přes
+asi 220 m, ke kraji světa terén mírně stoupá (mimo mokřady), u úžlabiny klesá na 0. Jezero, řeky,
+osady, cesty a kameny terén kolem sebe srovnají kuželem se sklonem nejvýš 0,12 (cesty 0,08), pak
+přibudou hřbety (v průsmycích nulové), masivy, skalní lem, stolová hora a kráter. Cesty se do terénu
+zařezávají (nikdy nesedí na náspu), takže z úžlabiny vycházejí přesně ve výšce 0.
+
+Kolo ladění vzhledu 1 (22. 12.): obrys masivů je zaoblený obdélník (poloměr rohů 34 m) vzorkovaný
+v bodě posunutém šumem (±10 m na 120 m) s hrbolatou patou a 12m sutí, nikdy víc než 8 m za svým
+obdélníkem; boky hřbetů mají proměnlivou šíři 8–24 m (strana do úžlabiny drží 13 m), takže pata
+nevede podle pravítka. Pravidlo sklonu blokuje dál celé čtyřúhelníky, ale skálu maluje jen na buňky
+0,5 m, kde spojitý sklon se šumem přesáhne 0,3 (dřív schodovité 4m skvrny na mírných svazích).
+Sdílený rozptyl má masku hájů (`groveDensity`, `@ronnage/shared`): stromy v hájích a lesních
+masivech, mezi nimi louky. Kamenná lávka leží 0,6 m pod hladinou (−2,6 m), řeky se do jezera
+rozšiřují (posledních 36 m až 2,4× širší, břehy se do jezera nezvedají), podlaha Tábora
+u Hlásky je popel s hliněným kruhem u ohně.
+
+Úpravy: souřadnice měňte ve `world-layout.ts` a pak spusťte `pnpm map:generate`; generátor sám
+ověří, že osy cest a stezek, kruhy kamenů, body oživení a oblasti mobů jsou dosažitelné, a jinak
+skončí seznamem problémů. Průchozí buňky, na které se ze spawnu nedá dojít, generátor zablokuje.
+Změna rozvržení mění i `content/zones/greenhollow.yaml` (oblasti, kameny, body oživení), E2E
+`world` a trasy sim-runneru.
+
 ## Pevné body, na které spoléhají testy
 
 E2E testy (`pnpm e2e -- m2`, `play`) a obsah zóny počítají s těmito místy – při úpravě mapy je
@@ -211,7 +328,8 @@ zachovejte:
   kňourů (190, 62) jsou průchozí;
 - (M4.2) střed Medové louky (83, 76) a body brodu (106, 95), (114, 95), (120, 95) jsou průchozí
   a úsečka (106, 95) → (120, 95) vede jen průchozími buňkami (přes brod);
-- (M4.2) most a brod jsou jediné přechody potoka (bez obou je východní břeh nedosažitelný);
+- (M4.2) most a brod jsou jediné přechody potoka uvnitř úžlabiny (bez obou je východní břeh
+  z úžlabiny nedosažitelný; od M6.2 se na něj dá dojít oklikou přes průsmyky a návrší);
 - (M4.2, scénář `play`) ze spawnu (60, 140) do (20, 140) za západní hradbou vede nejkratší cesta
   dlouhá 160–200 m (asi 174 m, částečná cesta), z (28, 140) do (10, 140) přes 200 m (asi 209 m,
   `detour`);
@@ -221,5 +339,5 @@ zachovejte:
 - (M4.5, scénář `nav`) ze středu Medové louky (83, 76) do (40,6; 33,6) 60 m na severozápad vede
   cesta asi 60 m („klik do minimapy“).
 
-Generátor tyto body kontroluje sám a testy `tools/map-gen` je ověřují pro výchozí i jiný seed
-(délky cest jen pro výchozí seed, `src/routes.test.ts`).
+Generátor tyto body kontroluje sám a testy `tools/map-gen` je ověřují pro výchozí seed (od M6.2
+jen pro něj, `src/index.test.ts`, délky cest `src/routes.test.ts`).

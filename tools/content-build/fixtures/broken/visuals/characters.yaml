@@ -8,7 +8,21 @@ animations:
   hit: { asset: asset.test_anim, clip: Idle }
   death: { asset: asset.test_anim, clip: Idle }
 gear: {}
-creatures: { wolf: {}, boar: {}, spider: {}, beetle: {}, critter: {} }
+creatures:
+  {
+    wolf: {},
+    boar: {},
+    spider: {},
+    beetle: {},
+    critter: {},
+    snake: {},
+    frog: {},
+    wasp: {},
+    stag: {},
+    deer: {},
+    fox: {},
+    bull: {},
+  }
 rules:
   {
     run_speed_mps: 3,

@@ -31,8 +31,8 @@ describe('movement protocol (M2)', () => {
 });
 
 describe('running protocol (M4.5, v6)', () => {
-  it('is protocol version 9 (M4.8 + P1.2 + M5 share one bump after v7; M7 adds to it)', () => {
-    expect(PROTOCOL_VERSION).toBe(9);
+  it('is protocol version 10 (M4.10 bumps the shared v9 of M4.8 + P1.2 + M5 + M7)', () => {
+    expect(PROTOCOL_VERSION).toBe(10);
   });
 
   it('accepts set_run with a boolean only and no extra keys', () => {
@@ -98,6 +98,10 @@ describe('parseClientMessage', () => {
     // M7 (skills.ts)
     skill_use: { skillId: 'skill.heavy_blow', targetId: 7, seq: 3 },
     hotbar_set: { slot: 2, entry: { type: 'skill', id: 'skill.heavy_blow' } },
+    // M4.10 (auto-loot.ts)
+    set_auto_loot: { on: false },
+    // M6.2 (travel.ts)
+    waystone_travel: { to: 'rakosna', seq: 4 },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {

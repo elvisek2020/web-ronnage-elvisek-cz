@@ -188,6 +188,7 @@ describe('InventoryController', () => {
       z: 0,
       ownerId: 0,
       isProtected: false,
+      expiring: false,
     };
     s.controller.lootAdded(drop);
     s.controller.lootChanged({ ...drop, ownerId: 4, isProtected: true });
@@ -227,5 +228,63 @@ describe('InventoryController', () => {
     expect(s.controller.isOpen).toBe(false);
     expect(s.controller.model.loaded).toBe(false);
     expect(s.loot.clearLoot).toHaveBeenCalled();
+  });
+});
+
+describe('InventoryController M4.10 auto loot', () => {
+  const drop: LootSnapshot = {
+    id: 40,
+    itemId: 'item.test_draught',
+    nameKey: 'item.test_draught.name',
+    rarity: 'common',
+    qty: 2,
+    x: 0,
+    z: 0,
+    ownerId: 0,
+    isProtected: false,
+    expiring: false,
+  };
+
+  it('a full bag of the automatic pickup is one quiet Deník line per drop (no notice)', () => {
+    const s = setup();
+    s.controller.lootAdded(drop);
+    const rejected = {
+      lootId: 40,
+      reason: 'inventory_full' as const,
+      i18nKey: 'error.loot.inventory_full',
+      auto: true as const,
+    };
+    s.controller.onLootRejected(rejected);
+    s.controller.onLootRejected(rejected);
+    expect(s.notices).toEqual([]);
+    expect(s.journal).toEqual([
+      {
+        i18nKey: 'ui.auto_loot.bag_full',
+        params: { item: 'ui.loot.label_qty{"name":"item.test_draught.name","qty":2}' },
+      },
+    ]);
+    // The drop vanished and a new one with the same id (new room) may be reported again.
+    s.controller.lootRemoved(40);
+    s.controller.onLootRejected(rejected);
+    expect(s.journal).toHaveLength(2);
+    expect(s.journal[1]).toEqual({ i18nKey: 'error.loot.inventory_full' });
+  });
+
+  it('a manual refusal keeps the HUD notice', () => {
+    const s = setup();
+    s.controller.onLootRejected({
+      lootId: 40,
+      reason: 'inventory_full',
+      i18nKey: 'error.loot.inventory_full',
+    });
+    expect(s.notices).toEqual([['error.loot.inventory_full', undefined]]);
+    expect(s.journal).toEqual([]);
+  });
+
+  it('hands the action bar hooks to the panel', () => {
+    const s = setup();
+    expect(s.panels).toEqual([]);
+    s.controller.open();
+    expect(s.panels[0]?.hotbar).toBeUndefined();
   });
 });

@@ -17,6 +17,7 @@ import {
   createWalkersScenario,
   evaluateMoves,
   formatMoveStats,
+  evaluateSits,
   formatSitStats,
   isSitter,
   pickScenarioZone,
@@ -140,7 +141,7 @@ describe('walkers scenario', () => {
     expect(evaluateMoves(moves).status).toBe('ok');
   });
 
-  it('M4.8: every 10th walker sits down at its idle pauses and its next walk stands it up', () => {
+  it('M4.8/M4.9: every 10th walker sits down at its idle pauses and stands up itself before its next walk', () => {
     const { result, summary } = run(GAME_MODULES, { walkers: 20, ticks: 400, withMap: true });
     expect(result.violations).toEqual([]);
     const sits = summary.sits;
@@ -150,7 +151,11 @@ describe('walkers scenario', () => {
     expect(sits.accepted + Object.values(sits.rejected).reduce((a, b) => a + b, 0)).toBe(
       sits.issued,
     );
-    expect(sits.stoodUp.action ?? 0).toBeGreaterThan(0);
+    // M4.9: the walker's own `sit: false` (command); a move never stands it up (held = 0).
+    expect(sits.stoodUp.command ?? 0).toBeGreaterThan(0);
+    expect(sits.stoodUp.action ?? 0).toBe(0);
+    expect(sits.moveHeld).toBe(0);
+    expect(evaluateSits(sits)).toEqual({ ok: true });
     const stood = Object.values(sits.stoodUp).reduce((a, b) => a + b, 0);
     expect(stood).toBeLessThanOrEqual(sits.accepted);
     expect(evaluateMoves(summary.moves as MoveStats).status).toBe('ok');
@@ -164,12 +169,19 @@ describe('walkers scenario', () => {
         issued: 7,
         accepted: 5,
         rejected: { in_combat: 2 },
-        stoodUp: { attacked: 1, action: 3 },
+        stoodUp: { attacked: 1, command: 3 },
+        moveHeld: 0,
       }),
-    ).toBe('sits 7: accepted 5, rejected (in_combat 2), stood up (action 3, attacked 1)');
-    expect(formatSitStats({ issued: 0, accepted: 0, rejected: {}, stoodUp: {} })).toBe(
-      'sits 0: accepted 0',
+    ).toBe(
+      'sits 7: accepted 5, rejected (in_combat 2), stood up (attacked 1, command 3), moveHeld 0',
     );
+    expect(formatSitStats({ issued: 0, accepted: 0, rejected: {}, stoodUp: {}, moveHeld: 0 })).toBe(
+      'sits 0: accepted 0, moveHeld 0',
+    );
+    // M4.9: a held walker move fails the run.
+    expect(
+      evaluateSits({ issued: 1, accepted: 1, rejected: {}, stoodUp: {}, moveHeld: 2 }),
+    ).toEqual({ ok: false, reason: '2 walker moves refused as held (still seated)' });
   });
 
   it('is deterministic per seed and independent of the sim Rng stream', () => {

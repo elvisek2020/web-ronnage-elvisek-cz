@@ -1,0 +1,14 @@
+# M6.2: ridge gear tier (req 12, docs/world/greenhollow-world.md §9.4).
+id: item.ridge_mace
+name_key: item.ridge_mace.name
+type: weapon
+slot: right_hand
+rarity: rare
+icon: mace
+visual: asset.weapon_cudgel
+classes: [class.warden]
+req_level: 12
+stats: { patk: 30, atk_speed_pct: 6 }
+price: 1680
+stackable: false
+enchantable: true

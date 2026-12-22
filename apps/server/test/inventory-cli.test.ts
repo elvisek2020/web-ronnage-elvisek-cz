@@ -33,6 +33,7 @@ const CHAR: InventoryCharacterRef = {
   name: 'Bořivoj',
   classId: 'class.warden',
   level: 3,
+  deletedAt: null,
 };
 const SNAPSHOT: InventorySnapshot = {
   revision: 4,
@@ -170,6 +171,29 @@ describe('inventory CLI commands', () => {
       revision: 4,
       currency: 37,
       starterKitAt: '2026-12-21T09:00:00.000Z',
+    });
+  });
+
+  it('marks a deleted character in show, ledger, verify and JSON (M4.11)', async () => {
+    const deletedAt = new Date(Date.UTC(2026, 11, 22, 8, 30));
+    const gone: InventoryCharacterRef = { ...CHAR, deletedAt };
+    const { admin } = fakeAdmin({
+      findCharacter: () => Promise.resolve(gone),
+      verify: () => Promise.resolve([{ character: gone, ok: true, mismatches: [] }]),
+    });
+    const show = await run(['show', 'Bořivoj'], admin);
+    expect(show.code).toBe(EXIT_OK);
+    expect(show.out.split('\n')[0]).toBe(
+      `Bořivoj (deleted 2026-12-22T08:30Z)  ${CHAR.id}  class.warden  level 3`,
+    );
+    const ledger = await run(['ledger', 'Bořivoj'], admin);
+    expect(ledger.out).toContain('Bořivoj (deleted 2026-12-22T08:30Z)');
+    const verify = await run(['verify'], admin);
+    expect(verify.code).toBe(EXIT_OK);
+    expect(verify.out).toContain('ok        Bořivoj (deleted 2026-12-22T08:30Z)');
+    const json = await run(['show', 'Bořivoj', '--json'], admin);
+    expect(JSON.parse(json.out)).toMatchObject({
+      character: { id: CHAR.id, deletedAt: '2026-12-22T08:30:00.000Z' },
     });
   });
 

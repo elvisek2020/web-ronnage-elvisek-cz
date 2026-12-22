@@ -37,6 +37,8 @@ describe('GAME_MODULES', () => {
     // skills needs combat, effects, spawn and progression (after inventory and loot by id);
     // ai, locomotion and rest need skills (M7.md §6.3), so they come last (ties by id).
     // M5.1 (ADR 0033): events needs ai, progression and inventory (right after ai by id).
+    // M6.2 (ADR 0040): discovery needs spatial, presence, vitals and progression (right after
+    // progression by id); travel needs rest, skills and discovery, so it comes last.
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -52,6 +54,7 @@ describe('GAME_MODULES', () => {
         'effects',
         'spawn',
         'progression',
+        'discovery',
         'inventory',
         'loot',
         'skills',
@@ -59,6 +62,7 @@ describe('GAME_MODULES', () => {
         'events',
         'locomotion',
         'rest',
+        'travel',
       ]);
     }
   });
@@ -83,11 +87,17 @@ describe('GAME_MODULES', () => {
       ['movement.steer', 'update', 1],
       ['combat.update', 'update', 10],
       ['skills.cast', 'update', 15],
+      // M4.10 review fix: a player intent deferred behind an automatic claim runs first.
+      ['inventory.resume_deferred', 'update', 19],
       ['effects.update', 'update', 20],
       ['loot.approach', 'update', 20],
+      // M4.10 (ADR 0035): automatic pickup right after a manual approach arrived.
+      ['loot.auto_pickup', 'update', 21],
+      ['travel.channel', 'update', 50],
       ['vitals.regen', 'post_update', -10],
       ['aoi.update', 'post_update', 0],
       ['loot.expire', 'post_update', 5],
+      ['discovery.scan', 'post_update', 20],
     ]);
   });
 

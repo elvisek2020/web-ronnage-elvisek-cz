@@ -4,7 +4,7 @@
   "tags": ["ronnage"],
   "timezone": "browser",
   "schemaVersion": 41,
-  "version": 9,
+  "version": 10,
   "editable": false,
   "refresh": "30s",
   "time": {
@@ -396,7 +396,7 @@
     {
       "id": 11,
       "type": "timeseries",
-      "title": "Character saves by trigger / result, characters created (per second)",
+      "title": "Character saves by trigger / result, characters created / deleted (per second)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -432,6 +432,11 @@
           "refId": "B",
           "expr": "sum by (result) (rate(ronnage_characters_created_total[5m]))",
           "legendFormat": "created {{result}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (result) (rate(ronnage_characters_deleted_total[5m]))",
+          "legendFormat": "deleted {{result}}"
         }
       ]
     },
@@ -866,6 +871,53 @@
           "refId": "A",
           "expr": "sum by (reason) (rate(ronnage_combat_rejected_total[5m]))",
           "legendFormat": "{{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "type": "timeseries",
+      "title": "Sitting: sit requests by result, stand-ups by reason, stand-first refusals by intent (per minute)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 83,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (rate(ronnage_sit_requests_total[5m])) * 60",
+          "legendFormat": "sit {{result}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (reason) (rate(ronnage_stand_ups_total[5m])) * 60",
+          "legendFormat": "stand up {{reason}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (intent) (rate(ronnage_stand_first_refusals_total[5m])) * 60",
+          "legendFormat": "stand first {{intent}}"
         }
       ]
     },
@@ -2022,7 +2074,7 @@
       "gridPos": {
         "x": 0,
         "y": 184,
-        "w": 24,
+        "w": 12,
         "h": 8
       },
       "fieldConfig": {
@@ -2050,6 +2102,48 @@
           "refId": "B",
           "expr": "sum(increase(ronnage_rare_spawns_total[1h]))",
           "legendFormat": "rare spawns"
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "type": "timeseries",
+      "title": "Sebraná kořist (auto / ručně) – M4.10: pickups by mode (per minute)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 184,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (mode) (increase(ronnage_loot_pickups_total[1m]))",
+          "legendFormat": "picked up {{mode}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(ronnage_loot_rejected_total{reason=\"inventory_full\"}[1m]))",
+          "legendFormat": "bag full (auto and manual)"
         }
       ]
     },
@@ -2352,7 +2446,8 @@
           "instant": true,
           "range": false
         }
-      ]
+      ],
+      "description": "Per account: account_created and email_verified count accounts; since M4.9 (up to 3 characters per account) character_created, first_kill, level_2 and level_5 count only the account's first character, so the steps stay comparable (P1.2 §5.5, M4.9 §9). Discovery XP (M6.2) can raise a level without a kill, so level_2 may exceed first_kill."
     },
     {
       "id": 49,
@@ -2808,6 +2903,239 @@
           "refId": "B",
           "expr": "sum by (cmd, result) (increase(ronnage_gm_commands_total{cmd=~\"event_.*\"}[1h]))",
           "legendFormat": "gm {{cmd}} {{result}}"
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "type": "row",
+      "title": "Svět a cestování (M6.2)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 242,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 69,
+      "type": "timeseries",
+      "title": "Discoveries by kind, respawns at respawn points (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 243,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (kind) (increase(ronnage_discoveries_total[1h]))",
+          "legendFormat": "discovered {{kind}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (point) (increase(ronnage_respawn_points_total[1h]))",
+          "legendFormat": "respawn {{point}}"
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "type": "timeseries",
+      "title": "Waystone travels by result, refusals by reason (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 243,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (increase(ronnage_waystone_travels_total[1h]))",
+          "legendFormat": "travel {{result}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (reason) (increase(ronnage_waystone_rejects_total[1h]))",
+          "legendFormat": "refused {{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "type": "stat",
+      "title": "Discovery write failures (1 h, should be 0)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 251,
+        "w": 6,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ceil(sum(increase(ronnage_discovery_write_failures_total[1h])))",
+          "legendFormat": "failures"
+        }
+      ]
+    },
+    {
+      "id": 72,
+      "type": "timeseries",
+      "title": "Mobs alive and dormant (AI asleep far from players)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 251,
+        "w": 9,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (zone) (ronnage_mobs_alive)",
+          "legendFormat": "alive {{zone}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (zone) (ronnage_mobs_dormant)",
+          "legendFormat": "dormant {{zone}}"
+        }
+      ]
+    },
+    {
+      "id": 73,
+      "type": "timeseries",
+      "title": "Path search window p50 / p95 (cells of 0.5 m)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 251,
+        "w": 9,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(ronnage_path_window_cells_bucket[5m])))",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(ronnage_path_window_cells_bucket[5m])))",
+          "legendFormat": "p95"
         }
       ]
     }

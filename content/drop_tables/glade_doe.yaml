@@ -1,0 +1,20 @@
+id: drop.glade_doe
+# M6.2: regional material (doe_hide), money, potions and rarely a piece of the
+# glade gear tier (5 % per kill).
+currency: { min: 8, max: 20, chance: 0.6 }
+groups:
+  - chance: 0.45
+    items:
+      - { item: item.doe_hide, min: 1, max: 2, weight: 100 }
+  - chance: 0.1
+    items:
+      - { item: item.healing_draught, min: 1, max: 1, weight: 60 }
+      - { item: item.mana_tonic, min: 1, max: 1, weight: 40 }
+  - chance: 0.05
+    items:
+      - { item: item.glade_mace, min: 1, max: 1, weight: 20 }
+      - { item: item.glade_staff, min: 1, max: 1, weight: 20 }
+      - { item: item.glade_shield, min: 1, max: 1, weight: 15 }
+      - { item: item.glade_hood, min: 1, max: 1, weight: 15 }
+      - { item: item.glade_jerkin, min: 1, max: 1, weight: 15 }
+      - { item: item.glade_leggings, min: 1, max: 1, weight: 15 }

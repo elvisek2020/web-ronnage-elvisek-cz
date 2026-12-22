@@ -28,6 +28,30 @@ export function hashInts(...values: number[]): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+/** `hashInts(a, b)` without the rest-argument array (hot path of the noise; same bits). */
+function hash2(a: number, b: number): number {
+  let h = Math.imul(0x811c9dc5 ^ (a | 0), 0x01000193);
+  h ^= h >>> 15;
+  h = Math.imul(h ^ (b | 0), 0x01000193);
+  h ^= h >>> 15;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** `hashInts(a, b, c)` without the rest-argument array (hot path of the noise; same bits). */
+function hash3(a: number, b: number, c: number): number {
+  let h = Math.imul(0x811c9dc5 ^ (a | 0), 0x01000193);
+  h ^= h >>> 15;
+  h = Math.imul(h ^ (b | 0), 0x01000193);
+  h ^= h >>> 15;
+  h = Math.imul(h ^ (c | 0), 0x01000193);
+  h ^= h >>> 15;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
 /** FNV-1a of a string, for deriving independent streams from a tag. */
 export function hashString(text: string): number {
   let h = 0x811c9dc5;
@@ -40,23 +64,29 @@ export function stream(seed: number, tag: string): Rand {
   return mulberry32(hashInts(seed, hashString(tag)));
 }
 
-const smooth = (t: number) => t * t * (3 - 2 * t);
+function smooth(t: number): number {
+  return t * t * (3 - 2 * t);
+}
 
 /** Bilinear value noise in [0, 1) with lattice spacing `scale` metres. */
 export function valueNoise(seed: number, x: number, z: number, scale: number): number {
+  // No closures here: this runs ~50 M times per map (a per-call closure costs more than the math).
   const fx = x / scale;
   const fz = z / scale;
   const ix = Math.floor(fx);
   const iz = Math.floor(fz);
   const tx = smooth(fx - ix);
   const tz = smooth(fz - iz);
-  const corner = (cx: number, cz: number) => hashInts(seed, cx, cz) / 4_294_967_296;
-  const top = corner(ix, iz) + (corner(ix + 1, iz) - corner(ix, iz)) * tx;
-  const bottom = corner(ix, iz + 1) + (corner(ix + 1, iz + 1) - corner(ix, iz + 1)) * tx;
+  const c00 = hash3(seed, ix, iz) / 4_294_967_296;
+  const c10 = hash3(seed, ix + 1, iz) / 4_294_967_296;
+  const c01 = hash3(seed, ix, iz + 1) / 4_294_967_296;
+  const c11 = hash3(seed, ix + 1, iz + 1) / 4_294_967_296;
+  const top = c00 + (c10 - c00) * tx;
+  const bottom = c01 + (c11 - c01) * tx;
   return top + (bottom - top) * tz;
 }
 
 /** Two octaves of value noise, in [0, 1). */
 export function fbm(seed: number, x: number, z: number, scale: number): number {
-  return (valueNoise(seed, x, z, scale) * 2 + valueNoise(hashInts(seed, 7), x, z, scale / 2.3)) / 3;
+  return (valueNoise(seed, x, z, scale) * 2 + valueNoise(hash2(seed, 7), x, z, scale / 2.3)) / 3;
 }

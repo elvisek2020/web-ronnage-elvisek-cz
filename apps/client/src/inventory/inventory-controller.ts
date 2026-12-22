@@ -10,10 +10,14 @@
  * - `state.loot` additions/changes/removals → `LootModel` and the ground render (`LootRenderSink`).
  * - `toggle()` opens/closes the panel (an overlay: Esc closes it through the overlay order);
  *   `pickupNearest()` / `pickupAt(id)` are the pickup hooks (key `G`, label click, M4.8 interact).
+ * - M4.10 (ADR 0035): a `loot_rejected` with `auto` (automatic pickup, full bag) is only a quiet
+ *   Deník line „Batoh je plný, … zůstává ležet.“ (no notice, no sound), once per drop; the panel
+ *   gets the action bar hooks („Na lištu“, drag onto the bar, ADR 0036).
  */
 import type { ItemCatalog } from '@ronnage/content-schema';
 import type {
   EquipSlotName,
+  HotbarEntry,
   InventoryDeltaMessage,
   InventoryMessage,
   InventoryRejectedMessage,
@@ -26,7 +30,7 @@ import type { LootSnapshot } from '../net/zone-state';
 import { catalogItem, currencyAmountText, itemDisplayName } from './item-catalog';
 import { InventoryModel, type InventoryEntry } from './inventory-model';
 import { InventoryNet, type InventorySend, type MoveIntentSource } from './inventory-net';
-import { LootModel, rarityColor } from './loot-model';
+import { isMoney, LootModel, rarityColor } from './loot-model';
 
 /** Where the ground drops are drawn (`WorldView`; null without WebGL). */
 export interface LootRenderSink {
@@ -40,6 +44,14 @@ export interface OpenPanel {
   close(): void;
 }
 
+/** M4.10: what the panel needs to put usable items on the action bar (ADR 0036). */
+export interface InventoryHotbarHooks {
+  /** The bar entry of a usable item (draught, tonic), null for anything else. */
+  entryOf(itemId: string): HotbarEntry | null;
+  /** Puts the entry on the first empty slot (the app shows `bar_full` when there is none). */
+  add(entry: HotbarEntry): void;
+}
+
 /** What the controller hands to the panel factory. */
 export interface PanelRequest {
   model: InventoryModel;
@@ -50,6 +62,8 @@ export interface PanelRequest {
   confirmDestroy: (entry: InventoryEntry) => void;
   /** Called once when the panel closed (whatever closed it). */
   onClosed: () => void;
+  /** M4.10: action bar hooks („Na lištu“, drag onto the bar); absent = none. */
+  hotbar?: InventoryHotbarHooks;
 }
 
 export interface DestroyRequest {
@@ -90,6 +104,8 @@ export interface InventoryControllerOptions {
   errors?: ErrorBuffer | null;
   /** Monotonic ms (busy timeout). */
   now?: () => number;
+  /** M4.10: action bar hooks for the panel („Na lištu“, drag onto the bar); absent = none. */
+  hotbar?: InventoryHotbarHooks | null;
 }
 
 export class InventoryController {
@@ -98,6 +114,8 @@ export class InventoryController {
   readonly net: InventoryNet;
   private panel: OpenPanel | null = null;
   private destroyed = false;
+  /** M4.10: drops whose automatic "bag full" line was shown already. */
+  private readonly autoFullShown = new Set<number>();
 
   constructor(private readonly options: InventoryControllerOptions) {
     this.net = new InventoryNet({
@@ -151,7 +169,35 @@ export class InventoryController {
 
   onLootRejected(message: LootRejectedMessage): void {
     if (this.destroyed) return;
+    if (message.auto === true) {
+      this.autoLootRejected(message);
+      return;
+    }
     this.options.notice(message.i18nKey);
+  }
+
+  /**
+   * M4.10: the automatic pickup could not take a drop (full bag). A quiet Deník line naming the
+   * drop, at most once per drop (the server sends one per drop too; this also covers a resend).
+   */
+  private autoLootRejected(message: LootRejectedMessage): void {
+    const { lootId } = message;
+    if (lootId !== null) {
+      if (this.autoFullShown.has(lootId)) return;
+      this.autoFullShown.add(lootId);
+    }
+    const drop = lootId === null ? undefined : this.loot.get(lootId);
+    if (!drop || message.reason !== 'inventory_full') {
+      this.options.journal({ i18nKey: message.i18nKey });
+      return;
+    }
+    const { t, catalog } = this.options;
+    const item = isMoney(drop, catalog)
+      ? currencyAmountText(catalog, drop.qty, t)
+      : drop.qty > 1
+        ? t('ui.loot.label_qty', { name: t(drop.nameKey), qty: drop.qty })
+        : t(drop.nameKey);
+    this.options.journal({ i18nKey: 'ui.auto_loot.bag_full', params: { item } });
   }
 
   // --- state.loot ------------------------------------------------------------------------------
@@ -166,6 +212,7 @@ export class InventoryController {
   }
 
   lootRemoved(id: number): void {
+    this.autoFullShown.delete(id);
     this.loot.remove(id);
     this.options.loot?.removeLoot(id);
   }
@@ -174,6 +221,7 @@ export class InventoryController {
   roomChanged(): void {
     this.close();
     this.loot.clear();
+    this.autoFullShown.clear();
     this.options.loot?.clearLoot();
     this.model.reset();
   }
@@ -204,6 +252,7 @@ export class InventoryController {
       catalog,
       viewer: this.options.viewer,
       confirmDestroy: (entry) => this.confirmDestroy(entry),
+      ...(this.options.hotbar ? { hotbar: this.options.hotbar } : {}),
       onClosed: () => {
         closedEarly = true;
         if (this.panel === handle) this.panel = null;

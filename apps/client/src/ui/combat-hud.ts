@@ -1,16 +1,22 @@
 /**
  * Combat part of the world HUD (M3 §7): own vitals, the target frame, the attack control and the
  * death overlay with the respawn button. All texts via i18n keys.
- * M4.8 (ADR 0025): sit / stand and the "Odpočíváš (regenerace ×N)" indicator, both driven by
- * `sit_state` (`rest-model.ts`).
+ * M4.8 (ADR 0025): sit / stand driven by `sit_state` (`rest-model.ts`; M4.9: the regeneration
+ * indicator chip was removed, the seated label sits on the nameplate).
  * M4.8.1: the bottom vitals panel became a red HP orb (left), the action bar (attack, sit,
- * three empty skill slots; `action-bar.ts`) and a blue MP orb (right, `orbs.ts`), with the level
- * badge and the rest chip above the bar centre (styles/orbs.css).
+ * three empty skill slots; `action-bar.ts`) and a blue MP orb (right), with the level badge above
+ * the bar centre. M4.9 (docs/milestones/M4.9.md §5.4–§5.5): the orbs became rune-crystal gauges
+ * (`vital-gauge.ts`, styles/gauges.css) and the bar has ten slots (keys 1–9, 0).
  * M7 (docs/milestones/M7.md §9.4–§9.7): the configurable action bar (hotbar entries, skill slots
  * with cooldown sweep, GCD shading, no-mana tint, level lock), the own cast bar above the bar,
- * the own effect icons above the HP orb and the target's cast bar and effect icons in the target
+ * the own effect icons above the HP gauge and the target's cast bar and effect icons in the target
  * frame. Time-dependent parts are read from a `SkillHudSource` on every animation frame (cast
  * bars) and ten times a second (bar, effect rows).
+ * M4.11 (docs/milestones/M4.11.md §3–§4, ADR 0043): the vitals became one row of two horizontal
+ * mirrored bars above the action bar with the level medallion between them, and the window
+ * buttons (`hud-menu.ts`: inventory, character, skills, map) continue the bar in one row on its
+ * right. Low health (`LOW_HP_PCT`) also tints the screen edges red (`.low-hp-vignette`, behind
+ * every HUD panel; static with reduced motion).
  */
 import type { ConBand } from '@ronnage/content-schema';
 import { CON_BANDS } from '@ronnage/content-schema';
@@ -25,13 +31,13 @@ import {
 } from './action-bar';
 import { button, el } from './dom';
 import type { HotbarDragPayload } from './hotbar-drag';
-import { createOrb } from './orbs';
+import { createHudMenu, type HudMenu, type HudMenuItemId } from './hud-menu';
 import { createCastBar, createEffectRow, type CastBarView } from './skill-hud';
 import type { EffectIconModel, Timer } from '../skills/skill-state';
-import { restIndicatorModel } from './rest-model';
-import './styles/orbs.css';
+import './styles/gauges.css';
 import './styles/skills.css';
 import { targetOfLine, type TargetOf } from './target-model';
+import { createVitalGauge } from './vital-gauge';
 
 /** What the target frame shows. */
 export interface TargetInfo {
@@ -68,13 +74,18 @@ export interface CombatHudOptions {
   clearSlot?: (slot: number) => void;
   /** M7: something dropped onto a slot (skill book row or another slot). */
   dropOnSlot?: (slot: number, payload: HotbarDragPayload) => void;
-  /** M7: number of bar slots (`balance.skills.hotbar_slots`, default 5). */
+  /** M7: number of bar slots (`balance.skills.hotbar_slots`; default `ACTION_BAR_SLOTS`, 10). */
   slots?: number;
+  /** M4.11: a window button next to the bar was clicked (absent = the buttons do nothing). */
+  openWindow?: (id: HudMenuItemId) => void;
 }
 
-/** M7: the slow-changing skill context of the action bar. */
+/** M7: the slow-changing skill context of the action bar (M4.10: + the item slot inventory). */
 export type SkillBarContext = Partial<
-  Pick<ActionBarState, 'entries' | 'slotKeys' | 'skillBookKey' | 'catalog' | 'known' | 'level'>
+  Pick<
+    ActionBarState,
+    'entries' | 'slotKeys' | 'skillBookKey' | 'catalog' | 'known' | 'level' | 'items'
+  >
 >;
 
 /** M7: time-dependent skill state, read by the HUD while it animates. */
@@ -93,9 +104,14 @@ export interface SkillHudSource {
 
 export interface CombatHud {
   readonly elements: HTMLElement[];
+  /** M4.11: the window buttons right of the action bar (keys, pressed state). */
+  readonly hudMenu: HudMenu;
   setVitals(vitals: VitalsMessage): void;
-  /** Level of the own character shown in the own frame (M4, from `progress`). */
-  setLevel(level: number): void;
+  /**
+   * Level of the own character shown in the medallion (M4, from `progress`); M4.11 round 3: with
+   * the XP of the level (`xp`, `xpToNext`; 0 = top level) the tooltip names both.
+   */
+  setLevel(level: number, xp?: { xp: number; xpToNext: number }): void;
   setTarget(target: TargetInfo | null): void;
   setAutoAttacking(active: boolean): void;
   /** M4.8: the last `sit_state` (null = none yet in this room). */
@@ -117,6 +133,25 @@ export interface CombatHud {
   showDeath(killedBy: string | null): void;
   hideDeath(): void;
   readonly deathShown: boolean;
+}
+
+/**
+ * M4.11 round 3: tooltip and accessible name of the level medallion: "Úroveň 3 · zkušenosti
+ * 120 / 400", on the top level (`xpToNext` 0) "Úroveň 20 (nejvyšší)", without XP data the M4.11
+ * "Úroveň postavy: 3".
+ */
+export function levelMedallionTooltip(
+  t: Translate,
+  level: number,
+  xp?: { xp: number; xpToNext: number },
+): string {
+  if (!xp) return t('ui.action_bar.level_label', { level });
+  if (!(xp.xpToNext > 0)) return t('ui.hud_level.tooltip_max', { level });
+  return t('ui.hud_level.tooltip', {
+    level,
+    xp: Math.max(0, Math.round(xp.xp)),
+    next: Math.round(xp.xpToNext),
+  });
 }
 
 /** Fill of a bar in percent (0..100), 0 for a non-positive maximum. */
@@ -141,9 +176,12 @@ function bar(className: string, label: string) {
 export function createCombatHud(options: CombatHudOptions): CombatHud {
   const { t } = options;
 
-  const hp = createOrb('hp', t);
-  const mp = createOrb('mp', t);
-  const slots: ActionBarState = initialActionBarState(options.attackStyle ?? 'melee');
+  const hp = createVitalGauge('hp', t);
+  const mp = createVitalGauge('mp', t);
+  const slots: ActionBarState = initialActionBarState(
+    options.attackStyle ?? 'melee',
+    options.slots,
+  );
   const activate = (slot: number) => {
     if (options.activateSlot) {
       options.activateSlot(slot);
@@ -159,31 +197,41 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     ...(options.dropOnSlot ? { drop: options.dropOnSlot } : {}),
     ...(options.slots ? { slots: options.slots } : {}),
   });
-  // M7: own cast bar (above the bar), own effects (above the HP orb), target cast + effects.
+  // M7: own cast bar (above the vitals), own effects (above the HP bar), target cast + effects.
   const ownCast = createCastBar(t, 'own');
   const selfEffects = createEffectRow(t, 'self');
   const targetCast = createCastBar(t, 'target');
   const targetEffects = createEffectRow(t, 'target');
-  const ownLevel = el('span', { className: 'action-bar__level', attrs: { role: 'img' } });
+  // M4.11: the level medallion between the two bars. Round 3: a small "Úr." caption over the
+  // number (a bare "1" right above slot 1 read as a key hint) and a tooltip with the XP.
+  const ownLevelValue = el('span', { className: 'action-bar__level-value' });
+  const ownLevel = el(
+    'span',
+    { className: 'action-bar__level', attrs: { role: 'img', 'data-testid': 'level-medallion' } },
+    el('span', {
+      className: 'action-bar__level-caption',
+      text: t('ui.hud_level.short'),
+      attrs: { 'aria-hidden': 'true' },
+    }),
+    ownLevelValue,
+  );
   ownLevel.hidden = true;
-  // M4.8 rest indicator: a chip above the bar centre (same text, role and test id as before).
-  const restIndicator = el('span', {
-    className: 'hud__rest',
-    attrs: { role: 'status', 'data-testid': 'rest-indicator' },
-  });
-  restIndicator.hidden = true;
+  const vitals = el(
+    'div',
+    { className: 'vitals', attrs: { 'data-testid': 'vitals' } },
+    hp.element,
+    ownLevel,
+    mp.element,
+  );
+  // M4.11: window buttons right of the bar (the App toggles the panels).
+  const hudMenu = createHudMenu({ t, activate: (id) => options.openWindow?.(id) });
+  // M4.9: the M4.8 rest chip ("Odpočíváš (regenerace ×N)") is gone; a seated character shows
+  // "Odpočíváš" / "Odpočívá" on its nameplate (render/players.ts, `sittingLabelKey`).
   const own = el(
     'div',
     { className: 'combat-hud', attrs: { 'data-testid': 'combat-hud' } },
-    hp.element,
-    el(
-      'div',
-      { className: 'combat-hud__center' },
-      ownCast.element,
-      el('div', { className: 'action-bar__top' }, restIndicator, ownLevel),
-      actionBar.element,
-    ),
-    mp.element,
+    el('div', { className: 'combat-hud__center' }, ownCast.element, vitals, actionBar.element),
+    hudMenu.element,
     hp.note,
     selfEffects.element,
   );
@@ -232,11 +280,9 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   );
   death.hidden = true;
 
+  // M4.9: the real slot count for the bar width (gauges.css `--bar-width`).
+  own.style.setProperty('--bar-slots', String(slots.entries.length));
   const unbound = t('ui.keybind.unbound');
-  if (options.slots && options.slots !== slots.entries.length) {
-    slots.entries = Array.from({ length: options.slots }, (_, i) => slots.entries[i] ?? null);
-    slots.slotKeys = Array.from({ length: options.slots }, () => null);
-  }
   let source: SkillHudSource | null = null;
   const render = () => {
     if (source) Object.assign(slots, source.timers(performance.now()));
@@ -244,9 +290,6 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
     own.classList.toggle('combat-hud--attacking', slots.autoAttacking && !slots.dead);
     own.classList.toggle('combat-hud--sitting', slots.sitState?.sitting === true && !slots.dead);
     own.classList.toggle('combat-hud--dead', slots.dead);
-    const indicator = slots.dead ? null : restIndicatorModel(slots.sitState);
-    restIndicator.hidden = indicator === null;
-    restIndicator.textContent = indicator ? t(indicator.key, indicator.params) : '';
   };
   render();
 
@@ -281,19 +324,25 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
   };
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
 
+  // Low health: a faint red edge around the screen (behind the HUD panels, never takes input).
+  const vignette = el('div', { className: 'low-hp-vignette', attrs: { 'aria-hidden': 'true' } });
+
   return {
-    elements: [own, target, death],
+    elements: [vignette, own, target, death],
+    hudMenu,
     setVitals(vitals) {
       hp.set(vitals.hp, vitals.maxHp);
       mp.set(vitals.mp, vitals.maxMp);
       slots.mp = vitals.mp;
       render();
-      own.classList.toggle('combat-hud--low-hp', hp.model?.low === true);
+      const low = hp.model?.low === true;
+      own.classList.toggle('combat-hud--low-hp', low);
+      vignette.classList.toggle('low-hp-vignette--on', low);
     },
-    setLevel(level) {
+    setLevel(level, xp) {
       ownLevel.hidden = false;
-      ownLevel.textContent = t('ui.progress.level', { level });
-      ownLevel.title = t('ui.action_bar.level_label', { level });
+      ownLevelValue.textContent = String(level);
+      ownLevel.title = levelMedallionTooltip(t, level, xp);
       ownLevel.setAttribute('aria-label', ownLevel.title);
     },
     setTarget(info) {
@@ -357,6 +406,7 @@ export function createCombatHud(options: CombatHudOptions): CombatHud {
       if (context.catalog !== undefined) slots.catalog = context.catalog;
       if (context.known !== undefined) slots.known = context.known;
       if (context.level !== undefined) slots.level = context.level;
+      if (context.items !== undefined) slots.items = context.items;
       render();
     },
     setSkillSource(next) {

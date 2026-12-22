@@ -1,18 +1,22 @@
 import type { CharacterSummary, MetaResponse } from '@ronnage/protocol';
 import type { Appearance } from '@ronnage/shared';
-import type { Translate } from '../../i18n/translator';
+import type { MessageParams, Translate } from '../../i18n/translator';
 import { createCharacterPreview, type CharacterPreview } from '../../render/character-preview';
 import { safeColor } from '../../util/color';
 import { createAppearancePanel } from '../appearance-panel';
 import { button, el, errorBox, field, showError, type Screen } from '../dom';
+import { icon } from '../icons';
+import type { OverlayHandle, OverlayHost } from '../overlay';
 import { errorOf, nameRulesOf, validateCharacterForm, type FormError } from '../forms';
 import {
   applyListKey,
   canCreateCharacter,
+  canDeleteCharacter,
   captionForCharacter,
   captionForNewCharacter,
   initialSelection,
   listKeyAction,
+  lobbyCreateEntry,
   lobbyView,
   previewSubjectOf,
   slotParams,
@@ -20,6 +24,7 @@ import {
   type LobbyView,
   type PreviewCaption,
 } from '../lobby-model';
+import { openDeleteCharacterDialog } from './delete-character-dialog';
 
 export interface CharactersScreenOptions {
   t: Translate;
@@ -37,10 +42,22 @@ export interface CharactersScreenOptions {
     appearance?: Readonly<Record<string, string>>,
   ) => Promise<void>;
   enter: (character: CharacterSummary) => void;
-  logout: () => void;
+  /**
+   * M4.11 (ADR 0042, docs/milestones/M4.11.md §8): deletes the character after the player typed
+   * its name in the confirmation dialog. Resolves once the server answered 204 (the app then
+   * reloads the lobby); rejects with an `ApiError` the dialog shows. Absent = no delete action.
+   */
+  deleteCharacter?: (character: CharacterSummary, confirmName: string) => Promise<void>;
+  /** M4.11: overlay host of the HUD for the delete confirmation dialog (focus trap, Esc). */
+  overlays?: OverlayHost;
+  /** M4.11: polite success line when the screen opens (e.g. `ui.character_delete.done {name}`). */
+  statusMessage?: { key: string; params?: MessageParams } | null;
   /** Shown when the screen opens (e.g. a rejected join). */
   notice?: FormError | null;
-  /** M4.4: "Hlavní nabídka" – back to the title screen (W1 passes it, W4 shows the button). */
+  /**
+   * M4.4: "Hlavní nabídka" – back to the title screen. M4.9: the only footer button ("Odhlásit se"
+   * is gone from the lobby; logout stays in the title menu and the game menu).
+   */
   backToTitle?: () => void;
   /** M4.4: pixel ratio cap of the 3D preview (`qualityProfile(settings).pixelRatioCap`). */
   previewPixelRatioCap?: number;
@@ -65,17 +82,26 @@ function swatch(color: string): HTMLSpanElement {
 
 /**
  * Lobby (M4.4 §3.4): the left panel lists the characters (single selection, arrows + Enter or
- * double-click to enter) with "Vstoupit do světa" and "Nová postava" (swaps in the create form),
+ * double-click to enter) with "Vstoupit do světa" and "Nová postava" (swaps in the create form;
+ * M4.9: up to `maxCharacters` = 3, at the maximum a muted note instead),
  * the right side shows a live 3D preview of the selected character – or of the class and
  * appearance chosen in the create form (M4.3: one row per appearance slot, "Náhodně", "Výchozí
  * vzhled"; a class change resets the look to that class's defaults). Without characters the
  * create form is shown directly. The screen itself is
  * transparent; the lobby art backdrop is drawn behind it by the HUD.
+ * M4.11 (docs/milestones/M4.11.md §9.3): the selected row shows a trash button ("Smazat postavu
+ * Lada"; also `Delete` on a focused option) that opens the typed-name confirmation
+ * (`delete-character-dialog.ts`); a full account's note then says to delete one first. The button
+ * is not inside the listbox option (a button in an option breaks the listbox pattern): it is the
+ * list wrapper's sibling of the list, placed over the selected row's right end (`--row-top`).
  */
 export function createCharactersScreen(options: CharactersScreenOptions): Screen {
   const { t, meta, characters } = options;
   const classById = new Map(meta.classes.map((playable) => [playable.id, playable]));
   const canCreate = canCreateCharacter(characters.length, options.maxCharacters);
+  // M4.11: the delete action needs the app's request and the overlay host for the dialog.
+  const deleteAvailable = Boolean(options.deleteCharacter && options.overlays);
+  let deleteDialog: OverlayHandle | null = null;
 
   let selected = initialSelection(characters, selectionHint);
   selectionHint.createdName = null;
@@ -152,7 +178,11 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
       el(
         'span',
         { className: 'lobby-list__info' },
-        el('strong', { className: 'lobby-list__name', text: character.name }),
+        el('strong', {
+          className: 'lobby-list__name',
+          text: character.name,
+          attrs: { id: `lobby-character-${index}-name` },
+        }),
         el(
           'span',
           { className: 'lobby-list__meta' },
@@ -160,6 +190,15 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
           el('span', { text: t('ui.characters.level', { level: character.level }) }),
         ),
       ),
+      // M4.11 round 3: a faint trash mark on every row (only a picture: the real button is the
+      // list's sibling and moves over the selected or hovered row, where the mark hides).
+      deleteAvailable
+        ? el(
+            'span',
+            { className: 'lobby-list__row-trash', attrs: { 'aria-hidden': 'true' } },
+            icon('trash', 'icon lobby-list__delete-icon'),
+          )
+        : null,
     );
     option.tabIndex = -1;
     option.addEventListener('click', () => select(index, true));
@@ -178,13 +217,94 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     'button button--primary lobby__enter',
   );
   enterButton.setAttribute('data-autofocus', '');
-  const newButton = canCreate
-    ? button(t('ui.lobby.new_character'), () => setCreating(true), 'button lobby__new')
-    : null;
+  // M4.9: "Nová postava" while the account has a free slot, else a muted note.
+  const createEntry = lobbyCreateEntry(characters.length, options.maxCharacters, deleteAvailable);
+  const newButton =
+    createEntry.kind === 'new'
+      ? button(t(createEntry.labelKey), () => setCreating(true), 'button lobby__new')
+      : el(
+          'p',
+          { className: 'lobby__full panel__muted' },
+          el('span', { text: t(createEntry.noteKey) }),
+          // Round 2 polish: a space between the two sentences, so `textContent` (and a screen
+          // reader) reads "… nejde. Pro …", not one run-on word.
+          createEntry.hintKey ? document.createTextNode(' ') : null,
+          createEntry.hintKey
+            ? el('span', { className: 'lobby__full-hint', text: t(createEntry.hintKey) })
+            : null,
+        );
+  // M4.11: a button inside a listbox option would break the listbox pattern, so the per-row
+  // trash button lives next to the list and is moved over the selected row (`placeDelete`).
+  // Round 2 polish: the accessible name is the label, the game's own tooltip ("Smazat postavu",
+  // CSS on hover and keyboard focus, no native `title`) makes the bare icon discoverable, and the
+  // button follows the pointer over the rows (`hoverRow`): a click then selects that row first.
+  const deleteLabel = el('span', { className: 'lobby-list__delete-label' });
+  const deleteTip = el('span', {
+    className: 'lobby-list__delete-tip',
+    text: t('ui.character_delete.action'),
+    attrs: { 'aria-hidden': 'true' },
+  });
+  const deleteButton = el(
+    'button',
+    {
+      className: 'lobby-list__delete',
+      attrs: { type: 'button', 'data-testid': 'lobby-delete' },
+    },
+    icon('trash', 'icon lobby-list__delete-icon'),
+    deleteLabel,
+    deleteTip,
+  );
+  /** The row under the pointer (null = the button sits on the selected row). */
+  let hoverRow: number | null = null;
+  deleteButton.addEventListener('click', () => {
+    if (hoverRow !== null && hoverRow !== selected) select(hoverRow, false);
+    hoverRow = null;
+    openDelete();
+  });
+  deleteButton.hidden = true;
+  const listWrap = el(
+    'div',
+    { className: 'lobby-list-wrap' },
+    list,
+    deleteAvailable ? deleteButton : null,
+  );
+  /** Moves the trash button to the right end of the selected row (offsets from the wrapper). */
+  const placeDelete = () => {
+    const row = hoverRow ?? selected;
+    const option = optionElements[row];
+    if (!option || !option.isConnected) return;
+    const top = option.offsetTop + option.offsetHeight / 2;
+    deleteButton.style.setProperty('--row-top', `${Math.round(top)}px`);
+    deleteButton.classList.toggle('lobby-list__delete--hover', row !== selected);
+    optionElements.forEach((each, index) =>
+      each.classList.toggle(
+        'lobby-list__option--delete-here',
+        index === row && !deleteButton.hidden,
+      ),
+    );
+    const character = characters[row];
+    if (character) {
+      deleteLabel.textContent = t('ui.character_delete.row_action', { name: character.name });
+    }
+  };
+  optionElements.forEach((option, index) => {
+    option.addEventListener('pointerenter', () => {
+      hoverRow = index;
+      placeDelete();
+    });
+  });
+  listWrap.addEventListener('pointerleave', () => {
+    if (hoverRow === null) return;
+    hoverRow = null;
+    placeDelete();
+  });
+  const listObserver =
+    typeof ResizeObserver === 'function' ? new ResizeObserver(() => placeDelete()) : null;
+  listObserver?.observe(list);
   const listView = el(
     'div',
     { className: 'lobby__view lobby__view--list' },
-    list,
+    listWrap,
     el('div', { className: 'lobby__actions' }, enterButton, newButton),
   );
 
@@ -197,6 +317,10 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     event.preventDefault();
     if (action.kind === 'enter') {
       enterSelected();
+      return;
+    }
+    if (action.kind === 'delete') {
+      openDelete();
       return;
     }
     select(applyListKey(action, selected, characters.length), onOption);
@@ -215,7 +339,33 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     const option = optionElements[index];
     if (focus) option?.focus();
     option?.scrollIntoView({ block: 'nearest' });
+    placeDelete();
     if (!creating) showCaption(captionForCharacter(character, meta.classes), character.appearance);
+  }
+
+  /** M4.11: opens the typed-name confirmation for the selected character. */
+  function openDelete(): void {
+    const character = characters[selected];
+    const remove = options.deleteCharacter;
+    const overlays = options.overlays;
+    if (!character || !remove || !overlays || creating) return;
+    if (deleteDialog && !deleteDialog.closed) return;
+    const playable = classById.get(character.classId);
+    const index = selected;
+    deleteDialog = openDeleteCharacterDialog({
+      t,
+      overlays,
+      character,
+      classLabel: playable ? t(playable.nameKey) : character.classId,
+      confirm: (confirmName) => remove(character, confirmName),
+      onClosed: () => {
+        deleteDialog = null;
+        // Back to the row the dialog was about (the overlay's own focus return would pick the
+        // trash button, which only shows the selection).
+        const option = optionElements[index];
+        if (option?.isConnected) option.focus();
+      },
+    });
   }
 
   function enterSelected(): void {
@@ -264,6 +414,8 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
   function render(): void {
     view = lobbyView(characters.length, options.maxCharacters, creating);
     listView.hidden = view !== 'list';
+    deleteButton.hidden = !canDeleteCharacter(view, selected, deleteAvailable);
+    placeDelete();
     if (createView) createView.hidden = view === 'list';
     if (view === 'list') {
       const character = characters[selected];
@@ -301,13 +453,22 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
       text: t('ui.lobby.slots', slotParams(characters.length, options.maxCharacters)),
     }),
   );
+  // M4.11: polite success line (e.g. "Postava Lada je smazaná."). The live region exists before
+  // its text arrives, so screen readers announce it once the screen is mounted.
+  const status = el('p', { className: 'lobby__status', attrs: { role: 'status' } });
+  status.hidden = !options.statusMessage;
+  const statusMessage = options.statusMessage ?? null;
+  const statusTimer = statusMessage
+    ? window.setTimeout(() => {
+        status.textContent = t(statusMessage.key, statusMessage.params);
+      }, 0)
+    : null;
   const footer = el(
     'footer',
     { className: 'lobby__footer' },
     options.backToTitle
       ? button(t('ui.lobby.back_to_title'), options.backToTitle, 'button button--ghost')
       : null,
-    button(t('ui.auth.logout'), options.logout, 'button button--ghost'),
   );
 
   const panel = el(
@@ -315,6 +476,7 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
     { className: 'panel lobby__panel' },
     header,
     options.maintenanceNote ?? null,
+    status,
     notice,
     characters.length > 0 ? listView : null,
     createView,
@@ -328,6 +490,9 @@ export function createCharactersScreen(options: CharactersScreenOptions): Screen
   return {
     element,
     destroy() {
+      if (statusTimer !== null) window.clearTimeout(statusTimer);
+      listObserver?.disconnect();
+      deleteDialog?.close();
       preview?.dispose();
     },
   };

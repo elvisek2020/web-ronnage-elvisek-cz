@@ -14,6 +14,8 @@ import {
   GAME_MODULES,
   Immobile,
   MOVEMENT_COMMANDS,
+  MOVEMENT_ERRORS,
+  MoveHold,
   MovePath,
   MoveSpeed,
   Position,
@@ -120,7 +122,7 @@ export const FAKE_MAX_DISTANCE_M = 40;
 /**
  * Stand-in for `movement`: walks straight to the target at `player_speed_mps` (x the M4.5
  * `SpeedFactor`), rejects targets
- * farther than FAKE_MAX_DISTANCE_M with `too_far`. Registers the real MovePath component, so
+ * farther than FAKE_MAX_DISTANCE_M with `too_far` (M4.9: and held entities with `held`). Registers the real MovePath component, so
  * `isMoving` works as with the real module, and emits `movement.started` for an accepted move.
  */
 export function fakeMovementModule(): GameModule {
@@ -129,6 +131,8 @@ export function fakeMovementModule(): GameModule {
     handle({ actor, payload }, { world, content, bus, clock }) {
       if (actor === null || !world.has(actor, Position))
         return { ok: false, reason: 'invalid_actor' };
+      // M4.9: like the real module (step 2c), a seated walker is held in place.
+      if (world.has(actor, MoveHold)) return { ok: false, reason: MOVEMENT_ERRORS.held };
       const { x, z } = world.require(actor, Position);
       const d = Math.sqrt((payload.x - x) ** 2 + (payload.z - z) ** 2);
       if (d > FAKE_MAX_DISTANCE_M) return { ok: false, reason: 'too_far' };
@@ -155,7 +159,8 @@ export function fakeMovementModule(): GameModule {
     id: 'movement',
     dependsOn: ['spatial'],
     // M4.6: `combat` reads `Steer` (steerVelocityOf), so the stand-ins register it too.
-    components: [MovePath, MoveSpeed, Immobile, SpeedFactor, SpeedSources, Steer],
+    // M4.9: `rest` writes `MoveHold` (setMoveHold), so they register it as well.
+    components: [MovePath, MoveSpeed, Immobile, SpeedFactor, SpeedSources, Steer, MoveHold],
     commands: [moveTo],
     systems: [
       {
@@ -205,7 +210,8 @@ export function modulesWithSkeletonMovement(): GameModule[] {
       id: 'movement',
       dependsOn: ['spatial'],
       // M4.6: `combat` reads `Steer` (steerVelocityOf), so the stand-ins register it too.
-      components: [MovePath, MoveSpeed, Immobile, SpeedFactor, SpeedSources, Steer],
+      // M4.9: `rest` writes `MoveHold` (setMoveHold), so they register it as well.
+      components: [MovePath, MoveSpeed, Immobile, SpeedFactor, SpeedSources, Steer, MoveHold],
       commands: [
         {
           type: MOVEMENT_COMMANDS.moveTo,

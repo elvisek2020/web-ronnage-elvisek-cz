@@ -44,6 +44,22 @@ describeModerationRepository(
         repo.setCharacterNameKey(accountId, nameKey);
         return Promise.resolve();
       },
+      deleteCharacterNameKey(accountId, nameKey) {
+        repo.deleteCharacterNameKey(accountId, nameKey);
+        return Promise.resolve();
+      },
+      addCharacter(accountId, name, options = {}) {
+        const id = randomUUID();
+        repo.addCharacter({
+          id,
+          name,
+          accountId,
+          level: options.level ?? 1,
+          classId: options.classId ?? 'class.warden',
+        });
+        return Promise.resolve(id);
+      },
+      storedBannedUntil: (accountId) => Promise.resolve(repo.bannedUntilOf(accountId)),
       auditFor: (targetAccountId) =>
         Promise.resolve(repo.audit().filter((row) => row.targetAccountId === targetAccountId)),
       sanctionsOf: (accountId) =>

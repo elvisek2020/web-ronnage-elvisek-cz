@@ -177,3 +177,26 @@ a utíkající tvor ignoruje provokaci i oslabení.
   přesně jako dřív (stávající testy a proudy beze změny).
 - Testy: `ai.test.ts` (`ai: march (M5.1)`): dojde do cíle a skončí pochod, cestou bojuje (domov se
   posunul) a po odchodu hráče pochod dokončí.
+
+## M6.2 – uspávání mobů (ADR 0038, [M6.2 §7.2](../milestones/M6.2.md))
+
+- Nepovinné `balance.ai.dormancy {radius_m, think_interval_ms}` (obsah: 64 m, 2000 ms). Na začátku
+  každého běhu `ai.think` se z hráčských kandidátů (živí hráči) sestaví množina obsazených buněk
+  AOI (`balance.aoi.cell_size_m`, 32 m) po zónách.
+- Mob, který má myslet a je `idle`, nepochoduje (`ai.march`), nejde (žádná cesta) a nemá cíl
+  auto-útoku, a v jehož okolí `ceil(radius_m / cell_size_m)` buněk (Čebyšev, tedy 2 buňky) žádná
+  obsazená buňka není, přeskočí rozhodnutí: nečerpá z generátoru náhody, nehledá cestu ani
+  nepřítele, `nextThinkMs = now + dormancy.think_interval_ms` a dostane interní značku `ai.dormant
+{sinceMs}`. Moby v boji, při návratu, útěku a pochodu myslí vždy; časovače respawnu (spawn)
+  a regenerace běží dál.
+- Každý zápis Brain mimo spawn jde přes interní `writeBrain`: značku odebere a další myšlení
+  posune nejpozději na běžný `think_interval_ms` (zásah, taunt, svolání smečky i debuff probudí
+  spícího moba hned a zapojí ho do boje). Spící mob tak nikdy nemá cíl ani cestu (invariant
+  sim-runneru `dormant_mob_idle`).
+- Dotazy `isDormant(world, mob)` a `dormantMobCount(world)` (živí spící moby, metrika serveru
+  `ronnage_mobs_dormant`). Bez `balance.ai.dormancy` se AI chová přesně jako dřív (stávající testy
+  i proudy náhody beze změny; testovací obsah `createTestContent` uspávání nemá).
+- Moby se dál vytvářejí všechny při `spawn.populate` (líné vytváření po oblastech M6.2 zamítá:
+  uspávání dává stejnou úsporu bez změny determinismu spawnu).
+- Testy: `ai/dormancy.test.ts` (bez hráče žádný tah z Rng ani procházka, kontrola bez konfigurace,
+  hráč v okolí, probuzení přiblížením a zásahem, pochodující mob nespí, spící mob bez cíle a cesty).

@@ -23,7 +23,9 @@ import {
   LOOT_REJECT_REASONS,
   type LootRejectReason,
   lootKey,
+  type LootRejectedMessage,
   type ServerMessages,
+  SIT_STAND_FIRST_I18N_KEY,
 } from '@ronnage/protocol';
 import {
   compareSlotKeys,
@@ -42,6 +44,7 @@ import {
   inventoryOf,
   inventorySnapshotOf,
   LOOT_COMMANDS,
+  LOOT_ERRORS,
   type ReloadPayload,
   type SimEvents,
   type Simulation,
@@ -119,8 +122,22 @@ export function inventoryRejectReasonOf(simReason: string): InventoryRejectReaso
 /** Sim reason of a refused / failed pickup → protocol `LootRejectReason`. */
 export function lootRejectReasonOf(simReason: string): LootRejectReason {
   if (INVALID_REASONS.has(simReason)) return 'invalid';
+  // M4.9: a seated picker out of `pickup_range_m` (it would need an approach path).
+  if (simReason === LOOT_ERRORS.held) return 'out_of_range';
   if (Object.hasOwn(LOOT_REJECT_REASONS, simReason)) return simReason as LootRejectReason;
   return 'failed';
+}
+
+/**
+ * Sim reason of a refused pickup → the whole `loot_rejected` message. M4.9 (docs/milestones/M4.9.md
+ * §3, §6.1): `LOOT_ERRORS.held` ("stand up first") travels as `out_of_range` with `i18nKey`
+ * `SIT_STAND_FIRST_I18N_KEY` (no protocol bump; before M4.9 an unknown reason became `failed`).
+ */
+export function lootRejectedMessage(lootId: number | null, simReason: string): LootRejectedMessage {
+  const reason = lootRejectReasonOf(simReason);
+  const i18nKey =
+    simReason === LOOT_ERRORS.held ? SIT_STAND_FIRST_I18N_KEY : LOOT_REJECT_REASONS[reason].i18nKey;
+  return { lootId, reason, i18nKey };
 }
 
 /** Mutation reasons a player action has (the rest: loot, gm_grant, starter_kit). */
@@ -213,12 +230,17 @@ export class ZoneInventory {
     on('inventory.committed', (event) => this.onCommitted(event));
     on('inventory.mutation_failed', (event) => this.onMutationFailed(event));
     on('inventory.reloaded', (event) => this.onReloaded(event));
+    // M4.10 (review correctness-1): a deferred player intent refused when it ran.
+    on('inventory.intent_rejected', (event) => this.onIntentRejected(event));
     on('inventory.equipment_changed', (event) => this.onEquipmentChanged(event));
     on('loot.dropped', (event) => this.onLootDropped(event));
     on('loot.unprotected', (event) => this.onLootUnprotected(event));
     on('loot.owner_changed', (event) => this.onLootOwnerChanged(event));
     on('loot.removed', (event) => this.onLootRemoved(event));
     on('loot.pickup_failed', (event) => this.onPickupFailed(event));
+    // M4.10 (ADR 0035): expiry warning flag and the pickup mode metric.
+    on('loot.expiring', (event) => this.onLootExpiring(event));
+    on('loot.picked_up', (event) => this.onLootPickedUp(event));
     on('spawn.mob_spawned', (event) => this.onMobSpawned(event));
   }
 
@@ -654,14 +676,24 @@ export class ZoneInventory {
     return item ? { level: item.req_level } : undefined;
   }
 
-  private rejectLoot(picker: EntityId, lootId: number | null, simReason: string): void {
-    const reason = lootRejectReasonOf(simReason);
-    this.deps.metrics.lootRejected.inc({ reason });
-    this.host.ownerOf(picker)?.client.send('loot_rejected', {
-      lootId,
-      reason,
-      i18nKey: LOOT_REJECT_REASONS[reason].i18nKey,
-    });
+  /**
+   * `loot_rejected` to the picker. M4.10: `auto` = the refusal comes from the automatic pickup
+   * (the sim emits it at most once per drop and character); the client shows a quiet line.
+   */
+  private rejectLoot(
+    picker: EntityId,
+    lootId: number | null,
+    simReason: string,
+    auto = false,
+  ): void {
+    const message = lootRejectedMessage(lootId, simReason);
+    this.deps.metrics.lootRejected.inc({ reason: message.reason });
+    if (simReason === LOOT_ERRORS.held) {
+      this.deps.metrics.standFirstRefusals.inc({ intent: 'pickup' });
+    }
+    this.host
+      .ownerOf(picker)
+      ?.client.send('loot_rejected', auto ? { ...message, auto: true as const } : message);
   }
 
   // --- ground loot (state.loot) -------------------------------------------------------------------
@@ -690,6 +722,7 @@ export class ZoneInventory {
         z,
         ownerId: ownerEntity ?? 0,
         isProtected,
+        expiring: false,
       }),
     );
     metrics.lootDropped.inc({ kind: currency ? 'currency' : 'item', rarity });
@@ -714,8 +747,33 @@ export class ZoneInventory {
     }
   }
 
+  /**
+   * M4.10 (ADR 0035 §7): a player command deferred behind an automatic loot claim ran after it and
+   * was refused → the same `inventory_rejected` a refusal of the tick report would give.
+   */
+  private onIntentRejected(event: SimEvents['inventory.intent_rejected']): void {
+    const action = INVENTORY_COMMAND_ACTIONS.get(event.type);
+    if (!action) return;
+    this.rejectInventory(
+      { type: event.type, actor: event.entity, payload: event.payload },
+      action,
+      event.reason,
+    );
+  }
+
   private onPickupFailed(event: SimEvents['loot.pickup_failed']): void {
-    this.rejectLoot(event.entity, event.lootId, event.reason);
+    this.rejectLoot(event.entity, event.lootId, event.reason, event.auto === true);
+  }
+
+  /** M4.10 (ADR 0035 §4): the drop's last `expiry_warning_s` seconds (one patch per drop). */
+  private onLootExpiring(event: SimEvents['loot.expiring']): void {
+    const loot = this.deps.state.loot.get(lootKey(event.entity));
+    if (loot) loot.expiring = true;
+  }
+
+  /** M4.10: `ronnage_loot_pickups_total{mode}` per committed pickup. */
+  private onLootPickedUp(event: SimEvents['loot.picked_up']): void {
+    this.deps.metrics.lootPickups.inc({ mode: event.auto === true ? 'auto' : 'manual' });
   }
 
   private onMobSpawned(event: SimEvents['spawn.mob_spawned']): void {

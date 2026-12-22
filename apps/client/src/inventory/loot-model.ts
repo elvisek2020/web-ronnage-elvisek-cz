@@ -9,6 +9,10 @@
  *   money amount for money); another player's protected drop shows the name with „(cizí)“ in grey.
  * - Visibility: by default only labels of drops that are mine and within the nameplate distance;
  *   holding Alt shows every label in the area of interest (also the protected ones).
+ * - M4.10 (docs/milestones/M4.10.md §8.2): every drop within `ItemCatalog.loot.labelRadiusM` of the
+ *   own character always shows its label (another player's protected one dimmed); `expiring`
+ *   (the last `expiryWarningS` seconds) makes the marker blink and fade; the tooltip of a label
+ *   says why it is dimmed or about to vanish (`lootLabelHints`).
  */
 import type { ItemCatalog } from '@ronnage/content-schema';
 import type { MessageParams, Translate } from '../i18n/translator';
@@ -79,16 +83,35 @@ export function lootLabel(
   };
 }
 
-/** Whether a drop's label is shown (see the file comment). */
+/**
+ * Whether a drop's label is shown (see the file comment). `nearRadiusM` (M4.10, `labelRadiusM`):
+ * within it every drop shows its label, also another player's protected one; 0 = off.
+ */
 export function lootLabelVisible(
   loot: Pick<LootSnapshot, 'ownerId' | 'isProtected'>,
   selfId: number | null,
   distanceM: number | null,
   altHeld: boolean,
+  nearRadiusM = 0,
 ): boolean {
   if (altHeld) return true;
+  if (distanceM !== null && nearRadiusM > 0 && distanceM <= nearRadiusM) return true;
   if (!isMine(loot, selfId)) return false;
   return distanceM === null || distanceM <= NAMEPLATE_MAX_DISTANCE_M;
+}
+
+/**
+ * M4.10: extra tooltip lines of a drop label (i18n keys): another player's protected drop, a drop
+ * about to vanish. Empty for an ordinary drop.
+ */
+export function lootLabelHints(
+  loot: Pick<LootSnapshot, 'ownerId' | 'isProtected' | 'expiring'>,
+  selfId: number | null,
+): string[] {
+  const hints: string[] = [];
+  if (!isMine(loot, selfId)) hints.push('ui.loot_ground.protected_other');
+  if (loot.expiring) hints.push('ui.loot_ground.expiring');
+  return hints;
 }
 
 /** The drops of the area of interest (one per entity id). */

@@ -5,7 +5,8 @@ Bot runner milníků M2 ([docs/milestones/M2.md](../../docs/milestones/M2.md) §
 [docs/milestones/M4.5.md](../../docs/milestones/M4.5.md) §12.3), M4.6 (pohyb klávesami,
 [docs/milestones/M4.6.md](../../docs/milestones/M4.6.md) §9.2), M4.7 (chat,
 [docs/milestones/M4.7.md](../../docs/milestones/M4.7.md) §11.2) a M7 (dovednosti,
-[docs/milestones/M7.md](../../docs/milestones/M7.md) §12.2). Ověřuje
+[docs/milestones/M7.md](../../docs/milestones/M7.md) §12.2) a M6.2 (rozprostření po světě 1 km,
+[docs/milestones/M6.2.md](../../docs/milestones/M6.2.md) §13.3). Ověřuje
 akceptaci „50 botů chodí po zóně a hráč vidí jen okolí“: každý bot jde stejnou cestou jako
 prohlížeč přes veřejný vstup, tedy HTTP API pod `/api` a Colyseus pod `/ws`
 (`@colyseus/sdk` v Node).
@@ -81,6 +82,17 @@ Co bot dělá:
    a `inventory_delta`; řádek `loot:` v souhrnu ukazuje odeslaná sebrání, sebrané kusy a zlaťáky,
    odmítnutí podle důvodu a počty zpráv inventáře. **Mezera v revizích je chyba vždy**, s `--loot`
    navíc každé sebrání `failed`/`busy` a každé `inventory_rejected` (boti inventářem nehýbou).
+   **Automatické sbírání (M4.10, ADR 0035):** server sám sebere kořist, kterou postava smí vzít,
+   do `balance.loot.auto_pickup_radius_m` (3,5 m), pokud postava neposlala `set_auto_loot {on:
+false}`. `--auto-loot <podíl>` (výchozí 1) určuje podíl botů, kterým zůstane zapnuté (rozložení
+   jako `--run`); ostatní pošlou `set_auto_loot {on: false}` po každém `self`. Každé
+   `inventory_delta` s důvodem `loot` se počítá jako zisk: „ručně“, když na odpověď čekalo vlastní
+   `loot_pickup_nearest`, jinak „automaticky“. `nothing_nearby` je normální (automat byl rychlejší),
+   `busy` u bota se zapnutým automatem taky (automatické sebrání se ještě ukládá; počítá se zvlášť
+   a zkusí se znovu), u bota bez automatu zůstává selháním. Tiché odmítnutí automatu
+   (`loot_rejected` s `auto: true`, plný batoh) se jen počítá. Souhrn má navíc řádek
+   `loot paths:` (automaticky vs. ručně: sebrání, kusy, zlaťáky; odmítnutí automatu, `busy` při
+   automatu, počet botů s automatem).
 10. Dovednosti (M7): s `--attack --skills <podíl>` (výchozí 0) ten podíl botů (rovnoměrně po
     celých kolech tříd, které se střídají podle indexu, takže stejný podíl z každé třídy) použije první známou dovednost své třídy s poškozením na nepřítele (strážce
     `skill.heavy_blow`, runový mág `skill.spark_rune`) na cíl svého auto-útoku, kdykoli podle
@@ -92,14 +104,28 @@ Co bot dělá:
     Souhrn má řádek `skills:` (použití, zásahy, minutí, dokončená a přerušená sesílání,
     `skill_rejected` podle důvodu); do verdiktu nevstupuje. Bez `--attack` je `--skills` chyba
     argumentů. Ostatní zprávy M7 (`effects`, `hotbar`, `hotbar_rejected`) boti ignorují.
-11. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
+11. Rozprostření po světě (M6.2): s `--spread` jsou klikající boti po řadě přiřazeni devíti novým
+    krajům zóny 1 km (`src/world-routes.ts`: Jelení paseky, Vřesové návrší, Lesklé jezero, Mlžná
+    blata, Šerý hvozd, Černé olšiny, Hřbetní skály, Údolí mohyl, Popelavá pustina). Nejdřív běží
+    po cestách (body leží na osách cest generátoru mapy, `ROADS` v
+    `tools/map-gen/src/world-layout.ts`, takže jsou na průchozích buňkách; úseky nejvýš 60 m, bod je
+    splněný do 4 m, po 5 neúspěšných požadavcích se přeskočí) a v cíli bloudí jako obvykle. Když
+    se mapa změní, ověř body proti navigační mřížce bundlu (neprůchozí bod se přeskočí a další body
+    pak bývají `too_far`). Po smrti a oživení pokračuje od
+    nejbližšího bodu trasy (osady jsou body oživení). Řádek `spread:` v souhrnu ukazuje, kolik botů
+    v každém kraji došlo do cíle, splněné a přeskočené body a restarty; JSON má objekt `spread`.
+    Řídící boti (`--steer`) trasy nemají. S `--metrics-url` runner navíc každých 10 s čte
+    `ronnage_process_resident_memory_bytes` a v souhrnu ukáže nejvyšší RSS serveru
+    (`server RSS peak`, JSON `rssPeakBytes`); akceptace M6.2 je `--bots 100 --duration 300 --spread
+--attack --run 0.5` s tick p99 pod 30 ms.
+12. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
     (`playerCount`). Souhrn bere jen vzorky po doběhnutí rampy.
-12. Na konci odejde (consented leave) a runner vypíše souhrn.
+13. Na konci odejde (consented leave) a runner vypíše souhrn.
 
 Bot má obsluhu pro každou zprávu serveru (`BOT_SERVER_MESSAGES` v `src/bot.ts`, nová zpráva
 protokolu je chyba typové kontroly, dokud se tam nezapíše). Zprávy, které nepotřebuje (životy,
-zkušenosti, stav chatu, sezení, oznámení údržby `server_notice` z P1.2, efekty a akční lišta z M7
-a další), přijme naprázdno, takže SDK nevypisuje „onMessage() not registered“. Hlídá to
+zkušenosti, stav chatu, sezení, oznámení údržby `server_notice` z P1.2, efekty a akční lišta z M7,
+odpověď správcovského menu `gm_who` z M4.10 a další), přijme naprázdno, takže SDK nevypisuje „onMessage() not registered“. Hlídá to
 `src/bot.test.ts`.
 
 ## Spuštění
@@ -119,6 +145,9 @@ pnpm loadtest -- --bots 50 --duration 180 --steer 1 --lag 150 --assert-aoi  # to
 pnpm loadtest -- --bots 20 --duration 90 --chat 4                 # akceptace M4.7: boti si píšou bez odmítnutí
 pnpm loadtest -- --bots 20 --duration 90 --attack --loot          # akceptace M5: boti sbírají kořist svých zabití
 pnpm loadtest -- --bots 20 --duration 60 --attack --skills 0.5    # M7: půlka botů používá dovednosti v boji
+pnpm loadtest -- --bots 20 --duration 120 --attack --loot --auto-loot 0.5  # akceptace M4.10: půlka sbírá automaticky, půlka ručně
+pnpm loadtest -- --bots 100 --duration 300 --spread --attack --run 0.5 \
+  --metrics-url http://127.0.0.1:9464/metrics --max-tick-p99-ms 30  # akceptace M6.2: boti po celém světě 1 km
 
 # proti pnpm dev (v .env nastav HTTP_RATE_LIMIT_SCALE=20, metriky jsou na 127.0.0.1:9464)
 pnpm loadtest -- --base-url http://127.0.0.1:5173 \
@@ -145,12 +174,14 @@ nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
 | `--assert-aoi`          | vypnuto                            | selže, když medián viditelných hráčů není menší než medián všech hráčů v zóně, když přišla cesta jinou rychlostí než chůze či běh (M4.5), nebo když řídící bot mezi dvěma `steer_ack` jel rychleji než chůze/běh (M4.6) |
 | `--attack`              | vypnuto                            | boti občas zaútočí na nejbližšího viditelného moba (M3)                                                                                                                                                                 |
 | `--loot`                | vypnuto                            | po každém zabití bot sebere kořist (`loot_pickup_nearest`, nejvýš 1/s; M5, jen s `--attack`); mezera v revizi inventáře, `failed`/`busy` = selhání                                                                      |
+| `--auto-loot <podíl>`   | `1`                                | podíl botů 0–1 se zapnutým automatickým sbíráním kořisti (M4.10); ostatní pošlou `set_auto_loot {on: false}` po každém `self`                                                                                           |
 | `--run <podíl>`         | `0.5`                              | podíl běhajících botů 0–1 (M4.5); rozložený rovnoměrně podle čísla bota                                                                                                                                                 |
 | `--steer <podíl>`       | `0`                                | podíl botů, které řídí zprávou `steer` místo klikání (M4.6), rozložený po dvojicích botů (nezávisle na `--run`); zapíná kontrolu zdí                                                                                    |
 | `--lag <ms>`            | `0`                                | simulovaný round trip provozu řízení u řídících botů, 0–1000 ms (M4.6); polovina každým směrem                                                                                                                          |
 | `--max-desync-m <m>`    | `0.5`                              | limit p95 odchylky předpovědi řídících botů od `steer_ack` (M4.6); dosažení = selhání                                                                                                                                   |
 | `--chat <za minutu>`    | `0`                                | řádky do Okolí na bota a minutu, 0–60 (M4.7); do 6 selže běh při jakémkoli `chat_rejected`                                                                                                                              |
 | `--skills <podíl>`      | `0`                                | podíl botů 0–1, které v boji používají první dovednost s poškozením, kdykoli je připravená (M7); potřebuje `--attack`                                                                                                   |
+| `--spread`              | vypnuto                            | klikající boti nejdřív doběhnou po cestách do jednoho z devíti krajů M6.2 (po řadě), pak bloudí tam (M6.2)                                                                                                              |
 | `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL`                                                                                                                           |
 | `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                                                                                                                                             |
 

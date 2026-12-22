@@ -1,0 +1,559 @@
+/**
+ * M6.2 height model of the client (docs/milestones/M6.2.md §3.3, §10.2, ADR 0039): ONE surface
+ * height for terrain vertices, figures, mobs, loot, props, signposts, markers, labels, the camera
+ * target and picking:
+ *
+ *   ground(x, z)  = heightFieldAt(field, x, z) + cosmetic(x, z)
+ *   surface(x, z) = max(ground, water level)        ← `heightAt` of the world scene
+ *
+ * `cosmetic` is the M4.3 per-ground noise on the 1 m vertex grid (stream bed −0.6 m, ford bed,
+ * flat walkways, small grain elsewhere), so the old valley (field = 0) keeps exactly its look and
+ * heights. The water level of every water cell is the lowest neighbouring land minus 0.15 m (the
+ * M4.3 surface offset), carried into wide water by a breadth-first fill and smoothed: rivers follow
+ * their banks downhill, the lake comes out level. Without a height field everything matches M4.3
+ * (`surfaceHeightAt` of terrain.ts).
+ *
+ * Pure and allocation-free in the hot path (`surfaceAt` runs per figure per frame); tested.
+ */
+import {
+  BIOMES,
+  decodeGroundRuns,
+  decodeHeightField,
+  heightFieldAt,
+  type Biome,
+  type DecodedHeightField,
+  type GroundType,
+  type ZoneScene,
+} from '@ronnage/content-schema';
+import type { CollisionGrid } from '@ronnage/shared';
+import {
+  FLAT_TYPES,
+  FORD_BED_Y,
+  GROUND_HEIGHT_AMPLITUDE,
+  WATER_BED_Y,
+  WATER_SURFACE_Y,
+  decodeGround,
+  hash01,
+  type GroundField,
+} from './ground-palette';
+import { createReliefFieldAt, reliefWeightAt, reliefWeights } from './rock-relief';
+
+/** Salt of the cosmetic height noise (same as terrain.ts `HEIGHT_SALT`). */
+const HEIGHT_SALT = 1;
+/** Smoothing passes over the water levels (rivers fall evenly between their banks). */
+const WATER_SMOOTH_PASSES = 4;
+
+/** Decoded biome grid (8 m cells), row-major palette indices. */
+export interface BiomeField {
+  readonly cols: number;
+  readonly rows: number;
+  readonly cellSize: number;
+  readonly palette: readonly Biome[];
+  readonly cells: Uint8Array;
+}
+
+/** The scene's biome grid, null when the map has none (everything is `valley`). */
+export function decodeBiome(scene: ZoneScene): BiomeField | null {
+  const grid = scene.biome;
+  if (!grid) return null;
+  return {
+    cols: grid.cols,
+    rows: grid.rows,
+    cellSize: grid.cell_size_m,
+    palette: grid.palette,
+    cells: decodeGroundRuns(grid.runs, grid.cols * grid.rows),
+  };
+}
+
+/** Biome at a world point (`valley` outside the grid or without one). */
+export function biomeAt(field: BiomeField | null, x: number, z: number): Biome {
+  if (!field) return 'valley';
+  const col = Math.floor(x / field.cellSize);
+  const row = Math.floor(z / field.cellSize);
+  if (!(col >= 0 && row >= 0 && col < field.cols && row < field.rows)) return 'valley';
+  return field.palette[field.cells[row * field.cols + col] as number] ?? 'valley';
+}
+
+/** Index of a biome in `BIOMES` (stable, for shader attributes and tables). */
+export function biomeIndex(biome: Biome): number {
+  return BIOMES.indexOf(biome);
+}
+
+/** Per-palette-index flags of the cosmetic rules (precomputed: no per-vertex allocation). */
+interface PaletteRules {
+  readonly water: Uint8Array;
+  readonly ford: Uint8Array;
+  readonly flat: Uint8Array;
+  readonly amplitude: Float64Array;
+}
+
+function paletteRules(palette: readonly GroundType[]): PaletteRules {
+  const n = palette.length;
+  const rules = {
+    water: new Uint8Array(n),
+    ford: new Uint8Array(n),
+    flat: new Uint8Array(n),
+    amplitude: new Float64Array(n),
+  };
+  palette.forEach((type, i) => {
+    rules.water[i] = type === 'water' ? 1 : 0;
+    rules.ford[i] = type === 'ford' ? 1 : 0;
+    rules.flat[i] = FLAT_TYPES.has(type) ? 1 : 0;
+    rules.amplitude[i] = GROUND_HEIGHT_AMPLITUDE[type];
+  });
+  return rules;
+}
+
+/**
+ * Cosmetic height of every vertex of the ground grid (`(cols + 1) * (rows + 1)`, row-major from
+ * the NW corner), identical to M4.3 `terrainHeights` (water bed, ford bed, flat walkways, noise
+ * with the largest amplitude of the touching cells) but without per-vertex allocation.
+ */
+export function cosmeticHeights(ground: GroundField): Float32Array {
+  const { cols, rows, cells } = ground;
+  const rules = paletteRules(ground.palette);
+  const stride = cols + 1;
+  const out = new Float32Array(stride * (rows + 1));
+  for (let iz = 0; iz <= rows; iz++) {
+    for (let ix = 0; ix <= cols; ix++) {
+      let water = false;
+      let ford = false;
+      let flat = false;
+      let amplitude = 0;
+      for (let k = 0; k < 4; k++) {
+        const col = ix - 1 + (k & 1);
+        const row = iz - 1 + (k >> 1);
+        if (col < 0 || row < 0 || col >= cols || row >= rows) continue;
+        const p = cells[row * cols + col] as number;
+        if (rules.water[p]) water = true;
+        else if (rules.ford[p]) ford = true;
+        else if (rules.flat[p]) flat = true;
+        else amplitude = Math.max(amplitude, rules.amplitude[p] as number);
+      }
+      out[iz * stride + ix] = water
+        ? WATER_BED_Y
+        : ford
+          ? FORD_BED_Y
+          : flat
+            ? 0
+            : (hash01(ix, iz, HEIGHT_SALT) * 2 - 1) * amplitude;
+    }
+  }
+  return out;
+}
+
+/** The parts of the height model the water level fill reads (tests build them directly). */
+export interface WaterLevelInput {
+  readonly ground: GroundField;
+  /** Smooth relief at a world point (0 without a height field). */
+  fieldAt(x: number, z: number): number;
+}
+
+/** Water this many cells from every shore is open water (a lake), narrower water is a river. */
+const OPEN_WATER_CELLS = 6;
+
+/**
+ * Lakes are level: every connected patch of open water (≥ `OPEN_WATER_CELLS` from any shore),
+ * grown back by twice that many cells (it reaches the corners), takes a low percentile of its own
+ * shore levels (water never stands above its low banks; an islet does not drain it), except cells
+ * whose bed lies above that level (a river running into the lake keeps its bank level). Rivers (narrow) keep their nearest-bank level, so they fall
+ * with the terrain. `order` = water cells in breadth-first order, shore cells (distance 0) first.
+ */
+function flattenOpenWater(
+  cols: number,
+  rows: number,
+  level: Float32Array,
+  distance: Int32Array,
+  order: Int32Array,
+  orderLength: number,
+  bedOf: (cell: number) => number,
+  locked: Uint8Array,
+): void {
+  const count = cols * rows;
+  const label = new Int32Array(count).fill(-1);
+  const minimum: number[] = [];
+  const stack: number[] = [];
+  for (let n = 0; n < orderLength; n++) {
+    const seed = order[n] as number;
+    if ((distance[seed] as number) < OPEN_WATER_CELLS || label[seed] !== -1) continue;
+    const id = minimum.length;
+    minimum.push(Number.POSITIVE_INFINITY);
+    label[seed] = id;
+    stack.push(seed);
+    while (stack.length > 0) {
+      const i = stack.pop() as number;
+      const col = i % cols;
+      const row = (i - col) / cols;
+      const grow = (j: number) => {
+        if (label[j] !== -1 || (distance[j] as number) < OPEN_WATER_CELLS) return;
+        label[j] = id;
+        stack.push(j);
+      };
+      if (col > 0) grow(i - 1);
+      if (col < cols - 1) grow(i + 1);
+      if (row > 0) grow(i - cols);
+      if (row < rows - 1) grow(i + cols);
+    }
+  }
+  if (minimum.length === 0) return;
+  // Grow every core back towards its shores (breadth-first by layers), recording the lowest shore.
+  let frontier: number[] = [];
+  for (let n = 0; n < orderLength; n++) {
+    const i = order[n] as number;
+    if (label[i] !== -1) frontier.push(i);
+  }
+  for (let layer = 0; layer < OPEN_WATER_CELLS * 2 && frontier.length > 0; layer++) {
+    const next: number[] = [];
+    for (const i of frontier) {
+      const col = i % cols;
+      const row = (i - col) / cols;
+      const id = label[i] as number;
+      const spread = (j: number) => {
+        if (distance[j] === -1 || label[j] !== -1) return;
+        label[j] = id;
+        next.push(j);
+      };
+      if (col > 0) spread(i - 1);
+      if (col < cols - 1) spread(i + 1);
+      if (row > 0) spread(i - cols);
+      if (row < rows - 1) spread(i + cols);
+    }
+    frontier = next;
+  }
+  // The lake level: a low percentile of its shore levels (an islet or one low bank must not
+  // drain the whole lake).
+  const shores: number[][] = minimum.map(() => []);
+  for (let n = 0; n < orderLength; n++) {
+    const i = order[n] as number;
+    const id = label[i] as number;
+    if (id >= 0 && distance[i] === 0) (shores[id] as number[]).push(level[i] as number);
+  }
+  shores.forEach((list, id) => {
+    if (list.length === 0) return;
+    list.sort((a, b) => a - b);
+    minimum[id] = list[
+      Math.min(list.length - 1, Math.floor(list.length * LAKE_SHORE_PERCENTILE))
+    ] as number;
+  });
+  for (let n = 0; n < orderLength; n++) {
+    const i = order[n] as number;
+    const id = label[i] as number;
+    if (id < 0 || !Number.isFinite(minimum[id])) continue;
+    // A river entering the lake runs above the lake level: it keeps its own (bank) level.
+    if (bedOf(i) > (minimum[id] as number) - 0.05) continue;
+    level[i] = minimum[id] as number;
+    locked[i] = 1;
+  }
+}
+
+/** Share of a lake's shore levels below its water level (robust low percentile). */
+const LAKE_SHORE_PERCENTILE = 0.1;
+
+/**
+ * Water level of every ground cell (NaN on dry cells): water cells next to land take the lowest
+ * neighbouring land field height + `WATER_SURFACE_Y`, the rest of each water body inherits the
+ * level of the nearest such shore cell (breadth-first), open water (lakes) is levelled at its
+ * lowest shore (`flattenOpenWater`), then a few smoothing passes over water cells. Ford cells count as land (figures wade on the ford bed; the ford's own thin surface is
+ * drawn at `FORD_SURFACE_Y` over the field by the water layer). Pure.
+ */
+export function waterLevels(input: WaterLevelInput): Float32Array {
+  const { cols, rows, cells, palette, cellSize } = input.ground;
+  const rules = paletteRules(palette);
+  const count = cols * rows;
+  const level = new Float32Array(count).fill(Number.NaN);
+  const isWater = (i: number) => rules.water[cells[i] as number] === 1;
+  // Crossings (ford, bridge, boardwalk) lie at or under the water line by design: they never
+  // count as the bank that holds the water up.
+  const crossing = new Uint8Array(palette.length);
+  palette.forEach((type, p) => {
+    crossing[p] = type === 'ford' || type === 'bridge' || type === 'boardwalk' ? 1 : 0;
+  });
+  const centreField = (col: number, row: number) =>
+    input.fieldAt((col + 0.5) * cellSize, (row + 0.5) * cellSize);
+  const queue = new Int32Array(count);
+  let head = 0;
+  let tail = 0;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const i = row * cols + col;
+      if (!rules.water[cells[i] as number]) continue;
+      let lowest = Number.POSITIVE_INFINITY;
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const c = col + dx;
+          const r = row + dz;
+          if ((dx === 0 && dz === 0) || c < 0 || r < 0 || c >= cols || r >= rows) continue;
+          const j = r * cols + c;
+          if (isWater(j) || crossing[cells[j] as number]) continue;
+          lowest = Math.min(lowest, centreField(c, r));
+        }
+      }
+      if (Number.isFinite(lowest)) {
+        level[i] = lowest + WATER_SURFACE_Y;
+        queue[tail++] = i;
+      }
+    }
+  }
+  const shoreCount = tail;
+  // Breadth-first: every water cell inherits the nearest shore level and its distance (cells).
+  const distance = new Int32Array(count).fill(-1);
+  for (let n = 0; n < shoreCount; n++) distance[queue[n] as number] = 0;
+  while (head < tail) {
+    const i = queue[head++] as number;
+    const col = i % cols;
+    const row = (i - col) / cols;
+    const value = level[i] as number;
+    const next = (distance[i] as number) + 1;
+    if (col > 0) visit(i - 1);
+    if (col < cols - 1) visit(i + 1);
+    if (row > 0) visit(i - cols);
+    if (row < rows - 1) visit(i + cols);
+    function visit(n: number): void {
+      if (!isWater(n) || distance[n] !== -1) return;
+      level[n] = value;
+      distance[n] = next;
+      queue[tail++] = n;
+    }
+  }
+  // Levelled lake cells are locked: the smoothing below must not tilt the lake.
+  const locked = new Uint8Array(count);
+  flattenOpenWater(
+    cols,
+    rows,
+    level,
+    distance,
+    queue,
+    tail,
+    (i) => {
+      const col = i % cols;
+      return centreField(col, (i - col) / cols);
+    },
+    locked,
+  );
+  // Water bodies without any shore (a map that is all water): the field's own level.
+  for (let i = 0; i < count; i++) {
+    if (isWater(i) && Number.isNaN(level[i])) {
+      const col = i % cols;
+      level[i] = centreField(col, (i - col) / cols) + WATER_SURFACE_Y;
+    }
+  }
+  if (tail > 0) {
+    const scratch = new Float32Array(count);
+    for (let pass = 0; pass < WATER_SMOOTH_PASSES; pass++) {
+      scratch.set(level);
+      for (let n = 0; n < tail; n++) {
+        const i = queue[n] as number;
+        if (locked[i]) continue;
+        const col = i % cols;
+        let sum = scratch[i] as number;
+        let k = 1;
+        const add = (j: number) => {
+          if (isWater(j)) {
+            sum += scratch[j] as number;
+            k++;
+          }
+        };
+        if (col > 0) add(i - 1);
+        if (col < cols - 1) add(i + 1);
+        if (i >= cols) add(i - cols);
+        if (i + cols < count) add(i + cols);
+        level[i] = sum / k;
+      }
+    }
+  }
+  // Round 2: on steep beds (a stream tumbling down a bank) the water never stands more than
+  // `CASCADE_DEPTH_M` above the field: the breadth-first fill made flat sheets hang in the air
+  // there (white "snow" blobs at the lake horizon); now the surface follows the cascade.
+  for (let n = 0; n < tail; n++) {
+    const i = queue[n] as number;
+    if (locked[i]) continue;
+    const col = i % cols;
+    const row = (i - col) / cols;
+    const x = (col + 0.5) * cellSize;
+    const z = (row + 0.5) * cellSize;
+    const e = 2 * cellSize;
+    const slope =
+      Math.hypot(
+        input.fieldAt(x + e, z) - input.fieldAt(x - e, z),
+        input.fieldAt(x, z + e) - input.fieldAt(x, z - e),
+      ) /
+      (2 * e);
+    if (slope < CASCADE_SLOPE) continue;
+    const cap = input.fieldAt(x, z) + CASCADE_DEPTH_M;
+    if ((level[i] as number) > cap) level[i] = cap;
+  }
+  return level;
+}
+
+/** Bed slope from which water follows its bed (a cascade), and its depth there (m). */
+const CASCADE_SLOPE = 0.12;
+const CASCADE_DEPTH_M = 0.35;
+
+/** The client's terrain height model of one zone scene (built once per scene). */
+export interface TerrainHeights {
+  readonly ground: GroundField;
+  /** Decoded height field, null for a flat map. */
+  readonly field: DecodedHeightField | null;
+  readonly biome: BiomeField | null;
+  /** Cosmetic vertex heights (`cosmeticHeights`). */
+  readonly cosmetic: Float32Array;
+  /** Water level per ground cell (`waterLevels`, NaN = dry). */
+  readonly water: Float32Array;
+  /**
+   * Relief at a world point (0 without a height field): the height field, reshaped into rock forms
+   * on steep unwalkable ground (round 2, `rock-relief.ts`).
+   */
+  readonly fieldAt: (x: number, z: number) => number;
+  /** Raw (bilinear) height field, without the rock relief (0 without a height field). */
+  readonly rawFieldAt: (x: number, z: number) => number;
+  /** Rock relief weight 0–1 at a world point (steep rock = 1; slope rock, cliff boulders). */
+  readonly rockAt: (x: number, z: number) => number;
+  /** The drawn terrain: relief + cosmetic noise (stream beds included). */
+  readonly groundAt: (x: number, z: number) => number;
+  /** Ground or water surface, whichever is higher: where figures stand (`heightAt`). */
+  readonly surfaceAt: (x: number, z: number) => number;
+  /** Water level of the cell containing (x, z), NaN when it is dry. */
+  readonly waterLevelAt: (x: number, z: number) => number;
+  /** Biome at a world point. */
+  readonly biomeAt: (x: number, z: number) => Biome;
+  /** Ground type of the 1 m cell containing (x, z) (`grass` outside). */
+  readonly groundTypeAt: (x: number, z: number) => GroundType;
+  /** Upward surface normal of the drawn terrain (central differences, 0.5 m). */
+  readonly normalAt: (x: number, z: number, out: { x: number; y: number; z: number }) => void;
+}
+
+/** Options of `createTerrainHeights`. */
+export interface TerrainHeightsOptions {
+  /**
+   * The zone's collision grid (the client copy of the server nav grid): walkable cells keep the
+   * raw field height exactly, the rock relief only reshapes blocked ground (`rock-relief.ts`).
+   * `null` = walkability unknown (the grid failed to load): no rock relief at all, so walkable
+   * ground is never lifted. Omitted = relief on all steep ground (synthetic test scenes only).
+   */
+  readonly collision?: CollisionGrid | null;
+}
+
+/** Height model of `scene` (decodes ground, biome and height field once). */
+export function createTerrainHeights(
+  scene: ZoneScene,
+  ground = decodeGround(scene),
+  options: TerrainHeightsOptions = {},
+): TerrainHeights {
+  const field = scene.height ? decodeHeightField(scene.height) : null;
+  const biome = decodeBiome(scene);
+  const cosmetic = cosmeticHeights(ground);
+  const { cols, rows, cellSize, cells, palette } = ground;
+  const stride = cols + 1;
+  const collision = options.collision;
+  const relief =
+    field && collision !== null ? reliefWeights(field, ground, scene.props, collision) : null;
+  const rawFieldAt = field
+    ? (x: number, z: number) => heightFieldAt(field, x, z)
+    : (_x: number, _z: number) => 0;
+  const fieldAt = field && relief ? createReliefFieldAt(field, relief) : rawFieldAt;
+  const rockAt = relief
+    ? (x: number, z: number) => reliefWeightAt(relief, x, z)
+    : (_x: number, _z: number) => 0;
+  const water = waterLevels({ ground, fieldAt });
+
+  const cosmeticAt = (x: number, z: number): number => {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
+    const fx = Math.min(Math.max(x / cellSize, 0), cols);
+    const fz = Math.min(Math.max(z / cellSize, 0), rows);
+    const ix = Math.min(Math.floor(fx), cols - 1);
+    const iz = Math.min(Math.floor(fz), rows - 1);
+    const tx = fx - ix;
+    const tz = fz - iz;
+    const i = iz * stride + ix;
+    const a = cosmetic[i] as number;
+    const b = cosmetic[i + 1] as number;
+    const c = cosmetic[i + stride] as number;
+    const d = cosmetic[i + stride + 1] as number;
+    const north = a + (b - a) * tx;
+    const south = c + (d - c) * tx;
+    return north + (south - north) * tz;
+  };
+  const groundAt = (x: number, z: number) => fieldAt(x, z) + cosmeticAt(x, z);
+  const waterLevelAt = (x: number, z: number): number => {
+    const col = Math.floor(x / cellSize);
+    const row = Math.floor(z / cellSize);
+    if (!(col >= 0 && row >= 0 && col < cols && row < rows)) return Number.NaN;
+    return water[row * cols + col] as number;
+  };
+
+  return {
+    ground,
+    field,
+    biome,
+    cosmetic,
+    water,
+    fieldAt,
+    rawFieldAt,
+    rockAt,
+    groundAt,
+    surfaceAt: (x, z) => {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
+      const base = fieldAt(x, z);
+      // M4.3: never below the water surface (figures at the shore do not sink into the bed).
+      let surface = Math.max(base + cosmeticAt(x, z), base + WATER_SURFACE_Y);
+      const level = waterLevelAt(x, z);
+      if (level > surface) surface = level;
+      return surface;
+    },
+    waterLevelAt,
+    biomeAt: (x, z) => biomeAt(biome, x, z),
+    groundTypeAt: (x, z) => {
+      const col = Math.floor(x / cellSize);
+      const row = Math.floor(z / cellSize);
+      if (!(col >= 0 && row >= 0 && col < cols && row < rows)) return 'grass';
+      return palette[cells[row * cols + col] as number] ?? 'grass';
+    },
+    normalAt: (x, z, out) => {
+      const e = 0.5;
+      const dx = groundAt(x + e, z) - groundAt(x - e, z);
+      const dz = groundAt(x, z + e) - groundAt(x, z - e);
+      const nx = -dx;
+      const ny = 2 * e;
+      const nz = -dz;
+      const length = Math.hypot(nx, ny, nz);
+      out.x = nx / length;
+      out.y = ny / length;
+      out.z = nz / length;
+    },
+  };
+}
+
+/**
+ * Round 3: height of the drawn FAR terrain mesh at a world point (`buildFarArrays`: the relief
+ * field sampled every `spacing × stride` metres, bilinear in between, no cosmetic noise). Far-band
+ * trees and crown shells stand on this instead of `surfaceAt`, so they never hover over convex
+ * ridges where the coarse far mesh is metres lower than the detailed surface. Pure.
+ */
+export function farTerrainHeightAt(
+  heights: TerrainHeights,
+  x: number,
+  z: number,
+  stride = 1,
+): number {
+  if (!heights.field) return 0;
+  const { ground } = heights;
+  const widthM = ground.cols * ground.cellSize;
+  const depthM = ground.rows * ground.cellSize;
+  const spacing = heights.field.spacing * Math.max(1, Math.round(stride));
+  if (!(spacing > 0) || !Number.isFinite(x) || !Number.isFinite(z)) return heights.fieldAt(x, z);
+  const fx = Math.min(Math.max(x, 0), widthM) / spacing;
+  const fz = Math.min(Math.max(z, 0), depthM) / spacing;
+  const ix = Math.floor(fx);
+  const iz = Math.floor(fz);
+  const tx = fx - ix;
+  const tz = fz - iz;
+  const at = (i: number, j: number) =>
+    heights.fieldAt(Math.min(i * spacing, widthM), Math.min(j * spacing, depthM));
+  const a = at(ix, iz);
+  const b = at(ix + 1, iz);
+  const c = at(ix, iz + 1);
+  const d = at(ix + 1, iz + 1);
+  const north = a + (b - a) * tx;
+  const south = c + (d - c) * tx;
+  return north + (south - north) * tz;
+}

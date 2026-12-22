@@ -8,6 +8,9 @@ import {
   FOG_REVEAL_RADIUS_M,
   fogSize,
   isRevealed,
+  loadFogGrid,
+  migrateFogGrid,
+  parseStoredFog,
   revealAround,
   revealedCount,
 } from './fog';
@@ -73,5 +76,59 @@ describe('fog storage format', () => {
     // 3 × 3 = 9 cells → 2 bytes; byte 2 may only use its lowest bit.
     expect(decodeFog(JSON.stringify({ c: 3, r: 3, b: btoa('\u00ff\u0001') }), 3, 3)).not.toBeNull();
     expect(decodeFog(JSON.stringify({ c: 3, r: 3, b: btoa('\u00ff\u0003') }), 3, 3)).toBeNull();
+  });
+});
+
+describe('M6.2 fog migration (32 × 32 → 128 × 128, same key)', () => {
+  it('copies old cell (c, r) to new cell (c, r) and leaves the new area unexplored', () => {
+    const old = createFog(256, 256);
+    revealAround(old, 60, 140, FOG_REVEAL_RADIUS_M);
+    revealAround(old, 250, 250, 10);
+    const next = migrateFogGrid(old, 128, 128);
+    expect(next.cols).toBe(128);
+    expect(next.rows).toBe(128);
+    expect(next.bits).toHaveLength(2048);
+    expect(revealedCount(next)).toBe(revealedCount(old));
+    for (let row = 0; row < 32; row++) {
+      for (let col = 0; col < 32; col++) {
+        expect(isRevealed(next, col, row)).toBe(isRevealed(old, col, row));
+      }
+    }
+    expect(isRevealed(next, 32, 31)).toBe(false);
+    expect(isRevealed(next, 127, 127)).toBe(false);
+    // The source is untouched.
+    expect(old.cols).toBe(32);
+  });
+
+  it('a stored 32 × 32 grid loads into a 1024 m zone migrated, a 128 × 128 one as is', () => {
+    const old = createFog(256, 256);
+    revealAround(old, 128, 128, FOG_REVEAL_RADIUS_M);
+    const { cols, rows } = fogSize(1024, 1024);
+    expect([cols, rows]).toEqual([128, 128]);
+    const migrated = loadFogGrid(encodeFog(old), cols, rows);
+    expect(migrated?.migrated).toBe(true);
+    expect(migrated && revealedCount(migrated.fog)).toBe(revealedCount(old));
+    expect(migrated && isRevealed(migrated.fog, 16, 16)).toBe(true);
+    const again = loadFogGrid(encodeFog(migrated!.fog), cols, rows);
+    expect(again?.migrated).toBe(false);
+    expect(again && revealedCount(again.fog)).toBe(revealedCount(old));
+    expect(loadFogGrid(null, cols, rows)).toBeNull();
+    expect(loadFogGrid('nonsense', cols, rows)).toBeNull();
+  });
+
+  it('a bigger stored grid is cropped (never throws)', () => {
+    const big = createFog(1024, 1024);
+    big.bits.fill(255);
+    const small = migrateFogGrid(big, 32, 32);
+    expect(revealedCount(small)).toBe(1024);
+  });
+
+  it('parseStoredFog rejects bad sizes, lengths and tail bits', () => {
+    expect(parseStoredFog('{"c":0,"r":4,"b":""}')).toBeNull();
+    expect(parseStoredFog('{"c":2000,"r":2000,"b":""}')).toBeNull();
+    expect(parseStoredFog('{"c":4,"r":4,"b":"AAAA"}')).toBeNull();
+    // 3 × 3 = 9 cells = 2 bytes; bit 9 (byte 1, bit 1) lies past the end.
+    expect(parseStoredFog(JSON.stringify({ c: 3, r: 3, b: btoa('\u0000\u0002') }))).toBeNull();
+    expect(parseStoredFog(JSON.stringify({ c: 3, r: 3, b: btoa('\u00ff\u0001') }))?.cols).toBe(3);
   });
 });

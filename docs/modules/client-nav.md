@@ -4,6 +4,11 @@
 > (klávesa `M`) se špendlíkem a prozkoumanými místy a cedule při vstupu do pojmenované oblasti.
 > Specifikace: [docs/milestones/M4.5.md](../milestones/M4.5.md) §7.2–7.5, napojení do aplikace
 > popisuje [client-shell.md](client-shell.md), kontrakty [docs/CONTRACTS.md](../CONTRACTS.md).
+>
+> **M6.2:** po načtení scény zóny otevírá `M` malovaný atlas světa místo mapy zóny a minimapa
+> ořezává jeho obraz (mapa zóny níže zůstává pro zónu bez scény); minimapa ukazuje cestovní kameny,
+> cedule neopakuje stejný kraj a mlha se převádí z 32 × 32 na 128 × 128. Popis:
+> [client-world-map.md](client-world-map.md), cestování [client-travel.md](client-travel.md).
 
 ## Účel
 
@@ -67,7 +72,11 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   `town`, uvnitř městečka se neukazuje) a špendlík; mimo okno se přichytí k okraji se šipkou.
   Vzdálenost pod značkou (od 3 m); když se dvě značky překrývají, vzdálenost má jen důležitější
   (cíl > špendlík > městečko).
-- **Minimapa:** kulatá, vpravo nahoře pod tlačítkem nabídky, 180 px, ostrá i na HiDPI (DPR max. 2).
+- **Minimapa:** kulatá, 180 px, ostrá i na HiDPI (DPR max. 2). Od M4.11 (ADR 0043) sedí přímo
+  v pravém horním rohu (`styles/nav.css` `top: 8px; right: 8px`, bronzový lem); tlačítko nabídky
+  se přesunulo vlevo nahoru. Jméno oblasti a tlačítka přiblížení a otáčení jsou na bronzovém
+  podstavci `.nav-minimap__plinth` zasunutém 22 px pod kruh (prvek vytváří `minimap-view.ts`,
+  vzhled `styles/nav.css`).
   Obrázek zóny se vytvoří jednou na scénu (bez scény jednobarevná plocha velikosti zóny). Poloměr
   24/40/60/72 m podle `interface.minimapZoom`. Nejširší poloměr je schválně menší než serverové
   `max_target_distance_m` (80 m): kliknutí se měří od vykreslené postavy, server od své pozice

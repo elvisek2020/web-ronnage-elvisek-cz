@@ -1,14 +1,15 @@
 /**
  * M7 action bars on PostgreSQL (docs/milestones/M7.md §8.3, ADR 0032): the Drizzle
  * HotbarRepository (round trip, whole-bar replace, foreign key cascade on character delete) and the
- * table's check constraints from migration 0009. Needs a disposable PostgreSQL:
+ * table's check constraints from migration 0009 (M4.10: migration 0011 adds the row type `item`,
+ * ADR 0036). Needs a disposable PostgreSQL:
  * `DATABASE_URL=postgres://... pnpm --filter @ronnage/server test`.
  */
 import { fileURLToPath } from 'node:url';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccountRepository } from '../src/auth/types';
-import type { HotbarRepository } from '../src/characters/hotbars';
+import type { HotbarRepository, HotbarSlots } from '../src/characters/hotbars';
 import type { CharacterRepository } from '../src/characters/types';
 import {
   createAccountRepository,
@@ -98,6 +99,55 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
     expect(await repo.load(other)).toEqual([{ slot: 0, type: 'action', ref: 'attack' }]);
   });
 
+  it('M4.9: writes and reads a 10-slot bar (slots 0–9)', async () => {
+    const characterId = await newCharacter();
+    const bar: HotbarSlots = [
+      { type: 'action', id: 'attack' },
+      { type: 'action', id: 'sit' },
+      { type: 'skill', id: 'skill.heavy_blow' },
+      null,
+      null,
+      null,
+      null,
+      null,
+      { type: 'skill', id: 'skill.iron_skin' },
+      { type: 'action', id: 'attack' },
+    ];
+    await repo.save(characterId, bar);
+    const rows = await repo.load(characterId);
+    expect(rows.map((row) => row.slot)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(rows[8]).toEqual({ slot: 8, type: 'skill', ref: 'skill.iron_skin' });
+    expect(rows[9]).toEqual({ slot: 9, type: 'action', ref: 'attack' });
+    expect(rows[5]).toEqual({ slot: 5, type: 'empty', ref: '' });
+    // Replacing with a 5-slot bar leaves no stale rows 5–9.
+    await repo.save(characterId, bar.slice(0, 5));
+    expect((await repo.load(characterId)).map((row) => row.slot)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('M4.10: round-trips item rows (ref = item id) next to actions and skills', async () => {
+    const characterId = await newCharacter();
+    await repo.save(characterId, [
+      { type: 'action', id: 'attack' },
+      { type: 'item', id: 'item.small_draught' },
+      { type: 'skill', id: 'skill.heavy_blow' },
+      null,
+      { type: 'item', id: 'item.small_draught' },
+    ]);
+    expect(await repo.load(characterId)).toEqual([
+      { slot: 0, type: 'action', ref: 'attack' },
+      { slot: 1, type: 'item', ref: 'item.small_draught' },
+      { slot: 2, type: 'skill', ref: 'skill.heavy_blow' },
+      { slot: 3, type: 'empty', ref: '' },
+      { slot: 4, type: 'item', ref: 'item.small_draught' },
+    ]);
+    // A direct insert of an `item` row passes the check constraint of migration 0011.
+    const other = await newCharacter();
+    await database.db
+      .insert(schema.characterHotbar)
+      .values({ characterId: other, slot: 9, type: 'item', ref: 'item.small_draught' });
+    expect(await repo.load(other)).toEqual([{ slot: 9, type: 'item', ref: 'item.small_draught' }]);
+  });
+
   it('answers no rows for an id that is not a uuid', async () => {
     expect(await repo.load('not-a-uuid')).toEqual([]);
   });
@@ -127,10 +177,11 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
     await expect(
       database.db.insert(schema.characterHotbar).values({ characterId, slot: -1, type: 'empty' }),
     ).rejects.toThrow();
+    // M4.10: `item` is a valid type since migration 0011; an unknown type is still refused.
     await expect(
       database.db
         .insert(schema.characterHotbar)
-        .values({ characterId, slot: 0, type: 'item' as never, ref: 'item.x' }),
+        .values({ characterId, slot: 0, type: 'potion' as never, ref: 'item.x' }),
     ).rejects.toThrow();
     // A refused save keeps the previous bar.
     await repo.save(characterId, [{ type: 'action', id: 'attack' }]);

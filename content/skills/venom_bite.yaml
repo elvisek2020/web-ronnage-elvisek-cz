@@ -1,0 +1,16 @@
+# M6.2 (docs/world/greenhollow-world.md §9.2): mob skill of snakes and hornets. A bite that hurts
+# a little now and poisons for a few seconds (`dot`). Mob skills are instant and aim at an enemy.
+id: skill.venom_bite
+name_key: skill.venom_bite.name
+desc_key: skill.venom_bite.desc
+icon: tendon
+vfx: nature
+level_required: 1
+mp_cost: 0
+cooldown_s: 14
+cast_time_s: 0
+range_m: 2.5
+target: enemy
+effects:
+  - { kind: damage, school: physical, power: 6, scaling: 0.3 }
+  - { kind: dot, school: physical, power: 5, scaling: 0.15, ticks: 4, interval_s: 2 }

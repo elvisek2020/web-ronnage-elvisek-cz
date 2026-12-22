@@ -14,12 +14,16 @@
  * `checkTutorial` matches the ICU arguments of the step texts with the step's `keys`).
  * M4.7 (docs/milestones/M4.7.md §5): optional content/moderation.yaml (`bundle.moderation`, chat
  * limits, report/block rules and the word filter, checked by `checkModeration`).
+ * M6.2 (docs/milestones/M6.2.md §3.10, §4): optional content/visuals/atmosphere.yaml
+ * (`bundle.visuals.atmosphere`, `checkAtmosphere`), map height PNGs and biome layers, and the
+ * world checks of `checkWorldRules` (waystones, respawn points, slopes, mob area distances).
  */
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
 import {
   AppearanceCatalogSchema,
   AssetManifestSchema,
+  AtmosphereSchema,
   AudioManifestSchema,
   BalanceSchema,
   CharacterVisualsSchema,
@@ -59,12 +63,20 @@ import { checkAppearance } from './appearance';
 import { checkAssetManifest, checkVisuals } from './assets';
 import { formatPath, type ContentIssue } from './issues';
 import { issueAt, type Loaded } from './loaded';
-import { checkZoneAgainstMap, importTiledMap, type MapLabelRef } from './maps';
+import {
+  checkAtmosphere,
+  checkWorldRules,
+  checkZoneAgainstMap,
+  importTiledMap,
+  readHeightPng,
+  type MapLabelRef,
+} from './maps';
 import { checkEvents } from './events';
 import { checkInventoryContent } from './inventory';
 import { checkModeration } from './moderation';
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
+import { checkDiscoveryLimits } from './world-limits';
 import { loadYamlFile, type YamlFile } from './yaml-file';
 
 export { formatIssues, type ContentIssue } from './issues';
@@ -86,6 +98,7 @@ export { CHAT_I18N_KEYS } from './chat-i18n-keys';
 export { ACTION_BAR_I18N_KEYS } from './action-bar-i18n-keys';
 export { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
 export { SKILLS_I18N_KEYS } from './skills-i18n-keys';
+export { WORLD_I18N_KEYS } from './world-i18n-keys';
 export { checkSkills, type SkillCheckInput } from './skills';
 export { issueAt, type Loaded } from './loaded';
 
@@ -128,6 +141,8 @@ const CHARACTER_VISUALS_FILE = 'visuals/characters.yaml';
 const WORLD_VISUALS_FILE = 'visuals/world.yaml';
 /** M4.3.1: optional environment (lights, sky, terrain/water detail, ground cover). */
 const ENVIRONMENT_VISUALS_FILE = 'visuals/environment.yaml';
+/** M6.2: optional day cycle, moods, weather, fog and post looks (docs/milestones/M6.2.md §11). */
+const ATMOSPHERE_VISUALS_FILE = 'visuals/atmosphere.yaml';
 /** M4.6: first-steps guide (required, client only). */
 const TUTORIAL_FILE = 'tutorial.yaml';
 
@@ -168,6 +183,12 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     EnvironmentVisualsSchema,
     issues,
   );
+  const atmosphereVisuals = await loadOptionalSingle(
+    contentDir,
+    ATMOSPHERE_VISUALS_FILE,
+    AtmosphereSchema,
+    issues,
+  );
   const tutorial = await loadSingle(contentDir, TUTORIAL_FILE, TutorialSchema, issues);
   const catalogs = new Map<Locale, LoadedCatalog>();
   for (const locale of LOCALES) {
@@ -178,8 +199,15 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   const loaded = collections as LoadedCollections;
   checkReferences(loaded, invalidIds, issues);
   checkZoneMaps(loaded, maps, invalidMapIds, issues);
+  // M6.2 (docs/milestones/M6.2.md §3.10): waystones, respawn points, slopes, mob area rules.
+  issues.push(
+    ...checkWorldRules({ zones: loaded.zones, maps, balance: balance?.value, invalidMapIds }),
+  );
+  if (atmosphereVisuals) issues.push(...checkAtmosphere(atmosphereVisuals));
   if (balance) checkBalanceBounds(loaded, balance.value, issues);
   if (balance) checkProtocolLimits(loaded, balance, issues);
+  // M6.2 review fix: waystones and discoverable areas fit the `discoveries` message.
+  issues.push(...checkDiscoveryLimits(loaded.zones.values()));
   if (balance) checkXpTable(balance, issues);
   // M7 (docs/milestones/M7.md §5.5): skill references, bounds and rules (skills.ts).
   issues.push(
@@ -228,6 +256,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     characterVisuals,
     worldVisuals,
     environmentVisuals,
+    atmosphereVisuals,
     tutorial,
     events,
   ].filter((entry): entry is NonNullable<typeof entry> => entry !== undefined);
@@ -291,6 +320,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       characters: characterVisuals.value,
       world: worldVisuals.value,
       ...(environmentVisuals ? { environment: environmentVisuals.value } : {}),
+      ...(atmosphereVisuals ? { atmosphere: atmosphereVisuals.value } : {}),
     },
     tutorial: tutorial.value,
     i18n,
@@ -337,6 +367,21 @@ async function listYamlFiles(dir: string): Promise<string[]> {
   }
 }
 
+/**
+ * M6.2: imported maps by content (the 1024 m map takes ~0.3 s to import; tests check copies of
+ * the real content many times). The cached `ZoneMap` objects are shared: never mutate them.
+ */
+const MAP_IMPORT_CACHE = new Map<string, { map: ZoneMap; labels: MapLabelRef[] }>();
+const MAP_IMPORT_CACHE_MAX = 4;
+
+function contentHash(text: string, bytes?: Uint8Array): string {
+  let h1 = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h1 = Math.imul(h1 ^ text.charCodeAt(i), 0x01000193);
+  let h2 = 0x811c9dc5;
+  if (bytes) for (const byte of bytes) h2 = Math.imul(h2 ^ byte, 0x01000193);
+  return `${text.length}:${h1 >>> 0}:${bytes?.length ?? -1}:${h2 >>> 0}`;
+}
+
 /** The `label_key`s of one imported map file (M4.2 signposts). */
 interface MapLabels {
   file: string;
@@ -374,6 +419,21 @@ async function loadMaps(
       continue;
     }
     const source = await readFile(join(contentDir, MAPS_DIR, name), 'utf8');
+    // M6.2 (ADR 0039): optional `<name>.height.png` next to the map (16-bit grey).
+    const heightFile = `${MAPS_DIR}/${stem}.height.png`;
+    let heightPng: Uint8Array | undefined;
+    try {
+      heightPng = await readFile(join(contentDir, heightFile));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    const cacheKey = `${file}|${contentHash(source, heightPng)}`;
+    const cached = MAP_IMPORT_CACHE.get(cacheKey);
+    if (cached) {
+      maps.set(mapId, cached.map);
+      mapLabels.push({ file, labels: cached.labels });
+      continue;
+    }
     let data: unknown;
     try {
       data = JSON.parse(source);
@@ -388,7 +448,12 @@ async function loadMaps(
       invalidMapIds.add(mapId);
       continue;
     }
-    const result = importTiledMap(data, file, mapId);
+    const height = heightPng ? readHeightPng(heightPng, heightFile, issues) : undefined;
+    if (heightPng && !height) {
+      invalidMapIds.add(mapId);
+      continue;
+    }
+    const result = importTiledMap(data, file, mapId, height ? { height } : {});
     if (!result.ok) {
       issues.push(...result.issues);
       invalidMapIds.add(mapId);
@@ -396,6 +461,11 @@ async function loadMaps(
     }
     maps.set(mapId, result.map);
     mapLabels.push({ file, labels: result.labels });
+    if (MAP_IMPORT_CACHE.size >= MAP_IMPORT_CACHE_MAX) {
+      const oldest = MAP_IMPORT_CACHE.keys().next().value;
+      if (oldest !== undefined) MAP_IMPORT_CACHE.delete(oldest);
+    }
+    MAP_IMPORT_CACHE.set(cacheKey, { map: result.map, labels: result.labels });
   }
   return maps;
 }

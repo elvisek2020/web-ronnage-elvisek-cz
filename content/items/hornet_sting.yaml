@@ -1,0 +1,8 @@
+# M6.2: regional material of heath (sold to traders from M6).
+id: item.hornet_sting
+name_key: item.hornet_sting.name
+type: material
+rarity: common
+icon: fang
+price: 12
+stackable: true

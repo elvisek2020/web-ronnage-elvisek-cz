@@ -23,6 +23,12 @@ export interface OverlayOptions {
   onClose?: () => void;
   /** A click on the dimmed scrim closes the overlay (default true). */
   closeOnScrim?: boolean;
+  /**
+   * M4.11: while this returns true, `closeTop()` (Esc) leaves the overlay open (and still reports
+   * the key as handled). `handle.close()` and `closeAll()` always close. Used by dialogs with a
+   * request in flight, whose result must not be lost.
+   */
+  keepOpen?: () => boolean;
 }
 
 export interface OverlayHandle {
@@ -36,7 +42,7 @@ export interface OverlayHost {
   open(options: OverlayOptions): OverlayHandle;
   /** Number of open overlays. */
   readonly depth: number;
-  /** Closes the topmost overlay; false when none is open. */
+  /** Closes the topmost overlay (unless its `keepOpen` says no); false when none is open. */
   closeTop(): boolean;
   /** Closes every overlay without restoring focus (navigation to another screen). */
   closeAll(): void;
@@ -103,6 +109,7 @@ interface Entry {
   element: HTMLElement;
   opener: HTMLElement | null;
   onClose: (() => void) | undefined;
+  keepOpen: (() => boolean) | undefined;
   handle: OverlayHandle;
 }
 
@@ -172,6 +179,7 @@ export function createOverlayHost(
           closed = true;
           options.onClose?.();
         },
+        keepOpen: options.keepOpen,
         handle,
       };
       if (options.closeOnScrim !== false) scrim.addEventListener('click', () => handle.close());
@@ -206,7 +214,7 @@ export function createOverlayHost(
     closeTop() {
       const top = stack[stack.length - 1];
       if (!top) return false;
-      close(top, true);
+      if (top.keepOpen?.() !== true) close(top, true);
       return true;
     },
     closeAll() {

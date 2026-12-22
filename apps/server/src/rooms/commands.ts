@@ -25,7 +25,7 @@ import {
  * steering, attack, hit taken, death), so no message needs a "stand first" command in front of it.
  * M7 (M7.md §8.1, ADR 0031): `skill_use` is mapped 1:1 to `skills.use` (`UseSkillPayload`);
  * `hotbar_set` is not a sim command (the room's hotbar service handles it, ADR 0032), so it has no
- * entry here.
+ * entry here. M4.10: `set_auto_loot {on}` is mapped 1:1 to `loot.set_auto` (`SetAutoLootPayload`).
  */
 export const MESSAGE_COMMANDS: Partial<Record<ClientMessageType, string>> = {
   move_to: MOVEMENT_COMMANDS.moveTo,
@@ -45,6 +45,8 @@ export const MESSAGE_COMMANDS: Partial<Record<ClientMessageType, string>> = {
   item_destroy: INVENTORY_COMMANDS.destroy,
   item_use: INVENTORY_COMMANDS.use,
   skill_use: SKILLS_COMMANDS.use, // M7
+  // M4.10 (docs/milestones/M4.10.md §3.1, ADR 0035): automatic loot pickup preference.
+  set_auto_loot: LOOT_COMMANDS.setAuto,
 };
 
 type ValidMessage = Extract<ParseResult, { ok: true }>;

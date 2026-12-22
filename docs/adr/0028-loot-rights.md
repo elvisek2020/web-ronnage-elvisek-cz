@@ -58,3 +58,15 @@ mob))`), ne ze sdíleného proudu. Přidání kořisti tak nezmění průběh bo
   hromadil.
 - Hráč vidí cizí kořist (šedý štítek „cizí“) a ví, kdy bude volná; klient může ukázat odpočet.
 - Odložené: dělení kořisti v partě, kostky (need/greed), zahazování předmětů na zem.
+
+## Dodatek (M4.10, 2026-12-22): kratší ochrana a životnost, automatické sbírání
+
+[ADR 0035](0035-auto-loot-short-drops.md) mění čísla z bodu 3: `balance.loot.protect_s` 30 → **10 s**
+a `despawn_s` 120 → **15 s** (nápad uživatele: kořist má rychle zmizet). Posledních
+`expiry_warning_s` (5 s) nese stav `expiring` (klient bliká). Ochrana zůstává kratší než životnost
+(content-build to hlídá), jinak by cizí kořist nikdy nebyla volná. Cena: ostatní hráči dostanou
+šanci na kořist cizího boje už po 10 s a nesebraná kořist zmizí dřív; automatické sbírání
+(`loot.auto_pickup`, do 3,5 m) ale nikdy nevezme cizí **chráněnou** kořist (stejné `mayPickUp`
+jako ruční sebrání) a jde stejnou transakcí, klíčem `loot_claim` i ledgerem jako bod 4 a 5.
+Pojistka proti zdvojení (bod 5) i pravidlo „nejvíc účinného poškození“ se nemění. Krátká
+životnost navíc drží malý `loot_claim` i počet kořisti na zemi.

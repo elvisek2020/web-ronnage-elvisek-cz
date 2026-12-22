@@ -1,17 +1,20 @@
 /**
  * Action bar of the world HUD (M4.8.1, replaces the M3 attack button and the M4.8 sit button):
- * square slots between the HP and MP orbs.
+ * square slots between the HP and MP gauges (M4.9: rune crystals, `vital-gauge.ts`).
  *
  * M7 (docs/milestones/M7.md §9.4, ADR 0032): the bar is configurable. Each slot holds an entry of
  * the server-side hotbar (`hotbar`; the class default from the skill catalog until it arrives):
  * the built-in actions `attack` (sword for melee classes, staff for casters, by the class
- * `appearance.attack_anim`) and `sit`, a class skill, or nothing. Keys `hotbar_1`…`hotbar_5`
- * (1–5) activate the slots; `F` and `V` keep working. A skill slot shows its icon, a cooldown
+ * `appearance.attack_anim`) and `sit`, a class skill, or nothing. Keys `hotbar_1`…`hotbar_10`
+ * (1–9, 0 since M4.9; 1–5 in M7) activate the slots; `F` and `V` keep working. A skill slot shows its icon, a cooldown
  * sweep (GCD shading on every skill slot), a no-mana tint and a lock badge before the level;
  * right click clears a slot, skill book rows and other slots can be dropped onto it.
  * Key hints come from the key registry (`primaryKeyText`), so rebinding shows the new key.
  * The view models are pure and tested in node; the DOM part only renders them.
+ * M4.10 (ADR 0036): a slot may hold a usable item (`{type: 'item', id}`); its view comes from
+ * `hotbar-item-slot.ts` (icon, count in the bag, greyed at 0, the shared item cooldown).
  */
+import './styles/hotbar-items.css';
 import type { SkillCatalog, SkillIcon } from '@ronnage/content-schema';
 import type { HotbarEntry, SitStateMessage } from '@ronnage/protocol';
 import type { MessageParams, Translate } from '../i18n/translator';
@@ -19,12 +22,22 @@ import { skillOf } from '../skills/catalog';
 import { timerFraction, type Timer } from '../skills/skill-state';
 import { skillTooltipLines } from '../skills/skill-text';
 import { el } from './dom';
+import {
+  ITEM_COOLDOWN_KEY,
+  itemSlotModel,
+  type ItemBarContext,
+  type ItemSlotView,
+} from './hotbar-item-slot';
+import { itemIcon } from './inventory/item-icons';
 import { acceptHotbarDrops, makeHotbarDraggable, type HotbarDragPayload } from './hotbar-drag';
 import { icon, skillIcon, type IconName } from './icons';
 import { restButtonModel } from './rest-model';
 
-/** Number of slots of the M4.8.1 bar (the M7 default `balance.skills.hotbar_slots`). */
-export const ACTION_BAR_SLOTS = 5;
+/**
+ * Default number of bar slots (`balance.skills.hotbar_slots`: 5 in M4.8.1 and M7, 10 since M4.9);
+ * the world HUD passes the content's count (`hotbarSlotsOf`).
+ */
+export const ACTION_BAR_SLOTS = 10;
 
 /** How the class attacks: picks the attack slot icon. */
 export type AttackStyle = 'melee' | 'cast';
@@ -63,7 +76,7 @@ export interface SlotSweep {
 export interface ActionSlotModel {
   /** Position 1..slot count. */
   index: number;
-  kind: 'attack' | 'sit' | 'skill' | 'empty';
+  kind: 'attack' | 'sit' | 'skill' | 'empty' | 'item';
   icon: IconName | null;
   /** M7: icon of a skill slot (null otherwise). */
   skillIcon: SkillIcon | null;
@@ -87,6 +100,8 @@ export interface ActionSlotModel {
   noMana: boolean;
   /** M7: the skill is not learned yet (level badge). */
   locked: boolean;
+  /** M4.10: the item of an item slot (icon, count, first stack), absent otherwise. */
+  item?: ItemSlotView;
 }
 
 export interface ActionBarState {
@@ -121,9 +136,11 @@ export interface ActionBarState {
   /** Running cooldowns at the render moment (skill id → timer) and the global cooldown. */
   cooldowns: Readonly<Record<string, Timer>>;
   gcd: Timer | null;
+  /** M4.10: inventory and item catalog for item slots (absent/null = item slots show no stock). */
+  items?: ItemBarContext | null;
 }
 
-/** The M4.8.1 bar: attack, sit and empty slots. */
+/** The bar without skills: attack, sit and empty slots. */
 export function fallbackEntries(slots = ACTION_BAR_SLOTS): (HotbarEntry | null)[] {
   const entries: (HotbarEntry | null)[] = [
     { type: 'action', id: 'attack' },
@@ -133,7 +150,10 @@ export function fallbackEntries(slots = ACTION_BAR_SLOTS): (HotbarEntry | null)[
   return entries;
 }
 
-export function initialActionBarState(attackStyle: AttackStyle): ActionBarState {
+export function initialActionBarState(
+  attackStyle: AttackStyle,
+  slots = ACTION_BAR_SLOTS,
+): ActionBarState {
   return {
     attackStyle,
     attackKey: null,
@@ -144,8 +164,8 @@ export function initialActionBarState(attackStyle: AttackStyle): ActionBarState 
     autoAttacking: false,
     dead: false,
     sitState: null,
-    entries: fallbackEntries(),
-    slotKeys: Array.from({ length: ACTION_BAR_SLOTS }, () => null),
+    entries: fallbackEntries(slots),
+    slotKeys: Array.from({ length: slots }, () => null),
     skillBookKey: null,
     catalog: null,
     known: null,
@@ -222,7 +242,8 @@ function emptySlot(state: ActionBarState, index: number): ActionSlotModel {
     kind: 'empty',
     icon: null,
     labelKey: 'ui.action_bar.slot_empty',
-    keyHint: null,
+    // M4.9: the key shows on free slots too (dimmed), so the ten positions read as 1–9, 0.
+    keyHint: state.slotKeys[index - 1] ?? null,
     tooltip: [
       state.catalog === null
         ? { key: 'ui.action_bar.empty_hint' }
@@ -307,12 +328,50 @@ function skillSlot(state: ActionBarState, index: number, skillId: string): Actio
   };
 }
 
+/** M4.10: an item slot (the view from `itemSlotModel`, ADR 0036). */
+function itemSlot(state: ActionBarState, index: number, itemId: string): ActionSlotModel {
+  const item = itemSlotModel(
+    itemId,
+    state.items,
+    state.cooldowns[ITEM_COOLDOWN_KEY] ?? null,
+    state.dead,
+  );
+  const nameLine: TooltipLine =
+    item.nameKey === null
+      ? { key: 'ui.hotbar_item.tooltip_use', params: { item: itemId } }
+      : { key: 'ui.hotbar_item.tooltip_use', keyParams: { item: item.nameKey } };
+  const tooltip: TooltipLine[] = [nameLine];
+  if (state.dead) tooltip.push({ key: 'ui.action_bar.disabled_dead' });
+  tooltip.push({ key: 'ui.hotbar_item.count_title', params: { count: item.count } });
+  if (item.count === 0) tooltip.push({ key: 'ui.hotbar_item.none_left' });
+  if (item.sweep)
+    tooltip.push({ key: 'ui.skills.slot_cooldown', params: { seconds: item.sweep.seconds } });
+  tooltip.push({ key: 'ui.skills.slot_clear_hint' });
+  return {
+    ...NO_M7,
+    index,
+    kind: 'item',
+    icon: null,
+    labelKey: item.nameKey ?? 'ui.action_bar.slot_empty',
+    keyHint: state.slotKeys[index - 1] ?? null,
+    tooltip,
+    disabled: item.disabled,
+    active: false,
+    pressed: null,
+    sweep: item.sweep
+      ? { kind: 'cooldown', fraction: item.sweep.fraction, seconds: item.sweep.seconds }
+      : null,
+    item,
+  };
+}
+
 /** All slots of the bar for a state, in order (as many as `state.entries`). */
 export function actionBarModel(state: ActionBarState): ActionSlotModel[] {
   return state.entries.map((entry, i) => {
     const index = i + 1;
     if (entry === null) return emptySlot(state, index);
     if (entry.type === 'skill') return skillSlot(state, index, entry.id);
+    if (entry.type === 'item') return itemSlot(state, index, entry.id);
     return entry.id === 'attack' ? attackSlot(state, index) : sitSlot(state, index);
   });
 }
@@ -378,6 +437,8 @@ interface SlotView {
   sweep: HTMLElement;
   seconds: HTMLElement;
   lock: HTMLElement;
+  /** M4.10: count badge of an item slot. */
+  count: HTMLElement;
   iconKey: string;
   model: ActionSlotModel | null;
 }
@@ -389,6 +450,16 @@ function setAttr(element: HTMLElement, name: string, value: string | null): void
 
 function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
+}
+
+/** M4.10: count badge, `data-item`, rarity colour and the "none left" state of an item slot. */
+function writeItemExtras(slot: HTMLElement, badge: HTMLElement, item: ItemSlotView | null): void {
+  badge.hidden = item === null;
+  setText(badge, item === null ? '' : String(item.count));
+  setAttr(slot, 'data-item', item?.itemId ?? null);
+  slot.classList.toggle('action-slot--none-left', item !== null && item.count === 0);
+  if (item) slot.style.setProperty('--rarity-color', item.color);
+  else slot.style.removeProperty('--rarity-color');
 }
 
 /** Builds the bar (a labelled group of slots); call `render` to fill it. */
@@ -415,10 +486,15 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
     const lock = el('span', { className: 'action-slot__lock', attrs: { 'aria-hidden': 'true' } });
     lock.append(icon('lock', 'icon action-slot__lock-icon'));
     const key = el('kbd', { className: 'action-slot__key', attrs: { 'aria-hidden': 'true' } });
+    const countBadge = el('span', {
+      className: 'action-slot__count',
+      attrs: { 'aria-hidden': 'true' },
+    });
     sweep.hidden = true;
     seconds.hidden = true;
     lock.hidden = true;
-    slot.append(sweep, seconds, lock, key);
+    countBadge.hidden = true;
+    slot.append(sweep, seconds, lock, countBadge, key);
     // A mouse click must not keep the focus on the slot (Space / Enter would press it again);
     // keyboard users still reach it with Tab.
     slot.addEventListener('mousedown', (event) => event.preventDefault());
@@ -437,7 +513,16 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
     );
     acceptHotbarDrops(slot, i, () => count, onDrop);
     element.append(slot);
-    views.push({ element: slot, key, sweep, seconds, lock, iconKey: '', model: null });
+    views.push({
+      element: slot,
+      key,
+      sweep,
+      seconds,
+      lock,
+      count: countBadge,
+      iconKey: '',
+      model: null,
+    });
   }
 
   return {
@@ -449,15 +534,23 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         const view = views[i];
         if (!view) return;
         const slot = view.element;
-        const iconKey = model.skillIcon ? `skill:${model.skillIcon}` : (model.icon ?? '');
+        const iconKey = model.item
+          ? `item:${model.item.icon}`
+          : model.skillIcon
+            ? `skill:${model.skillIcon}`
+            : (model.icon ?? '');
         if (view.iconKey !== iconKey) {
           slot.querySelector('svg.action-slot__icon')?.remove();
-          if (model.skillIcon) slot.prepend(skillIcon(model.skillIcon, 'icon action-slot__icon'));
+          if (model.item) slot.prepend(itemIcon(model.item.icon, 'item-icon action-slot__icon'));
+          else if (model.skillIcon)
+            slot.prepend(skillIcon(model.skillIcon, 'icon action-slot__icon'));
           else if (model.icon) slot.prepend(icon(model.icon, 'icon action-slot__icon'));
           view.iconKey = iconKey;
-          slot.dataset.icon = model.skillIcon ?? model.icon ?? '';
+          slot.dataset.icon = model.item?.icon ?? model.skillIcon ?? model.icon ?? '';
         }
-        for (const kind of ['attack', 'sit', 'skill', 'empty'] as const) {
+        // M4.10: item slot extras (count badge, rarity colour, greyed when none is left).
+        writeItemExtras(slot, view.count, model.item ?? null);
+        for (const kind of ['attack', 'sit', 'skill', 'empty', 'item'] as const) {
           slot.classList.toggle(`action-slot--${kind}`, model.kind === kind);
         }
         setAttr(slot, 'data-skill', model.skillId);

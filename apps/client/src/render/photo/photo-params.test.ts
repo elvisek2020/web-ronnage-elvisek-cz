@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_RENDER_QUALITY } from '../render-quality';
+import { applyQualityOverrides, parsePhotoParams, photoModeRequested } from './photo-params';
+import { PHOTO_VIEWS } from './views';
+
+describe('photo mode URL contract (M6.2)', () => {
+  it('is off without debug=photo', () => {
+    expect(photoModeRequested('?debug=render')).toBe(false);
+    expect(parsePhotoParams('?view=lake_sunset')).toBeNull();
+    expect(photoModeRequested('?debug=render,photo')).toBe(true);
+  });
+
+  it('uses a preset and lets parameters override it', () => {
+    const params = parsePhotoParams('?debug=photo&view=lake_sunset&time=0.3&quality=high');
+    expect(params).toMatchObject({
+      view: 'lake_sunset',
+      x: PHOTO_VIEWS.lake_sunset.x,
+      look: 270,
+      time: 0.3,
+      quality: 'high',
+      hud: false,
+      ui: null,
+      discover: 'all',
+    });
+  });
+
+  it('clamps and falls back on bad values', () => {
+    const params = parsePhotoParams('?debug=photo&tilt=0&dist=99999&weather=snow&figure=dance');
+    expect(params?.view).toBe('custom');
+    expect(params?.tilt).toBe(2);
+    expect(params?.dist).toBe(900);
+    expect(params?.weather).toBe('clear');
+    expect(params?.figure).toBe('none');
+  });
+
+  it('opens the atlas for the atlas view', () => {
+    expect(parsePhotoParams('?debug=photo&view=atlas')?.ui).toBe('atlas');
+  });
+
+  it('parses the awakening burst (W4)', () => {
+    expect(parsePhotoParams('?debug=photo')?.awaken).toBeNull();
+    expect(parsePhotoParams('?debug=photo&awaken=1.5')?.awaken).toBe(1.5);
+    expect(parsePhotoParams('?debug=photo&awaken=99')?.awaken).toBe(3.6);
+  });
+});
+
+describe('applyQualityOverrides (round 1 tuning aid)', () => {
+  it('overrides known fields by type and ignores the rest', () => {
+    const base = DEFAULT_RENDER_QUALITY;
+    const out = applyQualityOverrides(
+      base,
+      '?debug=photo&qset=shadowMapSize:1024,shadows:false,postProcessing:fxaa,nope:1,fogFar:x',
+    );
+    expect(out.shadowMapSize).toBe(1024);
+    expect(out.shadows).toBe(false);
+    expect(out.postProcessing).toBe('fxaa');
+    expect(out.fogFar).toBe(base.fogFar);
+    expect(applyQualityOverrides(base, '?debug=photo')).toBe(base);
+  });
+});

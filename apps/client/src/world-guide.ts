@@ -22,6 +22,7 @@ export function zoneGuideOf(guide: WorldGuide | null, zoneId: string): WorldGuid
 /** Small fixture for client unit tests (numbers as in content/balance.yaml at design time). */
 export const TEST_WORLD_GUIDE: WorldGuide = {
   conBands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 },
+  travel: { waystoneUseRadiusM: 5 },
   zones: {
     'zone.test': {
       areas: [

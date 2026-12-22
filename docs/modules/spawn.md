@@ -146,3 +146,13 @@ cestou (`vitals.died.killer` = sesilatel → `spawn.mob_killed`).
 - Chování slotů, pořadí a proudy náhody se nemění (stávající testy beze změny); sim-runner
   `mob_count_bounded` počítá jen moby slotů.
 - Testy: `spawn.test.ts` (`spawnMobAt and removeMob (M5.1)`).
+
+## M6.2 ([M6.2 §7.3, §8](../milestones/M6.2.md))
+
+- Modul se nemění. Zóna `zone.greenhollow` má po M6.2 kolem 325 živých mobů (29 původních + asi
+  296 v nových regionech, rozmístění W1 v `content/zones/greenhollow.yaml`), všichni vznikají při
+  `spawn.populate` (líné vytváření po oblastech zamítnuto, šetří uspávání v `ai`).
+- Nové šablony (`content/mobs/*.yaml`): 29 běžných a 9 vzácných nebo bosů s id podle M6.2 §8,
+  modely `snake`, `frog`, `wasp`, `stag`, `deer`, `fox`, `bull` a stávající; vzácní (`rank: rare`)
+  se objevují přes `ZoneSpawn.rare`, minibos `stoneback_colossus` je samostatný spawn s `count: 1`
+  a `respawn_s: 600`.

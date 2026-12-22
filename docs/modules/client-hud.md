@@ -1,91 +1,292 @@
-# Bojový HUD: koule životů a many a lišta akcí (`apps/client`, M4.8.1, M7)
+# Bojový HUD: ukazatele životů a many, lišta akcí, okna a horní rozložení (`apps/client`, M4.8.1, M7, M4.9, M4.10, M4.11)
 
 > Nejde o herní modul simulace (`packages/sim`), ale o část klienta: vlastní životy a mana,
-> úroveň, indikátor odpočinku a lišta akcí dole uprostřed obrazovky. Popis a akceptace:
-> [docs/milestones/M4.8.md](../milestones/M4.8.md) §M4.8.1, kontrakty v
-> [docs/CONTRACTS.md](../CONTRACTS.md) (M4.8.1), sezení v [client-mouse.md](client-mouse.md),
+> úroveň a lišta akcí dole uprostřed obrazovky. Popis a akceptace:
+> [docs/milestones/M4.8.md](../milestones/M4.8.md) §M4.8.1, M4.9 (runové ukazatele, lišta s 10
+> sloty, kniha dovedností) v [docs/milestones/M4.9.md](../milestones/M4.9.md) §5.4–§5.6,
+> kontrakty v [docs/CONTRACTS.md](../CONTRACTS.md), sezení v [client-mouse.md](client-mouse.md),
 > ostatní HUD v [client-shell.md](client-shell.md). M7 (nastavitelná lišta, dovednosti, lišty
 > sesílání, ikony účinků): [docs/milestones/M7.md](../milestones/M7.md) §9, kniha dovedností,
-> assist a ostatní části dovedností v [client-skills.md](client-skills.md).
+> assist a ostatní části dovedností v [client-skills.md](client-skills.md). M4.11 (vodorovné
+> ukazatele, tlačítka oken u lišty, nabídka vlevo nahoře, minimapa v rohu, vypínatelný stavový
+> panel): [docs/milestones/M4.11.md](../milestones/M4.11.md) §2–§5, ADR
+> [0043](../adr/0043-hud-layout-settings-tabs.md).
 
 ## Účel
 
 Pruhy životů a many z M3 a samostatná tlačítka „Útok“ a „Sednout si“ (M4.8) nahradil jeden
-celek: červená koule životů vlevo, lišta akcí s pěti sloty uprostřed a modrá koule many vpravo.
-V M4.8.1 šlo jen o klienta (hodnoty ve `vitals`, `progress`, `auto_attack` a `sit_state`).
+celek: ukazatel životů vlevo, lišta akcí uprostřed a ukazatel many vpravo. V M4.8.1 šlo jen
+o klienta (hodnoty ve `vitals`, `progress`, `auto_attack` a `sit_state`).
 
 **M7:** lišta je nastavitelná a uložená na serveru (ADR 0032, zprávy `hotbar` / `hotbar_set`).
-Každý slot drží akci (`attack`, `sit`), dovednost povolání, nebo nic; výchozí lišta je útok,
-sednout a první tři dovednosti třídy. Nad lištou je vlastní lišta sesílání, nad koulí životů
-řada ikon účinků a rámeček cíle má lištu sesílání a ikony účinků cíle.
+Každý slot drží akci (`attack`, `sit`), dovednost povolání, nebo nic. Nad lištou je vlastní lišta
+sesílání, nad ukazatelem životů řada ikon účinků a rámeček cíle má lištu sesílání a ikony účinků
+cíle.
+
+**M4.9:** kulaté skleněné koule z M4.8.1 připomínaly Diablo, proto je nahradily vlastní **runové
+krystaly**: vysoký broušený šestiúhelník (špička nahoře, delší zúžení dole) v rytém bronzovém
+rámu s malou runou nahoře, tekutina stoupá zdola, uprostřed hodnota jako krátký zlomek (aktuální
+nad maximem). Lišta má **10 slotů** (klávesy 1–9 a 0), výchozí lišta je útok, sednout a pak
+dovednosti povolání v pořadí knihy. Čip odpočinku („Odpočíváš (regenerace ×3)“) zmizel: sedící
+postava má štítek nad jménem ([client-mouse.md](client-mouse.md)). Spodní řádek s nápovědou
+ovládání („Levé tlačítko: chůze…“) zmizel úplně, přehled kláves zůstává v Nastavení → Ovládání.
+
+**M4.11 (zpětná vazba hráče po M4.9 a M4.10):** ukazatele životů a many jsou **vodorovné**: jedna
+řada nad lištou, vlevo červený pruh životů, uprostřed kulatý bronzový medailon úrovně, vpravo modrý
+pruh many, zrcadlově (oba se vyprazdňují k medailonu). Lištu na pravém konci pokračuje rám se
+čtyřmi **tlačítky oken** velikosti slotu (Inventář zvýrazněný a s naplněním batohu, Postava,
+Dovednosti, Mapa; v rohu odznak klávesy jako u slotů). Tlačítko „Herní nabídka“ se přesunulo
+**vlevo nahoru** nad stavový panel (Připojeno, jméno, oblast, hráči), minimapa je **v pravém horním
+rohu** (8 px od okrajů, jméno oblasti a tlačítka na bronzovém podstavci pod kruhem) a stavový panel
+jde **vypnout** v Nastavení → Rozhraní (`interface.showStatus`). Jmenovky a popisky ve světě pod
+kusem HUD zeslábnou (viz níže).
+
+**M4.11, první kolo doladění (po revizi screenshotů):** tlačítka oken z bloku 2 × 2 do jedné řady
+v rámu lišty s odznaky kláves a vlastním tooltipem; matná paleta pruhů (mořenová červená, runová
+modrozelená) s rytinou po 10 % místo lesklé červené a modré, výplň začíná až za runovou čepičkou
+(poslední procenta životů nejsou schovaná pod ní), mezera 7 px mezi pruhy a lištou; nízké zdraví od
+30 % s pomalým pulzem výplně a runy a červeným okrajem obrazovky; inventář vpravo dole u tlačítka;
+zeslabení popisků pod HUD.
+
+**M4.11, druhé kolo doladění:** tlačítka oken jsou **samostatná skupina** (tmavá železná „pilulka“
+10 px vpravo od lišty, kulatá tlačítka o 13 % menší než slot, Inventář se zlatým lemem, Mapa
+s ikonou kompasu `compass` místo složené mapy), takže se nečtou jako sloty 11–14; tooltip se
+otevírá nad skupinou a nikdy nezakryje pruh many. Nízké zdraví: rám pruhu a runová čepička
+zčervenají, okraj obrazovky je výraznější (`.low-hp-vignette` silnější gradient a vnitřní záře).
+Na velkých obrazovkách (od 1600 a 1900 px šířky okna) jsou sloty, pruhy a medailon větší
+a čísla v pruzích tučnější; mezi chatem a celkem je 24 px. Pravý okraj celku (tlačítka oken)
+se nikdy nedostane mimo obrazovku ani ve složeném rozložení. Karta průvodce je nahoře v levém
+sloupci (hned pod nabídkou, i se skrytým stavovým panelem), jen při otevřeném panelu postavy
+se vrací nad chat. Minimapa a ostatní prvky obrazovky jsou pod překryvem nabídek
+(`.hud__screen` je vlastní kontext vrstvení, `shell.css`).
+
+**M4.11, třetí kolo doladění:** tlačítka oken nosí **vzhled lišty** – stejný bronzový rám
+(`border-radius` 8 px) a čtvercová lůžka (`--menu-btn`, uvnitř tmavé železo, bronzový lem),
+klávesa vpravo nahoře přesně jako čísla slotů, zaplnění batohu („1/40“) pod ikonou váčku; rám
+skupiny je 2 px užší (`--menu-block` + 2 px, `--cluster-full` 718) a celek drží od pravého okraje
+14 px (dřív 8 px, při měřítku 1,2 působil přilepeně). **Nízké zdraví:** okraj obrazovky jen
+v pásu asi 12 % u krajů (střed zůstává čistý, terén a moby jsou čitelné), nejvýš 40 % krytí
+s pomalým pulzem 2,4 s mezi 22 a 40 %; silnější signál nese pruh (červený rám, pulzující výplň
+a nově žhavý vnitřní lem skla `.gauge--low .gauge__core`). **Medailon úrovně** je o něco větší
+(`--medal` 30–42/44/46 px) s malým nápisem `ui.hud_level.short` („Úr.“) nad číslem, aby „1“ nad
+slotem 1 nevypadala jako klávesa; tooltip a přístupné jméno říkají úroveň i zkušenosti
+(`levelMedallionTooltip`: `ui.hud_level.tooltip` „Úroveň 3 · zkušenosti 120 / 400“, na stropu
+`ui.hud_level.tooltip_max`; `setLevel(level, {xp, xpToNext})` z `progress`). **Jmenovky pod HUD**
+zeslábnou okamžitě (bez přechodu, `.labels > .label--under-hud`), zpět se vrací plynule, takže
+jmenovka pohybujícího se moba nikdy nebliká přes kompas ani rámeček cíle. **Ping** vlevo dole má
+místo tečky tři čárky signálu (tečka stavu připojení je jen ve stavovém panelu). **Minimapa:**
+podstavec se jménem oblasti a tlačítky je zasunutý 22 px pod prstenec a má jeho bronzový lem,
+roh tak působí jako jeden kus. Celek lišty zůstává posunutý doprava od středu tam, kde by jinak
+zasáhl do sloupce chatu (vědomé rozhodnutí; menší sloty kvůli symetrii by zhoršily ovládání);
+výchozí měřítko rozhraní pro 1080p se nemění (nastavení v6 beze změny, hráč si ho zvětší v Rozhraní).
 
 ## Soubory
 
-| Oblast                 | Soubor (`apps/client/src/`)                                                                                                                                                                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sestavení              | `ui/combat-hud.ts` – `createCombatHud` (koule, střed, lišta, rámeček cíle, překryv smrti), `barPercent`                                                                                                     |
-| Koule                  | `ui/orbs.ts` – `createOrb('hp' \| 'mp', t)`, čisté `orbModel`, `lowHpNotice`, `LOW_HP_PCT` (25)                                                                                                             |
-| Lišta akcí             | `ui/action-bar.ts` – `createActionBar`, čisté `actionBarModel`, `initialActionBarState`, `attackStyleOf`, `boundKeyText`; M7 `slotTooltipText`, `skillKnown`, `fallbackEntries`                             |
-| Přetahování            | `ui/hotbar-drag.ts` (M7) – HTML5 drag and drop + náhrada pro dotyk/pero, čisté `decodeDragPayload`, `dropMessages`, `applyHotbarSets`                                                                       |
-| Lišty sesílání, účinky | `ui/skill-hud.ts` (M7) – `createCastBar('own' \| 'target')`, `createEffectRow('self' \| 'target')`                                                                                                          |
-| Ikony                  | `ui/icons.ts` – vlastní SVG `sword`, `staff`, `sit`, M7 `lock` a `SKILL_ICON_PATHS` (ikona pro každé `SKILL_ICONS` id obsahu, `skillIcon(id)`)                                                              |
-| Styly                  | `ui/styles/orbs.css` a M7 `ui/styles/skills.css` (oba importuje `combat-hud.ts`), zbytek rámečku cíle v `ui/hud.css`                                                                                        |
-| Napojení               | `ui/screens/world-hud.ts` (`classId` → `attackStyle`, M7 `activateSlot`/`clearSlot`/`dropOnSlot`/`slots`, `mountSkillBook`), `app.ts` (`setAttackKey`, `setSitKey`, M7 `setSkillContext`, `setSkillSource`) |
-| Testy                  | `ui/combat-hud.test.ts` (čisté modely M4.8.1), M7 `ui/action-bar.test.ts`, `ui/hotbar-drag.test.ts`, `ui/icons.test.ts`                                                                                     |
+| Oblast                 | Soubor (`apps/client/src/`)                                                                                                                                                                                                                                                                  |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sestavení              | `ui/combat-hud.ts` – `createCombatHud` (řada ukazatelů s medailonem, lišta, tlačítka oken, rámeček cíle, překryv smrti), `barPercent`; M4.11 volba `openWindow`, vlastnost `hudMenu`                                                                                                         |
+| Ukazatele (M4.9/M4.11) | `ui/vital-gauge.ts` – `createVitalGauge('hp' \| 'mp', t)`, čisté `gaugeModel`, `lowHpNotice`, `gaugeDigits`, `LOW_HP_PCT` (30); M4.11 vodorovné pruhy                                                                                                                                        |
+| Tlačítka oken (M4.11)  | `ui/hud-menu.ts` – `createHudMenu`, `HUD_MENU_ITEMS`, `HUD_MENU_KEY_ACTIONS`, `HUD_MENU_ICONS`, čisté `hudMenuTooltip`, `hudMenuLabelKey`, `ariaKeyShortcut`, `bagFillText`                                                                                                                  |
+| Horní rozložení        | `ui/screens/world-hud.ts` – sloupec `.hud__topleft` (nabídka + stavový panel), `setStatusBoxVisible`, `hudMenu`; styly `ui/styles/hud-layout.css` (M4.11, importují ho `world-hud.ts` a `hud-menu.ts`)                                                                                       |
+| Lišta akcí             | `ui/action-bar.ts` – `createActionBar`, čisté `actionBarModel`, `initialActionBarState(styl, sloty)`, `attackStyleOf`, `boundKeyText`, `ACTION_BAR_SLOTS` (10); M7 `slotTooltipText`, `skillKnown`, `fallbackEntries`                                                                        |
+| Přetahování            | `ui/hotbar-drag.ts` (M7) – HTML5 drag and drop + náhrada pro dotyk/pero, čisté `decodeDragPayload`, `dropMessages`, `applyHotbarSets`                                                                                                                                                        |
+| Lišty sesílání, účinky | `ui/skill-hud.ts` (M7) – `createCastBar('own' \| 'target')`, `createEffectRow('self' \| 'target')`                                                                                                                                                                                           |
+| Ikony                  | `ui/icons.ts` – vlastní SVG `sword`, `staff`, `sit`, M7 `lock` a `SKILL_ICON_PATHS`, M4.9 runy `rune_life` a `rune_mind`, M4.11 `bag`, `person`, `book`, `map`, `compass` a `iconPaths`                                                                                                      |
+| Styly                  | `ui/styles/gauges.css` (M4.9, nahradil `orbs.css`) a M7 `ui/styles/skills.css` (oba importuje `combat-hud.ts`), zbytek rámečku cíle v `ui/hud.css`                                                                                                                                           |
+| Napojení               | `ui/screens/world-hud.ts` (`classId` → `attackStyle`, M7 `activateSlot`/`clearSlot`/`dropOnSlot`/`slots`, `mountSkillBook`, M4.11 `openWindow`), `app.ts` (`setAttackKey`, `setSitKey`, M7 `setSkillContext`, `setSkillSource`, M4.11 `openHudWindow`, `syncHudMenu`, `setStatusBoxVisible`) |
+| Testy                  | `ui/vital-gauge.test.ts`, `ui/combat-hud.test.ts` (M4.11 `levelMedallionTooltip`), M7 `ui/action-bar.test.ts`, `ui/hotbar-drag.test.ts`, `ui/icons.test.ts`, `ui/hud-scale-css.test.ts`, M4.11 `ui/hud-menu.test.ts`                                                                         |
 
-## Koule
+## Vodorovné ukazatele životů a many (M4.11)
 
-- `role="meter"`, `aria-label` `ui.combat.hp` / `ui.combat.mp`, `aria-valuemin/max/now`
-  a `aria-valuetext` `ui.orbs.hp_valuetext|mp_valuetext {value, max}`. Uvnitř popisek a hodnota
-  `ui.combat.bar_value`.
-- Hladina tekutiny je CSS proměnná `--orb-level` (0–1) nastavená přes `style.setProperty`, žádný
-  inline atribut `style` (CSP).
-- `orbModel` ořízne špatné vstupy (nikdy NaN); `low` = koule životů, živá postava a méně než
-  `LOW_HP_PCT` procent. Nízké zdraví pulzuje (při omezeném pohybu jen statická červená záře)
-  a skrytá živá poznámka `.orb__sr` jednou za každý pokles řekne `ui.orbs.hp_low`
-  (`lowHpNotice`: `announce` / `clear` / `keep`).
+M4.9 měl vysoké runové krystaly po stranách lišty; hráč chtěl ukazatele vodorovně, proto je M4.11
+přestavěl na dva pruhy v jedné řadě nad lištou (`.vitals`, `data-testid=vitals`): pruh životů,
+medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
+
+- Struktura: `.gauge.gauge--hp|mp` (`role="meter"`, `data-testid=gauge-hp|gauge-mp`) → bronzový
+  rám `.gauge__frame` s ostrou špičkou na vnitřním konci (k medailonu; `clip-path: polygon`) →
+  tmavé kouřové sklo `.gauge__core` (dvoupixelový bronzový pás a tmavá linka) s vrstvami
+  `.gauge__trail` (stopa ztráty), `.gauge__fill` (tekutina) a `.gauge__shine` (odlesk nahoře),
+  nad nimi jemné rytiny po desetinách (`.gauge__core::after`). Na vnějším konci kulatá bronzová
+  čepička `.gauge__cap` s runou (`svg.gauge__rune`, `rune_life` / `rune_mind`), uprostřed skla
+  hodnota `.gauge__text` „180 / 240“ (`ui.combat.bar_value`, tabulkové číslice).
+- Zrcadlení: životy se ořezávají zprava (`clip-path: inset(0 calc((1 − level) × 100 %) 0 0)`),
+  mana zleva, takže oba pruhy se vyprazdňují k medailonu. Hladina je CSS proměnná `--gauge-level`
+  (0–1) přes `style.setProperty`, žádný inline atribut `style` (CSP). Ořez místo `scaleX`, aby
+  přechod barvy stál a hýbal se jen okraj (0,3 s).
+- Stopa ztráty: stejný ořez se zpožděním (0,6 s po 0,25 s), světlá barva (pro životy teplá, pro
+  manu bledě modrá); je pod tekutinou, takže při léčení není vidět.
+- Rozměry: výška `--vital-h` (16 px až `--vital-max`: 24 px, od šířky okna 1600 px 26 px, od
+  1900 px 28 px), medailon `--medal` (26 px až `--medal-max` 36/38/40 px), mezera `--vital-gap`
+  (= mezera slotů), pruhy si dělí zbytek šířky lišty (`flex: 1 1 0`). Ve stejných schodech roste
+  i `--slot-max` (46/50/52 px), takže celek drží svůj podíl velké obrazovky. Písmo tučné,
+  `0,55 × --vital-h` (11–15 px), od 5 číslic (`data-digits`, `gaugeDigits`) 11 px; podle vlastní
+  šířky pruhu (container queries v místních px) pod 150 px 11 px, pod 110 px 10 px.
+- `aria-label` `ui.combat.hp` / `ui.combat.mp`, `aria-valuemin/max/now`, `aria-valuetext`
+  `ui.orbs.hp_valuetext|mp_valuetext {value, max}` (klíče si nechaly jméno z M4.8.1), `title`
+  `Zdraví: 180 / 240`. `gaugeModel` ořízne špatné vstupy (nikdy NaN); `low` = ukazatel životů,
+  živá postava a méně než `LOW_HP_PCT` (30) procent. Nízké zdraví: bronzový rám a lem runové
+  čepičky zčervenají (druhé kolo: stav je vidět i mezi pulzy), rám červeně září a pulzuje,
+  výplň a runová čepička pomalu pulzují (1,6 s) a okraje obrazovky zčervenají
+  (`.low-hp-vignette`, prvek `CombatHud.elements[0]`, `z-index: -1` uvnitř kontextu vrstvení
+  `.hud__screen`, tedy pod všemi panely HUD, bez vstupu; druhé kolo: gradient od 60 % poloměru
+  do 58 % neprůhlednosti a vnitřní záře `box-shadow`, přes světlou trávu byl okraj skoro
+  neviditelný); při omezeném pohybu jen statická záře a tón a bez přechodů. Skrytá živá poznámka
+  `.gauge__sr` jednou za každý pokles řekne `ui.orbs.hp_low` (`lowHpNotice`). Prázdný pruh má
+  šedou runu, po smrti jsou ukazatele odbarvené (`combat-hud--dead`).
+- Medailon úrovně `.action-bar__level` (`role="img"`, `aria-label` a `title`
+  `ui.action_bar.level_label {level}`) je kulatý bronzový kroužek mezi pruhy s číslem úrovně
+  (celé slovo „Úroveň“ se do kroužku nevejde, je v tooltipu a jménu); do první zprávy `progress`
+  skrytý.
+
+## Tlačítka oken u lišty (M4.11)
+
+- `nav.hud-menu` (`aria-label` `ui.hud_menu.label` „Okna“, `data-testid=hud-menu`) vpravo od
+  lišty uvnitř `.combat-hud`, takže se s celkem posouvá i skládá. Od druhého kola doladění
+  samostatná skupina `--menu-gap` (6–10 px) vpravo od lišty; od třetího kola ve vzhledu lišty:
+  stejný bronzový rám (`border-radius: 8px`) vysoký jako lišta se čtvercovými lůžky
+  (`border-radius: 5px`, uvnitř tmavé železo, bronzový lem; menší a tmavší než sloty, takže se
+  nečtou jako sloty 11–14): **Inventář** (zlatý lem, o tlačítko hráč žádal), Postava, Dovednosti,
+  Mapa.
+- Každé je `button.hud-menu__button` (`data-testid=hud-menu-<id>`, `aria-pressed`,
+  `aria-keyshortcuts` jen pro písmena, číslice a F1–F24, `ariaKeyShortcut`) s vlastní ikonou
+  (`bag` = váček se staženým hrdlem, ne taška s uchem, aby se nepletl se zámkem nenaučené
+  dovednosti; `person`, `book`, od druhého kola `compass` = kruh s ryskami a šikmou střelkou,
+  složená mapa `map` byla knize moc podobná), skrytým popiskem `ui.hud_menu.<id>` (`aria-label`),
+  klávesou vpravo nahoře (`.hud-menu__key`, od třetího kola bez destičky, na stejném místě
+  a stejným písmem jako `1`–`0` slotů; bez klávesy skrytá) a vlastním tooltipem `.hud-menu__tip` (`ui.hud_menu.tooltip {label, key}`,
+  „Inventář (I)“, při najetí i fokusu z klávesnice nad skupinou; u prvních dvou tlačítek se
+  rozbalí doprava, u posledních dvou doleva, takže nikdy nesahá přes pruh many ani mimo obrazovku;
+  nativní `title` už není). Inventář má navíc
+  naplnění batohu „12/40“ pod zvednutou ikonou váčku (od třetího kola uvnitř lůžka u spodního okraje) (`setBagFill`, čisté `bagFillText`, z `InventoryModel.usedBagSlots`
+  a `bagSlots` v `syncHudMenu`; plný batoh červeně, bez načteného inventáře skryté).
+  `setKeys(bindings)` volá `App` při vstupu do světa a při změně kláves v nastavení, takže odznak
+  i tooltip sledují přemapování.
+- Velikost (třetí kolo): `--menu-btn = --slot-size × 0,87` (40 px při plné velikosti), mezera
+  `--slot-gap`, rám vysoký jako lišta (`--bar-h`) s jejím odsazením; šířka
+  `--menu-block` = `--menu-gap` + 4 tlačítka + 3 mezery + 2 × `--bar-pad` + 2 px (199 px při
+  plné velikosti). Celek = lišta 519 + 199 = `--cluster-full` 718, na podlaze 30 px slotů
+  `--cluster-min` 476 px; pravý okraj celku drží 14 px od kraje obrazovky. Otevřený panel: zlatý lem, světlo uvnitř a značka nad tlačítkem.
+- Klik volá stejné metody `App` jako klávesy (`openHudWindow` → `toggleInventory`, `toggleStats`,
+  `toggleSkillBook`, `toggleMap`), takže kroky průvodce `open_panel` fungují. Klik myší tlačítku
+  fokus nenechá (mezerník by ho stiskl znovu a herní klávesy musí jít dál), z klávesnice fokus
+  zůstává. Inventář má vlastní zvuky otevření, proto `data-ui-sound="off"`.
+- Stav `aria-pressed` a `.hud-menu__button--open` nastavuje `App.syncHudMenu` po každém přepnutí
+  a v každém snímku světa (`worldFrame`), takže sedí i po zavření přes `Esc`, vlastní tlačítko
+  panelu nebo překryv (mapa, inventář); `setOpen` sahá do DOM jen při změně.
+
+## Horní rozložení a stavový panel (M4.11)
+
+- `createWorldHud` dává tlačítko „Herní nabídka“ a stavový panel do jednoho sloupce
+  `.hud__topleft` (vlevo nahoře 12/12 px, mezera 6 px): nahoře `.hud__menu` (34 px vysoké, při
+  zobrazeném popisku stejně široké jako panel, 180 px), pod ním `.hud__info`. Minimapa je
+  v pravém horním rohu (`styles/nav.css`, `top: 8px; right: 8px`, bronzový kruh), pod ní
+  bronzový podstavec `.nav-minimap__plinth` (zasunutý 22 px pod kruh; prvek vytváří
+  `ui/nav/minimap-view.ts`, vzhled `styles/nav.css`) s názvem oblasti a tlačítky
+  přiblížení a otáčení.
+- Token `--topleft-bottom` na `.screen--world` (`styles/hud-layout.css`) = spodní okraj sloupce +
+  vzduch: 184 px (12 + 34 + 6 + panel s pěti řádky 115 + 16, zaokrouhleno; druhé kolo přidalo
+  4 px, aby pod panelem zůstalo aspoň 8 px i s vyšším systémovým písmem) a 58 px
+  s `data-status-box="off"`. Karta průvodce je od druhého kola nahoře v levém sloupci
+  (`.hud__left > .hud__tutorial { margin-bottom: auto }`, sloupec je zarovnaný dolů), takže skrytý
+  panel nenechá díru nad kartou; dokud je otevřený panel postavy (stejné místo vlevo nahoře),
+  karta se vrátí nad chat. Od něj začíná levý
+  sloupec `.hud__left` (průvodce a chat, `hud.css`), panel postavy `.hud__stats`
+  (`controls.css`), náhradní umístění průvodce (`tutorial.css`) a výška seznamu chatu
+  (`chat.css`: `100vh / měřítko − 194px − --topleft-bottom − --cluster-lift`).
+- Úzká okna: pod místní šířkou 640 px (`--hud-width` = `100vw / --ui-scale`; media query by
+  viděla skutečnou šířku okna, ne zvětšenou) se popisek nabídky schová na nulovou šířku a zbude
+  ikona (stejný schod `clamp(0px, (šířka − 640px) × 1000, 1px)` jako u spodního celku; do
+  prvního kola doladění 1100 px, ale ikona nad 180 px širokým panelem při 1024 px působila
+  nevyváženě a kompas si místo po stranách hlídá sám);
+  `aria-label` tlačítka zůstává. Kompas (`nav.css`) je navíc nejvýš `--hud-width − 416 px` široký
+  (aspoň 160 px), aby se při velkém měřítku nepřekryl s minimapou v rohu ani se sloupcem vlevo.
+  Karta průvodce je na úzkých šířkách nejvýš `--hud-width / 2 − 140 px` široká (aspoň 220 px), aby
+  nesahala pod rámeček cíle, který pruhy údržby a invaze posunou dolů.
+- **Nejvyšší měřítko (oprava 4. kola M4.11):** v příliš nízkém levém sloupci se karta průvodce
+  smrskne (`min-height: 0`, obsah se posouvá uvnitř) místo toho, aby sloupec zarovnaný dolů
+  přetekl nahoru přes stavový panel; když horní střední pás (údržba, invaze, odměna) sahá pod
+  sloupec vlevo nahoře, karta začne 6 px pod ním. S viditelným rámečkem cíle se seznam chatu
+  zkrátí tak, aby chat začínal 8 px pod rámečkem, ale jen když chat sahá pod rámeček
+  (`--chat-meets-target`, úzká místní šířka); aspoň jeden řádek zůstane. Nápis údržby
+  (`maintenance.css`) má šířku v místních px (`100vw / --ui-scale − 440px`, jako nápis události)
+  a pod místní šířkou 830 px rezervuje druhý řádek podrobností (`--maintenance-banner-h` 72 px
+  místo 54 px). Ověřeno v prohlížeči: 1024 × 768, 1280 × 720, 1600 × 900 a 1920 × 1080 při
+  měřítku 1, 1,2 a 1,4, s nápisy i bez nich a se skrytým stavovým panelem, bez překryvů.
+- **Pravý sloupec a okna při velkém měřítku (živá zkouška sloučeného vydání):** token
+  `--topright-bottom` = spodní okraj minimapy s podstavcem + 9 px (250 px, se skrytou mapou
+  44 px), od něj začíná panel cestovního kamene ([client-travel.md](client-travel.md)). Panel
+  postavy `.hud__stats` leží nad seznamem zpráv chatu (`z-index: 2`, skoro neprůhledný podklad),
+  nechává volný řádek pro psaní a jeho výška se dělí `--ui-scale`. Stejně se dělí `vw`/`vh` všech
+  překryvných oken (`shell.css`, `settings.css`, `settings-tabs.css`, `nav.css`, `lobby.css`,
+  `admin.css`): nedělené jednotky při měřítku 1,4 posílaly „Zavřít“ mimo obrazovku. Upozornění
+  a hlášky (`.hud__notice`, `.hud__toast`) se s viditelným rámečkem cíle posunou o 50 px pod něj.
+- `WorldHud.setStatusBoxVisible(visible)` (`settings.interface.showStatus`, výchozí zapnuto; `App`
+  ho volá při vstupu do světa a v odběru nastavení, stejně jako `showPing`): nastaví
+  `data-status-box="on"|"off"` na obrazovce světa; vypnutý panel dostane `.hud__info--off` (vizuálně
+  skrytý ořezem, ne `display: none`, takže živá oblast `role=status` dál hlásí změny připojení).
+  Dokud je panel vypnutý a spojení není `connected`, ukáže tlačítko nabídky tečku
+  `.hud__menu-status[data-state]` v barvách stavu a `title` `ui.status_box.menu_status {status}`.
 
 ## Lišta akcí
 
 **M7 – nastavitelná lišta** (podrobnosti [client-skills.md](client-skills.md)):
 
-- Počet slotů = `balance.skills.hotbar_slots` (5) z katalogu dovedností. Obsah slotů je
+- Počet slotů = `balance.skills.hotbar_slots` z katalogu dovedností (M4.9: **10**, meze
+  `HOTBAR_SLOT_BOUNDS` 2–10; bez katalogu `FALLBACK_HOTBAR_SLOTS` 10). Obsah slotů je
   `ActionBarState.entries` (`hotbar` ze serveru; než dorazí, výchozí lišta třídy z katalogu
-  `defaultHotbar`). Druhy slotů: `attack`, `sit`, `skill`, `empty` (neznámá dovednost = prázdný).
-- Klávesy `hotbar_1`…`hotbar_5` (výchozí 1–5) aktivují sloty, nápověda v rohu je jejich klávesa
-  (u útoku a sednutí při nepřiřazené klávese slotu dál `F` / `V`). `F` a `V` fungují dál.
+  `defaultHotbar`: útok, sednout, dovednosti povolání v pořadí knihy, zbytek prázdný). Druhy slotů:
+  `attack`, `sit`, `skill`, `empty` (neznámá dovednost = prázdný).
+- Klávesy `hotbar_1`…`hotbar_10` (výchozí 1–9 a 0, nastavení v6) aktivují sloty, nápověda v rohu
+  je jejich klávesa (u útoku a sednutí při nepřiřazené klávese slotu dál `F` / `V`; M4.9 ji
+  ukazuje tlumeně i prázdný slot, takže deset pozic čte jako 1–9, 0). `F` a `V` fungují dál.
 - Slot dovednosti: ikona dovednosti, tooltip (`slot_skill_hint {key, name}`, úroveň, čísla, popis,
   účinky, pak stav), vypnutý (`aria-disabled`) před naučením (zámek, `slot_locked`), po smrti,
   při sesílání jiné dovednosti a u dovednosti na nepřítele bez živého moba v cíli
   (`error.skill_no_target` / `error.skill_invalid_target`). Odpočet obnovení je kuželový přechod
   `--sweep` přes slot se zbývajícími sekundami, globální obnovení (GCD) světlejší stín všech
   připravených slotů dovedností, nedostatek many modrý nádech (`slot_no_mana`), sesílaná dovednost
-  fialově zvýrazněná. Obnovení slot nevypíná, rozhoduje server.
-- Pravé tlačítko na slotu ho vyprázdní (`hotbar_set {slot, entry: null}`), přetažení řádku knihy
-  dovedností na slot ho nastaví, přetažení slotu na slot je prohodí (dvě `hotbar_set`). Změna se
-  ukáže hned (optimisticky), `hotbar` ji potvrdí, `hotbar_rejected` vrátí poslední potvrzenou lištu
-  a ukáže důvod.
+  fialově zvýrazněná. Všechno platí pro všech 10 slotů. Obnovení slot nevypíná, rozhoduje server.
+- Pravé tlačítko na slotu ho vyprázdní (`hotbar_set {slot, entry: null}`), přetažení položky
+  knihy dovedností na slot ho nastaví, přetažení slotu na slot je prohodí (dvě `hotbar_set`). Změna
+  se ukáže hned (optimisticky), `hotbar` ji potvrdí, `hotbar_rejected` vrátí poslední potvrzenou
+  lištu a ukáže důvod. Uložená vlastní lišta z doby pěti slotů se nedoplňuje: sloty 6–10 začnou
+  prázdné (rozhodnutí M4.9.md §12).
 - Prázdný slot: čárkovaný rámeček, tooltip `ui.skills.slot_empty_hint {key}` (klávesa knihy
-  dovedností); bez katalogu (starší bundle) zůstává M4.8.1 lišta s `ui.action_bar.empty_hint`.
+  dovedností); bez katalogu (starší bundle) `ui.action_bar.empty_hint`.
 - Časové části (obnovení, GCD, sesílání, účinky) čte `CombatHud` ze `SkillHudSource`: lišty
   sesílání každý snímek, lištu a řady účinků desetkrát za sekundu (jen když něco běží); tooltip se
   přepočítává jen při změně.
 
-**M4.8.1 (výchozí rozložení):**
+**M4.10 – předměty na liště** ([ADR 0036](../adr/0036-hotbar-items.md), podrobnosti
+[client-inventory.md](client-inventory.md)):
 
-- Skupina s popiskem `ui.action_bar.label`, přesně `ACTION_BAR_SLOTS` (5) slotů:
+- Nový druh slotu `item` (`{type: 'item', id}` = šablona použitelného předmětu). `action-bar.ts`
+  se změnil jen minimálně: stav má
+  nepovinné `ActionBarState.items` (`{items: InventoryModel.entries(), catalog}`, `app.ts` ho
+  posílá přes `setSkillContext({items})` při každé změně inventáře), slot dostane pohled z
+  `itemSlotModel` (`ActionSlotModel.item`), vykreslí ikonu předmětu (`itemIcon`), odznak počtu
+  vpravo dole, barvu vzácnosti (`--rarity-color`) a při 0 kusech třídu `action-slot--none-left`
+  (zašedlá ikona, záznam zůstává). Odpočet je stejný kuželový přechod jako u dovedností
+  (`SlotSweep` druhu `cooldown`); sdílené přebíjení předmětů jde v `cooldowns` pod klíčem
+  `ITEM_COOLDOWN_KEY`. Tooltip: `ui.hotbar_item.tooltip_use {item}`, `count_title {count}`,
+  `none_left`, odpočet, `slot_clear_hint`.
+- Kód nepředpokládá počet slotů (testy pro 5 i 10 slotů); rozložení, velikosti a počet slotů
+  zůstávají na M4.9.
+
+**Akce útok a sednutí (z M4.8.1):**
+
+- Skupina s popiskem `ui.action_bar.label`:
   1. **útok** – ikona meče, nebo hole, když má třída `appearance.attack_anim: cast`
      (`attackStyleOf(classId, renderCatalog().classes)`, neznámá třída = meč); nápověda klávesy,
      červené zvýraznění při běžícím auto-útoku; vypnutý bez živého vybraného moba nebo po smrti;
   2. **sednout si / vstát** – `aria-pressed`, zelené zvýraznění vsedě (`restButtonModel`
-     z `ui/rest-model.ts`); vypnutý po smrti;
-  3. – 5. prázdné čárkované rámečky (`ui.action_bar.slot_empty`, tooltip
-     `ui.action_bar.empty_hint`; v M7 první tři dovednosti třídy).
+     z `ui/rest-model.ts`); vypnutý po smrti.
 - Vypnutý slot má `aria-disabled` (klik se ignoruje) místo atributu `disabled`, takže tooltip se
   ukáže i tak. Po kliknutí myší fokus na slotu nezůstane, `Tab` se na něj dostane.
 - Tooltipy: `ui.action_bar.attack_hint {key}` / `attack_hint_unbound`, `attack_no_target`,
   u vybraného cíle, na který zaútočit nejde, důvod `attack_target_dead` (mrtvý mob,
-  `ActionBarState.targetDead`) nebo `attack_not_attackable` (hráč), `attack_active`, `disabled_dead`, `ui.rest.sit` / `ui.rest.stand`, `ui.rest.button_hint {key}` /
+  `ActionBarState.targetDead`) nebo `attack_not_attackable` (hráč), `attack_active`,
+  `disabled_dead`, `ui.rest.sit` / `ui.rest.stand`, `ui.rest.button_hint {key}` /
   `ui.action_bar.sit_hint_unbound`.
 - Klávesy: `CombatHud.setAttackKey(text | null)` a `setSitKey(text | null)` dostávají
   `primaryKeyText(bindings, 'attack' | 'sit', t)`; `App.enterWorld` je volá při vstupu a odběr
@@ -93,67 +294,122 @@ sednout a první tři dovednosti třídy. Nad lištou je vlastní lišta sesíl�
 
 ## Střed a stavy
 
-- Nad lištou čip odpočinku (`.hud__rest`, `role="status"`, `data-testid=rest-indicator`,
-  `ui.rest.indicator {factor}`) a odznak úrovně (viditelně `ui.progress.level`, `aria-label`
-  a `title` `ui.action_bar.level_label {level}`).
+- M4.11: odznak úrovně nad lištou nahradil medailon v řadě ukazatelů (viz výše), řádek
+  `.action-bar__top` zmizel. M4.9: čip odpočinku `.hud__rest` už není.
 - Kontejner `.combat-hud` (`data-testid=combat-hud`) nese třídy `combat-hud--attacking`,
-  `--sitting`, `--dead`, `--low-hp`. `CombatHud.elements` zůstává `[vlastní, cíl, smrt]`.
-- M7: nad odznakem úrovně vlastní lišta sesílání (`.cast-bar--own`, `ui.cast.casting {name}`,
-  zbývající sekundy `ui.cast.remaining`, po přerušení krátce `ui.cast.interrupted`), nad koulí
-  životů řada vlastních účinků (`.effect-row--self`, `data-testid=effects-self`), v rámečku cíle
-  pod pruhem života lišta sesílání cíle a řada jeho účinků (`effects-target`). U hráče v cíli
-  ukazuje rámeček i cíl cíle (`PlayerState.targetId`).
+  `--sitting`, `--dead`, `--low-hp` a CSS proměnnou `--bar-slots` (skutečný počet slotů pro šířku
+  středu). `CombatHud.elements` zůstává `[vlastní, cíl, smrt]`.
+- M7: nad řadou ukazatelů vlastní lišta sesílání (`.cast-bar--own`, `ui.cast.casting {name}`,
+  zbývající sekundy `ui.cast.remaining`, po přerušení krátce `ui.cast.interrupted`; M4.11:
+  uprostřed, 44 % šířky lišty), nad pruhem životů řada vlastních účinků (`.effect-row--self`,
+  `data-testid=effects-self`; M4.11: hned nad řadou ukazatelů vlevo, 28 % šířky lišty, tedy pět
+  ikon vedle lišty sesílání, další řady rostou nahoru), v rámečku cíle pod pruhem života lišta sesílání cíle a řada jeho
+  účinků (`effects-target`). U hráče v cíli ukazuje rámeček i cíl cíle (`PlayerState.targetId`).
 
-## Rozmístění (`ui/styles/orbs.css`)
+## Rozmístění (`ui/styles/gauges.css`)
 
-- Dole uprostřed, `bottom: 64px` (nad nápovědou ovládání, pilulkou běhu a odezvou jako dřív
-  panel). Levý okraj je `max(50 %, min(pravý okraj chatu + polovina celku, 100 % − polovina celku
-− 8 px))` se stejným vzorcem šířky jako chat (`max(260px, min(400px, 40vw))`), takže celek
-  nevleze pod sloupec `.hud__left` a pravým okrajem nikdy neuteče z obrazovky.
-  Minimapa a panel postavy vpravo nahoře zůstávají volné.
-- Měřítko rozhraní (`--ui-scale`, zoom `.hud`): `vw` uvnitř zvětšeného `.hud` se zoomem nedělí
-  a media queries vidí skutečnou šířku okna. Celek proto počítá místní šířku
-  `--hud-width = 100vw / --ui-scale` a místo vpravo od chatu `--fit` (na 1 px plné velikosti
-  466 px); každý rozměr (koule, slot, mezery) je `max(spodní mez, min(hodnota zlomu, plná
-hodnota × --fit))`, takže se celek při velkém měřítku na úzkém okně zmenší a vejde se vedle
-  chatu (oprava M4.8.1 F1).
-- ≤ 960 px menší koule a sloty, ≤ 720 px se celek přesune k pravému okraji (chat je tam
-  `min(300px, 60vw)`, `--chat-edge` to bere v úvahu), ≤ 600 px ještě menší. Text v koulích se řídí
-  vnitřní šířkou koule (container queries, místní px): pod 70 px menší písmo, pod 60 px bez
-  popisku a hodnota se zalomí („180 /“ nad „240“), pod 46 px ještě menší písmo.
-- Pod asi 560 px šířky (s měřítkem nad 1 i na trochu širších oknech) se chat (min. 260 px) a celek
-  vedle sebe nevejdou ani se spodními mezemi a mírně se překrývají, na obrazovce ale celek zůstane
-  celý; skrytý chat (`H`, [client-chat.md](client-chat.md)) místo uvolní.
+- Dole uprostřed, `bottom: 40px` (M4.9; dřív 64 px nad řádkem nápovědy ovládání, který zmizel),
+  nad lištou zkušeností a štítkem verze. Pilulka běhu a odezva (`.hud__meta`,
+  `styles/controls.css`) sjely na `bottom: 22px` a levý sloupec `.hud__left` (průvodce a chat)
+  končí 50 px nad spodkem místo 66 px.
+- Rozměry jsou sdílené tokeny na `.screen--world`, aby je viděl i levý sloupec a seznam chatu:
+  `--hud-width = 100vw / --ui-scale` (místní šířka zvětšeného `.hud`; `vw` uvnitř zoomu se
+  měřítkem nedělí a media queries vidí skutečnou šířku okna), `--chat-edge` (pravý okraj chatu
+  `max(260px, min(400px, 40vw))` + okraje, od druhého kola M4.11 24 px vzduchu), místo vpravo od
+  chatu `--cluster-room` a `--fit` (místo na 1 px plné velikosti celku, od druhého kola M4.11
+  724 px = lišta 519 + skupina tlačítek oken 205 včetně mezery 10).
+  Každý rozměr je `max(spodní mez, min(hodnota zlomu, plná hodnota × --fit))`: slot plně 46 px,
+  spodní mez `--slot-min` 30 px; M4.11 výška lišty `--bar-h`, řada ukazatelů `--vital-h` a
+  `--medal`, tlačítka oken `--menu-btn` a `--menu-block` (M4.9 `--gauge-h`/`--gauge-w` zmizely).
+- Kotvou je střed lišty (M4.11): `left = min(max(50 %, --cluster-edge + polovina lišty), 100 % −
+(polovina lišty + blok oken) − 8 px)` a `translateX(−polovina lišty)`, takže lišta je při
+  dostatku místa přesně uprostřed, blok oken visí vpravo, celek nevleze pod chat a pravým okrajem
+  nikdy neuteče z obrazovky (druhé kolo: mez pravého okraje platí poslední; s `max(50 %, …)`
+  navrch utíkala tlačítka oken ve složeném rozložení, např. 1024 × 768 při měřítku 1,4, za pravý
+  okraj).
+- **Skládání (M4.9):** deset slotů se vedle chatu nevejde všude (např. 1024 × 768 při měřítku
+  1,4: místní šířka ~731 px, chat zabere 428 px). Když je místo vpravo od chatu (oprava 4. kola:
+  šířka − pravý okraj chatu − 8 px vzduchu − 14 px od kraje, `--chat-air` 24 px se jinak drží pro
+  umístění; dřív se počítalo s plnými 24 px a 1280 × 720 při 1,4 se zbytečně skládalo) menší než
+  `--cluster-min` (druhé kolo M4.11: 476 px = celek se sloty 30 px), přepne se schod
+  `--cluster-stacked` z 0 na 1 px: celek se vycentruje přes celou šířku (`--cluster-edge` 8 px,
+  o 8 px výš, aby pod pruhem životů zůstala pilulka běhu) a levý sloupec se zvedne o
+  `--cluster-lift` (M4.11: lišta + řada ukazatelů + jedna řada ikon účinků, `--bar-h + --medal +
+40px`), takže chat je nad celkem, ne pod ním. Seznam chatu (`chat.css`) odečte stejné
+  zvednutí od své výšky. Schod je `clamp` obrovského násobku, vypnutí délky `max(a, b − schod ×
+100000)`.
+- ≤ 960 px menší sloty a mezery, ≤ 720 px ještě menší (chat je tam `min(300px, 60vw)`,
+  `--chat-edge` to bere v úvahu, celek je pak vždy složený), ≤ 600 px sloty až 22 px, aby se deset
+  vešlo do jedné řady.
 - M5.1: pruh invaze a karta odměny ([client-events.md](client-events.md)) jsou nahoře pod
   kompasem (pod pruhem údržby, když je vidět) ve vlastním slotu `.hud__events`
   (`WorldHud.mountEvents`); rámeček cíle a hlášky jdou níž o jejich výšku. Odznak `XP ×N` je
-  pilulka uvnitř lišty zkušeností za popiskem (`ProgressHud.mountBoostBadge`), koulím ani liště
+  pilulka uvnitř lišty zkušeností za popiskem (`ProgressHud.mountBoostBadge`), ukazatelům ani liště
   akcí nepřekáží.
+- **Vrstvy a horní střed (revize sloučení):** `.nav-minimap` má `isolation: isolate`, takže
+  `z-index` jejího kruhu neprosákne ven, a `.hud__maintenance` má `z-index` 10, nad vrstvami
+  cestování (4 a 5): obrazovka „Probíhá údržba“ kryje celý HUD. Nápis oblasti začíná na
+  `--area-banner-top` (20 % výšky okna v místních px, ale vždy pod nápisy údržby a událostí a pod
+  rámečkem cíle), oznámení objevu až pod ním. Hlídá to `ui/hud-scale-css.test.ts`.
 - Pruh s odpočtem údržby (P1.2, [client-maintenance.md](client-maintenance.md)) je nahoře pod
-  kompasem a koulím ani liště nepřekáží; obrazovka „Probíhá údržba“ je poslední vrstva HUD
-  a celek zakryje (`.combat-hud` má `transform` a sklo koule `isolation: isolate`, takže vnitřní
-  `z-index` koulí z nich nevyleze).
+  kompasem a celku nepřekáží; obrazovka „Probíhá údržba“ je poslední vrstva HUD a celek zakryje
+  (`.combat-hud` má `transform` a sklo ukazatele `isolation: isolate`, takže vnitřní vrstvy z nich
+  nevylezou).
 - Inventář (M5, `I`, [client-inventory.md](client-inventory.md)) se otevírá jako překryv nahoře
-  (`align-self: start`, 16 px od horního okraje) s výškou nejvýš místní výška okna − 230 px, takže
-  koule, lišta a čip odpočinku zůstanou při otevřené tašce vidět (při 1280 × 720 a měřítku 1 končí
-  panel kolem 460 px, celek začíná kolem 530 px). Všechny `vw`/`vh` panelu jsou dělené
-  `--ui-scale`; na velmi malém okně vyhraje spodní mez 16em a panel se posouvá. Oznámení
-  o sebrané kořisti (`.loot-toasts`) jsou nad celkem (`bottom: 212px`, místní px). Do slotů 3–5
-  lišty se lektvar zatím nedává.
+  s výškou nejvýš místní výška okna − 230 px, takže ukazatele a lišta zůstanou při otevřené tašce
+  vidět (celek je od M4.9 níž, rezerva platí dál). Oznámení o sebrané kořisti (`.loot-toasts`) jsou
+  nad celkem (`bottom: 212px`, místní px). Od M4.10 jdou na lištu dát
+  použitelné předměty (viz výše).
+- Kniha dovedností (`K`) se otevírá nad celkem s rezervou 190 px dole (viz
+  [client-skills.md](client-skills.md)).
 
 ## Testy
 
-M7: `ui/action-bar.test.ts` (rozložení podle `hotbar`, klávesy slotů, zámek, vypnutí bez cíle,
-sesílání, odpočet a GCD, nádech many, tooltip), `ui/hotbar-drag.test.ts`, `ui/icons.test.ts`
-(každé `SKILL_ICONS` id má kresbu). `ui/combat-hud.test.ts`: `orbModel` (ořez, NaN, nízké zdraví jen živé), `lowHpNotice`,
-`actionBarModel` (5 slotů, vypnutí, tooltipy včetně důvodu u cíle, na který zaútočit nejde,
-zvýraznění), `attackStyleOf` (meč/hůl, neznámá třída), `boundKeyText`, `barPercent`.
-`ui/hud-scale-css.test.ts` staticky hlídá dělení `vw` měřítkem u `.hud__hint` a `.combat-hud`,
-ořez pravého okraje a container queries koulí. Vzhled se ověřuje v prohlížeči (M4.8.md §M4.8.1, snímky
-1280 × 720 a 800 × 450).
+`ui/vital-gauge.test.ts`: `gaugeModel` (ořez, NaN, nízké zdraví jen živé), `lowHpNotice`,
+`gaugeDigits`. M4.11 `ui/hud-menu.test.ts`: pořadí tlačítek, výchozí klávesy I, C, K, M, ikony,
+tooltip s klávesou i bez ní, `ariaKeyShortcut`. M7: `ui/action-bar.test.ts` (rozložení podle
+`hotbar` s 10 sloty a klávesami 1–9, 0, zámek, vypnutí bez cíle, sesílání, odpočet a GCD, nádech
+many, tooltip), `ui/hotbar-drag.test.ts`, `ui/icons.test.ts` (každé `SKILL_ICONS` id má kresbu,
+M4.11 ikony oken mají čistá data cest). `ui/combat-hud.test.ts`: `actionBarModel` (10 slotů,
+vypnutí, tooltipy včetně důvodu u cíle, na který zaútočit nejde, zvýraznění), `attackStyleOf`,
+`boundKeyText`, `barPercent`. `ui/hud-scale-css.test.ts` staticky hlídá sdílené tokeny celku
+(dělení `vw` měřítkem, `--fit`, meze, `--bar-h`, `--vital-h`, `--medal`, `--menu-btn`,
+`--cluster-full` 718 a `--cluster-min` 476 px, `--menu-gap`, schody velkých obrazovek), kotvu ve
+středu lišty s mezí pravého okraje navrch, skládání pod chat
+(`--cluster-stacked`, `--cluster-edge`, zvednutí `.hud__left` a seznamu chatu), vodorovné
+zrcadlené pruhy (ořez zprava a zleva, zpožděná stopa, bez kulatých tvarů na pruhu), container
+queries textu, statickou záři a vypnuté přechody při omezeném pohybu, horní sloupec
+(`--topleft-bottom` 184 / 58 px, karta průvodce nahoře v levém sloupci, schod úzkého okna, vizuálně skrytý panel bez `display: none`,
+odvozená umístění `.hud__left`, `.hud__stats`, průvodce, minimapa v rohu), samostatnou kulatou
+skupinu tlačítek oken vysokou jako lišta a tooltip, který nesahá přes pruhy, umístění řady účinků a lišty sesílání, posun `.hud__meta` a šířku a umístění
+knihy dovedností. Vzhled se ověřuje v prohlížeči: M4.11 ve skutečném HUD (bez serveru, přes CDP)
+při 1920 × 1080, 1600 × 900, 1280 × 720 a 1024 × 768, měřítko 1 a 1,2, stavový panel zapnutý
+i vypnutý, nízké zdraví, průvodce, chat, cíl, pruh údržby a invaze, navíc složený celek při
+1024 × 768 a měřítku 1,4 a omezený pohyb; automatická kontrola překryvů obdélníků.
 
 ## Omezení
 
-- M7: lišta má jen 5 slotů (12 + 12 z roadmapy později), žádné předměty na liště (M5 přidá druh
-  slotu později), přetahování na dotykových zařízeních jen přes náhradní ovládání ukazatelem.
-- Velmi úzké okno (pod ~560 px): mírný překryv s chatem (viz výše).
+- Lišta má 10 slotů na jedné stránce (stránky lišty později), přetahování na dotykových
+  zařízeních jen přes náhradní ovládání ukazatelem. M4.10: předměty na liště jen použitelné
+  (lektvary, tonika), tažení z inventáře jen myší (jinak „Na lištu“).
+- Velmi úzké okno nebo velké měřítko: celek je složený pod zvednutým chatem, chat má pak méně
+  řádků (seznam aspoň 4em) a průvodce se posouvá uvnitř; skrytý chat (`H`,
+  [client-chat.md](client-chat.md)) místo uvolní. Zvednutí počítá s jednou řadou ikon účinků;
+  druhá a další řada (víc než pět účinků) zasáhne do spodku chatu (stejně jako v M4.9).
+- M4.11: tlačítka oken jsou při spodní mezi slotů (30 px) jen ~18 px velká; celek se ale v tu chvíli
+  složí a zase zvětší. Mapa je celoobrazovkový překryv, takže její tlačítko během otevřené mapy
+  není vidět (stav se srovná po zavření). Bez stavového panelu se jméno postavy, oblast a počty
+  hráčů na obrazovce neukazují (oblast dál ukazuje minimapa).
+
+## Popisky ve světě pod HUD (M4.11, první kolo doladění)
+
+HUD leží nad vrstvou jmenovek (CSS2D, `#viewport .labels`) a je částečně průhledný (kompas, chat,
+okraje rámečku cíle), takže jmenovka pod ním byla nečitelná a rušila i HUD („Mech 13 m rouk“).
+`ui/hud-occluders.ts` (`collectHudOccluders`, `HUD_OCCLUDER_SELECTOR`, čisté `rectsOverlap`) čte
+obdélníky pevných kusů HUD (panely, kompas, kruh a podstavec minimapy, chat, průvodce, ukazatele,
+lišta a tlačítka oken, sesílání, lišta XP, chůze a ping, verze, pruhy událostí a údržby, inventář;
+skrytý stavový panel ne) v pixelech klienta. `App.syncLabelOccluders` je čte ve snímku světa nejvýš
+každých 200 ms a předá `WorldView.setLabelOccluders`; `NameplateDeclutter.setOccluders` pak každé
+jmenovce, popisku kořisti a bublině, jejíž vykreslený (posunutý) obdélník některý překrývá, dá třídu
+`label--under-hud` (`hud.css`: průhlednost 0,12, přechod 0,15 s mimo omezený pohyb). Test
+`render/nameplate-declutter.test.ts`, `ui/hud-occluders.test.ts`.

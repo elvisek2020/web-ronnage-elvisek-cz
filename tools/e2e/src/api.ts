@@ -6,8 +6,12 @@ import {
   REFRESH_COOKIE_PATH,
   RegisterResponseSchema,
   SessionResponseSchema,
+  characterPath,
+  type CharacterListResponse,
   type CharacterSummary,
+  type DeleteCharacterRequest,
 } from '@ronnage/protocol';
+import { randomInt } from 'node:crypto';
 import { E2eError, check } from './assert';
 import { E2E_PASSWORD_ENV, e2eMailSinkUrl, type E2ePlayer } from './config';
 import {
@@ -168,4 +172,125 @@ export async function ensureCharacter(
   );
   log(`  ${player.label}: created character ${character.name} (${character.classId})`);
   return character;
+}
+
+/** M4.9: letters for generated extra character names (letters only, balance.character.name). */
+const EXTRA_NAME_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
+/**
+ * M4.9: a random letters-only name for an additional E2E character ("Druha" + 8 lowercase
+ * letters, 13 characters ≤ the 16-letter limit; never a real name). Pure apart from `random`.
+ */
+export function extraCharacterName(random: (n: number) => number = randomInt): string {
+  let suffix = '';
+  for (let i = 0; i < 8; i++) suffix += EXTRA_NAME_LETTERS[random(EXTRA_NAME_LETTERS.length)];
+  return `Druha${suffix}`;
+}
+
+/** Outcome of `fillCharacterSlots`: the full list (oldest first) and the server's maximum. */
+export interface FilledCharacters {
+  characters: CharacterSummary[];
+  maxCharacters: number;
+  /** Characters this run created (0 when the account was already full). */
+  created: number;
+}
+
+/**
+ * M4.9 (docs/milestones/M4.9.md §7, m1 step 3b): creates characters with random letters-only
+ * names until the account holds `maxCharacters` (expected `expectedMax`), checking that every
+ * creation answers 201, the list grows by one and the first character stays first; then one more
+ * `POST` must answer `409 character_limit_reached {max}`. Persistent test accounts are full after
+ * a few runs: both branches (creating, already full) pass.
+ */
+export async function fillCharacterSlots(
+  http: E2eHttp,
+  session: E2eSession,
+  player: E2ePlayer,
+  expectedMax: number,
+  log: (line: string) => void,
+  random: (n: number) => number = randomInt,
+): Promise<FilledCharacters> {
+  const label = player.label;
+  const listNow = async () =>
+    expectOk(
+      await http.get(API_ROUTES.characters, { bearer: session.accessToken }),
+      200,
+      CharacterListResponseSchema,
+    );
+  let list = await listNow();
+  check(
+    list.maxCharacters === expectedMax,
+    `${label}: GET ${API_ROUTES.characters} maxCharacters ${list.maxCharacters}, expected ${expectedMax}`,
+  );
+  const first = list.characters[0];
+  check(first, `${label}: no character to keep first`);
+  let created = 0;
+  while (list.characters.length < list.maxCharacters) {
+    const name = extraCharacterName(random);
+    const response = await http.post(API_ROUTES.characters, {
+      bearer: session.accessToken,
+      json: { name, classId: player.classId },
+    });
+    if (response.status === 409 && errorCodeOf(response) === 'character_name_taken') continue;
+    const { character } = expectOk(response, 201, CreateCharacterResponseSchema);
+    const before = list.characters.length;
+    list = await listNow();
+    check(
+      list.characters.length === before + 1,
+      `${label}: after creating ${character.name} the list has ${list.characters.length} characters, expected ${before + 1}`,
+    );
+    check(
+      list.characters[0]?.id === first.id,
+      `${label}: the first character changed to ${list.characters[0]?.name} after a creation`,
+    );
+    check(
+      list.characters.some((c) => c.id === character.id),
+      `${label}: the created character ${character.name} is missing from the list`,
+    );
+    created += 1;
+    log(
+      `  ${label}: created character ${character.name} (${list.characters.length}/${list.maxCharacters})`,
+    );
+  }
+  const over = await http.post(API_ROUTES.characters, {
+    bearer: session.accessToken,
+    json: { name: extraCharacterName(random), classId: player.classId },
+  });
+  expectError(over, 409, 'character_limit_reached');
+  const max = (over.body as { error?: { params?: { max?: unknown } } } | null)?.error?.params?.max;
+  check(
+    max === list.maxCharacters,
+    `${label}: character_limit_reached params.max ${String(max)}, expected ${list.maxCharacters}`,
+  );
+  return { characters: list.characters, maxCharacters: list.maxCharacters, created };
+}
+
+/** M4.11: `GET /api/characters` of the session's account (200, parsed). */
+export async function listCharacters(
+  http: E2eHttp,
+  session: E2eSession,
+): Promise<CharacterListResponse> {
+  return expectOk(
+    await http.get(API_ROUTES.characters, { bearer: session.accessToken }),
+    200,
+    CharacterListResponseSchema,
+  );
+}
+
+/**
+ * M4.11 (ADR 0042): `DELETE /api/characters/:characterId` with `{confirmName}`. `bearer` null sends
+ * no Authorization header (the 401 check). Returns the raw result; the caller asserts the status.
+ * No CSRF header: the endpoint is Bearer-authenticated like `POST /api/characters`.
+ */
+export async function deleteCharacterRequest(
+  http: E2eHttp,
+  bearer: string | null,
+  characterId: string,
+  confirmName: string,
+): Promise<HttpResult> {
+  const body: DeleteCharacterRequest = { confirmName };
+  return http.delete(characterPath(characterId), {
+    ...(bearer === null ? {} : { bearer }),
+    json: body,
+  });
 }

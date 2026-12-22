@@ -1,6 +1,8 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
- * Scenarios: `m1` (default, gameplay acceptance of M1), `m2` (movement, AOI, persistence),
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
+ * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
+ * character), `m2` (movement, AOI, persistence),
  * `m3` (mobs, combat, death and respawn), `m4` (XP, level-up, progress persistence), `verify`
  * (M4.1 e-mail verification through the dev mail sink), `reset` (P1 password reset through the
  * dev mail sink), `report` (P1 in-game bug report endpoint), `play` (M4.2 playability: beginner
@@ -11,18 +13,31 @@
  * along the west town wall, release, expiry, superseded by move_to, running, auto-attack cancel,
  * rate limit), `chat` (M4.7 chat and moderation: say, whisper, filter, rate limit, block, report,
  * GM mute/announce/kick through a CLI-granted role, CLI ban → 4008; needs the operator CLI and the
- * stack's database, see tools/e2e/README.md), `rest` (M4.8 sitting: sit_state, PlayerState.sitting,
- * move_to stands up, sit refused in combat, seated regeneration ≥ 2.5× standing, stand up),
- * `loot` (M5 drops, loot rights, pickup, equipment and stats, destroy, inventory after a relog),
+ * stack's database, see tools/e2e/README.md), `rest` (M4.8/M4.9 sitting: sit_state, PlayerState.sitting,
+ * seated move_to/steer/far attack refused with error.sit_stand_first, sit refused in combat, seated
+ * regeneration ≥ 2.5× standing, stand up),
+ * `loot` (M5 drops, loot rights, pickup, equipment and stats, destroy, inventory after a relog;
+ * M4.10: protected drop untouched by a neighbour's auto pickup, an automatic pickup without any
+ * pickup message, an untouched drop's protection 10 s / `expiring` / gone within 15 s + 2 s),
  * `skills` (M7 skills and hotbar: known skills, default hotbar, self buff + cooldown refusal +
  * expiry, a damage skill on a beginner mob in `combat_events`, hotbar_set / hotbar_rejected, the
  * bar survives a rejoin), `events` (M5.1 town invasion: GM-started drill, two fighters, one reward
  * each also after a rejoin, the XP boost doubles a kill, CLI start/stop; needs the moderation,
- * events and inventory CLIs), `maintenance` (P1.2 announced maintenance through the operator CLI:
+ * events and inventory CLIs), `delete` (M4.11 character deletion on two fresh accounts: typed-name
+ * confirmation 400, foreign/unknown/malformed id 404, no token 401, in the zone 409
+ * `character_online`, 204, name reuse, the limit counts live characters, join with the deleted id
+ * 4005, empty list after deleting all), `admin` (M4.10 admin menu commands: player `who` refused, GM `who`
+ * list, give, maintenance announce admin-only, admin announce → `scheduled` for everybody, cancel
+ * → `cancelled`, audit; M4.12: bug report inbox list/show/mark, player lookup, in-game ban → 4008
+ * and login 403, rank and self refusals, offline mute/unmute, unban and rejoin; needs the
+ * moderation, maintenance and bug report CLIs), `world` (M6.2 1 km world: a
+ * fresh character runs Lipovec → Návrší → Rákosná → Sedlo, discovers the stones, travels by
+ * waystone, cooldown refusal, discoveries after a relog exactly once), `maintenance` (P1.2 announced maintenance through the operator CLI:
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
- * play + look + nav + steer + chat + rest + loot + skills + events + maintenance),
+ * play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world +
+ * maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -33,14 +48,18 @@
  * RONNAGE_E2E_MODERATION_CMD, RONNAGE_E2E_DATABASE_URL, RONNAGE_E2E_MODERATION_POLL_S, P1.2
  * `maintenance`: RONNAGE_E2E_MAINTENANCE_CMD, RONNAGE_E2E_MAINTENANCE_POLL_S,
  * RONNAGE_E2E_MAINTENANCE_DRAIN_S, RONNAGE_E2E_RESTART_CMD, M5.1 `events`: RONNAGE_E2E_EVENTS_CMD,
- * RONNAGE_E2E_INVENTORY_CMD (also read from tools/e2e/.env if
+ * RONNAGE_E2E_INVENTORY_CMD, M4.10 `admin`: RONNAGE_E2E_MODERATION_CMD, RONNAGE_E2E_MAINTENANCE_CMD,
+ * RONNAGE_E2E_DATABASE_URL, RONNAGE_E2E_MAINTENANCE_POLL_S, M4.12 `admin`: RONNAGE_E2E_REPORTS_CMD
+ * (optional, derived from the moderation command) (also read from tools/e2e/.env if
  * present; variables already set in the environment win).
  * Exit codes: 0 = all checks passed, 1 = a check failed, 2 = bad arguments.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { runAdmin } from './admin-scenario';
 import { runChat } from './chat-scenario';
+import { runDelete } from './delete-scenario';
 import { runEntrypoint } from './entrypoint';
 import { runEvents } from './events-scenario';
 import { runLook, runLookAssets } from './look';
@@ -60,6 +79,7 @@ import { runShell } from './shell';
 import { runSkills } from './skills';
 import { runSteer } from './steer';
 import { runVerify } from './verify-scenario';
+import { runWorld } from './world';
 
 const SCENARIOS = {
   m1: [runM1],
@@ -79,6 +99,15 @@ const SCENARIOS = {
   skills: [runSkills],
   /** M5.1: town invasion drill (GM + CLI), rewards, XP boost. */
   events: [runEvents],
+  /** M4.11: character deletion (DELETE /api/characters/:id) on fresh accounts. */
+  delete: [runDelete],
+  /**
+   * M4.10 + M4.12: admin menu GM commands (who, give, maintenance announce/cancel, bug report
+   * inbox, lookup, ban/unban, offline mute); before `maintenance`.
+   */
+  admin: [runAdmin],
+  /** M6.2: the 1 km world: walk Lipovec → Návrší → Rákosná → Sedlo, discoveries, waystone travel. */
+  world: [runWorld],
   /** P1.2: disconnects everyone at its time, so it is always last in a list. */
   maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
@@ -99,6 +128,9 @@ const SCENARIOS = {
     runLoot,
     runSkills,
     runEvents,
+    runDelete,
+    runAdmin,
+    runWorld,
     runMaintenance,
   ],
   entrypoint: [runEntrypoint],
@@ -130,13 +162,16 @@ const SCENARIOS = {
     runLoot,
     runSkills,
     runEvents,
+    runDelete,
+    runAdmin,
+    runWorld,
     runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

@@ -51,6 +51,15 @@ describeBugReportRepository('memory BugReportRepository', () => {
       nextIds.push(id);
       await repo.insert(reportInput(ACCOUNT), createdAt);
     },
+    newCharacter() {
+      const id = crypto.randomUUID();
+      repo.setCharacterName(id, 'Hlasatel');
+      return Promise.resolve({ id, name: 'Hlasatel' });
+    },
+    deleteCharacter(id: string) {
+      repo.setCharacterName(id, 'Hlasatel', true);
+      return Promise.resolve();
+    },
   });
 });
 

@@ -7,6 +7,7 @@
  */
 import {
   ACCOUNT_ROLES,
+  ADMIN_GM_BAN_PERMANENT_KEY,
   EVENT_GM_XP_OFF_KEY,
   CHAT_MESSAGE_CHANNELS,
   CHAT_REJECT_REASONS,
@@ -137,11 +138,14 @@ export function toGmResult(value: unknown): GmResultMessage | null {
   if (!oneOf<GmCommandName>(GM_COMMAND_NAMES, cmd) || typeof ok !== 'boolean') return null;
   const params = toParams(value.params);
   if (ok) {
-    // M5.1: `/gm event xp off` answers with its own success key (the only alternative allowed).
+    // M5.1: `/gm event xp off` and M4.12: a permanent ban answer with their own success key (the
+    // only alternatives allowed).
     const i18nKey =
       cmd === 'event_xp' && value.i18nKey === EVENT_GM_XP_OFF_KEY
         ? EVENT_GM_XP_OFF_KEY
-        : GM_SUCCESS_KEYS[cmd];
+        : cmd === 'ban' && value.i18nKey === ADMIN_GM_BAN_PERMANENT_KEY
+          ? ADMIN_GM_BAN_PERMANENT_KEY
+          : GM_SUCCESS_KEYS[cmd];
     return withParams({ cmd, ok, i18nKey }, params);
   }
   const reason: GmRejectReason = keyOf(GM_REJECT_REASONS, value.reason) ? value.reason : 'error';

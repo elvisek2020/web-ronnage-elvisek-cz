@@ -25,3 +25,19 @@ export interface UseCooldown {
   readyAtMs: number;
 }
 export const UseCooldown = defineComponent<UseCooldown>('inventory.use_cooldown');
+
+/**
+ * M4.10 (ADR 0035 §7, review correctness-1): a player inventory command (equip, unequip, move,
+ * destroy, use) that arrived while only a BACKGROUND mutation (automatic loot pickup) was pending.
+ * At most one per entity; `inventory.resume_deferred` runs it as soon as no mutation is pending
+ * (before `loot.auto_pickup` may claim again) and reports a refusal as `inventory.intent_rejected`.
+ */
+export interface DeferredIntent {
+  /** The command type (`inventory.use` …). */
+  type: string;
+  /** The original command payload (validated again when it runs). */
+  payload: unknown;
+  /** `clock.tick` when it was deferred (diagnostics, tests). */
+  sinceTick: number;
+}
+export const DeferredIntent = defineComponent<DeferredIntent>('inventory.deferred_intent');

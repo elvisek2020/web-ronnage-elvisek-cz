@@ -67,8 +67,11 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-easy-enemies.txt`
 - Soubory:
   - `game/creatures/beetle.glb` (model) – spider rig with the middle-back legs removed (skin weights) and a ridged shell over thorax and abdomen added, clips renamed Beetle_*, neutral colours for the mob tint, vertex colours
+  - `game/creatures/frog.glb` (model) – converted from FBX, clips renamed without the armature prefix (Jump doubles as the walk), skin recoloured neutral for the mob tint, vertex colours
   - `game/creatures/rat.glb` (model) – converted from FBX (three FBXLoader), clips renamed without the armature prefix, fur recoloured neutral for the mob tint, vertex colours
+  - `game/creatures/snake.glb` (model) – converted from FBX, clips renamed without the armature prefix, Death synthesised (roll and sink), scales recoloured neutral for the mob tint, vertex colours
   - `game/creatures/spider.glb` (model) – converted from FBX (three FBXLoader), clips renamed without the armature prefix, body recoloured neutral for the mob tint, vertex colours
+  - `game/creatures/wasp.glb` (model) – converted from FBX, clips renamed without the armature prefix (Flying is idle and walk), body recoloured neutral for the mob tint, vertex colours
 
 ### Fantasy Props MegaKit – Quaternius
 
@@ -79,7 +82,9 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/town/banner.glb` (model) – pole and cloth, trim textures baked into vertex colours, cloth recoloured to the town blue, origin at the pole top (it hangs from a wall)
   - `game/town/barrel_apples.glb` (model) – trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre
   - `game/town/barrel.glb` (model) – textures 256 px WebP, origin at the base centre
+  - `game/town/bench.glb` (model) – wooden bench, trim textures baked into vertex colours, simplified, origin at the base centre
   - `game/town/bucket.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/crate_carrots.glb` (model) – farm crate of carrots, trim textures baked into vertex colours (carrot colours from the source vertex colours), simplified, origin at the base centre
   - `game/town/crate_produce.glb` (model) – trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre
   - `game/town/crate.glb` (model) – textures 256 px WebP, origin at the base centre
   - `game/town/lantern_wall.glb` (model) – wall bracket with lantern, metal trim baked into vertex colours, simplified, 0.7 m high, origin at the wall side (z min) bottom centre
@@ -117,6 +122,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/town/roof_tiles.webp` (textura) – 512 px WebP
   - `game/town/stone_trim.webp` (textura) – 512 px WebP
   - `game/town/stone_wall.webp` (textura) – town wall masonry, 512 px tileable WebP, desaturated towards a warm grey (mean #b9b3a6)
+  - `game/town/wagon.glb` (model) – hand wagon, textures baked into vertex colours, simplified, origin at the base centre
   - `game/town/well.glb` (model) – assembled from village pieces: four brick courses, two log posts with a crossbar, wooden gable roof; textures cropped into one atlas, origin at the base centre
   - `game/town/wood_trim.webp` (textura) – 512 px WebP
 
@@ -147,9 +153,22 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/nature/cover_grass_wispy.glb` (model) – ground cover: palette texture baked into vertex colours, ≤ 64 triangles, 0.3 m
   - `game/nature/cover_mushroom.glb` (model) – ground cover: texture baked into vertex colours, three closed mushrooms ≤ 120 triangles (rare: 0.015 per m²), 0.22 m
   - `game/nature/cover_pebbles.glb` (model) – ground cover: texture baked into vertex colours, ≤ 64 triangles, 0.35 m long
+  - `game/nature/reeds.glb` (model) – tall wispy grass regraded to straw green as reeds, alpha-tested
+  - `game/nature/rock_1_far.glb` (model) – far variant of the rock (mid-band vegetation, cliff boulders): texture baked into vertex colours regraded to the rock grey, capped at 72 triangles
   - `game/nature/rock_1.glb` (model) – texture 256 px WebP
+  - `game/nature/rock_2_far.glb` (model) – far variant of the rock (mid-band vegetation, cliff boulders): texture baked into vertex colours regraded to the rock grey, capped at 72 triangles
   - `game/nature/rock_2.glb` (model) – texture 256 px WebP
+  - `game/nature/rock_3_far.glb` (model) – far variant of the rock (mid-band vegetation, cliff boulders): texture baked into vertex colours regraded to the rock grey, capped at 72 triangles
   - `game/nature/rock_3.glb` (model) – texture 256 px WebP
+  - `game/nature/tree_birch_1_far.glb` (model) – far variant of the birch: crown blobs + trunk, regraded pale bark and fresh leaves, vertex colours, same origin and scale
+  - `game/nature/tree_birch_1.glb` (model) – slender common tree as a birch: simplified, bark regraded pale, leaves fresh green, textures 256 px WebP, alpha-tested
+  - `game/nature/tree_birch_2_far.glb` (model) – far variant of the birch: crown blobs + trunk, regraded pale bark and golden leaves, vertex colours, same origin and scale
+  - `game/nature/tree_birch_2.glb` (model) – slender common tree as a birch: simplified, bark regraded pale, leaves golden green, textures 256 px WebP, alpha-tested
+  - `game/nature/tree_dead_1_far.glb` (model) – far variant of the dead tree: bark texture baked into vertex colours, capped at 220 triangles, same origin and scale
+  - `game/nature/tree_dead_1.glb` (model) – simplified, bark texture 256 px WebP
+  - `game/nature/tree_dead_2_far.glb` (model) – far variant of the dead tree: bark texture baked into vertex colours, capped at 220 triangles, same origin and scale
+  - `game/nature/tree_dead_2.glb` (model) – simplified, bark texture 256 px WebP
+  - `game/nature/tree_giant.glb` (model) – the tallest pine as the Obří jedle landmark (scaled by the client to 55 m), lightly simplified, textures 512 px WebP
   - `game/nature/tree_oak_1_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
   - `game/nature/tree_oak_1.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
   - `game/nature/tree_oak_2_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
@@ -162,6 +181,10 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/nature/tree_pine_2.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
   - `game/nature/tree_pine_3_far.glb` (model) – far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale
   - `game/nature/tree_pine_3.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  - `game/nature/tree_twisted_1_far.glb` (model) – far variant of the twisted tree: crown blobs + trunk, leaves regraded moss green like the near variant, vertex colours
+  - `game/nature/tree_twisted_1.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  - `game/nature/tree_twisted_2_far.glb` (model) – far variant of the twisted tree: crown blobs + trunk, leaves regraded dark green like the near variant, vertex colours
+  - `game/nature/tree_twisted_2.glb` (model) – simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
 
 ### Ultimate Animated Animals – Quaternius
 
@@ -169,6 +192,10 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („https://creativecommons.org/publicdomain/zero/1.0/ (CC0)“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-ultimate-animated-animals.txt`
 - Soubory:
+  - `game/creatures/bull.glb` (model) – the bull of the pack, six clips kept, scaled to 1.6 m, resampled, hide recoloured neutral for the mob tint, horns kept light, vertex colours
+  - `game/creatures/deer.glb` (model) – six clips kept, scaled to 1.45 m, resampled, coat recoloured neutral for the mob tint, vertex colours
+  - `game/creatures/fox.glb` (model) – six clips kept, scaled to 0.65 m, resampled, fur recoloured neutral for the mob tint, vertex colours
+  - `game/creatures/stag.glb` (model) – six clips kept, scaled to 1.9 m with the antlers, resampled, coat recoloured neutral for the mob tint, vertex colours
   - `game/creatures/wolf.glb` (model) – six clips kept, scaled to 0.95 m, resampled, colours as vertex colours (one draw call)
 
 ### Ultimate Modular Ruins – Quaternius
@@ -177,7 +204,14 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („https://creativecommons.org/publicdomain/zero/1.0/ (CC0)“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-ultimate-modular-ruins.txt`
 - Soubory:
+  - `game/structures/fortress_tower.glb` (model) – square stone tower assembled from ruin wall panels and merlons (FBX pieces), 6 m footprint, weathered stone colours, flat simplified
+  - `game/structures/fortress_wall.glb` (model) – stone curtain wall assembled from ruin wall panels with merlons (FBX pieces), 6 m long, weathered stone colours, flat simplified
+  - `game/structures/ruin_arch.glb` (model) – round ruin arch converted from FBX, 6 m wide, weathered stone colours, flat simplified
+  - `game/structures/ruin_column.glb` (model) – round ruin column converted from FBX, weathered stone colours, flat simplified
   - `game/structures/ruin_tower.glb` (model) – static FBX pieces converted (three FBXLoader) and assembled into one ruined round tower, 6 m footprint, recoloured
+  - `game/structures/ruin_wall.glb` (model) – broken ruin wall converted from FBX, 4 m long, weathered stone colours, flat simplified
+  - `game/structures/statue_stag.glb` (model) – stag statue converted from FBX, 3 m long, pale weathered stone, flat simplified
+  - `game/structures/waystone.glb` (model) – square ruin column on a ring of fallen bricks (FBX pieces assembled), 1.4 m footprint, weathered stone colours; the client adds the rune glow
 
 ### Universal Animation Library – Quaternius
 

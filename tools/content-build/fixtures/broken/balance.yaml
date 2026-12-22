@@ -14,6 +14,8 @@ loot:
   nearest_radius_m: 12
   scatter_radius_m: 0.9
   max_ground_items: 400
+  auto_pickup_radius_m: 3.5
+  expiry_warning_s: 5
 currency:
   id: currency.gold
   name_key: currency.gold.name
@@ -85,6 +87,7 @@ ui:
   con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 }
   rarity_colors: { common: '#d9d4c7', uncommon: '#62c556', rare: '#4f95e8', epic: '#b06ae6' }
   rare_mob_color: '#e8c04a'
+  loot_label_radius_m: 6
 skills:
   gcd_s: 1
   range_tolerance_m: 0.5

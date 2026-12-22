@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   API_ROUTES,
   CharacterListResponseSchema,
+  characterPath,
   CreateCharacterResponseSchema,
   httpErrorBody,
   SessionResponseSchema,
@@ -134,5 +135,46 @@ describe.skipIf(!url)('HTTP API on PostgreSQL', () => {
     expect(
       CharacterListResponseSchema.parse(list.body).characters.map((c) => c.appearance),
     ).toEqual([look]);
+  });
+
+  it('M4.11: DELETE frees the slot and the name (max 1 per account in this bundle)', async () => {
+    const call = (method: string, path: string, options = {}) =>
+      request(api.baseUrl, method, path, { ip: '203.0.113.9', ...options });
+    const credentials = { email: testEmail('dbdel'), password: testPassword() };
+    expect((await call('POST', API_ROUTES.register, { body: credentials })).status).toBe(201);
+    const login = await call('POST', API_ROUTES.login, { body: credentials });
+    const { accessToken: bearer } = SessionResponseSchema.parse(login.body);
+    const letters = [...randomBytes(8)].map((b) => String.fromCharCode(97 + (b % 26))).join('');
+    const name = `Ď${letters}`;
+    const created = await call('POST', API_ROUTES.characters, {
+      body: { name, classId: 'class.warden' },
+      bearer,
+    });
+    const { character } = CreateCharacterResponseSchema.parse(created.body);
+
+    const mismatch = await call('DELETE', characterPath(character.id), {
+      body: { confirmName: name.toLowerCase() },
+      bearer,
+    });
+    expect(mismatch.body).toEqual(httpErrorBody('character_confirm_mismatch'));
+    const deleted = await call('DELETE', characterPath(character.id), {
+      body: { confirmName: name },
+      bearer,
+    });
+    expect(deleted.status).toBe(204);
+    const list = await call('GET', API_ROUTES.characters, { bearer });
+    expect(CharacterListResponseSchema.parse(list.body).characters).toEqual([]);
+
+    const again = await call('POST', API_ROUTES.characters, {
+      body: { name, classId: 'class.warden' },
+      bearer,
+    });
+    expect(again.status).toBe(201);
+    expect(CreateCharacterResponseSchema.parse(again.body).character.id).not.toBe(character.id);
+    const gone = await call('DELETE', characterPath(character.id), {
+      body: { confirmName: name },
+      bearer,
+    });
+    expect(gone.body).toEqual(httpErrorBody('not_found'));
   });
 });

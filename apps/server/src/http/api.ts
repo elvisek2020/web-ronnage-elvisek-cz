@@ -125,6 +125,7 @@ export function createApiRouter(deps: ApiDeps): Router {
   });
   const characters = createCharacterService({
     characters: deps.characters,
+    ...(deps.characterGate ? { gate: deps.characterGate } : {}),
     content: deps.content,
   });
 
@@ -231,6 +232,7 @@ export function createApiRouter(deps: ApiDeps): Router {
     metrics,
     logger,
     createLimiter: createRateLimiter(limits.createCharacterPerAccount, now),
+    deleteLimiter: createRateLimiter(limits.deleteCharacterPerAccount, now),
     ...(deps.saveBarrier ? { saveBarrier: deps.saveBarrier } : {}),
   });
 

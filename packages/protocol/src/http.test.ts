@@ -3,6 +3,7 @@ import {
   API_ROUTES,
   AUTH_LIMITS,
   CredentialsRequestSchema,
+  DeleteCharacterRequestSchema,
   EMAIL_VERIFICATION_TOKEN_LENGTH,
   ERROR_CODES,
   HTTP_ERRORS,
@@ -16,7 +17,9 @@ import {
   VerifyEmailRequestSchema,
   VerifyEmailResponseSchema,
   checkCredentials,
+  characterPath,
   checkPassword,
+  confirmNameMatches,
   emailVerificationLink,
   httpErrorBody,
   isEmailFormat,
@@ -269,5 +272,53 @@ describe('password reset contract (P1)', () => {
       MetaResponseSchema.safeParse({ ...meta, passwordReset: { enabled: true, linkTtlS: 0 } })
         .success,
     ).toBe(false);
+  });
+});
+
+describe('M4.11 character deletion contract', () => {
+  it('builds the concrete DELETE path from the route pattern', () => {
+    expect(API_ROUTES.character).toBe('/api/characters/:characterId');
+    const id = '0b6f7c2e-3f0a-4a51-9a35-7c1d2b3e4f50';
+    expect(characterPath(id)).toBe(`/api/characters/${id}`);
+    expect(characterPath('a/b?c')).toBe('/api/characters/a%2Fb%3Fc');
+  });
+
+  it('matches the typed name exactly after NFC and trim', () => {
+    expect(confirmNameMatches('Lada', 'Lada')).toBe(true);
+    expect(confirmNameMatches('  Lada \t', 'Lada')).toBe(true);
+    expect(confirmNameMatches('lada', 'Lada')).toBe(false);
+    expect(confirmNameMatches('LADA', 'Lada')).toBe(false);
+    expect(confirmNameMatches('Ruzena', 'Růžena')).toBe(false);
+    // Decomposed input (u + combining ring) equals the precomposed stored name.
+    expect(confirmNameMatches('Ru\u030A\u017Eena', 'Růžena')).toBe(true);
+    expect(confirmNameMatches('', 'Lada')).toBe(false);
+    expect(confirmNameMatches('La da', 'Lada')).toBe(false);
+  });
+
+  it('parses the strict delete body', () => {
+    expect(DeleteCharacterRequestSchema.parse({ confirmName: 'Lada' })).toEqual({
+      confirmName: 'Lada',
+    });
+    expect(DeleteCharacterRequestSchema.safeParse({}).success).toBe(false);
+    expect(DeleteCharacterRequestSchema.safeParse({ confirmName: 5 }).success).toBe(false);
+    expect(
+      DeleteCharacterRequestSchema.safeParse({ confirmName: 'Lada', extra: true }).success,
+    ).toBe(false);
+    expect(
+      DeleteCharacterRequestSchema.safeParse({
+        confirmName: 'x'.repeat(AUTH_LIMITS.rawFieldMaxLength + 1),
+      }).success,
+    ).toBe(false);
+  });
+
+  it('declares the new HTTP errors', () => {
+    expect(HTTP_ERRORS.character_online).toEqual({
+      status: 409,
+      i18nKey: 'error.character_online',
+    });
+    expect(HTTP_ERRORS.character_confirm_mismatch).toEqual({
+      status: 400,
+      i18nKey: 'error.character_confirm_mismatch',
+    });
   });
 });

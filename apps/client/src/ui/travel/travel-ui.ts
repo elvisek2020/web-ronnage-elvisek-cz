@@ -1,0 +1,295 @@
+/**
+ * M6.2 travel and discovery DOM (docs/milestones/M6.2.md §12.2, docs/modules/client-travel.md):
+ * the waystone panel (when standing at a known stone), the channel bar, the screen veil (a soft
+ * turquoise pulse while channelling, a flash on arrival) and the discovery toasts (a rune ring,
+ * the name in Cinzel). Mounted into the world HUD element; no HUD element of the earlier
+ * milestones is restyled. Nothing here is unit-tested (DOM, timers); the logic is in
+ * `travel-model.ts`.
+ */
+import type { Translate } from '../../i18n/translator';
+import { button, el } from '../dom';
+import type { TravelText } from './travel-model';
+import './travel.css';
+
+export interface TravelPanelStone {
+  id: string;
+  name: string;
+  /** Recommended levels of the region around the stone ("úr. 8–11"), null when none. */
+  levels: string | null;
+  state: 'here' | 'travel' | 'unknown';
+}
+
+export interface TravelPanelView {
+  hereName: string;
+  stones: TravelPanelStone[];
+  /** Cooldown notice, null when ready. */
+  cooldown: TravelText | null;
+  mapKey: string;
+}
+
+export interface DiscoveryToastView {
+  kind: 'waystone' | 'landmark' | 'vista';
+  name: string;
+  text: TravelText;
+}
+
+export interface TravelUi {
+  readonly elements: HTMLElement[];
+  showPanel(view: TravelPanelView | null): void;
+  /** Channel bar: start (remaining of total ms) or hide (null). */
+  showChannel(channel: { name: string; remainingMs: number; totalMs: number } | null): void;
+  /** Short flash of the whole screen (arrival). */
+  flash(): void;
+  toast(view: DiscoveryToastView): void;
+  destroy(): void;
+}
+
+export interface TravelUiOptions {
+  t: Translate;
+  travel: (stoneId: string) => void;
+  openMap: () => void;
+}
+
+/** How long one discovery toast stays (ms) and its fade (ms). */
+export const DISCOVERY_TOAST_MS = 4_600;
+const TOAST_FADE_MS = 450;
+const FLASH_MS = 900;
+
+function svg<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string>,
+  ...children: SVGElement[]
+): SVGElementTagNameMap[K] {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, value);
+  for (const child of children) node.append(child);
+  return node;
+}
+
+/** The rune ring of the toast: two dashed rings and eight rune ticks (CSS turns them). */
+function runeRing(): SVGSVGElement {
+  const ticks: SVGElement[] = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const x1 = Math.sin(a) * 38;
+    const y1 = -Math.cos(a) * 38;
+    const x2 = Math.sin(a) * 46;
+    const y2 = -Math.cos(a) * 46;
+    ticks.push(
+      svg('line', {
+        x1: x1.toFixed(2),
+        y1: y1.toFixed(2),
+        x2: x2.toFixed(2),
+        y2: y2.toFixed(2),
+        class: 'discovery-toast__tick',
+      }),
+    );
+  }
+  return svg(
+    'svg',
+    { class: 'discovery-toast__ring', viewBox: '-50 -50 100 100', 'aria-hidden': 'true' },
+    svg('circle', { r: '42', class: 'discovery-toast__ring-outer' }),
+    svg('g', { class: 'discovery-toast__ticks' }, ...ticks),
+    svg('circle', { r: '30', class: 'discovery-toast__ring-inner' }),
+    // A standing stone with a carved rune.
+    svg('path', {
+      d: 'M-10,17 L-12,-6 L-4,-19 L5,-20 L12,-7 L10,17 Z',
+      class: 'discovery-toast__glyph',
+    }),
+    svg('path', { d: 'M0,-12 L0,10 M0,-4 L-5,-9 M0,2 L5,-3', class: 'discovery-toast__rune' }),
+  );
+}
+
+export function createTravelUi(options: TravelUiOptions): TravelUi {
+  const { t } = options;
+
+  // --- panel --------------------------------------------------------------------------------
+  const panelTitle = el('h3', { className: 'travel-panel__title' });
+  const panelHint = el('p', { className: 'travel-panel__hint', text: t('ui.travel.panel_hint') });
+  const list = el('ul', { className: 'travel-panel__list' });
+  const cooldown = el('p', {
+    className: 'travel-panel__cooldown',
+    attrs: { 'aria-live': 'polite' },
+  });
+  const mapButton = button('', () => options.openMap(), 'button button--small travel-panel__map');
+  // A pointer click must not keep the focus (like the window buttons, hud-menu.ts): Space and the
+  // world keys keep working after the map closes. Keyboard activation (`detail` 0) keeps it.
+  mapButton.addEventListener('mousedown', (event) => event.preventDefault());
+  mapButton.addEventListener('click', (event) => {
+    if (event.detail > 0) mapButton.blur();
+  });
+  const panel = el(
+    'section',
+    {
+      className: 'travel-panel',
+      attrs: { role: 'region', 'aria-label': t('ui.travel.panel_title') },
+    },
+    el(
+      'header',
+      { className: 'travel-panel__header' },
+      el('span', { className: 'travel-panel__rune', attrs: { 'aria-hidden': 'true' } }),
+      panelTitle,
+    ),
+    panelHint,
+    cooldown,
+    list,
+    mapButton,
+  );
+  panel.hidden = true;
+  let panelKey = '';
+
+  // --- channel bar --------------------------------------------------------------------------
+  const fill = el('span', { className: 'travel-channel__fill' });
+  const label = el('span', { className: 'travel-channel__label' });
+  const channel = el(
+    'div',
+    { className: 'travel-channel', attrs: { role: 'status', 'aria-live': 'polite' } },
+    el('div', { className: 'travel-channel__bar' }, fill, label),
+    el('p', { className: 'travel-channel__hint', text: t('ui.travel.channel_hint') }),
+  );
+  channel.hidden = true;
+
+  // --- veil ---------------------------------------------------------------------------------
+  const veil = el('div', { className: 'travel-veil', attrs: { 'aria-hidden': 'true' } });
+  let flashTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // --- discovery toasts ---------------------------------------------------------------------
+  const toastHost = el('div', {
+    className: 'discovery-toasts',
+    attrs: { role: 'status', 'aria-live': 'polite' },
+  });
+  const queue: DiscoveryToastView[] = [];
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  let showing = false;
+
+  const nextToast = () => {
+    const view = queue.shift();
+    if (!view) {
+      showing = false;
+      return;
+    }
+    showing = true;
+    const node = el(
+      'div',
+      { className: `discovery-toast discovery-toast--${view.kind}` },
+      runeRing(),
+      el('p', { className: 'discovery-toast__kicker', text: t('ui.discovery.toast_title') }),
+      el('p', { className: 'discovery-toast__name', text: view.name }),
+      el('p', { className: 'discovery-toast__text', text: t(view.text.key, view.text.params) }),
+    );
+    toastHost.replaceChildren(node);
+    // Next frame: start the entry transition.
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => node.classList.add('discovery-toast--in'));
+    } else node.classList.add('discovery-toast--in');
+    toastTimer = setTimeout(() => {
+      node.classList.remove('discovery-toast--in');
+      node.classList.add('discovery-toast--out');
+      toastTimer = setTimeout(() => {
+        node.remove();
+        toastTimer = null;
+        nextToast();
+      }, TOAST_FADE_MS);
+    }, DISCOVERY_TOAST_MS);
+  };
+
+  return {
+    elements: [veil, panel, channel, toastHost],
+    showPanel(view) {
+      if (!view) {
+        panel.hidden = true;
+        panelKey = '';
+        return;
+      }
+      const key = JSON.stringify(view);
+      panel.hidden = false;
+      if (key === panelKey) return;
+      panelKey = key;
+      panelTitle.textContent = `${t('ui.travel.panel_title')} · ${view.hereName}`;
+      list.replaceChildren(
+        ...view.stones.map((stone) => {
+          const item = el('li', {
+            className: `travel-panel__stone travel-panel__stone--${stone.state}`,
+          });
+          if (stone.state === 'travel') {
+            const go = el(
+              'button',
+              {
+                className: 'travel-panel__go',
+                attrs: {
+                  type: 'button',
+                  'aria-label': t('ui.travel.travel_to', { name: stone.name }),
+                },
+              },
+              el('span', { className: 'travel-panel__name', text: stone.name }),
+              stone.levels
+                ? el('span', { className: 'travel-panel__levels', text: stone.levels })
+                : null,
+            );
+            go.disabled = view.cooldown !== null;
+            go.addEventListener('click', () => options.travel(stone.id));
+            item.append(go);
+          } else {
+            item.append(
+              el('span', {
+                className: 'travel-panel__name',
+                text: stone.name,
+              }),
+              el('span', {
+                className: 'travel-panel__state',
+                text: stone.state === 'here' ? t('ui.travel.here') : t('ui.travel.undiscovered'),
+              }),
+            );
+          }
+          return item;
+        }),
+      );
+      cooldown.hidden = view.cooldown === null;
+      cooldown.textContent = view.cooldown ? t(view.cooldown.key, view.cooldown.params) : '';
+      panelHint.textContent = view.cooldown
+        ? t('ui.travel.panel_hint_wait')
+        : t('ui.travel.panel_hint');
+      mapButton.textContent = t('ui.travel.open_map', { key: view.mapKey });
+    },
+    showChannel(next) {
+      if (!next) {
+        channel.hidden = true;
+        veil.classList.remove('travel-veil--channel');
+        fill.style.transition = 'none';
+        return;
+      }
+      channel.hidden = false;
+      veil.classList.add('travel-veil--channel');
+      label.textContent = t('ui.travel.channel', { name: next.name });
+      const start = next.totalMs > 0 ? 1 - next.remainingMs / next.totalMs : 1;
+      fill.style.transition = 'none';
+      fill.style.transform = `scaleX(${start.toFixed(4)})`;
+      // Force the start value, then run to 1 over the remaining time (compositor-only animation).
+      void fill.offsetWidth;
+      fill.style.transition = `transform ${Math.max(0, Math.round(next.remainingMs))}ms linear`;
+      fill.style.transform = 'scaleX(1)';
+    },
+    flash() {
+      veil.classList.remove('travel-veil--flash');
+      void veil.offsetWidth;
+      veil.classList.add('travel-veil--flash');
+      if (flashTimer) clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => {
+        veil.classList.remove('travel-veil--flash');
+        flashTimer = null;
+      }, FLASH_MS);
+    },
+    toast(view) {
+      queue.push(view);
+      if (!showing) nextToast();
+    },
+    destroy() {
+      if (toastTimer) clearTimeout(toastTimer);
+      if (flashTimer) clearTimeout(flashTimer);
+      toastTimer = null;
+      flashTimer = null;
+      queue.length = 0;
+      for (const node of [veil, panel, channel, toastHost]) node.remove();
+    },
+  };
+}

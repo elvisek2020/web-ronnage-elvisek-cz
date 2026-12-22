@@ -47,6 +47,9 @@ export interface SteerPayload {
  */
 export type SteerEndReason = 'released' | 'expired' | 'immobile' | 'superseded';
 
+/** M6.2: why `teleport` moved an entity (`movement.teleported.reason`). */
+export type TeleportReason = 'travel' | 'respawn';
+
 /** M4.6: steering state of one entity as the server projects it (`steer_ack`). */
 export interface SteerState {
   seq: number;
@@ -100,6 +103,13 @@ export const MOVEMENT_ERRORS = {
   unreachable: 'unreachable',
   /** M3: the entity has `Immobile` (dead). Checked right after the payload (step 2b). */
   immobile: 'immobile',
+  /**
+   * M4.9 (docs/milestones/M4.9.md §4.1): the entity has `MoveHold` (seated, `rest`). Checked right
+   * after `immobile` (step 2c) in `planMove` and in `movement.steer` (step 5b). Nothing changes:
+   * no path, no steering, no events. The server reports it as protocol `immobile` with
+   * `i18nKey` `error.sit_stand_first`.
+   */
+  held: 'held',
 } as const;
 export type MovementError = (typeof MOVEMENT_ERRORS)[keyof typeof MOVEMENT_ERRORS];
 

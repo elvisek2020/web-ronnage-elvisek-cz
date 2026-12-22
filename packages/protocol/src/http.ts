@@ -17,6 +17,12 @@ export const API_ROUTES = {
   logout: '/api/auth/logout',
   meta: '/api/meta',
   characters: '/api/characters',
+  /**
+   * M4.11 (ADR 0042, docs/milestones/M4.11.md §7): `DELETE` one character of the account (Bearer,
+   * body `DeleteCharacterRequest`). Express route pattern; build a concrete URL with
+   * `characterPath(id)`.
+   */
+  character: '/api/characters/:characterId',
   /** M4.1: current account (Bearer), e.g. to re-check `emailVerified`. */
   me: '/api/auth/me',
   /** M4.1: confirms an e-mail address with the one-time token from the verification link (no auth). */
@@ -185,6 +191,13 @@ export const HTTP_ERRORS = {
   reset_token_invalid: { status: 400, i18nKey: 'error.reset_token_invalid' },
   /** P1: the reset token exists but its validity (PASSWORD_RESET_TTL_S) ended. */
   reset_token_expired: { status: 410, i18nKey: 'error.reset_token_expired' },
+  /**
+   * M4.11 (ADR 0042): DELETE /api/characters/:id while the character is in the zone (playing,
+   * combat-logout linger, waiting for a reconnect, or still despawning).
+   */
+  character_online: { status: 409, i18nKey: 'error.character_online' },
+  /** M4.11: `confirmName` does not match the character's name (`confirmNameMatches`). */
+  character_confirm_mismatch: { status: 400, i18nKey: 'error.character_confirm_mismatch' },
 } as const satisfies Record<string, HttpErrorDef>;
 
 export type HttpErrorName = keyof typeof HTTP_ERRORS;
@@ -331,6 +344,30 @@ export const CreateCharacterRequestSchema = z.strictObject({
   appearance: AppearanceSelectionSchema.optional(),
 });
 export type CreateCharacterRequest = z.output<typeof CreateCharacterRequestSchema>;
+
+/** M4.11: concrete URL of one character for `DELETE` (`API_ROUTES.character`). */
+export function characterPath(characterId: string): string {
+  return API_ROUTES.character.replace(':characterId', encodeURIComponent(characterId));
+}
+
+/**
+ * M4.11 (ADR 0042): body of `DELETE /api/characters/:characterId`. The player types the
+ * character's name to confirm; the server compares it with `confirmNameMatches`. Strict: unknown
+ * keys are `invalid_request`. Answers: 204, 400 `invalid_request` | `character_confirm_mismatch`,
+ * 401, 403 `email_not_verified`, 404 `not_found` (unknown, foreign or already deleted id, also a
+ * malformed id), 409 `character_online`, 429 `rate_limited {retryAfterS}`.
+ */
+export const DeleteCharacterRequestSchema = z.strictObject({ confirmName: RawField });
+export type DeleteCharacterRequest = z.output<typeof DeleteCharacterRequestSchema>;
+
+/**
+ * M4.11: whether the typed confirmation equals the character's display name: NFC-normalised and
+ * trimmed, otherwise exact (case-sensitive, diacritics matter). Shared by the client (enables the
+ * button) and the server (the only authority).
+ */
+export function confirmNameMatches(typed: string, name: string): boolean {
+  return typed.normalize('NFC').trim() === name.normalize('NFC');
+}
 
 /** 201 from POST /api/characters. */
 export const CreateCharacterResponseSchema = z.object({ character: CharacterSummarySchema });

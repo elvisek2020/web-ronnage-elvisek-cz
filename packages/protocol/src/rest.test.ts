@@ -13,8 +13,8 @@ import {
 } from './index';
 
 describe('resting protocol (M4.8, shipped in v9)', () => {
-  it('is protocol version 9 (M4.8 ships in the shared v9 bump with P1.2)', () => {
-    expect(PROTOCOL_VERSION).toBe(9);
+  it('is protocol version 10 (M4.8 shipped in v9, M4.10 bumps to 10)', () => {
+    expect(PROTOCOL_VERSION).toBe(10);
   });
 
   it('accepts sit with a boolean only and no extra keys', () => {
@@ -34,7 +34,9 @@ describe('resting protocol (M4.8, shipped in v9)', () => {
     expect(CLIENT_MESSAGE_TYPES.indexOf('sit')).toBeGreaterThan(
       CLIENT_MESSAGE_TYPES.indexOf('loot_pickup'),
     );
-    expect(CLIENT_MESSAGE_TYPES.slice(-3)).toEqual(['sit', 'skill_use', 'hotbar_set']);
+    // M6.2 appends `waystone_travel` after the M7 entries (travel.ts); keep the relative order.
+    const at = CLIENT_MESSAGE_TYPES.indexOf('sit');
+    expect(CLIENT_MESSAGE_TYPES.slice(at, at + 3)).toEqual(['sit', 'skill_use', 'hotbar_set']);
     expect(CLIENT_MESSAGE_RATE_LIMITS.sit).toBe(SIT_RATE_LIMIT);
     expect(SIT_RATE_LIMIT).toBe(2);
   });

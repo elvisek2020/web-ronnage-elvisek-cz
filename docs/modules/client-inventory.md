@@ -1,4 +1,4 @@
-# Inventář, výbava a kořist v klientovi (`apps/client`, M5)
+# Inventář, výbava a kořist v klientovi (`apps/client`, M5, M4.10)
 
 > Nejde o herní modul simulace (`packages/sim`), ale o část klienta: panel inventáře (`I`),
 > tooltipy s porovnáním, potvrzení zničení, kořist na zemi s popisky, sbírání (`G`, klik na
@@ -9,6 +9,11 @@
 > `packages/protocol/src/inventory.ts`, simulace: [inventory.md](inventory.md), [loot.md](loot.md).
 > Navazuje na skořápku ([client-shell.md](client-shell.md): překryvy, pořadí `Esc`), chat
 > ([client-chat.md](client-chat.md): Deník, `/gm`) a registr kláves ([client-nav.md](client-nav.md)).
+>
+> **M4.10** ([docs/milestones/M4.10.md](../milestones/M4.10.md) §8, [ADR 0035](../adr/0035-auto-loot-short-drops.md),
+> [ADR 0036](../adr/0036-hotbar-items.md)): automatické sbírání kořisti (nastavení, `set_auto_loot`,
+> tichý řádek „batoh je plný“), výraznější kořist na zemi (paprsek, kroužek, větší popisky, blikání
+> před zmizením po 15 s) a použitelné předměty na liště akcí (viz níže).
 
 ## Účel
 
@@ -38,6 +43,9 @@ skriptu (CSP).
 | Kořist ve světě  | `render/loot.ts` – `LootFigures` (pytlíky, hromádky mincí, popisky, Alt) + háčky ve `render/world-view.ts` (`upsertLoot`, `setLootClick`, `lootIdAt`)        |
 | Zbraň v ruce     | `render/figures/appearance-render.ts` – `equippedGearOf`, `resolveLook(…, equipped)`; `render/players.ts` předá `PlayerSnapshot.weapon/offhand`              |
 | Vzácní tvorové   | `render/mobs.ts` – hvězdička a barva `rareMobColor` (`.nameplate--rare`)                                                                                     |
+| M4.10 auto loot  | `inventory/auto-loot.ts` – `AutoLootSender` (odesílání `set_auto_loot` pod limitem 2/s); řádek Deníku v `InventoryController.onLootRejected` (`auto`)        |
+| M4.10 značky     | `render/loot-beams.ts` – `LootMarkers` (sdílené geometrie, materiál na vzácnost × tón), `markerTone`, `expiryFade`, `blinkFactor`, `lootMarkerQuality`       |
+| M4.10 lišta      | `ui/hotbar-item-slot.ts` (čistý model slotu s předmětem), `inventory/item-cooldown.ts` (`ItemCooldown`), `ui/inventory/bar-drag-bridge.ts` (tažení na lištu) |
 | Klávesy          | `input/keymap.ts` (akce `pickup` G, `inventory` I, pevné řádky `loot_click`, `loot_labels`), `input/inventory-keys.ts` (vlastní posluchač)                   |
 | Deník a GM       | `chat/journal.ts` (`journalOfInventoryDelta`), `chat/chat-controller.ts` (`addJournal`, překlad `item` v `gm_result`), `chat/slash-commands.ts` (`/gm give`) |
 
@@ -122,6 +130,76 @@ Klik myší na kořist ve světě jde stejnou cestou jako klik na tvora (`input/
 `G`, klik na popisek a Alt + klik na popisek fungují beze změny. Případy `pickup` a `inventory`
 zůstávají ve vlastním posluchači `input/inventory-keys.ts` (přesun do `pointer.ts` je volitelný).
 
+## M4.10: automatické sbírání kořisti
+
+- Nastavení **„Automaticky sbírat kořist“** (`controls.autoLoot`, výchozí zapnuto, Nastavení →
+  Ovládání, nápověda `ui.auto_loot.setting_hint {radius}` s poloměrem z
+  `ItemCatalog.loot.autoPickupRadiusM`). Zdrojem pravdy je klient: po každém `self` (spawn,
+  převzetí, obnovení spojení) a při každé změně nastavení pošle `set_auto_loot {on}`
+  (`App.syncAutoLoot`, `AutoLootSender` drží odstup pod limitem serveru 2/s, posílá jen nejnovější
+  hodnotu, hodnotu vrácenou zpět před odesláním zahodí). Server preferenci neukládá.
+- Samotné sbírání dělá server (sim `loot.auto_pickup`, do 3,5 m, bez chůze, stejnou transakcí
+  a ledgerem jako ruční sebrání). Klient nic nepředpovídá: sebraná kořist přijde běžnou
+  `inventory_delta {reason: 'loot'}` se `gained`, takže oznámení „Získáno: …“, řádek Deníku i zvuk
+  jsou stejné jako u ručního sebrání.
+- Plný batoh: server pošle nejvýš jednou na drop `loot_rejected {reason: 'inventory_full', auto:
+true}` (`toLootRejected` příznak zachová). Klient z něj udělá jen **tichý řádek Deníku**
+  `ui.auto_loot.bag_full {item}` (název dropu z `LootModel`, u peněz částka, u stohu `název ×počet`;
+  neznámý drop → obecné `error.loot.inventory_full`), bez oznámení v HUD a bez zvuku, a navíc ho
+  deduplikuje podle `lootId` (zapomene ho při zmizení dropu a v nové místnosti). Ruční odmítnutí
+  (`G`, klik) dál ukazuje oznámení. Od opravy z revize posílá server s `auto` i `failed` (DB
+  automatický claim odmítla, automat ho už nezkusí) a `claimed`; klient je ukáže stejně tiše jako
+  řádek Deníku s textem `i18nKey`, jednou na drop. Příkaz inventáře nebo ruční sebrání během
+  ukládání automatického claimu server neodmítne `busy`, ale odloží (klient nic neopakuje).
+- Ruční sbírání (`G`, levý klik, pravý klik, klik na popisek) funguje beze změny.
+
+## M4.10: kořist na zemi
+
+- **Paprsek** nad každým dropem v barvě vzácnosti (výška a jas podle vzácnosti: běžná nízký
+  a slabý, epická vysoký), jen na kvalitě `medium`/`high` (`RenderQuality.lootBeams`). Nahradil
+  sloup M5 u vzácné a epické kořisti. **Kroužek** na zemi svítí na všech kvalitách. Figura se na
+  `medium`/`high` pohupuje a otáčí, na `low` stojí (`lootMotion`). Přepnutí kvality se projeví hned
+  (`LootFigures.setQuality`). Od M6.2 kroužek leží na svahu (`layRingOnGround`, znovu jen při změně
+  výšky terénu pod dropem) a má `polygonOffset`, takže se jeho horní část nezanoří; paprsek zůstává
+  svislý.
+- Rozpočet: dvě sdílené geometrie na celou stránku a jeden materiál na vzácnost × tón (`normal`,
+  `dim`, `expiring`), takže drop přidá nejvýš dvě meshe a žádný materiál ani texturu
+  (`loot-beams.test.ts` hlídá cache).
+- **Cizí chráněná kořist** (`isProtected` a `ownerId` není vlastní postava) má ztlumený paprsek
+  a kroužek (`DIM_FACTOR` 0,35) i popisek (kurzíva, průhlednost) a v tooltipu
+  `ui.loot_ground.protected_other`.
+- **Mizení:** server nastaví `LootState.expiring` posledních `expiry_warning_s` (5 s) z celkových
+  15 s. Klient od příchodu příznaku dropem bliká (2 Hz, `blinkFactor`) a stmívá ho na 30 %
+  (`expiryFade`, paprsek a kroužek se zužují, popisek bliká přes `style.opacity`); v tooltipu
+  `ui.loot_ground.expiring`. Žádná synchronizace hodin (jednorázový příznak, ADR 0035 §4).
+- **Popisky** jsou větší (13 px, okraj a záře v barvě vzácnosti), `název ×počet` u stohů. Každý drop
+  do `ItemCatalog.loot.labelRadiusM` (6 m) od vlastní postavy ukazuje popisek vždy (i cizí chráněný,
+  ztlumený); vlastní kořist do vzdálenosti jmenovek jako dřív; Alt ukáže všechny (beze změny).
+  Rozmístění řeší dál sdílené rozmístění jmenovek.
+
+## M4.10: předměty na liště akcí
+
+- Slot lišty může držet **šablonu použitelného předmětu** (`{type: 'item', id}`, jen předměty
+  s `use`, tj. lektvary a tonika). Model `itemSlotModel` (`ui/hotbar-item-slot.ts`): ikona, počet
+  kusů v batohu (součet všech stohů, výbava se nepočítá), první stoh (nejnižší `bag:<n>`),
+  zašednutí při 0 kusech (záznam zůstává), zakázáno i pro mrtvou postavu, odpočet sdíleného
+  přebíjení předmětů. `action-bar.ts` z něj jen udělá slot druhu `item` (odznak počtu, barva
+  vzácnosti, třída `action-slot--none-left`, styly `ui/styles/hotbar-items.css`).
+- Stisk slotu (klávesa lišty nebo klik) = `App.useItemSlot`: najde první stoh a pošle běžné
+  `item_use {instanceId}` přes `InventoryNet` (jedna žádost naráz, zrcadlený rozpočet
+  `INVENTORY_MUTATION_RATE_LIMIT`). Žádný kus → oznámení `ui.hotbar_item.none_left`; běžící
+  přebíjení → text serveru `error.inventory.cooldown {seconds}`.
+- Přebíjení (`ItemCooldown`): potvrzené `inventory_delta {reason: 'use'}` spustí celé
+  `ItemCatalog.useCooldownS`, `inventory_rejected {action: 'use', reason: 'cooldown',
+params.seconds}` zbývající čas opraví, každé `self` ho zapomene. Na liště jde pod klíčem
+  `ITEM_COOLDOWN_KEY` mezi časovače dovedností, takže se HUD překresluje stejně jako u dovedností.
+- Na lištu se předmět dostane **tažením** z batohu (jen použitelný předmět v `bag:<n>`; panel je
+  modální překryv, proto `bar-drag-bridge.ts` po dobu tažení pustí ukazatel přes překryv a zruší
+  `inert` u předků lišty, po `dragend` vše vrátí) nebo tlačítkem **„Na lištu“** v řádku akcí
+  vybraného předmětu (první prázdný slot, při plné liště `ui.hotbar_item.bar_full`). Oba způsoby
+  pošlou `hotbar_set`; server vybavení odmítne `hotbar_rejected not_usable`
+  (`error.hotbar_not_usable`), neznámý předmět `invalid`.
+
 ## Testy
 
 `net/inventory-messages.test.ts`, `inventory/inventory-model.test.ts`, `loot-model.test.ts`,
@@ -134,6 +212,15 @@ zůstávají ve vlastním posluchači `input/inventory-keys.ts` (přesun do `poi
 stisk na popisku zastaví, pravý probublá), `input/pointer-mouse.test.ts` (levé i pravé na kořist,
 pravé kliknutí a tažení z popisku, kontextové menu, omezovač).
 
+M4.10: `inventory/auto-loot.test.ts` (odesílání po `self`, odstup pod 2/s, vrácená hodnota),
+`inventory/item-cooldown.test.ts`, `ui/hotbar-item-slot.test.ts` (počet, první stoh, zašednutí,
+odpočet, model lišty s předmětem pro 5 i 10 slotů, tooltip, tažení s předmětem),
+`render/loot-beams.test.ts` (kvalita, tóny, výšky, stmívání a blikání, cache materiálů),
+doplněné `render/loot.test.ts` (paprsky podle kvality a za běhu, ztlumení, mizení, popisky do 6 m),
+`inventory/loot-model.test.ts` (`lootLabelVisible` s poloměrem, `lootLabelHints`),
+`inventory/inventory-controller.test.ts` (tichý řádek plného batohu jednou na drop) a
+`net/inventory-messages.test.ts` (příznak `auto`).
+
 ## Známá omezení
 
 - Panel je modální překryv: s otevřeným inventářem se nechodí ani nesbírá (`G`), jako u mapy.
@@ -141,5 +228,7 @@ pravé kliknutí a tažení z popisku, kontextové menu, omezovač).
   chatem; je pak nižší a obsah se posouvá (`inventory.css`, ověřeno při 1280 × 720).
 - Zbraň na kvalitě `low` (procedurální postava) se nekreslí; v lobby výchozí zbraň třídy.
 - Dělení stohů, vyhazování na zem a obchod nejsou (M5 §1 Cut, M6).
-- Předměty nejdou dát na konfigurovatelnou lištu M7 (sloty jsou jen akce a dovednosti), lektvar
-  se pije z inventáře. Viz `docs/modules/client-skills.md` (Omezení).
+- M4.10: na lištu jdou jen použitelné předměty (vybavení ne). Přebíjení předmětů po obnovení
+  spojení klient nezná, dokud předmět znovu nepoužije nebo nedostane odmítnutí `cooldown`.
+- M4.10: tažení z inventáře na lištu je jen pro myš (HTML5); na dotykových zařízeních slouží
+  „Na lištu“. Automatické sbírání nemá filtr vzácnosti a nikdy nechodí (sbírá do 3,5 m).

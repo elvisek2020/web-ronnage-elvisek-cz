@@ -1,0 +1,25 @@
+# M6.2 (dusk_forest, docs/world/greenhollow-world.md §9): Moss-grown stag: charges anyone who comes close.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (stag) and rank (normal).
+id: mob.moss_stag
+name_key: mob.moss_stag.name
+level: 13
+appearance: { model: stag, color: '#5d6e3e', scale: 1.2 }
+stats:
+  {
+    hp: 635,
+    mp: 0,
+    patk: 38,
+    pdef: 34,
+    matk: 0,
+    mdef: 27,
+    atk_speed: 1,
+    move_speed: 6,
+    attack_range: 2,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30 }
+xp: 742
+sp: 62
+drop_table: drop.moss_stag
+respawn_s: 35

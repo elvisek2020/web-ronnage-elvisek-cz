@@ -1,0 +1,13 @@
+# M6.2: ridge gear tier (req 12, docs/world/greenhollow-world.md §9.4).
+id: item.ridge_helm
+name_key: item.ridge_helm.name
+type: armor
+slot: head
+rarity: rare
+icon: helmet
+classes: [class.warden]
+req_level: 12
+stats: { pdef: 9, mdef: 4, max_hp: 40 }
+price: 1152
+stackable: false
+enchantable: false

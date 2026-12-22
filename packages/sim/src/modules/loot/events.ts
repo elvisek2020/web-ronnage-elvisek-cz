@@ -24,8 +24,11 @@ declare module '../../core/events' {
      * again under a new entity (state `ownerId`; review correctness-3).
      */
     'loot.owner_changed': { entity: EntityId; ownerEntity: EntityId | null };
-    /** A pickup claimed the drop and requested the inventory mutation. */
-    'loot.claimed': { entity: EntityId; by: EntityId; mutationId: number };
+    /**
+     * A pickup claimed the drop and requested the inventory mutation. M4.10: `auto` true when the
+     * automatic pickup (`loot.auto_pickup`) claimed it.
+     */
+    'loot.claimed': { entity: EntityId; by: EntityId; mutationId: number; auto?: boolean };
     /**
      * The DB committed the pickup. Emitted right BEFORE `loot.removed` (reason `picked_up`) of the
      * same drop. `by` may no longer exist.
@@ -36,13 +39,32 @@ declare module '../../core/events' {
       characterId: string;
       itemId: string;
       qty: number;
+      /** M4.10: the claim came from the automatic pickup (metric `mode`). */
+      auto?: boolean;
     };
+    /**
+     * M4.10 (ADR 0035 §4): the drop entered its last `balance.loot.expiry_warning_s` seconds
+     * (emitted once by `loot.expire`, also for a claimed drop). Server: `LootState.expiring = true`.
+     */
+    'loot.expiring': { entity: EntityId };
     /** Emitted right BEFORE `world.destroyEntity` of the drop (then `entity.destroyed`). */
     'loot.removed': { entity: EntityId; reason: LootRemovalReason };
     /**
      * A pickup that was accepted earlier failed later: on arrival after an approach (rights,
      * range, space) or when the DB refused it (`failed`). To the picker as `loot_rejected`.
      */
-    'loot.pickup_failed': { entity: EntityId; lootId: EntityId; reason: LootError };
+    'loot.pickup_failed': {
+      entity: EntityId;
+      /** M4.10: null for a deferred `loot.pickup_nearest` refused when it ran (`nothing_nearby` …). */
+      lootId: EntityId | null;
+      reason: LootError;
+      /**
+       * M4.10: emitted for the automatic pickup: `inventory_full` (does not fit), `failed` (the DB
+       * refused or failed an automatic claim; the drop is not claimed automatically again by this
+       * player, review security-1) or `claimed` (somebody else's transaction took it), each at most
+       * once per drop and character. Server: `loot_rejected {…, auto: true}` (a quiet line).
+       */
+      auto?: boolean;
+    };
   }
 }

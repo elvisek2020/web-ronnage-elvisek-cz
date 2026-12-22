@@ -1,0 +1,252 @@
+# Atmosphere of the big world (M6.2, docs/milestones/M6.2.md §11, ADR 0041; client only):
+# day cycle, region moods, deterministic weather, exponential height fog, clouds and the
+# post-processing looks. Presentation numbers only (never game rules): tune freely with the photo
+# mode (`/?debug=photo&view=<name>`, docs/modules/client-photo-mode.md). Distances, on/off switches
+# and effect quality come from the graphics preset (apps/client/src/settings/quality.ts).
+#
+# Colours are the colours the player SEES (sRGB hex): sky and fog are converted for the tone
+# mapper on presets with post-processing, so every preset shows the same palette. Light
+# intensities are three.js units (like environment.yaml); `exposure` multiplies
+# `environment.lighting.exposure`. Time of day t: 0 = midnight, 0.25 = sunrise in the east (+x),
+# 0.5 = noon (sun 60° high in the south, +z), 0.75 = sunset in the west (−x); the moon is opposite.
+
+# 48 minutes per day, the same sky for everybody (t from the wall clock).
+day_length_s: 2880
+time_offset_s: 0
+# Nights stay readable: the exposure multiplier never drops below this (the night keyframes
+# raise it further; a dark forest mood or rain can not push the exposure lower than this).
+# Round 1: 1.0 with a blue moon and a stronger hemisphere fill, so shadow sides keep ~15 % albedo.
+night_exposure_floor: 1
+
+keyframes:
+  # Moonlit night: cool blue light, stars, warm windows.
+  # Round 4: moon 2.4 (was 1.6) over a hemisphere of 0.8 (was 1.25): the moon casts readable
+  # shadows with a cool rim on the moonlit sides instead of a flat blue-grey fill.
+  - at: 0
+    name: night
+    sun: { color: '#ff9a5a', intensity: 0 }
+    moon: { color: '#7c94d4', intensity: 2.4 }
+    hemisphere: { sky: '#4f66a4', ground: '#262c3c', intensity: 0.8 }
+    sky: { zenith: '#060c1f', horizon: '#1f3050', sun_glow: '#28406a' }
+    fog_color: '#1d2b46'
+    exposure: 1.5
+    stars: 1
+    lights: 1
+  # Blue hour before sunrise.
+  - at: 0.205
+    name: night_late
+    sun: { color: '#ff8a4a', intensity: 0 }
+    moon: { color: '#7c92cc', intensity: 1.3 }
+    hemisphere: { sky: '#5a6ea6', ground: '#2a2e3e', intensity: 1.35 }
+    sky: { zenith: '#101c3c', horizon: '#4a4e78', sun_glow: '#8a5a70' }
+    fog_color: '#3a4266'
+    exposure: 1.6
+    stars: 0.7
+    lights: 1
+  # Sunrise: low pink-orange sun, warm horizon, mist in the valleys.
+  - at: 0.255
+    name: dawn
+    sun: { color: '#ff9858', intensity: 1.6 }
+    moon: { color: '#a9bff0', intensity: 0.15 }
+    hemisphere: { sky: '#a4b0d6', ground: '#54463c', intensity: 1.05 }
+    sky: { zenith: '#3e5c96', horizon: '#dcbcc4', sun_glow: '#ffae6c' }
+    fog_color: '#bdb6cc'
+    exposure: 1.2
+    stars: 0.1
+    lights: 0.55
+  # Morning: fresh, clear, long soft shadows.
+  - at: 0.31
+    name: morning
+    sun: { color: '#ffdcaa', intensity: 3.2 }
+    moon: { color: '#a9bff0', intensity: 0 }
+    hemisphere: { sky: '#9cc0ea', ground: '#665838', intensity: 0.95 }
+    sky: { zenith: '#3a7cd0', horizon: '#c8def0', sun_glow: '#ffeccc' }
+    fog_color: '#c6daea'
+    exposure: 1
+    stars: 0
+    lights: 0
+  # Noon: bright, saturated, short crisp shadows, a deep blue zenith and a clear horizon
+  # (round 1: sun × 1.2, blue sky fill, warm ground bounce).
+  - at: 0.5
+    name: noon
+    # Round 3: a stronger sun (4.2) over a weaker sky fill (0.8): cast shadows read at noon.
+    sun: { color: '#fff1d6', intensity: 4.2 }
+    moon: { color: '#a9bff0', intensity: 0 }
+    hemisphere: { sky: '#8fb8e8', ground: '#6b5a3a', intensity: 0.8 }
+    sky: { zenith: '#2366c8', horizon: '#bcd6ee', sun_glow: '#fff4d8' }
+    fog_color: '#c2d9ec'
+    exposure: 1
+    stars: 0
+    lights: 0
+  # Golden hour: honey light, long shadows, warm haze.
+  - at: 0.685
+    name: golden
+    sun: { color: '#ffb45e', intensity: 3.4 }
+    moon: { color: '#a9bff0', intensity: 0 }
+    # Round 2: a warmer, stronger ground bounce so low-sun cast shadows keep their detail.
+    hemisphere: { sky: '#a9b6d6', ground: '#7a5e40', intensity: 0.9 }
+    sky: { zenith: '#3f72b8', horizon: '#e2dcd6', sun_glow: '#ffc27a' }
+    fog_color: '#d8d6da'
+    exposure: 1.05
+    stars: 0
+    lights: 0.05
+  # Sunset: the sun on the western horizon, orange and rose sky.
+  - at: 0.748
+    name: sunset
+    sun: { color: '#ff7a3c', intensity: 1.5 }
+    moon: { color: '#a9bff0', intensity: 0.1 }
+    hemisphere: { sky: '#b08cac', ground: '#4a3830', intensity: 1.15 }
+    sky: { zenith: '#2f4482', horizon: '#cc9ca6', sun_glow: '#ff8446' }
+    fog_color: '#9e8eaa'
+    exposure: 1.25
+    stars: 0.05
+    lights: 0.7
+  # Dusk: violet afterglow, first stars, lanterns lit.
+  - at: 0.795
+    name: dusk
+    sun: { color: '#ff7a3c', intensity: 0 }
+    moon: { color: '#7c92cc', intensity: 1.3 }
+    hemisphere: { sky: '#56649a', ground: '#262632', intensity: 1.3 }
+    sky: { zenith: '#0e1736', horizon: '#5a4c7c', sun_glow: '#8a4a6a' }
+    fog_color: '#3e4466'
+    exposure: 1.6
+    stars: 0.7
+    lights: 1
+
+fog:
+  # Ground density on `high` (fog end 700 m); medium/low scale it by 700 / fogFar.
+  # Round 1: a deeper falloff (50 m instead of 32 m) melts mountain feet softly into the haze
+  # instead of drawing a hard horizontal line where the valley fog ends.
+  # Round 4: 0.0015 (was 0.0019): mid and far ground keep their contrast.
+  density: 0.0015
+  # Round 4: 80 m (was 50) softens the skirt where the valley fog ends against the mountain feet;
+  # sun_scatter 0.8 (was 0.6) with a tighter lobe in the client: the warm tint blooms only towards
+  # the sun, the rest of the haze takes the cooler horizon blue (warm/cool separation).
+  height_falloff_m: 80
+  sun_scatter: 0.8
+  # Round 2 aerial perspective: a thicker distance haze at every height (with the client's 450 m
+  # haze altitude, summits haze like their feet) and a floor: a ridge 1 km away is always at least
+  # 42 % fogged, and far fog takes the sky's horizon colour (no grey cardboard band, no floating
+  # snow caps above it).
+  # Round 3: lower floors (0.11 → 0.05, 0.42 → 0.25): the milky single-hue haze flattened the
+  # value range; far ridges still haze, near and mid ground keep their contrast.
+  # Round 4: aerial_floor 0.15 (was 0.25).
+  haze_floor: 0.05
+  aerial_floor: 0.15
+
+clouds:
+  coverage: 0.4
+  speed_mps: 7
+  scale_m: 360
+  shadow_strength: 0.5
+
+weather:
+  seed: 6271
+  slot_s: 900
+  blend_s: 60
+  max_rain_share: 0.2
+
+mood_blend_m: 40
+
+# Every biome: fog tint and density, colour grade tint, exposure, ambient particles (share of the
+# preset's particle budget) and weather weights (rain is capped at 20 % of the slots).
+# Round 1: densities about a third lower (the fog is ordered by distance and height for every
+# material now, no caps); dark moods rely on their grade and god rays instead of a milky wash.
+moods:
+  # Zelená úžlabina: the familiar sunny valley.
+  valley:
+    fog_tint: '#ffffff'
+    # Round 2: a clearer valley (the noon hero shot of Lipovec read as overcast).
+    fog_density: 0.45
+    grade_tint: '#ffffff'
+    exposure: 1
+    particles: { pollen: 0.18, fireflies: 0.1 }
+    weather: { clear: 6, cloudy: 3, rain: 1, fog: 0.6 }
+  # Jelení paseky: warm sunlit glades, pollen and fireflies.
+  glades:
+    fog_tint: '#fff6e8'
+    fog_density: 0.65
+    grade_tint: '#fff2dc'
+    exposure: 1.02
+    particles: { pollen: 0.35, fireflies: 0.14, leaves: 0.05 }
+    weather: { clear: 7, cloudy: 2.5, rain: 1, fog: 0.5 }
+  # Vřesové návrší: violet-warm heath under a wide sky.
+  heath:
+    fog_tint: '#faf2f6'
+    fog_density: 0.55
+    grade_tint: '#fae8f2'
+    exposure: 1.02
+    particles: { pollen: 0.25, fireflies: 0.06 }
+    weather: { clear: 6, cloudy: 3, rain: 1, fog: 0.8 }
+  # Lesklé jezero: cool clear air over the water, fireflies on the shore.
+  lake:
+    fog_tint: '#eaf3ff'
+    # Round 4: 0.5 (was 0.7): the lowland in front of the massif no longer drowns in haze (the
+    # hard skirt against the clearer summits in lake_sunset).
+    fog_density: 0.5
+    grade_tint: '#eef6ff'
+    exposure: 1
+    particles: { fireflies: 0.16, mist: 0.1, pollen: 0.08 }
+    weather: { clear: 6, cloudy: 2.5, rain: 1, fog: 1.2 }
+  # Mlžná blata: green-grey marsh mist.
+  marsh:
+    fog_tint: '#d4e4cc'
+    fog_density: 1.2
+    grade_tint: '#e4f0d8'
+    exposure: 0.95
+    particles: { mist: 0.35, fireflies: 0.18 }
+    weather: { clear: 3, cloudy: 3, rain: 1.5, fog: 4 }
+  # Šerý hvozd: blue-green dusk under firs, falling needles and light shafts.
+  dusk_forest:
+    fog_tint: '#cce0da'
+    # Round 3: 0.75 (was 1.0): the forest keeps silhouettes in 3–4 depth layers. Round 4: 0.55.
+    fog_density: 0.55
+    grade_tint: '#c8e2d8'
+    exposure: 0.86
+    particles: { leaves: 0.3, fireflies: 0.06, mist: 0.12 }
+    weather: { clear: 4, cloudy: 3, rain: 1.2, fog: 3 }
+  # Černé olšiny: damp dark alder swamp.
+  alder_wood:
+    fog_tint: '#d4dcc8'
+    fog_density: 1.0
+    grade_tint: '#e2e8d2'
+    exposure: 0.92
+    particles: { mist: 0.2, leaves: 0.14, fireflies: 0.1 }
+    weather: { clear: 4, cloudy: 3.5, rain: 1.5, fog: 2 }
+  # Hřbetní skály: thin cold air, snow flurries near the massif.
+  highland:
+    fog_tint: '#e4eef8'
+    fog_density: 0.55
+    grade_tint: '#ecf2fa'
+    exposure: 1.03
+    particles: { snow: 0.32 }
+    weather: { clear: 6, cloudy: 3.5, rain: 0.8, fog: 1 }
+  # Údolí mohyl: pale lilac mist among the barrows.
+  barrow_vale:
+    # Round 3: a paler lilac (the tint is also pulled half-way to white in the client).
+    fog_tint: '#e6e4ea'
+    fog_density: 0.95
+    grade_tint: '#e4e0f0'
+    exposure: 0.96
+    particles: { mist: 0.24, fireflies: 0.05 }
+    weather: { clear: 4, cloudy: 4, rain: 1, fog: 2.5 }
+  # Popelavá pustina: rust-brown haze, ash and embers.
+  ash_waste:
+    # Round 3: a paler rust (was '#ecc4a2', an all-orange frame).
+    # Round 4: 30 % less haze (was 1.05) and a darker, desaturated grade (was '#ffe2c8',
+    # exposure 1) so the ember cracks pop against the ash.
+    fog_tint: '#e8d6c6'
+    fog_density: 0.72
+    grade_tint: '#eadcd0'
+    exposure: 0.9
+    particles: { ash: 0.4, embers: 0.32 }
+    weather: { clear: 4, cloudy: 2, fog: 0.5, ashstorm: 2.5 }
+
+post:
+  # Threshold is the linear HDR luminance before tone mapping: only the sun disc, embers,
+  # waystone light, fires and the brightest sky near the sun bloom.
+  bloom: { strength: 0.42, radius: 0.5, threshold: 2.4 }
+  vignette: { offset: 1, darkness: 1.05 }
+  # Round 3: split_tone = complementary grade (cool blue-violet shadows, warm highlights),
+  # strengthened by the client under a low sun.
+  grade: { contrast: 1.17, saturation: 1.05, warmth: 0.07, lift: 0, split_tone: 0.5 }

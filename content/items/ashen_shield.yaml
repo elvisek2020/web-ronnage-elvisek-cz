@@ -1,0 +1,14 @@
+# M6.2: ashen gear tier (req 16, docs/world/greenhollow-world.md §9.4).
+id: item.ashen_shield
+name_key: item.ashen_shield.name
+type: armor
+slot: left_hand
+rarity: epic
+icon: shield
+visual: asset.shield_round
+classes: [class.warden]
+req_level: 16
+stats: { pdef: 27, mdef: 8 }
+price: 3300
+stackable: false
+enchantable: false

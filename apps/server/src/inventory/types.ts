@@ -87,6 +87,8 @@ export interface InventoryCharacterRef {
   name: string;
   classId: string;
   level: number;
+  /** M4.11 (ADR 0042): soft delete time; null = live. */
+  deletedAt: Date | null;
 }
 
 /** One `item_ledger` row for the CLI. */
@@ -109,12 +111,18 @@ export interface InventoryVerifyResult {
 
 /** Read-only operator queries (CLI `inventory`, Drizzle only). */
 export interface InventoryAdminRepository {
-  /** Resolves a character by UUID or by name (`characterNameKey`); null when unknown. */
+  /**
+   * Resolves a character by UUID (any row) or by name (`characterNameKey`); null when unknown.
+   * M4.11: a name prefers the live character, else the most recently deleted one.
+   */
   findCharacter(ref: string): Promise<InventoryCharacterRef | null>;
   /** The current inventory WITHOUT granting the starter kit. */
   snapshot(characterId: string): Promise<InventorySnapshot | null>;
   /** Newest first, at most `limit` rows. */
   ledger(characterId: string, limit: number): Promise<LedgerRecord[]>;
-  /** One character, or every character with ledger rows when `characterId` is omitted. */
+  /**
+   * One character, or every character with ledger rows when `characterId` is omitted (M4.11:
+   * deleted characters included, their ledger must still match).
+   */
   verify(characterId?: string): Promise<InventoryVerifyResult[]>;
 }

@@ -1,10 +1,14 @@
-/** `/api/characters` (docs/milestones/M1.md §3.7–3.8; M4.1: only for verified e-mails). */
+/**
+ * `/api/characters` (docs/milestones/M1.md §3.7–3.8; M4.1: only for verified e-mails) and M4.11
+ * `DELETE /api/characters/:characterId` (ADR 0042, docs/milestones/M4.11.md §7).
+ */
 import {
   API_PATH_PREFIX,
   API_ROUTES,
   type CharacterListResponse,
   CreateCharacterRequestSchema,
   type CreateCharacterResponse,
+  DeleteCharacterRequestSchema,
 } from '@ronnage/protocol';
 import type { Router } from 'express';
 import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
@@ -13,6 +17,7 @@ import type { CharacterService } from '../characters/service';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { authenticatedAccountId, requireBearer, requireVerifiedEmail } from './bearer';
+import { isUuid } from '../persistence/pg-errors';
 import { sendError } from './errors';
 import { guarded, jsonBody, rateLimit } from './middleware';
 import type { RateLimiter } from './rate-limit';
@@ -32,6 +37,11 @@ export interface CharacterRouteDeps {
   readonly metrics: ServerMetrics;
   readonly logger: Logger;
   readonly createLimiter: RateLimiter;
+  /**
+   * M4.11: `deleteCharacterPerAccount`, keyed by account id. Optional so pre-M4.11 callers compile;
+   * absent = DELETE is not mounted.
+   */
+  readonly deleteLimiter?: RateLimiter;
   /** M4.2: absent = no waiting (HTTP-only tests). */
   readonly saveBarrier?: CharacterSaveBarrier;
 }
@@ -89,12 +99,75 @@ export function mountCharacterRoutes(router: Router, deps: CharacterRouteDeps): 
           return sendError(res, result.error, result.params);
         }
         created('ok');
-        // P1.2 (docs/milestones/P1.2.md §5.5): newcomer funnel (every created character counts).
-        metrics.newcomerFunnel.inc({ step: 'character_created' });
+        // P1.2 (docs/milestones/P1.2.md §5.5): newcomer funnel. Since M4.9 (up to 3 characters
+        // per account, M4.9.md §9) only the account's first character counts, so the step stays
+        // per account like `account_created` / `email_verified`.
+        if (result.firstOfAccount) metrics.newcomerFunnel.inc({ step: 'character_created' });
         logger.info({ accountId, characterId: result.character.id }, 'character created');
         res.status(201).json({ character: result.character } satisfies CreateCharacterResponse);
       },
       () => created('error'),
+    ),
+  );
+
+  if (deps.deleteLimiter) mountDeleteRoute(router, deps, deps.deleteLimiter, bearer);
+}
+
+/**
+ * M4.11 (docs/milestones/M4.11.md §7.1): `DELETE /api/characters/:characterId`. Bearer → verified
+ * e-mail → per-account limit (every request counts) → JSON body → id check (not a UUID = 404) →
+ * schema → leave-save wait → service. No CSRF header: the access token lives only in client memory
+ * and is never sent automatically by the browser (ADR 0042, like POST /api/characters).
+ */
+function mountDeleteRoute(
+  router: Router,
+  deps: CharacterRouteDeps,
+  limiter: RateLimiter,
+  bearer: ReturnType<typeof requireBearer>,
+): void {
+  const { characters, metrics, logger } = deps;
+  const path = API_ROUTES.character.slice(API_PATH_PREFIX.length);
+  const deleted = (result: string) => metrics.charactersDeleted.inc({ result });
+
+  router.delete(
+    path,
+    bearer,
+    requireVerifiedEmail(deps.emailGate, () => deleted('email_not_verified')),
+    rateLimit(
+      limiter,
+      (_req, res) => authenticatedAccountId(res),
+      () => {
+        metrics.httpRateLimited.inc({ route: 'characters_delete' });
+        deleted('rate_limited');
+      },
+    ),
+    jsonBody(() => deleted('invalid_request')),
+    guarded(
+      async (req, res) => {
+        const characterId = req.params['characterId'];
+        if (typeof characterId !== 'string' || !isUuid(characterId)) {
+          deleted('not_found');
+          return sendError(res, 'not_found');
+        }
+        const body = DeleteCharacterRequestSchema.safeParse(req.body);
+        if (!body.success) {
+          deleted('invalid_request');
+          return sendError(res, 'invalid_request');
+        }
+        const accountId = authenticatedAccountId(res);
+        // A character that just left finishes its leave save first (M4.2 barrier); a character
+        // still in the zone is refused by the deletion gate (409) either way.
+        await deps.saveBarrier?.waitFor(accountId, LEAVE_SAVE_WAIT_MS);
+        const result = await characters.delete(accountId, characterId, body.data.confirmName);
+        if (!result.ok) {
+          deleted(result.outcome);
+          return sendError(res, result.error);
+        }
+        deleted('ok');
+        logger.info({ accountId, characterId }, 'character deleted');
+        res.status(204).end();
+      },
+      () => deleted('error'),
     ),
   );
 }

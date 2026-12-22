@@ -6,13 +6,15 @@ import type { BugReportCategory, ClientErrorEntry } from '@ronnage/protocol';
 import { and, asc, count, desc, eq, lt, sql } from 'drizzle-orm';
 import {
   BUG_REPORT_STATUSES,
+  clampInboxLimit,
+  type BugReportInboxRecord,
   type BugReportRecord,
   type BugReportRepository,
   type BugReportStatus,
 } from '../bug-reports/types';
 import type { Db } from './db';
 import { isUuid } from './pg-errors';
-import { bugReport, type BugReport } from './schema';
+import { bugReport, character, type BugReport } from './schema';
 
 /** Bounds of `BugReportListFilter.limit`. */
 export const BUG_REPORT_LIST_MAX_LIMIT = 500;
@@ -58,6 +60,25 @@ function toRecord(row: BugReport): BugReportRecord {
     createdAt: row.createdAt,
     statusChangedAt: row.statusChangedAt,
     version: row.version,
+  };
+}
+
+/** The report columns plus the reporting character's current name (M4.12 inbox). */
+const inboxColumns = {
+  report: bugReport,
+  characterName: character.name,
+  characterDeletedAt: character.deletedAt,
+};
+
+function toInboxRecord(row: {
+  report: BugReport;
+  characterName: string | null;
+  characterDeletedAt: Date | null;
+}): BugReportInboxRecord {
+  return {
+    ...toRecord(row.report),
+    characterName: row.characterName,
+    characterDeleted: row.characterDeletedAt !== null,
   };
 }
 
@@ -122,6 +143,41 @@ export function createBugReportRepository(db: Db): BugReportRepository {
     async deleteOlderThan(before) {
       const result = await db.delete(bugReport).where(lt(bugReport.createdAt, before));
       return result.rowCount ?? 0;
+    },
+
+    async inbox(filter) {
+      const limit = clampInboxLimit(filter.limit);
+      if (filter.before !== undefined && !isUuid(filter.before))
+        return { rows: [], hasMore: false };
+      // A soft-deleted character (M4.11) keeps its name here: staff see who wrote the report.
+      const rows = await db
+        .select(inboxColumns)
+        .from(bugReport)
+        .leftJoin(character, eq(character.id, bugReport.characterId))
+        .where(
+          and(
+            filter.status === undefined ? undefined : eq(bugReport.status, filter.status),
+            // Row comparison against the cursor row, read in SQL (keeps the microseconds of
+            // `created_at`); an unknown cursor makes the subquery NULL, so no row matches.
+            filter.before === undefined
+              ? undefined
+              : sql`(${bugReport.createdAt}, ${bugReport.id}) < (select c.created_at, c.id from bug_report c where c.id = ${filter.before}::uuid)`,
+          ),
+        )
+        .orderBy(desc(bugReport.createdAt), desc(bugReport.id))
+        .limit(limit + 1);
+      return { rows: rows.slice(0, limit).map(toInboxRecord), hasMore: rows.length > limit };
+    },
+
+    async findById(id) {
+      if (!isUuid(id)) return null;
+      const [row] = await db
+        .select(inboxColumns)
+        .from(bugReport)
+        .leftJoin(character, eq(character.id, bugReport.characterId))
+        .where(eq(bugReport.id, id.toLowerCase()))
+        .limit(1);
+      return row ? toInboxRecord(row) : null;
     },
 
     async countByStatus() {

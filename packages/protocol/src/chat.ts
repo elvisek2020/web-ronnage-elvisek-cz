@@ -10,6 +10,19 @@
  */
 import { z } from 'zod';
 import {
+  ADMIN_GM_COMMAND_NAMES,
+  ADMIN_GM_COMMAND_SCHEMAS,
+  ADMIN_GM_REJECT_REASONS,
+  ADMIN_GM_SUCCESS_KEYS,
+} from './admin';
+import {
+  ADMIN_TOOLS_GM_COMMAND_NAMES,
+  ADMIN_TOOLS_GM_REJECT_REASONS,
+  ADMIN_TOOLS_GM_SUCCESS_KEYS,
+  adminToolsGmCommandSchemas,
+  GmAccountRefSchema,
+} from './admin-tools';
+import {
   EVENT_GM_COMMAND_NAMES,
   EVENT_GM_COMMAND_SCHEMAS,
   EVENT_GM_REJECT_REASONS,
@@ -159,6 +172,12 @@ export type ChatPayload = z.output<typeof ChatSchema>;
 /** Optional GM reason (kick, mute); stored in the audit and the sanction, never shown to others. */
 const GmReasonSchema = plainText(CHAT_LIMITS.maxGmReasonCodePoints).optional();
 
+/** M4.12 (admin-tools.ts): the ban and its siblings; the ban reason is REQUIRED. */
+export const ADMIN_TOOLS_GM_COMMAND_SCHEMAS = adminToolsGmCommandSchemas({
+  name: CharacterNameRefSchema,
+  reason: plainText(CHAT_LIMITS.maxGmReasonCodePoints),
+});
+
 /**
  * GM commands (ADR 0024 §3). Typed by a GM as `/gm …` in the chat input; the client parses them
  * into this union. The server re-checks the sender's role in the DB on EVERY command and writes
@@ -173,6 +192,14 @@ const GmReasonSchema = plainText(CHAT_LIMITS.maxGmReasonCodePoints).optional();
  *   a character online in the zone, through the InventoryService (ledger reason `gm_grant`).
  * - `event_start` / `event_stop` / `event_xp` (M5.1, docs/milestones/M5.1.md §3.4, events.ts):
  *   start or stop an invasion of the zone, set or clear the manual XP boost.
+ * - `who` / `maintenance_announce` / `maintenance_cancel` (M4.10 admin menu, docs/milestones/M4.10.md
+ *   §3.3, admin.ts): list the online characters (→ `gm_who`), announce or cancel maintenance
+ *   (admin only).
+ * - `ban` / `unban` / `player_lookup` / `bug_reports_list` / `bug_report_show` / `bug_report_mark`
+ *   (M4.12 „Správa hry“ 2, docs/milestones/M4.12.md §3, admin-tools.ts): in-game ban and unban (gm
+ *   and admin, only on a lower role), account lookup (also offline) → `gm_player`, the bug report
+ *   inbox → `gm_bug_reports` / `gm_bug_report`. Since M4.12 `mute` / `unmute` also reach an offline
+ *   character (resolved in the DB); `kick`, `teleport_to`, `summon`, `give` stay online-only.
  */
 export const GM_COMMAND_NAMES = [
   'kick',
@@ -182,8 +209,12 @@ export const GM_COMMAND_NAMES = [
   'teleport_to',
   'summon',
   'give',
-  // M5.1 (events.ts); keep at the END.
+  // M5.1 (events.ts).
   ...EVENT_GM_COMMAND_NAMES,
+  // M4.10 admin menu (admin.ts).
+  ...ADMIN_GM_COMMAND_NAMES,
+  // M4.12 admin tools (admin-tools.ts); keep at the END.
+  ...ADMIN_TOOLS_GM_COMMAND_NAMES,
 ] as const;
 
 /** M5: most pieces of one `/gm give` (money too). */
@@ -201,8 +232,14 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
     target: CharacterNameRefSchema,
     minutes: z.number().int().min(1).max(CHAT_LIMITS.maxMuteMinutes),
     reason: GmReasonSchema,
+    // M4.12: exactly this account (admin-tools.ts `GmAccountRefSchema`).
+    account: GmAccountRefSchema.optional(),
   }),
-  z.strictObject({ cmd: z.literal('unmute'), target: CharacterNameRefSchema }),
+  z.strictObject({
+    cmd: z.literal('unmute'),
+    target: CharacterNameRefSchema,
+    account: GmAccountRefSchema.optional(),
+  }),
   z.strictObject({ cmd: z.literal('announce'), text: ChatTextSchema }),
   z.strictObject({ cmd: z.literal('teleport_to'), target: CharacterNameRefSchema }),
   z.strictObject({ cmd: z.literal('summon'), target: CharacterNameRefSchema }),
@@ -216,8 +253,12 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
       .regex(/^(?:item|currency)\.[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must look like "item.some_name"'),
     qty: z.number().int().min(1).max(GM_GIVE_MAX_QTY),
   }),
-  // M5.1: `/gm event start|stop|xp` (events.ts); keep at the END.
+  // M5.1: `/gm event start|stop|xp` (events.ts).
   ...EVENT_GM_COMMAND_SCHEMAS,
+  // M4.10: admin menu `who`, `maintenance_announce`, `maintenance_cancel` (admin.ts).
+  ...ADMIN_GM_COMMAND_SCHEMAS,
+  // M4.12: `ban`, `unban`, `player_lookup`, `bug_reports_*` (admin-tools.ts); keep at the END.
+  ...ADMIN_TOOLS_GM_COMMAND_SCHEMAS,
 ]);
 export type GmCommandPayload = z.output<typeof GmCommandSchema>;
 
@@ -347,6 +388,10 @@ export const GM_REJECT_REASONS = {
   error: { i18nKey: 'error.server_error' },
   // M5.1 event commands (events.ts).
   ...EVENT_GM_REJECT_REASONS,
+  // M4.10 admin menu (admin.ts).
+  ...ADMIN_GM_REJECT_REASONS,
+  // M4.12 admin tools (admin-tools.ts); keep at the END.
+  ...ADMIN_TOOLS_GM_REJECT_REASONS,
 } as const satisfies Record<string, { i18nKey: string }>;
 export type GmRejectReason = keyof typeof GM_REJECT_REASONS;
 
@@ -361,6 +406,10 @@ export const GM_SUCCESS_KEYS = {
   give: 'ui.gm.result.given',
   // M5.1 (events.ts).
   ...EVENT_GM_SUCCESS_KEYS,
+  // M4.10 (admin.ts).
+  ...ADMIN_GM_SUCCESS_KEYS,
+  // M4.12 (admin-tools.ts); keep at the END.
+  ...ADMIN_TOOLS_GM_SUCCESS_KEYS,
 } as const satisfies Record<GmCommandName, string>;
 
 /** Outcome of one `gm_command` (to the GM only). */

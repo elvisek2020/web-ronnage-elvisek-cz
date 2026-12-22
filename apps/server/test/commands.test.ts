@@ -91,6 +91,15 @@ describe('client message -> sim commands', () => {
     }
   });
 
+  it('maps set_auto_loot 1:1 to loot.set_auto (M4.10)', () => {
+    expect(MESSAGE_COMMANDS.set_auto_loot).toBe(LOOT_COMMANDS.setAuto);
+    for (const on of [true, false]) {
+      expect(toCommands(valid('set_auto_loot', { on }), 7)).toEqual([
+        { type: LOOT_COMMANDS.setAuto, actor: 7, payload: { on } },
+      ]);
+    }
+  });
+
   it('never maps the system commands of inventory to a client message', () => {
     const mapped = new Set(Object.values(MESSAGE_COMMANDS));
     for (const system of [

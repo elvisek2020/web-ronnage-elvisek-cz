@@ -112,6 +112,14 @@ packs:
     archives:
       - file: 1uJ3N5/License.txt
         sha256: 83d8959f9fc56353ed571fbe2dc52e4bcd64508e2399501cd45ac2ce3df0bf8c
+      - file: 1yJXdB/Bull.gltf
+        sha256: 535da2992eb125d517725159a2eddeb520b72595bcb3021985fc43d2c84bff76
+      - file: 1yJXdB/Deer.gltf
+        sha256: b8afd0647e7a74332ce802c8326dfefe1a2b76da67ab925a631aaddb5ae9bdd4
+      - file: 1yJXdB/Fox.gltf
+        sha256: 2f36e3c9c75ecddda85c5f9944e98ee1e88e7c679a546534aff1cea8ecde64c7
+      - file: 1yJXdB/Stag.gltf
+        sha256: 170b964909d16d1ab4d428b1d714f25016913d32481acd9c3d62923192583be6
       - file: 1yJXdB/Wolf.gltf
         sha256: cc02e9d128b5715f352ee8bea086f97a35f1d875d240de99b0f9f2775c37d415
     evidence: licenses/quaternius-ultimate-animated-animals.txt
@@ -191,12 +199,30 @@ packs:
     archives:
       - file: 1ETp2l/License.txt
         sha256: 83d8959f9fc56353ed571fbe2dc52e4bcd64508e2399501cd45ac2ce3df0bf8c
+      - file: 1r1KjT/Arch_Round.fbx
+        sha256: 0fa77eafe953ac058e63aedca68ce1a82f02b6bbe009f53a0d3f7fc0120abcc8
+      - file: 1r1KjT/Brick.fbx
+        sha256: 645a4a1aea7a9da72609cdff285f701629ee4cb6429c64ef1d1a96853772e4b8
       - file: 1r1KjT/Bricks.fbx
         sha256: 7f7d77c199b75e3c7cbb1534ed1c528215c08101b3d567f2a987c25feac273fa
+      - file: 1r1KjT/Column_Round.fbx
+        sha256: c9b3f643c5eca4b39e3490023555a053d0b490ae81a1838ed10940d1c3244d3e
+      - file: 1r1KjT/Column_Square.fbx
+        sha256: df263445e20b73c2f5983036d55d0c6287984500be5700327b7208eed2e2dcbe
       - file: 1r1KjT/Curve_1_Overgrown.fbx
         sha256: 0800b0f311c484c0d9d88d2de64367e391ef2e807ccdfcce0b68714af0624aa5
       - file: 1r1KjT/Curve_1.fbx
         sha256: b71fac13f0efb2982f8ce92989e3558c4d0ef3420e55ecffb3d63f28cff09f23
+      - file: 1r1KjT/Statue_Stag.fbx
+        sha256: 36085eb960202baccc45f4cabf956f6b050e6fc36c3be049d04d6bad59b58f58
+      - file: 1r1KjT/Wall_Broken.fbx
+        sha256: 6a4383be9c0b2101e1d471d8bb2a33e8b36ca95ca5b86e6b775b12b09ae76439
+      - file: 1r1KjT/Wall_Half.fbx
+        sha256: 7f70fddb4008eea87da8aee398ecda3f7f6ad4a4248f0695a1c9b3d0a0708077
+      - file: 1r1KjT/Wall_Overgrown.fbx
+        sha256: c0ea1ec251962e5cd04afee5d444cc9019faa1a7b1caed0033ce318dc3f04beb
+      - file: 1r1KjT/Wall.fbx
+        sha256: 6a37475da866a457f6b2872052c409576c6f7be5838a95cca3a51fbb75e19605
     evidence: licenses/quaternius-ultimate-modular-ruins.txt
   quaternius_outfits_fantasy:
     title: Modular Character Outfits - Fantasy
@@ -698,8 +724,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_1.gltf
-    sha256: 24e81380f4b728bcfffc14b53d445580aeca26433bb0e5184d763da95548ef40
-    bytes: 112864
+    sha256: 6c2c801634400293c732bda67a6c4a740f6a5e812d20f25b2efe8b169860ae79
+    bytes: 112200
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -709,8 +735,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_2.gltf
-    sha256: 308789927fc3ed3ffffdb6f38fd3879830f8ac48de47f6cf0ef8ce973c7a89ee
-    bytes: 85868
+    sha256: bcf80657df4e2c3f08b8dcf7ac51fd513aaabae28960dbf123d06da00cd8ef79
+    bytes: 85212
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -720,8 +746,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_3.gltf
-    sha256: 48b9b9515bb6cfaff70110476b0c2051de13fe3be58a300c0ad6eb1a99e5b1d6
-    bytes: 101020
+    sha256: 3783d3948a823613798899f88f264c71263298ed60e4809e4ceefe8a7b01ae20
+    bytes: 100356
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -731,8 +757,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_1.gltf
-    sha256: 9cb6de53362bcca1c1507f068adf8f93aeb5b86976d8afa2aaf5b344a1f6a10f
-    bytes: 43180
+    sha256: 6dd24ab8e9d6fce56ef7787e82d143deef4f9327d3691ceae236975583de1c56
+    bytes: 42524
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -742,8 +768,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_2.gltf
-    sha256: ee83044f1700e2b64b6285dae21a6ffb2f8a90951fa42dbeeb4eb81453c27879
-    bytes: 45500
+    sha256: 797bd236e6e98ea98dbcd670d2a2170611cefc087639df4bd0ccf6a9399c82e6
+    bytes: 44836
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -753,8 +779,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_3.gltf
-    sha256: bb5ecb0847c729fb7372d1f4659879858abb3fb870a881f3e3cf7ddeb15fb84a
-    bytes: 37940
+    sha256: 263e51b0f37d3d440a903556baa3c9567d8fa49cc08aef7ef46367b4061f35f2
+    bytes: 37276
     max_bytes: 300000
     group: world
     notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
@@ -786,8 +812,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Rock_Medium_1.gltf
-    sha256: 0de2291d7a61efb26ca241b3e5b7ce41302bc29457ebc0677b371c0b8a253058
-    bytes: 17920
+    sha256: 6844bfdf7fe95913939f4f207f5a9b45da2c10db6231947153445afea81da01f
+    bytes: 19312
     max_bytes: 250000
     group: world
     notes: texture 256 px WebP
@@ -797,8 +823,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Rock_Medium_2.gltf
-    sha256: c4ffc936899000f5c46c23ae514663be49f453bb365d47b82328ca6c37d12b70
-    bytes: 15296
+    sha256: e4e7979e37bab0909d1356acaaf8cad0f89a11909ca6efb509ac004d53384d3c
+    bytes: 16688
     max_bytes: 250000
     group: world
     notes: texture 256 px WebP
@@ -808,8 +834,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Rock_Medium_3.gltf
-    sha256: 3fa6b43804bfa652a2debc1437a0c3542270f542b077df2ce1a866e8e0ec4425
-    bytes: 22604
+    sha256: ed294a1c180dc7b308d16b48112bc081690c4395046df16ad81544883854865c
+    bytes: 23996
     max_bytes: 250000
     group: world
     notes: texture 256 px WebP
@@ -1324,6 +1350,39 @@ files:
     max_bytes: 120000
     group: detail
     notes: trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre
+  asset.bench:
+    file: game/town/bench.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Bench.gltf
+    sha256: 6ed26c1044d5e5005fc516bb47d41419e17f59f12169fcaec56823c77c4f4708
+    bytes: 6936
+    max_bytes: 80000
+    group: detail
+    notes: wooden bench, trim textures baked into vertex colours, simplified, origin at the base centre
+  asset.wagon:
+    file: game/town/wagon.glb
+    kind: model
+    pack: quaternius_medieval_village
+    sources:
+      - Medieval Village MegaKit[Standard]/glTF/Prop_Wagon.gltf
+    sha256: 2056a6d8e554596769ff27d4607eb47e219639a060cd6d4e3fc9dfdfa7180de0
+    bytes: 40192
+    max_bytes: 120000
+    group: detail
+    notes: hand wagon, textures baked into vertex colours, simplified, origin at the base centre
+  asset.crate_carrots:
+    file: game/town/crate_carrots.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/FarmCrate_Carrot.gltf
+    sha256: e3b722f749d702548df6d24dd55265bc1a4b49df681f6819fdbc141b83b3541b
+    bytes: 53912
+    max_bytes: 120000
+    group: detail
+    notes: farm crate of carrots, trim textures baked into vertex colours (carrot colours from the source vertex colours), simplified, origin at the base centre
   asset.cover_grass_short:
     file: game/nature/cover_grass_short.glb
     kind: model
@@ -1418,8 +1477,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_1.gltf
-    sha256: f972184d9816782fc4840c777ab11e04ddbf97a187e896598ff3070a68b76db0
-    bytes: 8972
+    sha256: 49b892ff5264aa7bc7917bc2e9a9763e82793173073c2ef527b238dfde657b1f
+    bytes: 7412
     max_bytes: 50000
     group: detail
     notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
@@ -1429,8 +1488,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_2.gltf
-    sha256: 2dd0e6b4670adb4590c995e3a862d853aac16e63b0db7c92ad961c8016d964d1
-    bytes: 8976
+    sha256: 74b57c0bf3e89dea5638f58daed69c17b4fa3d497030105cdea5947a48761e44
+    bytes: 7412
     max_bytes: 50000
     group: detail
     notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
@@ -1440,8 +1499,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/CommonTree_3.gltf
-    sha256: 6997e45cec475ed053c8e8ea3588684b273d4232895a78a33126da1695035d73
-    bytes: 8968
+    sha256: 04e8036f9372b50a1ea39eb505093305365b9546701ca29f2d13e6e21031e27b
+    bytes: 7412
     max_bytes: 50000
     group: detail
     notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
@@ -1451,8 +1510,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_1.gltf
-    sha256: 98fde665d6cc27b62f8e30267328991bcbc1f2b95cfdfde90c78bea89a6ee917
-    bytes: 4104
+    sha256: 6cfa6e847692abab5b49cb54f30e3397a2599806fdcce56ecd262fc652fc61c4
+    bytes: 4540
     max_bytes: 50000
     group: detail
     notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
@@ -1462,8 +1521,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_2.gltf
-    sha256: 34fe91c4aeee7f438975f39c12672f5f451fc98e40fe174ff245c0fe3b13cd27
-    bytes: 4100
+    sha256: 2c105cbe4546d116d31be3c8b16e42fa2b74344d8615c707f233f9f4d54d4148
+    bytes: 4536
     max_bytes: 50000
     group: detail
     notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
@@ -1473,8 +1532,8 @@ files:
     pack: quaternius_stylized_nature
     sources:
       - glTF/Pine_3.gltf
-    sha256: c06ac91786eaf1f1e3199d5c030390a5d720886678ca6f7aa84b7284e82baebc
-    bytes: 4104
+    sha256: bbca4523b36f390c1ebcf84bbb9214944a0d9facfdb5a3c2571e5df036151c72
+    bytes: 4540
     max_bytes: 50000
     group: detail
     notes: 'far variant of the near tree: k-means crown blobs + clustered trunk, vertex colours, same origin and scale'
@@ -1510,3 +1569,392 @@ files:
       - Beetle_Idle
       - Beetle_Walk
     notes: spider rig with the middle-back legs removed (skin weights) and a ridged shell over thorax and abdomen added, clips renamed Beetle_*, neutral colours for the mob tint, vertex colours
+  asset.creature_snake:
+    file: game/creatures/snake.glb
+    kind: model
+    pack: quaternius_easy_enemies
+    sources:
+      - Easy Animated Enemy Pack - Jan 2019/FBX/Snake.fbx
+    sha256: dca182416b971f8ac082a2b18dca420e0f9008d273035997b81da896893da37f
+    bytes: 141496
+    max_bytes: 400000
+    group: region
+    clips:
+      - Snake_Attack
+      - Snake_Death
+      - Snake_Idle
+      - Snake_Walk
+    notes: converted from FBX, clips renamed without the armature prefix, Death synthesised (roll and sink), scales recoloured neutral for the mob tint, vertex colours
+  asset.creature_frog:
+    file: game/creatures/frog.glb
+    kind: model
+    pack: quaternius_easy_enemies
+    sources:
+      - Easy Animated Enemy Pack - Jan 2019/FBX/Frog.fbx
+    sha256: a5b140bece3885df6014976cfae80d2b4726a09c2aa204b1539de9ff75a80e50
+    bytes: 375768
+    max_bytes: 400000
+    group: region
+    clips:
+      - Frog_Attack
+      - Frog_Death
+      - Frog_Idle
+      - Frog_Jump
+    notes: converted from FBX, clips renamed without the armature prefix (Jump doubles as the walk), skin recoloured neutral for the mob tint, vertex colours
+  asset.creature_wasp:
+    file: game/creatures/wasp.glb
+    kind: model
+    pack: quaternius_easy_enemies
+    sources:
+      - Easy Animated Enemy Pack - Jan 2019/FBX/Wasp.fbx
+    sha256: 33dc12cca2e33b7f28baab52111551e50e45520530e1119d1249eb09f20f69d0
+    bytes: 295212
+    max_bytes: 400000
+    group: region
+    clips:
+      - Wasp_Attack
+      - Wasp_Death
+      - Wasp_Flying
+    notes: converted from FBX, clips renamed without the armature prefix (Flying is idle and walk), body recoloured neutral for the mob tint, vertex colours
+  asset.creature_stag:
+    file: game/creatures/stag.glb
+    kind: model
+    pack: quaternius_animated_animals_ultimate
+    sources:
+      - 1yJXdB/Stag.gltf
+    sha256: 4a01ae117b06e972f524fcae73b3e1091ad346afbc9a810c54bb2410945f3d1f
+    bytes: 282532
+    max_bytes: 450000
+    group: region
+    clips:
+      - Attack_Headbutt
+      - Death
+      - Gallop
+      - Idle
+      - Idle_HitReact1
+      - Walk
+    notes: six clips kept, scaled to 1.9 m with the antlers, resampled, coat recoloured neutral for the mob tint, vertex colours
+  asset.creature_deer:
+    file: game/creatures/deer.glb
+    kind: model
+    pack: quaternius_animated_animals_ultimate
+    sources:
+      - 1yJXdB/Deer.gltf
+    sha256: 3a0e366663cd3f39798de1584e0ce20db5200ef86f0b22c6fb7d1ffc2358d0af
+    bytes: 217576
+    max_bytes: 400000
+    group: region
+    clips:
+      - Attack_Headbutt
+      - Death
+      - Gallop
+      - Idle
+      - Idle_HitReact1
+      - Walk
+    notes: six clips kept, scaled to 1.45 m, resampled, coat recoloured neutral for the mob tint, vertex colours
+  asset.creature_fox:
+    file: game/creatures/fox.glb
+    kind: model
+    pack: quaternius_animated_animals_ultimate
+    sources:
+      - 1yJXdB/Fox.gltf
+    sha256: b4855cf90ca389e6b42d78670d38da37ac418d1c00cf19173266530ad49c5543
+    bytes: 221324
+    max_bytes: 400000
+    group: region
+    clips:
+      - Attack
+      - Death
+      - Gallop
+      - Idle
+      - Idle_HitReact1
+      - Walk
+    notes: six clips kept, scaled to 0.65 m, resampled, fur recoloured neutral for the mob tint, vertex colours
+  asset.creature_bull:
+    file: game/creatures/bull.glb
+    kind: model
+    pack: quaternius_animated_animals_ultimate
+    sources:
+      - 1yJXdB/Bull.gltf
+    sha256: 18cd94c7115bdd4241a2c149b118269d27d4a36b74cfc982c0676b3444f9c260
+    bytes: 249988
+    max_bytes: 400000
+    group: region
+    clips:
+      - Attack_Headbutt
+      - Death
+      - Gallop
+      - Idle
+      - Idle_HitReact1
+      - Walk
+    notes: the bull of the pack, six clips kept, scaled to 1.6 m, resampled, hide recoloured neutral for the mob tint, horns kept light, vertex colours
+  asset.waystone:
+    file: game/structures/waystone.glb
+    kind: model
+    pack: quaternius_modular_ruins
+    sources:
+      - 1r1KjT/Brick.fbx
+      - 1r1KjT/Column_Square.fbx
+    sha256: 653ed62c9387da93a6c13622f39cfab778bf16f36a9e1cd3c9c7cf40c14cec37
+    bytes: 27668
+    max_bytes: 80000
+    group: world
+    notes: square ruin column on a ring of fallen bricks (FBX pieces assembled), 1.4 m footprint, weathered stone colours; the client adds the rune glow
+  asset.tree_dead_1:
+    file: game/nature/tree_dead_1.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/DeadTree_1.gltf
+    sha256: 8e0856094e5659d53f7ed97ed43108bc6e30b0a84d5b9d8353b100152c569af5
+    bytes: 18296
+    max_bytes: 200000
+    group: region
+    notes: simplified, bark texture 256 px WebP
+  asset.tree_dead_2:
+    file: game/nature/tree_dead_2.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/DeadTree_3.gltf
+    sha256: c9b1fbc9cadf1235b2de31ba7fbbfc508a57cd6f8dbaa547be5f4dd33e362ac6
+    bytes: 17508
+    max_bytes: 200000
+    group: region
+    notes: simplified, bark texture 256 px WebP
+  asset.tree_twisted_1:
+    file: game/nature/tree_twisted_1.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/TwistedTree_1.gltf
+    sha256: 764c9fcfc7da2724f7a744d58f74a8a00169acc3eca5b8b56567156042d25f18
+    bytes: 139988
+    max_bytes: 300000
+    group: region
+    notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  asset.tree_twisted_2:
+    file: game/nature/tree_twisted_2.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/TwistedTree_3.gltf
+    sha256: ae0a21060af1bd16655ee5ca5171e843bf64d3501ec23ff3a8cbef9ff58f9c44
+    bytes: 156032
+    max_bytes: 300000
+    group: region
+    notes: simplified, bark and leaf textures 256 px WebP, leaves alpha-tested
+  asset.tree_birch_1:
+    file: game/nature/tree_birch_1.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/CommonTree_4.gltf
+    sha256: dad7c318d9b39d2e713880847c943cfe8cb5dae8392776944f565d1919a9e5fc
+    bytes: 58916
+    max_bytes: 300000
+    group: region
+    notes: 'slender common tree as a birch: simplified, bark regraded pale, leaves fresh green, textures 256 px WebP, alpha-tested'
+  asset.tree_birch_2:
+    file: game/nature/tree_birch_2.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/CommonTree_5.gltf
+    sha256: db83fcdfbd70870ab54416f0da5a37e4ddf8e14463868640ca3268e49765cc14
+    bytes: 89832
+    max_bytes: 300000
+    group: region
+    notes: 'slender common tree as a birch: simplified, bark regraded pale, leaves golden green, textures 256 px WebP, alpha-tested'
+  asset.tree_birch_1_far:
+    file: game/nature/tree_birch_1_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/CommonTree_4.gltf
+    sha256: 870e4d772537d234d4fa84917b32ceb50de3e66c42491cfc4f2a3bd61cf90a70
+    bytes: 7412
+    max_bytes: 50000
+    group: region
+    notes: 'far variant of the birch: crown blobs + trunk, regraded pale bark and fresh leaves, vertex colours, same origin and scale'
+  asset.tree_birch_2_far:
+    file: game/nature/tree_birch_2_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/CommonTree_5.gltf
+    sha256: 9972072d22f4d2f87ff538c6f9ad2d47fff4b6bdf6a17ae62c666af86747f4c8
+    bytes: 7412
+    max_bytes: 50000
+    group: region
+    notes: 'far variant of the birch: crown blobs + trunk, regraded pale bark and golden leaves, vertex colours, same origin and scale'
+  asset.tree_twisted_1_far:
+    file: game/nature/tree_twisted_1_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/TwistedTree_1.gltf
+    sha256: 37bdcc604666c93ca26dea4cba49cc24f50b220d1b031e9771a0400e6258f749
+    bytes: 7404
+    max_bytes: 50000
+    group: region
+    notes: 'far variant of the twisted tree: crown blobs + trunk, leaves regraded moss green like the near variant, vertex colours'
+  asset.tree_twisted_2_far:
+    file: game/nature/tree_twisted_2_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/TwistedTree_3.gltf
+    sha256: 8f91b76c970b7dc979d1d88fd2eb2dd2fabe7e47b07816bdc0e4d5270e960143
+    bytes: 7408
+    max_bytes: 50000
+    group: region
+    notes: 'far variant of the twisted tree: crown blobs + trunk, leaves regraded dark green like the near variant, vertex colours'
+  asset.tree_dead_1_far:
+    file: game/nature/tree_dead_1_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/DeadTree_1.gltf
+    sha256: 2eab40d5bba75889fe611cf80fb32683232937d2d0b625c72539bd9bc693a1ac
+    bytes: 4788
+    max_bytes: 40000
+    group: region
+    notes: 'far variant of the dead tree: bark texture baked into vertex colours, capped at 220 triangles, same origin and scale'
+  asset.tree_dead_2_far:
+    file: game/nature/tree_dead_2_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/DeadTree_3.gltf
+    sha256: 51c595c6e9a66d26c297680e400d4c5afb138ff97bc937fea03062b4b1080589
+    bytes: 4984
+    max_bytes: 40000
+    group: region
+    notes: 'far variant of the dead tree: bark texture baked into vertex colours, capped at 220 triangles, same origin and scale'
+  asset.rock_1_far:
+    file: game/nature/rock_1_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Rock_Medium_1.gltf
+    sha256: a48f1deac4ef93539fde8e24ab8a99273521a8f6fe90a551b9bcd083513080aa
+    bytes: 2164
+    max_bytes: 30000
+    group: detail
+    notes: 'far variant of the rock (mid-band vegetation, cliff boulders): texture baked into vertex colours regraded to the rock grey, capped at 72 triangles'
+  asset.rock_2_far:
+    file: game/nature/rock_2_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Rock_Medium_2.gltf
+    sha256: 6d0ee2c7719c98f30dd81bc1536bc37e3031bebd2938cc0ec97666b27f1c2f64
+    bytes: 2196
+    max_bytes: 30000
+    group: detail
+    notes: 'far variant of the rock (mid-band vegetation, cliff boulders): texture baked into vertex colours regraded to the rock grey, capped at 72 triangles'
+  asset.rock_3_far:
+    file: game/nature/rock_3_far.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Rock_Medium_3.gltf
+    sha256: 1ba7af27dc6ad59402ee4273fc1f213945bd15f513b3105aa6f942fb49b1211b
+    bytes: 2236
+    max_bytes: 30000
+    group: detail
+    notes: 'far variant of the rock (mid-band vegetation, cliff boulders): texture baked into vertex colours regraded to the rock grey, capped at 72 triangles'
+  asset.tree_giant:
+    file: game/nature/tree_giant.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Pine_5.gltf
+    sha256: 47204199b7d8a581b3701200a5ce92b9754011ff48e420e2ba74ccdba9d81195
+    bytes: 75620
+    max_bytes: 300000
+    group: region
+    notes: the tallest pine as the Obří jedle landmark (scaled by the client to 55 m), lightly simplified, textures 512 px WebP
+  asset.reeds:
+    file: game/nature/reeds.glb
+    kind: model
+    pack: quaternius_stylized_nature
+    sources:
+      - glTF/Grass_Wispy_Tall.gltf
+    sha256: feba26c18c5f6b893442b40e424839802c6e19b587425279ef4aca7ee5aa6815
+    bytes: 18512
+    max_bytes: 40000
+    group: region
+    notes: tall wispy grass regraded to straw green as reeds, alpha-tested
+  asset.ruin_arch:
+    file: game/structures/ruin_arch.glb
+    kind: model
+    pack: quaternius_modular_ruins
+    sources:
+      - 1r1KjT/Arch_Round.fbx
+    sha256: dd9f850b2ea44cbd30a0d2e09359ec858799bef9b34460bff2789ff7a7ae14ec
+    bytes: 88336
+    max_bytes: 120000
+    group: region
+    notes: round ruin arch converted from FBX, 6 m wide, weathered stone colours, flat simplified
+  asset.ruin_wall:
+    file: game/structures/ruin_wall.glb
+    kind: model
+    pack: quaternius_modular_ruins
+    sources:
+      - 1r1KjT/Wall_Broken.fbx
+    sha256: 04b8ade91ef8cb8106c99056998f24a85a7f7820bf72ea751ec6f43f34cf3fac
+    bytes: 58260
+    max_bytes: 120000
+    group: region
+    notes: broken ruin wall converted from FBX, 4 m long, weathered stone colours, flat simplified
+  asset.ruin_column:
+    file: game/structures/ruin_column.glb
+    kind: model
+    pack: quaternius_modular_ruins
+    sources:
+      - 1r1KjT/Column_Round.fbx
+    sha256: 7a585b89cc74a10121d2f176a7d6231745723c4c6020a1041d2ec4b231e15840
+    bytes: 27920
+    max_bytes: 80000
+    group: region
+    notes: round ruin column converted from FBX, weathered stone colours, flat simplified
+  asset.statue_stag:
+    file: game/structures/statue_stag.glb
+    kind: model
+    pack: quaternius_modular_ruins
+    sources:
+      - 1r1KjT/Statue_Stag.fbx
+    sha256: 85fb4bbafb82b1c860df1bfdfdafd8ef297648a600a90768b222f8423cf92142
+    bytes: 131832
+    max_bytes: 160000
+    group: region
+    notes: stag statue converted from FBX, 3 m long, pale weathered stone, flat simplified
+  asset.fortress_tower:
+    file: game/structures/fortress_tower.glb
+    kind: model
+    pack: quaternius_modular_ruins
+    sources:
+      - 1r1KjT/Wall.fbx
+      - 1r1KjT/Wall_Half.fbx
+      - 1r1KjT/Wall_Overgrown.fbx
+    sha256: eb1c2740b2e6a6c0c2d92233cafdebc7fe5d12907b8d8a4f77d570a01c79bb92
+    bytes: 586248
+    max_bytes: 620000
+    group: region
+    notes: square stone tower assembled from ruin wall panels and merlons (FBX pieces), 6 m footprint, weathered stone colours, flat simplified
+  asset.fortress_wall:
+    file: game/structures/fortress_wall.glb
+    kind: model
+    pack: quaternius_modular_ruins
+    sources:
+      - 1r1KjT/Wall.fbx
+      - 1r1KjT/Wall_Broken.fbx
+      - 1r1KjT/Wall_Half.fbx
+      - 1r1KjT/Wall_Overgrown.fbx
+    sha256: 6e6e7d5ae104d4586fc7afe52b6b593c2e54cd5cedb544ee1cb34942ade99780
+    bytes: 154300
+    max_bytes: 160000
+    group: region
+    notes: stone curtain wall assembled from ruin wall panels with merlons (FBX pieces), 6 m long, weathered stone colours, flat simplified

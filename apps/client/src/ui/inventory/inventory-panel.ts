@@ -11,15 +11,20 @@
  *   (confirmation dialog), Delete opens the dialog too;
  * - drag & drop by the rules of `panel-rules.ts`;
  * - while a request waits (busy) every action is disabled and the cursor shows progress.
+ * - M4.10 (ADR 0036): a usable item (draught, tonic) in the bag can be dragged onto the action bar
+ *   (`bar-drag-bridge.ts` opens the overlay for the drag) or put there with „Na lištu“ in the
+ *   action row (first empty slot).
  * Text only through `textContent`; colours through CSS custom properties.
  */
 import './inventory.css';
 import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
 import { EQUIP_SLOTS, type EquipSlotName } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
+import type { InventoryHotbarHooks } from '../../inventory/inventory-controller';
 import { catalogItem, currencyAmountText } from '../../inventory/item-catalog';
 import {
   BUSY_TIMEOUT_MS,
+  bagIndexOf,
   bagSlotKey,
   equipNameOf,
   equipSlotKey,
@@ -35,6 +40,8 @@ import {
   type TooltipView,
 } from '../../inventory/tooltip-model';
 import { button, el } from '../dom';
+import { encodeDragPayload, HOTBAR_DRAG_TYPE } from '../hotbar-drag';
+import { actionBarElement, openBarForDrag } from './bar-drag-bridge';
 import { EQUIP_SLOT_ICONS, itemIcon } from './item-icons';
 import { createTooltipHost } from './item-tooltip';
 
@@ -60,6 +67,12 @@ export interface InventoryPanelOptions {
   /** Own class and level (requirements in the tooltip). */
   viewer: () => { classId: string | null; level: number | null };
   close: () => void;
+  /**
+   * M4.10: action bar hooks. `entryOf(itemId)` = the bar entry of a usable item (null otherwise);
+   * `add(entry)` puts it on the first empty slot (the app shows `bar_full` when there is none).
+   * Absent = no „Na lištu“ and no drag onto the bar.
+   */
+  hotbar?: InventoryHotbarHooks;
 }
 
 export interface InventoryPanel {
@@ -80,6 +93,8 @@ export function createInventoryPanel(options: InventoryPanelOptions): InventoryP
   let selected: string | null = null;
   let dragFrom: InventoryEntry | null = null;
   let busyTimer: ReturnType<typeof setTimeout> | null = null;
+  /** M4.10: restores the overlay after a drag towards the action bar. */
+  let closeBarPath: (() => void) | null = null;
   const slots = new Map<string, SlotView>();
 
   const closeButton = button(t('ui.inventory.close'), options.close, 'button button--small');
@@ -186,9 +201,23 @@ export function createInventoryPanel(options: InventoryPanelOptions): InventoryP
       tooltip.hide();
       event.dataTransfer?.setData('text/plain', key);
       if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+      // M4.10: a usable item in the bag may also be dropped onto the action bar.
+      const barEntry =
+        bagIndexOf(key) === null ? null : (options.hotbar?.entryOf(entry.itemId) ?? null);
+      if (barEntry && event.dataTransfer) {
+        event.dataTransfer.setData(
+          HOTBAR_DRAG_TYPE,
+          encodeDragPayload({ kind: 'entry', entry: barEntry }),
+        );
+        event.dataTransfer.effectAllowed = 'copyMove';
+        closeBarPath?.();
+        closeBarPath = openBarForDrag(actionBarElement());
+      }
       slotElement.classList.add('inv-slot--dragging');
     });
     slotElement.addEventListener('dragend', () => {
+      closeBarPath?.();
+      closeBarPath = null;
       dragFrom = null;
       slotElement.classList.remove('inv-slot--dragging');
       for (const other of slots.values()) other.element.classList.remove('inv-slot--target');
@@ -357,6 +386,19 @@ export function createInventoryPanel(options: InventoryPanelOptions): InventoryP
       node.disabled = busy;
       return node;
     });
+    // M4.10: „Na lištu“ for a usable item in the bag.
+    const barEntry =
+      bagIndexOf(entry.slot) === null ? null : (options.hotbar?.entryOf(entry.itemId) ?? null);
+    if (barEntry && options.hotbar) {
+      const hooks = options.hotbar;
+      const toBar = button(
+        t('ui.hotbar_item.to_bar'),
+        () => hooks.add(barEntry),
+        'button button--small',
+      );
+      toBar.setAttribute('data-testid', 'inventory-to-bar');
+      buttons.splice(Math.max(buttons.length - 1, 0), 0, toBar);
+    }
     actionButtons.replaceChildren(...buttons);
   }
 
@@ -391,6 +433,8 @@ export function createInventoryPanel(options: InventoryPanelOptions): InventoryP
     refresh,
     destroy() {
       unsubscribe();
+      closeBarPath?.();
+      closeBarPath = null;
       if (busyTimer) clearTimeout(busyTimer);
       busyTimer = null;
       tooltip.hide();

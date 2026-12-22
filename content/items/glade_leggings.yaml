@@ -1,0 +1,12 @@
+# M6.2: glade gear tier (req 8, docs/world/greenhollow-world.md §9.4).
+id: item.glade_leggings
+name_key: item.glade_leggings.name
+type: armor
+slot: legs
+rarity: rare
+icon: legs
+req_level: 8
+stats: { pdef: 7, mdef: 3 }
+price: 450
+stackable: false
+enchantable: false

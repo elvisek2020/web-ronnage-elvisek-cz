@@ -9,13 +9,14 @@ import { BalanceSchema, DropTableSchema, ItemSchema, MobSchema } from '@ronnage/
 import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
+import { autoPickupSystem, setAutoCommand } from './auto-pickup';
 import { pickupCommand, pickupNearestCommand } from './commands';
-import { DamageTally, Loot, LootApproach } from './components';
+import { AutoLoot, DamageTally, Loot, LootApproach, LootDeferred } from './components';
 import { subscribeLoot } from './subscriptions';
 import { approachSystem, expireSystem } from './systems';
 
-export { DamageTally, Loot, LootApproach } from './components';
-export { lootCount, lootOf, mayPickUp } from './api';
+export { AutoLoot, DamageTally, Loot, LootApproach, LootDeferred } from './components';
+export { autoLootEnabled, lootCount, lootOf, mayPickUp } from './api';
 export {
   LOOT_COMMANDS,
   LOOT_ERRORS,
@@ -24,6 +25,7 @@ export {
   type LootRemovalReason,
   type PickupNearestPayload,
   type PickupPayload,
+  type SetAutoLootPayload,
 } from './types';
 
 export const lootModule: GameModule = {
@@ -38,8 +40,8 @@ export const lootModule: GameModule = {
       currency: BalanceSchema.shape.currency,
     }),
   },
-  components: [Loot, DamageTally, LootApproach],
-  commands: [pickupCommand, pickupNearestCommand],
-  systems: [approachSystem, expireSystem],
+  components: [Loot, DamageTally, LootApproach, AutoLoot, LootDeferred],
+  commands: [pickupCommand, pickupNearestCommand, setAutoCommand],
+  systems: [approachSystem, autoPickupSystem, expireSystem],
   subscribe: subscribeLoot,
 };

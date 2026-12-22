@@ -1,0 +1,26 @@
+# M6.2 (alder_wood, docs/world/greenhollow-world.md §9): Named rare one-eyed wolf of the alder wood (about 5 %).
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (wolf) and rank (rare).
+id: mob.oneeyed_greyback
+name_key: mob.oneeyed_greyback.name
+level: 14
+rank: rare
+appearance: { model: wolf, color: '#6c6f73', scale: 1.4 }
+stats:
+  {
+    hp: 1335,
+    mp: 0,
+    patk: 48,
+    pdef: 44,
+    matk: 0,
+    mdef: 35,
+    atk_speed: 1.2,
+    move_speed: 5.6,
+    attack_range: 2,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30 }
+xp: 3305
+sp: 275
+drop_table: drop.oneeyed_greyback
+respawn_s: 15

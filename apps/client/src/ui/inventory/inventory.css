@@ -8,33 +8,59 @@
 /* --- panel ------------------------------------------------------------------------------------ */
 
 /*
- * M4.8.1 + M5: the panel sits at the top and stays clear of the bottom HUD cluster (HP/MP orbs,
- * action bar, level badge and rest chip: orbs.css, bottom 64px + at most ~130px), so the vitals
+ * M4.8.1 + M5 (M4.9 gauges): the panel sits at the top and stays clear of the bottom HUD cluster
+ * (HP/MP rune gauges, action bar and level badge: gauges.css, bottom 40px + at most ~150px), so the vitals
  * stay visible while the bag is open (the game runs on). Viewport units inside the zoomed `.hud`
  * are not divided by the M4.5 `--ui-scale` (hud.css), so every vw/vh here is divided by it; the
  * px reserve is local and scales with the cluster. On a very small window the floor wins and
  * the panel scrolls / overlaps the cluster instead of becoming unusable.
  */
+/*
+ * M4.11 polish (round 1): the bag opens next to the window button that opened it, bottom right
+ * above the action bar and its window buttons (`--inv-bottom`: the bottom cluster at full size,
+ * gauges.css: 40 px + bar 60 + 7 + vitals 34 + a margin) and left of the minimap column (nav.css:
+ * 8 + 180 px, plus 12 px), as wide as its content (no dead area right of the bag) instead of a
+ * wide centred dialog that covered the guide card. All lengths are local (zoomed `.hud`).
+ */
 .overlay__dialog:has(> .inventory) {
   --inv-local-vh: calc(100vh / var(--ui-scale, 1));
+  --inv-local-vw: calc(100vw / var(--ui-scale, 1));
+  --inv-bottom: 152px;
+  --inv-right: 200px;
 
-  align-self: start;
-  margin-top: 16px;
-  width: min(calc(96vw / var(--ui-scale, 1)), 52em);
-  max-height: max(16em, min(calc(var(--inv-local-vh) - 230px), 64em));
+  align-self: end;
+  justify-self: end;
+  width: fit-content;
+  max-width: max(18em, calc(var(--inv-local-vw) - var(--inv-right) - 24px));
+  max-height: max(16em, min(calc(var(--inv-local-vh) - var(--inv-bottom) - 64px), 64em));
+  margin: 0 var(--inv-right) var(--inv-bottom) 12px;
+}
+
+/* The hint lines wrap to the width of the equipment and the bag instead of widening the panel
+   (zero intrinsic width, stretched to the panel). */
+.overlay__dialog:has(> .inventory) .inventory__hint {
+  width: 0;
+  min-width: 100%;
+}
+
+/* Narrow windows: the minimap column leaves no room beside it; the bag takes the width. */
+@media (width <= 760px) {
+  .overlay__dialog:has(> .inventory) {
+    --inv-right: 12px;
+  }
 }
 
 /*
  * Merge with P1.2 (checked at 1280 × 720): while the maintenance countdown banner is shown (top
  * 52 px + `--maintenance-banner-h`, maintenance.css) the panel starts below it, so the countdown
- * stays readable behind the backdrop, and ends above the chat (bottom of the left column, at most
- * ~300 px from the bottom, chat.css); the bag scrolls inside meanwhile.
+ * stays readable behind the backdrop; M4.11: the bottom-anchored panel then gets the height
+ * between the banner and the bottom cluster and the bag scrolls inside meanwhile.
  */
 .hud:has(.screen--world[data-maintenance-banner]) .overlay__dialog:has(> .inventory) {
   --inv-top: calc(52px + var(--maintenance-banner-h, 54px) + 6px);
 
   margin-top: var(--inv-top);
-  max-height: max(12em, min(calc(var(--inv-local-vh) - 311px - var(--inv-top)), 64em));
+  max-height: max(12em, min(calc(var(--inv-local-vh) - var(--inv-bottom) - var(--inv-top)), 64em));
 }
 
 .inventory {
@@ -366,8 +392,8 @@
 
 /* --- loot toasts (world HUD) ------------------------------------------------------------------ */
 
-/* Above the M4.8.1 bottom cluster (orbs.css: bottom 64px, orbs 88px, rest chip above the bar up to
-   ~190px), local px inside the zoomed `.hud`. */
+/* Above the bottom cluster (M4.9 gauges.css: bottom 40px, gauges and effect icons up to ~190px),
+   local px inside the zoomed `.hud`. */
 .loot-toasts {
   position: absolute;
   bottom: 212px;
@@ -406,13 +432,15 @@
 /* --- ground loot labels (CSS2D layer, render/loot.ts) ---------------------------------------- */
 
 .loot-label {
-  padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--rarity-color, #d9d4c7) 45%, transparent);
-  border-radius: 3px;
-  background: rgb(10 12 14 / 70%);
+  /* M4.10: larger and more readable (rarity colour, rarity-tinted edge and glow). */
+  padding: 1px 8px;
+  border: 1px solid color-mix(in srgb, var(--rarity-color, #d9d4c7) 60%, transparent);
+  border-radius: 4px;
+  background: rgb(10 12 14 / 78%);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--rarity-color, #d9d4c7) 30%, transparent);
   color: var(--rarity-color, #d9d4c7);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 13px;
+  font-weight: 650;
   white-space: nowrap;
   text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
   cursor: pointer;
@@ -425,8 +453,16 @@
 }
 
 .loot-label--protected {
+  /* M4.10: another player's protected drop is visibly dimmed. */
   font-weight: 500;
   font-style: italic;
+  opacity: 0.6;
+  box-shadow: none;
+}
+
+/* M4.10: the last seconds of a drop (the opacity blink comes from render/loot.ts). */
+.loot-label--expiring {
+  border-style: dashed;
 }
 
 /* --- rare mob nameplate (render/mobs.ts) ----------------------------------------------------- */

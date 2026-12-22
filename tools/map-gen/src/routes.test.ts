@@ -9,17 +9,11 @@
  * must not depend on the sim, so the reference lives here like `nearestWalkable` in index.test.ts;
  * the E2E run checks the same pairs against the real server.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { decodeNav, importTiledMap, type DecodedNav } from '@ronnage/content-build';
 import { beforeAll, describe, expect, it } from 'vitest';
-import {
-  BRIDGE,
-  FORD,
-  generateGreenhollow,
-  HONEY_MEADOW_CENTRE,
-  MAP_FILE,
-  PLAYER_SPAWN,
-  type Point,
-} from './index';
+import { BRIDGE, FORD, HONEY_MEADOW_CENTRE, MAP_FILE, PLAYER_SPAWN, type Point } from './index';
 
 const STRAIGHT = 1000;
 const DIAGONAL = 1414;
@@ -279,13 +273,12 @@ const SPEED_MPS = 5;
 describe('M4.2 routes on the generated map', () => {
   let nav: DecodedNav;
   beforeAll(() => {
-    const tmj = generateGreenhollow().files.find((file) => file.path === MAP_FILE);
-    if (!tmj) throw new Error('no .tmj written');
-    const result = importTiledMap(
-      JSON.parse(new TextDecoder().decode(tmj.contents)),
-      `maps/${MAP_FILE}`,
-      'map.greenhollow',
+    // M6.2: the committed map (index.test.ts asserts it equals a fresh generation).
+    const tmj = readFileSync(
+      resolve(import.meta.dirname, '../../../content/maps', MAP_FILE),
+      'utf8',
     );
+    const result = importTiledMap(JSON.parse(tmj), `maps/${MAP_FILE}`, 'map.greenhollow');
     if (!result.ok) throw new Error(JSON.stringify(result.issues));
     nav = decodeNav(result.map);
   });

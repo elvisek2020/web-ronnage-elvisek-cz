@@ -33,6 +33,9 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     nearest_radius_m: 12,
     scatter_radius_m: 0.9,
     max_ground_items: 400,
+    // M4.10 (ADR 0035): as in content/balance.yaml (protect_s/despawn_s stay at the M5 values here).
+    auto_pickup_radius_m: 3.5,
+    expiry_warning_s: 5,
   },
   currency: { id: 'currency.test_coin', name_key: 'currency.test_coin.name' },
   character: { max_per_account: 1, name: { min_length: 3, max_length: 16 }, reserved_names: [] },
@@ -110,6 +113,7 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 },
     rarity_colors: { common: '#d9d4c7', uncommon: '#62c556', rare: '#4f95e8', epic: '#b06ae6' },
     rare_mob_color: '#e8c04a',
+    loot_label_radius_m: 6,
   },
   // M7 (ADR 0031): as in content/balance.yaml at design time.
   skills: {
@@ -455,6 +459,8 @@ export function testDeps(overrides: Partial<GameServerDeps> = {}): GameServerDep
       findOwned: () => Promise.resolve(null),
       create: () => Promise.reject(new Error('not used in room tests')),
       saveState: () => Promise.resolve({ ok: false, reason: 'not_found' }),
+      firstCharacterIdOfAccount: () => Promise.resolve(null),
+      softDelete: () => Promise.resolve({ ok: false, reason: 'not_found' }),
     },
     // Verification off (answers `verified`, never touches the repository); zone-join-email tests
     // pass their own gate.

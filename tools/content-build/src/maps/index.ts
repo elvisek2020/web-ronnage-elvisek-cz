@@ -7,6 +7,7 @@ export {
   groundTypeAt,
   importTiledMap,
   roundMm,
+  type MapImportExtras,
   type MapImportResult,
   type MapLabelRef,
 } from './import';
@@ -19,3 +20,15 @@ export {
   type DecodedNav,
   type ZoneMapProblem,
 } from './zone-checks';
+export {
+  checkAtmosphere,
+  checkSlopes,
+  checkWorldRules,
+  decodeGrey16Png,
+  readHeightPng,
+  MOB_AREA_ROAD_CLEARANCE_M,
+  MOB_AREA_TOWN_CLEARANCE_M,
+  MOB_AREA_WAYSTONE_CLEARANCE_M,
+  WAYSTONE_FREE_RADIUS_M,
+  type WorldCheckInput,
+} from './world-checks';

@@ -10,6 +10,7 @@ import {
   CSRF_HEADER_VALUE,
   CharacterListResponseSchema,
   CreateCharacterResponseSchema,
+  characterPath,
   HttpErrorBodySchema,
   MeResponseSchema,
   MetaResponseSchema,
@@ -22,6 +23,7 @@ import {
   type CreateCharacterRequest,
   type CreateCharacterResponse,
   type CredentialsRequest,
+  type DeleteCharacterRequest,
   type MeResponse,
   type MetaResponse,
   type PasswordResetConfirmRequest,
@@ -76,7 +78,7 @@ export interface ApiClientOptions {
 }
 
 interface RequestSpec<T> {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'DELETE';
   path: string;
   body?: unknown;
   accessToken?: string;
@@ -223,6 +225,25 @@ export class ApiClient {
       accessToken,
       body: character,
       schema: CreateCharacterResponseSchema,
+    });
+  }
+
+  /**
+   * M4.11 (ADR 0042): deletes one character of the account (`204`). `confirmName` is what the
+   * player typed. Errors: `character_confirm_mismatch` (400), `not_found` (404), `character_online`
+   * (409), `rate_limited` (429), `email_not_verified` (403).
+   */
+  async deleteCharacter(
+    accessToken: string,
+    characterId: string,
+    confirmName: string,
+  ): Promise<void> {
+    const body: DeleteCharacterRequest = { confirmName };
+    await this.request<undefined>({
+      method: 'DELETE',
+      path: characterPath(characterId),
+      accessToken,
+      body,
     });
   }
 

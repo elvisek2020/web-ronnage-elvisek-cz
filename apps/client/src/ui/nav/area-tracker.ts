@@ -4,7 +4,7 @@
  * `AREA_CONFIRM_MS` (no flicker when walking along a border), the first fix after `reset`
  * announces at once.
  */
-import type { WorldGuideArea } from '@ronnage/content-schema';
+import { BIOMES, type WorldGuideArea } from '@ronnage/content-schema';
 import { areaAt } from '@ronnage/shared';
 import type { MessageParams } from '../../i18n/translator';
 
@@ -87,4 +87,34 @@ export function areaSubtitle(
   if (range.min === range.max)
     return { key: 'ui.nav.area_level_label', params: { min: range.min } };
   return { key: 'ui.nav.area_levels_label', params: { min: range.min, max: range.max } };
+}
+
+/**
+ * M6.2: a region = a wild area whose id is a biome (the ten big regions of the 1 km zone, the
+ * old valley `valley` included; docs/milestones/M6.2.md §3.8).
+ */
+export function isRegionArea(area: Pick<WorldGuideArea, 'id' | 'kind'>): boolean {
+  return area.kind === 'wild' && (BIOMES as readonly string[]).includes(area.id);
+}
+
+/**
+ * M6.2 (docs/milestones/M6.2.md §12.2): which confirmed area entries show the banner. Small areas
+ * (towns, landmarks, passes, the old valley's meadows) always do; a region only when it is not
+ * the region announced last, so walking town → valley → meadow → valley does not repeat
+ * "Zelená úžlabina" every time (the `valley` catch-all wraps all the old areas).
+ */
+export class AreaAnnouncer {
+  private lastRegion: string | null = null;
+
+  /** True = show the banner for this entry. */
+  enter(area: Pick<WorldGuideArea, 'id' | 'kind'>): boolean {
+    if (!isRegionArea(area)) return true;
+    const repeat = area.id === this.lastRegion;
+    this.lastRegion = area.id;
+    return !repeat;
+  }
+
+  reset(): void {
+    this.lastRegion = null;
+  }
 }

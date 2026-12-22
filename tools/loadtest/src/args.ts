@@ -31,6 +31,11 @@ export interface LoadtestOptions {
    */
   loot: boolean;
   /**
+   * M4.10 (ADR 0035): share of bots (0..1) that keep the server's automatic loot pickup on
+   * (default 1); the others send `set_auto_loot {on: false}` after every `self`.
+   */
+  autoLootShare: number;
+  /**
    * M4.5 (ADR 0016): share of bots (0..1) that run: `set_run {run: true}` after every `self` and
    * `run: true` in every `move_to`.
    */
@@ -64,6 +69,11 @@ export interface LoadtestOptions {
    */
   skillShare: number;
   /**
+   * M6.2 (docs/milestones/M6.2.md §13.3): clicking bots are assigned round-robin to the nine new
+   * regions and first run the road waypoints there (`world-routes.ts`), then wander as usual.
+   */
+  spread: boolean;
+  /**
    * Dev mail sink (M4.1): bots of an unverified account read the verification link there when the
    * server requires verification (ADR 0011 §9).
    */
@@ -88,6 +98,7 @@ export const LOADTEST_DEFAULTS = {
   maxDesyncM: DEFAULT_MAX_DESYNC_M,
   chatPerMinute: 0,
   skillShare: 0,
+  autoLootShare: 1,
 } as const;
 
 /** Env fallback of `--mail-sink-url` (see tools/loadtest/.env.example). */
@@ -122,6 +133,8 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
   --attack                bots also attack the nearest visible mob now and then (M3; default off)
   --loot                  after each kill the bot picks up nearby drops (loot_pickup_nearest, 1/s at
                           most; M5, needs --attack); inventory revision gaps and failed pickups fail the run
+  --auto-loot <share>     share of bots that keep the automatic loot pickup on, 0-1 (M4.10; default
+                          ${LOADTEST_DEFAULTS.autoLootShare}); the others send set_auto_loot {on: false} after every self
   --run <share>           share of bots that run, 0-1 (M4.5; default ${LOADTEST_DEFAULTS.runShare})
   --steer <share>         share of bots that steer with the keyboard protocol instead of clicking,
                           0-1 (M4.6; default ${LOADTEST_DEFAULTS.steerShare}); fails on positions inside walls
@@ -132,6 +145,8 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
                           up to 6 per minute any chat_rejected fails the run
   --skills <share>        share of bots that use their first damage skill on their target when ready,
                           0-1 (M7; default ${LOADTEST_DEFAULTS.skillShare}; needs --attack)
+  --spread                clicking bots first run the roads to one of the nine M6.2 regions
+                          (round-robin), then wander there (M6.2; default off)
   --mail-sink-url <url>   dev mail sink with the verification e-mails (M4.1; default ${LOADTEST_DEFAULTS.mailSinkUrl})
   --json                  print the summary as JSON
   --help                  show this help
@@ -215,12 +230,14 @@ export function parseLoadtestArgs(
         'assert-aoi': { type: 'boolean', default: false },
         attack: { type: 'boolean', default: false },
         loot: { type: 'boolean', default: false },
+        'auto-loot': { type: 'string', default: String(LOADTEST_DEFAULTS.autoLootShare) },
         run: { type: 'string', default: String(LOADTEST_DEFAULTS.runShare) },
         steer: { type: 'string', default: String(LOADTEST_DEFAULTS.steerShare) },
         lag: { type: 'string', default: String(LOADTEST_DEFAULTS.lagMs) },
         'max-desync-m': { type: 'string', default: String(LOADTEST_DEFAULTS.maxDesyncM) },
         chat: { type: 'string', default: String(LOADTEST_DEFAULTS.chatPerMinute) },
         skills: { type: 'string', default: String(LOADTEST_DEFAULTS.skillShare) },
+        spread: { type: 'boolean', default: false },
         'mail-sink-url': { type: 'string' },
         json: { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
@@ -282,12 +299,14 @@ export function parseLoadtestArgs(
     assertAoi: values['assert-aoi'],
     attack: values.attack,
     loot: values.loot,
+    autoLootShare: share('auto-loot', values['auto-loot']),
     runShare: share('run', values.run),
     steerShare: share('steer', values.steer),
     lagMs: integer('lag', values.lag, 0, LOADTEST_LIMITS.maxLagMs),
     maxDesyncM: positiveNumber('max-desync-m', values['max-desync-m'], 100),
     chatPerMinute: nonNegativeNumber('chat', values.chat, LOADTEST_LIMITS.maxChatPerMinute),
     skillShare,
+    spread: values.spread,
     mailSinkUrl,
     json: values.json,
     help: values.help,

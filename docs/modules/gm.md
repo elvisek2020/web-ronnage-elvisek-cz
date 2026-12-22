@@ -67,9 +67,143 @@ podle výsledku příkazu pošle správci `gm_result ok` nebo `teleport_failed` 
 připíše druhý řádek `teleport_failed`, `applied: false`). Přivolaná postava dostane
 `system_msg system.teleported`. Klient skok vyřeší jako respawn (posun nad hranicí přichycení).
 
+## Menu správce (M4.10, jen server)
+
+Specifikace: [M4.10 §7.4](../milestones/M4.10.md), rozhodnutí:
+[ADR 0037](../adr/0037-admin-menu.md). Panel „Správa hry“ v klientovi (Esc menu a `F10`, jen pro
+role `gm`/`admin` podle `chat_status`) posílá výhradně existující nebo nové varianty
+`gm_command`; simulace se nemění (žádný nový příkaz `gm.*`). Nové příkazy (`admin.ts`
+v `@ronnage/protocol`, na konci seznamů):
+
+| `cmd`                                  | Kdo       | Odpověď                                                                                        |
+| -------------------------------------- | --------- | ---------------------------------------------------------------------------------------------- |
+| `who`                                  | gm, admin | `gm_who {zoneId, total, truncated, players}` těsně před `gm_result ok {count}`                 |
+| `maintenance_announce {inS, reason?}`  | jen admin | `ok {minutes}` (`ceil(inS/60)`, ≥ 1), `maintenance_open {at}`, `maintenance_disabled`, `error` |
+| `maintenance_cancel`                   | jen admin | `ok`, `no_maintenance`, `maintenance_disabled`, `error`                                        |
+| ostatní (kick, mute, give, event_*, …) | gm, admin | beze změny (M4.7, M5, M5.1)                                                                    |
+
+Tok v serveru (`rooms/zone-social.ts` → `rooms/zone-admin.ts`):
+
+1. `ZoneSocial.onGmCommand` jako u každého GM příkazu znovu přečte roli a ban z DB
+   (`staffStatusOf`); hráč dostane `forbidden` **bez řádku auditu**.
+2. `who`: audit `ok` (`applied: true`, panel se ptá jen při otevření a „Obnovit“, nikdy
+   periodicky), pak `ZoneAdmin.who()`: živé, spawnuté, nelingerující postavy zóny
+   (`ZoneSocialHost.members()`), seřazené podle jména (`localeCompare('cs')`, bez ohledu na
+   velikost písmen, pak id entity), nejvýš `ADMIN_LIMITS.maxWhoEntries` (200, `truncated`).
+   Řádek: `entityId`, `name`, `level` (progrese simulace), `classId`, `areaKey` (`areaAt` nad
+   oblastmi zóny → `name_key`, jinak null), `role` a `mutedUntil` (stav spojení jako
+   `chat_status`: null, 0 = trvale, jinak epoch ms), `dead` (sim `Dead`).
+3. `maintenance_*` s rolí `gm` → audit `admin_only` (`applied: false`) a odpověď. Bez ZoneAdmin,
+   repozitáře nebo monitoru → audit + `maintenance_disabled`.
+4. Kontrola napřed (`ZoneAdmin.precheck`): nejdřív `monitor.pollNow()` (jedno čtení DB, aby
+   okno ohlášené z CLI před chvílí nezůstalo neviděné), pak `monitor.current()`: ohlášení při
+   otevřeném okně → `maintenance_open {at}`, zrušení bez okna → `no_maintenance`. Výsledek kontroly
+   jde do auditu (**audit před účinkem**); selže-li zápis auditu, nestane se nic (`error`).
+5. Účinek přes P1.2 `MaintenanceRepository` (stejná instance, kterou čte monitor;
+   `ZoneRoomDeps.maintenanceRepository`, `index.ts`): `announce({shutdownAt: now + inS·1000,
+reason, announcedBy: 'gm:<jméno>'})`, resp. `cancel('gm:<jméno>')`. Souběh s CLI
+   (`already_open`, resp. `cancel` vrátí null) nebo chyba DB = **druhý řádek auditu** s důvodem
+   (`maintenance_open`, `no_maintenance`, `error`) a odpovídající `gm_result`. Úspěch zavolá
+   `monitor.pollNow()`, takže `ZoneMaintenance` pošle `server_notice scheduled`/`cancelled` všem
+   v zóně do jednoho ticku. Admin příkazy zónu nikdy samy nezavírají (drain v čase T zůstává P1.2).
+
+Mez `inS` je stejná jako u CLI `--in` (`MAINTENANCE_LIMITS` 10 s – 24 h), důvody
+`update|fix|database|hardware`. Ban z panelu přibyl v M4.12 (níže). Metriky:
+`ronnage_gm_commands_total{cmd, result}` (i `who`, `maintenance_*`).
+
+## Správa hry 2: ban, hledání hráče, hlášení chyb (M4.12, jen server)
+
+Specifikace: [M4.12 §6](../milestones/M4.12.md), rozhodnutí:
+[ADR 0045](../adr/0045-admin-tools-ban-bug-inbox.md) (mění „ban jen z CLI“ v ADR 0024 a 0037).
+Simulace se ani tady nemění. Nové varianty `gm_command` (`admin-tools.ts` v `@ronnage/protocol`,
+na konci seznamů, protokol v10 jen rozšířený), limit `gm_command` 2/s beze změny:
+
+| `cmd`                                            | Kdo       | Odpověď                                                                                                                    |
+| ------------------------------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `ban {target, days 1–3650 \| null, reason}`      | gm, admin | `ok {name, days}`, natrvalo `ui.gm.result.banned_permanent {name}`; `not_found`, `self`, `protected`, `error`              |
+| `unban {target}`                                 | gm, admin | `ok {name}`; `not_found`, `self`, `protected`, `not_banned {name}`, `error`                                                |
+| `player_lookup {target}`                         | gm, admin | `gm_player` těsně před `ok {name}`; `not_found`, `error`                                                                   |
+| `bug_reports_list {status, before?, limit 1–50}` | gm, admin | `gm_bug_reports` těsně před `ok {count}` (řádky stránky); `bug_reports_disabled`, `error`                                  |
+| `bug_report_show {id}`                           | gm, admin | `gm_bug_report` těsně před `ok {ref}`; `bug_report_not_found`, `bug_reports_disabled`, `error`                             |
+| `bug_report_mark {id, status}`                   | gm, admin | `gm_bug_report` (nový stav + počty) těsně před `ok {ref, status}`; `bug_report_not_found`, `bug_reports_disabled`, `error` |
+
+**Cíl sankce** (`ban`, `unban`, `player_lookup` a offline `mute`/`unmute`):
+`ModerationRepository.findCharacterAccount(characterNameKey(target), now)` (postava podle klíče
+jména + role, ban a umlčení jejího účtu, čteno teď). Přednost má **živá** postava, jinak
+naposledy smazaná (M4.11; popisek auditu `Jméno (deleted)`), stejně jako v CLI, takže smazáním
+postavy se sankci nikdo nevyhne. Smazané jméno mohl mezitím dostat jiný účet: `gm_player` má pak
+`deleted: true`, resp. `otherAccounts` (nejvýš 5 odkazů na další účty s tímto jménem) a nepovinné
+pole `account` (prvních 8 znaků id účtu) u `ban`, `unban`, `mute`, `unmute` a `player_lookup`
+vybere přesně jeden z nich; postava jiného účtu, která je se stejným jménem ve hře, pak zůstane
+nedotčená. Neexistující dvojice jméno + účet = `not_found`. Žádná postava → audit `not_found` (popisek
+= napsané jméno) → `not_found {name}`; chyba DB → `error` bez auditu (jako selhané čtení role).
+`mute`/`unmute` nejdřív hledají postavu online (dosavadní cesta), teprve pak v DB; `kick`,
+`teleport_to`, `summon` a `give` zůstávají jen online.
+
+**Pravidla:** vlastní **účet** (i jeho druhá postava) → `self` pro `ban`, `unban`, `mute`,
+`unmute`; role cíle z DB stejná nebo vyšší než role odesílatele → `protected {name}` (gm jen na
+hráče, admin na hráče a gm, na admina nikdo). Role odesílatele se čte z DB u každého příkazu
+(`staffStatusOf`, zabanovaný správce → `forbidden` + 4008, neaudituje se). Výsledek každé kontroly
+jde do `gm_audit` (`applied: false`).
+
+**Ban:** `expiresAt = days === null ? null : now + days · 86 400 000`; jedna transakce
+`ModerationRepository.ban` (řádek auditu `ok`, sankce `ban` s `created_by_label gm:<jméno>`,
+`account.banned_until` se jen prodlužuje, `PERMANENT_BAN_UNTIL` pro trvalý, zneplatnění všech
+relací → refresh `401`). Selže-li, nestane se nic (`error`, ani odpojení). Pak každé živé spojení
+účtu v zóně (`membersOfAccount`, i spojení čekající na obnovení) dostane `error 4008` a zavře se
+(`ronnage_moderation_kicks_total{reason="ban"}`); obnovení spojení odmítne `onReconnect`.
+Spojení, které v tu chvíli teprve vstupuje a svůj moderační profil četlo ještě před banem, odmítne
+`onJoin` (nebo dokončení vstupu postavy) taky kódem 4008 (`ZoneSocial.bannedSince`).
+Postava v bojovém setrvání (linger) není člen zóny: zmizí po setrvání a znovu se nepřihlásí
+(onAuth 4008). Kratší ban delší nezkrátí. **Unban:** bez platného banu → audit `not_banned`, jinak
+`ModerationRepository.unban` (audit v transakci).
+
+**Hledání hráče:** audit `ok` (cíl = účet, popisek = jméno) → `listSanctions(účet, 10)` →
+`gm_player {name, level, classId, accountRef (8 znaků id), role, online (postava je živý člen
+zóny), own (vlastní účet), bannedUntil (null, 0 = natrvalo, jinak epoch ms), mutedUntil,
+sanctions (nejvýš 10, nejnovější první, `by`=`gm:<jméno>`|`cli[:<op>]`)}`. Selhání čtení
+sankcí po auditu = druhý řádek auditu `error`. Nikdy e-mail, IP ani celé id účtu.
+
+**Schránka hlášení chyb** (`ZoneAdmin` s `reports` = `ZoneRoomDeps.bugReports`, v `index.ts`
+stejný Drizzle repozitář jako pro HTTP API a úklid): ZoneSocial drží roli, audit a `gm_result`,
+ZoneAdmin čte a převádí. Bez repozitáře → audit `bug_reports_disabled`. `bug_reports_list`:
+audit `ok` (params `{status, before?, limit}`) → `BugReportRepository.inbox` (nejnovější první
+`created_at DESC, id DESC`, klíčové stránkování za řádkem `before`, neznámý kurzor = prázdná
+stránka, LEFT JOIN `character` pro jméno) + `countByStatus` → `gm_bug_reports`. `bug_report_show`:
+`findById` (chyba před auditem → `error` bez auditu), neznámé id → audit `bug_report_not_found`
+(popisek `bug:<ref>`), jinak audit `ok` (cíl = účet hlášení) → `gm_bug_report`. Otevření stav
+nemění. `bug_report_mark`: audit `ok` (params `{id, status}`) → `setStatus` s verzí řádku;
+prohraný souběh = nové čtení (zmizelo → druhý audit `bug_report_not_found`, jinak jeden další
+pokus, znovu prohraný → druhý audit `error`). Číst i měnit stav smí gm i admin. Převod
+(`bugReportSummaryOf`, `bugReportDetailOf`, čisté funkce): `ref` = 8 znaků id, `accountRef`
+= 8 znaků id účtu, `preview` = 140 kódových bodů popisu + `…`, pozice a viewport jen celé,
+časy v epoch ms, kategorie mimo `BUG_REPORT_CATEGORIES` → null.
+
+Žádná nová metrika: `ronnage_gm_commands_total{cmd, result}` dostane nové hodnoty `cmd`.
+Bez migrace. Měkké mazání postav z M4.11 řeší `findCharacterAccount` (viz „Cíl sankce“ výše)
+a schránka: hlášení smazané postavy si nechá její jméno a nese `characterDeleted: true`.
+
 ## Testy
 
-`gm.test.ts` (seed 42, testovací zóna 100 × 100 m se zdí 10 × 10 m): přesun se zachovaným
+Server (M4.12): `zone-room-admin-tools.test.ts` (Colyseus: ban online i offline, 4008 všem
+spojením účtu i čekajícímu obnovení, trvalý ban, pravidla rolí a vlastního účtu, `not_banned`,
+schéma bez důvodu, selhání transakce, zabanovaný správce, offline umlčení s `chat_status` druhé
+postavy, `kick` offline `not_found`, `player_lookup` online/offline/vlastní bez e-mailu,
+schránka: stránky, filtry, počty, detail, změny stavu, neznámé id, smazaná postava, chyby čtení),
+`zone-admin-inbox.test.ts` (převody, souběh verzí), `zone-room-gm.test.ts`
+(`bug_reports_disabled`), sdílené případy repozitářů `moderation-repository-cases.ts`
+(`findCharacterAccount`, `ban`, `unban`, `listSanctions`) a `bug-report-cases.ts` (`inbox`,
+`findById`) nad pamětí i PostgreSQL, `zone-room-admin-tools.db.test.ts` (ban ze hry zneplatní
+relace, refresh odmítnut), protokol `packages/protocol/src/admin-tools.test.ts`.
+
+Server (M4.10): `apps/server/test/zone-admin.test.ts` (řazení a česká kolace, ořez na 200,
+minuty, projekce člena, údržba nad paměťovým repozitářem), `zone-room-admin.test.ts` (Colyseus
+se skutečným monitorem: `who`, hráč bez auditu, gm `admin_only`, ohlášení a zrušení s oznámeními
+a audity, `maintenance_open`, `no_maintenance`, souběh a chyba DB s druhým řádkem auditu, selhání
+auditu), `zone-room-gm.test.ts` (`maintenance_disabled` bez repozitáře), protokol
+`packages/protocol/src/admin.test.ts`.
+
+Simulace: `gm.test.ts` (seed 42, testovací zóna 100 × 100 m se zdí 10 × 10 m): přesun se zachovaným
 směrem, `forbidden` s aktérem, neplatné payloady, neznámá entita a mob (`not_found`), hráč
 v neznámé zóně, cíl mimo zónu a uprostřed zdi (`blocked`), přichycení cíle těsně ve zdi,
 zastavení jdoucí postavy (`movement.stopped` před `gm.teleported`), ukončení řízení klávesami

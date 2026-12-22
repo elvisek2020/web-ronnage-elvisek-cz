@@ -1,7 +1,7 @@
 /* M4.7 chat panel, name menu, report dialog, chat settings and speech bubbles
    (docs/milestones/M4.7.md §10). No inline styles (CSP): the font size is a data attribute. */
 
-/* --- slot and panel (bottom left, above the run pill / ping and the controls hint) ---------- */
+/* --- slot and panel (bottom left, above the run pill / ping; M4.9: no controls hint) --------- */
 
 /* Bottom of the HUD left column `.hud__left` (ui/hud.css), below the M4.6 guide slot. */
 .hud__chat {
@@ -177,13 +177,22 @@
 
 /*
  * Short windows (merge with M4.6): the list gives up height before the HUD left column
- * (`.hud__left`, 160px from the top to 66px from the bottom) runs out of room for the chat, the
- * gap and the minimal guide card above it. 370px = the column margins (226px) + tabs and input
+ * (`.hud__left`, from `--topleft-bottom` to 50px from the bottom; M4.11: 170px with the status box,
+ * 58px without, 160px before) runs out of room for the chat, the gap and the minimal guide card
+ * above it. 194px + `--topleft-bottom` = the column margins (the top plus 50px) + tabs and input
  * bar (~75px at the large font) + gap (8px) + the guide's minimum (4em at 14px) + a few px of
- * slack. `100vh` is divided by the UI scale because `.hud` uses `zoom` (like tutorial.css).
+ * slack; `--cluster-lift` (gauges.css) is what the column rises while the bottom cluster is
+ * stacked under it. `100vh` is divided by the UI scale because `.hud` uses
+ * `zoom` (like tutorial.css).
  */
 .chat__list {
-  height: clamp(4em, calc(100vh / var(--ui-scale, 1) - 370px), var(--chat-list-max, 12.5em));
+  height: clamp(
+    4em,
+    calc(
+      100vh / var(--ui-scale, 1) - 194px - var(--topleft-bottom, 160px) - var(--cluster-lift, 0px)
+    ),
+    var(--chat-list-max, 12.5em)
+  );
   margin: 0;
   padding: 4px 8px;
   overflow-y: auto;

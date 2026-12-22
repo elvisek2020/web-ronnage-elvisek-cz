@@ -10,6 +10,13 @@ terrain:
     rock: asset.test_texture
     bridge: asset.test_texture
     ford: asset.test_texture
+    sand: asset.test_texture
+    mud: asset.test_texture
+    heath: asset.test_texture
+    boardwalk: asset.test_texture
+    ash: asset.test_texture
+    ember: asset.test_texture
+    snow: asset.test_texture
   outer: asset.test_texture
 water: { texture: asset.test_texture, flow_mps: 0, color: '#336699', opacity: 0.8 }
 props: {}

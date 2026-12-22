@@ -32,8 +32,23 @@ Entity si `ZoneTelemetry` drží jen v paměti, dokud je hráč v zóně.
 | `progression.xp_gained` se `source`   | `ronnage_newcomer_funnel_total{step="first_kill"}` jednou za čerstvou postavu                                                                                                                         |
 | `progression.leveled_up`              | `ronnage_level_ups_by_band_total{band}` (`2-5`, `6-10`, `11-15`, `16-20`; horní mez posledního pásma = `balance.xp_curve.max_level`) a kroky `level_2`, `level_5` trychtýře, které level-up překročil |
 
+**Objevy a trychtýř (M6.2).** Zkušenosti za objev kamene nebo místa mají `source` null, takže
+krok `first_kill` nespustí, úroveň ale zvýšit můžou: `level_2` (a `level_5`) tak dosáhne i hráč,
+který jen prozkoumává. A kdo na úroveň 2 vystoupil objevy, odešel a prvního moba zabil až po
+návratu, už není čerstvá postava a do `first_kill` se nezapočítá. Krok `level_2` proto může být
+vyšší než `first_kill`; je to vlastnost měření, ne chyba dat.
+
 Kroky trychtýře `account_created`, `email_verified` a `character_created` počítají HTTP routy
-(i při vypnuté telemetrii). Konstruktor `ZoneTelemetry` předem vytvoří nulové série (všechna
+(i při vypnuté telemetrii).
+
+**První postava účtu (M4.9, M4.11, ADR 0042).** Trychtýř zůstává po účtech i při třech postavách
+a mazání: `character_created` se počítá jen tehdy, když účet ještě neměl **žádný** řádek postavy,
+smazané včetně (`CreateCharacterResult.firstOfAccount`, počítá se pod zámkem řádku účtu), a kroky
+ze zóny (`first_kill`, `level_2`, `level_5`) jen pro nejstarší postavu účtu vůbec
+(`CharacterRepository.firstCharacterIdOfAccount`, smazané včetně; `ZoneAuth.funnelNewcomer` se
+zjišťuje v `onAuth` jen se zapnutou telemetrií a pod poslední úrovní trychtýře). Smazání a nové
+založení se tak nikdy nezapočítá znovu; když hráč první postavu smaže, další postavy účtu kroky
+ze zóny nepočítají (rozjezd účtu už proběhl nebo byl opuštěn). Konstruktor `ZoneTelemetry` předem vytvoří nulové série (všechna
 pásma, obě příčiny, všech šest kroků, všechny oblasti zóny + `none`), takže Grafana ukazuje nulu
 místo „no data“.
 
@@ -69,6 +84,8 @@ prvního zabití, smrt od moba a délka sezení, oblasti a teplotní mapa, žád
 ## Známá omezení
 
 - Ověření e-mailu provedené obnovou hesla se do trychtýře nepočítá.
+- Účet, který smazal svou první postavu, už kroky ze zóny nepřidá (M4.11, záměr: smyčky mazání
+  a zakládání trychtýř nenafukují).
 - Pád serveru mezi zabitím a uložením může krok `first_kill` nebo úroveň započítat dvakrát
   (postava se vrátí jako čerstvá); pro trend to stačí.
 - Sezení přerušené restartem se změří do okamžiku despawnu při vypnutí; sezení přes dva procesy

@@ -4,9 +4,10 @@
  * confirmed later by `loot.picked_up` (after the DB commit) or refused by `loot.pickup_failed`.
  */
 import { z } from 'zod';
-import type { CommandHandler, CommandResult } from '../../core';
-import { isInventoryBusy, planGrant } from '../inventory';
-import { dropInZone, nearestCandidates, pickUpDrop, resolvePicker } from './pickup';
+import type { Command, CommandHandler, CommandResult, SimContext } from '../../core';
+import { isBackgroundPending, isInventoryBusy, planGrant } from '../inventory';
+import { LootDeferred } from './components';
+import { dropInZone, nearestCandidates, pickUpDrop, resolvePicker, type Picker } from './pickup';
 import { lootOf } from './api';
 import { LOOT_COMMANDS, LOOT_ERRORS, type PickupNearestPayload, type PickupPayload } from './types';
 
@@ -18,6 +19,20 @@ const PickupSchema = z.object({
 const PickupNearestSchema = z.object({ seq: Seq.optional() });
 
 const fail = (reason: string): CommandResult => ({ ok: false, reason });
+
+/**
+ * M4.10 (ADR 0035 §7, review correctness-1): while only the automatic pickup's background mutation
+ * is pending, a manual pickup waits as `LootDeferred` (answers `ok`) instead of failing as `busy`;
+ * `loot.auto_pickup` runs it before claiming anything else. A second one while one waits is `busy`.
+ */
+function deferred(command: Command<unknown>, ctx: SimContext, picker: Picker): boolean {
+  const { world } = ctx;
+  if (!isBackgroundPending(world, picker.entity) || world.has(picker.entity, LootDeferred)) {
+    return false;
+  }
+  world.add(picker.entity, LootDeferred, { type: command.type, payload: command.payload });
+  return true;
+}
 
 export const pickupCommand: CommandHandler<PickupPayload> = {
   type: LOOT_COMMANDS.pickup,
@@ -31,6 +46,8 @@ export const pickupCommand: CommandHandler<PickupPayload> = {
     // 2. the drop in the picker's zone
     const loot = dropInZone(ctx, picker, lootId);
     if (!loot) return fail(LOOT_ERRORS.not_found);
+    // M4.10: wait for a pending automatic claim instead of `busy`.
+    if (deferred(command, ctx, picker)) return { ok: true };
     // 3.–9.
     return pickUpDrop(ctx, picker, lootId, loot, { seq, approach: true });
   },
@@ -46,6 +63,7 @@ export const pickupNearestCommand: CommandHandler<PickupNearestPayload> = {
     const seq = parsed.data.seq ?? 0;
     const candidates = nearestCandidates(ctx, picker);
     if (candidates.length === 0) return fail(LOOT_ERRORS.nothing_nearby);
+    if (deferred(command, ctx, picker)) return { ok: true };
     if (isInventoryBusy(ctx.world, picker.entity)) return fail(LOOT_ERRORS.busy);
     for (const lootId of candidates) {
       const loot = lootOf(ctx.world, lootId);

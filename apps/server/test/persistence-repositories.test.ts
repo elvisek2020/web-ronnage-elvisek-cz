@@ -227,8 +227,10 @@ function repositoryContract(label: string, setup: () => Repositories) {
           pkCount: 0,
           version: 1,
         });
+        expect(created.firstOfAccount).toBe(true); // M4.9: newcomer funnel
         const second = await repos.characters.create(characterInput(account.id), 2);
         if (!second.ok) throw new Error('second create failed');
+        expect(second.firstOfAccount).toBe(false);
         const list = await repos.characters.listByAccount(account.id);
         expect(list.map((c) => c.id)).toEqual([created.character.id, second.character.id]);
 
@@ -297,6 +299,34 @@ function repositoryContract(label: string, setup: () => Repositories) {
         expect(results.filter((r) => r.ok)).toHaveLength(1);
         expect(results.filter((r) => !r.ok && r.reason === 'limit_reached')).toHaveLength(3);
         expect(await repos.characters.listByAccount(account.id)).toHaveLength(1);
+      });
+
+      it('M4.9: allows three characters with limit 3, refuses the fourth, lists oldest first', async () => {
+        const account = await newAccount();
+        const ids: string[] = [];
+        for (let i = 0; i < 3; i++) {
+          const created = await repos.characters.create(characterInput(account.id), 3);
+          if (!created.ok) throw new Error(`create ${i + 1} failed: ${created.reason}`);
+          ids.push(created.character.id);
+        }
+        expect(await repos.characters.create(characterInput(account.id), 3)).toEqual({
+          ok: false,
+          reason: 'limit_reached',
+        });
+        expect((await repos.characters.listByAccount(account.id)).map((c) => c.id)).toEqual(ids);
+      });
+
+      it('M4.9: lets exactly one of several concurrent creations win at count 2 of 3', async () => {
+        const account = await newAccount();
+        for (let i = 0; i < 2; i++) {
+          expect((await repos.characters.create(characterInput(account.id), 3)).ok).toBe(true);
+        }
+        const results = await Promise.all(
+          Array.from({ length: 4 }, () => repos.characters.create(characterInput(account.id), 3)),
+        );
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
+        expect(results.filter((r) => !r.ok && r.reason === 'limit_reached')).toHaveLength(3);
+        expect(await repos.characters.listByAccount(account.id)).toHaveLength(3);
       });
 
       it('saves state with optimistic versioning', async () => {

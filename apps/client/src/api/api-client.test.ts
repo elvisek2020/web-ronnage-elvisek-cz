@@ -1,4 +1,10 @@
-import { API_ROUTES, CSRF_HEADER, CSRF_HEADER_VALUE, httpErrorBody } from '@ronnage/protocol';
+import {
+  API_ROUTES,
+  CSRF_HEADER,
+  CSRF_HEADER_VALUE,
+  characterPath,
+  httpErrorBody,
+} from '@ronnage/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { SERVER_UNAVAILABLE_KEY } from '../net/errors';
 import {
@@ -95,6 +101,59 @@ describe('ApiClient requests', () => {
     expect(headersOf(fetch, 0).Authorization).toBe('Bearer jwt-1');
     expect(headersOf(fetch, 1).Authorization).toBe('Bearer jwt-1');
     expect(fetch.mock.calls[1]?.[1].method).toBe('POST');
+  });
+
+  it('deletes a character with DELETE, bearer token, confirm body and no CSRF header (M4.11)', async () => {
+    const id = '5d0e9a8b-1c2d-4e3f-8a9b-0c1d2e3f4a5b';
+    const { api, fetch } = client(new Response(null, { status: 204 }));
+    await expect(api.deleteCharacter('jwt-1', id, 'Bořek')).resolves.toBeUndefined();
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe(`/api/characters/${id}`);
+    expect(url).toBe(characterPath(id));
+    expect(init).toMatchObject({
+      method: 'DELETE',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    expect(JSON.parse(init?.body as string)).toEqual({ confirmName: 'Bořek' });
+    expect(headersOf(fetch).Authorization).toBe('Bearer jwt-1');
+    expect(headersOf(fetch)['Content-Type']).toBe('application/json');
+    expect(headersOf(fetch)).not.toHaveProperty(CSRF_HEADER);
+  });
+
+  it('encodes the character id in the delete path', async () => {
+    const { api, fetch } = client(new Response(null, { status: 204 }));
+    await api.deleteCharacter('jwt-1', 'a/b?c', 'X');
+    expect(fetch.mock.calls[0]?.[0]).toBe('/api/characters/a%2Fb%3Fc');
+  });
+
+  it('maps the delete errors to ApiError (mismatch, not found, online, rate limit)', async () => {
+    const id = '5d0e9a8b-1c2d-4e3f-8a9b-0c1d2e3f4a5b';
+    const { api } = client(
+      json(400, httpErrorBody('character_confirm_mismatch')),
+      json(404, httpErrorBody('not_found')),
+      json(409, httpErrorBody('character_online')),
+      json(429, httpErrorBody('rate_limited', { retryAfterS: 42 }), { 'Retry-After': '42' }),
+    );
+    expect(await rejection(api.deleteCharacter('jwt-1', id, 'x'))).toMatchObject({
+      status: 400,
+      code: 'character_confirm_mismatch',
+      i18nKey: 'error.character_confirm_mismatch',
+    });
+    expect(await rejection(api.deleteCharacter('jwt-1', id, 'Bořek'))).toMatchObject({
+      status: 404,
+      code: 'not_found',
+    });
+    expect(await rejection(api.deleteCharacter('jwt-1', id, 'Bořek'))).toMatchObject({
+      status: 409,
+      code: 'character_online',
+      i18nKey: 'error.character_online',
+    });
+    expect(await rejection(api.deleteCharacter('jwt-1', id, 'Bořek'))).toMatchObject({
+      status: 429,
+      code: 'rate_limited',
+      params: { retryAfterS: 42 },
+    });
   });
 
   it('tolerates unknown fields in responses', async () => {

@@ -1,0 +1,26 @@
+# M6.2 (barrow_vale, docs/world/greenhollow-world.md §9): Barrow viper among the mounds.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (snake) and rank (normal).
+id: mob.barrow_viper
+name_key: mob.barrow_viper.name
+level: 14
+appearance: { model: snake, color: '#4b4f3a', scale: 1.1 }
+stats:
+  {
+    hp: 515,
+    mp: 0,
+    patk: 42,
+    pdef: 31,
+    matk: 0,
+    mdef: 25,
+    atk_speed: 1.1,
+    move_speed: 4.2,
+    attack_range: 1.6,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30 }
+xp: 826
+sp: 69
+drop_table: drop.barrow_viper
+respawn_s: 35
+skills: [skill.venom_bite]

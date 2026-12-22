@@ -6,10 +6,21 @@
  * (teleport) go through the sim command `gm.teleport`, queued via the host.
  *
  * Privacy: chat text, report notes, report context and GM reasons are never logged.
+ *
+ * M4.12 (docs/milestones/M4.12.md §6.2–§6.3, ADR 0045): in-game `ban` / `unban` for gm and admin,
+ * `player_lookup` (`gm_player`), `mute` / `unmute` of offline characters and the bug report inbox
+ * (`bug_reports_list|show|mark` through ZoneAdmin). Sanctions resolve their target in the DB
+ * (`findCharacterAccount`), refuse the sender's own ACCOUNT (`self`, also its other characters)
+ * and any account of an equal or higher role read from the DB now (`protected`).
  */
 import type { Moderation } from '@ronnage/content-schema';
 import {
+  ADMIN_GM_BAN_PERMANENT_KEY,
+  ADMIN_ONLY_GM_COMMANDS,
+  ADMIN_TOOLS_LIMITS,
+  type AdminToolsGmCommandName,
   type AccountRole,
+  bugReportReference,
   type BlockListMessage,
   type ChatPayload,
   type ChatStatusMessage,
@@ -17,10 +28,19 @@ import {
   EVENT_GM_XP_OFF_KEY,
   GM_REJECT_REASONS,
   GM_SUCCESS_KEYS,
+  type GmAnnouncementEntry,
   type GmCommandName,
+  type GmBugReportFilter,
+  type GmBugReportMessage,
+  type GmBugReportsMessage,
+  type GmBugReportStatus,
   type GmCommandPayload,
+  type GmMaintenanceEntry,
+  type GmPlayerMessage,
   type GmRejectReason,
   type GmResultMessage,
+  type GmWhoMessage,
+  type MaintenanceReason,
   type ParseResult,
   type ProtocolError,
   type ReportPlayerPayload,
@@ -43,18 +63,22 @@ import {
   muteActive,
   type RecentSender,
 } from '../chat';
+import type { BugReportInboxRecord } from '../bug-reports/types';
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import {
   type ActiveMute,
   type AuditEntryInput,
+  type AuditRecord,
   type BlockRecord,
+  type CharacterAccountRecord,
   isStaff,
   type JoinModerationProfile,
   type ModerationActor,
   type ModerationRepository,
   type ModerationStatus,
   ROLE_RANK,
+  type SanctionRecord,
   type StaffStatus,
 } from '../moderation/types';
 
@@ -140,6 +164,60 @@ export interface ZoneSocialHost {
    * every event command answers `events_disabled`.
    */
   readonly events?: SocialEvents;
+  /**
+   * M4.10 admin menu (docs/milestones/M4.10.md §7.4, ADR 0037): the room's ZoneAdmin. Absent =
+   * `who` answers `error` and the maintenance commands `maintenance_disabled` (always audited).
+   */
+  readonly admin?: SocialAdmin;
+}
+
+/** Outcome of an admin-menu action (ZoneAdmin). */
+export type SocialAdminOutcome =
+  | { readonly ok: true; readonly params?: Record<string, string | number> }
+  | {
+      readonly ok: false;
+      readonly reason: Extract<
+        GmRejectReason,
+        'maintenance_open' | 'no_maintenance' | 'maintenance_disabled' | 'error'
+      >;
+      readonly params?: Record<string, string | number>;
+    };
+
+/**
+ * The part of ZoneAdmin the GM commands use (M4.10). Role, `admin_only`, the audit rows and the
+ * `gm_result` stay in ZoneSocial; ZoneAdmin only reads the room and talks to the P1.2 repository.
+ */
+export interface SocialAdmin {
+  /** `gm_who` for the zone (sorted, capped at `ADMIN_LIMITS.maxWhoEntries`). */
+  who(): GmWhoMessage;
+  /** Decides the audit result of a maintenance command (nothing is written). */
+  precheck(kind: 'announce' | 'cancel'): Promise<SocialAdminOutcome>;
+  announce(inS: number, reason: MaintenanceReason | null, by: string): Promise<SocialAdminOutcome>;
+  cancel(by: string): Promise<SocialAdminOutcome>;
+  /** M4.12: false = the inbox commands answer `bug_reports_disabled` (always audited). */
+  bugReportsEnabled(): boolean;
+  /** M4.12: one inbox page with the counts; rejects on a DB error. */
+  bugReportsPage(filter: {
+    status: GmBugReportFilter;
+    before?: string | undefined;
+    limit: number;
+  }): Promise<GmBugReportsMessage>;
+  /** M4.12: one report (null = unknown); rejects on a DB error. */
+  findBugReport(id: string): Promise<BugReportInboxRecord | null>;
+  /** M4.12: `gm_bug_report` for a report just read (re-reads the counts); rejects on a DB error. */
+  bugReportMessage(record: BugReportInboxRecord): Promise<GmBugReportMessage>;
+  /** M4.12 round 2: false = `maintenance_history` answers `maintenance_disabled` (audited). */
+  maintenanceHistoryEnabled(): boolean;
+  /** M4.12 round 2: the last maintenance windows, newest first; rejects on a DB error. */
+  maintenanceHistory(limit: number): Promise<GmMaintenanceEntry[]>;
+  /** M4.12: sets the status (one retry on a lost version race); never rejects. */
+  markBugReport(
+    record: BugReportInboxRecord,
+    status: GmBugReportStatus,
+  ): Promise<
+    | { readonly ok: true; readonly message: GmBugReportMessage }
+    | { readonly ok: false; readonly reason: 'bug_report_not_found' | 'error' }
+  >;
 }
 
 /** Outcome of an event action (ZoneEvents `EventActionOutcome`). */
@@ -212,13 +290,17 @@ export function isSocialMessage(
 /** Polled account ids per `statuses` call (the repository's limit). */
 const POLL_CHUNK = 1000;
 const HOUR_MS = 3_600_000;
+const DAY_MS = 86_400_000;
 /** At most one "gm command refused" warning per account per this window (metric counts all). */
 const GM_REFUSAL_LOG_INTERVAL_MS = 60_000;
 /** Above this many remembered accounts, expired refusal-log entries are swept. */
 const GM_REFUSAL_LOG_SWEEP_SIZE = 1000;
 
-/** `mutedUntil` of `chat_status`: null = not muted, 0 = without end, else epoch ms. */
-function mutedUntilOf(mute: ActiveMute | null, nowMs: number): number | null {
+/**
+ * `mutedUntil` of `chat_status` (and M4.10 `gm_who`): null = not muted, 0 = without end, else
+ * epoch ms.
+ */
+export function mutedUntilOf(mute: ActiveMute | null, nowMs: number): number | null {
   if (!mute || !muteActive(mute, nowMs)) return null;
   return mute.until === null ? 0 : mute.until.getTime();
 }
@@ -229,6 +311,56 @@ function laterMute(a: ActiveMute | null, b: ActiveMute | null): ActiveMute | nul
   if (!b) return a;
   if (a.until === null || b.until === null) return { until: null };
   return a.until.getTime() >= b.until.getTime() ? a : b;
+}
+
+/**
+ * M4.12 `gm_player.bannedUntil`: null = not banned, 0 = permanent (`banned_until` in the year 9999,
+ * `PERMANENT_BAN_UNTIL`), else epoch ms.
+ */
+export function bannedUntilOf(bannedUntil: Date | null): number | null {
+  if (bannedUntil === null) return null;
+  return bannedUntil.getUTCFullYear() >= 9999 ? 0 : bannedUntil.getTime();
+}
+
+/** M4.12 `gm_player.sanctions`: newest first, at most `ADMIN_TOOLS_LIMITS.maxSanctionEntries`. */
+export function sanctionEntriesOf(
+  sanctions: readonly SanctionRecord[],
+): GmPlayerMessage['sanctions'] {
+  return sanctions.slice(0, ADMIN_TOOLS_LIMITS.maxSanctionEntries).map((sanction) => ({
+    kind: sanction.kind,
+    createdAt: sanction.createdAt.getTime(),
+    expiresAt: sanction.expiresAt === null ? null : sanction.expiresAt.getTime(),
+    revokedAt: sanction.revokedAt === null ? null : sanction.revokedAt.getTime(),
+    by: sanction.createdByLabel,
+    reason: sanction.reason,
+  }));
+}
+
+/**
+ * M4.12 round 2 `gm_announcements.entries`: applied `announce` audit rows (newest first) with a
+ * string `params.text`; other rows are skipped, at most `ADMIN_TOOLS_LIMITS.maxAnnouncementHistory`.
+ */
+export function announcementEntriesOf(rows: readonly AuditRecord[]): GmAnnouncementEntry[] {
+  const entries: GmAnnouncementEntry[] = [];
+  for (const row of rows) {
+    const text = row.params.text;
+    if (row.command !== 'announce' || !row.applied || typeof text !== 'string') continue;
+    entries.push({ at: row.createdAt.getTime(), by: row.actorLabel, text });
+    if (entries.length >= ADMIN_TOOLS_LIMITS.maxAnnouncementHistory) break;
+  }
+  return entries;
+}
+
+/**
+ * Audit target of a character resolved in the DB. A deleted one is labelled as in the CLI
+ * (`resolveTarget`), so the audit tells it from a later owner of the same name (M4.11).
+ */
+function targetRefOf(target: CharacterAccountRecord): SanctionTarget {
+  return {
+    accountId: target.accountId,
+    label: target.deleted ? `${target.name} (deleted)` : target.name,
+    name: target.name,
+  };
 }
 
 const muteKey = (mute: ActiveMute | null): string =>
@@ -251,6 +383,12 @@ export class ZoneSocial {
    */
   private localChangeSeq = 0;
   private readonly localChangeOf = new Map<string, number>();
+  /**
+   * Accounts banned in game -> epoch ms right after the ban committed. A connection whose join
+   * profile was read before that (it is still joining, so `membersOfAccount` misses it) is refused
+   * by the room (`bannedSince`); an unban removes the entry.
+   */
+  private readonly bannedAtMs = new Map<string, number>();
   /** Account id -> epoch ms of its last logged GM refusal (log throttle, not a decision input). */
   private readonly gmRefusalLoggedAt = new Map<string, number>();
 
@@ -262,6 +400,15 @@ export class ZoneSocial {
     if (!deps.rules) {
       deps.log.warn('content has no moderation part: chat, block and report are disabled');
     }
+  }
+
+  /**
+   * True when the account was banned in game after `profileReadAtMs` (`ZoneAuth.profileReadAtMs`),
+   * so the joining connection's profile does not know the ban yet.
+   */
+  bannedSince(accountId: string, profileReadAtMs: number): boolean {
+    const at = this.bannedAtMs.get(accountId);
+    return at !== undefined && at >= profileReadAtMs;
   }
 
   /** Routes one validated social message of a spawned member. */
@@ -453,23 +600,64 @@ export class ZoneSocial {
       return;
     }
 
-    // 2. Target: online only.
+    // M4.10 (docs/milestones/M4.10.md §7.4): admin menu commands without a target.
+    if (
+      payload.cmd === 'who' ||
+      payload.cmd === 'maintenance_announce' ||
+      payload.cmd === 'maintenance_cancel'
+    ) {
+      await this.adminCommand(run, payload);
+      return;
+    }
+
+    // M4.12 (docs/milestones/M4.12.md §6): in-game ban/unban, account lookup, bug report inbox.
+    if (
+      payload.cmd === 'ban' ||
+      payload.cmd === 'unban' ||
+      payload.cmd === 'player_lookup' ||
+      payload.cmd === 'bug_reports_list' ||
+      payload.cmd === 'bug_report_show' ||
+      payload.cmd === 'bug_report_mark' ||
+      payload.cmd === 'announce_history' ||
+      payload.cmd === 'maintenance_history'
+    ) {
+      await this.adminToolsCommand(run, payload);
+      return;
+    }
+
+    // 2. Target: online (kick, teleport, summon, give); M4.12 mute/unmute also offline.
     const typed = payload.target;
-    const target = this.memberByName(typed);
+    const online = this.memberByName(typed);
+    // An explicit `account` that is not the online owner's means a former owner of the name.
+    const account =
+      payload.cmd === 'mute' || payload.cmd === 'unmute' ? payload.account : undefined;
+    const target =
+      online && account !== undefined && !online.accountId.startsWith(account) ? undefined : online;
     if (!target) {
+      if (payload.cmd === 'mute' || payload.cmd === 'unmute') {
+        await this.offlineSanction(run, payload);
+        return;
+      }
       if (await this.audit(run, { label: typed }, 'not_found', false)) {
         this.gmFinish(run, 'not_found', { name: typed });
       }
       return;
     }
-    const targetRef = { accountId: target.accountId, label: target.record.name };
+    const targetRef = {
+      accountId: target.accountId,
+      label: target.record.name,
+      name: target.record.name,
+    };
     run.target = target;
     if (payload.cmd === 'give') {
       // M5 (M5.md §6.6): giving is harmless, so `self` is allowed and rank protection does not apply.
       await this.give(run, target, targetRef, payload.itemId, payload.qty);
       return;
     }
-    if (target.record.id === gm.record.id) {
+    // M4.12: sanctions refuse the own ACCOUNT (also its other character); kick/teleport/summon
+    // keep the character rule.
+    const sanction = cmd === 'mute' || cmd === 'unmute';
+    if (target.record.id === gm.record.id || (sanction && target.accountId === gm.accountId)) {
       if (await this.audit(run, targetRef, 'self', false)) this.gmFinish(run, 'self');
       return;
     }
@@ -507,10 +695,10 @@ export class ZoneSocial {
         this.gmFinish(run, 'ok', { name: target.record.name });
         return;
       case 'mute':
-        await this.mute(run, target, payload.minutes, payload.reason ?? null);
+        await this.mute(run, targetRef, payload.minutes, payload.reason ?? null);
         return;
       case 'unmute':
-        await this.unmute(run, target);
+        await this.unmute(run, targetRef);
         return;
       case 'teleport_to':
       case 'summon':
@@ -650,6 +838,467 @@ export class ZoneSocial {
     finish(outcome);
   }
 
+  /**
+   * M4.10 admin menu commands (docs/milestones/M4.10.md §7.4, ADR 0037). The role was re-read in
+   * the DB by `onGmCommand` (staff only). Then, every time with the audit row BEFORE the effect:
+   * - `who`: audit `ok` → `gm_who` (ZoneAdmin) → `gm_result ok {count}`;
+   * - `maintenance_announce` / `maintenance_cancel`: a `gm` gets `admin_only` (audited); without a
+   *   ZoneAdmin `maintenance_disabled`; else ZoneAdmin's precheck decides the audit result
+   *   (`ok`, `maintenance_open {at}`, `no_maintenance`, `maintenance_disabled`), and a refusal
+   *   decided later (a race with the CLI, a DB error) writes a second audit row with that reason,
+   *   like a failed `/gm give`.
+   */
+  private async adminCommand(
+    run: GmRun,
+    payload: Extract<
+      GmCommandPayload,
+      { cmd: 'who' | 'maintenance_announce' | 'maintenance_cancel' }
+    >,
+  ): Promise<void> {
+    const admin = this.host.admin;
+    if (payload.cmd === 'who') {
+      if (!admin) {
+        if (await this.audit(run, null, 'error', false)) this.gmFinish(run, 'error');
+        return;
+      }
+      if (!(await this.audit(run, null, 'ok', true))) return;
+      const message = admin.who();
+      if (this.host.isLive(run.gm)) run.gm.client.send('gm_who', message);
+      this.gmFinish(run, 'ok', { count: message.total });
+      return;
+    }
+    if (ADMIN_ONLY_GM_COMMANDS.includes(payload.cmd) && run.role !== 'admin') {
+      if (await this.audit(run, null, 'admin_only', false)) this.gmFinish(run, 'admin_only');
+      return;
+    }
+    if (!admin) {
+      if (await this.audit(run, null, 'maintenance_disabled', false)) {
+        this.gmFinish(run, 'maintenance_disabled');
+      }
+      return;
+    }
+    const kind = payload.cmd === 'maintenance_announce' ? 'announce' : 'cancel';
+    const check = await admin.precheck(kind);
+    if (!(await this.audit(run, null, check.ok ? 'ok' : check.reason, check.ok))) return;
+    if (!check.ok) {
+      this.gmFinish(run, check.reason, check.params);
+      return;
+    }
+    const by = this.actorOf(run).label;
+    let outcome: SocialAdminOutcome;
+    try {
+      outcome =
+        payload.cmd === 'maintenance_announce'
+          ? await admin.announce(payload.inS, payload.reason ?? null, by)
+          : await admin.cancel(by);
+    } catch (err) {
+      this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'admin command failed');
+      outcome = { ok: false, reason: 'error' };
+    }
+    if (!outcome.ok) {
+      this.deps.log.info(
+        { accountId: run.gm.accountId, cmd: run.cmd, reason: outcome.reason },
+        'admin command refused after the audit',
+      );
+      try {
+        await this.deps.repository.appendAudit(
+          this.auditEntry(run, null, outcome.reason, false),
+          new Date(this.deps.now()),
+        );
+      } catch (err) {
+        this.deps.log.error(
+          { err: loggableError(err), cmd: run.cmd },
+          'admin command: failure audit failed',
+        );
+      }
+      this.gmFinish(run, outcome.reason, outcome.params);
+      return;
+    }
+    this.gmFinish(run, 'ok', outcome.params);
+  }
+
+  /**
+   * M4.12 admin tools (docs/milestones/M4.12.md §6.2–§6.3, ADR 0045). The sender's role was
+   * re-read in the DB by `onGmCommand` (staff only, not banned). Every branch writes its audit row
+   * BEFORE the effect (ban/unban in the same transaction as the sanction).
+   */
+  private async adminToolsCommand(
+    run: GmRun,
+    payload: Extract<GmCommandPayload, { cmd: AdminToolsGmCommandName }>,
+  ): Promise<void> {
+    switch (payload.cmd) {
+      case 'ban':
+      case 'unban':
+      case 'player_lookup':
+        await this.accountCommand(run, payload);
+        return;
+      case 'bug_reports_list':
+      case 'bug_report_show':
+      case 'bug_report_mark':
+        await this.bugReportCommand(run, payload);
+        return;
+      case 'announce_history':
+      case 'maintenance_history':
+        await this.historyCommand(run, payload.cmd);
+        return;
+    }
+  }
+
+  /**
+   * Resolves a character name in the DB (`findCharacterAccount`, online or offline), with
+   * `account` only on that account (a name can change hands, M4.11). `null` = answered already: no such character (audited `not_found {name: typed}`) or a DB error
+   * (`error`, logged, not audited – like a failed role read).
+   */
+  private async resolveAccountTarget(
+    run: GmRun,
+    typed: string,
+    account: string | undefined,
+  ): Promise<CharacterAccountRecord | null> {
+    let found: CharacterAccountRecord | null;
+    try {
+      found = await this.deps.repository.findCharacterAccount(
+        characterNameKey(typed),
+        new Date(this.deps.now()),
+        account,
+      );
+    } catch (err) {
+      this.deps.log.error(
+        { err: loggableError(err), accountId: run.gm.accountId, cmd: run.cmd },
+        'gm command: target lookup failed',
+      );
+      this.gmFinish(run, 'error');
+      return null;
+    }
+    if (found === null) {
+      if (await this.audit(run, { label: typed }, 'not_found', false)) {
+        this.gmFinish(run, 'not_found', { name: typed });
+      }
+      return null;
+    }
+    return found;
+  }
+
+  /**
+   * The self and rank rules of every sanction (M4.12 §6.2): the own account → `self`; a target
+   * role (read from the DB just now) equal to or above the sender's → `protected {name}`. Both
+   * audited. True = allowed.
+   */
+  private async sanctionAllowed(run: GmRun, target: CharacterAccountRecord): Promise<boolean> {
+    const targetRef = targetRefOf(target);
+    if (target.accountId === run.gm.accountId) {
+      if (await this.audit(run, targetRef, 'self', false)) this.gmFinish(run, 'self');
+      return false;
+    }
+    if (ROLE_RANK[target.role] >= ROLE_RANK[run.role]) {
+      if (await this.audit(run, targetRef, 'protected', false)) {
+        this.gmFinish(run, 'protected', { name: target.name });
+      }
+      return false;
+    }
+    return true;
+  }
+
+  /** `ban`, `unban` and `player_lookup`: the target account by character name (also offline). */
+  private async accountCommand(
+    run: GmRun,
+    payload: Extract<GmCommandPayload, { cmd: 'ban' | 'unban' | 'player_lookup' }>,
+  ): Promise<void> {
+    const target = await this.resolveAccountTarget(run, payload.target, payload.account);
+    if (target === null) return;
+    if (payload.cmd === 'player_lookup') {
+      await this.lookup(run, target);
+      return;
+    }
+    if (!(await this.sanctionAllowed(run, target))) return;
+    if (payload.cmd === 'ban') {
+      await this.ban(run, target, payload.days, payload.reason);
+      return;
+    }
+    if (target.bannedUntil === null) {
+      if (await this.audit(run, targetRefOf(target), 'not_banned', false)) {
+        this.gmFinish(run, 'not_banned', { name: target.name });
+      }
+      return;
+    }
+    const nowMs = this.deps.now();
+    try {
+      await this.deps.repository.unban(
+        target.accountId,
+        this.actorOf(run),
+        this.auditEntry(run, targetRefOf(target), 'ok', true),
+        new Date(nowMs),
+      );
+    } catch (err) {
+      this.deps.log.error(
+        { err: loggableError(err), accountId: run.gm.accountId, cmd: run.cmd },
+        'gm unban: sanction write failed, nothing done',
+      );
+      this.gmFinish(run, 'error');
+      return;
+    }
+    this.bannedAtMs.delete(target.accountId);
+    this.deps.log.info(
+      { accountId: run.gm.accountId, targetAccountId: target.accountId },
+      'account unbanned from the game',
+    );
+    this.gmFinish(run, 'ok', { name: target.name });
+  }
+
+  /**
+   * In-game ban (M4.12 §6.2): one transaction (audit + sanction + `banned_until` extended +
+   * sessions revoked), then every live connection of the account gets `error 4008` and closes
+   * (also a connection waiting for its reconnection; a character in combat linger is not a member
+   * and cannot rejoin, onAuth refuses 4008).
+   */
+  private async ban(
+    run: GmRun,
+    target: CharacterAccountRecord,
+    days: number | null,
+    reason: string,
+  ): Promise<void> {
+    const nowMs = this.deps.now();
+    const expiresAt = days === null ? null : new Date(nowMs + days * DAY_MS);
+    try {
+      await this.deps.repository.ban(
+        { accountId: target.accountId, kind: 'ban', reason, expiresAt, by: this.actorOf(run) },
+        this.auditEntry(run, targetRefOf(target), 'ok', true),
+        new Date(nowMs),
+      );
+    } catch (err) {
+      this.deps.log.error(
+        { err: loggableError(err), accountId: run.gm.accountId, cmd: run.cmd },
+        'gm ban: sanction write failed, nothing done',
+      );
+      this.gmFinish(run, 'error');
+      return;
+    }
+    this.bannedAtMs.set(target.accountId, this.deps.now());
+    const kicked = this.membersOfAccount(target.accountId);
+    for (const member of kicked) this.host.kick(member, ERROR_CODES.banned, 'ban');
+    this.deps.log.info(
+      {
+        accountId: run.gm.accountId,
+        targetAccountId: target.accountId,
+        days,
+        connections: kicked.length,
+      },
+      'account banned from the game',
+    );
+    if (days === null) this.gmFinish(run, 'ok', { name: target.name }, ADMIN_GM_BAN_PERMANENT_KEY);
+    else this.gmFinish(run, 'ok', { name: target.name, days });
+  }
+
+  /** `player_lookup` → `gm_player` (audited `ok` first; a failing sanction read = second row). */
+  private async lookup(run: GmRun, target: CharacterAccountRecord): Promise<void> {
+    const targetRef = targetRefOf(target);
+    if (!(await this.audit(run, targetRef, 'ok', true))) return;
+    let sanctions: SanctionRecord[];
+    try {
+      sanctions = await this.deps.repository.listSanctions(
+        target.accountId,
+        ADMIN_TOOLS_LIMITS.maxSanctionEntries,
+      );
+    } catch (err) {
+      this.deps.log.error(
+        { err: loggableError(err), accountId: run.gm.accountId, cmd: run.cmd },
+        'gm player lookup: sanctions read failed',
+      );
+      await this.auditFailure(run, targetRef, 'error');
+      this.gmFinish(run, 'error');
+      return;
+    }
+    const message: GmPlayerMessage = {
+      name: target.name,
+      level: target.level,
+      classId: target.classId,
+      accountRef: target.accountId.slice(0, 8),
+      role: target.role,
+      online: this.host.members().some((m) => m.record.id === target.characterId),
+      own: target.accountId === run.gm.accountId,
+      bannedUntil: bannedUntilOf(target.bannedUntil),
+      mutedUntil: mutedUntilOf(target.mute, this.deps.now()),
+      sanctions: sanctionEntriesOf(sanctions),
+      ...(target.deleted ? { deleted: true } : {}),
+      ...(target.otherAccountIds.length > 0
+        ? { otherAccounts: target.otherAccountIds.map((id) => id.slice(0, 8)) }
+        : {}),
+    };
+    if (this.host.isLive(run.gm)) run.gm.client.send('gm_player', message);
+    this.gmFinish(run, 'ok', { name: target.name });
+  }
+
+  /**
+   * M4.12: `mute` / `unmute` of a character nobody plays in the zone right now: resolved in the
+   * DB, same self/rank rules and repository calls as the online path.
+   */
+  private async offlineSanction(
+    run: GmRun,
+    payload: Extract<GmCommandPayload, { cmd: 'mute' | 'unmute' }>,
+  ): Promise<void> {
+    const target = await this.resolveAccountTarget(run, payload.target, payload.account);
+    if (target === null) return;
+    if (!(await this.sanctionAllowed(run, target))) return;
+    const targetRef = targetRefOf(target);
+    if (payload.cmd === 'mute') {
+      await this.mute(run, targetRef, payload.minutes, payload.reason ?? null);
+    } else {
+      await this.unmute(run, targetRef);
+    }
+  }
+
+  /**
+   * M4.12 bug report inbox (§6.3): `bug_reports_disabled` without a repository (audited); a read
+   * before the audit that fails answers `error` without an audit row; a read after the audit that
+   * fails writes a second audit row `error`.
+   */
+  /**
+   * M4.12 round 2 (docs/milestones/M4.12.md §16): the read-only history of the Oznámení and
+   * Údržba tabs, for gm and admin. Audit `ok` first (like `who`), then the read; a failed read
+   * appends an `error` row and answers `error`. `announce_history` reads the last applied
+   * `announce` rows of `gm_audit`; `maintenance_history` the last P1.2 windows (no ZoneAdmin or no
+   * repository = `maintenance_disabled`, audited).
+   */
+  private async historyCommand(
+    run: GmRun,
+    cmd: 'announce_history' | 'maintenance_history',
+  ): Promise<void> {
+    if (cmd === 'announce_history') {
+      if (!(await this.audit(run, null, 'ok', true))) return;
+      let entries: GmAnnouncementEntry[];
+      try {
+        const rows = await this.deps.repository.listAnnouncements(
+          ADMIN_TOOLS_LIMITS.maxAnnouncementHistory,
+        );
+        entries = announcementEntriesOf(rows);
+      } catch (err) {
+        this.deps.log.error({ err: loggableError(err), cmd }, 'announcement history failed');
+        await this.auditFailure(run, null, 'error');
+        this.gmFinish(run, 'error');
+        return;
+      }
+      if (this.host.isLive(run.gm)) run.gm.client.send('gm_announcements', { entries });
+      this.gmFinish(run, 'ok', { count: entries.length });
+      return;
+    }
+    const admin = this.host.admin;
+    if (!admin || !admin.maintenanceHistoryEnabled()) {
+      if (await this.audit(run, null, 'maintenance_disabled', false)) {
+        this.gmFinish(run, 'maintenance_disabled');
+      }
+      return;
+    }
+    if (!(await this.audit(run, null, 'ok', true))) return;
+    let entries: GmMaintenanceEntry[];
+    try {
+      entries = await admin.maintenanceHistory(ADMIN_TOOLS_LIMITS.maxMaintenanceHistory);
+    } catch (err) {
+      this.deps.log.error({ err: loggableError(err), cmd }, 'maintenance history failed');
+      await this.auditFailure(run, null, 'error');
+      this.gmFinish(run, 'error');
+      return;
+    }
+    if (this.host.isLive(run.gm)) run.gm.client.send('gm_maintenance_history', { entries });
+    this.gmFinish(run, 'ok', { count: entries.length });
+  }
+
+  private async bugReportCommand(
+    run: GmRun,
+    payload: Extract<
+      GmCommandPayload,
+      { cmd: 'bug_reports_list' | 'bug_report_show' | 'bug_report_mark' }
+    >,
+  ): Promise<void> {
+    const admin = this.host.admin;
+    if (!admin || !admin.bugReportsEnabled()) {
+      if (await this.audit(run, null, 'bug_reports_disabled', false)) {
+        this.gmFinish(run, 'bug_reports_disabled');
+      }
+      return;
+    }
+    if (payload.cmd === 'bug_reports_list') {
+      if (!(await this.audit(run, null, 'ok', true))) return;
+      let message: GmBugReportsMessage;
+      try {
+        message = await admin.bugReportsPage({
+          status: payload.status,
+          before: payload.before,
+          limit: payload.limit,
+        });
+      } catch (err) {
+        this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'bug report inbox failed');
+        await this.auditFailure(run, null, 'error');
+        this.gmFinish(run, 'error');
+        return;
+      }
+      if (this.host.isLive(run.gm)) run.gm.client.send('gm_bug_reports', message);
+      this.gmFinish(run, 'ok', { count: message.reports.length });
+      return;
+    }
+    const ref = bugReportReference(payload.id);
+    const label = `bug:${ref}`;
+    let record: BugReportInboxRecord | null;
+    try {
+      record = await admin.findBugReport(payload.id);
+    } catch (err) {
+      this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'bug report read failed');
+      this.gmFinish(run, 'error');
+      return;
+    }
+    if (record === null) {
+      if (await this.audit(run, { label }, 'bug_report_not_found', false)) {
+        this.gmFinish(run, 'bug_report_not_found');
+      }
+      return;
+    }
+    const targetRef = { accountId: record.accountId, label };
+    if (!(await this.audit(run, targetRef, 'ok', true))) return;
+    if (payload.cmd === 'bug_report_show') {
+      let message: GmBugReportMessage;
+      try {
+        message = await admin.bugReportMessage(record);
+      } catch (err) {
+        this.deps.log.error({ err: loggableError(err), cmd: run.cmd }, 'bug report read failed');
+        await this.auditFailure(run, targetRef, 'error');
+        this.gmFinish(run, 'error');
+        return;
+      }
+      if (this.host.isLive(run.gm)) run.gm.client.send('gm_bug_report', message);
+      this.gmFinish(run, 'ok', { ref });
+      return;
+    }
+    const outcome = await admin.markBugReport(record, payload.status);
+    if (!outcome.ok) {
+      this.deps.log.info(
+        { accountId: run.gm.accountId, cmd: run.cmd, reason: outcome.reason },
+        'bug report mark refused after the audit',
+      );
+      await this.auditFailure(run, targetRef, outcome.reason);
+      this.gmFinish(run, outcome.reason);
+      return;
+    }
+    if (this.host.isLive(run.gm)) run.gm.client.send('gm_bug_report', outcome.message);
+    this.gmFinish(run, 'ok', { ref, status: payload.status });
+  }
+
+  /** A second audit row after a refusal decided after the first one (failures only logged). */
+  private async auditFailure(
+    run: GmRun,
+    target: { accountId?: string; label: string } | null,
+    result: string,
+  ): Promise<void> {
+    try {
+      await this.deps.repository.appendAudit(
+        this.auditEntry(run, target, result, false),
+        new Date(this.deps.now()),
+      );
+    } catch (err) {
+      this.deps.log.error(
+        { err: loggableError(err), cmd: run.cmd },
+        'gm command: failure audit failed',
+      );
+    }
+  }
+
   private actorOf(run: GmRun): ModerationActor {
     return { accountId: run.gm.accountId, label: `gm:${run.gm.record.name}` };
   }
@@ -709,7 +1358,7 @@ export class ZoneSocial {
 
   private async mute(
     run: GmRun,
-    target: SocialMember,
+    target: SanctionTarget,
     minutes: number,
     reason: string | null,
   ): Promise<void> {
@@ -719,12 +1368,7 @@ export class ZoneSocial {
     try {
       await this.deps.repository.mute(
         { accountId: target.accountId, kind: 'mute', reason, expiresAt: until, by },
-        this.auditEntry(
-          run,
-          { accountId: target.accountId, label: target.record.name },
-          'ok',
-          true,
-        ),
+        this.auditEntry(run, target, 'ok', true),
         new Date(nowMs),
       );
     } catch (err) {
@@ -739,21 +1383,16 @@ export class ZoneSocial {
     for (const member of this.membersOfAccount(target.accountId)) {
       this.applyMute(member, laterMute(member.social.mute, { until }));
     }
-    this.gmFinish(run, 'ok', { name: target.record.name, minutes });
+    this.gmFinish(run, 'ok', { name: target.name, minutes });
   }
 
-  private async unmute(run: GmRun, target: SocialMember): Promise<void> {
+  private async unmute(run: GmRun, target: SanctionTarget): Promise<void> {
     const nowMs = this.deps.now();
     try {
       await this.deps.repository.unmute(
         target.accountId,
         this.actorOf(run),
-        this.auditEntry(
-          run,
-          { accountId: target.accountId, label: target.record.name },
-          'ok',
-          true,
-        ),
+        this.auditEntry(run, target, 'ok', true),
         new Date(nowMs),
       );
     } catch (err) {
@@ -766,7 +1405,7 @@ export class ZoneSocial {
     }
     this.markLocalChange(target.accountId);
     for (const member of this.membersOfAccount(target.accountId)) this.applyMute(member, null);
-    this.gmFinish(run, 'ok', { name: target.record.name });
+    this.gmFinish(run, 'ok', { name: target.name });
   }
 
   /** Sets a member's mute; on a change sends `chat_status` and the matching system line. */
@@ -1140,7 +1779,8 @@ export class ZoneSocial {
   }
 
   /**
-   * Applies one account's poll snapshot. A ban always applies (only the CLI bans). With
+   * Applies one account's poll snapshot. A ban always applies (the CLI and, since M4.12, the game
+   * ban; an in-game ban already kicked the account's members of this room). With
    * `stale` (the mute or role changed in the room while the poll was in flight) the snapshot's
    * mute and role may be older than the in-room state and are skipped; the next poll catches up.
    */
@@ -1198,6 +1838,13 @@ interface GmRun {
   /** The payload without `cmd` (audit `params`). */
   readonly params: Readonly<Record<string, unknown>>;
   target?: SocialMember;
+}
+
+/** Who a mute / unmute / ban applies to: `label` for the audit, `name` for `gm_result`. */
+interface SanctionTarget {
+  readonly accountId: string;
+  readonly label: string;
+  readonly name: string;
 }
 
 interface PendingTeleport {

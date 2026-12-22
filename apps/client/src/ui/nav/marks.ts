@@ -7,7 +7,14 @@ import type { ConBandRules } from '@ronnage/content-schema';
 import { conBand } from '@ronnage/shared';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { clampToRadius, projectToCircle, type CircleView } from './geometry';
-import { CON_COLORS, PIN_COLOR, PLAYER_COLOR, TOWN_COLOR } from './palette';
+import {
+  CON_COLORS,
+  PIN_COLOR,
+  PLAYER_COLOR,
+  TOWN_COLOR,
+  WAYSTONE_KNOWN_COLOR,
+  WAYSTONE_UNKNOWN_COLOR,
+} from './palette';
 
 /**
  * The fields of a map entity the marks read; `MarkEntity` (index.ts) has exactly this shape. Kept
@@ -23,7 +30,8 @@ export interface MarkEntity {
   aggressive: boolean;
 }
 
-export type MarkShape = 'diamond' | 'circle' | 'triangle' | 'pin' | 'town';
+/** M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey). */
+export type MarkShape = 'diamond' | 'circle' | 'triangle' | 'pin' | 'town' | 'waystone';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -71,6 +79,8 @@ export interface CircleMarkOptions {
   town: { x: number; z: number } | null;
   /** Rim inset in pixels for clamped marks (so the icon stays fully inside). */
   rimInsetPx?: number;
+  /** M6.2: waystones of the zone (`known` = discovered or known by default); inside only. */
+  waystones?: ReadonlyArray<{ id: string; x: number; z: number; known: boolean }>;
 }
 
 /**
@@ -93,6 +103,20 @@ export function circleMarks(
   if (options.pin) fixed('pin', options.pin, 'pin', PIN_COLOR);
 
   const r2 = view.radiusPx * view.radiusPx;
+  for (const stone of options.waystones ?? []) {
+    const { sx, sy } = projectToCircle(view, stone.x, stone.z);
+    if (sx * sx + sy * sy > r2) continue;
+    marks.push({
+      key: `waystone:${stone.id}`,
+      shape: 'waystone',
+      color: stone.known ? WAYSTONE_KNOWN_COLOR : WAYSTONE_UNKNOWN_COLOR,
+      faded: false,
+      ring: false,
+      sx,
+      sy,
+      clamped: false,
+    });
+  }
   let target: CircleMark | null = null;
   for (const entity of entities) {
     const { sx, sy } = projectToCircle(view, entity.x, entity.z);

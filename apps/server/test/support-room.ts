@@ -25,7 +25,9 @@ import type {
   CharacterRepository,
   CharacterStateUpdate,
   CreateCharacterResult,
+  DeleteDecision,
   SaveCharacterResult,
+  SoftDeleteResult,
 } from '../src/characters/types';
 import type {
   MaintenanceListener,
@@ -58,6 +60,8 @@ export class FakeCharacters implements CharacterRepository {
   readonly saves: CharacterStateUpdate[] = [];
   saveMode: SaveMode = 'ok';
   failFindOwned = false;
+  /** M4.11: soft-deleted character ids. */
+  readonly deleted = new Set<string>();
 
   /** Adds a character (defaults: TEST_CLASS in TEST_ZONE at (10, 20), version 1). */
   add(overrides: Partial<CharacterRecord> = {}): CharacterRecord {
@@ -87,13 +91,43 @@ export class FakeCharacters implements CharacterRepository {
   }
 
   listByAccount(accountId: string): Promise<CharacterRecord[]> {
-    return Promise.resolve([...this.records.values()].filter((r) => r.accountId === accountId));
+    return Promise.resolve(
+      [...this.records.values()].filter(
+        (r) => r.accountId === accountId && !this.deleted.has(r.id),
+      ),
+    );
   }
 
   findOwned(accountId: string, characterId: string): Promise<CharacterRecord | null> {
     if (this.failFindOwned) return Promise.reject(new Error('database unavailable'));
     const record = this.records.get(characterId);
-    return Promise.resolve(record?.accountId === accountId ? record : null);
+    return Promise.resolve(
+      record?.accountId === accountId && !this.deleted.has(characterId) ? record : null,
+    );
+  }
+
+  /** M4.11: oldest row of the account (insertion order), deleted ones included. */
+  firstCharacterIdOfAccount(accountId: string): Promise<string | null> {
+    const first = [...this.records.values()].find((r) => r.accountId === accountId);
+    return Promise.resolve(first?.id ?? null);
+  }
+
+  /** M4.11: synchronous like the locked DB transaction. */
+  softDelete(
+    accountId: string,
+    characterId: string,
+    decide: (record: CharacterRecord) => DeleteDecision,
+  ): Promise<SoftDeleteResult> {
+    const record = this.records.get(characterId);
+    if (!record || record.accountId !== accountId || this.deleted.has(characterId)) {
+      return Promise.resolve({ ok: false, reason: 'not_found' });
+    }
+    const decision = decide(record);
+    if (decision !== 'ok') return Promise.resolve({ ok: false, reason: decision });
+    this.deleted.add(characterId);
+    const deleted = { ...record, version: record.version + 1 };
+    this.records.set(characterId, deleted);
+    return Promise.resolve({ ok: true, character: deleted });
   }
 
   create(): Promise<CreateCharacterResult> {

@@ -15,6 +15,8 @@ export const DEFAULT_HTTP_RATE_LIMITS: HttpRateLimits = Object.freeze({
   passwordResetRequestPerIp: { max: 10, windowS: 600 },
   passwordResetConfirmPerIp: { max: 20, windowS: 600 },
   bugReportPerAccount: { max: 5, windowS: 3600 },
+  // M4.11 (docs/milestones/M4.11.md §7.1): DELETE /api/characters/:id, every request counts.
+  deleteCharacterPerAccount: { max: 10, windowS: 600 },
 });
 
 /**

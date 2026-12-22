@@ -1,0 +1,26 @@
+# M6.2 (dusk_forest, docs/world/greenhollow-world.md §9): Named rare ancient stag of the dusk forest (about 5 %).
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (stag) and rank (rare).
+id: mob.ancient_whitehorn
+name_key: mob.ancient_whitehorn.name
+level: 14
+rank: rare
+appearance: { model: stag, color: '#d8d8c8', scale: 1.5 }
+stats:
+  {
+    hp: 1535,
+    mp: 0,
+    patk: 51,
+    pdef: 44,
+    matk: 0,
+    mdef: 35,
+    atk_speed: 1,
+    move_speed: 6,
+    attack_range: 2.3,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30 }
+xp: 3305
+sp: 275
+drop_table: drop.ancient_whitehorn
+respawn_s: 15

@@ -4,8 +4,24 @@ import { startAutoAttack, stopAutoAttack } from '../combat';
 import { MovePath, planMove, stopMoving } from '../movement';
 import { Position } from '../spatial';
 import { Health, isAlive } from '../vitals';
-import { Brain } from './components';
+import { Brain, Dormant } from './components';
 import { AI_MOVE_BY, FLEE_EXTRA_S, FLEE_PATH_FACTOR, HOME_PATH_EXTRA_M } from './constants';
+
+/**
+ * M6.2 (§7.2): stores the mob's new Brain and wakes it: a `Dormant` mark is removed and its next
+ * think comes no later than one regular `think_interval_ms` from now (an engaged mob must not wait
+ * out the long dormant interval). Every Brain write of `ai` after the spawn goes through here.
+ */
+export function writeBrain(ctx: SimContext, mob: EntityId, brain: Brain): void {
+  const { world } = ctx;
+  if (world.has(mob, Dormant)) {
+    world.remove(mob, Dormant);
+    const latest = ctx.clock.nowMs + ctx.content.balance.ai.think_interval_ms;
+    world.add(mob, Brain, { ...brain, nextThinkMs: Math.min(brain.nextThinkMs, latest) });
+    return;
+  }
+  world.add(mob, Brain, brain);
+}
 
 /** Stops a stroll / way home planned by `ai` (when the mob starts fighting). */
 export function haltWander(ctx: SimContext, mob: EntityId): void {
@@ -49,7 +65,7 @@ export function engage(
   if (!isAlive(world, mob) || !isAlive(world, enemy)) return false;
   if (!startAutoAttack(ctx, mob, enemy).ok) return false;
   haltWander(ctx, mob);
-  world.add(mob, Brain, { ...world.require(mob, Brain), state: 'engaged', enemy });
+  writeBrain(ctx, mob, { ...world.require(mob, Brain), state: 'engaged', enemy });
   return true;
 }
 

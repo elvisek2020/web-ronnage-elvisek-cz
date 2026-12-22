@@ -298,6 +298,7 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
         name,
         classId: 'class.warden',
         level: 1,
+        deletedAt: null, // M4.11
       });
       expect((await admin.findCharacter(name.toUpperCase()))?.id).toBe(id);
       expect(await admin.findCharacter(randomUUID())).toBeNull();

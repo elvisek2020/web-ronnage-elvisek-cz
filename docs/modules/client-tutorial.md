@@ -10,7 +10,7 @@
 ## Účel
 
 Nová postava dostane v HUD malý panel **První kroky**, který ji provede
-základy ovládání: pohyb (klávesy WASD nebo klik), běh, výběr cíle, útok, mapa zóny a panel postavy.
+základy ovládání: pohyb (klávesy WASD nebo klik), běh, výběr cíle, útok, mapa světa a panel postavy.
 Každý krok se splní sám, když hráč udělá, co text popisuje, a panel přejde na další. Po posledním
 kroku se na 6 s ukáže „Hotovo“ a panel zmizí. Křížkem jde průvodce skrýt (aplikace pak připomene,
 že ho znovu spustí Nastavení → Ovládání).
@@ -61,7 +61,7 @@ mapa během kroku pohybu krok mapy nesplní.
 | `run`         | totéž, ale počítá se jen pohyb, když server hlásí běh (`run_state.run && !locked`) |
 | `target`      | hráč vybral cíl (klik nebo `Tab`)                                                  |
 | `auto_attack` | server potvrdil auto-útok (`auto_attack.target` není `null`)                       |
-| `open_panel`  | hráč otevřel mapu zóny (`map`) nebo panel postavy (`character`)                    |
+| `open_panel`  | hráč otevřel mapu světa (`map`) nebo panel postavy (`character`)                   |
 
 Jeden vzorek pohybu nad 3 m (`MAX_SAMPLE_DISTANCE_M`: respawn, skok po obnovení spojení, dlouhé
 zaseknutí snímku) se nepočítá. Rozpracovaná vzdálenost se neukládá (po obnovení stránky běží znovu

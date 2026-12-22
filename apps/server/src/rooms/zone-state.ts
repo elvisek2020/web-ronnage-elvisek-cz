@@ -122,6 +122,8 @@ export const LootState = schema(
     z: position(),
     ownerId: t.uint32(),
     isProtected: t.boolean(),
+    /** M4.10 (protocol v10): true from `loot.expiring` on (last `expiry_warning_s` seconds). */
+    expiring: t.boolean(),
   },
   'LootState',
 );

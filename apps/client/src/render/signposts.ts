@@ -186,8 +186,17 @@ const LABEL_CENTER_Z = POLE_RADIUS_M + (BOARD_LENGTH_M - ARROW_TIP_M) / 2;
 
 export interface Signposts {
   readonly group: Group;
+  /**
+   * M6.2 (§10.7): once per frame with the camera position; posts farther than
+   * `SIGNPOST_VIEW_M` are hidden (their boards are unreadable there, and the 1 km world has
+   * dozens of them: each post is several draw calls).
+   */
+  update(camera: { x: number; z: number }): void;
   dispose(): void;
 }
+
+/** Signposts are drawn up to this distance from the camera (m). */
+export const SIGNPOST_VIEW_M = 110;
 
 /**
  * Builds every signpost of `scene` standing on `heightAt`. Boards read correctly from both sides:
@@ -202,6 +211,7 @@ export function buildSignposts(
   group.name = `signposts:${scene.id}`;
   const layout = layoutSignposts(scene.props);
   const disposables: Array<{ dispose(): void }> = [];
+  const posts: Group[] = [];
   if (layout.length > 0) {
     const pole = new CylinderGeometry(POLE_RADIUS_M, POLE_RADIUS_M * 1.15, 1, 6).translate(
       0,
@@ -268,11 +278,20 @@ export function buildSignposts(
         root.add(arm);
       }
       group.add(root);
+      posts.push(root);
     }
   }
 
   return {
     group,
+    update(camera) {
+      const limit = SIGNPOST_VIEW_M * SIGNPOST_VIEW_M;
+      for (const post of posts) {
+        const dx = post.position.x - camera.x;
+        const dz = post.position.z - camera.z;
+        post.visible = dx * dx + dz * dz <= limit;
+      }
+    },
     dispose() {
       for (const item of disposables) item.dispose();
       group.removeFromParent();

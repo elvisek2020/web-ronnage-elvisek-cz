@@ -40,6 +40,16 @@ export function futureBase(): number {
   return Date.now() + 100 * 365 * DAY_MS;
 }
 
+/**
+ * A base newer than every stored report (the DB suite shares one database across tests and
+ * reruns, and `futureBase` of an earlier test lies only milliseconds before): the inbox cases
+ * assert a global newest-first order, so their rows must be the newest of all.
+ */
+export async function newestBase(repo: BugReportRepository): Promise<number> {
+  const newest = (await repo.inbox({ limit: 1 })).rows[0]?.createdAt.getTime() ?? 0;
+  return Math.max(futureBase(), newest + DAY_MS);
+}
+
 /** Two uuids that share their first 8 hex characters (random, so reruns never collide). */
 export function ambiguousIds(): { prefix: string; ids: [string, string] } {
   const prefix = randomBytes(4).toString('hex');
@@ -55,6 +65,10 @@ export interface BugReportRepoHarness {
   readonly accountId: string;
   /** Stores a report with an explicit id (to build an ambiguous reference). */
   insertWithId(id: string, createdAt: Date): Promise<void>;
+  /** M4.12: a character of `accountId` (its name shows in the inbox). */
+  newCharacter(): Promise<{ id: string; name: string }>;
+  /** M4.12: soft-deletes the character (M4.11; the inbox keeps its name and marks it). */
+  deleteCharacter(id: string): Promise<void>;
 }
 
 export function describeBugReportRepository(
@@ -183,6 +197,81 @@ export function describeBugReportRepository(
       expect(after.new).toBe(before.new);
       expect(after.resolved).toBe(before.resolved + 1);
       expect(after.seen).toBe(before.seen);
+    });
+
+    describe('M4.12 inbox', () => {
+      it('newest first by created_at DESC, id DESC; keyset pages across equal timestamps', async () => {
+        const harness = await create();
+        const { repo, accountId } = harness;
+        const base = await newestBase(repo);
+        const { ids } = ambiguousIds();
+        const [low, high] = [...ids].sort();
+        const r1 = await repo.insert(reportInput(accountId), new Date(base));
+        // Two rows with the same created_at: the larger id comes first.
+        await harness.insertWithId(low!, new Date(base + MINUTE_MS));
+        await harness.insertWithId(high!, new Date(base + MINUTE_MS));
+        const r4 = await repo.insert(reportInput(accountId), new Date(base + 2 * MINUTE_MS));
+        const r5 = await repo.insert(reportInput(accountId), new Date(base + 3 * MINUTE_MS));
+
+        const first = await repo.inbox({ limit: 2 });
+        expect(first.rows.map((r) => r.id)).toEqual([r5.id, r4.id]);
+        expect(first.hasMore).toBe(true);
+        const second = await repo.inbox({ limit: 2, before: r4.id });
+        expect(second.rows.map((r) => r.id)).toEqual([high, low]);
+        expect(second.hasMore).toBe(true);
+        const third = await repo.inbox({ limit: 2, before: low });
+        expect(third.rows[0]?.id).toBe(r1.id);
+        // A status filter keeps the keyset of the cursor row.
+        expect(await repo.setStatus(r4.id, 'seen', 1, new Date(base))).toBe(true);
+        expect((await repo.inbox({ status: 'seen', limit: 50 })).rows[0]?.id).toBe(r4.id);
+        const newOnly = await repo.inbox({ status: 'new', limit: 2, before: r5.id });
+        expect(newOnly.rows.map((r) => r.id)).toEqual([high, low]);
+      });
+
+      it('unknown, deleted or malformed cursor → empty page; the limit is clamped to 1–50', async () => {
+        const { repo, accountId } = await create();
+        const base = await newestBase(repo);
+        const a = await repo.insert(reportInput(accountId), new Date(base));
+        const b = await repo.insert(reportInput(accountId), new Date(base + MINUTE_MS));
+        expect(await repo.inbox({ limit: 10, before: ambiguousIds().ids[0] })).toEqual({
+          rows: [],
+          hasMore: false,
+        });
+        expect(await repo.inbox({ limit: 10, before: 'not-a-uuid' })).toEqual({
+          rows: [],
+          hasMore: false,
+        });
+        expect((await repo.inbox({ limit: 0 })).rows.map((r) => r.id)).toEqual([b.id]);
+        expect((await repo.inbox({ limit: 1000 })).rows.length).toBeLessThanOrEqual(50);
+        expect((await repo.inbox({ limit: 1, before: b.id })).rows[0]?.id).toBe(a.id);
+      });
+
+      it('findById: the full row with the character name; unknown or junk → null', async () => {
+        const harness = await create();
+        const { repo, accountId } = harness;
+        const character = await harness.newCharacter();
+        const withCharacter = await repo.insert(
+          reportInput(accountId, { characterId: character.id }),
+          new Date(Date.UTC(2026, 11, 22)),
+        );
+        const outside = await repo.insert(reportInput(accountId), new Date(Date.UTC(2026, 11, 22)));
+        expect(await repo.findById(withCharacter.id)).toEqual({
+          ...withCharacter,
+          characterName: character.name,
+          characterDeleted: false,
+        });
+        expect(await repo.findById(withCharacter.id.toUpperCase())).toMatchObject({
+          id: withCharacter.id,
+        });
+        expect(await repo.findById(outside.id)).toMatchObject({ characterName: null });
+        expect(await repo.findById(ambiguousIds().ids[0])).toBeNull();
+        expect(await repo.findById('not-a-uuid')).toBeNull();
+        await harness.deleteCharacter(character.id);
+        const kept = { characterName: character.name, characterDeleted: true };
+        expect(await repo.findById(withCharacter.id)).toMatchObject(kept);
+        const page = await repo.inbox({ limit: 50 });
+        expect(page.rows.find((r) => r.id === withCharacter.id)).toMatchObject(kept);
+      });
     });
   });
 }

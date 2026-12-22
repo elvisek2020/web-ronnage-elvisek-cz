@@ -130,7 +130,9 @@ const itemLabel = (itemId: string, itemName: ItemNameOf): string => {
 };
 
 export function characterLine(ref: InventoryCharacterRef): string {
-  return `${terminalSafe(ref.name)}  ${ref.id}  ${terminalSafe(ref.classId)}  level ${ref.level}`;
+  // M4.11 (ADR 0042): a deleted character keeps its items and ledger; mark it.
+  const deleted = ref.deletedAt ? ` (deleted ${isoMinute(ref.deletedAt)})` : '';
+  return `${terminalSafe(ref.name)}${deleted}  ${ref.id}  ${terminalSafe(ref.classId)}  level ${ref.level}`;
 }
 
 /** Human-readable inventory: header, paper doll (every slot), bag places in order, money. */

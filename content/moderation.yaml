@@ -40,6 +40,12 @@ blocks:
 gm:
   # The GM quick mute in the chat name context menu ("Zakázat chat na 15 minut").
   context_mute_minutes: 15
+  # M4.12: duration presets in „Správa hry“ (mute dialog: minutes, ban dialog: days; the dialogs
+  # always add a custom value, the ban dialog also „Natrvalo“).
+  mute_presets_minutes: [15, 60, 1440, 10080]
+  ban_presets_days: [1, 3, 7, 30]
+  # M4.12 round 2: lead-time presets of the maintenance form in „Správa hry“ (minutes, ≤ 24 h).
+  maintenance_presets_minutes: [5, 10, 30, 60]
 
 filter:
   leet:

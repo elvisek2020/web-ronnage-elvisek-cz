@@ -3,8 +3,9 @@ import {
   type MoveRejectedMessage,
   type MoveRejectReason,
   type PathMessage,
+  SIT_STAND_FIRST_I18N_KEY,
 } from '@ronnage/protocol';
-import { MOVEMENT_COMMANDS, type SimEvents } from '@ronnage/sim';
+import { MOVEMENT_COMMANDS, MOVEMENT_ERRORS, type SimEvents } from '@ronnage/sim';
 
 /**
  * Translation between movement sim results and the owner-only protocol messages `path` and
@@ -43,7 +44,17 @@ const PASS_THROUGH: ReadonlySet<string> = new Set<MoveRejectReason>([
  * unknown (e.g. a module that is not implemented yet) become `invalid`.
  */
 export function moveRejectReasonOf(reason: string): MoveRejectReason {
+  if (reason === MOVEMENT_ERRORS.held) return 'immobile';
   return PASS_THROUGH.has(reason) ? (reason as MoveRejectReason) : 'invalid';
+}
+
+/**
+ * M4.9 (docs/milestones/M4.9.md §3, §6.1): the sim refused a movement intent because the character
+ * sits (`MOVEMENT_ERRORS.held`, "stand up first"). No protocol bump: it travels as the existing
+ * reason `immobile` with `i18nKey` `SIT_STAND_FIRST_I18N_KEY`.
+ */
+export function isStandFirstRefusal(simReason: string): boolean {
+  return simReason === MOVEMENT_ERRORS.held;
 }
 
 /** The client's `seq` from a validated movement payload (0 when absent). */
@@ -55,7 +66,10 @@ export function seqOf(payload: unknown): number {
 
 export function moveRejectedMessage(payload: unknown, simReason: string): MoveRejectedMessage {
   const reason = moveRejectReasonOf(simReason);
-  return { seq: seqOf(payload), reason, i18nKey: MOVE_REJECT_REASONS[reason].i18nKey };
+  const i18nKey = isStandFirstRefusal(simReason)
+    ? SIT_STAND_FIRST_I18N_KEY
+    : MOVE_REJECT_REASONS[reason].i18nKey;
+  return { seq: seqOf(payload), reason, i18nKey };
 }
 
 /**

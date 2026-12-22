@@ -33,12 +33,20 @@
  * for the parallel M4.8 work). The salvage fills the new defaults when the keys are free
  * (`ADDITIVE_ACTIONS` in settings-store.ts; shipped with the settings v5 bump shared with M7).
  *
+ * M4.9 (docs/milestones/M4.9.md §5.5): the bar has 10 slots: `hotbar_6`…`hotbar_10` on 6–9 and 0
+ * (settings v6 migration, `V6_KEY_ACTIONS`).
+ *
  * M7 (docs/milestones/M7.md §9.3): `press` actions `hotbar_1`…`hotbar_5` (section `combat`,
  * defaults 1–5, activate the action bar slots), `target_attacker` (`combat`, T: the nearest mob
  * attacking the own character) and `skill_book` (`interface`, K). Labels in `ui.skills.*`.
  * Settings v5 (M5 + M7) migrates stored v4 bindings (each default only when no other action uses
  * the key).
  * `attack` (F) and `sit` (V) keep their own actions next to the slots.
+ *
+ * M4.10 (docs/milestones/M4.10.md §8.4, ADR 0037): `press` action `admin_menu` (`interface`, F10,
+ * label `ui.keybind.action.admin_menu`) toggles the admin menu „Správa hry“ for staff only. Own
+ * window listener (`input/admin-keys.ts`), so it also closes the panel while it is the open
+ * overlay. Settings v6 migrates it onto F10 only when no other action uses F10.
  */
 
 /** Sections of the controls list (`ui.controls.section_<id>`), in display order. */
@@ -63,6 +71,11 @@ export const KEY_ACTION_IDS = [
   'hotbar_3',
   'hotbar_4',
   'hotbar_5',
+  'hotbar_6',
+  'hotbar_7',
+  'hotbar_8',
+  'hotbar_9',
+  'hotbar_10',
   'target_attacker',
   'camera_left',
   'camera_right',
@@ -75,6 +88,8 @@ export const KEY_ACTION_IDS = [
   'minimap_zoom_out',
   'chat_toggle',
   'skill_book',
+  // M4.10: keep at the END (parallel M4.9 appends its own actions; the integrator merges).
+  'admin_menu',
 ] as const;
 export type KeyActionId = (typeof KEY_ACTION_IDS)[number];
 
@@ -131,6 +146,12 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('hotbar_3', 'combat', 'press', ['Digit3', null], 'ui.skills.action_hotbar_3'),
   action('hotbar_4', 'combat', 'press', ['Digit4', null], 'ui.skills.action_hotbar_4'),
   action('hotbar_5', 'combat', 'press', ['Digit5', null], 'ui.skills.action_hotbar_5'),
+  // M4.9: slots 6–10 on 6–9 and 0 (settings v6 migration gives them only free keys).
+  action('hotbar_6', 'combat', 'press', ['Digit6', null], 'ui.skills.action_hotbar_6'),
+  action('hotbar_7', 'combat', 'press', ['Digit7', null], 'ui.skills.action_hotbar_7'),
+  action('hotbar_8', 'combat', 'press', ['Digit8', null], 'ui.skills.action_hotbar_8'),
+  action('hotbar_9', 'combat', 'press', ['Digit9', null], 'ui.skills.action_hotbar_9'),
+  action('hotbar_10', 'combat', 'press', ['Digit0', null], 'ui.skills.action_hotbar_10'),
   action('target_attacker', 'combat', 'press', ['KeyT', null], 'ui.skills.action_target_attacker'),
   action('camera_left', 'camera', 'hold', ['KeyQ', 'ArrowLeft']),
   action('camera_right', 'camera', 'hold', ['KeyE', 'ArrowRight']),
@@ -145,23 +166,52 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('chat_toggle', 'interface', 'press', ['KeyH', null]),
   // M7: the skill book panel.
   action('skill_book', 'interface', 'press', ['KeyK', null], 'ui.skills.action_skill_book'),
+  // M4.10: the admin menu „Správa hry“ (staff only; a player's press is ignored).
+  action('admin_menu', 'interface', 'press', ['F10', null]),
 ];
 
-/** M7: the action bar slot actions in slot order (`hotbar_1` = slot index 0). */
+/** M7: the action bar slot actions in slot order (`hotbar_1` = slot index 0; M4.9: 10). */
 export const HOTBAR_KEY_ACTIONS = [
   'hotbar_1',
   'hotbar_2',
   'hotbar_3',
   'hotbar_4',
   'hotbar_5',
+  'hotbar_6',
+  'hotbar_7',
+  'hotbar_8',
+  'hotbar_9',
+  'hotbar_10',
 ] as const satisfies readonly KeyActionId[];
 
 /** M7: the key actions added by settings v5 (migrated only onto free keys). */
 export const V5_KEY_ACTIONS: readonly KeyActionId[] = [
-  ...HOTBAR_KEY_ACTIONS,
+  'hotbar_1',
+  'hotbar_2',
+  'hotbar_3',
+  'hotbar_4',
+  'hotbar_5',
   'target_attacker',
   'skill_book',
 ];
+
+/**
+ * M4.9 (docs/milestones/M4.9.md §5.5): the key actions added by settings v6 (slots 6–10 of the
+ * 10-slot bar; migrated only onto free keys, like v5).
+ */
+export const V6_KEY_ACTIONS: readonly KeyActionId[] = [
+  'hotbar_6',
+  'hotbar_7',
+  'hotbar_8',
+  'hotbar_9',
+  'hotbar_10',
+];
+
+/**
+ * M4.10 (docs/milestones/M4.10.md §8.4): the key actions added by settings v6 on the M4.10 side
+ * (migrated only onto free keys by `migrateM410ToV6`; M4.9 adds its own v6 actions).
+ */
+export const M410_KEY_ACTIONS: readonly KeyActionId[] = ['admin_menu'];
 
 /** M7: slot index (0-based) of a hotbar key action, null for other actions. */
 export function hotbarSlotOfAction(action: KeyActionId): number | null {

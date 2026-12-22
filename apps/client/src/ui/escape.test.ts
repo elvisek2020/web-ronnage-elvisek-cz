@@ -81,3 +81,11 @@ describe('escapeAction', () => {
     }
   });
 });
+
+describe('escapeAction with the admin menu (M4.10)', () => {
+  it('the admin panel is an overlay: Esc closes it first, before the target or the menu', () => {
+    // App passes overlayOpen = overlay depth > (game menu ? 1 : 0); the admin panel is one overlay.
+    expect(escapeAction({ ...WORLD, overlayOpen: true, hasTarget: true })).toBe('close_overlay');
+    expect(escapeAction({ ...WORLD, overlayOpen: true, textEntry: true })).toBe('close_overlay');
+  });
+});

@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   SIT_PRESS_GAP_MS,
+  SIT_STAND_FIRST_KEY,
+  STAND_FIRST_HINT_GAP_MS,
   SitPressGate,
+  StandFirstHintGate,
   restButtonModel,
-  restIndicatorModel,
+  seatedForMovement,
   sitChangeNotice,
   sitRequest,
+  sittingLabelKey,
+  standFirstNotice,
 } from './rest-model';
 
 const standing = { sitting: false, regenFactor: 3 };
@@ -35,15 +40,6 @@ describe('restButtonModel (M4.8)', () => {
   });
 });
 
-describe('restIndicatorModel (M4.8)', () => {
-  it('shows the factor from the message while seated, never a hard-coded one', () => {
-    expect(restIndicatorModel(seated)).toEqual({ key: 'ui.rest.indicator', params: { factor: 3 } });
-    expect(restIndicatorModel({ sitting: true, regenFactor: 2.5 })?.params.factor).toBe(2.5);
-    expect(restIndicatorModel(standing)).toBeNull();
-    expect(restIndicatorModel(null)).toBeNull();
-  });
-});
-
 describe('sitRequest / sitChangeNotice (M4.8)', () => {
   it('asks for the opposite of the known posture (none known = sit down)', () => {
     expect(sitRequest(null)).toEqual({ sit: true });
@@ -69,5 +65,76 @@ describe('SitPressGate (M4.8)', () => {
     expect(gate.accept(1000 + SIT_PRESS_GAP_MS)).toBe(true);
     gate.reset();
     expect(gate.accept(1000 + SIT_PRESS_GAP_MS + 1)).toBe(true);
+  });
+});
+
+describe('sittingLabelKey (M4.9)', () => {
+  it('labels a seated character: own vs. other players', () => {
+    expect(sittingLabelKey(true, false, true)).toBe('ui.rest.label_self');
+    expect(sittingLabelKey(true, false, false)).toBe('ui.rest.label_other');
+  });
+
+  it('shows nothing while standing or dead', () => {
+    expect(sittingLabelKey(false, false, true)).toBeNull();
+    expect(sittingLabelKey(false, false, false)).toBeNull();
+    expect(sittingLabelKey(true, true, true)).toBeNull();
+    expect(sittingLabelKey(true, true, false)).toBeNull();
+  });
+});
+
+describe('standFirstNotice (M4.9)', () => {
+  it('names the bound sit key', () => {
+    expect(standFirstNotice('V')).toEqual({ key: 'ui.rest.stand_first', params: { key: 'V' } });
+  });
+
+  it('falls back to the server text without a bound key', () => {
+    expect(standFirstNotice(null)).toEqual({ key: 'error.sit_stand_first' });
+    expect(SIT_STAND_FIRST_KEY).toBe('error.sit_stand_first');
+  });
+});
+
+describe('seatedForMovement (M4.9)', () => {
+  it('blocks movement only while seated and no stand-up was sent', () => {
+    expect(seatedForMovement(seated, false)).toBe(true);
+    expect(seatedForMovement(seated, true)).toBe(false);
+    expect(seatedForMovement(standing, false)).toBe(false);
+    expect(seatedForMovement(null, false)).toBe(false);
+  });
+});
+
+describe('StandFirstHintGate (M4.9)', () => {
+  it('shows a click or refusal hint at most once per gap', () => {
+    const gate = new StandFirstHintGate();
+    expect(gate.accept(0)).toBe(true);
+    expect(gate.accept(STAND_FIRST_HINT_GAP_MS - 1)).toBe(false);
+    expect(gate.accept(STAND_FIRST_HINT_GAP_MS)).toBe(true);
+  });
+
+  it('fires once per key burst while seated and re-arms only after a release', () => {
+    const gate = new StandFirstHintGate();
+    expect(gate.keys(0, false, true)).toBe(false);
+    expect(gate.keys(10, true, true)).toBe(true);
+    // Held on: no repeat, however long.
+    expect(gate.keys(5_000, true, true)).toBe(false);
+    expect(gate.keys(5_010, false, true)).toBe(false);
+    expect(gate.keys(5_020, true, true)).toBe(true);
+  });
+
+  it('ignores keys held on from walking into the sit', () => {
+    const gate = new StandFirstHintGate();
+    expect(gate.keys(0, true, false)).toBe(false);
+    expect(gate.keys(100, true, true)).toBe(false);
+    expect(gate.keys(200, false, true)).toBe(false);
+    expect(gate.keys(300, true, true)).toBe(true);
+  });
+
+  it('shares the gap with clicks and forgets everything on reset', () => {
+    const gate = new StandFirstHintGate();
+    expect(gate.accept(0)).toBe(true);
+    // A key burst within the gap is consumed silently.
+    expect(gate.keys(500, true, true)).toBe(false);
+    expect(gate.keys(2_000, true, true)).toBe(false);
+    gate.reset();
+    expect(gate.keys(2_100, true, true)).toBe(true);
   });
 });

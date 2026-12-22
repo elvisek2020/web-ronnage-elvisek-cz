@@ -1,0 +1,14 @@
+# M6.2: ridge gear tier (req 12, docs/world/greenhollow-world.md §9.4).
+id: item.ridge_staff
+name_key: item.ridge_staff.name
+type: weapon
+slot: right_hand
+rarity: rare
+icon: staff
+visual: asset.staff
+classes: [class.rune_mage]
+req_level: 12
+stats: { patk: 22, matk: 32 }
+price: 1728
+stackable: false
+enchantable: true

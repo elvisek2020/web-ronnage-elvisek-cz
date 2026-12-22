@@ -96,18 +96,20 @@ describe('M7 keys', () => {
     expect(HOTBAR_KEY_ACTIONS).toHaveLength(HOTBAR_SLOT_BOUNDS.max);
   });
 
-  it('hotbar_1..5 (1–5) and target_attacker (T) are combat presses, skill_book (K) interface', () => {
+  it('hotbar_1..10 (1–9, 0) and target_attacker (T) are combat presses, skill_book (K) interface', () => {
     const defaults = defaultBindings();
     HOTBAR_KEY_ACTIONS.forEach((id, i) => {
+      // M4.9: slot 10 sits on 0.
+      const digit = String((i + 1) % 10);
       expect(KEY_ACTIONS.find((entry) => entry.id === id)).toEqual({
         id,
         section: 'combat',
         kind: 'press',
         labelKey: `ui.skills.action_hotbar_${i + 1}`,
-        defaults: [`Digit${i + 1}`, null],
+        defaults: [`Digit${digit}`, null],
       });
       expect(hotbarSlotOfAction(id)).toBe(i);
-      expect(primaryKeyText(defaults, id, t)).toBe(String(i + 1));
+      expect(primaryKeyText(defaults, id, t)).toBe(digit);
     });
     expect(keyActionDef('target_attacker')).toMatchObject({
       section: 'combat',

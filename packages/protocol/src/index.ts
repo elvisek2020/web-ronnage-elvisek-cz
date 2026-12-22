@@ -14,3 +14,9 @@ export * from './maintenance';
 export * from './inventory';
 export * from './skills';
 export * from './events';
+export * from './auto-loot';
+export * from './hotbar-items';
+export * from './admin';
+export * from './travel';
+// M4.12 (docs/milestones/M4.12.md §3): in-game ban, account lookup, bug report inbox.
+export * from './admin-tools';

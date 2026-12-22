@@ -21,10 +21,11 @@ export const COMPASS_POINTS: ReadonlyArray<{ deg: number; key: string; major: bo
   { deg: 315, key: 'ui.nav.dir_nw', major: false },
 ];
 
-export type CompassMarkerId = 'target' | 'town' | 'pin';
+/** M6.2 adds `waystone`: the nearest known waystone (when the character does not stand at it). */
+export type CompassMarkerId = 'target' | 'town' | 'pin' | 'waystone';
 
 /** Marker priority for overlapping distance labels (first wins). */
-const MARKER_PRIORITY: readonly CompassMarkerId[] = ['target', 'pin', 'town'];
+const MARKER_PRIORITY: readonly CompassMarkerId[] = ['target', 'pin', 'waystone', 'town'];
 
 /** Minimum distance between two distance labels, as a fraction of the half width (~25 px). */
 export const COMPASS_DISTANCE_GAP = 0.14;

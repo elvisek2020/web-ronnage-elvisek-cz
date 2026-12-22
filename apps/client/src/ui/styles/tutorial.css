@@ -2,7 +2,8 @@
  * M4.6 first-steps guide panel (docs/milestones/M4.6.md §7.9). Owner: writer W4. Imported once
  * from main.ts; class names under `.tutorial-panel`.
  *
- * Placement without a HUD slot: left edge, below the info panel (`.hud__info`, top-left); inside
+ * Placement without a HUD slot: left edge, below the top-left column (M4.11 menu button and status
+ * box, `--topleft-bottom` of styles/hud-layout.css); inside
  * the world HUD slot `.hud__tutorial` the slot decides (see below). The compass is centred at
  * the top and the minimap sits top-right, so a left column never covers them; the width is capped
  * so the card stays clear of the centred target frame and toasts on narrow screens. The card lives
@@ -12,7 +13,7 @@
 
 .tutorial-panel {
   position: absolute;
-  top: 136px;
+  top: var(--topleft-bottom, 136px);
   left: 12px;
   width: min(300px, calc(34vw / var(--ui-scale, 1)));
   min-width: 200px;

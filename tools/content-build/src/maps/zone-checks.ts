@@ -37,9 +37,16 @@ export interface DecodedNav {
 /** Maximum distance between `zone.spawn_point` and a `player_spawn` object of the map. */
 const SPAWN_MATCH_TOLERANCE_M = 0.5;
 
+const DECODED = new WeakMap<ZoneMap['nav'], DecodedNav>();
+
+/** Decoded navigation grid of a compiled map (cached per map; treat the result as read-only). */
 export function decodeNav(map: ZoneMap): DecodedNav {
+  const cached = DECODED.get(map.nav);
+  if (cached) return cached;
   const { cols, rows, cell_size_m: cellSize, blocked_runs: runs } = map.nav;
-  return { cols, rows, cellSize, blocked: decodeBlockedRuns(runs, cols * rows) };
+  const nav = { cols, rows, cellSize, blocked: decodeBlockedRuns(runs, cols * rows) };
+  DECODED.set(map.nav, nav);
+  return nav;
 }
 
 /** Cell index of a point (the far edge belongs to the last cell); -1 outside the grid. */
@@ -58,29 +65,59 @@ export function isWalkableAt(nav: DecodedNav, x: number, z: number): boolean {
   return index >= 0 && nav.blocked[index] === 0;
 }
 
+/**
+ * Connected components (4-neighbour) of the walkable cells, labelled 1.. (0 = blocked); cached per
+ * `blocked` array, so repeated reachability questions on the 2048² world grid (M6.2) stay cheap.
+ */
+const COMPONENTS = new WeakMap<Uint8Array, Int32Array>();
+
+function componentsOf(nav: DecodedNav): Int32Array {
+  const cached = COMPONENTS.get(nav.blocked);
+  if (cached) return cached;
+  const { cols, blocked } = nav;
+  const count = nav.cols * nav.rows;
+  const labels = new Int32Array(count);
+  const queue = new Int32Array(count);
+  let next = 0;
+  for (let seed = 0; seed < count; seed++) {
+    if (labels[seed] !== 0 || blocked[seed] !== 0) continue;
+    next++;
+    let head = 0;
+    let tail = 0;
+    queue[tail++] = seed;
+    labels[seed] = next;
+    while (head < tail) {
+      const index = queue[head++] as number;
+      const col = index % cols;
+      if (col > 0 && labels[index - 1] === 0 && blocked[index - 1] === 0) {
+        labels[index - 1] = next;
+        queue[tail++] = index - 1;
+      }
+      if (col < cols - 1 && labels[index + 1] === 0 && blocked[index + 1] === 0) {
+        labels[index + 1] = next;
+        queue[tail++] = index + 1;
+      }
+      if (index >= cols && labels[index - cols] === 0 && blocked[index - cols] === 0) {
+        labels[index - cols] = next;
+        queue[tail++] = index - cols;
+      }
+      if (index < count - cols && labels[index + cols] === 0 && blocked[index + cols] === 0) {
+        labels[index + cols] = next;
+        queue[tail++] = index + cols;
+      }
+    }
+  }
+  COMPONENTS.set(nav.blocked, labels);
+  return labels;
+}
+
 /** 4-neighbour flood fill over walkable cells; returns 1 for every reachable cell. */
 export function floodFill(nav: DecodedNav, startIndex: number): Uint8Array {
   const reached = new Uint8Array(nav.cols * nav.rows);
   if (startIndex < 0 || nav.blocked[startIndex] !== 0) return reached;
-  const queue = new Int32Array(nav.cols * nav.rows);
-  let head = 0;
-  let tail = 0;
-  queue[tail++] = startIndex;
-  reached[startIndex] = 1;
-  while (head < tail) {
-    const index = queue[head++] as number;
-    const col = index % nav.cols;
-    const visit = (next: number) => {
-      if (reached[next] === 0 && nav.blocked[next] === 0) {
-        reached[next] = 1;
-        queue[tail++] = next;
-      }
-    };
-    if (col > 0) visit(index - 1);
-    if (col < nav.cols - 1) visit(index + 1);
-    if (index >= nav.cols) visit(index - nav.cols);
-    if (index < nav.cols * (nav.rows - 1)) visit(index + nav.cols);
-  }
+  const labels = componentsOf(nav);
+  const label = labels[startIndex] as number;
+  for (let i = 0; i < reached.length; i++) if (labels[i] === label) reached[i] = 1;
   return reached;
 }
 
@@ -205,9 +242,15 @@ function areaHasWalkableCell(
   nav: DecodedNav,
   area: { x: number; z: number; width: number; depth: number },
 ): boolean {
-  const walkable = new Uint8Array(nav.cols * nav.rows);
-  for (let i = 0; i < walkable.length; i++) walkable[i] = nav.blocked[i] === 1 ? 0 : 1;
-  return areaReached(nav, walkable, area);
+  // M6.2: scan the rect directly (a full-grid copy per area is slow on the 2048² world grid).
+  const c0 = Math.max(0, Math.ceil(area.x / nav.cellSize - 0.5));
+  const c1 = Math.min(nav.cols - 1, Math.ceil((area.x + area.width) / nav.cellSize - 0.5) - 1);
+  const r0 = Math.max(0, Math.ceil(area.z / nav.cellSize - 0.5));
+  const r1 = Math.min(nav.rows - 1, Math.ceil((area.z + area.depth) / nav.cellSize - 0.5) - 1);
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) if (nav.blocked[r * nav.cols + c] === 0) return true;
+  }
+  return false;
 }
 
 function areaReached(

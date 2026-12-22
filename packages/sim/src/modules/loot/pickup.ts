@@ -5,7 +5,7 @@
  */
 import type { CommandResult, EntityId, SimContext } from '../../core';
 import { inventoryOf, isInventoryBusy, planGrant, requestMutation } from '../inventory';
-import { MovePath, planMove, stopMoving } from '../movement';
+import { MOVEMENT_ERRORS, MovePath, planMove, stopMoving } from '../movement';
 import { Player } from '../presence';
 import { InZone, Position } from '../spatial';
 import { Dead } from '../vitals';
@@ -57,16 +57,22 @@ export function dropInZone(ctx: SimContext, picker: Picker, lootId: number): Loo
   return world.get(lootId, InZone)?.zoneId === picker.zoneId ? loot : undefined;
 }
 
+/** Planned bag operations of a pickup (`planGrant` result). */
+export type PickupOps = NonNullable<ReturnType<typeof planGrant>>;
+
 /**
  * Step 7: claim the drop – `requestMutation` (reason `loot`), `claimMutationId`, `loot.claimed`.
- * Any approach of the picker ends (the new pickup replaces it).
+ * A manual claim ends any approach of the picker (the new pickup replaces it). M4.10: the automatic
+ * pickup (`{auto: true}`) claims through the same path, marks the drop `claimAuto` and never
+ * touches the picker's movement, approach, attack, cast or sitting (ADR 0035 §1).
  */
-function claim(
+export function claimDrop(
   ctx: SimContext,
   picker: Picker,
   lootId: EntityId,
   loot: Loot,
-  ops: NonNullable<ReturnType<typeof planGrant>>,
+  ops: PickupOps,
+  options: { auto: boolean } = { auto: false },
 ): CommandResult {
   const { world, bus } = ctx;
   const requested = requestMutation(ctx, picker.entity, {
@@ -74,9 +80,24 @@ function claim(
     ops,
     loot: { lootId },
     gained: [{ itemId: loot.itemId, qty: loot.qty }],
+    // M4.10 (review correctness-1): an automatic claim yields to player intents (deferred).
+    ...(options.auto ? { background: true as const } : {}),
   });
   if (!requested.ok) return { ok: false, reason: requested.reason };
-  world.add(lootId, Loot, { ...loot, claimMutationId: requested.mutationId });
+  world.add(lootId, Loot, {
+    ...loot,
+    claimMutationId: requested.mutationId,
+    claimAuto: options.auto,
+  });
+  if (options.auto) {
+    bus.emit('loot.claimed', {
+      entity: lootId,
+      by: picker.entity,
+      mutationId: requested.mutationId,
+      auto: true,
+    });
+    return { ok: true };
+  }
   endApproach(ctx, picker.entity);
   bus.emit('loot.claimed', { entity: lootId, by: picker.entity, mutationId: requested.mutationId });
   return { ok: true };
@@ -92,7 +113,9 @@ export function endApproach(ctx: SimContext, entity: EntityId): void {
 
 /**
  * Steps 3–9 for a drop that passed step 2. `approach` false (arrival of an approach): out of range
- * is `out_of_range` instead of a new walk.
+ * is `out_of_range` instead of a new walk. M4.9: step 8 answers `held` instead of `unreachable`
+ * when `planMove` refused the walk because the picker sits (`MoveHold`); a pickup in range (step 7)
+ * needs no movement and keeps the picker seated.
  */
 export function pickUpDrop(
   ctx: SimContext,
@@ -116,7 +139,7 @@ export function pickUpDrop(
   if (!ops) return { ok: false, reason: LOOT_ERRORS.inventory_full };
   const distance = distanceTo(ctx, picker, lootId);
   // 7. in range: claim
-  if (distance <= rules.pickup_range_m) return claim(ctx, picker, lootId, loot, ops);
+  if (distance <= rules.pickup_range_m) return claimDrop(ctx, picker, lootId, loot, ops);
   // 8. walk there first
   if (options.approach && distance <= rules.approach_max_m) {
     const target = world.require(lootId, Position);
@@ -126,7 +149,12 @@ export function pickUpDrop(
       { x: target.x, z: target.z },
       { seq: options.seq, by: LOOT_MODULE_ID },
     );
-    if (!planned.ok) return { ok: false, reason: LOOT_ERRORS.unreachable };
+    // M4.9 (M4.9.md §4.4): a seated picker is held in place (`MoveHold`): stand up first.
+    if (!planned.ok) {
+      const reason =
+        planned.reason === MOVEMENT_ERRORS.held ? LOOT_ERRORS.held : LOOT_ERRORS.unreachable;
+      return { ok: false, reason };
+    }
     world.add(picker.entity, LootApproach, { lootId, seq: options.seq });
     return { ok: true };
   }

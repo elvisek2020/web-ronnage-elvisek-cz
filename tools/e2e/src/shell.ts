@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { API_ROUTES, PROTOCOL_VERSION } from '@ronnage/protocol';
 import { E2eError, check, describeError } from './assert';
+import { collectBundleFiles } from './bundle-files';
 import { TIMEOUTS } from './config';
 
 export interface ShellOptions {
@@ -111,17 +112,21 @@ export async function runShell(options: ShellOptions): Promise<void> {
   if (devServer) {
     log('  Vite dev server (no bundle): bundle and stylesheet checks skipped');
   } else {
-    let bundle = '';
-    for (const src of scripts) {
+    const files = await collectBundleFiles([...scripts, ...styles], async (src) => {
       const response = await get(baseUrl, src);
       const type = response.headers.get('content-type') ?? '';
+      const expected = src.endsWith('.css') ? 'css' : 'javascript';
       check(response.status === 200, `GET ${src} → ${response.status}`);
-      check(type.includes('javascript'), `GET ${src}: content-type "${type}", expected JS`);
-      bundle += await response.text();
-    }
-    // Lazily loaded chunks (zone scenes, three) are referenced from the entry; the markers
-    // live in the entry chunk itself.
-    log(`  ${scripts.length} script(s), ${(bundle.length / 1024).toFixed(0)} KiB entry code`);
+      check(type.includes(expected), `GET ${src}: content-type "${type}", expected ${expected}`);
+      return response.text();
+    });
+    const bodies = (extension: string): string =>
+      [...files]
+        .filter(([path]) => path.endsWith(extension))
+        .map(([, body]) => body)
+        .join('');
+    const bundle = bodies('.js');
+    log(`  ${files.size} file(s), ${(bundle.length / 1024).toFixed(0)} KiB of scripts`);
 
     // 2. M4.4 wiring in the bundle -----------------------------------------------------
     log(
@@ -132,15 +137,8 @@ export async function runShell(options: ShellOptions): Promise<void> {
 
     // 3. Stylesheets -----------------------------------------------------------------
     log('3. stylesheets carry shell, settings and lobby styles');
-    check(styles.length > 0, 'index.html references no stylesheet');
-    let css = '';
-    for (const href of styles) {
-      const response = await get(baseUrl, href);
-      const type = response.headers.get('content-type') ?? '';
-      check(response.status === 200, `GET ${href} → ${response.status}`);
-      check(type.includes('css'), `GET ${href}: content-type "${type}", expected CSS`);
-      css += await response.text();
-    }
+    const css = bodies('.css');
+    check(css.length > 0, 'the client loads no stylesheet');
     const missingCss = CSS_MARKERS.filter((marker) => !css.includes(`.${marker}`));
     check(missingCss.length === 0, `stylesheet lacks M4.4 classes: ${missingCss.join(', ')}`);
   }

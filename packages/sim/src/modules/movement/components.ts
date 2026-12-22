@@ -69,6 +69,21 @@ export interface Immobile {
 export const Immobile = defineComponent<Immobile>('movement.immobile');
 
 /**
+ * M4.9 (ADR 0025 addendum, docs/milestones/M4.9.md §4.1): the entity is held in place by game
+ * modules (`rest`: seated). Unlike `Immobile` (dead, rooted) it is a SET of holders, so two modules
+ * never lift each other's hold. While present, every own movement intent is refused with
+ * `MOVEMENT_ERRORS.held` WITHOUT side effects: `move_to` / `planMove` (also approach paths of
+ * `combat` and `loot`) and a new `movement.steer` intent; heartbeats never revive a refused intent.
+ * Written only through `setMoveHold`; read through `isMoveHeld`. Never persisted.
+ */
+export interface MoveHold {
+  /** Module ids holding the entity, sorted, never empty (the component is removed instead). */
+  by: string[];
+}
+
+export const MoveHold = defineComponent<MoveHold>('movement.hold');
+
+/**
  * M4.5 (ADR 0016): multiplier of the entity's walking speed (`MoveSpeed`, else
  * `player_speed_mps`) for paths planned without an explicit speed; absent = 1. Written only
  * through `setSpeedFactor` (module `locomotion`: running; later buffs), which also re-times a

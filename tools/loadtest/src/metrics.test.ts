@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { histogramDelta, histogramQuantile, parseHistogram, TICK_HISTOGRAM } from './metrics';
+import {
+  histogramDelta,
+  histogramQuantile,
+  parseGauge,
+  parseHistogram,
+  RSS_GAUGE,
+  TICK_HISTOGRAM,
+} from './metrics';
 
 const exposition = (counts: [string, number][], zoneCounts?: [string, number][]) =>
   [
@@ -83,5 +90,20 @@ describe('histogramDelta + histogramQuantile', () => {
     expect(
       histogramQuantile({ bounds: [1, Number.POSITIVE_INFINITY], counts: [0, 0] }, 0.99),
     ).toBeNull();
+  });
+});
+
+describe('parseGauge (M6.2 RSS)', () => {
+  it('reads a gauge, sums label sets and ignores longer names', () => {
+    const text = [
+      '# HELP ronnage_process_resident_memory_bytes Resident memory size in bytes.',
+      'ronnage_process_resident_memory_bytes 123456789',
+      'ronnage_process_resident_memory_bytes_extra 5',
+      'other{zone="a"} 2',
+      'other{zone="b"} 3',
+    ].join('\n');
+    expect(parseGauge(text, RSS_GAUGE)).toBe(123456789);
+    expect(parseGauge(text, 'other')).toBe(5);
+    expect(parseGauge(text, 'missing')).toBeNull();
   });
 });

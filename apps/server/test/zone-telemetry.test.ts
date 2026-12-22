@@ -61,11 +61,16 @@ class FakeHeat implements TelemetryHeatRepository {
 class FakeHost implements ZoneTelemetryHost {
   players: TelemetryPlayer[] = [];
   readonly mobs = new Set<number>();
+  /** M4.9: character ids that are NOT their account's first character (default: all newcomers). */
+  readonly alts = new Set<string>();
   livePlayers(): Iterable<TelemetryPlayer> {
     return this.players;
   }
   isMob(entity: number): boolean {
     return this.mobs.has(entity);
+  }
+  isFunnelNewcomer(characterId: string): boolean {
+    return !this.alts.has(characterId);
   }
 }
 
@@ -198,6 +203,8 @@ describe('ZoneTelemetry', () => {
   });
 
   it('counts level-ups by band and the level funnel steps', async () => {
+    telemetry.playerEntered(entered(1, { level: 1, xp: 0, sp: 0 }), HOUR);
+    telemetry.playerEntered(entered(2, { level: 11, xp: 0, sp: 0 }), HOUR);
     telemetry.leveledUp({ entity: 1, level: 2, previousLevel: 1 });
     telemetry.leveledUp({ entity: 1, level: 6, previousLevel: 4 });
     telemetry.leveledUp({ entity: 2, level: 12, previousLevel: 11 });
@@ -208,6 +215,32 @@ describe('ZoneTelemetry', () => {
     expect(await funnel('level_5')).toBe(1);
     // The room counts the other funnel steps elsewhere.
     expect(await funnel('account_created')).toBe(0);
+  });
+
+  it('never counts funnel steps of an alternative character (M4.9)', async () => {
+    host.alts.add('c2');
+    telemetry.playerEntered(entered(1, { level: 1, xp: 0, sp: 0 }), HOUR); // first character
+    telemetry.playerEntered(entered(2, { level: 1, xp: 0, sp: 0 }), HOUR); // an alt
+    const kill = (entity: number) => ({
+      entity,
+      xp: 10,
+      sp: 1,
+      source: 50,
+      level: 1,
+      totalXpInLevel: 10,
+    });
+    telemetry.xpGained(kill(1));
+    telemetry.xpGained(kill(2));
+    telemetry.leveledUp({ entity: 1, level: 2, previousLevel: 1 });
+    telemetry.leveledUp({ entity: 2, level: 5, previousLevel: 1 });
+    expect(await funnel('first_kill')).toBe(1);
+    expect(await funnel('level_2')).toBe(1);
+    expect(await funnel('level_5')).toBe(0);
+    // Level bands still count every character.
+    expect(await counterValue(metrics.levelUpsByBand, { band: '2-5' })).toBe(2);
+    // An untracked entity (never entered) counts no funnel step either.
+    telemetry.leveledUp({ entity: 9, level: 5, previousLevel: 4 });
+    expect(await funnel('level_5')).toBe(0);
   });
 
   it('samples players per area one interval after the first tick', async () => {

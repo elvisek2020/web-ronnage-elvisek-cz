@@ -24,7 +24,7 @@ import {
   type Database,
   schema,
 } from '../src/persistence';
-import { describeBugReportRepository, futureBase, reportInput } from './bug-report-cases';
+import { describeBugReportRepository, newestBase, reportInput } from './bug-report-cases';
 import { testEmail } from './support-http';
 
 const url = process.env.DATABASE_URL;
@@ -57,6 +57,16 @@ describe.skipIf(!url)('bug reports on PostgreSQL', () => {
     const created = await accounts.create({ email: testEmail('dbreport'), passwordHash: 'x' });
     if (!created.ok) throw new Error('account not created');
     return created.account.id;
+  }
+
+  async function newNamedCharacter(accountId: string): Promise<{ id: string; name: string }> {
+    const id = await newCharacter(accountId);
+    const [row] = await database.db
+      .select({ name: schema.character.name })
+      .from(schema.character)
+      .where(eq(schema.character.id, id));
+    if (!row) throw new Error('character missing');
+    return { id, name: row.name };
   }
 
   async function newCharacter(accountId: string): Promise<string> {
@@ -93,6 +103,13 @@ describe.skipIf(!url)('bug reports on PostgreSQL', () => {
           serverVersion: 'test',
           createdAt,
         });
+      },
+      newCharacter: () => newNamedCharacter(accountId),
+      async deleteCharacter(id: string) {
+        await database.db
+          .update(schema.character)
+          .set({ deletedAt: new Date() })
+          .where(eq(schema.character.id, id));
       },
     };
   });
@@ -219,8 +236,8 @@ describe.skipIf(!url)('bug reports on PostgreSQL', () => {
 
     it('list, show, mark, stats and purge against the database', async () => {
       const accountId = await newAccount();
-      // A day after the contract cases' rows of this run: the newest report of all.
-      const base = futureBase() + 24 * 3600 * 1000;
+      // A day after every stored row (contract cases of this and earlier runs): the newest report.
+      const base = (await newestBase(repo)) + 24 * 3600 * 1000;
       const record = await repo.insert(
         reportInput(accountId, { description: 'CLI test: \u001b[31mbarevný\u001b[0m popis.' }),
         new Date(base),

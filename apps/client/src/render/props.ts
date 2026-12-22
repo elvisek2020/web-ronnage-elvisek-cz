@@ -32,7 +32,9 @@ import {
   type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hash01 } from './terrain';
+import { hash01 } from './world/ground-palette';
+import type { GlowMode, PropPart } from './world/prop-parts';
+import { regionPropPrimitives } from './world/region-props';
 
 /** Models drawn with instancing (small, numerous, roughly round). */
 export const INSTANCED_MODELS = [
@@ -41,6 +43,11 @@ export const INSTANCED_MODELS = [
   'bush',
   'rock_small',
   'rock_large',
+  // M6.2: hand-placed trees and reeds of the new regions (the scatter draws the rest).
+  'tree_birch',
+  'tree_dead',
+  'tree_twisted',
+  'reeds',
 ] as const satisfies readonly PropModel[];
 export type InstancedModel = (typeof INSTANCED_MODELS)[number];
 
@@ -73,6 +80,28 @@ export const DEFAULT_PROP_SIZE: Readonly<
   signpost: { width: 1.4, depth: 0.15, height: 2.4 },
   // M4.3: ruined watchtower (GLB `asset.ruin_tower`; procedural broken ring as fallback).
   ruin_tower: { width: 6, depth: 6, height: 7 },
+  // M6.2 (docs/milestones/M6.2.md §3.6): reference sizes; collision radii are in docs/maps.md.
+  // Placeholder values from the designer, W3 owns the final look (procedural fallback + GLB).
+  waystone: { width: 1.4, depth: 1.4, height: 3.2 },
+  // Round 2: 42 m (was 55: it towered over the mountains like a scale error).
+  // M6.2 round 4: 30 m (was 42): it hovered in the forest fog like a cardboard cut-out.
+  tree_giant: { width: 7.5, depth: 7.5, height: 30 },
+  tree_dead: { width: 2.4, depth: 2.4, height: 5 },
+  tree_twisted: { width: 3.4, depth: 3.4, height: 5.5 },
+  tree_birch: { width: 2.4, depth: 2.4, height: 6 },
+  reeds: { width: 1.6, depth: 1.6, height: 1.6 },
+  ruin_arch: { width: 6, depth: 1.6, height: 6 },
+  ruin_wall: { width: 4, depth: 1, height: 3 },
+  ruin_column: { width: 1.2, depth: 1.2, height: 4.5 },
+  statue_stag: { width: 3, depth: 1.6, height: 4 },
+  standing_stone: { width: 1.2, depth: 0.8, height: 3.4 },
+  dock: { width: 3, depth: 12, height: 0.6 },
+  fortress_tower: { width: 6, depth: 6, height: 12 },
+  fortress_wall: { width: 6, depth: 1.6, height: 5 },
+  palisade: { width: 4, depth: 0.5, height: 3 },
+  campfire: { width: 1.4, depth: 1.4, height: 0.8 },
+  tent: { width: 3.4, depth: 3, height: 2.4 },
+  waterfall: { width: 12, depth: 2, height: 30 },
 };
 
 /**
@@ -84,11 +113,14 @@ export interface PropGroups {
   single: number[];
 }
 
-export function groupProps(props: readonly MapProp[]): PropGroups {
+export function groupProps(
+  props: readonly MapProp[],
+  skip: ReadonlySet<PropModel> | null = null,
+): PropGroups {
   const instanced = new Map<InstancedModel, number[]>();
   const single: number[] = [];
   props.forEach((prop, index) => {
-    if (prop.model === 'signpost') return;
+    if (prop.model === 'signpost' || skip?.has(prop.model)) return;
     if (isInstancedModel(prop.model)) {
       const list = instanced.get(prop.model) ?? [];
       list.push(index);
@@ -130,6 +162,13 @@ const COLORS = {
   woodDark: 0x5e4630,
   waterDark: 0x2c4c5c,
   cloth: [0xb5473a, 0x3f6fa8, 0xc9a43a, 0x5c8a4a],
+  // M6.2
+  birchBark: 0xe8e2d4,
+  birchLeaf: 0x8fb04a,
+  barkGrey: 0x7d776d,
+  barkDark: 0x4a3626,
+  twisted: 0x3d5a35,
+  reed: 0x9a9a52,
 } as const;
 
 // --- instanced models -------------------------------------------------------------------------
@@ -195,6 +234,50 @@ const INSTANCED_PARTS: Readonly<Record<InstancedModel, readonly InstancedPart[]>
       jitter: 0.1,
     },
   ],
+  // M6.2 (docs/milestones/M6.2.md §3.6): stand-ins until the `region` GLB variants load.
+  tree_birch: [
+    {
+      geometry: placed(new CylinderGeometry(0.11, 0.16, 3.6, 6), 1.8),
+      color: COLORS.birchBark,
+      jitter: 0.05,
+    },
+    {
+      geometry: placed(new IcosahedronGeometry(0.95, 1), 4.3, 1.45),
+      color: COLORS.birchLeaf,
+      jitter: 0.12,
+    },
+  ],
+  tree_dead: [
+    {
+      geometry: placed(new CylinderGeometry(0.13, 0.28, 4.2, 6), 2.1),
+      color: COLORS.barkGrey,
+      jitter: 0.08,
+    },
+    {
+      geometry: placed(new ConeGeometry(0.9, 1.6, 4), 3.6, 1),
+      color: COLORS.barkGrey,
+      jitter: 0.08,
+    },
+  ],
+  tree_twisted: [
+    {
+      geometry: placed(new CylinderGeometry(0.15, 0.3, 3, 6), 1.5),
+      color: COLORS.barkDark,
+      jitter: 0.08,
+    },
+    {
+      geometry: placed(new IcosahedronGeometry(1.3, 1), 3.8, 0.7),
+      color: COLORS.twisted,
+      jitter: 0.14,
+    },
+  ],
+  reeds: [
+    {
+      geometry: placed(new ConeGeometry(0.45, 1.5, 5), 0.75),
+      color: COLORS.reed,
+      jitter: 0.12,
+    },
+  ],
 };
 
 /** Models whose look does not depend on their facing get a random yaw (variety for free). */
@@ -206,6 +289,59 @@ const SCALE_JITTER = 0.15;
 
 const unitMaterial = new MeshLambertMaterial({ color: 0xffffff, flatShading: true });
 const mergedMaterial = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+
+// --- M6.2 glowing parts (waystone runes, fortress windows, campfires) ---------------------------
+
+/** Attribute of the merged props: emissive rgb + glow mode. */
+export const GLOW_ATTRIBUTE = 'propGlow';
+const GLOW_CODE: Readonly<Record<GlowMode, number>> = { always: 1, night: 2, flicker: 3 };
+/**
+ * Uniforms of the merged prop material (module-wide like the material itself); the world scene
+ * copies the atmosphere's night lights and time into them every frame (`syncPropAtmosphere`).
+ */
+export const PROP_GLOW_UNIFORMS = {
+  propNightLights: { value: 0 },
+  propTime: { value: 0 },
+};
+
+/** Copies the atmosphere's night-light level and time into the prop glow uniforms. */
+export function syncPropAtmosphere(nightLights: number, timeS: number): void {
+  PROP_GLOW_UNIFORMS.propNightLights.value = nightLights;
+  PROP_GLOW_UNIFORMS.propTime.value = timeS;
+}
+
+mergedMaterial.customProgramCacheKey = () => 'props-merged-glow';
+mergedMaterial.onBeforeCompile = (shader) => {
+  shader.uniforms.propNightLights = PROP_GLOW_UNIFORMS.propNightLights;
+  shader.uniforms.propTime = PROP_GLOW_UNIFORMS.propTime;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>\nattribute vec4 ${GLOW_ATTRIBUTE};\nvarying vec4 vPropGlow;\nvarying float vPropPhase;`,
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>\nvPropGlow = ${GLOW_ATTRIBUTE};\nvPropPhase = dot(position.xz, vec2(1.7, 2.3));`,
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      '#include <common>',
+      '#include <common>\nuniform float propNightLights;\nuniform float propTime;\nvarying vec4 vPropGlow;\nvarying float vPropPhase;',
+    )
+    .replace(
+      '#include <emissivemap_fragment>',
+      [
+        '#include <emissivemap_fragment>',
+        'if (vPropGlow.a > 0.5) {',
+        '  float propK = 1.0;',
+        '  if (vPropGlow.a > 2.5) propK = 1.6 + 0.5 * sin(propTime * 11.0 + vPropPhase) + 0.3 * sin(propTime * 23.0 + vPropPhase * 1.7);',
+        '  else if (vPropGlow.a > 1.5) propK = propNightLights * 2.2;',
+        '  else propK = 0.55 + propNightLights * 1.4;',
+        '  totalEmissiveRadiance += vPropGlow.rgb * propK;',
+        '}',
+      ].join('\n'),
+    );
+};
 
 /** Height of the ground under a prop (terrain surface); 0 without terrain. */
 export type HeightAt = (x: number, z: number) => number;
@@ -258,7 +394,7 @@ export function densityThreshold(index: number): number {
 }
 
 /** Models thinned by `vegetationDensity` (rocks and trees block movement, so they always stay). */
-export const THINNED_MODELS: ReadonlySet<PropModel> = new Set(['bush']);
+export const THINNED_MODELS: ReadonlySet<PropModel> = new Set(['bush', 'reeds']);
 
 /**
  * Prop indices reordered so the ones kept at any density come first (ascending threshold);
@@ -305,11 +441,7 @@ function buildInstanced(
 
 // --- single (merged) models -------------------------------------------------------------------
 
-/** One primitive of a single prop in the prop's local space (scaled to its real size). */
-export interface PropPart {
-  geometry: BufferGeometry;
-  color: number;
-}
+export type { GlowMode, PropPart } from './world/prop-parts';
 
 function box(
   width: number,
@@ -544,8 +676,25 @@ export function propPrimitives(prop: MapProp, index: number): PropPart[] {
     case 'ruin_tower':
       return ruinTowerPrimitives(prop, index);
     default:
-      return [];
+      // M6.2 models (region-props.ts); anything else (signposts, instanced models) has none.
+      return regionPropPrimitives(prop, index, sizeOf(prop)) ?? [];
   }
+}
+
+/**
+ * M6.2: base height of a sized prop. Bridges rest on the higher of their two ends (the road on
+ * both banks; 0 in the flat valley, as before), everything else stands on the ground under its
+ * centre, sunk by `PROP_SINK_M`.
+ */
+export function propBaseY(prop: MapProp, heightAt: HeightAt): number {
+  if (prop.model !== 'bridge') return heightAt(prop.x, prop.z) - PROP_SINK_M;
+  const half = (sizeOf(prop).width / 2) * 0.9;
+  const dx = Math.cos(prop.rot) * half;
+  const dz = -Math.sin(prop.rot) * half;
+  const a = heightAt(prop.x + dx, prop.z + dz);
+  const b = heightAt(prop.x - dx, prop.z - dz);
+  const ends = Math.max(a, b);
+  return Number.isFinite(ends) && Math.abs(ends) > 1e-6 ? ends : 0;
 }
 
 /** Uniform attribute layout for merging: non-indexed, position + normal + colour. */
@@ -560,6 +709,17 @@ function toMergeable(part: PropPart, world: Matrix4): BufferGeometry {
   const colors = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) color.toArray(colors, i * 3);
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  // M6.2: rgb = emissive colour, a = glow mode (0 none, 1 always, 2 night, 3 flicker).
+  const glow = new Float32Array(count * 4);
+  if (part.glow) {
+    const emissive = new Color(part.glow.color);
+    const mode = GLOW_CODE[part.glow.mode];
+    for (let i = 0; i < count; i++) {
+      emissive.toArray(glow, i * 4);
+      glow[i * 4 + 3] = mode;
+    }
+  }
+  geometry.setAttribute(GLOW_ATTRIBUTE, new Float32BufferAttribute(glow, 4));
   return geometry;
 }
 
@@ -576,8 +736,8 @@ function buildMerged(
   for (const index of indices) {
     const prop = props[index] as MapProp;
     // Sized models are built at their real size; only the placement is applied here. The bridge
-    // stays level at y = 0 (its deck height is part of the model).
-    const y = prop.model === 'bridge' ? 0 : heightAt(prop.x, prop.z) - PROP_SINK_M;
+    // rests level on its banks (its deck height is part of the model; y = 0 in the valley).
+    const y = propBaseY(prop, heightAt);
     rotation.setFromEuler(new Euler(0, prop.rot, 0));
     world.compose(new Vector3(prop.x, y, prop.z), rotation, unit);
     for (const part of propPrimitives(prop, index)) {
@@ -608,13 +768,20 @@ export interface Props {
   dispose(): void;
 }
 
-/** Builds every prop of `scene`, standing on `heightAt`. */
-export function buildProps(scene: ZoneScene, heightAt: HeightAt = () => 0): Props {
+/**
+ * Builds every prop of `scene`, standing on `heightAt`. M6.2: `skip` = models another layer draws
+ * (the world scene hands trees, bushes, rocks and reeds to the vegetation layer, `scatter-layer.ts`).
+ */
+export function buildProps(
+  scene: ZoneScene,
+  heightAt: HeightAt = () => 0,
+  skip: ReadonlySet<PropModel> | null = null,
+): Props {
   const group = new Group();
   group.name = `props:${scene.id}`;
   const byModel = new Map<PropModel, Object3D[]>();
   const thinned: { mesh: InstancedMesh; sorted: number[] }[] = [];
-  const { instanced, single } = groupProps(scene.props);
+  const { instanced, single } = groupProps(scene.props, skip);
   for (const model of INSTANCED_MODELS) {
     const indices = instanced.get(model);
     if (!indices) continue;

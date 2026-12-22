@@ -17,6 +17,12 @@ export const SKILLS_I18N_KEYS = [
   'ui.skills.action_hotbar_3',
   'ui.skills.action_hotbar_4',
   'ui.skills.action_hotbar_5',
+  // M4.9: 10-slot bar.
+  'ui.skills.action_hotbar_6',
+  'ui.skills.action_hotbar_7',
+  'ui.skills.action_hotbar_8',
+  'ui.skills.action_hotbar_9',
+  'ui.skills.action_hotbar_10',
   'ui.skills.action_target_attacker',
   'ui.skills.level_required',
   'ui.skills.locked',

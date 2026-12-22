@@ -13,6 +13,8 @@ import { testDeps } from './fixtures';
 import {
   counterValue,
   eventually,
+  INV_ITEM_TEMPLATES,
+  INV_ITEMS,
   joinAs,
   type Player,
   playerOf,
@@ -41,7 +43,8 @@ beforeAll(async () => {
       tokens,
       characters,
       zoneId: ZONE,
-      content: skillContent(),
+      // M4.10: the M5 test items (draught = usable, blade/hide = not usable) for item slots.
+      content: { ...skillContent(), items: INV_ITEM_TEMPLATES },
       hotbars,
       reconnectWindowS: 0,
     }),
@@ -257,6 +260,108 @@ describe('ZoneRoom hotbar (M7)', () => {
       const player = await joinCharacter(character);
       await expect(player.log.next<HotbarMessage>('hotbar')).resolves.toEqual({
         slots: DEFAULT_BAR,
+      });
+      await player.room.leave();
+    },
+    TIMEOUT_MS,
+  );
+});
+
+describe('ZoneRoom hotbar items (M4.10, ADR 0036)', () => {
+  const DRAUGHT = { type: 'item', id: INV_ITEMS.draught } as const;
+
+  it(
+    'puts a usable item on the bar and keeps it across a relog',
+    async () => {
+      const okBefore = await counterValue(harness.deps.metrics.hotbarSets, { result: 'ok' });
+      const character = addCharacter();
+      const first = await joinCharacter(character);
+      await first.log.next('hotbar');
+      first.room.send('hotbar_set', { slot: 4, entry: DRAUGHT });
+      const expected = {
+        slots: [DEFAULT_BAR[0], DEFAULT_BAR[1], DEFAULT_BAR[2], DEFAULT_BAR[3], DRAUGHT],
+      };
+      await expect(first.log.next<HotbarMessage>('hotbar', 2)).resolves.toEqual(expected);
+      expect(hotbars.rows.get(character.id)?.[4]).toEqual({
+        slot: 4,
+        type: 'item',
+        ref: INV_ITEMS.draught,
+      });
+      expect(await counterValue(harness.deps.metrics.hotbarSets, { result: 'ok' })).toBe(
+        okBefore + 1,
+      );
+      await first.room.leave();
+
+      // The item stays on the bar even though nobody checks the bag (greyed out by the client at 0).
+      const second = await joinCharacter(character);
+      await expect(second.log.next<HotbarMessage>('hotbar')).resolves.toEqual(expected);
+      await second.room.leave();
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'refuses equipment and materials (not_usable) and unknown items (invalid)',
+    async () => {
+      const notUsableBefore = await counterValue(harness.deps.metrics.hotbarSets, {
+        result: 'not_usable',
+      });
+      const invalidBefore = await counterValue(harness.deps.metrics.hotbarSets, {
+        result: 'invalid',
+      });
+      const character = addCharacter();
+      const player = await joinCharacter(character);
+      await player.log.next('hotbar');
+
+      player.room.send('hotbar_set', { slot: 2, entry: { type: 'item', id: INV_ITEMS.blade } });
+      await expect(player.log.next<HotbarRejectedMessage>('hotbar_rejected')).resolves.toEqual({
+        slot: 2,
+        reason: 'not_usable',
+        i18nKey: 'error.hotbar_not_usable',
+      });
+      player.room.send('hotbar_set', { slot: 2, entry: { type: 'item', id: INV_ITEMS.hide } });
+      await expect(player.log.next<HotbarRejectedMessage>('hotbar_rejected', 2)).resolves.toEqual({
+        slot: 2,
+        reason: 'not_usable',
+        i18nKey: 'error.hotbar_not_usable',
+      });
+      player.room.send('hotbar_set', { slot: 3, entry: { type: 'item', id: 'item.no_such' } });
+      await expect(player.log.next<HotbarRejectedMessage>('hotbar_rejected', 3)).resolves.toEqual({
+        slot: 3,
+        reason: 'invalid',
+        i18nKey: 'error.invalid_message',
+      });
+      // The currency id is not an item id: refused by the schema (generic invalid message).
+      player.room.send('hotbar_set', { slot: 3, entry: { type: 'item', id: 'currency.gold' } });
+      await expect(player.log.next('error')).resolves.toEqual(ERROR_CODES.invalid_message);
+
+      expect(player.log.all('hotbar')).toHaveLength(1);
+      expect(hotbars.rows.has(character.id)).toBe(false);
+      expect(await counterValue(harness.deps.metrics.hotbarSets, { result: 'not_usable' })).toBe(
+        notUsableBefore + 2,
+      );
+      expect(await counterValue(harness.deps.metrics.hotbarSets, { result: 'invalid' })).toBe(
+        invalidBefore + 1,
+      );
+      await player.room.leave();
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    'shows an item row whose item is no longer usable as an empty slot',
+    async () => {
+      const character = addCharacter();
+      await hotbars.save(character.id, [
+        DRAUGHT,
+        { type: 'item', id: INV_ITEMS.blade },
+        { type: 'item', id: 'item.removed_from_content' },
+        null,
+        null,
+      ]);
+      const player = await joinCharacter(character);
+      await expect(player.log.next<HotbarMessage>('hotbar')).resolves.toEqual({
+        slots: [DRAUGHT, null, null, null, null],
       });
       await player.room.leave();
     },

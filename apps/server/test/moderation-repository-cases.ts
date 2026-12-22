@@ -9,16 +9,17 @@
  */
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import type {
-  AccountRole,
-  AuditEntryInput,
-  AuditRecord,
-  ModerationActor,
-  ModerationRepository,
-  NewPlayerReportInput,
-  NewSanctionInput,
-  PlayerReportRecord,
-  SanctionRecord,
+import {
+  PERMANENT_BAN_UNTIL,
+  type AccountRole,
+  type AuditEntryInput,
+  type AuditRecord,
+  type ModerationActor,
+  type ModerationRepository,
+  type NewPlayerReportInput,
+  type NewSanctionInput,
+  type PlayerReportRecord,
+  type SanctionRecord,
 } from '../src/moderation/types';
 
 const MINUTE_MS = 60_000;
@@ -108,12 +109,25 @@ export interface ModerationRepoHarness {
   setBannedUntil(accountId: string, until: Date | null): Promise<void>;
   /** The account owns a character with this name key (its current name). */
   addCharacterNameKey(accountId: string, nameKey: string): Promise<void>;
+  /** M4.11: the account's character with this name key is soft-deleted (the name is free again). */
+  deleteCharacterNameKey(accountId: string, nameKey: string): Promise<void>;
   /** Audit rows whose `target_account_id` is the account, oldest first. */
   auditFor(targetAccountId: string): Promise<AuditRecord[]>;
   /** Sanctions of the account, oldest first. */
   sanctionsOf(accountId: string): Promise<SanctionRecord[]>;
   /** Stored reports of the reporter, oldest first. */
   reportsOf(reporterAccountId: string): Promise<PlayerReportRecord[]>;
+  /**
+   * M4.12: a character of the account with this name (letters only); returns its id. Level and
+   * class default to 1 and `class.warden`.
+   */
+  addCharacter(
+    accountId: string,
+    name: string,
+    options?: { level?: number; classId?: string },
+  ): Promise<string>;
+  /** M4.12: the stored `account.banned_until` (also a past value), null = none. */
+  storedBannedUntil(accountId: string): Promise<Date | null>;
   /**
    * Marks a report resolved at `at` (the room-facing interface cannot); absent = the retention
    * cases that need it are skipped.
@@ -403,6 +417,30 @@ export function describeModerationRepository(
           renamed,
         ]);
       });
+
+      it('unblock of a reused name keeps the block on the account that deleted the name (M4.11)', async () => {
+        const h = await create();
+        const owner = await h.newAccount();
+        const former = await h.newAccount();
+        const reuser = await h.newAccount();
+        const reusedKey = randomNameKey('lada');
+        const altKey = randomNameKey('bara');
+        // `former` had `reusedKey` and deleted it; `reuser` took the free name.
+        await h.addCharacterNameKey(former, reusedKey);
+        await h.addCharacterNameKey(former, altKey);
+        await h.deleteCharacterNameKey(former, reusedKey);
+        await h.addCharacterNameKey(reuser, reusedKey);
+        await h.repo.block(blockInput(owner, former, altKey), 100, caseNow());
+
+        // Only the deleted character carried the name: nothing to unblock.
+        expect(await h.repo.unblock(owner, reusedKey)).toBe('not_blocked');
+        await h.repo.block(blockInput(owner, reuser, reusedKey), 100, caseNow());
+        expect(await h.repo.unblock(owner, reusedKey)).toBe('ok');
+        expect((await h.repo.listBlocks(owner)).map((b) => b.blockedAccountId)).toEqual([former]);
+        // The live alt still unblocks the former owner.
+        expect(await h.repo.unblock(owner, altKey)).toBe('ok');
+        expect(await h.repo.listBlocks(owner)).toEqual([]);
+      });
     });
 
     describe('audit', () => {
@@ -431,6 +469,25 @@ export function describeModerationRepository(
         expect(a.createdAt.getTime()).toBe(CASE_NOW_MS);
         expect(b.id).toBeGreaterThan(a.id);
         expect(await h.auditFor(target)).toEqual([a, b]);
+      });
+
+      it('listAnnouncements: applied announce rows only, newest first, limited (M4.12 round 2)', async () => {
+        const h = await create();
+        const marker = `oznameni-${Math.random().toString(36).slice(2, 10)}`;
+        const add = (text: string, applied: boolean, at: number, command = 'announce') =>
+          h.repo.appendAudit(
+            auditInput({ source: 'game', command, params: { text: `${marker} ${text}` }, applied }),
+            caseNow(at),
+          );
+        const first = await add('prvni', true, 1);
+        await add('odmitnute', false, 2);
+        await add('jiny prikaz', true, 3, 'kick');
+        const second = await add('druhe', true, 4);
+        const mine = (await h.repo.listAnnouncements(50)).filter(
+          (row) => typeof row.params.text === 'string' && row.params.text.startsWith(marker),
+        );
+        expect(mine).toEqual([second, first]);
+        expect(await h.repo.listAnnouncements(1)).toHaveLength(1);
       });
     });
 
@@ -510,6 +567,158 @@ export function describeModerationRepository(
         expect((await h.reportsOf(reporter)).map((r) => r.id).sort()).toEqual(
           [edge.id, fresh.id].sort(),
         );
+      });
+    });
+
+    describe('M4.12 account lookup and bans', () => {
+      const capital = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
+
+      it('findCharacterAccount: unknown name → null; the character with role, ban and mute', async () => {
+        const h = await create();
+        expect(await h.repo.findCharacterAccount(randomNameKey('nikdo'), caseNow())).toBeNull();
+        const id = await h.newAccount();
+        const key = randomNameKey('hledany');
+        const characterId = await h.addCharacter(id, capital(key), {
+          level: 7,
+          classId: 'class.mystic',
+        });
+        expect(await h.repo.findCharacterAccount(key, caseNow())).toEqual({
+          characterId,
+          name: capital(key),
+          level: 7,
+          classId: 'class.mystic',
+          accountId: id,
+          role: 'player',
+          bannedUntil: null,
+          mute: null,
+          deleted: false,
+          otherAccountIds: [],
+        });
+        await h.setRole(id, 'gm');
+        await h.setBannedUntil(id, caseNow(DAY_MS));
+        await h.repo.mute(muteInput(id, null), auditInput({ targetAccountId: id }), caseNow());
+        expect(await h.repo.findCharacterAccount(key, caseNow())).toMatchObject({
+          role: 'gm',
+          bannedUntil: caseNow(DAY_MS),
+          mute: { until: null },
+        });
+        // A past ban is no ban.
+        await h.setBannedUntil(id, caseNow(-MINUTE_MS));
+        expect((await h.repo.findCharacterAccount(key, caseNow()))?.bannedUntil).toBeNull();
+      });
+
+      it('findCharacterAccount: a deleted character still resolves until its name is reused (M4.11)', async () => {
+        const h = await create();
+        const former = await h.newAccount();
+        const reuser = await h.newAccount();
+        const key = randomNameKey('smazany');
+        await h.addCharacter(former, capital(key));
+        await h.deleteCharacterNameKey(former, key);
+        // Deleting a character never dodges a sanction.
+        expect(await h.repo.findCharacterAccount(key, caseNow())).toMatchObject({
+          accountId: former,
+          deleted: true,
+          otherAccountIds: [],
+        });
+        await h.addCharacter(reuser, capital(key));
+        // The live owner wins, but the record tells that the name changed hands.
+        expect(await h.repo.findCharacterAccount(key, caseNow())).toMatchObject({
+          accountId: reuser,
+          deleted: false,
+          otherAccountIds: [former],
+        });
+        // An account reference reaches the former owner (and only an account that had the name).
+        const ref = (id: string) => id.slice(0, 8);
+        expect(await h.repo.findCharacterAccount(key, caseNow(), ref(former))).toMatchObject({
+          accountId: former,
+          deleted: true,
+          otherAccountIds: [reuser],
+        });
+        expect((await h.repo.findCharacterAccount(key, caseNow(), ref(reuser)))?.accountId).toBe(
+          reuser,
+        );
+        const stranger = await h.newAccount();
+        expect(await h.repo.findCharacterAccount(key, caseNow(), ref(stranger))).toBeNull();
+      });
+
+      it('ban: sanction + audit, banned_until only ever extended; unban revokes and clears', async () => {
+        const h = await create();
+        const id = await h.newAccount();
+        const by: ModerationActor = { accountId: null, label: 'gm:Strazce' };
+        const week = caseNow(7 * DAY_MS);
+        const sanction = await h.repo.ban(
+          { accountId: id, kind: 'ban', reason: 'Podvody', expiresAt: week, by },
+          auditInput({ command: 'ban', targetAccountId: id, params: { days: 7 } }),
+          caseNow(),
+        );
+        expect(sanction).toMatchObject({
+          accountId: id,
+          kind: 'ban',
+          reason: 'Podvody',
+          expiresAt: week,
+          createdByLabel: 'gm:Strazce',
+          revokedAt: null,
+        });
+        expect(await h.storedBannedUntil(id)).toEqual(week);
+        expect((await h.repo.staffStatusOf(id, caseNow()))?.bannedUntil).toEqual(week);
+        // A shorter ban never shortens a longer one.
+        await h.repo.ban(
+          { accountId: id, kind: 'ban', reason: null, expiresAt: caseNow(DAY_MS), by },
+          auditInput({ command: 'ban', targetAccountId: id }),
+          caseNow(),
+        );
+        expect(await h.storedBannedUntil(id)).toEqual(week);
+        await h.repo.ban(
+          { accountId: id, kind: 'ban', reason: null, expiresAt: null, by },
+          auditInput({ command: 'ban', targetAccountId: id }),
+          caseNow(),
+        );
+        expect(await h.storedBannedUntil(id)).toEqual(PERMANENT_BAN_UNTIL);
+        expect((await h.auditFor(id)).map((a) => a.command)).toEqual(['ban', 'ban', 'ban']);
+
+        const revoked = await h.repo.unban(
+          id,
+          { accountId: null, label: 'gm:Vrchni' },
+          auditInput({ command: 'unban', targetAccountId: id }),
+          caseNow(MINUTE_MS),
+        );
+        expect(revoked).toBe(3);
+        expect(await h.storedBannedUntil(id)).toBeNull();
+        expect((await h.repo.staffStatusOf(id, caseNow(MINUTE_MS)))?.bannedUntil).toBeNull();
+        for (const row of await h.sanctionsOf(id)) {
+          expect(row).toMatchObject({ revokedByLabel: 'gm:Vrchni', version: 2 });
+        }
+        expect((await h.auditFor(id)).map((a) => a.command)).toEqual([
+          'ban',
+          'ban',
+          'ban',
+          'unban',
+        ]);
+      });
+
+      it('listSanctions: newest first, mutes and bans, optional limit', async () => {
+        const h = await create();
+        const id = await h.newAccount();
+        expect(await h.repo.listSanctions(id)).toEqual([]);
+        for (let i = 0; i < 4; i++) {
+          await h.repo.mute(
+            muteInput(id, caseNow(DAY_MS), { reason: `r${i}` }),
+            auditInput({ targetAccountId: id }),
+            caseNow(i * MINUTE_MS),
+          );
+        }
+        await h.repo.ban(
+          { accountId: id, kind: 'ban', reason: 'konec', expiresAt: null, by: GM_ACTOR },
+          auditInput({ command: 'ban', targetAccountId: id }),
+          caseNow(10 * MINUTE_MS),
+        );
+        const all = await h.repo.listSanctions(id);
+        expect(all.map((row) => row.reason)).toEqual(['konec', 'r3', 'r2', 'r1', 'r0']);
+        expect((await h.repo.listSanctions(id, 2)).map((row) => row.reason)).toEqual([
+          'konec',
+          'r3',
+        ]);
+        expect(await h.repo.listSanctions(await h.missingAccountId(), 5)).toEqual([]);
       });
     });
   });

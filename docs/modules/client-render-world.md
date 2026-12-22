@@ -1,0 +1,351 @@
+# Terén, voda a vegetace velkého světa (`apps/client`, M6.2)
+
+> Nejde o herní modul simulace (`packages/sim`), ale o část klienta: výškový model, terén
+> kilometrového světa, horský prstenec, jezero, řeky a vodopády, rozptýlená vegetace s větrem,
+> procedurální náhrady nových rekvizit, landmarky čitelné z dálky, výběr bodu na terénu
+> a kompaktní data scény. Specifikace: [docs/milestones/M6.2.md](../milestones/M6.2.md) §3.3–§3.7,
+> §10 a §17, rozhodnutí [ADR 0039](../adr/0039-terrain-height-model.md). Atmosféra (světla,
+> obloha, mlha, stíny mraků, noční světla) je [client-atmosphere.md](client-atmosphere.md), režim
+> fotografie [client-photo-mode.md](client-photo-mode.md). Server ani simulace o výškách nic
+> neví: rozhoduje 2D navigační mřížka.
+
+## Účel
+
+Svět M6.2 má 1024 × 1024 m, tedy šestnáctkrát víc plochy než úžlabina M4. Klient z jedné výškové
+funkce staví terén s reliéfem, vodu ve skutečných výškách, lesy a hory až k obzoru a přitom drží
+rozpočet kreslicích volání (§10.7). Stará úžlabina (okno 0–256 m, pole 0 m) vypadá jako dřív,
+nízká kvalita zůstává levná (ploché barvy, procedurální modely).
+
+## Soubory
+
+| Oblast               | Soubor (`apps/client/src/render/`)                                                                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Výškový model        | `world/terrain-heights.ts` – `createTerrainHeights`, `cosmeticHeights`, `waterLevels`, biomy (`decodeBiome`, `biomeAt`); `terrain.ts` exportuje `heightAt(heights, x, z)`                                                       |
+| Skalní reliéf        | `world/rock-relief.ts` – `reliefWeights`, `createReliefFieldAt`, `terraced` (kolo 2: římsy a pokřivení strmé země; jen neprůchozí země podle kolizní mřížky, průchozí buňky mají surovou výšku, test `relief-walkable.test.ts`) |
+| Kontaktní stíny      | `world/contact-shadow.ts` – `bakeContactShadow`, `contactFactor` (kolo 2: ztmavení terénu u paty rekvizit, zapečené do dlaždic)                                                                                                 |
+| Paleta povrchů       | `world/ground-palette.ts` – `GROUND_COLORS` všech 15 povrchů, amplitudy kosmetického šumu, `hash01`, dekódování mřížky (re-export z `terrain.ts`)                                                                               |
+| Dlaždice terénu      | `world/terrain-tiles.ts` – `planTerrainChannels`, `buildTileArrays` (64 m, krok 1 nebo 2 m, lemy), `buildFarArrays` (celé pole 257²)                                                                                            |
+| Správa terénu        | `world/world-terrain.ts` – `createWorldTerrain`, `wantedTiles`: líné dlaždice, ≤ 1 za snímek, uvolnění za 1,3 × dosahem, maska vzdálené sítě                                                                                    |
+| Materiály terénu     | `world/terrain-world-material.ts` – kanálový shader (≤ 8 samplerů), skalní stěny, sníh, žhnoucí pukliny, mokro; vzdálená síť; plochý `low`                                                                                      |
+| Sdílené GLSL         | `world/shader-chunks.ts` – šum, `W_CLOUD`, uniformy atmosféry pod jmény `w*`                                                                                                                                                    |
+| Horský prstenec      | `world/mountain-ring.ts` – `createMountainRing`, `ringHeight`, `buildRingArrays` (jedno volání, útes za vodopády za okrajem)                                                                                                    |
+| Voda                 | `world/water-surfaces.ts` (geometrie, hloubka, tok), `world/water-world-material.ts` (shader), `world/water-layer.ts` (vrstva, brod, kameny v brodu)                                                                            |
+| Vodopády             | `world/waterfalls.ts` – plachta, tříšť, mlha, duha u Bílé stužky                                                                                                                                                                |
+| Vegetace             | `world/scatter-layer.ts` (sektory 128 m, pásma, blízká sada GLB), `world/scatter-merge.ts` (sloučení sektoru), `world/vegetation-models.ts` (procedurální modely)                                                               |
+| Vítr                 | `world/wind.ts` – `windMaterial` (instancované stromy), `mergedVegetationMaterial` (sloučené sektory, skrývání blízkých)                                                                                                        |
+| Impostory stromů     | `world/tree-impostors.ts` – `createImpostorAtlas`, `impostorGeometry`, `impostorFrame` (kolo 4: atlas z blízkých GLB, vzdálené stromy po 2 trojúhelnících)                                                                      |
+| Světelné tůně        | `world/light-pools.ts` – `lightPoolGeometry`, `lightPoolMesh` (kolo 4: teplé světlo na zemi pod okny, lucernami a lampami)                                                                                                      |
+| Nové rekvizity       | `world/region-props.ts` (procedurální náhrady 18 modelů), `props.ts` (záře částí, `propBaseY`), `world/prop-layer.ts` (GLB vzhledy, líná skupina `region`)                                                                      |
+| Noční okna a lucerny | `world/night-glow.ts`, `props.ts` `syncPropAtmosphere`                                                                                                                                                                          |
+| Landmarky            | `world/landmarks.ts` – paprsky cestovních kamenů, maják Černé Hlásky, záře Popelného kotle, siluety (kolo 1 bez stropu mlhy)                                                                                                    |
+| Nové tvory           | `creatures.ts` – procedurální had, žába, vosa, srna, jelen, liška a býk (náhrady do příchodu GLB `region`)                                                                                                                      |
+| Vynořování entit     | `fade-in.ts` – `FadeIns` (háčky v `players.ts`, `mobs.ts`)                                                                                                                                                                      |
+| Data scény           | `scene-codec.ts`, `zone-scenes.ts`, `zone-collision.ts`, `vite.config.ts`                                                                                                                                                       |
+| Výběr bodu           | `input/pointer.ts` – `groundPointFromRay(origin, direction, heightAt?)`                                                                                                                                                         |
+| Scéna                | `world-scene.ts` (skládá vše výše), `world-view.ts` (`heightAt`, `pendingWork`, `setDiscoveredWaystones`, `playWaystoneAwakening`)                                                                                              |
+| Testy                | `world/*.test.ts`, `scene-codec.test.ts`, `zone-collision.test.ts`, `fade-in.test.ts`, `input/pointer.test.ts`; syntetický svět `scene-fixture.ts` `hillsScene()`                                                               |
+
+## Výškový model (§3.3, ADR 0039)
+
+Jediná výška klienta:
+
+```
+ground(x, z)  = heightFieldAt(pole, x, z) + cosmetic(x, z)
+surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
+```
+
+- `cosmetic` je kosmetický šum M4.3 na mřížce 1 m (koryto potoka −0,6 m, dno brodu, rovné cesty,
+  zrnitost podle povrchu). Bez výškového pole (mapa bez `height`) dává `surface` přesně výšky
+  M4.3, test to hlídá.
+- Hladina vody: vodní buňka u břehu dostane nejnižší sousední souš − 0,15 m (brod, most a lávka se
+  za břeh nepočítají), zbytek vody převezme hladinu nejbližšího břehu (prohledávání do šířky),
+  otevřená voda (≥ 6 buněk od břehu, jezero) se srovná na 10. percentil hladin svých břehů
+  a zamkne se, buňky s dnem nad touto hladinou (řeka vtékající do jezera) si nechají svou.
+  Pak čtyři průchody vyhlazení. Řeky tak tečou se svými břehy z kopce, jezero je rovné.
+- `heightAt` používají dlaždice terénu, postavy, moby, kořist, rekvizity, ukazatele, značka cíle,
+  popisky (jsou na postavách), kamera (W4 `CameraRig.setGround`) i výběr bodu.
+
+## Terén (§10.2)
+
+- **Vzdálená síť:** celé výškové pole 257² (vrcholy po 4 m, jedno volání), barvy povrchů zprůměrované
+  přes okolí vrcholu, o 6 cm níž. Kde stojí blízká dlaždice, fragmenty zahodí (maska 16 × 16
+  v `DataTexture`), takže se nic nepřekrývá.
+- **Blízké dlaždice:** 64 m, do `quality.terrainDetailM` (350/220/140 m) od středu kamery, krok
+  1 m do max(96 m, 0,45 × dosah), dál 2 m. Lem visí 1,5 m × krok pod okrajem proti trhlinám.
+  Nejvýš jedna dlaždice za snímek (nejbližší chybějící), dlaždice dál než 1,3 × dosah se uvolní.
+  Atributy jsou kompaktní: barva, váhy kanálů a `terrainMisc` (sníh, žár, mokro, cesta) jako
+  normalizované bajty.
+- **Kanály:** jeden kanál na každou odlišnou texturu z `world.yaml` `terrain.layers` (nejvýš 8
+  samplerů pro 15 povrchů). Kanál se kreslí ve své základní barvě; kde se barva vrcholu (skutečný
+  povrch buňky) od ní liší, převezme barvu vrchol a textura dodá jen světlou a tmavou zrnitost.
+  Tak písek, bahno, vřes, popel a sníh barví sdílené textury oblázků, hlíny, lesa a skály.
+- **Textury (kolo 1):** druhý, otočený a posunutý vzorek detailu se střídá v ~11 m skvrnách
+  (levné „texture bombing“, opakování se nikdy neseřadí do mřížky) až do ~130 m (`terrainPx`
+  0,1–0,17 m/px); vlastní světlá a tmavá kresba textury slábne s vzdáleností (60 % od 40 m)
+  a barva se tam opírá o paletu, makro vrstvu (`macro_tile_m` 90, síla 0,45) a ±6% posun
+  odstínu na 40–150 m. Hranice povrchů jsou měkčí (`blend_noise_m` 6, `blend_sharpness` 4).
+- **Efekty:** strmé stěny (normála y pod 0,86→0,7 se šumem: římsy s trávou a sutí) dostanou
+  skutečné triplanární mapování skály (váhy |N|⁴, stěny s malou vahou se nevzorkují, takže
+  většina pixelů bere 1–2 vzorky), slabé zvlněné vrstvy (žádné drážky kolem kuželů), svislé
+  stružky podél vlastní vodorovné osy stěny (bez švu promítání), teple a chladně zbarvené
+  minerály, ztmavené pukliny z `fwidth(N)` (ne na cestách), sníh nad 90 m (výš i na strmějších svazích) a na povrchu `snow`,
+  žhnoucí pukliny na `ember` (emisivní, pulzují, chytá je bloom na vysoké kvalitě), mokro z deště
+  (`uWetness`) a u vody ztmaví a dostane sluneční odlesk. Stíny mraků přidává W4 globálně ve fog
+  chunku, terén je znovu nenásobí.
+- `low`: ploché barvy vrcholů s plochým stínováním (vzhled před M4.3), vzdálená síť jen barvy.
+
+## Horský prstenec a landmarky (§10.4)
+
+- Prstenec od okraje zóny do 384 m za ním (−384…1408 m), jeden mesh 720 × 25 vrcholů bez dat:
+  zvlněné podhůří u okraje, masiv stoupá přes 260 m, ostré hřebeny z ridged šumu (celočíselný hash,
+  každé načtení stejné). Vysoké zasněžené štíty na severu a západě za Lipovcem, střední hřbet na
+  východě, nízké pahorky na jihu. Začíná 10 m uvnitř zóny ve výšce okraje pole, takže okraj světa
+  plynule přechází v hory. Za vodopády mimo zónu (Lipový vodopád) zvedne širokou polici s útesem.
+- Kolo 1: prstenec nemá strop mlhy (`cappedFogFragment` zmizel), mlha je seřazená podle
+  vzdálenosti a výšky pro všechny materiály (opar řídne s výškou, `client-atmosphere.md`).
+  Radiální kroky jsou nejvýš 10 m (dřív až 30 m, dlouhé žebrované trojúhelníky kreslily
+  „stékající“ pruhy), materiál je triplanární (šum i skála; jakmile má terén načtené textury,
+  `WorldTerrain.whenTextured` předá prstenci skálu a trávu, `setRingTextures`), tráva na římsách,
+  ostrá skvrnitá sněhová čára.
+- **Landmarky** do `quality.landmarkViewM`: paprsky cestovních kamenů (jedno instancované volání,
+  objevené tyrkysové, ostatní bledé, v noci jasnější, zblízka se ztiší), maják na nejvyšší věži
+  Černé Hlásky a záře Popelného kotle (sprity, světlo v nočním fondu W4) a siluety obří jedle,
+  vysokých věží, sochy jelena a Velkého oblouku (od 220 m; kolo 1 bez stropu mlhy).
+- `WorldScene.setDiscoveredWaystones(body | null)` a `WorldView.setDiscoveredWaystones` přepínají
+  barvu paprsků (null = všechny objevené, výchozí a režim fotografie). `playWaystoneAwakening(id)`
+  (volá ho W5 při objevu) najde kámen podle id ve world guide: jeho paprsek zezelená do tyrkysové,
+  na 4 s se rozšíří a rozzáří (bloom na vysoké kvalitě) a pak se usadí; zároveň spustí výtrysk
+  atmosféry `Atmosphere.playAwakening` (W4). `setDiscoveredWaystoneIds(ids)` je totéž co
+  `setDiscoveredWaystones` podle id kamenů (volá ho cestování po každé zprávě `discoveries`).
+- Konstruktor `WorldView` předá kameře `CameraRig.setGround(heightAt)` (kamera míří na terén
+  a nezanoří se pod něj) a `main.ts` předá vstupu `groundHeight` (klik trefí svah).
+
+## Voda (§10.5)
+
+- Jedna plocha nad všemi vodními buňkami (rozšířenými o buňku ke břehu) ve výšce jejich hladiny.
+  Atribut `waterDepth` (0 na čáře vody → 1 v hloubce: menší ze skutečné hloubky a vzdálenosti od
+  břehu, souš pod okrajem záporná) a `waterFlow` (směr po spádu hladiny × rychlost, rovná voda se
+  pomalu sune k jihu, z = peřeje).
+- Kolo 1: brod pod otevřenou vodou (Kamenná lávka ke Jelenímu ostrůvku, map-gen ji snížil na
+  0,6 m pod hladinu) pokryje plocha jezera (`submergedFords`), místo tenké hladiny brodu, která
+  dělala přes jezero schodovitou tmavou čáru. Ústí řek do jezera se rozšiřuje (map-gen).
+- Shader: barva podle hloubky, pěna u břehu a bílá voda na peřejích, vlnky unášené tokem (dvě fáze
+  se prolínají, textura se nikdy neroztahuje), odraz oblohy podle Fresnela (barva mlhy atmosféry
+  k hlubšímu zenitu, měkké mraky), sluneční třpyt (ostrý odlesk a kulaté jiskry), dešťové kroužky
+  při `uWetness`. Bez `waterDetail` průsvitná voda M4.3. Na předvolbách bez `waterAnimated` vlnky
+  zamrznou.
+- Brody mají vlastní tenkou hladinu a kameny, vodopády plachtu s proudy (kolo 1: proudy
+  v metrech podle skutečné šířky a výšky pádu, asi 0,8 m napříč a několik metrů po proudu,
+  pohybují se podle skutečného času pádu y = v0·τ + g·τ²/2, takže se nikdy nesmrsknou v šum;
+  tmavší průsvitné tělo pod světlými proudy, Lambert a Fresnel z ohnuté normály, roztřepené
+  okraje, plachta vychází zpoza hrany skály; u paty každého pádu pěnová tůň, i na římse mezi
+  dvěma stupni Bílé stužky; aditivní tříšť slábne s mlhou a vzdáleností, dřív v dálce přidávala
+  barvu mlhy jako bílé skvrny), tříšť (jedny body pro
+  všechny), mlžné sprity a na vysoké kvalitě duhu u Bílé stužky, když slunce svítí do zad kamery.
+
+## Vegetace (§10.6)
+
+| Pásmo    | Vzdálenost sektoru od středu kamery | Vzhled                                                        |
+| -------- | ----------------------------------- | ------------------------------------------------------------- |
+| blízko   | do `treeLodDistanceM`, nejvýš 180   | GLB blízké varianty, jedna instancovaná sada (vrhá stíny)     |
+| střední  | do max(110 m, 0,4 × `propViewM`)    | GLB vzdálené varianty, bez nich procedurální detail           |
+| daleko   | do `propViewM`                      | procedurální kapky (≤ 30 trojúhelníků), prořídnutí až na 35 % |
+| skořápka | do konce mlhy                       | koruny lesa: jeden sloučený mesh na sektor                    |
+
+- Kolo 1: sdílený rozptyl má masku hájů `groveDensity` (mřížkový šum 80 m a 31 m,
+  `@ronnage/shared`): v jádrech hájů 60–75 % slotů se stromy (a jen stromy, větší o čtvrtinu),
+  mezi nimi skoro prázdné louky; map-gen blokuje kmeny stejně (mapa přegenerovaná). Klient
+  navíc kreslí jen ozdobu na buňkách, kam nikdo nevkročí: jehličnany na zablokovaných svazích
+  pod 78 m (normála y 0,6–0,95; popel suché stromy, jezero břízy, blata nic), balvany u pat
+  útesů a průchozí keře na okrajích hájů (pás jádra 0,06–0,45, mimo starou úžlabinu).
+- Rozmístění je sdílený `scatterCell` (`@ronnage/shared`, semínko `SCATTER_SEED`) se stejnými
+  dotazy na povrch a biom jako map-gen, takže strom stojí přesně tam, kde map-gen zablokoval kmen.
+  Na útesech (normála y < 0,7) se nic nekreslí (jsou neprůchozí, kolize se nemění). Neprůchozí les
+  v Šerém hvozdu a Černých olšinách klient vyplní ozdobnými stromy po 6 m (podle kolizní mřížky,
+  kterou si scéna načte z build modulu sama, nebo ji předá `WorldView.setCollisionGrid`).
+- Ručně umístěné stromy, keře, kameny a rákosí mapy (celá stará úžlabina) kreslí také tato vrstva
+  se stejným umístěním jako dřív (`instancedPlacement`, odstín podle indexu); vrstva rekvizit je
+  vynechá (`PropLayerOptions.skipModels`). Úžlabina tak místo stovek volání po 32 m kusech zabere
+  pár sloučených sektorů.
+- Střední a vzdálené pásmo je jeden sloučený mesh na sektor (jedno volání, ořez po sektorech).
+  Rostliny, které kreslí blízká sada, shader sloučeného sektoru zhroutí do bodu (poloměr
+  `wNearHide`), druhy bez blízkého vzhledu se nikdy neskryjí.
+- Vítr: posun ve světových souřadnicích po matici instance, roste s výškou nad kotvou (`h^1,5`),
+  pomalý závan a rychlé chvění listí, směr a síla z `uWind` atmosféry plus stálý vánek. Přepínač
+  `quality.vegetationWind` (bez rekompilace). Stíny se nehýbou.
+- Nejvýš jeden sektor za snímek (výpočet, nebo stavba meshe). GLB varianty druhu se načtou, až se
+  jeho sektor přiblíží na 400 m (líná skupina `region`).
+- Entity, které vstoupí do AOI, se 0,4 s vynořují (zvětšení ze 72 % a výstup zpod země, jmenovka
+  se rozsvítí).
+
+## Tvorové M6.2
+
+`creatures.ts` má procedurální náhrady sedmi nových modelů mobů: had (stočené články, zvednutá
+hlava), žába (široké tělo, velké oči, skákací nohy), vosa (vznáší se metr nad zemí, pruhovaný
+zadeček, bzučící křídla), srna, jelen (větší, s parožím), liška (huňatý ocas se světlou špičkou)
+a býk (hrb a rohy). Kreslí se, dokud nejsou GLB tvory skupiny `region`, a na nízké kvalitě vždy.
+
+## Rekvizity M6.2
+
+- Procedurální náhrady všech 18 nových modelů (cestovní kámen se svítícími runami, obří jedle,
+  oblouk, zdi, sloupy, socha jelena, menhiry, molo, věž a hradba pevnosti, palisáda, ohniště
+  s plameny, stan; vodopád kreslí `waterfalls.ts`) jsou vzhled `low` i náhrada, než se načtou GLB.
+- Části mohou svítit: `always` (runy), `night` (okna věží × noční světla), `flicker` (oheň). Okna
+  a lucerny domů v GLB vzhledu svítí v noci teple (`night-glow.ts`), každá lucerna a ohniště je
+  zdrojem nočního fondu W4 (`registerNightLight`).
+- Mosty leží na vyšším ze svých břehů (`propBaseY`; v rovné úžlabině 0 jako dřív).
+- GLB vzhled modelů, jejichž varianty jsou celé ve skupině `region`, se staví až při přiblížení na
+  400 m (`isRegionVisual`, `REGION_LOAD_M`).
+- Ukazatele se kreslí do 110 m od kamery (`SIGNPOST_VIEW_M`).
+- Kolo 1: stan je prověšená plachta A (oba svahy dělené, vnitřek tmavší), zavřený zadní štít,
+  dvě přední chlopně vyvázané do stran, hřebenová tyč, kolíky s kotevními lany, podlážka
+  a pokrývka. Balíčky assetů stan nemají, zůstává procedurální.
+
+## Výběr bodu na terénu (§10.3)
+
+`groundPointFromRay(origin, direction, heightAt)` pochoduje po paprsku po 1 m, dokud neklesne pod
+terén, a zpřesní bod bisekcí (14 kroků). Paprsek, který terén do 1600 m netrefí (nebo kamera stojí
+pod ním), spadne zpět na rovinu y = 0. Bez `heightAt` platí rovina y = 0 jako dřív.
+`WorldInputTarget.groundHeight` předává výšku terénu (napojení v `main.ts`, viz REQUEST W4).
+
+## Data scény (§10.1)
+
+Virtuální moduly `virtual:ronnage-zone-scenes` a `virtual:ronnage-zone-collision` nesou pole běhů
+(povrch, biom, kolize) jako base64 varintů (`scene-codec.ts`), výškové pole už je base64. Klient
+scénu rozbalí při prvním použití zpět do `ZoneScene`, takže atlas, režim fotografie i terén pracují
+s běžným tvarem. Každý záznam kolize nese id mapy (`loadMapCollision`). Velikost pro 1024 m mapu:
+scéna 167 kB a kolize 40 kB po gzip (cíl ≤ 1,5 MB), lobby je nenačítá.
+
+## Výkon (kolo 1)
+
+Měření (`capture.mjs`, 1920 × 1080, headless Chrome přes ANGLE Metal) ukázalo, že úzké hrdlo je
+vyplňování pixelů, ne geometrie. Opatření: střední kvalita s poměrem pixelů 1 a bez MSAA (FXAA),
+vysoká bez SMAA a s vlastním `SoftBloomPass` (`client-atmosphere.md`), dynamické rozlišení
+0,75–1 s cílem 55 fps (`render/dynamic-resolution.ts`), svět za atlasem nejvýš 5 fps
+(`render/world-occlusion.ts`), druhý vzorek textur terénu jen blízko, střední kvalita s plnými
+stromy GLB do 30 m. Vzdálené impostory stromů zatím nejsou (geometrie je v rozpočtu).
+
+## Rozpočty (§10.7)
+
+Měřeno v režimu fotografie (`?debug=photo`, 1920 × 1080, vysoká kvalita, mapa W1 z 22. 12.):
+lipovec_noon 174 volání / 0,74 M trojúhelníků, vista_valley 150 / 0,83 M, dusk_forest_morning
+123 / 1,08 M, lake_sunset 172 / 0,73 M, ash_waste_camp 190 / 0,76 M, resin_gate_pass 178 /
+1,19 M, white_ribbon 102 / 0,66 M, rakosna_night 191 / 0,81 M, road_walk 162 / 0,98 M (limit
+vysoké 450 / 1,5 M). Před sloučením vegetace a přesunem stromů úžlabiny bylo vista_valley 590
+volání.
+
+## Kolo vzhledu 2
+
+Specifikace [M6.2.md §18.4](../milestones/M6.2.md), výška [dodatek ADR 0039](../adr/0039-terrain-height-model.md).
+
+- **Skalní reliéf:** `fieldAt` výškového modelu přetváří strmou, neprůchozí zemi (váha `rockAt`
+  ze sklonu surového pole, vynulovaná u vody, cest, okraje zóny a vodopádů): přesné pokřivení
+  domény 12 m + 4 m a římsy po 9 m. `rawFieldAt` je surové bilineární pole. Shader skály
+  (`wRockForm` v `shader-chunks.ts`) přidá vrstvy po 4,7 m s vlastním tónem, přerušované tmavé
+  spáry, blokové fasety a zaoblené hrany vrstev jako ohyb normály (`normal_fragment_maps`); šum
+  se promítá z boku (`wSideNoise`, roviny zy/xy podle normály). Na útesech a pod nimi leží
+  napůl zapadlé balvany (rozptyl, 7 m buňky).
+- **Prstenec:** římsy po 13 m na svazích 0,55–1,0, stejné vrstvy a fasety, sněhové čepice
+  (nad čarou + 25–50 m všechny stěny kromě svislých, níž jen mírné; šum 40 m; dál než 600 m
+  tlumené), alpská tráva podle výšky nad okrajem (atribut `ringAbove`), stínovaný les na nízkých
+  mírných svazích a jeden sloučený mesh jehličnanů (`buildRingForest`). Za startovním městem
+  zóny (guide `town`) masiv ustoupí až o 110 m za zalesněné podhůří 26–70 m.
+- **Vegetace:** každý druh stromu i kameny mají GLB vzdálenou variantu (nové recepty), měkké
+  normály procedurálních korun (`softNormals`), stromy 1,15–1,75× (v jádrech hájů víc; jen
+  vzhled), lesy i na strmějších svazích a na březích staré úžlabiny, keře kolem startovního
+  města. Detail vegetace se počítá od bodu ve čtvrtině cesty od kamery k ohnisku
+  (`SCATTER_LOD_PULL`), takže popředí vyhlídek má GLB stromy. Keře a rákosí mají GLB vzhled jen do
+  22 m (`LOW_PLANT_FLAG`, alfa-testované listy dál černají).
+- **Paleta:** olivová tráva, zemité cesty, tlumený vřes s růžovými tečkami, textury si nechají
+  40 % vlastní sytosti; tráva má tři tóny podle šumu 85 m a zakřivení (alfa barvy vrcholu).
+- **Voda:** hladká čára břehu z rozmazané masky (`shoreField`, `softShoreDepth`), hrubé čtverce
+  4 × 4 na otevřené vodě, žádná hladina na buňkách útesu, okraj na strmém dně přiléhá k zemi.
+  Střední kvalita: `WATER_LITE`.
+- **Vodopády:** přepad přes hranu (čtvrtkruh horních 15 %), plachta se k patě rozšíří 1,4×,
+  rámující balvany, širší a měkčí duha mizící ke koncům.
+- **Landmarky:** paprsky 35 m, mizí mezi 250 a 450 m, neobjevené jen do 150 m nebo v noci; obří
+  jedle 42 m.
+- **Kontaktní stíny:** rekvizity (domy, hradby, stánky, palisády, stany, věže, zříceniny, kameny)
+  ztmaví terén u paty až o 35 % (1 m mřížka, zapečeno do barev vrcholů dlaždic).
+- **Výkon:** střední kvalita kreslí vzdálenou síť po 8 m a lehčí shader dlaždic
+  (`TERRAIN_LITE`: bez druhého vzorku textury a bez faset skal), nejvýš 80 GLB rostlin; vysoká
+  poměr pixelů 1,5, GLB stromy do 45 m.
+
+### Měření kola 2
+
+Produkční build (`vite preview`), 1920 × 1080, headless Chrome přes ANGLE Metal, fps s dynamickým
+rozlišením (0,75–1). Vysoká (limit 450 volání / 1,5 M / 40 fps): lipovec_noon 170 / 0,69 M /
+44, vista_valley 131 / 0,76 M / 41, dusk_forest_morning 114 / 1,04 M / 40, lake_sunset 200 /
+0,98 M / 34, ash_waste_camp 194 / 0,91 M / 40, resin_gate_pass 154 / 1,09 M / 41, white_ribbon
+96 / 0,68 M / 41, rakosna_night 180 / 0,69 M / 45, road_walk 166 / 1,22 M / 39. Střední (250 /
+0,8 M / 50 fps): 79–161 volání, 0,50–0,78 M trojúhelníků, 45–59 fps (lake_sunset 50, nejpomalejší
+dusk_forest_morning 45–54 podle běhu). Úzkým hrdlem zůstává vyplňování pixelů (shader terénu
+a vody), ne geometrie.
+
+## Napojení na ostatní části
+
+- **W4 atmosféra:** `world-scene.ts` předává uniformy atmosféry odkazem (`bindAtmosphereUniforms`),
+  vzorkovač biomů (`setBiomeSampler`), výšku pod středem kamery (`focus(x, z, y)`) a noční světla
+  (`registerNightLight`). Aditivní tříšť vodopádů slábne funkcí W4 výškové mlhy (`ronnageHeightFog`), když jsou
+  v shaderu, jinak lineární mlhou.
+- **W5:** `WorldView.setDiscoveredWaystones`, `playWaystoneAwakening`; atlas čte stejnou
+  `ZoneScene` z `loadZoneScene`.
+- **M4.10 (sloučení):** kořist už bere `heightAt` (`loot.ts`), paprsky kořisti M4.10 dostanou
+  stejný jednořádkový háček.
+
+## Kolo vzhledu 3 (M6.2 §18.5)
+
+- Stromy: střední pásmo nikdy nekreslí procedurální náhrady, dokud se GLB varianty druhu
+  načítají (`looksPending`); kruh plných GLB stromů je kolem cíle kamery (postavy), vysoká 150
+  rostlin do 38 m, střední 90 do 28 m. Vzdálené GLB varianty mají laloky, šum laloků, tmavší
+  spodek a světlejší vršek a tmavě hnědé kmeny (recept `far_tree`: `sub_lobes`, `lobe_noise`,
+  `top_light`, `star`); procedurální koruny `lobedCrown` a `firCrown` stejného stylu. Vzdálené
+  pásmo ředí každý druh hustotou předvolby.
+- Ukotvení: rostliny vzdáleného pásma a skořápky korun stojí na vykreslené vzdálené síti
+  (`farTerrainHeightAt`, `farMeshStride`), skořápky se zanoří podle sklonu; kameny se zanoří podle
+  poloměru × sklonu.
+- Skála: jedna paleta všech krajů (`wRockPalette`, pískovec dole, šedá nahoře), svislé pukliny
+  (`wCrevice`), mech na skále v zelených krajích, římsy slabší a s proměnlivou výškou (terén 0,45,
+  prstenec 0,3); cesta ani buňka `snow` už nebarví strmé stěny, sníh prstence až od
+  `SNOW_LINE_M + 60`.
+- Voda odráží oblohu denního cyklu a přebírá tón horizontu. Hranice povrchů jsou rozmazané
+  (okno vrcholu aspoň ±2 buňky s posunem ±1 buňka). Domy: odlišné střechy a omítky, výška podle
+  polohy (× 1–1,42, jen vzhled), sudy a bedny u zdí (`decor` 5 a 6). Stany mají bedny, sud
+  a prapor; pukliny žhnou 3,4 s halem; paprsky cestovních kamenů tenčí, kratší dosah, ve dne
+  bledě zlaté.
+
+## Kolo vzhledu 4 (M6.2 §18.6)
+
+- **Impostory stromů:** první načtený GLB vzhled stromového druhu se jednou zapeče do sdíleného
+  atlasu (`tree-impostors.ts`: 8 pohledů kolem svislé osy na variantu, buňky 160 px, pevné bloky
+  řádků podle druhu, albedo + normály v prostoru kamery), kreslí se rendererem scény mimo snímek
+  (`activeRenderer()` v `renderer.ts`). Vzdálené stromy jsou čtverce natočené ke kameře (2
+  trojúhelníky), mezi dvěma nejbližšími pohledy se míchá, normály se vrací do světa a svítí model
+  Lambert (slunce, obloha, stíny mraků, mlha, přijaté stíny). Střední pásmo GLB končí na max(40 m,
+  `treeLodDistanceM` + 4 m) a i ve středním sektoru je impostorem každý strom dál než tato mez
+  od cíle I od kamery (sektor se znovu rozdělí po posunu o 18 m). `low` kreslí procedurální modely
+  jako dřív, bez rendereru (testy) atlas není.
+- **Pásma od kamery:** vzdálenost sektoru = min(k cíli, ke kameře); blízká sada GLB má druhý kruh
+  kolem kamery (stejný poloměr, společný strop, `wNearHideCam`). Stropy: vysoká 190 rostlin (do
+  38 m), střední 120 do 34 m.
+- **Kůra:** bříza `#a9a292` (dříve `#d9d4c6`), pokroucený strom `#5a4c40` (dříve bledě fialová),
+  procedurální `C.birch`/`C.barkGrey` tmavší; každá kůra má albedo 0,15–0,45 lineárně.
+- **Skála:** spáry na třetině tmavosti, vrstvy 7,5 m s proměnlivou roztečí a úklonem (bez drobného
+  zvlnění, které dělalo „červíky“), svislé pukliny promítané na stěnu a protažené 16× (i na lite
+  terénu, `wCreviceQ`), strmá skála se ze 60 % přiklání k ploché normále trojúhelníku (fasety),
+  prstenec z 50 %. `wRockPalette(p, n)`: oblasti šedé žuly mezi pískovcem a chladná modrošedá nad
+  ~55–120 m. Reliéf: `TERRACE_MIX` 0,3, `CRAG_M` 7; prstenec římsy 0,15, vrstvy 20 m, zubaté
+  hřebeny (až 14 m). Suť po 5 m ve shlucích 1–3 kamenů, balvany na římsách napůl zanořené.
+- **Noc:** svítí jen sklo oken (maska v prostoru modelu, sklo × 0,22, rám × 0,62, záře
+  `(1, 0,42, 0,1)`), teplé světelné tůně (`light-pools.ts`) před okny (3,6 m), lucernami domů
+  (5,2 m) a lampami náměstí (6 m) násobí barvu země (prolnutí dst·src + dst), slábnou 140–260 m.
+- **Výzdoba města (jen vzhled, assety skupiny `detail`):** dům `decor` 7–9 lavička u dveří,
+  vozík u zadní zdi, bedna mrkve u boční zdi; studna `decor` 1–4 tři lavičky, čtyři lampy
+  (procedurální sloup a rameno, `asset.lantern_wall` svítí, tůň a noční světlo), sud jablek a bedna
+  mrkve. Ručně umístěné stromy úžlabiny 1,6× s rozptylem ±35 %. Vzdálená zelená země má trsy trávy
+  stálé velikosti na obrazovce.
+- **Voda:** pěna 1,8 m v ~2 m skvrnách, širší mělčina, mokrý pruh břehu (`shoreWetness`
+  v `terrain-tiles.ts`, ≤ 3 buňky od vody a ≤ 0,9 m nad hladinou), tok z jezera náběhem podle
+  sklonu (0,004–0,07, na druhou). Obří jedle 30 m.
+- **Výkon:** dlaždice dál než 130 m kreslí na vysoké kvalitě lite shader (`LITE_TILE_M`), stínový
+  box se předklání o 35 % po směru pohledu.

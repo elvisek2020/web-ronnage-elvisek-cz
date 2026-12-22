@@ -1,0 +1,62 @@
+/**
+ * M4.11 polish (docs/milestones/M4.11.md §11): the screen rectangles of the solid HUD pieces, so
+ * the world nameplates and loot labels (CSS2D layer under the HUD, render/nameplate-declutter.ts)
+ * can fade where a panel covers them. The HUD is partly translucent (compass, chat, target frame
+ * edges), and a label drawn under it made both unreadable ("Mech 13 m rouk").
+ *
+ * `collectHudOccluders` reads `getBoundingClientRect` of the listed pieces (client px = label
+ * layer px: both layers are fixed at the viewport origin; the UI-scale zoom is already applied by
+ * the browser) and drops hidden ones (zero size). The app calls it a few times a second, never
+ * per frame. `rectsOverlap` is the pure test the declutter applies per label.
+ */
+
+/** A rectangle in label-layer (client) pixels. */
+export interface OccluderRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The HUD pieces that hide labels under them. Panels (`.hud__panel`: menu, status box, target
+ * frame, character panel, skill book, notices), the compass, the minimap ring and plinth, the chat,
+ * the guide card, the vitals row, the action bar and its window buttons, the cast bar, the XP bar,
+ * the run / ping row, the version label, the event and maintenance banners, the inventory and the
+ * waystone panel (M6.2).
+ */
+export const HUD_OCCLUDER_SELECTOR = [
+  '.hud__panel:not(.hud__info--off)',
+  '.nav-compass',
+  '.nav-minimap__frame',
+  '.nav-minimap__plinth',
+  '.chat',
+  '.tutorial-panel',
+  '.vitals',
+  '.action-bar',
+  '.hud-menu',
+  '.cast-bar',
+  '.xpbar',
+  '.hud__meta',
+  '.hud__version',
+  '.event-banner',
+  '.maintenance-banner',
+  '.inventory-panel',
+  '.travel-panel',
+].join(', ');
+
+/** Do two rectangles overlap (shared edges do not count)? */
+export function rectsOverlap(a: OccluderRect, b: OccluderRect): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** Visible occluder rectangles under `root` (zero-size, i.e. hidden, pieces are left out). */
+export function collectHudOccluders(root: ParentNode): OccluderRect[] {
+  const out: OccluderRect[] = [];
+  for (const node of root.querySelectorAll(HUD_OCCLUDER_SELECTOR)) {
+    const rect = node.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0)) continue;
+    out.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+  }
+  return out;
+}

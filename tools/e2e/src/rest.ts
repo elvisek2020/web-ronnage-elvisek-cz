@@ -5,12 +5,21 @@
  * 1. A fresh verified rune mage joins and gets `sit_state {sitting: false, regenFactor: 3}`.
  * 2. `sit {sit: true}` -> `sit_state {sitting: true, reason: 'command'}`; the own `players` entry
  *    has `sitting: true` (others see the posture).
- * 3. `move_to` towards the town gate -> `sit_state {sitting: false, reason: 'action'}` and a `path`.
+ * 3. M4.9 (stand up first, docs/milestones/M4.9.md §7): seated `move_to` towards the town gate ->
+ *    `move_rejected {reason: 'immobile', i18nKey: 'error.sit_stand_first'}`, no `sit_state`, own
+ *    `players` entry still `sitting: true`; a new `steer` intent -> the same, its heartbeats are not
+ *    answered again; an `attack` on a mob out of reach (when one is in view) -> `combat_rejected
+ *    {out_of_range, error.sit_stand_first}`; `sit {sit: false}` -> `sit_state {sitting: false,
+ *    reason: 'command'}`; `move_to` -> `path`.
  * 4. In the beginner meadow it attacks a passive mob; right after the first swing (`combat_events`
  *    with the own character as `src` or `dst`) `sit {sit: true}` -> `sit_rejected {in_combat}`.
  * 5. After the kill (more fights, at most `REST_LIMITS.maxFights` = 4, until the HP deficit is big
- *    enough to measure) it waits `out_of_combat_s` + 1 s, measures the HP regeneration rate
+ *    enough to measure; a smaller deficit after the last fight shrinks both measurement windows,
+ *    `measurementWindows`) it waits `out_of_combat_s` + 1 s, measures the HP regeneration rate
  *    standing, sits down and measures it seated: seated ≥ 2.5 × standing (expected 3×).
+ *    Still seated in the meadow, an `attack` on a living mob out of reach (but within
+ *    `max_target_distance_m`) -> `combat_rejected {out_of_range, error.sit_stand_first}` and the
+ *    character keeps sitting (skipped with a log line when no such mob is in view).
  * 6. `sit {sit: false}` -> `sit_state {sitting: false, reason: 'command'}`.
  *
  * Rates come from the arrival times of the `vitals` messages (HP rises by whole points, so the rate
@@ -20,8 +29,12 @@
 import { randomBytes, randomInt } from 'node:crypto';
 import {
   API_ROUTES,
+  type CombatRejectedMessage,
   MetaResponseSchema,
+  type MobStateView,
+  type MoveRejectedMessage,
   PROTOCOL_VERSION,
+  SIT_STAND_FIRST_I18N_KEY,
   type SitChangeReason,
   type SitStateMessage,
 } from '@ronnage/protocol';
@@ -32,7 +45,7 @@ import type { E2eOptions } from './m1';
 import { join, ownPosition, prepareActor, requestMove, type Joined } from './m2';
 import { describeMobs, describeOwn, ownDead, walkRoute } from './m3';
 import { fightMob } from './m4';
-import { formatPoint } from './movement';
+import { distance, formatPoint, type Point } from './movement';
 import { PLAY_POINTS, PLAY_ROUTES, pickBeginnerMob } from './play';
 import type { ZoneClient } from './zone';
 
@@ -46,7 +59,18 @@ export const REST_CONTENT = {
   hpPctPerS: 0.02,
   /** Acceptance: the seated rate must be at least this multiple of the standing one (§10.1). */
   minRatio: 2.5,
+  /** M4.9: `i18nKey` of a movement intent refused while seated (protocol `SIT_STAND_FIRST_I18N_KEY`). */
+  standFirstKey: SIT_STAND_FIRST_I18N_KEY,
+  /** content/classes/rune_mage.yaml `combat.attack_range` (the scenario's class). */
+  mageAttackRangeM: 10,
+  /** balance.combat.range_tolerance_m */
+  rangeToleranceM: 0.5,
+  /** balance.combat.max_target_distance_m (farther targets answer a plain `out_of_range`). */
+  maxTargetDistanceM: 40,
 } as const;
+
+/** M4.9: a far mob must be this much beyond the reach / inside the target limit (mobs wander). */
+export const FAR_MOB_MARGIN_M = 4;
 
 /** M7: beginner mobs that never flee (content/mobs/*.yaml without `ai.flee`), tried first. */
 export const REST_PREFERRED_MOBS: readonly string[] = ['mob.moss_beetle'];
@@ -70,11 +94,22 @@ export const REST_LIMITS = {
   standingWindow: 3_000,
   /** Seated measurement window. */
   seatedWindow: 2_000,
+  /**
+   * Shortest windows when the fights left a smaller deficit (the windows shrink proportionally,
+   * `measurementWindows`): still several whole-HP changes at the content's rates.
+   */
+  minStandingWindow: 1_800,
+  minSeatedWindow: 1_000,
   /** Every window needs at least this many HP changes for a rate. */
   minSamples: 3,
   /** Extra HP deficit (share of maxHp) on top of what both windows regenerate. */
   deficitMarginShare: 0.04,
+  /** M4.9: how long the refused steer intent keeps sending heartbeats before the release. */
+  steerHeartbeatWindow: 1_000,
 } as const;
+
+/** M4.9: steering angle east (+X) in the `heading` convention (0 = +Z, 16384 = +X). */
+const STEER_EAST = 16384;
 
 /** Letters for generated character names (letters only, balance.character.name). */
 const NAME_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
@@ -160,6 +195,37 @@ export function requiredDeficit(maxHp: number): number {
   return Math.ceil(standing + seated + maxHp * REST_LIMITS.deficitMarginShare);
 }
 
+/** Lengths of the standing and seated measurement windows in ms. */
+export interface MeasurementWindows {
+  readonly standing: number;
+  readonly seated: number;
+}
+
+/**
+ * Windows that the HP deficit allows: the full windows when the deficit reaches
+ * `requiredDeficit`, otherwise both shrunk by the same share (the margin stays), never below the
+ * minimum windows; null when even the minimum windows would regenerate the HP to the maximum. Pure.
+ */
+export function measurementWindows(deficit: number, maxHp: number): MeasurementWindows | null {
+  const full: MeasurementWindows = {
+    standing: REST_LIMITS.standingWindow,
+    seated: REST_LIMITS.seatedWindow,
+  };
+  const needed = requiredDeficit(maxHp);
+  if (deficit >= needed) return full;
+  const perS = maxHp * REST_CONTENT.hpPctPerS;
+  const margin = maxHp * REST_LIMITS.deficitMarginShare;
+  const regenOf = (w: MeasurementWindows): number =>
+    (perS * w.standing) / 1000 + (perS * REST_CONTENT.sitFactor * w.seated) / 1000;
+  const share = (deficit - margin) / regenOf(full);
+  if (!(share > 0)) return null;
+  const windows: MeasurementWindows = {
+    standing: Math.max(REST_LIMITS.minStandingWindow, Math.floor(full.standing * share)),
+    seated: Math.max(REST_LIMITS.minSeatedWindow, Math.floor(full.seated * share)),
+  };
+  return regenOf(windows) + margin <= deficit ? windows : null;
+}
+
 /**
  * Checks the two measured rates: both positive, seated ≥ `minRatio` × standing. Returns an error
  * description or null. Pure.
@@ -195,6 +261,80 @@ async function expectSitState(
   );
 }
 
+/** M4.9: whether a `move_rejected` is the "stand up first" refusal (`immobile` + the key). Pure. */
+export function isStandFirstMove(rejected: MoveRejectedMessage | undefined): boolean {
+  return rejected?.reason === 'immobile' && rejected.i18nKey === REST_CONTENT.standFirstKey;
+}
+
+/** M4.9: whether a `combat_rejected` is the seated far-attack refusal. Pure. */
+export function isStandFirstAttack(rejected: CombatRejectedMessage | undefined): boolean {
+  return (
+    rejected?.action === 'attack' &&
+    rejected.reason === 'out_of_range' &&
+    rejected.i18nKey === REST_CONTENT.standFirstKey
+  );
+}
+
+/**
+ * M4.9: the nearest living mob that is clearly out of the rune mage's reach (attack range +
+ * tolerance + `FAR_MOB_MARGIN_M`) but clearly inside `max_target_distance_m` (− the margin), so a
+ * seated attack on it can only be refused as "stand up first". Undefined when none. Pure.
+ */
+export function pickFarMob(mobs: readonly MobStateView[], own: Point): MobStateView | undefined {
+  const min = REST_CONTENT.mageAttackRangeM + REST_CONTENT.rangeToleranceM + FAR_MOB_MARGIN_M;
+  const max = REST_CONTENT.maxTargetDistanceM - FAR_MOB_MARGIN_M;
+  let best: MobStateView | undefined;
+  for (const mob of mobs) {
+    if (mob.dead) continue;
+    const d = distance(own, mob);
+    if (d < min || d > max) continue;
+    if (!best || d < distance(own, best)) best = mob;
+  }
+  return best;
+}
+
+/**
+ * M4.9: while seated, an `attack` on a mob out of reach is refused with `combat_rejected
+ * {out_of_range, error.sit_stand_first}`; nothing starts and the character keeps sitting. Returns
+ * false (after a log line) when no suitable mob is in view.
+ */
+async function checkSeatedFarAttack(joined: Joined, log: (line: string) => void): Promise<boolean> {
+  const { zone } = joined;
+  const own = ownPosition(joined);
+  const mob = own ? pickFarMob(zone.mobs(), own) : undefined;
+  if (!own || !mob) {
+    log('  no living mob out of reach in view: seated far attack not checked here');
+    return false;
+  }
+  const rejectionsBefore = zone.combatRejections.length;
+  const autoAttacksBefore = zone.autoAttacks.length;
+  const sitStatesBefore = zone.sitStates.length;
+  zone.attack(mob.id);
+  const rejected = await waitFor(
+    `${zone.label}: combat_rejected for the seated attack on ${mob.templateId} #${mob.id}`,
+    TIMEOUTS.message,
+    () => zone.combatRejections[rejectionsBefore],
+    () => `${describeOwn(joined)}, mob at ${formatPoint(mob)}`,
+  );
+  check(
+    isStandFirstAttack(rejected),
+    `${zone.label}: seated attack ${distance(own, mob).toFixed(1)} m away answered ${JSON.stringify(rejected)}, expected out_of_range + ${REST_CONTENT.standFirstKey}`,
+  );
+  await sleep(300);
+  check(
+    zone.sitStates.length === sitStatesBefore && zone.player(joined.self)?.sitting === true,
+    `${zone.label}: the refused attack stood the character up (${JSON.stringify(zone.sitStates.slice(sitStatesBefore))})`,
+  );
+  check(
+    !zone.autoAttacks.slice(autoAttacksBefore).some((a) => a.target === mob.id),
+    `${zone.label}: the refused seated attack started an auto-attack`,
+  );
+  log(
+    `  seated attack on ${mob.templateId} #${mob.id} ${distance(own, mob).toFixed(1)} m away -> combat_rejected {out_of_range, ${REST_CONTENT.standFirstKey}}`,
+  );
+  return true;
+}
+
 /** The HP deficit of the own character (maxHp - hp), from the latest `vitals`. */
 function deficitOf(zone: ZoneClient): { deficit: number; maxHp: number } {
   const vitals = zone.vitals;
@@ -207,7 +347,10 @@ function deficitOf(zone: ZoneClient): { deficit: number; maxHp: number } {
  * combat event and expects `sit_rejected {in_combat}`. Stops once the HP deficit is enough for the
  * measurement.
  */
-async function fightForDeficit(joined: Joined, log: (line: string) => void): Promise<void> {
+async function fightForDeficit(
+  joined: Joined,
+  log: (line: string) => void,
+): Promise<MeasurementWindows> {
   const { zone } = joined;
   let inCombatChecked = false;
   for (let fight = 1; fight <= REST_LIMITS.maxFights; fight++) {
@@ -268,10 +411,20 @@ async function fightForDeficit(joined: Joined, log: (line: string) => void): Pro
     const { deficit, maxHp } = deficitOf(zone);
     const needed = requiredDeficit(maxHp);
     log(`  fight ${fight} ended (${result}): HP ${maxHp - deficit}/${maxHp}, deficit ${deficit}`);
-    if (deficit >= needed) return;
-    log(`  deficit ${deficit} < ${needed} HP needed for the measurement: next fight`);
+    if (deficit >= needed) return measurementWindows(deficit, maxHp)!;
+    if (fight < REST_LIMITS.maxFights) {
+      log(`  deficit ${deficit} < ${needed} HP needed for the measurement: next fight`);
+    }
   }
   const { deficit, maxHp } = deficitOf(zone);
+  const shorter = measurementWindows(deficit, maxHp);
+  if (shorter) {
+    log(
+      `  deficit ${deficit} < ${requiredDeficit(maxHp)} HP: shorter windows ` +
+        `${shorter.standing} ms standing, ${shorter.seated} ms seated`,
+    );
+    return shorter;
+  }
   throw new E2eError(
     `${zone.label}: HP deficit ${deficit}/${maxHp} after ${REST_LIMITS.maxFights} fights, ` +
       `${requiredDeficit(maxHp)} HP needed to measure the regeneration`,
@@ -319,17 +472,62 @@ export async function runRest(options: E2eOptions): Promise<void> {
       () => describeOwn(r),
     );
 
-    // 3. move_to stands up --------------------------------------------------------------------
+    // 3. Stand up first (M4.9) -------------------------------------------------------------
     log(
-      `3. move_to ${formatPoint(PLAY_POINTS.gate)} -> sit_state {sitting: false, reason: action}`,
+      `3. seated move_to ${formatPoint(PLAY_POINTS.gate)}, new steer -> move_rejected {immobile, ${REST_CONTENT.standFirstKey}}`,
     );
     from = zone.sitStates.length;
+    const pathsBefore = zone.paths.length;
+    const refused = await requestMove(r, PLAY_POINTS.gate);
+    check(
+      !refused.path && isStandFirstMove(refused.rejected),
+      `R: seated move_to answered ${JSON.stringify(refused.path ?? refused.rejected)}, expected move_rejected {immobile, ${REST_CONTENT.standFirstKey}}`,
+    );
+    // A new steering intent (keys held), with heartbeats every 200 ms like the client.
+    const steerSeq = zone.steer(STEER_EAST);
+    const steerRefusal = await waitFor(
+      `R: move_rejected for the seated steer (seq ${steerSeq})`,
+      TIMEOUTS.message,
+      () => zone.moveRejections.find((m) => m.seq === steerSeq),
+      () => describeOwn(r),
+    );
+    check(
+      isStandFirstMove(steerRefusal),
+      `R: seated steer answered ${JSON.stringify(steerRefusal)}, expected immobile + ${REST_CONTENT.standFirstKey}`,
+    );
+    await sleep(REST_LIMITS.steerHeartbeatWindow);
+    zone.steer(null, { heartbeat: false });
+    await sleep(300);
+    check(
+      zone.moveRejections.filter((m) => m.seq === steerSeq).length === 1,
+      `R: heartbeats of the refused steer were answered again (${JSON.stringify(zone.moveRejections)})`,
+    );
+    check(
+      zone.sitStates.length === from,
+      `R: a refused movement intent changed the seated state (${JSON.stringify(zone.sitStates.slice(from))})`,
+    );
+    check(
+      zone.paths.length === pathsBefore,
+      `R: a refused movement intent produced a path (${JSON.stringify(zone.paths.slice(pathsBefore))})`,
+    );
+    check(
+      zone.player(r.self)?.sitting === true && zone.player(r.self)?.moving === false,
+      `R: not seated in place after the refused intents (${describeOwn(r)})`,
+    );
+    log('  move_to and steer refused, heartbeats ignored, still seated');
+    await checkSeatedFarAttack(r, log);
+
+    log(
+      `   sit {sit: false} -> sit_state {command}, then move_to ${formatPoint(PLAY_POINTS.gate)}`,
+    );
+    from = zone.sitStates.length;
+    zone.sit(false);
+    await expectSitState(zone, from, false, 'command');
     const answer = await requestMove(r, PLAY_POINTS.gate);
     check(
       answer.path,
-      `R: move_to ${formatPoint(PLAY_POINTS.gate)} rejected (${answer.rejected?.reason}) at ${describeOwn(r)}`,
+      `R: move_to ${formatPoint(PLAY_POINTS.gate)} after standing up rejected (${JSON.stringify(answer.rejected)}) at ${describeOwn(r)}`,
     );
-    await expectSitState(zone, from, false, 'action');
     await waitFor(
       'R: own PlayerState.sitting false while walking',
       TIMEOUTS.visibility,
@@ -340,7 +538,7 @@ export async function runRest(options: E2eOptions): Promise<void> {
     // 4.-5. Fight (sit refused in combat), measure regeneration -----------------------------
     log('4. walk to the beginner meadow, fight: sit right after a swing is refused');
     check((await walkRoute(r, PLAY_ROUTES.spawnToMeadow)) === 'arrived', 'R died on the way');
-    await fightForDeficit(r, log);
+    const windows = await fightForDeficit(r, log);
     check(
       zone.levelUps.length === 0,
       'R: a level-up refilled the HP during the fights (beginner XP changed? lower REST_LIMITS.maxFights)',
@@ -353,7 +551,7 @@ export async function runRest(options: E2eOptions): Promise<void> {
     if (measureFrom > Date.now()) await sleep(measureFrom - Date.now());
     check(zone.sitState?.sitting === false, 'R: seated before the standing window');
     const standingFrom = Date.now();
-    await sleep(REST_LIMITS.standingWindow);
+    await sleep(windows.standing);
     const standingTo = Date.now();
     from = zone.sitStates.length;
     zone.sit(true);
@@ -363,7 +561,7 @@ export async function runRest(options: E2eOptions): Promise<void> {
       `R: sit_state.regenFactor ${seatedState.regenFactor}, content expects ${REST_CONTENT.sitFactor}`,
     );
     const seatedFrom = Date.now();
-    await sleep(REST_LIMITS.seatedWindow);
+    await sleep(windows.seated);
     const seatedTo = Date.now();
     const samples = hpSamplesOf(zone.vitalsLog, zone.vitalsTimes);
     const standing = regenRate(samples, standingFrom, standingTo);
@@ -377,6 +575,8 @@ export async function runRest(options: E2eOptions): Promise<void> {
       `  standing ${standing?.toFixed(2)} HP/s, seated ${seated?.toFixed(2)} HP/s ` +
         `(${((seated ?? 0) / (standing ?? 1)).toFixed(2)}×)`,
     );
+    // M4.9: still seated in the meadow, an attack on a mob out of reach is refused.
+    await checkSeatedFarAttack(r, log);
 
     // 6. Stand up -----------------------------------------------------------------------------
     log('6. sit {sit: false} -> sit_state {sitting: false, reason: command}');

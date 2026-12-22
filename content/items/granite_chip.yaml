@@ -1,0 +1,8 @@
+# M6.2: regional material of highland (sold to traders from M6).
+id: item.granite_chip
+name_key: item.granite_chip.name
+type: material
+rarity: common
+icon: ore
+price: 28
+stackable: true

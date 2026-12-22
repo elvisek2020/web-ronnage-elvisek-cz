@@ -19,10 +19,13 @@ export function bakedSkillCatalog(): SkillCatalog | null {
   return typeof __SKILL_CATALOG__ === 'undefined' ? null : __SKILL_CATALOG__;
 }
 
-/** Slots of the M4.8.1 bar, used when there is no catalog (older bundle). */
-export const FALLBACK_HOTBAR_SLOTS = 5;
+/**
+ * Bar slots used when there is no catalog (older bundle): the M4.9 content's ten (M4.8.1 and M7
+ * had five), so the bar matches the server's `hotbar` of the same release.
+ */
+export const FALLBACK_HOTBAR_SLOTS = 10;
 
-/** Hotbar size of a catalog (`balance.skills.hotbar_slots`), the M4.8.1 five without one. */
+/** Hotbar size of a catalog (`balance.skills.hotbar_slots`), `FALLBACK_HOTBAR_SLOTS` without one. */
 export function hotbarSlotsOf(catalog: SkillCatalog | null): number {
   const slots = catalog?.hotbarSlots;
   return typeof slots === 'number' &&
@@ -85,7 +88,7 @@ export function knownAtLevel(
  */
 export const TEST_SKILL_CATALOG: SkillCatalog = {
   gcdS: 1,
-  hotbarSlots: 5,
+  hotbarSlots: 10,
   skills: {
     'skill.heavy_blow': {
       id: 'skill.heavy_blow',

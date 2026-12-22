@@ -17,7 +17,7 @@ import {
   markInCombat,
   type CombatStats,
 } from '../vitals';
-import { COMBAT_MODULE_ID, distanceXZ, stopAutoAttack } from './api';
+import { COMBAT_MODULE_ID, distanceXZ, reachOf, stopAutoAttack } from './api';
 import { AutoAttack, SwingTimer } from './components';
 import { COMBAT_SECTION } from './types';
 
@@ -136,7 +136,7 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
     return;
   }
   // 2. in reach: halt, face, swing
-  const reach = stats.attackRange + rules.range_tolerance_m;
+  const reach = reachOf(stats, ctx);
   if (d <= reach) {
     // Any running path ends in reach: the combat approach, and also an own `move_to` path when
     // the attack was started while walking (that path does not cancel the attack).

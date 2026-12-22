@@ -236,8 +236,9 @@ describe('SkillRulesSchema', () => {
     expect(at({ max_effects_per_entity: 0 })).toBe(false);
     expect(at({ max_effects_per_entity: 33 })).toBe(false);
     expect(at({ hotbar_slots: 1 })).toBe(false);
-    // Review fix architecture-4: at most the client's slot keys (HOTBAR_SLOT_BOUNDS.max = 5).
-    expect(at({ hotbar_slots: 6 })).toBe(false);
+    // Review fix architecture-4: at most the client's slot keys (M4.9: HOTBAR_SLOT_BOUNDS.max = 10).
+    expect(at({ hotbar_slots: 11 })).toBe(false);
+    expect(at({ hotbar_slots: 10 })).toBe(true);
     expect(at({ hotbar_slots: 5 })).toBe(true);
     expect(at({ interrupt_on_damage: 'no' })).toBe(false);
   });

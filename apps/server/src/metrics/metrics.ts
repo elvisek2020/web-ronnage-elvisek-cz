@@ -1,4 +1,5 @@
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
+import { createWorldMetrics, type WorldMetrics } from './world-metrics'; // M6.2
 
 /** Prometheus metrics of one server process (own registry, so tests can create many). */
 export interface ServerMetrics {
@@ -30,7 +31,7 @@ export interface ServerMetrics {
   /**
    * HTTP requests rejected by a rate limit; route: register | login | refresh | characters |
    * verify_email | resend_verification (M4.1) | password_reset_request | password_reset_confirm |
-   * bug_report (P1)
+   * bug_report (P1) | characters_delete (M4.11)
    */
   readonly httpRateLimited: Counter<'route'>;
   /**
@@ -39,6 +40,11 @@ export interface ServerMetrics {
    * are counted)
    */
   readonly charactersCreated: Counter<'result'>;
+  /**
+   * M4.11 (ADR 0042): `DELETE /api/characters/:id` attempts. result: ok | invalid_request |
+   * confirm_mismatch | not_found | online | rate_limited | email_not_verified | error
+   */
+  readonly charactersDeleted: Counter<'result'>;
   /**
    * result: ok | outdated | invalid | unauthorized | email_not_verified (M4.1) | banned (M4.7) |
    * maintenance (P1.2) | character_not_found | duplicate | error
@@ -164,6 +170,11 @@ export interface ServerMetrics {
   readonly sitRequests: Counter<'result'>;
   /** Seated characters that stood up; reason: command | action | attacked | died */
   readonly standUps: Counter<'reason'>;
+  /**
+   * M4.9 (docs/milestones/M4.9.md §6.4): movement intents refused because the character sits
+   * ("stand up first"); intent: move | steer | attack | pickup
+   */
+  readonly standFirstRefusals: Counter<'intent'>;
 
   // --- P1.2: announced maintenance (ADR 0026, docs/milestones/P1.2.md §7) ---
   /** 0 = no open window, 1 = scheduled (countdown), 2 = closed (joins refused with 4010). */
@@ -204,6 +215,8 @@ export interface ServerMetrics {
   readonly lootRejected: Counter<'reason'>;
   /** Drops on the ground now. */
   readonly lootOnGround: Gauge<'zone'>;
+  /** M4.10 (ADR 0035): committed pickups; mode: auto (automatic pickup) | manual */
+  readonly lootPickups: Counter<'mode'>;
   /**
    * InventoryService transactions; reason: ledger reason, result: ok | conflict | already_claimed |
    * invalid_state | not_found | db_error
@@ -246,6 +259,8 @@ export interface ServerMetrics {
   readonly xpBoostFactor: Gauge<'zone'>;
   /** `events` CLI requests applied by the server; action: start | stop | xp, result: EventRequestResult */
   readonly eventRequests: Counter<'action' | 'result'>;
+  /** M6.2: waystones, discoveries, respawn points, dormancy, A* windows (world-metrics.ts). */
+  readonly world: WorldMetrics;
 }
 
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
@@ -338,6 +353,12 @@ export function createMetrics(): ServerMetrics {
     charactersCreated: new Counter({
       name: 'ronnage_characters_created_total',
       help: 'Character creation attempts by result',
+      labelNames: ['result'],
+      registers,
+    }),
+    charactersDeleted: new Counter({
+      name: 'ronnage_characters_deleted_total',
+      help: 'Character deletion attempts by result (M4.11)',
       labelNames: ['result'],
       registers,
     }),
@@ -569,6 +590,12 @@ export function createMetrics(): ServerMetrics {
       labelNames: ['reason'],
       registers,
     }),
+    standFirstRefusals: new Counter({
+      name: 'ronnage_stand_first_refusals_total',
+      help: 'Movement intents refused while seated by intent (move, steer, attack, pickup) (M4.9)',
+      labelNames: ['intent'],
+      registers,
+    }),
     // --- P1.2 ---
     maintenanceState: new Gauge({
       name: 'ronnage_maintenance_state',
@@ -657,6 +684,13 @@ export function createMetrics(): ServerMetrics {
       name: 'ronnage_loot_on_ground',
       help: 'Ground drops lying in a zone',
       labelNames: ['zone'],
+      registers,
+    }),
+    // --- M4.10 ---
+    lootPickups: new Counter({
+      name: 'ronnage_loot_pickups_total',
+      help: 'Committed loot pickups by mode (auto, manual)',
+      labelNames: ['mode'],
       registers,
     }),
     inventoryTx: new Counter({
@@ -761,5 +795,6 @@ export function createMetrics(): ServerMetrics {
       labelNames: ['action', 'result'],
       registers,
     }),
+    world: createWorldMetrics(registers), // M6.2
   };
 }

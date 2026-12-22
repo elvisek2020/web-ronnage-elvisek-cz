@@ -18,12 +18,28 @@
  *
  * Per frame the update allocates nothing in proportion to the labels: the nameplate and bubble
  * refs are owned by the figures, the boxes, the result map and the layout scratch are reused.
+ *
+ * M4.11 polish: the HUD is drawn over the label layer and is partly translucent (compass, chat,
+ * target frame), so a label under a HUD piece made both unreadable. `setOccluders` takes the HUD
+ * rectangles (label-layer px, refreshed a few times a second by the app); a label (and its speech
+ * bubble) whose drawn box overlaps one gets `LABEL_UNDER_HUD_CLASS`, which fades it (hud.css).
  */
 import { Vector3, type Camera, type Object3D } from 'three';
 import { easeShift, labelSortBias, layoutLabels, type LabelLayoutOptions } from './label-layout';
 
 /** How often cached element sizes are refreshed without a `sizeKey` change (ms). */
 export const MEASURE_INTERVAL_MS = 500;
+
+/** Class of a label (and its bubble) drawn under a HUD piece (faded by hud.css). */
+export const LABEL_UNDER_HUD_CLASS = 'label--under-hud';
+
+/** A HUD rectangle in label-layer px (ui/hud-occluders.ts `OccluderRect`). */
+export interface LabelOccluder {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
 
 /** A nameplate that takes part in the layout (players and mobs share the entity id space). */
 export interface NameplateRef {
@@ -69,6 +85,8 @@ interface ShiftState {
   written: string;
   bubble: HTMLElement | null;
   bubbleWritten: string;
+  /** The label carries `LABEL_UNDER_HUD_CLASS` (written only on a change). */
+  under: boolean;
   /** Frame stamp of the last update that saw the label. */
   frame: number;
 }
@@ -128,6 +146,7 @@ export class NameplateDeclutter {
   private readonly entries: Entry[] = [];
   private readonly rects: Box[] = [];
   private readonly targets = new Map<number, number>();
+  private occluders: readonly LabelOccluder[] = [];
   private entryCount = 0;
   private frame = 0;
   /** Whether the previous update held the targets for an unplaced bubble (at most one frame). */
@@ -135,6 +154,16 @@ export class NameplateDeclutter {
 
   constructor(options: LabelLayoutOptions = {}) {
     this.layoutOptions = { minTopPx: 0, ...options };
+  }
+
+  /** The HUD rectangles labels fade under (label-layer px; empty = none). */
+  setOccluders(rects: readonly LabelOccluder[]): void {
+    this.occluders = rects;
+  }
+
+  /** Whether a label is currently faded under the HUD (tests, debug). */
+  underHud(id: number): boolean {
+    return this.states.get(id)?.under ?? false;
   }
 
   /** Number of labels with a shift state (tests, debug). */
@@ -231,6 +260,7 @@ export class NameplateDeclutter {
           written: '',
           bubble: null,
           bubbleWritten: '',
+          under: false,
           frame,
         };
         this.states.set(ref.id, state);
@@ -246,7 +276,10 @@ export class NameplateDeclutter {
       }
       const bubbleElement = bubble?.element ?? null;
       if (bubbleElement !== state.bubble) {
-        if (state.bubble) state.bubble.style.translate = '';
+        if (state.bubble) {
+          state.bubble.style.translate = '';
+          state.bubble.classList.remove(LABEL_UNDER_HUD_CLASS);
+        }
         state.bubble = bubbleElement;
         state.bubbleWritten = '';
       }
@@ -254,6 +287,18 @@ export class NameplateDeclutter {
         state.bubble.style.translate = value;
         state.bubbleWritten = value;
       }
+      const rect = entry.rect;
+      const under = this.covered(
+        rect.left,
+        rect.top - state.current,
+        rect.right,
+        rect.bottom - state.current,
+      );
+      if (under !== state.under) {
+        state.under = under;
+        state.element.classList.toggle(LABEL_UNDER_HUD_CLASS, under);
+      }
+      if (state.bubble) state.bubble.classList.toggle(LABEL_UNDER_HUD_CLASS, under);
     }
     // Drop the references the reused entries hold (removed figures can be collected).
     for (let i = 0; i < this.entryCount; i++) {
@@ -296,6 +341,16 @@ export class NameplateDeclutter {
   private release(state: ShiftState): void {
     if (state.written !== '') state.element.style.translate = '';
     if (state.bubble && state.bubbleWritten !== '') state.bubble.style.translate = '';
+    if (state.under) state.element.classList.remove(LABEL_UNDER_HUD_CLASS);
+    state.bubble?.classList.remove(LABEL_UNDER_HUD_CLASS);
+  }
+
+  /** Does the box overlap a HUD rectangle (shared edges do not count)? */
+  private covered(left: number, top: number, right: number, bottom: number): boolean {
+    for (const o of this.occluders) {
+      if (left < o.right && o.left < right && top < o.bottom && o.top < bottom) return true;
+    }
+    return false;
   }
 
   /**

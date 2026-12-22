@@ -122,6 +122,11 @@ body {
   text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
 }
 
+/* The label comes after the screens in the DOM, so it would lie over the world atlas. */
+.hud:has(.overlay--fullscreen) .hud__version {
+  visibility: hidden;
+}
+
 /* --- panels and forms --------------------------------------------------------------------- */
 
 .panel {
@@ -153,8 +158,20 @@ body {
 
 .panel__title {
   margin: 0 0 4px;
+  /* M4.11 round 2: one title style for every window, the gold serif of the game menu. */
+  font-family: var(
+    --shell-serif,
+    Cinzel,
+    'Iowan Old Style',
+    'Palatino Linotype',
+    Palatino,
+    Georgia,
+    serif
+  );
+  font-weight: 600;
+  color: var(--shell-gold, #f3dc9a);
   font-size: 24px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
 }
 
 .panel__header .panel__title {
@@ -452,9 +469,8 @@ body {
 
 /* --- world HUD ------------------------------------------------------------------------------- */
 
+/* M4.11: the info box and the menu button sit in the top-left column (styles/hud-layout.css). */
 .hud__info {
-  top: 12px;
-  left: 12px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -475,13 +491,6 @@ body {
 .hud__players {
   font-size: 13px;
   color: var(--hud-muted);
-}
-
-.hud__menu {
-  top: 12px;
-  right: 12px;
-  display: flex;
-  gap: 6px;
 }
 
 .hud__dot {
@@ -544,27 +553,12 @@ body {
   top: 144px;
 }
 
-.hud__hint {
-  position: absolute;
-  bottom: 20px;
-  left: 12px;
-  /* M4.8.1: always one line. A wrapped hint ran into the run pill and ping (.hud__meta sits at a
-     fixed 40px above the bottom); the width leaves room for the version label bottom right, and
-     on narrow screens the end is cut with an ellipsis (all keys are in Esc -> Ovládání). The
-     `vw` inside the zoomed .hud is not divided by --ui-scale, so the width does it (as
-     tutorial.css). */
-  max-width: min(calc(100vw / var(--ui-scale, 1) - 180px), 780px);
-  overflow: hidden;
-  margin: 0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 12px;
-  color: var(--hud-muted);
-  /* A light veil keeps the hint readable over the bright M4.3.1 paving and grass. */
-  background: rgb(0 0 0 / 35%);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
+/* The target frame (top 52 px, 74 px with its aggro line) sits over that spot: while it is shown the
+   messages ("Dovednost se ještě obnovuje.") move under it. A margin, so the offsets of the
+   maintenance and event banners stay valid; above a taller frame (cast bar, effects). */
+.screen--world:has(.hud__target:not([hidden])) :is(.hud__notice, .hud__toast) {
+  z-index: 1;
+  margin-top: 50px;
 }
 
 /* --- combat (M3) ------------------------------------------------------------------------------ */
@@ -638,8 +632,8 @@ body {
   font-size: 13px;
 }
 
-/* M4.8.1: the own vitals (HP/MP orbs, action bar, level badge, rest chip) live in
-   styles/orbs.css; `.bar` stays for the target frame. */
+/* M4.8.1: the own vitals live in their own stylesheet (M4.9: rune-crystal gauges, the 10-slot
+   action bar and the level badge in styles/gauges.css); `.bar` stays for the target frame. */
 .bar {
   position: relative;
   height: 16px;
@@ -731,10 +725,6 @@ body {
 
 /* --- progression (M4) ------------------------------------------------------------------------ */
 
-.hud__hint-extra::before {
-  content: ' · ';
-}
-
 .nameplate--player {
   display: flex;
   flex-direction: column;
@@ -799,7 +789,20 @@ body {
 
 .stats__title {
   margin: 0 0 6px;
+  /* M4.11 round 2: one title style for every window, the gold serif of the game menu. */
+  font-family: var(
+    --shell-serif,
+    Cinzel,
+    'Iowan Old Style',
+    'Palatino Linotype',
+    Palatino,
+    Georgia,
+    serif
+  );
+  font-weight: 600;
+  color: var(--shell-gold, #f3dc9a);
   font-size: 17px;
+  letter-spacing: 0.04em;
 }
 
 .stats__heading {
@@ -864,9 +867,14 @@ body {
 /* --- M4.6: first-steps guide slot and the dev latency badge ---------------------------------- */
 
 /*
- * Left column (merge of M4.6 and M4.7): from below the info panel down to the run pill / ping
- * and the controls hint. The character panel (`.hud__stats`) and the minimap own the right side,
- * and the guide's last step asks to open the character panel. The M4.7 chat (ui/chat/chat.css)
+ * Left column (merge of M4.6 and M4.7): from below the top-left column (M4.11: menu button and
+ * status box, `--topleft-bottom` of styles/hud-layout.css; 58 px with the box hidden) down to the
+ * run pill / ping
+ * (M4.9: the controls hint line under them is gone, so the column ends 50 px above the bottom
+ * instead of 66 px). While the bottom cluster is stacked under the chat (narrow HUD, gauges.css
+ * `--cluster-stacked`), the column lifts above it by `--cluster-lift`. The character panel
+ * (`.hud__stats`) and the minimap own the right side, and the guide's last step asks to open the
+ * character panel. The M4.7 chat (ui/chat/chat.css)
  * sits at the bottom with its own height; the M4.6 guide slot above it gets what is left and its
  * card scrolls inside, so the two panels never overlap, whatever the window height, UI scale or
  * chat font. Content aligns to the bottom, so on a window too short even for the chat the column
@@ -874,8 +882,8 @@ body {
  */
 .hud__left {
   position: absolute;
-  top: 160px;
-  bottom: 66px;
+  top: var(--topleft-bottom, 160px);
+  bottom: calc(50px + var(--cluster-lift, 0px));
   left: 12px;
   display: flex;
   flex-direction: column;
@@ -889,7 +897,9 @@ body {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
-  width: min(300px, calc(100vw - 24px));
+  /* M4.11: narrow local widths keep the card clear of the centred 240 px target frame, which the
+     maintenance and event banners can push down to the card's height (`--hud-width`, gauges.css). */
+  width: max(220px, min(300px, calc(var(--hud-width, 100vw) / 2 - 140px)));
   /* Heading and the first line stay visible; the rest of the card scrolls. */
   min-height: 4em;
   pointer-events: none;
@@ -921,4 +931,22 @@ body {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+}
+
+/* M4.11 polish: a world label (nameplate, loot label, speech bubble) under a HUD piece fades
+   (render/nameplate-declutter.ts `LABEL_UNDER_HUD_CLASS`, rectangles from ui/hud-occluders.ts). */
+.labels .label--under-hud {
+  opacity: 0.12;
+}
+
+/* M4.11 round 3: fading out under the HUD is instant (a plate moving into the compass or the
+   target frame never shows over it for the length of a transition); fading back in is eased. */
+@media (prefers-reduced-motion: no-preference) {
+  .labels > * {
+    transition: opacity 0.15s ease-out;
+  }
+
+  .labels > .label--under-hud {
+    transition-duration: 0s;
+  }
 }

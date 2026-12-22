@@ -216,9 +216,9 @@ describe('GM event commands', () => {
   });
 
   it('extend the GM name, reject reason and success key lists at the end', () => {
-    expect(GM_COMMAND_NAMES.slice(-EVENT_GM_COMMAND_NAMES.length)).toEqual([
-      ...EVENT_GM_COMMAND_NAMES,
-    ]);
+    // M4.10 appends its admin commands after the M5.1 ones.
+    const tail = GM_COMMAND_NAMES.slice(0, GM_COMMAND_NAMES.indexOf('who'));
+    expect(tail.slice(-EVENT_GM_COMMAND_NAMES.length)).toEqual([...EVENT_GM_COMMAND_NAMES]);
     for (const [reason, value] of Object.entries(EVENT_GM_REJECT_REASONS)) {
       expect(GM_REJECT_REASONS[reason as keyof typeof GM_REJECT_REASONS]).toEqual(value);
     }

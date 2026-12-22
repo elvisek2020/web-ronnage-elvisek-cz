@@ -49,8 +49,52 @@ describe('M5 content checks', () => {
     );
     expect(messages(drops).join('\n')).toMatch(/does not stack/);
     const loot = await issuesWith('balance.yaml', (s) =>
-      s.replace('despawn_s: 120', 'despawn_s: 20'),
+      // M4.10: content/balance.yaml has protect_s 10, despawn_s 15.
+      s.replace('despawn_s: 15', 'despawn_s: 8'),
     );
     expect(messages(loot).join('\n')).toMatch(/greater than loot.protect_s/);
+  });
+});
+
+describe('M4.10 loot rule checks', () => {
+  const lootIssues = async (edit: (source: string) => string) =>
+    messages(await issuesWith('balance.yaml', edit)).join('\n');
+
+  it('accepts the content numbers (protect 10 s, lifetime 15 s, radius 3.5 m, warning 5 s)', async () => {
+    const source = await readFile(join(REAL_CONTENT, 'balance.yaml'), 'utf8');
+    for (const line of [
+      'protect_s: 10',
+      'despawn_s: 15',
+      'auto_pickup_radius_m: 3.5',
+      'expiry_warning_s: 5',
+    ]) {
+      expect(source).toContain(line);
+    }
+    expect(await lootIssues((s) => s)).toBe('');
+  });
+
+  it('keeps the auto pickup radius between pickup_range_m and nearest_radius_m', async () => {
+    expect(
+      await lootIssues((s) => s.replace('auto_pickup_radius_m: 3.5', 'auto_pickup_radius_m: 2')),
+    ).toMatch(/loot\.auto_pickup_radius_m must be >= loot\.pickup_range_m/);
+    expect(
+      await lootIssues((s) => s.replace('auto_pickup_radius_m: 3.5', 'auto_pickup_radius_m: 13')),
+    ).toMatch(/loot\.auto_pickup_radius_m must be <= loot\.nearest_radius_m/);
+    // The edges are allowed.
+    expect(
+      await lootIssues((s) => s.replace('auto_pickup_radius_m: 3.5', 'auto_pickup_radius_m: 2.5')),
+    ).toBe('');
+    expect(
+      await lootIssues((s) => s.replace('auto_pickup_radius_m: 3.5', 'auto_pickup_radius_m: 12')),
+    ).toBe('');
+  });
+
+  it('starts the expiry warning inside the lifetime', async () => {
+    expect(
+      await lootIssues((s) => s.replace('expiry_warning_s: 5', 'expiry_warning_s: 15')),
+    ).toMatch(/loot\.expiry_warning_s must be less than loot\.despawn_s/);
+    expect(
+      await lootIssues((s) => s.replace('expiry_warning_s: 5', 'expiry_warning_s: 14.5')),
+    ).toBe('');
   });
 });

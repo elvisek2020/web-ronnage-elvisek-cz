@@ -39,8 +39,12 @@ export type AssetKind = (typeof ASSET_KINDS)[number];
  * far tree versions, extra decor), fetched only by presets that use them; `lazy` = on demand
  * (creatures on the first mob of that model in the area of interest, audio by the audio engine).
  * `lobby` + `world` together form the first world entry (`budget.first_entry_bytes`).
+ * M6.2 (docs/milestones/M6.2.md §11.7) appends `region`: models of the new regions (new
+ * creatures, landmark and settlement props), fetched when the camera focus comes within
+ * 400 m of where they are used; a procedural stand-in is drawn until they arrive. Outside the
+ * first entry, inside `budget.total_bytes`.
  */
-export const ASSET_LOAD_GROUPS = ['lobby', 'world', 'detail', 'lazy'] as const;
+export const ASSET_LOAD_GROUPS = ['lobby', 'world', 'detail', 'lazy', 'region'] as const;
 export type AssetLoadGroup = (typeof ASSET_LOAD_GROUPS)[number];
 
 /** Folder (relative to the repo root) that `AssetFile.file` paths are relative to. */

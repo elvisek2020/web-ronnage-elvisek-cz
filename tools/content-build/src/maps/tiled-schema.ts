@@ -10,6 +10,13 @@ import { z } from 'zod';
 export const TILED_CELL_SIZE_PROPERTY = 'cell_size_m';
 /** Tileset tile custom property naming the ground type (one of GROUND_TYPES). */
 export const TILED_GROUND_PROPERTY = 'ground';
+/** M6.2: tileset tile custom property naming the biome of the optional `biome` layer (BIOMES). */
+export const TILED_BIOME_PROPERTY = 'biome';
+/**
+ * M6.2 (docs/milestones/M6.2.md §3.2): optional tile layer of region biomes (one tile per 0.5 m
+ * cell, tileset tiles carry the `biome` property). Not in TILED_LAYERS because it is optional.
+ */
+export const TILED_BIOME_LAYER = 'biome';
 
 /** Layer names the importer looks for (each must exist exactly once). */
 export const TILED_LAYERS = {

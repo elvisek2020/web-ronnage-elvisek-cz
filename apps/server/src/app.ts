@@ -48,6 +48,8 @@ export function createGameServer(deps: GameServerDeps): Server {
           createApiRouter({
             ...api,
             saveBarrier: roomDeps.saveBarrier,
+            // M4.11 (ADR 0042): and the character deletion gate (409 while in the zone).
+            ...(roomDeps.characterGate ? { characterGate: roomDeps.characterGate } : {}),
             ...(roomDeps.maintenance ? { maintenance: roomDeps.maintenance } : {}),
           }),
         );

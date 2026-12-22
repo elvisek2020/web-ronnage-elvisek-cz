@@ -51,7 +51,7 @@ describe.skipIf(!url)('persistence (PostgreSQL)', () => {
       is_nullable: string;
       column_default: string | null;
     }>(sql`SELECT data_type, is_nullable, column_default FROM information_schema.columns
-           WHERE table_name = 'character' AND column_name = 'appearance'`);
+           WHERE table_schema = current_schema() AND table_name = 'character' AND column_name = 'appearance'`);
     expect(columns.rows).toEqual([
       { data_type: 'jsonb', is_nullable: 'NO', column_default: "'{}'::jsonb" },
     ]);

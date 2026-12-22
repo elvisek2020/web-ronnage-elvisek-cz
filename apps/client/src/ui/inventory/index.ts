@@ -24,6 +24,8 @@ export function inventoryPanelOpener(
       busy: () => request.net.busy,
       viewer: request.viewer,
       close: () => handle?.close(),
+      // M4.10: „Na lištu“ and dragging usable items onto the action bar.
+      ...(request.hotbar ? { hotbar: request.hotbar } : {}),
       actions: {
         equip: (instanceId) => request.net.equip(instanceId),
         unequip: (slot, toSlot) => request.net.unequip(slot, toSlot),

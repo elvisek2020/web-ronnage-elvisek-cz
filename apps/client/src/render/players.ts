@@ -9,6 +9,9 @@
  * idle/walk/run/attack or cast/hit/death clips; the procedural figure tinted with the appearance
  * colours shows while the model loads, on load errors and on the `low` preset.
  * M4.8: `PlayerSnapshot.sitting` drives the seated pose of the figure (`CharacterFigure.setSitting`).
+ * M4.9 (docs/milestones/M4.9.md §5.2): a seated player's nameplate shows a status line above the
+ * name ("Odpočíváš" on the own character, "Odpočívá" on others, `sittingLabelKey`); the nameplate
+ * follows the lowered head of the seated pose (`CharacterFigure.height`).
  */
 import { MeshBasicMaterial, Mesh, RingGeometry, Group, type Scene, type Vector3 } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -23,7 +26,10 @@ import { equippedGearOf, resolveLook } from './figures/appearance-render';
 import { CharacterFigure } from './figures/character-figure';
 import { InterpolationBuffer, type Pose } from './interpolation';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
+import { FadeIns } from './fade-in';
 import { lerpAngle, smoothingFactor } from './smoothing';
+import { sittingLabelKey } from '../ui/rest-model';
+import '../ui/styles/rest.css';
 
 /** Gap between the head top and the nameplate (m). */
 const NAMEPLATE_GAP = 0.3;
@@ -56,6 +62,10 @@ interface Figure {
   nameplate: HTMLElement;
   nameText: HTMLElement;
   levelText: HTMLElement;
+  /** M4.9: status line above the name (seated label), empty and hidden otherwise. */
+  statusText: HTMLElement;
+  /** i18n key currently shown in `statusText` (null = none). */
+  statusKey: string | null;
   /** Layout ref of the nameplate (declutter); `sizeKey` bumps on every content change. */
   plate: OwnedNameplateRef;
   ring: Mesh;
@@ -95,6 +105,8 @@ export interface LodCandidate {
 
 export class PlayerFigures {
   private readonly figures = new Map<number, Figure>();
+  /** M6.2: figures entering the AOI emerge instead of popping in. */
+  private readonly fadeIns = new FadeIns();
   private selfId: number | null = null;
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
@@ -126,7 +138,10 @@ export class PlayerFigures {
   /** Adds a figure or records a new server state (stamped with the receipt time `nowMs`). */
   upsert(player: PlayerSnapshot, nowMs: number): void {
     let figure = this.figures.get(player.id);
-    if (!figure) figure = this.add(player);
+    if (!figure) {
+      figure = this.add(player);
+      this.fadeIns.begin(player.id, nowMs); // M6.2 fade-in
+    }
     const previous = figure.last;
     figure.last = { ...player };
     figure.buffer.push({
@@ -153,6 +168,7 @@ export class PlayerFigures {
     figure.character.setDead(player.dead, nowMs);
     // M4.8: seated players (own and others) blend into the seated pose.
     figure.character.setSitting(player.sitting);
+    this.writeStatus(figure, player.id === this.selfId);
   }
 
   /** The figure attacked (combat event `src`): attack/cast clip or the procedural lunge. */
@@ -238,6 +254,7 @@ export class PlayerFigures {
     // does not propagate from the parent), so detach the label first.
     figure.label.removeFromParent();
     this.scene.remove(figure.root);
+    this.fadeIns.forget(id);
     figure.character.dispose();
     this.figures.delete(id);
   }
@@ -288,6 +305,7 @@ export class PlayerFigures {
       }
       figure.y = heightAt(figure.x, figure.z);
       figure.root.position.set(figure.x, figure.y, figure.z);
+      this.fadeIns.apply(id, figure.root, figure.nameplate, nowMs); // M6.2 fade-in
       figure.root.rotation.y = figure.heading;
       figure.character.update(dtS, nowMs, {
         walkedM: walked,
@@ -328,6 +346,9 @@ export class PlayerFigures {
     ring.position.y = GROUND_DECAL_Y;
     ring.renderOrder = 1;
 
+    const statusText = document.createElement('span');
+    statusText.className = 'nameplate__status';
+    statusText.hidden = true;
     const nameText = document.createElement('span');
     nameText.className = 'nameplate__name';
     nameText.textContent = player.name;
@@ -335,7 +356,7 @@ export class PlayerFigures {
     levelText.className = 'nameplate__level';
     const nameplate = document.createElement('div');
     nameplate.className = 'nameplate nameplate--player';
-    nameplate.append(nameText, levelText);
+    nameplate.append(statusText, nameText, levelText);
     const label = new CSS2DObject(nameplate);
     label.position.y = character.height + NAMEPLATE_GAP;
     label.center.set(0.5, 1);
@@ -352,6 +373,8 @@ export class PlayerFigures {
       nameplate,
       nameText,
       levelText,
+      statusText,
+      statusKey: null,
       plate: { id: player.id, object: label, element: nameplate, extraLeftPx: 0, sizeKey: 0 },
       ring,
       buffer: new InterpolationBuffer(),
@@ -378,6 +401,18 @@ export class PlayerFigures {
   private markSelf(figure: Figure, self: boolean): void {
     figure.ring.visible = self;
     figure.nameplate.classList.toggle('nameplate--self', self);
+    figure.plate.sizeKey++;
+    this.writeStatus(figure, self);
+  }
+
+  /** M4.9: the seated label ("Odpočíváš" / "Odpočívá"); rewrites only on a change. */
+  private writeStatus(figure: Figure, self: boolean): void {
+    const key = sittingLabelKey(figure.last.sitting, figure.last.dead, self);
+    if (key === figure.statusKey) return;
+    figure.statusKey = key;
+    figure.statusText.textContent = key === null ? '' : this.t(key);
+    figure.statusText.hidden = key === null;
+    figure.nameplate.classList.toggle('nameplate--resting', key !== null);
     figure.plate.sizeKey++;
   }
 }

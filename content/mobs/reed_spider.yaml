@@ -1,0 +1,26 @@
+# M6.2 (marsh, docs/world/greenhollow-world.md §9): Reed spider: pins its prey with a sticky web.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (spider) and rank (normal).
+id: mob.reed_spider
+name_key: mob.reed_spider.name
+level: 10
+appearance: { model: spider, color: '#6b6a3a', scale: 1 }
+stats:
+  {
+    hp: 360,
+    mp: 0,
+    patk: 30,
+    pdef: 24,
+    matk: 0,
+    mdef: 19,
+    atk_speed: 1,
+    move_speed: 4.8,
+    attack_range: 1.5,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26 }
+xp: 507
+sp: 42
+drop_table: drop.reed_spider
+respawn_s: 30
+skills: [skill.weaver_web]

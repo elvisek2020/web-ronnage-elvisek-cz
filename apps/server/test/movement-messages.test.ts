@@ -1,7 +1,8 @@
-import { MOVE_REJECT_REASONS } from '@ronnage/protocol';
+import { MOVE_REJECT_REASONS, SIT_STAND_FIRST_I18N_KEY } from '@ronnage/protocol';
 import { MOVEMENT_COMMANDS, MOVEMENT_ERRORS } from '@ronnage/sim';
 import { describe, expect, it } from 'vitest';
 import {
+  isStandFirstRefusal,
   MOVEMENT_INTENT_COMMANDS,
   moveRejectedMessage,
   moveRejectReasonOf,
@@ -28,6 +29,24 @@ describe('movement messages', () => {
     ] as const) {
       expect(moveRejectReasonOf(MOVEMENT_ERRORS[reason])).toBe(reason);
     }
+  });
+
+  it('M4.9: maps a held (seated) intent to immobile with the stand-first key', () => {
+    expect(moveRejectReasonOf(MOVEMENT_ERRORS.held)).toBe('immobile');
+    expect(isStandFirstRefusal(MOVEMENT_ERRORS.held)).toBe(true);
+    expect(isStandFirstRefusal(MOVEMENT_ERRORS.immobile)).toBe(false);
+    expect(moveRejectedMessage({ x: 1, z: 2, seq: 9 }, MOVEMENT_ERRORS.held)).toEqual({
+      seq: 9,
+      reason: 'immobile',
+      i18nKey: SIT_STAND_FIRST_I18N_KEY,
+    });
+    // A dead character keeps the M3 text.
+    expect(moveRejectedMessage({ seq: 3 }, MOVEMENT_ERRORS.immobile)).toEqual({
+      seq: 3,
+      reason: 'immobile',
+      i18nKey: MOVE_REJECT_REASONS.immobile.i18nKey,
+    });
+    expect(SIT_STAND_FIRST_I18N_KEY).toBe('error.sit_stand_first');
   });
 
   it('covers every sim movement error and only protocol reasons', () => {

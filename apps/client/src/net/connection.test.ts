@@ -3,6 +3,7 @@ import {
   ERROR_CODES,
   PROTOCOL_VERSION,
   SERVER_NOTICE_KEYS,
+  SIT_STAND_FIRST_I18N_KEY,
   ZONE_ROOM_NAME,
   type WelcomeMessage,
 } from '@ronnage/protocol';
@@ -13,6 +14,7 @@ import {
   colyseusEndpoint,
   maintenanceRetryDelayMs,
   retryDelayMs,
+  toMoveRejected,
   type ClientLike,
   type ConnectionEnd,
   type ConnectionOptions,
@@ -20,6 +22,7 @@ import {
   type JoinCredentials,
   type RoomLike,
 } from './connection';
+import { SIT_STAND_FIRST_KEY, standFirstNotice } from '../ui/rest-model';
 import { SERVER_UNAVAILABLE_KEY } from './errors';
 
 type Handler = (payload: unknown) => void;
@@ -598,6 +601,31 @@ describe('ZoneConnection movement messages (M2)', () => {
       [{ seq: 3, reason: 'detour', i18nKey: 'error.move_detour' }],
       [{ seq: 4, reason: 'too_far', i18nKey: 'error.move_too_far' }],
     ]);
+  });
+
+  it('keeps the M4.9 stand-first key only on an immobile refusal', () => {
+    expect(
+      toMoveRejected({ seq: 5, reason: 'immobile', i18nKey: SIT_STAND_FIRST_I18N_KEY }),
+    ).toEqual({ seq: 5, reason: 'immobile', i18nKey: SIT_STAND_FIRST_I18N_KEY });
+    // A plain immobile refusal (dead, root) keeps its table key.
+    expect(toMoveRejected({ seq: 6, reason: 'immobile', i18nKey: 'error.move_immobile' })).toEqual({
+      seq: 6,
+      reason: 'immobile',
+      i18nKey: 'error.move_immobile',
+    });
+    // The marker on another reason is ignored: the text still comes from the table.
+    expect(
+      toMoveRejected({ seq: 7, reason: 'blocked', i18nKey: SIT_STAND_FIRST_I18N_KEY }),
+    ).toEqual({
+      seq: 7,
+      reason: 'blocked',
+      i18nKey: 'error.move_blocked',
+    });
+    expect(toMoveRejected({ seq: 8, reason: '???', i18nKey: SIT_STAND_FIRST_I18N_KEY })).toEqual({
+      seq: 8,
+      reason: 'invalid',
+      i18nKey: 'error.invalid_message',
+    });
   });
 
   it('ignores movement messages of a room it no longer uses', async () => {
@@ -1228,5 +1256,40 @@ describe('ZoneConnection inventory (M5)', () => {
     expect(onLootRejected.mock.calls).toEqual([
       [{ lootId: null, reason: 'nothing_nearby', i18nKey: 'error.loot.nothing_nearby' }],
     ]);
+  });
+});
+
+describe('ZoneConnection stand-first refusals (M4.9)', () => {
+  // app.ts shows `ui.rest.stand_first` for exactly the refusals whose parsed key equals
+  // SIT_STAND_FIRST_KEY; this pins the wire → callback half of that path for all three messages.
+  it('delivers the server marker key to the move, combat and loot callbacks', async () => {
+    const room = new FakeRoom();
+    const onMoveRejected = vi.fn();
+    const onCombatRejected = vi.fn();
+    const onLootRejected = vi.fn();
+    const { connection } = setup([room], { onMoveRejected, onCombatRejected, onLootRejected });
+    connection.start();
+    await flush();
+
+    // Shapes as the server sends them (movement-messages.ts, combat-messages.ts,
+    // zone-inventory.ts): the reason stays, only the key marks the seated refusal.
+    room.emit('move_rejected', { seq: 1, reason: 'immobile', i18nKey: SIT_STAND_FIRST_I18N_KEY });
+    room.emit('combat_rejected', {
+      action: 'attack',
+      reason: 'out_of_range',
+      i18nKey: SIT_STAND_FIRST_I18N_KEY,
+    });
+    room.emit('loot_rejected', {
+      lootId: 9,
+      reason: 'out_of_range',
+      i18nKey: SIT_STAND_FIRST_I18N_KEY,
+    });
+
+    const keys = [onMoveRejected, onCombatRejected, onLootRejected].map(
+      (fn) => (fn.mock.calls[0]?.[0] as { i18nKey: string } | undefined)?.i18nKey,
+    );
+    expect(keys).toEqual([SIT_STAND_FIRST_KEY, SIT_STAND_FIRST_KEY, SIT_STAND_FIRST_KEY]);
+    // …which app.ts turns into the hint with the bound sit key.
+    expect(standFirstNotice('V')).toEqual({ key: 'ui.rest.stand_first', params: { key: 'V' } });
   });
 });

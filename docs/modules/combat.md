@@ -55,10 +55,10 @@ dálku), LOS ani tabulku hrozby.
 
 ## Příkazy
 
-| Typ příkazu     | Payload                | Zdroj (C→S)                    | Chyby (`reason`), v pořadí kontrol                                                                             |
-| --------------- | ---------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `combat.target` | `{ entityId \| null }` | `target {entityId}` (10/s)     | `invalid_payload` → `invalid_actor` → `dead` → `not_found` → `out_of_range`                                    |
-| `combat.attack` | `{ entityId, seq? }`   | `attack {entityId, seq}` (5/s) | `invalid_payload` → `invalid_actor` → `dead` → `not_found` → `not_attackable` → `out_of_range` → `target_dead` |
+| Typ příkazu     | Payload                | Zdroj (C→S)                    | Chyby (`reason`), v pořadí kontrol                                                                                             |
+| --------------- | ---------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `combat.target` | `{ entityId \| null }` | `target {entityId}` (10/s)     | `invalid_payload` → `invalid_actor` → `dead` → `not_found` → `out_of_range`                                                    |
+| `combat.attack` | `{ entityId, seq? }`   | `attack {entityId, seq}` (5/s) | `invalid_payload` → `invalid_actor` → `dead` → `not_found` → `not_attackable` → `out_of_range` → `target_dead` → `held` (M4.9) |
 
 - **`combat.target`**: payload (`entityId` celé číslo ≥ 0 nebo `null`). `null` → jen kontrola 1,
   odebere `Target`, ukončí běžící auto-útok (`auto_attack_stopped`, důvod `command`), viz
@@ -69,7 +69,14 @@ dálku), LOS ani tabulku hrozby.
 
 ### `startAutoAttack`
 
-Kontroly 1, 3–7. Úspěch → `Target { entity: target }`; stejný cíl, na který už útočí → žádná
+Kontroly 1, 3–7. M4.9 (dodatek ADR 0025, nejdřív vstát): je-li útočník držený na místě
+(`isMoveHeld`, sedí) a cíl je mimo dosah (`isInReach`: vzdálenost ≤ `attackRange` +
+`R.range_tolerance_m`, stejný dosah jako krok 2 systému, sdílený pomocník `reachOf`), vrátí `held`
+dřív, než se cokoli změní (žádné `stopSteering`, `Target`, `AutoAttack` ani událost; postava sedí
+dál a dřívější výběr cíle zůstane). Na dosah se pokračuje beze změny a `combat.auto_attack_started`
+postavu zvedne (`rest`, `action`), úder padne ve stejném ticku. Moby `MoveHold` nemají. Server
+`held` hlásí jako `combat_rejected {reason: 'out_of_range', i18nKey: 'error.sit_stand_first'}`.
+Úspěch → `Target { entity: target }`; stejný cíl, na který už útočí → žádná
 událost (při novém `seq` se uloží `seq` a vynuluje `goal`/`repathAtMs`, aby se přiblížení
 přeplánovalo s novým `seq`); jinak nový `AutoAttack { target, seq: seq ?? 0, repathAtMs: 0,
 goal: null }` a událost `combat.auto_attack_started` (i při přepnutí cíle, bez `stopped` mezi tím).
@@ -112,7 +119,7 @@ Pro každého útočníka (komponenty se čtou znovu, předchozí úder mohl aut
 1. Útočník mrtvý → `attacker_died`. Cíl zmizel, nemá `Health`, je v jiné zóně, útočníkovi chybí
    `Position`/`InZone`/`CombatStats`, nebo je cíl dál než `R.max_target_distance_m` →
    `target_lost`; cíl mrtvý → `target_died`.
-2. `reach = attackRange + R.range_tolerance_m`; `d ≤ reach` → běžící cesta se zastaví
+2. `reach = attackRange + R.range_tolerance_m` (`reachOf`, od M4.9 sdílený se `startAutoAttack`); `d ≤ reach` → běžící cesta se zastaví
    (`stopMoving('halted')`), heading se natočí k cíli (`atan2(dx, dz)`, jen při `d > 0`, nový
    objekt `Position`), a je-li `now ≥ SwingTimer.readyAtMs` (chybí = připraveno) → **úder**.
 3. Mimo dosah → přiblížení. Neběží-li cesta `combat` (první plán, po příchodu, po zastavení) →
@@ -262,3 +269,13 @@ Invariant pro `tools/sim-runner` (W5): žádný `AutoAttack` u mrtvého útočn�
 Testy: `effects/effects.test.ts` (buff a oslabení mění poškození, rychlost útoku zkrátí interval,
 znehybněný útočník drží útok), `skills/skills.test.ts` (`delaySwing`, obnovení útoku po
 sesílání).
+
+## M4.9 (nejdřív vstát)
+
+Chyba `COMBAT_ERRORS.held` a kontrola v `startAutoAttack` (viz výše). Výběr cíle
+(`combat.target`) vsedě dál projde. Pronásledování v kroku 3 systému `held` dostat nemůže (vsedě
+nikdy neexistuje `AutoAttack`: sednutí ho zastaví a start útoku na dosah postavu zvedne); kdyby
+přesto přišlo, auto-útok skončí jako u ostatních chyb plánování (`target_lost`). Testy
+v `rest/rest.test.ts`: útok mimo dosah vsedě → `held` beze změny `Target` i `AutoAttack`, hranice
+dosahu přesně `attackRange + range_tolerance_m`, výběr cíle vsedě, útok na dosah zvedne a udeří
+v tomtéž ticku.

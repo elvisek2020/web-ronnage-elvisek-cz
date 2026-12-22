@@ -1,0 +1,27 @@
+# M6.2 (highland, docs/world/greenhollow-world.md §9): Mini-boss of the highland: one at a time, long respawn.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (beetle) and rank (boss).
+id: mob.stoneback_colossus
+name_key: mob.stoneback_colossus.name
+level: 16
+rank: rare
+appearance: { model: beetle, color: '#5a5d64', scale: 3 }
+stats:
+  {
+    hp: 5160,
+    mp: 0,
+    patk: 55,
+    pdef: 84,
+    matk: 0,
+    mdef: 67,
+    atk_speed: 0.8,
+    move_speed: 3.8,
+    attack_range: 2.4,
+  }
+ai: { type: aggressive, aggro_range: 8, leash_range: 36 }
+xp: 12034
+sp: 1003
+drop_table: drop.stoneback_colossus
+respawn_s: 600
+skills: [skill.shell_harden]

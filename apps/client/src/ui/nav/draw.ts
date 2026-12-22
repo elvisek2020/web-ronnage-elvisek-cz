@@ -77,6 +77,14 @@ export function drawMark(
       ctx.closePath();
       break;
     }
+    case 'waystone': {
+      // A standing stone: tall narrow triangle.
+      ctx.moveTo(x, y - size * 1.5);
+      ctx.lineTo(x + size * 0.7, y + size * 0.8);
+      ctx.lineTo(x - size * 0.7, y + size * 0.8);
+      ctx.closePath();
+      break;
+    }
     case 'town': {
       // House: square body and a roof.
       const s = size;

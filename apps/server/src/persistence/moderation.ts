@@ -8,7 +8,7 @@
  * notes, e-mails), so callers log them only through `loggableError` and the CLI prints
  * `safeErrorMessage`, never the raw message.
  */
-import type { ReportCategory } from '@ronnage/protocol';
+import { ADMIN_TOOLS_LIMITS, type ReportCategory } from '@ronnage/protocol';
 import { characterNameKey } from '@ronnage/shared';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import {
@@ -17,6 +17,7 @@ import {
   type AuditEntryInput,
   type AuditRecord,
   type BlockRecord,
+  type CharacterAccountRecord,
   type ModerationAdminRepository,
   type ModerationStatus,
   type NewSanctionInput,
@@ -342,6 +343,10 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
 
     async unblock(accountId, nameKey) {
       if (!isUuid(accountId)) return 'not_blocked';
+      // A block matches the stored name key, or the account that owns a LIVE character with this
+      // name key (a renamed alt of the blocked account). M4.11: a deleted character's name can be
+      // reused by another account, so a deleted character never counts here; otherwise unblocking
+      // the new owner would silently lift the block on the account that deleted the name.
       const deleted = await db
         .delete(accountBlock)
         .where(
@@ -354,7 +359,7 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
                 db
                   .select({ accountId: character.accountId })
                   .from(character)
-                  .where(eq(character.nameKey, nameKey)),
+                  .where(and(eq(character.nameKey, nameKey), isNull(character.deletedAt))),
               ),
             ),
           ),
@@ -384,6 +389,17 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
 
     appendAudit(entry, now) {
       return insertAudit(db, entry, now);
+    },
+
+    async listAnnouncements(limit) {
+      const bounded = Number.isFinite(limit) ? Math.min(50, Math.max(1, Math.floor(limit))) : 1;
+      const rows = await db
+        .select()
+        .from(gmAudit)
+        .where(and(eq(gmAudit.command, 'announce'), eq(gmAudit.applied, true)))
+        .orderBy(desc(gmAudit.id))
+        .limit(bounded);
+      return rows.map(toAudit);
     },
 
     async insertReport(input, now) {
@@ -427,14 +443,83 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
       return result.rowCount ?? 0;
     },
 
+    async findCharacterAccount(nameKey, now, accountRef) {
+      // The live owner of the name wins; without one the most recently deleted character still
+      // resolves (as in the moderation CLI), so deleting a character never dodges a sanction.
+      const [row] = await db
+        .select({
+          characterId: character.id,
+          name: character.name,
+          level: character.level,
+          classId: character.classId,
+          accountId: character.accountId,
+          role: account.role,
+          bannedUntil: account.bannedUntil,
+          deletedAt: character.deletedAt,
+        })
+        .from(character)
+        .innerJoin(account, eq(account.id, character.accountId))
+        .where(
+          and(
+            eq(character.nameKey, nameKey),
+            accountRef === undefined
+              ? undefined
+              : sql`left(${character.accountId}::text, 8) = ${accountRef}`,
+          ),
+        )
+        .orderBy(
+          sql`${character.deletedAt} IS NOT NULL`,
+          desc(character.deletedAt),
+          desc(character.createdAt),
+          asc(character.id),
+        )
+        .limit(1);
+      if (!row) return null;
+      const mutes = await db
+        .select({ expiresAt: accountSanction.expiresAt })
+        .from(accountSanction)
+        .where(and(eq(accountSanction.accountId, row.accountId), activeSanction('mute', now)));
+      // Whoever else has or had the name: the caller warns that it changed hands (M4.11).
+      const others = await db
+        .select({ accountId: character.accountId })
+        .from(character)
+        .where(and(eq(character.nameKey, nameKey), ne(character.accountId, row.accountId)))
+        .groupBy(character.accountId)
+        .orderBy(desc(sql`max(${character.createdAt})`), asc(character.accountId))
+        .limit(ADMIN_TOOLS_LIMITS.maxOtherAccounts);
+      const record: CharacterAccountRecord = {
+        characterId: row.characterId,
+        name: row.name,
+        level: row.level,
+        classId: row.classId,
+        accountId: row.accountId,
+        role: row.role,
+        bannedUntil: futureBan(row.bannedUntil, now),
+        mute: latestMute(mutes.map((mute) => mute.expiresAt)),
+        deleted: row.deletedAt !== null,
+        otherAccountIds: others.map((other) => other.accountId),
+      };
+      return record;
+    },
+
     async resolveTarget(ref) {
       if (ref.kind === 'character') {
+        // M4.11 (ADR 0042): names repeat after a deletion; the live character first, then the most
+        // recently deleted one (sanctions are per account, so they still apply).
         const [row] = await db
-          .select({ id: character.id, name: character.name, accountId: character.accountId })
+          .select({
+            id: character.id,
+            name: character.name,
+            accountId: character.accountId,
+            deletedAt: character.deletedAt,
+          })
           .from(character)
           .where(eq(character.nameKey, characterNameKey(ref.name)))
+          .orderBy(sql`${character.deletedAt} IS NOT NULL`, desc(character.deletedAt))
           .limit(1);
-        return row ? { accountId: row.accountId, label: row.name, characterId: row.id } : null;
+        if (!row) return null;
+        const label = row.deletedAt ? `${row.name} (deleted)` : row.name;
+        return { accountId: row.accountId, label, characterId: row.id };
       }
       let id: string | undefined;
       if (ref.kind === 'email') {
@@ -509,13 +594,14 @@ export function createModerationRepository(db: Db): ModerationAdminRepository {
       });
     },
 
-    async listSanctions(accountId) {
+    async listSanctions(accountId, limit) {
       if (!isUuid(accountId)) return [];
-      const rows = await db
+      const query = db
         .select()
         .from(accountSanction)
         .where(eq(accountSanction.accountId, accountId))
         .orderBy(desc(accountSanction.createdAt), asc(accountSanction.id));
+      const rows = await (limit === undefined ? query : query.limit(clampListLimit(limit)));
       return rows.map(toSanction);
     },
 

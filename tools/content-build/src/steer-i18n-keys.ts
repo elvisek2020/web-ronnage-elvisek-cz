@@ -14,7 +14,6 @@ export const STEER_I18N_KEYS = [
   'ui.steer.auto_follow_hint',
   'ui.steer.stop_moved',
   'ui.steer.lag_active',
-  'ui.steer.hint',
   'ui.tutorial.title',
   'ui.tutorial.progress',
   'ui.tutorial.dismiss',

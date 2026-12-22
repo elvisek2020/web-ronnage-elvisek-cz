@@ -15,6 +15,7 @@
  */
 import { API_ROUTES, RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH } from '@ronnage/protocol';
 import { E2eError, check, describeError } from './assert';
+import { collectBundleFiles } from './bundle-files';
 import { TIMEOUTS } from './config';
 
 export interface EntrypointOptions {
@@ -69,8 +70,7 @@ export async function runEntrypoint(options: EntrypointOptions): Promise<void> {
     assets.some((a) => a.endsWith('.js')),
     'GET /: index.html references no hashed JS asset',
   );
-  let bundle = '';
-  for (const asset of assets) {
+  const files = await collectBundleFiles(assets, async (asset) => {
     const response = await get(baseUrl, asset);
     const body = await response.text();
     check(response.status === 200, `GET ${asset}: ${response.status}, expected 200`);
@@ -78,12 +78,16 @@ export async function runEntrypoint(options: EntrypointOptions): Promise<void> {
       (response.headers.get('cache-control') ?? '').includes('immutable'),
       `GET ${asset}: not served with an immutable Cache-Control`,
     );
-    if (asset.endsWith('.js')) bundle += body;
-  }
+    return body;
+  });
+  const bundle = [...files]
+    .filter(([path]) => path.endsWith('.js'))
+    .map(([, body]) => body)
+    .join('');
   for (const marker of BUNDLE_MARKERS) {
     check(bundle.includes(marker), `client bundle does not contain "${marker}"`);
   }
-  log(`  ${assets.length} assets, ${Math.round(bundle.length / 1024)} kB JS`);
+  log(`  ${files.size} assets, ${Math.round(bundle.length / 1024)} kB JS`);
 
   // 2. Internal paths -------------------------------------------------------------------
   log('2. internal paths are 404');

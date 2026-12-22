@@ -7,9 +7,12 @@ import {
   type WebGLInfo,
 } from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { atmosphereOf, createPostPipeline, type PostMode } from './atmosphere';
+import { DynamicResolution } from './dynamic-resolution';
+import { OCCLUDED_FPS, worldOccluded } from './world-occlusion';
 import type { CameraRig } from './camera-rig';
 import { applyColorPipeline, defaultEnvironment } from './lighting';
-import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
+import { DEFAULT_RENDER_QUALITY, usesCanvasAntialias, type RenderQuality } from './render-quality';
 
 export interface RenderView {
   /** The camera the scene is drawn with (positioned by the rig every frame). */
@@ -26,8 +29,20 @@ export interface RenderView {
    * (M4.4 §3.6). Resuming resets the frame timer, so the first frame does not jump.
    */
   setPaused(paused: boolean): void;
+  /** M6.2: the post chain running now (`none` = direct render). */
+  readonly postMode: PostMode;
+  /**
+   * M6.2 round 1: drawing-buffer scale of the dynamic resolution (1 = the preset's pixel ratio;
+   * it only drops on presets with post-processing).
+   */
+  readonly resolutionScale: number;
+  /** Turns the dynamic resolution on (default) or off (off = back to full resolution). */
+  setDynamicResolution(enabled: boolean): void;
   dispose(): void;
 }
+
+/** What the renderer needs from a camera rig (M6.2: photo mode passes its own free rig). */
+export type RenderRig = Pick<CameraRig, 'apply'> & { advance?(dtS: number): void };
 
 /** Longest frame step fed to animations (a background tab resumes without a huge jump). */
 const MAX_FRAME_S = 0.25;
@@ -43,6 +58,15 @@ let anisotropy = 1;
  */
 export function textureAnisotropy(): number {
   return anisotropy;
+}
+
+let active: WebGLRenderer | null = null;
+/**
+ * M6.2 round 4: the running world renderer (null before `startRenderer` and in tests). Used to
+ * bake GPU-side resources once (tree impostor atlases), never inside a frame.
+ */
+export function activeRenderer(): WebGLRenderer | null {
+  return active;
 }
 
 /** Field-by-field equality of two quality profiles (re-applying an equal one is skipped). */
@@ -66,16 +90,23 @@ export type LabelHook = (camera: PerspectiveCamera, width: number, height: numbe
 export function startRenderer(
   container: HTMLElement,
   scene: Scene,
-  rig: CameraRig,
+  rig: RenderRig,
   onFrame?: (dtS: number) => void,
   quality: RenderQuality = DEFAULT_RENDER_QUALITY,
   onLabels?: LabelHook,
 ): RenderView {
+  // M6.2 round 1: MSAA on the canvas only without post-processing. With the composer the scene
+  // renders into its own targets (FXAA/SMAA smooth the edges), so canvas MSAA would be wasted.
   const renderer = new WebGLRenderer({
-    antialias: quality.antialias,
+    antialias: usesCanvasAntialias(quality),
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatioCap));
+  active = renderer;
+  const dynamic = new DynamicResolution();
+  let dynamicEnabled = true;
+  const pixelRatioOf = (q: RenderQuality) =>
+    Math.min(window.devicePixelRatio, q.pixelRatioCap) * (dynamicEnabled ? dynamic.scale : 1);
+  renderer.setPixelRatio(pixelRatioOf(quality));
   anisotropy = Math.max(
     1,
     Math.min(MAX_TEXTURE_ANISOTROPY, renderer.capabilities.getMaxAnisotropy()),
@@ -86,6 +117,8 @@ export function startRenderer(
   // three r187 removed PCFSoftShadowMap: soft shadows are PCF with a wider radius
   // (`shadowSoftness` → `DirectionalLight.shadow.radius`, set by the world scene).
   renderer.shadowMap.type = PCFShadowMap;
+  // M6.2: the composer renders several passes per frame; stats are reset once per frame.
+  renderer.info.autoReset = false;
   container.append(renderer.domElement);
 
   const labels = new CSS2DRenderer();
@@ -93,12 +126,17 @@ export function startRenderer(
   container.append(labels.domElement);
 
   const camera = new PerspectiveCamera(45, 1, 0.5, quality.viewDistance);
+  // M6.2 (ADR 0041): post-processing chain per quality; only with the day-cycle atmosphere.
+  const post = createPostPipeline(renderer, scene, camera);
+  const postModeOf = (q: RenderQuality): PostMode =>
+    atmosphereOf(scene)?.dynamic ? q.postProcessing : 'none';
   let labelWidth = 0;
   let labelHeight = 0;
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = container;
     if (width === 0 || height === 0) return;
     renderer.setSize(width, height);
+    post.setSize(width, height, renderer.getPixelRatio());
     labels.setSize(width, height);
     labelWidth = width;
     labelHeight = height;
@@ -112,11 +150,42 @@ export function startRenderer(
   const timer = new Timer();
   timer.connect(document);
   let current = quality;
+  post.setMode(postModeOf(quality));
+  let occludedS = 0;
+  const applyPixelRatio = () => {
+    renderer.setPixelRatio(pixelRatioOf(current));
+    resize();
+  };
   const loop = (timestamp: number) => {
     timer.update(timestamp);
-    onFrame?.(Math.min(timer.getDelta(), MAX_FRAME_S));
+    const rawDtS = timer.getDelta();
+    const dtS = Math.min(rawDtS, MAX_FRAME_S);
+    // Behind an opaque overlay (the atlas) the world keeps updating but draws at OCCLUDED_FPS.
+    const occluded = worldOccluded();
+    if (occluded) {
+      occludedS += rawDtS;
+      if (occludedS < 1 / OCCLUDED_FPS) {
+        onFrame?.(dtS);
+        return;
+      }
+      occludedS = 0;
+    } else if (dynamicEnabled && post.mode !== 'none' && dynamic.push(rawDtS) !== null) {
+      // Dynamic resolution only where a post chain runs (medium/high in the world).
+      applyPixelRatio();
+    }
+    renderer.info.reset();
+    onFrame?.(dtS);
+    rig.advance?.(dtS);
     rig.apply(camera);
-    renderer.render(scene, camera);
+    const atmosphere = atmosphereOf(scene);
+    if (atmosphere) {
+      // M6.2: exposure of the day cycle; sprite scale = drawing buffer px per metre at 1 m.
+      renderer.toneMappingExposure = atmosphere.state().exposure;
+      const bufferHeight = labelHeight * renderer.getPixelRatio();
+      atmosphere.setPixelScale(bufferHeight / (2 * Math.tan((camera.fov * Math.PI) / 360)));
+      if (post.mode !== 'none') post.setLook(atmosphere.post, dtS);
+    }
+    post.render(dtS);
     onLabels?.(camera, labelWidth, labelHeight);
     labels.render(scene, camera);
   };
@@ -131,13 +200,16 @@ export function startRenderer(
       // drawing buffer clears the canvas, so an unchanged profile must be a no-op.
       if (sameRenderQuality(current, next)) return;
       current = next;
+      dynamic.reset();
       // setPixelRatio resizes the drawing buffer; resize() keeps CSS size and labels in step.
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, next.pixelRatioCap));
+      renderer.setPixelRatio(pixelRatioOf(next));
       resize();
       // Materials recompile for the new shadow state via WorldScene.setQuality (needsUpdate).
       renderer.shadowMap.enabled = next.shadows;
       camera.far = next.viewDistance;
       camera.updateProjectionMatrix();
+      post.setMode(postModeOf(next));
+      post.setSize(labelWidth, labelHeight, renderer.getPixelRatio());
     },
     setPaused(next) {
       if (next === paused) return;
@@ -146,13 +218,29 @@ export function startRenderer(
         renderer.setAnimationLoop(null);
       } else {
         timer.reset();
+        dynamic.reset();
+        applyPixelRatio();
         renderer.setAnimationLoop(loop);
       }
     },
+    get postMode() {
+      return post.mode;
+    },
+    get resolutionScale() {
+      return dynamicEnabled ? dynamic.scale : 1;
+    },
+    setDynamicResolution(enabled) {
+      if (enabled === dynamicEnabled) return;
+      dynamicEnabled = enabled;
+      dynamic.reset();
+      applyPixelRatio();
+    },
     dispose() {
       renderer.setAnimationLoop(null);
+      post.dispose();
       timer.dispose();
       observer.disconnect();
+      if (active === renderer) active = null;
       renderer.dispose();
       renderer.domElement.remove();
       labels.domElement.remove();

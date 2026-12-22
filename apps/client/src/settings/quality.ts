@@ -2,7 +2,11 @@
  * Graphics quality presets (M4.4 §4.3, ADR 0013). Client presentation tuning, not game content, so
  * the table lives here (named, documented in the spec) rather than in content YAML.
  */
-import { DEFAULT_RENDER_QUALITY, type RenderQuality } from '../render/render-quality';
+import {
+  DEFAULT_RENDER_QUALITY,
+  usesCanvasAntialias,
+  type RenderQuality,
+} from '../render/render-quality';
 import { QUALITY_PRESETS, type QualityPreset } from './settings-schema';
 
 /** Preset → renderer values (spec §4.3 table; `high` = the renderer before M4.4). */
@@ -13,9 +17,10 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       antialias: false,
       shadows: false,
       shadowMapSize: 512,
-      fogNear: 35,
-      fogFar: 100,
-      viewDistance: 140,
+      // M6.2: cheap linear fog to 220 m (the 1 km world needs a longer view than 100 m).
+      fogNear: 60,
+      fogFar: 220,
+      viewDistance: 320,
       // M4.3: the look before M4.3 (procedural figures and props, flat terrain).
       models: false,
       terrain: 'flat',
@@ -36,19 +41,38 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       groundCoverDistanceM: 0,
       treeLodDistanceM: 0,
       roofFade: false,
+      // M4.10: no beams and static drop markers (the ground ring and the label stay).
+      lootBeams: false,
+      lootMotion: false,
+      // M6.2: today's renderer plus the longer linear fog and the day cycle; no post-processing.
+      terrainDetailM: 140,
+      propViewM: 160,
+      landmarkViewM: 600,
+      vegetationWind: false,
+      fogMode: 'linear',
+      cloudShadows: false,
+      postProcessing: 'none',
+      particleBudget: 0,
+      weatherEffects: false,
+      nightLightPool: 0,
     }),
     medium: Object.freeze({
-      pixelRatioCap: 1.5,
+      // M6.2 round 1: pixel ratio 1 (FXAA smooths the edges; the dynamic resolution of the
+      // renderer scales further down to 0.75 when the frame rate drops below 55 fps).
+      pixelRatioCap: 1,
       antialias: true,
       shadows: true,
       shadowMapSize: 1024,
-      fogNear: 50,
-      fogFar: 130,
-      viewDistance: 220,
+      // M6.2: exponential height fog ends at 420 m; the far plane (1500 m, round 1) reaches the
+      // whole mountain ring, so its far fade never cuts summits that the fog would keep.
+      fogNear: 70,
+      fogFar: 420,
+      viewDistance: 1500,
       models: true,
       terrain: 'textured',
       propModels: true,
-      waterAnimated: false,
+      // M6.2: rivers flow on medium too (one time uniform; W3 review).
+      waterAnimated: true,
       textureMaxPx: 512,
       maxAnimatedFigures: 24,
       animationLodDistanceM: 30,
@@ -58,9 +82,26 @@ export const QUALITY_PROFILES: Readonly<Record<QualityPreset, Readonly<RenderQua
       terrainDetail: true,
       waterDetail: true,
       groundCoverDensity: 0.5,
-      groundCoverDistanceM: 30,
-      treeLodDistanceM: 40,
+      // Round 3: 24 (was 30), fill rate.
+      groundCoverDistanceM: 24,
+      // Round 1: full GLB trees to 30 m (was 40). Round 2: 32 m and at most 80 near plants.
+      // Round 3: 28 m around the character (at most 90 plants; the mid band is lobed GLB far
+      // variants of the same leaf style), within the 800k triangle budget. Round 4: 34 m and at
+      // most 120 plants (the impostor far band freed ~200k triangles).
+      treeLodDistanceM: 34,
       roofFade: true,
+      lootBeams: true,
+      lootMotion: true,
+      terrainDetailM: 220,
+      propViewM: 260,
+      landmarkViewM: 900,
+      vegetationWind: true,
+      fogMode: 'height',
+      cloudShadows: true,
+      postProcessing: 'fxaa',
+      particleBudget: 1500,
+      weatherEffects: true,
+      nightLightPool: 4,
     }),
     high: Object.freeze({ ...DEFAULT_RENDER_QUALITY }),
   });
@@ -76,9 +117,10 @@ export function nextQualityPreset(preset: QualityPreset): QualityPreset {
 }
 
 /**
- * True when switching from `from` to `to` needs a page reload to fully apply: antialias is a
- * WebGL context attribute, everything else applies at runtime.
+ * True when switching from `from` to `to` needs a page reload to fully apply: canvas antialiasing
+ * is a WebGL context attribute, everything else applies at runtime. Since M6.2 no preset uses it
+ * (post-processing smooths the edges), so no switch of today's presets needs a reload.
  */
 export function needsReload(from: QualityPreset, to: QualityPreset): boolean {
-  return qualityProfile(from).antialias !== qualityProfile(to).antialias;
+  return usesCanvasAntialias(qualityProfile(from)) !== usesCanvasAntialias(qualityProfile(to));
 }

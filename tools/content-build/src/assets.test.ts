@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import {
+  GROUND_TYPES,
   type AssetKind,
   type AssetManifest,
   AssetManifestSchema,
@@ -202,6 +203,14 @@ function visuals(): { characters: Visuals['characters']; world: Visuals['world']
         spider: {},
         beetle: {},
         critter: {},
+        // M6.2 mob models
+        snake: {},
+        frog: {},
+        wasp: {},
+        stag: {},
+        deer: {},
+        fox: {},
+        bull: {},
       },
       rules: {
         run_speed_mps: 3,
@@ -214,12 +223,7 @@ function visuals(): { characters: Visuals['characters']; world: Visuals['world']
     world: WorldVisualsSchema.parse({
       terrain: {
         tile_m: 6,
-        layers: Object.fromEntries(
-          ['grass', 'forest', 'dirt', 'cobble', 'water', 'rock', 'bridge', 'ford'].map((g) => [
-            g,
-            'asset.tex',
-          ]),
-        ),
+        layers: Object.fromEntries(GROUND_TYPES.map((g) => [g, 'asset.tex'])),
         outer: 'asset.tex',
       },
       water: { texture: 'asset.tex', flow_mps: 0.1, color: '#5f8fa8', opacity: 0.8 },

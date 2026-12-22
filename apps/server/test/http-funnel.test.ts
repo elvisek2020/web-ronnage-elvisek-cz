@@ -2,16 +2,24 @@
  * P1.2 (docs/milestones/P1.2.md §5.5, §13.1): the HTTP steps of the newcomer funnel
  * (`ronnage_newcomer_funnel_total{step}`): registration → `account_created`, the first e-mail
  * confirmation → `email_verified` (a repeated click is `already_verified` and does not count),
- * character creation → `character_created`; failures never count. In-memory repositories,
+ * character creation → `character_created` (since M4.9 only the account's first character, so the
+ * step stays per account with up to 3 characters); failures never count. In-memory repositories,
  * generated addresses and passwords (never printed).
  */
-import { API_ROUTES, SessionResponseSchema } from '@ronnage/protocol';
+import type { ContentBundle } from '@ronnage/content-schema';
+import {
+  API_ROUTES,
+  characterPath,
+  CreateCharacterResponseSchema,
+  SessionResponseSchema,
+} from '@ronnage/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   type ApiHarness,
   counterValue,
   createApiHarness,
   fakePasswordHasher,
+  httpTestContent,
   request,
   type RequestOptions,
   type RunningApi,
@@ -25,10 +33,23 @@ afterEach(async () => {
   await Promise.all(running.splice(0).map((api) => api.close()));
 });
 
-async function start(required: boolean) {
+/** The HTTP test bundle with `balance.character.max_per_account` replaced (M4.9). */
+function contentWithMax(max: number): ContentBundle {
+  const content = httpTestContent();
+  return {
+    ...content,
+    balance: {
+      ...content.balance,
+      character: { ...content.balance.character, max_per_account: max },
+    },
+  };
+}
+
+async function start(required: boolean, content?: ContentBundle) {
   const harness = createApiHarness({
     passwords: fakePasswordHasher(),
     emailVerification: { required },
+    ...(content ? { content } : {}),
   });
   const api = await startApiServer(harness.deps);
   running.push(api);
@@ -100,6 +121,53 @@ describe('newcomer funnel over HTTP', () => {
     expect(await funnel(harness, 'character_created')).toBe(1);
     // maxPerAccount is 1 in the HTTP test content: the second one is refused and not counted.
     expect((await create('Seraphe')).status).toBe(409);
+    expect(await funnel(harness, 'character_created')).toBe(1);
+  });
+
+  it('counts character_created only for the first character of an account (M4.9)', async () => {
+    const { harness, call } = await start(false, contentWithMax(3));
+    const loginAs = async (tag: string) => {
+      const credentials = { email: testEmail(tag), password: testPassword() };
+      await call('POST', API_ROUTES.register, { body: credentials });
+      const login = await call('POST', API_ROUTES.login, { body: credentials });
+      return SessionResponseSchema.parse(login.body).accessToken;
+    };
+    const create = (bearer: string, name: string) =>
+      call('POST', API_ROUTES.characters, { bearer, body: { name, classId: 'class.warden' } });
+    const veteran = await loginAs('funnel-veteran');
+    expect((await create(veteran, 'Lumina')).status).toBe(201);
+    expect((await create(veteran, 'Seraphe')).status).toBe(201);
+    expect((await create(veteran, 'Talvena')).status).toBe(201);
+    expect(await funnel(harness, 'character_created')).toBe(1);
+    const newcomer = await loginAs('funnel-newcomer');
+    expect((await create(newcomer, 'Orvelin')).status).toBe(201);
+    expect(await funnel(harness, 'character_created')).toBe(2);
+    expect(await funnel(harness, 'account_created')).toBe(2);
+  });
+
+  it('never counts character_created again after deleting and re-creating (M4.11)', async () => {
+    const { harness, call } = await start(false, contentWithMax(3));
+    const credentials = { email: testEmail('funnel-delete'), password: testPassword() };
+    await call('POST', API_ROUTES.register, { body: credentials });
+    const login = await call('POST', API_ROUTES.login, { body: credentials });
+    const bearer = SessionResponseSchema.parse(login.body).accessToken;
+    const created = await call('POST', API_ROUTES.characters, {
+      bearer,
+      body: { name: 'Vendelin', classId: 'class.warden' },
+    });
+    expect(created.status).toBe(201);
+    const { id } = CreateCharacterResponseSchema.parse(created.body).character;
+    expect(await funnel(harness, 'character_created')).toBe(1);
+    const deleted = await call('DELETE', characterPath(id), {
+      bearer,
+      body: { confirmName: 'Vendelin' },
+    });
+    expect(deleted.status).toBe(204);
+    const again = await call('POST', API_ROUTES.characters, {
+      bearer,
+      body: { name: 'Vendelin', classId: 'class.warden' },
+    });
+    expect(again.status).toBe(201);
     expect(await funnel(harness, 'character_created')).toBe(1);
   });
 

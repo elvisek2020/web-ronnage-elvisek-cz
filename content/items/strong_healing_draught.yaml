@@ -1,0 +1,10 @@
+# M6.2: stronger potion of the 8+ regions (docs/world/greenhollow-world.md §9.4).
+id: item.strong_healing_draught
+name_key: item.strong_healing_draught.name
+type: consumable
+rarity: uncommon
+icon: potion_red
+req_level: 8
+use: { kind: restore_hp, amount: 180 }
+price: 110
+stackable: true

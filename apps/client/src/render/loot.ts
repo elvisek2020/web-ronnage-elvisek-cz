@@ -16,25 +16,46 @@
  * handlers; the click pick (`WorldView.pick`) only offers drops the own character may pick up
  * (`mineOnly`), so a click on another player's protected drop falls through to the ground or the
  * creature behind it (docs/modules/client-inventory.md).
+ *
+ * M4.10 (docs/milestones/M4.10.md §8.2, `render/loot-beams.ts`): every drop gets a glowing ring on
+ * the ground and, on `medium`/`high`, a rarity-coloured light beam (replacing the M5 rare/epic
+ * column); `low` draws no beam and keeps the figure still (`lootMotion`). Another player's
+ * protected drop is dimmed; a drop in its last seconds (`expiring`) blinks and fades (beam, ring
+ * and label). Labels are larger, and every drop within `ItemCatalog.loot.labelRadiusM` of the own
+ * character shows its label without Alt.
  */
 import type { ItemCatalog } from '@ronnage/content-schema';
 import {
-  AdditiveBlending,
   Color,
   ConeGeometry,
   CylinderGeometry,
   DodecahedronGeometry,
   Group,
   Mesh,
-  MeshBasicMaterial,
   MeshLambertMaterial,
   type Scene,
 } from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Translate } from '../i18n/translator';
-import { isMine, isMoney, lootLabel, lootLabelVisible, rarityColor } from '../inventory/loot-model';
+import {
+  isMine,
+  isMoney,
+  lootLabel,
+  lootLabelHints,
+  lootLabelVisible,
+  rarityColor,
+} from '../inventory/loot-model';
 import type { LootSnapshot } from '../net/zone-state';
 import { LOOT_LABEL_ID_ATTRIBUTE, type PickCandidate } from '../util/targeting';
+import {
+  expiryFade,
+  expiryLabelOpacity,
+  layRingOnGround,
+  LootMarkers,
+  markerTone,
+  type LootMarkerQuality,
+  type MarkerTone,
+} from './loot-beams';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 
 /** Label height above the ground (m). */
@@ -50,8 +71,11 @@ const GLOW: Readonly<Record<string, number>> = {
   rare: 0.45,
   epic: 0.6,
 };
-/** Rarities with a light column. */
-const COLUMN_RARITIES: ReadonlySet<string> = new Set(['rare', 'epic']);
+/**
+ * Fallback warning time (s) for the fade of an expiring drop when the build has no item catalog
+ * (tests); the real value is `ItemCatalog.loot.expiryWarningS` (balance.yaml).
+ */
+const FALLBACK_EXPIRY_WARNING_S = 5;
 /** Pick volume of a drop (m). */
 const PICK_RADIUS = 0.35;
 const PICK_HEIGHT = 0.5;
@@ -61,14 +85,12 @@ const geometries = {
   sack: new DodecahedronGeometry(0.2, 0),
   neck: new ConeGeometry(0.08, 0.14, 6),
   coin: new CylinderGeometry(0.1, 0.1, 0.035, 10),
-  column: new CylinderGeometry(0.05, 0.12, 1.6, 8, 1, true),
 };
 const SACK_COLOR = new Color('#8a6a45');
 const COIN_COLOR = new Color('#d9b45a');
 
 interface MaterialSet {
   body: MeshLambertMaterial;
-  column: MeshBasicMaterial;
 }
 
 interface LootFigure {
@@ -82,6 +104,14 @@ interface LootFigure {
   x: number;
   z: number;
   y: number;
+  /** M4.10: ground ring (always) and light beam (quality `lootBeams`, else null). */
+  ring: Mesh;
+  /** M6.2: ground height the ring was last laid at; null = not yet (drops do not move). */
+  ringLaidAtY: number | null;
+  beam: Mesh | null;
+  tone: MarkerTone;
+  /** M4.10: frame time (s) when `expiring` was first seen, null while not expiring. */
+  expiringSinceS: number | null;
 }
 
 function isTextField(element: HTMLElement): boolean {
@@ -95,6 +125,8 @@ function isTextField(element: HTMLElement): boolean {
 
 export interface LootFiguresOptions {
   catalog: ItemCatalog | null;
+  /** M4.10: beams and motion from the graphics preset (default: both on, like `high`). */
+  quality?: LootMarkerQuality;
   /** Window for the Alt key listener (tests: a fake target); null = no listener. */
   keyTarget?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> | null;
 }
@@ -107,6 +139,12 @@ export class LootFigures {
   private onLabelClick: ((id: number) => void) | null = null;
   private readonly unbindKeys: () => void;
   private readonly catalog: ItemCatalog | null;
+  private readonly markers: LootMarkers;
+  private quality: LootMarkerQuality;
+  /** Frame clock (s): blink phase and expiry fades. */
+  private timeS = 0;
+  private readonly warningS: number;
+  private readonly nearRadiusM: number;
 
   constructor(
     private readonly scene: Scene,
@@ -114,6 +152,10 @@ export class LootFigures {
     options: LootFiguresOptions,
   ) {
     this.catalog = options.catalog;
+    this.quality = options.quality ?? { beams: true, motion: true };
+    this.warningS = options.catalog?.loot.expiryWarningS ?? FALLBACK_EXPIRY_WARNING_S;
+    this.nearRadiusM = options.catalog?.loot.labelRadiusM ?? 0;
+    this.markers = new LootMarkers((rarity) => rarityColor(this.catalog, rarity));
     const target =
       options.keyTarget === undefined
         ? typeof window === 'undefined'
@@ -131,6 +173,47 @@ export class LootFigures {
     return this.figures.has(id);
   }
 
+  /** M4.10: the marker quality now (tests). */
+  get markerQuality(): LootMarkerQuality {
+    return this.quality;
+  }
+
+  /** M4.10: number of beam meshes drawn (tests; 0 on `low`). */
+  get beamCount(): number {
+    let count = 0;
+    for (const figure of this.figures.values()) if (figure.beam) count += 1;
+    return count;
+  }
+
+  /** M4.10: the marker tone of a drop (tests). */
+  toneOf(id: number): MarkerTone | null {
+    return this.figures.get(id)?.tone ?? null;
+  }
+
+  /** M4.10: label shown now (tests). */
+  labelVisible(id: number): boolean {
+    return this.figures.get(id)?.label.visible === true;
+  }
+
+  /** M4.10: graphics preset changed: add or remove the beams, start or stop the motion. */
+  setQuality(quality: LootMarkerQuality): void {
+    if (quality.beams === this.quality.beams && quality.motion === this.quality.motion) return;
+    this.quality = quality;
+    for (const figure of this.figures.values()) {
+      if (quality.beams && !figure.beam) {
+        figure.beam = this.markers.beam(figure.last.rarity, figure.tone);
+        figure.root.add(figure.beam);
+      } else if (!quality.beams && figure.beam) {
+        figure.root.remove(figure.beam);
+        figure.beam = null;
+      }
+      if (!quality.motion) {
+        figure.body.position.y = 0;
+        figure.body.rotation.y = 0;
+      }
+    }
+  }
+
   /** Label clicks call this (the app: `InventoryController.pickupAt`). */
   setLabelClick(handler: ((id: number) => void) | null): void {
     this.onLabelClick = handler;
@@ -140,7 +223,10 @@ export class LootFigures {
   setSelf(id: number | null): void {
     if (id === this.selfId) return;
     this.selfId = id;
-    for (const figure of this.figures.values()) this.writeLabel(figure);
+    for (const figure of this.figures.values()) {
+      this.writeLabel(figure);
+      this.writeTone(figure);
+    }
   }
 
   /** Alt held: every label is shown. */
@@ -156,12 +242,16 @@ export class LootFigures {
     }
     const before = figure.last;
     figure.last = { ...loot };
+    if (loot.expiring && figure.expiringSinceS === null) figure.expiringSinceS = this.timeS;
+    if (!loot.expiring) figure.expiringSinceS = null;
     if (
       before.ownerId !== loot.ownerId ||
       before.isProtected !== loot.isProtected ||
-      before.qty !== loot.qty
+      before.qty !== loot.qty ||
+      before.expiring !== loot.expiring
     ) {
       this.writeLabel(figure);
+      this.writeTone(figure);
     }
   }
 
@@ -180,11 +270,9 @@ export class LootFigures {
   dispose(): void {
     this.clear();
     this.unbindKeys();
-    for (const set of this.materials.values()) {
-      set.body.dispose();
-      set.column.dispose();
-    }
+    for (const set of this.materials.values()) set.body.dispose();
     this.materials.clear();
+    this.markers.dispose();
   }
 
   /** Every frame: bob and turn, place on the terrain, label visibility. */
@@ -193,14 +281,31 @@ export class LootFigures {
     heightAt: (x: number, z: number) => number,
     focus: { x: number; z: number } | null,
   ): void {
+    this.timeS += dtS;
+    this.markers.update(this.timeS);
+    const motion = this.quality.motion;
     for (const figure of this.figures.values()) {
-      figure.phase = (figure.phase + dtS * BOB_RATE) % (Math.PI * 2);
       figure.y = heightAt(figure.x, figure.z);
       figure.root.position.set(figure.x, figure.y, figure.z);
-      figure.body.position.y = BOB_M * (1 + Math.sin(figure.phase));
-      figure.body.rotation.y += dtS * TURN_RATE;
+      // Again only when the ground changed under the drop (the zone's terrain arrived later).
+      if (figure.ringLaidAtY !== figure.y) {
+        layRingOnGround(figure.ring, figure.x, figure.z, heightAt);
+        figure.ringLaidAtY = figure.y;
+      }
+      if (motion) {
+        figure.phase = (figure.phase + dtS * BOB_RATE) % (Math.PI * 2);
+        figure.body.position.y = BOB_M * (1 + Math.sin(figure.phase));
+        figure.body.rotation.y += dtS * TURN_RATE;
+      }
       const distance = focus ? Math.hypot(figure.x - focus.x, figure.z - focus.z) : null;
-      figure.label.visible = lootLabelVisible(figure.last, this.selfId, distance, this.altHeld);
+      figure.label.visible = lootLabelVisible(
+        figure.last,
+        this.selfId,
+        distance,
+        this.altHeld,
+        this.nearRadiusM,
+      );
+      this.writeExpiry(figure);
     }
   }
 
@@ -266,13 +371,6 @@ export class LootFigures {
           emissiveIntensity: money ? 0.25 : glow,
           flatShading: true,
         }),
-        column: new MeshBasicMaterial({
-          color: tint,
-          transparent: true,
-          opacity: 0.22,
-          blending: AdditiveBlending,
-          depthWrite: false,
-        }),
       };
       this.materials.set(key, set);
     }
@@ -303,12 +401,12 @@ export class LootFigures {
       body.add(sack, neck);
     }
     root.add(body);
-    if (COLUMN_RARITIES.has(loot.rarity) && !money) {
-      const column = new Mesh(geometries.column, set.column);
-      column.position.y = 0.8;
-      column.renderOrder = 2;
-      root.add(column);
-    }
+    // M4.10: ground ring always, light beam on medium/high.
+    const tone = markerTone({ mine: isMine(loot, this.selfId), expiring: loot.expiring });
+    const ring = this.markers.ring(loot.rarity, tone);
+    root.add(ring);
+    const beam = this.quality.beams ? this.markers.beam(loot.rarity, tone) : null;
+    if (beam) root.add(beam);
 
     const element = document.createElement('div');
     element.className = 'loot-label';
@@ -345,9 +443,45 @@ export class LootFigures {
       x: loot.x,
       z: loot.z,
       y: 0,
+      ring,
+      ringLaidAtY: null,
+      beam,
+      tone,
+      expiringSinceS: loot.expiring ? this.timeS : null,
     };
     this.figures.set(loot.id, figure);
     this.writeLabel(figure);
+  }
+
+  /** M4.10: marker tone after a change of ownership, protection, expiry or the own entity. */
+  private writeTone(figure: LootFigure): void {
+    const tone = markerTone({
+      mine: isMine(figure.last, this.selfId),
+      expiring: figure.last.expiring,
+    });
+    if (tone === figure.tone) return;
+    figure.tone = tone;
+    this.markers.retone(figure.ring, 'ring', figure.last.rarity, tone);
+    if (figure.beam) this.markers.retone(figure.beam, 'beam', figure.last.rarity, tone);
+    if (tone !== 'expiring') this.resetExpiry(figure);
+  }
+
+  /** M4.10: per-frame fade of an expiring drop (beam and ring shrink, the label blinks). */
+  private writeExpiry(figure: LootFigure): void {
+    if (figure.expiringSinceS === null) return;
+    const elapsed = this.timeS - figure.expiringSinceS;
+    const fade = expiryFade(elapsed, this.warningS);
+    if (figure.beam) figure.beam.scale.x = figure.beam.scale.z = fade;
+    figure.ring.scale.setScalar(0.6 + 0.4 * fade);
+    figure.element.style.opacity = expiryLabelOpacity(elapsed, this.warningS, this.timeS).toFixed(
+      2,
+    );
+  }
+
+  private resetExpiry(figure: LootFigure): void {
+    if (figure.beam) figure.beam.scale.x = figure.beam.scale.z = 1;
+    figure.ring.scale.setScalar(1);
+    figure.element.style.opacity = '';
   }
 
   private writeLabel(figure: LootFigure): void {
@@ -355,7 +489,11 @@ export class LootFigures {
     figure.element.textContent = this.t(label.i18nKey, label.params);
     figure.element.style.setProperty('--rarity-color', label.color);
     figure.element.classList.toggle('loot-label--protected', label.protected);
-    figure.element.title = this.t('ui.keybind.fixed_action.loot_click');
+    figure.element.classList.toggle('loot-label--expiring', figure.last.expiring);
+    figure.element.title = [
+      ...lootLabelHints(figure.last, this.selfId).map((key) => this.t(key)),
+      this.t('ui.keybind.fixed_action.loot_click'),
+    ].join('\n');
     figure.plate.sizeKey++;
   }
 }

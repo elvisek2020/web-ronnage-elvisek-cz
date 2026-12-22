@@ -18,7 +18,7 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PROP_SINK_M, prismGeometry, propSize, type HeightAt } from '../props';
+import { prismGeometry, propBaseY, propSize, type HeightAt } from '../props';
 import { hash01 } from '../terrain';
 import { HOUSE_PLINTH_M, houseShape, planarUvs } from './prop-placement';
 
@@ -48,8 +48,10 @@ export const SLOT_COLORS: Readonly<Record<HouseTextureKey | BridgeTextureKey, nu
 };
 
 /** Per-house tints multiplied into the textures (variety without more textures). */
-const ROOF_TINTS = [0xffffff, 0xd9b9a0, 0xc7c0b6] as const;
-const WALL_TINTS = [0xffffff, 0xf1e6d0, 0xe6ddd0] as const;
+// Round 3: clearly different roofs (fired clay, weathered brown, dark slate-red) and plasters
+// (lime white, ochre, cool grey) so the start town is no row of identical barracks.
+const ROOF_TINTS = [0xffffff, 0xb8977a, 0x8d8f96] as const;
+const WALL_TINTS = [0xffffff, 0xf2d9ae, 0xdde2e4] as const;
 
 interface Part {
   geometry: BufferGeometry;
@@ -240,7 +242,8 @@ export function mergeTexturedProps<K extends string>(
   const unit = new Vector3(1, 1, 1);
   for (const index of indices) {
     const prop = props[index] as MapProp;
-    const y = prop.model === 'bridge' ? 0 : heightAt(prop.x, prop.z) - PROP_SINK_M;
+    // M6.2: bridges rest on their banks (0 in the flat valley, as before).
+    const y = propBaseY(prop, heightAt);
     rotation.setFromEuler(new Euler(0, prop.rot, 0));
     world.compose(new Vector3(prop.x, y, prop.z), rotation, unit);
     const parts = partsOf(prop, index);

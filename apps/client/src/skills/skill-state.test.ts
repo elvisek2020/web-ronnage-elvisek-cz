@@ -18,7 +18,9 @@ describe('SkillClientState', () => {
     expect(skills.hotbar[2]).toEqual({ type: 'skill', id: 'skill.heavy_blow' });
     expect(skills.hotbarFromServer).toBe(false);
     skills.setHotbar([{ type: 'action', id: 'sit' }, null]);
-    expect(skills.hotbar).toEqual([{ type: 'action', id: 'sit' }, null, null, null, null]);
+    // M4.9: padded to the ten slots of the content.
+    expect(skills.hotbar).toEqual([{ type: 'action', id: 'sit' }, ...Array<null>(9).fill(null)]);
+    expect(skills.slotCount).toBe(10);
     expect(skills.hotbarFromServer).toBe(true);
   });
 

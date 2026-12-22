@@ -1,0 +1,523 @@
+/*
+ * M6.2 waystone travel and discoveries (docs/milestones/M6.2.md §12.2,
+ * docs/modules/client-travel.md): the waystone panel under the minimap, the channel bar above
+ * the action bar, the turquoise screen veil and the discovery toasts. Own classes only; no rule
+ * here touches an element of the earlier HUD milestones.
+ *
+ * Panel placement (M4.11 layout): the panel is part of the minimap column. It starts under the
+ * minimap and its plinth (`--topright-bottom`, hud-layout.css), is as wide as the column (8 + 184
+ * = 192 px from the right edge) and stops above the bottom cluster (the gauges.css tokens), so it
+ * never meets the skill book (right 204 px), the inventory (right 200 px), the centred banners
+ * (220 px of room) or the character panel on the left: no rule for open windows is needed. It
+ * lives in the zoomed `.hud`, so viewport units are divided by `--ui-scale`; too long content
+ * scrolls inside.
+ */
+
+.travel-panel {
+  --travel-glow: #4fe3d2;
+  /* Bottom cluster: its bottom gap (8 px more while stacked), bar, vitals row and 10 px of air. */
+  --travel-cluster: calc(
+    40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
+      var(--medal, 42px) + 10px
+  );
+  --travel-room: calc(
+    100vh / var(--ui-scale, 1) - var(--topright-bottom, 250px) - var(--travel-cluster)
+  );
+  position: absolute;
+  top: var(--topright-bottom, 250px);
+  right: 8px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  width: 184px;
+  max-height: max(5em, var(--travel-room));
+  min-height: 0;
+  padding: 0.6em 0.65em 0.7em;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid rgb(79 227 210 / 45%);
+  border-radius: 6px;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgb(79 227 210 / 16%), transparent 70%),
+    linear-gradient(180deg, rgb(9 24 27 / 92%), rgb(9 15 18 / 88%));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 50%),
+    0 0 24px rgb(79 227 210 / 18%),
+    0 10px 24px rgb(0 0 0 / 50%);
+  color: var(--hud-fg, #e9e4d8);
+  font-size: 13px;
+  pointer-events: auto;
+  animation: travel-panel-in 0.35s ease-out;
+}
+
+.travel-panel[hidden] {
+  display: none;
+}
+
+@keyframes travel-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+}
+
+.travel-panel__header {
+  display: flex;
+  gap: 0.55em;
+  align-items: center;
+}
+
+.travel-panel__rune {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  background: radial-gradient(circle, #e9fffb 0 25%, var(--travel-glow) 60%);
+  filter: drop-shadow(0 0 6px var(--travel-glow));
+  animation: travel-rune-turn 6s linear infinite;
+}
+
+@keyframes travel-rune-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.travel-panel__title {
+  margin: 0;
+  color: #d8fff8;
+  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-size: 0.98em;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-shadow: 0 0 10px rgb(79 227 210 / 45%);
+}
+
+.travel-panel__hint,
+.travel-panel__cooldown {
+  margin: 0;
+  color: var(--hud-muted, #a9a294);
+  font-size: 0.88em;
+}
+
+/* A short column (1280 × 720 at UI scale 1.4) gives the hint's lines to the stones (a step). */
+.travel-panel__hint {
+  flex: none;
+  max-height: clamp(0px, calc((var(--travel-room) - 200px) * 1000), 6em);
+  overflow: hidden;
+}
+
+.travel-panel__cooldown {
+  color: #f3dc9a;
+}
+
+.travel-panel__cooldown[hidden] {
+  display: none;
+}
+
+.travel-panel__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.travel-panel__stone {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5em;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.25em 0.5em;
+  border-left: 3px solid rgb(139 138 134 / 50%);
+  border-radius: 3px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.travel-panel__stone--here {
+  border-left-color: #fff6c8;
+  background: rgb(79 227 210 / 10%);
+}
+
+.travel-panel__stone--unknown {
+  color: var(--hud-muted, #a9a294);
+  opacity: 0.75;
+}
+
+.travel-panel__stone--travel {
+  padding: 0;
+  border-left-color: var(--travel-glow);
+  background: none;
+}
+
+.travel-panel__go {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.35em 0.55em;
+  border: 1px solid rgb(79 227 210 / 30%);
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgb(79 227 210 / 14%), rgb(79 227 210 / 3%));
+  color: #e9fbf8;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    box-shadow 0.15s,
+    background 0.15s;
+}
+
+.travel-panel__go:hover:not(:disabled),
+.travel-panel__go:focus-visible {
+  outline: none;
+  background: linear-gradient(90deg, rgb(79 227 210 / 30%), rgb(79 227 210 / 8%));
+  box-shadow: 0 0 14px rgb(79 227 210 / 40%);
+}
+
+.travel-panel__go:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.travel-panel__name {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.travel-panel__levels,
+.travel-panel__state {
+  color: var(--hud-muted, #a9a294);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.travel-panel__map {
+  align-self: flex-start;
+}
+
+/* --- channel bar ------------------------------------------------------------------------------ */
+
+/* Above the vitals row and two rows of own effect icons, centred on the action bar like the bar
+   itself (`left` of `.combat-hud`, gauges.css), but between the chat column and the minimap column:
+   the bar is not in the middle of the screen when the chat pushes it right. While the cluster is
+   stacked under the chat, the bar stays right of the chat. */
+.travel-channel {
+  --bar-width: calc(
+    var(--bar-slots, 10) * var(--slot-size, 46px) + (var(--bar-slots, 10) - 1) *
+      var(--slot-gap, 5px) + 2 * var(--bar-pad, 6px) + 2px
+  );
+  --channel-axis: min(
+    max(50%, calc(var(--cluster-edge, 436px) + var(--bar-width) / 2)),
+    calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px)
+  );
+  --channel-width: max(
+    200px,
+    min(440px, calc(var(--hud-width, 100vw) - var(--chat-edge, 436px) - 200px))
+  );
+  position: absolute;
+  bottom: calc(
+    40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
+      var(--medal, 42px) + 62px
+  );
+  left: max(
+    calc(var(--chat-edge, 436px) + var(--channel-width) / 2),
+    min(var(--channel-axis), calc(100% - 200px - var(--channel-width) / 2))
+  );
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  width: var(--channel-width);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.travel-channel[hidden] {
+  display: none;
+}
+
+.travel-channel__bar {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  overflow: hidden;
+  border: 1px solid rgb(79 227 210 / 70%);
+  border-radius: 11px;
+  background: rgb(4 14 16 / 78%);
+  box-shadow:
+    0 0 18px rgb(79 227 210 / 35%),
+    inset 0 0 8px rgb(0 0 0 / 70%);
+}
+
+.travel-channel__fill {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 0 40%, rgb(255 255 255 / 45%) 50%, transparent 60% 100%) 0
+      0 / 200% 100%,
+    linear-gradient(90deg, #12807a, #4fe3d2 70%, #d8fff8);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: travel-shimmer 1.4s linear infinite;
+}
+
+@keyframes travel-shimmer {
+  from {
+    background-position:
+      100% 0,
+      0 0;
+  }
+
+  to {
+    background-position:
+      -100% 0,
+      0 0;
+  }
+}
+
+.travel-channel__label {
+  position: relative;
+  display: block;
+  color: #fff;
+  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 95%);
+}
+
+.travel-channel__hint {
+  margin: 0;
+  color: #d8fff8;
+  font-size: 12px;
+  text-align: center;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 95%);
+}
+
+/* --- screen veil -------------------------------------------------------------------------- */
+
+.travel-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 55%, transparent 40%, rgb(79 227 210 / 30%) 100%);
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+
+.travel-veil--channel {
+  opacity: 1;
+  animation: travel-veil-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes travel-veil-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.travel-veil--flash {
+  opacity: 1;
+  background: radial-gradient(
+    circle at 50% 55%,
+    rgb(240 255 252 / 95%) 0,
+    rgb(79 227 210 / 55%) 35%,
+    transparent 75%
+  );
+  animation: travel-veil-flash 0.9s ease-out forwards;
+}
+
+@keyframes travel-veil-flash {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* --- discovery toasts --------------------------------------------------------------------- */
+
+/* Below the area banner (nav.css tokens): entering a landmark shows both. In a very low window the
+   toast stops above the bottom cluster instead; while an event banner takes the top of the screen,
+   the toast goes without its rune ring, so both still fit. */
+.discovery-toasts {
+  --discovery-toast-h: 190px;
+  position: absolute;
+  top: min(
+    calc(var(--area-banner-top, 20vh) + var(--area-banner-h, 92px)),
+    calc(
+      100vh / var(--ui-scale, 1) - var(--bar-h, 60px) - var(--medal, 42px) -
+        var(--cluster-stacked, 0px) * 8 - 47px - var(--discovery-toast-h)
+    )
+  );
+  left: 50%;
+  z-index: 5;
+  width: min(640px, 90vw / var(--ui-scale, 1));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.discovery-toast {
+  --toast-glow: #4fe3d2;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 8px;
+  opacity: 0;
+  text-align: center;
+  transform: translateY(12px) scale(0.96);
+  transition:
+    opacity 0.5s ease,
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.discovery-toast--landmark,
+.discovery-toast--vista {
+  --toast-glow: #f3c95a;
+}
+
+.discovery-toast--in {
+  opacity: 1;
+  transform: none;
+}
+
+.discovery-toast--out {
+  opacity: 0;
+  transform: translateY(-8px) scale(1.02);
+  transition-duration: 0.45s;
+}
+
+.screen--world:is([data-event-banner], [data-event-reward]) .discovery-toasts {
+  --discovery-toast-h: 100px;
+}
+
+.screen--world:is([data-event-banner], [data-event-reward]) .discovery-toast__ring {
+  display: none;
+}
+
+.discovery-toast__ring {
+  width: 96px;
+  height: 96px;
+  margin-bottom: -6px;
+  filter: drop-shadow(0 0 10px var(--toast-glow));
+  animation: discovery-ring 9s linear infinite;
+}
+
+@keyframes discovery-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.discovery-toast__ring-outer,
+.discovery-toast__ring-inner {
+  fill: none;
+  stroke: var(--toast-glow);
+  stroke-width: 1.6;
+}
+
+.discovery-toast__ring-outer {
+  stroke-dasharray: 3 5;
+}
+
+.discovery-toast__ring-inner {
+  opacity: 0.7;
+  stroke-dasharray: 12 4 2 4;
+}
+
+.discovery-toast__tick {
+  stroke: #fff6c8;
+  stroke-linecap: round;
+  stroke-width: 2.2;
+  animation: discovery-tick 1.8s ease-in-out infinite;
+}
+
+@keyframes discovery-tick {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.discovery-toast__glyph {
+  fill: rgb(255 255 255 / 92%);
+  stroke: var(--toast-glow);
+  stroke-width: 1.5;
+}
+
+.discovery-toast__rune {
+  fill: none;
+  stroke: var(--toast-glow);
+  stroke-linecap: round;
+  stroke-width: 2.4;
+  filter: drop-shadow(0 0 3px var(--toast-glow));
+}
+
+.discovery-toast__kicker {
+  margin: 0;
+  color: var(--toast-glow);
+  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  text-transform: uppercase;
+  text-shadow:
+    0 0 10px var(--toast-glow),
+    0 1px 2px rgb(0 0 0 / 90%);
+}
+
+.discovery-toast__name {
+  margin: 2px 0 0;
+  background: linear-gradient(180deg, #fffbe9 0%, #f3dc9a 55%, #c8953a 100%);
+  background-clip: text;
+  color: transparent;
+  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-size: clamp(28px, 4.2vw, 46px);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 85%)) drop-shadow(0 0 16px rgb(243 220 154 / 35%));
+}
+
+.discovery-toast__text {
+  margin: 6px 0 0;
+  color: #f4efe2;
+  font-size: 15px;
+  text-shadow:
+    0 1px 3px rgb(0 0 0 / 95%),
+    0 0 12px rgb(0 0 0 / 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .travel-panel,
+  .travel-panel__rune,
+  .travel-channel__fill,
+  .travel-veil--channel,
+  .discovery-toast__ring,
+  .discovery-toast__tick {
+    animation: none;
+  }
+
+  .discovery-toast,
+  .travel-veil {
+    transition: none;
+  }
+
+  .travel-veil--flash {
+    animation: none;
+    opacity: 0;
+  }
+}

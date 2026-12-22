@@ -6,6 +6,9 @@
  * M7 (docs/milestones/M7.md §9.4): one own drawing per skill icon id of the content
  * (`SKILL_ICONS` of @ronnage/content-schema, `SKILL_ICON_PATHS` below; a test checks every id has
  * one) and a small lock for skills not learned yet. Never downloaded, same grid and stroke.
+ * M4.9: two rune glyphs for the HP / MP gauges (`rune_life`, `rune_mind`).
+ * M4.11: `bag`, `person`, `book` and `map` for the window buttons next to the action bar (round 2:
+ * the map button draws `compass`).
  */
 import type { SkillIcon } from '@ronnage/content-schema';
 
@@ -58,6 +61,45 @@ const ICONS = {
   ],
   // M7: the level lock badge of a skill slot / skill book row.
   lock: ['M7.5 11V8a4.5 4.5 0 0 1 9 0v3', 'M5.5 11h13v9.5h-13z', 'M12 14.5v2.5'],
+  // M4.9: rune glyphs engraved at the top of the HP / MP gauges (own drawings): the life rune is
+  // a stave with a diamond heart and rising branches, the mind rune a stave with a hooked crescent.
+  rune_life: ['M12 2.5v19', 'M12 8.5l3 3.5-3 3.5-3-3.5z', 'M12 6.5l4-3M12 6.5l-4-3', 'M9 21.5h6'],
+  rune_mind: ['M12 2.5v19', 'M12 6a5 5 0 1 1 0 9', 'M8 4.5l4 3.5', 'M9 21.5h6'],
+  // M4.10: the admin menu „Správa hry“ (a shield with a key bit).
+  admin: [
+    'M12 3l7.5 3v5.25c0 4.6-3.1 8.1-7.5 9.75-4.4-1.65-7.5-5.15-7.5-9.75V6z',
+    'M12 8.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM12 12.5v4M12 15h1.75',
+  ],
+  // M4.11: the window buttons next to the action bar (ui/hud-menu.ts): a drawstring travel pouch
+  // (inventory; a round sack with a ruffled, tied neck, so it never reads as the skill lock), a
+  // bust (character), an open book (skill book) and a folded map (zone map).
+  bag: [
+    'M9.25 8.75C6.5 10.25 4.75 13 4.75 15.75c0 2.9 2.1 4.75 5 4.75h4.5c2.9 0 5-1.85 5-4.75 0-2.75-1.75-5.5-4.5-7',
+    'M8.75 8.75h6.5',
+    'M9.25 8.75 8 4.25c1.4.7 2.7.7 4 0 1.3.7 2.6.7 4 0l-1.25 4.5',
+    'M15.25 8.75l2.75 1.75',
+  ],
+  person: ['M12 3.5a3.75 3.75 0 1 0 0 7.5 3.75 3.75 0 1 0 0-7.5z', 'M4.5 20.5a7.5 7.5 0 0 1 15 0'],
+  book: [
+    'M12 6.75C10 5.25 7.25 4.75 3.75 5v13.25c3.5-.25 6.25.25 8.25 1.75 2-1.5 4.75-2 8.25-1.75V5c-3.5-.25-6.25.25-8.25 1.75z',
+    'M12 6.75V20',
+  ],
+  map: ['M3.5 6.5 9 4l6 2.5L20.5 4v13.5L15 20l-6-2.5-5.5 2.5z', 'M9 4v13.5M15 6.5V20'],
+  // M4.11 round 2: the map button's compass (a ring with four ticks and a tilted needle), so it
+  // no longer looks like the open skill book next to it.
+  compass: [
+    'M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17z',
+    'M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2',
+    'M15.5 8.5l-2.25 4.75L8.5 15.5l2.25-4.75z',
+    'M12 12h.01',
+  ],
+  // M4.11 polish: the per-character delete button in the lobby (a lidded bin).
+  trash: [
+    'M4.5 6.5h15',
+    'M9.5 6.5V4.5h5v2',
+    'M6.5 6.5l1 13.5h9l1-13.5',
+    'M10.25 10.5v6M13.75 10.5v6',
+  ],
 } as const;
 
 /**
@@ -125,6 +167,11 @@ export const SKILL_ICON_PATHS: Readonly<Record<SkillIcon, readonly string[]>> = 
 };
 
 export type IconName = keyof typeof ICONS;
+
+/** Path data of an icon (each string is one `<path d>`; tests check the drawings). */
+export function iconPaths(name: IconName): readonly string[] {
+  return ICONS[name];
+}
 
 /** A decorative `<svg class="icon icon--<name>">`. */
 export function icon(name: IconName, className = 'icon'): SVGSVGElement {

@@ -1,6 +1,7 @@
 /**
- * i18n keys of the HP/MP orbs and the action bar that replace the bottom vitals panel (own dotted
- * blocks `ui.orbs`, `ui.action_bar`, right before `ui.credits` in cs.yaml). The reused keys
+ * i18n keys of the HP/MP gauges and the action bar that replace the bottom vitals panel (own dotted
+ * blocks `ui.orbs`, `ui.action_bar`, right before `ui.credits` in cs.yaml; M4.8.1 orbs, since M4.9
+ * rune-crystal gauges with the same keys). The reused keys
  * (`ui.combat.hp|mp|bar_value|attack`, `ui.progress.level`, `ui.rest.*`) stay required by their
  * own lists. Required by content-build.
  */

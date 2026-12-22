@@ -1,0 +1,25 @@
+# M6.2 (ash_waste, docs/world/greenhollow-world.md §9): Elite foreman of the Black Watch foot (mob area `ash_watch`).
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (wolf) and rank (elite).
+id: mob.ash_foreman
+name_key: mob.ash_foreman.name
+level: 19
+appearance: { model: wolf, color: '#1e1a18', scale: 1.4 }
+stats:
+  {
+    hp: 1420,
+    mp: 0,
+    patk: 58,
+    pdef: 53,
+    matk: 0,
+    mdef: 43,
+    atk_speed: 1.2,
+    move_speed: 5.6,
+    attack_range: 1.9,
+  }
+ai: { type: aggressive, aggro_range: 8, leash_range: 32, pack_call: { radius_m: 14 } }
+xp: 2573
+sp: 214
+drop_table: drop.ash_foreman
+respawn_s: 35

@@ -1,0 +1,10 @@
+# M6.2: stronger potion of the 8+ regions (docs/world/greenhollow-world.md §9.4).
+id: item.strong_mana_tonic
+name_key: item.strong_mana_tonic.name
+type: consumable
+rarity: uncommon
+icon: potion_blue
+req_level: 8
+use: { kind: restore_mp, amount: 120 }
+price: 120
+stackable: true

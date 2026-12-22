@@ -4,10 +4,15 @@ import { FALLBACK_CLASS_COLOR } from '../util/color';
 import {
   applyListKey,
   canCreateCharacter,
+  canDeleteCharacter,
   captionForCharacter,
   captionForNewCharacter,
+  deleteDialogHint,
+  deleteDialogState,
+  DELETE_DIALOG_HINT_KEYS,
   initialSelection,
   listKeyAction,
+  lobbyCreateEntry,
   lobbyView,
   previewSubjectOf,
   slotParams,
@@ -61,8 +66,40 @@ describe('lobbyView', () => {
     expect(lobbyView(7, 7, true)).toBe('list');
   });
 
-  it('passes the slot counts to the plural message', () => {
+  it('passes the slot counts to the counter message', () => {
     expect(slotParams(2, 7)).toEqual({ count: 2, max: 7 });
+  });
+});
+
+describe('three characters per account (M4.9)', () => {
+  const MAX = 3;
+
+  it('walks the views through 0–3 characters', () => {
+    expect(lobbyView(0, MAX, false)).toBe('create_only');
+    expect(lobbyView(1, MAX, false)).toBe('list');
+    expect(lobbyView(1, MAX, true)).toBe('create');
+    expect(lobbyView(2, MAX, true)).toBe('create');
+    expect(lobbyView(3, MAX, true)).toBe('list');
+  });
+
+  it('offers "Nová postava" below the maximum and the full note at it', () => {
+    for (const count of [0, 1, 2]) {
+      expect(canCreateCharacter(count, MAX)).toBe(true);
+      expect(lobbyCreateEntry(count, MAX)).toEqual({
+        kind: 'new',
+        labelKey: 'ui.lobby.new_character',
+      });
+    }
+    expect(canCreateCharacter(3, MAX)).toBe(false);
+    expect(lobbyCreateEntry(3, MAX)).toEqual({ kind: 'full', noteKey: 'ui.lobby.slots_full' });
+    // A lowered limit on the server never offers more.
+    expect(lobbyCreateEntry(4, MAX).kind).toBe('full');
+  });
+
+  it('counts "Postavy: N / 3"', () => {
+    expect(slotParams(0, MAX)).toEqual({ count: 0, max: 3 });
+    expect(slotParams(2, MAX)).toEqual({ count: 2, max: 3 });
+    expect(slotParams(3, MAX)).toEqual({ count: 3, max: 3 });
   });
 });
 
@@ -110,6 +147,76 @@ describe('list keyboard', () => {
     expect(applyListKey({ kind: 'last' }, 0, 3)).toBe(2);
     expect(applyListKey({ kind: 'enter' }, 1, 3)).toBe(1);
     expect(applyListKey({ kind: 'first' }, 0, 0)).toBe(-1);
+    expect(applyListKey({ kind: 'delete' }, 1, 3)).toBe(1);
+  });
+
+  it('maps Delete to the delete action only on an option (M4.11)', () => {
+    expect(listKeyAction('Delete', true)).toEqual({ kind: 'delete' });
+    expect(listKeyAction('Delete', false)).toBeNull();
+    expect(listKeyAction('Backspace', true)).toBeNull();
+  });
+});
+
+describe('character deletion (M4.11)', () => {
+  const MAX = 3;
+
+  it('offers "Smazat postavu" only in the list view with a selection and a wired action', () => {
+    expect(canDeleteCharacter('list', 0, true)).toBe(true);
+    expect(canDeleteCharacter('list', 2, true)).toBe(true);
+    expect(canDeleteCharacter('list', 0, false)).toBe(false);
+    expect(canDeleteCharacter('list', -1, true)).toBe(false);
+    expect(canDeleteCharacter('create', 0, true)).toBe(false);
+    expect(canDeleteCharacter('create_only', -1, true)).toBe(false);
+  });
+
+  it('adds the delete hint to the full note only when deletion is available', () => {
+    expect(lobbyCreateEntry(3, MAX, true)).toEqual({
+      kind: 'full',
+      noteKey: 'ui.lobby.slots_full',
+      hintKey: 'ui.character_delete.slots_full_hint',
+    });
+    expect(lobbyCreateEntry(3, MAX, false)).toEqual({
+      kind: 'full',
+      noteKey: 'ui.lobby.slots_full',
+    });
+    expect(lobbyCreateEntry(2, MAX, true)).toEqual({
+      kind: 'new',
+      labelKey: 'ui.lobby.new_character',
+    });
+  });
+
+  it('enables the confirm button only for the exact name and hides the hint while empty', () => {
+    expect(deleteDialogState('', 'Bořivoj', false)).toEqual({
+      confirmEnabled: false,
+      showMismatch: false,
+    });
+    expect(deleteDialogState('   ', 'Bořivoj', false)).toEqual({
+      confirmEnabled: false,
+      showMismatch: false,
+    });
+    expect(deleteDialogState('Bořiv', 'Bořivoj', false)).toEqual({
+      confirmEnabled: false,
+      showMismatch: true,
+    });
+    // Case and diacritics matter, like on the server.
+    expect(deleteDialogState('bořivoj', 'Bořivoj', false).confirmEnabled).toBe(false);
+    expect(deleteDialogState('Borivoj', 'Bořivoj', false).confirmEnabled).toBe(false);
+    expect(deleteDialogState('Bořivoj', 'Bořivoj', false)).toEqual({
+      confirmEnabled: true,
+      showMismatch: false,
+    });
+    // Surrounding spaces and a decomposed "ř" (NFD) still match.
+    expect(deleteDialogState('  Bořivoj ', 'Bořivoj', false).confirmEnabled).toBe(true);
+    expect(deleteDialogState('Bořivoj'.normalize('NFD'), 'Bořivoj', false).confirmEnabled).toBe(
+      true,
+    );
+  });
+
+  it('keeps the confirm button disabled while the request runs', () => {
+    expect(deleteDialogState('Bořivoj', 'Bořivoj', true)).toEqual({
+      confirmEnabled: false,
+      showMismatch: false,
+    });
   });
 });
 
@@ -148,5 +255,30 @@ describe('preview subject and caption', () => {
       level: null,
     });
     expect(captionForNewCharacter(null, CLASSES).classNameKey).toBeNull();
+  });
+});
+
+describe('deleteDialogHint (M4.11 round 3)', () => {
+  it('stays neutral while typing and warns only after the field was committed', () => {
+    expect(deleteDialogHint('', 'Bořivoj', false, false)).toBe('rule');
+    expect(deleteDialogHint('Bořiv', 'Bořivoj', false, false)).toBe('rule');
+    expect(deleteDialogHint('Bořiv', 'Bořivoj', false, true)).toBe('mismatch');
+    // Nothing typed is never a mismatch, even after leaving the field.
+    expect(deleteDialogHint('  ', 'Bořivoj', false, true)).toBe('rule');
+  });
+
+  it('confirms a match and says nothing while the request runs', () => {
+    expect(deleteDialogHint('Bořivoj', 'Bořivoj', false, false)).toBe('ready');
+    expect(deleteDialogHint('Bořivoj', 'Bořivoj', false, true)).toBe('ready');
+    expect(deleteDialogHint('Bořivoj', 'Bořivoj', true, false)).toBe('none');
+  });
+
+  it('maps every hint to a key (none = empty line)', () => {
+    expect(DELETE_DIALOG_HINT_KEYS).toEqual({
+      rule: 'ui.character_delete.rule',
+      mismatch: 'ui.character_delete.mismatch',
+      ready: 'ui.character_delete.ready',
+      none: null,
+    });
   });
 });

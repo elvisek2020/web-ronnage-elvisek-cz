@@ -74,7 +74,9 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
   const area = el('p', { className: 'nav-minimap__area' });
   const controls = el('div', { className: 'nav-minimap__controls' }, zoomOut, rotate, zoomIn);
   const frameEl = el('div', { className: 'nav-minimap__frame' }, canvas);
-  const element = el('div', { className: 'nav-minimap' }, frameEl, area, controls);
+  // M4.11 polish: the area name and the buttons sit on one bronze plinth under the map ring.
+  const plinth = el('div', { className: 'nav-minimap__plinth' }, area, controls);
+  const element = el('div', { className: 'nav-minimap' }, frameEl, plinth);
 
   const onPointer = (event: MouseEvent) => {
     if (event.button !== 0) return;

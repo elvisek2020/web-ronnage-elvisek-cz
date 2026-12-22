@@ -6,6 +6,7 @@
  * FINAL CONTRACT (designer). Shapes are frozen; changes go through the integrator.
  */
 import { z } from 'zod';
+import { HOTBAR_ITEM_REJECT_REASONS, HotbarItemEntrySchema } from './hotbar-items';
 
 /** Wire limits of the M7 messages. Gameplay numbers live in content/balance.yaml `skills`. */
 export const SKILL_PROTOCOL_LIMITS = {
@@ -47,10 +48,15 @@ export const SKILL_USE_RATE_LIMIT = 5;
 export const HOTBAR_ACTIONS = ['attack', 'sit'] as const;
 export type HotbarAction = (typeof HOTBAR_ACTIONS)[number];
 
-/** One hotbar slot's content: a built-in action or a skill of the character's class. */
+/**
+ * One hotbar slot's content: a built-in action, a skill of the character's class or (M4.10,
+ * protocol v10, hotbar-items.ts) a usable item template.
+ */
 export const HotbarEntrySchema = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('action'), id: z.enum(HOTBAR_ACTIONS) }),
   z.strictObject({ type: z.literal('skill'), id: SkillRefSchema }),
+  // M4.10 (hotbar-items.ts); keep at the END.
+  HotbarItemEntrySchema,
 ]);
 export type HotbarEntry = z.output<typeof HotbarEntrySchema>;
 
@@ -240,12 +246,15 @@ export interface HotbarMessage {
  * - `slot_out_of_range`: slot >= `balance.skills.hotbar_slots`
  * - `not_class_skill`: the skill does not exist or is not in the class's `skills`
  * - `unavailable`: the database write failed
+ * - `not_usable` (M4.10): an item without a `use` effect; an unknown item id is `invalid`
  */
 export const HOTBAR_REJECT_REASONS = {
   invalid: { i18nKey: 'error.invalid_message' },
   slot_out_of_range: { i18nKey: 'error.hotbar_invalid' },
   not_class_skill: { i18nKey: 'error.hotbar_invalid' },
   unavailable: { i18nKey: 'error.hotbar_unavailable' },
+  // M4.10 (hotbar-items.ts): `not_usable`.
+  ...HOTBAR_ITEM_REJECT_REASONS,
 } as const satisfies Record<string, { i18nKey: string }>;
 export type HotbarRejectReason = keyof typeof HOTBAR_REJECT_REASONS;
 

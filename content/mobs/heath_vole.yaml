@@ -1,0 +1,31 @@
+# M6.2 (heath, docs/world/greenhollow-world.md §9): Heath vole: harmless, flees at low health.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (critter) and rank (normal).
+id: mob.heath_vole
+name_key: mob.heath_vole.name
+level: 5
+appearance: { model: critter, color: '#8d7a6a', scale: 0.9 }
+stats:
+  {
+    hp: 140,
+    mp: 0,
+    patk: 14,
+    pdef: 12,
+    matk: 0,
+    mdef: 10,
+    atk_speed: 1,
+    move_speed: 4.8,
+    attack_range: 1.2,
+  }
+ai:
+  {
+    type: passive,
+    aggro_range: 0,
+    leash_range: 26,
+    flee: { hp_pct: 0.35, distance_m: 14, speed_factor: 1.3 },
+  }
+xp: 186
+sp: 15
+drop_table: drop.heath_vole
+respawn_s: 30

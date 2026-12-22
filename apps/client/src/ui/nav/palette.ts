@@ -14,6 +14,14 @@ export const GROUND_COLORS: Readonly<Record<GroundType, string>> = {
   rock: '#77746c',
   bridge: '#8a6a44',
   ford: '#5f8fa8',
+  // M6.2: minimap fallback colours before the painted atlas is ready (ui/atlas/atlas-palette.ts).
+  sand: '#b9a77a',
+  mud: '#56462f',
+  heath: '#6f566f',
+  boardwalk: '#7a5c3c',
+  ash: '#6e6a64',
+  ember: '#5a2a1c',
+  snow: '#dfe5ea',
 };
 
 /** Background of a zone without a map scene (flat placeholder) and outside the zone. */
@@ -57,5 +65,8 @@ export const RIM_COLOR = 'rgba(217, 180, 90, 0.55)';
 export const NORTH_COLOR = '#f3dc9a';
 /** Unexplored fog cell on the zone map (alpha in the colour). */
 export const FOG_COLOR = 'rgba(10, 13, 16, 0.82)';
+/** M6.2: waystone marks on the minimap (known = discovered or known by default). */
+export const WAYSTONE_KNOWN_COLOR = '#4fe3d2';
+export const WAYSTONE_UNKNOWN_COLOR = '#9a9892';
 /** Opacity of dead mobs. */
 export const DEAD_ALPHA = 0.35;

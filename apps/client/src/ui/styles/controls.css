@@ -15,19 +15,27 @@
   top: 52px;
 }
 
-/* The minimap occupies the top right: the character panel (C) opens on the left instead. */
+/* The minimap occupies the top right: the character panel (C) opens on the left instead, below
+   the top-left column (M4.11 `--topleft-bottom`, styles/hud-layout.css). On a low window it reaches
+   over the chat's message list (same column), so it lies above it with a nearly solid ground and
+   leaves the chat's input row free (90 px, plus the lift of the column while the cluster is
+   stacked). It lives in the zoomed `.hud`, so the window height is divided by `--ui-scale`. */
 .hud__stats {
-  top: 140px;
+  z-index: 2;
+  top: var(--topleft-bottom, 140px);
   right: auto;
   left: 12px;
-  max-height: calc(100vh - 220px);
+  max-height: calc(
+    100vh / var(--ui-scale, 1) - var(--topleft-bottom, 140px) - 90px - var(--cluster-lift, 0px)
+  );
+  background: rgb(16 20 24 / 96%);
 }
 
-/* --- run pill and ping (bottom left, above the controls hint) ------------------------------- */
+/* --- run pill and ping (bottom left, above the XP bar; M4.9: no controls hint under them) ----- */
 
 .hud__meta {
   position: absolute;
-  bottom: 40px;
+  bottom: 22px;
   left: 12px;
   display: flex;
   gap: 8px;
@@ -92,29 +100,34 @@
   color: var(--hud-muted);
 }
 
+/* M4.11 round 3: three signal bars instead of a dot, so the ping does not repeat the status box's
+   "Připojeno" dot; the band still changes the colour (and the bad band the text too). */
+.hud__ping {
+  --ping-color: var(--hud-muted);
+}
+
 .hud__ping::before {
   content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--hud-muted);
+  width: 9px;
+  height: 8px;
+  background:
+    linear-gradient(var(--ping-color), var(--ping-color)) 0 100% / 2px 3px no-repeat,
+    linear-gradient(var(--ping-color), var(--ping-color)) 50% 100% / 2px 5px no-repeat,
+    linear-gradient(var(--ping-color), var(--ping-color)) 100% 100% / 2px 8px no-repeat;
 }
 
-.ping--good::before {
-  background: var(--hud-ok);
+.ping--good {
+  --ping-color: var(--hud-ok);
 }
 
-.ping--ok::before {
-  background: var(--hud-wait);
+.ping--ok {
+  --ping-color: var(--hud-wait);
 }
 
 .ping--bad {
-  color: var(--hud-bad);
-}
+  --ping-color: var(--hud-bad);
 
-.ping--bad::before {
-  border-radius: 1px;
-  background: var(--hud-bad);
+  color: var(--hud-bad);
 }
 
 /* --- difficulty bands (nameplates and the target frame) -------------------------------------
@@ -334,12 +347,6 @@
 .settings__toggles {
   display: flex;
   flex-direction: column;
-}
-
-.controls__note {
-  margin: 0.75rem 0 0;
-  color: var(--hud-muted);
-  font-size: 0.85rem;
 }
 
 @media (width <= 520px) {

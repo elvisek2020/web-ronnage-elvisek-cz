@@ -1,0 +1,8 @@
+# M6.2: regional material of dusk_forest (sold to traders from M6).
+id: item.dusk_pelt
+name_key: item.dusk_pelt.name
+type: material
+rarity: common
+icon: hide
+price: 22
+stackable: true

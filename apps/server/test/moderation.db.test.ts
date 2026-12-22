@@ -99,14 +99,19 @@ describe.skipIf(!url)('moderation on PostgreSQL', () => {
   }
 
   /** A character with the given name (letters only) owned by the account; returns its id. */
-  async function newCharacter(accountId: string, name: string): Promise<string> {
+  async function newCharacter(
+    accountId: string,
+    name: string,
+    options: { level?: number; classId?: string } = {},
+  ): Promise<string> {
     const [row] = await database.db
       .insert(schema.character)
       .values({
         accountId,
         name,
         nameKey: characterNameKey(name),
-        classId: 'class.warden',
+        classId: options.classId ?? 'class.warden',
+        level: options.level ?? 1,
         zoneId: 'zone.test',
         x: 1,
         z: 2,
@@ -162,6 +167,18 @@ describe.skipIf(!url)('moderation on PostgreSQL', () => {
       },
       async addCharacterNameKey(accountId, nameKey) {
         await newCharacter(accountId, capitalized(nameKey));
+      },
+      async deleteCharacterNameKey(accountId, nameKey) {
+        await database.db
+          .update(schema.character)
+          .set({ deletedAt: new Date() })
+          .where(
+            and(eq(schema.character.accountId, accountId), eq(schema.character.nameKey, nameKey)),
+          );
+      },
+      addCharacter: (accountId, name, options) => newCharacter(accountId, name, options),
+      async storedBannedUntil(accountId) {
+        return (await accountRow(accountId)).bannedUntil;
       },
       async auditFor(targetAccountId) {
         return (await repo.listAudit({ limit: 500, targetAccountId })).reverse();

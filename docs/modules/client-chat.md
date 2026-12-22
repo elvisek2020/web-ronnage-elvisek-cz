@@ -205,6 +205,14 @@ channel: 'say'|'zone', collapsed}`, výchozí `medium, true, true, 'say', false`
   (a `reward_items_forfeited`, `reward_xp_forfeited`), přidává ji `ui/event-hud.ts` přes `addJournal`. `gm_result`
   příkazů událostí: parametr `event` (klíč názvu) se přeloží, `event_xp` smí nést klíč
   `ui.gm.result.event_xp_off` místo `event_xp_set`.
+- M4.12 ([client-admin.md](client-admin.md), `docs/milestones/M4.12.md` §7.8): výsledky
+  `gm_result` jen pro čtení, které posílá panel „Správa hry“ (`ADMIN_QUIET_GM_COMMANDS`: `who`,
+  `player_lookup`, `bug_reports_list`, `bug_report_show`), se do Systému nepíšou (ani úspěch, ani
+  odmítnutí); panel je ukáže sám. Ostatní příkazy (zákaz hry, umlčení, odpojení, označení hlášení,
+  oznámení…) dál zůstávají v Systému jako záznam správce. `gm_result` čte řadič přes
+  `toAdminGmResult` (`admin/admin-model.ts`, totéž co `toGmResult`): `toGmResult` od integrace M4.12
+  propustí kromě `event_xp_off` i druhý alternativní klíč úspěchu `ui.gm.result.banned_permanent`
+  u trvalého zákazu (`ban` s `days: null`), u jiného příkazu ho nahradí výchozím klíčem.
 
 ## Konec spojení
 

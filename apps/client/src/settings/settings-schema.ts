@@ -25,13 +25,25 @@
  * `skill_book` (K). A v4 record is migrated once in `settings-store.ts`: the M5 actions through
  * `ADDITIVE_ACTIONS`, then the M7 actions through `migrateBindingsToV5`; each new action gets its
  * default key only when no other action already uses it.
+ *
+ * v6 (M4.9, docs/milestones/M4.9.md §5.5): the 10-slot action bar adds the key actions
+ * `hotbar_6`…`hotbar_10` (6–9, 0). A v5 (or older) record is migrated once in `settings-store.ts`
+ * (`migrateBindingsToV6`, after every older step); each gets its default key only when free. The
+ * shape is unchanged (the M4.9 controls hint removal had no setting).
+ * v6 also carries M4.10 (docs/milestones/M4.10.md §8.6): `controls.autoLoot` („Automaticky sbírat
+ * kořist“, default on; the client sends `set_auto_loot` after every `self`) and the key action
+ * `admin_menu` (F10). Both steps run in the ONE v5 → v6 migration, each its own function:
+ * `migrateBindingsToV6` (M4.9) first, so its digit keys are taken before `migrateM410ToV6` looks
+ * for a free F10; `SETTINGS_VERSION` stays 6.
+ * M4.11 (docs/milestones/M4.11.md §5) adds `interface.showStatus` (default true) without a bump:
+ * the salvage in `settings-store.ts` fills a missing field with its default.
  */
 import { z } from 'zod';
 import { defaultBindings, isBindableCode, KEY_ACTION_IDS, type KeyActionId } from '../input/keymap';
 
 /** localStorage key; the `v1` suffix and the `version` field both guard future migrations. */
 export const SETTINGS_STORAGE_KEY = 'ronnage.settings.v1';
-export const SETTINGS_VERSION = 5;
+export const SETTINGS_VERSION = 6;
 
 /** Mixer channels: master on top, the other four are buses below it. */
 export const AUDIO_CHANNELS = ['master', 'music', 'sfx', 'ui', 'ambient'] as const;
@@ -110,6 +122,11 @@ export const ControlsSettingsSchema = z.strictObject({
   alwaysRun: z.boolean(),
   /** M4.8: left click on a creature attacks at once (`instant`) or on the second click. */
   clickAttack: z.enum(CLICK_ATTACK_MODES),
+  /**
+   * M4.10 (settings v6): the character picks up nearby loot it may take by itself (server side,
+   * `balance.loot.auto_pickup_radius_m`); sent as `set_auto_loot {on}` after every `self`.
+   */
+  autoLoot: z.boolean(),
 });
 export type ControlsSettings = z.output<typeof ControlsSettingsSchema>;
 
@@ -139,6 +156,12 @@ export const InterfaceSettingsSchema = z.strictObject({
     .min(0)
     .max(MINIMAP_ZOOM_RADII_M.length - 1),
   showPing: z.boolean(),
+  /**
+   * M4.11 (docs/milestones/M4.11.md §5): the top-left status box of the world HUD (connection,
+   * character, zone, players). Default on. Added inside v6: the field-by-field salvage gives a
+   * stored v6 record without it the default, so `SETTINGS_VERSION` stays 6.
+   */
+  showStatus: z.boolean(),
 });
 export type InterfaceSettings = z.output<typeof InterfaceSettingsSchema>;
 
@@ -166,7 +189,12 @@ export const DEFAULT_SETTINGS: ClientSettings = {
   },
   graphics: { quality: 'high', showFps: false },
   camera: { sensitivity: 1, invert: false, autoFollow: true },
-  controls: { bindings: defaultBindings(), alwaysRun: false, clickAttack: 'instant' },
+  controls: {
+    bindings: defaultBindings(),
+    alwaysRun: false,
+    clickAttack: 'instant',
+    autoLoot: true,
+  },
   interface: {
     uiScale: 1,
     showCompass: true,
@@ -174,5 +202,6 @@ export const DEFAULT_SETTINGS: ClientSettings = {
     minimapRotate: true,
     minimapZoom: 1,
     showPing: true,
+    showStatus: true,
   },
 };

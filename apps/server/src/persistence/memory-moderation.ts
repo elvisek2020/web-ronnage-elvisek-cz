@@ -5,28 +5,35 @@
  *
  * Accounts are implicit: every account id is an existing `player` without sanctions until a test
  * helper says otherwise (`setRole`, `setBannedUntil`, `forgetAccount`), so room tests need no
- * account fixtures. Character name keys for `unblock` come from `setCharacterNameKey`.
+ * account fixtures. Character name keys for `unblock` come from `setCharacterNameKey`; M4.12
+ * characters for `findCharacterAccount` from `addCharacter` (the room fixtures register joined
+ * characters there). `ban` keeps `banned_until` (only ever extended) and counts session
+ * revocations (`revokedSessions`, the Drizzle repository revokes the `session` rows).
  * "Transactions" are synchronous, so a sanction and its audit row are always written together.
  */
 import { randomUUID } from 'node:crypto';
-import type {
-  AccountRole,
-  ActiveMute,
-  AuditEntryInput,
-  AuditRecord,
-  BlockInput,
-  BlockRecord,
-  BlockResult,
-  JoinModerationProfile,
-  ModerationActor,
-  ModerationRepository,
-  ModerationStatus,
-  NewPlayerReportInput,
-  NewSanctionInput,
-  PlayerReportRecord,
-  SanctionRecord,
-  StaffStatus,
-  UnblockResult,
+import { ADMIN_TOOLS_LIMITS } from '@ronnage/protocol';
+import { characterNameKey } from '@ronnage/shared';
+import {
+  PERMANENT_BAN_UNTIL,
+  type AccountRole,
+  type ActiveMute,
+  type AuditEntryInput,
+  type AuditRecord,
+  type BlockInput,
+  type BlockRecord,
+  type BlockResult,
+  type CharacterAccountRecord,
+  type JoinModerationProfile,
+  type ModerationActor,
+  type ModerationRepository,
+  type ModerationStatus,
+  type NewPlayerReportInput,
+  type NewSanctionInput,
+  type PlayerReportRecord,
+  type SanctionRecord,
+  type StaffStatus,
+  type UnblockResult,
 } from '../moderation/types';
 
 export interface MemoryModerationRepository extends ModerationRepository {
@@ -38,6 +45,25 @@ export interface MemoryModerationRepository extends ModerationRepository {
   forgetAccount(accountId: string): void;
   /** Test helper: a character name key owned by an account (`unblock` by a renamed name). */
   setCharacterNameKey(accountId: string, nameKey: string): void;
+  /** Test helper (M4.12): a character `findCharacterAccount` finds by its name key. */
+  addCharacter(character: {
+    readonly id: string;
+    readonly name: string;
+    readonly accountId: string;
+    readonly level?: number;
+    readonly classId?: string;
+  }): void;
+  /** Test helper (M4.12): the character no longer exists (deleted). */
+  removeCharacter(characterId: string): void;
+  /** Test helper (M4.12): how many times `ban` revoked the account's sessions. */
+  revokedSessions(accountId: string): number;
+  /** Test helper (M4.12): the stored `banned_until` (also past values), null = none. */
+  bannedUntilOf(accountId: string): Date | null;
+  /**
+   * Test helper (M4.11): the account's character with this name key was deleted, so the name no
+   * longer points at the account (`unblock` matches live characters only).
+   */
+  deleteCharacterNameKey(accountId: string, nameKey: string): void;
   /**
    * Test helper: every later call of `method` rejects with a database-like error until called
    * again with `false` (room tests of DB failures).
@@ -68,12 +94,21 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
   const roles = new Map<string, AccountRole>();
   const bans = new Map<string, Date | null>();
   const forgotten = new Set<string>();
-  /** Character name key -> owning account (only what tests registered). */
+  /** Live character name key -> owning account (only what tests registered; M4.11: never deleted ones). */
   const nameOwners = new Map<string, string>();
   const blocks: StoredBlock[] = [];
   const sanctionRows: SanctionRecord[] = [];
   const auditRows: AuditRecord[] = [];
   const reportRows: PlayerReportRecord[] = [];
+  /** M4.11: soft-deleted characters (`deleteCharacterNameKey`). */
+  const deletedCharacters = new Set<string>();
+  /** M4.12: characters for `findCharacterAccount`, by id. */
+  const characters = new Map<
+    string,
+    { id: string; name: string; accountId: string; level: number; classId: string }
+  >();
+  /** M4.12: account id -> number of session revocations by `ban`. */
+  const sessionRevocations = new Map<string, number>();
   const failing = new Set<keyof ModerationRepository>();
   let nextAuditId = 1;
 
@@ -130,6 +165,42 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
     };
     auditRows.push(record);
     return record;
+  };
+
+  const newSanction = (input: NewSanctionInput, now: Date): SanctionRecord => ({
+    id: randomUUID(),
+    accountId: input.accountId,
+    kind: input.kind,
+    reason: input.reason,
+    createdAt: now,
+    expiresAt: input.expiresAt,
+    createdByAccountId: input.by.accountId,
+    createdByLabel: input.by.label,
+    revokedAt: null,
+    revokedByLabel: null,
+    version: 1,
+  });
+
+  /** Revokes the account's active sanctions of `kind`; returns how many. */
+  const revokeActive = (
+    accountId: string,
+    kind: SanctionRecord['kind'],
+    label: string,
+    now: Date,
+  ): number => {
+    let revoked = 0;
+    sanctionRows.forEach((sanction, index) => {
+      if (sanction.accountId !== accountId || sanction.kind !== kind) return;
+      if (!isActive(sanction, now)) return;
+      sanctionRows[index] = {
+        ...sanction,
+        revokedAt: now,
+        revokedByLabel: label,
+        version: sanction.version + 1,
+      };
+      revoked++;
+    });
+    return revoked;
   };
 
   return {
@@ -193,19 +264,9 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
     },
     mute(input: NewSanctionInput, audit: AuditEntryInput, now: Date) {
       return guard('mute', (): SanctionRecord => {
-        const sanction: SanctionRecord = {
-          id: randomUUID(),
-          accountId: input.accountId,
-          kind: 'mute',
-          reason: input.reason,
-          createdAt: now,
-          expiresAt: input.expiresAt,
-          createdByAccountId: input.by.accountId,
-          createdByLabel: input.by.label,
-          revokedAt: null,
-          revokedByLabel: null,
-          version: 1,
-        };
+        if (input.kind !== 'mute')
+          throw new RangeError(`expected a mute sanction, got ${input.kind}`);
+        const sanction = newSanction(input, now);
         sanctionRows.push(sanction);
         appendAuditRow(audit, now);
         return sanction;
@@ -213,24 +274,94 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
     },
     unmute(accountId: string, by: ModerationActor, audit: AuditEntryInput, now: Date) {
       return guard('unmute', () => {
-        let revoked = 0;
-        sanctionRows.forEach((sanction, index) => {
-          if (sanction.accountId !== accountId || sanction.kind !== 'mute') return;
-          if (!isActive(sanction, now)) return;
-          sanctionRows[index] = {
-            ...sanction,
-            revokedAt: now,
-            revokedByLabel: by.label,
-            version: sanction.version + 1,
-          };
-          revoked++;
-        });
+        const revoked = revokeActive(accountId, 'mute', by.label, now);
         appendAuditRow(audit, now);
         return revoked;
       });
     },
+    findCharacterAccount(nameKey: string, now: Date, accountRef?: string) {
+      return guard('findCharacterAccount', (): CharacterAccountRecord | null => {
+        const named = [...characters.values()].filter((c) => characterNameKey(c.name) === nameKey);
+        // The live owner wins, else the most recently deleted character (as in Drizzle).
+        const candidates = named.filter(
+          (c) => accountRef === undefined || c.accountId.startsWith(accountRef),
+        );
+        const found = candidates.find((c) => !deletedCharacters.has(c.id)) ?? candidates.at(-1);
+        if (!found || forgotten.has(found.accountId)) return null;
+        const status = statusOf(found.accountId, now);
+        const others = new Set(
+          named
+            .map((c) => c.accountId)
+            .filter((id) => id !== found.accountId)
+            .reverse(),
+        );
+        return {
+          characterId: found.id,
+          name: found.name,
+          level: found.level,
+          classId: found.classId,
+          accountId: found.accountId,
+          role: status.role,
+          bannedUntil: status.bannedUntil,
+          mute: status.mute,
+          deleted: deletedCharacters.has(found.id),
+          otherAccountIds: [...others].slice(0, ADMIN_TOOLS_LIMITS.maxOtherAccounts),
+        };
+      });
+    },
+    ban(input: NewSanctionInput, audit: AuditEntryInput, now: Date) {
+      return guard('ban', (): SanctionRecord => {
+        if (input.kind !== 'ban')
+          throw new RangeError(`expected a ban sanction, got ${input.kind}`);
+        const sanction = newSanction(input, now);
+        appendAuditRow(audit, now);
+        sanctionRows.push(sanction);
+        const until = input.expiresAt ?? PERMANENT_BAN_UNTIL;
+        const current = bans.get(input.accountId) ?? null;
+        // Only ever extends: a shorter ban never shortens a longer (or permanent) one.
+        const base = current !== null && current.getTime() > now.getTime() ? current : now;
+        bans.set(input.accountId, new Date(Math.max(base.getTime(), until.getTime())));
+        sessionRevocations.set(input.accountId, (sessionRevocations.get(input.accountId) ?? 0) + 1);
+        return sanction;
+      });
+    },
+    unban(accountId: string, by: ModerationActor, audit: AuditEntryInput, now: Date) {
+      return guard('unban', () => {
+        appendAuditRow(audit, now);
+        const revoked = revokeActive(accountId, 'ban', by.label, now);
+        bans.set(accountId, null);
+        return revoked;
+      });
+    },
+    listSanctions(accountId: string, limit?: number) {
+      return guard('listSanctions', () => {
+        const rows = sanctionRows
+          .filter((row) => row.accountId === accountId)
+          .map((row, index) => ({ row, index }))
+          // Newest first; equal times keep `id` ascending like `ORDER BY created_at DESC, id`.
+          .sort(
+            (a, b) =>
+              b.row.createdAt.getTime() - a.row.createdAt.getTime() ||
+              (a.row.id < b.row.id ? -1 : a.row.id > b.row.id ? 1 : 0),
+          )
+          .map(({ row }) => ({ ...row }));
+        if (limit === undefined) return rows;
+        const bounded = Number.isFinite(limit) ? Math.min(500, Math.max(1, Math.floor(limit))) : 1;
+        return rows.slice(0, bounded);
+      });
+    },
     appendAudit(entry: AuditEntryInput, now: Date) {
       return guard('appendAudit', () => appendAuditRow(entry, now));
+    },
+    listAnnouncements(limit: number) {
+      return guard('listAnnouncements', () => {
+        const bounded = Number.isFinite(limit) ? Math.min(50, Math.max(1, Math.floor(limit))) : 1;
+        return auditRows
+          .filter((row) => row.command === 'announce' && row.applied)
+          .sort((a, b) => b.id - a.id)
+          .slice(0, bounded)
+          .map((row) => ({ ...row, params: { ...row.params } }));
+      });
     },
     insertReport(input: NewPlayerReportInput, now: Date) {
       return guard('insertReport', (): PlayerReportRecord => {
@@ -284,6 +415,28 @@ export function createMemoryModerationRepository(): MemoryModerationRepository {
     setCharacterNameKey(accountId, nameKey) {
       nameOwners.set(nameKey, accountId);
     },
+    deleteCharacterNameKey(accountId, nameKey) {
+      if (nameOwners.get(nameKey) === accountId) nameOwners.delete(nameKey);
+      for (const c of characters.values()) {
+        if (c.accountId === accountId && characterNameKey(c.name) === nameKey)
+          deletedCharacters.add(c.id);
+      }
+    },
+    addCharacter(character) {
+      characters.set(character.id, {
+        id: character.id,
+        name: character.name,
+        accountId: character.accountId,
+        level: character.level ?? 1,
+        classId: character.classId ?? 'class.test',
+      });
+      nameOwners.set(characterNameKey(character.name), character.accountId);
+    },
+    removeCharacter(characterId) {
+      characters.delete(characterId);
+    },
+    revokedSessions: (accountId) => sessionRevocations.get(accountId) ?? 0,
+    bannedUntilOf: (accountId) => bans.get(accountId) ?? null,
     failMethod(method, fail = true) {
       if (fail) failing.add(method);
       else failing.delete(method);

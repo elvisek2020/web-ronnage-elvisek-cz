@@ -1,11 +1,14 @@
 /**
  * M4.8 × M5 (docs/milestones/M5.md §15, ADR 0025 §8): item actions of a seated character. The
- * stand-up rules stay event driven: only a new own path, a WASD intent, an auto-attack start, a
- * swing at the character or damage stand it up. Managing the bag (equip, unequip, move, destroy)
- * and drinking a draught neither move nor fight, so they are allowed while seated and keep the
- * character seated; a pickup within reach also keeps it seated, a pickup that needs a walk stands
- * it up through the walk (`movement.started`, reason `action`), and sitting down during that walk
- * ends it silently (no `out_of_range` failure). Never the real game content.
+ * stand-up rules stay event driven: an auto-attack start, a skill use, a swing at the character or
+ * damage stand it up. Managing the bag (equip, unequip, move, destroy) and drinking a draught
+ * neither move nor fight, so they are allowed while seated and keep the character seated; a pickup
+ * within reach also keeps it seated. M4.9 (ADR 0025 addendum): a pickup that needs a walk is
+ * refused with `held` (the seated character is held in place, stand up first) and keeps it seated;
+ * sitting down during an earlier loot walk ends it silently (no `out_of_range` failure). Never the
+ * real game content. M4.10 × M4.9 (merge review): sitting down (or any own movement intent) also
+ * drops a manual pickup that waits behind an automatic claim (`LootDeferred`), so it neither fails
+ * loudly as `held` nor overrides the intent after the commit.
  */
 import { describe, expect, it } from 'vitest';
 import type { Command, CommandResult, EmittedEvent, EntityId } from '../../core';
@@ -23,7 +26,8 @@ import {
   type M5World,
 } from '../../testing/inventory-fixture';
 import { INVENTORY_COMMANDS, inventorySnapshotOf } from '../inventory';
-import { Loot, LOOT_COMMANDS, LootApproach } from '../loot';
+import { Loot, LOOT_COMMANDS, LOOT_ERRORS, LootApproach, LootDeferred } from '../loot';
+import { MOVEMENT_COMMANDS, MovePath } from '../movement';
 import { Position } from '../spatial';
 import { effectsModule } from '../effects';
 import { skillsModule } from '../skills';
@@ -34,7 +38,7 @@ import { isSitting, REST_COMMANDS, restModule } from './index';
 const RABBIT = m5Mob('mob.test_rabbit', RICH_TABLE.id);
 
 /** The M5 world plus `rest` (and `effects` + `skills`, which `rest` depends on since M7); a rabbit with a rich drop table at (60, 50). */
-function restWorld(): M5World {
+function restWorld(options: { delayTicks?: number } = {}): M5World {
   const sim = createTestSimulation({
     modules: [...M5_MODULES, effectsModule, skillsModule, restModule],
     seed: 42,
@@ -43,7 +47,7 @@ function restWorld(): M5World {
       spawns: [{ mob: RABBIT.id, count: 1, center: { x: 60, z: 50 }, radius: 0 }],
     }),
   });
-  const db = autoCommitInventory(sim);
+  const db = autoCommitInventory(sim, { delayTicks: options.delayTicks ?? 0 });
   const log: EmittedEvent[] = [];
   sim.bus.onAny((event) => log.push(event));
   sim.enqueue({ type: SPAWN_COMMANDS.populate, actor: null, payload: { zoneId: M5_ZONE_ID } });
@@ -136,7 +140,8 @@ describe('item actions while seated (M4.8 × M5)', () => {
 
   it('a pickup within reach keeps the character seated', () => {
     const world = restWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    // M4.10: manual pickup (the automatic one would take the drops first).
+    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50, autoLoot: false });
     const [drop] = dropRabbit(world);
     world.sim.step();
     sit(world, a);
@@ -147,16 +152,35 @@ describe('item actions while seated (M4.8 × M5)', () => {
     expect(standUps(world)).toEqual([]);
   });
 
-  it('a pickup that needs a walk stands the character up (reason action)', () => {
+  it('M4.9: a pickup that needs a walk is refused (held) and keeps the character seated', () => {
     const world = restWorld();
     const a = spawnPlayer(world, 'char-a', { x: 52, z: 50 });
     const [drop] = dropRabbit(world);
     world.sim.step();
     sit(world, a);
     const before = world.sim.world.require(a, Position);
+    expect(run(world, cmd(LOOT_COMMANDS.pickup, a, { lootId: drop }))).toEqual({
+      ok: false,
+      reason: LOOT_ERRORS.held,
+    });
+    expect(run(world, cmd(LOOT_COMMANDS.pickupNearest, a, {}))).toEqual({
+      ok: false,
+      reason: LOOT_ERRORS.held,
+    });
+    expect(world.sim.world.has(a, LootApproach)).toBe(false);
+    expect(world.sim.world.has(a, MovePath)).toBe(false);
+    expect(isSitting(world.sim.world, a)).toBe(true);
+    expect(standUps(world)).toEqual([]);
+    expect(eventsOf(world.log, 'movement.started').filter((e) => e.entity === a)).toEqual([]);
+    world.sim.step();
+    expect(world.sim.world.require(a, Position)).toEqual(before);
+    expect(world.sim.world.exists(drop ?? -1)).toBe(true);
+
+    // Standing up first (command), then the same pickup walks there.
+    expect(run(world, cmd(REST_COMMANDS.sit, a, { sit: false }))).toEqual({ ok: true });
     expect(run(world, cmd(LOOT_COMMANDS.pickup, a, { lootId: drop }))).toEqual({ ok: true });
-    expect(isSitting(world.sim.world, a)).toBe(false);
-    expect(standUps(world)).toEqual([{ entity: a, sitting: false, reason: 'action' }]);
+    expect(world.sim.world.has(a, LootApproach)).toBe(true);
+    expect(standUps(world)).toEqual([{ entity: a, sitting: false, reason: 'command' }]);
     world.sim.step();
     expect(world.sim.world.require(a, Position).x).toBeGreaterThan(before.x);
   });
@@ -176,5 +200,52 @@ describe('item actions while seated (M4.8 × M5)', () => {
     expect(world.sim.world.exists(drop ?? -1)).toBe(true);
     expect(isSitting(world.sim.world, a)).toBe(true);
     expect(world.sim.world.require(a, Position)).toEqual(seated);
+  });
+
+  /**
+   * Kills the rabbit next to the standing player (auto pickup on), moves one drop 6.5 m away (out
+   * of reach and of the auto radius) and lets the automatic pickup claim a near drop; the commit is
+   * delayed, so a manual pickup of the far drop is deferred behind it. Returns the far drop.
+   */
+  function deferFarPickup(world: M5World, a: EntityId): EntityId {
+    const drops = dropRabbit(world);
+    const far = [...drops].sort((x, y) => y - x)[0] as EntityId;
+    world.sim.world.add(far, Position, { x: 66, z: 50, heading: 0 });
+    world.sim.step();
+    expect(eventsOf(world.log, 'loot.claimed')).toHaveLength(1);
+    expect(run(world, cmd(LOOT_COMMANDS.pickup, a, { lootId: far }))).toEqual({ ok: true });
+    expect(world.sim.world.has(a, LootDeferred)).toBe(true);
+    return far;
+  }
+
+  it('M4.10: sitting down drops a pickup deferred behind an automatic claim (no held failure)', () => {
+    const world = restWorld({ delayTicks: 3 });
+    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const far = deferFarPickup(world, a);
+    sit(world, a);
+    expect(world.sim.world.has(a, LootDeferred)).toBe(false);
+    const seated = world.sim.world.require(a, Position);
+    for (let i = 0; i < 12; i++) world.sim.step();
+    // The automatic claim committed; the far drop stayed, nothing failed, still seated.
+    expect(eventsOf(world.log, 'inventory.committed').length).toBeGreaterThan(0);
+    expect(eventsOf(world.log, 'loot.pickup_failed')).toEqual([]);
+    expect(world.sim.world.exists(far)).toBe(true);
+    expect(world.sim.world.has(a, LootApproach)).toBe(false);
+    expect(isSitting(world.sim.world, a)).toBe(true);
+    expect(standUps(world)).toEqual([]);
+    expect(world.sim.world.require(a, Position)).toEqual(seated);
+  });
+
+  it('M4.10: an own move_to after a deferred pickup wins (no loot walk after the commit)', () => {
+    const world = restWorld({ delayTicks: 3 });
+    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const far = deferFarPickup(world, a);
+    expect(run(world, cmd(MOVEMENT_COMMANDS.moveTo, a, { x: 55, z: 50 }))).toEqual({ ok: true });
+    expect(world.sim.world.has(a, LootDeferred)).toBe(false);
+    for (let i = 0; i < 12; i++) world.sim.step();
+    expect(world.sim.world.has(a, LootApproach)).toBe(false);
+    expect(world.sim.world.exists(far)).toBe(true);
+    expect(world.sim.world.require(a, Position).x).toBeLessThan(59.5);
+    expect(eventsOf(world.log, 'loot.pickup_failed')).toEqual([]);
   });
 });

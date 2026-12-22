@@ -7,7 +7,7 @@ import {
   type ChatCounters,
 } from './chat';
 import type { CombatCounters } from './combat';
-import { addLootCounters, emptyLootCounters, type LootCounters } from './loot';
+import { addLootCounters, emptyLootCounters, type LootCounters, type LootGains } from './loot';
 import { addSkillCounters, emptySkillCounters, type SkillCounters } from './skills';
 import { addSpeedCounters, emptySpeedCounters, type SpeedCounters } from './run';
 import {
@@ -18,6 +18,7 @@ import {
   type SteerDesyncStats,
 } from './steer';
 import type { WalkCounters } from './walk';
+import type { SpreadCounters, SpreadRegion } from './world-routes';
 
 /** What one bot reports at the end of the run. */
 export interface BotReport {
@@ -38,8 +39,12 @@ export interface BotReport {
   chat: ChatCounters;
   /** M5: `--loot` pickups, gains, rejections and inventory revision tracking. */
   loot: LootCounters;
+  /** M4.10: the bot keeps the automatic loot pickup on (`--auto-loot` share). */
+  autoLoot: boolean;
   /** M7: skill counters, present only for skill bots (`--skills` share). */
   skills?: SkillCounters;
+  /** M6.2: road route counters, present only for spreading bots (`--spread`). */
+  spread?: SpreadCounters;
   /** `error` messages from the server by code. */
   errors: Record<string, number>;
   /** Connection drops (the SDK may have reconnected afterwards). */
@@ -97,6 +102,8 @@ export interface RunSummary {
   chat: ChatCounters;
   /** M5: summed loot counters; revision gaps and `failed` pickups fail a `--loot` run. */
   loot: LootCounters;
+  /** M4.10: bots that keep the automatic loot pickup on (`--auto-loot` share). */
+  autoLootBots: number;
   /** M7: summed skill counters of the skill bots (not part of the verdict). */
   skills: SkillCounters & { bots: number };
   errors: Record<string, number>;
@@ -108,6 +115,17 @@ export interface RunSummary {
   /** Tick p99 over the run in ms (null: no metrics, no observations or the fetch failed). */
   tickP99Ms: number | null;
   metricsError?: string;
+  /** M6.2: highest server RSS seen during the run (bytes; only with `--metrics-url`). */
+  rssPeakBytes?: number;
+  /** M6.2 `--spread`: bots per region and how many reached the end of their road. */
+  spread?: {
+    bots: number;
+    arrived: number;
+    reached: number;
+    skipped: number;
+    restarts: number;
+    regions: Partial<Record<SpreadRegion, { bots: number; arrived: number }>>;
+  };
   durationS: number;
 }
 
@@ -143,7 +161,12 @@ function addCounts(
 export function summarize(
   reports: readonly BotReport[],
   samples: readonly VisibilitySample[],
-  extra: { tickP99Ms: number | null; metricsError?: string; durationS: number },
+  extra: {
+    tickP99Ms: number | null;
+    metricsError?: string;
+    durationS: number;
+    rssPeakBytes?: number;
+  },
 ): RunSummary {
   const failures: Record<string, number> = {};
   const errors: Record<string, number> = {};
@@ -166,6 +189,7 @@ export function summarize(
   const skills = emptySkillCounters();
   let skillBots = 0;
   let running = 0;
+  let autoLootBots = 0;
   let drops = 0;
   let unexpectedLeaves = 0;
   for (const report of reports) {
@@ -173,6 +197,7 @@ export function summarize(
     addChatCounters(chat, report.chat);
     addLootCounters(loot, report.loot);
     if (report.running) running++;
+    if (report.autoLoot) autoLootBots++;
     if (report.skills) {
       skillBots++;
       addSkillCounters(skills, report.skills);
@@ -218,6 +243,7 @@ export function summarize(
     }))(steer),
     chat,
     loot,
+    autoLootBots,
     skills: { ...skills, bots: skillBots },
     errors,
     drops,
@@ -228,6 +254,32 @@ export function summarize(
     durationS: extra.durationS,
   };
   if (extra.metricsError !== undefined) summary.metricsError = extra.metricsError;
+  if (extra.rssPeakBytes !== undefined) summary.rssPeakBytes = extra.rssPeakBytes;
+  // M6.2 `--spread`: present only when some bot spread.
+  const spreading = reports.filter((r) => r.spread !== undefined);
+  if (spreading.length > 0) {
+    const spread: NonNullable<RunSummary['spread']> = {
+      bots: spreading.length,
+      arrived: 0,
+      reached: 0,
+      skipped: 0,
+      restarts: 0,
+      regions: {},
+    };
+    for (const report of spreading) {
+      const counters = report.spread as SpreadCounters;
+      const region = (spread.regions[counters.region] ??= { bots: 0, arrived: 0 });
+      region.bots++;
+      if (counters.arrived) {
+        region.arrived++;
+        spread.arrived++;
+      }
+      spread.reached += counters.reached;
+      spread.skipped += counters.skipped;
+      spread.restarts += counters.restarts;
+    }
+    summary.spread = spread;
+  }
   return summary;
 }
 
@@ -339,6 +391,9 @@ const counts = (record: Readonly<Record<string, number>>): string => {
 const dist = (d: Distribution): string =>
   d.samples === 0 ? 'no samples' : `min ${d.min} / median ${d.median} / max ${d.max}`;
 
+const gains = (g: LootGains): string =>
+  `${g.picked} picked (${g.items} item(s), ${g.currency} money)`;
+
 const metres = (value: number | null): string => (value === null ? 'n/a' : `${value.toFixed(3)} m`);
 
 /** Human-readable summary lines (no credentials, no tokens). */
@@ -363,12 +418,19 @@ export function formatSummary(summary: RunSummary): string[] {
             `rejected ${counts(summary.chat.rejected)}`,
         ]
       : []),
-    ...(summary.loot.sent > 0 || summary.loot.picked > 0
+    ...(summary.loot.sent > 0 ||
+    summary.loot.picked > 0 ||
+    Object.keys(summary.loot.autoRejected).length > 0
       ? [
           `loot: ${summary.loot.sent} pickups sent, ${summary.loot.picked} picked up ` +
             `(${summary.loot.items} item(s), ${summary.loot.currency} money), ` +
             `rejected ${counts(summary.loot.rejected)}, ${summary.loot.unanswered} unanswered; ` +
             `inventory ${summary.loot.inventories} full / ${summary.loot.deltas} deltas, ${summary.loot.gaps} gaps`,
+          // M4.10: automatic vs. manual gains.
+          `loot paths: auto ${gains(summary.loot.auto)}, manual ${gains(summary.loot.manual)}; ` +
+            `auto rejected ${counts(summary.loot.autoRejected)}, ` +
+            `busy during auto pickup ${summary.loot.busyWithAuto}; ` +
+            `${summary.autoLootBots}/${summary.bots} bots auto-loot`,
         ]
       : []),
     ...(summary.skills.bots > 0
@@ -398,6 +460,19 @@ export function formatSummary(summary: RunSummary): string[] {
         `p99 ${metres(steer.desync.p99)} / max ${metres(steer.desync.max)}, ` +
         `non-zero ${(steer.desync.nonZero * 100).toFixed(1)} %, snaps ${steer.desync.snaps}`,
     );
+  }
+  if (summary.spread) {
+    const regions = Object.entries(summary.spread.regions)
+      .map(([id, r]) => `${id} ${r.arrived}/${r.bots}`)
+      .join(', ');
+    lines.push(
+      `spread: ${summary.spread.arrived}/${summary.spread.bots} bots reached their region ` +
+        `(${regions}); waypoints reached ${summary.spread.reached}, skipped ${summary.spread.skipped}, ` +
+        `restarts after a death ${summary.spread.restarts}`,
+    );
+  }
+  if (summary.rssPeakBytes !== undefined) {
+    lines.push(`server RSS peak: ${(summary.rssPeakBytes / (1024 * 1024)).toFixed(0)} MiB`);
   }
   if (summary.tickP99Ms !== null) lines.push(`tick p99: ${summary.tickP99Ms.toFixed(2)} ms`);
   else if (summary.metricsError) lines.push(`tick p99: unavailable (${summary.metricsError})`);

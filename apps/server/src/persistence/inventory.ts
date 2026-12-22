@@ -346,6 +346,7 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
     name: character.name,
     classId: character.classId,
     level: character.level,
+    deletedAt: character.deletedAt,
   };
 
   async function characterRefs(ids: readonly string[]): Promise<InventoryCharacterRef[]> {
@@ -361,10 +362,22 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
     async findCharacter(ref) {
       const trimmed = ref.trim();
       if (trimmed.length === 0) return null;
-      const where = isUuid(trimmed)
-        ? eq(character.id, trimmed)
-        : eq(character.nameKey, characterNameKey(trimmed));
-      const [row] = await db.select(refColumns).from(character).where(where).limit(1);
+      if (isUuid(trimmed)) {
+        const [row] = await db
+          .select(refColumns)
+          .from(character)
+          .where(eq(character.id, trimmed))
+          .limit(1);
+        return row ?? null;
+      }
+      // M4.11 (ADR 0042): names repeat after a deletion; the live character first, then the most
+      // recently deleted one.
+      const [row] = await db
+        .select(refColumns)
+        .from(character)
+        .where(eq(character.nameKey, characterNameKey(trimmed)))
+        .orderBy(sql`${character.deletedAt} IS NOT NULL`, desc(character.deletedAt))
+        .limit(1);
       return row ?? null;
     },
 

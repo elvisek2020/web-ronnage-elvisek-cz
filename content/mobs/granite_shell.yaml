@@ -1,0 +1,26 @@
+# M6.2 (highland, docs/world/greenhollow-world.md §9): Granite beetle that hardens its shell in a fight.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (beetle) and rank (normal).
+id: mob.granite_shell
+name_key: mob.granite_shell.name
+level: 14
+appearance: { model: beetle, color: '#7c7c80', scale: 1.3 }
+stats:
+  {
+    hp: 730,
+    mp: 0,
+    patk: 33,
+    pdef: 53,
+    matk: 0,
+    mdef: 42,
+    atk_speed: 0.8,
+    move_speed: 3.8,
+    attack_range: 1.8,
+  }
+ai: { type: aggressive, aggro_range: 5, leash_range: 30 }
+xp: 826
+sp: 69
+drop_table: drop.granite_shell
+respawn_s: 35
+skills: [skill.shell_harden]

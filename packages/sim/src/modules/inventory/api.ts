@@ -6,7 +6,7 @@ import {
 } from '@ronnage/shared';
 import type { EquipSlot } from '@ronnage/content-schema';
 import type { EntityId, SimContext, World } from '../../core';
-import { Inventory, PendingMutation, UseCooldown } from './components';
+import { DeferredIntent, Inventory, PendingMutation, UseCooldown } from './components';
 import { isBagPlace, itemOf, maxStackOf, sortedItems } from './rules';
 import { inventoryStateOf } from './state';
 import type { InventoryMutation, MutationDraft } from './types';
@@ -39,6 +39,22 @@ export function equippedItemOf(
 /** True while a mutation of the entity waits for its commit. */
 export function isInventoryBusy(world: World, entity: EntityId): boolean {
   return world.exists(entity) && world.has(entity, PendingMutation);
+}
+
+/**
+ * M4.10 (review correctness-1): true while the entity's pending mutation is a BACKGROUND one (the
+ * automatic loot pickup), so a player intent may wait for it instead of failing as `busy`.
+ */
+export function isBackgroundPending(world: World, entity: EntityId): boolean {
+  if (!world.exists(entity)) return false;
+  const pending = world.get(entity, PendingMutation);
+  if (!pending) return false;
+  return inventoryStateOf(world).pending.get(pending.mutationId)?.background === true;
+}
+
+/** M4.10: true while a deferred player inventory intent waits (`DeferredIntent`). */
+export function hasDeferredIntent(world: World, entity: EntityId): boolean {
+  return world.exists(entity) && world.has(entity, DeferredIntent);
 }
 
 /**
@@ -165,6 +181,7 @@ export function requestMutation(
   if (draft.sourceRef !== undefined) mutation.sourceRef = draft.sourceRef;
   if (draft.gained) mutation.gained = draft.gained.map((g) => ({ itemId: g.itemId, qty: g.qty }));
   if (draft.effect) mutation.effect = { kind: draft.effect.kind, amount: draft.effect.amount };
+  if (draft.background === true) mutation.background = true;
   if (draft.eventReward) {
     mutation.eventReward = { runId: draft.eventReward.runId, eventId: draft.eventReward.eventId };
   }

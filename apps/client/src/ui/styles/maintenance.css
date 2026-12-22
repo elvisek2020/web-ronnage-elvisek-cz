@@ -7,11 +7,23 @@
   --maintenance-banner-h: 54px;
 }
 
+/* M4.11 fix round 4: below a local HUD width of ~830 px (`--hud-width`, gauges.css) the banner,
+   at most `--hud-width` − 440 px wide, wraps its details onto a second line: reserve that line too
+   (otherwise the event banner under it overlaps). */
+.screen--world {
+  --maintenance-banner-h: calc(
+    54px + 18 * clamp(0px, calc((830px - var(--hud-width, 100vw)) * 1000), 1px)
+  );
+}
+
 /* --- countdown banner ------------------------------------------------------------------------ */
 
 .hud__maintenance {
   position: absolute;
   inset: 0;
+  /* Over every HUD layer of the world screen (the travel panel, bar and toasts are 4–5): the
+     "Probíhá údržba" screen must cover them. The element itself takes no pointer events. */
+  z-index: 10;
   pointer-events: none;
 }
 
@@ -26,7 +38,10 @@
   gap: 1px;
   align-items: center;
   width: max-content;
-  max-width: min(440px, calc(100vw - 440px));
+  /* M4.11 fix round 4: local px like the event banner (events.css), since `.hud` is zoomed by
+     --ui-scale; with the unscaled `100vw` the banner reached over the status box and the minimap
+     at UI scale 1.4 on 1024 px. */
+  max-width: min(440px, calc(100vw / var(--ui-scale, 1) - 440px));
   min-width: min(260px, 90vw);
   padding: 6px 14px;
   transform: translateX(-50%);
@@ -112,7 +127,7 @@
 }
 
 .maintenance-screen__panel {
-  width: min(92vw, 30em);
+  width: min(92vw / var(--ui-scale, 1), 30em);
   padding: 1.4em 1.6em;
   border: 1px solid var(--shell-edge);
   border-radius: 10px;

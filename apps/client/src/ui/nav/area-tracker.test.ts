@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEST_WORLD_GUIDE, zoneGuideOf } from '../../world-guide';
-import { AREA_CONFIRM_MS, AreaTracker, areaSubtitle } from './area-tracker';
+import { AREA_CONFIRM_MS, AreaAnnouncer, AreaTracker, areaSubtitle } from './area-tracker';
 
 const areas = zoneGuideOf(TEST_WORLD_GUIDE, 'zone.test').areas;
 
@@ -70,5 +70,29 @@ describe('areaSubtitle', () => {
       params: { min: 5 },
     });
     expect(areaSubtitle({ kind: 'landmark', levelRange: null })).toBeNull();
+  });
+});
+
+describe('AreaAnnouncer (M6.2)', () => {
+  const valley = { id: 'valley', kind: 'wild' as const };
+  const town = { id: 'town', kind: 'town' as const };
+  const meadow = { id: 'honey_meadow', kind: 'wild' as const };
+  const glades = { id: 'glades', kind: 'wild' as const };
+  const gate = { id: 'linden_gate', kind: 'landmark' as const };
+
+  it('announces small areas always and a region only when it changes', () => {
+    const announcer = new AreaAnnouncer();
+    expect(announcer.enter(town)).toBe(true);
+    expect(announcer.enter(valley)).toBe(true);
+    expect(announcer.enter(meadow)).toBe(true);
+    expect(announcer.enter(valley)).toBe(false);
+    expect(announcer.enter(town)).toBe(true);
+    expect(announcer.enter(valley)).toBe(false);
+    expect(announcer.enter(gate)).toBe(true);
+    expect(announcer.enter(glades)).toBe(true);
+    expect(announcer.enter(gate)).toBe(true);
+    expect(announcer.enter(valley)).toBe(true);
+    announcer.reset();
+    expect(announcer.enter(valley)).toBe(true);
   });
 });

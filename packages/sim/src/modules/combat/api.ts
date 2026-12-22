@@ -1,7 +1,7 @@
 import type { CommandResult, EntityId, SimContext, World } from '../../core';
-import { MovePath, stopMoving, stopSteering } from '../movement';
+import { isMoveHeld, MovePath, stopMoving, stopSteering } from '../movement';
 import { InZone, Position } from '../spatial';
-import { CombatStats, Dead, Faction, Health } from '../vitals';
+import { CombatStats, Dead, effectiveCombatStats, Faction, Health } from '../vitals';
 import { AutoAttack, SwingTimer, Target } from './components';
 import { COMBAT_ERRORS, type AutoAttackStopReason } from './types';
 
@@ -13,6 +13,28 @@ export function distanceXZ(a: { x: number; z: number }, b: { x: number; z: numbe
   const dx = b.x - a.x;
   const dz = b.z - a.z;
   return Math.sqrt(dx * dx + dz * dz);
+}
+
+/**
+ * @internal The swing reach of `attacker` (M3.md §5.4 step 2): its effective `attackRange` (M7:
+ * never modified by effects) + `balance.combat.range_tolerance_m`. Shared by `combat.update` and
+ * the M4.9 seated check of `startAutoAttack`, so both agree on "in reach".
+ */
+export function reachOf(stats: CombatStats, ctx: Pick<SimContext, 'content'>): number {
+  return stats.attackRange + ctx.content.balance.combat.range_tolerance_m;
+}
+
+/**
+ * @internal M4.9 (docs/milestones/M4.9.md §4.3): true when `target` is within `reachOf(attacker)`
+ * now, i.e. the attack needs no approach path. False when a position or the stats are missing.
+ */
+export function isInReach(ctx: SimContext, attacker: EntityId, target: EntityId): boolean {
+  const { world } = ctx;
+  const stats = effectiveCombatStats(ctx, attacker);
+  const from = world.exists(attacker) ? world.get(attacker, Position) : undefined;
+  const to = world.exists(target) ? world.get(target, Position) : undefined;
+  if (!stats || !from || !to) return false;
+  return distanceXZ(from, to) <= reachOf(stats, ctx);
 }
 
 /** Which checks of M3.md §5.4 to run (`target` skips faction and target-dead). */
@@ -75,6 +97,12 @@ export function checkTarget(
  * `combat.auto_attack_started` (not when it already attacks that target). M4.6: ends the
  * attacker's active keyboard steering (`superseded`). Used by the `attack`
  * command (players) and by `ai` (mobs, seq 0).
+ *
+ * M4.9 (ADR 0025 addendum, M4.9.md §4.3): an attacker held in place (`isMoveHeld`: seated) whose
+ * target is out of reach (`isInReach`) is refused with `held` right after the checks and before
+ * any change (steering, Target, AutoAttack, events), so the character stays seated. In reach the
+ * attack starts as before and `combat.auto_attack_started` stands it up (`action`). Mobs never
+ * have `MoveHold`.
  */
 export function startAutoAttack(
   ctx: SimContext,
@@ -91,6 +119,10 @@ export function startAutoAttack(
     { faction: true, targetDead: true },
   );
   if (failure) return { ok: false, reason: failure };
+  // M4.9: seated and out of reach = the attack would need an approach path: stand up first.
+  if (isMoveHeld(world, attacker) && !isInReach(ctx, attacker, target)) {
+    return { ok: false, reason: COMBAT_ERRORS.held };
+  }
   const seq = options.seq ?? 0;
   // M4.6 review fix (security-1): an attack and keyboard steering are mutually exclusive own
   // intents. A new steering intent cancels the attack (subscriptions), and an accepted attack

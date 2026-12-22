@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { TITLE_HINTS, titleMenuItems } from './title-screen';
+import { TITLE_HINTS, titleAccountLine, titleMenuItems } from './title-screen';
 
 function shellI18nKeys(): Set<string> {
   const source = readFileSync(
@@ -13,12 +13,7 @@ function shellI18nKeys(): Set<string> {
 
 describe('titleMenuItems', () => {
   it('signed out: Hrát first (primary), no logout', () => {
-    expect(titleMenuItems(false).map((item) => item.id)).toEqual([
-      'play',
-      'settings',
-      'controls',
-      'about',
-    ]);
+    expect(titleMenuItems(false).map((item) => item.id)).toEqual(['play', 'settings', 'about']);
     expect(titleMenuItems(false)[0]?.primary).toBe(true);
   });
 
@@ -26,11 +21,20 @@ describe('titleMenuItems', () => {
     expect(titleMenuItems(true).map((item) => item.id)).toEqual([
       'continue',
       'settings',
-      'controls',
       'about',
       'logout',
     ]);
     expect(titleMenuItems(true).filter((item) => item.primary)).toHaveLength(1);
+  });
+
+  it('M4.11: has no separate Ovládání item (it is a settings tab)', () => {
+    for (const signedIn of [false, true]) {
+      const ids: string[] = titleMenuItems(signedIn).map((item) => item.id);
+      expect(ids).not.toContain('controls');
+      expect(titleMenuItems(signedIn).map((item) => item.labelKey)).not.toContain(
+        'ui.title.controls',
+      );
+    }
   });
 
   it('uses required i18n keys only', () => {
@@ -41,5 +45,26 @@ describe('titleMenuItems', () => {
       ...TITLE_HINTS.flat(),
     ];
     for (const key of keys) expect(required, key).toContain(key);
+  });
+});
+
+describe('titleAccountLine (M4.9)', () => {
+  it('shows the signed-in account only with a session and an e-mail', () => {
+    expect(titleAccountLine(true, 'hrac@example.test')).toEqual({
+      key: 'ui.title.signed_in_as',
+      params: { email: 'hrac@example.test' },
+    });
+    expect(titleAccountLine(true, null)).toBeNull();
+    expect(titleAccountLine(false, 'hrac@example.test')).toBeNull();
+    expect(shellI18nKeys()).toContain('ui.title.signed_in_as');
+  });
+
+  it('sits in the bottom-left corner of the title screen (shell.css)', () => {
+    const css = readFileSync(new URL('../styles/shell.css', import.meta.url), 'utf8');
+    const rule = /\.title__account\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(rule).toMatch(/position:\s*absolute/);
+    expect(rule).toMatch(/bottom:/);
+    expect(rule).toMatch(/left:\s*var\(--shell-pad-x\)/);
+    expect(rule).toMatch(/text-overflow:\s*ellipsis/);
   });
 });

@@ -159,6 +159,17 @@ export interface CrownOptions {
   readonly color: Vec3;
   /** Undersides darker by this fraction. */
   readonly undersideDarken: number;
+  /**
+   * M6.2 round 3: extra small sub-lobes per crown blob (0 = none; detail-0 icospheres pushed out
+   * of the blob along hashed directions), so far crowns read as leaf clumps, not smooth balls.
+   */
+  readonly subLobes?: number;
+  /** Round 3: smooth low-frequency lobe noise of the blob radius (± fraction; 0 = none). */
+  readonly lobeNoise?: number;
+  /** Round 3: sunlit tops lighter by this fraction (0 = none). */
+  readonly topLight?: number;
+  /** Round 3 cones: every other rim vertex pulled in to this share of the radius (1 = smooth). */
+  readonly star?: number;
 }
 
 /**
@@ -204,22 +215,30 @@ export function crownCones(
     const height = top - bottom;
     const slope = radius / (height || 1);
     const ring: number[] = [];
+    const star = options.star ?? 1;
     for (let i = 0; i < sides; i++) {
       const a = (i / sides) * Math.PI * 2 + tier * 0.4;
-      const r = radius * (1 + (hash01(tier, i, 3) * 2 - 1) * options.lumpiness);
+      const r =
+        radius * (1 + (hash01(tier, i, 3) * 2 - 1) * options.lumpiness) * (i % 2 === 1 ? star : 1);
       const n = normalize([Math.cos(a), slope, Math.sin(a)]);
       ring.push(
         push(
           [ax + Math.cos(a) * r, bottom, az + Math.sin(a) * r],
           n,
-          1 - options.undersideDarken * 0.5,
+          (1 - options.undersideDarken * 0.5) * (i % 2 === 1 && star < 1 ? 0.88 : 1),
         ),
       );
     }
     const apex: number[] = [];
     for (let i = 0; i < sides; i++) {
       const a = ((i + 0.5) / sides) * Math.PI * 2 + tier * 0.4;
-      apex.push(push([ax, top, az], normalize([Math.cos(a), slope, Math.sin(a)]), 1));
+      apex.push(
+        push(
+          [ax, top, az],
+          normalize([Math.cos(a), slope, Math.sin(a)]),
+          1 + (options.topLight ?? 0),
+        ),
+      );
     }
     const down = push([ax, bottom + height * 0.12, az], [0, -1, 0], 1 - options.undersideDarken);
     for (let i = 0; i < sides; i++) {
@@ -248,8 +267,34 @@ export function crownBlobs(leaves: readonly Vec3[], options: CrownOptions): FarT
     }
     const radius = variance.map((v) => Math.max(0.15, Math.sqrt(v) * options.radiusScale)) as Vec3;
     const base = out.positions.length / 3;
+    // Round 3: smooth lobes (three hashed waves over the unit sphere) on top of the jitter.
+    const lobeNoise = options.lobeNoise ?? 0;
+    const waves = [0, 1, 2].map((j) => ({
+      dir: normalize([
+        hash01(c, j, 21) * 2 - 1,
+        hash01(c, j, 22) * 2 - 1,
+        hash01(c, j, 23) * 2 - 1,
+      ]),
+      phase: hash01(c, j, 24) * Math.PI * 2,
+    }));
+    const lobe = (unit: Vec3): number =>
+      lobeNoise === 0
+        ? 0
+        : (waves.reduce(
+            (sum, w) =>
+              sum +
+              Math.sin(
+                3.1 * (unit[0] * w.dir[0] + unit[1] * w.dir[1] + unit[2] * w.dir[2]) + w.phase,
+              ),
+            0,
+          ) /
+            3) *
+          lobeNoise;
+    const topLight = options.topLight ?? 0;
+    // Clusters low in the crown are darker (self shadowing), high ones lighter.
+    const clusterShade = 0.92 + 0.16 * hash01(c, 0, 25);
     sphere.positions.forEach((unit, v) => {
-      const jitter = 1 + (hash01(c, v, 7) * 2 - 1) * options.lumpiness;
+      const jitter = 1 + (hash01(c, v, 7) * 2 - 1) * options.lumpiness + lobe(unit);
       const p: Vec3 = [
         center[0] + unit[0] * radius[0] * jitter,
         center[1] + unit[1] * radius[1] * jitter,
@@ -257,12 +302,52 @@ export function crownBlobs(leaves: readonly Vec3[], options: CrownOptions): FarT
       ];
       // Ellipsoid normal: gradient of the implicit surface.
       const n = normalize([unit[0] / radius[0], unit[1] / radius[1], unit[2] / radius[2]]);
-      const shade = 1 - options.undersideDarken * (0.5 - n[1] * 0.5);
+      const shade =
+        (1 - options.undersideDarken * (0.5 - n[1] * 0.5)) *
+        (1 + topLight * Math.max(n[1], 0)) *
+        (topLight > 0 ? clusterShade : 1);
       out.positions.push(...p);
       out.normals.push(...n);
       out.colors.push(...options.color.map((x) => x * shade));
     });
     for (const index of sphere.indices) out.indices.push(base + index);
+    // Round 3: sub-lobes: small clumps pushed out of the blob (upper hemisphere mostly).
+    const subLobes = options.subLobes ?? 0;
+    if (subLobes > 0) {
+      const small = icosphere(0);
+      for (let s = 0; s < subLobes; s++) {
+        const d = normalize([
+          hash01(c, s, 31) * 2 - 1,
+          hash01(c, s, 32) * 1.4 - 0.4,
+          hash01(c, s, 33) * 2 - 1,
+        ]);
+        const k = 0.42 + 0.18 * hash01(c, s, 34);
+        const centre: Vec3 = [
+          center[0] + d[0] * radius[0] * 0.78,
+          center[1] + d[1] * radius[1] * 0.78,
+          center[2] + d[2] * radius[2] * 0.78,
+        ];
+        const r: Vec3 = [radius[0] * k, radius[1] * k, radius[2] * k];
+        const start = out.positions.length / 3;
+        small.positions.forEach((unit, v) => {
+          const jitter = 1 + (hash01(c * 7 + s, v, 35) * 2 - 1) * options.lumpiness;
+          out.positions.push(
+            centre[0] + unit[0] * r[0] * jitter,
+            centre[1] + unit[1] * r[1] * jitter,
+            centre[2] + unit[2] * r[2] * jitter,
+          );
+          const n = normalize([unit[0] / r[0], unit[1] / r[1], unit[2] / r[2]]);
+          out.normals.push(...n);
+          const shade =
+            (1 - options.undersideDarken * (0.5 - n[1] * 0.5)) *
+            (1 + topLight * Math.max(n[1], 0)) *
+            clusterShade *
+            1.04;
+          out.colors.push(...options.color.map((x) => x * shade));
+        });
+        for (const index of small.indices) out.indices.push(start + index);
+      }
+    }
   });
   return out;
 }
@@ -358,6 +443,9 @@ export interface FarTreeOptions extends Omit<CrownOptions, 'color'> {
   /** Multiplier of the mean leaf / bark texel colour (the texture's own shading is lost). */
   readonly leafTone: number;
   readonly barkTone: number;
+  /** Linear colours replacing the mean texel colours (round 2), before the tones. */
+  readonly leafColor?: Vec3;
+  readonly barkColor?: Vec3;
 }
 
 /**
@@ -386,6 +474,8 @@ export async function buildFarTree(doc: Document, options: FarTreeOptions): Prom
     }
   }
   if (leaves.length === 0) throw new Error('far tree: no leaf vertices');
+  if (options.leafColor) leafColor = options.leafColor;
+  if (options.barkColor) barkColor = options.barkColor;
   const parts = [
     (options.shape === 'cones' ? crownCones : crownBlobs)(leaves, {
       ...options,

@@ -1,0 +1,25 @@
+# M6.2 (highland, docs/world/greenhollow-world.md §9): Ridge wolf of the plateau.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (wolf) and rank (normal).
+id: mob.ridge_wolf
+name_key: mob.ridge_wolf.name
+level: 15
+appearance: { model: wolf, color: '#a6a8ad', scale: 1.15 }
+stats:
+  {
+    hp: 660,
+    mp: 0,
+    patk: 41,
+    pdef: 39,
+    matk: 0,
+    mdef: 31,
+    atk_speed: 1.2,
+    move_speed: 5.6,
+    attack_range: 1.7,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30, pack_call: { radius_m: 12 } }
+xp: 913
+sp: 76
+drop_table: drop.ridge_wolf
+respawn_s: 35

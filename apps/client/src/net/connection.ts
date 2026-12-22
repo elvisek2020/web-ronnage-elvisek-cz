@@ -6,6 +6,7 @@ import {
   MOVE_REJECT_REASONS,
   PROTOCOL_LIMITS,
   PROTOCOL_VERSION,
+  SIT_STAND_FIRST_I18N_KEY,
   ZONE_ROOM_NAME,
   type AutoAttackMessage,
   type CastEndMessage,
@@ -282,14 +283,20 @@ export function toRunState(value: unknown): RunStateMessage | null {
 /** Shape check of a `move_rejected` message; unknown reasons fall back to `invalid`. */
 export function toMoveRejected(value: unknown): MoveRejectedMessage | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { seq, reason } = value as Record<string, unknown>;
+  const { seq, reason, i18nKey } = value as Record<string, unknown>;
   if (!Number.isInteger(seq)) return null;
   const known =
     typeof reason === 'string' && Object.hasOwn(MOVE_REJECT_REASONS, reason)
       ? (reason as keyof typeof MOVE_REJECT_REASONS)
       : 'invalid';
-  // The text always comes from the protocol table, never from the wire.
-  return { seq: seq as number, reason: known, i18nKey: MOVE_REJECT_REASONS[known].i18nKey };
+  // The text comes from the protocol table, never from the wire. The one exception is the
+  // M4.9 "stand up first" marker, which the server sends only as the key of an `immobile` refusal.
+  const standFirst = known === 'immobile' && i18nKey === SIT_STAND_FIRST_I18N_KEY;
+  return {
+    seq: seq as number,
+    reason: known,
+    i18nKey: standFirst ? SIT_STAND_FIRST_I18N_KEY : MOVE_REJECT_REASONS[known].i18nKey,
+  };
 }
 
 /** Join rejections that end the connection instead of being retried. */

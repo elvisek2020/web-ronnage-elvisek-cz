@@ -1,0 +1,12 @@
+# M6.2: ashen gear tier (req 16, docs/world/greenhollow-world.md §9.4).
+id: item.ashen_leggings
+name_key: item.ashen_leggings.name
+type: armor
+slot: legs
+rarity: epic
+icon: legs
+req_level: 16
+stats: { pdef: 15, mdef: 6 }
+price: 2475
+stackable: false
+enchantable: false

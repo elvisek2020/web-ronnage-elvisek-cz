@@ -5,7 +5,8 @@
  * `document` stands in for the label elements.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Scene } from 'three';
+import { Scene, type Object3D } from 'three';
+import { TEST_ITEM_CATALOG } from '../inventory/item-catalog';
 import type { LootSnapshot } from '../net/zone-state';
 import { LOOT_LABEL_ID_ATTRIBUTE } from '../util/targeting';
 import { LootFigures } from './loot';
@@ -55,6 +56,7 @@ function drop(id: number, overrides: Partial<LootSnapshot> = {}): LootSnapshot {
     z: 0,
     ownerId: 0,
     isProtected: false,
+    expiring: false,
     ...overrides,
   };
 }
@@ -116,5 +118,86 @@ describe('LootFigures (M5 × M4.8)', () => {
     const label = created.find((e) => e.className === 'loot-label');
     label?.emit('click', { preventDefault: () => {}, stopPropagation: () => {} });
     expect(picked).toEqual([6]);
+  });
+});
+
+describe('LootFigures markers (M4.10)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('document', { createElement: () => new FakeElement() });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const catalog = TEST_ITEM_CATALOG;
+  const ground = () => 0;
+
+  it('draws a beam per drop on medium/high, none on low, and switches at runtime', () => {
+    const figures = new LootFigures(new Scene(), (key) => key, {
+      catalog,
+      keyTarget: null,
+      quality: { beams: false, motion: false },
+    });
+    figures.setSelf(SELF);
+    figures.upsert(drop(1));
+    figures.upsert(drop(2, { rarity: 'epic' }));
+    expect(figures.beamCount).toBe(0);
+    figures.setQuality({ beams: true, motion: true });
+    expect(figures.beamCount).toBe(2);
+    figures.upsert(drop(3));
+    expect(figures.beamCount).toBe(3);
+    figures.setQuality({ beams: false, motion: false });
+    expect(figures.beamCount).toBe(0);
+    figures.dispose();
+  });
+
+  it('dims another player’s protected drop and blinks an expiring one', () => {
+    const figures = new LootFigures(new Scene(), (key) => key, { catalog, keyTarget: null });
+    figures.setSelf(SELF);
+    figures.upsert(drop(1, { isProtected: true, ownerId: OTHER }));
+    figures.upsert(drop(2, { isProtected: true, ownerId: SELF }));
+    expect(figures.toneOf(1)).toBe('dim');
+    expect(figures.toneOf(2)).toBe('normal');
+    // Protection ends, then the drop starts expiring.
+    figures.upsert(drop(1, { isProtected: false, ownerId: 0 }));
+    expect(figures.toneOf(1)).toBe('normal');
+    figures.upsert(drop(1, { isProtected: false, ownerId: 0, expiring: true }));
+    expect(figures.toneOf(1)).toBe('expiring');
+    figures.dispose();
+  });
+
+  it('lays the ring on the slope, again when the terrain arrives later, and keeps the beam upright', () => {
+    const scene = new Scene();
+    const figures = new LootFigures(scene, (key) => key, { catalog, keyTarget: null });
+    figures.upsert(drop(1, { x: 10, z: 5 }));
+    const marker = (name: string) => scene.getObjectByName(name) as Object3D;
+    let samples = 0;
+    figures.update(0.016, ground, null);
+    expect(marker('loot-ring').quaternion.w).toBeCloseTo(1);
+    const slope = (x: number) => {
+      samples += 1;
+      return 3 + x * 0.15;
+    };
+    figures.update(0.016, slope, null);
+    expect(marker('loot-ring').rotation.z).toBeCloseTo(Math.atan(0.15));
+    expect(marker('loot-beam').rotation.z).toBe(0);
+    // A resting drop is laid once: afterwards one height sample per frame.
+    samples = 0;
+    figures.update(0.016, slope, null);
+    expect(samples).toBe(1);
+    figures.dispose();
+  });
+
+  it('shows labels of every drop near the own character without Alt', () => {
+    const figures = new LootFigures(new Scene(), (key) => key, { catalog, keyTarget: null });
+    figures.setSelf(SELF);
+    // Another player's protected drop: 2 m away (near) and 20 m away (far).
+    figures.upsert(drop(1, { x: 2, isProtected: true, ownerId: OTHER }));
+    figures.upsert(drop(2, { x: 20, isProtected: true, ownerId: OTHER }));
+    figures.update(0.016, ground, { x: 0, z: 0 });
+    expect(figures.labelVisible(1)).toBe(true);
+    expect(figures.labelVisible(2)).toBe(false);
+    figures.setAltHeld(true);
+    figures.update(0.016, ground, { x: 0, z: 0 });
+    expect(figures.labelVisible(2)).toBe(true);
+    figures.dispose();
   });
 });

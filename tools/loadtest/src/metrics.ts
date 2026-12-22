@@ -91,3 +91,22 @@ export async function fetchMetrics(url: string, timeoutMs = 5_000): Promise<stri
   if (!response.ok) throw new Error(`GET ${url}: HTTP ${response.status}`);
   return response.text();
 }
+
+/** M6.2: resident memory of the server process (prom-client default metric, `ronnage_` prefix). */
+export const RSS_GAUGE = 'ronnage_process_resident_memory_bytes';
+
+/**
+ * Value of a gauge or counter `name` (summed over its label sets); null when the exposition has
+ * no sample of it.
+ */
+export function parseGauge(text: string, name: string): number | null {
+  let total: number | null = null;
+  for (const line of text.split('\n')) {
+    if (!line.startsWith(name)) continue;
+    const match = /^([a-zA-Z_:][a-zA-Z0-9_:]*)(?:\{[^}]*\})?\s+(\S+)/.exec(line);
+    if (!match || match[1] !== name) continue;
+    const value = Number(match[2]);
+    if (Number.isFinite(value)) total = (total ?? 0) + value;
+  }
+  return total;
+}

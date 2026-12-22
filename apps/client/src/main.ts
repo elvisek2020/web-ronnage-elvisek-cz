@@ -1,7 +1,7 @@
 /**
  * Client entrypoint: mounts the 3D view and the HTML overlay, then hands over to the screen state
  * machine (title -> login -> character -> world). The client holds no game rules; it renders what
- * the server decides.
+ * the server decides. M6.2: loaded by `entry.ts` (index.html) unless photo mode is requested.
  */
 // P1: first import, so the client error capture is installed before any other module runs
 // (bug reports attach the newest errors, redacted).
@@ -25,6 +25,7 @@ import { bakedAudioManifest, createGameAudio } from './audio';
 import { LOCALE, t } from './i18n';
 import { bindWheelZoom, bindWorldInput, isTypingTarget } from './input';
 import { bindEscapeKey } from './input/escape-key';
+import { bindAdminKeys } from './input/admin-keys';
 import { bindInventoryKeys } from './input/inventory-keys';
 import { colyseusEndpoint, simulatedLagFromSearch } from './net';
 import { WorldView } from './render';
@@ -129,6 +130,8 @@ if (world) {
       rotateByPixels: (dx) => view.rig.rotateByPixels(scaleDragPixels(dx, settings.get().camera)),
       tiltByPixels: (dy) => view.rig.tiltByPixels(scaleTiltPixels(dy, settings.get().camera)),
       pick: (x, y) => view.pick(x, y),
+      // M6.2: clicks hit the terrain surface, not the y = 0 plane.
+      groundHeight: (x, z) => view.heightAt(x, z),
       // M4.8: click scheme (left click on a creature attacks, right click interacts, `sit`).
       classify: (id) => app.classifyEntity(id),
       targetId: () => app.targetId,
@@ -168,6 +171,13 @@ bindInventoryKeys(window, {
   state: () => ({ inWorld: app.inWorld, inventoryOpen: app.inventoryOpen }),
   toggleInventory: () => app.toggleInventory(),
   pickup: () => app.pickupNearest(),
+  isTyping: isTypingTarget,
+});
+// M4.10: `F10` admin menu „Správa hry“ (staff only; own listener, also closes the open panel).
+bindAdminKeys(window, {
+  bindings: () => settings.get().controls.bindings,
+  state: () => ({ inWorld: app.inWorld, adminOpen: app.adminOpen, staff: app.staff }),
+  toggle: () => app.toggleAdminMenu(),
   isTyping: isTypingTarget,
 });
 void app.boot();

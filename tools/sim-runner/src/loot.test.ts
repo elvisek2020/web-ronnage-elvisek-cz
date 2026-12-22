@@ -21,7 +21,14 @@ import { autoCommitInventory, createTestSimulation } from '@ronnage/sim/testing'
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_INVARIANTS, runSimulation } from './index';
 import { createInventoryInvariants, MAX_CLAIM_AGE_TICKS } from './invariants';
-import { createLootScenario, formatLootStats, starterInventory } from './loot-scenario';
+import {
+  createLootScenario,
+  evaluateLoot,
+  formatLootStats,
+  LOOT_DEFAULTS,
+  starterInventory,
+} from './loot-scenario';
+import type { LootStats } from './scenario';
 import { OPEN_ZONE, TEST_CLASS, testContent } from './testing';
 
 function item(partial: Partial<Item> & Pick<Item, 'id' | 'type'>): Item {
@@ -135,6 +142,43 @@ describe('scenario loot', () => {
     expect(loot?.pickups).toBeGreaterThan(5);
     expect(loot?.commits).toBeGreaterThanOrEqual(loot?.pickups ?? 0);
     expect(formatLootStats(loot ?? ({} as never))).toContain('pickups');
+    // M4.10: both pickup paths run (fighter 0 loots by hand, fighter 1 automatically).
+    expect(loot?.manualFighters).toBe(1);
+    expect(loot?.autoPickups).toBeGreaterThan(0);
+    expect(loot?.manualPickups).toBeGreaterThan(0);
+    expect((loot?.autoPickups ?? 0) + (loot?.manualPickups ?? 0)).toBe(loot?.pickups);
+    expect(loot?.pickupRequests.issued).toBeGreaterThan(0);
+    expect(loot && evaluateLoot(loot)).toMatchObject({ status: 'ok' });
+    expect(formatLootStats(loot ?? ({} as never))).toMatch(/auto \d+, manual \d+ by 1 manual/);
+  });
+
+  it('only the manual fighters send loot.pickup_nearest and switch auto pickup off', () => {
+    const content = lootContent();
+    const scenario = createLootScenario({ content, seed: 42, walkers: 8 });
+    const commands: Array<{ type: string; actor: number | null; payload: unknown }> = [];
+    runSimulation({
+      ticks: 600,
+      seed: 42,
+      tickMs: 100,
+      content,
+      modules: GAME_MODULES,
+      invariants: [...DEFAULT_INVARIANTS, ...scenario.invariants],
+      beforeTick: (sim, tick) => scenario.beforeTick(sim, tick),
+      afterTick: (sim, report) => {
+        for (const { command } of report.commands) {
+          if (command.type.startsWith('loot.')) commands.push(command);
+        }
+        scenario.afterTick(sim, report);
+      },
+    });
+    // Fighters are walkers 1, 3, 5, 7 (fighter index 0..3); index 0 and 3 loot by hand.
+    expect(LOOT_DEFAULTS.manualEvery).toBe(3);
+    const setAuto = commands.filter((c) => c.type === LOOT_COMMANDS.setAuto);
+    expect(setAuto).toHaveLength(2);
+    expect(setAuto.every((c) => (c.payload as { on: boolean }).on === false)).toBe(true);
+    const manualActors = new Set(setAuto.map((c) => c.actor));
+    const nearest = commands.filter((c) => c.type === LOOT_COMMANDS.pickupNearest);
+    expect(nearest.every((c) => manualActors.has(c.actor))).toBe(true);
   });
 
   it('is deterministic (same digest for the same seed)', () => {
@@ -181,11 +225,47 @@ describe('createInventoryInvariants', () => {
     return { sim, db, byId, entity };
   }
 
-  it('returns three fresh invariants', () => {
+  it('returns four fresh invariants (M4.10 adds loot_lifetime)', () => {
     const { byId } = setup();
     expect(
-      ['ledger_matches_inventory', 'loot_committed_once', 'no_stale_claim'].map(byId),
-    ).toHaveLength(3);
+      ['ledger_matches_inventory', 'loot_committed_once', 'no_stale_claim', 'loot_lifetime'].map(
+        byId,
+      ),
+    ).toHaveLength(4);
+  });
+
+  it('loot_lifetime catches an unclaimed drop past despawnAtMs and a missing expiry warning', () => {
+    const { sim, byId } = setup();
+    const invariant = byId('loot_lifetime');
+    const drop = placeDrop(sim, null);
+    expect(invariant.check(sim, REPORT)).toBeNull();
+    const now = sim.clock.nowMs;
+    const warningMs = sim.content.balance.loot.expiry_warning_s * 1000;
+    sim.world.add(drop, Loot, { ...sim.world.require(drop, Loot), despawnAtMs: now + warningMs });
+    expect(invariant.check(sim, REPORT)).toMatch(/#\d+ not flagged expiring/);
+    sim.world.add(drop, Loot, {
+      ...sim.world.require(drop, Loot),
+      despawnAtMs: now,
+      expiryWarned: true,
+    });
+    expect(invariant.check(sim, REPORT)).toMatch(/#\d+ 0 ms past its despawn time/);
+    // A claimed drop waits for its commit.
+    sim.world.add(drop, Loot, { ...sim.world.require(drop, Loot), claimMutationId: 9 });
+    expect(invariant.check(sim, REPORT)).toBeNull();
+  });
+
+  it('loot_lifetime stays green while real drops expire', () => {
+    const { sim, byId, entity } = setup();
+    const invariant = byId('loot_lifetime');
+    sim.enqueue({ type: LOOT_COMMANDS.setAuto, actor: entity, payload: { on: false } });
+    sim.step();
+    const drop = placeDrop(sim, null);
+    const now = sim.clock.nowMs;
+    sim.world.add(drop, Loot, { ...sim.world.require(drop, Loot), despawnAtMs: now + 10_000 });
+    const messages: Array<string | null> = [];
+    for (let i = 0; i < 110; i++) messages.push(invariant.check(sim, sim.step()));
+    expect(messages.every((m) => m === null)).toBe(true);
+    expect(sim.world.exists(drop)).toBe(false);
   });
 
   it('ledger_matches_inventory catches a sim view that drifted from the DB', () => {
@@ -275,7 +355,37 @@ function placeDrop(sim: Simulation, claim: number | null, itemId = 'item.test_fu
     despawnAtMs: 1e12,
     mobTemplateId: 'mob.test_wolf',
     claimMutationId: claim,
+    claimAuto: false,
+    expiryWarned: false,
     droppedTick: sim.clock.tick,
   });
   return entity;
 }
+
+describe('evaluateLoot (M4.10)', () => {
+  const stats = (over: Partial<LootStats>): LootStats => ({
+    drops: 10,
+    pickups: 4,
+    autoPickups: 2,
+    manualPickups: 2,
+    manualFighters: 1,
+    pickupRequests: { issued: 2, accepted: 2, rejected: {} },
+    pickupFailures: {},
+    removed: {},
+    equips: 0,
+    uses: 0,
+    destroys: 0,
+    rareSpawns: 0,
+    commits: 4,
+    commitFailures: {},
+    ...over,
+  });
+
+  it('needs both an automatic and a manual pickup once drops fell', () => {
+    expect(evaluateLoot(stats({}))).toEqual({ status: 'ok', autoPickups: 2, manualPickups: 2 });
+    expect(evaluateLoot(stats({ autoPickups: 0 }))).toMatchObject({ status: 'fail' });
+    expect(evaluateLoot(stats({ manualPickups: 0 }))).toMatchObject({ status: 'fail' });
+    expect(evaluateLoot(stats({ drops: 0 }))).toMatchObject({ status: 'skipped' });
+    expect(evaluateLoot(stats({ manualFighters: 0 }))).toMatchObject({ status: 'skipped' });
+  });
+});

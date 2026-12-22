@@ -161,6 +161,8 @@ export function dropLoot(
       despawnAtMs: now + rules.despawn_s * 1000,
       mobTemplateId: templateId,
       claimMutationId: null,
+      claimAuto: false,
+      expiryWarned: false,
       droppedTick: clock.tick,
     });
     bus.emit('loot.dropped', {

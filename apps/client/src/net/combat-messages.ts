@@ -1,10 +1,12 @@
 /**
  * Shape checks of the M3 combat messages. The server is trusted, but a malformed message must
- * never crash the client; texts always come from the protocol tables, never from the wire.
+ * never crash the client; texts always come from the protocol tables, never from the wire (only
+ * the M4.9 marker `SIT_STAND_FIRST_I18N_KEY` of an `out_of_range` refusal is kept).
  */
 import {
   AUTO_ATTACK_STOP_REASONS,
   COMBAT_REJECT_REASONS,
+  SIT_STAND_FIRST_I18N_KEY,
   type AutoAttackMessage,
   type AutoAttackStopReason,
   type CombatEventMessage,
@@ -87,7 +89,7 @@ const COMBAT_ACTIONS = ['target', 'attack', 'respawn'] as const;
 /** Unknown reasons fall back to `invalid`; the i18n key comes from `COMBAT_REJECT_REASONS`. */
 export function toCombatRejected(value: unknown): CombatRejectedMessage | null {
   if (!isRecord(value)) return null;
-  const { action, reason } = value;
+  const { action, reason, i18nKey } = value;
   if (typeof action !== 'string' || !(COMBAT_ACTIONS as readonly string[]).includes(action)) {
     return null;
   }
@@ -95,10 +97,12 @@ export function toCombatRejected(value: unknown): CombatRejectedMessage | null {
     typeof reason === 'string' && Object.hasOwn(COMBAT_REJECT_REASONS, reason)
       ? (reason as CombatRejectReason)
       : 'invalid';
+  // M4.9: a seated attacker's out-of-reach target keeps the "stand up first" marker key.
+  const standFirst = known === 'out_of_range' && i18nKey === SIT_STAND_FIRST_I18N_KEY;
   return {
     action: action as CombatRejectedMessage['action'],
     reason: known,
-    i18nKey: COMBAT_REJECT_REASONS[known].i18nKey,
+    i18nKey: standFirst ? SIT_STAND_FIRST_I18N_KEY : COMBAT_REJECT_REASONS[known].i18nKey,
   };
 }
 

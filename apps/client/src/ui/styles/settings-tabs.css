@@ -1,0 +1,347 @@
+/*
+ * M4.11 settings tabs (docs/milestones/M4.11.md §6.2, ADR 0043). Imported from
+ * `ui/settings/settings-panel.ts` (after settings.css and shell.css in the cascade, main.ts imports
+ * those first). Left vertical tab column; below 620 px panel width (container query) a horizontal
+ * strip above the panels that wraps into two rows instead of clipping a tab. Round 1 polish: the
+ * selected tab is a gold edge marker and a tint (no box); the outline belongs to keyboard focus
+ * only, and the section legend inside a tab is visually hidden (the tab already names it). The overlay dialog that holds the panel widens and gets a
+ * fixed height, so switching tabs never makes it jump; only the tab panels scroll.
+ * Round 2: a visible heading with the tab's name on top of every panel, one slider grid for all
+ * tabs (the sliders end on one line whether a row has a mute toggle or not), the title screen's
+ * panel keeps clear of the round toggles in the top-right corner, and the first-steps guide is a
+ * help group after the key table.
+ * Round 3: the dialog fits its content (a minimum height, the round-2 height as the maximum) with
+ * its top edge pinned where the full-height panel starts, so the title and the tab column never
+ * move and a short tab (Grafika, Kamera) no longer leaves a mostly empty box; the narrow strip is
+ * one sideways-scrolling row; every hint under a checkbox starts under the label text; the
+ * first-steps guide sits between the options and the key table (in view when Ovládání opens).
+ */
+
+/* --- the overlay around the panel --------------------------------------------------------------- */
+
+.overlay__dialog:has(> .settings--tabbed) {
+  --settings-max-h: min(88vh / var(--ui-scale, 1), 46rem);
+
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  width: min(860px, 94vw / var(--ui-scale, 1));
+  height: auto;
+  min-height: min(25rem, 88vh / var(--ui-scale, 1));
+  max-height: var(--settings-max-h);
+  /* The top edge where the full-height dialog would start when centred. */
+  margin-top: max(12px, calc((100vh / var(--ui-scale, 1) - var(--settings-max-h)) / 2));
+  overflow: hidden;
+}
+
+/* The title screen's side panel keeps the room for the title menu on its left (shell.css).
+   Round 2: 100 px free above and below, so the panel never touches the round sound and quality
+   toggles in the top-right corner (they end about 85 px from the top). */
+.overlay--side .overlay__dialog:has(> .settings--tabbed) {
+  --settings-max-h: min(calc(100vh / var(--ui-scale, 1) - 200px), 46rem);
+
+  min-height: min(22rem, 92vh / var(--ui-scale, 1));
+  margin-top: max(100px, calc((100vh / var(--ui-scale, 1) - var(--settings-max-h)) / 2));
+}
+
+@media (min-width: 1100px) {
+  .overlay--side .overlay__dialog:has(> .settings--tabbed) {
+    width: min(860px, calc(100vw / var(--ui-scale, 1) - 30em - 12vw / var(--ui-scale, 1)));
+  }
+}
+
+.settings--tabbed {
+  container: settings / inline-size;
+}
+
+.settings--tabbed.settings--embedded {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+/* --- layout: tab column | panels ---------------------------------------------------------------- */
+
+.settings__layout {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+  gap: 0 1.25rem;
+  min-height: 0;
+}
+
+.settings__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  padding: 0.15rem 0.75rem 0.15rem 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--hud-line);
+}
+
+.settings__tab {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 0.6rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--hud-radius);
+  background: none;
+  color: var(--hud-muted);
+  font: inherit;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.settings__tab:hover {
+  background: rgb(255 255 255 / 6%);
+  color: var(--hud-fg);
+}
+
+.settings__tab[aria-selected='true'] {
+  background: linear-gradient(90deg, rgb(217 180 90 / 18%), rgb(217 180 90 / 2%));
+  color: var(--shell-gold, var(--hud-accent));
+}
+
+/* A gold marker on the edge that faces the panels. */
+.settings__tab[aria-selected='true']::before {
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: -1px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--hud-accent);
+  content: '';
+}
+
+.settings__tab:focus {
+  outline: none;
+}
+
+/* Keyboard focus: a thin inner ring (the panel moves focus onto the selected tab when it opens,
+   so a heavy ring would look like a stuck box around the active tab). */
+.settings__tab:focus-visible {
+  outline: 1px solid rgb(217 180 90 / 60%);
+  outline-offset: -1px;
+}
+
+.settings__tab-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  opacity: 0.85;
+}
+
+.settings__tab[aria-selected='true'] .settings__tab-icon {
+  opacity: 1;
+}
+
+.settings__panels {
+  min-height: 0;
+  padding: 0 0.5rem 0.5rem 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.settings__tabpanel {
+  border-radius: var(--hud-radius);
+}
+
+.settings__tabpanel:focus-visible {
+  outline: 2px solid rgb(217 180 90 / 55%);
+  outline-offset: 2px;
+}
+
+/* Inside a tab the section needs no divider, and its legend repeats the selected tab's label:
+   kept for assistive technology (the fieldset's name), hidden for the eyes. */
+.settings__tabpanel > .settings__section {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.settings__tabpanel > .settings__section > .settings__legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Round 2: the tab's name on top of its panel (gold serif like the window title, smaller). */
+.settings__tab-heading {
+  margin: 0 0 0.7rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--hud-line);
+  color: var(--shell-gold, #f3dc9a);
+  font-family: var(--shell-serif, Georgia, serif);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+/* Round 2: one grid for every slider row of the tabs (label | slider | value | toggle), so the
+   sliders of Zvuk (with "Ztlumit"), Rozhraní and Kamera end on the same line. */
+.settings--tabbed .settings__row,
+.settings--tabbed .settings__row--camera {
+  grid-template-columns: minmax(8rem, 11rem) minmax(6rem, 1fr) 4.5rem 6.5rem;
+}
+
+/* M4.11: the first-steps guide of "Ovládání" as a small help group; round 3 between the options
+   and the key table. */
+.settings__tabpanel .settings__guide {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  margin: 0.9rem 0 0.2rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--hud-line);
+  border-radius: var(--hud-radius);
+  background: rgb(255 255 255 / 3%);
+}
+
+.settings__tabpanel .settings__guide > .settings__label {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.settings__tabpanel .settings__guide > .settings__note {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+/* The key table is a little tighter than in the old full-width panel (two slots stay visible). */
+.settings--tabbed .keybind__row {
+  grid-template-columns: minmax(7rem, 1fr) minmax(5.5rem, 8.5rem) minmax(5.5rem, 8.5rem);
+}
+
+/* M4.11: a hint that belongs to the toggle right above it. Round 3: every such hint (status box,
+   always run, auto loot, camera follow) starts under the label text (checkbox 1rem + 0.5rem gap). */
+.settings--tabbed .settings__hint--toggle {
+  margin: -0.15rem 0 0.35rem 1.5rem;
+}
+
+/* Round 3: the radio group label sits as close to its options as a toggle to its hint, and the
+   group is separated from the toggles above it like the other blocks. */
+.settings--tabbed .settings__choices--stack {
+  margin-top: 0.75rem;
+  padding: 0;
+}
+
+.settings--tabbed .settings__choices--stack > .settings__label {
+  margin-bottom: 0.1rem;
+}
+
+/* Round 3: the fixed rows ("Levé tlačítko do minimapy") keep their keys on one line. */
+.settings--tabbed .keybind__row--fixed {
+  grid-template-columns: minmax(7rem, 1fr) auto auto;
+  column-gap: 1rem;
+}
+
+.settings--tabbed .keybind__fixed-keys {
+  white-space: nowrap;
+}
+
+/* --- narrow panel: a horizontal tab strip ------------------------------------------------------- */
+
+@container settings (width < 620px) {
+  .settings__layout {
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem 0;
+  }
+
+  /* Round 3: one row (no second row with a lone tab): the icons go and the tabs share the width;
+     on a very narrow panel the row scrolls sideways (no visible scrollbar, the selected tab is
+     scrolled into view by settings-panel.ts). */
+  .settings__tabs {
+    flex-flow: row nowrap;
+    gap: 2px;
+    padding: 0 0 0.4rem;
+    overflow: auto hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--hud-line);
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+
+  .settings__tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings__tab {
+    flex: 1 0 auto;
+    justify-content: center;
+    width: auto;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .settings__tab-icon {
+    display: none;
+  }
+
+  .settings__tab[aria-selected='true']::before {
+    top: auto;
+    right: 18%;
+    bottom: -1px;
+    left: 18%;
+    width: auto;
+    height: 3px;
+  }
+
+  .settings--tabbed .keybind__row {
+    grid-template-columns: minmax(0, 1fr) minmax(5rem, 7.5rem) minmax(5rem, 7.5rem);
+  }
+
+  /* The fixed rows may wrap again here (one line would be wider than the panel). */
+  .settings--tabbed .keybind__row--fixed {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  }
+
+  .settings--tabbed .keybind__fixed-keys {
+    white-space: normal;
+  }
+
+  .settings--tabbed .settings__row,
+  .settings--tabbed .settings__row--camera {
+    grid-template-columns: minmax(6rem, 9rem) minmax(5rem, 1fr) 4rem 5.5rem;
+  }
+}
+
+/* Phones: label on its own line, then slider and value (like settings.css below 560 px). */
+@container settings (width < 440px) {
+  .settings--tabbed .settings__row,
+  .settings--tabbed .settings__row--camera {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .settings--tabbed .settings__row .settings__label {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .settings__tab {
+    transition:
+      background-color 0.12s ease-out,
+      color 0.12s ease-out,
+      border-color 0.12s ease-out;
+  }
+}
+
+/* The title screen's key hints ("↑↓ Výběr / Enter Potvrdit / Esc Zpět") describe the title menu,
+   not the tabs: hidden while the settings panel is open over it. */
+.hud:has(.overlay .settings--tabbed) .hintbar {
+  visibility: hidden;
+}

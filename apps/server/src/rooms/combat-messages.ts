@@ -4,8 +4,9 @@ import {
   type CombatEventMessage,
   type CombatRejectedMessage,
   type CombatRejectReason,
+  SIT_STAND_FIRST_I18N_KEY,
 } from '@ronnage/protocol';
-import { COMBAT_COMMANDS, type SimEvents, VITALS_COMMANDS } from '@ronnage/sim';
+import { COMBAT_COMMANDS, COMBAT_ERRORS, type SimEvents, VITALS_COMMANDS } from '@ronnage/sim';
 
 /**
  * Translation between combat/vitals sim results and the owner-only protocol messages
@@ -35,7 +36,17 @@ const PASS_THROUGH: ReadonlySet<string> = new Set<CombatRejectReason>([
  * unknown (e.g. a module that is not implemented yet) become `invalid`.
  */
 export function combatRejectReasonOf(reason: string): CombatRejectReason {
+  if (reason === COMBAT_ERRORS.held) return 'out_of_range';
   return PASS_THROUGH.has(reason) ? (reason as CombatRejectReason) : 'invalid';
+}
+
+/**
+ * M4.9 (docs/milestones/M4.9.md §3, §6.1): a seated attacker's target is out of reach, so the
+ * attack would need an approach path (`COMBAT_ERRORS.held`). Reported as the existing reason
+ * `out_of_range` with `i18nKey` `SIT_STAND_FIRST_I18N_KEY` (no protocol bump).
+ */
+export function isStandFirstCombatRefusal(simReason: string): boolean {
+  return simReason === COMBAT_ERRORS.held;
 }
 
 export function combatRejectedMessage(
@@ -43,7 +54,10 @@ export function combatRejectedMessage(
   simReason: string,
 ): CombatRejectedMessage {
   const reason = combatRejectReasonOf(simReason);
-  return { action, reason, i18nKey: COMBAT_REJECT_REASONS[reason].i18nKey };
+  const i18nKey = isStandFirstCombatRefusal(simReason)
+    ? SIT_STAND_FIRST_I18N_KEY
+    : COMBAT_REJECT_REASONS[reason].i18nKey;
+  return { action, reason, i18nKey };
 }
 
 /** `combat.auto_attack_started` -> `auto_attack {target}`. */

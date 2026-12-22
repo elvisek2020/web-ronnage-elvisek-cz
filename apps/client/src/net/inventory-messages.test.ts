@@ -1,3 +1,4 @@
+import { SIT_STAND_FIRST_I18N_KEY } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   isSlotKey,
@@ -130,5 +131,37 @@ describe('rejections', () => {
       i18nKey: 'error.inventory.failed',
     });
     expect(toLootRejected({ lootId: 'x', reason: 'busy' })).toBeNull();
+  });
+});
+
+describe('loot_rejected stand-first key (M4.9)', () => {
+  it('keeps the marker key only on an out_of_range refusal', () => {
+    expect(
+      toLootRejected({ lootId: 4, reason: 'out_of_range', i18nKey: SIT_STAND_FIRST_I18N_KEY }),
+    ).toEqual({ lootId: 4, reason: 'out_of_range', i18nKey: SIT_STAND_FIRST_I18N_KEY });
+    expect(toLootRejected({ lootId: 4, reason: 'out_of_range', i18nKey: 'evil' })).toEqual({
+      lootId: 4,
+      reason: 'out_of_range',
+      i18nKey: 'error.loot.out_of_range',
+    });
+    expect(
+      toLootRejected({ lootId: 4, reason: 'not_owner', i18nKey: SIT_STAND_FIRST_I18N_KEY }),
+    ).toEqual({ lootId: 4, reason: 'not_owner', i18nKey: 'error.loot.not_owner' });
+  });
+});
+
+describe('loot_rejected auto flag (M4.10)', () => {
+  it('keeps auto: true of the automatic pickup and drops anything else', () => {
+    expect(toLootRejected({ lootId: 3, reason: 'inventory_full', auto: true })).toEqual({
+      lootId: 3,
+      reason: 'inventory_full',
+      i18nKey: 'error.loot.inventory_full',
+      auto: true,
+    });
+    expect(toLootRejected({ lootId: 3, reason: 'inventory_full', auto: 'yes' })).toEqual({
+      lootId: 3,
+      reason: 'inventory_full',
+      i18nKey: 'error.loot.inventory_full',
+    });
   });
 });

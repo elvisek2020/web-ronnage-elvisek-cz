@@ -5,6 +5,7 @@ import {
   type ClientSettings,
 } from '../../settings/settings-schema';
 import {
+  INTERFACE_TOGGLES,
   SENSITIVITY_RANGE,
   VOLUME_RANGE,
   parseRangeValue,
@@ -15,10 +16,36 @@ import {
   withQuality,
   withSensitivity,
   withShowFps,
+  withInterfaceToggle,
   withVolume,
 } from './settings-model';
 
 const BASE: ClientSettings = structuredClone(DEFAULT_SETTINGS);
+
+describe('status box toggle (M4.11)', () => {
+  it('is the first interface toggle and carries its hint', () => {
+    expect(INTERFACE_TOGGLES[0]).toEqual({
+      toggle: 'showStatus',
+      labelKey: 'ui.status_box.setting',
+      hintKey: 'ui.status_box.setting_hint',
+    });
+    expect(INTERFACE_TOGGLES.map((entry) => entry.toggle)).toEqual([
+      'showStatus',
+      'showCompass',
+      'showMinimap',
+      'minimapRotate',
+      'showPing',
+    ]);
+  });
+
+  it('is on by default and switches interface.showStatus only', () => {
+    expect(BASE.interface.showStatus).toBe(true);
+    const off = withInterfaceToggle(BASE, 'showStatus', false);
+    expect(off.interface).toEqual({ ...BASE.interface, showStatus: false });
+    expect(ClientSettingsSchema.safeParse(off).success).toBe(true);
+    expect(withInterfaceToggle(off, 'showStatus', true)).toEqual(BASE);
+  });
+});
 
 describe('camera follow setting (M4.6)', () => {
   it('toggles camera.autoFollow and shows it in the model', () => {
@@ -130,13 +157,13 @@ describe('settingsPanelModel', () => {
     ]);
   });
 
-  it('shows the reload note only while antialias differs from the loaded settings', () => {
+  it('shows no reload note: since M6.2 every preset switches at runtime', () => {
     expect(settingsPanelModel(BASE, BASE).reloadNote).toBe(false);
     expect(settingsPanelModel(withQuality(BASE, 'medium'), BASE).reloadNote).toBe(false);
-    expect(settingsPanelModel(withQuality(BASE, 'low'), BASE).reloadNote).toBe(true);
+    expect(settingsPanelModel(withQuality(BASE, 'low'), BASE).reloadNote).toBe(false);
     const loadedLow = withQuality(BASE, 'low');
     expect(settingsPanelModel(loadedLow, loadedLow).reloadNote).toBe(false);
-    expect(settingsPanelModel(BASE, loadedLow).reloadNote).toBe(true);
+    expect(settingsPanelModel(BASE, loadedLow).reloadNote).toBe(false);
   });
 
   it('carries the FPS, camera values and their display params', () => {

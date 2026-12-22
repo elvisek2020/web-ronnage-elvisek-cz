@@ -10,6 +10,7 @@
 import { z } from 'zod';
 import { AssetId } from './appearance';
 import { ClassId, HexColor, NonNegative, Positive, Probability } from './common';
+import { AtmosphereSchema } from './atmosphere';
 import { GROUND_TYPES, PROP_MODELS } from './maps';
 import { MOB_MODELS } from './schemas';
 
@@ -341,5 +342,10 @@ export const VisualsSchema = z.strictObject({
    * (fixed lights in code, flat sky colour, one-scale terrain, scrolling water, no ground cover).
    */
   environment: EnvironmentVisualsSchema.optional(),
+  /**
+   * M6.2 (ADR 0041), optional like `environment`: day cycle, region moods, weather, height fog,
+   * clouds and post-processing looks from content/visuals/atmosphere.yaml (atmosphere.ts).
+   */
+  atmosphere: AtmosphereSchema.optional(),
 });
 export type Visuals = z.output<typeof VisualsSchema>;

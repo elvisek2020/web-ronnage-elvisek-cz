@@ -1,0 +1,65 @@
+/*
+ * M4.10 (docs/milestones/M4.10.md §8.3, ADR 0036): item slots of the action bar (count badge,
+ * rarity-coloured edge, greyed out when the bag holds none) and the pass-through that lets an
+ * item be dragged from the inventory panel (a modal overlay) onto the bar underneath. Layout and
+ * sizes of the bar itself stay in gauges.css / skills.css (owned by the HUD restyle).
+ *
+ * gauges.css loads after this file (combat-hud.ts imports it after './action-bar') and its base
+ * `.action-slot` sets `border` and `color`, so the item rules use two classes to win the cascade
+ * (hover, disabled and empty states of gauges.css still override them).
+ */
+
+.action-slot.action-slot--item {
+  border-color: color-mix(in srgb, var(--rarity-color, #d9d4c7) 55%, transparent);
+  color: var(--rarity-color, #d9d4c7);
+}
+
+.action-slot--item .action-slot__icon {
+  width: 66%;
+  height: 66%;
+}
+
+/* Pieces left in the bag, bottom right (the key hint sits top left). */
+.action-slot__count {
+  position: absolute;
+  right: 3px;
+  bottom: 1px;
+  z-index: 3;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 3px rgb(0 0 0 / 90%);
+  pointer-events: none;
+}
+
+.action-slot__count[hidden] {
+  display: none;
+}
+
+/* None left: the entry stays, the slot is greyed out. */
+.action-slot--none-left .action-slot__icon {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+.action-slot--none-left .action-slot__count {
+  color: #c9605a;
+}
+
+/*
+ * While a usable item is dragged out of the inventory panel, the overlay lets pointer events
+ * through to the action bar (the dialog itself stays interactive); `ui/inventory/bar-drag-bridge.ts`
+ * also lifts `inert` from the bar's ancestors for the duration of the drag.
+ */
+.hotbar-item-drag .overlay,
+.hotbar-item-drag .overlay__scrim {
+  pointer-events: none;
+}
+
+.hotbar-item-drag .overlay__dialog {
+  pointer-events: auto;
+}

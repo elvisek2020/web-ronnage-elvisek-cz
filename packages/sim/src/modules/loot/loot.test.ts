@@ -37,6 +37,16 @@ import {
   mayPickUp,
 } from './index';
 
+/**
+ * M4.10: these M5 scenarios exercise the MANUAL pickup, so their players switch the automatic
+ * pickup off (`AutoLoot {on: false}`, as after `loot.set_auto`); `auto-pickup.test.ts` covers it.
+ */
+const spawnManual = (
+  world: M5World,
+  characterId: string,
+  options: Parameters<typeof spawnPlayer>[2] = {},
+): EntityId => spawnPlayer(world, characterId, { ...options, autoLoot: false });
+
 const RABBIT = m5Mob('mob.test_rabbit', RICH_TABLE.id);
 const HARE = m5Mob('mob.test_hare', RICH_TABLE.id);
 const STONE = m5Mob('mob.test_stone', undefined);
@@ -161,7 +171,7 @@ describe('lootSeed and drop rolls', () => {
 describe('drops of a killed mob', () => {
   it('puts every rolled drop next to the corpse, owned and protected by the killer', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
     const rabbit = mobOf(world, RABBIT.id);
     kill(world, rabbit, a);
     const now = world.sim.clock.nowMs;
@@ -186,6 +196,8 @@ describe('drops of a killed mob', () => {
         despawnAtMs: now + 120_000,
         mobTemplateId: RABBIT.id,
         claimMutationId: null,
+        claimAuto: false,
+        expiryWarned: false,
         droppedTick: world.sim.clock.tick,
       });
     }
@@ -196,7 +208,7 @@ describe('drops of a killed mob', () => {
 
   it('drops nothing for a mob without a drop table', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a');
+    const a = spawnManual(world, 'char-a');
     kill(world, mobOf(world, STONE.id), a);
     expect(eventsOf(world.log, 'loot.dropped')).toEqual([]);
     expect(lootCount(world.sim.world)).toBe(0);
@@ -217,8 +229,8 @@ describe('drops of a killed mob', () => {
 
   it('the top damage dealer owns the drops; ties go to whoever reached the total first', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a');
-    const b = spawnPlayer(world, 'char-b');
+    const a = spawnManual(world, 'char-a');
+    const b = spawnManual(world, 'char-b');
     const ctx = contextOf(world.sim);
     const rabbit = mobOf(world, RABBIT.id);
     applyDamage(ctx, rabbit, 5, a);
@@ -239,8 +251,8 @@ describe('drops of a killed mob', () => {
 
   it('the most damage wins over the killing blow (overkill does not count)', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a');
-    const b = spawnPlayer(world, 'char-b');
+    const a = spawnManual(world, 'char-a');
+    const b = spawnManual(world, 'char-b');
     const ctx = contextOf(world.sim);
     const rabbit = mobOf(world, RABBIT.id);
     applyDamage(ctx, rabbit, 15, b);
@@ -252,7 +264,7 @@ describe('drops of a killed mob', () => {
 
   it('forgets the tally when the mob healed up and left combat', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a');
+    const a = spawnManual(world, 'char-a');
     const rabbit = mobOf(world, RABBIT.id);
     applyDamage(contextOf(world.sim), rabbit, 1, a);
     world.sim.step();
@@ -266,7 +278,7 @@ describe('drops of a killed mob', () => {
 
   it('evicts the oldest unclaimed drops above max_ground_items', () => {
     const world = lootWorld({ loot: { max_ground_items: 4 } });
-    const a = spawnPlayer(world, 'char-a');
+    const a = spawnManual(world, 'char-a');
     kill(world, mobOf(world, RABBIT.id), a);
     world.sim.step();
     kill(world, mobOf(world, HARE.id), a);
@@ -290,7 +302,7 @@ describe('drops of a killed mob', () => {
           { mob: hare.id, count: 1, center: { x: 50, z: 52 }, radius: 0 },
         ],
       });
-      const a = spawnPlayer(world, 'char-a');
+      const a = spawnManual(world, 'char-a');
       for (const template of [rabbit.id, hare.id]) {
         const target = mobOf(world, template);
         world.sim.enqueue({
@@ -319,7 +331,7 @@ describe('drops of a killed mob', () => {
 describe('pickup in range', () => {
   it('claims, then the commit hands the drop over and removes it', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), a);
     const [coins, fur, sword] = drops(world) as [EntityId, EntityId, EntityId];
     expect(run(world, pickup(a, coins))).toEqual({ ok: true });
@@ -351,9 +363,9 @@ describe('pickup in range', () => {
 
   it('rejects in the documented order', () => {
     const world = lootWorld({ bagSlots: 1 });
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
-    const b = spawnPlayer(world, 'char-b', { x: 59.5, z: 50.5 });
-    const full = spawnPlayer(world, 'char-full', {
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
+    const b = spawnManual(world, 'char-b', { x: 59.5, z: 50.5 });
+    const full = spawnManual(world, 'char-full', {
       x: 59.5,
       z: 49.5,
       inventory: testInventory([['bag:0', 'item.test_cap']]),
@@ -385,8 +397,8 @@ describe('pickup in range', () => {
 
   it('two players picking the same drop in one tick: exactly one claims it', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
-    const b = spawnPlayer(world, 'char-b', { x: 60.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
+    const b = spawnManual(world, 'char-b', { x: 60.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), null); // no owner
     const [coins] = drops(world) as [EntityId];
     world.sim.enqueue(pickup(a, coins));
@@ -402,8 +414,8 @@ describe('pickup in range', () => {
 
   it('protection: only the owner until protect_s, then anybody', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
-    const b = spawnPlayer(world, 'char-b', { x: 60.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
+    const b = spawnManual(world, 'char-b', { x: 60.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), a);
     const [coins] = drops(world) as [EntityId];
     const protectUntil = lootOf(world.sim.world, coins)?.protectUntilMs ?? 0;
@@ -422,8 +434,8 @@ describe('pickup in range', () => {
 
   it('a protected drop follows its owner character: null while away, the new entity on re-entry', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
-    const b = spawnPlayer(world, 'char-b', { x: 60.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
+    const b = spawnManual(world, 'char-b', { x: 60.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), a);
     expect(eventsOf(world.log, 'loot.dropped').every((d) => d.isProtected)).toBe(true);
     const [coins] = drops(world) as [EntityId];
@@ -439,7 +451,7 @@ describe('pickup in range', () => {
     });
     // Still protected for the owner character: nobody else may take it.
     expect(run(world, pickup(b, coins))).toEqual({ ok: false, reason: 'not_owner' });
-    const back = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const back = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
     expect(back).not.toBe(a);
     expect(lootOf(world.sim.world, coins)?.ownerEntity).toBe(back);
     expect(eventsOf(world.log, 'loot.owner_changed')).toContainEqual({
@@ -462,7 +474,7 @@ describe('pickup in range', () => {
 describe('despawn', () => {
   it('removes unclaimed drops at despawn_s; a claimed drop waits for its commit', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), a);
     const [coins, fur, sword] = drops(world) as [EntityId, EntityId, EntityId];
     runTicks(world.sim, 1198);
@@ -487,7 +499,7 @@ describe('despawn', () => {
 describe('DB outcomes of a claim', () => {
   it('already_claimed removes the drop (evicted) and reports claimed', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), a);
     const [coins] = drops(world) as [EntityId];
     world.db.failNext('already_claimed');
@@ -503,7 +515,7 @@ describe('DB outcomes of a claim', () => {
 
   it('any other failure releases the claim (failed) so the pickup can be retried', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), a);
     const [coins] = drops(world) as [EntityId];
     world.db.failNext('db_error');
@@ -520,7 +532,7 @@ describe('DB outcomes of a claim', () => {
 
   it('a commit after the picker left still removes the drop (the DB has it)', () => {
     const world = lootWorld({ delayTicks: 3 });
-    const a = spawnPlayer(world, 'char-a', { x: 59.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), a);
     const [coins] = drops(world) as [EntityId];
     run(world, pickup(a, coins));
@@ -540,7 +552,7 @@ describe('DB outcomes of a claim', () => {
 describe('approach', () => {
   it('walks to a farther drop and picks it up on arrival', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 45, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 45, z: 50 });
     kill(world, mobOf(world, RABBIT.id), a);
     const [coins] = drops(world) as [EntityId];
     expect(run(world, pickup(a, coins, 7))).toEqual({ ok: true });
@@ -557,7 +569,7 @@ describe('approach', () => {
 
   it('out_of_range beyond approach_max_m; unreachable without a path', () => {
     const world = lootWorld();
-    const far = spawnPlayer(world, 'char-far', { x: 20, z: 50 });
+    const far = spawnManual(world, 'char-far', { x: 20, z: 50 });
     kill(world, mobOf(world, RABBIT.id), null);
     const [coins] = drops(world) as [EntityId];
     expect(run(world, pickup(far, coins))).toEqual({ ok: false, reason: 'out_of_range' });
@@ -577,7 +589,7 @@ describe('approach', () => {
       mobs: [RABBIT],
       spawns: [{ mob: RABBIT.id, count: 1, center: { x: 4.25, z: 4.25 }, radius: 0 }],
     });
-    const outside = spawnPlayer(pocket, 'char-out', { x: 15, z: 15 });
+    const outside = spawnManual(pocket, 'char-out', { x: 15, z: 15 });
     kill(pocket, mobOf(pocket, RABBIT.id), null);
     const [inPocket] = drops(pocket) as [EntityId];
     expect(run(pocket, pickup(outside, inPocket))).toEqual({ ok: false, reason: 'unreachable' });
@@ -617,7 +629,7 @@ describe('approach', () => {
     ];
     for (const [name, cancel] of cases) {
       const world = lootWorld();
-      const a = spawnPlayer(world, 'char-a', { x: 45, z: 50 });
+      const a = spawnManual(world, 'char-a', { x: 45, z: 50 });
       kill(world, mobOf(world, RABBIT.id), a);
       const [coins] = drops(world) as [EntityId];
       expect(run(world, pickup(a, coins))).toEqual({ ok: true });
@@ -632,8 +644,8 @@ describe('approach', () => {
 
   it('arrival failures: the drop vanished (not_found) or the walk ended short (out_of_range)', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 45, z: 50 });
-    const b = spawnPlayer(world, 'char-b', { x: 59.5, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 45, z: 50 });
+    const b = spawnManual(world, 'char-b', { x: 59.5, z: 50 });
     kill(world, mobOf(world, RABBIT.id), null);
     const [coins, fur] = drops(world) as [EntityId, EntityId];
     expect(run(world, pickup(a, coins))).toEqual({ ok: true });
@@ -658,8 +670,8 @@ describe('approach', () => {
 describe('pickup_nearest', () => {
   it('takes the nearest drop it may take (walking there), nothing_nearby without any', () => {
     const world = lootWorld();
-    const a = spawnPlayer(world, 'char-a', { x: 50, z: 50 });
-    const b = spawnPlayer(world, 'char-b', { x: 61, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 50, z: 50 });
+    const b = spawnManual(world, 'char-b', { x: 61, z: 50 });
     expect(run(world, nearest(a))).toEqual({ ok: false, reason: 'nothing_nearby' });
     kill(world, mobOf(world, RABBIT.id), a);
     // b may not take a's drops
@@ -685,7 +697,7 @@ describe('pickup_nearest', () => {
 
   it('skips drops that do not fit; inventory_full when none fits; busy while pending', () => {
     const world = lootWorld({ bagSlots: 1, delayTicks: 3 });
-    const a = spawnPlayer(world, 'char-a', {
+    const a = spawnManual(world, 'char-a', {
       x: 59.5,
       z: 50,
       inventory: testInventory([['bag:0', 'item.test_cap']]),
@@ -705,7 +717,7 @@ describe('determinism', () => {
   it('two runs with the same seed produce the same reports', () => {
     const session = () => {
       const world = lootWorld();
-      const a = spawnPlayer(world, 'char-a', { x: 118, z: 50 });
+      const a = spawnManual(world, 'char-a', { x: 118, z: 50 });
       const dice = mobOf(world, DICE.id);
       world.sim.enqueue({
         type: COMBAT_COMMANDS.attack,

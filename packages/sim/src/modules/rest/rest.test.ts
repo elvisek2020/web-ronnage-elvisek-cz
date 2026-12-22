@@ -17,10 +17,27 @@ import {
   eventLog,
   runTicks,
 } from '../../testing';
-import { COMBAT_COMMANDS, combatModule, startAutoAttack } from '../combat';
+import {
+  AutoAttack,
+  COMBAT_COMMANDS,
+  COMBAT_ERRORS,
+  combatModule,
+  startAutoAttack,
+  Target,
+} from '../combat';
 import { effectsModule } from '../effects';
 import { locomotionModule } from '../locomotion';
-import { MovePath, MOVEMENT_COMMANDS, movementModule, MoveSpeed, steerStateOf } from '../movement';
+import {
+  Immobile,
+  MoveHold,
+  MovePath,
+  MOVEMENT_COMMANDS,
+  MOVEMENT_ERRORS,
+  movementModule,
+  MoveSpeed,
+  setImmobile,
+  steerStateOf,
+} from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { progressionModule } from '../progression';
 import { skillsModule } from '../skills';
@@ -39,7 +56,15 @@ import {
   VITALS_COMMANDS,
   vitalsModule,
 } from '../vitals';
-import { isSitting, REST_COMMANDS, REST_ERRORS, restModule, restStateOf, Sitting } from './index';
+import {
+  isSitting,
+  REST_COMMANDS,
+  REST_ERRORS,
+  REST_HOLD,
+  restModule,
+  restStateOf,
+  Sitting,
+} from './index';
 
 const MODULES = [
   spatialModule,
@@ -384,15 +409,33 @@ describe('rest.sit: sitting stops what the character was doing', () => {
 });
 
 describe('rest: stand-up rules (same tick, exactly one rest.sit_changed)', () => {
-  it('own move_to stands up (action) and the character walks in that tick', () => {
+  it('M4.9: own move_to while seated is refused (held) without side effects and keeps it seated', () => {
     const sim = newSim();
     const p = spawnPlayer(sim);
     sitDown(sim, p);
     sim.enqueue(moveTo(p, 60, 20, 2));
     const report = sim.step();
-    expect(report.commands[0]?.result).toEqual({ ok: true });
-    expect(sitChanges([report])).toEqual([{ entity: p, sitting: false, reason: 'action' }]);
-    expect(sim.world.has(p, Sitting)).toBe(false);
+    expect(report.commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.held });
+    expect(sitChanges([report])).toEqual([]);
+    expect(ofType(report.events, 'movement.started')).toEqual([]);
+    expect(sim.world.has(p, Sitting)).toBe(true);
+    expect(sim.world.has(p, MovePath)).toBe(false);
+    expect(sim.world.get(p, MoveHold)).toEqual({ by: [REST_HOLD] });
+    expect(regenFactorOf(sim.world, p)).toBe(3);
+    expect(sim.world.require(p, Position).x).toBe(20);
+  });
+
+  it('M4.9: sit false then move_to in the same tick stands up (command, never action) and walks', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    sitDown(sim, p);
+    sim.enqueue(sit(p, { sit: false }));
+    sim.enqueue(moveTo(p, 60, 20, 2));
+    const report = sim.step();
+    expect(report.commands.map((c) => c.result)).toEqual([{ ok: true }, { ok: true }]);
+    expect(sitChanges([report])).toEqual([{ entity: p, sitting: false, reason: 'command' }]);
+    expect(ofType(report.events, 'movement.started')).toHaveLength(1);
+    expect(sim.world.has(p, MoveHold)).toBe(false);
     expect(regenFactorOf(sim.world, p)).toBe(1);
     expect(sim.world.require(p, Position).x).toBeGreaterThan(20);
   });
@@ -410,7 +453,7 @@ describe('rest: stand-up rules (same tick, exactly one rest.sit_changed)', () =>
     expect(regenFactorOf(sim.world, p)).toBe(3);
   });
 
-  it('a steering heartbeat (same seq) keeps it seated; a new seq stands it up and moves that tick', () => {
+  it('M4.9: a new steering intent while seated is refused (held), its heartbeats never revive it', () => {
     const sim = newSim();
     const p = spawnPlayer(sim);
     sim.enqueue(steer(p, EAST, 1));
@@ -420,34 +463,97 @@ describe('rest: stand-up rules (same tick, exactly one rest.sit_changed)', () =>
 
     sim.enqueue(steer(p, EAST, 1)); // heartbeat of the ended intent
     const beat = sim.step();
+    expect(beat.commands[0]?.result).toEqual({ ok: true });
     expect(sitChanges([beat])).toEqual([]);
     expect(isSitting(sim.world, p)).toBe(true);
     expect(sim.world.require(p, Position).x).toBe(x);
 
     sim.enqueue(steer(p, null, 2)); // a new intent without an angle: just "stand still"
     const still = sim.step();
+    expect(still.commands[0]?.result).toEqual({ ok: true });
     expect(sitChanges([still])).toEqual([]);
     expect(isSitting(sim.world, p)).toBe(true);
 
-    sim.enqueue(steer(p, EAST, 3));
+    sim.enqueue(steer(p, EAST, 3)); // a new intent with an angle: refused
     const go = sim.step();
-    expect(sitChanges([go])).toEqual([{ entity: p, sitting: false, reason: 'action' }]);
-    expect(isSitting(sim.world, p)).toBe(false);
+    expect(go.commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.held });
+    expect(ofType(go.events, 'movement.steer_intent')).toEqual([]);
+    expect(ofType(go.events, 'movement.steer_started')).toEqual([]);
+    expect(sitChanges([go])).toEqual([]);
+    expect(steerStateOf(sim.world, p)).toMatchObject({ seq: 3, active: false, ended: 'immobile' });
+
+    // Heartbeats of the refused intent for >= 10 ticks: ok, nothing changes.
+    const beats: TickReport[] = [];
+    for (let i = 0; i < 12; i++) {
+      sim.enqueue(steer(p, EAST, 3));
+      beats.push(sim.step());
+    }
+    expect(beats.every((r) => r.commands[0]?.result.ok === true)).toBe(true);
+    expect(sitChanges(beats)).toEqual([]);
+    expect(ofType(eventLog(beats), 'movement.steer_intent')).toEqual([]);
+    expect(isSitting(sim.world, p)).toBe(true);
+    expect(steerStateOf(sim.world, p)?.active).toBe(false);
+    expect(sim.world.require(p, Position).x).toBe(x);
+
+    // Stand up first, then a NEW intent walks (the refused seq stays dead).
+    sim.enqueue(sit(p, { sit: false }));
+    sim.enqueue(steer(p, EAST, 3));
+    sim.enqueue(steer(p, EAST, 4));
+    const walk = sim.step();
+    expect(walk.commands.map((c) => c.result)).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
+    expect(sitChanges([walk])).toEqual([{ entity: p, sitting: false, reason: 'command' }]);
     expect(sim.world.require(p, Position).x).toBeGreaterThan(x);
   });
 
-  it('own attack stands up (action) once, also with an approach path in the same tick', () => {
+  it('M4.9: own attack on a mob out of reach while seated is refused (held), nothing changes', () => {
     const sim = newSim();
     const p = spawnPlayer(sim);
     const mob = placeMob(sim, 50, 20);
     sitDown(sim, p);
     sim.enqueue(attack(p, mob));
     const report = sim.step();
-    expect(report.commands[0]?.result).toEqual({ ok: true });
-    expect(ofType(report.events, 'combat.auto_attack_started')).toHaveLength(1);
-    expect(ofType(report.events, 'movement.started')).toHaveLength(1);
+    expect(report.commands[0]?.result).toEqual({ ok: false, reason: COMBAT_ERRORS.held });
+    expect(ofType(report.events, 'combat.auto_attack_started')).toEqual([]);
+    expect(ofType(report.events, 'movement.started')).toEqual([]);
+    expect(sitChanges([report])).toEqual([]);
+    expect(sim.world.has(p, AutoAttack)).toBe(false);
+    expect(sim.world.has(p, Target)).toBe(false);
+    expect(regenFactorOf(sim.world, p)).toBe(3);
+  });
+
+  it('M4.9: the seated reach check uses attackRange + range_tolerance_m (the swing reach)', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    const tolerance = sim.content.balance.combat.range_tolerance_m;
+    // attack_range 2 + tolerance: exactly at the edge is in reach, a hair beyond is not.
+    const far = placeMob(sim, 20 + 2 + tolerance + 0.01, 20);
+    const edge = placeMob(sim, 20, 20 + 2 + tolerance);
+    sitDown(sim, p);
+    sim.enqueue(attack(p, far));
+    sim.enqueue(attack(p, edge));
+    const report = sim.step();
+    expect(report.commands.map((c) => c.result)).toEqual([
+      { ok: false, reason: COMBAT_ERRORS.held },
+      { ok: true },
+    ]);
     expect(sitChanges([report])).toEqual([{ entity: p, sitting: false, reason: 'action' }]);
-    expect(regenFactorOf(sim.world, p)).toBe(1);
+  });
+
+  it('M4.9: a selection (combat.target) while seated is allowed and keeps it seated', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    const mob = placeMob(sim, 50, 20);
+    sitDown(sim, p);
+    sim.enqueue({ type: COMBAT_COMMANDS.target, actor: p, payload: { entityId: mob } });
+    const report = sim.step();
+    expect(report.commands[0]?.result).toEqual({ ok: true });
+    expect(sim.world.get(p, Target)).toEqual({ entity: mob });
+    expect(sitChanges([report])).toEqual([]);
+    // The attack afterwards is still refused out of reach; the selection stays.
+    sim.enqueue(attack(p, mob));
+    expect(sim.step().commands[0]?.result).toEqual({ ok: false, reason: COMBAT_ERRORS.held });
+    expect(sim.world.get(p, Target)).toEqual({ entity: mob });
+    expect(isSitting(sim.world, p)).toBe(true);
   });
 
   it('own attack on a mob already in reach stands up (action)', () => {
@@ -457,8 +563,12 @@ describe('rest: stand-up rules (same tick, exactly one rest.sit_changed)', () =>
     sitDown(sim, p);
     sim.enqueue(attack(p, mob));
     const report = sim.step();
+    expect(report.commands[0]?.result).toEqual({ ok: true });
     expect(ofType(report.events, 'movement.started')).toHaveLength(0);
     expect(sitChanges([report])).toEqual([{ entity: p, sitting: false, reason: 'action' }]);
+    // M4.9: the hold is gone and the swing happens in the same tick.
+    expect(sim.world.has(p, MoveHold)).toBe(false);
+    expect(ofType(report.events, 'combat.attack_resolved').map((e) => e.payload.src)).toEqual([p]);
   });
 
   it('a swing at the seated character stands it up (attacked) before the damage; then sitting is refused', () => {
@@ -566,6 +676,90 @@ describe('rest: stand-up rules (same tick, exactly one rest.sit_changed)', () =>
     const report = sim.step();
     expect(report.commands[0]?.result).toEqual({ ok: true });
     expect(sitChanges([report])).toEqual([]);
+    expect(isSitting(sim.world, p)).toBe(true);
+  });
+});
+
+describe('M4.9: stand up first (MoveHold by rest)', () => {
+  it('sitting adds the rest hold, every stand-up lifts it', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    expect(sim.world.has(p, MoveHold)).toBe(false);
+    sitDown(sim, p);
+    expect(sim.world.get(p, MoveHold)).toEqual({ by: [REST_HOLD] });
+    sim.enqueue(sit(p, { sit: false }));
+    sim.step();
+    expect(sim.world.has(p, MoveHold)).toBe(false);
+  });
+
+  it('damage stands it up (attacked), the hold is gone and the next move_to is accepted', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    sitDown(sim, p);
+    applyDamage(contextOf(sim), p, 5, null);
+    expect(sim.world.has(p, MoveHold)).toBe(false);
+    sim.enqueue(moveTo(p, 60, 20, 2));
+    const report = sim.step();
+    expect(report.commands[0]?.result).toEqual({ ok: true });
+    expect(sitChanges([report])).toEqual([{ entity: p, sitting: false, reason: 'attacked' }]);
+    expect(sim.world.require(p, Position).x).toBeGreaterThan(20);
+  });
+
+  it('death while seated: no hold, Immobile by vitals; respawn walks again', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    const mob = placeMob(sim, 21, 20);
+    sitDown(sim, p);
+    applyDamage(contextOf(sim), p, 99_999, mob);
+    expect(sim.world.has(p, MoveHold)).toBe(false);
+    expect(sim.world.get(p, Immobile)).toEqual({ by: 'vitals' });
+    sim.enqueue(moveTo(p, 60, 20, 2));
+    expect(sim.step().commands[0]?.result).toEqual({
+      ok: false,
+      reason: MOVEMENT_ERRORS.immobile,
+    });
+    sim.enqueue(respawn(p));
+    sim.step();
+    sim.enqueue(moveTo(p, 60, 50, 3));
+    expect(sim.step().commands[0]?.result).toEqual({ ok: true });
+  });
+
+  it('a rooted character (Immobile by effects) that sits and stands stays rooted; the hold never lifts the root', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    setImmobile(sim.world, p, true, 'effects'); // what an `effects` root does
+    sitDown(sim, p);
+    expect(sim.world.get(p, MoveHold)).toEqual({ by: [REST_HOLD] });
+    sim.enqueue(sit(p, { sit: false }));
+    sim.step();
+    expect(sim.world.has(p, MoveHold)).toBe(false);
+    expect(sim.world.get(p, Immobile)).toEqual({ by: 'effects' });
+    sim.enqueue(moveTo(p, 60, 20, 2));
+    expect(sim.step().commands[0]?.result).toEqual({
+      ok: false,
+      reason: MOVEMENT_ERRORS.immobile,
+    });
+    // The root ending while seated keeps the hold.
+    sitDown(sim, p);
+    setImmobile(sim.world, p, false, 'effects');
+    sim.enqueue(moveTo(p, 60, 20, 3));
+    expect(sim.step().commands[0]?.result).toEqual({ ok: false, reason: MOVEMENT_ERRORS.held });
+    expect(isSitting(sim.world, p)).toBe(true);
+  });
+
+  it('a seated character with a running walk never moves (sit stops the walk, the hold refuses new ones)', () => {
+    const sim = newSim();
+    const p = spawnPlayer(sim);
+    sim.enqueue(moveTo(p, 60, 20, 1));
+    sim.step();
+    sitDown(sim, p);
+    const at = sim.world.require(p, Position);
+    for (let i = 0; i < 5; i++) {
+      sim.enqueue(moveTo(p, 60, 20 + i, 2 + i));
+      sim.enqueue(steer(p, EAST, 10 + i));
+      sim.step();
+    }
+    expect(sim.world.require(p, Position)).toEqual(at);
     expect(isSitting(sim.world, p)).toBe(true);
   });
 });

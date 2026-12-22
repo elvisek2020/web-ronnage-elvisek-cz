@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { LABEL_GAP_PX, LABEL_PRIORITY } from './label-layout';
 import { AGGRO_MARKER_PX } from './mobs';
 import {
+  LABEL_UNDER_HUD_CLASS,
   MEASURE_INTERVAL_MS,
   NameplateDeclutter,
   type BubbleRef,
@@ -19,6 +20,30 @@ interface FakeElement {
   offsetHeight: number;
   isConnected: boolean;
   style: { translate: string };
+  classList: {
+    toggle(name: string, on?: boolean): boolean;
+    remove(name: string): void;
+    contains(name: string): boolean;
+  };
+}
+
+/** A minimal `classList` over a set (what the HUD fade touches). */
+function fakeClassList(): FakeElement['classList'] {
+  const names = new Set<string>();
+  return {
+    toggle(name, on) {
+      const next = on ?? !names.has(name);
+      if (next) names.add(name);
+      else names.delete(name);
+      return next;
+    },
+    remove(name) {
+      names.delete(name);
+    },
+    contains(name) {
+      return names.has(name);
+    },
+  };
 }
 
 /** Just what the declutter touches on an element (layout size, DOM presence, inline style). */
@@ -28,6 +53,7 @@ function fakeElement(width = 80, height = 30, isConnected = true): HTMLElement {
     offsetHeight: height,
     isConnected,
     style: { translate: '' },
+    classList: fakeClassList(),
   };
   return element as never;
 }
@@ -351,5 +377,30 @@ describe('NameplateDeclutter', () => {
       () => null,
     );
     expect(declutter.tracked).toBe(0);
+  });
+
+  it('fades labels drawn under a HUD rectangle and only those (M4.11 polish)', () => {
+    const declutter = new NameplateDeclutter();
+    const self = plate(1, 0);
+    const far = plate(2, 6);
+    run(declutter, [self, far], 2);
+    expect(declutter.underHud(1)).toBe(false);
+    // A HUD panel over the screen centre (where the own nameplate is drawn).
+    declutter.setOccluders([{ left: 0, top: 0, right: WIDTH / 2 + 20, bottom: HEIGHT }]);
+    run(declutter, [self, far], 2);
+    expect(declutter.underHud(1)).toBe(true);
+    expect(fake(self.element).classList.contains(LABEL_UNDER_HUD_CLASS)).toBe(true);
+    expect(declutter.underHud(2)).toBe(false);
+    expect(fake(far.element).classList.contains(LABEL_UNDER_HUD_CLASS)).toBe(false);
+    // The panel closed: the label is drawn normally again.
+    declutter.setOccluders([]);
+    run(declutter, [self, far], 1);
+    expect(fake(self.element).classList.contains(LABEL_UNDER_HUD_CLASS)).toBe(false);
+    // A label leaving the layout loses the fade.
+    declutter.setOccluders([{ left: 0, top: 0, right: WIDTH, bottom: HEIGHT }]);
+    run(declutter, [self], 1);
+    expect(fake(self.element).classList.contains(LABEL_UNDER_HUD_CLASS)).toBe(true);
+    declutter.reset();
+    expect(fake(self.element).classList.contains(LABEL_UNDER_HUD_CLASS)).toBe(false);
   });
 });

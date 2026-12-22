@@ -1,0 +1,899 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GmCommandPayload } from '@ronnage/protocol';
+import { TEST_ADMIN_CATALOG } from '../../admin/admin-catalog';
+import { ADMIN_RESULT_OK_MS } from '../../admin/admin-model';
+import { TEST_ITEM_CATALOG } from '../../inventory/item-catalog';
+import type { OverlayHost, OverlayOptions } from '../overlay';
+import { createAdminMenu, tabAfterKey, type AdminRoom } from './admin-menu';
+import {
+  byAttr,
+  byClass,
+  byTag,
+  byTestId,
+  find,
+  findAll,
+  installFakeDocument,
+  type FakeElement,
+} from './test-dom';
+
+/**
+ * M4.12 (docs/milestones/M4.12.md §7.9): DOM structure of „Správa hry“ on a minimal fake DOM
+ * (`test-dom.ts`; the client tests run in node). The look itself is checked in the browser.
+ */
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const counts = { new: 3, seen: 5, resolved: 12 };
+
+function summary(n: number) {
+  return {
+    id: id(n),
+    ref: id(n).slice(0, 8),
+    createdAt: 1_000_000 - n,
+    status: 'new',
+    category: 'graphics',
+    characterName: 'Bořivoj',
+    accountRef: '5c1e9a00',
+    zoneId: 'zone.vale',
+    clientVersion: '20261222.0536',
+    preview: 'Strom se vykresluje přes hradbu',
+    errorCount: 1,
+  };
+}
+
+function detailOf(n: number, status = 'new') {
+  const { preview: _preview, ...rest } = summary(n);
+  return {
+    ...rest,
+    status,
+    description: 'Strom <b>se</b> vykresluje.',
+    serverVersion: '20261222.0536',
+    statusChangedAt: null,
+    position: { x: 112, z: 94 },
+    viewport: { width: 1920, height: 1080 },
+    userAgent: 'Mozilla/5.0',
+    errors: [{ atMs: 5, kind: 'error', message: 'TypeError', source: 'app.js:1:2' }],
+  };
+}
+
+function who(players: { name: string; role?: string; mutedUntil?: number | null }[]) {
+  return {
+    zoneId: 'zone.test',
+    total: players.length,
+    truncated: false,
+    players: players.map((p, index) => ({
+      entityId: index + 1,
+      name: p.name,
+      level: 5,
+      classId: 'class.warden',
+      areaKey: null,
+      role: p.role ?? 'player',
+      mutedUntil: p.mutedUntil ?? null,
+      dead: false,
+    })),
+  };
+}
+
+function setup(role: 'gm' | 'admin' = 'gm') {
+  const sent: GmCommandPayload[] = [];
+  const overlays: { options: OverlayOptions; closed: boolean }[] = [];
+  const host: OverlayHost = {
+    open(options) {
+      const entry = { options, closed: false };
+      overlays.push(entry);
+      return {
+        element: options.content,
+        get closed() {
+          return entry.closed;
+        },
+        close() {
+          if (entry.closed) return;
+          entry.closed = true;
+          options.onClose?.();
+        },
+      };
+    },
+    get depth() {
+      return overlays.filter((entry) => !entry.closed).length;
+    },
+    closeTop: () => false,
+    closeAll: () => undefined,
+  };
+  const handlers = new Map<string, (payload: unknown) => void>();
+  const room: AdminRoom = {
+    onMessage<T>(type: string, callback: (payload: T) => void) {
+      handlers.set(type, callback as (payload: unknown) => void);
+      return () => undefined;
+    },
+  };
+  const menu = createAdminMenu({
+    t: (key, params) => (params ? `${key}${JSON.stringify(params)}` : key),
+    overlays: host,
+    send: (payload) => {
+      sent.push(payload);
+      return true;
+    },
+    ownName: 'Strazce',
+    catalog: TEST_ADMIN_CATALOG,
+    items: TEST_ITEM_CATALOG,
+    quickMuteMinutes: 15,
+    events: null,
+  });
+  menu.setRoom(room);
+  menu.setRole(role);
+  menu.open();
+  const emit = (type: string, payload: unknown) => handlers.get(type)?.(payload);
+  const panel = () => overlays[0]?.options.content as unknown as FakeElement;
+  const top = () =>
+    [...overlays].reverse().find((entry) => !entry.closed)?.options
+      .content as unknown as FakeElement;
+  /** Lets the panel queue send everything (≥ 550 ms apart). */
+  const flush = () => vi.advanceTimersByTime(5000);
+  return { menu, sent, emit, panel, top, flush, overlays };
+}
+
+const text = (node: FakeElement) => node.textContent;
+const buttons = (root: FakeElement) => findAll(root, byTag('button'));
+const buttonByText = (root: FakeElement, label: string) =>
+  find(root, (node) => node.tagName === 'BUTTON' && node.textContent === label);
+
+beforeEach(() => {
+  installFakeDocument();
+  vi.useFakeTimers();
+  vi.setSystemTime(1_000_000);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('admin panel structure (M4.12 §7.1, §7.2)', () => {
+  it('tabs in order, no footer, every action button is .admin-btn and none uses shell classes', () => {
+    const { panel } = setup();
+    const root = panel();
+    expect(findAll(root, byClass('admin__tab')).map((tab) => tab.getAttribute('data-tab'))).toEqual(
+      ['players', 'bugs', 'announce', 'events', 'maintenance'],
+    );
+    expect(findAll(root, byTag('footer'))).toEqual([]);
+    expect(root.textContent).not.toContain('help_ban');
+    for (const node of buttons(root)) {
+      const classes = node.className.split(' ');
+      expect(classes.some((c) => c === 'button' || c.startsWith('button--'))).toBe(false);
+      expect(
+        classes.includes('admin-btn') ||
+          classes.includes('admin__tab') ||
+          classes.includes('admin__bug-row'),
+      ).toBe(true);
+    }
+    expect(root.classList.contains('shell-panel')).toBe(false);
+  });
+
+  it('announce input and button share one row; XP input with both buttons; maintenance columns', () => {
+    const { panel } = setup('admin');
+    const root = panel();
+    const announceRow = find(root, byTestId('admin-announce-row'));
+    expect(findAll(announceRow, byTestId('admin-announce-text'))).toHaveLength(1);
+    expect(buttons(announceRow).map(text)).toEqual(['ui.admin.announce_send']);
+    const xpRow = find(root, byTestId('admin-xp-row'));
+    expect(buttons(xpRow).map(text)).toEqual(['ui.admin.events_xp_set', 'ui.admin.events_xp_off']);
+    const head = find(root, byTestId('admin-invasion-head'));
+    expect(findAll(head, byTestId('admin-event-stop'))).toHaveLength(1);
+    const form = find(root, byTestId('admin-maintenance-form'));
+    expect(form.classList.contains('admin-form--cols')).toBe(true);
+    const actions = find(form, byClass('admin-form__actions'));
+    expect(buttons(actions).map(text)).toEqual([
+      'ui.admin.maintenance_announce',
+      'ui.admin.maintenance_cancel',
+    ]);
+    // Nothing announced: cancel disabled.
+    expect(buttons(actions)[1]?.disabled).toBe(true);
+  });
+
+  it('opens with who and the first page of new bug reports; the badge shows the new count', () => {
+    const { sent, emit, panel, flush } = setup();
+    flush();
+    expect(sent).toEqual([{ cmd: 'who' }, { cmd: 'bug_reports_list', status: 'new', limit: 25 }]);
+    const badge = find(panel(), byTestId('admin-bugs-badge'));
+    expect(badge.hidden).toBe(true);
+    emit('gm_bug_reports', { status: 'new', before: null, reports: [], hasMore: false, counts });
+    expect(badge.hidden).toBe(false);
+    expect(badge.textContent).toBe('3');
+    expect(badge.getAttribute('aria-label')).toBe('ui.admin.bugs.tab_badge{"count":3}');
+  });
+});
+
+describe('players tab (M4.12 §7.3)', () => {
+  it('fixed action columns (round 3): every row has the same four slots, off ones say why', () => {
+    const { emit, panel, top } = setup();
+    emit(
+      'gm_who',
+      who([{ name: 'Kvido' }, { name: 'Ardena', role: 'gm' }, { name: 'Strazce', role: 'gm' }]),
+    );
+    const row = (name: string) => find(panel(), byAttr('data-name', name));
+    const slotsOf = (name: string) =>
+      findAll(row(name), byClass('admin__slot')).map((cell) => {
+        const node = cell.children[0];
+        if (!node) return 'empty';
+        if (node.tagName !== 'BUTTON') return node.getAttribute('data-testid');
+        return `${node.getAttribute('data-action')}${node.disabled ? ':off' : ''}`;
+      });
+    expect(slotsOf('Kvido')).toEqual(['sanctions', 'teleport_to', 'summon', 'give']);
+    expect(slotsOf('Ardena')).toEqual(['admin-protected', 'teleport_to', 'summon:off', 'give']);
+    expect(slotsOf('Strazce')).toEqual(['admin-own', 'teleport_to:off', 'summon:off', 'give']);
+    const off = find(row('Ardena'), byAttr('data-action', 'summon'));
+    expect(off.getAttribute('title')).toBe('ui.admin.slots.summon_protected_hint');
+    // „Akce“ spans the four columns; „Sankce…“ is amber (caution), not red.
+    expect(find(panel(), byClass('admin__col-actions')).getAttribute('colspan')).toBe('4');
+    const sanctions = find(row('Kvido'), byAttr('data-action', 'sanctions'));
+    expect(sanctions.classList.contains('admin-btn--caution')).toBe(true);
+    // The chooser shows the target strip and lists the sanctions by severity.
+    sanctions.click();
+    const chooser = top();
+    expect(chooser.getAttribute('data-testid')).toBe('admin-sanctions-dialog');
+    const picks = findAll(chooser, byTag('button')).filter((b) => b.hasAttribute('data-action'));
+    expect(picks.map((b) => b.getAttribute('data-action'))).toEqual(['mute', 'kick', 'ban']);
+    expect(picks.map((b) => b.className)).toEqual([
+      'admin-btn admin-btn--caution',
+      'admin-btn admin-btn--caution',
+      'admin-btn admin-btn--danger',
+    ]);
+    const strip = find(chooser, byTestId('admin-dialog-target'));
+    expect(text(strip)).toContain('Kvido');
+    expect(text(strip)).toContain('ui.admin.lookup.online');
+    expect(text(strip)).toContain('ui.admin.lookup.not_muted');
+  });
+
+  it('a muted row offers „Zrušit umlčení“ first in the chooser and right in its status', () => {
+    const { emit, panel, top, sent, flush } = setup();
+    emit('gm_who', who([{ name: 'Kvido', mutedUntil: 0 }]));
+    flush();
+    sent.length = 0;
+    const row = find(panel(), byAttr('data-name', 'Kvido'));
+    const status = find(row, byClass('admin__status'));
+    find(status, byAttr('data-action', 'unmute')).click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'unmute', target: 'Kvido' }]);
+    find(row, byAttr('data-action', 'sanctions')).click();
+    const picks = findAll(top(), byTag('button')).filter((b) => b.hasAttribute('data-action'));
+    expect(picks.map((b) => b.getAttribute('data-action'))).toEqual(['unmute', 'kick', 'ban']);
+    expect(text(find(top(), byTestId('admin-dialog-target')))).toContain(
+      'ui.admin.lookup.muted_permanent',
+    );
+  });
+
+  it('focus starts on the first tab, never on „Zavřít“; the result line sits in the tab bar', () => {
+    const { panel } = setup();
+    const root = panel();
+    const focused = findAll(root, (node) => node.hasAttribute('data-autofocus'));
+    expect(focused.map((node) => node.getAttribute('data-tab'))).toEqual(['players']);
+    const header = find(root, byClass('admin__header'));
+    expect(findAll(header, byTestId('admin-close'))).toHaveLength(1);
+    expect(findAll(header, byTestId('admin-result'))).toHaveLength(0);
+    expect(findAll(find(root, byClass('admin__tabbar')), byTestId('admin-result'))).toHaveLength(1);
+  });
+
+  it('ban dialog: no default duration, reason required, then sends ban and re-asks who', () => {
+    const { emit, panel, top, sent, flush } = setup();
+    emit('gm_who', who([{ name: 'Kvido' }]));
+    flush();
+    sent.length = 0;
+    find(panel(), byAttr('data-action', 'sanctions')).click();
+    find(top(), byAttr('data-action', 'ban')).click();
+    const dialog = top();
+    expect(dialog.getAttribute('data-testid')).toBe('admin-ban-dialog');
+    const confirm = find(dialog, (node) => node.hasAttribute('data-confirm'));
+    expect(confirm.disabled).toBe(true);
+    const summaryLine = find(dialog, byTestId('admin-ban-summary'));
+    expect(summaryLine.hidden).toBe(true);
+    // Round 3: the dialog says what keeps the confirm disabled, all the time (no error on click).
+    const needs = find(dialog, byTestId('admin-dialog-needs'));
+    expect(needs.textContent).toBe('ui.admin.ban.duration_required');
+    buttonByText(dialog, 'ui.admin.duration.days{"count":7}').click();
+    expect(summaryLine.hidden).toBe(false);
+    expect(summaryLine.textContent).toBe(
+      `ui.admin.ban.summary_until{"name":"Kvido","at":${Date.now() + 7 * 86_400_000}}`,
+    );
+    expect(confirm.disabled).toBe(true);
+    expect(needs.textContent).toBe('ui.admin.ban.reason_required');
+    confirm.click();
+    expect(sent).toEqual([]);
+    const reason = find(
+      dialog,
+      (node) => node.tagName === 'INPUT' && node.hasAttribute('required'),
+    );
+    reason.value = 'podvod';
+    reason.dispatch('input');
+    expect(confirm.disabled).toBe(false);
+    expect(needs.hidden).toBe(true);
+    confirm.click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'ban', target: 'Kvido', days: 7, reason: 'podvod' }]);
+    emit('gm_result', { cmd: 'ban', ok: true, params: { name: 'Kvido', days: 7 } });
+    flush();
+    expect(sent.at(-1)).toEqual({ cmd: 'who' });
+    expect(find(panel(), byTestId('admin-result')).textContent).toBe(
+      'ui.gm.result.banned{"name":"Kvido","days":7}',
+    );
+  });
+
+  it('mute dialog preselects the first preset; permanent ban via „Natrvalo“ needs the acknowledgement', () => {
+    const { emit, panel, top, sent, flush } = setup();
+    emit('gm_who', who([{ name: 'Kvido' }]));
+    flush();
+    sent.length = 0;
+    find(panel(), byAttr('data-action', 'sanctions')).click();
+    find(top(), byAttr('data-action', 'mute')).click();
+    const mute = top();
+    const pressed = findAll(mute, byAttr('aria-pressed', 'true')).map(text);
+    expect(pressed).toEqual(['ui.admin.duration.minutes{"count":15}']);
+    find(mute, (node) => node.hasAttribute('data-confirm')).click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'mute', target: 'Kvido', minutes: 15 }]);
+    sent.length = 0;
+    find(panel(), byAttr('data-action', 'sanctions')).click();
+    find(top(), byAttr('data-action', 'ban')).click();
+    const ban = top();
+    const confirm = find(ban, (node) => node.hasAttribute('data-confirm'));
+    const ack = find(ban, byTestId('admin-ban-permanent-ack'));
+    expect(ack.parent?.hidden).toBe(true);
+    buttonByText(ban, 'ui.admin.ban.permanent').click();
+    expect(ack.parent?.hidden).toBe(false);
+    expect(confirm.disabled).toBe(true);
+    expect(find(ban, byTestId('admin-ban-summary')).textContent).toBe(
+      'ui.admin.ban.summary_permanent{"name":"Kvido"}',
+    );
+    const reason = find(ban, (node) => node.tagName === 'INPUT' && node.hasAttribute('required'));
+    reason.value = 'boti';
+    reason.dispatch('input');
+    expect(confirm.disabled).toBe(true);
+    expect(text(find(ban, byTestId('admin-dialog-needs')))).toBe(
+      'ui.admin.confirm_needs.permanent_ack',
+    );
+    ack.checked = true;
+    ack.dispatch('change');
+    expect(confirm.disabled).toBe(false);
+    confirm.click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'ban', target: 'Kvido', days: null, reason: 'boti' }]);
+  });
+
+  it('lookup card for an offline player: actions by rank, refreshed after a sanction', () => {
+    const { emit, panel, top, sent, flush } = setup();
+    flush();
+    sent.length = 0;
+    const input = find(panel(), byTestId('admin-lookup-name'));
+    input.value = 'kvido2';
+    buttonByText(panel(), 'ui.admin.lookup.search').click();
+    expect(sent).toEqual([]);
+    input.value = 'kvido';
+    buttonByText(panel(), 'ui.admin.lookup.search').click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'player_lookup', target: 'kvido' }]);
+    const card = find(panel(), byTestId('admin-lookup'));
+    expect(card.hidden).toBe(true);
+    emit('gm_player', {
+      name: 'Kvido',
+      level: 7,
+      classId: 'class.warden',
+      accountRef: '5c1e9a00',
+      role: 'player',
+      online: false,
+      own: false,
+      bannedUntil: 0,
+      mutedUntil: null,
+      sanctions: [
+        { kind: 'ban', createdAt: 1, expiresAt: null, revokedAt: null, by: 'gm:Ája', reason: 'x' },
+      ],
+    });
+    emit('gm_result', { cmd: 'player_lookup', ok: true, params: { name: 'Kvido' } });
+    expect(card.hidden).toBe(false);
+    expect(findAll(card, byTag('button')).map((b) => b.getAttribute('data-action'))).toEqual([
+      null, // hide („Skrýt“, not a second „Zavřít“)
+      'mute',
+      'unban',
+    ]);
+    expect(text(find(card, byTestId('admin-lookup-hide')))).toBe('ui.admin.lookup.hide');
+    expect(text(find(card, byClass('admin__card-title')))).toContain(
+      'ui.admin.lookup.card_offline{"name":"Kvido"}',
+    );
+    // Round 2: one grid row per sanction (kind chip, period, state chip, who, reason).
+    const historyRow = find(card, byClass('admin__history-row'));
+    expect(historyRow.classList.contains('admin__history-row--active')).toBe(true);
+    expect(text(historyRow)).toContain('ui.admin.history.by_gm{"name":"Ája"}');
+    expect(text(historyRow)).toContain('ui.admin.history.period_open{"from":1}');
+    // Quiet success does not overwrite the result line.
+    expect(find(panel(), byTestId('admin-result')).classList.contains('admin__result--empty')).toBe(
+      true,
+    );
+    sent.length = 0;
+    find(card, byAttr('data-action', 'unban')).click();
+    const unban = top();
+    expect(unban.getAttribute('data-testid')).toBe('admin-unban-dialog');
+    find(unban, (node) => node.hasAttribute('data-confirm')).click();
+    flush();
+    // The commands of the card name its account (a name can change hands).
+    expect(sent).toEqual([{ cmd: 'unban', target: 'Kvido', account: '5c1e9a00' }]);
+    sent.length = 0;
+    emit('gm_result', { cmd: 'unban', ok: true, params: { name: 'Kvido' } });
+    flush();
+    expect(sent).toEqual([
+      { cmd: 'who' },
+      { cmd: 'player_lookup', target: 'Kvido', account: '5c1e9a00' },
+    ]);
+    // A failed lookup closes the card and is shown.
+    emit('gm_result', {
+      cmd: 'player_lookup',
+      ok: false,
+      reason: 'not_found',
+      params: { name: 'Kvido' },
+    });
+    expect(card.hidden).toBe(true);
+    expect(find(panel(), byTestId('admin-result')).classList.contains('admin__result--error')).toBe(
+      true,
+    );
+  });
+});
+
+describe('a reused character name (M4.11)', () => {
+  it('the card and the ban dialog warn; the other account opens by its reference', () => {
+    const { emit, panel, top, sent, flush } = setup();
+    flush();
+    find(panel(), byTestId('admin-lookup-name')).value = 'Kvido';
+    buttonByText(panel(), 'ui.admin.lookup.search').click();
+    flush();
+    const player = {
+      name: 'Kvido',
+      level: 7,
+      classId: 'class.warden',
+      accountRef: '5c1e9a00',
+      role: 'player',
+      online: false,
+      own: false,
+      bannedUntil: null,
+      mutedUntil: null,
+      sanctions: [],
+      otherAccounts: ['aabbccdd'],
+    };
+    emit('gm_player', player);
+    const card = find(panel(), byTestId('admin-lookup'));
+    expect(text(find(card, byTestId('admin-lookup-reused')))).toContain('ui.admin.lookup.reused');
+    find(card, byAttr('data-action', 'ban')).click();
+    expect(text(find(top(), byTestId('admin-dialog-reused')))).toBe(
+      'ui.admin.sanctions.reused_note{"account":"5c1e9a00"}',
+    );
+    sent.length = 0;
+    find(card, byAttr('data-action', 'account-aabbccdd')).click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'player_lookup', target: 'Kvido', account: 'aabbccdd' }]);
+    // A late answer about the other owner of the name is not taken for it.
+    emit('gm_player', { ...player, level: 9 });
+    expect(text(card)).not.toContain('"level":9');
+    emit('gm_player', {
+      ...player,
+      accountRef: 'aabbccdd',
+      deleted: true,
+      otherAccounts: ['5c1e9a00'],
+    });
+    expect(text(card)).toContain('ui.admin.lookup.deleted_tag');
+  });
+});
+
+describe('bug report inbox (M4.12 §7.4)', () => {
+  it('lists, shows, marks, updates the row and the badge; untrusted text stays text', () => {
+    const { emit, panel, sent, flush } = setup();
+    flush();
+    sent.length = 0;
+    emit('gm_bug_reports', {
+      status: 'new',
+      before: null,
+      reports: [summary(1), summary(2)],
+      hasMore: true,
+      counts,
+    });
+    const list = find(panel(), byTestId('admin-bug-list'));
+    const rows = findAll(list, byClass('admin__bug-row'));
+    expect(rows).toHaveLength(2);
+    expect(
+      buttonByText(
+        panel(),
+        'ui.admin.bugs.filter_count{"label":"ui.admin.bugs.filter_new","count":3}',
+      ),
+    ).toBeTruthy();
+    rows[1]?.click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'bug_report_show', id: id(2) }]);
+    emit('gm_bug_report', { report: detailOf(2), counts });
+    emit('gm_result', { cmd: 'bug_report_show', ok: true, params: { ref: '00000000' } });
+    const detail = find(panel(), byTestId('admin-bug-detail'));
+    expect(findAll(detail, byTag('button')).map((b) => b.getAttribute('data-mark'))).toEqual([
+      'seen',
+      'resolved',
+    ]);
+    expect(find(detail, byClass('admin__description')).textContent).toBe(
+      'Strom <b>se</b> vykresluje.',
+    );
+    // The description comes right after the mark buttons, before the context fields.
+    const order = detail.children.map((node) => node.className.split(' ')[0] || node.tagName);
+    expect(order.indexOf('admin__description')).toBeLessThan(order.indexOf('admin__fields'));
+    // The place uses the zone's text; a zone without one (the test translator has none) falls
+    // back to its id.
+    expect(text(detail)).toContain('ui.admin.bugs.value_position{"zone":"zone.vale","x":112');
+    expect(text(find(panel(), byTestId('admin-bugs-shown')))).toBe(
+      'ui.admin.bugs.shown{"shown":2,"total":3}',
+    );
+    sent.length = 0;
+    find(detail, byAttr('data-mark', 'resolved')).click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'bug_report_mark', id: id(2), status: 'resolved' }]);
+    emit('gm_bug_report', {
+      report: detailOf(2, 'resolved'),
+      counts: { new: 2, seen: 5, resolved: 13 },
+    });
+    const updated = findAll(find(panel(), byTestId('admin-bug-list')), byClass('admin__bug-row'));
+    expect(updated[1]?.classList.contains('admin__bug-row--dimmed')).toBe(true);
+    expect(find(panel(), byTestId('admin-bugs-badge')).textContent).toBe('2');
+    // „Načíst další“ asks for the page after the last row.
+    sent.length = 0;
+    buttonByText(panel(), 'ui.admin.bugs.load_more').click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'bug_reports_list', status: 'new', before: id(2), limit: 25 }]);
+  });
+
+  it('bug_reports_disabled shows the result text instead of the list', () => {
+    const { emit, panel, flush } = setup();
+    flush();
+    emit('gm_result', { cmd: 'who', ok: true, params: { count: 0 } });
+    emit('gm_result', { cmd: 'bug_reports_list', ok: false, reason: 'bug_reports_disabled' });
+    const split = find(panel(), byClass('admin__bugs'));
+    expect(split.hidden).toBe(true);
+    const state = find(find(panel(), byAttr('data-panel', 'bugs')), byClass('admin__state'));
+    expect(state.hidden).toBe(false);
+    expect(state.textContent).toBe('ui.gm.result.bug_reports_disabled');
+    expect(find(panel(), byTestId('admin-bugs-badge')).hidden).toBe(true);
+  });
+});
+
+describe('round 2 polish (M4.12 §16)', () => {
+  it('dialogs leave with „Zpět“; mute and kick confirms are caution, only the ban is danger', () => {
+    const { emit, panel, top } = setup();
+    emit('gm_who', who([{ name: 'Kvido' }]));
+    const row = find(panel(), byAttr('data-name', 'Kvido'));
+    const sanctions = find(row, byAttr('data-action', 'sanctions'));
+    expect(sanctions.getAttribute('title')).toBe(
+      'ui.admin.sanctions.tooltip{"list":"ui.admin.sanctions.short_mute, ui.admin.sanctions.short_kick, ui.admin.sanctions.short_ban"}',
+    );
+    const confirmOf = (action: string) => {
+      find(row, byAttr('data-action', 'sanctions')).click();
+      const chooser = top();
+      expect(buttons(chooser).map(text)).toContain('ui.admin.dialog.back');
+      find(chooser, byAttr('data-action', action)).click();
+      const dialog = top();
+      expect(text(find(dialog, (node) => node.hasAttribute('data-cancel')))).toBe(
+        'ui.admin.dialog.back',
+      );
+      const confirm = find(dialog, (node) => node.hasAttribute('data-confirm'));
+      find(dialog, (node) => node.hasAttribute('data-cancel')).click();
+      return confirm;
+    };
+    expect(confirmOf('mute').classList.contains('admin-btn--caution')).toBe(true);
+    expect(confirmOf('kick').classList.contains('admin-btn--caution')).toBe(true);
+    expect(confirmOf('ban').classList.contains('admin-btn--danger')).toBe(true);
+  });
+
+  it('the mute dialog shows until when the account stays muted', () => {
+    const { emit, panel, top } = setup();
+    emit('gm_who', who([{ name: 'Kvido' }]));
+    find(find(panel(), byAttr('data-name', 'Kvido')), byAttr('data-action', 'sanctions')).click();
+    find(top(), byAttr('data-action', 'mute')).click();
+    expect(text(find(top(), byTestId('admin-mute-summary')))).toBe(
+      `ui.admin.mute.summary_until{"name":"Kvido","at":${1_000_000 + 15 * 60_000}}`,
+    );
+  });
+
+  it('a same or higher role row says why there is no „Sankce…“; statuses are chips', () => {
+    const { emit, panel } = setup();
+    emit(
+      'gm_who',
+      who([
+        { name: 'Ardena', role: 'admin' },
+        { name: 'Kvido', mutedUntil: 0 },
+        { name: 'Strazce' },
+      ]),
+    );
+    const protectedOf = (name: string) =>
+      findAll(find(panel(), byAttr('data-name', name)), byTestId('admin-protected')).length;
+    expect(protectedOf('Ardena')).toBe(1);
+    expect(protectedOf('Kvido')).toBe(0);
+    expect(protectedOf('Strazce')).toBe(0);
+    const chip = find(find(panel(), byAttr('data-name', 'Kvido')), byClass('admin__chip'));
+    expect(chip.classList.contains('admin__chip--warn')).toBe(true);
+  });
+
+  it('the result line fades and clears on a tab change; „Všechna“ shows the sum', () => {
+    const { emit, panel } = setup();
+    const result = () => find(panel(), byTestId('admin-result'));
+    emit('gm_who', who([{ name: 'Kvido' }]));
+    find(find(panel(), byAttr('data-name', 'Kvido')), byAttr('data-action', 'teleport_to')).click();
+    vi.advanceTimersByTime(5000);
+    emit('gm_result', { cmd: 'teleport_to', ok: true, params: { name: 'Kvido' } });
+    expect(result().classList.contains('admin__result--ok')).toBe(true);
+    vi.advanceTimersByTime(ADMIN_RESULT_OK_MS + 10);
+    expect(result().classList.contains('admin__result--empty')).toBe(true);
+    find(find(panel(), byAttr('data-name', 'Kvido')), byAttr('data-action', 'summon')).click();
+    vi.advanceTimersByTime(1000);
+    emit('gm_result', { cmd: 'summon', ok: false, reason: 'not_found', params: { name: 'Kvido' } });
+    expect(result().classList.contains('admin__result--error')).toBe(true);
+    find(panel(), byAttr('data-tab', 'bugs')).click();
+    expect(result().classList.contains('admin__result--empty')).toBe(true);
+    emit('gm_bug_reports', { status: 'new', before: null, reports: [], hasMore: false, counts });
+    expect(text(find(panel(), byAttr('data-filter', 'all')))).toBe(
+      'ui.admin.bugs.filter_count{"label":"ui.admin.bugs.filter_all","count":20}',
+    );
+  });
+
+  it('Oznámení and Údržba ask their history once per opening and render it', () => {
+    const { emit, panel, sent, flush } = setup('admin');
+    flush();
+    sent.length = 0;
+    find(panel(), byAttr('data-tab', 'announce')).click();
+    find(panel(), byAttr('data-tab', 'players')).click();
+    find(panel(), byAttr('data-tab', 'announce')).click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'announce_history' }]);
+    emit('gm_announcements', {
+      entries: [{ at: 5, by: 'gm:Ája', text: '<b>Restart</b> v 18:00' }, { at: 'x' }],
+    });
+    const announced = find(panel(), byTestId('admin-announce-history-table'));
+    expect(findAll(announced, byTag('tr'))).toHaveLength(2); // head + one valid entry
+    expect(text(announced)).toContain('<b>Restart</b> v 18:00');
+    // A sent announcement refreshes the list.
+    find(panel(), byTestId('admin-announce-text')).value = 'Restart v 18:00';
+    buttonByText(panel(), 'ui.admin.announce_send').click();
+    flush();
+    sent.length = 0;
+    emit('gm_result', { cmd: 'announce', ok: true });
+    flush();
+    expect(sent).toEqual([{ cmd: 'announce_history' }]);
+
+    sent.length = 0;
+    find(panel(), byAttr('data-tab', 'maintenance')).click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'maintenance_history' }]);
+    emit('gm_maintenance_history', {
+      entries: [
+        {
+          announcedAt: 10,
+          shutdownAt: 2_000_000,
+          reason: 'fix',
+          announcedBy: 'cli:ops',
+          cancelledAt: null,
+          cancelledBy: null,
+          completedAt: null,
+        },
+      ],
+    });
+    const history = find(panel(), byTestId('admin-maintenance-history-table'));
+    expect(text(history)).toContain('ui.admin.history.maintenance_scheduled');
+    expect(text(history)).toContain('ui.admin.reason_fix');
+    // Presets fill the minutes field.
+    const presets = find(panel(), byTestId('admin-maintenance-presets'));
+    buttonByText(presets, 'ui.admin.duration.minutes{"count":30}').click();
+    expect(find(panel(), byTestId('admin-maintenance-minutes')).value).toBe('30');
+  });
+
+  it('the lookup card of a higher role explains why there are no actions', () => {
+    const { emit, panel } = setup();
+    find(panel(), byTestId('admin-lookup-name')).value = 'Ardena';
+    buttonByText(panel(), 'ui.admin.lookup.search').click();
+    emit('gm_player', {
+      name: 'Ardena',
+      level: 9,
+      classId: 'class.warden',
+      accountRef: 'aa11bb22',
+      role: 'admin',
+      online: true,
+      own: false,
+      bannedUntil: null,
+      mutedUntil: null,
+      sanctions: [],
+    });
+    const card = find(panel(), byTestId('admin-lookup'));
+    expect(text(find(card, byTestId('admin-lookup-why')))).toBe('ui.admin.lookup.protected_note');
+    expect(findAll(card, byAttr('data-action', 'ban'))).toHaveLength(0);
+  });
+});
+
+describe('round 3 polish (M4.12 §17)', () => {
+  it('after „Označit jako přečtené“ the next new report opens', () => {
+    const { emit, panel, sent, flush } = setup();
+    flush();
+    emit('gm_bug_reports', {
+      status: 'new',
+      before: null,
+      reports: [summary(1), summary(2), summary(3)],
+      hasMore: false,
+      counts,
+    });
+    find(panel(), byAttr('data-report', id(1))).click();
+    emit('gm_bug_report', { report: detailOf(1), counts });
+    flush();
+    sent.length = 0;
+    find(find(panel(), byTestId('admin-bug-detail')), byAttr('data-mark', 'seen')).click();
+    flush();
+    emit('gm_bug_report', { report: detailOf(1, 'seen'), counts: { ...counts, new: 2 } });
+    flush();
+    expect(sent).toEqual([
+      { cmd: 'bug_report_mark', id: id(1), status: 'seen' },
+      { cmd: 'bug_report_show', id: id(2) },
+    ]);
+    // The list meta says „zachycené chyby“, not a bug count.
+    expect(text(find(panel(), byClass('admin__bug-meta')))).toContain(
+      'ui.admin.bugs.captured_errors{"count":1}',
+    );
+  });
+
+  it('give: the system item list (icon, rarity), ↑/↓ and Enter give the item', () => {
+    const { emit, panel, top, sent, flush } = setup();
+    emit('gm_who', who([{ name: 'Kvido' }]));
+    flush();
+    sent.length = 0;
+    find(find(panel(), byAttr('data-name', 'Kvido')), byAttr('data-action', 'give')).click();
+    const dialog = top();
+    const list = find(dialog, byTestId('admin-give-item'));
+    expect(list.tagName).toBe('UL');
+    expect(list.getAttribute('role')).toBe('listbox');
+    const options = findAll(list, byAttr('role', 'option'));
+    expect(options.length).toBeGreaterThan(1);
+    expect(options[0]?.getAttribute('aria-selected')).toBe('true');
+    expect(findAll(options[0] as FakeElement, byClass('admin-pick__rarity'))).toHaveLength(1);
+    const search = find(dialog, byTestId('admin-give-search'));
+    search.dispatch('keydown', { key: 'ArrowDown' });
+    expect(options[1]?.getAttribute('aria-selected')).toBe('true');
+    search.dispatch('keydown', { key: 'Enter' });
+    flush();
+    expect(sent).toEqual([
+      { cmd: 'give', target: 'Kvido', itemId: options[1]?.getAttribute('data-item'), qty: 1 },
+    ]);
+  });
+
+  it('state-aware buttons: announcing maintenance again needs the open window cancelled', () => {
+    const { menu, panel } = setup('admin');
+    const form = find(panel(), byTestId('admin-maintenance-form'));
+    const [announce, cancel] = buttons(find(form, byClass('admin-form__actions')));
+    expect(announce?.disabled).toBe(false);
+    expect(cancel?.disabled).toBe(true);
+    menu.notice({
+      kind: 'scheduled',
+      i18nKey: 'notice.maintenance.scheduled',
+      shutdownAt: Date.now() + 600_000,
+      remainingMs: 600_000,
+    });
+    expect(announce?.disabled).toBe(true);
+    expect(announce?.getAttribute('title')).toBe('ui.admin.state_hints.maintenance_open');
+    expect(cancel?.disabled).toBe(false);
+    expect(text(find(form.parent as FakeElement, byClass('admin__state')))).toBe(
+      `ui.admin.state_hints.maintenance_scheduled{"at":${Date.now() + 600_000}}`,
+    );
+    // No manual XP factor: „Vypnout ruční násobek“ is off.
+    expect(find(panel(), byTestId('admin-xp-off')).disabled).toBe(true);
+  });
+});
+
+describe('round 4 fixes (M4.12 §18)', () => {
+  const active = () =>
+    (globalThis as unknown as { document: { activeElement: FakeElement | null } }).document
+      .activeElement;
+  const page = (reports: ReturnType<typeof summary>[]) => ({
+    status: 'new',
+    before: null,
+    reports,
+    hasMore: false,
+    counts,
+  });
+
+  it('↑/↓ keep moving through the inbox although every answer rebuilds the rows', () => {
+    const { emit, panel, sent, flush } = setup();
+    flush();
+    emit('gm_bug_reports', page([summary(1), summary(2), summary(3)]));
+    const list = () => find(panel(), byTestId('admin-bug-list'));
+    find(list(), byAttr('data-report', id(1))).click();
+    emit('gm_bug_report', { report: detailOf(1), counts });
+    find(list(), byAttr('data-report', id(1))).focus();
+    list().dispatch('keydown', { key: 'ArrowDown' });
+    expect(active()?.getAttribute('data-report')).toBe(id(2));
+    // The show answer rebuilds the list: the focus stays on the (new) row of report 2.
+    emit('gm_bug_report', { report: detailOf(2), counts });
+    expect(active()?.getAttribute('data-report')).toBe(id(2));
+    expect(list().contains(active())).toBe(true);
+    list().dispatch('keydown', { key: 'ArrowDown' });
+    emit('gm_bug_report', { report: detailOf(3), counts });
+    expect(active()?.getAttribute('data-report')).toBe(id(3));
+    flush();
+    expect(sent.filter((entry) => entry.cmd === 'bug_report_show')).toEqual([
+      { cmd: 'bug_report_show', id: id(1) },
+      { cmd: 'bug_report_show', id: id(2) },
+      { cmd: 'bug_report_show', id: id(3) },
+    ]);
+  });
+
+  it('after a mark the next new report keeps the focus through its show answer', () => {
+    const { emit, panel, flush } = setup();
+    flush();
+    emit('gm_bug_reports', page([summary(1), summary(2)]));
+    find(panel(), byAttr('data-report', id(1))).click();
+    emit('gm_bug_report', { report: detailOf(1), counts });
+    const detail = find(panel(), byTestId('admin-bug-detail'));
+    const seen = find(detail, byAttr('data-mark', 'seen'));
+    seen.focus();
+    seen.click();
+    flush();
+    emit('gm_bug_report', { report: detailOf(1, 'seen'), counts: { ...counts, new: 2 } });
+    expect(active()?.getAttribute('data-report')).toBe(id(2));
+    emit('gm_bug_report', { report: detailOf(2), counts: { ...counts, new: 2 } });
+    expect(active()?.getAttribute('data-report')).toBe(id(2));
+    expect(find(panel(), byTestId('admin-bug-list')).contains(active())).toBe(true);
+  });
+
+  it('a refreshed players table keeps the focused action; a row that left hands it to „Obnovit“', () => {
+    const { emit, panel } = setup();
+    emit('gm_who', who([{ name: 'Kvido' }, { name: 'Ludmila' }]));
+    const row = (name: string) => find(panel(), byAttr('data-name', name));
+    find(row('Ludmila'), byAttr('data-action', 'sanctions')).focus();
+    emit('gm_who', who([{ name: 'Kvido' }, { name: 'Ludmila', mutedUntil: 2_000_000 }]));
+    const focused = active();
+    expect(focused?.getAttribute('data-action')).toBe('sanctions');
+    expect(row('Ludmila').contains(focused)).toBe(true);
+    // Ludmila was banned (disconnected): her row is gone.
+    emit('gm_who', who([{ name: 'Kvido' }]));
+    expect(active()?.textContent).toBe('ui.admin.players_refresh');
+  });
+
+  it('a render never takes the focus from outside the rebuilt list', () => {
+    const { emit, panel } = setup();
+    const tab = find(panel(), byAttr('data-tab', 'bugs'));
+    tab.focus();
+    emit('gm_who', who([{ name: 'Kvido' }]));
+    emit('gm_bug_reports', page([summary(1)]));
+    expect(active()).toBe(tab);
+  });
+
+  it('a new room while the panel is open asks its data again (players, inbox, tab history)', () => {
+    const { menu, panel, sent, flush } = setup('admin');
+    find(panel(), byAttr('data-tab', 'announce')).click();
+    flush();
+    sent.length = 0;
+    menu.setRoom({ onMessage: () => () => undefined });
+    flush();
+    expect(sent).toEqual([
+      { cmd: 'who' },
+      { cmd: 'bug_reports_list', status: 'new', limit: 25 },
+      { cmd: 'announce_history' },
+    ]);
+    // Read-only history shows „Načítám…“ (never „Odesílám…“) until its answer.
+    const history = find(panel(), byTestId('admin-announce-history'));
+    expect(text(history)).toContain('ui.loading');
+    expect(text(history)).not.toContain('ui.admin.pending');
+  });
+
+  it('tabs and panels are linked both ways; Home/End jump to the first/last tab', () => {
+    const { panel } = setup();
+    const tabs = findAll(panel(), byAttr('role', 'tab'));
+    expect(tabs).toHaveLength(5);
+    for (const tab of tabs) {
+      const controls = tab.getAttribute('aria-controls') ?? '';
+      const target = find(panel(), byAttr('id', controls));
+      expect(target.getAttribute('role')).toBe('tabpanel');
+      expect(target.getAttribute('aria-labelledby')).toBe(tab.id);
+      expect(target.getAttribute('data-panel')).toBe(tab.getAttribute('data-tab'));
+    }
+    expect(tabAfterKey('announce', 'Home')).toBe('players');
+    expect(tabAfterKey('announce', 'End')).toBe('maintenance');
+    expect(tabAfterKey('players', 'ArrowLeft')).toBe('maintenance');
+    expect(tabAfterKey('maintenance', 'ArrowRight')).toBe('players');
+    expect(tabAfterKey('players', 'a')).toBeNull();
+    find(panel(), byAttr('data-tab', 'bugs')).dispatch('keydown', { key: 'End' });
+    expect(active()?.getAttribute('data-tab')).toBe('maintenance');
+    expect(find(panel(), byAttr('data-tab', 'maintenance')).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+  });
+});

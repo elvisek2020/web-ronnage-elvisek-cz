@@ -12,6 +12,8 @@ type RonnageSkillCatalog = import('@ronnage/content-schema').SkillCatalog;
 type RonnageChatFilter = import('@ronnage/shared').ChatMaskFilter;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageItemCatalog = import('@ronnage/content-schema').ItemCatalog;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageAdminCatalog = import('@ronnage/content-schema').AdminCatalog;
 
 /** Injected by Vite `define` from /version.json (CalVer RRRRMMDD.HHMM). */
 declare const __APP_VERSION__: string;
@@ -75,24 +77,33 @@ declare const __GM_CONTEXT_MUTE_MINUTES__: number | null;
 declare const __ITEM_CATALOG__: RonnageItemCatalog | null;
 
 /**
+ * M4.10: what the admin menu „Správa hry“ needs from content (`adminCatalogOf`, vite.config.ts):
+ * invasion ids and names, the XP factor cap. Read it through `admin/admin-catalog.ts`
+ * (`bakedAdminCatalog`).
+ */
+declare const __ADMIN_CATALOG__: RonnageAdminCatalog | null;
+
+/**
  * Zone scenes compiled from the content bundle by the `ronnageZoneScenes()` Vite plugin
- * (zone id -> map without the navigation grid). Import it dynamically (own chunk).
+ * (zone id -> map without the navigation grid). Import it dynamically (own chunk). M6.2: the run
+ * arrays are packed (`render/scene-codec.ts`); read it through `render/zone-scenes.ts`.
  */
 declare module 'virtual:ronnage-zone-scenes' {
-  import type { ZoneScene } from '@ronnage/content-schema';
+  import type { PackedZoneScene } from './render/scene-codec';
 
-  const scenes: Readonly<Record<string, ZoneScene>>;
+  const scenes: Readonly<Record<string, PackedZoneScene>>;
   export default scenes;
 }
 
 /**
- * M4.6 (ADR 0022): collision grids of the zones' maps as RLE runs, compiled from the content
- * bundle by the `ronnageZoneCollision()` Vite plugin (zone id -> grid). Import it dynamically (own
- * chunk) and decode with `collisionGridFromRuns` (@ronnage/shared).
+ * M4.6 (ADR 0022): collision grids of the zones' maps, compiled from the content bundle by the
+ * `ronnageZoneCollision()` Vite plugin (zone id -> grid). Import it dynamically (own chunk) and read
+ * it through `render/zone-collision.ts`. M6.2: the blocked runs are packed (`scene-codec.ts`) and
+ * every entry names its map.
  */
 declare module 'virtual:ronnage-zone-collision' {
-  const grids: Readonly<
-    Record<string, { cols: number; rows: number; cellSize: number; blockedRuns: number[] }>
-  >;
+  import type { PackedZoneCollision } from './render/scene-codec';
+
+  const grids: Readonly<Record<string, PackedZoneCollision>>;
   export default grids;
 }

@@ -89,18 +89,26 @@ import {
   visibleTo,
 } from '@ronnage/sim';
 import type { AccessTokenVerifier, EmailVerificationGate } from '../auth/types';
+import type { CharacterDeletionGate } from '../characters/presence-gate';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { HotbarRepository } from '../characters/hotbars'; // M7
+import type { DiscoveryRepository, DiscoveryRow } from '../characters/discoveries'; // M6.2
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
+import type { BugReportRepository } from '../bug-reports/types'; // M4.12
 import type { InventoryRepository, InventorySnapshot } from '../inventory/types';
 import type { EventRepository } from '../events/types';
 import { type Logger, loggableError } from '../logger';
 import type { ServerMetrics } from '../metrics';
 import { restartingNotice } from '../maintenance/schedule';
-import type { MaintenanceMonitor, MaintenanceWindowView } from '../maintenance/types';
+import type {
+  MaintenanceMonitor,
+  MaintenanceRepository,
+  MaintenanceWindowView,
+} from '../maintenance/types';
 import type { JoinModerationProfile, ModerationRepository } from '../moderation/types';
 import type { TelemetryHeatRepository, TelemetrySettings } from '../telemetry/types';
 import { createMemoryHotbarRepository } from '../persistence/memory-hotbars'; // M7
+import { createMemoryDiscoveryRepository } from '../persistence/memory-discoveries'; // M6.2
 import { CharacterSaver, type CharacterSnapshot, type SaveTrigger } from './character-saver';
 import {
   autoAttackStartedMessage,
@@ -109,6 +117,7 @@ import {
   combatEventKind,
   combatEventOf,
   combatRejectedMessage,
+  isStandFirstCombatRefusal,
 } from './combat-messages';
 import { toCommands } from './commands';
 import {
@@ -121,6 +130,7 @@ import {
 } from './hotbar'; // M7
 import {
   MOVEMENT_INTENT_COMMANDS,
+  isStandFirstRefusal,
   moveRejectedMessage,
   PartialPathTally,
   pathMessage,
@@ -166,7 +176,9 @@ import {
   steerAckSentOf,
 } from './steer-messages'; // M4.6
 import { zoneInfoOf } from './zone-info';
+import { ZoneAdmin } from './zone-admin'; // M4.10
 import { ZoneEvents } from './zone-events'; // M5.1
+import { loadJoinDiscoveries, ZoneWorld } from './zone-world'; // M6.2
 import { INVENTORY_DRAIN_TIMEOUT_MS, loadJoinInventory, ZoneInventory } from './zone-inventory';
 import { ZoneMaintenance } from './zone-maintenance';
 import {
@@ -177,6 +189,7 @@ import {
   ZoneSocial,
 } from './zone-social';
 import { type LootState, MobState, PlayerState, ZoneState } from './zone-state';
+import { LAST_FUNNEL_LEVEL } from '../telemetry/types';
 import { type TelemetryPlayer, ZoneTelemetry } from './zone-telemetry';
 
 /** FROZEN for the M1 build phase (app.ts, index.ts and test fixtures construct it). */
@@ -209,6 +222,12 @@ export interface ZoneRoomDeps {
    */
   readonly saveBarrier: CharacterSaveBarrier;
   /**
+   * M4.11 (ADR 0042): deletion gate shared with the HTTP API (app.ts). `defineZoneRoom` attaches
+   * the room as its presence source; joins of a deleting or deleted character are refused with
+   * 4005. Optional so older fixtures compile (absent = no deletion races to guard).
+   */
+  readonly characterGate?: CharacterDeletionGate;
+  /**
    * M4.7 (ADR 0023, ADR 0024): roles, bans, mutes, blocks, reports and the GM audit. Read in
    * onAuth (ban → 4008, profile), by the moderation poll and by chat/GM/social handlers.
    */
@@ -235,6 +254,20 @@ export interface ZoneRoomDeps {
   /** P1.2: config MAINTENANCE_DRAIN_TIMEOUT_S (bound of the final saves of a drain); default 20. */
   readonly maintenanceDrainTimeoutS?: number;
   /**
+   * M4.10 (ADR 0037, docs/milestones/M4.10.md §7.4): the P1.2 maintenance repository the admin
+   * menu writes (`gm_command maintenance_announce|maintenance_cancel`, admin only). index.ts passes
+   * the same Drizzle repository it gives the monitor. Optional; absent (or without `maintenance`)
+   * = those commands answer `maintenance_disabled`.
+   */
+  readonly maintenanceRepository?: MaintenanceRepository;
+  /**
+   * M4.12 (ADR 0045, docs/milestones/M4.12.md §6.1): the P1 bug report repository the admin menu
+   * reads and marks (`gm_command bug_reports_list|bug_report_show|bug_report_mark`). index.ts
+   * passes the same Drizzle repository it gives the HTTP API and housekeeping. Optional; absent =
+   * those commands answer `bug_reports_disabled`.
+   */
+  readonly bugReports?: BugReportRepository;
+  /**
    * P1.2 (docs/milestones/P1.2.md §5.3): server telemetry settings and the heat map store.
    * Optional; absent = telemetry off for this room.
    */
@@ -259,6 +292,12 @@ export interface ZoneRoomDeps {
   readonly eventsPollIntervalS?: number;
   /** M5.1: config EVENTS_SCHEDULE_ENABLED (automatic invasions and boost windows). Default true. */
   readonly eventsScheduleEnabled?: boolean;
+  /**
+   * M6.2 (ADR 0040): stored discoveries (table `character_discovery`), loaded in onAuth and
+   * written on every `discovery.found`. Optional so older fixtures compile; absent = one in-memory
+   * repository per room (app.ts/index.ts wire pg).
+   */
+  readonly discoveries?: DiscoveryRepository;
 }
 
 /** Returned by `onAuth`, available as `client.auth` in onJoin. */
@@ -270,6 +309,11 @@ export interface ZoneAuth {
   readonly resume: boolean;
   /** M4.7: role, mute and block list of the account, loaded in onAuth (ADR 0024). */
   readonly profile: JoinModerationProfile;
+  /**
+   * Epoch ms just before `profile` and `character` were read: a ban in game or a deletion committed
+   * at or after it is not in them, so `onJoin` and the spawn refuse it (M4.12, M4.11).
+   */
+  readonly profileReadAtMs: number;
   /** M5: the character's inventory loaded in onAuth (starter kit granted), for the spawn. */
   readonly inventory: InventorySnapshot;
   /**
@@ -277,6 +321,18 @@ export interface ZoneAuth {
    * default bar when none are stored or loading failed: a bar never fails a join).
    */
   readonly hotbar: Hotbar;
+  /**
+   * M4.9 (M4.9.md §9): the character counts for the zone steps of the newcomer funnel
+   * (`first_kill`, `level_2`, `level_5`): telemetry is on, the character is below the last funnel
+   * level and it is the account's first (oldest) character. Alternative characters of an account
+   * never count, so the funnel stays per account with up to 3 characters.
+   */
+  readonly funnelNewcomer: boolean;
+  /**
+   * M6.2: stored discoveries of the character; null when loading failed (never a join error: the
+   * discovery scan pauses until a reload on autosave succeeds).
+   */
+  readonly discoveries?: readonly DiscoveryRow[] | null;
 }
 
 /** M4.7: default of `ZoneRoomDeps.moderationPollIntervalS` (config MODERATION_POLL_INTERVAL_S). */
@@ -401,6 +457,8 @@ interface Binding {
   social: SocialState;
   /** M5: inventory loaded in onAuth, carried into the spawn payload (null once spawned). */
   inventory: InventorySnapshot | null;
+  /** M4.9: counts for the zone steps of the newcomer funnel (`ZoneAuth.funnelNewcomer`). */
+  readonly funnelNewcomer: boolean;
 }
 
 /**
@@ -517,6 +575,7 @@ export async function authenticateZoneJoin(
 
   // M4.7 (ADR 0024 §4): a banned account may not play, even with a still valid access token.
   // The profile (role, mute, blocks) also seeds the connection's chat state.
+  const profileReadAtMs = Date.now();
   let profile: JoinModerationProfile | null;
   try {
     profile = await deps.moderation.joinProfile(claims.accountId, new Date());
@@ -560,6 +619,10 @@ export async function authenticateZoneJoin(
   if (!character || character.accountId !== claims.accountId) {
     throw reject('character_not_found', ERROR_CODES.character_not_found);
   }
+  // M4.11 (ADR 0042): a deletion of this character is committing or committed in this process.
+  if (deps.characterGate?.isDeletedSince(character.id, profileReadAtMs)) {
+    throw reject('character_not_found', ERROR_CODES.character_not_found);
+  }
   // An automatic rejoin of a superseded tab/device must not steal the character back from the
   // connection that replaced it (checked again in onJoin, the join may race another one).
   if (resume && registry?.room?.isPlayedLive(character.id)) {
@@ -583,8 +646,48 @@ export async function authenticateZoneJoin(
 
   // M7 (ADR 0032 §5): the action bar never fails a join (default bar on any error).
   const hotbar = await loadHotbar(deps, character, registry);
+  const funnelNewcomer = await loadFunnelNewcomer(deps, character);
+  // M6.2 (ADR 0040): discoveries never fail a join either (none on any error).
+  const discoveries = await loadJoinDiscoveries(
+    deps.discoveries,
+    character,
+    deps.zoneId,
+    deps.logger,
+  );
   metrics.zoneJoins.inc({ result: 'ok' });
-  return { accountId: claims.accountId, character, resume, profile, inventory, hotbar };
+  return {
+    accountId: claims.accountId,
+    character,
+    resume,
+    profile,
+    profileReadAtMs,
+    inventory,
+    hotbar,
+    funnelNewcomer,
+    discoveries, // M6.2
+  };
+}
+
+/**
+ * M4.9 (M4.9.md §9): whether the joining character counts for the zone steps of the newcomer
+ * funnel (see `ZoneAuth.funnelNewcomer`). Only queried with telemetry on and below the last funnel
+ * level; any failure means "not a newcomer" and a log line, never a join error.
+ */
+async function loadFunnelNewcomer(
+  deps: ZoneRoomDeps,
+  character: CharacterRecord,
+): Promise<boolean> {
+  if (!deps.telemetry?.settings.enabled || character.level >= LAST_FUNNEL_LEVEL) return false;
+  try {
+    // M4.11 (ADR 0042): the account's oldest character ever, deleted ones included.
+    return (await deps.characters.firstCharacterIdOfAccount(character.accountId)) === character.id;
+  } catch (err) {
+    deps.logger.warn(
+      { err: loggableError(err), characterId: character.id },
+      'zone join: newcomer funnel check failed, not counted',
+    );
+    return false;
+  }
 }
 
 /**
@@ -687,6 +790,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private inventory!: ZoneInventory;
   /** M5.1: invasions and XP boost adapter (zone-events.ts). */
   private events!: ZoneEvents;
+  /** M6.2: discoveries and waystone travel adapter (zone-world.ts). */
+  private world!: ZoneWorld;
   /**
    * M7 (ADR 0032): the running `hotbar_set` chain per character id (validate, save, answer one
    * after another, so two quick drags never overwrite each other); removed when it settled.
@@ -768,6 +873,24 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         isClosed: () => this.shuttingDown || this.maintenanceClosed(),
       },
     );
+    // M4.10 (docs/milestones/M4.10.md §7.4): the admin menu's `who` and maintenance commands.
+    const admin = new ZoneAdmin(
+      {
+        zoneId,
+        content,
+        repository: this.deps.maintenanceRepository ?? null,
+        monitor: this.deps.maintenance ?? null,
+        reports: this.deps.bugReports ?? null, // M4.12
+        log: this.log,
+        now: Date.now,
+      },
+      {
+        members: () => this.socialMembers(),
+        levelOf: (entity) => this.levelOf(entity, 1),
+        isDead: (entity) => this.sim.world.has(entity, Dead),
+        positionOf: (entity) => this.sim.world.get(entity, Position),
+      },
+    );
     this.social = new ZoneSocial(
       {
         zoneId,
@@ -789,6 +912,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         grant: (member, itemId, qty, sourceRef) =>
           this.inventory.grant(member.entity ?? 0, itemId, qty, sourceRef),
         events: this.events, // M5.1
+        admin, // M4.10
       },
     );
     // P1.2 (docs/milestones/P1.2.md §5.2-§5.3): announced maintenance and server telemetry.
@@ -813,6 +937,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         {
           livePlayers: () => this.livePlayers(),
           isMob: (entity) => this.sim.world.has(entity, Mob),
+          isFunnelNewcomer: (characterId) =>
+            this.bindings.get(characterId)?.funnelNewcomer ?? false,
         },
       );
     }
@@ -912,6 +1038,27 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     // M5: after the room's own handlers (PlayerState exists when it sets weapon/offhand).
     this.inventory.subscribe();
     this.events.subscribe(); // M5.1: after onMobSpawned (MobState exists when it sets eventMob)
+    // M6.2 (docs/milestones/M6.2.md §6.6): discoveries and waystone travel.
+    this.world = new ZoneWorld(
+      {
+        zoneId,
+        content,
+        sim: this.sim,
+        repository: this.deps.discoveries ?? createMemoryDiscoveryRepository(),
+        metrics,
+        log: this.log,
+      },
+      {
+        sendToEntity: (entity, type, message) => {
+          const binding = this.currentBindingOf(entity);
+          if (binding === undefined || binding.client.userData?.reconnection) return false;
+          binding.client.send(type, message);
+          return true;
+        },
+        characterIdOf: (entity) => this.byEntity.get(entity)?.record.id,
+      },
+    );
+    this.world.subscribe(); // M6.2
     // Mobs of the zone (M3.md §6): created by the first step, never persisted.
     const populate: Command<PopulatePayload> = {
       type: SPAWN_COMMANDS.populate,
@@ -950,6 +1097,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   /**
+   * M4.11 (ADR 0042, `CharacterPresenceSource`): the zone holds the character: a binding exists
+   * (playing, lingering after a combat logout, waiting for a reconnect) or its despawn is in flight.
+   * A present character cannot be deleted (409 `character_online`).
+   */
+  isCharacterPresent(characterId: string): boolean {
+    return this.bindings.has(characterId) || (this.pendingDespawns.get(characterId) ?? 0) > 0;
+  }
+
+  /**
    * Whether a connected client currently plays the character. A binding whose client dropped and
    * waits for reconnection does not count: an automatic rejoin may claim a character nobody is
    * actively playing (e.g. its own seat that the SDK gave up on), never a live one.
@@ -971,7 +1127,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   override onJoin(client: ZoneClient): void {
-    const { accountId, character, resume } = authOf(client);
+    const { accountId, character, resume, profileReadAtMs } = authOf(client);
     // AOI (M2.md §6.2): the client receives only the players its view contains; nothing is
     // visible until the sim's `aoi.entered` events (or a takeover) add them.
     client.view = new StateView();
@@ -1000,6 +1156,22 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         'automatic rejoin refused: the character is played by another connection',
       );
       this.refuseJoin(client, ERROR_CODES.kicked_duplicate_login);
+    }
+    // M4.11 (ADR 0042): deleted between onAuth and this join: same answer as onAuth.
+    if (this.deps.characterGate?.isDeletedSince(character.id, profileReadAtMs)) {
+      this.log.info(
+        { sessionId: client.sessionId, characterId: character.id },
+        'join refused: the character was deleted',
+      );
+      this.refuseJoin(client, ERROR_CODES.character_not_found);
+    }
+    // M4.12: banned in game between onAuth and this join: same answer as onAuth.
+    if (this.social.bannedSince(accountId, profileReadAtMs)) {
+      this.log.info(
+        { sessionId: client.sessionId, characterId: character.id },
+        'join refused: the account was banned',
+      );
+      this.refuseJoin(client, ERROR_CODES.banned);
     }
     client.send('welcome', {
       protocolVersion: PROTOCOL_VERSION,
@@ -1080,6 +1252,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.social.sendStatus(binding);
       this.inventory.sendFull(binding, binding.entity); // M5
       this.events.sendJoinState(client, binding.record.id); // M5.1
+      this.world.sendJoinState(client, binding.entity); // M6.2
       // The client keeps its UI state across a reconnection, but messages sent while the socket
       // was down are lost: re-announce the current auto-attack and a death.
       client.send('auto_attack', {
@@ -1120,6 +1293,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       binding.lingerSinceMs = this.sim.clock.nowMs;
       // Nobody controls it any more: its own auto-attack ends (it only takes hits now).
       this.clearCombatIntent(binding);
+      this.world.cancelTravel(binding.entity); // M6.2
       this.saveLingerStart(binding);
       this.log.info({ characterId: data.characterId }, 'left in combat: lingering');
       return;
@@ -1232,6 +1406,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.saver.settle(),
       this.allHotbarsSettled(),
       this.events.settled(),
+      this.world.settled(), // M6.2
     ]);
     if (!(await settledWithin(finalSaves, Math.max(0, deadline - Date.now())))) {
       this.log.warn({ timeoutMs }, 'final saves did not finish before the shutdown timeout');
@@ -1244,6 +1419,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.deps.metrics.mobsAlive.remove({ zone: this.deps.zoneId });
     this.inventory.dispose(); // M5
     this.events.dispose(); // M5.1
+    this.world.dispose(); // M6.2
     // P1.2: final heat map flush (before index.ts closes the DB pool), then stop listening.
     if (this.telemetry) await this.telemetry.dispose();
     this.maintenance.dispose();
@@ -1273,8 +1449,12 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       lingerSinceMs: null,
       social: socialStateOf(authOf(client).profile, record.createdAt),
       inventory: authOf(client).inventory, // M5
+      funnelNewcomer: authOf(client).funnelNewcomer, // M4.9
     };
     this.bindings.set(record.id, binding);
+    // M6.2: null = the load failed (the sim pauses the discovery scan until a reload succeeds).
+    const loadedDiscoveries = authOf(client).discoveries;
+    this.world.stageJoin(record.id, loadedDiscoveries === undefined ? [] : loadedDiscoveries);
     if ((this.pendingDespawns.get(record.id) ?? 0) > 0) {
       // A quick rejoin: the previous entity of the character is still leaving. Its position and
       // save are only known after `presence.player_left`, which enqueues this spawn.
@@ -1392,6 +1572,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.social.sendWelcome(binding);
       this.inventory.sendFull(binding, binding.entity); // M5
       this.events.sendJoinState(client, binding.record.id); // M5.1
+      this.world.sendJoinState(client, binding.entity); // M6.2
+      this.world.cancelTravel(binding.entity); // M6.2: the new tab never inherits a channel
       // The new tab starts without a target or an auto-attack: end both in the sim too (next
       // tick; a running attack answers with `auto_attack {target: null, reason: 'command'}`), so
       // the server never fights on for a client that cannot see or stop it. A death is replayed.
@@ -1507,6 +1689,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     binding.skillSent = freshSkillSent(); // M7
     binding.hotbarDirty = true; // M7
     this.restoreCarriedCooldowns(characterId, entity); // M7 review fix
+    this.world.restoreOnSpawn(characterId, entity); // M6.2
     this.byEntity.set(entity, binding);
     if (this.bindings.get(characterId) === binding) {
       dataOf(binding.client).entity = entity;
@@ -1514,6 +1697,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.social.sendStatus(binding);
       this.social.sendWelcome(binding);
       this.events.sendJoinState(binding.client, characterId); // M5.1
+      this.world.sendJoinState(binding.client, entity, true); // M6.2 (discoveries after restore)
+      // M4.12: banned in game between onJoin and this spawn (`ban` closes spawned members only).
+      if (this.social.bannedSince(binding.accountId, authOf(binding.client).profileReadAtMs)) {
+        this.kickMember(binding, ERROR_CODES.banned, 'ban');
+      }
     }
   }
 
@@ -1654,6 +1842,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         pathSearches.inc({ result: rejected ? rejected.reason : success });
       }
       if (!rejected || command.actor === null) continue;
+      if (!result.ok && isStandFirstRefusal(result.reason)) {
+        // M4.9 (M4.9.md §6.1): seated, "stand up first" (`move_to` or a new `steer` intent).
+        const intent = command.type === MOVEMENT_COMMANDS.steer ? 'steer' : 'move';
+        this.deps.metrics.standFirstRefusals.inc({ intent });
+      }
       this.currentBindingOf(command.actor)?.client.send('move_rejected', rejected);
     }
     this.partialPaths.clear();
@@ -1767,6 +1960,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
           data.kicked = true;
           if ('reject' in reconnection) (reconnection.reject as (reason?: unknown) => void)();
         }
+        this.world.cancelTravel(binding.entity); // M6.2
         this.despawn(binding, 'shutdown');
       }
       const timeoutMs = this.drainTimeoutMs();
@@ -1775,7 +1969,12 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       // M7: so do running `hotbar_set` saves.
       const saved = await settledWithin(
         this.nextStep().then(() =>
-          Promise.all([this.saver.settle(), this.inventory.drain(), this.allHotbarsSettled()]),
+          Promise.all([
+            this.saver.settle(),
+            this.inventory.drain(),
+            this.allHotbarsSettled(),
+            this.world.settled(), // M6.2
+          ]),
         ),
         timeoutMs,
       );
@@ -1824,6 +2023,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   }
 
   private autosave(): void {
+    this.world.autosave(); // M6.2: retries discovery rows whose insert failed
     for (const [characterId, binding] of this.bindings) {
       if (binding.entity === null || this.saver.isSaving(characterId)) continue;
       const snapshot = this.liveSnapshotOf(binding);
@@ -1900,6 +2100,11 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const actor = this.actorOf(client);
     if (actor === null) {
       this.log.debug({ sessionId: client.sessionId, type }, 'message without a spawned entity');
+      return;
+    }
+    // M6.2: `waystone_travel` keeps its `seq` in the room adapter (echoed in `travel_rejected`).
+    if (parsed.type === 'waystone_travel') {
+      this.world.handleTravel(actor, parsed.data);
       return;
     }
     // M4.5: `move_to {run}` is two commands (set_run, then move_to) in the same tick.
@@ -2025,6 +2230,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.social.handleTickReport(report);
     this.inventory.handleTickReport(report); // M5
     this.events.handleTickReport(report); // M5.1
+    this.world.handleTickReport(report); // M6.2
     this.endLingers();
     this.projectPlayers();
     const mobsAlive = this.projectMobs();
@@ -2042,6 +2248,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     metrics.mobsAlive.set({ zone: zoneId }, mobsAlive);
     this.inventory.afterStep(); // M5
     this.events.afterStep(); // M5.1
+    this.world.afterStep(); // M6.2
     // P1.2: wake a drain waiting for this step's despawns, then maintenance and telemetry (a
     // drain started by this tick waits for the next step).
     const waiters = this.stepWaiters;
@@ -2288,6 +2495,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       if (!binding) continue;
       const message = combatRejectedMessage(action, result.reason);
       this.deps.metrics.combatRejected.inc({ reason: message.reason });
+      if (isStandFirstCombatRefusal(result.reason)) {
+        // M4.9 (M4.9.md §6.1): seated and the target is out of reach (would need an approach).
+        this.deps.metrics.standFirstRefusals.inc({ intent: 'attack' });
+      }
       binding.client.send('combat_rejected', message);
     }
   }
@@ -2683,10 +2894,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
 /** Binds dependencies to a concrete room class (Colyseus instantiates rooms without arguments). */
 export function defineZoneRoom(input: ZoneRoomDeps) {
   // M7 (ADR 0032): one bar store per room definition; onAuth and the room share it.
-  const deps: ZoneRoomDeps = input.hotbars
+  const withBars: ZoneRoomDeps = input.hotbars
     ? input
     : { ...input, hotbars: createMemoryHotbarRepository() };
+  // M6.2 (ADR 0040): likewise one discovery store per room definition.
+  const deps: ZoneRoomDeps = withBars.discoveries
+    ? withBars
+    : { ...withBars, discoveries: createMemoryDiscoveryRepository() };
   const registry: ZoneRegistry = { room: null };
+  deps.characterGate?.attach(() => registry.room); // M4.11
   return class BoundZoneRoom extends ZoneRoom {
     protected readonly deps = deps;
     protected readonly registry = registry;

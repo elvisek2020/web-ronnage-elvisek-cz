@@ -1,0 +1,404 @@
+/**
+ * M6.2 world atlas, the DOM-free parts (docs/milestones/M6.2.md §12.1): which labels to show at
+ * which zoom, the state of every waystone marker, the stone the character stands at, the share of
+ * the explored map and the pan/zoom view maths. Pure and unit-tested; `atlas.ts` draws.
+ */
+import {
+  type ConBand,
+  type ConBandRules,
+  type WorldGuideArea,
+  type WorldGuideRespawnPoint,
+  type WorldGuideWaystone,
+  type WorldGuideZone,
+} from '@ronnage/content-schema';
+import { conBand } from '@ronnage/shared';
+import { isRegionArea } from '../nav/area-tracker';
+import type { FogGrid } from '../nav/fog';
+
+export { isRegionArea };
+
+/** Zoom range of the atlas view relative to "whole zone fits". */
+export const ATLAS_MIN_ZOOM = 1;
+export const ATLAS_MAX_ZOOM = 8;
+
+export type AtlasLabelKind = 'region' | 'town' | 'landmark' | 'vista' | 'hidden' | 'area';
+
+export interface AtlasLabel {
+  id: string;
+  kind: AtlasLabelKind;
+  nameKey: string;
+  /** Anchor in metres. */
+  x: number;
+  z: number;
+  levelRange: { min: number; max: number } | null;
+  /** Shown from this zoom on (1 = always). */
+  minZoom: number;
+  /** Respawn point in this town. */
+  respawn: boolean;
+}
+
+/**
+ * Labels of the atlas in draw order (regions under towns under landmarks). Hidden places (areas
+ * with `discover`) are shown only once discovered; vistas always (they are viewpoints to visit).
+ * Small old areas of the valley appear only when zoomed in.
+ */
+export function atlasLabels(
+  zone: Pick<WorldGuideZone, 'areas' | 'respawnPoints' | 'waystones'>,
+  discoveredLandmarks: ReadonlySet<string>,
+): AtlasLabel[] {
+  const respawnAreas = new Set((zone.respawnPoints ?? []).map((point) => point.area));
+  const out: AtlasLabel[] = [];
+  const push = (area: WorldGuideArea, kind: AtlasLabelKind, minZoom: number) => {
+    const { rect } = area;
+    out.push({
+      id: area.id,
+      kind,
+      nameKey: area.nameKey,
+      x: rect.x + rect.width / 2,
+      z: rect.z + rect.depth / 2,
+      levelRange: area.levelRange,
+      minZoom,
+      respawn: respawnAreas.has(area.id),
+    });
+  };
+  for (const area of zone.areas) if (isRegionArea(area)) push(area, 'region', 1);
+  // Region names step aside from towns, landmarks and stones inside them (no overlapping text).
+  const obstacles = [
+    ...zone.areas
+      .filter((area) => area.kind !== 'wild')
+      .map((area) => ({
+        x: area.rect.x + area.rect.width / 2,
+        z: area.rect.z + area.rect.depth / 2,
+      })),
+    ...(zone.waystones ?? []).map((stone) => ({ x: stone.x, z: stone.z })),
+  ];
+  for (const label of out) {
+    const area = zone.areas.find((item) => item.id === label.id);
+    if (area) Object.assign(label, regionLabelAnchor(area.rect, obstacles));
+  }
+  for (const area of zone.areas) if (area.kind === 'town') push(area, 'town', 1);
+  for (const area of zone.areas) {
+    if (area.kind === 'wild' && !isRegionArea(area)) push(area, 'area', 2.4);
+  }
+  for (const area of zone.areas) {
+    if (area.kind !== 'landmark') continue;
+    if (area.discover) {
+      if (discoveredLandmarks.has(area.id)) push(area, 'hidden', 1.4);
+    } else if (area.vista) push(area, 'vista', 1.4);
+    else push(area, 'landmark', 1.8);
+  }
+  return out;
+}
+
+/**
+ * Where to write a region's name: the rect centre, or a point a quarter of the rect away from it
+ * (up, down, left, right), whichever lies farthest (relative to the rect size) from the towns,
+ * landmarks and stones inside the rect. Ties keep the earlier candidate (the centre first). Pure.
+ */
+export function regionLabelAnchor(
+  rect: { x: number; z: number; width: number; depth: number },
+  obstacles: ReadonlyArray<{ x: number; z: number }>,
+): { x: number; z: number } {
+  const cx = rect.x + rect.width / 2;
+  const cz = rect.z + rect.depth / 2;
+  const inside = obstacles.filter(
+    (p) => p.x >= rect.x && p.x < rect.x + rect.width && p.z >= rect.z && p.z < rect.z + rect.depth,
+  );
+  const candidates = [
+    { x: cx, z: cz },
+    { x: cx, z: cz - rect.depth * 0.25 },
+    { x: cx, z: cz + rect.depth * 0.25 },
+    { x: cx - rect.width * 0.25, z: cz },
+    { x: cx + rect.width * 0.25, z: cz },
+  ];
+  if (inside.length === 0) return { x: cx, z: cz };
+  const clearance = (c: { x: number; z: number }) => {
+    let best = Number.POSITIVE_INFINITY;
+    for (const p of inside) {
+      const d = Math.hypot((p.x - c.x) / rect.width, ((p.z - c.z) / rect.depth) * 2.5);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+  // The centre wins while it is clear enough; otherwise the clearest candidate.
+  if (clearance(candidates[0] as { x: number; z: number }) >= 0.22) return { x: cx, z: cz };
+  let pick = candidates[0] as { x: number; z: number };
+  let pickClear = clearance(pick);
+  for (const candidate of candidates.slice(1)) {
+    const c = clearance(candidate);
+    if (c > pickClear + 1e-9) {
+      pick = candidate;
+      pickClear = c;
+    }
+  }
+  return pick;
+}
+
+/** Difficulty colour band of a level range for the own level (by its lowest level). */
+export function rangeBand(
+  range: { min: number; max: number } | null,
+  selfLevel: number,
+  bands: ConBandRules | null,
+): ConBand | null {
+  if (!range || !bands) return null;
+  return conBand(selfLevel, range.min, bands);
+}
+
+export type WaystoneState = 'here' | 'travel' | 'known' | 'unknown';
+
+export interface WaystoneMark {
+  stone: WorldGuideWaystone;
+  state: WaystoneState;
+}
+
+/** Discovered = stored or known by default (Lipovec). */
+export function isWaystoneKnown(
+  stone: Pick<WorldGuideWaystone, 'id' | 'knownByDefault'>,
+  discovered: ReadonlySet<string>,
+): boolean {
+  return stone.knownByDefault || discovered.has(stone.id);
+}
+
+/**
+ * State of each stone: `here` = the stone the character stands at, `travel` = another known stone
+ * it can travel to right now (it stands at a known stone), `known`, `unknown`.
+ */
+export function waystoneMarks(
+  stones: readonly WorldGuideWaystone[],
+  discovered: ReadonlySet<string>,
+  nearId: string | null,
+): WaystoneMark[] {
+  return stones.map((stone) => {
+    const known = isWaystoneKnown(stone, discovered);
+    let state: WaystoneState = known ? 'known' : 'unknown';
+    if (known && nearId !== null) state = stone.id === nearId ? 'here' : 'travel';
+    return { stone, state };
+  });
+}
+
+/**
+ * The known stone within `radiusM` of (x, z), nearest first (ties: content order); null when the
+ * character stands at none. Client-side hint only: the server decides (`not_at_waystone`).
+ */
+export function nearWaystone(
+  stones: readonly WorldGuideWaystone[],
+  discovered: ReadonlySet<string>,
+  x: number,
+  z: number,
+  /** `balance.world.waystone_use_radius_m` (`WorldGuide.travel`, baked into the build). */
+  radiusM: number,
+): WorldGuideWaystone | null {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+  let best: WorldGuideWaystone | null = null;
+  let bestD = radiusM * radiusM;
+  for (const stone of stones) {
+    if (!isWaystoneKnown(stone, discovered)) continue;
+    const d = (stone.x - x) ** 2 + (stone.z - z) ** 2;
+    if (d <= bestD && (best === null || d < bestD)) {
+      best = stone;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** A compass waystone marker is left out within this distance of the character or the town (m). */
+export const COMPASS_WAYSTONE_SKIP_M = 30;
+
+/**
+ * The known stone the compass points to: the nearest one farther than `COMPASS_WAYSTONE_SKIP_M`
+ * from the character (it does not point at the stone it stands at) and from the town marker (no
+ * double marker over Lipovec); null when none. Pure.
+ */
+export function nearestCompassWaystone(
+  zone: Pick<WorldGuideZone, 'waystones'>,
+  discovered: ReadonlySet<string>,
+  from: { x: number; z: number },
+  town: { x: number; z: number } | null,
+  skipM = COMPASS_WAYSTONE_SKIP_M,
+): WorldGuideWaystone | null {
+  let best: WorldGuideWaystone | null = null;
+  let bestD = Number.POSITIVE_INFINITY;
+  const skip2 = skipM * skipM;
+  for (const stone of zone.waystones ?? []) {
+    if (!isWaystoneKnown(stone, discovered)) continue;
+    const d = (stone.x - from.x) ** 2 + (stone.z - from.z) ** 2;
+    if (d <= skip2) continue;
+    if (town && (stone.x - town.x) ** 2 + (stone.z - town.z) ** 2 <= skip2) continue;
+    if (d < bestD) {
+      best = stone;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/** Respawn points whose stone is known (atlas flame markers). */
+export function unlockedRespawnPoints(
+  points: readonly WorldGuideRespawnPoint[],
+  stones: readonly WorldGuideWaystone[],
+  discovered: ReadonlySet<string>,
+): WorldGuideRespawnPoint[] {
+  const byId = new Map(stones.map((stone) => [stone.id, stone]));
+  return points.filter((point) => {
+    const stone = byId.get(point.waystone);
+    return stone ? isWaystoneKnown(stone, discovered) : false;
+  });
+}
+
+/** Share of explored fog cells (0–1); 1 without fog (photo mode). */
+export function exploredShare(fog: FogGrid | null): number {
+  if (!fog) return 1;
+  const total = fog.cols * fog.rows;
+  if (total <= 0) return 0;
+  let count = 0;
+  for (let i = 0; i < total; i++) {
+    if (((fog.bits[i >> 3] as number) & (1 << (i & 7))) !== 0) count++;
+  }
+  return count / total;
+}
+
+// --- view maths -----------------------------------------------------------------------------
+
+/** What the atlas shows: world point at the viewport centre and the zoom (1 = whole zone fits). */
+export interface AtlasView {
+  cx: number;
+  cz: number;
+  zoom: number;
+}
+
+export interface AtlasViewport {
+  /** Viewport size in CSS px. */
+  width: number;
+  height: number;
+  /** Zone size in metres. */
+  zoneWidth: number;
+  zoneDepth: number;
+  /** Highest zoom for this viewport (default `ATLAS_MAX_ZOOM`); see `maxZoomFor`. */
+  maxZoom?: number;
+}
+
+/**
+ * Highest useful zoom: the painted map (`pxPerM` px per metre) is shown at most `oversample`
+ * times enlarged, and never beyond `ATLAS_MAX_ZOOM` (a small zone stops earlier). At least 1.
+ */
+export function maxZoomFor(
+  vp: Omit<AtlasViewport, 'maxZoom'>,
+  pxPerM: number,
+  oversample = 3.2,
+): number {
+  const fit = fitScale(vp);
+  if (!(fit > 0)) return ATLAS_MAX_ZOOM;
+  return Math.max(ATLAS_MIN_ZOOM, Math.min(ATLAS_MAX_ZOOM, (pxPerM * oversample) / fit));
+}
+
+/** CSS px per metre at zoom 1 (the whole zone fits the viewport). */
+export function fitScale(vp: AtlasViewport): number {
+  if (vp.width <= 0 || vp.height <= 0 || vp.zoneWidth <= 0 || vp.zoneDepth <= 0) return 1;
+  return Math.min(vp.width / vp.zoneWidth, vp.height / vp.zoneDepth);
+}
+
+export function viewScale(view: AtlasView, vp: AtlasViewport): number {
+  return fitScale(vp) * view.zoom;
+}
+
+/** Keeps the zoom in range and the zone covering the viewport (centred when smaller). */
+export function clampView(view: AtlasView, vp: AtlasViewport): AtlasView {
+  const zoom = Math.min(
+    vp.maxZoom ?? ATLAS_MAX_ZOOM,
+    Math.max(ATLAS_MIN_ZOOM, Number.isFinite(view.zoom) ? view.zoom : 1),
+  );
+  const scale = fitScale(vp) * zoom;
+  const halfW = vp.width / 2 / scale;
+  const halfD = vp.height / 2 / scale;
+  const axis = (centre: number, half: number, size: number) =>
+    half * 2 >= size
+      ? size / 2
+      : Math.min(size - half, Math.max(half, Number.isFinite(centre) ? centre : size / 2));
+  return { cx: axis(view.cx, halfW, vp.zoneWidth), cz: axis(view.cz, halfD, vp.zoneDepth), zoom };
+}
+
+export function worldToScreen(
+  view: AtlasView,
+  vp: AtlasViewport,
+  x: number,
+  z: number,
+): { sx: number; sy: number } {
+  const scale = viewScale(view, vp);
+  return { sx: vp.width / 2 + (x - view.cx) * scale, sy: vp.height / 2 + (z - view.cz) * scale };
+}
+
+export function screenToWorld(
+  view: AtlasView,
+  vp: AtlasViewport,
+  sx: number,
+  sy: number,
+): { x: number; z: number } {
+  const scale = viewScale(view, vp);
+  return { x: view.cx + (sx - vp.width / 2) / scale, z: view.cz + (sy - vp.height / 2) / scale };
+}
+
+/** What `localPointOf` reads of the viewport element. */
+export interface ScaledBox {
+  /** `getBoundingClientRect()`: screen px, after the HUD zoom. */
+  rect: { left: number; top: number; width: number };
+  /** `offsetWidth`, `clientLeft`, `clientTop`: the element's own px, before the HUD zoom. */
+  offsetWidth: number;
+  clientLeft: number;
+  clientTop: number;
+}
+
+/** Screen px per local px of an element inside the zoomed HUD (`.hud { zoom: --ui-scale }`). */
+export function uiScaleOf(box: Pick<ScaledBox, 'rect' | 'offsetWidth'>): number {
+  const scale = box.offsetWidth > 0 ? box.rect.width / box.offsetWidth : 1;
+  return scale > 0 ? scale : 1;
+}
+
+/** Pointer position (client px) in the viewport's own px, the unit of `AtlasViewport`. */
+export function localPointOf(
+  box: ScaledBox,
+  clientX: number,
+  clientY: number,
+): { sx: number; sy: number } {
+  const scale = uiScaleOf(box);
+  return {
+    sx: (clientX - box.rect.left) / scale - box.clientLeft,
+    sy: (clientY - box.rect.top) / scale - box.clientTop,
+  };
+}
+
+/** Zooms by `factor` keeping the world point under (sx, sy) in place. */
+export function zoomAt(
+  view: AtlasView,
+  vp: AtlasViewport,
+  factor: number,
+  sx: number,
+  sy: number,
+): AtlasView {
+  const before = screenToWorld(view, vp, sx, sy);
+  const zoom = Math.min(vp.maxZoom ?? ATLAS_MAX_ZOOM, Math.max(ATLAS_MIN_ZOOM, view.zoom * factor));
+  const scale = fitScale(vp) * zoom;
+  return clampView(
+    {
+      zoom,
+      cx: before.x - (sx - vp.width / 2) / scale,
+      cz: before.z - (sy - vp.height / 2) / scale,
+    },
+    vp,
+  );
+}
+
+/** Moves the view by a drag of (dx, dy) viewport px. */
+export function panBy(view: AtlasView, vp: AtlasViewport, dx: number, dy: number): AtlasView {
+  const scale = viewScale(view, vp);
+  return clampView({ ...view, cx: view.cx - dx / scale, cz: view.cz - dy / scale }, vp);
+}
+
+/** Length of a "nice" scale bar (m) close to `targetPx` on screen. */
+export function scaleBarMetres(scalePxPerM: number, targetPx = 110): number {
+  const raw = targetPx / Math.max(scalePxPerM, 1e-6);
+  const steps = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+  let best = steps[0] as number;
+  for (const step of steps) if (Math.abs(step - raw) < Math.abs(best - raw)) best = step;
+  return best;
+}

@@ -12,6 +12,7 @@ import type {
   SessionRepository,
 } from '../auth/types';
 import type { BugReportRepository } from '../bug-reports/types';
+import type { CharacterDeletionGate } from '../characters/presence-gate';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { CharacterRepository } from '../characters/types';
 import type { Logger } from '../logger';
@@ -41,6 +42,8 @@ export interface HttpRateLimits {
   readonly passwordResetConfirmPerIp: RateLimitRule;
   /** P1: POST /api/bug-report per account (Bearer). */
   readonly bugReportPerAccount: RateLimitRule;
+  /** M4.11: DELETE /api/characters/:id per account (Bearer; wrong names count too). */
+  readonly deleteCharacterPerAccount: RateLimitRule;
 }
 
 /**
@@ -117,6 +120,12 @@ export interface ApiDeps {
    * router built without it (HTTP-only tests) lists immediately.
    */
   readonly saveBarrier?: CharacterSaveBarrier;
+  /**
+   * M4.11 (ADR 0042): the process' character deletion gate (presence in the zone, 409
+   * `character_online`). `createGameServer` passes the room's gate; absent (HTTP-only tests) = a
+   * private gate with no source (nobody present).
+   */
+  readonly characterGate?: CharacterDeletionGate;
   /**
    * P1.2 (docs/milestones/P1.2.md §5.5): the open maintenance window for `GET /api/meta`
    * (`maintenance`). `createGameServer` passes the room's monitor; absent = `maintenance: null`.

@@ -11,6 +11,7 @@ import './events';
 import { moveToCommand, steerCommand, steerResetCommand, stopCommand } from './commands';
 import {
   Immobile,
+  MoveHold,
   MovePath,
   MoveSpeed,
   SearchCredit,
@@ -22,6 +23,7 @@ import { advanceSystem, steerSystem } from './systems';
 
 export {
   Immobile,
+  MoveHold,
   MovePath,
   MoveSpeed,
   SpeedFactor,
@@ -30,23 +32,30 @@ export {
   type Waypoint,
 } from './components';
 export {
+  drainPathWindowSamples,
   planMove,
   resetSteering,
   setImmobile,
+  setMoveHold,
   setSpeedFactor,
   SPEED_FACTOR_RANGE,
   stopMoving,
   stopSteering,
+  teleport,
 } from './api';
-export { isMoving, speedFactorOf, steerStateOf, steerVelocityOf } from './queries';
+export { isMoveHeld, isMoving, speedFactorOf, steerStateOf, steerVelocityOf } from './queries';
 export {
   findPath,
   hasLineOfSight,
   pathCostBound,
+  pathScratchCells,
+  searchWindow,
   smoothPath,
   STEP_COST,
   truncatePath,
+  WINDOW_REQUIRED_CELLS,
   type PathSearchFailure,
+  type SearchWindow,
   type PathSearchLimits,
   type PathSearchResult,
 } from './pathfinding';
@@ -61,6 +70,7 @@ export {
   type SteerState,
   type StopPayload,
   type StopReason,
+  type TeleportReason,
 } from './types';
 
 export { PATH_SEARCH_SECTION } from './constants';
@@ -72,7 +82,16 @@ export const movementModule: GameModule = {
     zones: z.record(z.string(), ZoneSchema),
     balance: z.looseObject({ movement: BalanceSchema.shape.movement }),
   },
-  components: [MovePath, SearchCredit, MoveSpeed, Immobile, SpeedFactor, SpeedSources, Steer],
+  components: [
+    MovePath,
+    SearchCredit,
+    MoveSpeed,
+    Immobile,
+    SpeedFactor,
+    SpeedSources,
+    Steer,
+    MoveHold,
+  ],
   commands: [moveToCommand, stopCommand, steerCommand, steerResetCommand],
   systems: [advanceSystem, steerSystem],
 };

@@ -1,3 +1,5 @@
+import type { AdminServerMessages } from './admin';
+import type { AdminToolsServerMessages } from './admin-tools';
 import type {
   BlockListMessage,
   ChatMessage,
@@ -10,6 +12,7 @@ import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from
 import type { InventoryServerMessages } from './inventory';
 import type { ServerNoticeMessage } from './maintenance';
 import type { SitRejectedMessage, SitStateMessage } from './rest';
+import type { TravelServerMessages } from './travel';
 import type {
   CastEndMessage,
   CastMessage,
@@ -102,6 +105,7 @@ export interface AutoAttackMessage {
 export const COMBAT_REJECT_REASONS = {
   invalid: { i18nKey: 'error.invalid_message' },
   not_found: { i18nKey: 'error.target_not_found' },
+  /** M4.9: also a seated attacker whose target is out of reach (`SIT_STAND_FIRST_I18N_KEY`). */
   out_of_range: { i18nKey: 'error.target_out_of_range' },
   not_attackable: { i18nKey: 'error.target_not_attackable' },
   target_dead: { i18nKey: 'error.target_dead' },
@@ -310,7 +314,10 @@ export const MOVE_REJECT_REASONS = {
   detour: { i18nKey: 'error.move_detour' },
   unreachable: { i18nKey: 'error.move_unreachable' },
   busy: { i18nKey: 'error.server_busy' },
-  /** M3: the character cannot move now (dead). */
+  /**
+   * M3: the character cannot move now (dead, M7: rooted). M4.9: also while seated, then with
+   * `i18nKey` = `SIT_STAND_FIRST_I18N_KEY` (rest.ts) instead of this default.
+   */
   immobile: { i18nKey: 'error.move_immobile' },
 } as const satisfies Record<string, { i18nKey: string }>;
 export type MoveRejectReason = keyof typeof MOVE_REJECT_REASONS;
@@ -336,8 +343,18 @@ export interface SelfMessage {
 /**
  * M5 (protocol v9): `inventory`, `inventory_delta`, `inventory_rejected`, `loot_rejected` come from
  * ./inventory.ts (`InventoryServerMessages`; `inventory_delta` was an unused placeholder before M5).
+ * M4.10 (protocol v10): `gm_who` comes from ./admin.ts (`AdminServerMessages`).
+ * M6.2 (protocol v10, additive): `discoveries`, `discovery_found`, `travel_state`,
+ * `travel_rejected` come from ./travel.ts (`TravelServerMessages`).
+ * M4.12 (protocol v10, additive): `gm_player`, `gm_bug_reports`, `gm_bug_report` come from
+ * ./admin-tools.ts (`AdminToolsServerMessages`).
  */
-export interface ServerMessages extends InventoryServerMessages {
+export interface ServerMessages
+  extends
+    InventoryServerMessages,
+    AdminServerMessages,
+    TravelServerMessages,
+    AdminToolsServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

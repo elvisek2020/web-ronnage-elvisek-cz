@@ -1,0 +1,450 @@
+import { deflateSync } from 'node:zlib';
+import {
+  AtmosphereSchema,
+  BIOMES,
+  decodeHeightField,
+  GROUND_TYPES,
+  heightFieldAt,
+  ZoneSchema,
+  type Zone,
+  type ZoneMap,
+} from '@ronnage/content-schema';
+import { describe, expect, it } from 'vitest';
+import type { YamlFile } from '../yaml-file';
+import { importTiledMap } from './import';
+import { checkAtmosphere, checkWorldRules, decodeGrey16Png, readHeightPng } from './world-checks';
+
+// --- helpers --------------------------------------------------------------------------------------
+
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (const byte of bytes) c = (crcTable[(c ^ byte) & 0xff] as number) ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function chunk(type: string, data: Uint8Array): Buffer {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(data.length, 0);
+  head.write(type, 4, 'ascii');
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, 'ascii'), data])), 0);
+  return Buffer.concat([head, data, crc]);
+}
+/** 16-bit grey PNG; `filter` 0 (none) or 1 (sub) per row. */
+function grey16Png(width: number, height: number, samples: number[], filter: 0 | 1 = 0): Buffer {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 16;
+  ihdr[9] = 0;
+  const stride = width * 2;
+  const raw = Buffer.alloc(height * (stride + 1));
+  for (let y = 0; y < height; y++) {
+    raw[y * (stride + 1)] = filter;
+    const row = Buffer.alloc(stride);
+    for (let x = 0; x < width; x++) row.writeUInt16BE(samples[y * width + x] as number, 2 * x);
+    for (let i = 0; i < stride; i++) {
+      const value = row[i] as number;
+      const left = filter === 1 && i >= 2 ? (row[i - 2] as number) : 0;
+      raw[y * (stride + 1) + 1 + i] = (value - left) & 0xff;
+    }
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+const G = Object.fromEntries(GROUND_TYPES.map((type, i) => [type, i + 1])) as Record<
+  (typeof GROUND_TYPES)[number],
+  number
+>;
+const COLLISION = GROUND_TYPES.length + 1;
+const BIOME_GID = COLLISION + 1;
+const SIZE = 32; // 32 x 32 tiles = 16 x 16 m
+
+function u32(gids: readonly number[]): string {
+  const bytes = Buffer.alloc(gids.length * 4);
+  gids.forEach((gid, i) => bytes.writeUInt32LE(gid, i * 4));
+  return deflateSync(bytes).toString('base64');
+}
+
+interface WorldMapOptions {
+  ground?: (col: number, row: number) => number;
+  blocked?: (col: number, row: number) => boolean;
+  props?: object[];
+  areas?: object[];
+}
+
+/** A 16 x 16 m grass map with a biome layer (west half glades, east half lake). */
+function worldMap(options: WorldMapOptions = {}): Record<string, unknown> {
+  const cells = Array.from({ length: SIZE * SIZE }, (_, i) => [i % SIZE, Math.floor(i / SIZE)]);
+  const ground = cells.map(([c, r]) => options.ground?.(c!, r!) ?? G.grass);
+  const blocked = cells.map(([c, r]) => ((options.blocked?.(c!, r!) ?? false) ? COLLISION : 0));
+  const biome = cells.map(([c]) => BIOME_GID + BIOMES.indexOf(c! < 16 ? 'glades' : 'lake'));
+  const tile = (name: string, data: string) => ({
+    type: 'tilelayer',
+    name,
+    width: SIZE,
+    height: SIZE,
+    encoding: 'base64',
+    compression: 'zlib',
+    data,
+  });
+  return {
+    type: 'map',
+    orientation: 'orthogonal',
+    infinite: false,
+    width: SIZE,
+    height: SIZE,
+    tilewidth: 16,
+    tileheight: 16,
+    properties: [{ name: 'cell_size_m', type: 'float', value: 0.5 }],
+    tilesets: [
+      {
+        firstgid: 1,
+        name: 'terrain',
+        tilecount: GROUND_TYPES.length,
+        tiles: GROUND_TYPES.map((type, id) => ({
+          id,
+          properties: [{ name: 'ground', type: 'string', value: type }],
+        })),
+      },
+      { firstgid: COLLISION, name: 'collision', tilecount: 1 },
+      {
+        firstgid: BIOME_GID,
+        name: 'biome',
+        tilecount: BIOMES.length,
+        tiles: BIOMES.map((value, id) => ({
+          id,
+          properties: [{ name: 'biome', type: 'string', value }],
+        })),
+      },
+    ],
+    layers: [
+      tile('ground', u32(ground)),
+      tile('collision', u32(blocked)),
+      tile('biome', u32(biome)),
+      {
+        type: 'objectgroup',
+        name: 'spawns',
+        objects: [{ id: 1, name: 'start', type: 'player_spawn', x: 64, y: 64, point: true }],
+      },
+      { type: 'objectgroup', name: 'areas', objects: options.areas ?? [] },
+      {
+        type: 'objectgroup',
+        name: 'props',
+        objects: options.props ?? [
+          { id: 9, name: '', type: 'waystone', x: 384, y: 256, point: true },
+        ],
+      },
+    ],
+  };
+}
+
+/** Height field 5 x 5 samples (every 4 m) over 16 m; `steep` raises the east column. */
+function heightPng(steep = false): Buffer {
+  const samples: number[] = [];
+  for (let j = 0; j < 5; j++) {
+    for (let i = 0; i < 5; i++)
+      samples.push(Math.round((i * 0.4 + (steep && i === 4 ? 6 : 0) + 100) * 100));
+  }
+  return grey16Png(5, 5, samples);
+}
+
+function compile(data: Record<string, unknown>, steep = false): ZoneMap {
+  const issues: { file: string; message: string }[] = [];
+  const height = readHeightPng(heightPng(steep), 'maps/test.height.png', issues);
+  expect(issues).toEqual([]);
+  const result = importTiledMap(data, 'maps/test.tmj', 'map.test', height ? { height } : {});
+  if (!result.ok) throw new Error(JSON.stringify(result.issues));
+  return result.map;
+}
+
+const source = { file: 'zones/test.yaml', data: {}, lineOf: () => 3 } as YamlFile;
+
+function zone(extra: Record<string, unknown> = {}): Zone {
+  return ZoneSchema.parse({
+    id: 'zone.test',
+    name_key: 'zone.test.name',
+    map: 'map.test',
+    size: { width: 16, depth: 16 },
+    spawn_point: { x: 2, z: 2 },
+    spawns: [],
+    areas: [
+      {
+        id: 'camp',
+        name_key: 'area.test.camp',
+        kind: 'town',
+        rect: { x: 0, z: 0, width: 6, depth: 6 },
+      },
+      {
+        id: 'wilds',
+        name_key: 'area.test.wilds',
+        kind: 'wild',
+        level_range: { min: 1, max: 2 },
+        rect: { x: 0, z: 0, width: 16, depth: 16 },
+      },
+    ],
+    waystones: [
+      { id: 'home', name_key: 'waystone.home.name', x: 12, z: 8, known_by_default: true },
+    ],
+    respawn_points: [{ id: 'home', area: 'camp', point: { x: 2, z: 3 }, waystone: 'home' }],
+    ...extra,
+  });
+}
+
+const BALANCE_WORLD = {
+  world: {
+    waystone_discover_radius_m: 8,
+    waystone_use_radius_m: 5,
+    waystone_channel_s: 4,
+    waystone_cooldown_s: 60,
+    waystone_fee_gold: 0 as const,
+    waystone_arrival_ring_m: { min: 2, max: 4 },
+    discovery_check_interval_ticks: 5,
+  },
+} as never;
+
+function worldIssues(z: Zone, map: ZoneMap, balance: unknown = BALANCE_WORLD): string[] {
+  return checkWorldRules({
+    zones: new Map([['zone.test', { value: z, source }]]),
+    maps: new Map([['map.test', map]]),
+    balance: balance as never,
+    invalidMapIds: new Set(),
+  }).map((issue) => `${issue.path ?? ''}: ${issue.message}`);
+}
+
+// --- tests ----------------------------------------------------------------------------------------
+
+describe('height PNG (M6.2 §3.2)', () => {
+  it('decodes 16-bit grey samples with filter none and sub', () => {
+    const samples = [0, 1, 255, 256, 65535, 12345];
+    for (const filter of [0, 1] as const) {
+      const decoded = decodeGrey16Png(grey16Png(3, 2, samples, filter));
+      expect(decoded).toMatchObject({ width: 3, height: 2 });
+      expect(Array.from(decoded.samples)).toEqual(samples);
+    }
+  });
+
+  it('turns the PNG into a HeightField the schema helpers read back in metres', () => {
+    const issues: { file: string; message: string }[] = [];
+    const field = readHeightPng(heightPng(), 'maps/x.height.png', issues);
+    expect(issues).toEqual([]);
+    const decoded = decodeHeightField(field!);
+    expect(heightFieldAt(decoded, 0, 0)).toBeCloseTo(0, 6);
+    expect(heightFieldAt(decoded, 16, 0)).toBeCloseTo(1.6, 6);
+    expect(heightFieldAt(decoded, 6, 6)).toBeCloseTo(0.6, 6);
+  });
+
+  it('reports a broken or wrong PNG instead of throwing', () => {
+    const issues: { file: string; message: string }[] = [];
+    expect(readHeightPng(new Uint8Array([1, 2, 3]), 'maps/bad.height.png', issues)).toBeUndefined();
+    expect(issues[0]?.message).toMatch(/not a PNG/);
+  });
+});
+
+describe('importTiledMap: M6.2 layers and rules', () => {
+  it('compiles the biome layer to 8 m cells and attaches the height field', () => {
+    const map = compile(worldMap());
+    expect(map.biome).toMatchObject({ cell_size_m: 8, cols: 2, rows: 2 });
+    expect(map.biome?.runs).toEqual([
+      1,
+      BIOMES.indexOf('glades'),
+      1,
+      BIOMES.indexOf('lake'),
+      1,
+      BIOMES.indexOf('glades'),
+      1,
+      BIOMES.indexOf('lake'),
+    ]);
+    expect(map.height).toMatchObject({ cols: 5, rows: 5, spacing_m: 4 });
+  });
+
+  it('requires blocked ember and snow and a walkable boardwalk', () => {
+    const data = worldMap({
+      ground: (c, r) => (r === 10 ? (c < 10 ? G.ember : c < 20 ? G.snow : G.boardwalk) : G.grass),
+      blocked: (c, r) => r === 10 && c >= 20,
+    });
+    const result = importTiledMap(data, 'maps/test.tmj', 'map.test');
+    expect(result.ok).toBe(false);
+    const messages = result.ok ? [] : result.issues.map((issue) => issue.message);
+    expect(messages.some((m) => m.startsWith('ember cell not blocked'))).toBe(true);
+    expect(messages.some((m) => m.startsWith('snow cell not blocked'))).toBe(true);
+    expect(messages.some((m) => m.startsWith('boardwalk cell blocked'))).toBe(true);
+  });
+
+  it('allows only waterfalls outside the zone', () => {
+    const outside = (type: string) =>
+      importTiledMap(
+        worldMap({ props: [{ id: 9, name: '', type, x: -320, y: 32, point: true }] }),
+        'maps/test.tmj',
+        'map.test',
+      );
+    expect(outside('waterfall').ok).toBe(true);
+    const tree = outside('tree_dead');
+    expect(tree.ok ? [] : tree.issues.map((issue) => issue.message)).toEqual([
+      expect.stringContaining('prop outside the zone'),
+    ]);
+  });
+});
+
+describe('checkWorldRules (M6.2 §3.10)', () => {
+  it('accepts a consistent zone', () => {
+    expect(worldIssues(zone(), compile(worldMap()))).toEqual([]);
+  });
+
+  it('reports a missing waystone prop, a blocked ring, unreachable stones and missing balance.world', () => {
+    const noProp = compile(worldMap({ props: [] }));
+    expect(worldIssues(zone(), noProp)).toEqual([
+      expect.stringContaining('has no "waystone" prop within 1 m of (12, 8)'),
+    ]);
+    const blockedRing = compile(worldMap({ blocked: (c, r) => c === 27 && r >= 14 && r <= 18 }));
+    expect(worldIssues(zone(), blockedRing)[0]).toMatch(/within 4 m of waystone "home" is blocked/);
+    const walled = compile(worldMap({ blocked: (c) => c === 16 }));
+    expect(worldIssues(zone(), walled)).toContainEqual(
+      expect.stringContaining('waystone "home" is not reachable'),
+    );
+    expect(worldIssues(zone(), compile(worldMap()), {})).toEqual([
+      'waystones: a zone with waystones needs balance.world',
+    ]);
+  });
+
+  it('reports walkable cells on slopes steeper than the rule allows', () => {
+    expect(worldIssues(zone(), compile(worldMap(), true))).toContainEqual(
+      expect.stringContaining('steeper than 0.15 contain walkable cells'),
+    );
+  });
+
+  it('reports a respawn point outside its town and a landmark listed after the wild area', () => {
+    const z = zone({
+      respawn_points: [{ id: 'home', area: 'camp', point: { x: 9, z: 9 }, waystone: 'home' }],
+      areas: [
+        {
+          id: 'camp',
+          name_key: 'area.test.camp',
+          kind: 'town',
+          rect: { x: 0, z: 0, width: 6, depth: 6 },
+        },
+        {
+          id: 'wilds',
+          name_key: 'area.test.wilds',
+          kind: 'wild',
+          level_range: { min: 1, max: 2 },
+          rect: { x: 0, z: 0, width: 16, depth: 16 },
+        },
+        {
+          id: 'rock',
+          name_key: 'area.test.rock',
+          kind: 'landmark',
+          rect: { x: 10, z: 10, width: 4, depth: 4 },
+        },
+      ],
+    });
+    expect(worldIssues(z, compile(worldMap()))).toEqual([
+      'areas.2.id: landmark area "rock" comes after the wild area "wilds" it overlaps (it could never win; move it up)',
+      'respawn_points.0.point: respawn point "home" lies outside its town area "camp"',
+    ]);
+  });
+
+  it('keeps mob areas of new regions inside the region and away from roads', () => {
+    const area = {
+      id: 20,
+      name: 'lake_1',
+      type: 'mob_area',
+      x: 288,
+      y: 96,
+      width: 160,
+      height: 160,
+    };
+    const lakeZone = zone({
+      areas: [
+        {
+          id: 'camp',
+          name_key: 'area.test.camp',
+          kind: 'town',
+          rect: { x: 0, z: 0, width: 6, depth: 6 },
+        },
+        {
+          id: 'lake',
+          name_key: 'area.test.lake',
+          kind: 'wild',
+          level_range: { min: 8, max: 11 },
+          rect: { x: 8, z: 0, width: 8, depth: 16 },
+        },
+      ],
+      waystones: [
+        { id: 'home', name_key: 'waystone.home.name', x: 2, z: 14, known_by_default: true },
+      ],
+    });
+    const map = compile(
+      worldMap({
+        areas: [area],
+        ground: (c) => (c === 8 ? G.dirt : G.grass),
+        props: [{ id: 9, name: '', type: 'waystone', x: 64, y: 448, point: true }],
+      }),
+    );
+    expect(worldIssues(lakeZone, map)).toEqual([
+      'map: mob area "lake_1" is 3.0 m from town "camp" (min 40 m)',
+      'map: mob area "lake_1" is 9.2 m from waystone "home" (min 25 m)',
+      expect.stringContaining(
+        'mob area "lake_1" is closer than 20 m to a road centreline (dirt at',
+      ),
+    ]);
+  });
+});
+
+describe('checkAtmosphere', () => {
+  const key = {
+    sun: { color: '#ffffff', intensity: 1 },
+    moon: { color: '#8899ff', intensity: 0.2 },
+    hemisphere: { sky: '#ffffff', ground: '#444444', intensity: 1 },
+    sky: { zenith: '#3366aa', horizon: '#aaccee', sun_glow: '#ffeecc' },
+    fog_color: '#ccddee',
+    exposure: 1,
+    stars: 0,
+    lights: 0,
+  };
+  const mood = {
+    fog_tint: '#ffffff',
+    fog_density: 1,
+    grade_tint: '#ffffff',
+    exposure: 1,
+    weather: { clear: 1 },
+  };
+  const atmosphere = (moods: Record<string, unknown>) =>
+    AtmosphereSchema.parse({
+      day_length_s: 2880,
+      time_offset_s: 0,
+      night_exposure_floor: 0.4,
+      keyframes: [
+        { ...key, at: 0.25, name: 'dawn' },
+        { ...key, at: 0.5, name: 'noon' },
+      ],
+      fog: { density: 0.002, height_falloff_m: 40, sun_scatter: 0.3 },
+      clouds: { coverage: 0.3, speed_mps: 2, scale_m: 300, shadow_strength: 0.3 },
+      weather: { seed: 1, slot_s: 900, blend_s: 60, max_rain_share: 0.2 },
+      mood_blend_m: 40,
+      moods,
+      post: {
+        bloom: { strength: 0.5, radius: 0.4, threshold: 0.9 },
+        vignette: { offset: 1, darkness: 1 },
+        grade: { contrast: 1, saturation: 1, warmth: 0, lift: 0 },
+      },
+    });
+
+  it('requires a mood for every biome', () => {
+    const all = Object.fromEntries(BIOMES.map((biome) => [biome, mood]));
+    expect(checkAtmosphere({ value: atmosphere(all), source })).toEqual([]);
+    const { lake: _lake, ...noLake } = all;
+    expect(checkAtmosphere({ value: atmosphere(noLake), source }).map((i) => i.message)).toEqual([
+      'missing mood for biome "lake"',
+    ]);
+  });
+});

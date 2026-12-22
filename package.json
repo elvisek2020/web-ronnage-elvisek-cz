@@ -28,7 +28,7 @@
     "format:check": "prettier --check .",
     "db:generate": "pnpm --filter @ronnage/server run db:generate",
     "db:migrate": "pnpm --filter @ronnage/server run db:migrate",
-    "check": "pnpm typecheck && pnpm lint && pnpm lint:boundaries && pnpm format:check && pnpm content:check && pnpm assets:check && pnpm test && pnpm build && pnpm sim:run"
+    "check": "pnpm typecheck && pnpm lint && pnpm lint:boundaries && pnpm format:check && pnpm content:check && pnpm assets:check && pnpm content:build && pnpm test && pnpm build && pnpm sim:run"
   },
   "devDependencies": {
     "@ronnage/eslint-config": "workspace:*",

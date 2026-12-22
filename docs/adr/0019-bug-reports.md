@@ -64,3 +64,16 @@ Hlášení ale nesmí sbírat osobní údaje nad nezbytnou míru a nesmí jít z
   a smazání s účtem drží objem osobních údajů nízko.
 - Úklid běží v herním procesu; při více procesech (M11) se musí přesunout do jediné instance nebo
   do vlastní úlohy.
+
+## Dodatek M4.12: schránka hlášení ve hře (2026-12-22)
+
+Rozhodnutí: ADR [0045](0045-admin-tools-ban-bug-inbox.md) §3, specifikace
+[M4.12 §6.3](../milestones/M4.12.md). Bod 7 (čtení jen přes CLI) je doplněný: správci (`gm`
+i `admin`) čtou a třídí hlášení i v panelu „Správa hry“ na záložce „Hlášení chyb“ přes GM příkazy
+`bug_reports_list` (nejnovější první `created_at DESC, id DESC`, klíčové stránkování, filtr stavu,
+počty podle stavu), `bug_report_show` a `bug_report_mark` (stav libovolně tam i zpět, hlídaný
+`version`, jeden opakovaný pokus při souběhu s CLI). Každý příkaz jde do `gm_audit` před účinkem,
+otevření detailu stav nemění. `BugReportRepository` má nové `inbox` a `findById` (LEFT JOIN
+`character` kvůli jménu postavy; smazaná postava → bez jména). Panel ukazuje jen prvních 8 znaků
+id účtu, nikdy e-mail ani IP (tabulka je neukládá). CLI `reports` a jeho řazení (`id ASC` při
+shodě času) se nemění; retence 90 dní platí dál.

@@ -5,7 +5,9 @@
 > a sbírání kořisti (M5), sezení (klávesa `V`, tlačítko v HUD, příkaz `/sednout`) a sedící póza
 > postavy. Specifikace: [docs/milestones/M4.8.md](../milestones/M4.8.md) §4 a §7, rozhodnutí
 > [ADR 0025](../adr/0025-mouse-controls-resting.md), serverová strana sezení v [rest.md](rest.md)
-> a [vitals.md](vitals.md), kontrakty v [docs/CONTRACTS.md](../CONTRACTS.md).
+> a [vitals.md](vitals.md), kontrakty v [docs/CONTRACTS.md](../CONTRACTS.md). M4.9 přidal pravidlo
+> „nejdřív vstaň“ a štítek „Odpočíváš“ nad jmenovkou: [docs/milestones/M4.9.md](../milestones/M4.9.md)
+> §5.2 a §5.3.
 
 ## Účel
 
@@ -88,7 +90,26 @@ entity (nový druh v `classify`) rozhodne, co otevřít.
 - **`App.requestSit(desired)`** (`toggleSit` = opak posledního `sit_state`): jen živá postava ve
   světě se spojením; stisky do 500 ms od posledního odeslání se zahodí (`SitPressGate`, server
   dovolí 2/s). Před sednutím klient uvolní řízení klávesami (`takeOverFromKeys`), aby heartbeat
-  nedržel mrtvý záměr. Nová klávesa WASD nebo klik postavu zvedne na serveru.
+  nedržel mrtvý záměr. Po odeslání `sit {sit: false}` nastaví `standPending` (do příštího
+  `sit_state`).
+- **Nejdřív vstaň (M4.9, §5.3):** vsedě postava nechodí, hráč musí nejdřív vstát (`V`, tlačítko,
+  `/vstat`). Rozhoduje server (sim `rest` drží pohyb přes `movement` `MoveHold`); klient jen
+  neposílá zbytečné záměry. „Sedí kvůli pohybu“ = `seatedForMovement(sitState, standPending)`:
+  poslední `sit_state` říká sedí a od té doby neodešlo vstání (příkazy mají na serveru pořadí,
+  takže klik hned po `V` je platná dvojice vstát → jdi a nesmí se zablokovat). Pak klik na zem ani
+  na minimapu nepošle `move_to` a neukáže značku, řízení klávesami je vypnuté
+  (`SteerController.update({enabled: false})`: žádný `steer`, žádná predikce, žádné cukání).
+  Útok (klik na tvora, `F`, slot 1) a sebrání kořisti (`G`, klik na kořist i popisek, pravé
+  tlačítko) klient posílá dál, dosah zná jen server: útok na tvora v dosahu a dovednost postavu
+  zvednou jako dřív, sebrání v dosahu ji nechá sedět. Odmítnutí s `i18nKey ===
+'error.sit_stand_first'` (`move_rejected` `immobile`, `combat_rejected` a `loot_rejected`
+  `out_of_range`) ukáže nápovědu místo surového textu (`move_rejected` navíc smaže značku cíle).
+  Nápověda = `standFirstNotice(klávesa sit | null)` → `ui.rest.stand_first {key}` („Nejdřív vstaň
+  (V).“), bez přiřazené klávesy serverový `error.sit_stand_first`. Brána `StandFirstHintGate`
+  (`ui/rest-model.ts`, čistá): nejvýš jednou za `STAND_FIRST_HINT_GAP_MS` 1500 ms; klávesy WASD
+  ji spustí jednou za stisk (znovu až po puštění všech směrových kláves) a klávesy držené už
+  při sednutí se nepočítají. Útok nebo zásah postavu zvedne dál (`sit_state reason attacked`),
+  držené klávesy pak hned řídí.
 - **Zprávy** (`net/rest-messages.ts`, `ZoneConnection.onSitState` / `onSitRejected`):
   `sit_state {sitting, regenFactor, reason?}` se kontroluje jako `run_state` (navíc pole zahozena,
   `regenFactor` 1–10, neznámý důvod zahozen); `sit_rejected` bere text vždy z
@@ -98,10 +119,12 @@ entity (nový druh v `classify`) rozhodne, co otevřít.
   první `sit_state`.
 - **HUD** (`ui/combat-hud.ts`, čistý model `ui/rest-model.ts`): tlačítko podle `sit_state`
   (`ui.rest.sit` / `ui.rest.stand`, `aria-pressed`, titulek `ui.rest.button_hint {key}` s první
-  klávesou akce `sit`), vypnuté mrtvé postavě a před prvním `sit_state`; pod lištami zdraví a many
-  zelená pilulka `ui.rest.indicator {factor}` („Odpočíváš (regenerace ×3)“), násobič je vždy
-  z `sit_state.regenFactor`, nikdy natvrdo. Nápověda dole (`ui.steer.hint`) má parametry `{sit}`
-  a `{clickAttack}` (text útoku levým tlačítkem podle režimu).
+  klávesou akce `sit`), vypnuté mrtvé postavě a před prvním `sit_state`. M4.9: pilulka
+  „Odpočíváš (regenerace ×3)“ (`ui.rest.indicator`) i spodní řádek nápovědy ovládání
+  (`ui.steer.hint`) zmizely; sedící postava má místo toho stavový řádek nad jménem na jmenovce
+  (`sittingLabelKey`: vlastní „Odpočíváš“, ostatní „Odpočívá“, `render/players.ts`,
+  `ui/styles/rest.css`, viz [client-shell.md](client-shell.md) „Rozmístění jmenovek“).
+  `sit_state.regenFactor` klient dál přijímá, ale neukazuje.
 
 ## Sedící póza (`render/figures/sit-pose.ts`)
 
@@ -150,8 +173,11 @@ vlastní i cizí postavy podle `PlayerSnapshot.sitting` (`PlayerFigures.upsert` 
 Bloky `ui.mouse` a `ui.rest` v `content/i18n/cs.yaml` (povinné klíče
 `tools/content-build/src/rest-i18n-keys.ts`), chyby `error.sit_dead`, `error.sit_in_combat`
 (povinné přes `SIT_REJECT_REASONS`). Upravené texty: `ui.controls.select_keys`, `attack_keys`,
-`ui.keybind.fixed_action.attack_click_keys`, `ui.steer.hint` (`{sit}`), kroky průvodce `target`
-a `attack` (`{sit}`). Bez rodově zabarvených tvarů.
+`ui.keybind.fixed_action.attack_click_keys`, kroky průvodce `target` a `attack` (`{sit}`; M4.9:
+krok útoku připomíná, že se vstává stejnou klávesou). M4.9: `ui.rest.label_self` „Odpočíváš“,
+`ui.rest.label_other` „Odpočívá“, `ui.rest.stand_first` „Nejdřív vstaň ({key}).“,
+`error.sit_stand_first` „Nejdřív vstaň.“; zrušené `ui.rest.indicator` a `ui.steer.hint`.
+Bez rodově zabarvených tvarů.
 
 ## Testy
 
@@ -163,7 +189,8 @@ pravým = kamera, klávesa `V`; M5: levé na kořist = `pickup`, pravé na koři
 čekající klik na zem, na tvora ne), `render/loot.test.ts` (výběr jen vlastních a nechráněných dropů,
 `data-loot-id` na popisku, levý stisk zastaví, pravý probublá, klik na popisek sebere),
 `net/rest-messages.test.ts` a `net/connection.test.ts` (tvar `sit_state`, `sit_rejected`, odeslání
-`sit`), `ui/rest-model.test.ts` (popisek, vypnutí, indikátor, hláška, `SitPressGate`),
+`sit`), `ui/rest-model.test.ts` (popisek, vypnutí, hláška, `SitPressGate`; M4.9
+`sittingLabelKey`, `standFirstNotice`, `seatedForMovement`, `StandFirstHintGate`),
 `ui/controls-model.test.ts` (řádek útoku podle režimu, `interact`, `sit` s `V`),
 `settings/settings-store.test.ts` (migrace v3 → v4 i s konfliktem), `chat/slash-commands.test.ts`
 a `chat/chat-controller.test.ts` (`/sednout`, `/vstat`), `render/figures/sit-pose.test.ts`
@@ -178,3 +205,5 @@ a `character-model.test.ts` (váha, smrt, procedurální póza), `ui/tutorial/tu
 - Póza je procedurální (žádný klip sezení na zemi); nohy se mohou na svahu mírně zanořit do terénu
   (výšky terénu jsou kosmetické).
 - Sezení se neukládá: po přihlášení postava stojí.
+- M4.9: klient nezná dosah útoku ani sebrání, proto je vsedě posílá a nápovědu ukáže až po
+  odmítnutí serveru (jedna zpráva tam a zpět).

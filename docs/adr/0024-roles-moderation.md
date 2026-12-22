@@ -85,3 +85,23 @@ dohledatelné a nesmí jít obejít upravenou klientskou aplikací.
   odmítne a spojení zavře 4008), i když je poll vypnutý.
 - Kódy 4008 a 4009 se kryjí s close kódy Colyseus jen číselně; platí jen v odmítnutém joinu
   nebo ve zprávě `error`.
+
+## Dodatek M4.12: ban a unban i ze hry (2026-12-22)
+
+Rozhodnutí uživatele „ban ať můžou dávat i GM“, zapsané v ADR
+[0045](0045-admin-tools-ban-bug-inbox.md), mění body 2, 3 a 7 tohoto ADR v části o banu:
+
+- **Ban a unban ze hry** (`gm_command ban {target, days 1–3650 | null, reason}` a
+  `unban {target}`) smějí `gm` i `admin`, ale stejně jako ostatní sankce **jen na účet s nižší
+  rolí** (gm → hráč, admin → hráč a gm, na admina nikdo). Role odesílatele i cíle se čte z DB
+  u každého příkazu (cíl přes `findCharacterAccount`, nikdy z cache roomu).
+- Pravidlo „nikdy na vlastní postavu“ platí pro `ban`, `unban`, `mute` a `unmute` od M4.12 na
+  úrovni **účtu**: ani druhá postava vlastního účtu (M4.9 dovolil až 3 postavy) → `self`.
+- `ban`, `unban`, `mute`, `unmute` (a čtecí `player_lookup`) najdou i postavu, která není online
+  (jméno v DB). `kick`, `teleport_to`, `summon` a `give` zůstávají jen online.
+- Ban ze hry je stejná transakce jako v CLI (audit, sankce s `created_by_label gm:<jméno>`,
+  `banned_until` se jen prodlužuje, zneplatnění relací), pak všechna živá spojení účtu v zóně
+  dostanou hned `error 4008`. Důsledek „ban z CLI dojde k živému spojení až pollem“ pro ban ze
+  hry neplatí.
+- `/gm ban` v chatu není: ban jde jen přes dialog panelu „Správa hry“ s potvrzením a povinným
+  důvodem. CLI `moderation ban|unban` zůstává beze změny; role dál mění jen CLI.

@@ -1,0 +1,1345 @@
+/*
+ * M4.10 (docs/milestones/M4.10.md §8.5, ADR 0037) and M4.12 (docs/milestones/M4.12.md §7, ADR 0045):
+ * the admin menu „Správa hry“ (ui/admin/admin-menu.ts) and its dialogs. Self-contained: no
+ * `.button*` classes of hud.css/shell.css inside the window or its dialogs, so a restyle of the
+ * shell never changes the window. Uses the shell tokens (`--hud-fg`, `--hud-accent`,
+ * `--hud-accent-fg`, `--shell-edge`, `--shell-font`, `--shell-serif`, `--shell-gold`); colours of
+ * item names come through `--rarity-color` (no inline styles).
+ *
+ * One height for every control: buttons and inputs 2.25em, tabs 2.4em. One gap: 0.6em between
+ * controls, 0.9em between groups.
+ *
+ * Round 3 (docs/milestones/M4.12.md §17): no browser-default control is left – selects, checkboxes,
+ * number fields and the item list are drawn here; severity is graded (`--caution` amber for mute and
+ * kick, `--danger` red for a ban); the players table has fixed action columns.
+ */
+
+/* --- window (§7.1): bigger text, fixed height, only the tab body scrolls ------------------------ */
+
+.overlay .overlay__dialog:has(> .admin) {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  /* Round 2: wider on large screens (≈ 78 % of 1920 px, 92 % of 1280 px), a little taller. */
+  width: min(92vw / var(--ui-scale, 1), 80em);
+  height: min(90vh / var(--ui-scale, 1), 50em);
+  max-height: none;
+  padding: 1.1em 1.3em;
+  overflow: hidden;
+  font-size: calc(var(--shell-font) * 1.1);
+  container-type: inline-size;
+}
+
+.admin {
+  --admin-gap: 0.6em;
+  --admin-group-gap: 0.9em;
+  --admin-ok: #62c556;
+  --admin-danger: #d0645a;
+  --admin-danger-fg: #f2a59d;
+  --admin-caution: #d9913f;
+  --admin-caution-fg: #f0bf7c;
+  --admin-muted: color-mix(in srgb, var(--hud-fg) 70%, transparent);
+
+  display: grid;
+  flex: 1;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  /* A wide table scrolls inside its tab panel, it never pushes „Zavřít“ out of the window. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.7em;
+  min-height: 0;
+}
+
+/* Title | Zavřít (round 3: the result line moved to the tab bar). */
+.admin__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1em;
+}
+
+.admin__title {
+  margin: 0;
+  font-family: var(--shell-serif);
+  font-size: 1.5em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--shell-gold);
+}
+
+/* --- tabs ---------------------------------------------------------------------------------------- */
+
+/* Tabs | the result line of the last command (right end, one line). */
+.admin__tabbar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1em;
+  border-bottom: 1px solid var(--shell-edge);
+}
+
+.admin__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: end;
+  gap: 0.3em;
+}
+
+.admin__tab {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  height: 2.4em;
+  padding: 0 1em;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--hud-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin__tab--active {
+  border-color: var(--shell-edge);
+  background: rgb(255 255 255 / 6%);
+  color: var(--hud-accent);
+  font-weight: 600;
+}
+
+/* Round 2: the keyboard ring sits inside the tab (dashed), so it never reads as a third tab style;
+   the focus placed on the first tab at open draws none until a key press or click. */
+.admin__tab:focus-visible {
+  outline: 2px dashed color-mix(in srgb, var(--hud-accent) 80%, transparent);
+  outline-offset: -5px;
+}
+
+.admin[data-quiet-focus] .admin__tab:focus-visible {
+  outline: none;
+}
+
+.admin__badge {
+  box-sizing: border-box;
+  min-width: 1.5em;
+  height: 1.5em;
+  padding: 0 0.4em;
+  border-radius: 999px;
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.5em;
+  text-align: center;
+}
+
+/* --- result line: in the header, one line, never a row of its own (round 1) ---------------------- */
+
+.admin__result {
+  box-sizing: border-box;
+  justify-self: end;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.35em 0.7em;
+  overflow: hidden;
+  border-left: 3px solid var(--hud-accent);
+  border-radius: 0 6px 6px 0;
+  background: rgb(255 255 255 / 5%);
+  font-size: 0.92em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin__result--empty {
+  visibility: hidden;
+}
+
+.admin__result--ok {
+  border-left-color: var(--admin-ok);
+}
+
+.admin__result--error {
+  border-left-color: var(--admin-danger);
+}
+
+/* --- tab body ------------------------------------------------------------------------------------ */
+
+.admin__body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.admin__tab-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--admin-group-gap);
+  min-height: 0;
+  overflow: auto;
+  /* Round 2: the scrollbar never shifts the layout when a tab starts to scroll. */
+  padding-right: 0.25em;
+  scrollbar-color: color-mix(in srgb, var(--hud-fg) 30%, transparent) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.admin [hidden],
+.admin-dialog [hidden] {
+  display: none;
+}
+
+.admin__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-gap) var(--admin-group-gap);
+}
+
+.admin__toolbar-start,
+.admin__row-actions,
+.admin__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--admin-gap);
+}
+
+.admin__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--admin-gap);
+  padding: 0.8em 1em;
+  border: 1px solid var(--shell-edge);
+  border-radius: 8px;
+}
+
+.admin__group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-gap);
+  min-height: 2.25em;
+}
+
+.admin__heading {
+  margin: 0;
+  font-size: 1em;
+  color: var(--hud-accent);
+}
+
+/* Round 3: a group heading has the height of a heading row with a button (Invaze), so groups
+   side by side start their content on the same line. */
+.admin__group > .admin__heading {
+  display: flex;
+  align-items: center;
+  min-height: 2.25em;
+}
+
+.admin__subheading {
+  margin: 0.2em 0 0;
+  color: var(--admin-muted);
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.admin__state {
+  margin: 0;
+  font-weight: 600;
+}
+
+.admin__count,
+.admin__muted {
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 0.92em;
+}
+
+.admin__error {
+  margin: 0;
+  color: #e07a70;
+  font-size: 0.92em;
+}
+
+.admin__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- buttons (§7.2): one system, one height ------------------------------------------------------ */
+
+.admin-btn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  height: 2.25em;
+  min-width: 6.5em;
+  padding: 0 0.95em;
+  border: 1px solid var(--shell-edge);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 6%);
+  color: var(--hud-fg);
+  font: inherit;
+  font-size: 0.95em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.admin-btn:hover:not(:disabled) {
+  background: rgb(255 255 255 / 12%);
+}
+
+.admin-btn:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 1px;
+}
+
+.admin-btn--primary {
+  border-color: transparent;
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+  font-weight: 600;
+}
+
+.admin-btn--primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--hud-accent) 85%, white);
+}
+
+.admin-btn--danger {
+  border-color: var(--admin-danger);
+  background: rgb(208 100 90 / 16%);
+  color: var(--admin-danger-fg);
+}
+
+.admin-btn--danger:hover:not(:disabled) {
+  background: rgb(208 100 90 / 28%);
+}
+
+.admin-btn--caution {
+  border-color: var(--admin-caution);
+  background: rgb(217 145 63 / 12%);
+  color: var(--admin-caution-fg);
+}
+
+.admin-btn--caution:hover:not(:disabled) {
+  background: rgb(217 145 63 / 24%);
+}
+
+.admin-btn--compact {
+  min-width: 0;
+  padding: 0 0.7em;
+}
+
+.admin-btn[aria-pressed='true'] {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 14%);
+  color: var(--hud-accent);
+}
+
+/* Disabled looks the same in every variant: neutral, clearly not clickable. */
+.admin-btn:disabled,
+.admin-btn--primary:disabled,
+.admin-btn--caution:disabled,
+.admin-btn--danger:disabled {
+  border-color: color-mix(in srgb, var(--shell-edge) 70%, transparent);
+  background: transparent;
+  color: color-mix(in srgb, var(--hud-fg) 42%, transparent);
+  font-weight: 400;
+  cursor: not-allowed;
+}
+
+/* The final confirm of a ban is the strongest button: filled red (round 3: a ban only). */
+.admin-dialog__actions .admin-btn--danger:not(:disabled) {
+  border-color: transparent;
+  background: var(--admin-danger);
+  color: #fff;
+  font-weight: 600;
+}
+
+.admin-dialog__actions .admin-btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--admin-danger) 85%, white);
+}
+
+/* Mute and kick confirms: amber, a step below the ban. */
+.admin-dialog__actions .admin-btn--caution:not(:disabled) {
+  background: rgb(217 145 63 / 26%);
+  font-weight: 600;
+}
+
+.admin-dialog__actions .admin-btn--caution:hover:not(:disabled) {
+  background: rgb(217 145 63 / 38%);
+}
+
+/* --- forms (§7.2): label above, [control][actions] on one row ------------------------------------ */
+
+.admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+}
+
+.admin-form__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--admin-gap);
+}
+
+.admin-form__row > .admin-input,
+.admin-form__row > .admin-select {
+  flex: 1 1 14em;
+  min-width: 0;
+}
+
+.admin-form__row > .admin-input--narrow {
+  flex: 0 0 8em;
+}
+
+.admin-form__row > .admin-input--yield {
+  flex: 1 1 4em;
+}
+
+/* Round 3: the action buttons of a form row share one minimum width (one grid across the tabs). */
+.admin-form__row > .admin-btn,
+.admin-form__actions > .admin-btn {
+  min-width: 9em;
+}
+
+.admin-form--cols {
+  display: grid;
+  grid-template-columns: minmax(7em, 1fr) minmax(12em, 2fr) auto;
+  align-items: end;
+  gap: 0.3em var(--admin-gap);
+}
+
+.admin-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+  min-width: 0;
+}
+
+.admin-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  justify-self: end;
+  gap: var(--admin-gap);
+}
+
+.admin__label {
+  font-size: 0.9em;
+  color: var(--admin-muted);
+}
+
+/* Round 2: a number input with its unit („min“) inside the same control height. */
+.admin-unit {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.admin-unit > .admin-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin-unit__text {
+  color: var(--admin-muted);
+}
+
+.admin__presets {
+  gap: 0.3em;
+}
+
+.admin-input,
+.admin-select {
+  box-sizing: border-box;
+  height: 2.25em;
+  padding: 0 0.6em;
+  border: 1px solid var(--shell-edge);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 35%);
+  color: var(--hud-fg);
+  font: inherit;
+  font-size: 0.95em;
+}
+
+.admin-input:focus-visible,
+.admin-select:focus-visible {
+  outline: 2px solid var(--hud-accent);
+}
+
+.admin-input::placeholder {
+  color: color-mix(in srgb, var(--hud-fg) 45%, transparent);
+}
+
+/* Round 3: number fields without the browser's spin arrows (the value is typed or picked). */
+.admin-input[type='number'] {
+  appearance: textfield;
+}
+
+.admin-input[type='number']::-webkit-inner-spin-button,
+.admin-input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+/* Round 3: a select without the native arrow; the wrapper draws a chevron. */
+.admin-select-box {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.admin-select-box > .admin-select {
+  flex: 1;
+  min-width: 0;
+  padding-right: 2.2em;
+  appearance: none;
+  cursor: pointer;
+}
+
+.admin-select-box::after {
+  position: absolute;
+  top: 50%;
+  right: 0.9em;
+  width: 0.45em;
+  height: 0.45em;
+  border-right: 2px solid var(--hud-accent);
+  border-bottom: 2px solid var(--hud-accent);
+  content: '';
+  pointer-events: none;
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.admin-select option {
+  background: #17191e;
+  color: var(--hud-fg);
+}
+
+/* --- players (§7.3) ------------------------------------------------------------------------------ */
+
+.admin__lookup {
+  flex: 0 1 30em;
+}
+
+.admin__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45em;
+  padding: 0.8em 1em;
+  border: 1px solid var(--hud-accent);
+  border-radius: 8px;
+  background: rgb(217 180 90 / 6%);
+}
+
+.admin__card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-gap);
+}
+
+.admin__card-title {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.admin__card-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35em;
+}
+
+/* M4.11: the character's name changed hands (lookup card and sanction dialogs). */
+.admin__reused {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35em 0.9em;
+  margin: 0;
+  padding: 0.5em 0.75em;
+  border-left: 3px solid var(--admin-caution);
+  border-radius: 0 6px 6px 0;
+  background: rgb(217 145 63 / 12%);
+}
+
+.admin__reused > p {
+  margin: 0;
+}
+
+/* Round 2: history grids (sanctions, announcements, maintenance windows). */
+.admin__history {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.admin__history th {
+  padding: 0.25em 0.6em 0.25em 0;
+  color: var(--admin-muted);
+  font-size: 0.9em;
+  font-weight: 600;
+  text-align: left;
+}
+
+.admin__history td {
+  padding: 0.35em 0.6em 0.35em 0;
+  border-top: 1px solid var(--shell-edge);
+  vertical-align: middle;
+}
+
+.admin__history-row--revoked td,
+.admin__history-row--expired td {
+  color: var(--admin-muted);
+}
+
+.admin__history-reason,
+.admin__history-text {
+  overflow-wrap: anywhere;
+}
+
+.admin__history-body > .admin__muted {
+  margin: 0;
+}
+
+.admin__nowrap {
+  white-space: nowrap;
+}
+
+.admin__mono {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+.admin__copy {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+}
+
+/* An inline text action (copy): not a button of the system, it never changes a line's height. */
+.admin__link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--hud-accent);
+  font: inherit;
+  font-size: 0.88em;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.admin__link:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.admin__card .admin__row-actions {
+  justify-content: flex-end;
+}
+
+.admin__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* Data columns keep to their content; the status column takes the rest, so the four action
+   columns (round 3: fixed slots) sit at the right edge and line up from row to row. */
+.admin__table th,
+.admin__table td {
+  white-space: nowrap;
+}
+
+.admin__table .admin__status {
+  width: 100%;
+}
+
+.admin__table .admin__slot {
+  width: 1%;
+  padding-right: 0.2em;
+  padding-left: 0.2em;
+  text-align: center;
+}
+
+.admin__table .admin__slot:last-child {
+  padding-right: 0.5em;
+}
+
+/* The sanction slot is set apart from the harmless tools. */
+.admin__table .admin__slot--sanctions {
+  padding-right: 0.9em;
+}
+
+.admin__slot > .admin-btn {
+  width: 100%;
+}
+
+/* Round 2: every status is a chip (ok green, muted amber, dead grey), like the lookup card. */
+.admin__status > .admin__chip {
+  font-size: 0.85em;
+}
+
+.admin__status > .admin__link {
+  margin-left: 0.6em;
+}
+
+/* „Chráněno rolí“ in place of „Sankce…“ (same or higher role). */
+.admin__protected {
+  color: var(--admin-muted);
+  font-size: 0.88em;
+  font-style: italic;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.admin__table th,
+.admin__table td {
+  padding: 0.35em 0.5em;
+  border-bottom: 1px solid var(--shell-edge);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.admin__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: rgb(14 16 20 / 95%);
+  color: var(--hud-accent);
+  font-weight: 600;
+}
+
+.admin__table .admin__col-actions {
+  text-align: center;
+}
+
+.admin__tag {
+  display: inline-block;
+  margin-left: 0.45em;
+  padding: 0 0.4em;
+  border: 1px solid var(--hud-accent);
+  border-radius: 4px;
+  color: var(--hud-accent);
+  font-size: 0.78em;
+  font-weight: 600;
+  vertical-align: 0.1em;
+}
+
+.admin__tag--own {
+  border-color: var(--shell-edge);
+  color: var(--admin-muted);
+}
+
+.admin__row--dead th,
+.admin__row--dead td:not(.admin__slot) {
+  opacity: 0.6;
+}
+
+/* --- bug report inbox (§7.4): list / detail split ------------------------------------------------ */
+
+.admin__bugs {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--admin-group-gap);
+  min-height: 0;
+}
+
+.admin__bug-list,
+.admin__bug-detail {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-color: color-mix(in srgb, var(--hud-fg) 30%, transparent) transparent;
+  scrollbar-width: thin;
+  border: 1px solid var(--shell-edge);
+  border-radius: 8px;
+}
+
+.admin__bug-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin__bug-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin__bug-row {
+  box-sizing: border-box;
+  display: grid;
+  gap: 0.2em;
+  width: 100%;
+  padding: 0.55em 0.8em;
+  border: none;
+  border-bottom: 1px solid var(--shell-edge);
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: var(--hud-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.admin__bug-row:hover {
+  background: rgb(255 255 255 / 5%);
+}
+
+.admin__bug-row:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: -2px;
+}
+
+.admin__bug-row--selected {
+  border-left-width: 5px;
+  border-left-color: var(--hud-accent);
+  background: rgb(217 180 90 / 18%);
+  box-shadow: inset 0 0 0 1px rgb(217 180 90 / 45%);
+}
+
+.admin__bug-row--selected .admin__bug-ref {
+  color: var(--hud-accent);
+}
+
+.admin__bug-row--dimmed {
+  opacity: 0.5;
+}
+
+/* „Všechna“: resolved reports recede (dimmed, still readable; round 3: no strike-through). */
+.admin__bug-row--resolved:not(.admin__bug-row--selected) {
+  opacity: 0.62;
+}
+
+.admin__bug-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-gap);
+}
+
+.admin__bug-ref {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-weight: 600;
+}
+
+.admin__bug-date {
+  margin-left: 0.5em;
+  color: var(--admin-muted);
+  font-size: 0.9em;
+}
+
+.admin__bug-meta {
+  color: var(--admin-muted);
+  font-size: 0.88em;
+}
+
+.admin__bug-preview {
+  overflow: hidden;
+  font-size: 0.92em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin__bug-more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--admin-gap);
+  margin-top: auto;
+  padding: 0.6em 0.8em;
+}
+
+.admin__bug-list > .admin__muted {
+  padding: 0.8em;
+}
+
+.admin__bug-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  padding: 0.8em 1em;
+}
+
+/* Round 2: heading + chip left, the status buttons right on the same row. */
+.admin__bug-head {
+  flex-wrap: wrap;
+}
+
+.admin__bug-title {
+  display: flex;
+  align-items: center;
+  gap: var(--admin-gap);
+}
+
+.admin__bug-marks {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+.admin__chip {
+  display: inline-block;
+  padding: 0.1em 0.5em;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.admin__chip--new {
+  color: var(--hud-accent);
+}
+
+.admin__chip--seen {
+  color: var(--admin-muted);
+}
+
+.admin__chip--resolved {
+  color: var(--admin-ok);
+}
+
+.admin__chip--quiet {
+  color: var(--admin-muted);
+}
+
+.admin__chip--warn {
+  color: var(--hud-accent);
+}
+
+.admin__chip--danger {
+  color: var(--admin-danger-fg);
+}
+
+.admin__chip--ok {
+  color: var(--admin-ok);
+}
+
+.admin__chip--dead {
+  border-color: transparent;
+  background: rgb(255 255 255 / 10%);
+  color: var(--hud-fg);
+}
+
+/* Round 3: information, not an alarm (a planned maintenance window). */
+.admin__chip--info {
+  background: rgb(217 180 90 / 12%);
+  color: var(--hud-accent);
+}
+
+/* A sanction or a maintenance window in force. */
+.admin__chip--active {
+  border-color: transparent;
+  background: rgb(208 100 90 / 22%);
+  color: var(--admin-danger-fg);
+}
+
+/* Two label/value pairs per line (round 1: the context fits above the fold). */
+.admin__fields {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
+  gap: 0.3em 1em;
+  margin: 0;
+}
+
+/* Round 3: the system's own chevron instead of the browser's triangle. */
+.admin__details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55em;
+  color: var(--admin-muted);
+  font-size: 0.9em;
+  list-style: none;
+  cursor: pointer;
+}
+
+.admin__details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.admin__details > summary::before {
+  width: 0.4em;
+  height: 0.4em;
+  border-right: 2px solid var(--hud-accent);
+  border-bottom: 2px solid var(--hud-accent);
+  content: '';
+  transform: rotate(-45deg);
+  transition: transform 120ms ease;
+}
+
+.admin__details[open] > summary::before {
+  transform: translateY(-0.15em) rotate(45deg);
+}
+
+.admin__details > summary:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.admin__details[open] > summary {
+  margin-bottom: 0.4em;
+}
+
+.admin__details > .admin__fields {
+  grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.admin__fields dt {
+  color: var(--admin-muted);
+  font-size: 0.92em;
+}
+
+.admin__fields dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin__fields dd.admin__field-wide {
+  grid-column: span 3;
+}
+
+.admin__description {
+  margin: 0;
+  padding: 0.6em 0.8em;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 25%);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.admin__errors {
+  display: grid;
+  gap: 0.3em;
+  margin: 0;
+  padding: 0;
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.82em;
+  list-style: none;
+}
+
+.admin__errors li {
+  padding: 0.3em 0.5em;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 25%);
+  overflow-wrap: anywhere;
+}
+
+/* --- events and lists ---------------------------------------------------------------------------- */
+
+.admin__list {
+  display: grid;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin__list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.admin__list--rows {
+  gap: 0;
+  border-top: 1px solid var(--shell-edge);
+}
+
+.admin__list--rows > .admin__list-item {
+  padding: 0.45em 0.2em;
+  border-bottom: 1px solid var(--shell-edge);
+}
+
+/* --- dialogs (overlays above the panel) ---------------------------------------------------------- */
+
+.overlay .overlay__dialog:has(> .admin-dialog) {
+  box-sizing: border-box;
+  width: min(92vw / var(--ui-scale, 1), 32em);
+  font-size: calc(var(--shell-font) * 1.1);
+}
+
+.admin-dialog {
+  --admin-gap: 0.6em;
+  --admin-danger: #d0645a;
+  --admin-danger-fg: #f2a59d;
+  --admin-caution: #d9913f;
+  --admin-caution-fg: #f0bf7c;
+  --admin-ok: #62c556;
+  --admin-muted: color-mix(in srgb, var(--hud-fg) 70%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.8em;
+}
+
+.admin-dialog .admin__title {
+  font-size: 1.3em;
+}
+
+.admin-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--admin-gap);
+  margin-top: 0.3em;
+}
+
+/* Round 3: why the confirm is still disabled, left of the buttons. */
+.admin-dialog__needs {
+  flex: 1;
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 0.88em;
+}
+
+/* Round 3: who the dialog is about (role, in the game, ban and mute in force). */
+.admin-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em 0.6em;
+  padding: 0.5em 0.75em;
+  border: 1px solid var(--shell-edge);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 4%);
+}
+
+.admin-target__name {
+  font-weight: 600;
+}
+
+.admin-target .admin__tag {
+  margin-left: 0;
+}
+
+.admin-target__chips {
+  gap: 0.4em;
+}
+
+.admin-dialog__summary {
+  margin: 0;
+  padding: 0.5em 0.75em;
+  border-left: 3px solid var(--admin-danger);
+  border-radius: 0 6px 6px 0;
+  background: rgb(208 100 90 / 12%);
+  font-weight: 600;
+}
+
+.admin-dialog__summary--caution {
+  border-left-color: var(--admin-caution);
+  background: rgb(217 145 63 / 12%);
+}
+
+/* Round 3: the system's own checkbox (no browser default), centred on the label's first line. */
+.admin-check {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.6em;
+  padding: 0.5em 0.7em;
+  border: 1px solid color-mix(in srgb, var(--admin-danger) 55%, transparent);
+  border-radius: 6px;
+  background: rgb(208 100 90 / 8%);
+  cursor: pointer;
+}
+
+.admin-check__box {
+  position: relative;
+  box-sizing: border-box;
+  width: 1.25em;
+  height: 1.25em;
+  margin: 0.075em 0 0;
+  border: 2px solid var(--admin-danger-fg);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 35%);
+  appearance: none;
+  cursor: pointer;
+}
+
+.admin-check__box:checked {
+  border-color: var(--admin-danger);
+  background: var(--admin-danger);
+}
+
+.admin-check__box:checked::after {
+  position: absolute;
+  top: 0.08em;
+  left: 0.32em;
+  width: 0.3em;
+  height: 0.6em;
+  border-right: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  content: '';
+  transform: rotate(45deg);
+}
+
+.admin-check__box:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.admin-check__text {
+  line-height: 1.4;
+}
+
+/* Round 3: the item list of „Dát předmět“ (icon, name in its rarity colour, rarity). */
+.admin-pick__box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+}
+
+.admin-pick {
+  max-height: 14.5em;
+  margin: 0;
+  padding: 0.25em;
+  overflow: auto;
+  border: 1px solid var(--shell-edge);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 35%);
+  list-style: none;
+  scrollbar-color: color-mix(in srgb, var(--hud-fg) 30%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.admin-pick__option {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6em;
+  padding: 0.3em 0.55em;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.admin-pick__option:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+.admin-pick__option--selected {
+  border-color: rgb(217 180 90 / 55%);
+  background: rgb(217 180 90 / 16%);
+}
+
+.admin-pick__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6em;
+  height: 1.6em;
+  color: #1b1d22;
+}
+
+.admin-pick__icon > svg {
+  width: 100%;
+  height: 100%;
+}
+
+.admin-pick__coin {
+  width: 1.05em;
+  height: 1.05em;
+  border: 2px solid #8c6a24;
+  border-radius: 50%;
+  background: var(--shell-gold, #d9b45a);
+}
+
+.admin-pick__name {
+  overflow: hidden;
+  color: var(--rarity-color, var(--hud-fg));
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-pick__rarity {
+  color: var(--admin-muted);
+  font-size: 0.85em;
+}
+
+/* „Sankce…“ chooser: one row per sanction, button + what it does. */
+.admin-choices {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--shell-edge);
+  list-style: none;
+}
+
+.admin-choices__item {
+  display: grid;
+  grid-template-columns: 11em minmax(0, 1fr);
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.5em 0;
+  border-bottom: 1px solid var(--shell-edge);
+}
+
+.admin-choices__item > .admin-btn {
+  width: 100%;
+}
+
+/* Round 3: Události side by side on a wide window (Invaze | Násobek zkušeností). */
+@container (width >= 1000px) {
+  .admin__tab-panel--columns:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    align-items: start;
+  }
+}
+
+/* --- narrow windows (< 900 px): master-detail and column forms stack ----------------------------- */
+
+@container (width < 900px) {
+  .admin__bugs {
+    grid-template-rows: minmax(12em, 2fr) minmax(0, 3fr);
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-form--cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .admin-form--cols > .admin-form__actions {
+    grid-column: 1 / -1;
+  }
+
+  .admin__fields {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .admin__fields dd.admin__field-wide {
+    grid-column: auto;
+  }
+
+  /* 1280 × 720 at UI scale 1.4: all four actions of a player fit without sideways scrolling. */
+  .admin__table {
+    font-size: 0.86em;
+  }
+
+  .admin__table th,
+  .admin__table td {
+    padding-right: 0.35em;
+    padding-left: 0.35em;
+  }
+
+  .admin__table .admin-btn {
+    padding-right: 0.45em;
+    padding-left: 0.45em;
+  }
+}

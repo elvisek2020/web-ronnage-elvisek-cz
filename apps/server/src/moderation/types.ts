@@ -5,6 +5,9 @@
  *   `persistence/moderation.ts` (W2) and memory `persistence/memory-moderation.ts` (W1, used by
  *   the room tests and `test/fixtures.ts testDeps`).
  * - `ModerationAdminRepository` adds the operator CLI operations (Drizzle only, W2).
+ * - M4.12 (docs/milestones/M4.12.md §6.1, ADR 0045): `findCharacterAccount` is new and `ban`,
+ *   `unban`, `listSanctions` moved up from `ModerationAdminRepository` (in-game ban for gm/admin,
+ *   account lookup and offline mute); both implementations provide them.
  * Semantics are specified per method; W2's contract tests run the room-facing part against both
  * implementations (`test/moderation-repository-cases.ts`).
  */
@@ -54,6 +57,32 @@ export interface ModerationStatus {
    * (`expires_at` null or > now).
    */
   readonly mute: ActiveMute | null;
+}
+
+/**
+ * M4.12 (§6.1): a character by name key with its account's moderation state, read now (the target
+ * of `ban`, `unban`, `player_lookup` and an offline `mute` / `unmute`).
+ */
+export interface CharacterAccountRecord {
+  readonly characterId: string;
+  /** The stored name (casing as created). */
+  readonly name: string;
+  readonly level: number;
+  readonly classId: string;
+  readonly accountId: string;
+  /** `account.role`, read now. */
+  readonly role: AccountRole;
+  /** `account.banned_until` when it lies after `now`, else null. */
+  readonly bannedUntil: Date | null;
+  /** The active mute with the latest end (permanent wins), null = none. */
+  readonly mute: ActiveMute | null;
+  /** The character is soft-deleted (M4.11). */
+  readonly deleted: boolean;
+  /**
+   * OTHER accounts that have or had a character of this name (M4.11 frees a name on deletion),
+   * newest character first, at most `ADMIN_TOOLS_LIMITS.maxOtherAccounts`.
+   */
+  readonly otherAccountIds: readonly string[];
 }
 
 /** What the per-command GM check needs (`staffStatusOf`). */
@@ -203,8 +232,38 @@ export interface ModerationRepository {
     audit: AuditEntryInput,
     now: Date,
   ): Promise<number>;
+  /**
+   * M4.12: the character whose `name_key` is `nameKey` (`characterNameKey`) with its account's
+   * role, ban and mute at `now`: the live owner of the name, else the most recently deleted
+   * character (M4.11, deleting never dodges a sanction). With `accountRef` (first 8 characters of
+   * an account id) only characters of that account count. Null when no such character exists.
+   */
+  findCharacterAccount(
+    nameKey: string,
+    now: Date,
+    accountRef?: string,
+  ): Promise<CharacterAccountRecord | null>;
+  /**
+   * One transaction: append `audit`, insert the `ban` sanction, set `account.banned_until =
+   * expiresAt ?? PERMANENT_BAN_UNTIL` (only ever later than the current value), revoke every
+   * session of the account (`revoked_at = now`). Moved here from `ModerationAdminRepository`
+   * in M4.12 (the room bans too).
+   */
+  ban(input: NewSanctionInput, audit: AuditEntryInput, now: Date): Promise<SanctionRecord>;
+  /**
+   * One transaction: append `audit`, revoke every active ban sanction, set `account.banned_until =
+   * null`; returns the number of revoked sanctions. Moved here in M4.12.
+   */
+  unban(accountId: string, by: ModerationActor, audit: AuditEntryInput, now: Date): Promise<number>;
+  /** Newest first (`created_at DESC, id`); `limit` absent = all (clamped 1–500). Moved here in M4.12. */
+  listSanctions(accountId: string, limit?: number): Promise<SanctionRecord[]>;
   /** Appends one audit row (append-only table). */
   appendAudit(entry: AuditEntryInput, now: Date): Promise<AuditRecord>;
+  /**
+   * M4.12 round 2: the last applied `announce` rows of `gm_audit` (the „Oznámení“ history of the
+   * admin menu), newest first (`id DESC`), `limit` clamped 1–50.
+   */
+  listAnnouncements(limit: number): Promise<AuditRecord[]>;
   insertReport(input: NewPlayerReportInput, now: Date): Promise<PlayerReportRecord>;
   /** Reports of a reporter created at or after `since` (rate limit per hour). */
   countReportsSince(reporterAccountId: string, since: Date): Promise<number>;
@@ -242,25 +301,12 @@ export interface AuditListFilter {
 export interface ModerationAdminRepository extends ModerationRepository {
   /** Character by name key (`characterNameKey`), account by lower-cased e-mail or by id. */
   resolveTarget(ref: ModerationTargetRef): Promise<ResolvedTarget | null>;
-  /**
-   * One transaction: insert the `ban` sanction, set `account.banned_until = expiresAt ??
-   * PERMANENT_BAN_UNTIL` (only ever later than the current value), revoke every session of the
-   * account (`revoked_at = now`), append `audit`.
-   */
-  ban(input: NewSanctionInput, audit: AuditEntryInput, now: Date): Promise<SanctionRecord>;
-  /**
-   * One transaction: revoke every active ban sanction, set `account.banned_until = null`, append
-   * `audit`; returns the number of revoked sanctions.
-   */
-  unban(accountId: string, by: ModerationActor, audit: AuditEntryInput, now: Date): Promise<number>;
   /** One transaction: set `account.role`, append `audit`; returns the previous role (null = unknown account). */
   setRole(
     accountId: string,
     role: AccountRole,
     audit: AuditEntryInput,
   ): Promise<AccountRole | null>;
-  /** Newest first. */
-  listSanctions(accountId: string): Promise<SanctionRecord[]>;
   /** Newest first. */
   listAudit(filter: AuditListFilter): Promise<AuditRecord[]>;
   /** Newest first (`created_at DESC, id`). */

@@ -2,7 +2,8 @@
  * M5 (docs/milestones/M5.md §3.3): shape checks of the inventory and loot owner messages
  * (`inventory`, `inventory_delta`, `inventory_rejected`, `loot_rejected`). The server is trusted,
  * but a malformed message must never crash the client or poison the inventory view. Texts of the
- * rejections always come from the protocol tables, never from the wire; unknown reasons fall back
+ * rejections always come from the protocol tables, never from the wire (only the M4.9 marker
+ * `SIT_STAND_FIRST_I18N_KEY` of a loot `out_of_range` refusal is kept); unknown reasons fall back
  * to `invalid` (inventory) / `failed` (loot).
  */
 import {
@@ -12,6 +13,7 @@ import {
   INVENTORY_REASONS,
   INVENTORY_REJECT_REASONS,
   LOOT_REJECT_REASONS,
+  SIT_STAND_FIRST_I18N_KEY,
   type InventoryAction,
   type InventoryDeltaMessage,
   type InventoryItemView,
@@ -155,11 +157,20 @@ export function toInventoryRejected(value: unknown): InventoryRejectedMessage | 
 
 export function toLootRejected(value: unknown): LootRejectedMessage | null {
   if (!isRecord(value)) return null;
-  const { lootId, reason } = value;
+  const { lootId, reason, i18nKey } = value;
   if (lootId !== null && !isCount(lootId)) return null;
   const known: LootRejectReason =
     typeof reason === 'string' && Object.hasOwn(LOOT_REJECT_REASONS, reason)
       ? (reason as LootRejectReason)
       : 'failed';
-  return { lootId, reason: known, i18nKey: LOOT_REJECT_REASONS[known].i18nKey };
+  // M4.9: a seated picker out of pickup range keeps the "stand up first" marker key.
+  const standFirst = known === 'out_of_range' && i18nKey === SIT_STAND_FIRST_I18N_KEY;
+  const message: LootRejectedMessage = {
+    lootId,
+    reason: known,
+    i18nKey: standFirst ? SIT_STAND_FIRST_I18N_KEY : LOOT_REJECT_REASONS[known].i18nKey,
+  };
+  // M4.10 (protocol v10): the automatic pickup's quiet refusal.
+  if (value.auto === true) message.auto = true;
+  return message;
 }

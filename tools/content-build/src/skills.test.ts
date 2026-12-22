@@ -177,7 +177,8 @@ describe('checkSkills references and bounds', () => {
       expect(result).toHaveLength(1);
       expect(result[0]).toContain('balance.yaml @ skills.hotbar_slots');
     }
-    expect(BalanceSchema.shape.skills.shape.hotbar_slots.safeParse(6).success).toBe(false);
+    expect(BalanceSchema.shape.skills.shape.hotbar_slots.safeParse(11).success).toBe(false);
+    expect(BalanceSchema.shape.skills.shape.hotbar_slots.safeParse(10).success).toBe(true);
   });
 });
 
@@ -206,7 +207,7 @@ describe('checkSkills rules (M7.md §7.1)', () => {
     expect(
       messages((d) => {
         mustGet(d.skills, 'skill.weaver_web').cast_time_s = 1;
-      }),
+      }).filter((m) => m.startsWith('mobs/forest_weaver.yaml')),
     ).toEqual([
       'mobs/forest_weaver.yaml @ skills.0: mob skill "skill.weaver_web" must be instant (cast_time_s 0)',
     ]);
@@ -236,7 +237,10 @@ describe('checkSkills rules (M7.md §7.1)', () => {
   it('rejects a skill used by no class and no mob', () => {
     expect(
       messages((d) => {
-        mustGet(d.mobs, 'mob.forest_weaver').skills = [];
+        // M6.2: every spider of the content shares the web; take it from all of them.
+        for (const mob of d.mobs.values()) {
+          mob.skills = mob.skills.filter((id) => id !== 'skill.weaver_web');
+        }
       }),
     ).toEqual([
       'skills/weaver_web.yaml @ id: skill "skill.weaver_web" is used by no class and no mob',
@@ -248,7 +252,7 @@ describe('checkSkills rules (M7.md §7.1)', () => {
     const result = messages((d) => {
       mustGet(d.skills, 'skill.weaver_web').target = 'self';
       mustGet(d.skills, 'skill.weaver_web').range_m = 0;
-    });
+    }).filter((m) => m.startsWith('mobs/forest_weaver.yaml'));
     expect(result).toEqual([
       'mobs/forest_weaver.yaml @ skills.0: mob skill "skill.weaver_web" must target an enemy',
     ]);

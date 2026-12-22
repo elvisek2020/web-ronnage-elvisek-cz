@@ -100,3 +100,67 @@ reason}`, dotazy `isSitting`, `restStateOf`. Do `locomotion` nepatří: ten ře�
 - `RegenFactor` je obecný: buffy a lektvary v M7 ho budou skládat (pak bude potřeba pravidlo pro
   více zdrojů, dnes ho nastavuje jen `rest`).
 - Moby si nesedají; AI se nemění. Útočný mob, který sedící postavu zasáhne, ji zvedne.
+
+## Dodatek M4.9: nejdřív vstát
+
+- **Datum:** 2026-12-22
+- **Specifikace:** [M4.9 §3–§4](../milestones/M4.9.md)
+- **Mění:** bod 8 (vlastní pohyb už sedící postavu nezvedne), bod 13 (indikátor
+  „Odpočíváš (regenerace ×3)“ v HUD nahradil popisek nad postavou, viz `docs/modules/client-hud.md`)
+
+### Kontext
+
+Zpětná vazba po nočním vydání 20261222.0536: „když sedíš, tak nemůžeš chodit, nejdřív se musíš
+zvednout.“ V M4.8 záměrně žádný serverový krok „nejdřív vstaň“ nebyl (bod 8): klik do země nebo
+WASD postavu zvedly a hned šla. V praxi to působilo, jako by sezení nic neznamenalo, a omylný klik
+při odpočinku ho přerušil.
+
+### Rozhodnutí
+
+1. **Sedící postava je držená na místě.** Modul `movement` dostal komponentu `MoveHold {by:
+string[]}` (množina id modulů, které entitu drží; prázdná množina = komponenta zmizí), jediného
+   zapisovatele `setMoveHold(world, entity, by, held)` a dotaz `isMoveHeld`. `rest` při sednutí
+   přidá držitele `rest` (konstanta `REST_HOLD`) a při každém vstání (`command`, `action`,
+   `attacked`, `died`) ho odebere.
+2. **Množina, ne `Immobile`.** `Immobile` má vždy jednoho zapisovatele (smrt z `vitals`, kořen
+   z `effects`, který se uvolní jen s vlastním `by`). Kdyby sezení psalo do `Immobile`, vstání by
+   mohlo zrušit kořen nebo smrt a naopak. `MoveHold` a `Immobile` se navzájem neovlivňují
+   a budoucí držitelé (např. řemeslo, emoce) se k `rest` přidají bez konfliktu.
+3. **Odmítnutí bez vedlejších účinků, ještě před událostí.** `planMove` krok 2c (hned po
+   `immobile`) vrátí `held`: žádné hledání ani kredit, žádné `movement.started`. Týká se vlastního
+   `move_to` i přibližovacích cest útoku a sebrání kořisti. `movement.steer` krok 5b: nový záměr
+   s úhlem skončí jako u mrtvého (uloží se jako ukončený `immobile`, vrátí `held`), neemituje
+   `steer_intent` ani `steer_started`, takže heartbeaty téhož `seq` záměr neoživí ani po vstání.
+   Protože žádná událost nevznikne, odmítnutý záměr postavu nikdy nezvedne (odběry `rest` na
+   `movement.started` a `steer_intent` zůstaly jen jako pojistka).
+4. **Co projde vsedě:** útok na cíl už na dosah (`combat.attack`; dosah stejný jako úder,
+   `attackRange + balance.combat.range_tolerance_m`) a použití dovednosti postavu zvednou
+   (`action`) a provedou se ve stejném ticku, protože pohyb nepotřebují. Útok mimo dosah vrátí
+   `COMBAT_ERRORS.held` dřív, než se změní cíl nebo auto-útok (`combat` čte `isMoveHeld`, protože
+   na `rest` záviset nesmí: `rest` závisí na `combat`). Sebrání kořisti na dosah projde a postava
+   sedí dál (jako v M4.8); mimo dosah vrátí `LOOT_ERRORS.held`. Výběr cíle, `movement.stop`,
+   správa tašky a lektvar jdou vsedě beze změny. Rána, poškození a smrt postavu dál zvednou.
+5. **Protokol zůstává v9.** Odmítnutí jdou dosavadními zprávami s dosavadními důvody a novým
+   klíčem `error.sit_stand_first` („Nejdřív vstaň (V).“, konstanta `SIT_STAND_FIRST_I18N_KEY`):
+   `move_rejected {reason: 'immobile'}` (pohyb i WASD), `combat_rejected {reason:
+'out_of_range'}` (útok) a `loot_rejected {reason: 'out_of_range'}` (kořist). Starší klient
+   v9 zobrazí text podle klíče, nový výčtový důvod by ho rozbil. `steer_ack.ended` nedostal nový
+   důvod (výčet protokolu).
+   Poznámka ke sloučení s M4.10: M4.9 se vydává společně s M4.10 jako protokol v10 (M4.10 zvýšil
+   verzi kvůli předmětům na liště a stavu kořisti `expiring`, ADR 0035 a 0036), takže klient v9 se
+   už nepřipojí (4001 `error.outdated_client`). Využití dosavadních zpráv a důvodů zůstává jako
+   návrh: M4.9 sám žádný tvar protokolu nepřidává.
+6. **Klient neposílá zbytečné záměry:** vsedě blokuje klik do země a WASD lokálně (bez predikce,
+   bez gumového vracení) a ukáže nápovědu; útok a sebrání posílá, protože dosah zná jen server.
+   Vstává klávesou `V`, slotem lišty nebo `/vstat`. Podrobnosti `docs/modules/client-mouse.md`
+   a `client-steer.md`.
+
+### Důsledky
+
+- Sezení je teď opravdový stav: omylný klik ho nepřeruší, hráč vstane vědomě. Cena je jedno
+  stisknutí `V` navíc před odchodem.
+- Invariant `sit_consistent` (sim-runner) hlídá i držení: sedící entita má držitele `rest`
+  a držitel `rest` bez sezení je chyba. Scénáře sim-runneru posílají před chůzí `rest.sit {sit:
+false}` a pohyb odmítnutý jako `held` je selhání běhu (`moveHeld` 0).
+- Po vstání musí klient pro chůzi klávesami poslat nové `seq` (odmítnuté `seq` je mrtvé), i když
+  hráč klávesu drží celou dobu; heartbeat odmítnutého záměru postavou nepohne.

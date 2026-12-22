@@ -266,12 +266,13 @@ export type Skill = z.output<typeof SkillSchema>;
 
 /**
  * Bounds of `balance.skills.hotbar_slots` (review fix architecture-4). `min` 2 = the fixed actions
- * attack and sit; `max` 5 = the slot key actions the client ships (`hotbar_1`…`hotbar_5` in
- * apps/client/src/input/keymap.ts with labels `ui.skills.action_hotbar_<n>`; a client test pins
- * the two together). More slots need those key actions and labels in code first; the protocol
- * already allows up to `SKILL_PROTOCOL_LIMITS.maxHotbarSlots` (12).
+ * attack and sit; `max` 10 (M4.9, was 5) = the slot key actions the client ships (`hotbar_1`…
+ * `hotbar_10` on 1–9 and 0 in apps/client/src/input/keymap.ts with labels
+ * `ui.skills.action_hotbar_<n>`; a client test pins the two together). More slots need those key
+ * actions and labels in code first; the protocol allows up to
+ * `SKILL_PROTOCOL_LIMITS.maxHotbarSlots` (12) and the DB check `character_hotbar_slot_ck` slot < 12.
  */
-export const HOTBAR_SLOT_BOUNDS = { min: 2, max: 5 } as const;
+export const HOTBAR_SLOT_BOUNDS = { min: 2, max: 10 } as const;
 
 /**
  * M7 `balance.skills` (docs/milestones/M7.md §4.3). See content/balance.yaml for the meaning of

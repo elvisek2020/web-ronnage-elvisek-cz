@@ -48,7 +48,7 @@ ui:
   characters:
     title_select: Vyber si postavu
     title_create: Nová postava
-    empty: Na tomto účtu zatím nemáš žádnou postavu.
+    empty: Na tomto účtu nemáš žádnou postavu. Založ si novou.
     name: Jméno postavy
     name_hint: '{min}–{max} písmen bez mezer a číslic, diakritika je povolená.'
     class: Povolání
@@ -60,7 +60,6 @@ ui:
     rejoin: Vstoupit znovu
     back_to_characters: Zpět na výběr postavy
     players_nearby: '{count, plural, =0 {V okolí nikdo není} one {V okolí je # hráč} few {V okolí jsou # hráči} other {V okolí je # hráčů}}'
-    controls_hint: 'Levé tlačítko: chůze, na tvora útok · pravé tlačítko: výběr cíle · F: útok · Tab: další cíl · Esc: zrušit cíl nebo herní nabídka · kolečko: přiblížení · Q/E nebo tažení pravým: otáčení kamery dokola · ↑/↓ nebo tažení pravým nahoru a dolů: náklon pohledu · X: zastavit · V: sednout si'
     # M4.2: shown when the server cut a long detour (`path.partial`).
     partial_path: Cesta k cíli vede oklikou, postava ujde kus cesty. Pak klikni znovu.
   combat:
@@ -214,10 +213,8 @@ ui.title:
   continue: Pokračovat
   signed_in_as: 'Přihlášený účet: {email}'
   settings: Nastavení
-  controls: Ovládání
   about: O hře
   logout: Odhlásit se
-  back: Zpět
   sound_on: Zapnout zvuk
   sound_off: Vypnout zvuk
   quality_toggle: 'Kvalita grafiky: {quality}'
@@ -253,7 +250,11 @@ ui.about:
 ui.lobby:
   title: Výběr postavy
   list_label: Postavy na účtu
-  slots: '{count, plural, one {# postava z {max}} few {# postavy z {max}} other {# postav z {max}}}'
+  # M4.9: counter without a preposition (z/ze), e.g. "Postavy: 2 / 3".
+  slots: 'Postavy: {count} / {max}'
+  # M4.9: shown instead of "Nová postava" once the account has the maximum (M4.11: plus
+  # ui.character_delete.slots_full_hint, a character can be deleted now).
+  slots_full: Víc postav na tomto účtu založit nejde.
   new_character: Nová postava
   cancel_create: Zrušit
   account: 'Účet: {email}'
@@ -267,7 +268,6 @@ ui.menu:
   title: Herní nabídka
   resume: Pokračovat ve hře
   settings: Nastavení
-  controls: Ovládání
   leave: Opustit svět
   logout: Odhlásit se
   close_hint: 'Esc: zavřít'
@@ -297,37 +297,25 @@ ui.settings:
   camera_sensitivity: Citlivost otáčení kamery
   camera_sensitivity_value: '{value, number, ::.00}×'
   camera_invert: Obrátit směr otáčení
-  reset: Obnovit výchozí
+  reset: Obnovit vše na výchozí
   close: Zavřít
   stored_note: Nastavení se ukládá jen v tomto prohlížeči.
 
+# Sections and fixed (mouse/Esc) rows of the key table in Nastavení → Ovládání (M4.11: the separate
+# "Ovládání" panel is gone; rebindable actions are ui.keybind.action.*).
 ui.controls:
-  title: Ovládání
-  close: Zavřít
   section_movement: Pohyb
   section_combat: Boj
   section_camera: Kamera
   section_interface: Mapa a okna
   move: Chůze na místo
   move_keys: Levé tlačítko na zem
-  stop: Zastavit
-  stop_keys: S
   select: Výběr cíle
   select_keys: Levé tlačítko na hráče, pravé tlačítko na kohokoli
-  tab_target: Další nejbližší cíl
-  tab_target_keys: Tab
-  attack: Útok na cíl
-  attack_keys: Levé tlačítko na tvora, F
   clear_target: Zrušit výběr cíle
   clear_target_keys: Esc
   zoom: Přiblížení a oddálení
   zoom_keys: Kolečko myši
-  rotate: Otočení kamery dokola (360°)
-  rotate_keys: Q / E, tažení pravým tlačítkem
-  tilt: Náklon pohledu (rozhlédnutí po krajině až pohled shora)
-  tilt_keys: ↑ / ↓, tažení pravým tlačítkem nahoru a dolů
-  character: Panel postavy
-  character_keys: C
   menu: Herní nabídka (bez vybraného cíle)
   menu_keys: Esc
 
@@ -411,7 +399,6 @@ ui.hud:
   ping: '{ms, number, integer} ms'
   ping_label: Odezva serveru
   ping_unknown: '– ms'
-  hint: '{map}: mapa · {character}: postava · {run}: běh · Esc: nabídka'
 
 ui.keybind:
   title: Klávesy
@@ -451,7 +438,7 @@ ui.keybind:
     camera_tilt_up: Pohled k obzoru
     camera_tilt_down: Pohled víc shora
     character: Panel postavy
-    map: Mapa zóny
+    map: Mapa světa
     minimap_zoom_in: Přiblížit minimapu
     minimap_zoom_out: Oddálit minimapu
     # Rebindable action `chat_toggle` (collapse the chat panel to a tab and back).
@@ -505,9 +492,6 @@ ui.steer:
   stop_moved: 'Zastavení je teď na klávese {key}, klávesa S chodí dozadu.'
   # Dev-only latency simulation (?lag=150 under the Vite dev server).
   lag_active: 'Simulovaná odezva {ms, number, integer} ms (jen pro vývoj)'
-  # Controls hint at the bottom of the world HUD (replaces ui.hud.hint since M4.6). M4.8:
-  # {clickAttack} is the setting controls.clickAttack (instant | second_click).
-  hint: 'Levé tlačítko: chůze, {clickAttack, select, second_click {na vybraného tvora útok} other {na tvora útok}} · {forward}{left}{back}{right}: pohyb · {sit}: sednout si · {map}: mapa · {character}: postava · {run}: běh · Esc: nabídka'
 
 ui.tutorial:
   title: První kroky
@@ -532,10 +516,10 @@ ui.tutorial:
     attack:
       title: Útok
       # M4.8: {click_attack} is the setting controls.clickAttack (instant | second_click).
-      text: '{click_attack, select, second_click {Klikni levým tlačítkem na tvora a vybereš ho, dalším kliknutím na vybraného tvora postava zaútočí} other {Klikni levým tlačítkem na tvora a postava zaútočí}}, vybraný cíl napadneš i klávesou {attack}. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou. Po boji si klávesou {sit} sedni, zdraví se vsedě obnovuje rychleji.'
+      text: '{click_attack, select, second_click {Klikni levým tlačítkem na tvora a vybereš ho, dalším kliknutím na vybraného tvora postava zaútočí} other {Klikni levým tlačítkem na tvora a postava zaútočí}}, vybraný cíl napadneš i klávesou {attack}. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou. Po boji si klávesou {sit} sedni, zdraví se vsedě obnovuje rychleji. Než vyrazíš dál, stejnou klávesou zase vstaň.'
     map:
       title: Mapa
-      text: 'Klávesou {map} otevřeš mapu zóny. Kliknutím do ní položíš špendlík.'
+      text: 'Klávesou {map} otevřeš mapu světa. Kliknutím do ní položíš špendlík.'
     character:
       title: Postava
       text: 'Klávesou {character} otevřeš panel postavy s úrovní a vlastnostmi.'
@@ -696,6 +680,9 @@ ui.gm:
 # SIT_REJECT_REASONS). Gender-neutral wording. Owner of the texts: client writer (W3).
 error.sit_dead: Tvoje postava je mrtvá, teď si sednout nemůže.
 error.sit_in_combat: Uprostřed boje si sednout nejde. Počkej pár sekund, až boj utichne.
+# M4.9: i18nKey of move_rejected (immobile), combat_rejected / loot_rejected (out_of_range) when the
+# character sits (protocol SIT_STAND_FIRST_I18N_KEY).
+error.sit_stand_first: Nejdřív vstaň.
 
 ui.mouse:
   # Settings → Controls: what a left click on a creature does (settings controls.clickAttack).
@@ -718,19 +705,24 @@ ui.rest:
   sit: Sednout si
   stand: Vstát
   button_hint: '{key}: sednout si nebo vstát. Vsedě se zdraví a mana obnovují rychleji.'
-  # HUD indicator while seated; factor = sit_state.regenFactor (balance.regen.sit_factor).
-  indicator: 'Odpočíváš (regenerace ×{factor})'
+  # M4.9: status line above the name on the nameplate of a seated character (the HUD indicator
+  # with the regeneration factor is gone). Own character / other players.
+  label_self: Odpočíváš
+  label_other: Odpočívá
+  # M4.9: a movement intent while seated (click, WASD, attack or pickup out of reach); {key} = the
+  # bound `sit` key. Without a bound key the client shows error.sit_stand_first.
+  stand_first: 'Nejdřív vstaň ({key}).'
   # Notice when a swing or damage stood the character up (sit_state.reason = attacked).
   stood_up_attacked: Útok tě vyrušil z odpočinku.
   # Line of the chat help (/help); the command itself is /sednout.
   chat_help: '/sednout – sednout si nebo vstát, /vstat – vstát'
 
-# HP/MP orbs and the action bar replacing the bottom vitals panel. Own dotted blocks right before
-# ui.credits; required keys: tools/content-build/src/action-bar-i18n-keys.ts. The orb titles, the
-# value inside ('cur / max'), the level badge and the rest indicator reuse ui.combat.hp|mp|bar_value,
-# ui.progress.level, ui.rest.*.
+# HP/MP gauges and the action bar replacing the bottom vitals panel (M4.8.1 orbs; M4.9 rune-crystal
+# gauges and 10 slots, the block keeps its name). Own dotted blocks right before ui.credits;
+# required keys: tools/content-build/src/action-bar-i18n-keys.ts. The gauge titles, the value
+# (current over maximum) and the level badge reuse ui.combat.hp|mp|bar_value, ui.progress.level.
 ui.orbs:
-  # aria-valuetext of the orbs (role=meter).
+  # aria-valuetext of the HP / MP gauges (role=meter).
   hp_valuetext: 'Zdraví {value} z {max}'
   mp_valuetext: 'Mana {value} z {max}'
   # Screen-reader note when health drops under 25 %.
@@ -994,6 +986,11 @@ ui.skills:
   action_hotbar_3: Pozice 3 na liště
   action_hotbar_4: Pozice 4 na liště
   action_hotbar_5: Pozice 5 na liště
+  action_hotbar_6: Pozice 6 na liště
+  action_hotbar_7: Pozice 7 na liště
+  action_hotbar_8: Pozice 8 na liště
+  action_hotbar_9: Pozice 9 na liště
+  action_hotbar_10: Pozice 10 na liště
   action_target_attacker: Zaměřit toho, kdo na mě útočí
   # Skill book rows and tooltips.
   level_required: 'Od úrovně {level}'
@@ -1117,6 +1114,569 @@ ui.gm.result.invalid_factor: 'Násobek může být nejvýš {max, number}.'
 ui.gm.result.events_disabled: Události nejsou v obsahu hry zapnuté.
 ui.gm.result.server_closed: Server se zavírá kvůli údržbě, událost teď spustit nejde.
 
+# --- M4.10 (docs/milestones/M4.10.md §9): automatic loot pickup, drops on the ground, usable items on
+# the action bar and the in-game admin menu „Správa hry“. Own dotted blocks right before ui.credits so
+# the parallel M4.9 merges cleanly. Gender-neutral wording. Owner of the texts: client writer (W3).
+ui.auto_loot:
+  setting: Automaticky sbírat kořist
+  setting_hint: 'Postava sama sebere kořist, kterou smí vzít, do vzdálenosti {radius, number} m.'
+  bag_full: 'Batoh je plný, {item} zůstává ležet.'
+ui.loot_ground:
+  expiring: Brzy zmizí
+  protected_other: Kořist jiné postavy (zatím chráněná)
+ui.hotbar_item:
+  to_bar: Na lištu
+  bar_full: Na liště není volné místo. Přetáhni předmět na konkrétní políčko.
+  count_title: '{count, plural, one {V batohu: # kus} few {V batohu: # kusy} other {V batohu: # kusů}}'
+  none_left: V batohu už žádný není.
+  tooltip_use: 'Použít: {item}'
+error.hotbar_not_usable: Na lištu jde dát jen předmět, který se dá použít.
+ui.keybind.action.admin_menu: Správa hry
+ui.admin:
+  title: Správa hry
+  menu_item: Správa hry
+  close: Zavřít
+  tab_players: Hráči
+  tab_announce: Oznámení
+  tab_events: Události
+  tab_maintenance: Údržba
+  pending: Odesílám…
+  players_refresh: Obnovit
+  players_empty: V zóně teď nikdo není.
+  players_count: '{count, plural, one {Ve hře je # postava.} few {Ve hře jsou # postavy.} other {Ve hře je # postav.}}'
+  players_truncated: 'Zobrazeno prvních {shown} z {total}.'
+  col_name: Jméno
+  col_level: Úroveň
+  col_area: Oblast
+  col_status: Stav
+  col_actions: Akce
+  area_none: mimo oblasti
+  role_player: Hráč
+  role_gm: GM
+  role_admin: Admin
+  own_tag: ty
+  status_ok: v pořádku
+  status_dead: mrtvá postava
+  status_muted: 'umlčeno do {at, date, short} {at, time, short}'
+  status_muted_permanent: umlčeno natrvalo
+  action_teleport_to: Přesunout se
+  action_summon: Přivolat
+  action_mute_custom: Umlčet…
+  action_unmute: Zrušit umlčení
+  action_kick: Odpojit…
+  action_give: Dát předmět…
+  mute_title: 'Umlčet postavu {name}'
+  mute_reason: Důvod (nepovinné)
+  mute_confirm: Umlčet
+  kick_title: 'Odpojit postavu {name}?'
+  kick_text: Postava hned zmizí ze světa a hráč se může znovu přihlásit.
+  kick_reason: Důvod (nepovinné)
+  kick_confirm: Odpojit
+  give_title: 'Dát předmět postavě {name}'
+  give_search: Hledat předmět
+  give_item: Předmět
+  give_qty: 'Počet (1–{max})'
+  give_confirm: Dát předmět
+  confirm: Potvrdit
+  cancel: Zrušit
+  announce_label: Oznámení pro celou zónu
+  announce_hint: 'Objeví se všem v kanálu Systém. Nejvýš {max} znaků.'
+  announce_send: Odeslat oznámení
+  events_invasions: Invaze
+  events_none: V obsahu hry nejsou žádné invaze.
+  events_start: Spustit
+  events_stop: Ukončit invazi
+  events_state_none: Žádná invaze teď neprobíhá.
+  events_state: 'Probíhá: {name}'
+  events_xp_label: Násobek zkušeností
+  events_xp_hint: 'Od 1 do {max, number}, jedno desetinné místo.'
+  events_xp_set: Nastavit
+  events_xp_off: Vypnout ruční násobek
+  events_xp_current: 'Teď platí ×{factor, number}'
+  events_xp_none: Zkušenosti teď nejsou zvýšené.
+  maintenance_minutes: Za kolik minut
+  maintenance_reason: Důvod
+  maintenance_reason_none: bez uvedení důvodu
+  maintenance_announce: Ohlásit údržbu
+  maintenance_cancel: Zrušit ohlášenou údržbu
+  maintenance_none: Žádná údržba není ohlášená.
+  maintenance_scheduled: 'Údržba je ohlášená na {at, date, short} v {at, time, short}.'
+  maintenance_admin_only: Údržbu může ohlásit jen administrátor.
+  give_no_match: Hledanému textu neodpovídá žádný předmět.
+  invalid_number: 'Zadej celé číslo od {min} do {max}.'
+  announce_invalid: 'Oznámení musí mít 1 až {max} znaků běžného textu bez zalomení řádku.'
+  reason_update: Nová verze hry
+  reason_fix: Oprava chyby
+  reason_database: Údržba databáze
+  reason_hardware: Údržba serveru
+ui.gm.result.who: '{count, plural, one {Ve hře je # postava.} few {Ve hře jsou # postavy.} other {Ve hře je # postav.}}'
+ui.gm.result.maintenance_announced: '{minutes, plural, one {Údržba je ohlášená za # minutu.} few {Údržba je ohlášená za # minuty.} other {Údržba je ohlášená za # minut.}}'
+ui.gm.result.maintenance_cancelled: Ohlášená údržba je zrušená.
+ui.gm.result.admin_only: Tohle smí jen administrátor.
+ui.gm.result.maintenance_open: 'Údržba už je ohlášená (na {at, date, short} v {at, time, short}). Nejdřív ji zruš.'
+ui.gm.result.no_maintenance: Žádná údržba není ohlášená.
+ui.gm.result.maintenance_disabled: Ohlašování údržby není na tomto serveru dostupné.
+
+# M6.2 "Větší svět" (docs/milestones/M6.2.md §14, docs/world/greenhollow-world.md). Own dotted blocks
+# right before ui.credits, so the parallel M4.9 and M4.10 merge cleanly. Owners: W1 the world names
+# (area, waystone, sign), W2 the mobs and items, W5 the UI and error texts (ui.travel, ui.discovery,
+# ui.atlas, ui.world, error.travel_*); required UI keys: tools/content-build/src/world-i18n-keys.ts.
+# Designer stubs: final wording may change, ids may not. Gender-neutral wording (content:check).
+area.greenhollow.valley: Zelená úžlabina
+area.greenhollow.glades: Jelení paseky
+area.greenhollow.heath: Vřesové návrší
+area.greenhollow.lake: Lesklé jezero
+area.greenhollow.marsh: Mlžná blata
+area.greenhollow.dusk_forest: Šerý hvozd
+area.greenhollow.alder_wood: Černé olšiny
+area.greenhollow.highland: Hřbetní skály
+area.greenhollow.barrow_vale: Údolí mohyl
+area.greenhollow.ash_waste: Popelavá pustina
+area.greenhollow.rakosna: Osada Rákosná
+area.greenhollow.sedlo: Stanoviště Sedlo
+area.greenhollow.hlaska_camp: Tábor u Hlásky
+area.greenhollow.smolna_hut: Smolná huť
+area.greenhollow.rakosna_south: Rákosná jih
+area.greenhollow.linden_gate: Lipová brána
+area.greenhollow.forest_cut: Lesní průsek
+area.greenhollow.brook_gorge: Potoční soutěska
+area.greenhollow.resin_gate: Smolná brána
+area.greenhollow.stone_table: Kamenný stůl
+area.greenhollow.vista_valley: Vyhlídka nad úžlabinou
+area.greenhollow.stag_isle: Ostrůvek se sochou jelena
+area.greenhollow.drowned_chapel: Utopená kaple
+area.greenhollow.giant_fir: Obří jedle
+area.greenhollow.hermit_cave: Poustevníkova sluj
+area.greenhollow.alder_ford: Olšový brod
+area.greenhollow.fox_den: Liščí doupě
+area.greenhollow.white_ribbon: Bílá stužka
+area.greenhollow.vista_ridge: Vyhlídka na Hřebeni
+area.greenhollow.eagle_ledge: Orlí římsa
+area.greenhollow.stone_bridge: Kamenný most
+area.greenhollow.stone_circle: Kamenný kruh
+area.greenhollow.great_arch: Velký oblouk
+area.greenhollow.forgotten_barrow: Zapomenutá mohyla
+area.greenhollow.black_watch: Černá Hláska
+area.greenhollow.broken_gate: Pobořená brána
+area.greenhollow.ash_cauldron: Popelný kotel
+waystone.lipovec.name: Lipovec
+waystone.paseky.name: Smolná huť
+waystone.navrsi.name: Návrší
+waystone.rakosna.name: Rákosná
+waystone.blata.name: Blata
+waystone.hvozd.name: Hvozd
+waystone.sedlo.name: Sedlo
+waystone.mohyly.name: Mohyly
+waystone.hlaska.name: U Hlásky
+sign.to_lipovec: Lipovec
+sign.to_linden_gate: Lipová brána
+sign.to_glades: Jelení paseky · úr. 5–8
+sign.to_smolna: Smolná huť
+sign.to_heath: Vřesové návrší · úr. 5–8
+sign.to_rakosna: Osada Rákosná
+sign.to_lake: Lesklé jezero · úr. 8–11
+sign.to_marsh: Mlžná blata · úr. 8–11
+sign.to_dusk_forest: Šerý hvozd · úr. 10–14
+sign.to_alder_wood: Černé olšiny · úr. 11–14
+sign.to_highland: Hřbetní skály · úr. 12–16
+sign.to_sedlo: Stanoviště Sedlo
+sign.to_barrow_vale: Údolí mohyl · úr. 13–16
+sign.to_ash_waste: Popelavá pustina · úr. 16–20
+sign.to_hlaska: Tábor u Hlásky
+mob.glade_doe.name: Lesní laň
+mob.russet_fox.name: Ryšavá liška
+mob.glade_boar.name: Paseční kanec
+mob.whitehead_stag.name: Bělohlavý jelen
+mob.heath_vole.name: Vřesový norník
+mob.heath_viper.name: Vřesová zmije
+mob.heath_hornet.name: Vřesovištní sršeň
+mob.hornet_queen.name: Sršní královna
+mob.reed_toad.name: Rákosní ropucha
+mob.shore_shellback.name: Pobřežní krunýřník
+mob.mud_boar.name: Bahenní kanec
+mob.water_snake.name: Vodní užovka
+mob.reed_lady.name: Paní rákosí
+mob.bog_toad.name: Blatní kuňka
+mob.peat_snake.name: Rašelinná užovka
+mob.reed_spider.name: Rákosní pavouk
+mob.old_bogmother.name: Stará blatnice
+mob.dusk_wolf.name: Šerovlk
+mob.grove_weaver.name: Hvozdní tkadlena
+mob.moss_stag.name: Mechový jelen
+mob.ancient_whitehorn.name: Prastarý bělorožec
+mob.alder_wolf.name: Olšový vlk
+mob.root_weaver.name: Kořenová snovačka
+mob.mist_fox.name: Mlžná liška
+mob.oneeyed_greyback.name: Jednooký šedohřbet
+mob.crag_aurochs.name: Skalní tur
+mob.granite_shell.name: Žulový krunýř
+mob.ridge_wolf.name: Hřebenový vlk
+mob.stoneback_colossus.name: Kamenohřbetý kolos
+mob.barrow_viper.name: Mohylová zmije
+mob.grey_hornet.name: Šedá sršeň
+mob.barrow_fox.name: Mohylová liška
+mob.arch_warden.name: Strážce oblouku
+mob.ember_hound.name: Žhavý pes
+mob.slag_boar.name: Struskový kanec
+mob.ash_crawler.name: Popelavý lezoun
+mob.ash_foreman.name: Popelavý předák
+mob.ash_lord.name: Popelavý vládce
+item.glade_mace.name: Pasecký palcát
+item.glade_staff.name: Pasecká hůl
+item.glade_shield.name: Pasecký štít
+item.glade_hood.name: Pasecká kápě
+item.glade_jerkin.name: Pasecká kazajka
+item.glade_leggings.name: Pasecké nohavice
+item.ridge_mace.name: Hřebenový palcát
+item.ridge_staff.name: Hřebenová hůl
+item.ridge_shield.name: Hřebenový štít
+item.ridge_helm.name: Hřebenová přilba
+item.ridge_armor.name: Hřebenová zbroj
+item.ridge_leggings.name: Hřebenové nohavice
+item.ashen_mace.name: Popelavý palcát
+item.ashen_staff.name: Popelavá hůl
+item.ashen_shield.name: Popelavý štít
+item.ashen_helm.name: Popelavá přilba
+item.ashen_armor.name: Popelavá zbroj
+item.ashen_leggings.name: Popelavé nohavice
+item.doe_hide.name: Laní kůže
+item.hornet_sting.name: Sršní žihadlo
+item.shore_shell.name: Pobřežní lastura
+item.bog_moss.name: Blatní mech
+item.dusk_pelt.name: Šerá kožešina
+item.alder_root.name: Olšový kořen
+item.granite_chip.name: Žulový úlomek
+item.barrow_shard.name: Mohylový střep
+item.ember_core.name: Žhavé jádro
+item.strong_healing_draught.name: Silný léčivý odvar
+item.strong_mana_tonic.name: Silný runový tonik
+skill.venom_bite:
+  name: Jedovaté kousnutí
+  desc: Kousnutí, které chvíli pálí jedem.
+skill.shell_harden:
+  name: Zpevnění krunýře
+  desc: Úder krunýřem, po kterém krunýř na chvíli ztvrdne.
+ui.travel:
+  panel_title: Cestovní kámen
+  panel_hint: Vyber objevený kámen, ke kterému chceš cestovat.
+  panel_hint_wait: Kameny ještě nabírají sílu. Cestovat půjde za chvíli.
+  travel_to: 'Cestovat: {name}'
+  channel: 'Cesta: {name}'
+  channel_hint: Pohyb, útok nebo zásah cestu přeruší.
+  interrupted: Cesta přes kámen se přerušila.
+  arrived: 'Jsi u kamene {name}.'
+  cooldown: '{seconds, plural, one {Kameny se nabíjejí, zbývá # sekunda.} few {Kameny se nabíjejí, zbývají # sekundy.} other {Kameny se nabíjejí, zbývá # sekund.}}'
+  ready: Připraveno k cestě
+  here: Tady stojíš
+  undiscovered: Zatím neobjeveno
+  respawn_at: 'Probouzíš se u kamene {name}.'
+  stand_near: Postav se k objevenému kameni a vyber cíl.
+  open_map: 'Mapa světa ({key})'
+ui.discovery:
+  toast_title: Objev
+  waystone: Cestovní kámen se probudil. Odteď k němu můžeš cestovat.
+  landmark: Nové místo zakreslené do mapy.
+  landmark_xp: '{xp, plural, one {Skryté místo: +# zkušenost} few {Skryté místo: +# zkušenosti} other {Skryté místo: +# zkušeností}}'
+  vista: Výhled do širého kraje. Rozhlédni se.
+  journal_waystone: 'Probuzený cestovní kámen: {name}'
+  journal_landmark: 'Objevené místo: {name}'
+ui.atlas:
+  title: Mapa světa
+  close: Zavřít mapu
+  legend_title: Legenda
+  legend_waystone: Cestovní kámen
+  legend_waystone_unknown: Neobjevený kámen
+  legend_town: Osada
+  legend_respawn: Bod oživení
+  legend_landmark: Pamětihodnost
+  legend_vista: Vyhlídka
+  legend_hidden: Objevené skryté místo
+  legend_you: Tvoje postava
+  legend_pin: Špendlík
+  region_levels_title: Barva úrovní krajů podle tvé úrovně
+  region_levels: 'úr. {min}–{max}'
+  region_level: 'úr. {level}'
+  stones_title: Cestovní kameny
+  waystone_tooltip: '{name} · cestovní kámen'
+  waystone_unknown_tooltip: Neobjevený cestovní kámen
+  waystone_travel_tooltip: 'Klikni a cestuj: {name}'
+  travel_hint: Klikni na objevený kámen v mapě nebo v seznamu a vydáš se na cestu.
+  explored: '{percent, number, percent} prozkoumáno'
+  zoom_in: Přiblížit mapu
+  zoom_out: Oddálit mapu
+  center_self: Najít postavu
+ui.world:
+  time_dawn: Svítání
+  time_day: Den
+  time_golden: Zlatá hodinka
+  time_dusk: Soumrak
+  time_night: Noc
+  weather_clear: Jasno
+  weather_cloudy: Oblačno
+  weather_rain: Déšť
+  weather_fog: Mlha
+  weather_ashstorm: Popelová bouře
+error.travel_unknown: Takový cestovní kámen tu není.
+error.travel_not_discovered: Ten kámen ještě neznáš. Nejdřív k němu dojdi.
+error.travel_not_at_waystone: Pro cestu se musíš postavit k objevenému cestovnímu kameni.
+error.travel_same: U tohoto kamene už stojíš.
+error.travel_dead: Mrtvá postava cestovat nemůže.
+error.travel_sitting: Nejdřív vstaň, pak můžeš cestovat.
+error.travel_in_combat: Uprostřed boje kámen neodpoví. Počkej, až boj utichne.
+error.travel_cooldown: '{seconds, plural, one {Kameny se ještě nabíjejí, zkus to za # sekundu.} few {Kameny se ještě nabíjejí, zkus to za # sekundy.} other {Kameny se ještě nabíjejí, zkus to za # sekund.}}'
+error.travel_busy: Cesta už probíhá.
+
+# --- M4.11 (docs/milestones/M4.11.md §10): HUD layout v2 (horizontal vitals, the window buttons
+# next to the action bar, status box toggle), settings tabs and character deletion (ADR 0042).
+# Own dotted blocks right before ui.credits so the parallel M6.2 merges cleanly; required keys:
+# tools/content-build/src/lobby-hud-i18n-keys.ts. Gender-neutral wording. Owner: settings writer.
+ui.hud_menu:
+  label: Okna
+  inventory: Inventář
+  character: Postava
+  skills: Dovednosti
+  map: Mapa
+  tooltip: '{label} ({key})'
+ui.status_box:
+  setting: Zobrazovat stavový panel
+  setting_hint: Připojení, jméno postavy, oblast a počet hráčů v levém horním rohu.
+  menu_status: 'Stav připojení: {status}'
+ui.settings_tabs:
+  label: Části nastavení
+ui.character_delete:
+  action: Smazat postavu
+  row_action: 'Smazat postavu {name}'
+  title: Smazat postavu?
+  warning: 'Postava {name} zmizí ze seznamu i ze světa spolu se všemi svými předměty a zlaťáky. Smazání nepůjde vrátit.'
+  prompt: 'Pro potvrzení napiš jméno postavy: {name}'
+  input_label: Jméno postavy
+  mismatch: Jméno se zatím neshoduje.
+  rule: Na velikosti písmen i diakritice záleží.
+  ready: Jméno souhlasí.
+  confirm: Smazat natrvalo
+  cancel: Ponechat
+  pending: Mažu postavu…
+  done: 'Postava {name} je smazaná.'
+  slots_full_hint: Pro novou postavu nejdřív některou smaž.
+ui.hud_level:
+  short: Úr.
+  tooltip: 'Úroveň {level} · zkušenosti {xp} / {next}'
+  tooltip_max: 'Úroveň {level} (nejvyšší)'
+ui.menu_hint:
+  controls_moved: Klávesy a ovládání najdeš v Nastavení → Ovládání.
+error.character_online: Postava je právě ve světě. Opusť svět a zkus to za chvíli znovu.
+error.character_confirm_mismatch: Napsané jméno se neshoduje se jménem postavy.
+
+# --- M4.12 (docs/milestones/M4.12.md §9): „Správa hry“ 2 – bug report inbox, in-game ban and unban,
+# account lookup (also offline), duration presets. Own dotted blocks right before ui.credits so the
+# parallel M4.11 / M6.2 merge cleanly. Gender-neutral wording. Owner of the texts: client writer (W2);
+# the ui.gm.result.* lines are rendered from GM_SUCCESS_KEYS / GM_REJECT_REASONS (params fixed).
+ui.admin.bugs:
+  tab: Hlášení chyb
+  tab_badge: '{count, plural, one {# nové hlášení} few {# nová hlášení} other {# nových hlášení}}'
+  filter_label: Zobrazit
+  filter_new: Nová
+  filter_seen: Přečtená
+  filter_resolved: Vyřešená
+  filter_all: Všechna
+  filter_count: '{label} ({count})'
+  refresh: Obnovit
+  load_more: Načíst starší
+  shown: 'Zobrazeno {shown} z {total}'
+  list_label: Seznam hlášení (mezi hlášeními se přesuneš šipkami ↑ a ↓)
+  empty: V tomto výběru není žádné hlášení.
+  select_hint: Vyber hlášení ze seznamu.
+  status_new: Nové
+  status_seen: Přečtené
+  status_resolved: Vyřešené
+  character_none: mimo svět
+  character_deleted: '{name} (smazaná postava)'
+  errors_count: '{count, plural, one {# chyba} few {# chyby} other {# chyb}}'
+  captured_errors: '{count, plural, =0 {bez zachycených chyb} one {# zachycená chyba} few {# zachycené chyby} other {# zachycených chyb}}'
+  detail_title: 'Hlášení {ref}'
+  field_created: Odesláno
+  field_status: Stav
+  field_status_changed: Stav změněn
+  field_category: Kategorie
+  field_character: Postava
+  field_account: Účet
+  field_zone: Zóna a pozice
+  field_client_version: Verze klienta
+  field_server_version: Verze serveru
+  field_viewport: Okno prohlížeče
+  field_user_agent: Prohlížeč (User-Agent)
+  field_description: Popis
+  field_errors: Chyby zachycené klientem
+  value_datetime: '{at, date, medium} {at, time, short}'
+  value_position: '{zone}, x {x}, z {z}'
+  value_place_area: '{area} ({zone}), x {x}, z {z}'
+  field_zone_id: Id zóny
+  field_errors_count: '{count, plural, one {Zachycená chyba (#)} few {Zachycené chyby (#)} other {Zachycené chyby (#)}}'
+  tech_details: Technické údaje
+  value_viewport: '{width} × {height} px'
+  value_unknown: neuvedeno
+  errors_none: Klient nezachytil žádné chyby.
+  error_kind_error: chyba
+  error_kind_unhandled_rejection: nezachycené odmítnutí
+  error_kind_console: konzole
+  mark_seen: Označit jako přečtené
+  mark_resolved: Označit jako vyřešené
+  mark_new: Vrátit mezi nová
+ui.admin.lookup:
+  title: Hráč podle jména
+  hint: Najde i postavu, která teď není ve hře. Umlčení a zákaz hry platí pro celý účet.
+  name: Jméno postavy
+  name_invalid: Jméno postavy může obsahovat jen písmena.
+  search: Vyhledat
+  online: ve hře
+  offline: mimo hru
+  banned: 'Zákaz hry do {at, date, medium} {at, time, short}'
+  banned_permanent: Zákaz hry natrvalo
+  not_banned: Bez zákazu hry
+  not_muted: Bez umlčení
+  history: Poslední sankce
+  history_empty: Účet zatím nemá žádné sankce.
+  kind_mute: Umlčení
+  kind_ban: Zákaz hry
+  placeholder: Hráč podle jména (i mimo hru)
+  card_online: 'Hráč ve hře: {name}'
+  card_offline: 'Hráč mimo hru: {name}'
+  hide: Skrýt
+  hide_label: Skrýt kartu hráče
+  details_short: 'Úroveň {level} · {class} ·'
+  account_label: účet
+  own_note: Vlastnímu účtu sankci dát nejde.
+  deleted_tag: smazaná postava
+  reused: Stejné jméno má nebo dřív měla i postava na jiném účtu. Než dáš sankci, porovnej účet se záznamem, podle kterého jednáš.
+  reused_open: 'Ukázat účet {account}'
+  protected_note: Účet má stejnou nebo vyšší roli než ty. Sankci mu může dát jen správce s vyšší rolí.
+  muted: 'Umlčeno do {at, date, medium} {at, time, short}'
+  muted_permanent: Umlčeno natrvalo
+ui.admin.ban:
+  action: Zakázat hru…
+  action_unban: Zrušit zákaz
+  title: 'Zakázat hru účtu postavy {name}'
+  text: Všechny postavy účtu se hned odpojí a přihlásit se nepůjde, dokud zákaz neskončí. Kratší zákaz už platný delší nezkrátí.
+  duration: Délka zákazu
+  custom: Vlastní počet dní
+  permanent: Natrvalo
+  reason: Důvod
+  reason_hint: Povinné. Uloží se do záznamu správy hry, hráč ho neuvidí.
+  reason_required: Napiš důvod zákazu.
+  reason_invalid: 'Důvod může mít nejvýš {max} znaků běžného textu bez zalomení řádku.'
+  duration_required: Vyber délku zákazu.
+  confirm: Zakázat hru
+  unban_title: 'Zrušit zákaz hry účtu postavy {name}?'
+  unban_text: Přihlásit se půjde hned.
+  unban_confirm: Zrušit zákaz
+  summary_until: 'Účet postavy {name} (a všechny jeho postavy) bude mít zákaz hry do {at, date, medium} {at, time, short}.'
+  summary_permanent: 'Účet postavy {name} (a všechny jeho postavy) bude mít zákaz hry natrvalo.'
+  permanent_ack: Rozumím, že zákaz hry natrvalo skončí jen ručním zrušením.
+ui.admin.duration:
+  minutes: '{count, plural, one {# minuta} few {# minuty} other {# minut}}'
+  hours: '{count, plural, one {# hodina} few {# hodiny} other {# hodin}}'
+  days: '{count, plural, one {# den} few {# dny} other {# dní}}'
+  custom: Vlastní
+  mute_label: Délka umlčení
+  mute_custom: Vlastní počet minut
+ui.admin.sanctions:
+  action: Sankce…
+  title: 'Sankce pro postavu {name}'
+  state: 'Stav: {state}'
+  text: Umlčení a zákaz hry platí pro celý účet, odpojení jen pro tuto postavu. Každá sankce se zapíše do záznamu správy hry.
+  mute_hint: Účet (všechny jeho postavy) nebude moct psát do chatu.
+  unmute_hint: Účet bude zase moct psát do chatu.
+  kick_hint: Postava hned zmizí ze světa, hráč se může vrátit.
+  ban_hint: Všechny postavy účtu se odpojí a přihlásit se nepůjde.
+  tooltip: 'Nabídne: {list}'
+  reused_note: 'Stejné jméno má nebo dřív měla i postava na jiném účtu. Tahle sankce platí pro účet {account}.'
+  short_mute: umlčet
+  short_unmute: zrušit umlčení
+  short_kick: odpojit
+  short_ban: zakázat hru
+  rank_protected: Chráněno rolí
+  rank_protected_hint: Účet má stejnou nebo vyšší roli než ty. Sankci mu může dát jen správce s vyšší rolí.
+ui.admin.form:
+  xp_factor: 'Násobek (1–{max, number})'
+  xp_placeholder: např. 1,5
+# M4.12 round 2 (docs/milestones/M4.12.md §16): history lists, dialog wording, copy action.
+ui.admin.dialog:
+  back: Zpět
+ui.admin.mute:
+  summary_until: 'Účet postavy {name} (a všechny jeho postavy) nebude moct psát do chatu do {at, date, medium} {at, time, short}.'
+ui.admin.tools:
+  copy: kopírovat
+  copied: zkopírováno
+  copy_account_hint: Zkopíruje začátek id účtu (najdeš podle něj účet v konzoli a v záznamu správy hry).
+ui.admin.maintenance_form:
+  unit: min
+  presets: Rychlá volba
+  minutes_hint: 'Za kolik minut od teď údržba začne: nejméně 1, nejvýš {max, number} (24 hodin).'
+ui.admin.history:
+  announcements: Poslední oznámení
+  announcements_empty: Zatím nikdo nic neoznámil.
+  maintenance: Poslední údržby
+  maintenance_empty: Zatím nebyla ohlášená žádná údržba.
+  col_when: Kdy
+  col_by: Kdo
+  col_text: Text
+  col_kind: Druh
+  col_period: Období
+  col_state: Stav
+  col_reason: Důvod
+  col_shutdown: Začátek údržby
+  col_reason_maintenance: Důvod
+  col_announced: Ohlášeno
+  datetime: '{at, date, medium} {at, time, short}'
+  period: '{from, date, medium} {from, time, short} – {until, date, medium} {until, time, short}'
+  period_open: '{from, date, medium} {from, time, short} – bez konce'
+  state_active: platí
+  state_expired: vypršelo
+  state_revoked: 'zrušeno {at, date, medium}'
+  reason_none: bez uvedení důvodu
+  by_gm: '{name} (ve hře)'
+  by_cli: konzole (CLI)
+  by_cli_operator: 'konzole (CLI, {operator})'
+  by_other: '{by}'
+  announced: '{at, date, medium} {at, time, short}, {by}'
+  maintenance_scheduled: naplánovaná
+  maintenance_closing: probíhá
+  maintenance_cancelled: 'zrušená {at, date, medium}'
+  maintenance_completed: proběhla
+  status_muted: 'umlčeno do {at, date, medium} {at, time, short}'
+ui.gm.result.banned: '{days, plural, one {Účet postavy {name} má zákaz hry na # den.} few {Účet postavy {name} má zákaz hry na # dny.} other {Účet postavy {name} má zákaz hry na # dní.}}'
+ui.gm.result.banned_permanent: 'Účet postavy {name} má zákaz hry natrvalo.'
+ui.gm.result.unbanned: 'Zákaz hry účtu postavy {name} je zrušený.'
+ui.gm.result.not_banned: 'Účet postavy {name} nemá zákaz hry.'
+ui.gm.result.player_found: 'Nalezeno: {name}.'
+ui.gm.result.bug_reports_listed: '{count, plural, one {Načteno # hlášení.} few {Načtena # hlášení.} other {Načteno # hlášení.}}'
+ui.gm.result.bug_report_shown: 'Hlášení {ref}.'
+ui.gm.result.bug_report_marked: '{status, select, new {Hlášení {ref} je zase mezi novými.} seen {Hlášení {ref} je označené jako přečtené.} other {Hlášení {ref} je vyřešené.}}'
+ui.gm.result.bug_report_not_found: Hlášení už neexistuje (mohlo se smazat po uplynutí doby uchování).
+ui.gm.result.bug_reports_disabled: Hlášení chyb nejsou na tomto serveru dostupná.
+ui.gm.result.announce_history: '{count, plural, one {Načteno # oznámení.} few {Načtena # oznámení.} other {Načteno # oznámení.}}'
+ui.gm.result.maintenance_history: '{count, plural, one {Načten # záznam o údržbě.} few {Načteny # záznamy o údržbě.} other {Načteno # záznamů o údržbě.}}'
+# M4.12 round 3 (docs/milestones/M4.12.md §17): fixed action columns, what keeps a confirm
+# disabled, buttons that follow the state, the item list of „Dát předmět“.
+ui.admin.slots:
+  own: Tvoje postava
+  own_hint: Tohle je tvoje postava.
+  off_hint: Tahle akce teď u této postavy nejde.
+  summon_protected_hint: Přivolat jde jen postavu s nižší rolí, než máš ty.
+  unmute_inline: zrušit
+ui.admin.confirm_needs:
+  permanent_ack: Zaškrtni, že rozumíš zákazu hry natrvalo.
+  item: Vyber předmět ze seznamu.
+ui.admin.state_hints:
+  invasion_running: Už probíhá invaze. Další spustíš, až ji ukončíš.
+  xp_scheduled: Násobek teď platí podle rozvrhu, ručně se vypnout nedá.
+  xp_current_schedule: 'Teď platí ×{factor, number} podle rozvrhu.'
+  maintenance_scheduled: 'Údržba je ohlášená na {at, date, medium} {at, time, short}.'
+  maintenance_open: Údržba už je ohlášená. Novou ohlásíš, až tu současnou zrušíš.
+ui.admin.pick:
+  currency: Peníze
+  search_placeholder: Název nebo id předmětu
+
 # M4.3: asset credits in the "O hře" panel. M4.8.1: the panel shows only the title and intro;
 # the per-pack list is gone (the full list stays in the shipped /CREDITS.md, no longer linked).
 ui.credits:
@@ -1166,7 +1726,8 @@ currency:
 
 zone:
   greenhollow:
-    name: Zelená úžlabina
+    # M6.2: the zone grew to 1024 m; the old valley is the area `valley` (Zelená úžlabina).
+    name: Lipovské pomezí
 
 mob:
   thornback_boar:

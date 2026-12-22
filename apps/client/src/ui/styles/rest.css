@@ -1,0 +1,20 @@
+/* M4.9 (docs/milestones/M4.9.md §5.2): the seated label above a player's name on its nameplate
+   ("Odpočíváš" on the own character, "Odpočívá" on others; render/players.ts). Small italic muted
+   gold text with the nameplate's text shadow; the nameplate box itself is shared with hud.css. */
+
+.nameplate__status {
+  margin-bottom: -1px;
+  font-size: 10px;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: #e6cf8f;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 4px rgb(0 0 0 / 70%);
+}
+
+.nameplate__status[hidden] {
+  display: none;
+}

@@ -35,6 +35,17 @@ declare module '../../core/events' {
       kind: 'restore_hp' | 'restore_mp';
       amount: number;
     };
+    /**
+     * M4.10 (review correctness-1): a deferred player intent (`DeferredIntent`) ran after the
+     * background mutation settled and was refused. Server: `inventory_rejected` like a refused
+     * command of the tick report (`type` = the command type, `reason` = `INVENTORY_ERRORS`).
+     */
+    'inventory.intent_rejected': {
+      entity: EntityId;
+      type: string;
+      payload: unknown;
+      reason: string;
+    };
     /** `inventory.reload` replaced the view (the server sends a full `inventory`). */
     'inventory.reloaded': { entity: EntityId; revision: number };
   }

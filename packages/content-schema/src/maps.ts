@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { contentId, I18nKey, NonNegativeInt, Positive, PositiveInt } from './common';
+import { BiomeGridSchema, HeightFieldSchema } from './world';
 
 export const MapId = contentId('map');
 export type MapId = z.output<typeof MapId>;
@@ -44,6 +45,10 @@ export const SCENE_GROUND_CELL_SIZE_M = 1;
  * tile ids, so new types are only ever appended. M4.2 adds `ford`: a walkable shallow crossing of
  * a stream, drawn differently from deep `water` (which must always be blocked); walking speed is
  * the same as on any other walkable ground.
+ * M6.2 (docs/milestones/M6.2.md §3.5) appends `sand`, `mud`, `heath` (walkable), `boardwalk`
+ * (walkable plank walk, painted over water like `bridge`), `ash` (walkable), `ember` (glowing
+ * crack, always blocked) and `snow` (peaks, always blocked). The client draws them with tinted
+ * existing textures (no new texture files).
  */
 export const GROUND_TYPES = [
   'grass',
@@ -54,6 +59,14 @@ export const GROUND_TYPES = [
   'rock',
   'bridge',
   'ford',
+  // --- M6.2 ---
+  'sand',
+  'mud',
+  'heath',
+  'boardwalk',
+  'ash',
+  'ember',
+  'snow',
 ] as const;
 export const GroundTypeSchema = z.enum(GROUND_TYPES);
 export type GroundType = z.output<typeof GroundTypeSchema>;
@@ -63,6 +76,11 @@ export type GroundType = z.output<typeof GroundTypeSchema>;
  * (`house`, `wall`, `gate`, `fence`, `bridge`, `stall`) use `width`/`depth`/`height`. M4.2 adds
  * `signpost`: one direction board with a translated label (`label_key`), pointing along `rot`.
  * M4.3 adds `ruin_tower`: a ruined watchtower (sized like `house`; drawn from a ruin model).
+ * M6.2 (docs/milestones/M6.2.md §3.6) appends 18 models: `waystone` (one per zone waystone),
+ * trees `tree_giant`, `tree_dead`, `tree_twisted`, `tree_birch`, `reeds`, ruins `ruin_arch`,
+ * `ruin_wall`, `ruin_column`, `statue_stag`, `standing_stone`, settlement pieces `dock`,
+ * `fortress_tower`, `fortress_wall`, `palisade`, `campfire`, `tent` and the backdrop `waterfall`
+ * (sized: `width` = fall width, `height` = drop). Collision radii: docs/maps.md.
  */
 export const PROP_MODELS = [
   'tree_pine',
@@ -79,6 +97,25 @@ export const PROP_MODELS = [
   'stall',
   'signpost',
   'ruin_tower',
+  // --- M6.2 ---
+  'waystone',
+  'tree_giant',
+  'tree_dead',
+  'tree_twisted',
+  'tree_birch',
+  'reeds',
+  'ruin_arch',
+  'ruin_wall',
+  'ruin_column',
+  'statue_stag',
+  'standing_stone',
+  'dock',
+  'fortress_tower',
+  'fortress_wall',
+  'palisade',
+  'campfire',
+  'tent',
+  'waterfall',
 ] as const;
 export const PropModelSchema = z.enum(PROP_MODELS);
 export type PropModel = z.output<typeof PropModelSchema>;
@@ -210,6 +247,16 @@ export const ZoneMapSchema = z
     spawns: z.array(MapSpawnSchema),
     areas: z.array(MapAreaSchema),
     props: z.array(MapPropSchema),
+    /**
+     * M6.2 (ADR 0039): client-visual height field from `content/maps/<name>.height.png`; absent =
+     * flat (y = 0 plus the cosmetic ground noise of M4.3). Server and sim ignore it.
+     */
+    height: HeightFieldSchema.optional(),
+    /**
+     * M6.2: region biome per 8 m cell from the Tiled tile layer `biome`; absent = everything is
+     * `valley`. Client only (scatter presets, mood, particles, atlas tint).
+     */
+    biome: BiomeGridSchema.optional(),
   })
   .superRefine((map, ctx) => {
     const sameSize = (cols: number, rows: number, cell: number, path: string) => {
@@ -226,6 +273,21 @@ export const ZoneMapSchema = z
     };
     sameSize(map.nav.cols, map.nav.rows, map.nav.cell_size_m, 'nav');
     sameSize(map.ground.cols, map.ground.rows, map.ground.cell_size_m, 'ground');
+    if (map.biome) sameSize(map.biome.cols, map.biome.rows, map.biome.cell_size_m, 'biome');
+    if (map.height) {
+      // Samples sit on the cell corners: (cols - 1) * spacing = width.
+      const { cols, rows, spacing_m: spacing } = map.height;
+      if (
+        Math.abs((cols - 1) * spacing - map.width_m) > 1e-9 ||
+        Math.abs((rows - 1) * spacing - map.depth_m) > 1e-9
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['height'],
+          message: `${cols}x${rows} samples every ${spacing} m do not span ${map.width_m}x${map.depth_m} m`,
+        });
+      }
+    }
   });
 export type ZoneMap = z.output<typeof ZoneMapSchema>;
 

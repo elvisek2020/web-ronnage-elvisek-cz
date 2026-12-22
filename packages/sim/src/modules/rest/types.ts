@@ -33,7 +33,8 @@ export type RestError = (typeof REST_ERRORS)[keyof typeof REST_ERRORS];
 
 /**
  * Why the seated state changed (event `rest.sit_changed`, protocol `SIT_CHANGE_REASONS`):
- * `command` = own `rest.sit`; `action` = own movement or attack stood the character up;
+ * `command` = own `rest.sit`; `action` = own attack in reach or skill use stood the character up
+ * (M4.9: own movement no longer does, it is refused while seated);
  * `attacked` = a swing at it (hit or miss) or damage; `died` = death while seated.
  */
 export type SitChangeReason = 'command' | 'action' | 'attacked' | 'died';

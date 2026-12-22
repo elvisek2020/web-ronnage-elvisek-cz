@@ -11,6 +11,7 @@ import { defaultZoneId, loadContentBundle } from './content';
 import { createLogger, type Logger } from './logger';
 import { createEmailVerificationGate } from './auth/email-verification';
 import { createAccessTokenService } from './auth/tokens';
+import { CharacterDeletionGate } from './characters/presence-gate';
 import { CharacterSaveBarrier } from './characters/save-barrier';
 import { DEFAULT_HTTP_RATE_LIMITS, scaleRateLimits } from './http/rate-limit';
 import { startHousekeeping } from './housekeeping';
@@ -29,6 +30,7 @@ import {
   createBugReportRepository,
   createCharacterRepository,
   createDatabase,
+  createDiscoveryRepository,
   createEmailVerificationRepository,
   createHotbarRepository,
   createInventoryRepository,
@@ -103,8 +105,10 @@ async function main(config: Config, log: Logger): Promise<void> {
   // P1.2 (docs/milestones/P1.2.md §5): heat map store (also cleaned by housekeeping) and the
   // maintenance window monitor (zone room notices/drain + GET /api/meta).
   const telemetryHeat = createTelemetryHeatRepository(database.db);
+  // M4.10 (ADR 0037): the same repository also backs the admin menu's maintenance commands.
+  const maintenanceRepository = createMaintenanceRepository(database.db);
   const maintenance = createMaintenanceMonitor({
-    repository: createMaintenanceRepository(database.db),
+    repository: maintenanceRepository,
     intervalMs: config.MAINTENANCE_POLL_INTERVAL_S * 1000,
     now: Date.now,
     logger: log,
@@ -153,11 +157,16 @@ async function main(config: Config, log: Logger): Promise<void> {
     autosaveIntervalS: config.AUTOSAVE_INTERVAL_S,
     // M4.2 §7.2: one per process; createGameServer hands it to the HTTP API too.
     saveBarrier: new CharacterSaveBarrier(),
+    // M4.11 (ADR 0042): one per process; the room attaches itself, the HTTP API asks it (409).
+    characterGate: new CharacterDeletionGate(),
     moderation,
     moderationPollIntervalS: config.MODERATION_POLL_INTERVAL_S,
     // P1.2: announced maintenance and server telemetry.
     maintenance,
     maintenanceDrainTimeoutS: config.MAINTENANCE_DRAIN_TIMEOUT_S,
+    maintenanceRepository, // M4.10 admin menu
+    bugReports, // M4.12 admin menu inbox (same repository as the HTTP API and housekeeping)
+
     telemetry: {
       settings: {
         enabled: config.TELEMETRY_ENABLED,
@@ -170,6 +179,8 @@ async function main(config: Config, log: Logger): Promise<void> {
     inventory,
     // M7 (ADR 0032): action bars in `character_hotbar`.
     hotbars: createHotbarRepository(database.db),
+    // M6.2 (ADR 0040): discoveries in `character_discovery`.
+    discoveries: createDiscoveryRepository(database.db),
     // M5.1 (ADR 0033): event runs, manual XP boosts and the `events` CLI request queue.
     events: createEventRepository(database.db),
     eventsPollIntervalS: config.EVENTS_POLL_INTERVAL_S,

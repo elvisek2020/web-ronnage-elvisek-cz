@@ -5,9 +5,9 @@ import { standUp } from './standing';
  * M4.8.md §5.3 stand-up rules (ADR 0025 §8). Synchronous handlers, so a seated character stands up
  * in the same tick, before that tick's systems (movement advance, steering, swings, regen):
  *
- * - own `movement.started` (a clicked path or a combat approach path), own
- *   `movement.steer_intent` (a new WASD intent, never a heartbeat) and own
- *   `combat.auto_attack_started` → `action`;
+ * - own `combat.auto_attack_started` (an attack on a target in reach) → `action`;
+ * - own `movement.started` and own `movement.steer_intent` → `action`: defence in depth only since
+ *   M4.9, they cannot fire for a seated character any more (see below);
  * - `combat.attack_resolved` with the seated entity as `dst` (hit or miss) and `vitals.damaged`
  *   → `attacked`;
  * - `vitals.died` → `died` (defensive: the preceding `vitals.damaged` already stood it up);
@@ -15,7 +15,12 @@ import { standUp } from './standing';
  *   entity as `dst` (hit or miss) and `effects.applied` of a `debuff`/`dot` from another entity
  *   → `attacked`.
  *
- * There is no server-side "stand first" step: a refused move leaves the character seated.
+ * M4.9 (ADR 0025 addendum "nejdřív vstát"): there IS a server-side "stand first" rule. `sitDown`
+ * puts the `rest` holder into the `movement` `MoveHold` set, so every own movement intent of a
+ * seated character (`move_to`, a new WASD intent and its heartbeats, the approach path of an attack
+ * or a loot pickup) is refused with `held` and never stands it up; only `rest.sit {sit: false}`
+ * (`command`), an attack in reach or a skill use (`action`), being attacked or dying do. A loot
+ * pickup in range needs no movement and keeps the character seated (as in M4.8).
  * `standUp` is a no-op for standing entities, so each change emits exactly one `rest.sit_changed`.
  */
 export function subscribeRest(bus: EventBus, ctx: SimContext): void {

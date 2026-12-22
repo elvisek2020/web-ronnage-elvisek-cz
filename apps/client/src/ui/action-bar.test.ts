@@ -13,7 +13,7 @@ const state = (patch: Partial<ActionBarState> = {}): ActionBarState => ({
   ...initialActionBarState('melee'),
   catalog: TEST_SKILL_CATALOG,
   entries: defaultHotbar(TEST_SKILL_CATALOG, 'class.warden'),
-  slotKeys: ['1', '2', '3', '4', '5'],
+  slotKeys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'],
   attackKey: 'F',
   sitKey: 'V',
   sitState: { sitting: false, regenFactor: 3 },
@@ -31,10 +31,22 @@ const slot = (patch: Partial<ActionBarState>, index: number) => {
 };
 
 describe('action bar M7 slots', () => {
-  it('shows the hotbar entries in order with the slot keys (1–5)', () => {
+  it('shows the hotbar entries in order with the slot keys (M4.9: 1–9, 0)', () => {
     const slots = actionBarModel(state());
-    expect(slots.map((s) => s.kind)).toEqual(['attack', 'sit', 'skill', 'skill', 'skill']);
-    expect(slots.map((s) => s.keyHint)).toEqual(['1', '2', '3', '4', '5']);
+    expect(slots.map((s) => s.kind)).toEqual([
+      'attack',
+      'sit',
+      'skill',
+      'skill',
+      'skill',
+      'skill',
+      'empty',
+      'empty',
+      'empty',
+      'empty',
+    ]);
+    expect(slots.map((s) => s.keyHint)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']);
+    expect(slots.map((s) => s.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(slots[2]).toMatchObject({
       skillId: 'skill.heavy_blow',
       skillIcon: 'strike',

@@ -1,10 +1,13 @@
 /**
  * In-memory BugReportRepository (P1, docs/milestones/P1.md §4.2) with the Drizzle semantics, for
- * unit tests: newest first, reference prefix lookup (max 2 rows), optimistic `version` guard.
+ * unit tests: newest first, reference prefix lookup (max 2 rows), optimistic `version` guard, M4.12
+ * inbox (keyset `created_at DESC, id DESC`, character names from `setCharacterName`).
  */
 import { randomUUID } from 'node:crypto';
 import {
   BUG_REPORT_STATUSES,
+  clampInboxLimit,
+  type BugReportInboxRecord,
   type BugReportRecord,
   type BugReportRepository,
   type BugReportStatus,
@@ -20,6 +23,23 @@ export interface MemoryBugReportOptions extends MemoryRepositoryOptions {
 export interface MemoryBugReportRepository extends BugReportRepository {
   /** Test helper: every stored row, oldest first. */
   all(): BugReportRecord[];
+  /**
+   * Test helper (M4.12): the name of a character (the inbox LEFT JOIN) and whether it is
+   * soft-deleted (M4.11, it keeps its name); null = no such row. Unknown characters have no name.
+   */
+  setCharacterName(characterId: string, name: string | null, deleted?: boolean): void;
+  /**
+   * Test helper (M4.12): every later call of `method` rejects with a database-like error until
+   * called again with `false`.
+   */
+  failMethod(method: keyof BugReportRepository, fail?: boolean): void;
+}
+
+/** `ORDER BY created_at DESC, id DESC` (the inbox keyset order). */
+function newestFirstById(a: BugReportRecord, b: BugReportRecord): number {
+  const byTime = b.createdAt.getTime() - a.createdAt.getTime();
+  if (byTime !== 0) return byTime;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
 }
 
 /** Same order as `ORDER BY created_at DESC, id`. */
@@ -47,6 +67,20 @@ export function createMemoryBugReportRepository(
   const generateId = options.generateId ?? randomUUID;
   /** Insertion order = oldest first. */
   const rows: BugReportRecord[] = [];
+  const names = new Map<string, string | null>();
+  const deletedCharacters = new Set<string>();
+  const failing = new Set<keyof BugReportRepository>();
+
+  const failed = (method: keyof BugReportRepository): Promise<never> | null =>
+    failing.has(method)
+      ? Promise.reject(new Error(`memory bug report repository: ${method} failed (test)`))
+      : null;
+
+  const withName = (record: BugReportRecord): BugReportInboxRecord => ({
+    ...copy(record),
+    characterName: record.characterId === null ? null : (names.get(record.characterId) ?? null),
+    characterDeleted: record.characterId !== null && deletedCharacters.has(record.characterId),
+  });
 
   return {
     insert(input, now) {
@@ -79,6 +113,8 @@ export function createMemoryBugReportRepository(
     },
 
     setStatus(id, status, expectedVersion, now) {
+      const failure = failed('setStatus');
+      if (failure) return failure;
       if (!BUG_REPORT_STATUSES.includes(status)) {
         return Promise.reject(new Error(`invalid bug report status: ${String(status)}`));
       }
@@ -107,6 +143,8 @@ export function createMemoryBugReportRepository(
     },
 
     countByStatus() {
+      const failure = failed('countByStatus');
+      if (failure) return failure;
       const counts = Object.fromEntries(BUG_REPORT_STATUSES.map((status) => [status, 0])) as Record<
         BugReportStatus,
         number
@@ -115,8 +153,48 @@ export function createMemoryBugReportRepository(
       return Promise.resolve(counts);
     },
 
+    inbox(filter) {
+      const failure = failed('inbox');
+      if (failure) return failure;
+      const limit = clampInboxLimit(filter.limit);
+      const sorted = rows
+        .filter((row) => filter.status === undefined || row.status === filter.status)
+        .sort(newestFirstById);
+      let start = 0;
+      if (filter.before !== undefined) {
+        const cursor = rows.find((row) => row.id === filter.before?.toLowerCase());
+        if (!cursor) return Promise.resolve({ rows: [], hasMore: false });
+        // (created_at, id) < the cursor's: everything after it in the DESC order.
+        start = sorted.findIndex((row) => newestFirstById(cursor, row) < 0);
+        if (start < 0) start = sorted.length;
+      }
+      const page = sorted.slice(start, start + limit);
+      return Promise.resolve({
+        rows: page.map(withName),
+        hasMore: sorted.length > start + limit,
+      });
+    },
+
+    findById(id) {
+      const failure = failed('findById');
+      if (failure) return failure;
+      const row = rows.find((r) => r.id === id.toLowerCase());
+      return Promise.resolve(row ? withName(row) : null);
+    },
+
     all() {
       return rows.map(copy);
+    },
+
+    setCharacterName(characterId, name, deleted = false) {
+      names.set(characterId, name);
+      if (deleted) deletedCharacters.add(characterId);
+      else deletedCharacters.delete(characterId);
+    },
+
+    failMethod(method, fail = true) {
+      if (fail) failing.add(method);
+      else failing.delete(method);
     },
   };
 }

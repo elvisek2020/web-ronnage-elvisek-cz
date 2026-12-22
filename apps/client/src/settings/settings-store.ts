@@ -22,6 +22,15 @@
  * actions above, the M7 actions `hotbar_1`…`hotbar_5`, `target_attacker` and `skill_book` get
  * their default keys (1–5, T, K) only when no other stored action uses them
  * (`migrateBindingsToV5`, after the older migrations and the additive actions). No notice.
+ *
+ * Settings v6 (M4.9, docs/milestones/M4.9.md §5.5): the 10-slot action bar adds `hotbar_6`…
+ * `hotbar_10` (6–9, 0); each gets its default key only when no other stored action uses it
+ * (`migrateBindingsToV6`, after every older step, so a v4 record runs v5 and then v6). A stored
+ * entry, even an empty one, is a deliberate choice and is kept. No notice: the keys are listed in
+ * the controls (Nastavení → Ovládání).
+ * The same v6 also carries M4.10 (docs/milestones/M4.10.md §8.6): `migrateM410ToV6` (its own step,
+ * after M4.9's) gives `controls.autoLoot` its default (on) when the record has none and `admin_menu`
+ * F10 only when no other stored action uses it. No notice.
  */
 import {
   CAMERA_SENSITIVITY_MAX,
@@ -52,7 +61,9 @@ import {
   isBindableCode,
   KEY_ACTION_IDS,
   keyActionDef,
+  M410_KEY_ACTIONS,
   V5_KEY_ACTIONS,
+  V6_KEY_ACTIONS,
   type KeyActionId,
   type KeySlots,
 } from '../input/keymap';
@@ -227,6 +238,16 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
     ? V5_KEY_ACTIONS.filter((id) => !Object.hasOwn(stored, id))
     : [];
   for (const id of migrateV5) bindings[id] = [null, null];
+  // M4.9: the v6 actions (hotbar 6–10) likewise.
+  const migrateV6 = isRecord(source.bindings)
+    ? V6_KEY_ACTIONS.filter((id) => !Object.hasOwn(stored, id))
+    : [];
+  for (const id of migrateV6) bindings[id] = [null, null];
+  // M4.10: the v6 actions start empty too (assigned by `migrateM410ToV6` below).
+  const migrateM410 = isRecord(source.bindings)
+    ? M410_KEY_ACTIONS.filter((id) => !Object.hasOwn(stored, id))
+    : [];
+  for (const id of migrateM410) bindings[id] = [null, null];
   // M4.6: only a stored record that had bindings needs the v3 key migration (a v1 record without
   // `controls` already got the v3 defaults above).
   if (fromVersion < 3 && isRecord(source.bindings)) {
@@ -235,6 +256,9 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
   if (migrateV4) migrateBindingsToV4(bindings, stored);
   for (const id of additive) assignNewActionDefaults(bindings, stored, id);
   if (migrateV5.length > 0) migrateBindingsToV5(bindings, stored);
+  if (migrateV6.length > 0) migrateBindingsToV6(bindings, stored);
+  // M4.10 (settings v6): always last, so every older action keeps its keys.
+  const m410 = migrateM410ToV6(bindings, stored, source);
   return {
     controls: {
       bindings,
@@ -244,6 +268,7 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
         source.clickAttack === 'instant' || source.clickAttack === 'second_click'
           ? source.clickAttack
           : fallback.clickAttack,
+      autoLoot: m410.autoLoot,
     },
     stopMoved,
   };
@@ -360,6 +385,39 @@ export function migrateBindingsToV5(
   return V5_KEY_ACTIONS.filter((id) => assignNewActionDefaults(bindings, stored, id));
 }
 
+/**
+ * M4.9 settings v5 → v6 key migration (docs/milestones/M4.9.md §5.5), like `migrateBindingsToV5`:
+ * each of `V6_KEY_ACTIONS` (hotbar 6–10 on 6–9, 0) without a stored entry gets its default key only
+ * when no other action already uses it. Returns the actions that got their default key.
+ */
+export function migrateBindingsToV6(
+  bindings: Record<KeyActionId, KeySlots>,
+  stored: Readonly<Record<string, unknown>>,
+): KeyActionId[] {
+  return V6_KEY_ACTIONS.filter((id) => assignNewActionDefaults(bindings, stored, id));
+}
+
+/**
+ * M4.10 settings v5 → v6 step (docs/milestones/M4.10.md §8.6), in place on the salvaged
+ * `bindings` like `migrateBindingsToV5`: `admin_menu` without a stored entry gets F10 only when no
+ * other action uses it. `source` = the raw stored `controls` object: a stored boolean `autoLoot`
+ * is kept, anything else (absent in v5 records) becomes the default (on). Kept separate from the
+ * parallel M4.9 v6 step (hotbar 6–10); after the merge both run in the one v5 → v6 migration.
+ */
+export function migrateM410ToV6(
+  bindings: Record<KeyActionId, KeySlots>,
+  stored: Readonly<Record<string, unknown>>,
+  source: Readonly<Record<string, unknown>>,
+): { autoLoot: boolean; adminMenuBound: boolean } {
+  const adminMenuBound = M410_KEY_ACTIONS.map((id) =>
+    assignNewActionDefaults(bindings, stored, id),
+  ).some(Boolean);
+  return {
+    autoLoot: salvageBoolean(source.autoLoot, DEFAULT_SETTINGS.controls.autoLoot),
+    adminMenuBound,
+  };
+}
+
 /** A new action's default keys, each only when no other action uses that key (no conflict). */
 function assignNewActionDefaults(
   bindings: Record<KeyActionId, KeySlots>,
@@ -401,6 +459,8 @@ function salvageInterface(value: unknown): InterfaceSettings {
         ? zoom
         : fallback.minimapZoom,
     showPing: salvageBoolean(source.showPing, fallback.showPing),
+    // M4.11: added inside v6; missing = default (shown).
+    showStatus: salvageBoolean(source.showStatus, fallback.showStatus),
   };
 }
 

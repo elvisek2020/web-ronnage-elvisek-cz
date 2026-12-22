@@ -1,0 +1,27 @@
+# M6.2 (heath, docs/world/greenhollow-world.md §9): Named rare hornet queen of the heath (about 6 %).
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (wasp) and rank (rare).
+id: mob.hornet_queen
+name_key: mob.hornet_queen.name
+level: 9
+rank: rare
+appearance: { model: wasp, color: '#e8bf4c', scale: 1.8 }
+stats:
+  {
+    hp: 575,
+    mp: 0,
+    patk: 32,
+    pdef: 22,
+    matk: 0,
+    mdef: 18,
+    atk_speed: 1.5,
+    move_speed: 6.5,
+    attack_range: 1.8,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26 }
+xp: 1742
+sp: 145
+drop_table: drop.hornet_queen
+respawn_s: 15
+skills: [skill.venom_bite]

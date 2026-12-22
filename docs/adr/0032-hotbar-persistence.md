@@ -52,3 +52,20 @@ unavailable` a lišta v paměti zůstane, jak byla. `hotbar` přijde také po vs
 - Každé přetažení je jeden zápis do databáze (nejvýš 4/s na hráče, celá lišta má 5 řádků).
 - Další typy položek (předměty z M5, emoty) přidají novou hodnotu `type` (migrace kontroly)
   a člena unie `HotbarEntrySchema`.
+
+## Dodatek M4.9: deset pozic
+
+Uživatelská zpětná vazba po nočním vydání ([M4.9](../milestones/M4.9.md)): koule M4.8.1 nahradily
+užší runové krystaly a lišta má **10 pozic** (`balance.skills.hotbar_slots` 10, horní mez
+`HOTBAR_SLOT_BOUNDS` 2–10, klávesy `hotbar_1`…`hotbar_10` na 1–9 a 0, nastavení klienta v6).
+Protokol (`SKILL_PROTOCOL_LIMITS.maxHotbarSlots` 12) ani kontrola `slot` 0–11 v tabulce se
+nemění, takže bez migrace a bez zvýšení protokolu. Výchozí lišta (postava bez řádků) = útok,
+sednutí a pak dovednosti třídy v pořadí knihy (u pěti dovedností jsou poslední tři pozice
+prázdné). Uložená lišta se nedoplňuje: pozice 6–10 starších uložených lišt začnou prázdné.
+
+## Dodatek M4.10: předměty na liště
+
+Ve stejném vydání jako M4.9 přidal [ADR 0036](0036-hotbar-items.md) typ položky `item`
+(použitelný předmět): migrace `0011_m4_10_hotbar_items` rozšíří kontrolu
+`character_hotbar_type_ck` o `item` a protokol se zvýšil na v10. Tvrzení „bez migrace a bez
+zvýšení protokolu“ výše platí jen pro samotné rozšíření na 10 pozic.

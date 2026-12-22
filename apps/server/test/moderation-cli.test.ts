@@ -107,6 +107,8 @@ function fakeRepository() {
       return Promise.resolve(accounts.get(accountId)?.role ?? null);
     },
     staffStatusOf: notUsed,
+    findCharacterAccount: notUsed,
+    listAnnouncements: notUsed,
     statuses(ids, now) {
       maybeFail();
       return Promise.resolve(

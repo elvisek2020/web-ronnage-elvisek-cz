@@ -1,0 +1,8 @@
+# M6.2: regional material of marsh (sold to traders from M6).
+id: item.bog_moss
+name_key: item.bog_moss.name
+type: material
+rarity: common
+icon: herb
+price: 16
+stackable: true

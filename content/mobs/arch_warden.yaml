@@ -1,0 +1,27 @@
+# M6.2 (barrow_vale, docs/world/greenhollow-world.md §9): Named rare guardian beetle of the great arch (about 5 %).
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (beetle) and rank (rare).
+id: mob.arch_warden
+name_key: mob.arch_warden.name
+level: 16
+rank: rare
+appearance: { model: beetle, color: '#6f6a5a', scale: 2.6 }
+stats:
+  {
+    hp: 1890,
+    mp: 0,
+    patk: 46,
+    pdef: 72,
+    matk: 0,
+    mdef: 58,
+    atk_speed: 0.8,
+    move_speed: 3.8,
+    attack_range: 2.1,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 30 }
+xp: 4011
+sp: 334
+drop_table: drop.arch_warden
+respawn_s: 15
+skills: [skill.shell_harden]

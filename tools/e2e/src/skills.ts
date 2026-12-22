@@ -3,7 +3,8 @@
  * ADR 0031, ADR 0032): skills, cooldowns, effects and the server-side action bar.
  *
  * 1. A fresh verified warden joins: `skills.known` contains heavy_blow and iron_skin, `hotbar` is
- *    the default bar [attack, sit, heavy_blow, iron_skin, battle_cry].
+ *    the default bar [attack, sit, the five warden skills in book order, three empty slots] (M4.9:
+ *    10 slots, keys 1–9, 0).
  * 2. `skill_use iron_skin` -> own `effects` with the buff, `cooldowns` has iron_skin; an immediate
  *    second use -> `skill_rejected {cooldown}` (with the request's `seq`).
  * 3. The buff leaves the own `effects` within `duration_s` + 1.5 s.
@@ -11,8 +12,9 @@
  *    auto-attack swings (warden reach 1.8 m < 2.5 m skill range) `skill_use heavy_blow` -> a
  *    `combat_events` entry with `skill: 'skill.heavy_blow'` and `src` = self (a miss is retried
  *    after the cooldown, at most 3 tries); an immediate repeat -> `skill_rejected {cooldown}`.
- * 5. `hotbar_set` slot 4 -> attack, slot 3 -> null: each answered by the whole `hotbar`; a rune
- *    mage skill -> `hotbar_rejected {not_class_skill}`.
+ * 5. `hotbar_set` slot 4 -> attack, slot 3 -> null, M4.9 the last slot 9 -> sit: each answered by
+ *    the whole `hotbar`; a rune mage skill -> `hotbar_rejected {not_class_skill}`; slot 10 (beyond
+ *    the 10-slot bar) -> `hotbar_rejected {slot_out_of_range}`.
  * 6. Leave, join again on a new connection: `hotbar` equals the saved bar.
  *
  * Uses the fixed coordinates of zone.greenhollow (docs/maps.md). Never logs credentials.
@@ -57,7 +59,7 @@ export const SKILLS_CONTENT = {
   /** A skill of another class (rune mage) for `not_class_skill`. */
   foreignSkill: 'skill.spark_rune',
   /** balance.skills */
-  hotbarSlots: 5,
+  hotbarSlots: 10,
   gcdS: 1,
   /** classes/warden.yaml combat.attack_range: below the heavy blow range, so a swing = in reach. */
   wardenAttackRangeM: 1.8,
@@ -355,6 +357,9 @@ async function checkDamageSkill(joined: Joined, log: (line: string) => void): Pr
   }
 }
 
+/** Pause between two `hotbar_set` messages (transport limit 4/s). */
+const HOTBAR_SET_GAP_MS = 260;
+
 /** Step 5: edit the bar; returns the saved bar. */
 async function editBar(
   joined: Joined,
@@ -365,8 +370,11 @@ async function editBar(
   const edits: Array<[number, HotbarEntry | null]> = [
     [4, { type: 'action', id: 'attack' }],
     [3, null],
+    // M4.9: the last of the 10 slots (key 0).
+    [SKILLS_CONTENT.hotbarSlots - 1, { type: 'action', id: 'sit' }],
   ];
   for (const [slot, entry] of edits) {
+    await sleep(HOTBAR_SET_GAP_MS);
     const from = zone.hotbarLog.length;
     const expected = withSlot(bar, slot, entry);
     zone.hotbarSet(slot, entry);
@@ -382,6 +390,7 @@ async function editBar(
     );
     bar = expected;
   }
+  await sleep(HOTBAR_SET_GAP_MS);
   const rejectedFrom = zone.hotbarRejections.length;
   zone.hotbarSet(2, { type: 'skill', id: SKILLS_CONTENT.foreignSkill });
   const rejected = await waitFor(
@@ -393,7 +402,22 @@ async function editBar(
     rejected.reason === 'not_class_skill' && rejected.slot === 2,
     `${zone.label}: foreign skill answered ${JSON.stringify(rejected)}, expected not_class_skill`,
   );
-  log(`  bar ${JSON.stringify(bar.map((e) => e?.id ?? null))}; foreign skill refused`);
+  // M4.9: one slot beyond the 10-slot bar (the protocol allows 0–11).
+  await sleep(HOTBAR_SET_GAP_MS);
+  const beyondFrom = zone.hotbarRejections.length;
+  zone.hotbarSet(SKILLS_CONTENT.hotbarSlots, { type: 'action', id: 'attack' });
+  const beyond = await waitFor(
+    `${zone.label}: hotbar_rejected for slot ${SKILLS_CONTENT.hotbarSlots}`,
+    TIMEOUTS.message,
+    () => zone.hotbarRejections[beyondFrom],
+  );
+  check(
+    beyond.reason === 'slot_out_of_range' && beyond.slot === SKILLS_CONTENT.hotbarSlots,
+    `${zone.label}: slot ${SKILLS_CONTENT.hotbarSlots} answered ${JSON.stringify(beyond)}, expected slot_out_of_range`,
+  );
+  log(
+    `  bar ${JSON.stringify(bar.map((e) => e?.id ?? null))}; foreign skill and slot ${SKILLS_CONTENT.hotbarSlots} refused`,
+  );
   return bar;
 }
 

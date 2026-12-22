@@ -11,7 +11,7 @@ import {
 import type { SystemDef } from '../../core';
 import { InZone, navGridFor, Position } from '../spatial';
 import { endSteering, factoredSpeed } from './api';
-import { Immobile, MovePath, Steer } from './components';
+import { Immobile, MoveHold, MovePath, Steer } from './components';
 
 /**
  * A waypoint closer than the remaining step budget plus this tolerance counts as reached, so
@@ -91,8 +91,9 @@ function startUnits(grid: CollisionGrid, x: number, z: number): { x: number; z: 
  * M4.6 `movement.steer` (update, order 1 = after `movement.advance`; ADR 0022,
  * docs/milestones/M4.6.md §4.3): for every entity with an ACTIVE `Steer` (ascending id): end it
  * when the entity is `Immobile` (`immobile`), when no heartbeat came for
- * `balance.movement.steer_timeout_s` (`expired`, no step) or when a path exists (`superseded`,
- * defensive); otherwise move it one step of `speed · tickMs` (speed = base x `SpeedFactor`, read
+ * `balance.movement.steer_timeout_s` (`expired`, no step), when a path exists (`superseded`,
+ * defensive) or (M4.9, defensive: `rest.sit` stops steering before it holds) when the entity has
+ * `MoveHold` (`superseded`); otherwise move it one step of `speed · tickMs` (speed = base x `SpeedFactor`, read
  * every tick) with the shared `stepWithCollision` on the zone's navigation grid. Position becomes
  * an exact multiple of 1/1024 m, heading = the steering angle. No A*, no search credit.
  */
@@ -114,7 +115,7 @@ export const steerSystem: SystemDef = {
         endSteering(ctx, entity, 'expired');
         continue;
       }
-      if (world.has(entity, MovePath)) {
+      if (world.has(entity, MovePath) || world.has(entity, MoveHold)) {
         endSteering(ctx, entity, 'superseded');
         continue;
       }

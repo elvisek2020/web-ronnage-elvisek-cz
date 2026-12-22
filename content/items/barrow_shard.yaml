@@ -1,0 +1,8 @@
+# M6.2: regional material of barrow_vale (sold to traders from M6).
+id: item.barrow_shard
+name_key: item.barrow_shard.name
+type: material
+rarity: common
+icon: bone
+price: 28
+stackable: true

@@ -10,7 +10,8 @@
  * `click-intent.ts`; the app classifies the picked entity (`classify`).
  * M4.6: W/A/S/D (`move_*` hold actions) steer relative to the camera: the app polls `moveAxes()`
  * every frame and is told at once when the held set changes (`moveKeysChanged`). The ground is the plane y = 0
- * (terrain heights are cosmetic). Clicks on HUD panels never reach the canvas; only clicks whose
+ * (terrain heights are cosmetic); M6.2: the terrain itself when the target gives `groundHeight`
+ * (ray-marched, `groundPointFromRay`). Clicks on HUD panels never reach the canvas; only clicks whose
  * target is the canvas itself count, except (M5 × M4.8) a right press on a ground-drop label in the
  * label layer (`data-loot-id`): a right click on it interacts with the drop (pickup), a right drag
  * from it turns the camera and the browser menu stays closed. Esc has its own capture-phase
@@ -42,7 +43,7 @@ export interface GroundHit {
  * Intersection of a ray with the ground plane y = 0, or null when the ray does not point down
  * towards it (horizon, sky) or the result is not finite.
  */
-export function groundPointFromRay(
+function planePointFromRay(
   origin: { x: number; y: number; z: number },
   direction: { x: number; y: number; z: number },
 ): GroundHit | null {
@@ -52,6 +53,54 @@ export function groundPointFromRay(
   const x = origin.x + direction.x * t;
   const z = origin.z + direction.z * t;
   return Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null;
+}
+
+/** Ray-march step along the ray (m) and bisection rounds of the terrain pick (M6.2 §10.3). */
+export const GROUND_MARCH_STEP_M = 1;
+const GROUND_BISECT_STEPS = 14;
+/** Longest ray the terrain pick marches (m); beyond it the y = 0 plane answers. */
+export const GROUND_MARCH_MAX_M = 1600;
+/** A ray that climbed this high above the ground without a hit never comes back down (m). */
+const GROUND_MARCH_CEILING_M = 700;
+
+/**
+ * The ground point under a ray. Without `heightAt` the plane y = 0 (M2 §7.1). M6.2 (ADR 0039 §3):
+ * with the terrain's `heightAt` the ray is marched in `GROUND_MARCH_STEP_M` steps until it dips
+ * below the terrain, then refined by bisection, so a click on a slope hits the slope; a ray that
+ * never meets the terrain within `GROUND_MARCH_MAX_M` (or starts below it) falls back to the plane.
+ */
+export function groundPointFromRay(
+  origin: { x: number; y: number; z: number },
+  direction: { x: number; y: number; z: number },
+  heightAt?: (x: number, z: number) => number,
+): GroundHit | null {
+  if (!heightAt) return planePointFromRay(origin, direction);
+  const length = Math.hypot(direction.x, direction.y, direction.z);
+  if (!(length > 1e-9) || !Number.isFinite(length)) return null;
+  const dx = direction.x / length;
+  const dy = direction.y / length;
+  const dz = direction.z / length;
+  const above = (t: number) => origin.y + dy * t - heightAt(origin.x + dx * t, origin.z + dz * t);
+  if (!(above(0) > 0)) return planePointFromRay(origin, direction);
+  let previous = 0;
+  for (let t = GROUND_MARCH_STEP_M; t <= GROUND_MARCH_MAX_M; t += GROUND_MARCH_STEP_M) {
+    const gap = above(t);
+    if (gap <= 0) {
+      let low = previous;
+      let high = t;
+      for (let i = 0; i < GROUND_BISECT_STEPS; i++) {
+        const mid = (low + high) / 2;
+        if (above(mid) > 0) low = mid;
+        else high = mid;
+      }
+      const x = origin.x + dx * high;
+      const z = origin.z + dz * high;
+      return Number.isFinite(x) && Number.isFinite(z) ? { x, z } : null;
+    }
+    if (dy >= 0 && gap > GROUND_MARCH_CEILING_M) break;
+    previous = t;
+  }
+  return planePointFromRay(origin, direction);
 }
 
 /** Normalised device coordinates (-1..1, y up) of a client point inside `rect`. */
@@ -144,6 +193,11 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 export interface WorldInputTarget {
   /** Camera of the current frame (for the click ray). */
   camera(): Camera | null;
+  /**
+   * M6.2 (§10.3): terrain surface height (`WorldView.heightAt`); clicks are ray-marched against it.
+   * Absent = the plane y = 0 (before M6.2).
+   */
+  groundHeight?(x: number, z: number): number;
   /** The world accepts input (the player is in the world). */
   enabled(): boolean;
   /** Walk to a ground point (already throttled). */
@@ -270,7 +324,10 @@ export function bindWorldInput(
     if (!camera || !point) return null;
     raycaster.setFromCamera(ndc.set(point.x, point.y), camera);
     const ray: Ray = raycaster.ray;
-    return groundPointFromRay(ray.origin, ray.direction);
+    const heightAt = target.groundHeight
+      ? (x: number, z: number) => target.groundHeight!(x, z)
+      : undefined;
+    return groundPointFromRay(ray.origin, ray.direction, heightAt);
   };
 
   /** The classified entity under the pointer (null: none, or not in the zone state). */

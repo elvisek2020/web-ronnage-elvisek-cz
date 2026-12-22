@@ -41,9 +41,12 @@ export const TELEMETRY_USAGE = `Usage: telemetry <command> [options]
 
 Commands:
   heat  [--zone <id>] [--since <7d|24h|ISO>] [--until <ISO>] [--format grid|csv|json] [--top N]
+        [--bbox x0,z0,x1,z1]
         player position heat map in 8 m cells summed over the range (default: last ${DEFAULT_HEAT_SINCE_DAYS} days,
-        all zones, grid). grid = one character per cell (north up, ramp "${HEAT_GRID_RAMP}"),
-        csv = zone_id,cell_x,cell_z,x_m,z_m,samples, json = array; --top N = only the N busiest cells.
+        all zones, grid). grid = one character per cell (north up, ramp "${HEAT_GRID_RAMP}") over the
+        bounding box of the cells with samples only (a 1024 m zone has up to 128 x 128 cells),
+        csv = zone_id,cell_x,cell_z,x_m,z_m,samples, json = array; --top N = only the N busiest cells;
+        --bbox = only cells whose centre lies in the rectangle (metres, e.g. 0,0,256,256 = the valley).
   stats [--json]                     rows, oldest and newest hour bucket
   purge [--days N]                   delete heat rows older than N days
                                      (default TELEMETRY_RETENTION_DAYS or ${DEFAULT_TELEMETRY_PURGE_DAYS})
@@ -54,6 +57,17 @@ Exit codes: 0 ok, 1 error (database), 2 usage.
 
 export type HeatFormat = 'grid' | 'csv' | 'json';
 
+/** M6.2: `--bbox x0,z0,x1,z1` in metres (x0 < x1, z0 < z1). */
+export interface HeatBbox {
+  readonly x0: number;
+  readonly z0: number;
+  readonly x1: number;
+  readonly z1: number;
+}
+
+/** Largest coordinate `--bbox` accepts (metres; zones are at most 1024 m). */
+export const HEAT_BBOX_MAX_M = 65_536;
+
 export type TelemetryCommand =
   | { readonly kind: 'help' }
   | {
@@ -63,6 +77,8 @@ export type TelemetryCommand =
       readonly until: Date;
       readonly format: HeatFormat;
       readonly top: number | null;
+      /** M6.2: only cells whose centre lies in this rectangle (metres); absent = all. */
+      readonly bbox?: HeatBbox;
     }
   | { readonly kind: 'stats'; readonly json: boolean }
   | { readonly kind: 'purge'; readonly days: number | null };
@@ -119,7 +135,7 @@ type CommandName = Exclude<TelemetryCommand['kind'], 'help'>;
 
 /** Options each command accepts (anything else is a usage error). */
 const ALLOWED_OPTIONS: Record<CommandName, readonly string[]> = {
-  heat: ['zone', 'since', 'until', 'format', 'top'],
+  heat: ['zone', 'since', 'until', 'format', 'top', 'bbox'],
   stats: ['json'],
   purge: ['days'],
 };
@@ -138,6 +154,7 @@ export function parseTelemetryArgs(argv: readonly string[], nowMs: number): Tele
         until: { type: 'string' },
         format: { type: 'string' },
         top: { type: 'string' },
+        bbox: { type: 'string' },
         days: { type: 'string' },
         json: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
@@ -191,9 +208,26 @@ export function parseTelemetryArgs(argv: readonly string[], nowMs: number): Tele
         top = parseIntInRange(values.top, 1, HEAT_TOP_MAX);
         if (top === null) return usageError(`--top must be an integer 1-${HEAT_TOP_MAX}`);
       }
+      let bbox: HeatBbox | null = null;
+      if (values.bbox !== undefined) {
+        bbox = parseBbox(values.bbox);
+        if (bbox === null) {
+          return usageError(
+            `--bbox must be x0,z0,x1,z1 in metres (0-${HEAT_BBOX_MAX_M}, x0 < x1, z0 < z1)`,
+          );
+        }
+      }
       return {
         ok: true,
-        command: { kind, zoneId, since, until, format: format as HeatFormat, top },
+        command: {
+          kind,
+          zoneId,
+          since,
+          until,
+          format: format as HeatFormat,
+          top,
+          ...(bbox ? { bbox } : {}),
+        },
       };
     }
     case 'stats':
@@ -209,6 +243,26 @@ export function parseTelemetryArgs(argv: readonly string[], nowMs: number): Tele
       return { ok: true, command: { kind, days } };
     }
   }
+}
+
+/** M6.2: `x0,z0,x1,z1` (non-negative numbers, at most HEAT_BBOX_MAX_M, x0 < x1, z0 < z1) or null. */
+export function parseBbox(text: string): HeatBbox | null {
+  const parts = text.split(',').map((part) => part.trim());
+  if (parts.length !== 4 || parts.some((part) => !/^\d{1,5}(?:\.\d{1,3})?$/.test(part))) {
+    return null;
+  }
+  const [x0, z0, x1, z1] = parts.map(Number) as [number, number, number, number];
+  if ([x0, z0, x1, z1].some((v) => v > HEAT_BBOX_MAX_M) || x0 >= x1 || z0 >= z1) return null;
+  return { x0, z0, x1, z1 };
+}
+
+/** M6.2: cells whose centre lies in the box (half-open, like zone areas). */
+export function cellsInBbox(cells: readonly HeatCellTotal[], bbox: HeatBbox): HeatCellTotal[] {
+  return cells.filter((cell) => {
+    const x = cellCentreM(cell.cellX);
+    const z = cellCentreM(cell.cellZ);
+    return x >= bbox.x0 && x < bbox.x1 && z >= bbox.z0 && z < bbox.z1;
+  });
 }
 
 /**
@@ -347,7 +401,8 @@ async function execute(command: TelemetryCommand, deps: TelemetryCliDeps): Promi
         since: command.since,
         until: command.until,
       });
-      const cells = command.top === null ? totals : totals.slice(0, command.top);
+      const boxed = command.bbox ? cellsInBbox(totals, command.bbox) : totals;
+      const cells = command.top === null ? boxed : boxed.slice(0, command.top);
       if (command.format === 'json') {
         out(formatHeatJson(cells));
         return EXIT_OK;

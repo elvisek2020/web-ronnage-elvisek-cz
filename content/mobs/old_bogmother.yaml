@@ -1,0 +1,26 @@
+# M6.2 (marsh, docs/world/greenhollow-world.md §9): Named rare giant toad of the marsh (about 6 %).
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (frog) and rank (rare).
+id: mob.old_bogmother
+name_key: mob.old_bogmother.name
+level: 11
+rank: rare
+appearance: { model: frog, color: '#5c6b3a', scale: 2.2 }
+stats:
+  {
+    hp: 1035,
+    mp: 0,
+    patk: 35,
+    pdef: 34,
+    matk: 0,
+    mdef: 27,
+    atk_speed: 0.9,
+    move_speed: 4,
+    attack_range: 1.7,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26 }
+xp: 2330
+sp: 194
+drop_table: drop.old_bogmother
+respawn_s: 15

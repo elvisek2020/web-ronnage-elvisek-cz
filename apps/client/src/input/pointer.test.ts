@@ -22,6 +22,51 @@ describe('groundPointFromRay', () => {
   });
 });
 
+describe('groundPointFromRay on terrain (M6.2 §10.3)', () => {
+  const flat = () => 0;
+  // A slope rising 0.5 m per metre towards +x, starting at x = 10.
+  const slope = (x: number) => Math.max(0, (x - 10) * 0.5);
+
+  it('a flat terrain gives the plane hit (old behaviour in the valley)', () => {
+    const hit = groundPointFromRay({ x: 10, y: 20, z: 30 }, { x: 0.5, y: -1, z: -0.25 }, flat);
+    expect(hit?.x).toBeCloseTo(20, 2);
+    expect(hit?.z).toBeCloseTo(25, 2);
+  });
+
+  it('hits a slope facing the camera before the plane would', () => {
+    // From high above x = 0 looking down towards +x at 45°: the plane hit would be at x = 30.
+    const origin = { x: 0, y: 30, z: 0 };
+    const direction = { x: 1, y: -1, z: 0 };
+    const hit = groundPointFromRay(origin, direction, slope);
+    // Ray y = 30 - x meets y = 0.5 (x - 10) at x = 70 / 3.
+    expect(hit?.x).toBeCloseTo(70 / 3, 2);
+    expect(hit?.z).toBeCloseTo(0, 5);
+    const plane = groundPointFromRay(origin, direction);
+    expect(plane?.x).toBeCloseTo(30);
+  });
+
+  it('a ray grazing over a ridge hits the far side of a valley', () => {
+    const ridge = (x: number) => (x > 20 && x < 22 ? 8 : 0);
+    const hit = groundPointFromRay({ x: 0, y: 10, z: 0 }, { x: 1, y: -0.2, z: 0 }, ridge);
+    // The ray is at y = 6 at x = 20, below the 8 m ridge: it stops at the ridge face.
+    expect(hit?.x).toBeGreaterThanOrEqual(19.9);
+    expect(hit?.x).toBeLessThanOrEqual(21);
+  });
+
+  it('a ray looking up at a mountain hits it; one over everything falls back to the plane', () => {
+    const wall = (x: number) => (x > 50 ? 200 : 0);
+    const hit = groundPointFromRay({ x: 0, y: 10, z: 0 }, { x: 1, y: 0.1, z: 0 }, wall);
+    expect(hit?.x).toBeCloseTo(50, 0);
+    expect(groundPointFromRay({ x: 0, y: 10, z: 0 }, { x: 0, y: 1, z: 0 }, wall)).toBeNull();
+  });
+
+  it('a camera below the terrain falls back to the plane', () => {
+    const hill = () => 50;
+    const hit = groundPointFromRay({ x: 0, y: 10, z: 0 }, { x: 0, y: -1, z: 0 }, hill);
+    expect(hit).toEqual({ x: 0, z: 0 });
+  });
+});
+
 describe('pointerNdc', () => {
   const rect = { left: 100, top: 50, width: 800, height: 600 };
 

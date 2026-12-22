@@ -76,21 +76,21 @@ means updating every consumer and this file in the same change.
 
 ## Packages and contracts
 
-| Package                   | Path                    | Public contract (src/index.ts)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ronnage/sim`            | packages/sim            | Core: `EntityId`, `ComponentDef`/`defineComponent`, `World`/`createWorld(bus?)`, `SimEvents` (augmentable) / `EventBus`/`createEventBus`, `Rng`/`createRng(seed)`, `Clock`/`ManualClock`/`createManualClock`, `SimContext`, `PHASES`/`SystemDef`/`Scheduler`/`createScheduler`, `Command`/`CommandHandler`/`CommandResult`, `GameModule` (PRD §5), `ModuleRegistry`/`createModuleRegistry`/`ModuleRegistryError`, `Simulation`/`createSimulation(options)`/`TickReport`/`SimConfigError`, `GAME_MODULES` (M1: `spatial`, `presence`), `xoshiro128ss` (raw generator, for reference-vector tests). Module APIs (M1): `spatialModule`, `Position` (`spatial.position` `{x, z, heading}`), `isInsideZone`, `zoneSpawnPosition`; `presenceModule`, `Player` (`presence.player` `{characterId, name, classId}`), `PRESENCE_COMMANDS`, `PRESENCE_ERRORS`, `SpawnPayload`, `DespawnPayload`, `DespawnReason`, `findPlayerEntity`; events `presence.player_entered` / `presence.player_left` (augment `SimEvents`). `modules/_template` is not registered. Subpath `@ronnage/sim/testing`: `createTestContent`, `createTestSimulation`, `runTicks`, `eventLog`. **M2:** `SimProfiler` + `profiled(ctx, section, fn)` (`SimulationOptions.profiler`, timing only, never changes results); **M5 security fix:** `KeyedSeeds {seed(stream, a, b): uint32}` (`SimulationOptions.keyedSeeds` → `SimContext.keyedSeeds`, pure per key; the server injects HMAC-SHA256 with a secret 256-bit per-room key, `apps/server/src/rooms/keyed-seeds.ts`; absent = streams fall back to the sim seed); `GAME_MODULES` = `spatial`, `presence`, `movement`, `aoi`. `spatial`: `InZone` (`spatial.in_zone` `{zoneId}`), `NavGrid`/`GridCell`/`Point2`, `navGridFor(content, zoneId)` (WeakMap-cached; zone without map = all walkable 0.5 m cells), `cellAt`, `cellCenter`, `isCellWalkable`, `isWalkable`, `nearestWalkable(grid, x, z, radiusM)`. `presence.spawn` uses a saved position only if inside the zone **and** walkable, and adds `InZone`. `movement` (dependsOn `spatial`): `movementModule`, `MovePath` (`movement.path` `{waypoints, speed, seq}`), `isMoving`, `findPath`, `hasLineOfSight`, `smoothPath`, `STEP_COST`, `MOVEMENT_COMMANDS` (`movement.move_to`, `movement.stop`), `MOVEMENT_ERRORS`, `MoveToPayload`, `StopPayload`, `StopReason`, `PATH_SEARCH_SECTION`; events `movement.started` / `movement.stopped`. `aoi` (dependsOn `spatial`, `presence`): `aoiModule`, `AoiCell` (`aoi.cell`), `AoiObserver` (`aoi.observer {visible}`), `visibleTo(world, observer)`, `aoiStats(world)`; events `aoi.entered` / `aoi.left`. |
-| `@ronnage/protocol`       | packages/protocol       | `PROTOCOL_VERSION`, `ZONE_ROOM_NAME`, `COLYSEUS_PATH_PREFIX`, `JoinOptionsSchema`, `CLIENT_MESSAGE_SCHEMAS` (all PRD §9 C→S messages), `ClientMessage<K>`, `parseClientMessage`, `ERROR_CODES` (`{code, i18nKey}`), `findErrorByCode`, `parseJoinOptions`, `CLIENT_MESSAGE_RATE_LIMITS`, `PROTOCOL_LIMITS`, `CHAT_CHANNELS`, `ServerMessages`/`ServerMessage<K>` (S→C payload types incl. `welcome` + `ZoneInfo`, `self`, `error`). M1: `API_PATH_PREFIX`, `MAX_ACCESS_TOKEN_LENGTH`; `http.ts`: `API_ROUTES`, `AUTH_LIMITS`, `REFRESH_COOKIE_NAME`/`REFRESH_COOKIE_PATH`, `CSRF_HEADER`/`CSRF_HEADER_VALUE`, `HTTP_ERRORS` + `httpErrorBody`/`HttpErrorBodySchema`, `normalizeEmail`, `codePointLength`, `checkCredentials`, request/response schemas (`RegisterRequestSchema`, `LoginRequestSchema`, `SessionResponseSchema`, `CharacterListResponseSchema`, `CreateCharacterRequestSchema`/`CreateCharacterResponseSchema`, `MetaResponseSchema`, …); `state.ts`: `ZoneStateView`, `PlayerStateView`, `ReadonlyStateMap`, `playerKey`. **M2 (protocol v3):** `move_to {x, z, seq?}`, `stop {seq?}` (rate limits 10/s, 5/s), `PathMessage`, `MoveRejectedMessage`, `MOVE_REJECT_REASONS` (→ i18n keys) / `MoveRejectReason`, `WelcomeMessage.playerSpeedMps`, `PROTOCOL_LIMITS.maxPathPoints` (64), `STATE_POSITION_MAX_M` (1024), `PlayerStateView.moving`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `@ronnage/content-schema` | packages/content-schema | Id schemas (`MobId`…), `I18nKey`, entity schemas (`MobSchema`, `ItemSchema`, `SkillSchema`, `DropTableSchema`, `ZoneSchema`, `ClassSchema`, `ShopSchema`), `BalanceSchema`, `I18nCatalogSchema`, `CurrencyId`, `CONTENT_COLLECTIONS` (bundle key = content folder), `CONTENT_ID_PREFIXES`, `ContentBundleSchema`/`ContentBundle`, `parseContentBundle`. `balance.currency` is required. M1: `HexColor`, `ClassSchema.description_key` + `appearance.color`, `BalanceSchema.character` (`CharacterRulesSchema`/`CharacterRules`: `max_per_account`, `name.{min_length,max_length}`, `reserved_names`). **M2:** `maps.ts`: `MapId`, `MAP_CELL_SIZE_M` (0.5), `SCENE_GROUND_CELL_SIZE_M` (1), `GROUND_TYPES`, `PROP_MODELS`, `NavGridSchema`, `GroundGridSchema`, `MapSpawnSchema`, `MapAreaSchema`, `MapPropSchema`, `ZoneMapSchema`/`ZoneMap`, `ZoneScene` (= `ZoneMap` without `nav`), RLE helpers `decodeBlockedRuns`/`encodeBlockedRuns`/`decodeGroundRuns`/`encodeGroundRuns`; `ZoneSchema.map` (optional map id), `MAX_ZONE_EXTENT_M` (1024, zone sizes capped), `BalanceSchema.movement` (`MovementRulesSchema`) and `.aoi` (`AoiRulesSchema`) required; `CONTENT_FORMAT_VERSION = 2`, `ContentBundle.maps`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `@ronnage/shared`         | packages/shared         | `xpToNext(level, curve)`, `buildXpTable(curve)`, `levelForTotalXp(xp, curve)`, `totalXpForLevel(level, curve)`: pure functions driven by `balance.yaml`. M1: `validateCharacterName(raw, rules)`, `characterNameRules(balance.character)`, `characterNameKey` (uniqueness key, NFC + Czech lower case), `foldCharacterName` (reserved-name check).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `@ronnage/content-build`  | tools/content-build     | `checkContent(dir)`, `buildContent({contentDir, outFile})` → `ContentResult`, `formatIssues`, `ContentIssue` (with optional `line`), `checkIcuMessage`, `flattenCatalog`, `REQUIRED_I18N_KEYS`. CLI: `src/cli.ts check\|build`. **M2:** Tiled contract (`TILED_LAYERS`, `TILED_PROP_PROPERTIES`, `TILED_GID_MASK`, `Tiled*Schema`), `importTiledMap(data, file, mapId)` → `MapImportResult`, zone ↔ map checks (`checkZoneAgainstMap`, `decodeNav`, `floodFill`, `isWalkableAt`, `cellIndexAt`; importer helpers `roundMm`, `groundTypeAt`); every `content/maps/*.tmj` becomes `bundle.maps['map.<stem>']`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@ronnage/sim-runner`     | tools/sim-runner        | `Invariant`, `runSimulation(options)` → `RunResult` (`eventCount`, FNV-1a `digest`), `DEFAULT_INVARIANTS`, `SIM_ERROR`, `RunOptions.maxViolations`, **M2:** `RunOptions.afterTick(sim, report)`. Internal modules (not re-exported from index.ts): `scenario.ts` (`idle` / `walkers`, `evaluateMoves`), `invariants.ts` (`createMovementInvariants`: `positions_walkable`, `speed_bounded`, `aoi_self_visible`, `aoi_symmetric`, fresh per run), `nav.ts` (own decoding of the zone grid, independent of `spatial`). CLI: `src/cli.ts --ticks --seed --tick-ms\|--hz --bundle --scenario idle\|walkers --walkers <n> --help`; exit 0 OK, 1 violation/sim error/failed walker spawn/< 50 % moves accepted, 2 bad args/bundle. **M3:** every scenario enqueues `spawn.populate {zoneId}` (actor null) in tick 1 (`ScenarioSummary.populate` = `ok` or the reason; a failure exits 1); `createCombatInvariants(content)` = `hp_valid` (integer hp in 0..maxHp, `Dead` ⇔ hp 0), `mob_count_bounded` (living mobs ≤ `slotCount(content)`), `mobs_in_zone`, `no_dead_attacker`; `speed_bounded` skips entities in `vitals.respawned` of the tick; scenario `combat` (`createCombatScenario`, every 2nd walker fights: `combat.attack` on the nearest living mob every 2 s, `move_to` towards farther mobs, `vitals.respawn` when dead; `ScenarioSummary.combat` = `CombatStats`); the CLI prints wall-clock tick mean/p99/max (`TickTimer`). **M4:** `createProgressionInvariants(content)` = `progression_valid` (integer level in 1..`xp_curve.max_level`, `Experience` present, integer `0 ≤ xp < xp_to_next[level − 1]` or xp 0 at the cap, integer sp ≥ 0) in every scenario; `CombatStats` + `xpGained`, `spGained`, `levelUps`, `highestLevel` (printed by the CLI).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `@ronnage/server`         | apps/server             | Leaf. `src/config.ts` holds the env contract (below). M1: HTTP API router under `/api` (`src/http`), auth (`src/auth`), repositories (`src/persistence`), `ZoneRoom` adapter (`src/rooms`). M2: AOI → per-client `StateView`, `path`/`move_rejected`, path-search profiler, `scaleRateLimits(limits, scale)` in `src/http/rate-limit.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `@ronnage/client`         | apps/client             | Leaf. Vite config with the `/ws`, `/api` and `/health` proxy plus `__APP_VERSION__`. M2: Vite plugin `ronnageZoneScenes()` → virtual module `virtual:ronnage-zone-scenes` (`{ [zoneId]: ZoneScene }` from the content bundle, own hashed chunk; dependency-cruiser's `no-unresolvable` ignores `virtual:*` ids).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `@ronnage/e2e`            | tools/e2e               | Leaf CLI, no exports. `pnpm e2e [-- [m1\|m2\|m3\|game\|entrypoint\|all] [--base-url <url>]]` runs scenarios through the public entrypoint (fetch + `@colyseus/sdk`): `m1` (default) = the M1 flow, `m2` = movement/AOI/persistence (accounts `e2e-c`/`e2e-d@ronnage.test`, M2.md §8.3), `game` = m1 + m2 (works against `pnpm dev`), `entrypoint` = nginx container checks (assets, 404s, CORS, body limit; compose stack only), `all` = entrypoint + m1 + m2; exit 0 OK, 1 failed check, 2 bad args. Env `RONNAGE_E2E_BASE_URL`, `RONNAGE_E2E_PASSWORD` (or `tools/e2e/.env`). **M3:** scenario `m3` (`src/m3.ts`, account `e2e-e@ronnage.test`, warden): wolf kill with fight-back, corpse removal, respawn with a new id, death by `mob.ancient_stoneshell`, `move_rejected immobile`, `respawn` to (60, 140) with full HP, dead leave → alive rejoin; `game` = m1 + m2 + m3, `all` = entrypoint + m1 + m2 + m3. `ZoneClient` records `combat_events`, `vitals`, `auto_attack`, `combat_rejected`, `died` and has `mobs()`, `mob(id)`, `attack(id)` (seq from the `move_to` counter), `target(id)`, `respawn()`. **M4:** scenario `m4` (`src/m4.ts`, a fresh generated warden account `e2e-m4-<random>@ronnage.test` per run): first `progress` level 1 / xp 0, wolf kills → `xp_gain` + matching `progress`, level-up checks when reached, API level and the same `progress` after a rejoin; `game` = m1–m4, `all` = entrypoint + m1–m4. `ZoneClient` also records `progress`, `stats`, `xp_gain`, `level_up` (with the `vitals`/`combat_events` positions at arrival) and has `stop()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `@ronnage/loadtest`       | tools/loadtest          | **M2:** bot runner. `src/index.ts` re-exports the testable logic: `parseLoadtestArgs`/`LoadtestOptions`/`USAGE`, identities (`botEmail` → `<prefix>-NNN@loadtest.ronnage.test`, `botCharacterName`, `nameVariant`, `botClassId`, `loadtestPassword`), `botGridFor`/`pickWalkTarget`/`seededRandom`, `WalkController`, metrics (`parseHistogram`, `histogramDelta`, `histogramQuantile`), `summarize`/`verdict`/`formatSummary`, `runBots`, `Bot`, `BotApi`. CLI `pnpm loadtest -- --bots --duration --base-url --ramp-ms --wander-radius --bundle --prefix --metrics-url --max-tick-p99-ms --assert-aoi --json`; exit 0 OK, 1 failure, 2 bad args/bundle. Env `RONNAGE_LOADTEST_PASSWORD` (or `tools/loadtest/.env`; default in `.env.example`, test-only). **M3:** `CombatController` (pure): `respawn` 1–3 s after `died` (retry every 5 s while dead), walking pauses while dead or auto-attacking, `--attack` (`LoadtestOptions.attack`, default off) attacks the nearest living visible mob (≤ 30 m) every 8–20 s; `BotReport.combat` / `RunSummary.combat` (attacks, starts/stops, kills, deaths, respawns, `combat_rejected` by reason; not part of the verdict; `immobile` move rejections are counted like other rejections, never failures).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `@ronnage/map-gen`        | tools/map-gen           | **M2:** `generateGreenhollow(seed?)` → `{ map, files }` (pure, seeded PRNG), layout constants of M2.md §4.4. CLI `pnpm map:generate [-- --out <dir> --seed <n>]` writes `content/maps/greenhollow.tmj`, `terrain.png`, `collision.png` (committed; CI regenerates and fails on a diff).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@ronnage/asset-pipeline` | tools/asset-pipeline    | **M4.3:** asset pipeline (ADR 0014). `src/index.ts`: `buildAssets(options)` → `BuildReport`, `writeCredits`, `checkAssets({repoRoot})` → `AssetCheckIssue[]`, `glbNodesWithoutRole`, `parseEvidence`, `renderCredits`, `sha256`. CLI `tsx src/cli.ts build\|check\|credits [--only <recipe>,...]` (`pnpm assets:*`). Recipes in `tools/asset-pipeline/recipes/` (`packs.yaml`, `assets.yaml`). Depends only on `@ronnage/content-build` and `@ronnage/content-schema`; vitest project `asset-pipeline`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `@ronnage/eslint-config`  | tools/eslint-config     | Root-owned. Shared ESLint flat config (TS 6 for typescript-eslint).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Package                   | Path                    | Public contract (src/index.ts)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@ronnage/sim`            | packages/sim            | Core: `EntityId`, `ComponentDef`/`defineComponent`, `World`/`createWorld(bus?)`, `SimEvents` (augmentable) / `EventBus`/`createEventBus`, `Rng`/`createRng(seed)`, `Clock`/`ManualClock`/`createManualClock`, `SimContext`, `PHASES`/`SystemDef`/`Scheduler`/`createScheduler`, `Command`/`CommandHandler`/`CommandResult`, `GameModule` (PRD §5), `ModuleRegistry`/`createModuleRegistry`/`ModuleRegistryError`, `Simulation`/`createSimulation(options)`/`TickReport`/`SimConfigError`, `GAME_MODULES` (M1: `spatial`, `presence`), `xoshiro128ss` (raw generator, for reference-vector tests). Module APIs (M1): `spatialModule`, `Position` (`spatial.position` `{x, z, heading}`), `isInsideZone`, `zoneSpawnPosition`; `presenceModule`, `Player` (`presence.player` `{characterId, name, classId}`), `PRESENCE_COMMANDS`, `PRESENCE_ERRORS`, `SpawnPayload`, `DespawnPayload`, `DespawnReason`, `findPlayerEntity`; events `presence.player_entered` / `presence.player_left` (augment `SimEvents`). `modules/_template` is not registered. Subpath `@ronnage/sim/testing`: `createTestContent`, `createTestSimulation`, `runTicks`, `eventLog`. **M2:** `SimProfiler` + `profiled(ctx, section, fn)` (`SimulationOptions.profiler`, timing only, never changes results); **M5 security fix:** `KeyedSeeds {seed(stream, a, b): uint32}` (`SimulationOptions.keyedSeeds` → `SimContext.keyedSeeds`, pure per key; the server injects HMAC-SHA256 with a secret 256-bit per-room key, `apps/server/src/rooms/keyed-seeds.ts`; absent = streams fall back to the sim seed); `GAME_MODULES` = `spatial`, `presence`, `movement`, `aoi`. `spatial`: `InZone` (`spatial.in_zone` `{zoneId}`), `NavGrid`/`GridCell`/`Point2`, `navGridFor(content, zoneId)` (WeakMap-cached; zone without map = all walkable 0.5 m cells), `cellAt`, `cellCenter`, `isCellWalkable`, `isWalkable`, `nearestWalkable(grid, x, z, radiusM)`. `presence.spawn` uses a saved position only if inside the zone **and** walkable, and adds `InZone`. `movement` (dependsOn `spatial`): `movementModule`, `MovePath` (`movement.path` `{waypoints, speed, seq}`), `isMoving`, `findPath`, `hasLineOfSight`, `smoothPath`, `STEP_COST`, `MOVEMENT_COMMANDS` (`movement.move_to`, `movement.stop`), `MOVEMENT_ERRORS`, `MoveToPayload`, `StopPayload`, `StopReason`, `PATH_SEARCH_SECTION`; events `movement.started` / `movement.stopped`. `aoi` (dependsOn `spatial`, `presence`): `aoiModule`, `AoiCell` (`aoi.cell`), `AoiObserver` (`aoi.observer {visible}`), `visibleTo(world, observer)`, `aoiStats(world)`; events `aoi.entered` / `aoi.left`. **M6.2 (ADR 0038–0040):** module `discovery` (`DISCOVERY_COMMANDS.restore` with `unknown?` = stored set not loaded → scan paused, `discoveriesOf`, `hasDiscoveredWaystone`, event `discovery.found`) and `travel` (`TRAVEL_COMMANDS` `travel.start` / `travel.cancel`, `travelStateOf`, `isTravelling`, events `travel.started` / `travel.ended` / `travel.respawn_point`); `movement.teleport` (event `movement.teleported`), windowed A\* (`drainPathWindowSamples`), mob dormancy (`ai.dormantMobCount`, `isDormant`); trusted schemas use content-schema `WORLD_LIMITS`. |
+| `@ronnage/protocol`       | packages/protocol       | `PROTOCOL_VERSION`, `ZONE_ROOM_NAME`, `COLYSEUS_PATH_PREFIX`, `JoinOptionsSchema`, `CLIENT_MESSAGE_SCHEMAS` (all PRD §9 C→S messages), `ClientMessage<K>`, `parseClientMessage`, `ERROR_CODES` (`{code, i18nKey}`), `findErrorByCode`, `parseJoinOptions`, `CLIENT_MESSAGE_RATE_LIMITS`, `PROTOCOL_LIMITS`, `CHAT_CHANNELS`, `ServerMessages`/`ServerMessage<K>` (S→C payload types incl. `welcome` + `ZoneInfo`, `self`, `error`). M1: `API_PATH_PREFIX`, `MAX_ACCESS_TOKEN_LENGTH`; `http.ts`: `API_ROUTES`, `AUTH_LIMITS`, `REFRESH_COOKIE_NAME`/`REFRESH_COOKIE_PATH`, `CSRF_HEADER`/`CSRF_HEADER_VALUE`, `HTTP_ERRORS` + `httpErrorBody`/`HttpErrorBodySchema`, `normalizeEmail`, `codePointLength`, `checkCredentials`, request/response schemas (`RegisterRequestSchema`, `LoginRequestSchema`, `SessionResponseSchema`, `CharacterListResponseSchema`, `CreateCharacterRequestSchema`/`CreateCharacterResponseSchema`, `MetaResponseSchema`, …); `state.ts`: `ZoneStateView`, `PlayerStateView`, `ReadonlyStateMap`, `playerKey`. **M2 (protocol v3):** `move_to {x, z, seq?}`, `stop {seq?}` (rate limits 10/s, 5/s), `PathMessage`, `MoveRejectedMessage`, `MOVE_REJECT_REASONS` (→ i18n keys) / `MoveRejectReason`, `WelcomeMessage.playerSpeedMps`, `PROTOCOL_LIMITS.maxPathPoints` (64), `STATE_POSITION_MAX_M` (1024), `PlayerStateView.moving`. **M6.2 (`src/travel.ts`, ADR 0040):** `TRAVEL_LIMITS` (`maxWaystoneIdLength` 32, `maxDiscoveries` 256 per list), C→S `waystone_travel` (`WaystoneTravelSchema`, `WAYSTONE_TRAVEL_RATE_LIMIT`, spread `TRAVEL_CLIENT_MESSAGE_SCHEMAS` / `_RATE_LIMITS` at the end of the lists), S→C `discoveries`, `discovery_found`, `travel_state`, `travel_rejected` (`TravelServerMessages`), `DISCOVERY_KINDS`, `TRAVEL_END_REASONS`, `TRAVEL_REJECT_REASONS`; additive, no `PROTOCOL_VERSION` bump.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@ronnage/content-schema` | packages/content-schema | Id schemas (`MobId`…), `I18nKey`, entity schemas (`MobSchema`, `ItemSchema`, `SkillSchema`, `DropTableSchema`, `ZoneSchema`, `ClassSchema`, `ShopSchema`), `BalanceSchema`, `I18nCatalogSchema`, `CurrencyId`, `CONTENT_COLLECTIONS` (bundle key = content folder), `CONTENT_ID_PREFIXES`, `ContentBundleSchema`/`ContentBundle`, `parseContentBundle`. `balance.currency` is required. M1: `HexColor`, `ClassSchema.description_key` + `appearance.color`, `BalanceSchema.character` (`CharacterRulesSchema`/`CharacterRules`: `max_per_account`, `name.{min_length,max_length}`, `reserved_names`). **M2:** `maps.ts`: `MapId`, `MAP_CELL_SIZE_M` (0.5), `SCENE_GROUND_CELL_SIZE_M` (1), `GROUND_TYPES`, `PROP_MODELS`, `NavGridSchema`, `GroundGridSchema`, `MapSpawnSchema`, `MapAreaSchema`, `MapPropSchema`, `ZoneMapSchema`/`ZoneMap`, `ZoneScene` (= `ZoneMap` without `nav`), RLE helpers `decodeBlockedRuns`/`encodeBlockedRuns`/`decodeGroundRuns`/`encodeGroundRuns`; `ZoneSchema.map` (optional map id), `MAX_ZONE_EXTENT_M` (1024, zone sizes capped), `BalanceSchema.movement` (`MovementRulesSchema`) and `.aoi` (`AoiRulesSchema`) required; `CONTENT_FORMAT_VERSION = 2`, `ContentBundle.maps`. **M6.2 (`src/world.ts`, `src/atmosphere.ts`, `src/guide.ts`, ADR 0038–0041):** `WORLD_LIMITS` (= protocol `TRAVEL_LIMITS`), `WorldRefId`, `WaystoneSchema`, `RespawnPointSchema`, `AreaDiscoverSchema`, `AreaVistaSchema`, `WorldRulesSchema` (`balance.world`), `AiDormancySchema`, `BIOMES` / `BiomeGridSchema`, `HeightFieldSchema` + `decodeHeightField` / `heightFieldAt`, `MAX_WALKABLE_SLOPE`, `AtmosphereSchema` (day keyframes, moods, weather, particles); world guide `waystones`, `respawnPoints`, area `discover` / `vista`, `WorldGuide.travel.waystoneUseRadiusM`; `CONTENT_FORMAT_VERSION` 11.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@ronnage/shared`         | packages/shared         | `xpToNext(level, curve)`, `buildXpTable(curve)`, `levelForTotalXp(xp, curve)`, `totalXpForLevel(level, curve)`: pure functions driven by `balance.yaml`. M1: `validateCharacterName(raw, rules)`, `characterNameRules(balance.character)`, `characterNameKey` (uniqueness key, NFC + Czech lower case), `foldCharacterName` (reserved-name check). **M6.2:** `src/scatter.ts` (`SCATTER_PRESETS`, deterministic vegetation scatter shared by map-gen collision and the client, ADR 0039).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@ronnage/content-build`  | tools/content-build     | `checkContent(dir)`, `buildContent({contentDir, outFile})` → `ContentResult`, `formatIssues`, `ContentIssue` (with optional `line`), `checkIcuMessage`, `flattenCatalog`, `REQUIRED_I18N_KEYS`. CLI: `src/cli.ts check\|build`. **M2:** Tiled contract (`TILED_LAYERS`, `TILED_PROP_PROPERTIES`, `TILED_GID_MASK`, `Tiled*Schema`), `importTiledMap(data, file, mapId)` → `MapImportResult`, zone ↔ map checks (`checkZoneAgainstMap`, `decodeNav`, `floodFill`, `isWalkableAt`, `cellIndexAt`; importer helpers `roundMm`, `groundTypeAt`); every `content/maps/*.tmj` becomes `bundle.maps['map.<stem>']`. **M6.2:** `checkContent` also runs the world checks (`maps/world-checks.ts`: `checkWorldRules` for waystones, respawn points, slopes and mob areas, `checkAtmosphere`, height PNG import) and `checkDiscoveryLimits` (`src/world-limits.ts`: waystones and discover/vista areas per zone ≤ `TRAVEL_LIMITS.maxDiscoveries`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@ronnage/sim-runner`     | tools/sim-runner        | `Invariant`, `runSimulation(options)` → `RunResult` (`eventCount`, FNV-1a `digest`), `DEFAULT_INVARIANTS`, `SIM_ERROR`, `RunOptions.maxViolations`, **M2:** `RunOptions.afterTick(sim, report)`. Internal modules (not re-exported from index.ts): `scenario.ts` (`idle` / `walkers`, `evaluateMoves`), `invariants.ts` (`createMovementInvariants`: `positions_walkable`, `speed_bounded`, `aoi_self_visible`, `aoi_symmetric`, fresh per run), `nav.ts` (own decoding of the zone grid, independent of `spatial`). CLI: `src/cli.ts --ticks --seed --tick-ms\|--hz --bundle --scenario idle\|walkers --walkers <n> --help`; exit 0 OK, 1 violation/sim error/failed walker spawn/< 50 % moves accepted, 2 bad args/bundle. **M3:** every scenario enqueues `spawn.populate {zoneId}` (actor null) in tick 1 (`ScenarioSummary.populate` = `ok` or the reason; a failure exits 1); `createCombatInvariants(content)` = `hp_valid` (integer hp in 0..maxHp, `Dead` ⇔ hp 0), `mob_count_bounded` (living mobs ≤ `slotCount(content)`), `mobs_in_zone`, `no_dead_attacker`; `speed_bounded` skips entities in `vitals.respawned` of the tick; scenario `combat` (`createCombatScenario`, every 2nd walker fights: `combat.attack` on the nearest living mob every 2 s, `move_to` towards farther mobs, `vitals.respawn` when dead; `ScenarioSummary.combat` = `CombatStats`); the CLI prints wall-clock tick mean/p99/max (`TickTimer`). **M4:** `createProgressionInvariants(content)` = `progression_valid` (integer level in 1..`xp_curve.max_level`, `Experience` present, integer `0 ≤ xp < xp_to_next[level − 1]` or xp 0 at the cap, integer sp ≥ 0) in every scenario; `CombatStats` + `xpGained`, `spGained`, `levelUps`, `highestLevel` (printed by the CLI).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `@ronnage/server`         | apps/server             | Leaf. `src/config.ts` holds the env contract (below). M1: HTTP API router under `/api` (`src/http`), auth (`src/auth`), repositories (`src/persistence`), `ZoneRoom` adapter (`src/rooms`). M2: AOI → per-client `StateView`, `path`/`move_rejected`, path-search profiler, `scaleRateLimits(limits, scale)` in `src/http/rate-limit.ts`. **M6.2:** `rooms/zone-world.ts` (`ZoneWorld`, `loadJoinDiscoveries` → rows or `null` on a failed load: restore `unknown`, reload on every autosave), `DiscoveryRepository` (`characters/discoveries.ts`, pg `persistence/discoveries.ts`, memory `persistence/memory-discoveries.ts`), migration `0012_m6_2_discovery` (table `character_discovery`), CLI `telemetry heat --bbox`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `@ronnage/client`         | apps/client             | Leaf. Vite config with the `/ws`, `/api` and `/health` proxy plus `__APP_VERSION__`. M2: Vite plugin `ronnageZoneScenes()` → virtual module `virtual:ronnage-zone-scenes` (`{ [zoneId]: ZoneScene }` from the content bundle, own hashed chunk; dependency-cruiser's `no-unresolvable` ignores `virtual:*` ids). **M6.2:** page entry `src/entry.ts` (`?debug=photo` → `render/photo/photo-boot.ts`, else `main.ts`); virtual modules carry packed base64-varint runs (`render/scene-codec.ts`: `PackedZoneScene`, `PackedZoneCollision` with `mapId`; `loadMapCollision`); `render/world/**` (terrain tiles, rock relief masked by the collision grid, water, scatter, mountain ring, landmarks), `render/atmosphere/**`, `ui/atlas/**`, `ui/travel/**`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@ronnage/e2e`            | tools/e2e               | Leaf CLI, no exports. `pnpm e2e [-- [m1\|m2\|m3\|game\|entrypoint\|all] [--base-url <url>]]` runs scenarios through the public entrypoint (fetch + `@colyseus/sdk`): `m1` (default) = the M1 flow, `m2` = movement/AOI/persistence (accounts `e2e-c`/`e2e-d@ronnage.test`, M2.md §8.3), `game` = m1 + m2 (works against `pnpm dev`), `entrypoint` = nginx container checks (assets, 404s, CORS, body limit; compose stack only), `all` = entrypoint + m1 + m2; exit 0 OK, 1 failed check, 2 bad args. Env `RONNAGE_E2E_BASE_URL`, `RONNAGE_E2E_PASSWORD` (or `tools/e2e/.env`). **M3:** scenario `m3` (`src/m3.ts`, account `e2e-e@ronnage.test`, warden): wolf kill with fight-back, corpse removal, respawn with a new id, death by `mob.ancient_stoneshell`, `move_rejected immobile`, `respawn` to (60, 140) with full HP, dead leave → alive rejoin; `game` = m1 + m2 + m3, `all` = entrypoint + m1 + m2 + m3. `ZoneClient` records `combat_events`, `vitals`, `auto_attack`, `combat_rejected`, `died` and has `mobs()`, `mob(id)`, `attack(id)` (seq from the `move_to` counter), `target(id)`, `respawn()`. **M4:** scenario `m4` (`src/m4.ts`, a fresh generated warden account `e2e-m4-<random>@ronnage.test` per run): first `progress` level 1 / xp 0, wolf kills → `xp_gain` + matching `progress`, level-up checks when reached, API level and the same `progress` after a rejoin; `game` = m1–m4, `all` = entrypoint + m1–m4. `ZoneClient` also records `progress`, `stats`, `xp_gain`, `level_up` (with the `vitals`/`combat_events` positions at arrival) and has `stop()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `@ronnage/loadtest`       | tools/loadtest          | **M2:** bot runner. `src/index.ts` re-exports the testable logic: `parseLoadtestArgs`/`LoadtestOptions`/`USAGE`, identities (`botEmail` → `<prefix>-NNN@loadtest.ronnage.test`, `botCharacterName`, `nameVariant`, `botClassId`, `loadtestPassword`), `botGridFor`/`pickWalkTarget`/`seededRandom`, `WalkController`, metrics (`parseHistogram`, `histogramDelta`, `histogramQuantile`), `summarize`/`verdict`/`formatSummary`, `runBots`, `Bot`, `BotApi`. CLI `pnpm loadtest -- --bots --duration --base-url --ramp-ms --wander-radius --bundle --prefix --metrics-url --max-tick-p99-ms --assert-aoi --json`; exit 0 OK, 1 failure, 2 bad args/bundle. Env `RONNAGE_LOADTEST_PASSWORD` (or `tools/loadtest/.env`; default in `.env.example`, test-only). **M3:** `CombatController` (pure): `respawn` 1–3 s after `died` (retry every 5 s while dead), walking pauses while dead or auto-attacking, `--attack` (`LoadtestOptions.attack`, default off) attacks the nearest living visible mob (≤ 30 m) every 8–20 s; `BotReport.combat` / `RunSummary.combat` (attacks, starts/stops, kills, deaths, respawns, `combat_rejected` by reason; not part of the verdict; `immobile` move rejections are counted like other rejections, never failures).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `@ronnage/map-gen`        | tools/map-gen           | **M2:** `generateGreenhollow(seed?)` → `{ map, files }` (pure, seeded PRNG), layout constants of M2.md §4.4. CLI `pnpm map:generate [-- --out <dir> --seed <n>]` writes `content/maps/greenhollow.tmj`, `terrain.png`, `collision.png` (committed; CI regenerates and fails on a diff).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `@ronnage/asset-pipeline` | tools/asset-pipeline    | **M4.3:** asset pipeline (ADR 0014). `src/index.ts`: `buildAssets(options)` → `BuildReport`, `writeCredits`, `checkAssets({repoRoot})` → `AssetCheckIssue[]`, `glbNodesWithoutRole`, `parseEvidence`, `renderCredits`, `sha256`. CLI `tsx src/cli.ts build\|check\|credits [--only <recipe>,...]` (`pnpm assets:*`). Recipes in `tools/asset-pipeline/recipes/` (`packs.yaml`, `assets.yaml`). Depends only on `@ronnage/content-build` and `@ronnage/content-schema`; vitest project `asset-pipeline`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `@ronnage/eslint-config`  | tools/eslint-config     | Root-owned. Shared ESLint flat config (TS 6 for typescript-eslint).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 Sim semantics are documented in the JSDoc of `packages/sim/src/core/*.ts`. In short:
 
@@ -123,11 +123,11 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
 
 ## Integration constants (all agents)
 
-- **Room and join (protocol v9 since the combined night release M4.8 + P1.2 + M5 + M7, one bump from the production v7; v7 since the combined M4.6 + M4.7 release; v6 since M4.5, v5 since M4.3, v4 since M3, v3 since M2; join options unchanged since M1):** room name `zone`. Join options:
+- **Room and join (protocol v10 since M4.10, one bump from the production v9 shared with the parallel M4.9 (see "M4.10 contracts"); v9 since the combined night release M4.8 + P1.2 + M5 + M7, one bump from the production v7; v7 since the combined M4.6 + M4.7 release; v6 since M4.5, v5 since M4.3, v4 since M3, v3 since M2; join options unchanged since M1):** room name `zone`. Join options:
   `{ protocolVersion: PROTOCOL_VERSION, accessToken, characterId, resume? }` (`JoinOptionsSchema`:
   `accessToken` = the JWT from login/refresh, max `MAX_ACCESS_TOKEN_LENGTH`; `characterId` = uuid;
   `resume` = optional boolean, `true` only on the client's **automatic** rejoins — additive in
-  M1). `PROTOCOL_VERSION` is 9 since the combined night release (one shared bump of M4.8, P1.2, M5 and M7; M4.8 was developed as 8, which never shipped: C→S `sit`, S→C `sit_state`/`sit_rejected`, `PlayerState.sitting`, see "M4.8 contracts"; P1.2: S→C `server_notice`, code 4010, `meta.maintenance`, see "P1.2 contracts"; M5: loot, inventory and equipment messages, `state.loot`, `PlayerState.weapon/offhand`, `MobState.rare`, see "M5 contracts"; M7: `skill_use`, `hotbar_set`, `skills`, `cooldowns`, `skill_rejected`, `cast`, `cast_end`, `effects`, `hotbar`, `hotbar_rejected`, `combat_events` skill entries, `PlayerState.casting/castMs/targetId` and `MobState.casting/castMs`, see "M7 contracts"); it was 7 since the combined M4.6 + M4.7 release (one shared bump; M4.6: `steer`, `steer_ack`, `welcome.runFactor`, see "M4.6 contracts"; M4.7: chat, GM commands, block, report, new codes 4008/4009, see "M4.7 contracts"); it was 6 with M4.5 (`move_to.run`, `set_run`, `run_state`, `path.retimed`, `MobState.aggressive/targetId`, see "M4.5 contracts"); it was 5 with M4.3 (`PlayerState.appearance`, see "M4.3 contracts") and 4 from M3 to M4.4 (M4 only adds S→C messages; combat messages, `mobs` and player `level/hpPct/dead` in the state; 3 since M2: movement messages, quantised AOI-filtered state). `onAuth` checks, in this order, each rejecting with
+  M1). `PROTOCOL_VERSION` is 10 since M4.10 (hotbar entry `item`, `set_auto_loot`, loot state `expiring`, `loot_rejected.auto`, GM commands `who` / `maintenance_announce` / `maintenance_cancel`, S→C `gm_who`; see "M4.10 contracts"); it was 9 since the combined night release (one shared bump of M4.8, P1.2, M5 and M7; M4.8 was developed as 8, which never shipped: C→S `sit`, S→C `sit_state`/`sit_rejected`, `PlayerState.sitting`, see "M4.8 contracts"; P1.2: S→C `server_notice`, code 4010, `meta.maintenance`, see "P1.2 contracts"; M5: loot, inventory and equipment messages, `state.loot`, `PlayerState.weapon/offhand`, `MobState.rare`, see "M5 contracts"; M7: `skill_use`, `hotbar_set`, `skills`, `cooldowns`, `skill_rejected`, `cast`, `cast_end`, `effects`, `hotbar`, `hotbar_rejected`, `combat_events` skill entries, `PlayerState.casting/castMs/targetId` and `MobState.casting/castMs`, see "M7 contracts"); it was 7 since the combined M4.6 + M4.7 release (one shared bump; M4.6: `steer`, `steer_ack`, `welcome.runFactor`, see "M4.6 contracts"; M4.7: chat, GM commands, block, report, new codes 4008/4009, see "M4.7 contracts"); it was 6 with M4.5 (`move_to.run`, `set_run`, `run_state`, `path.retimed`, `MobState.aggressive/targetId`, see "M4.5 contracts"); it was 5 with M4.3 (`PlayerState.appearance`, see "M4.3 contracts") and 4 from M3 to M4.4 (M4 only adds S→C messages; combat messages, `mobs` and player `level/hpPct/dead` in the state; 3 since M2: movement messages, quantised AOI-filtered state). `onAuth` checks, in this order, each rejecting with
   `ServerError(code, i18nKey)`:
   1. `parseJoinOptions`: version mismatch or missing options → `4001 error.outdated_client`;
      other malformed options → `4002 error.invalid_message`.
@@ -141,7 +141,10 @@ messages are parsed with the same parser intl-messageformat uses (plural/select 
      M4.7: between the token and the e-mail gate, the moderation profile (`joinProfile`): DB error
      → `4500`, unknown account → `4004`, `account.banned_until` in the future → `4008
 error.banned` (fatal for the client, no retry).
-  3. Character missing or owned by another account → `4005 error.character_not_found`.
+  3. Character missing or owned by another account → `4005 error.character_not_found`. M4.11: also
+     a soft-deleted character (`findOwned` is live-only) and a character whose deletion is
+     committing or committed in this process (`CharacterDeletionGate.isDeletedSince`); `onJoin`
+     re-checks the gate before `welcome` (thrown `ServerError(4005)`, like the 4006 race).
   4. Verifier/repository failure → `4500 error.server_error`.
   5. `resume: true` while another **connected** client plays the character →
      `4006 error.kicked_duplicate_login` (re-checked in `onJoin` for races: since P1.2 a thrown
@@ -275,24 +278,29 @@ error.banned` (fatal for the client, no retry).
   `{ error: { code, i18nKey, params? } }` with `HTTP_ERRORS[code].status`. Unknown `/api/*` → 404
   `not_found`. Details: `docs/milestones/M1.md` §3.
 
-  | Route                     | Auth                         | Success                                                 | Typical errors                                                                                                                    |
-  | ------------------------- | ---------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-  | `POST /api/auth/register` | –                            | 201 `RegisterResponse` (no auto-login)                  | 400 `email_invalid`/`password_too_short`/`password_too_long`/`invalid_request`, 409 `email_taken`, 429 `rate_limited`             |
-  | `POST /api/auth/login`    | –                            | 200 `SessionResponse` + `Set-Cookie: ronnage_rt`        | 401 `invalid_credentials` (unknown e-mail and wrong password are identical), 403 `account_banned`, 429                            |
-  | `POST /api/auth/refresh`  | cookie + `x-ronnage-csrf: 1` | 200 `SessionResponse` + rotated cookie                  | 403 `csrf_failed`, 401 `session_expired` (also after reuse → family revoked), 409 `refresh_conflict` (rotated < grace ago), 429   |
-  | `POST /api/auth/logout`   | cookie + `x-ronnage-csrf: 1` | 204, cookie cleared (idempotent)                        | 403 `csrf_failed`                                                                                                                 |
-  | `GET /api/meta`           | –                            | 200 `MetaResponse` (versions, classes, character rules) | –                                                                                                                                 |
-  | `GET /api/characters`     | `Authorization: Bearer`      | 200 `CharacterListResponse`                             | 401 `unauthorized`                                                                                                                |
-  | `POST /api/characters`    | `Authorization: Bearer`      | 201 `CreateCharacterResponse`                           | 400 `class_unknown`/`character_name_invalid`/`character_name_reserved`, 409 `character_name_taken`/`character_limit_reached`, 429 |
+| Route                     | Auth                         | Success                                                 | Typical errors                                                                                                                    |
+| ------------------------- | ---------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/auth/register` | –                            | 201 `RegisterResponse` (no auto-login)                  | 400 `email_invalid`/`password_too_short`/`password_too_long`/`invalid_request`, 409 `email_taken`, 429 `rate_limited`             |
+| `POST /api/auth/login`    | –                            | 200 `SessionResponse` + `Set-Cookie: ronnage_rt`        | 401 `invalid_credentials` (unknown e-mail and wrong password are identical), 403 `account_banned`, 429                            |
+| `POST /api/auth/refresh`  | cookie + `x-ronnage-csrf: 1` | 200 `SessionResponse` + rotated cookie                  | 403 `csrf_failed`, 401 `session_expired` (also after reuse → family revoked), 409 `refresh_conflict` (rotated < grace ago), 429   |
+| `POST /api/auth/logout`   | cookie + `x-ronnage-csrf: 1` | 204, cookie cleared (idempotent)                        | 403 `csrf_failed`                                                                                                                 |
+| `GET /api/meta`           | –                            | 200 `MetaResponse` (versions, classes, character rules) | –                                                                                                                                 |
+| `GET /api/characters`     | `Authorization: Bearer`      | 200 `CharacterListResponse`                             | 401 `unauthorized`                                                                                                                |
+| `POST /api/characters`    | `Authorization: Bearer`      | 201 `CreateCharacterResponse`                           | 400 `class_unknown`/`character_name_invalid`/`character_name_reserved`, 409 `character_name_taken`/`character_limit_reached`, 429 |
 
-  CORS: Colyseus 0.18 by default echoes any `Origin` with `Allow-Credentials: true` and answers
-  every `OPTIONS` with 204. `createGameServer` disables that (`disableColyseusCors()` in
-  `apps/server/src/app.ts`): the client, `/ws` and `/api` are always same-origin (nginx, Vite
-  proxy), so no `Access-Control-*` headers are sent and cross-origin preflights fail (ADR 0005 §6).
+M4.11: `DELETE /api/characters/:characterId` (Bearer, no CSRF header, body `{confirmName}`) →
+204; 400 `invalid_request`/`character_confirm_mismatch`, 403 `email_not_verified`, 404
+`not_found`, 409 `character_online`, 429 (see "M4.11 contracts"). The E2E scenario `delete`
+runs in `game` and `all` before `admin`.
 
-  Refresh cookie `ronnage_rt`: `HttpOnly; SameSite=Strict; Path=/api/auth; Max-Age=REFRESH_TOKEN_TTL_S`,
-  `Secure` per `COOKIE_SECURE`. Only its SHA-256 hash is stored (`session.token_hash`). Rate limits
-  are in-memory per process (M1.md §3.9); the client IP is `X-Real-IP` from nginx.
+CORS: Colyseus 0.18 by default echoes any `Origin` with `Allow-Credentials: true` and answers
+every `OPTIONS` with 204. `createGameServer` disables that (`disableColyseusCors()` in
+`apps/server/src/app.ts`): the client, `/ws` and `/api` are always same-origin (nginx, Vite
+proxy), so no `Access-Control-*` headers are sent and cross-origin preflights fail (ADR 0005 §6).
+
+Refresh cookie `ronnage_rt`: `HttpOnly; SameSite=Strict; Path=/api/auth; Max-Age=REFRESH_TOKEN_TTL_S`,
+`Secure` per `COOKIE_SECURE`. Only its SHA-256 hash is stored (`session.token_hash`). Rate limits
+are in-memory per process (M1.md §3.9); the client IP is `X-Real-IP` from nginx.
 
 - **Public entrypoint:** the client container (nginx, port 8080) serves the SPA and proxies:
   - `/ws/` → `server:2567/` with the prefix stripped and WebSocket upgrade on.
@@ -323,35 +331,35 @@ error.banned` (fatal for the client, no retry).
   delta between its start and end.
 - **Server env** (`apps/server/src/config.ts`, Zod, fail fast):
 
-  | Variable                | Default                                                                                                                       |
-  | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-  | `NODE_ENV`              | `development`                                                                                                                 |
-  | `HOST`                  | `0.0.0.0`                                                                                                                     |
-  | `PORT`                  | `2567`                                                                                                                        |
-  | `METRICS_PORT`          | `9464`                                                                                                                        |
-  | `METRICS_HOST`          | unset = `HOST` (compose: `server-metrics`)                                                                                    |
-  | `DATABASE_URL`          | `postgres://ronnage:ronnage@localhost:5432/ronnage`                                                                           |
-  | `CONTENT_BUNDLE`        | `content/dist/content.bundle.json` (relative to cwd; the dev script defaults it to `../../…`)                                 |
-  | `MIGRATIONS_DIR`        | `drizzle` (relative to cwd)                                                                                                   |
-  | `LOG_LEVEL`             | `info`                                                                                                                        |
-  | `TICK_RATE_HZ`          | `10`                                                                                                                          |
-  | `JWT_SECRET`            | **required with `NODE_ENV=production`** (min. 32 chars, `openssl rand -base64 48`); otherwise `DEV_JWT_SECRET`. Empty = unset |
-  | `ACCESS_TOKEN_TTL_S`    | `900`                                                                                                                         |
-  | `REFRESH_TOKEN_TTL_S`   | `2592000` (30 days)                                                                                                           |
-  | `REFRESH_REUSE_GRACE_S` | `10` (0–60)                                                                                                                   |
-  | `COOKIE_SECURE`         | `auto` (`Secure` when `X-Forwarded-Proto: https` / TLS socket) \| `true` \| `false`                                           |
-  | `RECONNECT_WINDOW_S`    | `20` (0 = off, max 300)                                                                                                       |
-  | `AUTOSAVE_INTERVAL_S`   | `60` (0 = only on leave/shutdown)                                                                                             |
-  | `HTTP_RATE_LIMIT_SCALE` | `1` (M2, int 1–1000): multiplies every `max` of the HTTP API rate limits (`scaleRateLimits`, windows unchanged); warn log > 1 |
+| Variable                | Default                                                                                                                       |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`              | `development`                                                                                                                 |
+| `HOST`                  | `0.0.0.0`                                                                                                                     |
+| `PORT`                  | `2567`                                                                                                                        |
+| `METRICS_PORT`          | `9464`                                                                                                                        |
+| `METRICS_HOST`          | unset = `HOST` (compose: `server-metrics`)                                                                                    |
+| `DATABASE_URL`          | `postgres://ronnage:ronnage@localhost:5432/ronnage`                                                                           |
+| `CONTENT_BUNDLE`        | `content/dist/content.bundle.json` (relative to cwd; the dev script defaults it to `../../…`)                                 |
+| `MIGRATIONS_DIR`        | `drizzle` (relative to cwd)                                                                                                   |
+| `LOG_LEVEL`             | `info`                                                                                                                        |
+| `TICK_RATE_HZ`          | `10`                                                                                                                          |
+| `JWT_SECRET`            | **required with `NODE_ENV=production`** (min. 32 chars, `openssl rand -base64 48`); otherwise `DEV_JWT_SECRET`. Empty = unset |
+| `ACCESS_TOKEN_TTL_S`    | `900`                                                                                                                         |
+| `REFRESH_TOKEN_TTL_S`   | `2592000` (30 days)                                                                                                           |
+| `REFRESH_REUSE_GRACE_S` | `10` (0–60)                                                                                                                   |
+| `COOKIE_SECURE`         | `auto` (`Secure` when `X-Forwarded-Proto: https` / TLS socket) \| `true` \| `false`                                           |
+| `RECONNECT_WINDOW_S`    | `20` (0 = off, max 300)                                                                                                       |
+| `AUTOSAVE_INTERVAL_S`   | `60` (0 = only on leave/shutdown)                                                                                             |
+| `HTTP_RATE_LIMIT_SCALE` | `1` (M2, int 1–1000): multiplies every `max` of the HTTP API rate limits (`scaleRateLimits`, windows unchanged); warn log > 1 |
 
-  Compose defaults: user/db `ronnage`, password from `POSTGRES_PASSWORD` (dev default `ronnage`).
-  The server container always runs with `NODE_ENV=production`, so compose must pass `JWT_SECRET`:
-  base `${JWT_SECRET:-}`, `docker-compose.override.yml` falls back to a public dev-only value,
-  `docker-compose.prod.yml` requires it (`${JWT_SECRET:?…}`). The other auth/zone variables are
-  passed through with the defaults above. `HTTP_RATE_LIMIT_SCALE`: base `${HTTP_RATE_LIMIT_SCALE:-1}`,
-  `docker-compose.override.yml` (local dev) `${HTTP_RATE_LIMIT_SCALE:-20}` so E2E runs and the bot
-  runner (many accounts from one IP) fit; the prod file does not touch it (1). Never raise it in
-  production.
+Compose defaults: user/db `ronnage`, password from `POSTGRES_PASSWORD` (dev default `ronnage`).
+The server container always runs with `NODE_ENV=production`, so compose must pass `JWT_SECRET`:
+base `${JWT_SECRET:-}`, `docker-compose.override.yml` falls back to a public dev-only value,
+`docker-compose.prod.yml` requires it (`${JWT_SECRET:?…}`). The other auth/zone variables are
+passed through with the defaults above. `HTTP_RATE_LIMIT_SCALE`: base `${HTTP_RATE_LIMIT_SCALE:-1}`,
+`docker-compose.override.yml` (local dev) `${HTTP_RATE_LIMIT_SCALE:-20}` so E2E runs and the bot
+runner (many accounts from one IP) fit; the prod file does not touch it (1). Never raise it in
+production.
 
 - **Local dev:** `pnpm dev` runs `docker compose up -d postgres`, then starts the server
   (`tsx watch`) and the client (Vite). It therefore expects the dev override to publish postgres
@@ -387,16 +395,16 @@ Spec: `docs/milestones/M3.md`, decision record: ADR 0009. All shapes below are f
 - **C→S** (Zod in `CLIENT_MESSAGE_SCHEMAS`, rate limits in `CLIENT_MESSAGE_RATE_LIMITS`; the
   validated message is the sim payload, actor = the client's entity):
 
-  | Message   | Schema                             | Limit/s | Sim command                                  |
-  | --------- | ---------------------------------- | ------- | -------------------------------------------- |
-  | `target`  | `{ entityId: uint \| null }`       | 10      | `combat.target` (`TargetPayload`)            |
-  | `attack`  | `{ entityId: uint, seq?: uint32 }` | 5       | `combat.attack` (`AttackPayload`)            |
-  | `respawn` | `{}` (strict)                      | 1       | `vitals.respawn` (`RespawnPayload`)          |
-  | `move_to` | unchanged                          | 10      | `movement.move_to` (cancels the auto-attack) |
-  | `stop`    | unchanged                          | 5       | `movement.stop` (cancels the auto-attack)    |
+| Message   | Schema                             | Limit/s | Sim command                                  |
+| --------- | ---------------------------------- | ------- | -------------------------------------------- |
+| `target`  | `{ entityId: uint \| null }`       | 10      | `combat.target` (`TargetPayload`)            |
+| `attack`  | `{ entityId: uint, seq?: uint32 }` | 5       | `combat.attack` (`AttackPayload`)            |
+| `respawn` | `{}` (strict)                      | 1       | `vitals.respawn` (`RespawnPayload`)          |
+| `move_to` | unchanged                          | 10      | `movement.move_to` (cancels the auto-attack) |
+| `stop`    | unchanged                          | 5       | `movement.stop` (cancels the auto-attack)    |
 
-  `attack.seq` comes from the same counter as `move_to.seq`; approach paths arrive as `path` with
-  that seq (mobs use seq 0).
+`attack.seq` comes from the same counter as `move_to.seq`; approach paths arrive as `path` with
+that seq (mobs use seq 0).
 
 - **S→C:**
   - `combat_events {tick, events: CombatEventMessage[]}` with `{src, dst, dmg, crit, miss, killed,
@@ -917,18 +925,18 @@ max_voices_per_sfx 1..16, town_padding_m, town_fallback_radius_m}`, `music` and 
   `subscribe(listener) → unsubscribe`. Storage failures → memory only.
 - Graphics presets (`settings/quality.ts`, `RenderQuality` in `render/render-quality.ts`):
 
-  | field           | low    | medium | high   |
-  | --------------- | ------ | ------ | ------ |
-  | `pixelRatioCap` | 1      | 1.5    | 2      |
-  | `antialias`     | false  | true   | true   |
-  | `shadows`       | false  | true   | true   |
-  | `shadowMapSize` | 512    | 1024   | 2048   |
-  | `fogNear/Far`   | 35/100 | 50/130 | 55/150 |
-  | `viewDistance`  | 140    | 220    | 320    |
+| field           | low    | medium | high   |
+| --------------- | ------ | ------ | ------ |
+| `pixelRatioCap` | 1      | 1.5    | 2      |
+| `antialias`     | false  | true   | true   |
+| `shadows`       | false  | true   | true   |
+| `shadowMapSize` | 512    | 1024   | 2048   |
+| `fogNear/Far`   | 35/100 | 50/130 | 55/150 |
+| `viewDistance`  | 140    | 220    | 320    |
 
-  Applied at runtime (`WorldView.applyQuality`, `RenderView.setQuality`) except `antialias`
-  (context attribute: after a reload, `needsReload(loaded, current)`). The lobby preview uses
-  `pixelRatioCap` of the current preset (`CharactersScreenOptions.previewPixelRatioCap`).
+Applied at runtime (`WorldView.applyQuality`, `RenderView.setQuality`) except `antialias`
+(context attribute: after a reload, `needsReload(loaded, current)`). The lobby preview uses
+`pixelRatioCap` of the current preset (`CharactersScreenOptions.previewPixelRatioCap`).
 
 - Camera: `scaleDragPixels(dx, camera)` / `scaleYawDirection(direction, camera)` are applied in
   `main.ts` before the camera rig (the rig itself is unchanged).
@@ -952,7 +960,7 @@ max_voices_per_sfx 1..16, town_padding_m, town_fallback_radius_m}`, `music` and 
   game menu → close the character panel → clear the target → open the menu (world); `auth` →
   back to title. In a text field only "close the top overlay" and "auth → title" apply, world
   actions do not. While a login/registration request is in flight (`authPending`) Esc does not
-  leave `auth` and the "Zpět" button is disabled; the request's continuation also checks the
+  leave `auth` and the "Hlavní nabídka" button ("Zpět" before M4.9) is disabled; the request's continuation also checks the
   navigation token, so a late result never navigates away from another screen. While the
   menu is open the world input is disabled; the simulation and the connection keep running.
 - Art slots (`ui/art.ts`, URLs from `import.meta.env.BASE_URL`): `art/title.webp`,
@@ -1156,10 +1164,10 @@ open v5 tab gets `4001 error.outdated_client` on join and reloads.
 
 - C→S (Zod strict, rate limits in `CLIENT_MESSAGE_RATE_LIMITS`):
 
-  | Message   | Payload                                            | Rate | Server                                                                                                                                                               |
-  | --------- | -------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `move_to` | `{ x: Coord, z: Coord, seq?: u32, run?: boolean }` | 10/s | `run` present → sim commands `locomotion.set_run {run}` then `movement.move_to {x, z, seq}` in the same tick (`run` stripped); absent → only `move_to` (intent kept) |
-  | `set_run` | `{ run: boolean }`                                 | 4/s  | `locomotion.set_run {run}`; failures (not spawned yet) are only debug-logged, never sent to the client                                                               |
+| Message   | Payload                                            | Rate | Server                                                                                                                                                               |
+| --------- | -------------------------------------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `move_to` | `{ x: Coord, z: Coord, seq?: u32, run?: boolean }` | 10/s | `run` present → sim commands `locomotion.set_run {run}` then `movement.move_to {x, z, seq}` in the same tick (`run` stripped); absent → only `move_to` (intent kept) |
+| `set_run` | `{ run: boolean }`                                 | 4/s  | `locomotion.set_run {run}`; failures (not spawned yet) are only debug-logged, never sent to the client                                                               |
 
 - S→C (owner only):
   - `path` gains optional `retimed: true`: the running path re-timed after a walk/run switch
@@ -1458,15 +1466,15 @@ together: an open v6 tab gets `4001 error.outdated_client` on join and reloads.
 
 - C→S (Zod strict; entries at the END of `CLIENT_MESSAGE_SCHEMAS` / `CLIENT_MESSAGE_RATE_LIMITS`):
 
-  | Message | Payload                                                      | Rate | Server                                                                                                                 |
-  | ------- | ------------------------------------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------- |
-  | `steer` | `{ angle: u16 (0..65535) \| null, seq: u32, run?: boolean }` | 20/s | `run` present → `locomotion.set_run {run}` first, then `movement.steer {angle, seq}` in the same tick (`run` stripped) |
+| Message | Payload                                                      | Rate | Server                                                                                                                 |
+| ------- | ------------------------------------------------------------ | ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| `steer` | `{ angle: u16 (0..65535) \| null, seq: u32, run?: boolean }` | 20/s | `run` present → `locomotion.set_run {run}` first, then `movement.steer {angle, seq}` in the same tick (`run` stripped) |
 
-  `angle` is a world heading in the `PlayerState.heading` convention (0 = +Z, 16384 = +X;
-  dx = sin, dz = cos); `null` = keys released. A new `seq` (shared counter with `move_to` /
-  `stop` / `attack`) starts a new intent; the same `seq` is a heartbeat that only refreshes the
-  timeout and never revives an ended intent. Client constants: `STEER_HEARTBEAT_MS` 200 (repeat
-  while an angle is held, none while standing), changes coalesced to ≤ 15/s.
+`angle` is a world heading in the `PlayerState.heading` convention (0 = +Z, 16384 = +X;
+dx = sin, dz = cos); `null` = keys released. A new `seq` (shared counter with `move_to` /
+`stop` / `attack`) starts a new intent; the same `seq` is a heartbeat that only refreshes the
+timeout and never revives an ended intent. Client constants: `STEER_HEARTBEAT_MS` 200 (repeat
+while an angle is held, none while standing), changes coalesced to ≤ 15/s.
 
 - S→C (owner only): `steer_ack {seq, steps, tick, x, z, active, ended?}` (end of `ServerMessages`).
   `steps` = ticks the server applied intent `seq` (blocked steps count; 0 for a null or refused
@@ -1565,7 +1573,9 @@ tick)`; `ZoneRoom.sendSteerAcks(tick)` after each step (all changes marked `// M
   `camera.autoFollow` (default true); a v2 record migrates its bindings (`stop` on its v2 default
   S → X; new move actions get their defaults unless the code is taken, then the slot is empty).
 - Build: virtual module `virtual:ronnage-zone-collision` (RLE runs of each zone's nav grid, own
-  chunk, ~13 kB) decoded with `collisionGridFromRuns`; define `__TUTORIAL__` (the bundle's
+  chunk, ~13 kB) decoded with `collisionGridFromRuns`; M6.2: the runs travel packed as base64
+  varints with the map id (`PackedZoneCollision`, `render/scene-codec.ts` `unpackRuns`, 2048² grid,
+  ~90 kB, ~50 kB gzipped), still decoded with `collisionGridFromRuns`; define `__TUTORIAL__` (the bundle's
   `tutorial`).
 - Dev only: `?lag=<ms>` (0–1000) under the Vite dev server delays outgoing sends and incoming
   room messages by `lag/2` each (state patches are not delayed).
@@ -1611,36 +1621,36 @@ gets `4001 error.outdated_client` on join and reloads.
 - C→S (Zod strict, rate limits in `CLIENT_MESSAGE_RATE_LIMITS`; M4.7 entries are appended at the
   end of `CLIENT_MESSAGE_SCHEMAS`/`CLIENT_MESSAGE_RATE_LIMITS`):
 
-  | Message         | Payload                                                                                                                                                                                                         | Rate | Answer                                     |
-  | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------ |
-  | `chat`          | `{channel: 'say'\|'zone', text}` \| `{channel: 'whisper', to: Name, text}` (replaces the never-handled v6 `{channel: 'local'\|'global', text}`)                                                                 | 4/s  | `chat_message` echo or `chat_rejected`     |
-  | `gm_command`    | `{cmd: 'kick', target, reason?}` \| `{cmd: 'mute', target, minutes: 1–10080, reason?}` \| `{cmd: 'unmute', target}` \| `{cmd: 'announce', text}` \| `{cmd: 'teleport_to', target}` \| `{cmd: 'summon', target}` | 2/s  | `gm_result`                                |
-  | `block`         | `{name}`                                                                                                                                                                                                        | 2/s  | `social_result` (+ `block_list` on change) |
-  | `unblock`       | `{name}`                                                                                                                                                                                                        | 2/s  | `social_result` (+ `block_list` on change) |
-  | `report_player` | `{name, category: spam\|harassment\|hate\|cheating\|name\|other, note?}`                                                                                                                                        | 1/s  | `social_result`                            |
+| Message         | Payload                                                                                                                                                                                                         | Rate | Answer                                     |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------ |
+| `chat`          | `{channel: 'say'\|'zone', text}` \| `{channel: 'whisper', to: Name, text}` (replaces the never-handled v6 `{channel: 'local'\|'global', text}`)                                                                 | 4/s  | `chat_message` echo or `chat_rejected`     |
+| `gm_command`    | `{cmd: 'kick', target, reason?}` \| `{cmd: 'mute', target, minutes: 1–10080, reason?}` \| `{cmd: 'unmute', target}` \| `{cmd: 'announce', text}` \| `{cmd: 'teleport_to', target}` \| `{cmd: 'summon', target}` | 2/s  | `gm_result`                                |
+| `block`         | `{name}`                                                                                                                                                                                                        | 2/s  | `social_result` (+ `block_list` on change) |
+| `unblock`       | `{name}`                                                                                                                                                                                                        | 2/s  | `social_result` (+ `block_list` on change) |
+| `report_player` | `{name, category: spam\|harassment\|hate\|cheating\|name\|other, note?}`                                                                                                                                        | 1/s  | `social_result`                            |
 
-  `text` = `ChatTextSchema` (`plainText(200)`): ≤ 800 UTF-16 units pre-check, then
-  `normalizePlainText`: NFKC, invisible format characters (`\p{Cf}`: zero-width space/joiner, soft
-  hyphen, word joiner, BOM, tag characters, LRM/RLM) dropped except a ZWJ between two emoji, runs
-  of combining marks cut to `CHAT_LIMITS.maxCombiningMarks` (3), trimmed; then 1–200 code points,
-  no `\p{Cc}`/`\p{Zl}`/`\p{Zp}`, no bidi controls (U+202A–202E, U+2066–2069; refused). The server
-  filter checks exactly the delivered text. `Name` =
-  `CharacterNameRefSchema` (trimmed, 1–32, letters only); unknown names are an outcome
-  (`not_found`), not a schema error; the server matches with `characterNameKey`. GM `reason`
-  `plainText(120)`, report `note` `plainText(200)`. The 4/s transport limit of `chat` is only a
-  backstop (generic `error 4003 rate_limited`); the gameplay limit is the chat service's.
+`text` = `ChatTextSchema` (`plainText(200)`): ≤ 800 UTF-16 units pre-check, then
+`normalizePlainText`: NFKC, invisible format characters (`\p{Cf}`: zero-width space/joiner, soft
+hyphen, word joiner, BOM, tag characters, LRM/RLM) dropped except a ZWJ between two emoji, runs
+of combining marks cut to `CHAT_LIMITS.maxCombiningMarks` (3), trimmed; then 1–200 code points,
+no `\p{Cc}`/`\p{Zl}`/`\p{Zp}`, no bidi controls (U+202A–202E, U+2066–2069; refused). The server
+filter checks exactly the delivered text. `Name` =
+`CharacterNameRefSchema` (trimmed, 1–32, letters only); unknown names are an outcome
+(`not_found`), not a schema error; the server matches with `characterNameKey`. GM `reason`
+`plainText(120)`, report `note` `plainText(200)`. The 4/s transport limit of `chat` is only a
+backstop (generic `error 4003 rate_limited`); the gameplay limit is the chat service's.
 
 - S→C (M4.7 entries appended at the end of `ServerMessages`):
 
-  | Message         | Shape                                                                                                  | To                                                                    |
-  | --------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-  | `chat_message`  | `{id, channel: say\|zone\|whisper, fromEntityId?, fromName, toName?, staff?: 'gm'\|'admin', text, ts}` | recipients + sender echo (`toName` only on the sender's whisper echo) |
-  | `chat_rejected` | `{reason, i18nKey, params?, retryInS?}`                                                                | sender                                                                |
-  | `chat_status`   | `{role: player\|gm\|admin, mutedUntil: number\|null}` (`0` = permanent mute)                           | owner, after `self` and on every change                               |
-  | `system_msg`    | `{i18nKey, params?}` (existing type, first real use)                                                   | per key, below                                                        |
-  | `gm_result`     | `{cmd, ok, reason?, i18nKey, params?}`                                                                 | the GM                                                                |
-  | `block_list`    | `{entries: {name}[], max}`                                                                             | owner, after `self` and after every change                            |
-  | `social_result` | `{action: block\|unblock\|report, ok, reason?, i18nKey, params?}`                                      | sender                                                                |
+| Message         | Shape                                                                                                  | To                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `chat_message`  | `{id, channel: say\|zone\|whisper, fromEntityId?, fromName, toName?, staff?: 'gm'\|'admin', text, ts}` | recipients + sender echo (`toName` only on the sender's whisper echo) |
+| `chat_rejected` | `{reason, i18nKey, params?, retryInS?}`                                                                | sender                                                                |
+| `chat_status`   | `{role: player\|gm\|admin, mutedUntil: number\|null}` (`0` = permanent mute)                           | owner, after `self` and on every change                               |
+| `system_msg`    | `{i18nKey, params?}` (existing type, first real use)                                                   | per key, below                                                        |
+| `gm_result`     | `{cmd, ok, reason?, i18nKey, params?}`                                                                 | the GM                                                                |
+| `block_list`    | `{entries: {name}[], max}`                                                                             | owner, after `self` and after every change                            |
+| `social_result` | `{action: block\|unblock\|report, ok, reason?, i18nKey, params?}`                                      | sender                                                                |
 
 - Reasons → i18n keys (maps in chat.ts, content-build requires every key):
   - `chat_rejected.reason` (`CHAT_REJECT_REASONS`): `muted` (`params.until` epoch ms; permanent →
@@ -1840,12 +1850,12 @@ reloads.
 
 - C→S (Zod strict; entry at the END of `CLIENT_MESSAGE_SCHEMAS` / `CLIENT_MESSAGE_RATE_LIMITS`):
 
-  | Message | Payload            | Rate                   | Server                                         |
-  | ------- | ------------------ | ---------------------- | ---------------------------------------------- |
-  | `sit`   | `{ sit: boolean }` | 2/s (`SIT_RATE_LIMIT`) | `rest.sit {sit}` (payload = message data, 1:1) |
+| Message | Payload            | Rate                   | Server                                         |
+| ------- | ------------------ | ---------------------- | ---------------------------------------------- |
+| `sit`   | `{ sit: boolean }` | 2/s (`SIT_RATE_LIMIT`) | `rest.sit {sit}` (payload = message data, 1:1) |
 
-  `true` = sit down, `false` = stand up; idempotent (no change = no message). Malformed →
-  `error 4002 invalid_message` like every message.
+`true` = sit down, `false` = stand up; idempotent (no change = no message). Malformed →
+`error 4002 invalid_message` like every message.
 
 - S→C (owner only, end of `ServerMessages`):
   - `sit_state {sitting, regenFactor, reason?}`: `regenFactor` = `balance.regen.sit_factor` in
@@ -1860,6 +1870,8 @@ reloads.
     `dead` (`error.sit_dead`), `in_combat` (`error.sit_in_combat`: own swing or hit taken, also a
     miss, less than `balance.regen.out_of_combat_s` ago, the window that stops regeneration).
     Standing up is never refused.
+  - M4.9: own movement while seated no longer stands the character up; it is refused with
+    `error.sit_stand_first` (see "M4.9 contracts").
 - State: `PlayerStateView.sitting: boolean` (server `PlayerState.sitting`, `t.boolean()`), false
   on spawn, projected from `isSitting` only on change. Never true together with `dead`; `moving`
   is false while seated. Join options unchanged.
@@ -1986,7 +1998,9 @@ Client and content only: no protocol, DB, sim or server change. Spec and accepta
   `ui.about.credits_title` + `ui.about.authors.<game|characters|creatures|buildings|textures|music|sounds|fonts>`,
   `ui.credits.title` + `ui.credits.intro`, centred `ui.about.version` and `ui.about.ps`. Keys
   `ui.about.text`, `ui.about.credits_text`, `ui.credits.line`, `ui.credits.file_hint` removed.
-- **Combat HUD** (`ui/combat-hud.ts`, `ui/orbs.ts`, `ui/action-bar.ts`, `ui/styles/orbs.css`):
+- **Combat HUD** (`ui/combat-hud.ts`, `ui/orbs.ts`, `ui/action-bar.ts`, `ui/styles/orbs.css`; **superseded
+  by M4.9**: rune-crystal gauges `ui/vital-gauge.ts` + `ui/styles/gauges.css`, 10 slots, no rest chip,
+  see „M4.9 contracts“ below; the paragraph describes the M4.8.1 state):
   `.combat-hud` (`data-testid=combat-hud`) = HP orb, centre column (rest chip, level badge, action
   bar), MP orb. Orbs: `role=meter` with `aria-valuetext` `ui.orbs.hp_valuetext|mp_valuetext`, level
   via the CSS variable `--orb-level` (no inline style attribute), low HP (< 25 %, alive) announces
@@ -2020,19 +2034,19 @@ i18nKey (1–64), params?: Record<string ≤ 32, string ≤ 64 | number>, shutdo
 remainingMs?: int ≥ 0, reason?: MaintenanceReason}`; `parseServerNotice(value)` → message or
   null (the client ignores invalid ones).
 
-  | kind         | i18nKey (`SERVER_NOTICE_KEYS`)                                                  | params                  | shutdownAt | remainingMs | reason   |
-  | ------------ | ------------------------------------------------------------------------------- | ----------------------- | ---------- | ----------- | -------- |
-  | `scheduled`  | `notice.maintenance.scheduled_minutes` / `notice.maintenance.scheduled_seconds` | `{minutes}`/`{seconds}` | yes        | yes         | when set |
-  | `cancelled`  | `notice.maintenance.cancelled`                                                  | –                       | –          | –           | –        |
-  | `closing`    | `notice.maintenance.closing`                                                    | –                       | yes        | –           | when set |
-  | `restarting` | `notice.maintenance.restarting`                                                 | –                       | –          | –           | –        |
+| kind         | i18nKey (`SERVER_NOTICE_KEYS`)                                                  | params                  | shutdownAt | remainingMs | reason   |
+| ------------ | ------------------------------------------------------------------------------- | ----------------------- | ---------- | ----------- | -------- |
+| `scheduled`  | `notice.maintenance.scheduled_minutes` / `notice.maintenance.scheduled_seconds` | `{minutes}`/`{seconds}` | yes        | yes         | when set |
+| `cancelled`  | `notice.maintenance.cancelled`                                                  | –                       | –          | –           | –        |
+| `closing`    | `notice.maintenance.closing`                                                    | –                       | yes        | –           | when set |
+| `restarting` | `notice.maintenance.restarting`                                                 | –                       | –          | –           | –        |
 
-  Minutes while `remainingMs ≥ 60000` (`ceil(remaining / 60000)`), else seconds
-  (`max(1, ceil(remaining / 1000))`). Schedule: at the announcement, at T-30/15/10/5/1 min, T-30 s
-  and every second of the last 10 s (several due reminders → one notice), on cancel, at T
-  (`closing`) and on SIGTERM (`restarting`). The client counts down from the receipt time with
-  `remainingMs` (a skewed client clock does not matter). Players only ever see i18n keys and
-  numbers, never operator text.
+Minutes while `remainingMs ≥ 60000` (`ceil(remaining / 60000)`), else seconds
+(`max(1, ceil(remaining / 1000))`). Schedule: at the announcement, at T-30/15/10/5/1 min, T-30 s
+and every second of the last 10 s (several due reminders → one notice), on cancel, at T
+(`closing`) and on SIGTERM (`restarting`). The client counts down from the receipt time with
+`remainingMs` (a skewed client clock does not matter). Players only ever see i18n keys and
+numbers, never operator text.
 
 - **`ERROR_CODES.maintenance = {code: 4010, i18nKey: 'error.maintenance'}`**: (a) the `ServerError`
   of a join from `shutdownAt` until the window ends (`ronnage_zone_joins_total{result="maintenance"}`;
@@ -2078,8 +2092,13 @@ shutdownAt}`, default `null` for an older server). Built per request from the pr
 not know about it. Pseudonymous by construction: no account/character id, name or IP in any label
 or heat row. Funnel steps: HTTP routes count `account_created` (registration `ok`),
 `email_verified` (verify result `verified`, not `already_verified`), `character_created`
-(creation `ok`); the room counts `first_kill` (first XP with a source of a character that entered
-at level 1 with 0 XP), `level_2`, `level_5` (level-ups crossing the level). A verification implied
+(creation `ok`, since M4.9 only when the account had no character before: `CreateCharacterResult`
+carries `firstOfAccount`, counted under the account row lock); the room counts `first_kill` (first
+XP with a source of a character that entered at level 1 with 0 XP), `level_2`, `level_5`
+(level-ups crossing the level), since M4.9 only for a funnel newcomer: `ZoneAuth.funnelNewcomer`
+= telemetry on, character level below `LAST_FUNNEL_LEVEL` (5) and the account's oldest character
+(`listByAccount` in onAuth; a failure counts as not a newcomer, never a join error). So with up to
+3 characters per account the funnel stays per account; level bands still count every character. A verification implied
 by a password reset is not counted.
 
 ### DB (migration `0008_p1_2_maintenance_telemetry.sql`; 0007 belongs to M5)
@@ -2194,21 +2213,21 @@ server deploy together: an open v7 tab gets `4001 error.outdated_client` on join
 - C→S (Zod strict; appended with ONE spread at the end of `CLIENT_MESSAGE_SCHEMAS` /
   `CLIENT_MESSAGE_RATE_LIMITS`; the unused placeholders `pickup`/`equip`/`unequip` are gone):
 
-  | Message               | Payload                                  | Limit/s |
-  | --------------------- | ---------------------------------------- | ------- |
-  | `loot_pickup`         | `{lootId: int ≥ 0, seq?: u32}`           | 5       |
-  | `loot_pickup_nearest` | `{seq?: u32}`                            | 4       |
-  | `item_equip`          | `{instanceId: uuid}`                     | 5       |
-  | `item_unequip`        | `{slot: EquipSlot, toSlot?: BagSlotKey}` | 5       |
-  | `item_move`           | `{from: BagSlotKey, to: BagSlotKey}`     | 8       |
-  | `item_destroy`        | `{instanceId: uuid}`                     | 2       |
-  | `item_use`            | `{instanceId: uuid}`                     | 4       |
+| Message               | Payload                                  | Limit/s |
+| --------------------- | ---------------------------------------- | ------- |
+| `loot_pickup`         | `{lootId: int ≥ 0, seq?: u32}`           | 5       |
+| `loot_pickup_nearest` | `{seq?: u32}`                            | 4       |
+| `item_equip`          | `{instanceId: uuid}`                     | 5       |
+| `item_unequip`        | `{slot: EquipSlot, toSlot?: BagSlotKey}` | 5       |
+| `item_move`           | `{from: BagSlotKey, to: BagSlotKey}`     | 8       |
+| `item_destroy`        | `{instanceId: uuid}`                     | 2       |
+| `item_use`            | `{instanceId: uuid}`                     | 4       |
 
-  `seq` comes from the movement intent counter (an approach path echoes it, like `attack`).
-  On top of the per-type limits, `item_equip`, `item_unequip`, `item_move`, `item_destroy` and
-  `item_use` share one per-client budget `INVENTORY_MUTATION_RATE_LIMIT` (token bucket, burst 6,
-  refill 2/s; excess → dropped with `error` `rate_limited` like any per-type limit; the client
-  mirrors it and never sends beyond it). Loot pickups are not part of it.
+`seq` comes from the movement intent counter (an approach path echoes it, like `attack`).
+On top of the per-type limits, `item_equip`, `item_unequip`, `item_move`, `item_destroy` and
+`item_use` share one per-client budget `INVENTORY_MUTATION_RATE_LIMIT` (token bucket, burst 6,
+refill 2/s; excess → dropped with `error` `rate_limited` like any per-type limit; the client
+mirrors it and never sends beyond it). Loot pickups are not part of it.
 
 - S→C (owner only, `InventoryServerMessages`): `inventory {revision, bagSlots, currency, items:
 {slot, instanceId, itemId, qty}[]}` after `self` (spawn, takeover, reconnection) and after a
@@ -2413,16 +2432,16 @@ No HTTP change, no new env variable, no new npm dependency. An open older tab (p
 
 - C→S (Zod strict; both entries at the END of `CLIENT_MESSAGE_SCHEMAS` / `CLIENT_MESSAGE_RATE_LIMITS`):
 
-  | Message      | Payload                                                                                      | Rate                          | Server                                                   |
-  | ------------ | -------------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------- |
-  | `skill_use`  | `{skillId: /^skill\.[a-z0-9_]+$/ (≤ 64), targetId?: uint ≥ 0, seq?: uint32}`                 | 5/s (`SKILL_USE_RATE_LIMIT`)  | `skills.use` (payload = message data, 1:1)               |
-  | `hotbar_set` | `{slot: 0..11, entry: {type: 'action', id: 'attack'\|'sit'} \| {type: 'skill', id} \| null}` | 4/s (`HOTBAR_SET_RATE_LIMIT`) | hotbar service of the room (not a sim command), ADR 0032 |
+| Message      | Payload                                                                                      | Rate                          | Server                                                   |
+| ------------ | -------------------------------------------------------------------------------------------- | ----------------------------- | -------------------------------------------------------- |
+| `skill_use`  | `{skillId: /^skill\.[a-z0-9_]+$/ (≤ 64), targetId?: uint ≥ 0, seq?: uint32}`                 | 5/s (`SKILL_USE_RATE_LIMIT`)  | `skills.use` (payload = message data, 1:1)               |
+| `hotbar_set` | `{slot: 0..11, entry: {type: 'action', id: 'attack'\|'sit'} \| {type: 'skill', id} \| null}` | 4/s (`HOTBAR_SET_RATE_LIMIT`) | hotbar service of the room (not a sim command), ADR 0032 |
 
-  `targetId` is required for `enemy` skills, optional for `ally` (absent = the caster), ignored for
-  `self`. `seq` shares the movement counter. The legacy `use_skill` (M0, never handled, sent by no client
-  or tool) was removed in protocol v9 (the M5 + M7 integration); `skill_use` replaces it and a
-  `use_skill` message is now rejected like any unknown type.
-  Malformed → `error 4002 invalid_message` like every message (also for `hotbar_set`).
+`targetId` is required for `enemy` skills, optional for `ally` (absent = the caster), ignored for
+`self`. `seq` shares the movement counter. The legacy `use_skill` (M0, never handled, sent by no client
+or tool) was removed in protocol v9 (the M5 + M7 integration); `skill_use` replaces it and a
+`use_skill` message is now rejected like any unknown type.
+Malformed → `error 4002 invalid_message` like every message (also for `hotbar_set`).
 
 - S→C (owner only unless stated; at the END of `ServerMessages`):
   - `skills {known}`: class skills with `level_required <= level`, class order. After spawn,
@@ -2479,7 +2498,8 @@ max_targets}`; each with `on: target|self`. Modifier stats `MODIFIER_STATS` (`pa
 {radius_m}`, `ai.flee {hp_pct, distance_m, speed_factor}` (all three required); required `balance.skills {gcd_s,
 range_tolerance_m, miss_chance, magic_crit_chance, heal_variance, max_effects_per_entity,
 mob_use_chance, interrupt_on_damage, hotbar_slots}` (`hotbar_slots` within `HOTBAR_SLOT_BOUNDS`
-  2–5: at most the client's slot key actions `hotbar_1…5`; the protocol allows 12). `skillCatalogOf(bundle)` builds the client
+  2–5: at most the client's slot key actions `hotbar_1…5`; the protocol allows 12; M4.9: 2–10,
+  `hotbar_1…10`, content 10). `skillCatalogOf(bundle)` builds the client
   catalog (Vite define `__SKILL_CATALOG__`). content-build checks references, levels, bounds and
   the M7 rules (`tools/content-build/src/skills.ts`) and the i18n keys (`skills-i18n-keys.ts`).
   A new class works purely from YAML (sim-runner `new-class.test.ts`).
@@ -2779,30 +2799,739 @@ gate_drill` → announced, running 1/1, two `eventMob` whelps; whelp 1 → kille
 - Load test: the three S→C types are registered as ignored. sim-runner scenario `invasion`: see
   `tools/sim-runner/README.md`.
 
+## M4.9 contracts: stand up first, rune gauges, 10-slot bar, skill book, three characters (no protocol change of its own: released with M4.10 as v10; content v10, v11 with M4.10; settings v6, no migration)
+
+UI and lobby batch from user feedback after the night release. Spec, decisions and acceptance
+results: `docs/milestones/M4.9.md`. M4.9 adds **no protocol shapes of its own** (no new messages,
+no new enum values in S→C schemas), **no content format change of its own** and **no DB
+migration**; client settings **v6**. It ships in one release with M4.10, so that release has
+`PROTOCOL_VERSION` **10**, `CONTENT_FORMAT_VERSION` **11** and migration `0011_m4_10_hotbar_items`
+(all from M4.10, see the M4.10 section).
+
+### Protocol (`packages/protocol`, no shape changes of its own; released in v10)
+
+- New constant `SIT_STAND_FIRST_I18N_KEY = 'error.sit_stand_first'` (`src/rest.ts`). A movement
+  intent refused because the own character sits ("stand up first") travels in EXISTING messages
+  with EXISTING reasons and this `i18nKey`:
+
+| Intent (C→S)                                           | S→C (owner only)                                                            |
+| ------------------------------------------------------ | --------------------------------------------------------------------------- |
+| `move_to {x, z, seq, run?}`                            | `move_rejected {seq, reason: 'immobile', i18nKey: 'error.sit_stand_first'}` |
+| `steer {angle ≠ null, seq (new), run?}`                | `move_rejected {seq, reason: 'immobile', i18nKey: 'error.sit_stand_first'}` |
+| `steer` heartbeat of that refused `seq`, `angle: null` | nothing (the stored intent is already ended; a release is always fine)      |
+| `attack {entityId, seq?}`, target out of reach         | `combat_rejected {action: 'attack', reason: 'out_of_range', i18nKey: '…'}`  |
+| `loot_pickup` / `loot_pickup_nearest`, out of range    | `loot_rejected {lootId, reason: 'out_of_range', i18nKey: '…'}`              |
+
+A refused intent never stands the character up (no `sit_state`). Reusing existing reasons is
+the design (it was chosen so that v9 clients could show the `i18nKey` text); since the release
+is v10, no v9 client reaches it any more (join → 4001 `error.outdated_client`). Unchanged:
+`sit`, `sit_state` (still carries `regenFactor`, the client no longer shows it), `sit_rejected`,
+`SIT_CHANGE_REASONS` (`action` now only from an own attack in reach or a skill use),
+`hotbar_set {slot 0–11}` / `hotbar {slots}` (`SKILL_PROTOCOL_LIMITS.maxHotbarSlots` 12),
+`GET /api/characters {characters, maxCharacters}` and `POST /api/characters` 409
+`character_limit_reached {max}`.
+
+### Sim (`packages/sim`, ADR 0025 addendum „Dodatek M4.9: nejdřív vstát“)
+
+- `movement`: component `MoveHold {by: string[]}` (a set of holders, written only through
+  `setMoveHold(world, entity, by, held)`, read through `isMoveHeld`), error `MOVEMENT_ERRORS.held`.
+  `planMove` step 2c (after `immobile`) and `movement.steer` step 5b refuse a held entity without
+  side effects (no path, no search credit, no `movement.started` / `steer_intent`); the refused
+  steer intent is stored as ended (`immobile`), so heartbeats never revive it.
+- `rest`: `sitDown` adds the hold `rest`, every `standUp` removes it. The hold is separate from
+  `Immobile` (death, root), so they never lift each other.
+- `combat`: `startAutoAttack` of a held attacker whose target is out of reach (attack range +
+  `balance.combat.range_tolerance_m`) → `COMBAT_ERRORS.held` (nothing changes). In reach: the
+  auto-attack starts and stands the character up (`action`) as before.
+- `loot`: a pickup that would need an approach path while held → `LOOT_ERRORS.held` (no
+  `LootApproach`); a pickup in range keeps the character seated (as in M4.8).
+- `skills`: unchanged (never plans an approach; a use in range stands up).
+
+### Server (`apps/server`)
+
+- Mappers: `rooms/movement-messages.ts` (`moveRejectReasonOf(held) = 'immobile'`,
+  `isStandFirstRefusal`, `moveRejectedMessage` puts `SIT_STAND_FIRST_I18N_KEY`),
+  `rooms/combat-messages.ts` (`combatRejectReasonOf(held) = 'out_of_range'`,
+  `isStandFirstCombatRefusal`), `rooms/zone-inventory.ts` (`lootRejectReasonOf(held) =
+'out_of_range'`, new pure `lootRejectedMessage(lootId, simReason)`; before M4.9 an unknown sim
+  reason became `failed`).
+- Metric **`ronnage_stand_first_refusals_total{intent}`** (`move`, `steer`, `attack`, `pickup`).
+  A held `move_to` counts as `ronnage_path_searches_total{result="immobile"}`, a held pickup as
+  `ronnage_loot_rejected_total{reason="out_of_range"}`, a held attack as
+  `ronnage_combat_rejected_total{reason="out_of_range"}`.
+- Characters: `content/balance.yaml` `character.max_per_account` 1 → **3**. Nothing else changes:
+  `POST /api/characters` already serialises per account (`SELECT … FOR UPDATE` on the account row)
+  and answers `409 character_limit_reached {max: 3}`; `GET /api/characters` lists all characters
+  oldest first with `maxCharacters: 3`. Two characters of ONE account may be online at the same time
+  (separate entities; chat limits, blocks, mutes and bans are per account and reach every
+  connection of the account; a GM `kick` targets one character by name). No character deletion or
+  renaming (gap).
+- Hotbar: `balance.skills.hotbar_slots` 5 → **10** (`HOTBAR_SLOT_BOUNDS` 2–10 in
+  `packages/content-schema/src/skills.ts`). `rooms/hotbar.ts` follows the content: the default bar
+  for a character without stored rows = attack, sit, then the class skills in book order, the
+  rest empty; `hotbar_set` slot 0–9 ok, 10–11 `hotbar_rejected {slot_out_of_range}`. Stored M7 rows
+  (5 slots) resolve to a 10-slot bar with slots 5–9 empty (customised bars are not refilled). DB:
+  `character_hotbar_slot_ck` already allows 0–11, so no migration.
+
+### Content (no format change of its own; the release is format 11 with M4.10)
+
+- `balance.character.max_per_account: 3`, `balance.skills.hotbar_slots: 10`.
+- i18n added: `error.sit_stand_first`, `ui.rest.label_self` („Odpočíváš“), `ui.rest.label_other`
+  („Odpočívá“), `ui.rest.stand_first` („Nejdřív vstaň ({key}).“), `ui.skills.action_hotbar_6…10`,
+  `ui.lobby.slots_full`; changed `ui.lobby.slots` („Postavy: {count} / {max}“) and the tutorial sit
+  step; removed `ui.rest.indicator`, `ui.steer.hint`, `ui.hud.hint`, `ui.world.controls_hint`
+  (required-key lists in `tools/content-build/src/*-i18n-keys.ts` and the broken fixture follow).
+
+### Client (`apps/client`)
+
+- Seated label above the nameplate (`render/players.ts`, `ui/styles/rest.css`,
+  `sittingLabelKey(sitting, dead, self)` in `ui/rest-model.ts`): own character `ui.rest.label_self`,
+  other seated players `ui.rest.label_other`; the HUD rest chip and the bottom controls hint line
+  are gone (the overview stays in Nastavení → Ovládání).
+- Stand up first: while seated (and no `sit {sit: false}` pending) ground and minimap clicks and
+  WASD send nothing; attacks and pickups are still sent (only the server knows the reach). A
+  rejection with `i18nKey === 'error.sit_stand_first'` shows `ui.rest.stand_first {key}` (or
+  `error.sit_stand_first` when `sit` is unbound), at most once per burst (`StandFirstHintGate`).
+- Combat HUD: rune-crystal HP/MP gauges (`ui/vital-gauge.ts`, `styles/gauges.css`; `role=meter`,
+  test ids `gauge-hp` / `gauge-mp`) replace the M4.8.1 orbs; the action bar has 10 slots.
+- Settings **v6** (same key `ronnage.settings.v1`): key actions `hotbar_6`…`hotbar_10` on
+  `Digit6`…`Digit9`, `Digit0` (`V6_KEY_ACTIONS`, `migrateBindingsToV6`: each gets its default only
+  when no other action uses that key).
+- Skill book (`K`): wide layout, basic actions row + class skills as a two-column card grid
+  (container query ≥ 540 px), one column below; the `--skills-top` contract with `events.css` is
+  unchanged.
+- Shell: title „Přihlášený účet: …“ in the bottom-left corner; login window „Hlavní nabídka“
+  (`ui.lobby.back_to_title`) at the bottom under „Zapomenuté heslo?“ (disabled while a request is
+  pending); lobby without „Odhlásit se“, counter `ui.lobby.slots`, „Nová postava“ while
+  `count < maxCharacters`, otherwise `ui.lobby.slots_full`.
+
+### Tools (M4.9)
+
+- E2E `rest` step 3: seated `move_to` and a new `steer` → `move_rejected {immobile,
+error.sit_stand_first}`, heartbeats unanswered, no `sit_state`, still seated; seated `attack` on a
+  mob out of reach (in town if one is in view, always tried again in the meadow after the seated
+  measurement) → `combat_rejected {out_of_range, error.sit_stand_first}`; `sit {sit: false}` →
+  `sit_state {command}`; `move_to` → `path`. Pure helpers `isStandFirstMove`, `isStandFirstAttack`,
+  `pickFarMob`; `REST_CONTENT` gains the rune mage reach and `max_target_distance_m` (checked
+  against the content by `rest.test.ts`).
+- E2E `m1` step 3b: account A fills its slots (`fillCharacterSlots`, names `Druha` + 8 random
+  lowercase letters) up to `maxCharacters` 3, every creation 201 with the first character staying
+  first, then `409 character_limit_reached {max: 3}`; A joins with its second character (`welcome`
+  - `self`) and leaves. Persistent test accounts are full after the first run; both branches pass.
+- E2E `skills`: default bar of 10 slots; step 5 also sets slot 9 (key 0) and expects
+  `hotbar_rejected {slot_out_of_range}` for slot 10.
+- Load test: unchanged (bots never sit and use skills directly, no hotbar assumption).
+
+## M4.10 contracts: auto loot, 15 s drops, items on the hotbar, admin menu (protocol v10, content v11, DB migration 0011, settings v6)
+
+Spec [docs/milestones/M4.10.md](milestones/M4.10.md) (§3 protocol, §5 DB, §6 content), decisions
+[ADR 0035](adr/0035-auto-loot-short-drops.md) (auto loot, 15 s drops), [ADR 0036](adr/0036-hotbar-items.md)
+(items on the bar), [ADR 0037](adr/0037-admin-menu.md) (admin menu). Developed in parallel with
+M4.9 (main checkout); the integrator reconciles the shared protocol bump, the migration number and
+the client settings v6 migration.
+
+### Protocol v10 (`packages/protocol/src/{auto-loot,hotbar-items,admin}.ts`, appended at the END of every list)
+
+- **`PROTOCOL_VERSION` 9 → 10** (doc comment in `version.ts`): a v9 client would reject a `hotbar`
+  carrying an `item` entry, and `LootStateView.expiring` is a state change. A v9 client gets 4001
+  and reloads. M4.9 shares this bump (never 11 for the two together).
+- C→S `set_auto_loot {on: boolean}` (`AUTO_LOOT_CLIENT_MESSAGE_SCHEMAS`, rate limit 2/s
+  `AUTO_LOOT_CLIENT_MESSAGE_RATE_LIMITS`): server → sim `loot.set_auto {on}` 1:1. Sent by the
+  client after every `self` and on every change of the setting; never answered, never persisted.
+  A character that never sent it picks up automatically.
+- Hotbar entry union (`HotbarEntrySchema` in `skills.ts`) gains `HotbarItemEntrySchema`
+  `{type: 'item', id: /^item\.[a-z0-9]+(?:_[a-z0-9]+)*$/ (≤ 64)}` at the END;
+  `HOTBAR_REJECT_REASONS += {not_usable: 'error.hotbar_not_usable'}`. `hotbar_set` with an item:
+  unknown id → `invalid`, an item without `use` → `not_usable`. Using an item slot = the existing
+  `item_use {instanceId}` of the first bag stack of the template (lowest `bag:<n>`), resolved by the
+  client; no new C→S message.
+- `gm_command` variants (`ADMIN_GM_COMMAND_SCHEMAS`, spread at the END of `GmCommandSchema` /
+  `GM_COMMAND_NAMES`; limit 2/s unchanged): `{cmd: 'who'}` (staff), `{cmd: 'maintenance_announce',
+inS: int 10..86400 (MAINTENANCE_LIMITS), reason?: MaintenanceReason}` and `{cmd:
+'maintenance_cancel'}` (admin only, `ADMIN_ONLY_GM_COMMANDS`). Reject reasons
+  (`ADMIN_GM_REJECT_REASONS` in `GM_REJECT_REASONS`): `admin_only`, `maintenance_open {at}`,
+  `no_maintenance`, `maintenance_disabled`; success keys `ui.gm.result.who {count}`,
+  `…maintenance_announced {minutes = ceil(inS/60)}`, `…maintenance_cancelled`.
+- S→C `gm_who {zoneId, total, truncated, players: GmWhoEntry[]}` to the asking staff member only,
+  sent right BEFORE its `gm_result ok`; `GmWhoEntry {entityId, name, level, classId, areaKey
+(area name_key or null), role (= AccountRole), mutedUntil (null | 0 permanent | epoch ms),
+dead}`; sorted by name (case-insensitive, Czech collation), at most `ADMIN_LIMITS.maxWhoEntries`
+  (200); members = live, spawned, non-lingering bindings.
+- `LootStateView.expiring: boolean` (server `LootState.expiring`, default false; set once during
+  the last `balance.loot.expiry_warning_s`, never reset). `LootRejectedMessage.auto?: true` (refusals
+  of the automatic pickup: `inventory_full`, and since the review fix `failed` (the DB refused the
+  automatic claim; not retried automatically) and `claimed`; at most once per drop and character).
+
+### Content (format 10 → 11)
+
+`CONTENT_FORMAT_VERSION` 10 → 11 (review architecture-1): the three new fields are REQUIRED, and by
+the project convention (M4.8 bumped 8 → 9 for the single required `sit_factor`; M5.1 kept 10 by
+making `event_mob_color` optional) a new required field bumps the format, so a format-10 bundle from
+before M4.10 is refused by the `format_version` literal instead of failing inside the strict schema.
+One bump for the M4.10 release; M4.9 (parallel) keeps the shape, the merge keeps a single 11.
+New required fields: `balance.loot.auto_pickup_radius_m` (3.5), `balance.loot.expiry_warning_s`
+(5), `balance.ui.loot_label_radius_m` (6); changed values `balance.loot.protect_s` 30 → 10,
+`despawn_s` 120 → 15. content-build checks `pickup_range_m ≤ auto_pickup_radius_m ≤
+nearest_radius_m`, `expiry_warning_s < despawn_s`, `protect_s < despawn_s`. `ItemCatalog.loot
+{protectS, despawnS, expiryWarningS, autoPickupRadiusM, labelRadiusM}` (client presentation),
+`adminCatalogOf(bundle)` → `AdminCatalog {invasions, xpBoostMaxFactor}` (`__ADMIN_CATALOG__`).
+i18n: blocks `ui.auto_loot.*`, `ui.loot_ground.*`, `ui.hotbar_item.*`, `ui.admin.*`,
+`error.hotbar_not_usable`, `ui.keybind.action.admin_menu`, `ui.gm.result.*` (required list
+`tools/content-build/src/loot-admin-i18n-keys.ts`). Test fixtures keep 30 s / 120 s.
+
+### Sim (`packages/sim/src/modules/loot`)
+
+Command `loot.set_auto {on}` (player actor, allowed while dead; `invalid_payload`,
+`invalid_actor`), component `AutoLoot {on}` (absent = on, not persisted), API
+`autoLootEnabled(world, entity)`, system `loot.auto_pickup` (update, order 21, after
+`loot.approach`): per player in ascending entity id, skipped when off, dead, inventory busy or
+with a `LootApproach`; candidates = unclaimed drops it may take within `auto_pickup_radius_m`,
+nearest first; the first that fits is claimed exactly like `loot.pickup` (same mutation, reason
+`loot`, `loot_claim` key), at most one claim per player and tick, never moving or standing the
+character up; a full bag emits `loot.pickup_failed {reason: inventory_full, auto: true}` once per
+(player, drop). Events `loot.claimed` / `loot.picked_up` carry `auto?`; `loot.expiring {entity}`
+once per drop at `despawnAtMs − expiry_warning_s`. sim-runner `loot`: every 3rd fighter
+(`LOOT_DEFAULTS.manualEvery`) turns auto pickup off and keeps `pickup_nearest`, the others rely on
+the automat; output line `pickups N (auto A, manual M by K manual fighters)`; the run exits 1 when
+drops fell but either count is 0; invariant `loot_lifetime` (no unclaimed drop at or past
+`despawnAtMs`, every drop inside the warning window has `expiryWarned`).
+
+**Player intents first, no retry storm** (review fixes, ADR 0035 §7, M4.10.md §4.2a). An
+automatic claim requests a BACKGROUND mutation (`MutationDraft.background` /
+`InventoryMutation.background: true`; `inventory` API `isBackgroundPending`, `hasDeferredIntent`).
+While only a background mutation is pending, a player `inventory.equip|unequip|move|destroy|use`
+is stored as component `inventory.deferred_intent` `DeferredIntent {type, payload, sinceTick}` and
+answers `ok`; system `inventory.resume_deferred` (update, order 19) runs it with its handler once
+nothing is pending, a refusal is event `inventory.intent_rejected {entity, type, payload, reason}`.
+Likewise `loot.pickup` / `loot.pickup_nearest` → component `loot.deferred` `LootDeferred {type,
+payload}`, run first by `loot.auto_pickup`, refusal → `loot.pickup_failed` (`lootId: EntityId |
+null`, null for nearest). One deferred intent per entity and module; a second one, or any command
+behind a non-background pending mutation, is `busy` (M5 unchanged). A failed background loot
+mutation: `already_claimed` → `loot.pickup_failed {reason: claimed, auto: true}`; any other
+failure → claim released, pair remembered in `LootState.autoFailed` (never claimed automatically
+again; forgotten on `loot.removed` / `entity.destroyed`), `loot.pickup_failed {reason: failed,
+auto: true}` once.
+
+### Server (`apps/server`)
+
+`rooms/commands.ts` maps `set_auto_loot`; `rooms/zone-inventory.ts` sets `LootState.expiring` on
+`loot.expiring`, sends `loot_rejected {…, auto: true}` (reasons `inventory_full`, `failed`,
+`claimed`), maps `inventory.intent_rejected` to `inventory_rejected` (same action/reason/params
+mapping as a refused command of the tick report), counts
+`ronnage_loot_pickups_total{mode="auto"|"manual"}`. `rooms/hotbar.ts`: item entries validated
+against the content (`invalid`, `not_usable`), resolved only for usable items, for any
+`hotbar_slots`. `rooms/zone-admin.ts` (`ZoneAdmin`, hooked through `ZoneSocialHost.admin`): role
+re-checked in the DB by `onGmCommand`, audit before the effect; `who` builds `gm_who` from the
+members; `maintenance_*` use `ZoneRoomDeps.maintenanceRepository` (the same Drizzle repository as
+the monitor; absent → `maintenance_disabled`), `announced_by` / `cancelled_by` `gm:<name>`, then
+`monitor.pollNow()` so the P1.2 notices go out within a tick; races (`already_open`, null cancel)
+add a second audit row. `ZoneAdmin.precheck` calls `await monitor.pollNow()` before reading
+`monitor.current()` (one DB read per admin maintenance command), so a cancel right after a CLI
+announce finds the window. Without a `ZoneAdmin` (no `maintenanceRepository`) `who` answers
+`error` and `maintenance_*` `maintenance_disabled`, both audited. Audit `params`:
+`maintenance_announce {inS, reason?}`; success `gm_result ok {minutes}`. Admin commands never close
+the zone themselves. Ban stayed CLI-only in M4.10
+(ADR 0024); since M4.12 `ban` / `unban` are also in-game GM commands (see the M4.12 section, ADR 0045).
+
+### DB (migration `0011_m4_10_hotbar_items.sql`) and migration order
+
+`character_hotbar_type_ck` is dropped and re-added with `type in ('action', 'skill', 'empty',
+'item')`; `ref` = item id for `item` rows; no new table, no data change. Rollback (manual): delete
+the `item` rows, restore the old check. Journal idx 11, `when` 1797917163261 (greater than 0010's
+1797904245187), `0011_snapshot.json` `prevId` = the 0010 snapshot id, so every DB with 0000–0010
+runs only 0011 (fresh DBs run 0000–0011 in order). If M4.9 adds a migration first, the integrator
+renumbers this one (file name, journal tag, snapshot idx and `prevId` chain, `when` stays
+increasing) and updates `apps/server/test/migrations-journal.test.ts`.
+
+### Client (`apps/client`, settings v6)
+
+Settings `version` 6 (shared with M4.9; M4.10's separate step `migrateM410ToV6` adds
+`controls.autoLoot = true` and binds `admin_menu` to `F10` only when no other action uses it).
+Auto loot setting in Nastavení → Ovládání, `set_auto_loot` after every `self`; drop beams / rings /
+bob gated by `RenderQuality.lootBeams` / `lootMotion` (`low` = none); near labels within
+`labelRadiusM`; item slots (`ui/hotbar-item-slot.ts`, `inventory/item-cooldown.ts`), drag from the
+inventory and „Na lištu“; admin panel `ui/admin/**` only for `gm|admin` (`chat_status.role`), Esc
+menu item and `F10`.
+
+### Tools (M4.10)
+
+- **E2E `loot`** (`tools/e2e/src/loot-scenario.ts`): A sends `set_auto_loot {on: false}` after the
+  join; B (default on) follows A and stands within 1.5 m of A's protected drop for 1.5 s without
+  getting it, then `loot_pickup` → `not_owner` (all at least 2 s before the 10 s protection ends);
+  A picks it up by hand; then A turns auto on and kills until an `inventory_delta loot` arrives
+  with `ZoneClient.lootPickupsSent` unchanged (step 3b); then both off and an untouched drop is
+  watched (`DropLifetime`, `dropLifetimeProblems`): protected at first, unprotected ≈ 10 s,
+  `expiring` not before 10 s, gone within 15 s + 2 s (step 3c). `LOOT_CONTENT.rules` is checked
+  against `content/balance.yaml` in `loot.test.ts`.
+- **E2E `admin`** (`tools/e2e/src/admin-scenario.ts`, pure helpers `admin.ts` tested in
+  `admin.test.ts`; in `game` and `all` right before `maintenance`): A `gm` via the moderation CLI
+  before joining, B player; B `who` → `forbidden` (no `gm_who`); A `who` → `gm_who` (before
+  `gm_result ok {count = total}`, `whoProblems`); A `give` B 2 draughts → `inventory_delta
+gm_grant`; A `maintenance_announce` → `admin_only` (no window, no notice); CLI role A admin →
+  `maintenance_announce {inS: 600, reason: update}` → `ok {minutes: 10}`, `server_notice
+scheduled` to both, `chat_status admin`, CLI `maintenance status --json` `announcedBy
+gm:<A>`; second announce → `maintenance_open {at}`; `maintenance_cancel` → `cancelled` to both,
+  CLI `history --limit 1 --json` `cancelledBy gm:<A>`; second cancel → `no_maintenance`;
+  `moderation audit --json` lists every game command of A with its result, the CLI role changes and
+  nothing of B (`adminAuditProblems`). A leftover open window is cancelled first; cleanup cancels a
+  window the run may have opened and sets A back to `player`. Env: the `chat` moderation and the
+  `maintenance` CLI settings. `ZoneClient` records `gmWhos` and `lootPickupsSent`, sends
+  `setAutoLoot(on)`.
+- **Load test** (`tools/loadtest`): `--auto-loot <share 0..1>` (default 1, `isAutoLootBot` spreads it
+  like `--run`); bots without auto loot send `set_auto_loot {on: false}` after every `self`.
+  `LootController` counts every `inventory_delta loot` as a gain, `manual` when its own
+  `loot_pickup_nearest` waited for an answer, else `auto` (`counters.auto|manual {picked, items,
+currency}`); `loot_rejected {auto: true}` → `autoRejected`; `busy` for an auto bot →
+  `busyWithAuto` (retried, never a failure; still a failure for manual bots; since the review fix
+  a pickup behind an automatic claim is deferred, so it is ~0); `nothing_nearby` is
+  normal. Summary line `loot paths:` and `autoLootBots`. `gm_who` is registered as ignored.
+- Grafana: panel 67 „Sebraná kořist (auto / ručně)“ (`ronnage_loot_pickups_total` by mode, bag-full
+  rejections) in the „Kořist a inventář“ row.
+
+## M6.2 contracts: bigger world – waystones, discoveries, 1024 m zone (additions released in protocol v10, content v11, DB migration 0012)
+
+Designer contracts are in code; the full spec is [docs/milestones/M6.2.md](milestones/M6.2.md)
+(ADR 0038–0041). Status: integrated, acceptance green (M6.2.md §18.1), render polish rounds 1–4 and the review fixes (§18.7) done; merged with M4.9 and M4.10, awaiting release.
+
+- **World:** `zone.greenhollow` grows to 1024 × 1024 m (2048² nav cells); the old valley stays at
+  0–256 (no position migration). Map adds the tile layer `biome` and the client height field
+  `content/maps/greenhollow.height.png` (`ZoneMap.height`, `ZoneMap.biome`, both optional).
+- **Protocol (`packages/protocol/src/travel.ts`, additive, no bump of its own: v10 is shared with
+  M4.10):** C→S
+  `waystone_travel {to, seq?}` (1/s); S→C `discoveries {waystones, landmarks}` (after `self`),
+  `discovery_found {kind, id, xp}`, `travel_state {to, castMs, remainingMs, cooldownMs, reason?}`,
+  `travel_rejected {reason, i18nKey, params?, seq?}`; reasons `TRAVEL_REJECT_REASONS`.
+- **Content v11:** ground types `sand mud heath boardwalk ash ember snow`, 18 prop models, 7 mob
+  models, zone `waystones`/`respawn_points`, area `discover`/`vista`, `balance.world`,
+  `balance.ai.dormancy`, asset group `region`, `visuals.atmosphere`.
+- **Sim:** modules `discovery` (`discovery.restore`, `discovery.found`, `discoveriesOf`) and
+  `travel` (`travel.start`, `travel.cancel`, `travel.started|ended|respawn_point`,
+  `travelStateOf`); additive `movement.teleport(ctx, entity, x, z, reason)` + `movement.teleported`.
+  Implemented (W2):
+  - `discovery`: `presence.player_entered` adds empty `Discoveries` and remembers the spawn tick
+    (component `discovery.entered`); the scan (`post_update` 20, every
+    `discovery_check_interval_ticks`) skips an entity in its spawn tick, because the room queues
+    `discovery.restore` from the `player_entered` handler and it runs at the start of the next tick
+    (otherwise a character spawning at a known stone would re-discover it and get landmark XP
+    twice). Stones within `waystone_discover_radius_m`, then every `discover`/`vista` area that
+    contains the position (half-open rects like `areaAt`), XP before `discovery.found`. No rng.
+  - `travel.start` checks in `TRAVEL_ERRORS` order; on accept it interrupts a running cast
+    (`moved`), stops the auto-attack, path and steering, then adds the channel. Interrupts: own
+    `movement.started|steer_intent|stop_requested` → `moved`; own
+    `combat.auto_attack_started|skills.cast_started|skills.used` → `action`; `vitals.damaged`,
+    `combat.attack_resolved` / `skills.hit` with dst = it (misses too) and a hostile `debuff`/`dot`
+    from another entity → `attacked`; `vitals.died` → `died`; `rest.sit_changed {sitting: true}` →
+    `sat` (sitting is not refused while channelling, it ends the channel); `gm.teleported` and
+    `travel.cancel` → `cancelled`. Landing ring: radii `min → max` in 0.5 m steps (outer loop),
+    16 angles from `(entity × 0.618034) mod 1` turns (inner), first walkable point inside the zone,
+    else the stone centre (teleport snaps); the channel is removed before `movement.teleport`, so
+    its stop events never interrupt. Respawn: `vitals.died` stores `LastDeath`; `vitals.respawned`
+    → nearest respawn point (ties: content order) whose stone is known → `movement.teleport(...,
+'respawn')` → `travel.respawn_point` (`LastDeath` removed).
+  - Windowed A\* (`findPath`): searches inside `searchWindow(grid, start, maxCost)` (square of
+    radius `ceil(maxCost / 1000) + 1` cells, clamped) with one shared scratch sized by the largest
+    window (local row-major index, so results equal the full-grid search, `findPathFullGrid` in the
+    tests); a grid above `WINDOW_REQUIRED_CELLS` (1 M) without `maxCost` throws. `planMove` records
+    each window size (`drainPathWindowSamples(world)`, metric `ronnage_path_window_cells`).
+  - AI dormancy (`balance.ai.dormancy`): an idle, standing, non-marching mob without an auto-attack
+    target and with no living player within `ceil(radius_m / aoi.cell_size_m)` AOI cells
+    (Chebyshev) skips `decide` (no rng draw), gets the internal `ai.dormant` mark and thinks again
+    after `dormancy.think_interval_ms`; every Brain write (decision, hit, taunt, pack call, debuff)
+    removes the mark and caps the next think at the regular `think_interval_ms`. Queries
+    `isDormant`, `dormantMobCount` (gauge `ronnage_mobs_dormant`). Without the config nothing
+    changes.
+- **Server (W2, `apps/server/src/rooms/zone-world.ts`, `ZoneWorld`):** onAuth loads the rows
+  (`loadJoinDiscoveries`, any failure → `null` = unknown, never a join error;
+  `ZoneAuth.discoveries`; `null` restores with `discovery.restore {unknown: true}`, which pauses the
+  scan so no discovery pays XP twice, and every autosave retries the load until it succeeds); the room
+  stages them at `spawn` and queues `discovery.restore` (staged rows ∪ rows of the character whose
+  insert is still pending or failed) from `player_entered`; `discoveries` goes out when that
+  restore ran (fresh spawn) or right after `self` (takeover, reconnection); `travel_state` after
+  every `self`, on `travel.started` and `travel.ended` (`reason`). `waystone_travel` →
+  `travel.start {to}` (the `seq` stays in the room and is echoed in `travel_rejected`); sim codes
+  `invalid_actor|invalid_payload|disabled` (and unknown codes) → `invalid`, `cooldown` adds
+  `params.seconds = max(1, ceil(cooldownMs / 1000))`. `discovery.found` rows of one tick and
+  character are inserted with one `add` (chained per character); `discovery_found` is sent after
+  the insert settled (also after a failure: the discovery is real for the session; failed rows stay
+  in memory and every autosave retries them until stored). `travel.cancel` is queued on takeover,
+  combat-logout linger start and maintenance drain. A teleport needs no extra message (the owner
+  snaps on the position jump like after `gm.teleported`). `ZoneRoomDeps.discoveries` (pg in
+  index.ts, one in-memory repository per `defineZoneRoom` otherwise). Metrics
+  (`metrics/world-metrics.ts`, `ServerMetrics.world`): `ronnage_discoveries_total{kind}`,
+  `ronnage_waystone_travels_total{result arrived|interrupted|rejected}`,
+  `ronnage_waystone_rejects_total{reason}`, `ronnage_respawn_points_total{point}`,
+  `ronnage_mobs_dormant{zone}`, `ronnage_path_window_cells{zone}` (histogram),
+  `ronnage_discovery_write_failures_total`; Grafana row „Svět a cestování (M6.2)“ (ids 68–73).
+  Telemetry CLI: `heat --bbox x0,z0,x1,z1` (metres, cell
+  centres, half-open; the grid already shows only the bounding box of the cells with samples).
+- **Creatures (W2):** 29 normal + 9 rare/boss templates (`content/mobs/*.yaml`, ids of M6.2.md
+  §8), one drop table each, gear tiers `glade_*` (req 8), `ridge_*` (req 12), `ashen_*` (req 16, 6
+  items each), 9 regional materials, `strong_healing_draught` / `strong_mana_tonic` (req 8), mob
+  skills `skill.venom_bite` (damage + dot) and `skill.shell_harden` (damage + self pdef buff). The
+  bible ladder was tuned by an expected-value duel (tools/sim-runner `tempo.test.ts`: a warden
+  with the previous gear tier beats every new normal mob of its level with ≥ 30 % HP in ≤ 30 s):
+  hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L, xp 18·L^1.45 (tempo: 49.5 kills at level
+  10, 98.5 at level 19). Rares drop gear in 50 % of kills, bosses always (normals 5 %).
+- **sim-runner (W2):** scenario `world` (`tools/sim-runner/src/world-scenario.ts`, road graph in
+  `world-routes.ts`; default 300 walkers, every 3rd starts at a waystone and travels between
+  known stones; invariants `discovery_monotonic`, `travel_consistent`, `dormant_mob_idle`); the
+  CLI prints tick p50/p99 for every scenario, RSS/heap and the A\* scratch size, and fails with
+  `--max-tick-p99-ms <ms>` when p99 is above it. `speed_bounded` exempts `movement.teleported` and
+  `gm.teleported`.
+- **DB (migration `0012_m6_2_discovery.sql`):** `character_discovery (character_id FK cascade,
+zone_id, kind waystone|landmark, ref_id ≤ 32, discovered_at, PK(character_id, zone_id, kind,
+ref_id))`, insert-only, no data change. **Migration order:** it follows M4.10's
+  `0011_m4_10_hotbar_items` (journal idx 12).
+- **Client:** `render/atmosphere` (`Atmosphere`, shared uniforms, `timeOfDayAt`, `weatherAt`),
+  `render/photo` (`?debug=photo&view=…`, `globalThis.__ronnagePhoto`), `ui/atlas`
+  (`createWorldAtlas`), new `RenderQuality` fields. Client settings unchanged (`version` 6 of M4.9 +
+  M4.10).
+- **Render polish round 2 (M6.2.md §18.4, client only):** `atmosphere.yaml` `fog.haze_floor` and
+  `fog.aerial_floor` (optional, additive in `AtmosphereVisualsSchema`; client defaults 0.07 and
+  0); far-tree recipes `far_tree.leaf_color` / `bark_color` (sRGB, optional); new assets
+  `asset.tree_{birch,twisted,dead}_{1,2}_far`, `asset.rock_{1,2,3}_far` referenced as
+  `far_variants` in `world.yaml`. The client height model adds a rock relief on steep unwalkable
+  ground (`TerrainHeights.fieldAt`; `rawFieldAt` = the bilinear field, `rockAt` = weight); heights
+  stay non-authoritative (ADR 0039 addendum). Shared fog uniform `ronnageFogHorizon` (rgb horizon,
+  w = aerial floor) for custom fogged shaders. Protocol, DB, map and settings unchanged.
+- **Render polish round 3 (M6.2.md §18.5):** `atmosphere.yaml` `post.grade.split_tone` (optional
+  0–1, additive in `AtmosphereVisualsSchema`; missing = 0). `AtmosphereUniforms` gains
+  `uSkyZenith`, `uSkyHorizon`, `uSkyGlow` (Color, same space as `uFogColor`; members added only).
+  Asset pipeline `far_tree` gains `sub_lobes` (0–4), `lobe_noise` (0–0.5), `top_light` (0–1) and
+  `star` (0.3–1), all defaulting to the previous look. House `decor` may list a 5th (`barrel`) and
+  6th (`crate`) model. `ScatterLayer.update(focusX, focusZ, cameraX?, cameraZ?, targetX?, targetZ?)`
+  (the near circle follows the target). `farTerrainHeightAt` and `farMeshStride` are exported from
+  `render/world/terrain-heights.ts` / `terrain-tiles.ts`. map-gen: two-octave biome warp, the map
+  regenerated (biome borders only; the old valley window unchanged). Protocol, DB and settings
+  unchanged.
+
+## M4.11 contracts: HUD layout v2, settings tabs, character deletion (protocol v10 unchanged, content v11 unchanged, DB migration 0013, settings v6)
+
+Spec [docs/milestones/M4.11.md](milestones/M4.11.md), decisions
+[ADR 0042](adr/0042-character-deletion.md) (character deletion) and
+[ADR 0043](adr/0043-hud-layout-settings-tabs.md) (HUD layout v2, settings tabs). Developed in
+parallel with M6.2; the integrator renumbers the migration if M6.2 lands first.
+`PROTOCOL_VERSION` stays **10** (deletion is HTTP only), `CONTENT_FORMAT_VERSION` stays **11**,
+client settings stay **version 6**.
+
+### HTTP (`packages/protocol/src/http.ts`, `apps/server/src/http/character-routes.ts`)
+
+- `API_ROUTES.character = '/api/characters/:characterId'` (Express pattern), `characterPath(id)`
+  builds the concrete URL (`encodeURIComponent`). Only `DELETE` is mounted (GET → 404).
+- Body `DeleteCharacterRequestSchema = z.strictObject({ confirmName: RawField })` (≤
+  `AUTH_LIMITS.rawFieldMaxLength`). `confirmNameMatches(typed, name)`:
+  `typed.normalize('NFC').trim() === name.normalize('NFC')` (case and diacritics sensitive),
+  shared by the client (enables the button) and the server (authority).
+- Middleware order: `requireBearer` → `requireVerifiedEmail` (403) → per-account rate limit
+  `deleteCharacterPerAccount {max: 10, windowS: 600}` (`HttpRateLimits`, scaled by
+  `HTTP_RATE_LIMIT_SCALE`; every request counts, also wrong names; 429 `rate_limited
+{retryAfterS}` + `Retry-After`) → `jsonBody` (400) → id not a UUID → 404 → schema (400) →
+  `saveBarrier.waitFor(accountId, LEAVE_SAVE_WAIT_MS)` → `CharacterService.delete`.
+- Answers: 204 (no body); 400 `invalid_request` | `character_confirm_mismatch`
+  (`error.character_confirm_mismatch`); 401 `unauthorized`; 403 `email_not_verified`; 404
+  `not_found` (non-UUID, unknown, another account's or already deleted: indistinguishable); 409
+  `character_online` (`error.character_online`: the zone holds the character – playing, combat
+  logout linger, waiting for a reconnect, despawn in flight); 500 `server_error`.
+- **No `x-ronnage-csrf`:** Bearer-authenticated like `POST /api/characters` (the access token is
+  only in client memory, never sent automatically); the header stays for the cookie endpoints.
+- `GET /api/characters` keeps its shape and lists live characters only; `maxCharacters` unchanged.
+- Log line `character deleted {accountId, characterId}` (no name, no e-mail).
+
+### Server (`apps/server`)
+
+- `CharacterRepository` (`characters/types.ts`): `listByAccount` / `findOwned` live only
+  (`deleted_at IS NULL`); `create` counts **live** characters for the limit under the account row
+  lock, `firstOfAccount` = the account had **no row at all, deleted included**; a unique violation
+  on `character_name_key_live_uq` → `name_taken`. New `firstCharacterIdOfAccount(accountId)`
+  (oldest row by `created_at`, `id`, deleted included; null if none) and `softDelete(accountId,
+characterId, decide)`: one transaction, `SELECT … FOR UPDATE` on the account row, then on the live
+  character row of that account (none → `not_found`, `decide` not called), `decide(record)` called
+  synchronously (`'ok' | 'confirm_mismatch' | 'online'`), on `ok` `deleted_at = now(), updated_at
+= now(), version = version + 1` and `DELETE FROM character_hotbar WHERE character_id = …`;
+  `SoftDeleteResult = {ok: true, character} | {ok: false, reason: 'not_found' | 'confirm_mismatch'
+| 'online'}`. Memory implementation: same rules (its hotbar store is separate and keeps stale
+  rows harmlessly).
+- `CharacterDeletionGate` (`characters/presence-gate.ts`, process-local like
+  `CharacterSaveBarrier`): `attach(() => source | null)`, `isPresent(id)`,
+  `tryBeginDelete(id) → finish(committed) | null` (null = present; otherwise marks "deleting",
+  counted per id; `finish(true)` keeps a tombstone with the commit time, `finish(false)` clears),
+  `isDeletedSince(id, readAtMs)` (deleting now, or deleted at or after `readAtMs` = when the join
+  started reading the character, `ZoneAuth.profileReadAtMs`; a character that an operator restored
+  in SQL, read live after its deletion, joins again without a server restart). `index.ts` creates one and passes it as
+  `GameServerDeps.characterGate`; `defineZoneRoom` attaches `() => registry.room`; `createGameServer`
+  hands it to the API (`ApiDeps.characterGate`, absent = a private gate with no source).
+  `ZoneRoom.isCharacterPresent(id)` = `bindings.has(id) || pendingDespawns.get(id) > 0`.
+- `CharacterService.delete(accountId, characterId, confirmName)`: inside `decide` →
+  `confirmNameMatches` (else `confirm_mismatch`) → `gate.tryBeginDelete` (null → `online`); after
+  the transaction `finish(result.ok)`, on a thrown error `finish(false)`. Result `{ok: true} |
+{ok: false, error: 'not_found' | 'character_confirm_mismatch' | 'character_online', outcome}`.
+- Telemetry (newcomer funnel stays per account): `character_created` only when `firstOfAccount`;
+  zone steps (`first_kill`, `level_2`, `level_5`) only when the joining character is
+  `firstCharacterIdOfAccount` (deleted included; a deleted first character means later characters
+  of that account never count).
+- Metric `ronnage_characters_deleted_total{result}` (`ServerMetrics.charactersDeleted`): `ok`,
+  `invalid_request`, `confirm_mismatch`, `not_found`, `online`, `rate_limited`,
+  `email_not_verified`, `error`; `ronnage_http_rate_limited_total{route="characters_delete"}`.
+  Grafana: target „deleted {{result}}“ on panel 11 (character saves / created).
+- CLIs: `InventoryCharacterRef.deletedAt: Date | null`; `inventory` and `moderation` resolve a
+  name to the live character first, else the most recently deleted (`ORDER BY deleted_at IS NOT
+NULL, deleted_at DESC`), a UUID finds any row; `inventory show|ledger|verify` print `(deleted
+<ISO minute>)` after the name and JSON has `deletedAt`; `verify` without a character includes
+  deleted characters; `moderation` labels a deleted target `<name> (deleted)`.
+
+### DB (migration `0013_m4_11_character_delete.sql`)
+
+`ALTER TABLE character ADD COLUMN deleted_at timestamptz` (null = live, no backfill), `DROP INDEX
+character_name_key_uq`, `CREATE UNIQUE INDEX character_name_key_live_uq ON character (name_key)
+WHERE deleted_at IS NULL`. Journal idx 13 after M6.2's `0012_m6_2_discovery` (idx 12, `when` 1797920190791),
+`when` 1797948644060, `0013_snapshot.json` `prevId` = the 0012 (M6.2) snapshot id. Rollback (manual, only while
+no two rows share a `name_key`): drop the partial index, recreate `character_name_key_uq`, drop the
+column. Nothing is deleted: `item_instance`, `item_ledger`, `loot_claim`, `gm_audit`,
+`player_report`, `account_sanction` and event history stay. The M4.11 tree carries main's
+`0012_m6_2_discovery` (SQL, snapshot, journal entry, `characterDiscovery` in `schema.ts`) byte-identical,
+so the merge only adds `0013`. Running a pre-M4.11 image against the migrated schema is not
+supported (README "Před nasazením M4.9 + M4.10 + M4.11 + M4.12 + M6.2").
+
+### Client (`apps/client`, settings v6)
+
+- `ClientSettings.interface.showStatus: boolean` (default `true`); `SETTINGS_VERSION` stays 6: the
+  store salvages field by field, a stored v6 record without the field loads with `true`.
+- `ApiClient.deleteCharacter(accessToken, characterId, confirmName)` (`DELETE`, JSON body, no CSRF
+  header, 204). Lobby: a trash button on the selected row („Smazat postavu <name>“,
+  `data-testid=lobby-delete`, `ui.character_delete.row_action`; a sibling of the listbox placed over
+  the row, also `Delete` on a focused option) acts on the selected character; dialog `delete-dialog` with `delete-confirm-input`,
+  `delete-confirm` (disabled until `confirmNameMatches`), `delete-cancel`; success reloads the lobby
+  with `ui.character_delete.done {name}`; a `not_found` answer reloads it too.
+- HUD v2 (ADR 0043): `.hud__topleft` column (menu button, then the status box) at 12/12, token
+  `--topleft-bottom` (184 px, the design said 170 px; 58 px with `data-status-box="off"`),
+  minimap at `top: 8px; right: 8px` with the area name and buttons on a plinth under the ring;
+  horizontal mirrored HP/MP gauges above the action bar (`gauge-hp`/`gauge-mp`, `role=meter`,
+  `LOW_HP_PCT` 30 with a screen-edge `.low-hp-vignette`) with the level medallion between them;
+  window buttons `nav.hud-menu` (`hud-menu-<id>`: inventory, character, skills, map; one row in a
+  frame attached to the bar's right end, key badges, own tooltip `.hud-menu__tip` with the bound
+  key, bag fill on the inventory button, `aria-pressed`); world labels under a HUD piece get
+  `label--under-hud` (`WorldView.setLabelOccluders`, rectangles from `ui/hud-occluders.ts`);
+  `WorldHud.setStatusBoxVisible` (hidden box stays a live region, menu button dot when not
+  connected).
+- Settings tabs (vertical `tablist`, `settings-tab-<id>` / `settings-panel-<id>`: graphics, audio,
+  interface, controls, camera; roving tabindex, arrows/Home/End, last tab remembered for the page
+  session, horizontal strip below 620 px). The separate Ovládání panel (`controls-panel.ts`) and
+  its title/game menu items are gone; `openShellPanel(kind, context, variant, {tab?})`.
+- i18n block before `ui.credits` (`ui.hud_menu.*`, `ui.status_box.*`, `ui.settings_tabs.label`,
+  `ui.character_delete.*`, `error.character_online`, `error.character_confirm_mismatch`), required
+  list `tools/content-build/src/lobby-hud-i18n-keys.ts`.
+
+### Tools (M4.11)
+
+- **E2E `delete`** (`tools/e2e/src/delete-scenario.ts`, in `game` and `all` before
+  `admin`/`maintenance`): three characters + 409 at the fourth, wrong name and other case → 400
+  `character_confirm_mismatch`, another account → 404, non-UUID → 404, no Bearer → 401, online →
+  409 `character_online`, after the leave → 204, list without it, name reuse → 201 and the fourth
+  slot full again, join with the deleted id → 4005, delete again → 404, delete all → empty list.
+
+## M4.12 contracts: „Správa hry“ 2 – bug report inbox, in-game ban, player lookup (protocol v10 additions, content v11, no migration, settings v6)
+
+Spec [docs/milestones/M4.12.md](milestones/M4.12.md) (§3 protocol, §5 content, §6 server, §7 client,
+§8 E2E), decision [ADR 0045](adr/0045-admin-tools-ban-bug-inbox.md) (supersedes the "ban only from
+the CLI" rule of ADR 0024 §3/§7 and ADR 0037 §5). Ships in the same release as M4.9 + M4.10.
+
+### Protocol v10, additive (`packages/protocol/src/admin-tools.ts`, appended at the END of every list)
+
+- **`PROTOCOL_VERSION` stays 10** (unreleased; production runs v9): only new `gm_command`
+  variants, reject reasons, success keys and S→C messages. A v10 client built before M4.12 never
+  sends them and ignores the new messages.
+- New `gm_command` variants (Zod `strictObject`, built by `adminToolsGmCommandSchemas({name,
+reason})` called once in `chat.ts` – admin-tools.ts imports nothing from chat.ts / bug-report.ts
+  to avoid an import cycle; spread at the END of `GmCommandSchema` / `GM_COMMAND_NAMES` as
+  `ADMIN_TOOLS_GM_COMMAND_SCHEMAS` / `ADMIN_TOOLS_GM_COMMAND_NAMES`; rate limit `gm_command` 2/s
+  unchanged):
+  - `{cmd: 'ban', target: CharacterNameRef, days: int 1..3650 | null (permanent), reason:
+plainText 1..120 (REQUIRED)}`;
+  - `{cmd: 'unban', target}`;
+  - `{cmd: 'player_lookup', target}`;
+  - `{cmd: 'bug_reports_list', status: 'new'|'seen'|'resolved'|'all', before?: uuid, limit: int
+1..50}`;
+  - `{cmd: 'bug_report_show', id: uuid}`;
+  - `{cmd: 'bug_report_mark', id: uuid, status: 'new'|'seen'|'resolved'}`;
+  - round 2 (M4.12 §16, at the END): `{cmd: 'announce_history'}`, `{cmd: 'maintenance_history'}`
+    (strict, no fields).
+- Changed semantics without a shape change: `mute` / `unmute` also reach an OFFLINE character (the
+  server resolves the name in the DB when no live member has it); `kick`, `teleport_to`, `summon`,
+  `give` stay online-only (`not_found`).
+- Reject reasons (`ADMIN_TOOLS_GM_REJECT_REASONS`, in `GM_REJECT_REASONS`): `not_banned {name}`,
+  `bug_report_not_found`, `bug_reports_disabled`; reused: `not_found {name}`, `self`, `protected
+{name}`, `error`, `forbidden` (not audited). Success keys (`ADMIN_TOOLS_GM_SUCCESS_KEYS`):
+  `ui.gm.result.banned {name, days}` (permanent: `ADMIN_GM_BAN_PERMANENT_KEY`
+  `ui.gm.result.banned_permanent {name}` in `gm_result.i18nKey`), `…unbanned {name}`,
+  `…player_found {name}`, `…bug_reports_listed {count}` (rows of the page), `…bug_report_shown
+{ref}`, `…bug_report_marked {ref, status}`, round 2 `…announce_history {count}`,
+  `…maintenance_history {count}` (entries sent); `maintenance_history` without a maintenance
+  repository answers the M4.10 reason `maintenance_disabled` (audited).
+- S→C (asking staff member only, sent right BEFORE its `gm_result ok`; `AdminToolsServerMessages`
+  merged at the END of `ServerMessages`):
+  - `gm_player {name, level, classId, accountRef (first 8 chars of the account id), role, online,
+own, bannedUntil (null | 0 permanent | epoch ms), mutedUntil (null | 0 | epoch ms), sanctions:
+GmSanctionEntry[] ≤ 10 newest first, deleted?: true (the name belongs to a soft-deleted character),
+otherAccounts?: accountRef[] ≤ 5 (other accounts that hold or held the same name)}`, `GmSanctionEntry {kind mute|ban, createdAt, expiresAt,
+revokedAt, by (gm:<name> | cli[:<op>]), reason}`;
+  - `gm_bug_reports {status, before, reports: GmBugReportSummary[], hasMore, counts {new, seen,
+resolved}}`, newest first (`created_at DESC, id DESC`, keyset after `before`; an unknown cursor
+    = empty page, `hasMore: false`); `GmBugReportSummary {id, ref, createdAt, status, category |
+null, characterName | null, characterDeleted?: true, accountRef, zoneId, clientVersion, preview (≤ 140 code points +
+…), errorCount}`;
+  - `gm_bug_report {report: GmBugReportDetail, counts}` (answer to `bug_report_show` and
+    `bug_report_mark`); detail = summary without `preview` + `description, serverVersion,
+statusChangedAt, position {x, z} | null, viewport {width, height} | null, userAgent | null,
+errors: ClientErrorEntry[] ≤ 20`.
+  - round 2: `gm_announcements {entries: GmAnnouncementEntry[] ≤ 8 newest first}`,
+    `GmAnnouncementEntry {at (epoch ms), by (gm:<name> | cli[:<op>]), text}` = applied `announce`
+    rows of `gm_audit` (`ModerationRepository.listAnnouncements(limit)`, `id DESC`, limit clamped
+    1–50); `gm_maintenance_history {entries: GmMaintenanceEntry[] ≤ 6 newest first}`,
+    `GmMaintenanceEntry {announcedAt, shutdownAt, reason (GmMaintenanceReason = MaintenanceReason)
+| null, announcedBy, cancelledAt | null, cancelledBy | null, completedAt | null}` = P1.2
+    `MaintenanceRepository.list(limit)` (`ZoneAdmin.maintenanceHistory`).
+  - Never an e-mail, an IP or the full account id (`ADMIN_TOOLS_LIMITS = {maxBanDays 3650,
+bugReportPageMax 50, bugReportPreviewCodePoints 140, maxSanctionEntries 10,
+maxAnnouncementHistory 8, maxMaintenanceHistory 6}`).
+- `ADMIN_QUIET_GM_COMMANDS = ['who', 'player_lookup', 'bug_reports_list', 'bug_report_show',
+'announce_history', 'maintenance_history']`: the client chat does not echo their `gm_result` into
+  the Systém tab (the panel shows it).
+
+### Rules (server, `apps/server/src/rooms/zone-social.ts` / `zone-admin.ts`)
+
+- Every command: sender role and ban re-read from the DB (`staffStatusOf`), non-staff →
+  `forbidden` (not audited), `gm_audit` row BEFORE the effect (ban/unban/mute/unmute in the same
+  transaction as the sanction), answer `gm_result`.
+- Target resolution for `ban`, `unban`, `player_lookup` and offline `mute` / `unmute`:
+  `findCharacterAccount(nameKey, now, accountRef?)` (target role read now, never the room cache): the
+  live owner of the name first, otherwise the most recently deleted character (M4.11; the audit label
+  is then `Name (deleted)`), like the moderation CLI, so deleting a character never dodges a
+  sanction; unknown → `not_found {name}` (audited). A deleted name can belong to several accounts:
+  `gm_player.otherAccounts` names the others and the optional `account` of `ban`, `unban`, `mute`,
+  `unmute`, `player_lookup` picks exactly one (an online owner of the name with another account is
+  then not touched; no such account → `not_found`).
+- **Self rule** (account level): `ban`, `unban`, `mute`, `unmute` on the sender's own account (any of
+  its characters) → `self`; `player_lookup` of the own account is allowed (`own: true`).
+- **Rank rule**: target role ≥ sender role → `protected {name}` (gm → players only; admin → players
+  and gm; nobody → admin). Ban and unban are allowed to **both gm and admin** (user decision).
+- `ban`: one transaction like the CLI (`account_sanction` kind `ban`, `account.banned_until` only
+  ever extended, permanent = `PERMANENT_BAN_UNTIL`, every refresh session revoked, audit), then every
+  connection still joining whose moderation profile was read before the ban is refused with 4008
+  (`ZoneSocial.bannedSince`, checked in `onJoin` and when the player entered) and every
+  live member of the account (including a binding waiting for its reconnection) gets `error 4008`
+  and is closed (no combat linger); a character in combat linger despawns when the linger ends and
+  cannot rejoin (onAuth 4008). Login afterwards: `403 account_banned`. `unban` without an active ban
+  → `not_banned`.
+- Bug report inbox: `ZoneRoomDeps.bugReports?: BugReportRepository` (absent →
+  `bug_reports_disabled`), repository methods `inbox({status?, before?, limit})` and `findById(id)`;
+  `bug_report_mark` uses `setStatus(id, status, expectedVersion, now)` with one retry on a version
+  race; opening a report never changes its status; gm and admin may read and mark.
+- Audit `params` = payload without `cmd`: `ban {target, days, reason}`, `unban {target}`,
+  `player_lookup {target}`, `bug_reports_list {status, before?, limit}`, `bug_report_mark {id,
+status}`, `announce_history {}`, `maintenance_history {}`; target label `bug:<ref>` for the report
+  commands. The two history commands are read-only, allowed to gm and admin, audited `ok` before the
+  read (a failed read appends an `error` row).
+- Metrics unchanged: `ronnage_gm_commands_total{cmd,result}` gets the new `cmd` values; in-game ban
+  disconnects count in `ronnage_moderation_kicks_total{reason="ban"}`.
+
+### Content (format stays 11)
+
+Optional fields in the optional `moderation` part (`content/moderation.yaml`):
+`gm.mute_presets_minutes` [15, 60, 1440, 10080] (strictly ascending, 1–6 entries, each 1..10080)
+and `gm.ban_presets_days` [1, 3, 7, 30] (1–6 entries, each 1..3650). `adminCatalogOf` copies them
+into `AdminCatalog.mutePresetsMinutes` / `banPresetsDays` (`__ADMIN_CATALOG__`; without the field
+`[context_mute_minutes]` / `[]`). The server ignores them (the wire bounds decide). i18n blocks
+`ui.admin.bugs.*`, `ui.admin.lookup.*`, `ui.admin.ban.*`, `ui.admin.duration.*` and the flat
+`ui.gm.result.*` keys before `ui.credits` (required list
+`tools/content-build/src/admin-tools-i18n-keys.ts`); `ui.admin.help_ban`, `ui.admin.help_audit`
+and `ui.admin.action_mute_quick` removed. Round 2: optional `gm.maintenance_presets_minutes`
+[5, 10, 30, 60] (strictly ascending, 1–6 entries, each 1..1440) → `AdminCatalog.maintenancePresetsMinutes`
+(`[]` without the field); new i18n blocks `ui.admin.dialog|mute|tools|maintenance_form|history` and
+`ui.gm.result.announce_history|maintenance_history`; the dead `ui.admin.lookup.summary|details|
+history_*|by_*` keys were replaced by `ui.admin.history.*`.
+
+### DB
+
+No migration (0011–0013 are taken by M4.10, M6.2 and M4.11 after the merge; a future M4.12
+migration takes the next free number): `account.role`, `account.banned_until`,
+`account_sanction`, `session`, `gm_audit`, `bug_report` and `character` already exist. M4.11 deletes
+characters softly, so a report of a deleted character keeps its `characterName` and carries
+`characterDeleted: true`; `characterName: null` means only a report sent outside the world (or a row
+removed by hand, `character_id … ON DELETE SET NULL`).
+
+### Client (`apps/client/src/ui/admin/**`, `src/admin/**`, settings v6 unchanged)
+
+Window ≈ 1502 × 939 px at 1920 × 1080 and 1178 × 648 px at 1280 × 720 (round 2: `width:
+min(92vw, 80em)`, `height: min(90vh, 50em)`, font × 1.1), fixed height, only the tab body scrolls
+(`scrollbar-gutter: stable`), no footer. Own button system `.admin-btn`
+(secondary default, primary, caution (round 3, amber: „Sankce…“, mute and kick), danger (ban,
+„Ukončit invazi“, maintenance cancel), compact; one height 2.25em; no shell `.button*` classes). Tabs
+`ADMIN_TABS = ['players', 'bugs', 'announce', 'events', 'maintenance']`, badge = `counts.new`.
+Player rows: actions right-aligned, „Dát předmět…“ last; mute / ban dialogs with presets, ban
+reason required, unban confirmation; lookup card for offline characters. Bug inbox list/detail,
+page size 25, filter chips with counts (also „Všechna“), explicit status buttons right-aligned in the
+detail header. Round 2: every dialog leaves with „Zpět“ (`ui.admin.dialog.back`, `[data-cancel]`);
+the ban confirm is the filled danger button (round 2 made every sanction confirm red; round 3
+turned the mute and kick confirms amber `caution`), unban and give stay primary; the result line
+(round 3: at the right end of the tab bar, before that in the header) clears on a tab change and after `ADMIN_RESULT_OK_MS` 6 s /
+`ADMIN_RESULT_ERROR_MS` 12 s; the Oznámení / Údržba tabs ask their history once per opening
+(and after a successful `announce` / `maintenance_*`); same-or-higher-role rows show „Chráněno
+rolí“ instead of „Sankce…“.
+Round 4 (`docs/milestones/M4.12.md` §18): a rebuilt list keeps the keyboard focus on the
+successor of the focused node (`keepFocus`: bug rows `data-report`, detail `data-mark`, player
+rows `data-name` + `data-action`, lookup card `data-action`; fallbacks selected/first row,
+„Obnovit seznam“, name field) and never takes the focus from outside; a new room with the panel
+open re-asks `who`, the first inbox page and the history of the tab on screen; read-only loads say
+`ui.loading` („Načítám…“); tabs `aria-controls` ↔ panels `aria-labelledby`, Home/End in the tab
+list (`tabAfterKey`).
+
+### Tools (M4.12)
+
+- **E2E `admin`** extended (`tools/e2e/src/admin-scenario.ts`, pure helpers in `admin.ts`:
+  `bugReportsProblems`, `bugReportDetailProblems`, `playerProblems`, `noEmailProblems`,
+  `parseSanctions` + `cliBanProblems`, `parseReportStatus`, `reportsCommand`, `adminBugReport`;
+  tested in `admin.test.ts`): two more fresh accounts C (player, gets banned) and D (CLI `admin`,
+  character created over HTTP, never joins). New steps while A is still `gm`: B posts a bug report
+  (`POST /api/bug-report`, one client error with an e-mail-like string) and gets `forbidden` on
+  `bug_reports_list`; A lists (`gm_bug_reports` with B's report, no `@`), shows (full detail,
+  redacted error, user agent), marks `seen` (`gm_bug_report` + `ok {ref, status}`, CLI `reports show
+<ref> --json` → `seen`), marks a random uuid → `bug_report_not_found`; `player_lookup C` (online,
+  no sanctions); `ban C 1 day` → `ok {name, days: 1}`, C gets `error 4008` and closes, its join →
+  4008, login → `403 account_banned`, CLI `moderation sanctions C --json` active ban by `gm:<A>`
+  with the reason; `ban` D → `protected`, `ban` own name → `self`; offline `mute C 5` → `ok`,
+  lookup → offline, banned, muted, 2 sanctions (mute, ban) by `gm:<A>`; `unmute` → `ok`; `unban C`
+  → `ok`, again → `not_banned`; C logs in and joins again. Audit check adds every new command with
+  its result, the CLI role of D and "nothing of B or C" (`AdminAuditExpectation.playerLabels`,
+  `roleChanges`). Cleanup adds `moderation unban C` and role D `player`. `ZoneClient` records
+  `gmPlayers`, `gmBugReportPages`, `gmBugReports`. Env: optional `RONNAGE_E2E_REPORTS_CMD` (default
+  derived from `RONNAGE_E2E_MODERATION_CMD`: last word `moderation` → `reports`,
+  `…/moderation.js` → `…/reports.js`, else the pnpm script).
+- **Load test**: `gm_player`, `gm_bug_reports`, `gm_bug_report` are registered as ignored.
+
 ## Commands
 
 Run everything from the repo root (`P="npx --yes pnpm@12.30.1"`).
 
-| Goal                        | Command                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck one package       | `$P --filter @ronnage/sim run typecheck` (or `cd packages/sim && ../../node_modules/.bin/tsc -p tsconfig.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Test one package            | `$P vitest run --project sim`. Project names: `sim`, `protocol`, `shared`, `content-schema`, `content-build`, `sim-runner`, `map-gen`, `loadtest`, `e2e`, `mail-sink`, `asset-pipeline`, `server`, `client`, `eslint-config`. Or `$P --filter @ronnage/sim test`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Lint (whole repo or a path) | `$P lint`, `$P exec eslint packages/sim`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Boundaries                  | `$P lint:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Content                     | `$P content:check`, `$P content:build` (writes `content/dist/content.bundle.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Sim runner                  | `$P sim:run` (builds the bundle first; default scenario `walkers` with 50 walkers on the first zone with a map, mobs populated; extra args: `$P sim:run -- --ticks 500 --seed 7 --scenario idle\|combat\|steer\|loot\|skills\|invasion`; `steer` (M4.6) also takes `--max-desync-m 0.5`; `loot` (M5) drops, pickups and the no-duplication invariants; `skills` (M7) lets fighters use their class skills; `invasion` (M5.1) seeded town invasion, rewards exactly once)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Zone map                    | `$P map:generate` (rewrites `content/maps/`; commit the result; CI runs it and fails on a diff)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Assets (M4.3)               | `$P assets:check` (CI, no vendor), `$P assets:build` (local, needs `assets/vendor/`), `$P assets:credits`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| Everything CI runs          | `$P check` (typecheck → lint → lint:boundaries → format:check → content:check → assets:check → test → build → sim:run)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| E2E (running stack)         | `$P e2e` (= `m1`, default `http://127.0.0.1:8080`), `$P e2e -- m2` / `m3` / `m4`, `verify` (M4.1), `reset` and `report` (P1), `play` (M4.2), `look` (M4.3), `nav` (M4.5), `steer` (M4.6), `chat` (M4.7: needs the moderation CLI, `RONNAGE_E2E_DATABASE_URL` or `RONNAGE_E2E_MODERATION_CMD`), `rest` (M4.8), `loot` (M5), `skills` (M7), `events` (M5.1: needs the moderation, events and inventory CLIs, `RONNAGE_E2E_DATABASE_URL` or `RONNAGE_E2E_EVENTS_CMD` / `RONNAGE_E2E_INVENTORY_CMD`), `maintenance` (P1.2: needs the maintenance CLI, `RONNAGE_E2E_DATABASE_URL` or `RONNAGE_E2E_MAINTENANCE_CMD`; disconnects everyone, so it runs last), `$P e2e -- shell` (M4.4, a fresh built client), `$P e2e -- game --base-url http://127.0.0.1:5173` against `pnpm dev` (verify + reset + report + m1–m4 + play + look + nav + steer + chat + rest + loot + skills + events + maintenance); `$P e2e -- all` = entrypoint + M4.3 asset delivery + shell + game; needs the running dev mail sink (M4.1). |
-| Bots (running stack)        | `$P loadtest -- --bots 50 --duration 180 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--attack --skills 0.5]` (compose); against `pnpm dev`: `--base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Bug reports (P1)            | `$P --filter @ronnage/server reports list [--status all]` (dev, `DATABASE_URL`); production `docker compose exec server node dist/reports.js list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Moderation (M4.7)           | `$P --filter @ronnage/server moderation reports list` / `audit` / `role <name> gm` / `ban <name> --days 1` (dev, `DATABASE_URL`); production `docker compose exec server node dist/moderation.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Inventory (M5)              | `$P --filter @ronnage/server inventory show <name>` / `ledger <name>` / `verify` (read-only, `DATABASE_URL`); production `docker compose exec server node dist/inventory.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Maintenance (P1.2)          | `$P --filter @ronnage/server maintenance announce --in 10m --reason update` / `status` / `cancel` / `history` (dev, `DATABASE_URL`); production `docker compose exec server node dist/maintenance.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Events (M5.1)               | `$P --filter @ronnage/server events status` / `start event.gate_drill` / `stop` / `xp 2` / `xp off` / `history` (dev, `DATABASE_URL`; the server applies start/stop/xp within `EVENTS_POLL_INTERVAL_S`); production `docker compose exec server node dist/events.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| Telemetry (P1.2)            | `$P --filter @ronnage/server telemetry heat --since 24h [--format csv]` / `stats` / `purge` (dev, `DATABASE_URL`); production `docker compose exec server node dist/telemetry.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Backups (P1)                | `for f in ops/backup/*.sh; do sh -n "$f"; done`; restore test: `docker compose --profile backup run --rm backup sh /ops/backup/restore-test.sh`; restore: `… backup sh /ops/backup/restore.sh --confirm <dump>` (server stopped); CI job `backup-restore` (+ `restore-drill.sh`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Goal                        | Command                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck one package       | `$P --filter @ronnage/sim run typecheck` (or `cd packages/sim && ../../node_modules/.bin/tsc -p tsconfig.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Test one package            | `$P vitest run --project sim`. Project names: `sim`, `protocol`, `shared`, `content-schema`, `content-build`, `sim-runner`, `map-gen`, `loadtest`, `e2e`, `mail-sink`, `asset-pipeline`, `server`, `client`, `eslint-config`. Or `$P --filter @ronnage/sim test`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Lint (whole repo or a path) | `$P lint`, `$P exec eslint packages/sim`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Boundaries                  | `$P lint:boundaries`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Content                     | `$P content:check`, `$P content:build` (writes `content/dist/content.bundle.json`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Sim runner                  | `$P sim:run` (builds the bundle first; default scenario `walkers` with 50 walkers on the first zone with a map, mobs populated; extra args: `$P sim:run -- --ticks 500 --seed 7 --scenario idle\|combat\|steer\|loot\|skills\|invasion\|world`; `world` (M6.2) walkers and travellers on the 1024 m zone, `--max-tick-p99-ms 30`; `steer` (M4.6) also takes `--max-desync-m 0.5`; `loot` (M5) drops, pickups and the no-duplication invariants; `skills` (M7) lets fighters use their class skills; `invasion` (M5.1) seeded town invasion, rewards exactly once)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Zone map                    | `$P map:generate` (rewrites `content/maps/`; commit the result; CI runs it and fails on a diff)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Assets (M4.3)               | `$P assets:check` (CI, no vendor), `$P assets:build` (local, needs `assets/vendor/`), `$P assets:credits`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Everything CI runs          | `$P check` (typecheck → lint → lint:boundaries → format:check → content:check → assets:check → content:build → test → build → sim:run)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| E2E (running stack)         | `$P e2e` (= `m1`, default `http://127.0.0.1:8080`), `$P e2e -- m2` / `m3` / `m4`, `verify` (M4.1), `reset` and `report` (P1), `play` (M4.2), `look` (M4.3), `nav` (M4.5), `steer` (M4.6), `chat` (M4.7: needs the moderation CLI, `RONNAGE_E2E_DATABASE_URL` or `RONNAGE_E2E_MODERATION_CMD`), `rest` (M4.8), `loot` (M5), `skills` (M7), `events` (M5.1: needs the moderation, events and inventory CLIs, `RONNAGE_E2E_DATABASE_URL` or `RONNAGE_E2E_EVENTS_CMD` / `RONNAGE_E2E_INVENTORY_CMD`), `delete` (M4.11), `admin` (M4.10 + M4.12: needs the moderation, maintenance and bug report CLIs, `RONNAGE_E2E_DATABASE_URL` or `RONNAGE_E2E_MODERATION_CMD` / `RONNAGE_E2E_MAINTENANCE_CMD` / optional `RONNAGE_E2E_REPORTS_CMD`), `world` (M6.2), `maintenance` (P1.2: needs the maintenance CLI, `RONNAGE_E2E_DATABASE_URL` or `RONNAGE_E2E_MAINTENANCE_CMD`; disconnects everyone, so last), `$P e2e -- shell` (M4.4, built client), `$P e2e -- game --base-url http://127.0.0.1:5173` against `pnpm dev` (verify + reset + report + m1–m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + maintenance); `$P e2e -- all` = entrypoint + M4.3 asset delivery + shell + game; needs the dev mail sink (M4.1). |
+| Bots (running stack)        | `$P loadtest -- --bots 50 --duration 180 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--attack --skills 0.5] [--spread]` (compose; `--spread`: M6.2 regions); against `pnpm dev`: `--base-url http://127.0.0.1:5173 --metrics-url http://127.0.0.1:9464/metrics`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Bug reports (P1)            | `$P --filter @ronnage/server reports list [--status all]` (dev, `DATABASE_URL`); production `docker compose exec server node dist/reports.js list`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Moderation (M4.7)           | `$P --filter @ronnage/server moderation reports list` / `audit` / `role <name> gm` / `ban <name> --days 1` (dev, `DATABASE_URL`); production `docker compose exec server node dist/moderation.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Inventory (M5)              | `$P --filter @ronnage/server inventory show <name>` / `ledger <name>` / `verify` (read-only, `DATABASE_URL`); production `docker compose exec server node dist/inventory.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Maintenance (P1.2)          | `$P --filter @ronnage/server maintenance announce --in 10m --reason update` / `status` / `cancel` / `history` (dev, `DATABASE_URL`); production `docker compose exec server node dist/maintenance.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Events (M5.1)               | `$P --filter @ronnage/server events status` / `start event.gate_drill` / `stop` / `xp 2` / `xp off` / `history` (dev, `DATABASE_URL`; the server applies start/stop/xp within `EVENTS_POLL_INTERVAL_S`); production `docker compose exec server node dist/events.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Telemetry (P1.2)            | `$P --filter @ronnage/server telemetry heat --since 24h [--format csv]` / `stats` / `purge` (dev, `DATABASE_URL`); production `docker compose exec server node dist/telemetry.js …`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Backups (P1)                | `for f in ops/backup/*.sh; do sh -n "$f"; done`; restore test: `docker compose --profile backup run --rm backup sh /ops/backup/restore-test.sh`; restore: `… backup sh /ops/backup/restore.sh --confirm <dump>` (server stopped); CI job `backup-restore` (+ `restore-drill.sh`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Tests live next to the code as `src/**/*.test.ts` (or `test/**/*.test.ts`). They must be
 deterministic: seeded `Rng` and `ManualClock`, no wall clock, no network unless gated by an env var

@@ -447,3 +447,55 @@ describe('ZoneRoom GM teleports', () => {
     });
   });
 });
+
+describe('ZoneRoom admin menu without a maintenance repository (M4.10)', () => {
+  it('answers maintenance_disabled (audited) while who still works', async () => {
+    const admin = await joinAt('Bezudrzby', 150, 170, 'admin');
+    expect(await gm(admin, { cmd: 'maintenance_announce', inS: 600 })).toEqual({
+      cmd: 'maintenance_announce',
+      ok: false,
+      reason: 'maintenance_disabled',
+      i18nKey: 'ui.gm.result.maintenance_disabled',
+    });
+    expect(await gm(admin, { cmd: 'maintenance_cancel' })).toMatchObject({
+      ok: false,
+      reason: 'maintenance_disabled',
+    });
+    expect(await gm(admin, { cmd: 'who' })).toMatchObject({ ok: true, params: { count: 1 } });
+    expect(admin.log.all('gm_who')).toHaveLength(1);
+    expect(auditOf(admin.character.accountId).map((a) => [a.command, a.result, a.applied])).toEqual(
+      [
+        ['maintenance_announce', 'maintenance_disabled', false],
+        ['maintenance_cancel', 'maintenance_disabled', false],
+        ['who', 'ok', true],
+      ],
+    );
+  });
+});
+
+describe('ZoneRoom admin menu without a bug report repository (M4.12)', () => {
+  it('answers bug_reports_disabled (audited) for every inbox command', async () => {
+    const staff = await joinAt('Bezhlaseni', 150, 172, 'gm');
+    const id = '11111111-2222-4333-8444-555555555555';
+    expect(await gm(staff, { cmd: 'bug_reports_list', status: 'new', limit: 20 })).toEqual({
+      cmd: 'bug_reports_list',
+      ok: false,
+      reason: 'bug_reports_disabled',
+      i18nKey: 'ui.gm.result.bug_reports_disabled',
+    });
+    expect(await gm(staff, { cmd: 'bug_report_show', id })).toMatchObject({
+      reason: 'bug_reports_disabled',
+    });
+    expect(await gm(staff, { cmd: 'bug_report_mark', id, status: 'seen' })).toMatchObject({
+      reason: 'bug_reports_disabled',
+    });
+    expect(staff.log.all('gm_bug_reports')).toEqual([]);
+    expect(auditOf(staff.character.accountId).map((a) => [a.command, a.result, a.applied])).toEqual(
+      [
+        ['bug_reports_list', 'bug_reports_disabled', false],
+        ['bug_report_show', 'bug_reports_disabled', false],
+        ['bug_report_mark', 'bug_reports_disabled', false],
+      ],
+    );
+  });
+});

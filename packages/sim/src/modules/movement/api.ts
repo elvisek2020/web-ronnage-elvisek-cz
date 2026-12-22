@@ -20,6 +20,7 @@ import {
 } from '../spatial';
 import {
   Immobile,
+  MoveHold,
   MovePath,
   MoveSpeed,
   SearchCredit,
@@ -28,12 +29,20 @@ import {
   Steer,
 } from './components';
 import { PATH_SEARCH_SECTION } from './constants';
-import { findPath, pathCostBound, pathLength, smoothPath, truncatePath } from './pathfinding';
+import {
+  findPath,
+  pathCostBound,
+  pathLength,
+  searchWindow,
+  smoothPath,
+  truncatePath,
+} from './pathfinding';
 import {
   MOVEMENT_ERRORS,
   type PlanMoveOptions,
   type SteerEndReason,
   type StopReason,
+  type TeleportReason,
 } from './types';
 
 /** `seq` is chosen by the client and echoed back: an unsigned 32-bit integer. */
@@ -104,6 +113,32 @@ function budgetFor(ctx: SimContext): { tick: number; used: number } {
     budgetByWorld.set(ctx.world, budget);
   }
   return budget;
+}
+
+/** M6.2: most window samples kept per world between two drains (older ones are dropped). */
+const MAX_WINDOW_SAMPLES = 1024;
+const windowSamplesByWorld = new WeakMap<World, number[]>();
+
+/**
+ * M6.2 (§6.6, metric `ronnage_path_window_cells`): the cell counts of the A* search windows of
+ * `planMove` since the last call (oldest first, at most 1024), then forgets them. Pure bookkeeping
+ * on the side: never read by the simulation, so results stay deterministic.
+ */
+export function drainPathWindowSamples(world: World): number[] {
+  const samples = windowSamplesByWorld.get(world);
+  if (!samples || samples.length === 0) return [];
+  windowSamplesByWorld.set(world, []);
+  return samples;
+}
+
+function recordWindow(world: World, cells: number): void {
+  let samples = windowSamplesByWorld.get(world);
+  if (!samples) {
+    samples = [];
+    windowSamplesByWorld.set(world, samples);
+  }
+  if (samples.length >= MAX_WINDOW_SAMPLES) samples.shift();
+  samples.push(cells);
 }
 
 /** The entity's search credit now: stored nodes + refill since the last update, capped. */
@@ -198,6 +233,11 @@ export function resetSteering(ctx: SimContext, entity: EntityId): void {
  *
  * M4.6 (ADR 0022, M4.6.md §4.4): an accepted plan (a new path, or the trivial "already there"
  * move) ends the entity's active steering with `superseded`, right after the path is stored.
+ *
+ * M4.9 (ADR 0025 addendum, M4.9.md §4.1): step 2c, right after `immobile`: an entity with
+ * `MoveHold` (seated) is refused with `held` before anything happens (no A*, no search credit, no
+ * `movement.started`, steering untouched). This covers the own `move_to`, the combat chase and the
+ * loot approach, so a refused intent never stands a seated character up.
  */
 export function planMove(
   ctx: SimContext,
@@ -218,6 +258,8 @@ export function planMove(
   const { seq = 0, by, speed: speedOption, maxPathLengthM, allowPartial } = parsedOptions.data;
   // 2b. immobile (dead)
   if (ctx.world.has(mover.entity, Immobile)) return reject(MOVEMENT_ERRORS.immobile);
+  // 2c. M4.9: held in place (seated). No search, no credit, no events, the state stays untouched.
+  if (ctx.world.has(mover.entity, MoveHold)) return reject(MOVEMENT_ERRORS.held);
   const rules = ctx.content.balance.movement;
   const walkLimit =
     maxPathLengthM === undefined
@@ -268,13 +310,13 @@ export function planMove(
         : Number.POSITIVE_INFINITY;
     const limit = Math.floor(Math.min(cap, credit, zoneLimit));
     if (limit < 1) return reject(MOVEMENT_ERRORS.busy);
-    // 10. A*, bounded by the search length limit
+    // 10. A*, bounded by the search length limit (M6.2: windowed around the start)
+    const maxCost = pathCostBound(searchLimit, grid.cellSize);
     const result = profiled(ctx, PATH_SEARCH_SECTION, () =>
-      findPath(grid, start, goalCell, {
-        maxNodes: limit,
-        maxCost: pathCostBound(searchLimit, grid.cellSize),
-      }),
+      findPath(grid, start, goalCell, { maxNodes: limit, maxCost }),
     );
+    const win = searchWindow(grid, start, maxCost);
+    recordWindow(ctx.world, (win.c1 - win.c0 + 1) * (win.r1 - win.r0 + 1));
     expanded = result.expanded;
     budget.used += expanded;
     ctx.world.add(mover.entity, SearchCredit, {
@@ -354,6 +396,22 @@ export function setImmobile(world: World, entity: EntityId, immobile: boolean, b
   else world.remove(entity, Immobile);
 }
 
+/**
+ * M4.9 (docs/milestones/M4.9.md §4.1): adds (`held` true) or removes `by` from the entity's
+ * `MoveHold` set; the component exists exactly while the set is non-empty. Idempotent, no events,
+ * does NOT stop a running path or steering by itself (callers stop them first, like `rest.sit`).
+ * No-op for unknown entities. FINAL (designer).
+ */
+export function setMoveHold(world: World, entity: EntityId, by: string, held: boolean): void {
+  if (!world.exists(entity)) return;
+  const current = world.get(entity, MoveHold)?.by ?? [];
+  const next = held
+    ? [...new Set([...current, by])].sort()
+    : current.filter((holder) => holder !== by);
+  if (next.length === 0) world.remove(entity, MoveHold);
+  else world.add(entity, MoveHold, { by: next });
+}
+
 /** Speeds closer than this count as equal (no re-timing). */
 const SPEED_EPSILON = 1e-9;
 
@@ -410,4 +468,45 @@ export function setSpeedFactor(
   ];
   ctx.bus.emit('movement.retimed', { entity, seq: path.seq, points, speed, tick: ctx.clock.tick });
   return true;
+}
+
+/**
+ * M6.2 (ADR 0040, docs/milestones/M6.2.md §6.4): additive public API for other modules (`travel`):
+ * moves a living or dead entity with Position + InZone to (x, z) snapped to the nearest walkable
+ * cell within `balance.movement.snap_radius_m` (`nearestWalkable`). Stops its path
+ * (`stopMoving`, reason `halted`) and active steering (`stopSteering(..., 'superseded')`, the
+ * stored `seq` is kept so old heartbeats never revive it), sets Position with the heading kept and
+ * emits `movement.teleported`. Returns the landing point, or null (nothing changed) when the
+ * entity or its zone is unknown, the point lies outside the zone or no walkable cell is near.
+ * The `gm` module keeps its own `gm.teleport` (unchanged, M4.10 merges against it).
+ */
+export function teleport(
+  ctx: SimContext,
+  entity: EntityId,
+  x: number,
+  z: number,
+  reason: TeleportReason,
+): { x: number; z: number } | null {
+  const { world, content } = ctx;
+  if (!world.exists(entity)) return null;
+  const position = world.get(entity, Position);
+  const inZone = world.get(entity, InZone);
+  if (!position || !inZone) return null;
+  const zone = Object.hasOwn(content.zones, inZone.zoneId)
+    ? content.zones[inZone.zoneId]
+    : undefined;
+  if (!zone || !isInsideZone(zone, x, z)) return null;
+  const spot = nearestWalkable(
+    navGridFor(content, inZone.zoneId),
+    x,
+    z,
+    content.balance.movement.snap_radius_m,
+  );
+  if (!spot) return null;
+  stopMoving(ctx, entity);
+  stopSteering(ctx, entity, 'superseded');
+  const { heading } = position;
+  world.add(entity, Position, { x: spot.x, z: spot.z, heading });
+  ctx.bus.emit('movement.teleported', { entity, x: spot.x, z: spot.z, heading, reason });
+  return { x: spot.x, z: spot.z };
 }

@@ -92,6 +92,11 @@ export class E2eHttp {
   post(path: string, options?: RequestOptions): Promise<HttpResult> {
     return this.request('POST', path, options);
   }
+
+  /** M4.11: `DELETE` (character deletion). */
+  delete(path: string, options?: RequestOptions): Promise<HttpResult> {
+    return this.request('DELETE', path, options);
+  }
 }
 
 /** Error code of an API error body, or undefined (never echoes a success body: it may hold a token). */

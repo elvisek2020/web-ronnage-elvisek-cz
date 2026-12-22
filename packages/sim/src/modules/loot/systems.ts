@@ -62,22 +62,30 @@ export const approachSystem: SystemDef = {
 };
 
 /**
- * `loot.expire` (phase `post_update`): emits `loot.unprotected` when `protectUntilMs` passed (once)
- * and removes unclaimed drops at `despawnAtMs` (`loot.removed` despawned; a claimed drop waits for
- * its commit); clears the `DamageTally` of living mobs back at full health and out of combat.
+ * `loot.expire` (phase `post_update`): emits `loot.unprotected` when `protectUntilMs` passed (once),
+ * `loot.expiring` at `despawnAtMs − balance.loot.expiry_warning_s` (once, M4.10) and removes
+ * unclaimed drops at `despawnAtMs` (`loot.removed` despawned; a claimed drop waits for its commit); clears the `DamageTally` of living mobs back at full health and out of combat.
  */
 export const expireSystem: SystemDef = {
   id: 'loot.expire',
   phase: 'post_update',
   order: 5,
   run(ctx) {
-    const { world, bus, clock } = ctx;
+    const { world, bus, clock, content } = ctx;
     const now = clock.nowMs;
+    const warningMs = content.balance.loot.expiry_warning_s * 1000;
     for (const entity of world.query(Loot)) {
-      const loot = world.require(entity, Loot);
+      let loot = world.require(entity, Loot);
       if (!loot.protectionEnded && now >= loot.protectUntilMs) {
-        world.add(entity, Loot, { ...loot, protectionEnded: true });
+        loot = { ...loot, protectionEnded: true };
+        world.add(entity, Loot, loot);
         bus.emit('loot.unprotected', { entity });
+      }
+      // M4.10 (ADR 0035 §4): once, before a possible removal in the same tick; claimed drops too.
+      if (!loot.expiryWarned && now >= loot.despawnAtMs - warningMs) {
+        loot = { ...loot, expiryWarned: true };
+        world.add(entity, Loot, loot);
+        bus.emit('loot.expiring', { entity });
       }
       if (now >= loot.despawnAtMs && loot.claimMutationId === null) {
         removeLoot(ctx, entity, 'despawned');

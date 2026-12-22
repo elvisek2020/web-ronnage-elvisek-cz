@@ -1,0 +1,14 @@
+# M6.2: glade gear tier (req 8, docs/world/greenhollow-world.md §9.4).
+id: item.glade_mace
+name_key: item.glade_mace.name
+type: weapon
+slot: right_hand
+rarity: rare
+icon: mace
+visual: asset.weapon_cudgel
+classes: [class.warden]
+req_level: 8
+stats: { patk: 20, atk_speed_pct: 5 }
+price: 700
+stackable: false
+enchantable: true

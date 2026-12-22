@@ -633,3 +633,37 @@ describe('ChatController M5.1 (event announcements, GM event results)', () => {
     );
   });
 });
+
+describe('ChatController M4.12 (quiet admin panel results)', () => {
+  it('does not echo the read-only panel commands into Systém; sanctions stay visible', () => {
+    const { controller, room } = setup();
+    room.emit('gm_result', { cmd: 'who', ok: true, params: { count: 3 } });
+    room.emit('gm_result', { cmd: 'player_lookup', ok: false, reason: 'not_found' });
+    room.emit('gm_result', { cmd: 'bug_reports_list', ok: true, params: { count: 2 } });
+    room.emit('gm_result', { cmd: 'bug_report_show', ok: true, params: { ref: '1a2b3c4d' } });
+    room.emit('gm_result', {
+      cmd: 'bug_report_mark',
+      ok: true,
+      params: { ref: '1a2b3c4d', status: 'seen' },
+    });
+    room.emit('gm_result', { cmd: 'ban', ok: true, params: { name: 'Borek', days: 3 } });
+    room.emit('gm_result', {
+      cmd: 'ban',
+      ok: true,
+      i18nKey: 'ui.gm.result.banned_permanent',
+      params: { name: 'Borek' },
+    });
+    room.emit('gm_result', {
+      cmd: 'unban',
+      ok: false,
+      reason: 'not_banned',
+      params: { name: 'Borek' },
+    });
+    expect(linesOf(controller, 'system')).toEqual([
+      'ui.gm.result.bug_report_marked',
+      'ui.gm.result.banned',
+      'ui.gm.result.banned_permanent',
+      'ui.gm.result.not_banned',
+    ]);
+  });
+});

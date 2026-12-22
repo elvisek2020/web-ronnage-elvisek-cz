@@ -1,8 +1,9 @@
 /**
  * Public API of `ai` for other modules (M5.1, docs/milestones/M5.1.md §6.3).
  */
-import type { EntityId, SimContext } from '../../core';
-import { Brain, March } from './components';
+import type { EntityId, SimContext, World } from '../../core';
+import { isAlive } from '../vitals';
+import { Brain, Dormant, March } from './components';
 
 /**
  * M5.1: gives a mob a march goal (invasions) or clears it (null). A marching mob behaves like any
@@ -23,4 +24,16 @@ export function setMarchGoal(
   if (goal === null) world.remove(mob, March);
   else world.add(mob, March, { x: goal.x, z: goal.z });
   return true;
+}
+
+/** M6.2 (§7.2): true while the mob's last think was skipped by `balance.ai.dormancy`. */
+export function isDormant(world: World, mob: EntityId): boolean {
+  return world.exists(mob) && world.has(mob, Dormant);
+}
+
+/** M6.2 (§7.2, gauge `ronnage_mobs_dormant`): living mobs that are currently dormant. */
+export function dormantMobCount(world: World): number {
+  let count = 0;
+  for (const mob of world.query(Dormant)) if (isAlive(world, mob)) count += 1;
+  return count;
 }

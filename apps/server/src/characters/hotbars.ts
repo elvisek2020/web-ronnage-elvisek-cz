@@ -4,10 +4,16 @@
  */
 import { SKILL_PROTOCOL_LIMITS, type HotbarEntry } from '@ronnage/protocol';
 
-/** Kinds of stored rows (`empty` = a slot the player cleared on purpose). Mirrors the DB check. */
-export type HotbarRowType = 'action' | 'skill' | 'empty';
+/**
+ * Kinds of stored rows (`empty` = a slot the player cleared on purpose). Mirrors the DB check.
+ * M4.10 (ADR 0036): `item` = a usable item template.
+ */
+export type HotbarRowType = 'action' | 'skill' | 'empty' | 'item';
 
-/** One stored slot: `ref` = `attack`/`sit` for actions, the skill id for skills, '' for empty. */
+/**
+ * One stored slot: `ref` = `attack`/`sit` for actions, the skill id for skills, the item id for
+ * items (M4.10), '' for empty.
+ */
 export interface HotbarRow {
   /** 0-based slot (slot 0 = key 1), 0–11. */
   slot: number;

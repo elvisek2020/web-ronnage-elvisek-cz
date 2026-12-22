@@ -8,8 +8,7 @@ import {
   initialActionBarState,
   type ActionBarState,
 } from './action-bar';
-import { barPercent } from './combat-hud';
-import { LOW_HP_PCT, lowHpNotice, orbModel } from './orbs';
+import { barPercent, levelMedallionTooltip } from './combat-hud';
 
 describe('barPercent', () => {
   it('maps value/max to 0..100', () => {
@@ -21,42 +20,21 @@ describe('barPercent', () => {
   });
 });
 
-describe('orbModel', () => {
-  it('maps the value to a 0..1 liquid level', () => {
-    expect(orbModel('hp', 50, 200)).toEqual({
-      kind: 'hp',
-      level: 0.25,
-      value: 50,
-      max: 200,
-      low: false,
-    });
-    expect(orbModel('mp', 80, 80).level).toBe(1);
-    expect(orbModel('mp', 0, 80).level).toBe(0);
+describe('levelMedallionTooltip (M4.11 round 3)', () => {
+  const t = (key: string, params?: Record<string, unknown>) => `${key}:${JSON.stringify(params)}`;
+
+  it('names the level and the XP of the level', () => {
+    expect(levelMedallionTooltip(t, 3, { xp: 120.4, xpToNext: 400 })).toBe(
+      'ui.hud_level.tooltip:{"level":3,"xp":120,"next":400}',
+    );
   });
 
-  it('clamps garbage to an empty or full orb, never NaN', () => {
-    expect(orbModel('hp', 300, 200)).toMatchObject({ level: 1, value: 200, max: 200 });
-    expect(orbModel('hp', -5, 200)).toMatchObject({ level: 0, value: 0 });
-    expect(orbModel('hp', 5, 0)).toMatchObject({ level: 0, value: 0, max: 0, low: false });
-    expect(orbModel('mp', Number.NaN, 10)).toMatchObject({ level: 0, value: 0, max: 10 });
-    expect(orbModel('mp', 5, Number.POSITIVE_INFINITY)).toMatchObject({ level: 0, max: 0 });
-    expect(orbModel('hp', 10.6, 20.2)).toMatchObject({ value: 11, max: 20 });
-  });
-
-  it('marks health under LOW_HP_PCT as low, but not mana, empty or dead', () => {
-    expect(LOW_HP_PCT).toBe(25);
-    expect(orbModel('hp', 24, 100).low).toBe(true);
-    expect(orbModel('hp', 1, 100).low).toBe(true);
-    expect(orbModel('hp', 25, 100).low).toBe(false);
-    expect(orbModel('hp', 0, 100).low).toBe(false);
-    expect(orbModel('mp', 5, 100).low).toBe(false);
-  });
-
-  it('announces low health once per drop', () => {
-    expect(lowHpNotice(false, true)).toBe('announce');
-    expect(lowHpNotice(true, true)).toBe('keep');
-    expect(lowHpNotice(true, false)).toBe('clear');
-    expect(lowHpNotice(false, false)).toBe('keep');
+  it('says "highest" on the top level and falls back without XP data', () => {
+    expect(levelMedallionTooltip(t, 20, { xp: 0, xpToNext: 0 })).toBe(
+      'ui.hud_level.tooltip_max:{"level":20}',
+    );
+    expect(levelMedallionTooltip(t, 2)).toBe('ui.action_bar.level_label:{"level":2}');
+    expect(levelMedallionTooltip(t, 2, { xp: -5, xpToNext: 100 })).toContain('"xp":0');
   });
 });
 
@@ -100,12 +78,12 @@ describe('actionBarModel', () => {
     ...patch,
   });
 
-  it('always has exactly five slots: attack, sit and three empty ones', () => {
+  it('has ten slots by default (M4.9): attack, sit and eight empty ones', () => {
     const slots = actionBarModel(state());
-    expect(ACTION_BAR_SLOTS).toBe(5);
-    expect(slots).toHaveLength(5);
-    expect(slots.map((s) => s.kind)).toEqual(['attack', 'sit', 'empty', 'empty', 'empty']);
-    expect(slots.map((s) => s.index)).toEqual([1, 2, 3, 4, 5]);
+    expect(ACTION_BAR_SLOTS).toBe(10);
+    expect(slots).toHaveLength(10);
+    expect(slots.map((s) => s.kind)).toEqual(['attack', 'sit', ...Array<string>(8).fill('empty')]);
+    expect(slots.map((s) => s.index)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     for (const slot of slots.slice(2)) {
       expect(slot).toMatchObject({
         labelKey: 'ui.action_bar.slot_empty',

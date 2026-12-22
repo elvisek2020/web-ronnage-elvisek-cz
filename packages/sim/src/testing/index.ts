@@ -25,6 +25,7 @@ import type {
   TickReport,
 } from '../core';
 import { createSimulation } from '../core';
+import { createWorldFixture } from './world-fixture';
 
 /** Combat rules of `createTestContent` (= content/balance.yaml at M3 design time). */
 export const TEST_COMBAT_RULES: CombatRules = {
@@ -52,6 +53,9 @@ export const TEST_LOOT_RULES: Balance['loot'] = {
   nearest_radius_m: 12,
   scatter_radius_m: 0.9,
   max_ground_items: 400,
+  // M4.10 (ADR 0035): as in content/balance.yaml (protect_s/despawn_s stay at the M5 values here).
+  auto_pickup_radius_m: 3.5,
+  expiry_warning_s: 5,
 };
 
 /** Test progression rules (M4): xp_to_next = round(100 * L^2) for max_level 10. */
@@ -211,6 +215,7 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
         con_bands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 },
         rarity_colors: { common: '#d9d4c7', uncommon: '#62c556', rare: '#4f95e8', epic: '#b06ae6' },
         rare_mob_color: '#e8c04a',
+        loot_label_radius_m: 6,
       },
       // M7 (ADR 0031): as in content/balance.yaml at design time.
       skills: TEST_SKILL_RULES,
@@ -526,3 +531,26 @@ export const testEffect = {
   }),
 };
 type SkillModifier = Extract<SkillEffect, { kind: 'buff' }>['modifiers'][number];
+
+// M6.2: world fixture (waystones, respawn points, discoverable areas) of the discovery / travel
+// tests and the sim-runner `world` scenario tests (built from the helpers above, no import cycle).
+export const {
+  createWorldTestZone,
+  createWorldTestContent,
+  createWorldTestSimulation,
+  spawnWorldPlayer,
+} = createWorldFixture({
+  createTestClass,
+  createTestContent,
+  createTestMob,
+  createTestSimulation,
+  createTestZone,
+});
+export {
+  TEST_WORLD_RULES,
+  WORLD_TEST_CLASS_ID,
+  WORLD_TEST_MODULES,
+  WORLD_TEST_SPAWN,
+  WORLD_TEST_ZONE_ID,
+  type WorldTestOptions,
+} from './world-fixture';

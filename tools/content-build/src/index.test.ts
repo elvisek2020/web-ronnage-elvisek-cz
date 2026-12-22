@@ -57,8 +57,11 @@ describe('checkContent on the real content', () => {
     expect(Object.keys(result.bundle.maps)).toEqual(['map.greenhollow']);
     const map = result.bundle.maps['map.greenhollow'];
     expect(result.bundle.zones['zone.greenhollow']?.map).toBe('map.greenhollow');
-    expect(map).toMatchObject({ source: 'greenhollow.tmj', width_m: 256, depth_m: 256 });
-    expect(map?.nav).toMatchObject({ cols: 512, rows: 512, cell_size_m: 0.5 });
+    // M6.2: the 1024 m world with its height field and biome grid.
+    expect(map).toMatchObject({ source: 'greenhollow.tmj', width_m: 1024, depth_m: 1024 });
+    expect(map?.nav).toMatchObject({ cols: 2048, rows: 2048, cell_size_m: 0.5 });
+    expect(map?.height).toMatchObject({ cols: 257, rows: 257, spacing_m: 4 });
+    expect(map?.biome).toMatchObject({ cols: 128, rows: 128, cell_size_m: 8 });
     expect(map?.props.length).toBeGreaterThan(100);
   });
 });
@@ -153,7 +156,11 @@ describe('checkContent edge cases', () => {
       .replace('spawn_point: { x: 60, z: 140 }', 'spawn_point: { x: 36, z: 111 }')
       .replace('position: { x: 52, z: 128 }', 'position: { x: 122, z: 60 }')
       .replace('area: honey_meadow }', 'area: no_such_area }');
-    const issues = await issuesOf(await contentWith('zones/greenhollow.yaml', blocked));
+    // M6.2: with the spawn point blocked, nothing is reachable any more (world rules report the
+    // waystones, respawn points and discoveries too); count only the classic zone <-> map issues.
+    const issues = (await issuesOf(await contentWith('zones/greenhollow.yaml', blocked))).filter(
+      (issue) => !/reachable/.test(issue.message),
+    );
     const at = (path: string) =>
       issues.filter((issue) => issue.path === path).map((i) => i.message);
     expect(at('spawn_point')).toEqual([
@@ -170,16 +177,8 @@ describe('checkContent edge cases', () => {
     expect(issues[0]?.file).toBe('zones/greenhollow.yaml');
     expect(issues[0]?.line).toBeGreaterThan(1);
 
-    const resized = zone.replace(
-      'size: { width: 256, depth: 256 }',
-      'size: { width: 300, depth: 256 }',
-    );
-    expect(await issuesOf(await contentWith('zones/greenhollow.yaml', resized))).toEqual([
-      expect.objectContaining({
-        path: 'size',
-        message: 'zone size 300 x 256 m differs from map.greenhollow (256 x 256 m)',
-      }),
-    ]);
+    // M6.2: a size mismatch is covered by maps/import.test.ts (the regions of the 1024 m zone
+    // touch its edges, so a smaller zone here fails the schema before the map cross-check).
 
     const missing = zone.replace('map: map.greenhollow', 'map: map.missing');
     expect(await issuesOf(await contentWith('zones/greenhollow.yaml', missing))).toEqual([
@@ -211,6 +210,12 @@ describe('checkContent edge cases', () => {
         'zones/greenhollow.yaml',
         'areas.1.rect',
         'zone area "ford" has no walkable cell in map.greenhollow',
+      ],
+      // M6.2: the Lipovec respawn point (60, 140) must lie inside its town area.
+      [
+        'zones/greenhollow.yaml',
+        'respawn_points.0.point',
+        'respawn point "lipovec" lies outside its town area "town"',
       ],
     ]);
   });

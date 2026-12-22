@@ -9,6 +9,10 @@ import {
   type ChatStatusMessage,
   type GmCommandPayload,
   type GmResultMessage,
+  type GmWhoMessage,
+  type GmBugReportMessage,
+  type GmBugReportsMessage,
+  type GmPlayerMessage,
   type InventoryDeltaMessage,
   type InventoryMessage,
   type InventoryRejectedMessage,
@@ -59,6 +63,11 @@ import {
   type WelcomeMessage,
   type XpGainMessage,
   type ZoneStateView,
+  // M6.2 (travel.ts): waystones and discoveries.
+  type DiscoveriesMessage,
+  type DiscoveryFoundMessage,
+  type TravelRejectedMessage,
+  type TravelStateMessage,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
 import { TIMEOUTS } from './config';
@@ -197,6 +206,29 @@ export class ZoneClient {
   readonly eventProgress: EventProgressMessage[] = [];
   /** M5.1: own `event_reward` messages. */
   readonly eventRewards: EventRewardMessage[] = [];
+  /** M4.10: `gm_who` answers (admin menu player list) in arrival order. */
+  readonly gmWhos: GmWhoMessage[] = [];
+  /** M4.12: `gm_player` answers (`player_lookup`) in arrival order. */
+  readonly gmPlayers: GmPlayerMessage[] = [];
+  /** M4.12: `gm_bug_reports` pages (`bug_reports_list`) in arrival order. */
+  readonly gmBugReportPages: GmBugReportsMessage[] = [];
+  /** M4.12: `gm_bug_report` details (`bug_report_show`, `bug_report_mark`) in arrival order. */
+  readonly gmBugReports: GmBugReportMessage[] = [];
+  /**
+   * M4.10: `loot_pickup` + `loot_pickup_nearest` messages this client sent, so a check can prove
+   * that a pickup happened automatically (no own pickup message).
+   */
+  lootPickupsSent = 0;
+
+  /** M6.2: latest `discoveries` (after every `self`) and every one in arrival order. */
+  discoveries: DiscoveriesMessage | undefined;
+  readonly discoveriesLog: DiscoveriesMessage[] = [];
+  /** M6.2: every `discovery_found` in arrival order. */
+  readonly discoveryFound: DiscoveryFoundMessage[] = [];
+  /** M6.2: every `travel_state` in arrival order (with `Date.now()` at arrival). */
+  readonly travelStates: { message: TravelStateMessage; atMs: number }[] = [];
+  /** M6.2: `travel_rejected` answers to this client's `waystone_travel`. */
+  readonly travelRejections: TravelRejectedMessage[] = [];
   /** Close code once the room has left. */
   leftWith: number | undefined;
   private seq = 0;
@@ -363,6 +395,31 @@ export class ZoneClient {
     room.onMessage('event_reward', (message: EventRewardMessage) => {
       this.eventRewards.push(message);
     });
+    room.onMessage('gm_who', (message: GmWhoMessage) => {
+      this.gmWhos.push(message);
+    });
+    room.onMessage('discoveries', (message: DiscoveriesMessage) => {
+      this.discoveries = message;
+      this.discoveriesLog.push(message);
+    });
+    room.onMessage('discovery_found', (message: DiscoveryFoundMessage) => {
+      this.discoveryFound.push(message);
+    });
+    room.onMessage('travel_state', (message: TravelStateMessage) => {
+      this.travelStates.push({ message, atMs: Date.now() });
+    });
+    room.onMessage('travel_rejected', (message: TravelRejectedMessage) => {
+      this.travelRejections.push(message);
+    });
+    room.onMessage('gm_player', (message: GmPlayerMessage) => {
+      this.gmPlayers.push(message);
+    });
+    room.onMessage('gm_bug_reports', (message: GmBugReportsMessage) => {
+      this.gmBugReportPages.push(message);
+    });
+    room.onMessage('gm_bug_report', (message: GmBugReportMessage) => {
+      this.gmBugReports.push(message);
+    });
     room.onLeave((code: number) => {
       this.leftWith = code;
       this.timeline.push({ type: 'leave', at: Date.now(), code });
@@ -509,6 +566,7 @@ export class ZoneClient {
 
   /** M5: `loot_pickup` with a fresh `seq` from the movement counter (approach path); returns it. */
   lootPickup(lootId: number): number {
+    this.lootPickupsSent++;
     this.seq = (this.seq + 1) >>> 0;
     this.room.send('loot_pickup', { lootId, seq: this.seq });
     return this.seq;
@@ -516,9 +574,15 @@ export class ZoneClient {
 
   /** M5: `loot_pickup_nearest` with a fresh `seq`; returns it. */
   lootPickupNearest(): number {
+    this.lootPickupsSent++;
     this.seq = (this.seq + 1) >>> 0;
     this.room.send('loot_pickup_nearest', { seq: this.seq });
     return this.seq;
+  }
+
+  /** M4.10: `set_auto_loot {on}` (automatic loot pickup preference, limit 2/s, never answered). */
+  setAutoLoot(on: boolean): void {
+    this.room.send('set_auto_loot', { on });
   }
 
   /** M5: inventory actions (`item_equip`, `item_unequip`, `item_move`, `item_destroy`, `item_use`). */
@@ -567,6 +631,16 @@ export class ZoneClient {
       if (message.entity === entity) return message;
     }
     return undefined;
+  }
+
+  /**
+   * M6.2: sends `waystone_travel {to, seq}` with a fresh `seq` from the shared movement counter
+   * (limit 1/s) and returns the seq.
+   */
+  waystoneTravel(to: string): number {
+    this.seq = (this.seq + 1) >>> 0;
+    this.room.send('waystone_travel', { to, seq: this.seq });
+    return this.seq;
   }
 
   /** Sends `target` (M3; null clears the selection). */

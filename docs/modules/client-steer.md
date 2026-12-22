@@ -73,6 +73,12 @@ cos yaw) · d`), světový směr jako `PlayerState.heading` (0 = +Z, π/2 = +X).
   `seq` a stejná data.
 - `enabled` = ve světě, spojeno, bez nabídky a překryvu, živá postava se známým `self`. Jinak se
   chová jako puštěné klávesy: jednou `null`, pak nic.
+- M4.9 (nejdřív vstaň, [M4.9.md](../milestones/M4.9.md) §5.3): `enabled` je false i vsedě
+  (`seatedForMovement(sitState, standPending)`), takže sedící postava žádný `steer` neposílá
+  a nepředpovídá; první stisk WASD vsedě ukáže nápovědu „Nejdřív vstaň (V).“ (`StandFirstHintGate`,
+  znovu až po puštění kláves). Po odeslání vstání (`standPending`) se řízení hned zapne a držené
+  klávesy začnou nový záměr (server vstane dřív, než záměr zpracuje). Server záměr vsedě odmítne
+  i sám (`move_rejected immobile` s `error.sit_stand_first`, heartbeat odmítnutého `seq` nic).
 - Klik do terénu, klik do minimapy, útok a `stop`: když klávesy právě řídí, klient nejdřív pošle
   `steer {angle: null}` (nový `seq`), pak teprve svůj záměr; server obojí zpracuje ve stejném ticku
   v pořadí. Klávesy se pak ignorují, dokud se sada držených kláves nezmění
@@ -140,12 +146,9 @@ v produkčním buildu se parametr ignoruje.
 
 Blok `ui.steer` v `content/i18n/cs.yaml` (povinné klíče v
 `tools/content-build/src/steer-i18n-keys.ts`): názvy akcí `ui.steer.action.*`, `auto_follow`,
-`auto_follow_hint`, `stop_moved {key}`, `lag_active {ms}` a nápověda ovládání `ui.steer.hint`
-(nahrazuje `ui.hud.hint`, ukazuje i pohybové klávesy podle aktuálního přiřazení). Od M4.8 začíná
-nápověda schématem myši („Levé tlačítko: chůze, na tvora útok“, v režimu `second_click` „na
-vybraného tvora útok“ přes ICU `select` parametru `{clickAttack}`) a má navíc parametr `{sit}`
-(první klávesa akce `sit`, výchozí `V`); aplikace je vyplní v `controlsHint` a obnoví při změně
-kláves nebo režimu útoku ([client-mouse.md](client-mouse.md)).
+`auto_follow_hint`, `stop_moved {key}`, `lag_active {ms}`. Spodní řádek nápovědy ovládání
+(`ui.steer.hint`, dříve `ui.hud.hint`, `App.controlsHint`, `.hud__hint`) M4.9 odebral úplně;
+přehled ovládání zůstává v Nastavení → Ovládání.
 
 ## Testy
 

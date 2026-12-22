@@ -1,0 +1,27 @@
+# M6.2 (lake, docs/world/greenhollow-world.md §9): Named rare snake of the reeds (about 6 %).
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (snake) and rank (rare).
+id: mob.reed_lady
+name_key: mob.reed_lady.name
+level: 11
+rank: rare
+appearance: { model: snake, color: '#9fc4a8', scale: 1.6 }
+stats:
+  {
+    hp: 840,
+    mp: 0,
+    patk: 43,
+    pdef: 30,
+    matk: 0,
+    mdef: 24,
+    atk_speed: 1.1,
+    move_speed: 4.2,
+    attack_range: 1.9,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26 }
+xp: 2330
+sp: 194
+drop_table: drop.reed_lady
+respawn_s: 15
+skills: [skill.venom_bite]

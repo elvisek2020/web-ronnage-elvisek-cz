@@ -19,14 +19,17 @@ import {
   unequipCommand,
   useCommand,
 } from './commands';
-import { Inventory, PendingMutation, UseCooldown } from './components';
+import { DeferredIntent, Inventory, PendingMutation, UseCooldown } from './components';
+import { resumeDeferredSystem } from './deferred';
 import { subscribeInventory } from './subscriptions';
 
-export { Inventory, PendingMutation, UseCooldown } from './components';
+export { DeferredIntent, Inventory, PendingMutation, UseCooldown } from './components';
 export {
   equippedItemOf,
+  hasDeferredIntent,
   inventoryOf,
   inventorySnapshotOf,
+  isBackgroundPending,
   isInventoryBusy,
   pendingMutations,
   planGrant,
@@ -64,7 +67,7 @@ export const inventoryModule: GameModule = {
       currency: BalanceSchema.shape.currency,
     }),
   },
-  components: [Inventory, PendingMutation, UseCooldown],
+  components: [Inventory, PendingMutation, UseCooldown, DeferredIntent],
   commands: [
     equipCommand,
     unequipCommand,
@@ -75,6 +78,6 @@ export const inventoryModule: GameModule = {
     commitCommand,
     reloadCommand,
   ],
-  systems: [],
+  systems: [resumeDeferredSystem],
   subscribe: subscribeInventory,
 };

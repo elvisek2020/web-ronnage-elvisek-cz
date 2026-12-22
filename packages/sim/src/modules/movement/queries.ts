@@ -1,6 +1,6 @@
 import { STEER_DIR_SCALE, steerDirection } from '@ronnage/shared';
 import type { EntityId, World } from '../../core';
-import { MovePath, SpeedFactor, Steer } from './components';
+import { MoveHold, MovePath, SpeedFactor, Steer } from './components';
 import type { SteerState } from './types';
 
 /**
@@ -54,4 +54,13 @@ export function steerVelocityOf(world: World, entity: EntityId): { vx: number; v
 /** M4.5: the entity's walking speed multiplier (`SpeedFactor`), 1 when absent. */
 export function speedFactorOf(world: World, entity: EntityId): number {
   return world.exists(entity) ? (world.get(entity, SpeedFactor)?.factor ?? 1) : 1;
+}
+
+/**
+ * M4.9 (docs/milestones/M4.9.md §4.1): true while the entity has `MoveHold` (some module holds it
+ * in place: seated). `combat` uses it to refuse an attack that would need an approach path.
+ * FINAL (designer).
+ */
+export function isMoveHeld(world: World, entity: EntityId): boolean {
+  return world.exists(entity) && world.has(entity, MoveHold);
 }

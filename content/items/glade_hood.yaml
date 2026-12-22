@@ -1,0 +1,12 @@
+# M6.2: glade gear tier (req 8, docs/world/greenhollow-world.md §9.4).
+id: item.glade_hood
+name_key: item.glade_hood.name
+type: armor
+slot: head
+rarity: rare
+icon: hood
+req_level: 8
+stats: { pdef: 3, mdef: 6, max_mp: 20 }
+price: 480
+stackable: false
+enchantable: false

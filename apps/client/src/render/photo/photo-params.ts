@@ -1,0 +1,157 @@
+/**
+ * M6.2 photo mode URL contract (docs/milestones/M6.2.md §11.10). FINAL CONTRACT (designer); the
+ * photo mode itself (boot without network, free camera, readiness flag) is W4's
+ * (render/photo/photo-mode.ts), the capture procedure is in M6.2.md §17.
+ *
+ *   /?debug=photo&view=<name>[&x=&z=&look=&tilt=&dist=&h=&fov=&time=&weather=&quality=&hud=&ui=
+ *     &discover=&figure=&freeze=]
+ *
+ * - `debug=photo` (also inside a comma list, like `debug=render,photo`) turns it on in dev AND
+ *   production builds: it boots straight into the zone scene of `zone.greenhollow` without login
+ *   or server (the map is part of the build anyway), no entities except the optional figure.
+ * - `view` = a preset of ./views.ts; every other parameter overrides the preset.
+ * - Camera: `x`,`z` = look-at point (m), its height = terrain height + `h` (m, default 1.5);
+ *   `look` = direction the camera looks in degrees, heading convention (0 = +z/south,
+ *   90 = +x/east, 180 = north, 270 = west); `tilt` = degrees below the horizon the camera looks
+ *   down (2–89); `dist` = camera distance from the look-at point (1–900 m); `fov` = vertical FOV
+ *   (20–90°, default 45). The camera never goes below terrain + 1.5 m.
+ * - `time` = time of day 0–1 (0 = midnight, 0.5 = noon); `weather` = a `WEATHER_KINDS` value.
+ * - `quality` = low | medium | high (default: stored setting); `hud=0` hides every overlay
+ *   (default 0 in photo mode), `hud=1` shows the debug render stats.
+ * - `ui=atlas` opens the world atlas over the scene; `discover=all|none` (default all) decides
+ *   which waystones/landmarks count as discovered in the atlas and the waystone glow.
+ * - `figure=walk|idle|run|none` (default none) puts one character figure at (x, z) facing `look`.
+ * - `freeze=1` pins animation time (water, clouds, wind, particles) to 100 s for repeatable shots.
+ * - `awaken=<s>` (W4 addition) shows the waystone awakening burst at (x, z), held that many
+ *   seconds in (0–3.6; bible §11 shot "probuzení cestovního kamene").
+ *
+ * When the scene is complete (terrain and props around the camera built, assets of the view
+ * loaded or failed to procedural, 30 frames drawn since) photo mode sets
+ * `globalThis.__ronnagePhoto = { ready: true, view, frame, calls, triangles, fps, resolutionScale }`.
+ * Round 1: fps is measured with the renderer's dynamic resolution on (as in the game);
+ * `globalThis.__ronnagePhotoFullRes()` turns it off for a full-resolution screenshot.
+ */
+import { WEATHER_KINDS, type WeatherKind } from '@ronnage/content-schema';
+import type { RenderQuality } from '../render-quality';
+import { photoModeRequested } from './photo-flag';
+import { PHOTO_VIEWS, type PhotoView } from './views';
+
+export type PhotoQuality = 'low' | 'medium' | 'high';
+export type PhotoFigure = 'walk' | 'idle' | 'run' | 'none';
+
+export interface PhotoParams {
+  /** Name of the preset used (`custom` without `view`). */
+  view: string;
+  x: number;
+  z: number;
+  h: number;
+  look: number;
+  tilt: number;
+  dist: number;
+  fov: number;
+  time: number;
+  weather: WeatherKind;
+  quality: PhotoQuality | null;
+  hud: boolean;
+  ui: 'atlas' | null;
+  discover: 'all' | 'none';
+  figure: PhotoFigure;
+  freeze: boolean;
+  /** Seconds into the waystone awakening burst to show at (x, z); null = none. */
+  awaken: number | null;
+  /**
+   * Round 4: `fixedres=1` keeps the drawing buffer at full resolution from the start (dynamic
+   * resolution off), so the measured fps is honest (`docs/milestones/M6.2.md` §18.6).
+   */
+  fixedRes: boolean;
+}
+
+/** Global readiness flag the capture script polls. */
+export interface PhotoReadiness {
+  ready: boolean;
+  view: string;
+  frame: number;
+  calls: number;
+  triangles: number;
+  fps: number;
+  /** Round 1: drawing-buffer scale of the renderer's dynamic resolution (1 = full). */
+  resolutionScale: number;
+}
+
+declare global {
+  var __ronnagePhoto: PhotoReadiness | undefined;
+  /** Round 1: switches the dynamic resolution off for the final shot (capture script). */
+  var __ronnagePhotoFullRes: (() => void) | undefined;
+}
+
+export { photoModeRequested } from './photo-flag';
+
+const DEFAULT_VIEW: PhotoView = PHOTO_VIEWS.lipovec_noon;
+
+function num(raw: string | null, min: number, max: number, fallback: number): number {
+  if (raw === null || raw.trim() === '') return fallback;
+  const value = Number(raw);
+  return Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
+}
+
+/** Parses the photo parameters (null when photo mode is off). Unknown values fall back. Pure. */
+export function parsePhotoParams(search: string): PhotoParams | null {
+  if (!photoModeRequested(search)) return null;
+  const params = new URLSearchParams(search);
+  const name = params.get('view');
+  const preset: PhotoView =
+    name !== null && Object.hasOwn(PHOTO_VIEWS, name)
+      ? PHOTO_VIEWS[name as keyof typeof PHOTO_VIEWS]
+      : DEFAULT_VIEW;
+  const weatherRaw = params.get('weather');
+  const qualityRaw = params.get('quality');
+  const figureRaw = params.get('figure');
+  return {
+    view: name !== null && Object.hasOwn(PHOTO_VIEWS, name) ? name : 'custom',
+    x: num(params.get('x'), 0, 1024, preset.x),
+    z: num(params.get('z'), 0, 1024, preset.z),
+    h: num(params.get('h'), -50, 300, preset.h ?? 1.5),
+    look: num(params.get('look'), -360, 720, preset.look),
+    tilt: num(params.get('tilt'), 2, 89, preset.tilt),
+    dist: num(params.get('dist'), 1, 900, preset.dist),
+    fov: num(params.get('fov'), 20, 90, preset.fov ?? 45),
+    time: num(params.get('time'), 0, 1, preset.time),
+    weather: (WEATHER_KINDS as readonly string[]).includes(weatherRaw ?? '')
+      ? (weatherRaw as WeatherKind)
+      : (preset.weather ?? 'clear'),
+    quality:
+      qualityRaw === 'low' || qualityRaw === 'medium' || qualityRaw === 'high' ? qualityRaw : null,
+    hud: params.get('hud') === '1',
+    ui: params.get('ui') === 'atlas' || preset.ui === 'atlas' ? 'atlas' : null,
+    discover: params.get('discover') === 'none' ? 'none' : 'all',
+    figure:
+      figureRaw === 'walk' || figureRaw === 'idle' || figureRaw === 'run' || figureRaw === 'none'
+        ? figureRaw
+        : (preset.figure ?? 'none'),
+    freeze: params.get('freeze') === '1',
+    awaken: params.get('awaken') === null ? null : num(params.get('awaken'), 0, 3.6, 1.2),
+    fixedRes: params.get('fixedres') === '1',
+  };
+}
+
+/**
+ * Round 1 tuning aid: `qset=field:value,field:value` overrides single `RenderQuality` fields of
+ * the preset (numbers, `true`/`false` or strings), e.g. `qset=shadowMapSize:1024,particleBudget:0`
+ * to measure what a feature costs. Photo mode only (a debug tool, never in the game).
+ */
+export function applyQualityOverrides(base: RenderQuality, search: string): RenderQuality {
+  const raw = new URLSearchParams(search).get('qset');
+  if (!raw) return base;
+  const out: Record<string, unknown> = { ...base };
+  for (const pair of raw.split(',')) {
+    const [key, value] = pair.split(':');
+    if (!key || value === undefined || !(key in base)) continue;
+    const current = (base as unknown as Record<string, unknown>)[key];
+    if (typeof current === 'number') {
+      const number = Number(value);
+      if (Number.isFinite(number)) out[key] = number;
+    } else if (typeof current === 'boolean') out[key] = value === 'true';
+    else out[key] = value;
+  }
+  return out as unknown as RenderQuality;
+}

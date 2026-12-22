@@ -6,6 +6,10 @@
  * A fighter that is not attacking and has no mutation pending does at most one inventory action
  * per decision, in this priority: drink a healing draught below 50 % HP, equip a better item,
  * destroy the cheapest material when the bag is full, pick up the nearest drop it may take.
+ * M4.10 (ADR 0035, docs/milestones/M4.10.md §4.6): every fighter keeps the automatic pickup on
+ * (default) and never sends `loot.pickup_nearest`, except every `manualEvery`-th fighter (fighter
+ * index 0, 3, 6, …), which switches it off with `loot.set_auto {on: false}` and keeps the manual
+ * logic, so both paths run; the summary counts `autoPickups` and `manualPickups`.
  * Deterministic: decisions only read the sim state (no randomness of its own).
  */
 import type { ContentBundle, Item } from '@ronnage/content-schema';
@@ -36,6 +40,7 @@ import {
   type EntityId,
   type EquipPayload,
   type PickupNearestPayload,
+  type SetAutoLootPayload,
   type Simulation,
   type SpawnInventory,
   type UsePayload,
@@ -50,6 +55,8 @@ export const LOOT_DEFAULTS = {
   decisionTicks: 5,
   /** Drink a healing draught below this share of max HP. */
   drinkBelowHpPct: 0.5,
+  /** M4.10: every this many-th fighter (fighter index % n === 0) loots by hand (auto pickup off). */
+  manualEvery: 3,
 } as const;
 
 /** Instance ids of the starter kits (distinct from the fake service's `…-8000-…` ids). */
@@ -99,6 +106,10 @@ interface Fighter {
   readonly characterId: string;
   nextTick: number;
   seq: number;
+  /** M4.10: loots by hand (`loot.set_auto {on: false}`, then `loot.pickup_nearest`). */
+  readonly manual: boolean;
+  /** The entity the `set_auto {on: false}` went to (sent again for a new entity). */
+  manualSentTo: EntityId | null;
 }
 
 const bump = (record: Record<string, number>, key: string): void => {
@@ -117,7 +128,13 @@ export function createLootScenario(options: WalkersOptions): Scenario {
   const fighters: Fighter[] = [];
   for (let i = 0; i < count; i++) {
     if (isFighter(i)) {
-      fighters.push({ characterId: `walker-${i}`, nextTick: 2 + (i % 5), seq: 2_000_000 });
+      fighters.push({
+        characterId: `walker-${i}`,
+        nextTick: 2 + (i % 5),
+        seq: 2_000_000,
+        manual: fighters.length % LOOT_DEFAULTS.manualEvery === 0,
+        manualSentTo: null,
+      });
     }
   }
   const items = content.items;
@@ -130,6 +147,9 @@ export function createLootScenario(options: WalkersOptions): Scenario {
   const stats: LootStats = {
     drops: 0,
     pickups: 0,
+    autoPickups: 0,
+    manualPickups: 0,
+    manualFighters: fighters.filter((f) => f.manual).length,
     pickupRequests: { issued: 0, accepted: 0, rejected: {} },
     pickupFailures: {},
     removed: {},
@@ -191,7 +211,9 @@ export function createLootScenario(options: WalkersOptions): Scenario {
         return { type: INVENTORY_COMMANDS.destroy, payload };
       }
     }
-    // 4. pick up the nearest drop the fighter may take (walks there when needed)
+    // 4. pick up the nearest drop the fighter may take (walks there when needed); M4.10: only
+    // the manual fighters, the others leave it to the automatic pickup.
+    if (!fighter.manual) return null;
     const own = world.get(entity, Position);
     if (!own) return null;
     const radius = content.balance.loot.nearest_radius_m;
@@ -217,6 +239,16 @@ export function createLootScenario(options: WalkersOptions): Scenario {
       combat.beforeTick(sim, tick);
       if (tick === 1) return;
       for (const fighter of fighters) {
+        // M4.10: a manual fighter switches the automatic pickup off once per entity (allowed
+        // while dead), before any decision.
+        if (fighter.manual) {
+          const current = findPlayerEntity(sim.world, fighter.characterId);
+          if (current !== undefined && fighter.manualSentTo !== current) {
+            fighter.manualSentTo = current;
+            const payload: SetAutoLootPayload = { on: false };
+            sim.enqueue({ type: LOOT_COMMANDS.setAuto, actor: current, payload });
+          }
+        }
         if (tick < fighter.nextTick) continue;
         fighter.nextTick = tick + LOOT_DEFAULTS.decisionTicks;
         const entity = findPlayerEntity(sim.world, fighter.characterId);
@@ -246,6 +278,8 @@ export function createLootScenario(options: WalkersOptions): Scenario {
             break;
           case 'loot.picked_up':
             stats.pickups++;
+            if (event.payload.auto === true) stats.autoPickups++;
+            else stats.manualPickups++;
             break;
           case 'loot.pickup_failed':
             bump(stats.pickupFailures, event.payload.reason);
@@ -298,10 +332,30 @@ export function formatLootStats(stats: LootStats): string {
   };
   const { pickupRequests: requests } = stats;
   return (
-    `drops ${stats.drops}, pickups ${stats.pickups}, pickup requests ${requests.issued} ` +
+    `drops ${stats.drops}, pickups ${stats.pickups} (auto ${stats.autoPickups}, manual ` +
+    `${stats.manualPickups} by ${stats.manualFighters} manual fighters), pickup requests ${requests.issued} ` +
     `(accepted ${requests.accepted}${reasons(requests.rejected)}), pickup failures` +
     `${reasons(stats.pickupFailures) || ' 0'}, removed${reasons(stats.removed) || ' 0'}, ` +
     `equips ${stats.equips}, uses ${stats.uses}, destroys ${stats.destroys}, ` +
     `commits ${stats.commits}${reasons(stats.commitFailures)}, rare spawns ${stats.rareSpawns}`
   );
+}
+
+export type LootVerdict =
+  | { status: 'ok' | 'fail'; autoPickups: number; manualPickups: number }
+  | { status: 'skipped'; reason: string };
+
+/**
+ * M4.10 (docs/milestones/M4.10.md §4.6): the `loot` run fails when drops fell but either the
+ * automatic or the manual pickup never committed one (a broken `loot.auto_pickup` or manual path);
+ * skipped when nothing dropped (too few ticks) or there is no manual fighter.
+ */
+export function evaluateLoot(stats: LootStats): LootVerdict {
+  if (stats.drops === 0) return { status: 'skipped', reason: 'no drops fell' };
+  if (stats.manualFighters === 0) return { status: 'skipped', reason: 'no manual fighter' };
+  return {
+    status: stats.autoPickups > 0 && stats.manualPickups > 0 ? 'ok' : 'fail',
+    autoPickups: stats.autoPickups,
+    manualPickups: stats.manualPickups,
+  };
 }

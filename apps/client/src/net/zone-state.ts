@@ -77,6 +77,8 @@ export interface LootSnapshot {
   ownerId: number;
   /** Only the owner may pick it up now (M5 review correctness-3). */
   isProtected: boolean;
+  /** M4.10 (protocol v10): the last `expiry_warning_s` seconds before the drop despawns. */
+  expiring: boolean;
 }
 
 export interface ZoneStateListener {
@@ -205,6 +207,7 @@ export function lootSnapshotOf(loot: LootStateView): LootSnapshot {
     z: loot.z,
     ownerId: typeof loot.ownerId === 'number' ? loot.ownerId : 0,
     isProtected: loot.isProtected === true,
+    expiring: loot.expiring === true,
   };
 }
 

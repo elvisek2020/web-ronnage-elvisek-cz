@@ -156,8 +156,13 @@ describe('createPropLayer', () => {
     await layer.settled();
     const house = layer.group.getObjectByName('props:glb:house')!;
     const merged = house.children.filter(
-      (child): child is Mesh => child instanceof Mesh && !(child instanceof InstancedMesh),
+      (child): child is Mesh =>
+        child instanceof Mesh &&
+        !(child instanceof InstancedMesh) &&
+        // Round 4: the light-pool decals are untextured (night light on the ground).
+        !child.name.endsWith(':light-pools'),
     );
+    expect(house.getObjectByName('props:glb:house:light-pools')).toBeDefined();
     expect(merged.map((mesh) => mesh.name).sort()).toEqual([
       'props:glb:house:base',
       // M4.3.1: one roof mesh per house (roof fade).

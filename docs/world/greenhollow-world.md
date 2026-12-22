@@ -1,0 +1,894 @@
+# Lipovské pomezí – bible světa (M6.2)
+
+Závazný popis světa pro milník M6.2 „Větší svět“. Určuje regiony, souřadnice, úrovně, cesty, řeky,
+osady, cestovní kameny, tvory, atmosféru a technické mantinely. Konkrétní čísla (staty, šance,
+časy) jsou v `content/**/*.yaml`, tady jen cílové hodnoty a pravidla. Inženýrská specifikace je
+v `docs/milestones/M6.2.md` (anglicky), rozhodnutí v ADR 0038+.
+
+Všechny názvy jsou vlastní (ADR 0004). Žádný název, místo ani tvor nevychází z Lineage II.
+
+---
+
+## 1. Jak tato bible vznikla: hodnocení tří konceptů
+
+Pro M6.2 vznikly tři nezávislé koncepty: **průzkum** („Lipovské pomezí“), **postup úrovní**
+(„Ronnské pomezí“) a **vizuální dojem**. Všechny tři došly ke stejnému základu: jedna souvislá zóna
+1024 × 1024 m, stará úžlabina beze změny souřadnic v SZ rohu, výškové pole jen na klientovi,
+cestovní kameny, okénkové A\* a uspávání mobů. Liší se rozvržením, rozsahem a mírou rizika.
+
+Hodnocení 1–5, u rizika platí 5 = nejnižší riziko:
+
+| Kritérium                     | Průzkum | Postup úrovní | Vizuální dojem |
+| ----------------------------- | :-----: | :-----------: | :------------: |
+| Průzkum (objevy, výhledy)     |    5    |       3       |       4        |
+| Postup (úrovně, tempo, cesty) |    4    |       5       |       3        |
+| Vizuální wow                  |    4    |       3       |       5        |
+| Proveditelnost za den         |    4    |       4       |       2        |
+| Riziko (sloučení, chyby)      |    4    |       4       |       2        |
+| **Součet**                    | **21**  |    **19**     |     **16**     |
+
+- **Průzkum** (vítěz, páteř): má nejucelenější kontrakty (formát 11, modul objevů, migrace,
+  protokol). Navíc nabízí husté lesy kreslené klientem bez dat na strom, výškové pole 4 m se
+  stropem sklonu, vyhlídky a skrytá místa jako obsah a vodopád za městem, který rámuje výchozí
+  kamera. Slabiny: bez hřbetů skočí úroveň mezi pasekami a hvozdem a chybí respawn mimo Lipovec.
+- **Postup úrovní** (roubováno): pásma úrovní oddělená hřbety s pojmenovanými průsmyky, oživení
+  v nejbližší osadě, tabulka cestovních časů, statový žebříček pro YAML, pořadí škrtů a upozornění,
+  že dovednosti končí na úrovni 8. Teleport přes systémový příkaz bez úprav modulu `gm` je dobrý
+  nápad pro sloučení s M4.10. Slabiny: chybně uvádí `mem_limit` serveru 512 MB (je 1 GB),
+  počítá s NPC obchodníky, kteří přijdou až s M6, a jeho mapa je vizuálně plošší.
+- **Vizuální dojem** (roubováno): průchod do úžlabiny po hlavní cestě od křižovatky, horský
+  prstenec za okrajem světa z deterministického šumu bez dat, sdílený deterministický rozptyl
+  stromů pro server i klienta, kráter jako vrcholný orientační bod, landmarky viditelné na 1,2 km,
+  seznam záběrů na posouzení a duha u vodopádu. Slabiny: výšková mřížka 2 m s útesy rovnými
+  kolizi mění kolizi staré úžlabiny (náhorní plošina města 16 m) a nastavení v6 se srazí s M4.9.
+  Je také nejvíc práce (Workery, pečení horizontu, GTAO).
+
+**Výsledek:** páteří je koncept průzkumu (regiony, souřadnice, objevy, výšky 4 m, lesní houštiny).
+Z postupu přebírá hřbety a průsmyky, oživení v osadách, tempo a pořadí škrtů. Z vizuálu přebírá
+východní průchod po hlavní cestě, horský prstenec, sdílený rozptyl, kráter, landmarky na dálku
+a záběry pro posouzení.
+
+---
+
+## 2. Rozhodnutí o souřadnicích: stará úžlabina zůstává na místě
+
+**Úžlabina zůstává na x 0–256, z 0–256 (posun 0). Pozice postav v DB se nemigrují.**
+
+- Počátek je SZ roh, x roste na východ, z na jih (beze změny). Svět je 1024 × 1024 m, mřížka
+  0,5 m (2048 × 2048 buněk). Kvantizace 16 bitů na 0–1024 m už celý svět pokrývá, takže
+  **protokol se kvůli velikosti nemění**.
+- Zachované souřadnice:
+  - `character.x/z` v produkci
+  - `layout.ts`, spawn (60,140) a invaze v `events.yaml` (spawn 104,138, cíl 60,140)
+  - E2E trasy (`m2`, `nav`, `steer`, `rest`, `loot`), testovací fixtury a ukazatele S1–S4
+  - historie teplotní mapy (buňky 8 m)
+  - testy M4.9 a M4.10, které vznikají paralelně proti dnešním souřadnicím
+- Id zóny zůstává `zone.greenhollow` (DB `zone_id`, klíče mlhy, metriky). Zobrazovaný název
+  `zone.greenhollow.name` se mění na **Lipovské pomezí**. Stará úžlabina dostane souhrnnou
+  oblast `valley` „Zelená úžlabina“ (0–256²), zařazenou za její dnešní podoblasti (první shoda
+  vyhrává).
+- **map-gen kreslí úžlabinu do okna 0–256 se starými konstantami a vlastním proudem náhody.**
+  Rozptyl je bajtově shodný. Nové regiony mají vlastní proud (seed + 1). Uvnitř okna se smí
+  změnit jen:
+  1. otevření 1m okraje v průsmycích (V: z 112–152, z 56–72, J: x 96–152)
+  2. prodloužení cest k průsmykům (křižovatka (150,136) → (256,136), mýtina (190,60) → (256,64),
+     od brány (100,140) po západním břehu potoka → (108,256))
+  3. cestovní kámen na tržišti (70,128) a nové ukazatele na rozcestích
+
+  Úpravy cest jen ubírají rozptyl, buňky se tím jen uvolňují. Kdyby se nějaká uložená pozice
+  přece jen ocitla v neprůchozí buňce, vrátí ji stávající pojistka `presence` na spawn.
+
+- **Mlha mapy** (`ronnage.mapfog.v1.*`, uložená jako `{c, r, b}`): buňky 8 m zůstávají, starý záznam
+  32 × 32 se po řádcích zkopíruje do 128 × 128 (stará buňka (c,r) = nová (c,r)), klíč se nemění.
+  Špendlík zůstává platný, protože hranice zóny se jen rozšíří.
+- Zamítnutá alternativa (posun do středu o (384,384)): radiální růst by stál migraci DB, přepis
+  fixtur, událostí, tutoriálu a teplotní mapy a hrozil by tichými chybami při sloučení s M4.9
+  a M4.10.
+- Důsledek: úroveň roste se vzdáleností od Lipovce. Nejtěžší kraj leží v JV rohu, asi 1,3 km
+  vzdušnou čarou. Cestovní kameny a oživení v osadách tu vzdálenost zkracují.
+
+---
+
+## 3. Přehled světa (64 × 64 znaků, 1 znak = 16 m)
+
+Mapa je schematická. Přesné obrysy kreslí `tools/map-gen` a content-build hlídá průchodnost.
+Generátor této mapy je v podkladech M6.2 (judge/worldmap.py), stará úžlabina je zakreslena
+zjednodušeně.
+
+```
+       x=0             x=256           x=512           x=768          x=1024
+    0  .......Vkkkkkkkk^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   16  .......~kkkkkkkk^..............fff.^ffffFFFFFfffffFFFFFFFFFFFFF^
+   32  .......~kkkkkkkk^..fff.........fff.^ffffFFFFFfffffFFFFFFFFFFFFF^
+   48  ...mmmm~kkk=====...fff.........fff.^ffffFFFFFfffffFFFFFFFFFFFFF^
+   64  ...mmmm~kkkkkkkk===fff.............^ffffFFFFFfffffFFFFFFFFFFFFF^
+   80  ...mmmm~kkkkkkkk^.====.............^ffffFFFFFff*ffFFFFFFFFFFFFF^
+   96  .TTTTT.~kkkkkkkk^....====..........^ffffFFFFFfffffFFFFFFFFFFFFF^
+  112  .TTTTT.~.................====t......ffffffffffffffFFFFFFFFFFFFF^
+  128  .TTTWT=b=====================W=======ffffffffffffffffffffffffff^
+  144  .TTTTT=~ssssssss^...?...............=====ffffffffffffffFFFFFFFF^
+  160  .TTTTT=~ssssssss^..................^fffff==WfffffffffffFFFFFFFF^
+  176  ......=~ssssssss^..................^ffffffff=ffffffffffFFFFFFFF^
+  192  ......=~s#ssssss^..ff...ffff.......^fFFFFfff==fffffffffFFFFFFFF^
+  208  ......=~ssssssss^..ff...ffff.......^fFFFFffff=fffffffffFFFFFFFF^
+  224  ......=~ssssssss^..ff...ffff.......^fFFFFfffff=ffffffffFFFFFFFF^
+  240  ......=~........^..ff...ffff.......^fFFF?fffff==fffffffFFFFFFFF^
+  256  ^^^^^^=~.^^^^^^^^..................^fFFFFffffff=fffffffFFFFFFFF^
+  272  ^,,,,,,~~,,,,,,,,,,................^........fff==ffffffFFFFFFFF^
+  288  ^,,,,,,=b==,,,,,v,,................^........ffff=ffffffffffffff^
+  304  ^,,,,,,,~,==W=,,,,,.........................rrrr==rrrrrrvrrrrrr^
+  320  ^,,,,,,,~~,====,,,,.........................rrrrr=rrrrrrrrrrrrr^
+  336  ^,,,,,,,,,b~,,===,,.........................rrrrr=rrrrr^^^^^^^?^
+  352  ^,,,,,,,,,=~~,,,==,.........................rrrrr=rrrrr^^^^^^^^^
+  368  ^,,,,,,,,,=,~~,,,===.........========.......rrrrr=rrrrr^^^^^^^^^
+  384  ^,,,,,,,,,=,,~~~,,,=====.====~~~~~~~====....rrrrr=rrrrr^^^^^^^^^
+  400  ^,,,,,,,,,=,,,,,~~~....=t=.~~~~~~~~~~~..======rrr=rrrrr^^^^^^^^^
+  416  ^,,,,,,,,,=,,,,,,,~~~...=W~~~~~~~~~~~~~.....r====t=rrrr^^^^^^^^^
+  432  ^,,,,,,,,,=,,,,,,,,..~~~.=~~~~~~~~~~~~~.....rrrrr=Wrrrr^^^^^^^^^
+  448  ^""""""""==""""""""""..~~~~~~~~~~*~~~~~~~~~.rrrrr=rrrrrrrrrrrrr^
+  464  ^""""""""="""""""""""....=~~~~~~~~~~~~~...~~~~~~~b~~~~~~~~~~Vrr^
+  480  ^""""""""="""""""""""....=~~~~~~~~~~~~~.....rrrrr=rrrrrrrrrrrrr^
+  496  ^""""""""=""""""""""".....=~~~~~~~~~~~......rrrrr=rrrrrr^^^^^^^^
+  512  ^""""""""=""""""""""".....=~~~~~~~~~~.......rrrrr=rrrrrr^^^^^^^^
+  528  ^""""""""=""""""""""".....~b..~~~~~.........rrrrr=rrrrrr^^^^^^^^
+  544  ^""""""""="""""""""""...~~~=................rrrrr==rrrrr^^^^^^^^
+  560  ^"""""*""="""""""""""..~~..==...............^^^^^r==rrrr^^^^^^^^
+  576  ^""""""""=""""""""""".~~....=...............^^^^^rr==rrrrrrrrrr^
+  592  ^""""""""W""""""""""~~.......t..............^^*^^rrr==rrrrrrrrr^
+  608  ^""""""""=""""""""~~~........=..............^^^^^rrr==rrrrrrrrr^
+  624  ^"""""""=""""""""~~""oooooooo=oooooooooo....^^^^^rrr=rrrrrrrrrr^
+  640  ^"""""""=""""""~~""""oooooooo=ooooooooooaaaaaaaaaaaa=aaaaaaaaaa^
+  656  ^"""""""=""""~~~"""""oooooooo=ooooooooooaaaaaaaaaaaa=aaaaaaaaaa^
+  672  ^"""""""=""~~~"""""""oooooooo=ooooooooooaaaaaaaaaaaa=aaaaaaaaaa^
+  688  ^""""""=="~~"""""""""oooooooo=ooooooooooaaaaaaaaaaaa=aaaaaaaaaa^
+  704  ^""""""=~~"""""""""""oooooooo=ooooooooooaaaaaaaaaaaa=aaaaaaaaaa^
+  720  ^"""""~b~""""""""""""ooooooooo*oooooooooaaaaaaaaaaaa=aaaaaaaaaa^
+  736  ^"""~~~="""""""""""""ooooooooo=oooooooooaaaaaaaaaaataaaaaaaaaaa^
+  752  ^ff~~f==fffffffffffffoooooooooW=ooooooooaaaaaaa====W=aaaaaaaaaa^
+  768  ~~~fff=ffffffffffffffooooooooooo====ooooaaa=====aaaa=aaaaaaaaaa^
+  784  ~fffff=ffffffffffffffooooooooooooooo========aaaaaaaa==aaaaaaaaa^
+  800  ^fffff=ffffffffffffffooooooooooooooooooo=aaaaaaaaaaaa=aaaaaaaaa^
+  816  ^fffff=ffffffffffffffoooooooooooooooooooaaaaaaaaaaaaa==aaaaaaaa^
+  832  ^FFFF==FFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaaa==aaaaaaa^
+  848  ^FFFF=FFFFFffffffffffoooooooooooooo*ooooaaaaaaaaaaaaaa^==^^aaaa^
+  864  ^FFFFFFFFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaa^@@@@^^aaa^
+  880  ^FFFFFFFFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaa^@@@@@^aaa^
+  896  ^F?FFFFFFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaa^@@@@@^aaa^
+  912  ^FFFFFFFFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaa^@@@@^^aaa^
+  928  ^FFFFFFFFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaa^^@@^^aaaa^
+  944  ^FFFFFFFFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaaa^^^^aaaaa^
+  960  ^FFFFFFFFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaaaaaaaaaaaa^
+  976  ^FFFFFFFFFFffffffffffoooooooooooooo?ooooaaaaaaaaaaaaaaaaaaaaaaa^
+  992  ^FFFFFFFFFFffffffffffoooooooooooooooooooaaaaaaaaaaaaaaaaaaaaaaa^
+ 1008  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+```
+
+Legenda:
+
+| Znak | Význam                                                           |
+| ---- | ---------------------------------------------------------------- |
+| `.`  | louka, paseka, břeh                                              |
+| `k`  | Kotlina                                                          |
+| `m`  | Medová louka                                                     |
+| `s`  | Skalnatý svah                                                    |
+| `f`  | průchozí les                                                     |
+| `F`  | neprůchozí houština (stromy kreslí klient)                       |
+| `,`  | vřesoviště                                                       |
+| `"`  | blata                                                            |
+| `r`  | náhorní plošina                                                  |
+| `o`  | mohylové údolí                                                   |
+| `a`  | popelavá pustina                                                 |
+| `^`  | hřbet nebo masiv (neprůchozí; mezery v hřbetu jsou průsmyky)     |
+| `~`  | voda                                                             |
+| `b`  | most, brod nebo lávka                                            |
+| `=`  | cesta                                                            |
+| `T`  | Lipovec                                                          |
+| `t`  | osada nebo stanoviště                                            |
+| `W`  | cestovní kámen                                                   |
+| `*`  | orientační bod                                                   |
+| `#`  | zřícenina nebo pevnost                                           |
+| `V`  | vodopád (Lipový vodopád leží za severním okrajem, jen na pozadí) |
+| `v`  | vyhlídka                                                         |
+| `?`  | skryté místo                                                     |
+| `@`  | dno Popelného kotle                                              |
+
+Okolo celého čtverce kreslí klient **horský prstenec** (−384 až 1408 m) z deterministického šumu.
+Prstenec je neprůchozí, nemá žádná data a server o něm neví. Za Lipovcem na severu a západě se
+zvedají zasněžené štíty, na jihu je mlžná nížina. Okraj světa tak nikdy nevypadá jako zeď.
+
+---
+
+## 4. Regiony
+
+Postup úrovní: úžlabina (1–6) → paseky nebo návrší (5–8) → jezero nebo blata (8–11) → hvozd nebo
+olšiny (10–14) → skály nebo mohyly (12–16) → pustina (16–20). Pásma oddělují hřbety s průsmyky
+a řeky s mosty. Do pásma o 5 úrovní výš se tak nedá zabloudit omylem. Banner oblasti ukazuje
+rozsah úrovní v barvě pásma obtížnosti (`conBand`).
+
+| #   | Region (id oblasti)            | Obdélník x0–x1 × z0–z1 (m) | Úr.   | Krajina                                                          |
+| --- | ------------------------------ | -------------------------- | ----- | ---------------------------------------------------------------- |
+| 0   | Zelená úžlabina (`valley`)     | 0–256 × 0–256              | 1–6   | dnešní údolí beze změny, podoblasti zůstávají                    |
+| 1   | Jelení paseky (`glades`)       | 272–560 × 0–272            | 5–8   | zvlněné březové a dubové paseky 0–6 m, remízky                   |
+| 2   | Vřesové návrší (`heath`)       | 0–300 × 272–450            | 5–8   | fialové vřesoviště, pahorky do 10 m, Lipovka                     |
+| 3   | Lesklé jezero (`lake`)         | 300–700 × 272–620          | 8–11  | jezero 220 × 160 m (střed 520,460), pláže, rákosí, mola          |
+| 4   | Mlžná blata (`marsh`)          | 0–340 × 450–760            | 8–11  | tůně, bahno, povalové chodníky, přízemní mlha                    |
+| 5   | Šerý hvozd (`dusk_forest`)     | 576–1024 × 0–300           | 10–14 | obří jedle, pokroucené stromy, houštiny, houby, světelné paprsky |
+| 6   | Černé olšiny (`alder_wood`)    | 0–340 × 760–1024           | 11–14 | temný olšový les, hustý západní okraj                            |
+| 7   | Hřbetní skály (`highland`)     | 700–1024 × 300–640         | 12–16 | náhorní plošina, masivy 60–140 m se sněhem, soutěska Bystřiny    |
+| 8   | Údolí mohyl (`barrow_vale`)    | 340–640 × 620–1024         | 13–16 | travnaté mohyly 2–4 m, menhiry, zřícený oblouk                   |
+| 9   | Popelavá pustina (`ash_waste`) | 640–1024 × 640–1024        | 16–20 | rozpraskaná popelavá pláň, mrtvé stromy, žhavé pukliny           |
+
+Orientační body a skrytá místa mají vlastní menší oblasti (`landmark`), které jsou v YAML vždy
+před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700–780 × 560–640, úr.
+17–19) a Popelný kotel (střed 900,900, poloměr 60 m, úr. 20).
+
+### 4.0 Zelená úžlabina (1–6)
+
+- **Beze změny:** Lipovec, Medová louka, Kotlina, brod, most, Rozpadlá věž, Skalnatý svah
+  a Západní pastviny. Tvorové zůstávají stejní (13 šablon, asi 29 živých mobů).
+- **Nové na pozadí:**
+  - **Lipový vodopád** (120, −20) padá ze severní stěny za okrajem světa. Potok z něj vytéká
+    přes celou úžlabinu. Je vidět z tržiště a je to první wow záběr, protože výchozí kamera se
+    dívá k SZ.
+  - Za Lipovcem stojí horský prstenec se sněhem.
+- **Odchody z úžlabiny:**
+  - **Lipová brána:** hlavní východní průsmyk na Staré kupecké cestě (x 256, z 112–152).
+  - **Lesní průsek:** úzká stezka z mýtiny Kotliny (x 256, z 56–72).
+  - **Potoční soutěska:** jižní průsmyk podél potoka (z 256, x 96–152). Potok tu přepadá malou
+    kaskádou.
+
+### 4.1 Jelení paseky (5–8)
+
+- **Krajina:** slunné paseky, břízy, duby, kapradí, roztroušené balvany, pyl ve vzduchu.
+- **Místa:**
+  - Stanoviště **Smolná huť** (470,120): dřevařský tábor s plotem, ohništěm, stany a hranicemi
+    dřeva.
+  - ? **Kamenný stůl** (330,150): dolmen za mezerou v křoví.
+- **Tvorové:**
+  - Lesní laň (deer, pasivní, 5)
+  - Ryšavá liška (fox, agresivní, utíká při nízkém zdraví, 6)
+  - Paseční kanec (boar, 7)
+  - vzácný **Bělohlavý jelen** (stag, 8)
+- **Atmosféra:** teplé zlaté světlo, lehký opar, pyl. Počasí převážně jasno, občas oblačno.
+  Zvuk: ptáci a vítr v korunách.
+- **Na východním konci:** hřbet **Jelení hřbet** (x 560–576) s průsmykem **Smolná brána**
+  (z 120–160), za kterým začíná hvozd. Průsmyk má ukazatel s rozsahem úrovní.
+
+### 4.2 Vřesové návrší (5–8)
+
+- **Krajina:** fialový vřes, žlutá tráva, kamenné zídky, vítr.
+- **Místa:**
+  - Cestovní kámen **Návrší** (200,312).
+  - v **Vyhlídka nad úžlabinou** (270,300): pahorek u styku hřbetů, odkud je přes Lipový práh
+    vidět zpět na Rozpadlou věž a vodopád.
+- **Tvorové:**
+  - Vřesový norník (critter, pasivní, 5)
+  - Vřesová zmije (snake, 6)
+  - Vřesovištní sršeň (wasp, 7)
+  - vzácná **Sršní královna** (wasp ×1,8, 9)
+- **Atmosféra:** fialově teplé tónování, vlnící se tráva. Častější vítr, občas přeháňka.
+
+### 4.3 Lesklé jezero a osada Rákosná (8–11)
+
+- **Krajina:**
+  - Jezero s hladinou −2 m a pískové pláže. Na západním břehu rákosí a mola.
+  - Do jezera ústí Lipovka (západ) a Bystřina (východ), na JZ z něj vytéká Mlžná.
+- **Místa:**
+  - **Osada Rákosná** (370–410 × 380–420): druhé centrum s domy z vesnické sady, moly, sítěmi
+    a lucernami. Je tu cestovní kámen a bod oživení.
+  - ★ **Ostrůvek se sochou jelena** (540,456): socha `statue_stag` na ostrůvku. Vede k němu skrytá
+    **Kamenná lávka**, brod z kamenů od SV výběžku břehu (ford).
+  - Stanoviště **Rákosná jih** (470,592) u mostu přes Mlžnou.
+- **Tvorové:**
+  - Rákosní ropucha (frog, pasivní dokud ji nikdo nezasáhne, 8)
+  - Pobřežní krunýřník (beetle, 10)
+  - Bahenní kanec (boar, 10)
+  - Vodní užovka (snake, 11, jed)
+  - vzácná **Paní rákosí** (snake ×1,6, 11)
+- **Atmosféra:**
+  - Ranní mlha nad hladinou a odlesky slunce.
+  - Při západu slunce je to hlavní záběr světa.
+  - Večer svítí lucerny osady.
+
+### 4.4 Mlžná blata (8–11)
+
+- **Krajina:** tůně (neprůchozí voda), bahno, povalové chodníky (boardwalk), mrtvé stromy,
+  přízemní mlha.
+- **Místa:**
+  - Cestovní kámen **Blata** (150,600).
+  - ★ **Utopená kaple** (110,560): gotické oblouky zříceniny stojí ve vodě.
+- **Tvorové:**
+  - Blatní kuňka (frog, 8)
+  - Rašelinná užovka (snake_angry, 9)
+  - Rákosní pavouk (spider, 10, síť = root)
+  - vzácná **Stará blatnice** (frog ×2,2, 11)
+- **Atmosféra:** zelenošedá mlha, světlušky v noci, kuňkání. Častá mlha, déšť.
+
+### 4.5 Šerý hvozd (10–14)
+
+- **Krajina:** obří jedle a pokroucené stromy. Neprůchozí houštiny (F) tvoří chodby, na zemi jsou
+  houby a kapradí, světlo dopadá v paprscích.
+- **Místa:**
+  - Cestovní kámen **Hvozd** (700,170).
+  - ★ **Obří jedle** (760,80): strom vysoký 55 m, vidět až z Lipovce.
+  - ? **Poustevníkova sluj** (640,240).
+- **Tvorové:**
+  - Šerovlk (wolf tmavý, svolává smečku, 11)
+  - Hvozdní tkadlena (spider, 12)
+  - Mechový jelen (stag, agresivní, 13)
+  - vzácný **Prastarý bělorožec** (stag světlý ×1,5, 14)
+- **Atmosféra:** chladné modrozelené tónování, padající listí, paprsky světla. Mlha je častá
+  ráno. Zvuk: datel, praskání větví.
+
+### 4.6 Černé olšiny (11–14)
+
+- **Krajina:** temné olše na podmáčené půdě, hustá západní houština, kořeny.
+- **Místa:**
+  - Na olšiny se jde přes **Olšový brod** (120,730) přes Mlžnou.
+  - Stezka vede k ? **Liščímu doupěti** (40,900).
+  - Cestovní kámen tu není. Nejbližší je Blata, asi 150 m.
+- **Tvorové:**
+  - Olšový vlk (wolf, 12)
+  - Kořenová snovačka (spider, 13)
+  - Mlžná liška (fox světlá, 13)
+  - vzácný **Jednooký šedohřbet** (wolf ×1,4, 14)
+- **Atmosféra:** tma i ve dne, nízký kontrast, mlha v prohlubních, sovy.
+
+### 4.7 Hřbetní skály (12–16)
+
+- **Krajina:** náhorní plošina se žulovými balvany. Masivy 60–140 m jsou neprůchozí a mají sněhové
+  čepice. Plošinou vede soutěska Bystřiny s kaskádami.
+- **Místa:**
+  - **Stanoviště Sedlo** (790,416): kamenná strážnice z hradní sady, cestovní kámen a bod oživení.
+  - ★ **Bílá stužka** (960,470): vodopád z východního masivu, pramen Bystřiny. Má mlžnou tříšť
+    a duhu, když je slunce za kamerou.
+  - v **Vyhlídka na Hřebeni** (905,310).
+  - ? **Orlí římsa** (1000,350): římsa na úbočí masivu.
+  - **Kamenný most** (790,470) přes Bystřinu na Staré kupecké cestě.
+- **Tvorové:**
+  - Skalní tur (bull, pasivní dokud ho nikdo nezasáhne, 13)
+  - Žulový krunýř (beetle, 14)
+  - Hřebenový vlk (wolf šedý ×1,2, 15)
+  - minibos **Kamenohřbetý kolos** (beetle ×3, 16, jeden kus, dlouhý respawn)
+- **Atmosféra:** ostré světlo, dlouhé stíny při západu slunce, sněhové poletování u masivů, vítr.
+
+### 4.8 Údolí mohyl (13–16)
+
+- **Krajina:** travnaté mohyly, menhiry, tiché údolí s nízkou mlhou.
+- **Místa:**
+  - Cestovní kámen **Mohyly** (480,760).
+  - ★ **Kamenný kruh** (480,720): sloupy ze sady zřícenin. Je postavený tak, aby jím při západu
+    slunce procházely paprsky.
+  - ★ **Velký oblouk** (560,860): zřícený oblouk ve 4násobném měřítku, viditelný z daleka.
+  - ? **Zapomenutá mohyla** (560,980).
+- **Tvorové:**
+  - Mohylová zmije (snake, 14)
+  - Šedá sršeň (wasp, 15)
+  - Mohylová liška (fox bledá, 15)
+  - vzácný **Strážce oblouku** (beetle ×2,6, 16, u Velkého oblouku)
+- **Atmosféra:** stříbřité světlo, mlha při zemi za soumraku, ticho a vítr.
+
+### 4.9 Popelavá pustina (16–20)
+
+- **Krajina:** rozpraskaná popelavá pláň, ohořelé a mrtvé stromy, žhavé pukliny (ember,
+  neprůchozí, svítí), padající popel.
+- **Místa:**
+  - **Tábor u Hlásky** (830,740): palisádový tábor, cestovní kámen a bod oživení.
+  - ★ **Černá Hláska** (746,600): zřícená strážní věž na 40m útesu. Žhavý maják na ní je v noci
+    vidět až z Lipovce.
+  - **Pobořená brána** (850,600) na cestě.
+  - ★ **Popelný kotel** (900,900): kráter, okraj neprůchozí, žhavé dno s rampou **Kotelní průrva**.
+    Dno je vyhrazené jako aréna světového bosse M8.1. Září a je vidět z velké dálky.
+- **Tvorové:**
+  - Žhavý pes (wolf žhavý ×1,1, 17)
+  - Struskový kanec (boar, 18)
+  - Popelavý lezoun (spider, 18)
+  - elitní Popelavý předák (wolf ×1,4, 19, u Hlásky)
+  - vzácný bos **Popelavý vládce** (wolf ×1,8, 20, v Kotli, šance na spawn místo předáka)
+- **Atmosféra:** rudohnědé tónování, popel a jiskry, oranžový opar, v noci záře puklin.
+  Občas popelová bouře.
+
+---
+
+## 5. Osady a body oživení
+
+| Osada            | Poloha          | Druh oblasti | Oživení | Obsah (bez NPC do M6)                                   |
+| ---------------- | --------------- | ------------ | ------- | ------------------------------------------------------- |
+| Městečko Lipovec | 24–96×100–172   | town         | ano     | beze změny + cestovní kámen na tržišti (70,128)         |
+| Osada Rákosná    | 370–410×380–420 | town         | ano     | domy z vesnické sady, mola, sítě, lucerny, studna       |
+| Sedlo            | 776–808×400–432 | town         | ano     | kamenná strážnice (hradní sada), ohniště, bedny, prapor |
+| Tábor u Hlásky   | 814–846×724–756 | town         | ano     | palisáda, stany, ohniště, lucerny                       |
+| Smolná huť       | 456–484×106–134 | town         | ne      | plot, ohniště, stany, hranice dřeva                     |
+| Rákosná jih      | 456–484×578–606 | town         | ne      | ohniště, stany, bedny                                   |
+
+- **Oživení po smrti** (přebráno z konceptu postupu): `respawn` vrací postavu do nejbližšího bodu
+  oživení, jehož cestovní kámen postava už objevila. Lipovec je známý vždy. Body jsou v zóně
+  jako `respawn_points: [{id, area, point, waystone}]`.
+  - Smrt tím nejde zneužít jako cestovní kámen do neobjevených míst.
+  - Na smrt na úrovni 18 nenavazuje dvouminutový běh z Lipovce.
+  - Invaze (`events.yaml`) se nemění.
+- Všechny osady jsou oblasti `town`, takže v nich nikdo neútočí. Agresivní moby mají mob areas
+  aspoň 40 m od osad a 25 m od cestovních kamenů.
+- NPC (obchodníci, zakázky) přijdou s M6 a M6.1. Osady už mají místo připravené: volné tržiště
+  a `KEEP_FREE_POINTS`.
+
+---
+
+## 6. Cestovní kameny
+
+Kameny patří ke staré runové síti, viz kapitola 10. Objevený kámen září tyrkysově a z dálky
+(až asi 400 m) ho značí jemný světelný sloup. Objevení je samo o sobě zážitek: roztočí se runový
+prstenec, zvedne se sloup světla, pustí se zvon a záře (bloom na vysoké kvalitě).
+
+| id        | Název (`waystone.<id>.name`) | Poloha  | Region   | Poznámka         |
+| --------- | ---------------------------- | ------- | -------- | ---------------- |
+| `lipovec` | Lipovec                      | 70,128  | úžlabina | známý od začátku |
+| `paseky`  | Smolná huť                   | 470,140 | paseky   |                  |
+| `navrsi`  | Návrší                       | 200,312 | návrší   |                  |
+| `rakosna` | Rákosná                      | 400,416 | jezero   | bod oživení      |
+| `blata`   | Blata                        | 150,600 | blata    |                  |
+| `hvozd`   | Hvozd                        | 700,170 | hvozd    |                  |
+| `sedlo`   | Sedlo                        | 800,440 | skály    | bod oživení      |
+| `mohyly`  | Mohyly                       | 480,760 | mohyly   |                  |
+| `hlaska`  | U Hlásky                     | 830,762 | pustina  | bod oživení      |
+
+**Pravidla** (čísla v `balance.world`, změny jen v YAML):
+
+- **Objevení:** živá postava do `waystone_discover_radius_m` (8 m). Kontroluje se každých 5 ticků.
+  Objev se uloží do DB a nikdy se neztratí.
+- **Cesta** (`waystone_travel {to}`): postava musí být
+  - živá, mimo boj a nesedět (souladné s pravidlem M4.9 „nejdřív vstaň“)
+  - do `waystone_use_radius_m` (5 m) od objeveného kamene
+  - mít cíl objevený, jiný než výchozí kámen, a mimo `waystone_cooldown_s` (60 s)
+- **Průběh:** sesílání `waystone_channel_s` 4 s. Přeruší ho vlastní pohyb (klik i WASD), útok,
+  dovednost, zásah nebo smrt. Pak následuje teleport na volnou buňku v kruhu 2–4 m kolem cílového
+  kamene.
+- **Cena:** zdarma. `waystone_fee_gold` 0 je háček do budoucna (pak přes ledger).
+- **Kameny musí sedět na mapě:** každý kámen má na mapě prop `waystone`. Content-build kontroluje,
+  že prop je do 1 m od souřadnice z YAML, okolí v kruhu 4 m je průchozí a kámen je dosažitelný ze
+  spawnu.
+
+**Cestovní časy ze spawnu po cestách** (běh 9 m/s, chůze 5 m/s):
+
+| Cíl           | Vzdálenost | Běh  | Chůze |
+| ------------- | ---------- | ---- | ----- |
+| Lipová brána  | 200 m      | 0:22 | 0:40  |
+| Návrší        | 330 m      | 0:37 | 1:06  |
+| Smolná huť    | 430 m      | 0:48 | 1:26  |
+| Rákosná       | 560 m      | 1:02 | 1:52  |
+| Blata         | 640 m      | 1:11 | 2:08  |
+| Hvozd         | 680 m      | 1:16 | 2:16  |
+| Sedlo         | 980 m      | 1:49 | 3:16  |
+| Mohyly        | 950 m      | 1:46 | 3:10  |
+| U Hlásky      | 1 300 m    | 2:24 | 4:20  |
+| Popelný kotel | 1 420 m    | 2:38 | 4:44  |
+
+---
+
+## 7. Cesty, řeky, hřbety a průsmyky
+
+**Cesty** (hlína 4 m, do 40 m od osad dlažba `cobble`, na každém rozcestí ukazatel `signpost`
+s klíčem `sign.<id>`):
+
+| Cesta                   | Trasa                                                                                                                                                                                                                                                                   |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Stará kupecká cesta** | brána Lipovce (96,136) → most → křižovatka (150,136) → Lipová brána (256,136) → Smolná huť (470,130) → Smolná brána (568,140) → Hvozd (700,170) → serpentiny (760,260) → Sedlo (800,430) → Kamenný most (790,470) → Pobořená brána (850,600) → Tábor u Hlásky (830,750) |
+| **Lesní průsek**        | mýtina Kotliny (190,60) → (256,64) → Smolná huť                                                                                                                                                                                                                         |
+| **Lipovská stezka**     | od brány po západním břehu potoka (100,140) → Potoční soutěska (108,256) → Vřesový můstek (130,292) → Návrší (200,312) → Rákosná (395,405)                                                                                                                              |
+| **Pobřežní cesta**      | Rákosná → severní břeh (520,368) → (640,400) → Sedlo                                                                                                                                                                                                                    |
+| **Blatní hať**          | Návrší → Lipovský most (170,350) → povalový chodník → Blata (150,600)                                                                                                                                                                                                   |
+| **Olšová stezka**       | Blata → Olšový brod (120,730) → Liščí doupě                                                                                                                                                                                                                             |
+| **Mohylová cesta**      | Rákosná → Rákosný most (440,535) → Rákosná jih → Kamenný kruh (480,720) → Mohyly (480,760) → (640,800) → Tábor u Hlásky                                                                                                                                                 |
+| **Kotelní stezka**      | Tábor u Hlásky → (870,840) → Kotelní průrva → dno Popelného kotle                                                                                                                                                                                                       |
+
+**Řeky** (voda je vždy neprůchozí, přechody jsou jen `bridge`, `ford` a `boardwalk`):
+
+| Řeka     | Šířka  | Tok                                                                                                                |
+| -------- | ------ | ------------------------------------------------------------------------------------------------------------------ |
+| Lipovka  | 4–8 m  | Lipový vodopád → úžlabina (dnešní potok) → Potoční soutěska → (140,320) → (220,385) → (330,430) → jezero (412,462) |
+| Bystřina | 6–10 m | Bílá stužka (960,470) → soutěska na západ → jezero (628,460), kaskády                                              |
+| Mlžná    | 6–12 m | výtok z jezera (452,522) → (340,600) → (200,680) → (60,762) → západní okraj (0,790)                                |
+
+**Hřbety a průsmyky** (přebráno z konceptu postupu, šířka průsmyku aspoň 16 m):
+
+| Hřbet          | Poloha                                  | Průsmyky                                                 |
+| -------------- | --------------------------------------- | -------------------------------------------------------- |
+| Úžlabinský val | x 256–272, z 0–272                      | Lipová brána (z 112–152, hlavní), Lesní průsek (z 56–72) |
+| Lipový práh    | z 256–272, x 0–272                      | Potoční soutěska (x 96–152)                              |
+| Jelení hřbet   | x 560–576, z 0–300                      | Smolná brána (z 120–160)                                 |
+| Masivy Hřebene | 880–1008 × 330–450 a 900–1008 × 490–580 | žádný, Orlí římsa je římsa po úbočí                      |
+| Útes Hlásky    | 700–780 × 560–640                       | žádný, věž je jen na pohled; cesta vede kolem            |
+| Okraj Kotle    | prstenec 40–60 m kolem (900,900)        | Kotelní průrva od SZ                                     |
+
+Content-build kontroluje dosažitelnost: ze spawnu musí jít dojít do každé oblasti, ke každému
+cestovnímu kameni, bodu oživení a mob area.
+
+---
+
+## 8. Objevy: skrytá místa a vyhlídky
+
+- Oblast může nést `discover: {xp}`. Platí to pro skrytá místa (?): Kamenný stůl, Poustevníkova
+  sluj, Liščí doupě, Ostrůvek se sochou jelena, Orlí římsa a Zapomenutá mohyla. Při prvním vstupu
+  dostane postava jednorázově XP (přes `progression.grantXp`), toast „Objev“ a záznam do Deníku.
+  XP roste s úrovní regionu, čísla jsou jen v YAML.
+- Oblast může nést `vista: {yaw_deg, tilt_deg, distance_m}`. Platí to pro Vyhlídku nad úžlabinou
+  a Vyhlídku na Hřebeni. Při prvním vstupu klient na 6 s oddálí kameru, prodlouží mlhu a ukáže
+  název (jen klient). Pak se kamera vrátí.
+- Objevy kamenů i míst se ukládají spolu v tabulce `character_discovery`.
+
+---
+
+## 9. Tvorové, kořist a výbava
+
+### 9.1 Modely
+
+- **Stávající modely:** wolf, boar, spider, beetle, critter.
+- **Nové GLB:** recepty `tools/asset-pipeline` jen ze stažených CC0 balíčků, skupina `region` se
+  načítá líně podle blízkosti.
+
+| Model   | Zdroj                                      | Priorita |
+| ------- | ------------------------------------------ | -------- |
+| `snake` | Easy Enemies (FBX), i varianta snake_angry | 1        |
+| `frog`  | Easy Enemies (FBX)                         | 1        |
+| `wasp`  | Easy Enemies (FBX)                         | 1        |
+| `stag`  | Ultimate Animated Animals (glTF)           | 1        |
+| `deer`  | Ultimate Animated Animals                  | 2        |
+| `fox`   | Ultimate Animated Animals                  | 2        |
+| `bull`  | Ultimate Animated Animals                  | 2        |
+
+Když nestačí čas, `deer`, `fox` a `bull` začnou jako zabarvené varianty modelů stag, wolf a boar.
+Každý nový model má procedurální náhradu (pravidlo assetů).
+
+### 9.2 Seznam tvorů (cílové úrovně a počty)
+
+| Region  | Běžní tvorové (model, úroveň)                                                                              | Vzácný / bos (šance)                           | Živých |
+| ------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------ |
+| paseky  | Lesní laň (deer 5, pasivní), Ryšavá liška (fox 6), Paseční kanec (boar 7)                                  | Bělohlavý jelen (stag 8, 6 %)                  | 30     |
+| návrší  | Vřesový norník (critter 5, pasivní), Vřesová zmije (snake 6), Vřesovištní sršeň (wasp 7)                   | Sršní královna (wasp 9, 6 %)                   | 28     |
+| jezero  | Rákosní ropucha (frog 8), Pobřežní krunýřník (beetle 10), Bahenní kanec (boar 10), Vodní užovka (snake 11) | Paní rákosí (snake 11, 6 %)                    | 32     |
+| blata   | Blatní kuňka (frog 8), Rašelinná užovka (snake 9), Rákosní pavouk (spider 10)                              | Stará blatnice (frog 11, 6 %)                  | 32     |
+| hvozd   | Šerovlk (wolf 11), Hvozdní tkadlena (spider 12), Mechový jelen (stag 13)                                   | Prastarý bělorožec (stag 14, 5 %)              | 40     |
+| olšiny  | Olšový vlk (wolf 12), Kořenová snovačka (spider 13), Mlžná liška (fox 13)                                  | Jednooký šedohřbet (wolf 14, 5 %)              | 28     |
+| skály   | Skalní tur (bull 13), Žulový krunýř (beetle 14), Hřebenový vlk (wolf 15)                                   | Kamenohřbetý kolos (beetle 16, minibos, 1 kus) | 34     |
+| mohyly  | Mohylová zmije (snake 14), Šedá sršeň (wasp 15), Mohylová liška (fox 15)                                   | Strážce oblouku (beetle 16, 5 %)               | 32     |
+| pustina | Žhavý pes (wolf 17), Struskový kanec (boar 18), Popelavý lezoun (spider 18), Popelavý předák (wolf 19)     | Popelavý vládce (wolf 20, 4 %, Kotel)          | 40     |
+
+- **Celkem** asi 27 nových běžných šablon a 9 vzácných nebo bosů. Živých mobů bude asi 296 nových
+  plus 29 stávajících, tedy kolem 325 (dnes 29, je to víc než 10×).
+- **Dovednosti mobů** jen ze stávajících druhů efektů:
+  - jed = `dot`
+  - síť = `root`
+  - svolání smečky = `pack_call`
+  - útěk = `flee`
+  - pancíř = `buff pdef`
+- **Mob areas** rozmísťuje map-gen uvnitř regionů (asi 35 obdélníků), mimo cesty a osady.
+
+### 9.3 Statový žebříček
+
+Je to vodítko pro YAML, ne nový vzorec. Je kalibrovaný na dnešní moby úrovní 1–6:
+
+- `hp ≈ 32 · L^1.25` (vzácný ×2,2, minibos ×6)
+- `patk ≈ 5 + 3,2 · L`
+- `pdef ≈ 3 + 2,4 · L`
+- `xp ≈ 18 · L^1.45`
+- `sp ≈ xp / 12`
+
+Tempo se ověří přes `sim:run`: na úrovni 10 asi 50 zabití na úroveň, na úrovni 19 asi 90.
+
+### 9.4 Kořist a výbava
+
+- **Tři sady výbavy**, každá má 6 předmětů (dvě zbraně podle `attack_anim`, štít nebo ohnisko,
+  hlava, hruď a nohy):
+  - req 8 „pasecká“
+  - req 12 „hřebenová“
+  - req 16 „popelavá“
+- **Materiály:** jeden regionální materiál na region (prodej přijde s M6).
+- **Lektvary:** silnější léčivý odvar a tonikum, req 8.
+- **Drop tabulky:** každý nový tvor má vlastní a vzácní tvorové dávají vyšší šanci na výbavu.
+
+**Mezera, která zůstává:** dovednosti tříd končí na úrovni 8, mezi úrovněmi 9 a 20 nepřijde nic
+nového. Navazující návrh je po jedné dovednosti na třídu na úrovních 11, 14 a 17 (mimo M6.2).
+
+---
+
+## 10. Příběh světa
+
+Navazuje na „O hře“: nad Rozpadlou věží se znovu rozsvítily staré runy.
+
+- **Stavitelé kamenů:** dávno zapomenutí lidé, kteří kdysi propojili kraj runovou sítí. Cestovní
+  kameny, Kamenný kruh, Velký oblouk i Černá Hláska jsou jejich dílo.
+- **Probuzení kamenů:** když se runy probudily, začaly se probouzet i kameny. Kdo se kamene dotkne,
+  znovu ho zažehne. Proto je objevování mechanikou i příběhem.
+- **Původ Popelavého nájezdu:** Popelavý nájezd na Lipovec (M5.1) přichází z Popelavé pustiny.
+  Černou Hlásku, kdysi strážní věž na kraji sítě, obsadily popelavé šelmy a v Popelném kotli
+  doutná to, co je probudilo. Tady začne světový bos M8.1.
+- **Rákosná:** rybáři z Rákosné o kamenech vědí nejvíc a ostrůvek se sochou jelena považují
+  za posvátný.
+- Úkoly navázané na místa (M6.1) mohou tuto linku převzít.
+
+---
+
+## 11. Atmosféra a vykreslování (seznam wow podle dopadu)
+
+Vše je jen na klientovi a každá položka má přepínač kvality. Nízká kvalita nesmí mít méně fps
+než dnes.
+
+1. **Skutečný reliéf**
+   - Výškové pole 4 m se kreslí jako terén po dlaždicích 64 m s LOD a lemy, k tomu skály podle
+     sklonu a sníh podle výšky.
+   - Prstenec hor za okrajem světa.
+   - Jedno `groundY(x,z)` určuje výšku entit, rekvizit, značek, popisků a cíle kamery.
+   - Kliknutí se trefuje do terénu, kamera drží aspoň 1,5 m nad zemí.
+2. **Průhledy**
+   - Exponenciální výšková mlha se vzdušnou perspektivou (barva oblohy, záře ke slunci).
+   - Konec mlhy: vysoká 700 m, střední 420 m, nízká 220 m.
+   - **Landmarky** zůstávají čitelné až do 1,2 km díky vlastnímu LOD a stropu mlhy: Obří jedle,
+     Černá Hláska s majákem, oba vodopády, socha na ostrůvku, Velký oblouk, záře Kotle a sloupy
+     kamenů.
+3. **Denní cyklus**
+   - Délka 48 min (`content/visuals/atmosphere.yaml`, `day_length_s` 2880), počítá se z času
+     světa, takže všichni vidí totéž.
+   - Klíčové snímky: úsvit, den, zlatá hodinka, soumrak, měsíční noc. Noc má dolní mez expozice,
+     aby nebyla tmavá.
+   - Kopule oblohy se sluncem, měsícem, mraky z fbm a hvězdami.
+4. **Stíny mraků** posouvané po terénu: levné a velký efekt.
+5. **Voda**
+   - Jezero: odlesk oblohy podle úhlu (fresnel), sluneční třpyt, barva podle hloubky, pěna
+     u břehu.
+   - Řeky: tok ve směru čáry řeky.
+   - Vodopády: posouvaná síť, tříšť a mlha, duha u Bílé stužky.
+6. **Nálada regionů**
+   - Mlha, hemisférické světlo a expozice se mezi regiony plynule míchají (40 m):
+     - blata zelenošedá
+     - hvozd modrozelený
+     - návrší fialově teplé
+     - pustina rudohnědá
+   - Částice:
+     - světlušky (louky a blata v noci)
+     - pyl
+     - listí a paprsky v hvozdu
+     - mlha v blatech
+     - popel a jiskry v pustině
+     - sněžení u masivů
+7. **Počasí**
+   - Deterministické z `hash(seed, 15min slot, region)`, s váhami podle regionu (jasno, oblačno,
+     déšť, mlha, popelová bouře) a prolínáním 60 s.
+   - Déšť nejvýš ve 20 % slotů, kapky kolem kamery a kroužky na vodě.
+8. **Vítr** ve stromech a trávě (vertex shader na instancích).
+9. **Postprocessing** (jen doplňky three r187, žádný nový balíček):
+
+   | Kvalita | Efekty                                                                           |
+   | ------- | -------------------------------------------------------------------------------- |
+   | nízká   | žádné                                                                            |
+   | střední | FXAA, barevná LUT generovaná v kódu, vinětace                                    |
+   | vysoká  | SMAA, bloom v poloviční velikosti (kameny, pukliny, slunce, ohně), LUT, vinětace |
+
+   GTAO a CSM jsou jen volitelné rozšíření.
+
+10. **Noční světla:** okna a lucerny. Fond 8 skutečných světel se přesouvá k nejbližším zdrojům,
+    takže shadery se nepřekompilují.
+11. **Okamžiky objevu:** oddálení na vyhlídkách, probuzení kamene, banner oblasti s rozsahem
+    úrovní.
+12. **Atlas světa**
+    - Mapa se při načtení jednou namaluje do plátna 1024²: akvarelová paleta podle povrchu,
+      stínování reliéfu, šrafura lesa a vody, cesty a názvy regionů v Cinzelu.
+    - Ukazuje cestovní kameny (objevené září), landmarky, stávající mlhu 8 m a špendlík.
+    - Minimapa ořezává stejný atlas.
+    - Klik na objevený kámen, když postava stojí u kamene, spustí cestu.
+
+**Záběry pro posouzení wow** (`shots/`):
+
+1. Lipovec za zlaté hodinky s vodopádem
+2. Bílá stužka s duhou
+3. západ slunce nad Lesklým jezerem s ostrůvkem
+4. ranní mlha ve Šerém hvozdu s Obří jedlí
+5. Utopená kaple v mlze
+6. Kamenný kruh při západu
+7. Černá Hláska v noci s majákem
+8. Popelný kotel v noci
+9. probuzení cestovního kamene
+10. atlas světa
+
+**Nastavení klienta se nemění:** atmosféra jde podle předvolby kvality, protože verze 6 patří M4.9.
+Přepínač „vždy den“ je kandidát na krok `migrateV6World` až po sloučení. Pro vývoj existuje
+`?time=<0–1>` jen pod Vite dev nebo `?debug=render`.
+
+---
+
+## 12. Data a formáty
+
+- **CONTENT_FORMAT_VERSION 11:**
+  - Zóna `size` 1024, `waystones`, `respawn_points`.
+  - Oblast smí mít nepovinné `discover` a `vista`.
+  - Nové `balance.world` (poloměry, sesílání, cooldown, cena, uspávání mobů).
+  - Nepovinné `content/visuals/atmosphere.yaml` (cyklus, regiony, počasí) a
+    `content/visuals/scatter.yaml` (předvolby rozptylu).
+- **Povrchy** se přidávají na konec `GROUND_TYPES`:
+
+  | Povrch      | Průchozí                 | Textura                              |
+  | ----------- | ------------------------ | ------------------------------------ |
+  | `sand`      | ano                      | tónovaná hlína                       |
+  | `mud`       | ano                      | tmavá hlína                          |
+  | `heath`     | ano                      | fialová tráva                        |
+  | `boardwalk` | ano, nad vodou jako most | wood_trim                            |
+  | `ash`       | ano                      | šedý kámen                           |
+  | `ember`     | ne, svítí                | tmavý kámen + procedurální praskliny |
+  | `snow`      | ne, štíty                | bílý kámen                           |
+
+  Textury jsou jen tónované stávající akvarelové, žádné nové soubory.
+
+- **Rekvizity** se přidávají na konec `PROP_MODELS`:
+  - `waystone`, `tree_giant`, `tree_dead`, `tree_twisted`, `tree_birch`, `reeds`
+  - `ruin_arch`, `ruin_wall`, `ruin_column`, `statue_stag`, `standing_stone`
+  - `dock`, `fortress_tower`, `fortress_wall`, `palisade`, `campfire`, `tent`, `waterfall`
+
+  Kolize jsou v map-gen a v `docs/maps.md`.
+
+- **Rozptyl stromů:**
+  - Pro nové regiony je jedna čistá deterministická funkce `packages/shared/src/scatter.ts`:
+    celočíselný hash, seed na buňku 32 m.
+  - map-gen podle ní označí kmeny v kolizní mřížce, klient podle ní kreslí stromy. Na strom se
+    neukládají žádná data.
+  - Houštiny (`F`) jsou neprůchozí buňky `forest` s hustou předvolbou.
+  - Stará úžlabina si nechává své rekvizity v tmj.
+  - Cíl: tmj do asi 1,5 MB, CI kontrola shody zůstává.
+- **Výšky:**
+  - map-gen zapisuje `content/maps/greenhollow.height.png`: 16bit šedotónový obrázek 257 × 257
+    s krokem 4 m, hodnota = (výška + 100 m) · 100 (rozsah −100 až 555 m). Kóduje ho vlastní PNG
+    enkodér map-gen a CI ho kontroluje stejně jako tmj.
+  - content-build ho dá do `ContentBundle.maps[].height`, server výšky ignoruje.
+  - Průchozí buňky mají sklon nejvýš 15 % na 4 m. Strmější buňky jsou automaticky `rock` (útes),
+    takže 2D pohyb nikdy nevypadá špatně.
+  - Okno staré úžlabiny zůstává na y ≈ 0 s kosmetickým zvlněním. Drama nesou neprůchozí masivy
+    a prstenec.
+- **Sim:**
+  - Nové moduly `discovery` (objevy kamenů a míst, `discovery.found`, důvěryhodné
+    `discovery.restore`) a `travel` (sesílání, cooldown, teleport, volba bodu oživení), komunikace
+    jen přes EventBus a veřejné API.
+  - Teleport jde přes nové aditivní veřejné API `movement.teleport()`. Modul `gm` se nemění, kvůli
+    sloučení s adminem M4.10.
+- **Protokol:**
+  - Nový soubor `packages/protocol/src/travel.ts`, zprávy na konci seznamů. Je to aditivní změna,
+    **PROTOCOL_VERSION se nemění** (v10 patří M4.10).
+  - C→S `waystone_travel {to, seq?}` (1/s).
+  - S→C:
+    - `discoveries {waystones, landmarks}` (po `self`)
+    - `discovery_found {kind, id, xp}`
+    - `travel_state {to | null, castMs?, reason?}`
+    - `travel_rejected {reason, i18nKey}`
+  - Důvody odmítnutí: `invalid`, `unknown`, `not_discovered`, `not_at_waystone`, `same`,
+    `in_combat`, `dead`, `sitting`, `cooldown`, `busy`.
+- **DB:**
+  - Migrace `0012_m6_2_discovery`: tabulka `character_discovery (character_id FK cascade, kind
+waystone|landmark, ref_id, discovered_at, PK(character_id, kind, ref_id))`. Hlavní agent ji při
+    sloučení přečísluje.
+  - Zápis `INSERT … ON CONFLICT DO NOTHING`, repozitáře pro pg i paměť jako u lišty.
+  - Načtení v `onAuth`. Při selhání zná postava jen Lipovec, nikdy to není chyba vstupu.
+- **i18n:** nové bloky těsně před `ui.credits`:
+  - `area.greenhollow.*` (nové oblasti), `waystone.*`, `sign.*`
+  - nové `mob.*` a `item.*`
+  - `ui.travel|discovery|atlas`, `error.travel_*`
+
+  Texty jsou genderově neutrální, hlídá to content:check.
+
+---
+
+## 13. Výkonová strategie
+
+**Server** (cíl: 325 mobů a 300 hráčů, tick p99 pod 30 ms):
+
+- **Okénkové A\*** (povinné):
+  - Pomocná paměť hledání na celou mřížku by měla 20 B na buňku, tedy asi 84 MB při 2048².
+  - Cesta do 200 m nikdy neopustí čtverec 200 m kolem startu, takže okno 801 × 801 buněk (asi
+    13 MB) s lokálním indexem dává stejné výsledky.
+  - Rozpočty hledání (ADR 0008) se nemění.
+- **Uspávání mobů** (povinné, deterministické, bez tahu z Rng):
+  - Jednou za průchod AI se sestaví množina obsazených buněk AOI 32 m.
+  - Nečinný mob bez hráče do 2 buněk (asi 64 m) přeskočí rozhodnutí a naplánuje se o 2 s později.
+  - Moby v boji, při návratu, útěku a pochodu invaze myslí vždy. Časovače respawnu běží dál.
+  - Metrika počtu spících mobů, invariant `sim:run` „spící mob nemá cíl ani cestu“.
+- **Beze změny:** AOI zůstává 3 × 3 buňky po 32 m (protokol ani loadtest se nemění). Navigační
+  a kolizní mřížka mají po 4 MB a jsou v pořádku vůči `mem_limit` 1 GB.
+- **Měření:**
+  - `sim:run -- --scenario world`: asi 300 botů po všech regionech, invarianty objevů a cest.
+  - Loadtest s boty rozptýlenými po mapě.
+  - Doba běhu map-gen a velikost tmj v CI.
+
+**Klient:**
+
+- **Rozpočty:**
+
+  | Kvalita | Kreslicí volání | Trojúhelníky |
+  | ------- | --------------- | ------------ |
+  | vysoká  | ≤ 450           | ≤ 1,5 M      |
+  | střední | ≤ 250           | ≤ 0,8 M      |
+  | nízká   | ≤ 150           | ≤ 0,4 M      |
+
+  Počítadlo je v `?debug=render`.
+
+- **Terén:** dlaždice 64 m, geometrie se staví líně a uvolňuje daleko od kamery (stavba
+  do 350/220/140 m podle kvality).
+- **Rekvizity:** `InstancedMesh` na (model, sektor 128 m), kreslí se jen sektory ve výhledu
+  a dohledu. Dál následují `_far` varianty, pak „skořápky“ korun lesa po dlaždicích 128 m.
+- **Data scény** (povrchy, rekvizity, výšky) jsou v dynamicky importovaném binárním virtuálním
+  modulu, takže lobby za ně neplatí.
+- **Assety:** první vstup zůstává do 5 MB (rezerva je asi 0,8 MB, takže nic nového do `world`).
+  Nové assety jdou do líné skupiny `region`, která se načítá při přiblížení na 400 m. Než se
+  načtou, kreslí se procedurální náhrada. Odhad je +6 až 9 MB, celkem hluboko pod 40 MB.
+- **AOI:** okno 96 m oproti dlouhým výhledům. Entity se vynořují s náběhem 0,4 s a přízemní mlha
+  skrývá okraj. Větší AOI je odložené.
+
+---
+
+## 14. Odchylka od roadmapy
+
+- Roadmapa pro M6.2 uvádí krok 1 „zvětšit úžlabinu v rámci kvantizace 0–1024 m“ a krok 2 „více
+  zón s přechodem“. **M6.2 dodává krok 1 v plném rozsahu jako jednu souvislou otevřenou zónu**
+  (přání uživatele: opravdu otevřený svět).
+- Více zón s přechody (transfer ticket, `filterBy(['zoneId'])`, mlha na serveru, svitek návratu) se
+  přesouvá do navrhovaného **M6.3**.
+- Akceptační kritérium M6.2 proto zní: postava dojde z Lipovce do Rákosné, objeví kámen,
+  přenese se zpět a po novém přihlášení objev zůstává. Nesmí přitom dojít k duplikaci ani ztrátě
+  stavu (E2E `world`).
+- M6.2 jde podle pokynu uživatele před M6 a M6.1. Osady proto zatím nemají NPC a úkoly.
+
+---
+
+## 15. Rizika a pořadí škrtů
+
+**Rizika:**
+
+1. **Sloučení s M4.9 a M4.10:**
+   - Háky `groundY` v hráčích, mobech a kořisti mají být jednořádkové. Paprsky kořisti z M4.10
+     je při sloučení potřebují.
+   - Žádné nastavení v6, protokol jen aditivně, migraci přečísluje hlavní agent.
+   - HUD, lišty, knihy, lobby, vykreslení kořisti ani admin UI se neupravují.
+2. **Výšky na 2D serveru:** strop sklonu, automatické útesy a trefování do terénu. Testy, které
+   předpokládají kliknutí na y = 0, je potřeba upravit.
+3. **map-gen při 16× ploše:** determinismus, čas běhu a velikost tmj. Pomáhá sdílený rozptyl
+   a houštiny bez rekvizit.
+4. **Paměť a tick serveru:** okénkové A\* a uspávání jsou povinné, měřit před i po.
+5. **Slabé GPU:** přísné přepínače kvality, nízká kvalita je dnešní renderer plus levná mlha
+   a cyklus.
+6. **Otevření okraje v průsmycích:** testy čekající `out_of_bounds` u 256 m. Ověřit grepem
+   a E2E `nav`/`steer`.
+7. **Kvalita a vyvážení obsahu za jeden den:** opřít se o tónování a měřítko několika modelů,
+   tempo XP ověřit `sim:run`.
+8. **Čitelnost noci a otravné počasí:** dolní mez expozice, déšť nejvýš ve 20 % slotů.
+9. **Řeky a jezero zvýší počty `detour`/`unreachable`:** mosty na každé cestě a kontroly
+   dosažitelnosti.
+10. **Licence:** jen archivy stažené s CC0 důkazem v `assets/vendor/_evidence`. Quaternius od té
+    doby změnil licenci na webu.
+
+**Pořadí škrtů, když čas nestačí:**
+
+1. sada výbavy req 16 a vzácní tvorové vzdálených regionů
+2. částice počasí (denní cyklus zůstává)
+3. skořápky korun a LOD landmarků nad 700 m
+4. oddálení na vyhlídkách
+5. nové modely `deer`, `fox`, `bull`, které zůstanou jako varianty
+
+**Nikdy neškrtat:**
+
+- okénkové A\* a uspávání mobů
+- mapu 1024 m s regiony, cestami, řekami a průsmyky
+- terén z výškového pole s trefováním kliknutí
+- cestovní kameny s objevy
+- atlas světa
+- denní cyklus a novou mlhu
+
+---
+
+## 16. Odloženo (mimo M6.2)
+
+- více zón a přechody (M6.3)
+- svitek návratu
+- mlha mapy na serveru
+- NPC v osadách (M6)
+- úkoly u landmarků (M6.1)
+- světový bos v Popelném kotli (M8.1)
+- dovednosti tříd nad úroveň 8
+- přepínač „vždy den“ (nastavení v6 po sloučení)
+- kaskádové stíny (CSM) a GTAO
+- větší AOI
+- noví procedurální tvorové (golem, bludička)

@@ -1,5 +1,6 @@
 /**
- * Minimal PNG encoder (8-bit RGBA, filter 0) for the generated tileset images. CRC via
+ * Minimal PNG encoder (8-bit RGBA, filter 0) for the generated tileset images, plus the 16-bit
+ * greyscale height field (M6.2). CRC via
  * `zlib.crc32`, pixel data compressed with the deterministic encoder in ./deflate.
  */
 import { crc32 } from 'node:zlib';
@@ -48,6 +49,41 @@ export function encodePng(image: RgbaImage): Uint8Array {
   for (let y = 0; y < height; y++) {
     raw[y * (rowBytes + 1)] = 0; // filter: none
     raw.set(pixels.subarray(y * rowBytes, (y + 1) * rowBytes), y * (rowBytes + 1) + 1);
+  }
+  const parts = [
+    new Uint8Array(SIGNATURE),
+    chunk('IHDR', header),
+    chunk('IDAT', zlibDeflate(raw)),
+    chunk('IEND', new Uint8Array(0)),
+  ];
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+/**
+ * M6.2 (docs/milestones/M6.2.md §3.2): 16-bit greyscale PNG (colour type 0, bit depth 16,
+ * big-endian samples, filter 0 per row) for the height field `<map>.height.png`.
+ */
+export function encodeGrey16Png(width: number, height: number, samples: Uint16Array): Uint8Array {
+  if (samples.length !== width * height) {
+    throw new RangeError(`expected ${width * height} samples, got ${samples.length}`);
+  }
+  const header = new Uint8Array([...u32be(width), ...u32be(height), 16, 0, 0, 0, 0]);
+  const rowBytes = width * 2;
+  const raw = new Uint8Array(height * (rowBytes + 1));
+  for (let y = 0; y < height; y++) {
+    const row = y * (rowBytes + 1);
+    raw[row] = 0; // filter: none
+    for (let x = 0; x < width; x++) {
+      const value = samples[y * width + x] as number;
+      raw[row + 1 + 2 * x] = value >>> 8;
+      raw[row + 2 + 2 * x] = value & 0xff;
+    }
   }
   const parts = [
     new Uint8Array(SIGNATURE),

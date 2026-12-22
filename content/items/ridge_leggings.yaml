@@ -1,0 +1,12 @@
+# M6.2: ridge gear tier (req 12, docs/world/greenhollow-world.md §9.4).
+id: item.ridge_leggings
+name_key: item.ridge_leggings.name
+type: armor
+slot: legs
+rarity: rare
+icon: legs
+req_level: 12
+stats: { pdef: 10, mdef: 4 }
+price: 1080
+stackable: false
+enchantable: false

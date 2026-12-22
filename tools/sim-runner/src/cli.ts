@@ -1,28 +1,36 @@
 /**
  * Usage: tsx src/cli.ts [--ticks 1000] [--seed 42] [--tick-ms 100 | --hz 10] [--bundle <path>]
- *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion] [--walkers 50]
- *                       [--max-desync-m 0.5]
+ *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion|world]
+ *                       [--walkers 50] [--max-desync-m 0.5] [--max-tick-p99-ms 30]
  * Exit codes: 0 = no violations, 1 = invariant violation, sim error, failed walker spawn, failed
  * spawn.populate, fewer than half of the walkers' moves accepted or (steer) desync p95 at or above
- * the limit, (skills) skill uses issued but none accepted, (invasion) no success or failed reward,
- * ledger or leaver checks, 2 = bad input.
+ * the limit, (skills) skill uses issued but none accepted, (loot, M4.10) drops but no automatic or
+ * no manual pickup, (invasion) no success or failed reward,
+ * ledger or leaver checks, (any) tick p99 above --max-tick-p99-ms, 2 = bad input.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { parseContentBundle } from '@ronnage/content-schema';
-import { GAME_MODULES } from '@ronnage/sim';
+import { GAME_MODULES, pathScratchCells } from '@ronnage/sim';
 import { CliArgsError, parseCliArgs, USAGE } from './args';
 import { DEFAULT_INVARIANTS, runSimulation } from './index';
 import { formatCombatStats } from './combat-scenario';
 import { formatInvasionStats } from './invasion-scenario';
-import { formatLootStats } from './loot-scenario';
+import { evaluateLoot, formatLootStats } from './loot-scenario';
 import { ScenarioError } from './nav';
 import { createScenario } from './create-scenario';
-import { evaluateMoves, formatMoveStats, formatSitStats, type Scenario } from './scenario';
+import {
+  evaluateMoves,
+  evaluateSits,
+  formatMoveStats,
+  formatSitStats,
+  type Scenario,
+} from './scenario';
 import { evaluateSkills, formatSkillStats } from './skills-scenario';
 import { evaluateDesync, formatDesync, formatSteerStats } from './steer-scenario';
 import { formatTickTimes, TickTimer } from './tick-timer';
+import { formatWorldStats } from './world-scenario';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 
@@ -98,7 +106,8 @@ async function main(): Promise<number> {
     (info.scenario === 'walkers' ||
       info.scenario === 'combat' ||
       info.scenario === 'loot' ||
-      info.scenario === 'skills') &&
+      info.scenario === 'skills' ||
+      info.scenario === 'world') &&
     info.moves
   ) {
     const failures = Object.entries(info.spawnFailures ?? {}).map(([r, n]) => `${r} ${n}`);
@@ -109,6 +118,13 @@ async function main(): Promise<number> {
         (info.sits ? `, ${formatSitStats(info.sits)}` : ''),
     );
     if (failures.length > 0) failed = true;
+    if (info.sits) {
+      const sitVerdict = evaluateSits(info.sits);
+      if (!sitVerdict.ok) {
+        console.error(`sim-runner: ${sitVerdict.reason}`);
+        failed = true;
+      }
+    }
     const verdict = evaluateMoves(info.moves);
     if (verdict.status === 'skipped') {
       console.warn(`sim-runner: move acceptance check skipped: ${verdict.reason}`);
@@ -122,7 +138,20 @@ async function main(): Promise<number> {
 
   if (info.combat)
     console.log(`sim-runner: combat in ${info.zoneId}: ${formatCombatStats(info.combat)}`);
-  if (info.loot) console.log(`sim-runner: loot in ${info.zoneId}: ${formatLootStats(info.loot)}`);
+  if (info.loot) {
+    console.log(`sim-runner: loot in ${info.zoneId}: ${formatLootStats(info.loot)}`);
+    if (info.scenario === 'loot') {
+      const verdict = evaluateLoot(info.loot);
+      if (verdict.status === 'skipped') {
+        console.warn(`sim-runner: loot pickup check skipped: ${verdict.reason}`);
+      } else if (verdict.status === 'fail') {
+        console.error(
+          `sim-runner: auto pickups ${verdict.autoPickups}, manual pickups ${verdict.manualPickups} (both must be > 0)`,
+        );
+        failed = true;
+      }
+    }
+  }
   if (info.skills) {
     console.log(`sim-runner: skills in ${info.zoneId}: ${formatSkillStats(info.skills)}`);
     const verdict = evaluateSkills(info.skills);
@@ -162,7 +191,23 @@ async function main(): Promise<number> {
     for (const problem of info.invasion.problems) console.error(`sim-runner: invasion: ${problem}`);
     if (info.invasion.problems.length > 0) failed = true;
   }
-  console.log(`sim-runner: tick time ${formatTickTimes(timer.summary())}`);
+  if (info.world)
+    console.log(`sim-runner: world in ${info.zoneId}: ${formatWorldStats(info.world)}`);
+  const times = timer.summary();
+  console.log(`sim-runner: tick time ${formatTickTimes(times)}`);
+  // M6.2: memory of the run (process-wide; the A* scratch is shared by every search).
+  const memory = process.memoryUsage();
+  const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
+  console.log(
+    `sim-runner: memory rss ${mb(memory.rss)} MB, heap ${mb(memory.heapUsed)} MB, ` +
+      `A* scratch ${pathScratchCells()} cells (${mb(pathScratchCells() * 20)} MB)`,
+  );
+  if (options.maxTickP99Ms !== undefined && times.p99Ms > options.maxTickP99Ms) {
+    console.error(
+      `sim-runner: tick p99 ${times.p99Ms.toFixed(2)} ms is above --max-tick-p99-ms ${options.maxTickP99Ms}`,
+    );
+    failed = true;
+  }
 
   const summary =
     `sim-runner: scenario ${scenario.name}, seed ${options.seed}, ${result.ticks}/${options.ticks} ticks, ` +

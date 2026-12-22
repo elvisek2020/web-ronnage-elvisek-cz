@@ -22,7 +22,7 @@ import type {
 } from '../core';
 import { combatModule } from '../modules/combat';
 import { inventoryModule } from '../modules/inventory';
-import { lootModule } from '../modules/loot';
+import { AutoLoot, lootModule } from '../modules/loot';
 import { movementModule } from '../modules/movement';
 import {
   findPlayerEntity,
@@ -129,6 +129,14 @@ export const M5_ITEMS: Record<string, Item> = Object.fromEntries(
       type: 'consumable',
       icon: 'potion_blue',
       use: { kind: 'restore_mp', amount: 20 },
+      stackable: true,
+    }),
+    item({
+      id: 'item.test_elixir',
+      type: 'consumable',
+      icon: 'potion_red',
+      req_level: 3,
+      use: { kind: 'restore_hp', amount: 60 },
       stackable: true,
     }),
     item({ id: 'item.test_fur', type: 'material', icon: 'hide', price: 1, stackable: true }),
@@ -266,7 +274,7 @@ export function m5World(
   return { sim, db, log };
 }
 
-/** Spawns a player (one step) and returns its entity. */
+/** Spawns a player (one step) and returns its entity (M4.10: `autoLoot: false` = manual looting). */
 export function spawnPlayer(
   world: M5World,
   characterId: string,
@@ -276,6 +284,11 @@ export function spawnPlayer(
     z?: number;
     inventory?: InventorySnapshot;
     level?: number;
+    /**
+     * M4.10: false = automatic loot pickup off (as after `loot.set_auto {on: false}`, set without
+     * an extra step), for scenarios that exercise the manual pickup. Default: on (no component).
+     */
+    autoLoot?: boolean;
   } = {},
 ): EntityId {
   const payload: SpawnPayload = {
@@ -293,6 +306,7 @@ export function spawnPlayer(
   if (!outcome?.result.ok) throw new Error(`spawn of ${characterId} failed`);
   const entity = findPlayerEntity(world.sim.world, characterId);
   if (entity === undefined) throw new Error(`no entity for ${characterId}`);
+  if (options.autoLoot === false) world.sim.world.add(entity, AutoLoot, { on: false });
   return entity;
 }
 

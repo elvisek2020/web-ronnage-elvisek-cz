@@ -1,0 +1,78 @@
+# Režim fotografie (`apps/client`, M6.2)
+
+> Nejde o herní modul simulace, ale o ladicí režim klienta pro smyčku ladění vzhledu:
+> pevné záběry světa bez přihlášení a serveru. Specifikace:
+> [docs/milestones/M6.2.md](../milestones/M6.2.md) §11.10 a §17,
+> [ADR 0041](../adr/0041-render-pipeline-atmosphere.md), atmosféra
+> [client-atmosphere.md](client-atmosphere.md).
+
+## Účel
+
+`/?debug=photo&view=<jméno>` nastartuje rovnou svět zóny `zone.greenhollow` – bez API, bez
+spojení se serverem a bez účtu (mapa je součástí buildu). Kamera je volná, čas dne a počasí
+pevné, HUD skrytý. Funguje ve vývojovém i produkčním buildu, takže se dá vyfotit i nasazená
+verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky s měřením výkonu.
+
+## Soubory
+
+| Oblast       | Soubor (`apps/client/src/`)                                                                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vstup        | `entry.ts` (skript `index.html`) – `photoModeRequested` → `render/photo/photo-boot.ts`, jinak hra (`main.ts` beze změny struktury, kvůli souběžným M4.9 a M4.10) |
+| Parametry    | `render/photo/photo-params.ts` – `parsePhotoParams`, `PhotoParams`, `PhotoReadiness`, `globalThis.__ronnagePhoto`                                                |
+| Záběry       | `render/photo/views.ts` – `PHOTO_VIEWS` (10 posuzovaných záběrů §17)                                                                                             |
+| Režim        | `render/photo/photo-mode.ts` – `startPhotoMode` (svět, kamera, postava, atlas, statistiky)                                                                       |
+| Připravenost | `render/photo/photo-readiness.ts` – `PhotoReadinessTracker`, `FpsWindow` (čisté)                                                                                 |
+| Testy        | `render/photo/photo-params.test.ts`, `render/photo/photo-readiness.test.ts`                                                                                      |
+
+## Parametry URL
+
+`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&freeze=]`
+
+- `debug=photo` (i v seznamu, např. `debug=render,photo`) zapne režim.
+- `view` – předvolba z `views.ts`; ostatní parametry ji přepíší, bez `view` platí
+  `lipovec_noon` a jméno `custom`.
+- Kamera: `x`, `z` = bod pohledu (m), jeho výška = terén + `h` (výchozí 1,5 m); `look` = směr
+  pohledu ve stupních (0 = +z/jih, 90 = +x/východ, 180 = sever, 270 = západ); `tilt` = sklon
+  dolů (2–89°); `dist` = vzdálenost kamery (1–900 m); `fov` = svislý úhel (20–90°, výchozí
+  45). Kamera nikdy neklesne pod terén + 1,5 m (`CameraRig.setGround`).
+- `time` = čas dne 0–1, `weather` = `clear|cloudy|rain|fog|ashstorm`.
+- `quality` = `low|medium|high` (výchozí uložené nastavení), `hud=1` ukáže statistiky (čas,
+  počasí, biom, expozice, kreslicí volání, trojúhelníky, fps, řetězec postprocessingu).
+- `ui=atlas` otevře atlas světa (`createWorldAtlas` W5, `discover=all|none`). Kolo 2: atlas sedí
+  v herním celoobrazovkovém překryvu (`overlay overlay--fullscreen`, styly `shell.css`
+  a `nav.css`), takže má záhlaví a boční panel s popsanou legendou jako ve hře.
+- `figure=walk|idle|run` postaví postavu hráče (kód postav ze hry, modely podle kvality) na
+  (x, z) čelem ve směru `look`; při chůzi a běhu jde a kamera ji sleduje.
+- `awaken=<s>` (doplněk W4) ukáže probuzení cestovního kamene v bodě (x, z), zastavené daný
+  počet sekund po začátku (0–3,6; záběr bible „probuzení cestovního kamene“).
+- `freeze=1` zastaví čas animací na 100 s (voda, mraky, vítr, částice, mihotání) a postava se
+  hýbe pevným krokem 1/60 s na snímek: opakovatelné snímky.
+- `fixedres=1` (kolo 4) drží plné rozlišení od začátku (dynamické rozlišení vypnuté), takže
+  změřené fps je poctivé.
+- `qset=pole:hodnota,…` (kolo 1, pomůcka ladění jen v režimu fotografie) přepíše jednotlivá pole
+  `RenderQuality` předvolby (čísla, `true`/`false`, řetězce), např.
+  `qset=postProcessing:fxaa,shadowMapSize:1024`, a změří, co funkce stojí
+  (`applyQualityOverrides` v `photo-params.ts`).
+
+Záběr `lake_sunset` má čas 0,737 místo 0,755 z návrhu: při dráze slunce z §11.2 (západ v 0,75)
+by v 0,755 slunce už zapadlo, v 0,737 stojí 4° nad obzorem za západním hřebenem a jeho třpyt
+přetíná jezero.
+
+## Připravenost
+
+`globalThis.__ronnagePhoto = { ready, view, frame, calls, triangles, fps, resolutionScale }` se
+zapisuje každý snímek. Kolo 1: fps se měří se zapnutým dynamickým rozlišením (jako ve hře,
+`resolutionScale` 0,75–1); `globalThis.__ronnagePhotoFullRes()` ho vypne, takže snímek pro
+hodnocení má plné rozlišení (`capture.mjs` ho volá po změření fps). `ready` je true, když je scéna zóny ve světě, žádné načítání assetů neběží
+(`DefaultLoadingManager`), statistiky kreslení se 30 snímků nezměnily (dlaždice terénu,
+rekvizity a porost kolem kamery jsou postavené) a od scény uběhlo aspoň 30 snímků. Po 75 s je
+záběr připravený vždy (`<html data-photo-timed-out="1">`), aby rozbitý asset neblokoval smyčku.
+Chyba startu se zapíše do `<html data-photo-error>`. `calls` a `triangles` počítají všechny
+průchody snímku včetně postprocessingu.
+
+## Smyčka ladění vzhledu
+
+Postup a skript jsou v [M6.2.md §17](../milestones/M6.2.md): build klienta, `vite preview`
+(nebo Vite dev), pak skript CDP (mimo repo) projde všech deset záběrů v rozlišení 1920 × 1080
+na kvalitě `high`, `medium` a `low`, uloží snímky a řádek statistik na záběr. Rozpočty
+kreslení a fps jsou v §10.7.

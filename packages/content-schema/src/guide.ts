@@ -5,6 +5,7 @@
  * presentation data only (the server never reads it). Pure, no I/O.
  */
 import type { ConBandRules, ZoneArea, ZoneAreaKind } from './schemas';
+import type { RespawnPoint, Waystone } from './world';
 
 export interface WorldGuideArea {
   id: string;
@@ -14,6 +15,29 @@ export interface WorldGuideArea {
   levelRange: { min: number; max: number } | null;
   /** North-west corner and size in metres. */
   rect: { x: number; z: number; width: number; depth: number };
+  /** M6.2 (optional in the type for fixtures; `worldGuideOf` always sets it): one-time discovery XP of the area (hidden place), null when it is no discovery. */
+  discover?: { xp: number } | null;
+  /** M6.2: viewpoint camera move on the first entry, null when the area is no vista. */
+  vista?: { yawDeg: number; tiltDeg: number; distanceM: number } | null;
+}
+
+/** M6.2: a waystone for the atlas, the minimap and the travel panel. */
+export interface WorldGuideWaystone {
+  id: string;
+  nameKey: string;
+  x: number;
+  z: number;
+  /** Known without discovering it (Lipovec). */
+  knownByDefault: boolean;
+}
+
+/** M6.2: a respawn point (atlas marker); unlocked by its waystone. */
+export interface WorldGuideRespawnPoint {
+  id: string;
+  area: string;
+  x: number;
+  z: number;
+  waystone: string;
 }
 
 export interface WorldGuideZone {
@@ -21,18 +45,37 @@ export interface WorldGuideZone {
   areas: WorldGuideArea[];
   /** Centre of the first `town` area (compass and map marker), null when the zone has none. */
   town: { x: number; z: number } | null;
+  /** M6.2: waystones in content order (empty for zones without). */
+  waystones?: WorldGuideWaystone[];
+  /** M6.2: respawn points in content order (empty = the zone spawn point only). */
+  respawnPoints?: WorldGuideRespawnPoint[];
+}
+
+/** M6.2: waystone numbers of `balance.world` the client UI predicts (the server decides). */
+export interface WorldGuideTravel {
+  /** `balance.world.waystone_use_radius_m`: "standing at a stone" (travel panel, atlas "here"). */
+  waystoneUseRadiusM: number;
 }
 
 export interface WorldGuide {
   conBands: ConBandRules;
+  /** M6.2 (optional in the type for fixtures; `worldGuideOf` sets it when the balance has `world`). */
+  travel?: WorldGuideTravel;
   /** Keyed by zone id (`zone.greenhollow`); every zone of the bundle, also those without areas. */
   zones: Record<string, WorldGuideZone>;
 }
 
 /** The parts of a content bundle `worldGuideOf` reads. */
 export interface WorldGuideSource {
-  zones: Record<string, { areas?: readonly ZoneArea[] }>;
-  balance: { ui: { con_bands: ConBandRules } };
+  zones: Record<
+    string,
+    {
+      areas?: readonly ZoneArea[];
+      waystones?: readonly Waystone[];
+      respawn_points?: readonly RespawnPoint[];
+    }
+  >;
+  balance: { ui: { con_bands: ConBandRules }; world?: { waystone_use_radius_m: number } };
 }
 
 function guideArea(area: ZoneArea): WorldGuideArea {
@@ -42,6 +85,14 @@ function guideArea(area: ZoneArea): WorldGuideArea {
     kind: area.kind,
     levelRange: area.level_range ? { min: area.level_range.min, max: area.level_range.max } : null,
     rect: { x: area.rect.x, z: area.rect.z, width: area.rect.width, depth: area.rect.depth },
+    discover: area.discover ? { xp: area.discover.xp } : null,
+    vista: area.vista
+      ? {
+          yawDeg: area.vista.yaw_deg,
+          tiltDeg: area.vista.tilt_deg,
+          distanceM: area.vista.distance_m,
+        }
+      : null,
   };
 }
 
@@ -49,15 +100,35 @@ function guideArea(area: ZoneArea): WorldGuideArea {
 export function worldGuideOf(bundle: WorldGuideSource): WorldGuide {
   const zones: Record<string, WorldGuideZone> = {};
   for (const zoneId of Object.keys(bundle.zones).sort()) {
-    const areas = (bundle.zones[zoneId]?.areas ?? []).map(guideArea);
+    const zone = bundle.zones[zoneId];
+    const areas = (zone?.areas ?? []).map(guideArea);
     const town = areas.find((area) => area.kind === 'town');
     zones[zoneId] = {
       areas,
       town: town
         ? { x: town.rect.x + town.rect.width / 2, z: town.rect.z + town.rect.depth / 2 }
         : null,
+      waystones: (zone?.waystones ?? []).map((stone) => ({
+        id: stone.id,
+        nameKey: stone.name_key,
+        x: stone.x,
+        z: stone.z,
+        knownByDefault: stone.known_by_default,
+      })),
+      respawnPoints: (zone?.respawn_points ?? []).map((point) => ({
+        id: point.id,
+        area: point.area,
+        x: point.point.x,
+        z: point.point.z,
+        waystone: point.waystone,
+      })),
     };
   }
   const { trivial_max, easy_max, even_max, hard_max } = bundle.balance.ui.con_bands;
-  return { conBands: { trivial_max, easy_max, even_max, hard_max }, zones };
+  const world = bundle.balance.world;
+  return {
+    conBands: { trivial_max, easy_max, even_max, hard_max },
+    zones,
+    ...(world ? { travel: { waystoneUseRadiusM: world.waystone_use_radius_m } } : {}),
+  };
 }

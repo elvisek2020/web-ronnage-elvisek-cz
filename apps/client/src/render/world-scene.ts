@@ -1,16 +1,17 @@
-import type { EnvironmentVisuals, WorldVisuals, ZoneScene } from '@ronnage/content-schema';
+import type {
+  EnvironmentVisuals,
+  WorldGuide,
+  WorldGuideArea,
+  WorldVisuals,
+  ZoneScene,
+} from '@ronnage/content-schema';
 import {
-  AmbientLight,
   BoxGeometry,
   CircleGeometry,
-  Color,
   ConeGeometry,
   CylinderGeometry,
-  DirectionalLight,
   DodecahedronGeometry,
-  Fog,
   Group,
-  HemisphereLight,
   Mesh,
   MeshLambertMaterial,
   PlaneGeometry,
@@ -18,43 +19,41 @@ import {
   Scene,
   type BufferGeometry,
   type Material,
-  type Object3D,
   type Texture,
-  Vector3,
+  type Vector3,
 } from 'three';
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog } from './assets/catalog';
-import {
-  SHADOW_DEPTH_MARGIN_M,
-  SUN_DISTANCE_M,
-  defaultEnvironment,
-  shadowRadiusOf,
-  snapShadowCenter,
-  sunDirection,
-} from './lighting';
-import { createSkyDome, type SkyDome } from './sky';
+import { createAtmosphere, registerNightLight, type Atmosphere } from './atmosphere';
+import { defaultEnvironment } from './lighting';
 import { buildSignposts, type LabelText, type Signposts } from './signposts';
+import { propSize, syncPropAtmosphere } from './props';
+import { bakedWorldGuide } from '../world-guide';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
-import { buildTerrain, type Terrain } from './terrain';
+import { createTerrainHeights, heightAt as terrainHeightAt, type TerrainHeights } from './terrain';
 import { coverContext, createGroundCover, type GroundCoverLayer } from './world/ground-cover';
+import { createLandmarks, type Landmarks } from './world/landmarks';
+import { createMountainRing, disposeMountainRing, setRingTextures } from './world/mountain-ring';
+import { NIGHT_LIGHT_MODELS } from './world/region-props';
+import { createWaterfalls, type Waterfalls } from './world/waterfalls';
 import { createPropLayer, type PropLayer } from './world/prop-layer';
+import { VEGETATION_MODELS, createScatterLayer, type ScatterLayer } from './world/scatter-layer';
+import { createWaterLayer, type WaterLayer } from './world/water-layer';
+import { createWorldTerrain, type WorldTerrain } from './world/world-terrain';
+import type { CollisionGrid } from '@ronnage/shared';
+import { loadMapCollision } from './zone-collision';
 
-const SKY = 0x9cc3d9;
 /** Meadow beyond the zone edge so the horizon never shows the void (fog hides the rim). */
 const OUTER_GROUND_RADIUS = 160;
+/** Share of the camera→focus way where the vegetation detail is centred (round 2). */
+const SCATTER_LOD_PULL = 0.25;
 const PREVIEW_GROUND_SIZE = 240;
-/** Offset of the sun from the point it lights (shadow camera follows the camera target). */
-const SUN_OFFSET = { x: 20, y: 35, z: 12 } as const;
-/** Half extent of the sun's shadow frustum around the focus (m). */
-const SHADOW_EXTENT = 45;
 /** The outer meadow sinks below the stream bed once a zone map is drawn on top of it. */
 const OUTER_GROUND_Y_PLACEHOLDER = -0.05;
 const OUTER_GROUND_Y_UNDER_MAP = -0.7;
 
 /** Textured outer meadow: a little darker than the zone grass, so the zone edge still reads. */
 const OUTER_TEXTURED_COLOR = 0xc4ccb4;
-/** Sky dome radius as a share of the camera's far plane (it must stay inside the frustum). */
-const SKY_RADIUS_SHARE = 0.9;
 
 /** Shipped world assets (M4.3); null = procedural look only (tests, bundles without assets). */
 export interface WorldSceneAssets {
@@ -70,6 +69,25 @@ export interface WorldSceneOptions {
    * catalog's environment, null = the M4.3 look (fixed lights, flat sky colour).
    */
   readonly environment?: EnvironmentVisuals | null;
+  /**
+   * M6.2: zone areas for the landmarks (Black Watch beacon, Ash Cauldron glow, Bílá stužka rainbow);
+   * defaults to the baked world guide, null = none.
+   */
+  readonly guide?: WorldGuide | null;
+}
+
+/** Every waystone of every zone of a guide (awakening lookups by id). */
+export function guideWaystonesOf(
+  guide: WorldGuide | null,
+): Array<{ id: string; x: number; z: number }> {
+  if (!guide) return [];
+  return Object.values(guide.zones).flatMap((zone) => zone.waystones ?? []);
+}
+
+/** Every area of every zone of a guide (landmark lookups by area id; M6.2 has one zone). */
+export function guideAreasOf(guide: WorldGuide | null): WorldGuideArea[] {
+  if (!guide) return [];
+  return Object.values(guide.zones).flatMap((zone) => zone.areas);
 }
 
 /** The baked catalog's world visuals with the shared registry (null without a catalog). */
@@ -107,15 +125,50 @@ export interface ZoneLayout {
 
 export interface WorldScene {
   readonly scene: Scene;
+  /**
+   * M6.2 (ADR 0041): sun, sky, fog, day cycle and the shared shader uniforms (W4,
+   * render/atmosphere). The world scene forwards focus, per-frame and quality calls to it.
+   */
+  readonly atmosphere: Atmosphere;
   /** Places the decorative scenery at the spawn point and sizes the ground to the zone. */
   placeZone(zone: ZoneLayout): void;
   /**
    * Draws the zone map (terrain, props and signposts) instead of the placeholder ground and scenery; null
-   * goes back to the placeholder (zones without a map).
+   * goes back to the placeholder (zones without a map). M6.2: `collision` is the map's collision
+   * grid; the rock relief never reshapes its walkable cells. Without it the grid handed in earlier
+   * (`setCollisionGrid`) is used when it matches the map, otherwise the terrain has no rock relief
+   * (walkable ground must never be drawn lifted).
    */
-  setZoneScene(scene: ZoneScene | null): void;
-  /** Ground height at a world point (cosmetic terrain height; 0 on the placeholder). */
+  setZoneScene(scene: ZoneScene | null, collision?: CollisionGrid | null): void;
+  /**
+   * Ground height at a world point: M6.2 the one surface height of the client (height field + M4.3
+   * cosmetic noise, never below water; `terrain.ts` `heightAt`), 0 on the placeholder.
+   */
   heightAt(x: number, z: number): number;
+  /**
+   * M6.2: the zone's height model (null on the placeholder), e.g. for picking (`input/pointer.ts`
+   * ray-marches it) and the atlas relief.
+   */
+  heights(): TerrainHeights | null;
+  /**
+   * M6.2: the collision grid of the current zone (thicket fill of blocked forest). The scene also
+   * loads it itself from the build module; the world view forwards the one the app loaded.
+   */
+  setCollisionGrid(grid: CollisionGrid | null): void;
+  /**
+   * M6.2 (§10.7, photo mode readiness): terrain tiles and vegetation sectors still to build around
+   * the focus (0 = the scene around the camera is complete).
+   */
+  pendingWork(): number;
+  /**
+   * M6.2 (§10.4): positions of the waystones the own character discovered (their light beams turn
+   * turquoise, the others stay pale); null = all (photo mode, the default until called).
+   */
+  setDiscoveredWaystones(points: ReadonlyArray<{ x: number; z: number }> | null): void;
+  /** Same as `setDiscoveredWaystones`, by waystone id (world guide; unknown ids are ignored). */
+  setDiscoveredWaystoneIds(ids: ReadonlySet<string>): void;
+  /** M6.2 (§12.2): the waystone `id` (world guide) awakens: its beam flares up (no-op if unknown). */
+  playWaystoneAwakening(waystoneId: string): void;
   /** Keeps the sun's shadow frustum around the point the camera looks at. */
   focus(x: number, z: number): void;
   /**
@@ -212,6 +265,14 @@ const CRATES: ReadonlyArray<readonly [x: number, y: number, z: number]> = [
   [5.5, 1.35, 3.05],
 ];
 
+/** The collision grid covers exactly the scene's map (same size), so its cells are the map's. */
+function gridFitsScene(grid: CollisionGrid, scene: ZoneScene): boolean {
+  return (
+    Math.abs(grid.cols * grid.cellSize - scene.width_m) < 1e-6 &&
+    Math.abs(grid.rows * grid.cellSize - scene.depth_m) < 1e-6
+  );
+}
+
 /**
  * Low-poly placeholder zone: meadow, path, trees, rocks, a stone circle and a few crates around
  * the spawn point. Decoration only (no gameplay meaning); before `placeZone` it sits at the origin.
@@ -224,54 +285,11 @@ export function createWorldScene(
   const assets = options.assets === undefined ? defaultWorldAssets() : options.assets;
   const environment =
     options.environment === undefined ? defaultEnvironment() : options.environment;
+  const guide = options.guide === undefined ? bakedWorldGuide() : options.guide;
   let quality: RenderQuality = DEFAULT_RENDER_QUALITY;
   const scene = new Scene();
-  const horizon = environment ? environment.sky.horizon : SKY;
-  scene.background = new Color(horizon);
-  const fog = new Fog(environment ? environment.fog.color : SKY, 55, 150);
-  scene.fog = fog;
-
-  // Lights: the environment's (M4.3.1) or the fixed M4.3 rig.
-  const lighting = environment?.lighting ?? null;
-  const shadowExtent = lighting ? lighting.shadow.extent_m : SHADOW_EXTENT;
-  const sunDir = lighting ? sunDirection(lighting) : null;
-  if (lighting) {
-    const { hemisphere, ambient } = lighting;
-    scene.add(new HemisphereLight(hemisphere.sky, hemisphere.ground, hemisphere.intensity));
-    if (ambient.intensity > 0) scene.add(new AmbientLight(ambient.color, ambient.intensity));
-  } else {
-    scene.add(new HemisphereLight(0xdfefff, 0x4a5a33, 1.2));
-    scene.add(new AmbientLight(0xffffff, 0.25));
-  }
-  const sun = lighting
-    ? new DirectionalLight(lighting.sun.color, lighting.sun.intensity)
-    : new DirectionalLight(0xfff1d6, 2.2);
-  sun.position.set(20, 35, 12);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, {
-    left: -shadowExtent,
-    right: shadowExtent,
-    top: shadowExtent,
-    bottom: -shadowExtent,
-    far: 120,
-  });
-  if (lighting) {
-    sun.shadow.bias = lighting.shadow.bias;
-    sun.shadow.normalBias = lighting.shadow.normal_bias;
-    sun.shadow.radius = shadowRadiusOf(lighting, DEFAULT_RENDER_QUALITY.shadowSoftness);
-    // Tight depth range around the focus: better depth precision, less acne.
-    sun.shadow.camera.near = Math.max(SUN_DISTANCE_M - shadowExtent - SHADOW_DEPTH_MARGIN_M, 0.5);
-    sun.shadow.camera.far = SUN_DISTANCE_M + shadowExtent + SHADOW_DEPTH_MARGIN_M;
-  }
-  sun.shadow.camera.updateProjectionMatrix();
-  scene.add(sun, sun.target);
-
-  // M4.3.1 sky dome (one draw call, drawn first); the flat horizon colour behind it otherwise.
-  const sky: SkyDome | null = environment
-    ? createSkyDome(environment.sky, environment.lighting)
-    : null;
-  if (sky) scene.add(sky.mesh);
+  // M6.2: lights, sky dome and fog live in the atmosphere (render/atmosphere, W4).
+  const atmosphere = createAtmosphere(scene, environment);
 
   // The outer meadow follows the focus; the zone ground covers exactly the playable area.
   const outerGround = new Mesh(new CircleGeometry(OUTER_GROUND_RADIUS, 48), materials.wild);
@@ -347,18 +365,25 @@ export function createWorldScene(
     );
   };
 
-  const shadowCenter = new Vector3();
+  let map: {
+    id: string;
+    heights: TerrainHeights;
+    terrain: WorldTerrain;
+    water: WaterLayer;
+    ring: Mesh;
+    props: PropLayer;
+    signposts: Signposts;
+    cover: GroundCoverLayer | null;
+    scatter: ScatterLayer;
+    landmarks: Landmarks;
+    waterfalls: Waterfalls;
+    lights: Array<() => void>;
+  } | null = null;
+  let discovered: ReadonlyArray<{ x: number; z: number }> | null = null;
+  let collision: CollisionGrid | null = null;
   const focus = (x: number, z: number) => {
-    if (sunDir) {
-      // Texel-snapped frustum centre: shadow edges stay still while the camera glides.
-      const texel = (shadowExtent * 2) / sun.shadow.mapSize.x;
-      snapShadowCenter(x, z, sunDir, texel, shadowCenter);
-      sun.target.position.copy(shadowCenter);
-      sun.position.copy(shadowCenter).addScaledVector(sunDir, SUN_DISTANCE_M);
-    } else {
-      sun.target.position.set(x, 0, z);
-      sun.position.set(x + SUN_OFFSET.x, SUN_OFFSET.y, z + SUN_OFFSET.z);
-    }
+    // M6.2: the sun's shadow frustum sits on the terrain under the focus.
+    atmosphere.focus(x, z, map ? terrainHeightAt(map.heights, x, z) : 0);
     outerGround.position.x = x;
     outerGround.position.z = z;
     placeOuterTexture();
@@ -366,13 +391,6 @@ export function createWorldScene(
   focus(0, 0);
 
   let zoneHasArea = true;
-  let map: {
-    id: string;
-    terrain: Terrain;
-    props: PropLayer;
-    signposts: Signposts;
-    cover: GroundCoverLayer | null;
-  } | null = null;
   /** Applies the M4.3 quality fields to the map and starts the asset loads they need. */
   const applyAssetQuality = () => {
     if (assets && quality.terrain === 'textured') loadOuter(assets);
@@ -380,17 +398,24 @@ export function createWorldScene(
     if (!map) return;
     if (assets && usesWorldAssets(quality)) assets.registry.prefetch('world');
     map.terrain.setQuality(quality);
+    map.water.setQuality(quality);
     map.props.setQuality(quality);
     map.cover?.setQuality(quality);
+    map.scatter.setQuality(quality);
+    map.landmarks.setQuality(quality);
+    map.waterfalls.setQuality(quality);
   };
   const showPlaceholder = (show: boolean) => {
     scenery.visible = show;
     zoneGround.visible = show && zoneHasArea;
+    // M6.2: a zone map brings its mountain ring; the outer meadow is only the placeholder's.
+    outerGround.visible = show;
     outerGround.position.y = show ? OUTER_GROUND_Y_PLACEHOLDER : OUTER_GROUND_Y_UNDER_MAP;
   };
 
   return {
     scene,
+    atmosphere,
     placeZone(zone) {
       scenery.position.set(zone.spawnX, 0, zone.spawnZ);
       zoneGround.scale.set(zone.width, zone.depth, 1);
@@ -399,85 +424,211 @@ export function createWorldScene(
       showPlaceholder(map === null);
       focus(zone.spawnX, zone.spawnZ);
     },
-    setZoneScene(zoneScene) {
+    setZoneScene(zoneScene, sceneCollision) {
       if (map && zoneScene && map.id === zoneScene.id) return;
       if (map) {
         map.terrain.dispose();
+        map.water.dispose();
+        disposeMountainRing(map.ring);
         map.props.dispose();
         map.signposts.dispose();
         map.cover?.dispose();
+        map.scatter.dispose();
+        map.landmarks.dispose();
+        map.waterfalls.dispose();
+        for (const remove of map.lights) remove();
         map = null;
+        atmosphere.setBiomeSampler(null);
       }
       if (zoneScene) {
-        const terrain = buildTerrain(zoneScene, assets, environment);
-        const props = createPropLayer(zoneScene, terrain.heightAt, assets);
-        const signposts = buildSignposts(zoneScene, label, terrain.heightAt);
-        scene.add(terrain.group, props.group, signposts.group);
+        // M6.2 (docs/milestones/M6.2.md §10): one height model for terrain, water, props, figures.
+        // Review fix: walkable cells keep the raw field (the rock relief only reshapes blocked rock).
+        const grid = sceneCollision ?? collision;
+        const reliefGrid = grid && gridFitsScene(grid, zoneScene) ? grid : null;
+        if (reliefGrid) collision = reliefGrid;
+        const heights = createTerrainHeights(zoneScene, undefined, { collision: reliefGrid });
+        const heightAt = (x: number, z: number) => terrainHeightAt(heights, x, z);
+        const uniforms = atmosphere.uniforms;
+        const terrain = createWorldTerrain(heights, {
+          assets,
+          environment,
+          uniforms,
+          props: zoneScene.props,
+        });
+        const water = createWaterLayer(heights, {
+          uniforms,
+          environment,
+          flowMps: assets?.visuals.water.flow_mps ?? 0.12,
+        });
+        const width = zoneScene.width_m;
+        const depth = zoneScene.depth_m;
+        const backdrop = zoneScene.props.filter(
+          (prop) => prop.x < 0 || prop.z < 0 || prop.x > width || prop.z > depth,
+        );
+        // Round 2: the massif steps back behind foothills near the zone's start town.
+        // (every zone's start town, like the other guide lookups: M6.2 has one zone).
+        const towns = Object.values(guide?.zones ?? {}).flatMap((zone) =>
+          zone.town ? [zone.town] : [],
+        );
+        const ring = createMountainRing(width, depth, heights.fieldAt, backdrop, uniforms, towns);
+        // Round 1: near ring faces share the terrain's rock and grass textures (medium/high).
+        terrain.whenTextured((layer) => {
+          const rock = layer('rock');
+          const grass = layer('grass');
+          setRingTextures(
+            ring,
+            rock?.texture ? { texture: rock.texture, mean: rock.mean } : null,
+            grass?.texture ? { texture: grass.texture, mean: grass.mean } : null,
+          );
+        });
+        // M6.2: hand-placed trees, bushes, rocks and reeds join the vegetation layer (merged sectors,
+        // near GLB set): the prop layer draws the buildings, ruins and the rest.
+        const props = createPropLayer(zoneScene, heightAt, assets, {
+          skipModels: VEGETATION_MODELS,
+        });
+        const signposts = buildSignposts(zoneScene, label, heightAt);
+        const scatter = createScatterLayer(heights, {
+          uniforms,
+          registry: assets?.registry ?? null,
+          visuals: assets?.visuals ?? null,
+          props: zoneScene.props,
+        });
+        scatter.setCollision(collision);
+        const areas = guideAreasOf(guide);
+        const landmarks = createLandmarks(zoneScene, heightAt, {
+          uniforms,
+          areas,
+          registerNightLight,
+        });
+        landmarks.setDiscovered(discovered);
+        const waterfalls = createWaterfalls(zoneScene, heightAt, uniforms, areas);
+        // Campfires light their surroundings at night (W4's light pool).
+        const lights = zoneScene.props
+          .filter((prop) => NIGHT_LIGHT_MODELS.has(prop.model))
+          .map((prop) =>
+            registerNightLight(
+              prop.x,
+              heightAt(prop.x, prop.z) + propSize(prop).height * 0.8,
+              prop.z,
+              0xff9a4a,
+              9,
+            ),
+          );
+        scene.add(
+          terrain.group,
+          water.group,
+          ring,
+          props.group,
+          signposts.group,
+          scatter.group,
+          landmarks.group,
+          waterfalls.group,
+        );
         // M4.3.1 ground cover: only with an environment and shipped assets (models load lazily).
         const cover =
           environment && assets
             ? createGroundCover(
-                coverContext(
-                  terrain.field,
-                  terrain.heightAt,
-                  zoneScene.props,
-                  environment.ground_cover,
-                ),
+                coverContext(heights.ground, heightAt, zoneScene.props, environment.ground_cover),
                 assets.registry,
               )
             : null;
         if (cover) scene.add(cover.group);
-        map = { id: zoneScene.id, terrain, props, signposts, cover };
+        if (heights.biome) atmosphere.setBiomeSampler(heights.biomeAt);
+        map = {
+          id: zoneScene.id,
+          heights,
+          terrain,
+          water,
+          ring,
+          props,
+          signposts,
+          cover,
+          scatter,
+          landmarks,
+          waterfalls,
+          lights,
+        };
         applyAssetQuality();
+        // Thicket fill needs the collision grid: the build module has it (same chunk the app's
+        // steering loads); a grid handed in by the world view wins.
+        const mapId = zoneScene.id;
+        loadMapCollision(mapId).then(
+          (grid) => {
+            if (grid && !collision && map?.id === mapId) {
+              collision = grid;
+              map.scatter.setCollision(grid);
+            }
+          },
+          () => {},
+        );
       }
       showPlaceholder(map === null);
     },
     heightAt(x, z) {
-      return map ? map.terrain.heightAt(x, z) : 0;
+      return map ? terrainHeightAt(map.heights, x, z) : 0;
+    },
+    heights() {
+      return map?.heights ?? null;
+    },
+    setCollisionGrid(grid) {
+      if (!grid) return;
+      collision = grid;
+      map?.scatter.setCollision(grid);
+    },
+    pendingWork() {
+      return map ? map.terrain.pendingTiles() + map.scatter.pending() : 0;
+    },
+    setDiscoveredWaystones(points) {
+      discovered = points;
+      map?.landmarks.setDiscovered(points);
+    },
+    setDiscoveredWaystoneIds(ids) {
+      discovered = guideWaystonesOf(guide)
+        .filter((entry) => ids.has(entry.id))
+        .map((entry) => ({ x: entry.x, z: entry.z }));
+      map?.landmarks.setDiscovered(discovered);
+    },
+    playWaystoneAwakening(waystoneId) {
+      const stone = guideWaystonesOf(guide).find((entry) => entry.id === waystoneId);
+      if (!stone) return;
+      map?.landmarks.awaken(stone.x, stone.z);
+      // M6.2 (W4): the burst of the atmosphere (beam, ring, sparks; blooms on `high`).
+      atmosphere.playAwakening(
+        stone.x,
+        map ? terrainHeightAt(map.heights, stone.x, stone.z) : 0,
+        stone.z,
+      );
     },
     focus,
     updateView(camera, target) {
-      sky?.follow(camera);
+      atmosphere.update(camera, target, performance.now());
+      if (map) {
+        // M6.2: lazy terrain tiles and vegetation sectors around the focus (≤ 1 job each per frame).
+        map.terrain.update(target.x, target.z);
+        // Round 2: vegetation detail follows a point a quarter of the way from the camera to the
+        // focus (vista shots keep GLB trees in their foreground; in play both are close).
+        map.scatter.update(
+          camera.x + (target.x - camera.x) * SCATTER_LOD_PULL,
+          camera.z + (target.z - camera.z) * SCATTER_LOD_PULL,
+          camera.x,
+          camera.z,
+          target.x,
+          target.z,
+        );
+        map.water.update();
+        map.landmarks.update(camera);
+        map.waterfalls.update(camera);
+        map.signposts.update(camera);
+      }
+      // Glowing prop parts (runes, windows, fires) follow the night and the clock.
+      syncPropAtmosphere(atmosphere.uniforms.uNightLights.value, atmosphere.uniforms.uTime.value);
       map?.cover?.update(target);
       map?.props.updateView(camera, target);
     },
     setQuality(next) {
       quality = next;
       applyAssetQuality();
-      fog.near = quality.fogNear;
-      fog.far = quality.fogFar;
-      if (sky) {
-        sky.mesh.visible = quality.skyDome;
-        sky.setRadius(quality.viewDistance * SKY_RADIUS_SHARE);
-      }
-      // PCF in three r187 (PCFSoft was removed): softness = the filter radius.
-      if (lighting) sun.shadow.radius = shadowRadiusOf(lighting, quality.shadowSoftness);
-      const size = quality.shadowMapSize;
-      const shadowsChanged = sun.castShadow !== quality.shadows;
-      const sizeChanged = sun.shadow.mapSize.x !== size || sun.shadow.mapSize.y !== size;
-      sun.castShadow = quality.shadows;
-      sun.shadow.mapSize.set(size, size);
-      // A null map is recreated by the renderer at the new size; without shadows it frees memory.
-      if (sizeChanged || !quality.shadows) {
-        sun.shadow.map?.dispose();
-        sun.shadow.map = null;
-      }
-      // Shadow state is compiled into the shader programs: recompile every material once.
-      if (shadowsChanged) markMaterialsForUpdate(scene);
+      atmosphere.setQuality(quality);
     },
   };
-}
-
-function markMaterialsForUpdate(root: Object3D): void {
-  const seen = new Set<Material>();
-  root.traverse((object) => {
-    if (!(object instanceof Mesh)) return;
-    const material = (object as Mesh).material;
-    const list = Array.isArray(material) ? material : [material];
-    for (const entry of list) {
-      if (seen.has(entry)) continue;
-      seen.add(entry);
-      entry.needsUpdate = true;
-    }
-  });
 }

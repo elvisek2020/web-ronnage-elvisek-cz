@@ -45,6 +45,17 @@ export interface ItemCatalog {
   eventMobColor: string;
   bagSlots: number;
   useCooldownS: number;
+  /**
+   * M4.10 (docs/milestones/M4.10.md §6): ground loot timings and radii for the drop markers
+   * (`balance.loot`, `balance.ui.loot_label_radius_m`). Presentation only.
+   */
+  loot: {
+    protectS: number;
+    despawnS: number;
+    expiryWarningS: number;
+    autoPickupRadiusM: number;
+    labelRadiusM: number;
+  };
 }
 
 /** The parts of a content bundle `itemCatalogOf` reads. */
@@ -53,10 +64,17 @@ export interface ItemCatalogSource {
   balance: {
     currency: { id: string; name_key: string };
     inventory: { slots: number; max_stack: number; use_cooldown_s: number };
+    loot: {
+      protect_s: number;
+      despawn_s: number;
+      expiry_warning_s: number;
+      auto_pickup_radius_m: number;
+    };
     ui: {
       rarity_colors: Record<Rarity, string>;
       rare_mob_color: string;
       event_mob_color?: string | undefined;
+      loot_label_radius_m: number;
     };
   };
 }
@@ -105,5 +123,12 @@ export function itemCatalogOf(bundle: ItemCatalogSource): ItemCatalog {
     eventMobColor: balance.ui.event_mob_color ?? balance.ui.rare_mob_color,
     bagSlots: balance.inventory.slots,
     useCooldownS: balance.inventory.use_cooldown_s,
+    loot: {
+      protectS: balance.loot.protect_s,
+      despawnS: balance.loot.despawn_s,
+      expiryWarningS: balance.loot.expiry_warning_s,
+      autoPickupRadiusM: balance.loot.auto_pickup_radius_m,
+      labelRadiusM: balance.ui.loot_label_radius_m,
+    },
   };
 }

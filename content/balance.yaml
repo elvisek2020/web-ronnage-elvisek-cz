@@ -20,14 +20,20 @@ inventory:
 # pickup_range_m walks there first (up to approach_max_m, like an attack approach); `G` (key registry `pickup`) picks up
 # the nearest pickable drop within nearest_radius_m. Several drops of one kill lie on a small spiral
 # (scatter_radius_m). max_ground_items is a zone safety cap (the oldest drop goes first).
+# M4.10 (ADR 0035): drops live 15 s (despawn_s; the protection protect_s must stay shorter, so the
+# others get a 5 s window); a living character with automatic pickup on (default, client setting
+# „Automaticky sbírat kořist“) takes every drop it may take within auto_pickup_radius_m without
+# walking; the last expiry_warning_s seconds the drop blinks (state `expiring`).
 loot:
-  protect_s: 30
-  despawn_s: 120
+  protect_s: 10
+  despawn_s: 15
   pickup_range_m: 2.5
   approach_max_m: 30
   nearest_radius_m: 12
   scatter_radius_m: 0.9
   max_ground_items: 400
+  auto_pickup_radius_m: 3.5
+  expiry_warning_s: 5
 
 # The single MVP currency ("zlaťáky"); its display texts live in i18n/cs.yaml. M5: mobs drop it
 # (drop tables `currency`), it lies on the ground like an item and is counted per character.
@@ -37,7 +43,8 @@ currency:
 
 # Character creation (M1). One race in the MVP, so there is no race entity yet.
 character:
-  max_per_account: 1
+  # M4.9: up to three characters per account (lobby "Nová postava"; no deletion yet).
+  max_per_account: 3
   # Letters only (incl. Czech diacritics), no spaces or digits.
   name: { min_length: 3, max_length: 16 }
   # Compared case-insensitively and without diacritics; write lower-case a-z.
@@ -158,6 +165,13 @@ ai:
   wander_pause_s: { min: 4, max: 10 }
   # Strolling speed as a share of the mob's move_speed.
   wander_speed_factor: 0.4
+  # M6.2 (docs/milestones/M6.2.md §7.2): an idle mob with no living player within radius_m (by
+  # AOI cells of 32 m: 64 m = 2 cells) skips its decision and looks again after think_interval_ms.
+  # Fighting, returning, fleeing and marching mobs always think. Saves most of the AI cost of the
+  # ~325 mobs of the 1024 m world.
+  dormancy:
+    radius_m: 64
+    think_interval_ms: 2000
 
 # Levels and experience (M4, sim module `progression`). XP is kept per level: a character has
 # `xp` points inside its level and levels up when xp reaches xp_to_next of that level.
@@ -225,6 +239,8 @@ ui:
   # M5.1 (ADR 0033): nameplate colour of town invasion mobs (MobState.eventMob), with an own
   # marker so colour is never the only cue.
   event_mob_color: '#e0703a'
+  # M4.10: drops this close to the own character always show a short label (others only with Alt).
+  loot_label_radius_m: 6
 
 # Skills (M7, ADR 0031, sim modules `skills` and `effects`; formulas `resolveSkillDamage`,
 # `skillHealAmount`, `periodicAmount`, `composeModifiers` in packages/shared/src/skills.ts).
@@ -245,5 +261,23 @@ skills:
   mob_use_chance: 0.35
   # Taking damage interrupts a cast (false: only own movement, death, a lost target or no mana do).
   interrupt_on_damage: false
-  # Slots of the action bar (hotbar): 1 attack, 2 sit, 3-5 the first class skills by default.
-  hotbar_slots: 5
+  # Slots of the action bar (hotbar, M4.9: 10, keys 1-9 and 0): 1 attack, 2 sit, then the class
+  # skills in skill book order by default (characters without a saved bar).
+  hotbar_slots: 10
+
+# M6.2 "Větší svět" (ADR 0040, docs/milestones/M6.2.md §6): waystones (cestovní kameny) and
+# discoveries. Walking within waystone_discover_radius_m of a stone discovers it for good; standing
+# within waystone_use_radius_m of a discovered stone, a living, standing character out of combat
+# channels waystone_channel_s seconds and jumps to another discovered stone (free). Own movement, an
+# attack, a skill, a hit taken or death interrupt the channel. After a jump the next one waits
+# waystone_cooldown_s (not saved: a relog clears it). The character lands on a free spot of the ring
+# around the target stone. Discovery checks run every discovery_check_interval_ticks ticks (10 Hz).
+world:
+  waystone_discover_radius_m: 8
+  waystone_use_radius_m: 5
+  waystone_channel_s: 4
+  waystone_cooldown_s: 60
+  # Hook for later (needs an inventory ledger flow); must stay 0 in M6.2.
+  waystone_fee_gold: 0
+  waystone_arrival_ring_m: { min: 2, max: 4 }
+  discovery_check_interval_ticks: 5

@@ -43,6 +43,26 @@ CLI zapisuje tabulku `maintenance_window` (nejvýš jedno otevřené okno, čás
 
 Monitor sdílí room (oznámení, odmítání joinů) i HTTP (`GET /api/meta`).
 
+## Ohlášení a zrušení z menu správce (M4.10)
+
+Kromě CLI může okno ohlásit a zrušit **admin** ve hře (panel „Správa hry“ → Údržba,
+`gm_command maintenance_announce {inS, reason?}` / `maintenance_cancel`; gm dostane `admin_only`).
+Podrobnosti toku a auditu: [gm.md](gm.md) „Menu správce“, [ADR 0037](../adr/0037-admin-menu.md).
+
+- `index.ts` vytvoří jeden Drizzle `MaintenanceRepository` a předá ho monitoru i room
+  (`ZoneRoomDeps.maintenanceRepository`); `rooms/zone-admin.ts` (`ZoneAdmin`) ho volá. Bez něj
+  (nebo bez monitoru) odpoví příkazy `maintenance_disabled`.
+- Stejná validace jako CLI: `inS` v mezích `MAINTENANCE_LIMITS` (10 s – 24 h, Zod schéma
+  v `@ronnage/protocol`), důvody `MAINTENANCE_REASONS`; nejvýš jedno otevřené okno (`already_open`
+  → `maintenance_open {at}`).
+- `announced_by` / `cancelled_by` = `gm:<jméno postavy>` (vedle `cli[:operátor]` z CLI; sloupce jsou
+  volný text, žádná migrace). CLI `status`/`history` je ukazuje beze změny přes `terminalSafe`
+  (nahrazuje jen řídicí znaky, česká jména projdou).
+- Před kontrolou i po úspěchu room zavolá `monitor.pollNow()`, takže oznámení `scheduled`
+  / `cancelled` dorazí do jednoho ticku, ne až po `MAINTENANCE_POLL_INTERVAL_S`. Zónu nikdy
+  nezavírá sama: drain v čase T dělá `ZoneMaintenance` jako u okna z CLI.
+- Každý pokus je v `gm_audit` (audit před účinkem; souběh s CLI nebo chyba DB = druhý řádek).
+
 ## Fáze zóny (`ZoneMaintenance`)
 
 Posluchač monitoru si jen zapamatuje poslední okno, všechny přechody dělá `tick(now)` na konci
@@ -94,7 +114,9 @@ posluchačů, chyba pollu, žádné překrývání, `isClosed`/`info`), `zone-ma
 krátká okna v reálném čase: oznámení po `welcome`, připomínky, `closing` → `error` 4010 → zavření,
 uložení před zavřením i pro linger a čekající obnovení, join 4010, zrušení po T),
 `zone-room-shutdown.test.ts` (SIGTERM s pomalým ukládáním), `shutdown-save.db.test.ts`
-(PostgreSQL, `describe.skipIf(!DATABASE_URL)`), `packages/protocol/src/maintenance.test.ts`.
+(PostgreSQL, `describe.skipIf(!DATABASE_URL)`), `packages/protocol/src/maintenance.test.ts`;
+M4.10: `zone-admin.test.ts` a `zone-room-admin.test.ts` (ohlášení a zrušení z menu správce přes
+skutečný monitor nad paměťovým repozitářem).
 
 ## Známá omezení
 

@@ -1,0 +1,26 @@
+# M6.2 (marsh, docs/world/greenhollow-world.md §9): Peat snake: poisonous bite.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (snake) and rank (normal).
+id: mob.peat_snake
+name_key: mob.peat_snake.name
+level: 9
+appearance: { model: snake, color: '#4a3b2c', scale: 1.05 }
+stats:
+  {
+    hp: 295,
+    mp: 0,
+    patk: 29,
+    pdef: 21,
+    matk: 0,
+    mdef: 17,
+    atk_speed: 1.1,
+    move_speed: 4.2,
+    attack_range: 1.6,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26 }
+xp: 435
+sp: 36
+drop_table: drop.peat_snake
+respawn_s: 30
+skills: [skill.venom_bite]

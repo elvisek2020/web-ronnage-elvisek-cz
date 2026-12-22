@@ -80,6 +80,8 @@ export const TEST_ITEM_CATALOG: ItemCatalog = {
   eventMobColor: '#e0703a',
   bagSlots: 40,
   useCooldownS: 10,
+  // M4.10: as content/balance.yaml (loot) and balance.ui.loot_label_radius_m.
+  loot: { protectS: 10, despawnS: 15, expiryWarningS: 5, autoPickupRadiusM: 3.5, labelRadiusM: 6 },
 };
 
 /**

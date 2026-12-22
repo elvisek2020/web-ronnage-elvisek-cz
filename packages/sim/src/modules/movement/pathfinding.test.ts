@@ -6,14 +6,30 @@ import { describe, expect, it } from 'vitest';
 import { createTestContent, createTestMap, createTestZone } from '../../testing';
 import { isCellWalkable, navGridFor, type GridCell, type NavGrid } from '../spatial';
 import {
-  findPath,
+  findPath as findPathWindowed,
   hasLineOfSight,
   pathCostBound,
+  pathScratchCells,
+  searchWindow,
   smoothPath,
   STEP_COST,
   truncatePath,
+  WINDOW_REQUIRED_CELLS,
 } from './index';
-import { pathLength } from './pathfinding';
+import { findPathFullGrid, pathLength } from './pathfinding';
+
+/**
+ * M6.2 (§7.1): every search of these tests runs windowed AND over the whole grid; the results
+ * (cells, failure reason, expansions) must be identical.
+ */
+function findPath(
+  ...args: Parameters<typeof findPathWindowed>
+): ReturnType<typeof findPathWindowed> {
+  const windowed = findPathWindowed(...args);
+  const full = findPathFullGrid(...args);
+  expect(windowed).toEqual(full);
+  return windowed;
+}
 
 /** Grid from ASCII rows (`#` blocked), via a test zone + compiled test map. */
 function gridOf(rows: readonly string[]): NavGrid {
@@ -416,5 +432,88 @@ describe('truncatePath (M4.2, ADR 0012)', () => {
 
   it('given an empty input, returns an empty path', () => {
     expect(truncatePath([], 5)).toEqual([]);
+  });
+});
+
+/** Deterministic integer hash (xorshift-multiply), for obstacle grids without Math.random. */
+function hash(a: number, b: number, seed: number): number {
+  let h = (a * 374761393 + b * 668265263 + seed * 2246822519) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/** ASCII rows with ~`density` blocked cells, a few walls and a gap pattern. */
+function noisyRows(cols: number, rows: number, density: number, seed: number): string[] {
+  return Array.from({ length: rows }, (_, r) =>
+    Array.from({ length: cols }, (_, c) => {
+      if (c % 23 === 11 && r % 17 !== 3) return '#'; // long walls with gaps
+      return hash(c, r, seed) % 1000 < density * 1000 ? '#' : '.';
+    }).join(''),
+  );
+}
+
+describe('movement.findPath windowed (M6.2 §7.1)', () => {
+  it('the window holds every cell a cost-bounded search can touch, clamped to the grid', () => {
+    const grid = gridOf(Array.from({ length: 40 }, () => '.'.repeat(60)));
+    expect(searchWindow(grid, cell(30, 20), 5_000)).toEqual({ c0: 24, r0: 14, c1: 36, r1: 26 });
+    expect(searchWindow(grid, cell(2, 1), 5_500)).toEqual({ c0: 0, r0: 0, c1: 9, r1: 8 });
+    expect(searchWindow(grid, cell(2, 1), Number.POSITIVE_INFINITY)).toEqual({
+      c0: 0,
+      r0: 0,
+      c1: 59,
+      r1: 39,
+    });
+  });
+
+  it('given random obstacle grids and cost bounds, returns exactly the full-grid results', () => {
+    let compared = 0;
+    for (const seed of [1, 2, 3]) {
+      const grid = gridOf(noisyRows(90, 70, 0.22, seed));
+      for (let k = 0; k < 40; k++) {
+        const start = cell(hash(k, 1, seed) % 90, hash(k, 2, seed) % 70);
+        const goal = cell(hash(k, 3, seed) % 90, hash(k, 4, seed) % 70);
+        for (const maxCost of [3_000, 12_000, 40_000, 95_000, undefined]) {
+          const limits = maxCost === undefined ? { maxNodes: 4_000 } : { maxNodes: 4_000, maxCost };
+          const windowed = findPathWindowed(grid, start, goal, limits);
+          expect(windowed).toEqual(findPathFullGrid(grid, start, goal, limits));
+          compared += 1;
+        }
+      }
+    }
+    expect(compared).toBe(3 * 40 * 5);
+  });
+
+  it('given a bounded search near the grid edge and the node cap, results stay identical', () => {
+    const grid = gridOf(noisyRows(50, 50, 0.3, 9));
+    for (const [start, goal] of [
+      [cell(0, 0), cell(12, 9)],
+      [cell(49, 49), cell(30, 41)],
+      [cell(0, 49), cell(20, 30)],
+    ] as const) {
+      for (const maxNodes of [1, 7, 60, 5_000]) {
+        const limits = { maxNodes, maxCost: 30_000 };
+        expect(findPathWindowed(grid, start, goal, limits)).toEqual(
+          findPathFullGrid(grid, start, goal, limits),
+        );
+      }
+    }
+  });
+
+  it('given a grid above 1 M cells, needs maxCost and allocates only the window', () => {
+    const size = 1100; // 1.21 M cells
+    expect(size * size).toBeGreaterThan(WINDOW_REQUIRED_CELLS);
+    const grid = gridOf(Array.from({ length: size }, () => '.'.repeat(size)));
+    expect(() => findPathWindowed(grid, cell(500, 500), cell(510, 505), LIMITS)).toThrow(/maxCost/);
+    const maxCost = pathCostBound(20, grid.cellSize); // 20 m bound = 40 cells x slack
+    const result = findPathWindowed(grid, cell(500, 500), cell(530, 520), {
+      maxNodes: 50_000,
+      maxCost,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.cells.at(-1)).toEqual(cell(530, 520));
+    expect(costOf(result.cells)).toBe(20 * STEP_COST.diagonal + 10 * STEP_COST.straight);
+    // The shared scratch never grows to the grid: it is sized by the largest window so far.
+    expect(pathScratchCells()).toBeLessThan(size * size);
   });
 });

@@ -90,6 +90,9 @@ describe('createWorldScene (M4.3 quality)', () => {
     expect(registry.prefetched).toEqual([]);
     world.setZoneScene(tinyScene());
     expect(registry.prefetched).toContain('world');
+    // M6.2: the vegetation layer (hand-placed trees included) loads its models around the focus.
+    for (let frame = 0; frame < 4; frame++)
+      world.updateView(new Vector3(2, 10, 8), new Vector3(2, 0, 1.5));
     await settle();
     expect(registry.requests).toContain('asset.tex_grass');
     expect(registry.requests).toContain('asset.tex_meadow');

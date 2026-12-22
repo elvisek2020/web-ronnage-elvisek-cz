@@ -1,0 +1,25 @@
+# M6.2 (ash_waste, docs/world/greenhollow-world.md §9): Slag boar.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (boar) and rank (normal).
+id: mob.slag_boar
+name_key: mob.slag_boar.name
+level: 18
+appearance: { model: boar, color: '#3c3530', scale: 1.2 }
+stats:
+  {
+    hp: 955,
+    mp: 0,
+    patk: 48,
+    pdef: 53,
+    matk: 0,
+    mdef: 43,
+    atk_speed: 0.9,
+    move_speed: 5,
+    attack_range: 1.7,
+  }
+ai: { type: aggressive, aggro_range: 7, leash_range: 30 }
+xp: 1190
+sp: 99
+drop_table: drop.slag_boar
+respawn_s: 35

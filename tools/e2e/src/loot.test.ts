@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import type { InventoryDeltaMessage, LootStateView } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import {
+  DropLifetime,
   applyInventoryDelta,
+  dropLifetimeProblems,
   inventoryFingerprint,
   itemAt,
   ownedDropsNear,
@@ -36,6 +38,7 @@ const drop = (id: number, ownerId: number, x: number, z: number): LootStateView 
   z,
   ownerId,
   isProtected: ownerId !== 0,
+  expiring: false,
 });
 
 describe('applyInventoryDelta', () => {
@@ -96,7 +99,92 @@ describe('inventory helpers', () => {
   });
 });
 
+describe('M4.10 drop lifetime', () => {
+  const rules = { protectS: 10, despawnS: 15, expiryWarningS: 5 };
+  const slack = { sightSlackMs: 2_500, lateSlackMs: 2_000 };
+  const state = (overrides: Partial<LootStateView> = {}): LootStateView => ({
+    ...drop(5, 7, 1, 1),
+    ...overrides,
+  });
+
+  function watch(events: Array<[number, LootStateView | undefined]>): DropLifetime {
+    const lifetime = new DropLifetime();
+    for (const [at, seen] of events) lifetime.observe(seen, at);
+    return lifetime;
+  }
+
+  it('accepts protection → unprotected → expiring → gone at the content timings', () => {
+    const lifetime = watch([
+      [1_000, state()],
+      [10_900, state({ ownerId: 0, isProtected: false })],
+      [10_950, state({ ownerId: 0, isProtected: false })],
+      [10_100 + 900, state({ ownerId: 0, isProtected: false })],
+      [10_000 + 1_000, state({ ownerId: 0, isProtected: false, expiring: true })],
+      [15_800, undefined],
+      [17_000, state()], // ignored once gone
+    ]);
+    expect(lifetime.done).toBe(true);
+    expect(lifetime.unprotectedAt).toBe(10_900);
+    expect(lifetime.expiringAt).toBe(11_000);
+    expect(lifetime.goneAt).toBe(15_800);
+    expect(dropLifetimeProblems(lifetime, rules, 7, slack)).toEqual([]);
+  });
+
+  it('names every deviation', () => {
+    expect(dropLifetimeProblems(new DropLifetime(), rules, 7, slack)).toEqual([
+      'the drop was never seen',
+    ]);
+    const never = watch([[0, state({ ownerId: 9, expiring: true })]]);
+    expect(dropLifetimeProblems(never, rules, 7, slack)).toEqual([
+      'at first sight ownerId 9 protected true, expected owner 7 protected',
+      'expiring already at first sight',
+      'the protection never ended',
+      'expiring after 0.0 s, expected from 10.0 s (despawn_s − expiry_warning_s)',
+      'still there 17.0 s after the first sight',
+    ]);
+    const early = watch([
+      [0, state()],
+      [3_000, state({ isProtected: false, ownerId: 0, expiring: true })],
+      [4_000, undefined],
+    ]);
+    expect(dropLifetimeProblems(early, rules, 7, slack)).toEqual([
+      'protection ended after 3.0 s, protect_s 10',
+      'expiring after 3.0 s, expected from 10.0 s (despawn_s − expiry_warning_s)',
+      'vanished after 4.0 s, despawn_s 15',
+    ]);
+    const late = watch([
+      [0, state()],
+      [12_500, state({ isProtected: false, ownerId: 0 })],
+      [18_000, undefined],
+    ]);
+    expect(dropLifetimeProblems(late, rules, 7, slack)).toEqual([
+      'protection ended only after 12.5 s, protect_s 10',
+      'never showed expiring',
+      'vanished only after 18.0 s, expected within despawn_s 15 + 2.0 s',
+    ]);
+  });
+});
+
 describe('loot scenario content', () => {
+  it('M4.10: the loot timings match balance.loot in content/balance.yaml', () => {
+    const balance = readFileSync(
+      fileURLToPath(new URL('../../../content/balance.yaml', import.meta.url)),
+      'utf8',
+    );
+    const block = /^loot:\n((?:[ \t]+.*\n?)+)/m.exec(balance)?.[1] ?? '';
+    const value = (key: string) =>
+      Number(new RegExp(`^\\s+${key}:\\s*([0-9.]+)`, 'm').exec(block)?.[1]);
+    expect(value('protect_s')).toBe(LOOT_CONTENT.rules.protectS);
+    expect(value('despawn_s')).toBe(LOOT_CONTENT.rules.despawnS);
+    expect(value('expiry_warning_s')).toBe(LOOT_CONTENT.rules.expiryWarningS);
+    expect(value('auto_pickup_radius_m')).toBe(LOOT_CONTENT.rules.autoPickupRadiusM);
+    // B must manage its checks and A its pickup well within the protection.
+    expect(LOOT_LIMITS.protectionMarginMs + LOOT_LIMITS.autoIdleMs).toBeLessThan(
+      (LOOT_CONTENT.rules.protectS * 1000) / 2,
+    );
+    expect(LOOT_LIMITS.standOnDropM).toBeLessThan(LOOT_CONTENT.rules.autoPickupRadiusM);
+  });
+
   it('wardenKitProblems accepts the kit and names every deviation', () => {
     expect(wardenKitProblems(KIT)).toEqual([]);
     expect(

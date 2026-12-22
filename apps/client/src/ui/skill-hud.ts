@@ -2,9 +2,10 @@
  * M7 (docs/milestones/M7.md §9.6–§9.7): cast bars and effect icon rows of the world HUD.
  * - Own cast bar above the action bar (from `cast` + a local timer; "Přerušeno" after an
  *   interrupted `cast_end`), the target frame's cast bar (from the target's `casting`/`castMs`).
- * - Effect rows: the own character's next to the HP orb, the target's inside the target frame.
- *   Icon from the skill catalog, remaining time, buff / debuff border colour plus shape (round =
- *   helpful, square = harmful) for colour-blind players, tooltip with name, kind and time.
+ * - Effect rows: the own character's above the HP gauge (M4.9; the HP orb before), the target's
+ *   inside the target frame. Icon from the skill catalog, remaining time, buff / debuff border
+ *   colour plus shape (round = helpful, square = harmful) for colour-blind players, tooltip with
+ *   name, kind and time.
  * The models are pure (`skills/skill-state.ts`); this module only renders them.
  */
 import type { SkillCatalog } from '@ronnage/content-schema';
@@ -92,7 +93,7 @@ interface IconView {
   skillId: string;
 }
 
-/** A row of effect icons (`self` next to the HP orb, `target` in the target frame). */
+/** A row of effect icons (`self` above the HP gauge, `target` in the target frame). */
 export function createEffectRow(t: Translate, variant: 'self' | 'target'): EffectRow {
   const element = el('div', {
     className: `effect-row effect-row--${variant}`,

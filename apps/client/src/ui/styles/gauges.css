@@ -1,0 +1,813 @@
+/*
+ * Own vitals of the world HUD (ui/combat-hud.ts, ui/vital-gauge.ts, ui/action-bar.ts,
+ * ui/hud-menu.ts). M4.9 (docs/milestones/M4.9.md §5.4–§5.5) brought the ten-slot action bar (keys
+ * 1–9, 0) between two tall rune crystals; M4.11 (docs/milestones/M4.11.md §3–§4, ADR 0043) lays
+ * the vitals out horizontally, as the player asked: one row above the bar with the red HP bar on
+ * the left, the round bronze level medallion in the middle and the blue MP bar on the right,
+ * mirrored so both drain towards the medallion. The own cast bar sits above that row, the own
+ * effect icons above the HP bar, and the window buttons (styles/hud-layout.css; round 2 of the
+ * polish: a separate group right of the bar, `--menu-gap` away, so they never read as skill slots
+ * 11–14; round 3 gave it the bar's own bronze box and square sockets). No inline styles (CSP): the liquid level is the
+ * custom property `--gauge-level` (0..1) set from script.
+ *
+ * Round 2 also scales the cluster with big screens (the slot, bar and medallion maxima rise at
+ * 1600 and 1900 px window width, media queries at the end) and keeps 24 px between the chat and
+ * the cluster.
+ *
+ * Placement: bottom centre (40 px from the bottom, 48 px while stacked; above the XP bar and the
+ * version label), never under the chat column (`.hud__left`, bottom left, the chat is
+ * `max(260px, min(400px, 40vw))` wide since M4.7): the action bar's centre moves right of the
+ * screen centre when the cluster would reach into that column. The minimap and the character
+ * panel own the top and stay clear. Everything sits inside `.hud`, so the M4.5 `--ui-scale` zoom
+ * scales it together with the chat.
+ *
+ * UI scale: viewport units inside the zoomed `.hud` are not divided by the zoom (a `vw` is a
+ * screen pixel fraction in local px, so it renders `--ui-scale` times wider), and the media
+ * queries below see the real window width. So the local HUD width is `100vw / --ui-scale`, and
+ * the cluster sizes itself from the room it really has: every size token is
+ * `max(<floor>, min(<breakpoint value>, <full-size value> × --fit))`, where `--fit` is that room
+ * divided by the full cluster width (718 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2 and the
+ * 199 px window button group: a 10 px gap and a box of 4 × 40 + 3 × 5 + 2 × 6 + 2).
+ *
+ * Stacking (M4.9, ten slots need room): when the room right of the chat is below
+ * `--cluster-min` (the cluster with 30 px slots, ~476 px), `--cluster-stacked` flips from 0px to
+ * 1px. The cluster then centres on the whole width (`--cluster-edge` drops to 8 px) and the left
+ * column (`.hud__left`, hud.css) lifts above it by `--cluster-lift` (the bar, the vitals row and
+ * one row of effect icons), so the chat sits above the cluster instead of under it. The tokens
+ * live on `.screen--world` so the left column and the chat list (chat.css) see them too. A step is
+ * a clamp of a huge multiple, and `max(<a>, <b> − step × 100000)` switches a length off.
+ */
+
+.screen--world {
+  /* Breakpoint values (the media queries below lower them) and floors. */
+  --slot-max: 46px;
+  --slot-gap-max: 5px;
+  --bar-pad-max: 6px;
+  --slot-min: 30px;
+  --vital-max: 24px;
+  --medal-max: 42px;
+  /* Bar slots (`balance.skills.hotbar_slots`; combat-hud.ts sets the real count on the cluster). */
+  --bar-slots: 10;
+  /* Full-size cluster width in px (see above) and the cluster width at the 30 px slot floor. */
+  --cluster-full: 718;
+  --cluster-min: 476px;
+  /* Right edge of the chat column plus a margin (ui/chat/chat.css `.chat` width; the same
+     unscaled `vw` as the chat, so both are in local px; round 2: 24 px of air). */
+  --chat-air: 24px;
+  --chat-edge: calc(12px + max(260px, min(400px, 40vw)) + var(--chat-air));
+  /* Local width of the zoomed HUD and the room right of the chat. Fix round 4: the stacking test
+     only asks for 8 px of air between the chat and the cluster (the cluster sits at its right-edge
+     limit, 14 px inside the screen, so the room is the width minus the chat's right edge, 8 px and
+     14 px). With the full 24 px of air the cluster stacked from UI scale 1.4 on 1280 × 720 and the
+     lifted left column became too short for the chat and the guide card. */
+  --hud-width: calc(100vw / var(--ui-scale, 1));
+  --cluster-room: calc(var(--hud-width) - var(--chat-edge) + var(--chat-air) - 22px);
+  /* 0px = beside the chat, 1px = stacked under the lifted chat column (centred). */
+  --cluster-stacked: clamp(0px, calc((var(--cluster-min) - var(--cluster-room)) * 1000), 1px);
+  --cluster-edge: max(8px, calc(var(--chat-edge) - var(--cluster-stacked) * 100000));
+  /* The room per px of the full-size cluster; a length, e.g. 0.6px = 60 % of the full size. */
+  --fit: calc((var(--hud-width) - var(--cluster-edge) - 14px) / var(--cluster-full));
+  --slot-size: max(var(--slot-min), min(var(--slot-max), 46 * var(--fit)));
+  --slot-gap: max(2px, min(var(--slot-gap-max), 5 * var(--fit)));
+  --bar-pad: max(3px, min(var(--bar-pad-max), 6 * var(--fit)));
+  /* Outer height of the action bar (a slot, the padding and the 1 px border). */
+  --bar-h: calc(var(--slot-size) + 2 * var(--bar-pad) + 2px);
+  /* The vitals row: bar height, the level medallion and the gap around it. */
+  --vital-h: max(16px, min(var(--vital-max), 24 * var(--fit)));
+  --medal: max(30px, min(var(--medal-max), 42 * var(--fit)));
+  --vital-gap: var(--slot-gap);
+  /* Window buttons (round 3): four square sockets a little smaller than a slot, in their own box
+     as tall as the bar, `--menu-gap` right of it (padding and border like the bar). */
+  --menu-count: 4;
+  --menu-btn: calc(var(--slot-size) * 0.87);
+  --menu-gap: max(6px, min(10px, 10 * var(--fit)));
+  --menu-block: calc(
+    var(--menu-gap) + var(--menu-count) * var(--menu-btn) + (var(--menu-count) - 1) *
+      var(--slot-gap) + 2 * var(--bar-pad) + 2px
+  );
+  /* Room between the vitals row and the bar frame. */
+  --vital-bar-gap: 7px;
+  /* How far the left column rises above its usual bottom (50 px) while stacked: the cluster
+     (bottom 48 px, the bar, 7 px, the vitals row, one 26 px effect icon row and gaps) plus 8 px,
+     minus 50 px. */
+  --cluster-lift: max(
+    0px,
+    calc(var(--bar-h) + var(--medal) + 43px - (1px - var(--cluster-stacked)) * 100000)
+  );
+}
+
+.combat-hud {
+  --bar-width: calc(
+    var(--bar-slots) * var(--slot-size) + (var(--bar-slots) - 1) * var(--slot-gap) + 2 *
+      var(--bar-pad) + 2px
+  );
+  /* The action bar's centre is the anchor: the window button frame is attached to its right. */
+  --cluster-left: calc(var(--bar-width) / 2);
+  --cluster-right: calc(var(--bar-width) / 2 + var(--menu-block));
+
+  position: absolute;
+  /* 8 px higher while stacked: the run pill and ping (bottom left) then sit under the HP bar. */
+  bottom: calc(40px + var(--cluster-stacked) * 8);
+  /* The bar centred on the screen, but right of the chat (or of the 8 px edge while stacked), and
+     the right edge (the window buttons) always stays 14 px inside the screen (round 3: 8 px read
+     as touching the edge at UI scale 1.2) (100% = local HUD
+     width). Round 2: the right-edge limit is applied last; with `max(50%, …)` outermost the
+     window buttons ran off the right edge while stacked (e.g. 1024 × 768 at UI scale 1.4). */
+  left: min(
+    max(50%, calc(var(--cluster-edge) + var(--cluster-left))),
+    calc(100% - var(--cluster-right) - 14px)
+  );
+  display: flex;
+  align-items: flex-end;
+  transform: translateX(calc(-1 * var(--cluster-left)));
+  pointer-events: none;
+}
+
+.combat-hud__center {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vital-bar-gap);
+  align-items: center;
+  width: var(--bar-width);
+}
+
+/* --- vitals row: HP bar, level medallion, MP bar ---------------------------------------------- */
+
+.vitals {
+  display: flex;
+  gap: var(--vital-gap);
+  align-items: center;
+  width: 100%;
+  height: var(--medal);
+}
+
+.gauge {
+  /* Rune cap at the outer end, the pointed inner tip, the fill anchor. */
+  --cap: calc(var(--vital-h) + 6px);
+  --tip: calc(var(--vital-h) * 0.35);
+
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--vital-h);
+  /* The frame is clipped, so its shadow is a filter on the unclipped parent. */
+  filter: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 3px 5px rgb(0 0 0 / 55%));
+  pointer-events: auto;
+  /* The text follows the bar's own width (container queries below, in local px). */
+  container-type: inline-size;
+}
+
+/* Bronze frame with a pointed inner end (towards the medallion); the outer end hides under the
+   rune cap. HP points right, MP (mirrored) left. */
+.gauge__frame {
+  position: absolute;
+  inset: 0 0 0 calc(var(--cap) / 2);
+  display: block;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--tip)) 0,
+    100% 50%,
+    calc(100% - var(--tip)) 100%,
+    0 100%
+  );
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 35%), transparent 18%, transparent 82%, rgb(0 0 0 / 30%)),
+    linear-gradient(180deg, #f1d68e 0%, #b08c45 24%, #5a4622 52%, #8f7238 76%, #e0c06c 100%);
+}
+
+.gauge--mp .gauge__frame {
+  inset: 0 calc(var(--cap) / 2) 0 0;
+  clip-path: polygon(var(--tip) 0, 100% 0, 100% 100%, var(--tip) 100%, 0 50%);
+}
+
+.gauge--mp .gauge__core {
+  inset: 2px calc(var(--cap) / 2) 2px 2px;
+}
+
+/* Dark smoky glass inside a 2 px bronze band and a 1 px dark rim. */
+/* The glass starts where the rune cap ends (the frame runs on under the cap), so the first
+   percent of health is never hidden behind the cap (`--cap` / 2 = the cap's part over the frame). */
+.gauge__core {
+  position: absolute;
+  inset: 2px 2px 2px calc(var(--cap) / 2);
+  display: block;
+  overflow: hidden;
+  clip-path: inherit;
+  background: linear-gradient(180deg, #24212a 0%, #0e0d12 55%, #060509 100%);
+  box-shadow: inset 0 0 0 1px #120d07;
+  isolation: isolate;
+}
+
+/* Engraved notches every tenth (a dark cut with a pale lower lip) and a faint diagonal rune
+   hatching, above the liquid: the bar reads as carved, not glossy. */
+.gauge__core::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0,
+      transparent calc(10% - 2px),
+      rgb(0 0 0 / 45%) calc(10% - 2px),
+      rgb(0 0 0 / 45%) calc(10% - 1px),
+      rgb(255 236 200 / 14%) calc(10% - 1px),
+      rgb(255 236 200 / 14%) 10%
+    ),
+    repeating-linear-gradient(
+      135deg,
+      transparent 0,
+      transparent 5px,
+      rgb(0 0 0 / 9%) 5px,
+      rgb(0 0 0 / 9%) 6px
+    );
+  pointer-events: none;
+}
+
+/* The liquid and the lagging damage trail: full-size layers clipped to the level from the inner
+   end, so the gradient stays put while the level moves. HP drains to the right, MP to the left. */
+.gauge__fill,
+.gauge__trail {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0 calc((1 - var(--gauge-level, 0)) * 100%) 0 0);
+}
+
+.gauge--mp .gauge__fill,
+.gauge--mp .gauge__trail {
+  clip-path: inset(0 0 0 calc((1 - var(--gauge-level, 0)) * 100%));
+}
+
+.gauge__fill {
+  z-index: 1;
+  transition: clip-path 0.3s cubic-bezier(0.25, 0.8, 0.3, 1);
+}
+
+/* What was just lost stays pale for a moment, then drains after the liquid (under the liquid,
+   so a heal hides it at once). */
+.gauge__trail {
+  z-index: 0;
+  transition: clip-path 0.6s ease-out 0.25s;
+}
+
+/* RonnAge palette, matte: deep madder / ember red for health, a runic teal-blue ink for mana. */
+.gauge--hp .gauge__fill {
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0%) 50%, rgb(30 4 2 / 40%)),
+    linear-gradient(180deg, #c8573c 0%, #a43a2a 38%, #7c2219 72%, #4c120d 100%);
+}
+
+.gauge--mp .gauge__fill {
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 0%) 50%, rgb(2 14 22 / 40%)),
+    linear-gradient(180deg, #4e9bb0 0%, #2c7590 38%, #1b5470 72%, #0d3046 100%);
+}
+
+/* The "damage ghost": what was just lost glows pale ember / pale ink, then drains after it. */
+.gauge--hp .gauge__trail {
+  background: linear-gradient(180deg, #f2c58f, #d9894f);
+}
+
+.gauge--mp .gauge__trail {
+  background: linear-gradient(180deg, #cfe9ee, #7fb3c2);
+}
+
+/* A soft sheen along the top edge (matte: no glossy highlight band). */
+.gauge__shine {
+  position: absolute;
+  inset: 1px 2px auto;
+  z-index: 2;
+  height: 30%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgb(255 240 220 / 12%), rgb(255 240 220 / 0%));
+  pointer-events: none;
+}
+
+/* Round rune cap at the outer end (icons.ts `rune_life` / `rune_mind`). */
+.gauge__cap {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: var(--cap);
+  height: var(--cap);
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 38%, #3a3122 0%, #120f0a 72%) padding-box,
+    linear-gradient(160deg, #f1d68e, #9a7a3b 45%, #4f3c1b 70%, #e0c06c) border-box;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 80%),
+    0 2px 5px rgb(0 0 0 / 60%);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.gauge--mp .gauge__cap {
+  right: 0;
+  left: auto;
+}
+
+.gauge__rune {
+  width: 74%;
+  height: 74%;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 95%));
+}
+
+.gauge--hp .gauge__rune {
+  color: #f0a58c;
+}
+
+.gauge--mp .gauge__rune {
+  color: #9fd3de;
+}
+
+.gauge--empty .gauge__rune {
+  color: rgb(233 228 216 / 35%);
+}
+
+/* The value, centred over the visible glass. */
+.gauge__text {
+  position: absolute;
+  top: 0;
+  right: var(--tip);
+  bottom: 0;
+  left: var(--cap);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: #fff;
+  /* Round 2: follows the bar height (13 px at 24 px, 15 px at 28 px), bolder. */
+  font-size: max(11px, min(15px, calc(var(--vital-h) * 0.55)));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 95%),
+    0 0 3px rgb(0 0 0 / 85%);
+}
+
+.gauge--mp .gauge__text {
+  right: var(--cap);
+  left: var(--tip);
+}
+
+.gauge[data-digits='5'] .gauge__text,
+.gauge[data-digits='6'] .gauge__text {
+  font-size: 11px;
+}
+
+/* Low health (< 30 %, `LOW_HP_PCT`): the frame glows and the liquid and the rune cap pulse
+   slowly (1.6 s); the world HUD also tints the screen edges (`.low-hp-vignette` below).
+   Round 2: the bronze frame and the cap ring turn ember red, so the state reads at a glance even
+   between two pulses (and with reduced motion, where only the static glow stays). */
+.gauge--low {
+  animation: gauge-low-pulse 1.6s ease-in-out infinite;
+}
+
+.gauge--low .gauge__frame {
+  background:
+    linear-gradient(90deg, rgb(0 0 0 / 30%), transparent 18%, transparent 82%, rgb(0 0 0 / 25%)),
+    linear-gradient(180deg, #ffb39a 0%, #d0533b 24%, #6e1a10 52%, #a8321f 76%, #f08a6a 100%);
+}
+
+.gauge--low .gauge__cap {
+  background:
+    radial-gradient(circle at 50% 38%, #4a1d14 0%, #160806 72%) padding-box,
+    linear-gradient(160deg, #ffb39a, #c4432c 45%, #5c140b 70%, #f08a6a) border-box;
+}
+
+.gauge--low .gauge__fill {
+  animation: gauge-low-fill 1.6s ease-in-out infinite;
+}
+
+/* Round 3: an ember edge inside the glass, so the low state reads even between two pulses and
+   with the screen edges almost clear. */
+.gauge--low .gauge__core {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 120 90 / 85%),
+    inset 0 0 8px rgb(230 60 40 / 55%);
+}
+
+.gauge--low .gauge__cap {
+  animation: gauge-low-cap 1.6s ease-in-out infinite;
+}
+
+.gauge--low .gauge__rune {
+  color: #ffc9b5;
+}
+
+@keyframes gauge-low-fill {
+  0%,
+  100% {
+    filter: brightness(1) saturate(1);
+  }
+
+  50% {
+    filter: brightness(1.55) saturate(1.25);
+  }
+}
+
+@keyframes gauge-low-cap {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 80%),
+      0 2px 5px rgb(0 0 0 / 60%);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(0 0 0 / 80%),
+      0 0 10px 2px rgb(230 70 50 / 85%);
+  }
+}
+
+/* Screen edge tint while health is low (combat-hud.ts; behind every HUD panel, no input).
+   Round 3 of the polish: only the outer edge is tinted (about the outer 12 % of the screen, the
+   middle stays clear so terrain and mobs keep their colours exactly when the player needs to read
+   them), capped at 40 % opacity and pulsing gently between 55 % and 100 % of that. The bar itself
+   carries the stronger signal (red frame, pulsing liquid and an ember edge on the glass). */
+.low-hp-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(
+      90deg,
+      rgb(160 20 12 / 85%),
+      transparent 12%,
+      transparent 88%,
+      rgb(160 20 12 / 85%)
+    ),
+    linear-gradient(
+      180deg,
+      rgb(160 20 12 / 70%),
+      transparent 14%,
+      transparent 86%,
+      rgb(160 20 12 / 85%)
+    );
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.4s ease,
+    visibility 0s linear 0.4s;
+}
+
+.low-hp-vignette--on {
+  visibility: visible;
+  animation: low-hp-vignette 2.4s ease-in-out infinite;
+  opacity: 0.4;
+  transition-delay: 0s;
+}
+
+@keyframes low-hp-vignette {
+  0%,
+  100% {
+    opacity: 0.22;
+  }
+
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes gauge-low-pulse {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 3px 5px rgb(0 0 0 / 55%))
+      drop-shadow(0 0 2px rgb(255 60 50 / 40%));
+  }
+
+  50% {
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 3px 5px rgb(0 0 0 / 55%))
+      drop-shadow(0 0 8px rgb(255 60 50 / 95%));
+  }
+}
+
+/* Visually hidden live note of the HP bar ("Zdraví dochází!"). */
+.gauge__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.combat-hud--dead .gauge {
+  filter: saturate(0.3) brightness(0.75) drop-shadow(0 3px 5px rgb(0 0 0 / 55%));
+}
+
+/* Level medallion between the bars (tooltip and name: `ui.hud_level.tooltip`, with the XP).
+   Round 3 of the polish: a little larger, with a small "ÚR." caption over the number, so it reads
+   as the level and not as the key hint of slot 1 under it. */
+.action-bar__level {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+  align-items: center;
+  justify-content: center;
+  width: var(--medal);
+  height: var(--medal);
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 35%, #463a25 0%, #15120c 75%) padding-box,
+    linear-gradient(160deg, #f1d68e, #9a7a3b 45%, #4f3c1b 70%, #e0c06c) border-box;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 80%),
+    inset 0 0 6px rgb(0 0 0 / 80%),
+    0 3px 8px rgb(0 0 0 / 60%);
+  color: var(--hud-accent);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 90%);
+  cursor: default;
+  pointer-events: auto;
+}
+
+.action-bar__level[hidden] {
+  display: none;
+}
+
+.action-bar__level-caption {
+  max-width: 80%;
+  /* The clipped box starts 0.25em above the text: the acute of "ÚR." was cut off on big screens. */
+  margin-top: calc(1px - 0.25em);
+  padding-top: 0.25em;
+  overflow: hidden;
+  white-space: nowrap;
+  color: rgb(241 214 142 / 75%);
+  font-size: max(7px, calc(var(--medal) * 0.19));
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.action-bar__level-value {
+  font-size: calc(var(--medal) * 0.38);
+  font-weight: 800;
+}
+
+/* --- action bar ---------------------------------------------------------------------------- */
+
+.action-bar {
+  display: flex;
+  gap: var(--slot-gap);
+  padding: var(--bar-pad);
+  border: 1px solid rgb(217 180 90 / 38%);
+  /* M4.11 round 2: the window buttons are a separate group right of it (styles/hud-layout.css). */
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgb(34 29 21 / 90%), rgb(12 10 8 / 94%));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 70%),
+    0 4px 12px rgb(0 0 0 / 55%),
+    inset 0 1px 0 rgb(255 255 255 / 6%);
+  pointer-events: auto;
+}
+
+.action-slot {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--slot-size);
+  height: var(--slot-size);
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgb(217 180 90 / 50%);
+  border-radius: 5px;
+  background: radial-gradient(circle at 50% 35%, #423b30 0%, #1c1914 80%);
+  box-shadow:
+    inset 0 0 8px rgb(0 0 0 / 85%),
+    inset 0 1px 0 rgb(255 255 255 / 8%);
+  color: var(--hud-fg);
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+
+.action-slot__icon {
+  width: 62%;
+  height: 62%;
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 90%));
+}
+
+.action-slot:not(.action-slot--disabled, .action-slot--empty):hover {
+  border-color: var(--hud-accent);
+  color: #fff;
+}
+
+.action-slot:not(.action-slot--disabled, .action-slot--empty):active {
+  transform: translateY(1px);
+}
+
+.action-slot:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.action-slot--disabled:not(.action-slot--empty) {
+  color: rgb(233 228 216 / 38%);
+  cursor: default;
+}
+
+.action-slot--disabled .action-slot__key {
+  opacity: 0.55;
+}
+
+/* M4.9: free slots show their key too, quieter. */
+.action-slot--empty .action-slot__key {
+  color: rgb(233 228 216 / 45%);
+  opacity: 1;
+}
+
+/* Key hint from the key registry (top right corner: 1…9, 0 by default). */
+.action-slot__key {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  max-width: calc(100% - 6px);
+  overflow: hidden;
+  color: var(--hud-accent);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow:
+    0 1px 1px rgb(0 0 0 / 95%),
+    0 0 2px rgb(0 0 0 / 95%);
+}
+
+/* Auto-attack runs. */
+.action-slot--attack.action-slot--active {
+  border-color: var(--hud-bad);
+  color: #ffd9d4;
+  box-shadow:
+    inset 0 0 0 1px var(--hud-bad),
+    inset 0 0 12px rgb(224 96 90 / 55%),
+    0 0 10px rgb(224 96 90 / 50%);
+  animation: action-slot-attack 1.2s ease-in-out infinite;
+}
+
+@keyframes action-slot-attack {
+  50% {
+    box-shadow:
+      inset 0 0 0 1px var(--hud-bad),
+      inset 0 0 16px rgb(224 96 90 / 75%),
+      0 0 14px rgb(224 96 90 / 70%);
+  }
+}
+
+/* Sitting. */
+.action-slot--sit.action-slot--active {
+  border-color: var(--hud-ok);
+  color: #dcf7df;
+  box-shadow:
+    inset 0 0 0 1px var(--hud-ok),
+    inset 0 0 12px rgb(111 207 122 / 45%),
+    0 0 8px rgb(111 207 122 / 40%);
+}
+
+/* A free slot (drop a skill from the book here). */
+.action-slot--empty {
+  border-style: dashed;
+  border-color: rgb(233 228 216 / 20%);
+  background: rgb(0 0 0 / 35%);
+  box-shadow: inset 0 0 6px rgb(0 0 0 / 70%);
+  cursor: default;
+}
+
+/* --- big screens (round 2) ---------------------------------------------------------------- */
+
+/* The maxima rise with the window, so the cluster keeps its share of a big screen (the sizes
+   still follow `--fit`, so a UI scale or a narrow room shrink them as before). */
+@media (width >= 1600px) {
+  .screen--world {
+    --slot-max: 50px;
+    --slot-gap-max: 6px;
+    --bar-pad-max: 7px;
+    --vital-max: 26px;
+    --medal-max: 44px;
+  }
+}
+
+@media (width >= 1900px) {
+  .screen--world {
+    --slot-max: 52px;
+    --vital-max: 28px;
+    --medal-max: 46px;
+  }
+
+  .action-slot__key {
+    font-size: 11px;
+  }
+}
+
+/* --- smaller screens ----------------------------------------------------------------------- */
+
+@media (width <= 960px) {
+  .screen--world {
+    --slot-max: 38px;
+    --slot-gap-max: 4px;
+    --bar-pad-max: 5px;
+  }
+}
+
+/* The chat narrows here (chat.css); with ten slots the cluster is stacked under it. */
+@media (width <= 720px) {
+  .screen--world {
+    --slot-max: 34px;
+    --slot-gap-max: 3px;
+    --bar-pad-max: 4px;
+    /* The narrower chat of chat.css (`min(300px, 60vw)`, at least 260px). */
+    --chat-air: 16px;
+    --chat-edge: calc(12px + max(260px, min(300px, 60vw)) + var(--chat-air));
+  }
+
+  .action-slot__key {
+    font-size: 9px;
+  }
+}
+
+/* Phones: smaller slots so ten still fit in one row. */
+@media (width <= 600px) {
+  .screen--world {
+    --slot-max: 30px;
+    --slot-min: 22px;
+    --slot-gap-max: 2px;
+    --bar-pad-max: 3px;
+  }
+}
+
+/*
+ * Bar text by the bar's own width (local px, so a UI scale or a small --fit shrink it too): ~237 px
+ * at full size, ~153 px at the 30 px slot floor, narrower on phones.
+ */
+@container (width < 150px) {
+  .gauge__text {
+    font-size: 11px;
+  }
+}
+
+@container (width < 110px) {
+  .gauge__text {
+    font-size: 10px;
+    letter-spacing: -0.02em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gauge__fill,
+  .gauge__trail,
+  .action-slot {
+    transition: none;
+  }
+
+  .gauge--low {
+    animation: none;
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 90%)) drop-shadow(0 3px 5px rgb(0 0 0 / 55%))
+      drop-shadow(0 0 6px rgb(255 60 50 / 85%));
+  }
+
+  .gauge--low .gauge__fill,
+  .gauge--low .gauge__cap {
+    animation: none;
+  }
+
+  .gauge--low .gauge__fill {
+    filter: brightness(1.3);
+  }
+
+  .low-hp-vignette--on {
+    animation: none;
+    opacity: 0.32;
+  }
+
+  .low-hp-vignette {
+    transition: none;
+  }
+
+  .action-slot--attack.action-slot--active {
+    animation: none;
+  }
+}

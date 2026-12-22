@@ -1,5 +1,5 @@
 import type { EntityId } from '../../core';
-import type { SteerEndReason, StopReason } from './types';
+import type { SteerEndReason, StopReason, TeleportReason } from './types';
 
 declare module '../../core/events' {
   interface SimEvents {
@@ -89,6 +89,19 @@ declare module '../../core/events' {
       x: number;
       z: number;
       tick: number;
+    };
+    /**
+     * M6.2 (ADR 0040, docs/milestones/M6.2.md §6.4): `teleport` moved the entity (waystone
+     * travel or a respawn point). Path and steering were stopped first (`movement.stopped` /
+     * `movement.steer_ended` emitted before), the heading is kept. Like `gm.teleported`, the server
+     * lets the owner's client snap; AOI picks the new position up in the same tick.
+     */
+    'movement.teleported': {
+      entity: EntityId;
+      x: number;
+      z: number;
+      heading: number;
+      reason: TeleportReason;
     };
   }
 }

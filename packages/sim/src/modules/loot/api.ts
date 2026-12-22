@@ -1,5 +1,5 @@
 import type { EntityId, World } from '../../core';
-import { Loot } from './components';
+import { AutoLoot, Loot } from './components';
 
 /** The drop component of a loot entity, undefined otherwise. */
 export function lootOf(world: World, entity: EntityId): Loot | undefined {
@@ -21,4 +21,13 @@ export function mayPickUp(loot: Loot, characterId: string, nowMs: number): boole
     loot.ownerCharacterId === characterId ||
     nowMs >= loot.protectUntilMs
   );
+}
+
+/**
+ * M4.10: whether the player picks up automatically (no `AutoLoot` component = on, ADR 0035 §2).
+ * False for entities that do not exist.
+ */
+export function autoLootEnabled(world: World, entity: EntityId): boolean {
+  if (!world.exists(entity)) return false;
+  return world.get(entity, AutoLoot)?.on ?? true;
 }

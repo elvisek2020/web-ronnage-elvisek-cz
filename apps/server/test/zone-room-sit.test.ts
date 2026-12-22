@@ -1,11 +1,13 @@
 import {
   type CombatEventsMessage,
+  type CombatRejectedMessage,
   ERROR_CODES,
   type MoveRejectedMessage,
   type PathMessage,
   type SelfMessage,
   type SitRejectedMessage,
   type SitStateMessage,
+  SIT_STAND_FIRST_I18N_KEY,
 } from '@ronnage/protocol';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -31,8 +33,10 @@ import {
 /**
  * Sitting through the room (M4.8.md §3, §8, ADR 0025): `sit` -> sim `rest.sit` -> diff-based
  * `sit_state {sitting, regenFactor, reason?}` to the owner, `PlayerState.sitting` for everyone,
- * `sit_rejected` for a refused sit, stand-ups by the sim (own movement or attack), the state again
- * after takeover and reconnection, never persisted. Needs the real `rest` bodies (writer W1).
+ * `sit_rejected` for a refused sit, stand-ups by the sim (own attack in reach), the state again
+ * after takeover and reconnection, never persisted. M4.9 (M4.9.md §6.4): own movement while seated
+ * is refused ("stand up first": `move_rejected immobile` / `combat_rejected out_of_range` with
+ * `error.sit_stand_first`) and never stands the character up.
  */
 const ZONE = COMBAT_ZONE.id;
 const TOWN = COMBAT_ZONE.spawn_point;
@@ -42,6 +46,18 @@ const SIT_TEST_TIMEOUT_MS = 20_000;
 
 let harness: RoomHarness;
 
+/**
+ * The combat arena without wandering (M4.9): the weak vole stays exactly at `WEAK_MOB_AT`, so
+ * "in reach" (≤ attack range + tolerance) and "out of reach" are deterministic for a seated player.
+ */
+function sitContent(): ReturnType<typeof combatContent> {
+  const content = combatContent();
+  return {
+    ...content,
+    balance: { ...content.balance, ai: { ...content.balance.ai, wander_radius_m: 0 } },
+  };
+}
+
 beforeAll(async () => {
   harness = await startRoomServer(({ tokens, characters }) =>
     testDeps({
@@ -49,7 +65,7 @@ beforeAll(async () => {
       characters,
       zoneId: ZONE,
       reconnectWindowS: RECONNECT_WINDOW_S,
-      content: combatContent(),
+      content: sitContent(),
     }),
   );
 });
@@ -90,7 +106,7 @@ async function livingWeakMob(player: Player): Promise<number> {
   return mobId;
 }
 
-describe('ZoneRoom sitting (M4.8)', () => {
+describe('ZoneRoom sitting (M4.8, M4.9)', () => {
   it('sends the initial sit_state without a reason, then sit/stand changes with command', async () => {
     const okBefore = await counterValue(harness.deps.metrics.sitRequests, { result: 'ok' });
     const commandStandsBefore = await counterValue(harness.deps.metrics.standUps, {
@@ -150,41 +166,138 @@ describe('ZoneRoom sitting (M4.8)', () => {
     await watcher.room.leave();
   });
 
-  it('stands up on an own move_to (reason action), not on a refused one', async () => {
+  it('M4.9: refuses an own move_to while seated (stand up first) and keeps sitting', async () => {
+    const moveBefore = await counterValue(harness.deps.metrics.standFirstRefusals, {
+      intent: 'move',
+    });
+    const immobileBefore = await counterValue(harness.deps.metrics.pathSearches, {
+      result: 'immobile',
+    });
     const actionBefore = await counterValue(harness.deps.metrics.standUps, { reason: 'action' });
     const player = await joinAt(TOWN.x, TOWN.z);
     await player.log.next<SitStateMessage>('sit_state');
     player.room.send('sit', { sit: true });
     await player.log.next<SitStateMessage>('sit_state', 2);
 
-    // A refused move (outside the zone) never starts a path: the character keeps sitting.
-    player.room.send('move_to', { x: -5, z: TOWN.z, seq: 1 });
-    const rejected = await player.log.next<MoveRejectedMessage>('move_rejected');
-    expect(rejected).toMatchObject({ seq: 1, reason: 'out_of_bounds' });
+    player.room.send('move_to', { x: TOWN.x + 6, z: TOWN.z, seq: 1 });
+    await expect(player.log.next<MoveRejectedMessage>('move_rejected')).resolves.toEqual({
+      seq: 1,
+      reason: 'immobile',
+      i18nKey: SIT_STAND_FIRST_I18N_KEY,
+    });
     await sleep(300);
     expect(sitStates(player)).toHaveLength(2);
+    expect(player.log.all<PathMessage>('path')).toEqual([]);
     expect(playerOf(player.room, player.self)?.sitting).toBe(true);
-
-    player.room.send('move_to', { x: TOWN.x + 6, z: TOWN.z, seq: 2 });
-    await expect(player.log.next<SitStateMessage>('sit_state', 3)).resolves.toEqual({
-      sitting: false,
-      regenFactor: FACTOR,
-      reason: 'action',
-    });
-    await eventually(() =>
-      expect(player.log.all<PathMessage>('path').some((p) => p.seq === 2)).toBe(true),
+    expect(playerOf(player.room, player.self)?.moving).toBe(false);
+    expect(await counterValue(harness.deps.metrics.standFirstRefusals, { intent: 'move' })).toBe(
+      moveBefore + 1,
     );
-    await eventually(() => expect(playerOf(player.room, player.self)?.sitting).toBe(false));
+    expect(await counterValue(harness.deps.metrics.pathSearches, { result: 'immobile' })).toBe(
+      immobileBefore + 1,
+    );
     expect(await counterValue(harness.deps.metrics.standUps, { reason: 'action' })).toBe(
-      actionBefore + 1,
+      actionBefore,
+    );
+    await player.room.leave();
+  });
+
+  it('M4.9: refuses a new steer intent while seated; its heartbeats change nothing', async () => {
+    const steerBefore = await counterValue(harness.deps.metrics.standFirstRefusals, {
+      intent: 'steer',
+    });
+    const player = await joinAt(TOWN.x, TOWN.z);
+    await player.log.next<SitStateMessage>('sit_state');
+    player.room.send('sit', { sit: true });
+    await player.log.next<SitStateMessage>('sit_state', 2);
+
+    player.room.send('steer', { angle: 16384, seq: 5 });
+    await expect(player.log.next<MoveRejectedMessage>('move_rejected')).resolves.toEqual({
+      seq: 5,
+      reason: 'immobile',
+      i18nKey: SIT_STAND_FIRST_I18N_KEY,
+    });
+    // Heartbeats of the refused intent (same seq) never revive it and are not answered again.
+    for (let i = 0; i < 4; i++) {
+      await sleep(200);
+      player.room.send('steer', { angle: 16384, seq: 5 });
+    }
+    await sleep(300);
+    expect(player.log.all<MoveRejectedMessage>('move_rejected')).toHaveLength(1);
+    expect(sitStates(player)).toHaveLength(2);
+    expect(playerOf(player.room, player.self)?.sitting).toBe(true);
+    expect(playerOf(player.room, player.self)?.moving).toBe(false);
+    // Releasing the keys is always fine.
+    player.room.send('steer', { angle: null, seq: 5 });
+    await sleep(200);
+    expect(player.log.all<MoveRejectedMessage>('move_rejected')).toHaveLength(1);
+    expect(await counterValue(harness.deps.metrics.standFirstRefusals, { intent: 'steer' })).toBe(
+      steerBefore + 1,
     );
     await player.room.leave();
   });
 
   it(
-    'stands up when the seated character starts an attack (reason action)',
+    'M4.9: refuses a seated attack on a mob out of reach with out_of_range (stand up first)',
     async () => {
-      const player = await joinAt(WEAK_MOB_AT.x + 3, WEAK_MOB_AT.z);
+      const attackBefore = await counterValue(harness.deps.metrics.standFirstRefusals, {
+        intent: 'attack',
+      });
+      // The vole does not wander here (sitContent): 16 m is far out of reach.
+      const player = await joinAt(WEAK_MOB_AT.x + 16, WEAK_MOB_AT.z);
+      await player.log.next<SitStateMessage>('sit_state');
+      const mobId = await livingWeakMob(player);
+      player.room.send('sit', { sit: true });
+      await player.log.next<SitStateMessage>('sit_state', 2);
+      player.room.send('attack', { entityId: mobId, seq: 1 });
+      await expect(player.log.next<CombatRejectedMessage>('combat_rejected')).resolves.toEqual({
+        action: 'attack',
+        reason: 'out_of_range',
+        i18nKey: SIT_STAND_FIRST_I18N_KEY,
+      });
+      await sleep(300);
+      expect(sitStates(player)).toHaveLength(2);
+      expect(player.log.all('auto_attack')).toEqual([]);
+      expect(playerOf(player.room, player.self)?.sitting).toBe(true);
+      expect(
+        await counterValue(harness.deps.metrics.standFirstRefusals, { intent: 'attack' }),
+      ).toBe(attackBefore + 1);
+      await player.room.leave();
+    },
+    SIT_TEST_TIMEOUT_MS,
+  );
+
+  it('M4.9: standing up first (sit false) lets the next move_to walk (reason command)', async () => {
+    const actionBefore = await counterValue(harness.deps.metrics.standUps, { reason: 'action' });
+    const player = await joinAt(TOWN.x, TOWN.z);
+    await player.log.next<SitStateMessage>('sit_state');
+    player.room.send('sit', { sit: true });
+    await player.log.next<SitStateMessage>('sit_state', 2);
+
+    // Same tick on the server: commands keep their order, so this is "stand up, then walk".
+    player.room.send('sit', { sit: false });
+    player.room.send('move_to', { x: TOWN.x + 6, z: TOWN.z, seq: 2 });
+    await expect(player.log.next<SitStateMessage>('sit_state', 3)).resolves.toEqual({
+      sitting: false,
+      regenFactor: FACTOR,
+      reason: 'command',
+    });
+    await eventually(() =>
+      expect(player.log.all<PathMessage>('path').some((p) => p.seq === 2)).toBe(true),
+    );
+    expect(player.log.all('move_rejected')).toEqual([]);
+    await eventually(() => expect(playerOf(player.room, player.self)?.sitting).toBe(false));
+    expect(await counterValue(harness.deps.metrics.standUps, { reason: 'action' })).toBe(
+      actionBefore,
+    );
+    await player.room.leave();
+  });
+
+  it(
+    'stands up when the seated character starts an attack in reach (reason action)',
+    async () => {
+      // M4.9: in reach (1.5 m ≤ attack range 2 + tolerance 0.5): no approach path is needed.
+      const player = await joinAt(WEAK_MOB_AT.x + 1.5, WEAK_MOB_AT.z);
       await player.log.next<SitStateMessage>('sit_state');
       const mobId = await livingWeakMob(player);
       player.room.send('sit', { sit: true });

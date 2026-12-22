@@ -524,6 +524,9 @@ importers:
       '@ronnage/content-schema':
         specifier: workspace:*
         version: link:../../packages/content-schema
+      '@ronnage/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
     devDependencies:
       '@types/node':
         specifier: ^26.6.12

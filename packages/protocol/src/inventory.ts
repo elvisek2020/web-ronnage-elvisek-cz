@@ -182,6 +182,7 @@ export const LOOT_REJECT_REASONS = {
   not_owner: { i18nKey: 'error.loot.not_owner' },
   /** Somebody else is picking it up right now. */
   claimed: { i18nKey: 'error.loot.claimed' },
+  /** M4.9: also a seated picker out of `pickup_range_m` (i18nKey `SIT_STAND_FIRST_I18N_KEY`). */
   out_of_range: { i18nKey: 'error.loot.out_of_range' },
   unreachable: { i18nKey: 'error.loot.unreachable' },
   inventory_full: { i18nKey: 'error.loot.inventory_full' },
@@ -199,6 +200,13 @@ export interface LootRejectedMessage {
   lootId: number | null;
   reason: LootRejectReason;
   i18nKey: string;
+  /**
+   * M4.10 (protocol v10): true when the refusal comes from the AUTOMATIC pickup (`inventory_full`,
+   * `failed` (the DB refused the automatic claim; not retried automatically) or `claimed`, at most
+   * once per drop and character); absent for manual pickups. The client shows it as a quiet line
+   * (no error sound).
+   */
+  auto?: true;
 }
 
 /** Why an inventory action was refused (to the actor only). */
@@ -271,6 +279,12 @@ export interface LootStateView {
    * client shows a protected drop as its own only when `ownerId` is its own entity.
    */
   readonly isProtected: boolean;
+  /**
+   * M4.10 (protocol v10, ADR 0035 §4): true during the last `balance.loot.expiry_warning_s` seconds
+   * before the drop despawns (set once, never reset; a drop claimed by a pending pickup keeps it).
+   * The client fades / blinks the drop and its label. No clock sync needed.
+   */
+  readonly expiring: boolean;
 }
 
 /** Map key of a drop in `ZoneStateView.loot`. */

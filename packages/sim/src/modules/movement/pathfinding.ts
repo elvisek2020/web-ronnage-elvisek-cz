@@ -31,43 +31,90 @@ export type PathSearchResult =
   | { ok: false; reason: PathSearchFailure; expanded: number };
 
 /**
- * Per-grid scratch arrays, reused across searches so a search does not allocate (and clear)
- * cols x rows arrays. `stamp[i] === generation` marks a cell touched by the current search, so
- * stale values of earlier searches are never read: results do not depend on previous calls.
+ * M6.2 (docs/milestones/M6.2.md §7.1): above this many grid cells a search MUST carry `maxCost`
+ * (the windowed scratch never covers a whole 2048 x 2048 grid; every production caller passes one).
+ */
+export const WINDOW_REQUIRED_CELLS = 1_000_000;
+
+/**
+ * Search scratch, shared by all grids and reused across searches (M6.2 §7.1, windowed A*): the
+ * arrays are indexed by the LOCAL row-major index of the search window and grow to the largest
+ * window seen (with the M6.2 limits about 883^2 cells = 15.6 MB, instead of 20 B per cell of the
+ * whole grid). `stamp[i] === generation` marks a cell touched by the current search, so stale
+ * values of earlier searches are never read: results do not depend on previous calls. One shared
+ * instance is safe because a search runs synchronously to completion.
  */
 interface Scratch {
   generation: number;
-  readonly stamp: Uint32Array;
-  readonly closed: Uint32Array;
-  readonly g: Float64Array;
-  readonly parent: Int32Array;
+  capacity: number;
+  stamp: Uint32Array;
+  closed: Uint32Array;
+  g: Float64Array;
+  parent: Int32Array;
   readonly open: OpenHeap;
 }
 
-const scratchByGrid = new WeakMap<NavGrid, Scratch>();
+/** Created on first use (the heap class is declared below). */
+let scratch: Scratch | null = null;
 
-function scratchFor(grid: NavGrid): Scratch {
-  const size = grid.cols * grid.rows;
-  let scratch = scratchByGrid.get(grid);
-  if (!scratch || scratch.stamp.length !== size) {
-    scratch = {
-      generation: 0,
-      stamp: new Uint32Array(size),
-      closed: new Uint32Array(size),
-      g: new Float64Array(size),
-      parent: new Int32Array(size),
-      open: new OpenHeap(),
-    };
-    scratchByGrid.set(grid, scratch);
+function scratchFor(cells: number): Scratch {
+  scratch ??= {
+    generation: 0,
+    capacity: 0,
+    stamp: new Uint32Array(0),
+    closed: new Uint32Array(0),
+    g: new Float64Array(0),
+    parent: new Int32Array(0),
+    open: new OpenHeap(),
+  };
+  const s = scratch;
+  if (s.capacity < cells) {
+    // Grow to the exact need (the largest window seen); fresh arrays are all-zero.
+    s.capacity = cells;
+    s.stamp = new Uint32Array(cells);
+    s.closed = new Uint32Array(cells);
+    s.g = new Float64Array(cells);
+    s.parent = new Int32Array(cells);
+    s.generation = 0;
   }
-  if (scratch.generation >= 0xffff_fffe) {
-    scratch.stamp.fill(0);
-    scratch.closed.fill(0);
-    scratch.generation = 0;
+  if (s.generation >= 0xffff_fffe) {
+    s.stamp.fill(0);
+    s.closed.fill(0);
+    s.generation = 0;
   }
-  scratch.generation += 1;
-  scratch.open.clear();
-  return scratch;
+  s.generation += 1;
+  s.open.clear();
+  return s;
+}
+
+/** M6.2: the most scratch cells any search allocated so far (memory report of the sim-runner). */
+export function pathScratchCells(): number {
+  return scratch?.capacity ?? 0;
+}
+
+/**
+ * The rectangle of cells a search may touch (inclusive bounds, clamped to the grid). With a cost
+ * bound every expanded cell lies within `floor(maxCost / straight)` Chebyshev steps of the start
+ * (each step costs >= `STEP_COST.straight`) and its neighbours one step further, so the square of
+ * radius `ceil(maxCost / straight) + 1` holds every cell the full-grid search would read or write.
+ */
+export interface SearchWindow {
+  c0: number;
+  r0: number;
+  c1: number;
+  r1: number;
+}
+
+/** @internal The window of a search from `start` with `maxCost` (whole grid when unbounded). */
+export function searchWindow(grid: NavGrid, start: GridCell, maxCost: number): SearchWindow {
+  if (!Number.isFinite(maxCost)) return { c0: 0, r0: 0, c1: grid.cols - 1, r1: grid.rows - 1 };
+  const r = Math.ceil(Math.max(0, maxCost) / STEP_COST.straight) + 1;
+  return {
+    c0: Math.max(0, start.col - r),
+    r0: Math.max(0, start.row - r),
+    c1: Math.min(grid.cols - 1, start.col + r),
+    r1: Math.min(grid.rows - 1, start.row + r),
+  };
 }
 
 /**
@@ -202,12 +249,47 @@ const inGrid = (grid: NavGrid, cell: GridCell): boolean =>
  * `maxCost` is `too_far` without any expansion. With a consistent heuristic every expanded node
  * has g + h <= the optimal path cost, so a bounded search never expands a cell outside the
  * ellipse "octile(start, cell) + octile(cell, goal) <= maxCost".
+ *
+ * M6.2 (§7.1, windowed A*): the search runs inside `searchWindow(grid, start, maxCost)` with
+ * scratch indexed by the local row-major index `(row - r0) * w + (col - c0)`. The window holds every
+ * cell the full-grid search could touch and the local index orders cells like the global one, so
+ * the heap pops in the same order and the result (cells, failure, `expanded`) is identical to a
+ * search over the whole grid (tests compare both). Throws when a grid above
+ * `WINDOW_REQUIRED_CELLS` is searched without `maxCost` (a programming error, never input).
  */
 export function findPath(
   grid: NavGrid,
   start: GridCell,
   goal: GridCell,
   limits: PathSearchLimits,
+): PathSearchResult {
+  if (limits.maxCost === undefined && grid.cols * grid.rows > WINDOW_REQUIRED_CELLS) {
+    throw new Error(
+      `findPath: a ${grid.cols}x${grid.rows} grid needs limits.maxCost (windowed A*, M6.2 §7.1)`,
+    );
+  }
+  return search(grid, start, goal, limits, true);
+}
+
+/**
+ * @internal Test reference (M6.2 §7.1): the same search over the whole grid (window = grid),
+ * whatever `maxCost` is. Tests assert `findPath` returns exactly the same results.
+ */
+export function findPathFullGrid(
+  grid: NavGrid,
+  start: GridCell,
+  goal: GridCell,
+  limits: PathSearchLimits,
+): PathSearchResult {
+  return search(grid, start, goal, limits, false);
+}
+
+function search(
+  grid: NavGrid,
+  start: GridCell,
+  goal: GridCell,
+  limits: PathSearchLimits,
+  windowed: boolean,
 ): PathSearchResult {
   if (!inGrid(grid, start) || !inGrid(grid, goal)) {
     return { ok: false, reason: 'unreachable', expanded: 0 };
@@ -222,11 +304,6 @@ export function findPath(
   if (maxNodes === 0) return { ok: false, reason: 'limit', expanded: 0 };
   const maxCost = limits.maxCost ?? Number.POSITIVE_INFINITY;
 
-  const walkable = (col: number, row: number): boolean => {
-    if (col < 0 || row < 0 || col >= cols || row >= rows) return false;
-    const i = row * cols + col;
-    return i === startIndex || blocked[i] === 0;
-  };
   const goalCol = goal.col;
   const goalRow = goal.row;
   const heuristic = (col: number, row: number): number => {
@@ -239,47 +316,64 @@ export function findPath(
 
   const h0 = heuristic(start.col, start.row);
   if (h0 > maxCost) return { ok: false, reason: 'too_far', expanded: 0 };
-  const s = scratchFor(grid);
+
+  // Window bounds (inclusive) and its width; local index = (row - r0) * w + (col - c0).
+  const win = windowed
+    ? searchWindow(grid, start, maxCost)
+    : { c0: 0, r0: 0, c1: cols - 1, r1: rows - 1 };
+  const { c0, r0, c1, r1 } = win;
+  const w = c1 - c0 + 1;
+  const walkable = (col: number, row: number): boolean => {
+    if (col < c0 || row < r0 || col > c1 || row > r1) return false;
+    const i = row * cols + col;
+    return i === startIndex || blocked[i] === 0;
+  };
+
+  const s = scratchFor(w * (r1 - r0 + 1));
   const gen = s.generation;
   const open = s.open;
-  s.stamp[startIndex] = gen;
-  s.g[startIndex] = 0;
-  s.parent[startIndex] = -1;
-  open.push(h0, h0, startIndex);
+  const { stamp, closed, g: gs, parent } = s;
+  const startLocal = (start.row - r0) * w + (start.col - c0);
+  const goalLocal = (goalRow - r0) * w + (goalCol - c0);
+  stamp[startLocal] = gen;
+  gs[startLocal] = 0;
+  parent[startLocal] = -1;
+  open.push(h0, h0, startLocal);
 
   let expanded = 0;
   let pruned = false;
   while (open.size > 0) {
     const current = open.pop();
-    if (s.closed[current] === gen) continue;
-    s.closed[current] = gen;
+    if (closed[current] === gen) continue;
+    closed[current] = gen;
     expanded += 1;
-    if (current === goalIndex) {
-      return { ok: true, cells: reconstruct(s.parent, current, cols), expanded };
+    if (current === goalLocal) {
+      return { ok: true, cells: reconstruct(parent, current, w, c0, r0), expanded };
     }
     if (expanded >= maxNodes) return { ok: false, reason: 'limit', expanded };
 
-    const col = current % cols;
-    const row = (current - col) / cols;
-    const gCurrent = s.g[current] as number;
+    const lc = current % w;
+    const col = lc + c0;
+    const row = (current - lc) / w + r0;
+    const gCurrent = gs[current] as number;
     for (const [dc, dr] of NEIGHBOURS) {
       const nc = col + dc;
       const nr = row + dr;
       if (!walkable(nc, nr)) continue;
       const diagonal = dc !== 0 && dr !== 0;
       if (diagonal && (!walkable(col + dc, row) || !walkable(col, row + dr))) continue;
-      const next = nr * cols + nc;
-      if (s.closed[next] === gen) continue;
+      const next = (nr - r0) * w + (nc - c0);
+      if (closed[next] === gen) continue;
       const g = gCurrent + (diagonal ? STEP_COST.diagonal : STEP_COST.straight);
-      if (s.stamp[next] === gen && g >= (s.g[next] as number)) continue;
+      if (stamp[next] === gen && g >= (gs[next] as number)) continue;
       const h = heuristic(nc, nr);
       if (g + h > maxCost) {
         pruned = true;
         continue;
       }
-      s.stamp[next] = gen;
-      s.g[next] = g;
-      s.parent[next] = current;
+      stamp[next] = gen;
+      gs[next] = g;
+      parent[next] = current;
       open.push(g + h, h, next);
     }
   }
@@ -294,11 +388,18 @@ export function pathCostBound(maxLengthM: number, cellSizeM: number): number {
   return (maxLengthM / cellSizeM) * GRID_PATH_SLACK * STEP_COST.straight;
 }
 
-function reconstruct(parent: Int32Array, goalIndex: number, cols: number): GridCell[] {
+/** Walks the parent chain of local indices back to the start; global cells, start first. */
+function reconstruct(
+  parent: Int32Array,
+  goalLocal: number,
+  w: number,
+  c0: number,
+  r0: number,
+): GridCell[] {
   const cells: GridCell[] = [];
-  for (let i = goalIndex; i !== -1; i = parent[i] as number) {
-    const col = i % cols;
-    cells.push({ col, row: (i - col) / cols });
+  for (let i = goalLocal; i !== -1; i = parent[i] as number) {
+    const lc = i % w;
+    cells.push({ col: lc + c0, row: (i - lc) / w + r0 });
   }
   return cells.reverse();
 }

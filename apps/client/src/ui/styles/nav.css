@@ -14,7 +14,10 @@
   position: absolute;
   top: 8px;
   left: 50%;
-  width: min(360px, 60vw);
+  /* M4.11: the minimap moved up into the top-right corner, so on narrow local widths (UI scale)
+     the compass keeps clear of it and of the top-left column (12 + 180 + 12 px on each side;
+     `--hud-width` = 100vw / --ui-scale, gauges.css). */
+  width: max(160px, min(360px, 60vw, calc(var(--hud-width, 100vw) - 416px)));
   height: 30px;
   transform: translateX(-50%);
   border-bottom: 1px solid var(--shell-edge);
@@ -159,25 +162,36 @@
 
 /* --- minimap ---------------------------------------------------------------------------------- */
 
+/* M4.11: in the top-right corner (the "Herní nabídka" button moved to the top left), 8 px from
+   both edges; round 1 of the polish put the area name and the zoom / rotate buttons on a bronze
+   plinth attached under the map ring, so the whole widget reads as one corner piece. */
 .nav-minimap {
   position: absolute;
-  top: 56px;
-  right: 12px;
+  top: 8px;
+  right: 8px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
   align-items: center;
   width: 180px;
+  /* The ring's z-index (over its plinth) stays inside the widget: a full-screen
+     layer (the maintenance screen, the travel veil) covers the whole minimap. */
+  isolation: isolate;
 }
 
 .nav-minimap__frame {
+  position: relative;
+  z-index: 1;
   width: 180px;
   height: 180px;
+  border: 2px solid transparent;
   border-radius: 50%;
-  background: var(--hud-bg);
+  background:
+    linear-gradient(var(--hud-bg), var(--hud-bg)) padding-box,
+    linear-gradient(160deg, #e6c779, #8d6f36 45%, #4a3a1c 70%, #d4b466) border-box;
   box-shadow:
-    0 0 0 1px var(--shell-edge),
+    0 0 0 1px rgb(0 0 0 / 75%),
     0 6px 18px rgb(0 0 0 / 45%);
+  box-sizing: border-box;
   pointer-events: auto;
 }
 
@@ -189,18 +203,47 @@
   cursor: crosshair;
 }
 
+/* Under the ring: tucked 22 px behind it (round 3 of the polish: deeper, with the ring's bronze
+   edge, so ring and plinth read as one corner piece), the name on top and the buttons below. */
+.nav-minimap__plinth {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  max-width: 140px;
+  margin-top: -22px;
+  padding: 24px 12px 5px;
+  border: 2px solid #8d6f36;
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(180deg, rgb(30 26 19 / 92%), rgb(14 12 9 / 94%));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 60%),
+    0 4px 10px rgb(0 0 0 / 45%);
+}
+
+/* Only the name (the map is hidden): a plain label, no tuck under a ring. */
+.nav-minimap--label-only .nav-minimap__plinth {
+  margin-top: 0;
+  padding: 2px 10px;
+  border-top: 1px solid rgb(217 180 90 / 45%);
+  border-radius: 10px;
+}
+
+.nav-minimap__plinth:has(> .nav-minimap__area:empty):has(> .nav-minimap__controls[hidden]) {
+  display: none;
+}
+
 .nav-minimap__area {
   max-width: 100%;
   margin: 0;
-  padding: 2px 10px;
   overflow: hidden;
-  border-radius: 10px;
-  background: var(--hud-bg);
-  color: var(--hud-fg);
+  color: #f1e6c8;
   font-size: 12px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 90%);
 }
 
 .nav-minimap__area:empty {
@@ -209,15 +252,15 @@
 
 .nav-minimap__controls {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   pointer-events: auto;
 }
 
 .nav-minimap__button {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--hud-line);
   border-radius: 50%;
@@ -253,11 +296,27 @@
 
 /* --- area banner ------------------------------------------------------------------------------ */
 
+/* Top-centre announcements. The area banner never starts inside the maintenance / event stack
+   (events.css tokens) nor on a visible target frame; the M6.2 discovery toast (travel.css) starts
+   below the banner's own height, since walking into a landmark shows both at once. */
+.screen--world {
+  --target-frame-h: 0px;
+  --area-banner-top: max(
+    calc(20vh / var(--ui-scale, 1)),
+    calc(60px + var(--events-top, 0px) + var(--event-stack-h, 0px) + var(--target-frame-h))
+  );
+  --area-banner-h: 92px;
+}
+
+.screen--world:has(.hud__target:not([hidden])) {
+  --target-frame-h: 80px;
+}
+
 .nav-banner {
   position: absolute;
-  top: 20vh;
+  top: var(--area-banner-top, 20vh);
   left: 50%;
-  max-width: min(90vw, 640px);
+  max-width: min(90vw / var(--ui-scale, 1), 640px);
   transform: translateX(-50%);
   text-align: center;
   opacity: 0;
@@ -317,8 +376,8 @@
 }
 
 .overlay--fullscreen .overlay__dialog {
-  width: min(96vw, 1280px);
-  max-height: 96vh;
+  width: min(96vw / var(--ui-scale, 1), 1280px);
+  max-height: calc(96vh / var(--ui-scale, 1));
   padding: 1em 1.2em;
 }
 
@@ -336,7 +395,7 @@
 .nav-map__frame {
   position: relative;
   flex: 0 1 auto;
-  width: min(100%, calc(96vh - 7em));
+  width: min(100%, calc(96vh / var(--ui-scale, 1) - 7em));
   max-width: 100%;
   overflow: hidden;
   border: 1px solid var(--shell-edge);

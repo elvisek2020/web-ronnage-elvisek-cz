@@ -1,3 +1,4 @@
+import { SIT_STAND_FIRST_I18N_KEY } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   MAX_COMBAT_EVENTS,
@@ -79,6 +80,26 @@ describe('toCombatRejected', () => {
       i18nKey: 'error.invalid_message',
     });
     expect(toCombatRejected({ action: 'dance', reason: 'dead' })).toBeNull();
+  });
+
+  it('keeps the M4.9 stand-first key only on an out_of_range refusal', () => {
+    expect(
+      toCombatRejected({
+        action: 'attack',
+        reason: 'out_of_range',
+        i18nKey: SIT_STAND_FIRST_I18N_KEY,
+      }),
+    ).toEqual({ action: 'attack', reason: 'out_of_range', i18nKey: SIT_STAND_FIRST_I18N_KEY });
+    expect(toCombatRejected({ action: 'attack', reason: 'out_of_range', i18nKey: 'evil' })).toEqual(
+      {
+        action: 'attack',
+        reason: 'out_of_range',
+        i18nKey: 'error.target_out_of_range',
+      },
+    );
+    expect(
+      toCombatRejected({ action: 'attack', reason: 'dead', i18nKey: SIT_STAND_FIRST_I18N_KEY }),
+    ).toEqual({ action: 'attack', reason: 'dead', i18nKey: 'error.you_are_dead' });
   });
 });
 

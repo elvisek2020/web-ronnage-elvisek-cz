@@ -89,6 +89,28 @@ describe('chat (protocol v7)', () => {
       { cmd: 'event_stop' },
       { cmd: 'event_xp', factor: 2 },
       { cmd: 'event_xp', factor: null },
+      // M4.10 (admin.ts)
+      { cmd: 'who' },
+      { cmd: 'maintenance_announce', inS: 600, reason: 'update' },
+      { cmd: 'maintenance_announce', inS: 10 },
+      { cmd: 'maintenance_cancel' },
+      // M4.12 (admin-tools.ts)
+      { cmd: 'ban', target: 'Bořivoj', days: 7, reason: 'podvádění' },
+      { cmd: 'ban', target: 'Bořivoj', days: null, reason: 'opakované urážky' },
+      { cmd: 'unban', target: 'Bořivoj' },
+      { cmd: 'player_lookup', target: 'Bořivoj' },
+      { cmd: 'bug_reports_list', status: 'new', limit: 25 },
+      {
+        cmd: 'bug_reports_list',
+        status: 'all',
+        before: '0b7e3c1a-4c55-4a5e-9d0e-6f1b2a3c4d5e',
+        limit: 50,
+      },
+      { cmd: 'bug_report_show', id: '0b7e3c1a-4c55-4a5e-9d0e-6f1b2a3c4d5e' },
+      { cmd: 'bug_report_mark', id: '0b7e3c1a-4c55-4a5e-9d0e-6f1b2a3c4d5e', status: 'resolved' },
+      // M4.12 round 2.
+      { cmd: 'announce_history' },
+      { cmd: 'maintenance_history' },
     ];
     for (const payload of valid) expect(parseClientMessage('gm_command', payload).ok).toBe(true);
     expect(new Set(valid.map((v) => v.cmd))).toEqual(new Set(GM_COMMAND_NAMES));
@@ -100,6 +122,22 @@ describe('chat (protocol v7)', () => {
       { cmd: 'teleport_to', target: 'Bořivoj Druhý' },
       { cmd: 'summon' },
       { cmd: 'give', target: 'Bořivoj', itemId: 'item.oak_cudgel' },
+      // M4.10: lead time bounds of the CLI, known reasons, no extra keys
+      { cmd: 'maintenance_announce', inS: 9 },
+      { cmd: 'maintenance_announce', inS: 24 * 3600 + 1 },
+      { cmd: 'maintenance_announce', inS: 600, reason: 'party' },
+      { cmd: 'who', target: 'Bořivoj' },
+      // M4.12: the ban reason is required, days 1–3650 or null, inbox bounds
+      { cmd: 'ban', target: 'Bořivoj', days: 7 },
+      { cmd: 'ban', target: 'Bořivoj', reason: 'x' },
+      { cmd: 'ban', target: 'Bořivoj', days: 0, reason: 'x' },
+      { cmd: 'ban', target: 'Bořivoj', days: 3651, reason: 'x' },
+      { cmd: 'ban', target: 'Bořivoj', days: 7, reason: '   ' },
+      { cmd: 'bug_reports_list', status: 'open', limit: 25 },
+      { cmd: 'bug_reports_list', status: 'new', limit: 51 },
+      { cmd: 'bug_reports_list', status: 'new' },
+      { cmd: 'bug_report_show', id: 'abcd1234' },
+      { cmd: 'bug_report_mark', id: '0b7e3c1a-4c55-4a5e-9d0e-6f1b2a3c4d5e', status: 'all' },
     ]) {
       expect(parseClientMessage('gm_command', payload).ok).toBe(false);
     }

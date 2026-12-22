@@ -5,9 +5,12 @@
 import { posix } from 'node:path';
 import { gunzipSync, inflateSync } from 'node:zlib';
 import {
+  BIOME_CELL_SIZE_M,
+  BIOMES,
   encodeBlockedRuns,
   encodeGroundRuns,
   GROUND_TYPES,
+  type HeightField,
   I18nKey,
   MAP_CELL_SIZE_M,
   PROP_MODELS,
@@ -22,6 +25,8 @@ import {
 } from '@ronnage/content-schema';
 import { formatPath, type ContentIssue } from '../issues';
 import {
+  TILED_BIOME_LAYER,
+  TILED_BIOME_PROPERTY,
   TILED_CELL_SIZE_PROPERTY,
   TILED_GID_MASK,
   TILED_GROUND_PROPERTY,
@@ -56,6 +61,12 @@ const MOB_AREA_CLASS = 'mob_area';
 const GROUND_INDEX = new Map<string, number>(GROUND_TYPES.map((type, index) => [type, index]));
 const WATER_INDEX = GROUND_TYPES.indexOf('water');
 const FORD_INDEX = GROUND_TYPES.indexOf('ford');
+/** M6.2 §3.5: grounds that must be blocked (besides water) and crossings that must be walkable. */
+const ALWAYS_BLOCKED_GROUNDS = ['ember', 'snow'] as const;
+const ALWAYS_WALKABLE_GROUNDS = ['boardwalk'] as const;
+const BIOME_INDEX = new Map<string, number>(BIOMES.map((biome, index) => [biome, index]));
+/** M6.2 §3.6: the only prop model allowed outside the zone (backdrop waterfalls). */
+const OUTSIDE_PROP_MODEL: PropModel = 'waterfall';
 /** Prop model that carries a translated board text (`label_key`, M4.2). */
 const LABELLED_MODEL: PropModel = 'signpost';
 const PROP_MODEL_SET = new Set<string>(PROP_MODELS);
@@ -63,13 +74,25 @@ const PROP_MODEL_SET = new Set<string>(PROP_MODELS);
 /** Rounds to 1 mm (and turns -0 into 0) so the compiled bundle stays deterministic. */
 export const roundMm = (value: number): number => Math.round(value * 1000) / 1000 || 0;
 
+/** M6.2: extra inputs of a map besides its .tmj. */
+export interface MapImportExtras {
+  /** Decoded `<name>.height.png` (content-build `readHeightPng`); absent = flat map. */
+  height?: HeightField;
+}
+
 /**
  * Validates a parsed .tmj document (`TiledMapSchema`) and compiles it.
  * @param data parsed JSON of the file
  * @param file path relative to the content dir (e.g. `maps/greenhollow.tmj`) for issues
  * @param mapId `map.<file stem>`
+ * @param extras M6.2: the height field of the map (optional)
  */
-export function importTiledMap(data: unknown, file: string, mapId: string): MapImportResult {
+export function importTiledMap(
+  data: unknown,
+  file: string,
+  mapId: string,
+  extras: MapImportExtras = {},
+): MapImportResult {
   const issues: ContentIssue[] = [];
   const issue = (path: string | undefined, message: string) =>
     issues.push(path === undefined ? { file, message } : { file, path, message });
@@ -117,6 +140,7 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
 
   // --- tilesets -----------------------------------------------------------------------------
   const groundByGid = new Map<number, number>();
+  const biomeByGid = new Map<number, number>();
   map.tilesets.forEach((tileset, t) => {
     if (tileset.source !== undefined) {
       issue(
@@ -126,6 +150,18 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
       return;
     }
     (tileset.tiles ?? []).forEach((tile, i) => {
+      const biome = propertyValue(tile.properties, TILED_BIOME_PROPERTY);
+      if (biome !== undefined) {
+        const index = typeof biome === 'string' ? BIOME_INDEX.get(biome) : undefined;
+        if (index === undefined) {
+          issue(
+            `tilesets.${t}.tiles.${i}`,
+            `unknown biome ${JSON.stringify(biome)} (expected one of ${BIOMES.join(', ')})`,
+          );
+        } else {
+          biomeByGid.set(tileset.firstgid + tile.id, index);
+        }
+      }
       const ground = propertyValue(tile.properties, TILED_GROUND_PROPERTY);
       if (ground === undefined) return;
       const index = typeof ground === 'string' ? GROUND_INDEX.get(ground) : undefined;
@@ -146,6 +182,28 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
   const spawnLayer = findLayer(map, TILED_LAYERS.spawns, 'objectgroup', issue);
   const areaLayer = findLayer(map, TILED_LAYERS.areas, 'objectgroup', issue);
   const propLayer = findLayer(map, TILED_LAYERS.props, 'objectgroup', issue);
+
+  // M6.2: optional biome layer.
+  const biomeLayers = map.layers.filter((layer) => layer.name === TILED_BIOME_LAYER);
+  let biomeLayer: TiledTileLayer | undefined;
+  if (biomeLayers.length > 1) {
+    issue(`layers.${TILED_BIOME_LAYER}`, `duplicate layer "${TILED_BIOME_LAYER}"`);
+  } else if (biomeLayers[0] && biomeLayers[0].type !== 'tilelayer') {
+    issue(`layers.${TILED_BIOME_LAYER}`, `layer "${TILED_BIOME_LAYER}" must be a tilelayer`);
+  } else if (biomeLayers[0]) {
+    biomeLayer = biomeLayers[0];
+  }
+  const biomeGids = biomeLayer && decodeLayer(biomeLayer, cols, rows, issue);
+  if (
+    biomeLayer &&
+    ((cols * MAP_CELL_SIZE_M) % BIOME_CELL_SIZE_M !== 0 ||
+      (rows * MAP_CELL_SIZE_M) % BIOME_CELL_SIZE_M !== 0)
+  ) {
+    issue(
+      `layers.${TILED_BIOME_LAYER}`,
+      `a biome layer needs a map size that is a multiple of ${BIOME_CELL_SIZE_M} m`,
+    );
+  }
 
   const groundGids = groundLayer && decodeLayer(groundLayer, cols, rows, issue);
   const collisionGids = collisionLayer && decodeLayer(collisionLayer, cols, rows, issue);
@@ -205,6 +263,50 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
       issue(
         `layers.${TILED_LAYERS.collision}`,
         `ford cell blocked ${summary} (a ford is a walkable crossing; clear the collision layer there)`,
+      ),
+    );
+    // M6.2 §3.5: ember cracks and snow peaks are always blocked, boardwalks always walkable.
+    for (const kind of ALWAYS_BLOCKED_GROUNDS) {
+      const index = GROUND_TYPES.indexOf(kind);
+      const open = new CellCounter();
+      for (let i = 0; i < ground.length; i++) {
+        if (ground[i] === index && blocked[i] === 0) open.add(i);
+      }
+      open.report(cols, (summary) =>
+        issue(`layers.${TILED_LAYERS.collision}`, `${kind} cell not blocked ${summary}`),
+      );
+    }
+    for (const kind of ALWAYS_WALKABLE_GROUNDS) {
+      const index = GROUND_TYPES.indexOf(kind);
+      const closed = new CellCounter();
+      for (let i = 0; i < ground.length; i++) {
+        if (ground[i] === index && blocked[i] !== 0) closed.add(i);
+      }
+      closed.report(cols, (summary) =>
+        issue(
+          `layers.${TILED_LAYERS.collision}`,
+          `${kind} cell blocked ${summary} (a ${kind} is a walkable crossing)`,
+        ),
+      );
+    }
+  }
+
+  const biome = new Uint8Array(biomeGids ? cols * rows : 0);
+  if (biomeGids) {
+    const unknown = new CellCounter();
+    for (let i = 0; i < biomeGids.length; i++) {
+      const gid = (biomeGids[i] as number) & TILED_GID_MASK;
+      const index = biomeByGid.get(gid);
+      if (index === undefined) {
+        unknown.add(i, gid);
+        continue;
+      }
+      biome[i] = index;
+    }
+    unknown.report(cols, (summary) =>
+      issue(
+        `layers.${TILED_BIOME_LAYER}`,
+        `cell without a biome tile (no "${TILED_BIOME_PROPERTY}" property) ${summary}`,
       ),
     );
   }
@@ -277,8 +379,12 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
   for (const object of propLayer?.objects ?? []) {
     const prop = convertProp(object, pxToM, objectPath(object), issue);
     if (!prop) continue;
-    if (!inside(prop.x, prop.z)) {
-      issue(objectPath(object), `prop (${prop.x}, ${prop.z}) lies outside the map`);
+    // M6.2 §3.6: only backdrop waterfalls may stand outside the zone.
+    if (!inside(prop.x, prop.z) && prop.model !== OUTSIDE_PROP_MODEL) {
+      issue(
+        objectPath(object),
+        `prop outside the zone: (${prop.x}, ${prop.z}) lies outside the map (only "${OUTSIDE_PROP_MODEL}" may)`,
+      );
       continue;
     }
     props.push(prop);
@@ -297,6 +403,26 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
     for (let c = 0; c < groundCols; c++) {
       groundCells[r * groundCols + c] = ground[r * step * cols + c * step] as number;
     }
+  }
+
+  let biomeGrid: object | undefined;
+  if (biomeGids) {
+    const bStep = Math.round(BIOME_CELL_SIZE_M / MAP_CELL_SIZE_M);
+    const bCols = Math.round(widthM / BIOME_CELL_SIZE_M);
+    const bRows = Math.round(depthM / BIOME_CELL_SIZE_M);
+    const cells = new Uint8Array(bCols * bRows);
+    for (let r = 0; r < bRows; r++) {
+      for (let c = 0; c < bCols; c++) {
+        cells[r * bCols + c] = biome[r * bStep * cols + c * bStep] as number;
+      }
+    }
+    biomeGrid = {
+      cell_size_m: BIOME_CELL_SIZE_M,
+      cols: bCols,
+      rows: bRows,
+      palette: [...BIOMES],
+      runs: encodeGroundRuns(cells),
+    };
   }
 
   const compiled = ZoneMapSchema.safeParse({
@@ -320,6 +446,8 @@ export function importTiledMap(data: unknown, file: string, mapId: string): MapI
     spawns,
     areas,
     props,
+    ...(extras.height ? { height: extras.height } : {}),
+    ...(biomeGrid ? { biome: biomeGrid } : {}),
   });
   if (!compiled.success) {
     return {

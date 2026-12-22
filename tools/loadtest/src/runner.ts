@@ -13,16 +13,20 @@ import {
   fetchMetrics,
   histogramDelta,
   histogramQuantile,
+  parseGauge,
   parseHistogram,
+  RSS_GAUGE,
   TICK_HISTOGRAM,
   type Histogram,
 } from './metrics';
 import { randomAppearance } from './appearance';
+import { isAutoLootBot } from './loot';
 import { botGridFor, seededRandom, type BotGrid } from './nav';
 import { isRunningBot } from './run';
 import { isSkillBot, type SkillInfo } from './skills';
 import { collisionGridFor, isSteeringBot } from './steer';
 import { summarize, type RunSummary, type VisibilitySample } from './summary';
+import { spreadRegionOf } from './world-routes';
 
 /** Visibility sample interval (M2.md §8.2: every 5 s). */
 export const SAMPLE_INTERVAL_MS = 5_000;
@@ -69,7 +73,9 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       `protocol v${PROTOCOL_VERSION}), ${options.durationS} s, one start every ${options.rampMs} ms, ` +
       `run share ${options.runShare}, steer share ${options.steerShare}, chat ${options.chatPerMinute}/min per bot` +
       (options.skillShare > 0 ? `, skill share ${options.skillShare}` : '') +
-      (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : ''),
+      (options.autoLootShare < 1 ? `, auto-loot share ${options.autoLootShare}` : '') +
+      (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : '') +
+      (options.spread ? ', spreading over the nine M6.2 regions' : ''),
   );
   // M4.1: unverified bot accounts confirm their e-mail through the dev mail sink.
   const mailSinkUrl = meta.emailVerification.required ? options.mailSinkUrl : undefined;
@@ -125,11 +131,25 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
   const samples: VisibilitySample[] = [];
   let settled = false;
 
+  // M6.2: the server RSS is sampled with the visibility samples (peak over the run).
+  let rssPeakBytes: number | undefined;
+  const sampleRss = async () => {
+    if (options.metricsUrl === undefined) return;
+    try {
+      const rss = parseGauge(await fetchMetrics(options.metricsUrl), RSS_GAUGE);
+      if (rss !== null) rssPeakBytes = Math.max(rssPeakBytes ?? 0, rss);
+    } catch {
+      // A failed sample is not a run failure (the tick p99 reports metrics errors).
+    }
+  };
+  void sampleRss();
+  let rssTick = 0;
   const sampler = setInterval(() => {
     for (const bot of bots) {
       const sample = bot.sample(settled);
       if (sample) samples.push(sample);
     }
+    if (++rssTick % 2 === 0) void sampleRss();
   }, SAMPLE_INTERVAL_MS);
   const progress = setInterval(() => {
     const joined = bots.filter((b) => b.report.joined).length;
@@ -164,12 +184,14 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         wanderRadiusM: options.wanderRadiusM,
         attack: options.attack,
         loot: options.loot,
+        autoLoot: isAutoLootBot(index, options.autoLootShare),
         currencyId: deps.content.balance.currency.id,
         run: isRunningBot(index, options.runShare),
         chatPerMinute: options.chatPerMinute,
         steer: isSteeringBot(index, options.steerShare),
         lagMs: options.lagMs,
         ...(isSkillBot(index, options.skillShare, classIds.length) ? { skillCatalog } : {}),
+        ...(options.spread ? { spreadRegion: spreadRegionOf(index) } : {}),
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
         api,
         mailSinkUrl,
@@ -205,12 +227,19 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     }
   }
 
+  await sampleRss();
   await Promise.all(bots.map((bot) => bot.stop()));
-  const extra: { tickP99Ms: number | null; metricsError?: string; durationS: number } = {
+  const extra: {
+    tickP99Ms: number | null;
+    metricsError?: string;
+    durationS: number;
+    rssPeakBytes?: number;
+  } = {
     tickP99Ms,
     durationS: (Date.now() - startedMs) / 1000,
   };
   if (metricsError !== undefined) extra.metricsError = metricsError;
+  if (rssPeakBytes !== undefined) extra.rssPeakBytes = rssPeakBytes;
   return summarize(
     bots.map((bot) => bot.report),
     samples,

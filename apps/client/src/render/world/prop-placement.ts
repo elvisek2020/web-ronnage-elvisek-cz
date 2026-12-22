@@ -187,8 +187,20 @@ export interface HouseShape {
   span: number;
 }
 
+/**
+ * M6.2 round 3: visual height factors of houses, picked by the house position (the map keeps its
+ * sizes; walls and roof grow together), so a row of houses never reads as identical barracks.
+ */
+const HOUSE_HEIGHT_FACTORS = [1, 1.3, 1.14, 1.42, 1.06, 1.22] as const;
+
 export function houseShape(prop: MapProp): HouseShape {
-  const { width, depth, height } = propSize(prop);
+  const size = propSize(prop);
+  const { width, depth } = size;
+  const pick = Math.floor(
+    hash01(Math.round(prop.x * 4), Math.round(prop.z * 4), 77) * HOUSE_HEIGHT_FACTORS.length,
+  );
+  const height =
+    prop.model === 'house' ? size.height * (HOUSE_HEIGHT_FACTORS[pick] ?? 1) : size.height;
   const alongZ = depth > width;
   const length = Math.max(width, depth) + HOUSE_OVERHANG_M * 2;
   const span = Math.min(width, depth) + HOUSE_OVERHANG_M * 2;
@@ -197,7 +209,8 @@ export function houseShape(prop: MapProp): HouseShape {
   return { width, depth, walls, roofHeight, alongZ, length, span };
 }
 
-export type HouseDecorSlot = 'door' | 'window' | 'chimney' | 'lantern';
+export type HouseDecorSlot =
+  'door' | 'window' | 'chimney' | 'lantern' | 'barrel' | 'crate' | 'bench' | 'wagon' | 'produce';
 
 /**
  * Order of `PropVisual.decor` for houses (world.yaml lists door, window, chimney and, since
@@ -208,7 +221,26 @@ export const HOUSE_DECOR_SLOTS: readonly HouseDecorSlot[] = [
   'window',
   'chimney',
   'lantern',
+  // M6.2 round 3: street clutter against the house walls (5th and 6th `decor` entries).
+  'barrel',
+  'crate',
+  // M6.2 round 4 town dressing (7th–9th): bench by the door, hand wagon by the back wall, crate
+  // of produce by a side wall.
+  'bench',
+  'wagon',
+  'produce',
 ];
+
+/** Round 4: decor that stands free on the ground (placed at its centre, not pushed off a wall). */
+export const HOUSE_FREE_DECOR: ReadonlySet<HouseDecorSlot> = new Set([
+  'chimney',
+  'wagon',
+  'produce',
+]);
+export const BENCH_HEIGHT_M = 0.44;
+export const WAGON_HEIGHT_M = 1.3;
+/** Half width of the fitted wagon across its long axis (m, model 1.9 × 1.53 × 4 m). */
+const WAGON_HALF_WIDTH_M = 0.81;
 
 /**
  * One decor model on a house, local frame. Wall decor (`door`, `window`) has its back on the wall
@@ -300,6 +332,72 @@ export function houseDecor(prop: MapProp, index: number): DecorSpot[] {
     yaw: 0,
     height: lanternHeight,
   });
+
+  // Round 3: clutter against the walls: a barrel by a front corner, often a crate by the other
+  // one and sometimes a second barrel against a side wall (deterministic per prop index).
+  const corner = hash01(index, 7, DECOR_SALT) < 0.5 ? -1 : 1;
+  spots.push({
+    slot: 'barrel',
+    x: corner * (width / 2 - 0.65),
+    y: 0,
+    z: depth / 2,
+    yaw: hash01(index, 8, DECOR_SALT) * Math.PI * 2,
+    height: BARREL_HEIGHT_M,
+  });
+  if (hash01(index, 9, DECOR_SALT) < 0.7) {
+    spots.push({
+      slot: 'crate',
+      x: -corner * (width / 2 - 0.75),
+      y: 0,
+      z: depth / 2,
+      yaw: (hash01(index, 10, DECOR_SALT) - 0.5) * 0.5,
+      height: CRATE_HEIGHT_M,
+    });
+  }
+  if (hash01(index, 11, DECOR_SALT) < 0.5) {
+    spots.push({
+      slot: 'barrel',
+      x: corner * (width / 2),
+      y: 0,
+      z: -depth * 0.22,
+      yaw: (Math.PI / 2) * corner,
+      height: BARREL_HEIGHT_M * 0.92,
+    });
+  }
+
+  // Round 4 town dressing: a bench by the door (wide houses, the side away from the lantern), a
+  // hand wagon parked along the back wall and a crate of produce by a side wall.
+  const lanternSide = hash01(index, 6, DECOR_SALT) < 0.5 ? -1 : 1;
+  if (width >= 9 && hash01(index, 12, DECOR_SALT) < 0.65) {
+    spots.push({
+      slot: 'bench',
+      x: -lanternSide * (DOOR_HALF_WIDTH_M + 1.75),
+      y: 0,
+      z: depth / 2,
+      yaw: 0,
+      height: BENCH_HEIGHT_M,
+    });
+  }
+  if (hash01(index, 13, DECOR_SALT) < 0.35) {
+    spots.push({
+      slot: 'wagon',
+      x: (hash01(index, 14, DECOR_SALT) - 0.5) * width * 0.35,
+      y: 0,
+      z: -depth / 2 - WAGON_HALF_WIDTH_M - 0.35,
+      yaw: Math.PI / 2 + (hash01(index, 15, DECOR_SALT) - 0.5) * 0.3,
+      height: WAGON_HEIGHT_M,
+    });
+  }
+  if (hash01(index, 16, DECOR_SALT) < 0.5) {
+    spots.push({
+      slot: 'produce',
+      x: -corner * (width / 2 + 0.6),
+      y: 0,
+      z: depth * 0.12,
+      yaw: hash01(index, 17, DECOR_SALT) * Math.PI * 2,
+      height: PRODUCE_CRATE_HEIGHT_M,
+    });
+  }
 
   // Chimney: 30 % from one gable along the ridge, a little to one side of it.
   const along = (hash01(index, 2, DECOR_SALT) < 0.5 ? -1 : 1) * shape.length * 0.28;
@@ -427,6 +525,73 @@ export function wellDecor(index: number, fittedWidth: number, fittedDepth: numbe
     yaw: hash01(index, 8, DECOR_SALT) * Math.PI * 2,
     height: BUCKET_HEIGHT_M,
   };
+}
+
+/**
+ * Round 4 plaza dressing around a well (visual only, world.yaml well `decor[1..4]`): three benches
+ * on a ring facing the well, four lamp posts on the diagonals (a pole with the wall lantern on
+ * top) and a barrel of apples plus a crate of carrots by one post. Local frame of the well.
+ */
+export type WellDressingSlot = 'bench' | 'lamp' | 'barrel' | 'crate';
+export const WELL_DRESSING_SLOTS: readonly WellDressingSlot[] = [
+  'bench',
+  'lamp',
+  'barrel',
+  'crate',
+];
+export interface WellDressingSpot {
+  slot: WellDressingSlot;
+  x: number;
+  z: number;
+  yaw: number;
+  height: number;
+}
+export const LAMP_POST_HEIGHT_M = 3.1;
+export const LAMP_HEIGHT_M = 0.6;
+export function wellDressing(
+  index: number,
+  fittedWidth: number,
+  fittedDepth: number,
+): WellDressingSpot[] {
+  const radius = Math.max(fittedWidth, fittedDepth) / 2;
+  const a0 = hash01(index, 21, DECOR_SALT) * Math.PI * 2;
+  const spots: WellDressingSpot[] = [];
+  for (let k = 0; k < 3; k++) {
+    const a = a0 + (k * Math.PI * 2) / 3;
+    const r = radius + 2.3;
+    spots.push({ slot: 'bench', x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: a, height: 0.44 });
+  }
+  for (let k = 0; k < 4; k++) {
+    const a = a0 + Math.PI / 3 + (k * Math.PI) / 2;
+    const r = radius + 5.2;
+    spots.push({
+      slot: 'lamp',
+      x: Math.sin(a) * r,
+      z: Math.cos(a) * r,
+      // The lantern bracket points away from the well.
+      yaw: a,
+      height: LAMP_POST_HEIGHT_M,
+    });
+    if (k === 0) {
+      const t = a + 0.35;
+      spots.push({
+        slot: 'barrel',
+        x: Math.sin(t) * (r + 0.4),
+        z: Math.cos(t) * (r + 0.4),
+        yaw: hash01(index, 22, DECOR_SALT) * Math.PI * 2,
+        height: BARREL_HEIGHT_M,
+      });
+      const c = a - 0.32;
+      spots.push({
+        slot: 'crate',
+        x: Math.sin(c) * (r + 0.5),
+        z: Math.cos(c) * (r + 0.5),
+        yaw: hash01(index, 23, DECOR_SALT) * Math.PI * 2,
+        height: PRODUCE_CRATE_HEIGHT_M,
+      });
+    }
+  }
+  return spots;
 }
 
 // --- tree LOD -------------------------------------------------------------------------------------

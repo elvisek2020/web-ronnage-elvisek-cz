@@ -21,8 +21,12 @@ export const rect = (x0: number, z0: number, x1: number, z1: number): Rect => ({
 export const rectSize = (x: number, z: number, width: number, depth: number): Rect =>
   rect(x, z, x + width, z + depth);
 
-export const ZONE_SIZE_M = 256;
-/** Outermost ring blocked for movement. */
+/**
+ * Size of the M4–M5.1 valley window (the whole zone before M6.2). M6.2 grew the zone to
+ * WORLD_SIZE_M (./world-layout.ts); the window keeps its constants and stays byte-identical.
+ */
+export const VALLEY_SIZE_M = 256;
+/** Outermost ring of the valley window blocked for movement (opened at the M6.2 passes). */
 export const BORDER_M = 1;
 
 // --- town ---------------------------------------------------------------------------------------

@@ -1,7 +1,7 @@
 import type { ZoneInfo } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import { TEST_WORLD_GUIDE } from '../../world-guide';
-import { encodeFog, createFog, revealedCount } from './fog';
+import { encodeFog, createFog, isRevealed, revealedCount } from './fog';
 import { FOG_SAVE_INTERVAL_MS, NavModel } from './nav-model';
 import { fogStorageKey, pinStorageKey, type KeyValueStorage } from './nav-storage';
 
@@ -105,11 +105,30 @@ describe('NavModel fog', () => {
     expect(map.size).toBe(1);
   });
 
-  it('starts empty when the stored grid has another size', () => {
-    const { map, storage } = memoryStorage();
-    const other = createFog(64, 64);
+  it('M6.2: migrates a grid stored for a smaller zone (same key, same origin) and saves it', () => {
+    const { map, writes, storage } = memoryStorage();
+    const other = createFog(64, 64); // 8 × 8 cells
     other.bits.fill(255);
     map.set(fogStorageKey('char-1', 'zone.test'), encodeFog(other));
+    const nav = model(storage);
+    nav.setZone(ZONE, 0); // 128 m = 16 × 16 cells
+    expect(nav.fog?.cols).toBe(16);
+    expect(nav.fog && revealedCount(nav.fog)).toBe(64);
+    expect(nav.fog && isRevealed(nav.fog, 7, 7)).toBe(true);
+    expect(nav.fog && isRevealed(nav.fog, 8, 0)).toBe(false);
+    // The migrated grid is written under the same key (on the next save or flush).
+    nav.flush(1);
+    expect(writes).toEqual([fogStorageKey('char-1', 'zone.test')]);
+    const stored = JSON.parse(map.get(fogStorageKey('char-1', 'zone.test')) ?? '{}') as {
+      c: number;
+      r: number;
+    };
+    expect([stored.c, stored.r]).toEqual([16, 16]);
+  });
+
+  it('starts empty when the stored fog is broken', () => {
+    const { map, storage } = memoryStorage();
+    map.set(fogStorageKey('char-1', 'zone.test'), '{"c":16,"r":16,"b":"!!"}');
     const nav = model(storage);
     nav.setZone(ZONE, 0);
     expect(nav.fog && revealedCount(nav.fog)).toBe(0);

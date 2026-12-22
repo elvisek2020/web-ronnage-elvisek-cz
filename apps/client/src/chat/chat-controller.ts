@@ -20,6 +20,7 @@ import {
   type ReportCategory,
 } from '@ronnage/protocol';
 import { type ChatMaskFilter, characterNameKey } from '@ronnage/shared';
+import { isQuietCommand, toAdminGmResult } from '../admin/admin-model';
 import type { MessageParams, Translate } from '../i18n/translator';
 import { isTextEntry } from '../input/escape-key';
 import { toDied } from '../net/combat-messages';
@@ -32,7 +33,6 @@ import {
   toChatMessage,
   toChatRejected,
   toChatStatus,
-  toGmResult,
   toSocialResult,
   toSystemMessage,
 } from './chat-net';
@@ -314,9 +314,15 @@ export class ChatController {
       });
       this.journal(journalOfEventSystem(message.i18nKey, params));
     });
-    on('gm_result', toGmResult, (result) =>
-      this.notice(result.i18nKey, this.gmParams(result.params), result.ok ? 'info' : 'error'),
-    );
+    // M4.12 (docs/milestones/M4.12.md §7.8): the read-only panel commands
+    // (`ADMIN_QUIET_GM_COMMANDS`: who, player_lookup, bug_reports_list, bug_report_show, round 2
+    // announce_history and maintenance_history) are shown
+    // only in the admin panel, not in the Systém tab. `toAdminGmResult` = `toGmResult` + the
+    // permanent ban key (`ui.gm.result.banned_permanent`).
+    on('gm_result', toAdminGmResult, (result) => {
+      if (isQuietCommand(result.cmd)) return;
+      this.notice(result.i18nKey, this.gmParams(result.params), result.ok ? 'info' : 'error');
+    });
     on('block_list', toBlockList, (list) => {
       this.blocks = list;
       this.blockedKeys = new Set(list.entries.map((entry) => characterNameKey(entry.name)));

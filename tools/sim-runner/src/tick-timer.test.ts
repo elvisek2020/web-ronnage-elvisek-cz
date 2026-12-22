@@ -14,7 +14,9 @@ describe('TickTimer', () => {
     expect(times.meanMs).toBeCloseTo(5.05, 6);
     expect(times.p99Ms).toBeCloseTo(9.9, 6);
     expect(times.maxMs).toBeCloseTo(10, 6);
-    expect(formatTickTimes(times)).toBe('mean 5.05 ms, p99 9.90 ms, max 10.00 ms over 100 ticks');
+    expect(formatTickTimes(times)).toBe(
+      'mean 5.05 ms, p50 5.00 ms, p99 9.90 ms, max 10.00 ms over 100 ticks',
+    );
   });
 
   it('reports no ticks', () => {

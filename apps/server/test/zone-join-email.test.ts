@@ -59,6 +59,8 @@ function setup(gate: EmailVerificationGate) {
       },
       create: () => Promise.reject(new Error('not used')),
       saveState: () => Promise.resolve({ ok: false, reason: 'not_found' }),
+      firstCharacterIdOfAccount: () => Promise.resolve(null),
+      softDelete: () => Promise.resolve({ ok: false, reason: 'not_found' }),
     },
     emailGate: gate,
   });

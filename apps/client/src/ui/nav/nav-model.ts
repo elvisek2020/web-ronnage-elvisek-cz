@@ -11,8 +11,8 @@ import { AreaTracker, type AreaUpdate } from './area-tracker';
 import {
   clearFog,
   createFog,
-  decodeFog,
   encodeFog,
+  loadFogGrid,
   FOG_REVEAL_RADIUS_M,
   fogSize,
   revealAround,
@@ -105,10 +105,14 @@ export class NavModel {
     this.zoneGuideValue = zoneGuideOf(this.guide, zone.id);
     this.tracker.reset(this.zoneGuideValue.areas);
     const { cols, rows } = fogSize(zone.width, zone.depth);
-    this.fogGrid =
-      decodeFog(safeGet(this.storage, fogStorageKey(this.characterId, zone.id)), cols, rows) ??
-      createFog(zone.width, zone.depth);
-    this.fogDirty = false;
+    // M6.2 (§3.1): a grid stored for the 256 m valley is migrated to the 1024 m zone (same key).
+    const stored = loadFogGrid(
+      safeGet(this.storage, fogStorageKey(this.characterId, zone.id)),
+      cols,
+      rows,
+    );
+    this.fogGrid = stored?.fog ?? createFog(zone.width, zone.depth);
+    this.fogDirty = stored?.migrated ?? false;
     this.lastFogSave = nowMs;
     this.fogVersion++;
     this.pinValue = parsePin(safeGet(this.storage, pinStorageKey(this.characterId, zone.id)), {

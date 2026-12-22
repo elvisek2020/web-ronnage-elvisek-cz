@@ -9,7 +9,7 @@ import type { Server } from '@colyseus/core';
 import type { ContentBundle } from '@ronnage/content-schema';
 import { CSRF_HEADER, CSRF_HEADER_VALUE, REFRESH_COOKIE_NAME } from '@ronnage/protocol';
 import { pino } from 'pino';
-import { createGameServer } from '../src/app';
+import { createGameServer, type GameServerDeps } from '../src/app';
 import type { PasswordHasher } from '../src/auth/password';
 import type { CharacterRepository } from '../src/characters/types';
 import { createAccessTokenService } from '../src/auth/tokens';
@@ -185,6 +185,9 @@ export function withDelayedSaves(
       listByAccount: (accountId) => repository.listByAccount(accountId),
       findOwned: (accountId, characterId) => repository.findOwned(accountId, characterId),
       create: (input, maxPerAccount) => repository.create(input, maxPerAccount),
+      firstCharacterIdOfAccount: (accountId) => repository.firstCharacterIdOfAccount(accountId),
+      softDelete: (accountId, characterId, decide) =>
+        repository.softDelete(accountId, characterId, decide),
       saveState: async (update) => {
         await new Promise((resolve) => setTimeout(resolve, delayMs));
         try {
@@ -209,6 +212,7 @@ export const GENEROUS_RATE_LIMITS: HttpRateLimits = {
   passwordResetRequestPerIp: GENEROUS,
   passwordResetConfirmPerIp: GENEROUS,
   bugReportPerAccount: GENEROUS,
+  deleteCharacterPerAccount: GENEROUS,
 };
 
 /** M4.1: public origin used in test verification links. */
@@ -294,6 +298,8 @@ export function createApiHarness(
     emailVerification?: Partial<ApiDeps['settings']['emailVerification']>;
     /** P1 settings. Default: enabled, TTL 1 h, cooldown 60 s, 5 per day. */
     passwordReset?: Partial<ApiDeps['settings']['passwordReset']>;
+    /** M4.9: content bundle (default `httpTestContent()`, one character per account). */
+    content?: ContentBundle;
   } = {},
 ): ApiHarness {
   const clock = manualClock();
@@ -313,7 +319,7 @@ export function createApiHarness(
     sessions,
     characters,
     tokens: createAccessTokenService({ secret: TEST_JWT_SECRET, ttlS: 900, now: clock.now }),
-    content: httpTestContent(),
+    content: overrides.content ?? httpTestContent(),
     metrics,
     logger: pino({ level: 'silent' }),
     settings: {
@@ -373,8 +379,12 @@ export interface RunningApi {
  * @colyseus/testing always binds the fixed port 2568, which collides with the room tests that
  * run in parallel workers, so the HTTP tests listen on port 0 instead.
  */
-export async function startApiServer(api: ApiDeps): Promise<RunningApi> {
-  const server = createGameServer(testDeps({ api, metrics: api.metrics }));
+export async function startApiServer(
+  api: ApiDeps,
+  /** M4.11: room-side overrides (e.g. `characterGate`, handed to the API by createGameServer). */
+  room: Partial<GameServerDeps> = {},
+): Promise<RunningApi> {
+  const server = createGameServer(testDeps({ api, metrics: api.metrics, ...room }));
   await server.listen(0, '127.0.0.1');
   const address = server.transport.server?.address() as AddressInfo;
   return {

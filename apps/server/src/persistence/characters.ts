@@ -1,10 +1,14 @@
-import { and, asc, count, eq, sql } from 'drizzle-orm';
-import type { CharacterRecord, CharacterRepository } from '../characters/types';
+import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
+import type { CharacterRecord, CharacterRepository, DeleteDecision } from '../characters/types';
 import type { Db } from './db';
 import { isUniqueViolation, isUuid } from './pg-errors';
-import { account, character, type Character } from './schema';
+import { account, character, characterHotbar, type Character } from './schema';
 
-const NAME_UNIQUE_INDEX = 'character_name_key_uq';
+/** M4.11 (migration 0013): the name key is unique among live characters only. */
+const NAME_UNIQUE_INDEX = 'character_name_key_live_uq';
+
+/** M4.11: `deleted_at IS NULL`. */
+const live = isNull(character.deletedAt);
 
 export function toCharacterRecord(row: Character): CharacterRecord {
   return {
@@ -37,7 +41,7 @@ export function createCharacterRepository(db: Db): CharacterRepository {
       const rows = await db
         .select()
         .from(character)
-        .where(eq(character.accountId, accountId))
+        .where(and(eq(character.accountId, accountId), live))
         .orderBy(asc(character.createdAt), asc(character.id));
       return rows.map(toCharacterRecord);
     },
@@ -47,7 +51,7 @@ export function createCharacterRepository(db: Db): CharacterRepository {
       const [row] = await db
         .select()
         .from(character)
-        .where(and(eq(character.id, characterId), eq(character.accountId, accountId)))
+        .where(and(eq(character.id, characterId), eq(character.accountId, accountId), live))
         .limit(1);
       return row ? toCharacterRecord(row) : null;
     },
@@ -63,11 +67,19 @@ export function createCharacterRepository(db: Db): CharacterRepository {
             .for('update');
           if (!owner) throw new Error('character create: account does not exist');
 
+          // M4.11: the limit counts live characters; `firstOfAccount` (telemetry) any row ever.
           const [existing] = await tx
-            .select({ n: count() })
+            .select({
+              all: count(),
+              live: sql<number>`count(*) filter (where ${character.deletedAt} is null)`.mapWith(
+                Number,
+              ),
+            })
             .from(character)
             .where(eq(character.accountId, input.accountId));
-          if ((existing?.n ?? 0) >= maxPerAccount) {
+          const before = existing?.live ?? 0;
+          const everBefore = existing?.all ?? 0;
+          if (before >= maxPerAccount) {
             return { ok: false, reason: 'limit_reached' } as const;
           }
 
@@ -87,7 +99,11 @@ export function createCharacterRepository(db: Db): CharacterRepository {
             })
             .returning();
           if (!row) throw new Error('character insert returned no row');
-          return { ok: true, character: toCharacterRecord(row) } as const;
+          return {
+            ok: true,
+            character: toCharacterRecord(row),
+            firstOfAccount: everBefore === 0,
+          } as const;
         });
       } catch (error) {
         // The failed INSERT aborted the transaction; it is rolled back by now.
@@ -127,6 +143,55 @@ export function createCharacterRepository(db: Db): CharacterRepository {
         .where(eq(character.id, update.characterId))
         .limit(1);
       return { ok: false, reason: exists ? 'version_conflict' : 'not_found' };
+    },
+
+    async firstCharacterIdOfAccount(accountId) {
+      if (!isUuid(accountId)) return null;
+      const [row] = await db
+        .select({ id: character.id })
+        .from(character)
+        .where(eq(character.accountId, accountId))
+        .orderBy(asc(character.createdAt), asc(character.id))
+        .limit(1);
+      return row?.id ?? null;
+    },
+
+    async softDelete(accountId, characterId, decide) {
+      if (!isUuid(accountId) || !isUuid(characterId)) return { ok: false, reason: 'not_found' };
+      return db.transaction(async (tx) => {
+        // The same lock as `create`: a delete and a create of one account serialise.
+        const [owner] = await tx
+          .select({ id: account.id })
+          .from(account)
+          .where(eq(account.id, accountId))
+          .for('update');
+        if (!owner) return { ok: false, reason: 'not_found' } as const;
+
+        const [row] = await tx
+          .select()
+          .from(character)
+          .where(and(eq(character.id, characterId), eq(character.accountId, accountId), live))
+          .for('update');
+        if (!row) return { ok: false, reason: 'not_found' } as const;
+
+        // Synchronous verdict under both row locks (presence gate, typed name; ADR 0042).
+        const decision: DeleteDecision = decide(toCharacterRecord(row));
+        if (decision !== 'ok') return { ok: false, reason: decision } as const;
+
+        const [deleted] = await tx
+          .update(character)
+          .set({
+            deletedAt: sql`now()`,
+            updatedAt: sql`now()`,
+            version: sql`${character.version} + 1`,
+          })
+          .where(eq(character.id, characterId))
+          .returning();
+        if (!deleted) throw new Error('character soft delete updated no row');
+        // The bar has no history value; items, ledger, loot claims, audit and reports stay.
+        await tx.delete(characterHotbar).where(eq(characterHotbar.characterId, characterId));
+        return { ok: true, character: toCharacterRecord(deleted) } as const;
+      });
     },
   };
 }

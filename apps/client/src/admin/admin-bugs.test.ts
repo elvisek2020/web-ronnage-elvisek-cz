@@ -1,0 +1,260 @@
+import { describe, expect, it } from 'vitest';
+import type { GmBugReportDetail, GmBugReportSummary, GmBugReportsMessage } from '@ronnage/protocol';
+import {
+  ADMIN_BUG_PAGE,
+  INITIAL_BUG_INBOX,
+  bugBadgeCount,
+  bugCategoryKey,
+  bugDetailActions,
+  bugFilterLabel,
+  bugFilterTotal,
+  bugNeighbour,
+  bugPlace,
+  firstPageRequest,
+  inboxAfterPage,
+  inboxAfterReport,
+  inboxDisabled,
+  inboxSelecting,
+  inboxWithFilter,
+  inboxWithoutReport,
+  isRowDimmed,
+  nextNewAfterMark,
+  nextPageRequest,
+  previewOf,
+  toGmBugReport,
+  toGmBugReports,
+} from './admin-bugs';
+import { TEST_WORLD_GUIDE } from '../world-guide';
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+const summary = (n: number, patch: Partial<GmBugReportSummary> = {}): GmBugReportSummary => ({
+  id: id(n),
+  ref: id(n).slice(0, 8),
+  createdAt: 1_000_000 - n,
+  status: 'new',
+  category: 'graphics',
+  characterName: 'Bořivoj',
+  accountRef: '5c1e9a00',
+  zoneId: 'zone.vale',
+  clientVersion: '20261222.0536',
+  preview: 'Strom se vykresluje přes hradbu',
+  errorCount: 1,
+  ...patch,
+});
+
+const detail = (n: number, patch: Partial<GmBugReportDetail> = {}): GmBugReportDetail => {
+  const { preview: _preview, ...rest } = summary(n);
+  return {
+    ...rest,
+    description: 'Strom se vykresluje přes hradbu u brány.',
+    serverVersion: '20261222.0536',
+    statusChangedAt: null,
+    position: { x: 112.4, z: 94.6 },
+    viewport: { width: 1920, height: 1080 },
+    userAgent: 'Mozilla/5.0',
+    errors: [{ atMs: 5, kind: 'error', message: 'TypeError', source: 'app.js:1:2' }],
+    ...patch,
+  };
+};
+
+const counts = { new: 3, seen: 5, resolved: 12 };
+
+const page = (
+  reports: GmBugReportSummary[],
+  patch: Partial<GmBugReportsMessage> = {},
+): GmBugReportsMessage => ({
+  status: 'new',
+  before: null,
+  reports,
+  hasMore: false,
+  counts,
+  ...patch,
+});
+
+describe('bug report guards', () => {
+  it('gm_bug_reports keeps valid rows, drops malformed ones, caps the page', () => {
+    const parsed = toGmBugReports({
+      ...page([]),
+      reports: [
+        summary(1),
+        { ...summary(2), status: 'lost' },
+        { ...summary(3), id: 'nope' },
+        summary(4),
+      ],
+    });
+    expect(parsed?.reports.map((row) => row.id)).toEqual([id(1), id(4)]);
+    const many = toGmBugReports(page(Array.from({ length: 60 }, (_, i) => summary(i + 1))));
+    expect(many?.reports).toHaveLength(50);
+    expect(toGmBugReports({ ...page([]), counts: { new: -1, seen: 0, resolved: 0 } })).toBeNull();
+    expect(toGmBugReports({ ...page([]), status: 'open' })).toBeNull();
+    expect(toGmBugReports({ ...page([]), before: 'x' })).toBeNull();
+    expect(toGmBugReports(null)).toBeNull();
+  });
+
+  it('gm_bug_report keeps a valid detail, drops malformed errors, refuses bad shapes', () => {
+    const parsed = toGmBugReport({
+      report: {
+        ...detail(1),
+        errors: [...detail(1).errors, { atMs: 1, kind: 'boom', message: '' }],
+      },
+      counts,
+    });
+    expect(parsed?.report.errors).toHaveLength(1);
+    expect(parsed?.report.position).toEqual({ x: 112.4, z: 94.6 });
+    expect(toGmBugReport({ report: { ...detail(1), position: { x: 'a' } }, counts })).toBeNull();
+    expect(toGmBugReport({ report: { ...detail(1), category: 'weather' }, counts })).toBeNull();
+    expect(
+      toGmBugReport({ report: detail(1, { position: null, viewport: null }), counts }),
+    ).not.toBeNull();
+    expect(toGmBugReport({ report: detail(1) })).toBeNull();
+  });
+});
+
+describe('inbox reducer', () => {
+  it('page 1 replaces, the next page appends without duplicates', () => {
+    let inbox = inboxAfterPage(
+      INITIAL_BUG_INBOX,
+      page([summary(1), summary(2)], { hasMore: true }),
+    );
+    expect(inbox.reports.map((row) => row.id)).toEqual([id(1), id(2)]);
+    expect(inbox.loaded).toBe(true);
+    expect(nextPageRequest(inbox)).toEqual({
+      cmd: 'bug_reports_list',
+      status: 'new',
+      before: id(2),
+      limit: ADMIN_BUG_PAGE,
+    });
+    inbox = inboxAfterPage(inbox, page([summary(2), summary(3)], { before: id(2) }));
+    expect(inbox.reports.map((row) => row.id)).toEqual([id(1), id(2), id(3)]);
+    expect(inbox.hasMore).toBe(false);
+    expect(nextPageRequest(inbox)).toBeNull();
+    // A stale next page (cursor no longer the last row) is ignored, a new page 1 replaces.
+    const stale = inboxAfterPage(inbox, page([summary(9)], { before: id(1) }));
+    expect(stale.reports).toHaveLength(3);
+    expect(inboxAfterPage(inbox, page([summary(7)])).reports.map((row) => row.id)).toEqual([id(7)]);
+  });
+
+  it('a late page of another filter updates only the counts', () => {
+    const inbox = inboxWithFilter(INITIAL_BUG_INBOX, 'seen');
+    const after = inboxAfterPage(
+      inbox,
+      page([summary(1)], { counts: { new: 9, seen: 1, resolved: 0 } }),
+    );
+    expect(after.reports).toEqual([]);
+    expect(after.counts?.new).toBe(9);
+    expect(after.loaded).toBe(false);
+    expect(firstPageRequest('seen')).toEqual({
+      cmd: 'bug_reports_list',
+      status: 'seen',
+      limit: ADMIN_BUG_PAGE,
+    });
+  });
+
+  it('gm_bug_report becomes the detail, updates the row and the counts; filter mismatch dims', () => {
+    let inbox = inboxAfterPage(INITIAL_BUG_INBOX, page([summary(1), summary(2)]));
+    inbox = inboxSelecting(inbox, id(2));
+    expect(inbox.selectedId).toBe(id(2));
+    const marked = { new: 2, seen: 6, resolved: 12 };
+    inbox = inboxAfterReport(inbox, { report: detail(2, { status: 'seen' }), counts: marked });
+    expect(inbox.detail?.status).toBe('seen');
+    expect(inbox.counts).toEqual(marked);
+    const row = inbox.reports.find((entry) => entry.id === id(2));
+    expect(row?.status).toBe('seen');
+    expect(row?.preview).toBe('Strom se vykresluje přes hradbu u brány.');
+    expect(inbox.reports).toHaveLength(2);
+    expect(row && isRowDimmed(row, inbox.filter)).toBe(true);
+    expect(row && isRowDimmed(row, 'all')).toBe(false);
+    expect(isRowDimmed(summary(1), 'new')).toBe(false);
+  });
+
+  it('a vanished report leaves the list and the detail; disabled clears everything', () => {
+    let inbox = inboxAfterPage(INITIAL_BUG_INBOX, page([summary(1), summary(2)]));
+    inbox = inboxAfterReport(inbox, { report: detail(1), counts });
+    inbox = inboxWithoutReport(inbox, id(1));
+    expect(inbox.reports.map((row) => row.id)).toEqual([id(2)]);
+    expect(inbox.detail).toBeNull();
+    expect(inbox.selectedId).toBeNull();
+    expect(inboxWithoutReport(inbox, null)).toBe(inbox);
+    const disabled = inboxDisabled(inbox);
+    expect(disabled.disabled).toBe(true);
+    expect(disabled.reports).toEqual([]);
+    expect(bugBadgeCount(disabled.counts)).toBeNull();
+  });
+});
+
+describe('inbox view helpers', () => {
+  it('badge, filter labels, detail buttons, category, position, preview', () => {
+    expect(bugBadgeCount(counts)).toBe(3);
+    expect(bugBadgeCount({ new: 0, seen: 1, resolved: 0 })).toBeNull();
+    expect(bugBadgeCount(null)).toBeNull();
+    expect(bugFilterLabel('seen', counts)).toEqual({
+      labelKey: 'ui.admin.bugs.filter_seen',
+      count: 5,
+    });
+    expect(bugFilterLabel('all', counts)).toEqual({
+      labelKey: 'ui.admin.bugs.filter_all',
+      count: counts.new + counts.seen + counts.resolved,
+    });
+    expect(bugFilterLabel('new', null).count).toBeNull();
+    expect(bugDetailActions('new')).toEqual(['seen', 'resolved']);
+    expect(bugDetailActions('seen')).toEqual(['resolved', 'new']);
+    expect(bugDetailActions('resolved')).toEqual(['new']);
+    expect(bugCategoryKey('graphics')).toBe('ui.bug_report.category.graphics');
+    expect(bugCategoryKey(null)).toBe('ui.bug_report.category_none');
+    expect(bugPlace(detail(1), TEST_WORLD_GUIDE)).toEqual({
+      zoneId: 'zone.vale',
+      areaKey: null,
+      x: 112,
+      z: 95,
+    });
+    expect(
+      bugPlace({ zoneId: 'zone.test', position: { x: 50.4, z: 10 } }, TEST_WORLD_GUIDE),
+    ).toEqual({ zoneId: 'zone.test', areaKey: 'area.test.meadow', x: 50, z: 10 });
+    expect(bugPlace({ zoneId: 'zone.test', position: { x: 5, z: 5 } }, null)?.areaKey).toBeNull();
+    expect(bugPlace({ zoneId: 'zone.vale', position: null }, null)).toEqual({
+      zoneId: 'zone.vale',
+      areaKey: null,
+      x: null,
+      z: null,
+    });
+    expect(bugPlace({ zoneId: null, position: null }, null)).toBeNull();
+    expect(bugFilterTotal('all', { new: 1, seen: 2, resolved: 3 })).toBe(6);
+    expect(bugFilterTotal('seen', { new: 1, seen: 2, resolved: 3 })).toBe(2);
+    expect(bugFilterTotal('new', null)).toBeNull();
+    const listed = { ...INITIAL_BUG_INBOX, reports: [summary(1), summary(2), summary(3)] };
+    expect(bugNeighbour(listed, 1)).toBe(id(1));
+    expect(bugNeighbour(listed, -1)).toBe(id(3));
+    expect(bugNeighbour({ ...listed, selectedId: id(2) }, 1)).toBe(id(3));
+    expect(bugNeighbour({ ...listed, selectedId: id(3) }, 1)).toBeNull();
+    expect(bugNeighbour({ ...listed, selectedId: id(1) }, -1)).toBeNull();
+    expect(bugNeighbour(INITIAL_BUG_INBOX, 1)).toBeNull();
+    expect(previewOf('a'.repeat(140))).toBe('a'.repeat(140));
+    expect(previewOf('😀'.repeat(141))).toBe(`${'😀'.repeat(140)}…`);
+  });
+
+  it('round 3: after a mark the next new report opens (below first, then above)', () => {
+    const listed = {
+      ...INITIAL_BUG_INBOX,
+      reports: [
+        summary(1),
+        summary(2, { status: 'seen' }),
+        summary(3, { status: 'seen' }),
+        summary(4),
+      ],
+    };
+    expect(nextNewAfterMark(listed, id(2))).toBe(id(4));
+    expect(nextNewAfterMark(listed, id(3))).toBe(id(4));
+    const last = {
+      ...listed,
+      reports: [summary(1), summary(2, { status: 'resolved' }), summary(3, { status: 'seen' })],
+    };
+    expect(nextNewAfterMark(last, id(3))).toBe(id(1));
+    // Returned to „new“, unknown id, or no other new report: stay.
+    expect(nextNewAfterMark(listed, id(1))).toBeNull();
+    expect(nextNewAfterMark(listed, id(9))).toBeNull();
+    expect(
+      nextNewAfterMark({ ...listed, reports: [summary(2, { status: 'seen' })] }, id(2)),
+    ).toBeNull();
+  });
+});

@@ -583,6 +583,22 @@ describe('use', () => {
     ]);
   });
 
+  it('enforces req_level (M6.2 potions): too low is refused without a cooldown, the level is enough', () => {
+    const world = m5World();
+    const inventory = () => testInventory([['bag:0', 'item.test_elixir', 2]]);
+    const low = spawnPlayer(world, 'char-low', { inventory: inventory(), level: 2 });
+    const high = spawnPlayer(world, 'char-high', { inventory: inventory(), level: 3 });
+    for (const entity of [low, high]) applyDamage(contextOf(world.sim), entity, 20, null);
+    const use = cmd(INVENTORY_COMMANDS.use, low, { instanceId: 'inst-1' });
+    expect(run(world, use)).toEqual({ ok: false, reason: 'level_too_low' });
+    expect(useCooldownLeftMs(contextOf(world.sim), low)).toBe(0);
+    expect(slots(world, low)['bag:0']).toBe('item.test_elixir×2');
+    expect(act(world, INVENTORY_COMMANDS.use, high, { instanceId: 'inst-1' })).toEqual({
+      ok: true,
+    });
+    expect(slots(world, high)['bag:0']).toBe('item.test_elixir×1');
+  });
+
   it('gives the cooldown back when the DB refuses the use', () => {
     const world = m5World();
     const a = spawnPlayer(world, 'char-a', { inventory: potions() });

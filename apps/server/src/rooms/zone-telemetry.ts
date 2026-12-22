@@ -49,6 +49,11 @@ export interface ZoneTelemetryHost {
   livePlayers(): Iterable<TelemetryPlayer>;
   /** Whether the entity is a mob (sim `Mob` component). */
   isMob(entity: EntityId): boolean;
+  /**
+   * M4.9 (M4.9.md §9): whether the character counts for the zone steps of the newcomer funnel
+   * (the account's first character, `ZoneAuth.funnelNewcomer`). Alternative characters never count.
+   */
+  isFunnelNewcomer(characterId: string): boolean;
 }
 
 /**
@@ -71,8 +76,10 @@ const heatKey = (bucketMs: number, cellX: number, cellZ: number) => `${bucketMs}
 export class ZoneTelemetry {
   /** Session start (wall clock) per player entity in the zone. */
   private readonly sessions = new Map<EntityId, number>();
-  /** Entities that entered as fresh characters (level 1, 0 XP) and have not killed yet. */
+  /** Funnel newcomers that entered as fresh characters (level 1, 0 XP) and have not killed yet. */
   private readonly fresh = new Set<EntityId>();
+  /** M4.9: entities of characters that count for the funnel (`host.isFunnelNewcomer`). */
+  private readonly newcomers = new Set<EntityId>();
   private pending = new Map<string, PendingCell>();
   private readonly areas: ZoneAreas;
   private readonly areaLabels: readonly string[];
@@ -98,9 +105,14 @@ export class ZoneTelemetry {
     for (const area of this.areaLabels) metrics.playersByArea.set({ zone: zoneId, area }, 0);
   }
 
-  /** `presence.player_entered`: session start (wall clock `nowMs`), first-kill candidate. */
+  /**
+   * `presence.player_entered`: session start (wall clock `nowMs`); a funnel newcomer (M4.9: the
+   * account's first character) is a level-up candidate and, when fresh, a first-kill candidate.
+   */
   playerEntered(event: SimEvents['presence.player_entered'], nowMs: number): void {
     this.sessions.set(event.entity, nowMs);
+    if (!this.host.isFunnelNewcomer(event.characterId)) return;
+    this.newcomers.add(event.entity);
     const { progress } = event;
     if (!progress || (progress.level === 1 && progress.xp === 0)) this.fresh.add(event.entity);
   }
@@ -113,6 +125,7 @@ export class ZoneTelemetry {
     }
     this.sessions.delete(event.entity);
     this.fresh.delete(event.entity);
+    this.newcomers.delete(event.entity);
   }
 
   /** `vitals.died`: counts `playerDeaths{cause}` when the dead entity is a tracked player. */
@@ -130,10 +143,11 @@ export class ZoneTelemetry {
     }
   }
 
-  /** `progression.leveled_up`: `levelUpsByBand` and funnel `level_2` / `level_5`. */
+  /** `progression.leveled_up`: `levelUpsByBand`; funnel `level_2` / `level_5` of newcomers only. */
   leveledUp(event: SimEvents['progression.leveled_up']): void {
     const { metrics } = this.deps;
     metrics.levelUpsByBand.inc({ band: levelBandOf(event.level, this.maxLevel) });
+    if (!this.newcomers.has(event.entity)) return;
     for (const step of funnelStepsOfLevelUp(event.previousLevel, event.level)) {
       metrics.newcomerFunnel.inc({ step });
     }
@@ -201,6 +215,7 @@ export class ZoneTelemetry {
     }
     this.sessions.clear();
     this.fresh.clear();
+    this.newcomers.clear();
   }
 
   /** Players per area (gauge) and one heat sample per live player. */

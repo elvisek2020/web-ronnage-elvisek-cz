@@ -7,6 +7,8 @@
 export const LOOT_COMMANDS = {
   pickup: 'loot.pickup',
   pickupNearest: 'loot.pickup_nearest',
+  /** M4.10 (ADR 0035): automatic pickup preference of the actor (= protocol `set_auto_loot`). */
+  setAuto: 'loot.set_auto',
 } as const;
 
 /** = protocol `loot_pickup`. */
@@ -17,6 +19,11 @@ export interface PickupPayload {
 /** = protocol `loot_pickup_nearest`. */
 export interface PickupNearestPayload {
   seq?: number;
+}
+
+/** = protocol `set_auto_loot {on}` (M4.10, docs/milestones/M4.10.md §4.1). */
+export interface SetAutoLootPayload {
+  on: boolean;
 }
 
 /**
@@ -35,6 +42,12 @@ export const LOOT_ERRORS = {
   inventory_full: 'inventory_full',
   nothing_nearby: 'nothing_nearby',
   busy: 'busy',
+  /**
+   * M4.9 (docs/milestones/M4.9.md §4.4): the picker is held in place (seated, `planMove` answered
+   * `MOVEMENT_ERRORS.held`) and the drop is out of `pickup_range_m`: no approach, no LootApproach.
+   * The server reports it as protocol `out_of_range` with `i18nKey` `error.sit_stand_first`.
+   */
+  held: 'held',
   /** Only in `loot.pickup_failed` after the DB refused the pickup (`already_claimed`, error). */
   failed: 'failed',
 } as const;

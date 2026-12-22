@@ -61,6 +61,10 @@ jobs:
       - name: Asset manifest
         run: pnpm assets:check
 
+      # M6.2: client tests check the rock relief against the real compiled map (content/dist).
+      - name: Content bundle for tests
+        run: pnpm content:build
+
       - name: Test
         run: pnpm test
 

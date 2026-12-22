@@ -6,7 +6,8 @@ specifikace: [M5 §4.4](../milestones/M5.md).
 ## Účel
 
 Paměťový obraz inventáře každého hráče (taška, výstroj na postavě, peníze), plánování každé změny
-(nasazení, sundání, přesun, zničení, použití, sebrání lootu přes `loot`, GM dar) a její
+(nasazení, sundání, přesun, zničení, použití, sebrání lootu přes `loot` – ruční i od M4.10
+automatické, obojí stejnou změnou s důvodem `loot`, GM dar) a její
 uplatnění, **až když ji serverová InventoryService zapsala do databáze** (`inventory.commit`).
 Simulace nikdy nemění inventář dřív než databáze (žádný optimistický stav); každá postava smí mít
 nejvýš jednu čekající změnu (`busy`). Modul neřeší obchod (M6), sklad ani dělení stohů (M5 je
@@ -39,6 +40,8 @@ vyřadil, viz M5.md §1).
 | `inventorySnapshotOf(world, entity)`           | Snímek `{revision, currency, items}` seřazený podle `compareSlotKeys` (server: celá zpráva `inventory`).                                                    |
 | `equippedItemOf(world, entity, slot)`          | Předmět v `equip:<slot>`.                                                                                                                                   |
 | `isInventoryBusy(world, entity)`               | Čeká změna na commit?                                                                                                                                       |
+| `isBackgroundPending(world, entity)`           | M4.10: čeká právě změna na pozadí (automatické sebrání, `background: true`)?                                                                                |
+| `hasDeferredIntent(world, entity)`             | M4.10: čeká odložený příkaz hráče (`DeferredIntent`)?                                                                                                       |
 | `planGrant(ctx, entity, grants)`               | Operace, které vloží předměty/peníze: nejdřív doplní stohy téhož předmětu pod `max_stack` (pořadí míst), pak volná místa vzestupně; null = nevejde se celé. |
 | `requestMutation(ctx, entity, draft)`          | Zaregistruje změnu (`busy`, `invalid_actor`), přidělí `mutationId`, přidá `PendingMutation` a emituje `inventory.mutation_requested`.                       |
 | `pendingMutations(world)`                      | Čekající změny od nejstarší (server: drain při vypnutí, testy, invarianty).                                                                                 |
@@ -51,27 +54,32 @@ pak odstraní sebraný drop).
 
 ## Komponenty
 
-| Komponenta               | Pole                                                          | Popis                                                                                      |
-| ------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `inventory.inventory`    | `characterId`, `revision`, `currency`, `items: {slot → item}` | Kopie stavu DB na `revision`; mění ji jen `inventory.commit` a `inventory.reload`.         |
-| `inventory.pending`      | `mutationId`                                                  | Existuje, dokud změna čeká na commit (nejvýš jedna).                                       |
-| `inventory.use_cooldown` | `readyAtMs`                                                   | Kdy smí hráč použít další spotřební předmět (`balance.inventory.use_cooldown_s`, sdílené). |
+| Komponenta                  | Pole                                                          | Popis                                                                                      |
+| --------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `inventory.inventory`       | `characterId`, `revision`, `currency`, `items: {slot → item}` | Kopie stavu DB na `revision`; mění ji jen `inventory.commit` a `inventory.reload`.         |
+| `inventory.pending`         | `mutationId`                                                  | Existuje, dokud změna čeká na commit (nejvýš jedna).                                       |
+| `inventory.use_cooldown`    | `readyAtMs`                                                   | Kdy smí hráč použít další spotřební předmět (`balance.inventory.use_cooldown_s`, sdílené). |
+| `inventory.deferred_intent` | `type`, `payload`, `sinceTick`                                | M4.10: hráčský příkaz odložený za změnou na pozadí (nejvýš jeden na entitu).               |
 
 ## Příkazy
 
 Hráčské příkazy (actor = entita hráče) mají společný začátek: actor null → `forbidden`; payload
 (Zod) → `invalid_payload`; actor bez `Inventory` → `invalid_actor`; `Dead` → `dead`; čekající
-změna → `busy`. Úspěch znamená jen „změna naplánována“; projeví se až po commitu. Sedící
+změna → `busy`. M4.10 (ADR 0035 §7, oprava z revize): když čeká jen změna **na pozadí**
+(automatické sebrání kořisti, `MutationDraft.background`) a žádný jiný příkaz hráče nečeká,
+příkaz se neodmítne, ale uloží jako `DeferredIntent` a odpoví `ok`; systém
+`inventory.resume_deferred` ho spustí, jakmile žádná změna nečeká (dřív než automat nároku další
+kořist). Úspěch znamená jen „změna naplánována“; projeví se až po commitu. Sedící
 postava (M4.8, modul `rest`) smí všechny hráčské příkazy a sedí dál: žádný z nich nehýbe ani
 neútočí, takže podle pravidel vstání (ADR 0025 §8) nikoho nezvedne (`docs/modules/rest.md`).
 
-| Typ příkazu         | Payload           | Zdroj (C→S)    | Další kontroly (v pořadí)                                                                                                                | Operace                                                                                     |
-| ------------------- | ----------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `inventory.equip`   | `{instanceId}`    | `item_equip`   | instance v `bag:*` (`not_found`); předmět má `slot` (`not_equippable`); třída smí (`wrong_class`); `req_level ≤ Level` (`level_too_low`) | prázdné místo → `move`, jinak `swap` s nasazeným                                            |
-| `inventory.unequip` | `{slot, toSlot?}` | `item_unequip` | `equip:<slot>` obsazené (`not_found`); `toSlot` platné a prázdné, jinak první volné místo; žádné → `bag_full`                            | `move`                                                                                      |
-| `inventory.move`    | `{from, to}`      | `item_move`    | obě místa jsou `bag:*` v tašce a různá (`invalid_payload`); `from` obsazené (`not_found`)                                                | prázdné → `move`; stejný stohovatelný předmět s místem → `add` n + `remove` n; jinak `swap` |
-| `inventory.destroy` | `{instanceId}`    | `item_destroy` | instance kdekoli (`not_found`)                                                                                                           | `remove` celé množství                                                                      |
-| `inventory.use`     | `{instanceId}`    | `item_use`     | instance v tašce (`not_found`); spotřební s `use` (`not_usable`); cooldown (`cooldown`); HP (MP) plné (`not_needed`)                     | `remove` 1 + efekt; nastaví `UseCooldown` (při selhání DB se vrátí)                         |
+| Typ příkazu         | Payload           | Zdroj (C→S)    | Další kontroly (v pořadí)                                                                                                                           | Operace                                                                                     |
+| ------------------- | ----------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `inventory.equip`   | `{instanceId}`    | `item_equip`   | instance v `bag:*` (`not_found`); předmět má `slot` (`not_equippable`); třída smí (`wrong_class`); `req_level ≤ Level` (`level_too_low`)            | prázdné místo → `move`, jinak `swap` s nasazeným                                            |
+| `inventory.unequip` | `{slot, toSlot?}` | `item_unequip` | `equip:<slot>` obsazené (`not_found`); `toSlot` platné a prázdné, jinak první volné místo; žádné → `bag_full`                                       | `move`                                                                                      |
+| `inventory.move`    | `{from, to}`      | `item_move`    | obě místa jsou `bag:*` v tašce a různá (`invalid_payload`); `from` obsazené (`not_found`)                                                           | prázdné → `move`; stejný stohovatelný předmět s místem → `add` n + `remove` n; jinak `swap` |
+| `inventory.destroy` | `{instanceId}`    | `item_destroy` | instance kdekoli (`not_found`)                                                                                                                      | `remove` celé množství                                                                      |
+| `inventory.use`     | `{instanceId}`    | `item_use`     | instance v tašce (`not_found`); spotřební s `use` (`not_usable`); `req_level` (`level_too_low`); cooldown (`cooldown`); HP (MP) plné (`not_needed`) | `remove` 1 + efekt; nastaví `UseCooldown` (při selhání DB se vrátí)                         |
 
 Systémové příkazy (actor musí být null, jinak `forbidden`):
 
@@ -92,6 +100,7 @@ Systémové příkazy (actor musí být null, jinak `forbidden`):
 | `inventory.equipment_changed`  | `{entity, slot, itemId \| null}`                           | commit, reload                   | server (`PlayerState.weapon/offhand`)                        |
 | `inventory.item_used`          | `{entity, itemId, kind, amount}`                           | commit změny `use`               | server, testy                                                |
 | `inventory.reloaded`           | `{entity, revision}`                                       | `inventory.reload`               | server (celá zpráva `inventory`)                             |
+| `inventory.intent_rejected`    | `{entity, type, payload, reason}`                          | `inventory.resume_deferred`      | server (`inventory_rejected` jako u odmítnutého příkazu)     |
 
 ## Odběry
 
@@ -101,7 +110,9 @@ Systémové příkazy (actor musí být null, jinak `forbidden`):
 
 ## Systémy
 
-Žádné.
+| Systém                      | Fáze, pořadí | Co dělá                                                                                                                                                                                                                                                            |
+| --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `inventory.resume_deferred` | update, 19   | M4.10: pro entity s `DeferredIntent` bez čekající změny (vzestupně podle id) odebere záměr a spustí jeho handler s původním payloadem (všechny kontroly znovu); odmítnutí → `inventory.intent_rejected`. Běží před `loot.approach` (20) a `loot.auto_pickup` (21). |
 
 ## Data a balanc
 
@@ -116,13 +127,20 @@ Systémové příkazy (actor musí být null, jinak `forbidden`):
   místa, měna, nevejde se), request/commit (bez optimistického stavu, id ze služby,
   `unknown_mutation`, nesouhlas revize, commit po odchodu hráče), equip/swap a všechna odmítnutí,
   unequip (`toSlot`, náhradní místo, `bag_full`), move (přesun, sloučení i částečné, swap,
-  neplatné klíče), destroy (i nasazené výstroje), use (léčení s ořezem, cooldown, `not_needed`,
+  neplatné klíče), destroy (i nasazené výstroje), use (léčení s ořezem, `req_level`, cooldown, `not_needed`,
   vrácení cooldownu po selhání DB), grant, reload (i `busy`), ledger == stav, determinismus.
 - Falešná InventoryService `autoCommitInventory(sim, {delayTicks})` z `@ronnage/sim/testing`
   (paměťová DB, ledger, klíče lootu `run:<lootId>`, id `00000000-0000-4000-8000-<čítač>`,
   `failNext`, `setDelayTicks`, `ledgerOf`, `snapshotOf`, `lootKeys`).
 - sim-runner: scénář `loot` a invarianty `ledger_matches_inventory`, `loot_committed_once`,
-  `no_stale_claim` (`tools/sim-runner/src/invariants.ts`).
+  `no_stale_claim`, od M4.10 `loot_lifetime` (`tools/sim-runner/src/invariants.ts`,
+  `createInventoryInvariants`).
+- M4.10 (ADR 0035): automatické sbírání (`loot.auto_pickup`, `docs/modules/loot.md`) nemá vlastní
+  cestu do inventáře: každý drop je jedna změna `loot` přes `requestMutation`, pravidlo jedné
+  čekající změny na postavu je jeho fronta (další drop až v ticku commitu) a `isInventoryBusy`
+  zůstává jediný zámek. Oprava z revize (correctness-1): automatické nárokování je změna na pozadí
+  (`background: true`) a hráčský příkaz za ní čeká (`DeferredIntent`, `inventory.resume_deferred`)
+  místo `busy`, takže pití lektvaru z lišty hned po zabití se neztratí.
 
 ## M5.1 – odměny událostí (ADR 0033)
 
@@ -137,3 +155,16 @@ Systémové příkazy (actor musí být null, jinak `forbidden`):
 - Falešná InventoryService `autoCommitInventory` (`@ronnage/sim/testing`) od M5.1 drží i tento
   klíč (`event:<runId>:<characterId>` v `lootKeys()`), takže se v testech a v sim-runneru chová
   jako skutečná služba.
+
+## M4.11 – smazané postavy (ADR 0042)
+
+- Mazání postavy je měkké (`character.deleted_at`): `item_instance`, měna, `item_ledger`
+  a `loot_claim` smazané postavy zůstávají beze změny (ledger je jen pro přidávání), smažou se jen
+  její řádky `character_hotbar`. Smazaná postava se už nespawnuje (vstup 4005), takže modul
+  `inventory` ji nikdy nenačte a nic za ni nežádá.
+- CLI `inventory` (jen čtení): `InventoryCharacterRef.deletedAt`; jméno najde nejdřív živou
+  postavu, jinak naposledy smazanou (jména se po smazání opakují), UUID kteroukoli; `show`,
+  `ledger` a `verify` vypíšou za jménem `(deleted <čas>)`, JSON má `deletedAt`. `verify` bez
+  postavy kontroluje i smazané postavy (součet ledgeru musí dál odpovídat drženým předmětům).
+- Testy: `inventory-cli.test.ts` (označení smazané postavy), `character-delete.db.test.ts`
+  (předměty a ledger po smazání beze změny, `verify` ok, hledání podle jména dává přednost živé).

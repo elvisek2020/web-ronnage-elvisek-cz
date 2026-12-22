@@ -19,12 +19,14 @@ import {
 } from './index';
 
 describe('skills protocol (M7, v9)', () => {
-  it('is protocol version 9', () => {
-    expect(PROTOCOL_VERSION).toBe(9);
+  it('is protocol version 10 (M4.10 bump)', () => {
+    expect(PROTOCOL_VERSION).toBe(10);
   });
 
   it('appends skill_use and hotbar_set at the end of the client message list', () => {
-    expect(CLIENT_MESSAGE_TYPES.slice(-2)).toEqual(['skill_use', 'hotbar_set']);
+    // M6.2 appends `waystone_travel` after these (travel.ts); keep the relative order.
+    const at = CLIENT_MESSAGE_TYPES.indexOf('skill_use');
+    expect(CLIENT_MESSAGE_TYPES.slice(at, at + 2)).toEqual(['skill_use', 'hotbar_set']);
     expect(CLIENT_MESSAGE_RATE_LIMITS.skill_use).toBe(SKILL_USE_RATE_LIMIT);
     expect(CLIENT_MESSAGE_RATE_LIMITS.hotbar_set).toBe(HOTBAR_SET_RATE_LIMIT);
   });
@@ -57,7 +59,10 @@ describe('skills protocol (M7, v9)', () => {
     expect(ok({ slot: 0 })).toBe(false);
     expect(ok({ slot: 0, entry: { type: 'action', id: 'dance' } })).toBe(false);
     expect(ok({ slot: 0, entry: { type: 'skill', id: 'attack' } })).toBe(false);
-    expect(ok({ slot: 0, entry: { type: 'item', id: 'item.healing_draught' } })).toBe(false);
+    // M4.10 (protocol v10, hotbar-items.ts): item templates are entries; never the currency.
+    expect(ok({ slot: 0, entry: { type: 'item', id: 'item.healing_draught' } })).toBe(true);
+    expect(ok({ slot: 0, entry: { type: 'item', id: 'currency.gold' } })).toBe(false);
+    expect(ok({ slot: 0, entry: { type: 'item', id: 'skill.heavy_blow' } })).toBe(false);
     expect(ok({ slot: 0, entry: { type: 'skill', id: 'skill.x', extra: 1 } })).toBe(false);
     expect(HOTBAR_ACTIONS).toEqual(['attack', 'sit']);
   });

@@ -1,0 +1,25 @@
+# M6.2 (lake, docs/world/greenhollow-world.md §9): Mud boar of the lake shore.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (boar) and rank (normal).
+id: mob.mud_boar
+name_key: mob.mud_boar.name
+level: 10
+appearance: { model: boar, color: '#5b4636', scale: 1.1 }
+stats:
+  {
+    hp: 460,
+    mp: 0,
+    patk: 29,
+    pdef: 31,
+    matk: 0,
+    mdef: 25,
+    atk_speed: 0.9,
+    move_speed: 5,
+    attack_range: 1.7,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26 }
+xp: 507
+sp: 42
+drop_table: drop.mud_boar
+respawn_s: 30

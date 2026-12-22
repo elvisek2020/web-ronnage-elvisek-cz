@@ -34,6 +34,7 @@ import { CreatureFigure } from './figures/creature-figure';
 import { InterpolationBuffer } from './interpolation';
 import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import type { LodCandidate } from './players';
+import { FadeIns } from './fade-in';
 import { lerpAngle, smoothingFactor } from './smoothing';
 
 const TURN_RATE = 14;
@@ -91,6 +92,8 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 export class MobFigures {
   private readonly figures = new Map<number, MobFigure>();
+  /** M6.2: figures entering the AOI emerge instead of popping in. */
+  private readonly fadeIns = new FadeIns();
   private selected: number | null = null;
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
@@ -131,7 +134,10 @@ export class MobFigures {
 
   upsert(mob: MobSnapshot, nowMs: number): void {
     let figure = this.figures.get(mob.id);
-    if (!figure) figure = this.add(mob);
+    if (!figure) {
+      figure = this.add(mob);
+      this.fadeIns.begin(mob.id, nowMs); // M6.2 fade-in
+    }
     const previous = figure.last;
     figure.last = { ...mob };
     figure.buffer.push({
@@ -168,6 +174,7 @@ export class MobFigures {
     if (!figure) return;
     figure.label.removeFromParent();
     this.scene.remove(figure.root);
+    this.fadeIns.forget(id);
     figure.creature.dispose();
     this.figures.delete(id);
     if (this.selected === id) this.selected = null;
@@ -294,7 +301,7 @@ export class MobFigures {
     focus: { x: number; z: number } | null,
   ): void {
     const turn = smoothingFactor(dtS, TURN_RATE);
-    for (const figure of this.figures.values()) {
+    for (const [id, figure] of this.figures) {
       const pose = figure.buffer.sample(nowMs);
       let walked = 0;
       let moving = false;
@@ -307,6 +314,7 @@ export class MobFigures {
       }
       figure.y = heightAt(figure.x, figure.z);
       figure.root.position.set(figure.x, figure.y, figure.z);
+      this.fadeIns.apply(id, figure.root, figure.nameplate, nowMs); // M6.2 fade-in
       figure.root.rotation.y = figure.heading;
       figure.creature.update(dtS, nowMs, walked, moving, figure.scale, figure.fullRate);
       figure.label.position.y = (figure.creature.height + NAMEPLATE_GAP) * figure.scale;

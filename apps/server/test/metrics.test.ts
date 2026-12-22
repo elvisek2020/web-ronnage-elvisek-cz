@@ -206,7 +206,7 @@ describe('metrics listener', () => {
     }
   });
 
-  it('the Grafana dashboard ends with the M5.1 events row', () => {
+  it('the Grafana dashboard has the complete M5.1 events row', () => {
     const dashboard = JSON.parse(
       readFileSync(
         new URL('../../../ops/grafana/dashboards/ronnage-server.json', import.meta.url),
@@ -216,9 +216,14 @@ describe('metrics listener', () => {
     const rowIndex = dashboard.panels.findIndex(
       (panel) => panel.type === 'row' && panel.title === 'Události',
     );
-    expect(rowIndex).toBe(dashboard.panels.length - 6);
+    // M6.2: the "Svět a cestování (M6.2)" row follows the events row (its 5 panels).
+    const nextRow = dashboard.panels.findIndex(
+      (panel, index) => index > rowIndex && panel.type === 'row',
+    );
+    expect(rowIndex).toBeGreaterThanOrEqual(0);
+    expect(nextRow - rowIndex).toBe(6);
     const exprs = dashboard.panels
-      .slice(rowIndex + 1)
+      .slice(rowIndex + 1, nextRow)
       .flatMap((panel) => (panel.targets ?? []).map((target) => target.expr));
     for (const name of [
       'ronnage_xp_boost_factor',
@@ -227,6 +232,36 @@ describe('metrics listener', () => {
       'ronnage_events_ended_total',
       'ronnage_event_rewards_total',
       'ronnage_event_requests_total',
+    ]) {
+      expect(
+        exprs.some((expr) => expr.includes(name)),
+        name,
+      ).toBe(true);
+    }
+  });
+
+  it('the Grafana dashboard plots every M6.2 world metric in its own row', () => {
+    const dashboard = JSON.parse(
+      readFileSync(
+        new URL('../../../ops/grafana/dashboards/ronnage-server.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { panels: { type: string; title: string; targets?: { expr: string }[] }[] };
+    const rowIndex = dashboard.panels.findIndex(
+      (panel) => panel.type === 'row' && panel.title === 'Svět a cestování (M6.2)',
+    );
+    expect(rowIndex).toBeGreaterThanOrEqual(0);
+    const exprs = dashboard.panels
+      .slice(rowIndex + 1, rowIndex + 6)
+      .flatMap((panel) => (panel.targets ?? []).map((target) => target.expr));
+    for (const name of [
+      'ronnage_discoveries_total',
+      'ronnage_respawn_points_total',
+      'ronnage_waystone_travels_total',
+      'ronnage_waystone_rejects_total',
+      'ronnage_discovery_write_failures_total',
+      'ronnage_mobs_dormant',
+      'ronnage_path_window_cells_bucket',
     ]) {
       expect(
         exprs.some((expr) => expr.includes(name)),

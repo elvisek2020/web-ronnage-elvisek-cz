@@ -78,6 +78,27 @@
       "when": 1797904245187,
       "tag": "0010_m5_1_events",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797917163261,
+      "tag": "0011_m4_10_hotbar_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797920190791,
+      "tag": "0012_m6_2_discovery",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797948644060,
+      "tag": "0013_m4_11_character_delete",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util';
 import { INVASION_DEFAULTS } from './invasion-scenario';
 import { SCENARIOS, WALKER_DEFAULTS, type ScenarioName } from './scenario';
 import { STEER_DEFAULTS } from './steer-scenario';
+import { WORLD_DEFAULTS } from './world-scenario';
 
 export interface CliOptions {
   ticks: number;
@@ -12,6 +13,8 @@ export interface CliOptions {
   walkers: number;
   /** M4.6: scenario `steer` fails when the desync p95 reaches this (metres). */
   maxDesyncM: number;
+  /** M6.2: fail when the tick p99 (wall clock) is above this many ms; undefined = report only. */
+  maxTickP99Ms?: number;
   help: boolean;
 }
 
@@ -26,7 +29,7 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
   --hz <n>         tick rate like the server's TICK_RATE_HZ, integer 1-1000 (tick length 1000/n ms);
                    use instead of --tick-ms
   --bundle <path>  content bundle (default content/dist/content.bundle.json; run pnpm content:build)
-  --scenario <s>   idle | walkers | combat | steer | loot | skills | invasion (default walkers): walkers
+  --scenario <s>   idle | walkers | combat | steer | loot | skills | invasion | world (default walkers): walkers
                    spawns players that keep walking to random walkable targets (movement + AOI on
                    the zone map); combat makes every 2nd walker fight the nearest mob (attack every
                    2 s, respawn when dead); steer (M4.6) makes the walkers steer with movement.steer
@@ -34,26 +37,35 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
                    network of ${STEER_DEFAULTS.latency.baseMs} ms + 0-${STEER_DEFAULTS.latency.jitterMs} ms each way and measures the client
                    prediction desync (SteerPredictor vs steer_ack); loot (M5) is combat where the
                    fighters start with their starter kit, pick up their drops, equip better items,
-                   drink draughts and destroy junk (fake InventoryService, ledger invariants);
+                   drink draughts and destroy junk (fake InventoryService, ledger invariants;
+                   M4.10: automatic pickup, every 3rd fighter switches it off and loots by hand);
                    skills (M7) is combat whose fighters take the classes with skills in turn and
                    use their known skills (skills.use) on their target whenever one is ready;
                    invasion (M5.1) starts the content's town invasion event.ashen_raid against
                    4 wardens and 2 rune mages inside the east gate, an idle character on the
                    square and a leaver who leaves during the fight and rejoins after the success
                    (fake InventoryService; rewards == eligible contributors, ledger checks).
+                   world (M6.2) spreads the walkers over the road graph of the 1024 m zone, every
+                   ${WORLD_DEFAULTS.travellerEvery}rd starts at a waystone and jumps between discovered stones (travel.start),
+                   dead walkers respawn at respawn points; invariants discovery_monotonic,
+                   travel_consistent, dormant_mob_idle; reports tick p50/p99, dormant share, memory.
                    Every scenario populates the zone with its mobs (spawn.populate) and checks the
                    skill invariants (mp_non_negative, cooldown_respected, effects_capped,
                    cast_not_moving).
-  --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers})
+  --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers}, world ${WORLD_DEFAULTS.walkers})
   --max-desync-m <m>
                    scenario steer: fail when the desync p95 is >= m metres (default ${STEER_DEFAULTS.maxDesyncM})
+  --max-tick-p99-ms <ms>
+                   fail when the tick time p99 (wall clock of sim.step) is above ms (default: report
+                   only; the M6.2 target is < 30 ms)
   --help           show this help
 
 Exit 1 on an invariant violation, a sim error, a failed walker spawn, a failed spawn.populate,
 when fewer than half of the walkers' moves (steer: new steering intents) were accepted (answers
 "not_implemented" of a skeleton do not count) or, in scenario steer, when no ack was comparable or
 the desync p95 reached --max-desync-m, or, in scenario skills, when skill uses were issued but
-none was accepted, or, in scenario invasion, when the invasion did not succeed or its rewards,
+none was accepted, or, in scenario loot, when drops fell but the automatic or the manual
+pickup never committed one, or, in scenario invasion, when the invasion did not succeed or its rewards,
 ledger or leaver checks failed.`;
 
 export class CliArgsError extends Error {
@@ -104,7 +116,8 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
         hz: { type: 'string' },
         bundle: { type: 'string', default: defaultBundle },
         scenario: { type: 'string', default: 'walkers' },
-        walkers: { type: 'string', default: String(WALKER_DEFAULTS.walkers) },
+        walkers: { type: 'string' },
+        'max-tick-p99-ms': { type: 'string' },
         'max-desync-m': { type: 'string', default: String(STEER_DEFAULTS.maxDesyncM) },
         help: { type: 'boolean', default: false },
       },
@@ -119,10 +132,21 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
     tickMs: tickLength(values['tick-ms'], values.hz),
     bundle: values.bundle,
     scenario,
-    walkers: integer('walkers', values.walkers, 0, MAX_WALKERS),
+    walkers:
+      values.walkers === undefined
+        ? defaultWalkers(scenario)
+        : integer('walkers', values.walkers, 0, MAX_WALKERS),
     maxDesyncM: positiveNumber('max-desync-m', values['max-desync-m']),
+    ...(values['max-tick-p99-ms'] === undefined
+      ? {}
+      : { maxTickP99Ms: positiveNumber('max-tick-p99-ms', values['max-tick-p99-ms']) }),
     help: values.help,
   };
+}
+
+/** Default `--walkers`: 50, the world scenario 300 (M6.2). */
+export function defaultWalkers(scenario: ScenarioName): number {
+  return scenario === 'world' ? WORLD_DEFAULTS.walkers : WALKER_DEFAULTS.walkers;
 }
 
 /** Default `--ticks`: 1000, the invasion scenario its upper bound (it stops when done). */

@@ -7,7 +7,8 @@
  * - drop entries of equipment drop exactly one piece, stackable entries at most `max_stack`;
  * - starter kits fit (equipment slots once, the rest into the bag);
  * - `balance.inventory` fits the protocol (`maxBagSlots`, `maxQty`), the loot rules are coherent
- *   (`despawn_s > protect_s`, `pickup_range_m <= nearest_radius_m <= approach_max_m`);
+ *   (`despawn_s > protect_s`, `pickup_range_m <= nearest_radius_m <= approach_max_m`; M4.10:
+ *   `pickup_range_m <= auto_pickup_radius_m <= nearest_radius_m`, `expiry_warning_s < despawn_s`);
  * - the currency's plural amount key exists (`currencyAmountKey`).
  */
 import {
@@ -177,6 +178,23 @@ export function checkInventoryContent(input: InventoryCheckInput): ContentIssue[
     }
     if (loot.approach_max_m < loot.nearest_radius_m) {
       issues.push(issueAt(source, ['loot', 'approach_max_m'], 'must be >= loot.nearest_radius_m'));
+    }
+    // M4.10 (ADR 0035): the automatic pickup reaches at least as far as a manual one in place and
+    // never farther than `G` looks; the expiry warning starts inside the drop's lifetime.
+    if (loot.auto_pickup_radius_m < loot.pickup_range_m) {
+      issues.push(
+        issueAt(source, ['loot', 'auto_pickup_radius_m'], 'must be >= loot.pickup_range_m'),
+      );
+    }
+    if (loot.auto_pickup_radius_m > loot.nearest_radius_m) {
+      issues.push(
+        issueAt(source, ['loot', 'auto_pickup_radius_m'], 'must be <= loot.nearest_radius_m'),
+      );
+    }
+    if (loot.expiry_warning_s >= loot.despawn_s) {
+      issues.push(
+        issueAt(source, ['loot', 'expiry_warning_s'], 'must be less than loot.despawn_s'),
+      );
     }
     const amountKey = currencyAmountKey(balance.currency.name_key);
     for (const { catalog, file } of input.catalogs) {

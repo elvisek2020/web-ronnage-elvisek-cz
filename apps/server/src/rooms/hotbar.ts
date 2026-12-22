@@ -20,7 +20,8 @@ import type { HotbarRow } from '../characters/hotbars';
 /** A whole bar: exactly `balance.skills.hotbar_slots` entries (null = empty slot). */
 export type Hotbar = (HotbarEntry | null)[];
 
-type HotbarContent = Pick<ContentBundle, 'classes' | 'skills' | 'balance'>;
+/** M4.10 (ADR 0036): `items` decides which item templates may sit on the bar. */
+type HotbarContent = Pick<ContentBundle, 'classes' | 'skills' | 'balance' | 'items'>;
 
 /** Slots of a bar (`balance.skills.hotbar_slots`). */
 export function hotbarSlotCount(content: HotbarContent): number {
@@ -54,15 +55,25 @@ export function defaultHotbar(classId: string, content: HotbarContent): Hotbar {
   return bar;
 }
 
+/**
+ * M4.10 (ADR 0036 §2): true when `itemId` exists in the content and has a `use` effect (consumables
+ * such as draughts and tonics). Equipment and materials are not usable.
+ */
+export function isUsableItem(itemId: string, content: Pick<ContentBundle, 'items'>): boolean {
+  if (!Object.hasOwn(content.items, itemId)) return false;
+  return content.items[itemId]?.use !== undefined;
+}
+
 function isHotbarAction(ref: string): ref is HotbarAction {
   return (HOTBAR_ACTIONS as readonly string[]).includes(ref);
 }
 
 /**
  * Stored rows -> the bar the client gets (ADR 0032 §2, §6): no rows = the default bar; otherwise
- * slots 0..n−1 from the rows, where a missing row, an `empty` row, an unknown action, or a skill the
- * class no longer has (or that no longer exists) is an empty slot; rows at slot ≥ n are ignored
- * (the bar shrank in the content). Never throws.
+ * slots 0..n−1 from the rows, where a missing row, an `empty` row, an unknown action, a skill the
+ * class no longer has (or that no longer exists) or (M4.10) an item that no longer exists or is no
+ * longer usable is an empty slot; rows at slot ≥ n are ignored (the bar shrank in the content).
+ * Works for any `balance.skills.hotbar_slots`. Never throws.
  */
 export function resolveHotbar(
   rows: readonly HotbarRow[],
@@ -78,6 +89,8 @@ export function resolveHotbar(
       bar[row.slot] = { type: 'action', id: row.ref };
     } else if (row.type === 'skill' && isClassSkill(classId, row.ref, content)) {
       bar[row.slot] = { type: 'skill', id: row.ref };
+    } else if (row.type === 'item' && isUsableItem(row.ref, content)) {
+      bar[row.slot] = { type: 'item', id: row.ref };
     }
   }
   return bar;
@@ -89,8 +102,10 @@ export type HotbarSetResult =
 /**
  * Applies a validated `hotbar_set` to the current bar: `slot_out_of_range` when slot ≥ the bar
  * length (the protocol allows up to 11), `not_class_skill` for a skill that does not exist or is not
- * in the class's `skills`; otherwise a new bar (the input is not modified). The same entry may sit
- * in several slots.
+ * in the class's `skills`; M4.10 (ADR 0036): `invalid` for an item id the content does not know,
+ * `not_usable` for an item without a `use` effect; otherwise a new bar (the input is not modified).
+ * The same entry may sit in several slots. The item is not required to be in the bag (the slot
+ * stays and the client greys it out at 0).
  */
 export function applyHotbarSet(
   current: readonly (HotbarEntry | null)[],
@@ -102,6 +117,10 @@ export function applyHotbarSet(
   const { entry } = message;
   if (entry?.type === 'skill' && !isClassSkill(classId, entry.id, content)) {
     return { ok: false, reason: 'not_class_skill' };
+  }
+  if (entry?.type === 'item') {
+    if (!Object.hasOwn(content.items, entry.id)) return { ok: false, reason: 'invalid' };
+    if (!isUsableItem(entry.id, content)) return { ok: false, reason: 'not_usable' };
   }
   const slots: Hotbar = current.map((slot) => (slot === null ? null : { ...slot }));
   slots[message.slot] = entry === null ? null : { ...entry };

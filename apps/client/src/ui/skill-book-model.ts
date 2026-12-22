@@ -2,10 +2,15 @@
  * M7 (docs/milestones/M7.md §9.5): the skill book (key K) view model: the built-in actions
  * (attack, sit) and the class skills from the catalog in skill book order, each with its level
  * requirement, whether it is learned and on which bar slots it sits. Pure, tested in node.
+ *
+ * M4.9 (docs/milestones/M4.9.md §5.6): the wide card layout. `skillCardText` gives a card's
+ * compact texts (one meta line, the description clamped by CSS, the slots note) and the full
+ * tooltip (name, level, numbers, description, effects, slots).
  */
-import type { SkillCatalog, SkillIcon } from '@ronnage/content-schema';
+import type { SkillCatalog, SkillCatalogEntry, SkillIcon } from '@ronnage/content-schema';
 import type { HotbarAction, HotbarEntry } from '@ronnage/protocol';
 import { classSkillIds, skillOf } from '../skills/catalog';
+import { skillStatsLines, skillTooltipLines, type SkillTextTranslate } from '../skills/skill-text';
 import type { AttackStyle } from './action-bar';
 import type { IconName } from './icons';
 
@@ -88,4 +93,42 @@ export function skillBookModel(state: SkillBookState): SkillBookModel {
 export function firstEmptySlot(hotbar: readonly (HotbarEntry | null)[]): number | null {
   const index = hotbar.findIndex((entry) => entry === null);
   return index < 0 ? null : index;
+}
+
+/** Compact texts of a skill card (M4.9) and its full tooltip. */
+export interface SkillCardText {
+  /** Meta parts joined by ` · `: level (or "Dostupné od úrovně N" when locked), MP, cooldown,
+   *  cast time or instant, range, target. */
+  meta: string[];
+  /** The description (the card clamps it to two lines). */
+  desc: string;
+  /** "Na liště: 3, 7", null when the skill is on no slot. */
+  slots: string | null;
+  /** Full tooltip: name, level, numbers, description, effect lines, slots (new lines). */
+  tooltip: string;
+}
+
+/** The slots note of a book entry ("Na liště: 1, 4"), null when it is on no slot. */
+export function slotsText(slots: readonly number[], t: SkillTextTranslate): string | null {
+  return slots.length > 0 ? t('ui.skills.on_slots', { slots: slots.join(', ') }) : null;
+}
+
+export function skillCardText(
+  entry: SkillCatalogEntry,
+  row: Pick<SkillBookSkillRow, 'locked' | 'levelRequired' | 'slots'>,
+  t: SkillTextTranslate,
+): SkillCardText {
+  const level = row.locked
+    ? t('ui.skills.locked', { level: row.levelRequired })
+    : t('ui.skills.level_required', { level: row.levelRequired });
+  const slots = slotsText(row.slots, t);
+  const [name = '', , ...details] = skillTooltipLines(entry, t);
+  const tooltip = [name, level, ...details];
+  if (slots) tooltip.push(slots);
+  return {
+    meta: [level, ...skillStatsLines(entry, t)],
+    desc: t(entry.descKey),
+    slots,
+    tooltip: tooltip.join('\n'),
+  };
 }

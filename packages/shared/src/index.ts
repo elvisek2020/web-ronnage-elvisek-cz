@@ -6,3 +6,4 @@ export * from './steer-predictor';
 export * from './moderation';
 export * from './inventory';
 export * from './skills';
+export * from './scatter';

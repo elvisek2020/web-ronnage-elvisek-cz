@@ -45,6 +45,43 @@ export interface BugReportListFilter {
   readonly limit: number;
 }
 
+/** M4.12 (§6.1): an inbox row = the report plus the reporting character's current name. */
+export interface BugReportInboxRecord extends BugReportRecord {
+  /**
+   * `character.name` (LEFT JOIN); null only for a report sent without a character. A soft-deleted
+   * character (M4.11) keeps its name.
+   */
+  readonly characterName: string | null;
+  /** The reporting character is soft-deleted (M4.11). */
+  readonly characterDeleted: boolean;
+}
+
+/** M4.12: one page of the in-game inbox. */
+export interface BugReportInboxFilter {
+  /** Absent = every status. */
+  readonly status?: BugReportStatus;
+  /** Id of the last row of the previous page (keyset); absent = first page. */
+  readonly before?: string;
+  /** Clamped to 1–`BUG_REPORT_INBOX_MAX_LIMIT` (50). */
+  readonly limit: number;
+}
+
+export interface BugReportInboxPage {
+  /** Newest first (`created_at DESC, id DESC`). */
+  readonly rows: BugReportInboxRecord[];
+  /** True when at least one more row follows the last one. */
+  readonly hasMore: boolean;
+}
+
+/** Most rows of one inbox page (= protocol `ADMIN_TOOLS_LIMITS.bugReportPageMax`). */
+export const BUG_REPORT_INBOX_MAX_LIMIT = 50;
+
+/** `limit` → an integer in 1–50 (non-numbers fall back to 1). */
+export function clampInboxLimit(limit: number): number {
+  if (!Number.isFinite(limit)) return 1;
+  return Math.min(BUG_REPORT_INBOX_MAX_LIMIT, Math.max(1, Math.floor(limit)));
+}
+
 /** Implementations: `persistence/bug-reports.ts` (Drizzle), `persistence/memory-bug-reports.ts`. */
 export interface BugReportRepository {
   /** Inserts with `status = 'new'`, `created_at = now` and returns the stored row. */
@@ -69,6 +106,15 @@ export interface BugReportRepository {
   ): Promise<boolean>;
   /** Retention: deletes rows with `created_at < before`; returns the number deleted. */
   deleteOlderThan(before: Date): Promise<number>;
-  /** Count per status (operator overview, `reports stats`). */
+  /** Count per status (operator overview, `reports stats`, M4.12 inbox badge). */
   countByStatus(): Promise<Record<BugReportStatus, number>>;
+  /**
+   * M4.12 in-game inbox: newest first (`created_at DESC, id DESC`, one direction so the keyset
+   * works; the CLI `list` breaks ties by `id ASC`), rows after `before` (`(created_at, id) <` the
+   * row's); an unknown, deleted or malformed `before` = `{ rows: [], hasMore: false }`. The
+   * character name comes from a LEFT JOIN on `character`.
+   */
+  inbox(filter: BugReportInboxFilter): Promise<BugReportInboxPage>;
+  /** M4.12: one report with the character name; null for a non-uuid or unknown id. */
+  findById(id: string): Promise<BugReportInboxRecord | null>;
 }

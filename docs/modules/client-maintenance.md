@@ -58,7 +58,7 @@ nahoru, nejméně 1 (`countdownOf`).
   ještě nepřišel (pozdní poll, zpožděný socket), pruh ukáže `banner_closing` sám.
 - Pruh zmizí při přechodu na obrazovku údržby a při odchodu ze světa (je součástí návštěvy světa).
 - Čtečky obrazovky: `role="status"`, `aria-live="polite"`.
-- S bojovým HUD z M4.8.1 (koule a lišta akcí dole uprostřed, [client-hud.md](client-hud.md)) se
+- S bojovým HUD z M4.8.1 (od M4.9 runové krystaly a lišta 10 pozic dole uprostřed, [client-hud.md](client-hud.md)) se
   pruh nepotká. Skrytý chat (`H`) řádky kanálu Systém nezobrazí a hlášky odznak nezvedají, pruh
   ale zůstává vidět, takže ohlášení hráč nepřehlédne.
 

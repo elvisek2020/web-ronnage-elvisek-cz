@@ -1,0 +1,16 @@
+# M6.2 (docs/world/greenhollow-world.md §9.2): mob skill of the shell beetles. A shell bash on the
+# enemy that hardens the beetle's own carapace for a while (`buff` on self, physical defence).
+id: skill.shell_harden
+name_key: skill.shell_harden.name
+desc_key: skill.shell_harden.desc
+icon: shield
+vfx: guard
+level_required: 1
+mp_cost: 0
+cooldown_s: 18
+cast_time_s: 0
+range_m: 3
+target: enemy
+effects:
+  - { kind: damage, school: physical, power: 4, scaling: 0.25 }
+  - { kind: buff, on: self, modifiers: [{ stat: pdef, factor: 1.5 }], duration_s: 8 }

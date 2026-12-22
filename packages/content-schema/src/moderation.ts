@@ -102,6 +102,58 @@ export const GmRulesSchema = z.strictObject({
     .int()
     .min(1)
     .max(7 * 24 * 60),
+  /**
+   * M4.12 (docs/milestones/M4.12.md §5): duration presets of the mute dialog in „Správa hry“
+   * (minutes, ascending, 1–6 entries, each ≤ 7 days = `CHAT_LIMITS.maxMuteMinutes`). Optional:
+   * absent = the dialog offers `context_mute_minutes` and the custom field only. Baked into the
+   * client through `__ADMIN_CATALOG__` (`adminCatalogOf`).
+   */
+  mute_presets_minutes: z
+    .array(
+      z
+        .number()
+        .int()
+        .min(1)
+        .max(7 * 24 * 60),
+    )
+    .min(1)
+    .max(6)
+    .refine((list) => list.every((value, i) => i === 0 || value > (list[i - 1] ?? 0)), {
+      error: 'must be strictly ascending',
+    })
+    .optional(),
+  /**
+   * M4.12: duration presets of the ban dialog (days, ascending, 1–6 entries, each ≤ 3650 =
+   * `ADMIN_TOOLS_LIMITS.maxBanDays`). „Natrvalo“ and a custom number are always offered. Optional:
+   * absent = custom field and „Natrvalo“ only.
+   */
+  ban_presets_days: z
+    .array(z.number().int().min(1).max(3650))
+    .min(1)
+    .max(6)
+    .refine((list) => list.every((value, i) => i === 0 || value > (list[i - 1] ?? 0)), {
+      error: 'must be strictly ascending',
+    })
+    .optional(),
+  /**
+   * M4.12 round 2: lead-time presets of the maintenance form in „Správa hry“ (minutes, ascending,
+   * 1–6 entries, each ≤ 1440 = 24 h = `MAINTENANCE_LIMITS.maxLeadS`). Optional: absent = the
+   * minutes field only.
+   */
+  maintenance_presets_minutes: z
+    .array(
+      z
+        .number()
+        .int()
+        .min(1)
+        .max(24 * 60),
+    )
+    .min(1)
+    .max(6)
+    .refine((list) => list.every((value, i) => i === 0 || value > (list[i - 1] ?? 0)), {
+      error: 'must be strictly ascending',
+    })
+    .optional(),
 });
 export type GmRules = z.output<typeof GmRulesSchema>;
 

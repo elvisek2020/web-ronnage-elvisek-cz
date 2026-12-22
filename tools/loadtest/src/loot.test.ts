@@ -1,6 +1,12 @@
 /** M5 (docs/milestones/M5.md §7): the looting state machine of a bot (`--loot`). */
 import { describe, expect, it } from 'vitest';
-import { LOOT_TIMING, LootController, addLootCounters, emptyLootCounters } from './loot';
+import {
+  LOOT_TIMING,
+  LootController,
+  addLootCounters,
+  emptyLootCounters,
+  isAutoLootBot,
+} from './loot';
 
 const T0 = 1_000_000;
 
@@ -91,6 +97,80 @@ describe('LootController', () => {
     expect(loot.counters.inventoryRejected).toEqual({ busy: 1 });
   });
 
+  it('M4.10: a loot delta without a waiting pickup is an automatic gain', () => {
+    const loot = new LootController(false, 'currency.gold');
+    loot.onInventory(1);
+    loot.onDelta({
+      revision: 2,
+      reason: 'loot',
+      upserted: [],
+      removed: [],
+      currency: 4,
+      gained: [{ itemId: 'currency.gold', qty: 4 }],
+    });
+    expect(loot.counters).toMatchObject({
+      sent: 0,
+      picked: 1,
+      currency: 4,
+      auto: { picked: 1, items: 0, currency: 4 },
+      manual: { picked: 0, items: 0, currency: 0 },
+    });
+  });
+
+  it('M4.10: a loot delta answering a waiting pickup is a manual gain', () => {
+    const loot = new LootController(true, 'currency.gold', false);
+    loot.onInventory(1);
+    loot.onKill(T0);
+    expect(loot.tick(T0 + LOOT_TIMING.firstDelayMs, false)).toBe(true);
+    loot.onDelta({
+      revision: 2,
+      reason: 'loot',
+      upserted: [{ slot: 'bag:3', instanceId: 'y', itemId: 'item.wolf_pelt', qty: 1 }],
+      removed: [],
+      gained: [{ itemId: 'item.wolf_pelt', qty: 1 }],
+    });
+    expect(loot.counters.manual).toEqual({ picked: 1, items: 1, currency: 0 });
+    expect(loot.counters.auto).toEqual({ picked: 0, items: 0, currency: 0 });
+    expect(loot.busy).toBe(false);
+  });
+
+  it('M4.10: automatic refusals are counted apart and do not answer a waiting pickup', () => {
+    const loot = new LootController(true);
+    loot.onKill(T0);
+    expect(loot.tick(T0 + LOOT_TIMING.firstDelayMs, false)).toBe(true);
+    loot.onLootRejected('inventory_full', true);
+    expect(loot.busy).toBe(true);
+    expect(loot.counters.autoRejected).toEqual({ inventory_full: 1 });
+    expect(loot.counters.rejected).toEqual({});
+  });
+
+  it('M4.10: busy is normal for an auto bot (retried) but a refusal for a manual one', () => {
+    const auto = new LootController(true, 'currency.gold', true);
+    auto.onKill(T0);
+    expect(auto.tick(T0 + LOOT_TIMING.firstDelayMs, false)).toBe(true);
+    auto.onLootRejected('busy');
+    expect(auto.counters.busyWithAuto).toBe(1);
+    expect(auto.counters.rejected).toEqual({});
+    // Not a stop reason: the next interval tries again.
+    expect(auto.tick(T0 + LOOT_TIMING.firstDelayMs + LOOT_TIMING.intervalMs, false)).toBe(true);
+
+    const manual = new LootController(true, 'currency.gold', false);
+    manual.onKill(T0);
+    expect(manual.tick(T0 + LOOT_TIMING.firstDelayMs, false)).toBe(true);
+    manual.onLootRejected('busy');
+    expect(manual.counters.busyWithAuto).toBe(0);
+    expect(manual.counters.rejected).toEqual({ busy: 1 });
+  });
+
+  it('M4.10: isAutoLootBot spreads the share evenly', () => {
+    const pick = (share: number) =>
+      Array.from({ length: 10 }, (_, i) => isAutoLootBot(i, share)).filter(Boolean).length;
+    expect(pick(1)).toBe(10);
+    expect(pick(0)).toBe(0);
+    expect(pick(0.5)).toBe(5);
+    expect(pick(0.3)).toBe(3);
+  });
+
   it('addLootCounters sums everything', () => {
     const into = emptyLootCounters();
     addLootCounters(into, { ...emptyLootCounters(), sent: 2, rejected: { claimed: 1 } });
@@ -100,12 +180,20 @@ describe('LootController', () => {
       gaps: 1,
       rejected: { claimed: 2 },
       inventoryRejected: { failed: 1 },
+      auto: { picked: 2, items: 1, currency: 5 },
+      manual: { picked: 1, items: 1, currency: 0 },
+      autoRejected: { inventory_full: 1 },
+      busyWithAuto: 2,
     });
     expect(into).toMatchObject({
       sent: 3,
       gaps: 1,
       rejected: { claimed: 3 },
       inventoryRejected: { failed: 1 },
+      auto: { picked: 2, items: 1, currency: 5 },
+      manual: { picked: 1, items: 1, currency: 0 },
+      autoRejected: { inventory_full: 1 },
+      busyWithAuto: 2,
     });
   });
 });

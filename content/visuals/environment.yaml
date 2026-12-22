@@ -33,11 +33,15 @@ fog: { color: '#d3e4ec' }
 terrain_detail:
   # Metres per repeat; the town paving is small so single stones read at the default zoom.
   layer_tile_m: { grass: 7, forest: 7, dirt: 5, cobble: 3.2, water: 5, rock: 6, bridge: 5, ford: 3 }
-  macro_tile_m: 37
-  macro_strength: 0.28
-  blend_noise_m: 2.5
-  blend_sharpness: 8
-  palette_mix: 0.25
+  # M6.2 round 1: a broader, stronger macro layer breaks the repeat of the big meadows; softer,
+  # noisier borders between ground types (heath, sand) instead of hard pale blobs.
+  macro_tile_m: 90
+  # Round 2: half the macro contrast (dark blotches read as mould at night) and the palette
+  # carries the hue (olive meadows, earth roads) while the textures give the grain.
+  macro_strength: 0.25
+  blend_noise_m: 6
+  blend_sharpness: 4
+  palette_mix: 0.55
   smooth_normals: true
 
 water_detail:
@@ -46,7 +50,9 @@ water_detail:
   shallow_opacity: 0.4
   deep_opacity: 0.86
   foam_color: '#f1f6f4'
-  foam_width_m: 0.6
+  # M6.2 round 4: 1.8 m (was 0.6), broken up by noise in the client: foam reads at gameplay
+  # distance instead of a cookie-cutter shore line.
+  foam_width_m: 1.8
   ripple_m: 1.6
   ripple_strength: 0.5
   ford_color: '#5fb0bd'

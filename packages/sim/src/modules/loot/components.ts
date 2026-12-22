@@ -25,6 +25,13 @@ export interface Loot {
   mobTemplateId: string;
   /** Pending pickup mutation; null = free. */
   claimMutationId: number | null;
+  /**
+   * M4.10: the pending claim came from the automatic pickup (`loot.auto_pickup`); carried into
+   * `loot.picked_up.auto`. False while unclaimed (reset when a claim is released).
+   */
+  claimAuto: boolean;
+  /** M4.10: `loot.expiring` was emitted (once, `balance.loot.expiry_warning_s` before despawn). */
+  expiryWarned: boolean;
   /** `clock.tick` of the drop (eviction order: oldest first, then entity id). */
   droppedTick: number;
 }
@@ -45,3 +52,29 @@ export interface LootApproach {
   seq: number;
 }
 export const LootApproach = defineComponent<LootApproach>('loot.approach');
+
+/**
+ * M4.10 (ADR 0035, docs/milestones/M4.10.md §4.1): the automatic pickup preference of a player
+ * (`loot.set_auto`). ABSENT = on (a character that never sent `set_auto_loot` picks up
+ * automatically). Lives on the player entity; never persisted (the client sends its setting after
+ * every `self`). Survives a reconnection (same entity), a takeover keeps it until the new page sends
+ * its own value.
+ */
+export interface AutoLoot {
+  on: boolean;
+}
+export const AutoLoot = defineComponent<AutoLoot>('loot.auto_loot');
+
+/**
+ * M4.10 (ADR 0035 §7, review correctness-1): a manual pickup (`loot.pickup` / `loot.pickup_nearest`)
+ * that arrived while only the automatic pickup's background mutation was pending. At most one per
+ * player; `loot.auto_pickup` runs it first as soon as no mutation is pending (before any automatic
+ * claim) and reports a refusal as `loot.pickup_failed`.
+ */
+export interface LootDeferred {
+  /** `loot.pickup` or `loot.pickup_nearest`. */
+  type: string;
+  /** The original command payload (validated again when it runs). */
+  payload: unknown;
+}
+export const LootDeferred = defineComponent<LootDeferred>('loot.deferred');

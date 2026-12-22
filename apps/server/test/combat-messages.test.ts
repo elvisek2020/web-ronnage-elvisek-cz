@@ -1,4 +1,8 @@
-import { AUTO_ATTACK_STOP_REASONS, COMBAT_REJECT_REASONS } from '@ronnage/protocol';
+import {
+  AUTO_ATTACK_STOP_REASONS,
+  COMBAT_REJECT_REASONS,
+  SIT_STAND_FIRST_I18N_KEY,
+} from '@ronnage/protocol';
 import { COMBAT_COMMANDS, COMBAT_ERRORS, VITALS_COMMANDS, VITALS_ERRORS } from '@ronnage/sim';
 import { describe, expect, it } from 'vitest';
 import {
@@ -9,11 +13,28 @@ import {
   combatEventOf,
   combatRejectedMessage,
   combatRejectReasonOf,
+  isStandFirstCombatRefusal,
 } from '../src/rooms/combat-messages';
 
 const swing = { src: 1, dst: 2, dmg: 7, crit: false, miss: false, killed: false };
 
 describe('combat messages', () => {
+  it('M4.9: maps a held (seated, out of reach) attack to out_of_range with the stand-first key', () => {
+    expect(combatRejectReasonOf(COMBAT_ERRORS.held)).toBe('out_of_range');
+    expect(isStandFirstCombatRefusal(COMBAT_ERRORS.held)).toBe(true);
+    expect(isStandFirstCombatRefusal(COMBAT_ERRORS.out_of_range)).toBe(false);
+    expect(combatRejectedMessage('attack', COMBAT_ERRORS.held)).toEqual({
+      action: 'attack',
+      reason: 'out_of_range',
+      i18nKey: SIT_STAND_FIRST_I18N_KEY,
+    });
+    expect(combatRejectedMessage('attack', COMBAT_ERRORS.out_of_range)).toEqual({
+      action: 'attack',
+      reason: 'out_of_range',
+      i18nKey: COMBAT_REJECT_REASONS.out_of_range.i18nKey,
+    });
+  });
+
   it('maps sim combat/vitals errors to protocol reasons', () => {
     expect(combatRejectReasonOf(COMBAT_ERRORS.invalid_actor)).toBe('invalid');
     expect(combatRejectReasonOf(COMBAT_ERRORS.invalid_payload)).toBe('invalid');

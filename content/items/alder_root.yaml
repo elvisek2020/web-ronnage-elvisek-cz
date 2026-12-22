@@ -1,0 +1,8 @@
+# M6.2: regional material of alder_wood (sold to traders from M6).
+id: item.alder_root
+name_key: item.alder_root.name
+type: material
+rarity: common
+icon: herb
+price: 22
+stackable: true

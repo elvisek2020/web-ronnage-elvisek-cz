@@ -4,7 +4,7 @@ import { InZone, Position } from '../spatial';
 import { Mob, mobTemplateOf } from '../spawn';
 import { isAlive } from '../vitals';
 import { Brain } from './components';
-import { distance, engage, haltWander, shouldFlee, startFlee } from './helpers';
+import { distance, engage, haltWander, shouldFlee, startFlee, writeBrain } from './helpers';
 
 /**
  * M3.md §5.6: a spawned mob gets a Brain (staggered think time, first stroll after a random
@@ -45,7 +45,7 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
     const result = startAutoAttack(ctx, entity, source);
     if (!result.ok) return;
     haltWander(ctx, entity);
-    world.add(entity, Brain, { ...brain, state: 'engaged', enemy: source });
+    writeBrain(ctx, entity, { ...brain, state: 'engaged', enemy: source });
   });
 
   // M7: flee at low HP (after the fight-back above, so a first hit can engage and flee at once).
@@ -56,7 +56,7 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
     const template = mobTemplateOf(world, content, entity);
     if (!template || !shouldFlee(ctx, entity, template)) return;
     const from = source !== null && world.exists(source) ? world.get(source, Position) : undefined;
-    world.add(entity, Brain, startFlee(ctx, entity, brain, template, from ?? null));
+    writeBrain(ctx, entity, startFlee(ctx, entity, brain, template, from ?? null));
   });
 
   // M7: pack call - the hit mob alerts idle mates of the same template (also on the killing hit).

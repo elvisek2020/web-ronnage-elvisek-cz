@@ -170,10 +170,17 @@ export interface InventoryMutation {
   gained?: Array<{ itemId: string; qty: number }>;
   /** `use`: the effect to apply on commit. */
   effect?: { kind: 'restore_hp' | 'restore_mp'; amount: number };
+  /**
+   * M4.10 (ADR 0035 §7, review correctness-1): a BACKGROUND mutation the player did not ask for
+   * (the automatic loot pickup). A player intent that arrives while only a background mutation is
+   * pending is deferred instead of refused as `busy` (`DeferredIntent`) and runs right after it
+   * settled, before the automatic pickup may claim again.
+   */
+  background?: true;
 }
 
 /** Draft of a mutation for `requestMutation` (id, entity, character and revision are filled in). */
 export type MutationDraft = Pick<
   InventoryMutation,
-  'reason' | 'ops' | 'loot' | 'sourceRef' | 'gained' | 'effect' | 'eventReward'
+  'reason' | 'ops' | 'loot' | 'sourceRef' | 'gained' | 'effect' | 'eventReward' | 'background'
 >;

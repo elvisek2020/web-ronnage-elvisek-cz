@@ -665,7 +665,18 @@ export async function processStatic(
   if (p.two_sided) mirrorTriangles(doc);
   if (p.role) for (const node of meshNodes(doc)) setRole(node, p.role);
   const texture = p.texture;
-  await webpTextures(doc, () => (texture ? imageOptions(texture) : null));
+  const gradeRules = p.texture_materials.map((rule) => ({ ...rule, re: new RegExp(rule.match) }));
+  await webpTextures(doc, (_texture, materials) => {
+    if (!texture) return null;
+    const base = imageOptions(texture);
+    const rule = gradeRules.find((entry) => materials.some((m) => entry.re.test(m.getName())));
+    if (!rule) return base;
+    return {
+      ...base,
+      ...(rule.saturation !== undefined ? { saturation: rule.saturation } : {}),
+      ...(rule.mean_color !== undefined ? { meanColor: hexToRgb(rule.mean_color) } : {}),
+    };
+  });
   await optimize(doc, {
     join: true,
     simplifyError: p.simplify_error,
@@ -679,6 +690,15 @@ export async function processStatic(
 
 // ---------------------------------------------------------------------------------------------
 // Far tree variants (M4.3.1)
+
+/** sRGB hex → linear RGB 0–1 (the far tree's vertex colours are linear). */
+function srgbHexToLinear(hex: string): [number, number, number] {
+  const [r, g, b] = hexToRgb(hex).map((c) => {
+    const v = c / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return [r, g, b];
+}
 
 export async function processFarTree(
   source: PackSource,
@@ -706,6 +726,12 @@ export async function processFarTree(
     shape: p.shape,
     leafTone: p.leaf_tone,
     barkTone: p.bark_tone,
+    subLobes: p.sub_lobes,
+    lobeNoise: p.lobe_noise,
+    topLight: p.top_light,
+    star: p.star,
+    ...(p.leaf_color !== undefined ? { leafColor: srgbHexToLinear(p.leaf_color) } : {}),
+    ...(p.bark_color !== undefined ? { barkColor: srgbHexToLinear(p.bark_color) } : {}),
   });
   await webpTextures(doc, () => null);
   await optimize(doc, { join: true });

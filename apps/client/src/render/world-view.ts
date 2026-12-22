@@ -36,16 +36,21 @@ import { FloatingTexts } from './floating-text';
 import { LABEL_PRIORITY } from './label-layout';
 import { LevelUpEffects } from './level-up-fx';
 import { LootFigures } from './loot';
+import { lootMarkerQuality } from './loot-beams';
 import { MobFigures } from './mobs';
 import { MoveMarker } from './move-marker';
-import { NameplateDeclutter, type BubbleRef, type NameplateRef } from './nameplate-declutter';
+import {
+  NameplateDeclutter,
+  type BubbleRef,
+  type LabelOccluder,
+  type NameplateRef,
+} from './nameplate-declutter';
 import { PlayerFigures } from './players';
 import { SelectionRing } from './selection';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
 import { SelfMotion } from './self-motion';
 import { SkillEffects } from './skill-fx';
-import { smoothingFactor } from './smoothing';
 import { createWorldScene, type WorldScene, type ZoneLayout } from './world-scene';
 
 /** How quickly the camera catches up with the own character (1/s). */
@@ -85,7 +90,8 @@ export type FrameHook = (dtS: number) => void;
 
 export class WorldView {
   readonly rig = new CameraRig();
-  private readonly world: WorldScene;
+  /** The 3D scene (terrain, props, atmosphere); M6.2: public for photo mode and debugging. */
+  readonly world: WorldScene;
   private readonly players: PlayerFigures;
   private readonly mobs: MobFigures;
   /** M5: ground drops with their labels (render/loot.ts). */
@@ -135,6 +141,8 @@ export class WorldView {
     private quality: RenderQuality = DEFAULT_RENDER_QUALITY,
   ) {
     this.world = createWorldScene((key) => t(key));
+    // M6.2 (W4): the camera looks at the terrain and never dips below it.
+    this.rig.setGround((x, z) => this.world.heightAt(x, z));
     setSharedTextureMaxPx(this.quality.textureMaxPx);
     this.world.setQuality(this.quality);
     this.players = new PlayerFigures(
@@ -144,7 +152,11 @@ export class WorldView {
       { models: this.quality.models },
     );
     this.mobs = new MobFigures(this.world.scene, t, { models: this.quality.models });
-    this.loot = new LootFigures(this.world.scene, t, { catalog: bakedItemCatalog() });
+    this.loot = new LootFigures(this.world.scene, t, {
+      catalog: bakedItemCatalog(),
+      // M4.10: beams and marker motion follow the graphics preset.
+      quality: lootMarkerQuality(this.quality),
+    });
     this.floating = new FloatingTexts(this.world.scene);
     this.levelUps = new LevelUpEffects(this.world.scene);
     this.skillFx = new SkillEffects(this.world.scene);
@@ -205,6 +217,42 @@ export class WorldView {
   /** Collision grid of the current zone (null until loaded: steering is then not predicted). */
   setCollisionGrid(grid: CollisionGrid | null): void {
     this.self.setCollisionGrid(grid);
+    // M6.2: the scene fills blocked forest with decorative thicket trees.
+    this.world.setCollisionGrid(grid);
+  }
+
+  // --- M6.2 world (docs/milestones/M6.2.md §10) ------------------------------------------------
+
+  /** The one surface height of the client (terrain or water) at a world point. */
+  heightAt(x: number, z: number): number {
+    return this.world.heightAt(x, z);
+  }
+
+  /** Terrain tiles and vegetation sectors still to build around the focus (photo readiness). */
+  pendingWork(): number {
+    return this.world.pendingWork();
+  }
+
+  /**
+   * M6.2 (§12.2, W5 → W3): the awakening of a waystone the own character just discovered: its
+   * light beam turns turquoise and flares up wide and bright for a few seconds (bloom on `high`).
+   * W4 may add more through the atmosphere.
+   */
+  playWaystoneAwakening(waystoneId: string): void {
+    this.world.playWaystoneAwakening(waystoneId);
+  }
+
+  /**
+   * M6.2 (§10.4): positions of the discovered waystones (W5 from `discoveries` and the world
+   * guide): their light beams turn turquoise; null = all (the default).
+   */
+  setDiscoveredWaystones(points: ReadonlyArray<{ x: number; z: number }> | null): void {
+    this.world.setDiscoveredWaystones(points);
+  }
+
+  /** M6.2: the discovered waystones by id (`discoveries`, resolved through the world guide). */
+  setDiscoveredWaystoneIds(ids: ReadonlySet<string>): void {
+    this.world.setDiscoveredWaystoneIds(ids);
   }
 
   /** A new steering intent was sent (`steer {angle, seq}`; heartbeats are not reported). */
@@ -245,9 +293,12 @@ export class WorldView {
     this.rig.target.copy(this.home);
   }
 
-  /** The zone's map (terrain + props) or null for the flat placeholder. */
-  setZoneScene(scene: ZoneScene | null): void {
-    this.world.setZoneScene(scene);
+  /**
+   * The zone's map (terrain + props) or null for the flat placeholder; M6.2 `collision` = the map's
+   * collision grid (walkable ground keeps its exact height, `WorldScene.setZoneScene`).
+   */
+  setZoneScene(scene: ZoneScene | null, collision?: CollisionGrid | null): void {
+    this.world.setZoneScene(scene, collision);
   }
 
   upsertPlayer(player: PlayerSnapshot): void {
@@ -490,13 +541,15 @@ export class WorldView {
     this.forgetSelf();
     this.cameraFollowIntent = null;
     this.cameraFollow.reset();
+    this.rig.cancelVista();
   }
 
   /**
    * Graphics quality (M4.4 §4.3): renderer + scene (fog, sun shadow map). Applies at once except
-   * antialias (next page load). M4.3: figures swap between GLB models and the procedural look
-   * (`models`), the texture limit applies to textures loaded from now on, the animation LOD is
-   * re-assigned, and the world scene gets the rest (terrain, props, water, vegetation).
+   * canvas antialiasing (`usesCanvasAntialias`, next page load). M4.3: figures swap between GLB
+   * models and the procedural look (`models`), the texture limit applies to textures loaded from
+   * now on, the animation LOD is re-assigned, and the world scene gets the rest (terrain, props,
+   * water, vegetation).
    */
   applyQuality(quality: RenderQuality): void {
     if (sameRenderQuality(this.quality, quality)) return;
@@ -506,6 +559,7 @@ export class WorldView {
     this.players.setModels(quality.models);
     this.mobs.setModels(quality.models);
     this.skillFx.setMinimal(!quality.models);
+    this.loot.setQuality(lootMarkerQuality(quality));
     this.lodTimerS = LOD_INTERVAL_S;
     this.world.setQuality(quality);
   }
@@ -550,6 +604,14 @@ export class WorldView {
       this.debug.animated = players.animated + mobs.animated;
       this.debug.models = players.models + mobs.models;
     }
+  }
+
+  /**
+   * M4.11 polish: the HUD rectangles world labels fade under (label-layer px; the app refreshes
+   * them a few times a second from ui/hud-occluders.ts).
+   */
+  setLabelOccluders(rects: readonly LabelOccluder[]): void {
+    this.declutter.setOccluders(rects);
   }
 
   private forgetSelf(): void {
@@ -635,7 +697,7 @@ export class WorldView {
     this.marker.update(dtS);
 
     const focus = this.players.selfPosition(this.selfPosition) ? this.selfPosition : this.home;
-    this.rig.target.lerp(focus, smoothingFactor(dtS, CAMERA_FOLLOW_RATE));
+    this.rig.followTarget(focus, dtS, CAMERA_FOLLOW_RATE);
     this.world.focus(this.rig.target.x, this.rig.target.z);
     // M4.3.1: sky, ground cover, tree LOD and roof fade follow the camera and the own figure.
     this.world.updateView(this.rig.position(this.cameraPosition), focus);

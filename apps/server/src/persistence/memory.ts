@@ -173,22 +173,34 @@ interface StoredCharacter {
   record: CharacterRecord;
   nameKey: string;
   lastSeenAt: Date | null;
+  /** M4.11: soft delete (null = live). */
+  deletedAt: Date | null;
 }
 
 export interface MemoryCharacterRepository extends CharacterRepository {
   /** Test helper: `last_seen_at` of a character (set by saveState with leftWorld). */
   lastSeenAt(characterId: string): Date | null;
+  /** M4.11 test helper: `deleted_at` of a character (null = live or unknown). */
+  deletedAt(characterId: string): Date | null;
 }
 
-/** `create` enforces the per-account limit and the unique name key like the DB does. */
+/**
+ * `create` enforces the per-account limit (live characters, M4.11) and the unique name key among
+ * live characters like the DB does.
+ */
 export function createMemoryCharacterRepository(
   options: MemoryRepositoryOptions = {},
 ): MemoryCharacterRepository {
   const now = options.now ?? Date.now;
   const byId = new Map<string, StoredCharacter>();
 
+  /** Every row of the account, deleted ones included, oldest first (Map insertion order). */
+  const rowsOf = (accountId: string) =>
+    [...byId.values()].filter((stored) => stored.record.accountId === accountId);
   const listOf = (accountId: string) =>
-    [...byId.values()].map((stored) => stored.record).filter((r) => r.accountId === accountId);
+    rowsOf(accountId)
+      .filter((stored) => stored.deletedAt === null)
+      .map((stored) => stored.record);
 
   return {
     listByAccount(accountId) {
@@ -198,15 +210,19 @@ export function createMemoryCharacterRepository(
     findOwned(accountId, characterId) {
       const stored = byId.get(characterId);
       return Promise.resolve(
-        stored && stored.record.accountId === accountId ? stored.record : null,
+        stored && stored.record.accountId === accountId && stored.deletedAt === null
+          ? stored.record
+          : null,
       );
     },
     create(input, maxPerAccount) {
-      if (listOf(input.accountId).length >= maxPerAccount) {
+      const before = listOf(input.accountId).length;
+      if (before >= maxPerAccount) {
         return Promise.resolve({ ok: false, reason: 'limit_reached' } as const);
       }
+      const everBefore = rowsOf(input.accountId).length;
       for (const stored of byId.values()) {
-        if (stored.nameKey === input.nameKey) {
+        if (stored.deletedAt === null && stored.nameKey === input.nameKey) {
           return Promise.resolve({ ok: false, reason: 'name_taken' } as const);
         }
       }
@@ -230,8 +246,12 @@ export function createMemoryCharacterRepository(
         version: 1,
         createdAt: new Date(now()),
       };
-      byId.set(record.id, { record, nameKey: input.nameKey, lastSeenAt: null });
-      return Promise.resolve({ ok: true, character: record } as const);
+      byId.set(record.id, { record, nameKey: input.nameKey, lastSeenAt: null, deletedAt: null });
+      return Promise.resolve({
+        ok: true,
+        character: record,
+        firstOfAccount: everBefore === 0,
+      } as const);
     },
     saveState(update) {
       const stored = byId.get(update.characterId);
@@ -242,6 +262,7 @@ export function createMemoryCharacterRepository(
       const version = stored.record.version + 1;
       byId.set(update.characterId, {
         nameKey: stored.nameKey,
+        deletedAt: stored.deletedAt,
         lastSeenAt: update.leftWorld ? new Date(now()) : stored.lastSeenAt,
         record: {
           ...stored.record,
@@ -261,6 +282,25 @@ export function createMemoryCharacterRepository(
     },
     lastSeenAt(characterId) {
       return byId.get(characterId)?.lastSeenAt ?? null;
+    },
+    firstCharacterIdOfAccount(accountId) {
+      return Promise.resolve(rowsOf(accountId)[0]?.record.id ?? null);
+    },
+    softDelete(accountId, characterId, decide) {
+      // Synchronous like the locked DB transaction: nothing interleaves with `decide`.
+      const stored = byId.get(characterId);
+      if (!stored || stored.record.accountId !== accountId || stored.deletedAt !== null) {
+        return Promise.resolve({ ok: false, reason: 'not_found' } as const);
+      }
+      const decision = decide(stored.record);
+      if (decision !== 'ok') return Promise.resolve({ ok: false, reason: decision } as const);
+      const record: CharacterRecord = { ...stored.record, version: stored.record.version + 1 };
+      byId.set(characterId, { ...stored, record, deletedAt: new Date(now()) });
+      // No hotbar rows here: the memory hotbar store is separate (stale rows are harmless).
+      return Promise.resolve({ ok: true, character: record } as const);
+    },
+    deletedAt(characterId) {
+      return byId.get(characterId)?.deletedAt ?? null;
     },
   };
 }

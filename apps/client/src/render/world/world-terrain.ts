@@ -1,0 +1,361 @@
+/**
+ * M6.2 world terrain (docs/milestones/M6.2.md §10.2): the far mesh of the whole height field (one
+ * draw call) plus lazy 64 m near tiles within `quality.terrainDetailM` of the camera focus (1 m
+ * vertices near, 2 m farther out, skirts against cracks). At most one tile is built per frame
+ * (nearest first), tiles beyond 1.3 × the distance are freed, and the far mesh is cut out where a
+ * near tile stands (tile mask), so the two never overlap. Low quality draws flat vertex colours,
+ * medium/high the textured channel shader (`terrain-world-material.ts`).
+ */
+import type {
+  EnvironmentVisuals,
+  GroundType,
+  MapProp,
+  TerrainDetail,
+} from '@ronnage/content-schema';
+import { Group, Mesh, type Material, type MeshLambertMaterial, type Texture } from 'three';
+import type { AssetRegistry } from '../assets/asset-registry';
+import type { AtmosphereUniforms } from '../atmosphere';
+import { textureAnisotropy } from '../renderer';
+import type { TerrainAssets } from '../terrain';
+import { bakeContactShadow } from './contact-shadow';
+import { textureMeanLuminance } from './terrain-material';
+import type { TerrainHeights } from './terrain-heights';
+import {
+  TERRAIN_TILE_M,
+  buildFarArrays,
+  buildTileArrays,
+  farChunkGeometries,
+  planTerrainChannels,
+  tileDistance,
+  farMeshStride,
+  tileGeometry,
+  tileStepFor,
+  type TerrainChannelPlan,
+} from './terrain-tiles';
+import {
+  DEFAULT_TERRAIN_DETAIL,
+  createFarMaterial,
+  createFlatTileMaterial,
+  createTileMask,
+  createTileMaterial,
+  setTerrainLite,
+  tileChannels,
+  type TileChannel,
+  type TileMask,
+} from './terrain-world-material';
+
+/** Tiles farther than this share of `terrainDetailM` are freed (hysteresis against churn). */
+export const TILE_DISPOSE_FACTOR = 1.3;
+/** The far mesh sits this much lower so it never pokes through a near tile edge (m). */
+const FAR_SINK_M = 0.06;
+/** Edge of one far mesh chunk (m). */
+const FAR_CHUNK_M = 256;
+/** The wanted tile set is re-evaluated once the focus moved this far (m). */
+const REPLAN_MOVE_M = 4;
+
+/** The subset of `RenderQuality` the world terrain follows. */
+export interface WorldTerrainQuality {
+  readonly terrain: 'flat' | 'textured';
+  readonly terrainDetailM: number;
+  /** Round 2: without the full post chain (medium) the lite tile shader is used. */
+  readonly postProcessing?: 'none' | 'fxaa' | 'full';
+}
+
+export interface WorldTerrainOptions {
+  readonly assets: TerrainAssets | null;
+  readonly environment: EnvironmentVisuals | null;
+  readonly uniforms: AtmosphereUniforms;
+  /** Round 2: scene props whose footprints darken the ground (baked contact shadows). */
+  readonly props?: readonly MapProp[];
+}
+
+export interface WorldTerrain {
+  readonly group: Group;
+  readonly plan: TerrainChannelPlan;
+  setQuality(quality: WorldTerrainQuality): void;
+  /** Once per frame with the camera focus: builds at most one tile, frees far ones. */
+  update(focusX: number, focusZ: number): void;
+  /** Tiles still to build around the last focus (0 = the near terrain is complete). */
+  pendingTiles(): number;
+  /** Built tiles (debug, tests). */
+  builtTiles(): number;
+  /**
+   * Round 1: calls `listener` once the layer textures are loaded (at once if they already are),
+   * with the loaded channel of a ground type (null = no texture). The mountain ring uses the rock
+   * and grass layers so near ring and in-zone cliffs match.
+   */
+  whenTextured(listener: (layer: (type: GroundType) => TileChannel | null) => void): void;
+  dispose(): void;
+}
+
+interface BuiltTile {
+  readonly tx: number;
+  readonly tz: number;
+  step: 1 | 2;
+  readonly mesh: Mesh;
+}
+
+/** Tiles (tx, tz, step) wanted around a focus, nearest first. Pure. */
+/** Round 4: tiles farther than this from the focus (m) use the lite shader on the full preset. */
+export const LITE_TILE_M = 130;
+
+export function wantedTiles(
+  cols: number,
+  rows: number,
+  focusX: number,
+  focusZ: number,
+  detailM: number,
+): Array<{ tx: number; tz: number; step: 1 | 2; distance: number }> {
+  const out: Array<{ tx: number; tz: number; step: 1 | 2; distance: number }> = [];
+  if (!(detailM > 0)) return out;
+  const t0x = Math.max(0, Math.floor((focusX - detailM) / TERRAIN_TILE_M));
+  const t1x = Math.min(cols - 1, Math.floor((focusX + detailM) / TERRAIN_TILE_M));
+  const t0z = Math.max(0, Math.floor((focusZ - detailM) / TERRAIN_TILE_M));
+  const t1z = Math.min(rows - 1, Math.floor((focusZ + detailM) / TERRAIN_TILE_M));
+  for (let tz = t0z; tz <= t1z; tz++) {
+    for (let tx = t0x; tx <= t1x; tx++) {
+      const distance = tileDistance(tx, tz, focusX, focusZ);
+      if (distance <= detailM) out.push({ tx, tz, step: tileStepFor(distance, detailM), distance });
+    }
+  }
+  return out.sort((a, b) => a.distance - b.distance || a.tz - b.tz || a.tx - b.tx);
+}
+
+export function createWorldTerrain(
+  heights: TerrainHeights,
+  options: WorldTerrainOptions,
+): WorldTerrain {
+  const { ground } = heights;
+  const group = new Group();
+  group.name = 'terrain:world';
+  const plan = planTerrainChannels(options.assets?.visuals ?? null);
+  const contact =
+    options.props && options.props.length > 0
+      ? bakeContactShadow(
+          options.props,
+          heights.ground.cols,
+          heights.ground.rows,
+          heights.ground.cellSize,
+        )
+      : null;
+  const detail: TerrainDetail = options.environment?.terrain_detail ?? DEFAULT_TERRAIN_DETAIL;
+  const tileM = options.assets?.visuals.terrain.tile_m ?? 6;
+  const tileCols = Math.ceil((ground.cols * ground.cellSize) / TERRAIN_TILE_M);
+  const tileRows = Math.ceil((ground.rows * ground.cellSize) / TERRAIN_TILE_M);
+  const mask: TileMask = createTileMask(tileCols, tileRows);
+  const rockChannel = plan.channelOf.rock;
+
+  // The far mesh in 256 m chunks (frustum culled): full 4 m resolution on medium/high, every
+  // other sample on low (built when first needed).
+  const farSets = new Map<number, Mesh[]>();
+  const farSet = (stride: number): Mesh[] => {
+    let set = farSets.get(stride);
+    if (!set) {
+      const arrays = buildFarArrays(heights, 16, stride);
+      const chunk = Math.max(
+        1,
+        Math.round(FAR_CHUNK_M / ((heights.field?.spacing ?? 16) * stride)),
+      );
+      set = farChunkGeometries(arrays, chunk).map((geometry, i) => {
+        const mesh = new Mesh(geometry);
+        mesh.name = `terrain:far:${i}`;
+        mesh.position.y = -FAR_SINK_M;
+        mesh.receiveShadow = true;
+        mesh.visible = false;
+        group.add(mesh);
+        return mesh;
+      });
+      farSets.set(stride, set);
+    }
+    return set;
+  };
+  const farShaded = createFarMaterial(mask, { uniforms: options.uniforms, shaded: true });
+  const farFlat = createFarMaterial(mask, { uniforms: options.uniforms, shaded: false });
+
+  const flatMaterial = createFlatTileMaterial();
+  let untextured: MeshLambertMaterial | null = null;
+  let textured: MeshLambertMaterial | null = null;
+  /** Round 4: the lite shader for tiles beyond `LITE_TILE_M` on the full preset (fill rate). */
+  let texturedLite: MeshLambertMaterial | null = null;
+  let focusAtX = Number.NaN;
+  let focusAtZ = Number.NaN;
+  let quality: WorldTerrainQuality = { terrain: 'flat', terrainDetailM: 140 };
+  let loading = false;
+  let disposed = false;
+  const tiles = new Map<number, BuiltTile>();
+  let wanted: ReturnType<typeof wantedTiles> = [];
+  let planX = Number.NaN;
+  let planZ = Number.NaN;
+  let pending = 0;
+  let loadedChannels: readonly TileChannel[] | null = null;
+  const texturedListeners: Array<(layer: (type: GroundType) => TileChannel | null) => void> = [];
+  const layerOf = (type: GroundType): TileChannel | null => {
+    const channel = loadedChannels?.[plan.channelOf[type]];
+    return channel?.texture ? channel : null;
+  };
+
+  const keyOf = (tx: number, tz: number) => tz * 4096 + tx;
+  const tileMaterial = (): Material => {
+    if (quality.terrain !== 'textured') return flatMaterial;
+    if (textured) return textured;
+    untextured ??= createTileMaterial(
+      tileChannels(plan, [], detail, tileM, () => null),
+      detail,
+      rockChannel,
+      { uniforms: options.uniforms },
+    );
+    return untextured;
+  };
+  const fullPreset = () =>
+    quality.postProcessing === undefined || quality.postProcessing === 'full';
+  /** Material of a tile: on the full preset far tiles take the lite shader (round 4). */
+  const materialFor = (tile: { tx: number; tz: number }): Material => {
+    const material = tileMaterial();
+    if (
+      material === textured &&
+      texturedLite &&
+      fullPreset() &&
+      Number.isFinite(focusAtX) &&
+      tileDistance(tile.tx, tile.tz, focusAtX, focusAtZ) > LITE_TILE_M
+    )
+      return texturedLite;
+    return material;
+  };
+  const applyMaterials = () => {
+    const lite = !fullPreset();
+    if (textured) setTerrainLite(textured, lite);
+    if (untextured) setTerrainLite(untextured, lite);
+    for (const tile of tiles.values()) tile.mesh.material = materialFor(tile);
+    // Round 2: the lite preset (medium) draws the far mesh at 8 m (tiles cover the near 220 m).
+    const stride = farMeshStride(quality);
+    farSet(stride);
+    for (const [key, set] of farSets) {
+      for (const mesh of set) {
+        mesh.visible = key === stride;
+        mesh.material = quality.terrain === 'textured' ? farShaded : farFlat;
+      }
+    }
+  };
+
+  const loadTextures = (registry: AssetRegistry) => {
+    if (loading) return;
+    loading = true;
+    const loads = plan.textures.map((id) =>
+      id
+        ? registry.texture(id).then(
+            (texture): Texture | null => texture,
+            () => null,
+          )
+        : Promise.resolve(null),
+    );
+    void Promise.all(loads).then((list) => {
+      if (disposed || !list.some((texture) => texture !== null)) return;
+      const channels = tileChannels(plan, list, detail, tileM, textureMeanLuminance);
+      textured = createTileMaterial(channels, detail, rockChannel, {
+        uniforms: options.uniforms,
+        anisotropy: textureAnisotropy(),
+      });
+      texturedLite = createTileMaterial(channels, detail, rockChannel, {
+        uniforms: options.uniforms,
+        anisotropy: textureAnisotropy(),
+      });
+      setTerrainLite(texturedLite, true);
+      applyMaterials();
+      loadedChannels = channels;
+      for (const listener of texturedListeners.splice(0)) listener(layerOf);
+    });
+  };
+
+  const freeTile = (key: number, tile: BuiltTile) => {
+    tile.mesh.geometry.dispose();
+    tile.mesh.removeFromParent();
+    tiles.delete(key);
+    mask.set(tile.tx, tile.tz, false);
+  };
+
+  const buildTile = (tx: number, tz: number, step: 1 | 2) => {
+    const key = keyOf(tx, tz);
+    const geometry = tileGeometry(buildTileArrays(heights, plan, { tx, tz, step }, contact));
+    const existing = tiles.get(key);
+    if (existing) {
+      existing.mesh.geometry.dispose();
+      existing.mesh.geometry = geometry;
+      existing.step = step;
+      return;
+    }
+    const mesh = new Mesh(geometry, materialFor({ tx, tz }));
+    mesh.name = `terrain:tile:${tx},${tz}`;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    tiles.set(key, { tx, tz, step, mesh });
+    mask.set(tx, tz, true);
+  };
+
+  return {
+    group,
+    plan,
+    setQuality(next) {
+      const detailChanged = next.terrainDetailM !== quality.terrainDetailM;
+      quality = {
+        terrain: next.terrain,
+        terrainDetailM: next.terrainDetailM,
+        ...(next.postProcessing !== undefined ? { postProcessing: next.postProcessing } : {}),
+      };
+      if (quality.terrain === 'textured' && options.assets) loadTextures(options.assets.registry);
+      applyMaterials();
+      if (detailChanged) planX = Number.NaN;
+    },
+    update(focusX, focusZ) {
+      if (disposed) return;
+      const moved = Math.hypot(focusX - planX, focusZ - planZ);
+      if (!(moved < REPLAN_MOVE_M)) {
+        planX = focusX;
+        planZ = focusZ;
+        wanted = wantedTiles(tileCols, tileRows, focusX, focusZ, quality.terrainDetailM);
+        const limit = quality.terrainDetailM * TILE_DISPOSE_FACTOR;
+        focusAtX = focusX;
+        focusAtZ = focusZ;
+        for (const [key, tile] of tiles) {
+          if (tileDistance(tile.tx, tile.tz, focusX, focusZ) > limit) freeTile(key, tile);
+          else tile.mesh.material = materialFor(tile);
+        }
+      }
+      // Build (or re-step) the nearest tile that is missing: at most one per frame.
+      pending = 0;
+      let next: (typeof wanted)[number] | null = null;
+      for (const entry of wanted) {
+        const tile = tiles.get(keyOf(entry.tx, entry.tz));
+        // A tile already built finer than wanted stays (no churn while walking away).
+        if (tile && (tile.step === entry.step || (tile.step === 1 && entry.step === 2))) continue;
+        pending++;
+        next ??= entry;
+      }
+      if (next) {
+        buildTile(next.tx, next.tz, next.step);
+        pending--;
+      }
+    },
+    pendingTiles: () => pending,
+    builtTiles: () => tiles.size,
+    whenTextured(listener) {
+      if (loadedChannels) listener(layerOf);
+      else texturedListeners.push(listener);
+    },
+    dispose() {
+      disposed = true;
+      for (const [key, tile] of tiles) freeTile(key, tile);
+      for (const set of farSets.values()) {
+        // The chunks of a set share their vertex attributes: dispose every chunk geometry.
+        for (const mesh of set) mesh.geometry.dispose();
+      }
+      farShaded.dispose();
+      farFlat.dispose();
+      flatMaterial.dispose();
+      untextured?.dispose();
+      textured?.dispose();
+      texturedLite?.dispose();
+      mask.dispose();
+      group.removeFromParent();
+    },
+  };
+}

@@ -1,25 +1,30 @@
 /**
  * M7 (docs/milestones/M7.md §9.5): the skill book panel (key K, `skill_book`). A non-modal HUD
- * panel like the character panel (the world keeps running and the action bar stays reachable):
- * the built-in actions and the class skills with icon, name, level requirement (locked rows
- * dimmed), MP, cooldown, cast time or instant, range, target, description and effect lines. Rows
- * drag onto the action bar; "Na lištu" puts a row into the first empty slot (no mouse needed).
- * Esc closes it (`ui/escape.ts` order: overlay → menu → skill book → character panel → target).
+ * panel like the character panel (the world keeps running and the action bar stays reachable).
+ * Entries drag onto the action bar; "Na lištu" puts one into the first empty slot (no mouse
+ * needed). Esc closes it (`ui/escape.ts` order: overlay → menu → skill book → character panel →
+ * target).
+ *
+ * M4.9 (docs/milestones/M4.9.md §5.6): a wide layout instead of the narrow single list. The basic
+ * actions (attack, sit) are one compact row of chips at the top; the class skills follow as
+ * compact cards (icon = drag handle, name, one meta line with level, MP, cooldown, cast time and
+ * range, a description clamped to two lines, the slots note and "Na lištu"), two columns when the
+ * panel is wide enough (container query in styles/skills.css), one in narrow windows. The full
+ * details (effect lines included) are in the card's tooltip.
  */
 import type { HotbarEntry } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
 import { skillOf } from '../skills/catalog';
-import { skillEffectLines, skillStatsLines } from '../skills/skill-text';
 import { el } from './dom';
 import { makeHotbarDraggable, type HotbarDragPayload } from './hotbar-drag';
 import { icon, skillIcon } from './icons';
-import { skillBookModel, type SkillBookState } from './skill-book-model';
+import { skillBookModel, skillCardText, slotsText, type SkillBookState } from './skill-book-model';
 
 export interface SkillBookOptions {
   t: Translate;
   /** "Na lištu": put the entry into the first empty slot. */
   addToBar: (entry: HotbarEntry) => void;
-  /** A row dropped onto a bar slot by the touch/pen fallback (mouse drops go to the bar). */
+  /** An entry dropped onto a bar slot by the touch/pen fallback (mouse drops go to the bar). */
   dropOnBar: (slot: number, payload: HotbarDragPayload) => void;
   /** The close button. */
   close: () => void;
@@ -46,7 +51,7 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
     icon('close'),
   );
   closeButton.addEventListener('click', options.close);
-  const list = el('div', { className: 'skill-book__list', attrs: { role: 'list' } });
+  const list = el('div', { className: 'skill-book__list' });
   const element = el(
     'section',
     {
@@ -80,95 +85,105 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
     return add;
   };
 
-  const row = (
-    iconNode: SVGSVGElement,
-    entry: HotbarEntry,
-    name: string,
-    slots: number[],
-    locked: boolean,
-    body: Node[],
-  ) => {
-    const grip = el('span', { className: 'skill-book__icon', attrs: { 'aria-hidden': 'true' } });
-    grip.append(iconNode);
-    makeHotbarDraggable(grip, () => ({ kind: 'entry', entry }), options.dropOnBar);
-    const slotsText =
-      slots.length > 0 ? t('ui.skills.on_slots', { slots: slots.join(', ') }) : null;
-    const item = el(
-      'article',
-      {
-        className: `skill-book__row${locked ? ' skill-book__row--locked' : ''}`,
-        attrs: { role: 'listitem', 'data-entry': `${entry.type}:${entry.id}` },
-      },
-      grip,
-      el(
-        'div',
-        { className: 'skill-book__text' },
-        el(
-          'div',
-          { className: 'skill-book__name-line' },
-          el('strong', { className: 'skill-book__name', text: name }),
-          slotsText ? el('span', { className: 'skill-book__slots', text: slotsText }) : null,
-        ),
-        ...body,
-      ),
-      addButton(entry, slots.length > 0),
-    );
-    return item;
+  /** The icon tile; it is the drag handle of the entry. */
+  const grip = (iconNode: SVGSVGElement, entry: HotbarEntry, size: 'chip' | 'card') => {
+    const tile = el('span', {
+      className: `skill-book__icon skill-book__icon--${size}`,
+      attrs: { 'aria-hidden': 'true' },
+    });
+    tile.append(iconNode);
+    makeHotbarDraggable(tile, () => ({ kind: 'entry', entry }), options.dropOnBar);
+    return tile;
   };
 
   const render = () => {
     if (element.hidden || !state) return;
     const model = skillBookModel(state);
-    const rows: HTMLElement[] = [];
-    rows.push(el('h3', { className: 'skill-book__section', text: t('ui.skills.book_actions') }));
+
+    // Basic actions: one compact row of chips.
+    const chips = el('div', { className: 'skill-book__actions', attrs: { role: 'list' } });
     for (const action of model.actions) {
-      rows.push(
-        row(
-          icon(action.icon, 'icon'),
-          { type: 'action', id: action.id },
-          t(action.labelKey),
-          action.slots,
-          false,
-          [],
+      const entry: HotbarEntry = { type: 'action', id: action.id };
+      const name = t(action.labelKey);
+      const slots = slotsText(action.slots, t);
+      chips.append(
+        el(
+          'article',
+          {
+            className: 'skill-book__chip',
+            attrs: {
+              role: 'listitem',
+              'data-entry': `${entry.type}:${entry.id}`,
+              title: slots ? `${name}\n${slots}` : name,
+            },
+          },
+          grip(icon(action.icon, 'icon'), entry, 'chip'),
+          el(
+            'div',
+            { className: 'skill-book__chip-text' },
+            el('strong', { className: 'skill-book__name', text: name }),
+            slots ? el('span', { className: 'skill-book__slots', text: slots }) : null,
+          ),
+          addButton(entry, action.slots.length > 0),
         ),
       );
     }
-    rows.push(el('h3', { className: 'skill-book__section', text: t('ui.skills.book_skills') }));
-    if (model.skills.length === 0) {
-      rows.push(el('p', { className: 'skill-book__empty', text: t('ui.skills.book_empty') }));
-    }
+
+    // Class skills: compact cards in a grid (two columns on a wide panel).
+    const grid = el('div', { className: 'skill-book__grid', attrs: { role: 'list' } });
     for (const skill of model.skills) {
       const entry = skillOf(state.catalog, skill.skillId);
       if (!entry) continue;
-      const level = el('span', {
-        className: 'skill-book__level',
-        text: skill.locked
-          ? t('ui.skills.locked', { level: skill.levelRequired })
-          : t('ui.skills.level_required', { level: skill.levelRequired }),
-      });
-      const body: Node[] = [
-        level,
-        el('p', { className: 'skill-book__stats', text: skillStatsLines(entry, t).join(' · ') }),
-        el('p', { className: 'skill-book__desc', text: t(entry.descKey) }),
-      ];
-      const effects = skillEffectLines(entry, t);
-      if (effects.length > 0) {
-        const ul = el('ul', { className: 'skill-book__effects' });
-        for (const line of effects) ul.append(el('li', { text: line }));
-        body.push(ul);
-      }
-      rows.push(
-        row(
-          skillIcon(skill.icon, 'icon'),
-          { type: 'skill', id: skill.skillId },
-          t(skill.nameKey),
-          skill.slots,
-          skill.locked,
-          body,
+      const hotbarEntry: HotbarEntry = { type: 'skill', id: skill.skillId };
+      const text = skillCardText(entry, skill, t);
+      const [level = '', ...stats] = text.meta;
+      const meta = el(
+        'p',
+        { className: 'skill-book__meta' },
+        el('span', { className: 'skill-book__level', text: level }),
+        ...stats.map((part) => el('span', { className: 'skill-book__stat', text: part })),
+      );
+      grid.append(
+        el(
+          'article',
+          {
+            className: `skill-book__card${skill.locked ? ' skill-book__card--locked' : ''}`,
+            attrs: {
+              role: 'listitem',
+              'data-entry': `${hotbarEntry.type}:${hotbarEntry.id}`,
+              title: text.tooltip,
+            },
+          },
+          grip(skillIcon(skill.icon, 'icon'), hotbarEntry, 'card'),
+          el('strong', { className: 'skill-book__name', text: t(skill.nameKey) }),
+          meta,
+          el('p', { className: 'skill-book__desc', text: text.desc }),
+          el(
+            'div',
+            { className: 'skill-book__foot' },
+            el('span', { className: 'skill-book__slots', text: text.slots ?? '' }),
+            addButton(hotbarEntry, skill.slots.length > 0),
+          ),
         ),
       );
     }
-    list.replaceChildren(...rows);
+
+    list.replaceChildren(
+      el(
+        'section',
+        { className: 'skill-book__group skill-book__group--actions' },
+        el('h3', { className: 'skill-book__section', text: t('ui.skills.book_actions') }),
+        chips,
+      ),
+      el(
+        'section',
+        { className: 'skill-book__group skill-book__group--skills' },
+        el('h3', { className: 'skill-book__section', text: t('ui.skills.book_skills') }),
+        model.skills.length === 0
+          ? el('p', { className: 'skill-book__empty', text: t('ui.skills.book_empty') })
+          : grid,
+      ),
+    );
   };
 
   return {

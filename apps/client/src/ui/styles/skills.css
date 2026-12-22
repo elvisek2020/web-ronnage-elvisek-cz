@@ -169,8 +169,10 @@
   background: rgb(224 96 90 / 70%);
 }
 
-/* The own bar sits above the level badge, the target's under the target's HP bar. */
+/* The own bar sits centred above the vitals row (M4.11, 44 % of the bar so the own effect icons
+   fit beside it), the target's under the target's HP bar. */
 .cast-bar--own {
+  width: 44%;
   margin-bottom: 2px;
 }
 
@@ -194,17 +196,18 @@
 }
 
 /*
- * Own effects: above the HP orb (left end of the cluster), growing upwards. As wide as the orb
- * (three icons per row), so a long row never runs under the own cast bar above the action bar
- * (checked at 1280 × 720); further rows stack upwards (wrap-reverse), the first one stays next to
- * the orb.
+ * Own effects: above the HP bar (left end of the vitals row, gauges.css; M4.11). The own cast bar
+ * sits centred above the same row and is 44 % of the bar wide, so the row gets the 28 % left of it
+ * (five icons per row at full size) and never covers the cast bar; further rows stack upwards
+ * (wrap-reverse), the first one stays next to the HP bar. While the cluster is stacked under the
+ * chat column, `--cluster-lift` keeps one row free.
  */
 .effect-row--self {
   position: absolute;
-  bottom: calc(var(--orb-size) + 6px);
+  bottom: calc(var(--bar-h) + var(--vital-bar-gap, 7px) + var(--medal) + 4px);
   left: 0;
   flex-wrap: wrap-reverse;
-  width: var(--orb-size);
+  width: max(58px, calc(var(--bar-width) * 0.28));
 }
 
 .effect-icon {
@@ -279,20 +282,39 @@
  * Merge M5 + M7 + P1.2 (checked at 1280 × 720, 1920 × 1080 and 1024 × 768, UI scale 1–1.4): the
  * book sits left of the minimap column (nav.css, 180 px wide at right 12 px; the character panel
  * opens on the left since M4.5), below the maintenance banner (top 52 px +
- * `--maintenance-banner-h`) and above the bottom cluster (orbs, action bar, cast bar and rest chip,
- * ~200 px; same reserve as the inventory panel). Wide HUDs: right of the target frame (240 px,
- * centred at top 52 px; the width shrinks to stay 12 px clear of it). Once that room is below the
- * 260 px floor (HUD narrower than ~1190 px after dividing by `--ui-scale`, e.g. 1024 × 768, or
- * 1280 × 720 at scale 1.2), the book drops below the tallest target frame instead: 142 px = padding
- * 12 + head 20 + HP bar 16 + target-of-target 17 + cast bar 12 + two effect rows 49 + gaps 16
- * (hud.css, controls.css, this file), 6 px apart. `--skills-narrow` is a step: 0px when the
- * book fits beside the frame, 1px when it does not (clamp of a huge multiple), so the drop is
- * `--skills-narrow × --skills-drop`. Viewport units inside the zoomed `.hud` are divided by
- * `--ui-scale` (hud.css). Tiny windows: the floors win and it scrolls.
+ * `--maintenance-banner-h`) and above the bottom cluster (gauges, action bar, cast bar and effect
+ * icons, ~190 px since M4.9). Wide HUDs: right of the target frame
+ * (240 px, centred at top 52 px; the width shrinks to stay 12 px clear of it). Once that room is
+ * below the 260 px floor (HUD narrower than ~1190 px after dividing by `--ui-scale`, e.g.
+ * 1024 × 768, or 1280 × 720 at scale 1.2), the book drops below the tallest target frame instead:
+ * 142 px = padding 12 + head 20 + HP bar 16 + target-of-target 17 + cast bar 12 + two effect rows
+ * 49 + gaps 16 (hud.css, controls.css, this file), 6 px apart. `--skills-narrow` is a step: 0px
+ * when the book fits beside the frame, 1px when it does not (clamp of a huge multiple), so the
+ * drop is `--skills-narrow × --skills-drop`. Viewport units inside the zoomed `.hud` are divided
+ * by `--ui-scale` (hud.css). Tiny windows: the floors win and it scrolls. The M5.1 event stack
+ * moves `--skills-top` down (events.css).
+ *
+ * M4.9 (docs/milestones/M4.9.md §5.6): wider, with two placements. Beside the target frame up to
+ * 680 px (`--skills-fit`) while that room gives two columns (>= 540 px). Otherwise, when the room
+ * below the target frame is wider (`--skills-wide`: the local width minus the minimap column and
+ * the chat column, gauges.css `--chat-edge`, so the book never covers the chat or the guide card),
+ * it drops below the frame and takes that room (up to 680 px); it also drops whenever the room
+ * beside the frame is under the 260 px floor (as in M7). `--skills-narrow` is that step; the two
+ * `max(…, step × 100000)` switch the unused width off. Two columns of skill cards from a 516 px
+ * content box (= a 540 px panel; container query, not the window), one below. Examples at UI
+ * scale 1: 1920 × 1080 beside the frame (624 px, two columns), 1280 × 720 and 1440 × 900 below it
+ * (648 / 680 px, two columns), 1024 × 768 below it (392 px, one column).
  */
 .hud__skills {
   --skills-fit: calc(50vw / var(--ui-scale, 1) - 120px - 12px - 204px);
-  --skills-narrow: clamp(0px, calc((260px - var(--skills-fit)) * 1000), 1px);
+  --skills-wide: calc(
+    100vw / var(--ui-scale, 1) - 204px - var(--chat-edge, calc(12px + min(400px, 40vw) + 16px))
+  );
+  --skills-narrow: clamp(
+    0px,
+    calc((max(260px, min(540px, var(--skills-wide))) - var(--skills-fit)) * 1000),
+    1px
+  );
   /* Narrow: 52 + 142 + 6 = 200 px instead of 52 + 54 + 6 = 112 px (88 px lower). */
   --skills-drop: 88;
   --skills-top: calc(
@@ -301,12 +323,24 @@
 
   top: var(--skills-top);
   right: calc(12px + 180px + 12px);
-  width: max(260px, min(340px, var(--skills-fit)));
-  max-height: max(12em, calc(100vh / var(--ui-scale, 1) - var(--skills-top) - 220px));
+  width: max(
+    260px,
+    min(
+      680px,
+      max(var(--skills-fit), var(--skills-narrow) * 100000),
+      max(var(--skills-wide), (1px - var(--skills-narrow)) * 100000)
+    )
+  );
+  /* M4.9: 190 px keeps the lowered bottom cluster clear (gauges.css: bottom 40 px, 48 px while
+     stacked, gauge 102 px, one effect icon row 32 px, 6 px gap); it was 220 px. */
+  max-height: max(12em, calc(100vh / var(--ui-scale, 1) - var(--skills-top) - 190px));
   padding: 10px 12px 12px;
   overflow-y: auto;
   border-top: 3px solid var(--hud-accent);
   background: var(--panel-bg);
+  container: skill-book / inline-size;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 /* The banner pushes the target frame down by its height (maintenance.css): 106 + 142 + 6 = 254 px. */
@@ -327,7 +361,20 @@
 
 .skill-book__title {
   margin: 0;
+  /* M4.11 round 2: one title style for every window, the gold serif of the game menu. */
+  font-family: var(
+    --shell-serif,
+    Cinzel,
+    'Iowan Old Style',
+    'Palatino Linotype',
+    Palatino,
+    Georgia,
+    serif
+  );
+  font-weight: 600;
+  color: var(--shell-gold, #f3dc9a);
   font-size: 17px;
+  letter-spacing: 0.04em;
 }
 
 .skill-book__close {
@@ -354,35 +401,23 @@
 }
 
 .skill-book__hint {
-  margin: 4px 0 6px;
+  margin: 2px 0 4px;
   color: var(--hud-muted);
   font-size: 12px;
 }
 
 .skill-book__section {
-  margin: 10px 0 4px;
+  margin: 8px 0 6px;
   color: var(--hud-accent);
   font-size: 12px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.skill-book__row {
-  display: grid;
-  grid-template-columns: 40px 1fr auto;
-  gap: 8px;
-  align-items: start;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--hud-line);
-}
-
-.skill-book__row--locked .skill-book__icon,
-.skill-book__row--locked .skill-book__text {
-  opacity: 0.5;
-}
-
+/* Icon tile = drag handle (chips 32 px, cards 40 px). */
 .skill-book__icon {
   display: grid;
+  flex: none;
   place-items: center;
   width: 40px;
   height: 40px;
@@ -399,52 +434,171 @@
   height: 26px;
 }
 
-.skill-book__name-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  align-items: baseline;
+.skill-book__icon--chip {
+  width: 32px;
+  height: 32px;
+}
+
+.skill-book__icon--chip .icon {
+  width: 20px;
+  height: 20px;
 }
 
 .skill-book__name {
+  overflow: hidden;
   font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.skill-book__slots,
-.skill-book__level {
+.skill-book__slots {
   color: var(--hud-muted);
   font-size: 11px;
 }
 
-.skill-book__row--locked .skill-book__level {
-  color: var(--hud-wait);
-}
-
-.skill-book__stats,
-.skill-book__desc {
-  margin: 2px 0 0;
-  font-size: 12px;
-}
-
-.skill-book__stats {
-  color: var(--hud-muted);
-}
-
-.skill-book__effects {
-  margin: 2px 0 0;
-  padding-left: 16px;
-  font-size: 12px;
-}
-
 .skill-book__add {
-  align-self: center;
+  flex: none;
   white-space: nowrap;
+}
+
+/* --- basic actions: one row of chips --- */
+
+.skill-book__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.skill-book__chip {
+  display: flex;
+  flex: 1 1 200px;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid var(--hud-line);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.skill-book__chip-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* --- class skills: compact cards --- */
+
+.skill-book__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.skill-book__card {
+  display: grid;
+  grid-template:
+    'icon name' auto
+    'icon meta' auto
+    'desc desc' auto
+    'foot foot' auto / 40px minmax(0, 1fr);
+  gap: 2px 8px;
+  align-content: start;
+  min-width: 0;
+  padding: 6px 8px 6px 6px;
+  border: 1px solid var(--hud-line);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 3%);
+}
+
+.skill-book__card .skill-book__icon {
+  grid-area: icon;
+  align-self: start;
+}
+
+.skill-book__card .skill-book__name {
+  grid-area: name;
+  align-self: end;
+}
+
+.skill-book__meta {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: meta;
+  /* Every part has a middle dot 8 px left of it; the box reaches 12 px further left than the grid
+     cell and that strip is clipped, so a part that starts a line never shows its dot. */
+  margin: 0 0 0 -12px;
+  clip-path: inset(0 0 0 12px);
+  color: var(--hud-muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.skill-book__meta > span {
+  position: relative;
+  margin-left: 12px;
+}
+
+.skill-book__meta > span::before {
+  content: '·';
+  position: absolute;
+  left: -8px;
+  color: rgb(217 180 90 / 70%);
+}
+
+.skill-book__level {
+  color: var(--hud-fg);
+}
+
+.skill-book__desc {
+  display: -webkit-box;
+  grid-area: desc;
+  margin: 3px 0 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.skill-book__foot {
+  display: flex;
+  grid-area: foot;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.skill-book__card--locked .skill-book__icon,
+.skill-book__card--locked .skill-book__name,
+.skill-book__card--locked .skill-book__desc,
+.skill-book__card--locked .skill-book__stat {
+  opacity: 0.5;
+}
+
+.skill-book__card--locked .skill-book__level {
+  color: var(--hud-wait);
 }
 
 .skill-book__empty {
   margin: 4px 0;
   color: var(--hud-muted);
   font-size: 12px;
+}
+
+/* Two columns on a wide panel (content box >= 516 px = panel >= 540 px with its padding). */
+@container skill-book (width >= 516px) {
+  .skill-book__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skill-book__chip {
+    flex-basis: 220px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

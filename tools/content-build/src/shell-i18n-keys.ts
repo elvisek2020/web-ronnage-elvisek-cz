@@ -2,6 +2,9 @@
  * i18n keys of the M4.4 client shell (title screen, lobby, game menu, settings, controls, about;
  * docs/milestones/M4.4.md §9). Kept in their own list (and their own dotted blocks in cs.yaml) so
  * that parallel milestones touching the older keys merge cleanly. Required by content-build.
+ * M4.11 (ADR 0043): the separate "Ovládání" panel and its menu items are gone (the key table is
+ * the settings tab Ovládání), so its title, close button, menu items and the old hand-written rows
+ * that the key registry replaced in M4.5 are no longer required (and were removed from cs.yaml).
  */
 export const SHELL_I18N_KEYS = [
   'ui.title.wordmark',
@@ -11,10 +14,10 @@ export const SHELL_I18N_KEYS = [
   'ui.title.continue',
   'ui.title.signed_in_as',
   'ui.title.settings',
-  'ui.title.controls',
+  // M4.11: ui.title.controls went with the title menu's "Ovládání" item.
   'ui.title.about',
   'ui.title.logout',
-  'ui.title.back',
+  // M4.9: 'ui.title.back' (the login window's "Zpět") gave way to ui.lobby.back_to_title.
   'ui.title.sound_on',
   'ui.title.sound_off',
   'ui.title.quality_toggle',
@@ -51,10 +54,12 @@ export const SHELL_I18N_KEYS = [
   'ui.lobby.preview_new',
   'ui.lobby.preview_unavailable',
   'ui.lobby.selected_class',
+  // M4.9: the account has the maximum number of characters.
+  'ui.lobby.slots_full',
   'ui.menu.title',
   'ui.menu.resume',
   'ui.menu.settings',
-  'ui.menu.controls',
+  // M4.11: ui.menu.controls went with the game menu's "Ovládání" item.
   'ui.menu.leave',
   'ui.menu.logout',
   'ui.menu.close_hint',
@@ -85,32 +90,19 @@ export const SHELL_I18N_KEYS = [
   'ui.settings.reset',
   'ui.settings.close',
   'ui.settings.stored_note',
-  'ui.controls.title',
-  'ui.controls.close',
+  // M4.11: section titles and the fixed rows of the key registry (`input/keymap.ts`) only.
   'ui.controls.section_movement',
   'ui.controls.section_combat',
   'ui.controls.section_camera',
   'ui.controls.section_interface',
   'ui.controls.move',
   'ui.controls.move_keys',
-  'ui.controls.stop',
-  'ui.controls.stop_keys',
   'ui.controls.select',
   'ui.controls.select_keys',
-  'ui.controls.tab_target',
-  'ui.controls.tab_target_keys',
-  'ui.controls.attack',
-  'ui.controls.attack_keys',
   'ui.controls.clear_target',
   'ui.controls.clear_target_keys',
   'ui.controls.zoom',
   'ui.controls.zoom_keys',
-  'ui.controls.rotate',
-  'ui.controls.rotate_keys',
-  'ui.controls.tilt',
-  'ui.controls.tilt_keys',
-  'ui.controls.character',
-  'ui.controls.character_keys',
   'ui.controls.menu',
   'ui.controls.menu_keys',
 ] as const;

@@ -58,7 +58,6 @@ export const NAV_I18N_KEYS = [
   'ui.hud.ping',
   'ui.hud.ping_label',
   'ui.hud.ping_unknown',
-  'ui.hud.hint',
   'ui.keybind.title',
   'ui.keybind.hint',
   'ui.keybind.press_key',

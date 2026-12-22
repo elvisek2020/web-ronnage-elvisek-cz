@@ -1,0 +1,25 @@
+# M6.2 (marsh, docs/world/greenhollow-world.md §9): Bog toad of the misty marsh.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (frog) and rank (normal).
+id: mob.bog_toad
+name_key: mob.bog_toad.name
+level: 8
+appearance: { model: frog, color: '#4f5a35', scale: 1 }
+stats:
+  {
+    hp: 315,
+    mp: 0,
+    patk: 22,
+    pdef: 21,
+    matk: 0,
+    mdef: 17,
+    atk_speed: 0.9,
+    move_speed: 4,
+    attack_range: 1.4,
+  }
+ai: { type: aggressive, aggro_range: 5, leash_range: 26 }
+xp: 367
+sp: 31
+drop_table: drop.bog_toad
+respawn_s: 30

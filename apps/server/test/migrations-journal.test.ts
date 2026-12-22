@@ -42,6 +42,12 @@ describe('drizzle migration journal', () => {
       '0009_m7_character_hotbar',
       // M5.1 (ADR 0033): event_run, event_request, ledger reason `event_reward`.
       '0010_m5_1_events',
+      // M4.10 (ADR 0036): hotbar rows of type `item`.
+      '0011_m4_10_hotbar_items',
+      // M6.2 (ADR 0040): character_discovery.
+      '0012_m6_2_discovery',
+      // M4.11 (ADR 0042): character.deleted_at, name key unique among live characters only.
+      '0013_m4_11_character_delete',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);
@@ -61,6 +67,8 @@ describe('drizzle migration journal', () => {
       'public.character_hotbar',
       'public.event_run',
       'public.event_request',
+      // M6.2
+      'public.character_discovery',
     ]) {
       expect(last.tables).toHaveProperty([table]);
     }
@@ -91,5 +99,25 @@ describe('drizzle migration journal', () => {
     expect(readFileSync(`${DIR}/0006_m4_7_chat_moderation.sql`, 'utf8')).toMatch(
       /CREATE TRIGGER "gm_audit_/,
     );
+  });
+
+  it('0013 soft-deletes characters with a partial unique index of live name keys (M4.11)', () => {
+    const sql = readFileSync(`${DIR}/0013_m4_11_character_delete.sql`, 'utf8');
+    expect(sql).toContain('ADD COLUMN "deleted_at" timestamp with time zone');
+    expect(sql).toContain('DROP INDEX "character_name_key_uq"');
+    expect(sql).toMatch(
+      /CREATE UNIQUE INDEX "character_name_key_live_uq" ON "character" USING btree \("name_key"\) WHERE "character"\."deleted_at" IS NULL/,
+    );
+    // Nothing is deleted or rewritten by the migration (history stays).
+    expect(sql).not.toMatch(/^\s*(DELETE|UPDATE|TRUNCATE)\b/im);
+    const last = snapshot(journal.entries.length - 1) as unknown as {
+      tables: Record<
+        string,
+        { columns: Record<string, unknown>; indexes: Record<string, unknown> }
+      >;
+    };
+    expect(last.tables['public.character']?.columns).toHaveProperty(['deleted_at']);
+    expect(last.tables['public.character']?.indexes).toHaveProperty(['character_name_key_live_uq']);
+    expect(last.tables['public.character']?.indexes).not.toHaveProperty(['character_name_key_uq']);
   });
 });

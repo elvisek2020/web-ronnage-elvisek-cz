@@ -1,8 +1,9 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { defaultBindings, KEY_ACTIONS, type KeyBindings } from '../input/keymap';
-import { controlsI18nKeys, controlsModel, keyCaps } from './controls-model';
+import { defaultBindings, FIXED_CONTROLS, keyLabel } from '../input/keymap';
+import { controlsI18nKeys, fixedControlKeysKey } from './controls-model';
+import { keybindModel } from './settings/settings-model';
 
 /**
  * Keys of content/i18n/cs.yaml, flattened by indentation (the catalog is plain nested maps of
@@ -26,62 +27,49 @@ function catalogKeys(): Set<string> {
   return keys;
 }
 
-const LABEL_TEXT = (bindings: KeyBindings) =>
-  controlsModel(bindings).flatMap((section) => section.rows);
+const combat = (mode?: 'instant' | 'second_click') =>
+  keybindModel(defaultBindings(), mode).find((section) => section.id === 'combat');
 
-describe('controlsModel', () => {
-  it('lists the sections in order, fixed controls first', () => {
-    const model = controlsModel(defaultBindings());
-    expect(model.map((section) => section.titleKey)).toEqual([
-      'ui.controls.section_movement',
-      'ui.controls.section_combat',
-      'ui.controls.section_camera',
-      'ui.controls.section_interface',
-    ]);
-    expect(model[0]?.rows[0]).toEqual({
-      actionKey: 'ui.controls.move',
-      keys: [],
-      fixedKeysKey: 'ui.controls.move_keys',
-    });
-    const actionRows = LABEL_TEXT(defaultBindings()).filter((row) => row.fixedKeysKey === null);
-    expect(actionRows.map((row) => row.actionKey)).toEqual(KEY_ACTIONS.map((def) => def.labelKey));
-  });
-
-  it('shows the current keys and the unbound text', () => {
-    const bindings: KeyBindings = {
-      ...defaultBindings(),
-      map: ['KeyN', null],
-      run_toggle: [null, null],
-    };
-    const rows = LABEL_TEXT(bindings);
-    const row = (key: string) => rows.find((entry) => entry.actionKey === key);
-    expect(row('ui.keybind.action.map')?.keys).toEqual([{ text: 'N' }]);
-    expect(row('ui.keybind.action.run_toggle')?.keys).toEqual([{ i18nKey: 'ui.keybind.unbound' }]);
-    expect(row('ui.keybind.action.run_hold')?.keys).toEqual([
-      { i18nKey: 'ui.keybind.key.shift_left' },
-      { i18nKey: 'ui.keybind.key.shift_right' },
-    ]);
+describe('controls texts (key table of the Ovládání tab)', () => {
+  it('lists the ten action bar slots in the combat section with 1–9, 0 (M4.9)', () => {
+    const slots = (combat()?.actions ?? []).filter((row) => row.action.startsWith('hotbar_'));
+    expect(slots.map((row) => row.labelKey)).toEqual(
+      Array.from({ length: 10 }, (_, i) => `ui.skills.action_hotbar_${i + 1}`),
+    );
+    expect(slots.map((row) => row.slots[0])).toEqual(
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((digit) => `Digit${digit}`),
+    );
   });
 
   it('M4.8: the attack-click text follows the click-attack mode; right click interacts', () => {
-    const combat = (mode?: 'instant' | 'second_click') =>
-      controlsModel(defaultBindings(), mode).find(
-        (section) => section.titleKey === 'ui.controls.section_combat',
-      )?.rows ?? [];
     const attackClick = (mode?: 'instant' | 'second_click') =>
-      combat(mode).find((row) => row.actionKey === 'ui.keybind.fixed_action.attack_click');
-    expect(attackClick()?.fixedKeysKey).toBe('ui.mouse.attack_click_keys_instant');
-    expect(attackClick('instant')?.fixedKeysKey).toBe('ui.mouse.attack_click_keys_instant');
-    expect(attackClick('second_click')?.fixedKeysKey).toBe(
-      'ui.mouse.attack_click_keys_second_click',
-    );
-    expect(combat().find((row) => row.actionKey === 'ui.mouse.interact')).toEqual({
-      actionKey: 'ui.mouse.interact',
-      keys: [],
-      fixedKeysKey: 'ui.mouse.interact_keys',
+      combat(mode)?.fixed.find((row) => row.id === 'attack_click');
+    expect(attackClick()?.keysKey).toBe('ui.mouse.attack_click_keys_instant');
+    expect(attackClick('second_click')?.keysKey).toBe('ui.mouse.attack_click_keys_second_click');
+    expect(combat()?.fixed.find((row) => row.id === 'interact')).toEqual({
+      id: 'interact',
+      labelKey: 'ui.mouse.interact',
+      keysKey: 'ui.mouse.interact_keys',
     });
+    const attackRow = FIXED_CONTROLS.find((control) => control.id === 'attack_click');
+    const moveRow = FIXED_CONTROLS.find((control) => control.id === 'move');
+    if (!attackRow || !moveRow) throw new Error('fixed rows missing');
+    expect(fixedControlKeysKey(moveRow, 'second_click')).toBe('ui.controls.move_keys');
+    expect(fixedControlKeysKey(attackRow, 'instant')).toBe('ui.mouse.attack_click_keys_instant');
+  });
+
+  it('M4.8: sit is listed under movement with its default key V', () => {
+    const movement = keybindModel(defaultBindings()).find((section) => section.id === 'movement');
+    const sit = movement?.actions.find((row) => row.labelKey === 'ui.rest.action_sit');
+    expect(sit?.slots[0]).toBe('KeyV');
+    expect(keyLabel('KeyV')).toEqual({ text: 'V' });
+  });
+
+  it('collects the static keys including every click-attack text', () => {
     expect(controlsI18nKeys()).toEqual(
       expect.arrayContaining([
+        'ui.keybind.unbound',
+        'ui.controls.section_movement',
         'ui.mouse.attack_click_keys_instant',
         'ui.mouse.attack_click_keys_second_click',
         'ui.mouse.interact',
@@ -89,31 +77,14 @@ describe('controlsModel', () => {
         'ui.rest.action_sit',
       ]),
     );
-  });
-
-  it('M4.8: sit is listed under movement with its default key V', () => {
-    const movement = controlsModel(defaultBindings())[0]?.rows ?? [];
-    expect(movement.find((row) => row.actionKey === 'ui.rest.action_sit')?.keys).toEqual([
-      { text: 'V' },
-    ]);
+    // M4.11: the panel title and close button went with the separate panel.
+    expect(controlsI18nKeys()).not.toContain('ui.controls.title');
+    expect(controlsI18nKeys()).not.toContain('ui.controls.close');
   });
 
   it('uses only keys that exist in cs.yaml', () => {
     const catalog = catalogKeys();
     expect(catalog.size).toBeGreaterThan(200);
     for (const key of controlsI18nKeys()) expect(catalog, key).toContain(key);
-    for (const row of LABEL_TEXT(defaultBindings())) {
-      for (const label of row.keys)
-        if ('i18nKey' in label) expect(catalog).toContain(label.i18nKey);
-    }
-  });
-});
-
-describe('keyCaps', () => {
-  it('splits a keys text at commas into key caps', () => {
-    expect(keyCaps('Pravé tlačítko na moba, F')).toEqual(['Pravé tlačítko na moba', 'F']);
-    expect(keyCaps('Q / E, tažení pravým tlačítkem')).toEqual(['Q / E', 'tažení pravým tlačítkem']);
-    expect(keyCaps('Esc')).toEqual(['Esc']);
-    expect(keyCaps(' , ')).toEqual([]);
   });
 });

@@ -1,7 +1,8 @@
 /*
  * M4.4 client shell (W1): full-bleed backdrop (key art + gradient fallback), logo slot, left
  * vertical menu, round toggles, bottom hint bar, restyled auth/verify/message panels, game menu
- * overlay, controls and about panels. Uses the tokens from hud.css (:root).
+ * overlay and about panel (M4.11: the controls panel is a settings tab, settings-tabs.css). Uses
+ * the tokens from hud.css (:root).
  */
 
 :root {
@@ -303,6 +304,20 @@
   height: 16px;
 }
 
+/* M4.9: "Hlavní nabídka" at the bottom of the login window, below "Zapomenuté heslo?" (the same
+   wording as in the lobby). Disabled while a login or registration request is pending. */
+.auth__home {
+  width: 100%;
+  margin-top: 14px;
+  padding-block: 8px;
+  color: var(--hud-muted);
+}
+
+.auth__home:hover:not(:disabled),
+.auth__home:focus-visible {
+  color: var(--hud-fg);
+}
+
 /* Tabs had no visible keyboard focus (fix). */
 .tabs__tab:focus-visible {
   outline: 2px solid var(--hud-accent);
@@ -342,12 +357,19 @@
   gap: 0.55em;
 }
 
+/* M4.9: bottom-left corner, inside the section's bottom padding (below the hint bar's row, so the
+   two never overlap); the right side stays free for the version label (.hud__version). */
 .title__account {
-  margin: 0.3em 0 0;
-  padding-left: 1.2em;
-  font-size: 0.9em;
+  position: absolute;
+  bottom: 12px;
+  left: var(--shell-pad-x);
+  max-width: calc(100% - var(--shell-pad-x) - 160px);
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.85em;
   color: var(--hud-muted);
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
 }
 
@@ -608,7 +630,17 @@
   white-space: nowrap;
 }
 
-/* --- overlays (settings, controls, about, game menu) -------------------------------------- */
+/* --- overlays (settings, about, game menu) ------------------------------------------------- */
+
+/* M4.11 round 2: the screen slot is its own stacking context at layer 0, so no z-index inside a
+   screen (the minimap ring, gauge layers, tooltips, drag ghosts) can paint above the overlay
+   layer that follows it in the DOM (positioned, z-index auto, so it paints later); the overlay
+   scrim then covers and blocks the whole screen. The connection banner and the version label
+   still come after the overlays. */
+.hud__screen {
+  z-index: 0;
+  isolation: isolate;
+}
 
 .hud__overlays {
   position: absolute;
@@ -634,8 +666,8 @@
   position: relative;
   align-self: center;
   justify-self: center;
-  width: min(92vw, 40em);
-  max-height: min(88vh, 60em);
+  width: min(92vw / var(--ui-scale, 1), 40em);
+  max-height: min(88vh / var(--ui-scale, 1), 60em);
   padding: 1.4em 1.6em;
   overflow-y: auto;
   border: 1px solid var(--shell-edge);
@@ -654,8 +686,8 @@
 @media (min-width: 1100px) {
   .overlay--side .overlay__dialog {
     justify-self: end;
-    width: min(40em, calc(100vw - 30em - 12vw));
-    margin-right: clamp(32px, 6vw, 140px);
+    width: min(40em, calc(100vw / var(--ui-scale, 1) - 30em - 12vw / var(--ui-scale, 1)));
+    margin-right: clamp(32px, 6vw / var(--ui-scale, 1), 140px);
   }
 }
 
@@ -665,7 +697,7 @@
 }
 
 .overlay--menu .overlay__dialog {
-  width: min(92vw, 24em);
+  width: min(92vw / var(--ui-scale, 1), 24em);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -681,7 +713,7 @@
   }
 }
 
-/* --- shell panels (controls, about) ------------------------------------------------------- */
+/* --- shell panels (about; M4.11: the controls panel moved into the settings tabs) ---------- */
 
 .shell-panel__title {
   margin: 0 0 0.8em;
@@ -747,41 +779,6 @@
   line-height: 1.5;
 }
 
-.controls__sections {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30em), 1fr));
-  gap: 0 2.5em;
-}
-
-.controls__section .shell-panel__heading {
-  margin-top: 0.4em;
-}
-
-.controls__list {
-  display: grid;
-  grid-template-columns: minmax(8em, 1fr) auto;
-  gap: 0.45em 1em;
-  align-items: center;
-  margin: 0 0 0.8em;
-}
-
-.controls__action {
-  margin: 0;
-}
-
-.controls__keys {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3em;
-  justify-content: flex-end;
-  margin: 0;
-}
-
-.controls__keys .kbd {
-  max-width: 18em;
-  white-space: normal;
-}
-
 /* --- game menu ---------------------------------------------------------------------------- */
 
 .game-menu__title {
@@ -816,7 +813,7 @@
   margin: 0.2em 0;
 }
 
-/* The world HUD's "Herní nabídka" button (top right). */
+/* The world HUD's "Herní nabídka" button (M4.11: top left, layout in styles/hud-layout.css). */
 .hud__menu-button {
   display: inline-flex;
   gap: 6px;

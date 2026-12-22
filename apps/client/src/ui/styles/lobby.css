@@ -123,6 +123,307 @@
   letter-spacing: 0.02em;
 }
 
+/* M4.9: shown instead of "Nová postava" once the account has the maximum of characters. */
+.lobby__full {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* M4.11: the delete hint under the full note sits on its own line. */
+.lobby__full-hint {
+  display: block;
+  margin-top: 2px;
+  font-style: normal;
+}
+
+/* M4.11 (docs/milestones/M4.11.md §9.3): the per-row trash button. It is the list's sibling (a
+   button inside a listbox option breaks the pattern) and sits over the selected row's right end:
+   `--row-top` is the row's vertical centre in the wrapper, set by characters-screen.ts. The rows
+   keep room for it on the right. Quiet until hovered or focused, red then; far from the primary
+   "Vstoupit do světa" below. */
+.lobby-list-wrap {
+  position: relative;
+}
+
+.lobby-list-wrap:has(> .lobby-list__delete) .lobby-list__option {
+  padding-right: 52px;
+}
+
+.lobby-list__delete {
+  position: absolute;
+  top: var(--row-top, 0);
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgb(224 96 90 / 35%);
+  border-radius: 8px;
+  background: rgb(20 16 14 / 70%);
+  color: #e8a19b;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    color 120ms ease,
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.lobby-list__delete[hidden] {
+  display: none;
+}
+
+/* Round 3 of the polish: every row shows a faint trash mark at the same spot, so the action can be
+   found without hovering; the real button covers it on the selected or hovered row. */
+.lobby-list__row-trash {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgb(224 96 90 / 14%);
+  border-radius: 8px;
+  color: rgb(232 161 155 / 42%);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.lobby-list__option {
+  position: relative;
+}
+
+.lobby-list__option--delete-here > .lobby-list__row-trash {
+  visibility: hidden;
+}
+
+.lobby-list__delete-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.lobby-list__delete:hover,
+.lobby-list__delete:focus-visible {
+  border-color: rgb(224 96 90 / 80%);
+  background: rgb(184 69 63 / 30%);
+  color: #ffd9d4;
+}
+
+.lobby-list__delete:focus-visible {
+  outline: 2px solid var(--hud-bad);
+  outline-offset: 2px;
+}
+
+/* Round 2 polish: on a row under the pointer that is not the selected one, the button is quieter
+   until it is hovered itself (a click selects that row first, characters-screen.ts). */
+.lobby-list__delete--hover:not(:hover, :focus-visible) {
+  border-color: rgb(224 96 90 / 22%);
+  background: rgb(20 16 14 / 55%);
+  color: rgb(232 161 155 / 75%);
+}
+
+/* The game's own tooltip "Smazat postavu": left of the button, over the row, on hover and
+   keyboard focus (the accessible name is the hidden label below). */
+.lobby-list__delete-tip {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  padding: 4px 8px;
+  border: 1px solid rgb(224 96 90 / 45%);
+  border-radius: 5px;
+  background: rgb(14 12 9 / 96%);
+  box-shadow: 0 4px 10px rgb(0 0 0 / 60%);
+  color: #ffd9d4;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(4px, -50%);
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease,
+    visibility 0s linear 0.12s;
+}
+
+.lobby-list__delete:hover .lobby-list__delete-tip,
+.lobby-list__delete:focus-visible .lobby-list__delete-tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(0, -50%);
+  transition-delay: 0.2s, 0.2s, 0s;
+}
+
+/* The accessible name ("Smazat postavu Lada"); the tooltip shows the short action. */
+.lobby-list__delete-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* M4.11: polite success line after a deletion ("Postava Lada je smazaná."). */
+.lobby__status {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--hud-ok);
+  border-radius: 4px;
+  background: rgb(111 207 122 / 10%);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.lobby__status:empty {
+  visibility: hidden;
+}
+
+/* --- delete confirmation dialog (M4.11, delete-character-dialog.ts) --------------------------- */
+
+/* A compact dialog: narrower than the default centred overlay (40em). */
+.overlay__dialog:has(> .delete-dialog) {
+  width: min(92vw / var(--ui-scale, 1), 30em);
+}
+
+/* Round 2 polish: a darker, blurred backdrop, so the bright animated character preview behind
+   the dialog does not compete with the warning. */
+.overlay:has(.delete-dialog) > .overlay__scrim {
+  background: rgb(3 5 7 / 78%);
+  backdrop-filter: blur(3px) saturate(0.6);
+}
+
+.delete-dialog .shell-panel__title {
+  margin-bottom: 0.6em;
+}
+
+.delete-dialog__warning {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--hud-bad);
+  border-radius: 4px;
+  background: rgb(224 96 90 / 10%);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.delete-dialog__prompt {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Who is about to be deleted: the name in bold, class and level under it. */
+.delete-dialog__subject {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--hud-line);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 4%);
+}
+
+.delete-dialog__subject-name {
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}
+
+.delete-dialog__subject-meta {
+  color: var(--hud-muted);
+  font-size: 13px;
+}
+
+.delete-dialog__name {
+  color: #fff3e6;
+  font-weight: 700;
+}
+
+/* One line for the hint and the request error (they never show together). Round 3 of the
+   polish: it keeps one line of height from the start, so the centred dialog never moves when the
+   hint changes (two lines fit the longest error; the dialog grows by that line only then). */
+.delete-dialog__messages {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 1.45em;
+  margin: 6px 0 0;
+  font-size: 0.85em;
+  line-height: 1.45;
+}
+
+/* A polite live region: it stays rendered (never display: none). Neutral while typing, red only
+   after the field was left or Enter pressed, green once the name matches. */
+.delete-dialog__hint {
+  margin: 0;
+  color: var(--hud-muted);
+  font-size: inherit;
+}
+
+.delete-dialog__hint[data-kind='mismatch'] {
+  color: #f0a39b;
+}
+
+.delete-dialog__hint[data-kind='ready'] {
+  color: #a9dcb0;
+}
+
+.delete-dialog__messages > .delete-dialog__error {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 1.45;
+}
+
+.delete-dialog__actions {
+  margin-top: 0.6em;
+}
+
+.delete-dialog__confirm {
+  border-color: transparent;
+  background: #b8453f;
+  color: #fff6f0;
+  font-weight: 600;
+}
+
+.delete-dialog__confirm:hover:not(:disabled) {
+  background: #cc5049;
+}
+
+.delete-dialog__confirm:focus-visible {
+  outline-color: var(--hud-bad);
+}
+
+/* Round 3: enabled = armed, a red ring around it, so the step from "disabled" is unmistakable
+   (and a reflex Enter is less likely to surprise anyone). */
+.delete-dialog__confirm--armed {
+  box-shadow:
+    0 0 0 2px rgb(16 12 10 / 90%),
+    0 0 0 4px rgb(224 96 90 / 70%);
+}
+
+/* Disabled until the typed name matches: clearly inactive, not a "busy" cursor. */
+.delete-dialog__confirm:disabled {
+  background: rgb(184 69 63 / 35%);
+  color: rgb(255 246 240 / 70%);
+  cursor: not-allowed;
+}
+
+.delete-dialog__form[aria-busy='true'] .delete-dialog__confirm:disabled {
+  cursor: progress;
+}
+
 .lobby__form-actions > .button--primary {
   flex: 1 1 auto;
 }
@@ -137,6 +438,7 @@
   border-top: 1px solid var(--hud-line);
 }
 
+/* M4.9: "Hlavní nabídka" is the only footer button ("Odhlásit se" moved to the title menu). */
 .lobby__footer > :only-child {
   margin-left: auto;
 }
@@ -400,6 +702,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .lobby-list__delete,
+  .lobby-list__delete-tip,
   .lobby-list__option,
   .appearance__swatch,
   .appearance__chip {

@@ -39,7 +39,9 @@ import type {
   ZoneScene,
 } from '@ronnage/content-schema';
 import {
+  BoxGeometry,
   Color,
+  CylinderGeometry,
   Euler,
   Group,
   InstancedMesh,
@@ -54,7 +56,12 @@ import {
   type Object3D,
   type Texture,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AssetRegistry, LoadedModel } from '../assets/asset-registry';
+import { renderCatalog } from '../assets/catalog';
+import { registerNightLight } from '../atmosphere';
+import { LANTERN_GLOW, WINDOW_GLASS_MASK, WINDOW_GLOW, nightGlowMaterial } from './night-glow';
+import { lightPoolMesh, type LightPool } from './light-pools';
 import { textureAnisotropy } from '../renderer';
 import {
   INSTANCED_MODELS,
@@ -63,6 +70,7 @@ import {
   buildProps,
   instancedPlacement,
   keptCount,
+  propBaseY,
   propSize,
   thinningOrder,
   type HeightAt,
@@ -96,6 +104,7 @@ import {
 } from './masonry';
 import {
   HOUSE_DECOR_SLOTS,
+  HOUSE_FREE_DECOR,
   STALL_DECOR_SLOTS,
   alignLongAxis,
   alignedFitMatrix,
@@ -109,6 +118,9 @@ import {
   variantIndex,
   wallSegments,
   wellDecor,
+  wellDressing,
+  WELL_DRESSING_SLOTS,
+  LAMP_HEIGHT_M,
 } from './prop-placement';
 import { ROOF_FADE_OPACITY, roofBoxOf, roofsToFade, stepOpacity, type RoofBox } from './roof-fade';
 
@@ -234,7 +246,8 @@ const yawQuaternion = (yaw: number) => new Quaternion().setFromEuler(new Euler(0
 
 /** World matrix of a sized prop standing on the ground (no scale). */
 function propWorld(prop: MapProp, heightAt: HeightAt): Matrix4 {
-  const y = prop.model === 'bridge' ? 0 : heightAt(prop.x, prop.z) - PROP_SINK_M;
+  // M6.2: bridges rest on their banks (`propBaseY`, 0 in the flat valley as before).
+  const y = propBaseY(prop, heightAt);
   return new Matrix4().compose(
     new Vector3(prop.x, y, prop.z),
     yawQuaternion(prop.rot),
@@ -536,6 +549,10 @@ function decorMatrix(
   return new Matrix4().multiplyMatrices(world, local);
 }
 
+/** Round 4 light pools: distance in front of the wall (m), radius (m) and strength. */
+const POOL_WINDOW = { reach: 2.2, radius: 3.6, strength: 0.75 } as const;
+const POOL_LANTERN = { reach: 2.6, radius: 5.2, strength: 1 } as const;
+
 async function houseLook(
   indices: readonly number[],
   props: readonly MapProp[],
@@ -591,12 +608,61 @@ async function houseLook(
       if (!assetId || !template) continue;
       batch.add(
         assetId,
-        decorMatrix(world, template.bounds, spot, spot.slot !== 'chimney'),
+        decorMatrix(world, template.bounds, spot, !HOUSE_FREE_DECOR.has(spot.slot)),
         grey(1),
       );
     }
   }
-  addAll(group, batch.build('props:glb:house_decor', templates, false));
+  const decorMeshes = batch.build('props:glb:house_decor', templates, false);
+  const pools: LightPool[] = [];
+  // M6.2: windows and lanterns glow at night; every lantern is a source of W4's light pool.
+  const windowId = decor[HOUSE_DECOR_SLOTS.indexOf('window')];
+  const lanternId = decor[HOUSE_DECOR_SLOTS.indexOf('lantern')];
+  for (const mesh of decorMeshes) {
+    const isWindow = windowId !== undefined && mesh.name.includes(`:${windowId}:`);
+    const isLantern = lanternId !== undefined && mesh.name.includes(`:${lanternId}:`);
+    if (!isWindow && !isLantern) continue;
+    const source = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    if (!source) continue;
+    // Round 4: only the window glass glows (darker panes, deeper orange) instead of the whole
+    // wood model reading as a cream sticker.
+    mesh.material = nightGlowMaterial(
+      source,
+      isWindow ? WINDOW_GLOW : LANTERN_GLOW,
+      isWindow ? 1.15 : 1.4,
+      isWindow ? WINDOW_GLASS_MASK : null,
+    );
+    const matrix = new Matrix4();
+    const position = new Vector3();
+    const facing = new Vector3();
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      position.setFromMatrixPosition(matrix);
+      // Round 4: a warm pool of light on the ground in front of every lit window and lantern.
+      facing.set(matrix.elements[8] ?? 0, 0, matrix.elements[10] ?? 1);
+      if (facing.lengthSq() < 1e-8) facing.set(0, 0, 1);
+      facing.normalize();
+      const reach = isWindow ? POOL_WINDOW.reach : POOL_LANTERN.reach;
+      const px = position.x + facing.x * reach;
+      const pz = position.z + facing.z * reach;
+      pools.push({
+        x: px,
+        y: heightAt(px, pz),
+        z: pz,
+        radius: isWindow ? POOL_WINDOW.radius : POOL_LANTERN.radius,
+        strength: isWindow ? POOL_WINDOW.strength : POOL_LANTERN.strength,
+      });
+      if (!isLantern) continue;
+      const remove = registerNightLight(position.x, position.y, position.z, 0xffa54f, 6);
+      owned.push({ dispose: remove });
+    }
+  }
+  addAll(group, decorMeshes);
+  const poolMesh = lightPoolMesh(pools, 'props:glb:house:light-pools');
+  if (poolMesh) {
+    group.add(poolMesh);
+    owned.push(poolMesh.geometry);
+  }
   return { group, thinned: [], owned, roofs: { boxes, list: roofs } };
 }
 
@@ -697,6 +763,7 @@ async function fittedLook(
   const tint = new Color(visual.tint ?? '#ffffff');
   const batch = new InstanceBatch();
   const decorBatch = new InstanceBatch();
+  const lampPosts: LampPost[] = [];
   for (const index of indices) {
     const prop = props[index] as MapProp;
     const wanted = variants[variantIndex(index, variants.length)] as string;
@@ -716,13 +783,29 @@ async function fittedLook(
     if (model === 'well') {
       const bucketId = decor[0];
       const bucket = bucketId ? templates.get(bucketId) : undefined;
-      if (!bucketId || !bucket) continue;
-      const spot = wellDecor(index, fitted.size.width, fitted.size.depth);
-      decorBatch.add(
-        bucketId,
-        decorMatrix(world, bucket.bounds, { ...spot, y: 0 }, false),
-        grey(1),
-      );
+      if (bucketId && bucket) {
+        const spot = wellDecor(index, fitted.size.width, fitted.size.depth);
+        decorBatch.add(
+          bucketId,
+          decorMatrix(world, bucket.bounds, { ...spot, y: 0 }, false),
+          grey(1),
+        );
+      }
+      // Round 4 plaza dressing: benches, lamp posts with lanterns, produce (decor[1..4]).
+      for (const spot of wellDressing(index, fitted.size.width, fitted.size.depth)) {
+        const decorId = decor[1 + WELL_DRESSING_SLOTS.indexOf(spot.slot)];
+        if (spot.slot === 'lamp') {
+          lampPosts.push({ world, spot, lanternId: decorId ?? null });
+          continue;
+        }
+        const decorTemplate = decorId ? templates.get(decorId) : undefined;
+        if (!decorId || !decorTemplate) continue;
+        decorBatch.add(
+          decorId,
+          decorMatrix(world, decorTemplate.bounds, { ...spot, y: 0 }, false),
+          grey(1),
+        );
+      }
       continue;
     }
     if (model !== 'stall') continue;
@@ -737,7 +820,93 @@ async function fittedLook(
   group.name = `props:glb:${model}`;
   addAll(group, batch.build(`props:glb:${model}`, templates, SHADOW_CASTERS.has(model)));
   addAll(group, decorBatch.build(`props:glb:${model}_decor`, templates, false));
-  return { group, thinned: [], owned: [] };
+  const owned: Array<{ dispose(): void }> = [];
+  if (lampPosts.length > 0) buildLampPosts(group, owned, lampPosts, templates, heightAt);
+  return { group, thinned: [], owned };
+}
+
+interface LampPost {
+  readonly world: Matrix4;
+  readonly spot: { x: number; z: number; yaw: number; height: number };
+  readonly lanternId: string | null;
+}
+
+/** Colour of the lamp posts (dark stained wood, linear-ish sRGB hex). */
+const LAMP_POST_COLOR = 0x3b2c22;
+
+/**
+ * Round 4 lamp posts: one merged mesh of tapered poles with a cross arm, the wall lantern hanging
+ * from the arm (glowing at night, a light pool on the ground and a source of W4's light pool).
+ */
+function buildLampPosts(
+  group: Group,
+  owned: Array<{ dispose(): void }>,
+  posts: readonly LampPost[],
+  templates: ReturnType<typeof templatesOf>,
+  heightAt: HeightAt,
+): void {
+  const parts: BufferGeometry[] = [];
+  const lanterns = new InstanceBatch();
+  const pools: LightPool[] = [];
+  const position = new Vector3();
+  for (const post of posts) {
+    const { spot } = post;
+    const local = new Matrix4().compose(
+      new Vector3(spot.x, 0, spot.z),
+      yawQuaternion(spot.yaw),
+      new Vector3(1, 1, 1),
+    );
+    const placed = new Matrix4().multiplyMatrices(post.world, local);
+    position.setFromMatrixPosition(placed);
+    const ground = heightAt(position.x, position.z);
+    // Poles stand on the local ground (the well's frame sits at the well's base).
+    placed.elements[13] = ground;
+    const pole = new CylinderGeometry(0.07, 0.1, spot.height, 6).translate(0, spot.height / 2, 0);
+    const arm = new BoxGeometry(0.08, 0.08, 0.7).translate(0, spot.height - 0.12, 0.3);
+    const base = new CylinderGeometry(0.16, 0.2, 0.3, 6).translate(0, 0.15, 0);
+    for (const g of [pole, arm, base]) {
+      g.applyMatrix4(placed);
+      g.deleteAttribute('uv');
+      parts.push(g);
+    }
+    const template = post.lanternId ? templates.get(post.lanternId) : undefined;
+    if (post.lanternId && template) {
+      // The bracket lantern hangs under the arm's end (its wall side towards the pole).
+      const lantern = decorMatrix(
+        placed,
+        template.bounds,
+        { x: 0, y: spot.height - 0.12 - LAMP_HEIGHT_M, z: 0.42, yaw: 0, height: LAMP_HEIGHT_M },
+        false,
+      );
+      lanterns.add(post.lanternId, lantern, grey(1));
+      position.setFromMatrixPosition(lantern);
+      const remove = registerNightLight(position.x, position.y + 0.3, position.z, 0xffa54f, 7);
+      owned.push({ dispose: remove });
+      pools.push({ x: position.x, y: ground, z: position.z, radius: 6, strength: 1.1 });
+    }
+  }
+  const merged = mergeGeometries(parts, false);
+  for (const part of parts) part.dispose();
+  if (merged) {
+    const material = new MeshLambertMaterial({ color: LAMP_POST_COLOR });
+    material.name = 'props:lamp-post';
+    const mesh = new Mesh(merged, material);
+    mesh.name = 'props:lamp-posts';
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    owned.push(merged, material);
+  }
+  for (const mesh of lanterns.build('props:glb:lamp_lantern', templates, false)) {
+    const source = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    if (source) mesh.material = nightGlowMaterial(source, LANTERN_GLOW, 1.4);
+    group.add(mesh);
+  }
+  const poolMesh = lightPoolMesh(pools, 'props:lamp-posts:light-pools');
+  if (poolMesh) {
+    group.add(poolMesh);
+    owned.push(poolMesh.geometry);
+  }
 }
 
 /**
@@ -994,6 +1163,17 @@ async function masonryWellLook(
 
 const INSTANCED: ReadonlySet<PropModel> = new Set(INSTANCED_MODELS);
 
+/** M6.2: GLB looks of models in the lazy `region` group load within this focus distance (m). */
+export const REGION_LOAD_M = 400;
+
+/** Whether every asset a visual references belongs to the lazy `region` group (M6.2 §9). */
+export function isRegionVisual(visual: PropVisual): boolean {
+  const catalog = renderCatalog();
+  if (!catalog) return false;
+  const ids = [...(visual.variants ?? []), ...(visual.decor ?? [])];
+  return ids.length > 0 && ids.every((id) => catalog.assets[id]?.group === 'region');
+}
+
 /** The GLB look builder of a model (null = stays procedural). */
 function lookBuilder(
   model: PropModel,
@@ -1028,10 +1208,25 @@ function lookBuilder(
         visual.textures
           ? masonryGateLook(indices, props, heightAt, visual, registry)
           : gateLook(indices, props, heightAt, visual, registry);
+    // M6.2 (§3.6): from `waystone` on the GLB variants of the `region` group, fitted.
     case 'ruin_tower':
     case 'stall':
     case 'well':
+    case 'waystone':
+    case 'tree_giant':
+    case 'ruin_arch':
+    case 'ruin_wall':
+    case 'ruin_column':
+    case 'statue_stag':
+    case 'standing_stone':
+    case 'dock':
+    case 'fortress_tower':
+    case 'campfire':
+    case 'tent':
       return fittedLook;
+    case 'fortress_wall':
+    case 'palisade':
+      return segmentLook;
     default:
       return null;
   }
@@ -1049,6 +1244,13 @@ function disposeLook(look: Look): void {
 export interface PropLayerOptions {
   /** Milliseconds clock for the roof fade (default `performance.now`). */
   readonly now?: () => number;
+  /**
+   * M6.2 (docs/milestones/M6.2.md §10.6): models another layer draws. The world scene passes the
+   * instanced vegetation (trees, bushes, rocks, reeds): the vegetation layer draws the hand-placed
+   * ones with the scatter (near GLB set, merged sectors, crown shells) at a fraction of the draw
+   * calls.
+   */
+  readonly skipModels?: ReadonlySet<PropModel>;
 }
 
 /** Longest step fed to the roof fade (s): a background tab resumes without a jump. */
@@ -1086,7 +1288,8 @@ export function createPropLayer(
 ): PropLayer {
   const group = new Group();
   group.name = `props:${scene.id}`;
-  const procedural: Props = buildProps(scene, heightAt);
+  const skip = options.skipModels ?? null;
+  const procedural: Props = buildProps(scene, heightAt, skip);
   group.add(procedural.group);
   const now = options.now ?? (() => performance.now());
 
@@ -1147,45 +1350,86 @@ export function createPropLayer(
     requestFar();
   };
 
+  /** Starts building the GLB look of one model (null job when it has no visual or builder). */
+  const buildModel = (
+    source: PropLayerAssets,
+    model: PropModel,
+    indices: readonly number[],
+  ): Promise<void> | null => {
+    const wellFallback = wellFallbackVisual(source.visuals);
+    const visual = source.visuals.props[model] ?? (model === 'well' ? wellFallback : undefined);
+    const builder = lookBuilder(model);
+    if (!visual || !builder) return null;
+    const job = builder(model, indices, scene.props, heightAt, visual, source.registry).then(
+      // M4.3.1: without the well model, the well is built as masonry from the town textures.
+      async (look) =>
+        look ??
+        (model === 'well' && wellFallback
+          ? masonryWellLook(indices, scene.props, heightAt, wellFallback, source.registry)
+          : null),
+    );
+    return job.then(
+      (look) => {
+        if (!look) return;
+        if (disposed) {
+          disposeLook(look);
+          return;
+        }
+        looks.set(model, look);
+        group.add(look.group);
+        apply();
+      },
+      // A broken template (the registry already logged the failed load): stay procedural.
+      () => {},
+    );
+  };
+
+  /**
+   * M6.2 (§9, §10.6): models whose GLB variants all live in the lazy asset group `region` wait
+   * until the camera focus comes within `REGION_LOAD_M` of one of their props.
+   */
+  const deferred = new Map<PropModel, { indices: number[]; points: Array<[number, number]> }>();
+
   const build = (source: PropLayerAssets): Promise<void> => {
     const byModel = new Map<PropModel, number[]>();
     scene.props.forEach((prop, index) => {
+      if (skip?.has(prop.model)) return;
       const list = byModel.get(prop.model) ?? [];
       list.push(index);
       byModel.set(prop.model, list);
     });
     const jobs: Promise<void>[] = [];
-    const wellFallback = wellFallbackVisual(source.visuals);
     for (const [model, indices] of byModel) {
-      const visual = source.visuals.props[model] ?? (model === 'well' ? wellFallback : undefined);
-      const builder = lookBuilder(model);
-      if (!visual || !builder) continue;
-      const job = builder(model, indices, scene.props, heightAt, visual, source.registry).then(
-        // M4.3.1: without the well model, the well is built as masonry from the town textures.
-        async (look) =>
-          look ??
-          (model === 'well' && wellFallback
-            ? masonryWellLook(indices, scene.props, heightAt, wellFallback, source.registry)
-            : null),
-      );
-      jobs.push(
-        job.then(
-          (look) => {
-            if (!look) return;
-            if (disposed) {
-              disposeLook(look);
-              return;
-            }
-            looks.set(model, look);
-            group.add(look.group);
-            apply();
-          },
-          // A broken template (the registry already logged the failed load): stay procedural.
-          () => {},
-        ),
-      );
+      const visual = source.visuals.props[model];
+      if (visual && isRegionVisual(visual)) {
+        deferred.set(model, {
+          indices,
+          points: indices.map((index) => [
+            (scene.props[index] as MapProp).x,
+            (scene.props[index] as MapProp).z,
+          ]),
+        });
+        continue;
+      }
+      const job = buildModel(source, model, indices);
+      if (job) jobs.push(job);
     }
     return Promise.all(jobs).then(() => undefined);
+  };
+
+  /** Starts the deferred region models near the focus (cheap: a few props per model). */
+  const startNearRegionModels = (focus: Vector3) => {
+    if (deferred.size === 0 || !assets || !quality.propModels) return;
+    const r2 = REGION_LOAD_M * REGION_LOAD_M;
+    for (const [model, entry] of deferred) {
+      if (!entry.points.some(([x, z]) => (x - focus.x) ** 2 + (z - focus.z) ** 2 <= r2)) continue;
+      deferred.delete(model);
+      const job = buildModel(assets, model, entry.indices);
+      if (job) {
+        pending.add(job);
+        void job.finally(() => pending.delete(job));
+      }
+    }
   };
 
   /** Roof fade (§5.4): every frame while a look with roofs is shown. */
@@ -1242,7 +1486,9 @@ export function createPropLayer(
       const dtS =
         lastFrameMs === null ? 0 : Math.min(Math.max(ms - lastFrameMs, 0) / 1000, MAX_FADE_STEP_S);
       lastFrameMs = ms;
-      if (disposed || looks.size === 0) return;
+      if (disposed) return;
+      startNearRegionModels(focus);
+      if (looks.size === 0) return;
       updateRoofs(camera, focus, dtS);
       updateLod(camera);
     },

@@ -14,7 +14,10 @@ export interface AuthScreenOptions {
   /** Shown when the screen opens (e.g. "session expired"). */
   notice?: FormError | null;
   initialMode?: AuthMode;
-  /** M4.4: "Zpět" to the title screen (Esc does the same). */
+  /**
+   * M4.4: back to the title screen (Esc does the same). M4.9: the full-width "Hlavní nabídka"
+   * button at the bottom of the panel, below "Zapomenuté heslo?" (the lobby's wording).
+   */
   back?: () => void;
   /**
    * P1: "Zapomenuté heslo?" under the login form (only in login mode; the app passes it only when
@@ -125,7 +128,9 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
   }
 
   // Disabled while a request is in flight: its result navigates, so the player stays on the form.
-  const back = options.back ? backButton(t('ui.title.back'), options.back) : null;
+  const back = options.back
+    ? button(t('ui.lobby.back_to_title'), options.back, 'button button--ghost auth__home')
+    : null;
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -167,17 +172,20 @@ export function createAuthScreen(options: AuthScreenOptions): Screen {
     el(
       'div',
       { className: 'panel panel--narrow panel--glass' },
-      back,
       el('h1', { className: 'panel__title panel__title--logo' }, createLogo(t, 'small')),
       el('p', { className: 'panel__subtitle', text: t('ui.auth.subtitle') }),
       tabs,
       form,
+      back,
     ),
   );
   return { element };
 }
 
-/** Small "← Zpět" button in the panel's top-left corner (M4.4). */
+/**
+ * Small "← Zpět" button in the panel's top-left corner (M4.4; the forgotten-password, reset and
+ * verify screens keep it, the login window has "Hlavní nabídka" at the bottom since M4.9).
+ */
 export function backButton(label: string, onClick: () => void): HTMLButtonElement {
   const element = el(
     'button',

@@ -2,16 +2,39 @@
  * Settings panel (M4.4 §4.5): sliders 0–100 + mute for master/music/sfx/ui/ambient, graphics
  * quality (low/medium/high) with the reload note for antialias, show FPS, camera sensitivity and
  * invert, "Obnovit výchozí". M4.5: "Ovládání" (always run, key rebinding) and "Rozhraní" (UI scale,
- * compass, minimap, ping) from `controls-section.ts`. Every change goes straight to the store (applies at once); the panel
- * re-renders from `store.subscribe`, so two panels or the title toggles stay in sync.
- * The same component is used on the title screen and in the Esc menu; the host (W1) puts it into
- * an overlay that owns focus trapping, Esc and the dialog role.
+ * compass, minimap, ping) from `controls-section.ts`. Every change goes straight to the store
+ * (applies at once); the panel re-renders from `store.subscribe`, so two panels or the title
+ * toggles stay in sync. The same component is used on the title screen and in the Esc menu; the
+ * host puts it into an overlay that owns focus trapping, Esc and the dialog role.
+ *
+ * M4.11 (docs/milestones/M4.11.md §6, ADR 0043): the sections are tabs. A left vertical
+ * `tablist` (Grafika · Zvuk · Rozhraní · Ovládání · Kamera; a horizontal strip when the panel is
+ * narrower than 620 px) follows the WAI-ARIA tabs pattern: roving tabindex, automatic activation
+ * with the arrow keys, Home/End, labelled tab panels with `tabindex=0`. Every panel is built once
+ * and only `hidden` toggles, so rendering and the key capture stay as before; switching the tab
+ * cancels a running key capture. The last tab is remembered for the page session
+ * (`settings-tabs.ts`), `initialTab` overrides it. The footer (stored note, Obnovit výchozí,
+ * Zavřít) is global. The former "Ovládání" panel lives in the Ovládání tab.
+ * Round 2 of the polish: every tab panel starts with the tab's name as a visible heading, the
+ * sliders of all tabs end on one line, "Obnovit vše na výchozí" names its scope, and the
+ * first-steps guide is a small help group after the key table.
  */
 import type { Translate } from '../../i18n/translator';
 import type { AudioChannel, ClientSettings, QualityPreset } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
 import { button, el, type Screen } from '../dom';
+import { icon, type IconName } from '../icons';
 import { createControlsSection, createInterfaceSection } from './controls-section';
+import {
+  SETTINGS_TABS,
+  SETTINGS_TABS_LABEL_KEY,
+  SETTINGS_TAB_LABEL_KEYS,
+  openingSettingsTab,
+  rememberSettingsTab,
+  tabKeyTarget,
+  type SettingsTabId,
+} from './settings-tabs';
+import '../styles/settings-tabs.css';
 import { canRestartTutorial, restartTutorialFromSettings } from './tutorial-restart';
 import {
   SENSITIVITY_RANGE,
@@ -39,7 +62,54 @@ export interface SettingsPanelOptions {
    * HUD-wide delegated click sound (§3.8) already covers them.
    */
   onInteract?: () => void;
+  /** M4.11: the tab shown first (overrides the tab remembered for the page session). */
+  initialTab?: SettingsTabId;
 }
+
+/** M4.11: decorative tab icons (the label carries the meaning). */
+const TAB_ICONS: Readonly<Record<SettingsTabId, IconName | null>> = {
+  graphics: 'sparkle',
+  audio: 'speaker',
+  interface: 'menu',
+  controls: 'keyboard',
+  camera: null,
+};
+
+/** The camera tab's icon (an eye: the point of view), drawn like `ui/icons.ts`. */
+function eyeIcon(): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  for (const [name, value] of Object.entries({
+    viewBox: '0 0 24 24',
+    class: 'icon settings__tab-icon icon--eye',
+    'aria-hidden': 'true',
+    focusable: 'false',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': '1.75',
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+  })) {
+    svg.setAttribute(name, value);
+  }
+  for (const d of [
+    'M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z',
+    'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  ]) {
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+function tabIcon(tab: SettingsTabId): SVGSVGElement {
+  const name = TAB_ICONS[tab];
+  return name ? icon(name, 'icon settings__tab-icon') : eyeIcon();
+}
+
+/** Below this panel width the tab list is a horizontal strip (keep in sync with settings-tabs.css). */
+const NARROW_PANEL_PX = 620;
 
 /** Unique ids per panel instance (label `for`, `aria-labelledby`, radio group name). */
 let panelCounter = 0;
@@ -203,7 +273,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     // M4.6: one toggle per line (`.settings__stack`, hud.css).
     el('div', { className: 'settings__stack' }, invert.element, autoFollow.element),
     el('p', {
-      className: 'settings__hint',
+      className: 'settings__hint settings__hint--toggle',
       text: t('ui.steer.auto_follow_hint'),
       attrs: { id: autoFollowHintId },
     }),
@@ -228,35 +298,144 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     'button button--small',
   );
   guideButton.disabled = !canRestartTutorial();
-  controlsSection.element.append(
-    el(
-      'div',
-      { className: 'settings__guide' },
-      el('h3', { className: 'settings__label', text: t('ui.tutorial.section') }),
-      guideButton,
-      guideDone,
-    ),
+  const guide = el(
+    'div',
+    { className: 'settings__guide' },
+    el('h3', { className: 'settings__label', text: t('ui.tutorial.section') }),
+    guideButton,
+    guideDone,
   );
+  // M4.11 round 3: the help group sits between the options and the key table (`placeGuide`), so
+  // the restart button is in view when the tab opens (after the long key table it was only
+  // reachable by scrolling).
+  controlsSection.placeGuide(guide);
+
+  // --- M4.11: tabs ------------------------------------------------------------------------------
+  const sections: Record<SettingsTabId, HTMLElement> = {
+    graphics: graphicsSection,
+    audio: audioSection,
+    interface: interfaceSection.element,
+    controls: controlsSection.element,
+    camera: cameraSection,
+  };
+  let selected: SettingsTabId = openingSettingsTab(options.initialTab);
+  const tabs = new Map<SettingsTabId, HTMLButtonElement>();
+  const tabPanels = new Map<SettingsTabId, HTMLElement>();
+  const tablist = el('div', {
+    className: 'settings__tabs',
+    attrs: {
+      role: 'tablist',
+      'aria-orientation': 'vertical',
+      'aria-label': t(SETTINGS_TABS_LABEL_KEY),
+    },
+  });
+  const panelsBox = el('div', { className: 'settings__panels' });
+  for (const tab of SETTINGS_TABS) {
+    const tabId = `${id}-tab-${tab}`;
+    const panelId = `${id}-panel-${tab}`;
+    const tabButton = el(
+      'button',
+      {
+        className: 'settings__tab',
+        attrs: {
+          type: 'button',
+          role: 'tab',
+          id: tabId,
+          'aria-controls': panelId,
+          'data-testid': `settings-tab-${tab}`,
+          'data-tab': tab,
+        },
+      },
+      tabIcon(tab),
+      el('span', { className: 'settings__tab-label', text: t(SETTINGS_TAB_LABEL_KEYS[tab]) }),
+    );
+    tabButton.addEventListener('click', () => select(tab, true));
+    tabs.set(tab, tabButton);
+    tablist.append(tabButton);
+    // Round 2: the active tab's name as the visible heading of its panel. Hidden from assistive
+    // technology: the panel is already named by its tab and the section by its legend.
+    const heading = el('h3', {
+      className: 'settings__tab-heading',
+      text: t(SETTINGS_TAB_LABEL_KEYS[tab]),
+      attrs: { 'aria-hidden': 'true' },
+    });
+    const panel = el(
+      'div',
+      {
+        className: `settings__tabpanel settings__tabpanel--${tab}`,
+        attrs: {
+          role: 'tabpanel',
+          id: panelId,
+          'aria-labelledby': tabId,
+          tabindex: '0',
+          'data-testid': `settings-panel-${tab}`,
+        },
+      },
+      heading,
+      sections[tab],
+    );
+    tabPanels.set(tab, panel);
+    panelsBox.append(panel);
+  }
+  // The overlay focuses `[data-autofocus]` first: the selected tab (keyboard users land on it).
+  tabs.get(selected)?.setAttribute('data-autofocus', '');
+
+  function select(tab: SettingsTabId, focus: boolean): void {
+    if (tab !== selected) {
+      controlsSection.cancelCapture();
+      panelsBox.scrollTop = 0;
+    }
+    selected = tab;
+    rememberSettingsTab(tab);
+    for (const [key, tabButton] of tabs) {
+      const active = key === tab;
+      tabButton.setAttribute('aria-selected', String(active));
+      tabButton.tabIndex = active ? 0 : -1;
+      tabButton.classList.toggle('settings__tab--active', active);
+    }
+    for (const [key, panel] of tabPanels) panel.hidden = key !== tab;
+    if (focus) tabs.get(tab)?.focus();
+    // Round 3: in the narrow layout the strip scrolls sideways; keep the active tab in view.
+    const active = tabs.get(tab);
+    if (active && typeof active.scrollIntoView === 'function' && active.isConnected) {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+  select(selected, false);
+
+  tablist.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = tabKeyTarget(event.key, selected);
+    if (!target) return;
+    event.preventDefault();
+    select(target, true);
+  });
+  // Roving tabindex: the overlay's focus trap may wrap onto an unselected tab (it lists every
+  // button); focus then goes to the selected one, as the tabs pattern expects.
+  tablist.addEventListener('focusin', (event) => {
+    const tabButton = event.target instanceof HTMLElement ? event.target : null;
+    const tab = tabButton?.dataset.tab;
+    if (
+      tab &&
+      tab !== selected &&
+      event.relatedTarget &&
+      !tablist.contains(event.relatedTarget as Node)
+    ) {
+      tabs.get(selected)?.focus();
+    }
+  });
 
   // --- layout ---------------------------------------------------------------------------------
   const titleId = `${id}-title`;
   const element = el(
     'section',
-    { className: 'settings', attrs: { 'aria-labelledby': titleId } },
+    { className: 'settings settings--tabbed', attrs: { 'aria-labelledby': titleId } },
     el('h2', {
       className: 'settings__title',
       text: t('ui.settings.title'),
       attrs: { id: titleId },
     }),
-    el(
-      'div',
-      { className: 'settings__body' },
-      audioSection,
-      graphicsSection,
-      cameraSection,
-      controlsSection.element,
-      interfaceSection.element,
-    ),
+    el('div', { className: 'settings__layout' }, tablist, panelsBox),
     el(
       'div',
       { className: 'settings__footer' },
@@ -264,11 +443,23 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       el(
         'div',
         { className: 'settings__actions' },
+        // Round 2: the label says it resets every tab ("Obnovit vše na výchozí").
         button(t('ui.settings.reset'), () => store.reset(), 'button button--ghost'),
         button(t('ui.settings.close'), options.close, 'button button--primary'),
       ),
     ),
   );
+
+  // Narrow panel: the CSS container query lays the tabs out as a strip; the orientation follows.
+  let resize: ResizeObserver | null = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    resize = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      if (width <= 0) return;
+      tablist.setAttribute('aria-orientation', width < NARROW_PANEL_PX ? 'horizontal' : 'vertical');
+    });
+    resize.observe(element);
+  }
 
   const render = (settings: ClientSettings) => {
     const model = settingsPanelModel(settings, store.loaded);
@@ -305,6 +496,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     element,
     destroy() {
       unsubscribe();
+      resize?.disconnect();
       controlsSection.destroy();
       interfaceSection.destroy();
     },

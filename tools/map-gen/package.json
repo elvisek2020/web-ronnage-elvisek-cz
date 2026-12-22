@@ -13,7 +13,8 @@
   },
   "dependencies": {
     "@ronnage/content-build": "workspace:*",
-    "@ronnage/content-schema": "workspace:*"
+    "@ronnage/content-schema": "workspace:*",
+    "@ronnage/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

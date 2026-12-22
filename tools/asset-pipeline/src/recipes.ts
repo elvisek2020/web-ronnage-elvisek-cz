@@ -167,6 +167,19 @@ const StaticProcess = z.strictObject({
   origin: OriginSchema.default({ x: 'keep', y: 'keep', z: 'keep' }),
   role: z.enum(MESH_ROLES).optional(),
   texture: TextureOptions.optional(),
+  /**
+   * M6.2: colour grade per material on top of `texture` (first matching rule wins), e.g. the red
+   * autumn leaves of a tree regraded to green while its bark stays as it is.
+   */
+  texture_materials: z
+    .array(
+      z.strictObject({
+        match: Regex,
+        saturation: z.number().min(0).max(2).optional(),
+        mean_color: Hex.optional(),
+      }),
+    )
+    .default([]),
   colors: z.record(z.string(), Hex).default({}),
   keep_colors: z.boolean().default(true),
   /** Drop primitives using these material names (e.g. window glass). */
@@ -414,6 +427,20 @@ const FarTreeProcess = z.strictObject({
   /** Multiplier of the mean texel colours (linear). */
   leaf_tone: z.number().min(0.1).max(2).default(0.75),
   bark_tone: z.number().min(0.1).max(2).default(0.8),
+  /**
+   * M6.2 round 2: sRGB leaf / bark colour instead of the mean texel (the near variant regrades its
+   * textures, e.g. pale birch bark, green leaves of the red autumn trees); the tone still applies.
+   */
+  leaf_color: Hex.optional(),
+  bark_color: Hex.optional(),
+  /**
+   * M6.2 round 3 (the GLB leaf style at distance): sub-lobes per crown blob, smooth lobe noise of
+   * the blob radius, lighter sunlit tops, and a star-shaped (jagged) rim of conifer tiers.
+   */
+  sub_lobes: z.number().int().min(0).max(4).default(0),
+  lobe_noise: z.number().min(0).max(0.5).default(0),
+  top_light: z.number().min(0).max(1).default(0),
+  star: z.number().min(0.3).max(1).default(1),
 });
 
 /**

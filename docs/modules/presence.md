@@ -151,6 +151,18 @@ promítá do stavu.
   před spawnem. Presence kontroluje jen tvar a strop 256 položek (taška max. 100 + výstroj),
   slot klíče a id předmětů nechává na modulu `inventory` (pravdou je DB, neznámá místa se drží).
 
+## Přítomnost v zóně a mazání postav (M4.11, ADR 0042)
+
+Modul `presence` se nemění; mazání postav je jen věc serveru. Server ale odvozuje „postava je ve
+světě“ ze stejného životního cyklu: `ZoneRoom.isCharacterPresent(characterId)` je pravda, dokud
+existuje vazba postavy (od spawnu přes hraní, setrvání po odchodu v boji a čekání na obnovení
+spojení) nebo dokud běží zařazený `presence.despawn` (`pendingDespawns`, do `player_left`).
+`CharacterDeletionGate` (`apps/server/src/characters/presence-gate.ts`, v paměti procesu jako
+`CharacterSaveBarrier`) se na to ptá synchronně pod zámky DB při `DELETE /api/characters/:id`:
+přítomná postava → 409 `character_online`, jinak značka „maže se“ ve stejném kroku. `onAuth`
+a `onJoin` (před `welcome`, tedy před `presence.spawn`) pak vstup smazané nebo právě mazané
+postavy odmítnou 4005, takže smazaná postava se už nikdy nespawnuje a nic dalšího neuloží.
+
 ## Testy
 
 - `packages/sim/src/modules/presence/presence.test.ts` (seed 42, malá testovací zóna 100 × 80

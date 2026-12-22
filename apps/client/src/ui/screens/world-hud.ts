@@ -5,9 +5,12 @@ import { attackStyleOf } from '../action-bar';
 import { createCombatHud, type CombatHud } from '../combat-hud';
 import type { HotbarDragPayload } from '../hotbar-drag';
 import { button, el, type Screen } from '../dom';
+import type { HudMenu, HudMenuItemId } from '../hud-menu';
 import { icon } from '../icons';
 import type { PingBand } from '../ping-meter';
 import { createProgressHud, type ProgressHud } from '../progress-hud';
+// M4.11: top-left column (menu button + status box), its layout tokens and the window buttons.
+import '../styles/hud-layout.css';
 
 export interface WorldHudOptions {
   t: Translate;
@@ -33,6 +36,8 @@ export interface WorldHudOptions {
   dropOnSlot?: (slot: number, payload: HotbarDragPayload) => void;
   /** M7: number of bar slots (`balance.skills.hotbar_slots`). */
   slots?: number;
+  /** M4.11: a window button next to the action bar was clicked (inventory, character, …). */
+  openWindow?: (id: HudMenuItemId) => void;
 }
 
 export interface EndedActions {
@@ -53,10 +58,21 @@ export interface WorldHud extends Screen {
   showMoveRejected(i18nKey: string): void;
   /** Short-lived notice in the same line (combat rejections, kills; M3). */
   showNotice(i18nKey: string, params?: MessageParams): void;
-  /** Own HP/MP orbs and action bar (M4.8.1), target frame and death overlay (M3). */
+  /**
+   * Own HP/MP gauges and action bar (M4.8.1; M4.9 10 slots; M4.11 horizontal bars and window
+   * buttons), target frame and death overlay (M3).
+   */
   readonly combat: CombatHud;
   /** XP bar and stats panel (M4). */
   readonly progress: ProgressHud;
+  /** M4.11: the window buttons right of the action bar (part of the bottom cluster). */
+  readonly hudMenu: HudMenu;
+  /**
+   * M4.11 `settings.interface.showStatus`: shows or hides the top-left status box. Hidden, it
+   * stays a (visually hidden) live region, and the menu button shows a dot while the connection
+   * is not `connected`.
+   */
+  setStatusBoxVisible(visible: boolean): void;
   /** The connection ended for good: show why and what the player can do. */
   showEnded(errorKey: string, actions: EndedActions): void;
   /** M4.5: places the orientation HUD (compass, minimap, banner; below the overlays). */
@@ -67,12 +83,11 @@ export interface WorldHud extends Screen {
   setPing(ms: number | null, band: PingBand | null): void;
   /** M4.5: `settings.interface.showPing`. */
   setPingVisible(visible: boolean): void;
-  /** M4.5: the controls hint with the current keys (`ui.hud.hint`; M4.6 `ui.steer.hint`). */
-  setHint(text: string): void;
   /**
    * M4.6: places the first-steps guide panel. Its slot sits in the left column (`.hud__left`)
-   * above the M4.7 chat slot: the column runs from below the info panel down to the run pill and
-   * the hint, the chat keeps its height at the bottom and the guide card gets the rest (it
+   * above the M4.7 chat slot: the column runs from below the top-left column (M4.11
+   * `--topleft-bottom`) down to the run pill, the
+   * chat keeps its height at the bottom and the guide card gets the rest (it
    * scrolls inside when the window is short), so the two never overlap. The compass (top centre),
    * the minimap and the character panel (right) stay clear.
    */
@@ -80,8 +95,8 @@ export interface WorldHud extends Screen {
   /** M4.6 dev-only: badge of the simulated latency (`?lag=<ms>`); null hides it. */
   setLagBadge(ms: number | null): void;
   /**
-   * M4.7: places the chat panel (bottom of the left column `.hud__left`, above the run pill and
-   * the hint, below the guide slot).
+   * M4.7: places the chat panel (bottom of the left column `.hud__left`, above the run pill,
+   * below the guide slot).
    */
   mountChat(element: HTMLElement): void;
   /**
@@ -123,7 +138,8 @@ const STATUS_KEYS: Record<ConnectionStatus['kind'], string> = {
 
 /**
  * In-world overlay: connection status, character and zone, players online and nearby, the game
- * menu button, the controls hint and short movement notices.
+ * menu button and short movement notices (M4.9: no controls hint line). M4.11: the menu button and
+ * the status box share one top-left column (`.hud__topleft`); the box can be hidden.
  */
 export function createWorldHud(options: WorldHudOptions): WorldHud {
   const { t } = options;
@@ -147,10 +163,8 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     playersOnline,
     playersNearby,
   );
-  // M4.5: the text comes from `setHint` (`ui.hud.hint` with the player's current keys).
-  const hint = el('p', { className: 'hud__hint' });
-
-  // M4.5: run pill and ping (bottom left, above the hint).
+  // M4.5: run pill and ping (bottom left). M4.9: the controls hint line under them is gone (the
+  // controls overview stays in Nastavení → Ovládání).
   const runPill = el('span', {
     className: 'hud__run',
     attrs: { 'aria-live': 'off' },
@@ -191,18 +205,48 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     toastTimer = null;
   };
 
+  // M4.11: the connection dot on the menu button while the status box is hidden.
+  const menuStatus = el('span', {
+    className: 'hud__menu-status',
+    attrs: { 'aria-hidden': 'true' },
+  });
+  menuStatus.hidden = true;
+  const menuTitle = t('ui.menu.title');
   const menuButton = el(
     'button',
     {
       className: 'button button--small hud__menu-button',
-      // The menu plays its own open sound.
-      attrs: { type: 'button', 'aria-haspopup': 'dialog', 'data-ui-sound': 'off' },
+      // The menu plays its own open sound. The label may be visually hidden on narrow windows
+      // (M4.11, styles/hud-layout.css), the accessible name stays.
+      attrs: {
+        type: 'button',
+        'aria-haspopup': 'dialog',
+        'aria-label': menuTitle,
+        'data-ui-sound': 'off',
+        'data-testid': 'hud-menu-button',
+      },
     },
     icon('menu'),
-    el('span', { text: t('ui.menu.title') }),
+    el('span', { className: 'hud__menu-label', text: menuTitle }),
+    menuStatus,
   );
   menuButton.addEventListener('click', options.openMenu);
   const menu = el('div', { className: 'hud__panel hud__menu' }, menuButton);
+  // M4.11 (ADR 0043): menu button top-left with the status box under it; the minimap owns the
+  // top-right corner (styles/nav.css).
+  const topLeft = el('div', { className: 'hud__topleft' }, menu, info);
+  let statusBoxVisible = true;
+  let connection: ConnectionStatus['kind'] | null = null;
+  const syncMenuStatus = () => {
+    const show = !statusBoxVisible && connection !== null && connection !== 'connected';
+    menuStatus.hidden = !show;
+    if (show && connection !== null) {
+      menuStatus.dataset.state = connection;
+      menuButton.title = t('ui.status_box.menu_status', { status: t(STATUS_KEYS[connection]) });
+    } else {
+      menuButton.removeAttribute('title');
+    }
+  };
 
   const noticeText = el('p', { className: 'hud__notice-text' });
   const noticeActions = el('div', { className: 'hud__notice-actions' });
@@ -230,6 +274,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     ...(options.clearSlot ? { clearSlot: options.clearSlot } : {}),
     ...(options.dropOnSlot ? { dropOnSlot: options.dropOnSlot } : {}),
     ...(options.slots ? { slots: options.slots } : {}),
+    ...(options.openWindow ? { openWindow: options.openWindow } : {}),
   });
   // M7: the skill book panel slot.
   const skillBookSlot = el('div', { className: 'hud__skills-slot' });
@@ -246,15 +291,13 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
 
   const element = el(
     'section',
-    { className: 'screen screen--world' },
-    info,
-    menu,
+    { className: 'screen screen--world', attrs: { 'data-status-box': 'on' } },
+    topLeft,
     notice,
     toast,
     ...combat.elements,
     ...progress.elements,
     meta,
-    hint,
     navSlot,
     leftColumn,
     lootSlot,
@@ -272,6 +315,8 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     setStatus(next) {
       status.dataset.state = next.kind;
       statusText.textContent = t(STATUS_KEYS[next.kind]);
+      connection = next.kind;
+      syncMenuStatus();
       // Final errors are shown by showEnded (with actions); transient ones here.
       if (next.kind === 'disconnected' && next.retryInMs !== null) showNotice(next.errorKey);
       else if (next.kind !== 'disconnected') showNotice(null);
@@ -290,6 +335,13 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     combat,
     progress,
+    hudMenu: combat.hudMenu,
+    setStatusBoxVisible(visible) {
+      statusBoxVisible = visible;
+      element.dataset.statusBox = visible ? 'on' : 'off';
+      info.classList.toggle('hud__info--off', !visible);
+      syncMenuStatus();
+    },
     showMoveRejected(i18nKey) {
       showToast(t(i18nKey));
     },
@@ -333,9 +385,6 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     setPingVisible(visible) {
       ping.hidden = !visible;
-    },
-    setHint(text) {
-      hint.textContent = text;
     },
     mountTutorial(tutorialElement) {
       tutorialSlot.replaceChildren(tutorialElement);

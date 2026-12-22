@@ -231,6 +231,7 @@ describe('watchZoneState loot (M5)', () => {
     z: 12,
     ownerId: 3,
     isProtected: true,
+    expiring: false,
   };
 
   it('forwards added, changed (protection ended) and removed drops', () => {

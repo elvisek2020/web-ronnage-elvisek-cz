@@ -7,7 +7,9 @@ specifikace: [M2 §5.3](../milestones/M2.md), změny M3: [M3 §5.1](../milestone
 [ADR 0012](../adr/0012-partial-paths-client-movement.md) (částečné cesty, důvod `detour`),
 změny M4.5: [M4.5 §6.2](../milestones/M4.5.md), [ADR 0016](../adr/0016-running.md) (násobič
 rychlosti, přečasování cesty), změny M4.6: [M4.6 §4](../milestones/M4.6.md),
-[ADR 0022](../adr/0022-wasd-steering.md) (pohyb klávesami WASD, řízení bez A\*).
+[ADR 0022](../adr/0022-wasd-steering.md) (pohyb klávesami WASD, řízení bez A\*), změny M4.9:
+[M4.9 §4.1](../milestones/M4.9.md), dodatek [ADR 0025](../adr/0025-mouse-controls-resting.md)
+(držení na místě `MoveHold`, nejdřív vstát).
 
 ## Účel
 
@@ -41,6 +43,8 @@ PRD §11), pravidla běhu (ta drží `locomotion`) ani přechody mezi zónami.
 | `stopMoving(ctx, entity, reason = 'halted')`                  | M3: zastaví jdoucí entitu (`movement.stopped`), vrací `true`; nešla-li, `false` bez události.                |
 | `setImmobile(world, entity, on, by)`                          | M3: přidá / odebere `Immobile { by }`. Rozběhnutou cestu sama nezastaví (volající volá `stopMoving`).        |
 | `MoveSpeed`, `Immobile`                                       | M3: komponenty `movement.speed { mps }` a `movement.immobile { by }`.                                        |
+| `MoveHold`, `setMoveHold(world, entity, by, held)`            | M4.9: komponenta `movement.hold { by: string[] }` (množina držitelů) a jediný zapisovatel; viz níže.         |
+| `isMoveHeld(world, entity)`                                   | M4.9: `true`, dokud entita má `MoveHold` (čte ho `combat` při útoku vsedě).                                  |
 | `SpeedFactor`, `speedFactorOf(world, entity)`                 | M4.5: komponenta `movement.speed_factor { factor }` a její hodnota (bez komponenty a u cizí entity 1).       |
 | `setSpeedFactor(ctx, entity, factor)`                         | M4.5: nastaví násobič (1 = odebrat) a přečasuje rozběhnutou cestu; `true`, jen když cestu přečasoval.        |
 | `SPEED_FACTOR_RANGE`                                          | M4.5: povolený rozsah násobiče `{ min: 0.1, max: 4 }`.                                                       |
@@ -82,12 +86,12 @@ Příkazy posílá klient (`actor` = entita hráče), server je mapuje ze zpráv
 a (M4.6) `steer` (`MESSAGE_COMMANDS` v `apps/server/src/rooms/commands.ts`), validované Zodem
 v `@ronnage/protocol` a omezené rate limitem (10/s, 5/s a 20/s).
 
-| Typ příkazu            | Payload          | Zdroj (C→S)                                                                                    | Chyby (`reason`), v pořadí kontrol                                                                                             |
-| ---------------------- | ---------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `movement.move_to`     | `{ x, z, seq? }` | `move_to {x, z, seq}`                                                                          | `invalid_actor` → `invalid_payload` → `immobile` → `out_of_bounds` → `too_far` → `blocked` → `unreachable` → `busy` → `detour` |
-| `movement.stop`        | `{ seq? }`       | `stop {seq}`                                                                                   | `invalid_actor` → `invalid_payload`                                                                                            |
-| `movement.steer`       | `{ angle, seq }` | `steer {angle, seq, run?}` (M4.6; `run` → nejdřív `locomotion.set_run`)                        | `invalid_actor` → `invalid_payload` → `immobile`                                                                               |
-| `movement.steer_reset` | `{}`             | žádná zpráva: důvěryhodný příkaz `ZoneRoom` při převzetí a obnovení spojení (oprava po revizi) | `invalid_actor` → `invalid_payload`                                                                                            |
+| Typ příkazu            | Payload          | Zdroj (C→S)                                                                                    | Chyby (`reason`), v pořadí kontrol                                                                                                      |
+| ---------------------- | ---------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `movement.move_to`     | `{ x, z, seq? }` | `move_to {x, z, seq}`                                                                          | `invalid_actor` → `invalid_payload` → `immobile` → `held` → `out_of_bounds` → `too_far` → `blocked` → `unreachable` → `busy` → `detour` |
+| `movement.stop`        | `{ seq? }`       | `stop {seq}`                                                                                   | `invalid_actor` → `invalid_payload`                                                                                                     |
+| `movement.steer`       | `{ angle, seq }` | `steer {angle, seq, run?}` (M4.6; `run` → nejdřív `locomotion.set_run`)                        | `invalid_actor` → `invalid_payload` → `immobile` → `held`                                                                               |
+| `movement.steer_reset` | `{}`             | žádná zpráva: důvěryhodný příkaz `ZoneRoom` při převzetí a obnovení spojení (oprava po revizi) | `invalid_actor` → `invalid_payload`                                                                                                     |
 
 ### `movement.move_to` a `planMove` (kroky 1–11)
 
@@ -112,6 +116,9 @@ vzdálenost (krok 4), všechno ostatní kolem délky cesty je `detour`.
    `target` a volby: `speed` a `maxPathLengthM` konečné > 0, `by` řetězec, `allowPartial`
    boolean.
    2b. (M3) Entita má `Immobile` → `immobile`.
+   2c. (M4.9) Entita má `MoveHold` (sedí) → `held`. Nic se nezmění: žádné hledání, kredit ani
+   rozpočet zóny, žádná událost, řízení zůstane, jak bylo. Týká se vlastního `move_to`
+   i přibližovacích cest `combat` a `loot`, takže odmítnutý záměr postavu nikdy nezvedne.
 3. Cíl mimo obdélník zóny (`isInsideZone`) → `out_of_bounds`.
 4. Přímá vzdálenost pozice → cíl > `max_target_distance_m` → `too_far`.
 5. `goal = nearestWalkable(grid, x, z, snap_radius_m)`; `null` → `blocked`.
@@ -173,6 +180,10 @@ Pořadí kontrol (M4.6.md §4.2):
 'released' }`; `ok`.
 5. **Nové `seq` s úhlem a `Immobile`:** aktivní starý záměr skončí s `immobile`, nový se uloží jako
    ukončený (`ended: 'immobile'`) a příkaz vrátí `immobile`.
+   5b. (M4.9) **Nové `seq` s úhlem a `MoveHold`:** totéž, jen příkaz vrátí `held`. Neemituje se
+   `movement.steer_intent` ani `steer_started`, takže `rest` postavu nezvedne, a heartbeaty
+   odmítnutého `seq` (krok 3) záměr neoživí ani po vstání; chodit začne až nové `seq`. Nový důvod
+   konce řízení nevzniká (`steer_ack.ended` je výčet protokolu v9).
 6. **Nové `seq` s úhlem:** rozběhnutá cesta (i přiblížení v boji) se zastaví
    (`movement.stopped { reason: 'steered' }`), záměr je aktivní s `steps: 0`, `tick: −1`; nebyla-li
    entita v řízení, emituje se `movement.steer_started` (nový úhel za řízení jen restartuje
@@ -203,6 +214,25 @@ Konec řízení (`endSteering`, interní): `Steer` dostane `active: false`, `end
   vylučují (oprava po revizi).
 - `movement.steer_reset` s `superseded` (a `Steer` zmizí).
 - systém `movement.steer` s `immobile`, `expired` nebo `superseded` (viz Systémy).
+
+### `MoveHold`: držení na místě (M4.9, dodatek ADR 0025)
+
+Komponenta `movement.hold { by: string[] }` říká, že entitu na místě drží herní moduly (v M4.9 jen
+`rest`: postava sedí). Na rozdíl od `Immobile` (smrt z `vitals`, kořen z `effects`, vždy jeden
+zapisovatel) je to **množina** držitelů seřazená podle id a nikdy prázdná (prázdná = komponenta
+zmizí), takže dva moduly si držení navzájem nezruší a `MoveHold` ani `Immobile` se navzájem
+neovlivňují.
+
+- `setMoveHold(world, entity, by, held)`: přidá (`held: true`) nebo odebere držitele `by`;
+  idempotentní, bez událostí, neznámá entita = nic. Rozběhnutou cestu ani řízení sama nezastaví
+  (`rest.sit` je zastaví předtím).
+- `isMoveHeld(world, entity)`: `true`, dokud komponenta existuje.
+- Účinek: `planMove` krok 2c (`held`), `movement.steer` krok 5b (`held`) a pojistka v systému
+  `movement.steer`, který aktivní záměr držené entity ukončí se `superseded` bez kroku (běžně se
+  nestane, sednutí řízení ukončí). `movement.stop` projde (`ok`, nic nedělá).
+- Moby `MoveHold` nikdy nemají. Neukládá se. Server ho promítá jen nepřímo (odmítnutí
+  `move_rejected {reason: 'immobile', i18nKey: 'error.sit_stand_first'}`; M4.9 nepřidává žádný
+  tvar protokolu, vydává se v protokolu v10 společně s M4.10).
 
 ### `stopMoving` a `setImmobile` (M3)
 
@@ -238,8 +268,20 @@ na `movement.started` s jinou cestou než vlastní a na `stop_requested`). Cesty
   nebo buňka mimo mřížku → `unreachable` bez expanze. `expanded` = počet uzavřených uzlů.
   S `maxCost` se neotevře soused, jehož `g + h` mez přesahuje; vyprázdní-li se pak otevřený
   seznam, výsledek je `too_far` (bez ořezu `unreachable`). Cíl mimo prvních `maxNodes` expanzí →
-  `limit`. Halda je v typovaných polích, která se znovu používají. Pomocná pole (g, rodič, razítka) se znovu používají pro tutéž mřížku
-  (`WeakMap<NavGrid, …>`) s číslem generace, takže výsledek nikdy nezávisí na předchozím hledání.
+  `limit`. Halda je v typovaných polích, která se znovu používají. Pomocná pole (g, rodič, razítka)
+  se znovu používají s číslem generace, takže výsledek nikdy nezávisí na předchozím hledání.
+  **M6.2 (okénkové A\*, M6.2 §7.1):** hledání běží jen v okně `searchWindow(grid, start, maxCost)`
+  (čtverec o poloměru `ceil(maxCost / 1000) + 1` buněk kolem startu, oříznutý mřížkou; bez `maxCost`
+  celá mřížka). Každá rozbalená buňka má `g + h ≤ maxCost`, tedy nejvýš `floor(maxCost / 1000)`
+  kroků od startu, a její sousedé o krok dál, takže okno obsahuje vše, na co by sáhlo hledání nad
+  celou mřížkou. Pomocná pole (20 B na buňku) jsou jedna sdílená sada indexovaná lokálním indexem
+  `(row − r0) · w + (col − c0)` po řádcích, roste na největší okno (s limity M6.2 asi 883² buněk
+  = 15,6 MB místo 84 MB pro 2048²). Lokální index řadí buňky stejně jako globální, halda proto
+  vybírá ve stejném pořadí a výsledek (buňky, důvod selhání, `expanded`) je totožný s hledáním nad
+  celou mřížkou (testy porovnávají s `findPathFullGrid`). Mřížka nad `WINDOW_REQUIRED_CELLS`
+  (1 000 000 buněk) bez `maxCost` vyhodí chybu (programová chyba; `planMove` mez předává vždy).
+  `planMove` zaznamená velikost okna každého hledání (`drainPathWindowSamples(world)`, metrika
+  serveru `ronnage_path_window_cells`); rozpočty ADR 0008/0012 se nemění.
 - **Line of sight** (`hasLineOfSight`): projde každou buňku, které se úsečka dotkne (supercover
   DDA). Úsečka přesně přes roh buňky potřebuje průchozí obě boční buňky. Koncový bod mimo zónu
   nebo nekonečný → `false`.
@@ -292,7 +334,8 @@ nezvednou. Příkaz `rest.sit` sám zastaví běžící cestu (`stopMoving` `hal
 Systém `movement.steer` (M4.6.md §4.3) pro každou aktivní entitu:
 
 1. `Immobile` → konec `immobile`; `clock.nowMs − heardAtMs > steer_timeout_s × 1000` → konec
-   `expired` (bez kroku); existuje `MovePath` (pojistka) → konec `superseded`.
+   `expired` (bez kroku); existuje `MovePath` nebo (M4.9) `MoveHold` (pojistky) → konec
+   `superseded`.
 2. `speed = (MoveSpeed?.mps ?? player_speed_mps) × (SpeedFactor?.factor ?? 1)` (stejná funkce jako
    u `planMove`, čte se každý tick, takže běh i bojová prodleva platí od dalšího kroku),
    `stepUnits = steerStepUnits(speed, tickMs)` (5 m/s → 512 jednotek, běh 9 m/s od M4.8.1 → 922 =
@@ -486,3 +529,32 @@ běh)`.
 
 Testy: `movement.test.ts` (zdroje `SpeedFactor`, mez součinu), `effects/effects.test.ts`
 (zpomalení × běh, znehybnění).
+
+## M4.9 (nejdřív vstát)
+
+`MoveHold` a kroky 2c / 5b viz výše. Testy `hold.test.ts` (seed 42, otevřená testovací zóna):
+množina držitelů (řazení, idempotence, odebrání jednoho nechá ostatní, neznámá entita, žádné
+události a rozběhnutá cesta se nezastaví), `move_to` držené entity → `held` bez cesty, kreditu
+a událostí (i triviální krok a přibližovací `planMove` s `by`), pořadí `invalid_payload` → `held`
+před `out_of_bounds` a `immobile` před `held`, po odebrání posledního držitele chůze funguje,
+`stop` dál `ok`; nový záměr řízení → `held`, uložený jako ukončený, 12 heartbeatů nic nezmění,
+ani po uvolnění odmítnuté `seq` neožije a nové `seq` jde; uvolnění (`null`) `ok`; odmítnutý záměr
+ukončí aktivní starý s `immobile`; pojistka systému (`superseded`, bez kroku); `MoveHold`
+a `Immobile` se navzájem neruší.
+
+## M6.2 (ADR 0038, 0040, [M6.2 §6.4, §7.1](../milestones/M6.2.md))
+
+- **`teleport(ctx, entity, x, z, reason)`** (aditivní veřejné API, důvody `travel` a `respawn`):
+  přesune živou i mrtvou entitu s `Position` a `InZone` na `(x, z)` přichycené k nejbližší
+  průchozí buňce do `snap_radius_m`; zastaví cestu (`halted`) a řízení klávesami (`superseded`,
+  uložené `seq` zůstává, staré heartbeaty ho neoživí), heading zůstává, vydá
+  `movement.teleported {entity, x, z, heading, reason}`. Vrátí bod přistání, nebo `null` (nic se
+  nezměnilo) pro neznámou entitu či zónu, bod mimo zónu nebo bez průchozí buňky poblíž. Server
+  posílá jen běžnou změnu pozice (vlastník přichytí jako po `gm.teleported`). Volá ho modul
+  `travel`; `gm.teleport` zůstává beze změny.
+- **Okénkové A\*** viz Algoritmy; nové exporty `searchWindow`, `pathScratchCells` (velikost sdílené
+  pomocné paměti, výpis sim-runneru), `WINDOW_REQUIRED_CELLS`, `drainPathWindowSamples`.
+- Testy: `pathfinding.test.ts` (každé hledání stávajících testů běží okénkově i nad celou mřížkou
+  se stejným výsledkem; náhodné mřížky s překážkami a mezemi ceny; okraj mřížky a strop uzlů;
+  mřížka 1100² vyžaduje `maxCost` a alokuje jen okno), `travel/travel.test.ts` (teleport při
+  cestě a oživení).

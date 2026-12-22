@@ -22,6 +22,10 @@
  * bar, keys 1–5), the server-side hotbar (`hotbar_set`, drag from the skill book `K`, right click
  * clears), cooldowns, cast bars, effect icons, skill VFX, `/assist <name>` and `T` (target the
  * mob attacking the own character); the steering prediction uses `effects.moveFactor`.
+ * M4.10 (docs/milestones/M4.10.md §8, ADR 0035–0037): `set_auto_loot` after every `self` and on a
+ * settings change, usable items on the action bar (`item_use` of the first bag stack, the shared
+ * item cooldown, „Na lištu“ / drag from the inventory) and the staff-only admin menu „Správa hry“
+ * (Esc menu item, F10; `ui/admin/admin-menu.ts`).
  * Wires the API client, the session, the zone connection, the 3D view and the overlay screens.
  * The client only renders and sends intents; every rule is checked again by the server.
  */
@@ -54,7 +58,7 @@ import {
 import { isApiError, type ApiClient } from './api';
 import { createNullGameAudio, type GameAudio } from './audio';
 import type { ErrorBuffer } from './diagnostics/error-buffer';
-import type { Translate } from './i18n/translator';
+import type { MessageParams, Translate } from './i18n/translator'; // M4.11: MessageParams
 import type { ClickedEntity } from './input/click-intent';
 import type { EscapeKeyContext } from './input/escape-key';
 import { MAX_MOVES_PER_SECOND } from './input/pointer';
@@ -62,7 +66,7 @@ import { HOTBAR_KEY_ACTIONS, primaryKeyText, type KeyBindings } from './input/ke
 import { AttackIntentSender } from './input/attack-intent';
 import { RunIntentSender } from './input/run-intent';
 import { SteerController, type SteerSend } from './input/steer-controller';
-import type { MoveAxes } from './input/steer-keys';
+import { hasMove, type MoveAxes } from './input/steer-keys';
 import { effectiveRun } from './input/world-keys';
 import {
   ZoneConnection,
@@ -79,9 +83,16 @@ import { loadZoneCollision } from './render/zone-collision';
 import { loadZoneScene } from './render/zone-scenes';
 import { SessionManager } from './session';
 import { bakedSkillCatalog, hotbarSlotsOf, skillOf } from './skills/catalog';
-import { SkillClientState, effectRowModel, predictedSpeedMps } from './skills/skill-state';
+import {
+  SkillClientState,
+  effectRowModel,
+  predictedSpeedMps,
+  type Timer,
+} from './skills/skill-state';
 import { skillKnown } from './ui/action-bar';
 import type { SkillHudSource } from './ui/combat-hud';
+import type { HudMenuItemId } from './ui/hud-menu'; // M4.11
+import { collectHudOccluders } from './ui/hud-occluders'; // M4.11 polish
 import { applyHotbarSets, dropMessages, type HotbarDragPayload } from './ui/hotbar-drag';
 import { createSkillBook, type SkillBook } from './ui/skill-book';
 import { firstEmptySlot } from './ui/skill-book-model';
@@ -89,7 +100,6 @@ import { attackStyleOf } from './ui/action-bar';
 import { renderCatalog } from './render/assets/catalog';
 import { assistTarget, nearestAttacker, type AssistResult } from './skills/assist';
 import { createSettingsStore, qualityProfile, type SettingsStore } from './settings';
-import type { ClickAttackMode } from './settings/settings-schema';
 import {
   createNavHud,
   type NavEntity,
@@ -98,7 +108,15 @@ import {
   type NavStorage,
 } from './ui/nav';
 import { PING_INTERVAL_MS, PingMeter } from './ui/ping-meter';
-import { SitPressGate, sitChangeNotice, sitRequest } from './ui/rest-model';
+import {
+  SIT_STAND_FIRST_KEY,
+  SitPressGate,
+  StandFirstHintGate,
+  seatedForMovement,
+  sitChangeNotice,
+  sitRequest,
+  standFirstNotice,
+} from './ui/rest-model';
 import { levelIncreased } from './ui/progress-model';
 import { withAlwaysRun } from './ui/settings/settings-model';
 import { setTutorialRestartHandler } from './ui/settings/tutorial-restart';
@@ -163,6 +181,15 @@ import { createMaintenanceNote } from './ui/maintenance-note';
 import { createMaintenanceScreen, type MaintenanceScreen } from './ui/maintenance-screen';
 // M5.1: events lite (invasion banner, reward card, XP ×N badge).
 import { createEventHud, type EventHud } from './ui/event-hud';
+// M4.10: auto loot, items on the action bar, the admin menu.
+import { AutoLootSender } from './inventory/auto-loot';
+import { ItemCooldown } from './inventory/item-cooldown';
+import { bakedAdminCatalog } from './admin/admin-catalog';
+import { isStaffRole } from './admin/admin-model';
+import { createAdminMenu, type AdminMenu } from './ui/admin/admin-menu';
+import { firstStackOf, hotbarEntryOfItem, ITEM_COOLDOWN_KEY } from './ui/hotbar-item-slot';
+import { waystoneTravelPayload } from './net/world-messages'; // M6.2
+import { createWorldTravel, type WorldTravel } from './ui/travel'; // M6.2
 
 export interface AppDeps {
   t: Translate;
@@ -193,6 +220,9 @@ export interface AppDeps {
   /** M7: the skill catalog; absent = `bakedSkillCatalog()` (null outside a Vite build). */
   skillCatalog?: SkillCatalog | null;
 }
+
+/** M4.11 polish: how often the HUD rectangles for the world label fade are read (ms). */
+const LABEL_OCCLUDER_INTERVAL_MS = 200;
 
 /** M4.6: what the app reads from the world input for steering (`WorldInput` in main.ts). */
 export interface SteerInput {
@@ -254,6 +284,11 @@ interface ActiveWorld {
   chat: ChatUi;
   /** M4.8: latest `sit_state` of this room (null before the first one). */
   sitState: SitStateMessage | null;
+  /**
+   * M4.9: a `sit {sit: false}` went out and its `sit_state` has not arrived yet: clicks and keys
+   * count as movement again (the server stands the character up before the next intent).
+   */
+  standPending: boolean;
   /** M4.8: the one-time "dialogues come later" notice of a right click was shown. */
   interactNoticeShown: boolean;
   /** P1.2: maintenance countdown banner and "Probíhá údržba" screen of this world visit. */
@@ -280,6 +315,12 @@ interface ActiveWorld {
   rootRestart: 'none' | 'waiting' | 'rooted';
   /** M7: `performance.now()` of the last `skill_use` (client side of the rate limit). */
   lastSkillUseMs: number;
+  /** M4.10: the shared item use cooldown as the client knows it (item slots of the bar). */
+  itemCooldown: ItemCooldown;
+  /** M4.10: the staff-only admin menu „Správa hry“ of this world visit. */
+  admin: AdminMenu;
+  /** M6.2: waystones, discoveries and the travel UI of this world visit (ui/travel). */
+  travel: WorldTravel; // M6.2
 }
 
 const LOADING: FormError = { i18nKey: 'ui.loading' };
@@ -326,6 +367,9 @@ export class App {
   private runHold = false;
   private readonly runIntent = new RunIntentSender();
   private runTimer: ReturnType<typeof setTimeout> | null = null;
+  /** M4.10: `set_auto_loot` sends (after `self` and on a settings change, below 2/s). */
+  private readonly autoLoot = new AutoLootSender();
+  private autoLootTimer: ReturnType<typeof setTimeout> | null = null;
   /** M4.5: the page is visible (the nav HUD pauses while hidden). */
   private pageVisible = true;
   /** M4.5: `performance.now()` of the last minimap move. */
@@ -337,6 +381,8 @@ export class App {
   private stopMovedShown = false;
   /** M4.8: client side of the `sit` rate limit (presses closer than 500 ms are ignored). */
   private readonly sitGate = new SitPressGate();
+  /** M4.9: burst gate of the "Nejdřív vstaň (V)." hint. */
+  private readonly standFirstGate = new StandFirstHintGate();
   /** M4.8 review fix: `attack` sends below the server limit, latest clicked target wins. */
   private readonly attackIntent = new AttackIntentSender();
   private attackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -364,6 +410,8 @@ export class App {
       const before = previous;
       previous = next;
       if (next.controls.alwaysRun !== before.controls.alwaysRun) this.syncRun();
+      // M4.10: automatic loot pickup preference.
+      if (next.controls.autoLoot !== before.controls.autoLoot) this.syncAutoLoot();
       if (next.camera.autoFollow !== before.camera.autoFollow) {
         this.deps.world?.setCameraFollowEnabled(next.camera.autoFollow);
       }
@@ -374,19 +422,23 @@ export class App {
         active.hud.combat.setAttackKey(
           primaryKeyText(next.controls.bindings, 'attack', this.deps.t),
         );
-        // M7: slot key hints (1–5) and the skill book key of the empty slot hint.
+        // M7: slot key hints (M4.9: 1–9, 0) and the skill book key of the empty slot hint.
         active.hud.combat.setSkillContext(this.slotKeyContext(next.controls.bindings));
+        active.hud.hudMenu.setKeys(next.controls.bindings); // M4.11: window button tooltips
       }
       if (
         next.controls.bindings !== before.controls.bindings ||
         next.controls.clickAttack !== before.controls.clickAttack
       ) {
-        active.hud.setHint(this.controlsHint(next.controls.bindings, next.controls.clickAttack));
         // The guide's step texts name keys and (attack step) the left-click mode.
         active.tutorial?.refreshKeys();
       }
       if (next.interface.showPing !== before.interface.showPing) {
         active.hud.setPingVisible(next.interface.showPing);
+      }
+      // M4.11: the top-left status box can be switched off (Nastavení → Rozhraní).
+      if (next.interface.showStatus !== before.interface.showStatus) {
+        active.hud.setStatusBoxVisible(next.interface.showStatus);
       }
     });
   }
@@ -507,6 +559,7 @@ export class App {
     if (this.overlayOpen && !active.nav.mapOpen) return;
     active.nav.toggleMap();
     if (active.nav.mapOpen) active.tutorial?.panelOpened('map');
+    this.syncHudMenu(active); // M4.11
   }
 
   /** M4.5 minimap zoom keys. */
@@ -575,6 +628,15 @@ export class App {
         this.menu?.close();
         this.openBugReport();
       },
+      // M4.10: „Správa hry“ only for staff.
+      ...(this.staff
+        ? {
+            admin: () => {
+              this.menu?.close();
+              if (this.active === active) active.admin.open();
+            },
+          }
+        : {}),
       onClosed: () => {
         this.menu = null;
         if (this.active === active) active.nav.setActive(this.pageVisible);
@@ -665,6 +727,21 @@ export class App {
     this.deps.world?.expectPath(seq);
   }
 
+  /**
+   * M6.2 `waystone_travel {to, seq}` (ADR 0040): a movement intent like `attack` (the `seq` orders
+   * it against `move_to` / `steer` / `stop`, which cancel the channel on the server).
+   */
+  private sendWaystoneTravel(to: string): boolean {
+    const active = this.aliveWorld();
+    if (!active) return false;
+    this.takeOverFromKeys(active);
+    const seq = nextMoveSeq(this.moveSeq);
+    if (!active.connection.send('waystone_travel', waystoneTravelPayload(to, seq))) return false;
+    this.attackIntent.superseded();
+    this.moveSeq = seq;
+    return true;
+  }
+
   /** Sends the pending (throttled) attack when it is due, if its target is still selected. */
   private scheduleAttack(): void {
     if (this.attackTimer) return;
@@ -752,7 +829,10 @@ export class App {
     // Sitting down stops the movement on the server: release held movement keys first so no
     // steering heartbeat keeps a dead intent alive (a new key press stands up, ADR 0025 §8).
     if (sit) this.takeOverFromKeys(active);
-    if (active.connection.send('sit', { sit }) && sit) this.attackIntent.superseded();
+    if (!active.connection.send('sit', { sit })) return;
+    if (sit) this.attackIntent.superseded();
+    // M4.9: from now on a click or a held key is a valid "stand up, then walk" sequence.
+    else if (active.sitState?.sitting === true) active.standPending = true;
   }
 
   /** `C`: opens or closes the character stats panel (M4; also while dead). */
@@ -761,6 +841,7 @@ export class App {
     if (!active || this.screen !== 'world') return;
     active.hud.progress.toggleStats();
     if (active.hud.progress.statsShown) active.tutorial?.panelOpened('character');
+    this.syncHudMenu(active); // M4.11
   }
 
   /** M5 `I`: opens or closes the inventory panel (also while dead; the server checks actions). */
@@ -769,6 +850,7 @@ export class App {
     if (!active) return;
     if (!active.inventory.isOpen && this.overlayOpen) return;
     active.inventory.toggle();
+    this.syncHudMenu(active); // M4.11
   }
 
   /** M5: the inventory panel is open. */
@@ -804,7 +886,56 @@ export class App {
       else this.toggleSit();
       return;
     }
+    if (entry.type === 'item') {
+      this.useItemSlot(entry.id);
+      return;
+    }
     this.useSkill(entry.id);
+  }
+
+  /**
+   * M4.10 (ADR 0036): an item slot of the bar: `item_use` of the first bag stack of the template
+   * (the server decides; the inventory net keeps one request at a time and mirrors the mutation
+   * budget). None left → local notice; a running shared cooldown → the server's cooldown text.
+   */
+  useItemSlot(itemId: string): void {
+    const active = this.aliveWorld();
+    if (!active || !active.connection.connected) return;
+    const stack = firstStackOf(active.inventory.model.entries(), itemId);
+    if (!stack) {
+      active.hud.showNotice('ui.hotbar_item.none_left');
+      return;
+    }
+    const cooldown = active.itemCooldown.at(performance.now());
+    if (cooldown && cooldown.remainingMs > SKILL_READY_SLACK_MS) {
+      active.hud.showNotice('error.inventory.cooldown', {
+        seconds: Math.ceil(cooldown.remainingMs / 1000),
+      });
+      return;
+    }
+    active.inventory.net.use(stack.instanceId);
+  }
+
+  /** M4.10 `admin_menu` (F10) and the game menu item: opens or closes the admin menu (staff). */
+  toggleAdminMenu(): void {
+    const active = this.screen === 'world' ? this.active : null;
+    if (!active) return;
+    if (active.admin.isOpen) {
+      active.admin.close();
+      return;
+    }
+    if (!this.staff || this.overlayOpen) return;
+    active.admin.open();
+  }
+
+  /** M4.10: the admin menu is open. */
+  get adminOpen(): boolean {
+    return this.screen === 'world' && this.active?.admin.isOpen === true;
+  }
+
+  /** M4.10: the account is staff (gm/admin, from `chat_status`). */
+  get staff(): boolean {
+    return this.screen === 'world' && isStaffRole(this.active?.chat.controller.status.role);
   }
 
   /**
@@ -873,6 +1004,43 @@ export class App {
     const active = this.screen === 'world' ? this.active : null;
     if (!active) return;
     if (active.skillBook.toggle()) this.refreshSkillBook(active);
+    this.syncHudMenu(active); // M4.11
+  }
+
+  /**
+   * M4.11 (docs/milestones/M4.11.md §4): a window button next to the action bar was clicked; the
+   * same toggles as the keys I, C, K and M (tutorial `open_panel` steps fire as usual).
+   */
+  openHudWindow(id: HudMenuItemId): void {
+    switch (id) {
+      case 'inventory':
+        this.toggleInventory();
+        return;
+      case 'character':
+        this.toggleStats();
+        return;
+      case 'skills':
+        this.toggleSkillBook();
+        return;
+      case 'map':
+        this.toggleMap();
+        return;
+    }
+  }
+
+  /**
+   * M4.11: the pressed state of the window buttons follows the panels. Called after each toggle
+   * and on every world frame, so panels closed by Esc, their own close buttons or an overlay
+   * (the map, the inventory) are caught too (`setOpen` only touches the DOM on a change).
+   */
+  private syncHudMenu(active: ActiveWorld): void {
+    const menu = active.hud.hudMenu;
+    menu.setOpen('inventory', active.inventory.isOpen);
+    menu.setOpen('character', active.hud.progress.statsShown);
+    menu.setOpen('skills', active.skillBook.shown);
+    menu.setOpen('map', active.nav.mapOpen);
+    const bag = active.inventory.model;
+    menu.setBagFill(bag.loaded ? { used: bag.usedBagSlots, total: bag.bagSlots } : null);
   }
 
   /**
@@ -924,6 +1092,11 @@ export class App {
   moveTo(x: number, z: number): void {
     const active = this.aliveWorld();
     if (!active) return;
+    // M4.9: a seated character must stand up first (the server would refuse the move anyway).
+    if (seatedForMovement(active.sitState, active.standPending)) {
+      this.showStandFirst(active);
+      return;
+    }
     this.takeOverFromKeys(active);
     const seq = nextMoveSeq(this.moveSeq);
     // M4.5: every move carries the effective run state (the server sets the intent first).
@@ -1243,7 +1416,11 @@ export class App {
     );
   }
 
-  private async showCharacters(notice: FormError | null = null): Promise<void> {
+  private async showCharacters(
+    notice: FormError | null = null,
+    // M4.11: a polite line on the rebuilt lobby (`ui.character_delete.done`).
+    statusMessage: { key: string; params?: MessageParams } | null = null,
+  ): Promise<void> {
     const nav = this.navigate('characters');
     const meta = this.meta;
     if (!meta) return this.boot();
@@ -1273,7 +1450,7 @@ export class App {
       } else if (!this.session.isAuthenticated || (isApiError(error) && error.status === 401)) {
         this.showAuth(errorOf(error));
       } else {
-        this.retryLater(nav, errorOf(error), () => void this.showCharacters(notice));
+        this.retryLater(nav, errorOf(error), () => void this.showCharacters(notice, statusMessage));
       }
       return;
     }
@@ -1304,8 +1481,32 @@ export class App {
           }
           if (nav === this.nav) void this.showCharacters();
         },
+        overlays: this.deps.hud.overlays, // M4.11
+        statusMessage, // M4.11
+        deleteCharacter: async (character, confirmName) => {
+          // M4.11 (docs/milestones/M4.11.md §9.2): soft delete; the dialog shows the errors.
+          try {
+            await this.session.withAccessToken((token) =>
+              this.deps.api.deleteCharacter(token, character.id, confirmName),
+            );
+          } catch (error) {
+            if (isApiError(error) && error.code === 'not_found') {
+              // Already gone (another tab): just show the fresh list.
+              if (nav === this.nav) void this.showCharacters();
+              return;
+            }
+            if (!isEmailNotVerified(error)) throw error;
+            if (nav === this.nav) this.emailNotVerified();
+            return;
+          }
+          if (nav === this.nav) {
+            void this.showCharacters(null, {
+              key: 'ui.character_delete.done',
+              params: { name: character.name },
+            });
+          }
+        },
         enter: (character) => this.enterWorld(character),
-        logout: () => void this.logout(),
         backToTitle: () => this.showTitle(),
         previewPixelRatioCap: qualityProfile(this.settings.get().graphics.quality).pixelRatioCap,
         previewModels: qualityProfile(this.settings.get().graphics.quality).models,
@@ -1335,6 +1536,7 @@ export class App {
       clearSlot: (slot) => this.setHotbarSlots([{ slot, entry: null }]),
       dropOnSlot: (slot, payload) => this.dropOnHotbar(slot, payload),
       slots: hotbarSlotsOf(catalog),
+      openWindow: (id) => this.openHudWindow(id), // M4.11: window buttons next to the bar
     });
     const skillBook = createSkillBook({
       t,
@@ -1346,7 +1548,6 @@ export class App {
     hud.show(worldHud);
     world?.clearPlayers();
     const settings = this.settings.get();
-    worldHud.setHint(this.controlsHint(settings.controls.bindings, settings.controls.clickAttack));
     worldHud.combat.setSitKey(primaryKeyText(settings.controls.bindings, 'sit', t));
     worldHud.combat.setAttackKey(primaryKeyText(settings.controls.bindings, 'attack', t));
     worldHud.combat.setSkillContext({
@@ -1357,6 +1558,8 @@ export class App {
       level: character.level,
     });
     worldHud.setPingVisible(settings.interface.showPing);
+    worldHud.setStatusBoxVisible(settings.interface.showStatus); // M4.11
+    worldHud.hudMenu.setKeys(settings.controls.bindings); // M4.11
     // M4.6: steering starts from scratch in every world visit; dev latency badge; the guide.
     this.steer.reset();
     const lagMs = this.deps.simulatedLagMs ?? 0;
@@ -1388,6 +1591,7 @@ export class App {
       moveTo: (x, z) => this.moveFromMap(x, z),
       storage: this.deps.navStorage ?? null,
       characterId: character.id,
+      onTravel: (id) => this.active?.travel.travelTo(id), // M6.2: atlas click on a stone
     });
     worldHud.mountNav(navHud.element);
     navHud.setActive(this.pageVisible);
@@ -1410,6 +1614,25 @@ export class App {
       assist: (name) => this.assist(name),
     });
     worldHud.mountChat(chat.element);
+    // M6.2: waystones, discoveries and fast travel (net/world-messages.ts, ui/travel). ↓
+    const travel = createWorldTravel({
+      t,
+      host: worldHud.element,
+      guide: this.deps.worldGuide ?? null,
+      send: (to) => this.sendWaystoneTravel(to),
+      notice: (key, params) => worldHud.showNotice(key, params),
+      journal: (entry) => chat.controller.addJournal(entry),
+      nav: navHud,
+      openMap: () => this.toggleMap(),
+      selfPose: () => world?.selfPose() ?? null,
+      mapKey: () => primaryKeyText(this.settings.get().controls.bindings, 'map', t),
+      effects: {
+        awaken: (id) => world?.playWaystoneAwakening(id),
+        vista: (yaw, tilt, distance, seconds) => world?.rig.playVista(yaw, tilt, distance, seconds),
+        chime: () => this.audio.levelUp(),
+        discovered: (ids) => world?.setDiscoveredWaystoneIds(ids),
+      },
+    }); // M6.2 ↑
     // P1.2: maintenance countdown banner, chat Systém lines and the "Probíhá údržba" screen.
     const maintenanceBanner = createMaintenanceBanner({ t, host: worldHud.element });
     const maintenanceScreen = createMaintenanceScreen({
@@ -1456,8 +1679,21 @@ export class App {
         close: () => this.audio.ui('menu_close'),
       },
       errors: this.deps.errors ?? null,
+      // M4.10: „Na lištu“ and dragging usable items onto the action bar.
+      hotbar: {
+        entryOf: (itemId) => hotbarEntryOfItem(this.itemCatalog, itemId),
+        add: (entry) => this.addToBar(entry),
+      },
     });
     world?.setLootClick((id) => this.pickupAt(id));
+    // M4.10: item slots of the bar follow the inventory (counts, first stack).
+    const itemCooldown = new ItemCooldown(this.itemCatalog?.useCooldownS ?? 0);
+    const refreshItemSlots = () =>
+      worldHud.combat.setSkillContext({
+        items: { items: inventory.model.entries(), catalog: this.itemCatalog },
+      });
+    inventory.model.subscribe(refreshItemSlots);
+    refreshItemSlots();
     // M5.1: invasion banner + reward card below the compass, XP ×N badge in the XP bar.
     const events = createEventHud({
       t,
@@ -1467,6 +1703,18 @@ export class App {
     });
     worldHud.mountEvents(...events.elements);
     worldHud.progress.mountBoostBadge(events.badge);
+    // M4.10: the admin menu (staff only; the role comes with `chat_status`).
+    const admin = createAdminMenu({
+      t,
+      overlays: hud.overlays,
+      send: (payload) => chat.controller.gm(payload),
+      ownName: character.name,
+      catalog: bakedAdminCatalog(),
+      items: this.itemCatalog,
+      quickMuteMinutes: bakedContextMuteMinutes(),
+      events: events.store,
+    });
+    chat.controller.onStatus((status) => admin.setRole(status.role));
     const updateNearby = () => {
       if (this.active?.connection === connection) {
         worldHud.setNearbyCount(nearbyCount(visible, this.active.selfId));
@@ -1506,6 +1754,7 @@ export class App {
         worldHud.setZone(message.zone.nameKey);
         this.audio.setZone(message.zone, null);
         navHud.setZone(message.zone, null);
+        travel.setZone(message.zone); // M6.2
         this.showZoneScene(navToken, message.zone, world, navHud);
       },
       onSelf: (entityId) => {
@@ -1527,6 +1776,10 @@ export class App {
         if (active) this.viewerLevelChanged(active);
         // M4.5: the server does not keep the run intent across spawn/takeover/reconnect.
         this.syncRun(true);
+        // M4.10: nor the auto-loot preference (a new entity starts with the default); the item
+        // cooldown is learned again at the next use or refusal.
+        active?.itemCooldown.reset();
+        this.syncAutoLoot(true);
       },
       onPath: (message) => {
         // M4.5: a re-timed path (walk/run switch, ADR 0016) is the same route at another speed
@@ -1547,7 +1800,11 @@ export class App {
       onMoveRejected: (message) => {
         if (message.seq !== this.moveSeq) return;
         world?.rejectMove(message.seq);
-        worldHud.showMoveRejected(message.i18nKey);
+        // M4.9: refused because the character sits: the hint with the sit key (gated).
+        const active = own();
+        if (message.i18nKey === SIT_STAND_FIRST_KEY) {
+          if (active) this.showStandFirst(active);
+        } else worldHud.showMoveRejected(message.i18nKey);
         // M4.6: a refused steering intent (dead, invalid): the keys count again once changed.
         if (message.seq === own()?.steerSeq) this.steer.suppressUntilKeysChange();
       },
@@ -1570,7 +1827,11 @@ export class App {
         if (message.target !== null) own()?.tutorial?.autoAttackStarted();
       },
       onCombatRejected: (message) => {
-        if (own()) worldHud.showNotice(message.i18nKey);
+        const active = own();
+        if (!active) return;
+        // M4.9: an attack out of reach while seated (the approach would need walking).
+        if (message.i18nKey === SIT_STAND_FIRST_KEY) this.showStandFirst(active);
+        else worldHud.showNotice(message.i18nKey);
       },
       onDied: (message) => {
         const active = own();
@@ -1580,7 +1841,7 @@ export class App {
         const active = own();
         if (!active) return;
         worldHud.progress.setProgress(message);
-        worldHud.combat.setLevel(message.level);
+        worldHud.combat.setLevel(message.level, message);
         if (active.level !== message.level) {
           active.level = message.level;
           this.viewerLevelChanged(active);
@@ -1650,13 +1911,21 @@ export class App {
         if (own()) inventory.onInventory(message);
       },
       onInventoryDelta: (message) => {
-        if (own()) inventory.onInventoryDelta(message);
+        if (!own()) return;
+        itemCooldown.onDelta(message, performance.now());
+        inventory.onInventoryDelta(message);
       },
       onInventoryRejected: (message) => {
-        if (own()) inventory.onInventoryRejected(message);
+        if (!own()) return;
+        itemCooldown.onRejected(message, performance.now());
+        inventory.onInventoryRejected(message);
       },
       onLootRejected: (message) => {
-        if (own()) inventory.onLootRejected(message);
+        const active = own();
+        if (!active) return;
+        // M4.9: a pickup out of range while seated (the approach would need walking).
+        if (message.i18nKey === SIT_STAND_FIRST_KEY) this.showStandFirst(active);
+        else inventory.onLootRejected(message);
       },
       // M5.1: events lite.
       onEventState: (message) => {
@@ -1670,6 +1939,11 @@ export class App {
       },
       onRoom: (room) => {
         chat.setRoom(room);
+        // M4.10: `gm_who` / `gm_result` of the admin menu; auto loot is sent again after `self`.
+        admin.setRoom(room);
+        this.autoLoot.reset();
+        this.clearAutoLootTimer();
+        travel.setRoom(room); // M6.2
         unwatch?.();
         unwatch = null;
         world?.clearPlayers();
@@ -1687,6 +1961,7 @@ export class App {
           active.lastPose = null;
           // M4.8: the posture of the new room comes with its first `sit_state`.
           active.sitState = null;
+          active.standPending = false;
           // M7: skills, the hotbar, cooldowns and effects come again from the new room.
           active.skills.resetRoom();
           active.casts.clear();
@@ -1707,6 +1982,7 @@ export class App {
         worldHud.setRunState(null);
         worldHud.combat.setSitState(null);
         this.sitGate.reset();
+        this.standFirstGate.reset();
         this.clearAttackTimer();
         worldHud.setPing(null, null);
         // A new room (rejoin, takeover, reconnect after a restart) re-sends `auto_attack` only when
@@ -1752,6 +2028,7 @@ export class App {
       },
       onServerNotice: (notice) => {
         maintenanceBanner.notice(notice);
+        admin.notice(notice);
         const result = chatLinesForNotice(noticeChat, notice);
         noticeChat = result.state;
         for (const line of result.lines) chat.controller.notice(line.key, line.params);
@@ -1787,6 +2064,7 @@ export class App {
       lastPose: null,
       chat,
       sitState: null,
+      standPending: false,
       interactNoticeShown: false,
       maintenanceBanner,
       maintenanceScreen,
@@ -1799,6 +2077,9 @@ export class App {
       rootRings: new Set(),
       rootRestart: 'none',
       lastSkillUseMs: Number.NEGATIVE_INFINITY,
+      itemCooldown,
+      admin,
+      travel, // M6.2
     };
     worldHud.combat.setSkillSource(this.skillHudSource(this.active));
     this.refreshSkillBook(this.active);
@@ -1827,6 +2108,27 @@ export class App {
   private worldFrame(): void {
     this.pollSteer();
     this.trackGuideDistance();
+    if (this.active && this.screen === 'world') {
+      this.syncHudMenu(this.active); // M4.11
+      this.syncLabelOccluders(this.active);
+    }
+  }
+
+  /** Last time the HUD rectangles for the label fade were read (`performance.now()` ms). */
+  private occludersReadAt = Number.NEGATIVE_INFINITY;
+
+  /**
+   * M4.11 polish: world labels fade under the HUD. The HUD rectangles are read at most every
+   * `LABEL_OCCLUDER_INTERVAL_MS` (layout reads, never per frame) and handed to the world view.
+   */
+  private syncLabelOccluders(active: ActiveWorld): void {
+    const world = this.deps.world;
+    if (!world) return;
+    const now = performance.now();
+    if (now - this.occludersReadAt < LABEL_OCCLUDER_INTERVAL_MS) return;
+    this.occludersReadAt = now;
+    const root = active.hud.element.closest('.hud') ?? active.hud.element;
+    world.setLabelOccluders(collectHudOccluders(root));
   }
 
   private pollSteer(): void {
@@ -1834,13 +2136,21 @@ export class App {
     const world = this.deps.world;
     const input = this.steerInput;
     if (!active || !world || !input) return;
+    const nowMs = performance.now();
+    const axes = input.moveAxes();
+    const live = this.inWorld && !active.dead && active.selfId !== null;
+    // M4.9: seated = no steering (no `steer`, no prediction); a new key burst shows the hint once.
+    const seated = live && seatedForMovement(active.sitState, active.standPending);
+    if (this.standFirstGate.keys(nowMs, live && hasMove(axes), seated)) {
+      this.showStandFirstNow(active);
+    }
     const send = this.steer.update({
-      nowMs: performance.now(),
-      axes: input.moveAxes(),
+      nowMs,
+      axes,
       cameraYaw: world.rig.currentYaw,
       userRotating: input.cameraRotating(),
       run: this.effectiveRun(),
-      enabled: this.inWorld && !active.dead && active.selfId !== null,
+      enabled: live && !seated,
     });
     const heading = this.steer.heading;
     world.setCameraFollow(heading === null ? null : { heading, forward: this.steer.forward });
@@ -2043,6 +2353,39 @@ export class App {
     this.runTimer = null;
   }
 
+  /**
+   * M4.10 (ADR 0035): tells the server the „Automaticky sbírat kořist“ setting (`set_auto_loot`);
+   * `force` after `self` (the server keeps it only for the entity). Throttled below 2/s.
+   */
+  private syncAutoLoot(force = false): void {
+    const active = this.active;
+    if (!active?.connection.connected || this.screen !== 'world') return;
+    const on = this.settings.get().controls.autoLoot;
+    this.sendAutoLoot(this.autoLoot.update(on, performance.now(), force));
+    this.scheduleAutoLoot();
+  }
+
+  private sendAutoLoot(on: boolean | null): void {
+    if (on === null) return;
+    if (this.active?.connection.send('set_auto_loot', { on })) this.autoLoot.markSent(on);
+  }
+
+  private scheduleAutoLoot(): void {
+    if (this.autoLootTimer) return;
+    const wait = this.autoLoot.nextDueInMs(performance.now());
+    if (wait === null) return;
+    this.autoLootTimer = setTimeout(() => {
+      this.autoLootTimer = null;
+      this.sendAutoLoot(this.autoLoot.due(performance.now()));
+      this.scheduleAutoLoot();
+    }, wait);
+  }
+
+  private clearAutoLootTimer(): void {
+    if (this.autoLootTimer) clearTimeout(this.autoLootTimer);
+    this.autoLootTimer = null;
+  }
+
   private runStateChanged(active: ActiveWorld, message: RunStateMessage): void {
     active.hud.setRunState(message);
     const before = active.runState;
@@ -2082,7 +2425,7 @@ export class App {
     };
     return {
       timers: (nowMs) => ({
-        cooldowns: skills.cooldownsAt(nowMs),
+        cooldowns: withItemCooldown(skills.cooldownsAt(nowMs), active.itemCooldown.at(nowMs)),
         gcd: skills.gcdAt(nowMs),
         casting: skills.castAt(nowMs)?.skillId ?? null,
       }),
@@ -2142,7 +2485,10 @@ export class App {
     if (!active) return;
     const slot = firstEmptySlot(active.skills.hotbar);
     if (slot === null) {
-      active.hud.showNotice('ui.skills.bar_full');
+      // M4.10: an item from the inventory has its own text (drag onto a slot instead).
+      active.hud.showNotice(
+        entry.type === 'item' ? 'ui.hotbar_item.bar_full' : 'ui.skills.bar_full',
+      );
       return;
     }
     this.setHotbarSlots([{ slot, entry }]);
@@ -2224,36 +2570,34 @@ export class App {
     this.deps.world?.setCasting(id, vfx);
   }
 
-  /** M4.8: the seated state of the own character (HUD button and indicator). */
+  /** M4.8: the seated state of the own character (HUD button; M4.9: no indicator any more). */
   private sitStateChanged(active: ActiveWorld, message: SitStateMessage): void {
     active.sitState = message;
+    active.standPending = false;
     active.hud.combat.setSitState(message);
     const notice = sitChangeNotice(message.reason, message.sitting);
     if (notice) active.hud.showNotice(notice);
   }
 
+  /**
+   * M4.9 (§5.3): "Nejdřív vstaň (V)." for a movement intent while seated (a blocked click or a
+   * server refusal), at most once per `STAND_FIRST_HINT_GAP_MS`.
+   */
+  private showStandFirst(active: ActiveWorld): void {
+    if (this.standFirstGate.accept(performance.now())) this.showStandFirstNow(active);
+  }
+
+  /** The hint itself, with the bound `sit` key (the server's plain text when unbound). */
+  private showStandFirstNow(active: ActiveWorld): void {
+    const bindings = this.settings.get().controls.bindings;
+    const bound = bindings.sit.some((code) => code !== null);
+    const notice = standFirstNotice(bound ? primaryKeyText(bindings, 'sit', this.deps.t) : null);
+    active.hud.showNotice(notice.key, notice.params);
+  }
+
   /** M4.8: a refused `sit` (dead, in combat, invalid): the text from the protocol table. */
   private sitRejected(active: ActiveWorld, message: SitRejectedMessage): void {
     active.hud.showNotice(message.i18nKey);
-  }
-
-  /**
-   * M4.5: the controls hint with the player's current keys (M4.6: with the movement keys; M4.8:
-   * the left-click attack text follows `controls.clickAttack`).
-   */
-  private controlsHint(bindings: KeyBindings, clickAttack: ClickAttackMode): string {
-    const { t } = this.deps;
-    return t('ui.steer.hint', {
-      clickAttack,
-      forward: primaryKeyText(bindings, 'move_forward', t),
-      left: primaryKeyText(bindings, 'move_left', t),
-      back: primaryKeyText(bindings, 'move_back', t),
-      right: primaryKeyText(bindings, 'move_right', t),
-      map: primaryKeyText(bindings, 'map', t),
-      character: primaryKeyText(bindings, 'character', t),
-      run: primaryKeyText(bindings, 'run_hold', t),
-      sit: primaryKeyText(bindings, 'sit', t),
-    });
   }
 
   /** M4.5: ping every PING_INTERVAL_MS while joined (only while the indicator is shown). */
@@ -2391,6 +2735,7 @@ export class App {
   private selfChanged(active: ActiveWorld, self: PlayerSnapshot): void {
     this.audio.setSelfPosition(self.x, self.z);
     active.chat.ownDeadChanged(self.dead);
+    active.travel.setDead(self.dead); // M6.2
     if (self.dead && !active.dead) {
       active.dead = true;
       active.hud.combat.showDeath(active.killedBy);
@@ -2500,10 +2845,12 @@ export class App {
     world: WorldView | null,
     navHud: NavHud | null = null,
   ): void {
-    loadZoneScene(zone.id).then(
-      (scene) => {
+    // M6.2 review fix: the terrain needs the collision grid with the scene (the rock relief never
+    // lifts walkable cells); a failed grid load draws the terrain without rock relief.
+    Promise.all([loadZoneScene(zone.id), loadZoneCollision(zone).catch(() => null)]).then(
+      ([scene, collision]) => {
         if (nav !== this.nav) return;
-        world?.setZoneScene(scene);
+        world?.setZoneScene(scene, collision);
         this.audio.setZone(zone, scene);
         navHud?.setZone(zone, scene);
       },
@@ -2640,12 +2987,16 @@ export class App {
     this.deps.world?.setCameraFollow(null);
     this.deps.world?.setCollisionGrid(null);
     active.chat.destroy();
+    active.admin.destroy();
+    this.autoLoot.reset();
+    this.clearAutoLootTimer();
     active.maintenanceBanner.destroy();
     active.maintenanceScreen.destroy();
     // M5: panel, toasts and drops of this visit.
     active.inventory.destroy();
     active.lootToasts.clear();
     active.events.destroy();
+    active.travel.destroy(); // M6.2
     this.deps.world?.setLootClick(null);
     this.deps.world?.clearLoot();
     if (active.pingTimer) clearInterval(active.pingTimer);
@@ -2655,6 +3006,14 @@ export class App {
     this.deps.world?.clearPlayers();
     this.leaveGate.track(active.connection.stop());
   }
+}
+
+/** M4.10: the skill cooldowns plus the shared item cooldown under `ITEM_COOLDOWN_KEY`. */
+function withItemCooldown(
+  cooldowns: Readonly<Record<string, Timer>>,
+  item: Timer | null,
+): Readonly<Record<string, Timer>> {
+  return item ? { ...cooldowns, [ITEM_COOLDOWN_KEY]: item } : cooldowns;
 }
 
 function isEmailNotVerified(error: unknown): boolean {

@@ -1,0 +1,26 @@
+# M6.2 (glades, docs/world/greenhollow-world.md §9): Named rare stag of the glades (zone spawn `rare`, about 6 %).
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (stag) and rank (rare).
+id: mob.whitehead_stag
+name_key: mob.whitehead_stag.name
+level: 8
+rank: rare
+appearance: { model: stag, color: '#e8e2d4', scale: 1.25 }
+stats:
+  {
+    hp: 760,
+    mp: 0,
+    patk: 32,
+    pdef: 27,
+    matk: 0,
+    mdef: 21,
+    atk_speed: 1,
+    move_speed: 6,
+    attack_range: 2.3,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26 }
+xp: 1468
+sp: 122
+drop_table: drop.whitehead_stag
+respawn_s: 15

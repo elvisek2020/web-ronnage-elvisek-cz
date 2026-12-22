@@ -52,8 +52,20 @@ import { VisualsSchema } from './visuals';
  * and `ai.pack_call`/`ai.flee`, required `balance.skills` (docs/milestones/M7.md §4).
  * M5.1 (ADR 0033) added the optional `events` part (content/events.yaml: invasions, XP boost,
  * schedule) and the optional `balance.ui.event_mob_color`, additive: no format bump.
+ * v11 (M4.10, ADR 0035, review architecture-1): new REQUIRED fields `balance.loot.auto_pickup_radius_m`
+ * (automatic pickup), `balance.loot.expiry_warning_s` (last seconds of a drop) and
+ * `balance.ui.loot_label_radius_m` (short labels of nearby drops), so an older format-10 bundle is
+ * refused by the version literal instead of failing deep inside the strict schema. One bump for the
+ * M4.10 release (M4.9, built in parallel, keeps the shape; the merge keeps a single v11).
+ * v11 (M6.2 "Větší svět", ADR 0038–0041, docs/milestones/M6.2.md §4): ground types `sand`, `mud`,
+ * `heath`, `boardwalk`, `ash`, `ember`, `snow`; 18 new prop models (`waystone`, trees, ruins,
+ * settlement pieces, `waterfall`); mob models `snake`, `frog`, `wasp`, `stag`, `deer`, `fox`,
+ * `bull`; map `height` (client height field) and `biome` (region grid); zone `waystones` and
+ * `respawn_points`; area `discover` and `vista`; optional `balance.world` and
+ * `balance.ai.dormancy`; asset load group `region`; optional `visuals.atmosphere`. The 1024 m zone
+ * itself needs no format change (`MAX_ZONE_EXTENT_M` was 1024 since M2).
  */
-export const CONTENT_FORMAT_VERSION = 10;
+export const CONTENT_FORMAT_VERSION = 11;
 
 /** Supported locales; `cs` is the only one in MVP. */
 export const LOCALES = ['cs'] as const;

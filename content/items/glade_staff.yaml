@@ -1,0 +1,14 @@
+# M6.2: glade gear tier (req 8, docs/world/greenhollow-world.md §9.4).
+id: item.glade_staff
+name_key: item.glade_staff.name
+type: weapon
+slot: right_hand
+rarity: rare
+icon: staff
+visual: asset.staff
+classes: [class.rune_mage]
+req_level: 8
+stats: { patk: 15, matk: 21 }
+price: 720
+stackable: false
+enchantable: true

@@ -3,7 +3,7 @@ import { MovePath } from '../movement';
 import { Player } from '../presence';
 import { Mob } from '../spawn';
 import { lootOf } from './api';
-import { DamageTally, Loot, LootApproach } from './components';
+import { DamageTally, Loot, LootApproach, LootDeferred } from './components';
 import { dropLoot, removeLoot } from './drops';
 import { lootStateOf } from './state';
 import { LOOT_ERRORS, LOOT_MODULE_ID } from './types';
@@ -12,11 +12,14 @@ import { LOOT_ERRORS, LOOT_MODULE_ID } from './types';
  * M5.md §4.3: `vitals.damaged` (mob hit by a player) → DamageTally; `spawn.mob_killed` → roll the
  * drop table with a derived Rng and drop; `inventory.committed` / `inventory.mutation_failed` of a
  * loot mutation → remove the drop / release the claim; own movement, stop, steering, attack,
- * sitting down, starting a cast or death → drop `LootApproach` silently.
+ * sitting down, starting a cast, waystone travel, a GM teleport or death → drop `LootApproach` and
+ * a manual pickup still waiting as `LootDeferred` (M4.10) silently. M4.10: `loot.picked_up`
+ * carries `auto` of an automatic claim; removed drops and destroyed players leave the automatic
+ * pickup's "bag full" memory.
  */
 export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
   const { world, clock } = ctx;
-  const { lastHp } = lootStateOf(world);
+  const { lastHp, autoFullNotified, autoFailed } = lootStateOf(world);
 
   bus.on('vitals.damaged', ({ entity, source, amount, hp, maxHp }) => {
     if (!world.exists(entity) || !world.has(entity, Mob)) return;
@@ -59,6 +62,7 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
       characterId: mutation.characterId,
       itemId: loot.itemId,
       qty: loot.qty,
+      ...(loot.claimAuto ? { auto: true } : {}),
     });
     removeLoot(ctx, lootId, 'picked_up');
   });
@@ -68,6 +72,8 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
     const { lootId } = mutation.loot;
     const loot = lootOf(world, lootId);
     const ours = loot !== undefined && loot.claimMutationId === mutation.mutationId;
+    // M4.10: an automatic claim (background mutation) fails quietly (`auto: true`).
+    const auto = mutation.background === true;
     if (reason === 'already_claimed') {
       // Somebody else's transaction holds the loot key: the drop is gone for good.
       if (ours) removeLoot(ctx, lootId, 'evicted');
@@ -75,15 +81,39 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
         entity: mutation.entity,
         lootId,
         reason: LOOT_ERRORS.claimed,
+        ...(auto ? { auto: true } : {}),
       });
       return;
     }
-    if (ours) world.add(lootId, Loot, { ...loot, claimMutationId: null });
-    bus.emit('loot.pickup_failed', { entity: mutation.entity, lootId, reason: LOOT_ERRORS.failed });
+    if (ours) world.add(lootId, Loot, { ...loot, claimMutationId: null, claimAuto: false });
+    if (auto && ours) {
+      // Review security-1: never claim this drop automatically again for this player (no retry at
+      // tick rate against a failing DB); the drop stays for a manual pickup.
+      let failed = autoFailed.get(mutation.entity);
+      if (!failed) {
+        failed = new Set();
+        autoFailed.set(mutation.entity, failed);
+      }
+      failed.add(lootId);
+    }
+    bus.emit('loot.pickup_failed', {
+      entity: mutation.entity,
+      lootId,
+      reason: LOOT_ERRORS.failed,
+      ...(auto ? { auto: true } : {}),
+    });
   });
 
   bus.on('entity.destroyed', ({ entity }) => {
     lastHp.delete(entity);
+    autoFullNotified.delete(entity);
+    autoFailed.delete(entity);
+  });
+
+  // M4.10: a drop that left the world is forgotten by every player's "bag full" and "failed" memory.
+  bus.on('loot.removed', ({ entity }) => {
+    for (const notified of autoFullNotified.values()) notified.delete(entity);
+    for (const failed of autoFailed.values()) failed.delete(entity);
   });
 
   // The owner of a protected drop is a character: keep `ownerEntity` (state `ownerId`) on its
@@ -103,8 +133,14 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
     retarget((loot) => loot.ownerEntity === entity, null);
   });
 
+  // M4.10 × M4.9 (merge review): a manual pickup deferred behind an automatic claim is a pickup
+  // intent like an approach walk, so a later own intent (move, stop, steer, attack, sit, cast) or
+  // death drops it too. Otherwise it would resume after the commit and override that intent (start
+  // its own walk after a `move_to`) or fail loudly as `held` for a character who sat down meanwhile.
   const cancel = (entity: number): void => {
-    if (world.exists(entity) && world.has(entity, LootApproach)) world.remove(entity, LootApproach);
+    if (!world.exists(entity)) return;
+    if (world.has(entity, LootApproach)) world.remove(entity, LootApproach);
+    if (world.has(entity, LootDeferred)) world.remove(entity, LootDeferred);
   };
   bus.on('movement.started', ({ entity }) => {
     if (world.exists(entity) && world.get(entity, MovePath)?.by === LOOT_MODULE_ID) return;
@@ -123,4 +159,8 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
   // plain `movement.stopped`); the player chose to cast, so the approach ends silently too. Instant
   // skills keep the walk and the approach.
   bus.on('skills.cast_started', ({ entity }) => cancel(entity));
+  // M6.2 × M5/M4.10: waystone travel and a GM teleport stop the walk the same way. Without this the
+  // walk would fail as `out_of_range` and a deferred pickup would start a walk that breaks the channel.
+  bus.on('travel.started', ({ entity }) => cancel(entity));
+  bus.on('gm.teleported', ({ entity }) => cancel(entity));
 }

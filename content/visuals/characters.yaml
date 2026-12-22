@@ -74,6 +74,85 @@ creatures:
     yaw_deg: 0
     tint: true
     clips: { idle: Rat_Idle, walk: Rat_Walk, run: Rat_Run, attack: Rat_Attack, death: Rat_Death }
+  # M6.2 (docs/milestones/M6.2.md §9.1): GLB creatures of the new regions (group `region`, fetched
+  # near where they live), neutral colours so the mob tint gives each mob its look.
+  snake:
+    asset: asset.creature_snake
+    height_m: 0.42
+    radius_m: 0.55
+    yaw_deg: 0
+    tint: true
+    # No death clip in the pack: Snake_Death is synthesised by the pipeline (roll and sink).
+    clips: { idle: Snake_Idle, walk: Snake_Walk, attack: Snake_Attack, death: Snake_Death }
+  frog:
+    asset: asset.creature_frog
+    height_m: 0.5
+    radius_m: 0.55
+    yaw_deg: 0
+    tint: true
+    # Toads hop: the jump loop is their walk.
+    clips: { idle: Frog_Idle, walk: Frog_Jump, attack: Frog_Attack, death: Frog_Death }
+  wasp:
+    asset: asset.creature_wasp
+    height_m: 0.7
+    radius_m: 0.55
+    yaw_deg: 0
+    tint: true
+    # Always flying: the flight loop serves idle and walk.
+    clips: { idle: Wasp_Flying, walk: Wasp_Flying, attack: Wasp_Attack, death: Wasp_Death }
+  stag:
+    asset: asset.creature_stag
+    height_m: 1.9
+    radius_m: 0.9
+    yaw_deg: 0
+    tint: true
+    clips:
+      {
+        idle: Idle,
+        walk: Walk,
+        run: Gallop,
+        attack: Attack_Headbutt,
+        hit: Idle_HitReact1,
+        death: Death,
+      }
+  deer:
+    asset: asset.creature_deer
+    height_m: 1.45
+    radius_m: 0.75
+    yaw_deg: 0
+    tint: true
+    clips:
+      {
+        idle: Idle,
+        walk: Walk,
+        run: Gallop,
+        attack: Attack_Headbutt,
+        hit: Idle_HitReact1,
+        death: Death,
+      }
+  fox:
+    asset: asset.creature_fox
+    height_m: 0.65
+    radius_m: 0.5
+    yaw_deg: 0
+    tint: true
+    clips:
+      { idle: Idle, walk: Walk, run: Gallop, attack: Attack, hit: Idle_HitReact1, death: Death }
+  bull:
+    asset: asset.creature_bull
+    height_m: 1.6
+    radius_m: 1
+    yaw_deg: 0
+    tint: true
+    clips:
+      {
+        idle: Idle,
+        walk: Walk,
+        run: Gallop,
+        attack: Attack_Headbutt,
+        hit: Idle_HitReact1,
+        death: Death,
+      }
 
 rules:
   # Player speed is 5 m/s (balance.movement.player_speed_mps): full speed plays `run`.

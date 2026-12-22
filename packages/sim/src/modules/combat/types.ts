@@ -34,6 +34,14 @@ export const COMBAT_ERRORS = {
   not_attackable: 'not_attackable',
   /** The target is dead. */
   target_dead: 'target_dead',
+  /**
+   * M4.9 (docs/milestones/M4.9.md §4.3): the attacker is held in place (`isMoveHeld`: seated) and
+   * the target is out of reach (`effectiveCombatStats.attackRange + balance.combat.range_tolerance_m`),
+   * so the attack would need an approach path. Checked in `startAutoAttack` after `checkTarget`;
+   * nothing changes (no AutoAttack, no Target change, no events, the character stays seated).
+   * The server reports it as protocol `out_of_range` with `i18nKey` `error.sit_stand_first`.
+   */
+  held: 'held',
 } as const;
 export type CombatError = (typeof COMBAT_ERRORS)[keyof typeof COMBAT_ERRORS];
 

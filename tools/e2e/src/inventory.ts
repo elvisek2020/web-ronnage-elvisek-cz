@@ -88,3 +88,105 @@ export function ownedDropsNear(
     .filter((drop) => distance(drop, near) <= radius)
     .sort((a, b) => distance(a, near) - distance(b, near) || a.id - b.id);
 }
+
+/** M4.10 loot timings (`balance.loot`, ADR 0035) the lifetime checks compare against. */
+export interface LootTimings {
+  protectS: number;
+  despawnS: number;
+  expiryWarningS: number;
+}
+
+/**
+ * M4.10: what one client saw of a single drop over time (`observe` it every poll with the drop's
+ * current state, undefined once it is gone). Times are local receipt times (ms).
+ */
+export class DropLifetime {
+  firstSeenAt: number | null = null;
+  /** State at the first sight (protection and owner, `expiring` must still be false). */
+  first: { ownerId: number; isProtected: boolean; expiring: boolean } | null = null;
+  /** First time the drop was no longer protected (`isProtected` false). */
+  unprotectedAt: number | null = null;
+  /** First time `expiring` was true. */
+  expiringAt: number | null = null;
+  /** First poll without the drop after it was seen. */
+  goneAt: number | null = null;
+
+  observe(drop: LootStateView | undefined, nowMs: number): void {
+    if (this.goneAt !== null) return;
+    if (drop === undefined) {
+      if (this.firstSeenAt !== null) this.goneAt = nowMs;
+      return;
+    }
+    if (this.firstSeenAt === null) {
+      this.firstSeenAt = nowMs;
+      this.first = {
+        ownerId: drop.ownerId,
+        isProtected: drop.isProtected,
+        expiring: drop.expiring,
+      };
+    }
+    if (!drop.isProtected && this.unprotectedAt === null) this.unprotectedAt = nowMs;
+    if (drop.expiring && this.expiringAt === null) this.expiringAt = nowMs;
+  }
+
+  get done(): boolean {
+    return this.goneAt !== null;
+  }
+}
+
+/**
+ * Problems of an untouched drop's lifetime (empty = ok). The drop was first seen at most
+ * `sightSlackMs` after it appeared, so lower bounds allow that much; it must be gone within
+ * `despawn_s` + `lateSlackMs` of the first sight (M4.10 §11: + 2 s). Pure.
+ */
+export function dropLifetimeProblems(
+  seen: DropLifetime,
+  rules: LootTimings,
+  ownerId: number,
+  slack: { sightSlackMs: number; lateSlackMs: number },
+): string[] {
+  const { firstSeenAt, first, unprotectedAt, expiringAt, goneAt } = seen;
+  if (firstSeenAt === null || first === null) return ['the drop was never seen'];
+  const problems: string[] = [];
+  const since = (at: number) => at - firstSeenAt;
+  const fmt = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+  if (first.ownerId !== ownerId || !first.isProtected) {
+    problems.push(
+      `at first sight ownerId ${first.ownerId} protected ${String(first.isProtected)}, expected owner ${ownerId} protected`,
+    );
+  }
+  if (first.expiring) problems.push('expiring already at first sight');
+  const protectMs = rules.protectS * 1000;
+  const warnMs = (rules.despawnS - rules.expiryWarningS) * 1000;
+  const despawnMs = rules.despawnS * 1000;
+  if (unprotectedAt === null) problems.push('the protection never ended');
+  else if (since(unprotectedAt) < protectMs - slack.sightSlackMs) {
+    problems.push(
+      `protection ended after ${fmt(since(unprotectedAt))}, protect_s ${rules.protectS}`,
+    );
+  } else if (since(unprotectedAt) > protectMs + slack.lateSlackMs) {
+    problems.push(
+      `protection ended only after ${fmt(since(unprotectedAt))}, protect_s ${rules.protectS}`,
+    );
+  }
+  if (expiringAt === null) problems.push('never showed expiring');
+  else if (since(expiringAt) < warnMs - slack.sightSlackMs) {
+    problems.push(
+      `expiring after ${fmt(since(expiringAt))}, expected from ${fmt(warnMs)} (despawn_s − expiry_warning_s)`,
+    );
+  }
+  if (goneAt === null) {
+    problems.push(`still there ${fmt(despawnMs + slack.lateSlackMs)} after the first sight`);
+  } else {
+    if (since(goneAt) < despawnMs - slack.sightSlackMs) {
+      problems.push(`vanished after ${fmt(since(goneAt))}, despawn_s ${rules.despawnS}`);
+    }
+    if (since(goneAt) > despawnMs + slack.lateSlackMs) {
+      problems.push(
+        `vanished only after ${fmt(since(goneAt))}, expected within despawn_s ${rules.despawnS} + ${fmt(slack.lateSlackMs)}`,
+      );
+    }
+    if (expiringAt !== null && goneAt < expiringAt) problems.push('vanished before expiring');
+  }
+  return problems;
+}

@@ -6,7 +6,7 @@ import { InZone, Position } from '../spatial';
 import { isSkillReady, useSkill } from '../skills';
 import { mobTemplateOf } from '../spawn';
 import { Faction, healFull, isAlive } from '../vitals';
-import { Brain, March } from './components';
+import { Brain, Dormant, March } from './components';
 import {
   AI_MOVE_BY,
   AI_THINK_SECTION,
@@ -14,7 +14,7 @@ import {
   MARCH_ARRIVED_M,
   WANDER_PATH_RADII,
 } from './constants';
-import { distance, haltWander, planHome, shouldFlee, startFlee } from './helpers';
+import { distance, haltWander, planHome, shouldFlee, startFlee, writeBrain } from './helpers';
 
 const TWO_PI = 2 * Math.PI;
 
@@ -200,18 +200,84 @@ function decide(
   }
 }
 
+/**
+ * M6.2 (§7.2): AOI cells (`balance.aoi.cell_size_m`) that contain a living player, per zone, built
+ * once per think run from the player candidates. Cell key = `row * 65536 + col` (zones are at most
+ * 1024 m, so a column never reaches 65536 even with 1 m cells).
+ */
+type OccupiedCells = Map<string, Set<number>>;
+
+function occupiedCells(candidates: readonly Candidate[], cellSize: number): OccupiedCells {
+  const cells: OccupiedCells = new Map();
+  for (const c of candidates) {
+    let zone = cells.get(c.zoneId);
+    if (!zone) {
+      zone = new Set();
+      cells.set(c.zoneId, zone);
+    }
+    zone.add(Math.floor(c.z / cellSize) * 65536 + Math.floor(c.x / cellSize));
+  }
+  return cells;
+}
+
+/** True when an occupied cell of the zone lies within `radius` cells (Chebyshev) of (x, z). */
+function playerNear(
+  occupied: OccupiedCells,
+  zoneId: string,
+  x: number,
+  z: number,
+  cellSize: number,
+  radius: number,
+): boolean {
+  const zone = occupied.get(zoneId);
+  if (!zone || zone.size === 0) return false;
+  const col = Math.floor(x / cellSize);
+  const row = Math.floor(z / cellSize);
+  for (let r = row - radius; r <= row + radius; r++) {
+    for (let c = col - radius; c <= col + radius; c++) {
+      if (zone.has(r * 65536 + c)) return true;
+    }
+  }
+  return false;
+}
+
 function think(ctx: SimContext): void {
   const { world, clock, content } = ctx;
   const now = clock.nowMs;
   let cached: Candidate[] | null = null;
   const candidates = (): Candidate[] => (cached ??= playerCandidates(ctx));
+  // M6.2: mob dormancy (absent config = every due mob decides, exactly as before).
+  const dormancy = content.balance.ai.dormancy;
+  const cellSize = content.balance.aoi.cell_size_m;
+  const radiusCells = dormancy ? Math.ceil(dormancy.radius_m / cellSize) : 0;
+  let occupied: OccupiedCells | null = null;
 
   for (const mob of world.query(Brain, Position)) {
     const brain = world.get(mob, Brain);
     if (!brain || now < brain.nextThinkMs || !isAlive(world, mob)) continue;
     const template = mobTemplateOf(world, content, mob);
     if (!template) continue;
-    world.add(mob, Brain, decide(ctx, mob, brain, template, candidates));
+    if (
+      dormancy &&
+      brain.state === 'idle' &&
+      !world.has(mob, March) &&
+      !isMoving(world, mob) &&
+      autoAttackTargetOf(world, mob) === null
+    ) {
+      const pos = world.require(mob, Position);
+      const zoneId = world.get(mob, InZone)?.zoneId;
+      occupied ??= occupiedCells(candidates(), cellSize);
+      if (
+        zoneId === undefined ||
+        !playerNear(occupied, zoneId, pos.x, pos.z, cellSize, radiusCells)
+      ) {
+        // Skip the decision: no rng draw, no path, no aggro scan.
+        world.add(mob, Brain, { ...brain, nextThinkMs: now + dormancy.think_interval_ms });
+        if (!world.has(mob, Dormant)) world.add(mob, Dormant, { sinceMs: now });
+        continue;
+      }
+    }
+    writeBrain(ctx, mob, decide(ctx, mob, brain, template, candidates));
   }
 }
 
@@ -220,6 +286,11 @@ function think(ctx: SimContext): void {
  * `profiled(ctx, AI_THINK_SECTION, ...)`; each alive mob whose `nextThinkMs` passed decides:
  * leash / return home / aggro scan / wander (M3.md §5.6); M7: flee and mob skills while engaged,
  * the end of a flight; M5.1: an idle marching mob walks to its march goal instead of wandering.
+ * M6.2 (`balance.ai.dormancy`): an idle, standing, non-marching mob without an auto-attack target
+ * and with no living player in the AOI cells within `ceil(radius_m / cell_size_m)` (Chebyshev)
+ * skips its decision (no rng draw), is marked `Dormant` and thinks again after the dormancy
+ * `think_interval_ms`; the next decision (or an engagement by a hit, taunt, pack call or debuff)
+ * wakes it.
  */
 export const thinkSystem: SystemDef = {
   id: 'ai.think',

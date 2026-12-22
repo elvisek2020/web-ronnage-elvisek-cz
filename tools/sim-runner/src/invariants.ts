@@ -24,9 +24,11 @@ import {
   Mob,
   EventMob,
   eventRunOf,
+  MoveHold,
   MovePath,
   MoveSpeed,
   Position,
+  REST_HOLD,
   Run,
   runStateOf,
   Sitting,
@@ -135,11 +137,20 @@ function ownSpeed(world: Simulation['world'], entity: EntityId, tick: number): n
   );
 }
 
-/** Entities teleported by `vitals.respawn` in this tick (exempt from `speed_bounded`). */
+/**
+ * Entities teleported by `vitals.respawn` in this tick (exempt from `speed_bounded`); M6.2: also
+ * `movement.teleported` (waystone jump, respawn point) and `gm.teleported`.
+ */
 function respawnedIn(report: TickReport): Set<EntityId> {
   const respawned = new Set<EntityId>();
   for (const event of report.events) {
-    if (event.type === 'vitals.respawned') respawned.add(event.payload.entity);
+    if (
+      event.type === 'vitals.respawned' ||
+      event.type === 'movement.teleported' ||
+      event.type === 'gm.teleported'
+    ) {
+      respawned.add(event.payload.entity);
+    }
   }
   return respawned;
 }
@@ -497,8 +508,10 @@ export function sittingRegistered(world: Simulation['world']): boolean {
 
 /**
  * `sit_consistent` (M4.8.md §5.6, ADR 0025): a seated entity (`Sitting`) is never `Dead`, never
- * walks a `MovePath` and never steers actively (sitting stops all three, and death, an own path or
- * a new steering intent stand the character up in the same tick).
+ * walks a `MovePath` and never steers actively (sitting stops all three, death stands the
+ * character up in the same tick). M4.9 (stand up first, M4.9.md §4.7): a seated entity is held in
+ * place (`MoveHold` contains the `rest` holder), and a `rest` hold without `Sitting` is an orphan
+ * (every stand-up lifts it).
  */
 function sitConsistent(): Invariant {
   return {
@@ -506,12 +519,22 @@ function sitConsistent(): Invariant {
     check({ world }) {
       if (!sittingRegistered(world)) return null;
       const steering = steerRegistered(world);
+      // M4.9: a stand-in movement module may not register `MoveHold`.
+      const holding = registered(world, MoveHold);
       const offenders: string[] = [];
       for (const entity of world.query(Sitting)) {
         if (world.has(entity, Dead)) offenders.push(`#${entity} seated while Dead`);
         if (world.has(entity, MovePath)) offenders.push(`#${entity} seated with a MovePath`);
         if (steering && steerStateOf(world, entity)?.active === true) {
           offenders.push(`#${entity} seated while steering`);
+        }
+        if (holding && !(world.get(entity, MoveHold)?.by.includes(REST_HOLD) ?? false)) {
+          offenders.push(`#${entity} seated without the rest hold`);
+        }
+      }
+      for (const entity of holding ? world.query(MoveHold) : []) {
+        if (world.require(entity, MoveHold).by.includes(REST_HOLD) && !world.has(entity, Sitting)) {
+          offenders.push(`#${entity} rest hold while standing`);
         }
       }
       return offenders.length === 0 ? null : `inconsistent sitting: ${listed(offenders)}`;
@@ -629,13 +652,46 @@ function noStaleClaim(): Invariant {
 }
 
 /**
- * Fresh instances of the M5 inventory invariants (docs/milestones/M5.md §7). `service` gives the
- * fake InventoryService once the scenario attached it (undefined before: the checks pass).
+ * `loot_lifetime` (M4.10, ADR 0035, docs/milestones/M4.10.md §4.6): at the end of a tick no
+ * unclaimed drop exists at or past its `despawnAtMs` (a claimed one waits for its commit), and
+ * every drop inside its last `balance.loot.expiry_warning_s` was warned (`expiryWarned`, event
+ * `loot.expiring`).
+ */
+function lootLifetime(): Invariant {
+  return {
+    id: 'loot_lifetime',
+    check({ world, clock, content }) {
+      const now = clock.nowMs;
+      const warningMs = content.balance.loot.expiry_warning_s * 1000;
+      const offenders: string[] = [];
+      for (const entity of world.query(Loot)) {
+        const loot = world.require(entity, Loot);
+        if (loot.claimMutationId === null && now >= loot.despawnAtMs) {
+          offenders.push(`#${entity} ${now - loot.despawnAtMs} ms past its despawn time`);
+        }
+        if (!loot.expiryWarned && now >= loot.despawnAtMs - warningMs) {
+          offenders.push(`#${entity} not flagged expiring`);
+        }
+      }
+      return offenders.length === 0 ? null : `loot lifetime: ${listed(offenders)}`;
+    },
+  };
+}
+
+/**
+ * Fresh instances of the M5 inventory invariants (docs/milestones/M5.md §7) and the M4.10
+ * `loot_lifetime`. `service` gives the fake InventoryService once the scenario attached it
+ * (undefined before: the checks pass).
  */
 export function createInventoryInvariants(service: {
   get(): AutoCommitInventory | undefined;
 }): Invariant[] {
-  return [ledgerMatchesInventory(service), lootCommittedOnce(service), noStaleClaim()];
+  return [
+    ledgerMatchesInventory(service),
+    lootCommittedOnce(service),
+    noStaleClaim(),
+    lootLifetime(),
+  ];
 }
 
 /**

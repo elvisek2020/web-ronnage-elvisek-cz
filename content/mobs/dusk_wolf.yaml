@@ -1,0 +1,25 @@
+# M6.2 (dusk_forest, docs/world/greenhollow-world.md §9): Dusk wolf: hunts in packs.
+# Stats: the M6.2 ladder (bible §9.3) tuned by duels against a warden with the previous gear
+# tier (tools/sim-runner tempo.test.ts): hp 0.7 × 32·L^1.25, patk 5 + 2.4·L, pdef 3 + 2.4·L,
+# xp 18·L^1.45, sp xp/12, scaled by the archetype (wolf) and rank (normal).
+id: mob.dusk_wolf
+name_key: mob.dusk_wolf.name
+level: 11
+appearance: { model: wolf, color: '#3b3f4a', scale: 1.1 }
+stats:
+  {
+    hp: 450,
+    mp: 0,
+    patk: 31,
+    pdef: 29,
+    matk: 0,
+    mdef: 24,
+    atk_speed: 1.2,
+    move_speed: 5.6,
+    attack_range: 1.7,
+  }
+ai: { type: aggressive, aggro_range: 6, leash_range: 26, pack_call: { radius_m: 12 } }
+xp: 582
+sp: 49
+drop_table: drop.dusk_wolf
+respawn_s: 30

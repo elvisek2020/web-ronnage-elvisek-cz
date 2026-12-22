@@ -17,7 +17,12 @@ export const REST_I18N_KEYS = [
   'ui.rest.sit',
   'ui.rest.stand',
   'ui.rest.button_hint',
-  'ui.rest.indicator',
+  // M4.9: nameplate label while seated and the "stand up first" notice (the HUD indicator
+  // `ui.rest.indicator` was removed). `error.sit_stand_first` = protocol SIT_STAND_FIRST_I18N_KEY.
+  'ui.rest.label_self',
+  'ui.rest.label_other',
+  'ui.rest.stand_first',
+  'error.sit_stand_first',
   'ui.rest.stood_up_attacked',
   'ui.rest.chat_help',
 ] as const;

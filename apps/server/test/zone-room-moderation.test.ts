@@ -102,6 +102,8 @@ describe('authenticateZoneJoin moderation profile', () => {
         findOwned: (a, c) => Promise.resolve(a === accountId && c === record.id ? record : null),
         create: () => Promise.reject(new Error('not used')),
         saveState: () => Promise.resolve({ ok: false, reason: 'not_found' }),
+        firstCharacterIdOfAccount: () => Promise.resolve(null),
+        softDelete: () => Promise.resolve({ ok: false, reason: 'not_found' }),
       },
       emailGate: {
         status: () => {

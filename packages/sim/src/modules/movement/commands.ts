@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { CommandHandler, CommandResult } from '../../core';
 import { endSteering, planMove, resetSteering, resolveMover, stopWalking } from './api';
-import { Immobile, MovePath, Steer } from './components';
+import { Immobile, MoveHold, MovePath, Steer } from './components';
 import {
   MOVEMENT_COMMANDS,
   MOVEMENT_ERRORS,
@@ -80,6 +80,9 @@ export const stopCommand: CommandHandler<StopPayload> = {
  *    intent; ok;
  * 5. a new `seq` with an angle while `Immobile`: an active old intent ends (`immobile`), the new one
  *    is stored as ended (`immobile`) and refused with `immobile`;
+ * 5b. M4.9 (ADR 0025 addendum): the same while `MoveHold` (seated), refused with `held`: no
+ *    `movement.steer_intent` / `steer_started`, so `rest` never stands the character up, and the
+ *    stored ended intent makes its heartbeats no-ops (step 3), so they never revive it either;
  * 6. a new `seq` with an angle: a running path stops (`movement.stopped {reason: 'steered'}`), the
  *    intent becomes active (steps restart at 0) and `movement.steer_started` is emitted when the
  *    entity was not steering before; `movement.steer_intent` is emitted for every such intent
@@ -125,6 +128,12 @@ export const steerCommand: CommandHandler<SteerPayload> = {
       endSteering(ctx, entity, 'immobile');
       world.add(entity, Steer, { ...standing, ended: 'immobile' });
       return reject(MOVEMENT_ERRORS.immobile);
+    }
+    // 5b. held in place (seated, M4.9)
+    if (world.has(entity, MoveHold)) {
+      endSteering(ctx, entity, 'immobile');
+      world.add(entity, Steer, { ...standing, ended: 'immobile' });
+      return reject(MOVEMENT_ERRORS.held);
     }
     // 6. steer
     if (world.has(entity, MovePath)) stopWalking(ctx, mover, 'steered');

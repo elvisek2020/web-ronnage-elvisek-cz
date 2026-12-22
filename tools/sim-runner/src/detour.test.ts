@@ -93,9 +93,11 @@ describe('partial paths on the real map (M4.2)', () => {
       ok: false,
       reason: MOVEMENT_ERRORS.detour,
     });
-    expect(click({ x: 112, z: 250 }, { x: 126, z: 250 }).result).toEqual({
-      ok: false,
-      reason: MOVEMENT_ERRORS.detour,
-    });
+  });
+
+  it('M6.2: the brook gorge opened the old south edge, so the stream pair is walkable now', () => {
+    // Until M6.2 (112, 250) -> (126, 250) crossed the stream at the 256 m border and was a
+    // `detour`; the Potoční soutěska pass (docs/milestones/M6.2.md §3.1) leads round it.
+    expect(click({ x: 112, z: 250 }, { x: 126, z: 250 }).result).toEqual({ ok: true });
   });
 });

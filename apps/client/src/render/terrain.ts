@@ -8,7 +8,6 @@
  */
 import {
   GROUND_TYPES,
-  decodeGroundRuns,
   type EnvironmentVisuals,
   type GroundType,
   type WorldVisuals,
@@ -31,6 +30,19 @@ import {
   type Texture,
 } from 'three';
 import type { AssetRegistry } from './assets/asset-registry';
+import {
+  FLAT_TYPES,
+  FORD_BED_Y,
+  FORD_SURFACE_Y,
+  GROUND_COLORS,
+  GROUND_HEIGHT_AMPLITUDE,
+  WATER_BED_Y,
+  WATER_SURFACE_Y,
+  decodeGround,
+  groundTypeAt,
+  hash01,
+  type GroundField,
+} from './world/ground-palette';
 import { textureAnisotropy } from './renderer';
 import {
   addSplatAttributes,
@@ -40,6 +52,7 @@ import {
   planTerrainShader,
   type TerrainShaderPlan,
 } from './world/terrain-material';
+import type { TerrainHeights } from './world/terrain-heights';
 import {
   createWaterMaterial,
   waterDepthField,
@@ -47,42 +60,38 @@ import {
   type WaterMaterial,
 } from './world/water-material';
 
-/** Base colour per ground type (water = the visible bed under the translucent surface). */
-export const GROUND_COLORS: Readonly<Record<GroundType, number>> = {
-  grass: 0x6f9a4a,
-  forest: 0x4f7d3b,
-  dirt: 0xa98d5f,
-  cobble: 0x9c968b,
-  water: 0x3a5f6e,
-  rock: 0x8c8b85,
-  bridge: 0x8b6b47,
-  // Light sand: seen through the pale ford surface it reads sandy blue, far lighter than the stream.
-  ford: 0xb09766,
-};
+// M6.2: the palette, hash and ground grid moved to world/ground-palette.ts (no import cycle with
+// the world terrain); re-exported here for the M4.3 callers and tests.
+export {
+  FLAT_TYPES,
+  FORD_BED_Y,
+  FORD_SURFACE_Y,
+  GROUND_COLORS,
+  GROUND_HEIGHT_AMPLITUDE,
+  WATER_BED_Y,
+  WATER_SURFACE_Y,
+  decodeGround,
+  groundTypeAt,
+  hash01,
+  type GroundField,
+} from './world/ground-palette';
 
-/** Half range of the cosmetic height noise per ground type (m); paths and the bridge stay flat. */
-export const GROUND_HEIGHT_AMPLITUDE: Readonly<Record<GroundType, number>> = {
-  grass: 0.15,
-  forest: 0.15,
-  rock: 0.4,
-  dirt: 0,
-  cobble: 0,
-  bridge: 0,
-  water: 0,
-  ford: 0,
-};
+// M6.2 (docs/milestones/M6.2.md §3.3, §10.2): the one height model of the client. The world scene
+// draws `world/world-terrain.ts` from it; `buildTerrain` below stays the M4.3 single-mesh terrain.
+export {
+  createTerrainHeights,
+  type BiomeField,
+  type TerrainHeights,
+} from './world/terrain-heights';
 
-/** Ground types that force a vertex to height 0 (walkways read better flat). */
-const FLAT_TYPES: ReadonlySet<GroundType> = new Set(['dirt', 'cobble', 'bridge']);
+/**
+ * M6.2: THE surface height of the client (§3.3): height field + M4.3 cosmetic noise, never below
+ * the water surface. `WorldScene.heightAt` is this function of the zone's height model.
+ */
+export function heightAt(heights: TerrainHeights, x: number, z: number): number {
+  return heights.surfaceAt(x, z);
+}
 
-/** Height of every vertex that touches a water cell (the stream bed). */
-export const WATER_BED_Y = -0.6;
-/** Height of the translucent water surface. */
-export const WATER_SURFACE_Y = -0.15;
-/** Height of every vertex that touches a ford cell but no deep water (the shallow bed). */
-export const FORD_BED_Y = -0.12;
-/** Height of the thin translucent surface over the ford (above its bed, figures wade in it). */
-export const FORD_SURFACE_Y = -0.04;
 /** Relative brightness jitter of vertex colours (±). */
 const COLOR_JITTER = 0.07;
 
@@ -94,38 +103,6 @@ const STONE_Z_SALT = 5;
 const STONE_SIZE_SALT = 6;
 /** Share of ford cells with a stepping stone (deterministic per cell). */
 const STONE_CHANCE = 0.3;
-
-/**
- * Deterministic hash of two integers (and a salt) to [0, 1). Same inputs give the same value on
- * every load, so the decoration never flickers between sessions.
- */
-export function hash01(a: number, b: number, salt = 0): number {
-  let h = Math.imul(a | 0, 0x27d4eb2d) ^ Math.imul(b | 0, 0x165667b1) ^ Math.imul(salt, 0x9e3779b1);
-  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4_294_967_296;
-}
-
-/** Decoded ground grid: one palette index per cell, row-major. */
-export interface GroundField {
-  readonly cols: number;
-  readonly rows: number;
-  readonly cellSize: number;
-  readonly palette: readonly GroundType[];
-  readonly cells: Uint8Array;
-}
-
-export function decodeGround(scene: ZoneScene): GroundField {
-  const { cols, rows, cell_size_m: cellSize, palette, runs } = scene.ground;
-  return { cols, rows, cellSize, palette, cells: decodeGroundRuns(runs, cols * rows) };
-}
-
-/** Ground type of cell (col, row), or null outside the grid. */
-export function groundTypeAt(field: GroundField, col: number, row: number): GroundType | null {
-  if (col < 0 || row < 0 || col >= field.cols || row >= field.rows) return null;
-  return field.palette[field.cells[row * field.cols + col] as number] ?? null;
-}
 
 /** Ground types of the (up to four) cells sharing vertex (ix, iz); vertex (0, 0) is the NW corner. */
 export function vertexGroundTypes(field: GroundField, ix: number, iz: number): GroundType[] {

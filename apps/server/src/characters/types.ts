@@ -46,7 +46,18 @@ export interface NewCharacterInput {
 }
 
 export type CreateCharacterResult =
-  { ok: true; character: CharacterRecord } | { ok: false; reason: 'name_taken' | 'limit_reached' };
+  | {
+      ok: true;
+      character: CharacterRecord;
+      /**
+       * M4.9: the account had no character before this insert (counted under the account row
+       * lock). The newcomer funnel counts `character_created` only for an account's first
+       * character (docs/milestones/M4.9.md §9). M4.11: deleted characters count too (the account
+       * had no character row at all, ADR 0042 §telemetry), so delete + create never counts again.
+       */
+      firstOfAccount: boolean;
+    }
+  | { ok: false; reason: 'name_taken' | 'limit_reached' };
 
 /** What the zone room saves (on leave, autosave, shutdown). */
 export interface CharacterStateUpdate {
@@ -74,16 +85,49 @@ export interface CharacterStateUpdate {
 export type SaveCharacterResult =
   { ok: true; version: number } | { ok: false; reason: 'version_conflict' | 'not_found' };
 
+/**
+ * M4.11 (ADR 0042): verdict of the synchronous `decide` callback of `softDelete`, taken while the
+ * account and character rows are locked.
+ */
+export type DeleteDecision = 'ok' | 'confirm_mismatch' | 'online';
+
+export type SoftDeleteResult =
+  | { ok: true; character: CharacterRecord }
+  | { ok: false; reason: 'not_found' | 'confirm_mismatch' | 'online' };
+
 export interface CharacterRepository {
-  /** Oldest first. */
+  /** Live characters only (M4.11: `deleted_at IS NULL`), oldest first. */
   listByAccount(accountId: string): Promise<CharacterRecord[]>;
-  /** Null when the character does not exist or belongs to another account. */
+  /**
+   * Null when the character does not exist, belongs to another account or (M4.11) is deleted, so
+   * a deleted id joins as 4005.
+   */
   findOwned(accountId: string, characterId: string): Promise<CharacterRecord | null>;
   /**
-   * In one transaction: lock the account row (`SELECT … FOR UPDATE`), count its characters
-   * (`limit_reached` when >= maxPerAccount), insert (`name_taken` on the name_key unique index).
+   * In one transaction: lock the account row (`SELECT … FOR UPDATE`), count its live characters
+   * (`limit_reached` when >= maxPerAccount), insert (`name_taken` on the unique index of live
+   * name keys, M4.11 `character_name_key_live_uq`).
    */
   create(input: NewCharacterInput, maxPerAccount: number): Promise<CreateCharacterResult>;
   /** `UPDATE … SET …, version = version + 1 WHERE id = ? AND version = ?` (PRD §8). */
   saveState(update: CharacterStateUpdate): Promise<SaveCharacterResult>;
+  /**
+   * M4.11 (telemetry, ADR 0042): id of the account's oldest character ever (`created_at`, `id`),
+   * deleted ones included; null when the account never had one.
+   */
+  firstCharacterIdOfAccount(accountId: string): Promise<string | null>;
+  /**
+   * M4.11 (ADR 0042, docs/milestones/M4.11.md §8.2): one transaction: lock the account row (the
+   * same lock as `create`, so a delete and a create of one account serialise and the live count
+   * stays true), lock the live character row of that account (none → `not_found`), call
+   * `decide(record)` synchronously (no await between the lock and the update), and on `ok` set
+   * `deleted_at = now(), updated_at = now(), version = version + 1` and delete the character's
+   * `character_hotbar` rows. Nothing else is deleted (items, ledger, loot claims, audit, reports
+   * and event history stay).
+   */
+  softDelete(
+    accountId: string,
+    characterId: string,
+    decide: (record: CharacterRecord) => DeleteDecision,
+  ): Promise<SoftDeleteResult>;
 }
