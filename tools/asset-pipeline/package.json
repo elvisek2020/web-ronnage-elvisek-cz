@@ -10,6 +10,7 @@
     "build": "tsx src/cli.ts build",
     "check": "tsx src/cli.ts check",
     "credits": "tsx src/cli.ts credits",
+    "icons": "tsx src/cli.ts icons",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --root ../.. --project asset-pipeline"
   },

@@ -18,7 +18,17 @@ export { dormantMobCount, isDormant, setMarchGoal } from './api';
 export const aiModule: GameModule = {
   id: 'ai',
   // M7 (ADR 0031 §15): `effects` (debuffs engage idle mobs) and `skills` (taunt, mob skills).
-  dependsOn: ['spatial', 'movement', 'vitals', 'combat', 'spawn', 'effects', 'skills'],
+  // M4.13: `progression` (the level of the enemy decides whether a mob evades).
+  dependsOn: [
+    'spatial',
+    'movement',
+    'vitals',
+    'combat',
+    'spawn',
+    'effects',
+    'progression',
+    'skills',
+  ],
   contentSchemas: {
     mobs: z.record(z.string(), MobSchema),
     skills: z.record(z.string(), SkillSchema),

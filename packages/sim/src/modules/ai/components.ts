@@ -1,8 +1,8 @@
 import { defineComponent, type EntityId } from '../../core';
 
 /**
- * What a mob is doing (M3.md §5.6). M7: `fleeing` = running away at low HP (`ai.flee`), then
- * `returning`.
+ * What a mob is doing (M3.md §5.6). `fleeing` = the short scare of a wounded mob (`ai.flee`, M7);
+ * M4.13 (ADR 0046): it then turns back to its enemy (`engaged`), or walks home when it has none.
  */
 export type BrainState = 'idle' | 'engaged' | 'returning' | 'fleeing';
 
@@ -16,10 +16,24 @@ export interface Brain {
   nextThinkMs: number;
   /** Next `clock.nowMs` at which an idle mob may start a stroll. */
   nextWanderMs: number;
-  /** Current enemy while engaged. */
+  /** Current enemy while engaged; while `fleeing` the last living attacker (M4.13). */
   enemy: EntityId | null;
-  /** M7: while `fleeing`, the `clock.nowMs` at which the flight ends at the latest (0 otherwise). */
+  /** M7: while `fleeing`, the `clock.nowMs` at which the scare ends at the latest (0 otherwise). */
   fleeUntilMs: number;
+  /**
+   * M4.13: the one scare of this fight is used up. Cleared when a mob at full health is hit, i.e.
+   * when a new fight starts.
+   */
+  scared: boolean;
+  /** M4.13: `clock.nowMs` of the last damage from another living entity (−Infinity at spawn). */
+  provokedAtMs: number;
+  /**
+   * M4.13: `clock.nowMs` of the mob's last own swing, or of the start of the fight (a hit or an aggro
+   * at full health); −Infinity at spawn. Tells for how long it could not get at its enemy.
+   */
+  struckAtMs: number;
+  /** M4.13: it gave up on a much weaker enemy it cannot get at: healed, deaf to hits until home. */
+  evading: boolean;
 }
 export const Brain = defineComponent<Brain>('ai.brain');
 

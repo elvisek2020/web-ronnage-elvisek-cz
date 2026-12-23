@@ -1,5 +1,5 @@
 import type { EntityId, SimContext } from '../../core';
-import { setSpeedFactor } from '../movement';
+import { endRoute, setSpeedFactor } from '../movement';
 import { Run } from './components';
 
 /**
@@ -34,10 +34,12 @@ export function applyRun(ctx: SimContext, entity: EntityId, before: Run, next: R
 }
 
 /**
- * @internal Combat lockout (M4.5.md §6.3): raises `lockedUntilMs` to now +
+ * @internal A hit dealt or taken (also a miss): ends the rest of a long walk (M4.15, ADR 0048: the
+ * character finishes the leg it is on) and locks running. Combat lockout (M4.5.md §6.3): raises `lockedUntilMs` to now +
  * `run_combat_lockout_s` for an entity with `Run`; nothing when the lockout is 0.
  */
 export function lockRun(ctx: SimContext, entity: EntityId): void {
+  endRoute(ctx, entity, 'combat');
   const lockoutMs = ctx.content.balance.movement.run_combat_lockout_s * 1000;
   if (lockoutMs <= 0 || !ctx.world.exists(entity)) return;
   const run = ctx.world.get(entity, Run);

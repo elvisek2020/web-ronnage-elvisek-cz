@@ -32,9 +32,16 @@ export function pathLength(points: readonly number[]): number {
   return length;
 }
 
-/** How long walking a path may take: length / speed plus `slackMs`. */
+/** Where a `path` answer leads: M4.15 the destination of a long walk, else the last point. */
+export function walkGoal(path: PathMessage): Point {
+  return path.route ? { x: path.route.x, z: path.route.z } : pathEnd(path.points);
+}
+
+/** How long walking a path (M4.15: the whole long walk) may take: length / speed plus `slackMs`. */
 export function walkTimeoutMs(path: PathMessage, slackMs: number): number {
-  const walk = path.speed > 0 ? (pathLength(path.points) / path.speed) * 1000 : 0;
+  // The route length is an estimate (±12 %).
+  const metres = path.route ? path.route.remainingM * 1.15 : pathLength(path.points);
+  const walk = path.speed > 0 ? (metres / path.speed) * 1000 : 0;
   return Math.ceil(walk) + slackMs;
 }
 

@@ -1,10 +1,11 @@
 /**
- * A mob figure (M4.3 §7.5): the procedural creature, swapped in place for its GLB model (wolf)
- * once that loaded. The GLB loads lazily, on the first mob of that model in the area of interest
+ * A mob figure (M4.3 §7.5): its GLB model once that loaded, else the procedural creature. The GLB loads lazily, on the first mob of that model in the area of interest
  * (shared registry cache); it is scaled to `height_m` (the parent applies the mob scale), turned
  * by `yaw_deg`, optionally tinted with the mob colour, and animated by the same state machine as
  * the characters with the creature's own clips. The procedural creature (walk bob, leg swing,
- * lunge, fall) is the fallback while loading, on errors and with `models: false`.
+ * lunge, fall) is the look of creatures without a model, of `models: false` and of a failed load.
+ * M4.15: while the model loads no body is drawn (nameplate, ring and picking work); it then fades
+ * in, unless it was cached or the world is covered (same rules as `character-figure.ts`).
  */
 import type { CreatureClip } from '@ronnage/content-schema';
 import { type AnimationClip, Box3, Color, Group, type Material, Mesh } from 'three';
@@ -18,11 +19,12 @@ import type { RenderCatalog } from '../assets/catalog';
 import { buildCreature, paletteColor, poseLegs, type Creature } from '../creatures';
 import { EntityFx } from '../entity-fx';
 import { bobOffset, bobPhaseStep } from '../walk-bob';
+import { worldCovered } from '../world-cover';
 import { deadElapsedS } from './anim-state';
 import { Animator, type ClipSet } from './animator';
 import { resolveCreature, type CreatureModelVisual } from './creature-render';
 import { setCullingSphere } from './culling';
-import { animRulesOf, figureRulesOf } from './figure-rules';
+import { animRulesOf, figureRulesOf, STAND_IN_AFTER_S } from './figure-rules';
 
 const BOB_FADE_RATE = 10;
 const SNAP_M = 2;
@@ -87,6 +89,9 @@ export class CreatureFigure {
   private bobPhase = 0;
   private bobAmount = 0;
   private castShadow = true;
+  /** M4.15: the model is loading and the procedural body is kept hidden meanwhile. */
+  private waiting = false;
+  private waitedS = 0;
 
   constructor(
     model: string,
@@ -99,6 +104,8 @@ export class CreatureFigure {
     this.proceduralFx = new EntityFx(this.procedural.body, this.procedural.materials, true);
     this.root.add(this.procedural.body);
     this.models = options.models;
+    // Only a new figure waits hidden: a body already on screen stays until the next one is in.
+    this.setWaiting(true);
     this.requestModel();
   }
 
@@ -118,6 +125,11 @@ export class CreatureFigure {
 
   get modelShown(): boolean {
     return this.instance !== null;
+  }
+
+  /** M4.15: true when a body is drawn (false while the model of a new figure loads). */
+  get bodyShown(): boolean {
+    return !this.waiting;
   }
 
   get animated(): boolean {
@@ -174,6 +186,7 @@ export class CreatureFigure {
     full: boolean,
   ): void {
     this.lastNowMs = nowMs;
+    if (this.waiting && (this.waitedS += dtS) >= STAND_IN_AFTER_S) this.setWaiting(false);
     if (this.instance) {
       const walked = walkedM < SNAP_M ? walkedM : 0;
       // Thresholds are tuned for characters: compare the speed at mob scale 1.
@@ -215,20 +228,26 @@ export class CreatureFigure {
     }
     const cached = this.options.registry.peekModel(visual.assetId);
     if (cached) {
-      this.showModel(cached, visual);
+      this.showModel(cached, visual, false);
       return;
     }
     this.options.registry.model(visual.assetId).then(
       (loaded) => {
-        if (token === this.loading && !this.disposed) this.showModel(loaded, visual);
+        if (token === this.loading && !this.disposed) this.showModel(loaded, visual, this.waiting);
       },
       () => {
-        // Logged once by the registry; the procedural creature stays.
+        // Logged once by the registry; the procedural creature is the fallback.
+        if (token === this.loading && !this.disposed) this.dropModel();
       },
     );
   }
 
-  private showModel(loaded: LoadedModel, visual: CreatureModelVisual): void {
+  private setWaiting(waiting: boolean): void {
+    this.waiting = waiting;
+    this.procedural.body.visible = !waiting && this.instance === null;
+  }
+
+  private showModel(loaded: LoadedModel, visual: CreatureModelVisual, late: boolean): void {
     this.dropModel(false);
     const clips = creatureClips(loaded.animations, visual.clips);
     if (!clips.idle) return;
@@ -266,7 +285,8 @@ export class CreatureFigure {
       visual.heightM / 2,
       Math.max(visual.heightM, visual.radiusM * 2) * CREATURE_CULL_FACTOR,
     );
-    this.procedural.body.visible = false;
+    this.setWaiting(false);
+    if (late && !worldCovered()) fx.fadeIn();
     if (!this.castShadow) this.applyCastShadow();
     animator.update(0, 0, 0, this.dead, true);
     this.options.onModelChange?.();
@@ -288,12 +308,15 @@ export class CreatureFigure {
 
   private dropModel(notify = true): void {
     const instance = this.instance;
-    if (!instance) return;
+    if (!instance) {
+      this.setWaiting(false);
+      return;
+    }
     instance.animator.dispose();
     instance.object.removeFromParent();
     disposeClone(instance.object);
     this.instance = null;
-    this.procedural.body.visible = true;
+    this.setWaiting(false);
     if (notify) this.options.onModelChange?.();
   }
 }

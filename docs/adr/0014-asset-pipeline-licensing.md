@@ -89,6 +89,10 @@ a první vstup do světa má být rychlý.
 
 ## Důsledky
 
+- _Dodatek M4.15:_ balíček může být i vlastní dílo projektu (`own: true` v receptu i v manifestu, malované
+  ikony). Licence je `LicenseRef-RonnAge` (vlastní dílo, práva vyhrazena; veřejně ho uvolnit smí
+  jen vlastník projektu), důkazem je ručně psané prohlášení
+  s původem a SHA-256 zdrojových souborů v `content/licenses/`; stahování ani `assets/vendor/` se netýká.
 - Kdo přidává asset: schválené stažení (jen se souhlasem uživatele) → důkaz v `_evidence` →
   recept → `pnpm assets:build` → commit výstupu, `content/assets.yaml`, `content/licenses/`
   a `CREDITS.md`. Postup popisuje `docs/assets.md`.

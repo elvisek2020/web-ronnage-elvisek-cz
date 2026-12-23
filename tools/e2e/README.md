@@ -141,9 +141,9 @@ vlastní heslo.
 | `verify`      | `pnpm e2e -- verify`      | ověření e-mailu nového účtu přes mail sink (M4.1, níže)                                                                                                                                                                                                                                                                                                                                         |
 | `reset`       | `pnpm e2e -- reset`       | obnova hesla přes mail sink (P1, níže)                                                                                                                                                                                                                                                                                                                                                          |
 | `report`      | `pnpm e2e -- report`      | nahlášení chyby `POST /api/bug-report` (P1, níže)                                                                                                                                                                                                                                                                                                                                               |
-| `play`        | `pnpm e2e -- play`        | hratelnost M4.2: nový runový mág na Medové louce do úrovně 2, brod, částečná cesta a `detour`, čerstvá úroveň hned po odchodu (níže)                                                                                                                                                                                                                                                            |
+| `play`        | `pnpm e2e -- play`        | hratelnost M4.2: nový runový mág na Medové louce do úrovně 2, brod, dlouhá cesta kolem hradby jedním klikem, čerstvá úroveň hned po odchodu (níže)                                                                                                                                                                                                                                              |
 | `look`        | `pnpm e2e -- look`        | vzhled postavy M4.3: neplatná volba → `appearance_invalid`, dvě postavy s různým vzhledem, vidí ho ostatní i po návratu (níže)                                                                                                                                                                                                                                                                  |
-| `nav`         | `pnpm e2e -- nav`         | běh M4.5: `run_state`, běh rychlostí z `welcome`, přečasovaná cesta, zámek běhu v boji a jeho uvolnění, `MobState.targetId`/`aggressive`, klik do minimapy, data oblastí v bundlu (níže)                                                                                                                                                                                                        |
+| `nav`         | `pnpm e2e -- nav`         | běh M4.5: `run_state`, běh rychlostí z `welcome`, přečasovaná cesta, zámek běhu v boji a jeho uvolnění, `MobState.targetId`/`aggressive`, klik do minimapy, klik přes celou zónu (M4.15), data oblastí v bundlu (níže)                                                                                                                                                                          |
 | `steer`       | `pnpm e2e -- steer`       | pohyb klávesami M4.6: `steer_ack` po krocích přesně 0,5 m v násobcích 1/1024 m, skluz po západní hradbě města, puštění, vypršení bez heartbeatu, `superseded` po `move_to`, běh 0,7 m na krok, zrušení auto-útoku, limit zpráv (níže)                                                                                                                                                           |
 | `chat`        | `pnpm e2e -- chat`        | chat a moderace M4.7: Okolí, šepot, filtr, limit, blokování, nahlášení, GM přes roli z CLI (umlčení, oznámení, kick 4009), ban z CLI (4008, přihlášení 403) (níže)                                                                                                                                                                                                                              |
 | `rest`        | `pnpm e2e -- rest`        | sezení M4.8: `sit_state`, `PlayerState.sitting`, M4.9 vsedě `move_to`/`steer`/vzdálený útok odmítnuty (`error.sit_stand_first`), `sit` hned po úderu → `sit_rejected in_combat`, regenerace vsedě aspoň 2,5× rychlejší než vestoje, vstání (níže)                                                                                                                                               |
@@ -151,7 +151,7 @@ vlastní heslo.
 | `skills`      | `pnpm e2e -- skills`      | dovednosti a lišta M7: `skills`, výchozí `hotbar`, buff `iron_skin` v `effects` + `cooldowns` + `skill_rejected cooldown` + vypršení, `heavy_blow` na moba v `combat_events`, `hotbar_set` / `hotbar_rejected`, lišta po novém vstupu (níže)                                                                                                                                                    |
 | `events`      | `pnpm e2e -- events`      | události M5.1: GM `/gm event xp 1`, `/gm event start gate_drill` → `event_state` announced a running, dva útočníci s `eventMob`, XP za zabití 20 a po `/gm event xp 2` 40, každý právě jedno `event_reward` (i po novém vstupu), jeden řádek `event_reward` v účetní knize, CLI `events start` / `stop` / `status` (níže)                                                                       |
 | `delete`      | `pnpm e2e -- delete`      | mazání postav M4.11: `DELETE /api/characters/:id` se špatným jménem a jménem v jiné velikosti písmen → 400, cizí, neznámé a neplatné id → 404, nevalidní tělo → 400, bez tokenu → 401, postava ve světě → 409 `character_online`, po odchodu 204, jméno je znovu volné a limit počítá jen živé postavy, vstup se smazaným id → 4005, smazání všech → prázdný seznam (níže)                      |
-| `admin`       | `pnpm e2e -- admin`       | správcovské menu M4.10 + M4.12: `who` hráče → `forbidden`, `who` GM → `gm_who`, dar, `maintenance_announce` GM → `admin_only`, hlášení chyb (seznam, detail, přečteno), `player_lookup`, ban ze hry (4008, přihlášení 403), `protected`/`self`, umlčení mimo hru, unban, admin ohlásí údržbu a zruší ji, audit (níže)                                                                           |
+| `admin`       | `pnpm e2e -- admin`       | správcovské menu M4.10 + M4.12: `who` hráče → `forbidden`, `who` GM → `gm_who`, dar, `maintenance_announce` GM → `admin_only`, hlášení chyb (seznam, detail, přečteno), `player_lookup`, ban ze hry (4008, přihlášení 403), `protected`/`self`, umlčení mimo hru, unban, admin ohlásí údržbu a zruší ji, super režim (M4.15), audit (níže)                                                      |
 | `world`       | `pnpm e2e -- world`       | svět M6.2: nová strážkyně/strážce běží po cestách z Lipovce přes Potoční soutěsku na Návrší, do Rákosné a po Pobřežní cestě do Sedla (`discoveries` = `lipovec`, `discovery_found` pro tři kameny, poloha v kraji `highland`), cesta kamenem do Rákosné (4 s sesílání, přistání do 4 m), hned další → `travel_rejected cooldown`, po novém vstupu objevy právě jednou a cesta do Lipovce (níže) |
 | `maintenance` | `pnpm e2e -- maintenance` | ohlášená údržba P1.2 přes CLI: ohlášení a zrušení před časem, zavření v čase (připomínky v posledních 10 s, `closing`, `error` 4010, zavření), vstup → 4010, zrušení po čase → návrat na uloženou pozici, volitelně restart serveru (níže); odpojí všechny, proto běží poslední                                                                                                                 |
 | `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                   |
@@ -201,9 +201,8 @@ dům H1 se středem (36, 111), místo za východní bránou (104, 136) leží v 
    a pak na zastavení (`moving` false) do 0,1 m od posledního bodu cesty (limit délka cesty /
    rychlost + 3 s).
 3. Klik doprostřed domu H1 (36, 111) → `move_rejected` s důvodem `blocked` a klíčem
-   `error.move_blocked`, žádná `path`. Hned potom klik daleko na skalnatý svah (230, 230) →
-   `move_rejected` s důvodem `too_far` a klíčem `error.move_too_far` (klient ukáže hlášku
-   „Cíl je moc daleko, klikni blíž.“).
+   `error.move_blocked`, žádná `path`. Hned potom klik daleko na skalnatý svah (230, 230) → `path`
+   s `route` (dlouhá cesta, M4.15), po `stop` postava stojí a `route_ended` nepřijde.
 4. Klik těsně za zeď H1 (36,1; 115,8) → `path` končí v nejbližší volné buňce (36,25; 116,25)
    ± 0,01 m, C tam dojde.
 5. D vidí C. C dojde na (104, 136) → do 3 s zmizí z `players` klienta D, `playerCount` u D
@@ -347,12 +346,12 @@ scénář má limit 6 minut.
    `PlayerState.level`, doplnění životů). Smrt scénář shodí.
 3. Brod: z (106, 95) `move_to (120, 95)` → cesta nejvýš 20 m (přímo přes brod, ne oklikou přes
    most), postava dojde a stojí na x > 117.
-4. Zpět na spawn. `move_to (20, 140)` (za západní hradbou, 40 m vzdušnou čarou) → `path`
-   s `partial: true`, délkou 160 ± 1 m a začátkem v pozici postavy; hned `stop`. Pak chůze na
-   (28, 140) a `move_to (10, 140)` → `move_rejected` s důvodem `detour` a klíčem
-   `error.move_detour`, žádná `path`. Že tyto dvojice opravdu mají nejkratší cestu 160–200 m
-   (asi 174 m) a přes 200 m (asi 209 m), dokazuje `tools/map-gen/src/routes.test.ts` na skutečné
-   navigační mřížce.
+4. Zpět na spawn. Jeden klik `move_to (20, 140)` s během (za západní hradbou, 40 m vzdušnou čarou,
+   nejkratší cesta asi 174 m) → `path` s `route` do cíle, další úseky `path {extended: true}` se stejným
+   `seq`, poslední bez `route`, a postava bez zastavení dojde přesně do cíle (dlouhé cesty, M4.15, ADR
+   0048; do M4.15 se cesta zkrátila na 160 m). Pak chůze na (28, 140) a `move_to (10, 140)` (asi 209 m,
+   dřív `detour`) → také `route`; po `stop` už žádný další úsek nepřijde. Délky nejkratších cest
+   dokazuje `tools/map-gen/src/routes.test.ts` na skutečné navigační mřížce.
 5. Odchod (consented, mimo boj) a hned **jeden** `GET /api/characters` (bez opakování) → úroveň 2:
    server počká na uložení při odchodu (nález 7 z playtestu). Nikdo nedostal zprávu `error`.
 
@@ -393,7 +392,9 @@ v `src/nav.ts`): bojová prodleva 4 s, poloměr minimapy na druhém stupni přib
 6. Nejpozději 4 s + 1,5 s po posledním úderu server sám pošle `run_state {locked: false}`
    a `move_to {run: true}` dá zase rychlost běhu.
 7. „Klik do minimapy“: ze středu louky (83, 76) `move_to (40,6; 33,6)` 60 m na severozápad →
-   `path` (ne `too_far`).
+   `path` (ne `too_far`). „Klik do mapy“ (M4.15): `move_to` na kámen Hláska (830, 762) → `path`
+   s `route`, za běhu aspoň dva další úseky `path {extended: true}` se stejným `seq` a postava mezi nimi
+   ani jednou nestojí; po `stop` žádný další úsek ani `route_ended`.
 8. Sestavený klient (ne pod Vite dev serverem) obsahuje v některém chunku data oblastí
    (`honey_meadow` s `levelRange {min: 1, max: 2}`), `conBands` a klíč `ronnage.settings.v1`.
 
@@ -695,14 +696,21 @@ A>`; `unmute C` → `ok`.
 13. A pošle `maintenance_cancel` → `ok`, všichni dostanou `server_notice cancelled`, CLI `status`
     je null a `history --limit 1 --json` má u okna `cancelledBy` `gm:<jméno A>`. Druhé zrušení →
     `no_maintenance`.
-14. `moderation audit --limit 200 --json` má od `gm:<jméno A>` (zdroj `game`) `who ok`, `give ok`,
+14. Super režim (M4.15): hráč B `super_mode` → `forbidden` a žádné `super_state`. A zapne rychlost →
+    `super_state` před `gm_result ok` se stavem, prázdný příkaz → `super_nothing`, `path` má rychlost
+    chůze × `speedFactor` a rychlost změřená z poloh jí odpovídá (± 20 %). Se zdravím dobojuje s mobem
+    na Medové louce a `vitals` jsou pořád plné; s jednou ranou zabije dalšího jediným zásahem
+    a dostane `xp_gain`.
+15. `moderation audit --limit 200 --json` má od `gm:<jméno A>` (zdroj `game`) `who ok`, `give ok`,
     `maintenance_announce` s výsledky `admin_only`, `ok` a `maintenance_open`,
     `maintenance_cancel` s `ok` a `no_maintenance`, `bug_reports_list ok`, `bug_report_show ok`,
     `bug_report_mark` s `ok` a `bug_report_not_found`, `player_lookup ok`, `ban` s `ok`,
-    `protected` a `self`, `mute ok`, `unmute ok`, `unban` s `ok` a `not_banned`, z CLI změny role
+    `protected` a `self`, `mute ok`, `unmute ok`, `unban` s `ok` a `not_banned`, `super_mode ok`, z CLI změny role
     A na `gm` a `admin` a D na `admin` a žádný řádek od B ani C (odmítnutí hráče se neaudituje).
     Žádná zpráva `error` (kromě očekávané 4008 prvního spojení C).
-15. Úklid (vždy): okno, které běh mohl otevřít, se zruší (`maintenance cancel`, „no open
+16. Role A přes CLI na `player` → do intervalu pollu moderace `super_state` se vším vypnutým, `path` zase
+    rychlostí chůze; audit má čtyři řádky `super_mode` se stavy v pořadí, poslední s `by: role_lost`.
+17. Úklid (vždy): okno, které běh mohl otevřít, se zruší (`maintenance cancel`, „no open
     maintenance window“ se ignoruje), C se odbanuje (`moderation unban`, u nezabanovaného jen
     poznámka), role D a A zpět na `player`.
 
@@ -728,8 +736,8 @@ s `content/balance.yaml` (`world`) a `content/zones/greenhollow.yaml` (kameny, k
 1. Nový ověřený účet (strážce, mail sink) vstoupí: zóna 1024 × 1024 m, `discoveries.waystones` je
    přesně `['lipovec']` (známý od začátku), přijde klidový `travel_state`.
 2. Běh po Lipovské stezce (brána, západní břeh potoka, Potoční soutěska, Vřesový můstek) na
-   Návrší a dál do Rákosné: `move_to` s `run` po úsecích nejvýš 60 m (server odmítá cíle dál než
-   80 m), částečná cesta pokračuje dalším požadavkem, zablokovaný bod se zkusí v okolí (2–11 m).
+   Návrší a dál do Rákosné: `move_to` s `run` po úsecích nejvýš 60 m (celou trasu
+   zkouší scénář `nav`), částečná cesta pokračuje dalším požadavkem, zablokovaný bod se zkusí v okolí (2–11 m).
    U každého kamene (2,5 m jižně od středu) přijde `discovery_found` s 0 XP.
 3. Po Pobřežní cestě do Sedla: poloha leží v kraji `highland` (úrovně 12–16), `discovery_found sedlo`.
 4. Po vypršení boje (`out_of_combat_s`) `waystone_travel {to: 'rakosna'}` → `travel_state`

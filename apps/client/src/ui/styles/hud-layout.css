@@ -7,7 +7,7 @@
  * The status box can be hidden (Nastavení → Rozhraní, `settings.interface.showStatus`); it then
  * stays a visually hidden live region and the menu button shows a connection dot while the
  * connection is not up. `--topleft-bottom` is the bottom edge of the column plus 12 px: the left
- * column (hud.css `.hud__left`), the character panel (controls.css `.hud__stats`), the guide
+ * column (hud.css `.hud__left`), the guide
  * fallback (tutorial.css) and the chat list height (chat.css) start below it.
  *
  * Narrow windows: below a local HUD width of 640 px (`--hud-width` = `100vw / --ui-scale`,
@@ -54,20 +54,22 @@
 /* Round 2: the first-steps guide sits at the top of the left column (hud.css `.hud__left`), right
    under the top-left column, with the status box shown or hidden; the chat stays at the bottom.
    (The column is bottom-aligned, so without this the card hung right above the chat and hiding
-   the status box only left a hole above it.) While the character panel (C, controls.css
-   `.hud__stats`, the same top-left slot) is open, the card drops back above the chat. */
+   the status box only left a hole above it.)
+   M4.13: the bigger chat (`--chat-h`, chat.css) gives way to the card: the card keeps up to 190 px
+   of its content, or more when the column is higher than both. */
 .hud__left > .hud__tutorial {
+  max-height: max(190px, calc(100% - var(--chat-h) - 8px));
   margin-bottom: auto;
 }
 
-.screen--world:has(> .hud__stats:not([hidden])) .hud__left > .hud__tutorial {
-  margin-bottom: 0;
+.hud__left:has(> .hud__chat > .chat--collapsed) > .hud__tutorial {
+  max-height: none;
 }
 
 /* Fix round 4: on a column too short for the chat and the card's 4em minimum (the highest UI
    scale on a small window) the card gives up its minimum and scrolls in what is left instead of
-   pushing the bottom-aligned column up over the status box. The chat list (chat.css) already
-   leaves 4em for the card whenever the window allows it. */
+   pushing the bottom-aligned column up over the status box (M4.13: after the chat went down to its
+   own minimum, chat.css). */
 .hud__left > .hud__tutorial {
   min-height: 0;
 }
@@ -86,7 +88,19 @@
   position: relative;
 }
 
-.hud__topleft > .hud__menu {
+/* M4.15: „Herní nabídka“ and the small widgets right of it (`WorldHud.mountTopRow`). */
+.hud__toprow {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+  height: 34px;
+}
+
+.hud__toprow > .hud__panel {
+  position: relative;
+}
+
+.hud__toprow > .hud__menu {
   display: flex;
   /* As wide as the status box while the label shows, just the icon button when narrow. */
   min-width: calc(var(--menu-wide) * 180);
@@ -145,28 +159,70 @@
   pointer-events: none;
 }
 
-/* Fix round 4: on narrow local widths (high UI scale on a small window) the chat (bottom left)
-   reaches under the centred 240 px target frame, which the maintenance and event banners push
-   down. While a target is shown and the two share columns, the chat list stops so the chat starts
-   8 px under the frame (4.5em = the chat's tabs and input row, 74 px = the frame with its aggro
-   line). The list keeps at least one line and scrolls. */
+/*
+ * Height of the chat panel (M4.13, docs/milestones/M4.13.md §4.2; `.hud__chat` in chat.css uses it
+ * as its flex basis, so the panel is also never higher than the free part of the left column).
+ * 480 px, about twice the released height, less in two cases, one rule each:
+ *
+ * - Fix round 4: on narrow local widths (high UI scale on a small window) the chat (bottom left)
+ *   reaches under the centred 240 px target frame, which the maintenance and event banners push
+ *   down. While a target is shown and the two share columns, the chat starts 6 px under the frame
+ *   (126 px = the frame with its target line, cast bar and one row of effects; without banners
+ *   that is exactly the top of the column under the status box, so selecting a target does not
+ *   move the chat).
+ * - The same for the banners themselves (at most 440 px wide, maintenance.css, events.css).
+ *
+ * The clearances are distances from the top; `x − (1px − step) × 100000` switches one off.
+ */
 .screen--world {
+  --chat-h-max: 480px;
+  --chat-right: calc(var(--chat-edge) - var(--chat-air));
   --chat-meets-target: clamp(
     0px,
-    calc((var(--chat-edge) - var(--chat-air) + 8px - (var(--hud-width) / 2 - 120px)) * 1000),
+    calc((var(--chat-right) + 8px - (var(--hud-width) / 2 - 120px)) * 1000),
     1px
+  );
+  --chat-meets-banner: clamp(
+    0px,
+    calc(
+      (var(--chat-right) + 8px - var(--hud-width) / 2 + min(220px, var(--hud-width) / 2 - 220px)) *
+        1000
+    ),
+    1px
+  );
+  --chat-under-target: 0px;
+  --chat-under-banner: 0px;
+  --chat-h: max(
+    74px,
+    min(
+      var(--chat-h-max),
+      calc(
+        100vh / var(--ui-scale, 1) - 50px - var(--cluster-lift, 0px) -
+          max(var(--chat-under-target), var(--chat-under-banner))
+      )
+    )
   );
 }
 
-.screen--world:has(.hud__target:not([hidden])) .chat__list {
-  max-height: max(
-    1em,
-    calc(
-      100vh / var(--ui-scale, 1) - 50px - var(--cluster-lift, 0px) - 4.5em -
-        (52px + var(--events-top, 0px) + var(--event-stack-h, 0px) + 74px + 8px) +
-        (1px - var(--chat-meets-target)) * 100000
-    )
+.screen--world:has(.hud__target:not([hidden])) {
+  --chat-under-target: calc(
+    52px + var(--events-top, 0px) + var(--event-stack-h, 0px) + 126px + 6px -
+      (1px - var(--chat-meets-target)) * 100000
   );
+}
+
+.screen--world:is([data-maintenance-banner], [data-event-banner], [data-event-reward]) {
+  --chat-under-banner: calc(
+    52px + var(--events-top, 0px) + var(--event-stack-h, 0px) + 6px -
+      (1px - var(--chat-meets-banner)) * 100000
+  );
+}
+
+/* Small windows keep the released height (an 8em list). */
+@media (width <= 720px) {
+  .screen--world {
+    --chat-h-max: 174px;
+  }
 }
 
 /* --- window buttons next to the action bar (ui/hud-menu.ts) ---------------------------------- */
@@ -175,7 +231,8 @@
    sockets with the key in the top-right corner like the slot numbers), so the bottom cluster reads
    as one piece of equipment; it stays a separate box `--menu-gap` right of the bar with sockets a
    little smaller and darker (iron inside, bronze rim), so they never read as skill slots 11–14.
-   The inventory socket keeps a gold rim and shows the bag fill under its icon. */
+   The character socket (M4.14: stats, figure and bag) has a gold rim and shows the bag fill under
+   its icon. */
 .hud-menu {
   display: flex;
   flex: none;
@@ -226,8 +283,8 @@
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 90%));
 }
 
-/* The inventory is the button the player asked for: a gold rim and icon. */
-.hud-menu__button--inventory {
+/* The character window (with the bag the player asked for): a gold rim and icon. */
+.hud-menu__button--character {
   border-color: rgb(241 214 142 / 80%);
   background: radial-gradient(circle at 50% 32%, #4a4031 0%, #1c1812 80%);
   color: var(--hud-accent);
@@ -251,7 +308,7 @@
     0 0 2px rgb(0 0 0 / 95%);
 }
 
-/* Bag fill ("12/40") along the socket's bottom edge, under the lifted pouch (like the item count
+/* Bag fill ("12/40") along the socket's bottom edge, under the lifted icon (like the item count
    of a bar slot, centred); red when full. */
 .hud-menu__fill {
   position: absolute;
@@ -260,7 +317,8 @@
   left: 1px;
   overflow: hidden;
   color: #e9e4d8;
-  font-size: 9px;
+  /* "40/40" fits the smallest socket too (narrow window, big UI scale). */
+  font-size: min(9px, calc(var(--menu-btn, 40px) * 0.27));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -276,7 +334,7 @@
   color: #ff9a8f;
 }
 
-.hud-menu__button--inventory:has(> .hud-menu__fill:not([hidden])) .hud-menu__icon {
+.hud-menu__button--character:has(> .hud-menu__fill:not([hidden])) .hud-menu__icon {
   width: 50%;
   height: 50%;
   transform: translateY(-4px);
@@ -319,12 +377,16 @@
   content: '';
 }
 
-/* The game's own tooltip ("Inventář (I)") on hover and keyboard focus, above the group. Round 2:
-   the first two buttons open it to the right and the last two to the left, so it never reaches
-   left over the MP bar's rune cap (the vitals row spans the bar only) nor past the screen edge. */
+/* The game's own tooltip ("Mapa (M)") on hover and keyboard focus. M4.13: the vitals row spans the
+   window buttons, so it opens above that row, never over the MP bar. Round 2: the first button
+   opens it to the right (clear of the own cast bar in the middle of the row) and the last two to
+   the left, so it never leaves the screen. */
 .hud-menu__tip {
   position: absolute;
-  bottom: calc(100% + var(--bar-pad, 6px) + 8px);
+  bottom: calc(
+    100% + (var(--bar-h, 60px) - var(--menu-btn, 40px)) / 2 + var(--vital-bar-gap, 7px) +
+      var(--medal, 42px) + 4px
+  );
   left: 0;
   z-index: 5;
   padding: 4px 8px;
@@ -358,6 +420,12 @@
   visibility: visible;
   transform: none;
   transition-delay: 0.25s, 0.25s, 0s;
+}
+
+/* The tooltip shows over the waystone panel (travel/travel.css, `z-index: 4`), which ends right
+   above the vitals row. */
+.combat-hud:has(.hud-menu__button:is(:hover, :focus-visible)) {
+  z-index: 5;
 }
 
 /* The label is for screen readers (the badge and the tooltip show the key). */

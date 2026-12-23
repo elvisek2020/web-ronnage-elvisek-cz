@@ -25,7 +25,7 @@ import { MovePath, MOVEMENT_COMMANDS } from '../movement';
 import { PRESENCE_COMMANDS } from '../presence';
 import { InZone, isWalkable, navGridFor, Position } from '../spatial';
 import { Mob } from '../spawn';
-import { applyDamage, Health } from '../vitals';
+import { applyDamage, healFull, Health } from '../vitals';
 import { LOOT_SEED_STREAM, lootRollSeed, lootSeed, rollDropTable } from './drops';
 import {
   DamageTally,
@@ -274,6 +274,55 @@ describe('drops of a killed mob', () => {
     expect(world.sim.world.has(rabbit, DamageTally)).toBe(false);
     kill(world, rabbit, null);
     expect(eventsOf(world.log, 'loot.dropped')[0]?.ownerEntity).toBeNull();
+  });
+
+  it('a wounded mob keeps the loot rights of the damage it has not healed yet (M4.13)', () => {
+    const world = lootWorld();
+    const a = spawnManual(world, 'char-a');
+    const b = spawnManual(world, 'char-b');
+    const ctx = contextOf(world.sim);
+    const dice = mobOf(world, DICE.id);
+    applyDamage(ctx, dice, 300, a);
+    runTicks(world.sim, 95); // 8 s quiet, then about 1.5 s of regeneration: far from full
+    const { hp } = world.sim.world.require(dice, Health);
+    expect(hp).toBeGreaterThan(100);
+    expect(hp).toBeLessThan(300);
+    applyDamage(ctx, dice, 10, b);
+    const claims = world.sim.world.require(dice, DamageTally).byCharacter;
+    expect(claims['char-a']?.damage).toBeCloseTo(DICE.stats.hp - hp, 6);
+    expect(claims['char-b']?.damage).toBe(10);
+  });
+
+  it('who wounded a mob and left does not own the drop of the player who killed it (M4.13)', () => {
+    const world = lootWorld();
+    const a = spawnManual(world, 'char-a');
+    const b = spawnManual(world, 'char-b');
+    const ctx = contextOf(world.sim);
+    const rabbit = mobOf(world, RABBIT.id);
+    applyDamage(ctx, rabbit, 16, a); // 4 of 20 HP left
+    let hp = 4;
+    for (let i = 0; i < 200 && hp < 13; i++) {
+      world.sim.step();
+      hp = world.sim.world.require(rabbit, Health).hp;
+    }
+    expect(hp).toBeGreaterThanOrEqual(13);
+    expect(hp).toBeLessThan(20);
+    applyDamage(ctx, rabbit, hp, b); // less than the 16 of A, but more than what is left of it
+    expect(eventsOf(world.log, 'loot.dropped')[0]?.ownerEntity).toBe(b);
+  });
+
+  it('a mob healed to full in the middle of a fight has no old claims left (M4.13)', () => {
+    const world = lootWorld();
+    const a = spawnManual(world, 'char-a');
+    const b = spawnManual(world, 'char-b');
+    const ctx = contextOf(world.sim);
+    const rabbit = mobOf(world, RABBIT.id);
+    applyDamage(ctx, rabbit, 15, a);
+    healFull(ctx, rabbit);
+    applyDamage(ctx, rabbit, 4, b); // the same tick
+    expect(Object.keys(world.sim.world.require(rabbit, DamageTally).byCharacter)).toEqual([
+      'char-b',
+    ]);
   });
 
   it('evicts the oldest unclaimed drops above max_ground_items', () => {

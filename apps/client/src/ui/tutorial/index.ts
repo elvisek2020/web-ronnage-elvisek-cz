@@ -70,6 +70,8 @@ export interface TutorialHudOptions {
   bindings: () => KeyBindings;
   /** M4.8: current `controls.clickAttack` (attack step text); default `instant`. */
   clickAttack?: () => ClickAttackMode;
+  /** M4.14: is this panel open now? An `open_panel` step that starts with it open is done at once. */
+  panelOpen?: (panel: TutorialPanel) => boolean;
   /** The player hid the guide (the app shows `ui.tutorial.dismissed_notice`). */
   onDismissed?: () => void;
 }
@@ -107,6 +109,7 @@ export function createTutorialHud(options: TutorialHudOptions): TutorialHud {
       render();
     },
     ...(options.onDismissed ? { onDismissed: options.onDismissed } : {}),
+    ...(options.panelOpen ? { panelOpen: options.panelOpen } : {}),
   });
   const panel = createTutorialPanel(() => session.dismiss());
 

@@ -33,9 +33,10 @@ three r187, PostgreSQL + Drizzle, Zod 4, pnpm workspaces. Hra je česky, kód an
 - **Klient** (`apps/client`) jen renderuje a posílá záměry. Neimportuje `@ronnage/sim` ani server.
 - Pohyb předmětů a měny jen přes InventoryService v DB transakci + ledger.
 - **Assety** (ADR 0014): do repa jen výstup `tools/asset-pipeline` (`apps/client/public/game/`)
-  se záznamem v `content/assets.yaml` (licence jen `CC0-1.0`/`OFL-1.1`, důkaz v `content/licenses/`).
+  se záznamem v `content/assets.yaml` (licence jen `CC0-1.0`/`OFL-1.1`, vlastní dílo `LicenseRef-RonnAge` s `own: true`, důkaz v `content/licenses/`).
   Surové archivy (`assets/vendor/`) nikdy necommitovat ani nespouštět, nové balíčky stahovat jen
-  se souhlasem uživatele. Každá entita v klientovi má procedurální náhradu.
+  se souhlasem uživatele. Každá entita v klientovi má procedurální náhradu (jen `low`
+  a po chybě, ne během načítání).
 - Hranice hlídá `pnpm lint:boundaries` (dependency-cruiser, `.dependency-cruiser.cjs`).
 
 ## Jak přidat herní systém
@@ -49,7 +50,7 @@ podle fáze, `order`, pořadí modulů (`dependsOn`, shoda podle id). Současné
 závisí:
 
 - `pre_update`: `spawn.respawn` 0, `ai.think` 10, `events.run` 15, `locomotion.unlock` 20;
-- `update`: `movement.advance` 0, `movement.steer` 1, `combat.update` 10, `skills.cast` 15,
+- `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.cast` 15,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `loot.auto_pickup` 21,
   `travel.channel` 50;
 - `post_update`: `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20.
@@ -82,14 +83,16 @@ Základ:
 - `pnpm assets:build` – jen lokálně (potřebuje `assets/vendor/`): recepty → `apps/client/public/game/`,
   `content/assets.yaml`, `content/licenses/`, `CREDITS.md`. `pnpm assets:check` – shoda doručených
   souborů s manifestem (SHA-256, rozpočty, důkazy, titulky; CI, bez vendor). `pnpm assets:credits` –
-  jen přegenerovat `apps/client/public/CREDITS.md`.
+  jen přegenerovat `apps/client/public/CREDITS.md`. `pnpm assets:icons -- --from <složka> --kind item|skill` –
+  malované ikony z PNG (bez vendor, `docs/assets.md`).
 
 Ověření běhu:
 
 - `pnpm sim:run` – content build + headless simulace s invarianty a moby, výchozí scénář `walkers`;
   `-- --scenario idle|combat|steer|loot|skills|invasion|world` (`steer` měří odchylku predikce,
   p95 < `--max-desync-m` 0,5 m; `loot` ruční i automatické sbírání, exit 1 bez jednoho z nich;
-  `world` objevy, cestování a uspávání mobů). Invarianty mj. `steer_state_valid`,
+  `world` objevy, cestování a uspávání mobů; `walkers --far` dlouhé cesty, `steer --super-factor 3` super
+  režim). Invarianty mj. `steer_state_valid`, `route_state_valid`,
   `sit_consistent`, `loot_lifetime`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete` (mazání postav), `admin`
@@ -104,7 +107,7 @@ Ověření běhu:
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
   části „Tools“).
 - `pnpm loadtest` – boti přes veřejný vstup: `-- --bots 50 --duration 180 --assert-aoi [--attack]
-[--run 0.5] [--steer 1 [--lag 150]] [--chat 4] [--loot] [--auto-loot 0.5] [--attack --skills 0.5]
+[--run 0.5] [--far] [--steer 1 [--lag 150]] [--chat 4] [--loot] [--auto-loot 0.5] [--attack --skills 0.5]
 [--spread]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
 
 Operátorské CLI (`pnpm --filter @ronnage/server <jméno>`, v produkci
@@ -141,7 +144,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 **Současné verze** (při změně uprav i tento řádek):
 
 - protokol **v10** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
-- formát obsahu **11** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
+- formát obsahu **12** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 6** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
 - poslední migrace **`0013_m4_11_character_delete`** (`apps/server/drizzle`).
 
@@ -217,11 +220,18 @@ milníky M2, M4.2, M4.5, M4.6, M4.8, M4.9.
   a vlastníkovi pošle `path {seq, tick, speed, points, partial?, retimed?}` nebo
   `move_rejected {seq, reason, i18nKey}` (`invalid`, `out_of_bounds`, `blocked`, `too_far`,
   `unreachable`, `busy`, `detour`, `immobile`). Chyby pohybu nejdou přes zprávu `error`.
-- `too_far` = jen vzdušná čára nad `max_target_distance_m` (80 m); `unreachable` = cesta neexistuje;
-  `busy` = došel férový rozpočet hledání (kredit uzlů na postavu + pojistka zóny na tick, ADR 0008),
-  zkus za chvíli. Nejkratší cesta do `max_path_length_m` (160 m) normálně, do
-  `max_detour_path_length_m` (200 m) se zkrátí na prvních 160 m a nese `partial: true`, delší (nebo
-  strop `max_search_nodes` 160 000) = `detour`. Boj a AI plánují bez `allowPartial`.
+- **Dlouhé cesty** (ADR 0048, `balance.movement.route`): vlastní `move_to` dojde kamkoli v zóně. Do 80 m
+  vzdušnou čarou a 110 m trasy jedna přesná cesta, jinak hrubá trasa po dlaždicích 8 m
+  (`spatial.routeGraph`, staví se při startu zóny) a přesné úseky (64 m nebo 7 s), další se plánuje za
+  chůze (`movement.route`). `path.route {x, z, remainingM}` = body jsou jen úsek, `path.extended` = další úsek
+  pod stejným `seq` (není to odpověď na klik), bez `route` poslední. Trasa je součást `MovePath`: co cestu
+  nahradí nebo zruší, zruší i ji. Zásah (i minutý) ukončí jen trasu, úsek postava dojde a dostane
+  `route_ended {seq, reason combat|interrupted, i18nKey}`; znehybnění (pavučina) pošle totéž a zastaví hned. Boj, AI a kořist dlouhé trasy nepoužívají.
+  Převzetí postavy a začátek bojového setrvání cestu ukončí (`endOwnWalk`), obnovené spojení ne.
+- `unreachable` = cesta neexistuje; `busy` = došel férový rozpočet hledání (kredit uzlů na postavu +
+  pojistka zóny na tick, ADR 0008, platí i pro trasu a úseky), zkus za chvíli; `too_far` = trasa nad
+  `max_length_m` (4 km, v praxi nikdy). Boj a AI: vzdušná čára nad 80 m `too_far`, delší cesta než limit
+  `detour`. `partial` a limit 200 m platí už jen pro obsah bez `route`.
 - Klient po kliknutí jen ukáže značku a postavou hýbe **až po serverové `path`** (žádná předpověď po
   přímce).
 
@@ -236,7 +246,8 @@ milníky M2, M4.2, M4.5, M4.6, M4.8, M4.9.
   nepřečasují.
 - Každý úder (i minutí) a zásah, rozdaný i schytaný, zamkne běh na `run_combat_lockout_s` (4 s),
   respawn zámek zruší. Modul `locomotion` mění jen násobič rychlosti (`setSpeedFactor` se `source`);
-  rychlost = základ × Π(`effects`, `locomotion`).
+  rychlost = základ × Π(`effects`, `gm`, `locomotion`) v rozsahu 0,1–6, na obou stranách přesně výraz
+  `composeSpeedMps` (`@ronnage/shared`).
 
 **Klávesy WASD (`steer`)**
 
@@ -276,8 +287,8 @@ milníky M2, M4.2, M4.5, M4.6, M4.8, M4.9.
 
 ### Boj a moby
 
-Před změnou čti: ADR 0009, 0038 (uspávání), `docs/modules/combat.md`, `vitals.md`, `spawn.md`,
-`ai.md`; milník M3.
+Před změnou čti: ADR 0009, 0038 (uspávání), 0046 (zranění mobi), `docs/modules/combat.md`, `vitals.md`,
+`spawn.md`, `ai.md`; milníky M3, M4.13.
 
 - C→S `target {entityId | null}` (10/s), `attack {entityId, seq?}` (5/s), `respawn {}` (1/s).
 - S→C `combat_events {tick, events: {src, dst, dmg, crit, miss, killed, skill?, heal?, periodic?}[]}` –
@@ -298,8 +309,18 @@ reason?}`, `combat_rejected {action, reason, i18nKey}` (`invalid`, `not_found`, 
 - Skládání statů: základ (třída, úroveň) → výbava v `derivePlayerStats(cls, level, rules, gear)` → buffy
   a debuffy `applyModifiers` (`vitals.effectiveCombatStats`). `CombatStats.critChance` mají jen hráči
   (moby berou `balance.combat.crit_chance`). Vzorec poškození `resolveAttack`.
-- Mob: `rank normal|rare`, `ai.pack_call`, `ai.flee`, `skills`; vzácný mob přes `rare {mob, chance}`
-  u spawnu zóny.
+- Mob: `rank normal|rare`, `ai.pack_call`, `ai.flee`, `ai.leash_reset`, `skills`; vzácný mob přes
+  `rare {mob, chance}` u spawnu zóny.
+- **Obyčejný mob se nikdy nevyléčí naráz**, jen regenerací (`balance.regen.mob_hp_pct_per_s`, po
+  `out_of_combat_s` bez zásahu). Živý boj sleduje až do `leash_range × balance.ai.chase.max_leash_factor`,
+  pak jde domů zraněný a zásah do `leash_range` ho vrátí do boje. `ai.flee` je leknutí: nejvýš jednou za
+  boj, `distance_m` ≤ 12, pak se vrátí k útočníkovi; auto-útok hráče se kvůli němu neztratí.
+- Silný mob (`rank: rare` nebo `ai.leash_reset: true`, rozhoduje jen `resetsOnLeash`) se za `leash_range`
+  vzdá, vyléčí naplno a cestou domů ignoruje zásahy. Nová elita s `rank: normal` **musí** mít
+  `leash_reset: true`; silný mob nesmí mít `ai.flee`. Stejně se vyléčí i obyčejný mob, který vzdá boj
+  s hráčem aspoň o `chase.evade_level_gap` (3) úrovně slabším, když na něj `evade_after_s` (4 s)
+  nedosáhl (střelba z nedostupného místa, vodění pomalého moba; `shouldEvade`). Dohratelnost bojů hlídá `hunt.test.ts`
+  v `tools/sim-runner` nad skutečným obsahem.
 
 ### Postup, inventář a kořist
 
@@ -348,7 +369,8 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
 
 - `LootState {id, itemId, nameKey, rarity, qty, x, z, ownerId, isProtected, expiring}`; chráněný drop má
   `ownerId` = aktuální entitu vlastníka (0, když není v zóně), nechráněný 0 = kdokoli.
-- Právo má hráč s největším poškozením (shoda: kdo ho dosáhl dřív) po `protect_s` (10 s), pak kdokoli;
+- Právo má hráč s největším poškozením, které si mob ještě nevyléčil (regenerace podíly poměrně
+  zmenšuje; shoda: kdo ho dosáhl dřív), po `protect_s` (10 s), pak kdokoli;
   zmizí po `despawn_s` (15 s), `expiring` se zapne jednou v `despawn − expiry_warning_s` (5 s).
 - Drop se hází vlastním Rng proudem na kill (ostatní náhoda beze změny). Server seed odvozuje
   z tajného klíče místnosti (`SimContext.keyedSeeds`, HMAC-SHA256), který se **nikdy neloguje ani
@@ -416,6 +438,9 @@ Před změnou čti: ADR 0038–0041, `docs/modules/discovery.md`, `travel.md`, `
   průchozí buňku v každé oblasti a spawn v první town oblasti.
 - `balance.world`: objev kamene 8 m, cesta do 5 m od kamene, sesílání 4 s, nabíjení 60 s (neukládá se),
   přistání 2–4 m, cena 0. Poloměr „u kamene“ bere klient z `__WORLD_GUIDE__`, ne z konstanty.
+- Jmenovka nad kamenem (`render/waystone-labels.ts`, do 40 m, název a „Cestovní kámen“ / „Neobjevený
+  kámen“) sdílí rozmístění jmenovek se zápornými id. Panel kamene má 184–300 px (23,5 % místní šířky
+  HUD), s otevřeným oknem postavy nebo knihou dovedností 184 px (`ui/travel/travel.css`).
 - C→S `waystone_travel {to, seq?}` (1/s). S→C `discoveries {waystones, landmarks}`,
   `discovery_found {kind, id, xp}`, `travel_state {to, castMs, remainingMs, cooldownMs, reason?}`,
   `travel_rejected {reason, i18nKey, params?, seq?}`. Kontroly v pořadí `TRAVEL_ERRORS`; cestu přeruší
@@ -471,15 +496,17 @@ příkazů), `gm.md`, `client-chat.md`; milník M4.7.
   i `account.banned_until` a zruší relace), `player_report`, `gm_audit` (jen přidávání, trigger odmítne
   UPDATE/DELETE/TRUNCATE). Env `MODERATION_POLL_INTERVAL_S` (15; room znovu čte roli, ban a mute
   připojených účtů), `PLAYER_REPORT_RETENTION_DAYS` (180).
-- Sim modul `gm` má jen systémový příkaz `gm.teleport {entity, x, z}`; řízení klávesami zastaví přes
+- Sim modul `gm` má jen systémové příkazy `gm.teleport {entity, x, z}` a `gm.super {entity, speedFactor,
+health, oneHit}`; řízení při přesunu klávesami zastaví přes
   `stopSteering(…, 'superseded')`, ne `resetSteering`.
-- Klient: Enter otevře chat, `/w /r /z /o /help /gm …`, `/sednout`, `/vstat`, `/assist Jméno`; Deník jen
+- Klient: Enter otevře chat, `/w /r /z /o /help /gm …`, `/sednout`, `/vstat`, `/assist Jméno`,
+  `/gm super …`; Deník jen
   lokálně, nastavení chatu `ronnage.chat.v1`, akce `chat_toggle` (`H`) panel sbalí.
 
 ### Správa hry (GM příkazy a panel)
 
 Před změnou čti: ADR 0024, 0037, 0045, `docs/modules/gm.md`, `client-admin.md`, `chat.md`; milníky
-M4.10, M4.12.
+M4.10, M4.12, M4.13.
 
 - `gm_command` je Zod unie podle `cmd` (`chat.ts`, `admin.ts`, `admin-tools.ts`; schémata z posledního
   jdou přes `adminToolsGmCommandSchemas(refs)` kvůli cyklu importů). Odpověď `gm_result`; datová odpověď
@@ -507,12 +534,20 @@ status}` (→ `gm_bug_report`), `announce_history {}` (→ `gm_announcements`, �
   (`ZoneSocial.bannedSince`). `/gm ban` v chatu není (jen dialog panelu nebo CLI).
 - Nikde e-mail ani IP. Chybějící repozitář v `ZoneRoomDeps` = `maintenance_disabled`,
   `bug_reports_disabled`, u `who` `error`.
+- **Super režim** (`rooms/zone-super.ts`, jen vlastní postava, gm i admin): `gm_command super_mode {speed?,
+health?, oneHit?}` (rychlost × `moderation.gm.super_speed_factor` 3, nekonečné HP a MP, zabití moba ranou);
+  řádek auditu nese výsledný stav. `super_state {speed, health, oneHit, speedFactor}` správci po každém
+  `self` a v kroku změny, před `steer_ack`. Neukládá se; sám se vypne (s auditem `by: left|role_lost`) při
+  odchodu, bojovém setrvání, kicku, banu a ztrátě role. XP a kořist zůstávají, sezení se nepočítá do
+  trychtýře nováčků ani teplotní mapy (`ronnage_super_mode_active`, `ronnage_super_kills_total`).
 - `ADMIN_QUIET_GM_COMMANDS` (čtecí příkazy panelu včetně obou historií): chat jejich `gm_result`
   nevypisuje do kanálu Systém.
 - Panel „Správa hry“ (`ui/admin/**`): jen role `gm|admin` z `chat_status`, položka herní nabídky
   a `admin_menu` = `F10`, zavírá se jako horní překryv, ztráta role ho zavře. Nepolluje. Vlastní tlačítka
   `.admin-btn` (ne `.button*` skořápky). Předvolby `gm.mute_presets_minutes`, `ban_presets_days`,
   `maintenance_presets_minutes` jdou do klienta přes `__ADMIN_CATALOG__`, server je ignoruje.
+- Výběr předmětu v „Dát předmět“: čistý model `admin/item-picker-model.ts` (kategorie z `type` a `slot`
+  katalogu, hledání bez diakritiky), pohled `ui/admin/item-picker.ts`; limity `give` rozhoduje server.
 
 ### Události (invaze a násobek XP)
 
@@ -635,40 +670,64 @@ M4.11.
 
 ### Klient a HUD
 
-Před změnou čti: ADR 0013, 0016, 0022, 0025, 0043, `docs/modules/client-shell.md` (obrazovky, `Esc`,
+Před změnou čti: ADR 0013, 0016, 0022, 0025, 0043, 0047, `docs/modules/client-shell.md` (obrazovky, `Esc`,
 nastavení, zvuk, vykreslování), `client-hud.md` (rozložení, tokeny šířek), `client-nav.md`,
-`client-mouse.md`, `client-tutorial.md` a `client-<oblast>.md`; milníky M4.4, M4.5, M4.8, M4.9, M4.11.
+`client-mouse.md`, `client-tutorial.md` a `client-<oblast>.md`; milníky M4.4, M4.5, M4.8, M4.9, M4.11,
+M4.13, M4.14.
 
 - Obrazovky `title` → `auth` → `verify` | lobby (`characters`) → `world`; odkaz z e-mailu má přednost.
+  Vstup do světa (M4.15, `client-render-world.md`): načítací obrazovka stojí až do prvního úplného snímku,
+  assety se stahují **před** připojením (≤ 10 s), po `self` ≤ 15 s; do té doby `inWorld` = false. Na
+  `medium`/`high` se místo načítaného modelu **nikdy** nekreslí procedurální náhrada. Skok vlastní postavy
+  nad 48 m kryje clona (≤ 4 s). Nová vrstva scény hlásí rozdělanou práci přes `pendingWork`/`loadingNear`.
   Hlavní renderer se mimo svět pozastaví, lobby má vlastní `WebGLRenderer` náhledu (uvolní se při odchodu).
 - Nastavení: `ClientSettingsSchema` (`apps/client/src/settings/settings-schema.ts`), při načtení se
   platné hodnoty zachrání po polích, novější verze se ignoruje, výsledek i každé `set()` validuje Zod;
   změny se projeví hned. Jen v prohlížeči jsou i `ronnage.chat.v1`, `ronnage.tutorial.v1.*`,
   `ronnage.mappin.v1.*`, `ronnage.mapfog.v1.*` (mřížka 128 × 128).
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
-  horní překryv → herní nabídku → knihu dovedností → panel postavy → zrušit cíl → otevřít nabídku.
+  horní překryv → herní nabídku → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
   V textovém poli platí jen zavření překryvu a návrat z přihlášení; během rozpracovaného přihlášení nic.
   Otevřená nabídka blokuje vstup světa, hra běží dál.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`): WASD pohyb, `X` stop, `R` běh, `V` sednout,
   `F` útok, `G` sebrat, `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, `Q`/`E` a šipky kamera, `C`
-  postava, `I` inventář, `K` dovednosti, `M` mapa, `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
+  okno Postava, `I` totéž okno (batoh), `K` dovednosti, `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
   `Enter`, `NumpadEnter`) přiřadit nejdou. Fokus v textovém poli uvolní držené klávesy
   (`WorldKeyRouter.textFocus()`).
 - Myš (čistá funkce `input/click-intent.ts`): levé na zem = `move_to`; na živého moba = výběr + `attack`
   hned (`controls.clickAttack` `instant`) nebo až druhým kliknutím; na mrtvého moba a jiného hráče jen
   výběr; na kořist `pickup` (cizí chráněný drop se přeskočí, klik projde na zem). Krátké pravé =
   `App.interact(entityId)`, vstupní bod interakcí (i pro budoucí NPC); tažení pravým = kamera (360°, náklon
-  20–89°). `Alt` ukáže popisky kořisti.
+  10–90°). `Alt` ukáže popisky kořisti.
+- Okno Postava (`ui/character-window/`, vlastnosti + živá postava s výbavou + batoh) **není překryv**:
+  svět běží, lišta i klávesy fungují, předmět na lištu jde přetáhnout rovnou. Přepíná ho
+  `App.toggleCharacterWindow('character'|'bag'|'button')`; s knihou dovedností se vylučují. Postavu kreslí
+  druhý malý WebGL kontext (`render/character-preview.ts`), při zavřeném okně stojí; ve světě smí být
+  nejvýš dva kontexty. Jen zobrazuje zprávy serveru, žádný optimistický stav.
+- Kamera (`render/camera-rig.ts`): vektor „nahoru“ se počítá z natočení a náklonu (90° je stabilní), při
+  nízkém náklonu ji kopce a pod 25° i budovy (`render/world/camera-walls.ts`) zvednou nebo přitáhnou;
+  `currentPitch` hráče se tím nemění.
+- Lobby má dvě obrazovky kolem jednoho náhledu postavy (`ui/lobby/select-view.ts`, `create-view.ts`).
 - Panely oken otevírá `App.openHudWindow`, tedy stejné přepínače jako klávesy. Nastavení má záložky
   (`ShellPanel` = `settings|about`, `openShellPanel(kind, context, variant, {tab?})`), samostatný panel
-  Ovládání není. Zvuk rozhraní jde jedním delegovaným posluchačem, `data-ui-sound="off"` ho vypne.
+  Ovládání není. Nastavení, „Správa hry“ i „Nahlásit chybu“ se z herní nabídky otevírají **nad ní**
+  a zavřením se do ní vrátí. Zvuk rozhraní jde jedním delegovaným posluchačem, `data-ui-sound="off"` ho vypne.
 - HUD: `.hud__screen` je vlastní kontext vrstvení, nic z obrazovky nesmí vylézt nad překryv nabídek;
   rozložení drží CSS tokeny (`--topleft-bottom`, `--cluster-*`, `--chat-air`, `--skills-top`,
-  `--maintenance-banner-h`), změnu šířky nebo výšky prvku ověř podle `client-hud.md`. Popisky ve světě pod
-  HUD slábnou (`ui/hud-occluders.ts`). Vypnutý stavový panel (`interface.showStatus`) je skrytý jen
+  `--maintenance-banner-h`), změnu šířky nebo výšky prvku ověř podle `client-hud.md`. Řada životů a many má
+  šířku `--row-width` (lišta akcí i tlačítka oken, medailon uprostřed). Chat má **pevnou velikost**
+  (`--chat-w`, `--chat-h`, 480 px), hráč ji nemění tažením ani nastavením (rozhodnutí uživatele),
+  jen vedle otevřeného okna postavy se zúží (`--character-window-left`);
+  skládání rozložení se počítá z `--chat-w-legacy`. Popisky ve světě pod
+  HUD zmizí (`ui/hud-occluders.ts`). Vypnutý stavový panel (`interface.showStatus`) je skrytý jen
   vizuálně, jeho živá oblast pro čtečky zůstává.
-- Minimapa a mapa kreslí tečky jen z AOI, klik do nich = běžné `move_to`.
-- Zvuk jen přes rozhraní `GameAudio` (`audio/types.ts`), `AudioContext` až po prvním gestu; manifest
+- Minimapa a mapa kreslí tečky jen z AOI, levý klik do nich = běžné `move_to` (i přes celou zónu), pravý
+  v mapě pokládá a odebírá špendlík. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
+  cesty drží jediný stav `route-target.ts`: značka na zemi, minimapa, mapa i kompas čtou jen ten.
+- Zvuk jen přes rozhraní `GameAudio` (`audio/types.ts`). `AudioContext` vzniká a obnovuje se v události
+  s aktivací uživatele (`Esc` ne), posluchače gest se **neodebírají** a obnovuje se každý stav kromě
+  `running`/`closed` (Safari má i `interrupted`). Stav ukazuje `ui/sound-button.ts` (HUD, úvod, Zvuk).
+- Nadpisy jen přes `var(--shell-serif)` (Cinzel, širší písmo: ověř šířku s nejdelším textem). Manifest zvuku
   `content/audio.yaml` (nepovinná část bundlu), chybějící soubor klient tiše přeskočí. Ilustrace a logo jen
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
@@ -690,6 +749,10 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
 - GLB (KHR_mesh_quantization, WebP textury, **bez Draco a meshopt**, CSP se nemění) a WebP pod
   `apps/client/public/game/`, URL `<BASE_URL><soubor>?v=<prvních 8 znaků sha256>`
   (`render/assets/catalog.ts`), nginx `/game/` s `immutable` cache. Titulky `/CREDITS.md` se dál doručují.
+- **Malované ikony** se hledají podle id (`item.<id>` → `asset.icon_item_<id>`, `skill.<id>` →
+  `asset.icon_skill_<id>`, `currency.gold` → `asset.icon_ui_gold`); v UI vždy přes `itemArt`/`skillArt`/
+  `actionArt` (`ui/art-icon.ts`), vektorová `icon` je náhrada. Nové přidá `pnpm assets:icons`; chybějící je jen
+  varování `content:check`. Vlastní dílo projektu má v receptu balíčku `own: true`.
 - Rozpočet: vše ≤ 40 MB, první vstup (skupiny `lobby` + `world`) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
@@ -715,7 +778,9 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
   při buildu.
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
-  `areas`, `waystones`, `respawn_points`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
+  `areas`, `waystones`, `respawn_points`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
+  střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
+  600 mobů na zónu** (dnes 565); hustotu kolem Lipovce hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - Třída: `attributes` (vlastní neutrální názvy Síla, Obratnost, Odolnost, Intelekt, Moudrost, Vůle),
   `combat`, `growth`, `appearance {…, attack_anim: melee|cast, defaults}`, `skills`. Předmět: `rarity`, `icon`,

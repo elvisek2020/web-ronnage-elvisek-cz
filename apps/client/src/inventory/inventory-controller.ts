@@ -1,18 +1,18 @@
 /**
  * M5 (docs/milestones/M5.md §9, §10, docs/modules/client-inventory.md): the glue of the inventory
  * and loot client, one per world visit. No game rules: it applies the server's messages to the
- * models, forwards intents and drives the panel, toasts, Deník lines and sounds.
+ * models, forwards intents and drives the toasts, Deník lines and the pickup sound.
  *
  * - `inventory` / `inventory_delta` → `InventoryModel` (revision gap → kept out and recorded in the
  *   diagnostics buffer); an applied delta with `gained` → loot toast + Deník „Získáno: …“ and the
  *   pickup sound; `use` / `destroy` → Deník „Použito / Zničeno: …“.
  * - `inventory_rejected` / `loot_rejected` → the HUD notice with the protocol i18n key.
  * - `state.loot` additions/changes/removals → `LootModel` and the ground render (`LootRenderSink`).
- * - `toggle()` opens/closes the panel (an overlay: Esc closes it through the overlay order);
- *   `pickupNearest()` / `pickupAt(id)` are the pickup hooks (key `G`, label click, M4.8 interact).
+ * - M4.14 (ADR 0047): the items are shown by the character window (`ui/character-window`), which
+ *   reads `model` and sends through `net`; `confirmDestroy(entry)` opens the confirmation.
+ * - `pickupNearest()` / `pickupAt(id)` are the pickup hooks (key `G`, label click, M4.8 interact).
  * - M4.10 (ADR 0035): a `loot_rejected` with `auto` (automatic pickup, full bag) is only a quiet
- *   Deník line „Batoh je plný, … zůstává ležet.“ (no notice, no sound), once per drop; the panel
- *   gets the action bar hooks („Na lištu“, drag onto the bar, ADR 0036).
+ *   Deník line „Batoh je plný, … zůstává ležet.“ (no notice, no sound), once per drop.
  */
 import type { ItemCatalog } from '@ronnage/content-schema';
 import type {
@@ -39,12 +39,7 @@ export interface LootRenderSink {
   clearLoot(): void;
 }
 
-/** The open panel (DOM, `ui/inventory/inventory-panel.ts` inside an overlay). */
-export interface OpenPanel {
-  close(): void;
-}
-
-/** M4.10: what the panel needs to put usable items on the action bar (ADR 0036). */
+/** M4.10: what the character window needs to put usable items on the action bar (ADR 0036). */
 export interface InventoryHotbarHooks {
   /** The bar entry of a usable item (draught, tonic), null for anything else. */
   entryOf(itemId: string): HotbarEntry | null;
@@ -52,33 +47,26 @@ export interface InventoryHotbarHooks {
   add(entry: HotbarEntry): void;
 }
 
-/** What the controller hands to the panel factory. */
-export interface PanelRequest {
-  model: InventoryModel;
-  net: InventoryNet;
-  catalog: ItemCatalog | null;
-  viewer: () => { classId: string | null; level: number | null };
-  /** Opens the destroy confirmation for an item. */
-  confirmDestroy: (entry: InventoryEntry) => void;
-  /** Called once when the panel closed (whatever closed it). */
-  onClosed: () => void;
-  /** M4.10: action bar hooks („Na lištu“, drag onto the bar); absent = none. */
-  hotbar?: InventoryHotbarHooks;
-}
-
 export interface DestroyRequest {
   name: string;
   qty: number;
+  itemId: string;
   icon: string;
   color: string;
   confirm: () => void;
 }
 
+/** M4.15: a loot toast: translated text and the item (or currency) whose icon it shows. */
+export interface LootToastContent {
+  text: string;
+  itemId: string;
+  /** Vector icon of the content (stand-in of the painted one). */
+  icon: string;
+}
+
 /** Sounds of the inventory (`GameAudio.ui`), silent when absent. */
 export interface InventorySounds {
   pickup(): void;
-  open(): void;
-  close(): void;
 }
 
 export interface InventoryControllerOptions {
@@ -88,14 +76,10 @@ export interface InventoryControllerOptions {
   movement: MoveIntentSource;
   /** HUD notice line (rejections). */
   notice: (i18nKey: string, params?: MessageParams) => void;
-  /** Loot toast (translated text, rarity colour). */
-  toast: (text: string, color?: string) => void;
+  /** Loot toast (translated text with its item, rarity colour). */
+  toast: (content: LootToastContent, color?: string) => void;
   /** Deník line (chat). */
   journal: (entry: JournalEntry) => void;
-  /** Own class and level (tooltip requirements). */
-  viewer: () => { classId: string | null; level: number | null };
-  /** Opens the panel (DOM); the controller closes it through the returned handle. */
-  openPanel: (request: PanelRequest) => OpenPanel;
   /** Opens the destroy confirmation (DOM). */
   openDestroy: (request: DestroyRequest) => void;
   loot?: LootRenderSink | null;
@@ -104,15 +88,12 @@ export interface InventoryControllerOptions {
   errors?: ErrorBuffer | null;
   /** Monotonic ms (busy timeout). */
   now?: () => number;
-  /** M4.10: action bar hooks for the panel („Na lištu“, drag onto the bar); absent = none. */
-  hotbar?: InventoryHotbarHooks | null;
 }
 
 export class InventoryController {
   readonly model = new InventoryModel();
   readonly loot = new LootModel();
   readonly net: InventoryNet;
-  private panel: OpenPanel | null = null;
   private destroyed = false;
   /** M4.10: drops whose automatic "bag full" line was shown already. */
   private readonly autoFullShown = new Set<number>();
@@ -124,10 +105,6 @@ export class InventoryController {
       movement: options.movement,
       ...(options.now ? { now: options.now } : {}),
     });
-  }
-
-  get isOpen(): boolean {
-    return this.panel !== null;
   }
 
   // --- server messages -------------------------------------------------------------------------
@@ -217,9 +194,8 @@ export class InventoryController {
     this.options.loot?.removeLoot(id);
   }
 
-  /** A new room (or none): everything is sent again after `self`; the panel closes. */
+  /** A new room (or none): everything is sent again after `self`. */
   roomChanged(): void {
-    this.close();
     this.loot.clear();
     this.autoFullShown.clear();
     this.options.loot?.clearLoot();
@@ -236,40 +212,6 @@ export class InventoryController {
     return !this.destroyed && this.net.pickupAt(entityId);
   }
 
-  /** `I`: opens or closes the panel. */
-  toggle(): void {
-    if (this.panel) this.close();
-    else this.open();
-  }
-
-  open(): void {
-    if (this.destroyed || this.panel) return;
-    const { catalog } = this.options;
-    let closedEarly = false;
-    const handle = this.options.openPanel({
-      model: this.model,
-      net: this.net,
-      catalog,
-      viewer: this.options.viewer,
-      confirmDestroy: (entry) => this.confirmDestroy(entry),
-      ...(this.options.hotbar ? { hotbar: this.options.hotbar } : {}),
-      onClosed: () => {
-        closedEarly = true;
-        if (this.panel === handle) this.panel = null;
-        this.options.sounds?.close();
-      },
-    });
-    if (closedEarly) return;
-    this.panel = handle;
-    this.options.sounds?.open();
-  }
-
-  close(): void {
-    const panel = this.panel;
-    this.panel = null;
-    panel?.close();
-  }
-
   /** Equip / unequip / use / move through the net (busy-guarded). */
   equip(instanceId: string): boolean {
     return this.net.equip(instanceId);
@@ -281,17 +223,18 @@ export class InventoryController {
 
   destroy(): void {
     this.destroyed = true;
-    this.close();
     this.loot.clear();
   }
 
-  private confirmDestroy(entry: InventoryEntry): void {
+  /** Opens „Zničit předmět?“ for an item; `item_destroy` goes out only after the confirmation. */
+  confirmDestroy(entry: InventoryEntry): void {
     const { t, catalog } = this.options;
     const item = catalog ? catalogItem(catalog, entry.itemId) : undefined;
     const instanceId = entry.instanceId;
     this.options.openDestroy({
       name: itemDisplayName(catalog, entry.itemId, t),
       qty: entry.qty,
+      itemId: entry.itemId,
       icon: item?.icon ?? 'junk',
       color: rarityColor(catalog, item?.rarity ?? 'common'),
       confirm: () => {
@@ -304,7 +247,11 @@ export class InventoryController {
     const { t, catalog } = this.options;
     if (catalog && itemId === catalog.currency.id) {
       this.options.toast(
-        t('ui.loot.toast_currency', { amount: currencyAmountText(catalog, qty, t) }),
+        {
+          text: t('ui.loot.toast_currency', { amount: currencyAmountText(catalog, qty, t) }),
+          itemId,
+          icon: 'junk',
+        },
         rarityColor(catalog, 'common'),
       );
       return;
@@ -313,6 +260,9 @@ export class InventoryController {
     const entry = catalog ? catalogItem(catalog, itemId) : undefined;
     const text =
       qty > 1 ? t('ui.loot.toast_item_qty', { item, qty }) : t('ui.loot.toast_item', { item });
-    this.options.toast(text, rarityColor(catalog, entry?.rarity ?? 'common'));
+    this.options.toast(
+      { text, itemId, icon: entry?.icon ?? 'junk' },
+      rarityColor(catalog, entry?.rarity ?? 'common'),
+    );
   }
 }

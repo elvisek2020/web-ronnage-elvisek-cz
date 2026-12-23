@@ -15,6 +15,10 @@ export interface CliOptions {
   maxDesyncM: number;
   /** M6.2: fail when the tick p99 (wall clock) is above this many ms; undefined = report only. */
   maxTickP99Ms?: number;
+  /** M4.15: scenario `walkers` picks targets anywhere in the zone (long walks). */
+  far?: boolean;
+  /** M4.15: scenario `steer` with the staff super mode of this speed factor. */
+  superFactor?: number;
   help: boolean;
 }
 
@@ -55,6 +59,10 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
   --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers}, world ${WORLD_DEFAULTS.walkers})
   --max-desync-m <m>
                    scenario steer: fail when the desync p95 is >= m metres (default ${STEER_DEFAULTS.maxDesyncM})
+  --far            scenario walkers (M4.15): targets anywhere in the zone (long walks, ADR 0048)
+  --super-factor <f>
+                   scenario steer (M4.15): every walker is in the staff super mode with this speed
+                   factor (1-4; content moderation.gm.super_speed_factor is 3)
   --max-tick-p99-ms <ms>
                    fail when the tick time p99 (wall clock of sim.step) is above ms (default: report
                    only; the M6.2 target is < 30 ms)
@@ -89,6 +97,15 @@ function positiveNumber(name: string, raw: string): number {
   return value;
 }
 
+/** Same range as `moderation.gm.super_speed_factor` (plus 1 = off). */
+function superFactor(raw: string): number {
+  const value = positiveNumber('super-factor', raw);
+  if (value < 1 || value > 4) {
+    throw new CliArgsError(`--super-factor must be in 1-4, got "${raw}"`);
+  }
+  return value;
+}
+
 const DEFAULT_TICK_MS = 100;
 const MAX_HZ = 1000;
 
@@ -119,6 +136,8 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
         walkers: { type: 'string' },
         'max-tick-p99-ms': { type: 'string' },
         'max-desync-m': { type: 'string', default: String(STEER_DEFAULTS.maxDesyncM) },
+        far: { type: 'boolean', default: false },
+        'super-factor': { type: 'string' },
         help: { type: 'boolean', default: false },
       },
     }));
@@ -140,6 +159,10 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
     ...(values['max-tick-p99-ms'] === undefined
       ? {}
       : { maxTickP99Ms: positiveNumber('max-tick-p99-ms', values['max-tick-p99-ms']) }),
+    ...(values.far ? { far: true } : {}),
+    ...(values['super-factor'] === undefined
+      ? {}
+      : { superFactor: superFactor(values['super-factor']) }),
     help: values.help,
   };
 }

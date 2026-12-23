@@ -30,6 +30,10 @@ const ICONS = {
   door: ['M6 20.5V4.5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v16', 'M3.5 20.5h17', 'M14.5 12.5v.01'],
   speaker: ['M4 9.5h3.5L12 5.5v13l-4.5-4H4z', 'M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11'],
   speaker_off: ['M4 9.5h3.5L12 5.5v13l-4.5-4H4z', 'M16 9.5l5 5M21 9.5l-5 5'],
+  // M4.15: the browser waits for a click: a speaker without waves and a play mark.
+  speaker_wait: ['M3 9.5h3.5L11 5.5v13l-4.5-4H3z', 'M15 8.25v7.5l6-3.75z'],
+  // M4.15: endless health in the SUPER badge.
+  heart: ['M12 20C5.5 15.5 3 12.5 3 9a4.5 4.5 0 0 1 9-1.2A4.5 4.5 0 0 1 21 9c0 3.5-2.5 6.5-9 11z'],
   sparkle: [
     'M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z',
     'M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z',

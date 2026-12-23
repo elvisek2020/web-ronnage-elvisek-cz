@@ -6,9 +6,12 @@ import {
   CombatClock,
   CombatStats,
   Dead,
+  Endless,
+  Faction,
   GearBonus,
   Health,
   Mana,
+  OneHit,
   RegenCarry,
   RegenFactor,
   RegenSources,
@@ -32,6 +35,9 @@ export interface DamageResult {
  * entities in combat, emits `vitals.damaged`; at 0 HP adds `Dead`, stops movement (`stopMoving`),
  * sets `Immobile` and emits `vitals.died` (M3.md §5.3). No-op `{ hp, died: false }` for dead or
  * unknown entities (hp 0 when unknown).
+ *
+ * M4.15: an `Endless` target keeps full HP and never dies; everything else (combat marks, the
+ * `vitals.damaged` event with the amount) happens as usual.
  */
 export function applyDamage(
   ctx: SimContext,
@@ -47,7 +53,7 @@ export function applyDamage(
   const points = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
   if (points === 0) return { hp: health.hp, died: false };
 
-  const hp = Math.max(0, health.hp - points);
+  const hp = world.has(target, Endless) ? health.maxHp : Math.max(0, health.hp - points);
   world.add(target, Health, { hp, maxHp: health.maxHp });
   markInCombat(ctx, target);
   if (source !== null && world.exists(source)) markInCombat(ctx, source);
@@ -132,19 +138,20 @@ export interface StatsUpdate {
  * M4 (M4.md §5.2): writes new maximum HP/MP and CombatStats of an entity with Health (players;
  * called by `progression` on level-up). `refill` and alive → hp = maxHp, mp = maxMp; otherwise hp/mp
  * are clamped to the new maximum (a dead entity stays at hp 0). No event: the server projects the
- * change (`vitals`, `stats`). No-op for entities without Health.
+ * change (`vitals`, `stats`). No-op for entities without Health. M4.15: `Endless` always refills.
  */
 export function applyStats(
   ctx: SimContext,
   entity: EntityId,
   stats: StatsUpdate,
-  refill: boolean,
+  refillRequested: boolean,
 ): void {
   const { world } = ctx;
   if (!world.exists(entity)) return;
   const health = world.get(entity, Health);
   if (!health) return;
   const alive = !world.has(entity, Dead);
+  const refill = refillRequested || world.has(entity, Endless);
   const maxHp = Math.max(1, Math.round(stats.maxHp));
   const hp = !alive ? 0 : refill ? maxHp : Math.min(health.hp, maxHp);
   world.add(entity, Health, { hp, maxHp });
@@ -358,7 +365,7 @@ export function applyHeal(
 /**
  * M7: spends `amount` MP (integer >= 0) of an entity with Mana. Returns false (and spends nothing)
  * when it has less or no Mana; `amount` 0 always succeeds. No event (the server projects `vitals`).
- * FINAL CONTRACT (designer).
+ * M4.15: an `Endless` entity with Mana always succeeds and keeps its MP. FINAL CONTRACT (designer).
  */
 export function spendMana(ctx: SimContext, entity: EntityId, amount: number): boolean {
   const { world } = ctx;
@@ -366,7 +373,69 @@ export function spendMana(ctx: SimContext, entity: EntityId, amount: number): bo
   if (points === 0) return true;
   if (!world.exists(entity)) return false;
   const mana = world.get(entity, Mana);
+  if (mana && world.has(entity, Endless)) return true;
   if (!mana || mana.mp < points) return false;
   world.add(entity, Mana, { mp: mana.mp - points, maxMp: mana.maxMp });
   return true;
+}
+
+/**
+ * M4.15 (docs/milestones/M4.15.md §6, module `gm`): switches the staff test mode "endless health and
+ * mana" of an entity with Health. Turning it on fills HP and MP of a living entity (a dead one stays
+ * dead until it respawns). Idempotent, no event (the server projects `vitals`).
+ */
+export function setEndless(ctx: SimContext, entity: EntityId, on: boolean, by = 'gm'): void {
+  const { world } = ctx;
+  if (!world.exists(entity) || !world.has(entity, Health)) return;
+  if (!on) {
+    world.remove(entity, Endless);
+    return;
+  }
+  world.add(entity, Endless, { by });
+  healFull(ctx, entity);
+}
+
+/** M4.15: switches the staff test mode "kill a mob with one hit" of an entity. Idempotent. */
+export function setOneHit(ctx: SimContext, entity: EntityId, on: boolean, by = 'gm'): void {
+  const { world } = ctx;
+  if (!world.exists(entity)) return;
+  if (on) world.add(entity, OneHit, { by });
+  else world.remove(entity, OneHit);
+}
+
+/** M4.15: true while the entity has the staff test mode "endless health and mana". */
+export function isEndless(world: World, entity: EntityId): boolean {
+  return world.exists(entity) && world.has(entity, Endless);
+}
+
+/** M4.15: true while the entity kills mobs with one hit (staff test mode). */
+export function hasOneHit(world: World, entity: EntityId): boolean {
+  return world.exists(entity) && world.has(entity, OneHit);
+}
+
+/** A resolved swing or skill hit before it is applied. */
+export interface HitOutcome {
+  dmg: number;
+  crit: boolean;
+  miss: boolean;
+}
+
+/**
+ * M4.15: the outcome `combat` and `skills` report and apply. A hit of a `OneHit` source on a mob
+ * never misses and deals at least the mob's HP; everything else passes through unchanged. Players
+ * are never affected. `killed` = this hit takes the target to 0 HP (never an `Endless` one). Pure:
+ * draws no random numbers, so the rng streams stay the same with the mode on or off.
+ */
+export function lethalHit(
+  ctx: Pick<SimContext, 'world'>,
+  src: EntityId,
+  dst: EntityId,
+  outcome: HitOutcome,
+): HitOutcome & { killed: boolean } {
+  const { world } = ctx;
+  const hp = (world.exists(dst) ? world.get(dst, Health)?.hp : undefined) ?? 0;
+  const certain = hp > 0 && hasOneHit(world, src) && world.get(dst, Faction)?.id === 'monster';
+  const miss = certain ? false : outcome.miss;
+  const dmg = certain ? Math.max(outcome.dmg, hp) : outcome.dmg;
+  return { dmg, crit: outcome.crit, miss, killed: !miss && dmg >= hp && !isEndless(world, dst) };
 }

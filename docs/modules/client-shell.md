@@ -22,10 +22,17 @@
 > položka na úvodní obrazovce i v herní nabídce zmizela), přidal přepínač stavového panelu
 > a mazání postavy v lobby: [docs/milestones/M4.11.md](../milestones/M4.11.md) §5–§6, §9,
 > [ADR 0043](../adr/0043-hud-layout-settings-tabs.md), [ADR 0042](../adr/0042-character-deletion.md).
+> M4.14 rozdělil lobby na dvě obrazovky (Výběr postavy a Nová postava) kolem jedné živé postavy:
+> [docs/milestones/M4.14.md](../milestones/M4.14.md) §5.
 > Druhé kolo doladění M4.11 sjednotilo nadpisy oken: lobby, přihlášení a ověření (`.panel__title`),
-> Nastavení (`.settings__title`), panel postavy (`.stats__title`) a kniha dovedností
+> Nastavení (`.settings__title`), okno postavy (`.character-window__title`) a kniha dovedností
 > (`.skill-book__title`) mají stejné zlaté patkové písmo (`--shell-serif`, `--shell-gold`) jako
-> herní nabídka, inventář a dialogy (`.shell-panel__title`). Obrazovka v `.hud__screen` je
+> herní nabídka, inventář a dialogy (`.shell-panel__title`). M4.15: písmo je konečně Cinzel
+> (`'RonnAge Cinzel'` z `fonts.css`; `--shell-serif` dřív jmenoval neregistrovaný `Cinzel`), používej
+> jen `var(--shell-serif)` bez vlastní zálohy. `index.html` soubor přednačítá. Cinzel má jen verzálky
+> a kapitálky a je asi o pětinu širší, takže u nového nadpisu ověř šířku s nejdelším textem.
+> M4.15 ([docs/milestones/M4.15.md](../milestones/M4.15.md) §3–§4): zvuk v Safari a tlačítko zvuku,
+> návrat ze „Správy hry“ a „Nahlásit chybu“ do herní nabídky, větší okno nastavení. Obrazovka v `.hud__screen` je
 > vlastní kontext vrstvení (`shell.css`), takže nic z ní (ani minimapa) nevyleze nad překryv.
 
 ## Účel
@@ -39,31 +46,32 @@ a obrazovku nové postavy se vzhledem; vzhled sám je jediná změna protokolu (
 
 ## Soubory
 
-| Oblast                    | Soubory (`apps/client/src/`)                                                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Řízení obrazovek          | `app.ts` (třída `App`: navigace, sezení, vstup do světa), `main.ts` (sestavení závislostí)                                                                   |
-| Obrazovky                 | `ui/screens/title-screen.ts`, `auth-screen.ts`, `verify-screen.ts`, `message-screen.ts`, `characters-screen.ts`, `world-hud.ts`                              |
-| Pozadí, logo, ikony       | `ui/backdrop.ts`, `ui/art.ts` (jediné místo s cestami k ilustracím), `ui/icons.ts`                                                                           |
-| Překryvy a `Esc`          | `ui/overlay.ts`, `ui/escape.ts` (čistá funkce `escapeAction`), `input/escape-key.ts`, `ui/game-menu.ts`                                                      |
-| Panely                    | `ui/settings/settings-panel.ts` (+ `settings-model.ts`, M4.11 `settings-tabs.ts`), `ui/about-panel.ts`; texty tabulky kláves `ui/controls-model.ts`          |
-| Lobby                     | `ui/screens/characters-screen.ts`, `ui/lobby-model.ts`, `render/character-preview.ts`, `render/character-model.ts`                                           |
-| Nastavení                 | `settings/settings-schema.ts` (kontrakt), `settings-store.ts`, `quality.ts`, `camera-input.ts`                                                               |
-| Kvalita grafiky           | `render/render-quality.ts`, `render/renderer.ts` (`setQuality`, `setPaused`), `render/world-view.ts` (`applyQuality`, `setRendering`)                        |
-| Zvuk                      | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts`                        |
-| FPS                       | `ui/fps-meter.ts`                                                                                                                                            |
-| Klávesy (M4.5)            | `input/keymap.ts` (registr akcí, výchozí klávesy, `findConflicts`, `actionsByCode`, `keyLabel`), `input/world-keys.ts` (čisté směrování), `input/pointer.ts` |
-| Běh (M4.5)                | `input/run-intent.ts` (`RunIntentSender`), `input/world-keys.ts` (`effectiveRun`), `app.ts` (`set_run`, `move_to.run`, `run_state`)                          |
-| Přenastavení (M4.5)       | `ui/settings/controls-section.ts` (Ovládání, Rozhraní), `ui/settings/settings-model.ts` (stavový automat zachytávání), `input/key-capture.ts`                |
-| HUD (M4.5)                | `ui/screens/world-hud.ts` (`mountNav`, běh, odezva, nápověda), `ui/ping-meter.ts`, `ui/target-model.ts`, `ui/combat-hud.ts`, `ui/styles/controls.css`        |
-| Bojový HUD (M4.8.1, M4.9) | `ui/combat-hud.ts`, `ui/vital-gauge.ts`, `ui/action-bar.ts`, `ui/styles/gauges.css` – viz [client-hud.md](client-hud.md)                                     |
-| Styly                     | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css` (+ M4.11 `settings-tabs.css` z `settings-panel.ts`), `lobby.css`                       |
-| Assety (M4.3)             | `render/assets/catalog.ts` (`renderCatalog`, `assetUrl`, `assetIdsOfGroup`), `render/assets/asset-registry.ts` (načítání, cache, klony)                      |
-| Postavy a moby            | `render/figures/` (`appearance-render`, `character-figure`, `creature-figure`, `anim-state`, `animator`, `figure-lod`), `players.ts`, `mobs.ts`              |
-| Svět (M4.3)               | `render/terrain.ts` + `render/world/terrain-material.ts`, `render/props.ts` + `render/world/{prop-layer,prop-placement,house-model,model-instances}.ts`      |
-| Vzhled postavy            | `ui/appearance-model.ts` (čistý model voleb), `ui/appearance-panel.ts`, `ui/screens/characters-screen.ts`                                                    |
-| Panel „O hře“             | `ui/about-panel.ts` (`aboutPanelModel`: příběh, Autoři, `ui.credits.intro`, verze, PS; od M4.8.1 bez balíčků a odkazu na `/CREDITS.md`)                      |
-| Prostředí (M4.3.1)        | `render/lighting.ts` (tónování, slunce, stíny), `render/sky.ts`, `render/world/{water-material,ground-cover}.ts`, `content/visuals/environment.yaml`         |
-| Jmenovky                  | `render/label-layout.ts` (čisté rozmístění `layoutLabels`, `easeShift`), `render/nameplate-declutter.ts` (lepidlo CSS2D), háček `onLabels` v `renderer.ts`   |
+| Oblast                    | Soubory (`apps/client/src/`)                                                                                                                                                    |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Řízení obrazovek          | `app.ts` (třída `App`: navigace, sezení, vstup do světa), `main.ts` (sestavení závislostí)                                                                                      |
+| Obrazovky                 | `ui/screens/title-screen.ts`, `auth-screen.ts`, `verify-screen.ts`, `message-screen.ts`, `characters-screen.ts`, `world-hud.ts`                                                 |
+| Pozadí, logo, ikony       | `ui/backdrop.ts`, `ui/art.ts` (jediné místo s cestami k ilustracím), `ui/icons.ts`                                                                                              |
+| Překryvy a `Esc`          | `ui/overlay.ts`, `ui/escape.ts` (čistá funkce `escapeAction`), `input/escape-key.ts`, `ui/game-menu.ts`                                                                         |
+| Panely                    | `ui/settings/settings-panel.ts` (+ `settings-model.ts`, M4.11 `settings-tabs.ts`, M4.15 `settings-layout.ts`), `ui/about-panel.ts`; texty tabulky kláves `ui/controls-model.ts` |
+| Lobby                     | `ui/screens/characters-screen.ts`, `ui/lobby/` (M4.14), `ui/lobby-model.ts`, `render/character-preview.ts`, `render/character-model.ts`                                         |
+| Nastavení                 | `settings/settings-schema.ts` (kontrakt), `settings-store.ts`, `quality.ts`, `camera-input.ts`                                                                                  |
+| Kvalita grafiky           | `render/render-quality.ts`, `render/renderer.ts` (`setQuality`, `setPaused`), `render/world-view.ts` (`applyQuality`, `setRendering`)                                           |
+| Zvuk                      | `audio/types.ts` (rozhraní `GameAudio`), `game-audio.ts`, `engine.ts`, `music-director.ts`, `sfx.ts`, `town-bounds.ts`, `manifest.ts`                                           |
+| Tlačítko zvuku (M4.15)    | `ui/sound-model.ts` (stav a kliknutí, čisté), `ui/sound-button.ts`, `ui/styles/sound-button.css`                                                                                |
+| FPS                       | `ui/fps-meter.ts`                                                                                                                                                               |
+| Klávesy (M4.5)            | `input/keymap.ts` (registr akcí, výchozí klávesy, `findConflicts`, `actionsByCode`, `keyLabel`), `input/world-keys.ts` (čisté směrování), `input/pointer.ts`                    |
+| Běh (M4.5)                | `input/run-intent.ts` (`RunIntentSender`), `input/world-keys.ts` (`effectiveRun`), `app.ts` (`set_run`, `move_to.run`, `run_state`)                                             |
+| Přenastavení (M4.5)       | `ui/settings/controls-section.ts` (Ovládání, Rozhraní), `ui/settings/settings-model.ts` (stavový automat zachytávání), `input/key-capture.ts`                                   |
+| HUD (M4.5)                | `ui/screens/world-hud.ts` (`mountNav`, běh, odezva, nápověda), `ui/ping-meter.ts`, `ui/target-model.ts`, `ui/combat-hud.ts`, `ui/styles/controls.css`                           |
+| Bojový HUD (M4.8.1, M4.9) | `ui/combat-hud.ts`, `ui/vital-gauge.ts`, `ui/action-bar.ts`, `ui/styles/gauges.css` – viz [client-hud.md](client-hud.md)                                                        |
+| Styly                     | `ui/hud.css` (základ a tokeny), `ui/styles/shell.css`, `settings.css` (+ M4.11 `settings-tabs.css` z `settings-panel.ts`), `lobby.css`                                          |
+| Assety (M4.3)             | `render/assets/catalog.ts` (`renderCatalog`, `assetUrl`, `assetIdsOfGroup`), `render/assets/asset-registry.ts` (načítání, cache, klony)                                         |
+| Postavy a moby            | `render/figures/` (`appearance-render`, `character-figure`, `creature-figure`, `anim-state`, `animator`, `figure-lod`), `players.ts`, `mobs.ts`                                 |
+| Svět (M4.3)               | `render/terrain.ts` + `render/world/terrain-material.ts`, `render/props.ts` + `render/world/{prop-layer,prop-placement,house-model,model-instances}.ts`                         |
+| Vzhled postavy            | `ui/appearance-model.ts` (čistý model voleb), `ui/appearance-panel.ts`, `ui/screens/characters-screen.ts`                                                                       |
+| Panel „O hře“             | `ui/about-panel.ts` (`aboutPanelModel`: příběh, Autoři, `ui.credits.intro`, verze, PS; od M4.8.1 bez balíčků a odkazu na `/CREDITS.md`)                                         |
+| Prostředí (M4.3.1)        | `render/lighting.ts` (tónování, slunce, stíny), `render/sky.ts`, `render/world/{water-material,ground-cover}.ts`, `content/visuals/environment.yaml`                            |
+| Jmenovky                  | `render/label-layout.ts` (čisté rozmístění `layoutLabels`, `easeShift`), `render/nameplate-declutter.ts` (lepidlo CSS2D), háček `onLabels` v `renderer.ts`                      |
 
 Logika patří do čistých modulů bez DOM (testy běží ve Vitestu v prostředí node bez DOM, WebGL
 a Web Audio); DOM, WebGL a Web Audio jsou jen tenké lepidlo kolem nich.
@@ -103,23 +111,53 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
 
 ## Lobby a náhled postavy
 
-- Levý panel: seznam postav jako `role=listbox` s jedním vybraným `role=option` (roving
-  `tabindex`), šipky nahoru/dolů mění výběr dokola (fungují i z tlačítka „Vstoupit do světa“),
-  `Home`/`End` na seznamu, `Enter` nebo dvojklik vstoupí do světa. „Nová postava“ (jen když je
-  volný slot) vymění seznam za formulář s „Zrušit“ (`Esc` ve formuláři také zruší); bez postav se
-  formulář ukáže rovnou. Dole jen „Hlavní nabídka“ (jen když ji `App` předá); M4.9 odebral
-  „Odhlásit se“ (odhlášení zůstává v nabídce úvodní obrazovky a v herní nabídce).
+- **Dvě obrazovky kolem jedné postavy (M4.14, [M4.14.md](../milestones/M4.14.md) §5):**
+  `.screen--lobby[data-view]` je `select` (Výběr postavy) nebo `create` (Nová postava). Společné věci
+  drží `ui/screens/characters-screen.ts`: hlavičku, hlášení, jeden náhled (WebGL kontext vznikne
+  jednou za návštěvu lobby, při přepnutí dostane jen jiný `show()`), cestu zpět vlevo dole a dialog
+  mazání. Obě poloviny jsou `ui/lobby/select-view.ts` a `ui/lobby/create-view.ts`; jejich kořeny mají
+  `display: contents`, takže části leží přímo v mřížce `.lobby` (`lobby.css`) a pořadí v DOM je
+  pořadí tabulátoru.
+- **Výběr:** vlevo karty postav jako `role=listbox` s jedním vybraným `role=option` (roving
+  `tabindex`, `data-testid=lobby-card`): kulatý znak povolání (`ui/lobby/class-emblem.ts`, meč nebo
+  hůl podle `attackStyleOf`, barva povolání), jméno, `ui.lobby_card.meta` a místo
+  `ui.lobby_card.place` (název zóny; API vrací jen zónu, neznámá zóna = bez řádku). Šipky mění výběr
+  dokola (fungují i z tlačítka „Vstoupit do světa“), `Home`/`End` na kartě, `Enter` nebo dvojklik
+  vstoupí do světa. Pod kartami čárkovaná karta „Nová postava“ s počtem volných míst (mimo listbox),
+  pod postavou jméno, povolání a úroveň a jediné zlaté tlačítko „Vstoupit do světa“. Dole vlevo jen
+  „Hlavní nabídka“ (když ji `App` předá) a účet; M4.9 odebral „Odhlásit se“ (odhlášení zůstává
+  v nabídce úvodní obrazovky a v herní nabídce).
+- **Nová postava:** tři číslované části, žádný průvodce po krocích: **1 Povolání** vlevo (karty
+  stejné výšky), **2 Vzhled** vpravo, **3 Jméno postavy** s jediným zlatým tlačítkem pod postavou.
+  Číslo je jen ozdoba (`aria-hidden`), část se čtečce hlásí přes `ui.lobby_create.section`. Pod
+  jménem jeden řádek drží výšku a ukazuje pravidlo, nebo místo něj chybu (jména i požadavku,
+  `role=alert`), takže nic neposkočí. Zpět vede „Zpět na výběr“ vlevo dole nebo `Esc` (posluchač na `window`, takže funguje i po kliknutí mimo ovládací prvky); dokud běží požadavek na založení, obojí je vypnuté, aby hráč odmítnutí viděl. Rozepsaná
+  postava zůstane do odchodu z lobby. Bez postav se obrazovka ukáže rovnou s `ui.characters.empty`
+  a místo „Zpět na výběr“ má „Hlavní nabídku“. Fokus: po otevření zvolené povolání, po odeslání
+  špatného jména pole jména, po zavření „Nová postava“.
+- **Rozvržení:** obrazovka je velikostní kontejner `lobby`, dotazy tedy čtou velikost po měřítku
+  rozhraní. Šířky sloupců `--lobby-list|class|look` sdílí `.screen--lobby` s `.backdrop--lobby`
+  (kontejner `lobby-art`): z nich se počítá posun malby, aby její runová plošina ležela pod postavou
+  v obou obrazovkách (měřítko `--art-scale` nechává posunu rezervu a `max()` ho zastaví, takže malba vždy
+  kryje celou obrazovku; `translate` a `scale`, protože `transform` používá pomalý pohyb ze `shell.css`;
+  0,4 s, s `prefers-reduced-motion` bez přechodu). Panel vzhledu sahá i vedle pole jména; pod
+  místní výškou 640 px (1280 × 720 při měřítku 1,4) je úspornější a vejde se celý, pod 500 px se posouvají
+  jen jeho řádky a „Náhodně“ s „Výchozí vzhled“ zůstávají. Mřížka má nejvýš 1600 px a od této šířky
+  větší písmo. Nápověda „otoč tažením“ zmizí po prvním tažení nebo po 6 s. Plátno náhledu při zakládání pokračuje pod boční panely. Hlášení (údržba, smazaná
+  postava, odmítnutý vstup) leží nad horním okrajem scény a nic neodsouvají; řádek o smazání
+  a odmítnutém vstupu při přechodu na novou postavu zmizí. Pod 900 px místní šířky je jeden sloupec
+  (postava 240 px, pak části), stránka se posouvá a lišta s hlavním tlačítkem drží u spodního okraje.
 - M4.9: na účtu mohou být až 3 postavy (`balance.character.max_per_account`, server vrací
   `maxCharacters` v `GET /api/characters` a hlídá `character_limit_reached`). Počítadlo
   `ui.lobby.slots` = „Postavy: 2 / 3“ (bez předložky z/ze). `lobbyCreateEntry(count, max)`:
-  pod maximem tlačítko „Nová postava“, na maximu místo něj tlumená poznámka `ui.lobby.slots_full`.
+  pod maximem karta „Nová postava“ s `freeSlots`, na maximu místo ní poznámka `ui.lobby.slots_full`.
   Po založení se seznam načte znovu a nová postava je vybraná; výběr jiné postavy přepne náhled
   i popisek. Od M4.11 jde postavu smazat (níže).
 - **Mazání postavy (M4.11, ADR 0042):** vybraný řádek má vpravo tlačítko s košem
   (`button.lobby-list__delete`, `data-testid=lobby-delete`, ikona `trash`, jméno a tooltip
   `ui.character_delete.row_action` „Smazat postavu Lada“, tlumeně červené, při najetí a fokusu
   výraznější). Tlačítko uvnitř `role=option` by rozbilo vzor listboxu, proto je sourozencem
-  seznamu v obalu `.lobby-list-wrap` a `characters-screen.ts` ho přes `--row-top` (střed
+  seznamu v obalu `.lobby-list-wrap` a `ui/lobby/select-view.ts` ho přes `--row-top` (střed
   vybraného řádku, `offsetTop`, `ResizeObserver` seznamu) posouvá nad pravý konec vybraného řádku;
   řádky mají vpravo místo. V pořadí tabulátoru je hned za seznamem, daleko od „Vstoupit do světa“.
   Totéž klávesa `Delete` na zaměřené postavě. (Do prvního kola doladění to bylo malé textové
@@ -164,17 +202,22 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
   plného účtu) jsou v `lobby-model.ts`.
 - Po dobu života stránky si lobby pamatuje naposledy vybranou postavu a právě vytvořenou
   postavu vybere (nic se neukládá).
-- Pravá strana: `createCharacterPreview({container, label, pixelRatioCap})` – vlastní
+- Scéna: `createCharacterPreview({container, label, pixelRatioCap, framing: 'lobby'})` – vlastní
   `WebGLRenderer` s průhledným pozadím, podstavec se zlatým prstencem a září, kamera ve 3/4
-  pohledu, pomalé otáčení (0,35 rad/s, s `prefers-reduced-motion` ne – pak se kreslí jen na
-  požádání) a otáčení tažením (pointer capture, `touch-action: none`). Smyčka běží jen když je
+  pohledu, pomalé pohupování kolem pohledu zepředu podle povolání (`PREVIEW_POSES`: mág ±25° kolem 17°, strážce
+  ±10° kolem 54°, aby štít nezakryl tělo; 12 s, od
+  M4.14; s `prefers-reduced-motion` ne – pak se kreslí jen na požádání) a otáčení tažením. Natočení
+  hráče zůstane, dokud nezmění povolání nebo vzhled či neotevře jinou obrazovku (`faceFront`), pak se
+  plynule vrátí čelem. Pod tělem a chodidly je měkký kontaktní stín, slabé teplé světlo zepředu
+  ukazuje záhyby tmavých látek. Otáčení (pointer capture, `touch-action: none`). Smyčka běží jen když je
   plátno v dokumentu, na obrazovce (`IntersectionObserver`) a karta je viditelná
   (`visibilitychange`); velikost hlídá `ResizeObserver`. `dispose()` (volá ho `destroy()`
   obrazovky) zastaví smyčku, uvolní geometrie, materiály, renderer a WebGL kontext a odstraní
-  plátno i posluchače. Bez WebGL vrátí `null` a lobby ukáže `ui.lobby.preview_unavailable`.
+  plátno i posluchače. Záběr je řádek `lobby` v `PREVIEW_FRAMINGS` (od M4.14 postava zabírá asi
+  dvě třetiny výšky plátna, chodidla v 85 %). Bez WebGL vrátí `null` a lobby ukáže `ui.lobby.preview_unavailable`.
 - Od M4.3 náhled používá stejnou stavbu postavy jako svět (`render/figures/character-figure.ts`):
-  nejdřív procedurální postava v barvách vzhledu, po načtení GLB modelu se vymění na místě
-  (bez skoku), přehrává `idle` (s `prefers-reduced-motion` stojí na prvním snímku). Změna jen
+  podstavec a světlo jsou hned, postava se po načtení GLB modelu prolne (M4.15; procedurální
+  figurka je jen na `low` a po chybě), přehrává `idle` (s `prefers-reduced-motion` stojí na prvním snímku). Změna jen
   vzhledu u stejného povolání přebarví nebo vymění díly bez probliknutí. Při otevření lobby se
   přednačte skupina assetů `lobby`. Rozhraní pro UI zůstává `show({classId, color, appearance})`,
   `setLabel`, `dispose`.
@@ -182,14 +225,16 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
 
 ## Vzhled postavy (M4.3)
 
-- Obrazovka nové postavy: pod volbou povolání jeden řádek na slot z `meta.appearance.slots`
+- Obrazovka nové postavy, část 2 Vzhled (`ui/appearance-panel.ts`): jeden řádek na slot z `meta.appearance.slots`
   (barvy jako vzorníky – přepínače s `aria-label` `ui.appearance.option_label`, tělo a díly jako
   popsané volby), možnosti filtrované podle povolání (`classes`), „Náhodně“ (náhodná nabízená
   možnost v každém slotu, v klientovi stačí `Math.random`) a „Výchozí vzhled“
   (`classes[].appearanceDefaults`). Změna povolání vrátí výchozí vzhled nového povolání. Každá
   změna volá `preview.show({classId, color, appearance})`, `create(name, classId, appearance)`
   posílá úplný výběr. Ovládání klávesnicí, žádné inline styly (CSP), texty z `ui.appearance.*`
-  a `appearance.<slot>.<možnost>`.
+  a `appearance.<slot>.<možnost>`. M4.14: název slotu vlevo a zvolená hodnota vpravo na jednom
+  řádku (řádek textových voleb ji neopakuje, ukazuje ji stisknutá volba), volby ve stejně širokých sloupcích (`chipColumns`: dvě možnosti = 2, víc = 3), tenké čáry
+  mezi tělem, vlasy a oděvem (`appearanceGroups`, neznámý slot patří do poslední skupiny).
 - Pravidla vzhledu jsou stejná jako na serveru (`@ronnage/shared`: `validateAppearance`,
   `resolveAppearance`); klient je staví z `/api/meta`, server z content bundlu. Chyba
   `400 appearance_invalid` (`params.slot`) se ukáže ve formuláři přes `FormError`
@@ -217,8 +262,8 @@ svět ─Herní nabídka: Opustit svět─▶ lobby;  Odhlásit se ─▶ úvodn
   `render/figures/anim-state.ts` ze stavu (`moving`, rychlost z vykreslené polohy, `dead`)
   a z `combat_events` (útok, zásah); klipy jsou na místě, pohyb řídí server.
 - **Moby:** vlk je GLB model se stejným automatem (klipy z modelu), ostatní moby zůstávají
-  procedurální v nové paletě. Každá entita má procedurální náhradu (během načítání, při chybě,
-  vždy na kvalitě `low`).
+  procedurální v nové paletě. Každá entita má procedurální náhradu (při chybě a vždy na kvalitě `low`;
+  během načítání se od M4.15 nekreslí nic, [client-render-world.md](client-render-world.md)).
 - **Svět:** terén míchá akvarelové textury podle druhu povrchu (váhy z okolních buněk, dvě
   `vec4` atributy, `onBeforeCompile` na Lambert materiálu), voda má texturu a na `high` se
   posouvá, stromy/keře/kameny jsou instancované GLB, domy procedurální kvádr s texturami
@@ -322,7 +367,7 @@ bundle, testy) klient vypadá jako v M4.3.
   svislá korekce boků z prvního snímku klipu (nejvýš 8 cm), takže tělo a figurína stojí stejně.
 - **Moby a lobby:** kanec (`asset.creature_boar`) a brouk (`asset.creature_beetle`, kamenný
   krunýř = brouk × 2,2) jsou GLB tvorové načítaní líně, procedurální tvary zůstávají jako
-  náhrada (`low`, načítání, chyba). Náhled postavy v lobby používá stejnou barevnou pipeline
+  náhrada (`low`, chyba). Náhled postavy v lobby používá stejnou barevnou pipeline
   (`applyColorPipeline` + `defaultEnvironment`) a světla odvozená z `environment.lighting`
   (`previewLights`: klíč = barva slunce × 0,9, výplň = obloha × 1,15, chladný kontra `#a9c8ff`).
 - **Napojení:** `WorldScene.updateView(camera, focus)` volá `world-view.ts` každý snímek:
@@ -348,7 +393,7 @@ bundle, testy) klient vypadá jako v M4.3.
 - Jediný posluchač `Esc` (`input/escape-key.ts`, `keydown` na `window` v capture fázi, bez
   modifikátorů; v textovém poli předá `textEntry`) volá `App.escape()`, které podle čisté funkce
   `escapeAction` provede první platné: zavřít horní překryv → (ve světě) zavřít herní nabídku →
-  (M7) zavřít knihu dovedností (`K`) → zavřít panel postavy (`C`) → zrušit cíl → otevřít herní
+  (M7) zavřít knihu dovedností (`K`) → zavřít okno postavy (`C`, `I`) → zrušit cíl → otevřít herní
   nabídku; na přihlášení zpět na úvodní
   obrazovku. M4.10: nabídka „Správa hry“ ([client-admin.md](client-admin.md)) je překryv, takže ji
   `Esc` zavře jako první (`escape.test.ts`). V textovém poli platí jen zavření překryvu a návrat z přihlášení, herní akce ne.
@@ -366,10 +411,19 @@ bundle, testy) klient vypadá jako v M4.3.
   zachytávání (zruší ho) a překryv nastavení zůstane otevřený.
 
 - M4.10: herní nabídka má pro správce (`chat_status.role` gm/admin) položku **„Správa hry“** nad
-  „Nahlásit chybu“ (`GameMenuOptions.admin`, ikona `admin`); hráč ji nevidí. Otevře panel
+  „Nahlásit chybu“ (`GameMenuOptions.admin`, ikona `admin`); hráč ji nevidí. M4.15: položka sleduje
+  roli i v otevřené nabídce (`GameMenu.setStaff`). Otevře panel
   [client-admin.md](client-admin.md); totéž klávesa `F10` (`input/admin-keys.ts`, vlastní posluchač
   na `window`, u hráče se stisk tiše ignoruje, výchozí chování prohlížeče se zruší jen když klávesa
   něco udělala).
+- M4.15: Dialogy mají téměř neprůhledný podklad (`--shell-glass-solid`), ve WebKitu jinak prosvítal HUD.
+  Nabídka pod otevřeným oknem je skrytá (`visibility`, shell.css) a s jeho zavřením se vrátí.
+- M4.15: Nastavení, „Správa hry“ i „Nahlásit chybu“ se otevírají **nad** herní nabídkou, která
+  zůstává otevřená pod nimi. Zavření (tlačítko, `Esc`, u správy i `F10`) vrátí hráče do nabídky
+  a fokus na položku, ze které okno otevřel (`menuItem` si fokus při kliknutí bere sám, Safari ho
+  tlačítku nedá). `F10` přímo ze hry otevře správu bez nabídky a zavře ji do hry. Ztráta role zavře
+  panel, nabídka zůstane bez položky „Správa hry“. Dialog nad panelem správy pozná
+  `App.adminDialogOpen` (počítá i nabídku pod panelem), `F10` pak nedělá nic.
 
 ## Klávesy a vstup světa (M4.5, od M4.6 WASD)
 
@@ -379,7 +433,7 @@ bundle, testy) klient vypadá jako v M4.3.
   `A`/`D` úkrok doleva a doprava (pohyb vzhledem ke kameře, viz
   [client-steer](client-steer.md)), `X` zastavit (do M4.6 `S`), `Shift` (oba) běžet podržením,
   `R` přepnout „vždy běžet“, od M4.8 `V` sednout si / vstát, `F` útok, `Tab` další cíl, `Q`/`E` a `←`/`→` otáčení kamery,
-  `↑`/`↓` náklon, `C` panel postavy, `M` mapa, `=`/`Num +` a `-`/`Num −` přiblížení
+  `↑`/`↓` náklon (10–90°, M4.14), `C` okno postavy, `M` mapa, `=`/`Num +` a `-`/`Num −` přiblížení
   a oddálení minimapy. Myš (od M4.8 levé tlačítko na tvora útočí, pravé bez tažení interaguje,
   [client-mouse](client-mouse.md)), `Esc` a od M4.7 otevření chatu (`Enter`) jsou pevné
   (`FIXED_CONTROLS`), nejdou přiřadit ani klávesy z `RESERVED_CODES` (`Esc`, `Backspace`,
@@ -388,7 +442,8 @@ bundle, testy) klient vypadá jako v M4.3.
   ignoruje (Shift je obyčejná klávesa); od M4.7 stisk v textovém poli i získání fokusu textovým
   polem (`textFocus()`, posluchač `focusin` v `bindWorldInput`) uvolní všechny držené klávesy,
   takže držené `W` při otevření chatu přes `Enter` hned pošle `steer {angle: null}` a během psaní
-  nefunguje žádná herní klávesa, `press` jednou na stisk (bez autorepeatu), `hold`
+  nefunguje žádná herní klávesa; s otevřenou mapou (`mapOpen`, M4.14) projde jen akce `map`,
+  pod jiným překryvem nic; `press` jednou na stisk (bez autorepeatu), `hold`
   trvá, dokud je některá jeho klávesa dole (`keyup`, ztráta fokusu okna). `preventDefault` jen
   u přiřazeného `Tab`, šipek a kláves minimapy. `bindWorldInput(viewport, target, bindings)`
   čte klávesy z nastavení při každé události, takže přenastavení platí okamžitě.
@@ -523,11 +578,12 @@ smazané, `RenderCatalog.packs` také.
   na úvodní obrazovce i otevřený panel ukazují totéž. Otevírá ho `openShellPanel('settings',
 context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazovka varianta
   `side`, herní nabídka `center`).
-- **Záložky (M4.11, ADR 0043):** sloupec záložek vlevo – Grafika (kvalita, nápověda, poznámka
-  o obnovení stránky, FPS), Zvuk (pět hlasitostí se ztlumením, nápověda o odemčení zvuku),
-  Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy, odezva),
-  Ovládání (Vždy běžet, Útok levým tlačítkem, Automaticky sbírat kořist, tabulka kláves, pevné
-  ovládání, Výchozí klávesy, Spustit průvodce znovu) a Kamera (citlivost, obrácení, dotáčení).
+- **Záložky (M4.11, ADR 0043; obsah M4.15):** sloupec záložek vlevo – Grafika (tři karty kvality
+  s popisem, poznámka o obnovení stránky, FPS), Zvuk (stav zvuku s tlačítkem, pět hlasitostí se
+  ztlumením), Rozhraní (velikost rozhraní, stavový panel, kompas, minimapa, otáčení minimapy, odezva
+  | klávesy oken jen ke čtení), Ovládání (Vždy běžet, Automaticky sbírat kořist, Útok levým
+  tlačítkem, Průvodce prvními kroky | tabulka kláves, pevné ovládání, Výchozí klávesy) a Kamera
+  (citlivost, obrácení, dotáčení | klávesy kamery jen ke čtení).
   `ui/settings/settings-tabs.ts` je čistý modul: pořadí a popisky (`SETTINGS_TABS`,
   `SETTINGS_TAB_LABEL_KEYS` = dosavadní názvy sekcí, seznam má jméno `ui.settings_tabs.label`),
   navigace klávesami `tabKeyTarget` (šipky obou os dokola, `Home`/`End`) a paměť poslední záložky
@@ -541,32 +597,21 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   zachytávání klávesy (`ControlsSettingsSection.cancelCapture`, bez přesunu fokusu) a posune panely
   nahoru. Patička (poznámka o ukládání, „Obnovit vše na výchozí“ – druhé kolo doladění pojmenovalo
   rozsah, vrací všechny záložky; klávesy mají vlastní „Výchozí klávesy“ – a Zavřít) je společná.
-  Překryv s nastavením je široký `min(860px, 94vw)` (varianta `side` na široké obrazovce dál
-  nechává místo hlavní nabídce) a má pevnou výšku; posouvají se jen panely. Na úvodní obrazovce
-  (varianta `side`) je vysoký nejvýš `100vh − 200px`, takže nahoře zůstane 100 px a okno se
-  nedotkne kulatých přepínačů zvuku a kvality vpravo nahoře. Pod 620 px šířky panelu (container query
-  `settings`) je seznam vodorovný pás nad panely, který se zalomí do dvou řad (žádná záložka se
-  neořízne), a `ResizeObserver` přepne `aria-orientation` na `horizontal`. Vybraná záložka je
-  zlatá značka na okraji a tón pozadí bez rámečku; obrys (1 px) jen při fokusu z klávesnice.
-  Nadpis sekce uvnitř záložky (`legend`) je jen pro čtečky, protože ho říká záložka; od druhého
-  kola má každý panel nahoře viditelný nadpis s názvem záložky (`h3.settings__tab-heading`,
-  zlaté patkové písmo, pro čtečky skrytý). Řádky s posuvníkem mají ve všech záložkách jednu
-  mřížku (popisek | posuvník | hodnota | přepínač), takže posuvníky Zvuku (se „Ztlumit“),
-  Rozhraní a Kamery končí na stejné svislici. Průvodce prvními kroky („Spustit průvodce znovu“)
-  je od druhého kola malá skupina nápovědy na konci Ovládání, za tabulkou kláves (mezi přepínači
-  a klávesami je rozděloval).
-  **Třetí kolo doladění:** skupina průvodce stojí mezi volbami a tabulkou kláves
-  (`ControlsSettingsSection.placeGuide`), takže je „Spustit průvodce znovu“ vidět hned po otevření
-  Ovládání bez posouvání. Okno nastavení má **výšku podle obsahu** (nejméně `min(25rem, 88vh)`,
-  nejvýš dosavadní pevná výška) a horní okraj je přišpendlený tam, kde začínalo okno plné výšky
-  (`align-self: start` a `margin-top`), takže nadpis a sloupec záložek se při přepnutí nehýbou
-  a krátké záložky (Grafika, Kamera) už nenechávají prázdný rám. Úzký pás záložek (pod 620 px) je
-  jedna řada posouvaná do strany (žádná osamělá záložka ve druhé řadě), vybraná záložka se
-  posune do zorného pole (`scrollIntoView` v `select`). Nápovědy pod zaškrtávátky (stavový panel,
-  Vždy běžet, Automaticky sbírat kořist, dotáčení kamery) začínají všude pod textem popisku
-  (`.settings__hint--toggle`), popisek skupiny „Útok levým tlačítkem“ sedí těsně nad volbami
-  a pevné řádky tabulky kláves („Levé tlačítko do minimapy“) se nezalamují. Herní nabídka má
-  v patičce větu `ui.menu_hint.controls_moved` („Klávesy a ovládání najdeš v Nastavení → Ovládání.“) pro hráče, kteří hledají zrušené tlačítko Ovládání.
+  **Co se nevejde (M4.15):** panel má vždy viditelný tenký posuvník a na okraji, za kterým je další obsah,
+  se prolíná do ztracena (`scrollEdges`, `data-more`). `Enter` a `Esc` jsou v přehledech klávesy jako ostatní.
+  **Rozměry a rozvržení (M4.15):** okno má `min(1460px, 92vw)` × `min(700px, 86vh)` (děleno
+  `--ui-scale`), pro všechny záložky stejně, takže při přepnutí neskáče; posouvají se jen panely.
+  Na úvodní obrazovce (varianta `side`) nechává od šířky 1500 px místo hlavní nabídce a 100 px nahoře
+  a dole (kulatá tlačítka vpravo nahoře), pod 1500 px nabídku zakryje a kulatá tlačítka se skryjí.
+  Záložka je sloupec karet (`settingsCard`) nebo dva sloupce (`settingsColumns`, vedle sebe od 1000 px
+  šířky panelu, container query `settings`); žádná záložka nemá víc než asi 35 % prázdné plochy.
+  Zaškrtávátka jsou přepínače na konci řádku (celý řádek jde kliknout, výška aspoň 44 px), nápověda
+  je pod nimi. Klávesy jen ke čtení (`createKeyOverview`, model `keyOverviewModel`) mají tlačítko
+  „Změnit klávesy“, které přejde na Ovládání. Pod 620 px je seznam záložek jedna vodorovná řada
+  posouvaná do strany (`ResizeObserver` přepne `aria-orientation`, `select` vybranou záložku posune do
+  zorného pole), pod 440 px se řádky skládají pod sebe. Vybraná záložka je zlatá značka na okraji a tón
+  pozadí; obrys (1 px) jen při fokusu z klávesnice. Nadpis sekce (`legend`) je jen pro čtečky, viditelný
+  nadpis panelu (`h3.settings__tab-heading`) naopak jen pro oči.
   Pruh nápovědy kláves úvodní obrazovky (`.hintbar`) se pod otevřeným nastavením skryje (popisuje
   hlavní nabídku, ne záložky). Styly `ui/styles/settings-tabs.css`.
 - **Pole `interface.showStatus` (M4.11, nastavení dál v6):** „Zobrazovat stavový panel“ jako první
@@ -621,8 +666,22 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
 - Aplikace mluví se zvukem jen přes rozhraní `GameAudio` (`audio/types.ts`); bez Web Audio
   a v testech je to tichá `createNullGameAudio()`.
 - Graf: `destination ← master ← {music, sfx, ui, ambient}` (GainNode); hlasitost v procentech se
-  převádí kvadraticky, ztlumení = 0, změny s krátkým náběhem (bez lupnutí). `AudioContext` vzniká
-  až při prvním `pointerdown`/`keydown` (pravidla autoplay); nastavení z doby předtím se použije.
+  převádí kvadraticky, ztlumení = 0, změny s krátkým náběhem (bez lupnutí).
+- **Odemčení a návrat zvuku (M4.15, ověřeno ve WebKitu i Chrome):** `AudioContext` vzniká až v události
+  s aktivací uživatele (`isTrusted`, `navigator.userActivation.isActive`; `Esc` se nepočítá nikdy).
+  Posluchače `pointerdown`, `pointerup`, `click`, `touchend` a `keydown` zůstávají na `window` po celou
+  dobu stránky a obnoví kontext v **každém** stavu kromě `running` a `closed`: Safari má navíc stav
+  `interrupted` (odmítnuté spuštění, spánek, zvuk jiné aplikace). Po prvním odemčení zkouší klient
+  obnovu i sám (změna stavu, `visibilitychange`, `pageshow`, `focus`; nejvýš jednou za sekundu a jen
+  ve viditelné stránce). Kontext, který po gestu do 1,5 s neběží nebo mu 2 s stojí hodiny, nahradí
+  další gesto novým (nejvýš jednou za 10 s; dekódované soubory zůstávají). Dokud zvuk nejde, krátké
+  zvuky se zahazují, aby se po návratu nepřehrály najednou.
+- `GameAudio.state` (`locked` | `running` | `unavailable`) a `onStateChange` říkají, co dělá prohlížeč.
+  Spolu s hlavní hlasitostí z toho `soundButtonState` skládá stav tlačítka zvuku: vypnutý, čeká na
+  kliknutí (reproduktor bez vln se značkou přehrání, zlatý pulz), zapnutý, nedostupný. Jedno tlačítko (`createSoundButton`) je ve světě vpravo
+  od „Herní nabídka“ (`WorldHud.mountTopRow`, `data-testid=hud-sound`), na úvodní obrazovce
+  (kulaté) a v záložce Zvuk. Klik přepíná `audio.master.muted` (při hlasitosti 0 vrátí výchozí 80);
+  ve stavu „čeká“ nastavení nemění, odemkne samotné kliknutí.
 - Hudba: kontexty `title`, `lobby`, `town`, `field`, `combat` s prolínáním (`crossfade_s`). Ve
   světě rozhoduje `music-director.ts`: město = obdélník kolem zdí a bran mapy (`town-bounds.ts`, půdorys otočený podle `rot`;
   bez nich kruh `town_fallback_radius_m` kolem spawnu) s hysterezí `town_padding_m`, jinak pole;
@@ -638,8 +697,9 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   `player_death`.
 - Soubory: `content/audio.yaml` (id → cesta pod `apps/client/public/audio/`, hlasitost 0–1,
   pravidla v sekundách a metrech) → nepovinná část bundlu `audio` → Vite define
-  `__AUDIO_MANIFEST__`. Chybějící nebo nedekódovatelný soubor se jednou zaloguje
-  (`console.debug`, `[audio] missing <cesta>`) a už se nezkouší; hra bez zvuků funguje.
+  `__AUDIO_MANIFEST__`. Chybějící (404, HTML) nebo nedekódovatelný soubor se jednou zaloguje
+  (`console.debug`, `[audio] missing <cesta>`) a už se nezkouší; stažení, které selhalo (síť, 5xx), se
+  zkusí znovu po 30 s. Hra bez zvuků funguje.
 
 ## Jak přidat zvuk
 
@@ -716,6 +776,9 @@ z katalogu), `combat-hud` (od M4.9 runové krystaly místo koulí, lišta akcí,
 M4.9: `lobby-model` (0–3 postavy, `lobbyCreateEntry`, počítadlo), `title-screen`
 (`titleAccountLine`, pravidlo `.title__account` v `shell.css`), `rest-model` (štítek sezení,
 nápověda „Nejdřív vstaň“, `StandFirstHintGate`).
+M4.14: `lobby-model` (dvě obrazovky, volná místa, název zóny), `appearance-model` (skupiny a sloupce
+voleb), `character-preview` (záběr lobby). Rozvržení, pořadí fokusu a chybové stavy se ověřily
+v headless Chrome (M4.14.md §5).
 M4.11: `settings-tabs` (pořadí a povinné popisky, šipky obou os dokola, `Home`/`End`, paměť na
 relaci stránky, `initialTab` přebije paměť), `settings-model` (stavový panel jako první přepínač
 s nápovědou), `settings-store` (`showStatus`: chybí → `true`, `false` zůstane, nesmysl → `true`,
@@ -723,6 +786,11 @@ starší záznam), `controls-model` (texty tabulky kláves, žádné klíče zru
 v `cs.yaml`), `title-screen` (bez položky Ovládání), `lobby-model` (dostupnost mazání, poznámka
 plného účtu). Záložky (klávesnice, paměť, zrušení zachytávání, úzký pás) se ověřily v headless
 Chrome (M4.11.md §14).
+M4.15: `game-audio` (aktivace, `Esc`, `interrupted`, životnost posluchačů, obnova bez gesta, výměna
+mrtvého kontextu, opakování stažení), `sound-model`, `sound-button` (stisk, který zvuk odemkne,
+neztlumí), `game-menu` (nabídka zůstává pod dialogy, změna role), `settings-model`
+(`keyOverviewModel`), `heading-font-css` (rodina nadpisů je registrovaná a přednačtená). Zvuk se navíc
+ověřil v systémovém WebKitu a v Chrome, šířky nadpisů při 1024, 1280 a 1920 px a měřítku 0,8 / 1 / 1,3.
 Vzhled a WebGL se ověřují v prohlížeči podle M4.4.md §14.2 a M4.3.md §13.2.
 
 ## Omezení

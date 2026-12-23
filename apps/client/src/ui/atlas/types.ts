@@ -34,14 +34,22 @@ export interface WorldAtlasOptions {
   zoneNameKey?: string;
   /** Difficulty bands for the colour of region level ranges (`WorldGuide.conBands`). */
   conBands?: ConBandRules | null;
-  /** Text of the `map` key (hint line); omitted = no hint (photo mode). */
+  /** Text of the `map` key (hint line, `setMapKey` updates it); omitted = no hint (photo mode). */
   mapKey?: string;
-  /** Left click on the map (not on a stone): place the pin. Omitted = no pin. */
+  /**
+   * M4.14: true for a `KeyboardEvent.code` bound to the `map` action now. The viewport uses
+   * `+ = - Home` and the arrows itself; a key the player bound to the map must close it instead.
+   */
+  isMapKey?: (code: string) => boolean;
+  /**
+   * M4.15: left click on the map, also on a stone that offers no travel now: walk there. Omitted =
+   * a click does nothing (photo mode).
+   */
+  onWalk?: (x: number, z: number) => void;
+  /** Right click on the map (M4.15, was the left one): place the pin. Omitted = no pin. */
   onSetPin?: (x: number, z: number) => void;
-  /** Right click / "Odebrat špendlík". */
+  /** Right click on the pin / "Odebrat špendlík". */
   onClearPin?: () => void;
-  /** "Zapomenout prozkoumaná místa". */
-  onForget?: () => void;
   /** Close button (the overlay host closes the overlay); omitted = no button (photo mode). */
   onClose?: () => void;
   /**
@@ -54,6 +62,10 @@ export interface WorldAtlasOptions {
 export interface WorldAtlas {
   /** Root element; the caller mounts it (HUD overlay slot or photo container). */
   readonly element: HTMLElement;
+  /**
+   * M4.15: every opening shows the own marker in the middle (zoom of the last time, at least
+   * `ATLAS_OPEN_ZOOM`); call `setSelf` before, so the first frame is right already.
+   */
   open(): void;
   close(): void;
   isOpen(): boolean;
@@ -78,13 +90,19 @@ export interface WorldAtlas {
   readonly painted: boolean;
   /** Bumped whenever `baseCanvas()` changed (painting progress); the minimap redraws then. */
   readonly baseVersion: number;
-  /** Replaces the fog grid (zone change, "forget"); null = everything revealed. */
+  /** Replaces the fog grid (zone change); null = everything revealed. */
   setFog(fog: FogGrid | null): void;
   /** Mob and player dots of the client's AOI state. */
   setDots(dots: readonly AtlasDot[]): void;
   setPin(pin: { x: number; z: number } | null): void;
+  /** M4.15: the end of the running walk (gold flag, dashed line from the own marker). */
+  setDestination(point: { x: number; z: number } | null): void;
+  /** M4.15: a short message inside the map (it covers the HUD notices). */
+  showNotice(text: string): void;
   /** Own level (and optionally the bands) for the colours of the level ranges. */
   setSelfLevel(level: number, bands?: ConBandRules | null): void;
+  /** M4.14: text of the current `map` key for the hint line (it follows a rebinding). */
+  setMapKey(keyText: string): void;
   /** Centres the view on the own marker (zoomed in). */
   focusSelf(): void;
 }

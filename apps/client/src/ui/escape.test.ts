@@ -5,16 +5,16 @@ const WORLD: EscapeState = {
   screen: 'world',
   overlayOpen: false,
   menuOpen: false,
-  statsOpen: false,
+  characterOpen: false,
   hasTarget: false,
 };
 
 describe('escapeAction', () => {
-  it('M7: closes the skill book after the menu and before the character panel', () => {
+  it('M7: closes the skill book after the menu and before the character window', () => {
     expect(escapeAction({ ...WORLD, menuOpen: true, skillBookOpen: true })).toBe('close_menu');
-    expect(escapeAction({ ...WORLD, skillBookOpen: true, statsOpen: true, hasTarget: true })).toBe(
-      'close_skill_book',
-    );
+    expect(
+      escapeAction({ ...WORLD, skillBookOpen: true, characterOpen: true, hasTarget: true }),
+    ).toBe('close_skill_book');
     expect(escapeAction({ ...WORLD, overlayOpen: true, skillBookOpen: true })).toBe(
       'close_overlay',
     );
@@ -22,7 +22,7 @@ describe('escapeAction', () => {
   });
 
   it('closes an open overlay first, on any screen', () => {
-    expect(escapeAction({ ...WORLD, overlayOpen: true, menuOpen: true, statsOpen: true })).toBe(
+    expect(escapeAction({ ...WORLD, overlayOpen: true, menuOpen: true, characterOpen: true })).toBe(
       'close_overlay',
     );
     expect(escapeAction({ ...WORLD, screen: 'title', overlayOpen: true })).toBe('close_overlay');
@@ -33,16 +33,18 @@ describe('escapeAction', () => {
 
   it('closes the zone map (a fullscreen overlay, M4.5) before the panel and the target', () => {
     // The map is an overlay without the game menu: App passes overlayOpen = depth > 0.
-    expect(escapeAction({ ...WORLD, overlayOpen: true, statsOpen: true, hasTarget: true })).toBe(
-      'close_overlay',
-    );
+    expect(
+      escapeAction({ ...WORLD, overlayOpen: true, characterOpen: true, hasTarget: true }),
+    ).toBe('close_overlay');
   });
 
-  it('in the world: menu, then character panel, then target, else opens the menu', () => {
-    expect(escapeAction({ ...WORLD, menuOpen: true, statsOpen: true, hasTarget: true })).toBe(
+  it('in the world: menu, then character window, then target, else opens the menu', () => {
+    expect(escapeAction({ ...WORLD, menuOpen: true, characterOpen: true, hasTarget: true })).toBe(
       'close_menu',
     );
-    expect(escapeAction({ ...WORLD, statsOpen: true, hasTarget: true })).toBe('close_stats');
+    expect(escapeAction({ ...WORLD, characterOpen: true, hasTarget: true })).toBe(
+      'close_character',
+    );
     expect(escapeAction({ ...WORLD, hasTarget: true })).toBe('clear_target');
     expect(escapeAction(WORLD)).toBe('open_menu');
   });
@@ -77,8 +79,17 @@ describe('escapeAction', () => {
       'characters',
     ] as const;
     for (const screen of screens) {
-      expect(escapeAction({ ...WORLD, screen, hasTarget: true, statsOpen: true })).toBe('none');
+      expect(escapeAction({ ...WORLD, screen, hasTarget: true, characterOpen: true })).toBe('none');
     }
+  });
+});
+
+describe('escapeAction with the character window (M4.14)', () => {
+  it('closes the destroy dialog (an overlay) before the window below it', () => {
+    expect(escapeAction({ ...WORLD, overlayOpen: true, characterOpen: true })).toBe(
+      'close_overlay',
+    );
+    expect(escapeAction({ ...WORLD, characterOpen: true, textEntry: true })).toBe('none');
   });
 });
 

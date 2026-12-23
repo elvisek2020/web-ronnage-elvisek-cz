@@ -25,12 +25,14 @@ import {
 import { sharedAssetRegistry, type AssetRegistry } from './assets/asset-registry';
 import { renderCatalog } from './assets/catalog';
 import { createAtmosphere, registerNightLight, type Atmosphere } from './atmosphere';
+import type { WallsOnRay } from './camera-rig';
 import { defaultEnvironment } from './lighting';
 import { buildSignposts, type LabelText, type Signposts } from './signposts';
 import { propSize, syncPropAtmosphere } from './props';
 import { bakedWorldGuide } from '../world-guide';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { createTerrainHeights, heightAt as terrainHeightAt, type TerrainHeights } from './terrain';
+import { cameraWallsOf, visitWalls, type CameraWall } from './world/camera-walls';
 import { coverContext, createGroundCover, type GroundCoverLayer } from './world/ground-cover';
 import { createLandmarks, type Landmarks } from './world/landmarks';
 import { createMountainRing, disposeMountainRing, setRingTextures } from './world/mountain-ring';
@@ -41,6 +43,7 @@ import { VEGETATION_MODELS, createScatterLayer, type ScatterLayer } from './worl
 import { createWaterLayer, type WaterLayer } from './world/water-layer';
 import { createWorldTerrain, type WorldTerrain } from './world/world-terrain';
 import type { CollisionGrid } from '@ronnage/shared';
+import { COVERED_BUILD_BUDGET_MS, worldCover } from './world-cover';
 import { loadMapCollision } from './zone-collision';
 
 /** Meadow beyond the zone edge so the horizon never shows the void (fog hides the rim). */
@@ -117,6 +120,8 @@ export function outerMeadowOffset(
 
 /** Zone extent and spawn point (the subset of `ZoneInfo` the scene needs). */
 export interface ZoneLayout {
+  /** M4.13: zone id (`zone.greenhollow`), the stones of the world guide above which labels float. */
+  id?: string;
   width: number;
   depth: number;
   spawnX: number;
@@ -130,11 +135,11 @@ export interface WorldScene {
    * render/atmosphere). The world scene forwards focus, per-frame and quality calls to it.
    */
   readonly atmosphere: Atmosphere;
-  /** Places the decorative scenery at the spawn point and sizes the ground to the zone. */
+  /** Places the scene at the spawn point; the placeholder scenery stands there if it is used. */
   placeZone(zone: ZoneLayout): void;
   /**
-   * Draws the zone map (terrain, props and signposts) instead of the placeholder ground and scenery; null
-   * goes back to the placeholder (zones without a map). M6.2: `collision` is the map's collision
+   * Draws the zone map (terrain, props and signposts); null = a zone without a map, or its map could
+   * not be loaded: the placeholder ground and scenery. M6.2: `collision` is the map's collision
    * grid; the rock relief never reshapes its walkable cells. Without it the grid handed in earlier
    * (`setCollisionGrid`) is used when it matches the map, otherwise the terrain has no rock relief
    * (walkable ground must never be drawn lifted).
@@ -145,6 +150,8 @@ export interface WorldScene {
    * cosmetic noise, never below water; `terrain.ts` `heightAt`), 0 on the placeholder.
    */
   heightAt(x: number, z: number): number;
+  /** M4.14: solid buildings on a horizontal ray (`CameraRig.setWalls`); none on the placeholder. */
+  wallsOnRay: WallsOnRay;
   /**
    * M6.2: the zone's height model (null on the placeholder), e.g. for picking (`input/pointer.ts`
    * ray-marches it) and the atlas relief.
@@ -160,6 +167,13 @@ export interface WorldScene {
    * the focus (0 = the scene around the camera is complete).
    */
   pendingWork(): number;
+  /** M4.15: `setZoneScene` was called: the map or the placeholder is up. */
+  readonly settled: boolean;
+  /**
+   * M4.15 (loading screen): files the picture around (x, z) still waits for: ground textures, plant
+   * kinds in range and prop models within `radius` m. A failed load does not count.
+   */
+  loadingNear(x: number, z: number, radius: number): number;
   /**
    * M6.2 (§10.4): positions of the waystones the own character discovered (their light beams turn
    * turquoise, the others stay pale); null = all (photo mode, the default until called).
@@ -274,8 +288,9 @@ function gridFitsScene(grid: CollisionGrid, scene: ZoneScene): boolean {
 }
 
 /**
- * Low-poly placeholder zone: meadow, path, trees, rocks, a stone circle and a few crates around
- * the spawn point. Decoration only (no gameplay meaning); before `placeZone` it sits at the origin.
+ * The world scene: the zone's map, or for a zone without one a low-poly placeholder (meadow, path,
+ * trees, rocks, a stone circle and a few crates around the spawn point, decoration only). M4.15:
+ * until `setZoneScene` says which of the two it is, only the sky is there.
  * `label` translates the signpost texts of zone maps (i18n keys).
  */
 export function createWorldScene(
@@ -318,6 +333,10 @@ export function createWorldScene(
   for (const [x, y, z] of CRATES) {
     scenery.add(mesh(new BoxGeometry(0.9, 0.9, 0.9), materials.crate, x, y, z));
   }
+  // M4.15: the placeholder waits for an explicit `setZoneScene(null)`.
+  scenery.visible = false;
+  zoneGround.visible = false;
+  outerGround.visible = false;
   scene.add(scenery);
 
   // M4.3: textured outer meadow (loaded on the first textured preset; the flat one until then).
@@ -378,6 +397,7 @@ export function createWorldScene(
     landmarks: Landmarks;
     waterfalls: Waterfalls;
     lights: Array<() => void>;
+    walls: CameraWall[];
   } | null = null;
   let discovered: ReadonlyArray<{ x: number; z: number }> | null = null;
   let collision: CollisionGrid | null = null;
@@ -391,6 +411,7 @@ export function createWorldScene(
   focus(0, 0);
 
   let zoneHasArea = true;
+  let settled = false;
   /** Applies the M4.3 quality fields to the map and starts the asset loads they need. */
   const applyAssetQuality = () => {
     if (assets && quality.terrain === 'textured') loadOuter(assets);
@@ -421,10 +442,11 @@ export function createWorldScene(
       zoneGround.scale.set(zone.width, zone.depth, 1);
       zoneGround.position.set(zone.width / 2, 0, zone.depth / 2);
       zoneHasArea = zone.width > 0 && zone.depth > 0;
-      showPlaceholder(map === null);
+      showPlaceholder(settled && map === null);
       focus(zone.spawnX, zone.spawnZ);
     },
     setZoneScene(zoneScene, sceneCollision) {
+      settled = true;
       if (map && zoneScene && map.id === zoneScene.id) return;
       if (map) {
         map.terrain.dispose();
@@ -547,6 +569,7 @@ export function createWorldScene(
           landmarks,
           waterfalls,
           lights,
+          walls: cameraWallsOf(zoneScene, heightAt),
         };
         applyAssetQuality();
         // Thicket fill needs the collision grid: the build module has it (same chunk the app's
@@ -567,6 +590,9 @@ export function createWorldScene(
     heightAt(x, z) {
       return map ? terrainHeightAt(map.heights, x, z) : 0;
     },
+    wallsOnRay(x, z, dirX, dirZ, reach, visit) {
+      if (map) visitWalls(map.walls, x, z, dirX, dirZ, reach, visit);
+    },
     heights() {
       return map?.heights ?? null;
     },
@@ -577,6 +603,17 @@ export function createWorldScene(
     },
     pendingWork() {
       return map ? map.terrain.pendingTiles() + map.scatter.pending() : 0;
+    },
+    get settled() {
+      return settled;
+    },
+    loadingNear(x, z, radius) {
+      if (!map) return 0;
+      return (
+        (map.terrain.loadingTextures() ? 1 : 0) +
+        map.scatter.loadingKinds() +
+        map.props.loadingNear(x, z, radius)
+      );
     },
     setDiscoveredWaystones(points) {
       discovered = points;
@@ -604,16 +641,26 @@ export function createWorldScene(
       atmosphere.update(camera, target, performance.now());
       if (map) {
         // M6.2: lazy terrain tiles and vegetation sectors around the focus (≤ 1 job each per frame).
-        map.terrain.update(target.x, target.z);
-        // Round 2: vegetation detail follows a point a quarter of the way from the camera to the
-        // focus (vista shots keep GLB trees in their foreground; in play both are close).
-        map.scatter.update(
-          camera.x + (target.x - camera.x) * SCATTER_LOD_PULL,
-          camera.z + (target.z - camera.z) * SCATTER_LOD_PULL,
-          camera.x,
-          camera.z,
-          target.x,
-          target.z,
+        // M4.15: behind the loading screen or the travel veil as many as fit into the budget.
+        const startMs = performance.now();
+        let worked: boolean;
+        do {
+          const tile = map.terrain.update(target.x, target.z);
+          // Round 2: vegetation detail follows a point a quarter of the way from the camera to the
+          // focus (vista shots keep GLB trees in their foreground; in play both are close).
+          const sector = map.scatter.update(
+            camera.x + (target.x - camera.x) * SCATTER_LOD_PULL,
+            camera.z + (target.z - camera.z) * SCATTER_LOD_PULL,
+            camera.x,
+            camera.z,
+            target.x,
+            target.z,
+          );
+          worked = tile || sector;
+        } while (
+          worked &&
+          worldCover() === 'build' &&
+          performance.now() - startMs < COVERED_BUILD_BUDGET_MS
         );
         map.water.update();
         map.landmarks.update(camera);

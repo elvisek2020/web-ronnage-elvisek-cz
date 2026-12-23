@@ -1,0 +1,89 @@
+/*
+ * M4.15 sound button (docs/milestones/M4.15.md §3), imported from ui/sound-button.ts. States on
+ * `data-sound`: `on`, `muted` (dim, crossed icon), `waiting` (gold pulse until the first click) and
+ * `unavailable`. Variants: `--hud` (square in the top-left row, styles/hud-layout.css
+ * `.hud__toprow`), the title screen's `.round-toggle` (shell.css) and `--settings` (Zvuk tab).
+ */
+
+.sound-button {
+  color: var(--hud-fg);
+}
+
+/* The icon is replaced when the press starts the sound; as the target of the press it would take the
+   `click` event with it. */
+.sound-button .icon {
+  pointer-events: none;
+}
+
+.sound-button[data-sound='muted'],
+.sound-button[data-sound='unavailable'] {
+  color: var(--hud-muted);
+}
+
+.sound-button[data-sound='waiting'],
+.sound-button--hud[data-sound='waiting'] {
+  border-color: var(--hud-accent);
+  color: var(--hud-accent);
+}
+
+.sound-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.sound-button--hud {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--hud-line);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sound-button--hud .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.sound-button--hud:hover:not(:disabled) {
+  border-color: var(--hud-accent);
+}
+
+.sound-button--hud:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
+.sound-button--settings {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+}
+
+.sound-button--settings .icon {
+  width: 22px;
+  height: 22px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sound-button[data-sound='waiting'] {
+    animation: sound-waiting 1.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes sound-waiting {
+  from {
+    box-shadow: 0 0 0 0 rgb(217 180 90 / 0%);
+  }
+
+  to {
+    box-shadow: 0 0 10px 2px rgb(217 180 90 / 60%);
+  }
+}

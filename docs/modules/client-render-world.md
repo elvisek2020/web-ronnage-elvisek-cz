@@ -45,6 +45,71 @@ nízká kvalita zůstává levná (ploché barvy, procedurální modely).
 | Scéna                | `world-scene.ts` (skládá vše výše), `world-view.ts` (`heightAt`, `pendingWork`, `setDiscoveredWaystones`, `playWaystoneAwakening`)                                                                                              |
 | Testy                | `world/*.test.ts`, `scene-codec.test.ts`, `zone-collision.test.ts`, `fade-in.test.ts`, `input/pointer.test.ts`; syntetický svět `scene-fixture.ts` `hillsScene()`                                                               |
 
+## Načítání světa (M4.15)
+
+Specifikace: [M4.15](../milestones/M4.15.md) §5. Hráč nesmí vidět rozestavěný svět ani procedurální
+náhrady, dokud se skutečné modely načítají.
+
+| Část                     | Soubor (`apps/client/src/`)                                                                        |
+| ------------------------ | -------------------------------------------------------------------------------------------------- |
+| Obrazovka a clona        | `ui/world-loading.ts`, `ui/world-loading-model.ts` (fáze a váhy), `ui/styles/world-loading.css`    |
+| Co se stahuje kdy        | `render/assets/preload.ts` (`preloadFirstEntry`, `prefetchWorldWhenIdle`, `prefetchQuietly`)       |
+| Kdy je svět hotový       | `render/world-readiness.ts` (`WorldReadiness`, `SelfPlace`), `WorldView.cover` / `uncover`         |
+| Zakrytý svět             | `render/world-cover.ts` (fáze `none` / `build` / `draw`)                                           |
+| Prolnutí pozdních modelů | `render/entity-fx.ts` `fadeIn` (postavy), `render/world/look-fade.ts` (rekvizity)                  |
+| Zapojení                 | `app.ts` (`openWorld`, `prepareScene`, `coverWorld`, `worldOpened`, `relocated`, `syncTravelVeil`) |
+
+**Vstup do světa**
+
+1. Lobby v klidu stáhne nejdřív figurku, pak mapu, kolize a skupiny `world` a `detail`.
+2. `openWorld` ukáže obrazovku a načítá mapu, kolize, skupiny `lobby`, `world`, `detail` a ikony lišty.
+   Scénu staví předem kolem města (`CharacterSummary.zoneId`). Připojí se, až je vše hotové, nejpozději
+   za `PREJOIN_MAX_MS` 10 s. Chybějící soubor se počítá jako hotový.
+3. Po `self` se svět staví kolem vlastní postavy: zakrytý svět nic nekreslí a smí stavět až
+   `COVERED_BUILD_BUDGET_MS` 40 ms na snímek (jinak jedna dlaždice a jeden sektor).
+4. Hotovo = žádná dlaždice ani sektor k postavení, textury země, druhy rostlin v dosahu, rekvizity do
+   60 m a vlastní postava. Pak `RenderView.compile()` (varianty shaderů pro cíl post-processingu, ≤ 4 s)
+   a dva vykreslené snímky. Nejpozději 15 s po `self` se svět otevře tak, jak je. Čas běží jen se
+   snímky, skrytá karta tedy čeká.
+5. Obrazovka zmizí za 350 ms a teprve teď se spustí průvodce, pruh oblasti a vstup hráče
+   (`App.inWorld`). Potom klient v klidu po jednom dotahuje modely tvorů (`lazy`) a krajů (`region`);
+   s úsporou dat prohlížeče ne.
+
+Po 12 s obrazovka řekne, že to trvá déle, a nabídne návrat na výběr postavy. Když se spojení nepodaří,
+ukáže místo fáze důvod a návrat nabídne hned (`setProblem`), klient se dál připojuje sám. Obrazovka
+údržby je nad ní, dialog ukončeného spojení ji odstraní. Pruh a číslo mají vždy stejnou hodnotu (bez
+přechodu) a mizení začne, až když je pruh chvíli plný.
+
+**Výpadek sítě není chyba souboru** (`render/assets/load-retry.ts`): spadlé stažení (síť, 5xx, 429) se
+opakuje po 1, 3, 8, 15 a pak každých 30 s, dřív po události `online`, a slib zůstane nevyřízený. Teprve
+404 a soubor, který se třikrát nepodařilo načíst, i když server odpovídá (poškozený, blokovaný rozšířením
+prohlížeče), znamená trvale procedurální náhradu. Tiché dotahování
+proto během výpadku stojí a pak pokračuje stejným modelem.
+
+**Žádné náhrady během načítání** (`medium`, `high`)
+
+- Zástupná scéna (kamenný kruh, bedny) se ukáže jen po `setZoneScene(null)`: zóna bez mapy nebo mapa,
+  která se nenačetla. Do té doby je vidět jen obloha.
+- Postavy a tvorové: tělo je skryté, dokud model nepřijde; jmenovka, život, kruh i výběr myší fungují.
+  Model se prolne za 250 ms, z mezipaměti a v zakrytém světě je tam hned. Procedurální tělo přijde po
+  chybě, a když soubor neodpoví `STAND_IN_AFTER_S` 15 s.
+- Rekvizity: totéž po modelech. Sektory vegetace vynechají druhy, jejichž modely se teprve načítají,
+  a pak se postaví znovu.
+- Přepnutí `low` → `medium` za hry nechá to, co hráč už vidí, dokud není hotová náhrada.
+
+**Skok na jiné místo** (oživení, cestovní kámen, GM přesun): když se vlastní postava posune o víc než
+`RELOCATE_M` 48 m, `WorldView` to ohlásí před vykreslením snímku a aplikace zakryje svět tyrkysovou
+clonou (HUD zůstává). Clona trvá aspoň 250 ms, dokud okolí není hotové, nejdéle 4 s. Při cestování se
+zatáhne už posledních 150 ms sesílání.
+
+**Nové spojení během hry** (restart serveru, delší výpadek, `App.restoreWorld`): obraz stojí a případná
+obrazovka údržby zůstává, dokud vlastní postava není zpět v hotové scéně (`WorldView.cover`, nejdéle
+4 s). Pak obrazovka jednou zmizí. Postava ani minimapa tedy neproblikne.
+
+Naměřeno (Chrome bez hlavy, 1280 × 720, studená mezipaměť, od kliknutí po začátek mizení): 8 Mbit/s
+`high` 6,6 s, `medium` 7,7 s (souběžně s druhým měřením), 50 Mbit/s 2,0 s, podruhé 1,2 s, `low` 1,6 s,
+zablokované `/game/` 1,7 s, neodpovídající `/game/` 25,9 s. Clona: oživení 0,4 s, cesta na Hvozd 1,1 s.
+
 ## Výškový model (§3.3, ADR 0039)
 
 Jediná výška klienta:
@@ -119,6 +184,36 @@ surface(x, z) = max(ground, pole − 0,15 m, hladina vody buňky)   ← heightAt
   `setDiscoveredWaystones` podle id kamenů (volá ho cestování po každé zprávě `discoveries`).
 - Konstruktor `WorldView` předá kameře `CameraRig.setGround(heightAt)` (kamera míří na terén
   a nezanoří se pod něj) a `main.ts` předá vstupu `groundHeight` (klik trefí svah).
+- **Kamera 10–90° (M4.14, ADR 0047, `render/camera-rig.ts`):** `apply` počítá vektor „nahoru“
+  z natočení a náklonu, takže pohled přesně shora je stabilní a nahoře na obrazovce je směr
+  pohledu. Kopec mezi postavou a kamerou pohled nejdřív zvedne (`neededLift`, nejvýš
+  `CAMERA_MAX_LIFT` 15°, hned), zbytek kameru přitáhne (`neededPull`, 24 vzorků paprsku a půlení
+  intervalu, do ~0,1 s); obojí se vrací rychlostí 4 1/s v `advance(dtS)` a kamera je vždy aspoň
+  1,5 m nad terénem. Vlastní náklon a přiblížení hráče (`currentPitch`, `currentDistance`) se tím
+  nemění. Přitažená kamera pod 6 m míří na hruď místo na nohy, aby nezmizela hlava.
+- **Budovy v nízkém pohledu (M4.14, `render/world/camera-walls.ts`):** pod náklonem
+  `WALL_FREE_PITCH` 25° by kamera stála za domem nebo za hradbou. `cameraWallsOf` udělá z domů,
+  hradeb, věží, palisád a sloupků brány kvádry, `WorldScene.wallsOnRay` je najde na vodorovném
+  paprsku a `CameraRig.setWalls` se přes nízkou zeď podívá zvednutím, před vyšší budovu kameru
+  přitáhne (plynule, 10 1/s). Před zdí drží od postavy aspoň `WALL_VIEW_M` 4,5 m: když je za postavou
+  méně místa, zůstane před zdí a vystoupá (těsně u zdi asi 8 m, pohled shora), nikdy nestojí za ní ani
+  uvnitř. Od 25° výš platí jen průhledné střechy jako dřív, stromy a skály
+  kameru neovlivní, během výhledu (`playVista`) pravidlo neplatí.
+- **Stinné svahy v nízkém pohledu (M4.14, `shadeLiftGlsl` ve `shader-chunks.ts`):** strmá skála
+  si i ve stínu drží vlastní barvu. Od 45–130 m se modrá obloha v jejím stínu nahradí neutrálním odstínem
+  kamene (`SHADE_ROCK_HUE`) a přidá se odražené světlo s kontrastem spár a říms; do 300 m kryje strmou
+  stěnu nejvýš 20 % mlhy (`SHADE_FOG_CAP`) v šedohnědém tónu, do 520 m přejde v běžnou mlhu. Jinak měly
+  útesy při náklonu 10° barvu oblohy. Používá ho terén i horský prstenec, síla jde podle světla denní
+  doby, v noci se odstín vrací k modré (`wNightLights`). Mlhu osvětlených stěn omezuje také.
+- **Stinná strana postav (M4.14, `figures/shade-fill.ts`):** materiály hráčských postav dostanou tam,
+  kam nesvítí slunce ani měsíc, slabé světlo ve své barvě (`SHADE_FILL` z intenzity směrových světel,
+  silnější směrem k pozorovateli). Platí jen ve scéně s mlhou, tedy ve světě; lobby a okno Postava mají
+  vlastní světla.
+- **Jmenovky shora (M4.14, `nameplate-declutter.ts`):** od náklonu 65° do 90° se jmenovka hráče
+  a tvora odsune po obrazovce nahoru o promítnutý poloměr těla. **Posun obrazu**
+  (`RenderView.setViewShift`, `setViewOffset`) uvolní vlastní postavu zpod okna Postava.
+- **Tmavé látky (M4.14, `OUTFIT_TOE` v `figures/outfit-tint.ts`):** nejtmavší tóny oděvu se mírně
+  zvednou, takže černé kalhoty mají záhyby ve hře, v lobby i v okně.
 
 ## Voda (§10.5)
 

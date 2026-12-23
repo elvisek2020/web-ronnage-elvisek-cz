@@ -224,6 +224,8 @@ export interface PostPipeline {
   readonly mode: PostMode;
   setMode(mode: PostMode): void;
   setSize(width: number, height: number, pixelRatio: number): void;
+  /** M4.15: the target the scene itself is drawn into (null = the screen): picks the shader variants. */
+  sceneTarget(): WebGLRenderTarget | null;
   /** Draws the frame (direct render in mode `none`). */
   render(dtS: number): void;
   /** Applies this frame's bloom/vignette/grade (the LUT is rebuilt at most every 0.2 s). */
@@ -295,6 +297,7 @@ export function createPostPipeline(
         composer.setSize(width, height);
       }
     },
+    sceneTarget: () => composer?.readBuffer ?? null,
     render(dtS) {
       if (composer) composer.render(dtS);
       else renderer.render(scene, camera);

@@ -49,7 +49,7 @@ function place(sim: Simulation, x: number, z: number, zoneId = MAZE_ZONE.id): En
 }
 
 describe('createMovementInvariants', () => {
-  it('returns the four M2 invariants as fresh instances', () => {
+  it('returns the M2 invariants and `route_state_valid` (M4.15) as fresh instances', () => {
     const content = testContent();
     const a = createMovementInvariants(content);
     expect(a.map((i) => i.id)).toEqual([
@@ -57,8 +57,31 @@ describe('createMovementInvariants', () => {
       'speed_bounded',
       'aoi_self_visible',
       'aoi_symmetric',
+      'route_state_valid',
     ]);
     expect(createMovementInvariants(content)[1]).not.toBe(a[1]);
+  });
+});
+
+describe('route_state_valid (M4.15)', () => {
+  it('accepts a leg of a long walk and flags a foreign, broken or blocked one', () => {
+    const { sim, invariant } = setup();
+    const e = place(sim, 2, 2);
+    const route = { goal: { x: 8.2, z: 8.2 }, nodes: [0, 1, 2], next: 1, remainingM: 12 };
+    const path = { waypoints: [{ x: 3, z: 2 }], speed: 5, seq: 1 };
+    const check = () => invariant('route_state_valid').check(sim, REPORT);
+    sim.world.add(e, MovePath, path);
+    expect(check()).toBeNull();
+    sim.world.add(e, MovePath, { ...path, route });
+    expect(check()).toBeNull();
+    sim.world.add(e, MovePath, { ...path, by: 'combat', route });
+    expect(check()).toContain('planned by combat');
+    sim.world.add(e, MovePath, { ...path, route: { ...route, next: 3, remainingM: -1 } });
+    expect(check()).toContain('route index 3 of 3');
+    sim.world.add(e, MovePath, { ...path, route: { ...route, goal: { x: 5.2, z: 5 } } });
+    expect(check()).toContain('blocked');
+    sim.world.add(e, MovePath, { ...path, waypoints: [] });
+    expect(check()).toContain('0 waypoints');
   });
 });
 

@@ -25,9 +25,9 @@ const SteerPayloadSchema = z.strictObject({
 const reject = (reason: string): CommandResult => ({ ok: false, reason });
 
 /**
- * `movement.move_to`: payload Zod, then `planMove(ctx, actor, {x, z}, { seq, allowPartial: true })`
- * (checks in the order of docs/milestones/M2.md §5.3 plus `immobile`, M3.md §5.1; M4.2: a long
- * detour walks a partial path, ADR 0012). A rejection never touches the running MovePath.
+ * `movement.move_to`: payload Zod, then `planMove(ctx, actor, {x, z}, { seq, allowPartial: true,
+ * allowRoute: true })` (checks in the order of docs/milestones/M2.md §5.3 plus `immobile`, M3.md §5.1; M4.2: a long
+ * detour walks a partial path, ADR 0012; M4.15: a far target gets a route, ADR 0048). A rejection never touches the running MovePath.
  */
 export const moveToCommand: CommandHandler<MoveToPayload> = {
   type: MOVEMENT_COMMANDS.moveTo,
@@ -44,7 +44,7 @@ export const moveToCommand: CommandHandler<MoveToPayload> = {
       ctx,
       command.actor,
       { x, z },
-      seq === undefined ? { allowPartial: true } : { seq, allowPartial: true },
+      { allowPartial: true, allowRoute: true, ...(seq === undefined ? {} : { seq }) },
     );
   },
 };

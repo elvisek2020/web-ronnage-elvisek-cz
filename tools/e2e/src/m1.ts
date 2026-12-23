@@ -26,7 +26,7 @@ import {
 import { E2eError, check, sleep, waitFor } from './assert';
 import { E2E_PLAYERS, TIMEOUTS, e2ePassword, type E2ePlayer } from './config';
 import { E2eHttp, expectError, expectOk, expectStatus } from './http';
-import { pathLength } from './movement';
+import { walkTimeoutMs } from './movement';
 import { expectJoinRejected, joinOptions, joinZone, type ZoneClient } from './zone';
 
 export interface E2eOptions {
@@ -282,7 +282,7 @@ const REGROUP_DISTANCE_M = 12;
 /**
  * The test characters are ordinary saved characters: a manual browser session with e2e-a (the
  * documented test account) can leave A anywhere in the zone, outside B's AOI. Then A walks
- * (repeated clicks, partial paths allowed) to a point next to B before the visibility checks.
+ * (M4.15: one long walk, repeated after a fight) to a point next to B before the visibility checks.
  */
 async function regroup(
   zoneA: ZoneClient,
@@ -310,7 +310,7 @@ async function regroup(
       `A: answer to move_to #${seq}`,
       TIMEOUTS.visibility,
       () =>
-        zoneA.paths.find((p) => p.seq === seq && p.retimed !== true) ??
+        zoneA.paths.find((p) => p.seq === seq && p.retimed !== true && p.extended !== true) ??
         zoneA.moveRejections.find((r) => r.seq === seq),
       () => zoneA.describe(),
     );
@@ -318,10 +318,9 @@ async function regroup(
       'points' in answer,
       `A: regroup move_to rejected (${'reason' in answer ? answer.reason : '?'})`,
     );
-    const seconds = Math.ceil(pathLength(answer.points) / Math.max(answer.speed, 1)) + 3;
     await waitFor(
       'A stops walking',
-      seconds * 1000,
+      walkTimeoutMs(answer, TIMEOUTS.walkSlack),
       () => {
         const a = zoneA.player(selfA);
         return a && !a.moving && (zoneA.paths.at(-1)?.seq ?? seq) === seq ? a : undefined;

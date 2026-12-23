@@ -15,6 +15,7 @@
 import type { ChatLine } from '../../chat/chat-model';
 import type { ChatSettingsStore } from '../../chat/chat-settings';
 import { isBindableCode, type KeyBindings } from '../../input/keymap';
+import { isWorldThrough } from '../../input/world-through';
 
 /** Badge text cap (like the tab badges of the panel). */
 export const COLLAPSED_BADGE_MAX = 99;
@@ -54,6 +55,17 @@ export function countsAsUnseen(line: ChatLine): boolean {
 export function collapsedBadgeText(unseen: number): string {
   if (unseen <= 0) return '';
   return unseen > COLLAPSED_BADGE_MAX ? `${COLLAPSED_BADGE_MAX}+` : String(unseen);
+}
+
+/**
+ * Does a press on `target` leave the panel for the world (which ends a peek)? Everything outside the
+ * panel and (M4.13) the empty part of its message list, where the press belongs to the world.
+ */
+export function pressLeavesPanel(
+  panel: { contains(node: Node | null): boolean },
+  target: EventTarget | null,
+): boolean {
+  return isWorldThrough(target) || !panel.contains(target as Node | null);
 }
 
 export class ChatCollapseModel {

@@ -14,6 +14,7 @@ import {
   Dead,
   effectiveCombatStats,
   Health,
+  lethalHit,
   markInCombat,
   type CombatStats,
 } from '../vitals';
@@ -33,6 +34,16 @@ const LEAD_RETRY_REASONS: ReadonlySet<string> = new Set([
   MOVEMENT_ERRORS.unreachable,
 ]);
 
+/** `planMove` failures that keep the attack and try the approach again later. */
+const KEEP_ATTACK_REASONS: ReadonlySet<string> = new Set([BUSY, MOVEMENT_ERRORS.immobile]);
+
+/** M4.13: `planMove` failures that prove there is no (short enough) way to the target. */
+const UNREACHABLE_REASONS: ReadonlySet<string> = new Set([
+  MOVEMENT_ERRORS.unreachable,
+  MOVEMENT_ERRORS.detour,
+  MOVEMENT_ERRORS.blocked,
+]);
+
 /**
  * One swing of `src` at `dst` (M3.md §5.4): always three rng draws (miss, crit, variance) in this
  * order, `resolveAttack`, `combat.attack_resolved` BEFORE `applyDamage`, then the SwingTimer.
@@ -47,16 +58,20 @@ function swing(ctx: SimContext, src: EntityId, dst: EntityId, stats: CombatStats
   const rules = content.balance.combat;
   const critRules =
     stats.critChance === undefined ? rules : { ...rules, crit_chance: stats.critChance };
-  const outcome = resolveAttack({ patk: stats.patk }, { pdef }, rolls, critRules);
-  const hp = world.get(dst, Health)?.hp ?? 0;
-  const killed = !outcome.miss && outcome.dmg >= hp;
+  // M4.15: `lethalHit` (staff one-hit mode) never draws from the rng.
+  const outcome = lethalHit(
+    ctx,
+    src,
+    dst,
+    resolveAttack({ patk: stats.patk }, { pdef }, rolls, critRules),
+  );
   bus.emit('combat.attack_resolved', {
     src,
     dst,
     dmg: outcome.dmg,
     crit: outcome.crit,
     miss: outcome.miss,
-    killed,
+    killed: outcome.killed,
   });
   if (outcome.miss) {
     markInCombat(ctx, src);
@@ -207,16 +222,30 @@ function updateAttacker(ctx: SimContext, attacker: EntityId): void {
     goal = standingGoal;
     result = planMove(ctx, attacker, goal, chase);
   }
+  // M4.13 (M4.13.md §2.5): the stand-off point (or the lead point of a walking target, e.g. a scared
+  // mob) may lie in a wall or behind a detour although the target itself can be reached: the approach
+  // retries once with the target's own position before the attack is given up.
+  if (!result.ok && !KEEP_ATTACK_REASONS.has(result.reason)) {
+    const searched = result.reason === MOVEMENT_ERRORS.detour;
+    goal = { x: targetPosition.x, z: targetPosition.z };
+    result = planMove(ctx, attacker, goal, chase);
+    // The first search already spent the credit: `busy` would repeat both searches for ever.
+    if (searched && !result.ok && result.reason === BUSY) {
+      result = { ok: false, reason: MOVEMENT_ERRORS.detour };
+    }
+  }
   const repathAtMs = now + rules.repath_interval_ms;
   if (result.ok) {
     if (world.has(attacker, AutoAttack)) {
       world.add(attacker, AutoAttack, { ...world.require(attacker, AutoAttack), repathAtMs, goal });
     }
-  } else if (result.reason === BUSY || result.reason === MOVEMENT_ERRORS.immobile) {
+  } else if (KEEP_ATTACK_REASONS.has(result.reason)) {
     // M7: a rooted attacker (`Immobile` by `effects`) keeps its attack and retries like `busy`.
     world.add(attacker, AutoAttack, { ...attack, repathAtMs, goal: null });
   } else {
-    stopAutoAttack(ctx, attacker, 'target_lost');
+    stopAutoAttack(ctx, attacker, 'target_lost', {
+      unreachable: UNREACHABLE_REASONS.has(result.reason),
+    });
   }
 }
 

@@ -14,8 +14,8 @@ import {
   applyHeal,
   effectiveCombatStats,
   Faction,
-  Health,
   isAlive,
+  lethalHit,
   markInCombat,
   spendMana,
 } from '../vitals';
@@ -91,18 +91,16 @@ function applySkillEffect(
   switch (effect.kind) {
     case 'damage': {
       const rolls = { miss: rng.next(), crit: rng.next(), variance: rng.next() };
-      const outcome = resolveSkillDamage(
-        fighterOf(ctx, caster),
-        fighterOf(ctx, recipient),
-        effect,
-        rolls,
-        {
+      // M4.15: `lethalHit` (staff one-hit mode) never draws from the rng.
+      const outcome = lethalHit(
+        ctx,
+        caster,
+        recipient,
+        resolveSkillDamage(fighterOf(ctx, caster), fighterOf(ctx, recipient), effect, rolls, {
           combat: rules.combat,
           skills: rules.skills,
-        },
+        }),
       );
-      const hp = world.get(recipient, Health)?.hp ?? 0;
-      const killed = !outcome.miss && outcome.dmg >= hp;
       bus.emit('skills.hit', {
         src: caster,
         dst: recipient,
@@ -110,7 +108,7 @@ function applySkillEffect(
         dmg: outcome.dmg,
         crit: outcome.crit,
         miss: outcome.miss,
-        killed,
+        killed: outcome.killed,
       });
       if (outcome.miss) {
         markInCombat(ctx, caster);

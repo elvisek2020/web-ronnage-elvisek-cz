@@ -41,6 +41,8 @@ import {
   type ExpectedBugReportDetail,
   type ExpectedPlayer,
   type ExpectedWhoEntry,
+  measuredSpeed,
+  superAuditProblems,
 } from './admin';
 
 const entry = (overrides: Partial<GmWhoEntry> = {}): GmWhoEntry => ({
@@ -695,5 +697,41 @@ describe('moderation sanctions / reports show CLI JSON', () => {
       parseReportStatus(`> reports show\n${JSON.stringify({ id: REPORT_ID, status: 'seen' })}\n`),
     ).toEqual({ id: REPORT_ID, status: 'seen' });
     expect(() => parseReportStatus('{"id": 1}')).toThrow(/id and status/);
+  });
+});
+
+describe('super mode helpers (M4.15)', () => {
+  it('measures a speed from two samples', () => {
+    expect(measuredSpeed({ x: 0, z: 0, atMs: 0 }, { x: 9, z: 12, atMs: 1000 })).toBe(15);
+    expect(measuredSpeed({ x: 0, z: 0, atMs: 5 }, { x: 9, z: 12, atMs: 5 })).toBe(0);
+  });
+
+  it('compares the audit rows of one staff member in chronological order', () => {
+    const row = (params: Record<string, unknown>, rest: Record<string, unknown> = {}) => ({
+      actorLabel: 'gm:Sprava',
+      command: 'super_mode',
+      result: 'ok',
+      applied: true,
+      params,
+      ...rest,
+    });
+    const rows = [
+      row({ speed: false, by: 'role_lost' }),
+      row({ speed: true }, { actorLabel: 'gm:Jiny' }),
+      row({ speed: true }),
+    ];
+    const expected = [{ speed: true }, { speed: false, by: 'role_lost' }];
+    expect(superAuditProblems(rows, 'gm:Sprava', expected)).toEqual([]);
+    expect(superAuditProblems(rows.slice(1), 'gm:Sprava', expected)).toEqual([
+      '1 super_mode audit row(s), expected 2',
+    ]);
+    expect(superAuditProblems(rows, 'gm:Sprava', [{ speed: true }, { by: 'left' }])[0]).toContain(
+      'by role_lost, expected left',
+    );
+    expect(
+      superAuditProblems([row({ speed: true }, { applied: false })], 'gm:Sprava', [
+        { speed: true },
+      ])[0],
+    ).toContain('not applied');
   });
 });

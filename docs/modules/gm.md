@@ -8,15 +8,15 @@ specifikace: [M4.7 §7](../milestones/M4.7.md).
 Světové účinky příkazů správce hry (GM). Role, audit, umlčení a odpojení řeší server
 (`apps/server/src/rooms/zone-social.ts`, [chat](chat.md)), protože pracují s daty účtu
 v databázi a stav světa nemění. Do simulace jde jen to, co svět mění: přesun hráčské postavy
-(`teleport_to` = správce k postavě, `summon` = postava ke správci). Modul nemá komponenty ani
-systémy, jen jeden systémový příkaz; `sim:run` ho nijak nezatěžuje.
+(`teleport_to` = správce k postavě, `summon` = postava ke správci) a od M4.15 super režim vlastní
+postavy správce. Modul nemá systémy, jen dva systémové příkazy a komponentu `gm.super`.
 
 ## Závislosti
 
-- `dependsOn`: `['spatial', 'movement', 'presence']` – `Position`, `InZone`, `isInsideZone`,
+- `dependsOn`: `['spatial', 'movement', 'presence', 'vitals']` (M4.15: `vitals`) – `Position`, `InZone`, `isInsideZone`,
   `navGridFor`, `nearestWalkable` (spatial), `stopMoving`, `stopSteering` (movement), komponenta `Player`
   (presence); vše přes jejich `index.ts`. Výsledné pořadí modulů: `spatial, movement, presence,
-aoi, gm, vitals, combat, locomotion, spawn, ai, progression`.
+aoi, vitals, combat, effects, gm, spawn, progression, …`.
 - Obsah (`contentSchemas`): `zones` (velikost zóny, mapa) a `balance.movement`
   (`snap_radius_m`).
 
@@ -52,6 +52,15 @@ aoi, gm, vitals, combat, locomotion, spawn, ai, progression`.
   přesně), směr pohledu se nemění. Mrtvou postavu lze přesunout (zůstane mrtvá). Cíl boje,
   záměr běhu ani životy se nemění; server před zařazením příkazu sám zruší bojový záměr
   přesouvané postavy (`combat.target {null}`).
+
+### `gm.super` (M4.15)
+
+Payload `{ entity, speedFactor: 0,1–6, health, oneHit }` = **celý** stav super režimu (`speedFactor` 1 =
+vypnuto), actor vždy `null`; chyby `forbidden` → `invalid_payload` → `not_found` (jen hráčská postava).
+Rychlost je zdroj `gm` v `movement.setSpeedFactor` (rozběhnutá cesta se přečasuje), zdraví
+`vitals.setEndless`, jedna rána `vitals.setOneHit`. Stav drží komponenta `gm.super` (dotaz
+`superModeOf`, vše vypnuté = `SUPER_MODE_OFF` bez komponenty); při změně `gm.super_changed`, beze změny
+`ok` bez události. Mrtvou postavu neoživí, po oživení režim platí dál. Zmizí s entitou.
 
 ## Události
 
@@ -183,6 +192,31 @@ pokus, znovu prohraný → druhý audit `error`). Číst i měnit stav smí gm i
 Bez migrace. Měkké mazání postav z M4.11 řeší `findCharacterAccount` (viz „Cíl sankce“ výše)
 a schránka: hlášení smazané postavy si nechá její jméno a nese `characterDeleted: true`.
 
+## Super režim (M4.15)
+
+Zkoušení hry pro gm i admin ([M4.15 §6](../milestones/M4.15.md)): tři nezávislé přepínače **vlastní**
+postavy – rychlejší pohyb (`moderation.gm.super_speed_factor` 3, s během 27 m/s, strop násobiče 6),
+nekonečné zdraví a mana, zabití moba jednou ranou. Příkaz `gm_command super_mode {speed?, health?,
+oneHit?}` (chybějící pole = beze změny), stav `super_state` jen vlastníkovi. Adaptér
+`apps/server/src/rooms/zone-super.ts` (`ZoneSuper`):
+
+1. `ZoneSocial` znovu přečte roli a ban z DB (hráč `forbidden` bez auditu); žádný přepínač
+   `super_nothing`, postava mimo zónu `super_unavailable`.
+2. **Audit napřed:** řádek `super_mode` s výsledným stavem v `params`. Selže-li, `error` a nic se nestane.
+   Změny jedné postavy jdou po sobě, dva rychlé příkazy si stav nepřepíšou. Po zápisu se role
+   a přítomnost ověří ještě jednou.
+3. `gm.super`, po kroku simulace `super_state` (před `steer_ack`) a `gm_result ok` se stavem.
+
+**Vypne se sám** při odchodu (i na začátku bojového setrvání), vyhození, banu, údržbě a při ztrátě role
+(příkaz, poll moderace, převzetí spojením účtu bez role). Vypnutí zapíše vlastní řádek auditu
+`{…, by: 'left' | 'role_lost'}` (když se nezapíše, jen log). Obnovení spojení včas a převzetí stejným
+správcem stav zachovají; `super_state` přijde správci po každém `self`.
+
+**Kořist, XP a statistiky.** Zabití jednou ranou je obyčejné zabití: XP, SP, kořist i příspěvek
+v invazi zůstávají, aby šlo zkoušet celou hru. Dohledat je jde podle intervalů v auditu a metriky
+`ronnage_super_kills_total`; zapnuté přepínače ukazuje `ronnage_super_mode_active{switch}`. Telemetrii
+postavy popisuje [telemetry](telemetry.md).
+
 ## Testy
 
 Server (M4.12): `zone-room-admin-tools.test.ts` (Colyseus: ban online i offline, 4008 všem
@@ -209,3 +243,9 @@ v neznámé zóně, cíl mimo zónu a uprostřed zdi (`blocked`), přichycení c
 zastavení jdoucí postavy (`movement.stopped` před `gm.teleported`), ukončení řízení klávesami
 (`superseded`, heartbeaty se starým `seq` postavou nehnou, nový `seq` řídí znovu), AOI v témže ticku,
 determinismus.
+
+M4.15: `super.test.ts` (příkaz a chyby, shoda rychlosti s `composeSpeedMps` u cest i řízení,
+přečasování, plné HP a MP pod útokem, mrtvá postava, zabití úderem i dovedností, hráčů se
+netýká, stejná náhodná čísla), server `zone-room-super.test.ts` (role z DB, audit před účinkem i jeho
+selhání, pořadí zpráv, rychlé příkazy za sebou, všechny přepínače, odchod, ztráta role příkazem
+i pollem, převzetí, obnovení spojení) a `zone-room-admin-tools.db.test.ts` (řádky auditu v PostgreSQL).

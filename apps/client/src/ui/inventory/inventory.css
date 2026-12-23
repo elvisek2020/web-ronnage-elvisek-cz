@@ -1,156 +1,11 @@
 /*
- * M5 (docs/milestones/M5.md §9, §10): inventory panel, item tooltip, destroy dialog, loot toasts,
+ * M5 (docs/milestones/M5.md §9, §10): item places, item tooltip, destroy dialog, loot toasts,
  * ground loot labels and the rare mob nameplate. Uses the tokens from hud.css / shell.css (:root).
  * Rarity colours come from content (`balance.ui.rarity_colors`) through `--rarity-color`, set from
  * script on the element (CSP: no inline style attributes in markup).
  */
 
-/* --- panel ------------------------------------------------------------------------------------ */
-
-/*
- * M4.8.1 + M5 (M4.9 gauges): the panel sits at the top and stays clear of the bottom HUD cluster
- * (HP/MP rune gauges, action bar and level badge: gauges.css, bottom 40px + at most ~150px), so the vitals
- * stay visible while the bag is open (the game runs on). Viewport units inside the zoomed `.hud`
- * are not divided by the M4.5 `--ui-scale` (hud.css), so every vw/vh here is divided by it; the
- * px reserve is local and scales with the cluster. On a very small window the floor wins and
- * the panel scrolls / overlaps the cluster instead of becoming unusable.
- */
-/*
- * M4.11 polish (round 1): the bag opens next to the window button that opened it, bottom right
- * above the action bar and its window buttons (`--inv-bottom`: the bottom cluster at full size,
- * gauges.css: 40 px + bar 60 + 7 + vitals 34 + a margin) and left of the minimap column (nav.css:
- * 8 + 180 px, plus 12 px), as wide as its content (no dead area right of the bag) instead of a
- * wide centred dialog that covered the guide card. All lengths are local (zoomed `.hud`).
- */
-.overlay__dialog:has(> .inventory) {
-  --inv-local-vh: calc(100vh / var(--ui-scale, 1));
-  --inv-local-vw: calc(100vw / var(--ui-scale, 1));
-  --inv-bottom: 152px;
-  --inv-right: 200px;
-
-  align-self: end;
-  justify-self: end;
-  width: fit-content;
-  max-width: max(18em, calc(var(--inv-local-vw) - var(--inv-right) - 24px));
-  max-height: max(16em, min(calc(var(--inv-local-vh) - var(--inv-bottom) - 64px), 64em));
-  margin: 0 var(--inv-right) var(--inv-bottom) 12px;
-}
-
-/* The hint lines wrap to the width of the equipment and the bag instead of widening the panel
-   (zero intrinsic width, stretched to the panel). */
-.overlay__dialog:has(> .inventory) .inventory__hint {
-  width: 0;
-  min-width: 100%;
-}
-
-/* Narrow windows: the minimap column leaves no room beside it; the bag takes the width. */
-@media (width <= 760px) {
-  .overlay__dialog:has(> .inventory) {
-    --inv-right: 12px;
-  }
-}
-
-/*
- * Merge with P1.2 (checked at 1280 × 720): while the maintenance countdown banner is shown (top
- * 52 px + `--maintenance-banner-h`, maintenance.css) the panel starts below it, so the countdown
- * stays readable behind the backdrop; M4.11: the bottom-anchored panel then gets the height
- * between the banner and the bottom cluster and the bag scrolls inside meanwhile.
- */
-.hud:has(.screen--world[data-maintenance-banner]) .overlay__dialog:has(> .inventory) {
-  --inv-top: calc(52px + var(--maintenance-banner-h, 54px) + 6px);
-
-  margin-top: var(--inv-top);
-  max-height: max(12em, min(calc(var(--inv-local-vh) - var(--inv-bottom) - var(--inv-top)), 64em));
-}
-
-.inventory {
-  --slot: clamp(2.6em, calc(4.6vh / var(--ui-scale, 1)), 3.4em);
-
-  position: relative;
-}
-
-.inventory--busy,
-.inventory--busy .inv-slot {
-  cursor: progress;
-}
-
-.inventory__header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1em;
-}
-
-.inventory__title {
-  margin-bottom: 0.4em;
-}
-
-.inventory__body {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.4em;
-  align-items: flex-start;
-}
-
-.inventory__column--bag {
-  flex: 1 1 auto;
-}
-
-.inventory__bag-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 1em;
-}
-
-.inventory__used {
-  color: var(--hud-muted);
-  font-size: 0.85em;
-}
-
-.inventory__doll {
-  display: grid;
-  grid-template-areas:
-    '. head .'
-    'right chest left'
-    'hands legs feet';
-  grid-template-columns: repeat(3, var(--slot));
-  gap: 0.45em;
-}
-
-.inv-slot--head {
-  grid-area: head;
-}
-
-.inv-slot--right_hand {
-  grid-area: right;
-}
-
-.inv-slot--chest {
-  grid-area: chest;
-}
-
-.inv-slot--left_hand {
-  grid-area: left;
-}
-
-.inv-slot--hands {
-  grid-area: hands;
-}
-
-.inv-slot--legs {
-  grid-area: legs;
-}
-
-.inv-slot--feet {
-  grid-area: feet;
-}
-
-.inventory__grid {
-  display: grid;
-  grid-template-columns: repeat(8, var(--slot));
-  gap: 0.3em;
-}
+/* --- item places (character window, ui/character-window/slot-view.ts) -------------------------- */
 
 .inv-slot {
   --rarity-color: var(--hud-line);
@@ -160,16 +15,37 @@
   place-items: center;
   width: var(--slot);
   height: var(--slot);
-  padding: 0.25em;
-  border: 1px solid color-mix(in srgb, var(--rarity-color) 70%, transparent);
+  padding: 1px;
+  /* M4.15: a painted icon in a 2 px frame of the rarity colour with a soft glow of it behind. */
+  border: 2px solid color-mix(in srgb, var(--rarity-color) 78%, transparent);
   border-radius: 5px;
-  background: rgb(6 9 12 / 55%);
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      color-mix(in srgb, var(--rarity-color) 36%, transparent),
+      transparent 74%
+    ),
+    rgb(6 9 12 / 60%);
   color: var(--hud-fg);
   cursor: pointer;
 }
 
+/* Common things stay quiet, so the better ones stand out. */
+.inv-slot[data-rarity='common'] {
+  border-color: color-mix(in srgb, var(--rarity-color) 34%, transparent);
+  background:
+    radial-gradient(
+      circle at 50% 45%,
+      color-mix(in srgb, var(--rarity-color) 16%, transparent),
+      transparent 74%
+    ),
+    rgb(6 9 12 / 60%);
+}
+
 .inv-slot--empty {
-  border-color: var(--hud-line);
+  padding: 2px;
+  border: 1px solid var(--hud-line);
+  background: rgb(6 9 12 / 55%);
   cursor: default;
 }
 
@@ -199,6 +75,57 @@
   opacity: 0.45;
 }
 
+/* M4.14: the class or the level rules the item out. M4.15: the picture and the rarity stay readable;
+   a red corner with a lock and a thin red line inside the frame say it, not colour alone. */
+.inv-slot--unusable .item-icon {
+  opacity: 0.7;
+}
+
+.inv-slot--unusable .item-icon.art-icon--painted {
+  opacity: 1;
+  filter: grayscale(0.25) brightness(0.85);
+}
+
+.inv-slot--unusable::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: linear-gradient(
+    135deg,
+    rgb(158 34 24 / 96%) 0 calc(var(--slot) * 0.3),
+    transparent calc(var(--slot) * 0.3 + 1px)
+  );
+  box-shadow: inset 0 0 0 1px rgb(226 78 64 / 80%);
+  pointer-events: none;
+  content: '';
+}
+
+.inv-slot__lock {
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  color: #ffe3dd;
+  stroke-width: 2.4;
+  pointer-events: none;
+}
+
+/* The shared use cooldown, drawn like on the action bar (skills.css); `--sweep` is on the grid. */
+.inv-slot__sweep {
+  position: absolute;
+  inset: 0;
+  display: none;
+  border-radius: inherit;
+  background: conic-gradient(rgb(0 0 0 / 68%) calc(var(--sweep, 0) * 360deg), transparent 0);
+  pointer-events: none;
+}
+
+.character-window__grid--cooldown .inv-slot__sweep {
+  display: block;
+}
+
 .item-icon {
   width: 100%;
   height: 100%;
@@ -220,56 +147,6 @@
     0 1px 2px rgb(0 0 0 / 95%),
     0 0 2px rgb(0 0 0 / 95%);
   pointer-events: none;
-}
-
-.inventory__footer {
-  display: grid;
-  gap: 0.5em;
-  margin-top: 1em;
-}
-
-.inventory__money {
-  display: flex;
-  gap: 0.6em;
-  align-items: baseline;
-  margin: 0;
-}
-
-.inventory__money-label {
-  color: var(--hud-muted);
-}
-
-.inventory__money-value {
-  color: var(--shell-gold, #f3dc9a);
-  font-weight: 700;
-}
-
-.inventory__busy {
-  color: var(--hud-wait);
-  font-size: 0.9em;
-}
-
-.inventory__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6em;
-  align-items: center;
-  min-height: 2em;
-}
-
-.inventory__selected-name {
-  color: var(--rarity-color, var(--hud-fg));
-  font-weight: 600;
-}
-
-.inventory__action-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4em;
-}
-
-.inventory__hint {
-  margin: 0;
 }
 
 .button--danger {
@@ -299,6 +176,30 @@
 
 .item-tooltip p {
   margin: 0.15em 0;
+}
+
+/* M4.15: the item's picture left of its name, framed in the rarity colour. */
+.item-tooltip__head {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+}
+
+.item-tooltip__icon,
+.destroy-dialog__icon {
+  display: grid;
+  flex: none;
+  box-sizing: border-box;
+  width: 3.2em;
+  height: 3.2em;
+  padding: 1px;
+  border: 2px solid color-mix(in srgb, var(--rarity-color, #d9d4c7) 70%, transparent);
+  border-radius: 5px;
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--rarity-color, #d9d4c7) 30%, transparent),
+    rgb(6 9 12 / 60%) 78%
+  );
 }
 
 .item-tooltip__name {
@@ -374,12 +275,6 @@
   align-items: center;
 }
 
-.destroy-dialog__icon {
-  display: inline-grid;
-  width: 2.2em;
-  height: 2.2em;
-}
-
 .destroy-dialog__name {
   color: var(--rarity-color, var(--hud-fg));
 }
@@ -407,13 +302,22 @@
 }
 
 .loot-toast {
+  display: flex;
+  gap: 7px;
+  align-items: center;
   margin: 0;
-  padding: 3px 12px;
+  padding: 2px 12px 2px 6px;
   border-radius: var(--hud-radius);
   background: var(--hud-bg);
   color: var(--rarity-color, var(--hud-fg));
   font-weight: 600;
   text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+}
+
+.loot-toast__icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -5,6 +5,8 @@
  */
 
 export const TICK_HISTOGRAM = 'ronnage_tick_duration_ms';
+/** M4.15 (ADR 0048): all path and route searches of one tick. */
+export const SEARCH_TICK_HISTOGRAM = 'ronnage_path_search_tick_ms';
 
 /** Cumulative histogram: upper bounds ascending (last = +Inf) and cumulative counts. */
 export interface Histogram {

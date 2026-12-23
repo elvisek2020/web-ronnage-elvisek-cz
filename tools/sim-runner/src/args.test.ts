@@ -54,6 +54,13 @@ describe('parseCliArgs', () => {
     }
   });
 
+  it('takes --far and --super-factor (M4.15)', () => {
+    expect(parseCliArgs(['--far'], '/b.json').far).toBe(true);
+    const steer = parseCliArgs(['--scenario', 'steer', '--super-factor', '3'], '/b.json');
+    expect(steer.superFactor).toBe(3);
+    expect(() => parseCliArgs(['--super-factor', '5'], '/b.json')).toThrow(CliArgsError);
+  });
+
   it('derives the tick length from --hz, like the server', () => {
     expect(parseCliArgs(['--hz', '30'], '/b.json').tickMs).toBe(1000 / 30);
   });

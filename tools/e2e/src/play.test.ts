@@ -7,7 +7,7 @@ import {
   PLAY_POINTS,
   PLAY_ROUTES,
   freshPlayPlayer,
-  partialPathMismatch,
+  longWalkMismatch,
   pickBeginnerMob,
 } from './play';
 
@@ -62,26 +62,32 @@ describe('pickBeginnerMob', () => {
   });
 });
 
-describe('partialPathMismatch', () => {
+describe('longWalkMismatch', () => {
   const from = { x: 60, z: 140 };
-  /** Straight polyline east from `from` with the given length. */
-  const path = (length: number, partial?: boolean): PathMessage => ({
-    seq: 1,
-    tick: 1,
-    speed: 5,
-    points: [from.x, from.z, from.x + length / 2, from.z, from.x + length / 2, from.z + length / 2],
-    ...(partial === undefined ? {} : { partial }),
+  const target = { x: 20, z: 140 };
+  const route = { ...target, remainingM: 174 };
+  const base = { seq: 3, tick: 1, speed: 5 };
+  const first: PathMessage = { ...base, points: [60, 140, 60, 80], route };
+  const leg: PathMessage = { ...base, points: [60, 100, 20, 80], extended: true, route };
+  const last: PathMessage = { ...base, points: [20, 90, 20, 140], extended: true };
+  const mismatch = (...paths: PathMessage[]) => longWalkMismatch(paths, 3, from, target);
+
+  it('accepts a first leg, extensions and re-timed paths up to the target', () => {
+    expect(mismatch(first, leg, { ...leg, extended: false, retimed: true }, last)).toBeNull();
+    expect(mismatch({ ...first, seq: 2 }, first, last)).toBeNull();
   });
 
-  it('accepts a partial path cut to max_path_length_m', () => {
-    expect(partialPathMismatch(path(160, true), from)).toBeNull();
-    expect(partialPathMismatch(path(160.9, true), from)).toBeNull();
-  });
-
-  it('rejects a missing flag, a wrong length or a wrong start', () => {
-    expect(partialPathMismatch(path(160), from)).toContain('path.partial is undefined');
-    expect(partialPathMismatch(path(150, true), from)).toContain('partial path length 150.00 m');
-    expect(partialPathMismatch(path(160, true), { x: 70, z: 140 })).toContain('starts at');
+  it('names what is wrong', () => {
+    expect(mismatch()).toBe('no path with seq 3');
+    expect(mismatch({ ...first, partial: true }, last)).toContain('partial');
+    expect(mismatch({ ...first, points: [70, 140, 60, 80] }, last)).toContain('starts at');
+    expect(mismatch(last)).toContain('partial or extended');
+    expect(mismatch({ ...base, points: first.points }, last)).toContain('no route');
+    expect(mismatch({ ...first, route: { ...route, x: 25 } }, last)).toContain('route to');
+    expect(mismatch(first)).toBe('no next leg arrived');
+    expect(mismatch(first, { ...base, points: last.points })).toContain('not extended');
+    expect(mismatch(first, leg)).toContain('still has a route');
+    expect(mismatch(first, { ...last, points: [20, 90, 20, 130] })).toContain('ends at');
   });
 });
 
@@ -93,7 +99,7 @@ describe('play routes and points', () => {
       ...legs(PLAY_POINTS.spawn, PLAY_ROUTES.spawnToMeadow),
       ...legs(PLAY_POINTS.meadow, PLAY_ROUTES.meadowToFord),
       ...legs(PLAY_POINTS.fordEast, PLAY_ROUTES.fordToSpawn),
-      distance(PLAY_POINTS.spawn, PLAY_POINTS.partialTarget),
+      distance(PLAY_POINTS.spawn, PLAY_POINTS.behindWall),
       distance(PLAY_POINTS.spawn, PLAY_POINTS.detourStart),
       distance(PLAY_POINTS.detourStart, PLAY_POINTS.detourTarget),
     ]) {
@@ -112,7 +118,6 @@ describe('play routes and points', () => {
   it('keeps the M4.2 acceptance numbers', () => {
     expect(PLAY_LIMITS.firstFightMinHpShare).toBe(0.5);
     expect(PLAY_LIMITS.levelUpBudget).toBe(240_000);
-    expect(PLAY_CONTENT.maxPathLengthM).toBe(160);
     expect(PLAY_CONTENT.beginnerMobs).toEqual(['mob.field_longear', 'mob.moss_beetle']);
   });
 });

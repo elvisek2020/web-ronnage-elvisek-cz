@@ -3,9 +3,11 @@
  * Pokračovat, Nastavení, O hře, Odhlásit se; M4.11: "Ovládání" is a settings tab now, ADR 0043),
  * round sound and graphics-quality toggles
  * in the top-right corner and a keyboard hint bar at the bottom. Sits on the title backdrop.
+ * M4.15: the sound toggle is the shared `ui/sound-button.ts` (muted / waiting for a click / on).
  * M4.9 (docs/milestones/M4.9.md §5.7): "Přihlášený účet: …" sits in the bottom-left corner, below
  * the hint bar's row (shell.css `.title__account`).
  */
+import type { GameAudio } from '../../audio/types';
 import type { Translate } from '../../i18n/translator';
 import {
   needsReload,
@@ -20,6 +22,7 @@ import type { ShellPanel } from '../game-menu';
 import { menuItem } from '../game-menu';
 import { icon, type IconName } from '../icons';
 import { bindMenuKeys } from '../overlay';
+import { createSoundButton } from '../sound-button';
 
 export type TitleMenuItemId = 'play' | 'continue' | 'settings' | 'about' | 'logout';
 
@@ -72,6 +75,8 @@ export interface TitleScreenOptions {
   /** Shown under the menu (e.g. the server was unreachable while restoring the session). */
   notice?: FormError | null;
   settings: SettingsStore;
+  /** M4.15: state of the sound for the round toggle. */
+  audio: GameAudio;
   /** Hrát / Pokračovat. */
   play: () => void;
   logout: () => void;
@@ -113,12 +118,7 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
   showError(notice, t, options.notice ?? null);
 
   // Round toggles (top right): sound on/off (master mute) and the graphics quality preset.
-  const soundIcon = el('span', { className: 'round-toggle__icon' });
-  const sound = el(
-    'button',
-    { className: 'round-toggle round-toggle--sound', attrs: { type: 'button' } },
-    soundIcon,
-  );
+  const sound = createSoundButton({ t, audio: options.audio, settings, variant: 'round' });
   const qualityDots = el(
     'span',
     { className: 'round-toggle__dots', attrs: { 'aria-hidden': 'true' } },
@@ -141,12 +141,6 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
   };
 
   const render = (current: ClientSettings) => {
-    const muted = current.audio.master.muted;
-    const soundLabel = t(muted ? 'ui.title.sound_on' : 'ui.title.sound_off');
-    sound.setAttribute('aria-label', soundLabel);
-    sound.title = soundLabel;
-    sound.dataset.muted = String(muted);
-    soundIcon.replaceChildren(icon(muted ? 'speaker_off' : 'speaker'));
     const preset = current.graphics.quality;
     const qualityLabel = t('ui.title.quality_toggle', {
       quality: t(`ui.settings.quality_${preset}`),
@@ -156,14 +150,6 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
     quality.dataset.quality = preset;
   };
 
-  sound.addEventListener('click', () => {
-    const current = settings.get();
-    const master = current.audio.master;
-    settings.set({
-      ...current,
-      audio: { ...current.audio, master: { ...master, muted: !master.muted } },
-    });
-  });
   quality.addEventListener('click', () => {
     const current = settings.get();
     const next = nextQualityPreset(current.graphics.quality);
@@ -205,7 +191,7 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
     { className: 'screen screen--shell title' },
     el('header', { className: 'title__brand' }, createLogo(t, 'large')),
     el('div', { className: 'title__main' }, menu, options.maintenanceNote ?? null, notice),
-    el('div', { className: 'title__toggles' }, sound, quality, toggleNote),
+    el('div', { className: 'title__toggles' }, sound.element, quality, toggleNote),
     hints,
     signedInLine,
   );
@@ -213,6 +199,7 @@ export function createTitleScreen(options: TitleScreenOptions): Screen {
     element,
     destroy() {
       unbindKeys();
+      sound.destroy();
       unsubscribe();
       clearNoteTimer();
     },

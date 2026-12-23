@@ -144,3 +144,29 @@ export function appearanceRows(
   }
   return rows;
 }
+
+/** M4.14: the visual groups of the picker, divided by thin lines (docs/milestones/M4.14.md §5.3). */
+const SLOT_GROUPS: readonly (readonly string[])[] = [
+  ['body', 'skin'],
+  ['hair', 'hair_color', 'beard'],
+  ['outfit_color'],
+];
+
+/**
+ * M4.14: the rows split into body, hair and clothing, each in catalog order; a slot this client does
+ * not know goes to the last group. Empty groups are left out. Presentation only: ids, options and the
+ * wire order stay the catalog's.
+ */
+export function appearanceGroups(rows: readonly AppearanceSlotRow[]): AppearanceSlotRow[][] {
+  const groups: AppearanceSlotRow[][] = SLOT_GROUPS.map(() => []);
+  for (const row of rows) {
+    const known = SLOT_GROUPS.findIndex((ids) => ids.includes(row.id));
+    groups[known >= 0 ? known : SLOT_GROUPS.length - 1]?.push(row);
+  }
+  return groups.filter((group) => group.length > 0);
+}
+
+/** M4.14: equal chip columns of a row: a pair shares the width, more options stand in threes. */
+export function chipColumns(optionCount: number): 2 | 3 {
+  return optionCount <= 2 ? 2 : 3;
+}

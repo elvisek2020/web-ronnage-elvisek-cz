@@ -169,6 +169,21 @@ describe('scroll lock', () => {
     expect(lock.atBottom).toBe(true);
     expect(lock.hasUnseen).toBe(false);
   });
+
+  it('keeps a pinned list at its end when its height changes, never moves another one (M4.13)', () => {
+    const lock = new ScrollLock();
+    // A lower list is no longer near its end by itself: it has to scroll.
+    expect(lock.resized(false)).toBe('scroll');
+    expect(lock.atBottom).toBe(true);
+    lock.scrolled(false);
+    lock.appended();
+    expect(lock.resized(false)).toBe('keep');
+    expect(lock.hasUnseen).toBe(true);
+    // A higher list that shows its end again: nothing is unseen any more.
+    expect(lock.resized(true)).toBe('keep');
+    expect(lock.atBottom).toBe(true);
+    expect(lock.hasUnseen).toBe(false);
+  });
 });
 
 describe('InputHistory', () => {

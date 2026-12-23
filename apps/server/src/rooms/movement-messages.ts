@@ -3,6 +3,8 @@ import {
   type MoveRejectedMessage,
   type MoveRejectReason,
   type PathMessage,
+  ROUTE_END_REASONS,
+  type RouteEndedMessage,
   SIT_STAND_FIRST_I18N_KEY,
 } from '@ronnage/protocol';
 import { MOVEMENT_COMMANDS, MOVEMENT_ERRORS, type SimEvents } from '@ronnage/sim';
@@ -78,10 +80,19 @@ export function moveRejectedMessage(payload: unknown, simReason: string): MoveRe
  * path keeps the pre-M4.2 shape.
  */
 export function pathMessage(event: SimEvents['movement.started']): PathMessage {
+  const message = basePathMessage(event);
+  if (event.partial === true) message.partial = true;
+  return message;
+}
+
+/** Common fields of every `path`: points flattened; M4.15 (ADR 0048): `route` of a long walk. */
+function basePathMessage(
+  event: SimEvents['movement.started' | 'movement.retimed' | 'movement.extended'],
+): PathMessage {
   const points: number[] = [];
   for (const point of event.points) points.push(point.x, point.z);
   const message: PathMessage = { seq: event.seq, tick: event.tick, speed: event.speed, points };
-  if (event.partial === true) message.partial = true;
+  if (event.route) message.route = { ...event.route };
   return message;
 }
 
@@ -90,45 +101,58 @@ export function pathMessage(event: SimEvents['movement.started']): PathMessage {
  * points from the current position over the remaining waypoints, the new speed. Never `partial`.
  */
 export function retimedPathMessage(event: SimEvents['movement.retimed']): PathMessage {
-  const points: number[] = [];
-  for (const point of event.points) points.push(point.x, point.z);
-  return { seq: event.seq, tick: event.tick, speed: event.speed, points, retimed: true };
+  return { ...basePathMessage(event), retimed: true };
 }
 
-/** `ronnage_path_searches_total{result}` label of a successful `move_to`: `ok` or `partial`. */
-export type PathSearchSuccess = 'ok' | 'partial';
+/**
+ * M4.15 (ADR 0048): `movement.extended` -> `path {extended: true}`: the next leg of a long walk
+ * under the same `seq`; without `route` it is the last one.
+ */
+export function extendedPathMessage(event: SimEvents['movement.extended']): PathMessage {
+  return { ...basePathMessage(event), extended: true };
+}
+
+/** M4.15: `movement.route_ended` -> `route_ended` (owner only). */
+export function routeEndedMessage(event: SimEvents['movement.route_ended']): RouteEndedMessage {
+  const { seq, reason } = event;
+  return { seq, reason, i18nKey: ROUTE_END_REASONS[reason].i18nKey };
+}
+
+/**
+ * `ronnage_path_searches_total{result}` label of a successful `move_to`: `ok`, `partial` or (M4.15)
+ * `route` for a long walk.
+ */
+export type PathSearchSuccess = 'ok' | 'partial' | 'route';
 
 /**
  * Matches the successful `move_to` commands of one tick with the `movement.started` events they
- * produced, to tell `ok` from `partial` paths in the metric. Keyed by entity and seq; a `move_to`
- * without a matching partial start counts as `ok`.
+ * produced, to tell `ok` from `partial` paths and long walks (`route`) in the metric. Keyed by
+ * entity and seq; a `move_to` without a matching special start counts as `ok`.
  */
-export class PartialPathTally {
-  private readonly partial = new Map<string, number>();
+export class PathStartTally {
+  private readonly starts = new Map<string, Exclude<PathSearchSuccess, 'ok'>[]>();
 
   private static key(entity: number, seq: number): string {
     return `${entity}:${seq}`;
   }
 
-  /** Records a `movement.started` event (only partial ones matter). */
+  /** Records a `movement.started` event (only partial paths and routes matter). */
   started(event: SimEvents['movement.started']): void {
-    if (event.partial !== true) return;
-    const key = PartialPathTally.key(event.entity, event.seq);
-    this.partial.set(key, (this.partial.get(key) ?? 0) + 1);
+    const kind = event.route ? 'route' : event.partial === true ? 'partial' : null;
+    if (kind === null) return;
+    const key = PathStartTally.key(event.entity, event.seq);
+    const list = this.starts.get(key);
+    if (list) list.push(kind);
+    else this.starts.set(key, [kind]);
   }
 
   /** Result label of a successful `move_to` of `entity` with the payload `payload` (consumes a match). */
   resultOf(entity: number, payload: unknown): PathSearchSuccess {
-    const key = PartialPathTally.key(entity, seqOf(payload));
-    const count = this.partial.get(key) ?? 0;
-    if (count === 0) return 'ok';
-    if (count === 1) this.partial.delete(key);
-    else this.partial.set(key, count - 1);
-    return 'partial';
+    return this.starts.get(PathStartTally.key(entity, seqOf(payload)))?.shift() ?? 'ok';
   }
 
   /** Forgets unmatched starts (called after every tick). */
   clear(): void {
-    this.partial.clear();
+    this.starts.clear();
   }
 }

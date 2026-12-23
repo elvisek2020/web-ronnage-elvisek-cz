@@ -9,9 +9,11 @@ import {
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { atmosphereOf, createPostPipeline, type PostMode } from './atmosphere';
 import { DynamicResolution } from './dynamic-resolution';
+import { worldCover } from './world-cover';
 import { OCCLUDED_FPS, worldOccluded } from './world-occlusion';
 import type { CameraRig } from './camera-rig';
 import { applyColorPipeline, defaultEnvironment } from './lighting';
+import { smoothingFactor } from './smoothing';
 import { DEFAULT_RENDER_QUALITY, usesCanvasAntialias, type RenderQuality } from './render-quality';
 
 export interface RenderView {
@@ -36,6 +38,18 @@ export interface RenderView {
    * it only drops on presets with post-processing).
    */
   readonly resolutionScale: number;
+  /**
+   * M4.14: moves the picture `x` CSS px to the left and `y` px up (eased; `now` = at once), so the own
+   * character does not stand behind a HUD window. The projection itself shifts, so picking and labels
+   * agree.
+   */
+  setViewShift(shift: { readonly x: number; readonly y: number }, now?: boolean): void;
+  /**
+   * M4.15: compiles the shaders of everything in the scene without blocking the page (the variants
+   * the post chain of this preset draws with). Resolves when they are ready or after
+   * `COMPILE_MAX_MS`; the frames drawn afterwards compile what is left.
+   */
+  compile(): Promise<void>;
   /** Turns the dynamic resolution on (default) or off (off = back to full resolution). */
   setDynamicResolution(enabled: boolean): void;
   dispose(): void;
@@ -46,6 +60,10 @@ export type RenderRig = Pick<CameraRig, 'apply'> & { advance?(dtS: number): void
 
 /** Longest frame step fed to animations (a background tab resumes without a huge jump). */
 const MAX_FRAME_S = 0.25;
+/** M4.15: longest wait for the shaders before the loading screen goes on (ms). */
+const COMPILE_MAX_MS = 4000;
+/** M4.14: how fast (1/s) the picture moves aside for a HUD window. */
+const VIEW_SHIFT_RATE = 8;
 
 /** Upper limit of anisotropic filtering for world textures (M4.3.1 §4.3). */
 const MAX_TEXTURE_ANISOTROPY = 8;
@@ -132,6 +150,18 @@ export function startRenderer(
     atmosphereOf(scene)?.dynamic ? q.postProcessing : 'none';
   let labelWidth = 0;
   let labelHeight = 0;
+  const viewShift = { x: 0, y: 0 };
+  const viewShiftTarget = { x: 0, y: 0 };
+  const viewShiftDue = () => viewShift.x !== viewShiftTarget.x || viewShift.y !== viewShiftTarget.y;
+  /** Writes the shift into the camera (also after a resize) and updates its projection. */
+  const applyViewShift = () => {
+    const { x, y } = viewShift;
+    if ((x !== 0 || y !== 0) && labelWidth > 0) {
+      camera.setViewOffset(labelWidth, labelHeight, x, y, labelWidth, labelHeight);
+    } else {
+      camera.clearViewOffset();
+    }
+  };
   const resize = () => {
     const { clientWidth: width, clientHeight: height } = container;
     if (width === 0 || height === 0) return;
@@ -141,7 +171,7 @@ export function startRenderer(
     labelWidth = width;
     labelHeight = height;
     camera.aspect = width / height;
-    camera.updateProjectionMatrix();
+    applyViewShift();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(container);
@@ -152,6 +182,7 @@ export function startRenderer(
   let current = quality;
   post.setMode(postModeOf(quality));
   let occludedS = 0;
+  let covered = false;
   const applyPixelRatio = () => {
     renderer.setPixelRatio(pixelRatioOf(current));
     resize();
@@ -169,14 +200,31 @@ export function startRenderer(
         return;
       }
       occludedS = 0;
+    } else if (worldCover() !== 'none') {
+      // M4.15: building frames say nothing about the frame rate of the game.
+      covered = true;
+    } else if (covered) {
+      covered = false;
+      dynamic.reset();
     } else if (dynamicEnabled && post.mode !== 'none' && dynamic.push(rawDtS) !== null) {
       // Dynamic resolution only where a post chain runs (medium/high in the world).
       applyPixelRatio();
     }
     renderer.info.reset();
+    if (viewShiftDue()) {
+      const step = smoothingFactor(dtS, VIEW_SHIFT_RATE);
+      for (const axis of ['x', 'y'] as const) {
+        const rest = viewShiftTarget[axis] - viewShift[axis];
+        viewShift[axis] =
+          Math.abs(rest) < 0.5 ? viewShiftTarget[axis] : viewShift[axis] + rest * step;
+      }
+      applyViewShift();
+    }
     onFrame?.(dtS);
     rig.advance?.(dtS);
     rig.apply(camera);
+    // M4.15: nobody sees the canvas and the scene is still being built (`onFrame` may have started it).
+    if (worldCover() === 'build') return;
     const atmosphere = atmosphereOf(scene);
     if (atmosphere) {
       // M6.2: exposure of the day cycle; sprite scale = drawing buffer px per metre at 1 m.
@@ -228,6 +276,25 @@ export function startRenderer(
     },
     get resolutionScale() {
       return dynamicEnabled ? dynamic.scale : 1;
+    },
+    setViewShift({ x, y }, now = false) {
+      viewShiftTarget.x = Number.isFinite(x) ? x : 0;
+      viewShiftTarget.y = Number.isFinite(y) ? y : 0;
+      if (!now || !viewShiftDue()) return;
+      Object.assign(viewShift, viewShiftTarget);
+      applyViewShift();
+    },
+    async compile() {
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(post.sceneTarget());
+      const compiled = renderer.compileAsync(scene, camera);
+      renderer.setRenderTarget(previous);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const limit = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, COMPILE_MAX_MS);
+      });
+      await Promise.race([compiled.then(() => undefined), limit]);
+      clearTimeout(timer);
     },
     setDynamicResolution(enabled) {
       if (enabled === dynamicEnabled) return;

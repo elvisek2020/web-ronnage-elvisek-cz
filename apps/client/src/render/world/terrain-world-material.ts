@@ -38,6 +38,7 @@ import {
   codeHash,
   glslFloat as f,
   glslVec3,
+  shadeLiftGlsl,
 } from './shader-chunks';
 import { TERRAIN_TILE_M, TILE_ATTRIBUTES, type TerrainChannelPlan } from './terrain-tiles';
 import { luminance } from './terrain-material';
@@ -409,6 +410,9 @@ const LIGHTS_GLSL = [
   '}',
 ].join('\n');
 
+/** M4.14: the shaded side of far cliffs (`shader-chunks.ts`, shared with the mountain ring). */
+const SHADE = shadeLiftGlsl('vTerrainWorld', 'vTerrainNormal');
+
 const VERTEX_HEAD = [
   `attribute vec4 ${TILE_ATTRIBUTES.splatA};`,
   `attribute vec4 ${TILE_ATTRIBUTES.splatB};`,
@@ -497,7 +501,11 @@ export function createTileMaterial(
       // The vertex colour is consumed by the channel shift above.
       .replace('#include <color_fragment>', '')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${EMBER_GLSL}`)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${LIGHTS_GLSL}`);
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>\n${LIGHTS_GLSL}\n${SHADE.ambient}`,
+      )
+      .replace('#include <fog_fragment>', SHADE.fog);
   };
   return material;
 }
@@ -635,13 +643,19 @@ export function createFarMaterial(
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut}`)
       .replace('#include <color_fragment>', shading);
     if (shaded) {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        [
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
           '#include <emissivemap_fragment>',
-          `totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g, EMBER_COLOR.b)} * vMisc.y * ${f(EMBER_GLOW * 0.35)};`,
-        ].join('\n'),
-      );
+          [
+            '#include <emissivemap_fragment>',
+            `totalEmissiveRadiance += ${glslVec3(EMBER_COLOR.r, EMBER_COLOR.g, EMBER_COLOR.b)} * vMisc.y * ${f(EMBER_GLOW * 0.35)};`,
+          ].join('\n'),
+        )
+        .replace(
+          '#include <lights_fragment_end>',
+          `#include <lights_fragment_end>\n${SHADE.ambient}`,
+        )
+        .replace('#include <fog_fragment>', SHADE.fog);
     }
   };
   return material;

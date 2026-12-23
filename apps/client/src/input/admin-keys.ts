@@ -2,7 +2,9 @@
  * M4.10 (docs/milestones/M4.10.md §8.4, ADR 0037): the `admin_menu` key action (default F10). Own
  * window listener (like `inventory-keys.ts`), so the key also closes the admin panel while it is
  * the open overlay. Same rules as the world keys: nothing while typing, with Ctrl/Alt/Meta or on
- * auto-repeat. A player's press is ignored silently (the panel exists only for staff); the browser
+ * auto-repeat. M4.14: a function key never types, so it closes the open panel from its text fields
+ * too; under a dialog above the panel the key does nothing (the dialog's text must not be lost).
+ * A player's press is ignored silently (the panel exists only for staff); the browser
  * default of F10 (menu bar) is prevented only when the key acted.
  */
 import { actionsByCode, type KeyActionId, type KeyBindings } from './keymap';
@@ -13,8 +15,15 @@ export interface AdminKeyState {
   inWorld: boolean;
   /** The admin panel is open. */
   adminOpen: boolean;
+  /** M4.14: a dialog (sanctions, confirmation) is open above the admin panel. */
+  dialogOpen: boolean;
   /** The account is staff (`chat_status.role` gm/admin). */
   staff: boolean;
+}
+
+/** `F1`–`F24`: keys that never put a character into a text field. */
+function isFunctionKey(code: string): boolean {
+  return /^F([1-9]|1\d|2[0-4])$/.test(code);
 }
 
 /** What a keydown does: toggle the admin panel, or nothing (null = not ours). */
@@ -23,9 +32,13 @@ export function adminKeyAction(
   actions: readonly KeyActionId[],
   state: AdminKeyState,
 ): 'toggle_admin' | null {
-  if (event.typing || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return null;
+  if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return null;
   if (!actions.includes('admin_menu')) return null;
-  if (state.adminOpen) return 'toggle_admin';
+  if (state.adminOpen) {
+    if (state.dialogOpen || (event.typing && !isFunctionKey(event.code))) return null;
+    return 'toggle_admin';
+  }
+  if (event.typing) return null;
   return state.staff && state.inWorld ? 'toggle_admin' : null;
 }
 

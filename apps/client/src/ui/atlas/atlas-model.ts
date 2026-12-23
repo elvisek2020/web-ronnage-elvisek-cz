@@ -258,6 +258,39 @@ export function exploredShare(fog: FogGrid | null): number {
   return count / total;
 }
 
+// --- clicks (M4.15) -------------------------------------------------------------------------
+
+export type AtlasClickAction =
+  | { kind: 'travel'; waystoneId: string }
+  | { kind: 'walk'; x: number; z: number }
+  | { kind: 'set_pin'; x: number; z: number }
+  | { kind: 'clear_pin' };
+
+/**
+ * What a click on the atlas does (docs/milestones/M4.15.md §7.2, D8). Left: travel to a stone that
+ * offers it now, else walk there (to a stone: to the stone itself). Right: remove the pin that was
+ * hit, else put the pin there. Null outside the zone.
+ */
+export function atlasClickAction(
+  click: {
+    button: 'left' | 'right';
+    point: { x: number; z: number };
+    stone: WaystoneMark | null;
+    onPin: boolean;
+  },
+  zone: { width: number; depth: number },
+): AtlasClickAction | null {
+  const { button, point, stone } = click;
+  if (button === 'right' && click.onPin) return { kind: 'clear_pin' };
+  if (button === 'left' && stone) {
+    return stone.state === 'travel'
+      ? { kind: 'travel', waystoneId: stone.stone.id }
+      : { kind: 'walk', x: stone.stone.x, z: stone.stone.z };
+  }
+  if (point.x < 0 || point.z < 0 || point.x > zone.width || point.z > zone.depth) return null;
+  return { kind: button === 'left' ? 'walk' : 'set_pin', x: point.x, z: point.z };
+}
+
 // --- view maths -----------------------------------------------------------------------------
 
 /** What the atlas shows: world point at the viewport centre and the zoom (1 = whole zone fits). */
@@ -302,7 +335,15 @@ export function viewScale(view: AtlasView, vp: AtlasViewport): number {
   return fitScale(vp) * view.zoom;
 }
 
-/** Keeps the zoom in range and the zone covering the viewport (centred when smaller). */
+/** M4.15 (H1): the atlas opens at least this close. */
+export const ATLAS_OPEN_ZOOM = 3;
+
+/**
+ * Keeps the zoom in range and the zone in sight. Zoomed out, the zone covers the viewport (centred
+ * when it is smaller); from `ATLAS_OPEN_ZOOM` on any point of the zone may be in the middle (M4.15,
+ * H1: the character also in Lipovec, 60 m from the edge), the mountains around the sheet fill the
+ * rest. In between the allowed margin grows with the zoom, so zooming never jumps.
+ */
 export function clampView(view: AtlasView, vp: AtlasViewport): AtlasView {
   const zoom = Math.min(
     vp.maxZoom ?? ATLAS_MAX_ZOOM,
@@ -311,10 +352,12 @@ export function clampView(view: AtlasView, vp: AtlasViewport): AtlasView {
   const scale = fitScale(vp) * zoom;
   const halfW = vp.width / 2 / scale;
   const halfD = vp.height / 2 / scale;
-  const axis = (centre: number, half: number, size: number) =>
-    half * 2 >= size
-      ? size / 2
-      : Math.min(size - half, Math.max(half, Number.isFinite(centre) ? centre : size / 2));
+  const share = Math.min(1, (zoom - ATLAS_MIN_ZOOM) / (ATLAS_OPEN_ZOOM - ATLAS_MIN_ZOOM));
+  const axis = (centre: number, half: number, size: number) => {
+    const low = half * (1 - share);
+    if (low >= size - low || !Number.isFinite(centre)) return size / 2;
+    return Math.min(size - low, Math.max(low, centre));
+  };
   return { cx: axis(view.cx, halfW, vp.zoneWidth), cz: axis(view.cz, halfD, vp.zoneDepth), zoom };
 }
 
@@ -386,6 +429,28 @@ export function zoomAt(
     },
     vp,
   );
+}
+
+/** M4.15: the view of an opening atlas: the own character in the middle, the last zoom or closer. */
+export function openingView(
+  last: AtlasView,
+  self: { x: number; z: number },
+  vp: AtlasViewport,
+): AtlasView {
+  const zoom = Math.max(last.zoom, ATLAS_OPEN_ZOOM);
+  return clampView({ cx: self.x, cz: self.z, zoom }, vp);
+}
+
+/** M4.15: a screen point pulled inside the viewport (`inset` px from its edges). */
+export function clampToViewport(
+  sx: number,
+  sy: number,
+  vp: Pick<AtlasViewport, 'width' | 'height'>,
+  inset: number,
+): { sx: number; sy: number; clamped: boolean } {
+  const x = Math.min(Math.max(sx, inset), Math.max(inset, vp.width - inset));
+  const y = Math.min(Math.max(sy, inset), Math.max(inset, vp.height - inset));
+  return { sx: x, sy: y, clamped: x !== sx || y !== sy };
 }
 
 /** Moves the view by a drag of (dx, dy) viewport px. */

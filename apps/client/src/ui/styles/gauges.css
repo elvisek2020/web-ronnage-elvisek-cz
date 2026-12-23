@@ -15,27 +15,34 @@
  * the cluster.
  *
  * Placement: bottom centre (40 px from the bottom, 48 px while stacked; above the XP bar and the
- * version label), never under the chat column (`.hud__left`, bottom left, the chat is
- * `max(260px, min(400px, 40vw))` wide since M4.7): the action bar's centre moves right of the
- * screen centre when the cluster would reach into that column. The minimap and the character
- * panel own the top and stay clear. Everything sits inside `.hud`, so the M4.5 `--ui-scale` zoom
- * scales it together with the chat.
+ * version label), never under the chat column (`.hud__left`, bottom left, `--chat-w` below): the
+ * action bar's centre moves right of the screen centre when the cluster would reach into that
+ * column. The minimap owns the top and stays clear; the character window (M4.14) ends above the
+ * vitals row. Everything sits inside `.hud`, so the M4.5 `--ui-scale` zoom scales it together with
+ * the chat.
  *
  * UI scale: viewport units inside the zoomed `.hud` are not divided by the zoom (a `vw` is a
  * screen pixel fraction in local px, so it renders `--ui-scale` times wider), and the media
  * queries below see the real window width. So the local HUD width is `100vw / --ui-scale`, and
  * the cluster sizes itself from the room it really has: every size token is
  * `max(<floor>, min(<breakpoint value>, <full-size value> × --fit))`, where `--fit` is that room
- * divided by the full cluster width (718 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2 and the
- * 199 px window button group: a 10 px gap and a box of 4 × 40 + 3 × 5 + 2 × 6 + 2).
+ * divided by the full cluster width (673 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2 and the
+ * 154 px window button group: a 10 px gap and a box of 3 × 40 + 2 × 5 + 2 × 6 + 2).
  *
  * Stacking (M4.9, ten slots need room): when the room right of the chat is below
- * `--cluster-min` (the cluster with 30 px slots, ~476 px), `--cluster-stacked` flips from 0px to
+ * `--cluster-min` (the cluster with 30 px slots, ~448 px), `--cluster-stacked` flips from 0px to
  * 1px. The cluster then centres on the whole width (`--cluster-edge` drops to 8 px) and the left
  * column (`.hud__left`, hud.css) lifts above it by `--cluster-lift` (the bar, the vitals row and
  * one row of effect icons), so the chat sits above the cluster instead of under it. The tokens
  * live on `.screen--world` so the left column and the chat list (chat.css) see them too. A step is
  * a clamp of a huge multiple, and `max(<a>, <b> − step × 100000)` switches a length off.
+ *
+ * M4.13 (docs/milestones/M4.13.md §4): the vitals row spans the action bar and the window buttons
+ * (`--row-width`, the medallion in its exact middle) and the chat is bigger. Its width
+ * `--chat-w` starts from the released width (`--chat-w-legacy`) and only grows into the room left
+ * of the centred action bar at its full size, so the bar never moves because of it; the stacking
+ * test reads the legacy width, so the wider chat can never flip the layout. The size is fixed (no
+ * resizing by the player, by their choice).
  */
 
 .screen--world {
@@ -49,19 +56,31 @@
   /* Bar slots (`balance.skills.hotbar_slots`; combat-hud.ts sets the real count on the cluster). */
   --bar-slots: 10;
   /* Full-size cluster width in px (see above) and the cluster width at the 30 px slot floor. */
-  --cluster-full: 718;
-  --cluster-min: 476px;
-  /* Right edge of the chat column plus a margin (ui/chat/chat.css `.chat` width; the same
-     unscaled `vw` as the chat, so both are in local px; round 2: 24 px of air). */
-  --chat-air: 24px;
-  --chat-edge: calc(12px + max(260px, min(400px, 40vw)) + var(--chat-air));
-  /* Local width of the zoomed HUD and the room right of the chat. Fix round 4: the stacking test
-     only asks for 8 px of air between the chat and the cluster (the cluster sits at its right-edge
-     limit, 14 px inside the screen, so the room is the width minus the chat's right edge, 8 px and
-     14 px). With the full 24 px of air the cluster stacked from UI scale 1.4 on 1280 × 720 and the
-     lifted left column became too short for the chat and the guide card. */
+  --cluster-full: 673;
+  --cluster-min: 448px;
+  /* Local width of the zoomed HUD. */
   --hud-width: calc(100vw / var(--ui-scale, 1));
-  --cluster-room: calc(var(--hud-width) - var(--chat-edge) + var(--chat-air) - 22px);
+  /* The action bar at the full size of the current breakpoint. */
+  --bar-width-max: calc(
+    var(--bar-slots) * var(--slot-max) + (var(--bar-slots) - 1) * var(--slot-gap-max) + 2 *
+      var(--bar-pad-max) + 2px
+  );
+  /* Chat width (M4.13; ui/chat/chat.css `.chat`): the released width, or up to 640 px while the
+     full-size bar stays centred on the screen (36 px = 12 px left margin + the air). */
+  --chat-w-legacy: max(260px, min(400px, 40vw));
+  --chat-w: max(
+    var(--chat-w-legacy),
+    min(640px, calc(var(--hud-width) / 2 - var(--bar-width-max) / 2 - 36px))
+  );
+  /* Right edge of the chat column plus a margin (round 2: 24 px of air). */
+  --chat-air: 24px;
+  --chat-edge: calc(12px + var(--chat-w) + var(--chat-air));
+  /* The room right of the chat for the stacking test, from the legacy width (M4.13: no cycle, no
+     flip). Fix round 4: it only asks for 8 px of air between the chat and the cluster (34 px = the
+     chat's 12 px left margin, 8 px and the cluster's 14 px limit inside the right screen edge).
+     With the full 24 px of air the cluster stacked from UI scale 1.4 on 1280 × 720 and the lifted
+     left column became too short for the chat and the guide card. */
+  --cluster-room: calc(var(--hud-width) - var(--chat-w-legacy) - 34px);
   /* 0px = beside the chat, 1px = stacked under the lifted chat column (centred). */
   --cluster-stacked: clamp(0px, calc((var(--cluster-min) - var(--cluster-room)) * 1000), 1px);
   --cluster-edge: max(8px, calc(var(--chat-edge) - var(--cluster-stacked) * 100000));
@@ -76,9 +95,9 @@
   --vital-h: max(16px, min(var(--vital-max), 24 * var(--fit)));
   --medal: max(30px, min(var(--medal-max), 42 * var(--fit)));
   --vital-gap: var(--slot-gap);
-  /* Window buttons (round 3): four square sockets a little smaller than a slot, in their own box
+  /* Window buttons (round 3; M4.14 three): square sockets a little smaller than a slot, in their own box
      as tall as the bar, `--menu-gap` right of it (padding and border like the bar). */
-  --menu-count: 4;
+  --menu-count: 3;
   --menu-btn: calc(var(--slot-size) * 0.87);
   --menu-gap: max(6px, min(10px, 10 * var(--fit)));
   --menu-block: calc(
@@ -104,6 +123,8 @@
   /* The action bar's centre is the anchor: the window button frame is attached to its right. */
   --cluster-left: calc(var(--bar-width) / 2);
   --cluster-right: calc(var(--bar-width) / 2 + var(--menu-block));
+  /* M4.13: the vitals row runs over the bar and the window buttons. */
+  --row-width: calc(var(--bar-width) + var(--menu-block));
 
   position: absolute;
   /* 8 px higher while stacked: the run pill and ping (bottom left) then sit under the HP bar. */
@@ -123,12 +144,20 @@
   pointer-events: none;
 }
 
+/* M4.13: as wide as the whole block (the negative margin lets the window buttons stand next to the
+   bar, under the row's right end), so the own cast bar centres on the medallion too. */
 .combat-hud__center {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: var(--vital-bar-gap);
   align-items: center;
-  width: var(--bar-width);
+  width: var(--row-width);
+  margin-right: calc(-1 * var(--menu-block));
+}
+
+.combat-hud__center > .action-bar {
+  align-self: flex-start;
 }
 
 /* --- vitals row: HP bar, level medallion, MP bar ---------------------------------------------- */
@@ -610,6 +639,44 @@
   filter: drop-shadow(0 1px 1px rgb(0 0 0 / 90%));
 }
 
+/* M4.15: a painted icon fills the slot inside its border. What the slot's own colour and inner
+   shadow say on a line icon (ready, disabled, active, no mana) is repeated for the picture: a filter
+   on the icon and a ring above it (`::after`, `--slot-ring`), since a child covers inner shadows. */
+.action-slot > .action-slot__icon.art-icon--painted {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 4px;
+  filter: none;
+}
+
+.action-slot:has(> .art-icon--painted)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 4px;
+  box-shadow: var(--slot-ring, inset 0 0 5px rgb(0 0 0 / 70%));
+  pointer-events: none;
+}
+
+.action-slot:not(.action-slot--disabled, .action-slot--empty):hover
+  > .action-slot__icon.art-icon--painted {
+  filter: brightness(1.14);
+}
+
+/* No target or another cast: dimmed, the colours still tell the skills apart. What cannot be used
+   at all is grey: own death (here), not learned (skills.css), none left (hotbar-items.css). */
+.action-slot--disabled > .action-slot__icon.art-icon--painted {
+  filter: saturate(0.6) brightness(0.68);
+}
+
+.combat-hud--dead .action-slot > .action-slot__icon.art-icon--painted {
+  filter: grayscale(1) brightness(0.55);
+}
+
 .action-slot:not(.action-slot--disabled, .action-slot--empty):hover {
   border-color: var(--hud-accent);
   color: #fff;
@@ -629,23 +696,26 @@
   cursor: default;
 }
 
-.action-slot--disabled .action-slot__key {
-  opacity: 0.55;
-}
-
 /* M4.9: free slots show their key too, quieter. */
 .action-slot--empty .action-slot__key {
+  background: none;
   color: rgb(233 228 216 / 45%);
-  opacity: 1;
 }
 
-/* Key hint from the key registry (top right corner: 1…9, 0 by default). */
+/* Key hint from the key registry (top right corner: 1…9, 0 by default). M4.15: on a dark chip, so it
+   reads over every painted icon; a slot state dims the picture, never the key. */
 .action-slot__key {
   position: absolute;
-  top: 2px;
-  right: 3px;
-  max-width: calc(100% - 6px);
+  top: 1px;
+  right: 1px;
+  box-sizing: border-box;
+  min-width: 1.35em;
+  max-width: calc(100% - 2px);
+  padding: 1px 3px 2px;
   overflow: hidden;
+  border-radius: 3px;
+  background: rgb(5 7 10 / 74%);
+  text-align: center;
   color: var(--hud-accent);
   font-family: inherit;
   font-size: 10px;
@@ -655,11 +725,14 @@
   text-overflow: ellipsis;
   text-shadow:
     0 1px 1px rgb(0 0 0 / 95%),
-    0 0 2px rgb(0 0 0 / 95%);
+    0 0 2px rgb(0 0 0 / 95%),
+    0 0 4px rgb(0 0 0 / 90%);
 }
 
 /* Auto-attack runs. */
 .action-slot--attack.action-slot--active {
+  --slot-ring: inset 0 0 0 1px var(--hud-bad), inset 0 0 10px rgb(224 96 90 / 70%);
+
   border-color: var(--hud-bad);
   color: #ffd9d4;
   box-shadow:
@@ -680,6 +753,8 @@
 
 /* Sitting. */
 .action-slot--sit.action-slot--active {
+  --slot-ring: inset 0 0 0 1px var(--hud-ok), inset 0 0 10px rgb(111 207 122 / 60%);
+
   border-color: var(--hud-ok);
   color: #dcf7df;
   box-shadow:
@@ -739,9 +814,10 @@
     --slot-max: 34px;
     --slot-gap-max: 3px;
     --bar-pad-max: 4px;
-    /* The narrower chat of chat.css (`min(300px, 60vw)`, at least 260px). */
+    /* The narrower chat keeps its released size here (M4.13). */
+    --chat-w-legacy: max(260px, min(300px, 60vw));
+    --chat-w: var(--chat-w-legacy);
     --chat-air: 16px;
-    --chat-edge: calc(12px + max(260px, min(300px, 60vw)) + var(--chat-air));
   }
 
   .action-slot__key {
@@ -760,8 +836,9 @@
 }
 
 /*
- * Bar text by the bar's own width (local px, so a UI scale or a small --fit shrink it too): ~237 px
- * at full size, ~153 px at the 30 px slot floor, narrower on phones.
+ * Bar text by the bar's own width (local px, so a UI scale or a small --fit shrink it too): ~333 px
+ * at full size (M4.13, the row spans the window buttons too), ~220 px at the 30 px slot floor,
+ * narrower on phones.
  */
 @container (width < 150px) {
   .gauge__text {

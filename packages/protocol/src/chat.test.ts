@@ -111,6 +111,8 @@ describe('chat (protocol v7)', () => {
       // M4.12 round 2.
       { cmd: 'announce_history' },
       { cmd: 'maintenance_history' },
+      // M4.15.
+      { cmd: 'super_mode', speed: true, oneHit: false },
     ];
     for (const payload of valid) expect(parseClientMessage('gm_command', payload).ok).toBe(true);
     expect(new Set(valid.map((v) => v.cmd))).toEqual(new Set(GM_COMMAND_NAMES));

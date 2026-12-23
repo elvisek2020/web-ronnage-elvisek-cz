@@ -1,5 +1,5 @@
 import type { EntityId } from '../../core';
-import type { SteerEndReason, StopReason, TeleportReason } from './types';
+import type { RouteEndCause, RouteInfo, SteerEndReason, StopReason, TeleportReason } from './types';
 
 declare module '../../core/events' {
   interface SimEvents {
@@ -21,9 +21,39 @@ declare module '../../core/events' {
       /**
        * M4.2 (ADR 0012): `true` when the path was cut to the walk limit because the shortest path
        * is longer (`PlanMoveOptions.allowPartial`); `points` then end at the cut point, not at the
-       * target. Absent otherwise.
+       * target. Absent otherwise. M4.15: no longer produced while `balance.movement.route` is set.
        */
       partial?: boolean;
+      /** M4.15 (ADR 0048): `points` are only the first leg of a longer walk to this destination. */
+      route?: RouteInfo;
+    };
+    /**
+     * M4.15 (ADR 0048): `movement.route` appended the next leg to a running long walk (same
+     * `MovePath.seq`). `points` = the current position, the rest of the old leg up to the join and
+     * the new leg. Without `route` this is the last leg. Not a new intent: never cancels anything.
+     */
+    'movement.extended': {
+      entity: EntityId;
+      seq: number;
+      points: { x: number; z: number }[];
+      /** m/s */
+      speed: number;
+      tick: number;
+      /** A* node expansions spent on this leg. */
+      searchNodes: number;
+      route?: RouteInfo;
+    };
+    /**
+     * M4.15 (ADR 0048): the rest of a long walk was given up (`endRoute`); the entity still walks to
+     * (x, z), the end of its current leg. Not emitted when the whole path is replaced or removed.
+     */
+    'movement.route_ended': {
+      entity: EntityId;
+      seq: number;
+      reason: RouteEndCause;
+      x: number;
+      z: number;
+      tick: number;
     };
     /**
      * M4.5 (ADR 0016): `setSpeedFactor` changed the speed of a running path WITHOUT planning a
@@ -39,6 +69,8 @@ declare module '../../core/events' {
       /** m/s */
       speed: number;
       tick: number;
+      /** M4.15: the path is a leg of a longer walk (unchanged by the re-timing). */
+      route?: RouteInfo;
     };
     /** The entity stopped walking (arrived at the last waypoint, or `movement.stop`). */
     'movement.stopped': {

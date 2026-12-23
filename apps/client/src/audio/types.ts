@@ -27,7 +27,18 @@ export interface AudioZone {
   spawnZ: number;
 }
 
+/**
+ * M4.15: `locked` = no sound yet, the browser waits for a click or holds the sound (also after an
+ * interruption); `running` = sound plays (as far as the volumes allow); `unavailable` = no Web Audio
+ * or no audio files in this build.
+ */
+export type AudioState = 'locked' | 'running' | 'unavailable';
+
 export interface GameAudio {
+  /** M4.15: whether the browser lets sound out (the volumes and mutes are in the settings). */
+  readonly state: AudioState;
+  /** Called after every change of `state`; returns the unsubscribe function. */
+  onStateChange(listener: () => void): () => void;
   /** Applies volumes and mutes (`settings.audio`) at once. */
   setVolumes(settings: AudioSettings): void;
   /** Screen changed: title → music `title`, lobby → `lobby`, world → chosen by location/combat. */

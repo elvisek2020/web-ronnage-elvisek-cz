@@ -50,7 +50,7 @@ import { PRESENCE_COMMANDS } from '../presence';
 import { progressOf } from '../progression';
 import { Position } from '../spatial';
 import { Mob, SPAWN_COMMANDS } from '../spawn';
-import { applyDamage, applyHeal, Health } from '../vitals';
+import { applyDamage, applyHeal, Health, setEndless } from '../vitals';
 import {
   contributionOf,
   contributionsOf,
@@ -563,6 +563,20 @@ describe('events: contribution', () => {
     applyDamage(ctx, fighter, 100_000, null); // dies to something else
     expect(eventRunOf(world.sim.world)?.phase).toBe('running');
     applyHeal(ctx, fighter, 30, healer); // dead: applyHeal does nothing anyway
+    expect(contributionOf(world.sim.world, 'char-h')).toBeNull();
+  });
+
+  it('endless health (super mode) builds up no healable credit', () => {
+    const world = running();
+    const staff = spawnPlayer(world, 'char-gm', QUIET);
+    const healer = spawnPlayer(world, 'char-h', { x: QUIET.x + 3, z: QUIET.z });
+    const ctx = contextOf(world.sim);
+    const [mob] = eventMobs(world);
+    setEndless(ctx, staff, true);
+    for (let i = 0; i < 50; i++) applyDamage(ctx, staff, 100, mob ?? 0);
+    setEndless(ctx, staff, false);
+    applyDamage(ctx, staff, 20, null); // HP lost to something else
+    applyHeal(ctx, staff, 20, healer);
     expect(contributionOf(world.sim.world, 'char-h')).toBeNull();
   });
 

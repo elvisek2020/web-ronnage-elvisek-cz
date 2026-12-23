@@ -19,4 +19,5 @@ export const TEST_ADMIN_CATALOG: AdminCatalog = {
   banPresetsDays: [1, 3, 7, 30],
   // M4.12 round 2.
   maintenancePresetsMinutes: [5, 10, 30, 60],
+  superSpeedFactor: 3,
 };

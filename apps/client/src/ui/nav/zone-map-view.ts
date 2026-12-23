@@ -1,8 +1,9 @@
 /**
  * Zone map overlay content (docs/milestones/M4.5.md §7.4): the zone raster scaled to fit, the
  * explored-area fog, area labels with level ranges, the town, the pin, visible dots and the self
- * arrow, a legend and the pin / fog / close buttons. Mounted by the facade into a `fullscreen`
- * overlay (the host handles Esc, focus and `inert`). Left click sets the pin, right click removes it.
+ * arrow, a legend and the pin / close buttons. Mounted by the facade into a `fullscreen`
+ * overlay (the host handles Esc, focus and `inert`). M4.15 (like the atlas): left click walks there,
+ * right click sets the pin or, on the pin, removes it.
  */
 import { CON_BANDS, type ConBand, type WorldGuideArea } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
@@ -12,7 +13,8 @@ import { drawMark, drawSelfArrow, prepareCanvas } from './draw';
 import { isRevealed, type FogGrid } from './fog';
 import { headingOnScreen } from './geometry';
 import type { MarkStyle } from './marks';
-import { FOG_COLOR, PIN_COLOR, TOWN_COLOR } from './palette';
+import { hitsPin } from './marks';
+import { DESTINATION_COLOR, FOG_COLOR, PIN_COLOR, TOWN_COLOR } from './palette';
 
 export interface ZoneMapViewOptions {
   t: Translate;
@@ -22,9 +24,10 @@ export interface ZoneMapViewOptions {
   zoneWidth: number;
   zoneDepth: number;
   areas: readonly WorldGuideArea[];
+  /** M4.15: left click. */
+  onWalk: (x: number, z: number) => void;
   onSetPin: (x: number, z: number) => void;
   onClearPin: () => void;
-  onForget: () => void;
   onClose: () => void;
 }
 
@@ -42,16 +45,23 @@ export interface ZoneMapFrame {
   dots: ZoneMapDot[];
   pin: { x: number; z: number } | null;
   town: { x: number; z: number } | null;
+  /** M4.15: where the character is walking to. */
+  destination: { x: number; z: number } | null;
 }
 
 export interface ZoneMapView {
   readonly element: HTMLElement;
   draw(frame: ZoneMapFrame): void;
   setPinPresent(present: boolean): void;
+  /** M4.15: a refused click, under the map (the HUD notices lie below the overlay). */
+  showNotice(text: string): void;
   destroy(): void;
 }
 
 type LegendShape = 'self' | 'player' | 'mob' | 'aggressive' | 'pin' | 'town' | 'unexplored';
+
+/** M4.15: how long the answer to a refused map click stays (ms), like the HUD notices. */
+export const MAP_NOTICE_MS = 3_500;
 
 /** Tall narrow areas (a strip along the zone edge) get a vertical label. */
 const VERTICAL_LABEL_RATIO = 3;
@@ -123,15 +133,22 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
     legendItem('unexplored', t('ui.nav.map_unexplored')),
   );
   const clearPin = button(t('ui.nav.map_pin_clear'), options.onClearPin, 'button button--small');
-  const forget = button(t('ui.nav.map_forget'), options.onForget, 'button button--small');
-  const close = button(t('ui.nav.map_close'), options.onClose, 'button button--small');
+  const close = button(
+    options.mapKey ? t('ui.nav.map_close_key', { key: options.mapKey }) : t('ui.nav.map_close'),
+    options.onClose,
+    'button button--small',
+  );
   close.setAttribute('data-autofocus', '');
+  const notice = el('p', { className: 'nav-map__notice', attrs: { role: 'status' } });
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  let pin: { x: number; z: number } | null = null;
   const side = el(
     'div',
     { className: 'nav-map__side' },
     legend,
-    el('div', { className: 'nav-map__actions' }, clearPin, forget, close),
-    el('p', { className: 'nav-map__hint', text: t('ui.nav.map_hint', { key: options.mapKey }) }),
+    el('div', { className: 'nav-map__actions' }, clearPin, close),
+    el('p', { className: 'nav-map__hint', text: t('ui.atlas.walk.hint') }),
+    notice,
   );
   const element = el(
     'div',
@@ -149,13 +166,19 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
     return { x: fx * zoneWidth, z: fz * zoneDepth };
   };
   const onClick = (event: MouseEvent) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || event.ctrlKey) return;
     const point = worldAt(event);
-    if (point) options.onSetPin(point.x, point.z);
+    if (point) options.onWalk(point.x, point.z);
   };
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault();
-    options.onClearPin();
+    const point = worldAt(event);
+    if (!point) return;
+    const rect = canvas.getBoundingClientRect();
+    const kx = rect.width / zoneWidth;
+    const kz = rect.height / zoneDepth;
+    if (pin && hitsPin((point.x - pin.x) * kx, (point.z - pin.z) * kz)) options.onClearPin();
+    else options.onSetPin(point.x, point.z);
   };
   canvas.addEventListener('click', onClick);
   canvas.addEventListener('contextmenu', onContextMenu);
@@ -200,11 +223,17 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
           ctx.drawImage(layer, 0, 0, state.fog.cols * cellW, state.fog.rows * cellH);
         }
       }
-      const fixed = (point: { x: number; z: number }, shape: 'pin' | 'town', color: string) =>
+      const fixed = (
+        point: { x: number; z: number },
+        shape: 'pin' | 'town' | 'flag',
+        color: string,
+      ) =>
         drawMark(ctx, point.x * kx, point.z * kz, { shape, color, faded: false, ring: false }, 6);
       if (state.town) fixed(state.town, 'town', TOWN_COLOR);
       for (const dot of state.dots) drawMark(ctx, dot.x * kx, dot.z * kz, dot, 4);
+      pin = state.pin;
       if (state.pin) fixed(state.pin, 'pin', PIN_COLOR);
+      if (state.destination) fixed(state.destination, 'flag', DESTINATION_COLOR);
       if (state.self) {
         drawSelfArrow(
           ctx,
@@ -218,7 +247,15 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
     setPinPresent(present) {
       clearPin.disabled = !present;
     },
+    showNotice(text) {
+      notice.textContent = text;
+      if (noticeTimer) clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => {
+        notice.textContent = '';
+      }, MAP_NOTICE_MS);
+    },
     destroy() {
+      if (noticeTimer) clearTimeout(noticeTimer);
       canvas.removeEventListener('click', onClick);
       canvas.removeEventListener('contextmenu', onContextMenu);
       fogCanvas = null;

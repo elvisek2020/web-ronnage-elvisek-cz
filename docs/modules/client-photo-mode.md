@@ -33,7 +33,7 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
   `lipovec_noon` a jméno `custom`.
 - Kamera: `x`, `z` = bod pohledu (m), jeho výška = terén + `h` (výchozí 1,5 m); `look` = směr
   pohledu ve stupních (0 = +z/jih, 90 = +x/východ, 180 = sever, 270 = západ); `tilt` = sklon
-  dolů (2–89°); `dist` = vzdálenost kamery (1–900 m); `fov` = svislý úhel (20–90°, výchozí
+  dolů (2–90°, 90 = přesně shora); `dist` = vzdálenost kamery (1–900 m); `fov` = svislý úhel (20–90°, výchozí
   45). Kamera nikdy neklesne pod terén + 1,5 m (`CameraRig.setGround`).
 - `time` = čas dne 0–1, `weather` = `clear|cloudy|rain|fog|ashstorm`.
 - `quality` = `low|medium|high` (výchozí uložené nastavení), `hud=1` ukáže statistiky (čas,
@@ -42,7 +42,8 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
   v herním celoobrazovkovém překryvu (`overlay overlay--fullscreen`, styly `shell.css`
   a `nav.css`), takže má záhlaví a boční panel s popsanou legendou jako ve hře.
 - `figure=walk|idle|run` postaví postavu hráče (kód postav ze hry, modely podle kvality) na
-  (x, z) čelem ve směru `look`; při chůzi a běhu jde a kamera ji sleduje.
+  (x, z) čelem ve směru `look`; při chůzi a běhu jde a kamera ji sleduje. S postavou platí
+  i pravidlo budov z M4.14 (`CameraRig.setWalls`) jako ve hře, bez ní si záběry drží kompozici.
 - `awaken=<s>` (doplněk W4) ukáže probuzení cestovního kamene v bodě (x, z), zastavené daný
   počet sekund po začátku (0–3,6; záběr bible „probuzení cestovního kamene“).
 - `freeze=1` zastaví čas animací na 100 s (voda, mraky, vítr, částice, mihotání) a postava se

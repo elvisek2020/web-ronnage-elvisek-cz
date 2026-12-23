@@ -5,7 +5,7 @@ import { isMoving, planMove } from '../movement';
 import { InZone, Position } from '../spatial';
 import { isSkillReady, useSkill } from '../skills';
 import { mobTemplateOf } from '../spawn';
-import { Faction, healFull, isAlive } from '../vitals';
+import { Faction, healFull, Health, isAlive } from '../vitals';
 import { Brain, Dormant, March } from './components';
 import {
   AI_MOVE_BY,
@@ -14,7 +14,19 @@ import {
   MARCH_ARRIVED_M,
   WANDER_PATH_RADII,
 } from './constants';
-import { distance, haltWander, planHome, shouldFlee, startFlee, writeBrain } from './helpers';
+import {
+  chaseLimitM,
+  distance,
+  engage,
+  haltWander,
+  planHome,
+  resetsOnLeash,
+  shouldEvade,
+  shouldScare,
+  startEvade,
+  startScare,
+  writeBrain,
+} from './helpers';
 
 const TWO_PI = 2 * Math.PI;
 
@@ -125,7 +137,20 @@ function marchOn(
   return { ...next, homeX: pos.x, homeZ: pos.z };
 }
 
-/** One decision of one mob (M3.md §5.6); returns the new Brain. */
+/**
+ * M4.13 (ADR 0046): does an engaged mob give up the fight because of the distance from its home? A
+ * strong mob right beyond `leash_range`; an ordinary one keeps chasing while an enemy hit it within
+ * `chase.provoked_s`, up to `leash_range × chase.max_leash_factor`.
+ */
+function leashed(ctx: SimContext, brain: Brain, template: MobTemplate, fromHome: number): boolean {
+  if (fromHome <= template.ai.leash_range) return false;
+  if (resetsOnLeash(template)) return true;
+  if (fromHome > chaseLimitM(ctx, template)) return true;
+  const provokedMs = ctx.content.balance.ai.chase.provoked_s * 1000;
+  return ctx.clock.nowMs - brain.provokedAtMs >= provokedMs;
+}
+
+/** One decision of one mob (M3.md §5.6, M4.13.md §2.3); returns the new Brain. */
 function decide(
   ctx: SimContext,
   mob: EntityId,
@@ -139,42 +164,52 @@ function decide(
   const home = { x: brain.homeX, z: brain.homeZ };
   const fromHome = distance(home.x, home.z, pos.x, pos.z);
   const next: Brain = { ...brain, nextThinkMs: now + ctx.content.balance.ai.think_interval_ms };
+  const goHome = (): Brain => {
+    planHome(ctx, mob, home, template);
+    return { ...next, state: 'returning', enemy: null, fleeUntilMs: 0 };
+  };
 
   switch (brain.state) {
     case 'engaged': {
-      if (fromHome > template.ai.leash_range) {
+      if (leashed(ctx, brain, template, fromHome)) {
+        // M4.13: only strong mobs heal at once (and those that evade a much weaker enemy they never
+        // got at); any other mob walks home wounded.
+        const evade = shouldEvade(ctx, brain, template, autoAttackTargetOf(world, mob));
         stopAutoAttack(ctx, mob, 'leash');
-        healFull(ctx, mob);
-        planHome(ctx, mob, home, template.ai.leash_range);
-        return { ...next, state: 'returning', enemy: null };
+        if (evade) return startEvade(ctx, mob, next, template);
+        if (resetsOnLeash(template)) healFull(ctx, mob);
+        return goHome();
       }
       const enemy = autoAttackTargetOf(world, mob);
-      if (enemy === null) {
-        planHome(ctx, mob, home, template.ai.leash_range);
-        return { ...next, state: 'returning', enemy: null };
-      }
-      // M7: flee at low HP, else maybe use a skill on the enemy.
-      if (shouldFlee(ctx, mob, template)) {
-        const from = world.get(enemy, Position);
-        return startFlee(ctx, mob, next, template, from ?? null);
+      if (enemy === null) return goHome();
+      // M7: a scare at low HP, else maybe use a skill on the enemy.
+      if (shouldScare(ctx, mob, brain, template)) {
+        return startScare(ctx, mob, next, template, enemy);
       }
       useMobSkill(ctx, mob, template, enemy);
       return next;
     }
     case 'fleeing': {
-      // M7: the flight ends when the mob stops walking or its time is up; then it walks home.
+      // The scare ends when the mob stops walking or its time is up; M4.13: it then turns back.
       if (isMoving(world, mob) && now < brain.fleeUntilMs) return next;
-      planHome(ctx, mob, home, template.ai.leash_range);
-      return { ...next, state: 'returning', enemy: null, fleeUntilMs: 0 };
+      if (brain.enemy !== null && engage(ctx, mob, brain.enemy, ['fleeing'])) {
+        return { ...next, state: 'engaged', fleeUntilMs: 0 };
+      }
+      return goHome();
     }
     case 'returning': {
       if (isMoving(world, mob)) return next;
       if (fromHome <= HOME_REACHED_M) {
-        healFull(ctx, mob);
-        return { ...next, state: 'idle', nextWanderMs: nextWanderAt(ctx, now) };
+        // M4.13: an ordinary mob is home with the HP it has, only `vitals.regen` heals it.
+        if (resetsOnLeash(template) || brain.evading) healFull(ctx, mob);
+        return {
+          ...next,
+          state: 'idle',
+          evading: false,
+          nextWanderMs: nextWanderAt(ctx, now),
+        };
       }
-      planHome(ctx, mob, home, template.ai.leash_range);
-      return next;
+      return goHome();
     }
     case 'idle': {
       if (template.ai.type === 'aggressive' && template.ai.aggro_range > 0) {
@@ -185,7 +220,9 @@ function decide(
             : nearestEnemy(candidates(), zoneId, pos.x, pos.z, template.ai.aggro_range);
         if (enemy !== null && startAutoAttack(ctx, mob, enemy).ok) {
           haltWander(ctx, mob);
-          return { ...next, state: 'engaged', enemy };
+          const health = world.require(mob, Health);
+          const struckAtMs = health.hp >= health.maxHp ? now : brain.struckAtMs;
+          return { ...next, state: 'engaged', enemy, struckAtMs };
         }
       }
       // M5.1: a marching mob walks to its goal instead of wandering (march draws no rng).
@@ -284,8 +321,8 @@ function think(ctx: SimContext): void {
 /**
  * `ai.think` (pre_update, order 10 = after `spawn.respawn`): the whole run goes through
  * `profiled(ctx, AI_THINK_SECTION, ...)`; each alive mob whose `nextThinkMs` passed decides:
- * leash / return home / aggro scan / wander (M3.md §5.6); M7: flee and mob skills while engaged,
- * the end of a flight; M5.1: an idle marching mob walks to its march goal instead of wandering.
+ * leash / return home / aggro scan / wander (M3.md §5.6); M7: the scare and mob skills while engaged,
+ * M4.13: the end of a scare (back to the enemy), wounded ordinary mobs vs. strong mobs; M5.1: an idle marching mob walks to its march goal instead of wandering.
  * M6.2 (`balance.ai.dormancy`): an idle, standing, non-marching mob without an auto-attack target
  * and with no living player in the AOI cells within `ceil(radius_m / cell_size_m)` (Chebyshev)
  * skips its decision (no rng draw), is marked `Dormant` and thinks again after the dormancy

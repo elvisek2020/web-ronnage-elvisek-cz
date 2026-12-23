@@ -6,9 +6,11 @@ import {
   LABEL_UNDER_HUD_CLASS,
   MEASURE_INTERVAL_MS,
   NameplateDeclutter,
+  PLATE_LIFT_FROM,
   type BubbleRef,
   type NameplateRef,
   type OwnedNameplateRef,
+  plateLiftShare,
 } from './nameplate-declutter';
 
 const WIDTH = 800;
@@ -402,5 +404,49 @@ describe('NameplateDeclutter', () => {
     expect(fake(self.element).classList.contains(LABEL_UNDER_HUD_CLASS)).toBe(true);
     declutter.reset();
     expect(fake(self.element).classList.contains(LABEL_UNDER_HUD_CLASS)).toBe(false);
+  });
+});
+
+describe('plates in a steep view (M4.14)', () => {
+  const RADIUS = 1;
+  const lifted = (tiltDeg: number, distance: number, ref: NameplateRef) => {
+    const cam = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.5, 300);
+    const tilt = (tiltDeg * Math.PI) / 180;
+    cam.up.set(0, Math.cos(tilt), -Math.sin(tilt));
+    cam.position.set(0, Math.sin(tilt) * distance, Math.cos(tilt) * distance);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    const declutter = new NameplateDeclutter();
+    declutter.update(
+      cam,
+      WIDTH,
+      HEIGHT,
+      DT,
+      0,
+      [ref],
+      () => 0,
+      () => null,
+    );
+    return -Number.parseFloat((ref.element.style.translate || '0 0px').split(' ')[1] ?? '0') || 0;
+  };
+  const body = (): NameplateRef => ({ ...plate(1, 0), bodyRadiusM: RADIUS });
+
+  it('comes in from 65° and is full straight down', () => {
+    expect(plateLiftShare((45 * Math.PI) / 180)).toBe(0);
+    expect(plateLiftShare(PLATE_LIFT_FROM)).toBe(0);
+    expect(plateLiftShare((78 * Math.PI) / 180)).toBeGreaterThan(0.3);
+    expect(plateLiftShare(Math.PI / 2)).toBe(1);
+  });
+
+  it('moves a plate off the figure by its projected radius, more when zoomed in', () => {
+    expect(lifted(45, 22, body())).toBe(0);
+    // 600 px, fov 45°, the plate anchor 2 m above the ground.
+    const expected = (RADIUS * 300) / Math.tan(Math.PI / 8) / (22 - 2);
+    expect(lifted(90, 22, body())).toBeCloseTo(expected, -0.5);
+    expect(lifted(90, 10, body())).toBeGreaterThan(2 * expected);
+  });
+
+  it('leaves labels without a body (ground loot) at their place', () => {
+    expect(lifted(90, 22, plate(1, 0))).toBe(0);
   });
 });

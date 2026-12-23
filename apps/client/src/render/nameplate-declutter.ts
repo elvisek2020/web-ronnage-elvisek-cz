@@ -23,8 +23,13 @@
  * target frame), so a label under a HUD piece made both unreadable. `setOccluders` takes the HUD
  * rectangles (label-layer px, refreshed a few times a second by the app); a label (and its speech
  * bubble) whose drawn box overlaps one gets `LABEL_UNDER_HUD_CLASS`, which fades it (hud.css).
+ *
+ * M4.14: a plate stands over the head, and seen from above the head is the middle of the figure.
+ * From `PLATE_LIFT_FROM` the plates of players and creatures (`bodyRadiusM`) move up the screen,
+ * at 90° by the whole projected body or ring radius, so the figure stays visible. The offset
+ * follows the camera directly (no easing); the declutter works on the moved boxes.
  */
-import { Vector3, type Camera, type Object3D } from 'three';
+import { MathUtils, Vector3, type Camera, type Object3D } from 'three';
 import { easeShift, labelSortBias, layoutLabels, type LabelLayoutOptions } from './label-layout';
 
 /** How often cached element sizes are refreshed without a `sizeKey` change (ms). */
@@ -32,6 +37,14 @@ export const MEASURE_INTERVAL_MS = 500;
 
 /** Class of a label (and its bubble) drawn under a HUD piece (faded by hud.css). */
 export const LABEL_UNDER_HUD_CLASS = 'label--under-hud';
+
+/** M4.14: camera tilt (radians) from which plates move off the figure; full at 90°. */
+export const PLATE_LIFT_FROM = MathUtils.degToRad(65);
+
+/** M4.14: share 0–1 of the body radius a plate moves up at a camera tilt (radians). Pure. */
+export function plateLiftShare(tilt: number): number {
+  return MathUtils.smoothstep(tilt, PLATE_LIFT_FROM, Math.PI / 2);
+}
 
 /** A HUD rectangle in label-layer px (ui/hud-occluders.ts `OccluderRect`). */
 export interface LabelOccluder {
@@ -54,6 +67,11 @@ export interface NameplateRef {
    * name rewritten): the cached size is then read again in the next frame.
    */
   readonly sizeKey?: number;
+  /**
+   * M4.14: radius (m) around the entity that a steep view keeps free of its plate (own ring, body);
+   * absent = the plate stays at its anchor (ground loot).
+   */
+  readonly bodyRadiusM?: number;
 }
 
 /**
@@ -107,11 +125,13 @@ interface Entry {
   ref: NameplateRef | null;
   bubble: BubbleRef | null;
   rect: Box;
+  /** M4.14: px the plate stands above its anchor in a steep view. */
+  lift: number;
 }
 
 const scratch = new Vector3();
 /** Output of `project` (valid until the next call). */
-const point = { x: 0, y: 0 };
+const point = { x: 0, y: 0, depth: 0 };
 
 function shownInScene(object: Object3D): boolean {
   for (let o: Object3D | null = object; o; o = o.parent) if (!o.visible) return false;
@@ -127,8 +147,10 @@ function project(
   camera: Camera,
   width: number,
   height: number,
-): { x: number; y: number } | null {
-  scratch.setFromMatrixPosition(object.matrixWorld).project(camera);
+): typeof point | null {
+  scratch.setFromMatrixPosition(object.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+  point.depth = -scratch.z;
+  scratch.applyMatrix4(camera.projectionMatrix);
   if (!(scratch.z >= -1 && scratch.z <= 1)) return null;
   point.x = (scratch.x * 0.5 + 0.5) * width;
   point.y = (-scratch.y * 0.5 + 0.5) * height;
@@ -199,12 +221,21 @@ export class NameplateDeclutter {
     this.entryCount = 0;
     this.rects.length = 0;
     let bubblePending = false;
+    // The camera's backward axis points up by sin(tilt).
+    const share = plateLiftShare(
+      Math.asin(MathUtils.clamp(camera.matrixWorld.elements[9] ?? 0, -1, 1)),
+    );
+    const focalPx = ((camera.projectionMatrix.elements[5] ?? 0) * height) / 2;
     for (const ref of plates) {
       if (!shownInScene(ref.object)) continue;
       const at = project(ref.object, camera, width, height);
       if (!at) continue;
+      const lift =
+        share > 0 && at.depth > 0
+          ? Math.round(((ref.bodyRadiusM ?? 0) * share * focalPx) / at.depth)
+          : 0;
       const x = at.x;
-      const y = at.y;
+      const y = at.y - lift;
       const size = this.measure(ref.element, nowMs, ref.sizeKey);
       if (!size) continue;
       let left = x - size.width / 2 - (ref.extraLeftPx ?? 0);
@@ -222,14 +253,15 @@ export class NameplateDeclutter {
           if (bubbleSize) {
             left = Math.min(left, bubbleAt.x - bubbleSize.width / 2);
             right = Math.max(right, bubbleAt.x + bubbleSize.width / 2);
-            top = Math.min(top, bubbleAt.y - bubbleSize.height);
-            bottom = Math.max(bottom, bubbleAt.y);
+            top = Math.min(top, bubbleAt.y - lift - bubbleSize.height);
+            bottom = Math.max(bottom, bubbleAt.y - lift);
           } else if (candidate.element.isConnected === false) {
             bubblePending = true;
           }
         }
       }
       const entry = this.nextEntry(ref, bubble);
+      entry.lift = lift;
       const rect = entry.rect;
       rect.id = ref.id;
       rect.left = left;
@@ -269,7 +301,7 @@ export class NameplateDeclutter {
       }
       state.frame = frame;
       state.current = easeShift(state.current, state.target, dtS);
-      const value = translateValue(state.current);
+      const value = translateValue(state.current + entry.lift);
       if (value !== state.written) {
         state.element.style.translate = value;
         state.written = value;
@@ -328,6 +360,7 @@ export class NameplateDeclutter {
         ref,
         bubble,
         rect: { id: 0, left: 0, right: 0, top: 0, bottom: 0, priority: 0, sortBias: 0 },
+        lift: 0,
       };
       this.entries.push(entry);
     } else {

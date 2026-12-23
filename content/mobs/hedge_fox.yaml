@@ -1,0 +1,29 @@
+# M4.13 (valley, docs/milestones/M4.13.md §3.3): Hedge fox of the field edges: leaves people alone, darts away once when it is badly hurt.
+# Checked by tools/sim-runner beginner.test.ts (M4.13 block).
+id: mob.hedge_fox
+name_key: mob.hedge_fox.name
+level: 3
+appearance: { model: fox, color: '#b5763f', scale: 0.85 }
+stats:
+  {
+    hp: 72,
+    mp: 0,
+    patk: 9,
+    pdef: 7,
+    matk: 0,
+    mdef: 7,
+    atk_speed: 1,
+    move_speed: 5.2,
+    attack_range: 1.4,
+  }
+ai:
+  {
+    type: passive,
+    aggro_range: 0,
+    leash_range: 20,
+    flee: { hp_pct: 0.25, distance_m: 8, speed_factor: 1.2 },
+  }
+xp: 56
+sp: 4
+drop_table: drop.hedge_fox
+respawn_s: 22

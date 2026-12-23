@@ -10,7 +10,7 @@
 ## Účel
 
 Nová postava dostane v HUD malý panel **První kroky**, který ji provede
-základy ovládání: pohyb (klávesy WASD nebo klik), běh, výběr cíle, útok, mapa světa a panel postavy.
+základy ovládání: pohyb (klávesy WASD nebo klik), běh, výběr cíle, útok, mapa světa a okno postavy.
 Každý krok se splní sám, když hráč udělá, co text popisuje, a panel přejde na další. Po posledním
 kroku se na 6 s ukáže „Hotovo“ a panel zmizí. Křížkem jde průvodce skrýt (aplikace pak připomene,
 že ho znovu spustí Nastavení → Ovládání).
@@ -28,7 +28,7 @@ Schéma `TutorialSchema` (`packages/content-schema/src/tutorial.ts`), v bundlu p
 | `keys`                 | `{parametr: akce klávesy}`: ICU parametr textu se vyplní aktuální klávesou akce        |
 | `trigger`              | `move {distance_m}`, `run {distance_m}`, `target`, `auto_attack`, `open_panel {panel}` |
 
-Dodané kroky: pohyb 8 m → běh 10 m → výběr cíle → auto-útok → mapa (`M`) → panel postavy (`C`).
+Dodané kroky: pohyb 8 m → běh 10 m → výběr cíle → auto-útok → mapa (`M`) → okno postavy (`C`, od M4.14 ho splní i `I` a tlačítko Postava).
 Od M4.8 (beze změny `version`, dokončený průvodce se znovu neukáže) krok výběru cíle říká, že
 hráče vybere levé tlačítko a kohokoli pravé, a krok útoku má `keys: {attack: attack, sit: sit}`:
 útok levým tlačítkem na tvora, klávesa útoku a po boji sezení klávesou `{sit}` (rychlejší
@@ -61,7 +61,10 @@ mapa během kroku pohybu krok mapy nesplní.
 | `run`         | totéž, ale počítá se jen pohyb, když server hlásí běh (`run_state.run && !locked`) |
 | `target`      | hráč vybral cíl (klik nebo `Tab`)                                                  |
 | `auto_attack` | server potvrdil auto-útok (`auto_attack.target` není `null`)                       |
-| `open_panel`  | hráč otevřel mapu světa (`map`) nebo panel postavy (`character`)                   |
+| `open_panel`  | hráč otevřel mapu světa (`map`) nebo okno postavy (`character`)                    |
+
+Okno postavy může od M4.14 zůstat otevřené z dřívějšího kroku. Pak jeho krok platí za splněný, jakmile na
+něj přijde řada (`panelOpen` v `TutorialSessionOptions`), i když klávesa jen přejde na druhou část okna.
 
 Jeden vzorek pohybu nad 3 m (`MAX_SAMPLE_DISTANCE_M`: respawn, skok po obnovení spojení, dlouhé
 zaseknutí snímku) se nepočítá. Rozpracovaná vzdálenost se neukládá (po obnovení stránky běží znovu

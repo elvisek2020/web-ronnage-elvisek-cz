@@ -25,6 +25,7 @@ import {
   type CombatEventsMessage,
   type CombatRejectedMessage,
   type CooldownsMessage,
+  type EffectsMessage,
   type ErrorMessage,
   type InventoryDeltaMessage,
   type InventoryMessage,
@@ -32,6 +33,7 @@ import {
   type LootRejectedMessage,
   type MoveRejectedMessage,
   type PathMessage,
+  type RouteEndedMessage,
   type RunStateMessage,
   type SelfMessage,
   type ServerMessageType,
@@ -46,13 +48,13 @@ import { BotFailure, type BotApi } from './api';
 import { ChatController, emptyChatCounters } from './chat';
 import { CombatController, type VisibleMob } from './combat';
 import { emptyLootCounters, LootController } from './loot';
-import { pickWalkTarget, type BotGrid, type Point, type Random } from './nav';
+import { pickFarTarget, pickWalkTarget, type BotGrid, type Point, type Random } from './nav';
 import { countPathSpeed, emptySpeedCounters } from './run';
 import { SkillController, type SkillInfo } from './skills';
 import { isWallViolation, STEER_TIMING, SteerController, steerSpeedLimit } from './steer';
 import type { BotReport, VisibilitySample } from './summary';
 import { verifyBotEmail } from './verify';
-import { WalkController } from './walk';
+import { emptyWalkCounters, WalkController } from './walk';
 import { SpreadRoute, spreadPicker, type SpreadRegion } from './world-routes';
 
 export interface BotConfig {
@@ -95,6 +97,11 @@ export interface BotConfig {
    * wandering); undefined = it wanders around the spawn. Steering bots ignore it.
    */
   spreadRegion?: SpreadRegion;
+  /**
+   * M4.15 `--far`: destinations of the zone (waystones, area centres) this clicking bot picks from
+   * instead of wandering; undefined = off.
+   */
+  farTargets?: (zoneId: string) => readonly Point[];
   random: Random;
   api: BotApi;
   /**
@@ -162,7 +169,7 @@ export const BOT_SERVER_MESSAGES = {
   cast: 'handled',
   cast_end: 'handled',
   // M7: effect icons and the action bar (bots never edit their bar)
-  effects: 'ignored',
+  effects: 'handled',
   hotbar: 'ignored',
   hotbar_rejected: 'ignored',
   // M5.1 events lite (bots just fight; the event messages are ignored).
@@ -182,6 +189,9 @@ export const BOT_SERVER_MESSAGES = {
   gm_bug_report: 'ignored',
   gm_announcements: 'ignored',
   gm_maintenance_history: 'ignored',
+  // M4.15: staff test mode and long walks (`--far`).
+  super_state: 'ignored',
+  route_ended: 'handled',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -246,7 +256,7 @@ export class Bot {
     this.report = {
       label: config.label,
       joined: false,
-      walk: { sent: 0, paths: 0, partial: 0, rejected: {}, unanswered: 0 },
+      walk: emptyWalkCounters(),
       combat: {
         attacks: 0,
         started: 0,
@@ -311,8 +321,11 @@ export class Bot {
       }
       const { zoneId } = await this.ready();
       const grid = config.gridFor(zoneId);
+      const far = config.farTargets?.(zoneId);
       const wander = (from: Point) =>
-        pickWalkTarget(grid, from, config.random, { radiusM: config.wanderRadiusM });
+        far
+          ? pickFarTarget(far, from, config.random)
+          : pickWalkTarget(grid, from, config.random, { radiusM: config.wanderRadiusM });
       // M6.2 `--spread`: the road to the bot's region first, then the usual wandering.
       if (config.spreadRegion !== undefined && !config.steer) {
         this.spread = new SpreadRoute(config.spreadRegion);
@@ -389,8 +402,18 @@ export class Bot {
         this.report.walk.rejected[message.reason] =
           (this.report.walk.rejected[message.reason] ?? 0) + 1;
     });
+    room.onMessage('route_ended', (message: RouteEndedMessage) => {
+      this.walker?.onRouteEnded(message.reason);
+    });
+    // M4.15: a mob's web roots the bot without damage: standing still is expected.
+    room.onMessage('effects', (message: EffectsMessage) => {
+      if (message.entity === this.self && message.list.some((effect) => effect.root === true)) {
+        this.walker?.forgetGoal();
+      }
+    });
     room.onMessage('died', () => {
       this.spread?.restart();
+      this.walker?.forgetGoal();
       if (this.combat) this.combat.onDied(Date.now());
       else this.report.combat.deaths++;
     });
@@ -502,13 +525,18 @@ export class Bot {
     // M4.7: chatting goes on while dead or fighting.
     const line = this.chat?.tick(now);
     if (line) room.send('chat', { channel: 'say', text: line });
+    // M4.15: the state patch of a death may arrive before `died`.
+    if (own?.dead) this.walker.forgetGoal();
     if (this.combat) {
       const action = this.combat.tick(
         now,
         own ? { x: own.x, z: own.z, dead: own.dead } : undefined,
         this.mobs(),
       );
-      if (action?.type === 'respawn' || action?.type === 'attack') this.predictorStale = true;
+      if (action?.type === 'respawn' || action?.type === 'attack') {
+        this.predictorStale = true;
+        this.walker.forgetGoal();
+      }
       if (action?.type === 'respawn') room.send('respawn', {});
       else if (action?.type === 'attack') room.send('attack', { entityId: action.entityId });
       // M7: a skill bot uses its damage skill on its auto-attack target when ready.

@@ -15,7 +15,7 @@ stats:
     move_speed: 3.6,
     attack_range: 2.6,
   }
-ai: { type: aggressive, aggro_range: 9, leash_range: 26 }
+ai: { type: aggressive, aggro_range: 9, leash_range: 26, leash_reset: true }
 xp: 400
 sp: 30
 drop_table: drop.ancient_stoneshell

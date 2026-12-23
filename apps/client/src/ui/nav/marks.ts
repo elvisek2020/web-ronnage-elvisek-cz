@@ -6,9 +6,10 @@
 import type { ConBandRules } from '@ronnage/content-schema';
 import { conBand } from '@ronnage/shared';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
-import { clampToRadius, projectToCircle, type CircleView } from './geometry';
+import { clampToRadius, distance, projectToCircle, type CircleView } from './geometry';
 import {
   CON_COLORS,
+  DESTINATION_COLOR,
   PIN_COLOR,
   PLAYER_COLOR,
   TOWN_COLOR,
@@ -30,8 +31,11 @@ export interface MarkEntity {
   aggressive: boolean;
 }
 
-/** M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey). */
-export type MarkShape = 'diamond' | 'circle' | 'triangle' | 'pin' | 'town' | 'waystone';
+/**
+ * M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey), M4.15 `flag` (where
+ * the character is walking to).
+ */
+export type MarkShape = 'diamond' | 'circle' | 'triangle' | 'pin' | 'town' | 'waystone' | 'flag';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -67,8 +71,10 @@ export interface CircleMark extends MarkStyle {
   key: string;
   sx: number;
   sy: number;
-  /** Pulled onto the rim because the point lies outside (town and pin only). */
+  /** Pulled onto the rim because the point lies outside (town, pin and destination only). */
   clamped: boolean;
+  /** M4.15: metres from the centre, shown next to a destination flag on the rim. */
+  distanceM?: number;
 }
 
 export interface CircleMarkOptions {
@@ -81,11 +87,16 @@ export interface CircleMarkOptions {
   rimInsetPx?: number;
   /** M6.2: waystones of the zone (`known` = discovered or known by default); inside only. */
   waystones?: ReadonlyArray<{ id: string; x: number; z: number; known: boolean }>;
+  /** M4.15: where the character is walking to (gold flag, on the rim with its distance). */
+  destination?: { x: number; z: number } | null;
 }
 
+/** M4.15: rim inset of the destination flag (its cloth stands above the point). */
+const FLAG_INSET_PX = 14;
+
 /**
- * Marks of a round map in draw order (town, pin, entities, target last): entities outside the
- * circle are left out, the town and the pin stick to the rim.
+ * Marks of a round map in draw order (town, pin, entities, target, destination last): entities
+ * outside the circle are left out; the town, the pin and the destination stick to the rim.
  */
 export function circleMarks(
   view: CircleView,
@@ -133,7 +144,34 @@ export function circleMarks(
     else marks.push(mark);
   }
   if (target) marks.push(target);
+  if (options.destination) {
+    const { x, z } = options.destination;
+    const offset = projectToCircle(view, x, z);
+    marks.push({
+      key: 'destination',
+      shape: 'flag',
+      color: DESTINATION_COLOR,
+      faded: false,
+      ring: false,
+      ...clampToRadius(offset.sx, offset.sy, Math.max(0, view.radiusPx - FLAG_INSET_PX)),
+      distanceM: Math.round(distance(view.centerX, view.centerZ, x, z)),
+    });
+  }
   return marks;
+}
+
+/** M4.15: hit radius of the pin on a map (px). */
+export const PIN_HIT_PX = 12;
+/** The head of a drawn pin stands this high above its point (px, `drawMark` with size 6). */
+const PIN_HEAD_PX = 12;
+
+/**
+ * M4.15: true when a click at the offset (dx, dy) from the pin's point (px, y down) hits the drawn
+ * pin: its point, its head above it or anything between, within `PIN_HIT_PX`.
+ */
+export function hitsPin(dx: number, dy: number): boolean {
+  const along = Math.min(0, Math.max(-PIN_HEAD_PX, dy));
+  return Math.hypot(dx, dy - along) <= PIN_HIT_PX;
 }
 
 /** Zoom index after `steps` (+1 = closer, −1 = farther), clamped to `MINIMAP_ZOOM_RADII_M`. */

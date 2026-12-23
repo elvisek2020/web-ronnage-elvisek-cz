@@ -74,6 +74,12 @@ export interface LoadtestOptions {
    */
   spread: boolean;
   /**
+   * M4.15 (ADR 0048): clicking bots walk to random waystones and areas anywhere in the zone (long
+   * walks). Any `busy`, `too_far`, `detour` or `unreachable` answer, a leg the server could not plan
+   * in time and a stop before the destination fail the run.
+   */
+  far: boolean;
+  /**
    * Dev mail sink (M4.1): bots of an unverified account read the verification link there when the
    * server requires verification (ADR 0011 §9).
    */
@@ -147,6 +153,8 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
                           0-1 (M7; default ${LOADTEST_DEFAULTS.skillShare}; needs --attack)
   --spread                clicking bots first run the roads to one of the nine M6.2 regions
                           (round-robin), then wander there (M6.2; default off)
+  --far                   clicking bots walk to random waystones and areas of the whole zone (M4.15;
+                          default off); refused clicks and stops on the way fail the run
   --mail-sink-url <url>   dev mail sink with the verification e-mails (M4.1; default ${LOADTEST_DEFAULTS.mailSinkUrl})
   --json                  print the summary as JSON
   --help                  show this help
@@ -238,6 +246,7 @@ export function parseLoadtestArgs(
         chat: { type: 'string', default: String(LOADTEST_DEFAULTS.chatPerMinute) },
         skills: { type: 'string', default: String(LOADTEST_DEFAULTS.skillShare) },
         spread: { type: 'boolean', default: false },
+        far: { type: 'boolean', default: false },
         'mail-sink-url': { type: 'string' },
         json: { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
@@ -307,6 +316,7 @@ export function parseLoadtestArgs(
     chatPerMinute: nonNegativeNumber('chat', values.chat, LOADTEST_LIMITS.maxChatPerMinute),
     skillShare,
     spread: values.spread,
+    far: values.far,
     mailSinkUrl,
     json: values.json,
     help: values.help,

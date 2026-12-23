@@ -10,6 +10,10 @@
  * the attribute count as cloth everywhere. `strength` = `rules.outfit_tint_strength`; the
  * `natural` colour (#ffffff) means "the original texture" and turns the tint off.
  *
+ * M4.14: near-black cloth (the warden's trousers, linear luminance under ~0.01) lost every fold to
+ * the tone mapping whatever the light, so its darkest tones get a small lift (`OUTFIT_TOE`), with
+ * any outfit colour, `natural` included.
+ *
  * The shader patch is an `onBeforeCompile` on the outfit's Lambert material: one program variant
  * with and one without the mask attribute (`customProgramCacheKey`), per-material uniforms. The
  * string transform is pure and unit-tested (Vitest has no WebGL).
@@ -25,6 +29,12 @@ export const OUTFIT_TINT_ATTRIBUTE = '_tint_mask';
  */
 export const OUTFIT_TINT_GAMMA = 0.6;
 export const OUTFIT_TINT_GAIN = 1.7;
+
+/**
+ * M4.14: lift of near-black cloth: added base (linear), gain of the texel's own detail, and the
+ * luminance at which the lift is gone.
+ */
+export const OUTFIT_TOE = { base: 0.012, gain: 2.2, end: 0.06 } as const;
 
 /** Uniforms of one patched outfit material (shared with the compiled program). */
 export interface OutfitTintUniforms {
@@ -91,6 +101,8 @@ export function outfitTintShader(
   float outfitShade = pow(max(outfitLuma, 0.0), ${OUTFIT_TINT_GAMMA.toFixed(3)}) * ${OUTFIT_TINT_GAIN.toFixed(3)};
   vec3 outfitCloth = min(uOutfitTint * outfitShade, vec3(1.0));
   diffuseColor.rgb = mix(diffuseColor.rgb, outfitCloth, outfitMix);
+  float outfitToe = 1.0 - smoothstep(0.0, ${OUTFIT_TOE.end.toFixed(3)}, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+  diffuseColor.rgb += outfitToe * (vec3(${OUTFIT_TOE.base.toFixed(3)}) + diffuseColor.rgb * ${OUTFIT_TOE.gain.toFixed(3)});
 }`,
     );
   return { vertexShader, fragmentShader };

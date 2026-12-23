@@ -71,8 +71,8 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
 
 - Neblokující panel HUD vpravo, vlevo od sloupce minimapy (`.hud__skills`, `data-testid=skill-book`),
   svět běží dál a lišta zůstává dosažitelná. `Esc` ho zavře v pořadí překryv → herní nabídka →
-  kniha dovedností → panel postavy → cíl (`ui/escape.ts`, akce `close_skill_book`). Panel postavy
-  (`C`) je od M4.5 vlevo, s knihou se nepřekrývá.
+  kniha dovedností → okno postavy → cíl (`ui/escape.ts`, akce `close_skill_book`). Okno postavy
+  (`C`, `I`, M4.14) a kniha se navzájem zavírají, otevřené je jen jedno.
 - **Rozložení (M4.9, `ui/styles/skills.css`):** nahoře hlavička a krátká nápověda, pak **Základní
   akce** jako jedna řada kompaktních dlaždic (ikona = úchyt pro přetažení, jméno, `Na liště: N`,
   „Na lištu“) a **Dovednosti povolání** jako mřížka kompaktních karet: ikona (úchyt), jméno,
@@ -122,6 +122,15 @@ vlastních kreseb `ui/icons.ts`, test hlídá, že každé id má kresbu).
   hranatě s červeným okrajem (tvar i barva), znehybnění s čárkovaným obrysem; zbývající čas
   (`ui.buffs.remaining_s`, od 2 minut `remaining_min`), uplynulá část ztmavne shora, tooltip
   jméno, druh (`ui.buffs.kind_*`), `ui.buffs.rooted` a čas.
+- **Malované ikony (M4.15):** lišta, kniha, obě lišty sesílání a řady účinků kreslí `skillArt` a `actionArt`
+  (`ui/art-icon.ts`; pravidla náhrady popisuje [client-inventory.md](client-inventory.md) „Malované ikony“).
+  Obrázek vyplní celý slot, stavy se proto kreslí na něm nebo nad ním: přebíjení a čísla nad obrázkem,
+  útok, sezení a sesílání jako barevný prstenec (`--slot-ring`, `::after`), málo many jako modrý závoj
+  (filtr patří jen obrázku, jinak by ubral barvu i závoji),
+  nenaučená dovednost, smrt a 0 kusů šedě (`grayscale(1) brightness(.55)`). Slot, kterému chybí jen cíl,
+  se pouze ztlumí a barvy si nechá, jinak by většina lišty byla mimo boj šedá. Klávesa má
+  tmavý štítek a neztlumí ji žádný stav. Lišta sesílání má ikonu
+  dovednosti na levém konci (24 px, u cíle 18 px).
 - Predikce řízení klávesami (§9.10): rychlost = `playerSpeedMps × (moveFactor × runFactor)` při
   běhu, `playerSpeedMps × moveFactor` při chůzi (`predictedSpeedMps`, stejné pořadí jako server).
   Změna `moveFactor` za chůze přepočte rychlost běžícího záměru. Když server ukončí záměr řízení

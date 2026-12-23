@@ -206,3 +206,8 @@ v nízkém sloupci smrskne místo přetečení a pod horním středním pásem s
 s viditelným cílem v úzkém okně zkrátí pod rámeček (`--chat-meets-target`), nápis údržby má šířku
 v místních px a pod místní šířkou 830 px rezervuje druhý řádek. Dialog mazání postavy se během
 požadavku klávesou `Esc` nezavře (`OverlayOptions.keepOpen`), aby se neztratila chyba.
+
+## Dodatek M4.14: tři tlačítka oken (2026-12-22)
+
+ADR [0047](0047-character-window-camera-tilt.md) spojuje Inventář a Postavu do jednoho okna, takže
+u lišty akcí jsou jen tři tlačítka: Postava (zlatý rám a zaplnění batohu), Dovednosti a Mapa.

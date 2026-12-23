@@ -1,3 +1,4 @@
+import { SPEED_FACTOR_LIMITS } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import { TEST_SKILL_CATALOG } from './catalog';
 import {
@@ -196,5 +197,23 @@ describe('predictedSpeedMps (steering prediction, §9.10)', () => {
     expect(predictedSpeedMps(5, 1.8, 0.5, false)).toBeCloseTo(2.5);
     expect(predictedSpeedMps(5, 1.8, 1, true)).toBeCloseTo(9);
     expect(predictedSpeedMps(5, 1.8, Number.NaN, false)).toBe(5);
+  });
+
+  it('M4.15: the staff super speed is the same double the sim multiplies together', () => {
+    // The sim: 1 × factor of every source in source-id order, clamped, then base × product.
+    const server = (factors: Record<string, number>) => {
+      let product = 1;
+      for (const source of Object.keys(factors).sort()) product *= factors[source] as number;
+      return 5 * Math.min(SPEED_FACTOR_LIMITS.max, Math.max(SPEED_FACTOR_LIMITS.min, product));
+    };
+    for (const effects of [1, 0.7, 1.15, 1.3]) {
+      expect(predictedSpeedMps(5, 1.8, effects, true, 3)).toBe(
+        server({ locomotion: 1.8, gm: 3, effects }),
+      );
+      expect(predictedSpeedMps(5, 1.8, effects, false, 3)).toBe(
+        server({ locomotion: 1, gm: 3, effects }),
+      );
+    }
+    expect(predictedSpeedMps(5, 1.8, 1, true, 3)).toBeCloseTo(27);
   });
 });

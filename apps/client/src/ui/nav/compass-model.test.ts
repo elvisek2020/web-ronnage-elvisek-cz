@@ -83,3 +83,14 @@ describe('bearingChanged', () => {
     expect(bearingChanged(359.9 * DEG, 0.1 * DEG)).toBe(false);
   });
 });
+
+describe('route marker (M4.15)', () => {
+  it('its distance wins over the pin next to it', () => {
+    const model = compassModel(0, { x: 0, z: 0 }, [
+      { id: 'pin', x: 1, z: -300 },
+      { id: 'route', x: 0, z: -400 },
+    ]);
+    const shown = Object.fromEntries(model.markers.map((m) => [m.id, m.showDistance]));
+    expect(shown).toEqual({ pin: false, route: true });
+  });
+});

@@ -15,22 +15,6 @@
   top: 52px;
 }
 
-/* The minimap occupies the top right: the character panel (C) opens on the left instead, below
-   the top-left column (M4.11 `--topleft-bottom`, styles/hud-layout.css). On a low window it reaches
-   over the chat's message list (same column), so it lies above it with a nearly solid ground and
-   leaves the chat's input row free (90 px, plus the lift of the column while the cluster is
-   stacked). It lives in the zoomed `.hud`, so the window height is divided by `--ui-scale`. */
-.hud__stats {
-  z-index: 2;
-  top: var(--topleft-bottom, 140px);
-  right: auto;
-  left: 12px;
-  max-height: calc(
-    100vh / var(--ui-scale, 1) - var(--topleft-bottom, 140px) - 90px - var(--cluster-lift, 0px)
-  );
-  background: rgb(16 20 24 / 96%);
-}
-
 /* --- run pill and ping (bottom left, above the XP bar; M4.9: no controls hint under them) ----- */
 
 .hud__meta {

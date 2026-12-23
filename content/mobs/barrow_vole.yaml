@@ -1,0 +1,24 @@
+# M4.13 (barrow_vale, docs/milestones/M4.13.md §3.3): Barrow vole: digs between the mounds, peaceful until it is hit.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# critter, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.barrow_vole
+name_key: mob.barrow_vole.name
+level: 14
+appearance: { model: critter, color: '#8f8468', scale: 1.1 }
+stats:
+  {
+    hp: 515,
+    mp: 0,
+    patk: 33,
+    pdef: 29,
+    matk: 0,
+    mdef: 23,
+    atk_speed: 1,
+    move_speed: 4.8,
+    attack_range: 1.3,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 30 }
+xp: 826
+sp: 69
+drop_table: drop.barrow_vole
+respawn_s: 35

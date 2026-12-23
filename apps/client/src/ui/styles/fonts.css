@@ -4,10 +4,9 @@
  * content/assets.yaml; both families are under the SIL Open Font License 1.1 (licence texts in
  * /fonts/ofl-*.txt). `font-display: swap` keeps the system fallback while a font loads.
  *
- * Families: 'RonnAge Cinzel' (headings, weight 400–700) and 'RonnAge Alegreya Sans' (text, 400 and
- * 700). Use them through custom properties, e.g.
- *   --font-heading: 'RonnAge Cinzel', Georgia, 'Times New Roman', serif;
- *   --font-text: 'RonnAge Alegreya Sans', system-ui, sans-serif;
+ * Families: 'RonnAge Cinzel' (headings, weight 400–700; only through `--shell-serif`, shell.css) and
+ * 'RonnAge Alegreya Sans' (400 and 700; not used by the UI, whose text is the system font).
+ * index.html preloads cinzel.woff2, so headings do not switch the font after the first paint.
  */
 @font-face {
   font-family: 'RonnAge Cinzel';

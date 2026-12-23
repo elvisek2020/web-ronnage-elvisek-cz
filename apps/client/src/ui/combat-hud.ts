@@ -17,6 +17,8 @@
  * buttons (`hud-menu.ts`: inventory, character, skills, map) continue the bar in one row on its
  * right. Low health (`LOW_HP_PCT`) also tints the screen edges red (`.low-hp-vignette`, behind
  * every HUD panel; static with reduced motion).
+ * M4.13 (docs/milestones/M4.13.md §4.1): the vitals row spans the bar and the window buttons
+ * (gauges.css `--row-width`), the medallion in its middle.
  */
 import type { ConBand } from '@ronnage/content-schema';
 import { CON_BANDS } from '@ronnage/content-schema';

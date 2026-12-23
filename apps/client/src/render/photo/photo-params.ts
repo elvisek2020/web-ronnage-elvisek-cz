@@ -13,7 +13,7 @@
  * - Camera: `x`,`z` = look-at point (m), its height = terrain height + `h` (m, default 1.5);
  *   `look` = direction the camera looks in degrees, heading convention (0 = +z/south,
  *   90 = +x/east, 180 = north, 270 = west); `tilt` = degrees below the horizon the camera looks
- *   down (2–89); `dist` = camera distance from the look-at point (1–900 m); `fov` = vertical FOV
+ *   down (2–90, 90 = straight down); `dist` = camera distance from the look-at point (1–900 m); `fov` = vertical FOV
  *   (20–90°, default 45). The camera never goes below terrain + 1.5 m.
  * - `time` = time of day 0–1 (0 = midnight, 0.5 = noon); `weather` = a `WEATHER_KINDS` value.
  * - `quality` = low | medium | high (default: stored setting); `hud=0` hides every overlay
@@ -112,7 +112,7 @@ export function parsePhotoParams(search: string): PhotoParams | null {
     z: num(params.get('z'), 0, 1024, preset.z),
     h: num(params.get('h'), -50, 300, preset.h ?? 1.5),
     look: num(params.get('look'), -360, 720, preset.look),
-    tilt: num(params.get('tilt'), 2, 89, preset.tilt),
+    tilt: num(params.get('tilt'), 2, 90, preset.tilt),
     dist: num(params.get('dist'), 1, 900, preset.dist),
     fov: num(params.get('fov'), 20, 90, preset.fov ?? 45),
     time: num(params.get('time'), 0, 1, preset.time),

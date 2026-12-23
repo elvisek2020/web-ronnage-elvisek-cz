@@ -21,6 +21,7 @@ import type { MessageParams, Translate } from '../i18n/translator';
 import { skillOf } from '../skills/catalog';
 import { timerFraction, type Timer } from '../skills/skill-state';
 import { skillTooltipLines } from '../skills/skill-text';
+import { actionArt, itemArt, skillArt } from './art-icon';
 import { el } from './dom';
 import {
   ITEM_COOLDOWN_KEY,
@@ -28,9 +29,8 @@ import {
   type ItemBarContext,
   type ItemSlotView,
 } from './hotbar-item-slot';
-import { itemIcon } from './inventory/item-icons';
 import { acceptHotbarDrops, makeHotbarDraggable, type HotbarDragPayload } from './hotbar-drag';
-import { icon, skillIcon, type IconName } from './icons';
+import { icon, type IconName } from './icons';
 import { restButtonModel } from './rest-model';
 
 /**
@@ -452,6 +452,18 @@ function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
 }
 
+/** The drawing of a slot (M4.15: painted, the vector icon until it has loaded), null when free. */
+function slotArt(model: ActionSlotModel): HTMLElement | null {
+  const className = 'action-slot__icon';
+  if (model.item) return itemArt(model.item.itemId, model.item.icon, className);
+  if (model.skillIcon && model.skillId) return skillArt(model.skillId, model.skillIcon, className);
+  if (model.kind === 'sit') return actionArt('sit', 'melee', className);
+  if (model.kind === 'attack') {
+    return actionArt('attack', model.icon === 'staff' ? 'cast' : 'melee', className);
+  }
+  return null;
+}
+
 /** M4.10: count badge, `data-item`, rarity colour and the "none left" state of an item slot. */
 function writeItemExtras(slot: HTMLElement, badge: HTMLElement, item: ItemSlotView | null): void {
   badge.hidden = item === null;
@@ -534,17 +546,11 @@ export function createActionBar(options: ActionBarOptions): ActionBar {
         const view = views[i];
         if (!view) return;
         const slot = view.element;
-        const iconKey = model.item
-          ? `item:${model.item.icon}`
-          : model.skillIcon
-            ? `skill:${model.skillIcon}`
-            : (model.icon ?? '');
+        const iconKey = model.item ? model.item.itemId : (model.skillId ?? model.icon ?? '');
         if (view.iconKey !== iconKey) {
-          slot.querySelector('svg.action-slot__icon')?.remove();
-          if (model.item) slot.prepend(itemIcon(model.item.icon, 'item-icon action-slot__icon'));
-          else if (model.skillIcon)
-            slot.prepend(skillIcon(model.skillIcon, 'icon action-slot__icon'));
-          else if (model.icon) slot.prepend(icon(model.icon, 'icon action-slot__icon'));
+          slot.querySelector('.action-slot__icon')?.remove();
+          const art = slotArt(model);
+          if (art) slot.prepend(art);
           view.iconKey = iconKey;
           slot.dataset.icon = model.item?.icon ?? model.skillIcon ?? model.icon ?? '';
         }

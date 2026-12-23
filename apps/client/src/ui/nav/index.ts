@@ -19,7 +19,7 @@
  * base once it is ready and shows the waystones; the area banner skips a repeated region
  * (`AreaAnnouncer`, the `valley` catch-all).
  */
-import type { WorldGuide, ZoneScene } from '@ronnage/content-schema';
+import type { WorldGuide, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText } from '../../input/keymap';
@@ -31,9 +31,14 @@ import { el, type Screen } from '../dom';
 import type { OverlayHandle, OverlayHost } from '../overlay';
 import { createAreaBannerView } from './area-banner-view';
 import { AreaAnnouncer, areaSubtitle } from './area-tracker';
-import { bearingChanged, compassModel, type CompassMarkerInput } from './compass-model';
+import {
+  COMPASS_ROUTE_MIN_M,
+  bearingChanged,
+  compassModel,
+  type CompassMarkerInput,
+} from './compass-model';
 import { createCompassView } from './compass-view';
-import { circleToWorld, clampToZone } from './geometry';
+import { circleToWorld, clampToZone, distance } from './geometry';
 import { circleMarks, entityMarkStyle, minimapRadiusM, stepMinimapZoom } from './marks';
 import { createMinimapView } from './minimap-view';
 import { NavModel } from './nav-model';
@@ -69,6 +74,8 @@ export interface NavSource {
   entities(): Iterable<NavEntity>;
   /** Selected entity (compass target marker), null when none. */
   targetId(): number | null;
+  /** M4.15: where the character is walking to (`route-target.ts`), null when nowhere. */
+  destination(): { x: number; z: number } | null;
 }
 
 /** Storage used for the pin and the explored-area fog (localStorage; null = memory only). */
@@ -83,7 +90,7 @@ export interface NavHudOptions {
   /** `bakedWorldGuide()` (null without one: no banner, no town marker, no area labels). */
   guide: WorldGuide | null;
   source: NavSource;
-  /** Minimap click: walk there (the app sends `move_to` through the same path as a ground click). */
+  /** Click on the minimap, the atlas or the zone map: walk there (the app sends `move_to` through the same path as a ground click). */
   moveTo: (x: number, z: number) => void;
   storage: NavStorage | null;
   /** Character id: pin and fog are stored per character and zone. */
@@ -102,6 +109,11 @@ export interface NavHud extends Screen {
   zoomMinimap(steps: number): void;
   /** False pauses redraws (game menu open, world not rendered, tab hidden). */
   setActive(active: boolean): void;
+  /**
+   * M4.15: a veil hides a jump to another place (respawn, waystone, teleport). Up: the banner of the
+   * old area goes and the minimap names the new place at once. Down: the new area is announced.
+   */
+  setVeiled(veiled: boolean): void;
   /** Stops timers, closes the map, saves the fog (leaving the world). */
   destroy(): void;
   /** M6.2: known waystones and landmark areas (`discoveries` / `discovery_found`). */
@@ -110,6 +122,11 @@ export interface NavHud extends Screen {
   setNearWaystone(waystoneId: string | null): void;
   /** M6.2: the world atlas of the current zone (null before its scene is loaded). */
   readonly atlas: WorldAtlas | null;
+  /**
+   * M4.15: an answer to a map click (refused, walk ended) shown inside the open map, which covers
+   * the HUD notices; nothing when no map is open.
+   */
+  showMapNotice(text: string): void;
 }
 
 /** Nav tick period (≤ 10 Hz redraws, docs §7.3). */
@@ -252,6 +269,10 @@ export function createNavHud(options: NavHudOptions): NavHud {
         );
       }
     }
+    const goal = source.destination();
+    if (goal && pose && distance(pose.x, pose.z, goal.x, goal.z) > COMPASS_ROUTE_MIN_M) {
+      markers.push({ id: 'route', x: goal.x, z: goal.z });
+    }
     const targetId = source.targetId();
     const target = targetId === null ? null : findEntity(targetId);
     if (target && !target.dead) markers.push({ id: 'target', x: target.x, z: target.z });
@@ -282,6 +303,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
           targetId: source.targetId(),
           pin: model.pin,
           town: model.zoneGuide.town,
+          destination: source.destination(),
           waystones: (model.zoneGuide.waystones ?? []).map((stone) => ({
             id: stone.id,
             x: stone.x,
@@ -317,6 +339,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     dots.sort((a, b) => Number(a.ring) - Number(b.ring));
     atlas.setDots(dots);
     atlas.setPin(model.pin);
+    atlas.setDestination(source.destination());
     atlas.setSelfLevel(selfLevel);
     if (atlasFogVersion !== model.fogVersion) {
       atlasFogVersion = model.fogVersion;
@@ -348,6 +371,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       dots,
       pin: model.pin,
       town: model.zoneGuide.town,
+      destination: source.destination(),
     });
   };
 
@@ -357,15 +381,27 @@ export function createNavHud(options: NavHudOptions): NavHud {
     minimap.setAreaLabel(area ? t(area.nameKey) : zone ? t(zone.nameKey) : '');
   };
 
+  const announce = (area: WorldGuideArea) => {
+    const sub = areaSubtitle(area);
+    banner.show(t(area.nameKey), sub ? t(sub.key, sub.params) : null);
+  };
+
+  // M4.15: a jump behind the veil: where it started and the area to announce once it is over.
+  let veiled = false;
+  let areaBeforeJump: string | null = null;
+  let arrived: WorldGuideArea | null = null;
+
   const navTick = (time: number) => {
     lastTick = time;
     const pose = source.selfPose();
     const bearing = source.cameraBearing();
     const update = model.tick(pose, time);
-    if (update.entered && announcer.enter(update.entered)) {
-      const sub = areaSubtitle(update.entered);
-      banner.show(t(update.entered.nameKey), sub ? t(sub.key, sub.params) : null);
+    const { entered } = update;
+    if (entered && entered.id !== areaBeforeJump && announcer.enter(entered)) {
+      if (veiled) arrived = entered;
+      else announce(entered);
     }
+    if (entered) areaBeforeJump = null;
     updateAreaLabel();
     updateCompass(pose, bearing);
     drawMinimap(pose, bearing);
@@ -437,6 +473,21 @@ export function createNavHud(options: NavHudOptions): NavHud {
     atlasHandle?.close();
   };
 
+  /** Text of the current `map` key (the hint lines follow a rebinding). */
+  /** '' = unbound (the close button then names no key). */
+  const mapKeyText = () => {
+    const { bindings } = settings.get().controls;
+    return bindings.map.some((slot) => slot !== null) ? primaryKeyText(bindings, 'map', t) : '';
+  };
+
+  /** M4.15: left click on the atlas or the zone map. */
+  const walkTo = (x: number, z: number) => {
+    const zone = model.zone;
+    if (!zone) return;
+    const target = clampToZone(x, z, zone.width, zone.depth);
+    options.moveTo(target.x, target.z);
+  };
+
   /** M6.2: (re)creates the atlas of the current zone from its scene. */
   const createAtlas = (zone: ZoneInfo, scene: ZoneScene) => {
     atlasHandle?.close();
@@ -451,20 +502,16 @@ export function createNavHud(options: NavHudOptions): NavHud {
       fog: model.fog,
       zoneNameKey: zone.nameKey,
       conBands: model.conBands,
-      mapKey: primaryKeyText(settings.get().controls.bindings, 'map', t),
+      mapKey: mapKeyText(),
+      isMapKey: (code) => settings.get().controls.bindings.map.includes(code),
       onTravel: (id) => options.onTravel?.(id),
+      onWalk: walkTo,
       onSetPin: (x, z) => {
         model.setPin(x, z);
         drawMap(source.selfPose());
       },
       onClearPin: () => {
         model.clearPin();
-        drawMap(source.selfPose());
-      },
-      onForget: () => {
-        model.forgetFog();
-        model.tick(source.selfPose(), now());
-        atlas?.refreshFog();
         drawMap(source.selfPose());
       },
       onClose: closeMap,
@@ -480,7 +527,13 @@ export function createNavHud(options: NavHudOptions): NavHud {
   const openAtlas = (zone: ZoneInfo) => {
     if (!atlas || atlasHandle || destroyed) return;
     const view = atlas;
+    view.setMapKey(mapKeyText()); // M4.14: rebound since the atlas was created?
     const title = t('ui.atlas.title');
+    // M4.15: known before the first frame, which is then already centred on the character.
+    const pose = source.selfPose();
+    if (pose) view.setSelf(pose.x, pose.z, pose.heading);
+    // Shown before the overlay opens: focus cannot move into a hidden element (M4.14).
+    view.open();
     atlasHandle = options.overlays.open({
       content: view.element,
       label: `${title}: ${t(zone.nameKey)}`,
@@ -490,7 +543,6 @@ export function createNavHud(options: NavHudOptions): NavHud {
         atlasHandle = null;
       },
     });
-    view.open();
     drawMap(source.selfPose());
     schedule();
   };
@@ -506,22 +558,17 @@ export function createNavHud(options: NavHudOptions): NavHud {
     const view = createZoneMapView({
       t,
       title,
-      mapKey: primaryKeyText(settings.get().controls.bindings, 'map', t),
+      mapKey: mapKeyText(),
       zoneWidth: zone.width,
       zoneDepth: zone.depth,
       areas: model.zoneGuide.areas,
+      onWalk: walkTo,
       onSetPin: (x, z) => {
         model.setPin(x, z);
         drawMap(source.selfPose());
       },
       onClearPin: () => {
         model.clearPin();
-        drawMap(source.selfPose());
-      },
-      onForget: () => {
-        model.forgetFog();
-        // Reveal the current surroundings again right away.
-        model.tick(source.selfPose(), now());
         drawMap(source.selfPose());
       },
       onClose: closeMap,
@@ -567,6 +614,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     const town = model.townArea;
     compass.setMarkerTitle('town', town ? t('ui.nav.marker_town', { name: t(town.nameKey) }) : '');
     compass.setMarkerTitle('pin', t('ui.nav.marker_pin'));
+    compass.setMarkerTitle('route', t('ui.route.marker'));
     updateAreaLabel();
     lastTick = Number.NEGATIVE_INFINITY;
     schedule();
@@ -599,6 +647,10 @@ export function createNavHud(options: NavHudOptions): NavHud {
     get atlas() {
       return atlas;
     },
+    showMapNotice(text) {
+      if (atlasHandle) atlas?.showNotice(text);
+      else map?.view.showNotice(text);
+    },
     zoomMinimap,
     setActive(next) {
       if (destroyed || next === active) return;
@@ -611,6 +663,21 @@ export function createNavHud(options: NavHudOptions): NavHud {
         lastTick = Number.NEGATIVE_INFINITY;
         schedule();
       }
+    },
+    setVeiled(next) {
+      if (destroyed || next === veiled) return;
+      veiled = next;
+      if (veiled) {
+        banner.hide();
+        areaBeforeJump = model.area?.id ?? null;
+        model.relocated();
+        // The new place is known already (`onRelocated` runs after the figure moved).
+        if (active) navTick(now());
+        return;
+      }
+      if (arrived && active) announce(arrived);
+      arrived = null;
+      areaBeforeJump = null;
     },
     destroy() {
       if (destroyed) return;

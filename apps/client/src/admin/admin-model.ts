@@ -8,20 +8,19 @@
  *
  * - who may see the panel and which tabs (`isStaffRole`, `maintenanceAllowed`);
  * - the `gm_who` guard (`toGmWho`) and the row view (role, area, status) and row actions per viewer;
- * - input parsing (minutes, quantities, the XP factor, the announce text) with the protocol bounds;
- * - the item picker filter over the baked item catalog (items + the currency);
+ * - input parsing (minutes, the XP factor, the announce text) with the protocol bounds;
+ * - the search key of the item picker (`searchKey`; the picker itself is `item-picker-model.ts`);
  * - the command queue (`AdminCommandQueue`: at most one `gm_command` per `ADMIN_SEND_GAP_MS`, below
  *   the server's 2/s) and the pending results (`AdminPendingResults`: which `gm_result` answers a
  *   command sent from the panel, shown inline there).
  */
-import type { AdminCatalog, ItemCatalog } from '@ronnage/content-schema';
+import type { AdminCatalog } from '@ronnage/content-schema';
 import {
   ACCOUNT_ROLES,
   ADMIN_LIMITS,
   ADMIN_QUIET_GM_COMMANDS,
   CHAT_LIMITS,
   ChatTextSchema,
-  GM_GIVE_MAX_QTY,
   MAINTENANCE_LIMITS,
   type AccountRole,
   type GmCommandName,
@@ -38,8 +37,6 @@ export const ADMIN_SEND_GAP_MS = 550;
 export const ADMIN_PENDING_TIMEOUT_MS = 10_000;
 /** Longest maintenance lead the panel offers (minutes; the protocol allows up to 24 h). */
 export const ADMIN_MAINTENANCE_MAX_MINUTES = MAINTENANCE_LIMITS.maxLeadS / 60;
-/** Most rows of the item picker list. */
-export const ADMIN_PICKER_LIMIT = 60;
 /**
  * M4.12 round 2: how long the result line of the window header keeps a success / a refusal (it
  * also clears when the tab changes, so an old answer never sits under an unrelated tab).
@@ -65,8 +62,15 @@ export function maintenanceAllowed(role: AccountRole | null | undefined): boolea
   return role === 'admin';
 }
 
-/** Tabs of the panel in display order (M4.12: „Hlášení chyb“ second). */
-export const ADMIN_TABS = ['players', 'bugs', 'announce', 'events', 'maintenance'] as const;
+/** Tabs of the panel in display order (M4.15: „Super režim“ right after „Hráči“). */
+export const ADMIN_TABS = [
+  'players',
+  'super',
+  'bugs',
+  'announce',
+  'events',
+  'maintenance',
+] as const;
 export type AdminTab = (typeof ADMIN_TABS)[number];
 
 // --- gm_who ---------------------------------------------------------------------------------
@@ -301,11 +305,6 @@ export function parseMuteMinutes(text: string): number | null {
   return parseWholeNumber(text, 1, CHAT_LIMITS.maxMuteMinutes);
 }
 
-/** Give quantity (1 – `GM_GIVE_MAX_QTY`). */
-export function parseGiveQty(text: string): number | null {
-  return parseWholeNumber(text, 1, GM_GIVE_MAX_QTY);
-}
-
 /**
  * Maintenance lead: minutes (1 – `ADMIN_MAINTENANCE_MAX_MINUTES`) → `inS` of
  * `maintenance_announce` (always inside `MAINTENANCE_LIMITS`), null when invalid.
@@ -335,16 +334,7 @@ export function announceText(text: string): string | null {
   return parsed.success ? parsed.data : null;
 }
 
-// --- item picker ----------------------------------------------------------------------------
-
-export interface PickerItem {
-  id: string;
-  /** Translated name. */
-  name: string;
-  rarity: string;
-  /** Round 3: the item's icon id (`ITEM_ICONS`), null for the currency (drawn as a coin). */
-  icon: string | null;
-}
+// --- search ----------------------------------------------------------------------------------
 
 /** Lower case without diacritics (search „lektvar“ finds „Léčivý lektvar“). */
 export function searchKey(text: string): string {
@@ -353,38 +343,6 @@ export function searchKey(text: string): string {
     .replace(/\p{M}+/gu, '')
     .toLocaleLowerCase('cs')
     .trim();
-}
-
-/**
- * Items of the picker: every catalog item plus the currency, filtered by the search text (name or
- * id, diacritics ignored), sorted by name, at most `limit`.
- */
-export function pickerItems(
-  catalog: ItemCatalog | null,
-  query: string,
-  t: (key: string, params?: Record<string, string | number>) => string,
-  limit = ADMIN_PICKER_LIMIT,
-): PickerItem[] {
-  if (!catalog) return [];
-  const all: PickerItem[] = Object.values(catalog.items).map((item) => ({
-    id: item.id,
-    name: t(item.nameKey),
-    rarity: item.rarity,
-    icon: item.icon,
-  }));
-  all.push({
-    id: catalog.currency.id,
-    name: t(catalog.currency.nameKey),
-    rarity: 'common',
-    icon: null,
-  });
-  const needle = searchKey(query);
-  return all
-    .filter(
-      (item) => needle === '' || searchKey(item.name).includes(needle) || item.id.includes(needle),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, 'cs', { sensitivity: 'base' }))
-    .slice(0, limit);
 }
 
 // --- events ---------------------------------------------------------------------------------
@@ -449,6 +407,11 @@ export class AdminCommandQueue {
     return Math.max(0, this.lastSentMs + this.gapMs - nowMs);
   }
 
+  /** M4.15: true when a command of this name waits for its slot. */
+  has(cmd: GmCommandName): boolean {
+    return this.queue.some((payload) => payload.cmd === cmd);
+  }
+
   /** True when a command that changes something (not `isQuietCommand`) waits for its slot. */
   hasChange(): boolean {
     return this.queue.some((payload) => !isQuietCommand(payload.cmd));
@@ -478,6 +441,12 @@ export class AdminPendingResults {
   waiting(nowMs: number): boolean {
     this.expire(nowMs);
     return this.pending.length > 0;
+  }
+
+  /** M4.15: true while a command of this name waits for its answer. */
+  waitingFor(cmd: GmCommandName, nowMs: number): boolean {
+    this.expire(nowMs);
+    return this.pending.some((entry) => entry.cmd === cmd);
   }
 
   /**

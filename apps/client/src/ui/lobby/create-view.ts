@@ -1,0 +1,248 @@
+/**
+ * M4.14 (docs/milestones/M4.14.md §5.3): the creation half of the lobby, three numbered areas around
+ * the figure: 1 Povolání (class cards, left), 2 Vzhled (appearance picker, right), 3 Jméno postavy
+ * with the only primary button (under the figure). No steps and no hidden state: everything is on
+ * screen at once and every choice shows on the figure (`onLookChange`).
+ *
+ * The form is `display: contents`: the areas are items of the lobby grid (lobby.css), their DOM
+ * order (class, look, name) is the tab order.
+ */
+import type { MetaResponse } from '@ronnage/protocol';
+import type { Appearance } from '@ronnage/shared';
+import type { Translate } from '../../i18n/translator';
+import { createAppearancePanel } from '../appearance-panel';
+import { el, errorBox, showError } from '../dom';
+import { errorOf, nameRulesOf, validateCharacterForm, type FormError } from '../forms';
+import { classEmblem } from './class-emblem';
+
+export interface CreateViewOptions {
+  t: Translate;
+  meta: MetaResponse;
+  /** `appearance` = the full selection of the picker (empty without a catalog). */
+  create: (name: string, classId: string, appearance: Appearance) => Promise<void>;
+  /** The class or the appearance changed (the preview follows it). */
+  onLookChange: (classId: string, appearance: Appearance) => void;
+  /** A create request started (true) or ended: meanwhile nobody may leave the view. */
+  onBusy: (busy: boolean) => void;
+  /** The view is the first thing on screen (no character): the HUD focuses the class radio. */
+  autofocus: boolean;
+}
+
+export interface CreateView {
+  readonly element: HTMLFormElement;
+  selectedClass(): string | null;
+  /** Current appearance selection. */
+  appearance(): Appearance;
+  /** Focuses the checked class (the first control in visual order). */
+  focus(): void;
+}
+
+export function createCreateView(options: CreateViewOptions): CreateView {
+  const { t, meta } = options;
+
+  /** A numbered area: the number is decorative, the section's accessible name speaks it. */
+  const area = (
+    number: number,
+    title: string,
+    className: string,
+    testId: string,
+    ...children: Array<Node | null>
+  ): HTMLElement =>
+    el(
+      'section',
+      {
+        className: `lobby-area ${className}`,
+        attrs: {
+          'aria-label': t('ui.lobby_create.section', { number, title }),
+          'data-testid': testId,
+        },
+      },
+      el(
+        'h2',
+        { className: 'lobby-area__title' },
+        el('span', {
+          className: 'lobby-area__number',
+          text: String(number),
+          attrs: { 'aria-hidden': 'true' },
+        }),
+        el('span', { text: title }),
+      ),
+      ...children,
+    );
+
+  // --- 1 class -----------------------------------------------------------------------------------
+  const classTitle = t('ui.characters.class');
+  const radios: HTMLInputElement[] = [];
+  const classes = el('div', {
+    className: 'class-cards',
+    attrs: { role: 'radiogroup', 'aria-label': classTitle },
+  });
+  meta.classes.forEach((playable, index) => {
+    const nameId = `lobby-class-${index}-name`;
+    const descriptionId = `lobby-class-${index}-description`;
+    const radio = el('input', {
+      className: 'class-card__radio',
+      attrs: {
+        type: 'radio',
+        name: 'class_id',
+        value: playable.id,
+        'aria-labelledby': nameId,
+        'aria-describedby': descriptionId,
+      },
+    });
+    radio.checked = index === 0;
+    if (radio.checked && options.autofocus) radio.setAttribute('data-autofocus', '');
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      // Resets the look to the class defaults; the panel reports it through onChange.
+      if (appearance) appearance.setClass(playable.id);
+      else options.onLookChange(playable.id, {});
+    });
+    radios.push(radio);
+    classes.append(
+      el(
+        'label',
+        { className: 'class-card' },
+        radio,
+        classEmblem(playable.id, playable.color),
+        el(
+          'span',
+          { className: 'class-card__text' },
+          el('strong', {
+            className: 'class-card__name',
+            text: t(playable.nameKey),
+            attrs: { id: nameId },
+          }),
+          el('span', {
+            className: 'class-card__description',
+            text: t(playable.descriptionKey),
+            attrs: { id: descriptionId },
+          }),
+        ),
+      ),
+    );
+  });
+  const selectedClass = () => radios.find((radio) => radio.checked)?.value ?? null;
+
+  // --- 2 look ------------------------------------------------------------------------------------
+  const firstClass = meta.classes[0]?.id ?? null;
+  const appearance =
+    firstClass === null || meta.appearance.slots.length === 0
+      ? null
+      : createAppearancePanel({
+          t,
+          meta,
+          classId: firstClass,
+          onChange: (selection) => {
+            const classId = selectedClass();
+            if (classId) options.onLookChange(classId, selection);
+          },
+        });
+
+  // --- 3 name ------------------------------------------------------------------------------------
+  const rules = nameRulesOf(meta);
+  const nameTitle = t('ui.characters.name');
+  const input = el('input', {
+    className: 'field__input lobby-name__input',
+    attrs: {
+      type: 'text',
+      name: 'character_name',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      maxlength: String(rules.maxLength),
+      'aria-label': nameTitle,
+      'aria-describedby': 'character-name-rule character-name-error',
+    },
+  });
+  const submit = el('button', {
+    className: 'button button--primary lobby-name__submit',
+    text: t('ui.characters.create'),
+    attrs: { type: 'submit', 'data-testid': 'lobby-create-submit' },
+  });
+  // One line that keeps its height: the rule, or in its place the error (also of the request).
+  const rule = el('p', {
+    className: 'lobby-name__rule',
+    text: t('ui.characters.name_hint', { min: rules.minLength, max: rules.maxLength }),
+    attrs: { id: 'character-name-rule' },
+  });
+  const error = errorBox('lobby-name__error');
+  error.id = 'character-name-error';
+  const showMessage = (value: FormError | null, nameInvalid = false) => {
+    showError(error, t, value);
+    rule.hidden = value !== null;
+    if (nameInvalid) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  };
+
+  const form = el(
+    'form',
+    {
+      className: 'lobby__view',
+      attrs: { novalidate: '', 'data-testid': 'lobby-create' },
+    },
+    area(1, classTitle, 'lobby-area--class', 'lobby-create-class', classes),
+    appearance
+      ? area(
+          2,
+          t('ui.appearance.title'),
+          'lobby-area--look',
+          'lobby-create-look',
+          appearance.element,
+        )
+      : null,
+    area(
+      appearance ? 3 : 2,
+      nameTitle,
+      'lobby-area--name',
+      'lobby-create-name',
+      el('div', { className: 'lobby-name__row' }, input, submit),
+      el('div', { className: 'lobby-name__message' }, rule, error),
+    ),
+  );
+
+  // Live feedback once the player has typed something; the server re-checks everything.
+  input.addEventListener('input', () => {
+    if (input.value.trim() === '') {
+      showMessage(null);
+      return;
+    }
+    const result = validateCharacterForm(input.value, selectedClass(), meta);
+    const nameError = !result.ok && result.field === 'name' ? result.error : null;
+    showMessage(nameError, nameError !== null);
+  });
+
+  let busy = false;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const result = validateCharacterForm(input.value, selectedClass(), meta);
+    if (!result.ok) {
+      showMessage(result.error, result.field === 'name');
+      if (result.field === 'name') input.focus();
+      return;
+    }
+    busy = true;
+    submit.disabled = true;
+    options.onBusy(true);
+    showMessage(null);
+    options
+      .create(result.name, result.classId, appearance?.selection() ?? {})
+      .catch((failure: unknown) => showMessage(errorOf(failure)))
+      .finally(() => {
+        busy = false;
+        submit.disabled = false;
+        options.onBusy(false);
+        // A disabled button drops the focus to the page: give it back, so Enter, Tab and Esc work.
+        if (document.activeElement === document.body && form.isConnected && !form.hidden) {
+          input.focus();
+        }
+      });
+  });
+
+  return {
+    element: form,
+    selectedClass,
+    appearance: () => appearance?.selection() ?? {},
+    focus: () => (radios.find((radio) => radio.checked) ?? input).focus(),
+  };
+}

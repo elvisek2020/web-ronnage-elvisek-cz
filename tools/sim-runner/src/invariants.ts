@@ -71,13 +71,10 @@ function listed(items: readonly string[]): string {
 
 const fmt = (value: number): string => (Number.isFinite(value) ? value.toFixed(3) : String(value));
 
-/**
- * Every entity with Position + InZone stands inside its zone on a walkable cell of the zone's
- * compiled map (zones without a map are fully walkable).
- */
-function positionsWalkable(content: ContentBundle): Invariant {
+/** Decoded walkability grids of the content's zones, each decoded once. */
+function gridsOf(content: ContentBundle): (zoneId: string) => ScenarioGrid {
   const grids = new Map<string, ScenarioGrid>();
-  const gridFor = (zoneId: string): ScenarioGrid => {
+  return (zoneId) => {
     let grid = grids.get(zoneId);
     if (!grid) {
       grid = scenarioGrid(content, zoneId);
@@ -85,6 +82,14 @@ function positionsWalkable(content: ContentBundle): Invariant {
     }
     return grid;
   };
+}
+
+/**
+ * Every entity with Position + InZone stands inside its zone on a walkable cell of the zone's
+ * compiled map (zones without a map are fully walkable).
+ */
+function positionsWalkable(content: ContentBundle): Invariant {
+  const gridFor = gridsOf(content);
   return {
     id: 'positions_walkable',
     check({ world }) {
@@ -262,9 +267,51 @@ function aoiSymmetric(): Invariant {
   };
 }
 
+/**
+ * `route_state_valid` (M4.15, ADR 0048): a long walk belongs to an own `move_to` (no `by`), its
+ * destination is walkable, `next` points into the coarse route and the remaining estimate is a
+ * finite length; every path keeps at least one waypoint and at most `max_waypoints`.
+ */
+function routeStateValid(content: ContentBundle): Invariant {
+  const maxWaypoints = content.balance.movement.max_waypoints;
+  const gridFor = gridsOf(content);
+  return {
+    id: 'route_state_valid',
+    check({ world }) {
+      const offenders: string[] = [];
+      for (const entity of world.query(MovePath, InZone)) {
+        const { route, waypoints, by } = world.require(entity, MovePath);
+        if (waypoints.length < 1 || waypoints.length > maxWaypoints) {
+          offenders.push(`#${entity} has ${waypoints.length} waypoints`);
+        }
+        if (!route) continue;
+        const { goal, nodes, next, remainingM } = route;
+        const { zoneId } = world.require(entity, InZone);
+        if (by !== undefined) offenders.push(`#${entity} has a route planned by ${by}`);
+        if (!isWalkablePoint(gridFor(zoneId), goal.x, goal.z)) {
+          offenders.push(`#${entity} goes to a blocked (${fmt(goal.x)}, ${fmt(goal.z)})`);
+        }
+        if (!(next >= 1 && next < nodes.length)) {
+          offenders.push(`#${entity} route index ${next} of ${nodes.length}`);
+        }
+        if (!Number.isFinite(remainingM) || remainingM < 0) {
+          offenders.push(`#${entity} remaining ${remainingM}`);
+        }
+      }
+      return offenders.length === 0 ? null : `invalid route: ${listed(offenders)}`;
+    },
+  };
+}
+
 /** Fresh instances of the M2 invariants (one set per run: `speed_bounded` keeps state). */
 export function createMovementInvariants(content: ContentBundle): Invariant[] {
-  return [positionsWalkable(content), speedBounded(content), aoiSelfVisible(), aoiSymmetric()];
+  return [
+    positionsWalkable(content),
+    speedBounded(content),
+    aoiSelfVisible(),
+    aoiSymmetric(),
+    routeStateValid(content),
+  ];
 }
 
 /**

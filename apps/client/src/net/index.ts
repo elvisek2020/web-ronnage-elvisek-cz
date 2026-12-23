@@ -33,6 +33,8 @@ export {
 } from './lag';
 export { toSitRejected, toSitState } from './rest-messages';
 export { toSteerAck } from './steer-messages';
+export { isPathRoute, toRouteEnded } from './route-messages';
+export { toSuperState } from './super-messages';
 export {
   toInventory,
   toInventoryDelta,

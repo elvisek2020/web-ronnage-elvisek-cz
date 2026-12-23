@@ -46,6 +46,9 @@ gm:
   ban_presets_days: [1, 3, 7, 30]
   # M4.12 round 2: lead-time presets of the maintenance form in „Správa hry“ (minutes, ≤ 24 h).
   maintenance_presets_minutes: [5, 10, 30, 60]
+  # M4.15: movement speed multiplier of the staff test mode („Super režim“; running included the
+  # composed factor is capped at 6, `SPEED_FACTOR_LIMITS`).
+  super_speed_factor: 3
 
 filter:
   leet:

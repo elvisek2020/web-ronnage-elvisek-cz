@@ -9,6 +9,9 @@
 import type { EventsContent } from './events';
 import type { GmRules } from './moderation';
 
+/** M4.15: super mode speed when `moderation.gm.super_speed_factor` is absent. */
+export const DEFAULT_SUPER_SPEED_FACTOR = 3;
+
 export interface AdminCatalog {
   /** Invasions in content order (`events.yaml` `invasions`); empty without an `events` part. */
   invasions: Array<{ id: string; nameKey: string; zone: string }>;
@@ -26,6 +29,8 @@ export interface AdminCatalog {
    * field only).
    */
   maintenancePresetsMinutes: number[];
+  /** M4.15: `moderation.gm.super_speed_factor` (text of the „Super režim“ tab). */
+  superSpeedFactor: number;
 }
 
 /** The parts of a content bundle `adminCatalogOf` reads. */
@@ -49,5 +54,6 @@ export function adminCatalogOf(bundle: AdminCatalogSource): AdminCatalog {
     mutePresetsMinutes: [...(gm?.mute_presets_minutes ?? (gm ? [gm.context_mute_minutes] : []))],
     banPresetsDays: [...(gm?.ban_presets_days ?? [])],
     maintenancePresetsMinutes: [...(gm?.maintenance_presets_minutes ?? [])],
+    superSpeedFactor: gm?.super_speed_factor ?? DEFAULT_SUPER_SPEED_FACTOR,
   };
 }

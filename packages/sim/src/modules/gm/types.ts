@@ -3,6 +3,8 @@ import type { EntityId } from '../../core';
 /** Command types of the gm module (system commands only: `actor` must be null). */
 export const GM_COMMANDS = {
   teleport: 'gm.teleport',
+  /** M4.15 (docs/milestones/M4.15.md §6): the staff test mode of one player character. */
+  super: 'gm.super',
 } as const;
 
 /**
@@ -18,9 +20,25 @@ export interface TeleportPayload {
   z: number;
 }
 
+/**
+ * `gm.super` (M4.15): the WHOLE state of the staff test mode of a player character („Super režim“).
+ * Queued by the server for `super_mode` after its role check and audit write, and with everything
+ * off when the account loses its staff role; never from a client message.
+ */
+export interface SuperPayload {
+  /** The player entity (must have `presence.player`). */
+  entity: EntityId;
+  /** Speed factor of the source `gm` (`SPEED_FACTOR_LIMITS`), 1 = the speed switch is off. */
+  speedFactor: number;
+  /** HP and MP stay at the maximum. */
+  health: boolean;
+  /** Direct hits on mobs always land and kill. */
+  oneHit: boolean;
+}
+
 /** `CommandResult.reason` codes of gm commands. */
 export const GM_ERRORS = {
-  /** Sent with a non-null actor (clients can never teleport). */
+  /** Sent with a non-null actor (clients can never send gm commands). */
   forbidden: 'forbidden',
   invalid_payload: 'invalid_payload',
   /** No such entity, or not a player character with Position + InZone. */

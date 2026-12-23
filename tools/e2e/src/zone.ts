@@ -48,12 +48,14 @@ import {
   type PathMessage,
   type PlayerStateView,
   type ProgressMessage,
+  type RouteEndedMessage,
   type RunStateMessage,
   type SitRejectedMessage,
   type SitStateMessage,
   type SkillRejectedMessage,
   type SkillsMessage,
   type StatsMessage,
+  type SuperStateMessage,
   STEER_HEARTBEAT_MS,
   type SteerAckMessage,
   type SteerMessage,
@@ -102,6 +104,10 @@ export class ZoneClient {
   readonly errors: ErrorMessage[] = [];
   /** `path` answers to this client's `move_to` (M2), in arrival order. */
   readonly paths: PathMessage[] = [];
+  /** M4.15: `route_ended` (the server gave the rest of a long walk up) in arrival order. */
+  readonly routeEnds: RouteEndedMessage[] = [];
+  /** M4.15: `super_state` (staff test mode of the own character) in arrival order. */
+  readonly superStates: SuperStateMessage[] = [];
   /** `move_rejected` answers to this client's `move_to` / `stop` (M2), in arrival order. */
   readonly moveRejections: MoveRejectedMessage[] = [];
   /** Every `combat_events` entry this client saw (M3), in arrival order. */
@@ -254,6 +260,12 @@ export class ZoneClient {
     });
     room.onMessage('path', (message: PathMessage) => {
       this.paths.push(message);
+    });
+    room.onMessage('route_ended', (message: RouteEndedMessage) => {
+      this.routeEnds.push(message);
+    });
+    room.onMessage('super_state', (message: SuperStateMessage) => {
+      this.superStates.push(message);
     });
     room.onMessage('move_rejected', (message: MoveRejectedMessage) => {
       this.moveRejections.push(message);

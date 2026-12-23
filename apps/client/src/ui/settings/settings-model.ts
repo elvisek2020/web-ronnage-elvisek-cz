@@ -44,7 +44,7 @@ import {
   type KeySlots,
 } from '../../input/keymap';
 import { needsReload } from '../../settings/quality';
-import { fixedControlKeysKey } from '../controls-model';
+import { fixedControlKeysKey, isFixedKey } from '../controls-model';
 import type { MessageParams } from '../../i18n/translator';
 
 export function withVolume(
@@ -132,6 +132,8 @@ export interface AudioRowModel {
 export interface QualityOptionModel {
   preset: QualityPreset;
   labelKey: string;
+  /** M4.15: what the preset draws. */
+  textKey: string;
   checked: boolean;
 }
 
@@ -171,6 +173,7 @@ export function settingsPanelModel(
     quality: QUALITY_PRESETS.map((preset) => ({
       preset,
       labelKey: `ui.settings.quality_${preset}`,
+      textKey: `ui.settings_panel.quality_${preset}_text`,
       checked: current.graphics.quality === preset,
     })),
     reloadNote: needsReload(loaded.graphics.quality, current.graphics.quality),
@@ -283,6 +286,44 @@ export function keybindModel(
       slots: [bindings[def.id][0], bindings[def.id][1]],
     })),
   }));
+}
+
+/** M4.15: sections listed read-only in the tabs Kamera and Rozhraní. */
+export type KeyOverviewSection = Extract<ControlSectionId, 'camera' | 'interface'>;
+
+export interface KeyOverviewRow {
+  labelKey: string;
+  /** Fixed controls (mouse, Enter, Esc): the text of the keys; null for a rebindable action. */
+  keysKey: string | null;
+  /** A fixed control on one key of the keyboard: drawn as a key cap like the others. */
+  cap: boolean;
+  /** Bound codes of a rebindable action, primary first. */
+  codes: string[];
+}
+
+/** Read-only rows of one key section for the current bindings. */
+export function keyOverviewModel(
+  settings: ClientSettings,
+  section: KeyOverviewSection,
+): KeyOverviewRow[] {
+  const model = keybindModel(settings.controls.bindings, settings.controls.clickAttack).find(
+    ({ id }) => id === section,
+  );
+  if (!model) return [];
+  return [
+    ...model.fixed.map((row) => ({
+      labelKey: row.labelKey,
+      keysKey: row.keysKey,
+      cap: isFixedKey(row.id),
+      codes: [],
+    })),
+    ...model.actions.map((row) => ({
+      labelKey: row.labelKey,
+      keysKey: null,
+      cap: true,
+      codes: row.slots.filter((code) => code !== null),
+    })),
+  ];
 }
 
 /** Slot index labels (`ui.keybind.primary` / `secondary`). */

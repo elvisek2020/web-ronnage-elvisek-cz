@@ -3,10 +3,22 @@
 
 /* --- slot and panel (bottom left, above the run pill / ping; M4.9: no controls hint) --------- */
 
-/* Bottom of the HUD left column `.hud__left` (ui/hud.css), below the M4.6 guide slot. */
+/* Bottom of the HUD left column `.hud__left` (ui/hud.css), below the M4.6 guide slot.
+   M4.13: the slot is `--chat-h` high (styles/hud-layout.css) and gives up height first when the
+   column is too short for it and the guide card (the huge shrink factor), down to 118 px (tabs,
+   input and about four lines). */
 .hud__chat {
-  flex: none;
+  display: flex;
+  flex: 0 100000 var(--chat-h, 480px);
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: min(118px, var(--chat-h, 118px));
   pointer-events: none;
+}
+
+.hud__chat:has(> .chat--collapsed) {
+  flex: none;
+  min-height: 0;
 }
 
 .hud__chat:empty {
@@ -16,14 +28,22 @@
 .chat {
   --chat-font: 14px;
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  width: min(400px, 40vw);
-  min-width: 260px;
+  width: var(--chat-w, 400px);
+  min-height: 0;
   border-radius: var(--hud-radius);
   background: rgb(16 20 24 / 46%);
   font-size: var(--chat-font);
   pointer-events: auto;
   transition: background-color 0.15s ease;
+}
+
+/* M4.13 + M4.14: the 480 px high chat stands beside the character window, so it ends 8 px left of
+   it (12 px left margin; `--character-window-left`: `App.syncViewShift`). `--chat-w` stays, so the
+   action bar does not move. Below 232 px of room the window covers the chat's edge instead. */
+.screen--world:has(.character-window:not([hidden])) .chat:not(.chat--collapsed) {
+  width: min(var(--chat-w, 400px), max(232px, calc(var(--character-window-left, 100vw) - 20px)));
 }
 
 .chat[data-font='small'] {
@@ -34,15 +54,30 @@
   --chat-font: 16px;
 }
 
-.chat:hover,
+/* Not over the empty part of the list: the world stays visible (and clickable) there (M4.13). A
+   list full of lines (`chat--full`, chat-panel.ts) has no such part and stays dense. */
+.chat:has(.chat__head:hover, .chat__line:hover, .chat__bar:hover, .chat__collapsed:hover),
+.chat.chat--full,
 .chat[data-open] {
   background: var(--hud-bg);
+}
+
+.chat__content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chat__content[hidden] {
+  display: none;
 }
 
 /* --- header: tabs and the collapse button ---------------------------------------------------- */
 
 .chat__head {
   display: flex;
+  flex: none;
   align-items: flex-end;
   border-bottom: 1px solid var(--hud-line);
 }
@@ -126,7 +161,6 @@
 
 .chat.chat--collapsed {
   width: auto;
-  min-width: 0;
   background: transparent;
 }
 
@@ -173,26 +207,21 @@
 
 .chat__body {
   position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
 }
 
-/*
- * Short windows (merge with M4.6): the list gives up height before the HUD left column
- * (`.hud__left`, from `--topleft-bottom` to 50px from the bottom; M4.11: 170px with the status box,
- * 58px without, 160px before) runs out of room for the chat, the gap and the minimal guide card
- * above it. 194px + `--topleft-bottom` = the column margins (the top plus 50px) + tabs and input
- * bar (~75px at the large font) + gap (8px) + the guide's minimum (4em at 14px) + a few px of
- * slack; `--cluster-lift` (gauges.css) is what the column rises while the bottom cluster is
- * stacked under it. `100vh` is divided by the UI scale because `.hud` uses
- * `zoom` (like tutorial.css).
- */
+/* The rest of the panel under the tabs and above the input (M4.13; the panel's height is the
+   slot's, see `.hud__chat`). chat-panel.ts keeps a list at its end there when the height changes.
+   Few lines sit at the bottom, right above the input: the auto margin of the first line (unlike
+   `justify-content: flex-end`) keeps a full list scrollable to its start. */
 .chat__list {
-  height: clamp(
-    4em,
-    calc(
-      100vh / var(--ui-scale, 1) - 194px - var(--topleft-bottom, 160px) - var(--cluster-lift, 0px)
-    ),
-    var(--chat-list-max, 12.5em)
-  );
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
   margin: 0;
   padding: 4px 8px;
   overflow-y: auto;
@@ -202,10 +231,15 @@
 }
 
 .chat__line {
+  flex: none;
   margin: 0 0 1px;
   overflow-wrap: anywhere;
   line-height: 1.35;
   text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+.chat__line:first-child {
+  margin-top: auto;
 }
 
 .chat__line--say {
@@ -229,7 +263,7 @@
 }
 
 .chat__line--local {
-  color: var(--hud-muted);
+  color: #cfc8b8;
   font-style: italic;
 }
 
@@ -280,7 +314,7 @@ button.chat__name:focus-visible {
 
 .chat__empty {
   position: absolute;
-  inset: 0;
+  inset: auto 0 0;
   margin: 0;
   padding: 8px;
   color: var(--hud-muted);
@@ -307,6 +341,7 @@ button.chat__name:focus-visible {
 
 .chat__bar {
   display: flex;
+  flex: none;
   gap: 4px;
   align-items: center;
   padding: 4px;
@@ -507,7 +542,8 @@ button.chat__name:focus-visible {
   pointer-events: none;
 }
 
-.chat-bubble__text {
+/* The padding is on the box, not on the clamped text: the fourth line would show in it (M4.13). */
+.chat-bubble__box {
   padding: 4px 8px;
   border-radius: 8px;
   background: rgb(250 246 236 / 92%);
@@ -515,26 +551,15 @@ button.chat__name:focus-visible {
   color: #1d1a14;
   font-size: 13px;
   line-height: 1.3;
+}
+
+.chat-bubble__text {
   display: -webkit-box;
   overflow: hidden;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
-}
-
-@media (width <= 720px) {
-  .chat {
-    width: min(300px, 60vw);
-  }
-
-  .chat.chat--collapsed {
-    width: auto;
-  }
-
-  .chat__list {
-    --chat-list-max: 8em;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

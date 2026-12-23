@@ -7,8 +7,6 @@
  */
 export const LOBBY_HUD_I18N_KEYS: readonly string[] = [
   'ui.hud_menu.label',
-  'ui.hud_menu.inventory',
-  'ui.hud_menu.character',
   'ui.hud_menu.skills',
   'ui.hud_menu.map',
   'ui.hud_menu.tooltip',
@@ -37,5 +35,4 @@ export const LOBBY_HUD_I18N_KEYS: readonly string[] = [
   'ui.hud_level.short',
   'ui.hud_level.tooltip',
   'ui.hud_level.tooltip_max',
-  'ui.menu_hint.controls_moved',
 ] as const;

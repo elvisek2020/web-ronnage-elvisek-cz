@@ -1,9 +1,12 @@
+import { SPEED_FACTOR_LIMITS } from '@ronnage/shared';
 import { z } from 'zod';
 import type { CommandHandler } from '../../core';
-import { stopMoving, stopSteering } from '../movement';
+import { setSpeedFactor, stopMoving, stopSteering } from '../movement';
 import { Player } from '../presence';
 import { InZone, isInsideZone, navGridFor, nearestWalkable, Position } from '../spatial';
-import { GM_COMMANDS, GM_ERRORS, type TeleportPayload } from './types';
+import { setEndless, setOneHit } from '../vitals';
+import { SUPER_MODE_OFF, SuperMode } from './components';
+import { GM_COMMANDS, GM_ERRORS, type SuperPayload, type TeleportPayload } from './types';
 
 const FiniteNumber = z.number().refine(Number.isFinite);
 
@@ -64,6 +67,52 @@ export const teleportCommand: CommandHandler<TeleportPayload> = {
     const { heading } = position;
     world.add(entity, Position, { x: spot.x, z: spot.z, heading });
     ctx.bus.emit('gm.teleported', { entity, x: spot.x, z: spot.z, heading });
+    return { ok: true };
+  },
+};
+
+/** Speed source of the test mode (`setSpeedFactor`); `composeSpeedMps` of @ronnage/shared knows it. */
+const SPEED_SOURCE = 'gm';
+
+const SuperPayloadSchema = z.strictObject({
+  entity: z.number().int().min(1),
+  speedFactor: z.number().min(SPEED_FACTOR_LIMITS.min).max(SPEED_FACTOR_LIMITS.max),
+  health: z.boolean(),
+  oneHit: z.boolean(),
+});
+
+/**
+ * `gm.super` (docs/milestones/M4.15.md §6.1): sets the whole staff test mode of a player.
+ * 1. `actor !== null` -> `forbidden`; 2. payload (strict Zod) -> `invalid_payload`; 3. a player
+ * entity -> else `not_found`; 4. speed: `setSpeedFactor(ctx, entity, speedFactor, 'gm')` (a running
+ * path is re-timed); health: `setEndless` (fills HP and MP of a living character); one hit:
+ * `setOneHit`; 5. `gm.super_changed` when something changed. Idempotent, also while dead.
+ */
+export const superCommand: CommandHandler<SuperPayload> = {
+  type: GM_COMMANDS.super,
+  handle(command, ctx) {
+    if (command.actor !== null) return { ok: false, reason: GM_ERRORS.forbidden };
+    const parsed = SuperPayloadSchema.safeParse(command.payload);
+    if (!parsed.success) return { ok: false, reason: GM_ERRORS.invalid_payload };
+    const { entity, speedFactor, health, oneHit } = parsed.data;
+    const { world } = ctx;
+    if (!world.exists(entity) || !world.has(entity, Player)) {
+      return { ok: false, reason: GM_ERRORS.not_found };
+    }
+    const before = world.get(entity, SuperMode) ?? SUPER_MODE_OFF;
+    if (
+      before.speedFactor === speedFactor &&
+      before.health === health &&
+      before.oneHit === oneHit
+    ) {
+      return { ok: true };
+    }
+    if (speedFactor === 1 && !health && !oneHit) world.remove(entity, SuperMode);
+    else world.add(entity, SuperMode, { speedFactor, health, oneHit });
+    setSpeedFactor(ctx, entity, speedFactor, SPEED_SOURCE);
+    if (health !== before.health) setEndless(ctx, entity, health);
+    if (oneHit !== before.oneHit) setOneHit(ctx, entity, oneHit);
+    ctx.bus.emit('gm.super_changed', { entity, speedFactor, health, oneHit });
     return { ok: true };
   },
 };

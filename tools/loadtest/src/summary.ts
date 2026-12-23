@@ -17,7 +17,7 @@ import {
   type SteerCounters,
   type SteerDesyncStats,
 } from './steer';
-import type { WalkCounters } from './walk';
+import { emptyWalkCounters, type WalkCounters } from './walk';
 import type { SpreadCounters, SpreadRegion } from './world-routes';
 
 /** What one bot reports at the end of the run. */
@@ -74,14 +74,8 @@ export interface RunSummary {
   failed: number;
   /** Failure reasons with counts. */
   failures: Record<string, number>;
-  moves: {
-    sent: number;
-    paths: number;
-    /** M4.2: paths cut to max_path_length_m (long detours); `detour` refusals are in `rejected`. */
-    partial: number;
-    rejected: Record<string, number>;
-    unanswered: number;
-  };
+  /** Summed walk counters (M4.15: also long walks: `routes`, `legs`, how they ended). */
+  moves: WalkCounters;
   /** Summed combat counters of all bots (not part of the verdict). */
   combat: CombatCounters;
   /** M4.5: summed path speeds; `other` > 0 fails `--assert-aoi`. */
@@ -114,6 +108,9 @@ export interface RunSummary {
   total: Distribution;
   /** Tick p99 over the run in ms (null: no metrics, no observations or the fetch failed). */
   tickP99Ms: number | null;
+  /** M4.15: tick p95 and p95 of the path search time per tick (ms; only with `--metrics-url`). */
+  tickP95Ms?: number | null;
+  searchTickP95Ms?: number | null;
   metricsError?: string;
   /** M6.2: highest server RSS seen during the run (bytes; only with `--metrics-url`). */
   rssPeakBytes?: number;
@@ -166,12 +163,13 @@ export function summarize(
     metricsError?: string;
     durationS: number;
     rssPeakBytes?: number;
+    tickP95Ms?: number | null;
+    searchTickP95Ms?: number | null;
   },
 ): RunSummary {
   const failures: Record<string, number> = {};
   const errors: Record<string, number> = {};
-  const rejected: Record<string, number> = {};
-  const moves = { sent: 0, paths: 0, partial: 0, rejected, unanswered: 0 };
+  const moves = emptyWalkCounters();
   const combat: CombatCounters = {
     attacks: 0,
     started: 0,
@@ -209,7 +207,12 @@ export function summarize(
     if (!report.joined)
       failures[report.failure ?? 'unknown'] = (failures[report.failure ?? 'unknown'] ?? 0) + 1;
     addCounts(errors, report.errors);
-    addCounts(rejected, report.walk.rejected);
+    addCounts(moves.rejected, report.walk.rejected);
+    addCounts(moves.routeEnded, report.walk.routeEnded);
+    moves.routes += report.walk.routes;
+    moves.legs += report.walk.legs;
+    moves.routesArrived += report.walk.routesArrived;
+    moves.routesStuck += report.walk.routesStuck;
     moves.sent += report.walk.sent;
     moves.paths += report.walk.paths;
     moves.partial += report.walk.partial;
@@ -255,6 +258,8 @@ export function summarize(
   };
   if (extra.metricsError !== undefined) summary.metricsError = extra.metricsError;
   if (extra.rssPeakBytes !== undefined) summary.rssPeakBytes = extra.rssPeakBytes;
+  if (extra.tickP95Ms !== undefined) summary.tickP95Ms = extra.tickP95Ms;
+  if (extra.searchTickP95Ms !== undefined) summary.searchTickP95Ms = extra.searchTickP95Ms;
   // M6.2 `--spread`: present only when some bot spread.
   const spreading = reports.filter((r) => r.spread !== undefined);
   if (spreading.length > 0) {
@@ -292,7 +297,12 @@ export interface VerdictOptions {
   chatPerMinute?: number;
   /** M5 `--loot`: revision gaps, `failed` pickups and inventory rejections are failures. */
   loot?: boolean;
+  /** M4.15 `--far`: refused clicks, legs planned too late and stops on the way are failures. */
+  far?: boolean;
 }
+
+/** M4.15 `--far`: `move_rejected` reasons that must not happen on reachable targets of the zone. */
+const FAR_REJECTIONS = ['busy', 'too_far', 'detour', 'unreachable'] as const;
 
 /** Reasons the run failed (empty = success, exit 0). */
 export function verdict(summary: RunSummary, options: VerdictOptions): string[] {
@@ -371,6 +381,22 @@ export function verdict(summary: RunSummary, options: VerdictOptions): string[] 
       );
     }
   }
+  if (options.far === true) {
+    const { moves } = summary;
+    const refused = FAR_REJECTIONS.filter((reason) => (moves.rejected[reason] ?? 0) > 0);
+    if (refused.length > 0) {
+      problems.push(
+        `long walks: refused ${refused.map((r) => `${r} ${moves.rejected[r]}`).join(', ')}`,
+      );
+    }
+    if (moves.routes === 0) problems.push('long walks: none started');
+    if ((moves.routeEnded.interrupted ?? 0) > 0) {
+      problems.push(`long walks: ${moves.routeEnded.interrupted} interrupted (leg not planned)`);
+    }
+    if (moves.routesStuck > 0) {
+      problems.push(`long walks: ${moves.routesStuck} stopped before their destination`);
+    }
+  }
   if (options.maxTickP99Ms !== undefined) {
     if (summary.tickP99Ms === null) {
       problems.push(
@@ -406,6 +432,13 @@ export function formatSummary(summary: RunSummary): string[] {
       `${rejectedTotal} rejected` +
       (rejectedTotal > 0 ? ` (${counts(summary.moves.rejected)})` : '') +
       `, detour ${summary.moves.rejected.detour ?? 0}, ${summary.moves.unanswered} unanswered`,
+    ...(summary.moves.routes > 0
+      ? [
+          `long walks: ${summary.moves.routes} started, ${summary.moves.legs} next legs, ` +
+            `${summary.moves.routesArrived} arrived, ${summary.moves.routesStuck} stuck, ` +
+            `given up ${counts(summary.moves.routeEnded)}`,
+        ]
+      : []),
     `combat: ${summary.combat.attacks} attacks (${summary.combat.started} started), ` +
       `${summary.combat.kills} kills, ${summary.combat.deaths} deaths, ` +
       `${summary.combat.respawns} respawns, rejected ${counts(summary.combat.rejected)}`,
@@ -474,8 +507,17 @@ export function formatSummary(summary: RunSummary): string[] {
   if (summary.rssPeakBytes !== undefined) {
     lines.push(`server RSS peak: ${(summary.rssPeakBytes / (1024 * 1024)).toFixed(0)} MiB`);
   }
-  if (summary.tickP99Ms !== null) lines.push(`tick p99: ${summary.tickP99Ms.toFixed(2)} ms`);
-  else if (summary.metricsError) lines.push(`tick p99: unavailable (${summary.metricsError})`);
+  if (summary.tickP99Ms !== null) {
+    const p95 = summary.tickP95Ms;
+    const search = summary.searchTickP95Ms;
+    lines.push(
+      `tick p99: ${summary.tickP99Ms.toFixed(2)} ms` +
+        (typeof p95 === 'number' ? `, p95: ${p95.toFixed(2)} ms` : '') +
+        (typeof search === 'number' ? `, path search per tick p95: ${search.toFixed(2)} ms` : ''),
+    );
+  }
+  if (summary.tickP99Ms === null && summary.metricsError)
+    lines.push(`tick p99: unavailable (${summary.metricsError})`);
   lines.push(`duration: ${summary.durationS.toFixed(1)} s`);
   return lines;
 }

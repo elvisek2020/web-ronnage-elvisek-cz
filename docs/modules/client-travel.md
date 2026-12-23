@@ -1,11 +1,12 @@
-# Cestovní kameny a objevy v klientovi (`apps/client/src/ui/travel`, M6.2)
+# Cestovní kameny a objevy v klientovi (`apps/client/src/ui/travel`, M6.2, M4.13)
 
 > Nejde o herní modul simulace, ale o část klienta: panel cestovního kamene, pruh sesílání cesty,
-> oznámení objevů, řádky Deníku a napojení na atlas. Pravidla (objev do 8 m, cesta od kamene do
+> oznámení objevů, řádky Deníku, napojení na atlas a od M4.13 popisek nad každým kamenem. Pravidla (objev do 8 m, cesta od kamene do
 > 5 m, 4 s sesílání, 60 s nabíjení, přistání v kruhu 2–4 m, body oživení) jsou na serveru, viz
 > sim moduly [discovery.md](discovery.md) a [travel.md](travel.md), protokol a rozhodnutí
 > [ADR 0040](../adr/0040-waystones-discovery.md), specifikace
-> [docs/milestones/M6.2.md](../milestones/M6.2.md) §5, §12.2. Atlas: [client-world-map.md](client-world-map.md).
+> [docs/milestones/M6.2.md](../milestones/M6.2.md) §5, §12.2 a
+> [docs/milestones/M4.13.md](../milestones/M4.13.md) §5.1, §5.2. Atlas: [client-world-map.md](client-world-map.md).
 
 ## Zprávy (`net/world-messages.ts`)
 
@@ -45,12 +46,12 @@ světového HUD, kam se připojí panel, pruh, závoj a oznámení), `guide` (`_
 aplikace předá `App.toggleMap`, takže průvodce prvními kroky i tlačítka oken o mapě vědí jako
 u klávesy), `selfPose()`, `mapKey()` a nepovinné `effects`:
 
-| Efekt                       | Kdo ho dodá                                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `awaken(id)`                | `WorldView.playWaystoneAwakening(id)` (W3/W4: runový kruh, sloup světla); chybí-li, přeskočí se        |
-| `vista(yaw, tilt, dist, 6)` | `CameraRig.playVista(...)` (W4, 6 s oddálení kamery u vyhlídky); chybí-li, přeskočí se                 |
-| `chime()`                   | `audio.levelUp()` (zvon u probuzeného kamene)                                                          |
-| `discovered(ids)`           | `WorldView.setDiscoveredWaystoneIds(ids)` po každé změně objevů: paprsky známých kamenů jsou tyrkysové |
+| Efekt                       | Kdo ho dodá                                                                                                                                |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `awaken(id)`                | `WorldView.playWaystoneAwakening(id)` (W3/W4: runový kruh, sloup světla); chybí-li, přeskočí se                                            |
+| `vista(yaw, tilt, dist, 6)` | `CameraRig.playVista(...)` (W4, 6 s oddálení kamery u vyhlídky); chybí-li, přeskočí se                                                     |
+| `chime()`                   | `audio.levelUp()` (zvon u probuzeného kamene)                                                                                              |
+| `discovered(ids)`           | `WorldView.setDiscoveredWaystoneIds(ids)` po každé změně objevů: paprsky známých kamenů jsou tyrkysové a (M4.13) popisek kamene změní stav |
 
 Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.playVista`. Metody `WorldTravel`: `setZone(zone)` (po `welcome`),
 `setRoom(room)`, `travelTo(id)` (panel, atlas), `setDead(dead)` (z vlastního `dead`), `setActive`,
@@ -60,21 +61,29 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
 
 - **Panel cestovního kamene** vpravo pod minimapou, jen když postava stojí u objeveného kamene
   (a nesesílá): seznam všech kamenů zóny (objevené jsou tlačítka s doporučenými úrovněmi kraje,
-  neobjevené ztlumené, „Tady stojíš“), řádek nabíjení s odpočtem (tlačítka jsou pak vypnutá)
+  neobjevené ztlumené, „Jsi tady“), řádek nabíjení s odpočtem (tlačítka jsou pak vypnutá)
   a tlačítko „Mapa světa (M)“ (po kliknutí myší si nenechá fokus, jako tlačítka oken). Řádek nabíjení je nad seznamem, aby byl vidět i na nízkém okně.
-- **Umístění panelu (jediné pravidlo):** panel patří do sloupce minimapy a nikdy z něj nevyčnívá.
-  Začíná pod podstavcem minimapy (`--topright-bottom` v `styles/hud-layout.css`: 250 px, se
-  skrytou mapou 44 px), je široký 184 px (8 px od pravého okraje) a končí 10 px nad spodním
-  celkem (tokeny `--bar-h`, `--medal`, `--vital-bar-gap`, `--cluster-stacked` z `gauges.css`);
-  delší obsah se posouvá uvnitř. Kniha dovedností (vpravo 204 px), inventář (vpravo 200 px),
-  nápisy uprostřed (220 px volných po stranách) i panel postavy (vlevo) tak zůstanou vedle něj
-  a pro otevřená okna není potřeba žádná výjimka. Výška okna se dělí `--ui-scale`; když na panel
-  zbývá méně než 200 px (1280 × 720 při měřítku 1,4), schová se věta s nápovědou, ať je místo pro
-  kameny. Popisky světa pod panelem slábnou (`hud-occluders.ts`).
+- **Šířka panelu (M4.13):** 23,5 % místní šířky HUD (`--hud-width`), nejméně 184 a nejvýš 300 px,
+  takže od okna 1280 px při měřítku 1 je každý kámen i nadpis na jednom řádku; v užším HUD se stav
+  zalomí pod název. **Jediné pravidlo pro otevřená okna:** s otevřenou knihou dovedností (vpravo
+  204 px) nebo oknem postavy (vpravo 200 px, M4.14) je panel zpátky ve sloupci minimapy (184 px, `:has()`
+  v `travel.css`), takže obě okna zůstávají na svém místě (pod místní šířkou 1100 px okno postavy
+  panel zakryje). Na nízkém okně (`--travel-roomy` 0) má pak
+  nadpis jen název kamene; část „Cestovní kámen ·“ (`.travel-panel__kind`) zůstává pro čtečky.
+- **Umístění panelu:** 8 px od pravého okraje, začíná pod podstavcem minimapy (`--topright-bottom`
+  v `styles/hud-layout.css`: 250 px, se skrytou mapou 44 px) a končí 10 px nad spodním celkem
+  (tokeny `--bar-h`, `--medal`, `--vital-bar-gap`, `--cluster-stacked` z `gauges.css`). Všech devět
+  kamenů je vidět bez posouvání i na 1280 × 720: když na panel zbývá méně než 400 px
+  (`--travel-roomy`, schod 0/1 px), schová se věta s nápovědou a řádky se sníží z 28 na 24 px. Posouvá
+  se jen při větším měřítku rozhraní a na 1280 × 720 po dobu nabíjení (řádek
+  s odpočtem); nadpis a vycentrované tlačítko „Mapa světa“ zůstávají vidět. Všechny tři druhy řádků mají
+  stejné rozměry, takže názvy i pravý sloupec lícují. Výška okna se dělí `--ui-scale`.
+  Popisky světa pod panelem mizí (`hud-occluders.ts`).
 - Spustí-li se cesta z atlasu, atlas se zavře (je vidět postava a pruh).
 - **Pruh sesílání** nad ukazateli života a many a dvěma řádky vlastních efektů, ve svislé ose
-  lišty akcí (tokeny `gauges.css`, tedy vpravo od chatu, i když se celek skládá pod něj) a vlevo
-  od sloupce minimapy, široký 200–440 px: tyrkysová náplň běží kompozitorem (CSS transition přes
+  spodního celku, tedy medailonu úrovně (M4.13: střed lišty akcí plus polovina bloku tlačítek oken;
+  tokeny `gauges.css`, tedy vpravo od chatu, i když se celek skládá pod něj) a vlevo od sloupce
+  minimapy, široký 200–440 px: tyrkysová náplň běží kompozitorem (CSS transition přes
   zbývající čas), třpyt, název cíle a nápověda „Pohyb, útok nebo zásah cestu přeruší.“
 - **Závoj obrazovky**: během sesílání pulzující tyrkysová vinětace, při příchodu krátký záblesk.
 - **Oznámení objevu** nahoře uprostřed: otáčející se runový kruh s kamenem, „OBJEV“, název
@@ -86,6 +95,26 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
 
 Žádný prvek dřívějších milníků (koule, lišta akcí, kniha dovedností, lobby, kořist, menu
 správce) se nemění.
+
+## Popisek nad kamenem (M4.13, `render/waystone-labels.ts`)
+
+`WaystoneLabels` drží jeden `CSS2DObject` na každý kámen zóny ze světového průvodce
+(`__WORLD_GUIDE__`, `zones[zóna].waystones`), vytvořený jednou na zónu (`WorldView.placeZone`,
+`ZoneLayout.id`). Kotva je 0,3 m nad vrcholem kamene (výška terénu a 3,2 m
+z `DEFAULT_PROP_SIZE.waystone`), stejná mezera jako u jmenovky postavy.
+
+- **Text:** název kamene a pod ním „Cestovní kámen“ (`ui.waystone_label.known`), nebo „Neobjevený
+  kámen“ (`ui.waystone_label.unknown`). Známý je kámen z `discoveries` nebo `knownByDefault`
+  (Lipovec); stav chodí stávající cestou `WorldView.setDiscoveredWaystoneIds`, takže se po objevu
+  přepne hned.
+- **Vzhled:** `.nameplate.nameplate--waystone` v `ui/travel/travel.css`: tyrkysový rámeček a plný
+  kosočtverec, neobjevený (`nameplate--waystone-unknown`) šedý s dutým kosočtvercem, takže barva
+  není jediný rozdíl. Popisek nikdy nebere myš (`pointer-events: none`).
+- **Kdy je vidět:** do `NAMEPLATE_MAX_DISTANCE_M` (40 m) od vlastní postavy, na každé kvalitě
+  grafiky. Bez vlastní postavy (odchod ze světa, ztráta spojení) zmizí hned (`hide()`). Režim
+  fotografie ho nemá (nepoužívá `WorldView`).
+- **Rozestup:** účastní se `NameplateDeclutter` se zápornými id (−1 − pořadí kamene, id entit jsou
+  kladná) a prioritou `other`; pod prvky HUD zmizí jako ostatní popisky.
 
 ## Napojení v `app.ts` (řádky `// M6.2`)
 
@@ -99,4 +128,7 @@ orientační HUD, `travel.setZone` v `onWelcome`, `travel.setRoom` v `onRoom`,
 `net/world-messages.test.ts` (tvary, záložní důvody, odběr a jeho umlčení, schéma záměru),
 `ui/travel/travel-model.test.ts` (objevy a jejich prezentace, sesílání a příchod, přerušení,
 zamítnutí, kámen u postavy, předkontrola, řádek o oživení). E2E `pnpm e2e -- world` ověřuje celý
-tok proti serveru (objevy, cestu, nabíjení, objevy po novém přihlášení).
+tok proti serveru (objevy, cestu, nabíjení, objevy po novém přihlášení). M4.13:
+`render/waystone-labels.test.ts` (vzdálenost 40 m, stav a jeho přepnutí, záporná id, výměna zóny,
+`hide()`) a `ui/travel/travel-css.test.ts` (šířka panelu a pravidlo pro otevřená okna, osa pruhu,
+popisek bez myši).

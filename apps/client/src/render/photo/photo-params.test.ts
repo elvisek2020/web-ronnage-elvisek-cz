@@ -28,6 +28,9 @@ describe('photo mode URL contract (M6.2)', () => {
     const params = parsePhotoParams('?debug=photo&tilt=0&dist=99999&weather=snow&figure=dance');
     expect(params?.view).toBe('custom');
     expect(params?.tilt).toBe(2);
+    // M4.14: 90 = straight down.
+    expect(parsePhotoParams('?debug=photo&tilt=90')?.tilt).toBe(90);
+    expect(parsePhotoParams('?debug=photo&tilt=120')?.tilt).toBe(90);
     expect(params?.dist).toBe(900);
     expect(params?.weather).toBe('clear');
     expect(params?.figure).toBe('none');

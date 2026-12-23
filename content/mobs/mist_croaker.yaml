@@ -1,0 +1,24 @@
+# M4.13 (marsh, docs/milestones/M4.13.md §3.3): Mist croaker: sits in the peat pools and minds its own business.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# frog, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.mist_croaker
+name_key: mob.mist_croaker.name
+level: 9
+appearance: { model: frog, color: '#7d8a72', scale: 1 }
+stats:
+  {
+    hp: 365,
+    mp: 0,
+    patk: 24,
+    pdef: 23,
+    matk: 0,
+    mdef: 19,
+    atk_speed: 0.9,
+    move_speed: 4,
+    attack_range: 1.4,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 26 }
+xp: 435
+sp: 36
+drop_table: drop.mist_croaker
+respawn_s: 30

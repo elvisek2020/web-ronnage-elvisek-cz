@@ -74,6 +74,7 @@ import {
 import { checkEvents } from './events';
 import { checkInventoryContent } from './inventory';
 import { checkModeration } from './moderation';
+import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
 import { checkDiscoveryLimits } from './world-limits';
@@ -199,13 +200,26 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   const loaded = collections as LoadedCollections;
   checkReferences(loaded, invalidIds, issues);
   checkZoneMaps(loaded, maps, invalidMapIds, issues);
-  // M6.2 (docs/milestones/M6.2.md §3.10): waystones, respawn points, slopes, mob area rules.
+  // M6.2 (docs/milestones/M6.2.md §3.10): waystones, respawn points, slopes, mob area rules;
+  // M4.13 §3.2: circle spawns and the mob ceiling of a zone.
   issues.push(
-    ...checkWorldRules({ zones: loaded.zones, maps, balance: balance?.value, invalidMapIds }),
+    ...checkWorldRules({
+      zones: loaded.zones,
+      maps,
+      balance: balance?.value,
+      invalidMapIds,
+      mobs: loaded.mobs,
+    }),
   );
   if (atmosphereVisuals) issues.push(...checkAtmosphere(atmosphereVisuals));
   if (balance) checkBalanceBounds(loaded, balance.value, issues);
   if (balance) checkProtocolLimits(loaded, balance, issues);
+  // M4.15 (docs/milestones/M4.15.md §7): long walks fit the other movement limits and the zones.
+  if (balance) {
+    issues.push(
+      ...checkRouteRules(balance, loaded.zones.values(), moderation?.value.gm.super_speed_factor),
+    );
+  }
   // M6.2 review fix: waystones and discoverable areas fit the `discoveries` message.
   issues.push(...checkDiscoveryLimits(loaded.zones.values()));
   if (balance) checkXpTable(balance, issues);

@@ -1,0 +1,30 @@
+# M4.13 (lake, docs/milestones/M4.13.md §3.3): Shore doe: drinks at the quiet shore, takes fright when hurt.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# deer, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.shore_doe
+name_key: mob.shore_doe.name
+level: 9
+appearance: { model: deer, color: '#a88a63', scale: 1.05 }
+stats:
+  {
+    hp: 350,
+    mp: 0,
+    patk: 23,
+    pdef: 23,
+    matk: 0,
+    mdef: 19,
+    atk_speed: 1,
+    move_speed: 6,
+    attack_range: 1.8,
+  }
+ai:
+  {
+    type: passive,
+    aggro_range: 0,
+    leash_range: 26,
+    flee: { hp_pct: 0.35, distance_m: 8, speed_factor: 1.3 },
+  }
+xp: 435
+sp: 36
+drop_table: drop.shore_doe
+respawn_s: 30

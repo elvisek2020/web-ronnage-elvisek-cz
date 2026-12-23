@@ -27,6 +27,24 @@ export interface MovePath {
    * Such paths keep their speed when the entity's `SpeedFactor` changes (no re-timing).
    */
   fixedSpeed?: boolean;
+  /**
+   * M4.15 (ADR 0048): the rest of a long walk beyond the last waypoint (own `move_to` only). Absent
+   * = the last waypoint is the destination. It lives inside the path, so whatever replaces or
+   * removes the path ends the route too. `movement.route` appends the next leg while walking.
+   */
+  route?: PathRoute;
+}
+
+/** M4.15: the not yet planned rest of a walk (docs/modules/movement.md, „Dlouhé cesty“). */
+export interface PathRoute {
+  /** Destination (snapped, walkable). */
+  goal: Waypoint;
+  /** Nodes of the zone's `RouteGraph` from the start's part to the goal's part. Never mutated. */
+  nodes: readonly number[];
+  /** Index into `nodes` the next leg starts with. */
+  next: number;
+  /** Estimated metres from the last waypoint to `goal`. */
+  remainingM: number;
 }
 
 export const MovePath = defineComponent<MovePath>('movement.path');
@@ -97,8 +115,8 @@ export const SpeedFactor = defineComponent<SpeedFactor>('movement.speed_factor')
 
 /**
  * M7 (ADR 0031 §5): the factor of each source of `SpeedFactor` (`locomotion` = running,
- * `effects` = buffs/slows). `SpeedFactor.factor` is their product in source-id order (`effects`
- * before `locomotion`), clamped to `SPEED_FACTOR_RANGE`. Private to `movement`; written only
+ * `effects` = buffs/slows, M4.15 `gm` = staff super mode). `SpeedFactor.factor` is their product in source-id order (`effects`
+ * before `gm` before `locomotion`), clamped to `SPEED_FACTOR_LIMITS`. Private to `movement`; written only
  * through `setSpeedFactor`.
  */
 export interface SpeedSources {

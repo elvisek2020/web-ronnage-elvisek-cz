@@ -23,15 +23,18 @@
  * shared `stepWithCollision` against the zone's collision grid, the same code as the server) and
  * reconciled with every `steer_ack` (rebase on the server position, replay of the later steps). A
  * reconciliation never jumps: the shift of the predicted head goes into a visual offset that decays
- * with `RECONCILE_RATE` (a shift above `STEER_SNAP_M` snaps). State samples are ignored while
+ * with `RECONCILE_RATE` (an offset above `SNAP_ERROR_M` snaps). State samples are ignored while
  * steering, except a guard: no ack for `STEER_GUARD_ACK_S` and drawn more than `STEER_GUARD_M`
  * from the server position = snap to it and stand. After a `null` intent (keys released) the figure stands in steer mode until that
  * intent's ack arrives (then `idle`) or `STEER_STAND_TIMEOUT_S` passes. Without a collision grid
  * (not loaded yet) steering is not predicted: the figure blends to the server position (`idle`).
+ *
+ * M4.15 (docs/milestones/M4.15.md §6.3, §7.2, ADR 0048): `extend` takes the next leg of a long walk
+ * without a stop, and the jump thresholds grow with the speed (`errorLimitM`): at the 27 m/s of the
+ * staff super mode the server position is several metres behind the drawn one all the time.
  */
 import {
   SteerPredictor,
-  STEER_SNAP_M,
   type CollisionGrid,
   type SteerAckSample,
   type SteerReconcileResult,
@@ -48,6 +51,8 @@ export const FOLLOW_LEAD_S = 0.35;
 export const RECONCILE_RATE = 8;
 /** Beyond this error (m) the figure jumps to the server position. */
 export const SNAP_ERROR_M = 3;
+/** Seconds of movement a correction may span before it becomes a jump (`errorLimitM`). */
+export const ERROR_LIMIT_S = 0.35;
 /** Idle figures closer than this (m) to the server position are left alone. */
 export const IDLE_TOLERANCE_M = 0.05;
 /** Displayed speed (m/s) above which the figure counts as walking (walk animation). */
@@ -60,7 +65,7 @@ const END_MATCH_M = 0.25;
 export const STEER_GUARD_M = 6;
 /**
  * …but only when no `steer_ack` arrived for this long (s): while acks flow, the reconciliation
- * itself corrects (and snaps above `STEER_SNAP_M`), and the state may lag the prediction by
+ * itself corrects (and snaps above `SNAP_ERROR_M`), and the state may lag the prediction by
  * speed × (round trip + patch interval), several metres at a high ping.
  */
 export const STEER_GUARD_ACK_S = 1.5;
@@ -68,6 +73,14 @@ export const STEER_GUARD_ACK_S = 1.5;
 export const STEER_STAND_TIMEOUT_S = 1;
 /** M4.6: server tick length used until `setTickMs` (10 Hz). */
 const DEFAULT_TICK_MS = 100;
+
+/**
+ * M4.15: how far (m) the drawn figure may be off before it jumps instead of blending: `baseM`, or
+ * `ERROR_LIMIT_S` of movement when the character is faster than that.
+ */
+export function errorLimitM(baseM: number, speedMps: number): number {
+  return Math.max(baseM, ERROR_LIMIT_S * speedMps);
+}
 
 export type SelfMotionMode = 'idle' | 'follow' | 'steer';
 
@@ -97,6 +110,8 @@ export class SelfMotion {
   /** `seq` of the path being followed (may be older than `seq` while a newer intent waits). */
   private pathSeq: number | null = null;
   private pathSpeed = 0;
+  /** M4.15: speed of the newest movement (path or steering intent), for `errorLimitM`. */
+  private motionSpeed = 0;
   private s = 0;
   private offsetX = 0;
   private offsetZ = 0;
@@ -153,6 +168,7 @@ export class SelfMotion {
     this.initialized = true;
     this.walking = false;
     this.modeValue = 'idle';
+    this.motionSpeed = 0;
     this.pendingFor = null;
     this.path = null;
     this.pathSeq = null;
@@ -219,11 +235,32 @@ export class SelfMotion {
    * figure goes on along the re-timed path at the new speed. Anything else is ignored (false).
    */
   retime(points: readonly number[], speed: number, seq: number): boolean {
-    if (seq === this.seq) return this.follow(points, speed, seq);
-    if (!this.initialized || this.modeValue !== 'follow' || seq !== this.pathSeq) return false;
+    return this.continueAlong(points, speed, seq);
+  }
+
+  /**
+   * M4.15 (ADR 0048): the server appended the next leg to the walk `seq` (`path {extended}`): the
+   * rest of the current leg and the new one, from where the server stands. The figure goes on from
+   * where it is drawn, without a stop. Like `retime` it also applies while a newer intent waits
+   * for its answer (that intent stays pending); a walk that is over is ignored (false).
+   */
+  extend(points: readonly number[], speed: number, seq: number): boolean {
+    return this.continueAlong(points, speed, seq);
+  }
+
+  /** The walk `seq` goes on along `points` (which start where the server stands). */
+  private continueAlong(points: readonly number[], speed: number, seq: number): boolean {
+    const walking = this.modeValue === 'follow' && seq === this.pathSeq;
+    if (!walking) return this.follow(points, speed, seq);
     const path = Polyline.fromFlat(points);
     if (!path) return false;
-    this.adopt(path, speed, seq);
+    if (seq === this.seq) this.pendingFor = null;
+    // The figure may be ahead of the server by the lead band, measured ALONG the path: around a
+    // corner that is more than the straight distance from the start of the new points.
+    const before = this.motionSpeed;
+    this.adopt(path, speed, seq, Math.max(this.pathSpeed, speed) * FOLLOW_LEAD_S + 1);
+    // Slowed down: the lead of the faster walk is blended away, never a jump back.
+    this.motionSpeed = Math.max(before, this.motionSpeed);
     return true;
   }
 
@@ -293,6 +330,7 @@ export class SelfMotion {
       this.enterSteer(predictor);
     }
     this.steerSeq = seq;
+    this.motionSpeed = speedMps;
     predictor.setIntent(seq, angle, speedMps);
     this.standingFor = angle === null ? 0 : null;
     return true;
@@ -300,7 +338,10 @@ export class SelfMotion {
 
   /** New speed for the current steering intent (run lockout from `run_state`). */
   steerSpeed(speedMps: number): void {
-    if (this.modeValue === 'steer') this.predictor?.setSpeed(speedMps);
+    if (this.modeValue !== 'steer') return;
+    // A slower speed must not turn the corrections of the faster steps still under way into jumps.
+    this.motionSpeed = Math.max(this.motionSpeed, speedMps);
+    this.predictor?.setSpeed(speedMps);
   }
 
   /**
@@ -313,14 +354,10 @@ export class SelfMotion {
     if (this.modeValue !== 'steer' || !predictor) return null;
     const result = predictor.reconcile(ack);
     this.sinceAckS = 0;
-    if (result.snapped) {
-      this.offsetX = 0;
-      this.offsetZ = 0;
-    } else {
-      this.offsetX -= result.shiftX;
-      this.offsetZ -= result.shiftZ;
-    }
-    if (Math.hypot(this.offsetX, this.offsetZ) > STEER_SNAP_M) {
+    // The predictor's own `snapped` knows only the fixed limit; M4.15 decides here with the speed.
+    this.offsetX -= result.shiftX;
+    this.offsetZ -= result.shiftZ;
+    if (Math.hypot(this.offsetX, this.offsetZ) > this.snapLimitM) {
       this.offsetX = 0;
       this.offsetZ = 0;
     }
@@ -348,7 +385,7 @@ export class SelfMotion {
     const start = predictor.position;
     this.offsetX = this.x - start.x;
     this.offsetZ = this.z - start.z;
-    if (Math.hypot(this.offsetX, this.offsetZ) > SNAP_ERROR_M) {
+    if (Math.hypot(this.offsetX, this.offsetZ) > this.snapLimitM) {
       this.offsetX = 0;
       this.offsetZ = 0;
     }
@@ -376,7 +413,7 @@ export class SelfMotion {
     if (
       auth &&
       this.sinceAckS > STEER_GUARD_ACK_S &&
-      Math.hypot(x - auth.x, z - auth.z) > STEER_GUARD_M
+      Math.hypot(x - auth.x, z - auth.z) > errorLimitM(STEER_GUARD_M, this.motionSpeed)
     ) {
       this.snapTo(auth);
       this.walking = false;
@@ -391,6 +428,11 @@ export class SelfMotion {
       this.standingFor += dtS;
       if (this.standingFor > STEER_STAND_TIMEOUT_S) this.toIdle();
     }
+  }
+
+  /** Beyond this error (m) the figure jumps (`SNAP_ERROR_M`, more at a high speed). */
+  private get snapLimitM(): number {
+    return errorLimitM(SNAP_ERROR_M, this.motionSpeed);
   }
 
   private leaveSteer(): void {
@@ -436,7 +478,7 @@ export class SelfMotion {
     } else {
       const maxLead = this.pathSpeed * FOLLOW_LEAD_S;
       const server = path.project(auth.x, auth.z);
-      if (server.distance > SNAP_ERROR_M) {
+      if (server.distance > this.snapLimitM) {
         // The server is somewhere else entirely: this path no longer describes it.
         this.snapTo(auth);
         return;
@@ -451,7 +493,7 @@ export class SelfMotion {
       const error =
         Math.sqrt((drawn.x + this.offsetX - auth.x) ** 2 + (drawn.z + this.offsetZ - auth.z) ** 2) -
         Math.min(Math.max(this.s - server.s, 0), maxLead);
-      if (error > SNAP_ERROR_M) {
+      if (error > this.snapLimitM) {
         this.s = server.s;
         this.offsetX = 0;
         this.offsetZ = 0;
@@ -483,7 +525,7 @@ export class SelfMotion {
     const dx = auth.x - this.x;
     const dz = auth.z - this.z;
     const distance = Math.sqrt(dx * dx + dz * dz);
-    if (distance > SNAP_ERROR_M) {
+    if (distance > this.snapLimitM) {
       this.snapTo(auth);
       return;
     }
@@ -495,15 +537,16 @@ export class SelfMotion {
     if (!auth.moving && distance <= IDLE_TOLERANCE_M) this.heading = auth.heading;
   }
 
-  private adopt(path: Polyline, speed: number, seq: number): void {
+  private adopt(path: Polyline, speed: number, seq: number, leadM = 0): void {
     this.path = path;
     this.pathSeq = seq;
     this.pathSpeed = Number.isFinite(speed) && speed > 0 ? speed : this.speed;
+    this.motionSpeed = this.pathSpeed;
     // The path starts where the server stood when it planned it; the figure is drawn at or close
     // behind/ahead of that point (lead band), so only the start of the path is searched.
     const start = path.points[0] as GroundPoint;
     const fromStart = Math.sqrt((this.x - start.x) ** 2 + (this.z - start.z) ** 2);
-    this.enterFollow(fromStart + 0.5);
+    this.enterFollow(Math.max(fromStart + 0.5, leadM));
   }
 
   private enterFollow(maxS: number): void {
@@ -515,7 +558,7 @@ export class SelfMotion {
     this.offsetX = this.x - point.x;
     this.offsetZ = this.z - point.z;
     this.serverWalked = false;
-    if (projection.distance > SNAP_ERROR_M) {
+    if (projection.distance > this.snapLimitM) {
       this.offsetX = 0;
       this.offsetZ = 0;
       this.x = point.x;

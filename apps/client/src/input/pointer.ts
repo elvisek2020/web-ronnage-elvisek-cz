@@ -14,8 +14,9 @@
  * (ray-marched, `groundPointFromRay`). Clicks on HUD panels never reach the canvas; only clicks whose
  * target is the canvas itself count, except (M5 × M4.8) a right press on a ground-drop label in the
  * label layer (`data-loot-id`): a right click on it interacts with the drop (pickup), a right drag
- * from it turns the camera and the browser menu stays closed. Esc has its own capture-phase
- * handler (`escape-key.ts`).
+ * from it turns the camera and the browser menu stays closed; and (M4.13) a press on an empty HUD area
+ * that lets the mouse through (`world-through.ts`, the chat's message list), which acts like one on
+ * the canvas under it. Esc has its own capture-phase handler (`escape-key.ts`).
  * M4.5: the keys come from the key binding registry (`keymap.ts`, settings `controls.bindings`)
  * through the pure router in `world-keys.ts`; new actions: run (hold/toggle), zone map, minimap
  * zoom.
@@ -23,6 +24,7 @@
  */
 import { Raycaster, Vector2, type Camera, type Ray } from 'three';
 import { LOOT_LABEL_ID_ATTRIBUTE, isClick } from '../util/targeting';
+import { isWorldThrough } from './world-through';
 import type { ClickAttackMode } from '../settings/settings-schema';
 import {
   leftClickIntent,
@@ -235,8 +237,10 @@ export interface WorldInputTarget {
   tabTarget(): void;
   /** C: open or close the character stats panel (M4). */
   toggleStats(): void;
-  /** M4.5: an overlay (zone map, panel) is open: only the `map` key is processed. */
+  /** M4.5: an overlay (zone map, panel) is open: held keys and the camera rest. */
   overlayOpen(): boolean;
+  /** M4.14: the world map is open: only the `map` key is processed (it closes the map). */
+  mapOpen(): boolean;
   /** M4.5 `map`: open or close the zone map. */
   toggleMap(): void;
   /** M4.5 `minimap_zoom_in` (+1) / `minimap_zoom_out` (-1). */
@@ -298,8 +302,12 @@ export function bindWorldInput(
     lootId: number | null;
   } | null = null;
 
-  const canvasOf = (eventTarget: EventTarget | null): HTMLCanvasElement | null =>
-    eventTarget instanceof HTMLCanvasElement && viewport.contains(eventTarget) ? eventTarget : null;
+  const canvasOf = (eventTarget: EventTarget | null): HTMLCanvasElement | null => {
+    if (eventTarget instanceof HTMLCanvasElement) {
+      return viewport.contains(eventTarget) ? eventTarget : null;
+    }
+    return isWorldThrough(eventTarget) ? viewport.querySelector('canvas') : null;
+  };
 
   const send = (hit: GroundHit | null) => {
     if (hit && target.enabled()) target.moveTo(hit.x, hit.z);
@@ -436,6 +444,23 @@ export function bindWorldInput(
     }
   };
 
+  // M4.13: the HUD is not inside `viewport`; a press on an empty area of it arrives at the window.
+  // A right drag then goes on through the pointer capture of the canvas.
+  const onHudPointerDown = (event: PointerEvent) => {
+    if (isWorldThrough(event.target)) onPointerDown(event);
+  };
+  // Without the browser's own mouse action: a double click would select a word of the nearest line and
+  // every press would focus the list. The focus still leaves a text field, as on the canvas.
+  const onHudMouseDown = (event: MouseEvent) => {
+    if (!isWorldThrough(event.target)) return;
+    event.preventDefault();
+    if (typeof document === 'undefined') return;
+    (document.activeElement as Partial<HTMLElement> | null)?.blur?.();
+  };
+  const onHudContextMenu = (event: MouseEvent) => {
+    if (isWorldThrough(event.target)) event.preventDefault();
+  };
+
   const press = (action: KeyActionId) => {
     switch (action) {
       case 'stop':
@@ -506,7 +531,7 @@ export function bindWorldInput(
         metaKey: event.metaKey,
         typing: isTypingTarget(event.target),
       },
-      { enabled: target.enabled(), overlayOpen: target.overlayOpen() },
+      { enabled: target.enabled(), mapOpen: target.mapOpen() },
     );
     if (decision.preventDefault) event.preventDefault();
     holdsChanged(decision);
@@ -524,6 +549,9 @@ export function bindWorldInput(
   viewport.addEventListener('pointerup', onPointerUp);
   viewport.addEventListener('pointercancel', onPointerUp);
   viewport.addEventListener('contextmenu', onContextMenu);
+  window.addEventListener('pointerdown', onHudPointerDown);
+  window.addEventListener('mousedown', onHudMouseDown);
+  window.addEventListener('contextmenu', onHudContextMenu);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
@@ -546,6 +574,9 @@ export function bindWorldInput(
       viewport.removeEventListener('pointerup', onPointerUp);
       viewport.removeEventListener('pointercancel', onPointerUp);
       viewport.removeEventListener('contextmenu', onContextMenu);
+      window.removeEventListener('pointerdown', onHudPointerDown);
+      window.removeEventListener('mousedown', onHudMouseDown);
+      window.removeEventListener('contextmenu', onHudContextMenu);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);

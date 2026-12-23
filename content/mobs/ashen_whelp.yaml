@@ -17,7 +17,7 @@ stats:
     move_speed: 4.5,
     attack_range: 1.6,
   }
-ai: { type: aggressive, aggro_range: 7, leash_range: 30 }
+ai: { type: aggressive, aggro_range: 7, leash_range: 30, leash_reset: true }
 xp: 20
 sp: 2
 # Not used (event mobs never respawn), required by the schema.

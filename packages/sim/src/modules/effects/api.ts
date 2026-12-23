@@ -3,7 +3,14 @@
  */
 import { composeModifiers, type StatFactors } from '@ronnage/shared';
 import type { EntityId, SimContext, World } from '../../core';
-import { Immobile, setImmobile, setSpeedFactor, stopMoving, stopSteering } from '../movement';
+import {
+  endRoute,
+  Immobile,
+  setImmobile,
+  setSpeedFactor,
+  stopMoving,
+  stopSteering,
+} from '../movement';
 import { Health, isAlive, setRegenFactor, setStatModifiers } from '../vitals';
 import { ActiveEffects } from './components';
 import {
@@ -57,6 +64,8 @@ export function reapplyEffects(ctx: SimContext, entity: EntityId): void {
   const rooted = list.some((effect) => effect.root);
   const immobile = world.get(entity, Immobile);
   if (rooted && !immobile) {
+    // M4.15: a web deals no damage, so nothing else would tell the player why a long walk ended.
+    endRoute(ctx, entity, 'combat');
     stopMoving(ctx, entity, 'halted');
     stopSteering(ctx, entity, 'immobile');
     setImmobile(world, entity, true, EFFECTS_MODULE_ID);

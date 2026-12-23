@@ -20,3 +20,6 @@ export * from './admin';
 export * from './travel';
 // M4.12 (docs/milestones/M4.12.md §3): in-game ban, account lookup, bug report inbox.
 export * from './admin-tools';
+// M4.15 (docs/milestones/M4.15.md): staff test mode, long walks.
+export * from './super-mode';
+export * from './route';

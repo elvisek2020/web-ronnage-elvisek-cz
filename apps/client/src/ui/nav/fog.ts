@@ -90,10 +90,6 @@ export function revealedCount(fog: FogGrid): number {
   return count;
 }
 
-export function clearFog(fog: FogGrid): void {
-  fog.bits.fill(0);
-}
-
 function toBase64(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);

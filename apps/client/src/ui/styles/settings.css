@@ -33,15 +33,7 @@
 .settings__title {
   margin: 0 0 0.75rem;
   /* M4.11 round 2: one title style for every window, the gold serif of the game menu. */
-  font-family: var(
-    --shell-serif,
-    Cinzel,
-    'Iowan Old Style',
-    'Palatino Linotype',
-    Palatino,
-    Georgia,
-    serif
-  );
+  font-family: var(--shell-serif);
   font-weight: 600;
   color: var(--shell-gold, #f3dc9a);
   font-size: 1.5rem;
@@ -213,7 +205,7 @@
 }
 
 @media (width < 560px) {
-  .settings {
+  .settings:not(.settings--embedded) {
     padding: 1rem;
   }
 

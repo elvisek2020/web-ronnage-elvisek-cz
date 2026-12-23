@@ -16,7 +16,7 @@
  * (`interact`: picks up a ground drop (M5), otherwise selects until the M6 NPC dialogue), sitting
  * (`sit` key, HUD button, `/sednout` → `sit {sit}`; the posture comes from `sit_state`, never
  * predicted).
- * M5: inventory and loot (`InventoryController`: panel on `I`, pickup on `G` / label click,
+ * M5: inventory and loot (`InventoryController`: pickup on `G` / label click,
  * loot toasts and Deník lines, ground drops in the view; docs/modules/client-inventory.md).
  * M7 (docs/milestones/M7.md §9, ADR 0031/0032): skills (`skill_use` from the configurable action
  * bar, keys 1–5), the server-side hotbar (`hotbar_set`, drag from the skill book `K`, right click
@@ -32,6 +32,8 @@
 import type { SkillCatalog, WorldGuide } from '@ronnage/content-schema';
 import {
   PROTOCOL_VERSION,
+  SUPER_STATE_OFF,
+  decodeAppearance,
   isEmailVerificationTokenFormat,
   type AccountView,
   type CharacterSummary,
@@ -52,6 +54,7 @@ import {
   type SitRejectedMessage,
   type SitStateMessage,
   type SteerAckMessage,
+  type SuperStateMessage,
   type XpGainMessage,
   type ZoneInfo,
 } from '@ronnage/protocol';
@@ -79,10 +82,10 @@ import {
 import type { WorldView } from './render';
 import { wrapAngle } from './render/camera-rig';
 import { floatingTextFor } from './render/combat-fx';
-import { loadZoneCollision } from './render/zone-collision';
+import { loadMapCollision, loadZoneCollision } from './render/zone-collision';
 import { loadZoneScene } from './render/zone-scenes';
 import { SessionManager } from './session';
-import { bakedSkillCatalog, hotbarSlotsOf, skillOf } from './skills/catalog';
+import { bakedSkillCatalog, classSkillIds, hotbarSlotsOf, skillOf } from './skills/catalog';
 import {
   SkillClientState,
   effectRowModel,
@@ -95,6 +98,15 @@ import type { HudMenuItemId } from './ui/hud-menu'; // M4.11
 import { collectHudOccluders } from './ui/hud-occluders'; // M4.11 polish
 import { applyHotbarSets, dropMessages, type HotbarDragPayload } from './ui/hotbar-drag';
 import { createSkillBook, type SkillBook } from './ui/skill-book';
+// M4.14: stats, live figure and bag in one window (C, I).
+import {
+  createCharacterWindow,
+  type CharacterWindow,
+  type CharacterWindowSection,
+} from './ui/character-window';
+import { viewShiftFor } from './ui/character-window/character-window-model';
+import { createCharacterPreview, type CharacterPreviewSubject } from './render/character-preview';
+import { equippedGearOf } from './render/figures/appearance-render';
 import { firstEmptySlot } from './ui/skill-book-model';
 import { attackStyleOf } from './ui/action-bar';
 import { renderCatalog } from './render/assets/catalog';
@@ -161,12 +173,7 @@ import { createChatUi, type ChatUi } from './ui/chat';
 // M5: inventory, equipment and ground loot.
 import { InventoryController } from './inventory/inventory-controller';
 import { bakedItemCatalog, itemDisplayName } from './inventory/item-catalog';
-import {
-  createLootToasts,
-  destroyDialogOpener,
-  inventoryPanelOpener,
-  type LootToasts,
-} from './ui/inventory';
+import { createLootToasts, destroyDialogOpener, type LootToasts } from './ui/inventory';
 import { resetLinkProblem } from './ui/reset-model';
 import { createForgotPasswordScreen } from './ui/screens/forgot-password-screen';
 import { createResetPasswordScreen } from './ui/screens/reset-password-screen';
@@ -189,7 +196,22 @@ import { isStaffRole } from './admin/admin-model';
 import { createAdminMenu, type AdminMenu } from './ui/admin/admin-menu';
 import { firstStackOf, hotbarEntryOfItem, ITEM_COOLDOWN_KEY } from './ui/hotbar-item-slot';
 import { waystoneTravelPayload } from './net/world-messages'; // M6.2
+import { zoneGuideOf } from './world-guide'; // M4.15
 import { createWorldTravel, type WorldTravel } from './ui/travel'; // M6.2
+import { createSoundButton, type SoundButton } from './ui/sound-button'; // M4.15
+// M4.15: loading screen, quiet prefetch, veil of a jump to another place.
+import {
+  prefetchQuietly,
+  prefetchWorldWhenIdle,
+  preloadFirstEntry,
+  type LoadTracker,
+} from './render/assets/preload';
+import { RELOCATE_MAX_S } from './render/world-readiness';
+import { prefetchArt } from './ui/art-icon';
+import { AREA_FADE_MS, createWorldLoading, type WorldLoading } from './ui/world-loading';
+import type { LoadingShares } from './ui/world-loading-model';
+import { RouteTarget } from './route-target'; // M4.15
+import { createSuperBadge, type SuperBadge } from './ui/super-badge'; // M4.15
 
 export interface AppDeps {
   t: Translate;
@@ -223,6 +245,9 @@ export interface AppDeps {
 
 /** M4.11 polish: how often the HUD rectangles for the world label fade are read (ms). */
 const LABEL_OCCLUDER_INTERVAL_MS = 200;
+/** M4.14: the figure of the character window is a small extra WebGL context (§6.5 budget). */
+const CHARACTER_FIGURE_MAX_FPS = 30;
+const CHARACTER_FIGURE_PIXEL_RATIO_CAP = 1.5;
 
 /** M4.6: what the app reads from the world input for steering (`WorldInput` in main.ts). */
 export interface SteerInput {
@@ -293,6 +318,8 @@ interface ActiveWorld {
   interactNoticeShown: boolean;
   /** P1.2: maintenance countdown banner and "Probíhá údržba" screen of this world visit. */
   maintenanceBanner: MaintenanceBanner;
+  /** M4.15: the sound button of the top-left row. */
+  soundButton: SoundButton;
   maintenanceScreen: MaintenanceScreen;
   /** M5: inventory, equipment and ground loot of this world visit. */
   inventory: InventoryController;
@@ -303,6 +330,8 @@ interface ActiveWorld {
   skills: SkillClientState;
   /** M7: the skill book panel (K). */
   skillBook: SkillBook;
+  /** M4.14: the character window (C, I). */
+  characterWindow: CharacterWindow;
   /** M7: casts seen in the state (entity → skill, length, when first seen): bars and glows. */
   casts: Map<number, { skillId: string; castMs: number; seenAtMs: number }>;
   /** M7: entities with a root ring drawn. */
@@ -321,9 +350,33 @@ interface ActiveWorld {
   admin: AdminMenu;
   /** M6.2: waystones, discoveries and the travel UI of this world visit (ui/travel). */
   travel: WorldTravel; // M6.2
+  /** M4.15: the loading screen and the veil of this visit, and what the screen waits for. */
+  loading: WorldLoading;
+  preload: LoadTracker | null;
+  /** M4.15: the connection was started (its files are loaded or took too long). */
+  joining: boolean;
+  /** M4.15: the player has seen the world of this visit (guide, area banner and input run). */
+  entered: boolean;
+  /** M4.15: a new connection is putting the world back together (`restoreWorld`). */
+  restoring: boolean;
+  /** M4.15: stops the quiet prefetch of later models. */
+  stopPrefetch: (() => void) | null;
+  /** M4.15: where the character is walking to (ground marker, minimap, atlas, compass). */
+  route: RouteTarget;
+  /** M4.15: the staff test mode as the server last said it, and its HUD badge. */
+  superState: SuperStateMessage;
+  superBadge: SuperBadge;
 }
 
 const LOADING: FormError = { i18nKey: 'ui.loading' };
+/** M4.15: the game connects at the latest after this, loaded or not (ms). */
+const PREJOIN_MAX_MS = 10_000;
+/** M4.15: weight of the bar's painted icons in the loading progress (bytes). */
+const BAR_ICONS_BYTES = 100_000;
+/** M4.15: shortest veil of a jump (ms), so it never looks like a flicker. */
+const VEIL_MIN_MS = 250;
+/** M4.15: a veil raised before a jump that does not come goes away after this (ms). */
+const VEIL_GUARD_MS = 800;
 /**
  * Longest wait for the consented leave of the zone room before the character list is requested
  * anyway (M4.2 §7.2: the list must follow the server-side leave; a hung socket must not block).
@@ -392,6 +445,11 @@ export class App {
   private maintenance: MaintenanceSnapshot | null = null;
   /** M5: item catalog baked into the build (null in tests / older bundles). */
   private readonly itemCatalog = bakedItemCatalog();
+  /** M4.15: stops the lobby's quiet prefetch. */
+  private stopLobbyPrefetch: (() => void) | null = null;
+  /** M4.15: the newest veil and the newest `restoreWorld` (an older timer or promise is void). */
+  private veil = 0;
+  private restore = 0;
 
   constructor(private readonly deps: AppDeps) {
     this.session = new SessionManager({
@@ -405,6 +463,7 @@ export class App {
     // M4.6: camera follow setting, the per-frame steering poll, the guide restart button.
     deps.world?.setCameraFollowEnabled(previous.camera.autoFollow);
     deps.world?.setFrameHook(() => this.worldFrame());
+    deps.world?.setRelocatedHook(() => this.relocated()); // M4.15
     setTutorialRestartHandler(() => this.restartTutorial());
     this.settings.subscribe((next) => {
       const before = previous;
@@ -433,6 +492,8 @@ export class App {
         // The guide's step texts name keys and (attack step) the left-click mode.
         active.tutorial?.refreshKeys();
       }
+      // M4.14: the figure of the character window follows the quality preset.
+      if (next.graphics.quality !== before.graphics.quality) active.characterWindow.resetFigure();
       if (next.interface.showPing !== before.interface.showPing) {
         active.hud.setPingVisible(next.interface.showPing);
       }
@@ -520,6 +581,7 @@ export class App {
     return (
       this.screen === 'world' &&
       this.active?.connection.connected === true &&
+      !this.active.loading.entering && // M4.15: nothing goes out from behind the loading screen
       this.menu === null &&
       this.deps.hud.overlays.depth === 0
     );
@@ -530,10 +592,24 @@ export class App {
     return this.deps.hud.overlays.depth > 0;
   }
 
+  /**
+   * M4.14: the world map is open. The `map` key must close it although the open overlay turns
+   * `inWorld` off (docs/milestones/M4.14.md §2).
+   */
+  get mapOpen(): boolean {
+    return this.screen === 'world' && this.active?.nav.mapOpen === true;
+  }
+
   /** M4.5 `document.visibilitychange`: the nav HUD pauses while the tab is hidden. */
   visibilityChanged(hidden: boolean): void {
     this.pageVisible = !hidden;
-    this.active?.nav.setActive(this.pageVisible && this.menu === null);
+    this.syncNavActive();
+  }
+
+  /** M4.15: the nav HUD runs in a visible tab, without the game menu, once the world has opened. */
+  private syncNavActive(): void {
+    const active = this.active;
+    active?.nav.setActive(this.pageVisible && this.menu === null && active.entered);
   }
 
   /** M4.5 `run_hold` key pressed or released. */
@@ -569,7 +645,7 @@ export class App {
 
   /**
    * Esc (M4.4 §3.8, bound in the capture phase by `bindEscapeKey`): closes the top overlay, the
-   * game menu, the character panel or the target, else opens the game menu; on the login screen
+   * game menu, the skill book, the character window or the target, else opens the game menu; on the login screen
    * goes back to the title. Returns true when it acted (the key is then consumed).
    */
   escape(context: Partial<EscapeKeyContext> = {}): boolean {
@@ -578,7 +654,7 @@ export class App {
       screen: this.screen,
       overlayOpen: this.deps.hud.overlays.depth > (this.menu ? 1 : 0),
       menuOpen: this.menu !== null,
-      statsOpen: active?.hud.progress.statsShown === true,
+      characterOpen: active?.characterWindow.isOpen === true,
       skillBookOpen: active?.skillBook.shown === true,
       hasTarget:
         active !== null && !active.dead && active.targetId !== null && active.connection.connected,
@@ -595,8 +671,8 @@ export class App {
       case 'close_skill_book':
         this.toggleSkillBook();
         return true;
-      case 'close_stats':
-        this.toggleStats();
+      case 'close_character':
+        this.closeCharacterWindow();
         return true;
       case 'clear_target':
         this.clearTarget();
@@ -621,27 +697,23 @@ export class App {
     active.nav.setActive(false);
     this.menu = openGameMenu({
       ...this.shellContext(),
-      audio: this.audio,
       leave: () => this.leaveWorld(),
       logout: () => void this.logout(),
-      reportBug: () => {
-        this.menu?.close();
-        this.openBugReport();
-      },
+      // M4.15: both open above the menu, closing them shows it again (like Nastavení).
+      reportBug: () => this.openBugReport(),
       // M4.10: „Správa hry“ only for staff.
-      ...(this.staff
-        ? {
-            admin: () => {
-              this.menu?.close();
-              if (this.active === active) active.admin.open();
-            },
-          }
-        : {}),
+      admin: () => {
+        if (this.active === active) active.admin.open();
+      },
+      staff: this.staff,
       onClosed: () => {
+        offStatus();
         this.menu = null;
-        if (this.active === active) active.nav.setActive(this.pageVisible);
+        if (this.active === active) this.syncNavActive();
       },
     });
+    // M4.15: the role changed while the menu is open (a demotion also closes the admin panel).
+    const offStatus = active.chat.controller.onStatus(() => this.menu?.setStaff(this.staff));
   }
 
   /**
@@ -723,6 +795,7 @@ export class App {
     const seq = nextMoveSeq(this.moveSeq);
     if (!active.connection.send('attack', { entityId: id, seq })) return;
     this.attackIntent.markSent(id);
+    active.route.other(); // M4.15: refused or in reach = the walk goes on until the server ends it
     this.moveSeq = seq;
     this.deps.world?.expectPath(seq);
   }
@@ -738,6 +811,7 @@ export class App {
     const seq = nextMoveSeq(this.moveSeq);
     if (!active.connection.send('waystone_travel', waystoneTravelPayload(to, seq))) return false;
     this.attackIntent.superseded();
+    active.route.other(); // M4.15
     this.moveSeq = seq;
     return true;
   }
@@ -835,27 +909,51 @@ export class App {
     else if (active.sitState?.sitting === true) active.standPending = true;
   }
 
-  /** `C`: opens or closes the character stats panel (M4; also while dead). */
-  toggleStats(): void {
-    const active = this.active;
-    if (!active || this.screen !== 'world') return;
-    active.hud.progress.toggleStats();
-    if (active.hud.progress.statsShown) active.tutorial?.panelOpened('character');
-    this.syncHudMenu(active); // M4.11
-  }
-
-  /** M5 `I`: opens or closes the inventory panel (also while dead; the server checks actions). */
-  toggleInventory(): void {
+  /**
+   * M4.14 (docs/milestones/M4.14.md §6.1): `C` (`character`), `I` (`bag`) and the window button
+   * (`button`) of the one character window: the same key closes it, the other key moves to its part,
+   * the button opens or closes. Also while dead (it can be read). The skill book makes way.
+   */
+  toggleCharacterWindow(from: CharacterWindowSection | 'button'): void {
     const active = this.screen === 'world' ? this.active : null;
-    if (!active) return;
-    if (!active.inventory.isOpen && this.overlayOpen) return;
-    active.inventory.toggle();
+    if (!active || this.overlayOpen) return;
+    const { characterWindow, skillBook } = active;
+    const opened =
+      from === 'button' ? characterWindow.toggleWindow() : characterWindow.toggle(from);
+    if (opened) skillBook.hide();
+    // Also when the key only moved to the other part of a window that was open already.
+    if (characterWindow.isOpen) active.tutorial?.panelOpened('character');
+    this.syncViewShift(active);
     this.syncHudMenu(active); // M4.11
   }
 
-  /** M5: the inventory panel is open. */
-  get inventoryOpen(): boolean {
-    return this.screen === 'world' && this.active?.inventory.isOpen === true;
+  /** Esc, × of the window. */
+  closeCharacterWindow(): void {
+    const active = this.active;
+    if (!active) return;
+    active.characterWindow.close();
+    this.syncViewShift(active);
+    this.syncHudMenu(active); // M4.11
+  }
+
+  /** M4.14: the figure of the character window: own look, weapon and off-hand from the inventory. */
+  private characterFigureSubject(
+    character: CharacterSummary,
+    active: ActiveWorld | null,
+    inventory: InventoryController,
+  ): CharacterPreviewSubject {
+    const self = active?.selfId == null ? undefined : active.players.get(active.selfId);
+    const { model } = inventory;
+    return {
+      classId: character.classId,
+      color: this.meta?.classes.find((entry) => entry.id === character.classId)?.color ?? '#808080',
+      appearance: self?.appearance ? decodeAppearance(self.appearance) : character.appearance,
+      equipped: equippedGearOf(
+        (model.loaded ? model.equipped('right_hand')?.itemId : self?.weapon) ?? '',
+        (model.loaded ? model.equipped('left_hand')?.itemId : self?.offhand) ?? '',
+        this.itemCatalog,
+      ),
+    };
   }
 
   /** M5 `G`: picks up the nearest drop (the server walks there first when needed). */
@@ -933,6 +1031,12 @@ export class App {
     return this.screen === 'world' && this.active?.admin.isOpen === true;
   }
 
+  /** M4.15: a dialog (sanction, confirmation) is open above the admin menu. */
+  get adminDialogOpen(): boolean {
+    // Below the panel there may be the game menu it was opened from.
+    return this.adminOpen && this.deps.hud.overlays.depth > (this.menu ? 2 : 1);
+  }
+
   /** M4.10: the account is staff (gm/admin, from `chat_status`). */
   get staff(): boolean {
     return this.screen === 'world' && isStaffRole(this.active?.chat.controller.status.role);
@@ -1003,21 +1107,21 @@ export class App {
   toggleSkillBook(): void {
     const active = this.screen === 'world' ? this.active : null;
     if (!active) return;
-    if (active.skillBook.toggle()) this.refreshSkillBook(active);
+    if (active.skillBook.toggle()) {
+      active.characterWindow.close(); // M4.14: both are large, only one is open
+      this.refreshSkillBook(active);
+    }
     this.syncHudMenu(active); // M4.11
   }
 
   /**
    * M4.11 (docs/milestones/M4.11.md §4): a window button next to the action bar was clicked; the
-   * same toggles as the keys I, C, K and M (tutorial `open_panel` steps fire as usual).
+   * same windows as the keys C, K and M (tutorial `open_panel` steps fire as usual).
    */
   openHudWindow(id: HudMenuItemId): void {
     switch (id) {
-      case 'inventory':
-        this.toggleInventory();
-        return;
       case 'character':
-        this.toggleStats();
+        this.toggleCharacterWindow('button');
         return;
       case 'skills':
         this.toggleSkillBook();
@@ -1031,12 +1135,11 @@ export class App {
   /**
    * M4.11: the pressed state of the window buttons follows the panels. Called after each toggle
    * and on every world frame, so panels closed by Esc, their own close buttons or an overlay
-   * (the map, the inventory) are caught too (`setOpen` only touches the DOM on a change).
+   * (the map) are caught too (`setOpen` only touches the DOM on a change).
    */
   private syncHudMenu(active: ActiveWorld): void {
     const menu = active.hud.hudMenu;
-    menu.setOpen('inventory', active.inventory.isOpen);
-    menu.setOpen('character', active.hud.progress.statsShown);
+    menu.setOpen('character', active.characterWindow.isOpen);
     menu.setOpen('skills', active.skillBook.shown);
     menu.setOpen('map', active.nav.mapOpen);
     const bag = active.inventory.model;
@@ -1105,11 +1208,12 @@ export class App {
     this.attackIntent.superseded();
     this.runIntent.markSent(run);
     this.moveSeq = seq;
+    active.route.intend(seq); // M4.15
     this.deps.world?.moveIntent(x, z, seq);
   }
 
   /**
-   * M4.5: minimap click → the same `move_to` as a ground click, capped like ground clicks
+   * M4.5: minimap click (M4.15: also the atlas) → the same `move_to` as a ground click, capped like ground clicks
    * (`MAX_MOVES_PER_SECOND`, below the server's limit); extra clicks inside the interval drop.
    */
   private moveFromMap(x: number, z: number): void {
@@ -1127,6 +1231,7 @@ export class App {
     const seq = nextMoveSeq(this.moveSeq);
     if (!active.connection.send('stop', { seq })) return;
     this.attackIntent.superseded();
+    active.route.cancel(); // M4.15
     this.moveSeq = seq;
     this.deps.world?.stopMove(seq);
   }
@@ -1142,6 +1247,7 @@ export class App {
         email: signedIn ? (this.session.account?.email ?? null) : null,
         notice,
         settings: this.settings,
+        audio: this.audio,
         play: () => (signedIn ? this.showAccount() : this.showAuth(this.sessionLost)),
         logout: () => void this.logout(),
         openPanel: (panel: ShellPanel) => openShellPanel(panel, this.shellContext(), 'side'),
@@ -1172,6 +1278,7 @@ export class App {
       t: this.deps.t,
       overlays: this.deps.hud.overlays,
       settings: this.settings,
+      audio: this.audio,
       version: __APP_VERSION__,
     };
   }
@@ -1513,6 +1620,7 @@ export class App {
         maintenanceNote: this.maintenanceNote(nav, 'lobby__maintenance'),
       }),
     );
+    this.prefetchForEntry(list.characters[0]?.zoneId); // M4.15
   }
 
   private enterWorld(character: CharacterSummary): void {
@@ -1545,7 +1653,27 @@ export class App {
       close: () => this.toggleSkillBook(),
     });
     worldHud.mountSkillBook(skillBook.element);
+    // M4.15: first in the HUD: over everything while entering, under the widgets as a veil.
+    const loading = createWorldLoading({
+      t,
+      progress: () => this.loadingShares(),
+      back: () => this.leaveWorld(),
+    });
+    worldHud.element.prepend(loading.element);
     hud.show(worldHud);
+    // M4.15: the sound button right of „Herní nabídka“.
+    const soundButton = createSoundButton({
+      t,
+      audio: this.audio,
+      settings: this.settings,
+      variant: 'hud',
+    });
+    worldHud.mountTopRow(soundButton.element);
+    // M4.15: the staff badge „SUPER“ (hidden until a `super_state` with a switch on).
+    const superBadge = createSuperBadge(t, () => {
+      if (!this.overlayOpen) this.active?.admin.open('super');
+    });
+    worldHud.mountTopRow(superBadge.element);
     world?.clearPlayers();
     const settings = this.settings.get();
     worldHud.combat.setSitKey(primaryKeyText(settings.controls.bindings, 'sit', t));
@@ -1581,6 +1709,7 @@ export class App {
       cameraBearing: () => (world ? wrapAngle(-world.rig.currentYaw) : 0),
       entities: () => navEntities(own()),
       targetId: () => own()?.targetId ?? null,
+      destination: () => own()?.route.destination ?? null, // M4.15
     };
     const navHud = createNavHud({
       t,
@@ -1594,7 +1723,7 @@ export class App {
       onTravel: (id) => this.active?.travel.travelTo(id), // M6.2: atlas click on a stone
     });
     worldHud.mountNav(navHud.element);
-    navHud.setActive(this.pageVisible);
+    navHud.setActive(false); // M4.15: runs from `worldOpened` on
     // M4.7: chat (messages through `onRoom`, intents through `connection.send`).
     const chat = createChatUi({
       t,
@@ -1612,6 +1741,7 @@ export class App {
       itemName: (itemId) => itemDisplayName(this.itemCatalog, itemId, t),
       // M7: `/assist Jméno`.
       assist: (name) => this.assist(name),
+      superState: () => own()?.superState ?? SUPER_STATE_OFF, // M4.15 `/gm super`
     });
     worldHud.mountChat(chat.element);
     // M6.2: waystones, discoveries and fast travel (net/world-messages.ts, ui/travel). ↓
@@ -1644,7 +1774,7 @@ export class App {
     });
     worldHud.mountMaintenance(maintenanceBanner.element, maintenanceScreen.element);
     let noticeChat = EMPTY_NOTICE_CHAT;
-    // M5: inventory panel, loot toasts and ground drops.
+    // M5: inventory, loot toasts and ground drops.
     const lootToasts = createLootToasts();
     worldHud.mountLootToasts(lootToasts.element);
     const inventory = new InventoryController({
@@ -1659,6 +1789,7 @@ export class App {
           return nextMoveSeq(this.moveSeq);
         },
         commit: (seq) => {
+          this.active?.route.other(); // M4.15: a drop in reach is picked up while walking
           this.moveSeq = seq;
           this.deps.world?.expectPath(seq);
         },
@@ -1666,24 +1797,10 @@ export class App {
       notice: (key, params) => worldHud.showNotice(key, params),
       toast: (text, color) => lootToasts.show(text, color),
       journal: (entry) => chat.controller.addJournal(entry),
-      viewer: () => ({
-        classId: character.classId,
-        level: own()?.level ?? character.level,
-      }),
-      openPanel: inventoryPanelOpener(t, hud.overlays),
       openDestroy: destroyDialogOpener(t, hud.overlays),
       loot: world,
-      sounds: {
-        pickup: () => this.audio.ui('click'),
-        open: () => this.audio.ui('menu_open'),
-        close: () => this.audio.ui('menu_close'),
-      },
+      sounds: { pickup: () => this.audio.ui('click') },
       errors: this.deps.errors ?? null,
-      // M4.10: „Na lištu“ and dragging usable items onto the action bar.
-      hotbar: {
-        entryOf: (itemId) => hotbarEntryOfItem(this.itemCatalog, itemId),
-        add: (entry) => this.addToBar(entry),
-      },
     });
     world?.setLootClick((id) => this.pickupAt(id));
     // M4.10: item slots of the bar follow the inventory (counts, first stack).
@@ -1694,6 +1811,48 @@ export class App {
       });
     inventory.model.subscribe(refreshItemSlots);
     refreshItemSlots();
+    // M4.14: stats, live figure and bag in one non-modal window (docs/milestones/M4.14.md §6).
+    const characterWindow = createCharacterWindow({
+      t,
+      catalog: this.itemCatalog,
+      model: inventory.model,
+      net: inventory.net,
+      characterName: character.name,
+      classId: character.classId,
+      viewer: () => ({
+        classId: character.classId,
+        level: own()?.level ?? character.level,
+      }),
+      notice: (key, params) => worldHud.showNotice(key, params),
+      confirmDestroy: (entry) => inventory.confirmDestroy(entry),
+      // M4.10: „Na lištu“ and dragging usable items onto the action bar.
+      hotbar: {
+        entryOf: (itemId) => hotbarEntryOfItem(this.itemCatalog, itemId),
+        add: (entry) => this.addToBar(entry),
+      },
+      cooldown: () => itemCooldown.at(performance.now()),
+      createFigure: (container, onContext) => {
+        const quality = qualityProfile(this.settings.get().graphics.quality);
+        return createCharacterPreview({
+          container,
+          label: t('ui.character_window.figure_label', { name: character.name }),
+          framing: 'window',
+          models: quality.models,
+          // `low`: a still procedural figure, drawn only on a change (§6.5).
+          animate: quality.models,
+          pixelRatioCap: Math.min(quality.pixelRatioCap, CHARACTER_FIGURE_PIXEL_RATIO_CAP),
+          maxFps: CHARACTER_FIGURE_MAX_FPS,
+          onContext,
+        });
+      },
+      figureSubject: () => this.characterFigureSubject(character, own(), inventory),
+      close: () => this.closeCharacterWindow(),
+      sounds: {
+        open: () => this.audio.ui('menu_open'),
+        close: () => this.audio.ui('menu_close'),
+      },
+    });
+    worldHud.mountCharacterWindow(characterWindow.element);
     // M5.1: invasion banner + reward card below the compass, XP ×N badge in the XP bar.
     const events = createEventHud({
       t,
@@ -1714,7 +1873,12 @@ export class App {
       quickMuteMinutes: bakedContextMuteMinutes(),
       events: events.store,
     });
-    chat.controller.onStatus((status) => admin.setRole(status.role));
+    chat.controller.onStatus((status) => {
+      admin.setRole(status.role);
+      // M4.15: the role is gone, so is the test mode (the server ends it in the same step).
+      const active = own();
+      if (active && !isStaffRole(status.role)) this.superStateChanged(active, SUPER_STATE_OFF);
+    });
     const updateNearby = () => {
       if (this.active?.connection === connection) {
         worldHud.setNearbyCount(nearbyCount(visible, this.active.selfId));
@@ -1732,9 +1896,13 @@ export class App {
         if (status.kind === 'maintenance') {
           maintenanceBanner.hide();
           maintenanceScreen.show(status.retryInMs);
-        } else {
+        } else if (!own()?.restoring) {
+          // M4.15: after a successful join `restoreWorld` takes it away with the complete picture.
           maintenanceScreen.hide();
         }
+        // M4.15: the loading screen covers the HUD notice with the reason.
+        if (status.kind === 'disconnected') loading.setProblem(t(status.errorKey));
+        else if (status.kind === 'connected') loading.setProblem(null);
         if (status.kind === 'connected' && status.serverVersion) {
           hud.setServerVersion(status.serverVersion);
         }
@@ -1770,6 +1938,8 @@ export class App {
         }
         this.steer.reset();
         world?.setSelf(entityId);
+        // M4.15: without WebGL there is no picture to wait for.
+        if (!world && active) this.worldOpened(active);
         updateNearby();
         const self = active?.players.get(entityId);
         if (active && self) this.selfChanged(active, self);
@@ -1782,6 +1952,12 @@ export class App {
         this.syncAutoLoot(true);
       },
       onPath: (message) => {
+        // M4.15 (ADR 0048): the destination of a long walk; its next legs go on under the same seq.
+        const destination = own()?.route.path(message) ?? null;
+        if (message.extended === true) {
+          world?.extendPath(message.points, message.speed, message.seq, destination);
+          return;
+        }
         // M4.5: a re-timed path (walk/run switch, ADR 0016) is the same route at another speed
         // under the seq of the path being walked, which may be older than the newest click
         // (e.g. `move_to {run}` re-timed the old path and was then rejected): the figure motion
@@ -1793,7 +1969,13 @@ export class App {
         // Answers to superseded clicks are dropped; the newest intent decides.
         if (message.seq !== this.moveSeq) return;
         const partial = message.partial === true;
-        world?.followPath(message.points, message.speed, message.seq, partial);
+        world?.followPath(
+          message.points,
+          message.speed,
+          message.seq,
+          partial,
+          message.route ?? null,
+        );
         // Long detour (ADR 0012): the character walks the first part; the player clicks again.
         if (partial && own()) worldHud.showNotice('ui.world.partial_path');
       },
@@ -1802,15 +1984,34 @@ export class App {
         world?.rejectMove(message.seq);
         // M4.9: refused because the character sits: the hint with the sit key (gated).
         const active = own();
+        // M4.15: the walk before the refused click goes on, and so does its marker.
+        active?.route.rejected(message.seq);
+        const goal = active?.route.destination;
+        if (goal) world?.showDestination(goal.x, goal.z);
         if (message.i18nKey === SIT_STAND_FIRST_KEY) {
           if (active) this.showStandFirst(active);
-        } else worldHud.showMoveRejected(message.i18nKey);
+        } else {
+          worldHud.showMoveRejected(message.i18nKey);
+          navHud.showMapNotice(t(message.i18nKey)); // M4.15: the map covers the notices
+        }
         // M4.6: a refused steering intent (dead, invalid): the keys count again once changed.
         if (message.seq === own()?.steerSeq) this.steer.suppressUntilKeysChange();
       },
       onSteerAck: (message) => {
         const active = own();
         if (active) this.steerAcked(active, message);
+      },
+      // M4.15: long walks and the staff test mode.
+      onRouteEnded: (message) => {
+        const end = own()?.route.ended(message);
+        if (!end) return;
+        world?.showDestination(end.x, end.z);
+        worldHud.showNotice(message.i18nKey);
+        navHud.showMapNotice(t(message.i18nKey));
+      },
+      onSuperState: (message) => {
+        const active = own();
+        if (active) this.superStateChanged(active, message);
       },
       onCombatEvents: (message) => {
         const active = own();
@@ -1849,6 +2050,7 @@ export class App {
           worldHud.combat.setSkillContext({ level: message.level });
           this.refreshSkillBook(active);
         }
+        characterWindow.setProgress(message); // M4.14 (after the new level is known)
       },
       onRunState: (message) => {
         const active = own();
@@ -1896,7 +2098,7 @@ export class App {
         if (active) this.hotbarRejected(active, message);
       },
       onStats: (message) => {
-        if (own()) worldHud.progress.setStats(message);
+        if (own()) characterWindow.setStats(message);
       },
       onXpGain: (message) => {
         const active = own();
@@ -1959,6 +2161,10 @@ export class App {
           active.steerSeq = null;
           active.runState = null;
           active.lastPose = null;
+          // M4.15: no walk and no test mode until the new room says so.
+          active.route.cancel();
+          this.superStateChanged(active, SUPER_STATE_OFF);
+          this.restoreWorld(active, room !== null);
           // M4.8: the posture of the new room comes with its first `sit_state`.
           active.sitState = null;
           active.standPending = false;
@@ -1973,6 +2179,7 @@ export class App {
         this.steer.reset();
         world?.setCameraFollow(null);
         // M5: the new room sends the full inventory after `self` and its own drops.
+        characterWindow.close(); // M4.14
         inventory.roomChanged();
         // M5.1: the new room sends the active events again after `self`.
         events.reset();
@@ -2067,12 +2274,14 @@ export class App {
       standPending: false,
       interactNoticeShown: false,
       maintenanceBanner,
+      soundButton, // M4.15
       maintenanceScreen,
       inventory,
       lootToasts,
       events,
       skills,
       skillBook,
+      characterWindow,
       casts: new Map(),
       rootRings: new Set(),
       rootRestart: 'none',
@@ -2080,13 +2289,179 @@ export class App {
       itemCooldown,
       admin,
       travel, // M6.2
+      loading, // M4.15
+      preload: null,
+      joining: false,
+      entered: false,
+      restoring: false,
+      stopPrefetch: null,
+      route: new RouteTarget(), // M4.15
+      superState: SUPER_STATE_OFF,
+      superBadge,
     };
     worldHud.combat.setSkillSource(this.skillHudSource(this.active));
     this.refreshSkillBook(this.active);
     this.startPing(this.active);
-    tutorial?.start(character.id, character.level);
-    this.showStopMovedNotice(worldHud);
+    void this.openWorld(navToken, this.active); // M4.15: loads first, then connects
+  }
+
+  // --- M4.15: loading screen, veil (docs/milestones/M4.15.md §5) -------------------------------
+
+  /** Lobby: the files of the first picture are fetched while the player looks around. */
+  private prefetchForEntry(zoneId: string | undefined): void {
+    this.stopLobbyPrefetch?.();
+    this.stopLobbyPrefetch = null;
+    if (!this.deps.world || zoneId === undefined) return;
+    this.stopLobbyPrefetch = prefetchWorldWhenIdle(
+      qualityProfile(this.settings.get().graphics.quality),
+      zoneId,
+    );
+  }
+
+  /**
+   * Behind the loading screen: fetches what the first picture needs and builds the scene at the
+   * town, and only then connects, so the character does not stand in the world unattended.
+   */
+  private async openWorld(nav: number, active: ActiveWorld): Promise<void> {
+    const { world } = this.deps;
+    const { character, connection, skills } = active;
+    this.coverWorld(active);
+    if (world) {
+      const quality = qualityProfile(this.settings.get().graphics.quality);
+      const preload = preloadFirstEntry(quality, character.zoneId);
+      active.preload = preload;
+      const style = attackStyleOf(character.classId, renderCatalog()?.classes);
+      preload.add(
+        prefetchArt([
+          `action.attack_${style}`,
+          'action.sit',
+          ...classSkillIds(skills.catalog, character.classId),
+        ]),
+        BAR_ICONS_BYTES,
+      );
+      void this.prepareScene(nav, character.zoneId, world);
+      let limit: ReturnType<typeof setTimeout> | undefined;
+      const patience = new Promise<void>((resolve) => {
+        limit = setTimeout(resolve, PREJOIN_MAX_MS);
+      });
+      await Promise.race([preload.done(), patience]);
+      clearTimeout(limit);
+      if (nav !== this.nav) return;
+    }
+    active.joining = true;
     connection.start();
+  }
+
+  /**
+   * Draws the character's zone before the connection says so (the summary names it); `welcome`
+   * decides again and finds it built. A zone without a map waits for `welcome`.
+   */
+  private async prepareScene(nav: number, zoneId: string, world: WorldView): Promise<void> {
+    try {
+      const scene = await loadZoneScene(zoneId);
+      const collision = scene ? await loadMapCollision(scene.id).catch(() => null) : null;
+      if (nav !== this.nav || !scene) return;
+      const town = zoneGuideOf(this.deps.worldGuide ?? null, zoneId).town;
+      if (town) world.setHome(town.x, town.z);
+      world.setZoneScene(scene, collision);
+    } catch {
+      // `showZoneScene` tries again after `welcome` and has the fallback.
+    }
+  }
+
+  /**
+   * A new connection during the visit (server restart, a longer drop): the picture stands still, with
+   * the maintenance screen over it if there is one, until the own character is back in a complete
+   * scene. `joined` false: the connection is gone again.
+   */
+  private restoreWorld(active: ActiveWorld, joined: boolean): void {
+    const { world } = this.deps;
+    if (!world || !active.entered) return;
+    active.restoring = joined;
+    if (!joined) {
+      world.uncover();
+      return;
+    }
+    const { connection } = active;
+    const token = ++this.restore;
+    void world.cover(RELOCATE_MAX_S).then(() => {
+      if (this.active !== active || this.restore !== token || !active.restoring) return;
+      active.restoring = false;
+      if (connection.connected) active.maintenanceScreen.fadeOut();
+    });
+  }
+
+  /** The loading screen is up until the world is complete (or took too long). */
+  private coverWorld(active: ActiveWorld): void {
+    active.loading.showEntry();
+    void this.deps.world?.cover().then(() => {
+      // A navigation or an ended connection has already taken the screen away.
+      if (this.active === active && active.loading.entering) this.worldOpened(active);
+    });
+  }
+
+  /** What the loading bar shows (`WorldLoading` reads it a few times a second). */
+  private loadingShares(): LoadingShares {
+    const active = this.active;
+    if (!active) return {};
+    const world = this.deps.world;
+    const placed = active.connection.connected && active.selfId !== null;
+    return {
+      assets: active.joining ? 1 : (active.preload?.share ?? 0),
+      connect: placed ? 1 : 0,
+      ...(placed && world ? { scene: world.readyShare, finish: world.readyBuilt ? 0.5 : 0 } : {}),
+    };
+  }
+
+  /** The first complete picture is there: the screen fades and the visit starts. */
+  private worldOpened(active: ActiveWorld): void {
+    active.loading.finishEntry();
+    if (active.entered) return;
+    active.entered = true;
+    this.syncNavActive();
+    active.tutorial?.start(active.character.id, active.level ?? active.character.level);
+    this.showStopMovedNotice(active.hud);
+    if (this.deps.world) {
+      active.stopPrefetch = prefetchQuietly(qualityProfile(this.settings.get().graphics.quality));
+    }
+  }
+
+  /**
+   * The own character stands somewhere else (respawn, waystone, GM teleport): a veil covers the
+   * world before that frame is drawn and stays until the place is built.
+   */
+  private relocated(): void {
+    const active = this.active;
+    const world = this.deps.world;
+    if (!active || !world || this.screen !== 'world' || active.loading.entering) return;
+    active.loading.showArea();
+    active.nav.setVeiled(true);
+    const token = ++this.veil;
+    const sinceMs = performance.now();
+    void world.cover(RELOCATE_MAX_S).then(() => {
+      this.dropVeil(active, token, VEIL_MIN_MS - (performance.now() - sinceMs));
+    });
+  }
+
+  private dropVeil(active: ActiveWorld, token: number, inMs: number): void {
+    setTimeout(
+      () => {
+        if (this.active !== active || this.veil !== token) return;
+        active.loading.hideArea();
+        active.nav.setVeiled(false);
+      },
+      Math.max(inMs, 0),
+    );
+  }
+
+  /** The last moment of an own waystone cast: the veil closes before the jump arrives. */
+  private syncTravelVeil(active: ActiveWorld): void {
+    const channel = active.travel.model?.channel;
+    if (!channel || active.loading.veiled || active.loading.entering) return;
+    const leftMs = channel.endsAt - performance.now();
+    if (leftMs < 0 || leftMs > AREA_FADE_MS) return;
+    active.loading.showArea(true);
+    this.dropVeil(active, ++this.veil, VEIL_GUARD_MS);
   }
 
   // --- M4.6: steering, guide ------------------------------------------------------------------
@@ -2111,6 +2486,7 @@ export class App {
     if (this.active && this.screen === 'world') {
       this.syncHudMenu(this.active); // M4.11
       this.syncLabelOccluders(this.active);
+      this.syncTravelVeil(this.active); // M4.15
     }
   }
 
@@ -2129,6 +2505,33 @@ export class App {
     this.occludersReadAt = now;
     const root = active.hud.element.closest('.hud') ?? active.hud.element;
     world.setLabelOccluders(collectHudOccluders(root));
+    this.syncViewShift(active); // M4.14: the window may have moved (resize, waystone panel)
+  }
+
+  /** M4.14: an open character window over the middle: the picture moves the own figure out of it. */
+  private syncViewShift(active: ActiveWorld): void {
+    const shift = viewShiftFor(
+      active.characterWindow.rect(),
+      window.innerWidth,
+      window.innerHeight,
+    );
+    // The figure stands where the notices are: they go beside it (character-window.css).
+    active.characterWindow.element.classList.toggle('hud__character-slot--raised', shift.y > 0);
+    // The loot toasts stand on the window's upper edge (character-window.css).
+    const height = `${active.characterWindow.height}px`;
+    const { style } = active.hud.element;
+    if (style.getPropertyValue('--character-window-h') !== height) {
+      style.setProperty('--character-window-h', height);
+    }
+    // The chat ends left of the window (chat.css).
+    const { left } = active.characterWindow;
+    if (left !== null && style.getPropertyValue('--character-window-left') !== `${left}px`) {
+      style.setProperty('--character-window-left', `${left}px`);
+    }
+    this.deps.world?.setViewShift(
+      shift,
+      typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+    );
   }
 
   private pollSteer(): void {
@@ -2175,6 +2578,7 @@ export class App {
     this.attackIntent.superseded();
     // Shared counter with move_to/stop/attack: answers to older clicks are dropped from now on.
     this.moveSeq = seq;
+    active.route.cancel(); // M4.15
     active.steerSeq = seq;
     active.steerRun = send.run;
     this.runIntent.markSent(send.run);
@@ -2211,6 +2615,7 @@ export class App {
       active.runFactor,
       active.skills.moveFactor,
       running,
+      active.superState.speedFactor, // M4.15
     );
   }
 
@@ -2263,6 +2668,8 @@ export class App {
         bindings: () => this.settings.get().controls.bindings,
         clickAttack: () => this.settings.get().controls.clickAttack,
         onDismissed: () => hud.showNotice('ui.tutorial.dismissed_notice'),
+        // M4.14: the character window may stay open while the earlier steps are done.
+        panelOpen: (panel) => panel === 'character' && this.active?.characterWindow.isOpen === true,
       });
     } catch {
       // The guide is a convenience: the game works without it.
@@ -2396,6 +2803,20 @@ export class App {
     }
   }
 
+  /**
+   * M4.15 (docs/milestones/M4.15.md §6): the staff test mode changed (server state, never predicted):
+   * badge, tab of „Správa hry“ and the speed of a steering intent under way.
+   */
+  private superStateChanged(active: ActiveWorld, message: SuperStateMessage): void {
+    const before = active.superState;
+    active.superState = message;
+    active.superBadge.update(message);
+    active.admin.setSuper(message);
+    if (this.steer.steering && before.speedFactor !== message.speedFactor) {
+      this.deps.world?.steerSpeed(this.steerSpeedMps(active, active.steerRun));
+    }
+  }
+
   // --- M7 handlers ------------------------------------------------------------------------------
 
   /** Slot key hints (`hotbar_N`) and the skill book key, as display texts. */
@@ -2515,6 +2936,7 @@ export class App {
 
   private castStarted(active: ActiveWorld, message: CastMessage): void {
     active.skills.startCast(message, performance.now());
+    if (message.castMs > 0) active.route.cancel(); // M4.15: casting stops the walk
   }
 
   private castEnded(active: ActiveWorld, message: CastEndMessage): void {
@@ -2593,6 +3015,7 @@ export class App {
     const bound = bindings.sit.some((code) => code !== null);
     const notice = standFirstNotice(bound ? primaryKeyText(bindings, 'sit', this.deps.t) : null);
     active.hud.showNotice(notice.key, notice.params);
+    active.nav.showMapNotice(this.deps.t(notice.key, notice.params)); // M4.15
   }
 
   /** M4.8: a refused `sit` (dead, in combat, invalid): the text from the protocol table. */
@@ -2734,16 +3157,28 @@ export class App {
   /** The own character's state changed: show or hide the death overlay. */
   private selfChanged(active: ActiveWorld, self: PlayerSnapshot): void {
     this.audio.setSelfPosition(self.x, self.z);
+    active.route.self(self); // M4.15: arrived?
     active.chat.ownDeadChanged(self.dead);
     active.travel.setDead(self.dead); // M6.2
     if (self.dead && !active.dead) {
       active.dead = true;
+      this.closeMapOnDeath(active);
+      active.characterWindow.setDead(true); // M4.14
       active.hud.combat.showDeath(active.killedBy);
     } else if (!self.dead && active.dead) {
       active.dead = false;
+      active.characterWindow.setDead(false); // M4.14
       active.killedBy = null;
       active.hud.combat.hideDeath();
     }
+  }
+
+  /**
+   * M4.15: long walks run with the map open, and the open map would cover the death overlay. Only the
+   * moment of death closes it; the player may open it again.
+   */
+  private closeMapOnDeath(active: ActiveWorld): void {
+    if (active.nav.mapOpen) this.toggleMap();
   }
 
   private died(active: ActiveWorld, message: DiedMessage): void {
@@ -2751,12 +3186,15 @@ export class App {
       ? this.deps.t(message.killerNameKey)
       : (message.killerName ?? null);
     active.dead = true;
+    active.characterWindow.setDead(true); // M4.14
     active.killedBy = killer;
     // Death ends the auto-attack; a pending attack must not go out after respawn.
     this.clearAttackTimer();
     // M7: and a running cast (the server sends `cast_end died` too).
     active.skills.cast = null;
     active.rootRestart = 'none';
+    active.route.cancel(); // M4.15
+    this.closeMapOnDeath(active);
     active.hud.combat.showDeath(killer);
     this.audio.died();
   }
@@ -2874,13 +3312,18 @@ export class App {
         return;
       case 'kicked_duplicate':
         // The other tab/device has the character now; the player decides whether to take it back.
+        this.dropLoading(active);
         active.hud.showEnded(end.errorKey, {
-          rejoin: () => active.connection.start(),
+          rejoin: () => {
+            if (!active.entered) this.coverWorld(active); // M4.15
+            active.connection.start();
+          },
           back: () => this.leaveWorld(),
         });
         return;
       case 'outdated':
         // Only a reload helps; the game menu still offers leaving and logging out.
+        this.dropLoading(active);
         active.hud.showEnded(end.errorKey, {});
         return;
       case 'email_not_verified':
@@ -2896,6 +3339,12 @@ export class App {
         void this.showCharacters({ i18nKey: end.errorKey });
         return;
     }
+  }
+
+  /** M4.15: the connection ended with a dialog: nothing covers it. */
+  private dropLoading(active: ActiveWorld): void {
+    active.loading.hide();
+    this.deps.world?.uncover();
   }
 
   private leaveWorld(): void {
@@ -2973,6 +3422,10 @@ export class App {
     const active = this.active;
     if (!active) return;
     this.active = null;
+    // M4.15
+    active.loading.destroy();
+    active.stopPrefetch?.();
+    this.deps.world?.leave();
     active.unwatch();
     // M4.5: orientation HUD (saves the fog), ping and run timers.
     active.nav.destroy();
@@ -2990,9 +3443,11 @@ export class App {
     active.admin.destroy();
     this.autoLoot.reset();
     this.clearAutoLootTimer();
+    active.soundButton.destroy(); // M4.15
     active.maintenanceBanner.destroy();
     active.maintenanceScreen.destroy();
-    // M5: panel, toasts and drops of this visit.
+    // M5: window (M4.14), toasts and drops of this visit.
+    active.characterWindow.destroy();
     active.inventory.destroy();
     active.lootToasts.clear();
     active.events.destroy();

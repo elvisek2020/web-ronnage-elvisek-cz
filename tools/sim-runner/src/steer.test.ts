@@ -6,6 +6,7 @@
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import type { ContentBundle } from '@ronnage/content-schema';
+import { SPEED_FACTOR_LIMITS } from '@ronnage/shared';
 import { GAME_MODULES, type SteerState } from '@ronnage/sim';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_INVARIANTS, runSimulation } from './index';
@@ -28,8 +29,8 @@ beforeAll(async () => {
   content = result.bundle;
 }, 60_000);
 
-function run(walkers: number, ticks: number, seed = 7) {
-  const scenario = createSteerScenario({ content, seed, walkers });
+function run(walkers: number, ticks: number, seed = 7, superFactor = 1) {
+  const scenario = createSteerScenario({ content, seed, walkers, superFactor });
   const result = runSimulation({
     ticks,
     seed,
@@ -113,6 +114,18 @@ describe('scenario steer on the real map', () => {
     expect(desync.p95).toBeLessThan(STEER_DEFAULTS.maxDesyncM);
     expect(evaluateDesync(desync, STEER_DEFAULTS.maxDesyncM)).toEqual({ ok: true });
     expect(summary.running).toBe(5);
+  });
+
+  it('M4.15: stays exact in the staff super mode (27 m/s running)', () => {
+    const factor = content.moderation?.gm.super_speed_factor ?? 0;
+    expect(factor).toBeGreaterThan(1);
+    const { movement } = content.balance;
+    expect(factor * movement.run_factor).toBeLessThanOrEqual(SPEED_FACTOR_LIMITS.max);
+    const { result, summary } = run(10, 600, 7, factor);
+    expect(result.violations).toEqual([]);
+    if (!summary.desync) throw new Error('missing desync summary');
+    expect(summary.desync.count).toBeGreaterThan(500);
+    expect(evaluateDesync(summary.desync, STEER_DEFAULTS.maxDesyncM)).toEqual({ ok: true });
   });
 
   it('is deterministic', () => {

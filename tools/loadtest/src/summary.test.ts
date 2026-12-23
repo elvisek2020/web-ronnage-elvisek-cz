@@ -10,12 +10,20 @@ import {
   type BotReport,
   type VisibilitySample,
 } from './summary';
+import { emptyWalkCounters, type WalkCounters } from './walk';
 
 function report(overrides: Partial<BotReport> = {}): BotReport {
   return {
     label: 'bot-001',
     joined: true,
-    walk: { sent: 10, paths: 8, partial: 1, rejected: { too_far: 1, detour: 1 }, unanswered: 0 },
+    walk: {
+      ...emptyWalkCounters(),
+      sent: 10,
+      paths: 8,
+      partial: 1,
+      rejected: { too_far: 1, detour: 1 },
+      unanswered: 0,
+    },
     combat: {
       attacks: 2,
       started: 2,
@@ -59,13 +67,27 @@ describe('summarize', () => {
       [
         report(),
         report({
-          walk: { sent: 5, paths: 4, partial: 0, rejected: { busy: 1 }, unanswered: 1 },
+          walk: {
+            ...emptyWalkCounters(),
+            sent: 5,
+            paths: 4,
+            partial: 0,
+            rejected: { busy: 1 },
+            unanswered: 1,
+          },
           drops: 1,
         }),
         report({
           joined: false,
           failure: 'login: 429 rate_limited',
-          walk: { sent: 0, paths: 0, partial: 0, rejected: {}, unanswered: 0 },
+          walk: {
+            ...emptyWalkCounters(),
+            sent: 0,
+            paths: 0,
+            partial: 0,
+            rejected: {},
+            unanswered: 0,
+          },
         }),
         report({ errors: { '4002': 1 }, unexpectedLeave: true, running: false }),
       ],
@@ -441,5 +463,40 @@ describe('steering summary (M4.6)', () => {
     const summary = summarize([report()], samples, { tickP99Ms: null, durationS: 10 });
     expect(summary.steer.bots).toBe(0);
     expect(formatSummary(summary).some((line) => line.startsWith('steering:'))).toBe(false);
+  });
+});
+
+describe('long walks (M4.15 --far)', () => {
+  const far = (walk: Partial<WalkCounters>) =>
+    summarize(
+      [{ ...report(), walk: { ...emptyWalkCounters(), sent: 4, paths: 4, routes: 4, ...walk } }],
+      [],
+      { tickP99Ms: 4, tickP95Ms: 2.5, searchTickP95Ms: 0.4, durationS: 60 },
+    );
+
+  it('passes when every walk arrived or a fight ended it, and prints the search time', () => {
+    const summary = far({ legs: 40, routesArrived: 3, routeEnded: { combat: 1 } });
+    expect(verdict(summary, { assertAoi: false, far: true })).toEqual([]);
+    const lines = formatSummary(summary);
+    expect(lines).toContain(
+      'long walks: 4 started, 40 next legs, 3 arrived, 0 stuck, given up combat 1',
+    );
+    expect(lines).toContain('tick p99: 4.00 ms, p95: 2.50 ms, path search per tick p95: 0.40 ms');
+  });
+
+  it('fails on refused clicks, legs planned too late, stops on the way and no walk at all', () => {
+    const problems = verdict(
+      far({ rejected: { busy: 2, immobile: 1 }, routeEnded: { interrupted: 1 }, routesStuck: 3 }),
+      { assertAoi: false, far: true },
+    );
+    expect(problems).toEqual([
+      'long walks: refused busy 2',
+      'long walks: 1 interrupted (leg not planned)',
+      'long walks: 3 stopped before their destination',
+    ]);
+    expect(verdict(far({ routes: 0 }), { assertAoi: false, far: true })).toEqual([
+      'long walks: none started',
+    ]);
+    expect(verdict(far({ rejected: { busy: 2 } }), { assertAoi: false })).toEqual([]);
   });
 });

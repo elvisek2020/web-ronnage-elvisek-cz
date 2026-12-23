@@ -15,35 +15,35 @@ const t = (key: string, params?: Record<string, unknown>) =>
   params ? `${key}${JSON.stringify(params)}` : key;
 
 describe('window buttons next to the action bar (M4.11)', () => {
-  it('lists inventory first, then character, skills and map', () => {
-    expect(HUD_MENU_ITEMS).toEqual(['inventory', 'character', 'skills', 'map']);
+  it('lists the character window first, then skills and map (M4.14)', () => {
+    expect(HUD_MENU_ITEMS).toEqual(['character', 'skills', 'map']);
     expect(HUD_MENU_ITEMS.map(hudMenuLabelKey)).toEqual([
-      'ui.hud_menu.inventory',
-      'ui.hud_menu.character',
+      'ui.character_window.menu_label',
       'ui.hud_menu.skills',
       'ui.hud_menu.map',
     ]);
   });
 
-  it('opens the same panels as the keys I, C, K and M by default', () => {
+  it('opens the same windows as the keys C, I, K and M by default', () => {
     expect(HUD_MENU_KEY_ACTIONS).toEqual({
-      inventory: 'inventory',
-      character: 'character',
-      skills: 'skill_book',
-      map: 'map',
+      character: ['character', 'inventory'],
+      skills: ['skill_book'],
+      map: ['map'],
     });
     const bindings = defaultBindings();
-    const codes = HUD_MENU_ITEMS.map((id) => bindings[HUD_MENU_KEY_ACTIONS[id]][0]);
-    expect(codes).toEqual(['KeyI', 'KeyC', 'KeyK', 'KeyM']);
+    const codes = HUD_MENU_ITEMS.map((id) =>
+      HUD_MENU_KEY_ACTIONS[id].map((action) => bindings[action][0]),
+    );
+    expect(codes).toEqual([['KeyC', 'KeyI'], ['KeyK'], ['KeyM']]);
     // Round 2: the map button draws a compass (the folded map looked like the open book).
-    expect(Object.values(HUD_MENU_ICONS)).toEqual(['bag', 'person', 'book', 'compass']);
+    expect(Object.values(HUD_MENU_ICONS)).toEqual(['person', 'book', 'compass']);
   });
 
-  it('names the bound key in the tooltip, the label alone when unbound', () => {
-    expect(hudMenuTooltip(t, 'ui.hud_menu.inventory', 'I')).toBe(
-      'ui.hud_menu.tooltip{"label":"ui.hud_menu.inventory","key":"I"}',
+  it('names every bound key in the tooltip, the label alone when unbound', () => {
+    expect(hudMenuTooltip(t, 'ui.character_window.menu_label', ['C', 'I'])).toBe(
+      'ui.hud_menu.tooltip{"label":"ui.character_window.menu_label","key":"C, I"}',
     );
-    expect(hudMenuTooltip(t, 'ui.hud_menu.map', null)).toBe('ui.hud_menu.map');
+    expect(hudMenuTooltip(t, 'ui.hud_menu.map', [])).toBe('ui.hud_menu.map');
   });
 
   it('derives aria-keyshortcuts only for keys with a reliable name', () => {
@@ -56,7 +56,7 @@ describe('window buttons next to the action bar (M4.11)', () => {
     expect(ariaKeyShortcut(null)).toBeNull();
   });
 
-  it('shows the bag fill on the inventory button, hidden without an inventory', () => {
+  it('shows the bag fill on the character button, hidden without an inventory', () => {
     expect(bagFillText({ used: 12, total: 40 })).toBe('12/40');
     expect(bagFillText({ used: 45, total: 40 })).toBe('40/40');
     expect(bagFillText({ used: -1, total: 40 })).toBe('0/40');

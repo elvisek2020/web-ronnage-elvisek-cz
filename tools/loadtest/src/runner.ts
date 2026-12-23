@@ -16,12 +16,13 @@ import {
   parseGauge,
   parseHistogram,
   RSS_GAUGE,
+  SEARCH_TICK_HISTOGRAM,
   TICK_HISTOGRAM,
   type Histogram,
 } from './metrics';
 import { randomAppearance } from './appearance';
 import { isAutoLootBot } from './loot';
-import { botGridFor, seededRandom, type BotGrid } from './nav';
+import { botGridFor, farTargetsOf, seededRandom, type BotGrid, type Point } from './nav';
 import { isRunningBot } from './run';
 import { isSkillBot, type SkillInfo } from './skills';
 import { collisionGridFor, isSteeringBot } from './steer';
@@ -48,8 +49,18 @@ export class RunError extends Error {
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
-async function tickHistogram(url: string): Promise<Histogram | null> {
-  return parseHistogram(await fetchMetrics(url), TICK_HISTOGRAM);
+interface TickHistograms {
+  tick: Histogram | null;
+  /** M4.15: path and route search time per tick. */
+  search: Histogram | null;
+}
+
+async function tickHistograms(url: string): Promise<TickHistograms> {
+  const text = await fetchMetrics(url);
+  return {
+    tick: parseHistogram(text, TICK_HISTOGRAM),
+    search: parseHistogram(text, SEARCH_TICK_HISTOGRAM),
+  };
 }
 
 export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<RunSummary> {
@@ -75,7 +86,8 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       (options.skillShare > 0 ? `, skill share ${options.skillShare}` : '') +
       (options.autoLootShare < 1 ? `, auto-loot share ${options.autoLootShare}` : '') +
       (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : '') +
-      (options.spread ? ', spreading over the nine M6.2 regions' : ''),
+      (options.spread ? ', spreading over the nine M6.2 regions' : '') +
+      (options.far ? ', walking to waystones and areas of the whole zone' : ''),
   );
   // M4.1: unverified bot accounts confirm their e-mail through the dev mail sink.
   const mailSinkUrl = meta.emailVerification.required ? options.mailSinkUrl : undefined;
@@ -84,10 +96,10 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
   }
 
   let metricsError: string | undefined;
-  let metricsStart: Histogram | null = null;
+  let metricsStart: TickHistograms = { tick: null, search: null };
   if (options.metricsUrl !== undefined) {
     try {
-      metricsStart = await tickHistogram(options.metricsUrl);
+      metricsStart = await tickHistograms(options.metricsUrl);
     } catch (error) {
       metricsError = error instanceof Error ? error.message : String(error);
       log(`loadtest: metrics unavailable at the start: ${metricsError}`);
@@ -102,6 +114,16 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       grids.set(zoneId, grid);
     }
     return grid;
+  };
+  // M4.15 `--far`: waystones and area centres of the zone, computed once.
+  const farByZone = new Map<string, Point[]>();
+  const farTargets = (zoneId: string): readonly Point[] => {
+    let targets = farByZone.get(zoneId);
+    if (!targets) {
+      targets = farTargetsOf(deps.content, gridFor(zoneId));
+      farByZone.set(zoneId, targets);
+    }
+    return targets;
   };
   // M4.6: collision grids for the wall assertion of steering bots.
   const collisions = new Map<string, CollisionGrid>();
@@ -192,6 +214,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         lagMs: options.lagMs,
         ...(isSkillBot(index, options.skillShare, classIds.length) ? { skillCatalog } : {}),
         ...(options.spread ? { spreadRegion: spreadRegionOf(index) } : {}),
+        ...(options.far ? { farTargets } : {}),
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
         api,
         mailSinkUrl,
@@ -217,11 +240,20 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
   }
 
   let tickP99Ms: number | null = null;
+  let tickP95Ms: number | null = null;
+  let searchTickP95Ms: number | null = null;
   if (options.metricsUrl !== undefined) {
     try {
-      const end = await tickHistogram(options.metricsUrl);
-      if (end === null) metricsError = `no ${TICK_HISTOGRAM} histogram in the metrics`;
-      else tickP99Ms = histogramQuantile(histogramDelta(metricsStart, end), 0.99);
+      const end = await tickHistograms(options.metricsUrl);
+      if (end.tick === null) metricsError = `no ${TICK_HISTOGRAM} histogram in the metrics`;
+      else {
+        const delta = histogramDelta(metricsStart.tick, end.tick);
+        tickP99Ms = histogramQuantile(delta, 0.99);
+        tickP95Ms = histogramQuantile(delta, 0.95);
+      }
+      if (end.search !== null) {
+        searchTickP95Ms = histogramQuantile(histogramDelta(metricsStart.search, end.search), 0.95);
+      }
     } catch (error) {
       metricsError = error instanceof Error ? error.message : String(error);
     }
@@ -234,8 +266,12 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     metricsError?: string;
     durationS: number;
     rssPeakBytes?: number;
+    tickP95Ms: number | null;
+    searchTickP95Ms: number | null;
   } = {
     tickP99Ms,
+    tickP95Ms,
+    searchTickP95Ms,
     durationS: (Date.now() - startedMs) / 1000,
   };
   if (metricsError !== undefined) extra.metricsError = metricsError;

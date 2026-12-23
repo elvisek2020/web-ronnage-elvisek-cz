@@ -67,6 +67,8 @@ export const NAV_POINTS = {
    * on the rim of the minimap at zoom step 2.
    */
   minimapTarget: { x: 40.6, z: 33.6 },
+  /** M4.15: the waystone `hlaska`, about 1 km from the meadow (a click on the world map). */
+  farStone: { x: 830, z: 762 },
 } as const satisfies Record<string, Point>;
 
 /** Routes as waypoint lists (each leg below `max_target_distance_m`, 80 m). */
@@ -92,6 +94,10 @@ export const NAV_LIMITS = {
   maxFights: 4,
   /** How long the retimed path's first point may lie from the decoded own position (m). */
   retimeStartToleranceM: 1,
+  /** M4.15: two next legs of the long walk (about 46 m each while running at 9 m/s). */
+  farLegs: 30_000,
+  /** M4.15: no next leg may arrive this long after `stop`. */
+  afterStop: 1_500,
 } as const;
 
 const BEGINNER_MOBS: readonly string[] = PLAY_CONTENT.beginnerMobs;
@@ -445,6 +451,49 @@ export async function runNav(options: E2eOptions): Promise<void> {
     );
     n.zone.stop();
     log(`  path to ${formatPoint(pathEnd(click.path.points))} (${gap.toFixed(1)} m away)`);
+
+    // 7b. M4.15 (ADR 0048): a click on the map across the whole zone --------------------------
+    log(
+      `7b. "map click": move_to ${formatPoint(NAV_POINTS.farStone)} across the zone, one leg, stop`,
+    );
+    const before = await waitStanding(n, TIMEOUTS.message);
+    const farClick = await requestMove(n, NAV_POINTS.farStone, true);
+    check(
+      farClick.path?.route,
+      `N: move_to ${formatPoint(NAV_POINTS.farStone)}: ${farClick.rejected ? `rejected (${farClick.rejected.reason})` : 'a path without a route'}, expected a long walk`,
+    );
+    const farSeq = farClick.seq;
+    const legs = () => n.zone.paths.filter((p) => p.seq === farSeq && p.extended === true);
+    // The character must keep moving over the joins: sample `moving` from the first step on.
+    let moved = false;
+    let stops = 0;
+    const sampler = setInterval(() => {
+      const here = ownPosition(n);
+      if (!here) return;
+      if (here.moving) moved = true;
+      else if (moved) stops++;
+    }, 50);
+    try {
+      await waitFor(
+        `N receives two next legs of the walk to ${formatPoint(NAV_POINTS.farStone)}`,
+        NAV_LIMITS.farLegs,
+        () => (legs().length >= 2 ? true : undefined),
+        () => `${legs().length} leg(s), route_ended ${JSON.stringify(n.zone.routeEnds)}`,
+      );
+    } finally {
+      clearInterval(sampler);
+    }
+    check(stops === 0, `N: stood still ${stops} sample(s) between the legs of a long walk`);
+    n.zone.stop();
+    const farHere = await waitStanding(n, TIMEOUTS.message);
+    const legsAtStop = legs().length;
+    await sleep(NAV_LIMITS.afterStop);
+    check(legs().length === legsAtStop, 'N: a next leg arrived after stop');
+    check(n.zone.routeEnds.length === 0, 'N: route_ended after an own stop');
+    log(
+      `  route of ${farClick.path.route.remainingM.toFixed(0)} m, ${legsAtStop} next legs without a stop, ` +
+        `stopped ${distance(before, farHere).toFixed(0)} m from the start`,
+    );
 
     // 8. Bundle -------------------------------------------------------------------------------
     log('8. client bundle carries the world guide and the settings key');

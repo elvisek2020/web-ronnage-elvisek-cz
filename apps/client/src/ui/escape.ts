@@ -1,10 +1,11 @@
 /**
  * What the Esc key does (M4.4 §3.8). Pure so every branch is unit-tested; `App.escape()` feeds it
  * the current state and performs the action. Order: an open overlay first (settings, controls,
- * about – also inside the game menu), then in the world the game menu, the character panel and the
+ * about – also inside the game menu), then in the world the game menu, the character window and the
  * target; otherwise Esc opens the game menu. On the login screen Esc goes back to the title (not
  * while a login/registration request is in flight).
- * M7: the skill book (K) closes after the game menu and before the character panel.
+ * M7: the skill book (K) closes after the game menu and before the character window
+ * (M4.14: stats and bag in one non-modal window, `C` / `I`).
  */
 import type { ShellScreen } from './screen-presentation';
 
@@ -14,8 +15,8 @@ export interface EscapeState {
   overlayOpen: boolean;
   /** The in-world game menu is open. */
   menuOpen: boolean;
-  /** The character stats panel (C) is open. */
-  statsOpen: boolean;
+  /** M4.14: the character window (C, I) is open. */
+  characterOpen: boolean;
   /** M7: the skill book panel (K) is open. */
   skillBookOpen?: boolean;
   /** A target is selected and can be cleared now (alive and connected). */
@@ -36,7 +37,7 @@ export type EscapeAction =
   | 'close_overlay'
   | 'close_menu'
   | 'close_skill_book'
-  | 'close_stats'
+  | 'close_character'
   | 'clear_target'
   | 'open_menu'
   | 'back_to_title'
@@ -48,7 +49,7 @@ export function escapeAction(state: EscapeState): EscapeAction {
   if (state.screen !== 'world' || state.textEntry === true) return 'none';
   if (state.menuOpen) return 'close_menu';
   if (state.skillBookOpen === true) return 'close_skill_book';
-  if (state.statsOpen) return 'close_stats';
+  if (state.characterOpen) return 'close_character';
   if (state.hasTarget) return 'clear_target';
   return 'open_menu';
 }

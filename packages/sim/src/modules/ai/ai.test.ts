@@ -10,6 +10,7 @@ import {
   contextOf,
   createTestClass,
   createTestContent,
+  createTestMap,
   createTestMob,
   createTestSimulation,
   createTestSkill,
@@ -29,6 +30,7 @@ import { progressionModule } from '../progression';
 import { SKILLS_COMMANDS, skillsModule } from '../skills';
 import { Mob, SPAWN_COMMANDS, spawnModule } from '../spawn';
 import { applyDamage, Dead, Health, VITALS_COMMANDS, vitalsModule } from '../vitals';
+import { engage } from './helpers';
 import { AI_THINK_SECTION, aiModule, Brain, MARCH_ARRIVED_M, setMarchGoal } from './index';
 
 const MODULES = [
@@ -224,41 +226,254 @@ describe('ai: aggro and fighting back', () => {
 });
 
 describe('ai: leash', () => {
-  it('a kited mob gives up beyond leash_range, heals to full, walks home and turns idle', () => {
-    const { sim } = newSim({
-      mob: {
-        ai: { type: 'passive', aggro_range: 0, leash_range: 10 },
-        stats: { hp: 400, move_speed: 3, patk: 1 },
-      },
-    });
+  /** Hits the mob next to its home and walks away; the mob chases at 3 m/s < 5 m/s. */
+  function kite(mobSetup: NonNullable<Setup['mob']>): {
+    sim: Simulation;
+    mob: EntityId;
+    player: EntityId;
+  } {
+    const { sim } = newSim({ mob: mobSetup });
     const { mob, player } = start(sim, HOME.x, HOME.z + 2);
-    sim.enqueue({
-      type: COMBAT_COMMANDS.attack,
-      actor: player,
-      payload: { entityId: mob, seq: 1 },
-    });
-    runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 40);
-    runUntil(sim, () => sim.world.require(mob, Health).hp < 400, 40);
-
-    // Run away (cancels the player's own auto-attack); the mob chases at 3 m/s < 5 m/s.
+    applyDamage(contextOf(sim), mob, 100, player);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: player });
     sim.enqueue({
       type: MOVEMENT_COMMANDS.moveTo,
       actor: player,
-      payload: { x: HOME.x, z: 100, seq: 2 },
+      payload: { x: HOME.x, z: 90, seq: 2 },
     });
+    return { sim, mob, player };
+  }
+  const slow = { stats: { hp: 400, move_speed: 3, patk: 1 } };
+  const passive = { type: 'passive' as const, aggro_range: 0, leash_range: 10 };
+  const leashStops = (reports: readonly TickReport[], mob: EntityId) =>
+    ofType(eventLog(reports), 'combat.auto_attack_stopped')
+      .filter((e) => e.payload.entity === mob)
+      .map((e) => e.payload.reason);
+  const hpOf = (sim: Simulation, mob: EntityId) => sim.world.require(mob, Health).hp;
+
+  it.each([
+    ['rank rare', { rank: 'rare' as const, ai: passive }],
+    ['ai.leash_reset', { ai: { ...passive, leash_reset: true } }],
+  ])(
+    'a strong mob (%s) gives up beyond leash_range, heals to full and ignores everything until home',
+    (_name, strong) => {
+      const { sim, mob, player } = kite({ ...slow, ...strong });
+      const chase: TickReport[] = [];
+      while (brainOf(sim, mob).state === 'engaged' && chase.length < 100) {
+        chase.push(sim.step());
+        // A live fight does not help: the leash of a strong mob is hard.
+        if (brainOf(sim, mob).state === 'engaged') applyDamage(contextOf(sim), mob, 1, player);
+      }
+      expect(leashStops(chase, mob)).toEqual(['leash']);
+      // beyond leash_range when it decided; it has already walked one 0.3 m step home since
+      expect(distanceToHome(sim, mob)).toBeGreaterThan(10 - 0.3);
+      expect(distanceToHome(sim, mob)).toBeLessThan(10 + 3 * 0.6);
+      expect(brainOf(sim, mob)).toMatchObject({ state: 'returning', enemy: null });
+      expect(hpOf(sim, mob)).toBe(400);
+
+      runTicks(sim, 10);
+      expect(distanceToHome(sim, mob)).toBeLessThan(10);
+      applyDamage(contextOf(sim), mob, 50, player);
+      expect(engage(contextOf(sim), mob, player, ['returning'])).toBe(false);
+      expect(brainOf(sim, mob).state).toBe('returning');
+      expect(hpOf(sim, mob)).toBe(350);
+      runUntil(sim, () => brainOf(sim, mob).state === 'idle', 100);
+      expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(1);
+      expect(hpOf(sim, mob)).toBe(400);
+    },
+  );
+
+  it('an ordinary mob follows a live fight past leash_range, at most max_leash_factor times as far', () => {
+    const { sim, mob, player } = kite({ ...slow, ai: passive });
+    const chase: TickReport[] = [];
+    let farthest = 0;
+    while (brainOf(sim, mob).state === 'engaged' && chase.length < 200) {
+      if (chase.length % 20 === 0) applyDamage(contextOf(sim), mob, 1, player);
+      chase.push(sim.step());
+      farthest = Math.max(farthest, distanceToHome(sim, mob));
+    }
+    expect(leashStops(chase, mob)).toEqual(['leash']);
+    expect(farthest).toBeGreaterThan(15);
+    // one think interval (0.5 s) at 3 m/s
+    expect(farthest).toBeLessThanOrEqual(15 + 1.5 + 0.3);
+    // It gives up, but it is as wounded as it was.
+    const wounded = hpOf(sim, mob);
+    expect(wounded).toBeLessThan(300);
+
+    // Beyond leash_range a hit only hurts, the mob keeps walking home.
+    applyDamage(contextOf(sim), mob, 10, player);
+    expect(brainOf(sim, mob).state).toBe('returning');
+    runUntil(sim, () => distanceToHome(sim, mob) <= 10, 40);
+    expect(brainOf(sim, mob).state).toBe('returning');
+    // Within leash_range a hit pulls it back into the fight.
+    applyDamage(contextOf(sim), mob, 10, player);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: player });
+    expect(sim.world.get(mob, AutoAttackOf)?.target).toBe(player);
+    expect(hpOf(sim, mob)).toBe(wounded - 20);
+  });
+
+  it('an ordinary mob nobody hit for provoked_s gives up past leash_range and comes home wounded', () => {
+    const { sim, mob } = kite({ ...slow, ai: passive });
     const chase = runUntil(sim, () => brainOf(sim, mob).state === 'returning', 100);
-    const stops = ofType(eventLog(chase), 'combat.auto_attack_stopped').filter(
+    expect(leashStops(chase, mob)).toEqual(['leash']);
+    expect(sim.clock.nowMs - brainOf(sim, mob).provokedAtMs).toBeGreaterThanOrEqual(4000);
+    expect(distanceToHome(sim, mob)).toBeLessThan(15);
+    expect(hpOf(sim, mob)).toBe(300);
+    // The 8 s without a hit pass on the way at the earliest, then it regenerates slowly.
+    const lastHitMs = brainOf(sim, mob).provokedAtMs;
+    let hp = 300;
+    while (brainOf(sim, mob).state !== 'idle') {
+      sim.step();
+      if (sim.clock.nowMs - lastHitMs < 8000) expect(hpOf(sim, mob)).toBe(300);
+      expect(hpOf(sim, mob) - hp).toBeLessThanOrEqual(10); // never at once
+      hp = hpOf(sim, mob);
+    }
+    expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(1);
+    runUntil(sim, () => hpOf(sim, mob) === 400, 400);
+  });
+
+  it('a taunt or a debuff re-engages an ordinary returning mob near home, a pack call does not', () => {
+    const setup = { ...slow, ai: { ...passive, pack_call: { radius_m: 30 } } };
+    const { sim, mob, player } = kite(setup);
+    runUntil(sim, () => brainOf(sim, mob).state === 'returning', 100);
+    // Farther than leash_range: nothing pulls it back.
+    sim.world.add(mob, Position, { x: HOME.x, z: HOME.z + 12, heading: 0 });
+    contextOf(sim).bus.emit('skills.taunted', { src: player, mob, skillId: TAUNT.id });
+    expect(brainOf(sim, mob).state).toBe('returning');
+    sim.world.add(mob, Position, { x: HOME.x, z: HOME.z + 9, heading: 0 });
+    expect(engage(contextOf(sim), mob, player, ['idle'])).toBe(false); // what a pack call does
+    contextOf(sim).bus.emit('skills.taunted', { src: player, mob, skillId: TAUNT.id });
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: player });
+  });
+});
+
+describe('ai: evading a much weaker enemy out of reach (M4.13)', () => {
+  /** 80 × 40 m, a river (columns 80–83 = 2 m) splits it: no way across, the mage shoots over it. */
+  const MOB_AT = { x: 45, z: 20 };
+  const BANK = { x: 38, z: 20 };
+
+  function river(level: number): { sim: Simulation; mob: EntityId; player: EntityId } {
+    const rows = Array.from({ length: 80 }, () =>
+      Array.from({ length: 160 }, (_, col) => (col >= 80 && col < 84 ? '#' : '.')).join(''),
+    );
+    const map = createTestMap('map.test_river', rows);
+    const template = createTestMob({
+      id: 'mob.test_wolf',
+      level,
+      stats: { hp: 400, patk: 20 },
+      ai: { type: 'passive', aggro_range: 0, leash_range: 20 },
+    });
+    const zone: Zone = {
+      ...createTestZone({ id: ZONE_ID, spawn: TOWN, map }),
+      spawns: [{ mob: template.id, count: 1, center: MOB_AT, radius: 0 }],
+    };
+    const cls = createTestClass({
+      id: 'class.test_fighter',
+      zoneId: ZONE_ID,
+      combat: { patk: 15, pdef: 10, atk_speed: 1, attack_range: 10 },
+    });
+    const sim = createTestSimulation({
+      modules: MODULES,
+      seed: 42,
+      content: createTestContent({
+        zones: { [zone.id]: zone },
+        maps: { [map.id]: map },
+        classes: { [cls.id]: cls },
+        mobs: { [template.id]: template },
+      }),
+    });
+    const { mob, player } = start(sim, BANK.x, BANK.z);
+    sim.enqueue({ type: COMBAT_COMMANDS.attack, actor: player, payload: { entityId: mob } });
+    return { sim, mob, player };
+  }
+  const hpOf = (sim: Simulation, mob: EntityId) => sim.world.require(mob, Health).hp;
+
+  it('a mob evade_level_gap levels above its attacker heals after evade_after_s and is never killed', () => {
+    const { sim, mob, player } = river(4); // the player is level 1
+    const events: EmittedEvent[] = [];
+    let evades = 0;
+    let lowest = 400;
+    for (let i = 0; i < 1200; i++) {
+      const was = brainOf(sim, mob).evading;
+      events.push(...sim.step().events);
+      lowest = Math.min(lowest, hpOf(sim, mob));
+      const brain = brainOf(sim, mob);
+      if (brain.evading && !was) {
+        evades += 1;
+        expect(brain).toMatchObject({ state: 'returning', enemy: null });
+        expect(hpOf(sim, mob)).toBe(400);
+        // Deaf to everything until it is home.
+        expect(engage(contextOf(sim), mob, player, ['returning'])).toBe(false);
+      }
+    }
+    expect(evades).toBeGreaterThan(5);
+    expect(lowest).toBeGreaterThan(250);
+    const stops = ofType(events, 'combat.auto_attack_stopped').filter(
       (e) => e.payload.entity === mob,
     );
-    expect(stops.map((e) => e.payload.reason)).toEqual(['leash']);
-    // beyond leash_range when it decided; it has already walked one 0.3 m step home since
-    expect(distanceToHome(sim, mob)).toBeGreaterThan(10 - 0.3);
-    expect(sim.world.require(mob, Health)).toEqual({ hp: 400, maxHp: 400 });
-    expect(brainOf(sim, mob).enemy).toBeNull();
+    expect(stops.length).toBeGreaterThan(5);
+    for (const { payload } of stops) {
+      expect(payload).toEqual({
+        entity: mob,
+        target: player,
+        reason: 'target_lost',
+        unreachable: true,
+      });
+    }
+  });
 
-    runUntil(sim, () => brainOf(sim, mob).state === 'idle', 100);
-    expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(1);
-    expect(sim.world.require(mob, Health).hp).toBe(400);
+  it('a mob near the level of its attacker keeps its wounds and can be shot over the river', () => {
+    const { sim, mob } = river(3);
+    let hp = 400;
+    for (let i = 0; i < 1200 && sim.world.exists(mob) && !sim.world.has(mob, Dead); i++) {
+      sim.step();
+      if (!sim.world.exists(mob)) break;
+      expect(hpOf(sim, mob)).toBeLessThanOrEqual(hp);
+      hp = hpOf(sim, mob);
+    }
+    expect(hp).toBe(0);
+  });
+
+  it('a strong enough mob that did strike does not evade when it loses the way for a moment', () => {
+    const { sim, mob, player } = river(4);
+    runUntil(sim, () => hpOf(sim, mob) < 400, 30);
+    // The player steps over to the mob for one swing, then back to its bank.
+    const at = sim.world.require(player, Position);
+    sim.world.add(player, Position, { ...at, x: MOB_AT.x - 1 });
+    const reports = runTicks(sim, 40);
+    expect(
+      ofType(eventLog(reports), 'combat.attack_resolved').some((e) => e.payload.src === mob),
+    ).toBe(true);
+    const wounded = hpOf(sim, mob);
+    sim.world.add(player, Position, at);
+    runTicks(sim, 30);
+    expect(brainOf(sim, mob).evading).toBe(false);
+    expect(hpOf(sim, mob)).toBeLessThanOrEqual(wounded);
+    // Still out of its reach 4 s later: now it evades.
+    runUntil(sim, () => brainOf(sim, mob).evading, 40);
+    expect(hpOf(sim, mob)).toBe(400);
+  });
+
+  it('a slow mob kited by a much weaker player heals at the leash as well', () => {
+    const { sim } = newSim({
+      mob: {
+        level: 6,
+        stats: { hp: 400, move_speed: 3, patk: 1 },
+        ai: { type: 'passive', aggro_range: 0, leash_range: 10 },
+      },
+    });
+    const { mob, player } = start(sim, HOME.x, HOME.z + 6);
+    applyDamage(contextOf(sim), mob, 100, player);
+    sim.enqueue({
+      type: MOVEMENT_COMMANDS.moveTo,
+      actor: player,
+      payload: { x: HOME.x, z: 95, seq: 2 },
+    });
+    runUntil(sim, () => brainOf(sim, mob).state === 'returning', 150);
+    expect(brainOf(sim, mob).evading).toBe(true);
+    expect(hpOf(sim, mob)).toBe(400);
+    runUntil(sim, () => brainOf(sim, mob).state === 'idle', 150);
+    expect(brainOf(sim, mob).evading).toBe(false);
   });
 });
 
@@ -723,74 +938,184 @@ describe('ai: mob skills (M7)', () => {
   });
 });
 
-describe('ai: flee (M7)', () => {
-  it('flees away from the enemy at low HP at speed_factor × speed, then returns home', () => {
-    const sim = newPackSim({
-      template: {
-        ai: {
-          type: 'passive',
-          aggro_range: 0,
-          leash_range: 30,
-          flee: { hp_pct: 0.35, distance_m: 10, speed_factor: 1.5 },
-        },
-        stats: { hp: 100, move_speed: 4, patk: 1 },
-      },
-      at: [HOME],
-    });
-    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
-    const mob = mobs[0] as EntityId;
-    applyDamage(contextOf(sim), mob, 10, player);
-    const first = runTicks(sim, 1);
-    expect(brainOf(sim, mob).state).toBe('engaged');
-    expect(ofType(eventLog(first), 'movement.started')).toEqual([]);
-    applyDamage(contextOf(sim), mob, 60, player);
-    const fled = eventLog(runTicks(sim, 1));
-    expect(brainOf(sim, mob).state).toBe('fleeing');
-    expect(sim.world.has(mob, AutoAttackOf)).toBe(false);
-    const path = ofType(fled, 'movement.started').find((e) => e.payload.entity === mob)?.payload;
-    expect(path?.speed).toBeCloseTo(6);
-    const last = path?.points.at(-1);
-    // Straight away from the player (south of it): north, 10 m.
-    expect(last?.z).toBeGreaterThan(HOME.z + 9);
-    runUntil(sim, () => brainOf(sim, mob).state === 'returning', 60);
-    runUntil(sim, () => brainOf(sim, mob).state === 'idle', 200);
-    expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(1);
-    expect(sim.world.require(mob, Health).hp).toBe(100);
+describe('ai: the scare of a wounded mob (M7, M4.13)', () => {
+  const FLEE = { hp_pct: 0.35, distance_m: 8, speed_factor: 1.5 };
+  const timid = (over: { stats?: object; ai?: object } = {}) => ({
+    ai: { type: 'passive' as const, aggro_range: 0, leash_range: 30, flee: FLEE, ...over.ai },
+    stats: { hp: 100, move_speed: 4, patk: 1, ...over.stats },
   });
-
-  it('a fleeing mob ignores taunts and pack calls', () => {
-    const sim = newPackSim({
-      template: {
-        ai: {
-          type: 'passive',
-          aggro_range: 0,
-          flee: { hp_pct: 0.5, distance_m: 10, speed_factor: 1.3 },
-        },
-        stats: { hp: 100 },
-      },
-      at: [HOME],
-    });
-    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
-    const mob = mobs[0] as EntityId;
-    applyDamage(contextOf(sim), mob, 60, player);
-    sim.step();
-    expect(brainOf(sim, mob).state).toBe('fleeing');
-    sim.enqueue({ type: SKILLS_COMMANDS.use, actor: player, payload: { skillId: TAUNT.id } });
-    sim.step();
-    expect(brainOf(sim, mob).state).toBe('fleeing');
-    applyEffect(contextOf(sim), mob, {
-      skillId: SLOW.id,
+  const startsOf = (reports: readonly TickReport[], mob: EntityId) =>
+    ofType(eventLog(reports), 'movement.started')
+      .map((e) => e.payload)
+      .filter((e) => e.entity === mob);
+  const root = (sim: Simulation, target: EntityId, source: EntityId, durationMs = 3000) =>
+    applyEffect(contextOf(sim), target, {
+      skillId: WEB.id,
       index: 0,
       kind: 'debuff',
-      source: player,
-      durationMs: 1000,
-      modifiers: [{ stat: 'move_speed', factor: 0.5 }],
-      root: false,
+      source,
+      durationMs,
+      modifiers: [],
+      root: true,
       perTick: 0,
       ticks: 0,
       intervalMs: 0,
     });
+
+  it('runs distance_m away from the enemy at speed_factor × speed, then turns back and fights on', () => {
+    const sim = newPackSim({ template: timid(), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    applyDamage(contextOf(sim), mob, 10, player);
+    const first = runTicks(sim, 1);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', scared: false });
+    expect(startsOf(first, mob)).toEqual([]);
+    applyDamage(contextOf(sim), mob, 60, player);
+    const fled = runTicks(sim, 1);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'fleeing', scared: true, enemy: player });
+    expect(sim.world.has(mob, AutoAttackOf)).toBe(false);
+    const path = startsOf(fled, mob)[0];
+    expect(path?.speed).toBeCloseTo(6);
+    // Straight away from the player (south of it): north, 8 m.
+    expect(path?.points.at(-1)?.z).toBeCloseTo(HOME.z + 8, 0);
+
+    // 8 m at 6 m/s = 1.4 s + at most one think: it comes back by itself, as wounded as it was.
+    const back = runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 20);
+    expect(sim.world.get(mob, AutoAttackOf)?.target).toBe(player);
+    const fight = [...back, ...runTicks(sim, 40)];
+    expect(sim.world.require(mob, Health).hp).toBe(30);
+    expect(
+      ofType(eventLog(fight), 'combat.attack_resolved').some((e) => e.payload.src === mob),
+    ).toBe(true);
+    // Once per fight: another hit at low health does not scare it again.
+    applyDamage(contextOf(sim), mob, 10, player);
+    runTicks(sim, 10);
+    expect(brainOf(sim, mob).state).toBe('engaged');
+  });
+
+  it('is scared again only in a new fight: after a hit at full health', () => {
+    const sim = newPackSim({ template: timid(), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    applyDamage(contextOf(sim), mob, 70, player);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'fleeing', scared: true });
+    runUntil(sim, () => brainOf(sim, mob).state === 'engaged', 20);
+    const heal = (hp: number) => sim.world.add(mob, Health, { hp, maxHp: 100 });
+    heal(99);
+    applyDamage(contextOf(sim), mob, 70, player);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', scared: true });
+    heal(100);
+    applyDamage(contextOf(sim), mob, 5, null); // even a hit without an attacker
+    expect(brainOf(sim, mob).scared).toBe(false);
+    applyDamage(contextOf(sim), mob, 70, player);
     expect(brainOf(sim, mob).state).toBe('fleeing');
+  });
+
+  it('hits during the scare count and the mob turns back to its last living attacker', () => {
+    const sim = newPackSim({ template: timid(), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    sim.enqueue(spawnPlayer(HOME.x + 4, HOME.z, 'char-other'));
+    sim.step();
+    const other = findPlayerEntity(sim.world, 'char-other') as EntityId;
+    const mob = mobs[0] as EntityId;
+    applyDamage(contextOf(sim), mob, 70, player);
+    runTicks(sim, 3);
+    applyDamage(contextOf(sim), mob, 5, other);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'fleeing', enemy: other });
+    expect(sim.world.require(mob, Health).hp).toBe(25);
+    runUntil(sim, () => brainOf(sim, mob).state !== 'fleeing', 20);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: other });
+  });
+
+  it('a taunt ends the scare at once, a debuff does not', () => {
+    const sim = newPackSim({ template: timid(), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    applyDamage(contextOf(sim), mob, 70, player);
+    sim.step();
+    sim.enqueue({
+      type: SKILLS_COMMANDS.use,
+      actor: player,
+      payload: { skillId: SLOW.id, targetId: mob },
+    });
+    sim.step();
+    expect(effectsOf(sim.world, mob)).toHaveLength(1);
+    expect(brainOf(sim, mob).state).toBe('fleeing');
+    contextOf(sim).bus.emit('skills.taunted', { src: player, mob, skillId: TAUNT.id });
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: player, fleeUntilMs: 0 });
+    expect(sim.world.has(mob, MovePath)).toBe(false);
+  });
+
+  it('a slowed mob is scared slowly', () => {
+    const sim = newPackSim({ template: timid(), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    sim.enqueue({
+      type: SKILLS_COMMANDS.use,
+      actor: player,
+      payload: { skillId: SLOW.id, targetId: mob },
+    });
+    sim.step();
+    applyDamage(contextOf(sim), mob, 70, player);
+    const path = startsOf(runTicks(sim, 1), mob)[0];
+    expect(path?.speed).toBeCloseTo(4 * 1.5 * 0.5);
+  });
+
+  it('a rooted mob is cornered: it uses its scare up and keeps fighting', () => {
+    const sim = newPackSim({ template: timid(), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 1.5);
+    const mob = mobs[0] as EntityId;
+    root(sim, mob, player);
+    applyDamage(contextOf(sim), mob, 70, player);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', scared: true });
+    expect(sim.world.get(mob, AutoAttackOf)?.target).toBe(player);
+    // Also after the root: no late scare.
+    const reports = runTicks(sim, 50);
+    expect(brainOf(sim, mob).state).toBe('engaged');
+    expect(
+      ofType(eventLog(reports), 'combat.attack_resolved').some((e) => e.payload.src === mob),
+    ).toBe(true);
+  });
+
+  it('a root during the scare ends it', () => {
+    const sim = newPackSim({ template: timid(), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    applyDamage(contextOf(sim), mob, 70, player);
+    runTicks(sim, 4);
+    root(sim, mob, player);
+    runTicks(sim, 6);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', enemy: player });
+  });
+
+  it('never runs beyond the chase limit: a mob near it stays and fights', () => {
+    const sim = newPackSim({ template: timid({ ai: { leash_range: 10 } }), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    // 8.5 m from home + 8 m > 10 × 1.5
+    sim.world.add(mob, Position, { x: HOME.x, z: HOME.z + 8.5, heading: 0 });
+    sim.world.add(player, Position, { x: HOME.x, z: HOME.z + 7, heading: 0 });
+    applyDamage(contextOf(sim), mob, 70, player);
+    expect(brainOf(sim, mob)).toMatchObject({ state: 'engaged', scared: true });
+  });
+
+  it('walks home wounded when the enemy is gone at the end of the scare', () => {
+    const sim = newPackSim({ template: timid(), at: [HOME] });
+    const { mobs, player } = startPack(sim, HOME.x, HOME.z - 2);
+    const mob = mobs[0] as EntityId;
+    applyDamage(contextOf(sim), mob, 70, player);
+    sim.enqueue({
+      type: PRESENCE_COMMANDS.despawn,
+      actor: null,
+      payload: { characterId: CHAR, reason: 'leave' },
+    });
+    runUntil(sim, () => brainOf(sim, mob).state === 'returning', 30);
+    expect(brainOf(sim, mob)).toMatchObject({ enemy: null, fleeUntilMs: 0 });
+    runUntil(sim, () => brainOf(sim, mob).state === 'idle', 60);
+    expect(distanceToHome(sim, mob)).toBeLessThanOrEqual(1);
+    expect(sim.world.require(mob, Health).hp).toBe(30);
+    // Only the regeneration heals it, after 8 s without a hit.
+    runUntil(sim, () => sim.world.require(mob, Health).hp === 100, 300);
   });
 });
 

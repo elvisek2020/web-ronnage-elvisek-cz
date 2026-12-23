@@ -126,12 +126,25 @@
   pointer-events: auto;
 }
 
+/* M4.15: the world behind it is complete again. */
+.maintenance-screen--leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maintenance-screen--leaving {
+    transition: none;
+  }
+}
+
 .maintenance-screen__panel {
   width: min(92vw / var(--ui-scale, 1), 30em);
   padding: 1.4em 1.6em;
   border: 1px solid var(--shell-edge);
   border-radius: 10px;
-  background: var(--shell-glass);
+  background: var(--shell-glass-solid);
   box-shadow: 0 24px 70px rgb(0 0 0 / 60%);
   color: var(--hud-fg);
   font-size: var(--shell-font);

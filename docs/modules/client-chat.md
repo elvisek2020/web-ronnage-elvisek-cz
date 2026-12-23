@@ -104,18 +104,19 @@ v prostředí node; DOM (`ui/chat/*`) a CSS2D (`ChatBubbles`) jsou jen tenké le
 
 ## Příkazy (`parseChatInput`)
 
-| Vstup                                                                      | Výsledek                                                                                                                                                                                              |
-| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| text bez `/`                                                               | `chat` do výchozího kanálu (šepot → `whisper {to}`)                                                                                                                                                   |
-| `/s text`, `/o text` / `/z text`                                           | `chat say` / `chat zone`; bez textu přepne výchozí kanál                                                                                                                                              |
-| `/w Jméno text`                                                            | `chat whisper`; `/w Jméno` nastaví výchozí `Šepot: Jméno`; `/w` → `whisper_usage`                                                                                                                     |
-| `/r text`                                                                  | šepot poslednímu, kdo šeptal; nikdo → `reply_none`; `/r` bez textu = výchozí šepot                                                                                                                    |
-| `/block Jméno`, `/unblock Jméno`                                           | `block` / `unblock`; bez jména `name_usage {command}`                                                                                                                                                 |
-| `/report Jméno`                                                            | dialog nahlášení                                                                                                                                                                                      |
-| `/help`, `/?`, `/pomoc`                                                    | nápověda (`ui.chat.help_*`, správa navíc `ui.gm.help_*`)                                                                                                                                              |
-| `/gm kick\|mute\|unmute\|announce\|tp\|teleport\|summon …`, `/gm help`     | `gm_command`; špatné argumenty `ui.gm.usage {usage}`, neznámý `ui.gm.unknown`                                                                                                                         |
-| `/gm event start id`, `/gm event stop`, `/gm event xp násobek\|off` (M5.1) | `gm_command` `event_start` (předponu `event.` doplní) / `event_stop` / `event_xp` (`1,5` i `1.5`, jedno desetinné místo, `off`/`vyp` = `null`); špatné argumenty `ui.gm.usage` s `ui.gm.help_event_*` |
-| jiné `/x`                                                                  | `ui.chat.unknown_command {command}`                                                                                                                                                                   |
+| Vstup                                                                      | Výsledek                                                                                                                                                                                                                                                                                             |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| text bez `/`                                                               | `chat` do výchozího kanálu (šepot → `whisper {to}`)                                                                                                                                                                                                                                                  |
+| `/s text`, `/o text` / `/z text`                                           | `chat say` / `chat zone`; bez textu přepne výchozí kanál                                                                                                                                                                                                                                             |
+| `/w Jméno text`                                                            | `chat whisper`; `/w Jméno` nastaví výchozí `Šepot: Jméno`; `/w` → `whisper_usage`                                                                                                                                                                                                                    |
+| `/r text`                                                                  | šepot poslednímu, kdo šeptal; nikdo → `reply_none`; `/r` bez textu = výchozí šepot                                                                                                                                                                                                                   |
+| `/block Jméno`, `/unblock Jméno`                                           | `block` / `unblock`; bez jména `name_usage {command}`                                                                                                                                                                                                                                                |
+| `/report Jméno`                                                            | dialog nahlášení                                                                                                                                                                                                                                                                                     |
+| `/help`, `/?`, `/pomoc`                                                    | nápověda (`ui.chat.help_*`, správa navíc `ui.gm.help_*`)                                                                                                                                                                                                                                             |
+| `/gm kick\|mute\|unmute\|announce\|tp\|teleport\|summon …`, `/gm help`     | `gm_command`; špatné argumenty `ui.gm.usage {usage}`, neznámý `ui.gm.unknown`                                                                                                                                                                                                                        |
+| `/gm event start id`, `/gm event stop`, `/gm event xp násobek\|off` (M5.1) | `gm_command` `event_start` (předponu `event.` doplní) / `event_stop` / `event_xp` (`1,5` i `1.5`, jedno desetinné místo, `off`/`vyp` = `null`); špatné argumenty `ui.gm.usage` s `ui.gm.help_event_*`                                                                                                |
+| `/gm super rychlost\|zdravi\|rana\|vse [on\|off]`, `/gm super off` (M4.15) | `gm_command super_mode` pro vlastní postavu; bez `on`/`off` přepne podle posledního `super_state` (`vse`: vypne, jen když je zapnuté všechno), slova i s diakritikou, `zap`/`vyp` také; špatné argumenty `ui.gm.usage` s `ui.gm.help_super`; výsledek příkazů z panelu Správa hry se do chatu nepíše |
+| jiné `/x`                                                                  | `ui.chat.unknown_command {command}`                                                                                                                                                                                                                                                                  |
 
 Jména se kontrolují jako na drátě (jen písmena, ≤ 32). `ui.gm.usage` dostane jako `usage` řádek
 nápovědy daného příkazu. Po chybě použití text v poli zůstane, aby šel opravit.
@@ -142,6 +143,31 @@ channel: 'say'|'zone', collapsed}`, výchozí `medium, true, true, 'say', false`
   (stejně každé `set`). Vlastní klíč, aby se neměnila verze hlavních nastavení (mění ji M4.6).
   Šepot jako výchozí kanál se neukládá.
 
+## Velikost panelu (M4.13)
+
+- Panel je zhruba dvakrát vyšší než dřív (480 px místo asi 237 px) a na širokých oknech i širší:
+  400 px při šířce okna 1280, 425 při 1440, 479 při 1600, 629 při 1920, nejvýš 640 px. Roste jen do
+  místa vlevo od lišty akcí, která zůstává uprostřed. Okna do 720 px mají dosavadní velikost.
+- **Velikost je pevná.** Hráč si nepřeje panel zvětšovat tažením, takže není žádný úchyt, klávesa,
+  nastavení ani nové pole v `ronnage.chat.v1`.
+- Rozměry určují tokeny `--chat-w` (`ui/styles/gauges.css`) a `--chat-h`
+  (`ui/styles/hud-layout.css`), pravidla sousedů (karta průvodce, okno postavy, rámeček cíle,
+  nápisy) popisuje [client-hud.md](client-hud.md), Velikost chatu. Panel je sloupec flex: záložky,
+  seznam (`.chat__body` a `.chat__list` zaberou zbytek), řádek pro psaní.
+- **Řádky sedí u spodního okraje:** pár zpráv stojí hned nad polem pro psaní a prázdno je nahoře
+  (`.chat__line:first-child { margin-top: auto }`; plný seznam jde dál posunout až na začátek).
+- **Prázdná část seznamu pouští myš do světa** (atribut `data-world-through` na `.chat__list`,
+  [client-mouse.md](client-mouse.md)): je pod ní vidět krajina, takže kliknutí, tažení pravým i kolečko
+  tam fungují jako na plátně a pozadí panelu při najetí neztmavne. Záložky, řádky, jména a pole pro
+  psaní myš drží; jakmile je seznam plný a posouvá se, drží ji celý.
+- **Plný seznam má hustší pozadí** (`chat--full`, `--hud-bg`; stejná podmínka jako u myši,
+  `scrollHeight > clientHeight`), aby se dlouhý text dal číst i nad světlou dlažbou. Místní hlášky
+  (`/help`, výsledky správce) mají světlejší šedou `#cfc8b8`.
+- Když se velikost panelu změní (velikost okna, měřítko, otevřené okno postavy ho zúží), seznam posunutý na
+  konec na konci zůstane a seznam, ve kterém si hráč čte výš, se nepohne: `ResizeObserver`
+  v `chat-panel.ts` a čisté `ScrollLock.resized` (`chat/chat-model.ts`). Dokud pozorovatel novou
+  výšku nezpracuje, posun seznamu se nepočítá jako čin hráče. Test `chat/chat-model.test.ts`.
+
 ## Skrytí chatu (M4.8.1)
 
 - Akce `chat_toggle` v registru kláves (`input/keymap.ts`, typ `press`, sekce Rozhraní, výchozí
@@ -161,7 +187,8 @@ channel: 'say'|'zone', collapsed}`, výchozí `medium, true, true, 'say', false`
   `ui.chat.collapse_title|expand_title {key}` (klávesa se čte při najetí nebo fokusu, takže
   přemapování platí hned; bez klávesy obyčejné `ui.chat.collapse|expand`).
 - `Enter`, `/` nebo Šeptat v nabídce jména u sbaleného chatu panel dočasně otevřou; znovu se
-  schová po odeslání, `Esc`, umlčení, kliknutí mimo panel nebo odchodu fokusu. Po znovuobjevení
+  schová po odeslání, `Esc`, umlčení, odchodu fokusu, kliknutí mimo panel nebo (M4.13) do prázdné
+  části seznamu, která patří světu (`pressLeavesPanel`; postava zároveň jde nebo útočí). Po znovuobjevení
   seznam skočí na konec. Pravidla fokusu a `Esc` z M4.7/M4.8 se nemění, bubliny skrytí neovlivní.
 - Volba se ukládá do `ronnage.chat.v1` (`collapsed`). Hlavní nastavení zůstávají ve verzi 4:
   uložený záznam s klávesami, ale bez `chat_toggle`, dostane `H` jen tehdy, když ji nemá žádná
@@ -181,7 +208,8 @@ channel: 'say'|'zone', collapsed}`, výchozí `medium, true, true, 'say', false`
   `clamp(4 + 0,06 × kódové body, 4, 10)` s, pak 0,5 s mizí. Blokované odesílatele server vůbec
   nedoručí; klient navíc skryje řádky jmen ze seznamu blokovaných (souběh hned po blokování).
 - Bublina i jmenovka jsou ukotvené spodním okrajem nad hlavou. Viditelný rámeček je
-  `.chat-bubble__text`, vnější `.chat-bubble` má průhledný spodní okraj 22 px, aby bublina při
+  `.chat-bubble__box` (odsazení a pozadí; text s ořezem na tři řádky `.chat-bubble__text` je uvnitř bez
+  svislého odsazení, jinak by pod třetím řádkem vykukoval čtvrtý), vnější `.chat-bubble` má průhledný spodní okraj 22 px, aby bublina při
   každém přiblížení stála nad dvouřádkovou jmenovkou a nezakrývala ji.
 - Rozmístění jmenovek ([client-shell.md](client-shell.md#rozmístění-jmenovek)) bere bublinu jako
   součást obdélníku jmenovky vlastníka: posune-li se jmenovka nahoru, bublina se posune o stejnou
@@ -235,5 +263,5 @@ kláves, když fokus dostane textové pole (viz Psaní a klávesy). WASD z M4.6 
 z textových polí. Panel chatu i karta průvodce M4.6 sdílejí levý sloupec HUD `.hud__left`
 (`world-hud.ts`, `hud.css`): chat dole s vlastní výškou, průvodce nad ním dostane zbytek místa
 a na nízkém okně se posouvá uvnitř, takže se panely nikdy nepřekryjí. Na velmi nízkém okně
-(výška děleno měřítkem rozhraní) se zkrátí i seznam zpráv chatu (`.chat__list`, nejméně 4em),
-aby nad chatem zůstalo místo aspoň na nadpis průvodce.
+(výška děleno měřítkem rozhraní) se zkrátí i seznam zpráv chatu, aby nad chatem zůstalo místo na
+kartu průvodce (M4.13: chat ustupuje první, nejméně na 118 px, karta drží až 190 px).

@@ -118,11 +118,11 @@ export function searchWindow(grid: NavGrid, start: GridCell, maxCost: number): S
 }
 
 /**
- * Binary min-heap of open nodes ordered by (f, h, cell index), kept in growable typed arrays that
- * are reused per grid. Lazy deletion: a node may be pushed again with a better f; stale entries
- * are skipped when popped (closed check).
+ * @internal Binary min-heap of open nodes ordered by (f, h, cell index), kept in growable typed
+ * arrays that are reused per grid. Lazy deletion: a node may be pushed again with a better f; stale
+ * entries are skipped when popped (closed check). M4.15: also the open list of `findRoute`.
  */
-class OpenHeap {
+export class OpenHeap {
   private f = new Float64Array(1024);
   private h = new Float64Array(1024);
   private index = new Int32Array(1024);

@@ -12,6 +12,9 @@
  * badge of lines that arrived meanwhile; the tab shows it again. While hidden, opening the input
  * (Enter, `/`, Šeptat) shows the panel temporarily ("peek"); a send, Esc or the focus leaving the
  * panel hides it again.
+ *
+ * M4.13: the panel is bigger; its size is fixed by CSS (gauges.css `--chat-w`, hud-layout.css
+ * `--chat-h`; the player cannot resize it) and a list at its end stays there when it changes.
  */
 import { CHAT_LIMITS } from '@ronnage/protocol';
 import type { ChatController } from '../../chat/chat-controller';
@@ -26,10 +29,11 @@ import {
 import type { ChatSettingsStore } from '../../chat/chat-settings';
 import type { StickyChannel } from '../../chat/slash-commands';
 import type { Translate } from '../../i18n/translator';
+import { WORLD_THROUGH_ATTRIBUTE } from '../../input/world-through';
 import { el } from '../dom';
 import { icon } from '../icons';
 import { chatIcon } from './chat-icons';
-import { collapsedBadgeText, type ChatCollapseModel } from './chat-collapse';
+import { collapsedBadgeText, pressLeavesPanel, type ChatCollapseModel } from './chat-collapse';
 
 export interface ChatPanelOptions {
   t: Translate;
@@ -141,9 +145,16 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
   collapsedTab.hidden = true;
 
   // --- list ----------------------------------------------------------------------------------
+  // M4.13: the empty part above the lines lets the mouse through to the world.
   const list = el('ol', {
     className: 'chat__list',
-    attrs: { id: `${id}-list`, role: 'log', 'aria-live': 'polite', tabindex: '-1' },
+    attrs: {
+      id: `${id}-list`,
+      role: 'log',
+      'aria-live': 'polite',
+      tabindex: '-1',
+      [WORLD_THROUGH_ATTRIBUTE]: '',
+    },
   });
   const empty = el('p', { className: 'chat__empty', text: t('ui.chat.journal_empty') });
   empty.hidden = true;
@@ -260,9 +271,37 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     return item;
   };
 
+  // M4.13: the panel's height follows the window (styles/hud-layout.css `--chat-h`). Until the
+  // resize observer has seen a new height, the scroll position says nothing about what the player
+  // did (a lower list just ends further down), so the lock keeps its state.
+  let listHeight = 0;
+  const syncLock = () => {
+    if (listResize !== null && list.clientHeight !== listHeight) return;
+    lock.scrolled(isNearBottom(list.scrollTop, list.scrollHeight, list.clientHeight));
+  };
   const scrollToBottom = () => {
     list.scrollTop = list.scrollHeight;
   };
+  // M4.13: a list full of lines has no empty part to see the world through (the same test as
+  // `isWorldThrough`), so it gets the dense background.
+  const syncFull = () => {
+    if (content.hidden) return;
+    element.classList.toggle('chat--full', list.scrollHeight > list.clientHeight);
+  };
+
+  // A list at its end stays there when its height changes (M4.13). A hidden list (collapsed chat)
+  // has no layout, `renderCollapse` scrolls it when it is shown.
+  const onListResize = () => {
+    listHeight = list.clientHeight;
+    if (content.hidden) return;
+    syncFull();
+    const near = isNearBottom(list.scrollTop, list.scrollHeight, list.clientHeight);
+    if (lock.resized(near) === 'scroll') scrollToBottom();
+    else if (!lock.hasUnseen) jump.hidden = true;
+  };
+  const listResize =
+    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onListResize);
+  listResize?.observe(list);
 
   const refreshEmpty = () => {
     empty.hidden = !(model.activeTab === 'journal' && model.linesOf('journal').length === 0);
@@ -274,6 +313,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     lock.jump();
     jump.hidden = true;
     refreshEmpty();
+    syncFull();
     scrollToBottom();
   };
 
@@ -309,19 +349,18 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     const tab = model.activeTab;
     if (!change.tabs.includes(tab)) return;
     // A hidden list has no layout (it is shown scrolled to its end again, `renderCollapse`).
-    if (!content.hidden) {
-      lock.scrolled(isNearBottom(list.scrollTop, list.scrollHeight, list.clientHeight));
-    }
+    if (!content.hidden) syncLock();
     if (change.dropped.includes(tab)) list.firstElementChild?.remove();
     list.append(renderLine(change.line, tab));
     refreshEmpty();
+    syncFull();
     if (lock.appended() === 'scroll') scrollToBottom();
     else jump.hidden = false;
   };
   const unsubscribeModel = model.subscribe(onChange);
 
   list.addEventListener('scroll', () => {
-    lock.scrolled(isNearBottom(list.scrollTop, list.scrollHeight, list.clientHeight));
+    syncLock();
     if (!lock.hasUnseen) jump.hidden = true;
   });
   jump.addEventListener('click', () => {
@@ -354,6 +393,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     const current = settings.get();
     if (element.dataset.font !== current.fontSize) {
       element.dataset.font = current.fontSize;
+      syncFull();
       // Taller lines: keep a pinned list at its end.
       if (lock.atBottom) scrollToBottom();
     }
@@ -399,6 +439,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       // The list lost its layout (and scroll position) while hidden: show its end.
       lock.jump();
       jump.hidden = true;
+      syncFull();
       scrollToBottom();
       if (focusOnTab) collapseButton.focus();
     } else if (!state.expanded && wasExpanded && focusInContent) {
@@ -420,11 +461,12 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     if (event.detail > 0) collapsedTab.blur();
     collapse.expand();
   });
-  // A peek ends when the player clicks or tabs out of the panel (back to the world).
+  // A peek ends when the player clicks or tabs out of the panel (back to the world). M4.13: the empty
+  // part of the list is the world as well. This listener captures, so it runs before the world input
+  // (`pointer.ts`, bubbling); the list it hides still counts as empty there (0 <= 0 px).
   const onWindowPointerDown = (event: Event) => {
     if (!collapse.peeking) return;
-    const target = event.target;
-    if (target instanceof Node && element.contains(target)) return;
+    if (!pressLeavesPanel(element, event.target)) return;
     if (document.activeElement === input) input.blur();
     collapse.endPeek();
   };
@@ -543,6 +585,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     destroy() {
       if (muteTimer) clearTimeout(muteTimer);
       window.removeEventListener('pointerdown', onWindowPointerDown, true);
+      listResize?.disconnect();
       unsubscribeCollapse();
       unsubscribeModel();
       unsubscribeSticky();

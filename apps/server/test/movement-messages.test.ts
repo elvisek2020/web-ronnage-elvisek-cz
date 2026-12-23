@@ -2,13 +2,15 @@ import { MOVE_REJECT_REASONS, SIT_STAND_FIRST_I18N_KEY } from '@ronnage/protocol
 import { MOVEMENT_COMMANDS, MOVEMENT_ERRORS } from '@ronnage/sim';
 import { describe, expect, it } from 'vitest';
 import {
+  extendedPathMessage,
   isStandFirstRefusal,
   MOVEMENT_INTENT_COMMANDS,
   moveRejectedMessage,
   moveRejectReasonOf,
-  PartialPathTally,
+  PathStartTally,
   pathMessage,
   retimedPathMessage,
+  routeEndedMessage,
   seqOf,
 } from '../src/rooms/movement-messages';
 
@@ -109,6 +111,39 @@ describe('movement messages', () => {
     ).toEqual({ seq: 9, tick: 130, speed: 7, points: [2.5, 3, 6, 4.25], retimed: true });
   });
 
+  it('M4.15: carries the route of a long walk, marks next legs and explains the end', () => {
+    const leg = {
+      entity: 4,
+      seq: 9,
+      tick: 130,
+      speed: 9,
+      searchNodes: 40,
+      points: [
+        { x: 1, z: 2 },
+        { x: 3, z: 4 },
+      ],
+      route: { x: 900, z: 800, remainingM: 1200.5 },
+    };
+    const route = { x: 900, z: 800, remainingM: 1200.5 };
+    const wire = { seq: 9, tick: 130, speed: 9, points: [1, 2, 3, 4] };
+    expect(pathMessage(leg)).toEqual({ ...wire, route });
+    expect(retimedPathMessage(leg)).toEqual({ ...wire, route, retimed: true });
+    expect(extendedPathMessage(leg)).toEqual({ ...wire, route, extended: true });
+    const { route: _route, ...last } = leg;
+    expect(extendedPathMessage(last)).toEqual({ ...wire, extended: true });
+    for (const reason of ['combat', 'interrupted'] as const) {
+      expect(routeEndedMessage({ entity: 4, seq: 9, reason, x: 1, z: 2, tick: 3 })).toEqual({
+        seq: 9,
+        reason,
+        i18nKey: `notice.route.${reason}`,
+      });
+    }
+    const tally = new PathStartTally();
+    tally.started(leg);
+    expect(tally.resultOf(4, { x: 900, z: 800, seq: 9 })).toBe('route');
+    expect(tally.resultOf(4, { x: 900, z: 800, seq: 9 })).toBe('ok');
+  });
+
   it('passes detour through with its own i18n key (M4.2)', () => {
     expect(moveRejectedMessage({ x: 1, z: 2, seq: 5 }, MOVEMENT_ERRORS.detour)).toEqual({
       seq: 5,
@@ -142,7 +177,7 @@ describe('movement messages', () => {
   });
 
   it('tells partial from ok paths of successful move_to commands by entity and seq', () => {
-    const tally = new PartialPathTally();
+    const tally = new PathStartTally();
     const base = { tick: 1, speed: 5, searchNodes: 1, points: [{ x: 0, z: 0 }] };
     tally.started({ ...base, entity: 1, seq: 3, partial: true });
     tally.started({ ...base, entity: 2, seq: 3 });

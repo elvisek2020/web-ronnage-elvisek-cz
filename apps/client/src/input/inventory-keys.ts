@@ -4,8 +4,9 @@
  * M4.8 milestone owns that file; the integrator may move the two cases there later). Same rules as
  * the world keys: nothing while typing, with Ctrl/Alt/Meta or on auto-repeat.
  *
- * - `inventory`: closes the open inventory panel (also while it is the open overlay), otherwise
- *   opens it when the world accepts input (joined, no game menu, no other overlay).
+ * - `inventory`: the bag part of the character window (M4.14, `App.toggleCharacterWindow`) when
+ *   the world accepts input (joined, no game menu, no overlay); the window is not an overlay, so
+ *   the same key closes it.
  * - `pickup`: picks up the nearest drop when the world accepts input.
  */
 import { actionsByCode, type KeyActionId, type KeyBindings } from './keymap';
@@ -14,8 +15,6 @@ import type { WorldKeyEvent } from './world-keys';
 export interface InventoryKeyState {
   /** The world accepts input (`App.inWorld`: joined, no menu, no overlay). */
   inWorld: boolean;
-  /** The inventory panel is open. */
-  inventoryOpen: boolean;
 }
 
 export type InventoryKeyAction = 'toggle_inventory' | 'pickup';
@@ -27,10 +26,9 @@ export function inventoryKeyAction(
   state: InventoryKeyState,
 ): InventoryKeyAction | null {
   if (event.typing || event.repeat || event.ctrlKey || event.altKey || event.metaKey) return null;
-  if (actions.includes('inventory') && (state.inventoryOpen || state.inWorld)) {
-    return 'toggle_inventory';
-  }
-  if (actions.includes('pickup') && state.inWorld) return 'pickup';
+  if (!state.inWorld) return null;
+  if (actions.includes('inventory')) return 'toggle_inventory';
+  if (actions.includes('pickup')) return 'pickup';
   return null;
 }
 

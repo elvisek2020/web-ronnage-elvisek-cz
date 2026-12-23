@@ -252,6 +252,15 @@
   line-clamp: 2;
 }
 
+/* M4.15: icons of money and items inside the text line; the negative margins keep its height. */
+.event-reward__icon {
+  display: inline-grid;
+  width: 20px;
+  height: 20px;
+  margin: -4px 3px -4px 0;
+  vertical-align: middle;
+}
+
 .event-reward__forfeited {
   font-size: 11px;
   color: var(--hud-bad);

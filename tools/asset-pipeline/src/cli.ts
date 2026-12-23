@@ -1,16 +1,33 @@
 /**
  * Usage: tsx src/cli.ts <build|check|credits> [--only <recipe>,...] [--allow-planned]
- * `pnpm assets:build` (local, needs assets/vendor), `pnpm assets:check` (CI), `pnpm assets:credits`.
+ *        tsx src/cli.ts icons --from <dir> --kind item|skill
+ * `pnpm assets:build` (local, needs assets/vendor), `pnpm assets:check` (CI), `pnpm assets:credits`,
+ * `pnpm assets:icons` (local, painted icons from a folder of PNG files, M4.15).
  * `check` fails on `planned: true` manifest entries unless `--allow-planned` (or
  * `RONNAGE_ALLOW_PLANNED_ASSETS=1`) is given for the parallel-writer phase (ADR 0017 §5).
  */
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { buildAssets, checkAssets, plannedAssetIds, writeCredits } from './index';
+import {
+  buildAssets,
+  checkAssets,
+  ICON_KINDS,
+  importIcons,
+  plannedAssetIds,
+  writeCredits,
+} from './index';
 import { DEFAULT_SCRATCH_DIR, REPO_ROOT } from './paths';
 
 const { positionals, values } = parseArgs({
+  // `pnpm assets:icons -- --from …` passes the separator on.
+  args: process.argv.slice(2).filter((arg) => arg !== '--'),
   allowPositionals: true,
-  options: { only: { type: 'string' }, 'allow-planned': { type: 'boolean' } },
+  options: {
+    only: { type: 'string' },
+    'allow-planned': { type: 'boolean' },
+    from: { type: 'string' },
+    kind: { type: 'string' },
+  },
 });
 const command = positionals[0];
 
@@ -41,9 +58,22 @@ if (command === 'build') {
 } else if (command === 'credits') {
   await writeCredits();
   console.log('CREDITS.md regenerated from content/assets.yaml.');
+} else if (command === 'icons') {
+  const kind = ICON_KINDS.find((entry) => entry === values.kind);
+  if (!values.from || !kind) {
+    console.error('Usage: asset-pipeline icons --from <dir> --kind item|skill');
+    process.exit(2);
+  }
+  // pnpm runs the script in the package folder; a relative path is meant from where it was typed.
+  const from = resolve(process.env.INIT_CWD ?? process.cwd(), values.from);
+  const report = await importIcons({ from, kind });
+  for (const { id, bytes } of report.written) console.log(`${id.padEnd(44)} ${bytes} B`);
+  console.log(
+    `Icons written: ${report.written.length}; the pack has ${report.iconCount} icons, ${report.iconBytes} B.`,
+  );
 } else {
   console.error(
-    'Usage: asset-pipeline <build|check|credits> [--only <recipe>,...] [--allow-planned]',
+    'Usage: asset-pipeline <build|check|credits|icons> [--only <recipe>,...] [--allow-planned] [--from <dir> --kind item|skill]',
   );
   process.exit(2);
 }

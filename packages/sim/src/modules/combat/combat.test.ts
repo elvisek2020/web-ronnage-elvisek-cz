@@ -17,6 +17,7 @@ import {
   contextOf,
   createTestClass,
   createTestContent,
+  createTestMap,
   createTestSimulation,
   createTestZone,
   eventLog,
@@ -497,6 +498,46 @@ describe('auto-attack approach', () => {
     expect(sim.world.get(p, MovePath)).toMatchObject({ by: 'combat' });
   });
 
+  it('given a stand-off point inside a wall, retries with the own position of the target (M4.13)', () => {
+    // 30 × 20 m, a 5.5 × 6 m rock between the archer and its target: the stand-off point of a 10 m
+    // attack lies in the middle of the rock, farther than snap_radius_m from any walkable cell.
+    const rows = Array.from({ length: 40 }, (_, row) =>
+      Array.from({ length: 60 }, (_, col) =>
+        col >= 9 && col < 20 && row >= 14 && row < 26 ? '#' : '.',
+      ).join(''),
+    );
+    const map = createTestMap('map.test_rock', rows);
+    const zone = createTestZone({ id: ZONE.id, spawn: { x: 3, z: 10 }, map });
+    const sim = createTestSimulation({
+      modules: MODULES,
+      seed: 42,
+      content: createTestContent({
+        zones: { [zone.id]: zone },
+        maps: { [map.id]: map },
+        classes: {
+          [CLASS.id]: createTestClass({
+            id: CLASS.id,
+            zoneId: zone.id,
+            combat: { patk: 20, pdef: 10, atk_speed: 1, attack_range: 10 },
+          }),
+        },
+      }),
+    });
+    const p = spawnPlayer(sim, 3, 10);
+    const mob = placeMob(sim, 17, 10);
+    sim.enqueue(attackCmd(p, mob, 5));
+    const reports = [sim.step()];
+    expect(combatEvents(reports).map((e) => e.type)).toEqual(['combat.auto_attack_started']);
+    expect(sim.world.get(p, AutoAttack)?.goal).toEqual({ x: 17, z: 10 });
+    expect(sim.world.get(p, MovePath)).toMatchObject({ by: 'combat', seq: 5 });
+    reports.push(...runTicks(sim, 40));
+    // It still halts as soon as it is in reach and swings.
+    expect(swings(reports).filter((s) => s.src === p).length).toBeGreaterThan(0);
+    const at = sim.world.require(p, Position);
+    expect(Math.hypot(17 - at.x, 10 - at.z)).toBeGreaterThan(9.5);
+    expect(sim.world.get(p, AutoAttack)?.target).toBe(mob);
+  });
+
   it('given an unreachable approach (detour over the chase limit), stops with target_lost', () => {
     const base = content();
     const sim = createTestSimulation({
@@ -513,7 +554,7 @@ describe('auto-attack approach', () => {
     const report = sim.step();
     expect(combatEvents([report]).map((e) => e.payload)).toEqual([
       { entity: p, target: mob },
-      { entity: p, target: mob, reason: 'target_lost' },
+      { entity: p, target: mob, reason: 'target_lost', unreachable: true },
     ]);
   });
 

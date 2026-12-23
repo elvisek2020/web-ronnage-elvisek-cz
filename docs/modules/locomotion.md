@@ -160,3 +160,8 @@ každého druhého chodce (sudé indexy), scénář `combat` i bojovníky.
   zpomalení 0,5 = 0,9. Konec běhu nebo konec zpomalení přečasuje běžící cestu jen o svou část.
 - Pořadí rozlišení: `… progression, skills, ai, locomotion, rest`. Test zámku po zásahu
   dovedností: `skills/skills.test.ts`, skládání se zpomalením: `effects/effects.test.ts`.
+
+## M4.15 (dlouhé cesty, ADR 0048)
+
+`lockRun` (každý zásah i minutí, útočník i cíl) volá před zámkem běhu `movement.endRoute(ctx, entity,
+'combat')`: zbytek dlouhé cesty končí, rozdělaný úsek postava dojde. Platí i s `run_combat_lockout_s` 0. Testy: `gm/super.test.ts` (zásah i minutí, nové kliknutí pokračuje).

@@ -303,13 +303,15 @@ export type SkillRules = z.output<typeof SkillRulesSchema>;
 /**
  * M7: mob AI extensions (`MobSchema.ai`). `pack_call`: when the mob is hit, idle living mobs of the
  * same template within `radius_m` join the fight against the attacker. `flee`: at or below
- * `hp_pct` (0..1) of its HP the mob stops fighting and runs `distance_m` away from its enemy at
- * `speed_factor` × its speed, then returns home (healing like a leash reset).
+ * `hp_pct` (0..1) of its HP the mob takes fright once per fight: it runs `distance_m` away from its
+ * enemy at `speed_factor` × its speed, then turns back and fights on with the HP it has (M4.13,
+ * docs/milestones/M4.13.md §2; before M4.13 it ran home and healed). `distance_m` is capped at 12 m
+ * so the mob never runs out of a fight for good.
  */
 export const MobPackCallSchema = z.strictObject({ radius_m: Positive.max(30) });
 export const MobFleeSchema = z.strictObject({
   hp_pct: z.number().gt(0).lt(1),
-  distance_m: Positive.max(40),
+  distance_m: Positive.max(12),
   // Required (review fix architecture-2): the flee speed is a content number, never a code default.
   speed_factor: z.number().min(1).max(2),
 });

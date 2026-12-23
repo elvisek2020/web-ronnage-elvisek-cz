@@ -1,10 +1,11 @@
 /**
- * M5 (docs/milestones/M5.md §10.2, §10.3): the item tooltip of the inventory panel, rendered from
+ * M5 (docs/milestones/M5.md §10.2, §10.3): the item tooltip of the character window, rendered from
  * a `TooltipView` (inventory/tooltip-model.ts). Text through `textContent` only; colours through
  * CSS custom properties set from script (CSP: no inline style attributes in markup).
  */
 import type { Translate } from '../../i18n/translator';
 import type { TooltipText, TooltipView } from '../../inventory/tooltip-model';
+import { itemArt } from '../art-icon';
 import { el } from '../dom';
 
 function text(t: Translate, line: TooltipText): string {
@@ -24,7 +25,10 @@ export function renderTooltip(view: TooltipView, t: Translate): HTMLElement {
     view.slotKey ? el('span', { text: ` · ${t(view.slotKey)}` }) : null,
   );
   meta.querySelector('.item-tooltip__rarity')?.setAttribute('data-rarity', view.rarityKey);
-  const parts: Array<HTMLElement | null> = [name, meta];
+  const art = el('span', { className: 'item-tooltip__icon' }, itemArt(view.itemId, view.icon));
+  art.style.setProperty('--rarity-color', view.color);
+  const head = el('div', { className: 'item-tooltip__head' }, art, el('div', {}, name, meta));
+  const parts: Array<HTMLElement | null> = [head];
   if (view.equipped) {
     parts.push(el('p', { className: 'item-tooltip__equipped', text: t('ui.inventory.equipped') }));
   }

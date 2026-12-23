@@ -1,6 +1,7 @@
 import { MeshLambertMaterial, ShaderLib, type WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
 import {
+  OUTFIT_TOE,
   OUTFIT_TINT_ATTRIBUTE,
   outfitTintOf,
   outfitTintShader,
@@ -80,5 +81,22 @@ describe('patchOutfitTint', () => {
     expect(uniformsB.uOutfitTintStrength.value).toBe(0);
     setOutfitTint(uniformsA, '#ffffff', 0.85);
     expect(uniformsA.uOutfitTintStrength.value).toBe(0);
+  });
+});
+
+describe('lift of near-black cloth (M4.14)', () => {
+  it('runs after the tint, so it works for the natural colour too', () => {
+    const { fragmentShader } = outfitTintShader(
+      {
+        vertexShader: '#include <common>\n#include <begin_vertex>',
+        fragmentShader: '#include <common>\n#include <map_fragment>',
+      },
+      false,
+    );
+    expect(fragmentShader.indexOf('outfitToe')).toBeGreaterThan(
+      fragmentShader.indexOf('outfitCloth, outfitMix'),
+    );
+    // Only the darkest tones: cloth of a normal brightness keeps its texture.
+    expect(OUTFIT_TOE.end).toBeLessThan(0.1);
   });
 });

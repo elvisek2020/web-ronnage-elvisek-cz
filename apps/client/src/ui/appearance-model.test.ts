@@ -1,14 +1,17 @@
 import type { MetaResponse } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import {
+  appearanceGroups,
   appearanceRows,
   appearanceRulesFromMeta,
+  chipColumns,
   completeSelection,
   defaultSelection,
   offeredOptions,
   randomSelection,
   sameSelection,
   selectOption,
+  type AppearanceSlotRow,
 } from './appearance-model';
 
 /** A catalog shaped like `/api/meta` (content/appearance.yaml subset plus a class-only option). */
@@ -183,5 +186,42 @@ describe('appearanceRows', () => {
   it('is empty without a catalog (older server)', () => {
     expect(appearanceRows({ ...META, appearance: { slots: [] } }, WARDEN, {})).toEqual([]);
     expect(defaultSelection({ ...META, appearance: { slots: [] } }, WARDEN)).toEqual({});
+  });
+});
+
+describe('picker layout (M4.14)', () => {
+  const row = (id: string): AppearanceSlotRow => ({
+    id,
+    kind: 'part',
+    nameKey: `ui.appearance.slot.${id}`,
+    swatches: false,
+    options: [],
+  });
+  const ids = (rows: AppearanceSlotRow[][]) => rows.map((group) => group.map((slot) => slot.id));
+
+  it('divides the slots into body, hair and clothing in catalog order', () => {
+    const rows = ['body', 'skin', 'hair', 'hair_color', 'beard', 'outfit_color'].map(row);
+    expect(ids(appearanceGroups(rows))).toEqual([
+      ['body', 'skin'],
+      ['hair', 'hair_color', 'beard'],
+      ['outfit_color'],
+    ]);
+  });
+
+  it('puts an unknown slot last and leaves out empty groups', () => {
+    expect(ids(appearanceGroups(['cloak', 'body', 'outfit_color'].map(row)))).toEqual([
+      ['body'],
+      ['cloak', 'outfit_color'],
+    ]);
+    expect(appearanceGroups([])).toEqual([]);
+  });
+
+  it('loses no row of a real catalog', () => {
+    const rows = appearanceRows(META, 'class.warden', {});
+    expect(appearanceGroups(rows).flat()).toHaveLength(rows.length);
+  });
+
+  it('gives a pair two equal columns, more options three', () => {
+    expect([1, 2, 3, 5].map(chipColumns)).toEqual([2, 2, 3, 3]);
   });
 });

@@ -68,6 +68,7 @@ import {
   MOVEMENT_COMMANDS,
   type PopulatePayload,
   Position,
+  prepareNavigation, // M4.15
   PRESENCE_COMMANDS,
   progressOf,
   REST_COMMANDS, // M4.8
@@ -132,9 +133,11 @@ import {
   MOVEMENT_INTENT_COMMANDS,
   isStandFirstRefusal,
   moveRejectedMessage,
-  PartialPathTally,
+  extendedPathMessage, // M4.15
   pathMessage,
+  PathStartTally,
   retimedPathMessage,
+  routeEndedMessage, // M4.15
 } from './movement-messages';
 import {
   levelUpMessageOf,
@@ -147,7 +150,7 @@ import {
 import { createKeyedSeeds } from './keyed-seeds';
 import { MAX_MESSAGES_PER_SECOND, MessageRateLimiter } from './rate-limit';
 import { shouldSendSitState, sitRejectedMessage, sitStateMessage } from './rest-messages'; // M4.8
-import { createZoneProfiler } from './sim-profiler';
+import { createZoneProfiler, type ZoneProfiler } from './sim-profiler';
 import {
   castEndMessageOf,
   castMessageOf,
@@ -180,6 +183,7 @@ import { ZoneAdmin } from './zone-admin'; // M4.10
 import { ZoneEvents } from './zone-events'; // M5.1
 import { loadJoinDiscoveries, ZoneWorld } from './zone-world'; // M6.2
 import { INVENTORY_DRAIN_TIMEOUT_MS, loadJoinInventory, ZoneInventory } from './zone-inventory';
+import { ZoneSuper } from './zone-super'; // M4.15
 import { ZoneMaintenance } from './zone-maintenance';
 import {
   isSocialMessage,
@@ -765,8 +769,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
    * the leave save settled, or when the despawn failed.
    */
   private readonly leaveHolds = new Map<string, Array<() => void>>();
-  /** Partial `movement.started` events of the current step (metric `partial` vs `ok`). */
-  private readonly partialPaths = new PartialPathTally();
+  /** Partial and (M4.15) route starts of the current step (metric `partial` / `route` vs `ok`). */
+  private readonly pathStarts = new PathStartTally();
   /**
    * Bindings of characters that joined again while their previous entity was still leaving: the
    * spawn command is enqueued once the leave ran, from the position it left at (M2.md §6.5).
@@ -792,6 +796,10 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private events!: ZoneEvents;
   /** M6.2: discoveries and waystone travel adapter (zone-world.ts). */
   private world!: ZoneWorld;
+  /** M4.15: staff test mode adapter (zone-super.ts). */
+  private superMode!: ZoneSuper;
+  /** M4.15: timing hook of the sim; also the search time per tick. */
+  private profiler!: ZoneProfiler;
   /**
    * M7 (ADR 0032): the running `hotbar_set` chain per character id (validate, save, answer one
    * after another, so two quick drags never overwrite each other); removed when it settled.
@@ -820,12 +828,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.saver = new CharacterSaver(characters, metrics, this.log);
     this.appearanceRules = appearanceRulesOf(content);
     this.appearanceOrder = appearanceSlotOrder(this.appearanceRules);
+    this.profiler = createZoneProfiler(metrics, zoneId);
+    // M4.15 (ADR 0048): walkable regions and the coarse route graph now, not on the first click.
+    prepareNavigation(content, zoneId);
     this.sim = createSimulation({
       modules,
       content,
       seed,
       tickMs,
-      profiler: createZoneProfiler(metrics, zoneId),
+      profiler: this.profiler,
       // Drop rolls from a secret per-room key (the seed above is logged and only 31 bits).
       keyedSeeds: createKeyedSeeds(),
     });
@@ -873,6 +884,24 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         isClosed: () => this.shuttingDown || this.maintenanceClosed(),
       },
     );
+    // M4.15 (docs/milestones/M4.15.md §6.1): staff test mode.
+    this.superMode = new ZoneSuper(
+      {
+        content,
+        sim: this.sim,
+        repository: this.deps.moderation,
+        metrics,
+        log: this.log,
+        now: Date.now,
+      },
+      {
+        isLive: (member) => this.isSocialLive(member),
+        sendToEntity: (entity, type, message) =>
+          this.currentBindingOf(entity)?.client.send(type, message),
+        superUsed: (entity) => this.telemetry?.superUsed(entity),
+      },
+    );
+    this.superMode.subscribe();
     // M4.10 (docs/milestones/M4.10.md §7.4): the admin menu's `who` and maintenance commands.
     const admin = new ZoneAdmin(
       {
@@ -913,6 +942,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
           this.inventory.grant(member.entity ?? 0, itemId, qty, sourceRef),
         events: this.events, // M5.1
         admin, // M4.10
+        superMode: this.superMode, // M4.15
       },
     );
     // P1.2 (docs/milestones/P1.2.md §5.2-§5.3): announced maintenance and server telemetry.
@@ -939,6 +969,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
           isMob: (entity) => this.sim.world.has(entity, Mob),
           isFunnelNewcomer: (characterId) =>
             this.bindings.get(characterId)?.funnelNewcomer ?? false,
+          isSuperMode: (entity) => this.superMode.isActive(entity), // M4.15
         },
       );
     }
@@ -953,6 +984,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.guard('presence.player_left', () => {
         this.onPlayerLeft(event);
         this.telemetry?.playerLeft(event, Date.now());
+        this.superMode.playerLeft(event.entity); // M4.15
       }),
     );
     this.sim.bus.on('aoi.entered', (event) =>
@@ -964,6 +996,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     );
     this.sim.bus.on('movement.retimed', (event) =>
       this.guard('movement.retimed', () => this.onMovementRetimed(event)),
+    );
+    // M4.15 (ADR 0048): the next leg of a long walk, and a walk the server gave up.
+    this.sim.bus.on('movement.extended', (event) =>
+      this.guard('movement.extended', () => this.onMovementExtended(event)),
+    );
+    this.sim.bus.on('movement.route_ended', (event) =>
+      this.guard('movement.route_ended', () => {
+        metrics.comfort.routesEnded.inc({ reason: event.reason });
+        this.currentBindingOf(event.entity)?.client.send('route_ended', routeEndedMessage(event));
+      }),
     );
     this.sim.bus.on('locomotion.run_changed', (event) =>
       this.guard('locomotion.run_changed', () => {
@@ -1250,6 +1292,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       // (it may still be active from before the drop) so no `seq` is mistaken for a heartbeat.
       this.resetSteering(binding);
       this.social.sendStatus(binding);
+      this.superMode.sendJoinState(binding); // M4.15: the state survives a reconnection in time
       this.inventory.sendFull(binding, binding.entity); // M5
       this.events.sendJoinState(client, binding.record.id); // M5.1
       this.world.sendJoinState(client, binding.entity); // M6.2
@@ -1293,7 +1336,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       binding.lingerSinceMs = this.sim.clock.nowMs;
       // Nobody controls it any more: its own auto-attack ends (it only takes hits now).
       this.clearCombatIntent(binding);
+      this.endOwnWalk(binding); // M4.15
       this.world.cancelTravel(binding.entity); // M6.2
+      this.superMode.off(binding, 'left'); // M4.15: a lingering character is an ordinary one
       this.saveLingerStart(binding);
       this.log.info({ characterId: data.characterId }, 'left in combat: lingering');
       return;
@@ -1341,6 +1386,22 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       payload: {},
     };
     this.sim.enqueue(reset);
+  }
+
+  /**
+   * M4.15 review fix (server-1): queues `movement.stop` for the entity, so a walk (up to 4 km with
+   * a route) never goes on for a page that cannot see or stop it. Used on a takeover and at the
+   * start of a combat-logout linger, not on a reconnection: there the same page still knows its
+   * `seq`. A casting character stands anyway and `stop` would interrupt its cast: left alone.
+   */
+  private endOwnWalk(binding: Binding): void {
+    if (binding.entity === null || castingOf(this.sim.world, binding.entity)) return;
+    const stop: Command<Record<string, never>> = {
+      type: MOVEMENT_COMMANDS.stop,
+      actor: binding.entity,
+      payload: {},
+    };
+    this.sim.enqueue(stop);
   }
 
   /** Alive and fighting: own hit dealt/taken within `out_of_combat_s`, or auto-attacked. */
@@ -1407,6 +1468,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.allHotbarsSettled(),
       this.events.settled(),
       this.world.settled(), // M6.2
+      this.superMode.settled(), // M4.15
     ]);
     if (!(await settledWithin(finalSaves, Math.max(0, deadline - Date.now())))) {
       this.log.warn({ timeoutMs }, 'final saves did not finish before the shutdown timeout');
@@ -1420,6 +1482,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.inventory.dispose(); // M5
     this.events.dispose(); // M5.1
     this.world.dispose(); // M6.2
+    this.superMode.dispose(); // M4.15
     // P1.2: final heat map flush (before index.ts closes the DB pool), then stop listening.
     if (this.telemetry) await this.telemetry.dispose();
     this.maintenance.dispose();
@@ -1569,6 +1632,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     if (binding.entity !== null) {
       client.send('self', { entityId: binding.entity });
       this.social.sendStatus(binding);
+      this.superMode.sendJoinState(binding); // M4.15
       this.social.sendWelcome(binding);
       this.inventory.sendFull(binding, binding.entity); // M5
       this.events.sendJoinState(client, binding.record.id); // M5.1
@@ -1580,6 +1644,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.clearCombatIntent(binding);
       // M4.6 review fix: the new page's steering `seq` restarts at 0; forget the old intent.
       this.resetSteering(binding);
+      this.endOwnWalk(binding); // M4.15: nor a long walk, whose destination it cannot show
       this.resendDied(binding);
       this.resendCast(binding); // M7
     }
@@ -1596,6 +1661,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
 
   private despawn(binding: Binding, reason: DespawnReason): void {
     const { id } = binding.record;
+    this.superMode.off(binding, 'left'); // M4.15
     this.carryCooldowns(binding);
     this.bindings.delete(id);
     if (this.spawnAfterLeave.get(id) === binding) {
@@ -1695,6 +1761,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       dataOf(binding.client).entity = entity;
       binding.client.send('self', { entityId: entity });
       this.social.sendStatus(binding);
+      this.superMode.sendJoinState(binding); // M4.15
       this.social.sendWelcome(binding);
       this.events.sendJoinState(binding.client, characterId); // M5.1
       this.world.sendJoinState(binding.client, entity, true); // M6.2 (discoveries after restore)
@@ -1809,7 +1876,13 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   /** A planned path of a character goes to its owner only (M2.md §6.3). */
   private onMovementStarted(event: SimEvents['movement.started']): void {
     this.deps.metrics.pathSearchNodes.observe({ zone: this.deps.zoneId }, event.searchNodes);
-    this.partialPaths.started(event);
+    this.pathStarts.started(event);
+    if (event.route) {
+      this.deps.metrics.comfort.routeLength.observe(
+        { zone: this.deps.zoneId },
+        event.route.remainingM,
+      );
+    }
     this.currentBindingOf(event.entity)?.client.send('path', pathMessage(event));
   }
 
@@ -1824,9 +1897,16 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     binding.client.send('path', retimedPathMessage(event));
   }
 
+  /** M4.15 (ADR 0048): `movement.route` appended a leg: its owner gets `path {extended: true}`. */
+  private onMovementExtended(event: SimEvents['movement.extended']): void {
+    this.deps.metrics.pathSearches.inc({ result: 'leg' });
+    this.deps.metrics.pathSearchNodes.observe({ zone: this.deps.zoneId }, event.searchNodes);
+    this.currentBindingOf(event.entity)?.client.send('path', extendedPathMessage(event));
+  }
+
   /**
    * Movement intents of the last tick: counts every `move_to` outcome (M4.2: a path cut to the
-   * walk limit counts as `partial`, not `ok`) and tells the owner about refused `move_to` / `stop`
+   * walk limit counts as `partial`, M4.15: a long walk as `route`, not `ok`) and tells the owner about refused `move_to` / `stop`
    * commands (`move_rejected`, M2.md §6.3).
    */
   private handleMovementOutcomes(report: TickReport): void {
@@ -1836,9 +1916,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       const rejected = result.ok ? null : moveRejectedMessage(command.payload, result.reason);
       if (command.type === MOVEMENT_COMMANDS.moveTo) {
         const success =
-          command.actor === null
-            ? 'ok'
-            : this.partialPaths.resultOf(command.actor, command.payload);
+          command.actor === null ? 'ok' : this.pathStarts.resultOf(command.actor, command.payload);
         pathSearches.inc({ result: rejected ? rejected.reason : success });
       }
       if (!rejected || command.actor === null) continue;
@@ -1849,7 +1927,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       }
       this.currentBindingOf(command.actor)?.client.send('move_rejected', rejected);
     }
-    this.partialPaths.clear();
+    this.pathStarts.clear();
   }
 
   private takeAwaitingSpawn(characterId: string): Binding | undefined {
@@ -2018,7 +2096,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       const { entity } = binding;
       if (entity === null || binding.lingerSinceMs !== null || !isAlive(world, entity)) continue;
       const position = world.get(entity, Position);
-      if (position) yield { x: position.x, z: position.z };
+      if (!position) continue;
+      yield { x: position.x, z: position.z, superMode: this.superMode.isActive(entity) };
     }
   }
 
@@ -2175,6 +2254,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const data = dataOf(binding.client);
     if (data.moderated) return;
     data.moderated = reason;
+    this.superMode.off(member, reason === 'ban' ? 'role_lost' : 'left'); // M4.15
     this.deps.metrics.moderationKicks.inc({ reason });
     const reconnection = data.reconnection;
     this.log.info(
@@ -2227,6 +2307,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.handleCombatOutcomes(report);
     this.handleSitOutcomes(report); // M4.8
     this.handleSkillOutcomes(report); // M7
+    this.superMode.handleTickReport(report); // M4.15: `super_state` before `steer_ack`
     this.social.handleTickReport(report);
     this.inventory.handleTickReport(report); // M5
     this.events.handleTickReport(report); // M5.1
@@ -2243,6 +2324,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.sendCombatEvents(report.tick);
     this.state.tick = report.tick;
     metrics.tickDuration.observe({ zone: zoneId }, performance.now() - started);
+    metrics.comfort.searchTickDuration.observe({ zone: zoneId }, this.profiler.takeSearchMs());
     metrics.entitiesPerZone.set({ zone: zoneId }, this.sim.world.entityCount);
     metrics.aoiCells.set({ zone: zoneId }, aoiStats(this.sim.world).occupiedCells);
     metrics.mobsAlive.set({ zone: zoneId }, mobsAlive);

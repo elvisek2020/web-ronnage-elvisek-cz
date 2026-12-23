@@ -13,6 +13,7 @@ import {
   fakeWorldVisuals,
 } from './fake-assets';
 import { MASONRY_COLORS, TRIM_BANDS } from './masonry';
+import { setWorldCover } from '../world-cover';
 import { createPropLayer } from './prop-layer';
 import { GATE_POST_M } from './prop-placement';
 
@@ -86,6 +87,57 @@ describe('createPropLayer', () => {
     expect(layer.group.getObjectByName('props:glb:house')!.visible).toBe(false);
     expect(proceduralVisible(layer.group, 'house')).toEqual([true]);
     layer.dispose();
+  });
+
+  it('M4.15: draws nothing in place of a loading model, a failed one gets its fallback', async () => {
+    const registry = fakeRegistry(allWorldModels(), []);
+    const layer = createPropLayer(scene, () => 0, { registry, visuals: fakeWorldVisuals() });
+    layer.setQuality(HIGH);
+    for (const model of ['house', 'fence', 'stall', 'ruin_tower']) {
+      expect(proceduralVisible(layer.group, model), model).toEqual([false]);
+    }
+    // Nothing is on its way for the well.
+    expect(proceduralVisible(layer.group, 'well')).toEqual([true]);
+    const house = scene.props.find((prop) => prop.model === 'house')!;
+    expect(layer.loadingNear(house.x, house.z, 1)).toBeGreaterThan(0);
+    expect(layer.loadingNear(house.x + 5000, house.z, 60)).toBe(0);
+    await layer.settled();
+    expect(layer.loadingNear(house.x, house.z, 1000)).toBe(0);
+    expect(layer.group.getObjectByName('props:glb:fence')!.visible).toBe(true);
+    // The bridge has only textures and they failed: its procedural look.
+    expect(layer.group.getObjectByName('props:glb:bridge')).toBeUndefined();
+    expect(proceduralVisible(layer.group, 'bridge')).toEqual([true]);
+    layer.dispose();
+  });
+
+  it('M4.15: props the player already sees stay until their GLB look is ready', async () => {
+    const registry = fakeRegistry(allWorldModels(), ALL_WORLD_TEXTURES);
+    const layer = createPropLayer(scene, () => 0, { registry, visuals: fakeWorldVisuals() });
+    layer.setQuality(LOW);
+    layer.setQuality(HIGH);
+    expect(proceduralVisible(layer.group, 'house')).toEqual([true]);
+    await layer.settled();
+    expect(proceduralVisible(layer.group, 'house')).toEqual([false]);
+    layer.dispose();
+  });
+
+  it('M4.15: a look arriving in sight fades in, a covered world shows it at once', async () => {
+    const fenceOpacity = async (seen: boolean, covered: boolean) => {
+      const registry = fakeRegistry(allWorldModels(), ALL_WORLD_TEXTURES);
+      const layer = createPropLayer(scene, () => 0, { registry, visuals: fakeWorldVisuals() });
+      layer.setQuality(HIGH);
+      if (seen) layer.updateView(new Vector3(0, 10, 0), new Vector3(0, 0, 0));
+      if (covered) setWorldCover('build');
+      await layer.settled();
+      setWorldCover('none');
+      const mesh = named(layer.group, 'props:glb:fence').find((o) => o instanceof Mesh) as Mesh;
+      const { opacity } = mesh.material as MeshLambertMaterial;
+      layer.dispose();
+      return opacity;
+    };
+    expect(await fenceOpacity(true, false)).toBe(0);
+    expect(await fenceOpacity(true, true)).toBe(1);
+    expect(await fenceOpacity(false, false)).toBe(1);
   });
 
   it('keeps the procedural look of every model whose assets fail', async () => {

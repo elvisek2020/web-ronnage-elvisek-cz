@@ -24,6 +24,7 @@ import {
   TRAVEL_REJECT_REASONS,
 } from '@ronnage/protocol';
 import { ACTION_BAR_I18N_KEYS } from './action-bar-i18n-keys';
+import { CHARACTER_LOBBY_I18N_KEYS } from './character-lobby-i18n-keys';
 import { CHAT_I18N_KEYS } from './chat-i18n-keys';
 import { EVENTS_I18N_KEYS } from './events-i18n-keys';
 import { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
@@ -35,6 +36,8 @@ import { MAINTENANCE_I18N_KEYS } from './maintenance-i18n-keys';
 import { WORLD_I18N_KEYS } from './world-i18n-keys';
 import { NAV_I18N_KEYS } from './nav-i18n-keys';
 import { OPS_I18N_KEYS } from './ops-i18n-keys';
+import { PLAY_COMFORT_I18N_KEYS } from './play-comfort-i18n-keys';
+import { COMFORT_TWO_I18N_KEYS } from './comfort-two-i18n-keys';
 import { REST_I18N_KEYS } from './rest-i18n-keys';
 import { SHELL_I18N_KEYS } from './shell-i18n-keys';
 import { SKILLS_I18N_KEYS } from './skills-i18n-keys';
@@ -120,10 +123,6 @@ const CLIENT_I18N_KEYS = [
   'ui.progress.sp_gain',
   'ui.progress.level_up',
   'ui.progress.level_up_other',
-  'ui.stats.title',
-  'ui.stats.hint',
-  'ui.stats.open_hint',
-  'ui.stats.level',
   'ui.stats.sp',
   'ui.stats.section_attributes',
   'ui.stats.section_combat',
@@ -133,12 +132,6 @@ const CLIENT_I18N_KEYS = [
   'ui.stats.attr.int',
   'ui.stats.attr.wis',
   'ui.stats.attr.will',
-  'ui.stats.attr_short.str',
-  'ui.stats.attr_short.dex',
-  'ui.stats.attr_short.con',
-  'ui.stats.attr_short.int',
-  'ui.stats.attr_short.wis',
-  'ui.stats.attr_short.will',
   'ui.stats.max_hp',
   'ui.stats.max_mp',
   'ui.stats.patk',
@@ -146,8 +139,6 @@ const CLIENT_I18N_KEYS = [
   'ui.stats.matk',
   'ui.stats.mdef',
   'ui.stats.atk_speed',
-  'ui.stats.atk_speed_value',
-  'ui.stats.crit',
   'ui.stats.crit_value',
   'ui.stats.attack_range',
   'ui.stats.attack_range_value',
@@ -182,8 +173,14 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...WORLD_I18N_KEYS,
     // M4.11 (lobby-hud-i18n-keys.ts).
     ...LOBBY_HUD_I18N_KEYS,
+    // M4.14 (character-lobby-i18n-keys.ts).
+    ...CHARACTER_LOBBY_I18N_KEYS,
     // M4.12 (admin-tools-i18n-keys.ts).
     ...ADMIN_TOOLS_I18N_KEYS,
+    // M4.13 (play-comfort-i18n-keys.ts).
+    ...PLAY_COMFORT_I18N_KEYS,
+    // M4.15 (comfort-two-i18n-keys.ts).
+    ...COMFORT_TWO_I18N_KEYS,
     ...SERVER_I18N_KEYS,
     ...Object.values(ERROR_CODES).map((error) => error.i18nKey),
     ...Object.values(HTTP_ERRORS).map((error) => error.i18nKey),

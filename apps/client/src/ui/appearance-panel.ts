@@ -1,7 +1,8 @@
 /**
  * Appearance picker of the character creation form (M4.3 §7.9): one radio group per slot of
  * `meta.appearance` (tints as colour swatches, body and parts as labelled chips), "Náhodně" and
- * "Výchozí vzhled". Native radio buttons give the keyboard behaviour (Tab into a group, arrows
+ * "Výchozí vzhled". M4.14: the slot name left and, for swatches, the name of the chosen tint right on
+ * one line (a chip says its own name), the rows in three divided groups that scroll when the panel is short, the two buttons always under them. Native radio buttons give the keyboard behaviour (Tab into a group, arrows
  * between options); the logic lives in `appearance-model.ts`. No inline styles: swatch colours
  * are set through the CSSOM (allowed by the CSP).
  */
@@ -10,7 +11,9 @@ import type { Appearance } from '@ronnage/shared';
 import type { Translate } from '../i18n/translator';
 import { safeColor } from '../util/color';
 import {
+  appearanceGroups,
   appearanceRows,
+  chipColumns,
   defaultSelection,
   randomSelection,
   selectOption,
@@ -50,36 +53,40 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
   const resetButton = button(t('ui.appearance.reset'), () => {
     update(defaultSelection(meta, classId));
   });
-  randomButton.className = 'button button--small';
-  resetButton.className = 'button button--small button--ghost';
+  randomButton.className = 'button appearance__tool';
+  resetButton.className = 'button appearance__tool';
   const element = el(
-    'fieldset',
-    { className: 'fieldset appearance' },
-    el(
-      'legend',
-      { className: 'appearance__legend' },
-      el('span', { className: 'field__label', text: t('ui.appearance.title') }),
-    ),
-    el('div', { className: 'appearance__tools' }, randomButton, resetButton),
+    'div',
+    { className: 'appearance' },
     rowsBox,
+    el('div', { className: 'appearance__tools' }, randomButton, resetButton),
   );
-  element.hidden = meta.appearance.slots.length === 0;
 
-  /** Radio inputs and the "selected value" label of each slot, for syncing without a rebuild. */
-  let controls = new Map<string, { radios: HTMLInputElement[]; value: HTMLElement }>();
+  /** Radio inputs and the "selected value" label (swatch rows), for syncing without a rebuild. */
+  let controls = new Map<string, { radios: HTMLInputElement[]; value: HTMLElement | null }>();
 
   function renderRows(): void {
     controls = new Map();
     const rows = appearanceRows(meta, classId, selection);
-    rowsBox.replaceChildren(...rows.map(renderRow));
+    rowsBox.replaceChildren(
+      ...appearanceGroups(rows).map((group) =>
+        el('div', { className: 'appearance__group' }, ...group.map(renderRow)),
+      ),
+    );
   }
 
   function renderRow(row: AppearanceSlotRow): HTMLElement {
     const slotName = t(row.nameKey);
-    const value = el('span', { className: 'appearance__value', attrs: { 'aria-hidden': 'true' } });
+    const value = row.swatches
+      ? el('span', { className: 'appearance__value', attrs: { 'aria-hidden': 'true' } })
+      : null;
+    const columns = chipColumns(row.options.length);
     const radios: HTMLInputElement[] = [];
+    const labelId = `${id}-${row.id}-label`;
     const optionsBox = el('div', {
-      className: `appearance__options appearance__options--${row.swatches ? 'swatches' : 'chips'}`,
+      className: row.swatches
+        ? 'appearance__options appearance__options--swatches'
+        : `appearance__options appearance__options--chips-${columns}`,
     });
     for (const option of row.options) {
       const optionName = t(option.nameKey);
@@ -122,12 +129,23 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
     controls.set(row.id, { radios, value });
     syncValue(row.id);
     return el(
-      'fieldset',
-      { className: 'appearance__slot' },
+      'div',
+      {
+        // Two chips fit beside the slot name on a low screen (lobby.css).
+        className:
+          !row.swatches && columns === 2
+            ? 'appearance__slot appearance__slot--pair'
+            : 'appearance__slot',
+        attrs: { role: 'radiogroup', 'aria-labelledby': labelId },
+      },
       el(
-        'legend',
+        'div',
         { className: 'appearance__slot-label' },
-        el('span', { className: 'appearance__slot-name', text: slotName }),
+        el('span', {
+          className: 'appearance__slot-name',
+          text: slotName,
+          attrs: { id: labelId },
+        }),
         value,
       ),
       optionsBox,
@@ -136,11 +154,11 @@ export function createAppearancePanel(options: AppearancePanelOptions): Appearan
 
   /** The selected option's name beside the slot label (swatches have no visible text). */
   function syncValue(slotId: string): void {
-    const control = controls.get(slotId);
-    if (!control) return;
+    const value = controls.get(slotId)?.value;
+    if (!value) return;
     const row = meta.appearance.slots.find((slot) => slot.id === slotId);
     const option = row?.options.find((candidate) => candidate.id === selection[slotId]);
-    control.value.textContent = option ? t(option.nameKey) : '';
+    value.textContent = option ? t(option.nameKey) : '';
   }
 
   function syncRadios(): void {

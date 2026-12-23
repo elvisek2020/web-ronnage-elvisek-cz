@@ -1,0 +1,670 @@
+/*
+ * M4.14 (docs/milestones/M4.14.md §6.3, ADR 0047): the character window – stats, live figure
+ * between the equipment places, bag. Tokens from hud.css, shell.css, gauges.css (`.screen--world`).
+ *
+ * Placement: `.hud__character-slot` covers the screen down to 8 px above the vitals row (the bottom
+ * cluster's own tokens, so whatever height the cluster takes, the window ends above it) and is a
+ * size container: `cqw` / `cqh` and the container queries below work in local px, unlike viewport
+ * units and media queries inside the zoomed `.hud`. The window hangs in its bottom right corner,
+ * left of the minimap column; when the room is narrow it moves over that column instead of over the
+ * chat, and in a big room it stands under the minimap at the right edge (the waystone panel, when
+ * open, keeps that column). Everything, the type included, is sized by one place (`--slot`).
+ *
+ * Layers of the world screen: chat, minimap, target frame (auto–2) < waystone panel and travel
+ * layers (4–5, travel.css) < this window (6) < notices while it is open (7) < death panel (8) <
+ * maintenance (10).
+ */
+
+.hud__character-slot {
+  position: absolute;
+  inset: 0 0
+    calc(
+      40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
+        var(--medal, 42px) + 8px
+    )
+    0;
+  z-index: 6;
+  container: character-room / size;
+  pointer-events: none;
+}
+
+.screen--world:has(.character-window:not([hidden])) :is(.hud__notice, .hud__toast) {
+  z-index: 7;
+}
+
+.screen--world > .hud__death {
+  z-index: 8;
+}
+
+/* „Získáno: …“ stands on the upper edge of the window, right of the own character (beside it when the
+   picture moved left), never on the figure or the items. Without room above (a big UI scale) it
+   covers at most the title row. `--character-window-h`: `App.syncViewShift`. */
+.screen--world:has(.character-window:not([hidden])) .loot-toasts {
+  bottom: min(
+    calc(
+      40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
+        var(--medal, 42px) + 16px + var(--character-window-h, 330px)
+    ),
+    calc(100% - 90px)
+  );
+  left: calc(50% + 56px);
+  z-index: 7;
+  align-items: flex-start;
+  transform: none;
+}
+
+/* The picture moved up and the own character stands above the window, where the notices are: they
+   go to its right, clear of the minimap column. */
+.screen--world:has(.hud__character-slot--raised) :is(.hud__notice, .hud__toast) {
+  left: calc(50% + 56px);
+  max-width: calc(50% - 262px);
+  transform: none;
+  text-align: left;
+}
+
+/* The notices took the right side of the character: the loot goes to the left. */
+.screen--world:has(.hud__character-slot--raised) .loot-toasts.loot-toasts {
+  right: calc(50% + 56px);
+  left: auto;
+  align-items: flex-end;
+}
+
+.character-window {
+  --slot: clamp(32px, min(6.4cqh, 3.5cqw), 48px);
+  --cw-gap: 14px;
+  /* Type and rows of the stats column: 12/16 px at the smallest place, 14/20 px at 48 px. */
+  --cw-text: clamp(12px, calc(var(--slot) * 0.29), 14px);
+  --cw-line: clamp(16px, calc(var(--slot) * 0.42), 20px);
+
+  right: 200px;
+  bottom: 0;
+  display: grid;
+  gap: 6px;
+  max-width: calc(100cqw - 16px);
+  max-height: calc(100cqh - 36px);
+  padding: 8px 12px 8px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid rgb(217 180 90 / 34%);
+  border-top: 3px solid var(--hud-accent);
+  background:
+    radial-gradient(90% 60% at 42% 0%, rgb(217 180 90 / 7%), transparent 70%),
+    linear-gradient(180deg, rgb(19 23 27 / 97%), rgb(10 13 16 / 97%));
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 70%),
+    0 14px 40px rgb(0 0 0 / 60%);
+  font-size: 13px;
+}
+
+.character-window[hidden] {
+  display: none;
+}
+
+.character-window--busy,
+.character-window--busy .inv-slot {
+  cursor: progress;
+}
+
+/* --- header ----------------------------------------------------------------------------------- */
+
+.character-window__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 28px;
+}
+
+.character-window__title {
+  margin: 0;
+  color: var(--shell-gold, #f3dc9a);
+  font-family: var(--shell-serif);
+  font-size: clamp(17px, calc(var(--slot) * 0.4), 19px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.character-window__summary {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--hud-muted);
+  font-size: clamp(12.5px, calc(var(--slot) * 0.29), 14px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.character-window__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--hud-line);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 5%);
+  color: var(--hud-fg);
+  cursor: pointer;
+}
+
+.character-window__close:hover {
+  border-color: var(--hud-accent);
+  background: rgb(255 255 255 / 12%);
+}
+
+.character-window__close .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.character-window :is(button, [tabindex='-1']):focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 1px;
+}
+
+/* The opened part gets the focus as a container (keys still drive the world); it glows instead. */
+.character-window > .character-window__body > section:focus {
+  outline: none;
+}
+
+/* --- columns ---------------------------------------------------------------------------------- */
+
+.character-window__body {
+  display: grid;
+  grid-template-columns: max(calc(var(--slot) * 4.9), 172px) auto auto;
+  gap: var(--cw-gap);
+  /* The three columns end on one line. */
+  align-items: stretch;
+}
+
+.character-window__heading {
+  margin: 0;
+  overflow: hidden;
+  color: var(--hud-accent);
+  font-size: clamp(11px, calc(var(--slot) * 0.26), 12.5px);
+  font-weight: 700;
+  line-height: var(--cw-line);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .character-window__section--asked {
+    animation: character-window-asked 0.6s ease-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character-window__section--asked {
+    box-shadow: 0 0 0 1px rgb(241 214 142 / 70%);
+  }
+}
+
+@keyframes character-window-asked {
+  0%,
+  35% {
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px rgb(241 214 142 / 85%),
+      0 0 16px rgb(217 180 90 / 45%);
+  }
+
+  100% {
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px transparent,
+      0 0 16px transparent;
+  }
+}
+
+/* --- stats ------------------------------------------------------------------------------------ */
+
+.character-window__stats {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  justify-content: space-between;
+  min-width: 0;
+  font-size: var(--cw-text);
+  line-height: var(--cw-line);
+}
+
+.character-window__stats dl,
+.character-window__stats dd {
+  margin: 0;
+}
+
+.cw-stats__attributes {
+  display: grid;
+  grid-template-rows: repeat(3, auto);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  gap: 0 10px;
+}
+
+/* The headline numbers, one step larger where there is room. */
+.cw-stats__attributes .cw-stats__value {
+  font-size: clamp(12px, calc(var(--slot) * 0.32), 15.5px);
+}
+
+.cw-stats__row {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Health and mana | attack and defence | speed, crit and range. */
+.cw-stats__row--group {
+  margin-top: clamp(3px, calc(var(--slot) * 0.1), 5px);
+}
+
+/* The rows an item would change. */
+.cw-stats__row--changed {
+  margin-inline: -4px;
+  padding-inline: 4px;
+  border-radius: 3px;
+  background: rgb(217 180 90 / 15%);
+}
+
+.cw-stats__combat-title {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.cw-stats__preview-note {
+  color: #a9d8c4;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cw-stats__preview-note[hidden] {
+  display: none;
+}
+
+.cw-stats__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #c9c5b9;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cw-stats__value {
+  flex: none;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.cw-stats__delta {
+  flex: none;
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.cw-stats__delta--up {
+  color: var(--hud-ok);
+}
+
+.cw-stats__delta--down {
+  color: var(--hud-bad);
+}
+
+.cw-stats__growth {
+  padding-top: 4px;
+  border-top: 1px solid var(--hud-line);
+}
+
+.cw-stats__growth[hidden] {
+  display: none;
+}
+
+/* The bar belongs to „Zkušenosti“ right above it; the track is seen at 0 % too. */
+.cw-stats__xp {
+  display: block;
+  height: 6px;
+  margin: 1px 1px 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #2b2a24;
+  box-shadow: 0 0 0 1px rgb(217 180 90 / 45%);
+}
+
+.cw-stats__xp-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #8a6a1f, var(--hud-accent));
+}
+
+/* --- figure and equipment --------------------------------------------------------------------- */
+
+.character-window__figure {
+  display: grid;
+  grid-template-columns: var(--slot) calc(var(--slot) * 3.9) var(--slot);
+  gap: 6px;
+  min-height: calc(var(--slot) * 7.4);
+}
+
+/* Four shared rows on both sides: head | –, chest | legs, hands | feet, weapon | shield. */
+.cw-figure__slots {
+  display: grid;
+  grid-template-rows: repeat(4, var(--slot));
+  align-content: space-between;
+}
+
+/* Nothing across from the head: an empty first row. */
+.cw-figure__slots--right::before {
+  content: '';
+}
+
+.cw-figure__stage {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgb(217 180 90 / 22%);
+  border-radius: 6px;
+  background:
+    radial-gradient(62% 16% at 50% 92%, rgb(217 180 90 / 26%), transparent 72%),
+    radial-gradient(80% 62% at 50% 42%, rgb(84 108 118 / 42%), transparent 78%),
+    linear-gradient(180deg, #14191d, #0b0e10);
+  box-shadow: inset 0 0 22px rgb(0 0 0 / 65%);
+}
+
+.cw-figure__canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.cw-figure__unavailable {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 10px;
+  color: var(--hud-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.cw-figure__unavailable[hidden],
+.cw-figure__drop[hidden] {
+  display: none;
+}
+
+/* While an item from the bag is dragged: what dropping it here does. */
+.cw-figure__drop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-items: end;
+  border: 1px dashed rgb(241 214 142 / 70%);
+  border-radius: 6px;
+  pointer-events: none;
+}
+
+.cw-figure__drop-text {
+  margin: 0;
+  padding: 5px 6px 7px;
+  background: rgb(8 10 12 / 80%);
+  color: var(--shell-gold, #f3dc9a);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.character-window__figure--over .cw-figure__drop {
+  border: 2px solid var(--hud-accent);
+  background: rgb(217 180 90 / 8%);
+}
+
+.character-window__figure .cw-figure__drop--refused {
+  border-color: rgb(224 96 90 / 80%);
+  background: rgb(120 26 20 / 10%);
+}
+
+/* While an item is dragged only the places it can go to are lit: the frames of the hovered, focused
+   and selected places rest, and among the equipment the item's own place is the brightest thing. */
+.character-window.character-window--dragging .inv-slot:not(.inv-slot--target) {
+  border-color: color-mix(in srgb, var(--rarity-color) 45%, transparent);
+  box-shadow: none;
+}
+
+.character-window.character-window--dragging .inv-slot--equip:not(.inv-slot--target) {
+  opacity: 0.55;
+}
+
+.character-window.character-window--dragging .inv-slot--equip.inv-slot--target {
+  border-color: #ffdf8a;
+  background: rgb(217 180 90 / 26%);
+  box-shadow:
+    0 0 0 1px #ffdf8a,
+    0 0 16px 3px rgb(241 206 118 / 65%);
+}
+
+.character-window.character-window--dragging .inv-slot--target .item-icon {
+  filter: brightness(1.25);
+}
+
+.character-window.character-window--dragging .inv-slot--target .item-icon--ghost {
+  opacity: 0.95;
+}
+
+.cw-figure__drop--refused .cw-figure__drop-text {
+  color: #f3b0ac;
+}
+
+/* --- bag -------------------------------------------------------------------------------------- */
+
+.character-window__bag {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cw-bag__head {
+  display: flex;
+  gap: 6px;
+  flex: none;
+  align-items: baseline;
+  height: 20px;
+}
+
+.cw-bag__used {
+  color: var(--hud-fg);
+  font-size: var(--cw-text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.cw-bag__used--full {
+  color: #ff9a8f;
+}
+
+.cw-bag__money {
+  display: flex;
+  gap: 0.35em;
+  /* The text gives the baseline of the row; the coin (M4.15) only stands beside it. */
+  align-items: baseline;
+  margin-left: auto;
+  color: var(--shell-gold, #f3dc9a);
+  font-size: var(--cw-text);
+  font-weight: 700;
+}
+
+.cw-bag__money[hidden] {
+  display: none;
+}
+
+.cw-bag__coin {
+  flex: none;
+  align-self: center;
+  width: 1.6em;
+  height: 1.6em;
+  margin-block: -0.4em;
+}
+
+.character-window__grid {
+  display: grid;
+  grid-template-columns: repeat(8, var(--slot));
+  gap: 3px;
+  /* Room for the selection ring and the focus outline, which would be cut off at the edge. */
+  margin: -3px;
+  padding: 3px;
+  /* Five rows; a bigger bag scrolls inside. */
+  max-height: calc(var(--slot) * 5 + 18px);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+}
+
+/* Reaches down to the bottom of the figure: the actions, or how to use the items. */
+.cw-bag__actions {
+  display: flex;
+  flex: 1 0 54px;
+  flex-direction: column;
+  gap: 4px;
+  justify-content: center;
+  margin-top: 6px;
+  border-top: 1px solid var(--hud-line);
+}
+
+.cw-bag__line {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  height: 17px;
+  font-size: calc(var(--cw-text) + 0.5px);
+  line-height: 17px;
+}
+
+.cw-bag__line[hidden],
+.cw-bag__buttons[hidden],
+.cw-bag__hint[hidden],
+.cw-bag__reason[hidden] {
+  display: none;
+}
+
+.cw-bag__selected {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--rarity-color, var(--hud-fg));
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cw-bag__busy {
+  flex: none;
+  color: var(--hud-wait);
+}
+
+.cw-bag__buttons {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.cw-bag__buttons .button {
+  flex: none;
+}
+
+/* Off the main action: always at the right end of the row. */
+.cw-bag__buttons .cw-bag__destroy {
+  margin-left: auto;
+}
+
+.cw-bag__reason {
+  flex: 0 0 auto;
+  max-width: 62%;
+  overflow: hidden;
+  color: #f3a29c;
+  font-size: var(--cw-text);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cw-bag__buttons .button {
+  padding: 2px 10px;
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.cw-bag__buttons .button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cw-bag__hint {
+  /* As wide as the grid, never widening the window. */
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  color: #bdb7a8;
+  font-size: clamp(11.5px, calc(var(--slot) * 0.28), 13px);
+  line-height: 1.32;
+}
+
+.cw-bag__hint--dead {
+  color: #f3b0ac;
+  font-weight: 600;
+}
+
+.character-window--dead :is(.inv-slot, .cw-bag__buttons) {
+  filter: saturate(0.5) brightness(0.85);
+}
+
+/* --- room ------------------------------------------------------------------------------------- */
+
+.hud__character-slot > .item-tooltip {
+  font-size: 12.5px;
+}
+
+/* Narrow room: over the minimap column rather than over the chat. */
+@container character-room (width < 1100px) {
+  .character-window {
+    right: 8px;
+  }
+}
+
+/* Big room (1920 × 1080): the window ends below the minimap, so it may stand right under it. */
+@container character-room (width >= 1600px) and (height >= 740px) {
+  .screen--world:not(:has(.travel-panel:not([hidden]))) .character-window {
+    right: 12px;
+  }
+}
+
+/* Too narrow for three columns (704 px, the margins and a scrollbar): figure and bag first, the
+   stats below. */
+@container character-room (width < 736px) {
+  .character-window__body {
+    grid-template-columns: auto auto;
+  }
+
+  .character-window__stats {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}
+
+@container character-room (width < 540px) {
+  .character-window__body {
+    grid-template-columns: auto;
+    justify-content: center;
+  }
+
+  .character-window__stats {
+    grid-row: auto;
+  }
+}

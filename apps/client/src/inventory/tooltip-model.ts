@@ -60,6 +60,8 @@ export interface TooltipRequirement extends TooltipText {
 
 export interface TooltipView {
   itemId: string;
+  /** `ITEM_ICONS` id (stand-in of the painted icon, M4.15). */
+  icon: string;
   nameKey: string;
   descriptionKey: string | null;
   color: string;
@@ -207,6 +209,7 @@ export function tooltipOf(input: TooltipInput, context: TooltipContext): Tooltip
         };
   return {
     itemId: item.id,
+    icon: item.icon,
     nameKey: item.nameKey,
     descriptionKey: item.descriptionKey,
     color: rarityColor(context.catalog, item.rarity),

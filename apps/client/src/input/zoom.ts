@@ -1,3 +1,5 @@
+import { isWorldThrough } from './world-through';
+
 /** Anything that can zoom by signed steps (positive = out). */
 export interface Zoomable {
   zoom(steps: number): void;
@@ -14,12 +16,22 @@ export function wheelSteps(deltaY: number, deltaMode: number, pageHeight: number
   return Math.max(-3, Math.min(3, pixels / PIXELS_PER_STEP));
 }
 
-/** Zooms `target` with the mouse wheel over `element`; returns an unbind function. */
+/**
+ * Zooms `target` with the mouse wheel over `element` and over the empty HUD areas that let the mouse
+ * through (M4.13, `world-through.ts`); returns an unbind function.
+ */
 export function bindWheelZoom(element: HTMLElement, target: Zoomable): () => void {
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
     target.zoom(wheelSteps(event.deltaY, event.deltaMode, element.clientHeight));
   };
+  const onHudWheel = (event: WheelEvent) => {
+    if (isWorldThrough(event.target)) onWheel(event);
+  };
   element.addEventListener('wheel', onWheel, { passive: false });
-  return () => element.removeEventListener('wheel', onWheel);
+  window.addEventListener('wheel', onHudWheel, { passive: false });
+  return () => {
+    element.removeEventListener('wheel', onWheel);
+    window.removeEventListener('wheel', onHudWheel);
+  };
 }

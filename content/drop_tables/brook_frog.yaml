@@ -1,0 +1,18 @@
+id: drop.brook_frog
+# M4.13: peaceful valley mob - a little money, shell shards of the beetles it eats, rarely a draught
+# or a common piece of gear.
+currency: { min: 1, max: 3, chance: 0.5 }
+groups:
+  - chance: 0.3
+    items:
+      - { item: item.beetle_shell_shard, min: 1, max: 1, weight: 100 }
+  - chance: 0.06
+    items:
+      - { item: item.healing_draught, min: 1, max: 1, weight: 60 }
+      - { item: item.mana_tonic, min: 1, max: 1, weight: 40 }
+  - chance: 0.04
+    items:
+      - { item: item.linen_hood, min: 1, max: 1, weight: 25 }
+      - { item: item.leather_cap, min: 1, max: 1, weight: 25 }
+      - { item: item.work_gloves, min: 1, max: 1, weight: 25 }
+      - { item: item.worn_boots, min: 1, max: 1, weight: 25 }

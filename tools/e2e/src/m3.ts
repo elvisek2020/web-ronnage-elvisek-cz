@@ -18,7 +18,7 @@ import { E2E_M3_PLAYERS, TIMEOUTS, e2ePassword } from './config';
 import { E2eHttp, expectOk } from './http';
 import type { E2eOptions } from './m1';
 import { join, ownPosition, prepareActor, requestMove, type Actor, type Joined } from './m2';
-import { distance, formatPoint, pathEnd, walkTimeoutMs, type Point } from './movement';
+import { distance, formatPoint, walkTimeoutMs, type Point, walkGoal } from './movement';
 import type { ZoneClient } from './zone';
 
 /** Fixed points of zone.greenhollow used by M3 (M3.md §8). */
@@ -129,7 +129,7 @@ export async function walkRoute(joined: Joined, route: readonly Point[]): Promis
     }
     const path = answer.path;
     check(path, `${joined.zone.label}: no path for move_to ${formatPoint(target)}`);
-    const end = pathEnd(path.points);
+    const end = walkGoal(path);
     const result = await waitFor<WalkResult>(
       `${joined.zone.label} arrives at ${formatPoint(end)}`,
       walkTimeoutMs(path, TIMEOUTS.walkSlack),

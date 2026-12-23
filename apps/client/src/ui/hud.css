@@ -159,15 +159,7 @@ body {
 .panel__title {
   margin: 0 0 4px;
   /* M4.11 round 2: one title style for every window, the gold serif of the game menu. */
-  font-family: var(
-    --shell-serif,
-    Cinzel,
-    'Iowan Old Style',
-    'Palatino Linotype',
-    Palatino,
-    Georgia,
-    serif
-  );
+  font-family: var(--shell-serif);
   font-weight: 600;
   color: var(--shell-gold, #f3dc9a);
   font-size: 24px;
@@ -376,14 +368,6 @@ body {
 
 /* --- characters ----------------------------------------------------------------------------- */
 
-.swatch {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border: 2px solid rgb(255 255 255 / 25%);
-  border-radius: 50%;
-}
-
 .character-list {
   display: flex;
   flex-direction: column;
@@ -415,56 +399,6 @@ body {
 
 .character-card__meta > * + *::before {
   content: ' · ';
-}
-
-.class-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 8px;
-}
-
-.class-card {
-  position: relative;
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 10px;
-  border: 1px solid var(--hud-line);
-  border-radius: 8px;
-  background: rgb(255 255 255 / 4%);
-  cursor: pointer;
-}
-
-.class-card:has(.class-card__radio:checked) {
-  border-color: var(--hud-accent);
-  background: rgb(217 180 90 / 10%);
-}
-
-.class-card:has(.class-card__radio:focus-visible) {
-  outline: 2px solid var(--hud-accent);
-  outline-offset: 2px;
-}
-
-/* Visually hidden but focusable radio (the whole card is the control). */
-.class-card__radio {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.class-card .swatch {
-  margin-top: 2px;
-}
-
-.class-card__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.class-card__description {
-  font-size: 12px;
-  color: var(--hud-muted);
 }
 
 /* --- world HUD ------------------------------------------------------------------------------- */
@@ -555,10 +489,25 @@ body {
 
 /* The target frame (top 52 px, 74 px with its aggro line) sits over that spot: while it is shown the
    messages ("Dovednost se ještě obnovuje.") move under it. A margin, so the offsets of the
-   maintenance and event banners stay valid; above a taller frame (cast bar, effects). */
+   maintenance and event banners stay valid. M4.13: a cast bar and up to two rows of effect icons
+   (eight in a row; styles/skills.css) make the frame taller, the messages move with it. */
 .screen--world:has(.hud__target:not([hidden])) :is(.hud__notice, .hud__toast) {
   z-index: 1;
-  margin-top: 50px;
+  margin-top: calc(50px + var(--target-cast, 0px) + var(--target-effects, 0px));
+}
+
+.screen--world:has(.hud__target:not([hidden]) .cast-bar--target:not([hidden])) {
+  --target-cast: 16px;
+}
+
+.screen--world:has(.hud__target:not([hidden]) .effect-row--target:not([hidden])) {
+  --target-effects: 28px;
+}
+
+.screen--world:has(
+  .hud__target:not([hidden]) .effect-row--target:not([hidden]) > .effect-icon:nth-child(9)
+) {
+  --target-effects: 53px;
 }
 
 /* --- combat (M3) ------------------------------------------------------------------------------ */
@@ -710,7 +659,11 @@ body {
 
 .death__title {
   margin: 0;
+  color: var(--shell-gold);
+  font-family: var(--shell-serif);
   font-size: 22px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .death__text,
@@ -776,77 +729,6 @@ body {
   letter-spacing: 0.02em;
 }
 
-.hud__stats {
-  top: 96px;
-  right: 12px;
-  width: min(90vw, 300px);
-  max-height: calc(100vh - 200px);
-  padding: 12px 14px;
-  overflow-y: auto;
-  border-top: 3px solid var(--hud-accent);
-  background: var(--panel-bg);
-}
-
-.stats__title {
-  margin: 0 0 6px;
-  /* M4.11 round 2: one title style for every window, the gold serif of the game menu. */
-  font-family: var(
-    --shell-serif,
-    Cinzel,
-    'Iowan Old Style',
-    'Palatino Linotype',
-    Palatino,
-    Georgia,
-    serif
-  );
-  font-weight: 600;
-  color: var(--shell-gold, #f3dc9a);
-  font-size: 17px;
-  letter-spacing: 0.04em;
-}
-
-.stats__heading {
-  margin: 10px 0 4px;
-  font-size: 13px;
-  color: var(--hud-accent);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.stats__list {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 2px 12px;
-  margin: 0;
-}
-
-.stats__label,
-.stats__value {
-  margin: 0;
-  font-size: 13px;
-}
-
-.stats__value {
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-
-.stats__short {
-  display: inline-block;
-  min-width: 34px;
-  margin-right: 6px;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--hud-muted);
-  text-decoration: none;
-}
-
-.stats__hint {
-  margin: 10px 0 0;
-  font-size: 12px;
-  color: var(--hud-muted);
-}
-
 @keyframes hud-pulse {
   50% {
     opacity: 0.35;
@@ -872,11 +754,10 @@ body {
  * run pill / ping
  * (M4.9: the controls hint line under them is gone, so the column ends 50 px above the bottom
  * instead of 66 px). While the bottom cluster is stacked under the chat (narrow HUD, gauges.css
- * `--cluster-stacked`), the column lifts above it by `--cluster-lift`. The character panel
- * (`.hud__stats`) and the minimap own the right side, and the guide's last step asks to open the
- * character panel. The M4.7 chat (ui/chat/chat.css)
- * sits at the bottom with its own height; the M4.6 guide slot above it gets what is left and its
- * card scrolls inside, so the two panels never overlap, whatever the window height, UI scale or
+ * `--cluster-stacked`), the column lifts above it by `--cluster-lift`. The M4.7 chat
+ * (ui/chat/chat.css) sits at the bottom; the M4.6 guide slot sits above it and its card scrolls
+ * inside (M4.13: the bigger chat gives up height first, styles/hud-layout.css `--chat-h`), so the
+ * two panels never overlap, whatever the window height, UI scale or
  * chat font. Content aligns to the bottom, so on a window too short even for the chat the column
  * overflows upwards (like the chat alone did before the merge), never onto the bottom bars.
  */
@@ -933,10 +814,13 @@ body {
   align-items: flex-start;
 }
 
-/* M4.11 polish: a world label (nameplate, loot label, speech bubble) under a HUD piece fades
-   (render/nameplate-declutter.ts `LABEL_UNDER_HUD_CLASS`, rectangles from ui/hud-occluders.ts). */
+/* M4.11 polish: a world label (nameplate, loot label, speech bubble) under a HUD piece disappears
+   (render/nameplate-declutter.ts `LABEL_UNDER_HUD_CLASS`, rectangles from ui/hud-occluders.ts).
+   M4.13: completely (it was 12 % before: with more mobs the ghosts looked like dirt in the chat);
+   `!important`, because bubbles, spawn fades and expiring loot write an inline opacity. */
 .labels .label--under-hud {
-  opacity: 0.12;
+  opacity: 0 !important;
+  pointer-events: none;
 }
 
 /* M4.11 round 3: fading out under the HUD is instant (a plate moving into the compass or the

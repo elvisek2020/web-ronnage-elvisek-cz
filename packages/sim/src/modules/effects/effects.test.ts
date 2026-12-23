@@ -467,6 +467,26 @@ describe('effects: root', () => {
     expect(free.commands[0]?.result).toEqual({ ok: true });
   });
 
+  it('M4.15: tells a long walk that it ended (a web deals no damage)', () => {
+    const sim = newSim();
+    const { player } = start(sim, { x: 30, z: 30 });
+    step(sim, {
+      type: MOVEMENT_COMMANDS.moveTo,
+      actor: player,
+      payload: { x: 30, z: 50, seq: 7 },
+    });
+    const path = sim.world.require(player, MovePath);
+    const route = { goal: { x: 30, z: 500 }, nodes: [0, 1], next: 1, remainingM: 450 };
+    sim.world.add(player, MovePath, { ...path, route });
+    const ended: unknown[] = [];
+    sim.bus.on('movement.route_ended', (event) => ended.push(event));
+    applyEffect(contextOf(sim), player, spec({ skillId: 'skill.web', kind: 'debuff', root: true }));
+    expect(sim.world.has(player, MovePath)).toBe(false);
+    expect(ended).toEqual([
+      expect.objectContaining({ entity: player, seq: 7, reason: 'combat' }) as unknown,
+    ]);
+  });
+
   it('ends active steering with immobile', () => {
     const sim = newSim();
     const { player } = start(sim, { x: 30, z: 30 });

@@ -1,0 +1,24 @@
+# M4.13 (ash_waste, docs/milestones/M4.13.md §3.3): Cinder beetle: a slow hard shell in the ash, peaceful until it is hit.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# beetle, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.cinder_beetle
+name_key: mob.cinder_beetle.name
+level: 17
+appearance: { model: beetle, color: '#5e4a44', scale: 1.1 }
+stats:
+  {
+    hp: 930,
+    mp: 0,
+    patk: 39,
+    pdef: 64,
+    matk: 0,
+    mdef: 51,
+    atk_speed: 0.8,
+    move_speed: 3.8,
+    attack_range: 1.8,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 30 }
+xp: 1095
+sp: 91
+drop_table: drop.cinder_beetle
+respawn_s: 35

@@ -13,6 +13,7 @@ import type {
   GainNodeLike,
   StereoPannerNodeLike,
 } from '../engine';
+import { AudioFileMissingError } from '../engine';
 
 export type ParamMethod =
   'setValueAtTime' | 'linearRampToValueAtTime' | 'setTargetAtTime' | 'cancelScheduledValues';
@@ -105,12 +106,15 @@ export class FakeBufferSource extends FakeNode implements AudioBufferSourceNodeL
 export class FakeAudioContext implements AudioContextLike {
   currentTime = 0;
   state: string;
+  onstatechange: ((event: Event) => void) | null = null;
   readonly destination = new FakeNode('destination');
   readonly nodes: FakeNode[] = [];
   readonly failDecode = new Set<string>();
   resumeCalls = 0;
   /** Simulates a browser that ignores `resume()` outside an accepted gesture. */
   resumeKeepsSuspended = false;
+  /** State after a refused `resume()` (WebKit: `interrupted`); null = unchanged. */
+  refusedState: string | null = null;
   closed = false;
 
   constructor(state = 'running') {
@@ -135,8 +139,15 @@ export class FakeAudioContext implements AudioContextLike {
   }
   resume(): Promise<void> {
     this.resumeCalls += 1;
-    if (!this.resumeKeepsSuspended) this.state = 'running';
+    if (!this.resumeKeepsSuspended) this.change('running');
+    else if (this.refusedState !== null) this.change(this.refusedState);
     return Promise.resolve();
+  }
+  /** The browser moves the context to `state` (interruption, its end, …). */
+  change(state: string): void {
+    if (this.state === state) return;
+    this.state = state;
+    this.onstatechange?.(new Event('statechange'));
   }
   close(): Promise<void> {
     this.closed = true;
@@ -163,9 +174,13 @@ export class FakeAudioContext implements AudioContextLike {
 
 /**
  * Fake `fetchFile`: URL → bytes of its label (decoded by `FakeAudioContext` into a buffer with
- * that label); unknown URLs reject like a 404. Records every requested URL.
+ * that label); unknown URLs reject like a 404, URLs in `offline` like a lost network. Records every
+ * requested URL.
  */
-export function fakeFiles(files: Record<string, string>): {
+export function fakeFiles(
+  files: Record<string, string>,
+  offline: ReadonlySet<string> = new Set(),
+): {
   fetchFile: (url: string) => Promise<ArrayBuffer>;
   requests: string[];
 } {
@@ -174,8 +189,9 @@ export function fakeFiles(files: Record<string, string>): {
     requests,
     fetchFile(url) {
       requests.push(url);
+      if (offline.has(url)) return Promise.reject(new TypeError('Failed to fetch'));
       const label = files[url];
-      if (label === undefined) return Promise.reject(new Error('HTTP 404'));
+      if (label === undefined) return Promise.reject(new AudioFileMissingError('HTTP 404'));
       return Promise.resolve(new TextEncoder().encode(label).buffer);
     },
   };

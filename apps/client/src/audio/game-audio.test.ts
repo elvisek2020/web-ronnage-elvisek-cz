@@ -3,8 +3,15 @@ import { AudioManifestSchema } from '@ronnage/content-schema';
 import type { CombatEventMessage } from '@ronnage/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, type AudioSettings } from '../settings/settings-schema';
-import { channelGain, fetchAudioFile, VOLUME_RAMP_TIME_CONSTANT_S } from './engine';
-import { createGameAudio, type GameAudioOptions } from './game-audio';
+import { channelGain, fetchAudioFile, LOAD_RETRY_MS, VOLUME_RAMP_TIME_CONSTANT_S } from './engine';
+import {
+  AUTO_RESUME_INTERVAL_MS,
+  CLOCK_STALL_MS,
+  createGameAudio,
+  RESTART_INTERVAL_MS,
+  UNLOCK_TIMEOUT_MS,
+  type GameAudioOptions,
+} from './game-audio';
 import {
   allFilesOf,
   FakeAudioContext,
@@ -40,22 +47,35 @@ function setup(
     files?: Record<string, string>;
     context?: FakeAudioContext | null;
     listenerYaw?: () => number | null;
+    userActive?: (event: Event) => boolean;
+    /** Contexts handed out one by one (restart tests); wins over `context`. */
+    contexts?: FakeAudioContext[];
+    offline?: ReadonlySet<string>;
+    page?: { visible: boolean };
   } = {},
 ): Harness {
   const manifest = options.manifest ?? testManifest();
-  const context = options.context === undefined ? new FakeAudioContext() : options.context;
-  const { fetchFile, requests } = fakeFiles(options.files ?? allFilesOf(manifest));
+  const contexts = options.contexts?.slice();
+  const context =
+    options.contexts?.[0] ??
+    (options.context === undefined ? new FakeAudioContext() : options.context);
+  const { fetchFile, requests } = fakeFiles(options.files ?? allFilesOf(manifest), options.offline);
   const gestures = new EventTarget();
   const logs: string[] = [];
   const clock = { ms: 0 };
   const timers: Harness['timers'] = [];
-  const createContext = vi.fn<() => FakeAudioContext | null>(() => context);
+  const createContext = vi.fn<() => FakeAudioContext | null>(() =>
+    contexts ? (contexts.shift() ?? null) : context,
+  );
   const audioOptions: GameAudioOptions = {
     manifest,
     baseUrl: '/',
     createContext,
     fetchFile,
     gestureTarget: gestures,
+    // Synthetic events are never trusted; the default rule has its own test.
+    userActive: options.userActive ?? (() => true),
+    visible: () => options.page?.visible ?? true,
     now: () => clock.ms,
     random: () => 0,
     log: (message) => logs.push(message),
@@ -118,6 +138,10 @@ function event(
   return { src, dst, dmg: 5, crit: false, miss: false, killed: false, ...extra };
 }
 
+function keydown(key: string): Event {
+  return Object.assign(new Event('keydown'), { key });
+}
+
 describe('test manifest', () => {
   it('is a valid audio manifest', () => {
     expect(AudioManifestSchema.safeParse(testManifest()).success).toBe(true);
@@ -175,6 +199,84 @@ describe('unlock', () => {
     expect(context.playing('music/title.ogg')).toHaveLength(1);
   });
 
+  it('ignores gestures without user activation and Esc', () => {
+    let active = false;
+    const harness = setup({ userActive: () => active });
+    harness.gestures.dispatchEvent(new Event('pointerdown'));
+    active = true;
+    harness.gestures.dispatchEvent(keydown('Escape'));
+    expect(harness.createContext).not.toHaveBeenCalled();
+    expect(harness.audio.state).toBe('locked');
+    harness.gestures.dispatchEvent(keydown('w'));
+    expect(harness.createContext).toHaveBeenCalledTimes(1);
+    expect(harness.audio.state).toBe('running');
+  });
+
+  it('by default takes only trusted events', () => {
+    const createContext = vi.fn(() => new FakeAudioContext());
+    const gestures = new EventTarget();
+    const audio = createGameAudio({
+      manifest: testManifest(),
+      baseUrl: '/',
+      createContext,
+      gestureTarget: gestures,
+    });
+    gestures.dispatchEvent(new Event('pointerdown'));
+    expect(createContext).not.toHaveBeenCalled();
+    audio.dispose();
+  });
+
+  it('resumes an interrupted context on a later gesture (WebKit after a refused start)', async () => {
+    const context = new FakeAudioContext('suspended');
+    context.resumeKeepsSuspended = true;
+    context.refusedState = 'interrupted';
+    const harness = setup({ context });
+    harness.audio.setScreen('title');
+    harness.gestures.dispatchEvent(new Event('pointerdown'));
+    expect(context.state).toBe('interrupted');
+    expect(harness.audio.state).toBe('locked');
+    context.resumeKeepsSuspended = false;
+    harness.gestures.dispatchEvent(new Event('click'));
+    await flush();
+    expect(harness.audio.state).toBe('running');
+    expect(context.playing('music/title.ogg')).toHaveLength(1);
+  });
+
+  it.each(['pointerdown', 'pointerup', 'click', 'touchend', 'keydown'])(
+    'still listens to %s after an interruption',
+    async (type) => {
+      const harness = await unlocked();
+      const { context } = harness;
+      context.resumeKeepsSuspended = true;
+      context.change('interrupted');
+      context.change('suspended');
+      expect(harness.audio.state).toBe('locked');
+      context.resumeKeepsSuspended = false;
+      harness.gestures.dispatchEvent(new Event(type));
+      expect(harness.audio.state).toBe('running');
+      expect(harness.createContext).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('reports state changes until unsubscribed', () => {
+    const harness = setup();
+    const states: string[] = [];
+    const off = harness.audio.onStateChange(() => states.push(harness.audio.state));
+    harness.gestures.dispatchEvent(new Event('pointerdown'));
+    harness.context.resumeKeepsSuspended = true;
+    harness.context.change('interrupted');
+    off();
+    harness.context.change('running');
+    expect(states).toEqual(['running', 'locked']);
+  });
+
+  it('is unavailable without Web Audio or a manifest', () => {
+    const harness = setup({ context: null });
+    harness.gestures.dispatchEvent(new Event('pointerdown'));
+    expect(harness.audio.state).toBe('unavailable');
+    expect(createGameAudio({ manifest: null, baseUrl: '/' }).state).toBe('unavailable');
+  });
+
   it('stays silent when there is no Web Audio', async () => {
     const harness = setup({ context: null });
     harness.gestures.dispatchEvent(new Event('pointerdown'));
@@ -194,6 +296,110 @@ describe('unlock', () => {
       audio.setScreen('title');
       audio.dispose();
     }).not.toThrow();
+  });
+});
+
+describe('resume without a gesture', () => {
+  it('resumes at once after an interruption, then at most once per second', async () => {
+    const harness = await unlocked();
+    const { context, clock } = harness;
+    const before = context.resumeCalls;
+    context.resumeKeepsSuspended = true;
+    clock.ms = 5_000;
+    context.change('interrupted');
+    expect(context.resumeCalls).toBe(before + 1);
+    context.change('suspended');
+    harness.gestures.dispatchEvent(new Event('focus'));
+    expect(context.resumeCalls).toBe(before + 1);
+    const timer = harness.timers.filter((entry) => !entry.cancelled).at(-1);
+    expect(timer?.delayMs).toBe(AUTO_RESUME_INTERVAL_MS);
+    context.resumeKeepsSuspended = false;
+    clock.ms = 6_000;
+    timer?.callback();
+    expect(context.resumeCalls).toBe(before + 2);
+    expect(harness.audio.state).toBe('running');
+  });
+
+  it.each(['visibilitychange', 'pageshow', 'focus'])('tries on %s, only when visible', (type) => {
+    const page = { visible: true };
+    const harness = setup({ page });
+    harness.gestures.dispatchEvent(new Event(type));
+    expect(harness.createContext).not.toHaveBeenCalled();
+    harness.gestures.dispatchEvent(new Event('pointerdown'));
+    page.visible = false;
+    harness.context.change('suspended');
+    harness.gestures.dispatchEvent(new Event(type));
+    expect(harness.audio.state).toBe('locked');
+    page.visible = true;
+    harness.gestures.dispatchEvent(new Event(type));
+    expect(harness.audio.state).toBe('running');
+  });
+
+  it('plays no one-shots while the context is held', async () => {
+    const harness = await unlocked();
+    harness.context.resumeKeepsSuspended = true;
+    harness.context.change('interrupted');
+    harness.audio.levelUp();
+    expect(harness.context.playing('sfx/level_up.ogg')).toEqual([]);
+  });
+});
+
+describe('dead context', () => {
+  it('replaces a context that ignores a gesture, on the next gesture, and keeps the buffers', async () => {
+    const dead = new FakeAudioContext('suspended');
+    dead.resumeKeepsSuspended = true;
+    const fresh = new FakeAudioContext('suspended');
+    const harness = setup({ contexts: [dead, fresh] });
+    harness.audio.setVolumes(volumes({ master: { volume: 50, muted: false } }));
+    harness.audio.setScreen('title');
+    harness.gestures.dispatchEvent(new Event('pointerdown'));
+    await flush();
+    const watchdog = harness.timers.find((timer) => timer.delayMs === UNLOCK_TIMEOUT_MS);
+    harness.gestures.dispatchEvent(new Event('click'));
+    expect(harness.createContext).toHaveBeenCalledTimes(1);
+    harness.clock.ms = UNLOCK_TIMEOUT_MS;
+    watchdog?.callback();
+    const requests = harness.requests.length;
+    harness.gestures.dispatchEvent(new Event('pointerdown'));
+    await flush();
+    expect(harness.createContext).toHaveBeenCalledTimes(2);
+    expect(dead.closed).toBe(true);
+    expect(harness.audio.state).toBe('running');
+    expect(fresh.playing('music/title.ogg')).toHaveLength(1);
+    expect(graphOf(fresh).master.gain.value).toBe(0.25);
+    expect(harness.requests).toHaveLength(requests);
+    harness.audio.ui('click');
+    expect(fresh.playing('ui/click.ogg')).toHaveLength(1);
+  });
+
+  it('replaces a running context whose clock stands still, not more often than every 10 s', () => {
+    const contexts = [new FakeAudioContext(), new FakeAudioContext(), new FakeAudioContext()];
+    const harness = setup({ contexts });
+    const click = (atMs: number) => {
+      harness.clock.ms = atMs;
+      harness.gestures.dispatchEvent(new Event('pointerdown'));
+    };
+    click(0);
+    click(100); // first look at the clock
+    click(100 + CLOCK_STALL_MS - 1);
+    expect(harness.createContext).toHaveBeenCalledTimes(1);
+    click(100 + CLOCK_STALL_MS);
+    expect(harness.createContext).toHaveBeenCalledTimes(2);
+    click(3_000);
+    click(6_000);
+    expect(harness.createContext).toHaveBeenCalledTimes(2);
+    click(100 + CLOCK_STALL_MS + RESTART_INTERVAL_MS);
+    expect(harness.createContext).toHaveBeenCalledTimes(3);
+  });
+
+  it('leaves a context with a moving clock alone', async () => {
+    const harness = await unlocked();
+    for (let second = 1; second < 20; second += 3) {
+      harness.clock.ms = second * 1000;
+      harness.context.currentTime = second;
+      harness.gestures.dispatchEvent(new Event('pointerdown'));
+    }
+    expect(harness.createContext).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -349,6 +555,26 @@ describe('missing files', () => {
     expect(harness.context.sources.filter((source) => source.label?.startsWith('music/'))).toEqual(
       [],
     );
+  });
+
+  it('asks again for a file whose download failed, after a pause', async () => {
+    const offline = new Set(['/audio/music/title.ogg', '/audio/ui/click.ogg']);
+    const harness = await unlocked({ offline });
+    const titles = () => harness.requests.filter((url) => url === '/audio/music/title.ogg').length;
+    harness.audio.setScreen('title');
+    await flush();
+    harness.audio.setScreen('title');
+    harness.audio.ui('click');
+    await flush();
+    expect(titles()).toBe(1);
+    expect(harness.requests.filter((url) => url === '/audio/ui/click.ogg')).toHaveLength(1);
+    const retry = harness.timers.find((timer) => timer.delayMs === LOAD_RETRY_MS);
+    offline.clear();
+    harness.clock.ms = LOAD_RETRY_MS;
+    retry?.callback();
+    await flush();
+    expect(titles()).toBe(2);
+    expect(harness.context.playing('music/title.ogg')).toHaveLength(1);
   });
 
   it('works with no audio files at all', async () => {

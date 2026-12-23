@@ -35,6 +35,7 @@ import {
   type MoveRejectedMessage,
   type PathMessage,
   type ProgressMessage,
+  type RouteEndedMessage,
   type RunStateMessage,
   type SelfMessage,
   type ServerNoticeMessage,
@@ -42,6 +43,7 @@ import {
   type SitStateMessage,
   type StatsMessage,
   type SteerAckMessage,
+  type SuperStateMessage,
   type VitalsMessage,
   type WelcomeMessage,
   type XpGainMessage,
@@ -65,6 +67,7 @@ import {
 import { withSimulatedLag } from './lag';
 import { toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
 import { toSitRejected, toSitState } from './rest-messages';
+import { isPathRoute, toRouteEnded } from './route-messages';
 import {
   toCast,
   toCastEnd,
@@ -76,6 +79,7 @@ import {
   toSkills,
 } from './skill-messages';
 import { toSteerAck } from './steer-messages';
+import { toSuperState } from './super-messages';
 
 export type ConnectionStatus =
   | { kind: 'connecting' }
@@ -214,6 +218,10 @@ export interface ConnectionOptions {
   onEventProgress?: (message: EventProgressMessage) => void;
   /** M5.1: the own reward of a successful invasion (owner only, once per run). */
   onEventReward?: (message: EventRewardMessage) => void;
+  /** M4.15 (ADR 0048): the server gave up the rest of a long walk (combat, no next leg). */
+  onRouteEnded?: (message: RouteEndedMessage) => void;
+  /** M4.15: the staff test mode of the own character (after `self` for staff, on every change). */
+  onSuperState?: (message: SuperStateMessage) => void;
   /**
    * M4.6 dev-only latency simulation (`?lag=<ms>`, `net/lag.ts`): simulated round trip in ms; every
    * outgoing `send` and every incoming room message is delayed by half of it. 0/absent = off.
@@ -254,13 +262,19 @@ export function colyseusEndpoint(origin: string): string {
 /** Shape check of a `path` message (the server is trusted, but a bad message must not crash). */
 export function isPathMessage(value: unknown): value is PathMessage {
   if (typeof value !== 'object' || value === null) return false;
-  const { seq, tick, speed, points, partial, retimed } = value as Record<string, unknown>;
+  const { seq, tick, speed, points, partial, retimed, route, extended } = value as Record<
+    string,
+    unknown
+  >;
   return (
     Number.isInteger(seq) &&
     // M4.2 (ADR 0012): optional flag of a path cut short of a long detour.
     (partial === undefined || typeof partial === 'boolean') &&
     // M4.5 (ADR 0016): optional flag of a path re-timed after a walk/run switch.
     (retimed === undefined || typeof retimed === 'boolean') &&
+    // M4.15 (ADR 0048): the final destination of a long walk, and the next leg of a running one.
+    (route === undefined || isPathRoute(route)) &&
+    (extended === undefined || typeof extended === 'boolean') &&
     typeof tick === 'number' &&
     typeof speed === 'number' &&
     Number.isFinite(speed) &&
@@ -608,6 +622,9 @@ export class ZoneConnection {
     relay('event_state', toEventState, this.options.onEventState);
     relay('event_progress', toEventProgress, this.options.onEventProgress);
     relay('event_reward', toEventReward, this.options.onEventReward);
+    // M4.15 (protocol v10): long walks and the staff test mode.
+    relay('route_ended', toRouteEnded, this.options.onRouteEnded);
+    relay('super_state', toSuperState, this.options.onSuperState);
     // Not lagged (M4.6): the reason of a close must be known before the (undelayed) leave.
     room.onMessage('error', (message: ErrorMessage) => {
       // Rate-limit and invalid-message errors are answers to single messages, not the reason the

@@ -1,4 +1,5 @@
 import {
+  type BoxGeometry,
   CircleGeometry,
   Color,
   DirectionalLight,
@@ -19,6 +20,7 @@ import {
   fakeWorldVisuals,
 } from './world/fake-assets';
 import { FAKE_COVER_ASSETS, fakeCoverModels, fakeEnvironment } from './world/fake-environment';
+import { setWorldCover } from './world-cover';
 import {
   createWorldScene,
   defaultWorldAssets,
@@ -117,6 +119,69 @@ describe('createWorldScene (M4.3 quality)', () => {
     expect(world.scene.getObjectByName('props:glb:house')?.visible).toBe(true);
     world.setZoneScene(null);
     expect(world.scene.getObjectByName('props:glb:house')).toBeUndefined();
+  });
+
+  it('M4.15: shows the placeholder only for a zone without a map, never while loading', () => {
+    const { world } = setup();
+    const drawn = () => {
+      let meshes = 0;
+      for (const child of world.scene.children) {
+        if (child.visible && !child.name.startsWith('sky')) {
+          child.traverseVisible((node) => {
+            if (node instanceof Mesh && (node as Mesh).material === placeholderStone) meshes++;
+          });
+        }
+      }
+      return meshes;
+    };
+    // The stones of the spawn circle (8 boxes with one material).
+    const counts = new Map<unknown, number>();
+    world.scene.traverse((node) => {
+      if (!(node instanceof Mesh)) return;
+      const mesh = node as Mesh;
+      if (
+        mesh.geometry.type === 'BoxGeometry' &&
+        (mesh.geometry as BoxGeometry).parameters.height === 1.8
+      ) {
+        counts.set(mesh.material, (counts.get(mesh.material) ?? 0) + 1);
+      }
+    });
+    const placeholderStone = [...counts.keys()][0];
+    expect(counts.get(placeholderStone)).toBe(8);
+    const zone = { width: 64, depth: 64, spawnX: 8, spawnZ: 8 };
+    expect([world.settled, drawn()]).toEqual([false, 0]);
+    world.placeZone(zone);
+    expect([world.settled, drawn()]).toEqual([false, 0]);
+    world.setZoneScene(null);
+    expect([world.settled, drawn()]).toEqual([true, 8]);
+    world.setZoneScene(tinyScene());
+    expect(drawn()).toBe(0);
+  });
+
+  it('M4.15: reports the files the picture near a point waits for', async () => {
+    const { world } = setup();
+    world.setQuality(DEFAULT_RENDER_QUALITY);
+    expect(world.loadingNear(0, 0, 60)).toBe(0);
+    world.setZoneScene(tinyScene());
+    expect(world.loadingNear(2, 1.5, 60)).toBeGreaterThan(0);
+    for (let frame = 0; frame < 6; frame++) {
+      world.updateView(new Vector3(2, 10, 8), new Vector3(2, 0, 1.5));
+      await settle();
+    }
+    expect(world.loadingNear(2, 1.5, 60)).toBe(0);
+  });
+
+  it('M4.15: builds many pieces per frame while the world is covered', () => {
+    const { world } = setup();
+    world.setQuality(LOW);
+    world.setZoneScene(tinyScene());
+    setWorldCover('build');
+    try {
+      world.updateView(new Vector3(2, 10, 8), new Vector3(2, 0, 1.5));
+    } finally {
+      setWorldCover('none');
+    }
+    expect(world.pendingWork()).toBe(0);
   });
 
   it('works without a render catalog (procedural only)', () => {

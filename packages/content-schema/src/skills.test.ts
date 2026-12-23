@@ -252,9 +252,11 @@ describe('mob AI extensions', () => {
   });
 
   it('requires the flee speed factor and bounds hp_pct exclusively', () => {
-    const flee = { hp_pct: 0.35, distance_m: 14, speed_factor: 1.3 };
+    const flee = { hp_pct: 0.35, distance_m: 8, speed_factor: 1.3 };
     expect(MobFleeSchema.parse(flee)).toEqual(flee);
-    expect(MobFleeSchema.safeParse({ hp_pct: 0.35, distance_m: 14 }).success).toBe(false);
+    // M4.13: a scare is short (at most 12 m), so the fight is never lost.
+    expect(MobFleeSchema.safeParse({ ...flee, distance_m: 13 }).success).toBe(false);
+    expect(MobFleeSchema.safeParse({ hp_pct: 0.35, distance_m: 8 }).success).toBe(false);
     expect(MobFleeSchema.safeParse({ ...flee, hp_pct: 0 }).success).toBe(false);
     expect(MobFleeSchema.safeParse({ ...flee, hp_pct: 1 }).success).toBe(false);
     expect(MobFleeSchema.safeParse({ ...flee, distance_m: 41 }).success).toBe(false);

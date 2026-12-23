@@ -10,7 +10,7 @@ import {
 } from '@ronnage/shared';
 import type { SystemDef } from '../../core';
 import { InZone, navGridFor, Position } from '../spatial';
-import { endSteering, factoredSpeed } from './api';
+import { endRoute, endSteering, extendRoute, factoredSpeed } from './api';
 import { Immobile, MoveHold, MovePath, Steer } from './components';
 
 /**
@@ -28,7 +28,8 @@ export const advanceSystem: SystemDef = {
   id: 'movement.advance',
   phase: 'update',
   order: 0,
-  run({ world, bus, tickMs }) {
+  run(ctx) {
+    const { world, bus, tickMs } = ctx;
     for (const entity of world.query(MovePath, Position)) {
       const path = world.require(entity, MovePath);
       const start = world.require(entity, Position);
@@ -57,6 +58,8 @@ export const advanceSystem: SystemDef = {
       world.add(entity, Position, { x, z, heading });
 
       if (next >= waypoints.length) {
+        // Defensive (M4.15): `movement.route` ends a route it cannot continue before the last step.
+        endRoute(ctx, entity, 'interrupted');
         world.remove(entity, MovePath);
         bus.emit('movement.stopped', { entity, reason: 'arrived', x, z, heading });
       } else if (next > 0) {
@@ -137,5 +140,20 @@ export const steerSystem: SystemDef = {
         tick: clock.tick,
       });
     }
+  },
+};
+
+/**
+ * M4.15 `movement.route` (update, order 2 = after `movement.advance` and `movement.steer`; ADR
+ * 0048): plans the next leg of every long walk that is about to run out of waypoints
+ * (`extendRoute`), entities in ascending id. When the search budget of the tick is used up, the
+ * remaining ones wait for the next tick.
+ */
+export const routeSystem: SystemDef = {
+  id: 'movement.route',
+  phase: 'update',
+  order: 2,
+  run(ctx) {
+    for (const entity of ctx.world.query(MovePath, Position, InZone)) extendRoute(ctx, entity);
   },
 };

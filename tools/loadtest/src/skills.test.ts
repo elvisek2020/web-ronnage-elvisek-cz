@@ -11,6 +11,7 @@ import {
 import { botClassId } from './identity';
 import { emptyLootCounters } from './loot';
 import { summarize, formatSummary, type BotReport } from './summary';
+import { emptyWalkCounters } from './walk';
 
 const CATALOG: Record<string, SkillInfo> = {
   'skill.guard': { target: 'self', effects: [{ kind: 'buff' }] },
@@ -149,7 +150,7 @@ describe('skill counters in the summary', () => {
     return {
       label,
       joined: true,
-      walk: { sent: 0, paths: 0, partial: 0, rejected: {}, unanswered: 0 },
+      walk: { ...emptyWalkCounters(), sent: 0, paths: 0, partial: 0, rejected: {}, unanswered: 0 },
       combat: {
         attacks: 0,
         started: 0,

@@ -63,10 +63,16 @@ export const ICON_SHAPES: Readonly<Record<ItemIcon, readonly Shape[]>> = {
     p('M12 4.5V12M4 15H20', 'none', { 'stroke-width': '1.4' }),
   ],
   hood: [
+    // Peaked hood on a shoulder cape, a dark opening for the face (an open arch read as a horseshoe).
     p(
-      'M12 3C7 3 4.5 7.5 4.5 12V20H8V13C8 10 9.8 8 12 8S16 10 16 13V20H19.5V12C19.5 7.5 17 3 12 3Z',
+      'M12.8 2.5C8 3 5.4 7 5.4 12 5.4 14.4 4.6 16.4 3 18.4L5.6 21H18.4L21 18.4C19.4 16.4 18.6 14.4 18.6 12 18.6 7.4 16.6 4 12.8 2.5Z',
       CLOTH,
     ),
+    p(
+      'M12 7C9.4 7 8.1 9.4 8.1 12 8.1 14.8 9.7 17 12 17S15.9 14.8 15.9 12C15.9 9.4 14.6 7 12 7Z',
+      '#1d232b',
+    ),
+    p('M12 17V21M7.6 15.8 6.4 21M16.4 15.8 17.6 21', 'none', { 'stroke-width': '1' }),
   ],
   chest_heavy: [
     p('M8 3.5H16L20.5 6.5 19 11 17.5 10.5V20.5H6.5V10.5L5 11 3.5 6.5Z', DARK_METAL),

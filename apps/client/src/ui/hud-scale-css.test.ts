@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
  * `--ui-scale` themselves (M4.8.1 review F1, F2). M4.9: the 10-slot bar (styles/gauges.css)
  * stacks under the lifted chat column when the room beside it is too small. M4.11: horizontal HP /
  * MP bars above the bar, window buttons beside it, the top-left column and its `--topleft-bottom`
- * token (styles/hud-layout.css). The layout itself is checked in the browser.
+ * token (styles/hud-layout.css). M4.13: the vitals row over the bar and the window buttons, the
+ * bigger chat of a fixed size. The layout itself is checked in the browser.
  */
 function css(path: string): string {
   return readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -31,7 +32,7 @@ describe('HUD sizes under the UI scale', () => {
     // Fix round 4: the stacking test asks for 8 px of air next to the chat (the cluster sits 14 px
     // inside the right edge), not the full 24 px of `--chat-air`.
     expect(tokens).toContain(
-      '--cluster-room: calc(var(--hud-width) - var(--chat-edge) + var(--chat-air) - 22px);',
+      '--cluster-room: calc(var(--hud-width) - var(--chat-w-legacy) - 34px);',
     );
     expect(tokens).toMatch(
       /--fit: calc\(\(var\(--hud-width\) - var\(--cluster-edge\) - 14px\) \/ var\(--cluster-full\)\);/,
@@ -62,18 +63,16 @@ describe('HUD sizes under the UI scale', () => {
     );
     // 24 px of air between the chat and the cluster.
     expect(tokens).toContain('--chat-air: 24px;');
-    expect(tokens).toContain(
-      '--chat-edge: calc(12px + max(260px, min(400px, 40vw)) + var(--chat-air));',
-    );
+    expect(tokens).toContain('--chat-edge: calc(12px + var(--chat-w) + var(--chat-air));');
     expect(tokens).not.toContain('--gauge-h');
     expect(tokens).not.toContain('--gauge-w');
   });
 
   it('counts the window buttons in the full cluster width (M4.11)', () => {
-    // Round 3: 519 px bar + a 10 px gap + the 189 px box (4 × 40 + 3 × 5 + 2 × 6 + 2).
-    expect(tokens).toContain('--cluster-full: 718;');
-    expect(tokens).toContain('--cluster-min: 476px;');
-    expect(tokens).toContain('--menu-count: 4;');
+    // M4.14: 519 px bar + a 10 px gap + the 144 px box of three (3 × 40 + 2 × 5 + 2 × 6 + 2).
+    expect(tokens).toContain('--cluster-full: 673;');
+    expect(tokens).toContain('--cluster-min: 448px;');
+    expect(tokens).toContain('--menu-count: 3;');
     expect(tokens).toContain('--menu-gap: max(6px, min(10px, 10 * var(--fit)));');
     expect(tokens).toContain(
       '--menu-block: calc( var(--menu-gap) + var(--menu-count) * var(--menu-btn) + (var(--menu-count) - 1) * var(--slot-gap) + 2 * var(--bar-pad) + 2px );',
@@ -109,9 +108,105 @@ describe('HUD sizes under the UI scale', () => {
     expect(rule(css('./hud.css'), '.hud__left')).toContain(
       'bottom: calc(50px + var(--cluster-lift, 0px));',
     );
-    expect(flat(rule(css('./chat/chat.css'), '.chat__list'))).toContain(
-      '- 194px - var(--topleft-bottom, 160px) - var(--cluster-lift, 0px)',
+    expect(flat(css('./styles/hud-layout.css'))).toContain('- 50px - var(--cluster-lift, 0px)');
+  });
+
+  it('runs the vitals row over the bar and the window buttons (M4.13)', () => {
+    expect(flat(rule(gauges, '.combat-hud'))).toContain(
+      '--row-width: calc(var(--bar-width) + var(--menu-block));',
     );
+    const center = flat(rule(gauges, '.combat-hud__center'));
+    expect(center).toContain('width: var(--row-width);');
+    // The window buttons keep their place next to the bar, under the row's right end.
+    expect(center).toContain('margin-right: calc(-1 * var(--menu-block));');
+    expect(center).toContain('flex: none;');
+    expect(center).toContain('align-items: center;');
+    expect(rule(gauges, '.combat-hud__center > .action-bar')).toContain('align-self: flex-start;');
+    expect(rule(gauges, '.vitals')).toContain('width: 100%;');
+    // The own effect icons take the 28 % of the same row left of the centred 44 % cast bar.
+    expect(flat(rule(css('./styles/skills.css'), '.effect-row--self'))).toContain(
+      'calc(var(--row-width) * 0.28)',
+    );
+    const layout = css('./styles/hud-layout.css');
+    // The window button tooltips open above the row, never over the MP bar.
+    expect(flat(rule(layout, '.hud-menu__tip'))).toContain(
+      'bottom: calc( 100% + (var(--bar-h, 60px) - var(--menu-btn, 40px)) / 2 + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 4px );',
+    );
+  });
+
+  it('widens the chat only into the room left of the centred bar (M4.13)', () => {
+    expect(tokens).toContain('--chat-w-legacy: max(260px, min(400px, 40vw));');
+    expect(tokens).toContain(
+      '--chat-w: max( var(--chat-w-legacy), min(640px, calc(var(--hud-width) / 2 - var(--bar-width-max) / 2 - 36px)) );',
+    );
+    expect(tokens).toContain(
+      '--bar-width-max: calc( var(--bar-slots) * var(--slot-max) + (var(--bar-slots) - 1) * var(--slot-gap-max) + 2 * var(--bar-pad-max) + 2px );',
+    );
+    // The stacking test never reads the new width (no cycle, no flip).
+    expect(/--cluster-room: [^;]+;/.exec(tokens)?.[0]).not.toMatch(/--chat-(?:w|edge)\)/);
+    // Small windows keep the released size.
+    expect(flat(gauges)).toContain(
+      '--chat-w-legacy: max(260px, min(300px, 60vw)); --chat-w: var(--chat-w-legacy);',
+    );
+    expect(rule(css('./chat/chat.css'), '.chat')).toContain('width: var(--chat-w, 400px);');
+  });
+
+  it('ends the chat left of the open character window without moving the bar (M4.13 + M4.14)', () => {
+    const chat = css('./chat/chat.css');
+    expect(
+      flat(
+        rule(
+          chat,
+          '.screen--world:has(.character-window:not([hidden])) .chat:not(.chat--collapsed)',
+        ),
+      ),
+    ).toContain(
+      'width: min(var(--chat-w, 400px), max(232px, calc(var(--character-window-left, 100vw) - 20px)));',
+    );
+    // The cluster reads `--chat-w`, never the narrowed width.
+    expect(tokens).not.toContain('--character-window-left');
+  });
+
+  it('gives a chat full of lines the dense background, a collapsed one none (M4.13)', () => {
+    const chat = css('./chat/chat.css');
+    const dense = chat.indexOf('\n.chat.chat--full,');
+    expect(dense).toBeGreaterThan(0);
+    expect(flat(chat.slice(dense, chat.indexOf('}', dense)))).toContain(
+      '.chat[data-open] { background: var(--hud-bg);',
+    );
+    // Same specificity: the collapsed rule has to come later.
+    expect(chat.indexOf('\n.chat.chat--collapsed {')).toBeGreaterThan(dense);
+  });
+
+  it('gives the chat a fixed 480 px height that yields to its neighbours (M4.13)', () => {
+    const chat = css('./chat/chat.css');
+    const layout = css('./styles/hud-layout.css');
+    expect(flat(layout)).toContain('--chat-h-max: 480px;');
+    expect(flat(layout)).toMatch(/@media \(width <= 720px\) \{[^}]*--chat-h-max: 174px;/);
+    const slot = flat(rule(chat, '.hud__chat'));
+    // The chat shrinks before the guide card, which keeps up to 190 px.
+    expect(slot).toContain('flex: 0 100000 var(--chat-h, 480px);');
+    expect(slot).toContain('min-height: min(118px, var(--chat-h, 118px));');
+    expect(flat(rule(layout, '.hud__left > .hud__tutorial'))).toContain(
+      'max-height: max(190px, calc(100% - var(--chat-h) - 8px));',
+    );
+    // The list takes the rest of the panel.
+    for (const part of ['.chat__body', '.chat__list']) {
+      expect(rule(chat, part), part).toContain('flex: 1 1 0;');
+      expect(rule(chat, part), part).toContain('min-height: 0;');
+    }
+    // Few lines sit right above the input; `margin-top: auto` keeps a full list scrollable.
+    expect(rule(chat, '.chat__list')).toContain('flex-direction: column;');
+    expect(rule(chat, '.chat__line:first-child')).toContain('margin-top: auto;');
+    // The player does not want to resize it: no handle, no `resize`, nothing stored.
+    expect(rule(chat, '.chat')).not.toContain('resize');
+    expect(chat).not.toContain('-resize');
+    expect(css('./chat/chat-panel.ts')).not.toMatch(/setPointerCapture|chat__resize/);
+    expect(css('../chat/chat-settings.ts')).not.toMatch(/\bsize:/);
+  });
+
+  it('hides world labels under the HUD completely, also over an inline opacity (M4.13)', () => {
+    expect(rule(css('./hud.css'), '.labels .label--under-hud')).toContain('opacity: 0 !important;');
   });
 
   it('sizes the bar text by the bar width (container queries), not by the window width', () => {
@@ -179,9 +274,6 @@ describe('HUD sizes under the UI scale', () => {
     expect(rule(css('./hud.css'), '.hud__left')).toContain('top: var(--topleft-bottom, 160px);');
     expect(rule(css('./hud.css'), '.hud__info')).not.toContain('top:');
     expect(css('./hud.css')).not.toMatch(/\n\.hud__menu \{/);
-    expect(rule(css('./styles/controls.css'), '.hud__stats')).toContain(
-      'top: var(--topleft-bottom, 140px);',
-    );
     expect(rule(css('./styles/tutorial.css'), '.tutorial-panel')).toContain(
       'top: var(--topleft-bottom, 136px);',
     );
@@ -212,7 +304,7 @@ describe('HUD sizes under the UI scale', () => {
     expect(buttonRule).toContain('width: var(--menu-btn, 40px);');
     expect(buttonRule).toContain('height: var(--menu-btn, 40px);');
     expect(buttonRule).toContain('border-radius: 5px;');
-    // The tooltip never opens left over the vitals row: the last two buttons open it leftwards.
+    // The tooltip stays inside the screen: the last two buttons open it leftwards.
     expect(rule(layout, '.hud-menu__tip')).toContain('left: 0;');
     expect(layout).toContain('.hud-menu__button:nth-last-child(-n + 2) .hud-menu__tip {');
     // Key badge like the slots, the game's own tooltip.
@@ -234,11 +326,17 @@ describe('HUD sizes under the UI scale', () => {
     expect(layout).toContain(
       'calc(52px + var(--events-top, 0px) + var(--event-stack-h, 0px) + 6px - var(--topleft-bottom))',
     );
-    // The chat list stops under a visible target frame while the two share columns.
-    expect(layout).toContain('.screen--world:has(.hud__target:not([hidden])) .chat__list {');
+    // The chat stops under a visible target frame and under the banners while they share columns.
     expect(layout).toContain(
-      'calc((var(--chat-edge) - var(--chat-air) + 8px - (var(--hud-width) / 2 - 120px)) * 1000)',
+      '.screen--world:has(.hud__target:not([hidden])) { --chat-under-target:',
     );
+    expect(layout).toContain(
+      'calc((var(--chat-right) + 8px - (var(--hud-width) / 2 - 120px)) * 1000)',
+    );
+    expect(layout).toContain(
+      '.screen--world:is([data-maintenance-banner], [data-event-banner], [data-event-reward]) { --chat-under-banner:',
+    );
+    expect(layout).toContain('max(var(--chat-under-target), var(--chat-under-banner))');
     // The maintenance banner is sized in local px like the event banner and reserves a second
     // details line on narrow local widths.
     const maintenance = flat(css('./styles/maintenance.css'));
@@ -272,7 +370,7 @@ describe('HUD sizes under the UI scale', () => {
     const channel = flat(rule(css('./travel/travel.css'), '.travel-channel'));
     // The same axis as `.combat-hud`, from the same tokens.
     expect(channel).toContain(
-      '--channel-axis: min( max(50%, calc(var(--cluster-edge, 436px) + var(--bar-width) / 2)), calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px) );',
+      '--channel-axis: min( max(50%, calc(var(--cluster-edge, 436px) + var(--bar-width) / 2)), calc(100% - var(--bar-width) / 2 - var(--menu-block, 154px) - 14px) );',
     );
     expect(channel).toContain(
       'var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 62px',
@@ -332,13 +430,7 @@ describe('HUD sizes under the UI scale', () => {
     );
   });
 
-  it('fits the character panel and every overlay dialog into the window at every UI scale', () => {
-    const stats = flat(rule(css('./styles/controls.css'), '.hud__stats'));
-    expect(stats).toContain(
-      'max-height: calc( 100vh / var(--ui-scale, 1) - var(--topleft-bottom, 140px) - 90px - var(--cluster-lift, 0px) );',
-    );
-    // Above the chat list of the same column.
-    expect(stats).toContain('z-index: 2;');
+  it('fits every overlay dialog into the window at every UI scale', () => {
     const dialogs: [string, string][] = [
       ['./styles/shell.css', '.overlay__dialog'],
       ['./styles/shell.css', '.overlay--menu .overlay__dialog'],
@@ -365,13 +457,85 @@ describe('HUD sizes under the UI scale', () => {
     );
   });
 
+  it('hangs the character window above the bottom cluster in its own size container (M4.14)', () => {
+    const file = css('./character-window/character-window.css');
+    const slot = flat(rule(file, '.hud__character-slot'));
+    expect(slot).toContain(
+      '40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 8px',
+    );
+    expect(slot).toContain('container: character-room / size;');
+    // The room beside the window stays with the world.
+    expect(slot).toContain('pointer-events: none;');
+    const panel = flat(rule(file, '.character-window'));
+    expect(panel).toContain('--slot: clamp(32px, min(6.4cqh, 3.5cqw), 48px);');
+    expect(panel).toContain('max-height: calc(100cqh - 36px);');
+    expect(panel).toContain('right: 200px;');
+    // Local units only: viewport units and media widths ignore the UI scale.
+    expect(file).not.toMatch(/\d(?:vw|vh)\b/);
+    expect(file).not.toMatch(/@media \((?:min-|max-)?(?:width|height)/);
+    // Layers: travel (4–5) < window < notices while it is open < death panel < maintenance (10).
+    const z = (selector: string) => Number(/z-index: (\d+);/.exec(rule(file, selector))?.[1]);
+    const travel = [...css('./travel/travel.css').matchAll(/z-index: (\d+);/g)].map((m) =>
+      Number(m[1]),
+    );
+    const window = z('.hud__character-slot');
+    const notices = z(
+      '.screen--world:has(.character-window:not([hidden])) :is(.hud__notice, .hud__toast)',
+    );
+    const death = z('.screen--world > .hud__death');
+    expect(window).toBeGreaterThan(Math.max(...travel));
+    expect(notices).toBeGreaterThan(window);
+    expect(death).toBeGreaterThan(notices);
+    expect(death).toBeLessThan(10);
+  });
+
+  it('keeps loot toasts, the selection ring and the last bag column of the window in sight (M4.14)', () => {
+    const file = css('./character-window/character-window.css');
+    const toasts = flat(
+      rule(file, '.screen--world:has(.character-window:not([hidden])) .loot-toasts'),
+    );
+    expect(toasts).toContain('z-index: 7;');
+    expect(toasts).toContain('var(--character-window-h, 330px)');
+    // The own character stands above the window with the notices on its right.
+    expect(
+      rule(file, '.screen--world:has(.hud__character-slot--raised) .loot-toasts.loot-toasts'),
+    ).toContain('right: calc(50% + 56px);');
+    // `overflow` cuts at the padding box: the ring (2 px) and the focus outline (3 px) need it.
+    const grid = rule(file, '.character-window__grid');
+    expect(grid).toContain('padding: 3px;');
+    expect(grid).toContain('margin: -3px;');
+    // Three columns at the smallest place need 704 px, the margins 16 px, a scrollbar up to 16 px.
+    expect(file).toContain('@container character-room (width < 736px)');
+  });
+
+  it('covers the whole lobby with its art wherever the stage is (M4.14)', () => {
+    const file = css('./styles/lobby.css');
+    const art = flat(rule(file, '.hud:has(.screen--lobby) .backdrop--lobby .backdrop__art'));
+    // Right edge of the art: 68 + 32 × scale + shift ≥ 100 (% of the width).
+    expect(art).toContain(
+      'max(calc(var(--stage-x) - 68cqw), calc(-32cqw * (var(--art-scale) - 1)))',
+    );
+    expect(art).toContain('scale: var(--art-scale);');
+  });
+
   it('shows notices under the target frame, not behind it', () => {
     const messages = rule(
       css('./hud.css'),
       '.screen--world:has(.hud__target:not([hidden])) :is(.hud__notice, .hud__toast)',
     );
-    expect(messages).toContain('margin-top: 50px;');
+    expect(messages).toContain(
+      'margin-top: calc(50px + var(--target-cast, 0px) + var(--target-effects, 0px));',
+    );
     expect(messages).toContain('z-index: 1;');
+    // M4.13: the frame grows with a cast bar and with one or two rows of effect icons.
+    const hud = flat(css('./hud.css'));
+    for (const [part, token] of [
+      ['.cast-bar--target:not([hidden])', '--target-cast: 16px;'],
+      ['.effect-row--target:not([hidden])', '--target-effects: 28px;'],
+    ] as const) {
+      expect(hud).toContain(`.screen--world:has(.hud__target:not([hidden]) ${part}) { ${token} }`);
+    }
+    expect(hud).toMatch(/> \.effect-icon:nth-child\(9\) \) \{ --target-effects: 53px; \}/);
   });
 
   it('widens the skill book (M4.9) and keeps the --skills-top contract of the event stack', () => {

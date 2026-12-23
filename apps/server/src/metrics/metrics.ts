@@ -1,4 +1,5 @@
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
+import { type ComfortMetrics, createComfortMetrics } from './comfort-metrics'; // M4.15
 import { createWorldMetrics, type WorldMetrics } from './world-metrics'; // M6.2
 
 /** Prometheus metrics of one server process (own registry, so tests can create many). */
@@ -63,10 +64,11 @@ export interface ServerMetrics {
   /** A* node expansions of successful searches (`movement.started.searchNodes`). */
   readonly pathSearchNodes: Histogram<'zone'>;
   /**
-   * Movement intents by outcome; result: ok | partial | invalid | out_of_bounds | blocked |
+   * Movement intents by outcome; result: ok | route | leg | partial | invalid | out_of_bounds | blocked |
    * too_far | detour | unreachable | busy | immobile (one per `move_to` command outcome). M4.2
    * (ADR 0012): `partial` = a path cut to `max_path_length_m` (not counted as `ok`), `too_far` =
-   * straight line only, `detour` = path longer than the search limit.
+   * straight line only, `detour` = path longer than the search limit. M4.15 (ADR 0048): `route` =
+   * the click started a long walk, `leg` = a next leg planned while walking (no `move_to`).
    */
   readonly pathSearches: Counter<'result'>;
   /** AOI cells that hold at least one entity (`aoiStats(world).occupiedCells`). */
@@ -261,6 +263,8 @@ export interface ServerMetrics {
   readonly eventRequests: Counter<'action' | 'result'>;
   /** M6.2: waystones, discoveries, respawn points, dormancy, A* windows (world-metrics.ts). */
   readonly world: WorldMetrics;
+  /** M4.15: long walks and the staff test mode (comfort-metrics.ts). */
+  readonly comfort: ComfortMetrics;
 }
 
 /** Tick budget at 10 Hz is 100 ms; the PRD target is p99 < 30 ms. */
@@ -796,5 +800,6 @@ export function createMetrics(): ServerMetrics {
       registers,
     }),
     world: createWorldMetrics(registers), // M6.2
+    comfort: createComfortMetrics(registers), // M4.15
   };
 }

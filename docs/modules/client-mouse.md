@@ -48,6 +48,15 @@ Levý stisk si popisek nechá (jeho `click` kořist sebere), pravý stisk nechá
 z pravého kliknutí na něj udělá `interact` na ten drop, z tažení pravým otáčení kamery a potlačí
 kontextové menu prohlížeče (stejně jako na plátně).
 
+**Prázdná místa HUD** (M4.13, `input/world-through.ts`): prvek s atributem `data-world-through`
+(zatím jen seznam zpráv chatu) pouští myš do světa. Stisk přímo na něm (ne na jeho potomkovi) bere
+`pointer.ts` jako stisk na plátně pod ním: levé kliknutí jde nebo útočí, tažení pravým otáčí kameru
+(ukazatel dál drží plátno), nabídka prohlížeče se neotevře a kolečko mění přiblížení (`zoom.ts`).
+Vlastní akce prohlížeče (`mousedown`) se potlačí: dvojklik neoznačí text a seznam nedostane fokus,
+textové pole ho naopak ztratí jako při kliknutí na plátno. Text na řádcích označit jde.
+Prvek, jehož obsah se posouvá, prázdné místo nemá, takže myš i kolečko mu zůstávají. HUD neleží ve
+`#viewport`, proto tyto události poslouchá okno. Testy `input/pointer-mouse.test.ts`, `input/zoom.test.ts`.
+
 **Cizí chráněná kořist** (M5 × M4.8): `WorldView.pick` nabízí jen dropy, které vlastní postava smí
 sebrat (`isMine`: nechráněné nebo chráněné pro ni, `LootFigures.pickCandidates({mineOnly: true})`).
 Klik na drop jiného hráče by skončil jen `loot_rejected not_owner` bez kroku, takže projde na zem

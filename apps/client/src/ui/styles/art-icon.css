@@ -1,0 +1,49 @@
+/*
+ * M4.15 (docs/milestones/M4.15.md §8): painted icon with the vector icon as its stand-in
+ * (ui/art-icon.ts). The place decides the size of `.art-icon`; both drawings fill it. The pointer
+ * always belongs to the place (drag, click, tooltip), never to the picture.
+ */
+
+.art-icon {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.art-icon > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.art-icon__image {
+  object-fit: contain;
+  opacity: 0;
+}
+
+.art-icon--painted > .art-icon__image {
+  opacity: 1;
+}
+
+/* Stand-in of money: a plain coin. */
+.art-icon > .art-icon__coin {
+  width: 66%;
+  height: 66%;
+  border: 2px solid #8c6a24;
+  border-radius: 50%;
+  background: #d9b45a;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .art-icon--fade > .art-icon__image {
+    animation: art-icon-in 0.15s ease-out;
+  }
+}
+
+@keyframes art-icon-in {
+  from {
+    opacity: 0;
+  }
+}

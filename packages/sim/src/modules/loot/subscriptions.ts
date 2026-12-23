@@ -6,6 +6,7 @@ import { lootOf } from './api';
 import { DamageTally, Loot, LootApproach, LootDeferred } from './components';
 import { dropLoot, removeLoot } from './drops';
 import { lootStateOf } from './state';
+import { forgetHealed } from './tally';
 import { LOOT_ERRORS, LOOT_MODULE_ID } from './types';
 
 /**
@@ -26,6 +27,9 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
     // Effective damage: a killing blow counts only the HP the mob still had (no overkill).
     const before = lastHp.get(entity) ?? maxHp;
     lastHp.set(entity, hp);
+    // M4.13: a heal since the last look (e.g. a reset earlier in this tick). A killing blow does not
+    // tell how much HP it met.
+    if (hp > 0) forgetHealed(world, entity, before, hp + amount, maxHp);
     const effective = hp > 0 ? amount : Math.min(amount, Math.max(0, before));
     if (source === null || !world.exists(source) || effective <= 0) return;
     const player = world.get(source, Player);

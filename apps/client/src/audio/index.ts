@@ -4,6 +4,7 @@ export { createNullGameAudio } from './null-audio';
 export type {
   AmbientId,
   AudioScreen,
+  AudioState,
   AudioZone,
   GameAudio,
   MusicContext,

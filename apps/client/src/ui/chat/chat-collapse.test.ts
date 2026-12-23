@@ -9,6 +9,7 @@ import {
   collapsedBadgeText,
   countsAsUnseen,
   isFormField,
+  pressLeavesPanel,
   type ChatCollapseStorage,
   type ChatToggleKeyEvent,
 } from './chat-collapse';
@@ -239,5 +240,23 @@ describe('chatSettingsCollapseStorage', () => {
   it('treats a missing field as expanded', () => {
     const store = { get: () => ({}) } as unknown as ChatSettingsStore;
     expect(new ChatCollapseModel(chatSettingsCollapseStorage(store)).collapsed).toBe(false);
+  });
+});
+
+describe('pressLeavesPanel (what ends a peek)', () => {
+  const area = (scrollHeight: number) =>
+    ({ hasAttribute: () => true, scrollHeight, clientHeight: 400 }) as unknown as EventTarget;
+  const inside = { contains: () => true };
+
+  it('a press outside the panel or on the empty part of its list leaves it', () => {
+    expect(pressLeavesPanel({ contains: () => false }, {} as EventTarget)).toBe(true);
+    expect(pressLeavesPanel(inside, area(400))).toBe(true);
+  });
+
+  it('a press on a line, a button or a list that scrolls does not', () => {
+    expect(pressLeavesPanel(inside, { hasAttribute: () => false } as unknown as EventTarget)).toBe(
+      false,
+    );
+    expect(pressLeavesPanel(inside, area(900))).toBe(false);
   });
 });

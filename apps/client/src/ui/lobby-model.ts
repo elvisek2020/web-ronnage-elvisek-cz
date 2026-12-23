@@ -6,7 +6,10 @@
 import { confirmNameMatches, type CharacterSummary, type PlayableClass } from '@ronnage/protocol';
 import { safeColor } from '../util/color';
 
-/** `list`: characters + actions; `create`: the form with "Zrušit"; `create_only`: no characters. */
+/**
+ * `list`: the character cards; `create`: the creation screen with a way back to them;
+ * `create_only`: the creation screen of an account without characters.
+ */
 export type LobbyView = 'list' | 'create' | 'create_only';
 
 /** Whether another character fits on the account. */
@@ -20,6 +23,16 @@ export function lobbyView(count: number, maxCharacters: number, creating: boolea
   return creating && canCreateCharacter(count, maxCharacters) ? 'create' : 'list';
 }
 
+/** M4.14: which of the two screens a view belongs to (`data-view` of the lobby, lobby.css). */
+export function lobbyScreenOf(view: LobbyView): 'select' | 'create' {
+  return view === 'list' ? 'select' : 'create';
+}
+
+/** M4.14: i18n key of the place line of a character card (the API returns only the zone id). */
+export function zoneNameKey(zoneId: string): string {
+  return `${zoneId}.name`;
+}
+
 /** Params of `ui.lobby.slots` (M4.9: "Postavy: 2 / 3"). */
 export function slotParams(count: number, maxCharacters: number): { count: number; max: number } {
   return { count, max: maxCharacters };
@@ -27,7 +40,7 @@ export function slotParams(count: number, maxCharacters: number): { count: numbe
 
 /**
  * M4.9 (docs/milestones/M4.9.md §5.7): what the list view offers below the characters: the
- * "Nová postava" button while another character fits, else the muted `ui.lobby.slots_full` note.
+ * "Nová postava" card (M4.14: with the number of free slots) while another character fits, else the muted `ui.lobby.slots_full` note.
  * M4.11 (docs/milestones/M4.11.md §9.3): with deletion available (`canDelete`) the full note also
  * carries `ui.character_delete.slots_full_hint` ("Pro novou postavu nejdřív některou smaž.").
  */
@@ -36,14 +49,18 @@ export function lobbyCreateEntry(
   maxCharacters: number,
   canDelete = false,
 ):
-  | { kind: 'new'; labelKey: 'ui.lobby.new_character' }
+  | { kind: 'new'; labelKey: 'ui.lobby.new_character'; freeSlots: number }
   | {
       kind: 'full';
       noteKey: 'ui.lobby.slots_full';
       hintKey?: 'ui.character_delete.slots_full_hint';
     } {
   if (canCreateCharacter(count, maxCharacters)) {
-    return { kind: 'new', labelKey: 'ui.lobby.new_character' };
+    return {
+      kind: 'new',
+      labelKey: 'ui.lobby.new_character',
+      freeSlots: maxCharacters - Math.max(0, count),
+    };
   }
   return canDelete
     ? {
@@ -218,41 +235,4 @@ export function previewSubjectOf(
   const subject: PreviewSubject = { classId, color: safeColor(playable?.color) };
   if (appearance && Object.keys(appearance).length > 0) subject.appearance = { ...appearance };
   return subject;
-}
-
-/** Caption under the preview: i18n keys + params, no DOM. */
-export interface PreviewCaption {
-  /** Character name, or null for a new character (`ui.lobby.preview_new`). */
-  name: string | null;
-  /** Class name i18n key (or null for an unknown class: show the raw id). */
-  classNameKey: string | null;
-  classId: string;
-  /** Level (null for a new character). */
-  level: number | null;
-}
-
-export function captionForCharacter(
-  character: CharacterSummary,
-  classes: readonly PlayableClass[],
-): PreviewCaption {
-  const playable = classes.find((c) => c.id === character.classId);
-  return {
-    name: character.name,
-    classNameKey: playable?.nameKey ?? null,
-    classId: character.classId,
-    level: character.level,
-  };
-}
-
-export function captionForNewCharacter(
-  classId: string | null,
-  classes: readonly PlayableClass[],
-): PreviewCaption {
-  const playable = classId === null ? undefined : classes.find((c) => c.id === classId);
-  return {
-    name: null,
-    classNameKey: playable?.nameKey ?? null,
-    classId: classId ?? '',
-    level: null,
-  };
 }

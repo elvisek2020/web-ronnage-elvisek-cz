@@ -165,8 +165,12 @@ describe('CreatureFigure', () => {
     expect(figure.modelShown).toBe(false);
     // Picking uses the GLB numbers as soon as models are on (no jump on swap-in).
     expect(figure.height).toBe(0.95);
+    // M4.15: no stand-in while it loads.
+    expect(figure.bodyShown).toBe(false);
+    expect(figure.root.children[0]?.visible).toBe(false);
     await assets.flush();
     expect(figure.modelShown).toBe(true);
+    expect(figure.bodyShown).toBe(true);
     const box = new Box3().setFromObject(figure.root.children[1]!);
     expect(box.max.y).toBeCloseTo(0.95, 2);
     figure.attack(0);
@@ -216,6 +220,7 @@ describe('CreatureFigure', () => {
     const wolf = new CreatureFigure('wolf', '#6b6f73', { registry: assets, catalog, models: true });
     await assets.flush();
     expect(wolf.modelShown).toBe(false);
+    expect(wolf.root.children[0]?.visible).toBe(true);
     const off = new CreatureFigure('wolf', '#6b6f73', {
       registry: registry(),
       catalog,

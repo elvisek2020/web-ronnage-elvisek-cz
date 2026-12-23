@@ -14,23 +14,17 @@
  * ban and mute in force, from the row or the lookup card); the confirm stays disabled until the
  * dialog is complete and a line next to the buttons says what is missing (no error after a click);
  * severity is graded – mute and kick are `caution` (amber), only a ban is the filled red confirm,
- * lifting a sanction and giving an item stay gold. The item picker is the system's own list (icon,
- * name in the rarity colour, the rarity), not a native `<select size>`.
+ * lifting a sanction and giving an item stay gold. M4.13: the item picker of „Dát předmět…“ is its
+ * own component (`item-picker.ts`).
  */
 import type { AdminCatalog, ItemCatalog } from '@ronnage/content-schema';
 import {
   ADMIN_TOOLS_LIMITS,
   CHAT_LIMITS,
-  GM_GIVE_MAX_QTY,
   type AccountRole,
   type GmCommandPayload,
 } from '@ronnage/protocol';
-import {
-  parseGiveQty,
-  pickerItems,
-  type AdminText,
-  type PickerItem,
-} from '../../admin/admin-model';
+import type { AdminText } from '../../admin/admin-model';
 import {
   banDaysLabel,
   banDialogResult,
@@ -53,9 +47,7 @@ import {
   type MuteChoice,
 } from '../../admin/admin-sanctions';
 import type { Translate } from '../../i18n/translator';
-import { rarityColor } from '../../inventory/loot-model';
 import { el } from '../dom';
-import { itemIcon } from '../inventory/item-icons';
 import type { OverlayHandle, OverlayHost } from '../overlay';
 import {
   adminButton,
@@ -68,6 +60,7 @@ import {
   tx,
   type ButtonVariant,
 } from './admin-dom';
+import { createItemPicker, type PickerMemory } from './item-picker';
 
 /** What the dialogs need from the panel. */
 export interface DialogContext {
@@ -82,6 +75,8 @@ export interface DialogContext {
   command: (payload: GmCommandPayload) => void;
   /** Epoch ms (the ban summary „do <datum>“). */
   now: () => number;
+  /** M4.13: category and search of the item picker, kept while the panel stays open. */
+  picker: PickerMemory;
 }
 
 /**
@@ -513,144 +508,31 @@ export function openKickDialog(context: DialogContext, target: DialogTarget): vo
   reason.addEventListener('input', opened.refresh);
 }
 
-/** One row of the item list: icon (a coin for the currency), name in its rarity colour, rarity. */
-function pickRow(context: DialogContext, item: PickerItem): HTMLLIElement {
-  const { t, options } = context;
-  const icon = el('span', { className: 'admin-pick__icon' });
-  if (item.icon === null) icon.append(el('span', { className: 'admin-pick__coin' }));
-  else icon.append(itemIcon(item.icon));
-  const name = el('span', { className: 'admin-pick__name', text: item.name });
-  name.style.setProperty('--rarity-color', rarityColor(options.items, item.rarity));
-  return el(
-    'li',
-    {
-      className: 'admin-pick__option',
-      attrs: { role: 'option', 'data-item': item.id, 'aria-selected': 'false' },
-    },
-    icon,
-    name,
-    el('span', {
-      className: 'admin-pick__rarity',
-      text:
-        item.icon === null ? t('ui.admin.pick.currency') : t(`ui.inventory.rarity.${item.rarity}`),
-    }),
-  );
-}
-
+/**
+ * „Dát předmět…“ (M4.13): the item picker (`item-picker.ts`: categories, search, quantity) in a
+ * dialog of the system.
+ */
 export function openGiveDialog(context: DialogContext, target: DialogTarget): void {
   const { t, options } = context;
-  // Round 3: a combobox – type to filter, ↑/↓ move in the list, Enter gives, a double click too.
-  const search = adminInput({
-    type: 'text',
-    autocomplete: 'off',
-    spellcheck: 'false',
-    role: 'combobox',
-    'aria-autocomplete': 'list',
-    'aria-expanded': 'true',
-    'data-autofocus': '',
-    'data-testid': 'admin-give-search',
-    placeholder: t('ui.admin.pick.search_placeholder'),
-  });
-  const list = el('ul', {
-    className: 'admin-pick',
-    attrs: {
-      role: 'listbox',
-      id: `${search.id}-list`,
-      'aria-label': t('ui.admin.give_item'),
-      'data-testid': 'admin-give-item',
-    },
-  });
-  search.setAttribute('aria-controls', list.id);
-  const noMatch = muted(t('ui.admin.give_no_match'));
-  const qty = adminInput(
-    {
-      type: 'number',
-      min: '1',
-      max: String(GM_GIVE_MAX_QTY),
-      step: '1',
-      value: '1',
-      inputmode: 'numeric',
-    },
-    true,
-  );
-  let items: PickerItem[] = [];
-  let selected: string | null = null;
   let opened: ReturnType<typeof dialog> | null = null;
-  const rows = new Map<string, HTMLLIElement>();
-  const paint = () => {
-    for (const [id, row] of rows) {
-      const on = id === selected;
-      row.classList.toggle('admin-pick__option--selected', on);
-      row.setAttribute('aria-selected', String(on));
-      if (on) {
-        search.setAttribute('aria-activedescendant', row.id);
-        row.scrollIntoView?.({ block: 'nearest' });
-      }
-    }
-    if (selected === null) search.removeAttribute('aria-activedescendant');
-    opened?.refresh();
-  };
-  const select = (id: string | null) => {
-    selected = id;
-    paint();
-  };
-  const fill = () => {
-    items = pickerItems(options.items, search.value, t);
-    rows.clear();
-    list.replaceChildren(
-      ...items.map((item, index) => {
-        const row = pickRow(context, item);
-        row.setAttribute('id', `${list.id}-${index}`);
-        row.addEventListener('click', () => select(item.id));
-        row.addEventListener('dblclick', () => {
-          select(item.id);
-          opened?.confirm.click();
-        });
-        rows.set(item.id, row);
-        return row;
-      }),
-    );
-    if (selected === null || !rows.has(selected)) selected = items[0]?.id ?? null;
-    noMatch.hidden = items.length > 0;
-    list.hidden = items.length === 0;
-    paint();
-  };
-  search.addEventListener('input', fill);
-  search.addEventListener('keydown', (event) => {
-    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      opened?.confirm.click();
-      return;
-    }
-    if (step === 0 || items.length === 0) return;
-    event.preventDefault();
-    const index = items.findIndex((item) => item.id === selected);
-    const next = items[Math.min(items.length - 1, Math.max(0, index + step))];
-    if (next) select(next.id);
+  const picker = createItemPicker({
+    t,
+    catalog: options.items,
+    memory: context.picker,
+    onChange: () => opened?.refresh(),
+    onSubmit: () => opened?.confirm.click(),
   });
-  qty.addEventListener('input', () => opened?.refresh());
   opened = dialog(context, {
     title: t('ui.admin.give_title', { name: target.name }),
     testId: 'admin-give-dialog',
-    body: [
-      formField(t('ui.admin.give_search'), search),
-      el('div', { className: 'admin-pick__box' }, list, noMatch),
-      formField(t('ui.admin.give_qty', { max: GM_GIVE_MAX_QTY }), qty),
-    ],
+    body: [picker.element],
     confirmLabel: t('ui.admin.give_confirm'),
-    missing: () =>
-      selected === null
-        ? { key: 'ui.admin.confirm_needs.item' }
-        : parseGiveQty(qty.value) === null
-          ? { key: 'ui.admin.invalid_number', params: { min: 1, max: GM_GIVE_MAX_QTY } }
-          : null,
+    missing: () => picker.missing(),
     confirm: () => {
-      const amount = parseGiveQty(qty.value);
-      if (amount === null || selected === null) return false;
-      context.command({ cmd: 'give', target: target.name, itemId: selected, qty: amount });
+      const value = picker.value();
+      if (!value) return false;
+      context.command({ cmd: 'give', target: target.name, ...value });
       return true;
     },
   });
-  fill();
 }

@@ -12,24 +12,28 @@
  * - travel: standing at a known stone (`setNearWaystone`) every other known stone becomes a
  *   button (map click or the side list) → `onTravel(id)`; the server decides.
  *
- * Interaction: drag = pan, wheel / buttons / +− = zoom at the cursor, click = pin, right click =
- * remove the pin, Home = centre on the character. Nothing here is unit-tested (DOM, canvas, rAF);
+ * Interaction: drag = pan, wheel / buttons / +− = zoom at the cursor, click = walk there (M4.15),
+ * right click = put the pin there or, on the pin, remove it, Home = centre on the character. Every
+ * opening starts centred on the character (M4.15, H1). Nothing here is unit-tested (DOM, canvas, rAF);
  * the maths lives in `atlas-model.ts`, the painting in `atlas-paint.ts`.
  */
 import { CON_BANDS, type ConBandRules } from '@ronnage/content-schema';
 import { occludeWorld } from '../../render/world-occlusion';
 import { button, el } from '../dom';
-import { drawMark, drawSelfArrow, devicePixelRatioCapped } from '../nav/draw';
+import { drawMapText, drawMark, drawSelfArrow, devicePixelRatioCapped } from '../nav/draw';
 import { isRevealed, type FogGrid } from '../nav/fog';
-import { headingOnScreen } from '../nav/geometry';
-import type { MarkStyle } from '../nav/marks';
-import { CON_COLORS, PIN_COLOR } from '../nav/palette';
+import { distance, headingOnScreen } from '../nav/geometry';
+import { hitsPin, type MarkStyle } from '../nav/marks';
+import { CON_COLORS, DESTINATION_COLOR, PIN_COLOR } from '../nav/palette';
 import {
+  atlasClickAction,
   atlasLabels,
+  clampToViewport,
   clampView,
   exploredShare,
   localPointOf,
   maxZoomFor,
+  openingView,
   panBy,
   rangeBand,
   scaleBarMetres,
@@ -65,6 +69,10 @@ const STONE_HIT_PX = 16;
 const DRAG_PX = 4;
 /** Zoom step of the buttons and keys. */
 const ZOOM_STEP = 1.6;
+/** M4.15: a destination outside the view stands this far inside its edge (px). */
+const FLAG_INSET_PX = 30;
+/** M4.15: how long a message inside the map stays (ms). */
+const NOTICE_MS = 3_500;
 
 function now(): number {
   return typeof performance === 'undefined' ? Date.now() : performance.now();
@@ -160,44 +168,75 @@ function glyphHash(a: number, b: number): number {
   return (h >>> 0) / 4_294_967_296;
 }
 
-/** Spacing of the ring glyphs (m) and how far they reach beyond the zone (m). */
-const RING_GLYPH_M = 50;
-const RING_GLYPH_REACH_M = 420;
+/** Spacing of the ring glyphs (px at every zoom) and the rows over which they grow and fade. */
+const RING_GLYPH_PX = 46;
+const RING_GLYPH_ROWS = 8;
+
+/** One column or row of ring glyphs: its place on the screen and its number, counted from the sheet. */
+interface RingLine {
+  at: number;
+  index: number;
+  /** Lines away from the sheet; 0 = along it. */
+  away: number;
+}
+
+/**
+ * Lines of glyphs over `size` px of the screen for a sheet from `from` to `to`. They are anchored to
+ * the sheet's edges, so panning moves them with the map and zooming never swaps them.
+ */
+function ringLines(size: number, from: number, to: number): RingLine[] {
+  const lines: RingLine[] = [];
+  const step = RING_GLYPH_PX;
+  const seen = (at: number) => at > -step * 2 && at < size + step * 2;
+  for (let k = 1; from - k * step > -step * 2; k++) {
+    const at = from - k * step;
+    if (seen(at)) lines.push({ at, index: -k, away: k });
+  }
+  for (let k = Math.max(0, Math.floor(-from / step) - 2); from + k * step < to; k++) {
+    const at = from + k * step;
+    if (at >= size + step * 2) break;
+    if (seen(at)) lines.push({ at, index: k, away: 0 });
+  }
+  for (let k = Math.max(0, Math.floor(-to / step) - 2); to + k * step < size + step * 2; k++) {
+    const at = to + k * step;
+    if (seen(at)) lines.push({ at, index: 10_000 + k, away: k + 1 });
+  }
+  return lines;
+}
 
 /**
  * Round 2: hatched mountain glyphs around the zone (the mountain ring of the 3D world): peaks
  * with an ink outline, a shaded flank in hatching and snow caps on the tall ones, taller to the
- * north and west (like the ring). Drawn on the parchment outside the map sheet only.
+ * north and west (like the ring). Drawn on the parchment outside the map sheet only. M4.15: always
+ * as large as in the whole view (the map opens close up at the edge of the zone, where they grew
+ * into giant triangles), paler with the distance from the sheet.
  */
 function drawRingGlyphs(
   ctx: CanvasRenderingContext2D,
-  toScreen: (x: number, z: number) => { sx: number; sy: number },
-  scale: number,
-  zoneWidth: number,
-  zoneDepth: number,
+  vp: { readonly width: number; readonly height: number },
+  sheet: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
 ): void {
-  if (scale * RING_GLYPH_M < 6) return;
+  const step = RING_GLYPH_PX;
+  const columns = ringLines(vp.width, sheet.x, sheet.x + sheet.w);
   ctx.save();
   ctx.lineJoin = 'round';
-  const step = RING_GLYPH_M;
-  for (let z = -RING_GLYPH_REACH_M; z < zoneDepth + RING_GLYPH_REACH_M; z += step) {
-    for (let x = -RING_GLYPH_REACH_M; x < zoneWidth + RING_GLYPH_REACH_M; x += step) {
-      const ix = Math.round(x / step);
-      const iz = Math.round(z / step);
-      const gx = x + (glyphHash(ix, iz) - 0.5) * step * 1.1 + (iz % 2) * step * 0.5;
-      const gz = z + (glyphHash(iz, ix + 7) - 0.5) * step * 0.8;
-      const outside = Math.max(-gx, gx - zoneWidth, -gz, gz - zoneDepth);
-      if (outside < 14 || glyphHash(ix + 17, iz - 5) < 0.22) continue;
-      const north = Math.max(0, -gz / RING_GLYPH_REACH_M);
-      const west = Math.max(0, -gx / RING_GLYPH_REACH_M);
+  for (const row of ringLines(vp.height, sheet.y, sheet.y + sheet.h)) {
+    for (const column of columns) {
+      if (row.away === 0 && column.away === 0) continue; // under the sheet
+      const ix = column.index;
+      const iz = row.index;
+      const far = Math.min(1, Math.max(row.away, column.away) / (RING_GLYPH_ROWS * 1.6));
+      if (glyphHash(ix + 17, iz - 5) < 0.3 + 0.2 * far) continue;
+      const sx = column.at + ((glyphHash(ix, iz) - 0.5) * 1.1 + (Math.abs(iz) % 2) * 0.5) * step;
+      const sy = row.at + (glyphHash(iz, ix + 7) - 0.5) * step * 0.8;
+      const north = iz < 0 ? Math.min(1, row.away / RING_GLYPH_ROWS) : 0;
+      const west = ix < 0 ? Math.min(1, column.away / RING_GLYPH_ROWS) : 0;
       const tall = Math.min(
         1,
         0.35 + 0.65 * Math.max(north, west * 0.9) + 0.3 * glyphHash(ix + 3, iz),
       );
-      const size = step * (0.55 + 0.5 * tall) * scale;
-      const { sx, sy } = toScreen(gx, gz);
-      if (sx < -size || sy < -size || sx > ctx.canvas.width + size || sy > ctx.canvas.height + size)
-        continue;
+      const size = step * (0.55 + 0.5 * tall);
+      ctx.globalAlpha = 1 - 0.62 * far;
       const half = size * (0.62 + 0.2 * glyphHash(ix, iz + 11));
       const peak = { x: sx + (glyphHash(ix + 5, iz) - 0.5) * half * 0.4, y: sy - size * 0.9 };
       // Shaded east flank (light from the north-west), hatched.
@@ -322,6 +361,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   });
   const tooltip = el('div', { className: 'world-atlas__tooltip', attrs: { role: 'status' } });
   tooltip.hidden = true;
+  const notice = el('p', { className: 'world-atlas__notice', attrs: { role: 'status' } });
   const scaleBar = el('div', { className: 'world-atlas__scale' });
   const scaleLine = el('span', { className: 'world-atlas__scale-line' });
   const scaleText = el('span', { className: 'world-atlas__scale-text' });
@@ -355,7 +395,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     rose,
     scaleBar,
     tooltip,
+    notice,
   );
+  viewport.classList.toggle('world-atlas__viewport--walk', options.onWalk !== undefined);
 
   const zoneName = options.zoneNameKey ? t(options.zoneNameKey) : '';
   const explored = el('span', { className: 'world-atlas__explored' });
@@ -421,6 +463,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     legendItem('hidden', t('ui.atlas.legend_hidden')),
     legendItem('self', t('ui.atlas.legend_you')),
     legendItem('pin', t('ui.atlas.legend_pin')),
+    options.onWalk ? legendItem('route', t('ui.route.marker')) : null,
     fog ? legendItem('unexplored', t('ui.nav.map_unexplored')) : null,
   );
   const cons = el(
@@ -441,27 +484,30 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     );
     actions.append(clearPinButton);
   }
-  if (options.onForget) {
-    actions.append(
-      button(t('ui.nav.map_forget'), () => options.onForget?.(), 'button button--small'),
-    );
-  }
+  const hint =
+    options.mapKey === undefined
+      ? null
+      : el('p', { className: 'world-atlas__hint', text: t('ui.atlas.walk.hint') });
+  const setMapKey = (key: string) => {
+    // The key stands on the button itself: always in sight, whatever the side panel's height.
+    close.textContent = key ? t('ui.nav.map_close_key', { key }) : t('ui.atlas.close');
+  };
+  if (options.mapKey !== undefined) setMapKey(options.mapKey);
   const side = el(
     'aside',
     { className: 'world-atlas__side' },
-    el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.stones_title') }),
-    stoneList,
-    stoneHint,
-    el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.legend_title') }),
-    legend,
-    cons,
-    actions,
-    options.mapKey
-      ? el('p', {
-          className: 'world-atlas__hint',
-          text: t('ui.nav.map_hint', { key: options.mapKey }),
-        })
-      : null,
+    el(
+      'div',
+      { className: 'world-atlas__side-scroll' },
+      el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.stones_title') }),
+      stoneList,
+      stoneHint,
+      el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.legend_title') }),
+      legend,
+      cons,
+    ),
+    // M4.14: never scrolled away.
+    el('div', { className: 'world-atlas__side-foot' }, actions, hint),
   );
   const element = el(
     'div',
@@ -482,6 +528,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let selfLevel = 1;
   let dots: readonly AtlasDot[] = [];
   let pin: { x: number; z: number } | null = null;
+  let destination: { x: number; z: number } | null = null;
+  /** M4.15: this opening is not centred on the character yet (no size or no position so far). */
+  let centrePending = false;
+  let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   let waystonesKnown: ReadonlySet<string> = new Set();
   let landmarksKnown: ReadonlySet<string> = new Set();
   let nearId: string | null = null;
@@ -643,7 +693,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const sheetW = zoneWidth * scale;
     const sheetH = zoneDepth * scale;
     // Round 2: the mountain ring around the valley as hatched ink glyphs on the parchment margins.
-    drawRingGlyphs(ctx, (x, z) => worldToScreen(view, vp, x, z), scale, zoneWidth, zoneDepth);
+    drawRingGlyphs(ctx, vp, { x: origin.sx, y: origin.sy, w: sheetW, h: sheetH });
     // The map sheet: a soft shadow under it, the painting, an ink border.
     ctx.save();
     ctx.shadowColor = 'rgba(40, 26, 8, 0.45)';
@@ -782,6 +832,24 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ctx.stroke();
       ctx.restore();
     }
+    // M4.15: the running walk as the crow flies, under everything that can be clicked.
+    if (destination && self) {
+      const from = worldToScreen(view, vp, self.x, self.z);
+      const to = worldToScreen(view, vp, destination.x, destination.z);
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.moveTo(from.sx, from.sy);
+      ctx.lineTo(to.sx, to.sy);
+      ctx.strokeStyle = 'rgba(40, 26, 8, 0.8)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.strokeStyle = DESTINATION_COLOR;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
     for (const mark of marks) drawStone(ctx, mark, time);
     for (const dot of dots) {
       const { sx, sy } = worldToScreen(view, vp, dot.x, dot.z);
@@ -792,6 +860,22 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       const { sx, sy } = worldToScreen(view, vp, pin.x, pin.z);
       const style: MarkStyle = { shape: 'pin', color: PIN_COLOR, faded: false, ring: false };
       drawMark(ctx, sx, sy, style, 6);
+    }
+    if (destination) {
+      const at = worldToScreen(view, vp, destination.x, destination.z);
+      const { sx, sy } = clampToViewport(at.sx, at.sy, vp, FLAG_INSET_PX);
+      const style: MarkStyle = {
+        shape: 'flag',
+        color: DESTINATION_COLOR,
+        faded: false,
+        ring: false,
+      };
+      drawMark(ctx, sx, sy, style, 7);
+      if (self) {
+        const meters = Math.round(distance(self.x, self.z, destination.x, destination.z));
+        const text = t('ui.route.distance', { meters });
+        drawMapText(ctx, text, sx, sy + 12, DESTINATION_COLOR, 12);
+      }
     }
     if (self) {
       const { sx, sy } = worldToScreen(view, vp, self.x, self.z);
@@ -813,6 +897,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (!open || disposed) return;
     measure();
     if (vp.width > 0 && vp.height > 0) {
+      centreOpening();
       drawMap();
       drawLive(time);
     }
@@ -848,7 +933,17 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     }
   };
 
+  /** M4.15 (H1): the first frame of an opening, or the first one that knows the character. */
+  const centreOpening = () => {
+    if (!centrePending || !self) return;
+    centrePending = false;
+    view = openingView(view, self, vp);
+    drawnView = '';
+  };
+
   const setView = (next: AtlasView) => {
+    // The player moved the map: it stays where they put it until it closes.
+    centrePending = false;
     view = clampView(next, vp);
     drawnView = '';
     requestRender();
@@ -861,8 +956,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
 
   function focusSelf() {
     measure();
-    if (!self) return;
-    setView({ cx: self.x, cz: self.z, zoom: Math.max(view.zoom, 3) });
+    if (self) setView(openingView(view, self, vp));
   }
 
   // --- input --------------------------------------------------------------------------------
@@ -909,17 +1003,52 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       default:
         text = t('ui.atlas.waystone_tooltip', { name });
     }
+    // M4.15: a stone without travel is a place to walk to.
+    if (options.onWalk && (mark.state === 'known' || mark.state === 'unknown')) {
+      text = `${text} · ${t('ui.atlas.walk.title')}`;
+    }
     tooltip.textContent = text;
     tooltip.hidden = false;
     tooltip.style.transform = `translate(${Math.round(sx + 14)}px, ${Math.round(sy - 10)}px)`;
     viewport.classList.toggle('world-atlas__viewport--stone', mark.state === 'travel');
   };
 
+  /** M4.15 (D8): the click mapping of `atlasClickAction`; `sx`/`sy` in viewport px. */
+  const click = (which: 'left' | 'right', sx: number, sy: number) => {
+    const at = pin ? worldToScreen(view, vp, pin.x, pin.z) : null;
+    const action = atlasClickAction(
+      {
+        button: which,
+        point: screenToWorld(view, vp, sx, sy),
+        stone: stoneAt(sx, sy),
+        onPin: at !== null && hitsPin(sx - at.sx, sy - at.sy),
+      },
+      { width: zoneWidth, depth: zoneDepth },
+    );
+    switch (action?.kind) {
+      case 'travel':
+        options.onTravel?.(action.waystoneId);
+        break;
+      case 'walk':
+        options.onWalk?.(action.x, action.z);
+        break;
+      case 'set_pin':
+        options.onSetPin?.(action.x, action.z);
+        break;
+      case 'clear_pin':
+        options.onClearPin?.();
+        break;
+      default:
+        break;
+    }
+  };
+
   /** `sx`/`sy`: start of the drag in viewport px (`localPoint`). */
   let drag: { id: number; sx: number; sy: number; moved: boolean; view: AtlasView } | null = null;
 
   const onPointerDown = (event: PointerEvent) => {
-    if (event.button !== 0) return;
+    // Ctrl + click is the right click of a Mac (`contextmenu` follows).
+    if (event.button !== 0 || event.ctrlKey) return;
     measure();
     drag = { id: event.pointerId, ...localPoint(event), moved: false, view };
     viewport.setPointerCapture?.(event.pointerId);
@@ -942,28 +1071,22 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   };
   const onPointerUp = (event: PointerEvent) => {
     if (!drag || drag.id !== event.pointerId) return;
-    const wasDrag = drag.moved;
+    const wasDrag = drag.moved || event.type === 'pointercancel';
     drag = null;
     viewport.classList.remove('world-atlas__viewport--drag');
     viewport.releasePointerCapture?.(event.pointerId);
     if (wasDrag) return;
     const { sx, sy } = localPoint(event);
-    const mark = stoneAt(sx, sy);
-    if (mark) {
-      if (mark.state === 'travel' && options.onTravel) options.onTravel(mark.stone.id);
-      else showTooltip(mark, sx, sy);
-      return;
-    }
-    const point = screenToWorld(view, vp, sx, sy);
-    if (point.x < 0 || point.z < 0 || point.x > zoneWidth || point.z > zoneDepth) return;
-    options.onSetPin?.(point.x, point.z);
+    click('left', sx, sy);
   };
   const onPointerLeave = () => {
     if (!drag) showTooltip(null, 0, 0);
   };
   const onContextMenu = (event: MouseEvent) => {
     event.preventDefault();
-    options.onClearPin?.();
+    measure();
+    const { sx, sy } = localPoint(event);
+    click('right', sx, sy);
   };
   const onWheel = (event: WheelEvent) => {
     event.preventDefault();
@@ -974,6 +1097,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   };
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    // M4.14: a key bound to the map closes it (`WorldKeys` on the window), whatever it does here.
+    if (options.isMapKey?.(event.code)) return;
     const step = 80;
     switch (event.key) {
       case '+':
@@ -1042,6 +1167,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     ready,
     open() {
       if (disposed) return;
+      if (!open) centrePending = true;
       open = true;
       element.hidden = false;
       // Round 1: the opaque atlas hides the world; the renderer throttles it meanwhile.
@@ -1056,6 +1182,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       releaseWorld?.();
       releaseWorld = null;
       showTooltip(null, 0, 0);
+      if (noticeTimer) clearTimeout(noticeTimer);
+      noticeTimer = null;
+      notice.textContent = '';
       if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
       rafId = null;
       renderQueued = false;
@@ -1106,12 +1235,26 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       if (clearPinButton) clearPinButton.disabled = next === null;
       if (open) requestRender();
     },
+    setDestination(point) {
+      destination = point;
+      if (open) requestRender();
+    },
+    showNotice(text) {
+      if (!open) return;
+      notice.textContent = text;
+      if (noticeTimer) clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => {
+        noticeTimer = null;
+        notice.textContent = '';
+      }, NOTICE_MS);
+    },
     setSelfLevel(level, bands) {
       if (bands !== undefined) conBands = bands;
       if (level === selfLevel && bands === undefined) return;
       selfLevel = level;
       colourLevels();
     },
+    setMapKey,
     focusSelf,
     baseCanvas: () => base,
     get baseVersion() {

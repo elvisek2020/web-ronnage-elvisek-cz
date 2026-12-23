@@ -27,6 +27,8 @@ describe('nav scenario constants', () => {
     const gap = distance(NAV_POINTS.meadow, NAV_POINTS.minimapTarget);
     expect(gap).toBeGreaterThan(NAV_CONTENT.minimapRadiusM - 1);
     expect(gap).toBeLessThanOrEqual(NAV_CONTENT.minimapRadiusM + 0.5);
+    // M4.15: the map click goes far beyond any single path search.
+    expect(distance(NAV_POINTS.meadow, NAV_POINTS.farStone)).toBeGreaterThan(900);
     expect(NAV_POINTS.minimapTarget.x).not.toBe(NAV_POINTS.meadow.x);
     expect(NAV_POINTS.minimapTarget.z).not.toBe(NAV_POINTS.meadow.z);
     // Long enough to switch speed after 0.6 s of running, even at 9 m/s (> 10 m left).

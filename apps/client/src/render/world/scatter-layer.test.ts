@@ -1,6 +1,7 @@
 import { SCATTER_SEED, scatterCell } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import { hillsScene } from '../scene-fixture';
+import { allWorldModels, fakeRegistry, fakeWorldVisuals } from './fake-assets';
 import { fakeAtmosphereUniforms } from './fake-uniforms';
 import { createTerrainHeights } from './terrain-heights';
 import {
@@ -71,6 +72,30 @@ describe('vegetation scatter (M6.2 §10.6)', () => {
     expect(shell).not.toBeNull();
     expect(shell!.getAttribute('color')).toBeDefined();
     shell!.dispose();
+  });
+
+  it('M4.15: draws no stand-in for plants whose models are loading', async () => {
+    let arrive: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (arrive = resolve));
+    const models = allWorldModels();
+    const registry = fakeRegistry(models);
+    const layer = createScatterLayer(heights, {
+      uniforms: fakeUniforms(),
+      registry: { ...registry, model: (id) => gate.then(() => registry.model(id)) },
+      visuals: fakeWorldVisuals(),
+    });
+    layer.setQuality({ ...quality, propModels: true });
+    for (let i = 0; i < 10; i++) layer.update(64, 64);
+    const waiting = layer.stats().meshes;
+    expect(layer.loadingKinds()).toBeGreaterThan(0);
+    expect(layer.pending()).toBeGreaterThan(0);
+    arrive();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    for (let i = 0; i < 20; i++) layer.update(64, 64);
+    expect(layer.loadingKinds()).toBe(0);
+    expect(layer.pending()).toBe(0);
+    expect(layer.stats().meshes).toBeGreaterThan(waiting);
+    layer.dispose();
   });
 
   it('builds sectors lazily, one job per frame', () => {

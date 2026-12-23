@@ -2,7 +2,7 @@
 
 Modely, textury, písma a zvuky třetích stran (M4.3, [ADR 0014](adr/0014-asset-pipeline-licensing.md),
 [docs/milestones/M4.3.md](milestones/M4.3.md) §4). Smí se doručovat jen díla pod **CC0-1.0**
-a **OFL-1.1**; cokoli jiného vyžaduje nový ADR.
+a **OFL-1.1** (a vlastní díla projektu pod `LicenseRef-RonnAge`); cokoli jiného vyžaduje nový ADR.
 
 ## Kde co leží
 
@@ -11,6 +11,7 @@ a **OFL-1.1**; cokoli jiného vyžaduje nový ADR.
 | `assets/vendor/`                           | stažené archivy (zip, volné soubory) + `_evidence/*.txt` (důkazy licence)     | **ne** |
 | `tools/asset-pipeline/recipes/packs.yaml`  | balíčky: název, autor, URL, licence, citace, datum, cesta k archivu, důkaz    | ano    |
 | `tools/asset-pipeline/recipes/assets.yaml` | recepty: id assetu → doručený soubor a jak vznikne                            | ano    |
+| `tools/asset-pipeline/recipes/icons.yaml`  | **generované** recepty malovaných ikon (`pnpm assets:icons`, M4.15)           | ano    |
 | `apps/client/public/game/`                 | vygenerované GLB a WebP (Vite je kopíruje do buildu beze změny)               | ano    |
 | `apps/client/public/fonts/`                | podmnožiny písem WOFF2 + texty licence OFL                                    | ano    |
 | `apps/client/public/audio/`                | hudba a zvuky z M4.4 (pipeline je jen eviduje)                                | ano    |
@@ -27,6 +28,7 @@ pnpm assets:build      # jen lokálně, potřebuje assets/vendor; přepíše vý
 pnpm assets:build -- --only asset.tree_oak_1,asset.staff   # jen vybrané recepty
 pnpm assets:check      # CI (součást pnpm check): soubory ↔ manifest, bez assets/vendor, < 1 s
 pnpm assets:credits    # znovu vygeneruje CREDITS.md z content/assets.yaml
+pnpm assets:icons -- --from <složka s PNG> --kind item|skill   # malované ikony (viz níže), bez assets/vendor
 ```
 
 Rozbalování: archivy jsou **nedůvěryhodná data**. Pipeline čte zip přímo (yauzl) do paměti,
@@ -44,7 +46,7 @@ v `git status` nic změnit.
    `assets/vendor/_evidence/<slug>.txt` zapiš URL stránky, čas, citaci licence a řádek
    `sha256: <hex>  <soubor>` pro každý archiv (u volných souborů pro každý soubor).
 2. **Balíček** (jen poprvé) přidej do `tools/asset-pipeline/recipes/packs.yaml`: `title`,
-   `author`, `url`, `license` (`CC0-1.0` | `OFL-1.1`), `license_quote`, `downloaded`,
+   `author`, `url`, `license` (`CC0-1.0` | `OFL-1.1`, vlastní dílo `LicenseRef-RonnAge`), `license_quote`, `downloaded`,
    `evidence` (název souboru důkazu bez `.txt`), `vendor` (zip nebo složka v `assets/vendor/`).
 3. **Recept** přidej do `tools/asset-pipeline/recipes/assets.yaml` pod novým id `asset.<snake_case>`:
    `file` (cesta pod `apps/client/public/`, malá písmena), `kind`, `pack`, `group`, `max_bytes`,
@@ -58,6 +60,37 @@ v `git status` nic změnit.
 
 Id assetů jsou **kontrakt**: přejmenování nebo odstranění id znamená upravit odkazující YAML ve
 stejné změně. Názvy klipů jsou kontrakt stejně.
+
+## Malované ikony předmětů a dovedností (M4.15)
+
+Každý předmět a dovednost má malovanou ikonu 128 × 128 px, kterou klient hledá **podle id** (kód ani
+YAML předmětu se nemění). Vektorová ikona z pole `icon` zůstává jako okamžitá náhrada a záloha.
+
+| Soubor ve složce                 | Asset                      | Doručený soubor                    |
+| -------------------------------- | -------------------------- | ---------------------------------- |
+| `oak_cudgel.png`, `--kind item`  | `asset.icon_item_<id>`     | `game/icons/item/oak_cudgel.webp`  |
+| `_gold.png` (podtržítko), `item` | `asset.icon_ui_<jméno>`    | `game/icons/ui/gold.webp`          |
+| `heavy_blow.png`, `--kind skill` | `asset.icon_skill_<id>`    | `game/icons/skill/heavy_blow.webp` |
+| `_sit.png` (podtržítko), `skill` | `asset.icon_skill_<jméno>` | `game/icons/skill/sit.webp`        |
+
+`currency.gold` používá `asset.icon_ui_gold`, základní akce `attack_melee`, `attack_cast` a `sit`.
+
+**Přidání ikon** je složka s PNG a jeden příkaz:
+
+1. PNG čtvercové, aspoň 128 px, jméno = id bez předpony (`item.wolf_pelt` → `wolf_pelt.png`). Předměty
+   jsou výřezy s průhledným pozadím a okrajem asi 4 px, dovednosti plné čtverce.
+2. `pnpm assets:icons -- --from <složka> --kind item`. Příkaz převede obrázky na WebP (kvalita 82,
+   průhlednost zůstane, nejvýš 16 kB na ikonu), doplní `recipes/icons.yaml`, `content/assets.yaml`, SHA-256
+   zdrojů do důkazu a `CREDITS.md`. Ikony, které ve složce nejsou, zůstanou; stejné id se nahradí. Chybný
+   soubor (jméno, rozměr, velikost) = chyba a nic se nezapíše.
+3. `pnpm content:check` vypíše **varování** se seznamem předmětů a dovedností bez malované ikony (není to
+   chyba, nový obsah smí předběhnout obrázky), pak `pnpm assets:check`.
+
+Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `packs.yaml` `own: true` (vlastní dílo
+projektu místo stažení) a licenci `LicenseRef-RonnAge` (práva vyhrazena, jen pro `own: true`): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
+ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
+„Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
+první vstup. Stav M4.15: 84 ikon, 535 kB (62 předmětů, 16 dovedností a akcí, 6 pro rozhraní).
 
 ## Typy receptů (`process.type`)
 
@@ -73,7 +106,7 @@ stejné změně. Názvy klipů jsou kontrakt stejně.
 | `far_tree`      | (M4.3.1) vzdálená verze stromu: koruna z elipsoidů podle k-means listů (`shape: blobs`) nebo z kuželů (`cones`), kmen jako zúžená trubka, vertex colors                      |
 | `planned`       | (M4.3.1) plánovaný soubor bez dat: záznam manifestu `planned: true`, 0 B, nulové SHA-256, žádný soubor                                                                       |
 | `texture`       | obrázek → WebP (`image.px`, `quality`)                                                                                                                                       |
-| `existing`      | soubor už je v `apps/client/public/` (zvuky M4.4) – jen se eviduje                                                                                                           |
+| `existing`      | soubor už je v `apps/client/public/` (zvuky M4.4, ikony M4.15) – jen se eviduje                                                                                              |
 | `font`          | písmo → podmnožina WOFF2 (latinka + čeština), u proměnných písem `axes`                                                                                                      |
 | `copy`          | kopie bajt po bajtu (licenční texty OFL)                                                                                                                                     |
 

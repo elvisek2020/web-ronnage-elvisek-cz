@@ -1,8 +1,11 @@
 /**
  * M5 (docs/milestones/M5.md §10.4): „Získáno: …“ toasts above the bottom HUD. At most
  * `LOOT_TOAST_MAX` stacked (the oldest goes first), each shown `LOOT_TOAST_MS`. The text is
- * translated already; the colour is the item's rarity colour.
+ * translated already; the colour is the item's rarity colour. M4.15: the item's icon stands left of
+ * the text.
  */
+import type { LootToastContent } from '../../inventory/inventory-controller';
+import { itemArt } from '../art-icon';
 import { el } from '../dom';
 
 export const LOOT_TOAST_MAX = 3;
@@ -10,7 +13,7 @@ export const LOOT_TOAST_MS = 3_000;
 
 export interface LootToasts {
   readonly element: HTMLElement;
-  show(text: string, color?: string): void;
+  show(content: LootToastContent, color?: string): void;
   clear(): void;
 }
 
@@ -37,8 +40,13 @@ export function createLootToasts(options: LootToastOptions = {}): LootToasts {
   };
   return {
     element,
-    show(text, color) {
-      const node = el('p', { className: 'loot-toast', text });
+    show({ text, itemId, icon }, color) {
+      const node = el(
+        'p',
+        { className: 'loot-toast' },
+        itemArt(itemId, icon, 'loot-toast__icon'),
+        el('span', { text }),
+      );
       if (color) node.style.setProperty('--rarity-color', color);
       const entry: { node: HTMLElement; timer: unknown } = { node, timer: null };
       entry.timer = setTimer(() => drop(entry), LOOT_TOAST_MS);

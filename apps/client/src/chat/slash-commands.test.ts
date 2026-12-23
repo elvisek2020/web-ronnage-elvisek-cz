@@ -295,3 +295,30 @@ describe('parseChatInput: /gm event (M5.1)', () => {
     expect(parse('/gm event pause')).toEqual(usage('start'));
   });
 });
+
+describe('parseChatInput: /gm super (M4.15)', () => {
+  const parse = (input: string) =>
+    parseChatInput(input, { sticky: { channel: 'say' }, lastWhisperFrom: null });
+  const intent = (target: string, on: boolean | null) => ({ kind: 'gm_super', target, on });
+
+  it('names the switch with or without diacritics, on/off or a toggle', () => {
+    expect(parse('/gm super rychlost on')).toEqual(intent('speed', true));
+    expect(parse('/gm super zdraví OFF')).toEqual(intent('health', false));
+    expect(parse('/gm super zdravi vyp')).toEqual(intent('health', false));
+    expect(parse('/gm super rána')).toEqual(intent('oneHit', null));
+    expect(parse('/gm super  Vše  zapnout ')).toEqual(intent('all', true));
+    expect(parse('/gm super vse')).toEqual(intent('all', null));
+    expect(parse('/gm super off')).toEqual(intent('all', false));
+    expect(parse('/gm super on')).toEqual(intent('all', true));
+  });
+
+  it('anything else shows the usage', () => {
+    for (const bad of ['', 'x', 'rychlost x', 'rychlost on on', 'on off', 'constructor']) {
+      expect(parse(`/gm super ${bad}`), bad).toEqual({
+        kind: 'notice',
+        i18nKey: 'ui.gm.usage',
+        usageKey: 'ui.gm.help_super',
+      });
+    }
+  });
+});

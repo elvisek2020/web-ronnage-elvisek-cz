@@ -7,6 +7,7 @@ import type { CircleView } from './geometry';
 import {
   circleMarks,
   entityMarkStyle,
+  hitsPin,
   minimapRadiusM,
   stepMinimapZoom,
   type MarkEntity,
@@ -131,5 +132,37 @@ describe('waystone marks (M6.2)', () => {
     expect(marks.map((mark) => mark.key)).toEqual(['waystone:near', 'waystone:grey']);
     expect(marks[0]?.shape).toBe('waystone');
     expect(marks[0]?.color).not.toBe(marks[1]?.color);
+  });
+});
+
+describe('destination flag and pin hit (M4.15)', () => {
+  const view = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 50, radiusPx: 90 };
+  const options = { selfLevel: 1, conBands: null, targetId: null, pin: null, town: null };
+
+  it('a far destination sticks to the rim with its distance, drawn last', () => {
+    const marks = circleMarks(view, [], {
+      ...options,
+      pin: { x: 100, z: 90 },
+      destination: { x: 100, z: 900 },
+    });
+    const flag = marks.at(-1);
+    expect(flag).toMatchObject({ key: 'destination', shape: 'flag', clamped: true });
+    expect(flag?.distanceM).toBe(800);
+    expect(Math.hypot(flag?.sx ?? 0, flag?.sy ?? 0)).toBeLessThan(80);
+  });
+
+  it('a near one stands where it is; none without a walk', () => {
+    const near = circleMarks(view, [], { ...options, destination: { x: 110, z: 100 } }).at(-1);
+    expect(near).toMatchObject({ clamped: false, sx: 18, sy: 0 });
+    expect(circleMarks(view, [], { ...options, destination: null })).toHaveLength(0);
+  });
+
+  it('the pin is hit at its point and at its head above it', () => {
+    expect(hitsPin(0, 0)).toBe(true);
+    expect(hitsPin(3, -20)).toBe(true);
+    expect(hitsPin(11, -6)).toBe(true);
+    expect(hitsPin(0, 13)).toBe(false);
+    expect(hitsPin(13, -6)).toBe(false);
+    expect(hitsPin(0, -25)).toBe(false);
   });
 });

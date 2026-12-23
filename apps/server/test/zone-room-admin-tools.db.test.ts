@@ -207,4 +207,27 @@ describe.skipIf(!url)('M4.12 admin tools through the room on PostgreSQL', () => 
     expect(await send({ cmd: 'unban', target: playerCharacter.name })).toMatchObject({ ok: true });
     expect((await auth.login(playerEmail, password)).ok).toBe(true);
   }, 30_000);
+
+  it('M4.15: super_mode writes its audit rows, also the automatic switch-off on leave', async () => {
+    const staffId = await newAccount(testEmail('m415gm'), 'x');
+    await database.db.update(account).set({ role: 'admin' }).where(eq(account.id, staffId));
+    const staff = await joinAs(harness, await newCharacter(staffId, 'Zkouseni'));
+    const { entityId } = await staff.log.next<SelfMessage>('self');
+    await eventually(() => expect(playerOf(staff.room, entityId)).toBeDefined());
+    staff.room.send('gm_command', { cmd: 'super_mode', speed: true, oneHit: true });
+    expect(await staff.log.next<GmResultMessage>('gm_result', 1, 5000)).toMatchObject({
+      ok: true,
+      params: { speed: 'on', health: 'off', oneHit: 'on' },
+    });
+    await staff.room.leave(true);
+    await eventually(async () => {
+      const rows = (await moderation.listAudit({ limit: 50 })).filter(
+        (row) => row.actorAccountId === staffId,
+      );
+      expect(rows.map((row) => [row.command, row.params, row.result, row.applied])).toEqual([
+        ['super_mode', { speed: false, health: false, oneHit: false, by: 'left' }, 'ok', true],
+        ['super_mode', { speed: true, health: false, oneHit: true }, 'ok', true],
+      ]);
+    });
+  }, 30_000);
 });

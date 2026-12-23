@@ -8,8 +8,10 @@
  *   Shift is an ordinary key (`run_hold`);
  * - `press` actions fire once per keydown (auto-repeat ignored); `hold` actions last while any of
  *   their keys is held (keyup / window blur end them);
- * - while an overlay is open only the `map` action is processed (it closes the zone map) and the
- *   hold states are cleared;
+ * - while the world map is open (M4.14 `mapOpen`) only the `map` action is processed (it closes the
+ *   map) and the hold states are cleared; this does not look at `enabled`, because the open map
+ *   itself turns the world input off (`App.inWorld`) and a lost connection must not lock the map
+ *   open. Under any other overlay `enabled` is false and no key does anything;
  * - `preventDefault` for bound Tab, arrows and the minimap zoom keys (no focus move, page scroll or
  *   page zoom).
  *
@@ -36,10 +38,10 @@ export interface WorldKeyEvent {
 }
 
 export interface WorldKeyState {
-  /** The world accepts input (joined, no game menu). */
+  /** The world accepts input (`App.inWorld`: joined, no game menu, no overlay). */
   enabled: boolean;
-  /** An overlay (zone map, panel) is open above the world HUD. */
-  overlayOpen: boolean;
+  /** M4.14: the world map is open (`App.mapOpen`; `enabled` is false then). */
+  mapOpen: boolean;
 }
 
 export interface WorldKeyDecision {
@@ -102,15 +104,14 @@ export class WorldKeys {
   keyDown(event: WorldKeyEvent, state: WorldKeyState): WorldKeyDecision {
     // M4.7: typing never drives the game; keys still held from the world are released.
     if (event.typing) return { ...NOTHING, ...this.clear() };
-    if (event.ctrlKey || event.altKey || event.metaKey || !state.enabled) {
-      return NOTHING;
-    }
+    if (event.ctrlKey || event.altKey || event.metaKey) return NOTHING;
     const actions = this.actionsOf(event.code);
-    if (state.overlayOpen) {
+    if (state.mapOpen) {
       const changes = this.clear();
       const map = actions.includes('map') && !event.repeat;
       return { preventDefault: map, presses: map ? ['map'] : [], ...changes };
     }
+    if (!state.enabled) return NOTHING;
     if (actions.length === 0) return NOTHING;
     const wasRunning = this.holding('run_hold');
     const moveBefore = this.moveSignature();

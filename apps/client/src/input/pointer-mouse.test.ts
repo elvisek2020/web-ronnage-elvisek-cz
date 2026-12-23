@@ -50,6 +50,15 @@ class FakeLabel {
   }
 }
 
+/** Stands in for the chat's message list (`world-through.ts`); it is not inside the viewport. */
+class FakeHudArea {
+  readonly clientHeight = 400;
+  constructor(readonly scrollHeight: number) {}
+  hasAttribute(name: string): boolean {
+    return name === 'data-world-through';
+  }
+}
+
 class FakeViewport extends FakeEventTarget {
   readonly labels = new Set<FakeLabel>();
   constructor(readonly canvas: FakeCanvas) {
@@ -57,6 +66,9 @@ class FakeViewport extends FakeEventTarget {
   }
   contains(node: unknown): boolean {
     return node === this.canvas || this.labels.has(node as FakeLabel);
+  }
+  querySelector(selector: string): FakeCanvas | null {
+    return selector === 'canvas' ? this.canvas : null;
   }
 }
 
@@ -66,6 +78,8 @@ interface Scene {
   entities: Map<number, ClickedEntity>;
   target: number | null;
   mode: ClickAttackMode;
+  /** M4.14: the world map is open (`App.mapOpen`; `App.inWorld` is false then). */
+  mapOpen?: boolean;
 }
 
 function fakeTarget(scene: Scene) {
@@ -80,11 +94,12 @@ function fakeTarget(scene: Scene) {
     interact: vi.fn<(id: number) => void>(),
     pickup: vi.fn<(id: number) => void>(),
     toggleSit: vi.fn<() => void>(),
+    toggleMap: vi.fn<() => void>(),
     rotateByPixels: vi.fn<(dx: number) => void>(),
   };
   const target: WorldInputTarget = {
     camera: () => camera,
-    enabled: () => true,
+    enabled: () => scene.mapOpen !== true,
     moveTo: calls.moveTo,
     stop: () => {},
     rotateByPixels: calls.rotateByPixels,
@@ -100,8 +115,9 @@ function fakeTarget(scene: Scene) {
     toggleSit: calls.toggleSit,
     tabTarget: () => {},
     toggleStats: () => {},
-    overlayOpen: () => false,
-    toggleMap: () => {},
+    overlayOpen: () => scene.mapOpen === true,
+    mapOpen: () => scene.mapOpen === true,
+    toggleMap: calls.toggleMap,
     zoomMinimap: () => {},
     runHoldChanged: () => {},
     toggleRun: () => {},
@@ -323,6 +339,80 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
     }
   });
 
+  describe('empty HUD area that lets the mouse through (M4.13)', () => {
+    const press = (button: number, on: unknown) => {
+      win.emit('pointerdown', {
+        type: 'pointerdown',
+        button,
+        pointerId: 1,
+        clientX: 400,
+        clientY: 300,
+        target: on,
+        preventDefault: () => {},
+      });
+    };
+    const menuPrevented = (on: unknown): boolean => {
+      const preventDefault = vi.fn();
+      win.emit('contextmenu', { target: on, preventDefault });
+      return preventDefault.mock.calls.length > 0;
+    };
+
+    it('a left press walks or attacks like on the canvas', () => {
+      const calls = bind();
+      const area = new FakeHudArea(400);
+      press(0, area);
+      expect(calls.moveTo).toHaveBeenCalledTimes(1);
+      scene.picked = MOB.id;
+      press(0, area);
+      expect(calls.attack).toHaveBeenCalledWith(MOB.id);
+    });
+
+    it('a right drag turns the camera (captured by the canvas) without the browser menu', () => {
+      const calls = bind();
+      const area = new FakeHudArea(400);
+      const capture = vi.spyOn(canvas, 'setPointerCapture');
+      press(2, area);
+      expect(capture).toHaveBeenCalledWith(1);
+      expect(menuPrevented(area)).toBe(true);
+      pointer('pointermove', 2, 460, 300);
+      pointer('pointerup', 2, 460, 300);
+      expect(calls.rotateByPixels).toHaveBeenCalledWith(60);
+    });
+
+    it('the browser does not select text or focus the list, a text field loses the focus', () => {
+      bind();
+      const mouseDown = (on: unknown): boolean => {
+        const preventDefault = vi.fn();
+        win.emit('mousedown', { target: on, preventDefault });
+        return preventDefault.mock.calls.length > 0;
+      };
+      const blur = vi.fn();
+      vi.stubGlobal('document', { activeElement: { blur } });
+      expect(mouseDown(new FakeHudArea(401))).toBe(false);
+      expect(mouseDown({})).toBe(false);
+      expect(blur).not.toHaveBeenCalled();
+      expect(mouseDown(new FakeHudArea(400))).toBe(true);
+      expect(blur).toHaveBeenCalledTimes(1);
+    });
+
+    it('a list that the same press hides (the end of a chat peek) still lets it through', () => {
+      const calls = bind();
+      const hidden = { hasAttribute: () => true, scrollHeight: 0, clientHeight: 0 };
+      press(0, hidden);
+      expect(calls.moveTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('an overflowing list and other HUD elements keep the mouse', () => {
+      const calls = bind();
+      for (const target of [new FakeHudArea(401), {}, null, canvas]) press(0, target);
+      expect(calls.moveTo).not.toHaveBeenCalled();
+      expect(menuPrevented(new FakeHudArea(401))).toBe(false);
+      input?.dispose();
+      press(0, new FakeHudArea(400));
+      expect(calls.moveTo).not.toHaveBeenCalled();
+    });
+  });
+
   it('right click on the ground does nothing', () => {
     const calls = bind();
     rightClick();
@@ -343,5 +433,38 @@ describe('bindWorldInput mouse scheme (M4.8)', () => {
       preventDefault: () => {},
     });
     expect(calls.toggleSit).toHaveBeenCalledTimes(1);
+  });
+
+  it('M4.14: the map key opens the map and closes it again although the world input is off', () => {
+    const calls = bind();
+    calls.toggleMap.mockImplementation(() => {
+      scene.mapOpen = scene.mapOpen !== true;
+    });
+    const press = (code: string) => {
+      const preventDefault = vi.fn();
+      win.emit('keydown', {
+        code,
+        repeat: false,
+        ctrlKey: false,
+        altKey: false,
+        metaKey: false,
+        shiftKey: false,
+        target: null,
+        preventDefault,
+      });
+      win.emit('keyup', { code });
+      return preventDefault.mock.calls.length > 0;
+    };
+    for (let i = 1; i <= 20; i++) {
+      press('KeyM');
+      expect(calls.toggleMap).toHaveBeenCalledTimes(i);
+      expect(scene.mapOpen).toBe(i % 2 === 1);
+    }
+    press('KeyM');
+    // While the map is open no other key reaches the world.
+    press('KeyV');
+    expect(calls.toggleSit).not.toHaveBeenCalled();
+    expect(press('KeyM')).toBe(true);
+    expect(scene.mapOpen).toBe(false);
   });
 });

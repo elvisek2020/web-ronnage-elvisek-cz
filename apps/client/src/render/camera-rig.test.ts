@@ -1,14 +1,19 @@
+import type { Quaternion } from 'three';
 import { MathUtils, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { groundPointFromRay } from '../input/pointer';
 import {
   CAMERA_GROUND_CLEARANCE_M,
+  CAMERA_MAX_LIFT,
   CAMERA_SNAP_M,
+  WALL_FREE_PITCH,
+  WALL_VIEW_M,
   CameraRig,
   DEFAULT_CAMERA_RIG,
   vistaWeight,
   wrapAngle,
   yawOfLookHeading,
+  type WallsOnRay,
 } from './camera-rig';
 
 const deg = MathUtils.degToRad;
@@ -175,16 +180,16 @@ describe('CameraRig', () => {
   });
 });
 
-describe('CameraRig tilt (20°–89°)', () => {
+describe('CameraRig tilt (10°–90°, M4.14)', () => {
   it('starts at the default 45° and clamps tilt to the limits', () => {
     const rig = new CameraRig();
     expect(rig.currentPitch).toBeCloseTo(deg(45));
     rig.tilt(deg(-100));
-    expect(rig.currentPitch).toBeCloseTo(deg(20));
+    expect(rig.currentPitch).toBeCloseTo(deg(10));
     rig.tilt(deg(200));
-    expect(rig.currentPitch).toBeCloseTo(deg(89));
+    expect(rig.currentPitch).toBeCloseTo(deg(90));
     rig.tilt(Number.NaN);
-    expect(rig.currentPitch).toBeCloseTo(deg(89));
+    expect(rig.currentPitch).toBeCloseTo(deg(90));
     rig.resetPitch();
     expect(rig.currentPitch).toBeCloseTo(deg(45));
   });
@@ -211,7 +216,7 @@ describe('CameraRig tilt (20°–89°)', () => {
     expect(low.distanceTo(rig.target)).toBeCloseTo(rig.currentDistance);
     expect(high.distanceTo(rig.target)).toBeCloseTo(rig.currentDistance);
     expect(high.y).toBeGreaterThan(low.y);
-    expect(low.y).toBeCloseTo(Math.sin(deg(20)) * rig.currentDistance);
+    expect(low.y).toBeCloseTo(Math.sin(deg(10)) * rig.currentDistance);
   });
 
   it('click-to-move still hits the ground under the screen centre at both limits', () => {
@@ -224,6 +229,290 @@ describe('CameraRig tilt (20°–89°)', () => {
       expect(hit!.x).toBeCloseTo(60, 3);
       expect(hit!.z).toBeCloseTo(140, 3);
     }
+  });
+});
+
+/** Camera of a rig at `pitch`/`yaw` degrees around (60, 0, 140), matrices current. */
+function cameraAt(pitch: number, yaw: number, ground?: (x: number, z: number) => number) {
+  const rig = new CameraRig({ ...DEFAULT_CAMERA_RIG, pitch: deg(pitch), yaw: deg(yaw) });
+  rig.target.set(60, 0, 140);
+  if (ground) rig.setGround(ground);
+  const camera = new PerspectiveCamera(50, 16 / 9, 0.1, 500);
+  rig.apply(camera);
+  camera.updateMatrixWorld();
+  return { rig, camera };
+}
+
+describe('CameraRig top-down view (M4.14)', () => {
+  it.each([10, 45, 89.9, 90])('has a finite orthonormal camera at a tilt of %f°', (pitch) => {
+    for (const yaw of [0, 90, 180, 270]) {
+      const { camera } = cameraAt(pitch, yaw);
+      expect(camera.matrixWorld.elements.every(Number.isFinite)).toBe(true);
+      const [x, y, z] = [new Vector3(), new Vector3(), new Vector3()];
+      camera.matrixWorld.extractBasis(x, y, z);
+      for (const axis of [x, y, z]) expect(axis.length()).toBeCloseTo(1, 6);
+      expect(x.dot(y)).toBeCloseTo(0, 6);
+      expect(y.dot(z)).toBeCloseTo(0, 6);
+      expect(x.dot(z)).toBeCloseTo(0, 6);
+      // No roll: the right vector is level.
+      expect(x.y).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('at 90° the look direction of the yaw is up on the screen', () => {
+    for (const yaw of [0, 90, 180, 270]) {
+      const { camera } = cameraAt(90, yaw);
+      // 5 m ahead of the target (yaw 0 looks north, −z) and 5 m to its right.
+      const ahead = new Vector3(60 - 5 * Math.sin(deg(yaw)), 0, 140 - 5 * Math.cos(deg(yaw)));
+      const right = new Vector3(60 + 5 * Math.cos(deg(yaw)), 0, 140 - 5 * Math.sin(deg(yaw)));
+      ahead.project(camera);
+      right.project(camera);
+      expect(ahead.x).toBeCloseTo(0, 6);
+      expect(ahead.y).toBeGreaterThan(0.1);
+      expect(right.x).toBeGreaterThan(0.1);
+      expect(right.y).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('below 90° the picture equals the one with the world up vector', () => {
+    for (const pitch of [10, 45, 80]) {
+      const { camera } = cameraAt(pitch, 33);
+      const old = camera.clone();
+      old.up.set(0, 1, 0);
+      old.lookAt(60, 0, 140);
+      expect(camera.quaternion.angleTo(old.quaternion)).toBeLessThan(1e-6);
+    }
+  });
+
+  it('turns smoothly into the top view (no flip at 90°)', () => {
+    for (const yaw of [0, 45, 180, 300]) {
+      let previous: Quaternion | null = null;
+      for (let tenth = 850; tenth <= 900; tenth++) {
+        const { quaternion } = cameraAt(tenth / 10, yaw).camera;
+        if (previous) {
+          expect(MathUtils.radToDeg(quaternion.angleTo(previous))).toBeLessThan(0.2);
+        }
+        previous = quaternion.clone();
+      }
+    }
+  });
+
+  it('click-to-move works in the top view and never above the horizon of the low view', () => {
+    const top = cameraAt(90, 45).rig;
+    const centre = groundUnder(top, 0, 0);
+    expect(centre?.x).toBeCloseTo(60, 6);
+    expect(centre?.z).toBeCloseTo(140, 6);
+    // Up on the screen = where the camera looks (yaw 45: north-west).
+    const up = groundUnder(top, 0, 0.5);
+    expect(up!.x).toBeLessThan(60);
+    expect(up!.z).toBeLessThan(140);
+    // Tilt 10°, field of view 50°: the horizon lies at tan(10°)/tan(25°) = 0.38 of the half height.
+    const low = cameraAt(10, 45).rig;
+    expect(groundUnder(low, 0, 0.3)).not.toBeNull();
+    expect(groundUnder(low, 0, 0.45)).toBeNull();
+    expect(groundUnder(low, 0.8, 0.95)).toBeNull();
+  });
+});
+
+describe('CameraRig in the hills (M4.14)', () => {
+  /** Rolling hills with small mounds, up to about 40° steep. */
+  const hills = (x: number, z: number) => 7 * Math.sin(x / 11) * Math.cos(z / 13) + Math.sin(x / 3);
+  const low = (distance: number, yaw = 0) =>
+    new CameraRig({ ...DEFAULT_CAMERA_RIG, pitch: deg(10), yaw: deg(yaw), distance });
+
+  it('lifts the view over a low hill at the full distance, the own tilt stays', () => {
+    const rig = low(30);
+    rig.target.set(0, 0, 0);
+    // A 4 m mound 10–14 m behind the character (the camera side): needs about 25°.
+    rig.setGround((_x, z) => (z > 10 && z < 14 ? 4 * Math.sin(((z - 10) / 4) * Math.PI) : 0));
+    const position = rig.position();
+    expect(position.distanceTo(rig.target)).toBeCloseTo(30, 3);
+    const elevation = Math.atan2(position.y, Math.hypot(position.x, position.z));
+    expect(elevation).toBeGreaterThan(deg(18));
+    expect(elevation).toBeLessThanOrEqual(deg(10) + CAMERA_MAX_LIFT + 1e-9);
+    expect(rig.currentPitch).toBeCloseTo(deg(10));
+  });
+
+  it('is always above the ground and slides instead of jumping', () => {
+    // 5 mm steps: a slide shrinks with the step, a jump (before M4.14 by whole ray samples, up to
+    // 20 m on the real map) does not.
+    const stepM = 0.005;
+    let pulled = 0;
+    for (const distance of [10, 22, 40]) {
+      for (const yaw of [0, 77]) {
+        const rig = low(distance, yaw);
+        rig.setGround(hills);
+        let previous: Vector3 | null = null;
+        for (let step = 0; step < 4000; step++) {
+          const x = 60 + step * stepM * 0.8;
+          const z = 60 + step * stepM * 0.6;
+          rig.target.set(x, hills(x, z), z);
+          rig.advance(stepM / 9);
+          const position = rig.position();
+          const clearance = position.y - hills(position.x, position.z);
+          if (clearance < CAMERA_GROUND_CLEARANCE_M - 1e-9) expect.fail(`${clearance} m at ${x}`);
+          const moved: number = previous ? position.distanceTo(previous) : 0;
+          if (moved > 0.25) expect.fail(`jumped ${moved} m at ${x}`);
+          if (position.distanceTo(rig.target) < distance - 1) pulled++;
+          previous = position;
+        }
+      }
+    }
+    // The walk really passes places where the camera is pulled in.
+    expect(pulled).toBeGreaterThan(100);
+  });
+
+  it('takes a lift at once and gives it back slowly; position() stays pure', () => {
+    const rig = low(30);
+    rig.target.set(0, 0, 0);
+    let height = 0;
+    const wall = (_x: number, z: number) => (z > 18 ? height : 0);
+    rig.setGround(wall);
+    rig.advance(1 / 60);
+    const free = rig.position();
+    height = 6;
+    const lifted = rig.position();
+    expect(lifted.y).toBeGreaterThan(free.y + 2);
+    expect(rig.position().distanceTo(lifted)).toBe(0);
+    rig.advance(1 / 60);
+    height = 0;
+    rig.advance(1 / 60);
+    const first = rig.position();
+    expect(first.distanceTo(lifted)).toBeLessThan(1.5);
+    expect(rig.position().distanceTo(first)).toBe(0);
+    for (let i = 0; i < 240; i++) rig.advance(1 / 60);
+    expect(rig.position().distanceTo(free)).toBeLessThan(0.01);
+  });
+
+  it('comes in front of a hill quickly, not in one frame', () => {
+    const rig = low(30);
+    let height = 0;
+    rig.setGround((_x, z) => (z > 8 ? height : 0));
+    rig.advance(1 / 60);
+    height = 20;
+    rig.advance(1 / 60);
+    expect(rig.position().distanceTo(rig.target)).toBeGreaterThan(15);
+    for (let i = 0; i < 20; i++) rig.advance(1 / 60);
+    expect(rig.position().z).toBeLessThan(8.1);
+    // The first frame after a jump (or on a new ground) starts with the full correction.
+    rig.setGround((_x, z) => (z > 8 ? height : 0));
+    expect(rig.position().z).toBeLessThan(8.1);
+  });
+
+  it('a tilt by the player takes over the lift instead of adding to it', () => {
+    const rig = low(30);
+    rig.setGround((_x, z) => (z > 10 && z < 14 ? 4 : 0));
+    rig.advance(1 / 60);
+    const before = rig.position();
+    rig.tilt(deg(5));
+    expect(rig.position().distanceTo(before)).toBeLessThan(0.6);
+  });
+
+  it('never tilts past 90° and is not corrected in the top view', () => {
+    const { rig, camera } = cameraAt(90, 0, hills);
+    const ground = hills(60, 140);
+    expect(camera.position.x).toBeCloseTo(60, 6);
+    expect(camera.position.z).toBeCloseTo(140, 6);
+    expect(camera.position.y).toBeCloseTo(Math.max(ground, 0) + rig.currentDistance, 6);
+  });
+
+  it('forgets the eased rest after a jump across the world', () => {
+    const rig = low(30);
+    rig.setGround((_x, z) => (z > 8 && z < 60 ? 12 : 0));
+    rig.advance(1 / 60);
+    const far = new Vector3(500, 0, 500);
+    rig.followTarget(far, 1 / 60, 6);
+    expect(rig.position().distanceTo(far)).toBeCloseTo(30, 6);
+  });
+});
+
+describe('CameraRig and buildings in a low view (M4.14)', () => {
+  /** One building `r` m from the character on every ray, its top at `top`. */
+  const building =
+    (r: number, top: number): WallsOnRay =>
+    (_x, _z, _dx, _dz, reach, visit) => {
+      if (r < reach) visit(r, top);
+    };
+  const settled = (pitch: number, walls: WallsOnRay | null) => {
+    const rig = new CameraRig({ ...DEFAULT_CAMERA_RIG, pitch: deg(pitch), yaw: 0 });
+    rig.setGround(() => 0);
+    rig.setWalls(walls);
+    for (let i = 0; i < 240; i++) rig.advance(1 / 60);
+    return rig;
+  };
+
+  it('looks over a wall that a lift clears, at the full distance', () => {
+    const rig = settled(10, building(12, 4));
+    const position = rig.position();
+    expect(position.distanceTo(rig.target)).toBeCloseTo(rig.currentDistance, 3);
+    // The line from the chest (1.4 m) to the camera passes above the wall.
+    expect(1.4 + ((position.y - 1.4) * 12) / position.z).toBeGreaterThan(4);
+    expect(rig.currentPitch).toBeCloseTo(deg(10));
+  });
+
+  it('comes in front of a house and shows the whole figure', () => {
+    const rig = settled(10, building(5, 7));
+    const camera = new PerspectiveCamera(45, 16 / 9, 0.1, 500);
+    rig.apply(camera);
+    camera.updateMatrixWorld();
+    expect(camera.position.z).toBeLessThan(5);
+    expect(camera.position.z).toBeGreaterThan(2);
+    for (const y of [0.1, 1.8]) {
+      expect(Math.abs(new Vector3(0, y, 0).project(camera).y)).toBeLessThan(1);
+    }
+  });
+
+  it('rises in front of a wall right behind the character instead of passing it', () => {
+    for (const pitch of [10, 15, 20, 24]) {
+      let last = Number.NEGATIVE_INFINITY;
+      for (const r of [0.2, 0.4, 0.6, 1, 1.5, 2, 2.6, 3.5, 5]) {
+        const rig = settled(pitch, building(r, 5.7));
+        const position = rig.position();
+        // In front of the face, high enough to see the character, never below the player's tilt.
+        expect(position.z).toBeGreaterThan(0);
+        expect(position.z).toBeLessThan(r);
+        expect(position.distanceTo(rig.target)).toBeGreaterThan(WALL_VIEW_M - 0.1);
+        expect(Math.atan2(position.y, position.z)).toBeGreaterThan(deg(pitch) - 1e-6);
+        expect(rig.currentPitch).toBeCloseTo(deg(pitch));
+        // More room = a farther camera: no jump on the way from the wall.
+        expect(position.z).toBeGreaterThan(last);
+        last = position.z;
+      }
+    }
+  });
+
+  it('looks at the whole character from above next to a wall', () => {
+    const rig = settled(10, building(0.5, 5.7));
+    const camera = new PerspectiveCamera(45, 16 / 9, 0.1, 500);
+    rig.apply(camera);
+    camera.updateMatrixWorld();
+    for (const y of [0.1, 1.8]) {
+      const point = new Vector3(0, y, 0).project(camera);
+      expect(Math.abs(point.x)).toBeLessThan(1);
+      expect(Math.abs(point.y)).toBeLessThan(1);
+      expect(point.z).toBeLessThan(1);
+    }
+  });
+
+  it('leaves steeper views and vistas alone and eases every change', () => {
+    const steep = settled(MathUtils.radToDeg(WALL_FREE_PITCH), building(5, 7));
+    expect(steep.position().distanceTo(steep.target)).toBeCloseTo(steep.currentDistance, 6);
+    const rig = settled(10, building(5, 7));
+    let previous = rig.position();
+    rig.tilt(deg(20));
+    for (let i = 0; i < 240; i++) {
+      rig.advance(1 / 60);
+      const position = rig.position();
+      expect(position.distanceTo(previous)).toBeLessThan(i === 0 ? 3 : 1.5);
+      previous = position;
+    }
+    expect(previous.distanceTo(rig.target)).toBeCloseTo(rig.currentDistance, 1);
+    const vista = settled(10, null);
+    const free = vista.position();
+    vista.setWalls(building(5, 7));
+    vista.playVista(180, 10, vista.currentDistance, 100);
+    vista.advance(5);
+    expect(vista.position().distanceTo(free)).toBeLessThan(0.01);
   });
 });
 

@@ -118,9 +118,15 @@ false}`. `--auto-loot <podíl>` (výchozí 1) určuje podíl botů, kterým zůs
     `ronnage_process_resident_memory_bytes` a v souhrnu ukáže nejvyšší RSS serveru
     (`server RSS peak`, JSON `rssPeakBytes`); akceptace M6.2 je `--bots 100 --duration 300 --spread
 --attack --run 0.5` s tick p99 pod 30 ms.
-12. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
+12. Dlouhé cesty (M4.15, ADR 0048): s `--far` si klikající boti vybírají cíle po celé zóně (cestovní
+    kameny a středy oblastí aspoň 120 m daleko). Řádek `long walks:` ukazuje začaté trasy, navázané úseky,
+    příchody, zastavení před cílem (`stuck`; smrt a znehybnění pavučinou se nepočítají) a trasy, které server vzdal (`combat`, `interrupted`).
+    Běh selže při odmítnutí `busy`, `too_far`, `detour` nebo `unreachable`, při `interrupted`
+    a `stuck`. S `--metrics-url` přibude p95 ticku a p95 času hledání cest za tick
+    (`ronnage_path_search_tick_ms`). Bez `--attack`, vlastní útok trasu ruší.
+13. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
     (`playerCount`). Souhrn bere jen vzorky po doběhnutí rampy.
-13. Na konci odejde (consented leave) a runner vypíše souhrn.
+14. Na konci odejde (consented leave) a runner vypíše souhrn.
 
 Bot má obsluhu pro každou zprávu serveru (`BOT_SERVER_MESSAGES` v `src/bot.ts`, nová zpráva
 protokolu je chyba typové kontroly, dokud se tam nezapíše). Zprávy, které nepotřebuje (životy,
@@ -181,6 +187,7 @@ nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
 | `--max-desync-m <m>`    | `0.5`                              | limit p95 odchylky předpovědi řídících botů od `steer_ack` (M4.6); dosažení = selhání                                                                                                                                   |
 | `--chat <za minutu>`    | `0`                                | řádky do Okolí na bota a minutu, 0–60 (M4.7); do 6 selže běh při jakémkoli `chat_rejected`                                                                                                                              |
 | `--skills <podíl>`      | `0`                                | podíl botů 0–1, které v boji používají první dovednost s poškozením, kdykoli je připravená (M7); potřebuje `--attack`                                                                                                   |
+| `--far`                 | vypnuto                            | klikající boti chodí na náhodné kameny a oblasti celé zóny (dlouhé cesty, M4.15)                                                                                                                                        |
 | `--spread`              | vypnuto                            | klikající boti nejdřív doběhnou po cestách do jednoho z devíti krajů M6.2 (po řadě), pak bloudí tam (M6.2)                                                                                                              |
 | `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL`                                                                                                                           |
 | `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                                                                                                                                             |

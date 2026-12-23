@@ -85,6 +85,17 @@ export function drawMark(
       ctx.closePath();
       break;
     }
+    case 'flag': {
+      // A pennant on a pole standing at (x, y).
+      const top = y - size * 2.6;
+      ctx.moveTo(x - size * 0.18, y);
+      ctx.lineTo(x - size * 0.18, top);
+      ctx.lineTo(x + size * 1.7, top + size * 0.75);
+      ctx.lineTo(x + size * 0.18, top + size * 1.5);
+      ctx.lineTo(x + size * 0.18, y);
+      ctx.closePath();
+      break;
+    }
     case 'town': {
       // House: square body and a roof.
       const s = size;
@@ -107,6 +118,28 @@ export function drawMark(
     ctx.arc(x, y, size + 4, 0, Math.PI * 2);
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+/** M4.15: a short outlined text (distance of the destination), centred at (x, y). */
+export function drawMapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  color: string,
+  sizePx = 11,
+): void {
+  ctx.save();
+  ctx.font = `700 ${sizePx}px system-ui, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(8, 10, 12, 0.9)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
   ctx.restore();
 }
 

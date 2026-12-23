@@ -4,7 +4,9 @@ import {
   botGridFor,
   BundleZoneError,
   cellIndex,
+  farTargetsOf,
   isReachable,
+  pickFarTarget,
   pickWalkTarget,
   seededRandom,
 } from './nav';
@@ -128,5 +130,37 @@ describe('seededRandom', () => {
       expect(value).toBeGreaterThanOrEqual(0);
       expect(value).toBeLessThan(1);
     }
+  });
+});
+
+describe('far targets (M4.15)', () => {
+  it('offers reachable waystones and area centres and prefers far ones', () => {
+    const base = content();
+    const split = base.zones['zone.split'];
+    if (!split) throw new Error('zone expected');
+    const zone = {
+      ...split,
+      waystones: [
+        { x: 3, z: 3 },
+        { x: 8, z: 8 },
+      ],
+      areas: [
+        { rect: { x: 0, z: 0, width: 2, depth: 4 } },
+        { rect: { x: 6, z: 0, width: 2, depth: 2 } },
+      ],
+    } as unknown as typeof split;
+    const bundle = { ...base, zones: { ...base.zones, 'zone.split': zone } };
+    // (8, 8) and the second area lie behind the wall.
+    const targets = farTargetsOf(bundle, botGridFor(bundle, 'zone.split'));
+    expect(targets).toEqual([
+      { x: 3, z: 3 },
+      { x: 1, z: 2 },
+    ]);
+    const far = { x: 500, z: 500 };
+    const random = seededRandom(1);
+    for (let i = 0; i < 20; i++) {
+      expect(pickFarTarget([...targets, far], { x: 2, z: 2 }, random)).toBe(far);
+    }
+    expect(targets).toContain(pickFarTarget(targets, { x: 2, z: 2 }, random));
   });
 });

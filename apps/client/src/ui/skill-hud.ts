@@ -12,8 +12,8 @@ import type { SkillCatalog } from '@ronnage/content-schema';
 import type { Translate } from '../i18n/translator';
 import { skillOf } from '../skills/catalog';
 import type { EffectIconModel } from '../skills/skill-state';
+import { skillArt } from './art-icon';
 import { el } from './dom';
-import { skillIcon } from './icons';
 
 /** What a cast bar shows (null hides it). */
 export interface CastBarView {
@@ -31,6 +31,7 @@ export interface CastBar {
 /** `own`: "Sesíláš: Jiskrová runa" + seconds; `target`: the skill name + seconds. */
 export function createCastBar(t: Translate, variant: 'own' | 'target'): CastBar {
   const fill = el('span', { className: 'cast-bar__fill' });
+  const art = el('span', { className: 'cast-bar__art', attrs: { 'aria-hidden': 'true' } });
   const label = el('span', { className: 'cast-bar__label' });
   const time = el('span', { className: 'cast-bar__time' });
   const element = el(
@@ -40,6 +41,7 @@ export function createCastBar(t: Translate, variant: 'own' | 'target'): CastBar 
       attrs: { role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100' },
     },
     fill,
+    art,
     label,
     time,
   );
@@ -63,6 +65,7 @@ export function createCastBar(t: Translate, variant: 'own' | 'target'): CastBar 
           : t(variant === 'own' ? 'ui.cast.casting' : 'ui.cast.target_casting', { name });
         element.setAttribute('aria-label', label.textContent);
         element.classList.toggle('cast-bar--interrupted', view.interrupted);
+        art.replaceChildren(...(entry ? [skillArt(view.skillId, entry.icon)] : []));
       }
       element.style.setProperty('--cast', view.fraction.toFixed(3));
       element.setAttribute('aria-valuenow', String(Math.round(view.fraction * 100)));
@@ -120,7 +123,9 @@ export function createEffectRow(t: Translate, variant: 'self' | 'target'): Effec
             className: `effect-icon effect-icon--${model.harmful ? 'harmful' : 'helpful'} effect-icon--${model.kind}`,
             attrs: { role: 'listitem', 'data-skill': model.skillId },
           });
-          if (entry) item.append(skillIcon(entry.icon, 'icon effect-icon__icon'));
+          if (entry) {
+            item.append(skillArt(model.skillId, entry.icon, 'effect-icon__icon'));
+          }
           item.append(el('span', { className: 'effect-icon__drain' }), time);
           return { element: item, time, skillId: model.skillId };
         });

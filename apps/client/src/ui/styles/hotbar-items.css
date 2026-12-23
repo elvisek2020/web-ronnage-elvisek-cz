@@ -1,8 +1,8 @@
 /*
  * M4.10 (docs/milestones/M4.10.md §8.3, ADR 0036): item slots of the action bar (count badge,
- * rarity-coloured edge, greyed out when the bag holds none) and the pass-through that lets an
- * item be dragged from the inventory panel (a modal overlay) onto the bar underneath. Layout and
- * sizes of the bar itself stay in gauges.css / skills.css (owned by the HUD restyle).
+ * rarity-coloured edge, greyed out when the bag holds none). Items are dragged here from the
+ * character window (M4.14, not an overlay, so the bar takes the drop directly). Layout and sizes of
+ * the bar itself stay in gauges.css / skills.css (owned by the HUD restyle).
  *
  * gauges.css loads after this file (combat-hud.ts imports it after './action-bar') and its base
  * `.action-slot` sets `border` and `color`, so the item rules use two classes to win the cascade
@@ -17,6 +17,15 @@
 .action-slot--item .action-slot__icon {
   width: 66%;
   height: 66%;
+}
+
+/* M4.15: painted items are cut-outs; the rarity colour glows behind them. */
+.action-slot--item > .action-slot__icon.art-icon--painted {
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--rarity-color, #d9d4c7) 34%, transparent),
+    transparent 74%
+  );
 }
 
 /* Pieces left in the bag, bottom right (the key hint sits top left). */
@@ -46,20 +55,11 @@
   filter: grayscale(1);
 }
 
+.action-slot.action-slot--none-left > .action-slot__icon.art-icon--painted {
+  opacity: 1;
+  filter: grayscale(1) brightness(0.55);
+}
+
 .action-slot--none-left .action-slot__count {
   color: #c9605a;
-}
-
-/*
- * While a usable item is dragged out of the inventory panel, the overlay lets pointer events
- * through to the action bar (the dialog itself stays interactive); `ui/inventory/bar-drag-bridge.ts`
- * also lifts `inert` from the bar's ancestors for the duration of the drag.
- */
-.hotbar-item-drag .overlay,
-.hotbar-item-drag .overlay__scrim {
-  pointer-events: none;
-}
-
-.hotbar-item-drag .overlay__dialog {
-  pointer-events: auto;
 }

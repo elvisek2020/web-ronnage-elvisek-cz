@@ -1,88 +1,370 @@
-/* M4.4 lobby (character list left, live 3D preview right; W4). Uses the tokens from hud.css. */
+/*
+ * M4.4 lobby, laid out anew in M4.14 (docs/milestones/M4.14.md §5): two screens around one live figure.
+ * `.screen--lobby[data-view]` is `select` (cards left, figure, one primary button) or `create` (class
+ * left, look right, name under the figure). The screen is a size container, so every query below reads
+ * local px, i.e. the size after the `.hud` zoom (--ui-scale). Uses the tokens from hud.css.
+ */
 
-/* Transparent screen: the lobby art backdrop (HUD layer below) shows outside the panels. */
+/* The side columns; the backdrop art below needs the same numbers to put its platform under the
+   figure (both elements fill the HUD and are size containers, so cqw means the same in both). */
+.screen--lobby,
+.backdrop--lobby {
+  --lobby-pad: 24px;
+  --lobby-gap: 20px;
+  --lobby-list: clamp(300px, 30cqw, 400px);
+  --lobby-class: clamp(230px, 24cqw, 360px);
+  --lobby-look: clamp(270px, 26cqw, 390px);
+}
+
+/* --- key art: its rune platform follows the figure ---------------------------------------------- */
+
+.backdrop--lobby {
+  container: lobby-art / size;
+}
+
+/* `translate` and `scale` (not `transform`: the slow drift of shell.css animates that one). The
+   platform is painted at 68 % / 68 % of the art; `--stage-x` is the middle of the stage. The scale
+   leaves room for the shift, `max()` keeps the right edge of the art covering the screen anyway. */
+.hud:has(.screen--lobby) .backdrop--lobby .backdrop__art {
+  --stage-x: calc(50cqw + (var(--lobby-list) + var(--lobby-gap)) / 2);
+  transform-origin: 68% 68%;
+  --art-scale: 1.3;
+  translate: max(calc(var(--stage-x) - 68cqw), calc(-32cqw * (var(--art-scale) - 1)))
+    clamp(-9cqh, calc(16cqh - 128px), 6cqh);
+  scale: var(--art-scale);
+  transition:
+    opacity 0.6s ease,
+    translate 0.4s ease,
+    scale 0.4s ease;
+}
+
+.hud:has(.screen--lobby[data-view='create']) .backdrop--lobby .backdrop__art {
+  --stage-x: calc(50cqw + (var(--lobby-class) - var(--lobby-look)) / 2);
+  --art-scale: 1.64;
+}
+
+/* On an ultra-wide screen the side column is narrow: the stage moves to the middle of the art. */
+@container lobby-art (width >= 2400px) {
+  .hud:has(.screen--lobby[data-view='select']) .backdrop--lobby .backdrop__art {
+    --art-scale: 1.5;
+  }
+}
+
+/* Shades under the panels only, the figure stays bright. */
+.hud:has(.screen--lobby) .backdrop__shade {
+  background:
+    linear-gradient(90deg, rgb(4 7 9 / 82%) 0%, rgb(4 7 9 / 60%) 24%, rgb(4 7 9 / 0%) 44%),
+    linear-gradient(0deg, rgb(4 7 9 / 82%) 0%, rgb(4 7 9 / 0%) 30%),
+    linear-gradient(180deg, rgb(4 7 9 / 60%) 0%, rgb(4 7 9 / 0%) 18%);
+}
+
+.hud:has(.screen--lobby[data-view='create']) .backdrop__shade {
+  background:
+    linear-gradient(
+      90deg,
+      rgb(4 7 9 / 82%) 0%,
+      rgb(4 7 9 / 0%) 34%,
+      rgb(4 7 9 / 0%) 66%,
+      rgb(4 7 9 / 82%) 100%
+    ),
+    linear-gradient(0deg, rgb(4 7 9 / 82%) 0%, rgb(4 7 9 / 0%) 32%),
+    linear-gradient(180deg, rgb(4 7 9 / 60%) 0%, rgb(4 7 9 / 0%) 18%);
+}
+
+/* --- grid ---------------------------------------------------------------------------------------- */
+
 .screen--lobby {
-  display: grid;
-  grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
-  gap: clamp(16px, 3vw, 56px);
-  align-items: stretch;
-  padding: clamp(16px, 4vh, 48px) clamp(16px, 4vw, 72px) 48px;
+  container: lobby / size;
   overflow: hidden;
   pointer-events: auto;
 }
 
-.lobby__panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  align-self: center;
-  max-width: none;
-  max-height: 100%;
-  overflow-y: auto;
-  background: rgb(12 15 18 / 80%);
+.lobby {
+  display: grid;
+  gap: 12px var(--lobby-gap);
+  /* On a wide screen the parts stay one group around the figure instead of four far corners. */
+  width: min(100%, 1600px);
+  height: 100%;
+  margin-inline: auto;
+  padding: 18px var(--lobby-pad) 38px;
+}
+
+.screen--lobby[data-view='select'] > .lobby {
+  grid-template: auto minmax(0, 1fr) auto / var(--lobby-list) minmax(0, 1fr);
+  grid-template-areas:
+    'head head'
+    'list stage'
+    'foot enter';
+}
+
+/* The look panel also takes the free corner beside the name bar: less scrolling on low screens. */
+.screen--lobby[data-view='create'] > .lobby {
+  grid-template:
+    auto minmax(0, 1fr) auto / var(--lobby-class) minmax(0, 1fr)
+    var(--lobby-look);
+  grid-template-areas:
+    'head head head'
+    'class stage look'
+    'foot name look';
+}
+
+/* The views only group their parts; the parts are the grid items. */
+.lobby__view {
+  display: contents;
 }
 
 .lobby__header {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  grid-area: head;
+  gap: 2px 18px;
+  align-items: baseline;
+  min-width: 0;
 }
 
-.lobby__account,
-.lobby__slots {
+.lobby__title {
   margin: 0;
-  font-size: 13px;
+  font-size: 26px;
+  line-height: 1.25;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 80%);
+}
+
+.lobby__slots,
+.lobby__empty {
+  margin: 0;
+  color: #cfc8b8;
+  font-size: 14px;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 90%);
+}
+
+/* Maintenance, the success line of a deletion and a rejected join lie over the free top of the
+   stage: they never push the panels or the primary button away. */
+.lobby__notices {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  grid-area: stage;
+  gap: 8px;
+  align-self: start;
+  justify-self: center;
+  width: min(520px, 100%);
+  pointer-events: none;
+}
+
+.lobby__notices > * {
+  margin: 0;
+  border-radius: 4px;
+  background-color: rgb(12 15 18 / 90%);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+}
+
+/* M4.11: polite success line after a deletion ("Postava Lada je smazaná."). */
+.lobby__status {
+  padding: 8px 10px;
+  border-left: 3px solid var(--hud-ok);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
-.lobby__panel .panel__alert {
-  margin: 0;
+.lobby__status:empty {
+  visibility: hidden;
 }
 
-.lobby__view {
+/* The quiet way back in the bottom left corner. */
+.lobby__footer {
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: foot;
+  gap: 6px 14px;
+  align-items: center;
+  align-self: end;
+  min-width: 0;
+}
+
+.lobby__quiet {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  background: rgb(12 15 18 / 72%);
+  white-space: nowrap;
+}
+
+.lobby__quiet .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.lobby__account {
+  margin: 0;
+  color: var(--hud-muted);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 90%);
+}
+
+/* --- stage ----------------------------------------------------------------------------------------- */
+
+.lobby__stage {
+  position: relative;
+  z-index: 0;
+  grid-area: stage;
+  min-width: 0;
+  min-height: 0;
+}
+
+.lobby__preview {
+  position: absolute;
+  inset: 0;
+}
+
+/* The canvas runs on under the side panels, so the glow ring is not cut at the narrow column. */
+.screen--lobby[data-view='create'] .lobby__preview {
+  inset-inline: -140px;
+}
+
+.character-preview__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.character-preview__canvas--dragging {
+  cursor: grabbing;
+}
+
+.lobby__preview--unavailable {
+  display: grid;
+  place-items: center;
+}
+
+.lobby__preview-note {
+  max-width: 320px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--hud-radius);
+  background: var(--hud-bg);
+  color: var(--hud-muted);
+  text-align: center;
+}
+
+.lobby__hint {
+  position: absolute;
+  inset: auto 0 0;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: rgb(8 11 14 / 62%);
+  color: #ded7c7;
+  font-size: 12px;
+  text-align: center;
+  pointer-events: none;
+  transition:
+    opacity 0.6s ease,
+    visibility 0s linear 0.6s;
+}
+
+/* After the first drag or a few seconds: the platform is free again. */
+.lobby__hint--gone {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* --- class emblem (cards of both screens) ------------------------------------------------------------ */
+
+.class-emblem {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid color-mix(in srgb, var(--class-color, #888) 75%, #d9b45a);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 50% 35%,
+    color-mix(in srgb, var(--class-color, #888) 55%, #14181c),
+    #0d1013 95%
+  );
+  box-shadow:
+    inset 0 0 0 2px rgb(0 0 0 / 45%),
+    0 2px 6px rgb(0 0 0 / 50%);
+  color: #f7ecd2;
+}
+
+.class-emblem__icon {
+  width: 22px;
+  height: 22px;
+}
+
+/* --- selection: character cards (role=listbox) --------------------------------------------------------- */
+
+/* Scrolls only on an account with more characters than fit; the padding keeps rings and glow whole. */
+.lobby__characters {
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  grid-area: list;
+  gap: 10px;
+  min-height: 0;
+  margin: -6px;
+  padding: 6px;
+  overflow-y: auto;
+  scrollbar-color: rgb(217 180 90 / 45%) transparent;
+  scrollbar-width: thin;
 }
-
-/* --- character list (role=listbox) ---------------------------------------------------------- */
 
 .lobby-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.lobby-list__option {
+.lobby-list__option,
+.lobby-new {
+  position: relative;
   display: flex;
-  gap: 12px;
+  gap: 14px;
   align-items: center;
-  padding: 10px 12px;
-  border: 1px solid var(--hud-line);
-  border-left: 3px solid transparent;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 4%);
+  width: 100%;
+  min-height: 84px;
+  padding: 8px 14px;
+  border: 1px solid rgb(217 180 90 / 26%);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgb(25 30 35 / 92%), rgb(13 16 19 / 92%));
+  box-shadow: 0 4px 14px rgb(0 0 0 / 40%);
   cursor: pointer;
   user-select: none;
   transition:
     background-color 120ms ease,
-    border-color 120ms ease;
+    border-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .lobby-list__option:hover {
-  background: rgb(255 255 255 / 9%);
+  border-color: rgb(217 180 90 / 55%);
 }
 
+/* Selected: a gold frame with a glow and a gold bar, not only another colour. */
 .lobby-list__option[aria-selected='true'] {
   border-color: var(--hud-accent);
-  background: rgb(217 180 90 / 13%);
+  background: linear-gradient(180deg, rgb(62 52 30 / 94%), rgb(27 24 17 / 94%));
+  box-shadow:
+    inset 5px 0 0 -1px var(--hud-accent),
+    0 0 0 1px var(--hud-accent),
+    0 0 18px rgb(217 180 90 / 34%);
 }
 
-.lobby-list__option:focus-visible {
-  outline: 2px solid var(--hud-accent);
+.lobby-list__option:focus-visible,
+.lobby-new:focus-visible {
+  outline: 2px solid #ffe7a8;
   outline-offset: 2px;
 }
 
@@ -90,55 +372,96 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 1px;
   min-width: 0;
+  text-align: left;
 }
 
-.lobby-list__name {
+.lobby-list__name,
+.lobby-new__name {
+  color: #f7ecd2;
+  font-family: var(--shell-serif);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.lobby-list__meta {
+  color: #cfc8b8;
+  font-size: 13px;
+}
+
+.lobby-list__place {
   overflow: hidden;
-  font-size: 16px;
+  color: var(--hud-muted);
+  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.lobby-list__meta {
-  font-size: 13px;
-  color: var(--hud-muted);
+/* "Nová postava": an empty, dashed place for another card. */
+.lobby-new {
+  min-height: 72px;
+  border: 1px dashed rgb(217 180 90 / 50%);
+  background: rgb(12 15 18 / 70%);
+  box-shadow: none;
+  color: var(--hud-fg);
+  font: inherit;
 }
 
-.lobby-list__meta > * + *::before {
-  content: ' · ';
+.lobby-new:hover {
+  border-color: var(--hud-accent);
+  background: rgb(40 35 23 / 80%);
 }
 
-.lobby__actions,
-.lobby__form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.lobby-new__plus {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 2px dashed rgb(217 180 90 / 45%);
+  border-radius: 50%;
 }
 
-.lobby__enter {
-  flex: 1 1 auto;
-  padding: 12px 18px;
-  font-size: 16px;
-  letter-spacing: 0.02em;
+.lobby-new__plus::before,
+.lobby-new__plus::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  margin: -1px 0 0 -8px;
+  background: var(--hud-accent);
+  content: '';
+}
+
+.lobby-new__plus::after {
+  rotate: 90deg;
 }
 
 /* M4.9: shown instead of "Nová postava" once the account has the maximum of characters. */
 .lobby__full {
-  flex: 1 1 100%;
   margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--hud-line);
+  border-radius: 10px;
+  background: rgb(12 15 18 / 70%);
+  color: #cfc8b8;
   font-size: 13px;
-  font-style: italic;
 }
 
 /* M4.11: the delete hint under the full note sits on its own line. */
 .lobby__full-hint {
   display: block;
   margin-top: 2px;
-  font-style: normal;
+  color: var(--hud-muted);
 }
 
-/* M4.11 (docs/milestones/M4.11.md §9.3): the per-row trash button. It is the list's sibling (a
+/* --- trash on a card (M4.11, docs/milestones/M4.11.md §9.3) ------------------------------------- */
+
+/* The per-row trash button. It is the list's sibling (a
    button inside a listbox option breaks the pattern) and sits over the selected row's right end:
    `--row-top` is the row's vertical centre in the wrapper, set by characters-screen.ts. The rows
    keep room for it on the right. Quiet until hovered or focused, red then; far from the primary
@@ -148,7 +471,7 @@
 }
 
 .lobby-list-wrap:has(> .lobby-list__delete) .lobby-list__option {
-  padding-right: 52px;
+  padding-right: 56px;
 }
 
 .lobby-list__delete {
@@ -192,10 +515,6 @@
   color: rgb(232 161 155 / 42%);
   transform: translateY(-50%);
   pointer-events: none;
-}
-
-.lobby-list__option {
-  position: relative;
 }
 
 .lobby-list__option--delete-here > .lobby-list__row-trash {
@@ -274,19 +593,643 @@
   border: 0;
 }
 
-/* M4.11: polite success line after a deletion ("Postava Lada je smazaná."). */
-.lobby__status {
+/* --- selection: who enters the world ------------------------------------------------------------------- */
+
+.lobby__enter-bar {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  grid-area: enter;
+  gap: 10px;
+  align-items: center;
+  justify-self: center;
+  width: min(340px, 100%);
+}
+
+.lobby__caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
   margin: 0;
-  padding: 8px 10px;
-  border-left: 3px solid var(--hud-ok);
-  border-radius: 4px;
-  background: rgb(111 207 122 / 10%);
-  font-size: 14px;
+  text-align: center;
+  text-shadow: 0 2px 5px rgb(0 0 0 / 95%);
+}
+
+.lobby__caption-name {
+  max-width: 100%;
+  color: var(--shell-gold);
+  font-family: var(--shell-serif);
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  /* The longest names in the widest letters take a second line instead of an ellipsis. */
   overflow-wrap: anywhere;
 }
 
-.lobby__status:empty {
-  visibility: hidden;
+.lobby__caption-meta {
+  color: #e3dccb;
+  font-size: 14px;
+}
+
+.lobby__enter {
+  width: 100%;
+  padding: 12px 18px;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 50%);
+}
+
+/* --- creation: numbered areas ---------------------------------------------------------------------------- */
+
+.lobby-area {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px;
+  border: 1px solid var(--shell-edge);
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgb(20 25 29 / 90%), rgb(11 14 17 / 90%));
+  box-shadow: 0 8px 26px rgb(0 0 0 / 45%);
+}
+
+/* Both side panels start on one line, near the title; on tall screens a little lower. */
+.lobby-area--class,
+.lobby-area--look {
+  --panel-drop: clamp(0px, calc((100cqh - 740px) * 0.14), 60px);
+
+  align-self: start;
+  margin-top: var(--panel-drop);
+}
+
+.lobby-area--class {
+  grid-area: class;
+}
+
+.lobby-area--look {
+  grid-area: look;
+  max-height: calc(100% - var(--panel-drop));
+}
+
+.lobby-area--name {
+  grid-area: name;
+  gap: 8px;
+  justify-self: center;
+  width: min(520px, 100%);
+  padding: 10px 14px 6px;
+}
+
+.lobby-area__title {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  color: var(--shell-gold);
+  font-family: var(--shell-serif);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1.3;
+}
+
+/* The number in a small bronze rhombus, like a rune stone. */
+.lobby-area__number {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: #ffe9b0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.lobby-area__number::before {
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border: 1px solid var(--hud-accent);
+  background: #2a2213;
+  content: '';
+  rotate: 45deg;
+}
+
+/* 1 class: cards of equal height. */
+.class-cards {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 8px;
+}
+
+.class-card {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 12px;
+  border: 1px solid var(--hud-line);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 4%);
+  cursor: pointer;
+}
+
+.class-card:hover {
+  background: rgb(255 255 255 / 9%);
+}
+
+.class-card:has(.class-card__radio:checked) {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 14%);
+  box-shadow: inset 4px 0 0 -1px var(--hud-accent);
+}
+
+.class-card:has(.class-card__radio:focus-visible) {
+  outline: 2px solid #ffe7a8;
+  outline-offset: 2px;
+}
+
+/* Visually hidden but focusable radio (the whole card is the control). */
+.class-card__radio {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.class-card__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.class-card__name {
+  color: #f7ecd2;
+  font-size: 15px;
+}
+
+.class-card__description {
+  color: #b9b2a3;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+/* 2 look (ui/appearance-panel.ts): the rows scroll on low screens, the two buttons stay. */
+.appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.appearance__rows {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 2px 8px;
+  overflow-y: auto;
+  scrollbar-color: rgb(217 180 90 / 45%) transparent;
+  scrollbar-width: thin;
+}
+
+.appearance__group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.appearance__group + .appearance__group {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--hud-line);
+}
+
+.appearance__slot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.appearance__slot-label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.appearance__slot-name {
+  font-weight: 600;
+}
+
+.appearance__value {
+  color: var(--hud-muted);
+}
+
+.appearance__options--swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.appearance__options--chips-2,
+.appearance__options--chips-3 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.appearance__options--chips-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.appearance__option {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+/* Visually hidden but focusable radio (the swatch or chip is the visible control). */
+.appearance__radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.appearance__swatch {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border: 2px solid rgb(255 255 255 / 22%);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px rgb(0 0 0 / 25%);
+  transition: border-color 120ms ease;
+}
+
+.appearance__chip {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1px solid var(--hud-line);
+  border-radius: var(--hud-radius);
+  background: rgb(255 255 255 / 5%);
+  font-size: 13px;
+  white-space: nowrap;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.appearance__option:hover .appearance__chip {
+  background: rgb(255 255 255 / 11%);
+}
+
+.appearance__option:hover .appearance__swatch {
+  border-color: rgb(255 255 255 / 55%);
+}
+
+/* Chosen: a gold ring set off by a dark gap, visible on every tint. */
+.appearance__radio:checked + .appearance__swatch {
+  border-color: #14181c;
+  box-shadow: 0 0 0 2px var(--hud-accent);
+}
+
+.appearance__radio:checked + .appearance__chip {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 20%);
+  color: #fff3d6;
+  font-weight: 600;
+}
+
+.appearance__radio:focus-visible + .appearance__swatch,
+.appearance__radio:focus-visible + .appearance__chip {
+  outline: 2px solid #ffe7a8;
+  outline-offset: 2px;
+}
+
+.appearance__tools {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.appearance__tool {
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+/* 3 name: the input and the only primary button; the line under them keeps its height. */
+.lobby-name__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lobby-name__input {
+  flex: 999 1 140px;
+  min-width: 0;
+  height: 42px;
+  font-size: 16px;
+}
+
+.lobby-name__submit {
+  flex: 1 0 auto;
+  min-height: 42px;
+  padding-inline: 20px;
+  font-size: 15px;
+}
+
+.lobby-name__message {
+  min-height: 2.7em;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.lobby-name__rule,
+.lobby-name__error {
+  margin: 0;
+}
+
+.lobby-name__rule {
+  color: #b9b2a3;
+}
+
+.lobby-name__error {
+  color: #f0a39b;
+}
+
+/* 1280 × 720 at UI scale 1.4: three cards and the full-account note without scrolling. */
+@container lobby (width >= 900px) and (height < 560px) {
+  .lobby__characters,
+  .lobby-list {
+    gap: 7px;
+  }
+
+  .lobby-list__option,
+  .lobby-new {
+    min-height: 68px;
+    padding-block: 4px;
+  }
+
+  .lobby__full {
+    padding-block: 7px;
+  }
+}
+
+/* Low screens (1280 × 720 at UI scale 1.4): the whole look panel fits. Two chips stand beside the
+   slot name, controls and gaps are smaller, the class cards take only the height of their text. */
+@container lobby (width >= 900px) and (height < 640px) {
+  /* Clear of the version label in the bottom right corner. */
+  .lobby__enter-bar {
+    width: min(300px, 100%);
+  }
+
+  .lobby-area {
+    gap: 7px;
+    padding: 10px 12px;
+  }
+
+  .class-cards {
+    grid-auto-rows: auto;
+  }
+
+  .class-card {
+    gap: 10px;
+    padding: 8px 10px;
+  }
+
+  .class-card .class-emblem {
+    width: 36px;
+    height: 36px;
+  }
+
+  .class-card__description {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .appearance {
+    gap: 8px;
+  }
+
+  .appearance__group {
+    gap: 6px;
+  }
+
+  .appearance__group + .appearance__group {
+    margin-top: 7px;
+    padding-top: 7px;
+  }
+
+  .appearance__slot {
+    gap: 2px;
+  }
+
+  .appearance__slot--pair {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+    gap: 8px;
+    align-items: center;
+  }
+
+  .appearance__options--chips-3 {
+    gap: 4px 6px;
+  }
+
+  .appearance__chip {
+    height: 26px;
+  }
+
+  .appearance__swatch {
+    width: 24px;
+    height: 24px;
+  }
+
+  .appearance__tool {
+    padding-block: 4px;
+  }
+}
+
+/* If it still scrolls (even lower): the last row fades out, so it is seen that more follows. */
+@container lobby (width >= 900px) and (height < 500px) {
+  .appearance__rows {
+    padding-bottom: 18px;
+    mask-image: linear-gradient(0deg, transparent, #000 18px);
+  }
+}
+
+/* Large screens: the panels and their type grow with the room (1920 × 1080). */
+@container lobby (width >= 1600px) {
+  .lobby__title {
+    font-size: 30px;
+  }
+
+  .lobby-area {
+    gap: 12px;
+    padding: 18px;
+  }
+
+  .lobby-area--name {
+    gap: 9px;
+    width: min(580px, 100%);
+    padding: 13px 18px 9px;
+  }
+
+  .lobby-area__title {
+    font-size: 19px;
+  }
+
+  .class-card {
+    padding: 13px 14px;
+  }
+
+  .class-card__name {
+    font-size: 17px;
+  }
+
+  .class-card__description,
+  .lobby-name__message {
+    font-size: 14px;
+  }
+
+  .appearance__group {
+    gap: 11px;
+  }
+
+  .appearance__slot {
+    gap: 6px;
+  }
+
+  .appearance__slot-label,
+  .appearance__chip,
+  .appearance__tool {
+    font-size: 14.5px;
+  }
+
+  .appearance__chip {
+    height: 34px;
+  }
+
+  .appearance__swatch {
+    width: 32px;
+    height: 32px;
+  }
+
+  .appearance__options--swatches {
+    gap: 7px;
+  }
+
+  .appearance__tool {
+    padding-block: 8px;
+  }
+
+  .lobby__hint {
+    font-size: 13px;
+  }
+}
+
+/* Narrow columns (1280 × 720 at UI scale 1.4): every hair chip and the name row still fit. */
+@container lobby (width < 1000px) {
+  .appearance__chip {
+    padding: 0 2px;
+    font-size: 12px;
+  }
+
+  .lobby-name__submit {
+    padding-inline: 14px;
+  }
+}
+
+/* --- one column ------------------------------------------------------------------------------------------- */
+
+/* The page scrolls, the bar with the primary button sticks to the bottom edge. */
+@container lobby (width < 900px) {
+  .lobby {
+    gap: 14px;
+    height: 100%;
+    padding: 14px 16px 38px;
+    overflow-y: auto;
+  }
+
+  .screen--lobby[data-view='select'] > .lobby {
+    grid-template: none / minmax(0, 560px);
+    grid-template-areas: 'head' 'note' 'stage' 'list' 'enter' 'foot';
+    grid-auto-rows: max-content;
+    align-content: start;
+    justify-content: center;
+  }
+
+  .screen--lobby[data-view='create'] > .lobby {
+    grid-template: none / minmax(0, 560px);
+    grid-template-areas: 'head' 'note' 'stage' 'class' 'look' 'name' 'foot';
+    grid-auto-rows: max-content;
+    align-content: start;
+    justify-content: center;
+  }
+
+  .lobby__notices {
+    grid-area: note;
+  }
+
+  .lobby__stage {
+    height: 240px;
+  }
+
+  .screen--lobby[data-view='create'] .lobby__preview {
+    inset-inline: 0;
+  }
+
+  .lobby__characters {
+    overflow: visible;
+  }
+
+  .lobby-area--class,
+  .lobby-area--look {
+    --panel-drop: 0px;
+  }
+
+  .lobby__enter-bar,
+  .lobby-area--name {
+    position: sticky;
+    bottom: -38px;
+    z-index: 2;
+    width: 100%;
+  }
+
+  .lobby__enter-bar {
+    padding: 8px 14px 12px;
+    border: 1px solid var(--shell-edge);
+    border-radius: 10px;
+    background: rgb(12 15 18 / 94%);
+  }
+
+  .lobby-area--name {
+    background: rgb(12 15 18 / 99%);
+  }
+}
+
+/* One column in both views. */
+@container lobby-art (width < 900px) {
+  .hud:has(.screen--lobby[data-view]) .backdrop--lobby .backdrop__art {
+    --stage-x: 50cqw;
+    --art-scale: 1.6;
+  }
 }
 
 /* --- delete confirmation dialog (M4.11, delete-character-dialog.ts) --------------------------- */
@@ -424,293 +1367,15 @@
   cursor: progress;
 }
 
-.lobby__form-actions > .button--primary {
-  flex: 1 1 auto;
-}
-
-.lobby__footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: space-between;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--hud-line);
-}
-
-/* M4.9: "Hlavní nabídka" is the only footer button ("Odhlásit se" moved to the title menu). */
-.lobby__footer > :only-child {
-  margin-left: auto;
-}
-
-/* --- appearance picker (M4.3) ---------------------------------------------------------------- */
-
-.appearance {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.appearance__legend {
-  margin-bottom: 2px;
-  padding: 0;
-}
-
-/* "Náhodně" and "Výchozí vzhled" sit on the legend's line, right-aligned. */
-.appearance__tools {
-  position: absolute;
-  top: -30px;
-  right: 0;
-  display: flex;
-  gap: 6px;
-}
-
-.appearance__rows {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.appearance__slot {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.appearance__slot-label {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  padding: 0;
-  font-size: 13px;
-}
-
-.appearance__slot-name {
-  color: var(--hud-fg);
-}
-
-.appearance__value {
-  color: var(--hud-muted);
-}
-
-.appearance__options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.appearance__option {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  cursor: pointer;
-}
-
-/* Visually hidden but focusable radio (the swatch or chip is the visible control). */
-.appearance__radio {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.appearance__swatch {
-  display: block;
-  width: 28px;
-  height: 28px;
-  border: 2px solid rgb(255 255 255 / 22%);
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 2px rgb(0 0 0 / 25%);
-  transition:
-    border-color 120ms ease,
-    transform 120ms ease;
-}
-
-.appearance__chip {
-  padding: 4px 10px;
-  border: 1px solid var(--hud-line);
-  border-radius: 999px;
-  background: rgb(255 255 255 / 5%);
-  font-size: 13px;
-  white-space: nowrap;
-  transition:
-    background-color 120ms ease,
-    border-color 120ms ease;
-}
-
-.appearance__option:hover .appearance__chip {
-  background: rgb(255 255 255 / 11%);
-}
-
-.appearance__option:hover .appearance__swatch {
-  border-color: rgb(255 255 255 / 55%);
-}
-
-.appearance__radio:checked + .appearance__swatch {
-  border-color: var(--hud-accent);
-  transform: scale(1.08);
-}
-
-.appearance__radio:checked + .appearance__chip {
-  border-color: var(--hud-accent);
-  background: rgb(217 180 90 / 16%);
-  color: var(--hud-fg);
-}
-
-.appearance__radio:focus-visible + .appearance__swatch,
-.appearance__radio:focus-visible + .appearance__chip {
-  outline: 2px solid var(--hud-accent);
-  outline-offset: 2px;
-}
-
-/* --- preview stage ---------------------------------------------------------------------------- */
-
-.lobby__stage {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-}
-
-.lobby__preview {
-  position: relative;
-  flex: 1 1 auto;
-  width: 100%;
-  max-width: 900px;
-  min-height: 280px;
-  max-height: min(78vh, 1100px);
-}
-
-.character-preview__canvas {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  cursor: grab;
-  touch-action: none;
-}
-
-.character-preview__canvas--dragging {
-  cursor: grabbing;
-}
-
-.lobby__preview--unavailable {
-  display: grid;
-  place-items: center;
-}
-
-.lobby__preview-note {
-  max-width: 320px;
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--hud-radius);
-  background: var(--hud-bg);
-  color: var(--hud-muted);
-  text-align: center;
-}
-
-.lobby__caption {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  align-items: center;
-  min-width: 220px;
-  max-width: 100%;
-  padding: 8px 20px;
-  border: 1px solid var(--hud-line);
-  border-radius: 999px;
-  background: rgb(12 15 18 / 70%);
-  text-align: center;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
-}
-
-.lobby__caption-name {
-  max-width: 100%;
-  overflow: hidden;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: clamp(20px, 2.2vw, 30px);
-  letter-spacing: 0.04em;
-  color: var(--hud-accent);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lobby__caption-meta {
-  font-size: 13px;
-  color: var(--hud-muted);
-}
-
-.lobby__hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--hud-muted);
-  text-shadow: 0 1px 2px rgb(0 0 0 / 80%);
-}
-
-/* --- responsive ------------------------------------------------------------------------------- */
-
-@media (min-width: 2200px) {
-  .screen--lobby {
-    grid-template-columns: minmax(420px, 560px) minmax(0, 1fr);
-    font-size: 16px;
-  }
-}
-
-/* Below 1024 px: panel first, preview under it; the screen scrolls. */
-@media (max-width: 1023px) {
-  .screen--lobby {
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: max-content;
-    justify-items: center;
-    overflow-y: auto;
-  }
-
-  .lobby__panel {
-    width: 100%;
-    max-width: 560px;
-    max-height: none;
-    overflow: visible;
-  }
-
-  .lobby__stage {
-    width: 100%;
-    max-width: 560px;
-  }
-
-  .lobby__preview {
-    flex: none;
-    height: clamp(240px, 45vh, 420px);
-    min-height: 0;
-  }
-}
-
-@media (max-height: 640px) and (min-width: 1024px) {
-  .lobby__preview {
-    min-height: 200px;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
+  .hud:has(.screen--lobby) .backdrop--lobby .backdrop__art,
+  .lobby__hint,
   .lobby-list__delete,
   .lobby-list__delete-tip,
   .lobby-list__option,
+  .lobby-new,
   .appearance__swatch,
   .appearance__chip {
     transition: none;
-  }
-
-  .appearance__radio:checked + .appearance__swatch {
-    transform: none;
   }
 }

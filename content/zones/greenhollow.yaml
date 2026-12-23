@@ -147,6 +147,106 @@ spawns:
   - { mob: mob.ember_hound, count: 3, area: ash_watch }
   - { mob: mob.ash_foreman, count: 1, area: ash_boss, rare: { mob: mob.ash_lord, chance: 0.04 } }
   - { mob: mob.ash_crawler, count: 2, area: ash_boss }
+  # M4.13 (docs/milestones/M4.13.md §3): peaceful wildlife around Lipovec and along the valley roads.
+  - { mob: mob.field_longear, count: 3, center: { x: 12, z: 147 }, radius: 7 }
+  - { mob: mob.linden_roe, count: 3, center: { x: 13, z: 119 }, radius: 6 }
+  - { mob: mob.pasture_piglet, count: 2, center: { x: 13, z: 128 }, radius: 5 }
+  - { mob: mob.pasture_piglet, count: 3, center: { x: 12, z: 45 }, radius: 5 }
+  - { mob: mob.linden_roe, count: 3, center: { x: 43, z: 86 }, radius: 8 }
+  - { mob: mob.field_longear, count: 2, center: { x: 54, z: 88 }, radius: 6 }
+  - { mob: mob.field_longear, count: 2, center: { x: 44, z: 44 }, radius: 14 }
+  - { mob: mob.hedge_fox, count: 2, center: { x: 84, z: 32 }, radius: 14 }
+  - { mob: mob.linden_buck, count: 2, center: { x: 44, z: 14 }, radius: 10 }
+  - { mob: mob.field_longear, count: 4, center: { x: 47, z: 180 }, radius: 4 }
+  - { mob: mob.moss_beetle, count: 3, center: { x: 78, z: 187 }, radius: 9 }
+  - { mob: mob.pasture_piglet, count: 2, center: { x: 18, z: 190 }, radius: 9 }
+  - { mob: mob.linden_roe, count: 3, center: { x: 64, z: 214 }, radius: 13 }
+  - { mob: mob.hedge_fox, count: 2, center: { x: 30, z: 222 }, radius: 12 }
+  - { mob: mob.linden_buck, count: 2, center: { x: 84, z: 238 }, radius: 10 }
+  - { mob: mob.brook_frog, count: 4, center: { x: 116, z: 190 }, radius: 7 }
+  - { mob: mob.brook_frog, count: 3, center: { x: 116, z: 218 }, radius: 8 }
+  - { mob: mob.field_longear, count: 3, center: { x: 107, z: 127 }, radius: 5 }
+  - { mob: mob.moss_beetle, count: 3, center: { x: 107, z: 155 }, radius: 7 }
+  - { mob: mob.brook_frog, count: 3, center: { x: 123, z: 84 }, radius: 6 }
+  - { mob: mob.linden_roe, count: 3, center: { x: 144, z: 127 }, radius: 6 }
+  - { mob: mob.pasture_piglet, count: 3, center: { x: 143, z: 144 }, radius: 6 }
+  - { mob: mob.hedge_fox, count: 2, center: { x: 146, z: 176 }, radius: 9 }
+  - { mob: mob.linden_roe, count: 3, center: { x: 176, z: 124 }, radius: 9 }
+  - { mob: mob.hedge_fox, count: 3, center: { x: 180, z: 150 }, radius: 9 }
+  - { mob: mob.linden_buck, count: 3, center: { x: 212, z: 124 }, radius: 10 }
+  - { mob: mob.pasture_piglet, count: 3, center: { x: 214, z: 151 }, radius: 9 }
+  - { mob: mob.linden_buck, count: 2, center: { x: 238, z: 146 }, radius: 8 }
+  - { mob: mob.linden_roe, count: 2, center: { x: 150, z: 104 }, radius: 6 }
+  # M4.13: filling of the empty parts of the regions, circles off the roads.
+  # glades
+  - { mob: mob.glade_doe, count: 3, center: { x: 518, z: 110 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 3, center: { x: 296, z: 44 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 3, center: { x: 326, z: 110 }, radius: 12 }
+  - { mob: mob.russet_fox, count: 2, center: { x: 494, z: 44 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 3, center: { x: 410, z: 146 }, radius: 12 }
+  - { mob: mob.glade_doe, count: 3, center: { x: 374, z: 110 }, radius: 12 }
+  # heath
+  - { mob: mob.heath_vole, count: 3, center: { x: 236, z: 332 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 3, center: { x: 158, z: 320 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 3, center: { x: 296, z: 314 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 3, center: { x: 290, z: 368 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 3, center: { x: 152, z: 374 }, radius: 12 }
+  - { mob: mob.heath_vole, count: 3, center: { x: 134, z: 272 }, radius: 12 }
+  # lake
+  - { mob: mob.reed_toad, count: 3, center: { x: 680, z: 374 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 3, center: { x: 356, z: 350 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 3, center: { x: 458, z: 536 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 3, center: { x: 440, z: 392 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 3, center: { x: 614, z: 350 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 3, center: { x: 626, z: 416 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 3, center: { x: 338, z: 410 }, radius: 12 }
+  - { mob: mob.mud_boar, count: 2, center: { x: 416, z: 596 }, radius: 12 }
+  - { mob: mob.shore_doe, count: 3, center: { x: 698, z: 428 }, radius: 12 }
+  - { mob: mob.reed_toad, count: 3, center: { x: 422, z: 338 }, radius: 12 }
+  # marsh
+  - { mob: mob.mist_croaker, count: 3, center: { x: 176, z: 632 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 3, center: { x: 152, z: 692 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 2, center: { x: 254, z: 626 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 3, center: { x: 134, z: 740 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 2, center: { x: 332, z: 620 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 3, center: { x: 164, z: 518 }, radius: 12 }
+  - { mob: mob.mist_croaker, count: 3, center: { x: 122, z: 578 }, radius: 12 }
+  # dusk_forest
+  - { mob: mob.dusk_doe, count: 2, center: { x: 980, z: 296 }, radius: 12 }
+  - { mob: mob.dusk_wolf, count: 2, center: { x: 968, z: 38 }, radius: 12 }
+  - { mob: mob.dusk_doe, count: 2, center: { x: 740, z: 104 }, radius: 12 }
+  - { mob: mob.dusk_doe, count: 3, center: { x: 782, z: 296 }, radius: 12 }
+  # alder_wood
+  - { mob: mob.alder_nibbler, count: 3, center: { x: 74, z: 770 }, radius: 12 }
+  - { mob: mob.mist_fox, count: 2, center: { x: 92, z: 962 }, radius: 12 }
+  - { mob: mob.alder_nibbler, count: 3, center: { x: 86, z: 848 }, radius: 12 }
+  - { mob: mob.mist_fox, count: 2, center: { x: 320, z: 968 }, radius: 12 }
+  # highland
+  - { mob: mob.crag_aurochs, count: 3, center: { x: 830, z: 620 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 3, center: { x: 734, z: 302 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 962, z: 584 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 3, center: { x: 746, z: 398 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 2, center: { x: 860, z: 416 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 3, center: { x: 806, z: 566 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 3, center: { x: 878, z: 590 }, radius: 12 }
+  - { mob: mob.crag_aurochs, count: 3, center: { x: 764, z: 350 }, radius: 12 }
+  # barrow_vale
+  - { mob: mob.barrow_vole, count: 2, center: { x: 596, z: 980 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 3, center: { x: 494, z: 794 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 2, center: { x: 524, z: 956 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 3, center: { x: 620, z: 782 }, radius: 12 }
+  - { mob: mob.barrow_vole, count: 3, center: { x: 446, z: 770 }, radius: 12 }
+  # ash_waste
+  - { mob: mob.cinder_beetle, count: 3, center: { x: 830, z: 806 }, radius: 12 }
+  - { mob: mob.ember_hound, count: 2, center: { x: 980, z: 980 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 980, z: 842 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 3, center: { x: 824, z: 692 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 872, z: 986 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 3, center: { x: 770, z: 800 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 3, center: { x: 890, z: 812 }, radius: 12 }
+  - { mob: mob.ember_hound, count: 2, center: { x: 818, z: 878 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 2, center: { x: 986, z: 908 }, radius: 12 }
+  - { mob: mob.cinder_beetle, count: 3, center: { x: 866, z: 662 }, radius: 12 }
 npcs:
   - name_key: npc.herbalist_vesna.name
     position: { x: 52, z: 128 }
@@ -190,6 +290,7 @@ areas:
   - id: west_pasture
     name_key: area.greenhollow.west_pasture
     kind: wild
+    level_range: { min: 1, max: 3 }
     rect: { x: 2, z: 2, width: 22, depth: 252 }
   # --- M6.2 (docs/milestones/M6.2.md §3.8): first match wins, so passes, landmarks and hidden
   # places come first, then the settlements, then the nine regions, and the valley last.

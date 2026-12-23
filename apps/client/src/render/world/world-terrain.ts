@@ -73,8 +73,13 @@ export interface WorldTerrain {
   readonly group: Group;
   readonly plan: TerrainChannelPlan;
   setQuality(quality: WorldTerrainQuality): void;
-  /** Once per frame with the camera focus: builds at most one tile, frees far ones. */
-  update(focusX: number, focusZ: number): void;
+  /**
+   * Once per frame with the camera focus: builds at most one tile, frees far ones. True when it
+   * built one (M4.15: called again within the frame budget while the world is covered).
+   */
+  update(focusX: number, focusZ: number): boolean;
+  /** M4.15: the layer textures of a textured preset are still loading. */
+  loadingTextures(): boolean;
   /** Tiles still to build around the last focus (0 = the near terrain is complete). */
   pendingTiles(): number;
   /** Built tiles (debug, tests). */
@@ -181,6 +186,8 @@ export function createWorldTerrain(
   let focusAtZ = Number.NaN;
   let quality: WorldTerrainQuality = { terrain: 'flat', terrainDetailM: 140 };
   let loading = false;
+  /** M4.15: the texture loads have finished, well or not. */
+  let texturesDone = false;
   let disposed = false;
   const tiles = new Map<number, BuiltTile>();
   let wanted: ReturnType<typeof wantedTiles> = [];
@@ -249,6 +256,7 @@ export function createWorldTerrain(
         : Promise.resolve(null),
     );
     void Promise.all(loads).then((list) => {
+      texturesDone = true;
       if (disposed || !list.some((texture) => texture !== null)) return;
       const channels = tileChannels(plan, list, detail, tileM, textureMeanLuminance);
       textured = createTileMaterial(channels, detail, rockChannel, {
@@ -306,7 +314,7 @@ export function createWorldTerrain(
       if (detailChanged) planX = Number.NaN;
     },
     update(focusX, focusZ) {
-      if (disposed) return;
+      if (disposed) return false;
       const moved = Math.hypot(focusX - planX, focusZ - planZ);
       if (!(moved < REPLAN_MOVE_M)) {
         planX = focusX;
@@ -334,7 +342,9 @@ export function createWorldTerrain(
         buildTile(next.tx, next.tz, next.step);
         pending--;
       }
+      return next !== null;
     },
+    loadingTextures: () => quality.terrain === 'textured' && loading && !texturesDone,
     pendingTiles: () => pending,
     builtTiles: () => tiles.size,
     whenTextured(listener) {

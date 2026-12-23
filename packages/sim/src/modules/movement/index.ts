@@ -3,6 +3,8 @@
  * `move_to` validates the target, plans an A* path on the zone's navigation grid and smooths it;
  * the `movement.advance` system walks the entity along it. M4.6 (ADR 0022): keyboard steering
  * (`movement.steer` command + system) moves the entity step by step with grid collision, no A*.
+ * M4.15 (ADR 0048): far targets are reached over a coarse route; `movement.route` appends the next
+ * exact leg while the entity walks.
  */
 import { BalanceSchema, ZoneSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
@@ -19,7 +21,7 @@ import {
   SpeedSources,
   Steer,
 } from './components';
-import { advanceSystem, steerSystem } from './systems';
+import { advanceSystem, routeSystem, steerSystem } from './systems';
 
 export {
   Immobile,
@@ -29,16 +31,18 @@ export {
   SpeedFactor,
   SpeedSources,
   Steer,
+  type PathRoute,
   type Waypoint,
 } from './components';
 export {
   drainPathWindowSamples,
+  endRoute,
   planMove,
+  prepareNavigation,
   resetSteering,
   setImmobile,
   setMoveHold,
   setSpeedFactor,
-  SPEED_FACTOR_RANGE,
   stopMoving,
   stopSteering,
   teleport,
@@ -59,12 +63,15 @@ export {
   type PathSearchLimits,
   type PathSearchResult,
 } from './pathfinding';
+export { findRoute, legTarget, routeLength, type LegTarget, type RouteSearchResult } from './route';
 export {
   MOVEMENT_COMMANDS,
   MOVEMENT_ERRORS,
   type MovementError,
   type MoveToPayload,
   type PlanMoveOptions,
+  type RouteEndCause,
+  type RouteInfo,
   type SteerEndReason,
   type SteerPayload,
   type SteerState,
@@ -73,7 +80,7 @@ export {
   type TeleportReason,
 } from './types';
 
-export { PATH_SEARCH_SECTION } from './constants';
+export { PATH_SEARCH_SECTION, ROUTE_SEARCH_SECTION } from './constants';
 
 export const movementModule: GameModule = {
   id: 'movement',
@@ -93,5 +100,5 @@ export const movementModule: GameModule = {
     MoveHold,
   ],
   commands: [moveToCommand, stopCommand, steerCommand, steerResetCommand],
-  systems: [advanceSystem, steerSystem],
+  systems: [advanceSystem, steerSystem, routeSystem],
 };

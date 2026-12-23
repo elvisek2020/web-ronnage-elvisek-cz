@@ -4,7 +4,8 @@
  * - `readHeightPng`: decodes `content/maps/<name>.height.png` (16-bit grey PNG written by
  *   tools/map-gen) into the `HeightField` of the compiled map.
  * - `checkWorldRules`: per zone with a map: slope rule, waystones (prop within 1 m, walkable 4 m
- *   ring, reachable), respawn points, mob area distances, area order, discoveries and vistas.
+ *   ring, reachable), respawn points, mob area distances, area order, discoveries and vistas,
+ *   and the circle spawns of M4.13 (docs/milestones/M4.13.md §3.2).
  * - `checkAtmosphere`: content/visuals/atmosphere.yaml has a mood for every biome.
  *
  * Pure apart from `node:zlib` (tools may use node built-ins).
@@ -20,6 +21,7 @@ import {
   type Atmosphere,
   type Balance,
   type HeightField,
+  type Mob,
   type Zone,
   type ZoneMap,
 } from '@ronnage/content-schema';
@@ -213,6 +215,19 @@ const BOSS_AREA_REGION: Readonly<Record<string, string>> = {
 export const MOB_AREA_ROAD_CLEARANCE_M = 20;
 export const MOB_AREA_TOWN_CLEARANCE_M = 40;
 export const MOB_AREA_WAYSTONE_CLEARANCE_M = 25;
+/**
+ * M4.13 §3.2: rules of the circle spawns (`center` + `radius`), distances measured from the edge of
+ * the circle. Peaceful mobs may graze right behind the walls, aggressive ones keep their distance.
+ */
+export const CIRCLE_SPAWN_MIN_WALKABLE_SHARE = 0.6;
+export const PASSIVE_CIRCLE_TOWN_CLEARANCE_M = 4;
+export const PASSIVE_CIRCLE_STONE_CLEARANCE_M = 10;
+export const AGGRESSIVE_CIRCLE_TOWN_CLEARANCE_M = 25;
+export const AGGRESSIVE_CIRCLE_STONE_CLEARANCE_M = 25;
+/** Aggressive circles stay this far from the starting town (the one with the zone spawn point). */
+export const AGGRESSIVE_CIRCLE_START_TOWN_CLEARANCE_M = 80;
+/** M4.13 §3.2: living mobs of one zone (sum of `count` over all spawns, tick budget §3.5). */
+export const MAX_ZONE_MOBS = 600;
 /** Half width of a road (dirt or cobble band), so the centreline clearance is checked on ground. */
 export const ROAD_HALF_WIDTH_M = 2.25;
 /** M6.2 §3.10: a waystone prop lies within this distance of its YAML point. */
@@ -225,6 +240,8 @@ export interface WorldCheckInput {
   maps: ReadonlyMap<string, ZoneMap>;
   balance: Balance | undefined;
   invalidMapIds: ReadonlySet<string>;
+  /** Mob templates (M4.13: `ai.type` decides the clearances of a circle spawn). */
+  mobs: ReadonlyMap<string, Loaded<Mob>>;
 }
 
 interface RectLike {
@@ -310,6 +327,10 @@ export function checkWorldRules(input: WorldCheckInput): ContentIssue[] {
         }
       });
     });
+    const mobTotal = zone.spawns.reduce((sum, spawn) => sum + spawn.count, 0);
+    if (mobTotal > MAX_ZONE_MOBS) {
+      at(['spawns'], `the zone spawns ${mobTotal} mobs (max ${MAX_ZONE_MOBS})`);
+    }
     if (zone.map === undefined) continue;
     const map = input.maps.get(zone.map);
     if (!map || map.width_m !== zone.size.width || map.depth_m !== zone.size.depth) continue;
@@ -450,6 +471,9 @@ export function checkWorldRules(input: WorldCheckInput): ContentIssue[] {
       }
     }
 
+    // 6. Circle spawns (M4.13 §3.2). An unwalkable centre is reported by checkZoneAgainstMap.
+    if (reached) checkCircleSpawns(zone, map, nav, reached, input.mobs, at);
+
     // 8. Discoveries and vistas need a walkable, reachable cell.
     zone.areas.forEach((area, i) => {
       if (!area.discover && !area.vista) return;
@@ -459,6 +483,99 @@ export function checkWorldRules(input: WorldCheckInput): ContentIssue[] {
     });
   }
   return issues;
+}
+
+/**
+ * M4.13 §3.2: a circle spawn is reachable, mostly walkable and far enough from towns, waystones and
+ * respawn points. Unknown mobs are reported by the reference check and count as passive here.
+ */
+function checkCircleSpawns(
+  zone: Zone,
+  map: ZoneMap,
+  nav: DecodedNav,
+  reached: Uint8Array,
+  mobs: WorldCheckInput['mobs'],
+  at: (path: PropertyKey[], message: string) => void,
+): void {
+  const towns = zone.areas.filter((area) => area.kind === 'town');
+  const startTown = towns.find((town) =>
+    pointIn(town.rect, zone.spawn_point.x, zone.spawn_point.z),
+  );
+  const stones = [
+    ...(zone.waystones ?? []).map((w) => ({ label: `waystone "${w.id}"`, x: w.x, z: w.z })),
+    ...(zone.respawn_points ?? []).map((p) => ({
+      label: `respawn point "${p.id}"`,
+      x: p.point.x,
+      z: p.point.z,
+    })),
+  ];
+  zone.spawns.forEach((spawn, i) => {
+    if ('area' in spawn) return;
+    const { center, radius } = spawn;
+    const centre = cellIndexAt(nav, center.x, center.z);
+    if (centre < 0 || nav.blocked[centre] !== 0) return;
+    const name = `circle spawn of "${spawn.mob}" at (${center.x}, ${center.z})`;
+    if (reached[centre] !== 1) {
+      at(['spawns', i, 'center'], `${name} is not reachable from the spawn point in ${map.id}`);
+      return;
+    }
+    const share = reachableShare(nav, reached, center, radius);
+    if (share < CIRCLE_SPAWN_MIN_WALKABLE_SHARE) {
+      at(
+        ['spawns', i, 'radius'],
+        `${name} is only ${Math.floor(share * 100)} % walkable in ${map.id} (min ${CIRCLE_SPAWN_MIN_WALKABLE_SHARE * 100} %)`,
+      );
+    }
+    const aggressive = mobs.get(spawn.mob)?.value.ai.type === 'aggressive';
+    const kind = aggressive ? 'aggressive' : 'passive';
+    for (const town of towns) {
+      const min = !aggressive
+        ? PASSIVE_CIRCLE_TOWN_CLEARANCE_M
+        : town === startTown
+          ? AGGRESSIVE_CIRCLE_START_TOWN_CLEARANCE_M
+          : AGGRESSIVE_CIRCLE_TOWN_CLEARANCE_M;
+      const gap = distanceToRect(town.rect, center.x, center.z) - radius;
+      if (gap < min) {
+        at(
+          ['spawns', i, 'center'],
+          `${name} (${kind}) ends ${gap.toFixed(1)} m from town "${town.id}" (min ${min} m)`,
+        );
+      }
+    }
+    const min = aggressive ? AGGRESSIVE_CIRCLE_STONE_CLEARANCE_M : PASSIVE_CIRCLE_STONE_CLEARANCE_M;
+    for (const stone of stones) {
+      const gap = Math.hypot(stone.x - center.x, stone.z - center.z) - radius;
+      if (gap < min) {
+        at(
+          ['spawns', i, 'center'],
+          `${name} (${kind}) ends ${gap.toFixed(1)} m from ${stone.label} (min ${min} m)`,
+        );
+      }
+    }
+  });
+}
+
+/** Share of the nav cells of a circle (cell centres, outside the map = blocked) that are reached. */
+function reachableShare(
+  nav: DecodedNav,
+  reached: Uint8Array,
+  center: { x: number; z: number },
+  radius: number,
+): number {
+  let cells = 0;
+  let open = 0;
+  const size = nav.cellSize;
+  for (let row = Math.floor((center.z - radius) / size); row * size <= center.z + radius; row++) {
+    for (let col = Math.floor((center.x - radius) / size); col * size <= center.x + radius; col++) {
+      const x = (col + 0.5) * size;
+      const z = (row + 0.5) * size;
+      if (Math.hypot(x - center.x, z - center.z) > radius) continue;
+      cells++;
+      const inside = col >= 0 && row >= 0 && col < nav.cols && row < nav.rows;
+      if (inside && reached[row * nav.cols + col] === 1) open++;
+    }
+  }
+  return cells === 0 ? 1 : open / cells;
 }
 
 /** Shortest distance between two rectangles (0 when they touch or overlap). */

@@ -1,8 +1,10 @@
 /**
- * M5 (docs/milestones/M5.md §10.2): the drag & drop rules of the inventory panel. Pure.
+ * M5 (docs/milestones/M5.md §10.2): the drag & drop rules between item places. Pure.
  *
  * - bag → another bag place = `item_move` (the server moves, merges stacks or swaps);
  * - bag → paper-doll slot = `item_equip`, only onto the item's own slot (else no drop target);
+ * - the figure column of the character window takes a bag item too (M4.14, `figureDrop` in
+ *   ui/character-window/character-window-model.ts);
  * - paper doll → bag place = `item_unequip {toSlot}` (an occupied place: the server takes the first
  *   free one);
  * - paper doll → paper doll, onto the same place or outside = nothing.

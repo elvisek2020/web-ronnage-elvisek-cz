@@ -56,15 +56,15 @@ character:
 movement:
   # Walking speed of player characters in metres per second.
   player_speed_mps: 5
-  # A click farther than this (straight line from the character) is refused as too far.
+  # Farthest target (straight line) one exact path search is tried for. M4.15: a player's click beyond
+  # it becomes a long walk (`route` below); mobs and the combat approach refuse it as too far.
   max_target_distance_m: 80
-  # Longest path one click walks. M4.2 (ADR 0012): when the shortest path to a click is longer
-  # (detour around the town wall, the stream...), the character walks its first 160 m along the
-  # real route ("partial" path) and the player clicks again.
+  # Longest exact path (one search). M4.15: also the longest leg of a long walk; without `route`
+  # a longer click walks only its first 160 m ("partial" path, M4.2, ADR 0012).
   max_path_length_m: 160
-  # Longest detour the search looks for (m, >= max_path_length_m). A click whose every path is
-  # longer is refused as "detour" (walk closer first). 200 m covers going round the whole town
-  # from the market square (~190 m).
+  # Longest detour one search looks for (m, >= max_path_length_m): the bound of a leg's search, and
+  # without `route` of a click (longer = "detour"). 200 m covers going round the whole town from the
+  # market square (~190 m).
   max_detour_path_length_m: 200
   # A click on a blocked spot (house, water) walks to the nearest free spot within this radius.
   snap_radius_m: 2
@@ -95,6 +95,24 @@ movement:
   # while a movement key is held; an intent not heard for this long stops the character (two lost
   # heartbeats are survived, shorter values stop characters on Wi-Fi). Range 0.3-2 s.
   steer_timeout_s: 0.6
+  # M4.15 (ADR 0048): long walks. A click farther than one exact search covers is routed over coarse
+  # tiles (built once when the zone starts) and refined leg by leg while the character walks, so a
+  # click on the map can cross the whole zone. Measured on the real map: a route search p99 1 ms, a
+  # leg p99 0.7 ms, routes at most 10 % longer than the shortest path.
+  route:
+    # Edge of a coarse tile (m).
+    tile_m: 8
+    # Clicks up to this route length get one exact path as before.
+    direct_length_m: 110
+    # Longest route (m); more than enough for a 1024 x 1536 m zone.
+    max_length_m: 4000
+    # A leg covers at least 64 m or 7 s of walking; the next one is planned with 24 m or 2.5 s left.
+    leg_min_m: 64
+    leg_s: 7
+    refill_min_m: 24
+    refill_s: 2.5
+    # The next leg starts this far ahead of the character on the current one (m).
+    overlap_m: 6
 
 # Area of interest (M2, sim module `aoi`): every player receives only entities in nearby cells.
 aoi:
@@ -139,10 +157,12 @@ combat:
 regen:
   # Seconds without dealing or taking a hit before regeneration starts.
   out_of_combat_s: 8
-  # Share of maximum HP/MP regained per second (0.02 = 2 % per second).
+  # Share of maximum HP/MP regained per second (0.02 = 2 % per second). M4.13: wounded mobs no longer
+  # heal at once when they give up a fight, this slow regeneration is their only way back to full
+  # health (5 % per second = 20 s from nearly dead, after out_of_combat_s without a hit).
   player_hp_pct_per_s: 0.02
   player_mp_pct_per_s: 0.02
-  mob_hp_pct_per_s: 0.1
+  mob_hp_pct_per_s: 0.05
   # M4.8 (ADR 0025, sim module `rest`): a sitting character regenerates HP and MP this many times
   # faster (3 = 6 % per second instead of 2 %). Sitting is only allowed out of combat
   # (out_of_combat_s), and any own movement, attack or hit taken stands the character up.
@@ -165,10 +185,17 @@ ai:
   wander_pause_s: { min: 4, max: 10 }
   # Strolling speed as a share of the mob's move_speed.
   wander_speed_factor: 0.4
+  # M4.13 (docs/milestones/M4.13.md §2): an ordinary mob beyond its leash_range keeps chasing while
+  # somebody hit it within the last provoked_s seconds, up to leash_range x max_leash_factor from
+  # home; then it walks home wounded. Rare mobs and mobs with ai.leash_reset (elites, invasion mobs)
+  # give up right at leash_range, heal to full and ignore hits on the way home. So does an ordinary
+  # mob at least evade_level_gap levels above an enemy it could not strike for evade_after_s seconds
+  # when it finds no way to that enemy or loses it at the leash (shooting it from a safe place).
+  chase: { provoked_s: 4, max_leash_factor: 1.5, evade_after_s: 4, evade_level_gap: 3 }
   # M6.2 (docs/milestones/M6.2.md §7.2): an idle mob with no living player within radius_m (by
   # AOI cells of 32 m: 64 m = 2 cells) skips its decision and looks again after think_interval_ms.
   # Fighting, returning, fleeing and marching mobs always think. Saves most of the AI cost of the
-  # ~325 mobs of the 1024 m world.
+  # ~565 mobs of the 1024 m world.
   dormancy:
     radius_m: 64
     think_interval_ms: 2000

@@ -1,9 +1,9 @@
 /**
  * M7 (docs/milestones/M7.md §9.5): the skill book panel (key K, `skill_book`). A non-modal HUD
- * panel like the character panel (the world keeps running and the action bar stays reachable).
+ * panel like the character window (the world keeps running and the action bar stays reachable).
  * Entries drag onto the action bar; "Na lištu" puts one into the first empty slot (no mouse
- * needed). Esc closes it (`ui/escape.ts` order: overlay → menu → skill book → character panel →
- * target).
+ * needed). Esc closes it (`ui/escape.ts` order: overlay → menu → skill book → character
+ * window → target; M4.14: the two windows close each other).
  *
  * M4.9 (docs/milestones/M4.9.md §5.6): a wide layout instead of the narrow single list. The basic
  * actions (attack, sit) are one compact row of chips at the top; the class skills follow as
@@ -15,9 +15,10 @@
 import type { HotbarEntry } from '@ronnage/protocol';
 import type { Translate } from '../i18n/translator';
 import { skillOf } from '../skills/catalog';
+import { actionArt, skillArt } from './art-icon';
 import { el } from './dom';
 import { makeHotbarDraggable, type HotbarDragPayload } from './hotbar-drag';
-import { icon, skillIcon } from './icons';
+import { icon } from './icons';
 import { skillBookModel, skillCardText, slotsText, type SkillBookState } from './skill-book-model';
 
 export interface SkillBookOptions {
@@ -86,7 +87,7 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
   };
 
   /** The icon tile; it is the drag handle of the entry. */
-  const grip = (iconNode: SVGSVGElement, entry: HotbarEntry, size: 'chip' | 'card') => {
+  const grip = (iconNode: HTMLElement, entry: HotbarEntry, size: 'chip' | 'card') => {
     const tile = el('span', {
       className: `skill-book__icon skill-book__icon--${size}`,
       attrs: { 'aria-hidden': 'true' },
@@ -117,7 +118,7 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
               title: slots ? `${name}\n${slots}` : name,
             },
           },
-          grip(icon(action.icon, 'icon'), entry, 'chip'),
+          grip(actionArt(action.id, state.attackStyle), entry, 'chip'),
           el(
             'div',
             { className: 'skill-book__chip-text' },
@@ -154,7 +155,7 @@ export function createSkillBook(options: SkillBookOptions): SkillBook {
               title: text.tooltip,
             },
           },
-          grip(skillIcon(skill.icon, 'icon'), hotbarEntry, 'card'),
+          grip(skillArt(skill.skillId, skill.icon), hotbarEntry, 'card'),
           el('strong', { className: 'skill-book__name', text: t(skill.nameKey) }),
           meta,
           el('p', { className: 'skill-book__desc', text: text.desc }),

@@ -10,6 +10,7 @@
  * (default H; the world input ignores that action) live here too.
  */
 import './chat.css';
+import type { SuperStateMessage } from '@ronnage/protocol';
 import type { ChatMaskFilter } from '@ronnage/shared';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { actionsByCode, primaryKeyText, type KeyBindings } from '../../input/keymap';
@@ -54,6 +55,8 @@ export interface ChatUiOptions {
   sit?: (sit: boolean | null) => void;
   /** M7 `/assist <name>`: `App.assist` (the notice to show, null when it worked). */
   assist?: (name: string) => { i18nKey: string; params?: MessageParams } | null;
+  /** M4.15 `/gm super` without on/off: the current state (`super_state`). */
+  superState?: () => SuperStateMessage;
   /** Window for the key listener (tests: a fake target). */
   keyTarget?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
   /** M5: display name of an item or currency id (GM give results). */
@@ -85,6 +88,7 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     ...(options.sit ? { sit: options.sit } : {}),
     ...(options.itemName ? { itemName: options.itemName } : {}),
     ...(options.assist ? { assist: options.assist } : {}),
+    ...(options.superState ? { superState: options.superState } : {}),
   });
 
   const report = (name: string) => openReportDialog({ t, overlays, controller, name });

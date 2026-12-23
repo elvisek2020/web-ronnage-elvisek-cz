@@ -232,6 +232,16 @@ export class ScrollLock {
     return 'mark';
   }
 
+  /**
+   * M4.13: the list changed its height (window size, UI scale, a panel over it). A pinned list
+   * scrolls to its end again (`'scroll'`); any other keeps its place, `nearBottom` = where it is now.
+   */
+  resized(nearBottom: boolean): 'scroll' | 'keep' {
+    if (this.pinned) return 'scroll';
+    this.scrolled(nearBottom);
+    return 'keep';
+  }
+
   /** "Nové zprávy ↓" or a tab switch: jump to the bottom. */
   jump(): void {
     this.pinned = true;

@@ -6,6 +6,7 @@ import { DamageTally, Loot, LootApproach } from './components';
 import { removeLoot } from './drops';
 import { distanceTo, dropInZone, pickUpDrop, resolvePicker } from './pickup';
 import { lootStateOf } from './state';
+import { forgetHealed } from './tally';
 import { LOOT_ERRORS, LOOT_MODULE_ID, type LootError } from './types';
 
 /**
@@ -96,15 +97,19 @@ export const expireSystem: SystemDef = {
 };
 
 /**
- * A mob that healed up and left combat starts a new fight: its old damage no longer counts. Also
+ * Healed damage no longer counts for the loot rights (M4.13: regeneration takes the claims back
+ * bit by bit); a mob that healed up and left combat starts a new fight without a tally. Also
  * records every mob's HP at the end of the tick (regen and leash resets happen before hits of
  * the next tick are tallied).
  */
 function clearSettledTallies(ctx: SimContext): void {
   const { world } = ctx;
   const { lastHp } = lootStateOf(world);
-  for (const entity of world.query(Mob, Health))
-    lastHp.set(entity, world.require(entity, Health).hp);
+  for (const entity of world.query(Mob, Health)) {
+    const { hp, maxHp } = world.require(entity, Health);
+    forgetHealed(world, entity, lastHp.get(entity) ?? maxHp, hp, maxHp);
+    lastHp.set(entity, hp);
+  }
   for (const entity of world.query(DamageTally, Mob, Health)) {
     if (world.has(entity, Dead)) continue;
     const health = world.require(entity, Health);

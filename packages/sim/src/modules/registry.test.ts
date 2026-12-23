@@ -30,7 +30,7 @@ describe('GAME_MODULES', () => {
     // vitals, spawn needs vitals (tie with combat broken by id), ai needs combat and spawn;
     // progression (M4) needs presence, vitals and spawn (tie with ai broken by id); locomotion
     // (M4.5) needs movement, presence, vitals and combat (tie with spawn broken by id); gm (M4.7)
-    // needs spatial, movement and presence (tie with vitals broken by id); rest (M4.8) needs
+    // needs spatial, movement, presence and (M4.15) vitals; rest (M4.8) needs
     // movement, presence, vitals and combat. Inventory (M5) needs presence, vitals and
     // progression; loot (M5) needs spawn, combat and inventory.
     // M7 (ADR 0031): effects needs spatial, movement and vitals (right after combat by id);
@@ -48,10 +48,10 @@ describe('GAME_MODULES', () => {
         'movement',
         'presence',
         'aoi',
-        'gm',
         'vitals',
         'combat',
         'effects',
+        'gm',
         'spawn',
         'progression',
         'discovery',
@@ -85,6 +85,7 @@ describe('GAME_MODULES', () => {
       ['locomotion.unlock', 'pre_update', 20],
       ['movement.advance', 'update', 0],
       ['movement.steer', 'update', 1],
+      ['movement.route', 'update', 2],
       ['combat.update', 'update', 10],
       ['skills.cast', 'update', 15],
       // M4.10 review fix: a player intent deferred behind an automatic claim runs first.

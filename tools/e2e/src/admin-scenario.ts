@@ -27,9 +27,15 @@
  *     `status` shows the window announced by `gm:<A>`; a second announce → `maintenance_open`.
  * 13. A `maintenance_cancel` → `ok`, every client gets `cancelled`, CLI `status` null and
  *     `history` says cancelled by `gm:<A>`; a second cancel → `no_maintenance`.
- * 14. `moderation audit --json` lists every command of A with its result and the CLI role
+ * 14. (M4.15, docs/milestones/M4.15.md §6) staff test mode: B `super_mode` → `forbidden`, no
+ *     `super_state`; A speed on → `super_state` before `gm_result`, walks at 3 × the walking speed
+ *     measured from its positions; health on: a fight with a meadow mob leaves the HP full; one hit
+ *     on: the next swing kills, `xp_gain` as usual.
+ * 15. `moderation audit --json` lists every command of A with its result and the CLI role
  *     changes (A gm/admin, D admin), nothing of B or C.
- * 15. Cleanup (always): an open window this run announced is cancelled, C unbanned, roles of D
+ * 16. (M4.15) CLI role A player → the poll switches the test mode off (`super_state` all off, walking
+ *     speed again), audited with `by: role_lost`.
+ * 17. Cleanup (always): an open window this run announced is cancelled, C unbanned, roles of D
  *     and A back to player.
  *
  * A window left open by an aborted earlier run is cancelled first (like `maintenance`).
@@ -67,12 +73,14 @@ import {
   bugReportsProblems,
   cliBanProblems,
   freshAdminPlayers,
+  measuredSpeed,
   parseHistoryBy,
   parseReportStatus,
   parseSanctions,
   parseStatusBy,
   playerProblems,
   reportsCommand,
+  superAuditProblems,
   whoProblems,
   type ExpectedBugReportDetail,
 } from './admin';
@@ -88,7 +96,10 @@ import { runModerationCli } from './chat-scenario';
 import { TIMEOUTS, e2ePassword } from './config';
 import { E2eHttp, expectError, expectOk } from './http';
 import { quantityOf } from './inventory';
-import { join, prepareActor, type Actor, type Joined } from './m2';
+import { join, ownPosition, prepareActor, requestMove, type Actor, type Joined } from './m2';
+import { walkRoute } from './m3';
+import { fightMob } from './m4';
+import { PLAY_POINTS, PLAY_ROUTES, pickBeginnerMob } from './play';
 import type { E2eOptions } from './m1';
 import {
   E2E_MAINTENANCE_CMD_ENV,
@@ -116,6 +127,10 @@ const SILENCE_MS = 1_500;
 const SHUTDOWN_TOLERANCE_MS = 15_000;
 const GIVE_ITEM = 'item.healing_draught';
 const GIVE_QTY = 2;
+/** M4.15: measured speed (state patches every 100 ms, one corner on the way). */
+const SPEED_TOLERANCE = 0.2;
+const FIND_MOB_MS = 20_000;
+const FIGHT_MS = 60_000;
 /** M4.12: the in-game ban of C (days, required reason) and the offline mute. */
 const BAN_DAYS = 1;
 const BAN_REASON = 'E2E test M4.12';
@@ -214,6 +229,41 @@ async function gm(
     `${zone.label}: gm ${payload.cmd}: ${actual} (${result.i18nKey}), expected ${expected}`,
   );
   return result;
+}
+
+/** M4.15: sends `super_mode`; `super_state` with the whole state must come before `gm_result ok`. */
+async function superMode(
+  zone: ZoneClient,
+  changes: { speed?: boolean; health?: boolean; oneHit?: boolean },
+  expected: { speed: boolean; health: boolean; oneHit: boolean },
+): Promise<void> {
+  const mark = zone.superStates.length;
+  const result = await gm(zone, { cmd: 'super_mode', ...changes }, 'ok');
+  const word = (on: boolean) => (on ? 'on' : 'off');
+  for (const key of ['speed', 'health', 'oneHit'] as const) {
+    check(
+      result.params?.[key] === word(expected[key]),
+      `${zone.label}: gm_result super_mode ${key} ${String(result.params?.[key])}, expected ${word(expected[key])}`,
+    );
+  }
+  const state = zone.superStates.slice(mark).at(-1);
+  check(
+    state?.speed === expected.speed &&
+      state.health === expected.health &&
+      state.oneHit === expected.oneHit,
+    `${zone.label}: super_state ${JSON.stringify(state)}, expected ${JSON.stringify(expected)}`,
+  );
+}
+
+/** M4.15: the walking speed (m/s) of the own character over about one second of its positions. */
+async function sampleSpeed(joined: Joined): Promise<number> {
+  await sleep(300);
+  const from = ownPosition(joined);
+  const fromMs = Date.now();
+  await sleep(1_000);
+  const to = ownPosition(joined);
+  if (!from?.moving || !to?.moving) return 0;
+  return measuredSpeed({ ...from, atMs: fromMs }, { ...to, atMs: Date.now() });
 }
 
 /** Waits for the first notice from index `from` that satisfies `match`. */
@@ -708,9 +758,78 @@ export async function runAdmin(options: E2eOptions): Promise<void> {
     );
     await gm(a.zone, { cmd: 'maintenance_cancel' }, 'no_maintenance');
 
-    // 14. Audit ---------------------------------------------------------------------------------------
+    // 14. M4.15: staff test mode ------------------------------------------------------------------
+    log('14. super mode: B forbidden; A speed (measured), full health in a fight, one-hit kill');
+    await gm(b.zone, { cmd: 'super_mode', speed: true }, 'forbidden');
+    check(b.zone.superStates.length === 0, 'B (player) received super_state');
+    check(
+      a.zone.superStates.some((state) => !state.speed && !state.health && !state.oneHit),
+      'A (staff): no super_state after self',
+    );
+    await superMode(a.zone, { speed: true }, { speed: true, health: false, oneHit: false });
+    await gm(a.zone, { cmd: 'super_mode' }, 'super_nothing');
+    const walkMps = a.zone.welcome?.playerSpeedMps ?? 0;
+    const factor = a.zone.superStates.at(-1)?.speedFactor ?? 0;
+    check(factor > 1, `A: super_state speedFactor ${factor}`);
+    a.zone.setRun(false);
+    const first = await requestMove(a, PLAY_POINTS.gate, false);
+    check(
+      first.path && Math.abs(first.path.speed - walkMps * factor) < 1e-9,
+      `A: path speed ${first.path?.speed ?? first.rejected?.reason}, expected ${walkMps * factor}`,
+    );
+    const speed = await sampleSpeed(a);
+    check(
+      Math.abs(speed - walkMps * factor) <= walkMps * factor * SPEED_TOLERANCE,
+      `A: measured ${speed.toFixed(2)} m/s, expected about ${walkMps * factor}`,
+    );
+    log(`  speed ${speed.toFixed(1)} m/s (walk ${walkMps} × ${factor})`);
+    check((await walkRoute(a, PLAY_ROUTES.spawnToMeadow)) === 'arrived', 'A died on the way');
+    await superMode(a.zone, { health: true }, { speed: true, health: true, oneHit: false });
+    const killed = new Set<number>();
+    const nextMob = () =>
+      waitFor('A: a living beginner mob in view', FIND_MOB_MS, () => {
+        const own = ownPosition(a);
+        return own ? pickBeginnerMob(a.zone.mobs(), own, killed) : undefined;
+      });
+    const eventsMark = a.zone.combatEvents.length;
+    const vitalsMark = a.zone.vitalsLog.length;
+    const wounded = await nextMob();
+    check(
+      (await fightMob(a, wounded.id, Date.now() + FIGHT_MS, log)) === 'killed',
+      `A: did not kill #${wounded.id}`,
+    );
+    killed.add(wounded.id);
+    const taken = a.zone.combatEvents
+      .slice(eventsMark)
+      .filter((e) => e.dst === a.self && e.dmg > 0);
+    check(
+      a.zone.vitalsLog.slice(vitalsMark).every((v) => v.hp === v.maxHp && v.mp === v.maxMp),
+      `A: vitals below the maximum in the test mode: ${JSON.stringify(a.zone.vitalsLog.slice(vitalsMark))}`,
+    );
+    log(`  fight with ${taken.length} hit(s) taken, HP and MP stayed full`);
+    await superMode(a.zone, { oneHit: true }, { speed: true, health: true, oneHit: true });
+    const oneHitMark = a.zone.combatEvents.length;
+    const gainsMark = a.zone.xpGains.length;
+    const victim = await nextMob();
+    check(
+      (await fightMob(a, victim.id, Date.now() + FIGHT_MS, log)) === 'killed',
+      `A: did not kill #${victim.id} in the one-hit mode`,
+    );
+    const swings = a.zone.combatEvents
+      .slice(oneHitMark)
+      .filter((e) => e.src === a.self && e.dst === victim.id);
+    check(
+      swings.length === 1 && swings[0]?.killed === true && !swings[0].miss,
+      `A: one-hit mode needed ${swings.length} swing(s): ${JSON.stringify(swings)}`,
+    );
+    await waitFor('A receives xp_gain for the one-hit kill', TIMEOUTS.message, () =>
+      a.zone.xpGains.length > gainsMark ? true : undefined,
+    );
+    log(`  #${victim.id} died by one hit of ${swings[0]?.dmg ?? 0}, XP as usual`);
+
+    // 15. Audit ---------------------------------------------------------------------------------------
     log(
-      '14. moderation audit lists every admin command of A and the CLI role changes, nothing of B or C',
+      '15. moderation audit lists every admin command of A and the CLI role changes, nothing of B or C',
     );
     const stdout = await runModerationCli(['audit', '--limit', '200', '--json']);
     let rows: Record<string, unknown>[];
@@ -741,6 +860,7 @@ export async function runAdmin(options: E2eOptions): Promise<void> {
         { command: 'unmute', result: 'ok' },
         { command: 'unban', result: 'ok' },
         { command: 'unban', result: 'not_banned' },
+        { command: 'super_mode', result: 'ok' },
       ],
       playerLabels: [`gm:${actorB.character.name}`, `gm:${nameC}`],
       roleChanges: [
@@ -750,6 +870,37 @@ export async function runAdmin(options: E2eOptions): Promise<void> {
       ],
     });
     check(auditProblems.length === 0, `moderation audit: ${auditProblems.join('; ')}`);
+
+    // 16. M4.15: the test mode ends with the staff role -----------------------------------------------
+    log('16. CLI role A player → super_state all off within the poll, audited with by: role_lost');
+    const offMark = a.zone.superStates.length;
+    await runModerationCli(['role', actorA.character.name, 'player', '--operator', 'e2e']);
+    const off = await waitFor(
+      'A receives super_state with everything off',
+      moderationPollS() * 1000 + NOTICE_SLACK_MS,
+      () => a.zone.superStates.slice(offMark).at(-1),
+    );
+    check(
+      !off.speed && !off.health && !off.oneHit && off.speedFactor === 1,
+      `A: super_state after the demotion ${JSON.stringify(off)}`,
+    );
+    const slow = await requestMove(a, PLAY_POINTS.northPath, false);
+    check(
+      slow.path?.speed === walkMps,
+      `A: path speed ${slow.path?.speed ?? slow.rejected?.reason} after the demotion, expected ${walkMps}`,
+    );
+    a.zone.stop();
+    const superRows = jsonRows(
+      parseCliJson(await runModerationCli(['audit', '--limit', '50', '--json'])),
+      ['entries', 'audit', 'rows'],
+    );
+    const superProblems = superAuditProblems(superRows, gmLabel, [
+      { speed: true, health: false, oneHit: false },
+      { speed: true, health: true, oneHit: false },
+      { speed: true, health: true, oneHit: true },
+      { speed: false, health: false, oneHit: false, by: 'role_lost' },
+    ]);
+    check(superProblems.length === 0, `moderation audit: ${superProblems.join('; ')}`);
 
     for (const joined of open) {
       if (expectedErrors.has(joined.zone)) continue;
@@ -765,7 +916,7 @@ export async function runAdmin(options: E2eOptions): Promise<void> {
     for (const joined of open) await joined.zone.leaveQuietly();
   }
 
-  // 15. Cleanup: never leave an open window, a ban or a staff role behind ----------------------------
+  // 17. Cleanup: never leave an open window, a ban or a staff role behind ----------------------------
   const cleanup: string[] = [];
   if (announced) {
     log('  cleanup: maintenance cancel');

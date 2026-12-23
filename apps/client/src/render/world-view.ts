@@ -8,7 +8,7 @@
  * collision grid) and reconciled with `steer_ack`; a per-frame hook lets the app poll the keys
  * before the figure moves; the camera eases behind a figure steered forward (`camera-follow.ts`).
  */
-import type { ConBandRules, ZoneScene } from '@ronnage/content-schema';
+import type { ConBandRules, WorldGuideWaystone, ZoneScene } from '@ronnage/content-schema';
 import type { CollisionGrid, SteerAckSample, SteerReconcileResult } from '@ronnage/shared';
 import { Frustum, Matrix4, Raycaster, Sphere, Vector2, Vector3, type Camera } from 'three';
 import type { Translate } from '../i18n/translator';
@@ -16,6 +16,7 @@ import { bakedItemCatalog } from '../inventory/item-catalog';
 import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
 import { nextTabTarget, pickEntity, pickHit, preferLootHit } from '../util/targeting';
+import { bakedWorldGuide, zoneGuideOf } from '../world-guide';
 import {
   CAMERA_FOLLOW_RATE as YAW_FOLLOW_RATE,
   CameraFollow,
@@ -51,12 +52,18 @@ import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
 import { SelfMotion } from './self-motion';
 import { SkillEffects } from './skill-fx';
+import { WaystoneLabels } from './waystone-labels';
+import { setWorldCover } from './world-cover';
+import { SelfPlace, WorldReadiness, type ReadinessOutcome } from './world-readiness';
 import { createWorldScene, type WorldScene, type ZoneLayout } from './world-scene';
 
 /** How quickly the camera catches up with the own character (1/s). */
 const CAMERA_FOLLOW_RATE = 6;
 /** How often the animation level of detail is re-assigned (s). */
 const LOD_INTERVAL_S = 0.25;
+/** M4.15: props this close must have their final look before the loading screen goes away (m). */
+const READY_PROPS_M = 60;
+const NO_WAYSTONES: readonly WorldGuideWaystone[] = [];
 
 /** Render statistics exposed for measurements (M4.3 §7.11). */
 export interface RenderDebugStats {
@@ -96,6 +103,8 @@ export class WorldView {
   private readonly mobs: MobFigures;
   /** M5: ground drops with their labels (render/loot.ts). */
   private readonly loot: LootFigures;
+  /** M4.13: names above the waystones (render/waystone-labels.ts). */
+  private readonly waystoneLabels: WaystoneLabels;
   private readonly floating: FloatingTexts;
   /** Screen-space nameplate declutter (runs between the WebGL render and the CSS2D layer). */
   private readonly declutter = new NameplateDeclutter();
@@ -111,6 +120,8 @@ export class WorldView {
   private readonly ndc = new Vector2();
   private targetId: number | null = null;
   private readonly marker: MoveMarker;
+  /** M4.15: `seq` of the newest click on the ground or a map (the marker shows it). */
+  private markerSeq: number | null = null;
   private readonly self = new SelfMotion();
   private readonly view: RenderView;
   private readonly selfPosition = new Vector3();
@@ -133,6 +144,11 @@ export class WorldView {
   private readonly projScreen = new Matrix4();
   private readonly lodSphere = new Sphere(new Vector3(), CHARACTER_CULL_RADIUS);
   private readonly debug: RenderDebugStats | null;
+  // M4.15: loading screen, travel veil, jumps to another place.
+  private readiness: WorldReadiness | null = null;
+  private readyListener: ((outcome: ReadinessOutcome) => void) | null = null;
+  private relocatedHook: (() => void) | null = null;
+  private readonly place = new SelfPlace();
 
   /** Throws when WebGL is unavailable. `quality` (M4.4) is the initial graphics profile. */
   constructor(
@@ -143,6 +159,7 @@ export class WorldView {
     this.world = createWorldScene((key) => t(key));
     // M6.2 (W4): the camera looks at the terrain and never dips below it.
     this.rig.setGround((x, z) => this.world.heightAt(x, z));
+    this.rig.setWalls(this.world.wallsOnRay); // M4.14: a low view does not end behind a house
     setSharedTextureMaxPx(this.quality.textureMaxPx);
     this.world.setQuality(this.quality);
     this.players = new PlayerFigures(
@@ -157,6 +174,7 @@ export class WorldView {
       // M4.10: beams and marker motion follow the graphics preset.
       quality: lootMarkerQuality(this.quality),
     });
+    this.waystoneLabels = new WaystoneLabels(this.world.scene, t);
     this.floating = new FloatingTexts(this.world.scene);
     this.levelUps = new LevelUpEffects(this.world.scene);
     this.skillFx = new SkillEffects(this.world.scene);
@@ -228,6 +246,87 @@ export class WorldView {
     return this.world.heightAt(x, z);
   }
 
+  // --- M4.15 loading (docs/milestones/M4.15.md §5) ---------------------------------------------
+
+  /**
+   * The loading screen or the veil covers the world: nothing is drawn while the scene around the
+   * own character is built. Resolves when it is complete, its shaders are compiled and frames were
+   * drawn (`ready`), or `maxS` after the own character is known (`timeout`); from then on the world
+   * draws again. A later `cover` or `uncover` ends the wait too (`timeout`).
+   */
+  cover(maxS?: number): Promise<ReadinessOutcome> {
+    this.uncover();
+    const readiness = new WorldReadiness(maxS);
+    this.readiness = readiness;
+    setWorldCover('build');
+    return new Promise((resolve) => {
+      this.readyListener = resolve;
+    });
+  }
+
+  /** The player sees the world (again), whatever state it is in. */
+  uncover(): void {
+    this.finishCover('timeout');
+  }
+
+  /** Finished share of the covered scene (0–1); 1 when nothing covers it. */
+  get readyShare(): number {
+    return this.readiness?.share ?? 1;
+  }
+
+  /** The covered scene is built: only shaders and the first frames are left. */
+  get readyBuilt(): boolean {
+    return this.readiness === null || this.readiness.phase !== 'build';
+  }
+
+  /**
+   * Called before the frame is drawn in which the own character stands more than `RELOCATE_M` from
+   * where it stood (respawn, waystone, GM teleport): the app may `cover` the world right there.
+   */
+  setRelocatedHook(hook: (() => void) | null): void {
+    this.relocatedHook = hook;
+  }
+
+  /** Where the scene is built before the own position is known (the town, from the world guide). */
+  setHome(x: number, z: number): void {
+    if (this.place.known) return;
+    this.home.set(x, 0, z);
+    this.rig.target.copy(this.home);
+  }
+
+  /** The visit is over: the next one starts at its own place. */
+  leave(): void {
+    this.uncover();
+    this.place.forget();
+  }
+
+  private finishCover(outcome: ReadinessOutcome): void {
+    this.readiness = null;
+    setWorldCover('none');
+    const listener = this.readyListener;
+    this.readyListener = null;
+    listener?.(outcome);
+  }
+
+  /** End of a covered frame's update: is the scene complete? */
+  private trackReadiness(dtS: number, hasSelf: boolean, x: number, z: number): void {
+    const readiness = this.readiness;
+    if (!readiness) return;
+    const before = readiness.phase;
+    const phase = readiness.frame({
+      dtS,
+      placed: hasSelf && this.world.settled,
+      pieces: this.world.pendingWork(),
+      files: this.world.loadingNear(x, z, READY_PROPS_M),
+      figure: this.players.selfBodyShown(),
+    });
+    if (before === 'build' && phase === 'compile') {
+      const compiled = () => readiness.compiled();
+      this.view.compile().then(compiled, compiled);
+    }
+    if (phase === 'draw') setWorldCover('draw');
+  }
+
   /** Terrain tiles and vegetation sectors still to build around the focus (photo readiness). */
   pendingWork(): number {
     return this.world.pendingWork();
@@ -250,9 +349,13 @@ export class WorldView {
     this.world.setDiscoveredWaystones(points);
   }
 
-  /** M6.2: the discovered waystones by id (`discoveries`, resolved through the world guide). */
+  /**
+   * M6.2: the discovered waystones by id (`discoveries`, resolved through the world guide): the
+   * light beams and (M4.13) the labels above the stones.
+   */
   setDiscoveredWaystoneIds(ids: ReadonlySet<string>): void {
     this.world.setDiscoveredWaystoneIds(ids);
+    this.waystoneLabels.setDiscovered(ids);
   }
 
   /** A new steering intent was sent (`steer {angle, seq}`; heartbeats are not reported). */
@@ -288,6 +391,13 @@ export class WorldView {
 
   placeZone(zone: ZoneLayout): void {
     this.world.placeZone(zone);
+    this.waystoneLabels.setStones(
+      zone.id === undefined
+        ? NO_WAYSTONES
+        : (zoneGuideOf(bakedWorldGuide(), zone.id).waystones ?? NO_WAYSTONES),
+    );
+    // M4.15: a reconnection keeps the camera where the character stood.
+    if (this.place.known) return;
     this.home.set(zone.spawnX, 0, zone.spawnZ);
     // Jump instead of gliding across the whole zone from the previous camera position.
     this.rig.target.copy(this.home);
@@ -479,6 +589,7 @@ export class WorldView {
    * when its server `path` arrives (it never guesses a straight line through obstacles).
    */
   moveIntent(x: number, z: number, seq: number): void {
+    this.markerSeq = seq;
     this.marker.show(x, z, this.world.heightAt(x, z));
     this.self.intend(seq);
   }
@@ -486,17 +597,57 @@ export class WorldView {
   /**
    * The server's path for `seq`; false (ignored) unless it answers the newest intent. A partial
    * path (long detour, ADR 0012) ends short of the target: the marker stays at the clicked point.
+   * M4.15: `destination` = the end of a long walk (`path.route`); default the last point.
    */
-  followPath(points: readonly number[], speed: number, seq: number, partial = false): boolean {
+  followPath(
+    points: readonly number[],
+    speed: number,
+    seq: number,
+    partial = false,
+    destination: { x: number; z: number } | null = null,
+  ): boolean {
     if (!this.self.follow(points, speed, seq)) return false;
+    if (seq !== this.markerSeq) {
+      // The approach to a mob or a drop: it replaced the walk the marker belonged to.
+      this.marker.hide();
+      return true;
+    }
     if (partial) return true;
     // Show where the character really goes (the server may have snapped the target).
-    const x = points.at(-2);
-    const z = points.at(-1);
+    const x = destination?.x ?? points.at(-2);
+    const z = destination?.z ?? points.at(-1);
     if (x !== undefined && z !== undefined && this.marker.visible) {
       this.marker.moveTo(x, z, this.world.heightAt(x, z));
     }
     return true;
+  }
+
+  /**
+   * M4.15 (ADR 0048): the next leg of the long walk `seq` (`path {extended}`): the figure goes on
+   * without a stop. The marker comes back when it was lost on the way (the figure had to jump);
+   * a newer intent that waits for its answer keeps its own marker.
+   */
+  extendPath(
+    points: readonly number[],
+    speed: number,
+    seq: number,
+    destination: { x: number; z: number } | null,
+  ): boolean {
+    if (!this.self.extend(points, speed, seq)) return false;
+    if (destination) this.showDestination(destination.x, destination.z);
+    return true;
+  }
+
+  /**
+   * M4.15: the end of the walk under way: `route_ended` (now the end of the running leg), the next
+   * leg, a refused newer click (the walk before it goes on). A click that still waits for its
+   * answer keeps its own marker.
+   */
+  showDestination(x: number, z: number): void {
+    if (this.clickPending || this.self.mode !== 'follow') return;
+    const y = this.world.heightAt(x, z);
+    if (this.marker.visible) this.marker.moveTo(x, z, y);
+    else this.marker.show(x, z, y);
   }
 
   /**
@@ -514,10 +665,18 @@ export class WorldView {
     return true;
   }
 
-  /** An `attack` with `seq` was sent: follow its approach path when it comes (no prediction). */
+  /**
+   * An `attack` or a pickup with `seq` was sent: follow its approach path when it comes (no
+   * prediction). M4.15: the marker of a walk under way stays until the server ends that walk (the
+   * intent may be refused, or need no step at all).
+   */
   expectPath(seq: number): void {
     this.self.expect(seq);
-    this.marker.hide();
+  }
+
+  /** A click on the ground or a map still waits for its answer (its marker is on the ground). */
+  private get clickPending(): boolean {
+    return this.self.pending && this.self.latestSeq === this.markerSeq;
   }
 
   /** A `stop` with `seq` was sent. */
@@ -531,6 +690,7 @@ export class WorldView {
     this.players.clear();
     this.mobs.clear();
     this.loot.clear();
+    this.waystoneLabels.hide();
     this.floating.clear();
     this.chatBubbles?.clear();
     this.levelUps.clear();
@@ -542,6 +702,7 @@ export class WorldView {
     this.cameraFollowIntent = null;
     this.cameraFollow.reset();
     this.rig.cancelVista();
+    this.setViewShift({ x: 0, y: 0 }, true);
   }
 
   /**
@@ -574,6 +735,7 @@ export class WorldView {
     this.players.clear();
     this.mobs.clear();
     this.loot.dispose();
+    this.waystoneLabels.dispose();
     if (globalThis.__ronnageRender === this.debug) globalThis.__ronnageRender = undefined;
   }
 
@@ -614,7 +776,14 @@ export class WorldView {
     this.declutter.setOccluders(rects);
   }
 
+  /** M4.14: the picture to the left and up (px), so a HUD window does not cover the own character. */
+  setViewShift(shift: { readonly x: number; readonly y: number }, now = false): void {
+    this.view.setViewShift(shift, now);
+  }
+
   private forgetSelf(): void {
+    const { known } = this.place;
+    if (known) this.home.set(known.x, 0, known.z);
     this.self.clear();
     this.marker.hide();
   }
@@ -624,11 +793,14 @@ export class WorldView {
    * nameplate and then the current target keep their place (label-layout.ts).
    */
   private layoutLabels(camera: Camera, width: number, height: number): void {
+    // M4.15: runs right after a drawn frame; the last one behind the cover opens the world.
+    if (this.readiness?.drew() === 'done') this.finishCover(this.readiness.outcome);
     const plates = this.plateBuffer;
     plates.length = 0;
     this.players.collectNameplates(plates);
     this.mobs.collectNameplates(plates);
     this.loot.collectLabels(plates);
+    this.waystoneLabels.collectLabels(plates);
     this.declutter.update(
       camera,
       width,
@@ -677,8 +849,13 @@ export class WorldView {
     const heightAt = (x: number, z: number) => this.world.heightAt(x, z);
     this.players.update(dtS, now, selfPose, heightAt);
     const hasSelf = this.players.selfPosition(this.selfPosition);
+    // M4.15: before the camera moves there and before anything is drawn.
+    if (hasSelf && this.place.moveTo(this.selfPosition.x, this.selfPosition.z)) {
+      if (this.readiness === null) this.relocatedHook?.();
+    }
     this.mobs.update(dtS, now, heightAt, hasSelf ? this.selfPosition : null);
     this.loot.update(dtS, heightAt, hasSelf ? this.selfPosition : null);
+    this.waystoneLabels.update(heightAt, hasSelf ? this.selfPosition : null);
     this.lodTimerS += dtS;
     if (this.lodTimerS >= LOD_INTERVAL_S) {
       this.lodTimerS = 0;
@@ -693,7 +870,7 @@ export class WorldView {
     const at = mobAt ?? (target === null ? null : this.players.position(target));
     this.ring.place(at, mobAt ? 'mob' : 'player', dtS);
     // Arrived, stopped or gave up (no answer): the target marker has done its job.
-    if (this.marker.visible && this.self.mode === 'idle' && !this.self.pending) this.marker.hide();
+    if (this.marker.visible && this.self.mode === 'idle' && !this.clickPending) this.marker.hide();
     this.marker.update(dtS);
 
     const focus = this.players.selfPosition(this.selfPosition) ? this.selfPosition : this.home;
@@ -701,5 +878,6 @@ export class WorldView {
     this.world.focus(this.rig.target.x, this.rig.target.z);
     // M4.3.1: sky, ground cover, tree LOD and roof fade follow the camera and the own figure.
     this.world.updateView(this.rig.position(this.cameraPosition), focus);
+    this.trackReadiness(dtS, hasSelf, focus.x, focus.z);
   }
 }

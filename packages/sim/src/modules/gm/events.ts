@@ -9,5 +9,15 @@ declare module '../../core/events' {
      * distance, like a respawn).
      */
     'gm.teleported': { entity: EntityId; x: number; z: number; heading: number };
+    /**
+     * M4.15: `gm.super` changed the staff test mode of a player (also to all off). The server sends
+     * `super_state` to the owner in the same step. Not emitted when nothing changed.
+     */
+    'gm.super_changed': {
+      entity: EntityId;
+      speedFactor: number;
+      health: boolean;
+      oneHit: boolean;
+    };
   }
 }

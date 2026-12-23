@@ -258,6 +258,51 @@ export function adminAuditProblems(
   return problems;
 }
 
+// --- M4.15: staff test mode („Super režim“) --------------------------------------------------------
+
+/** Speed (m/s) between two samples of the own position. Pure. */
+export function measuredSpeed(
+  from: { x: number; z: number; atMs: number },
+  to: { x: number; z: number; atMs: number },
+): number {
+  const seconds = (to.atMs - from.atMs) / 1000;
+  return seconds > 0 ? Math.hypot(to.x - from.x, to.z - from.z) / seconds : 0;
+}
+
+/**
+ * Checks the `super_mode` audit rows of `gmLabel` (newest first, as the CLI prints them) against the
+ * expected `params` in chronological order; every row must be applied. Empty = as expected.
+ */
+export function superAuditProblems(
+  rows: readonly Row[],
+  gmLabel: string,
+  expected: readonly Readonly<Record<string, unknown>>[],
+): string[] {
+  const own = rows
+    .filter((row) => str(row.actorLabel) === gmLabel && str(row.command) === 'super_mode')
+    .reverse();
+  const problems: string[] = [];
+  if (own.length !== expected.length) {
+    problems.push(`${own.length} super_mode audit row(s), expected ${expected.length}`);
+  }
+  expected.forEach((want, i) => {
+    const row = own[i];
+    if (!row) return;
+    const params = isRow(row.params) ? row.params : {};
+    for (const [key, value] of Object.entries(want)) {
+      if (params[key] !== value) {
+        problems.push(
+          `super_mode row ${i + 1}: ${key} ${String(params[key])}, expected ${String(value)}`,
+        );
+      }
+    }
+    if (row.applied !== true || str(row.result) !== 'ok') {
+      problems.push(`super_mode row ${i + 1}: result ${String(row.result)}, not applied`);
+    }
+  });
+  return problems;
+}
+
 // --- M4.12: bug report inbox, player lookup, in-game ban ---------------------------------------
 
 /** Env: the bug report CLI (`reports`); default derived from RONNAGE_E2E_MODERATION_CMD. */

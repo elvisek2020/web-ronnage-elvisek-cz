@@ -6,6 +6,8 @@
  * M4.11 (docs/milestones/M4.11.md §6.4, ADR 0043): the separate "Ovládání" panel and its menu item
  * are gone; the key bindings and control options are the settings tab Ovládání
  * (`openShellPanel('settings', …, { tab: 'controls' })` opens it directly).
+ * M4.15 (docs/milestones/M4.15.md §4): „Správa hry“ and „Nahlásit chybu“ open above the menu too,
+ * so closing them returns to it; the „Správa hry“ item follows the role while the menu is open.
  */
 import type { GameAudio } from '../audio/types';
 import type { Translate } from '../i18n/translator';
@@ -29,6 +31,8 @@ export interface ShellPanelContext {
   t: Translate;
   overlays: OverlayHost;
   settings: SettingsStore;
+  /** M4.15: state of the sound in the Zvuk tab. */
+  audio: GameAudio;
   /** Client build version for the about panel. */
   version: string;
 }
@@ -54,6 +58,7 @@ export function openShellPanel(
       panel = createSettingsPanel({
         t,
         store: context.settings,
+        audio: context.audio,
         close,
         ...(options.tab ? { initialTab: options.tab } : {}),
       });
@@ -89,7 +94,11 @@ export function menuItem(
     icon(iconName, 'icon menu-item__icon'),
     el('span', { className: 'menu-item__label', text: label }),
   );
-  item.addEventListener('click', onClick);
+  item.addEventListener('click', () => {
+    // Safari does not focus a clicked button; a dialog opened from here returns the focus to it.
+    item.focus();
+    onClick();
+  });
   return item;
 }
 
@@ -101,23 +110,23 @@ function adminItem(label: string, onClick: () => void): HTMLButtonElement {
 }
 
 export interface GameMenuOptions extends ShellPanelContext {
-  audio: GameAudio;
   /** "Opustit svět": back to the character list. */
   leave: () => void;
   /** "Odhlásit se". */
   logout: () => void;
-  /** P1: "Nahlásit chybu" (the app closes the menu and opens the bug report dialog). */
-  reportBug?: () => void;
-  /**
-   * M4.10: „Správa hry“ above „Nahlásit chybu“, only for staff (the app passes it only when
-   * `chat_status.role` is gm/admin; it closes the menu and opens the admin panel).
-   */
-  admin?: () => void;
+  /** P1: "Nahlásit chybu" (opens the bug report dialog above the menu). */
+  reportBug: () => void;
+  /** M4.10: „Správa hry“ above „Nahlásit chybu“ (opens the admin panel above the menu). */
+  admin: () => void;
+  /** `chat_status.role` is gm/admin: the „Správa hry“ item is shown. */
+  staff: boolean;
   /** After the menu closed (any way: Esc, Pokračovat, scrim, navigation). */
   onClosed: () => void;
 }
 
 export interface GameMenu {
+  /** M4.15: the role changed: shows or hides „Správa hry“. */
+  setStaff(staff: boolean): void;
   close(): void;
 }
 
@@ -131,13 +140,13 @@ export function openGameMenu(options: GameMenuOptions): GameMenu {
   resume.setAttribute('data-autofocus', '');
   // These play menu_close themselves (via onClosed).
   resume.setAttribute('data-ui-sound', 'off');
+  const admin = adminItem(t('ui.admin.menu_item'), options.admin);
+  admin.hidden = !options.staff;
   const items = [
     resume,
     menuItem(t('ui.menu.settings'), 'gear', panel('settings')),
-    ...(options.admin ? [adminItem(t('ui.admin.menu_item'), options.admin)] : []),
-    ...(options.reportBug
-      ? [menuItem(t('ui.bug_report.menu_item'), 'info', options.reportBug)]
-      : []),
+    admin,
+    menuItem(t('ui.bug_report.menu_item'), 'info', options.reportBug),
     menuItem(t('ui.menu.leave'), 'door', options.leave),
     menuItem(t('ui.menu.logout'), 'logout', options.logout),
   ];
@@ -156,8 +165,6 @@ export function openGameMenu(options: GameMenuOptions): GameMenu {
       'footer',
       { className: 'game-menu__footer' },
       el('p', { className: 'game-menu__note', text: t('ui.menu.running_note') }),
-      // M4.11 round 3: returning players look for the old "Ovládání" button.
-      el('p', { className: 'game-menu__hint', text: t('ui.menu_hint.controls_moved') }),
       el('p', { className: 'game-menu__hint', text: t('ui.menu.close_hint') }),
     ),
   );
@@ -173,5 +180,12 @@ export function openGameMenu(options: GameMenuOptions): GameMenu {
     },
   });
   audio.ui('menu_open');
-  return { close };
+  return {
+    close,
+    setStaff(staff) {
+      // The panel a demotion closed gave the focus back to its item.
+      if (!staff && document.activeElement === admin) resume.focus();
+      admin.hidden = !staff;
+    },
+  };
 }

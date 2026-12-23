@@ -78,6 +78,9 @@ podle druhu oznámení a z parametrů bere jen čísla (`noticeTextOf`).
 
 ## Obrazovka „Probíhá údržba“ a pokusy o připojení
 
+M4.15: po úspěšném připojení zmizí (`fadeOut`, 250 ms), až když je svět za ní zase hotový
+([client-render-world.md](client-render-world.md)).
+
 Spojení (`ZoneConnection`) přejde do **režimu údržby**, když server odmítne vstup kódem 4010,
 když před zavřením spojení pošle `error` 4010 (údržba v čase T i SIGTERM), nebo když po `error`
 4010 spadne socket (pak klient ukončí znovupřipojování SDK k místu odchodem z `onDrop`, protože

@@ -9,6 +9,9 @@
  * controller hands it to the app); without a valid name it shows the usage line.
  * M5.1 (docs/milestones/M5.1.md §3.4): `/gm event start <id>` (the `event.` prefix is added when
  * missing), `/gm event stop`, `/gm event xp <factor|off>` (`1,5` or `1.5`, one decimal).
+ * M4.15 (docs/milestones/M4.15.md §6.2): `/gm super <rychlost|zdravi|rana|vse> [on|off]` and
+ * `/gm super off`: the staff test mode. Without on/off it toggles, which needs the current state:
+ * the parser only names the switch (`gm_super`), the controller builds the command.
  */
 import {
   CHAT_LIMITS,
@@ -19,6 +22,7 @@ import {
   type ChatPayload,
   type GmCommandPayload,
 } from '@ronnage/protocol';
+import type { SuperSwitch } from '../admin/super-mode';
 import type { MessageParams } from '../i18n/translator';
 
 /** The channel plain text goes to (the pill left of the input). */
@@ -46,6 +50,8 @@ export type ChatIntent =
   /** `/gm` or `/gm help`. */
   | { kind: 'gm_help' }
   | { kind: 'gm'; payload: GmCommandPayload }
+  /** M4.15 `/gm super …`: `on` null = toggle. */
+  | { kind: 'gm_super'; target: SuperSwitch | 'all'; on: boolean | null }
   /** M4.8 `/sednout`, `/sit` (toggle: `sit` null) and `/vstat` (stand up: `sit` false). */
   | { kind: 'sit'; sit: boolean | null }
   /** M7 `/assist Jméno`: take the named player's target. */
@@ -162,6 +168,7 @@ export function parseGmCommand(rest: string): ChatIntent {
   const word = head.toLocaleLowerCase('cs');
   if (word === '' || word === 'help') return { kind: 'gm_help' };
   if (word === 'event') return parseGmEventCommand(args);
+  if (word === 'super') return parseGmSuperCommand(args);
   const cmd = Object.hasOwn(GM_WORDS, word) ? GM_WORDS[word] : undefined;
   if (!cmd) return { kind: 'notice', i18nKey: 'ui.gm.unknown', params: { command: head } };
   const usage: ChatIntent = {
@@ -261,4 +268,50 @@ export function parseGmEventCommand(rest: string): ChatIntent {
   }
   const parsed = GmCommandSchema.safeParse(payload);
   return parsed.success ? { kind: 'gm', payload: parsed.data } : usage;
+}
+
+/** M4.15 `/gm super` words (compared without diacritics) -> switch. */
+const SUPER_WORDS: Readonly<Record<string, SuperSwitch | 'all'>> = {
+  rychlost: 'speed',
+  speed: 'speed',
+  zdravi: 'health',
+  health: 'health',
+  rana: 'oneHit',
+  hit: 'oneHit',
+  vse: 'all',
+  all: 'all',
+};
+const ON_OFF_WORDS: Readonly<Record<string, boolean>> = {
+  on: true,
+  zap: true,
+  zapnout: true,
+  off: false,
+  vyp: false,
+  vypnout: false,
+};
+
+/** `/gm super <switch> [on|off]` or `/gm super <on|off>` (the part after `/gm super`). */
+export function parseGmSuperCommand(rest: string): ChatIntent {
+  const usage: ChatIntent = {
+    kind: 'notice',
+    i18nKey: 'ui.gm.usage',
+    usageKey: 'ui.gm.help_super',
+  };
+  const plain = rest
+    .normalize('NFD')
+    .replace(/\p{M}+/gu, '')
+    .toLocaleLowerCase('cs')
+    .trim();
+  const [first = '', second, ...more] = plain.split(/\s+/u);
+  if (more.length > 0) return usage;
+  const onOff = (word: string) => (Object.hasOwn(ON_OFF_WORDS, word) ? ON_OFF_WORDS[word] : null);
+  if (second === undefined) {
+    const all = onOff(first);
+    if (all !== null && all !== undefined) return { kind: 'gm_super', target: 'all', on: all };
+  }
+  const target = Object.hasOwn(SUPER_WORDS, first) ? SUPER_WORDS[first] : undefined;
+  if (!target) return usage;
+  if (second === undefined) return { kind: 'gm_super', target, on: null };
+  const on = onOff(second);
+  return on === null || on === undefined ? usage : { kind: 'gm_super', target, on };
 }

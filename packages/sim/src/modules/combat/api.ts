@@ -144,12 +144,14 @@ export function startAutoAttack(
 /**
  * Ends the auto-attack (if any): removes AutoAttack, stops an approach path planned by `combat`
  * (`stopMoving`, only when `MovePath.by === 'combat'`), emits `combat.auto_attack_stopped`.
- * Returns false when it was not attacking. Target stays selected.
+ * Returns false when it was not attacking. Target stays selected. M4.13: `unreachable` marks a chase
+ * that ended because there is no way to the target.
  */
 export function stopAutoAttack(
   ctx: SimContext,
   attacker: EntityId,
   reason: AutoAttackStopReason,
+  options: { unreachable?: boolean } = {},
 ): boolean {
   const { world, bus } = ctx;
   if (!world.exists(attacker)) return false;
@@ -157,7 +159,12 @@ export function stopAutoAttack(
   if (!current) return false;
   world.remove(attacker, AutoAttack);
   if (world.get(attacker, MovePath)?.by === COMBAT_MODULE_ID) stopMoving(ctx, attacker, 'halted');
-  bus.emit('combat.auto_attack_stopped', { entity: attacker, target: current.target, reason });
+  bus.emit('combat.auto_attack_stopped', {
+    entity: attacker,
+    target: current.target,
+    reason,
+    ...(options.unreachable === true ? { unreachable: true as const } : {}),
+  });
   return true;
 }
 

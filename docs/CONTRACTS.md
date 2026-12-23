@@ -487,10 +487,11 @@ dmg, crit, miss, killed}`. Reach = `attackRange + balance.combat.range_tolerance
   `spawn.mob_killed {entity, templateId, killer, x, z, xp, sp}` (XP/SP applied in M4),
   `spawn.mob_removed {entity, templateId}` (right before `destroyEntity`). Respawn after the
   template's `respawn_s` as a **new entity** (new id) at a random walkable point of the slot area.
-- **`ai` (new):** component `Brain {state: 'idle'|'engaged'|'returning', homeX, homeZ,
-nextThinkMs, nextWanderMs, enemy}`; profiler section `AI_THINK_SECTION`. Wander near home,
+- **`ai` (new):** component `Brain {state: 'idle'|'engaged'|'returning'|'fleeing' (M7), homeX,
+homeZ, nextThinkMs, nextWanderMs, enemy, fleeUntilMs (M7), scared, provokedAtMs (M4.13)}`; profiler section `AI_THINK_SECTION`. Wander near home,
   aggressive mobs aggro the nearest living player within `aggro_range`, every mob fights back
-  when hit, leash beyond `leash_range` → walk home, full heal, idle.
+  when hit, leash beyond `leash_range` → walk home, idle. Since M4.13 (ADR 0046) only strong mobs
+  (`rank: rare`, `ai.leash_reset`) heal to full there; the rest keep their wounds (M4.13 section).
 
 ### Server adapter (`apps/server`, M3)
 
@@ -849,8 +850,8 @@ the server `path` (`SelfMotion.intend(seq)`, `PENDING_TIMEOUT_S` 2 s); a partial
 marker at the clicked point and shows `ui.world.partial_path`. A `move_rejected` only clears the
 pending intent: the drawn figure keeps what it was doing (a running path is followed to its end, a
 standing figure stays put). Camera yaw is unclamped and wrapped
-into `(-π, π]` (360° orbit with right-drag / `Q`/`E`); the pitch tilts within 20°–89°
-(vertical right-drag / `↑`/`↓`, `CameraRig.tilt`, default 45°). Ground `ford` and `signpost` props are
+into `(-π, π]` (360° orbit with right-drag / `Q`/`E`); the pitch tilts within 10°–90°
+(M4.14, 20°–89° before; vertical right-drag / `↑`/`↓`, `CameraRig.tilt`, default 45°). Ground `ford` and `signpost` props are
 rendered from the bundle (boards with `t(label_key)`), mob model `critter`.
 
 ### Tools (M4.2)
@@ -1035,14 +1036,14 @@ as the class defaults. `CharacterRecord.appearance` is read by both repositories
 
 ### Content v6 (`CONTENT_FORMAT_VERSION = 6`)
 
-| File                                                               | Contract                                                                                                                                                                                                                                                                                                      |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `content/appearance.yaml` → `bundle.appearance`                    | `slots[{id, kind: body\|part\|tint, name_key, target?}]` (order = UI = wire order), `options{slot: [{id, name_key, classes?, deprecated, model? \| parts? \| parts_by_body? \| color?}]}`, `outfits{id: {parts_by_body}}`. Ids never removed                                                                  |
-| class `appearance`                                                 | `{color, outfit, weapon?, offhand?, attack_anim: melee\|cast, defaults: {slot: option}}`                                                                                                                                                                                                                      |
-| `content/assets.yaml` → `bundle.assets`                            | licence manifest: `budget {total_bytes, first_entry_bytes}`, `packs{id: {title, author, url, license: CC0-1.0\|OFL-1.1, license_quote, downloaded, archives[{file, sha256}], evidence}}`, `files{asset.id: {file, kind, pack, sources, sha256, bytes, max_bytes, group: lobby\|world\|lazy, clips?, notes?}}` |
-| `content/visuals/characters.yaml`, `world.yaml` → `bundle.visuals` | which asset draws what: animation clips per logical clip, gear sockets, creatures per mob model, animation rules; terrain layers per ground type, water, props per prop model                                                                                                                                 |
-| `content/licenses/*.txt`                                           | committed copies of the download evidence (URL, time, licence quote, archive sha256)                                                                                                                                                                                                                          |
-| map prop `ruin_tower`                                              | appended to `PROP_MODELS`; one on the rocky slope (blocked footprint), see `docs/maps.md`                                                                                                                                                                                                                     |
+| File                                                               | Contract                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `content/appearance.yaml` → `bundle.appearance`                    | `slots[{id, kind: body\|part\|tint, name_key, target?}]` (order = UI = wire order), `options{slot: [{id, name_key, classes?, deprecated, model? \| parts? \| parts_by_body? \| color?}]}`, `outfits{id: {parts_by_body}}`. Ids never removed                                                                                      |
+| class `appearance`                                                 | `{color, outfit, weapon?, offhand?, attack_anim: melee\|cast, defaults: {slot: option}}`                                                                                                                                                                                                                                          |
+| `content/assets.yaml` → `bundle.assets`                            | licence manifest: `budget {total_bytes, first_entry_bytes}`, `packs{id: {title, author, url, license: CC0-1.0\|OFL-1.1\|LicenseRef-RonnAge, license_quote, downloaded, archives[{file, sha256}], evidence}}`, `files{asset.id: {file, kind, pack, sources, sha256, bytes, max_bytes, group: lobby\|world\|lazy, clips?, notes?}}` |
+| `content/visuals/characters.yaml`, `world.yaml` → `bundle.visuals` | which asset draws what: animation clips per logical clip, gear sockets, creatures per mob model, animation rules; terrain layers per ground type, water, props per prop model                                                                                                                                                     |
+| `content/licenses/*.txt`                                           | committed copies of the download evidence (URL, time, licence quote, archive sha256)                                                                                                                                                                                                                                              |
+| map prop `ruin_tower`                                              | appended to `PROP_MODELS`; one on the rocky slope (blocked footprint), see `docs/maps.md`                                                                                                                                                                                                                                         |
 
 content-build checks (`tools/content-build/src/appearance.ts` `checkAppearance`): exactly one
 `body` slot and it is first; unique slot ids; every slot has options and no options of unknown
@@ -1070,7 +1071,10 @@ immutable`, `model/gltf-binary` for `.glb`, `image/webp`, gzip; `/CREDITS.md` is
 - Procedural fallback for every entity (while loading, on errors, always on quality `low`).
 - Commands: `pnpm assets:build` (local only, needs `assets/vendor/`, extracts into
   `RONNAGE_ASSET_SCRATCH` outside the repo, deterministic), `pnpm assets:check` (in `pnpm check`
-  and CI, no vendor), `pnpm assets:credits`.
+  and CI, no vendor), `pnpm assets:credits`. M4.15: `pnpm assets:icons -- --from <dir> --kind item|skill`
+  (PNG folder → `game/icons/{item,skill,ui}/*.webp`, `recipes/icons.yaml`, manifest, evidence, credits; no
+  vendor). Ids `asset.icon_item_<id>`, `asset.icon_skill_<id>`, `asset.icon_ui_<name>`; optional pack field
+  `own: true` = the project's own work. An item or skill without an icon is a `content:check` warning.
 - Package **`@ronnage/asset-pipeline`** (`tools/asset-pipeline`, vitest project
   `asset-pipeline`, `$P vitest run --project asset-pipeline`): CLI `src/cli.ts
 build|check|credits [--only <recipe>,...]` behind the `pnpm assets:*` commands; exports
@@ -3307,9 +3311,9 @@ supported (README "Před nasazením M4.9 + M4.10 + M4.11 + M4.12 + M6.2").
   minimap at `top: 8px; right: 8px` with the area name and buttons on a plinth under the ring;
   horizontal mirrored HP/MP gauges above the action bar (`gauge-hp`/`gauge-mp`, `role=meter`,
   `LOW_HP_PCT` 30 with a screen-edge `.low-hp-vignette`) with the level medallion between them;
-  window buttons `nav.hud-menu` (`hud-menu-<id>`: inventory, character, skills, map; one row in a
-  frame attached to the bar's right end, key badges, own tooltip `.hud-menu__tip` with the bound
-  key, bag fill on the inventory button, `aria-pressed`); world labels under a HUD piece get
+  window buttons `nav.hud-menu` (`hud-menu-<id>`: inventory, character, skills, map; since M4.14 only
+  character, skills, map; one row in a frame attached to the bar's right end, key badges, own tooltip `.hud-menu__tip` with the bound
+  key, bag fill on the inventory button (M4.14: on the character button), `aria-pressed`); world labels under a HUD piece get
   `label--under-hud` (`WorldView.setLabelOccluders`, rectangles from `ui/hud-occluders.ts`);
   `WorldHud.setStatusBoxVisible` (hidden box stays a live region, menu button dot when not
   connected).
@@ -3507,6 +3511,108 @@ list (`tabAfterKey`).
   derived from `RONNAGE_E2E_MODERATION_CMD`: last word `moderation` → `reports`,
   `…/moderation.js` → `…/reports.js`, else the pnpm script).
 - **Load test**: `gm_player`, `gm_bug_reports`, `gm_bug_report` are registered as ignored.
+
+## M4.13 contracts: wounded mobs, more wildlife, wider HUD (protocol v10 unchanged, content v12, no migration, settings v6)
+
+Spec [docs/milestones/M4.13.md](milestones/M4.13.md) (§10 results), decision
+[ADR 0046](adr/0046-wounded-mobs.md). Status: done, waiting for the release.
+
+- **`CONTENT_FORMAT_VERSION` 11 → 12:** new REQUIRED `balance.ai.chase {provoked_s 0–30,
+max_leash_factor 1–3, evade_after_s 0–30, evade_level_gap ≥ 1}` (`AiChaseRulesSchema`); optional mob `ai.leash_reset: boolean` (strong mob:
+  gives up at `leash_range`, heals to full, ignores hits until home; always true for `rank: rare`);
+  mob `ai.flee.distance_m` at most 12 (was 40).
+- Balance: `regen.mob_hp_pct_per_s` 0.1 → 0.05, `ai.chase {4, 1.5, 4, 3}`, `flee.distance_m` 8 everywhere.
+- **`ai` (sim):** ordinary mobs never heal at once; they follow a live fight up to `leash_range ×
+max_leash_factor`, take fright at most once per fight (`flee.distance_m`, then back to the last
+  living attacker) and, on the way home, a hit, taunt or debuff within `leash_range` re-engages them.
+  `resetsOnLeash(template)` is the only strong-mob rule. `combat` retries a failed approach once with
+  the target's own position, so a scare never ends the player's auto-attack. No new event or error.
+- **Evade:** an ordinary mob at least `evade_level_gap` levels above an enemy it could not strike for
+  `evade_after_s` heals to full and ignores hits until home when the fight ends at the leash or because
+  no way leads to that enemy (`combat.auto_attack_stopped.unreachable`, sim only, not on the wire).
+  `ai` now depends on `progression` (`Level`).
+- **Loot rights:** healed HP shrink every claim of `DamageTally` proportionally (`loot/tally.ts`), so the
+  tally always sums to the HP that players' damage still leaves missing.
+- **`content:check`, circle spawns** (`checkWorldRules`, `tools/content-build/src/maps/world-checks.ts`):
+  centre walkable and reachable from the spawn point, ≥ 60 % of the circle walkable; a passive mob ≥ 4 m from
+  a town and ≥ 10 m from a waystone or respawn point; an aggressive one ≥ 25 m from both and ≥ 80 m from
+  Lipovec; at most 600 mobs per zone. `zone.greenhollow` has 565.
+- **Client:** `render/waystone-labels.ts` (nameplate over a waystone, declutter ids −1 − index),
+  `admin/item-picker-model.ts` + `ui/admin/item-picker.ts` (the item picker of „Dát předmět“, still
+  `gm_command give`), layout tokens `--row-width`, `--chat-w`, `--chat-h` (docs/modules/client-hud.md).
+- **Client, mouse through the HUD:** an element with `data-world-through` (`input/world-through.ts`, the
+  chat's `.chat__list`) hands presses, right drags and the wheel on its empty area to the world while its
+  content does not overflow. `label--under-hud` now hides a world label completely.
+- i18n: `ui.waystone_label.*`, `ui.admin.picker.*`
+  (`tools/content-build/src/play-comfort-i18n-keys.ts`), eleven new `mob.*.name`.
+- Client storage unchanged (the larger chat has a fixed size).
+
+## M4.14 contracts: character window, lobby screens, camera 10–90° (client only: protocol v10, content v12 of M4.13, no migration, settings v6)
+
+Spec [docs/milestones/M4.14.md](milestones/M4.14.md), decision
+[ADR 0047](adr/0047-character-window-camera-tilt.md). No message, HTTP route, DB column, content field
+or settings field changes; the key actions `character`, `inventory` and `map` stay, so rebound keys and
+the stored map fog keep working.
+
+- **Character window** (`apps/client/src/ui/character-window/`, `createCharacterWindow`): non-modal HUD
+  window `character-window` with stats, live figure and bag; replaces the stats panel (M4) and the
+  inventory overlay (M5). `App.toggleCharacterWindow('character' | 'bag' | 'button')`,
+  `closeCharacterWindow()`; `toggleStats`, `toggleInventory` and `bar-drag-bridge.ts` are gone. It sends
+  the existing `item_equip`, `item_unequip`, `item_move`, `item_use`, `item_destroy` (one at a time) and
+  `hotbar_set` through the bar; an item the class or level rules out is refused locally with the server's
+  text (`error.inventory.wrong_class`, `error.inventory.level_too_low {level}`).
+- **Esc order:** overlay → game menu → skill book → character window → target → menu.
+- **`createCharacterPreview`** options `framing: 'lobby' | 'window'`, `maxFps`, `animate`,
+  `onContext(available)` (WebGL context lost / restored); subject field `equipped` (`EquippedGear`);
+  methods `setActive(boolean)` and `faceFront(now?)`. At most two WebGL contexts in the world.
+- **Guide:** `TutorialHudOptions.panelOpen(panel)`: an `open_panel` step that starts with its panel open is
+  done at once.
+- **Camera:** `CameraRig` limits 10°/90°, up vector from yaw and pitch, `setGround` lifts, then pulls in,
+  `setWalls` (`WorldScene.wallsOnRay`) does the same for buildings below 25° and rises in front of a wall
+  right behind the character (`WALL_VIEW_M`).
+- **Map key:** `WorldInputTarget.mapOpen()`; `WorldAtlasOptions.isMapKey`, `WorldAtlas.setMapKey`;
+  `onForget` / `forgetFog` / `ui.nav.map_forget` removed.
+- **Lobby:** `ui/lobby/select-view.ts`, `create-view.ts`; test ids `lobby-select`, `lobby-create`,
+  `lobby-card`, `lobby-new`, `lobby-enter`, `lobby-create-{class,look,name,submit}`, `lobby-back`,
+  `lobby-delete`.
+- **i18n:** `ui.character_window.*`, `ui.lobby_card.*`, `ui.lobby_create.*`, required list
+  `tools/content-build/src/character-lobby-i18n-keys.ts`.
+
+## M4.15 contracts: long walks, staff super mode (protocol v10 additions, content v12 unchanged, no migration)
+
+Spec [docs/milestones/M4.15.md](milestones/M4.15.md), decision
+[ADR 0048](adr/0048-long-walks.md). Server and sim part; the client part is in the client module docs.
+
+- **Protocol, additive** (`src/route.ts`, `src/super-mode.ts`): `path.route {x, z, remainingM}` (the points
+  are one leg of a longer walk), `path.extended: true` (next leg under the same `seq`; without `route` the
+  last one), `route_ended {seq, reason: combat | interrupted, i18nKey}` (owner only; the character finishes
+  its leg). `gm_command super_mode {speed?, health?, oneHit?}`, `super_state {speed, health, oneHit,
+speedFactor}` (staff, after every `self` and in the step of a change, before `steer_ack`), reject reasons
+  `super_nothing`, `super_unavailable`. `move_rejected too_far` and `path.partial` no longer happen for a
+  player's `move_to` with today's content.
+- **Content (optional parts):** `balance.movement.route` (absent = the limits of M4.2) and
+  `moderation.gm.super_speed_factor` (default 3). `content:check` (`route-rules.ts`): `direct_length_m` and
+  `leg_min_m` ≤ `max_path_length_m`, `overlap_m` < `refill_min_m`, legs long enough at walk × run × super
+  speed, `max_length_m` ≥ twice the diagonal of every zone.
+- **Shared:** `SPEED_FACTOR_LIMITS` (0.1–6) and `composeSpeedMps` (`src/speed.ts`): sim and client multiply
+  `((1 × effects) × gm) × locomotion`. `SPEED_FACTOR_RANGE` of the sim is gone.
+- **Sim:** `spatial.routeGraph`; `movement`: `PlanMoveOptions.allowRoute` (own `move_to` only),
+  `MovePath.route`, system `movement.route` (`update` 2), events `movement.extended`,
+  `movement.route_ended`, `endRoute`, `prepareNavigation`; `vitals`: `setEndless`, `setOneHit`, `lethalHit`;
+  `gm`: system command `gm.super`, component `gm.super`, event `gm.super_changed`; `gm` now depends on
+  `vitals`.
+- **Walk without an owner:** a takeover and the start of a combat-logout linger queue `movement.stop`
+  (`endOwnWalk`; not while casting); a reconnection keeps the walk, the page still knows its `seq`.
+- **Server:** `rooms/zone-super.ts` (`ZoneSuper`); audit command `super_mode` (params = resulting state,
+  automatic switch-off with `by: left | role_lost`). `prepareNavigation` runs in `onCreate`.
+- **Metrics:** `ronnage_path_searches_total{result}` gains `route` (a click that started a long walk) and
+  `leg` (a next leg, no click). New: `ronnage_route_search_duration_ms{zone}`,
+  `ronnage_path_search_tick_ms{zone}` (all searches of one tick), `ronnage_route_length_m{zone}`,
+  `ronnage_routes_ended_total{reason}`, `ronnage_super_mode_active{switch: speed|health|one_hit}`,
+  `ronnage_super_kills_total`.
+- **Tools:** `sim:run -- --scenario walkers --far`, `--scenario steer --super-factor 3`, invariant
+  `route_state_valid`; `loadtest -- --far` (fails on `busy`, `too_far`, `detour`, `unreachable`, an
+  `interrupted` route and a stop before the destination; prints tick p95 and search time per tick p95).
 
 ## Commands
 

@@ -32,6 +32,8 @@ function parseSelector(selector: string): Compound[] {
 export interface FakeEvent {
   type: string;
   key?: string;
+  shiftKey?: boolean;
+  timeStamp?: number;
   preventDefault(): void;
 }
 
@@ -121,6 +123,21 @@ export class FakeElement {
     return this.parent;
   }
 
+  get parentNode(): FakeElement | null {
+    return this.parent;
+  }
+
+  /** M4.13: what CSS2DObject reads when it is removed (render/waystone-labels.test.ts). */
+  get ownerDocument() {
+    return { defaultView: { Element: FakeElement } };
+  }
+
+  remove(): void {
+    if (!this.parent) return;
+    this.parent.children = this.parent.children.filter((child) => child !== this);
+    this.parent = null;
+  }
+
   /** True when `node` is this element or below it (walks the live children, not `parent`). */
   contains(node: FakeElement | null): boolean {
     if (!node) return false;
@@ -177,6 +194,7 @@ export class FakeElement {
   }
 
   replaceChildren(...nodes: FakeElement[]): void {
+    for (const child of this.children) child.parent = null;
     this.children = [];
     this.ownText = '';
     this.append(...nodes);
@@ -184,6 +202,11 @@ export class FakeElement {
 
   addEventListener(type: string, listener: Listener): void {
     this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+  }
+
+  removeEventListener(type: string, listener: Listener): void {
+    const kept = (this.listeners.get(type) ?? []).filter((entry) => entry !== listener);
+    this.listeners.set(type, kept);
   }
 
   dispatch(type: string, init: Partial<FakeEvent> = {}): void {

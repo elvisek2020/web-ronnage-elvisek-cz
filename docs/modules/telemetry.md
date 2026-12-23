@@ -52,6 +52,10 @@ ze zóny nepočítají (rozjezd účtu už proběhl nebo byl opuštěn). Konstru
 pásma, obě příčiny, všech šest kroků, všechny oblasti zóny + `none`), takže Grafana ukazuje nulu
 místo „no data“.
 
+**Super režim správců (M4.15).** Kdo ho zapnul, zmizí z trychtýře do konce sezení, i když ho hned
+vypne (`ZoneTelemetry.superUsed`). Dokud je některý přepínač zapnutý, nepočítají se jeho postupy
+na úroveň do pásem ani jeho poloha do teplotní mapy; v počtu hráčů podle oblastí zůstává.
+
 ## Vzorkování a teplotní mapa
 
 Každých `TELEMETRY_SAMPLE_INTERVAL_S` (výchozí 10 s, první vzorek jeden interval po prvním

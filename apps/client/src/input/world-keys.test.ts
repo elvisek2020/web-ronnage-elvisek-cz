@@ -11,8 +11,11 @@ import {
 import { SteerController } from './steer-controller';
 import { moveAxesOf } from './steer-keys';
 
-const WORLD: WorldKeyState = { enabled: true, overlayOpen: false };
-const OVERLAY: WorldKeyState = { enabled: true, overlayOpen: true };
+const WORLD: WorldKeyState = { enabled: true, mapOpen: false };
+/** The real state while the map is open: the open overlay turns `App.inWorld` off (M4.14 §2). */
+const MAP: WorldKeyState = { enabled: false, mapOpen: true };
+/** Another overlay or the game menu is open, or the connection is lost. */
+const OFF: WorldKeyState = { enabled: false, mapOpen: false };
 
 function key(code: string, extra: Partial<WorldKeyEvent> = {}): WorldKeyEvent {
   return {
@@ -73,7 +76,7 @@ describe('WorldKeys presses', () => {
     expect(keys.keyDown(key('KeyF', { altKey: true }), WORLD).presses).toEqual([]);
     expect(keys.keyDown(key('KeyF', { metaKey: true }), WORLD).presses).toEqual([]);
     expect(keys.keyDown(key('KeyF', { typing: true }), WORLD).presses).toEqual([]);
-    expect(keys.keyDown(key('KeyF'), { enabled: false, overlayOpen: false }).presses).toEqual([]);
+    expect(keys.keyDown(key('KeyF'), OFF).presses).toEqual([]);
   });
 
   it('prevents the default of Tab, arrows and the minimap zoom keys only', () => {
@@ -163,10 +166,10 @@ describe('WorldKeys movement holds (M4.6)', () => {
     expect(keys.holding('move_forward')).toBe(true);
   });
 
-  it('an overlay clears held movement keys and reports it', () => {
+  it('the open map clears held movement keys and reports it', () => {
     const { keys } = router();
     keys.keyDown(key('KeyA'), WORLD);
-    const decision = keys.keyDown(key('KeyF'), OVERLAY);
+    const decision = keys.keyDown(key('KeyF'), MAP);
     expect(decision.moveChanged).toBe(true);
     expect(keys.holding('move_left')).toBe(false);
   });
@@ -252,27 +255,74 @@ describe('WorldKeys while typing in the chat (M4.7)', () => {
   });
 });
 
-describe('WorldKeys with an overlay open', () => {
+describe('WorldKeys while the world map is open (M4.14)', () => {
   it('only processes the map key and clears the holds', () => {
     const { keys } = router();
     keys.keyDown(key('ShiftLeft'), WORLD);
-    const decision = keys.keyDown(key('KeyF'), OVERLAY);
+    const decision = keys.keyDown(key('KeyF'), MAP);
     expect(decision.presses).toEqual([]);
     expect(decision.runHoldChanged).toBe(true);
     expect(keys.holding('run_hold')).toBe(false);
-    expect(keys.keyDown(key('KeyM'), OVERLAY)).toEqual({
+    expect(keys.keyDown(key('KeyM'), MAP)).toEqual({
       preventDefault: true,
       presses: ['map'],
       runHoldChanged: false,
       moveChanged: false,
     });
-    expect(keys.keyDown(key('KeyQ'), OVERLAY).presses).toEqual([]);
+    for (const code of ['KeyQ', 'KeyC', 'KeyK', 'KeyI', 'KeyW', 'Digit1', 'Equal', 'ArrowUp']) {
+      const other = keys.keyDown(key(code), MAP);
+      expect(other.presses).toEqual([]);
+      expect(other.preventDefault).toBe(false);
+    }
     expect(keys.holding('camera_left')).toBe(false);
+    expect(keys.holding('move_forward')).toBe(false);
+  });
+
+  it('opens and closes ten times in a row', () => {
+    const { keys } = router();
+    let open = false;
+    for (let press = 1; press <= 20; press++) {
+      if (keys.keyDown(key('KeyM'), open ? MAP : WORLD).presses.includes('map')) open = !open;
+      keys.keyUp('KeyM');
+      expect(open).toBe(press % 2 === 1);
+    }
+  });
+
+  it('ignores auto-repeat (a held key does not flicker), modifiers and typing', () => {
+    const { keys } = router();
+    expect(keys.keyDown(key('KeyM', { repeat: true }), MAP).presses).toEqual([]);
+    expect(keys.keyDown(key('KeyM', { ctrlKey: true }), MAP).presses).toEqual([]);
+    expect(keys.keyDown(key('KeyM', { metaKey: true }), MAP).presses).toEqual([]);
+    expect(keys.keyDown(key('KeyM', { altKey: true }), MAP).presses).toEqual([]);
+    expect(keys.keyDown(key('KeyM', { typing: true }), MAP).presses).toEqual([]);
+  });
+
+  it('follows a rebinding, also to the keys the map viewport uses', () => {
+    for (const code of ['KeyN', 'Equal', 'Minus', 'Home', 'ArrowLeft']) {
+      const { keys } = router({
+        map: [code, null],
+        minimap_zoom_in: [null, null],
+        minimap_zoom_out: [null, null],
+        camera_left: [null, null],
+      });
+      expect(keys.keyDown(key('KeyM'), MAP).presses).toEqual([]);
+      expect(keys.keyDown(key(code), MAP)).toMatchObject({
+        presses: ['map'],
+        preventDefault: true,
+      });
+    }
+    const { keys } = router({ map: ['KeyN', 'KeyM'] });
+    expect(keys.keyDown(key('KeyM'), MAP).presses).toEqual(['map']);
   });
 
   it('does not prevent Tab (the overlay keeps focus inside)', () => {
     const { keys } = router();
-    expect(keys.keyDown(key('Tab'), OVERLAY).preventDefault).toBe(false);
+    expect(keys.keyDown(key('Tab'), MAP).preventDefault).toBe(false);
+  });
+
+  it('under another overlay the map key does nothing', () => {
+    const { keys } = router();
+    expect(keys.keyDown(key('KeyM'), OFF)).toMatchObject({ presses: [], preventDefault: false });
   });
 });
 

@@ -8,7 +8,7 @@
  * 2. `skill_use iron_skin` -> own `effects` with the buff, `cooldowns` has iron_skin; an immediate
  *    second use -> `skill_rejected {cooldown}` (with the request's `seq`).
  * 3. The buff leaves the own `effects` within `duration_s` + 1.5 s.
- * 4. In the beginner meadow it attacks a passive mob (moss beetles first: longears flee); once the
+ * 4. In the beginner meadow it attacks a passive mob (moss beetles first: longears take fright); once the
  *    auto-attack swings (warden reach 1.8 m < 2.5 m skill range) `skill_use heavy_blow` -> a
  *    `combat_events` entry with `skill: 'skill.heavy_blow'` and `src` = self (a miss is retried
  *    after the cooldown, at most 3 tries); an immediate repeat -> `skill_rejected {cooldown}`.
@@ -63,7 +63,7 @@ export const SKILLS_CONTENT = {
   gcdS: 1,
   /** classes/warden.yaml combat.attack_range: below the heavy blow range, so a swing = in reach. */
   wardenAttackRangeM: 1.8,
-  /** Beginner mobs in preference order (field longears flee at low HP, M7.md §6.3). */
+  /** Beginner mobs in preference order (field longears take fright once at low HP, M4.13). */
   preferredMobs: ['mob.moss_beetle'],
 } as const;
 

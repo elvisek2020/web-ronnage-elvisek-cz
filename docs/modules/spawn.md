@@ -156,3 +156,18 @@ cestou (`vitals.died.killer` = sesilatel → `spawn.mob_killed`).
   modely `snake`, `frog`, `wasp`, `stag`, `deer`, `fox`, `bull` a stávající; vzácní (`rank: rare`)
   se objevují přes `ZoneSpawn.rare`, minibos `stoneback_colossus` je samostatný spawn s `count: 1`
   a `respawn_s: 600`.
+
+## M4.13 ([M4.13 §3](../milestones/M4.13.md))
+
+- Kód modulu se nemění. `zone.greenhollow` má 565 mobů (dřív 325, strop 600 hlídá `content:check`):
+  přibylo 89 kruhových spawnů (`center` + `radius`, `docs/maps.md`) a 11 mírumilovných šablon na
+  stávajících modelech. V úžlabině `brook_frog`, `pasture_piglet`, `linden_roe`, `hedge_fox`
+  a `linden_buck` (úrovně 1–4), v regionech `shore_doe`, `mist_croaker`, `dusk_doe`,
+  `alder_nibbler`, `barrow_vole` a `cinder_beetle` (úrovně 9–17).
+- Nové spawny jsou v seznamu zóny **na konci**, takže sloty 0–324 mají stejný index jako dřív.
+- Pravidla kruhů (dosažitelnost, podíl průchozí plochy, odstupy od osad, kamenů a bodů oživení)
+  hlídá `checkWorldRules` v `tools/content-build/src/maps/world-checks.ts`.
+- Testy nad skutečným obsahem: `tools/sim-runner/src/density.test.ts` (hustota, moby uvnitř kruhů
+  a na dosažitelných buňkách, bez hráčů spí aspoň 95 % mobů) a `beginner.test.ts` (postava stejné
+  úrovně bez výbavy a dovedností porazí nové moby úrovní 1–3 s aspoň polovinou HP a srnce
+  úrovně 4 přežije).

@@ -14,6 +14,8 @@ pnpm --filter @ronnage/sim-runner run start -- --scenario steer   # bez content 
 pnpm --filter @ronnage/sim-runner run start -- --scenario skills  # M7: dovednosti
 pnpm --filter @ronnage/sim-runner run start -- --scenario invasion  # M5.1: invaze na město
 pnpm sim:run -- --scenario world --ticks 3000 --max-tick-p99-ms 30  # M6.2: svět 1 km, 300 chodců
+pnpm sim:run -- --scenario walkers --far --walkers 100              # M4.15: dlouhé cesty po celé zóně
+pnpm sim:run -- --scenario steer --super-factor 3                   # M4.15: řízení v super režimu
 pnpm --filter @ronnage/sim-runner run start -- --help
 ```
 
@@ -40,6 +42,11 @@ dřív než po `cooldown_s` a žádný začátek dovednosti, tj. `skills.cast_st
 okamžité dovednosti, dřív než `balance.skills.gcd_s` po předchozím začátku), `effects_capped`
 (nejvýš `max_effects_per_entity` efektů) a `cast_not_moving` (sesílající entita nejde po
 `MovePath` a aktivně se neřídí).
+
+Od M4.15 (ADR 0048) hlídá každý scénář i `route_state_valid`: dlouhá cesta patří jen vlastnímu
+`move_to`, její cíl je průchozí, index dalšího uzlu a odhad zbytku dávají smysl a žádná cesta nemá víc
+bodů než `max_waypoints`. Volba `--far` pošle chodce scénáře `walkers` na cíle po celé zóně, `--super-factor
+<1–4>` zapne chodcům scénáře `steer` super režim (`gm.super`) s danou rychlostí.
 
 Scénář `loot` navíc kontroluje invarianty inventáře (M5, ADR 0027 a 0028):
 `ledger_matches_inventory` (součet řádků účetní knihy = držení v DB a obraz simulace bez čekající

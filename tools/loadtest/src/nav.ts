@@ -145,6 +145,31 @@ export function pickWalkTarget(
   return { ...grid.spawn };
 }
 
+/** M4.15 `--far`: a destination nearer than this is no long walk. */
+const FAR_MIN_DISTANCE_M = 120;
+
+/**
+ * M4.15 `--far` (ADR 0048): reachable destinations over the whole zone: every waystone and the
+ * reachable point nearest to the centre of every area (areas with a blocked centre are skipped).
+ */
+export function farTargetsOf(content: ContentBundle, grid: BotGrid): Point[] {
+  const zone = content.zones[grid.zoneId];
+  if (!zone) return [];
+  const targets: Point[] = [];
+  for (const stone of zone.waystones ?? []) targets.push({ x: stone.x, z: stone.z });
+  for (const { rect } of zone.areas) {
+    targets.push({ x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 });
+  }
+  return targets.filter((target) => isReachable(grid, target.x, target.z));
+}
+
+/** Random far destination, at least `FAR_MIN_DISTANCE_M` away when there is any. */
+export function pickFarTarget(targets: readonly Point[], from: Point, random: Random): Point {
+  const far = targets.filter((t) => Math.hypot(t.x - from.x, t.z - from.z) >= FAR_MIN_DISTANCE_M);
+  const list = far.length > 0 ? far : targets;
+  return list[Math.min(list.length - 1, Math.floor(random() * list.length))] ?? from;
+}
+
 /** Millimetre precision keeps the wire payload short. */
 function round3(value: number): number {
   return Math.round(value * 1000) / 1000;

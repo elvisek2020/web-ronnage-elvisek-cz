@@ -19,7 +19,7 @@ import { E2eError, check, sleep, waitFor } from './assert';
 import { E2E_M2_PLAYERS, TIMEOUTS, e2ePassword, type E2ePlayer } from './config';
 import { E2eHttp, expectOk } from './http';
 import type { E2eOptions } from './m1';
-import { distance, formatPoint, pathEnd, walkTimeoutMs, type Point } from './movement';
+import { distance, formatPoint, pathEnd, walkTimeoutMs, type Point, walkGoal } from './movement';
 import { joinOptions, joinZone, type ZoneClient } from './zone';
 
 /** Fixed points of zone.greenhollow (M2.md §4.4); generator, content and this scenario agree. */
@@ -34,7 +34,7 @@ export const M2_POINTS = {
   snappedH1: { x: 36.25, z: 116.25 },
   /** East of the gate, AOI cell (3, 4), > 2 m inside it; the spawn is in cell (1, 4). */
   beyondAoi: { x: 104, z: 136 },
-  /** Rocky slope, far more than `max_target_distance_m` (80 m) in a straight line from the spawn. */
+  /** Rocky slope, 192 m in a straight line from the spawn: a long walk since M4.15 (ADR 0048). */
   farAway: { x: 230, z: 230 },
 } as const satisfies Record<string, Point>;
 
@@ -114,8 +114,11 @@ export async function requestMove(
     `${zone.label} gets path or move_rejected for move_to ${formatPoint(target)} (seq ${seq})`,
     TIMEOUTS.message,
     () => {
-      // M4.5: a re-timed path (`retimed: true`) repeats the seq of the plan it re-times.
-      const path = zone.paths.find((p) => p.seq === seq && p.retimed !== true);
+      // M4.5: a re-timed path (`retimed: true`) repeats the seq of the plan it re-times, and so
+      // does the next leg of a long walk (M4.15, `extended: true`).
+      const path = zone.paths.find(
+        (p) => p.seq === seq && p.retimed !== true && p.extended !== true,
+      );
       if (path) return { seq, path };
       const rejected = zone.moveRejections.find((r) => r.seq === seq);
       return rejected ? { seq, rejected } : undefined;
@@ -125,7 +128,7 @@ export async function requestMove(
 
 /** Waits until the character stands at the path's last point (own `moving` false). */
 async function walkAlong(joined: Joined, path: PathMessage): Promise<Point> {
-  const end = pathEnd(path.points);
+  const end = walkGoal(path);
   return waitFor(
     `${joined.zone.label} arrives at ${formatPoint(end)}`,
     walkTimeoutMs(path, TIMEOUTS.walkSlack),
@@ -225,18 +228,28 @@ export async function runM2(options: E2eOptions): Promise<void> {
       `C: got a path for the rejected move_to (seq ${blocked.seq})`,
     );
 
-    // 3b. Click far away: too far, the client shows the Czech notice for this key ------------
-    log('3b. move_to far away -> move_rejected too_far');
+    // 3b. M4.15 (ADR 0048): a far click is a long walk; `stop` ends it with its route ----------
+    log('3b. move_to far away -> path with a route; stop ends the whole walk');
     const far = await requestMove(zoneC, M2_POINTS.farAway);
     check(
-      far.rejected?.reason === 'too_far',
+      far.path?.route,
       `C: move_to ${formatPoint(M2_POINTS.farAway)} answered ` +
-        `${far.rejected ? `move_rejected ${far.rejected.reason}` : 'with a path'}, expected move_rejected too_far`,
+        `${far.rejected ? `move_rejected ${far.rejected.reason}` : 'with a path without a route'}, expected a long walk`,
     );
     check(
-      far.rejected.i18nKey === MOVE_REJECT_REASONS.too_far.i18nKey,
-      `C: move_rejected i18nKey ${far.rejected.i18nKey}, expected ${MOVE_REJECT_REASONS.too_far.i18nKey}`,
+      far.path.partial === undefined && far.path.route.remainingM > 190,
+      `C: long walk ${JSON.stringify(far.path.route)}, partial ${String(far.path.partial)}`,
     );
+    zoneC.zone.stop();
+    await sleep(TIMEOUTS.noPath);
+    const stopped = ownPosition(zoneC);
+    await sleep(TIMEOUTS.noPath);
+    const still = ownPosition(zoneC);
+    check(
+      stopped && still && !still.moving && distance(still, stopped) <= ARRIVAL_TOLERANCE_M,
+      `C: walks on after stop (${still ? formatPoint(still) : 'not in the state'})`,
+    );
+    check(zoneC.zone.routeEnds.length === 0, 'C: route_ended after an own stop');
 
     // 4. Click just inside the wall: snapped to the nearest walkable cell -------------------
     log('4. move_to inside the wall of H1 -> snapped path');

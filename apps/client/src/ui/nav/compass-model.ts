@@ -21,11 +21,17 @@ export const COMPASS_POINTS: ReadonlyArray<{ deg: number; key: string; major: bo
   { deg: 315, key: 'ui.nav.dir_nw', major: false },
 ];
 
-/** M6.2 adds `waystone`: the nearest known waystone (when the character does not stand at it). */
-export type CompassMarkerId = 'target' | 'town' | 'pin' | 'waystone';
+/**
+ * M6.2 adds `waystone`: the nearest known waystone (when the character does not stand at it), M4.15
+ * `route`: the end of the running walk (farther than `COMPASS_ROUTE_MIN_M`).
+ */
+export type CompassMarkerId = 'target' | 'town' | 'pin' | 'waystone' | 'route';
+
+/** M4.15: a nearer destination is in sight anyway (the marker on the ground). */
+export const COMPASS_ROUTE_MIN_M = 40;
 
 /** Marker priority for overlapping distance labels (first wins). */
-const MARKER_PRIORITY: readonly CompassMarkerId[] = ['target', 'pin', 'waystone', 'town'];
+const MARKER_PRIORITY: readonly CompassMarkerId[] = ['target', 'route', 'pin', 'waystone', 'town'];
 
 /** Minimum distance between two distance labels, as a fraction of the half width (~25 px). */
 export const COMPASS_DISTANCE_GAP = 0.14;
@@ -56,7 +62,7 @@ export interface CompassMarker {
   /** Rounded distance from the own character in metres. */
   distanceM: number;
   /**
-   * False when a more important marker (target > pin > town) sits closer than `distanceGap`:
+   * False when a more important marker (`MARKER_PRIORITY`) sits closer than `distanceGap`:
    * its distance label would overlap.
    */
   showDistance: boolean;

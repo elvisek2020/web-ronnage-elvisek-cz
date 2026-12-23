@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { createFog, revealAround } from '../nav/fog';
 import {
   ATLAS_MAX_ZOOM,
+  ATLAS_OPEN_ZOOM,
+  atlasClickAction,
   atlasLabels,
+  clampToViewport,
   clampView,
   exploredShare,
   fitScale,
@@ -12,6 +15,7 @@ import {
   maxZoomFor,
   nearWaystone,
   nearestCompassWaystone,
+  openingView,
   panBy,
   rangeBand,
   regionLabelAnchor,
@@ -164,9 +168,20 @@ describe('view maths', () => {
     expect(after.x).toBeCloseTo(before.x);
     expect(after.z).toBeCloseTo(before.z);
     expect(zoomAt(zoomed, vp, 1000, 0, 0).zoom).toBe(ATLAS_MAX_ZOOM);
+    // M4.15: close up, the corner of the zone may come to the middle, never farther.
     const panned = panBy({ cx: 512, cz: 512, zoom: 4 }, vp, 100000, 100000);
-    const half = 300 / (fitScale(vp) * 4);
-    expect(panned.cz).toBeCloseTo(half);
+    expect(panned).toEqual({ cx: 0, cz: 0, zoom: 4 });
+  });
+
+  it('the margin around the zone grows with the zoom without a jump', () => {
+    let previous = 512;
+    for (let zoom = 1; zoom <= 4; zoom += 0.05) {
+      const { cz } = clampView({ cx: 0, cz: 0, zoom }, vp);
+      expect(previous - cz).toBeGreaterThanOrEqual(0);
+      expect(previous - cz).toBeLessThan(60);
+      previous = cz;
+    }
+    expect(previous).toBe(0);
   });
 
   it('picks a round scale bar length', () => {
@@ -270,5 +285,56 @@ describe('compass waystone', () => {
     expect(
       nearestCompassWaystone(zone, new Set(['navrsi', 'rakosna']), { x: 201, z: 313 }, town)?.id,
     ).toBe('rakosna');
+  });
+});
+
+describe('opening view and clicks (M4.15)', () => {
+  const vp = { width: 1200, height: 800, zoneWidth: 1024, zoneDepth: 1024 };
+  const zone = { width: 1024, depth: 1024 };
+  const stone = (state: 'here' | 'travel' | 'known' | 'unknown') => ({
+    state,
+    stone: { id: 'lipovec', nameKey: 'n', x: 60, z: 140, knownByDefault: true },
+  });
+  const point = { x: 500, z: 600 };
+
+  it('puts the character in the middle, at least three times enlarged', () => {
+    const view = openingView({ cx: 10, cz: 10, zoom: 1 }, { x: 500, z: 600 }, vp);
+    expect(view).toEqual({ cx: 500, cz: 600, zoom: ATLAS_OPEN_ZOOM });
+    expect(worldToScreen(view, vp, 500, 600)).toEqual({ sx: 600, sy: 400 });
+  });
+
+  it('keeps a closer zoom of the last time; exact also at the edge of the zone (Lipovec)', () => {
+    expect(openingView({ cx: 10, cz: 10, zoom: 5 }, { x: 500, z: 600 }, vp).zoom).toBe(5);
+    for (const self of [
+      { x: 60, z: 140 },
+      { x: 0, z: 1024 },
+    ]) {
+      const view = openingView({ cx: 500, cz: 500, zoom: 1 }, self, vp);
+      expect(worldToScreen(view, vp, self.x, self.z)).toEqual({ sx: 600, sy: 400 });
+    }
+  });
+
+  it('left click travels, or walks to the stone or the point', () => {
+    const left = (mark: ReturnType<typeof stone> | null, at = point) =>
+      atlasClickAction({ button: 'left', point: at, stone: mark, onPin: true }, zone);
+    expect(left(stone('travel'))).toEqual({ kind: 'travel', waystoneId: 'lipovec' });
+    for (const state of ['here', 'known', 'unknown'] as const) {
+      expect(left(stone(state))).toEqual({ kind: 'walk', x: 60, z: 140 });
+    }
+    expect(left(null)).toEqual({ kind: 'walk', x: 500, z: 600 });
+    expect(left(null, { x: -1, z: 5 })).toBeNull();
+  });
+
+  it('right click sets the pin (also on a stone) or removes the one it hits', () => {
+    const right = (onPin: boolean, at = point) =>
+      atlasClickAction({ button: 'right', point: at, stone: stone('travel'), onPin }, zone);
+    expect(right(false)).toEqual({ kind: 'set_pin', x: 500, z: 600 });
+    expect(right(true)).toEqual({ kind: 'clear_pin' });
+    expect(right(false, { x: 1, z: 2000 })).toBeNull();
+  });
+
+  it('a destination outside the view is pulled inside its edge', () => {
+    expect(clampToViewport(-500, 400, vp, 30)).toEqual({ sx: 30, sy: 400, clamped: true });
+    expect(clampToViewport(600, 400, vp, 30)).toEqual({ sx: 600, sy: 400, clamped: false });
   });
 });

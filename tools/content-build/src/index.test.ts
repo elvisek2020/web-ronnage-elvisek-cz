@@ -308,6 +308,25 @@ describe('checkContent edge cases', () => {
     ]);
   });
 
+  it('checks the long walk rules against the movement limits and the zones (M4.15)', async () => {
+    const balance = await readFile(join(REAL_CONTENT, 'balance.yaml'), 'utf8');
+    const pathsOf = async (from: RegExp, to: string) => {
+      expect(balance).toMatch(from);
+      const issues = await issuesOf(await contentWith('balance.yaml', balance.replace(from, to)));
+      expect(issues.every((issue) => issue.file === 'balance.yaml')).toBe(true);
+      return issues.map((issue) => issue.path);
+    };
+    expect(await pathsOf(/direct_length_m: \d+/, 'direct_length_m: 200')).toEqual([
+      'movement.route.direct_length_m',
+    ]);
+    expect(await pathsOf(/overlap_m: \d+/, 'overlap_m: 24')).toEqual(['movement.route.overlap_m']);
+    // 27 m/s in the super mode: 4.5 s ahead do not fit a leg of 160 m.
+    expect(await pathsOf(/refill_s: [\d.]+/, 'refill_s: 4.5')).toEqual(['movement.route.refill_s']);
+    expect(await pathsOf(/max_length_m: \d+/, 'max_length_m: 1200')).toEqual([
+      'movement.route.max_length_m',
+    ]);
+  });
+
   it('requires max_search_nodes to cover the area of a max_detour_path_length_m search', async () => {
     const balance = await readFile(join(REAL_CONTENT, 'balance.yaml'), 'utf8');
     const dir = await contentWith(

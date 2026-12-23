@@ -1,0 +1,23 @@
+# M4.13 (valley, docs/milestones/M4.13.md §3.3): Stray piglet of the Lipovec pastures: grunts and pushes back when it is hit.
+# Checked by tools/sim-runner beginner.test.ts (M4.13 block).
+id: mob.pasture_piglet
+name_key: mob.pasture_piglet.name
+level: 2
+appearance: { model: boar, color: '#d9b09a', scale: 0.75 }
+stats:
+  {
+    hp: 70,
+    mp: 0,
+    patk: 7,
+    pdef: 9,
+    matk: 0,
+    mdef: 6,
+    atk_speed: 0.9,
+    move_speed: 3.6,
+    attack_range: 1.4,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 16 }
+xp: 36
+sp: 3
+drop_table: drop.pasture_piglet
+respawn_s: 18

@@ -14,6 +14,12 @@ export const DEFAULT_FIGURE_RULES: FigureRules = {
   character_height_m: 1.8,
 };
 
+/**
+ * M4.15: a body whose files have not come after this long (s) is drawn procedurally until they do: a
+ * stalled connection must not leave invisible creatures and an invisible own character for good.
+ */
+export const STAND_IN_AFTER_S = 15;
+
 export function figureRulesOf(catalog: RenderCatalog | null): FigureRules {
   return catalog?.visuals.characters.rules ?? DEFAULT_FIGURE_RULES;
 }

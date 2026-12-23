@@ -23,7 +23,7 @@ ai:
     type: passive,
     aggro_range: 0,
     leash_range: 26,
-    flee: { hp_pct: 0.35, distance_m: 14, speed_factor: 1.3 },
+    flee: { hp_pct: 0.35, distance_m: 8, speed_factor: 1.3 },
   }
 xp: 186
 sp: 15

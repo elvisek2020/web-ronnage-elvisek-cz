@@ -211,6 +211,11 @@ a cestovní kameny dlážděný kruh 7,5 m. Úžlabina (`valley`) nikdy nic nero
   osy cesty (žádná hlína, dlažba, most ani povalový chodník blíž než 17,75 m), 40 m od osad a 25 m
   od kamenů; oblast `landmark`/`town` je v seznamu před každou `wild` oblastí, kterou překrývá;
   oblasti s `discover` nebo `vista` mají dosažitelnou průchozí buňku;
+- (M4.13, tamtéž) kruhové spawny (`center` + `radius`) v zóně s mapou: střed je dosažitelný ze
+  spawnu a aspoň 60 % kruhu tvoří dosažitelné průchozí buňky (část mimo mapu se počítá jako
+  neprůchozí). Okraj kruhu mírumilovných mobů je aspoň 4 m od osady a 10 m od cestovního kamene
+  a bodu oživení, u agresivních aspoň 25 m od obojího a 80 m od městečka se spawnem zóny. Součet
+  `count` všech spawnů zóny je nejvýš 600;
 - (M6.2) mimo zónu smí stát jen `waterfall`; výškové pole má rozměr mapy (vzorky na rozích buněk).
 
 ## Rozvržení M4.2
@@ -265,7 +270,7 @@ areas:
   hratelnost nemění, slouží jen k orientaci. Obdélník oblasti může být větší než oblast mobů.
 - Greenhollow: Městečko Lipovec (`town`, 24–96 × 100–172), Brod přes potok, Most přes potok,
   Rozpadlá věž (úroveň 4–6), Medová louka (1–2), Kotlina (2–4), Skalnatý svah (4–6) a Západní
-  pastviny. Klient dostane oblasti při buildu (Vite define `__WORLD_GUIDE__`), server je nepoužívá.
+  pastviny (1–3 od M4.13). Klient dostane oblasti při buildu (Vite define `__WORLD_GUIDE__`), server je nepoužívá.
 - Hlídá je schéma (jedinečné `id`, obdélník uvnitř zóny, `level_range` jen mimo town) a
   `content:check` proti mapě (průchozí buňka v každé oblasti, spawn v první town oblasti).
 
@@ -339,5 +344,43 @@ zachovejte:
 - (M4.5, scénář `nav`) ze středu Medové louky (83, 76) do (40,6; 33,6) 60 m na severozápad vede
   cesta asi 60 m („klik do minimapy“).
 
+(M4.13) Na místech z tohoto seznamu a na cestách teď můžou stát mírumilovní mobové. Neblokují pohyb
+a sami neútočí, scénáře E2E ale mají cíl vybírat podle šablony, ne jako nejbližšího moba.
+
 Generátor tyto body kontroluje sám a testy `tools/map-gen` je ověřují pro výchozí seed (od M6.2
 jen pro něj, `src/index.test.ts`, délky cest `src/routes.test.ts`).
+
+## Kruhové spawny M4.13
+
+Specifikace: [M4.13 §3](milestones/M4.13.md). Mapa se nemění (`pnpm map:generate` nechá
+`content/maps/` beze změny): nové moby přidává jen YAML zóny jako kruhy.
+
+```yaml
+spawns:
+  - { mob: mob.linden_roe, count: 3, center: { x: 13, z: 119 }, radius: 6 }
+```
+
+- **Kdy kruh a kdy `mob_area`:** kruh je na doplnění krajiny pár mírumilovnými moby bez zásahu do
+  mapy. Loviště s agresivními moby, vzácným mobem nebo bosem patří do obdélníku `mob_area`
+  v Tiled, který má přísnější odstupy od cest.
+- **Úžlabina:** 29 kruhů, 78 mobů úrovní 1–4 kolem městečka, podél cesty brána → rozcestí → Lipová
+  brána, u potoka, na Západních pastvinách a na jihu úžlabiny. Medová louka zůstává beze změny.
+- **Regiony:** 60 kruhů, 162 mobů v dosud prázdných 64m polích mimo cesty. Agresivních je jen 14
+  (2 na kruh).
+
+| Místo                                    | Mobů před M4.13 | Mobů od M4.13 |
+| ---------------------------------------- | --------------- | ------------- |
+| Do 30 / 60 / 100 m od hradeb             | 8 / 12 / 21     | 42 / 69 / 90  |
+| 30 m od východní brány                   | 0               | 6             |
+| 30 m od jižní / západní / severní hradby | 0 / 0 / 5       | 8 / 8 / 10    |
+| 30 m od rozcestí (150, 136)              | 0               | 10            |
+| Cesta brána → rozcestí, do 25 m          | 0               | 5–9           |
+| Cesta rozcestí → Lipová brána, do 25 m   | 0               | 3–10          |
+| Prázdná průchozí pole 64 m (z 237)       | 106             | 35            |
+| Celá zóna                                | 325             | 565           |
+
+Čísla hlídá `tools/sim-runner/src/density.test.ts` (skutečný obsah, 5 seedů): aspoň 5 mobů do 30 m
+od každé strany městečka a od rozcestí, aspoň 35 v pásu 40 m kolem hradeb, mob u každého bodu
+prvních cest, žádný agresivní mob do 40 m od městečka a nejvýš 40 prázdných polí. Nejbližší kruhy
+stojí tak, aby u hradeb, u brány i na rozcestí byla ve výchozím pohledu (1280 × 720) obvykle vidět
+aspoň dvě zvířata.

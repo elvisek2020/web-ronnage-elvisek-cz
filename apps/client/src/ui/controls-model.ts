@@ -20,6 +20,11 @@ const ATTACK_CLICK_KEYS: Readonly<Record<ClickAttackMode, string>> = {
   second_click: 'ui.mouse.attack_click_keys_second_click',
 };
 
+/** M4.15: fixed controls that are one key of the keyboard (Enter, Esc), not a mouse action. */
+export function isFixedKey(id: string): boolean {
+  return id === 'chat' || id === 'menu' || id === 'clear_target';
+}
+
 /** i18n key of a fixed row's keys text; `attack_click` depends on the click-attack mode. */
 export function fixedControlKeysKey(control: FixedControl, mode: ClickAttackMode): string {
   return control.id === 'attack_click' ? ATTACK_CLICK_KEYS[mode] : control.keysKey;

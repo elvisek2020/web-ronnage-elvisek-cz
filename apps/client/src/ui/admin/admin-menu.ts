@@ -4,12 +4,14 @@
  * (gm, admin; role from `chat_status`). A modal overlay (Esc, the close button, the scrim or `F10`
  * close it) with a fixed height (only the tab body scrolls); the header holds the title, the result
  * line of the last command (one line, never a row of its own) and „Zavřít“; the focus starts on the
- * first tab (←/→ switch tabs). Five tabs:
+ * first tab (←/→ switch tabs). Six tabs:
  * - Hráči: `who` on open and „Obnovit“ (never polled) → the `gm_who` table; every row's actions
  *   stay on ONE line: „Sankce…“ (opens the chooser with mute/unmute, kick, ban by the rank rule) |
  *   teleport, summon, „Dát předmět…“ (always last, at the right edge). The lookup (`player_lookup` →
  *   `gm_player`, works for offline characters) shows a card „Hráč mimo hru: Jméno“ with state chips,
  *   the sanction history (source „GM Jméno“ / „konzole (CLI)“) and actions;
+ * - Super režim (M4.15, `super-tab.ts`): the three switches of the own character's test mode
+ *   (`super_mode`); they show the server's `super_state`, handed over by the app (`setSuper`);
  * - Hlášení chyb: the bug report inbox (`bug_reports_list` → `gm_bug_reports`, `bug_report_show` /
  *   `bug_report_mark` → `gm_bug_report`), list/detail split, filters with counts, „Zobrazeno N z M“
  *   + „Načíst starší“, ↑/↓ between reports; the detail shows the description first, then the
@@ -36,6 +38,7 @@ import {
   CHAT_LIMITS,
   GM_BUG_REPORT_FILTERS,
   MAINTENANCE_REASONS,
+  SUPER_STATE_OFF,
   type AccountRole,
   type GmBugReportDetail,
   type GmBugReportFilter,
@@ -50,6 +53,7 @@ import {
   type GmWhoMessage,
   type MaintenanceReason,
   type ServerNoticeMessage,
+  type SuperStateMessage,
 } from '@ronnage/protocol';
 import { characterNameKey } from '@ronnage/shared';
 import {
@@ -77,6 +81,7 @@ import {
   toGmBugReports,
   type BugInbox,
 } from '../../admin/admin-bugs';
+import { superResultText } from '../../admin/super-mode';
 import {
   maintenanceEntryState,
   maintenancePresetsOf,
@@ -86,6 +91,7 @@ import {
 } from '../../admin/admin-history';
 import {
   ADMIN_MAINTENANCE_MAX_MINUTES,
+  ADMIN_PENDING_TIMEOUT_MS,
   ADMIN_RESULT_ERROR_MS,
   ADMIN_RESULT_OK_MS,
   ADMIN_TABS,
@@ -159,6 +165,7 @@ import {
   tx,
   withUnit,
 } from './admin-dom';
+import { createSuperTab } from './super-tab';
 
 /** The part of a Colyseus room the panel listens to (`gm_who`, `gm_result`, M4.12 data). */
 export interface AdminRoom {
@@ -199,7 +206,10 @@ export interface AdminMenu {
   setRoom(room: AdminRoom | null): void;
   /** Every `server_notice` (maintenance status of the Údržba tab). */
   notice(notice: ServerNoticeMessage): void;
-  open(): void;
+  /** M4.15: the test mode of the own character (`super_state`; all off in a new room). */
+  setSuper(state: SuperStateMessage): void;
+  /** Opens the panel (M4.15: on `tab`; an open panel switches to it). */
+  open(tab?: AdminTab): void;
   close(): void;
   toggle(): void;
   destroy(): void;
@@ -263,6 +273,9 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
   let advanceFrom: string | null = null;
   /** Round 4: the tab on screen (its history is asked again after a new room). */
   let shownTab: AdminTab | null = null;
+  /** M4.15: the last `super_state` and the timer that unlocks the switches without an answer. */
+  let superState: SuperStateMessage = SUPER_STATE_OFF;
+  let superTimer: ReturnType<typeof setTimeout> | null = null;
 
   // --- sending ------------------------------------------------------------------------------
 
@@ -275,6 +288,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     if (next) {
       if (options.send(next)) pending.sent(next.cmd, now(), next);
       view?.showPending();
+      if (next.cmd === 'super_mode') superSent();
     }
     const wait = queue.nextDueInMs(now());
     if (wait !== null) timer = setTimeout(pump, Math.max(wait, 16));
@@ -284,7 +298,18 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     if (destroyed || !isStaffRole(role)) return;
     queue.enqueue(payload);
     view?.showPending();
+    if (payload.cmd === 'super_mode') view?.renderSuper();
     pump();
+  };
+
+  /** M4.15: the switches unlock with the answer, or when the server never answered. */
+  const superSent = () => {
+    view?.renderSuper();
+    if (superTimer) clearTimeout(superTimer);
+    superTimer = setTimeout(() => {
+      superTimer = null;
+      view?.renderSuper();
+    }, ADMIN_PENDING_TIMEOUT_MS + 50);
   };
 
   // --- state changes from the panel -----------------------------------------------------------
@@ -347,7 +372,8 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     const answered = pending.take(result, now());
     if (!answered) return;
     const payload = answered.payload;
-    const text = t(result.i18nKey, resultParams(result.params));
+    const text =
+      superResultText(t, result, payload) ?? t(result.i18nKey, resultParams(result.params));
     if (result.cmd === 'player_lookup' && !result.ok) {
       lookup = null;
       lookupWanted = null;
@@ -367,6 +393,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       view?.renderBugs();
     }
     if (result.cmd === 'bug_report_mark' && !result.ok) advanceFrom = null;
+    if (result.cmd === 'super_mode') view?.renderSuper();
     if (isQuietCommand(result.cmd) && result.ok) view?.settle();
     else view?.showResult(text, result.ok);
     // A changed account (sanction, kick) is asked for again once: the table and an open card.
@@ -388,8 +415,12 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
 
   // --- panel --------------------------------------------------------------------------------
 
-  const open = () => {
-    if (destroyed || handle || !isStaffRole(role)) return;
+  const open = (tab: AdminTab = ADMIN_TABS[0]) => {
+    if (destroyed || !isStaffRole(role)) return;
+    if (handle) {
+      view?.selectTab(tab);
+      return;
+    }
     inbox = INITIAL_BUG_INBOX;
     inboxDisabledText = null;
     lookup = null;
@@ -401,9 +432,12 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
     view = buildPanel({
       t,
       role,
+      tab,
       options,
       actions,
       close: () => handle?.close(),
+      superState: () => superState,
+      superBusy: () => queue.has('super_mode') || pending.waitingFor('super_mode', now()),
       who: () => who,
       lookup: () => lookup,
       inbox: () => inbox,
@@ -474,6 +508,7 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       view?.renderBugs();
       view?.renderAnnouncements();
       view?.renderMaintenance();
+      view?.renderSuper();
       if (!next) return;
       const current = next;
       const listen = (type: string, handler: (payload: unknown) => void) =>
@@ -546,6 +581,10 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       maintenance = bannerAfterNotice(maintenance, notice, now());
       view?.renderMaintenance();
     },
+    setSuper(state) {
+      superState = state;
+      view?.renderSuper();
+    },
     open,
     close,
     toggle() {
@@ -559,6 +598,8 @@ export function createAdminMenu(options: AdminMenuOptions): AdminMenu {
       pending.clear();
       if (timer) clearTimeout(timer);
       timer = null;
+      if (superTimer) clearTimeout(superTimer);
+      superTimer = null;
       room = null;
     },
   };
@@ -575,6 +616,9 @@ interface PanelView {
   renderMaintenance(): void;
   /** Round 2: the „Poslední oznámení“ list. */
   renderAnnouncements(): void;
+  /** M4.15: the switches of „Super režim“. */
+  renderSuper(): void;
+  selectTab(tab: AdminTab): void;
   setRole(role: AccountRole): void;
   /** Round 2: stops the result fade timer (the window closed). */
   dispose(): void;
@@ -604,8 +648,13 @@ interface PanelActions {
 interface PanelContext {
   t: Translate;
   role: AccountRole;
+  /** M4.15: the tab the panel opens on. */
+  tab: AdminTab;
   options: AdminMenuOptions;
   actions: PanelActions;
+  superState: () => SuperStateMessage;
+  /** M4.15: a `super_mode` waits for its slot or its answer. */
+  superBusy: () => boolean;
   close: () => void;
   who: () => GmWhoMessage | null;
   lookup: () => GmPlayerMessage | null;
@@ -620,6 +669,7 @@ interface PanelContext {
 
 const TAB_LABELS: Record<AdminTab, string> = {
   players: 'ui.admin.tab_players',
+  super: 'ui.admin.super.tab',
   bugs: 'ui.admin.bugs.tab',
   announce: 'ui.admin.tab_announce',
   events: 'ui.admin.tab_events',
@@ -656,10 +706,16 @@ function statusTone(entry: GmWhoEntry, nowMs: number): 'ok' | 'muted' | 'dead' {
 function buildPanel(context: PanelContext): PanelView {
   const { t, options, actions } = context;
   const { command } = actions;
-  const dialogs: DialogContext = { t, options, command, now: context.now };
+  const dialogs: DialogContext = {
+    t,
+    options,
+    command,
+    now: context.now,
+    picker: { filter: 'all', search: '' },
+  };
   const guide = options.guide !== undefined ? options.guide : bakedWorldGuide();
   let role = context.role;
-  let tab: AdminTab = 'players';
+  let tab: AdminTab = context.tab;
   let lastResult: { text: string; ok: boolean } | null = null;
   let resultTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -1827,9 +1883,18 @@ function buildPanel(context: PanelContext): PanelView {
     );
   };
 
+  // --- super mode (M4.15) -------------------------------------------------------------------
+  const superTab = createSuperTab({
+    t,
+    speedFactor: options.catalog?.superSpeedFactor ?? null,
+    command,
+  });
+  const renderSuper = () => superTab.render(context.superState(), context.superBusy());
+
   // --- tabs ---------------------------------------------------------------------------------
   const panels: Record<AdminTab, HTMLElement> = {
     players: playersPanel,
+    super: superTab.element,
     bugs: bugsPanel,
     announce: announcePanel,
     events: eventsPanel,
@@ -1876,8 +1941,8 @@ function buildPanel(context: PanelContext): PanelView {
       selectTab(next);
       tabButtons.get(next)?.focus();
     });
-    // The focus starts on the first tab, never on „Zavřít“ (Enter/Space would close the window).
-    if (id === ADMIN_TABS[0]) node.setAttribute('data-autofocus', '');
+    // The focus starts on the shown tab, never on „Zavřít“ (Enter/Space would close the window).
+    if (id === context.tab) node.setAttribute('data-autofocus', '');
     tabButtons.set(id, node);
     tabList.append(node);
     panels[id].setAttribute('role', 'tabpanel');
@@ -1931,9 +1996,12 @@ function buildPanel(context: PanelContext): PanelView {
   renderEvents();
   renderMaintenance();
   renderAnnouncements();
+  renderSuper();
 
   return {
     element,
+    renderSuper,
+    selectTab,
     renderPlayers,
     renderLookup,
     renderBugs,

@@ -1,0 +1,180 @@
+/* M4.15 loading screen of the world and the veil of a jump to another place (ui/world-loading.ts,
+   docs/milestones/M4.15.md §5). Only transform and opacity move, so it stays smooth while the scene
+   is built. Tokens from hud.css and shell.css. */
+
+.world-loading {
+  position: absolute;
+  inset: 0;
+  /* Over every widget of the world HUD (up to 8), below the maintenance layer (10). */
+  z-index: 9;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+/* The veil covers the world only: first in the DOM and layer 0, so the HUD paints over it. */
+.world-loading--area {
+  z-index: 0;
+}
+
+.world-loading--leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease-in;
+}
+
+.world-loading--area.world-loading--leaving {
+  transition-duration: 0.15s;
+}
+
+.world-loading--soon {
+  animation: world-loading-in 0.15s linear;
+}
+
+@keyframes world-loading-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.world-loading__entry,
+.world-loading__area {
+  position: absolute;
+  inset: 0;
+}
+
+.world-loading__entry {
+  display: grid;
+  align-items: end;
+  background: #0b1418;
+}
+
+.world-loading__panel {
+  position: relative;
+  display: grid;
+  gap: 0.7em;
+  width: min(100%, 46em);
+  padding: 0 clamp(20px, 5vw / var(--ui-scale, 1), 72px) clamp(28px, 9vh / var(--ui-scale, 1), 96px);
+  font-size: var(--shell-font);
+}
+
+.world-loading__panel .logo {
+  align-items: start;
+  justify-self: start;
+  margin-bottom: 0.6em;
+}
+
+.world-loading__line {
+  display: flex;
+  gap: 1em;
+  align-items: baseline;
+  justify-content: space-between;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
+}
+
+.world-loading__stage {
+  margin: 0;
+  color: var(--hud-fg);
+}
+
+.world-loading__stage--problem {
+  color: #ffc9a3;
+}
+
+.world-loading__percent {
+  font-variant-numeric: tabular-nums;
+  color: var(--shell-gold);
+}
+
+.world-loading__bar {
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid var(--shell-edge);
+  border-radius: 5px;
+  background: rgb(4 7 9 / 78%);
+}
+
+.world-loading__fill {
+  height: 100%;
+  transform: scaleX(var(--world-loading-share, 0));
+  transform-origin: left;
+  border-radius: inherit;
+  /* No transition: the bar always says the same as the number beside it. */
+  background: linear-gradient(180deg, #f7e3a6 0%, #d9b45a 55%, #9b7428 100%);
+}
+
+.world-loading__slow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6em 1.2em;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 0.3em;
+}
+
+.world-loading__slow-text {
+  flex: 1 1 18em;
+  margin: 0;
+  line-height: 1.45;
+  color: var(--hud-muted);
+  text-shadow: 0 1px 3px rgb(0 0 0 / 85%);
+}
+
+.world-loading__area {
+  display: grid;
+  place-items: center;
+  /* The same depth as the flash of a waystone journey (travel.css), calm. */
+  background:
+    radial-gradient(
+      ellipse 62% 70% at 50% 46%,
+      rgb(94 170 166 / 46%) 0%,
+      rgb(38 98 100 / 34%) 38%,
+      transparent 76%
+    ),
+    radial-gradient(ellipse 120% 120% at 50% 46%, #14333a 0%, #0c1c24 52%, #060b10 100%);
+}
+
+/* A short jump shows no text at all. */
+.world-loading__area-text {
+  margin: 0;
+  font-family: var(--shell-serif);
+  font-size: calc(var(--shell-font) * 1.2);
+  letter-spacing: 0.04em;
+  color: var(--shell-gold);
+  text-shadow: 0 1px 4px rgb(0 0 0 / 85%);
+  animation: world-loading-in 0.3s ease-out 0.6s backwards;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A glint over the bar: the page is alive even while a big piece loads. */
+  .world-loading__bar {
+    position: relative;
+  }
+
+  .world-loading__bar::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 22%), transparent);
+    content: '';
+    animation: world-loading-glint 1.8s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-loading--leaving {
+    transition: none;
+  }
+
+  .world-loading--soon {
+    animation: none;
+  }
+}
+
+@keyframes world-loading-glint {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}

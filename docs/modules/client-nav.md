@@ -9,6 +9,9 @@
 > ořezává jeho obraz (mapa zóny níže zůstává pro zónu bez scény); minimapa ukazuje cestovní kameny,
 > cedule neopakuje stejný kraj a mlha se převádí z 32 × 32 na 128 × 128. Popis:
 > [client-world-map.md](client-world-map.md), cestování [client-travel.md](client-travel.md).
+>
+> **M4.15:** dlouhé cesty ([ADR 0048](../adr/0048-long-walks.md)): cíl cesty na minimapě, mapě, atlasu
+> a kompasu, levé kliknutí do mapy tam postavu pošle, špendlík je na pravém tlačítku.
 
 ## Účel
 
@@ -17,8 +20,8 @@ scéna zóny zapečená do buildu (`virtual:ronnage-zone-scenes`: povrch, rekviz
 `__WORLD_GUIDE__` (pojmenované oblasti s doporučenými úrovněmi, pásma obtížnosti) a entity ze
 stavu `state.players` / `state.mobs`. Tečky na minimapě a mapě jsou proto jen to, co hráč vidí
 i ve 3D (AOI), nic neprozradí. Server o orientačním HUD neví, protokol ani databáze se ho
-netýkají; jediný záměr, který odchází na server, je kliknutí do minimapy (`move_to` stejnou cestou
-jako kliknutí na zem).
+netýkají; jediný záměr, který odchází na server, je kliknutí do minimapy nebo mapy (`move_to` stejnou
+cestou jako kliknutí na zem).
 
 ## Rozhraní (fasáda)
 
@@ -31,7 +34,7 @@ Aplikace (`app.ts`, W4) vytvoří jeden HUD na návštěvu světa a dodá:
 | `settings`    | úložiště nastavení: `interface.showCompass`, `showMinimap`, `minimapRotate`, `minimapZoom` (HUD zapisuje přiblížení a otáčení minimapy) |
 | `overlays`    | hostitel překryvů: mapa zóny je překryv `fullscreen` (Esc, fokus a `inert` řeší hostitel)                                               |
 | `guide`       | `bakedWorldGuide()`, bez průvodce není cedule, značka městečka ani popisky oblastí                                                      |
-| `moveTo`      | kliknutí do minimapy: aplikace pošle `move_to` (s `run`) jako při kliknutí na zem                                                       |
+| `moveTo`      | kliknutí do minimapy, atlasu a mapy zóny: aplikace pošle `move_to` (s `run`) jako při kliknutí na zem                                   |
 | `storage`     | `localStorage` (nebo null = jen paměť) pro špendlík a prozkoumaná místa                                                                 |
 | `characterId` | klíč úložiště (špendlík a mlha jsou pro každou postavu a zónu zvlášť)                                                                   |
 
@@ -71,7 +74,8 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   (sever zvýrazněný). Značky: cíl (jen když je ve stavu a žije), městečko (střed první oblasti
   `town`, uvnitř městečka se neukazuje) a špendlík; mimo okno se přichytí k okraji se šipkou.
   Vzdálenost pod značkou (od 3 m); když se dvě značky překrývají, vzdálenost má jen důležitější
-  (cíl > špendlík > městečko).
+  (cíl > cíl cesty > špendlík > kámen > městečko). Cíl cesty (M4.15, žlutý praporek, titulek
+  `ui.route.marker`) se ukazuje jen dál než 40 m (`COMPASS_ROUTE_MIN_M`), blíž je vidět na zemi.
 - **Minimapa:** kulatá, 180 px, ostrá i na HiDPI (DPR max. 2). Od M4.11 (ADR 0043) sedí přímo
   v pravém horním rohu (`styles/nav.css` `top: 8px; right: 8px`, bronzový lem); tlačítko nabídky
   se přesunulo vlevo nahoru. Jméno oblasti a tlačítka přiblížení a otáčení jsou na bronzovém
@@ -84,14 +88,24 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   není `too_far` (hlídá test v `marks.test.ts`, který čte `content/balance.yaml`). Otáčení s kamerou (nahoře je směr pohledu, na okraji „S“)
   nebo sever nahoře. Tečky: hráči modré kosočtverce, tvorové kruhy v barvě obtížnosti
   (`conBand`), útočící bez varování trojúhelníky, mrtví průhlední, cíl s kroužkem; městečko
-  a špendlík se mimo kruh přichytí k okraji; vlastní šipka ve středu. Pod mapou název oblasti
+  a špendlík se mimo kruh přichytí k okraji, cíl cesty (M4.15, zlatý praporek) také a s ním
+  vzdálenost (`ui.route.distance`); vlastní šipka ve středu. Pod mapou název oblasti
   (nebo zóny) a tlačítka −, otáčení, +. Levé kliknutí do kruhu = dojít tam (inverzní projekce
   z `getBoundingClientRect` a `clientX/Y`, funguje i se zvětšeným rozhraním), pravé nic.
 - **Mapa zóny (`M`):** překryv přes celou obrazovku s obrázkem zóny, mlhou neprozkoumaných míst
   (měkké okraje), popisky oblastí (divoké oblasti s doporučenou úrovní, památky menší pod svým
   obdélníkem, úzké pásy svisle), městečkem, špendlíkem, tečkami a šipkou, legendou (včetně pěti
-  barev obtížnosti) a tlačítky Odebrat špendlík / Zapomenout prozkoumaná místa / Zavřít mapu.
-  Levé kliknutí položí špendlík, pravé ho odebere.
+  barev obtížnosti) a tlačítky Odebrat špendlík / Zavřít mapu (tlačítko na zapomenutí
+  prozkoumaných míst zrušilo M4.14, uložená mlha zůstává). M4.15 (jako atlas): levé kliknutí tam
+  postavu pošle, pravé položí špendlík a pravé na špendlík (`hitsPin`, 12 px kolem hrotu i hlavičky) ho
+  odebere. Ctrl + klik na Macu je pravé kliknutí.
+- **Klávesa mapy zavírá i otevírá (M4.14):** otevřená mapa je překryv, takže `App.inWorld` je
+  `false` a `WorldKeys` dřív stisk zahodily. Stav směrování má proto vlastní `mapOpen`
+  (`App.mapOpen`), který se testuje před `enabled`: s otevřenou mapou projde jen akce `map`, i když
+  má fokus výřez mapy, tlačítko nebo vypadlo spojení. Klávesy výřezu (`+ = - Home`, šipky) mají
+  přednost jen tehdy, když nejsou přiřazené mapě (`WorldAtlasOptions.isMapKey`). Tlačítko
+  „Zavřít mapu (M)“ jmenuje aktuální klávesu (`ui.nav.map_close_key`, `setMapKey` při každém otevření;
+  bez klávesy jen „Zavřít mapu“).
 - **Špendlík:** jeden na postavu a zónu, `ronnage.mappin.v1.<characterId>.<zoneId>` =
   `{"x":…,"z":…}`; neplatná nebo mimo zónu uložená hodnota = žádný špendlík.
 - **Mlha v1:** jen pohodlí v prohlížeči (celá mapa je v buildu, nic neskrývá), buňky 8 m, odkrytí
@@ -104,9 +118,31 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   (městečko), 3,5 s a 300 ms prolnutí (s `prefers-reduced-motion` bez animace), `role=status`
   a `aria-live=polite`. První poloha po vstupu do světa se ohlásí hned.
 
+## Cíl cesty (M4.15)
+
+- `route-target.ts` (`RouteTarget`, čisté, testované) drží v aplikaci jediný stav „kam postava jde“. Čtou
+  ho značka na zemi, minimapa, mapa, atlas a kompas (`NavSource.destination()`).
+- Cíl nastaví `path` odpovídající poslednímu `move_to`: `route` (dlouhá cesta), jinak poslední bod.
+  Do odpovědi platí cíl předchozí cesty a odmítnuté kliknutí ho nechá být. `retimed` a `extended`
+  téže cesty ho drží, `route_ended` ho přesune na konec rozdělaného úseku a ukáže oznámení
+  (`notice.route.*`).
+- Zmizí příchodem (server stojí a předtím šel, nebo stojí do 0,6 m od cíle), zastavením, klávesami,
+  sesíláním, smrtí a novým roomem. **Útok, sebrání kořisti a cesta přes kámen** ho samy nemažou: server je
+  může odmítnout nebo kořist sebere za chůze a postava jde dál. Cíl zmizí, až když cestu ukončí server,
+  tedy když postava stojí nebo přijde cesta s jiným `seq` (přiblížení k mobovi nebo kořisti, která sama
+  cílem není). Totéž platí pro značku na zemi.
+- `NavHud.setVeiled(true|false)`: skok na jiné místo pod clonou ([client-render-world.md](client-render-world.md)).
+  Pruh staré oblasti hned zmizí, minimapa hned ukáže nové místo i jeho název a pruh nové oblasti přijde,
+  až když clona zmizí. Bez známé polohy (obnova spojení) si minimapa nechá poslední obrázek.
+- `NavHud.showMapNotice(text)`: odpověď na kliknutí do otevřené mapy (odmítnutí, konec cesty, „Nejdřív
+  vstaň“). Otevřená mapa totiž zakrývá oznámení HUD.
+- Smrt vlastní postavy otevřenou mapu zavře (`App.closeMapOnDeath`), jinak by zakryla panel oživení. Hráč
+  si ji může hned zase otevřít.
+
 ## Texty (i18n)
 
-Blok `ui.nav` v `content/i18n/cs.yaml` (kompas, minimapa, mapa, cedule). Legenda mapy si půjčuje
+Blok `ui.nav` v `content/i18n/cs.yaml` (kompas, minimapa, mapa, cedule), cíl cesty `ui.route`,
+nápověda kliknutí do mapy `ui.atlas.walk.hint` (společná s atlasem). Legenda mapy si půjčuje
 `ui.target.con.*` a `ui.target.aggressive` (blok W4). `ui.nav.marker_target` zatím nevyužívá
 nic: `NavEntity` nenese jméno cíle (titulek značky by byl bez jména).
 
@@ -115,5 +151,4 @@ nic: `NavEntity` nenese jméno cíle (titulek značky by byl bez jména).
 - Tečky jsou jen entity v AOI (3 × 3 buňky po 32 m), minimapa s poloměrem 72 m proto na okraji
   nemusí ukázat všechno, co by se do kruhu vešlo.
 - Mlha je jen v prohlížeči (v1); jiný prohlížeč nebo smazání dat začíná znovu.
-- Nápověda mapy zmiňuje klávesu `M` napevno; po přenastavení klávesy může nesouhlasit.
 - Bez zvuku cedule (zvuk mimo rozsah M4.5).

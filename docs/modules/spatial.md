@@ -34,6 +34,7 @@ přes `index.ts` tohoto modulu.
 | `isWalkable(grid, x, z)`               | Bod leží v zóně na průchozí buňce.                                                                                                                                                                                                  |
 | `nearestWalkable(grid, x, z, radiusM)` | Bod se nejdřív ořízne do zóny; je-li průchozí, vrátí se (kopie). Jinak střed nejbližší průchozí buňky v eukleidovské vzdálenosti ≤ `radiusM` (shoda → menší index buňky), jinak `null`. Prohledává jen čtverec kolem poloměru.      |
 | `navRegions(grid)`                     | Souvislé průchozí oblasti (ADR 0008): `Int32Array` s 0 pro blokovanou buňku a 1… pro oblast; spojení jen přes hrany (= konektivita A\* bez řezání rohů), čísla v pořadí průchodu řádků. Jednou na mřížku (flood fill), pak z cache. |
+| `routeGraph(grid, tileCells)`          | M4.15 (ADR 0048): hrubý graf zóny pro dlouhé cesty (`RouteGraph`), viz níže. Sdílený, jen ke čtení.                                                                                                                                 |
 | `NavGrid`, `GridCell`, `Point2`        | Typy mřížky, buňky a bodu.                                                                                                                                                                                                          |
 
 ## Komponenty
@@ -58,6 +59,26 @@ přes `index.ts` tohoto modulu.
   starou mřížku a zóny sdílející jednu mapu sdílejí i pole `blocked`.
 - Neznámá zóna (i zděděné klíče jako `toString`) nebo chybějící mapa → výjimka (content-build
   obojí vylučuje, v simulaci jde o chybu).
+
+## Hrubý graf zóny (M4.15, ADR 0048)
+
+`routeGraph(grid, tileCells)` rozřeže mřížku na čtvercové dlaždice (`balance.movement.route.tile_m`,
+8 m = 16 buněk). **Uzel** je jedna souvislá průchozí část dlaždice (spojení přes hrany buněk, stejná
+konektivita jako A\*), **hrana** spojuje části, které se dotýkají přes hranici dlaždic. Graf je
+proto přesný v dosažitelnosti: dvě buňky jsou spojené v mřížce právě tehdy, když jsou spojené
+jejich uzly. Nepřesná je jen délka.
+
+- `x`, `z`: zástupný bod uzlu = střed jeho buňky nejblíž těžišti (shoda: menší index), tedy vždy
+  průchozí. Cena hrany je vzdálenost zástupných bodů v metrech.
+- **Hrany do rohu** spojují i části dvou dlaždic, které se dotýkají jen rohem, když vedou obě
+  cesty kolem rohu (přes dlaždici vedle i přes dlaždici pod nebo nad). Dosažitelnost nemění, bez
+  nich by ale šikmá cesta vycházela jako schodiště až o 41 % delší. Odhad délky je s nimi proti
+  skutečné nejkratší cestě v mediánu +1,5 %, nejhůř +12 %.
+- `nodeOfCell` (Int32, 17 MB pro 2048²), `edgeStart` / `edgeTo` / `edgeCost` v typovaných polích, id
+  uzlů v pořadí průchodu dlaždicemi (deterministické). Cache podle mřížky a velikosti dlaždice jako
+  `navRegions`.
+- Skutečná mapa: 13 211 uzlů, 96 520 hran, stavba asi 60 ms při startu zóny
+  (`movement.prepareNavigation`).
 
 ## Příkazy
 
@@ -96,3 +117,6 @@ a odchod hráčů modul `presence`, pohyb modul `movement`.
   otevřená zóna = jedna oblast).
 - `packages/sim/src/modules/registry.test.ts`: pořadí modulů `spatial`, `movement`, `presence`,
   `aoi` při libovolném pořadí v seznamu.
+- `packages/sim/src/modules/spatial/route-graph.test.ts` (M4.15): části dlaždice, zástupný bod, hrany přes
+  hranici a do rohu, neúplné dlaždice a jediný sloupec, stejné souvislé části jako `navRegions` na
+  náhodných mapách, cache a determinismus, otevřená zóna 1024 × 1536 m.

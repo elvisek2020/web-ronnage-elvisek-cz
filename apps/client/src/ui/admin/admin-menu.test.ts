@@ -151,7 +151,7 @@ describe('admin panel structure (M4.12 §7.1, §7.2)', () => {
     const { panel } = setup();
     const root = panel();
     expect(findAll(root, byClass('admin__tab')).map((tab) => tab.getAttribute('data-tab'))).toEqual(
-      ['players', 'bugs', 'announce', 'events', 'maintenance'],
+      ['players', 'super', 'bugs', 'announce', 'events', 'maintenance'],
     );
     expect(findAll(root, byTag('footer'))).toEqual([]);
     expect(root.textContent).not.toContain('help_ban');
@@ -161,6 +161,7 @@ describe('admin panel structure (M4.12 §7.1, §7.2)', () => {
       expect(
         classes.includes('admin-btn') ||
           classes.includes('admin__tab') ||
+          classes.includes('admin-switch') ||
           classes.includes('admin__bug-row'),
       ).toBe(true);
     }
@@ -731,30 +732,6 @@ describe('round 3 polish (M4.12 §17)', () => {
     );
   });
 
-  it('give: the system item list (icon, rarity), ↑/↓ and Enter give the item', () => {
-    const { emit, panel, top, sent, flush } = setup();
-    emit('gm_who', who([{ name: 'Kvido' }]));
-    flush();
-    sent.length = 0;
-    find(find(panel(), byAttr('data-name', 'Kvido')), byAttr('data-action', 'give')).click();
-    const dialog = top();
-    const list = find(dialog, byTestId('admin-give-item'));
-    expect(list.tagName).toBe('UL');
-    expect(list.getAttribute('role')).toBe('listbox');
-    const options = findAll(list, byAttr('role', 'option'));
-    expect(options.length).toBeGreaterThan(1);
-    expect(options[0]?.getAttribute('aria-selected')).toBe('true');
-    expect(findAll(options[0] as FakeElement, byClass('admin-pick__rarity'))).toHaveLength(1);
-    const search = find(dialog, byTestId('admin-give-search'));
-    search.dispatch('keydown', { key: 'ArrowDown' });
-    expect(options[1]?.getAttribute('aria-selected')).toBe('true');
-    search.dispatch('keydown', { key: 'Enter' });
-    flush();
-    expect(sent).toEqual([
-      { cmd: 'give', target: 'Kvido', itemId: options[1]?.getAttribute('data-item'), qty: 1 },
-    ]);
-  });
-
   it('state-aware buttons: announcing maintenance again needs the open window cancelled', () => {
     const { menu, panel } = setup('admin');
     const form = find(panel(), byTestId('admin-maintenance-form'));
@@ -877,7 +854,7 @@ describe('round 4 fixes (M4.12 §18)', () => {
   it('tabs and panels are linked both ways; Home/End jump to the first/last tab', () => {
     const { panel } = setup();
     const tabs = findAll(panel(), byAttr('role', 'tab'));
-    expect(tabs).toHaveLength(5);
+    expect(tabs).toHaveLength(6);
     for (const tab of tabs) {
       const controls = tab.getAttribute('aria-controls') ?? '';
       const target = find(panel(), byAttr('id', controls));
@@ -895,5 +872,230 @@ describe('round 4 fixes (M4.12 §18)', () => {
     expect(find(panel(), byAttr('data-tab', 'maintenance')).getAttribute('aria-selected')).toBe(
       'true',
     );
+  });
+});
+
+describe('item picker of „Dát předmět…“ (M4.13)', () => {
+  const openGive = (panel: () => FakeElement, top: () => FakeElement) => {
+    find(find(panel(), byAttr('data-name', 'Kvido')), byAttr('data-action', 'give')).click();
+    const dialog = top();
+    return {
+      search: find(dialog, byTestId('admin-give-search')),
+      qty: find(dialog, byTestId('admin-give-qty')),
+      confirm: find(dialog, byAttr('data-confirm', '')),
+      showAll: find(dialog, byTestId('admin-give-show-all')),
+      list: find(dialog, byTestId('admin-give-item')),
+      items: () =>
+        findAll(find(dialog, byTestId('admin-give-item')), byAttr('role', 'option')).map((row) =>
+          row.getAttribute('data-item'),
+        ),
+      selected: () =>
+        findAll(dialog, byAttr('aria-selected', 'true')).map((row) =>
+          row.getAttribute('data-item'),
+        ),
+      chip: (category: string) => find(dialog, byAttr('data-category', category)),
+      chipBar: find(dialog, byAttr('role', 'radiogroup')),
+    };
+  };
+  const ready = () => {
+    const context = setup();
+    context.emit('gm_who', who([{ name: 'Kvido' }]));
+    context.flush();
+    context.sent.length = 0;
+    return context;
+  };
+  const type = (node: FakeElement, value: string) => {
+    node.value = value;
+    node.dispatch('input');
+  };
+
+  it('lists the catalogue with icon and rarity; ↑/↓ and Enter give the item', () => {
+    const { panel, top, sent, flush } = ready();
+    const give = openGive(panel, top);
+    expect(give.list.tagName).toBe('UL');
+    expect(give.list.getAttribute('role')).toBe('listbox');
+    expect(give.items()).toEqual([
+      'item.test_club',
+      'item.test_cap',
+      'item.test_draught',
+      'currency.gold',
+    ]);
+    expect(give.selected()).toEqual(['item.test_club']);
+    const first = give.list.children[0] as FakeElement;
+    expect(text(find(first, byClass('admin-pick__rarity')))).toBe('ui.inventory.rarity.uncommon');
+    expect(text(find(first, byClass('admin-pick__classes')))).toBe('class.warden.name');
+    expect(text(find(first, byClass('admin-pick__level')))).toBe(
+      'ui.admin.picker.req_level{"level":2}',
+    );
+    // Level 1 and „every class“ stay empty.
+    const cap = give.list.children[1] as FakeElement;
+    expect(text(find(cap, byClass('admin-pick__level')))).toBe('');
+    expect(text(find(cap, byClass('admin-pick__classes')))).toBe('');
+    give.search.dispatch('keydown', { key: 'ArrowDown' });
+    give.search.dispatch('keydown', { key: 'ArrowDown' });
+    expect(give.selected()).toEqual(['item.test_draught']);
+    expect(give.search.getAttribute('aria-activedescendant')).toBe(
+      (give.list.children[2] as FakeElement).id,
+    );
+    type(give.qty, '5');
+    give.search.dispatch('keydown', { key: 'Enter' });
+    flush();
+    expect(sent).toEqual([{ cmd: 'give', target: 'Kvido', itemId: 'item.test_draught', qty: 5 }]);
+  });
+
+  it('a press on a row leaves the focus in the search, so Enter and the arrows go on (M4.13)', () => {
+    const { panel, top, sent, flush } = ready();
+    const give = openGive(panel, top);
+    const preventDefault = vi.fn();
+    give.list.dispatch('mousedown', { preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+    (give.list.children[1] as FakeElement).click();
+    expect(give.selected()).toEqual(['item.test_cap']);
+    give.search.dispatch('keydown', { key: 'Enter' });
+    flush();
+    expect(sent).toEqual([{ cmd: 'give', target: 'Kvido', itemId: 'item.test_cap', qty: 1 }]);
+  });
+
+  it('equipment goes one piece at a time: the quantity is fixed to 1', () => {
+    const { panel, top, sent, flush } = ready();
+    const give = openGive(panel, top);
+    expect(give.qty.value).toBe('1');
+    expect(give.qty.disabled).toBe(true);
+    // A forced value cannot be sent either.
+    type(give.qty, '5');
+    expect(give.confirm.disabled).toBe(true);
+    give.search.dispatch('keydown', { key: 'Enter' });
+    flush();
+    expect(sent).toEqual([]);
+    give.search.dispatch('keydown', { key: 'End' });
+    expect(give.selected()).toEqual(['currency.gold']);
+    expect(give.qty.disabled).toBe(false);
+    expect(give.confirm.disabled).toBe(false);
+  });
+
+  it('chips filter by category (arrow keys move), count the matches and are a radio group', () => {
+    const { panel, top } = ready();
+    const give = openGive(panel, top);
+    expect(give.chip('all').getAttribute('aria-checked')).toBe('true');
+    expect(give.chip('all').getAttribute('tabindex')).toBe('0');
+    expect(give.chip('head').getAttribute('tabindex')).toBe('-1');
+    give.chipBar.dispatch('keydown', { key: 'ArrowRight' });
+    expect(give.chip('weapon').getAttribute('aria-checked')).toBe('true');
+    expect(give.items()).toEqual(['item.test_club']);
+    give.chipBar.dispatch('keydown', { key: 'End' });
+    expect(give.items()).toEqual(['currency.gold']);
+    give.chip('head').click();
+    expect(give.items()).toEqual(['item.test_cap']);
+    expect(give.chip('head').getAttribute('aria-label')).toBe(
+      'ui.admin.picker.head, ui.admin.picker.count{"count":1}',
+    );
+    expect(findAll(give.chipBar, byAttr('data-category', 'feet'))).toHaveLength(0);
+  });
+
+  it('nothing in the category but elsewhere: offers the search in all of them', () => {
+    const { panel, top } = ready();
+    const give = openGive(panel, top);
+    give.chip('head').click();
+    type(give.search, 'draught');
+    expect(give.items()).toEqual([]);
+    expect(give.confirm.disabled).toBe(true);
+    expect(give.showAll.isHiddenDeep).toBe(false);
+    give.showAll.click();
+    expect(give.items()).toEqual(['item.test_draught']);
+    expect(give.confirm.disabled).toBe(false);
+    type(give.search, 'xyz');
+    expect(give.showAll.hidden).toBe(true);
+    expect(give.selected()).toEqual([]);
+  });
+
+  it('remembers the category and the search while the panel stays open', () => {
+    const { panel, top, overlays } = ready();
+    const first = openGive(panel, top);
+    first.chip('consumable').click();
+    type(first.search, 'dra');
+    const opened = overlays.at(-1);
+    if (opened) opened.closed = true;
+    const second = openGive(panel, top);
+    expect(second.search.value).toBe('dra');
+    expect(second.chip('consumable').getAttribute('aria-checked')).toBe('true');
+    expect(second.items()).toEqual(['item.test_draught']);
+  });
+});
+
+describe('Super režim (M4.15)', () => {
+  const on = { speed: true, health: false, oneHit: false, speedFactor: 3 };
+  const off = { speed: false, health: false, oneHit: false, speedFactor: 1 };
+  const isOn = (node: FakeElement) => node.getAttribute('aria-checked') === 'true';
+  const locked = (node: FakeElement) => node.getAttribute('aria-disabled') === 'true';
+
+  function ready() {
+    const ctx = setup();
+    ctx.flush();
+    ctx.sent.length = 0;
+    const speed = () => find(ctx.panel(), byTestId('admin-super-speed'));
+    const answer = (ok = true) =>
+      ctx.emit('gm_result', {
+        cmd: 'super_mode',
+        ok,
+        i18nKey: 'x',
+        ...(ok ? { params: { speed: 'on', health: 'off', oneHit: 'off' } } : { reason: 'error' }),
+      });
+    return { ...ctx, speed, answer };
+  }
+
+  it('shows the server state, never its own guess, and is locked until the answer', () => {
+    const { menu, sent, speed, answer, flush } = ready();
+    expect(isOn(speed())).toBe(false);
+    speed().click();
+    speed().click();
+    vi.advanceTimersByTime(600);
+    expect(sent).toEqual([{ cmd: 'super_mode', speed: true }]);
+    expect(isOn(speed())).toBe(false);
+    expect(locked(speed())).toBe(true);
+    menu.setSuper(on);
+    expect(isOn(speed())).toBe(true);
+    answer();
+    expect(locked(speed())).toBe(false);
+    speed().click();
+    flush();
+    expect(sent.at(-1)).toEqual({ cmd: 'super_mode', speed: false });
+  });
+
+  it('unlocks after a refusal and when no answer ever comes', () => {
+    const { speed, answer } = ready();
+    speed().click();
+    vi.advanceTimersByTime(600);
+    answer(false);
+    expect(locked(speed())).toBe(false);
+    speed().click();
+    vi.advanceTimersByTime(600);
+    expect(locked(speed())).toBe(true);
+    vi.advanceTimersByTime(12_000);
+    expect(locked(speed())).toBe(false);
+  });
+
+  it('„Vypnout vše“ works only while something is on', () => {
+    const { menu, sent, panel, flush } = ready();
+    const allOff = find(panel(), byTestId('admin-super-off'));
+    expect(allOff.disabled).toBe(true);
+    menu.setSuper(on);
+    expect(allOff.disabled).toBe(false);
+    allOff.click();
+    flush();
+    expect(sent).toEqual([{ cmd: 'super_mode', speed: false, health: false, oneHit: false }]);
+    menu.setSuper(off);
+    expect(allOff.disabled).toBe(true);
+  });
+
+  it('opens on the tab, also when the panel is open already', () => {
+    const { menu, overlays, panel } = setup();
+    menu.open('super');
+    const tab = () => find(panel(), byAttr('data-tab', 'super'));
+    expect(tab().getAttribute('aria-selected')).toBe('true');
+    menu.close();
+    menu.open('super');
+    const second = overlays.at(-1)?.options.content as unknown as FakeElement;
+    expect(find(second, byAttr('data-panel', 'super')).hidden).toBe(false);
+    expect(find(second, byAttr('data-tab', 'super')).hasAttribute('data-autofocus')).toBe(true);
   });
 });

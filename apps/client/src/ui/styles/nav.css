@@ -117,6 +117,14 @@
   background: #e4553f;
 }
 
+/* M4.15: where the character is walking to. */
+.nav-compass__marker--route .nav-compass__glyph {
+  width: 11px;
+  height: 12px;
+  background: #ffd75e;
+  clip-path: polygon(0 0, 100% 28%, 22% 56%, 22% 100%, 0 100%);
+}
+
 /* Distances hang below the ribbon. */
 .nav-compass__distance {
   position: absolute;
@@ -316,6 +324,8 @@
   position: absolute;
   top: var(--area-banner-top, 20vh);
   left: 50%;
+  /* Not the shrink-to-fit width: that ends at half of the screen here. */
+  width: max-content;
   max-width: min(90vw / var(--ui-scale, 1), 640px);
   transform: translateX(-50%);
   text-align: center;
@@ -336,7 +346,8 @@
   margin: 0;
   color: var(--shell-gold);
   font-family: var(--shell-serif);
-  font-size: clamp(26px, 2.6vw + 8px, 46px);
+  /* The longest area name stays on one line of the 640 px column (`--area-banner-h`). */
+  font-size: clamp(22px, 2vw + 6px, 36px);
   font-weight: 600;
   letter-spacing: 0.04em;
   line-height: 1.15;
@@ -570,4 +581,12 @@
   margin: 0;
   color: var(--hud-muted);
   font-size: 0.8em;
+}
+
+/* M4.15: an answer to a refused click (the HUD notices lie under the map). */
+.nav-map__notice {
+  min-height: 2.6em;
+  margin: 0;
+  color: var(--hud-accent);
+  font-size: 0.9em;
 }

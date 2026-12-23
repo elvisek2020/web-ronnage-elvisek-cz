@@ -104,7 +104,14 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
   const { t } = options;
 
   // --- panel --------------------------------------------------------------------------------
-  const panelTitle = el('h3', { className: 'travel-panel__title' });
+  // The kind of the panel is visually hidden in a short, narrow column (travel.css, M4.13).
+  const panelStone = el('span');
+  const panelTitle = el(
+    'h3',
+    { className: 'travel-panel__title' },
+    el('span', { className: 'travel-panel__kind', text: `${t('ui.travel.panel_title')} · ` }),
+    panelStone,
+  );
   const panelHint = el('p', { className: 'travel-panel__hint', text: t('ui.travel.panel_hint') });
   const list = el('ul', { className: 'travel-panel__list' });
   const cooldown = el('p', {
@@ -205,7 +212,7 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
       panel.hidden = false;
       if (key === panelKey) return;
       panelKey = key;
-      panelTitle.textContent = `${t('ui.travel.panel_title')} · ${view.hereName}`;
+      panelStone.textContent = view.hereName;
       list.replaceChildren(
         ...view.stones.map((stone) => {
           const item = el('li', {

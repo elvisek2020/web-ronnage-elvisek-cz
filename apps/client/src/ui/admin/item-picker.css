@@ -1,0 +1,185 @@
+/*
+ * M4.13 (docs/milestones/M4.13.md §5.3, docs/modules/client-admin.md): the item picker of „Dát
+ * předmět…“ (ui/admin/item-picker.ts) inside an `.admin-dialog` (admin.css: tokens, buttons,
+ * inputs). The dialog never scrolls as a whole: it is a flex column and only the item list gives
+ * way (at least 8 rows at 1280 × 720). The list box keeps its height while the search filters it,
+ * so nothing below it jumps. Colours of item names come through `--rarity-color`.
+ */
+
+.overlay .overlay__dialog:has(> .admin-dialog > .item-picker) {
+  display: flex;
+  flex-direction: column;
+  width: min(92vw / var(--ui-scale, 1), 46em);
+  /* Lower than the other dialogs' 88 %: every row of the list counts on a low window. */
+  max-height: min(94vh / var(--ui-scale, 1), 52em);
+  padding: 1em 1.3em;
+  overflow: hidden;
+}
+
+.admin-dialog:has(> .item-picker) {
+  flex: 0 1 auto;
+  gap: 0.6em;
+  min-height: 0;
+}
+
+.item-picker {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 0.6em;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+/* --- category chips -------------------------------------------------------------------------- */
+
+.item-picker__chips {
+  flex: none;
+  gap: 0.35em;
+}
+
+.item-picker__chips > .admin-btn {
+  gap: 0.45em;
+  height: 2em;
+  padding: 0 0.6em;
+  font-size: 0.88em;
+}
+
+.item-picker__chips > .admin-btn[aria-checked='true'] {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 14%);
+  color: var(--hud-accent);
+}
+
+.item-picker__count {
+  color: var(--admin-muted);
+  font-size: 0.88em;
+  font-variant-numeric: tabular-nums;
+  /* The chips keep their places while the search changes the counts. */
+  min-width: 2ch;
+  text-align: right;
+}
+
+.item-picker__chips > .item-picker__chip--empty:not([aria-checked='true']) {
+  color: color-mix(in srgb, var(--hud-fg) 45%, transparent);
+}
+
+/* --- list ------------------------------------------------------------------------------------ */
+
+.admin-pick__box {
+  display: flex;
+  flex: 0 1 21em;
+  flex-direction: column;
+  min-height: 6em;
+  overflow: hidden;
+  border: 1px solid var(--shell-edge);
+  border-radius: 6px;
+  background: rgb(0 0 0 / 35%);
+}
+
+.admin-pick {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0.2em;
+  overflow: hidden auto;
+  list-style: none;
+  overscroll-behavior: contain;
+  scrollbar-color: color-mix(in srgb, var(--hud-fg) 30%, transparent) transparent;
+  /* The columns stay when a short result needs no scrollbar. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+/* Fixed columns, so the list reads as a table and does not shift while the search filters it. */
+.admin-pick__option {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr) minmax(0, 8.5em) 6.2em 5.4em;
+  gap: 0 0.7em;
+  align-items: center;
+  height: 2.2em;
+  padding: 0 0.55em;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.admin-pick__option:hover {
+  background: rgb(255 255 255 / 6%);
+}
+
+.admin-pick__option--selected {
+  border-color: rgb(217 180 90 / 55%);
+  background: rgb(217 180 90 / 16%);
+}
+
+/* M4.15: the painted icon (ui/art-icon.ts) uses the whole height of the row. */
+.admin-pick__icon {
+  width: 2em;
+  height: 2em;
+  color: #1b1d22;
+}
+
+.admin-pick__name {
+  overflow: hidden;
+  color: var(--rarity-color, var(--hud-fg));
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-pick__classes,
+.admin-pick__level,
+.admin-pick__rarity {
+  overflow: hidden;
+  color: var(--admin-muted);
+  font-size: 0.85em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A narrow window drops the class column. */
+@container (width < 34em) {
+  .admin-pick__option {
+    grid-template-columns: 2em minmax(0, 1fr) 6.2em 5.4em;
+  }
+
+  .admin-pick__classes {
+    display: none;
+  }
+}
+
+.item-picker__empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.7em;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6em;
+  text-align: center;
+}
+
+/* --- quantity: one row ----------------------------------------------------------------------- */
+
+.item-picker__qty {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.3em 0.6em;
+  align-items: center;
+  min-height: 2.25em;
+}
+
+.item-picker__qty > .admin-input {
+  width: 6em;
+}
+
+.item-picker__qty > .admin-input:disabled {
+  opacity: 0.55;
+}
+
+.admin-dialog:has(> .item-picker) > .admin-dialog__actions {
+  flex: none;
+  margin-top: 0;
+}

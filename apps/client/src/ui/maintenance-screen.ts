@@ -15,6 +15,8 @@ export interface MaintenanceScreen {
   /** Shows the screen (or updates it) for a `maintenance` status received now. */
   show(retryInMs: number | null): void;
   hide(): void;
+  /** M4.15: the world behind it is complete again: fades out. */
+  fadeOut(): void;
   destroy(): void;
 }
 
@@ -26,6 +28,8 @@ export interface MaintenanceScreenOptions {
 }
 
 const TICK_MS = 250;
+/** Fade when the world is back (ms, styles/maintenance.css). */
+const FADE_MS = 250;
 
 export function createMaintenanceScreen(options: MaintenanceScreenOptions): MaintenanceScreen {
   const { t } = options;
@@ -64,6 +68,17 @@ export function createMaintenanceScreen(options: MaintenanceScreenOptions): Main
     if (timer) clearInterval(timer);
     timer = null;
   };
+  let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+  const stopFade = () => {
+    if (fadeTimer) clearTimeout(fadeTimer);
+    fadeTimer = null;
+    element.classList.remove('maintenance-screen--leaving');
+  };
+  const hide = () => {
+    stopTimer();
+    stopFade();
+    element.hidden = true;
+  };
   const render = () => {
     const line = retryText(retryAt, now());
     const value = t(line.key, line.params);
@@ -79,18 +94,23 @@ export function createMaintenanceScreen(options: MaintenanceScreenOptions): Main
     },
     show(retryInMs) {
       const wasHidden = element.hidden;
+      stopFade();
       retryAt = retryAtOf(retryInMs, now());
       element.hidden = false;
       render();
       if (!timer) timer = setInterval(render, TICK_MS);
       if (wasHidden) backButton.focus({ preventScroll: true });
     },
-    hide() {
+    hide,
+    fadeOut() {
+      if (element.hidden || fadeTimer) return;
       stopTimer();
-      element.hidden = true;
+      element.classList.add('maintenance-screen--leaving');
+      fadeTimer = setTimeout(hide, FADE_MS);
     },
     destroy() {
       stopTimer();
+      stopFade();
     },
   };
 }

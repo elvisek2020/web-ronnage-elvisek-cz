@@ -1,4 +1,4 @@
-import { AI_THINK_SECTION, PATH_SEARCH_SECTION } from '@ronnage/sim';
+import { AI_THINK_SECTION, PATH_SEARCH_SECTION, ROUTE_SEARCH_SECTION } from '@ronnage/sim';
 import { describe, expect, it, vi } from 'vitest';
 import { createMetrics } from '../src/metrics';
 import { createZoneProfiler } from '../src/rooms/sim-profiler';
@@ -34,6 +34,18 @@ describe('createZoneProfiler', () => {
     expect(await histogramCount(metrics.pathSearchDuration)).toBe(0);
     const { values } = await metrics.aiTickDuration.get();
     expect(values.find((v) => v.metricName?.endsWith('_sum'))?.value).toBe(2);
+  });
+
+  it('M4.15: times route searches and sums the search time of a tick without nested double count', async () => {
+    const { metrics, profiler, advance } = setup();
+    profiler.measure(ROUTE_SEARCH_SECTION, () => advance(1));
+    profiler.measure(AI_THINK_SECTION, () => {
+      advance(4);
+      profiler.measure(PATH_SEARCH_SECTION, () => advance(2));
+    });
+    expect(await histogramCount(metrics.comfort.routeSearchDuration, { zone: 'zone.a' })).toBe(1);
+    expect(profiler.takeSearchMs()).toBe(3);
+    expect(profiler.takeSearchMs()).toBe(0);
   });
 
   it('runs other sections untimed, exactly once', async () => {

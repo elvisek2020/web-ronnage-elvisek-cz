@@ -10,8 +10,14 @@ import { z } from 'zod';
 import { AssetId } from './appearance';
 import { NonNegativeInt, PositiveInt } from './common';
 
-/** SPDX ids of the only licences that may ship (anything else needs a new ADR). */
-export const ASSET_LICENSES = ['CC0-1.0', 'OFL-1.1'] as const;
+/**
+ * SPDX ids of the only licences that may ship (anything else needs a new ADR).
+ * `LicenseRef-RonnAge` = the project's own work (`own: true`), all rights reserved: it ships with the
+ * game but is not released to anybody. Releasing it (CC0) is the owner's decision.
+ */
+export const ASSET_LICENSES = ['CC0-1.0', 'OFL-1.1', 'LicenseRef-RonnAge'] as const;
+/** Only packs with `own: true` may carry it (assets.ts, recipes.ts). */
+export const OWN_WORK_LICENSE = 'LicenseRef-RonnAge' satisfies (typeof ASSET_LICENSES)[number];
 export type AssetLicense = (typeof ASSET_LICENSES)[number];
 
 /**
@@ -84,22 +90,33 @@ export const EvidencePath = z
   .string()
   .regex(/^licenses\/[a-z0-9]+(?:[_.-][a-z0-9]+)*\.txt$/, 'must be "licenses/<name>.txt"');
 
-/** One downloaded pack (one author, one licence). Key: snake_case pack id. */
-export const AssetPackSchema = z.strictObject({
-  title: z.string().min(1),
-  author: z.string().min(1),
-  /** Page the pack was downloaded from. */
-  url: z.url(),
-  license: z.enum(ASSET_LICENSES),
-  /** Short licence quote from the pack page or its licence file (as recorded in the evidence). */
-  license_quote: z.string().min(1).max(300),
-  /** Download date `YYYY-MM-DD`. */
-  downloaded: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD'),
-  /** The original archives or files (never committed) and their sha256 from the evidence. */
-  archives: z.array(z.strictObject({ file: z.string().min(1), sha256: Sha256 })).min(1),
-  /** Committed copy of the download evidence (URL, time, licence quote, sha256). */
-  evidence: EvidencePath,
-});
+/** One pack: downloaded, or made by the project (`own`); one author, one licence. Key: snake_case id. */
+export const AssetPackSchema = z
+  .strictObject({
+    title: z.string().min(1),
+    author: z.string().min(1),
+    /** Page the pack was downloaded from. */
+    url: z.url(),
+    license: z.enum(ASSET_LICENSES),
+    /** Short licence quote from the pack page or its licence file (as recorded in the evidence). */
+    license_quote: z.string().min(1).max(300),
+    /** Download date `YYYY-MM-DD`. */
+    downloaded: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD'),
+    /** The original archives or files (never committed) and their sha256 from the evidence. */
+    archives: z.array(z.strictObject({ file: z.string().min(1), sha256: Sha256 })).min(1),
+    /** Committed copy of the download evidence (URL, time, licence quote, sha256). */
+    evidence: EvidencePath,
+    /**
+     * M4.15: the project's own work (painted icons), not a download: `url` is where it was made,
+     * `downloaded` the day it was made, `archives` the source files; the evidence is written by hand
+     * and by `pnpm assets:icons`, and the credits say so.
+     */
+    own: z.literal(true).optional(),
+  })
+  .refine((pack) => pack.license !== OWN_WORK_LICENSE || pack.own === true, {
+    error: 'LicenseRef-RonnAge is only for packs with own: true',
+    path: ['license'],
+  });
 export type AssetPack = z.output<typeof AssetPackSchema>;
 
 /** One shipped file. Key: `asset.<snake_case>` (referenced from appearance, classes and visuals). */

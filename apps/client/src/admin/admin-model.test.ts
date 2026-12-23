@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { GmWhoEntry } from '@ronnage/protocol';
-import { TEST_ITEM_CATALOG } from '../inventory/item-catalog';
 import { TEST_ADMIN_CATALOG } from './admin-catalog';
 import {
   ADMIN_SEND_GAP_MS,
@@ -14,10 +13,8 @@ import {
   isStaffRole,
   maintenanceAllowed,
   maintenanceLeadS,
-  parseGiveQty,
   parseMuteMinutes,
   parseXpFactor,
-  pickerItems,
   rowActions,
   rowSlots,
   searchKey,
@@ -159,7 +156,7 @@ describe('gm_who guard and rows', () => {
   });
 
   it('tabs: players, bugs, announce, events, maintenance', () => {
-    expect(ADMIN_TABS).toEqual(['players', 'bugs', 'announce', 'events', 'maintenance']);
+    expect(ADMIN_TABS).toEqual(['players', 'super', 'bugs', 'announce', 'events', 'maintenance']);
   });
 });
 
@@ -174,13 +171,10 @@ describe('input parsing', () => {
     expect(maintenanceLeadS('abc')).toBeNull();
   });
 
-  it('mute minutes, give quantity', () => {
+  it('mute minutes', () => {
     expect(parseMuteMinutes('15')).toBe(15);
     expect(parseMuteMinutes('10080')).toBe(10_080);
     expect(parseMuteMinutes('10081')).toBeNull();
-    expect(parseGiveQty('999')).toBe(999);
-    expect(parseGiveQty('1000')).toBeNull();
-    expect(parseGiveQty('-1')).toBeNull();
   });
 
   it('XP factor: 1..max, one decimal, comma or point', () => {
@@ -201,22 +195,10 @@ describe('input parsing', () => {
   });
 });
 
-describe('item picker and events', () => {
-  const t = (key: string) => key.replace(/^item\.test_/, '').replace(/\.name$/, '');
-
-  it('lists items and the currency, filtered without diacritics, sorted by name', () => {
-    expect(pickerItems(TEST_ITEM_CATALOG, '', t).map((i) => i.id)).toEqual([
-      'item.test_cap',
-      'item.test_club',
-      'currency.gold',
-      'item.test_draught',
-    ]);
-    expect(pickerItems(TEST_ITEM_CATALOG, 'DRAU', t).map((i) => i.id)).toEqual([
-      'item.test_draught',
-    ]);
-    expect(pickerItems(TEST_ITEM_CATALOG, 'item.test_c', t)).toHaveLength(2);
-    expect(pickerItems(null, '', t)).toEqual([]);
+describe('search key and events', () => {
+  it('search key: lower case without diacritics', () => {
     expect(searchKey('Léčivý LEKTVAR')).toBe('lecivy lektvar');
+    expect(searchKey('  Hůl ')).toBe('hul');
   });
 
   it('invasions come from the admin catalog', () => {

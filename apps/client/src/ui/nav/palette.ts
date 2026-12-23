@@ -59,6 +59,8 @@ export const PLAYER_COLOR = '#5aa8f0';
 export const SELF_COLOR = '#f3dc9a';
 export const TARGET_RING_COLOR = '#ffd75e';
 export const PIN_COLOR = '#e4553f';
+/** M4.15: the flag at the end of the running walk (minimap, atlas). */
+export const DESTINATION_COLOR = '#ffd75e';
 export const TOWN_COLOR = '#d9b45a';
 export const OUTLINE_COLOR = 'rgba(8, 10, 12, 0.85)';
 export const RIM_COLOR = 'rgba(217, 180, 90, 0.55)';

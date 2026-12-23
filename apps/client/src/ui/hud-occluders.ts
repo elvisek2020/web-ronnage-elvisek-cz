@@ -20,14 +20,16 @@ export interface OccluderRect {
 
 /**
  * The HUD pieces that hide labels under them. Panels (`.hud__panel`: menu, status box, target
- * frame, character panel, skill book, notices), the compass, the minimap ring and plinth, the chat,
+ * frame, character window, skill book, notices), the compass and the distances hanging under it
+ * (M4.13), the minimap ring and plinth, the chat,
  * the guide card, the vitals row, the action bar and its window buttons, the cast bar, the XP bar,
- * the run / ping row, the version label, the event and maintenance banners, the inventory and the
- * waystone panel (M6.2).
+ * the run / ping row, the version label, the event and maintenance banners and the waystone panel
+ * (M6.2).
  */
 export const HUD_OCCLUDER_SELECTOR = [
   '.hud__panel:not(.hud__info--off)',
   '.nav-compass',
+  '.nav-compass__distance',
   '.nav-minimap__frame',
   '.nav-minimap__plinth',
   '.chat',
@@ -41,7 +43,6 @@ export const HUD_OCCLUDER_SELECTOR = [
   '.hud__version',
   '.event-banner',
   '.maintenance-banner',
-  '.inventory-panel',
   '.travel-panel',
 ].join(', ');
 

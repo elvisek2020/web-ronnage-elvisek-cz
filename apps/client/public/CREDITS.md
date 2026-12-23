@@ -1,7 +1,7 @@
 # RonnAge – autoři grafiky, zvuků a písem
 
-Hra používá díla třetích stran pod licencemi CC0 1.0 (volné dílo, bez povinné atribuce)
-a SIL Open Font License 1.1 (písma). Autorům děkujeme. Soubor generuje
+Hra používá vlastní díla projektu a díla třetích stran pod licencemi CC0 1.0 (volné dílo, bez
+povinné atribuce) a SIL Open Font License 1.1 (písma). Autorům děkujeme. Soubor generuje
 `pnpm assets:credits` z `content/assets.yaml`; důkazy licencí (stránka, datum stažení,
 citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content/licenses/`.
 
@@ -325,6 +325,17 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/terrain/riverbed.webp` (textura) – 512 px WebP
   - `game/terrain/rock.webp` (textura) – 512 px WebP
   - `game/terrain/water.webp` (textura) – 512 px WebP
+
+## Vlastní díla projektu RonnAge (všechna práva vyhrazena)
+
+### Malované ikony předmětů a dovedností – RonnAge
+
+- Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
+- Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
+- Soubory:
+  - `game/icons/item/` (počet obrázků: 62)
+  - `game/icons/skill/` (počet obrázků: 16)
+  - `game/icons/ui/` (počet obrázků: 6)
 
 ## SIL Open Font License 1.1
 

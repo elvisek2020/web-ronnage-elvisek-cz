@@ -3,6 +3,7 @@
  * when move_to/stop commands run, then these events, paths and positions follow".
  */
 import type { Balance, ContentBundle, Zone, ZoneMap } from '@ronnage/content-schema';
+import { SPEED_FACTOR_LIMITS } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import type { Command, EntityId, SimProfiler, Simulation, TickReport } from '../../core';
 import {
@@ -28,7 +29,6 @@ import {
   planMove,
   setImmobile,
   setSpeedFactor,
-  SPEED_FACTOR_RANGE,
   SpeedFactor,
   speedFactorOf,
   SpeedSources,
@@ -1174,7 +1174,7 @@ describe('SpeedFactor and re-timing (M4.5, ADR 0016)', () => {
     const ctx = contextOf(sim);
     const e = place(sim, 10, 10);
     planMove(ctx, e, { x: 30, z: 10 });
-    for (const bad of [0, 0.05, 4.5, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    for (const bad of [0, 0.05, 6.5, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(setSpeedFactor(ctx, e, bad)).toBe(false);
     }
     expect(sim.world.has(e, SpeedFactor)).toBe(false);
@@ -1204,12 +1204,12 @@ describe('SpeedFactor sources (M7, ADR 0031 §9)', () => {
     expect(sim.world.require(e, MovePath).speed).toBe(5);
   });
 
-  it('clamps the product to SPEED_FACTOR_RANGE', () => {
+  it('clamps the product to SPEED_FACTOR_LIMITS', () => {
     const sim = newSim();
     const ctx = contextOf(sim);
     const e = place(sim, 10, 10);
     setSpeedFactor(ctx, e, 0.2, 'effects');
     setSpeedFactor(ctx, e, 0.3);
-    expect(speedFactorOf(sim.world, e)).toBe(SPEED_FACTOR_RANGE.min);
+    expect(speedFactorOf(sim.world, e)).toBe(SPEED_FACTOR_LIMITS.min);
   });
 });

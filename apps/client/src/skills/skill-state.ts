@@ -15,6 +15,7 @@ import type {
   EffectsMessage,
   HotbarEntry,
 } from '@ronnage/protocol';
+import { composeSpeedMps } from '@ronnage/shared';
 import { defaultHotbar, hotbarSlotsOf } from './catalog';
 
 /** A running timer at some moment: what is left and the full length (ms). */
@@ -55,18 +56,22 @@ export const CAST_INTERRUPTED_SHOW_MS = 900;
 export const CAST_STALE_SLACK_MS = 2000;
 
 /**
- * §9.10: the speed the steering prediction uses, composed in the server's order: base ×
- * (moveFactor × runFactor) while running, base × moveFactor while walking (a malformed factor
- * counts as 1).
+ * §9.10: the speed the steering prediction uses, composed in the server's order by the shared
+ * `composeSpeedMps` (effects × staff super mode × running, clamped; a malformed factor counts as
+ * 1). `gmFactor` = `super_state.speedFactor` (M4.15, 1 = off).
  */
 export function predictedSpeedMps(
   baseMps: number,
   runFactor: number,
   moveFactor: number,
   running: boolean,
+  gmFactor = 1,
 ): number {
-  const move = Number.isFinite(moveFactor) && moveFactor > 0 ? moveFactor : 1;
-  return running ? baseMps * (move * runFactor) : baseMps * move;
+  return composeSpeedMps(baseMps, {
+    effects: moveFactor,
+    gm: gmFactor,
+    locomotion: running ? runFactor : 1,
+  });
 }
 
 /** Fraction 0..1 of a timer that is still left (0 for a finished or malformed one). */

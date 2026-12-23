@@ -72,6 +72,11 @@ class FakeHost implements ZoneTelemetryHost {
   isFunnelNewcomer(characterId: string): boolean {
     return !this.alts.has(characterId);
   }
+  /** M4.15: entities with the staff test mode on. */
+  readonly testing = new Set<number>();
+  isSuperMode(entity: number): boolean {
+    return this.testing.has(entity);
+  }
 }
 
 /** TEST_ZONE with two areas (town first wins where they overlap) and max level 12. */
@@ -241,6 +246,32 @@ describe('ZoneTelemetry', () => {
     // An untracked entity (never entered) counts no funnel step either.
     telemetry.leveledUp({ entity: 9, level: 5, previousLevel: 4 });
     expect(await funnel('level_5')).toBe(0);
+  });
+
+  it('M4.15: a session that used the staff test mode leaves the funnel, bands pause while it is on', async () => {
+    const kill = { entity: 1, xp: 10, sp: 1, source: 50, level: 1, totalXpInLevel: 10 };
+    telemetry.playerEntered(entered(1, { level: 1, xp: 0, sp: 0 }), HOUR);
+    host.testing.add(1);
+    telemetry.superUsed(1);
+    telemetry.xpGained(kill);
+    telemetry.leveledUp({ entity: 1, level: 2, previousLevel: 1 });
+    expect(await counterValue(metrics.levelUpsByBand, { band: '2-5' })).toBe(0);
+    // Off again: the bands count, the funnel never does in this session.
+    host.testing.delete(1);
+    telemetry.leveledUp({ entity: 1, level: 5, previousLevel: 2 });
+    expect(await counterValue(metrics.levelUpsByBand, { band: '2-5' })).toBe(1);
+    for (const step of ['first_kill', 'level_2', 'level_5']) expect(await funnel(step)).toBe(0);
+  });
+
+  it('M4.15: counts a testing player in the area gauge but not in the heat map', async () => {
+    host.players = [
+      { x: 5, z: 5, superMode: true },
+      { x: 15, z: 15, superMode: false },
+    ];
+    telemetry.tick(HOUR);
+    telemetry.tick(HOUR + 10_000);
+    expect(await gaugeValue(metrics.playersByArea, { zone: ZONE, area: 'town' })).toBe(2);
+    expect(await counterValue(metrics.telemetryHeatSamples)).toBe(1);
   });
 
   it('samples players per area one interval after the first tick', async () => {

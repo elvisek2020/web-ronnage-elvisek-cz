@@ -73,6 +73,11 @@ export async function loadZoneCollision(zone: CollisionZone): Promise<CollisionG
   return collisionGridOf(await loadModule(), zone);
 }
 
+/** M4.15: fetches the module ahead of its first use (the grid itself is decoded on demand). */
+export async function preloadZoneCollision(): Promise<void> {
+  await loadModule();
+}
+
 /** M6.2: the collision grid of a map by its id (null when the build has none). */
 export async function loadMapCollision(mapId: string): Promise<CollisionGrid | null> {
   return collisionGridOfMap(await loadModule(), mapId);

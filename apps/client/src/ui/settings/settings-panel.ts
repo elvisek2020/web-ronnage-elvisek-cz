@@ -18,13 +18,19 @@
  * Round 2 of the polish: every tab panel starts with the tab's name as a visible heading, the
  * sliders of all tabs end on one line, "Obnovit vše na výchozí" names its scope, and the
  * first-steps guide is a small help group after the key table.
+ * M4.15 (docs/milestones/M4.15.md §4): 1.7 × bigger; a tab is one or two columns of cards
+ * (`settings-layout.ts`), the quality presets are cards with a description, Zvuk shows the state of
+ * the sound with the shared sound button, Kamera and Rozhraní list their keys read-only.
  */
+import type { GameAudio } from '../../audio/types';
 import type { Translate } from '../../i18n/translator';
 import type { AudioChannel, ClientSettings, QualityPreset } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
 import { button, el, type Screen } from '../dom';
 import { icon, type IconName } from '../icons';
+import { createSoundButton } from '../sound-button';
 import { createControlsSection, createInterfaceSection } from './controls-section';
+import { createKeyOverview, settingsCard, settingsColumns, scrollEdges } from './settings-layout';
 import {
   SETTINGS_TABS,
   SETTINGS_TABS_LABEL_KEY,
@@ -54,6 +60,8 @@ import {
 export interface SettingsPanelOptions {
   t: Translate;
   store: SettingsStore;
+  /** M4.15: state of the sound (Zvuk). */
+  audio: GameAudio;
   /** "Zavřít" button; the host closes its overlay. */
   close: () => void;
   /**
@@ -149,11 +157,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
 
   // --- audio ----------------------------------------------------------------------------------
   const audioRows = new Map<AudioChannel, AudioRowView>();
-  const audioSection = el(
-    'fieldset',
-    { className: 'settings__section' },
-    el('legend', { className: 'settings__legend', text: t('ui.settings.section_audio') }),
-  );
+  const mixer: HTMLElement[] = [];
   for (const row of settingsPanelModel(store.get(), store.loaded).audio) {
     const channel = row.channel;
     const labelId = `${id}-${channel}-label`;
@@ -184,11 +188,32 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
       value,
       mute.element,
     );
-    audioSection.append(element);
+    mixer.push(element);
     audioRows.set(channel, { row: element, range, value, mute: mute.input });
   }
-  audioSection.append(
-    el('p', { className: 'settings__hint', text: t('ui.settings.audio_locked') }),
+  // M4.15: what the browser does with the sound right now, with the button of the world HUD.
+  const soundText = el('p', { className: 'settings__sound-text', attrs: { role: 'status' } });
+  const sound = createSoundButton({
+    t,
+    audio: options.audio,
+    settings: store,
+    variant: 'settings',
+    onState: (_state, text) => {
+      soundText.textContent = text;
+    },
+  });
+  const audioSection = el(
+    'fieldset',
+    { className: 'settings__section' },
+    el('legend', { className: 'settings__legend', text: t('ui.settings.section_audio') }),
+    el(
+      'div',
+      { className: 'settings__col' },
+      settingsCard(t('ui.settings_panel.sound_state'), [
+        el('div', { className: 'settings__sound' }, sound.element, soundText),
+      ]),
+      settingsCard(t('ui.settings_panel.mixer'), mixer),
+    ),
   );
 
   // --- graphics -------------------------------------------------------------------------------
@@ -209,6 +234,7 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
         { className: 'settings__option' },
         radio,
         el('span', { className: 'settings__option-text', text: t(option.labelKey) }),
+        el('span', { className: 'settings__option-hint', text: t(option.textKey) }),
       ),
     );
   }
@@ -217,7 +243,9 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     text: t('ui.settings.reload_note'),
     attrs: { role: 'status' },
   });
+  const showFpsHintId = `${id}-show-fps-hint`;
   const showFps = checkbox('settings__toggle', t('ui.settings.show_fps'));
+  showFps.input.setAttribute('aria-describedby', showFpsHintId);
   showFps.input.addEventListener('change', () =>
     update((s) => withShowFps(s, showFps.input.checked)),
   );
@@ -226,14 +254,27 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     { className: 'settings__section' },
     el('legend', { className: 'settings__legend', text: t('ui.settings.section_graphics') }),
     el(
-      'fieldset',
-      { className: 'settings__choices' },
-      el('legend', { className: 'settings__label', text: t('ui.settings.quality') }),
-      qualityOptions,
+      'div',
+      { className: 'settings__col' },
+      settingsCard(t('ui.settings.quality'), [
+        el(
+          'fieldset',
+          { className: 'settings__choices settings__choices--cards' },
+          el('legend', { className: 'settings__legend', text: t('ui.settings.quality') }),
+          qualityOptions,
+        ),
+        el('p', { className: 'settings__hint', text: t('ui.settings.quality_hint') }),
+        reloadNote,
+      ]),
+      settingsCard(t('ui.settings_panel.display'), [
+        showFps.element,
+        el('p', {
+          className: 'settings__hint settings__hint--toggle',
+          text: t('ui.settings_panel.show_fps_hint'),
+          attrs: { id: showFpsHintId },
+        }),
+      ]),
     ),
-    el('p', { className: 'settings__hint', text: t('ui.settings.quality_hint') }),
-    reloadNote,
-    showFps.element,
   );
 
   // --- camera ---------------------------------------------------------------------------------
@@ -255,33 +296,46 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
   autoFollow.input.addEventListener('change', () =>
     update((s) => withAutoFollow(s, autoFollow.input.checked)),
   );
+  const cameraKeys = createKeyOverview(t, 'camera', () => select('controls', true));
   const cameraSection = el(
     'fieldset',
     { className: 'settings__section' },
     el('legend', { className: 'settings__legend', text: t('ui.settings.section_camera') }),
-    el(
-      'div',
-      { className: 'settings__row settings__row--camera' },
-      el('label', {
-        className: 'settings__label',
-        text: t('ui.settings.camera_sensitivity'),
-        attrs: { for: sensitivity.id },
-      }),
-      sensitivity,
-      sensitivityValue,
+    settingsColumns(
+      [
+        settingsCard(t('ui.settings_panel.rotation'), [
+          el(
+            'div',
+            { className: 'settings__row settings__row--camera' },
+            el('label', {
+              className: 'settings__label',
+              text: t('ui.settings.camera_sensitivity'),
+              attrs: { for: sensitivity.id },
+            }),
+            sensitivity,
+            sensitivityValue,
+          ),
+          el('p', { className: 'settings__hint', text: t('ui.settings_panel.sensitivity_hint') }),
+        ]),
+        settingsCard(t('ui.settings_panel.options'), [
+          invert.element,
+          autoFollow.element,
+          el('p', {
+            className: 'settings__hint settings__hint--toggle',
+            text: t('ui.steer.auto_follow_hint'),
+            attrs: { id: autoFollowHintId },
+          }),
+        ]),
+      ],
+      [cameraKeys.element],
+      'even',
     ),
-    // M4.6: one toggle per line (`.settings__stack`, hud.css).
-    el('div', { className: 'settings__stack' }, invert.element, autoFollow.element),
-    el('p', {
-      className: 'settings__hint settings__hint--toggle',
-      text: t('ui.steer.auto_follow_hint'),
-      attrs: { id: autoFollowHintId },
-    }),
   );
 
   // --- M4.5: controls and interface ------------------------------------------------------------
   const controlsSection = createControlsSection(t, store, id);
-  const interfaceSection = createInterfaceSection(t, store, id, released);
+  const interfaceKeys = createKeyOverview(t, 'interface', () => select('controls', true));
+  const interfaceSection = createInterfaceSection(t, store, id, released, interfaceKeys.element);
 
   // --- M4.6: first-steps guide (inside "Ovládání", where the dismiss notice points) -------------
   const guideDone = el('p', {
@@ -461,6 +515,21 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     resize.observe(element);
   }
 
+  // M4.15: which edge of the scrolling content has more (settings-tabs.css fades it).
+  const markEdges = () => {
+    const { scrollTop, scrollHeight, clientHeight } = panelsBox;
+    const more = scrollEdges(scrollTop, scrollHeight, clientHeight);
+    if (more === '') panelsBox.removeAttribute('data-more');
+    else panelsBox.setAttribute('data-more', more);
+  };
+  panelsBox.addEventListener('scroll', markEdges, { passive: true });
+  let edges: ResizeObserver | null = null;
+  if (typeof ResizeObserver !== 'undefined') {
+    edges = new ResizeObserver(markEdges);
+    // A hidden panel has no size, so switching the tab is seen too.
+    for (const box of [panelsBox, ...tabPanels.values()]) edges.observe(box);
+  }
+
   const render = (settings: ClientSettings) => {
     const model = settingsPanelModel(settings, store.loaded);
     for (const row of model.audio) {
@@ -488,6 +557,8 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     autoFollow.input.checked = model.autoFollow;
     controlsSection.render(settings);
     interfaceSection.render(settings);
+    cameraKeys.render(settings);
+    interfaceKeys.render(settings);
   };
   render(store.get());
   const unsubscribe = store.subscribe(render);
@@ -496,7 +567,9 @@ export function createSettingsPanel(options: SettingsPanelOptions): Screen {
     element,
     destroy() {
       unsubscribe();
+      sound.destroy();
       resize?.disconnect();
+      edges?.disconnect();
       controlsSection.destroy();
       interfaceSection.destroy();
     },

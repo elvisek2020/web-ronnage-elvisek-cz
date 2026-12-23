@@ -4,6 +4,9 @@
  * kills, and no aggressive mob lives there. Runs the real content (`checkContent` on
  * `content/`) through the real GAME_MODULES; every id and number comes from the content, only the
  * area name and the acceptance thresholds below are fixed here.
+ *
+ * M4.13 (docs/milestones/M4.13.md §3.5): the peaceful level 1-3 wildlife of the circle spawns around
+ * the town passes the same comfort rule against a character of the mob's own level.
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
@@ -39,6 +42,10 @@ const BEGINNER_AREA = 'honey_meadow';
  * maximum HP. The only tuning threshold of this test.
  */
 const COMFORTABLE_HP_SHARE = 0.5;
+/** M4.13: circle spawns up to this level are wildlife for newcomers and follow the comfort rule. */
+const NEWCOMER_MAX_LEVEL = 3;
+/** M4.13: the strongest valley wildlife is winnable alone too, even without gear, skills or potions. */
+const VALLEY_MAX_LEVEL = 4;
 /** Seeds of the simulation's Rng (miss / crit / variance rolls, mob wandering). */
 const SEEDS = Array.from({ length: 50 }, (_, i) => i + 1);
 /** Accepted number of beginner kills from level 1 to level 2 (M4.2 goal: roughly 5-8). */
@@ -102,8 +109,8 @@ interface FightResult {
   seconds: number;
 }
 
-/** One level-1 `classId` vs one `mob` of the beginner zone (the only mob spawned). */
-function fight(classId: string, mob: MobTemplate, seed: number): FightResult {
+/** One `classId` of `level` without gear vs one `mob` of the beginner zone (the only mob spawned). */
+function fight(classId: string, mob: MobTemplate, seed: number, level = 1): FightResult {
   const { zone, grid, mobPoint } = beginner;
   const cls = content.classes[classId];
   if (!cls) throw new Error(`unknown class ${classId}`);
@@ -137,6 +144,7 @@ function fight(classId: string, mob: MobTemplate, seed: number): FightResult {
       classId,
       zoneId: zone.id,
       position: { x: start.x, z: start.z, heading: 0 },
+      progress: { level, xp: 0, sp: 0 },
     } satisfies SpawnPayload,
   });
   const report = sim.step();
@@ -191,29 +199,53 @@ describe('beginner area (M4.2)', () => {
     }
   });
 
-  it('lets a level-1 character of every class beat every beginner mob 1v1 with >= half HP left', () => {
+  /** Every class (at `levelOf(mob)`) fights every mob with every seed; failures and a summary. */
+  function comfort(
+    mobs: readonly MobTemplate[],
+    levelOf: (mob: MobTemplate) => number,
+    minShare = COMFORTABLE_HP_SHARE,
+  ) {
     const failures: string[] = [];
     const summary: string[] = [];
     for (const classId of Object.keys(content.classes).sort()) {
-      for (const mob of beginner.mobs) {
-        let minShare = 1;
+      for (const mob of mobs) {
+        let lowest = 1;
         let maxSeconds = 0;
         for (const seed of SEEDS) {
-          const r = fight(classId, mob, seed);
+          const r = fight(classId, mob, seed, levelOf(mob));
           const share = r.hp / r.maxHp;
-          minShare = Math.min(minShare, share);
+          lowest = Math.min(lowest, share);
           maxSeconds = Math.max(maxSeconds, r.seconds);
-          if (!r.mobDead || r.playerDead || share < COMFORTABLE_HP_SHARE) {
+          if (!r.mobDead || r.playerDead || share < minShare) {
             failures.push(
               `${classId} vs ${mob.id} seed ${seed}: mobDead ${r.mobDead}, playerDead ${r.playerDead}, hp ${r.hp}/${r.maxHp}`,
             );
           }
         }
         summary.push(
-          `${classId} vs ${mob.id}: min HP ${(minShare * 100).toFixed(0)} %, longest ${maxSeconds.toFixed(1)} s`,
+          `${classId} vs ${mob.id}: min HP ${(lowest * 100).toFixed(0)} %, longest ${maxSeconds.toFixed(1)} s`,
         );
       }
     }
-    expect(failures, summary.join('\n')).toEqual([]);
+    return { failures, summary: summary.join('\n') };
+  }
+
+  it('lets a level-1 character of every class beat every beginner mob 1v1 with >= half HP left', () => {
+    const { failures, summary } = comfort(beginner.mobs, () => 1);
+    expect(failures, summary).toEqual([]);
   }, 120_000);
+
+  it('M4.13: the peaceful wildlife around the town is as comfortable at its own level', () => {
+    const ids = new Set(beginner.zone.spawns.flatMap((s) => ('center' in s ? [s.mob] : [])));
+    const mobs = [...ids].map((id) => content.mobs[id] as MobTemplate);
+    const newcomers = mobs.filter((mob) => mob.level <= NEWCOMER_MAX_LEVEL);
+    const strongest = mobs.filter((mob) => mob.level === VALLEY_MAX_LEVEL);
+    expect(newcomers.length).toBeGreaterThan(0);
+    expect(strongest.length).toBeGreaterThan(0);
+    for (const mob of [...newcomers, ...strongest]) expect(mob.ai.type, mob.id).toBe('passive');
+    const easy = comfort(newcomers, (mob) => mob.level);
+    expect(easy.failures, easy.summary).toEqual([]);
+    const hard = comfort(strongest, (mob) => mob.level, 0);
+    expect(hard.failures, hard.summary).toEqual([]);
+  }, 240_000);
 });

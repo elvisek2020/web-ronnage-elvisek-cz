@@ -50,6 +50,16 @@ describe('NavModel zone and areas', () => {
     expect(nav.area?.id).toBe('town');
   });
 
+  it('a jump to another place counts at once, without the confirmation time', () => {
+    const nav = model(null);
+    nav.setZone(ZONE, 0);
+    nav.tick({ x: 20, z: 20 }, 0);
+    nav.relocated();
+    expect(nav.area).toBeNull();
+    expect(nav.tick({ x: 20, z: 20 }, 100).entered?.id).toBe('town');
+    expect(nav.area?.id).toBe('town');
+  });
+
   it('another zone saves the fog of the previous one and starts fresh', () => {
     const { map, storage } = memoryStorage();
     const nav = model(storage);
@@ -134,16 +144,17 @@ describe('NavModel fog', () => {
     expect(nav.fog && revealedCount(nav.fog)).toBe(0);
   });
 
-  it('forget clears the fog and the stored value', () => {
-    const { map, storage } = memoryStorage();
+  it('keeps the explored places over a reload (M4.14: there is no way to forget them)', () => {
+    const { storage } = memoryStorage();
     const nav = model(storage);
     nav.setZone(ZONE, 0);
     nav.tick({ x: 20, z: 20 }, 0);
     nav.flush(1);
-    expect(map.size).toBe(1);
-    nav.forgetFog();
-    expect(nav.fog && revealedCount(nav.fog)).toBe(0);
-    expect(map.size).toBe(0);
+    const revealed = nav.fog && revealedCount(nav.fog);
+    expect(revealed).toBeGreaterThan(0);
+    const reloaded = model(storage);
+    reloaded.setZone(ZONE, 2);
+    expect(reloaded.fog && revealedCount(reloaded.fog)).toBe(revealed);
   });
 
   it('falls back to memory when the storage refuses writes', () => {

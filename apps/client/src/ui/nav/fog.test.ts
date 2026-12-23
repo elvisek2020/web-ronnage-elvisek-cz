@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  clearFog,
   createFog,
   decodeFog,
   encodeFog,
@@ -44,8 +43,6 @@ describe('fog grid', () => {
     expect(isRevealed(fog, -1, 0)).toBe(false);
     expect(isRevealed(fog, 8, 0)).toBe(false);
     expect(revealAround(fog, NaN, 0, 20)).toBe(0);
-    clearFog(fog);
-    expect(revealedCount(fog)).toBe(0);
   });
 });
 

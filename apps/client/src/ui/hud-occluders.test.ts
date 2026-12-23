@@ -13,6 +13,8 @@ describe('HUD rectangles for the world label fade (M4.11 polish)', () => {
   it('covers the translucent pieces the labels used to show through', () => {
     for (const piece of [
       '.nav-compass',
+      // The distances hang below the compass box, so they need their own rectangle (M4.13).
+      '.nav-compass__distance',
       '.chat',
       '.hud__panel',
       '.hud__version',

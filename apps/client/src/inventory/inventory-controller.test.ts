@@ -4,7 +4,7 @@ import type { LootSnapshot } from '../net/zone-state';
 import {
   InventoryController,
   type DestroyRequest,
-  type PanelRequest,
+  type LootToastContent,
 } from './inventory-controller';
 import type { InventorySend } from './inventory-net';
 import { TEST_ITEM_CATALOG } from './item-catalog';
@@ -21,13 +21,11 @@ function setup() {
     return true;
   }) as unknown as InventorySend;
   const notices: Array<[string, unknown]> = [];
-  const toasts: Array<[string, string | undefined]> = [];
+  const toasts: Array<[LootToastContent, string | undefined]> = [];
   const journal: JournalEntry[] = [];
-  const panels: PanelRequest[] = [];
   const destroys: DestroyRequest[] = [];
-  const panelClose = vi.fn();
   const loot = { upsertLoot: vi.fn(), removeLoot: vi.fn(), clearLoot: vi.fn() };
-  const sounds = { pickup: vi.fn(), open: vi.fn(), close: vi.fn() };
+  const sounds = { pickup: vi.fn() };
   const errors = { record: vi.fn(), entries: () => [], size: 0, clear: vi.fn() };
   let seq = 0;
   const controller = new InventoryController({
@@ -38,16 +36,6 @@ function setup() {
     notice: (key, params) => notices.push([key, params]),
     toast: (text, color) => toasts.push([text, color]),
     journal: (entry) => journal.push(entry),
-    viewer: () => ({ classId: 'class.warden', level: 3 }),
-    openPanel: (request) => {
-      panels.push(request);
-      return {
-        close: () => {
-          panelClose();
-          request.onClosed();
-        },
-      };
-    },
     openDestroy: (request) => destroys.push(request),
     loot,
     sounds,
@@ -61,9 +49,7 @@ function setup() {
     notices,
     toasts,
     journal,
-    panels,
     destroys,
-    panelClose,
     loot,
     sounds,
     errors,
@@ -93,8 +79,22 @@ describe('InventoryController', () => {
       },
     ]);
     expect(s.toasts).toEqual([
-      ['ui.loot.toast_item_qty{"item":"item.test_draught.name","qty":2}', '#d9d4c7'],
-      ['ui.loot.toast_currency{"amount":"currency.gold.amount{\\"count\\":12}"}', '#d9d4c7'],
+      [
+        {
+          text: 'ui.loot.toast_item_qty{"item":"item.test_draught.name","qty":2}',
+          itemId: 'item.test_draught',
+          icon: 'potion_red',
+        },
+        '#d9d4c7',
+      ],
+      [
+        {
+          text: 'ui.loot.toast_currency{"amount":"currency.gold.amount{\\"count\\":12}"}',
+          itemId: 'currency.gold',
+          icon: 'junk',
+        },
+        '#d9d4c7',
+      ],
     ]);
     expect(s.sounds.pickup).toHaveBeenCalledTimes(1);
   });
@@ -200,13 +200,9 @@ describe('InventoryController', () => {
     expect(s.sent).toEqual([['loot_pickup', { lootId: 77, seq: 1 }]]);
   });
 
-  it('opens and closes the panel, and confirms before destroying', () => {
+  it('confirms before destroying', () => {
     const s = setup();
-    s.controller.toggle();
-    expect(s.controller.isOpen).toBe(true);
-    expect(s.sounds.open).toHaveBeenCalledTimes(1);
-    const panel = s.panels[0];
-    panel?.confirmDestroy(draught);
+    s.controller.confirmDestroy(draught);
     expect(s.destroys[0]).toMatchObject({
       name: 'item.test_draught.name',
       qty: 3,
@@ -215,17 +211,11 @@ describe('InventoryController', () => {
     expect(s.sent).toEqual([]);
     s.destroys[0]?.confirm();
     expect(s.sent).toEqual([['item_destroy', { instanceId: id(2) }]]);
-    s.controller.toggle();
-    expect(s.controller.isOpen).toBe(false);
-    expect(s.panelClose).toHaveBeenCalledTimes(1);
-    expect(s.sounds.close).toHaveBeenCalledTimes(1);
   });
 
-  it('a new room closes the panel and forgets inventory and drops', () => {
+  it('a new room forgets inventory and drops', () => {
     const s = setup();
-    s.controller.open();
     s.controller.roomChanged();
-    expect(s.controller.isOpen).toBe(false);
     expect(s.controller.model.loaded).toBe(false);
     expect(s.loot.clearLoot).toHaveBeenCalled();
   });
@@ -279,12 +269,5 @@ describe('InventoryController M4.10 auto loot', () => {
     });
     expect(s.notices).toEqual([['error.loot.inventory_full', undefined]]);
     expect(s.journal).toEqual([]);
-  });
-
-  it('hands the action bar hooks to the panel', () => {
-    const s = setup();
-    expect(s.panels).toEqual([]);
-    s.controller.open();
-    expect(s.panels[0]?.hotbar).toBeUndefined();
   });
 });

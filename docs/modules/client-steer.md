@@ -99,15 +99,20 @@ cos yaw) · d`), světový směr jako `PlayerState.heading` (0 = +Z, π/2 = +X).
   Dokud mřížka není, záměry se posílají, ale nepředpovídají (postava se jen dotahuje ke stavu).
 - Rychlost záměru = `playerSpeedMps` nebo `playerSpeedMps * runFactor` (z `welcome`, přesně
   serverový double), běh jen bez bojové prodlevy podle posledního `run_state`; změna prodlevy za
-  řízení → `steerSpeed`.
+  řízení → `steerSpeed`. Součin počítá `predictedSpeedMps` přes sdílené `composeSpeedMps`
+  (`packages/shared/src/speed.ts`): `((1 × efekty) × super režim) × běh`, meze 0,1–6. Činitel super režimu
+  (M4.15) je `super_state.speedFactor`; změna za řízení → `steerSpeed`, stejně jako `run_state`.
 - Vstup do režimu: prediktor začne na poslední serverové pozici (stav), rozdíl vůči vykreslené
   postavě se stane vizuální odchylkou, která doznívá (`RECONCILE_RATE` 8 1/s; nad 3 m skok). Nový
   záměr s úhlem po stání udělá první krok hned (server ho použije v ticku, kdy dorazí).
 - Každé potvrzení: prediktor najde svůj krok se stejným `seq` a pořadím, vezme serverovou pozici
   a přehraje pozdější kroky; posun hlavy predikce jde s opačným znaménkem do vizuální odchylky (nic
-  neskočí), posun nad `STEER_SNAP_M` (3 m) skočí.
+  neskočí), odchylka nad mez skočí.
+- **Meze rostou s rychlostí (M4.15, `errorLimitM`):** skok nad max(3 m, 0,35 s × rychlost), pojistka
+  nad max(6 m, 0,35 s × rychlost). Při 27 m/s super režimu je serverová pozice trvale několik metrů
+  pozadu a pevné 3 m by postavu škubaly. Zpomalení za chůze náskok plynule stáhne.
 - Stavové vzorky se při řízení ignorují kromě pojistky: když 1,5 s (`STEER_GUARD_ACK_S`) nepřišlo
-  žádné potvrzení a vykreslená postava je od stavu dál než 6 m (`STEER_GUARD_M`), skočí na stav
+  žádné potvrzení a vykreslená postava je od stavu dál než 6 m (`STEER_GUARD_M`, viz výš), skočí na stav
   a stojí. (Při tekoucích potvrzeních stav může predikci zaostávat o rychlost × (RTT + interval
   patche), při vysokém pingu i několik metrů.)
 - Po `null` záměru postava v režimu `steer` stojí, dokud nepřijde jeho potvrzení (pak `idle`),
@@ -115,6 +120,15 @@ cos yaw) · d`), světový směr jako `PlayerState.heading` (0 = +Z, π/2 = +X).
   postavu postaví na serverovou pozici a přepne do `idle`. Klik (`intend`), `stop` a odmítnutí
   záměru řízení režim opustí; serverová `path` nového kliku ho nahradí.
 - Animace chůze = poslední lokální krok změnil pozici (natlačení do zdi neanimuje).
+
+## Dlouhé cesty (`SelfMotion.extend`, M4.15)
+
+`path {extended: true}` přidá k rozdělané cestě další úsek pod stejným `seq`
+([ADR 0048](../adr/0048-long-walks.md)). Postava pokračuje z místa, kde je vykreslená: průmět na nové
+body se hledá do náskoku **podél cesty** (rychlost × `FOLLOW_LEAD_S` + 1 m), protože za rohem je náskok
+delší než vzdálenost vzdušnou čarou a postava by se vrátila. Totéž platí pro přečasování (`retime`).
+Novější kliknutí, které čeká na odpověď, úsek nezruší; úsek cesty, kterou hráč ukončil, se ignoruje.
+Ztratí-li postava cestu skokem, další úsek ji zase rozejde. `WorldView.extendPath` vrátí i značku na zemi.
 
 ## Nastavení v3 (`ronnage.settings.v1`, `version` 3)
 
@@ -157,7 +171,8 @@ slučování, heartbeat, potlačení, restart, reset), `input/world-keys.test.ts
 `settings/settings-store.test.ts` (migrace v2 → v3), `render/self-motion-steer.test.ts` (vstup,
 doznívání odchylky, skok, `null` záměr, ukončující potvrzení, pojistka, zeď),
 `render/camera-follow.test.ts` (pravidla a `followYaw`), `render/zone-collision.test.ts`,
-`net/steer-messages.test.ts`, `net/lag.test.ts` (pořadí a zpoždění), `net/connection.test.ts`
+`net/steer-messages.test.ts`, `net/lag.test.ts` (pořadí a zpoždění), `render/self-motion.test.ts` (dlouhá cesta přes úseky při 5, 9
+a 27 m/s: nikdy pod 90 % rychlosti, žádný skok), `net/route-super-messages.test.ts`, `net/connection.test.ts`
 (`steer`, `steer_ack`, zpoždění a jeho výjimky), `ui/settings/*` (přepínač, handler restartu).
 
 ## Omezení

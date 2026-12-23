@@ -11,8 +11,7 @@
   max-height: calc(98vh / var(--ui-scale, 1));
   padding: 0.8em 1em 1em;
   background:
-    radial-gradient(120% 90% at 50% 0%, rgb(60 46 24 / 55%), transparent 60%),
-    var(--hud-bg, rgb(16 20 24 / 92%));
+    radial-gradient(120% 90% at 50% 0%, rgb(60 46 24 / 55%), transparent 60%), rgb(13 18 22 / 98%); /* readable without the blur too (WebKit) */
 }
 
 .world-atlas {
@@ -51,7 +50,7 @@
 .world-atlas__title {
   margin: 0;
   color: var(--shell-gold, #f3dc9a);
-  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-family: var(--shell-serif);
   font-size: 1.45em;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -63,7 +62,7 @@
 
 .world-atlas__zone {
   color: var(--hud-fg, #e9e4d8);
-  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-family: var(--shell-serif);
   font-size: 1.05em;
   letter-spacing: 0.06em;
 }
@@ -127,6 +126,11 @@
     0 14px 40px rgb(0 0 0 / 60%);
 }
 
+/* M4.15: a click walks there. */
+.world-atlas__viewport--walk {
+  cursor: crosshair;
+}
+
 .world-atlas__viewport--drag {
   cursor: grabbing;
 }
@@ -171,7 +175,7 @@
 }
 
 .world-atlas__label-name {
-  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-family: var(--shell-serif);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.1;
@@ -330,7 +334,7 @@
 
 .world-atlas__rose-n {
   fill: #2b1a0c;
-  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-family: var(--shell-serif);
   font-size: 13px;
   font-weight: 700;
   text-anchor: middle;
@@ -344,8 +348,13 @@
   flex-direction: column;
   gap: 2px;
   align-items: flex-start;
+  padding: 3px 5px 2px;
+  border-radius: 3px;
+  /* The mountains of the margin may lie under it. */
+  background: rgb(222 207 172 / 88%);
+  box-shadow: 0 0 8px 5px rgb(222 207 172 / 88%);
   color: var(--atlas-ink);
-  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-family: var(--shell-serif);
   font-size: 11px;
   font-weight: 700;
   text-shadow: 0 0 4px rgb(244 232 204 / 95%);
@@ -376,20 +385,62 @@
   pointer-events: none;
 }
 
+/* M4.15: an answer to a click (the HUD notices lie under the map). */
+.world-atlas__notice {
+  position: absolute;
+  bottom: 3.2em;
+  left: 50%;
+  box-sizing: border-box;
+  max-width: min(90%, 34em);
+  margin: 0;
+  padding: 0.5em 1em;
+  border: 1px solid var(--atlas-gold);
+  border-radius: 6px;
+  background: rgb(16 12 8 / 92%);
+  color: #ffe9b0;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.world-atlas__notice:empty {
+  display: none;
+}
+
 .world-atlas__side {
   display: flex;
   flex: 0 0 260px;
   flex-direction: column;
   gap: 0.6em;
   min-height: 0;
+  container: atlas-side / size;
+}
+
+.world-atlas__side-scroll,
+.world-atlas__side-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+
+.world-atlas__side-foot {
+  flex: none;
+  gap: 0.4em;
+}
+
+.world-atlas__side-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-color: rgb(217 180 90 / 45%) transparent;
+  scrollbar-width: thin;
   padding-right: 0.2em;
 }
 
 .world-atlas__side-title {
   margin: 0.2em 0 0;
   color: var(--shell-gold, #f3dc9a);
-  font-family: var(--shell-serif, 'RonnAge Cinzel', Georgia, serif);
+  font-family: var(--shell-serif);
   font-size: 0.95em;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -537,6 +588,11 @@
   transform: rotate(-45deg) scale(0.8);
 }
 
+.world-atlas__swatch--route {
+  background: #ffd75e;
+  clip-path: polygon(8% 0, 100% 28%, 30% 56%, 30% 100%, 8% 100%);
+}
+
 .world-atlas__swatch--unexplored {
   border: 1px solid rgb(217 180 90 / 40%);
   background: rgb(214 199 166 / 93%);
@@ -586,6 +642,37 @@
   gap: 0.4em;
 }
 
+/* Low windows (1280 × 720): everything in the side panel fits without scrolling. */
+@container atlas-side (height < 720px) {
+  .world-atlas__side-scroll {
+    gap: 0.4em;
+  }
+
+  .world-atlas__side-title {
+    margin-top: 0;
+  }
+
+  .world-atlas__stones {
+    gap: 2px;
+  }
+
+  .world-atlas__stone:not(.world-atlas__stone--travel) {
+    padding-block: 0.1em;
+  }
+
+  .world-atlas__legend {
+    display: grid;
+    grid-template-columns: 0.86fr 1fr;
+    gap: 0.4em 0.5em;
+  }
+
+  .world-atlas__legend-item {
+    gap: 0.45em;
+    font-size: 0.82em;
+    line-height: 1.2;
+  }
+}
+
 @media (width <= 900px) {
   .world-atlas {
     height: auto;
@@ -602,6 +689,7 @@
 
   .world-atlas__side {
     flex: 0 0 auto;
+    container-type: normal;
   }
 }
 

@@ -11,6 +11,7 @@
  * Also the Enter / `/` key logic that opens the chat input (`chatKeyAction`, `bindChatKeys`).
  */
 import {
+  SUPER_STATE_OFF,
   type BlockListMessage,
   type ChatMessage,
   type ChatStatusMessage,
@@ -18,9 +19,11 @@ import {
   type ClientMessageType,
   type GmCommandPayload,
   type ReportCategory,
+  type SuperStateMessage,
 } from '@ronnage/protocol';
 import { type ChatMaskFilter, characterNameKey } from '@ronnage/shared';
 import { isQuietCommand, toAdminGmResult } from '../admin/admin-model';
+import { superModeCommand } from '../admin/super-mode';
 import type { MessageParams, Translate } from '../i18n/translator';
 import { isTextEntry } from '../input/escape-key';
 import { toDied } from '../net/combat-messages';
@@ -95,6 +98,8 @@ export interface ChatControllerOptions {
    * show (not found, no target) or null when the target was taken. Absent = unknown command.
    */
   assist?: (name: string) => { i18nKey: string; params?: MessageParams } | null;
+  /** M4.15 `/gm super` without on/off toggles from this state; absent = all off. */
+  superState?: () => SuperStateMessage;
 }
 
 /** What the input does after `submit`. */
@@ -135,6 +140,8 @@ export const GM_HELP_KEYS = [
   'ui.gm.help_event_start',
   'ui.gm.help_event_stop',
   'ui.gm.help_event_xp',
+  // M4.15: the staff test mode.
+  'ui.gm.help_super',
 ] as const;
 
 /** M5.1: an event name key in `gm_result.params.event` (`event.ashen_raid.name`). */
@@ -183,6 +190,8 @@ export class ChatController {
   private room: ChatRoom | null = null;
   private stickyChannel: StickyChannel;
   private lastWhisper: string | null = null;
+  /** M4.15: `/gm super` commands without an answer yet. */
+  private superAsked = 0;
   private chatStatus: ChatStatusMessage = DEFAULT_STATUS;
   private blocks: BlockListMessage = { entries: [], max: 0 };
   private blockedKeys = new Set<string>();
@@ -283,6 +292,7 @@ export class ChatController {
     this.room = room;
     this.model.resetDedupe();
     this.respawn.reset();
+    this.superAsked = 0;
     if (!room) return;
     const on = <T>(type: string, parse: (value: unknown) => T | null, handle: (value: T) => void) =>
       room.onMessage(type, (payload: unknown) => {
@@ -321,6 +331,11 @@ export class ChatController {
     // permanent ban key (`ui.gm.result.banned_permanent`).
     on('gm_result', toAdminGmResult, (result) => {
       if (isQuietCommand(result.cmd)) return;
+      // M4.15: the panel shows the answers to its own switches; here only those to `/gm super`.
+      if (result.cmd === 'super_mode') {
+        if (this.superAsked === 0) return;
+        this.superAsked -= 1;
+      }
       this.notice(result.i18nKey, this.gmParams(result.params), result.ok ? 'info' : 'error');
     });
     on('block_list', toBlockList, (list) => {
@@ -411,6 +426,12 @@ export class ChatController {
         return { clear: true };
       case 'gm':
         return { clear: this.gm(intent.payload) };
+      case 'gm_super': {
+        const state = this.options.superState?.() ?? SUPER_STATE_OFF;
+        const sent = this.gm(superModeCommand(intent.target, intent.on, state));
+        if (sent) this.superAsked += 1;
+        return { clear: sent };
+      }
       case 'sit':
         if (!this.options.sit) {
           this.notice('ui.chat.unknown_command', { command: '/sednout' }, 'error');

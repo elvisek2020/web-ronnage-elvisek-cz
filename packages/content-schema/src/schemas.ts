@@ -114,8 +114,14 @@ export const MobSchema = z.strictObject({
       leash_range: Positive,
       /** M7 (ADR 0031): hit -> idle mobs of the same template within the radius join in. */
       pack_call: MobPackCallSchema.optional(),
-      /** M7: run away at low HP, then return home (`MobFleeSchema`). */
+      /** M7, M4.13: a short scare at low HP, once per fight (`MobFleeSchema`). */
       flee: MobFleeSchema.optional(),
+      /**
+       * M4.13 (docs/milestones/M4.13.md §2.4): "strong mob" leash. Beyond `leash_range` it gives up
+       * at once, heals to full and ignores hits until it is home. Always true for `rank: rare`; set
+       * it on elites and invasion mobs. Absent = an ordinary mob, which keeps its wounds.
+       */
+      leash_reset: z.boolean().optional(),
     })
     .superRefine((ai, ctx) => {
       if (ai.leash_range < ai.aggro_range) {
@@ -629,6 +635,40 @@ export const MovementRulesSchema = z.strictObject({
    * stop characters on Wi-Fi.
    */
   steer_timeout_s: z.number().min(0.3).max(2),
+  /**
+   * M4.15 (ADR 0048, docs/milestones/M4.15.md §7): long walks. A player's `move_to` that one exact
+   * search does not cover follows a coarse route (tiles of `tile_m`, built once per zone) and is
+   * refined leg by leg while the character walks. Optional (no format bump): absent = the limits
+   * above are the whole story (`too_far`, `partial`, `detour` as before M4.15). Mobs, the combat
+   * approach and the loot approach never use it.
+   */
+  route: z
+    .strictObject({
+      /** Edge of a coarse tile (m); a multiple of the 0.5 m nav cell. */
+      tile_m: z.number().min(4).max(32).multipleOf(0.5),
+      /** A click whose coarse route is at most this long (m) is answered by one exact path. */
+      direct_length_m: Positive,
+      /** Longest route (m); a longer one is refused as `too_far`. */
+      max_length_m: Positive,
+      /** Shortest planned leg (m) and how many seconds of walking a leg covers when that is more. */
+      leg_min_m: Positive,
+      leg_s: Positive,
+      /** The next leg is planned when this much of the current one is left (m, or seconds). */
+      refill_min_m: Positive,
+      refill_s: Positive,
+      /** The next leg starts this far ahead of the character on the current one (m): no kink at joins. */
+      overlap_m: Positive,
+    })
+    .refine((route) => route.refill_min_m * 1.5 <= route.leg_min_m, {
+      error: 'refill_min_m must be at most two thirds of leg_min_m',
+    })
+    .refine((route) => route.refill_s * 1.5 <= route.leg_s, {
+      error: 'refill_s must be at most two thirds of leg_s',
+    })
+    .refine((route) => route.max_length_m >= route.direct_length_m, {
+      error: 'max_length_m must be at least direct_length_m',
+    })
+    .optional(),
 });
 
 /** Combat constants (M3, module `combat`, formulas in @ronnage/shared `resolveAttack`). */
@@ -688,6 +728,20 @@ export const SpawnRulesSchema = z.strictObject({
   spawn_attempts: PositiveInt,
 });
 
+/**
+ * M4.13 (docs/milestones/M4.13.md §2.3): how long an ordinary mob (not `leash_reset`, not rare)
+ * follows a fight. Beyond its `leash_range` it keeps chasing while an enemy hit it within the last
+ * `provoked_s` seconds, but never farther than `leash_range` × `max_leash_factor` from home. It
+ * evades (heals to full, ignores hits until home) when it gives up on an enemy at least
+ * `evade_level_gap` levels below it that it could not strike for `evade_after_s` seconds.
+ */
+export const AiChaseRulesSchema = z.strictObject({
+  provoked_s: NonNegative.max(30),
+  max_leash_factor: z.number().min(1).max(3),
+  evade_after_s: NonNegative.max(30),
+  evade_level_gap: PositiveInt,
+});
+
 /** Mob behaviour (M3, module `ai`). */
 export const AiRulesSchema = z.strictObject({
   /** Each mob decides (aggro scan, leash, wander) at most this often (ms). */
@@ -700,6 +754,8 @@ export const AiRulesSchema = z.strictObject({
     .refine((range) => range.min <= range.max, { error: 'min must be <= max', path: ['max'] }),
   /** Wandering speed as a share of the mob's move_speed. */
   wander_speed_factor: z.number().positive().max(1),
+  /** M4.13: the chase limits of ordinary mobs. */
+  chase: AiChaseRulesSchema,
   /** M6.2 (optional): idle mobs far from every player think rarely, see world.ts. */
   dormancy: AiDormancySchema.optional(),
 });

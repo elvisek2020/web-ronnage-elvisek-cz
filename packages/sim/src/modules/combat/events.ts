@@ -10,6 +10,11 @@ declare module '../../core/events' {
       entity: EntityId;
       target: EntityId;
       reason: AutoAttackStopReason;
+      /**
+       * M4.13 (ADR 0046): `target_lost` because no way of at most `max_chase_path_m` leads to the
+       * living target (another walkable region, a detour). Not on the wire; `ai` reads it.
+       */
+      unreachable?: true;
     };
     /**
      * M7: the actor cleared its selection with `combat.target {entityId: null}` (Esc, takeover

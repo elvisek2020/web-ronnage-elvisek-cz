@@ -20,7 +20,9 @@ import {
 } from './character-figure';
 import { adaptClip, clipForBody, HIP_BONE } from './clips';
 import { outfitTintOf, OUTFIT_TINT_ATTRIBUTE } from './outfit-tint';
+import { STAND_IN_AFTER_S } from './figure-rules';
 import { sitPoseOf } from './sit-pose';
+import { setWorldCover } from '../world-cover';
 import { animationSet, gearModel, libraryClip, riggedModel } from './rig-fixture';
 
 const catalog = catalogFixture();
@@ -331,7 +333,7 @@ describe('M4.3.1 character look', () => {
       meshes(model.object).find((mesh) => mesh.name === name)!.material as MeshLambertMaterial;
     const cloth = outfitTintOf(material('Ranger_Body'));
     expect(cloth).not.toBeNull();
-    expect(material('Ranger_Body').customProgramCacheKey()).toBe('outfit-tint-mask');
+    expect(material('Ranger_Body').customProgramCacheKey()).toBe('outfit-tint-mask|shade-fill');
     expect(cloth?.uOutfitTint.value.getHexString()).toBe('a6bdd6');
     expect(cloth?.uOutfitTintStrength.value).toBe(0.85);
     // The base colour stays (the shader tints), skin roles keep the plain multiply.
@@ -402,7 +404,7 @@ describe('loadCharacterAssets', () => {
 });
 
 describe('CharacterFigure', () => {
-  it('shows the tinted procedural figure first and swaps in the model in place', async () => {
+  it('M4.15: draws no body while the model loads, then the model in place', async () => {
     const registry = fakeRegistry();
     const onModelChange = vi.fn();
     const figure = new CharacterFigure(wardenLook(), {
@@ -412,8 +414,11 @@ describe('CharacterFigure', () => {
       onModelChange,
     });
     expect(figure.modelShown).toBe(false);
-    expect(figure.height).toBeCloseTo(CHARACTER_MODEL_HEIGHT);
+    // Nameplate and picking use the model's height from the start.
+    expect(figure.height).toBe(1.8);
+    expect(figure.bodyShown).toBe(false);
     expect(figure.root.children).toHaveLength(1);
+    expect(figure.root.children[0]?.visible).toBe(false);
     await registry.resolveAll();
     expect(figure.modelShown).toBe(true);
     expect(onModelChange).toHaveBeenCalledTimes(1);
@@ -445,6 +450,86 @@ describe('CharacterFigure', () => {
     expect(figure.modelShown).toBe(true);
   });
 
+  it('M4.15: a late model fades in; a cached one, a covered world or no frame loop does not', async () => {
+    const opacityOf = (figure: CharacterFigure): number => {
+      let opacity = 1;
+      figure.root.children[1]?.traverse((node) => {
+        const material = (node as { material?: { opacity: number } }).material;
+        if (material) opacity = Math.min(opacity, material.opacity);
+      });
+      return opacity;
+    };
+    const frame = { walkedM: 0, moving: false, full: true };
+    const registry = fakeRegistry();
+    const late = new CharacterFigure(wardenLook(), { registry, catalog, models: true });
+    await registry.resolveAll();
+    expect(opacityOf(late)).toBe(0);
+    late.update(0.016, 5000, frame);
+    late.update(0.016, 5125, frame);
+    expect(opacityOf(late)).toBeCloseTo(0.5);
+    late.update(0.016, 5250, frame);
+    expect(opacityOf(late)).toBe(1);
+    // A changed look replaces the shown model at once.
+    late.setLook(wardenLook({ hair: 'long' }));
+    await registry.resolveAll();
+    expect(opacityOf(late)).toBe(1);
+
+    const cached = fakeRegistry({ sync: true });
+    expect(
+      opacityOf(new CharacterFigure(wardenLook(), { registry: cached, catalog, models: true })),
+    ).toBe(1);
+
+    const still = fakeRegistry();
+    const noLoop = new CharacterFigure(wardenLook(), {
+      registry: still,
+      catalog,
+      models: true,
+      fade: () => false,
+    });
+    await still.resolveAll();
+    expect(noLoop.modelShown).toBe(true);
+    expect(opacityOf(noLoop)).toBe(1);
+
+    setWorldCover('build');
+    try {
+      const covered = fakeRegistry();
+      const figure = new CharacterFigure(wardenLook(), {
+        registry: covered,
+        catalog,
+        models: true,
+      });
+      await covered.resolveAll();
+      expect(opacityOf(figure)).toBe(1);
+    } finally {
+      setWorldCover('none');
+    }
+  });
+
+  it('M4.15: a load that never answers gets the procedural body after a while', async () => {
+    const registry = fakeRegistry();
+    const figure = new CharacterFigure(wardenLook(), { registry, catalog, models: true });
+    const frame = { walkedM: 0, moving: false, full: true };
+    figure.update(STAND_IN_AFTER_S - 1, 0, frame);
+    expect(figure.bodyShown).toBe(false);
+    figure.update(1, 1000, frame);
+    expect(figure.root.children[0]?.visible).toBe(true);
+    // The files come after all.
+    await registry.resolveAll();
+    expect(figure.modelShown).toBe(true);
+    expect(figure.root.children[0]?.visible).toBe(false);
+  });
+
+  it('M4.15: turning models on keeps the drawn procedural body until the model is in', async () => {
+    const registry = fakeRegistry();
+    const figure = new CharacterFigure(wardenLook(), { registry, catalog, models: false });
+    expect(figure.bodyShown).toBe(true);
+    figure.setModels(true);
+    expect(figure.root.children[0]?.visible).toBe(true);
+    await registry.resolveAll();
+    expect(figure.modelShown).toBe(true);
+    expect(figure.root.children[0]?.visible).toBe(false);
+  });
+
   it('keeps the procedural figure on load errors and without models', async () => {
     const failing = fakeRegistry({ fail: ['asset.body_sturdy'] });
     const figure = new CharacterFigure(wardenLook(), {
@@ -452,8 +537,11 @@ describe('CharacterFigure', () => {
       catalog,
       models: true,
     });
+    expect(figure.bodyShown).toBe(false);
     await failing.resolveAll();
     expect(figure.modelShown).toBe(false);
+    expect(figure.bodyShown).toBe(true);
+    expect(figure.root.children[0]?.visible).toBe(true);
 
     const registry = fakeRegistry({ sync: true });
     const low = new CharacterFigure(wardenLook(), { registry, catalog, models: false });

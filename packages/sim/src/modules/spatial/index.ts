@@ -19,6 +19,7 @@ export {
   type NavGrid,
   type Point2,
 } from './nav';
+export { routeGraph, type RouteGraph } from './route-graph';
 
 export const spatialModule: GameModule = {
   id: 'spatial',

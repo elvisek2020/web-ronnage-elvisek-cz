@@ -1,13 +1,15 @@
 /**
- * A player character figure (M4.3 §7.3): the procedural figure first (tinted with the
- * appearance), swapped in place for the rigged GLB model once body, outfit, gear and animation
- * assets are loaded. The body clone owns the skeleton; hair, beard and outfit SkinnedMeshes are
+ * A player character figure (M4.3 §7.3): the rigged GLB model, shown once body, outfit, gear and
+ * animation assets are loaded. The body clone owns the skeleton; hair, beard and outfit SkinnedMeshes are
  * re-bound to its bones by name; gear hangs from socket bones with the content mounts; tints are
  * multiplied into the materials by mesh role (`userData.role`). Used by the world (`players.ts`)
  * and the lobby preview (`character-preview.ts`), so both show the same model.
  *
- * The procedural figure stays the fallback: while loading, on load errors, with `models: false`
- * (the `low` preset) and without a render catalog.
+ * The procedural figure (tinted with the appearance) is the `low` look (`models: false`) and the
+ * fallback on load errors and without a render catalog. M4.15: it is **never drawn while the model
+ * loads**: the body stays hidden (nameplate, ring and picking work) and the model fades in, unless
+ * it was cached or the world is covered. Models turned on while the figure is on screen (`low` →
+ * `medium`) keep the procedural body until the model is in.
  *
  * M4.8 (ADR 0025 §12): `setSitting` blends a seated pose in and out (`sit-pose.ts`): the GLB plays
  * idle with bent thighs, knees and spine and a lowered root, the procedural figure sits down on a
@@ -20,6 +22,7 @@ import {
   type Material,
   MathUtils,
   Mesh,
+  MeshLambertMaterial,
   type Object3D,
   Skeleton,
   SkinnedMesh,
@@ -40,6 +43,7 @@ import {
 } from '../character-model';
 import { EntityFx } from '../entity-fx';
 import { bobOffset, bobPhaseStep } from '../walk-bob';
+import { worldCovered } from '../world-cover';
 import { deadElapsedS, type LogicalClip } from './anim-state';
 import { Animator, type ClipSet } from './animator';
 import {
@@ -58,7 +62,8 @@ import {
 } from './outfit-tint';
 import { mergedGear } from './gear-merge';
 import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS, setCullingSphere } from './culling';
-import { animRulesOf, figureRulesOf } from './figure-rules';
+import { animRulesOf, figureRulesOf, STAND_IN_AFTER_S } from './figure-rules';
+import { patchShadeFill } from './shade-fill';
 import { SitPoseApplier, sitBlend, sitPoseOf } from './sit-pose';
 
 /** How quickly the walk bob of the procedural figure fades in/out (1/s). */
@@ -223,6 +228,11 @@ export function assembleCharacter(
     }
   }
 
+  // M4.14: the side away from the sun keeps its colours (after the outfit patch, on top of it).
+  for (const material of materials) {
+    if (material instanceof MeshLambertMaterial) patchShadeFill(material);
+  }
+
   const setTints = (tints: Readonly<Record<TintTarget, string>>): void => {
     for (const [role, list] of byRole) {
       if (!TINTED_ROLES.has(role)) continue;
@@ -373,8 +383,10 @@ export interface CharacterFigureOptions {
   readonly models: boolean;
   /** Procedural meshes cast/receive shadows (world figures). */
   readonly shadows?: boolean;
-  /** Called when the GLB model was swapped in (or out). */
+  /** Called when the GLB model was swapped in (or out), M4.15: also when the fallback appears. */
   readonly onModelChange?: () => void;
+  /** M4.15: may a late model fade in? No = at once (a figure without a frame loop). Default yes. */
+  readonly fade?: () => boolean;
 }
 
 export interface FigureFrame {
@@ -408,6 +420,9 @@ export class CharacterFigure {
   private bobAmount = 0;
   private castShadow = true;
   private readonly rules: FigureRules;
+  /** M4.15: the model is loading and the procedural body is kept hidden meanwhile. */
+  private waiting = false;
+  private waitedS = 0;
   /** M4.8: the server says the character sits (`PlayerSnapshot.sitting`). */
   private sitting = false;
   /** M4.8: blend weight of the seated pose (0 standing … 1 seated). */
@@ -427,6 +442,8 @@ export class CharacterFigure {
       fade: false,
     });
     this.root.add(this.procedural.root);
+    // Only a new figure waits hidden: a body already on screen stays until the next one is in.
+    this.setWaiting(true);
     this.requestModel();
   }
 
@@ -435,10 +452,17 @@ export class CharacterFigure {
     return this.model !== null;
   }
 
+  /** M4.15: true when a body is drawn (false while the model of a new figure loads). */
+  get bodyShown(): boolean {
+    return !this.waiting;
+  }
+
   /** Height of the head top (m): nameplate, picking, preview framing (M4.8: lower when seated). */
   get height(): number {
     const pose = sitPoseOf(this.rules);
-    if (this.model) return this.rules.character_height_m - pose.drop_m * this.sitWeight;
+    if (this.model || this.waiting) {
+      return this.rules.character_height_m - pose.drop_m * this.sitWeight;
+    }
     return (
       CHARACTER_MODEL_HEIGHT -
       proceduralSitDrop(this.sitWeight, pose.drop_m, this.rules.character_height_m)
@@ -515,6 +539,7 @@ export class CharacterFigure {
 
   update(dtS: number, nowMs: number, frame: FigureFrame): void {
     this.lastNowMs = nowMs;
+    if (this.waiting && (this.waitedS += dtS) >= STAND_IN_AFTER_S) this.setWaiting(false);
     // M4.8: death wins over sitting (the corpse lies where the figure stood up from).
     const pose = sitPoseOf(this.rules);
     const wasSeated = this.sitWeight > 0;
@@ -566,22 +591,31 @@ export class CharacterFigure {
     const look = this.look;
     const ready = peekCharacterAssets(look, registry, catalog);
     if (ready) {
-      this.showModel(assembleCharacter(look, ready, catalog));
+      this.showModel(assembleCharacter(look, ready, catalog), false);
       return;
     }
     loadCharacterAssets(look, registry, catalog).then(
       (assets) => {
         if (token !== this.loading || this.disposed) return;
-        this.showModel(assembleCharacter(this.look, assets, catalog));
+        // A changed look replaces the shown model without a fade (no flicker).
+        this.showModel(assembleCharacter(this.look, assets, catalog), this.waiting);
       },
       () => {
-        // Logged once by the registry; the procedural figure stays.
-        if (token === this.loading) this.dropModel();
+        // Logged once by the registry; the procedural figure is the fallback.
+        if (token !== this.loading || this.disposed) return;
+        const appeared = this.waiting;
+        this.dropModel();
+        if (appeared) this.options.onModelChange?.();
       },
     );
   }
 
-  private showModel(model: AssembledCharacter): void {
+  private setWaiting(waiting: boolean): void {
+    this.waiting = waiting;
+    this.procedural.root.visible = !waiting && this.model === null;
+  }
+
+  private showModel(model: AssembledCharacter, late: boolean): void {
     this.dropModel(false);
     model.setTints(this.look.tints);
     this.model = model;
@@ -592,7 +626,8 @@ export class CharacterFigure {
     this.sitPose = new SitPoseApplier(model.object, sitPoseOf(this.rules));
     this.modelFx.setDead(this.dead, 0, this.proceduralFx.deadSinceMs);
     this.root.add(model.object);
-    this.procedural.root.visible = false;
+    this.setWaiting(false);
+    if (late && !worldCovered() && this.options.fade?.() !== false) this.modelFx.fadeIn();
     if (!this.castShadow) this.applyCastShadow();
     // First pose right away (no T-pose frame), seated when the figure already sits.
     this.animator.update(0, 0, 0, this.dead, true);
@@ -618,14 +653,17 @@ export class CharacterFigure {
   }
 
   private dropModel(notify = true): void {
-    if (!this.model) return;
+    if (!this.model) {
+      this.setWaiting(false);
+      return;
+    }
     this.animator?.dispose();
     this.model.dispose();
     this.model = null;
     this.animator = null;
     this.modelFx = null;
     this.sitPose = null;
-    this.procedural.root.visible = true;
+    this.setWaiting(false);
     if (notify) this.options.onModelChange?.();
   }
 }

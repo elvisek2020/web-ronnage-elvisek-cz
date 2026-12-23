@@ -1195,79 +1195,104 @@
   line-height: 1.4;
 }
 
-/* Round 3: the item list of „Dát předmět“ (icon, name in its rarity colour, rarity). */
-.admin-pick__box {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3em;
+/* M4.15 „Super režim“ (super-tab.ts): one wide row per switch, state from the server. */
+.admin-super__state--on {
+  color: var(--hud-accent);
 }
 
-.admin-pick {
-  max-height: 14.5em;
-  margin: 0;
-  padding: 0.25em;
-  overflow: auto;
+.admin-super__switches {
+  display: grid;
+  gap: var(--admin-gap);
+}
+
+.admin-switch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1em;
+  padding: 0.8em 1em;
   border: 1px solid var(--shell-edge);
   border-radius: 6px;
-  background: rgb(0 0 0 / 35%);
-  list-style: none;
-  scrollbar-color: color-mix(in srgb, var(--hud-fg) 30%, transparent) transparent;
-  scrollbar-width: thin;
-}
-
-.admin-pick__option {
-  display: grid;
-  grid-template-columns: 1.6em minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.6em;
-  padding: 0.3em 0.55em;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  background: rgb(255 255 255 / 4%);
+  color: var(--hud-fg);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.admin-pick__option:hover {
-  background: rgb(255 255 255 / 6%);
+.admin-switch:hover:not([aria-disabled='true']) {
+  background: rgb(255 255 255 / 8%);
 }
 
-.admin-pick__option--selected {
-  border-color: rgb(217 180 90 / 55%);
-  background: rgb(217 180 90 / 16%);
+.admin-switch:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
 }
 
-.admin-pick__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.6em;
+.admin-switch[aria-checked='true'] {
+  border-color: var(--hud-accent);
+  background: rgb(217 180 90 / 10%);
+}
+
+.admin-switch[aria-checked='true']:hover:not([aria-disabled='true']) {
+  background: rgb(217 180 90 / 17%);
+}
+
+.admin-switch[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.admin-switch__track {
+  position: relative;
+  box-sizing: border-box;
+  width: 3em;
   height: 1.6em;
-  color: #1b1d22;
+  border: 2px solid var(--admin-muted);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 35%);
 }
 
-.admin-pick__icon > svg {
-  width: 100%;
-  height: 100%;
-}
-
-.admin-pick__coin {
-  width: 1.05em;
-  height: 1.05em;
-  border: 2px solid #8c6a24;
+.admin-switch__thumb {
+  position: absolute;
+  top: 50%;
+  left: 0.15em;
+  width: 1em;
+  height: 1em;
   border-radius: 50%;
-  background: var(--shell-gold, #d9b45a);
+  background: var(--admin-muted);
+  transform: translateY(-50%);
+  transition: left 120ms ease-out;
 }
 
-.admin-pick__name {
-  overflow: hidden;
-  color: var(--rarity-color, var(--hud-fg));
+.admin-switch[aria-checked='true'] .admin-switch__track {
+  border-color: var(--hud-accent);
+  background: var(--hud-accent);
+}
+
+.admin-switch[aria-checked='true'] .admin-switch__thumb {
+  left: calc(100% - 1.15em);
+  background: var(--hud-accent-fg);
+}
+
+.admin-switch__text {
+  display: grid;
+  gap: 0.15em;
+}
+
+.admin-switch__label {
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.admin-pick__rarity {
+.admin-switch__hint {
   color: var(--admin-muted);
-  font-size: 0.85em;
+  font-size: 0.92em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-switch__thumb {
+    transition: none;
+  }
 }
 
 /* „Sankce…“ chooser: one row per sanction, button + what it does. */

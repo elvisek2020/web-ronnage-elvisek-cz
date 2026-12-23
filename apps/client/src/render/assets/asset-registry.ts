@@ -7,7 +7,8 @@
  * - one `GLTFLoader` (three/addons), no Draco/meshopt decoders (no extra wasm, CSP unchanged;
  *   ADR 0014); WebP textures via EXT_texture_webp (built into GLTFLoader);
  * - cache per asset id: one fetch + parse per page lifetime; concurrent calls share the promise;
- *   a failed load is cached as failed (logged once with `console.warn('[assets] …')`, no retries);
+ *   a missing or broken file is cached as failed (logged once with `console.warn('[assets] …')`,
+ *   no retries); a failed download (network, 5xx) stays pending and is repeated (load-retry.ts);
  * - materials: `MeshStandardMaterial` → `MeshLambertMaterial` (copy `map`, `color`,
  *   `vertexColors`, `transparent`, `alphaTest`, `side`; flat look like the rest of the scene),
  *   `userData.role` (glTF node `extras.role`) is kept on the objects;
@@ -42,6 +43,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 import type { RenderCatalog } from './catalog';
 import { assetIdsOfGroup, assetUrl, renderCatalog } from './catalog';
+import { classifyFailure, loadWithRetry, waitForRetry, type LoadFailure } from './load-retry';
 
 /** A parsed GLB: template scene + its animation clips. */
 export interface LoadedModel {
@@ -87,6 +89,9 @@ export interface AssetRegistryInternals extends AssetRegistryOptions {
   readonly warn?: (message: string) => void;
   /** Read on every texture load (wins over `maxTexturePx`). */
   readonly maxTexturePxRef?: () => number;
+  /** M4.15: why a load failed. Default: asks the server; with injected loaders every failure is final. */
+  readonly classify?: (error: unknown, url: string) => Promise<LoadFailure>;
+  readonly wait?: (ms: number) => Promise<void>;
 }
 
 /** Default texture limit when no preset is known (= the `high` preset). */
@@ -282,6 +287,19 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
   const loadedTextures = new Map<string, Texture>();
   let generation = 0;
 
+  const injected = internals.loadModel !== undefined || internals.loadTexture !== undefined;
+  const classify =
+    internals.classify ?? (injected ? () => Promise.resolve<LoadFailure>('gone') : classifyFailure);
+  /** One load; a failed download is repeated until the registry is disposed. */
+  const fetchAsset = <T>(url: string, load: (url: string) => Promise<T>): Promise<T> => {
+    const started = generation;
+    return loadWithRetry(url, load, {
+      classify,
+      wait: internals.wait ?? waitForRetry,
+      wanted: () => started === generation,
+    });
+  };
+
   const fail = (assetId: string, reason: unknown): Error => {
     const message = reason instanceof Error ? reason.message : String(reason);
     warn(`[assets] ${assetId} failed to load: ${message}`);
@@ -303,7 +321,7 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
     let promise: Promise<LoadedModel>;
     try {
       const url = urlOf(assetId, ['model', 'animations']);
-      promise = loadModel(url).then((parsed) => {
+      promise = fetchAsset(url, loadModel).then((parsed) => {
         prepareTemplate(parsed.scene, maxPx());
         parsed.scene.updateMatrixWorld(true);
         const loaded: LoadedModel = {
@@ -331,7 +349,7 @@ export function createAssetRegistry(options: AssetRegistryOptions = {}): AssetRe
     let promise: Promise<Texture>;
     try {
       const url = urlOf(assetId, ['texture']);
-      promise = loadTexture(url).then((texture) => {
+      promise = fetchAsset(url, loadTexture).then((texture) => {
         prepareTexture(texture, maxPx(), true);
         if (started === generation) loadedTextures.set(assetId, texture);
         else texture.dispose();

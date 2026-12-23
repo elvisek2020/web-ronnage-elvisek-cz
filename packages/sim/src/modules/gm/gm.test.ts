@@ -17,9 +17,10 @@ import { aoiModule, visibleTo } from '../aoi';
 import { isMoving, MOVEMENT_COMMANDS, movementModule, steerStateOf } from '../movement';
 import { findPlayerEntity, PRESENCE_COMMANDS, presenceModule } from '../presence';
 import { InZone, Position, spatialModule } from '../spatial';
+import { vitalsModule } from '../vitals';
 import { GM_COMMANDS, GM_ERRORS, gmModule } from './index';
 
-const MODULES = [spatialModule, presenceModule, movementModule, aoiModule, gmModule];
+const MODULES = [spatialModule, presenceModule, movementModule, aoiModule, vitalsModule, gmModule];
 
 /** 100 x 100 m (200 x 200 cells of 0.5 m); a 10 x 10 m block at x, z in [40, 50). */
 const ROWS = Array.from({ length: 200 }, (_, row) =>

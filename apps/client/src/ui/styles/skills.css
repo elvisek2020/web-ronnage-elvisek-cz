@@ -61,10 +61,34 @@
     inset 0 0 0 40px rgb(30 60 160 / 28%);
 }
 
+/* M4.15: over a painted icon the tint is a veil above the picture. The filter belongs to the
+   picture only: on the icon it would take the colour out of the veil (its `::after`) as well. */
+.action-slot.action-slot--no-mana > .action-slot__icon.art-icon--painted {
+  filter: none;
+}
+
+.action-slot--no-mana > .art-icon--painted > .art-icon__image {
+  filter: grayscale(0.75) brightness(0.8);
+}
+
+.action-slot--no-mana > .art-icon--painted::after {
+  content: '';
+  z-index: 1;
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  background: rgb(38 84 220 / 46%);
+}
+
 /* Not learned yet: dimmed icon and a lock badge in the bottom left corner. */
 .action-slot--locked .action-slot__icon {
   opacity: 0.35;
   filter: grayscale(1);
+}
+
+.action-slot.action-slot--locked > .action-slot__icon.art-icon--painted {
+  opacity: 1;
+  filter: grayscale(1) brightness(0.55);
 }
 
 .action-slot__lock {
@@ -89,6 +113,8 @@
 
 /* The skill being cast. */
 .action-slot--skill.action-slot--active {
+  --slot-ring: inset 0 0 0 1px #b680ff, inset 0 0 10px rgb(182 128 255 / 70%);
+
   border-color: #b680ff;
   box-shadow:
     inset 0 0 0 1px #b680ff,
@@ -98,6 +124,8 @@
 
 /* A drag hovers the slot. */
 .action-slot--drop {
+  --slot-ring: inset 0 0 0 2px var(--hud-accent);
+
   border-color: var(--hud-accent);
   border-style: solid;
   box-shadow:
@@ -119,7 +147,6 @@
   position: relative;
   width: 100%;
   height: 16px;
-  overflow: hidden;
   border: 1px solid rgb(182 128 255 / 55%);
   border-radius: 4px;
   background: rgb(0 0 0 / 65%);
@@ -137,8 +164,43 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, #5d3a9e, #b680ff);
-  transform: scaleX(var(--cast, 0));
-  transform-origin: left center;
+  clip-path: inset(0 calc((1 - var(--cast, 0)) * 100%) 0 0 round 3px);
+}
+
+/* M4.15: the icon of the cast skill caps the left end of the bar and is a little taller. */
+.cast-bar__art {
+  position: absolute;
+  top: 50%;
+  left: -3px;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  overflow: hidden;
+  border: 1px solid #b680ff;
+  border-radius: 4px;
+  background: #1c1914;
+  transform: translateY(-50%);
+}
+
+.cast-bar__art:empty {
+  display: none;
+}
+
+.cast-bar__art > .art-icon {
+  width: 100%;
+  height: 100%;
+}
+
+.cast-bar__art:not(:empty) + .cast-bar__label {
+  margin-left: 21px;
+}
+
+.cast-bar--interrupted .cast-bar__art {
+  border-color: var(--hud-bad);
+}
+
+.cast-bar--interrupted .cast-bar__art > .art-icon {
+  filter: grayscale(1) brightness(0.55);
 }
 
 .cast-bar__label,
@@ -169,8 +231,9 @@
   background: rgb(224 96 90 / 70%);
 }
 
-/* The own bar sits centred above the vitals row (M4.11, 44 % of the bar so the own effect icons
-   fit beside it), the target's under the target's HP bar. */
+/* The own bar sits centred above the vitals row, over the medallion (M4.11; 44 % of the row so the
+   own effect icons fit beside it; M4.13: the row spans the window buttons too), the target's under
+   the target's HP bar. */
 .cast-bar--own {
   width: 44%;
   margin-bottom: 2px;
@@ -180,6 +243,16 @@
   height: 12px;
   font-size: 10px;
   line-height: 10px;
+}
+
+.cast-bar--target .cast-bar__art {
+  left: -2px;
+  width: 18px;
+  height: 18px;
+}
+
+.cast-bar--target .cast-bar__art:not(:empty) + .cast-bar__label {
+  margin-left: 16px;
 }
 
 /* --- effect rows ------------------------------------------------------------------------------ */
@@ -197,8 +270,8 @@
 
 /*
  * Own effects: above the HP bar (left end of the vitals row, gauges.css; M4.11). The own cast bar
- * sits centred above the same row and is 44 % of the bar wide, so the row gets the 28 % left of it
- * (five icons per row at full size) and never covers the cast bar; further rows stack upwards
+ * sits centred above the same row and is 44 % of it wide, so the icons get the 28 % left of it
+ * (M4.13: `--row-width`, about seven icons per row at full size) and never cover the cast bar; further rows stack upwards
  * (wrap-reverse), the first one stays next to the HP bar. While the cluster is stacked under the
  * chat column, `--cluster-lift` keeps one row free.
  */
@@ -207,7 +280,7 @@
   bottom: calc(var(--bar-h) + var(--vital-bar-gap, 7px) + var(--medal) + 4px);
   left: 0;
   flex-wrap: wrap-reverse;
-  width: max(58px, calc(var(--bar-width) * 0.28));
+  width: max(58px, calc(var(--row-width) * 0.28));
 }
 
 .effect-icon {
@@ -242,6 +315,14 @@
   height: 16px;
 }
 
+/* M4.15: a painted icon fills the badge; its round or square edge cuts it. */
+.effect-icon__icon.art-icon--painted {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 /* What has run out drains from the top. */
 .effect-icon__drain {
   position: absolute;
@@ -264,7 +345,8 @@
   text-align: center;
   text-shadow:
     0 1px 1px rgb(0 0 0 / 95%),
-    0 0 2px rgb(0 0 0 / 95%);
+    0 0 2px rgb(0 0 0 / 95%),
+    0 0 3px rgb(0 0 0 / 95%);
 }
 
 .effect-row--target {
@@ -280,8 +362,8 @@
 
 /*
  * Merge M5 + M7 + P1.2 (checked at 1280 × 720, 1920 × 1080 and 1024 × 768, UI scale 1–1.4): the
- * book sits left of the minimap column (nav.css, 180 px wide at right 12 px; the character panel
- * opens on the left since M4.5), below the maintenance banner (top 52 px +
+ * book sits left of the minimap column (nav.css, 180 px wide at right 12 px; the character
+ * window and the book close each other, M4.14), below the maintenance banner (top 52 px +
  * `--maintenance-banner-h`) and above the bottom cluster (gauges, action bar, cast bar and effect
  * icons, ~190 px since M4.9). Wide HUDs: right of the target frame
  * (240 px, centred at top 52 px; the width shrinks to stay 12 px clear of it). Once that room is
@@ -362,15 +444,7 @@
 .skill-book__title {
   margin: 0;
   /* M4.11 round 2: one title style for every window, the gold serif of the game menu. */
-  font-family: var(
-    --shell-serif,
-    Cinzel,
-    'Iowan Old Style',
-    'Palatino Linotype',
-    Palatino,
-    Georgia,
-    serif
-  );
+  font-family: var(--shell-serif);
   font-weight: 600;
   color: var(--shell-gold, #f3dc9a);
   font-size: 17px;
@@ -429,9 +503,17 @@
   touch-action: none;
 }
 
-.skill-book__icon .icon {
+.skill-book__icon .art-icon {
   width: 26px;
   height: 26px;
+}
+
+/* M4.15: a painted icon fills the tile. */
+.skill-book__icon .art-icon--painted {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 5px;
 }
 
 .skill-book__icon--chip {
@@ -439,7 +521,7 @@
   height: 32px;
 }
 
-.skill-book__icon--chip .icon {
+.skill-book__icon--chip .art-icon:not(.art-icon--painted) {
   width: 20px;
   height: 20px;
 }
@@ -578,6 +660,10 @@
 .skill-book__card--locked .skill-book__desc,
 .skill-book__card--locked .skill-book__stat {
   opacity: 0.5;
+}
+
+.skill-book__card--locked .art-icon--painted {
+  filter: grayscale(1);
 }
 
 .skill-book__card--locked .skill-book__level {

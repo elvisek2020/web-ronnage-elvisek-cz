@@ -1,8 +1,8 @@
 /**
- * Partial paths and `detour` on the real map (ADR 0012, docs/milestones/M4.2.md §4.1, §10): the
- * click pairs the E2E scenario `play` uses, checked against the real content and navigation grid
- * through the real GAME_MODULES. Limits come from `balance.movement`; only the click positions
- * (from the spec) are fixed here.
+ * Long walks on the real map (M4.15, ADR 0048, docs/milestones/M4.15.md §7): the click pairs the E2E
+ * scenario `play` uses and walks across the whole zone, on the real content and navigation grid
+ * through the real GAME_MODULES. Before M4.15 (ADR 0012) these clicks were cut (`partial`) or
+ * refused (`detour`, `too_far`); now the character walks all the way.
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
@@ -11,16 +11,20 @@ import {
   findPlayerEntity,
   GAME_MODULES,
   MOVEMENT_COMMANDS,
-  MOVEMENT_ERRORS,
+  MovePath,
+  Position,
   PRESENCE_COMMANDS,
+  setSpeedFactor,
   type CommandResult,
   type EntityId,
   type MoveToPayload,
   type SimEvents,
+  type Simulation,
   type SpawnPayload,
 } from '@ronnage/sim';
-import { createTestSimulation } from '@ronnage/sim/testing';
+import { contextOf, createTestSimulation } from '@ronnage/sim/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { createMovementInvariants } from './invariants';
 
 const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
 
@@ -36,11 +40,15 @@ beforeAll(async () => {
   zone = first;
 }, 60_000);
 
-/** A fresh player of the first class at (x, z) clicks (tx, tz); the move_to result + started. */
-function click(
-  from: { x: number; z: number },
-  to: { x: number; z: number },
-): { result: CommandResult | undefined; started: SimEvents['movement.started'] | undefined } {
+interface Clicked {
+  sim: Simulation;
+  player: EntityId;
+  result: CommandResult | undefined;
+  started: SimEvents['movement.started'] | undefined;
+}
+
+/** A fresh player of the first class at (x, z) clicks (tx, tz); no mobs in the zone. */
+function click(from: { x: number; z: number }, to: { x: number; z: number }, factor = 1): Clicked {
   const sim = createTestSimulation({ modules: GAME_MODULES, content });
   const classId = Object.keys(content.classes).sort()[0] as string;
   sim.enqueue({
@@ -56,6 +64,7 @@ function click(
   });
   sim.step();
   const player = findPlayerEntity(sim.world, 'detour') as EntityId;
+  if (factor !== 1) setSpeedFactor(contextOf(sim), player, factor);
   sim.enqueue({
     type: MOVEMENT_COMMANDS.moveTo,
     actor: player,
@@ -64,40 +73,85 @@ function click(
   const report = sim.step();
   const event = report.events.find((e) => e.type === 'movement.started');
   return {
+    sim,
+    player,
     result: report.commands[0]?.result,
     started: event?.type === 'movement.started' ? event.payload : undefined,
   };
 }
 
-function polylineLength(points: readonly { x: number; z: number }[]): number {
-  let total = 0;
-  for (let i = 1; i < points.length; i++) {
-    total += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.z - points[i - 1]!.z);
+/** Walks to the end of the path; the invariants hold in every tick and nothing stops on the way. */
+function walk({ sim, player }: Clicked): { legs: number; walkedM: number; stops: string[] } {
+  const invariants = createMovementInvariants(content);
+  const stops: string[] = [];
+  let legs = 0;
+  let walkedM = 0;
+  let at = sim.world.require(player, Position);
+  for (let tick = 0; sim.world.has(player, MovePath); tick++) {
+    if (tick > 20_000) throw new Error('never arrived');
+    const report = sim.step();
+    for (const event of report.events) {
+      if (event.type === 'movement.extended') legs += 1;
+      if (event.type === 'movement.stopped') stops.push(event.payload.reason);
+      if (event.type === 'movement.route_ended') stops.push(`route ${event.payload.reason}`);
+    }
+    for (const invariant of invariants) expect(invariant.check(sim, report)).toBeNull();
+    const to = sim.world.require(player, Position);
+    walkedM += Math.hypot(to.x - at.x, to.z - at.z);
+    at = to;
   }
-  return total;
+  return { legs, walkedM, stops };
 }
 
-describe('partial paths on the real map (M4.2)', () => {
-  it('walks the first max_path_length_m of the detour from the market square behind the west wall', () => {
-    const { result, started } = click(zone.spawn_point, { x: 20, z: 140 });
-    expect(result).toEqual({ ok: true });
-    expect(started?.partial).toBe(true);
-    expect(polylineLength(started?.points ?? [])).toBeCloseTo(
-      content.balance.movement.max_path_length_m,
-      6,
-    );
+describe('long walks on the real map (M4.15)', () => {
+  it('goes all the way around the town wall, where M4.2 stopped after 160 m or refused', () => {
+    for (const [from, to] of [
+      [zone.spawn_point, { x: 20, z: 140 }],
+      [
+        { x: 28, z: 140 },
+        { x: 10, z: 140 },
+      ],
+      [
+        { x: 112, z: 250 },
+        { x: 126, z: 250 },
+      ],
+    ] as const) {
+      const clicked = click(from, to);
+      expect(clicked.result).toEqual({ ok: true });
+      expect(clicked.started?.partial).toBeUndefined();
+      expect(walk(clicked).stops).toEqual(['arrived']);
+      const { x, z } = clicked.sim.world.require(clicked.player, Position);
+      expect(Math.hypot(x - to.x, z - to.z)).toBeLessThanOrEqual(
+        content.balance.movement.snap_radius_m,
+      );
+    }
   });
 
-  it('refuses a detour longer than max_detour_path_length_m as detour', () => {
-    expect(click({ x: 28, z: 140 }, { x: 10, z: 140 }).result).toEqual({
-      ok: false,
-      reason: MOVEMENT_ERRORS.detour,
-    });
-  });
-
-  it('M6.2: the brook gorge opened the old south edge, so the stream pair is walkable now', () => {
-    // Until M6.2 (112, 250) -> (126, 250) crossed the stream at the 256 m border and was a
-    // `detour`; the Potoční soutěska pass (docs/milestones/M6.2.md §3.1) leads round it.
-    expect(click({ x: 112, z: 250 }, { x: 126, z: 250 }).result).toEqual({ ok: true });
-  });
+  it.each([
+    ['walking', 1],
+    ['in the super mode', 5.4],
+  ])(
+    'crosses the zone from every corner to a waystone %s',
+    (_name, factor) => {
+      const stones = zone.waystones ?? [];
+      expect(stones.length).toBeGreaterThan(4);
+      const far = [...stones].sort(
+        (a, b) =>
+          Math.hypot(b.x - zone.spawn_point.x, b.z - zone.spawn_point.z) -
+          Math.hypot(a.x - zone.spawn_point.x, a.z - zone.spawn_point.z),
+      );
+      for (const stone of far.slice(0, 3)) {
+        const clicked = click(zone.spawn_point, stone, factor);
+        expect(clicked.result).toEqual({ ok: true });
+        const estimate = clicked.started?.route?.remainingM ?? 0;
+        expect(estimate).toBeGreaterThan(500);
+        const { legs, walkedM, stops } = walk(clicked);
+        expect(stops).toEqual(['arrived']);
+        expect(legs).toBeGreaterThan(3);
+        expect(walkedM / estimate).toBeGreaterThan(0.85);
+        expect(walkedM / estimate).toBeLessThan(1.15);
+      }
+    },
+    60_000,
+  );
 });

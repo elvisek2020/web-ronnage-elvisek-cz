@@ -103,7 +103,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     yaw: yawOfLookHeading(params.look),
     pitch: MathUtils.degToRad(params.tilt),
     minPitch: MathUtils.degToRad(2),
-    maxPitch: MathUtils.degToRad(89),
+    maxPitch: MathUtils.degToRad(90),
     minDistance: 1,
     maxDistance: 900,
     distance: params.dist,
@@ -113,6 +113,8 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     pitchPerSecond: 0,
   });
   rig.setGround((x, z) => world.heightAt(x, z));
+  // M4.14: as in the game, but only around a figure (the landscape presets keep their framing).
+  if (params.figure !== 'none') rig.setWalls(world.wallsOnRay);
   const lookAt = new Vector3(params.x, 0, params.z);
   const placeTarget = () => {
     lookAt.y = world.heightAt(lookAt.x, lookAt.z) + params.h;

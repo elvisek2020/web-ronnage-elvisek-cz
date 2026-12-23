@@ -36,6 +36,12 @@ import { CLIENT_MESSAGE_RATE_LIMITS } from './client-messages';
 import type { MaintenanceReason } from './maintenance';
 import { parseClientMessage } from './parse';
 import type { ServerMessages } from './server-messages';
+import {
+  SUPER_MODE_GM_COMMAND_NAMES,
+  SUPER_MODE_GM_COMMAND_SCHEMAS,
+  SUPER_MODE_GM_REJECT_REASONS,
+  SUPER_MODE_GM_SUCCESS_KEYS,
+} from './super-mode';
 
 const ID = '0b9d6f2e-1c3a-4e5f-8a7b-9c0d1e2f3a4b';
 
@@ -52,17 +58,28 @@ describe('admin tools (M4.12)', () => {
     expect(BUG_REPORT_CATEGORIES.length).toBe(7);
   });
 
-  it('sits at the END of the GM lists', () => {
-    expect(GM_COMMAND_NAMES.slice(-ADMIN_TOOLS_GM_COMMAND_NAMES.length)).toEqual([
-      ...ADMIN_TOOLS_GM_COMMAND_NAMES,
-    ]);
-    expect(GmCommandSchema.options.slice(-ADMIN_TOOLS_GM_COMMAND_SCHEMAS.length)).toEqual([
-      ...ADMIN_TOOLS_GM_COMMAND_SCHEMAS,
-    ]);
+  it('sits right before the M4.15 tail of the GM lists', () => {
+    // M4.15 (super-mode.ts) appends its command, reasons and success key after the M4.12 ones.
+    const before = <T>(all: readonly T[], own: readonly unknown[], tail: readonly unknown[]) =>
+      all.slice(-own.length - tail.length, -tail.length);
+    expect(
+      before(GM_COMMAND_NAMES, ADMIN_TOOLS_GM_COMMAND_NAMES, SUPER_MODE_GM_COMMAND_NAMES),
+    ).toEqual([...ADMIN_TOOLS_GM_COMMAND_NAMES]);
+    expect(
+      before(
+        GmCommandSchema.options,
+        ADMIN_TOOLS_GM_COMMAND_SCHEMAS,
+        SUPER_MODE_GM_COMMAND_SCHEMAS,
+      ),
+    ).toEqual([...ADMIN_TOOLS_GM_COMMAND_SCHEMAS]);
     const reasons = Object.keys(ADMIN_TOOLS_GM_REJECT_REASONS);
-    expect(Object.keys(GM_REJECT_REASONS).slice(-reasons.length)).toEqual(reasons);
+    expect(
+      before(Object.keys(GM_REJECT_REASONS), reasons, Object.keys(SUPER_MODE_GM_REJECT_REASONS)),
+    ).toEqual(reasons);
     const keys = Object.keys(ADMIN_TOOLS_GM_SUCCESS_KEYS);
-    expect(Object.keys(GM_SUCCESS_KEYS).slice(-keys.length)).toEqual(keys);
+    expect(
+      before(Object.keys(GM_SUCCESS_KEYS), keys, Object.keys(SUPER_MODE_GM_SUCCESS_KEYS)),
+    ).toEqual(keys);
   });
 
   it('lists only known commands as quiet', () => {

@@ -14,6 +14,7 @@ import { journalOfEventReward, type JournalEntry } from '../chat/journal';
 import { eventRewardText } from '../events/event-reward';
 import { EventStore } from '../events/event-store';
 import type { Translate } from '../i18n/translator';
+import { itemArt } from './art-icon';
 import { el } from './dom';
 import { createEventBanner } from './event-banner';
 import { createXpBoostBadge } from './xp-boost-badge';
@@ -76,7 +77,14 @@ export function createEventHud(options: EventHudOptions): EventHud {
     const text = eventRewardText(message, options.catalog, t);
     rewardTitle.textContent = text.title;
     rewardName.textContent = text.name;
-    rewardDetails.textContent = text.parts.join(', ');
+    // „+120 XP, 30 zlatých, …“; money and items carry their icon (M4.15).
+    rewardDetails.replaceChildren(
+      ...text.parts.flatMap((part, index) => {
+        const art = text.icons.find((entry) => entry.text === part);
+        const piece = el('span', { text: index < text.parts.length - 1 ? `${part}, ` : part });
+        return art ? [itemArt(art.itemId, art.icon, 'event-reward__icon'), piece] : [piece];
+      }),
+    );
     const notes = [text.forfeited, text.xpForfeited].filter((note) => note !== null);
     rewardForfeited.textContent = notes.join(' ');
     rewardForfeited.hidden = notes.length === 0;

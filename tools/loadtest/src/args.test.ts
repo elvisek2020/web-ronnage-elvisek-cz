@@ -22,6 +22,7 @@ describe('parseLoadtestArgs', () => {
       chatPerMinute: 0,
       skillShare: 0,
       spread: false,
+      far: false,
       mailSinkUrl: 'http://127.0.0.1:8025',
       json: false,
       help: false,
@@ -92,6 +93,7 @@ describe('parseLoadtestArgs', () => {
       chatPerMinute: 4,
       skillShare: 0.5,
       spread: false,
+      far: false,
       mailSinkUrl: 'http://127.0.0.1:18025',
       json: true,
       help: false,
@@ -203,5 +205,12 @@ describe('--spread (M6.2)', () => {
     expect(parseLoadtestArgs([]).spread).toBe(false);
     expect(parseLoadtestArgs(['--spread']).spread).toBe(true);
     expect(parseLoadtestArgs(['--', '--spread', '--attack', '--run', '0.5']).spread).toBe(true);
+  });
+});
+
+describe('--far (M4.15)', () => {
+  it('is off by default', () => {
+    expect(parseLoadtestArgs([]).far).toBe(false);
+    expect(parseLoadtestArgs(['--', '--far', '--run', '1']).far).toBe(true);
   });
 });

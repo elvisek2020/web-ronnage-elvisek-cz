@@ -154,6 +154,13 @@ export const GmRulesSchema = z.strictObject({
       error: 'must be strictly ascending',
     })
     .optional(),
+  /**
+   * M4.15 (docs/milestones/M4.15.md §6): movement speed multiplier of the staff test mode („Super
+   * režim“). Optional: absent = `DEFAULT_SUPER_SPEED_FACTOR` (admin-catalog.ts). The server hands it
+   * to the sim (source `gm`), the client reads it from `super_state` and shows it from
+   * `__ADMIN_CATALOG__`.
+   */
+  super_speed_factor: z.number().min(1.1).max(4).optional(),
 });
 export type GmRules = z.output<typeof GmRulesSchema>;
 

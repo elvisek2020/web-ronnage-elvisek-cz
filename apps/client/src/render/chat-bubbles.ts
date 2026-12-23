@@ -78,10 +78,13 @@ export class ChatBubbles {
     this.drop(entityId);
     const element = document.createElement('div');
     element.className = 'chat-bubble';
+    const box = document.createElement('div');
+    box.className = 'chat-bubble__box';
     const body = document.createElement('div');
     body.className = 'chat-bubble__text';
     body.textContent = text;
-    element.append(body);
+    box.append(body);
+    element.append(box);
     const object = new CSS2DObject(element);
     object.center.set(0.5, 1);
     object.visible = false;

@@ -36,7 +36,7 @@ export interface WorldHudOptions {
   dropOnSlot?: (slot: number, payload: HotbarDragPayload) => void;
   /** M7: number of bar slots (`balance.skills.hotbar_slots`). */
   slots?: number;
-  /** M4.11: a window button next to the action bar was clicked (inventory, character, …). */
+  /** M4.11: a window button next to the action bar was clicked (character, skills, …). */
   openWindow?: (id: HudMenuItemId) => void;
 }
 
@@ -63,7 +63,7 @@ export interface WorldHud extends Screen {
    * buttons), target frame and death overlay (M3).
    */
   readonly combat: CombatHud;
-  /** XP bar and stats panel (M4). */
+  /** XP bar (M4). */
   readonly progress: ProgressHud;
   /** M4.11: the window buttons right of the action bar (part of the bottom cluster). */
   readonly hudMenu: HudMenu;
@@ -89,7 +89,7 @@ export interface WorldHud extends Screen {
    * `--topleft-bottom`) down to the run pill, the
    * chat keeps its height at the bottom and the guide card gets the rest (it
    * scrolls inside when the window is short), so the two never overlap. The compass (top centre),
-   * the minimap and the character panel (right) stay clear.
+   * the minimap (right) stay clear.
    */
   mountTutorial(element: HTMLElement): void;
   /** M4.6 dev-only: badge of the simulated latency (`?lag=<ms>`); null hides it. */
@@ -106,13 +106,21 @@ export interface WorldHud extends Screen {
   mountMaintenance(...elements: HTMLElement[]): void;
   /** M5: places the loot toasts („Získáno: …“, above the bottom bars; ui/inventory/loot-toast.ts). */
   mountLootToasts(element: HTMLElement): void;
-  /** M7: places the skill book panel (right side, left of the character panel). */
+  /** M7: places the skill book panel (right side, left of the minimap column). */
   mountSkillBook(element: HTMLElement): void;
+  /** M4.14: places the character window layer (bottom right above the vitals row, ADR 0047). */
+  mountCharacterWindow(element: HTMLElement): void;
   /**
    * M5.1: places the invasion banner and the reward card (top centre right below the compass,
    * stacked below the P1.2 maintenance banner; ui/event-hud.ts, styles/events.css).
    */
   mountEvents(...elements: HTMLElement[]): void;
+  /**
+   * M4.15: adds a small widget to the top-left row, right of „Herní nabídka“ (the sound button,
+   * then the staff „SUPER“ badge). Widgets keep the row's height (34 px, styles/hud-layout.css
+   * `.hud__toprow`) and enable pointer events themselves.
+   */
+  mountTopRow(element: HTMLElement): void;
 }
 
 /** M4.5: run pill state: `locked` wins while the intent is on (ADR 0016). */
@@ -234,7 +242,9 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   const menu = el('div', { className: 'hud__panel hud__menu' }, menuButton);
   // M4.11 (ADR 0043): menu button top-left with the status box under it; the minimap owns the
   // top-right corner (styles/nav.css).
-  const topLeft = el('div', { className: 'hud__topleft' }, menu, info);
+  // M4.15: the menu button shares its row with small widgets (`mountTopRow`).
+  const topRow = el('div', { className: 'hud__toprow' }, menu);
+  const topLeft = el('div', { className: 'hud__topleft' }, topRow, info);
   let statusBoxVisible = true;
   let connection: ConnectionStatus['kind'] | null = null;
   const syncMenuStatus = () => {
@@ -278,6 +288,8 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   });
   // M7: the skill book panel slot.
   const skillBookSlot = el('div', { className: 'hud__skills-slot' });
+  // M4.14: the character window layer (it positions itself, ui/character-window).
+  const characterSlot = el('div', { className: 'hud__character' });
   const progress = createProgressHud(t);
   const showToast = (text: string) => {
     clearToastTimer();
@@ -302,6 +314,7 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     leftColumn,
     lootSlot,
     skillBookSlot,
+    characterSlot,
     eventsSlot,
     // P1.2: last, the maintenance screen covers every other widget.
     maintenanceSlot,
@@ -365,6 +378,12 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     mountSkillBook(bookElement) {
       skillBookSlot.replaceChildren(bookElement);
+    },
+    mountTopRow(widget) {
+      topRow.append(widget);
+    },
+    mountCharacterWindow(windowElement) {
+      characterSlot.replaceChildren(windowElement);
     },
     mountEvents(...elements) {
       eventsSlot.replaceChildren(...elements);

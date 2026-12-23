@@ -33,6 +33,8 @@ import '../ui/styles/rest.css';
 
 /** Gap between the head top and the nameplate (m). */
 const NAMEPLATE_GAP = 0.3;
+/** M4.14: what the nameplate leaves free when the camera looks straight down (m): the own ring. */
+const PLATE_CLEAR_RADIUS_M = 1;
 /** Picking radius of a player figure (m). */
 const PICK_RADIUS = 0.5;
 /** Picking volume reaches this far above the head top (m). */
@@ -271,6 +273,12 @@ export class PlayerFigures {
     for (const figure of this.figures.values()) figure.character.setModels(enabled);
   }
 
+  /** M4.15: the own figure is in the scene with its final body (or the fallback of a failed load). */
+  selfBodyShown(): boolean {
+    const figure = this.selfId === null ? undefined : this.figures.get(this.selfId);
+    return figure?.character.bodyShown === true;
+  }
+
   /** Writes the own figure's drawn position into `out`; false when it is not (yet) known. */
   selfPosition(out: Vector3): boolean {
     const figure = this.selfId === null ? undefined : this.figures.get(this.selfId);
@@ -375,7 +383,14 @@ export class PlayerFigures {
       levelText,
       statusText,
       statusKey: null,
-      plate: { id: player.id, object: label, element: nameplate, extraLeftPx: 0, sizeKey: 0 },
+      plate: {
+        id: player.id,
+        object: label,
+        element: nameplate,
+        extraLeftPx: 0,
+        sizeKey: 0,
+        bodyRadiusM: PLATE_CLEAR_RADIUS_M,
+      },
       ring,
       buffer: new InterpolationBuffer(),
       last: { ...player },

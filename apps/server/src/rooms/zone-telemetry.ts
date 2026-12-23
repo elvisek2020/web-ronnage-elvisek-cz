@@ -41,6 +41,8 @@ export interface ZoneTelemetryDeps {
 export interface TelemetryPlayer {
   readonly x: number;
   readonly z: number;
+  /** M4.15: the staff test mode is on: counted in the area gauge, never in the heat map. */
+  readonly superMode?: boolean;
 }
 
 /** What the zone room provides (implemented in ZoneRoom.ts). */
@@ -54,6 +56,8 @@ export interface ZoneTelemetryHost {
    * (the account's first character, `ZoneAuth.funnelNewcomer`). Alternative characters never count.
    */
   isFunnelNewcomer(characterId: string): boolean;
+  /** M4.15: a switch of the staff test mode is on (level-ups then count in no band). */
+  isSuperMode?(entity: EntityId): boolean;
 }
 
 /**
@@ -128,6 +132,15 @@ export class ZoneTelemetry {
     this.newcomers.delete(event.entity);
   }
 
+  /**
+   * M4.15 (docs/milestones/M4.15.md §6.1): the character used the staff test mode: it leaves the
+   * newcomer funnel for the rest of this session, also after the mode is off again.
+   */
+  superUsed(entity: EntityId): void {
+    this.fresh.delete(entity);
+    this.newcomers.delete(entity);
+  }
+
   /** `vitals.died`: counts `playerDeaths{cause}` when the dead entity is a tracked player. */
   died(event: SimEvents['vitals.died']): void {
     if (!this.sessions.has(event.entity)) return;
@@ -143,8 +156,12 @@ export class ZoneTelemetry {
     }
   }
 
-  /** `progression.leveled_up`: `levelUpsByBand`; funnel `level_2` / `level_5` of newcomers only. */
+  /**
+   * `progression.leveled_up`: `levelUpsByBand`; funnel `level_2` / `level_5` of newcomers only.
+   * M4.15: nothing while the staff test mode is on.
+   */
   leveledUp(event: SimEvents['progression.leveled_up']): void {
+    if (this.host.isSuperMode?.(event.entity)) return;
     const { metrics } = this.deps;
     metrics.levelUpsByBand.inc({ band: levelBandOf(event.level, this.maxLevel) });
     if (!this.newcomers.has(event.entity)) return;
@@ -224,9 +241,10 @@ export class ZoneTelemetry {
     const perArea = new Map<string, number>(this.areaLabels.map((label) => [label, 0]));
     const bucketMs = hourBucketOf(nowMs).getTime();
     let samples = 0;
-    for (const { x, z } of this.host.livePlayers()) {
+    for (const { x, z, superMode } of this.host.livePlayers()) {
       const area = areaAt(this.areas, x, z)?.id ?? NO_AREA_LABEL;
       perArea.set(area, (perArea.get(area) ?? 0) + 1);
+      if (superMode === true) continue;
       const { cellX, cellZ } = heatCellOf(x, z);
       const key = heatKey(bucketMs, cellX, cellZ);
       const cell = this.pending.get(key);

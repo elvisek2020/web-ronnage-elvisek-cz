@@ -68,7 +68,6 @@ export const LOOT_ADMIN_I18N_KEYS: readonly string[] = [
   'ui.admin.give_title',
   'ui.admin.give_search',
   'ui.admin.give_item',
-  'ui.admin.give_qty',
   'ui.admin.give_confirm',
   'ui.admin.confirm',
   'ui.admin.cancel',

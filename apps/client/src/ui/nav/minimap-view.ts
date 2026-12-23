@@ -6,7 +6,7 @@
  */
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
-import { drawMark, drawSelfArrow, prepareCanvas } from './draw';
+import { drawMapText, drawMark, drawSelfArrow, prepareCanvas } from './draw';
 import { headingOnScreen, type CircleView } from './geometry';
 import type { CircleMark } from './marks';
 import { navIcon } from './nav-icons';
@@ -45,6 +45,8 @@ export interface MinimapView {
 
 const MARK_SIZE = 4;
 const SELF_SIZE = 6;
+/** M4.15: the distance text stands this far inside of a flag on the rim (px). */
+const DISTANCE_INSET_PX = 24;
 
 export function createMinimapView(options: MinimapViewOptions): MinimapView {
   const { t } = options;
@@ -95,6 +97,7 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
 
   let areaText = '';
   let mapVisible = true;
+  let drawn = false;
 
   return {
     element,
@@ -119,6 +122,8 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
     },
     draw(frame) {
       if (!mapVisible) return false;
+      // M4.15: the position is unknown for a moment (reconnection): the last picture stays.
+      if (!frame && drawn) return false;
       const prepared = prepareCanvas(canvas);
       if (!prepared) return false;
       const { ctx, width, height } = prepared;
@@ -154,7 +159,14 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
           ctx.restore();
         }
         for (const mark of frame.marks(radiusPx)) {
-          drawMark(ctx, cx + mark.sx, cy + mark.sy, mark, mark.shape === 'pin' ? 5 : MARK_SIZE);
+          const size = mark.shape === 'pin' || mark.shape === 'flag' ? 5 : MARK_SIZE;
+          drawMark(ctx, cx + mark.sx, cy + mark.sy, mark, size);
+          if (mark.clamped && mark.distanceM !== undefined) {
+            const length = Math.hypot(mark.sx, mark.sy) || 1;
+            const k = Math.max(0, length - DISTANCE_INSET_PX) / length;
+            const text = t('ui.route.distance', { meters: mark.distanceM });
+            drawMapText(ctx, text, cx + mark.sx * k, cy + mark.sy * k, mark.color);
+          }
         }
         drawSelfArrow(ctx, cx, cy, headingOnScreen(frame.heading, view.bearing), SELF_SIZE);
         if (frame.showNorth) {
@@ -177,6 +189,7 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
       ctx.strokeStyle = RIM_COLOR;
       ctx.lineWidth = 2;
       ctx.stroke();
+      if (frame) drawn = true;
       return true;
     },
     destroy() {

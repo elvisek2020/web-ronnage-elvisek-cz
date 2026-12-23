@@ -67,6 +67,30 @@ describe('tutorial session', () => {
     expect(s.view).toEqual({ kind: 'step', stepIndex: 0 });
   });
 
+  it('a panel step that starts with its panel open is done at once (M4.14)', () => {
+    const storage = new MemoryStorage();
+    let open = true;
+    const s = new TutorialSession({
+      tutorial,
+      storage,
+      panelOpen: (panel) => open && panel === 'character',
+    });
+    saveProgress(storage, 'c1', {
+      version: 1,
+      done: ['move', 'run', 'target', 'attack'],
+      dismissed: false,
+    });
+    s.start('c1', 1);
+    expect(s.view).toEqual({ kind: 'step', stepIndex: 4 });
+    // The character window was opened during an earlier step and still stands under the map.
+    s.event({ type: 'open_panel', panel: 'map' });
+    expect(s.view).toEqual({ kind: 'done' });
+    expect(loadProgress(storage, 'c1', 1)?.done).toHaveLength(tutorial.steps.length);
+    open = false;
+    s.restart();
+    expect(s.view).toEqual({ kind: 'step', stepIndex: 0 });
+  });
+
   it('walks through every step, persists each one and shows the done message', () => {
     const { s, storage, views } = session();
     s.start('c1', 1);

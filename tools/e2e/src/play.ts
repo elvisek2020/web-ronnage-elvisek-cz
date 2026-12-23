@@ -3,20 +3,20 @@
  * fresh rune mage (generated account, verified through the dev mail sink) walks from the spawn to
  * the beginner meadow `honey_meadow`, wins its first fight against a passive level-1 mob with at
  * least half of its HP left, keeps hunting until it reaches level 2, crosses the stream through
- * the ford, gets a partial path for a long detour and a `detour` rejection for an even longer one.
+ * the ford and (M4.15, ADR 0048) walks all the way around the town wall on one click, where M4.2 cut
+ * the path or refused it.
  * Finding 7 (save barrier) is checked twice: right after the level-up kill G leaves while still in
  * combat (combat-logout linger) and `GET /api/characters` already shows level 2, then G rejoins
  * (takes the lingering character over) and plays on; at the end G leaves out of combat (despawn)
  * and the list shows level 2 again.
  * Uses the fixed coordinates of zone.greenhollow (tools/map-gen/src/layout.ts, docs/maps.md); the
- * partial/detour target pairs are proven on the real nav grid by tools/map-gen/src/routes.test.ts.
+ * detour target pairs are proven on the real nav grid by tools/map-gen/src/routes.test.ts.
  * Never logs credentials.
  */
 import { randomBytes, randomInt } from 'node:crypto';
 import {
   API_ROUTES,
   CharacterListResponseSchema,
-  MOVE_REJECT_REASONS,
   MetaResponseSchema,
   PROTOCOL_VERSION,
   type MobStateView,
@@ -44,8 +44,8 @@ export const PLAY_POINTS = {
   /** West bank of the ford, the ford (x 111-117, z 92-98) and its east bank. */
   fordWest: { x: 106, z: 95 },
   fordEast: { x: 120, z: 95 },
-  /** Partial path: 40 m west of the spawn behind the town wall, shortest path ≈ 174 m. */
-  partialTarget: { x: 20, z: 140 },
+  /** 40 m west of the spawn behind the town wall, shortest path ≈ 174 m. */
+  behindWall: { x: 20, z: 140 },
   /** Detour: from inside the west wall to just outside it, shortest path ≈ 209 m. */
   detourStart: { x: 28, z: 140 },
   detourTarget: { x: 10, z: 140 },
@@ -62,8 +62,8 @@ export const PLAY_ROUTES = {
 export const PLAY_CONTENT = {
   /** Passive level-1 mobs of `honey_meadow` (M4.2 §4.2). */
   beginnerMobs: ['mob.field_longear', 'mob.moss_beetle'],
-  /** balance.movement.max_path_length_m: a partial path is cut to exactly this length. */
-  maxPathLengthM: 160,
+  /** Shortest path around the wall to `behindWall` (m): the walk may be at most 15 % longer. */
+  aroundWallM: 174,
   /** East edge of the ford rect: arriving east of it means the stream was crossed. */
   fordEastEdgeX: 117,
 } as const;
@@ -84,8 +84,6 @@ export const PLAY_LIMITS = {
   fight: 60_000,
   /** A living beginner mob shows up in view. */
   findMob: 20_000,
-  /** Tolerance of the partial path length around max_path_length_m (metres). */
-  partialToleranceM: 1,
   /** Crossing the ford from bank to bank must not detour over the bridge (metres). */
   fordMaxPathM: 20,
   /**
@@ -133,19 +131,35 @@ export function pickBeginnerMob(
 }
 
 /**
- * Checks the `path` answer to the partial-path click (M4.2 §3): `partial: true`, the polyline
- * starts at the own position and is cut to `max_path_length_m` (± tolerance). Returns an error
- * description or null. Pure.
+ * M4.15 (ADR 0048): checks the `path` answers of one long walk (`seq`): the click starts at `from`
+ * and carries the destination, every later one is an extension that starts on the way, the last
+ * one ends at the destination without a route. Returns an error description or null. Pure.
  */
-export function partialPathMismatch(path: PathMessage, from: Point): string | null {
-  if (path.partial !== true) return `path.partial is ${String(path.partial)}, expected true`;
-  const length = pathLength(path.points);
-  if (Math.abs(length - PLAY_CONTENT.maxPathLengthM) > PLAY_LIMITS.partialToleranceM) {
-    return `partial path length ${length.toFixed(2)} m, expected ${PLAY_CONTENT.maxPathLengthM} ± ${PLAY_LIMITS.partialToleranceM} m`;
+export function longWalkMismatch(
+  paths: readonly PathMessage[],
+  seq: number,
+  from: Point,
+  target: Point,
+): string | null {
+  const [first, ...legs] = paths.filter((path) => path.seq === seq && path.retimed !== true);
+  if (!first) return `no path with seq ${seq}`;
+  if (first.partial !== undefined || first.extended !== undefined) {
+    return 'the first path is partial or extended';
   }
-  const start = { x: path.points[0] as number, z: path.points[1] as number };
+  const start = { x: first.points[0] as number, z: first.points[1] as number };
   if (distance(start, from) > 1) {
-    return `partial path starts at ${formatPoint(start)}, not at the own position ${formatPoint(from)}`;
+    return `starts at ${formatPoint(start)}, not at the own position ${formatPoint(from)}`;
+  }
+  if (!first.route) return 'the first path has no route';
+  if (distance(first.route, target) > 0.01) {
+    return `route to ${formatPoint(first.route)}, expected ${formatPoint(target)}`;
+  }
+  if (legs.length === 0) return 'no next leg arrived';
+  if (!legs.every((leg) => leg.extended === true)) return 'a later path is not extended';
+  const last = legs[legs.length - 1] as PathMessage;
+  if (last.route) return 'the last leg still has a route';
+  if (distance(pathEnd(last.points), target) > 0.01) {
+    return `ends at ${formatPoint(pathEnd(last.points))}, expected ${formatPoint(target)}`;
   }
   return null;
 }
@@ -363,46 +377,53 @@ export async function runPlay(options: E2eOptions): Promise<void> {
     );
     log(`  crossed the ford: ${fordLength.toFixed(1)} m to ${formatPoint(crossed)}`);
 
-    // 4. Partial path and detour -----------------------------------------------------------
-    log('4. long detour -> partial path, longer detour -> move_rejected detour');
+    // 4. Long walks (M4.15, ADR 0048) -----------------------------------------------------
+    log('4. one click behind the town wall -> the whole walk around it, leg by leg');
     check((await walkRoute(g, PLAY_ROUTES.fordToSpawn)) === 'arrived', 'G died on the way');
     const atSpawn = await waitStanding(g);
-    const partial = await requestMove(g, PLAY_POINTS.partialTarget);
+    g.zone.setRun(true);
+    const walkedAt = Date.now();
+    const around = await requestMove(g, PLAY_POINTS.behindWall);
     check(
-      partial.path,
-      `G: move_to ${formatPoint(PLAY_POINTS.partialTarget)} rejected (${partial.rejected?.reason}, ${partial.rejected?.i18nKey}), expected a partial path`,
+      around.path?.route,
+      `G: move_to ${formatPoint(PLAY_POINTS.behindWall)}: ${around.rejected ? `rejected (${around.rejected.reason})` : 'a path without a route'}, expected a long walk`,
     );
-    const partialProblem = partialPathMismatch(partial.path, atSpawn);
-    g.zone.stop();
+    const routeM = around.path.route.remainingM;
     check(
-      partialProblem === null,
-      `G: move_to ${formatPoint(PLAY_POINTS.partialTarget)}: ${partialProblem}`,
+      routeM <= PLAY_CONTENT.aroundWallM * 1.15,
+      `G: route of ${routeM.toFixed(1)} m around the wall, expected at most 15 % over ${PLAY_CONTENT.aroundWallM} m`,
     );
-    log(
-      `  partial path: ${pathLength(partial.path.points).toFixed(2)} m ending at ` +
-        `${formatPoint(pathEnd(partial.path.points))} (target ${formatPoint(PLAY_POINTS.partialTarget)})`,
+    await waitFor(
+      `G arrives at ${formatPoint(PLAY_POINTS.behindWall)}`,
+      walkTimeoutMs(around.path, TIMEOUTS.walkSlack),
+      () => {
+        const own = ownPosition(g);
+        return own && !own.moving && distance(own, PLAY_POINTS.behindWall) <= 0.3 ? own : undefined;
+      },
+      () => describeOwn(g),
     );
-    await waitStanding(g);
+    const walkProblem = longWalkMismatch(g.zone.paths, around.seq, atSpawn, PLAY_POINTS.behindWall);
+    check(walkProblem === null, `G: long walk around the wall: ${walkProblem}`);
+    check(g.zone.routeEnds.length === 0, `G: route_ended ${JSON.stringify(g.zone.routeEnds)}`);
+    log(`  arrived: ${routeM.toFixed(1)} m in ${elapsedS(walkedAt)} s, no stop on the way`);
     check(
       (await walkRoute(g, [PLAY_POINTS.detourStart])) === 'arrived',
       'G died on the way (in town?)',
     );
     const detour = await requestMove(g, PLAY_POINTS.detourTarget);
     check(
-      detour.rejected?.reason === 'detour' &&
-        detour.rejected.i18nKey === MOVE_REJECT_REASONS.detour.i18nKey,
+      detour.path?.route,
       `G: move_to ${formatPoint(PLAY_POINTS.detourTarget)} from ${formatPoint(PLAY_POINTS.detourStart)}: ` +
-        (detour.path
-          ? `path of ${pathLength(detour.path.points).toFixed(1)} m (partial ${String(detour.path.partial)})`
-          : `move_rejected ${detour.rejected?.reason} (${detour.rejected?.i18nKey})`) +
-        `, expected move_rejected detour (${MOVE_REJECT_REASONS.detour.i18nKey})`,
+        `${detour.rejected ? `rejected (${detour.rejected.reason})` : 'a path without a route'}, expected a long walk`,
     );
+    g.zone.stop();
+    await waitStanding(g);
     await sleep(TIMEOUTS.noPath);
     check(
-      !g.zone.paths.some((p) => p.seq === detour.seq),
-      'G: a path arrived after the detour rejection',
+      !g.zone.paths.some((p) => p.seq === detour.seq && p.extended === true),
+      'G: a next leg arrived after stop',
     );
-    log(`  move_rejected detour (${detour.rejected.i18nKey})`);
+    log(`  behind the wall: route of ${detour.path.route.remainingM.toFixed(1)} m, ended by stop`);
 
     // 5. Leave and the fresh level in the character list -----------------------------------
     log('5. leave (out of combat: despawn), then at once GET /api/characters shows level 2');

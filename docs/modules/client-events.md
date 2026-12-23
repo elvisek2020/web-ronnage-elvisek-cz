@@ -85,7 +85,8 @@ skládání pruhů), `chat/journal.test.ts`, `chat/chat-controller.test.ts`, `ch
 - Deník: `journal_reward {name, details}` a případně `reward_items_forfeited` a `reward_xp_forfeited`. Zkušenosti
   a peníze ze stejné odměny zapíší i obvyklé řádky (`xp_gain`, „Získáno: …“ z `inventory_delta`).
 - `inventory_delta` s důvodem `event_reward` nevyvolá obecné oznámení kořisti ani zvuk sebrání
-  (odměnu ukazuje karta), řádky Deníku zůstávají.
+  (odměnu ukazuje karta), řádky Deníku zůstávají. M4.15: karta má před penězi a předměty jejich ikonu
+  (`EventRewardText.icons`).
 
 ## Odznak `XP ×N`
 

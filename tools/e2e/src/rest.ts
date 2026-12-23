@@ -362,8 +362,9 @@ async function fightForDeficit(
       () => {
         const own = ownPosition(joined);
         if (!own) return undefined;
-        // M7: field longears flee at 35 % HP and stop hitting back, so prefer moss beetles (they
-        // fight to the end and build the HP deficit faster); any beginner mob as a fallback.
+        // M4.13: a field longear takes fright once at 35 % HP and hits nobody meanwhile, so prefer
+        // moss beetles (they never stop hitting back and build the HP deficit faster); any beginner
+        // mob as a fallback.
         return (
           pickBeginnerMob(zone.mobs(), own, killed, REST_PREFERRED_MOBS) ??
           pickBeginnerMob(zone.mobs(), own, killed)

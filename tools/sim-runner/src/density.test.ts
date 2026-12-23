@@ -1,0 +1,205 @@
+/**
+ * Living wilderness (docs/milestones/M4.13.md §3.5): the real content (`checkContent` on `content/`)
+ * populated through the real GAME_MODULES with five seeds. Wherever a newcomer leaves Lipovec, along
+ * the first roads and in every region there are mobs to see, and nothing aggressive lives near the
+ * town. Uses the homes of the mobs (where they spawned), so strolling cannot make it flaky.
+ */
+import { resolve } from 'node:path';
+import { checkContent } from '@ronnage/content-build';
+import type { ContentBundle, Zone } from '@ronnage/content-schema';
+import {
+  GAME_MODULES,
+  isDormant,
+  Mob,
+  SPAWN_COMMANDS,
+  type PopulatePayload,
+  type Simulation,
+} from '@ronnage/sim';
+import { createTestSimulation } from '@ronnage/sim/testing';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { cellIndexAt, reachableFrom, scenarioGrid, type ScenarioGrid } from './nav';
+
+const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
+const ZONE_ID = 'zone.greenhollow';
+const TOWN_AREA = 'town';
+const SEEDS = [1, 2, 3, 4, 5];
+
+/** The four sides of the town and the first crossroads. */
+const PLACES = {
+  'east gate': { x: 104, z: 136 },
+  'south wall': { x: 60, z: 178 },
+  'west wall': { x: 18, z: 136 },
+  'north wall': { x: 60, z: 96 },
+  crossroads: { x: 150, z: 136 },
+} as const;
+const PLACE_RADIUS_M = 30;
+const PLACE_MIN_MEAN = 5;
+const PLACE_MIN_PER_SEED = 2;
+/** Ring around the town rectangle where newcomers stroll. */
+const RING_M = 40;
+const RING_MIN_MEAN = 35;
+/** Roads out of the town (gate → crossroads → road to Lipová brána), sampled every `ROAD_STEP_M`. */
+const ROAD = [
+  { x: 104, z: 136 },
+  { x: 150, z: 136 },
+  { x: 240, z: 131 },
+];
+const ROAD_STEP_M = 10;
+const ROAD_RADIUS_M = 25;
+/** World grid: cells with at least a quarter walkable ground, empty = fewer than half a mob. */
+const CELL_M = 64;
+const CELL_MIN_WALKABLE_SHARE = 0.25;
+const CELL_EMPTY_BELOW = 0.5;
+const MAX_EMPTY_CELLS = 40;
+/** Without players almost every mob sleeps (M6.2 dormancy, tick budget of §3.5). */
+const MIN_DORMANT_SHARE = 0.95;
+const SETTLE_TICKS = 50;
+
+interface Home {
+  mob: string;
+  x: number;
+  z: number;
+}
+
+let content: ContentBundle;
+let zone: Zone;
+let grid: ScenarioGrid;
+let sims: Simulation[];
+/** Homes of the living mobs, one list per seed. */
+let homes: Home[][];
+
+function populate(seed: number): Simulation {
+  const sim = createTestSimulation({ modules: GAME_MODULES, seed, content });
+  sim.enqueue({
+    type: SPAWN_COMMANDS.populate,
+    actor: null,
+    payload: { zoneId: ZONE_ID } satisfies PopulatePayload,
+  });
+  for (const c of sim.step().commands) expect(c.result, c.command.type).toEqual({ ok: true });
+  return sim;
+}
+
+beforeAll(async () => {
+  const result = await checkContent(CONTENT_DIR);
+  if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
+  content = result.bundle;
+  zone = content.zones[ZONE_ID] as Zone;
+  grid = scenarioGrid(content, ZONE_ID);
+  sims = SEEDS.map(populate);
+  homes = sims.map((sim) =>
+    sim.world.query(Mob).map((entity) => {
+      const mob = sim.world.require(entity, Mob);
+      return { mob: mob.templateId, x: mob.homeX, z: mob.homeZ };
+    }),
+  );
+}, 120_000);
+
+const mean = (values: number[]) => values.reduce((sum, v) => sum + v, 0) / values.length;
+
+/** Mobs within `radius` of the point, per seed. */
+function near(point: { x: number; z: number }, radius: number): number[] {
+  return homes.map(
+    (list) => list.filter((h) => Math.hypot(h.x - point.x, h.z - point.z) <= radius).length,
+  );
+}
+
+/** Distance from the town rectangle (0 inside). */
+function townDistance(p: { x: number; z: number }): number {
+  const town = zone.areas.find((area) => area.id === TOWN_AREA);
+  if (!town) throw new Error(`no area ${TOWN_AREA}`);
+  const { x, z, width, depth } = town.rect;
+  return Math.hypot(Math.max(x - p.x, 0, p.x - x - width), Math.max(z - p.z, 0, p.z - z - depth));
+}
+
+describe('mob density of the open world (M4.13)', () => {
+  it('spawns every mob of the zone on reachable ground, inside its circle', () => {
+    const total = zone.spawns.reduce((sum, spawn) => sum + spawn.count, 0);
+    const reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
+    const expected = zone.spawns.flatMap((spawn) =>
+      Array.from({ length: spawn.count }, () => spawn),
+    );
+    for (const list of homes) {
+      expect(list).toHaveLength(total);
+      list.forEach((home, slot) => {
+        expect(reached[cellIndexAt(grid, home.x, home.z)], JSON.stringify(home)).toBe(1);
+        const spawn = expected[slot];
+        if (!spawn || !('center' in spawn)) return;
+        const d = Math.hypot(home.x - spawn.center.x, home.z - spawn.center.z);
+        expect(d, JSON.stringify(home)).toBeLessThanOrEqual(spawn.radius + 1e-9);
+      });
+    }
+  });
+
+  it('has company on every side of the town and at the crossroads', () => {
+    for (const [name, point] of Object.entries(PLACES)) {
+      const counts = near(point, PLACE_RADIUS_M);
+      expect(mean(counts), `${name}: ${counts.join(' ')}`).toBeGreaterThanOrEqual(PLACE_MIN_MEAN);
+      expect(Math.min(...counts), name).toBeGreaterThanOrEqual(PLACE_MIN_PER_SEED);
+    }
+    const ring = homes.map(
+      (list) => list.filter((h) => townDistance(h) > 0 && townDistance(h) <= RING_M).length,
+    );
+    expect(mean(ring), `ring: ${ring.join(' ')}`).toBeGreaterThanOrEqual(RING_MIN_MEAN);
+  });
+
+  it('shows a mob near every point of the first roads', () => {
+    for (let i = 0; i + 1 < ROAD.length; i++) {
+      const a = ROAD[i] as { x: number; z: number };
+      const b = ROAD[i + 1] as { x: number; z: number };
+      const length = Math.hypot(b.x - a.x, b.z - a.z);
+      for (let t = 0; t <= length; t += ROAD_STEP_M) {
+        const p = { x: a.x + ((b.x - a.x) * t) / length, z: a.z + ((b.z - a.z) * t) / length };
+        const counts = near(p, ROAD_RADIUS_M);
+        const where = `(${p.x.toFixed(0)}, ${p.z.toFixed(0)}): ${counts.join(' ')}`;
+        expect(mean(counts), where).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  it('keeps aggressive mobs away from the town', () => {
+    for (const list of homes) {
+      const close = list.filter(
+        (h) => content.mobs[h.mob]?.ai.type === 'aggressive' && townDistance(h) <= RING_M,
+      );
+      expect(close).toEqual([]);
+    }
+  });
+
+  it('leaves few empty corners in the world', () => {
+    const cols = Math.ceil(zone.size.width / CELL_M);
+    const rows = Math.ceil(zone.size.depth / CELL_M);
+    const cellOf = (x: number, z: number) => Math.floor(z / CELL_M) * cols + Math.floor(x / CELL_M);
+    const reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
+    const walkable = new Float64Array(cols * rows);
+    const area = grid.cellSize * grid.cellSize;
+    for (let row = 0; row < grid.rows; row++) {
+      for (let col = 0; col < grid.cols; col++) {
+        if (reached[row * grid.cols + col] !== 1) continue;
+        const cell = cellOf((col + 0.5) * grid.cellSize, (row + 0.5) * grid.cellSize);
+        walkable[cell] = (walkable[cell] as number) + area;
+      }
+    }
+    const mobs = new Float64Array(cols * rows);
+    for (const list of homes) {
+      for (const h of list) {
+        const cell = cellOf(h.x, h.z);
+        mobs[cell] = (mobs[cell] as number) + 1 / homes.length;
+      }
+    }
+    const minWalkable = CELL_MIN_WALKABLE_SHARE * CELL_M * CELL_M;
+    const empty = [...walkable].flatMap((m2, cell) =>
+      m2 >= minWalkable && (mobs[cell] as number) < CELL_EMPTY_BELOW
+        ? [`(${(cell % cols) * CELL_M}, ${Math.floor(cell / cols) * CELL_M})`]
+        : [],
+    );
+    expect(empty.length, empty.join(' ')).toBeLessThanOrEqual(MAX_EMPTY_CELLS);
+  });
+
+  it('lets the world sleep while nobody is around', () => {
+    const sim = sims[0] as Simulation;
+    for (let i = 0; i < SETTLE_TICKS; i++) sim.step();
+    const mobs = sim.world.query(Mob);
+    const dormant = mobs.filter((entity) => isDormant(sim.world, entity)).length;
+    expect(dormant / mobs.length).toBeGreaterThanOrEqual(MIN_DORMANT_SHARE);
+  });
+});

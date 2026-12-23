@@ -8,17 +8,20 @@ import {
   INTERFACE_TOGGLES,
   SENSITIVITY_RANGE,
   VOLUME_RANGE,
+  keyOverviewModel,
   parseRangeValue,
   settingsPanelModel,
   withAutoFollow,
+  withBindings,
+  withInterfaceToggle,
   withInvert,
   withMuted,
   withQuality,
   withSensitivity,
   withShowFps,
-  withInterfaceToggle,
   withVolume,
 } from './settings-model';
+import { scrollEdges } from './settings-layout';
 
 const BASE: ClientSettings = structuredClone(DEFAULT_SETTINGS);
 
@@ -121,6 +124,44 @@ describe('ranges', () => {
   });
 });
 
+describe('keyOverviewModel (M4.15)', () => {
+  it('lists the mouse controls first, then every action of the section with its bound keys', () => {
+    const rows = keyOverviewModel(BASE, 'camera');
+    expect(rows[0]).toEqual({
+      labelKey: 'ui.controls.zoom',
+      keysKey: 'ui.controls.zoom_keys',
+      cap: false,
+      codes: [],
+    });
+    const left = rows.find((row) => row.codes.includes('KeyQ'));
+    expect(left?.keysKey).toBeNull();
+    expect(left?.codes).toEqual(['KeyQ', 'ArrowLeft']);
+  });
+
+  it('follows a rebinding and leaves out empty slots', () => {
+    const { bindings } = BASE.controls;
+    const changed = withBindings(BASE, { ...bindings, map: ['KeyN', null] });
+    expect(keyOverviewModel(changed, 'interface').map((row) => row.codes)).toContainEqual(['KeyN']);
+  });
+
+  it('draws Enter and Esc as key caps, a mouse action as text', () => {
+    const rows = keyOverviewModel(BASE, 'interface');
+    const cap = (keysKey: string) => rows.find((row) => row.keysKey === keysKey)?.cap;
+    expect(cap('ui.keybind.fixed_action.chat_keys')).toBe(true);
+    expect(cap('ui.controls.menu_keys')).toBe(true);
+    expect(cap('ui.keybind.fixed_action.map_pin_keys')).toBe(false);
+  });
+});
+
+describe('scrollEdges', () => {
+  it('names the edges that hide more', () => {
+    expect(scrollEdges(0, 500, 500)).toBe('');
+    expect(scrollEdges(0, 900, 500)).toBe('down');
+    expect(scrollEdges(200, 900, 500)).toBe('up down');
+    expect(scrollEdges(399.6, 900, 500)).toBe('up');
+  });
+});
+
 describe('settingsPanelModel', () => {
   it('lists the audio channels in order with their values', () => {
     const model = settingsPanelModel(BASE, BASE);
@@ -151,9 +192,24 @@ describe('settingsPanelModel', () => {
   it('marks the selected quality preset', () => {
     const model = settingsPanelModel(withQuality(BASE, 'medium'), BASE);
     expect(model.quality).toEqual([
-      { preset: 'low', labelKey: 'ui.settings.quality_low', checked: false },
-      { preset: 'medium', labelKey: 'ui.settings.quality_medium', checked: true },
-      { preset: 'high', labelKey: 'ui.settings.quality_high', checked: false },
+      {
+        preset: 'low',
+        labelKey: 'ui.settings.quality_low',
+        textKey: 'ui.settings_panel.quality_low_text',
+        checked: false,
+      },
+      {
+        preset: 'medium',
+        labelKey: 'ui.settings.quality_medium',
+        textKey: 'ui.settings_panel.quality_medium_text',
+        checked: true,
+      },
+      {
+        preset: 'high',
+        labelKey: 'ui.settings.quality_high',
+        textKey: 'ui.settings_panel.quality_high_text',
+        checked: false,
+      },
     ]);
   });
 

@@ -1,7 +1,7 @@
 /**
  * Usage: tsx src/cli.ts [--ticks 1000] [--seed 42] [--tick-ms 100 | --hz 10] [--bundle <path>]
  *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion|world]
- *                       [--walkers 50] [--max-desync-m 0.5] [--max-tick-p99-ms 30]
+ *                       [--walkers 50] [--max-desync-m 0.5] [--max-tick-p99-ms 30] [--far] [--super-factor 3]
  * Exit codes: 0 = no violations, 1 = invariant violation, sim error, failed walker spawn, failed
  * spawn.populate, fewer than half of the walkers' moves accepted or (steer) desync p95 at or above
  * the limit, (skills) skill uses issued but none accepted, (loot, M4.10) drops but no automatic or
@@ -67,6 +67,8 @@ async function main(): Promise<number> {
       content,
       seed: options.seed,
       walkers: options.walkers,
+      ...(options.far ? { far: true } : {}),
+      ...(options.superFactor === undefined ? {} : { superFactor: options.superFactor }),
     });
   } catch (error) {
     if (!(error instanceof ScenarioError)) throw error;

@@ -169,6 +169,36 @@ export interface ZoneSocialHost {
    * `who` answers `error` and the maintenance commands `maintenance_disabled` (always audited).
    */
   readonly admin?: SocialAdmin;
+  /**
+   * M4.15 staff test mode (docs/milestones/M4.15.md §6.1): the room's ZoneSuper. Absent = `super_mode`
+   * answers `super_unavailable`.
+   */
+  readonly superMode?: SocialSuper;
+}
+
+/** The three switches as the audit and `gm_result` see them. */
+export interface SuperSwitches {
+  readonly speed: boolean;
+  readonly health: boolean;
+  readonly oneHit: boolean;
+}
+
+/** Why the server switched the mode off by itself (audit param `by`). */
+export type SuperOffCause = 'left' | 'role_lost';
+
+/** `audit_failed` = the audit callback answered the sender already, nothing was changed. */
+export type SuperChangeOutcome =
+  | { readonly ok: true; readonly switches: SuperSwitches }
+  | { readonly ok: false; readonly reason: 'unavailable' | 'audit_failed' };
+
+/** The part of ZoneSuper (zone-super.ts) the social layer uses. */
+export interface SocialSuper {
+  change(
+    member: SocialMember,
+    changes: { [K in keyof SuperSwitches]?: boolean | undefined },
+    audit: (switches: SuperSwitches) => Promise<boolean>,
+  ): Promise<SuperChangeOutcome>;
+  off(member: SocialMember, by: SuperOffCause): void;
 }
 
 /** Outcome of an admin-menu action (ZoneAdmin). */
@@ -625,6 +655,12 @@ export class ZoneSocial {
       return;
     }
 
+    // M4.15 (docs/milestones/M4.15.md §6): staff test mode of the own character, no target.
+    if (payload.cmd === 'super_mode') {
+      await this.superCommand(run, payload);
+      return;
+    }
+
     // 2. Target: online (kick, teleport, summon, give); M4.12 mute/unmute also offline.
     const typed = payload.target;
     const online = this.memberByName(typed);
@@ -706,6 +742,44 @@ export class ZoneSocial {
         this.teleport(run, target);
         return;
     }
+  }
+
+  /**
+   * M4.15 `super_mode {speed?, health?, oneHit?}` (docs/milestones/M4.15.md §6.1): no switch →
+   * `super_nothing`; character not in the zone → `super_unavailable`; then ZoneSuper: audit row of the
+   * resulting state first, sim command, `super_state`, and `gm_result ok` with the state.
+   */
+  private async superCommand(
+    run: GmRun,
+    payload: Extract<GmCommandPayload, { cmd: 'super_mode' }>,
+  ): Promise<void> {
+    const { speed, health, oneHit } = payload;
+    if (speed === undefined && health === undefined && oneHit === undefined) {
+      this.gmFinish(run, 'super_nothing');
+      return;
+    }
+    const { superMode } = this.host;
+    if (!superMode) {
+      this.gmFinish(run, 'super_unavailable');
+      return;
+    }
+    let audited: GmRun | null = null;
+    const outcome = await superMode.change(run.gm, { speed, health, oneHit }, (switches) => {
+      audited = { ...run, params: { ...switches } };
+      return this.audit(audited, null, 'ok', true);
+    });
+    if (outcome.ok) {
+      const word = (on: boolean) => (on ? 'on' : 'off');
+      this.gmFinish(run, 'ok', {
+        speed: word(outcome.switches.speed),
+        health: word(outcome.switches.health),
+        oneHit: word(outcome.switches.oneHit),
+      });
+      return;
+    }
+    if (outcome.reason === 'audit_failed') return; // `audit` answered `error`
+    if (audited) await this.auditFailure(audited, null, 'super_unavailable');
+    this.gmFinish(run, 'super_unavailable');
   }
 
   /**
@@ -1515,6 +1589,7 @@ export class ZoneSocial {
     for (const m of this.membersOfAccount(member.accountId)) {
       m.social.role = role;
       this.sendChatStatus(m);
+      if (!isStaff(role)) this.host.superMode?.off(m, 'role_lost'); // M4.15
     }
   }
 
@@ -1793,6 +1868,7 @@ export class ZoneSocial {
     const roleChanged = member.social.role !== status.role;
     if (!roleChanged && muteKey(member.social.mute) === muteKey(status.mute)) return;
     member.social.role = status.role;
+    if (!isStaff(status.role)) this.host.superMode?.off(member, 'role_lost'); // M4.15
     const nowMs = this.deps.now();
     if (mutedUntilOf(member.social.mute, nowMs) !== mutedUntilOf(status.mute, nowMs)) {
       // Sends `chat_status` (with the new role) and the matching system line.

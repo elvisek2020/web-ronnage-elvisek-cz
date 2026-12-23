@@ -10,9 +10,11 @@
   --shell-glass-solid: rgb(13 18 22 / 97%);
   --shell-edge: rgb(217 180 90 / 22%);
   --shell-gold: #f3dc9a;
-  /* M4.3: Cinzel (OFL) when the optional fonts.css ships it, else the system serif stack. */
+  /* Every heading (M4.15: the family of fonts.css; before it named 'Cinzel', which nothing
+     registers, so headings fell back to the system serif). Use `var(--shell-serif)` alone.
+     Cinzel has capitals and small capitals only and runs about 20 % wider than the fallback. */
   --shell-serif:
-    Cinzel, 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia,
+    'RonnAge Cinzel', 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia,
     'Times New Roman', serif;
   --shell-pad-x: clamp(24px, 5vw, 120px);
   --shell-pad-y: clamp(20px, 5vh, 72px);
@@ -272,8 +274,7 @@
 }
 
 @supports not (backdrop-filter: blur(1px)) {
-  .panel--glass,
-  .overlay__dialog {
+  .panel--glass {
     background: var(--shell-glass-solid);
   }
 }
@@ -549,10 +550,6 @@
   outline-offset: 3px;
 }
 
-.round-toggle[data-muted='true'] {
-  color: var(--hud-muted);
-}
-
 .round-toggle--quality .round-toggle__icon {
   margin-top: -0.25em;
 }
@@ -672,11 +669,17 @@
   overflow-y: auto;
   border: 1px solid var(--shell-edge);
   border-radius: 10px;
-  background: var(--shell-glass);
+  background: var(--shell-glass-solid); /* M4.15: readable without the blur too (WebKit) */
   color: var(--hud-fg);
   backdrop-filter: blur(14px) saturate(1.1);
   box-shadow: 0 24px 70px rgb(0 0 0 / 60%);
   outline: none;
+}
+
+/* M4.15: a window opened from the game menu hides the menu under it (it is not the same size, so its
+   edges would stick out). Closing the window shows it again, before the focus returns there. */
+.overlay:has(.game-menu):has(+ .overlay) > .overlay__dialog {
+  visibility: hidden;
 }
 
 .overlay--side .overlay__scrim {

@@ -4,6 +4,8 @@ import type { GameAudio } from './types';
 export function createNullGameAudio(): GameAudio {
   const noop = () => {};
   return {
+    state: 'unavailable',
+    onStateChange: () => noop,
     setVolumes: noop,
     setScreen: noop,
     ui: noop,

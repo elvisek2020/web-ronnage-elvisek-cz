@@ -28,6 +28,12 @@ import {
   EVENT_GM_REJECT_REASONS,
   EVENT_GM_SUCCESS_KEYS,
 } from './events';
+import {
+  SUPER_MODE_GM_COMMAND_NAMES,
+  SUPER_MODE_GM_COMMAND_SCHEMAS,
+  SUPER_MODE_GM_REJECT_REASONS,
+  SUPER_MODE_GM_SUCCESS_KEYS,
+} from './super-mode';
 
 /** Unicode code points of a string (local copy: importing http.ts here would be an import cycle). */
 const codePoints = (text: string): number => [...text].length;
@@ -200,6 +206,8 @@ export const ADMIN_TOOLS_GM_COMMAND_SCHEMAS = adminToolsGmCommandSchemas({
  *   and admin, only on a lower role), account lookup (also offline) → `gm_player`, the bug report
  *   inbox → `gm_bug_reports` / `gm_bug_report`. Since M4.12 `mute` / `unmute` also reach an offline
  *   character (resolved in the DB); `kick`, `teleport_to`, `summon`, `give` stay online-only.
+ * - `super_mode` (M4.15, docs/milestones/M4.15.md §6, super-mode.ts): the staff test mode of the own
+ *   character (speed, unlimited health and mana, one-hit kills) → `super_state`.
  */
 export const GM_COMMAND_NAMES = [
   'kick',
@@ -215,6 +223,8 @@ export const GM_COMMAND_NAMES = [
   ...ADMIN_GM_COMMAND_NAMES,
   // M4.12 admin tools (admin-tools.ts); keep at the END.
   ...ADMIN_TOOLS_GM_COMMAND_NAMES,
+  // M4.15 staff test mode (super-mode.ts); keep at the END.
+  ...SUPER_MODE_GM_COMMAND_NAMES,
 ] as const;
 
 /** M5: most pieces of one `/gm give` (money too). */
@@ -259,6 +269,8 @@ export const GmCommandSchema = z.discriminatedUnion('cmd', [
   ...ADMIN_GM_COMMAND_SCHEMAS,
   // M4.12: `ban`, `unban`, `player_lookup`, `bug_reports_*` (admin-tools.ts); keep at the END.
   ...ADMIN_TOOLS_GM_COMMAND_SCHEMAS,
+  // M4.15: `super_mode` (super-mode.ts); keep at the END.
+  ...SUPER_MODE_GM_COMMAND_SCHEMAS,
 ]);
 export type GmCommandPayload = z.output<typeof GmCommandSchema>;
 
@@ -392,6 +404,8 @@ export const GM_REJECT_REASONS = {
   ...ADMIN_GM_REJECT_REASONS,
   // M4.12 admin tools (admin-tools.ts); keep at the END.
   ...ADMIN_TOOLS_GM_REJECT_REASONS,
+  // M4.15 (super-mode.ts); keep at the END.
+  ...SUPER_MODE_GM_REJECT_REASONS,
 } as const satisfies Record<string, { i18nKey: string }>;
 export type GmRejectReason = keyof typeof GM_REJECT_REASONS;
 
@@ -410,6 +424,8 @@ export const GM_SUCCESS_KEYS = {
   ...ADMIN_GM_SUCCESS_KEYS,
   // M4.12 (admin-tools.ts); keep at the END.
   ...ADMIN_TOOLS_GM_SUCCESS_KEYS,
+  // M4.15 (super-mode.ts); keep at the END.
+  ...SUPER_MODE_GM_SUCCESS_KEYS,
 } as const satisfies Record<GmCommandName, string>;
 
 /** Outcome of one `gm_command` (to the GM only). */

@@ -477,6 +477,10 @@ export interface WalkersOptions {
   walkers?: number;
   radiusM?: number;
   idleMaxTicks?: number;
+  /** M4.15 (ADR 0048), scenario `walkers`: targets anywhere in the zone (long walks). */
+  far?: boolean;
+  /** M4.15, scenario `steer`: staff super mode with this speed factor (`gm.super`); 1 = off. */
+  superFactor?: number;
 }
 
 /** Hooks of the combat and loot scenarios into the walkers scenario (internal). */
@@ -566,6 +570,7 @@ export function createWalkersScenario(options: WalkersOptions, hooks: WalkerHook
 
   /** A random reachable walkable point within `radius` of (x, z), or null. */
   const pickTarget = (x: number, z: number): { x: number; z: number } | null => {
+    if (options.far === true) return pickStart();
     const minD2 = WALKER_DEFAULTS.minTargetDistanceM ** 2;
     for (let attempt = 0; attempt < WALKER_DEFAULTS.targetAttempts; attempt++) {
       const p = randomPointInDisc(rng, x, z, radius);

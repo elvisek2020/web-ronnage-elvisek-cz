@@ -1,0 +1,23 @@
+# M4.13 (valley, docs/milestones/M4.13.md §3.3): Roebuck of the lindens: grazes peacefully, but stands its ground when attacked.
+# Checked by tools/sim-runner beginner.test.ts (M4.13 block).
+id: mob.linden_buck
+name_key: mob.linden_buck.name
+level: 4
+appearance: { model: stag, color: '#8f6a45', scale: 0.8 }
+stats:
+  {
+    hp: 120,
+    mp: 0,
+    patk: 10,
+    pdef: 12,
+    matk: 0,
+    mdef: 9,
+    atk_speed: 0.8,
+    move_speed: 5,
+    attack_range: 1.8,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 22 }
+xp: 72
+sp: 6
+drop_table: drop.linden_buck
+respawn_s: 26

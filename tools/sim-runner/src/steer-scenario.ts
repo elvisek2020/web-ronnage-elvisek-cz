@@ -27,6 +27,7 @@
 import type { ContentBundle } from '@ronnage/content-schema';
 import {
   collisionGridFromRuns,
+  composeSpeedMps,
   openCollisionGrid,
   STEER_ANGLE_STEPS,
   SteerPredictor,
@@ -35,6 +36,7 @@ import {
 import {
   createRng,
   findPlayerEntity,
+  GM_COMMANDS,
   LOCOMOTION_COMMANDS,
   MOVEMENT_COMMANDS,
   Position,
@@ -51,6 +53,7 @@ import {
   type SpawnPayload,
   type SteerPayload,
   type SteerState,
+  type SuperPayload,
   type TickReport,
 } from '@ronnage/sim';
 import { cellIndexAt, reachableFrom, ScenarioError, scenarioGrid } from './nav';
@@ -104,6 +107,8 @@ export interface SteerScenarioOptions {
   walkers?: number;
   /** One-way latency model (default `STEER_DEFAULTS.latency`). */
   latency?: { baseMs: number; jitterMs: number };
+  /** M4.15: every walker uses the staff super mode with this speed factor (default 1 = off). */
+  superFactor?: number;
 }
 
 /** The parts of a `steer_ack` (protocol `SteerAckMessage`). */
@@ -330,9 +335,13 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
     walker.downlink.push({ arriveMs, payload });
   };
 
-  /** The client's exact speed double (§5): base, or base × run factor while running unlocked. */
+  /** The client's exact speed double: `composeSpeedMps` (run factor while running unlocked, M4.15 gm). */
+  const superFactor = options.superFactor ?? 1;
   const clientSpeed = (walker: SteerWalker): number =>
-    walker.runIntent && !walker.locked ? baseSpeed * runFactor : baseSpeed;
+    composeSpeedMps(baseSpeed, {
+      gm: superFactor,
+      locomotion: walker.runIntent && !walker.locked ? runFactor : 1,
+    });
 
   /** A new intent (new seq): steer message (+ run the first time for runners), predictor intent. */
   const newIntent = (walker: SteerWalker, nowMs: number, angle: number | null): void => {
@@ -588,6 +597,16 @@ export function createSteerScenario(options: SteerScenarioOptions): SteerScenari
           byEntity.set(entity, walker);
           const { x, z } = sim.world.require(entity, Position);
           sendDown(walker, report.tick * tickMs, { type: 'spawned', x, z });
+          if (superFactor !== 1) {
+            // The room enqueues it with actor null after its role check and audit.
+            const payload: SuperPayload = {
+              entity,
+              speedFactor: superFactor,
+              health: false,
+              oneHit: false,
+            };
+            sim.enqueue({ type: GM_COMMANDS.super, actor: null, payload });
+          }
         }
       }
       countCommands(report);

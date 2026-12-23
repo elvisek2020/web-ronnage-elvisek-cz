@@ -6,13 +6,20 @@ import {
   GROUND_TYPES,
   heightFieldAt,
   ZoneSchema,
+  type Mob,
   type Zone,
   type ZoneMap,
 } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import type { YamlFile } from '../yaml-file';
 import { importTiledMap } from './import';
-import { checkAtmosphere, checkWorldRules, decodeGrey16Png, readHeightPng } from './world-checks';
+import {
+  checkAtmosphere,
+  checkWorldRules,
+  decodeGrey16Png,
+  MAX_ZONE_MOBS,
+  readHeightPng,
+} from './world-checks';
 
 // --- helpers --------------------------------------------------------------------------------------
 
@@ -212,12 +219,20 @@ const BALANCE_WORLD = {
   },
 } as never;
 
+/** M4.13: only `ai.type` of a template matters to the circle spawn rules. */
+const mobOf = (type: 'passive' | 'aggressive') => ({ value: { ai: { type } } as Mob, source });
+const MOBS = new Map([
+  ['mob.calm', mobOf('passive')],
+  ['mob.fierce', mobOf('aggressive')],
+]);
+
 function worldIssues(z: Zone, map: ZoneMap, balance: unknown = BALANCE_WORLD): string[] {
   return checkWorldRules({
     zones: new Map([['zone.test', { value: z, source }]]),
     maps: new Map([['map.test', map]]),
     balance: balance as never,
     invalidMapIds: new Set(),
+    mobs: MOBS,
   }).map((issue) => `${issue.path ?? ''}: ${issue.message}`);
 }
 
@@ -396,6 +411,102 @@ describe('checkWorldRules (M6.2 §3.10)', () => {
       expect.stringContaining(
         'mob area "lake_1" is closer than 20 m to a road centreline (dirt at',
       ),
+    ]);
+  });
+});
+
+describe('checkWorldRules: circle spawns (M4.13 §3.2)', () => {
+  /** Town far in the corner, stone and respawn point at the other end. */
+  const spawnsZone = (spawns: object[]) =>
+    zone({
+      areas: [
+        {
+          id: 'camp',
+          name_key: 'area.test.camp',
+          kind: 'town',
+          rect: { x: 0, z: 0, width: 3, depth: 3 },
+        },
+      ],
+      waystones: undefined,
+      respawn_points: undefined,
+      spawns,
+    });
+  const calm = (x: number, z: number, radius = 1, count = 1) => ({
+    mob: 'mob.calm',
+    count,
+    center: { x, z },
+    radius,
+  });
+
+  it('accepts a peaceful circle 4 m behind the town and a radius of 0', () => {
+    const map = compile(worldMap());
+    expect(worldIssues(spawnsZone([calm(8, 2), calm(12, 12, 0)]), map)).toEqual([]);
+  });
+
+  it('reports a peaceful circle too close to the town', () => {
+    expect(worldIssues(spawnsZone([calm(7.5, 2)]), compile(worldMap()))).toEqual([
+      'spawns.0.center: circle spawn of "mob.calm" at (7.5, 2) (passive) ends 3.5 m from town "camp" (min 4 m)',
+    ]);
+  });
+
+  it('keeps aggressive circles 80 m from the starting town and 25 m from other towns', () => {
+    const z = spawnsZone([{ ...calm(15, 15), mob: 'mob.fierce' }]);
+    z.areas.push({
+      id: 'outpost',
+      name_key: 'area.test.outpost',
+      kind: 'town',
+      rect: { x: 8, z: 14, width: 2, depth: 2 },
+    });
+    expect(worldIssues(z, compile(worldMap()))).toEqual([
+      expect.stringContaining('(aggressive) ends 16.0 m from town "camp" (min 80 m)'),
+      expect.stringContaining('(aggressive) ends 4.0 m from town "outpost" (min 25 m)'),
+    ]);
+  });
+
+  it('measures the distance to waystones and respawn points', () => {
+    const at = { x: 12, z: 8 };
+    const near = (mob: string) =>
+      worldIssues(
+        zone({ areas: [], respawn_points: undefined, spawns: [{ ...calm(8, 8), mob }] }),
+        compile(worldMap()),
+      );
+    expect(near('mob.calm')).toEqual([
+      expect.stringContaining(`(passive) ends ${at.x - 8 - 1}.0 m from waystone "home" (min 10 m)`),
+    ]);
+    expect(near('mob.fierce')).toEqual([
+      expect.stringContaining('(aggressive) ends 3.0 m from waystone "home" (min 25 m)'),
+    ]);
+    expect(worldIssues(zone({ spawns: [calm(4, 11, 0)] }), compile(worldMap()))).toEqual(
+      [
+        expect.stringContaining('ends 8.2 m from respawn point "home" (min 10 m)'),
+        expect.stringContaining('ends 8.5 m from waystone "home" (min 10 m)'),
+      ].reverse(),
+    );
+  });
+
+  it('reports an unreachable circle and one that is mostly blocked', () => {
+    const walled = compile(worldMap({ blocked: (c) => c === 18 }));
+    expect(worldIssues(spawnsZone([calm(12, 12)]), walled)).toEqual([
+      'spawns.0.center: circle spawn of "mob.calm" at (12, 12) is not reachable from the spawn point in map.test',
+    ]);
+    // Everything east of x = 12.5 is blocked: about 55 % of the circle around x = 12.25 is open.
+    const half = compile(worldMap({ blocked: (c) => c >= 25 }));
+    expect(worldIssues(spawnsZone([calm(12.25, 12, 3)]), half)).toEqual([
+      expect.stringMatching(
+        /^spawns\.0\.radius: .* is only 5\d % walkable in map\.test \(min 60 %\)$/,
+      ),
+    ]);
+    // The part of a circle outside the map counts as blocked.
+    expect(worldIssues(spawnsZone([calm(15.75, 8, 3)]), compile(worldMap()))).toEqual([
+      expect.stringMatching(/only 5\d % walkable/),
+    ]);
+  });
+
+  it('caps the living mobs of a zone', () => {
+    const map = compile(worldMap());
+    expect(worldIssues(spawnsZone([calm(12, 12, 1, MAX_ZONE_MOBS)]), map)).toEqual([]);
+    expect(worldIssues(spawnsZone([calm(12, 12, 1, MAX_ZONE_MOBS), calm(12, 8)]), map)).toEqual([
+      `spawns: the zone spawns ${MAX_ZONE_MOBS + 1} mobs (max ${MAX_ZONE_MOBS})`,
     ]);
   });
 });

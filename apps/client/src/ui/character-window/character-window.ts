@@ -1,0 +1,636 @@
+/**
+ * M4.14 (docs/milestones/M4.14.md §6, ADR 0047): the character window – stats, the live figure
+ * between the equipment places and the bag in one NON-MODAL HUD window (the world runs on, the
+ * action bar stays usable). It replaces the M4 stats panel and the M5 inventory overlay.
+ *
+ * Everything is drawn from the server's messages (`InventoryModel`, `stats`, `progress`): no
+ * optimistic state, one request at a time (`InventoryNet`). Interaction:
+ * - hover / focus of an item: tooltip with comparison, ▲/▼ beside the stats it would change;
+ * - double or right click: equip / unequip / use; click: selects (action row under the bag);
+ * - drag: bag ↔ bag, bag → anywhere on the figure column (goes to its own place), equipment → bag,
+ *   a usable item → action bar (`HOTBAR_DRAG_TYPE`, the bar's own drop handling);
+ * - an item the class or level rules out is answered here with the server's text, nothing is sent;
+ * - dead: the window can be read, dragging and actions are off.
+ *
+ * Keyboard: the opened section gets the focus as a container, so every key still drives the world
+ * (Enter opens the chat, Tab picks a target); Shift+Tab steps from there into the section. While a
+ * control inside has the focus the window keeps only its own keys (`isWindowKey`). A mouse press
+ * never leaves the focus on a control.
+ */
+import './character-window.css';
+import type { ItemCatalog, ItemCatalogEntry } from '@ronnage/content-schema';
+import {
+  EQUIP_SLOTS,
+  type EquipSlotName,
+  type ProgressMessage,
+  type StatsMessage,
+} from '@ronnage/protocol';
+import type { MessageParams, Translate } from '../../i18n/translator';
+import type { InventoryHotbarHooks } from '../../inventory/inventory-controller';
+import {
+  BUSY_TIMEOUT_MS,
+  bagIndexOf,
+  bagSlotKey,
+  equipNameOf,
+  equipSlotKey,
+  type InventoryEntry,
+  type InventoryModel,
+} from '../../inventory/inventory-model';
+import type { InventoryNet } from '../../inventory/inventory-net';
+import { catalogItem } from '../../inventory/item-catalog';
+import { dropIntent } from '../../inventory/panel-rules';
+import {
+  primaryAction,
+  tooltipOf,
+  type ItemAction,
+  type TooltipView,
+} from '../../inventory/tooltip-model';
+import type { CharacterPreviewSubject } from '../../render/character-preview';
+import { timerFraction, type Timer } from '../../skills/skill-state';
+import { el } from '../dom';
+import { encodeDragPayload, HOTBAR_DRAG_TYPE } from '../hotbar-drag';
+import { icon } from '../icons';
+import { createTooltipHost } from '../inventory/item-tooltip';
+import { createBagView } from './bag-view';
+import {
+  BAG_COLUMNS,
+  equipMove,
+  figureDrop,
+  gridMove,
+  isWindowKey,
+  previewDeltas,
+  shortReason,
+  unusableReason,
+} from './character-window-model';
+import { createEquipmentView, type CreateFigure } from './equipment-view';
+import { setRoving, writeSlot, type SlotHooks, type SlotView } from './slot-view';
+import { createStatsView } from './stats-view';
+import {
+  CHARACTER_WINDOW_TEST_IDS,
+  toggleSection,
+  toggleWindow,
+  type CharacterWindowSection,
+  type CharacterWindowState,
+} from './types';
+
+/** How long the asked part of the window glows (ms). */
+export const SECTION_GLOW_MS = 600;
+/** Refresh of the cooldown sweep while one runs (ms). */
+const COOLDOWN_REFRESH_MS = 100;
+
+export interface CharacterWindowOptions {
+  t: Translate;
+  catalog: ItemCatalog | null;
+  model: InventoryModel;
+  net: Pick<InventoryNet, 'busy' | 'equip' | 'unequip' | 'move' | 'use'>;
+  characterName: string;
+  classId: string;
+  /** Own class and level (requirements). */
+  viewer: () => { classId: string | null; level: number | null };
+  /** HUD notice line (an item that cannot be used). */
+  notice: (i18nKey: string, params?: MessageParams) => void;
+  /** Opens the destroy confirmation above the window. */
+  confirmDestroy: (entry: InventoryEntry) => void;
+  /** Action bar hooks („Na lištu“, dragging onto the bar). */
+  hotbar: InventoryHotbarHooks;
+  /** The running shared use cooldown, null = ready. */
+  cooldown: () => Timer | null;
+  createFigure: CreateFigure;
+  figureSubject: () => CharacterPreviewSubject | null;
+  /** The × button (the app closes the window like Esc). */
+  close: () => void;
+  sounds?: { open(): void; close(): void } | null;
+}
+
+export interface CharacterWindow {
+  /** The layer the window is placed in (`.hud__character-slot`). */
+  readonly element: HTMLElement;
+  readonly isOpen: boolean;
+  /** Rectangle of the open window in client px, null while closed (reads the layout). */
+  rect(): DOMRect | null;
+  /** Height of the open window in local px (inside the HUD zoom), 0 while closed. */
+  readonly height: number;
+  /** Left edge of the open window in local px (inside the HUD zoom), `null` while closed. */
+  readonly left: number | null;
+  /** `C` (`character`) or `I` (`bag`); returns whether the window was opened by this call. */
+  toggle(section: CharacterWindowSection): boolean;
+  /** The window button; returns whether the window was opened by this call. */
+  toggleWindow(): boolean;
+  close(): void;
+  setStats(stats: StatsMessage): void;
+  setProgress(progress: ProgressMessage): void;
+  /** Own death: actions off; an open window closes at the moment of death. */
+  setDead(dead: boolean): void;
+  /** The own look arrived or the level changed: redraws what depends on it. */
+  refresh(): void;
+  /** The graphics quality changed. */
+  resetFigure(): void;
+  destroy(): void;
+}
+
+export function createCharacterWindow(options: CharacterWindowOptions): CharacterWindow {
+  const { t, catalog, model, net } = options;
+  let state: CharacterWindowState = { open: false, section: 'character' };
+  let stats: StatsMessage | null = null;
+  let progress: ProgressMessage | null = null;
+  let dead = false;
+  /** The selected item follows its instance through equip and unequip. */
+  let selected: string | null = null;
+  let pointed: string | null = null;
+  let dragged: InventoryEntry | null = null;
+  let rovingBag = bagSlotKey(0);
+  let rovingEquip = equipSlotKey('head');
+  /** The control that had the focus when the window opened (keyboard on the window button). */
+  let opener: HTMLElement | null = null;
+  let busyTimer: ReturnType<typeof setTimeout> | null = null;
+  let glowTimer: ReturnType<typeof setTimeout> | null = null;
+  let cooldownTimer: ReturnType<typeof setInterval> | null = null;
+
+  const hooks: SlotHooks = {
+    select: (key) => {
+      selected = model.at(key)?.instanceId ?? null;
+      refresh();
+    },
+    primary: (key) => runPrimary(key),
+    point: (key) => {
+      pointed = key;
+      showPointed();
+    },
+    dragStart: (key, event) => startDrag(key, event),
+    dragEnd: () => endDrag(),
+    canDrop: (key) => bagIndexOf(key) !== null && bagDrop(key) !== null,
+    drop: (key) => {
+      const intent = bagDrop(key);
+      const entry = dragged;
+      endDrag();
+      if (!intent || !entry || !canAct()) return;
+      selected = entry.instanceId;
+      if (intent.kind === 'move') net.move(intent.from, intent.to);
+      else if (intent.kind === 'unequip') net.unequip(intent.slot, intent.toSlot);
+    },
+  };
+
+  const statsView = createStatsView(t);
+  const equipment = createEquipmentView({
+    t,
+    hooks,
+    createFigure: options.createFigure,
+    subject: options.figureSubject,
+    drop: () => dropOnFigure(),
+    dropped: () => {
+      const entry = dragged;
+      endDrag();
+      if (entry) perform('equip', entry);
+    },
+  });
+  const bag = createBagView({
+    t,
+    catalog,
+    hooks,
+    act: (action) => {
+      const entry = selectedEntry();
+      if (!entry) return;
+      if (action !== 'to_bar') {
+        perform(action, entry);
+        return;
+      }
+      const barEntry = dead ? null : barEntryOf(entry);
+      if (barEntry) options.hotbar.add(barEntry);
+    },
+  });
+
+  const summary = el('p', { className: 'character-window__summary' });
+  const closeButton = el(
+    'button',
+    {
+      className: 'character-window__close',
+      attrs: {
+        type: 'button',
+        'aria-label': t('ui.character_window.close'),
+        title: t('ui.character_window.close'),
+        'data-testid': CHARACTER_WINDOW_TEST_IDS.close,
+      },
+    },
+    icon('close'),
+  );
+  closeButton.addEventListener('click', options.close);
+  const panel = el(
+    'section',
+    {
+      className: 'hud__panel character-window',
+      attrs: {
+        role: 'dialog',
+        'aria-label': t('ui.character_window.title'),
+        'data-testid': CHARACTER_WINDOW_TEST_IDS.window,
+        // The window plays its own open and close sounds.
+        'data-ui-sound': 'off',
+      },
+    },
+    el(
+      'header',
+      { className: 'character-window__head' },
+      el('h2', { className: 'character-window__title', text: t('ui.character_window.title') }),
+      summary,
+      closeButton,
+    ),
+    el(
+      'div',
+      { className: 'character-window__body' },
+      statsView.element,
+      equipment.element,
+      bag.element,
+    ),
+  );
+  panel.hidden = true;
+  const element = el('div', { className: 'hud__character-slot' }, panel);
+  // Outside the scrolling panel, so a low window never cuts it.
+  const tooltip = createTooltipHost(element, t);
+
+  const allSlots = function* (): Iterable<SlotView> {
+    yield* equipment.slots;
+    yield* bag.slots;
+  };
+  const slotOf = (key: string) => [...allSlots()].find((view) => view.key === key);
+
+  // --- items ---------------------------------------------------------------------------------------
+
+  const itemOf = (entry: InventoryEntry | undefined): ItemCatalogEntry | undefined =>
+    entry && catalog ? catalogItem(catalog, entry.itemId) : undefined;
+  const selectedEntry = () => (selected === null ? undefined : model.byInstance(selected));
+  const canAct = () => !dead && !net.busy;
+  const barEntryOf = (entry: InventoryEntry) =>
+    bagIndexOf(entry.slot) === null ? null : options.hotbar.entryOf(entry.itemId);
+  const wornItems = () =>
+    EQUIP_SLOTS.map((slot) => itemOf(model.equipped(slot))).filter((item) => item !== undefined);
+
+  function perform(action: ItemAction, entry: InventoryEntry): void {
+    if (!canAct()) return;
+    selected = entry.instanceId;
+    const item = itemOf(entry);
+    if ((action === 'equip' || action === 'use') && item) {
+      const reason = unusableReason(item, options.viewer());
+      if (reason) {
+        options.notice(reason.i18nKey, reason.params);
+        refresh();
+        return;
+      }
+    }
+    switch (action) {
+      case 'equip':
+        net.equip(entry.instanceId);
+        break;
+      case 'unequip': {
+        const slot = equipNameOf(entry.slot);
+        if (slot && (EQUIP_SLOTS as readonly string[]).includes(slot)) {
+          net.unequip(slot as EquipSlotName);
+        }
+        break;
+      }
+      case 'use':
+        net.use(entry.instanceId);
+        break;
+      case 'destroy':
+        options.confirmDestroy(entry);
+        break;
+    }
+    refresh();
+  }
+
+  function runPrimary(key: string): void {
+    const entry = model.at(key);
+    const item = itemOf(entry);
+    if (!entry || !item) return;
+    const action = primaryAction(item, equipNameOf(entry.slot) !== null);
+    if (action) perform(action, entry);
+  }
+
+  // --- drag and drop ---------------------------------------------------------------------------------
+
+  function startDrag(key: string, event: DragEvent): boolean {
+    const entry = model.at(key);
+    if (!entry || !canAct() || !event.dataTransfer) return false;
+    dragged = entry;
+    event.dataTransfer.setData('text/plain', key);
+    event.dataTransfer.effectAllowed = 'move';
+    const barEntry = barEntryOf(entry);
+    if (barEntry) {
+      event.dataTransfer.setData(
+        HOTBAR_DRAG_TYPE,
+        encodeDragPayload({ kind: 'entry', entry: barEntry }),
+      );
+      event.dataTransfer.effectAllowed = 'copyMove';
+    }
+    tooltip.hide();
+    // After the browser took the drag image: a change during `dragstart` can cancel the drag.
+    setTimeout(() => {
+      if (dragged !== entry) return;
+      // Only the places a drop reaches are lit: hover and selection frames rest meanwhile.
+      panel.classList.add('character-window--dragging');
+      equipment.showDrop(dropOnFigure());
+    });
+    return true;
+  }
+
+  function endDrag(): void {
+    dragged = null;
+    panel.classList.remove('character-window--dragging');
+    equipment.showDrop(null);
+    for (const view of bag.slots) view.element.classList.remove('inv-slot--target');
+    dropPointerFocus();
+    showPointed();
+  }
+
+  const bagDrop = (key: string) =>
+    dragged && !dead ? dropIntent(dragged, key, itemOf(dragged)) : null;
+  const dropOnFigure = () =>
+    dragged && !dead ? figureDrop(dragged, itemOf(dragged), options.viewer()) : null;
+
+  // --- tooltip and preview ------------------------------------------------------------------------------
+
+  function tooltipFor(entry: InventoryEntry, item: ItemCatalogEntry): TooltipView {
+    const equipped = equipNameOf(entry.slot) !== null;
+    const viewer = options.viewer();
+    return tooltipOf(
+      { item, qty: entry.qty, equipped, current: equipped ? null : wornInPlaceOf(item) },
+      {
+        catalog,
+        classId: viewer.classId,
+        level: viewer.level,
+        className: (classId) => t(`${classId}.name`),
+      },
+    );
+  }
+
+  const wornInPlaceOf = (item: ItemCatalogEntry) =>
+    item.slot === null ? null : (itemOf(model.equipped(item.slot)) ?? null);
+
+  /** Tooltip of the pointed place and the ▲/▼ of the pointed (or dragged) item. */
+  function showPointed(): void {
+    const entry = pointed === null ? undefined : model.at(pointed);
+    const item = itemOf(entry);
+    const anchor = pointed === null ? undefined : slotOf(pointed);
+    if (state.open && !dragged && entry && item && anchor) {
+      tooltip.show(tooltipFor(entry, item), anchor.element);
+    } else tooltip.hide();
+
+    const preview = dragged ?? entry;
+    const candidate = itemOf(preview);
+    if (
+      !state.open ||
+      !preview ||
+      !candidate ||
+      candidate.slot === null ||
+      bagIndexOf(preview.slot) === null ||
+      unusableReason(candidate, options.viewer())
+    ) {
+      statsView.preview(null);
+      return;
+    }
+    statsView.preview(
+      previewDeltas(candidate, wornInPlaceOf(candidate), wornItems(), stats?.atkSpeed ?? null),
+    );
+  }
+
+  // --- drawing -------------------------------------------------------------------------------------------
+
+  function refresh(): void {
+    // Closed: nothing is drawn; opening draws the current state.
+    if (!state.open) return;
+    const busy = net.busy;
+    const viewer = options.viewer();
+    summary.textContent = t('ui.character_window.summary', {
+      name: options.characterName,
+      className: t(`${options.classId}.name`),
+      level: viewer.level ?? 1,
+    });
+    bag.resize(Math.max(model.bagSlots, catalog?.bagSlots ?? 0));
+    for (const view of allSlots()) {
+      const entry = model.at(view.key);
+      const item = itemOf(entry);
+      writeSlot(view, {
+        t,
+        catalog,
+        entry,
+        item,
+        selected: entry !== undefined && entry.instanceId === selected,
+        // What is worn already is never marked.
+        reason: item && !view.equip ? unusableReason(item, viewer) : null,
+        draggable: !busy && !dead,
+      });
+    }
+    setRoving(equipment.slots, rovingEquip);
+    setRoving(bag.slots, rovingBag);
+    bag.renderHeader(model);
+    const entry = selectedEntry();
+    const item = itemOf(entry);
+    if (!entry || !item) selected = null;
+    const pressed = document.activeElement;
+    const hadFocus = bag.element.querySelector('.cw-bag__buttons')?.contains(pressed) === true;
+    bag.renderActions(
+      entry && item
+        ? {
+            entry,
+            item,
+            equipped: equipNameOf(entry.slot) !== null,
+            barEntry: barEntryOf(entry),
+            reason: shortReason(item, unusableReason(item, viewer)),
+          }
+        : null,
+      { busy, dead },
+    );
+    // The pressed button is gone (equipped now, last potion drunk): stay in the window.
+    if (hadFocus && pressed instanceof HTMLElement && pressed.hidden) {
+      (entry ? slotOf(entry.slot)?.element : slotOf(rovingBag)?.element)?.focus();
+    }
+    panel.classList.toggle('character-window--busy', busy);
+    panel.classList.toggle('character-window--dead', dead);
+    equipment.refreshFigure();
+    showPointed();
+    syncCooldown();
+    if (busyTimer) clearTimeout(busyTimer);
+    busyTimer = busy ? setTimeout(refresh, BUSY_TIMEOUT_MS + 50) : null;
+  }
+
+  function syncCooldown(): void {
+    const timer = state.open ? options.cooldown() : null;
+    bag.setCooldown(timer ? timerFraction(timer) : 0);
+    if (timer && cooldownTimer === null) {
+      cooldownTimer = setInterval(syncCooldown, COOLDOWN_REFRESH_MS);
+    } else if (!timer && cooldownTimer !== null) {
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+    }
+  }
+
+  // --- focus and keys --------------------------------------------------------------------------------------
+
+  const sectionElement = (section: CharacterWindowSection) =>
+    section === 'bag' ? bag.element : equipment.element;
+
+  /** Takes the focus from a control the mouse pressed, so Space and Enter stay with the world. */
+  function dropPointerFocus(): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && panel.contains(active)) active.blur();
+  }
+  panel.addEventListener('pointerdown', () => {
+    window.addEventListener('pointerup', dropPointerFocus, { once: true, capture: true });
+  });
+  panel.addEventListener('contextmenu', (event) => event.preventDefault());
+
+  panel.addEventListener('focusin', (event) => {
+    const key = event.target instanceof HTMLElement ? event.target.dataset.slot : undefined;
+    if (key === undefined) return;
+    if (bagIndexOf(key) === null) {
+      rovingEquip = key;
+      setRoving(equipment.slots, key);
+    } else {
+      rovingBag = key;
+      setRoving(bag.slots, key);
+    }
+  });
+
+  panel.addEventListener('keydown', (event) => {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (!target || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (target === equipment.element || target === bag.element) {
+      // The section itself: every key belongs to the world, only Shift+Tab steps inside.
+      if (event.key !== 'Tab' || !event.shiftKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      slotOf(target === bag.element ? rovingBag : rovingEquip)?.element.focus();
+      return;
+    }
+    if (!isWindowKey(event.key)) return;
+    event.stopPropagation();
+    const key = target.dataset.slot;
+    if (key === undefined) return;
+    if (event.key === 'Delete') {
+      event.preventDefault();
+      const entry = event.repeat ? undefined : model.at(key);
+      if (entry) perform('destroy', entry);
+      return;
+    }
+    const index = bagIndexOf(key);
+    let next: string | null = null;
+    if (index !== null) {
+      const moved = gridMove(event.key, index, bag.slots.length, BAG_COLUMNS);
+      if (moved !== null) next = bagSlotKey(moved);
+    } else {
+      const moved = equipMove(event.key, equipNameOf(key) as EquipSlotName);
+      if (moved !== null) next = equipSlotKey(moved);
+    }
+    if (next === null) return;
+    event.preventDefault();
+    slotOf(next)?.element.focus();
+  });
+
+  function askSection(section: CharacterWindowSection): void {
+    const target = sectionElement(section);
+    target.focus({ preventScroll: false });
+    for (const node of [equipment.element, bag.element]) {
+      node.classList.remove('character-window__section--asked');
+    }
+    // Restarts the glow when the key is pressed again quickly.
+    void target.offsetWidth;
+    target.classList.add('character-window__section--asked');
+    if (glowTimer) clearTimeout(glowTimer);
+    glowTimer = setTimeout(
+      () => target.classList.remove('character-window__section--asked'),
+      SECTION_GLOW_MS,
+    );
+  }
+
+  // --- open and close ---------------------------------------------------------------------------------------
+
+  function apply(next: CharacterWindowState, ask: boolean): boolean {
+    const was = state.open;
+    state = next;
+    if (!next.open) {
+      if (was) hide();
+      return false;
+    }
+    if (!was) {
+      const active = document.activeElement;
+      opener = active instanceof HTMLElement && active !== document.body ? active : null;
+      panel.hidden = false;
+      statsView.render(stats, progress);
+      refresh();
+      equipment.setActive(true);
+      options.sounds?.open();
+    }
+    if (ask) askSection(next.section);
+    return !was;
+  }
+
+  function hide(): void {
+    if (dragged) endDrag();
+    const focused = panel.contains(document.activeElement);
+    panel.hidden = true;
+    pointed = null;
+    selected = null;
+    equipment.setActive(false);
+    showPointed();
+    syncCooldown();
+    if (busyTimer) clearTimeout(busyTimer);
+    busyTimer = null;
+    if (focused) {
+      if (opener?.isConnected) opener.focus();
+      else (document.activeElement as HTMLElement | null)?.blur();
+    }
+    opener = null;
+    options.sounds?.close();
+  }
+
+  const unsubscribe = model.subscribe(refresh);
+
+  return {
+    element,
+    get isOpen() {
+      return state.open;
+    },
+    rect: () => (state.open ? panel.getBoundingClientRect() : null),
+    get height() {
+      return state.open ? panel.offsetHeight : 0;
+    },
+    get left() {
+      if (!state.open) return null;
+      const { left, width } = panel.getBoundingClientRect();
+      return width > 0 ? Math.round((left * panel.offsetWidth) / width) : null;
+    },
+    toggle: (section) => apply(toggleSection(state, section), true),
+    toggleWindow: () => apply(toggleWindow(state), true),
+    close() {
+      if (state.open) apply({ open: false, section: state.section }, false);
+    },
+    setStats(next) {
+      stats = next;
+      if (!state.open) return;
+      statsView.render(stats, progress);
+      showPointed();
+    },
+    setProgress(next) {
+      progress = next;
+      if (!state.open) return;
+      statsView.render(stats, progress);
+      refresh();
+    },
+    setDead(next) {
+      if (dead === next) return;
+      dead = next;
+      if (dead) this.close();
+      else refresh();
+    },
+    refresh,
+    resetFigure: () => equipment.resetFigure(),
+    destroy() {
+      unsubscribe();
+      this.close();
+      if (busyTimer) clearTimeout(busyTimer);
+      if (glowTimer) clearTimeout(glowTimer);
+      if (cooldownTimer) clearInterval(cooldownTimer);
+      cooldownTimer = null;
+      window.removeEventListener('pointerup', dropPointerFocus, { capture: true });
+      equipment.destroy();
+    },
+  };
+}

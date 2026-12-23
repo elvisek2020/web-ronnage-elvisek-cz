@@ -8,14 +8,11 @@
  * are checked through the content `name_key` references.
  */
 export const INVENTORY_I18N_KEYS = [
-  'ui.inventory.title',
-  'ui.inventory.close',
   'ui.inventory.bag',
   'ui.inventory.equipment',
   'ui.inventory.currency_label',
   'ui.inventory.slots_used',
   'ui.inventory.empty_slot',
-  'ui.inventory.hint',
   'ui.inventory.busy',
   'ui.inventory.slot.right_hand',
   'ui.inventory.slot.left_hand',
@@ -62,7 +59,6 @@ export const INVENTORY_I18N_KEYS = [
   'ui.loot.label',
   'ui.loot.label_qty',
   'ui.loot.label_protected',
-  'ui.loot.alt_hint',
   'ui.loot.toast_item',
   'ui.loot.toast_item_qty',
   'ui.loot.toast_currency',

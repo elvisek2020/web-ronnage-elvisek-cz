@@ -18,7 +18,9 @@
  * shader while the near set draws them (`wind.ts`). Trees and reeds
  * sway in the wind (`wind.ts`, quality `vegetationWind`). GLB variants of a kind load the first
  * time one of its sectors comes within 400 m (`REGION_LOAD_M`), so the lazy `region` group is only
- * fetched near the regions that use it.
+ * fetched near the regions that use it. M4.15: plants of a kind whose GLB variants are still on
+ * their way are left out of the merged bands (no procedural stand-in pops into a GLB tree); the
+ * sector is rebuilt when they arrive.
  */
 import type { MapProp, PropVisual, WorldVisuals } from '@ronnage/content-schema';
 import {
@@ -774,7 +776,10 @@ export interface ScatterLayer {
   setQuality(quality: ScatterQuality): void;
   /** The collision grid arrived (thicket fill): sectors are recomputed lazily. */
   setCollision(grid: CollisionGrid | null): void;
-  /** Once per frame with the camera focus. */
+  /**
+   * Once per frame with the camera focus: at most one heavy job. True when it did one (M4.15: the
+   * scene calls it again within the frame budget while the world is covered).
+   */
   update(
     focusX: number,
     focusZ: number,
@@ -782,7 +787,9 @@ export interface ScatterLayer {
     cameraZ?: number,
     targetX?: number,
     targetZ?: number,
-  ): void;
+  ): boolean;
+  /** M4.15: plant kinds whose GLB variants were requested and are still loading. */
+  loadingKinds(): number;
   /** Sectors whose drawn band is not the wanted one yet (0 = complete). */
   pending(): number;
   /** Instances and draw calls of the scatter (debug). */
@@ -979,6 +986,10 @@ export function createScatterLayer(
     return false;
   };
 
+  /** M4.15: the GLB variants of a kind were requested and have not resolved yet. */
+  const kindLoading = (kind: ScatterKind): boolean =>
+    quality.propModels && requested.has(kind) && !looks.has(kind);
+
   const clearSector = (sector: SectorState) => {
     for (const child of [...sector.group.children]) {
       // Shell geometry is cached on the sector; merged band geometry belongs to the mesh.
@@ -1022,6 +1033,8 @@ export function createScatterLayer(
     const entries: MergeEntry[] = [];
     const billboards: ImpostorInstance[] = [];
     for (const [kind, list] of data) {
+      // M4.15: no stand-in for plants whose models are on their way (the sector is rebuilt then).
+      if (kindLoading(kind)) continue;
       const total = list.length / STRIDE;
       // Round 3: the far band thins every kind by the preset density (medium 0.7), not only the
       // low plants (fill rate and the 800k triangle budget; far crowns overlap anyway).
@@ -1311,7 +1324,7 @@ export function createScatterLayer(
       if (Math.hypot(camX - cameraX, camZ - cameraZ) >= NEAR_MOVE_M) nearDirty = true;
       cameraX = camX;
       cameraZ = camZ;
-      if (disposed) return;
+      if (disposed) return false;
       focusX = x;
       focusZ = z;
       // Round 3: the near circle around the target, pulled a little towards the camera.
@@ -1351,6 +1364,10 @@ export function createScatterLayer(
           for (const kind of sector.data.keys()) requestLook(kind);
           continue;
         }
+        // M4.15: what the sector draws now stays until the awaited models are in.
+        if (sector.built === 'stale' && sector.data && [...sector.data.keys()].some(kindLoading)) {
+          continue;
+        }
         if (!job || sector.distance < job.distance) job = sector;
       }
       if (job) {
@@ -1380,7 +1397,9 @@ export function createScatterLayer(
         nearZ = nearCZ;
         rebuildNear();
       }
+      return job !== null;
     },
+    loadingKinds: () => [...requested].filter(kindLoading).length,
     pending: () => pendingCount,
     stats() {
       let meshes = nearMeshes.length;

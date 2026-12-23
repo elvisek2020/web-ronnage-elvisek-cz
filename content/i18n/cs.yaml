@@ -88,10 +88,6 @@ ui:
     level_up: 'Nová úroveň: {level}!'
     level_up_other: '{name}: nová úroveň {level}!'
   stats:
-    title: Postava
-    hint: 'C: zavřít'
-    open_hint: 'C: postava'
-    level: Úroveň
     sp: Body dovedností
     section_attributes: Vlastnosti
     section_combat: Bojové hodnoty
@@ -102,13 +98,6 @@ ui:
       int: Intelekt
       wis: Moudrost
       will: Vůle
-    attr_short:
-      str: SÍL
-      dex: OBR
-      con: ODO
-      int: INT
-      wis: MOU
-      will: VŮL
     max_hp: Zdraví
     max_mp: Mana
     patk: Fyzický útok
@@ -116,8 +105,6 @@ ui:
     matk: Magický útok
     mdef: Magická obrana
     atk_speed: Rychlost útoku
-    atk_speed_value: '{value, number} za sekundu'
-    crit: Šance na kritický zásah
     crit_value: '{value, number, ::percent .#}'
     attack_range: Dosah útoku
     attack_range_value: '{value, number} m'
@@ -215,8 +202,6 @@ ui.title:
   settings: Nastavení
   about: O hře
   logout: Odhlásit se
-  sound_on: Zapnout zvuk
-  sound_off: Vypnout zvuk
   quality_toggle: 'Kvalita grafiky: {quality}'
   hints_label: Ovládání nabídky
   hint_navigate_keys: '↑ ↓'
@@ -256,13 +241,11 @@ ui.lobby:
   # ui.character_delete.slots_full_hint, a character can be deleted now).
   slots_full: Víc postav na tomto účtu založit nejde.
   new_character: Nová postava
-  cancel_create: Zrušit
   account: 'Účet: {email}'
   back_to_title: Hlavní nabídka
   preview_label: 'Náhled postavy {name}'
   preview_new: Náhled nové postavy
   preview_unavailable: Náhled postavy teď není k dispozici.
-  selected_class: 'Povolání: {name}'
 
 ui.menu:
   title: Herní nabídka
@@ -285,12 +268,11 @@ ui.settings:
   ambient: Zvuky okolí
   mute: Ztlumit
   volume_value: '{value} %'
-  audio_locked: Zvuk se zapne po prvním kliknutí nebo stisku klávesy.
   quality: Kvalita grafiky
   quality_low: Nízká
   quality_medium: Střední
   quality_high: Vysoká
-  quality_hint: Nižší kvalita zjednoduší stíny (nízká je vypne), zkrátí dohled a sníží rozlišení vykreslování.
+  quality_hint: Změna se projeví hned. Když se obraz trhá, zvol nižší kvalitu.
   reload_note: Vyhlazování hran se změní až po obnovení stránky.
   show_fps: Zobrazovat FPS
   fps: '{fps} FPS'
@@ -361,7 +343,8 @@ ui.nav:
   minimap_hint: Kliknutím do minimapy postava dojde na to místo.
   map_title: 'Mapa: {zone}'
   map_close: Zavřít mapu
-  map_hint: 'Kliknutím položíš špendlík, pravým tlačítkem ho odebereš. {key} nebo Esc: zavřít.'
+  # The key that opens the map also closes it (M4.14).
+  map_close_key: 'Zavřít mapu ({key})'
   map_pin_clear: Odebrat špendlík
   map_legend_self: Tvoje postava
   map_legend_player: Další hráči
@@ -369,7 +352,6 @@ ui.nav:
   map_legend_pin: Špendlík
   map_legend_town: Městečko
   map_unexplored: Neprozkoumané místo
-  map_forget: Zapomenout prozkoumaná místa
   # Area banner when entering a named area (`areas` of content/zones).
   area_levels_label: 'Doporučená úroveň {min}–{max}'
   area_level_label: 'Doporučená úroveň {min}'
@@ -423,10 +405,10 @@ ui.keybind:
     rotate_drag_keys: Tažení pravým tlačítkem do stran
     tilt_drag: Náklon pohledu myší
     tilt_drag_keys: Tažení pravým tlačítkem nahoru a dolů
-    minimap_click: Chůze na místo z minimapy
-    minimap_click_keys: Levé tlačítko do minimapy
+    minimap_click: Chůze na místo z mapy
+    minimap_click_keys: Levé tlačítko do mapy i minimapy
     map_pin: Špendlík na mapě
-    map_pin_keys: Levé tlačítko do mapy (pravé ho odebere)
+    map_pin_keys: Pravé tlačítko na mapě
   action:
     stop: Zastavit
     run_hold: Běžet (podržet)
@@ -519,10 +501,10 @@ ui.tutorial:
       text: '{click_attack, select, second_click {Klikni levým tlačítkem na tvora a vybereš ho, dalším kliknutím na vybraného tvora postava zaútočí} other {Klikni levým tlačítkem na tvora a postava zaútočí}}, vybraný cíl napadneš i klávesou {attack}. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou. Po boji si klávesou {sit} sedni, zdraví se vsedě obnovuje rychleji. Než vyrazíš dál, stejnou klávesou zase vstaň.'
     map:
       title: Mapa
-      text: 'Klávesou {map} otevřeš mapu světa. Kliknutím do ní položíš špendlík.'
+      text: 'Klávesou {map} otevřeš mapu světa. Kliknutím do ní postava dojde na místo, pravým tlačítkem položíš špendlík.'
     character:
       title: Postava
-      text: 'Klávesou {character} otevřeš panel postavy s úrovní a vlastnostmi.'
+      text: 'Klávesou {character} otevřeš okno postavy s vlastnostmi, výbavou a batohem.'
 
 # M4.7: chat, moderation and GM tools (docs/milestones/M4.7.md §9). Own dotted blocks so the
 # parallel M4.6 keys merge cleanly; required keys: tools/content-build/src/chat-i18n-keys.ts.
@@ -817,14 +799,11 @@ mob.greyfang_elder.name: Šedotesák
 mob.silkmother.name: Pramatka snovaček
 
 ui.inventory:
-  title: Inventář
-  close: Zavřít
   bag: Batoh
   equipment: Výbava
   currency_label: Peníze
   slots_used: '{used}/{total}'
   empty_slot: Prázdné místo
-  hint: Kliknutím předmět vybereš, pravým tlačítkem ho nasadíš nebo použiješ, tažením ho přesuneš.
   busy: Ukládám…
   slot:
     right_hand: Pravá ruka
@@ -877,7 +856,6 @@ ui.loot:
   label: '{name}'
   label_qty: '{name} ×{qty}'
   label_protected: '{name} (cizí)'
-  alt_hint: Podržením Altu uvidíš názvy veškeré kořisti.
   toast_item: 'Získáno: {item}'
   toast_item_qty: 'Získáno: {qty}× {item}'
   toast_currency: 'Získáno: {amount}'
@@ -1175,7 +1153,6 @@ ui.admin:
   give_title: 'Dát předmět postavě {name}'
   give_search: Hledat předmět
   give_item: Předmět
-  give_qty: 'Počet (1–{max})'
   give_confirm: Dát předmět
   confirm: Potvrdit
   cancel: Zrušit
@@ -1367,8 +1344,8 @@ ui.travel:
   arrived: 'Jsi u kamene {name}.'
   cooldown: '{seconds, plural, one {Kameny se nabíjejí, zbývá # sekunda.} few {Kameny se nabíjejí, zbývají # sekundy.} other {Kameny se nabíjejí, zbývá # sekund.}}'
   ready: Připraveno k cestě
-  here: Tady stojíš
-  undiscovered: Zatím neobjeveno
+  here: Jsi tady
+  undiscovered: Neobjeveno
   respawn_at: 'Probouzíš se u kamene {name}.'
   stand_near: Postav se k objevenému kameni a vyber cíl.
   open_map: 'Mapa světa ({key})'
@@ -1432,8 +1409,6 @@ error.travel_busy: Cesta už probíhá.
 # tools/content-build/src/lobby-hud-i18n-keys.ts. Gender-neutral wording. Owner: settings writer.
 ui.hud_menu:
   label: Okna
-  inventory: Inventář
-  character: Postava
   skills: Dovednosti
   map: Mapa
   tooltip: '{label} ({key})'
@@ -1462,10 +1437,45 @@ ui.hud_level:
   short: Úr.
   tooltip: 'Úroveň {level} · zkušenosti {xp} / {next}'
   tooltip_max: 'Úroveň {level} (nejvyšší)'
-ui.menu_hint:
-  controls_moved: Klávesy a ovládání najdeš v Nastavení → Ovládání.
 error.character_online: Postava je právě ve světě. Opusť svět a zkus to za chvíli znovu.
 error.character_confirm_mismatch: Napsané jméno se neshoduje se jménem postavy.
+
+# --- M4.14 (docs/milestones/M4.14.md §8): one character window (stats, live figure, equipment and
+# bag) and the new lobby layout. Own dotted blocks between the M4.11 and M4.12 blocks, so the parallel
+# M4.13 (which writes right before ui.credits) merges cleanly. Required keys:
+# tools/content-build/src/character-lobby-i18n-keys.ts. Gender-neutral wording. The window reuses
+# ui.stats.*, ui.inventory.* and error.inventory.*, the lobby ui.characters.*, ui.lobby.* and
+# ui.appearance.*.
+ui.character_window:
+  title: Postava
+  summary: '{name} · {className} · úroveň {level}'
+  close: Zavřít okno postavy
+  xp: Zkušenosti
+  xp_value: '{pct, number, percent}'
+  xp_max: nejvyšší úroveň
+  # Short forms for the narrow stats column.
+  crit: Kritický zásah
+  atk_speed_value: '{value, number}/s'
+  figure_label: 'Náhled postavy {name}'
+  figure_hint: Tažením postavu otočíš.
+  figure_unavailable: Náhled postavy teď není k dispozici.
+  drop_here: Pusť a předmět se nasadí
+  # Beside „Bojové hodnoty“ while the ▲/▼ of the pointed item are shown.
+  preview_note: po změně
+  # Beside the switched-off „Nasadit“ (the notice and the tooltip say it in full).
+  wrong_class: Jen pro jiné povolání
+  dead: Mrtvá postava výbavu ani předměty měnit nemůže.
+  hint: Dvojklik nebo pravé tlačítko předmět nasadí nebo použije. Tažením ho dáš na postavu nebo na lištu.
+  # Tooltip label of the one window button next to the action bar ("Postava a inventář (C, I)").
+  menu_label: Postava a inventář
+ui.lobby_card:
+  meta: '{className} · úroveň {level}'
+  place: 'Místo: {zone}'
+  free_slots: '{count, plural, one {Zbývá # volné místo} few {Zbývají # volná místa} other {Zbývá # volných míst}}'
+ui.lobby_create:
+  back: Zpět na výběr
+  # Spoken heading of a numbered section ("1. Povolání"); the number is decorative on screen.
+  section: '{number}. {title}'
 
 # --- M4.12 (docs/milestones/M4.12.md §9): „Správa hry“ 2 – bug report inbox, in-game ban and unban,
 # account lookup (also offline), duration presets. Own dotted blocks right before ui.credits so the
@@ -1676,6 +1686,111 @@ ui.admin.state_hints:
 ui.admin.pick:
   currency: Peníze
   search_placeholder: Název nebo id předmětu
+
+# M4.13 (docs/milestones/M4.13.md §7): waystone nameplate, item picker of the give
+# dialog and the names of the new peaceful wildlife. Own dotted blocks right before ui.credits;
+# required UI keys: tools/content-build/src/play-comfort-i18n-keys.ts.
+ui.waystone_label:
+  known: Cestovní kámen
+  unknown: Neobjevený kámen
+ui.admin.picker:
+  categories: Kategorie předmětů
+  all: Vše
+  weapon: Zbraně
+  off_hand: Štíty a ohniska
+  head: Hlava
+  chest: Tělo
+  legs: Nohy
+  hands: Ruce
+  feet: Boty
+  consumable: Spotřební
+  material: Suroviny
+  other: Ostatní
+  count: '{count, plural, one {# předmět} few {# předměty} other {# předmětů}}'
+  req_level: 'Od úrovně {level}'
+  qty: 'Počet (nejvýš {max})'
+  qty_single: Výbava se dává po jednom kusu.
+  no_match: V této kategorii hledanému textu nic neodpovídá.
+  show_all: Hledat ve všech kategoriích
+mob.brook_frog.name: Potoční skokan
+mob.pasture_piglet.name: Zatoulané sele
+mob.hedge_fox.name: Mezní liška
+mob.linden_roe.name: Lipová srnka
+mob.linden_buck.name: Lipový srnec
+mob.shore_doe.name: Pobřežní laň
+mob.mist_croaker.name: Mlžný skokan
+mob.dusk_doe.name: Šerá laň
+mob.alder_nibbler.name: Olšový hlodavec
+mob.barrow_vole.name: Mohylový norník
+mob.cinder_beetle.name: Škvárový brouk
+
+# --- M4.15 (docs/milestones/M4.15.md §10): sound state, loading screen, staff test mode („Super
+# režim“), long walks. Own dotted blocks right before ui.credits; required keys:
+# tools/content-build/src/comfort-two-i18n-keys.ts. Gender-neutral wording.
+ui.sound:
+  label: Zvuk
+  on: Zvuk je zapnutý. Kliknutím ho vypneš.
+  muted: Zvuk je vypnutý. Kliknutím ho zapneš.
+  waiting: Zvuk čeká na první kliknutí. Klikni a začne hrát.
+  unavailable: Tenhle prohlížeč zvuk přehrát neumí.
+# The bigger settings window (Nastavení): cards and descriptions.
+ui.settings_panel:
+  quality_low_text: Jednoduché postavy a stavby, krajina bez textur a bez stínů. Pro starší a slabší počítače.
+  quality_medium_text: Podrobné postavy a stavby, textury, stíny, počasí a noční světla. Dobrá volba pro většinu počítačů.
+  quality_high_text: Delší dohled, měkčí stíny, hustší tráva a jemnější obraz. Pro počítače s výkonnou grafikou.
+  display: Zobrazení
+  show_fps_hint: Počet snímků za sekundu se ukáže v pravém dolním rohu.
+  mixer: Hlasitost
+  sound_state: Stav zvuku
+  rotation: Otáčení
+  sensitivity_hint: Platí pro otáčení myší i klávesami.
+  options: Možnosti
+  ui_scale_hint: Zvětší nebo zmenší celé rozhraní. Projeví se po puštění posuvníku.
+  keys: Klávesy a myš
+  change_keys: Změnit klávesy
+ui.world_loading:
+  label: Načítání světa
+  percent: '{pct, number} %'
+  assets: Načítám krajinu a postavy…
+  connect: Připojuji se ke světu…
+  scene: Stavím okolí…
+  finish: Dokončuji…
+  area: Načítám okolí…
+  slow: Trvá to déle než obvykle. Svět se otevře, jakmile bude připravený.
+  retry: Připojení se zkouší znovu samo.
+  back: Zpět na výběr postavy
+ui.admin.super:
+  tab: Super režim
+  intro: Jen pro zkoušení hry. Platí pro tvou postavu a skončí odchodem ze světa nebo ztrátou role. Každá změna se zapíše do záznamu.
+  speed: 'Rychlejší pohyb ({factor, number}×)'
+  speed_hint: Zrychlí chůzi i běh, kliknutím i klávesami.
+  health: Nekonečné zdraví a mana
+  health_hint: Zásahy ti zdraví neuberou a dovednosti nestojí manu.
+  one_hit: Moby zabije jedna rána
+  one_hit_hint: Každý útok i dovednost se trefí a moba skolí. Zkušenosti a kořist zůstávají.
+  all_off: Vypnout vše
+  active: Super režim je zapnutý.
+  inactive: Super režim je vypnutý.
+  changed: '{what, select, speed {Rychlost} health {Zdraví a mana} one_hit {Jedna rána} other {Super režim}}: {state, select, on {zapnuto} other {vypnuto}}'
+ui.super_badge:
+  title: SUPER
+  label: 'Super režim: {list}'
+  speed: rychlost
+  health: zdraví a mana
+  one_hit: jedna rána
+  hint: Kliknutím otevřeš Správu hry.
+ui.gm.help_super: '/gm super <rychlost|zdravi|rana|vse> [on|off]: super režim pro zkoušení hry'
+ui.gm.result.super_changed: 'Super režim: rychlost {speed, select, on {zapnutá} other {vypnutá}}, zdraví a mana {health, select, on {nekonečné} other {běžné}}, jedna rána {oneHit, select, on {zapnutá} other {vypnutá}}.'
+ui.gm.result.super_unavailable: Super režim jde zapnout jen postavě ve světě.
+notice.route:
+  combat: Delší cesta skončila, probíhá boj. Kliknutím můžeš jít dál.
+  interrupted: Delší cesta se přerušila. Klikni a postava půjde dál.
+ui.route:
+  marker: Cíl cesty
+  distance: '{meters, number} m'
+ui.atlas.walk:
+  hint: Kliknutím postava dojde na místo. Pravým tlačítkem položíš špendlík, dalším pravým kliknutím na něj ho odebereš.
+  title: Jít sem
 
 # M4.3: asset credits in the "O hře" panel. M4.8.1: the panel shows only the title and intro;
 # the per-pack list is gone (the full list stays in the shipped /CREDITS.md, no longer linked).

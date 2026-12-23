@@ -20,7 +20,9 @@ import { beginKeyCapture } from '../../input/key-capture';
 import { keyActionDef, keyText, primaryKeyText, type KeyBindings } from '../../input/keymap';
 import type { ClientSettings } from '../../settings/settings-schema';
 import type { SettingsStore } from '../../settings/settings-store';
+import { isFixedKey } from '../controls-model';
 import { button, el } from '../dom';
+import { settingsCard, settingsColumns } from './settings-layout';
 import {
   CLICK_ATTACK_OPTIONS,
   IDLE,
@@ -133,7 +135,7 @@ export function createControlsSection(
   const clickAttack = el(
     'fieldset',
     { className: 'settings__choices settings__choices--stack' },
-    el('legend', { className: 'settings__label', text: t('ui.mouse.click_attack') }),
+    el('legend', { className: 'settings__legend', text: t('ui.mouse.click_attack') }),
     ...clickAttackInputs.map((option) => option.element),
     el('p', { className: 'settings__hint', text: t('ui.mouse.click_attack_hint') }),
   );
@@ -228,14 +230,18 @@ export function createControlsSection(
   const sections = keybindModel(bindings(), store.get().controls.clickAttack).map((section) => {
     const list = el('div', { className: 'keybind__list', attrs: { role: 'group' } });
     for (const row of section.fixed) {
-      const keys = el('span', { className: 'keybind__fixed-keys', text: t(row.keysKey) });
+      const cap = isFixedKey(row.id);
+      const keys = el(cap ? 'kbd' : 'span', {
+        className: cap ? 'kbd' : 'keybind__fixed-keys',
+        text: t(row.keysKey),
+      });
       fixedKeys.set(row.id, keys);
       list.append(
         el(
           'div',
           { className: 'keybind__row keybind__row--fixed' },
           el('span', { className: 'keybind__action', text: t(row.labelKey) }),
-          keys,
+          cap ? el('span', { className: 'keybind__fixed-keys' }, keys) : keys,
           el('span', { className: 'keybind__fixed', text: t('ui.keybind.fixed') }),
         ),
       );
@@ -328,28 +334,39 @@ export function createControlsSection(
     'fieldset',
     { className: 'settings__section keybind', attrs: { id: `${idPrefix}-controls` } },
     el('legend', { className: 'settings__legend', text: t('ui.interface.section_controls') }),
-    alwaysRun.element,
-    alwaysRunHint,
-    autoLoot.element,
-    autoLootHint,
-    clickAttack,
-    guideSlot,
-    el('h4', { className: 'keybind__title', text: t('ui.keybind.title') }),
-    el('p', { className: 'settings__hint', text: t('ui.keybind.hint') }),
-    message,
-    conflict,
-    ...sections,
-    el(
-      'div',
-      { className: 'keybind__actions' },
-      button(
-        t('ui.keybind.reset'),
-        () => {
-          setState(IDLE);
-          update(resetBindings);
-        },
-        'button button--small button--ghost',
-      ),
+    // M4.15: options and guide | key table (one column below 1000 px panel width).
+    settingsColumns(
+      [
+        settingsCard(t('ui.settings_panel.options'), [
+          alwaysRun.element,
+          alwaysRunHint,
+          autoLoot.element,
+          autoLootHint,
+        ]),
+        settingsCard(t('ui.mouse.click_attack'), [clickAttack]),
+        guideSlot,
+      ],
+      [
+        settingsCard(t('ui.keybind.title'), [
+          el('p', { className: 'settings__hint', text: t('ui.keybind.hint') }),
+          message,
+          conflict,
+          ...sections,
+          el(
+            'div',
+            { className: 'keybind__actions' },
+            button(
+              t('ui.keybind.reset'),
+              () => {
+                setState(IDLE);
+                update(resetBindings);
+              },
+              'button button--small button--ghost',
+            ),
+          ),
+        ]),
+      ],
+      'wide-side',
     ),
   );
 
@@ -393,6 +410,8 @@ export function createInterfaceSection(
   store: SettingsStore,
   idPrefix: string,
   onRelease: () => void,
+  /** M4.15: the read-only keys of the windows (`createKeyOverview`). */
+  keys: HTMLElement,
 ): SettingsSection {
   const update = (change: (current: ClientSettings) => ClientSettings) =>
     store.set(change(store.get()));
@@ -443,18 +462,29 @@ export function createInterfaceSection(
     'fieldset',
     { className: 'settings__section' },
     el('legend', { className: 'settings__legend', text: t('ui.interface.section_interface') }),
-    el(
-      'div',
-      { className: 'settings__row settings__row--camera' },
-      el('label', {
-        className: 'settings__label',
-        text: t('ui.interface.ui_scale'),
-        attrs: { for: scale.id },
-      }),
-      scale,
-      scaleValue,
+    settingsColumns(
+      [
+        settingsCard(t('ui.interface.ui_scale'), [
+          el(
+            'div',
+            { className: 'settings__row settings__row--camera' },
+            el('label', {
+              className: 'settings__label',
+              text: t('ui.interface.ui_scale'),
+              attrs: { for: scale.id },
+            }),
+            scale,
+            scaleValue,
+          ),
+          el('p', { className: 'settings__hint', text: t('ui.settings_panel.ui_scale_hint') }),
+        ]),
+        settingsCard(t('ui.settings_panel.display'), [
+          el('div', { className: 'settings__toggles' }, ...toggleElements),
+        ]),
+      ],
+      [keys],
+      'even',
     ),
-    el('div', { className: 'settings__toggles' }, ...toggleElements),
   );
 
   return {

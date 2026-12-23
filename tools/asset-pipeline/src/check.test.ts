@@ -1,8 +1,13 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { AssetManifest } from '@ronnage/content-schema';
 import { afterEach, describe, expect, it } from 'vitest';
+import {
+  type AssetManifest,
+  type AssetPack,
+  AssetPackSchema,
+  OWN_WORK_LICENSE,
+} from '@ronnage/content-schema';
 import { stringify } from 'yaml';
 import { checkAssets, glbNodesWithoutRole } from './check';
 import { writeGlb } from './gltf-io';
@@ -227,5 +232,16 @@ describe('renderCredits', () => {
     expect(text).toContain('## Licenční texty');
     expect(text).toContain('- `fonts/ofl-demo.txt`');
     expect(text.indexOf('## CC0 1.0 Universal')).toBeLessThan(text.indexOf('## SIL Open Font'));
+  });
+
+  it('keeps the own work of the project under its own reserved licence', async () => {
+    const r = await repo();
+    const pack: AssetPack = { ...r.manifest.packs.demo_pack!, license: OWN_WORK_LICENSE };
+    expect(AssetPackSchema.safeParse(pack).success).toBe(false);
+    expect(AssetPackSchema.safeParse({ ...pack, own: true }).success).toBe(true);
+    r.manifest.packs.demo_pack = { ...pack, own: true };
+    const text = renderCredits(r.manifest);
+    expect(text).toContain('## Vlastní díla projektu RonnAge (všechna práva vyhrazena)');
+    expect(text).not.toContain('## CC0 1.0 Universal');
   });
 });

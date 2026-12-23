@@ -181,6 +181,9 @@ smrtí), 3 strážci úrovně 2 vyhrají (2–4 smrti), 3 strážci + mág úrov
 strážci úrovně 4 vyhrají (1 smrt), výchozí družina scénáře (4 strážci 3, 2 mágové 5) bez smrti
 za asi 115 s včetně 60 s ohlášení.
 
+**Super režim (M4.15):** zásahy mobů události do postavy s nekonečným zdravím (`isEndless`) nezakládají
+léčitelné HP, protože o žádné nepřišla. Poškození a zabití jednou ranou se do příspěvku počítají dál.
+
 ## Testy
 
 - `packages/sim/src/modules/events/events.test.ts` (fixture `src/testing/events-fixture.ts`:

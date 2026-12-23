@@ -1,5 +1,6 @@
 import type { EventBus, SimContext } from '../../core';
 import { Player } from '../presence';
+import { isEndless } from '../vitals';
 import { EventMob } from './components';
 import { holdQueued, releaseHeld, rewardCommitted, rewardFailed } from './rewards';
 import { mobGone } from './run';
@@ -31,7 +32,8 @@ export function subscribeEvents(bus: EventBus, ctx: SimContext): void {
     }
     if (source !== null && run.alive.has(source)) {
       const victim = characterOf(entity);
-      if (victim !== undefined && amount > 0) {
+      // M4.15: endless health (super mode) loses nothing, so there is nothing to heal back either.
+      if (victim !== undefined && amount > 0 && !isEndless(world, entity)) {
         run.eventDamage.set(victim, (run.eventDamage.get(victim) ?? 0) + amount);
       }
     }

@@ -10,6 +10,9 @@
 import { Color, type Material, type Object3D } from 'three';
 import { FLASH_S, LUNGE_S, deathPose, flashActive, lungeOffset } from './combat-fx';
 
+/** M4.15: a model that arrives after its figure is on screen fades in over this time (s). */
+export const MODEL_FADE_IN_S = 0.25;
+
 const FLASH_LEVEL = 0.75;
 const FLASH_COLOR = new Color().setScalar(FLASH_LEVEL);
 
@@ -38,6 +41,9 @@ export class EntityFx {
   private deadAtMs: number | null = null;
   private flashing = false;
   private faded = false;
+  /** M4.15: fading in; `fadeInAtMs` is the time of the first frame of the fade. */
+  private fadingIn = false;
+  private fadeInAtMs: number | null = null;
   private readonly originals = new Map<Material, Original>();
   private readonly fade: boolean;
   private readonly motion: boolean;
@@ -71,6 +77,21 @@ export class EntityFx {
   /** When `dead` turned true (null while alive): carried over when a figure swaps its model. */
   get deadSinceMs(): number | null {
     return this.deadAtMs;
+  }
+
+  /** M4.15: true while a late model fades in. */
+  get appearing(): boolean {
+    return this.fadingIn;
+  }
+
+  /**
+   * M4.15: the materials fade in from nothing over `MODEL_FADE_IN_S`, counted from the next
+   * `apply` (they keep writing depth, so the inside of a body never shows through).
+   */
+  fadeIn(): void {
+    this.fadingIn = true;
+    this.fadeInAtMs = null;
+    this.setOpacity(0, true);
   }
 
   lunge(nowMs: number): void {
@@ -108,20 +129,29 @@ export class EntityFx {
       }
     }
 
+    if (this.fadingIn) {
+      this.fadeInAtMs ??= nowMs;
+      const share = (nowMs - this.fadeInAtMs) / 1000 / MODEL_FADE_IN_S;
+      if (share >= 1) {
+        this.fadingIn = false;
+        this.restoreOpacity();
+      } else this.setOpacity(Math.max(share, 0), true);
+    }
+
     if (this.deadAtMs === null) {
       if (this.motion) this.body.rotation.z = 0;
       return;
     }
     const pose = deathPose((nowMs - this.deadAtMs) / 1000, this.fade);
     if (this.motion) this.body.rotation.z = pose.roll;
-    if (pose.opacity < 1) this.setOpacity(pose.opacity);
+    if (pose.opacity < 1 && !this.fadingIn) this.setOpacity(pose.opacity);
   }
 
-  private setOpacity(opacity: number): void {
+  private setOpacity(opacity: number, keepDepth = false): void {
     for (const [material, original] of this.originals) {
       if (!this.faded && !original.transparent) {
         material.transparent = true;
-        material.depthWrite = false;
+        if (!keepDepth) material.depthWrite = false;
         material.needsUpdate = true;
       }
       material.opacity = original.opacity * opacity;

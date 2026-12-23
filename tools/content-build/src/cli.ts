@@ -6,6 +6,7 @@ import { relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONTENT_COLLECTIONS, type ContentBundle } from '@ronnage/content-schema';
 import { buildContent, checkContent, formatIssues } from './index';
+import { missingPaintedIcons } from './painted-icons';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const { positionals, values } = parseArgs({
@@ -43,5 +44,11 @@ const summary = (bundle: ContentBundle) =>
     .concat(`${Object.keys(bundle.maps).length} maps`)
     .join(', ');
 console.log(`Content OK: ${summary(result.bundle)}.`);
+const unpainted = missingPaintedIcons(result.bundle);
+if (unpainted.length > 0) {
+  console.warn(
+    `Warning: ${unpainted.length} without a painted icon (the vector icon is shown, see docs/assets.md): ${unpainted.join(', ')}`,
+  );
+}
 if (command === 'build')
   console.log(`Bundle written to ${relative(process.cwd(), outFile) || outFile}`);

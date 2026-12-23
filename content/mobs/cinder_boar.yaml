@@ -16,7 +16,7 @@ stats:
     move_speed: 4,
     attack_range: 1.8,
   }
-ai: { type: aggressive, aggro_range: 7, leash_range: 30 }
+ai: { type: aggressive, aggro_range: 7, leash_range: 30, leash_reset: true }
 xp: 35
 sp: 3
 respawn_s: 60

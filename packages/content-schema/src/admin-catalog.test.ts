@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adminCatalogOf } from './admin-catalog';
+import { adminCatalogOf, DEFAULT_SUPER_SPEED_FACTOR } from './admin-catalog';
 import { GmRulesSchema } from './moderation';
 
 /** M4.12 (docs/milestones/M4.12.md §5): mute and ban presets of `moderation.gm`. */
@@ -25,6 +25,7 @@ describe('adminCatalogOf presets', () => {
       mutePresetsMinutes: [20],
       banPresetsDays: [],
       maintenancePresetsMinutes: [],
+      superSpeedFactor: DEFAULT_SUPER_SPEED_FACTOR,
     });
     expect(adminCatalogOf({})).toMatchObject({ mutePresetsMinutes: [], banPresetsDays: [] });
   });

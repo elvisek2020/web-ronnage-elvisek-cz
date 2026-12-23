@@ -133,8 +133,8 @@ Pro každého útočníka (komponenty se čtou znovu, předchozí úder mohl aut
    odstupu). `planMove(ctx, útočník, goal, { seq, by: 'combat', maxPathLengthM:
 R.max_chase_path_m })`; u řízeného cíle se při `blocked`, `out_of_bounds` nebo `unreachable`
    (bod ve zdi, za okrajem zóny, za vodou) zkusí jednou znovu se stojícím cílem. Úspěch → `repathAtMs = now + R.repath_interval_ms`,
-   uloží `goal`; `busy` → `repathAtMs` totéž a `goal = null` (zkusí znovu); jiná chyba →
-   `target_lost`.
+   uloží `goal`; `busy` nebo `immobile` → `repathAtMs` totéž a `goal = null` (zkusí znovu); jiná chyba → jeden
+   další pokus přímo na pozici cíle (M4.13), teprve potom `target_lost`.
 
 **Úder:** `rolls = { miss: rng.next(), crit: rng.next(), variance: rng.next() }` (vždy tři
 hodnoty v tomto pořadí, determinismus nezávisí na výsledku); `outcome = resolveAttack({ patk },
@@ -279,3 +279,23 @@ přesto přišlo, auto-útok skončí jako u ostatních chyb plánování (`targ
 v `rest/rest.test.ts`: útok mimo dosah vsedě → `held` beze změny `Target` i `AutoAttack`, hranice
 dosahu přesně `attackRange + range_tolerance_m`, výběr cíle vsedě, útok na dosah zvedne a udeří
 v tomtéž ticku.
+
+## M4.13 (přiblížení na pozici cíle, ADR 0046)
+
+Odstupový bod (nebo bod na cestě jdoucího cíle, typicky leknuté zvěře) může ležet ve skále či za
+velkou oklikou, i když k samotnému cíli cesta vede. Dřív hráči auto-útok tiše skončil. Od M4.13 se
+při každé chybě plánování kromě `busy` a `immobile` jednou zkusí pozice cíle; útočník se dál
+zastaví hned, jak je na dosah. Když první hledání skončilo `detour` (vyčerpalo kredit) a druhé
+`busy`, platí `detour`, jinak by se obě hledání opakovala donekonečna. Platí i pro moby. Test:
+„given a stand-off point inside a wall, retries with the own position of the target“; že auto-útok
+hráče drží od prvního zásahu do zabití, hlídá `tools/sim-runner/src/hunt.test.ts`.
+
+Když ani potom cesta nevede (`unreachable`, `detour`, `blocked`), nese `combat.auto_attack_stopped`
+s důvodem `target_lost` navíc `unreachable: true`. Čte ho jen `ai` (mob se vyhne mnohem slabšímu
+střelci, ADR 0046), klientovi se neposílá.
+
+## M4.15 (zabití jednou ranou)
+
+Výsledek `resolveAttack` prochází před událostí `combat.attack_resolved` funkcí `vitals.lethalHit`
+(super režim správců, [vitals](vitals.md)). Tři losy na úder zůstávají. Totéž dělá `skills` u efektu
+`damage`; tiky `dot` se neupravují.

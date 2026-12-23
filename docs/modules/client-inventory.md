@@ -1,6 +1,6 @@
-# Inventář, výbava a kořist v klientovi (`apps/client`, M5, M4.10)
+# Okno postavy, inventář, výbava a kořist v klientovi (`apps/client`, M5, M4.10, M4.14)
 
-> Nejde o herní modul simulace (`packages/sim`), ale o část klienta: panel inventáře (`I`),
+> Nejde o herní modul simulace (`packages/sim`), ale o část klienta: okno postavy (`C`, `I`),
 > tooltipy s porovnáním, potvrzení zničení, kořist na zemi s popisky, sbírání (`G`, klik na
 > popisek), oznámení „Získáno: …“, řádky v Deníku, zbraň v ruce postavy a hvězdička vzácných tvorů.
 > Specifikace: [docs/milestones/M5.md](../milestones/M5.md) §3, §5.4, §8–§10, rozhodnutí:
@@ -14,6 +14,11 @@
 > [ADR 0036](../adr/0036-hotbar-items.md)): automatické sbírání kořisti (nastavení, `set_auto_loot`,
 > tichý řádek „batoh je plný“), výraznější kořist na zemi (paprsek, kroužek, větší popisky, blikání
 > před zmizením po 15 s) a použitelné předměty na liště akcí (viz níže).
+>
+> **M4.14** ([docs/milestones/M4.14.md](../milestones/M4.14.md) §6,
+> [ADR 0047](../adr/0047-character-window-camera-tilt.md)): inventář a panel postavy jsou **jedno
+> nemodální okno**: vlastnosti, živá postava s výbavou kolem a batoh. Samostatný překryv inventáře,
+> panel vlastností na `C` a `bar-drag-bridge.ts` zanikly.
 
 ## Účel
 
@@ -24,30 +29,51 @@ Pohled klienta na inventář se mění **jen** zprávami `inventory` (celý stav
 jde do DOM přes `textContent`, barvy vzácnosti přes CSS proměnnou `--rarity-color` nastavenou ze
 skriptu (CSP).
 
+## Malované ikony (M4.15)
+
+Ikonu předmětu kreslí všude `itemArt(itemId, icon)` z `ui/art-icon.ts`: batoh, výbava, tooltip, potvrzení
+zničení, oznámení „Získáno“, lišta akcí, výběr předmětu ve Správě hry, karta odměny a peníze
+(`currency.gold`). Odkud ikony jsou a jak je přidat: [assets.md](../assets.md) „Malované ikony“.
+
+- **Náhrada:** vektorová ikona se nakreslí hned, obrázek ji nahradí po načtení (0,15 s prolnutí, bez
+  animace při omezeném pohybu). Co už se na stránce jednou načetlo, kreslí se rovnou, takže překreslení
+  batohu neproblikne. Chyba nechá vektorovou ikonu a stejný soubor se znovu zkusí nejdřív za 60 s
+  (`ART_RETRY_MS`). Předmět bez malované ikony nic nestahuje.
+- **Vzácnost:** rám 2 px a měkká záře za obrázkem v `--rarity-color`; běžné předměty (`data-rarity="common"`)
+  mají rám tlumený, aby lepší kusy vynikly. Prázdná místa výbavy mají dál vektorovou siluetu.
+- **Nejde použít** (povolání, úroveň): červený roh se zámkem a tenká červená linka uvnitř rámu. Obrázek se
+  jen lehce ztlumí (`grayscale(.25) brightness(.85)`), rám i záře vzácnosti zůstávají.
+- Obrázek nikdy nebere ukazatel myši (`pointer-events: none`), tažení a klik patří místu.
+- `inventory-controller.ts` posílá oznámení jako `LootToastContent {text, itemId, icon}`.
+- Test: `ui/art-icon.test.ts`.
+
 ## Soubory
 
-| Oblast           | Soubor (`apps/client/src/`)                                                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Katalog předmětů | `inventory/item-catalog.ts` – `bakedItemCatalog()` z `__ITEM_CATALOG__`, `catalogItem`, `itemDisplayName`, `currencyAmountText`, `TEST_ITEM_CATALOG`         |
-| Model inventáře  | `inventory/inventory-model.ts` – `InventoryModel` (celý stav, delty s kontrolou revize, příznak `busy`), klíče míst `bag:<n>` / `equip:<slot>`               |
-| Model kořisti    | `inventory/loot-model.ts` – `LootModel`, `isMine`, `lootLabel`, `lootLabelVisible`, `rarityColor`                                                            |
-| Tooltip          | `inventory/tooltip-model.ts` – `tooltipOf`, `statLines`, `compareItems` (▲/▼), `requirementsOf`, `actionsOf`, `primaryAction`                                |
-| Přetahování      | `inventory/panel-rules.ts` – `dropIntent` (pravidla §10.2)                                                                                                   |
-| Záměry           | `inventory/inventory-net.ts` – `InventoryNet` (`equip`, `unequip`, `move`, `destroy`, `use`, **`pickupNearest()`**, **`pickupAt(entityId)`**)                |
-| Řadič            | `inventory/inventory-controller.ts` – `InventoryController` (zprávy → modely, oznámení, Deník, zvuky, panel)                                                 |
-| Kontrola zpráv   | `net/inventory-messages.ts` – `toInventory`, `toInventoryDelta`, `toInventoryRejected`, `toLootRejected`                                                     |
-| Stav zóny        | `net/zone-state.ts` – mapa `state.loot` (`LootSnapshot`, nepovinné `lootAdded/Changed/Removed`)                                                              |
-| Spojení          | `net/connection.ts` – `onInventory`, `onInventoryDelta`, `onInventoryRejected`, `onLootRejected`                                                             |
-| Panel            | `ui/inventory/inventory-panel.ts`, `item-tooltip.ts`, `item-icons.ts` (vlastní SVG ikony kreslené v kódu), `destroy-dialog.ts`, `loot-toast.ts`, `index.ts`  |
-| Styly            | `ui/inventory/inventory.css` (panel, tooltip, dialog, oznámení, popisky kořisti, vzácní tvorové)                                                             |
-| Kořist ve světě  | `render/loot.ts` – `LootFigures` (pytlíky, hromádky mincí, popisky, Alt) + háčky ve `render/world-view.ts` (`upsertLoot`, `setLootClick`, `lootIdAt`)        |
-| Zbraň v ruce     | `render/figures/appearance-render.ts` – `equippedGearOf`, `resolveLook(…, equipped)`; `render/players.ts` předá `PlayerSnapshot.weapon/offhand`              |
-| Vzácní tvorové   | `render/mobs.ts` – hvězdička a barva `rareMobColor` (`.nameplate--rare`)                                                                                     |
-| M4.10 auto loot  | `inventory/auto-loot.ts` – `AutoLootSender` (odesílání `set_auto_loot` pod limitem 2/s); řádek Deníku v `InventoryController.onLootRejected` (`auto`)        |
-| M4.10 značky     | `render/loot-beams.ts` – `LootMarkers` (sdílené geometrie, materiál na vzácnost × tón), `markerTone`, `expiryFade`, `blinkFactor`, `lootMarkerQuality`       |
-| M4.10 lišta      | `ui/hotbar-item-slot.ts` (čistý model slotu s předmětem), `inventory/item-cooldown.ts` (`ItemCooldown`), `ui/inventory/bar-drag-bridge.ts` (tažení na lištu) |
-| Klávesy          | `input/keymap.ts` (akce `pickup` G, `inventory` I, pevné řádky `loot_click`, `loot_labels`), `input/inventory-keys.ts` (vlastní posluchač)                   |
-| Deník a GM       | `chat/journal.ts` (`journalOfInventoryDelta`), `chat/chat-controller.ts` (`addJournal`, překlad `item` v `gm_result`), `chat/slash-commands.ts` (`/gm give`) |
+| Oblast           | Soubor (`apps/client/src/`)                                                                                                                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Katalog předmětů | `inventory/item-catalog.ts` – `bakedItemCatalog()` z `__ITEM_CATALOG__`, `catalogItem`, `itemDisplayName`, `currencyAmountText`, `TEST_ITEM_CATALOG`                                                        |
+| Model inventáře  | `inventory/inventory-model.ts` – `InventoryModel` (celý stav, delty s kontrolou revize, příznak `busy`), klíče míst `bag:<n>` / `equip:<slot>`                                                              |
+| Model kořisti    | `inventory/loot-model.ts` – `LootModel`, `isMine`, `lootLabel`, `lootLabelVisible`, `rarityColor`                                                                                                           |
+| Tooltip          | `inventory/tooltip-model.ts` – `tooltipOf`, `statLines`, `compareItems` (▲/▼), `requirementsOf`, `actionsOf`, `primaryAction`                                                                               |
+| Přetahování      | `inventory/panel-rules.ts` – `dropIntent` (pravidla §10.2)                                                                                                                                                  |
+| Záměry           | `inventory/inventory-net.ts` – `InventoryNet` (`equip`, `unequip`, `move`, `destroy`, `use`, **`pickupNearest()`**, **`pickupAt(entityId)`**)                                                               |
+| Řadič            | `inventory/inventory-controller.ts` – `InventoryController` (zprávy → modely, oznámení, Deník, zvuky, `confirmDestroy`)                                                                                     |
+| Kontrola zpráv   | `net/inventory-messages.ts` – `toInventory`, `toInventoryDelta`, `toInventoryRejected`, `toLootRejected`                                                                                                    |
+| Stav zóny        | `net/zone-state.ts` – mapa `state.loot` (`LootSnapshot`, nepovinné `lootAdded/Changed/Removed`)                                                                                                             |
+| Spojení          | `net/connection.ts` – `onInventory`, `onInventoryDelta`, `onInventoryRejected`, `onLootRejected`                                                                                                            |
+| Okno (M4.14)     | `ui/character-window/`: `character-window.ts` (skořápka: stav, výběr, tažení, klávesy), `stats-view.ts`, `equipment-view.ts`, `bag-view.ts`, `slot-view.ts`, čisté `character-window-model.ts` a `types.ts` |
+| Postava v okně   | `render/character-preview.ts` – `createCharacterPreview` se záběrem `window`, `maxFps`, `animate`, `setActive`, `faceFront`; předmět do ruky dává `App.characterFigureSubject`                              |
+| Části panelu     | `ui/inventory/`: `item-tooltip.ts`, `item-icons.ts` (vlastní SVG ikony kreslené v kódu), `destroy-dialog.ts`, `loot-toast.ts`, `index.ts`                                                                   |
+| Ikony (M4.15)    | `ui/art-icon.ts` – `itemArt`, `skillArt`, `actionArt`, `prefetchArt` (malovaná ikona podle id, vektorová jako náhrada), `ui/styles/art-icon.css`                                                            |
+| Styly            | `ui/character-window/character-window.css` (rozvržení okna), `ui/inventory/inventory.css` (místa předmětů, tooltip, dialog, oznámení, popisky kořisti, vzácní tvorové)                                      |
+| Kořist ve světě  | `render/loot.ts` – `LootFigures` (pytlíky, hromádky mincí, popisky, Alt) + háčky ve `render/world-view.ts` (`upsertLoot`, `setLootClick`, `lootIdAt`)                                                       |
+| Zbraň v ruce     | `render/figures/appearance-render.ts` – `equippedGearOf`, `resolveLook(…, equipped)`; `render/players.ts` předá `PlayerSnapshot.weapon/offhand`                                                             |
+| Vzácní tvorové   | `render/mobs.ts` – hvězdička a barva `rareMobColor` (`.nameplate--rare`)                                                                                                                                    |
+| M4.10 auto loot  | `inventory/auto-loot.ts` – `AutoLootSender` (odesílání `set_auto_loot` pod limitem 2/s); řádek Deníku v `InventoryController.onLootRejected` (`auto`)                                                       |
+| M4.10 značky     | `render/loot-beams.ts` – `LootMarkers` (sdílené geometrie, materiál na vzácnost × tón), `markerTone`, `expiryFade`, `blinkFactor`, `lootMarkerQuality`                                                      |
+| M4.10 lišta      | `ui/hotbar-item-slot.ts` (čistý model slotu s předmětem), `inventory/item-cooldown.ts` (`ItemCooldown`)                                                                                                     |
+| Klávesy          | `input/keymap.ts` (akce `pickup` G, `inventory` I, pevné řádky `loot_click`, `loot_labels`), `input/inventory-keys.ts` (vlastní posluchač)                                                                  |
+| Deník a GM       | `chat/journal.ts` (`journalOfInventoryDelta`), `chat/chat-controller.ts` (`addJournal`, překlad `item` v `gm_result`), `chat/slash-commands.ts` (`/gm give`)                                                |
 
 Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.ts`,
 `input/inventory-keys.ts`) a testuje se ve Vitestu v prostředí node; DOM a CSS2D jsou tenké lepidlo.
@@ -63,14 +89,14 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
 - **Oznámení** „Získáno: 2× Ušákova srst“ / „Získáno: 12 zlaťáků“ (nejvýš 3 nad sebou, 3 s) a stejné
   řádky v záložce Deník; použití a zničení zapíše „Použito / Zničeno: …“. Při sebrání zazní
   existující zvuk rozhraní (`GameAudio.ui('click')`), žádný nový soubor.
-- **Inventář (`I`)** jako překryv: výbava vlevo (hlava, pravá ruka, tělo, levá ruka, ruce, nohy,
-  chodidla), batoh 8 × 5 vpravo, peníze dole. Najetí myší ukáže tooltip (název barvou vzácnosti,
+- **Okno postavy** (`C`, `I`, tlačítko Postava u lišty; podrobně níže): vlastnosti, postava
+  s výbavou kolem, batoh 8 × 5 s penězi. Najetí myší ukáže tooltip (název barvou vzácnosti,
   typ a místo, bonusy, porovnání ▲ zeleně / ▼ červeně s nasazeným předmětem téhož místa, požadavky
   červeně, když nejsou splněné). Pravé tlačítko nebo dvojklik = nasadit / sundat / použít. Klik
   předmět vybere a pod mřížkou nabídne akce včetně „Zničit“ (potvrzovací dialog, `Delete` ho otevře
   taky). Přetažení: batoh → batoh přesun (slučování a výměnu udělá server), batoh → vlastní místo
-  výbavy nasazení, výbava → batoh sundání. Během čekání na odpověď jsou akce vypnuté („Ukládám…“).
-  `Esc`, klik mimo panel, „Zavřít“ i `I` panel zavřou.
+  výbavy nebo kamkoli na postavu nasazení, výbava → batoh sundání, použitelný předmět → lišta.
+  Během čekání na odpověď jsou akce vypnuté („Ukládám…“).
 - **Zbraň v ruce** podle `PlayerState.weapon/offhand` (vidí ji všichni): předmět s `visual`
   ukáže svůj model (`asset.weapon_cudgel`, `asset.staff`, `asset.shield_round`), prázdná ruka nic,
   předmět bez modelu výchozí model třídy. Kvalita `low` kreslí procedurální postavu bez zbraní
@@ -92,8 +118,8 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   nastavení jednou na `version` 5 pro M5 i M7: migrace v4 → v5 dá nejdřív těmto akcím jejich
   klávesu (`ADDITIVE_ACTIONS`, jen když ji nepoužívá jiná akce) a pak akcím M7
   (`migrateBindingsToV5`, `docs/modules/client-skills.md`). Stisky zpracovává `input/inventory-keys.ts` vlastním
-  posluchačem (ne `pointer.ts`): nic při psaní, s Ctrl/Alt/Meta ani při autorepeat; `I` zavře
-  otevřený panel i jako překryv, otevře ho jen ve světě bez jiného překryvu; `G` jen ve světě.
+  posluchačem (ne `pointer.ts`): nic při psaní, s Ctrl/Alt/Meta ani při autorepeat; `I`
+  i `G` platí jen ve světě (`state().inWorld`), co udělá otevřené okno, řeší `App`.
 - **Popisky.** `lootLabelVisible`: s Altem vše, jinak jen „moje“ (nechráněný drop, nebo chráněný s `ownerId` = vlastní entita; chráněný s `ownerId` 0 patří postavě, která v zóně není)
   do `NAMEPLATE_MAX_DISTANCE_M`. Popisky jdou do sdíleného rozmísťování jmenovek
   (`NameplateDeclutter`), takže se nepřekrývají. Alt se sleduje na `window` (`keydown`/`keyup`
@@ -101,6 +127,71 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
   (Firefox by jinak otevřel nabídku), pravý nikdy (AltGr píše znaky).
 - **GM.** `/gm give Jméno item.id [počet]` (počet 1–999, výchozí 1, id se převede na malá
   písmena); výsledek `ui.gm.result.given` přeloží `params.item` přes katalog (`itemName`).
+
+## Okno postavy (M4.14)
+
+**Klávesy a stav** (`types.ts`: `toggleSection`, `toggleWindow`, volá `App.toggleCharacterWindow`):
+
+| Vstup                       | Okno zavřené            | Okno otevřené                               |
+| --------------------------- | ----------------------- | ------------------------------------------- |
+| `C`                         | otevře na části postava | na části postava zavře, z batohu přejde sem |
+| `I`                         | otevře na části batoh   | v batohu zavře, z postavy přejde sem        |
+| tlačítko Postava u lišty    | otevře                  | zavře                                       |
+| `Esc`, ×                    | –                       | zavře                                       |
+| `K` (kniha dovedností)      | –                       | zavře okno, otevře knihu (a naopak)         |
+| smrt, nová místnost, odchod | –                       | zavře                                       |
+
+- Okno je `role=dialog` bez překryvu: chodí se, bojuje a sbírá dál. Pod otevřeným překryvem (mapa,
+  nabídka, dialog) se klávesami neotevře. Při každém otevření volá `App`
+  `tutorial.panelOpened('character')`, takže krok průvodce splní i `I` a tlačítko.
+- Požadovaná část dostane fokus jako celek (`tabindex=-1`) a 600 ms svítí (při omezeném pohybu jen
+  lem). Klávesy tím zůstávají světu. Dovnitř vede `Shift+Tab` (první místo části), pak šipky, `Home`,
+  `End` mezi místy, `Tab` dál, `Enter`/mezerník vybere, `Delete` otevře zničení; jen tyto klávesy okno
+  neposílá světu (`isWindowKey`). Stisk myší fokus na ovládacím prvku nenechá. Tlačítko akce, které
+  po odpovědi zmizí, předá fokus místu předmětu.
+- **Vlastnosti:** šest atributů, devět bojových hodnot (`stats`), zkušenosti a body dovedností
+  (`progress`). Nad předmětem, který si postava může nasadit, ukáže u hodnot ▲/▼ rozdíl proti
+  nasazenému (`previewDeltas`; rychlost útoku ze součtu procent celé výbavy jako
+  `derivePlayerStats`). Čísla posílá server, klient počítá jen náhled rozdílu.
+- **Předmět, který postava nosit nemůže** (`unusableReason`: povolání, pak úroveň, jako server) má
+  červený roh se zámkem, v `aria-label` důvod. Nasazení i puštění na postavu ukáže důvod textem
+  serveru a nic neposílá.
+- **Tažení:** cílem nasazení je celý střední sloupec (`figureDrop`), během tažení je na postavě „Pusť
+  a předmět se nasadí“ nebo důvod, proč to nejde. Nejjasnější je cílové místo: `character-window--dragging`
+  během tažení ztlumí ostatní místa výbavy a zhasne rámečky najetí a výběru. Okno není překryv, takže lišta
+  přijme předmět přímo (`HOTBAR_DRAG_TYPE`).
+- **Výběr** drží `instanceId`, takže předmět zůstane vybraný i po nasazení a sundání.
+- **Mrtvá postava** okno otevře a čte, akce a tažení jsou vypnuté (`ui.character_window.dead`),
+  panel smrti zůstává nad oknem.
+- **Rozvržení** (`character-window.css`): vrstva `.hud__character-slot` končí 8 px nad řadou ukazatelů
+  (stejné tokeny jako spodní celek) a je kontejner `character-room`, takže `cqw`/`cqh` a container
+  queries počítají v místních px. Vše se odvozuje od velikosti místa `--slot` (32–48 px). Vpravo drží
+  200 px pro minimapu, pod místní šířkou 1100 px jen 8 px; od 1600 × 740 px se vejde pod minimapu a drží
+  12 px (200 px jen s otevřeným panelem cestovního kamene). Pod 736 px jdou vlastnosti dolů, pod 540 px
+  je jeden sloupec. Vyšší obsah se posouvá uvnitř okna. Místa výbavy mají čtyři společné řádky: hlava | –,
+  tělo | nohy, ruce | chodidla, pravá | levá ruka. Bojové hodnoty jsou ve třech skupinách, pruh
+  zkušeností leží hned pod řádkem „Zkušenosti“.
+- **Vlastní postava vedle okna:** `App.syncViewShift` předá obdélník okna do `viewShiftFor`; když okno
+  zakrývá střed obrazovky, obraz světa se plynule posune (`WorldView.setViewShift({x, y})`): vlevo, když stačí
+  10 % šířky, jinak nahoru do volného pruhu nad oknem (1280 × 720, 1024 × 768); bez místa nad oknem
+  (měřítko 1,4 na 1280 × 720) zůstává. S obrazem nahoře (`hud__character-slot--raised`) stojí hlášky
+  vpravo vedle postavy, ne na ní.
+- **Oznámení o kořisti s otevřeným oknem** stojí na jeho horní hraně (`--character-window-h` z
+  `App.syncViewShift`) a nad ním ve vrstvách: vpravo od středu, s obrazem nahoře vlevo od postavy. Bez
+  místa nad oknem zakryjí nejvýš řádek s názvem, nikdy postavu ani předměty.
+- **Řádek akcí** pod batohem má stálou výšku: bez výběru ukazuje nápovědu `ui.character_window.hint`,
+  u předmětu nad úroveň nebo pro jiné povolání vypnuté „Nasadit“ a na řádku se jménem vpravo
+  krátký důvod (`shortReason`). „Zničit“ je vždy na pravém konci řádku tlačítek.
+  Dvojklik, pravé tlačítko a tažení takového předmětu odpoví celou hláškou.
+- **Vrstvy:** cestování 4–5 < okno 6 < hlášky (jen s otevřeným oknem) 7 < panel smrti 8 < údržba 10.
+- **Postava** (`render/character-preview.ts`) je malý druhý WebGL kontext: vzniká až při prvním
+  otevření (dva snímky po zobrazení okna), kreslí nejvýš 30 snímků za sekundu s poměrem pixelů ≤ 1,5,
+  pohupuje se kolem pohledu zepředu (`PREVIEW_POSES` podle stylu útoku, zbraň i štít zůstanou po celou
+  dobu v plátně; celé otočení tažením, každé otevření začíná zepředu) a se
+  zavřeným oknem nekreslí nic. Kvalita `low` má procedurální
+  postavu, která se překreslí jen při změně nebo tažení. Změna kvality ji postaví znovu
+  (`resetFigure`), bez WebGL je místo ní `ui.character_window.figure_unavailable`. Stejný text ji zastoupí,
+  když prohlížeč kontext odebere (`onContext`); po obnovení se postava sama znovu nakreslí.
 
 ## Napojení na M4.8 (myš na kořist, hotovo při sloučení)
 
@@ -193,9 +284,8 @@ true}` (`toLootRejected` příznak zachová). Klient z něj udělá jen **tichý
   `ItemCatalog.useCooldownS`, `inventory_rejected {action: 'use', reason: 'cooldown',
 params.seconds}` zbývající čas opraví, každé `self` ho zapomene. Na liště jde pod klíčem
   `ITEM_COOLDOWN_KEY` mezi časovače dovedností, takže se HUD překresluje stejně jako u dovedností.
-- Na lištu se předmět dostane **tažením** z batohu (jen použitelný předmět v `bag:<n>`; panel je
-  modální překryv, proto `bar-drag-bridge.ts` po dobu tažení pustí ukazatel přes překryv a zruší
-  `inert` u předků lišty, po `dragend` vše vrátí) nebo tlačítkem **„Na lištu“** v řádku akcí
+- Na lištu se předmět dostane **tažením** z batohu (jen použitelný předmět v `bag:<n>`; od
+  M4.14 okno není překryv, takže most pro tažení není potřeba) nebo tlačítkem **„Na lištu“** v řádku akcí
   vybraného předmětu (první prázdný slot, při plné liště `ui.hotbar_item.bar_full`). Oba způsoby
   pošlou `hotbar_set`; server vybavení odmítne `hotbar_rejected not_usable`
   (`error.hotbar_not_usable`), neznámý předmět `invalid`.
@@ -221,14 +311,19 @@ doplněné `render/loot.test.ts` (paprsky podle kvality a za běhu, ztlumení, m
 `inventory/inventory-controller.test.ts` (tichý řádek plného batohu jednou na drop) a
 `net/inventory-messages.test.ts` (příznak `auto`).
 
+M4.14: `ui/character-window/types.test.ts` (otevření, zavření, přechod mezi částmi),
+`character-window-model.test.ts` (řádky vlastností, náhled rozdílů, důvody, puštění na postavu,
+klávesy a pohyb mezi místy), `render/character-preview.test.ts` (záběr okna, `frameDue`),
+`ui/escape.test.ts` a `ui/hud-scale-css.test.ts` (umístění a vrstvy). Okno samo se ověřuje
+v prohlížeči.
+
 ## Známá omezení
 
-- Panel je modální překryv: s otevřeným inventářem se nechodí ani nesbírá (`G`), jako u mapy.
-- Během odpočtu údržby (P1.2, banner nahoře uprostřed) začíná panel pod bannerem a končí nad
-  chatem; je pak nižší a obsah se posouvá (`inventory.css`, ověřeno při 1280 × 720).
+- Okno zakryje část chatu, pod místní šířkou 1100 px i minimapu (1280 × 720 při měřítku 1,4).
+- Na postavě je vidět jen zbraň a štít; ostatní výbava nemá model (jako ve světě).
 - Zbraň na kvalitě `low` (procedurální postava) se nekreslí; v lobby výchozí zbraň třídy.
 - Dělení stohů, vyhazování na zem a obchod nejsou (M5 §1 Cut, M6).
 - M4.10: na lištu jdou jen použitelné předměty (vybavení ne). Přebíjení předmětů po obnovení
   spojení klient nezná, dokud předmět znovu nepoužije nebo nedostane odmítnutí `cooldown`.
-- M4.10: tažení z inventáře na lištu je jen pro myš (HTML5); na dotykových zařízeních slouží
+- M4.10: tažení předmětů je jen pro myš (HTML5); na dotykových zařízeních slouží
   „Na lištu“. Automatické sbírání nemá filtr vzácnosti a nikdy nechodí (sbírá do 3,5 m).

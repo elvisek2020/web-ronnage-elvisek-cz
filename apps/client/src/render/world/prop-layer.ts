@@ -1,8 +1,10 @@
 /**
  * Map props with the M4.3 look (docs/milestones/M4.3.md §7.8, §8.3): the procedural props of
- * `props.ts` are always built (cheap) and shown on presets without `propModels`, while loading and
- * for every model whose assets failed; with `propModels` the GLB look of each model is built once
- * its assets are loaded and replaces that model's procedural objects.
+ * `props.ts` are always built (cheap) and shown on presets without `propModels` and for every model
+ * whose assets failed; with `propModels` the GLB look of each model is built once its assets are
+ * loaded. M4.15: while they load nothing is drawn in their place, and a look that arrives in sight
+ * of the player fades in (`look-fade.ts`). Only props already on screen when a preset turns
+ * `propModels` on stay until their GLB look is ready.
  *
  * | model                 | GLB look                                                            |
  * | --------------------- | ------------------------------------------------------------------- |
@@ -102,6 +104,7 @@ import {
   type MasonryKey,
   type MasonryOptions,
 } from './masonry';
+import { worldCovered } from '../world-cover';
 import {
   HOUSE_DECOR_SLOTS,
   HOUSE_FREE_DECOR,
@@ -122,6 +125,7 @@ import {
   WELL_DRESSING_SLOTS,
   LAMP_HEIGHT_M,
 } from './prop-placement';
+import { LookFade } from './look-fade';
 import { ROOF_FADE_OPACITY, roofBoxOf, roofsToFade, stepOpacity, type RoofBox } from './roof-fade';
 
 /** Shipped assets for the GLB look (null = procedural only). */
@@ -149,6 +153,8 @@ export interface PropLayer {
    * (no allocation per frame; skip work while neither moved noticeably).
    */
   updateView(camera: Vector3, focus: Vector3): void;
+  /** M4.15: models still loading with a prop within `radius` m of the point (0 = all there). */
+  loadingNear(x: number, z: number, radius: number): number;
   /** Resolves once every GLB look has been built or given up (tests, debug). */
   settled(): Promise<void>;
   dispose(): void;
@@ -1253,6 +1259,8 @@ export interface PropLayerOptions {
   readonly skipModels?: ReadonlySet<PropModel>;
 }
 
+/** M4.15: a look with a prop this close to the focus fades in, farther ones hide in the haze (m). */
+const FADE_SIGHT_M = 200;
 /** Longest step fed to the roof fade (s): a background tab resumes without a jump. */
 const MAX_FADE_STEP_S = 0.1;
 /** The tree LOD is re-evaluated once the camera moved this far (m) or the setup changed. */
@@ -1294,6 +1302,14 @@ export function createPropLayer(
   const now = options.now ?? (() => performance.now());
 
   const looks = new Map<PropModel, Look>();
+  /** M4.15: models whose GLB look is on its way: nothing is drawn for them meanwhile. */
+  const waiting = new Set<PropModel>();
+  /** The procedural props are on screen (a preset without prop models was shown before). */
+  let keepShown = false;
+  let configured = false;
+  const fades = new LookFade();
+  /** Focus of the last frame (null before the first). */
+  let focusAt: { x: number; z: number } | null = null;
   let quality: PropLayerQuality = { propModels: false, vegetationDensity: 1 };
   let disposed = false;
   let building: Promise<void> | null = null;
@@ -1332,7 +1348,8 @@ export function createPropLayer(
 
   const apply = () => {
     for (const model of procedural.byModel.keys()) {
-      procedural.setModelVisible(model, !(quality.propModels && looks.has(model)));
+      const replaced = looks.has(model) || (waiting.has(model) && !keepShown);
+      procedural.setModelVisible(model, !(quality.propModels && replaced));
     }
     procedural.setDensity(quality.vegetationDensity);
     for (const look of looks.values()) {
@@ -1348,6 +1365,23 @@ export function createPropLayer(
     houseRoofs = looks.get('house')?.roofs ?? null;
     lodDirty = true;
     requestFar();
+  };
+
+  /** M4.15: a look finished now would appear before the player's eyes. */
+  const inSight = (indices: readonly number[]): boolean =>
+    quality.propModels &&
+    !worldCovered() &&
+    focusAt !== null &&
+    nearest(indices, focusAt.x, focusAt.z) <= FADE_SIGHT_M;
+
+  /** Distance from a point to the nearest of these props (m). */
+  const nearest = (indices: readonly number[], x: number, z: number): number => {
+    let best = Infinity;
+    for (const index of indices) {
+      const prop = scene.props[index] as MapProp;
+      best = Math.min(best, Math.hypot(prop.x - x, prop.z - z));
+    }
+    return best;
   };
 
   /** Starts building the GLB look of one model (null job when it has no visual or builder). */
@@ -1368,19 +1402,32 @@ export function createPropLayer(
           ? masonryWellLook(indices, scene.props, heightAt, wellFallback, source.registry)
           : null),
     );
+    waiting.add(model);
     return job.then(
       (look) => {
-        if (!look) return;
+        waiting.delete(model);
         if (disposed) {
-          disposeLook(look);
+          if (look) disposeLook(look);
           return;
         }
-        looks.set(model, look);
-        group.add(look.group);
+        if (look) {
+          looks.set(model, look);
+          group.add(look.group);
+          // House roofs run their own fade (they hide the own character), so houses appear at once.
+          if (!keepShown && !look.roofs && inSight(indices)) {
+            fades.start(
+              look.group,
+              [...looks.values()].filter((other) => other !== look).map((other) => other.group),
+            );
+          }
+        }
         apply();
       },
-      // A broken template (the registry already logged the failed load): stay procedural.
-      () => {},
+      // A broken template (the registry already logged the failed load): the procedural look.
+      () => {
+        waiting.delete(model);
+        if (!disposed) apply();
+      },
     );
   };
 
@@ -1388,7 +1435,10 @@ export function createPropLayer(
    * M6.2 (§9, §10.6): models whose GLB variants all live in the lazy asset group `region` wait
    * until the camera focus comes within `REGION_LOAD_M` of one of their props.
    */
-  const deferred = new Map<PropModel, { indices: number[]; points: Array<[number, number]> }>();
+  const deferred = new Map<
+    PropModel,
+    { indices: number[]; points: Array<[number, number]>; assets: readonly string[] }
+  >();
 
   const build = (source: PropLayerAssets): Promise<void> => {
     const byModel = new Map<PropModel, number[]>();
@@ -1402,12 +1452,14 @@ export function createPropLayer(
     for (const [model, indices] of byModel) {
       const visual = source.visuals.props[model];
       if (visual && isRegionVisual(visual)) {
+        waiting.add(model);
         deferred.set(model, {
           indices,
           points: indices.map((index) => [
             (scene.props[index] as MapProp).x,
             (scene.props[index] as MapProp).z,
           ]),
+          assets: [...(visual.variants ?? []), ...(visual.decor ?? [])],
         });
         continue;
       }
@@ -1422,7 +1474,9 @@ export function createPropLayer(
     if (deferred.size === 0 || !assets || !quality.propModels) return;
     const r2 = REGION_LOAD_M * REGION_LOAD_M;
     for (const [model, entry] of deferred) {
-      if (!entry.points.some(([x, z]) => (x - focus.x) ** 2 + (z - focus.z) ** 2 <= r2)) continue;
+      const near = entry.points.some(([x, z]) => (x - focus.x) ** 2 + (z - focus.z) ** 2 <= r2);
+      // M4.15: far ones too once the idle prefetch has their files (nothing is fetched for them).
+      if (!near && !entry.assets.every((id) => assets.registry.peekModel(id) !== null)) continue;
       deferred.delete(model);
       const job = buildModel(assets, model, entry.indices);
       if (job) {
@@ -1472,6 +1526,9 @@ export function createPropLayer(
   return {
     group,
     setQuality(next) {
+      // What the player already sees stays until its GLB look is ready.
+      if (configured && !quality.propModels && next.propModels) keepShown = true;
+      configured = true;
       quality = {
         propModels: next.propModels,
         vegetationDensity: next.vegetationDensity,
@@ -1487,10 +1544,23 @@ export function createPropLayer(
         lastFrameMs === null ? 0 : Math.min(Math.max(ms - lastFrameMs, 0) / 1000, MAX_FADE_STEP_S);
       lastFrameMs = ms;
       if (disposed) return;
+      focusAt ??= { x: 0, z: 0 };
+      focusAt.x = focus.x;
+      focusAt.z = focus.z;
       startNearRegionModels(focus);
+      fades.update(ms);
       if (looks.size === 0) return;
       updateRoofs(camera, focus, dtS);
       updateLod(camera);
+    },
+    loadingNear(x, z, radius) {
+      if (!quality.propModels || waiting.size === 0) return 0;
+      let count = 0;
+      for (const model of waiting) {
+        const indices = scene.props.flatMap((prop, i) => (prop.model === model ? [i] : []));
+        if (nearest(indices, x, z) <= radius) count++;
+      }
+      return count;
     },
     async settled() {
       await (building ?? Promise.resolve());

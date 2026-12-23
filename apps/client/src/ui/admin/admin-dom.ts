@@ -74,6 +74,56 @@ export function adminCheck(
   return { element, box };
 }
 
+/**
+ * M4.15: an on/off switch with its label and hint (`role="switch"`). It never flips by itself: `set`
+ * shows the state somebody else decided (the server); `locked` = a change is on its way
+ * (`aria-disabled` instead of `disabled`, so the keyboard focus is not lost meanwhile).
+ */
+export function adminSwitch(
+  label: string,
+  hint: string,
+  testId: string,
+  onClick: () => void,
+): { element: HTMLButtonElement; set(on: boolean, locked: boolean): void } {
+  fieldSeq += 1;
+  const labelId = `admin-field-${fieldSeq}-label`;
+  const hintId = `admin-field-${fieldSeq}-hint`;
+  const element = el(
+    'button',
+    {
+      className: 'admin-switch',
+      attrs: {
+        type: 'button',
+        role: 'switch',
+        'aria-checked': 'false',
+        'aria-labelledby': labelId,
+        'aria-describedby': hintId,
+        'data-testid': testId,
+      },
+    },
+    el(
+      'span',
+      { className: 'admin-switch__track', attrs: { 'aria-hidden': 'true' } },
+      el('span', { className: 'admin-switch__thumb' }),
+    ),
+    el(
+      'span',
+      { className: 'admin-switch__text' },
+      el('span', { className: 'admin-switch__label', text: label, attrs: { id: labelId } }),
+      el('span', { className: 'admin-switch__hint', text: hint, attrs: { id: hintId } }),
+    ),
+  );
+  element.addEventListener('click', onClick);
+  return {
+    element,
+    set(on, locked) {
+      element.setAttribute('aria-checked', String(on));
+      if (locked) element.setAttribute('aria-disabled', 'true');
+      else element.removeAttribute('aria-disabled');
+    },
+  };
+}
+
 export function labelFor(text: string, control: HTMLElement): HTMLLabelElement {
   return el('label', { className: 'admin__label', text, attrs: { for: control.id } });
 }

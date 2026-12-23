@@ -1,6 +1,6 @@
 # Roadmapa RonnAge po M4.4
 
-Návrh pořadí dalších milníků (prosinec 2026). Hotové jsou M0–M4, M4.1–M4.12, M4.3.1, P1
+Návrh pořadí dalších milníků (prosinec 2026). Hotové jsou M0–M4, M4.1–M4.15, M4.3.1, P1
 včetně druhé části P1.2, M5, M5.1, M7 a M6.2. M4.6 a M4.7 vyšly společně s protokolem v7. M4.8 (ovládání myší
 a sezení) s klientskou dávkou M4.8.1 (běh 9 m/s, skrytí chatu, panel „O hře“, koule životů
 a many s lištou akcí), P1.2 (ohlášená údržba a telemetrie), M5 (kořist, inventář, výstroj
@@ -30,6 +30,9 @@ Nápady uživatele jsou označené ★. Odhady: S = dny, M = do 2 týdnů, L = 2
 | M4.10 ★  | **pohodlí s kořistí**: automatické sbírání do 3,5 m (vypínatelné), kořist 15 s s ochranou 10 s, výraznější kořist na zemi; **předměty na liště akcí**; **správcovské menu** „Správa hry“ (hráči online, oznámení, události, údržba pro admina; hotovo, vydáno 22. 12. 2026 ve verzi 20261222.1937, protokol v10)                                                                                                                         | kořist v batohu bez zprávy `loot_pickup` (E2E), admin ohlásí údržbu ze hry                  | M     | M5, M7, M5.1, P1.2 |
 | M4.11 ★  | **HUD v2, záložky nastavení a mazání postav**: vodorovné ukazatele životů a many, tlačítka oken u lišty akcí, herní nabídka vlevo nahoře, minimapa v rohu, vypínatelný stavový panel, Nastavení se záložkami (Ovládání je záložka), měkké mazání postav v lobby (hotovo, vydáno 22. 12. 2026 ve verzi 20261222.1937, protokol v10 beze změny, migrace `0013`)                                                                            | smazání postavy v lobby (E2E `delete`), jméno i místo zase volné                            | S     | M4.9               |
 | M4.12 ★  | **„Správa hry“ 2** podle připomínek k oknu z M4.10: větší a čitelnější okno, jednotná tlačítka a formuláře, záložka **Hlášení chyb** (seznam, filtr, detail, změna stavu, odznak nových), GM akce na záložce Hráči včetně **banu ze hry pro GM i admina** (jen na nižší roli), hledání hráče a umlčení i mimo hru (hotovo, vydáno 22. 12. 2026 ve verzi 20261222.1937, protokol v10 jen rozšířený, bez migrace)                          | GM zabanuje hráče ze hry (4008, přihlášení 403), přečte a označí hlášení chyby (E2E)        | S     | M4.10, P1          |
+| M4.13 ★  | **připomínky z hraní:** zraněný mob se hned neuzdraví a boj jde dokončit, 565 mobů místo 325 (mírumilovná zvěř kolem Lipovce), ukazatele životů a many přes celou spodní lištu, dvojnásobný chat, širší panel cestovního kamene se jmenovkou nad kamenem, kategorie při předávání předmětu (hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0505, [spec](milestones/M4.13.md))                                                             | mág úrovně 4 uloví srnku v 50 z 50 běhů, u každé strany městečka je aspoň 5 mobů            | M     | M4.12, M6.2        |
+| M4.14 ★  | **jedno okno Postava, přehledné lobby a kamera 10–90°** podle připomínek po vydání 20261222.1937: vlastnosti, živá postava s výbavou a batoh v jednom nemodálním okně, dvě obrazovky lobby, mapa se zavírá i klávesou `M` (hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0505; jen klient, [spec](milestones/M4.14.md))                                                                                                                  | předmět přetažený na postavu si vezme, `C`/`I`/`M` okno otevřou i zavřou, kamera 10° i 90°  | S     | M4.11, M5          |
+| M4.15 ★  | **připomínky z hraní v Safari:** zvuk v Safari, načítací obrazovka bez náhradní grafiky, chůze kamkoli v zóně po úsecích, super režim pro GM a admina, větší Nastavení, malované ikony (hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0505, [spec](milestones/M4.15.md))                                                                                                                                                                 |
 | M6       | NPC obchod, perzistence, ledger, load test + rozhovory s NPC jako vstup do služeb (pravé tlačítko, `interact` z M4.8), volitelně sklad                                                                                                                                                                                                                                                                                                   | 300 botů, tick p99 pod 30 ms, nákup jen přes ledger                                         | L     | M7                 |
 | M6.1 ★   | **úkoly**: quest systém a deník, úvodní linka úžlabiny, interaktivní objekty, denní zakázky, hostinec, úspěchy, centrum oznámení                                                                                                                                                                                                                                                                                                         | nová postava dojde linkou do úrovně 8 (E2E `quest`)                                         | XL    | M6                 |
 | M6.2 ★   | **větší svět** jako jedna otevřená zóna 1024 m (Lipovské pomezí): 10 krajů úrovní 1–20, cestovní kameny, objevy, body oživení, atlas světa, denní cyklus, počasí a nové vykreslování (uživatel ho předřadil před M6 a M6.1; hotovo, vydáno 22. 12. 2026 ve verzi 20261222.1937 s M4.9–M4.12)                                                                                                                                             | z Lipovce do Rákosné, objev kamene, cesta zpět, objev přežije nové přihlášení (E2E `world`) | XL    | M7                 |
@@ -43,20 +46,26 @@ Nápady uživatele jsou označené ★. Odhady: S = dny, M = do 2 týdnů, L = 2
 
 Kde skončily nápady uživatele:
 
-| ★ Nápad                  | Milník     | Poznámka                                                                                       |
-| ------------------------ | ---------- | ---------------------------------------------------------------------------------------------- |
-| kompas a minimapa        | M4.5       | hotovo; čistě klient, bez nových dat ze serveru (AOI zůstává)                                  |
-| běh na Shift             | M4.5       | hotovo; `run` v `move_to`, `set_run`, „vždy běžet“, zámek v boji                               |
-| pohyb WASD               | M4.6       | největší technické riziko sady, vlastní milník a ADR                                           |
-| lepší grafika            | M4.3, M6.2 | hotovo (M4.3 + M4.3.1); výškový terén, voda, denní cyklus a počasí v M6.2                      |
-| větší svět a další zóny  | M6.2, M6.3 | M6.2 = jedna zóna 1 km, další zóny s přechody v M6.3                                           |
-| eventy                   | M5.1, M8.1 | lite verze hned po kořisti, boss a sezónní akce po party                                       |
-| questy                   | M6.1       | po NPC; když se M7 protáhne, jde M6.1 hned po M5 (ledger existuje od M5)                       |
-| automatické sbírání      | M4.10      | hotovo; server sbírá do 3,5 m stejnou transakcí, kořist žije 15 s                              |
-| předměty na liště        | M4.10      | hotovo; jen použitelné předměty, počet a čekání na pozici                                      |
-| menu pro správce         | M4.10      | hotovo; okno „Správa hry“ nad `gm_command`, ban ze hry přidal M4.12                            |
-| nový HUD, mazání postav  | M4.11      | hotovo; vodorovné ukazatele, tlačítka oken, záložky nastavení, měkké smazání s uvolněním jména |
-| správa hry 2, ban ze hry | M4.12      | hotovo; větší okno, hlášení chyb ve hře, ban a unban pro GM i admina (jen nižší role)          |
+| ★ Nápad                       | Milník     | Poznámka                                                                                       |
+| ----------------------------- | ---------- | ---------------------------------------------------------------------------------------------- |
+| kompas a minimapa             | M4.5       | hotovo; čistě klient, bez nových dat ze serveru (AOI zůstává)                                  |
+| běh na Shift                  | M4.5       | hotovo; `run` v `move_to`, `set_run`, „vždy běžet“, zámek v boji                               |
+| pohyb WASD                    | M4.6       | největší technické riziko sady, vlastní milník a ADR                                           |
+| lepší grafika                 | M4.3, M6.2 | hotovo (M4.3 + M4.3.1); výškový terén, voda, denní cyklus a počasí v M6.2                      |
+| větší svět a další zóny       | M6.2, M6.3 | M6.2 = jedna zóna 1 km, další zóny s přechody v M6.3                                           |
+| eventy                        | M5.1, M8.1 | lite verze hned po kořisti, boss a sezónní akce po party                                       |
+| questy                        | M6.1       | po NPC; když se M7 protáhne, jde M6.1 hned po M5 (ledger existuje od M5)                       |
+| automatické sbírání           | M4.10      | hotovo; server sbírá do 3,5 m stejnou transakcí, kořist žije 15 s                              |
+| předměty na liště             | M4.10      | hotovo; jen použitelné předměty, počet a čekání na pozici                                      |
+| menu pro správce              | M4.10      | hotovo; okno „Správa hry“ nad `gm_command`, ban ze hry přidal M4.12                            |
+| nový HUD, mazání postav       | M4.11      | hotovo; vodorovné ukazatele, tlačítka oken, záložky nastavení, měkké smazání s uvolněním jména |
+| správa hry 2, ban ze hry      | M4.12      | hotovo; větší okno, hlášení chyb ve hře, ban a unban pro GM i admina (jen nižší role)          |
+| okno Postava s inventářem     | M4.14      | hotovo; vlastnosti, živá postava a batoh vedle sebe, nasazení přetažením na postavu            |
+| kamera 10–90°                 | M4.14      | hotovo; přesně shora i nízko nad zemí, kopce a budovy kameru nezakryjí                         |
+| zvuk v Safari, čisté načítání | M4.15      | hotovo; tlačítko zvuku v HUD, načítací obrazovka do prvního úplného snímku                     |
+| chůze kamkoli z mapy          | M4.15      | hotovo; hrubá trasa a přesné úseky za chůze, vlaječka cíle                                     |
+| super režim pro správce       | M4.15      | hotovo; tři vypínače, audit, konec odchodem nebo ztrátou role                                  |
+| úprava vzhledu postavy        | –          | odloženo; vzhled je po založení neměnný (ADR 0015), potřebuje server, pravidla a ADR           |
 
 ## 2. Nové milníky
 
@@ -289,6 +298,62 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
   [ADR 0045](adr/0045-admin-tools-ban-bug-inbox.md). Odloženo: hlášení hráčů (`player_report`)
   v panelu, změna role ze hry, živé doplňování nových hlášení, seznam hráčů napříč zónami.
 
+### M4.13 Připomínky z hraní ★
+
+- **Proč:** uživatel hrál vydání 20261222.1937 za mága úrovně 4. Lesní zvěř nešlo dorazit (utekla
+  a vyléčila se), kolem městečka nic nežilo, chat byl malý, panel cestovního kamene lámal řádky
+  a správce neměl jak najít předmět k předání.
+- **Co:** zranění mobi se neléčí naráz a leknou se nejvýš jednou za boj; 565 mobů místo 325, hlavně
+  mírumilovná zvěř kolem Lipovce a podél cest; řada životů a many přes lištu i tlačítka oken;
+  dvojnásobně vysoký chat pevné velikosti; panel kamene 300 px s vystředěným tlačítkem mapy
+  a jmenovka nad kamenem; výběr předmětu s kategoriemi a hledáním.
+- **Technika:** obsah formátu 12 (`balance.ai.chase`, `ai.leash_reset`), protokol v10, databáze
+  i nastavení klienta beze změny, mapa se negenerovala znovu (kruhové spawny).
+- **Rizika:** obyčejného moba do dvou úrovní nad hráčem jde bezpečně ustřílet přes vodu (přijaté
+  omezení, ADR 0046); silní a mnohem silnější mobi se v takovém boji vyléčí.
+- **Stav (2026-12-23):** hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0505, specifikace
+  [docs/milestones/M4.13.md](milestones/M4.13.md), rozhodnutí
+  [ADR 0046](adr/0046-wounded-mobs.md). Odloženo: vyvážení mága v počáteční výbavě na úrovních
+  6–8 (bez dovedností prohrává), úprava elit úrovně 4 a 6 pro jednoho hráče.
+
+### M4.14 Okno Postava, lobby a kamera ★
+
+- **Proč:** připomínky uživatele po hraní vydání 20261222.1937: mapu zavře jen `Esc`, tlačítko
+  „Zapomenout prozkoumaná místa“ je zbytečné, pohled chce naklánět 10–90°, zakládání postavy je
+  nepřehledné a Inventář s Postavou patří do jednoho okna.
+- **Co:** nemodální okno „Postava“ (vlastnosti | živá postava mezi místy výbavy | batoh) na `C`
+  i `I`, tři tlačítka oken, výběr a založení postavy jako dvě obrazovky kolem živé postavy (založení
+  se třemi očíslovanými částmi), náklon kamery 10–90° s pravidly pro kopce a budovy, `M` mapu
+  otevře i zavře.
+- **Technika:** jen klient; druhý malý WebGL kontext (`createCharacterPreview`), který při zavřeném
+  okně stojí. Protokol v10, databáze i nastavení v6 beze změny, obsah
+  bez nových polí (formát 12 je z M4.13).
+- **Rizika:** jen při měřítku rozhraní 1,4 na 1280 × 720 není nad oknem místo, takže tam zakrývá vlastní
+  postavu ve světě (jedna klávesa ho zavře). Jinde se obraz posune vedle okna nebo nad něj.
+- **Stav (2026-12-23):** hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0505, specifikace
+  [docs/milestones/M4.14.md](milestones/M4.14.md), rozhodnutí
+  [ADR 0047](adr/0047-character-window-camera-tilt.md). Odloženo: změna vzhledu hotové postavy,
+  modely zbroje na postavě.
+
+### M4.15 Zvuk v Safari, čisté načítání, dlouhé cesty a super režim ★
+
+- **Proč:** uživatel hrál vydání 20261222.1937 v Safari na Macu. Nehrál žádný zvuk, při načítání
+  problikl rozestavěný svět, klik dál než 80 m hra odmítla, mapa se neotevřela na postavě a na
+  zkoušení hry chyběl správci režim bez umírání.
+- **Co:** zvuk v Safari a tlačítko zvuku v HUD; načítací obrazovka do prvního úplného snímku a závoj při
+  skoku jinam; chůze kamkoli v zóně z terénu, minimapy i atlasu (levé tlačítko chodí, pravé dává
+  špendlík); tři vypínače super režimu pro GM a admina; návrat ze „Správy hry“ a hlášení chyb do
+  nabídky; větší Nastavení; malované ikony předmětů a dovedností; písmo nadpisů RonnAge Cinzel.
+- **Technika:** protokol v10 jen s přidanými zprávami (`super_state`, `route_ended`, pole u `path`), obsah
+  formátu 12, databáze i nastavení klienta beze změny. Hrubý graf dlaždic 8 m a přesné úseky za
+  chůze; ikony přes `pnpm assets:icons`.
+- **Rizika:** první vstup v Safari trvá o několik sekund déle (překlad shaderů, jednou na počítač);
+  čtvrtina bodů mapy leží ve skále a klik tam se odmítne.
+- **Stav (2026-12-23):** hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0505, specifikace
+  [docs/milestones/M4.15.md](milestones/M4.15.md), rozhodnutí
+  [ADR 0048](adr/0048-long-walks.md). Odloženo: přichycení kliknutí do skály k nejbližší cestě,
+  panely Grafany pro nové metriky.
+
 ### M6.1 Úkoly ★
 
 - **Proč:** úkoly dávají lovu směr a vedou nováčky světem. Úvodní linka je největší páka na
@@ -463,6 +528,9 @@ nové se vloží v tomto pořadí.
 | M4.10 | ★ automatické sbírání kořisti, 15s kořist výraznější na zemi, předměty na liště akcí, správcovské menu „Správa hry“ | kořist v batohu bez sebrání (E2E), admin ohlásí údržbu ze hry | hotovo (vydáno 22. 12. 2026) |
 | M4.11 | ★ HUD v2 (vodorovné životy a mana, tlačítka oken, nabídka vlevo, minimapa v rohu), vypínatelný stavový panel, záložky nastavení, mazání postav | smazání postavy v lobby (E2E `delete`), jméno i místo zase volné | hotovo (vydáno 22. 12. 2026) |
 | M4.12 | ★ „Správa hry“ 2: větší okno, jednotná tlačítka, záložka Hlášení chyb, ban a unban ze hry pro GM i admina (jen nižší role), hledání hráče a umlčení i mimo hru | GM zabanuje hráče ze hry (4008, přihlášení 403), přečte hlášení | hotovo (vydáno 22. 12. 2026) |
+| M4.13 | ★ připomínky z hraní: zraněný mob se hned neuzdraví a boj jde dokončit, 565 mobů místo 325 (mírumilovná zvěř kolem Lipovce), ukazatele životů a many přes celou spodní lištu, dvojnásobný chat, širší panel cestovního kamene se jmenovkou nad kamenem, kategorie při předávání předmětu | mág úrovně 4 uloví srnku v 50 z 50 běhů, u každé strany městečka je aspoň 5 mobů | vydáno 23. 12. 2026 ve verzi 20261223.0505 |
+| M4.14 | ★ jedno okno Postava (vlastnosti, živá postava s výbavou, batoh), dvě obrazovky lobby, náklon kamery 10–90°, `M` mapu i zavře | předmět přetažený na postavu si vezme, `C`/`I`/`M` okno otevřou i zavřou | vydáno 23. 12. 2026 ve verzi 20261223.0505 |
+| M4.15 | ★ zvuk v Safari a tlačítko zvuku, načítání bez náhradní grafiky, chůze kamkoli v zóně, super režim pro GM a admina, větší Nastavení, malované ikony | klik 1 km daleko dojde bez zastávky, zvuk ve WebKitu hraje i po přerušení | vydáno 23. 12. 2026 ve verzi 20261223.0505 |
 | M7 | skilly a třídy (F2), lišta rychlých akcí, buffy, assist, dovednosti mobů; před M6 | nová třída jen přes YAML, lišta přežije přihlášení jinde | hotovo |
 | M4.9 | dávka UI a lobby: nejdřív vstát, runové ukazatele, lišta 10, kniha dovedností, 3 postavy | vsedě pohyb odmítnut, lobby se 3 postavami, lišta 1–9 a 0 | hotovo (vydáno 22. 12. 2026) |
 | M6 | NPC rozhovory a obchod, perzistence, ledger, load test | 300 botů, tick p99 pod 30 ms | plán |

@@ -81,6 +81,27 @@ export interface GearBonusComponent {
 }
 export const GearBonus = defineComponent<GearBonusComponent>('vitals.gear_bonus');
 
+/**
+ * M4.15 (docs/milestones/M4.15.md §6): staff test mode „nezranitelnost“: HP and MP stay at the
+ * maximum (`applyDamage` still reports the hit, `spendMana` spends nothing). Written only through
+ * `setEndless` (module `gm`), never persisted. Owned by `vitals`.
+ */
+export interface Endless {
+  /** Module id that set it. */
+  by: string;
+}
+export const Endless = defineComponent<Endless>('vitals.endless');
+
+/**
+ * M4.15: staff test mode „zabití jednou ranou“: every direct hit of this entity on a mob lands and
+ * kills (`lethalHit`). Written only through `setOneHit` (module `gm`), never persisted.
+ */
+export interface OneHit {
+  /** Module id that set it. */
+  by: string;
+}
+export const OneHit = defineComponent<OneHit>('vitals.one_hit');
+
 /** Fractional HP/MP regenerated but not applied yet (integers only in Health/Mana). Private. */
 export interface RegenCarry {
   hp: number;

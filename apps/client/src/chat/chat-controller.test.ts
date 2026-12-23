@@ -2,6 +2,7 @@ import {
   CLIENT_MESSAGE_SCHEMAS,
   type ClientMessage,
   type ClientMessageType,
+  type SuperStateMessage,
 } from '@ronnage/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -44,6 +45,7 @@ function setup(
     sit?: (sit: boolean | null) => void;
     itemName?: (itemId: string) => string;
     assist?: (name: string) => { i18nKey: string; params?: Record<string, string> } | null;
+    superState?: () => SuperStateMessage;
   } = {},
 ) {
   const sent: Array<{ type: string; payload: unknown }> = [];
@@ -70,6 +72,7 @@ function setup(
     ...(options.sit ? { sit: options.sit } : {}),
     ...(options.itemName ? { itemName: options.itemName } : {}),
     ...(options.assist ? { assist: options.assist } : {}),
+    ...(options.superState ? { superState: options.superState } : {}),
   });
   const room = new FakeRoom();
   controller.setRoom(room);
@@ -629,6 +632,7 @@ describe('ChatController M5.1 (event announcements, GM event results)', () => {
         'ui.gm.help_event_start',
         'ui.gm.help_event_stop',
         'ui.gm.help_event_xp',
+        'ui.gm.help_super',
       ]),
     );
   });
@@ -665,5 +669,39 @@ describe('ChatController M4.12 (quiet admin panel results)', () => {
       'ui.gm.result.banned_permanent',
       'ui.gm.result.not_banned',
     ]);
+  });
+});
+
+describe('ChatController: /gm super (M4.15)', () => {
+  it('toggles from the current server state and sends the command', () => {
+    const state = { speed: true, health: false, oneHit: false, speedFactor: 3 };
+    const { controller, sent } = setup({ superState: () => state });
+    controller.submit('/gm super rychlost');
+    controller.submit('/gm super rána');
+    controller.submit('/gm super vše');
+    controller.submit('/gm super off');
+    expect(sent.map((entry) => entry.payload)).toEqual([
+      { cmd: 'super_mode', speed: false },
+      { cmd: 'super_mode', oneHit: true },
+      { cmd: 'super_mode', speed: true, health: true, oneHit: true },
+      { cmd: 'super_mode', speed: false, health: false, oneHit: false },
+    ]);
+  });
+
+  it('shows the resulting state in the Systém tab, but not the answers to the admin panel', () => {
+    const { controller, room } = setup();
+    const answer = () =>
+      room.emit('gm_result', {
+        cmd: 'super_mode',
+        ok: true,
+        i18nKey: 'x',
+        params: { speed: 'on', health: 'off', oneHit: 'off' },
+      });
+    answer();
+    expect(linesOf(controller, 'system')).toEqual([]);
+    controller.submit('/gm super rychlost');
+    answer();
+    answer();
+    expect(linesOf(controller, 'system')).toEqual(['ui.gm.result.super_changed']);
   });
 });

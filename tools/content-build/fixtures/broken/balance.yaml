@@ -66,6 +66,7 @@ ai:
     wander_radius_m: 6,
     wander_pause_s: { min: 4, max: 10 },
     wander_speed_factor: 0.4,
+    chase: { provoked_s: 4, max_leash_factor: 1.5, evade_after_s: 4, evade_level_gap: 3 },
   }
 progression:
   xp_to_next: [100, 528, 1397, 2786, 4759, 7372, 10672, 14703, 19507]

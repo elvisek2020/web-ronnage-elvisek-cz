@@ -88,6 +88,7 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     wander_radius_m: 6,
     wander_pause_s: { min: 4, max: 10 },
     wander_speed_factor: 0.4,
+    chase: { provoked_s: 4, max_leash_factor: 1.5, evade_after_s: 4, evade_level_gap: 3 },
   },
   // M4: xp_to_next = round(100 * L^2) for max_level 10; neutral attributes = class base numbers.
   progression: {

@@ -1,4 +1,5 @@
-import type { Zone } from '@ronnage/content-schema';
+import type { ContentBundle, Zone } from '@ronnage/content-schema';
+import { SPEED_FACTOR_LIMITS } from '@ronnage/shared';
 import { z } from 'zod';
 import {
   profiled,
@@ -15,8 +16,11 @@ import {
   navRegions,
   nearestWalkable,
   Position,
+  routeGraph,
   type GridCell,
   type NavGrid,
+  type Point2,
+  type RouteGraph,
 } from '../spatial';
 import {
   Immobile,
@@ -27,8 +31,9 @@ import {
   SpeedFactor,
   SpeedSources,
   Steer,
+  type PathRoute,
 } from './components';
-import { PATH_SEARCH_SECTION } from './constants';
+import { PATH_SEARCH_SECTION, ROUTE_SEARCH_SECTION } from './constants';
 import {
   findPath,
   pathCostBound,
@@ -37,9 +42,13 @@ import {
   smoothPath,
   truncatePath,
 } from './pathfinding';
+import { findRoute, legTarget, routeLength } from './route';
 import {
   MOVEMENT_ERRORS,
+  type MovementError,
   type PlanMoveOptions,
+  type RouteEndCause,
+  type RouteInfo,
   type SteerEndReason,
   type StopReason,
   type TeleportReason,
@@ -57,6 +66,7 @@ const PlanMoveOptionsSchema = z.object({
   by: z.string().optional(),
   maxPathLengthM: PositiveFinite.optional(),
   allowPartial: z.boolean().optional(),
+  allowRoute: z.boolean().optional(),
 });
 
 /** A goal closer than this to the current position is a trivial move (no search, no path). */
@@ -222,7 +232,7 @@ export function resetSteering(ctx: SimContext, entity: EntityId): void {
  * Plans a path for `entity` to `target` and starts walking (M3, docs/milestones/M3.md §5.1).
  * Same checks, budgets and events as `movement.move_to` (M2.md §5.3 steps 1-11; step 1 uses
  * `entity`, step 2 validates `target`/`options`) plus `immobile` after step 2. `move_to` itself
- * is `planMove(ctx, actor, payload, { seq, allowPartial: true })`. Returns the command-style
+ * is `planMove(ctx, actor, payload, { seq, allowPartial: true, allowRoute: true })`. Returns the command-style
  * result; a rejection never touches the running MovePath.
  *
  * M4.2 (ADR 0012, M4.2.md §6.1): two length limits. `walkLimit` (`max_path_length_m`, tightened
@@ -238,6 +248,10 @@ export function resetSteering(ctx: SimContext, entity: EntityId): void {
  * `MoveHold` (seated) is refused with `held` before anything happens (no A*, no search credit, no
  * `movement.started`, steering untouched). This covers the own `move_to`, the combat chase and the
  * loot approach, so a refused intent never stands a seated character up.
+ *
+ * M4.15 (ADR 0048): with `allowRoute` and `balance.movement.route` the steps 4 and 9-11 are
+ * `planRoute`: far targets get a coarse route and the first exact leg, `MovePath.route` holds the
+ * rest. Combat, AI and loot never pass `allowRoute`.
  */
 export function planMove(
   ctx: SimContext,
@@ -261,6 +275,8 @@ export function planMove(
   // 2c. M4.9: held in place (seated). No search, no credit, no events, the state stays untouched.
   if (ctx.world.has(mover.entity, MoveHold)) return reject(MOVEMENT_ERRORS.held);
   const rules = ctx.content.balance.movement;
+  // M4.15: long walks (own `move_to` with the content part `route`).
+  const routeRules = parsedOptions.data.allowRoute === true ? rules.route : undefined;
   const walkLimit =
     maxPathLengthM === undefined
       ? rules.max_path_length_m
@@ -271,7 +287,8 @@ export function planMove(
   // 3. zone rectangle
   if (!isInsideZone(mover.zone, x, z)) return reject(MOVEMENT_ERRORS.out_of_bounds);
   // 4. straight-line distance
-  if (distance(position.x, position.z, x, z) > rules.max_target_distance_m) {
+  const straight = distance(position.x, position.z, x, z);
+  if (straight > (routeRules?.max_length_m ?? rules.max_target_distance_m)) {
     return reject(MOVEMENT_ERRORS.too_far);
   }
   // 5. walkable goal (snapped)
@@ -286,86 +303,387 @@ export function planMove(
   }
   const goalCell = cellAt(grid, goal.x, goal.z);
   if (!goalCell) return reject(MOVEMENT_ERRORS.blocked); // unreachable: goal is clamped inside
-  let cells: GridCell[];
-  let expanded = 0;
-  if (goalCell.col === start.col && goalCell.row === start.row) {
-    // 7. same cell: a straight step, no search
-    cells = [start];
-  } else {
-    // 8. connectivity: a goal in another walkable region is refused in O(1), without a search.
-    //    (A start on a blocked cell has no region; A* decides then.)
+  // 7. same cell: a straight step, no search (see searchPoints)
+  // 8. connectivity: a goal in another walkable region is refused in O(1), without a search.
+  //    (A start on a blocked cell has no region; A* decides then.)
+  if (goalCell.col !== start.col || goalCell.row !== start.row) {
     const regions = navRegions(grid);
     const startRegion = regions[start.row * grid.cols + start.col] as number;
     const goalRegion = regions[goalCell.row * grid.cols + goalCell.col] as number;
     if (startRegion !== 0 && startRegion !== goalRegion) {
       return reject(MOVEMENT_ERRORS.unreachable);
     }
-    // 9. budgets: the entity's own credit, the zone backstop, the hard cap
-    const cap = rules.max_search_nodes;
-    const credit = creditNow(ctx, mover.entity, cap, rules.search_credit_per_s);
-    const budget = budgetFor(ctx);
-    const zoneLimit =
-      budget.used >= rules.search_budget_per_tick
-        ? rules.search_nodes_when_busy
-        : Number.POSITIVE_INFINITY;
-    const limit = Math.floor(Math.min(cap, credit, zoneLimit));
-    if (limit < 1) return reject(MOVEMENT_ERRORS.busy);
-    // 10. A*, bounded by the search length limit (M6.2: windowed around the start)
-    const maxCost = pathCostBound(searchLimit, grid.cellSize);
-    const result = profiled(ctx, PATH_SEARCH_SECTION, () =>
-      findPath(grid, start, goalCell, { maxNodes: limit, maxCost }),
-    );
-    const win = searchWindow(grid, start, maxCost);
-    recordWindow(ctx.world, (win.c1 - win.c0 + 1) * (win.r1 - win.r0 + 1));
-    expanded = result.expanded;
-    budget.used += expanded;
-    ctx.world.add(mover.entity, SearchCredit, {
-      nodes: Math.max(0, credit - expanded),
-      atMs: ctx.clock.nowMs,
-    });
-    if (!result.ok) {
-      if (result.reason === 'unreachable') return reject(MOVEMENT_ERRORS.unreachable);
-      // The hard cap covers the whole length-bounded search area (content:check), so reaching
-      // it means "longer than allowed" too; a smaller credit/zone limit means "try later".
-      if (result.reason === 'too_far' || limit >= cap) return reject(MOVEMENT_ERRORS.detour);
-      return reject(MOVEMENT_ERRORS.busy);
-    }
-    cells = result.cells;
   }
-  // 11. smoothing + path limits, then walk (replaces a running path without a `stopped`)
-  let points = smoothPath(grid, position, cells, goal);
-  const length = pathLength(points);
-  // Smoothing never lengthens a path, but the grid cost bound has GRID_PATH_SLACK.
-  if (length > searchLimit) return reject(MOVEMENT_ERRORS.detour);
+  // M4.5 (ADR 0016): an explicit speed is fixed; otherwise base speed x SpeedFactor.
+  const speed = speedOption ?? factoredSpeed(ctx, mover.entity);
+  const path: MovePath = { waypoints: [], speed, seq };
+  if (by !== undefined) path.by = by;
+  if (speedOption !== undefined) path.fixedSpeed = true;
+
+  // 9b. M4.15 (ADR 0048): long walks replace the length limits of the steps 10 and 11.
+  if (routeRules !== undefined) {
+    const planned = planRoute(ctx, mover, goal, goalCell, straight, speed, routeRules);
+    if (!planned.ok) return reject(planned.reason);
+    if (planned.route) path.route = planned.route;
+    startPath(ctx, mover.entity, path, planned.points, planned.expanded, false);
+    return { ok: true };
+  }
+
+  // 9. + 10. budgets and A*, bounded by the search length limit
+  const found = searchPoints(ctx, mover.entity, grid, position, goal, searchLimit);
+  if (!found.ok) return reject(found.reason);
+  // 11. path limits, then walk (replaces a running path without a `stopped`)
+  let { points } = found;
   let partial = false;
-  if (length > walkLimit) {
+  if (pathLength(points) > walkLimit) {
     if (allowPartial !== true) return reject(MOVEMENT_ERRORS.detour);
     points = truncatePath(points, walkLimit);
     partial = true;
   }
   if (points.length > rules.max_waypoints) return reject(MOVEMENT_ERRORS.detour);
-  // M4.5 (ADR 0016): an explicit speed is fixed; otherwise base speed x SpeedFactor.
-  const speed = speedOption ?? factoredSpeed(ctx, mover.entity);
-  const path: MovePath = {
-    waypoints: points.slice(1).map((p) => ({ x: p.x, z: p.z })),
-    speed,
-    seq,
-  };
-  if (by !== undefined) path.by = by;
-  if (speedOption !== undefined) path.fixedSpeed = true;
-  ctx.world.add(mover.entity, MovePath, path);
-  // M4.6 (ADR 0022): every new path (own move_to, combat approach, AI) ends keyboard steering.
-  endSteering(ctx, mover.entity, 'superseded');
-  ctx.bus.emit('movement.started', {
-    entity: mover.entity,
-    seq,
-    points: points.map((p) => ({ x: p.x, z: p.z })),
-    speed,
-    tick: ctx.clock.tick,
-    searchNodes: expanded,
-    ...(partial ? { partial: true } : {}),
-  });
+  startPath(ctx, mover.entity, path, points, found.expanded, partial);
   return { ok: true };
+}
+
+/** Stores a freshly planned path, ends keyboard steering and emits `movement.started`. */
+function startPath(
+  ctx: SimContext,
+  entity: EntityId,
+  path: MovePath,
+  points: readonly Point2[],
+  searchNodes: number,
+  partial: boolean,
+): void {
+  ctx.world.add(entity, MovePath, {
+    ...path,
+    waypoints: points.slice(1).map((p) => ({ x: p.x, z: p.z })),
+  });
+  // M4.6 (ADR 0022): every new path (own move_to, combat approach, AI) ends keyboard steering.
+  endSteering(ctx, entity, 'superseded');
+  ctx.bus.emit('movement.started', {
+    entity,
+    seq: path.seq,
+    points: points.map((p) => ({ x: p.x, z: p.z })),
+    speed: path.speed,
+    tick: ctx.clock.tick,
+    searchNodes,
+    ...(partial ? { partial: true } : {}),
+    ...routeInfo(path.route, points),
+  });
+}
+
+/** `{ route }` of an event about a path that starts with `points`; `{}` without a route. */
+function routeInfo(route: PathRoute | undefined, points: readonly Point2[]): { route?: RouteInfo } {
+  if (!route) return {};
+  const { goal, remainingM } = route;
+  return { route: { x: goal.x, z: goal.z, remainingM: pathLength(points) + remainingM } };
+}
+
+type FoundPoints =
+  | { ok: true; points: Point2[]; expanded: number }
+  | { ok: false; reason: MovementError; expanded: number };
+
+/**
+ * One exact, smoothed path of at most `lengthLimitM` metres from `from` to the walkable point
+ * `goal` (steps 9 and 10 of `planMove`; also every leg of a long walk). Pays the expansions from
+ * the entity's `SearchCredit` and the zone's tick budget. `lastTry` (M4.15): a leg that must be
+ * planned now or never may use `search_nodes_when_busy` nodes whatever is left of both.
+ */
+function searchPoints(
+  ctx: SimContext,
+  entity: EntityId,
+  grid: NavGrid,
+  from: Point2,
+  goal: Point2,
+  lengthLimitM: number,
+  lastTry = false,
+): FoundPoints {
+  const start = cellAt(grid, from.x, from.z);
+  const goalCell = cellAt(grid, goal.x, goal.z);
+  if (!start || !goalCell) return { ok: false, reason: MOVEMENT_ERRORS.blocked, expanded: 0 };
+  let cells: GridCell[] = [start];
+  let expanded = 0;
+  if (goalCell.col !== start.col || goalCell.row !== start.row) {
+    const cap = ctx.content.balance.movement.max_search_nodes;
+    const allowance = searchAllowance(ctx, entity, lastTry);
+    if (allowance.nodes < 1) return { ok: false, reason: MOVEMENT_ERRORS.busy, expanded: 0 };
+    // A*, bounded by the length limit (M6.2: windowed around the start)
+    const maxCost = pathCostBound(lengthLimitM, grid.cellSize);
+    const result = profiled(ctx, PATH_SEARCH_SECTION, () =>
+      findPath(grid, start, goalCell, { maxNodes: allowance.nodes, maxCost }),
+    );
+    const win = searchWindow(grid, start, maxCost);
+    recordWindow(ctx.world, (win.c1 - win.c0 + 1) * (win.r1 - win.r0 + 1));
+    expanded = result.expanded;
+    allowance.spend(expanded);
+    if (!result.ok) {
+      let reason: MovementError = MOVEMENT_ERRORS.busy;
+      if (result.reason === 'unreachable') reason = MOVEMENT_ERRORS.unreachable;
+      // The hard cap covers the whole length-bounded search area (content:check), so reaching
+      // it means "longer than allowed" too; a smaller credit/zone limit means "try later".
+      else if (result.reason === 'too_far' || allowance.nodes >= cap) {
+        reason = MOVEMENT_ERRORS.detour;
+      }
+      return { ok: false, reason, expanded };
+    }
+    cells = result.cells;
+  }
+  const points = smoothPath(grid, from, cells, goal);
+  // Smoothing never lengthens a path, but the grid cost bound has GRID_PATH_SLACK.
+  if (pathLength(points) > lengthLimitM) {
+    return { ok: false, reason: MOVEMENT_ERRORS.detour, expanded };
+  }
+  return { ok: true, points, expanded };
+}
+
+/**
+ * What one search of `entity` may expand now: its own credit, the zone backstop and the hard cap
+ * (ADR 0008). `spend` books the expansions actually done.
+ */
+function searchAllowance(
+  ctx: SimContext,
+  entity: EntityId,
+  lastTry = false,
+): { nodes: number; spend(expanded: number): void } {
+  const rules = ctx.content.balance.movement;
+  const cap = rules.max_search_nodes;
+  const credit = creditNow(ctx, entity, cap, rules.search_credit_per_s);
+  const budget = budgetFor(ctx);
+  const zoneLimit =
+    budget.used >= rules.search_budget_per_tick
+      ? rules.search_nodes_when_busy
+      : Number.POSITIVE_INFINITY;
+  let nodes = Math.floor(Math.min(cap, credit, zoneLimit));
+  if (lastTry) nodes = Math.max(nodes, Math.min(cap, rules.search_nodes_when_busy));
+  return {
+    nodes,
+    spend(expanded) {
+      budget.used += expanded;
+      ctx.world.add(entity, SearchCredit, {
+        nodes: Math.max(0, credit - expanded),
+        atMs: ctx.clock.nowMs,
+      });
+    },
+  };
+}
+
+type RouteRules = NonNullable<ContentBundle['balance']['movement']['route']>;
+
+/** The zone's coarse graph for the content's tile size. */
+function graphOf(grid: NavGrid, rules: RouteRules): RouteGraph {
+  return routeGraph(grid, Math.max(1, Math.round(rules.tile_m / grid.cellSize)));
+}
+
+/**
+ * M4.15: builds everything `move_to` needs for `zoneId` ahead of time (walkable regions and, with
+ * `balance.movement.route`, the coarse graph). The server calls it when the zone starts, so the
+ * first click does not pay for it. Idempotent; without it both are built on first use.
+ */
+export function prepareNavigation(content: ContentBundle, zoneId: string): void {
+  const grid = navGridFor(content, zoneId);
+  navRegions(grid);
+  const rules = content.balance.movement.route;
+  if (rules) graphOf(grid, rules);
+}
+
+type PlannedRoute =
+  | { ok: true; points: Point2[]; expanded: number; route?: PathRoute }
+  | { ok: false; reason: MovementError };
+
+/**
+ * M4.15 (ADR 0048, docs/modules/movement.md): the walk of an own `move_to` to `goal`:
+ * coarse route (`unreachable`, `busy`, longer than `max_length_m` = `too_far`); near targets
+ * (straight line up to `max_target_distance_m` and route up to `direct_length_m`) get one exact
+ * path as before M4.15; everything else, also a near target whose exact path breaks a limit, gets
+ * the first leg and a `PathRoute`.
+ */
+function planRoute(
+  ctx: SimContext,
+  mover: Mover,
+  goal: Point2,
+  goalCell: GridCell,
+  straight: number,
+  speed: number,
+  rules: RouteRules,
+): PlannedRoute {
+  const { entity, position, grid } = mover;
+  const movement = ctx.content.balance.movement;
+  const graph = graphOf(grid, rules);
+  // A character on a blocked cell (map change) starts in the part next to it.
+  const free = nearestWalkable(grid, position.x, position.z, movement.snap_radius_m);
+  const startCell = free ? cellAt(grid, free.x, free.z) : null;
+  if (!startCell) return { ok: false, reason: MOVEMENT_ERRORS.unreachable };
+  const allowance = searchAllowance(ctx, entity);
+  if (allowance.nodes < 1) return { ok: false, reason: MOVEMENT_ERRORS.busy };
+  const found = profiled(ctx, ROUTE_SEARCH_SECTION, () =>
+    findRoute(
+      graph,
+      graph.nodeOfCell[startCell.row * grid.cols + startCell.col] as number,
+      graph.nodeOfCell[goalCell.row * grid.cols + goalCell.col] as number,
+      allowance.nodes,
+    ),
+  );
+  allowance.spend(found.expanded);
+  if (!found.ok) {
+    return {
+      ok: false,
+      reason: found.reason === 'limit' ? MOVEMENT_ERRORS.busy : MOVEMENT_ERRORS.unreachable,
+    };
+  }
+  let { expanded } = found;
+  const length = routeLength(graph, found.nodes, 1, position, goal);
+  if (length > rules.max_length_m) return { ok: false, reason: MOVEMENT_ERRORS.too_far };
+  if (straight <= movement.max_target_distance_m && length <= rules.direct_length_m) {
+    const exact = searchPoints(ctx, entity, grid, position, goal, movement.max_path_length_m);
+    expanded += exact.expanded;
+    if (exact.ok && exact.points.length <= movement.max_waypoints) {
+      return { ok: true, points: exact.points, expanded };
+    }
+    if (!exact.ok && exact.reason === MOVEMENT_ERRORS.busy) return exact;
+  }
+  const leg = planLeg(ctx, entity, grid, position, { goal, nodes: found.nodes, next: 1 }, speed, {
+    maxPoints: movement.max_waypoints,
+  });
+  if (!leg.ok) return leg;
+  expanded += leg.expanded;
+  return {
+    ok: true,
+    points: leg.points,
+    expanded,
+    ...(leg.route ? { route: leg.route } : {}),
+  };
+}
+
+type PlannedLeg =
+  | { ok: true; points: Point2[]; expanded: number; route: PathRoute | undefined }
+  | { ok: false; reason: MovementError; expanded: number };
+
+/**
+ * M4.15: the next exact leg of a route from `from`: to the farthest node within
+ * `min(max_path_length_m, max(leg_min_m, speed × leg_s))` along the route, or to the goal itself.
+ * When that takes too long a detour, the next node alone is tried. `route` of the result is what is
+ * left after this leg (undefined = it ends at the goal). A leg with more than `maxPoints` corners is
+ * cut there and the route goes on from the cut.
+ */
+function planLeg(
+  ctx: SimContext,
+  entity: EntityId,
+  grid: NavGrid,
+  from: Point2,
+  route: Pick<PathRoute, 'goal' | 'nodes' | 'next'>,
+  speed: number,
+  options: { maxPoints: number; lastTry?: boolean },
+): PlannedLeg {
+  const movement = ctx.content.balance.movement;
+  const rules = movement.route;
+  if (!rules) return { ok: false, reason: MOVEMENT_ERRORS.detour, expanded: 0 };
+  const graph = graphOf(grid, rules);
+  const { goal, nodes, next } = route;
+  const limit = Math.max(movement.max_path_length_m, movement.max_detour_path_length_m);
+  const legM = Math.min(movement.max_path_length_m, Math.max(rules.leg_min_m, speed * rules.leg_s));
+  let target = legTarget(graph, nodes, next, from, goal, legM);
+  let found = searchPoints(ctx, entity, grid, from, target.point, limit, options.lastTry);
+  let expanded = found.expanded;
+  if (!found.ok && found.reason === MOVEMENT_ERRORS.detour && target.next > next) {
+    const nearer = legTarget(graph, nodes, next, from, goal, 0);
+    if (nearer.next < target.next) {
+      target = nearer;
+      found = searchPoints(ctx, entity, grid, from, target.point, limit, options.lastTry);
+      expanded += found.expanded;
+    }
+  }
+  if (!found.ok) return { ok: false, reason: found.reason, expanded };
+  let { points } = found;
+  let afterM =
+    target.next < nodes.length ? routeLength(graph, nodes, target.next + 1, target.point, goal) : 0;
+  let following = target.next;
+  if (points.length > options.maxPoints) {
+    const cut = Math.max(2, options.maxPoints);
+    afterM += pathLength(points.slice(cut - 1));
+    points = points.slice(0, cut);
+    following = Math.min(following, nodes.length - 1);
+  }
+  return {
+    ok: true,
+    points,
+    expanded,
+    route:
+      following < nodes.length ? { goal, nodes, next: following, remainingM: afterM } : undefined,
+  };
+}
+
+/**
+ * @internal M4.15 `movement.route` for one entity: when its long walk has at most
+ * `max(refill_min_m, speed × refill_s)` metres of waypoints left, plans the next leg from the point
+ * `overlap_m` ahead on the current one (at least a quarter of the refill distance, so the join stays
+ * ahead of the owner's figure at high speed), replaces the tail behind that point and emits
+ * `movement.extended`. A search refused as `busy` is repeated every tick; in the last tick before the
+ * end one more try with `search_nodes_when_busy` nodes, then `endRoute('interrupted')`.
+ */
+export function extendRoute(ctx: SimContext, entity: EntityId): void {
+  const { world, clock, tickMs } = ctx;
+  const path = world.get(entity, MovePath);
+  const movement = ctx.content.balance.movement;
+  const rules = movement.route;
+  if (!path?.route || !rules) return;
+  const mover = resolveMover(entity, ctx);
+  if (!mover) return;
+  const { position } = mover;
+  const line: Point2[] = [{ x: position.x, z: position.z }, ...path.waypoints];
+  const left = pathLength(line);
+  const refill = Math.max(rules.refill_min_m, path.speed * rules.refill_s);
+  if (left > refill) return;
+  const lastTry = left <= (path.speed * tickMs) / 1000;
+  // The kept part of the current leg: position … join.
+  const kept = truncatePath(line, Math.max(rules.overlap_m, refill / 4));
+  const join = kept[kept.length - 1] as Point2;
+  const leg = planLeg(ctx, entity, mover.grid, join, path.route, path.speed, {
+    maxPoints: movement.max_waypoints - kept.length + 1,
+    lastTry,
+  });
+  if (!leg.ok) {
+    if (leg.reason !== MOVEMENT_ERRORS.busy || lastTry) endRoute(ctx, entity, 'interrupted');
+    return;
+  }
+  const points = [...kept, ...leg.points.slice(1)];
+  const next: MovePath = { ...path, waypoints: points.slice(1) };
+  if (leg.route) next.route = leg.route;
+  else delete next.route;
+  world.add(entity, MovePath, next);
+  ctx.bus.emit('movement.extended', {
+    entity,
+    seq: path.seq,
+    points: points.map((p) => ({ x: p.x, z: p.z })),
+    speed: path.speed,
+    tick: clock.tick,
+    searchNodes: leg.expanded,
+    ...routeInfo(leg.route, points),
+  });
+}
+
+/**
+ * M4.15 (ADR 0048): gives up the rest of a long walk: the path keeps its waypoints (the entity
+ * finishes the leg it is on) but loses `route`; emits `movement.route_ended`. Called by `locomotion`
+ * for every hit dealt or taken (`combat`). Returns false (no event) when the entity walks no route.
+ */
+export function endRoute(ctx: SimContext, entity: EntityId, reason: RouteEndCause): boolean {
+  const { world, clock } = ctx;
+  if (!world.exists(entity)) return false;
+  const path = world.get(entity, MovePath);
+  if (!path?.route) return false;
+  const kept: MovePath = { ...path };
+  delete kept.route;
+  world.add(entity, MovePath, kept);
+  const end = path.waypoints[path.waypoints.length - 1] ?? world.get(entity, Position);
+  ctx.bus.emit('movement.route_ended', {
+    entity,
+    seq: path.seq,
+    reason,
+    x: end?.x ?? 0,
+    z: end?.z ?? 0,
+    tick: clock.tick,
+  });
+  return true;
 }
 
 /**
@@ -415,9 +733,6 @@ export function setMoveHold(world: World, entity: EntityId, by: string, held: bo
 /** Speeds closer than this count as equal (no re-timing). */
 const SPEED_EPSILON = 1e-9;
 
-/** M4.5: allowed range of a `SpeedFactor` (a factor outside is refused by `setSpeedFactor`). */
-export const SPEED_FACTOR_RANGE = { min: 0.1, max: 4 } as const;
-
 /**
  * M4.5 (ADR 0016, docs/milestones/M4.5.md §6.2): sets the entity's walking speed multiplier
  * (`factor` 1 removes the component). When the entity walks a path that was planned without an
@@ -425,7 +740,8 @@ export const SPEED_FACTOR_RANGE = { min: 0.1, max: 4 } as const;
  * re-timed in place: `MovePath.speed` = base x factor (base = `MoveSpeed`, else
  * `player_speed_mps`), waypoints and `seq`/`by` unchanged, and `movement.retimed` is emitted.
  * Returns true when a path was re-timed. No-op (false) for unknown entities and for a factor
- * that is not finite or outside `SPEED_FACTOR_RANGE`.
+ * that is not finite or outside `SPEED_FACTOR_LIMITS` (@ronnage/shared). The composition is the
+ * contract of `composeSpeedMps` there: the client predicts with the same expression (M4.15).
  *
  * Never runs A*, never touches `SearchCredit` and never emits `movement.started` / `stopped`.
  */
@@ -439,13 +755,13 @@ export function setSpeedFactor(
   if (!world.exists(entity)) return false;
   if (
     !Number.isFinite(factor) ||
-    factor < SPEED_FACTOR_RANGE.min ||
-    factor > SPEED_FACTOR_RANGE.max
+    factor < SPEED_FACTOR_LIMITS.min ||
+    factor > SPEED_FACTOR_LIMITS.max
   ) {
     return false;
   }
   // M7 (ADR 0031 §5): one factor per source; SpeedFactor holds their product in source-id order
-  // starting from 1 (client prediction: playerSpeedMps * (effects * run)), clamped to the range.
+  // starting from 1 (client prediction: `composeSpeedMps`), clamped to the range.
   const bySource = { ...(world.get(entity, SpeedSources)?.bySource ?? {}) };
   if (factor === 1) delete bySource[source];
   else bySource[source] = factor;
@@ -453,7 +769,7 @@ export function setSpeedFactor(
   if (ids.length === 0) world.remove(entity, SpeedSources);
   else world.add(entity, SpeedSources, { bySource });
   const product = ids.reduce((acc, id) => acc * (bySource[id] ?? 1), 1);
-  const composed = Math.min(SPEED_FACTOR_RANGE.max, Math.max(SPEED_FACTOR_RANGE.min, product));
+  const composed = Math.min(SPEED_FACTOR_LIMITS.max, Math.max(SPEED_FACTOR_LIMITS.min, product));
   if (composed === 1) world.remove(entity, SpeedFactor);
   else world.add(entity, SpeedFactor, { factor: composed });
   const path = world.get(entity, MovePath);
@@ -466,7 +782,14 @@ export function setSpeedFactor(
     ...(position ? [{ x: position.x, z: position.z }] : []),
     ...path.waypoints.map((p) => ({ x: p.x, z: p.z })),
   ];
-  ctx.bus.emit('movement.retimed', { entity, seq: path.seq, points, speed, tick: ctx.clock.tick });
+  ctx.bus.emit('movement.retimed', {
+    entity,
+    seq: path.seq,
+    points,
+    speed,
+    tick: ctx.clock.tick,
+    ...routeInfo(path.route, points),
+  });
   return true;
 }
 

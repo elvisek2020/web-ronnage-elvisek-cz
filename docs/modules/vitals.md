@@ -32,7 +32,7 @@ simulace).
 | `vitalsModule`                                                                      | Definice modulu pro `modules/registry.ts`.                                               |
 | `Health`, `Mana`, `Dead`, `CombatStats`, `Faction`, `CombatClock`, `FactionId`      | Komponenty (viz níže); `spawn` je zapisuje mobům při vytvoření entity.                   |
 | `applyDamage(ctx, target, amount, source)`                                          | Sníží HP, vrací `{ hp, died }`. Viz níže.                                                |
-| `healFull(ctx, entity)`                                                             | Živé entitě nastaví HP (a MP) na maximum, bez události (AI při resetu po leashi).        |
+| `healFull(ctx, entity)`                                                             | Živé entitě nastaví HP (a MP) na maximum, bez události (AI při leashi silných mobů).     |
 | `markInCombat(ctx, entity)`                                                         | `CombatClock.lastMs = now` (jen entity s `Health`); volá ho `combat` i při minutí.       |
 | `isAlive(world, entity)`                                                            | Existuje, má `Health` a nemá `Dead`.                                                     |
 | `isInCombat({world, clock, content}, entity)`                                       | Zásah (daný či přijatý) před méně než `regen.out_of_combat_s`; server: odchod z boje.    |
@@ -165,7 +165,8 @@ nemění. Moby `RegenFactor` nedostávají (nikdy nesedí), systém by ho ale re
   blok `combat { patk, pdef, matk, mdef, atk_speed, attack_range }` a `growth` (vzorec
   `derivePlayerStats` v `packages/shared/src/formulas.ts`, faktory v `balance.stats`).
 - `content/balance.yaml`, sekce `regen`: `out_of_combat_s`, `player_hp_pct_per_s`,
-  `player_mp_pct_per_s`, `mob_hp_pct_per_s`; od M4.8 `sit_factor` (3, čte ho modul `rest`).
+  `player_mp_pct_per_s`, `mob_hp_pct_per_s` (od M4.13 0,05, dřív 0,1: pro obyčejné moby je to jediný
+  způsob léčení, okamžité vyléčení mají jen silní, [ADR 0046](../adr/0046-wounded-mobs.md)); od M4.8 `sit_factor` (3, čte ho modul `rest`).
 - Hráčské texty (`error.not_dead`, `ui.death.*`) mapuje server a klient.
 
 ## Rozhodnutí implementace (M3)
@@ -236,3 +237,19 @@ balance.stats.min_atk_speed)` z `@ronnage/shared` (`patk`… zaokrouhlené, rych
 
 Testy (`vitals.test.ts`, část M7): skládání zdrojů regenerace, `setStatModifiers`
 a `effectiveCombatStats` (včetně spodní meze rychlosti útoku), `applyHeal`, `spendMana`.
+
+## M4.15 (super režim správců)
+
+Dvě komponenty, které zapisuje jen modul `gm` (nikdy se neukládají):
+
+- **`setEndless(ctx, entity, on)`** (`vitals.endless`, dotaz `isEndless`): zapnutí doplní živé postavě HP
+  i MP (mrtvou neoživí). `applyDamage` pak drží HP na maximu, ale dál značí boj a vydá
+  `vitals.damaged` se skutečným zásahem (čísla, zámek běhu, agrese), takže ani jed postavu nezabije;
+  `spendMana` uspěje a nic neodečte; `applyStats` vždy doplní na nové maximum.
+- **`setOneHit(ctx, entity, on)`** (`vitals.one_hit`, dotaz `hasOneHit`) a čistá funkce
+  **`lethalHit(ctx, src, dst, outcome)`**: výsledek úderu, který `combat` a `skills` hlásí a použijí.
+  Zásah takového útočníka do **moba** nikdy nemine a dá nejméně jeho zbývající HP; hráčů se netýká.
+  Nelosuje, takže posloupnost náhodných čísel je se zapnutým i vypnutým režimem stejná. `killed`
+  počítá tatáž funkce (u `Endless` cíle vždy `false`).
+
+Testy: `gm/super.test.ts`.

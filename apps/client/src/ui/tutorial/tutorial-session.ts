@@ -3,7 +3,7 @@
  * §7.9). Owns the auto-start rules, persistence and the step machine of tutorial-model.ts; the HUD
  * (index.ts) renders its `view` and runs the 6 s timer of the "done" message.
  */
-import type { Tutorial } from '@ronnage/content-schema';
+import type { Tutorial, TutorialPanel } from '@ronnage/content-schema';
 import {
   applyEvent,
   currentStepIndex,
@@ -38,6 +38,8 @@ export interface TutorialSessionOptions {
   /** Called after every change of `view` (also when only the step changed). */
   onChange?: (view: TutorialView) => void;
   onDismissed?: () => void;
+  /** M4.14: is this panel open now? An `open_panel` step that starts with it open is done at once. */
+  panelOpen?: (panel: TutorialPanel) => boolean;
 }
 
 const HIDDEN: TutorialView = { kind: 'hidden' };
@@ -47,6 +49,7 @@ export class TutorialSession {
   private readonly storage: TutorialKeyValueStorage | null;
   private readonly onChange: ((view: TutorialView) => void) | undefined;
   private readonly onDismissed: (() => void) | undefined;
+  private readonly panelOpen: ((panel: TutorialPanel) => boolean) | undefined;
   /**
    * Records the storage refused (blocked storage, quota): kept for this page's lifetime. A record
    * the storage accepted is always read back from the storage (the settings may have reset it).
@@ -61,6 +64,7 @@ export class TutorialSession {
     this.storage = options.storage;
     this.onChange = options.onChange;
     this.onDismissed = options.onDismissed;
+    this.panelOpen = options.panelOpen;
   }
 
   get view(): TutorialView {
@@ -155,5 +159,11 @@ export class TutorialSession {
   private setView(view: TutorialView): void {
     this.currentView = view;
     this.onChange?.(view);
+    // Always the last statement of the callers, so the event below starts from a settled state.
+    const trigger =
+      view.kind === 'step' ? this.tutorial?.steps[view.stepIndex]?.trigger : undefined;
+    if (trigger?.type === 'open_panel' && this.panelOpen?.(trigger.panel)) {
+      this.event({ type: 'open_panel', panel: trigger.panel });
+    }
   }
 }

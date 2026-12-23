@@ -14,23 +14,17 @@ const key = (code: string, extra: Partial<WorldKeyEvent> = {}): WorldKeyEvent =>
 });
 
 describe('inventoryKeyAction', () => {
-  const world = { inWorld: true, inventoryOpen: false };
+  const world = { inWorld: true };
 
-  it('opens the inventory in the world and closes it while it is open', () => {
+  it('toggles the bag of the character window only while the world accepts input', () => {
     expect(inventoryKeyAction(key('KeyI'), ['inventory'], world)).toBe('toggle_inventory');
-    expect(
-      inventoryKeyAction(key('KeyI'), ['inventory'], { inWorld: false, inventoryOpen: true }),
-    ).toBe('toggle_inventory');
-    expect(
-      inventoryKeyAction(key('KeyI'), ['inventory'], { inWorld: false, inventoryOpen: false }),
-    ).toBeNull();
+    // An overlay above (map, menu, destroy dialog) or a lost connection: nothing.
+    expect(inventoryKeyAction(key('KeyI'), ['inventory'], { inWorld: false })).toBeNull();
   });
 
   it('picks up only while the world accepts input', () => {
     expect(inventoryKeyAction(key('KeyG'), ['pickup'], world)).toBe('pickup');
-    expect(
-      inventoryKeyAction(key('KeyG'), ['pickup'], { inWorld: false, inventoryOpen: true }),
-    ).toBeNull();
+    expect(inventoryKeyAction(key('KeyG'), ['pickup'], { inWorld: false })).toBeNull();
   });
 
   it('ignores typing, modifiers and auto-repeat', () => {
@@ -55,7 +49,7 @@ describe('bindInventoryKeys', () => {
     const bindings = defaultBindings();
     const unbind = bindInventoryKeys(target, {
       bindings: () => bindings,
-      state: () => ({ inWorld: true, inventoryOpen: false }),
+      state: () => ({ inWorld: true }),
       toggleInventory,
       pickup,
       isTyping: () => false,

@@ -4,6 +4,7 @@ import {
   PENDING_TIMEOUT_S,
   SNAP_ERROR_M,
   SelfMotion,
+  errorLimitM,
   type AuthoritativeSample,
 } from './self-motion';
 
@@ -372,5 +373,183 @@ describe('SelfMotion', () => {
     expect(motion.latestSeq).toBeNull();
     motion.authoritative(standing(7, 7));
     expect(motion.pose.x).toBe(7);
+  });
+});
+
+/** Arc-length distance along `flat` of the point nearest to (x, z) (test paths never self-touch). */
+function arcOf(flat: readonly number[], x: number, z: number): number {
+  let best = Number.POSITIVE_INFINITY;
+  let arc = 0;
+  let s = 0;
+  for (let i = 0; i + 3 < flat.length; i += 2) {
+    const [ax, az, bx, bz] = flat.slice(i, i + 4) as [number, number, number, number];
+    const length = Math.hypot(bx - ax, bz - az);
+    const t = Math.min(
+      Math.max(((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (length * length), 0),
+      1,
+    );
+    const d = Math.hypot(x - (ax + (bx - ax) * t), z - (az + (bz - az) * t));
+    if (d < best) {
+      best = d;
+      arc = s + t * length;
+    }
+    s += length;
+  }
+  return arc;
+}
+
+/** The rest of `flat` from arc length `from` to `to` (what the server sends as an extended path). */
+function cut(flat: readonly number[], from: number, to: number): number[] {
+  const walk = serverWalk(flat, 1);
+  const out: number[] = [];
+  const push = (x: number, z: number) => {
+    if (Math.hypot(x - (out.at(-2) ?? 1e9), z - (out.at(-1) ?? 1e9)) > 1e-6) out.push(x, z);
+  };
+  const first = walk(from);
+  push(first.x, first.z);
+  let s = 0;
+  for (let i = 0; i + 1 < flat.length; i += 2) {
+    const x = flat[i] as number;
+    const z = flat[i + 1] as number;
+    if (i > 0) s += Math.hypot(x - (flat[i - 2] as number), z - (flat[i - 1] as number));
+    if (s > from && s < to) push(x, z);
+  }
+  const last = walk(to);
+  push(last.x, last.z);
+  return out;
+}
+
+describe('SelfMotion long walks (M4.15, ADR 0048)', () => {
+  // A staircase of 20 m stretches: a corner every 20 m, 400 m in all.
+  const ROUTE: number[] = [0, 0];
+  for (let i = 1; i <= 20; i++) ROUTE.push(Math.ceil(i / 2) * 20, Math.floor(i / 2) * 20);
+
+  for (const speed of [5, 9, 27]) {
+    for (const delayS of [0, 0.1]) {
+      it(`walks over the legs at ${speed} m/s without a stop or a jump (delay ${delayS} s)`, () => {
+        const motion = placed();
+        const at = serverWalk(ROUTE, speed);
+        const leg = Math.max(64, speed * 7);
+        const refill = Math.max(24, speed * 2.5);
+        const dt = 1 / 60;
+        let end = Math.min(leg, 400);
+        const inbox: Array<{ due: number; run: () => void }> = [];
+        const post = (now: number, run: () => void) => inbox.push({ due: now + delayS, run });
+        motion.intend(7);
+        post(0, () => expect(motion.follow(cut(ROUTE, 0, end), speed, 7)).toBe(true));
+        let tick = 0;
+        let previous = { x: 0, z: 0 };
+        let before = 0;
+        let slowest = Number.POSITIVE_INFINITY;
+        let longest = 0;
+        let extensions = 0;
+        for (let now = 0; now < 400 / speed; now += dt) {
+          if (now >= tick * 0.1) {
+            const s = tick * 0.1 * speed;
+            if (end < 400 && end - s <= refill) {
+              end = Math.min(400, s + leg);
+              const points = cut(ROUTE, s, end);
+              extensions++;
+              post(now, () => expect(motion.extend(points, speed, 7)).toBe(true));
+            }
+            const sample = at(tick * 0.1);
+            post(now, () => motion.authoritative(sample));
+            tick++;
+          }
+          while (inbox[0] && inbox[0].due <= now) inbox.shift()!.run();
+          const pose = motion.update(dt);
+          longest = Math.max(longest, Math.hypot(pose.x - previous.x, pose.z - previous.z));
+          previous = { x: pose.x, z: pose.z };
+          const arc = arcOf(ROUTE, pose.x, pose.z);
+          // Steady part: started, and not yet braking into the destination.
+          if (now > 1.5 && arc < 390) {
+            slowest = Math.min(slowest, (arc - before) / dt);
+            expect(pose.moving).toBe(true);
+          }
+          before = arc;
+        }
+        expect(extensions).toBeGreaterThan(0);
+        // The spec's bar: never under 90 % of the walking speed between legs; never a jump.
+        expect(slowest).toBeGreaterThan(speed * 0.9);
+        expect(longest).toBeLessThan(speed * dt * 1.5 + 0.01);
+      });
+    }
+  }
+
+  it('a figure ahead of the server around a corner keeps its place', () => {
+    const motion = placed();
+    motion.intend(1);
+    // 9 m/s: the figure may be up to 3.15 m ahead along the path.
+    motion.follow([0, 0, 4, 0, 4, 30], 9, 1);
+    for (let t = 0; t < 0.6; t += 1 / 60) {
+      motion.authoritative(walking(Math.min(t, 0.3) * 9, 0));
+      motion.update(1 / 60);
+    }
+    const drawn = motion.pose;
+    expect(drawn.z).toBeGreaterThan(0.5);
+    motion.extend([2.7, 0, 4, 0, 4, 60], 9, 1);
+    const next = motion.update(1 / 60);
+    expect(next.z).toBeGreaterThanOrEqual(drawn.z - 0.05);
+    expect(next.x).toBeCloseTo(4, 1);
+  });
+
+  it('never clears a newer intent that waits for its answer', () => {
+    const motion = placed();
+    motion.intend(1);
+    motion.follow([0, 0, 50, 0], SPEED, 1);
+    motion.authoritative(walking(1, 0));
+    run(motion, 0.2);
+    motion.intend(2);
+    expect(motion.extend([1, 0, 50, 0, 100, 0], SPEED, 1)).toBe(true);
+    expect(motion.pending).toBe(true);
+    expect(motion.latestSeq).toBe(2);
+    expect(motion.mode).toBe('follow');
+    // The newer click is refused: the figure goes on over the appended leg.
+    expect(motion.reject(2)).toBe(true);
+    expect(motion.mode).toBe('follow');
+  });
+
+  it('ignores a leg of a walk the player has ended', () => {
+    const motion = placed();
+    motion.intend(1);
+    motion.follow([0, 0, 50, 0], SPEED, 1);
+    motion.stop(2);
+    expect(motion.extend([1, 0, 100, 0], SPEED, 1)).toBe(false);
+    expect(motion.mode).toBe('idle');
+  });
+
+  it('takes the walk up again when the figure lost it (a snap in between)', () => {
+    const motion = placed();
+    motion.intend(1);
+    motion.follow([0, 0, 50, 0], SPEED, 1);
+    motion.authoritative(walking(20, 20));
+    motion.update(1 / 60);
+    expect(motion.mode).toBe('idle');
+    expect(motion.extend([20, 20, 60, 20], SPEED, 1)).toBe(true);
+    expect(motion.mode).toBe('follow');
+  });
+
+  it('the jump limits grow with the speed', () => {
+    expect(errorLimitM(SNAP_ERROR_M, 5)).toBe(SNAP_ERROR_M);
+    expect(errorLimitM(SNAP_ERROR_M, 27)).toBeCloseTo(9.45);
+    expect(errorLimitM(6, 9)).toBe(6);
+  });
+
+  it('switching the super speed off mid-walk brakes without a jump back', () => {
+    const motion = placed();
+    motion.intend(1);
+    motion.follow([0, 0, 200, 0], 27, 1);
+    let s = 0;
+    for (let i = 0; i < 60; i++) {
+      s += 27 / 60;
+      motion.authoritative(walking(Math.max(0, s - 5), 0));
+      motion.update(1 / 60);
+    }
+    const x = motion.pose.x;
+    const server = s - 5;
+    expect(motion.retime([server, 0, 200, 0], 9, 1)).toBe(true);
+    motion.authoritative(walking(server, 0));
+    // Blended (rate 8/s), never reset in one frame.
+    expect(x - motion.update(1 / 60).x).toBeLessThan((x - server) * 0.3);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * M6.2 (docs/milestones/M6.2.md §13.1): the `world` scenario. Walkers spread over the road graph
  * of the big open zone (src/world-routes.ts) and run along it hop by hop (`movement.move_to`,
- * at most `WORLD_DEFAULTS.hopM` per hop), so the whole map, all ~325 mobs and their dormancy are
+ * at most `WORLD_DEFAULTS.hopM` per hop), so the whole map, all its mobs (565 since M4.13) and their dormancy are
  * exercised; every `travellerEvery`-th walker starts next to a waystone and, whenever it stands
  * near a discovered stone with the cooldown over, channels a jump to another discovered stone
  * (`travel.start`). Dead walkers respawn (respawn points). Invariants: `discovery_monotonic`,

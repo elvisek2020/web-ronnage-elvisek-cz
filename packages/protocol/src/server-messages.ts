@@ -24,6 +24,8 @@ import type {
   SkillsMessage,
 } from './skills';
 import type { SteerAckMessage } from './steer';
+import type { PathRoute, RouteServerMessages } from './route';
+import type { SuperModeServerMessages } from './super-mode';
 
 /**
  * Server -> client messages (PRD §9). State itself travels as Colyseus Schema patches; these are
@@ -276,6 +278,18 @@ export interface PathMessage {
    * remaining waypoints, `speed` is the new speed. Absent for every freshly planned path.
    */
   retimed?: boolean;
+  /**
+   * M4.15 (ADR 0048), additive: this is only the first (or next) leg of a longer walk to `route`.
+   * Absent = the last point is the destination. Also on `retimed` paths of a running route.
+   */
+  route?: PathRoute;
+  /**
+   * M4.15, additive: `true` when the server appended the next leg to the running walk. `seq` is
+   * the seq of that walk (it may be older than the newest intent), `points` start at the current
+   * position and go through the rest of the current leg into the next one. Without `route` it is
+   * the last leg. The client goes on without a stop; it is no new answer to a click.
+   */
+  extended?: boolean;
 }
 
 /**
@@ -297,7 +311,8 @@ export interface RunStateMessage {
  * - `invalid`: malformed payload or no controllable character
  * - `out_of_bounds`: target outside the zone
  * - `blocked`: target not walkable and no walkable cell within the snap radius
- * - `too_far`: target farther (straight line) than `balance.movement.max_target_distance_m`
+ * - `too_far`: target farther (straight line) than `balance.movement.max_target_distance_m`; M4.15:
+ *   only without `balance.movement.route` or when the route is longer than its `max_length_m`
  * - `detour` (M4.2): the target is close enough, but every path to it is longer than
  *   `max_detour_path_length_m` (or would need more than `max_waypoints` corners); walk closer first
  * - `unreachable`: no path exists (the target lies in another walkable region of the map)
@@ -348,13 +363,16 @@ export interface SelfMessage {
  * `travel_rejected` come from ./travel.ts (`TravelServerMessages`).
  * M4.12 (protocol v10, additive): `gm_player`, `gm_bug_reports`, `gm_bug_report` come from
  * ./admin-tools.ts (`AdminToolsServerMessages`).
+ * M4.15 (protocol v10, additive): `super_state` (./super-mode.ts) and `route_ended` (./route.ts).
  */
 export interface ServerMessages
   extends
     InventoryServerMessages,
     AdminServerMessages,
     TravelServerMessages,
-    AdminToolsServerMessages {
+    AdminToolsServerMessages,
+    SuperModeServerMessages,
+    RouteServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

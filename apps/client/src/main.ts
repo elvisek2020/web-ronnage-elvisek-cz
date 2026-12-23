@@ -142,8 +142,9 @@ if (world) {
       pickup: (id) => app.pickupAt(id),
       toggleSit: () => app.toggleSit(),
       tabTarget: () => app.tabTarget(),
-      toggleStats: () => app.toggleStats(),
+      toggleStats: () => app.toggleCharacterWindow('character'),
       overlayOpen: () => app.overlayOpen,
+      mapOpen: () => app.mapOpen,
       toggleMap: () => app.toggleMap(),
       zoomMinimap: (steps) => app.zoomMinimap(steps),
       runHoldChanged: (held) => app.setRunHold(held),
@@ -164,19 +165,25 @@ if (world) {
 }
 // M4.4: the one Esc handler (capture phase, before the world input): overlays, game menu, panels.
 bindEscapeKey((context) => app.escape(context));
-// M5: `I` inventory panel and `G` pick up the nearest drop (own listener; clicks on drops go
-// through `bindWorldInput`: left click `pickup`, right click `interact`).
+// M5: `G` picks up the nearest drop, `I` is the bag part of the character window (M4.14); own
+// listener (clicks on drops go through `bindWorldInput`: left click `pickup`, right click `interact`).
 bindInventoryKeys(window, {
   bindings: () => settings.get().controls.bindings,
-  state: () => ({ inWorld: app.inWorld, inventoryOpen: app.inventoryOpen }),
-  toggleInventory: () => app.toggleInventory(),
+  state: () => ({ inWorld: app.inWorld }),
+  toggleInventory: () => app.toggleCharacterWindow('bag'),
   pickup: () => app.pickupNearest(),
   isTyping: isTypingTarget,
 });
 // M4.10: `F10` admin menu „Správa hry“ (staff only; own listener, also closes the open panel).
 bindAdminKeys(window, {
   bindings: () => settings.get().controls.bindings,
-  state: () => ({ inWorld: app.inWorld, adminOpen: app.adminOpen, staff: app.staff }),
+  state: () => ({
+    inWorld: app.inWorld,
+    adminOpen: app.adminOpen,
+    // M4.14: a dialog above the admin window (its text must not be lost by F10).
+    dialogOpen: app.adminDialogOpen,
+    staff: app.staff,
+  }),
   toggle: () => app.toggleAdminMenu(),
   isTyping: isTypingTarget,
 });

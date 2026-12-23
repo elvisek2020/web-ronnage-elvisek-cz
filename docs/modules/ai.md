@@ -2,26 +2,27 @@
 
 Kód: `packages/sim/src/modules/ai/`. Rozhodnutí: [ADR 0009](../adr/0009-mobs-combat-death.md),
 specifikace: [M3 §5.6](../milestones/M3.md), běh hráčů (M4.5): [ADR 0016](../adr/0016-running.md),
-[M4.5 §6.4](../milestones/M4.5.md).
+[M4.5 §6.4](../milestones/M4.5.md), zranění tvorové (M4.13):
+[ADR 0046](../adr/0046-wounded-mobs.md), [M4.13 §2](../milestones/M4.13.md).
 
 ## Účel
 
 Chování mobů: procházky kolem domova, aggro agresivních mobů na blízké hráče, oplácení útoku
-(pasivní i agresivní), leash (mob, který se příliš vzdálí od domova, boj vzdá, uzdraví se a vrátí
-se) a návrat do klidu. Mob chodí přes `planMove` z `movement` a bojuje přes `startAutoAttack`
+(pasivní i agresivní), leknutí zraněné zvěře, leash (mob, který se příliš vzdálí od domova, boj
+vzdá a vrátí se; naráz se přitom vyléčí jen silný mob, M4.13) a návrat do klidu. Mob chodí přes `planMove` z `movement` a bojuje přes `startAutoAttack`
 z `combat`; vlastní pohyb ani údery nepočítá. Neřeší tabulku ohrožení, pomoc mezi moby ani LOS
 (jen vzdálenost, viz M3 §13).
 
 ## Závislosti
 
-- `dependsOn`: `['spatial', 'movement', 'vitals', 'combat', 'spawn', 'effects', 'skills']` (M7
+- `dependsOn`: `['spatial', 'movement', 'vitals', 'combat', 'spawn', 'effects', 'progression', 'skills']` (M7
   přidal `effects` a `skills`; vše jen přes `index.ts`: `Position`, `InZone`; `planMove`,
   `stopMoving`, `isMoving`, `MovePath`; `isAlive`, `healFull`, `Faction`, `Health`;
   `startAutoAttack`, `stopAutoAttack`, `autoAttackTargetOf`; `mobTemplateOf`, `Mob` a událost
-  `spawn.mob_spawned`; M7: `useSkill`, `isSkillReady` a události `skills.taunted`,
+  `spawn.mob_spawned`; `Level` z `progression` (M4.13); M7: `useSkill`, `isSkillReady` a události `skills.taunted`,
   `effects.applied`).
-- Obsah (`contentSchemas`): `mobs` (`ai {type, aggro_range, leash_range, pack_call?, flee?}`,
-  `stats.move_speed`, `skills`), `skills`, `balance.ai`, `balance.skills` (`mob_use_chance`).
+- Obsah (`contentSchemas`): `mobs` (`ai {type, aggro_range, leash_range, leash_reset?, pack_call?,
+flee?}`, `rank`, `stats.move_speed`, `skills`), `skills`, `balance.ai`, `balance.skills` (`mob_use_chance`).
 
 ## Veřejné rozhraní (`index.ts`)
 
@@ -33,9 +34,9 @@ z `combat`; vlastní pohyb ani údery nepočítá. Neřeší tabulku ohrožení,
 
 ## Komponenty
 
-| Komponenta (`defineComponent`) | Pole                                                                                                  | Popis                                                                                                          |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `ai.brain`                     | `state: 'idle' \| 'engaged' \| 'returning'`, `homeX`, `homeZ`, `nextThinkMs`, `nextWanderMs`, `enemy` | Mozek moba. Domov = bod spawnu. `nextThinkMs` je rozložené náhodně, aby moby nemyslely všechny v jednom ticku. |
+| Komponenta (`defineComponent`) | Pole                                                                                                                                                                                              | Popis                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `ai.brain`                     | `state: 'idle' \| 'engaged' \| 'returning' \| 'fleeing'`, `homeX`, `homeZ`, `nextThinkMs`, `nextWanderMs`, `enemy`, `fleeUntilMs` (M7), `scared`, `provokedAtMs`, `struckAtMs`, `evading` (M4.13) | Mozek moba. Domov = bod spawnu. `nextThinkMs` je rozložené náhodně, aby moby nemyslely všechny v jednom ticku. |
 
 ## Příkazy
 
@@ -53,7 +54,7 @@ Modul žádné vlastní události nemá; jeho účinky jsou vidět v událostech
 rng.int(0, think_interval_ms − 1), nextWanderMs = now + rng.float(min, max)·1000, enemy: null }`.
 - `vitals.damaged` moba ve stavu `idle` (živý, zásah ho nezabil) od živého zdroje →
   `startAutoAttack(mob, zdroj)`; při úspěchu zastaví procházku (`stopMoving` jen u cesty `by 'ai'`),
-  stav `engaged`, `enemy = zdroj`. Ve stavu `returning` se zásahy ignorují.
+  stav `engaged`, `enemy = zdroj`. Zásah ve stavech `returning` a `fleeing` viz M4.13 níže.
 - Smrt moba nebo konec jeho auto-útoku se řeší při nejbližším přemýšlení (kontrola stavu).
 
 ## Systémy
@@ -64,11 +65,12 @@ rng.int(0, think_interval_ms − 1), nextWanderMs = now + rng.float(min, max)·1
 
 Rozhodnutí podle stavu:
 
-- **`engaged`**: vzdálenost od domova > `leash_range` → `stopAutoAttack('leash')`, `healFull`,
-  cesta domů (`planMove` s `by 'ai'`, `maxPathLengthM = 2·leash_range + 10`), stav `returning`,
+- **`engaged`**: za vodítkem (silný mob hned za `leash_range`, obyčejný podle `balance.ai.chase`,
+  viz M4.13 níže) → `stopAutoAttack('leash')`, silný mob navíc `healFull`, cesta domů (`planMove`
+  s `by 'ai'`, `maxPathLengthM = 2·leash_range·max_leash_factor + 10`), stav `returning`,
   `enemy = null`. Jinak když mob už neútočí (nepřítel umřel, ztratil se) → cesta domů, `returning`.
-- **`returning`**: dokud jde, nic. Stojí-li do 1 m od domova → `healFull`, stav `idle`, nová pauza
-  před procházkou. Jinak (cesta selhala) nové naplánování cesty domů – nikdy teleport.
+- **`returning`**: dokud jde, nic. Stojí-li do 1 m od domova → stav `idle`, nová pauza před
+  procházkou (silný mob navíc `healFull`, obyčejný je doma s tím zdravím, které má). Jinak (cesta selhala) nové naplánování cesty domů – nikdy teleport.
 - **`idle`**: agresivní mob hledá nejbližšího živého hráče (`Faction player`) ve stejné zóně do
   `aggro_range` (shoda vzdáleností → nižší id); úspěšný `startAutoAttack` → zastaví procházku,
   `engaged`. Jinak když `now ≥ nextWanderMs` a mob nejde: cíl = domov + náhodný posun (`r =
@@ -82,9 +84,10 @@ cesty domů 10 m, délka procházky nejvýš 3 poloměry.
 ## Data a balanc
 
 - `content/mobs/*.yaml`: `ai.type` (`passive` / `aggressive`), `ai.aggro_range`, `ai.leash_range`
-  (≥ `aggro_range`), `stats.move_speed`.
+  (≥ `aggro_range`), `ai.leash_reset`, `rank`, `ai.flee`, `stats.move_speed`.
 - `balance.ai`: `think_interval_ms` (500), `wander_radius_m` (6), `wander_pause_s {4, 10}`,
-  `wander_speed_factor` (0,4).
+  `wander_speed_factor` (0,4), od M4.13 `chase {provoked_s 4, max_leash_factor 1.5,
+evade_after_s 4, evade_level_gap 3}`.
 - Regenerace HP mimo boj je ve `vitals` (`balance.regen.mob_hp_pct_per_s`).
 
 ## Testy
@@ -96,8 +99,8 @@ spawn a ai (seed 42, otevřená testovací zóna, `createTestMob` / `createTestC
 - **aggro vlka** (hráč 5 m → `engaged` do jednoho intervalu, údery dopadají), hráč mimo dosah,
   nejbližší hráč;
 - **pasivní mob** ignoruje hráče, ale oplatí zásah;
-- **leash** (hráč mob vyláká za `leash_range` → `auto_attack_stopped leash`, plné HP, návrat,
-  `idle` do 1 m od domova);
+- **leash** (silný mob za `leash_range` → `auto_attack_stopped leash`, plné HP, zásahy ho cestou
+  nezastaví, `idle` do 1 m od domova; obyčejný mob viz M4.13 níže);
 - **zabití a respawn** (`spawn.mob_killed` s vrahem, mrtvola po `corpse_s`, nový mob s novým id
   po `respawn_s`);
 - **smrt hráče** (silný mob zabije hráče, vrátí se domů, mrtvého hráče neaggruje, `vitals.respawn`
@@ -134,31 +137,28 @@ vzdáleností, pronásledování dělá `combat`, který u řízeného hráče (
 podle jeho rychlosti ze `steerVelocityOf` (viz [combat](combat.md)). Moby nikdy neřídí. Testy
 v `ai.test.ts` (`steering players`): agresivní mob s 5,5 m/s udrží krok s hráčem, který řízením
 utíká chůzí (5 m/s), a dál seká; odemčený běžec (řízení + `set_run`, testovacích 7 m/s, ve hře 9 m/s) uteče vlkovi s 6 m/s
-bez jediného zásahu, vlk se za `leash_range` vzdá, vyléčí a vrátí domů; kontrola: stejný útěk
+bez jediného zásahu, vlk se za `leash_range` vzdá a vrátí domů; kontrola: stejný útěk
 chůzí vlk s 6 m/s dožene.
 
 ## M7 (ADR 0031 §15, [M7 §6.3](../milestones/M7.md))
 
-`Brain.state` má nový stav `fleeing` a `Brain` pole `fleeUntilMs` (0 mimo útěk).
+`Brain.state` má nový stav `fleeing` a `Brain` pole `fleeUntilMs` (0 mimo leknutí).
 
-| Pravidlo              | Spouštěč                                                                                                                 | Co se stane                                                                                                                                                                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Provokace             | `skills.taunted {src, mob}`                                                                                              | Živý tvor s mozkem (ne `fleeing`) zaútočí na provokatéra (`startAutoAttack` ok → `haltWander`, `engaged`, `enemy = src`), i když už bojoval s někým jiným.                                                                                                          |
-| Volání smečky         | `vitals.damaged` tvora se šablonou s `ai.pack_call` a živým zdrojem (i smrtelná rána)                                    | Každý jiný živý tvor téže šablony ve stejné zóně do `radius_m` od zasaženého, ve stavu `idle`, vzestupně podle id, zaútočí na zdroj.                                                                                                                                |
-| Oslabení zapojí tvora | `effects.applied` druhu `debuff`/`dot` od jiné entity                                                                    | Nečinný tvor zaútočí na zdroj (jako po zásahu).                                                                                                                                                                                                                     |
-| Dovednosti tvora      | `decide` ve stavu `engaged`, šablona má `skills`, cíl auto-útoku žije                                                    | Právě jeden hod `rng.next()`; pod `balance.skills.mob_use_chance` zkusí dovednosti šablony v pořadí (`isSkillReady`, pak `useSkill(…, {targetId: cíl})`) a skončí u první přijaté (mimo dosah nebo cooldown propadne na další).                                     |
-| Útěk                  | `vitals.damaged` (stav `idle`/`engaged`, ne smrtelná rána) nebo `decide` (`engaged`), `ai.flee` a `hp / maxHp <= hp_pct` | `stopAutoAttack(…, 'command')`, cesta `distance_m` přímo od nepřítele (`by: 'ai'`, pevná rychlost `move_speed × speed_factor`, nejvýš `2 × distance_m` dlouhá; nejde-li naplánovat, jde domů), stav `fleeing`, `fleeUntilMs = now + (distance_m / rychlost + 1) s`. |
-| Konec útěku           | `decide` ve stavu `fleeing`: tvor nejde nebo `now >= fleeUntilMs`                                                        | Cesta domů, stav `returning` (doma `healFull` a `idle` jako po leashi). Utíkající tvor ignoruje provokaci, volání smečky i oslabení.                                                                                                                                |
+| Pravidlo              | Spouštěč                                                                              | Co se stane                                                                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provokace             | `skills.taunted {src, mob}`                                                           | Živý tvor s mozkem zaútočí (ukončí i leknutí, vracející se tvor podle M4.13) na provokatéra (`startAutoAttack` ok → `haltWander`, `engaged`, `enemy = src`), i když už bojoval s někým jiným.                                   |
+| Volání smečky         | `vitals.damaged` tvora se šablonou s `ai.pack_call` a živým zdrojem (i smrtelná rána) | Každý jiný živý tvor téže šablony ve stejné zóně do `radius_m` od zasaženého, ve stavu `idle`, vzestupně podle id, zaútočí na zdroj.                                                                                            |
+| Oslabení zapojí tvora | `effects.applied` druhu `debuff`/`dot` od jiné entity                                 | Nečinný (od M4.13 i vracející se obyčejný) tvor zaútočí na zdroj (jako po zásahu).                                                                                                                                              |
+| Dovednosti tvora      | `decide` ve stavu `engaged`, šablona má `skills`, cíl auto-útoku žije                 | Právě jeden hod `rng.next()`; pod `balance.skills.mob_use_chance` zkusí dovednosti šablony v pořadí (`isSkillReady`, pak `useSkill(…, {targetId: cíl})`) a skončí u první přijaté (mimo dosah nebo cooldown propadne na další). |
+| Leknutí               | viz „M4.13“ níže                                                                      | Do M4.13 útěk 14–18 m a návrat domů s vyléčením, dnes krátké leknutí.                                                                                                                                                           |
 
-Pořadí v `decide` (`engaged`): leash → bez cíle domů → útěk → dovednost. Tvor s útěkem se po
-návratu domů vyléčí až doma (při útěku ne), takže hráč může utíkající nebo vracejícího se tvora
-dorazit. Konstanty `FLEE_PATH_FACTOR` (2) a `FLEE_EXTRA_S` (1) v `constants.ts` nejsou balanc
-(jen pojistky délky cesty a času).
+Pořadí v `decide` (`engaged`): leash → bez cíle domů → leknutí → dovednost. Konstanty
+`FLEE_PATH_FACTOR` (2) a `FLEE_EXTRA_S` (1) v `constants.ts` nejsou balanc (jen pojistky délky cesty
+a času).
 
 Testy (`ai.test.ts`, část M7): volání smečky (jen nečinní v okruhu, bez `pack_call` nikdo),
 provokace (nejbližší `max_targets`), oslabení zapojí nečinného tvora, pavoučí síť znehybní hráče
-a dodrží cooldown, `mob_use_chance` 0 = nikdy, útěk (směr, rychlost, návrat domů, vyléčení)
-a utíkající tvor ignoruje provokaci i oslabení.
+a dodrží cooldown, `mob_use_chance` 0 = nikdy.
 
 ## M5.1 – pochod (ADR 0033, [M5.1 §6.3](../milestones/M5.1.md))
 
@@ -200,3 +200,44 @@ a utíkající tvor ignoruje provokaci i oslabení.
   uspávání dává stejnou úsporu bez změny determinismu spawnu).
 - Testy: `ai/dormancy.test.ts` (bez hráče žádný tah z Rng ani procházka, kontrola bez konfigurace,
   hráč v okolí, probuzení přiblížením a zásahem, pochodující mob nespí, spící mob bez cíle a cesty).
+
+## M4.13 – zranění tvorové (ADR 0046, [M4.13 §2](../milestones/M4.13.md))
+
+Boj, který hráč začne a neopustí, musí jít dokončit. `Brain` má dvě nová pole: `scared` (leknutí
+tohoto boje už proběhlo) a `provokedAtMs` (poslední `vitals.damaged` od jiné živé entity, po spawnu
+−∞). Nový boj začíná zásahem tvora s plným zdravím (`hp + amount >= maxHp` → `scared = false`),
+bez časovače, takže ho nezmešká ani uspaný tvor.
+
+**Obyčejný tvor** (všichni kromě silných):
+
+| Stav        | Pravidlo                                                                                                                                                                                                                                                        |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `engaged`   | Za `leash_range` bojuje dál, dokud ho někdo zasáhl v posledních `chase.provoked_s` (4 s) a je nejvýš `leash_range × chase.max_leash_factor` od domova. Jinak `stopAutoAttack('leash')` a domů, **bez léčení**. Ztracený nebo mrtvý nepřítel: stejná cesta domů. |
+| leknutí     | `ai.flee`, `hp / maxHp <= hp_pct` a `scared === false` → `scared = true`, cesta `distance_m` (8 m) přímo od útočníka rychlostí `move_speed × speed_factor × SpeedFactor` (zpomalený tvor se leká pomalu), stav `fleeing`, `enemy` zůstává.                      |
+| bez leknutí | Cesta nejde naplánovat (zeď, znehybnění) nebo cíl leží za hranicí pronásledování: `scared = true` a bojuje dál.                                                                                                                                                 |
+| `fleeing`   | Zásahy platí, poslední živý útočník je nový `enemy`. Konec, když tvor nejde nebo vyprší `fleeUntilMs`: `startAutoAttack(enemy)` → `engaged`, jinak domů. Provokace leknutí ukončí hned, oslabení ne.                                                            |
+| `returning` | Zásah, provokace nebo oslabení do `leash_range` od domova → `engaged` se zdrojem. Dál od domova zásah jen ubírá zdraví. Volání smečky budí jen `idle` tvory.                                                                                                    |
+| doma        | `idle` s tím zdravím, které má. Léčí jen `vitals.regen` (8 s bez zásahu, pak 5 %/s).                                                                                                                                                                            |
+
+**Silný tvor** (`resetsOnLeash(template)`: `rank === 'rare'` nebo `ai.leash_reset`) se vzdá hned za
+`leash_range`, vyléčí se naplno (tam i doma) a cestou domů ignoruje zásahy, provokace i oslabení,
+takže bosse nejde uvodit k smrti. V obsahu: vzácní tvorové, `ash_foreman`, `ancient_stoneshell`
+a útočníci invaze. Pochod (M5.1) se nemění. Nová elita s `rank: normal` musí `leash_reset` dostat.
+
+**Vyhnutí se slabšímu střelci** (`shouldEvade`, `startEvade`): obyčejný tvor, který je aspoň o
+`chase.evade_level_gap` (3) úrovně výš než jeho nepřítel a `chase.evade_after_s` (4 s) ho sám
+neudeřil, se při konci boje zachová jako silný: vyléčí se naplno a do návratu domů (`Brain.evading`)
+ignoruje zásahy, provokace i oslabení. Konec boje je tu buď `combat.auto_attack_stopped`
+s `unreachable: true` (k nepříteli nevede cesta do `max_chase_path_m`), nebo vodítko. `Brain.struckAtMs` je
+čas posledního vlastního úderu nebo začátku boje (zásah či aggro při plném zdraví). Bez toho mág
+úrovně 4 ustřílel z bezpečného místa vlka úrovně 15 (913 XP). U tvorů blízké úrovně se nic neděje:
+kolem Lipovce má pětina zvěře v dosahu run místo za potokem nebo zdí a vyléčení by tam vrátilo F6.
+
+Přijaté omezení: tvora do dvou úrovní nad hráčem jde ustřílet přes vodu, kam nedojde.
+
+Testy: `ai.test.ts` (`ai: leash`, `ai: evading a much weaker enemy`, `ai: the scare of a wounded mob`) a nad skutečným obsahem
+`tools/sim-runner/src/hunt.test.ts`: obě třídy ve startovní výbavě na úrovních 1–8 proti každému
+tvorovi `rank: normal` do ±2 úrovní (jen auto-útok i s jednoduchými dovednostmi, také začátek runou
+ze 17,5 m) – zdraví tvora během boje nikdy nestoupne, nejvýš jedno leknutí, do 6 s zpět na dosah,
+auto-útok hráče se neztratí; vodění všech obyčejných i silných tvorů po rovině. Test měří i spodní
+mez vyhratelnosti: s dovednostmi do úrovně 6 padne každý obyčejný tvor nejvýš stejné úrovně.

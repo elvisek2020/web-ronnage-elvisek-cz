@@ -21,6 +21,7 @@
     "assets:build": "pnpm --filter @ronnage/asset-pipeline run build",
     "assets:check": "pnpm --filter @ronnage/asset-pipeline run check",
     "assets:credits": "pnpm --filter @ronnage/asset-pipeline run credits",
+    "assets:icons": "pnpm --filter @ronnage/asset-pipeline run icons",
     "sim:run": "pnpm content:build && pnpm --filter @ronnage/sim-runner run start",
     "e2e": "pnpm --filter @ronnage/e2e run e2e",
     "loadtest": "pnpm --filter @ronnage/loadtest run start",

@@ -5,18 +5,18 @@ import {
   applyListKey,
   canCreateCharacter,
   canDeleteCharacter,
-  captionForCharacter,
-  captionForNewCharacter,
   deleteDialogHint,
   deleteDialogState,
   DELETE_DIALOG_HINT_KEYS,
   initialSelection,
   listKeyAction,
   lobbyCreateEntry,
+  lobbyScreenOf,
   lobbyView,
   previewSubjectOf,
   slotParams,
   wrapIndex,
+  zoneNameKey,
 } from './lobby-model';
 
 function character(id: number, name: string, classId = 'class.warrior'): CharacterSummary {
@@ -71,6 +71,18 @@ describe('lobbyView', () => {
   });
 });
 
+describe('two screens (M4.14)', () => {
+  it('maps every view to the selection or the creation screen', () => {
+    expect(lobbyScreenOf('list')).toBe('select');
+    expect(lobbyScreenOf('create')).toBe('create');
+    expect(lobbyScreenOf('create_only')).toBe('create');
+  });
+
+  it('names the place of a card by its zone', () => {
+    expect(zoneNameKey('zone.greenhollow')).toBe('zone.greenhollow.name');
+  });
+});
+
 describe('three characters per account (M4.9)', () => {
   const MAX = 3;
 
@@ -88,6 +100,7 @@ describe('three characters per account (M4.9)', () => {
       expect(lobbyCreateEntry(count, MAX)).toEqual({
         kind: 'new',
         labelKey: 'ui.lobby.new_character',
+        freeSlots: MAX - count,
       });
     }
     expect(canCreateCharacter(3, MAX)).toBe(false);
@@ -182,6 +195,7 @@ describe('character deletion (M4.11)', () => {
     expect(lobbyCreateEntry(2, MAX, true)).toEqual({
       kind: 'new',
       labelKey: 'ui.lobby.new_character',
+      freeSlots: 1,
     });
   });
 
@@ -220,7 +234,7 @@ describe('character deletion (M4.11)', () => {
   });
 });
 
-describe('preview subject and caption', () => {
+describe('preview subject', () => {
   it('tints with the class colour, neutral for unknown or bad colours', () => {
     expect(previewSubjectOf('class.warrior', CLASSES)).toEqual({
       classId: 'class.warrior',
@@ -238,23 +252,6 @@ describe('preview subject and caption', () => {
     // Empty (old server) or missing: class defaults, no field.
     expect(previewSubjectOf('class.warrior', CLASSES, {})).not.toHaveProperty('appearance');
     expect(previewSubjectOf('class.warrior', CLASSES, null)).not.toHaveProperty('appearance');
-  });
-
-  it('describes a character and a new character', () => {
-    expect(captionForCharacter(CHARACTERS[1] as CharacterSummary, CLASSES)).toEqual({
-      name: 'Ludmila',
-      classNameKey: 'class.mage.name',
-      classId: 'class.mage',
-      level: 2,
-    });
-    expect(captionForCharacter(character(4, 'Jan', 'class.gone'), CLASSES).classNameKey).toBeNull();
-    expect(captionForNewCharacter('class.warrior', CLASSES)).toEqual({
-      name: null,
-      classNameKey: 'class.warrior.name',
-      classId: 'class.warrior',
-      level: null,
-    });
-    expect(captionForNewCharacter(null, CLASSES).classNameKey).toBeNull();
   });
 });
 

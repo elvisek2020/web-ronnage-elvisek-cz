@@ -30,6 +30,7 @@ import {
   bindAtmosphereUniforms,
   glslFloat,
   glslVec3,
+  shadeLiftGlsl,
 } from './shader-chunks';
 import { SNOW_LINE_M } from './terrain-world-material';
 
@@ -612,7 +613,13 @@ export function createMountainRing(
       .replace(
         '#include <normal_fragment_maps>',
         '#include <normal_fragment_maps>\nnormal = normalize(normal + (viewMatrix * vec4(ringBumpW, 0.0)).xyz);',
-      );
+      )
+      // M4.14: the shaded faces take the same lift as the terrain in front of them.
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>\n${RING_SHADE.ambient}`,
+      )
+      .replace('#include <fog_fragment>', RING_SHADE.fog);
   };
   const mesh = new Mesh(geometry, material);
   mesh.name = 'terrain:mountain_ring';
@@ -634,6 +641,8 @@ export function createMountainRing(
   }
   return mesh;
 }
+
+const RING_SHADE = shadeLiftGlsl('vRingWorld', 'vRingNormal');
 
 /** Frees the ring and its forest (geometry and materials) and detaches it. */
 export function disposeMountainRing(ring: Mesh): void {

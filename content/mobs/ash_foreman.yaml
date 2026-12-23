@@ -18,7 +18,14 @@ stats:
     move_speed: 5.6,
     attack_range: 1.9,
   }
-ai: { type: aggressive, aggro_range: 8, leash_range: 32, pack_call: { radius_m: 14 } }
+ai:
+  {
+    type: aggressive,
+    aggro_range: 8,
+    leash_range: 32,
+    leash_reset: true,
+    pack_call: { radius_m: 14 },
+  }
 xp: 2573
 sp: 214
 drop_table: drop.ash_foreman

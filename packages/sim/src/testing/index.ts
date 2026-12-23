@@ -44,6 +44,21 @@ export const TEST_COMBAT_RULES: CombatRules = {
   logout_linger_max_s: 30,
 };
 
+/**
+ * M4.15 (ADR 0048): long walks as in content/balance.yaml at design time. NOT part of
+ * `createTestContent` (absent = the length limits of before M4.15); tests add it on purpose.
+ */
+export const TEST_ROUTE_RULES: NonNullable<Balance['movement']['route']> = {
+  tile_m: 8,
+  direct_length_m: 110,
+  max_length_m: 4000,
+  leg_min_m: 64,
+  leg_s: 7,
+  refill_min_m: 24,
+  refill_s: 2.5,
+  overlap_m: 6,
+};
+
 /** M5 loot rules of `createTestContent` (= content/balance.yaml at M5 design time). */
 export const TEST_LOOT_RULES: Balance['loot'] = {
   protect_s: 30,
@@ -208,6 +223,8 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
         wander_radius_m: 6,
         wander_pause_s: { min: 4, max: 10 },
         wander_speed_factor: 0.4,
+        // M4.13: as in content/balance.yaml at design time.
+        chase: { provoked_s: 4, max_leash_factor: 1.5, evade_after_s: 4, evade_level_gap: 3 },
       },
       progression: TEST_PROGRESSION_RULES,
       stats: TEST_STAT_RULES,

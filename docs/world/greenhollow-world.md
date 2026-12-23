@@ -225,7 +225,12 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
 ### 4.0 Zelená úžlabina (1–6)
 
 - **Beze změny:** Lipovec, Medová louka, Kotlina, brod, most, Rozpadlá věž, Skalnatý svah
-  a Západní pastviny. Tvorové zůstávají stejní (13 šablon, asi 29 živých mobů).
+  a Západní pastviny. Tvorové z lovišť zůstávají stejní (13 šablon, asi 29 živých mobů).
+- **Živá krajina (M4.13):** kolem Lipovce, podél cest a u potoka se pase dalších 78 mírumilovných
+  zvířat úrovní 1–4: Potoční skokan, Zatoulané sele, Lipová srnka, Mezní liška a Lipový srnec,
+  k nim polní ušáci a mechoví brouci. Sama nikdy neútočí. První kroky za bránou tak nevedou
+  prázdnou loukou a nová postava má co lovit u každé hradby. Agresivní mobové jsou od městečka
+  dál než 40 m.
 - **Nové na pozadí:**
   - **Lipový vodopád** (120, −20) padá ze severní stěny za okrajem světa. Potok z něj vytéká
     přes celou úžlabinu. Je vidět z tržiště a je to první wow záběr, protože výchozí kamera se
@@ -555,6 +560,22 @@ Každý nový model má procedurální náhradu (pravidlo assetů).
 
 - **Celkem** asi 27 nových běžných šablon a 9 vzácných nebo bosů. Živých mobů bude asi 296 nových
   plus 29 stávajících, tedy kolem 325 (dnes 29, je to víc než 10×).
+- **M4.13 (živá krajina):** 565 živých mobů. Prázdná místa mezi lovišti doplnila hlavně
+  mírumilovná zvěř, tabulka výše popisuje loviště z M6.2:
+
+  | Region   | Přibylo (celkem)                                                                                                      | Živých celkem |
+  | -------- | --------------------------------------------------------------------------------------------------------------------- | ------------- |
+  | úžlabina | Potoční skokan 10, Zatoulané sele 12, Lipová srnka 18, Mezní liška 10, Lipový srnec 9, Polní ušák 13, Mechový brouk 6 | 107           |
+  | paseky   | Lesní laň 15, Ryšavá liška 2                                                                                          | 47            |
+  | návrší   | Vřesový norník 18                                                                                                     | 46            |
+  | jezero   | Pobřežní laň (deer 9, nová) 12, Rákosní ropucha 15, Bahenní kanec 2                                                   | 61            |
+  | blata    | Mlžný skokan (frog 9, nový) 19                                                                                        | 51            |
+  | hvozd    | Šerá laň (deer 11, nová) 7, Šerovlk 2                                                                                 | 49            |
+  | olšiny   | Olšový hlodavec (critter 12, nový) 6, Mlžná liška 4                                                                   | 38            |
+  | skály    | Skalní tur 22                                                                                                         | 56            |
+  | mohyly   | Mohylový norník (critter 14, nový) 13                                                                                 | 45            |
+  | pustina  | Škvárový brouk (beetle 17, nový) 21, Žhavý pes 4                                                                      | 65            |
+
 - **Dovednosti mobů** jen ze stávajících druhů efektů:
   - jed = `dot`
   - síť = `root`
@@ -775,7 +796,7 @@ waystone|landmark, ref_id, discovered_at, PK(character_id, kind, ref_id))`. Hlav
 
 ## 13. Výkonová strategie
 
-**Server** (cíl: 325 mobů a 300 hráčů, tick p99 pod 30 ms):
+**Server** (cíl: 325 mobů, od M4.13 565 (strop 600), a 300 hráčů, tick p99 pod 30 ms):
 
 - **Okénkové A\*** (povinné):
   - Pomocná paměť hledání na celou mřížku by měla 20 B na buňku, tedy asi 84 MB při 2048².

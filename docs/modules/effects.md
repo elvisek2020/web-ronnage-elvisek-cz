@@ -52,7 +52,7 @@ durationMs`, u dot/hot `nextTickMs = now + intervalMs` a `ticksLeft = ticks`; v 
   odebere nejstarší účinek (`capacity`).
 - **Přepočet** (jen když se množina změnila): `composeModifiers` všech modifikátorů →
   `vitals.setStatModifiers({patk, pdef, matk, mdef, atkSpeed})` (neutrální = odebrání);
-  znehybnění: `isRooted` a entita ještě nemá `Immobile` → `stopMoving(…, 'halted')`,
+  znehybnění: `isRooted` a entita ještě nemá `Immobile` → `endRoute(…, 'combat')` (M4.15: hráč se dozví, proč dlouhá cesta skončila), `stopMoving(…, 'halted')`,
   `stopSteering(…, 'immobile')`, `setImmobile(…, true, 'effects')`; už ne-znehybněná entita
   s `Immobile.by === 'effects'` → `setImmobile(false)`. **Cizí `Immobile` (smrt, `by: 'vitals'`)
   se nikdy neuvolní.** Pak `movement.setSpeedFactor(…, f.moveSpeed, 'effects')` a u entit

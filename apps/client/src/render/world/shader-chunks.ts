@@ -223,3 +223,74 @@ export function codeHash(code: string): number {
   for (let i = 0; i < code.length; i++) hash = (Math.imul(hash, 31) + code.charCodeAt(i)) | 0;
   return hash;
 }
+
+/**
+ * M4.14: the low tilt (10°) looks at the shaded side of steep rock a hundred metres away all the
+ * time, where it had the hue and the brightness of the sky beside it (blue sky ambient, blue rock
+ * palette of the heights, blue fog over a dark face). On steep faces:
+ * - the light in the shade keeps the stone's own hue: the blue of the sky ambient and of the
+ *   palette goes (`SHADE_ROCK_HUE`) and light bounced from the ground is added
+ *   (`SHADE_LIFT_BOUNCE` times the sky ambient), with `SHADE_CONTRAST` for ledges and cracks;
+ * - within `SHADE_FOG_M` the fog covers at most `SHADE_FOG_CAP` of the face and leans to a grey-brown
+ *   dust of the same brightness (`SHADE_FOG_DUST`); behind that band it is the common fog again.
+ * All of it scales with the light of the hour, so a night stays dark. Lit faces only get the fog
+ * cap; `low` (linear fog) is untouched.
+ */
+export const SHADE_LIFT_BOUNCE = 3;
+/** Share of the neutral rock hue in the shade (0 = the sky's blue, 1 = none of it). */
+export const SHADE_ROCK_HUE = 0.85;
+/** How much of that hue goes at night: the moonlit scene is blue as a whole. */
+export const SHADE_NIGHT_HUE = 0.75;
+/** Colour of the bounced light on the rock (linear, luma about 1). */
+const SHADE_WARM: readonly [number, number, number] = [1.2, 0.98, 0.7];
+/** Extra albedo contrast of a shaded face (power of the albedo over its mean). */
+export const SHADE_CONTRAST = 0.5;
+/** Distance band (m) over which the shade comes in. */
+export const SHADE_BOUNCE_M: readonly [number, number] = [45, 130];
+/** Largest share of fog on a steep face, and the band (m) where the common fog takes over. */
+export const SHADE_FOG_CAP = 0.2;
+export const SHADE_FOG_M: readonly [number, number] = [300, 520];
+/** Share of the grey-brown dust in the fog of such a face, and its tint (linear, luma about 1). */
+export const SHADE_FOG_DUST = 0.7;
+const SHADE_DUST: readonly [number, number, number] = [1.12, 0.98, 0.84];
+
+/**
+ * Fragment code of the lift for a material with the varyings `world` (world position) and `normal`
+ * (world normal): `ambient` goes after `<lights_fragment_end>`, `fog` replaces `<fog_fragment>`.
+ */
+export function shadeLiftGlsl(world: string, normal: string): { ambient: string; fog: string } {
+  const luma = 'vec3(0.2126, 0.7152, 0.0722)';
+  const steep = `(1.0 - smoothstep(0.6, 0.88, normalize(${normal}).y))`;
+  const band = ([from, to]: readonly [number, number]) =>
+    `smoothstep(${glslFloat(from)}, ${glslFloat(to)}, length(cameraPosition - ${world}))`;
+  const onlyHeightFog = (lines: readonly string[]) =>
+    ['#if defined( USE_FOG ) && defined( FOG_EXP2 )', ...lines, '#endif'].join('\n');
+  return {
+    ambient: onlyHeightFog([
+      '{',
+      `  float shadeSky = dot(reflectedLight.indirectDiffuse, ${luma});`,
+      `  float shadeShadow = shadeSky / max(shadeSky + 2.0 * dot(reflectedLight.directDiffuse, ${luma}), 1e-5);`,
+      `  float shadeAlbedo = dot(diffuseColor.rgb, ${luma});`,
+      // The rock's own colour, without the blue of the high palette.
+      `  vec3 shadeRock = mix(diffuseColor.rgb / max(shadeAlbedo, 1e-4), vec3(1.0), 0.5);`,
+      `  float shadeDay = 1.0 - ${glslFloat(SHADE_NIGHT_HUE)} * clamp(wNightLights, 0.0, 1.0);`,
+      `  vec3 shadeSkyHue = reflectedLight.indirectDiffuse / max(shadeSky, 1e-5);`,
+      `  vec3 shadeHue = mix(shadeSkyHue, shadeRock * ${glslVec3(...SHADE_WARM)}, ${glslFloat(SHADE_ROCK_HUE)} * shadeDay);`,
+      `  float shadeForm = clamp(pow(shadeAlbedo / 0.15, ${glslFloat(SHADE_CONTRAST)}), 0.35, 1.6);`,
+      `  float shadeShare = shadeShadow * ${steep} * ${band(SHADE_BOUNCE_M)};`,
+      `  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, shadeHue * shadeSky * (1.0 + ${glslFloat(SHADE_LIFT_BOUNCE)} * shadeForm * (0.5 + 0.5 * shadeDay)), shadeShare);`,
+      '}',
+    ]),
+    fog: [
+      onlyHeightFog(['vec3 shadeClear = gl_FragColor.rgb;']),
+      '#include <fog_fragment>',
+      onlyHeightFog([
+        '{',
+        `  vec3 shadeDust = mix(fogTarget, dot(fogTarget, ${luma}) * ${glslVec3(...SHADE_DUST)}, ${glslFloat(SHADE_FOG_DUST)} * (1.0 - ${glslFloat(SHADE_NIGHT_HUE)} * clamp(wNightLights, 0.0, 1.0)));`,
+        `  float shadeNear = ${steep} * (1.0 - ${band(SHADE_FOG_M)});`,
+        `  gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(shadeClear, shadeDust, min(fogFactor, ${glslFloat(SHADE_FOG_CAP)})), shadeNear);`,
+        '}',
+      ]),
+    ].join('\n'),
+  };
+}

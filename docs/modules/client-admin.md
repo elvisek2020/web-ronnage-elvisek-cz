@@ -1,4 +1,4 @@
-# Nabídka „Správa hry“ v klientovi (`apps/client`, M4.10, M4.12)
+# Nabídka „Správa hry“ v klientovi (`apps/client`, M4.10, M4.12, M4.13, M4.15)
 
 > Nejde o herní modul simulace (`packages/sim`), ale o část klienta: panel pro správce hry (role
 > `gm` a `admin`) přímo ve hře. Specifikace: [docs/milestones/M4.10.md](../milestones/M4.10.md) §3.3
@@ -22,16 +22,17 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
 
 ## Soubory
 
-| Oblast            | Soubor (`apps/client/src/`)                                                                                                                                                                                                                                                                                                                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pravidla          | `admin/admin-model.ts` – čisté: `isStaffRole`, `maintenanceAllowed`, `ROLE_RANK`, `isLowerRole`, `ADMIN_TABS`, `toGmWho`, `whoStatus`, `rowActions`, `rowSlots` (kolo 3), `sortWhoRows`, `parseMuteMinutes`, `parseGiveQty`, `maintenanceLeadS`, `parseXpFactor`, `announceText`, `pickerItems`, `isQuietCommand`, `toAdminGmResult`, `AdminCommandQueue`, `AdminPendingResults`                           |
-| Sankce (M4.12)    | `admin/admin-sanctions.ts` – čisté: `toGmPlayer`, `lookupActions`, `lookupBanText`, `lookupMuteText`, `sanctionRow`, `sanctionState`, `actorText`, `lookupName`, `banMissing`, `muteMissing`, `kickMissing` (kolo 3), `durationLabel`, `banDaysLabel`, `mutePresetsOf`, `banPresetsOf`, `muteDialogResult`, `muteSummary`, `banDialogResult`, `optionalReason`                                             |
-| Historie (kolo 2) | `admin/admin-history.ts` – čisté: `toGmAnnouncements`, `toGmMaintenanceHistory`, `maintenanceEntryState`, `maintenanceStateText`, `maintenancePresetsOf`                                                                                                                                                                                                                                                   |
-| Hlášení (M4.12)   | `admin/admin-bugs.ts` – čisté: `toGmBugReports`, `toGmBugReport`, `nextNewAfterMark` (kolo 3), stav schránky `BugInbox` a jeho reducer (`inboxAfterPage`, `inboxAfterReport`, `inboxWithFilter`, `inboxWithoutReport`, `inboxDisabled`), `firstPageRequest`, `nextPageRequest`, `isRowDimmed`, `bugBadgeCount`, `bugFilterLabel`, `bugDetailActions`, `ADMIN_BUG_PAGE` (25)                                |
-| Katalog           | `admin/admin-catalog.ts` – `bakedAdminCatalog()` z `__ADMIN_CATALOG__` (`adminCatalogOf(bundle)` ve `vite.config.ts`: invaze `{id, nameKey, zone}`, `xpBoostMaxFactor`, od M4.12 `mutePresetsMinutes` a `banPresetsDays`, od kola 2 `maintenancePresetsMinutes` z `content/moderation.yaml` `gm`), `TEST_ADMIN_CATALOG`                                                                                    |
-| Panel             | `ui/admin/admin-menu.ts` – `createAdminMenu` (překryv, karty, fronta příkazů, výsledky, karta hráče, schránka), `ui/admin/admin-dialogs.ts` (umlčet, zakázat hru, zrušit zákaz, odpojit, dát předmět), `ui/admin/admin-dom.ts` (tlačítka `.admin-btn`, pole, řádky formulářů, volby), `ui/admin/admin.css`; jen pro testy `ui/admin/test-dom.ts` (malý falešný DOM, klientské testy běží v node bez jsdom) |
-| Klávesa           | `input/admin-keys.ts` – `adminKeyAction`, `bindAdminKeys` (akce `admin_menu`, výchozí `F10`)                                                                                                                                                                                                                                                                                                               |
-| Napojení          | `app.ts` (`createAdminMenu` při vstupu do světa, `chat.controller.onStatus` → `setRole`, `onRoom` → `setRoom`, `onServerNotice` → `notice`, `toggleAdminMenu`, `staff`, `adminOpen`), `ui/game-menu.ts` (`admin`), `main.ts` (`bindAdminKeys`)                                                                                                                                                             |
+| Oblast                 | Soubor (`apps/client/src/`)                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pravidla               | `admin/admin-model.ts` – čisté: `isStaffRole`, `maintenanceAllowed`, `ROLE_RANK`, `isLowerRole`, `ADMIN_TABS`, `toGmWho`, `whoStatus`, `rowActions`, `rowSlots` (kolo 3), `sortWhoRows`, `parseMuteMinutes`, `maintenanceLeadS`, `parseXpFactor`, `announceText`, `searchKey`, `isQuietCommand`, `toAdminGmResult`, `AdminCommandQueue`, `AdminPendingResults`                                                                                                                    |
+| Sankce (M4.12)         | `admin/admin-sanctions.ts` – čisté: `toGmPlayer`, `lookupActions`, `lookupBanText`, `lookupMuteText`, `sanctionRow`, `sanctionState`, `actorText`, `lookupName`, `banMissing`, `muteMissing`, `kickMissing` (kolo 3), `durationLabel`, `banDaysLabel`, `mutePresetsOf`, `banPresetsOf`, `muteDialogResult`, `muteSummary`, `banDialogResult`, `optionalReason`                                                                                                                    |
+| Historie (kolo 2)      | `admin/admin-history.ts` – čisté: `toGmAnnouncements`, `toGmMaintenanceHistory`, `maintenanceEntryState`, `maintenanceStateText`, `maintenancePresetsOf`                                                                                                                                                                                                                                                                                                                          |
+| Hlášení (M4.12)        | `admin/admin-bugs.ts` – čisté: `toGmBugReports`, `toGmBugReport`, `nextNewAfterMark` (kolo 3), stav schránky `BugInbox` a jeho reducer (`inboxAfterPage`, `inboxAfterReport`, `inboxWithFilter`, `inboxWithoutReport`, `inboxDisabled`), `firstPageRequest`, `nextPageRequest`, `isRowDimmed`, `bugBadgeCount`, `bugFilterLabel`, `bugDetailActions`, `ADMIN_BUG_PAGE` (25)                                                                                                       |
+| Výběr předmětu (M4.13) | `admin/item-picker-model.ts` – čisté: `PICKER_CATEGORIES`, `pickerCategoryOf`, `pickerItems`, `matchesQuery`, `pickerView`, `parseItemQty`, `pickerIndexAfterKey`                                                                                                                                                                                                                                                                                                                 |
+| Katalog                | `admin/admin-catalog.ts` – `bakedAdminCatalog()` z `__ADMIN_CATALOG__` (`adminCatalogOf(bundle)` ve `vite.config.ts`: invaze `{id, nameKey, zone}`, `xpBoostMaxFactor`, od M4.12 `mutePresetsMinutes` a `banPresetsDays`, od kola 2 `maintenancePresetsMinutes` z `content/moderation.yaml` `gm`), `TEST_ADMIN_CATALOG`                                                                                                                                                           |
+| Panel                  | `ui/admin/admin-menu.ts` – `createAdminMenu` (překryv, karty, fronta příkazů, výsledky, karta hráče, schránka), `ui/admin/admin-dialogs.ts` (umlčet, zakázat hru, zrušit zákaz, odpojit, dát předmět), `ui/admin/admin-dom.ts` (tlačítka `.admin-btn`, pole, řádky formulářů, volby), `ui/admin/item-picker.ts` a `item-picker.css` (M4.13, výběr předmětu), `ui/admin/admin.css`; jen pro testy `ui/admin/test-dom.ts` (malý falešný DOM, klientské testy běží v node bez jsdom) |
+| Klávesa                | `input/admin-keys.ts` – `adminKeyAction`, `bindAdminKeys` (akce `admin_menu`, výchozí `F10`)                                                                                                                                                                                                                                                                                                                                                                                      |
+| Napojení               | `app.ts` (`createAdminMenu` při vstupu do světa, `chat.controller.onStatus` → `setRole`, `onRoom` → `setRoom`, `onServerNotice` → `notice`, `toggleAdminMenu`, `staff`, `adminOpen`), `ui/game-menu.ts` (`admin`), `main.ts` (`bindAdminKeys`)                                                                                                                                                                                                                                    |
 
 ## Kdo panel vidí
 
@@ -60,8 +61,8 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   nezavřou); šipky ←/→ přepínají karty, Home/End skočí na první/poslední (kolo 4,
   `tabAfterKey`). Karta a její panel jsou provázané (`aria-controls`, `aria-labelledby`). Fokus po otevření nekreslí rámeček (`data-quiet-focus`),
   dokud správce nestiskne klávesu nebo neklikne; rámeček klávesnice je čárkovaný uvnitř karty,
-  takže se neplete s aktivní kartou. Karty: **Hráči · Hlášení chyb (odznak) · Oznámení ·
-  Události · Údržba**. Patička s větami o banu a auditu zmizela (klíče `help_ban`, `help_audit`
+  takže se neplete s aktivní kartou. Karty: **Hráči · Super režim (M4.15) · Hlášení chyb (odznak) ·
+  Oznámení · Události · Údržba**. `open(karta)` otevře okno rovnou na kartě (fokus dostane její záložka). Patička s větami o banu a auditu zmizela (klíče `help_ban`, `help_audit`
   smazány).
 - Jeden vlastní systém tlačítek `.admin-btn` (výchozí sekundární, `--primary` = hlavní odeslání
   formuláře, `--caution` (kolo 3, jantarová) = vratné sankce: Sankce…, Umlčet…, Odpojit…,
@@ -93,7 +94,10 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
 ## Ovládání panelu
 
 - Panel je modální překryv (`variant: center`): zavře ho `Esc` (jako horní překryv), tlačítko
-  „Zavřít“, klik mimo panel nebo znovu `F10`.
+  „Zavřít“, klik mimo panel nebo znovu `F10` (M4.14: i z textového pole panelu, protože funkční
+  klávesa nic nepíše; s otevřeným dialogem nad panelem `F10` nedělá nic, aby se neztratil text).
+  M4.15: panel otevřený z herní nabídky leží nad ní a zavřením se do ní vrátí, otevřený přímo `F10` se
+  zavře do hry.
 - Příkazy z panelu jdou přes stejnou cestu jako `/gm` v chatu (`ChatController.gm`). Panel je řadí
   do fronty a posílá nejvýš jeden za `ADMIN_SEND_GAP_MS` (550 ms), takže limit serveru 2/s nikdy
   nepřekročí. Dva stejné čekající dotazy jen pro čtení (`who`, stejné vyhledání, stejná stránka
@@ -163,10 +167,27 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
   potvrzení vypnuté (`banConfirmEnabled(choice, acknowledged)`). Odešle
   `ban {target, days | null, reason}`.
 - **Zrušit zákaz** (v kartě hráče): malé potvrzení → `unban {target}`.
-- **Dát předmět…** (kolo 3): pole hledání je combobox nad vlastním seznamem (`role=listbox`):
-  ikona předmětu (stejné SVG jako inventář, peníze jako mince), název v barvě vzácnosti a vpravo
-  vzácnost; vybraná položka má zlatý podklad. Psaní filtruje (bez diakritiky, i podle id), ↑/↓
-  posouvá výběr, Enter i dvojklik předmět dají. Seznam má nejvýš ≈ 8 řádků a vlastní posuvník.
+- **Dát předmět…** (M4.13, `ui/admin/item-picker.ts`, `item-picker.css`; pravidla
+  `admin/item-picker-model.ts`): hledání, kategorie, seznam a počet. Dialog je široký nejvýš 46em
+  a jako celek se nikdy neposouvá, ustupuje jen seznam (1280 × 720: 9 řádků, při měřítku 1,4 pět).
+  - **Kategorie** jsou volby v jedné skupině (`role=radiogroup`): Vše, Zbraně, Štíty a ohniska,
+    Hlava, Tělo, Nohy, Ruce, Boty, Spotřební, Suroviny, Ostatní. Odvozují se z katalogu předmětů
+    (`type`, `slot`), obsah se kvůli nim nemění; neznámý druh a peníze jsou Ostatní, prázdná
+    kategorie se neukáže. Každá volba ukazuje počet shod hledání (místo pro dvě číslice, takže se
+    volby při psaní neposouvají; místo pro posuvník má seznam pořád).
+  - **Hledání** nerozlišuje velikost písmen ani diakritiku, bere název i id a musí sedět každé slovo.
+    Filtruje uvnitř zvolené kategorie; když tam nic není, ale jinde ano, nabídne tlačítko „Hledat ve
+    všech kategoriích“.
+  - **Řádek:** ikona (malovaná jako v inventáři, M4.15 `itemArt`, i u peněz), název v barvě vzácnosti, povolání
+    (jen když předmět není pro všechna), „Od úrovně N“ (od úrovně 2) a vzácnost. Pořadí: kategorie,
+    úroveň, vzácnost, název. Kliknutí na řádek nechá fokus v hledání, takže Enter a šipky fungují
+    dál. Seznam už nemá strop 60 řádků (dřív poslední předměty chyběly).
+  - **Počet:** nejvýš velikost stohu (`maxStack`, nejvýš `GM_GIVE_MAX_QTY`); výbava má pole vypnuté
+    s hodnotou 1 a větou „Výbava se dává po jednom kusu.“ Meze serveru se nemění.
+  - **Klávesnice:** fokus začíná v hledání; ↑/↓, PageUp/PageDown a při prázdném hledání Home/End
+    posouvají výběr, Enter předmět dá (i z pole počtu), Tab přejde na kategorie a tam ←/→ (↑/↓,
+    Home/End). Dvojklik na řádek předmět dá také.
+  - Kategorie a hledaný text si panel pamatuje, dokud je otevřený (`DialogContext.picker`).
 - **Hráč podle jména** (`ui.admin.lookup.*`): pole vpravo v liště bez popisku nad sebou (zástupný
   text „Hráč podle jména (i mimo hru)“ a `aria-label`, takže obě skupiny lišty sedí na jedné
   lince; jméno ověřené jako `CharacterNameRefSchema`, jinak `name_invalid`; nápověda jako tooltip
@@ -188,6 +209,25 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
 - Po úspěšném `ban`, `unban`, `mute`, `unmute` nebo `kick` se znovu zeptá `who` a při otevřené
   kartě i `player_lookup` téhož jména (ve frontě, ≥ 550 ms od sebe). Zabanované řádky zmizí při
   příštím `who` (server je odpojil).
+
+### Super režim (M4.15)
+
+Zkušební režim **vlastní postavy** pro `gm` i `admin` ([M4.15.md](../milestones/M4.15.md) §6): rychlejší
+pohyb (násobek z `AdminCatalog.superSpeedFactor`), nekonečné zdraví a mana, moby zabije jedna rána.
+
+- Soubory: `admin/super-mode.ts` (čistá pravidla: přepínače, příkaz, přepnutí všeho),
+  `ui/admin/super-tab.ts` (karta), `ui/super-badge.ts` a `styles/super-badge.css` (odznak),
+  `net/super-messages.ts` (kontrola `super_state`), `adminSwitch` v `admin-dom.ts`.
+- Přepínač (`role="switch"`) ukazuje jen to, co naposledy řekl server (`super_state`, aplikace ho předá
+  přes `AdminMenu.setSuper`); sám se nepřepne. Od kliknutí do odpovědi `gm_result` (nejdéle 10 s) je
+  zamčený přes `aria-disabled`, aby neztratil fokus. „Vypnout vše“ je aktivní, jen když něco běží.
+- Výsledek v hlavičce řekne jen změněný přepínač („Jedna rána: zapnuto“, `superResultText`), do chatu se
+  nepíše nic. Celý stav vypíše chat jen po `/gm super`.
+- **Odznak „SUPER“** (fialovo-zlatý, `data-testid="hud-super"`) stojí v řádku herní nabídky za
+  tlačítkem zvuku, jen když je něco zapnuté: ikona za každý přepínač, názvy v tooltipu. Kliknutí otevře
+  tuto kartu. V novém roomu a po ztrátě role je hned pryč.
+- Totéž v chatu: `/gm super …` ([client-chat.md](client-chat.md)). Rychlost vstupuje do predikce
+  ([client-steer.md](client-steer.md)).
 
 ### Hlášení chyb (M4.12 §7.4)
 
@@ -293,15 +333,20 @@ history_by|history_reason|by_gm|by_cli|by_cli_operator` a datum ve vlastních kl
 s celým rokem (`{at, date, medium}`). Kolo 3 přidalo bloky `ui.admin.slots.*` (pevné sloupce
 akcí), `ui.admin.confirm_needs.*` (co chybí k potvrzení), `ui.admin.state_hints.*` (proč je
 tlačítko vypnuté, stav údržby a násobku), `ui.admin.pick.*` (seznam předmětů) a klíč
-`ui.admin.bugs.captured_errors`; věty výběru sankcí o umlčení mluví o účtu.
+`ui.admin.bugs.captured_errors`; věty výběru sankcí o umlčení mluví o účtu. M4.13 přidalo blok
+`ui.admin.picker.*` (`play-comfort-i18n-keys.ts`) a smazalo `ui.admin.give_qty`;
+`ui.admin.give_no_match` zůstává pro hledání bez shody v celém katalogu.
 
 ## Testy
 
 - `admin/admin-model.test.ts` (viditelnost, `toGmWho`, řazení, stav, akce řádku podle role
   a vlastního řádku včetně „přivolat jen nižší“ a banu, „Dát předmět“ vždy poslední, karty, převod
-  minut na `inS`, minuty umlčení, počet, násobek, text oznámení, výběr předmětů, invaze, fronta
+  minut na `inS`, minuty umlčení, násobek, text oznámení, klíč hledání, invaze, fronta
   s odstupem 550 ms a slučováním čtecích dotazů, párování výsledků s předáním příkazu, „čeká“ jen
   u měnících příkazů, pravidlo rolí, tiché příkazy, klíč trvalého zákazu).
+- `admin/item-picker-model.test.ts` (M4.13: kategorie, pořadí, hledání bez diakritiky, počty
+  u kategorií, počet podle stohu, klávesy; nad skutečným katalogem z `content/dist` je každý předmět
+  právě v jedné kategorii a „hul“ najde hole).
 - `admin/admin-sanctions.test.ts` (kontrola `gm_player`, akce karty podle role, vlastního účtu
   a stavu ve hře, texty zákazu a umlčení, řádek tabulky historie, jméno, popisky délek 15 → minuty,
   60 → hodiny, 1440 → dny, 90 → minuty, předvolby z katalogu a mezí, ověření dialogů umlčení
@@ -326,10 +371,13 @@ tlačítko vypnuté, stav údržby a násobku), `ui.admin.pick.*` (seznam předm
   sloupce akcí s vypnutými tlačítky a důvodem, výběr sankcí podle závažnosti a s pruhem cíle,
   „zrušit“ u umlčeného řádku a „Zrušit umlčení“ první ve výběru, řádek výsledku v liště karet,
   zákaz s viditelným „co chybí“, jantarové potvrzení umlčení a odpojení, další nové hlášení po
-  označení, vlastní seznam předmětů s ↑/↓ a Enter, „Ohlásit údržbu“ vypnuté při ohlášené údržbě,
-  „Vypnout ruční násobek“ vypnuté bez ručního násobku).
+  označení, M4.15: super režim podle serveru, zámek do odpovědi, „Vypnout vše“, otevření na kartě;
+  „Ohlásit údržbu“ vypnuté při ohlášené údržbě,
+  „Vypnout ruční násobek“ vypnuté bez ručního násobku; M4.13: výběr předmětu – řádek, ↑/↓ a Enter,
+  výbava jen po jednom kusu, kategorie šipkami, „Hledat ve všech kategoriích“, zapamatování).
 - Kolo 3 v čistých modulech: `rowSlots` (admin-model), `banMissing` / `muteMissing` /
   `kickMissing` (admin-sanctions), `nextNewAfterMark` (admin-bugs).
+- `ui/super-badge.test.ts` (M4.15: odznak, ikony, příkaz přepnutí).
 - `admin/admin-history.test.ts` (kolo 2: kontroly obou zpráv historie, stavy okna údržby,
   předvolby z katalogu a mezí).
 - `chat/chat-controller.test.ts` (tiché výsledky se do Systému nepíšou, sankce ano, trvalý zákaz

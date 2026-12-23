@@ -36,36 +36,39 @@ PRD §11), pravidla běhu (ta drží `locomotion`) ani přechody mezi zónami.
 
 ## Veřejné rozhraní (`index.ts`)
 
-| Export                                                        | Popis                                                                                                        |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `movementModule`                                              | Definice modulu pro `modules/registry.ts`.                                                                   |
-| `planMove(ctx, entity, target, options?)`                     | M3: totéž co `move_to` pro libovolnou entitu, volby `{ seq, speed, by, maxPathLengthM, allowPartial }`.      |
-| `stopMoving(ctx, entity, reason = 'halted')`                  | M3: zastaví jdoucí entitu (`movement.stopped`), vrací `true`; nešla-li, `false` bez události.                |
-| `setImmobile(world, entity, on, by)`                          | M3: přidá / odebere `Immobile { by }`. Rozběhnutou cestu sama nezastaví (volající volá `stopMoving`).        |
-| `MoveSpeed`, `Immobile`                                       | M3: komponenty `movement.speed { mps }` a `movement.immobile { by }`.                                        |
-| `MoveHold`, `setMoveHold(world, entity, by, held)`            | M4.9: komponenta `movement.hold { by: string[] }` (množina držitelů) a jediný zapisovatel; viz níže.         |
-| `isMoveHeld(world, entity)`                                   | M4.9: `true`, dokud entita má `MoveHold` (čte ho `combat` při útoku vsedě).                                  |
-| `SpeedFactor`, `speedFactorOf(world, entity)`                 | M4.5: komponenta `movement.speed_factor { factor }` a její hodnota (bez komponenty a u cizí entity 1).       |
-| `setSpeedFactor(ctx, entity, factor)`                         | M4.5: nastaví násobič (1 = odebrat) a přečasuje rozběhnutou cestu; `true`, jen když cestu přečasoval.        |
-| `SPEED_FACTOR_RANGE`                                          | M4.5: povolený rozsah násobiče `{ min: 0.1, max: 4 }`.                                                       |
-| `PlanMoveOptions`                                             | Typ voleb `planMove`.                                                                                        |
-| `MovePath`, `Waypoint`                                        | Komponenta `movement.path` a typ bodu `{ x, z }`.                                                            |
-| `isMoving(world, entity)`                                     | `true`, dokud má entita `MovePath`, nebo (M4.6) řídí a poslední krok ji posunul (`moving`).                  |
-| `Steer`, `steerStateOf(world, entity)`                        | M4.6: komponenta `movement.steer` a její pohled `SteerState` (bez času heartbeatu; bez komponenty null).     |
-| `steerVelocityOf(world, entity)`                              | M4.6: `{ vx, vz }` v m/s u entity, která řídí a posledním krokem se pohnula, jinak `null`.                   |
-| `stopSteering(ctx, entity, reason = 'superseded')`            | M4.6 (oprava po revizi): ukončí aktivní řízení (`movement.steer_ended`); volá ho `combat` při startu útoku.  |
-| `resetSteering(ctx, entity)`                                  | M4.6 (oprava po revizi): ukončí aktivní řízení (`superseded`) a odebere `Steer` (převzetí postavy).          |
-| `SteerPayload`, `SteerState`, `SteerEndReason`                | M4.6: payload `{ angle, seq }`, stav řízení a důvod konce (`released`, `expired`, `immobile`, `superseded`). |
-| `findPath(grid, start, goal, { maxNodes, maxCost? })`         | Čistá funkce A\* nad `NavGrid`, vrací buňky cesty a počet expanzí (pro moby v M3, sim-runner a testy).       |
-| `pathCostBound(maxLengthM, cellSizeM)`                        | Mez ceny mřížkové cesty pro `maxCost`: délka v buňkách × `GRID_PATH_SLACK` × 1000.                           |
-| `hasLineOfSight(grid, a, b)`                                  | Přímá viditelnost úsečky po buňkách (supercover).                                                            |
-| `smoothPath(grid, start, cells, goal)`                        | String pulling: z buněk A\* udělá málo rohových bodů.                                                        |
-| `truncatePath(points, maxLengthM)`                            | M4.2: začátek lomené čáry dlouhý přesně `maxLengthM` (bod řezu dopočítaný na úsečce), kratší = kopie.        |
-| `STEP_COST`                                                   | Celočíselné ceny kroku `{ straight: 1000, diagonal: 1414 }`.                                                 |
-| `MOVEMENT_COMMANDS`, `MOVEMENT_ERRORS`                        | Typy příkazů a kódy `reason`.                                                                                |
-| `MoveToPayload`, `StopPayload`, `StopReason`, `MovementError` | Typy payloadů; `StopReason` = `'arrived' \| 'stopped' \| 'halted'` (M3) \| `'steered'` (M4.6).               |
-| `PATH_SEARCH_SECTION`                                         | Sekce profileru `movement.path_search` (server z ní plní histogram `ronnage_path_search_duration_ms`).       |
-| `PathSearchLimits`, `PathSearchResult`, `PathSearchFailure`   | Typy vstupu a výsledku `findPath` (neúspěch: `unreachable` \| `too_far` \| `limit`).                         |
+| Export                                                        | Popis                                                                                                                                                                                              |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `movementModule`                                              | Definice modulu pro `modules/registry.ts`.                                                                                                                                                         |
+| `planMove(ctx, entity, target, options?)`                     | M3: totéž co `move_to` pro libovolnou entitu, volby `{ seq, speed, by, maxPathLengthM, allowPartial }`.                                                                                            |
+| `stopMoving(ctx, entity, reason = 'halted')`                  | M3: zastaví jdoucí entitu (`movement.stopped`), vrací `true`; nešla-li, `false` bez události.                                                                                                      |
+| `setImmobile(world, entity, on, by)`                          | M3: přidá / odebere `Immobile { by }`. Rozběhnutou cestu sama nezastaví (volající volá `stopMoving`).                                                                                              |
+| `MoveSpeed`, `Immobile`                                       | M3: komponenty `movement.speed { mps }` a `movement.immobile { by }`.                                                                                                                              |
+| `MoveHold`, `setMoveHold(world, entity, by, held)`            | M4.9: komponenta `movement.hold { by: string[] }` (množina držitelů) a jediný zapisovatel; viz níže.                                                                                               |
+| `isMoveHeld(world, entity)`                                   | M4.9: `true`, dokud entita má `MoveHold` (čte ho `combat` při útoku vsedě).                                                                                                                        |
+| `SpeedFactor`, `speedFactorOf(world, entity)`                 | M4.5: komponenta `movement.speed_factor { factor }` a její hodnota (bez komponenty a u cizí entity 1).                                                                                             |
+| `setSpeedFactor(ctx, entity, factor)`                         | M4.5: nastaví násobič (1 = odebrat) a přečasuje rozběhnutou cestu; `true`, jen když cestu přečasoval.                                                                                              |
+| `endRoute(ctx, entity, reason)`                               | M4.15: vzdá zbytek dlouhé cesty, rozdělaný úsek postava dojde (`movement.route_ended`). Volá ho `locomotion` po zásahu a `effects` při znehybnění (pavučina nemá poškození; postava zůstane stát). |
+| `prepareNavigation(content, zoneId)`                          | M4.15: předem postaví průchozí oblasti a hrubý graf zóny (server při startu zóny).                                                                                                                 |
+| `findRoute`, `routeLength`, `legTarget`                       | M4.15: čisté funkce nad hrubým grafem (A\* přes uzly, odhad délky, cíl dalšího úseku).                                                                                                             |
+| `PathRoute`, `RouteInfo`, `RouteEndCause`                     | M4.15: zbytek dlouhé cesty v `MovePath.route`, jeho podoba v událostech a důvod konce.                                                                                                             |
+| `PlanMoveOptions`                                             | Typ voleb `planMove`.                                                                                                                                                                              |
+| `MovePath`, `Waypoint`                                        | Komponenta `movement.path` a typ bodu `{ x, z }`.                                                                                                                                                  |
+| `isMoving(world, entity)`                                     | `true`, dokud má entita `MovePath`, nebo (M4.6) řídí a poslední krok ji posunul (`moving`).                                                                                                        |
+| `Steer`, `steerStateOf(world, entity)`                        | M4.6: komponenta `movement.steer` a její pohled `SteerState` (bez času heartbeatu; bez komponenty null).                                                                                           |
+| `steerVelocityOf(world, entity)`                              | M4.6: `{ vx, vz }` v m/s u entity, která řídí a posledním krokem se pohnula, jinak `null`.                                                                                                         |
+| `stopSteering(ctx, entity, reason = 'superseded')`            | M4.6 (oprava po revizi): ukončí aktivní řízení (`movement.steer_ended`); volá ho `combat` při startu útoku.                                                                                        |
+| `resetSteering(ctx, entity)`                                  | M4.6 (oprava po revizi): ukončí aktivní řízení (`superseded`) a odebere `Steer` (převzetí postavy).                                                                                                |
+| `SteerPayload`, `SteerState`, `SteerEndReason`                | M4.6: payload `{ angle, seq }`, stav řízení a důvod konce (`released`, `expired`, `immobile`, `superseded`).                                                                                       |
+| `findPath(grid, start, goal, { maxNodes, maxCost? })`         | Čistá funkce A\* nad `NavGrid`, vrací buňky cesty a počet expanzí (pro moby v M3, sim-runner a testy).                                                                                             |
+| `pathCostBound(maxLengthM, cellSizeM)`                        | Mez ceny mřížkové cesty pro `maxCost`: délka v buňkách × `GRID_PATH_SLACK` × 1000.                                                                                                                 |
+| `hasLineOfSight(grid, a, b)`                                  | Přímá viditelnost úsečky po buňkách (supercover).                                                                                                                                                  |
+| `smoothPath(grid, start, cells, goal)`                        | String pulling: z buněk A\* udělá málo rohových bodů.                                                                                                                                              |
+| `truncatePath(points, maxLengthM)`                            | M4.2: začátek lomené čáry dlouhý přesně `maxLengthM` (bod řezu dopočítaný na úsečce), kratší = kopie.                                                                                              |
+| `STEP_COST`                                                   | Celočíselné ceny kroku `{ straight: 1000, diagonal: 1414 }`.                                                                                                                                       |
+| `MOVEMENT_COMMANDS`, `MOVEMENT_ERRORS`                        | Typy příkazů a kódy `reason`.                                                                                                                                                                      |
+| `MoveToPayload`, `StopPayload`, `StopReason`, `MovementError` | Typy payloadů; `StopReason` = `'arrived' \| 'stopped' \| 'halted'` (M3) \| `'steered'` (M4.6).                                                                                                     |
+| `PATH_SEARCH_SECTION`                                         | Sekce profileru `movement.path_search` (server z ní plní histogram `ronnage_path_search_duration_ms`).                                                                                             |
+| `PathSearchLimits`, `PathSearchResult`, `PathSearchFailure`   | Typy vstupu a výsledku `findPath` (neúspěch: `unreachable` \| `too_far` \| `limit`).                                                                                                               |
 
 ## Komponenty
 
@@ -120,7 +123,9 @@ vzdálenost (krok 4), všechno ostatní kolem délky cesty je `detour`.
    rozpočet zóny, žádná událost, řízení zůstane, jak bylo. Týká se vlastního `move_to`
    i přibližovacích cest `combat` a `loot`, takže odmítnutý záměr postavu nikdy nezvedne.
 3. Cíl mimo obdélník zóny (`isInsideZone`) → `out_of_bounds`.
-4. Přímá vzdálenost pozice → cíl > `max_target_distance_m` → `too_far`.
+4. Přímá vzdálenost pozice → cíl > `max_target_distance_m` → `too_far`. M4.15: s `allowRoute`
+   (vlastní `move_to`) a obsahem `route` platí místo toho `route.max_length_m` a kroky 9–11
+   nahrazuje [dlouhá cesta](#dlouhé-cesty-m415-adr-0048).
 5. `goal = nearestWalkable(grid, x, z, snap_radius_m)`; `null` → `blocked`.
 6. Pozice → `goal` < 0,01 m: `{ ok: true }` bez hledání. Pokud entita šla, odebere se `MovePath`
    a emituje `movement.stopped { reason: 'arrived' }`. Jinak se nestane nic (žádná událost).
@@ -558,3 +563,54 @@ a `Immobile` se navzájem neruší.
   se stejným výsledkem; náhodné mřížky s překážkami a mezemi ceny; okraj mřížky a strop uzlů;
   mřížka 1100² vyžaduje `maxCost` a alokuje jen okno), `travel/travel.test.ts` (teleport při
   cestě a oživení).
+
+## Dlouhé cesty (M4.15, ADR 0048)
+
+Kód `route.ts` (čisté funkce), `api.ts` (`planRoute`, `planLeg`, `extendRoute`, `endRoute`) a systém
+`movement.route`. Platí jen pro vlastní `move_to` (`allowRoute: true`) a jen když má obsah nepovinnou
+část `balance.movement.route`; bez ní, pro boj, AI i kořist zůstávají limity z M4.2.
+
+**Plánování** (po kroku 8):
+
+1. A\* přes `spatial.routeGraph` od uzlu postavy k uzlu cíle. Uzly se platí ze stejného kreditu
+   postavy a rozpočtu zóny jako přesné hledání (nedostatek = `busy`). Nenajde-li se, `unreachable`;
+   odhad délky nad `max_length_m` = `too_far`.
+2. Cíl do `max_target_distance_m` vzdušnou čarou a do `direct_length_m` po trase dostane jedno přesné
+   hledání jako dřív. Když narazí na limit délky nebo počtu bodů, pokračuje se bodem 3.
+3. Jinak první **úsek**: přesná cesta k nejvzdálenějšímu uzlu trasy do
+   `min(max_path_length_m, max(leg_min_m, rychlost × leg_s))`, nejméně k dalšímu uzlu, nebo rovnou
+   k cíli. Zbytek nese `MovePath.route {goal, nodes, next, remainingM}` (`remainingM` = odhad od
+   posledního bodu cesty k cíli).
+
+**Navazování** (`movement.route`, fáze `update`, pořadí 2, entity vzestupně): když do konce úseku zbývá
+nejvýš `max(refill_min_m, rychlost × refill_s)`, naplánuje se další z bodu `overlap_m` před postavou
+(nejméně čtvrtina té vzdálenosti, aby při vysoké rychlosti spoj ležel i před postavou v klientovi),
+konec cesty za tím bodem se nahradí a vydá se `movement.extended` se stejným `seq`. Postava tedy nikdy
+neprochází středem dlaždice a na spojích se nezastaví. `busy` se zkouší každý tick znovu, v posledním
+ticku úseku ještě jednou s `search_nodes_when_busy` uzly bez ohledu na kredit; když ani to nevyjde,
+`endRoute('interrupted')`.
+
+**Konec trasy.** Trasa je součást `MovePath`, takže ji bez zvláštních pravidel a bez události ukončí
+vše, co cestu nahradí nebo odebere: `stop`, nový záměr řízení, nová cesta (i přiblížení k boji
+a ke kořisti), sesílání, posazení, smrt, přesun. Zásah (i minutý, rozdaný i schytaný) ukončí jen
+trasu: `locomotion` volá `endRoute(…, 'combat')`, postava dojde rozdělaný úsek a vlastník dostane
+`route_ended`. Znehybnění (pavučina bez poškození) zavolá totéž z `effects` a postava zůstane stát.
+Přečasování (`setSpeedFactor`) trasu zachová.
+
+Postavu nesmí vést dál stránka, která o cestě neví: `ZoneRoom` při převzetí postavy a na začátku
+bojového setrvání zařadí `movement.stop` (`endOwnWalk`; sesílající postavu nechá být, ta stojí a `stop`
+by sesílání přerušil). Obnovené spojení cestu nechává, táž stránka její `seq` zná.
+
+**Události:** `movement.started`, `movement.retimed` a `movement.extended` nesou `route {x, z, remainingM}`
+(tady `remainingM` = odhad od prvního bodu události), poslední úsek ho nemá; `movement.route_ended
+{entity, seq, reason: combat|interrupted, x, z, tick}`. Sekce profileru `movement.route_search`.
+
+**Rychlost** (M4.15): meze násobiče a skládání zdrojů jsou `SPEED_FACTOR_LIMITS` (0,1–6)
+a `composeSpeedMps` v `@ronnage/shared/speed.ts`, stejný výraz používá předpověď klienta. Zdroje
+v pořadí `effects`, `gm` (super režim), `locomotion`.
+
+**Testy:** `route.test.ts` (bludiště 400 × 300 m s ostrůvkem a otevřená zóna 1000 × 600 m: krátký
+cíl beze změny, daleký cíl přes více úseků a přesný příchod, délka do 10 % od nejkratší, bez
+zastavení při 5, 9 a 27 m/s, `unreachable`, `too_far`, `busy`, start z blokované buňky, starý obsah, každý
+způsob zrušení, `endRoute`, přečasování, čekání na kredit, 100 chodců, determinismus), skutečná mapa
+v `tools/sim-runner/src/detour.test.ts`, invariant `route_state_valid` ve všech scénářích.

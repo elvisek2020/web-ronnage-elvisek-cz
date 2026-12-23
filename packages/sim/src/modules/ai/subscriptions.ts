@@ -1,20 +1,33 @@
 import type { EventBus, SimContext } from '../../core';
-import { startAutoAttack } from '../combat';
 import { InZone, Position } from '../spatial';
 import { Mob, mobTemplateOf } from '../spawn';
 import { isAlive } from '../vitals';
 import { Brain } from './components';
-import { distance, engage, haltWander, shouldFlee, startFlee, writeBrain } from './helpers';
+import {
+  distance,
+  engage,
+  shouldEvade,
+  shouldScare,
+  startEvade,
+  startScare,
+  writeBrain,
+} from './helpers';
 
 /**
  * M3.md §5.6: a spawned mob gets a Brain (staggered think time, first stroll after a random
  * pause); an idle mob that is hit fights back (passive and aggressive alike). Death and the end of
  * an auto-attack are picked up by the next think.
  *
- * M7 (M7.md §6.3): a hit that leaves a mob with `ai.flee` at or below `hp_pct` makes it flee; a hit
- * on a mob with `ai.pack_call` makes idle living mobs of the same template within `radius_m` attack
- * the source (ascending id); `skills.taunted` switches the mob's fight to the taunter; a `debuff` or
- * `dot` applied by another entity engages an idle mob like a hit. A fleeing mob ignores all of it.
+ * M7 (M7.md §6.3), M4.13 (M4.13.md §2.3, ADR 0046): every hit is remembered (`provokedAtMs`); a hit
+ * on a mob at full health starts a new fight (`scared` cleared); a hit engages an idle mob and an
+ * ordinary returning one near its home, and a scared mob turns back to its last attacker; a hit that
+ * leaves a mob with `ai.flee` at or below `hp_pct` scares it once per fight. A hit on a mob with
+ * `ai.pack_call` makes idle living mobs of the same template within `radius_m` attack the source
+ * (ascending id); `skills.taunted` switches the mob's fight to the taunter (it ends a scare); a
+ * `debuff` or `dot` applied by another entity engages an idle or returning mob like a hit.
+ *
+ * M4.13: an own swing is remembered (`struckAtMs`); a chase that ends because no way leads to a much
+ * weaker enemy makes the mob evade (`shouldEvade`).
  */
 export function subscribeAi(bus: EventBus, ctx: SimContext): void {
   const { world, clock, rng, content } = ctx;
@@ -32,31 +45,52 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
       nextWanderMs,
       enemy: null,
       fleeUntilMs: 0,
+      scared: false,
+      provokedAtMs: Number.NEGATIVE_INFINITY,
+      struckAtMs: Number.NEGATIVE_INFINITY,
+      evading: false,
     });
   });
 
-  bus.on('vitals.damaged', ({ entity, source, hp }) => {
-    const brain = world.get(entity, Brain);
-    if (!brain || brain.state !== 'idle') return;
-    // The killing hit: the mob is about to die, no point in starting a fight.
-    if (hp <= 0 || !isAlive(world, entity)) return;
-    if (source === null || !isAlive(world, source)) return;
-    if (!mobTemplateOf(world, content, entity)) return;
-    const result = startAutoAttack(ctx, entity, source);
-    if (!result.ok) return;
-    haltWander(ctx, entity);
-    writeBrain(ctx, entity, { ...brain, state: 'engaged', enemy: source });
+  bus.on('combat.attack_resolved', ({ src }) => {
+    const brain = world.get(src, Brain);
+    if (brain) writeBrain(ctx, src, { ...brain, struckAtMs: clock.nowMs });
   });
 
-  // M7: flee at low HP (after the fight-back above, so a first hit can engage and flee at once).
-  bus.on('vitals.damaged', ({ entity, source, hp }) => {
-    if (hp <= 0) return;
+  bus.on('combat.auto_attack_stopped', ({ entity, target, unreachable }) => {
+    if (unreachable !== true) return;
     const brain = world.get(entity, Brain);
-    if (!brain || (brain.state !== 'idle' && brain.state !== 'engaged')) return;
     const template = mobTemplateOf(world, content, entity);
-    if (!template || !shouldFlee(ctx, entity, template)) return;
-    const from = source !== null && world.exists(source) ? world.get(source, Position) : undefined;
-    writeBrain(ctx, entity, startFlee(ctx, entity, brain, template, from ?? null));
+    if (!brain || brain.state !== 'engaged' || !template) return;
+    if (!shouldEvade(ctx, brain, template, target)) return;
+    writeBrain(ctx, entity, startEvade(ctx, entity, brain, template));
+  });
+
+  bus.on('vitals.damaged', ({ entity, source, amount, hp, maxHp }) => {
+    const before = world.get(entity, Brain);
+    // The killing hit: the mob is about to die, no point in starting a fight.
+    if (!before || hp <= 0 || !isAlive(world, entity)) return;
+    const template = mobTemplateOf(world, content, entity);
+    if (!template) return;
+    const attacker = source !== null && source !== entity && isAlive(world, source) ? source : null;
+    // M4.13: the bookkeeping of the fight comes first, the decisions below read it.
+    const fresh = hp + amount >= maxHp;
+    if (attacker !== null || (fresh && before.scared)) {
+      writeBrain(ctx, entity, {
+        ...before,
+        scared: fresh ? false : before.scared,
+        struckAtMs: fresh ? clock.nowMs : before.struckAtMs,
+        provokedAtMs: attacker !== null ? clock.nowMs : before.provokedAtMs,
+        // A scared mob turns back to whoever hit it last.
+        enemy: attacker !== null && before.state === 'fleeing' ? attacker : before.enemy,
+      });
+    }
+    if (attacker !== null) engage(ctx, entity, attacker, ['idle', 'returning']);
+    // The scare comes after the fight-back, so a first big hit can engage and scare at once.
+    const brain = world.require(entity, Brain);
+    if (brain.state !== 'idle' && brain.state !== 'engaged') return;
+    if (!shouldScare(ctx, entity, brain, template)) return;
+    writeBrain(ctx, entity, startScare(ctx, entity, brain, template, attacker ?? brain.enemy));
   });
 
   // M7: pack call - the hit mob alerts idle mates of the same template (also on the killing hit).
@@ -73,18 +107,18 @@ export function subscribeAi(bus: EventBus, ctx: SimContext): void {
       if (world.get(other, InZone)?.zoneId !== zoneId) continue;
       const p = world.require(other, Position);
       if (distance(position.x, position.z, p.x, p.z) > call.radius_m) continue;
-      engage(ctx, other, source, true);
+      engage(ctx, other, source, ['idle']);
     }
   });
 
   bus.on('skills.taunted', ({ src, mob }) => {
-    engage(ctx, mob, src, false);
+    engage(ctx, mob, src, ['idle', 'engaged', 'returning', 'fleeing']);
   });
 
   bus.on('effects.applied', ({ entity, source, kind }) => {
     if (kind !== 'debuff' && kind !== 'dot') return;
     if (source === null || source === entity) return;
     if (!mobTemplateOf(world, content, entity)) return;
-    engage(ctx, entity, source, true);
+    engage(ctx, entity, source, ['idle', 'returning']);
   });
 }

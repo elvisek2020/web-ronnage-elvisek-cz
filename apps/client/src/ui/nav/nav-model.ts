@@ -9,7 +9,6 @@ import type { ZoneInfo } from '@ronnage/protocol';
 import { zoneGuideOf } from '../../world-guide';
 import { AreaTracker, type AreaUpdate } from './area-tracker';
 import {
-  clearFog,
   createFog,
   encodeFog,
   loadFogGrid,
@@ -121,6 +120,11 @@ export class NavModel {
     });
   }
 
+  /** M4.15: the character stands somewhere else now: its area counts with the next fix. */
+  relocated(): void {
+    this.tracker.reset();
+  }
+
   /** One nav tick: area tracking, fog reveal, throttled fog save. */
   tick(pose: { x: number; z: number } | null, nowMs: number): AreaUpdate<WorldGuideArea> {
     if (!this.zoneInfo || !pose) return { current: this.tracker.area, entered: null };
@@ -136,19 +140,6 @@ export class NavModel {
   /** Writes the fog now when it changed (leaving the world, zone change). */
   flush(nowMs: number): void {
     if (this.fogDirty) this.saveFog(nowMs);
-  }
-
-  /** "Zapomenout prozkoumaná místa": empty fog, the stored value removed. */
-  forgetFog(): void {
-    if (!this.fogGrid || !this.zoneInfo) return;
-    clearFog(this.fogGrid);
-    this.fogDirty = false;
-    this.fogVersion++;
-    if (
-      this.storage &&
-      !safeRemove(this.storage, fogStorageKey(this.characterId, this.zoneInfo.id))
-    )
-      this.storage = null;
   }
 
   /** Sets the pin of this character and zone (clamped into the zone). */

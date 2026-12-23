@@ -64,8 +64,10 @@ import { VisualsSchema } from './visuals';
  * `respawn_points`; area `discover` and `vista`; optional `balance.world` and
  * `balance.ai.dormancy`; asset load group `region`; optional `visuals.atmosphere`. The 1024 m zone
  * itself needs no format change (`MAX_ZONE_EXTENT_M` was 1024 since M2).
+ * v12 (M4.13, docs/milestones/M4.13.md §2): new REQUIRED `balance.ai.chase {provoked_s,
+ * max_leash_factor, evade_after_s, evade_level_gap}`; optional mob `ai.leash_reset`; mob `ai.flee.distance_m` at most 12 (was 40).
  */
-export const CONTENT_FORMAT_VERSION = 11;
+export const CONTENT_FORMAT_VERSION = 12;
 
 /** Supported locales; `cs` is the only one in MVP. */
 export const LOCALES = ['cs'] as const;

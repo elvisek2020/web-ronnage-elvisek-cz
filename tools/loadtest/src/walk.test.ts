@@ -119,6 +119,50 @@ describe('WalkController', () => {
     expect(walk.counters.paths).toBe(1);
   });
 
+  it('M4.15: follows a long walk over its legs to the destination', () => {
+    const { walk } = controller();
+    const route = { x: 400, z: 140, remainingM: 330 };
+    const moving = { ...standing, moving: true };
+    walk.tick(1000, standing);
+    walk.onPath(1100, { ...path(1), route });
+    walk.tick(1200, moving);
+    walk.onPath(9000, { ...path(1), extended: true, route: { ...route, remainingM: 200 } });
+    // Long after the eta of the first leg the bot still walks.
+    walk.tick(30_000, moving);
+    expect(walk.state).toBe('walking');
+    walk.onPath(40_000, { ...path(1), extended: true });
+    walk.tick(41_000, { x: 400, z: 140, moving: false });
+    expect(walk.state).toBe('idle');
+    expect(walk.counters).toMatchObject({
+      paths: 1,
+      routes: 1,
+      legs: 2,
+      routesArrived: 1,
+      routesStuck: 0,
+      routeEnded: {},
+    });
+  });
+
+  it('M4.15: tells a stop on the way from a route the server or the bot gave up', () => {
+    const route = { x: 400, z: 140, remainingM: 330 };
+    const stopAfter = (end: (walk: WalkController) => void) => {
+      const { walk } = controller();
+      walk.tick(1000, standing);
+      walk.onPath(1100, { ...path(1), route });
+      walk.tick(1200, { ...standing, moving: true });
+      end(walk);
+      walk.tick(5000, standing);
+      expect(walk.state).toBe('idle');
+      return walk.counters;
+    };
+    expect(stopAfter(() => {})).toMatchObject({ routesStuck: 1, routesArrived: 0 });
+    expect(stopAfter((walk) => walk.onRouteEnded('combat'))).toMatchObject({
+      routesStuck: 0,
+      routeEnded: { combat: 1 },
+    });
+    expect(stopAfter((walk) => walk.forgetGoal())).toMatchObject({ routesStuck: 0 });
+  });
+
   it('counts a missing answer and idles again', () => {
     const { walk } = controller();
     walk.tick(1000, standing);

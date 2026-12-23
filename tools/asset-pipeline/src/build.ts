@@ -108,8 +108,13 @@ async function packArchives(
   usedSources: ReadonlySet<string>,
 ): Promise<AssetPack['archives']> {
   const evidence = parseEvidence(
-    await readFile(join(EVIDENCE_DIR, `${pack.evidence}.txt`), 'utf8'),
+    await readFile(
+      join(pack.own === true ? LICENSES_DIR : EVIDENCE_DIR, `${pack.evidence}.txt`),
+      'utf8',
+    ),
   );
+  if (pack.own === true) return ownArchives(packId, evidence, usedSources);
+  if (pack.vendor === undefined) throw new Error(`${packId}: no vendor folder`);
   const vendor = join(VENDOR_DIR, pack.vendor);
   const out = new Map<string, string>();
   const record = (hash: string, label: string): void => {
@@ -132,6 +137,34 @@ async function packArchives(
     .map(([file, hash]) => ({ file, sha256: hash }));
 }
 
+/** M4.15: source files of an own pack; they are not in the repo, the evidence holds their sha256. */
+export function ownArchives(
+  packId: string,
+  evidence: readonly { file: string; sha256: string }[],
+  usedSources: ReadonlySet<string>,
+): AssetPack['archives'] {
+  return [...usedSources].sort().map((file) => {
+    const entry = evidence.find((e) => e.file === file);
+    if (!entry) throw new Error(`${packId}: ${file} is not in the evidence`);
+    return { file, sha256: entry.sha256 };
+  });
+}
+
+/** Manifest entry of a used pack. */
+export function packEntry(pack: PackRecipe, archives: AssetPack['archives']): AssetPack {
+  return {
+    title: pack.title,
+    author: pack.author,
+    url: pack.url,
+    license: pack.license,
+    license_quote: pack.license_quote,
+    downloaded: pack.downloaded,
+    archives,
+    evidence: `licenses/${pack.evidence}.txt`,
+    ...(pack.own === true ? { own: true as const } : {}),
+  };
+}
+
 async function readPreviousManifest(): Promise<AssetManifest | undefined> {
   try {
     return AssetManifestSchema.parse(parse(await readFile(MANIFEST_FILE, 'utf8')));
@@ -140,7 +173,7 @@ async function readPreviousManifest(): Promise<AssetManifest | undefined> {
   }
 }
 
-async function formatYaml(text: string, file: string): Promise<string> {
+export async function formatYaml(text: string, file: string): Promise<string> {
   const require = createRequire(join(REPO_ROOT, 'package.json'));
   type Prettier = {
     format(source: string, options: Record<string, unknown>): Promise<string>;
@@ -183,6 +216,7 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
     if (!pack) throw new Error(`unknown pack ${packId}`);
     let source = sources.get(packId);
     if (!source) {
+      if (pack.vendor === undefined) throw new Error(`${packId}: no vendor folder`);
       source = await openSource(join(VENDOR_DIR, pack.vendor));
       sources.set(packId, source);
     }
@@ -254,16 +288,7 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
     const pack = packs[packId];
     if (!pack) continue;
     const used = usedByPack.get(packId) ?? new Set<string>();
-    manifestPacks[packId] = {
-      title: pack.title,
-      author: pack.author,
-      url: pack.url,
-      license: pack.license,
-      license_quote: pack.license_quote,
-      downloaded: pack.downloaded,
-      archives: await packArchives(packId, pack, used),
-      evidence: `licenses/${pack.evidence}.txt`,
-    };
+    manifestPacks[packId] = packEntry(pack, await packArchives(packId, pack, used));
   }
 
   const manifest = AssetManifestSchema.parse({
@@ -278,6 +303,8 @@ export async function buildAssets(options: BuildOptions): Promise<BuildReport> {
   for (const pack of Object.values(manifestPacks)) {
     const name = pack.evidence.replace(/^licenses\//, '');
     keepLicenses.add(name);
+    // The evidence of the project's own work lives only in content/licenses/ (M4.15).
+    if (pack.own === true) continue;
     const text = await readFile(join(EVIDENCE_DIR, name), 'utf8');
     await writeFile(join(LICENSES_DIR, name), text);
   }

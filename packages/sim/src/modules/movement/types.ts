@@ -82,7 +82,8 @@ export const MOVEMENT_ERRORS = {
   out_of_bounds: 'out_of_bounds',
   /**
    * Straight line farther than `max_target_distance_m` (M4.2: only this; path length problems are
-   * `detour`).
+   * `detour`). M4.15, own `move_to` with `balance.movement.route`: the straight line or the coarse
+   * route is longer than `route.max_length_m` (in practice never).
    */
   too_far: 'too_far',
   /**
@@ -140,4 +141,21 @@ export interface PlanMoveOptions {
    * (`movement.started.partial = true`) instead of refusing. Default false (combat, AI).
    */
   allowPartial?: boolean;
+  /**
+   * M4.15 (ADR 0048), player `move_to` only: with `balance.movement.route` a target that one exact
+   * search does not cover is reached over a coarse route, refined leg by leg while walking
+   * (`MovePath.route`). `allowPartial` then has no effect. Default false (combat, AI, loot).
+   */
+  allowRoute?: boolean;
 }
+
+/** M4.15: destination of a long walk as events carry it. */
+export interface RouteInfo {
+  x: number;
+  z: number;
+  /** Estimated metres from the first point of the event's `points` to the destination. */
+  remainingM: number;
+}
+
+/** M4.15: why the rest of a long walk was given up (protocol `RouteEndReason`). */
+export type RouteEndCause = 'combat' | 'interrupted';
