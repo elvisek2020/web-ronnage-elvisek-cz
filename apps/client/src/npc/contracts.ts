@@ -14,7 +14,8 @@ import type { PickCandidate } from '../util/targeting';
  * Mark above a head (M6-UI.md §6): new story / side / daily quest, hand in here, running, not
  * available yet. M6 accepts the call and draws nothing; M6.1 draws.
  */
-export type NpcMark = 'main' | 'side' | 'daily' | 'ready' | 'active' | 'soon';
+export type NpcMark =
+  'main' | 'main_run' | 'side' | 'daily' | 'daily_run' | 'ready' | 'active' | 'soon';
 
 export interface GroundPoint {
   readonly x: number;
@@ -87,14 +88,25 @@ export interface DialogueHost {
    * `keys` gets every key press of the window first; true = handled. `Esc` closes the page.
    */
   openPage(element: HTMLElement, keys: (event: KeyboardEvent) => boolean): void;
-  /** Back to the greeting with fresh rows (no-op without a page). */
-  closePage(): void;
+  /**
+   * Back to the greeting with fresh rows (no-op without a page). M6.1: `say` = localised words the
+   * person says instead of the greeting (works without a page, too).
+   */
+  closePage(say?: string): void;
+  /** M6.1: the rows of the extension changed; a page or the focus stays as it is. */
+  refresh(): void;
+  /** M6.1: the talk is over, like the last row („Měj se“). */
+  leave(): void;
+  /** M6.1: focus on a control of the page, but never out of a text the player is writing. */
+  focus(element: HTMLElement | null | undefined): void;
 }
 
 export interface DialogueExtension {
   /** Asked whenever the greeting is drawn; order = order on screen. */
   rows(npcId: string): DialogueRow[];
   open(rowId: string, host: DialogueHost): void;
+  /** M6.1: the window of a person opened; returns what to do when it closes. */
+  attach?(npcId: string, host: DialogueHost): () => void;
 }
 
 /** Items a running quest needs: badge, unticked in the sale list, a question before a sale. */

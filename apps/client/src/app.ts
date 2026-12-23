@@ -29,6 +29,9 @@
  * M6 (docs/milestones/M6.md §12, ADR 0049): people (`NpcWorld`: click, right click or `G` →
  * `npc_interact`), the dialogue and trade windows (`ui/npc` `createNpcWindows`), exclusive with the
  * character window and the skill book. Both close on `self`, death and leaving.
+ * M6.1 (docs/milestones/M6.1.md §9, ADR 0051): quests: `ui/quests` `createQuestsUi` (store, dialogue
+ * pages, tracker, window „Úkoly“ on `J`, completion moments) and `render/quest-world.ts` (marks, objects).
+ * The window is one more of the exclusive ones.
  * Wires the API client, the session, the zone connection, the 3D view and the overlay screens.
  * The client only renders and sends intents; every rule is checked again by the server.
  */
@@ -62,6 +65,7 @@ import {
   type XpGainMessage,
   type ZoneInfo,
 } from '@ronnage/protocol';
+import type { CollisionGrid } from '@ronnage/shared';
 import { isApiError, type ApiClient } from './api';
 import { createNullGameAudio, type GameAudio } from './audio';
 import type { ErrorBuffer } from './diagnostics/error-buffer';
@@ -110,6 +114,7 @@ import {
 } from './ui/character-window';
 import { viewShiftFor } from './ui/character-window/character-window-model';
 import { talkShift } from './npc/talk-view';
+import type { Buyer } from './shop/shop-model';
 import { createCharacterPreview, type CharacterPreviewSubject } from './render/character-preview';
 import { equippedGearOf } from './render/figures/appearance-render';
 import { firstEmptySlot } from './ui/skill-book-model';
@@ -220,9 +225,22 @@ import { RouteTarget } from './route-target'; // M4.15
 import { createSuperBadge, type SuperBadge } from './ui/super-badge'; // M4.15
 // M6: people, dialogue, shops.
 import { MutationBudget } from './inventory/mutation-budget';
-import { bakedNpcGuide } from './npc/npc-guide';
+import { mapWalkPoint } from './npc/map-walk';
+import { bakedNpcGuide, npcsOfZone } from './npc/npc-guide';
 import { attachNpcWorld, type NpcWorld } from './render/npc-world';
+import { InventoryModel } from './inventory/inventory-model';
 import { createNpcWindows, type NpcWindowsLayer } from './ui/npc';
+// M6.1: quests.
+import type { QuestWorld } from './quests/contracts';
+import { loadQuestCatalog } from './quests/quest-catalog';
+import { QuestLogStore } from './quests/quest-store';
+import { QuestWords } from './quests/quest-text';
+import { QuestTracking, trackingKey } from './quests/quest-tracking';
+import { QuestUseCast } from './quests/use-cast';
+import { attachQuestWorld } from './render/quest-world';
+import { createAreaBannerView } from './ui/nav/area-banner-view';
+import { questGoals } from './ui/nav/quest-map';
+import { createQuestsUi, type QuestsUi } from './ui/quests/quests-ui';
 
 export interface AppDeps {
   t: Translate;
@@ -377,6 +395,10 @@ interface ActiveWorld {
   superBadge: SuperBadge;
   /** M6: conversation, trades and their two windows. */
   npc: NpcWindowsLayer;
+  /** M6.1: quests: store, window, tracker; the part in the 3D world; the channel at an object. */
+  quests: QuestsUi;
+  questWorld: QuestWorld;
+  questCast: QuestUseCast;
 }
 
 const LOADING: FormError = { i18nKey: 'ui.loading' };
@@ -438,6 +460,8 @@ export class App {
   private pageVisible = true;
   /** M4.5: `performance.now()` of the last minimap move. */
   private lastMapMoveMs = Number.NEGATIVE_INFINITY;
+  /** M6.1: collision grid of the zone, for clicks on the maps (`mapWalkPoint`); null until loaded. */
+  private mapGrid: CollisionGrid | null = null;
   /** M4.6: which `steer` messages the movement keys produce. */
   private readonly steer = new SteerController();
   private steerInput: SteerInput | null = null;
@@ -510,6 +534,7 @@ export class App {
         // M7: slot key hints (M4.9: 1–9, 0) and the skill book key of the empty slot hint.
         active.hud.combat.setSkillContext(this.slotKeyContext(next.controls.bindings));
         active.hud.hudMenu.setKeys(next.controls.bindings); // M4.11: window button tooltips
+        active.quests.setKey(this.questKey(next.controls.bindings)); // M6.1
       }
       if (
         next.controls.bindings !== before.controls.bindings ||
@@ -684,6 +709,7 @@ export class App {
       skillBookOpen: active?.skillBook.shown === true,
       shopLayer: active?.npc.shopLayer ?? null,
       dialogueOpen: active?.npc.dialogueOpen === true,
+      questLayer: active?.quests.asking ? 'question' : active?.quests.isOpen ? 'window' : null, // M6.1
       hasTarget:
         active !== null && !active.dead && active.targetId !== null && active.connection.connected,
       // The count field of the shop is part of its window.
@@ -702,6 +728,10 @@ export class App {
       case 'back_to_talk':
       case 'close_dialogue':
         active?.npc.escape();
+        return true;
+      case 'close_quest_question': // M6.1
+      case 'close_quests':
+        active?.quests.escape();
         return true;
       case 'close_skill_book':
         this.toggleSkillBook();
@@ -775,6 +805,12 @@ export class App {
     });
   }
 
+  /** The player did something else: the walk to a person (M6) or to an object (M6.1) is over. */
+  private otherIntent(active: ActiveWorld): void {
+    active.npc.controller.otherIntent();
+    active.questWorld.cancelIntent();
+  }
+
   /** The joined world while the own character is alive (movement and combat input allowed). */
   private aliveWorld(): ActiveWorld | null {
     const active = this.active;
@@ -831,7 +867,7 @@ export class App {
     if (!active.connection.send('attack', { entityId: id, seq })) return;
     this.attackIntent.markSent(id);
     active.route.other(); // M4.15: refused or in reach = the walk goes on until the server ends it
-    active.npc.controller.otherIntent(); // M6
+    this.otherIntent(active); // M6
     this.moveSeq = seq;
     this.deps.world?.expectPath(seq);
   }
@@ -848,7 +884,7 @@ export class App {
     if (!active.connection.send('waystone_travel', waystoneTravelPayload(to, seq))) return false;
     this.attackIntent.superseded();
     active.route.other(); // M4.15
-    active.npc.controller.otherIntent(); // M6
+    this.otherIntent(active); // M6
     this.moveSeq = seq;
     return true;
   }
@@ -883,6 +919,11 @@ export class App {
     const active = this.aliveWorld();
     if (!active) return;
     if (this.npcWorld.interact(entityId)) return;
+    const object = active.questWorld.refOfPickId(entityId); // M6.1
+    if (object) {
+      active.questWorld.interact(object);
+      return;
+    }
     if (active.inventory.loot.has(entityId)) this.pickupAt(entityId);
     else this.selectTarget(entityId);
   }
@@ -897,6 +938,8 @@ export class App {
     if (!active) return null;
     const person = this.npcWorld.classify(entityId);
     if (person) return person;
+    // M6.1: an object of a quest is used like a person is talked to: either button.
+    if (active.questWorld.refOfPickId(entityId)) return { id: entityId, kind: 'npc', dead: false };
     // M5 §10.6: a ground drop (`state.loot`); its id never collides with a mob or player.
     if (active.inventory.loot.has(entityId)) return { id: entityId, kind: 'loot', dead: false };
     const mob = active.mobs.get(entityId);
@@ -934,7 +977,7 @@ export class App {
     // steering heartbeat keeps a dead intent alive (a new key press stands up, ADR 0025 §8).
     if (sit) this.takeOverFromKeys(active);
     if (!active.connection.send('sit', { sit })) return;
-    active.npc.controller.otherIntent(); // M6
+    this.otherIntent(active); // M6
     if (sit) this.attackIntent.superseded();
     // M4.9: from now on a click or a held key is a valid "stand up, then walk" sequence.
     else if (active.sitState?.sitting === true) active.standPending = true;
@@ -951,6 +994,7 @@ export class App {
     // M6: the shop has the bag itself; otherwise the talk ends.
     if (from === 'bag' && active.npc.focusBag()) return;
     active.npc.controller.close();
+    active.quests.close(); // M6.1
     const { characterWindow, skillBook } = active;
     const opened =
       from === 'button' ? characterWindow.toggleWindow() : characterWindow.toggle(from);
@@ -968,6 +1012,16 @@ export class App {
     active.characterWindow.close();
     this.syncViewShift(active);
     this.syncHudMenu(active); // M4.11
+  }
+
+  /** M6: the own character as merchants and quest rewards see it. */
+  private buyer(character: CharacterSummary, active: ActiveWorld | null): Buyer {
+    const style = attackStyleOf(character.classId, renderCatalog()?.classes);
+    return {
+      classId: character.classId,
+      level: active?.level ?? character.level,
+      mainStat: style === 'cast' ? 'matk' : 'patk',
+    };
   }
 
   /** M4.14: the figure of the character window: own look, weapon and off-hand from the inventory. */
@@ -990,9 +1044,21 @@ export class App {
     };
   }
 
-  /** `G`: an own drop nearby → pickup (the server walks there first), else talk to a person (M6). */
+  /**
+   * `G`: an own drop nearby → pickup (the server walks there first), an object of a quest in reach
+   * (M6.1), else talk to a person (M6), else walk to an object of a quest whose label shows.
+   */
   pickupOrTalk(): void {
-    this.npcWorld.pickupOrTalk();
+    const questWorld = this.inWorld ? this.aliveWorld()?.questWorld : undefined;
+    const object = questWorld?.nearest() ?? null;
+    if (object) questWorld?.interact(object);
+    else {
+      this.npcWorld.pickupOrTalk(() => {
+        const inSight = questWorld?.inSight() ?? null;
+        if (inSight) questWorld?.interact(inSight);
+        return inSight !== null;
+      });
+    }
   }
 
   /** M5: picks up one drop (loot label click and the M4.8 right-click `interact` on a drop). */
@@ -1142,6 +1208,7 @@ export class App {
     const active = this.screen === 'world' ? this.active : null;
     if (!active) return;
     active.npc.controller.close(); // M6
+    active.quests.close(); // M6.1
     if (active.skillBook.toggle()) {
       active.characterWindow.close(); // M4.14: both are large, only one is open
       this.refreshSkillBook(active);
@@ -1161,10 +1228,41 @@ export class App {
       case 'skills':
         this.toggleSkillBook();
         return;
+      case 'quests':
+        this.toggleQuests();
+        return;
       case 'map':
         this.toggleMap();
         return;
     }
+  }
+
+  /** M6.1 `J`, the window button: opens or closes „Úkoly“ (also while dead: it can be read). */
+  toggleQuests(): void {
+    const active = this.screen === 'world' ? this.active : null;
+    if (!active || (this.overlayOpen && !active.quests.isOpen)) return;
+    active.quests.toggle(true);
+  }
+
+  /** M6.1: „Úkoly“ came or went: the other large windows make way. */
+  private questWindowChanged(active: ActiveWorld, open: boolean): void {
+    if (open) {
+      active.npc.controller.close();
+      active.characterWindow.close();
+      active.skillBook.hide();
+    }
+    active.npc.scrim.classList.toggle('is-on', open);
+    this.npcWorld.layer.setPlatesHidden(open);
+    active.chat.setCovered(open);
+    this.syncHudMenu(active);
+    this.syncViewShift(active);
+  }
+
+  /** Text of the key bound to „Úkoly“, null = none. */
+  private questKey(bindings: KeyBindings): string | null {
+    return bindings.quest_journal.some((code) => code !== null)
+      ? primaryKeyText(bindings, 'quest_journal', this.deps.t)
+      : null;
   }
 
   /**
@@ -1176,6 +1274,8 @@ export class App {
     const menu = active.hud.hudMenu;
     menu.setOpen('character', active.characterWindow.isOpen);
     menu.setOpen('skills', active.skillBook.shown);
+    menu.setOpen('quests', active.quests.isOpen); // M6.1
+    menu.setReadyQuests(active.quests.readyCount);
     menu.setOpen('map', active.nav.mapOpen);
     const bag = active.inventory.model;
     menu.setBagFill(bag.loaded ? { used: bag.usedBagSlots, total: bag.bagSlots } : null);
@@ -1225,27 +1325,28 @@ export class App {
 
   /**
    * Click-to-move: sends `move_to` and marks the point at once; the figure walks when the server's
-   * `path` arrives (ADR 0012: no straight-line prediction through obstacles).
+   * `path` arrives (ADR 0012: no straight-line prediction through obstacles). False = nothing sent.
    */
-  moveTo(x: number, z: number): void {
+  moveTo(x: number, z: number): boolean {
     const active = this.aliveWorld();
-    if (!active) return;
+    if (!active) return false;
     // M4.9: a seated character must stand up first (the server would refuse the move anyway).
     if (seatedForMovement(active.sitState, active.standPending)) {
       this.showStandFirst(active);
-      return;
+      return false;
     }
     this.takeOverFromKeys(active);
     const seq = nextMoveSeq(this.moveSeq);
     // M4.5: every move carries the effective run state (the server sets the intent first).
     const run = this.effectiveRun();
-    if (!active.connection.send('move_to', { x, z, seq, run })) return;
+    if (!active.connection.send('move_to', { x, z, seq, run })) return false;
     this.attackIntent.superseded();
     this.runIntent.markSent(run);
     this.moveSeq = seq;
     active.route.intend(seq); // M4.15
-    active.npc.controller.otherIntent(); // M6
+    this.otherIntent(active); // M6
     this.deps.world?.moveIntent(x, z, seq);
+    return true;
   }
 
   /**
@@ -1256,7 +1357,11 @@ export class App {
     const now = performance.now();
     if (now - this.lastMapMoveMs < 1000 / MAX_MOVES_PER_SECOND) return;
     this.lastMapMoveMs = now;
-    this.moveTo(x, z);
+    // M6.1: a click on a person, a waystone or a ruin ends beside it.
+    const people = npcsOfZone(bakedNpcGuide(), this.active?.zoneId ?? '');
+    const self = this.deps.world?.selfPose() ?? null;
+    const to = mapWalkPoint({ x, z }, people, this.mapGrid, self);
+    this.moveTo(to.x, to.z);
   }
 
   /** `X` (M4.6, was `S`): stop where the character stands. */
@@ -1268,7 +1373,7 @@ export class App {
     if (!active.connection.send('stop', { seq })) return;
     this.attackIntent.superseded();
     active.route.cancel(); // M4.15
-    active.npc.controller.otherIntent(); // M6
+    this.otherIntent(active); // M6
     this.moveSeq = seq;
     this.deps.world?.stopMove(seq);
   }
@@ -1748,6 +1853,25 @@ export class App {
       targetId: () => own()?.targetId ?? null,
       destination: () => own()?.route.destination ?? null, // M4.15
     };
+    // M6.1: the own quest log; it counts the bag and feeds windows, maps and world.
+    const bag = new InventoryModel();
+    const npcGuide = bakedNpcGuide();
+    const zoneId = () => own()?.zoneId ?? character.zoneId;
+    const questStore = new QuestLogStore({
+      words: new QuestWords({
+        t,
+        items: this.itemCatalog,
+        npcs: npcGuide,
+        world: this.deps.worldGuide ?? null,
+        zoneId,
+      }),
+      classId: character.classId,
+      level: character.level,
+      bag,
+      tracking: new QuestTracking(this.deps.navStorage ?? null, trackingKey(character.id)),
+    });
+    let announceArea: QuestsUi['announceArea'] = () => {};
+    let announceDiscovery: QuestsUi['announceDiscovery'] = () => {};
     const navHud = createNavHud({
       t,
       overlays: hud.overlays,
@@ -1758,6 +1882,9 @@ export class App {
       storage: this.deps.navStorage ?? null,
       characterId: character.id,
       onTravel: (id) => this.active?.travel.travelTo(id), // M6.2: atlas click on a stone
+      // M6.1: marks and targets on the maps; the area banner shares its lane with finished quests.
+      quests: questStore,
+      announceArea: (title, subtitle) => announceArea(title, subtitle),
     });
     worldHud.mountNav(navHud.element);
     navHud.setActive(false); // M4.15: runs from `worldOpened` on
@@ -1785,12 +1912,15 @@ export class App {
     const travel = createWorldTravel({
       t,
       host: worldHud.element,
+      column: worldHud.rightColumn, // M6.1
       guide: this.deps.worldGuide ?? null,
       send: (to) => this.sendWaystoneTravel(to),
       notice: (key, params) => worldHud.showNotice(key, params),
       journal: (entry) => chat.controller.addJournal(entry),
       nav: navHud,
       openMap: () => this.toggleMap(),
+      announceDiscovery: (name) => announceDiscovery(name), // M6.1: one lane for all moments
+      questGoal: (from) => questGoals(questStore, from).next, // M6.1
       selfPose: () => world?.selfPose() ?? null,
       mapKey: () => primaryKeyText(this.settings.get().controls.bindings, 'map', t),
       effects: {
@@ -1824,7 +1954,7 @@ export class App {
       },
       commit: (seq) => {
         this.active?.route.other(); // M4.15: a drop in reach is picked up while walking
-        this.active?.npc.controller.otherIntent();
+        if (this.active) this.otherIntent(this.active);
         this.moveSeq = seq;
         this.deps.world?.expectPath(seq);
       },
@@ -1836,6 +1966,7 @@ export class App {
       send: (type, payload) => connection.send(type, payload),
       movement,
       budget,
+      model: bag, // M6.1
       onRejected: (message) => npcWindows.onInventoryRejected(message),
       notice: (key, params) => worldHud.showNotice(key, params),
       toast: (text, color) => lootToasts.show(text, color),
@@ -1896,6 +2027,61 @@ export class App {
       },
     });
     worldHud.mountCharacterWindow(characterWindow.element);
+    // M6.1: quests (docs/modules/client-quests.md). ↓
+    const questCast = new QuestUseCast();
+    const areaBanner = createAreaBannerView();
+    navHud.element.append(areaBanner.element);
+    const quests = createQuestsUi({
+      t,
+      slot: characterWindow.element,
+      characterName: character.name,
+      store: questStore,
+      zoneId,
+      items: this.itemCatalog,
+      npcs: npcGuide,
+      world: this.deps.worldGuide ?? null,
+      model: inventory.model,
+      budget,
+      send: (type, payload) => connection.send(type, payload),
+      buyer: () => this.buyer(character, own()),
+      self: () => world?.selfPose() ?? null,
+      cameraBearing: () => source.cameraBearing(),
+      thumbnail: () => navHud.atlasThumbnail(),
+      showOnMap: (target) => navHud.showOnMap(target),
+      gesture: (npcId) => this.npcWorld.layer.gesture(npcId, 'yes'),
+      openBag: () => this.toggleCharacterWindow('bag'),
+      notice: (key, params) => worldHud.showNotice(key, params),
+      journal: (entry) => chat.controller.addJournal(entry),
+      toast: (key, content, className) => lootToasts.put(key, content, className),
+      sound: (sound) => this.audio.ui(sound),
+      host: worldHud.element,
+      areaBanner,
+      discoveryBanner: {
+        show: () => travel.showDiscovery(),
+        hide: () => travel.hideDiscovery(),
+      },
+      laneBusy: (busy) => world?.setOwnPlateHidden(busy),
+      windowChanged: (open) => {
+        const active = own();
+        if (active) this.questWindowChanged(active, open);
+      },
+      keysEnabled: () => this.inWorld && own() !== null,
+      canOpen: () => own()?.dead === false,
+    });
+    announceArea = (title, subtitle) => quests.announceArea(title, subtitle);
+    announceDiscovery = (name) => quests.announceDiscovery(name);
+    worldHud.mountTracker(quests.tracker);
+    worldHud.mountMoments(quests.moments);
+    quests.setKey(this.questKey(settings.controls.bindings));
+    void loadQuestCatalog().then((loaded) => {
+      if (this.active?.quests === quests) questStore.setCatalog(loaded);
+    });
+    const questWorld = attachQuestWorld(world, {
+      store: questStore,
+      self: () => world?.selfPose() ?? null,
+      moveTo: (x, z) => this.moveTo(x, z),
+      sendUse: (objectId) => connection.send('quest_use', { objectId }),
+    }); // M6.1 ↑
     // M6: dialogue and trade share the layer of the character window (ADR 0049).
     const npcWindows = createNpcWindows({
       t,
@@ -1908,12 +2094,7 @@ export class App {
       send: (type, payload) => connection.send(type, payload),
       movement,
       world: this.npcWorld,
-      buyer: () => ({
-        classId: character.classId,
-        level: own()?.level ?? character.level,
-        mainStat:
-          attackStyleOf(character.classId, renderCatalog()?.classes) === 'cast' ? 'matk' : 'patk',
-      }),
+      buyer: () => this.buyer(character, own()),
       notice: (key, params) => worldHud.showNotice(key, params),
       sounds: {
         open: () => this.audio.ui('menu_open'),
@@ -1926,12 +2107,16 @@ export class App {
         if (view !== 'none') {
           active.characterWindow.close();
           active.skillBook.hide();
+          active.quests.close(); // M6.1
+          npcWindows.scrim.classList.add('is-on');
         }
         this.syncHudMenu(active);
         this.syncViewShift(active);
         active.chat.setCovered(view !== 'none');
       },
       keysEnabled: () => this.inWorld && own() !== null,
+      extension: quests.extension, // M6.1
+      needed: quests.needed,
     });
     worldHud.mountScrim(npcWindows.scrim);
     // M5.1: invasion banner + reward card below the compass, XP ×N badge in the XP bar.
@@ -2017,6 +2202,8 @@ export class App {
           // a still running one comes back right after `self` (`cast`).
           active.skills.resyncOwner();
           active.npc.controller.reset(); // M6: the server has no conversation of ours any more
+          active.questCast.reset(); // M6.1: nor a running channel
+          active.questWorld.reset();
         }
         this.steer.reset();
         world?.setSelf(entityId);
@@ -2133,6 +2320,7 @@ export class App {
           worldHud.combat.setSkillContext({ level: message.level });
           this.refreshSkillBook(active);
           active.npc.refresh(); // M6: what can be worn
+          active.quests.setLevel(message.level); // M6.1
         }
         characterWindow.setProgress(message); // M4.14 (after the new level is known)
       },
@@ -2234,6 +2422,32 @@ export class App {
       onShopRejected: (message) => {
         if (own()) npcWindows.onShopRejected(message);
       },
+      // M6.1: quests.
+      onQuestLog: (message) => {
+        if (own()) quests.onLog(message);
+      },
+      onQuestUpdate: (message) => {
+        if (own()) quests.onUpdate(message);
+      },
+      onQuestCompleted: (message) => {
+        if (!own()) return;
+        quests.onCompleted(message);
+        questWorld.onCompleted(message);
+      },
+      onQuestRejected: (message) => {
+        const active = own();
+        if (!active) return;
+        if (message.reason === 'sitting') this.showStandFirst(active);
+        else quests.onRejected(message);
+      },
+      onQuestUseState: (message) => {
+        if (!own()) return;
+        const object = questStore
+          .openObjects()
+          .find(({ objectId }) => objectId === message.objectId);
+        questCast.apply(message, object?.label ?? '', performance.now());
+        questWorld.onUseState(message);
+      },
       // M5.1: events lite.
       onEventState: (message) => {
         if (own()) events.state(message);
@@ -2286,6 +2500,9 @@ export class App {
         // M5: the new room sends the full inventory after `self` and its own drops.
         characterWindow.close(); // M4.14
         npcWindows.controller.reset(); // M6 (a maintenance drain sends no `npc_closed`)
+        quests.roomChanged(); // M6.1
+        questCast.reset();
+        questWorld.reset();
         inventory.roomChanged();
         // M5.1: the new room sends the active events again after `self`.
         events.reset();
@@ -2404,6 +2621,9 @@ export class App {
       superState: SUPER_STATE_OFF,
       superBadge,
       npc: npcWindows, // M6
+      quests, // M6.1
+      questWorld,
+      questCast,
     };
     worldHud.combat.setSkillSource(this.skillHudSource(this.active));
     this.refreshSkillBook(this.active);
@@ -2592,8 +2812,20 @@ export class App {
     if (this.active && this.screen === 'world') {
       this.syncHudMenu(this.active); // M4.11
       this.syncLabelOccluders(this.active);
+      this.questFrame(this.active); // M6.1
       this.syncTravelVeil(this.active); // M4.15
     }
+  }
+
+  /** `performance.now()` of the previous frame for the quests in the world. */
+  private questFrameAt: number | null = null;
+
+  /** M6.1: arrows and distances of the tracker, objects and the walk to them. */
+  private questFrame(active: ActiveWorld): void {
+    const now = performance.now();
+    active.questWorld.update(Math.min(0.25, (now - (this.questFrameAt ?? now)) / 1000));
+    this.questFrameAt = now;
+    active.quests.tick(now, () => active.characterWindow.rect());
   }
 
   /** Last time the HUD rectangles for the label fade were read (`performance.now()` ms). */
@@ -2644,7 +2876,7 @@ export class App {
       style.setProperty('--character-window-h', height);
     }
     // The chat ends left of the window (chat.css).
-    const left = active.characterWindow.left ?? active.npc.windowLeft;
+    const left = active.characterWindow.left ?? active.npc.windowLeft ?? active.quests.windowLeft;
     if (left !== null && style.getPropertyValue('--character-window-left') !== `${left}px`) {
       style.setProperty('--character-window-left', `${left}px`);
     }
@@ -2699,7 +2931,7 @@ export class App {
     // Shared counter with move_to/stop/attack: answers to older clicks are dropped from now on.
     this.moveSeq = seq;
     active.route.cancel(); // M4.15
-    active.npc.controller.otherIntent(); // M6
+    this.otherIntent(active); // M6
     active.steerSeq = seq;
     active.steerRun = send.run;
     this.runIntent.markSent(send.run);
@@ -2767,10 +2999,13 @@ export class App {
 
   /** Loads the zone's collision grid (own chunk); without it steering is sent but not predicted. */
   private loadCollision(nav: number, zone: ZoneInfo, world: WorldView | null): void {
+    this.mapGrid = null;
     if (!world) return;
     loadZoneCollision(zone).then(
       (grid) => {
-        if (nav === this.nav) world.setCollisionGrid(grid);
+        if (nav !== this.nav) return;
+        this.mapGrid = grid; // M6.1
+        world.setCollisionGrid(grid);
       },
       () => {
         if (nav === this.nav) world.setCollisionGrid(null);
@@ -2971,7 +3206,7 @@ export class App {
         gcd: skills.gcdAt(nowMs),
         casting: skills.castAt(nowMs)?.skillId ?? null,
       }),
-      ownCast: (nowMs) => skills.castBarAt(nowMs),
+      ownCast: (nowMs) => skills.castBarAt(nowMs) ?? active.questCast.viewAt(nowMs), // M6.1
       selfEffects: (nowMs) => effectRowModel(skills.effectsOf(active.selfId, nowMs), nowMs),
       targetEffects: (nowMs) =>
         active.targetId === active.selfId
@@ -3043,7 +3278,10 @@ export class App {
     // Skills unlocked by a level-up (the first list of a room is the state after spawn).
     for (const id of learned) {
       const entry = skillOf(active.skills.catalog, id);
-      if (entry) active.hud.showNotice('ui.skills.learned', { name: this.deps.t(entry.nameKey) });
+      if (!entry) continue;
+      const name = this.deps.t(entry.nameKey);
+      // M6.1: a level from a finished quest: after the wreath, not under it.
+      active.quests.afterMoment(() => active.hud.showNotice('ui.skills.learned', { name }));
     }
   }
 
@@ -3059,7 +3297,7 @@ export class App {
     active.skills.startCast(message, performance.now());
     if (message.castMs > 0) {
       active.route.cancel(); // M4.15: casting stops the walk
-      active.npc.controller.otherIntent(); // M6: also the walk to a person
+      this.otherIntent(active); // M6: also the walk to a person or an object
     }
   }
 
@@ -3299,6 +3537,7 @@ export class App {
     if (self.dead && !active.dead) {
       active.dead = true;
       active.npc.controller.reset(); // M6
+      active.quests.close(); // M6.1
       this.closeMapOnDeath(active);
       active.characterWindow.setDead(true); // M4.14
       active.hud.combat.showDeath(active.killedBy);
@@ -3324,6 +3563,7 @@ export class App {
       : (message.killerName ?? null);
     active.dead = true;
     active.npc.controller.reset(); // M6
+    active.quests.close(); // M6.1
     active.characterWindow.setDead(true); // M4.14
     active.killedBy = killer;
     // Death ends the auto-attack; a pending attack must not go out after respawn.
@@ -3355,6 +3595,7 @@ export class App {
     const text = t('ui.progress.level_up', { level: message.level });
     active.hud.showNotice('ui.progress.level_up', { level: message.level });
     active.levelUpNoticeAt = performance.now();
+    active.quests.leveledUp(message.level); // M6.1
     this.audio.levelUp();
     const self = active.selfId;
     if (self === null || !world) return;
@@ -3584,7 +3825,9 @@ export class App {
     active.soundButton.destroy(); // M4.15
     active.maintenanceBanner.destroy();
     active.maintenanceScreen.destroy();
+    active.questWorld.dispose(); // M6.1
     active.npc.destroy(); // M6
+    active.quests.destroy(); // M6.1
     this.npcWorld.reset();
     // M5: window (M4.14), toasts and drops of this visit.
     active.characterWindow.destroy();

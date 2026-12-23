@@ -4,7 +4,8 @@
  * `ui/admin/admin-menu.ts` use: elements with attributes, classes, children, text, `hidden`,
  * `disabled`, `value`, click listeners and (round 4) a focus model: `focus()`,
  * `document.activeElement`, `contains`, `parentElement` and `querySelector` for attribute selectors
- * (`[a="b"]`, `[a]`, compound and descendant). Never imported by production code.
+ * (`[a="b"]`, `[a]`, compound and descendant) and (M6.1) one class (`.name`), `isConnected` for what hangs
+ * under a `BODY`, `dataset` and event data of a click. Never imported by production code.
  */
 
 type Listener = (event: FakeEvent) => void;
@@ -16,6 +17,8 @@ const focusState: { active: FakeElement | null } = { active: null };
 type Compound = [string, string | null][];
 
 function parseSelector(selector: string): Compound[] {
+  const [, className] = /^\.([\w-]+)$/u.exec(selector.trim()) ?? [];
+  if (className !== undefined) return [[['class', `~${className}`]]];
   const compounds: Compound[] = [];
   for (const part of selector.trim().split(/\s+/u)) {
     const pairs: Compound = [];
@@ -91,6 +94,27 @@ export class FakeElement {
     this.attributes.set('class', value);
   }
 
+  /** M6.1: `data-*` attributes, readable and writable. */
+  readonly dataset: Record<string, string | undefined> = new Proxy(
+    {},
+    {
+      get: (_, name) => this.attributes.get(`data-${String(name)}`),
+      set: (_, name, value) => {
+        this.attributes.set(`data-${String(name)}`, String(value));
+        return true;
+      },
+    },
+  );
+
+  /** M6.1: hangs under a `new FakeElement('body')`, or a test said so. */
+  get isConnected(): boolean {
+    return this.saidConnected ?? (this.tagName === 'BODY' || this.parent?.isConnected === true);
+  }
+  set isConnected(on: boolean) {
+    this.saidConnected = on;
+  }
+  private saidConnected: boolean | null = null;
+
   get id(): string {
     return this.attributes.get('id') ?? '';
   }
@@ -148,9 +172,12 @@ export class FakeElement {
   querySelector<T = FakeElement>(selector: string): T | null {
     const compounds = parseSelector(selector);
     const matches = (node: FakeElement, compound: Compound) =>
-      compound.every(([name, value]) =>
-        value === null ? node.hasAttribute(name) : node.getAttribute(name) === value,
-      );
+      compound.every(([name, value]) => {
+        if (value === null) return node.hasAttribute(name);
+        if (name === 'class' && value.startsWith('~'))
+          return node.classList.contains(value.slice(1));
+        return node.getAttribute(name) === value;
+      });
     // Matches the last compound and checks the earlier ones on ancestors below `this`.
     const fits = (node: FakeElement): boolean => {
       let index = compounds.length - 1;
@@ -186,8 +213,10 @@ export class FakeElement {
     this.attributes.delete(name);
   }
 
-  append(...nodes: FakeElement[]): void {
-    for (const node of nodes) {
+  append(...nodes: (FakeElement | string)[]): void {
+    for (const entry of nodes) {
+      const node = typeof entry === 'string' ? new FakeElement('#text') : entry;
+      if (typeof entry === 'string') node.textContent = entry;
       node.parent = this;
       this.children.push(node);
     }

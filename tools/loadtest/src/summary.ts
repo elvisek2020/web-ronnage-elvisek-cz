@@ -8,6 +8,7 @@ import {
 } from './chat';
 import type { CombatCounters } from './combat';
 import { addLootCounters, emptyLootCounters, type LootCounters, type LootGains } from './loot';
+import { addQuestCounters, emptyQuestCounters, questProblems, type QuestCounters } from './quests';
 import { addShopCounters, emptyShopCounters, shopProblems, type ShopCounters } from './shop';
 import { addSkillCounters, emptySkillCounters, type SkillCounters } from './skills';
 import { addSpeedCounters, emptySpeedCounters, type SpeedCounters } from './run';
@@ -46,6 +47,8 @@ export interface BotReport {
   skills?: SkillCounters;
   /** M6: trade counters, present only for trading bots (`--shop` share). */
   shop?: ShopCounters;
+  /** M6.1: quest counters, present only for questing bots (`--quests` share). */
+  quests?: QuestCounters;
   /** M6.2: road route counters, present only for spreading bots (`--spread`). */
   spread?: SpreadCounters;
   /** `error` messages from the server by code. */
@@ -105,6 +108,8 @@ export interface RunSummary {
   skills: SkillCounters & { bots: number };
   /** M6 `--shop`: summed counters of the trading bots, present only when there were some. */
   shop?: ShopCounters & { bots: number };
+  /** M6.1 `--quests`: summed counters of the questing bots, present only when there were some. */
+  quests?: QuestCounters & { bots: number };
   errors: Record<string, number>;
   drops: number;
   unexpectedLeaves: number;
@@ -265,6 +270,12 @@ export function summarize(
   if (extra.rssPeakBytes !== undefined) summary.rssPeakBytes = extra.rssPeakBytes;
   if (extra.tickP95Ms !== undefined) summary.tickP95Ms = extra.tickP95Ms;
   if (extra.searchTickP95Ms !== undefined) summary.searchTickP95Ms = extra.searchTickP95Ms;
+  const questers = reports.flatMap((r) => r.quests ?? []);
+  if (questers.length > 0) {
+    const quests = emptyQuestCounters();
+    for (const counters of questers) addQuestCounters(quests, counters);
+    summary.quests = { ...quests, bots: questers.length };
+  }
   const traders = reports.flatMap((r) => r.shop ?? []);
   if (traders.length > 0) {
     const shop = emptyShopCounters();
@@ -409,6 +420,7 @@ export function verdict(summary: RunSummary, options: VerdictOptions): string[] 
     }
   }
   if (summary.shop) problems.push(...shopProblems(summary.shop));
+  if (summary.quests) problems.push(...questProblems(summary.quests));
   if (options.maxTickP99Ms !== undefined) {
     if (summary.tickP99Ms === null) {
       problems.push(
@@ -484,6 +496,15 @@ export function formatSummary(summary: RunSummary): string[] {
             `${summary.skills.hits} hits (${summary.skills.misses} missed), casts completed ` +
             `${summary.skills.castsCompleted} / interrupted ${summary.skills.castsInterrupted}, ` +
             `rejected ${counts(summary.skills.rejected)}`,
+        ]
+      : []),
+    ...(summary.quests
+      ? [
+          `quests: ${summary.quests.bots}/${summary.bots} bots, ${summary.quests.trips} visits, ` +
+            `${summary.quests.accepted} accepted, ${summary.quests.completed} handed in, ` +
+            `${summary.quests.abandoned} abandoned, ${summary.quests.progressed} progress updates, ` +
+            `rejected ${counts(summary.quests.rejected)}, NPC rejected ` +
+            `${counts(summary.quests.npcRejected)}, ${summary.quests.unanswered} unanswered`,
         ]
       : []),
     ...(summary.shop

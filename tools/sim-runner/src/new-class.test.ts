@@ -2,10 +2,10 @@
  * M7 acceptance (docs/milestones/M7.md §7.3, roadmap: "nová třída jen přes YAML"): a class that
  * exists only in YAML, with its own two skills, passes content-build, shows up in the client skill
  * catalog and plays in the real GAME_MODULES simulation. The overlay lives in
- * fixtures/new-class/ (class + skills copied over a temporary copy of content/, i18n lines
- * appended to i18n/cs.yaml); no code anywhere knows `class.test_ranger`.
+ * fixtures/new-class/ (class + skills + its weapon copied over a temporary copy of content/, i18n
+ * lines appended to i18n/cs.yaml, the weapon added to every quest choice, M6.1); no code anywhere knows `class.test_ranger`.
  */
-import { appendFile, cp, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { appendFile, cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { checkContent, formatIssues } from '@ronnage/content-build';
@@ -50,7 +50,7 @@ let content: ContentBundle;
 beforeAll(async () => {
   tempDir = await mkdtemp(join(tmpdir(), 'ronnage-new-class-'));
   await cp(CONTENT_DIR, tempDir, { recursive: true, filter: (src) => !src.includes('/dist') });
-  for (const dir of ['classes', 'skills']) {
+  for (const dir of ['classes', 'skills', 'items']) {
     await cp(join(FIXTURE_DIR, dir), join(tempDir, dir), { recursive: true });
   }
   await appendFile(
@@ -59,6 +59,15 @@ beforeAll(async () => {
     `\n${await readFile(join(FIXTURE_DIR, 'i18n.cs.append.yaml'), 'utf8')}`,
     'utf8',
   );
+  // M6.1: every choice of a quest holds a piece for every class, so the new one joins them all.
+  const questDir = join(tempDir, 'quests');
+  for (const file of await readdir(questDir)) {
+    const yaml = await readFile(join(questDir, file), 'utf8');
+    await writeFile(
+      join(questDir, file),
+      yaml.replaceAll('choice: [', 'choice: [item.test_crook, '),
+    );
+  }
   const result = await checkContent(tempDir);
   if (!result.ok)
     throw new Error(`content with the fixture class invalid:\n${formatIssues(result.issues)}`);

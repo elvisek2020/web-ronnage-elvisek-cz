@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { CONTENT_COLLECTIONS, type ContentBundle } from '@ronnage/content-schema';
 import { buildContent, checkContent, formatIssues } from './index';
 import { missingPaintedIcons } from './painted-icons';
+import { unusedQuestTexts } from './quest-texts';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
 const { positionals, values } = parseArgs({
@@ -49,6 +50,11 @@ if (unpainted.length > 0) {
   console.warn(
     `Warning: ${unpainted.length} without a painted icon (the vector icon is shown, see docs/assets.md): ${unpainted.join(', ')}`,
   );
+}
+// M6.1: allowed, so a release can leave a quest file out; also what a mistyped key looks like.
+const unused = unusedQuestTexts(result.bundle.quests, result.bundle.i18n.cs);
+if (unused.length > 0) {
+  console.warn(`Warning: ${unused.length} quest texts without an owner: ${unused.join(', ')}`);
 }
 if (command === 'build')
   console.log(`Bundle written to ${relative(process.cwd(), outFile) || outFile}`);

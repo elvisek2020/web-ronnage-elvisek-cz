@@ -1,0 +1,310 @@
+# M6.1 side quests, levels 1-10. Needs the items of M6 (highland_*, ridge_*, ashen_*, grand_*, herb_tea).
+quests:
+  - id: quest.longear_pillows
+    category: side
+    min_level: 1
+    giver: npc.herbalist_vesna
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.longear_fur, count: 4 }
+    rewards:
+      xp: 50
+      sp: 4
+      currency: 5
+      items: [{ item: item.healing_draught, qty: 1 }]
+
+  - id: quest.beetles_in_hives
+    category: side
+    min_level: 1
+    giver: npc.beekeeper_miluna
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.moss_beetle], count: 5 }
+    rewards:
+      xp: 60
+      sp: 5
+      currency: 5
+      items: [{ item: item.mana_tonic, qty: 1 }]
+
+  - id: quest.lost_lantern
+    category: side
+    min_level: 2
+    giver: npc.guard_hynek
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: west_pasture }
+      - objectives:
+          - { id: b, kind: use, object: patrol_lantern, count: 1 }
+    rewards:
+      xp: 150
+      sp: 13
+      currency: 5
+      items: [{ item: item.healing_draught, qty: 2 }]
+
+  - id: quest.wolf_pelts
+    category: side
+    min_level: 2
+    giver: npc.smith_radim
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.wolf_pelt, count: 5 }
+    rewards:
+      xp: 170
+      sp: 14
+      currency: 40
+      choice: [item.wolfhide_hood, item.wolfrunner_boots]
+
+  - id: quest.boar_hides
+    category: side
+    min_level: 3
+    giver: npc.armourer_bozena
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.boar_hide, count: 5 }
+    rewards:
+      xp: 300
+      sp: 25
+      currency: 50
+      choice: [item.hide_leggings, item.boarhide_jerkin]
+
+  - id: quest.silk_bandages
+    category: side
+    min_level: 3
+    giver: npc.herbalist_vesna
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.weaver_silk, count: 4 }
+    rewards:
+      xp: 250
+      sp: 21
+      currency: 60
+      items: [{ item: item.healing_draught, qty: 3 }, { item: item.mana_tonic, qty: 2 }]
+
+  - id: quest.bridge_toll
+    category: side
+    min_level: 3
+    giver: npc.guard_hynek
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.hedge_fox], count: 5 }
+          - { id: b, kind: visit, area: bridge }
+    rewards:
+      xp: 200
+      sp: 17
+      currency: 5
+      items: [{ item: item.healing_draught, qty: 2 }]
+
+  - id: quest.shield_that_holds
+    category: side
+    min_level: 5
+    classes: [class.warden]
+    giver: npc.guard_hynek
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.rock_beetle], count: 10 }
+    rewards:
+      xp: 850
+      sp: 71
+      currency: 15
+      items: [{ item: item.stoneshell_shield, qty: 1 }]
+
+  - id: quest.whisper_of_chalk
+    category: side
+    min_level: 5
+    classes: [class.rune_mage]
+    giver: npc.herbalist_vesna
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: chalk_runes, count: 3 }
+    rewards:
+      xp: 850
+      sp: 71
+      currency: 15
+      items: [{ item: item.rune_stitched_robe, qty: 1 }]
+
+  - id: quest.ancient_stoneshell
+    category: side
+    group: true
+    min_level: 6
+    giver: npc.reeve_matej
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.ancient_stoneshell], count: 1 }
+    rewards:
+      xp: 2100
+      sp: 175
+      currency: 45
+      choice: [item.stoneshell_maul, item.runecarved_staff]
+
+  - id: quest.hides_for_tents
+    category: side
+    min_level: 5
+    giver: npc.woodcutter_jarmil
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.doe_hide, count: 8 }
+    rewards:
+      xp: 550
+      sp: 46
+      currency: 100
+      items: [{ item: item.healing_draught, qty: 3 }]
+
+  - id: quest.resin_drops
+    category: side
+    min_level: 6
+    giver: npc.woodcutter_jarmil
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: resin_tree, count: 4 }
+    rewards:
+      xp: 700
+      sp: 58
+      currency: 20
+      items: [{ item: item.mana_tonic, qty: 3 }]
+
+  - id: quest.whitehead_hunt
+    category: side
+    rare_hunt: true
+    min_level: 8
+    giver: npc.woodcutter_jarmil
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.whitehead_stag], count: 1 }
+    rewards:
+      xp: 1900
+      sp: 158
+      currency: 60
+      choice: [item.glade_hood, item.glade_jerkin]
+
+  - id: quest.view_back_home
+    category: side
+    min_level: 5
+    giver: npc.shepherd_zdena
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: vista_valley }
+    rewards:
+      xp: 450
+      sp: 38
+      currency: 15
+      items: [{ item: item.healing_draught, qty: 2 }]
+
+  - id: quest.vipers_on_path
+    category: side
+    min_level: 6
+    giver: npc.shepherd_zdena
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.heath_viper], count: 8 }
+    rewards:
+      xp: 950
+      sp: 79
+      currency: 20
+      items: [{ item: item.healing_draught, qty: 4 }]
+
+  - id: quest.stings_for_salve
+    category: side
+    min_level: 7
+    giver: npc.shepherd_zdena
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.hornet_sting, count: 8 }
+    rewards:
+      xp: 1200
+      sp: 100
+      currency: 120
+      items: [{ item: item.healing_draught, qty: 4 }, { item: item.mana_tonic, qty: 2 }]
+
+  - id: quest.lanterns_on_pier
+    category: side
+    min_level: 8
+    giver: npc.smith_tadeas
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: pier_lantern, count: 4 }
+    rewards:
+      xp: 1200
+      sp: 100
+      currency: 35
+
+  - id: quest.lucky_shells
+    category: side
+    min_level: 8
+    giver: npc.smith_tadeas
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.shore_shell, count: 8 }
+    rewards:
+      xp: 1550
+      sp: 129
+      currency: 160
+
+  - id: quest.torn_nets
+    category: side
+    min_level: 10
+    giver: npc.armourer_johana
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.mud_boar], count: 10 }
+    rewards:
+      xp: 2600
+      sp: 217
+      currency: 55
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.creaking_bridge
+    category: side
+    min_level: 9
+    giver: npc.scout_vit
+    stages:
+      - objectives:
+          - {
+              id: a,
+              kind: kill,
+              mobs: [mob.reed_toad, mob.mud_boar, mob.shore_shellback, mob.water_snake],
+              count: 12,
+            }
+    rewards:
+      xp: 2000
+      sp: 167
+      currency: 45
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.moss_on_wounds
+    category: side
+    min_level: 8
+    giver: npc.mirewife_otylie
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.bog_moss, count: 8 }
+    rewards:
+      xp: 1550
+      sp: 129
+      currency: 160
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.midnight_choir
+    category: side
+    min_level: 9
+    giver: npc.mirewife_otylie
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.bog_toad, mob.mist_croaker], count: 12 }
+    rewards:
+      xp: 2200
+      sp: 183
+      currency: 45
+      items: [{ item: item.strong_mana_tonic, qty: 1 }]
+
+  - id: quest.lights_in_mist
+    category: side
+    min_level: 10
+    giver: npc.mirewife_otylie
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: marsh_wisp, count: 5 }
+    rewards:
+      xp: 2400
+      sp: 200
+      currency: 55
+      items: [{ item: item.herb_tea, qty: 1 }]

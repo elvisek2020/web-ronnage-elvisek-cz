@@ -22,3 +22,4 @@ export * from './modules/discovery';
 export * from './modules/travel';
 export * from './modules/npc';
 export * from './modules/shop';
+export * from './modules/quests';

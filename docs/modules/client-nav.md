@@ -141,6 +141,25 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
 - Smrt vlastní postavy otevřenou mapu zavře (`App.closeMapOnDeath`), jinak by zakryla panel oživení. Hráč
   si ji může hned zase otevřít.
 
+## Úkoly na mapách (M6.1)
+
+`NavHudOptions.quests` (`QuestStore`) stačí předat, zbytek si navigace vezme sama po změně úložiště a při každém
+překreslení (10 Hz, stejně jako tracker, takže obojí ukazuje stejné metry). Čisté pohledy jsou v `quest-map.ts`, kreslení na plátno v `quest-draw.ts`.
+
+- **Kam mapy ukazují** (`questGoals`): berou řádky trackeru ve stejném pořadí (`QuestStore.leads()`: sledované úkoly, bez nich další
+  krok příběhu, i teprve nabízený) a ukazují na **první, u kterého postava ještě nestojí** (`isHere`, do 3 m nebo uvnitř
+  oblasti). Stojí-li u všech, značka zmizí. Vzdálenost úkolu zaokrouhluje jen `shownMetres` a slovy ji říká jen
+  `distanceText` (tracker, okna, atlas, kompas i minimapa).
+- **Minimapa:** značka úkolu nahradí u člověka kresbu role, jen „později“ (`soon`) ne: tam zůstane řemeslo. Cíl sedí na okraji
+  s metry (s vlajkou cesty jen bez nich), jeho oblast je zlatá plocha s čárkovaným okrajem. Značky úkolů leží nad tečkami tvorů.
+  Do 22 px se kreslí štíhlý list se stopkou (`SMALL_MARK_PX`), lipový by vypadal jako srdce.
+- **Kompas:** značka `quest`, priorita cíl > cíl cesty > špendlík > **úkol** > kámen > městečko. Metry jsou
+  k okraji oblasti.
+- **Název místa** pod minimapou se vejde celý: od 21 znaků o stupeň menší (`nav-minimap__area--long`), štítek je široký jako kruh.
+- **Atlas:** viz [client-world-map.md](client-world-map.md). `NavHud.showOnMap(target)` ho otevře na daném místě,
+  `NavHud.atlasThumbnail()` vrátí malý obrázek mapy pro okno „Úkoly“ (JPEG, nejvýš 1024 px, URL `blob:`).
+- **Cedule oblasti:** s volbou `announceArea` ji navigace jen předá frontě okamžiků HUD.
+
 ## Texty (i18n)
 
 Blok `ui.nav` v `content/i18n/cs.yaml` (kompas, minimapa, mapa, cedule), cíl cesty `ui.route`,

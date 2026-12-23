@@ -17,13 +17,24 @@
  * opening starts centred on the character (M4.15, H1). Nothing here is unit-tested (DOM, canvas, rAF);
  * the maths lives in `atlas-model.ts`, the painting in `atlas-paint.ts`.
  */
-import { CON_BANDS, type ConBandRules, type NpcGuideEntry } from '@ronnage/content-schema';
+import {
+  CON_BANDS,
+  type ConBandRules,
+  type NpcGuideEntry,
+  type QuestHint,
+} from '@ronnage/content-schema';
+import type { QuestMarkKind, QuestNpcMark } from '@ronnage/shared';
 import { occludeWorld } from '../../render/world-occlusion';
+import type { QuestTarget } from '../../quests/contracts';
+import { distanceText, metresTo } from '../../quests/quest-target';
 import { button, el } from '../dom';
+import { questMark, scrollFade } from '../ledger';
 import { drawMapText, drawMark, drawSelfArrow, devicePixelRatioCapped } from '../nav/draw';
 import { isRevealed, type FogGrid } from '../nav/fog';
 import { distance, headingOnScreen } from '../nav/geometry';
-import { hitsPin, spreadPeople, type MarkStyle } from '../nav/marks';
+import { hitsPin, personStyle, spreadPeople, type MarkStyle } from '../nav/marks';
+import { drawQuestArea } from '../nav/quest-draw';
+import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import { CON_COLORS, DESTINATION_COLOR, PERSON_COLOR, PIN_COLOR } from '../nav/palette';
 import { roleIcon } from '../nav/role-icons';
 import {
@@ -31,13 +42,18 @@ import {
   atlasLabels,
   clampToViewport,
   clampView,
+  clearLabelShift,
   exploredShare,
   localPointOf,
   maxZoomFor,
+  leadingPlaces,
+  metresToHint,
   openingView,
   PERSON_MIN_ZOOM,
   commonRoles,
   peopleAt,
+  personShown,
+  placeView,
   panBy,
   rangeBand,
   scaleBarMetres,
@@ -50,11 +66,15 @@ import {
   type AtlasLabel,
   type AtlasView,
   type AtlasViewport,
+  type LabelBox,
+  type LabelObstacle,
   type WaystoneMark,
 } from './atlas-model';
 import { createAtlasPainter, type AtlasPainter } from './atlas-paint';
 import {
   ATLAS_FOG_COLOR,
+  ATLAS_UNPAINTED,
+  ATLAS_UNPAINTED_CLEAR,
   PAPER,
   RESPAWN_COLOR,
   WAYSTONE_CORE,
@@ -65,8 +85,27 @@ import { atlasPropOps, type AtlasPropOp } from './atlas-props';
 import type { AtlasDot, WorldAtlas, WorldAtlasOptions } from './types';
 import './atlas.css';
 
-/** Painting budget per slice (ms) and the pause between slices. */
+/** Painting budget per slice (ms). */
 const PAINT_BUDGET_MS = 7;
+/**
+ * M6.1: on top of the timer (a browser slows it down in a window it takes for hidden): per frame of the
+ * open atlas, which hides the world, and whenever somebody asks for the picture (ms).
+ */
+const PAINT_ASKED_MS = 12;
+/** M6.1: while the picture is being painted it fades out over so many px, never at a line. */
+const PAINT_EDGE_PX = 90;
+/** M6.1: free place around the own arrow and around the number of a quest (px). */
+const SELF_CLEAR_PX = 15;
+const NUMBER_PX = 9.5;
+/** M6.1: … and around the quest mark of a person (px). */
+const PERSON_CLEAR_PX = 9;
+/** M6.1: names move up to this far out of the way (px); regions, which name a wide land, farther. */
+const LABEL_SHIFT_PX = 40;
+const REGION_SHIFT_PX = 110;
+/** M6.1: the ring around the place the player asked for (px). */
+const SHOWN_RING_PX = 26;
+/** M6.1: distances in the side panel (ms). */
+const QUEST_LIST_MS = 400;
 /** Hit radius of a waystone marker (CSS px). */
 const STONE_HIT_PX = 16;
 /** M6: marks of people shown in the legend. */
@@ -84,6 +123,16 @@ const TOWN_NAME_PX = 8;
 const TOWN_NAME_EDGE_PX = 22;
 /** M6: the flame of a respawn point this close to the own arrow is not drawn over it (px). */
 const FLAME_SELF_PX = 14;
+/** M6.1: words of a mark in the tooltip of a person. */
+const MARK_WORDS: Partial<Record<QuestMarkKind, string>> = {
+  main: 'ui.quests.tag.new',
+  side: 'ui.quests.tag.new',
+  daily: 'ui.quests.tag.daily',
+  ready: 'ui.quests.tag.ready',
+  active: 'ui.quests.tag.active',
+};
+/** M6.1: how near the pointer must be to the point of a quest (px). */
+const PLACE_HIT_PX = 12;
 /** Zoom step of the buttons and keys. */
 const ZOOM_STEP = 1.6;
 /** M4.15: a destination outside the view stands this far inside its edge (px). */
@@ -299,6 +348,16 @@ function drawRingGlyphs(
   ctx.restore();
 }
 
+/** Middle of a hint. */
+const middleOf = (hint: QuestHint): { x: number; z: number } =>
+  hint.shape === 'rect' ? { x: hint.x + hint.width / 2, z: hint.z + hint.depth / 2 } : hint;
+
+/** Radius of the circle around the area of a target (m). */
+function radiusOf({ area }: Pick<QuestTarget, 'area'>): number {
+  if (!area) return 0;
+  return area.shape === 'circle' ? area.radius : Math.hypot(area.width, area.depth) / 2;
+}
+
 export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const { t, scene, guide } = options;
   const zoneWidth = scene.width_m;
@@ -357,16 +416,19 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     requestRender();
   };
 
-  const paintSlice = () => {
-    paintTimer = null;
+  const paintSome = (budgetMs: number) => {
     if (disposed || !painter) return;
     const start = now();
     let done = painter.done;
-    while (!done && now() - start < PAINT_BUDGET_MS) done = painter.step(8);
+    while (!done && now() - start < budgetMs) done = painter.step(8);
     flushRows();
     requestRender();
     if (done) finishPainting();
-    else paintTimer = setTimeout(paintSlice, 0);
+  };
+  const paintSlice = () => {
+    paintTimer = null;
+    paintSome(PAINT_BUDGET_MS);
+    if (painter && !disposed) paintTimer = setTimeout(paintSlice, 0);
   };
 
   // --- DOM ----------------------------------------------------------------------------------
@@ -377,6 +439,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     className: 'world-atlas__labels',
     attrs: { 'aria-hidden': 'true' },
   });
+  // M6.1: above the names: numbers of the quests, the place asked for, the own arrow.
+  const topCanvas = el('canvas', { className: 'world-atlas__live' });
+  const shownLabel = el('div', { className: 'world-atlas__shown', attrs: { role: 'status' } });
+  shownLabel.hidden = true;
   const tooltip = el('div', { className: 'world-atlas__tooltip', attrs: { role: 'status' } });
   tooltip.hidden = true;
   const notice = el('p', { className: 'world-atlas__notice', attrs: { role: 'status' } });
@@ -410,6 +476,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     mapCanvas,
     liveCanvas,
     labelLayer,
+    topCanvas,
+    shownLabel,
     rose,
     scaleBar,
     tooltip,
@@ -469,6 +537,22 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       { className: `world-atlas__con world-atlas__con--${band}` },
       el('span', { text: t(`ui.target.con.${band}`) }),
     );
+  // M6.1: only with quests; the easy ones behind a switch.
+  const easySwitch = el('input', { attrs: { type: 'checkbox' } });
+  const questLegend = el(
+    'li',
+    { className: 'world-atlas__legend-item world-atlas__legend-item--quests' },
+    el('span', { className: 'world-atlas__swatch world-atlas__swatch--quest' }, questMark('main')),
+    el('span', { text: t('ui.quests.legend') }),
+    el(
+      'label',
+      { className: 'world-atlas__easy' },
+      easySwitch,
+      el('span', { text: t('ui.quests.legend_easy') }),
+    ),
+  );
+  questLegend.hidden = true;
+  easySwitch.addEventListener('change', () => requestRender());
   const legend = el(
     'ul',
     { className: 'world-atlas__legend' },
@@ -490,6 +574,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
           el('span', { text: t('ui.npc.legend') }),
         )
       : null,
+    questLegend,
     legendItem('landmark', t('ui.atlas.legend_landmark')),
     legendItem('vista', t('ui.atlas.legend_vista')),
     legendItem('hidden', t('ui.atlas.legend_hidden')),
@@ -504,6 +589,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     el('p', { className: 'world-atlas__cons-title', text: t('ui.atlas.region_levels_title') }),
     el('ul', {}, ...CON_BANDS.map(conChip)),
   );
+  // M6.1: which quest each number on the map is.
+  const questTitle = el('h3', {
+    className: 'world-atlas__side-title',
+    text: t('ui.quests.tracked_title'),
+  });
+  const questList = el('ul', { className: 'world-atlas__quests' });
+  questTitle.hidden = true;
   const stoneList = el('ul', { className: 'world-atlas__stones' });
   const stoneHint = el('p', { className: 'world-atlas__stone-hint' });
   const actions = el('div', { className: 'world-atlas__actions' });
@@ -525,19 +617,24 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     close.textContent = key ? t('ui.nav.map_close_key', { key }) : t('ui.atlas.close');
   };
   if (options.mapKey !== undefined) setMapKey(options.mapKey);
+  const sideScroll = el(
+    'div',
+    { className: 'world-atlas__side-scroll' },
+    questTitle,
+    questList,
+    el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.stones_title') }),
+    stoneList,
+    stoneHint,
+    el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.legend_title') }),
+    legend,
+    cons,
+  );
+  // M6.1: soft edges while there is more: a row never ends at a line.
+  const sideFade = scrollFade(sideScroll);
   const side = el(
     'aside',
     { className: 'world-atlas__side' },
-    el(
-      'div',
-      { className: 'world-atlas__side-scroll' },
-      el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.stones_title') }),
-      stoneList,
-      stoneHint,
-      el('h3', { className: 'world-atlas__side-title', text: t('ui.atlas.legend_title') }),
-      legend,
-      cons,
-    ),
+    sideScroll,
     // M4.14: never scrolled away.
     el('div', { className: 'world-atlas__side-foot' }, actions, hint),
   );
@@ -570,6 +667,24 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let marks: WaystoneMark[] = waystoneMarks(stones, waystonesKnown, nearId);
   let hoverStone: string | null = null;
   let hoverPerson: string | null = null;
+  // M6.1: marks of people, areas of the tracked quests, the place „Ukázat na mapě“ asked for.
+  let questMarks: ReadonlyMap<string, QuestNpcMark> = new Map();
+  let places: readonly QuestPlace[] = [];
+  let tracked: readonly TrackedQuest[] = [];
+  /** Places with a number; the other points of a quest are drawn small. */
+  let leading: ReadonlySet<QuestPlace> = new Set();
+  let questRows: { quest: TrackedQuest; node: HTMLElement; goal: HTMLElement; far: HTMLElement }[] =
+    [];
+  let questListAt = Number.NEGATIVE_INFINITY;
+  /** Quest under the pointer in the side panel. */
+  let hoverQuest: string | null = null;
+  let placedKey = '';
+  let placesVersion = 0;
+  const labelSizes = new Map<string, { w: number; h: number }>();
+  const calm =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let shownPlace: QuestTarget | null = null;
+  let placePending = false;
   let renderQueued = false;
   let rafId: number | null = null;
   let drawnBaseVersion = -1;
@@ -624,8 +739,80 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (!fog) return true;
     return isRevealed(fog, Math.floor(x / fog.cellM), Math.floor(z / fog.cellM));
   };
+  /** M6.1: numbers of the quests on the map: one per area, of many points the one to go to. */
+  const numbers = (): { questId: string; number: number; sx: number; sy: number }[] => {
+    const out: { questId: string; number: number; sx: number; sy: number }[] = [];
+    const areas: typeof out = [];
+    for (const place of places) {
+      const { questId, number, hint } = place;
+      if (!leading.has(place)) continue;
+      const { x, z } = middleOf(hint);
+      const { sx, sy } = worldToScreen(view, vp, x, z);
+      const own = self && worldToScreen(view, vp, self.x, self.z);
+      if (hint.shape === 'point') {
+        // Over the point, or on the ring around it when it is the place asked for.
+        const asked = shownPlace?.questId === questId;
+        const dx = asked ? 21 : 0;
+        // On the side of the ring where its words are not.
+        const dy = !asked ? -18 : shownAbove() ? 21 : -21;
+        out.push({ questId, number, sx: sx + dx, sy: sy + dy });
+        continue;
+      }
+      // In the middle of the area; on its upper edge while the own arrow stands there.
+      const up =
+        own && Math.hypot(own.sx - sx, own.sy - sy) < SELF_CLEAR_PX + NUMBER_PX + 4
+          ? (hint.shape === 'circle' ? hint.radius : hint.depth / 2) * viewScale(view, vp)
+          : 0;
+      areas.push({ questId, number, sx, sy: sy - up });
+    }
+    // What can be handed in: over the head of the person.
+    for (const quest of tracked) {
+      const { questId, number } = quest;
+      const at = quest.kind === 'ready' && self ? quest.target(self) : null;
+      if (!at) continue;
+      const { sx, sy } = worldToScreen(view, vp, at.x, at.z);
+      // Outside the ring when that person is the place asked for.
+      const away = shownPlace?.questId === questId ? 1.9 : 1;
+      out.push({ questId, number, sx: sx + 13 * away, sy: sy - 15 * away });
+    }
+    // The number of an area gives way: it belongs to its whole land, the others to one point.
+    const clear = NUMBER_PX * 2 + 3;
+    spreadPeople(
+      areas,
+      out.map(({ sx, sy }) => ({ sx, sy, clear })),
+      clear,
+    );
+    out.push(...areas);
+    return out;
+  };
+  /** M6.1: areas of the quests as circles on the screen (px). */
+  const areaCircles = (): LabelObstacle[] =>
+    places.flatMap(({ hint }) => {
+      if (hint.shape !== 'circle') return [];
+      return [{ ...worldToScreen(view, vp, hint.x, hint.z), r: hint.radius * viewScale(view, vp) }];
+    });
+  /** The words of the place asked for go to the side where the own arrow is not. */
+  const shownAbove = (): boolean => {
+    if (!self || !shownPlace) return false;
+    const at = worldToScreen(view, vp, shownPlace.x, shownPlace.z);
+    const own = worldToScreen(view, vp, self.x, self.z);
+    const dy = own.sy - at.sy;
+    return dy > 0 && dy < 90 && Math.abs(own.sx - at.sx) < 120;
+  };
+  const sizeOf = (id: string, node: HTMLElement) => {
+    const key = `${id}:${labelLayer.dataset.zoom}:${vp.width}`;
+    let size = labelSizes.get(key);
+    if (!size) labelSizes.set(key, (size = { w: node.offsetWidth, h: node.offsetHeight }));
+    return size;
+  };
+  /** Small names first; the wide names of regions take what is left. */
+  const labelOrder = (kind: AtlasLabel['kind']) =>
+    kind === 'town' ? 0 : kind === 'region' ? 2 : 1;
   const placeLabels = () => {
     if (vp.width <= 0) return;
+    labelLayer.dataset.zoom = view.zoom >= 3 ? 'near' : view.zoom >= 1.6 ? 'mid' : 'far';
+    const shown: { label: AtlasLabel; node: HTMLElement; sx: number; y: number; above: boolean }[] =
+      [];
     for (const { label, node } of labels) {
       const visible =
         view.zoom >= label.minZoom && (label.kind === 'region' || revealedAt(label.x, label.z));
@@ -637,9 +824,90 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       node.classList.toggle('world-atlas__label--above', above);
       const top = worldToScreen(view, vp, label.x, label.topZ).sy - TOWN_NAME_PX;
       const y = above ? Math.min(sy, Math.max(top, TOWN_NAME_EDGE_PX)) : sy;
-      node.style.transform = `translate(${sx.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${above ? '-100%' : '-50%'})`;
+      shown.push({ label, node, sx, y, above });
     }
-    labelLayer.dataset.zoom = view.zoom >= 3 ? 'near' : view.zoom >= 1.6 ? 'mid' : 'far';
+    // M6.1: no name under the own arrow, a number or another name.
+    const obstacles: LabelObstacle[] = numbers().map(({ sx, sy }) => ({
+      sx,
+      sy,
+      r: NUMBER_PX + 3,
+    }));
+    if (self) obstacles.push({ ...worldToScreen(view, vp, self.x, self.z), r: SELF_CLEAR_PX });
+    for (const { person, sx, sy } of shownPeople()) {
+      if (markOf(person.id)) obstacles.push({ sx, sy, r: PERSON_CLEAR_PX });
+    }
+    if (shownPlace) {
+      const at = worldToScreen(view, vp, shownPlace.x, shownPlace.z);
+      obstacles.push({ ...at, r: SHOWN_RING_PX });
+      const side = shownAbove() ? -1 : 1;
+      for (let i = -2; i <= 2; i += 1) {
+        obstacles.push({ sx: at.sx + i * 24, sy: at.sy + side * (SHOWN_RING_PX + 24), r: 16 });
+      }
+    }
+    const areas = areaCircles();
+    const placed: LabelBox[] = [];
+    shown.sort((a, b) => labelOrder(a.label.kind) - labelOrder(b.label.kind));
+    for (const { label, node, sx, y, above } of shown) {
+      const { w, h } = sizeOf(label.id, node);
+      const box = { cx: sx, cy: above ? y - h / 2 : y, w, h };
+      const region = label.kind === 'region';
+      // The name of a region goes around the areas, too, when it can.
+      const dy =
+        (region ? clearLabelShift(box, [...obstacles, ...areas], placed, REGION_SHIFT_PX) : null) ??
+        clearLabelShift(box, obstacles, placed, region ? REGION_SHIFT_PX : LABEL_SHIFT_PX);
+      node.hidden = dy === null;
+      if (dy === null) continue;
+      placed.push({ ...box, cy: box.cy + dy });
+      node.style.transform = `translate(${sx.toFixed(1)}px, ${(y + dy).toFixed(1)}px) translate(-50%, ${above ? '-100%' : '-50%'})`;
+    }
+  };
+
+  /** M6.1: „Sledované úkoly“: number, mark, name, the goal of now and how far it is. */
+  const renderQuests = () => {
+    questTitle.hidden = tracked.length === 0;
+    questRows = tracked.map((quest) => {
+      const goal = el('small', {});
+      const far = el('span', { className: 'world-atlas__quest-far' });
+      const go = el(
+        'button',
+        { className: 'world-atlas__quest', attrs: { type: 'button', 'data-quest': quest.questId } },
+        el('span', { className: 'world-atlas__quest-number', text: String(quest.number) }),
+        questMark(quest.kind, true),
+        el('b', { text: t(quest.nameKey) }),
+        far,
+        goal,
+      );
+      const over = (on: boolean) => {
+        hoverQuest = on ? quest.questId : hoverQuest === quest.questId ? null : hoverQuest;
+        requestRender();
+      };
+      go.addEventListener('pointerenter', () => over(true));
+      go.addEventListener('pointerleave', () => over(false));
+      go.addEventListener('focus', () => over(true));
+      go.addEventListener('blur', () => over(false));
+      go.addEventListener('click', () => {
+        const target = quest.target(self ?? { x: 0, z: 0 });
+        if (target) atlas.focusPlace(target);
+      });
+      return { quest, node: el('li', {}, go), goal, far };
+    });
+    questList.replaceChildren(...questRows.map(({ node }) => node));
+    questListAt = Number.NEGATIVE_INFINITY;
+    updateQuests();
+  };
+  const updateQuests = () => {
+    if (!self || now() - questListAt < QUEST_LIST_MS) return;
+    questListAt = now();
+    const aims = new Map<string, { x: number; z: number }>();
+    for (const { quest, goal, far } of questRows) {
+      const target = quest.target(self);
+      // The place asked for keeps the number while the character walks there.
+      const aim = shownPlace?.questId === quest.questId ? shownPlace : target;
+      if (aim) aims.set(quest.questId, aim);
+      goal.textContent = target?.goal ?? '';
+      far.textContent = target ? distanceText(metresTo(target, self), t) : '';
+    }
+    leading = leadingPlaces(places, aims);
   };
 
   // Side list of stones.
@@ -743,6 +1011,20 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(base, origin.sx, origin.sy, sheetW, sheetH);
+    if (!paintedAll) {
+      // M6.1: what is not painted yet looks like land nobody has seen: soft, without a line.
+      const edge = origin.sy + (paintedRows / baseH) * sheetH;
+      const veil = ctx.createLinearGradient(0, edge - PAINT_EDGE_PX, 0, edge);
+      veil.addColorStop(0, ATLAS_UNPAINTED_CLEAR);
+      veil.addColorStop(1, ATLAS_UNPAINTED);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(origin.sx, origin.sy, sheetW, sheetH);
+      ctx.clip();
+      ctx.fillStyle = veil;
+      ctx.fillRect(origin.sx, edge - PAINT_EDGE_PX, sheetW, sheetH + PAINT_EDGE_PX);
+      ctx.restore();
+    }
     const layer = fogLayer();
     if (layer && fog) {
       const blur = Math.max(1, Math.min(14, fog.cellM * scale * 0.45));
@@ -851,10 +1133,16 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   };
 
   /** M6: people in explored places, once the map is close enough to tell them apart. */
+  const markOf = (npcId: string): QuestMarkKind | undefined => {
+    const mark = questMarks.get(npcId);
+    // As on the minimap: „later“ leaves the drawing of the trade alone.
+    return mark && mark.kind !== 'soon' && (!mark.trivial || easySwitch.checked)
+      ? mark.kind
+      : undefined;
+  };
   const shownPeople = (): { person: NpcGuideEntry; sx: number; sy: number }[] => {
-    if (view.zoom < PERSON_MIN_ZOOM) return [];
     const placed = people
-      .filter(({ x, z }) => revealedAt(x, z))
+      .filter(({ id, x, z }) => personShown(view.zoom, markOf(id)) && revealedAt(x, z))
       .map((person) => ({ person, ...worldToScreen(view, vp, person.x, person.z) }));
     spreadPeople(
       placed,
@@ -871,10 +1159,105 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   };
   const personSize = () => 3.5 + Math.min(2, view.zoom * 0.35);
 
+  /** M6.1: the quest the player looks at now (asked for, or under the pointer in the side panel). */
+  const lit = () => hoverQuest ?? shownPlace?.questId ?? null;
+  const placeAlpha = (questId: string) => (lit() === null || lit() === questId ? 1 : 0.35);
+  /** M6.1: the areas of the tracked quests under everything else, their points over the creatures. */
+  const drawPlaces = (ctx: CanvasRenderingContext2D, points: boolean) => {
+    const scale = viewScale(view, vp);
+    const project = (x: number, z: number) => worldToScreen(view, vp, x, z);
+    for (const place of places) {
+      const { questId, hint } = place;
+      if ((hint.shape === 'point') !== points) continue;
+      ctx.save();
+      ctx.globalAlpha = placeAlpha(questId);
+      const weight = !leading.has(place) ? 'quiet' : lit() === questId ? 'strong' : 'normal';
+      drawQuestArea(ctx, hint, project, scale, weight);
+      ctx.restore();
+    }
+  };
+
+  /** M6.1: above the names: the numbers, the place „Ukázat na mapě“ asked for, the own arrow. */
+  const drawTop = (time: number) => {
+    const ctx = sizeCanvas(topCanvas);
+    if (!ctx) return;
+    ctx.clearRect(0, 0, vp.width, vp.height);
+    shownLabel.hidden = shownPlace === null;
+    if (shownPlace) {
+      const { sx, sy } = worldToScreen(view, vp, shownPlace.x, shownPlace.z);
+      const beat = calm ? 0.5 : 0.5 + 0.5 * Math.sin(time / 260);
+      const ring = (radius: number, color: string, width: number) => {
+        ctx.beginPath();
+        ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+      };
+      ctx.save();
+      const radius = SHOWN_RING_PX - 3 + beat * 5;
+      ctx.shadowColor = 'rgba(255, 206, 90, 0.95)';
+      ctx.shadowBlur = 14;
+      ring(radius, '#2a1a04', 8);
+      ctx.shadowBlur = 0;
+      ring(radius, '#ffd978', 5);
+      if (!calm) {
+        const away = (time / 1500) % 1;
+        ring(radius + 26 * away, `rgba(255, 217, 120, ${(0.7 * (1 - away)).toFixed(3)})`, 3);
+      }
+      ctx.restore();
+      const above = shownAbove();
+      const y = sy + (above ? -1 : 1) * (SHOWN_RING_PX + 12);
+      shownLabel.style.transform = `translate(${sx.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${above ? '-100%' : '0'})`;
+    }
+    for (const { questId, number, sx, sy } of numbers()) {
+      const strong = lit() === questId;
+      const radius = strong ? NUMBER_PX + 2 : NUMBER_PX;
+      ctx.save();
+      ctx.globalAlpha = placeAlpha(questId);
+      ctx.beginPath();
+      ctx.arc(sx, sy, radius, 0, Math.PI * 2);
+      ctx.fillStyle = strong ? '#f6dd9a' : 'rgba(20, 16, 10, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = strong ? '#3a2408' : '#e6c46f';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.font = `700 ${strong ? 14 : 12}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = strong ? '#2a1a04' : '#ffe9b8';
+      ctx.fillText(String(number), sx, sy + 0.5);
+      ctx.restore();
+    }
+    if (!self) return;
+    const { sx, sy } = worldToScreen(view, vp, self.x, self.z);
+    const pulse = 0.5 + 0.5 * Math.sin(time / 380);
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 236, 170, ${(0.35 + pulse * 0.4).toFixed(3)})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    // The ring grows out to the marks of people, never over them.
+    ctx.arc(sx, sy, 10 + pulse * (view.zoom < PERSON_MIN_ZOOM ? 9 : 2), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+    drawSelfArrow(ctx, sx, sy, headingOnScreen(self.heading, 0), 7);
+  };
+
   const drawLive = (time: number) => {
     const ctx = sizeCanvas(liveCanvas);
     if (!ctx) return;
     ctx.clearRect(0, 0, vp.width, vp.height);
+    drawPlaces(ctx, false);
+    // Creatures lie under everything a quest marks, faint inside its area.
+    const areas = areaCircles();
+    for (const dot of dots) {
+      const { sx, sy } = worldToScreen(view, vp, dot.x, dot.z);
+      if (sx < -10 || sy < -10 || sx > vp.width + 10 || sy > vp.height + 10) continue;
+      const inside = areas.some((area) => Math.hypot(area.sx - sx, area.sy - sy) < area.r);
+      ctx.globalAlpha = inside && !dot.ring ? 0.45 : 1;
+      drawMark(ctx, sx, sy, dot, (inside ? 3 : 3.5) + Math.min(2, view.zoom * 0.3));
+    }
+    ctx.globalAlpha = 1;
+    drawPlaces(ctx, true);
     // Respawn flames of unlocked respawn points.
     for (const point of unlockedRespawnPoints(respawnPoints, stones, waystonesKnown)) {
       const { sx, sy } = worldToScreen(view, vp, point.x, point.z);
@@ -914,18 +1297,12 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     for (const mark of marks) drawStone(ctx, mark, time);
     for (const { person, sx, sy } of shownPeople()) {
       const style: MarkStyle = {
-        shape: 'person',
-        role: person.role,
+        ...personStyle(person.role, markOf(person.id)),
         color: PERSON_COLOR,
         faded: false,
         ring: person.id === hoverPerson,
       };
       drawMark(ctx, sx, sy, style, personSize());
-    }
-    for (const dot of dots) {
-      const { sx, sy } = worldToScreen(view, vp, dot.x, dot.z);
-      if (sx < -10 || sy < -10 || sx > vp.width + 10 || sy > vp.height + 10) continue;
-      drawMark(ctx, sx, sy, dot, 3.5 + Math.min(2, view.zoom * 0.3));
     }
     if (pin) {
       const { sx, sy } = worldToScreen(view, vp, pin.x, pin.z);
@@ -948,19 +1325,6 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         drawMapText(ctx, text, sx, sy + 12, DESTINATION_COLOR, 12);
       }
     }
-    if (self) {
-      const { sx, sy } = worldToScreen(view, vp, self.x, self.z);
-      const pulse = 0.5 + 0.5 * Math.sin(time / 380);
-      ctx.save();
-      ctx.strokeStyle = `rgba(255, 236, 170, ${(0.35 + pulse * 0.4).toFixed(3)})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      // The ring grows out to the marks of people, never over them.
-      ctx.arc(sx, sy, 9 + pulse * (view.zoom < PERSON_MIN_ZOOM ? 9 : 2), 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      drawSelfArrow(ctx, sx, sy, headingOnScreen(self.heading, 0), 5.6);
-    }
   };
 
   const render = (time: number) => {
@@ -968,10 +1332,20 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     renderQueued = false;
     if (!open || disposed) return;
     measure();
+    paintSome(PAINT_ASKED_MS);
     if (vp.width > 0 && vp.height > 0) {
       centreOpening();
+      sideFade();
       drawMap();
       drawLive(time);
+      drawTop(time);
+      // The own arrow moved, or other quests: the names make room again.
+      const at = self && worldToScreen(view, vp, self.x, self.z);
+      const key = `${at ? `${Math.round(at.sx / 5)}:${Math.round(at.sy / 5)}` : ''}|${placesVersion}|${shownPlace?.questId ?? ''}`;
+      if (key !== placedKey) {
+        placedKey = key;
+        placeLabels();
+      }
     }
     // Keep animating while open (stone pulse, own halo); cheap: a few dozen shapes.
     schedule();
@@ -1007,6 +1381,14 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
 
   /** M4.15 (H1): the first frame of an opening, or the first one that knows the character. */
   const centreOpening = () => {
+    // M6.1: „Ukázat na mapě“ wins over the own marker.
+    if (placePending && shownPlace) {
+      placePending = false;
+      centrePending = false;
+      view = placeView({ x: shownPlace.x, z: shownPlace.z, radiusM: radiusOf(shownPlace) }, vp);
+      drawnView = '';
+      return;
+    }
     if (!centrePending || !self) return;
     centrePending = false;
     view = openingView(view, self, vp);
@@ -1066,6 +1448,29 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     return best;
   };
 
+  const markWords = (npcId: string) => {
+    const kind = markOf(npcId);
+    const key = kind && MARK_WORDS[kind];
+    return kind && key
+      ? el(
+          'span',
+          { className: 'world-atlas__tooltip-quest' },
+          questMark(kind),
+          el('span', { text: t(key) }),
+        )
+      : null;
+  };
+
+  /** M6.1: names of the tracked quests under a point of the map. */
+  const questsAt = (sx: number, sy: number): string[] => {
+    const { x, z } = screenToWorld(view, vp, sx, sy);
+    const reach = PLACE_HIT_PX / viewScale(view, vp);
+    const names = places
+      .filter(({ hint }) => metresToHint(hint, x, z) <= (hint.shape === 'point' ? reach : 0))
+      .map(({ nameKey }) => t(nameKey));
+    return [...new Set(names)];
+  };
+
   const personLine = (person: NpcGuideEntry) =>
     el(
       'span',
@@ -1073,6 +1478,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       roleIcon(person.role),
       el('b', { text: t(person.nameKey) }),
       el('span', { text: t(person.roleKey) }),
+      markWords(person.id),
     );
 
   const placeTooltip = (sx: number, sy: number) => {
@@ -1090,7 +1496,13 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       if (person) {
         tooltip.replaceChildren(personLine(person));
         placeTooltip(sx, sy);
-      } else tooltip.hidden = true;
+        return;
+      }
+      const names = open ? questsAt(sx, sy) : [];
+      tooltip.hidden = names.length === 0;
+      if (names.length === 0) return;
+      tooltip.replaceChildren(...names.map((name) => el('b', { text: name })));
+      placeTooltip(sx, sy);
       return;
     }
     const name = t(mark.stone.nameKey);
@@ -1281,12 +1693,18 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       // Round 1: the opaque atlas hides the world; the renderer throttles it meanwhile.
       releaseWorld ??= occludeWorld();
       updateExplored();
+      questListAt = Number.NEGATIVE_INFINITY;
+      updateQuests();
       drawnView = '';
+      placedKey = '';
       requestRender();
     },
     close() {
       open = false;
       element.hidden = true;
+      shownPlace = null;
+      hoverQuest = null;
+      placePending = false;
       releaseWorld?.();
       releaseWorld = null;
       showTooltip(null, 0, 0);
@@ -1300,7 +1718,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     isOpen: () => open,
     setSelf(x, z, heading) {
       self = { x, z, heading };
-      if (open) requestRender();
+      if (!open) return;
+      updateQuests();
+      requestRender();
     },
     setDiscoveries(waystones, landmarks) {
       const landmarksChanged =
@@ -1363,11 +1783,30 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       colourLevels();
     },
     setMapKey,
+    setQuests(next) {
+      questMarks = new Map(next.people);
+      places = next.places;
+      leading = leadingPlaces(places, new Map());
+      placesVersion += 1;
+      tracked = next.tracked;
+      renderQuests();
+      questLegend.hidden = false;
+      if (open) requestRender();
+    },
+    focusPlace(target) {
+      shownPlace = target;
+      shownLabel.replaceChildren(el('b', { text: target.goal || target.label }));
+      placePending = true;
+      questListAt = Number.NEGATIVE_INFINITY;
+      updateQuests();
+      if (open) requestRender();
+    },
     focusSelf,
     baseCanvas: () => base,
     get baseVersion() {
       return baseVersion;
     },
+    paintMore: () => paintSome(PAINT_ASKED_MS),
     get painted() {
       return paintedAll;
     },

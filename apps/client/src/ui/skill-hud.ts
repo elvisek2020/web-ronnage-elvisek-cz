@@ -21,6 +21,8 @@ export interface CastBarView {
   fraction: number;
   remainingMs: number;
   interrupted: boolean;
+  /** M6.1: own words instead of a skill (channel at a quest object). */
+  label?: string;
 }
 
 export interface CastBar {
@@ -57,14 +59,18 @@ export function createCastBar(t: Translate, variant: 'own' | 'target'): CastBar 
       }
       const entry = skillOf(catalog, view.skillId);
       const name = entry ? t(entry.nameKey) : '';
-      const key = `${view.skillId}|${view.interrupted}`;
+      const own = view.label ?? '';
+      const key = `${view.skillId}|${view.interrupted}|${own}`;
       if (key !== lastKey) {
         lastKey = key;
         label.textContent = view.interrupted
           ? t('ui.cast.interrupted')
-          : t(variant === 'own' ? 'ui.cast.casting' : 'ui.cast.target_casting', { name });
+          : own !== ''
+            ? own
+            : t(variant === 'own' ? 'ui.cast.casting' : 'ui.cast.target_casting', { name });
         element.setAttribute('aria-label', label.textContent);
         element.classList.toggle('cast-bar--interrupted', view.interrupted);
+        element.classList.toggle('cast-bar--quest', own !== '');
         art.replaceChildren(...(entry ? [skillArt(view.skillId, entry.icon)] : []));
       }
       element.style.setProperty('--cast', view.fraction.toFixed(3));

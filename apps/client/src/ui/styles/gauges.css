@@ -26,11 +26,11 @@
  * queries below see the real window width. So the local HUD width is `100vw / --ui-scale`, and
  * the cluster sizes itself from the room it really has: every size token is
  * `max(<floor>, min(<breakpoint value>, <full-size value> × --fit))`, where `--fit` is that room
- * divided by the full cluster width (673 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2 and the
- * 154 px window button group: a 10 px gap and a box of 3 × 40 + 2 × 5 + 2 × 6 + 2).
+ * divided by the full cluster width (718 px: the 519 px bar of 10 × 46 + 9 × 5 + 2 × 6 + 2 and the
+ * 199 px window button group: a 10 px gap and a box of 4 × 40 + 3 × 5 + 2 × 6 + 2).
  *
  * Stacking (M4.9, ten slots need room): when the room right of the chat is below
- * `--cluster-min` (the cluster with 30 px slots, ~448 px), `--cluster-stacked` flips from 0px to
+ * `--cluster-min` (the cluster with 30 px slots, ~476 px), `--cluster-stacked` flips from 0px to
  * 1px. The cluster then centres on the whole width (`--cluster-edge` drops to 8 px) and the left
  * column (`.hud__left`, hud.css) lifts above it by `--cluster-lift` (the bar, the vitals row and
  * one row of effect icons), so the chat sits above the cluster instead of under it. The tokens
@@ -56,8 +56,8 @@
   /* Bar slots (`balance.skills.hotbar_slots`; combat-hud.ts sets the real count on the cluster). */
   --bar-slots: 10;
   /* Full-size cluster width in px (see above) and the cluster width at the 30 px slot floor. */
-  --cluster-full: 673;
-  --cluster-min: 448px;
+  --cluster-full: 718;
+  --cluster-min: 476px;
   /* Local width of the zoomed HUD. */
   --hud-width: calc(100vw / var(--ui-scale, 1));
   /* The action bar at the full size of the current breakpoint. */
@@ -95,9 +95,9 @@
   --vital-h: max(16px, min(var(--vital-max), 24 * var(--fit)));
   --medal: max(30px, min(var(--medal-max), 42 * var(--fit)));
   --vital-gap: var(--slot-gap);
-  /* Window buttons (round 3; M4.14 three): square sockets a little smaller than a slot, in their own box
+  /* Window buttons (round 3; M6.1 four): square sockets a little smaller than a slot, in their own box
      as tall as the bar, `--menu-gap` right of it (padding and border like the bar). */
-  --menu-count: 3;
+  --menu-count: 4;
   --menu-btn: calc(var(--slot-size) * 0.87);
   --menu-gap: max(6px, min(10px, 10 * var(--fit)));
   --menu-block: calc(

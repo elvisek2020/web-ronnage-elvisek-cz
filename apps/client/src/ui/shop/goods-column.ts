@@ -62,7 +62,7 @@ export function deltaText({ stat, diff }: StatDelta, t: Translate): string {
 }
 
 /** One chip that never wraps: the state first, then the strongest change. */
-function comparisonChip(
+export function comparisonChip(
   { verdict, strongest }: Comparison,
   top: boolean,
   t: Translate,

@@ -90,14 +90,14 @@ Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `pa
 projektu místo stažení) a licenci `LicenseRef-RonnAge` (práva vyhrazena, jen pro `own: true`): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
 ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
 „Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
-první vstup. Stav M6: 147 ikon, 951 kB (125 předmětů, 16 dovedností a akcí, 6 pro rozhraní).
+první vstup. Stav M6.1: 154 ikon, 994 kB (127 předmětů, 16 dovedností a akcí, 11 pro rozhraní).
 
 **Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
 souboru = id bez předpony (`npc.smith_radim` → `smith_radim.png` → `asset.portrait_smith_radim`,
 `game/portraits/smith_radim.webp`), 480 × 640 px nebo větší ve stejném poměru, nejvýš 90 kB. Vlastní balíček
 `ronnage_painted_portraits`, taky `own: true` s `LicenseRef-RonnAge` (stejně jako `ronnage_window_textures`,
 povrchy oken). Klient je hledá podle id NPC (`npc/portraits.ts`), bez portrétu ukáže znak role.
-Stav: 20 portrétů, 1,3 MB.
+Stav M6.1: 24 portrétů, 1,6 MB.
 
 ## Typy receptů (`process.type`)
 
@@ -266,3 +266,5 @@ archivu; `CREDITS.md` jiný než `renderCredits(manifest)`; skinovaný mesh v GL
 - **Povrchy oken** `asset.ui_iron_plate`, `ui_leaf_paper`, `ui_leaf_edge`: vlastní šum s pevným semínkem
   (balíček `ronnage_window_textures`), klient je předá CSS přes `assetUrl`.
 - **Mince** `asset.ui_coins_1–3`: OGG převedené na AAC (`afconvert`), Safari je přehraje vždy.
+- **Úkoly (M6.1)** `asset.ui_quest_{accept,progress,complete,chapter}` (87 kB): znělky Kenney (CC0) složené přes
+  sebe s krátkým dozvukem, AAC. `jingles_STEEL07` z návrhu nepoužívej: půltóny klesá a zní jako prohra.

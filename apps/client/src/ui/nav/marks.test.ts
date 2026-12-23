@@ -191,6 +191,10 @@ describe('people on the minimap (M6)', () => {
     expect(marks.map(({ key }) => key)).toEqual(['npc.smith', 'mob:5']);
     expect(marks[0]).toMatchObject({ shape: 'person', role: 'weaponsmith', clamped: false });
     expect(marks[0]?.sx).toBeCloseTo(16);
+    // M6.1: a quest mark is never covered.
+    const questMarks = new Map([['npc.smith', 'ready' as const]]);
+    const marked = circleMarks(view, [mob], { ...options, people, questMarks });
+    expect(marked.map(({ key }) => key)).toEqual(['mob:5', 'npc.smith']);
   });
 
   it('keeps every drawing readable: off the own arrow, the stone and each other', () => {
@@ -220,5 +224,45 @@ describe('people on the minimap (M6)', () => {
     const drawings = NPC_ROLES.map((role) => ROLE_ICON_PATHS[role].join());
     expect(new Set(drawings).size).toBe(NPC_ROLES.length);
     expect(new Set(NPC_ROLES.map((role) => ROLE_COLORS[role])).size).toBe(NPC_ROLES.length);
+  });
+});
+
+describe('quests on the minimap (M6.1)', () => {
+  const view: CircleView = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 40, radiusPx: 90 };
+  const options = { selfLevel: 3, conBands: bands, targetId: null, pin: null, town: null };
+  const people = [
+    { id: 'npc.a', x: 110, z: 100, role: 'keeper' as const },
+    { id: 'npc.b', x: 90, z: 100, role: 'trader' as const },
+  ];
+
+  it('a quest mark stands in place of the role', () => {
+    const marks = circleMarks(view, [], {
+      ...options,
+      people,
+      questMarks: new Map([['npc.a', 'main']]),
+    });
+    expect(marks.map(({ key, shape, quest, role }) => [key, shape, quest ?? role])).toEqual([
+      ['npc.b', 'person', 'trader'],
+      ['npc.a', 'quest', 'main'],
+    ]);
+  });
+
+  const goalOf = (goal: { x: number; z: number; metres: number }, more = {}) =>
+    circleMarks(view, [], { ...options, ...more, goal: { kind: 'side', ...goal } }).find(
+      ({ key }) => key === 'goal',
+    );
+
+  it('the goal sits on the rim with its distance, inside its area there is none', () => {
+    const far = goalOf({ x: 300, z: 100, metres: 170 });
+    expect(far).toMatchObject({ clamped: true, quest: 'side', distanceM: 170 });
+    expect(goalOf({ x: 105, z: 100, metres: 5 })).toMatchObject({ clamped: false });
+    expect(goalOf({ x: 105, z: 100, metres: 0 })).toBeUndefined();
+  });
+
+  it('one distance on the rim is enough, and a marked person is no second goal', () => {
+    const destination = { x: 300, z: 100 };
+    expect(goalOf({ x: 300, z: 100, metres: 170 }, { destination })?.distanceM).toBeUndefined();
+    const marked = { people, questMarks: new Map([['npc.a', 'ready' as const]]) };
+    expect(goalOf({ x: 110, z: 100, metres: 10 }, marked)).toBeUndefined();
   });
 });

@@ -1,0 +1,200 @@
+/**
+ * M6.1: the pages of the dialogue against lost, late and missed answers (order of the messages after a
+ * lost answer: docs/modules/client-quests.md). Fake document, a host like the one of the window.
+ */
+import type { QuestCompletedMessage } from '@ronnage/protocol';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { InventoryModel } from '../../inventory/inventory-model';
+import { MutationBudget } from '../../inventory/mutation-budget';
+import type { DialogueHost } from '../../npc/contracts';
+import { CLOSED, entry, logOf, spell, testStore } from '../../quests/quest-fixture';
+import { QUEST_TIMEOUT_MS, QuestNet } from '../../quests/quest-net';
+import { byClass, FakeElement, find, findAll, installFakeDocument } from '../admin/test-dom';
+import { createQuestDialogue, type QuestDialogue } from './dialogue-quests';
+
+const completed = (questId: string, over: Partial<QuestCompletedMessage> = {}) => ({
+  questId,
+  period: '',
+  xp: 50,
+  sp: 4,
+  currency: 0,
+  items: [],
+  next: null,
+  ...over,
+});
+
+function setup(npcId: string) {
+  const { store } = testStore();
+  const body = new FakeElement('body');
+  const frame = new FakeElement('div');
+  body.append(frame);
+  let keys: ((event: KeyboardEvent) => boolean) | null = null;
+  const said: (string | undefined)[] = [];
+  const greet = (say?: string) => {
+    keys = null;
+    said.push(say);
+    frame.replaceChildren(new FakeElement('ol'));
+  };
+  let writing = false;
+  const host: DialogueHost = {
+    openPage(element, handler) {
+      keys = handler;
+      frame.replaceChildren(element as unknown as FakeElement);
+    },
+    closePage: greet,
+    refresh: () => {},
+    leave: vi.fn(),
+    focus: (element) => {
+      if (!writing) element?.focus();
+    },
+  };
+  const sent: string[] = [];
+  const notice = vi.fn();
+  const net = new QuestNet({
+    send: (type, payload) => {
+      sent.push(`${type} ${(payload as { questId: string }).questId}`);
+      return true;
+    },
+    budget: new MutationBudget(),
+    settled: (outcome) => dialogue.settled(outcome),
+  });
+  const dialogue: QuestDialogue = createQuestDialogue({
+    t: spell,
+    store,
+    net,
+    items: null,
+    model: new InventoryModel(),
+    buyer: () => ({ classId: 'class.warden', level: 3, gold: 0 }) as never,
+    self: () => null,
+    gesture: vi.fn(),
+    openBag: vi.fn(),
+    notice,
+  });
+  dialogue.attach(npcId, host);
+  const text = (name: string) => findAll(frame, byClass(name)).map((node) => node.textContent);
+  return {
+    store,
+    net,
+    dialogue,
+    host,
+    sent,
+    said,
+    notice,
+    greet,
+    text,
+    write: (on: boolean) => (writing = on),
+    title: () => text('rl-ink-title')[0] ?? null,
+    reason: () => text('dlg-actions__reason')[0] ?? null,
+    pressGold: () => find(frame, byClass('rl-btn--primary')).click(),
+    key: (code: string) => keys?.({ code, key: code, repeat: false } as KeyboardEvent),
+    /** Like `quests-ui`: the store first, then the request, then the page. */
+    complete(message: QuestCompletedMessage) {
+      store.applyCompleted(message);
+      net.onCompleted(message);
+      dialogue.onCompleted(message);
+    },
+  };
+}
+const refusal = (reason: 'failed' | 'busy' | 'bag_full', questId: string) => ({
+  action: 'turn_in' as const,
+  questId,
+  reason,
+  i18nKey: `error.quest_${reason}`,
+});
+const settle = () => vi.advanceTimersByTimeAsync(1);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+  vi.stubGlobal('HTMLOListElement', class {});
+  installFakeDocument();
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  delete (globalThis as { document?: unknown }).document;
+});
+
+describe('quest pages and answers that got lost', () => {
+  const READY = logOf({ active: [entry('quest.hello', { counts: { a: 1 } })] });
+
+  it('leaves the hand-in once the open log says the quest is finished', async () => {
+    const page = setup('npc.guard');
+    page.store.applyLog(READY);
+    page.dialogue.open('quest.hello', page.host);
+    page.pressGold();
+    expect(page.sent).toEqual(['quest_turn_in quest.hello']);
+    page.net.onRejected(refusal('failed', 'quest.hello'));
+    await settle();
+    expect(page.title()).toBe('quest.hello.name');
+    expect(page.reason()).toBe('error.quest_failed');
+    page.store.applyLog(CLOSED);
+    await settle();
+    expect(page.title()).toBe('quest.hello.name');
+    page.store.applyLog(logOf({ done: ['quest.hello'] }));
+    await settle();
+    expect(page.title()).toBeNull();
+    page.complete(completed('quest.hello', { next: 'quest.wolves' }));
+    await settle();
+    expect(page.said).toHaveLength(1);
+  });
+
+  it('a completion after the timeout goes on to the next quest of the same person', async () => {
+    const page = setup('npc.guard');
+    page.store.applyLog(READY);
+    page.dialogue.open('quest.hello', page.host);
+    page.pressGold();
+    await vi.advanceTimersByTimeAsync(QUEST_TIMEOUT_MS + 1);
+    expect(page.reason()).toBe('error.quest_failed');
+    page.complete(completed('quest.hello', { next: 'quest.wolves' }));
+    await settle();
+    expect(page.title()).toBe('quest.wolves.name');
+    expect(page.said).toEqual([]);
+  });
+
+  it('leaves the offer of a quest that was accepted after the timeout', async () => {
+    const page = setup('npc.reeve');
+    page.store.applyLog(logOf());
+    page.dialogue.open('quest.hello', page.host);
+    page.pressGold();
+    await vi.advanceTimersByTimeAsync(QUEST_TIMEOUT_MS + 1);
+    expect(page.reason()).toBe('error.quest_unavailable');
+    page.store.applyUpdate({
+      change: 'accepted',
+      questId: 'quest.hello',
+      entry: entry('quest.hello'),
+    });
+    await settle();
+    // The person has contracts, but nothing else of the story: where to go now.
+    expect(page.title()).toBeNull();
+    expect(page.text('rl-eyebrow')[0]).toContain('ui.quests.taken');
+  });
+});
+
+describe('quest pages left during a request', () => {
+  it('says the refusal elsewhere, and that another request still runs', () => {
+    const page = setup('npc.guard');
+    page.store.applyLog(logOf({ active: [entry('quest.hello', { counts: { a: 1 } })] }));
+    page.dialogue.open('quest.hello', page.host);
+    page.pressGold();
+    page.greet();
+    page.dialogue.open('quest.hello', page.host);
+    page.pressGold();
+    expect(page.sent).toHaveLength(1);
+    expect(page.reason()).toBe('error.quest_busy');
+    page.greet();
+    page.net.onRejected(refusal('bag_full', 'quest.hello'));
+    expect(page.notice).toHaveBeenCalledExactlyOnceWith('error.quest_bag_full', undefined);
+  });
+});
+
+it('a page never takes the focus from a text the player is writing', () => {
+  const page = setup('npc.guard');
+  page.store.applyLog(logOf({ active: [entry('quest.hello', { counts: { a: 1 } })] }));
+  page.write(true);
+  page.dialogue.open('quest.hello', page.host);
+  expect(document.activeElement).toBeNull();
+  page.write(false);
+  page.dialogue.open('quest.hello', page.host);
+  expect(document.activeElement).not.toBeNull();
+});

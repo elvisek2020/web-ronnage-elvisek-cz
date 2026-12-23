@@ -9,6 +9,7 @@ import { defineConfig } from 'tsup';
 // P1.2: `dist/maintenance.js` (announced maintenance) and `dist/telemetry.js` (heat map read-out).
 // M5: `dist/inventory.js` is the read-only inventory CLI (show, ledger, verify), built from
 // src/cli/inventory.ts.
+// M6.1: `dist/quests.js` shows the quest log of a character and abandons a quest of an absent one.
 export default defineConfig({
   entry: {
     index: 'src/index.ts',
@@ -19,6 +20,7 @@ export default defineConfig({
     inventory: 'src/cli/inventory.ts',
     // M5.1: `dist/events.js` (status, start, stop, xp, history through the event_request queue).
     events: 'src/cli/events.ts',
+    quests: 'src/cli/quests.ts',
   },
   format: ['esm'],
   platform: 'node',

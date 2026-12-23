@@ -1,0 +1,13 @@
+# M6.1 (docs/milestones/M6.1.md §2): quest rows are drawn by the client, a dialogue only greets.
+id: dialogue.reeve_matej
+start:
+  - { when: { quest_done: quest.ninth_voice }, node: after }
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.reeve_matej.first
+    options: &hub
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.reeve_matej.again, options: *hub }
+  after: { text_key: npc_text.reeve_matej.after, options: *hub }

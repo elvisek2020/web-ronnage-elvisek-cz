@@ -10,6 +10,7 @@ import {
   INVENTORY_CLIENT_MESSAGE_SCHEMAS,
 } from './inventory';
 import { NPC_CLIENT_MESSAGE_RATE_LIMITS, NPC_CLIENT_MESSAGE_SCHEMAS } from './npc';
+import { QUEST_CLIENT_MESSAGE_RATE_LIMITS, QUEST_CLIENT_MESSAGE_SCHEMAS } from './quests';
 import { SIT_RATE_LIMIT, SitMessageSchema } from './rest';
 import {
   HOTBAR_SET_RATE_LIMIT,
@@ -141,6 +142,8 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   ...TRAVEL_CLIENT_MESSAGE_SCHEMAS,
   // --- M6 NPC dialogue and shops (npc.ts, protocol v11); one spread at the END ---
   ...NPC_CLIENT_MESSAGE_SCHEMAS,
+  // --- M6.1 quests (quests.ts, ADR 0051; additive in v11); one spread at the END ---
+  ...QUEST_CLIENT_MESSAGE_SCHEMAS,
 } as const;
 
 export type ClientMessageType = keyof typeof CLIENT_MESSAGE_SCHEMAS;
@@ -190,4 +193,6 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   ...TRAVEL_CLIENT_MESSAGE_RATE_LIMITS,
   /** M6 (npc.ts). */
   ...NPC_CLIENT_MESSAGE_RATE_LIMITS,
+  /** M6.1 (quests.ts). */
+  ...QUEST_CLIENT_MESSAGE_RATE_LIMITS,
 } as const satisfies Record<ClientMessageType, number>;

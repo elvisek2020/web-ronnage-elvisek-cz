@@ -22,6 +22,7 @@ describe('parseLoadtestArgs', () => {
       chatPerMinute: 0,
       skillShare: 0,
       shopShare: 0,
+      questShare: 0,
       spread: false,
       far: false,
       mailSinkUrl: 'http://127.0.0.1:8025',
@@ -94,6 +95,7 @@ describe('parseLoadtestArgs', () => {
       chatPerMinute: 4,
       skillShare: 0.5,
       shopShare: 0,
+      questShare: 0,
       spread: false,
       far: false,
       mailSinkUrl: 'http://127.0.0.1:18025',
@@ -214,6 +216,14 @@ describe('--far (M4.15)', () => {
   it('is off by default', () => {
     expect(parseLoadtestArgs([]).far).toBe(false);
     expect(parseLoadtestArgs(['--', '--far', '--run', '1']).far).toBe(true);
+  });
+});
+
+describe('--quests (M6.1)', () => {
+  it('is a share, off by default', () => {
+    expect(parseLoadtestArgs([]).questShare).toBe(0);
+    expect(parseLoadtestArgs(['--quests', '0.3']).questShare).toBe(0.3);
+    expect(() => parseLoadtestArgs(['--quests', '2'])).toThrow(/--quests/);
   });
 });
 

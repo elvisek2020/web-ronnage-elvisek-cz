@@ -23,15 +23,23 @@ export const COMPASS_POINTS: ReadonlyArray<{ deg: number; key: string; major: bo
 
 /**
  * M6.2 adds `waystone`: the nearest known waystone (when the character does not stand at it), M4.15
- * `route`: the end of the running walk (farther than `COMPASS_ROUTE_MIN_M`).
+ * `route`: the end of the running walk (farther than `COMPASS_ROUTE_MIN_M`), M6.1 `quest`: the
+ * first goal of the tracker the character is not at.
  */
-export type CompassMarkerId = 'target' | 'town' | 'pin' | 'waystone' | 'route';
+export type CompassMarkerId = 'target' | 'town' | 'pin' | 'waystone' | 'route' | 'quest';
 
 /** M4.15: a nearer destination is in sight anyway (the marker on the ground). */
 export const COMPASS_ROUTE_MIN_M = 40;
 
 /** Marker priority for overlapping distance labels (first wins). */
-const MARKER_PRIORITY: readonly CompassMarkerId[] = ['target', 'route', 'pin', 'waystone', 'town'];
+const MARKER_PRIORITY: readonly CompassMarkerId[] = [
+  'target',
+  'route',
+  'pin',
+  'quest',
+  'waystone',
+  'town',
+];
 
 /** Minimum distance between two distance labels, as a fraction of the half width (~25 px). */
 export const COMPASS_DISTANCE_GAP = 0.14;
@@ -40,6 +48,8 @@ export interface CompassMarkerInput {
   id: CompassMarkerId;
   x: number;
   z: number;
+  /** M6.1: metres to show when they are not those to the point (edge of an area). */
+  metres?: number;
 }
 
 export interface CompassTick {
@@ -114,7 +124,7 @@ export function compassModel(
         id: marker.id,
         offset: edge === 0 ? delta / halfRad : edge,
         edge,
-        distanceM: Math.round(distance(self.x, self.z, marker.x, marker.z)),
+        distanceM: Math.round(marker.metres ?? distance(self.x, self.z, marker.x, marker.z)),
         showDistance: true,
       });
     }

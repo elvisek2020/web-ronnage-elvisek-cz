@@ -8,3 +8,5 @@ skill.test_volley:
 skill.test_focus:
   name: Zkušební soustředění
   desc: Na chvíli zesílí a zrychlí tvoje útoky.
+item.test_crook:
+  name: Zkušební hůl

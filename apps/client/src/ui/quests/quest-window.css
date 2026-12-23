@@ -1,0 +1,1049 @@
+/*
+ * M6.1 (docs/milestones/M6-UI.md §10): the window „Úkoly“. Same place and size rules as the trade window,
+ * so J, C, K and a merchant feel alike. Parts and tokens: ui/ledger/ledger.css, quest-parts.css.
+ */
+.rl-frame.quest-window {
+  top: 6px;
+  right: 208px;
+  bottom: 6px;
+  left: 8px;
+  width: auto;
+  max-width: 1280px;
+  margin: 0 0 0 auto;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 0.62fr) minmax(0, 1fr);
+}
+.quest-window [hidden] {
+  display: none;
+}
+.jr-head {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 1.2em;
+  align-items: center;
+  min-width: 0;
+  padding-left: 1.6em;
+}
+.jr-head__who {
+  flex: none;
+  max-width: 38%;
+}
+.jr-head__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- the twig: one leaf per chapter ------------------------------------------------------------------ */
+.twig {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.twig__step {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 66px;
+  color: var(--rl-fg-3);
+}
+.twig__button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.twig__stem {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 100%;
+  height: 58px;
+  overflow: visible;
+  fill: none;
+  stroke: #5a5040;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+:is(.twig__step--done, .twig__step--now, .twig__step--open) .twig__stem {
+  stroke: #b3924d;
+}
+.twig__leaf .rl-leaf {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 25px;
+  height: 25px;
+  margin-left: -12.5px;
+  rotate: none;
+}
+.twig__step--low .rl-leaf {
+  top: 40px;
+  rotate: 180deg;
+}
+.twig__step--now .rl-leaf {
+  top: -6px;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+}
+.twig__step--now.twig__step--low .rl-leaf {
+  top: 36px;
+}
+.twig__step--now .twig__leaf::before {
+  content: '';
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  width: 60px;
+  height: 60px;
+  margin-left: -30px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(255 214 120 / 50%), transparent 66%);
+}
+.twig__step--now.twig__step--low .twig__leaf::before {
+  top: 22px;
+}
+.twig__name {
+  position: absolute;
+  top: 47px;
+  right: 2px;
+  left: 2px;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.15;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.twig__step--low .twig__name {
+  top: 1px;
+}
+.twig__step--open {
+  color: var(--rl-fg-2);
+}
+.twig__step--done {
+  color: #b8cf86;
+}
+.twig__step--now .twig__name {
+  color: #ffe7a8;
+  font-weight: 700;
+}
+.twig__button:hover .twig__name,
+.twig__button[aria-pressed='true'] .twig__name {
+  color: #fff1c9;
+  text-decoration: underline;
+  text-decoration-color: rgb(241 214 142 / 60%);
+  text-underline-offset: 3px;
+}
+
+/* --- index ------------------------------------------------------------------------------------------- */
+.jr-index {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #060504;
+  border-radius: 4px;
+  background: rgb(6 7 8 / 52%);
+  box-shadow:
+    0 0 0 1px rgb(241 214 142 / 13%),
+    inset 0 3px 14px rgb(0 0 0 / 65%);
+}
+.jr-index .rl-tabs {
+  flex: none;
+}
+.jr-index .rl-tab {
+  flex: 1 1 auto;
+  justify-content: center;
+  padding-inline: 0.35em;
+  font-size: 0.96em;
+}
+.jr-chips {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 8px 8px 2px;
+}
+.jr-note {
+  display: flex;
+  flex: none;
+  gap: 0.45em;
+  align-items: center;
+  margin: 9px 13px 2px;
+  color: var(--rl-fg-2);
+}
+.jr-note b {
+  margin-left: auto;
+  color: var(--rl-gold);
+}
+.jr-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  padding: 7px;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.jr-row {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 0.65em;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 3px 0.7em 3px 7px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: rgb(255 240 205 / 4%);
+  color: var(--rl-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.jr-row:hover:not([aria-disabled='true']) {
+  border-color: rgb(241 214 142 / 38%);
+  background: rgb(241 214 142 / 11%);
+}
+.jr-row[aria-selected='true'] {
+  border-color: var(--rl-gold);
+  background: linear-gradient(90deg, rgb(230 190 100 / 13%), rgb(230 190 100 / 30%));
+  box-shadow: inset -4px 0 0 var(--rl-gold);
+}
+.jr-row[aria-disabled='true'] {
+  background: none;
+  cursor: default;
+}
+.jr-row__mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+}
+.jr-row__mark .qm {
+  width: 28px;
+  height: 28px;
+}
+.jr-row[data-state='ready'] .qm {
+  width: 34px;
+  height: 34px;
+}
+.jr-row__text {
+  flex: 1;
+  min-width: 0;
+}
+.jr-row__text > * {
+  display: block;
+  overflow: hidden;
+  line-height: 1.22;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jr-row__text small {
+  color: var(--rl-fg-2);
+}
+.jr-row[data-state='ready'] {
+  background: rgb(230 190 100 / 10%);
+}
+.jr-row[data-state='ready'] small {
+  color: var(--rl-gold);
+  font-weight: 700;
+}
+.jr-row:is([data-state='done'], [data-state='next']) b {
+  color: var(--rl-fg-2);
+  font-weight: 400;
+}
+.jr-row[data-state='next'] small {
+  color: var(--rl-fg-3);
+}
+.jr-row .goal__bar {
+  height: 3px;
+  margin-top: 3px;
+  background: rgb(255 240 205 / 18%);
+}
+.jr-row .goal__bar i {
+  background: linear-gradient(90deg, #7f9143, #cde07c);
+}
+.jr-row__far {
+  flex: none;
+  align-self: flex-end;
+  padding-bottom: 4px;
+  color: var(--rl-fg-2);
+  font-size: var(--fs-s);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* Nothing goes on below an empty list (its shade would make it scroll by 3 px). */
+.jr-list > .rl-empty + .rl-more {
+  display: none;
+}
+.jr-list__head {
+  flex: none;
+  margin: 0.55em 0.3em 0.1em;
+  color: var(--rl-bronze-hi);
+  font: 600 1em / 1.2 var(--rl-head);
+}
+.jr-list__head:first-child {
+  margin-top: 0.1em;
+}
+.jr-row__eye {
+  color: var(--rl-bronze);
+}
+/* The story grows on a vine: green where it was walked. */
+.jr-list.is-vine > .jr-row:not(:last-of-type) > .jr-row__mark::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: calc(100% + 24px);
+  margin-left: -1px;
+  background: #5a5040;
+}
+.jr-list.is-vine > .jr-row[data-state='done'] > .jr-row__mark::after {
+  background: #6d8238;
+}
+
+/* --- page ------------------------------------------------------------------------------------------------ */
+.jr-side {
+  min-width: 0;
+  min-height: 0;
+}
+.jr-paper {
+  height: 100%;
+}
+.jr-paper > .rl-paper__body {
+  padding: 1.25em 1em 1em 1.6em;
+}
+.jr-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.75em;
+  min-height: 0;
+  padding-right: 0.6em;
+  overscroll-behavior: contain;
+}
+.jr-page.rl-scroll > .jr-reward {
+  margin-bottom: 0;
+}
+.jr-page__head {
+  display: flex;
+  flex: none;
+  gap: 0.9em;
+  align-items: center;
+}
+.jr-page__head > div {
+  min-width: 0;
+}
+.jr-page__from {
+  margin: 0;
+  color: var(--rl-ink-2);
+}
+.jr-cols {
+  display: grid;
+  flex: none;
+  grid-template: 'main map' auto 'story story' auto / minmax(0, 1fr) minmax(0, 0.72fr);
+  gap: 0.9em 1.6em;
+  align-items: start;
+}
+.jr-main {
+  grid-area: main;
+  min-width: 0;
+}
+.jr-cols > .jr-map {
+  grid-area: map;
+}
+.jr-cols > .jr-story {
+  grid-area: story;
+}
+.jr-story {
+  flex: none;
+  margin: 0;
+  font-size: 1.06em;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.jr-page--done .jr-story {
+  font-size: 1.24em;
+}
+/* The keepsake of the quest with the stamp over its corner. */
+.jr-page--done .jr-cols {
+  margin-top: 0.4em;
+  padding-top: 0.9em;
+  border-top: 1px solid var(--rl-ink-line);
+}
+.jr-keep {
+  position: relative;
+  display: grid;
+  grid-area: map;
+  place-items: center;
+  min-height: 9.5em;
+}
+.jr-keepsake {
+  width: 8.6em;
+  height: 8.6em;
+  margin-right: 5em;
+}
+.jr-keep > .rl-stamp {
+  position: absolute;
+  right: 0.2em;
+  bottom: 0.1em;
+  font-size: 1.5em;
+}
+
+/* --- the story is told --------------------------------------------------------------------------------- */
+/* One still life in the wreath, the name of who did it, one emblem per chapter. */
+.jr-page.jr-trophy {
+  --hero: 14.2em;
+  gap: 0.35em;
+  align-items: center;
+  justify-content: safe center;
+  text-align: center;
+}
+.jr-trophy > * {
+  flex: none;
+}
+.jr-trophy__hero {
+  position: relative;
+  display: grid;
+  width: calc(var(--hero) * 2);
+  height: var(--hero);
+  margin-bottom: 0.3em;
+  place-items: center;
+}
+/* A warm light behind it, so the bronze stands off the linen. */
+.jr-trophy__hero::before {
+  position: absolute;
+  inset: 4% 0;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 248 220 / 90%),
+    rgb(214 160 60 / 26%) 58%,
+    transparent
+  );
+  content: '';
+}
+.jr-trophy__hero > * {
+  position: relative;
+  grid-area: 1 / 1;
+}
+.jr-trophy .wreath {
+  width: var(--hero);
+  height: var(--hero);
+}
+.jr-trophy .wreath__side > g .wreath__blade {
+  fill: url('#rl-gold-leaf');
+}
+.jr-trophy__piece {
+  width: calc(var(--hero) * 0.56);
+  height: calc(var(--hero) * 0.56);
+}
+.jr-trophy__side {
+  width: calc(var(--hero) * 0.5);
+  height: calc(var(--hero) * 0.5);
+  transform: translate(calc(var(--hero) * -0.6), calc(var(--hero) * 0.2)) rotate(-10deg);
+}
+.jr-trophy__side + .jr-trophy__side {
+  transform: translate(calc(var(--hero) * 0.6), calc(var(--hero) * 0.12)) rotate(9deg);
+}
+.jr-trophy__hero > .rl-stamp {
+  align-self: end;
+  margin-bottom: -0.2em;
+  font-size: calc(var(--hero) * 0.1);
+  transform: translateX(calc(var(--hero) * 0.52)) rotate(-9deg);
+}
+.jr-trophy .rl-ink-title {
+  font-size: 2.6em;
+  line-height: 1.1;
+}
+.jr-trophy__line {
+  margin: 0;
+  color: var(--rl-ink-2);
+  font-size: 1.1em;
+}
+.jr-trophy__line b {
+  color: var(--rl-ink);
+}
+.jr-trophy__chapters {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 0.4em;
+  align-self: stretch;
+  margin: 0.7em 0 0;
+  padding: 0.7em 0 0.6em;
+  border-block: 1px solid var(--rl-ink-line);
+  list-style: none;
+}
+.jr-trophy__chapters li {
+  display: grid;
+  gap: 0.35em;
+  justify-items: center;
+  align-content: start;
+  color: var(--rl-ink);
+  font-size: 0.94em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.jr-emblem {
+  --ring: 4.1em;
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  width: var(--ring);
+  height: var(--ring);
+  border: 2px solid #6d5220;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, #7d6a48, #2c2418 78%);
+  box-shadow:
+    inset 0 0 0 2px #c29a4f,
+    0 2px 5px rgb(60 38 8 / 45%);
+  place-items: center;
+}
+.jr-emblem img {
+  width: calc(var(--ring) * 0.72);
+  height: calc(var(--ring) * 0.72);
+}
+.jr-emblem .qm {
+  position: absolute;
+  right: -0.35em;
+  bottom: -0.25em;
+  width: 1.7em;
+  height: 1.7em;
+}
+.jr-trophy__end {
+  display: flex;
+  gap: 1.2em;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.6em;
+}
+.jr-trophy__end p {
+  margin: 0;
+  font-size: 1.06em;
+}
+.jr-ready {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  margin: 0 0 0.6em;
+  padding: 0.25em 0.7em 0.25em 0.3em;
+  border-radius: 4px;
+  background: rgb(122 85 20 / 18%);
+  font-weight: 700;
+}
+.jr-ready .qm {
+  width: 32px;
+  height: 32px;
+}
+
+.jr-map {
+  margin: 0;
+}
+.jr-map__view {
+  position: relative;
+  aspect-ratio: 1.5;
+  overflow: hidden;
+  border: 3px solid #6d5429;
+  border-radius: 3px;
+  background: #3a3322;
+  box-shadow:
+    0 0 0 1px #2a1d0a,
+    0 3px 8px rgb(60 38 8 / 45%);
+}
+.jr-map__view img {
+  position: absolute;
+  top: var(--img-y, 0);
+  left: var(--img-x, 0);
+  width: var(--img-w, 100%);
+  max-width: none;
+  height: var(--img-h, 100%);
+}
+/* The picture is still being painted: blank parchment, no hole and no jump. */
+.jr-map__view.is-blank {
+  background:
+    radial-gradient(circle at 50% 50%, rgb(120 90 40 / 30%), transparent 62%),
+    repeating-linear-gradient(115deg, transparent 0 13px, rgb(96 70 28 / 10%) 13px 14px), #cdbb90;
+}
+.jr-map__view.is-blank img {
+  visibility: hidden;
+}
+.jr-map__view::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 22px rgb(40 24 4 / 65%);
+}
+.jr-map__area {
+  position: absolute;
+  top: var(--area-y);
+  left: var(--area-x);
+  box-sizing: border-box;
+  width: var(--area-w);
+  height: var(--area-h);
+  border: 3px solid #f6dd9a;
+  border-radius: 6px;
+  background: rgb(246 214 130 / 22%);
+  box-shadow:
+    0 0 0 1px #3a2a0a,
+    0 0 12px rgb(255 214 120 / 70%);
+}
+.jr-map__area.is-round {
+  border-radius: 50%;
+}
+.jr-map__mark,
+.jr-map__me {
+  position: absolute;
+  z-index: 1;
+  top: var(--y);
+  left: var(--x);
+  transform: translate(-50%, -50%);
+}
+.jr-map__mark .qm {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+.jr-map__me {
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  color: #17110a;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg));
+}
+.jr-map__me .rl-icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: #fff2c4;
+  stroke-width: 1.8;
+}
+.jr-map figcaption {
+  display: flex;
+  gap: 0.3em;
+  align-items: baseline;
+  margin-top: 0.4em;
+  color: var(--rl-ink-2);
+  font-size: var(--fs-s);
+  line-height: 1.2;
+}
+.jr-map figcaption .rl-icon {
+  align-self: flex-start;
+}
+.jr-map figcaption b {
+  color: var(--rl-ink);
+}
+.jr-map__way {
+  white-space: nowrap;
+}
+
+.jr-reward {
+  flex: none;
+  margin-top: auto;
+}
+.jr-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 1.3em;
+  align-items: center;
+  margin-top: 0.55em;
+  color: var(--rl-ink-2);
+}
+.jr-choice__item {
+  --slot: 34px;
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  color: var(--rl-ink);
+}
+.jr-choice__item b {
+  line-height: 1.12;
+}
+.jr-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  align-items: center;
+  min-height: 2.8em;
+  margin: 0.7em 0.6em 0 0;
+  padding-top: 0.7em;
+  border-top: 1px solid var(--rl-ink-line);
+}
+.jr-foot__reason,
+.jr-foot__ask {
+  flex: 1;
+  min-width: 0;
+  color: var(--rl-madder);
+  font-weight: 700;
+}
+.rl-link {
+  margin: 0;
+  padding: 0.4em 0.2em;
+  border: 0;
+  background: none;
+  color: var(--rl-madder);
+  font: 400 1em / 1.2 var(--rl-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rl-link:hover {
+  color: #a5240f;
+}
+
+/* --- rooms ----------------------------------------------------------------------------------------------- */
+@container rl-room (max-width: 1099px) {
+  .rl-frame.quest-window {
+    right: 8px;
+  }
+  .jr-index .rl-tab {
+    padding-inline: 0.15em;
+    font-size: 14px;
+  }
+}
+@container rl-room (min-width: 1500px) and (min-height: 780px) {
+  .rl-frame.quest-window {
+    top: auto;
+    right: 0;
+    bottom: 12px;
+    left: 0;
+    width: 1280px;
+    height: min(800px, 100cqh - 24px);
+    margin: auto;
+  }
+  .jr-head {
+    padding-left: 2.2em;
+  }
+  .twig__step {
+    height: 82px;
+  }
+  .twig__stem {
+    height: 72px;
+  }
+  .twig__leaf .rl-leaf {
+    width: 32px;
+    height: 32px;
+    margin-left: -16px;
+  }
+  .twig__step--low .rl-leaf {
+    top: 49px;
+  }
+  .twig__step--now .rl-leaf {
+    top: -8px;
+    width: 44px;
+    height: 44px;
+    margin-left: -22px;
+  }
+  .twig__step--now.twig__step--low .rl-leaf {
+    top: 44px;
+  }
+  .twig__step--now.twig__step--low .twig__leaf::before {
+    top: 34px;
+  }
+  .twig__name {
+    top: 58px;
+    font-size: 15.5px;
+  }
+  .twig__step--low .twig__name {
+    top: 3px;
+  }
+  .jr-row {
+    min-height: 58px;
+  }
+  .jr-list.is-vine > .jr-row:not(:last-of-type) > .jr-row__mark::after {
+    height: calc(100% + 32px);
+  }
+  .jr-paper > .rl-paper__body {
+    padding: 1.7em 1.4em 1.3em 2.1em;
+  }
+  .jr-page {
+    gap: 1.05em;
+  }
+  .jr-page__head .rl-ink-title {
+    font-size: 1.85em;
+  }
+  .jr-story {
+    font-size: 1.12em;
+  }
+  .jr-map__view {
+    aspect-ratio: 1.45;
+  }
+  /* The row „Jedna věc na výběr“ needs the height. */
+  .jr-page:has(.jr-choice) .jr-map__view {
+    aspect-ratio: 1.75;
+  }
+  .jr-reward .rl-slot {
+    --slot: 44px;
+  }
+}
+/* Medium rooms: the words of the giver flow under the goals, beside the map. */
+@container rl-room (max-width: 1499px) or (max-height: 779px) {
+  .jr-page--few .jr-cols {
+    grid-template: 'main map' auto 'story map' 1fr / minmax(0, 1fr) minmax(0, 0.72fr);
+  }
+}
+@container rl-room (max-height: 640px) and (min-width: 1001px) {
+  .jr-map__view {
+    aspect-ratio: 1.6;
+  }
+  .jr-page:not(.jr-page--few) .jr-map__view {
+    aspect-ratio: 2.1;
+  }
+  .jr-page {
+    gap: 0.5em;
+  }
+  .jr-page__head .rl-medallion {
+    width: 3.2em;
+    height: 3.2em;
+  }
+  .jr-page__head .rl-eyebrow,
+  .jr-page__from {
+    line-height: 1.15;
+  }
+  .jr-cols {
+    gap: 0.5em 1.2em;
+  }
+  .jr-page--few .jr-cols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr);
+  }
+  .jr-page .goals {
+    gap: 0.25em;
+  }
+  .jr-page .rl-ink-h {
+    margin-bottom: 0.35em;
+  }
+  .jr-page:not(.jr-page--done) .jr-story {
+    font-size: 1em;
+    line-height: 1.32;
+  }
+  .jr-choice {
+    margin-top: 0.35em;
+  }
+  .jr-foot {
+    margin-top: 0.4em;
+    padding-top: 0.55em;
+  }
+  .jr-page--done .jr-story {
+    font-size: 1.08em;
+  }
+  .jr-keep {
+    min-height: 7em;
+  }
+  .jr-keepsake {
+    width: 6em;
+    height: 6em;
+  }
+  .jr-page.jr-trophy {
+    --hero: 9.4em;
+  }
+  .jr-trophy .rl-ink-title {
+    font-size: 1.9em;
+  }
+  .jr-trophy__chapters {
+    margin-top: 0.4em;
+    padding: 0.5em 0 0.4em;
+  }
+  .jr-emblem {
+    --ring: 3.3em;
+  }
+}
+@container rl-room (max-width: 1000px) {
+  .rl-frame.quest-window {
+    top: 6px;
+    right: 6px;
+    bottom: 4px;
+    left: 6px;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+  }
+  .jr-head {
+    gap: 0.8em;
+    padding-left: 1.1em;
+  }
+  .jr-head .rl-title {
+    font-size: 1.35em;
+  }
+  .jr-head__sub {
+    font-size: 14px;
+  }
+  .twig__step {
+    height: 38px;
+  }
+  .twig__stem {
+    top: 1px;
+    height: 36px;
+  }
+  .twig__leaf .rl-leaf {
+    width: 18px;
+    height: 18px;
+    margin-left: -9px;
+  }
+  .twig__step--low .rl-leaf {
+    top: 21px;
+  }
+  .twig__step--now .rl-leaf {
+    top: -4px;
+    width: 24px;
+    height: 24px;
+    margin-left: -12px;
+  }
+  .twig__step--now.twig__step--low .rl-leaf {
+    top: 18px;
+  }
+  .twig__step--now .twig__leaf::before,
+  .twig__step--now.twig__step--low .twig__leaf::before {
+    top: -12px;
+    width: 40px;
+    height: 40px;
+    margin-left: -20px;
+  }
+  .twig__step--now.twig__step--low .twig__leaf::before {
+    top: 10px;
+  }
+  .twig__name {
+    display: none;
+  }
+  .jr-index .rl-tab {
+    padding-inline: 0.2em;
+  }
+  .jr-index .rl-tab__count {
+    padding-inline: 0.3em;
+  }
+  .jr-row {
+    min-height: 44px;
+  }
+  .jr-list.is-vine > .jr-row:not(:last-of-type) > .jr-row__mark::after {
+    height: calc(100% + 18px);
+  }
+  .jr-note {
+    flex-wrap: wrap;
+    gap: 0 0.45em;
+  }
+  .jr-paper > .rl-paper__body {
+    padding: 0.95em 0.7em 0.7em 1.15em;
+  }
+  .rl-medallion {
+    width: 3em;
+    height: 3em;
+  }
+  .jr-page {
+    gap: 0.5em;
+  }
+  .jr-page__head .rl-ink-title {
+    font-size: 1.25em;
+  }
+  .jr-page__from,
+  .jr-main .rl-ink-h {
+    display: none;
+  }
+  .jr-map__view {
+    aspect-ratio: 2.15;
+  }
+  .jr-map figcaption {
+    margin-top: 0.15em;
+  }
+  .jr-map .jr-map__dot {
+    display: none;
+  }
+  .jr-map__way {
+    display: block;
+  }
+  .goals {
+    gap: 0.35em;
+  }
+  .jr-reward .rl-ink-h {
+    margin-bottom: 0.25em;
+  }
+  .jr-cols,
+  .jr-page--few .jr-cols {
+    grid-template-columns: minmax(0, 1fr) 11em;
+    gap: 0.4em 1em;
+  }
+  .jr-cols > .jr-story {
+    font-size: 1em;
+    line-height: 1.3;
+  }
+  .jr-keep {
+    min-height: 5em;
+  }
+  .jr-keepsake {
+    width: 5em;
+    height: 5em;
+  }
+  .jr-page.jr-trophy {
+    --hero: 5.4em;
+  }
+  .jr-trophy__chapters {
+    margin-top: 0.2em;
+    padding: 0.35em 0;
+  }
+  .jr-trophy__end {
+    margin-top: 0.1em;
+  }
+  /* As on the twig: the pictures alone, the names for screen readers. */
+  .jr-trophy__chapters li {
+    position: relative;
+  }
+  .jr-trophy__chapters b {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .jr-trophy .rl-ink-title {
+    font-size: 1.5em;
+  }
+  .jr-emblem {
+    --ring: 2.5em;
+  }
+  .jr-emblem .qm {
+    width: 1.3em;
+    height: 1.3em;
+  }
+  .jr-page--done > .jr-story {
+    font-size: 1.12em;
+  }
+  .jr-reward {
+    margin-top: 0;
+  }
+  .jr-foot {
+    margin-top: 0.4em;
+    padding-top: 0.4em;
+  }
+  .jr-foot .rl-btn {
+    min-height: 34px;
+    padding-inline: 0.8em;
+    font-size: 1em;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quest-window:not(.is-entering) .jr-page > * {
+    animation: jr-page 0.16s ease-out;
+  }
+}
+@keyframes jr-page {
+  from {
+    opacity: 0.2;
+  }
+}

@@ -79,7 +79,8 @@ export interface NameplateRef {
   readonly bodyRadiusM?: number;
   /**
    * M6: the plate moves out from under the HUD and stays inside the screen. `bodyM` = from the
-   * anchor of the plate down to the feet (m); `keep` = shown even when the figure is covered.
+   * anchor of the plate down to the feet (m); `keep` = shown even when the figure is covered (it
+   * carries the key of now): without a free place there it goes to the own character.
    */
   readonly slide?: { readonly bodyM: number; readonly keep: boolean };
 }
@@ -162,6 +163,8 @@ const BODY_ASPECT = 0.36;
 const SLIDE_RATE = 14;
 /** M6: the figure itself is covered when the HUD lies over its chest (share of its height from the top). */
 const CHEST_SHARE = 0.35;
+/** M6.1: gap between the head of the own character and a prompt that found its place there (px). */
+const OWN_GAP_PX = 8;
 
 /** M6: a plate at its place above the head. */
 const HOME: Offset = { x: 0, y: 0 };
@@ -215,6 +218,8 @@ export class NameplateDeclutter {
   private own: OwnFigure | null = null;
   /** The HUD and the own character: what a `slide` plate keeps off in this frame. */
   private taken: readonly Rect[] = [];
+  /** M6.1: the own figure alone (last place of a `keep` plate). */
+  private ownBody: Rect | null = null;
   private entryCount = 0;
   private frame = 0;
   /** Whether the previous update held the targets for an unplaced bubble (at most one frame). */
@@ -327,6 +332,7 @@ export class NameplateDeclutter {
 
     const own = this.own && this.ownRects(this.own, camera, width, height);
     this.taken = own ? [...this.occluders, ...own] : this.occluders;
+    this.ownBody = own?.[0] ?? null;
 
     const hold = bubblePending && !this.heldLastFrame;
     this.heldLastFrame = hold;
@@ -507,9 +513,33 @@ export class NameplateDeclutter {
       freePlace(plate, body, size, taken, present) ??
       (taken === occluders ? null : freePlace(plate, body, size, occluders, present));
     // Only a plate that has to move also looks for a place clear of its neighbours.
-    if (home === null) return keep ? HOME : null;
+    if (home === null) return keep ? (this.placeAtOwn(plate, size, present, others) ?? HOME) : null;
     if (home.x === 0 && home.y === 0) return home;
     return freePlace(plate, body, size, [...taken, ...others()], present) ?? home;
+  }
+
+  /** M6.1: what the key does now is never read under the HUD: it stands over the own character. */
+  private placeAtOwn(
+    plate: Rect,
+    size: { readonly width: number; readonly height: number },
+    present: Offset,
+    others: () => readonly Rect[],
+  ): Offset | null {
+    const body = this.ownBody;
+    if (!body) return null;
+    const x = (body.left + body.right - plate.left - plate.right) / 2;
+    const y = body.top - OWN_GAP_PX - plate.bottom;
+    const over = {
+      left: plate.left + x,
+      right: plate.right + x,
+      top: plate.top + y,
+      bottom: plate.bottom + y,
+    };
+    const drawn = { x: present.x - x, y: present.y - y };
+    const place =
+      freePlace(over, body, size, [...this.taken, ...others()], drawn) ??
+      freePlace(over, body, size, this.taken, drawn);
+    return place && { x: place.x + x, y: place.y + y };
   }
 
   /** The own character on the screen: the figure and the ring around its feet. */

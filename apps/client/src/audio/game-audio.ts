@@ -21,7 +21,7 @@ import {
 } from './engine';
 import { MusicDirector } from './music-director';
 import { createNullGameAudio } from './null-audio';
-import { planCombatSfx, uiSfx } from './sfx';
+import { LEVEL_UP_HOLD_MS, planCombatSfx, QUEST_MELODY_MS, uiSfx } from './sfx';
 import { townBounds } from './town-bounds';
 import type { GameAudio, Point2 } from './types';
 
@@ -128,6 +128,9 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
   let cancelLinger: (() => void) | null = null;
   let cancelLoopRetry: (() => void) | null = null;
   let disposed = false;
+  /** M6.1: end of the melody of a completed quest, and the level-up that waits for it. */
+  let melodyEndsAt = Number.NEGATIVE_INFINITY;
+  let cancelLevelUp: (() => void) | null = null;
 
   const gestureTarget =
     options.gestureTarget !== undefined
@@ -281,6 +284,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     },
     ui(sound) {
       play(uiSfx(sound), 1, null);
+      const melody = QUEST_MELODY_MS[sound];
+      if (melody !== undefined) melodyEndsAt = Math.max(melodyEndsAt, now() + melody);
     },
     setZone(zone, scene) {
       director.setTownBounds(townBounds(zone, scene, rules));
@@ -309,7 +314,14 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       if (plan.ownCombat || plan.ownKilled) refresh();
     },
     levelUp() {
-      play('level_up', 1, null);
+      if (disposed || cancelLevelUp) return;
+      const ring = () => {
+        cancelLevelUp = null;
+        const wait = melodyEndsAt - now();
+        if (wait > 0) cancelLevelUp = schedule(ring, wait);
+        else play('level_up', 1, null);
+      };
+      cancelLevelUp = schedule(ring, LEVEL_UP_HOLD_MS);
     },
     died() {
       director.died();
@@ -331,6 +343,7 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       cancelLoopRetry?.();
       cancelLinger?.();
       cancelLinger = null;
+      cancelLevelUp?.();
       engine.dispose();
     },
   };

@@ -7,7 +7,9 @@
  * `travel-model.ts`.
  */
 import type { Translate } from '../../i18n/translator';
+import type { QuestMarkKind } from '@ronnage/shared';
 import { button, el } from '../dom';
+import { questMark } from '../ledger';
 import type { TravelText } from './travel-model';
 import './travel.css';
 
@@ -17,6 +19,8 @@ export interface TravelPanelStone {
   /** Recommended levels of the region around the stone ("úr. 8–11"), null when none. */
   levels: string | null;
   state: 'here' | 'travel' | 'unknown';
+  /** M6.1: from here the goal of the tracked quest is nearest: its mark and what to do there. */
+  quest?: { kind: QuestMarkKind; goal: string };
 }
 
 export interface TravelPanelView {
@@ -41,6 +45,8 @@ export interface TravelUi {
   /** Short flash of the whole screen (arrival). */
   flash(): void;
   toast(view: DiscoveryToastView): void;
+  /** M6.1: the toast on screen goes at once (another moment has the lane). */
+  hideToast(): void;
   destroy(): void;
 }
 
@@ -218,6 +224,18 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
           const item = el('li', {
             className: `travel-panel__stone travel-panel__stone--${stone.state}`,
           });
+          const name = el('span', { className: 'travel-panel__name', text: stone.name });
+          if (stone.quest) {
+            const words = t('ui.quests.nearest_stone', { goal: stone.quest.goal });
+            name.append(
+              el(
+                'span',
+                { className: 'travel-panel__quest', attrs: { role: 'img', 'aria-label': words } },
+                questMark(stone.quest.kind, true),
+              ),
+            );
+            item.title = words;
+          }
           if (stone.state === 'travel') {
             const go = el(
               'button',
@@ -228,7 +246,7 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
                   'aria-label': t('ui.travel.travel_to', { name: stone.name }),
                 },
               },
-              el('span', { className: 'travel-panel__name', text: stone.name }),
+              name,
               stone.levels
                 ? el('span', { className: 'travel-panel__levels', text: stone.levels })
                 : null,
@@ -238,10 +256,7 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
             item.append(go);
           } else {
             item.append(
-              el('span', {
-                className: 'travel-panel__name',
-                text: stone.name,
-              }),
+              name,
               el('span', {
                 className: 'travel-panel__state',
                 text: stone.state === 'here' ? t('ui.travel.here') : t('ui.travel.undiscovered'),
@@ -289,6 +304,12 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
     toast(view) {
       queue.push(view);
       if (!showing) nextToast();
+    },
+    hideToast() {
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = null;
+      toastHost.replaceChildren();
+      nextToast();
     },
     destroy() {
       if (toastTimer) clearTimeout(toastTimer);

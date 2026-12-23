@@ -1,0 +1,70 @@
+# M6.1 main line, chapter 5. Generated from the design source; edit by hand from now on.
+chapters:
+  - { id: ring_and_arch, order: 5 }
+quests:
+  - id: quest.pass_of_sedlo
+    category: main
+    chapter: ring_and_arch
+    min_level: 13
+    giver: npc.captain_rostislav
+    requires: { quests: [quest.chest_in_alders], or_level: 14 }
+    stages:
+      - objectives:
+          - { id: a, kind: waystone, waystone: sedlo }
+          - { id: b, kind: kill, mobs: [mob.granite_shell], count: 8 }
+    rewards:
+      xp: 8500
+      sp: 708
+      currency: 275
+      items: [{ item: item.strong_healing_draught, qty: 2 }]
+
+  - id: quest.wolves_of_ridge
+    category: main
+    chapter: ring_and_arch
+    min_level: 14
+    giver: npc.captain_rostislav
+    turn_in: npc.chronicler_zdislav
+    requires: { quests: [quest.pass_of_sedlo] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.ridge_wolf], count: 10 }
+      - objectives:
+          - { id: b, kind: use, object: ribbon_spring, count: 1 }
+    rewards:
+      xp: 11500
+      sp: 958
+      currency: 310
+      items: [{ item: item.grand_healing_draught, qty: 1 }, { item: item.grand_mana_tonic, qty: 1 }]
+
+  - id: quest.stone_circle
+    category: main
+    chapter: ring_and_arch
+    min_level: 15
+    giver: npc.chronicler_zdislav
+    requires: { quests: [quest.wolves_of_ridge] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: circle_stones, count: 4 }
+    rewards:
+      xp: 13500
+      sp: 1125
+      currency: 360
+      choice: [item.highland_helm, item.highland_cowl, item.highland_leggings]
+
+  - id: quest.great_arch
+    category: main
+    chapter: ring_and_arch
+    min_level: 15
+    giver: npc.chronicler_zdislav
+    requires: { quests: [quest.stone_circle] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.grey_hornet], count: 8 }
+          - { id: b, kind: visit, area: great_arch }
+      - objectives:
+          - { id: c, kind: use, object: arch_keystone, count: 1 }
+    rewards:
+      xp: 14500
+      sp: 1208
+      currency: 360
+      choice: [item.highland_armor, item.highland_shield, item.highland_robe, item.highland_focus]

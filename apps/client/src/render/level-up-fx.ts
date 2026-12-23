@@ -2,6 +2,9 @@
  * Level-up effect (M4 §7): a golden ring expanding on the ground and a few particles rising
  * around the figure for ~1.5 s. Primitive geometry only; every effect owns its materials and
  * disposes them when it ends. The timing (`levelUpFxState`) is pure and unit tested.
+ *
+ * M6.1: `celebrate` draws the same for a completed quest, a turquoise ring inside a golden one. A
+ * level-up of the same moment (`level_up` arrives just before `quest_completed`) plays after it.
  */
 import {
   AdditiveBlending,
@@ -23,6 +26,12 @@ export const LEVEL_UP_PARTICLES = 10;
 /** Upper bound of simultaneous effects (oldest are dropped first). */
 const MAX_EFFECTS = 8;
 const GOLD = 0xffd257;
+const TURQUOISE = 0x5ff0dc;
+/** M6.1: the turquoise ring starts this much later; a level-up waits for the end of both (ms). */
+const SECOND_RING_MS = 180;
+const CELEBRATION_MS = 1_150;
+/** M6.1: a level-up younger than this belongs to the quest completed now (ms). */
+const SAME_MOMENT_MS = 400;
 const RING_Y = 0.15;
 
 export interface LevelUpFxState {
@@ -63,6 +72,7 @@ interface Effect {
   ringMaterial: MeshBasicMaterial;
   particleMaterial: MeshBasicMaterial;
   bornMs: number;
+  kind: 'level' | 'quest';
 }
 
 export class LevelUpEffects {
@@ -78,10 +88,34 @@ export class LevelUpEffects {
     return this.effects.length;
   }
 
-  /** Starts an effect at the ground point `(x, y, z)`. */
+  /** M6.1: a quest was completed at the ground point `(x, y, z)`. */
+  celebrate(x: number, y: number, z: number, nowMs: number): void {
+    for (const effect of this.effects) {
+      if (effect.kind === 'level' && nowMs - effect.bornMs < SAME_MOMENT_MS) {
+        effect.bornMs = nowMs + CELEBRATION_MS;
+      }
+    }
+    this.start(x, y, z, nowMs, GOLD, 'quest');
+    this.start(x, y, z, nowMs + SECOND_RING_MS, TURQUOISE, 'quest');
+  }
+
+  /** Starts a level-up at the ground point `(x, y, z)`. */
   spawn(x: number, y: number, z: number, nowMs: number): void {
+    const last = this.effects.findLast(({ kind }) => kind === 'quest');
+    const free = last ? last.bornMs - SECOND_RING_MS + CELEBRATION_MS : nowMs;
+    this.start(x, y, z, Math.max(nowMs, free), GOLD, 'level');
+  }
+
+  private start(
+    x: number,
+    y: number,
+    z: number,
+    bornMs: number,
+    color: number,
+    kind: Effect['kind'],
+  ): void {
     const ringMaterial = new MeshBasicMaterial({
-      color: GOLD,
+      color,
       transparent: true,
       opacity: 0.9,
       depthWrite: false,
@@ -91,7 +125,7 @@ export class LevelUpEffects {
       polygonOffsetUnits: -4,
     });
     const particleMaterial = new MeshBasicMaterial({
-      color: GOLD,
+      color,
       transparent: true,
       opacity: 1,
       depthWrite: false,
@@ -116,7 +150,7 @@ export class LevelUpEffects {
       root.add(particle);
     }
     this.group.add(root);
-    this.effects.push({ root, ring, particles, ringMaterial, particleMaterial, bornMs: nowMs });
+    this.effects.push({ root, ring, particles, ringMaterial, particleMaterial, bornMs, kind });
     while (this.effects.length > MAX_EFFECTS) this.drop(0);
   }
 
@@ -124,6 +158,8 @@ export class LevelUpEffects {
     for (let i = this.effects.length - 1; i >= 0; i--) {
       const effect = this.effects[i] as Effect;
       const elapsedS = (nowMs - effect.bornMs) / 1000;
+      effect.root.visible = elapsedS >= 0;
+      if (elapsedS < 0) continue;
       const state = levelUpFxState(elapsedS);
       if (!state.alive) {
         this.drop(i);

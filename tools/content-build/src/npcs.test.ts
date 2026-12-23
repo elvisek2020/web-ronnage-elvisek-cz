@@ -76,12 +76,12 @@ describe('people, dialogues and shops (M6)', () => {
     ]);
   });
 
-  it('has the twenty people of the milestone, eighteen of them with a shop', async () => {
+  it('has the twenty people of M6 and four of M6.1, eighteen of them with a shop', async () => {
     const result = await checkContent(REAL_CONTENT);
     if (!result.ok) throw new Error(formatIssues(result.issues));
     const { bundle } = result;
-    expect(Object.keys(bundle.npcs)).toHaveLength(20);
-    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(20);
+    expect(Object.keys(bundle.npcs)).toHaveLength(24);
+    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(24);
     const shops = Object.values(bundle.npcs).flatMap((npc) => npc.shop ?? []);
     expect([...shops].sort()).toEqual(Object.keys(bundle.shops).sort());
     expect(shops).toHaveLength(18);

@@ -48,6 +48,11 @@ export interface NpcCheckInput {
   catalogs: ReadonlyArray<{ catalog: Readonly<Record<string, string>>; file: string }>;
   /** Ids of files that failed to load: references to them are not reported again. */
   invalidIds: ReadonlySet<string>;
+  /**
+   * M6.1: ids of all quests, for `quest_done` and `quest_active`. Undefined without quest content or when
+   * a quest file is broken: the references are not checked (such a condition never holds).
+   */
+  quests?: ReadonlySet<string> | undefined;
 }
 
 /** Every problem of the M6 content (empty = consistent). */
@@ -121,8 +126,7 @@ function checkNpcReferences(input: NpcCheckInput): ContentIssue[] {
 }
 
 /**
- * Rule 1 for a condition: its references exist and some character can meet it (M6.1 adds the quest
- * fields here). Reports `[path below the condition, message]`.
+ * Rule 1 for a condition: its references exist and some character can meet it. Reports `[path below the condition, message]`.
  */
 function checkCondition(
   when: DialogueCondition | undefined,
@@ -133,6 +137,12 @@ function checkCondition(
   const { class: classId, level_min: min, level_max: max } = when;
   if (classId !== undefined && !input.classes.has(classId) && !input.invalidIds.has(classId)) {
     report(['class'], `unknown classes reference "${classId}"`);
+  }
+  for (const field of ['quest_done', 'quest_active'] as const) {
+    const quest = when[field];
+    if (quest !== undefined && input.quests && !input.quests.has(quest)) {
+      report([field], `unknown quest reference "${quest}"`);
+    }
   }
   if (min !== undefined && max !== undefined && min > max) {
     report(['level_min'], `level_min ${min} is above level_max ${max}: never true`);

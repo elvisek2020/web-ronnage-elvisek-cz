@@ -210,6 +210,12 @@ describe('checkContent edge cases', () => {
       // M5.1: both invasions defend the town and march to (60, 140), now outside it.
       ['events.yaml', 'invasions.0.target', 'target (60, 140) is outside area "town"'],
       ['events.yaml', 'invasions.1.target', 'target (60, 140) is outside area "town"'],
+      // M6.1: „Vlci za brodem“ sends everybody there.
+      [
+        'quests/chapter_1.yaml',
+        'quests.3.stages.0.objectives.0.area',
+        'area "ford" has no reachable cell',
+      ],
       [
         'zones/greenhollow.yaml',
         'areas.0.rect',

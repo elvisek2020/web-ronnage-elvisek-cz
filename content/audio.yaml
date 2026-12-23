@@ -42,3 +42,8 @@ sfx:
   menu_close: { files: [ui/menu_close.ogg], volume: 0.7, bus: ui }
   # M6: a committed trade (purchase, sale, buy-back).
   coins: { files: [ui/coins_1.m4a, ui/coins_2.m4a, ui/coins_3.m4a], volume: 0.8, bus: ui }
+  # M6.1: quest accepted, one objective further, completed, chapter closed (played by the quest windows).
+  quest_accept: { files: [ui/quest_accept.m4a], volume: 0.7, bus: ui }
+  quest_progress: { files: [ui/quest_progress.m4a], volume: 0.5, bus: ui }
+  quest_complete: { files: [ui/quest_complete.m4a], volume: 0.9, bus: ui }
+  quest_chapter: { files: [ui/quest_chapter.m4a], volume: 1, bus: ui }

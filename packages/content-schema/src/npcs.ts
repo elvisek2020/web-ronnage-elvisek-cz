@@ -20,6 +20,7 @@ import {
   Positive,
   PositiveInt,
   Probability,
+  QuestId,
   ShopId,
   Vec2,
 } from './common';
@@ -125,8 +126,8 @@ export const DialogueRefId = z
 
 /**
  * When a start entry or an option applies: every given field must hold (`conditionHolds` of
- * @ronnage/shared; facts from `registerDialogueFacts` of the sim module `npc`). M6.1 adds optional
- * quest fields. At least one field, so a forgotten value never means "always".
+ * @ronnage/shared; facts from `registerDialogueFacts` of the sim module `npc`). M6.1 added the
+ * optional quest fields. At least one field, so a forgotten value never means "always".
  */
 export const DialogueConditionSchema = z
   .strictObject({
@@ -135,6 +136,10 @@ export const DialogueConditionSchema = z
     level_min: PositiveInt.optional(),
     level_max: PositiveInt.optional(),
     class: ClassId.optional(),
+    /** M6.1: the character finished this quest. */
+    quest_done: QuestId.optional(),
+    /** M6.1: the character has this quest in its log (running or ready to hand in). */
+    quest_active: QuestId.optional(),
   })
   .refine((when) => Object.values(when).some((value) => value !== undefined), {
     error: 'a condition needs at least one field',

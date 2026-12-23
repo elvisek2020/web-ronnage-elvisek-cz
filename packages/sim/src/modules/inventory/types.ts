@@ -143,7 +143,7 @@ export type InventoryMutationReason =
   | 'shop_buy'
   | 'shop_sell'
   | 'shop_buyback'
-  // Reserved for M6.1 (quest turn-in); nothing in M6 requests it.
+  // M6.1 (ADR 0051): quest hand-in, requested by the `quests` module.
   | 'quest_reward';
 
 /**
@@ -176,6 +176,11 @@ export interface InventoryMutation {
    */
   shop?: ShopMutation;
   /**
+   * M6.1 (ADR 0051): a quest hand-in (reason `quest_reward`). The transaction inserts the row of
+   * `character_quest_done` first, so one completion commits at most once (`already_claimed`).
+   */
+  quest?: QuestCompletion;
+  /**
    * What the character gains (loot, grant): for `inventory_delta.gained`. Currency uses
    * `balance.currency.id`.
    */
@@ -201,6 +206,16 @@ export interface ShopMutation {
   entryId?: string;
 }
 
+/** M6.1: the completion a hand-in stores: its key and the XP the character still has to get. */
+export interface QuestCompletion {
+  /** `quest.*` or `contract.*`. */
+  questId: string;
+  /** Contracts: day of acceptance; quests: ''. */
+  period: string;
+  xp: number;
+  sp: number;
+}
+
 /** Draft of a mutation for `requestMutation` (id, entity, character and revision are filled in). */
 export type MutationDraft = Pick<
   InventoryMutation,
@@ -213,4 +228,5 @@ export type MutationDraft = Pick<
   | 'eventReward'
   | 'background'
   | 'shop'
+  | 'quest'
 >;

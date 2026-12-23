@@ -1,0 +1,236 @@
+# M6.1 side quests, levels 11-19. Needs the items of M6 (highland_*, ridge_*, ashen_*, grand_*, herb_tea).
+quests:
+  - id: quest.reed_lady_hunt
+    category: side
+    rare_hunt: true
+    min_level: 11
+    giver: npc.armourer_johana
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.reed_lady], count: 1 }
+    rewards:
+      xp: 3500
+      sp: 292
+      currency: 120
+      choice: [item.ridge_shield, item.ridge_focus, item.ridge_leggings]
+
+  - id: quest.quiet_fur
+    category: side
+    min_level: 11
+    giver: npc.ranger_borek
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.dusk_pelt, count: 8 }
+    rewards:
+      xp: 3000
+      sp: 250
+      currency: 220
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.giant_fir
+    category: side
+    min_level: 11
+    giver: npc.ranger_borek
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: giant_fir }
+      - objectives:
+          - { id: b, kind: use, object: fir_cone, count: 3 }
+    rewards:
+      xp: 3000
+      sp: 250
+      currency: 70
+      items: [{ item: item.strong_mana_tonic, qty: 1 }]
+
+  - id: quest.mossy_antlers
+    category: side
+    min_level: 13
+    giver: npc.ranger_borek
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.moss_stag], count: 10 }
+    rewards:
+      xp: 4900
+      sp: 408
+      currency: 105
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.alder_roots
+    category: side
+    min_level: 12
+    giver: npc.mirewife_otylie
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.alder_root, count: 8 }
+    rewards:
+      xp: 4000
+      sp: 333
+      currency: 220
+      items:
+        [{ item: item.strong_healing_draught, qty: 1 }, { item: item.strong_mana_tonic, qty: 1 }]
+
+  - id: quest.greyback_hunt
+    category: side
+    rare_hunt: true
+    min_level: 14
+    giver: npc.mirewife_otylie
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.oneeyed_greyback], count: 1 }
+    rewards:
+      xp: 5900
+      sp: 492
+      currency: 195
+      choice: [item.ashen_helm, item.ashen_cowl, item.ashen_leggings]
+
+  - id: quest.granite_for_wall
+    category: side
+    min_level: 13
+    giver: npc.armourer_ctibor
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.granite_chip, count: 10 }
+    rewards:
+      xp: 4500
+      sp: 375
+      currency: 350
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.two_views
+    category: side
+    min_level: 13
+    giver: npc.captain_rostislav
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: vista_ridge }
+      - objectives:
+          - { id: b, kind: visit, area: eagle_ledge }
+    rewards:
+      xp: 4500
+      sp: 375
+      currency: 105
+      items: [{ item: item.strong_mana_tonic, qty: 1 }]
+
+  - id: quest.aurochs_trail
+    category: side
+    min_level: 13
+    giver: npc.captain_rostislav
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.crag_aurochs], count: 8 }
+    rewards:
+      xp: 4900
+      sp: 408
+      currency: 105
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.stoneback_colossus
+    category: side
+    group: true
+    min_level: 16
+    giver: npc.smith_havel
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.stoneback_colossus], count: 1 }
+    rewards:
+      xp: 12500
+      sp: 1042
+      currency: 335
+      choice: [item.ashen_armor, item.ashen_shield, item.ashen_robe, item.ashen_focus]
+
+  - id: quest.shards_of_story
+    category: side
+    min_level: 14
+    giver: npc.chronicler_zdislav
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.barrow_shard, count: 10 }
+    rewards:
+      xp: 5400
+      sp: 450
+      currency: 350
+      items: [{ item: item.grand_mana_tonic, qty: 1 }]
+
+  - id: quest.pale_foxes
+    category: side
+    min_level: 15
+    giver: npc.chronicler_zdislav
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.barrow_fox], count: 10 }
+    rewards:
+      xp: 6900
+      sp: 575
+      currency: 135
+      items: [{ item: item.grand_healing_draught, qty: 2 }]
+
+  - id: quest.forgotten_barrow
+    category: side
+    min_level: 15
+    giver: npc.chronicler_zdislav
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: forgotten_barrow }
+      - objectives:
+          - { id: b, kind: use, object: barrow_candle, count: 1 }
+    rewards:
+      xp: 6900
+      sp: 575
+      currency: 135
+      items: [{ item: item.grand_mana_tonic, qty: 1 }]
+
+  - id: quest.broken_gate
+    category: side
+    min_level: 16
+    giver: npc.warden_drahomira
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: broken_gate }
+      - objectives:
+          - { id: b, kind: use, object: fallen_banner, count: 1 }
+    rewards:
+      xp: 7500
+      sp: 625
+      currency: 165
+      items: [{ item: item.grand_healing_draught, qty: 1 }]
+
+  - id: quest.shells_for_palisade
+    category: side
+    min_level: 17
+    giver: npc.warden_drahomira
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.cinder_beetle], count: 12 }
+    rewards:
+      xp: 8600
+      sp: 717
+      currency: 205
+      items: [{ item: item.grand_healing_draught, qty: 2 }]
+
+  - id: quest.slag_and_iron
+    category: side
+    min_level: 18
+    giver: npc.alchemist_oldrich
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.slag_boar], count: 12 }
+    rewards:
+      xp: 9900
+      sp: 825
+      currency: 235
+      items: [{ item: item.grand_mana_tonic, qty: 2 }]
+
+  - id: quest.ash_lord_hunt
+    category: side
+    rare_hunt: true
+    min_level: 19
+    giver: npc.warden_drahomira
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.ash_lord], count: 1 }
+    rewards:
+      xp: 9400
+      sp: 783
+      currency: 870
+      choice:
+        [item.ashen_armor, item.ashen_helm, item.ashen_robe, item.ashen_cowl, item.ashen_leggings]

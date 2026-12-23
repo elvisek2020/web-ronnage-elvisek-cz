@@ -123,6 +123,12 @@ export interface WorldHud extends Screen {
    * `.hud__toprow`) and enable pointer events themselves.
    */
   mountTopRow(element: HTMLElement): void;
+  /** M6.1: the column under the minimap: waystone panel, then the tracked quests (quest-hud.css). */
+  readonly rightColumn: HTMLElement;
+  /** M6.1: the tracked quests, last in the right column. */
+  mountTracker(element: HTMLElement): void;
+  /** M6.1: the lane of finished quests at the top centre, above the windows; takes no click. */
+  mountMoments(element: HTMLElement): void;
 }
 
 /** M4.5: run pill state: `locked` wins while the intent is on (ADR 0016). */
@@ -293,8 +299,12 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
   // M4.14: the character window layer (it positions itself, ui/character-window).
   const characterSlot = el('div', { className: 'hud__character' });
   const progress = createProgressHud(t);
-  const showToast = (text: string) => {
+  // M6.1: waystone panel and tracked quests; finished quests.
+  const rightColumn = el('div', { className: 'hud__right' });
+  const momentsSlot = el('div', { className: 'hud__moments' });
+  const showToast = (text: string, i18nKey: string) => {
     clearToastTimer();
+    toast.dataset.notice = i18nKey; // M6.1: the wreath of a finished quest names a new level itself
     toast.textContent = text;
     toast.hidden = false;
     toastTimer = setTimeout(() => {
@@ -314,10 +324,12 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     meta,
     navSlot,
     leftColumn,
+    rightColumn,
     lootSlot,
     skillBookSlot,
     characterSlot,
     eventsSlot,
+    momentsSlot,
     // P1.2: last, the maintenance screen covers every other widget.
     maintenanceSlot,
   );
@@ -358,10 +370,10 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
       syncMenuStatus();
     },
     showMoveRejected(i18nKey) {
-      showToast(t(i18nKey));
+      showToast(t(i18nKey), i18nKey);
     },
     showNotice(i18nKey, params) {
-      showToast(t(i18nKey, params));
+      showToast(t(i18nKey, params), i18nKey);
     },
     destroy() {
       clearToastTimer();
@@ -386,6 +398,13 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     mountCharacterWindow(windowElement) {
       characterSlot.replaceChildren(windowElement);
+    },
+    rightColumn,
+    mountTracker(tracker) {
+      rightColumn.append(tracker);
+    },
+    mountMoments(moments) {
+      momentsSlot.replaceChildren(moments);
     },
     mountScrim(scrim) {
       element.prepend(scrim);

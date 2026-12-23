@@ -69,10 +69,10 @@ describe('HUD sizes under the UI scale', () => {
   });
 
   it('counts the window buttons in the full cluster width (M4.11)', () => {
-    // M4.14: 519 px bar + a 10 px gap + the 144 px box of three (3 × 40 + 2 × 5 + 2 × 6 + 2).
-    expect(tokens).toContain('--cluster-full: 673;');
-    expect(tokens).toContain('--cluster-min: 448px;');
-    expect(tokens).toContain('--menu-count: 3;');
+    // M6.1: 519 px bar + a 10 px gap + the 189 px box of four (4 × 40 + 3 × 5 + 2 × 6 + 2).
+    expect(tokens).toContain('--cluster-full: 718;');
+    expect(tokens).toContain('--cluster-min: 476px;');
+    expect(tokens).toContain('--menu-count: 4;');
     expect(tokens).toContain('--menu-gap: max(6px, min(10px, 10 * var(--fit)));');
     expect(tokens).toContain(
       '--menu-block: calc( var(--menu-gap) + var(--menu-count) * var(--menu-btn) + (var(--menu-count) - 1) * var(--slot-gap) + 2 * var(--bar-pad) + 2px );',
@@ -362,7 +362,7 @@ describe('HUD sizes under the UI scale', () => {
     expect(units.length).toBeGreaterThan(0);
     for (const unit of units) expect(unit).toContain('/ var(--ui-scale, 1)');
     expect(rule(atlas, '.world-atlas')).toContain(
-      'height: min(calc(92vh / var(--ui-scale, 1)), 1120px);',
+      'height: min(calc(92vh / var(--ui-scale, 1)), 1300px);',
     );
   });
 
@@ -370,7 +370,7 @@ describe('HUD sizes under the UI scale', () => {
     const channel = flat(rule(css('./travel/travel.css'), '.travel-channel'));
     // The same axis as `.combat-hud`, from the same tokens.
     expect(channel).toContain(
-      '--channel-axis: min( max(50%, calc(var(--cluster-edge, 436px) + var(--bar-width) / 2)), calc(100% - var(--bar-width) / 2 - var(--menu-block, 154px) - 14px) );',
+      '--channel-axis: min( max(50%, calc(var(--cluster-edge, 436px) + var(--bar-width) / 2)), calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px) );',
     );
     expect(channel).toContain(
       'var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 62px',
@@ -383,7 +383,7 @@ describe('HUD sizes under the UI scale', () => {
     expect(channel).not.toMatch(/\d(?:vw|vh)\b(?!\))/);
   });
 
-  it('stacks the discovery toast below the area banner and both below the event stack', () => {
+  it('keeps the area banner and the discovery toast below the event stack', () => {
     const nav = css('./styles/nav.css');
     const tokens = flat(rule(nav, '.screen--world'));
     expect(tokens).toContain(
@@ -391,7 +391,7 @@ describe('HUD sizes under the UI scale', () => {
     );
     expect(rule(nav, '.nav-banner')).toContain('top: var(--area-banner-top, 20vh);');
     expect(flat(rule(css('./travel/travel.css'), '.discovery-toasts'))).toContain(
-      'top: min( calc(var(--area-banner-top, 20vh) + var(--area-banner-h, 92px)),',
+      'top: min( max( calc(6vh / var(--ui-scale, 1)), calc(56px + var(--events-top, 0px) + var(--event-stack-h, 0px) + var(--target-frame-h, 0px)) ),',
     );
   });
 
@@ -411,8 +411,13 @@ describe('HUD sizes under the UI scale', () => {
     const panel = flat(rule(css('./travel/travel.css'), '.travel-panel'));
     // Under the minimap and its plinth, 8 + 184 = 192 px from the right edge: the skill book
     // (right 204 px) and the inventory (right 200 px) never meet it.
-    expect(panel).toContain('top: var(--topright-bottom, 250px);');
-    expect(panel).toContain('right: 8px;');
+    // M6.1: the place belongs to the right column, the tracked quests stand under the panel.
+    const column = flat(rule(css('./quests/quest-hud.css'), '.hud__right'));
+    expect(column).toContain('top: var(--topright-bottom, 250px);');
+    expect(column).toContain('right: 8px;');
+    expect(column).toContain('flex-direction: column;');
+    expect(column).toContain('pointer-events: none;');
+    expect(panel).toContain('position: relative;');
     expect(panel).toContain('width: 184px;');
     expect(panel).toContain('overflow-y: auto;');
     // Ends above the bottom cluster, the window height divided by the scale.
@@ -422,7 +427,9 @@ describe('HUD sizes under the UI scale', () => {
     expect(panel).toContain(
       '--travel-room: calc( 100vh / var(--ui-scale, 1) - var(--topright-bottom, 250px) - var(--travel-cluster) );',
     );
-    expect(panel).toContain('max-height: max(5em, var(--travel-room));');
+    expect(panel).toContain(
+      'max-height: max( 5em, calc(var(--travel-room) - 2px - clamp(0px, (var(--travel-room) - 294px) * 1000, 28px)) );',
+    );
     const layout = css('./styles/hud-layout.css');
     expect(rule(layout, '.screen--world')).toContain('--topright-bottom: 250px;');
     expect(rule(layout, '.screen--world:has(.nav-minimap--label-only)')).toContain(

@@ -3,8 +3,8 @@ import { CLIENT_MESSAGE_RATE_LIMITS, CLIENT_MESSAGE_SCHEMAS } from './client-mes
 import { TRAVEL_REJECT_REASONS, WaystoneTravelSchema } from './travel';
 
 describe('M6.2 travel messages', () => {
-  it('registers waystone_travel right before the M6 messages with a rate limit', () => {
-    expect(Object.keys(CLIENT_MESSAGE_SCHEMAS).at(-7)).toBe('waystone_travel');
+  it('registers waystone_travel right before the M6 and M6.1 messages with a rate limit', () => {
+    expect(Object.keys(CLIENT_MESSAGE_SCHEMAS).at(-11)).toBe('waystone_travel');
     expect(CLIENT_MESSAGE_RATE_LIMITS.waystone_travel).toBe(1);
   });
 

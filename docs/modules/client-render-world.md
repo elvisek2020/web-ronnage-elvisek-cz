@@ -335,6 +335,53 @@ rozhovoru a obchodu popisuje [client-npc.md](client-npc.md).
   kvalita 34 volání a 87 tis. trojúhelníků, vysoká 37 a 94 tis.; aktualizace vrstvy 0,02 ms na snímek.
 - Prohlížení: režim fotografie `?debug=photo&npc=smith_radim` ([client-photo-mode.md](client-photo-mode.md)).
 
+## Úkoly ve světě (M6.1)
+
+Všechno, co úkoly mění ve 3D světě, drží jedna funkce pro aplikaci: `attachQuestWorld(world, deps)`
+v `render/quest-world.ts` (rozhraní `QuestWorld` v `quests/contracts.ts`). Sama sleduje `QuestStore`; když je
+seznam úkolů na chvíli zavřený (rychlý návrat), nechá poslední obraz stát. Bez WebGL nedělá nic.
+
+| Soubor                      | Co dělá                                                                                                     |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `quest-marks.ts`            | značka nad hlavou (kresba `questMark` z `ui/ledger`), zmenšení 1 → 0,7 do 60 m, od 40 m stojí sama          |
+| `quest-objects.ts`          | předměty běžících úkolů: co je vidět, výběr myší, popisek, použití, zmizení                                 |
+| `quest-models.ts`           | vzhled předmětů: jedna geometrie na předmět, jeden materiál pro všechny                                     |
+| `quest-glow.ts`             | záře, stoupající jiskry a kruh na zemi: dvě vykreslovací volání pro všechny předměty dohromady              |
+| `input/quest-use-intent.ts` | klik nebo `G`: na dosah hned, jinak dojít a použít po příchodu (jiný vlastní záměr to zapomene)             |
+| `ui/styles/quest-marks.css` | značky, kosočtverec hledaného tvora, popisek předmětu; pohyb jen mimo `prefers-reduced-motion` a mimo `low` |
+
+- **Předměty** jsou dekorace z katalogu bez kolize a bez entity serveru: jen nepoužité body současné etapy, do
+  60 m, nejvýš 10 najednou. Nejbližší bod do 12 m říká, co s ním (`quest.<id>.obj.*`), na dosah
+  (`rules.use_radius_m`) i s klávesou. Klávesa `G`: vlastní kořist → předmět na dosah → člověk → předmět, jehož popisek
+  je vidět (`inSight`, 12 m, postava k němu dojde) → ostatní kořist.
+- **Výběr myší** (`preferObjectHit` v `util/targeting.ts`): živý tvor, člověk i vlastní kořist u předmětu mají přednost
+  (klik v boji nesmí postavu odvést), mrtvola nikdy, jiný hráč jen když je blíž; předmět vyhraje, když stojí aspoň 5 m před nimi. Vysoká úzká věc má
+  dva malé objemy nad sebou místo jednoho širokého.
+- **Použitý je bod, ne celý předmět** (`used(předmět, bod, čas)`): po posledním potřebném kusu nadbytečné body jen zmizí, bez
+  jisker a bez rozsvícení.
+- **Konec kanálu se může ztratit** (výpadek spojení): `QuestWorld.reset()` volá aplikace po každém `self` a v nové místnosti,
+  běžící kanál server ohlásí znovu; bez něj kanál zapomene 1,5 s po svém konci.
+- Truhla a stojan se hlásí načítací obrazovce (`QuestObjects.loadingNear`), shader předmětů se přeloží s ní.
+- **Vzhled:** model z obsahu, jen `patrol_lantern` má vlastní tvar (`OWN_SHAPES`: lucerna ležící v trávě). Truhla
+  a čtecí stojan jsou GLB (`asset.kit_chest`, `asset.kit_book_stand`), ostatní jsou procedurální i na `high`.
+  Použitý předmět zajiskří a zmizí; `stays` (lucerna, svíce, prapor) zůstane rozsvícený nebo vztyčený, dokud
+  postava neodejde, i po změně kvality grafiky. Znaky na kamenech (`RUNE_SIGNS`) jsou vymyšlené, ne skutečné runy.
+- **Kresba na skutečné věci** (`ANCHORS` v `quest-models.ts`): `tower_rune` svítí na zdi věže a `stag_statue` na podstavci
+  jelena, odsazené od bodu z obsahu, kde postava stojí (tam je jen kruh na zemi). Popisek i klik patří znaku, u ruky vyjede
+  zpod HUD (`slide`); když poblíž není volné místo (jelen pod chatem), stojí výzva nad vlastní postavou. Při práci s předmětem se vlastní postava k němu otočí
+  (`WorldView.setUsing`, `self-gaze.ts`) a dívá se tam, dokud neodejde nebo ji server neotočí jinam (kouzlo, úder, rozhovor).
+- **Nový model:** hodnota v `QUEST_OBJECT_MODELS`, řádek v `QUEST_SHAPE_LOOKS` a funkce s díly v `partsOf`.
+  `glow` = vlastní světlo dílu, `spin` a `float` = pohyb v shaderu. Prohlédni ho v režimu fotografie:
+  `?debug=photo&quest=<objekt>&point=<n>`.
+- **Kamera** (`QUEST_MOMENTS`): po posledním bodu `arch_keystone` pohled obloukem k Hlásce, po posledním
+  `cauldron_heart` ven z kráteru, odkud odpoví paprsky všech kamenů (`WorldScene.callStones`). Klávesa, klik nebo
+  kolečko pohled plynule vrátí (`CameraRig.endVista`), s omezeným pohybem se nepřehraje.
+- **Maják** na Černé Hlásce hoří tyrkysově, jakmile má postava za sebou `quest.black_watch`
+  (`Landmarks.setBeacon`), i na `low`.
+- **Splnění:** zlatý a tyrkysový kruh u vlastní postavy (`LevelUpEffects.celebrate`); nová úroveň ve stejnou
+  chvíli přijde až po nich, ať dorazí dřív, nebo později.
+- **Hledaní tvorové** (`MobFigures.setWanted`): nejvýš 12 nejbližších má vlevo od jména tyrkysový kosočtverec.
+
 ## Rekvizity M6.2
 
 - Procedurální náhrady všech 18 nových modelů (cestovní kámen se svítícími runami, obří jedle,

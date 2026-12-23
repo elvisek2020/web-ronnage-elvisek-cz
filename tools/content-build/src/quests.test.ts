@@ -1,0 +1,487 @@
+/**
+ * M6.1 (docs/milestones/M6.1.md §4): loading of content/quests and of further catalog files, limits
+ * shared with the wire, every rule of `checkQuests` with a broken copy of the real content, and the
+ * places the client points at.
+ */
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import {
+  hintToward,
+  QUEST_CONTENT_LIMITS,
+  questCatalogOf,
+  type ContentBundle,
+} from '@ronnage/content-schema';
+import { QUEST_LIMITS } from '@ronnage/protocol';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { checkContent, type ContentIssue } from './index';
+import { unusedQuestTexts } from './quest-texts';
+
+const REAL_CONTENT = resolve(import.meta.dirname, '../../../content');
+let dir = '';
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'ronnage-quests-'));
+});
+afterAll(() => rm(dir, { recursive: true, force: true }));
+
+let copies = 0;
+/** Copy of the real content with some files replaced (`null` = removed). */
+async function contentWith(files: Record<string, string | null>): Promise<string> {
+  const copy = join(dir, String(copies++));
+  await cp(REAL_CONTENT, copy, { recursive: true, filter: (src) => !src.includes('/dist') });
+  for (const [file, source] of Object.entries(files)) {
+    const path = join(copy, file);
+    await rm(path, { recursive: true, force: true });
+    if (source !== null) {
+      await mkdir(join(path, '..'), { recursive: true });
+      await writeFile(path, source, 'utf8');
+    }
+  }
+  return copy;
+}
+async function bundleWith(files: Record<string, string | null>): Promise<ContentBundle> {
+  const result = await checkContent(await contentWith(files));
+  if (!result.ok) throw new Error(JSON.stringify(result.issues, null, 1));
+  return result.bundle;
+}
+async function issuesWith(files: Record<string, string | null>): Promise<ContentIssue[]> {
+  const result = await checkContent(await contentWith(files));
+  return result.issues;
+}
+
+type Edit = readonly [file: string, from: string, to: string];
+/** Issues of the real content with single texts replaced, as `file path: message`. */
+async function issuesAfter(...edits: readonly Edit[]): Promise<string[]> {
+  const files: Record<string, string> = {};
+  for (const [file, from, to] of edits) {
+    const source = files[file] ?? (await readFile(join(REAL_CONTENT, file), 'utf8'));
+    expect(source).toContain(from);
+    files[file] = source.replace(from, () => to);
+  }
+  const issues = await issuesWith(files);
+  return issues.map(({ file, path, message }) => `${file} ${path}: ${message}`);
+}
+
+describe('quest content', () => {
+  it('has the same bounds as the wire', () => {
+    expect(QUEST_CONTENT_LIMITS).toMatchObject({
+      maxIdLength: QUEST_LIMITS.maxIdLength,
+      maxObjectIdLength: QUEST_LIMITS.maxObjectIdLength,
+      maxActive: QUEST_LIMITS.maxActive,
+    });
+    expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
+  });
+
+  it('holds the story, side quests, five boards and the objects of M6.1', async () => {
+    const { quests: content } = await bundleWith({});
+    const main = content!.quests.filter((quest) => quest.category === 'main');
+    expect(main).toHaveLength(24);
+    expect(content!.quests).toHaveLength(64);
+    expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25);
+    expect(content!.objects).toHaveLength(22);
+  });
+
+  it('takes a new region as one more file, with its texts in one more catalog file', async () => {
+    const bundle = await bundleWith({
+      'quests/zz_test.yaml': `
+quests:
+  - id: quest.test_region
+    category: side
+    min_level: 3
+    giver: npc.guard_hynek
+    stages:
+      - objectives: [{ id: a, kind: use, object: test_stone, count: 1 }]
+    rewards: { xp: 200, sp: 16, currency: 5 }
+objects:
+  - { id: test_stone, model: rune_glow, points: [{ x: 60, z: 140 }] }
+`,
+      'i18n/cs.test.yaml': `
+quest.test_region:
+  name: Zkušební kraj
+  summary: Shrnutí.
+  offer: Nabídka.
+  progress: Postup.
+  complete: Hotovo.
+  obj: { a: Prohlédni kámen }
+`,
+    });
+    expect(bundle.quests!.quests.at(-1)?.id).toBe('quest.test_region');
+    expect(bundle.i18n.cs['quest.test_region.obj.a']).toBe('Prohlédni kámen');
+    const catalog = questCatalogOf(bundle)!;
+    expect(catalog.hints['quest.test_region']).toEqual({
+      a: [{ shape: 'point', zone: 'zone.greenhollow', x: 60, z: 140 }],
+    });
+  });
+
+  it('is optional: without the folder the bundle has no part and the dialogues stay valid', async () => {
+    const bundle = await bundleWith({ quests: null });
+    expect(bundle.quests).toBeUndefined();
+    expect(questCatalogOf(bundle)).toBeNull();
+  });
+
+  it('reports a broken file and an unknown quest of a dialogue', async () => {
+    const chapter = await readFile(join(REAL_CONTENT, 'quests/chapter_1.yaml'), 'utf8');
+    const broken = await issuesWith({
+      'quests/chapter_1.yaml': chapter.replace('category: main', 'category: story'),
+    });
+    expect(broken.map(({ file, path }) => [file, path])).toEqual([
+      ['quests/chapter_1.yaml', 'quests.0.category'],
+    ]);
+    const dialogue = await readFile(join(REAL_CONTENT, 'dialogues/guard_hynek.yaml'), 'utf8');
+    const unknown = await issuesWith({
+      'dialogues/guard_hynek.yaml': dialogue.replace('quest.ninth_voice', 'quest.gone'),
+    });
+    expect(unknown.map(({ message }) => message)).toEqual(['unknown quest reference "quest.gone"']);
+  });
+
+  it('refuses a text key defined in two catalog files', async () => {
+    const issues = await issuesWith({ 'i18n/cs.test.yaml': 'ui.quests.title: Jinak\n' });
+    expect(issues).toEqual([
+      expect.objectContaining({
+        file: 'i18n/cs.test.yaml',
+        path: 'ui.quests.title',
+        message: 'duplicate key (defined in another catalog file)',
+      }),
+    ]);
+  });
+});
+
+describe('checkQuests', () => {
+  const c1 = 'quests/chapter_1.yaml';
+  const c3 = 'quests/chapter_3.yaml';
+  const c6 = 'quests/chapter_6.yaml';
+  const side = 'quests/side_1.yaml';
+  const boards = 'quests/contracts.yaml';
+  const objects = 'quests/objects.yaml';
+  const rules = 'quests/rules.yaml';
+  const texts = 'i18n/cs.quests.yaml';
+
+  it('reports unknown references with file and path', async () => {
+    expect(
+      await issuesAfter(
+        [c1, 'giver: npc.reeve_matej', 'giver: npc.nobody'],
+        [c1, 'npc: npc.herbalist_vesna', 'npc: npc.no_one'],
+        [c1, 'mobs: [mob.field_longear]', 'mobs: [mob.unicorn]'],
+        [c1, 'object: wild_thyme', 'object: wild_rose'],
+        [c1, 'area: ford', 'area: moon'],
+        [c1, 'item.iron_studded_club', 'item.moon_club'],
+        [c3, 'waystone: rakosna', 'waystone: moon'],
+        [side, 'item: item.longear_fur', 'item: item.moon_fur'],
+        [side, 'classes: [class.warden]', 'classes: [class.bard]'],
+        [boards, 'npc: npc.reeve_matej', 'npc: npc.nobody'],
+      ),
+    ).toEqual([
+      `${c1} quests.0.giver: unknown npcs reference "npc.nobody"`,
+      `${c1} quests.0.stages.0.objectives.0.npc: unknown npcs reference "npc.no_one"`,
+      `${c1} quests.1.stages.0.objectives.0.mobs.0: unknown mobs reference "mob.unicorn"`,
+      `${c1} quests.2.stages.0.objectives.0.object: unknown quest object "wild_rose"`,
+      `${c1} quests.3.stages.0.objectives.0.area: unknown area "moon"`,
+      `${c1} quests.3.rewards.choice.0: unknown items reference "item.moon_club"`,
+      `${c3} quests.0.stages.0.objectives.0.waystone: unknown waystone "moon"`,
+      `${boards} boards.0.npc: unknown npcs reference "npc.nobody"`,
+      `${side} quests.0.stages.0.objectives.0.item: unknown items reference "item.moon_fur"`,
+      `${side} quests.7.classes.0: unknown classes reference "class.bard"`,
+    ]);
+  });
+
+  it('reports duplicate ids, also over two files', async () => {
+    expect(
+      await issuesAfter(
+        [side, 'id: quest.longear_pillows', 'id: quest.first_steps'],
+        [boards, 'id: contract.weaver_nests', 'id: contract.wolf_watch'],
+        [boards, 'id: smolna', 'id: lipovec'],
+        [objects, 'id: table_runes', 'id: tower_rune'],
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        `${side} quests.0.id: duplicate id "quest.first_steps"`,
+        `${boards} boards.0.contracts.1.id: duplicate id "contract.wolf_watch"`,
+        `${boards} boards.1.id: duplicate id "lipovec"`,
+        `${objects} objects.3.id: duplicate id "tower_rune"`,
+      ]),
+    );
+  });
+
+  it('refuses a giver without a place in the zone and points nobody can reach', async () => {
+    const zone = 'zones/greenhollow.yaml';
+    expect(
+      await issuesAfter(
+        [zone, '  - { npc: npc.beekeeper_miluna, x: 88, z: 86, face: { x: 84, z: 78 } }\n', ''],
+        // The market well and a point outside the map.
+        [objects, 'x: 206, z: 40', 'x: 60, z: 132'],
+        [objects, 'x: 159.5, z: 209.5', 'x: 5000, z: 206'],
+      ),
+    ).toEqual([
+      'npcs/beekeeper_miluna.yaml id: npc.beekeeper_miluna is not placed in any zone',
+      `${objects} objects.1.points.0: (60, 132) is not walkable or not reachable`,
+      `${objects} objects.2.points.0: (5000, 206) is not walkable or not reachable`,
+    ]);
+  });
+
+  it('checks the objectives', async () => {
+    expect(
+      await issuesAfter(
+        [c1, 'object: wild_thyme, count: 4', 'object: wild_thyme, count: 7'],
+        [c1, 'mobs: [mob.grey_wolf], count: 6', 'mobs: [mob.greyfang_elder], count: 1'],
+        // Only the invasion brings them.
+        [side, 'mobs: [mob.moss_beetle]', 'mobs: [mob.ashen_whelp]'],
+        [side, 'item: item.wolf_pelt,', 'item: item.ninth_voice_mace,'],
+        [
+          side,
+          '- { id: a, kind: deliver, item: item.boar_hide, count: 5 }',
+          `- { id: a, kind: deliver, item: item.boar_hide, count: 5 }
+          - { id: b, kind: deliver, item: item.boar_hide, count: 5 }`,
+        ],
+        [
+          side,
+          '- { id: a, kind: deliver, item: item.weaver_silk, count: 4 }',
+          `- { id: a, kind: deliver, item: item.weaver_silk, count: 4 }
+      - objectives:
+          - { id: b, kind: talk, npc: npc.reeve_matej }`,
+        ],
+      ),
+    ).toEqual([
+      `${c1} quests.2.stages.0.objectives.0.count: 7 is above the 6 points of "wild_thyme"`,
+      `${c1} quests.3.stages.1.objectives.0.mobs: the main line must not wait for a rare mob`,
+      `${side} quests.1.stages.0.objectives.0.mobs.0: mob.ashen_whelp does not spawn in any zone`,
+      `${side} quests.3.stages.0.objectives.0.item: item.ninth_voice_mace is not stackable`,
+      `${side} quests.3.stages.0.objectives.0.item: nothing drops or sells item.ninth_voice_mace`,
+      `${side} quests.4.stages.0.objectives.1.item: item.boar_hide is already asked for in this quest`,
+      `${side} quests.5.stages.0.objectives.0.kind: deliver is only allowed in the last stage (the items leave the bag there)`,
+    ]);
+  });
+
+  it('checks the rewards', async () => {
+    expect(
+      await issuesAfter(
+        [
+          c1,
+          'choice: [item.iron_studded_club, item.ashwood_staff]',
+          'choice: [item.ashwood_staff]',
+        ],
+        [side, 'item: item.stoneshell_shield, qty: 1', 'item: item.stoneshell_shield, qty: 2'],
+        [side, 'currency: 5\n      items: [{ item: item.mana_tonic, qty: 1 }]', 'currency: 0'],
+      ),
+    ).toEqual([
+      `${c1} quests.3.rewards.choice: leaves nothing for class.warden`,
+      `${side} quests.1.rewards: needs gold or an item (the hand-in is an inventory transaction)`,
+      `${side} quests.7.rewards.items.0.qty: item.stoneshell_shield is not stackable`,
+    ]);
+  });
+
+  it('checks requirements: unknown, cycle, side entrance, other class, useless level', async () => {
+    const requires = 'requires: { quests: [quest.first_steps] }';
+    expect(await issuesAfter([c1, requires, 'requires: { quests: [quest.gone] }'])).toEqual([
+      `${c1} quests.1.requires.quests.0: unknown quest reference "quest.gone"`,
+    ]);
+
+    const cycle = await issuesAfter([c1, requires, 'requires: { quests: [quest.light_on_tower] }']);
+    expect(cycle).toContain(
+      `${c1} quests.1.requires.quests: quest.honey_meadow requires itself (cycle)`,
+    );
+    expect(cycle.every((issue) => issue.endsWith('requires itself (cycle)'))).toBe(true);
+
+    const loose = await issuesAfter([
+      c6,
+      'requires: { quests: [quest.burning_cores] }',
+      'requires: { quests: [quest.longear_pillows] }',
+    ]);
+    expect(loose).toEqual([
+      `${c6} quests.2.requires: quest.black_watch does not follow from the first main quest quest.first_steps`,
+      `${c6} quests.3.requires: quest.ninth_voice does not follow from the first main quest quest.first_steps`,
+    ]);
+
+    // Chapter 2 opens for the mage anyway through `or_level`.
+    const other = await issuesAfter([c1, requires, `${requires}\n    classes: [class.warden]`]);
+    expect(other).toEqual(
+      [2, 3, 4, 5].map((i) => `${c1} quests.${i}.requires.quests: never opens for class.rune_mage`),
+    );
+
+    expect(await issuesAfter([c3, 'or_level: 9', 'or_level: 8'])).toEqual([
+      `${c3} quests.0.requires.or_level: 8 must be above min_level 8, else the predecessors never matter`,
+    ]);
+  });
+
+  it('checks the chapters and that the story varies', async () => {
+    expect(await issuesAfter([c6, 'order: 6', 'order: 8'])).toEqual([
+      `${c6} chapters.0.order: chapter orders must be unique and gapless from 1: expected 6`,
+    ]);
+    expect(
+      await issuesAfter([
+        c6,
+        '- { id: ninth_voice, order: 6 }',
+        '- { id: ninth_voice, order: 6 }\n  - { id: runes_again, order: 7 }',
+      ]),
+    ).toEqual([
+      `${c6} chapters.1: i18n key "quest_chapter.runes_again.name" is missing in i18n/cs.yaml`,
+      `${c6} chapters.1: chapter "runes_again" has no quest`,
+    ]);
+    expect(await issuesAfter([c1, 'chapter: runes', 'chapter: rune'])).toContain(
+      `${c1} quests.0.chapter: unknown chapter "rune"`,
+    );
+    const c2 = 'quests/chapter_2.yaml';
+    const more = '- { id: b, kind: kill, mobs: [mob.russet_fox], count: 1 }';
+    expect(
+      await issuesAfter(
+        [c2, 'waystone: paseky }', `waystone: paseky }\n          ${more}`],
+        [c2, 'area: stone_table }', `area: stone_table }\n          ${more.replace('b,', 'c,')}`],
+        [
+          c2,
+          '- { id: a, kind: kill, mobs: [mob.heath_hornet], count: 8 }',
+          '- { id: a, kind: visit, area: vista_valley }',
+        ],
+        [
+          c2,
+          '- { id: b, kind: kill, mobs: [mob.heath_viper], count: 6 }',
+          `- { id: b, kind: kill, mobs: [mob.heath_viper], count: 6 }
+          - { id: c, kind: use, object: table_runes, count: 1 }`,
+        ],
+        [
+          texts,
+          'quest.light_under_water:\n',
+          "quest.song_of_nine.obj: { a: 'Vylez', c: 'Sáhni' }\nquest.light_under_water:\n",
+        ],
+      ),
+    ).toEqual([
+      `${c2} chapters.0: every main quest of chapter "nine_stones" asks for kills`,
+      `${c2} quests.3.stages: same objective kinds as quest.stone_table right before it (visit, kill, use)`,
+    ]);
+  });
+
+  it('checks boards, rules and levels', async () => {
+    expect(
+      await issuesAfter(
+        [rules, 'max_active: 20', 'max_active: 4'],
+        [rules, 'Europe/Prague', 'Europe/Lipovec'],
+        [boards, 'max_level: 9', 'max_level: 3'],
+        [boards, 'max_level: 20', 'max_level: 21'],
+        [side, 'min_level: 10', 'min_level: 30'],
+      ),
+    ).toEqual([
+      `${boards} boards.0.contracts.3.min_level: 4 is above max_level 3: never offered`,
+      `${boards} boards.4.max_level: 21 is above the level cap 20`,
+      `${rules} daily.timezone: unknown IANA time zone "Europe/Lipovec"`,
+      `${rules} daily.max_per_day: 5 is above max_active (4)`,
+      `${side} quests.18.min_level: 30 is above the level cap 20`,
+    ]);
+  });
+
+  it('holds at most as many quests as the log message carries', async () => {
+    const quests = Array.from(
+      { length: QUEST_CONTENT_LIMITS.maxQuests },
+      (_, i) => `  - id: quest.many_${i}
+    category: side
+    min_level: 1
+    giver: npc.guard_hynek
+    stages: [{ objectives: [{ id: a, kind: waystone, waystone: hvozd }] }]
+    rewards: { xp: 1, sp: 1, currency: 1 }`,
+    );
+    const issues = await issuesWith({ 'quests/zz_many.yaml': `quests:\n${quests.join('\n')}\n` });
+    expect(issues[0]?.message).toMatch(/^\d+ quests, at most 200 fit the quest log message$/);
+  });
+
+  it('checks the texts: missing, too long, with arguments; an ownerless one only warns', async () => {
+    expect(
+      await issuesAfter(
+        [texts, "name: 'Vlci za brodem'", `name: '${'V'.repeat(41)}'`],
+        [texts, "    a: 'Přejdi brod přes potok'", "    z: 'Přejdi brod přes potok'"],
+        [
+          texts,
+          "contract.wolf_watch.name: 'Vlčí hlídka'",
+          "contract.wolf_watc.name: 'Vlčí hlídka'",
+        ],
+        [texts, "complete: 'Pevné jako struna.", "complete: '{name}, pevné jako struna."],
+      ),
+    ).toEqual([
+      `${c1} quests.3: "quest.wolves_beyond_ford.name" has 41 characters in i18n/cs.yaml (max 40)`,
+      `${c1} quests.3: i18n key "quest.wolves_beyond_ford.obj.a" is missing in i18n/cs.yaml`,
+      `${boards} boards.0.contracts.0: i18n key "contract.wolf_watch.name" is missing in i18n/cs.yaml`,
+      `${side} quests.5: "quest.silk_bandages.complete" in i18n/cs.yaml uses {name}, quest texts get no values`,
+    ]);
+
+    const real = await bundleWith({});
+    expect(unusedQuestTexts(real.quests, real.i18n.cs)).toEqual([]);
+    const slice = await bundleWith({ [boards]: null });
+    expect(unusedQuestTexts(slice.quests, slice.i18n.cs)).toHaveLength(50);
+    expect(unusedQuestTexts(undefined, { 'quest.a.name': 'A', 'ui.b': 'B' })).toEqual([
+      'quest.a.name',
+    ]);
+  });
+});
+
+describe('hints of the quest catalog', () => {
+  it('point at the grounds of the wanted mobs: the visited place, then many mobs near the giver', async () => {
+    const { hints } = questCatalogOf(await bundleWith({}))!;
+    const placesOf = (id: string, objective: string) =>
+      hints[id]?.[objective]?.map((hint) =>
+        'radius' in hint ? [hint.x, hint.z, hint.radius] : [],
+      );
+
+    // Medová louka has seven, the field by the gate three, the one south of the town four.
+    expect(placesOf('quest.honey_meadow', 'a')).toEqual([
+      [83, 76, 18],
+      [107, 127, 5],
+      [47, 180, 4],
+    ]);
+    // The toads by the bridge, not the crowd at the far shore of the lake.
+    expect(placesOf('quest.creaking_bridge', 'a')).toContainEqual([458, 536, 12]);
+    // The peaceful croakers beside the settlement, not the aggressive toads of the bog.
+    expect(placesOf('quest.midnight_choir', 'a')?.slice(0, 2)).toEqual([
+      [176, 632, 12],
+      [122, 578, 12],
+    ]);
+    // The pack at the bottom comes before the larger ones of the plain, the arch before the vale.
+    expect(placesOf('quest.ninth_voice', 'b')?.[0]).toEqual([900, 901, 20]);
+    expect(placesOf('quest.great_arch', 'a')?.[0]).toEqual([561, 861, 33]);
+    // A rare mob: where it may take the place of another one.
+    expect(placesOf('quest.ash_lord_hunt', 'a')).toEqual([[900, 901, 20]]);
+  });
+
+  it('lead to what drops the item often enough at the level, nearest to the giver first', async () => {
+    const bundle = await bundleWith({});
+    const { hints } = questCatalogOf(bundle)!;
+    // Piglets by the west wall; the farther ones of the hollow are not among the three nearest.
+    expect(hints['quest.boar_hides']?.a?.[0]).toMatchObject({ x: 13, z: 128, radius: 5 });
+    for (const [id, giver] of [
+      ['quest.quiet_fur', 'npc.ranger_borek'],
+      ['contract.shell_order', 'npc.armourer_johana'],
+    ] as const) {
+      const from = bundle.zones['zone.greenhollow']!.npcs.find(({ npc }) => npc === giver)!;
+      const gaps = hints[id]!.a!.map((hint) =>
+        'radius' in hint ? Math.hypot(hint.x - from.x, hint.z - from.z) - hint.radius : 0,
+      );
+      expect(gaps).toEqual([...gaps].sort((a, b) => a - b));
+      expect(gaps).toHaveLength(3);
+    }
+  });
+
+  it('the direction shown: the ground the character stands in, else the one the quest means', () => {
+    const circle = (x: number, z: number, radius: number) =>
+      ({ shape: 'circle', zone: 'zone.a', x, z, radius }) as const;
+    const point = (x: number, z: number) => ({ shape: 'point', zone: 'zone.a', x, z }) as const;
+    const grounds = [circle(100, 0, 20), circle(20, 0, 5)];
+    expect(hintToward(grounds, { x: 0, z: 0 })).toBe(grounds[0]);
+    expect(hintToward(grounds, { x: 24, z: 0 })).toBe(grounds[1]);
+    const rects = [
+      { shape: 'rect', zone: 'zone.a', x: 50, z: 50, width: 10, depth: 10 } as const,
+      { shape: 'rect', zone: 'zone.a', x: 0, z: 0, width: 10, depth: 10 } as const,
+    ];
+    expect(hintToward(rects, { x: 20, z: 20 })).toBe(rects[0]);
+    expect(hintToward(rects, { x: 5, z: 10 })).toBe(rects[1]);
+    const points = [point(100, 0), point(20, 0), point(-30, 0)];
+    expect(hintToward(points, { x: 0, z: 0 })).toBe(points[1]);
+    expect(hintToward([], { x: 0, z: 0 })).toBeNull();
+  });
+
+  it('every objective of the real content leads somewhere', async () => {
+    const { hints } = questCatalogOf(await bundleWith({}))!;
+    for (const [id, own] of Object.entries(hints)) {
+      for (const [objective, places] of Object.entries(own)) {
+        expect(places.length, `${id} ${objective}`).toBeGreaterThan(0);
+        if (places[0]?.shape === 'circle') expect(places.length).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+});

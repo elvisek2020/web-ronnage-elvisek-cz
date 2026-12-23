@@ -133,17 +133,19 @@ never by media queries.
 
 ## 6. Quest marks (`questMark(kind)`, one 40 × 40 drawing, replaces M61 §9.5)
 
-| Kind     | State                        | Shape                                                | Above the head        |
-| -------- | ---------------------------- | ---------------------------------------------------- | --------------------- |
-| `main`   | new story quest              | full gold leaf, tip down, turquoise lozenge above it | 38 px, glow, sways    |
-| `side`   | new side quest               | full pale leaf                                       | 38 px, glow, sways    |
-| `daily`  | contract of the day          | five-petal turquoise blossom                         | 38 px, turquoise glow |
-| `ready`  | hand in here                 | gold leaf in a bronze ring with eight rays           | 48 px, glow pulses    |
-| `active` | running, nothing to do here  | outline leaf                                         | 27 px, still          |
-| `soon`   | level or predecessor missing | thin closed bud                                      | 27 px, still          |
-| `done`   | finished (Úkoly only)        | green leaf with a tick                               | –                     |
+| Kind        | State                          | Shape                                                | Above the head        |
+| ----------- | ------------------------------ | ---------------------------------------------------- | --------------------- |
+| `main`      | new story quest                | full gold leaf, tip down, turquoise lozenge above it | 38 px, glow, sways    |
+| `side`      | new side quest                 | full pale leaf                                       | 38 px, glow, sways    |
+| `daily`     | contract of the day            | five-petal turquoise blossom                         | 38 px, turquoise glow |
+| `ready`     | hand in here                   | gold leaf in a bronze ring with eight rays           | 48 px, glow pulses    |
+| `main_run`  | running story quest, talk here | golden outline leaf with the lozenge                 | 42 px, sways          |
+| `daily_run` | running contract               | outline blossom                                      | –                     |
+| `active`    | running, nothing to do here    | outline leaf                                         | 27 px, still          |
+| `soon`      | level or predecessor missing   | thin closed bud                                      | – (dialogue row only) |
+| `done`      | finished (Úkoly only)          | green leaf with a tick                               | –                     |
 
-- One mark per person, first match in this order: ready, main, side, daily, active, soon. Trivial quests (`trivial_levels`) show no mark in the world, only in the atlas with its switch.
+- One mark per person, first match in this order: ready, main, side, daily, active, soon (`soon` is not drawn in the world and on the maps, M6.1 round 2). Trivial quests (`trivial_levels`) show no mark in the world, only in the atlas with its switch.
 - The same function draws them in the plate, dialogue, tracker, window, bag badge (`side`, 20 px), minimap (≥ 13 px) and atlas. At ≤ 20 px hide the veins.
 - Mark visible to 60 m, plate to 40 m. Scale with distance 1 → 0.7, clamp 12 px inside the screen, fade under HUD boxes by the existing declutter rule.
 - Mobs wanted by a tracked quest: 12 px turquoise lozenge before the name.
@@ -212,7 +214,7 @@ stackables instead „V batohu teď máš: N“; stepper − [n] + and 1×, 5×,
 
 ## 11. Tracker, completion
 
-- **Tracker:** right column under the minimap (`--topright-bottom` 250), width `clamp(216px, 15%, 280px)`, down to 4 px above the cluster. Header „Úkoly“ + key. Row = mark, name, arrow turned by the camera + distance; goals of the current stage with a thin bar; ready = „Vrať se: …“ in gold.
+- **Tracker:** right column under the minimap (`--topright-bottom` 250), width `clamp(216px, 15%, 280px)`, down to 4 px above the cluster. Header „Úkoly“ + key. Row = mark, name, arrow turned by the camera + distance; goals of the current stage with a thin bar; ready = „Vrať se: …“ in gold, „Ohlas se: …“ when somebody else than the giver takes the quest (`ui.quests.turn_in_other`).
   Rows that do not fit are not drawn, the last line says „+2 další“ (one / few / other). At a waystone it folds to its 28 px header under the panel. Hidden while a dialogue, the shop or Úkoly is open. Never cut a row in half.
 - **Completion:** lane top 46 px (under the compass), between status box and minimap. Card 92 px wreath + line + title + reward; in rooms ≥ 1500 × 860 the tall form with the 190 px wreath and falling leaves. Dark backing always. 5 s, no pointer events, `role=status`. One queue for area banner, event banner,
   completion and chapter; at most one visible. Chapter = same part with „Kapitola dokončena“ and the chapter's name.
@@ -239,7 +241,7 @@ Only while the window is open and the focus is not in a text field. A used key i
 | `Esc`        | page → rows → leaves                        | question → sale list → **back to the talk**                                 | question → closes              |
 | `J`, `I`/`C` | open that window, the talk ends             | `I` moves the focus into the bag                                            | `J` closes                     |
 
-`Enter` with a window open does not open the chat; `/` still does. Mouse: click picks, double click trades (one ware / the whole stack), right click on a bag cell sells, right click on a ware picks. Use one delegated `click` listener and `event.detail === 2`, never `dblclick` on nodes that may be redrawn.
+`Enter` with a window open does not open the chat, also when no button has the focus (Safari gives none to a clicked button); `/` still does. Mouse: click picks, double click trades (one ware / the whole stack), right click on a bag cell sells, right click on a ware picks. Use one delegated `click` listener and `event.detail === 2`, never `dblclick` on nodes that may be redrawn.
 Focus: a window opened by key or click takes the focus on its first useful row; the ring shows only for the keyboard (`:focus-visible`); closing gives the focus back to the world. After a sale the focus stays in the bag. Lists are `role=listbox` with `option` and roving `tabindex`, cards `radiogroup`, windows `role=dialog` without `aria-modal`.
 
 **Nodes are kept and updated.** Never rebuild a list, the bag or the quantity field on selection, count or delta: scroll, focus and double click die with it. Only a tab, a filter or a changed stock rebuilds the list (see `rows`, `cells`, `view.upd` in `shop.js`).

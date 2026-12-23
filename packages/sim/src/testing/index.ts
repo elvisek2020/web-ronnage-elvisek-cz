@@ -597,3 +597,12 @@ export {
   withTestPeople,
   type TestPeopleOptions,
 } from './npc-fixture';
+// M6.1: quests of those people.
+export {
+  TEST_QUEST_AREA,
+  TEST_QUEST_OBJECT,
+  TEST_QUEST_RULES,
+  testQuests,
+  testQuestsContent,
+  withTestQuests,
+} from './quest-fixture';

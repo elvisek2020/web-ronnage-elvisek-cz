@@ -1,0 +1,249 @@
+/**
+ * Bands of the quest rewards (docs/milestones/M6.1.md §12, §15) over the real content. They hold per
+ * content pack (§12.2): the inland story of M6.1 is one pack, a later regional file
+ * (`content/quests/coast.yaml`) brings its own bands; the rules for a single quest hold for all.
+ */
+import { readdir, readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { checkContent } from '@ronnage/content-build';
+import type { ContentBundle, Quest, QuestsContent } from '@ronnage/content-schema';
+import { contractsOfDay, nextMainQuest } from '@ronnage/shared';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { goldPerLevel } from './economy';
+import { choiceQuality, goodsValue, paceOf, potionsValue } from './quest-economy';
+
+const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
+const CLASSES = ['class.warden', 'class.rune_mage'] as const;
+/** Files of the inland pack. */
+const INLAND = /^(chapter_\d+|side_\d+|contracts)\.yaml$/;
+
+let content: ContentBundle;
+let quests: QuestsContent;
+/** Quests of the inland pack. */
+let inland: Quest[];
+
+beforeAll(async () => {
+  const result = await checkContent(CONTENT_DIR);
+  if (!result.ok) throw new Error(`content invalid: ${JSON.stringify(result.issues.slice(0, 5))}`);
+  content = result.bundle;
+  if (!content.quests) throw new Error('no quests');
+  quests = content.quests;
+  const ids = new Set<string>();
+  for (const file of await readdir(resolve(CONTENT_DIR, 'quests'))) {
+    if (!INLAND.test(file)) continue;
+    const yaml = await readFile(resolve(CONTENT_DIR, 'quests', file), 'utf8');
+    for (const match of yaml.matchAll(/\bid: (quest\.[a-z0-9_]+)/g)) ids.add(match[1]!);
+  }
+  inland = quests.quests.filter((quest) => ids.has(quest.id));
+}, 120_000);
+
+const share = (part: number, whole: number) => (whole === 0 ? 0 : part / whole);
+const objectivesOf = (quest: Quest) => quest.stages.flatMap((stage) => stage.objectives);
+const percent = (value: number) => `${(100 * value).toFixed(1)} %`;
+
+describe('pace (M6.1.md §12.1)', () => {
+  it('has the 64 quests of the story and its regions', () => {
+    expect(inland.filter((quest) => quest.category === 'main')).toHaveLength(24);
+    expect(inland.filter((quest) => quest.category === 'side')).toHaveLength(40);
+  });
+
+  it.each(CLASSES)('%s: quests carry every level and never replace the hunting', (classId) => {
+    const everyday = inland.filter((quest) => !quest.rare_hunt && !quest.group);
+    const table = (played: Quest[]) => {
+      const pace = paceOf(content, played, classId);
+      const xp = pace.reduce(
+        (sum, level) => ({ q: sum.q + level.questXp, all: sum.all + level.questXp + level.killXp }),
+        { q: 0, all: 0 },
+      );
+      return {
+        shares: pace.map((level) => share(level.questXp, level.questXp + level.killXp)),
+        extra: pace.map((level) => level.extraKills),
+        total: share(xp.q, xp.all),
+      };
+    };
+    const story = table(inland.filter((quest) => quest.category === 'main'));
+    const all = table(everyday);
+    const summary =
+      `${classId}: ${percent(all.total)} of all XP, per level ` +
+      `${all.shares.map((value) => (100 * value).toFixed(0)).join(' ')}; extra kills ` +
+      all.extra.join(' ');
+
+    all.shares.forEach((value, i) => {
+      expect(value, `level ${i + 1}: ${summary}`).toBeGreaterThanOrEqual(0.1);
+      expect(value, `level ${i + 1}: ${summary}`).toBeLessThanOrEqual(0.75);
+    });
+    expect(all.total, summary).toBeGreaterThanOrEqual(0.3);
+    expect(all.total, summary).toBeLessThanOrEqual(0.45);
+    // A newcomer who only follows the story never hunts long for the next step of chapter 1 (§20).
+    expect(story.extra.slice(0, 4).reduce((sum, n) => sum + n, 0)).toBeLessThan(25);
+    // No level is a wall of hunting.
+    expect(Math.max(...all.extra)).toBeLessThanOrEqual(80);
+  });
+
+  it('every single reward keeps the rule for new quests; SP are a twelfth of the XP', () => {
+    const table = content.balance.progression.xp_to_next;
+    const broken: string[] = [];
+    const check = (id: string, level: number, xp: number, min: number, max: number) => {
+      // Rewards are rounded amounts: half a percent (or 10 XP) of grace.
+      const needed = table[level - 1]!;
+      const grace = Math.max(10, needed * 0.005);
+      if (xp < needed * min - grace || xp > needed * max + grace) {
+        broken.push(`${id}: ${xp} XP = ${percent(xp / needed)} of level ${level}`);
+      }
+    };
+    for (const { id, min_level: level, rewards, category, group } of quests.quests) {
+      const early = level < 5;
+      if (category === 'main') {
+        check(id, level, rewards.xp, early ? 0.4 : 0.17, early ? 1.2 : 0.28);
+      } else {
+        check(id, level, rewards.xp, early ? 0.14 : 0.08, group ? 0.28 : early ? 0.6 : 0.18);
+      }
+    }
+    for (const { id, min_level: level, rewards } of quests.boards.flatMap((b) => b.contracts)) {
+      check(id, level, rewards.xp, 0.04, 0.05);
+    }
+    const all = [...quests.quests, ...quests.boards.flatMap((board) => board.contracts)];
+    for (const { id, rewards } of all) {
+      if (Math.abs(rewards.sp - rewards.xp / 12) > 1) broken.push(`${id}: ${rewards.sp} SP`);
+    }
+    expect(broken).toEqual([]);
+  });
+});
+
+describe('who starts where (M6.1.md §11)', () => {
+  it.each([
+    [1, 'quest.first_steps'],
+    [9, 'quest.light_under_water'],
+    [12, 'quest.into_dusk'],
+    [20, 'quest.ash_in_wind'],
+  ])('a level %i character without quests goes on with %s', (level, id) => {
+    for (const classId of CLASSES) {
+      const who = {
+        level,
+        classId,
+        done: new Set<string>(),
+        active: new Map(),
+        day: '',
+        doneToday: new Set<string>(),
+        acceptedToday: 0,
+      };
+      expect(nextMainQuest(quests, who)?.id).toBe(id);
+    }
+  });
+});
+
+describe('gold and potions (M6.1.md §12.2)', () => {
+  /** Per level: what the quests of the pack bring to one class, as a share of a level's income. */
+  const perLevel = (value: (quest: Quest) => number, from: number) =>
+    CLASSES.flatMap((classId) =>
+      content.balance.progression.xp_to_next.flatMap((_, i) => {
+        const level = i + 1;
+        if (level < from) return [];
+        const sum = inland
+          .filter((quest) => quest.min_level === level)
+          .filter((quest) => !quest.classes || quest.classes.includes(classId))
+          .reduce((total, quest) => total + value(quest), 0);
+        return [{ classId, level, share: sum / goldPerLevel(content, level) }];
+      }),
+    );
+  const report = (rows: ReturnType<typeof perLevel>) =>
+    rows.map((row) => `${row.classId} ${row.level}: ${percent(row.share)}`);
+
+  it('gold stays under 30 % of what a level earns by hunting, from level 3', () => {
+    const rows = perLevel(
+      (quest) => quest.rewards.currency - goodsValue(content, objectivesOf(quest)),
+      3,
+    );
+    expect(report(rows.filter((row) => row.share > 0.3))).toEqual([]);
+  });
+
+  it('potions stay under 20 % of it at shop price, from level 8', () => {
+    const rows = perLevel((quest) => potionsValue(content, quest.rewards), 8);
+    expect(report(rows.filter((row) => row.share > 0.2))).toEqual([]);
+  });
+
+  it('nobody loses by handing goods in: at least 1.25 times their sale value', () => {
+    const offers = [
+      ...quests.quests.map((quest) => ({ ...quest, objectives: objectivesOf(quest) })),
+      ...quests.boards
+        .flatMap((board) => board.contracts)
+        .map((contract) => ({ ...contract, objectives: [contract.objective] })),
+    ].map(({ id, rewards, objectives }) => ({
+      id,
+      ratio: rewards.currency / goodsValue(content, objectives),
+    }));
+    const paid = offers.filter(({ ratio }) => Number.isFinite(ratio));
+    expect(paid.length).toBeGreaterThan(15);
+    expect(paid.filter(({ ratio }) => ratio < 1.25)).toEqual([]);
+  });
+});
+
+describe('contracts (M6.1.md §3 rule 6)', () => {
+  it('every board offers three a day and every contract comes up within 60 days', () => {
+    for (const board of quests.boards) {
+      const seen = new Set<string>();
+      for (let n = 0; n < 60; n++) {
+        const [month, date] = [1 + Math.floor(n / 30), 1 + (n % 30)];
+        const day = `2027-0${month}-${String(date).padStart(2, '0')}`;
+        const offered = contractsOfDay(board, day).map((contract) => contract.id);
+        expect(offered).toHaveLength(3);
+        for (const id of offered) seen.add(id);
+      }
+      expect(seen.size, board.id).toBe(board.contracts.length);
+    }
+  });
+});
+
+describe('rare hunts (M6.1.md §12.5)', () => {
+  it('the wanted mob comes up after at most 20 ordinary or 10 elite kills on average', () => {
+    const slots = Object.values(content.zones).flatMap((zone) => zone.spawns);
+    const expected = quests.quests
+      .filter((quest) => quest.rare_hunt)
+      .flatMap((quest) =>
+        objectivesOf(quest).flatMap((objective) => {
+          if (objective.kind !== 'kill') return [];
+          const { mobs } = objective;
+          // Always there: nothing to wait for.
+          if (slots.some((slot) => mobs.includes(slot.mob))) return [];
+          const places = slots.flatMap(({ mob, rare }) =>
+            rare && mobs.includes(rare.mob) ? [{ mob, chance: rare.chance }] : [],
+          );
+          const best = Math.max(0, ...places.map(({ chance }) => chance));
+          const elite = places.every(({ mob }) => content.mobs[mob]?.ai.leash_reset === true);
+          return [{ id: quest.id, kills: 1 / best, limit: elite ? 10 : 20 }];
+        }),
+      );
+    expect(expected.length).toBeGreaterThan(3);
+    // A hundredth of grace: 1 / 0.05 is not exactly 20.
+    expect(expected.filter(({ kills, limit }) => kills > limit + 0.01)).toEqual([]);
+    expect(expected.find(({ id }) => id === 'quest.ash_lord_hunt')?.limit).toBe(10);
+  });
+});
+
+describe('gear (M6.1.md §12.3)', () => {
+  it('every choice holds a piece that no shop beats; hunts and group quests a better one', () => {
+    const broken: string[] = [];
+    let choices = 0;
+    for (const quest of quests.quests) {
+      if (!quest.rewards.choice) continue;
+      choices++;
+      for (const classId of CLASSES) {
+        const quality = choiceQuality(content, quest, classId);
+        const wanted = quest.rare_hunt || quest.group ? ['better'] : ['better', 'equal'];
+        if (!wanted.includes(quality)) broken.push(`${quest.id} for ${classId}: ${quality}`);
+      }
+    }
+    expect(choices).toBeGreaterThanOrEqual(15);
+    expect(broken).toEqual([]);
+  });
+
+  it('the weapons of the last quest are better than anything a shop sells and come from nowhere else', () => {
+    const last = quests.quests.find((quest) => quest.id === 'quest.ninth_voice')!;
+    for (const classId of CLASSES) expect(choiceQuality(content, last, classId)).toBe('better');
+    const dropped = Object.values(content.drop_tables)
+      .flatMap((table) => table.groups.flatMap((group) => group.items))
+      .map((entry) => entry.item);
+    const sold = Object.values(content.shops).flatMap((shop) => shop.stock.map((w) => w.item));
+    for (const id of last.rewards.choice!) expect([...dropped, ...sold]).not.toContain(id);
+  });
+});

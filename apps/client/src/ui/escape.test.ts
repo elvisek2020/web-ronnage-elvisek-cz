@@ -116,6 +116,16 @@ describe('escapeAction with the conversation (M6)', () => {
     expect(escapeAction({ ...open, shopLayer: null })).toBe('close_skill_book');
   });
 
+  it('closes the question of „Úkoly“, then the window, before the skill book (M6.1)', () => {
+    const open = { ...WORLD, skillBookOpen: true, hasTarget: true };
+    expect(escapeAction({ ...open, questLayer: 'question' })).toBe('close_quest_question');
+    expect(escapeAction({ ...open, questLayer: 'window' })).toBe('close_quests');
+    expect(escapeAction({ ...open, questLayer: 'window', dialogueOpen: true })).toBe(
+      'close_dialogue',
+    );
+    expect(escapeAction({ ...open, questLayer: null })).toBe('close_skill_book');
+  });
+
   it('leaves the text of the chat alone', () => {
     expect(escapeAction({ ...WORLD, dialogueOpen: true, textEntry: true })).toBe('none');
   });

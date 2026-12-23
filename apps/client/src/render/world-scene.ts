@@ -185,6 +185,10 @@ export interface WorldScene {
   setDiscoveredWaystoneIds(ids: ReadonlySet<string>): void;
   /** M6.2 (§12.2): the waystone `id` (world guide) awakens: its beam flares up (no-op if unknown). */
   playWaystoneAwakening(waystoneId: string): void;
+  /** M6.1: the beacon of the watch burns turquoise (lit by the own character) or ember. */
+  setBeacon(lit: boolean): void;
+  /** M6.1: the beams of all stones rise and are seen across the zone for a few seconds. */
+  callStones(): void;
   /** Keeps the sun's shadow frustum around the point the camera looks at. */
   focus(x: number, z: number): void;
   /**
@@ -403,6 +407,7 @@ export function createWorldScene(
   } | null = null;
   let discovered: ReadonlyArray<{ x: number; z: number }> | null = null;
   let collision: CollisionGrid | null = null;
+  let beaconLit = false; // M6.1
   const focus = (x: number, z: number) => {
     // M6.2: the sun's shadow frustum sits on the terrain under the focus.
     atmosphere.focus(x, z, map ? terrainHeightAt(map.heights, x, z) : 0);
@@ -527,6 +532,7 @@ export function createWorldScene(
           registerNightLight,
         });
         landmarks.setDiscovered(discovered);
+        landmarks.setBeacon(beaconLit);
         const waterfalls = createWaterfalls(zoneScene, heightAt, uniforms, areas);
         // Campfires light their surroundings at night (W4's light pool).
         const lights = zoneScene.props
@@ -628,6 +634,13 @@ export function createWorldScene(
         .filter((entry) => ids.has(entry.id))
         .map((entry) => ({ x: entry.x, z: entry.z }));
       map?.landmarks.setDiscovered(discovered);
+    },
+    setBeacon(lit) {
+      beaconLit = lit;
+      map?.landmarks.setBeacon(lit);
+    },
+    callStones() {
+      map?.landmarks.callStones();
     },
     playWaystoneAwakening(waystoneId) {
       const stone = guideWaystonesOf(guide).find((entry) => entry.id === waystoneId);

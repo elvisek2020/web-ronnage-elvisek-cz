@@ -43,6 +43,10 @@
  * the key).
  * `attack` (F) and `sit` (V) keep their own actions next to the slots.
  *
+ * M6.1 (docs/milestones/M6.1.md §9.4): `press` action `quest_journal` (`interface`, J) opens and
+ * closes the window „Úkoly“ (`input/inventory-keys.ts`). Settings stay v6: a stored set without it
+ * gets J only when no other action uses it (`ADDITIVE_ACTIONS`).
+ *
  * M4.10 (docs/milestones/M4.10.md §8.4, ADR 0037): `press` action `admin_menu` (`interface`, F10,
  * label `ui.keybind.action.admin_menu`) toggles the admin menu „Správa hry“ for staff only. Own
  * window listener (`input/admin-keys.ts`), so it also closes the panel while it is the open
@@ -90,6 +94,8 @@ export const KEY_ACTION_IDS = [
   'skill_book',
   // M4.10: keep at the END (parallel M4.9 appends its own actions; the integrator merges).
   'admin_menu',
+  // M6.1: the window „Úkoly“.
+  'quest_journal',
 ] as const;
 export type KeyActionId = (typeof KEY_ACTION_IDS)[number];
 
@@ -168,6 +174,8 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('skill_book', 'interface', 'press', ['KeyK', null], 'ui.skills.action_skill_book'),
   // M4.10: the admin menu „Správa hry“ (staff only; a player's press is ignored).
   action('admin_menu', 'interface', 'press', ['F10', null]),
+  // M6.1: the window „Úkoly“.
+  action('quest_journal', 'interface', 'press', ['KeyJ', null]),
 ];
 
 /** M7: the action bar slot actions in slot order (`hotbar_1` = slot index 0; M4.9: 10). */

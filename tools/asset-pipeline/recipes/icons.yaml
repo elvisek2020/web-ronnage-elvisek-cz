@@ -913,6 +913,26 @@ assets:
       type: existing
       sources:
         - items/mana_tonic.png
+  asset.icon_item_ninth_voice_mace:
+    file: game/icons/item/ninth_voice_mace.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/ninth_voice_mace.png
+  asset.icon_item_ninth_voice_staff:
+    file: game/icons/item/ninth_voice_staff.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/ninth_voice_staff.png
   asset.icon_item_oak_cudgel:
     file: game/icons/item/oak_cudgel.webp
     kind: texture
@@ -1413,6 +1433,16 @@ assets:
       type: existing
       sources:
         - skills/weaver_web.png
+  asset.icon_ui_bell:
+    file: game/icons/ui/bell.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/_bell.png
   asset.icon_ui_gold:
     file: game/icons/ui/gold.webp
     kind: texture
@@ -1423,6 +1453,26 @@ assets:
       type: existing
       sources:
         - items/_gold.png
+  asset.icon_ui_herbs:
+    file: game/icons/ui/herbs.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/_herbs.png
+  asset.icon_ui_journal:
+    file: game/icons/ui/journal.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/_journal.png
   asset.icon_ui_key:
     file: game/icons/ui/key.webp
     kind: texture
@@ -1433,6 +1483,16 @@ assets:
       type: existing
       sources:
         - items/_key.png
+  asset.icon_ui_lantern:
+    file: game/icons/ui/lantern.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/_lantern.png
   asset.icon_ui_letter:
     file: game/icons/ui/letter.webp
     kind: texture
@@ -1453,6 +1513,16 @@ assets:
       type: existing
       sources:
         - items/_map.png
+  asset.icon_ui_page:
+    file: game/icons/ui/page.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/_page.png
   asset.icon_ui_purse:
     file: game/icons/ui/purse.webp
     kind: texture
@@ -1533,6 +1603,26 @@ assets:
       type: existing
       sources:
         - portraits/armourer_johana.png
+  asset.portrait_beekeeper_miluna:
+    file: game/portraits/beekeeper_miluna.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/beekeeper_miluna.png
+  asset.portrait_captain_rostislav:
+    file: game/portraits/captain_rostislav.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/captain_rostislav.png
   asset.portrait_chronicler_zdislav:
     file: game/portraits/chronicler_zdislav.webp
     kind: texture
@@ -1543,6 +1633,16 @@ assets:
       type: existing
       sources:
         - portraits/chronicler_zdislav.png
+  asset.portrait_guard_hynek:
+    file: game/portraits/guard_hynek.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/guard_hynek.png
   asset.portrait_herbalist_vesna:
     file: game/portraits/herbalist_vesna.webp
     kind: texture
@@ -1603,6 +1703,16 @@ assets:
       type: existing
       sources:
         - portraits/ranger_borek.png
+  asset.portrait_reeve_matej:
+    file: game/portraits/reeve_matej.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/reeve_matej.png
   asset.portrait_scout_vit:
     file: game/portraits/scout_vit.webp
     kind: texture

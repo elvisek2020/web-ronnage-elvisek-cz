@@ -21,6 +21,8 @@
  *   and destroy junk; commits through the fake InventoryService `autoCommitInventory`.
  * - `shop` (M6, docs/milestones/M6.md §15, src/shop-scenario.ts): characters next to every trader
  *   hunt, talk, sell, buy, take back, wear and disconnect in the middle of a sale.
+ * - `quests` (M6.1, docs/milestones/M6.1.md §15, src/quest-scenario.ts): new characters play the first
+ *   chapter of the story to its end; some lose the connection behind every hand-in.
  * - `skills` (M7, docs/milestones/M7.md §7.4, src/skills-scenario.ts): the combat scenario whose
  *   fighters are of the classes with skills (in turn) and use their known skills on their target
  *   whenever the snapshot says ready, besides the auto-attack.
@@ -83,6 +85,8 @@ export const SCENARIOS = [
   'world',
   // M6 (src/shop-scenario.ts)
   'shop',
+  // M6.1 (src/quest-scenario.ts)
+  'quests',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -325,6 +329,34 @@ export interface ShopStats {
   deaths: number;
 }
 
+/** M6.1: statistics of the `quests` scenario (src/quest-scenario.ts). */
+export interface QuestStats {
+  characters: number;
+  /** Characters that finished the first chapter, and their minutes from the first login. */
+  finished: number;
+  minutes: { p50: number; p90: number; max: number };
+  /** Quest id → mean minute of its completion after the first login. */
+  quests: Record<string, number>;
+  accepted: number;
+  /** Completions paid (`quests.xp_granted`), contracts among them. */
+  completed: number;
+  contracts: number;
+  /** `quests.ready`. */
+  ready: number;
+  /** Connections lost right behind a hand-in. */
+  drops: number;
+  deaths: number;
+  kills: number;
+  /** Mean kills per finisher that counted for no quest. */
+  extraKills: number;
+  /** Refused `quests.*` commands, `quests.turn_in_failed` and `quests.use_ended` by reason. */
+  rejected: Record<string, number>;
+  failed: Record<string, number>;
+  useEnds: Record<string, number>;
+  problems: string[];
+  ticks?: number;
+}
+
 /** M5.1: statistics and acceptance problems of the `invasion` scenario (src/invasion-scenario.ts). */
 export interface InvasionStats {
   eventId: string;
@@ -377,6 +409,8 @@ export interface ScenarioSummary {
   world?: WorldStats;
   /** M6: trade statistics (scenario `shop` only, src/shop-scenario.ts). */
   shop?: ShopStats;
+  /** M6.1: quest statistics (scenario `quests` only, src/quest-scenario.ts). */
+  quests?: QuestStats;
 }
 
 export interface Scenario {

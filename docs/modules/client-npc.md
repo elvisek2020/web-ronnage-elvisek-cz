@@ -53,7 +53,8 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 - Chat za oknem schová seznam i záložky, zůstane řádek pro psaní s počtem nových zpráv
   ([client-chat.md](client-chat.md)).
 
-Pořadí řádků: obchod (vždy klávesa `1`), řádky přípojky, otázky, odchod (`Esc`).
+Pořadí řádků: obchod (vždy klávesa `1`), řádky přípojky, otázky, odchod (`Esc`). Přípojka jsou úkoly M6.1
+([client-quests.md](client-quests.md)): `rows`, `open`, `attach` a stránka v témže rámu (`DialogueHost`).
 
 ## Obchod
 
@@ -113,7 +114,7 @@ Druhá půlka dvojkliku na tlačítko listu se zahodí, když mu první dala jin
 „Koupit a nasadit“); opakovaný nákup téhož dál funguje.
 
 Rozhovor, obchod, okno Postava a kniha dovedností se navzájem vylučují; WASD a klik do světa fungují pořád.
-Okno nevezme fokus hráči, který zrovna píše do chatu.
+Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro stránky úkolů (`DialogueHost.focus`).
 
 ## Přípojky pro M6.1
 

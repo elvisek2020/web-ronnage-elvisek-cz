@@ -145,7 +145,7 @@ spawns:
   - { mob: mob.ash_crawler, count: 3, area: ash_waste_4 }
   - { mob: mob.ash_foreman, count: 1, area: ash_watch }
   - { mob: mob.ember_hound, count: 3, area: ash_watch }
-  - { mob: mob.ash_foreman, count: 1, area: ash_boss, rare: { mob: mob.ash_lord, chance: 0.04 } }
+  - { mob: mob.ash_foreman, count: 1, area: ash_boss, rare: { mob: mob.ash_lord, chance: 0.12 } }
   - { mob: mob.ash_crawler, count: 2, area: ash_boss }
   # M4.13 (docs/milestones/M4.13.md §3): peaceful wildlife around Lipovec and along the valley roads.
   - { mob: mob.field_longear, count: 3, center: { x: 12, z: 147 }, radius: 7 }
@@ -247,6 +247,12 @@ spawns:
   - { mob: mob.ember_hound, count: 2, center: { x: 818, z: 878 }, radius: 12 }
   - { mob: mob.cinder_beetle, count: 2, center: { x: 986, z: 908 }, radius: 12 }
   - { mob: mob.cinder_beetle, count: 3, center: { x: 866, z: 662 }, radius: 12 }
+  # M6.1 (docs/milestones/M6.1.md §12.5): one boar, one weaver and two beetles more (4, 5 and 7 in all), so
+  # several newcomers find enough for the quests of chapter 1; the wolves stay at 4. New spawns go to the
+  # end: the places of all mobs before them stay the same for a given seed.
+  - { mob: mob.thornback_boar, count: 1, area: hollow_meadow }
+  - { mob: mob.forest_weaver, count: 1, area: hollow_edge }
+  - { mob: mob.rock_beetle, count: 2, area: rocky_slope }
 # M6 (ADR 0049): people of the zone; `face` = the point they look at. Checked by content-build
 # (walkable, free ground around, distances to waystones, spawn points and each other).
 # Home headings stay within about 60 degrees of the default camera (it looks from the south-east), so
@@ -258,6 +264,10 @@ npcs:
   - { npc: npc.herbalist_vesna, x: 52, z: 128, face: { x: 58, z: 134 } }
   - { npc: npc.innkeeper_hedvika, x: 66, z: 118.5, face: { x: 64, z: 128 } }
   - { npc: npc.keeper_alzbeta, x: 75, z: 125.5, face: { x: 74, z: 131.5 } }
+  # M6.1: Miluna stands on her meadow outside the walls.
+  - { npc: npc.reeve_matej, x: 63, z: 132, face: { x: 60, z: 140 } }
+  - { npc: npc.guard_hynek, x: 86, z: 137, face: { x: 92, z: 140 } }
+  - { npc: npc.beekeeper_miluna, x: 88, z: 86, face: { x: 84, z: 78 } }
   # Smolná huť
   - { npc: npc.woodcutter_jarmil, x: 465, z: 123, face: { x: 470, z: 132 } }
   # Návrší
@@ -276,6 +286,8 @@ npcs:
   - { npc: npc.smith_havel, x: 795.5, z: 412, face: { x: 794.8, z: 418 } }
   - { npc: npc.armourer_ctibor, x: 781.5, z: 413, face: { x: 790, z: 420 } }
   - { npc: npc.alchemist_radka, x: 798.5, z: 426.5, face: { x: 797, z: 432.3 } }
+  # M6.1
+  - { npc: npc.captain_rostislav, x: 788, z: 421, face: { x: 792, z: 414 } }
   # Mohyly
   - { npc: npc.chronicler_zdislav, x: 484, z: 763, face: { x: 483.5, z: 769 } }
   # U Hlásky

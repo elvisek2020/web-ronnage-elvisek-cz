@@ -1,0 +1,103 @@
+# M6.1 main line, chapter 1. Generated from the design source; edit by hand from now on.
+chapters:
+  - { id: runes, order: 1 }
+quests:
+  - id: quest.first_steps
+    category: main
+    chapter: runes
+    min_level: 1
+    giver: npc.reeve_matej
+    turn_in: npc.guard_hynek
+    stages:
+      - objectives:
+          - { id: a, kind: talk, npc: npc.herbalist_vesna }
+    rewards:
+      xp: 40
+      sp: 3
+      currency: 5
+      items: [{ item: item.healing_draught, qty: 2 }]
+
+  - id: quest.honey_meadow
+    category: main
+    chapter: runes
+    min_level: 1
+    giver: npc.guard_hynek
+    turn_in: npc.beekeeper_miluna
+    requires: { quests: [quest.first_steps] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.field_longear], count: 5 }
+    rewards:
+      xp: 80
+      sp: 7
+      currency: 5
+
+  - id: quest.smoke_and_thyme
+    category: main
+    chapter: runes
+    min_level: 1
+    giver: npc.beekeeper_miluna
+    turn_in: npc.herbalist_vesna
+    requires: { quests: [quest.honey_meadow] }
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: wild_thyme, count: 4 }
+    rewards:
+      xp: 120
+      sp: 10
+      currency: 5
+      items: [{ item: item.healing_draught, qty: 2 }, { item: item.mana_tonic, qty: 1 }]
+
+  - id: quest.wolves_beyond_ford
+    category: main
+    chapter: runes
+    min_level: 2
+    giver: npc.guard_hynek
+    requires: { quests: [quest.smoke_and_thyme] }
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: ford }
+      - objectives:
+          - { id: b, kind: kill, mobs: [mob.grey_wolf], count: 6 }
+    rewards:
+      xp: 300
+      sp: 25
+      currency: 10
+      choice: [item.iron_studded_club, item.ashwood_staff]
+
+  - id: quest.what_scares_wolves
+    category: main
+    chapter: runes
+    min_level: 3
+    giver: npc.guard_hynek
+    turn_in: npc.reeve_matej
+    requires: { quests: [quest.wolves_beyond_ford] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.forest_weaver], count: 4 }
+          - { id: b, kind: kill, mobs: [mob.thornback_boar], count: 3 }
+      - objectives:
+          - { id: c, kind: use, object: hollow_shard, count: 1 }
+    rewards:
+      xp: 650
+      sp: 54
+      currency: 20
+      items: [{ item: item.healing_draught, qty: 3 }]
+
+  - id: quest.light_on_tower
+    category: main
+    chapter: runes
+    min_level: 4
+    giver: npc.reeve_matej
+    requires: { quests: [quest.what_scares_wolves] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.rock_beetle], count: 5 }
+          - { id: b, kind: visit, area: old_tower }
+      - objectives:
+          - { id: c, kind: use, object: tower_rune, count: 1 }
+    rewards:
+      xp: 1400
+      sp: 117
+      currency: 30
+      items: [{ item: item.healing_draught, qty: 3 }, { item: item.mana_tonic, qty: 3 }]

@@ -313,6 +313,16 @@ export class CameraRig {
     this.closeUpGoal = on ? TALK_CLOSE_UP : 1;
   }
 
+  /** M6.1: the player wants the view back: the running vista eases out from where it is now. */
+  endVista(): void {
+    if (!this.vista) return;
+    const { elapsedS, totalS } = this.vista;
+    const easeIn = Math.min(VISTA_EASE_IN_S, totalS / 2);
+    const easeOut = Math.min(VISTA_EASE_OUT_S, totalS / 2);
+    if (elapsedS >= totalS - easeOut) return;
+    this.vista.elapsedS = totalS - easeOut * Math.min(1, elapsedS / easeIn);
+  }
+
   /** Drops a running vista (leaving the world, a new room): it must not go on in the next visit. */
   cancelVista(): void {
     this.vista = null;

@@ -1,6 +1,7 @@
 /**
  * i18n catalogs: content/i18n/<locale>.yaml may nest keys for readability; the bundle stores a
- * flat `dotted.key -> ICU message` map.
+ * flat `dotted.key -> ICU message` map. M6.1: `<locale>.<part>.yaml` files (cs.quests.yaml) are merged
+ * into the same catalog; a key in two files is an error.
  */
 
 import { parse, TYPE, type MessageFormatElement } from '@formatjs/icu-messageformat-parser';
@@ -11,6 +12,7 @@ import {
   INVENTORY_REJECT_REASONS,
   LOOT_REJECT_REASONS,
   NPC_REJECT_REASONS,
+  QUEST_REJECT_REASONS,
   SHOP_REJECT_REASONS,
   ERROR_CODES,
   GM_REJECT_REASONS,
@@ -41,6 +43,7 @@ import { NPC_I18N_KEYS } from './npc-i18n-keys';
 import { OPS_I18N_KEYS } from './ops-i18n-keys';
 import { PLAY_COMFORT_I18N_KEYS } from './play-comfort-i18n-keys';
 import { COMFORT_TWO_I18N_KEYS } from './comfort-two-i18n-keys';
+import { QUESTS_I18N_KEYS } from './quests-i18n-keys';
 import { REST_I18N_KEYS } from './rest-i18n-keys';
 import { SHELL_I18N_KEYS } from './shell-i18n-keys';
 import { SKILLS_I18N_KEYS } from './skills-i18n-keys';
@@ -184,6 +187,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...PLAY_COMFORT_I18N_KEYS,
     // M6 (npc-i18n-keys.ts).
     ...NPC_I18N_KEYS,
+    // M6.1 (quests-i18n-keys.ts).
+    ...QUESTS_I18N_KEYS,
     // M4.15 (comfort-two-i18n-keys.ts).
     ...COMFORT_TWO_I18N_KEYS,
     ...SERVER_I18N_KEYS,
@@ -211,6 +216,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     // M6 (docs/milestones/M6.md §8.2).
     ...Object.values(NPC_REJECT_REASONS).map((reason) => reason.i18nKey),
     ...Object.values(SHOP_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // M6.1 (docs/milestones/M6.1.md §8).
+    ...Object.values(QUEST_REJECT_REASONS).map((reason) => reason.i18nKey),
   ]),
 ];
 

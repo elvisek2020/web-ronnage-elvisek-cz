@@ -1,0 +1,17 @@
+# M6.1 (ADR 0049, docs/milestones/M6.1.md §2): placed by zones/greenhollow.yaml `npcs`.
+id: npc.captain_rostislav
+name_key: npc.captain_rostislav.name
+role: keeper
+role_key: npc.captain_rostislav.role
+look:
+  outfit: ranger
+  color: '#6a5a4a'
+  appearance:
+    { body: sturdy, skin: olive, hair: parted, hair_color: ash, beard: full, outfit_color: natural }
+  # Stand-in until the model ships (docs/milestones/M6.md §13): asset.weapon_sword
+  weapon: asset.weapon_cudgel
+  # Stand-in until the model ships (docs/milestones/M6.md §13): asset.shield_heater
+  offhand: asset.shield_round
+idle: fold_arms
+kit: none
+dialogue: dialogue.captain_rostislav

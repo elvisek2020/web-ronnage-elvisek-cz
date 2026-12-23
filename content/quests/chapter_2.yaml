@@ -1,0 +1,69 @@
+# M6.1 main line, chapter 2. Generated from the design source; edit by hand from now on.
+chapters:
+  - { id: nine_stones, order: 2 }
+quests:
+  - id: quest.road_to_glades
+    category: main
+    chapter: nine_stones
+    min_level: 5
+    giver: npc.reeve_matej
+    turn_in: npc.woodcutter_jarmil
+    requires: { quests: [quest.light_on_tower], or_level: 6 }
+    stages:
+      - objectives:
+          - { id: a, kind: waystone, waystone: paseky }
+    rewards:
+      xp: 950
+      sp: 79
+      currency: 45
+      items: [{ item: item.healing_draught, qty: 3 }]
+
+  - id: quest.road_belongs_to_people
+    category: main
+    chapter: nine_stones
+    min_level: 6
+    giver: npc.woodcutter_jarmil
+    requires: { quests: [quest.road_to_glades] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.glade_boar], count: 8 }
+          - { id: b, kind: kill, mobs: [mob.russet_fox], count: 5 }
+    rewards:
+      xp: 1850
+      sp: 154
+      currency: 60
+      items: [{ item: item.healing_draught, qty: 4 }]
+
+  - id: quest.stone_table
+    category: main
+    chapter: nine_stones
+    min_level: 6
+    giver: npc.woodcutter_jarmil
+    turn_in: npc.shepherd_zdena
+    requires: { quests: [quest.road_belongs_to_people] }
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: stone_table }
+      - objectives:
+          - { id: b, kind: use, object: table_runes, count: 1 }
+    rewards:
+      xp: 1850
+      sp: 154
+      currency: 60
+      items: [{ item: item.mana_tonic, qty: 4 }]
+
+  - id: quest.song_of_nine
+    category: main
+    chapter: nine_stones
+    min_level: 7
+    giver: npc.shepherd_zdena
+    requires: { quests: [quest.stone_table] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.heath_hornet], count: 8 }
+          - { id: b, kind: kill, mobs: [mob.heath_viper], count: 6 }
+    rewards:
+      xp: 3000
+      sp: 250
+      currency: 75
+      choice: [item.glade_hood, item.glade_leggings]

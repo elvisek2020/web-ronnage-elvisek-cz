@@ -1,0 +1,478 @@
+/**
+ * M6.1 (docs/milestones/M6.1.md §9.1, docs/modules/client-quests.md): the own quest log joined with the
+ * catalog, the bag, the level and the class. Everything about availability, marks and progress comes
+ * from the pure functions of `@ronnage/shared` `quests.ts`, the same ones the server uses. No DOM, no
+ * timers. Views are computed on demand and kept until the next change, never per frame.
+ *
+ * The log can close in the middle of play (quick return, a hand-in whose answer got lost): `quest_log`
+ * with `available: false` carries empty lists that mean nothing. Then `who()` is null and every view
+ * is empty, but the tracked quests stay, and `known` still tells what the windows drew last.
+ */
+import { isContractId, type QuestCatalog } from '@ronnage/content-schema';
+import type {
+  QuestCompletedMessage,
+  QuestEntry,
+  QuestLogMessage,
+  QuestUpdateMessage,
+} from '@ronnage/protocol';
+import {
+  acceptedTodayOf,
+  isReady,
+  nextMainQuest,
+  npcMark,
+  objectiveState,
+  questAvailability,
+  questTaskOf,
+  runningMark,
+  type QuestNpcMark,
+  type QuestProgress,
+  type QuestTask,
+  type QuestWho,
+} from '@ronnage/shared';
+import type { InventoryModel } from '../inventory/inventory-model';
+import type { GroundPoint } from '../npc/contracts';
+import type { OpenQuestObject, QuestLead, QuestStore, QuestTarget } from './contracts';
+import { targetOfGiver, targetOfTask } from './quest-target';
+import type { QuestWords } from './quest-text';
+import { trackedOrder, type QuestTracking } from './quest-tracking';
+
+export interface QuestLogStoreOptions {
+  words: QuestWords;
+  classId: string;
+  bag: Pick<InventoryModel, 'entries' | 'loaded' | 'subscribe'>;
+  tracking: QuestTracking;
+  level: number;
+  now?: () => number;
+}
+
+interface Log {
+  day: string;
+  resetAtMs: number;
+  active: Map<string, QuestProgress>;
+  /** In the order of completion. */
+  done: Set<string>;
+  doneToday: Set<string>;
+}
+
+/** One goal of a quest as tracker, window and dialogue show it. */
+export interface GoalView {
+  id: string;
+  text: string;
+  have: number;
+  need: number;
+  done: boolean;
+  /** Belongs to a stage that has not come yet. */
+  later: boolean;
+}
+
+/** Id of the hand-in among the `steps` (objective ids are single letters). */
+export const HAND_IN = 'hand_in';
+
+interface Views {
+  who: QuestWho | null;
+  ready: ReadonlySet<string>;
+  objects: readonly OpenQuestObject[] | null;
+  mobs: ReadonlySet<string> | null;
+  tracked: readonly string[] | null;
+  leads: readonly QuestLead[] | null;
+  marks: Map<string, QuestNpcMark | null>;
+}
+
+const progressOf = ({ stage, counts, points = {}, period }: QuestEntry): QuestProgress => ({
+  stage,
+  counts,
+  points,
+  period,
+});
+
+const sameCounts = (a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): boolean =>
+  a.size === b.size && [...a].every(([id, qty]) => b.get(id) === qty);
+
+export class QuestLogStore implements QuestStore {
+  readonly words: QuestWords;
+  readonly tracking: QuestTracking;
+  readonly classId: string;
+  /** A running quest can be handed in from now on (not told when the log opens). */
+  onReady: (questId: string) => void = () => {};
+  private catalogValue: QuestCatalog | null = null;
+  private log: Log | null = null;
+  private open = false;
+  private level: number;
+  private bag: ReadonlyMap<string, number> = new Map();
+  private bagLoaded = false;
+  private views: Views | null = null;
+  /** Ready quests of the last notification, null = nothing to compare with. */
+  private readyBefore: ReadonlySet<string> | null = null;
+  private readonly listeners = new Set<() => void>();
+  private readonly now: () => number;
+  private readonly stopBag: () => void;
+
+  constructor(private readonly options: QuestLogStoreOptions) {
+    this.words = options.words;
+    this.tracking = options.tracking;
+    this.classId = options.classId;
+    this.level = options.level;
+    this.now = options.now ?? (() => performance.now());
+    this.stopBag = options.bag.subscribe(() => this.bagChanged());
+    this.readBag();
+  }
+
+  // --- input ----------------------------------------------------------------------------------------
+
+  /** The catalog chunk has loaded (messages that came before are kept). */
+  setCatalog(catalog: QuestCatalog | null): void {
+    this.catalogValue = catalog;
+    this.readyBefore = null;
+    this.changed();
+  }
+
+  applyLog(message: QuestLogMessage): void {
+    if (!message.available) {
+      this.close();
+      return;
+    }
+    this.log = {
+      day: message.day,
+      resetAtMs: this.now() + message.resetInS * 1000,
+      active: new Map(message.active.map((entry) => [entry.questId, progressOf(entry)])),
+      done: new Set(message.done),
+      doneToday: new Set(message.doneToday),
+    };
+    this.open = true;
+    this.readyBefore = null;
+    this.tracking.sync([...this.log.active.keys()]);
+    this.changed();
+  }
+
+  /** The log is not known for the moment (a new room, the server closed it). */
+  close(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.readyBefore = null;
+    this.changed();
+  }
+
+  applyUpdate({ change, questId, entry }: QuestUpdateMessage): void {
+    if (!this.log || !this.open) return;
+    if (entry) this.log.active.set(questId, progressOf(entry));
+    else this.log.active.delete(questId);
+    if (change === 'accepted') {
+      this.tracking.add(questId);
+      // Something new: the usual order leads again, the story before the side quests.
+      if (this.isStory(questId)) this.tracking.pick(null);
+    }
+    if (!entry) this.tracking.remove(questId);
+    this.changed();
+  }
+
+  /** Also for a quest the open log already lists as done (XP paid after a return). */
+  applyCompleted({ questId, period }: QuestCompletedMessage): void {
+    this.tracking.remove(questId);
+    if (this.log && this.open) {
+      this.log.active.delete(questId);
+      if (!isContractId(questId)) this.log.done.add(questId);
+      else if (period === this.log.day) this.log.doneToday.add(questId);
+    }
+    this.changed();
+  }
+
+  setLevel(level: number): void {
+    if (level === this.level) return;
+    this.level = level;
+    this.changed();
+  }
+
+  destroy(): void {
+    this.stopBag();
+    this.listeners.clear();
+  }
+
+  // --- tracking -------------------------------------------------------------------------------------
+
+  /** False = four are tracked already. */
+  setTracked(questId: string, on: boolean): boolean {
+    const done = on ? this.tracking.add(questId) : (this.tracking.remove(questId), true);
+    if (done) this.changed();
+    return done;
+  }
+
+  /** The maps point at this tracked quest. */
+  trackFirst(questId: string): void {
+    this.tracking.pick(questId);
+    this.changed();
+  }
+
+  setFolded(folded: boolean): void {
+    this.tracking.setFolded(folded);
+    this.changed();
+  }
+
+  // --- views ----------------------------------------------------------------------------------------
+
+  get catalog(): QuestCatalog | null {
+    return this.catalogValue;
+  }
+
+  /** The log is open and the catalog is there. */
+  get available(): boolean {
+    return this.who() !== null;
+  }
+
+  /** When today's contracts change (`now()` clock), null = not known. */
+  get resetAtMs(): number | null {
+    return this.log?.resetAtMs ?? null;
+  }
+
+  who(): QuestWho | null {
+    return this.view().who;
+  }
+
+  readonly bagCount = (itemId: string): number => this.bag.get(itemId) ?? 0;
+
+  isDone(questId: string): boolean {
+    return this.who()?.done.has(questId) === true;
+  }
+
+  isReady(questId: string): boolean {
+    return this.view().ready.has(questId);
+  }
+
+  get readyCount(): number {
+    return this.view().ready.size;
+  }
+
+  task(questId: string): QuestTask | null {
+    return this.catalogValue && questTaskOf(this.catalogValue, questId);
+  }
+
+  progress(questId: string): QuestProgress | null {
+    return this.who()?.active.get(questId) ?? null;
+  }
+
+  /** Goals of a quest: all stages with the later ones marked, or the current stage alone. */
+  goals(questId: string, all = true): GoalView[] {
+    const task = this.task(questId);
+    if (!task) return [];
+    const progress = this.progress(questId);
+    const stage = progress?.stage ?? 0;
+    return task.stages.flatMap((objectives, index) =>
+      !all && index !== stage
+        ? []
+        : objectives.map((objective) => ({
+            id: objective.id,
+            text: this.words.objective(questId, objective),
+            ...objectiveState(objective, progress ?? { counts: {} }, this.bagCount),
+            // Nothing of a quest that does not run is done, whatever the bag holds.
+            ...(progress ? {} : { have: 0, done: false }),
+            ...(index < stage ? { done: true } : {}),
+            later: index > stage,
+          })),
+    );
+  }
+
+  /**
+   * What is left to do from the first goal to the reward: the goals, and the hand-in as the last step
+   * when somebody else than the giver takes the quest.
+   */
+  steps(questId: string): GoalView[] {
+    const task = this.task(questId);
+    const goals = this.goals(questId);
+    if (!task || task.turnIn === task.giver) return goals;
+    const text = this.words.goTo(task);
+    return [...goals, { id: HAND_IN, text, have: 0, need: 1, done: false, later: true }];
+  }
+
+  markOf(npcId: string): QuestNpcMark | null {
+    const { who, marks } = this.view();
+    if (!who || !this.catalogValue) return null;
+    const known = marks.get(npcId);
+    if (known !== undefined) return known;
+    const mark = npcMark(npcId, this.catalogValue, who, this.bagCount);
+    marks.set(npcId, mark);
+    return mark;
+  }
+
+  /** In the order on screen (`trackedOrder`). */
+  tracked(): readonly string[] {
+    const view = this.view();
+    return (view.tracked ??= trackedOrder(
+      this.tracking.tracked,
+      this.tracking.picked,
+      (id) => view.ready.has(id),
+      (id) => this.isStory(id),
+    ));
+  }
+
+  leads(): readonly QuestLead[] {
+    const view = this.view();
+    return (view.leads ??= this.computeLeads());
+  }
+
+  targetOf(questId: string, from: GroundPoint): QuestTarget | null {
+    const task = this.task(questId);
+    const progress = this.progress(questId);
+    if (!task || !progress || !this.catalogValue) return null;
+    return targetOfTask(task, progress, this.bagCount, from, this.catalogValue, this.words);
+  }
+
+  openObjects(): readonly OpenQuestObject[] {
+    const view = this.view();
+    return (view.objects ??= this.computeObjects());
+  }
+
+  wantedMobs(): ReadonlySet<string> {
+    const view = this.view();
+    return (view.mobs ??= new Set(
+      this.tracked().flatMap((questId) =>
+        this.openObjectives(questId).flatMap((objective) =>
+          objective.kind === 'kill' ? objective.mobs : [],
+        ),
+      ),
+    ));
+  }
+
+  /** First running quest that still collects this item, null = none. */
+  questNeeding(itemId: string): string | null {
+    for (const questId of this.who()?.active.keys() ?? []) {
+      const task = this.task(questId);
+      const stages = task?.stages.slice(this.progress(questId)?.stage ?? 0) ?? [];
+      const needs = stages
+        .flat()
+        .some((objective) => objective.kind === 'deliver' && objective.item === itemId);
+      if (needs) return questId;
+    }
+    return null;
+  }
+
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  // --- inside ---------------------------------------------------------------------------------------
+
+  private isStory(questId: string): boolean {
+    return this.task(questId)?.kind === 'main';
+  }
+
+  private openObjectives(questId: string) {
+    const progress = this.progress(questId);
+    return (this.task(questId)?.stages[progress?.stage ?? 0] ?? []).filter(
+      (objective) => progress !== null && !objectiveState(objective, progress, this.bagCount).done,
+    );
+  }
+
+  private computeLeads(): QuestLead[] {
+    const running = (questId: string): QuestLead[] => {
+      const task = this.task(questId);
+      if (!task || !this.progress(questId)) return [];
+      const kind = runningMark(task.kind, this.isReady(questId));
+      return [{ questId, kind, target: (from) => this.targetOf(questId, from) }];
+    };
+    const tracked = this.tracked().flatMap(running);
+    const who = this.who();
+    if (tracked.length > 0 || !who || !this.catalogValue) return tracked;
+    const next = nextMainQuest(this.catalogValue, who);
+    const task = next && this.task(next.id);
+    if (!next || !task) return [];
+    switch (questAvailability(next, who, this.catalogValue.rules)) {
+      case 'active':
+        return running(next.id);
+      case 'available': {
+        const target = targetOfGiver(task, this.words);
+        return [{ questId: next.id, kind: 'main', target: () => target }];
+      }
+      default:
+        return [];
+    }
+  }
+
+  private computeObjects(): OpenQuestObject[] {
+    return [...(this.who()?.active.keys() ?? [])].flatMap((questId) =>
+      this.openObjectives(questId).flatMap((objective): OpenQuestObject[] => {
+        if (objective.kind !== 'use') return [];
+        const object = this.catalogValue?.objects.find(({ id }) => id === objective.object);
+        if (!object) return [];
+        const used = this.progress(questId)?.points[objective.id] ?? [];
+        return [
+          {
+            questId,
+            objectiveId: objective.id,
+            objectId: object.id,
+            model: object.model,
+            label: this.words.objective(questId, objective),
+            points: object.points.flatMap(({ x, z }, index) =>
+              used.includes(index) ? [] : [{ x, z, index }],
+            ),
+          },
+        ];
+      }),
+    );
+  }
+
+  private view(): Views {
+    if (this.views) return this.views;
+    const { log, catalogValue } = this;
+    let who: QuestWho | null = null;
+    const ready = new Set<string>();
+    if (log && this.open && catalogValue) {
+      const { day, active, done, doneToday } = log;
+      who = {
+        level: this.level,
+        classId: this.classId,
+        done: new Set(done),
+        active: new Map(active),
+        day,
+        doneToday: new Set(doneToday),
+        acceptedToday: acceptedTodayOf(log),
+      };
+      for (const [id, progress] of active) {
+        const task = questTaskOf(catalogValue, id);
+        if (task && isReady(task, progress, this.bagCount)) ready.add(id);
+      }
+    }
+    this.views = {
+      who,
+      ready,
+      objects: null,
+      mobs: null,
+      tracked: null,
+      leads: null,
+      marks: new Map(),
+    };
+    return this.views;
+  }
+
+  private readBag(): boolean {
+    const counts = new Map<string, number>();
+    for (const { slot, itemId, qty } of this.options.bag.entries()) {
+      if (slot.startsWith('bag:')) counts.set(itemId, (counts.get(itemId) ?? 0) + qty);
+    }
+    const { loaded } = this.options.bag;
+    const same = loaded === this.bagLoaded && sameCounts(counts, this.bag);
+    if (loaded !== this.bagLoaded) this.readyBefore = null;
+    this.bagLoaded = loaded;
+    if (!same) this.bag = counts;
+    return !same;
+  }
+
+  private bagChanged(): void {
+    if (this.readBag()) this.changed();
+  }
+
+  private changed(): void {
+    this.views = null;
+    const { ready, who } = this.view();
+    const before = this.readyBefore;
+    // Without the bag nobody knows whether the goods are there: compare from the next change on.
+    this.readyBefore = who && this.bagLoaded ? ready : null;
+    const fresh = before ? [...ready].filter((id) => !before.has(id)) : [];
+    // What can be handed in comes first: the maps point at it, too.
+    if (this.tracking.picked !== null && fresh.some((id) => this.tracking.has(id))) {
+      this.tracking.pick(null);
+      this.views = null;
+    }
+    for (const listener of this.listeners) listener();
+    for (const id of fresh) this.onReady(id);
+  }
+}

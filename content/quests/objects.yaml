@@ -1,0 +1,97 @@
+# M6.1 quest objects (client decoration + server positions, no collision). Points checked: walkable, reachable from the spawn and looked at in the scene with the camera of the game (M6.1.md, stage 2).
+objects:
+  - {
+      id: wild_thyme,
+      model: herb,
+      points:
+        [
+          { x: 66, z: 66 },
+          { x: 78, z: 60 },
+          { x: 90, z: 68 },
+          { x: 72, z: 82 },
+          { x: 96, z: 80 },
+          { x: 84, z: 74 },
+        ],
+    }
+  - { id: hollow_shard, model: rune_shard, points: [{ x: 206, z: 40 }] }
+  - { id: tower_rune, model: rune_glow, points: [{ x: 159.5, z: 209.5 }] }
+  - { id: table_runes, model: rune_glow, points: [{ x: 330, z: 148 }] }
+  - { id: stag_statue, model: rune_glow, points: [{ x: 547, z: 451.5 }] }
+  - {
+      id: marsh_echo,
+      model: water_ring,
+      points: [{ x: 150, z: 566 }, { x: 146, z: 548 }, { x: 140, z: 556 }, { x: 120, z: 574.5 }],
+    }
+  - { id: chapel_bell, model: bell, points: [{ x: 112.5, z: 560 }] }
+  - { id: hermit_diary, model: book, points: [{ x: 640, z: 241 }] }
+  - { id: keepers_chest, model: chest, points: [{ x: 45, z: 898 }] }
+  - { id: ribbon_spring, model: water_ring, points: [{ x: 960, z: 463 }] }
+  - {
+      id: circle_stones,
+      model: rune_glow,
+      points: [{ x: 486, z: 727 }, { x: 474, z: 727 }, { x: 474, z: 713 }, { x: 486, z: 713 }],
+    }
+  - { id: arch_keystone, model: rune_glow, points: [{ x: 560, z: 862 }] }
+  - { id: watch_beacon, model: rune_glow, points: [{ x: 711.5, z: 600 }] }
+  - {
+      id: cauldron_heart,
+      model: ember_heart,
+      points: [{ x: 870, z: 900 }, { x: 898, z: 920 }, { x: 902.5, z: 871 }],
+    }
+  - { id: patrol_lantern, model: lantern, points: [{ x: 12, z: 176 }] }
+  - {
+      id: chalk_runes,
+      model: rune_glow,
+      points: [{ x: 109, z: 102 }, { x: 142, z: 70 }, { x: 152, z: 160 }],
+    }
+  - {
+      id: resin_tree,
+      model: resin,
+      points:
+        [
+          { x: 446, z: 96 },
+          { x: 500, z: 100 },
+          { x: 438, z: 150 },
+          { x: 506, z: 140 },
+          { x: 430, z: 120 },
+        ],
+    }
+  - {
+      id: pier_lantern,
+      model: lantern,
+      points:
+        [
+          { x: 372, z: 394 },
+          { x: 408, z: 386 },
+          { x: 410, z: 412 },
+          { x: 392, z: 418 },
+          { x: 414, z: 398 },
+        ],
+    }
+  - {
+      id: marsh_wisp,
+      model: wisp,
+      points:
+        [
+          { x: 138, z: 560 },
+          { x: 160, z: 574 },
+          { x: 142, z: 590 },
+          { x: 170, z: 610 },
+          { x: 150, z: 640 },
+          { x: 166, z: 590 },
+        ],
+    }
+  - {
+      id: fir_cone,
+      model: cone,
+      points:
+        [
+          { x: 745, z: 92 },
+          { x: 768, z: 88 },
+          { x: 756, z: 92 },
+          { x: 762, z: 102 },
+          { x: 748, z: 86 },
+        ],
+    }
+  - { id: barrow_candle, model: candle, points: [{ x: 560, z: 980 }] }
+  - { id: fallen_banner, model: banner, points: [{ x: 852, z: 603 }] }

@@ -467,6 +467,16 @@ packs:
         sha256: 5d05111a23f5574ee275344c995ef711592bfc70507f1377ca1a50b1facc62a0
       - file: items/worn_boots.png
         sha256: 1bf6d1522c3b12442cc453d6454ab4fcc74ca03b67dee9a82c6cf5335e26d8a5
+      - file: items2/_bell.png
+        sha256: a18effca86ca19f4e65e4699e0729c2e632f78e85575dac0f021ef7cec51930d
+      - file: items2/_herbs.png
+        sha256: e6dabc9b9d4ccdc8332a7d66796784112c87bf3b40c81b97c77880be70303495
+      - file: items2/_journal.png
+        sha256: 2b5a89e835623306a7366a100c0f7fc17f78f39a0b7b5aefc67b1385c8131e59
+      - file: items2/_lantern.png
+        sha256: 25e4723bb35dc73dcb9e5dce8193da2263e9ac7285fa165c84392121e84139c3
+      - file: items2/_page.png
+        sha256: c4f63a80b054a3c1af79e705b6a39f5d11a14cb7a439fdba40279af572e3c216
       - file: items2/ashen_boots.png
         sha256: dd4b2525ae530f2698bf14b68c29e052d6d17281c645a91e85156425f49613ea
       - file: items2/ashen_cowl.png
@@ -579,6 +589,10 @@ packs:
         sha256: 395fe081d2d36dc3a881107d0c2ee9d7dd7eefa6816e26e25029758cc494cd05
       - file: items2/lakeside_staff.png
         sha256: b1ec580853d7fc014b7ae1f3747285a689f0d3183e8de30e377fce7b3a80bedd
+      - file: items2/ninth_voice_mace.png
+        sha256: 39f00f9fba6c7d702709e79c559a81d6d34f9d7c687ed6f017e9cd2f291ee49d
+      - file: items2/ninth_voice_staff.png
+        sha256: dd3292cbf41ff24cbc95c4608f1c9be869275949b0b31f428430841200cda404
       - file: items2/ridge_boots.png
         sha256: 30d33c1c7615a24c3b87b29623968ed457852c6b29da645c9e15151bbc236662
       - file: items2/ridge_cowl.png
@@ -647,8 +661,14 @@ packs:
         sha256: 99b8d7914a2a379f6da60bed7cf43c8939493f35750e565dd4b37392fa30621d
       - file: portraits/armourer_johana.png
         sha256: 3c50b874a14c0e40b70be3590cb40c5fcb850dcf87eb4a4f83e91313fa3d8c28
+      - file: portraits/beekeeper_miluna.png
+        sha256: 66f660412628367b99400882fbdfc9e0060eea1e0469bcfc182d252fc38cd558
+      - file: portraits/captain_rostislav.png
+        sha256: b9b7673feddca1a2627198c248e589619d060c4d7f9a7f835dd0b393062e716f
       - file: portraits/chronicler_zdislav.png
         sha256: 1c6bf4d151626b71d3f9599b6a1f363ce4af65f86ea86b7dd32789ff92f2f065
+      - file: portraits/guard_hynek.png
+        sha256: 96162c0a6d920df2c337dbc17b9b46ef3415cc090be7bf4beafa3942e8a9967a
       - file: portraits/herbalist_vesna.png
         sha256: 8ee448e3030c73893be732012f9709a2269686e9ffc979979af5e0d1f63881ee
       - file: portraits/innkeeper_hedvika.png
@@ -661,6 +681,8 @@ packs:
         sha256: 8d6cd9cdefc0d1643a3495f404dd145003e47d73f34b2d0ba5ed7de4601f7c6f
       - file: portraits/ranger_borek.png
         sha256: 9694b800731663802076845ef55e24de5c197d1b2949598fdd52949cdcd8e0f2
+      - file: portraits/reeve_matej.png
+        sha256: 23dec1a204e96cfde5db419ef9dfa33c3ff227641e8b6b2d3177d704eaf34782
       - file: portraits/scout_vit.png
         sha256: 74a2f58107b24c80548d315a9fe3ce9ecfd121dac254b957eaea3c398fe4ac2f
       - file: portraits/shepherd_zdena.png
@@ -2531,6 +2553,52 @@ files:
     max_bytes: 20000
     group: lazy
     notes: OGG → AAC (Safari)
+  asset.ui_quest_accept:
+    file: audio/ui/quest_accept.m4a
+    kind: audio
+    pack: kenney_music_jingles
+    sources:
+      - Audio/Pizzicato jingles/jingles_PIZZI16.ogg
+    sha256: 4d1bb9548b927444fd2ac1cabeaf01ddb425f77c41f53fa761cefb832efe8329
+    bytes: 12327
+    max_bytes: 20000
+    group: lazy
+    notes: with a short room, OGG → AAC (Safari)
+  asset.ui_quest_progress:
+    file: audio/ui/quest_progress.m4a
+    kind: audio
+    pack: kenney_interface_sounds
+    sources:
+      - Audio/glass_001.ogg
+    sha256: 80d3777b16bd399b4a0b119df1fc994f78da392c5c76d611cc2461dd407ad125
+    bytes: 8253
+    max_bytes: 14000
+    group: lazy
+    notes: with a short room, OGG → AAC (Safari)
+  asset.ui_quest_complete:
+    file: audio/ui/quest_complete.m4a
+    kind: audio
+    pack: kenney_music_jingles
+    sources:
+      - Audio/Pizzicato jingles/jingles_PIZZI10.ogg
+      - Audio/Steel jingles/jingles_STEEL10.ogg
+    sha256: 7868725645fa44d20fe13dd2eaa24ab821cc309d289c1609ee4b08979987c74b
+    bytes: 23401
+    max_bytes: 36000
+    group: lazy
+    notes: two jingles layered, with a room, OGG → AAC (Safari)
+  asset.ui_quest_chapter:
+    file: audio/ui/quest_chapter.m4a
+    kind: audio
+    pack: kenney_music_jingles
+    sources:
+      - Audio/Pizzicato jingles/jingles_PIZZI10.ogg
+      - Audio/Steel jingles/jingles_STEEL10.ogg
+    sha256: fbb27cfa83afbf60c702b7ab187d63397d69d60ec1ac2dc5bb4d2cc4ced922b8
+    bytes: 43101
+    max_bytes: 60000
+    group: lazy
+    notes: the same melody and once more a fourth higher, with a hall, OGG → AAC (Safari)
   asset.ui_iron_plate:
     file: game/ui/iron_plate.webp
     kind: texture
@@ -2726,6 +2794,17 @@ files:
       - Exports/glTF/CandleStick_Stand.gltf
     sha256: e3f42a04744ea18d154d61f4feef11883572599727fcaef45b1fd5d8e60caeb5
     bytes: 58900
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_chest:
+    file: game/town/kit_chest.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Chest_Wood.gltf
+    sha256: f6e75e84378fae151525a0cb45e2bc83f3d5d4f3a134614a9944d7da9de3e58e
+    bytes: 64844
     max_bytes: 70000
     group: region
     notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
@@ -3639,6 +3718,26 @@ files:
     bytes: 6268
     max_bytes: 16000
     group: lazy
+  asset.icon_item_ninth_voice_mace:
+    file: game/icons/item/ninth_voice_mace.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ninth_voice_mace.png
+    sha256: 1f9360dd4a39f5589e59f1b59eb3c510be9f8e7541debba3df4cdd88fc71f164
+    bytes: 6062
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ninth_voice_staff:
+    file: game/icons/item/ninth_voice_staff.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ninth_voice_staff.png
+    sha256: fdcc0f0bcea957768d24d2ec8a7eea1d7a00d1a61d05e900f3ddb4dc3ef3c7d9
+    bytes: 4456
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_oak_cudgel:
     file: game/icons/item/oak_cudgel.webp
     kind: texture
@@ -4139,6 +4238,16 @@ files:
     bytes: 6064
     max_bytes: 16000
     group: lazy
+  asset.icon_ui_bell:
+    file: game/icons/ui/bell.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/_bell.png
+    sha256: e4743cc4b062b59aaf7b00afd31f894a9e368262b4391fd82cf1e811a54c4d57
+    bytes: 5642
+    max_bytes: 16000
+    group: lazy
   asset.icon_ui_gold:
     file: game/icons/ui/gold.webp
     kind: texture
@@ -4149,6 +4258,26 @@ files:
     bytes: 7812
     max_bytes: 16000
     group: lazy
+  asset.icon_ui_herbs:
+    file: game/icons/ui/herbs.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/_herbs.png
+    sha256: 5700b809051101494a94d67e5a0831ca51f15f3cf6311aba18a8d89e9772e2a7
+    bytes: 8564
+    max_bytes: 16000
+    group: lazy
+  asset.icon_ui_journal:
+    file: game/icons/ui/journal.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/_journal.png
+    sha256: a11f74844eefa2943e0e45e5227d0ac5782f7dd8acb3047f8f37bbc1f7902394
+    bytes: 6436
+    max_bytes: 16000
+    group: lazy
   asset.icon_ui_key:
     file: game/icons/ui/key.webp
     kind: texture
@@ -4157,6 +4286,16 @@ files:
       - items/_key.png
     sha256: fcb680f3f6f1b10cfe079f64ef2f2ae8e27388cfbef92a6a0682f439580c4c1c
     bytes: 4910
+    max_bytes: 16000
+    group: lazy
+  asset.icon_ui_lantern:
+    file: game/icons/ui/lantern.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/_lantern.png
+    sha256: 41356ab55edbfa15f4595198f5916a1b68f95af03ecce2f9657ad3315c711005
+    bytes: 5340
     max_bytes: 16000
     group: lazy
   asset.icon_ui_letter:
@@ -4177,6 +4316,16 @@ files:
       - items/_map.png
     sha256: 6df33457bb6878249288817aae860c8477daef44b749c68249a0801e86b88b80
     bytes: 6882
+    max_bytes: 16000
+    group: lazy
+  asset.icon_ui_page:
+    file: game/icons/ui/page.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/_page.png
+    sha256: 3d77f9bf090951ffe20e95b68f00e9c8cae3cf3ccdab83971afc590377fea9b4
+    bytes: 6266
     max_bytes: 16000
     group: lazy
   asset.icon_ui_purse:
@@ -4259,6 +4408,26 @@ files:
     bytes: 84282
     max_bytes: 90000
     group: lazy
+  asset.portrait_beekeeper_miluna:
+    file: game/portraits/beekeeper_miluna.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/beekeeper_miluna.png
+    sha256: 6958ea4b864d0eed0e29d2f63c3163319f97f982a113e5b9646d69cfa2519ec5
+    bytes: 68710
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_captain_rostislav:
+    file: game/portraits/captain_rostislav.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/captain_rostislav.png
+    sha256: 139ecc072961b551134c7868ea7fdde89feaeb0cfcc775e0f73fda543783bb7a
+    bytes: 73736
+    max_bytes: 90000
+    group: lazy
   asset.portrait_chronicler_zdislav:
     file: game/portraits/chronicler_zdislav.webp
     kind: texture
@@ -4267,6 +4436,16 @@ files:
       - portraits/chronicler_zdislav.png
     sha256: 262dc511db2864ddd0b8e3aff11c8abe260ee9b73422aa898d0aee907ce06ace
     bytes: 60830
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_guard_hynek:
+    file: game/portraits/guard_hynek.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/guard_hynek.png
+    sha256: 9634210a81663c597f4ab8289caf1f57c8dba908801c134959aebed58d13cf69
+    bytes: 58748
     max_bytes: 90000
     group: lazy
   asset.portrait_herbalist_vesna:
@@ -4327,6 +4506,16 @@ files:
       - portraits/ranger_borek.png
     sha256: 0c52d015fdb69792876cafeff61d0621bcbc3440a56a1e9ead28f5f252c56b51
     bytes: 61306
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_reeve_matej:
+    file: game/portraits/reeve_matej.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/reeve_matej.png
+    sha256: de6c6456aa3e4143022c251e285173b1a4060bec9493caffa2c26a5520d151ef
+    bytes: 53382
     max_bytes: 90000
     group: lazy
   asset.portrait_scout_vit:

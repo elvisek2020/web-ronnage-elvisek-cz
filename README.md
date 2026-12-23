@@ -8,14 +8,16 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261223.0830** (23. 12. 2026, protokol v11, obsah formátu 13, migrace
-`0014_m6_shop`). Přináší **M6 – lidé, rozhovory a obchod**: dvacet lidí v osadách a u cestovních kamenů,
-osmnáct obchodů s nákupem, prodejem a zpětným odkupem a řemeslnou výbavu pro oba druhy postav (viz
-[Lidé a obchod](#lidé-a-obchod-m6); postup v části [Zálohy a obnova](#zálohy-a-obnova-p1), „Před
-nasazením M6“).
+**Stav:** aktuální vydání je **20261223.1230** (23. 12. 2026, protokol v11, obsah formátu 13, migrace
+`0015_m6_1_quests`). Přináší **M6.1 – úkoly**: příběh v šesti kapitolách, 40 vedlejších úkolů, denní zakázky
+a okno Úkoly (viz [Úkoly](#úkoly-m61); postup v části [Zálohy a obnova](#zálohy-a-obnova-p1), „Před
+nasazením M6.1“).
 
-Předchozí vydání **20261223.0505** (23. 12. 2026, protokol v10, obsah formátu 12, bez migrace) přineslo
-připomínky z hraní: **M4.13** (boje se zvěří jdou dokončit, mírumilovná zvěř kolem Lipovce, širší
+Předchozí vydání **20261223.0830** (23. 12. 2026, protokol v11, obsah formátu 13, migrace `0014_m6_shop`)
+přineslo **M6 – lidé, rozhovory a obchod**: dvacet lidí v osadách a u cestovních kamenů, osmnáct obchodů
+a řemeslnou výbavu pro oba druhy postav (viz [Lidé a obchod](#lidé-a-obchod-m6)).
+
+Ještě předtím vyšlo **20261223.0505** (23. 12. 2026, protokol v10, obsah formátu 12, bez migrace) s připomínkami z hraní: **M4.13** (boje se zvěří jdou dokončit, mírumilovná zvěř kolem Lipovce, širší
 rozhraní), **M4.14** (jedno okno Postava, dvě obrazovky lobby, náklon kamery 10–90°) a **M4.15** (zvuk
 i v Safari, načítací obrazovka až do hotového obrazu, dlouhá chůze, „Super režim“, malované ikony).
 
@@ -452,6 +454,30 @@ Přejímka je zelená až na jeden bod: s 300 boty, z nichž pětina obchoduje, 
 (jednou 99 ms na vytíženém stroji) místo cíle pod 30 ms; bez obchodování je to 29–34 ms. Zdržují cesty k obchodníkům, ne samotné obchody. Hra v opravdovém
 Safari ještě nebyla vyzkoušená.
 
+### Úkoly (M6.1)
+
+Hotovo, vydáno 23. 12. 2026 ve verzi 20261223.1230: příběh od tržiště v Lipovci po dno Popelného kotle (24 hlavních úkolů v šesti
+kapitolách, úrovně 1–19), 40 vedlejších úkolů a 25 denních zakázek na pěti tabulích, dohromady od 19 lidí.
+Předměty, zlaťáky i zkušenosti z odevzdání přijdou právě jednou, i když hráč zavře stránku uprostřed nebo
+server spadne.
+
+- **Kde začít:** nad hlavou člověka, který tě potřebuje, visí lipový list. Zlatý je příběh, světlý vedlejší
+  úkol, tyrkysový květ zakázka dne, list v paprscích znamená „tady odevzdáš“. Stejné značky má minimapa i atlas.
+- **Rozhovor** (`G`, levé i pravé tlačítko) ukáže úkoly mezi řádky, nabídku s odměnou a tlačítko „Přijmout
+  úkol“. Při odevzdání si u některých úkolů vybereš jednu věc; hra ti rovnou řekne, o kolik je lepší než to,
+  co máš na sobě. Plný batoh odměnu odmítne, počká na tebe.
+- **Kam jít:** pod minimapou visí až čtyři sledované úkoly se šipkou a vzdáleností, první z nich ukazuje
+  i kompas a okraj minimapy. Klik na úkol ho dá na první místo a otevře ho v okně, pravé tlačítko ho přestane sledovat.
+- **Okno Úkoly** (`J`): větvička kapitol, záložky Příběh, Vedlejší, Zakázky a Splněné, mapka s cílem
+  a „Ukázat na mapě“; v atlase pak stačí kliknout na cíl a postava tam dojde. Úkol jde i zahodit.
+- **Předměty ve světě** (byliny, runy, lucerny, zvon…) se při úkolu rozzáří; použiješ je `G` nebo kliknutím,
+  trvá to dvě vteřiny a pohyb nebo zásah to přeruší.
+- **Zakázky** se mění každý den ve 4:00, přijmout jich jde nejvýš pět denně.
+
+Protokol zůstává v11, obsah formátu 13, databáze má migraci `0015_m6_1_quests`. Specifikace
+v [docs/milestones/M6.1.md](docs/milestones/M6.1.md), rozhodnutí v [ADR 0051](docs/adr/0051-quests.md), klient
+v [client-quests.md](docs/modules/client-quests.md), příběh a jak přidat úkol v [bibli světa](docs/world/greenhollow-world.md).
+
 ### Ovládání
 
 | Vstup                                      | Akce                                                                                                                                                                                                      |
@@ -474,12 +500,13 @@ Safari ještě nebyla vyzkoušená.
 | `M`                                        | atlas světa (M6.2): tažení posouvá, kolečko a `+`/`−` přibližují, `Home` najde postavu; levé tlačítko tam pošle postavu, pravé položí nebo odebere špendlík (M4.15); `M` nebo `Esc` ho zase zavře (M4.14) |
 | u probuzeného cestovního kamene            | panel „Cestovní kámen“ vpravo pod minimapou: klik na cíl (nebo na kámen v atlasu) spustí 4 s cestu; pohyb, útok nebo zásah ji přeruší (M6.2)                                                              |
 | `+` / `−`                                  | přiblížení a oddálení minimapy                                                                                                                                                                            |
-| `Esc`                                      | zavře horní překryv nebo mapu, pak knihu dovedností, okno Postava, výběr cíle, jinak otevře herní nabídku                                                                                                 |
+| `Esc`                                      | zavře horní překryv nebo mapu, pak obchod a rozhovor, okno Úkoly, knihu dovedností, okno Postava, výběr cíle, jinak otevře herní nabídku                                                                  |
 | tlačítko „Vrátit se do města“              | po smrti návrat na spawn ve městečku s plnými životy                                                                                                                                                      |
 | `C`                                        | okno Postava (M4.14): vlastnosti, živá postava mezi místy výbavy a batoh; stejná klávesa ho zavře, svět běží dál                                                                                          |
 | `K`                                        | kniha dovedností třídy: úroveň, mana, přebíjení, sesílání, dosah a popis; zamčené dovednosti jsou ztlumené (M7)                                                                                           |
+| `J`                                        | okno Úkoly (M6.1): příběh, vedlejší úkoly, zakázky dne a splněné; stejná klávesa ho zavře                                                                                                                 |
 | `I`                                        | totéž okno, část Batoh: předmět na postavu přetáhni, dvojklik nebo pravé tlačítko ho nasadí, sundá nebo použije, nápověda s porovnáním (M5, M4.14)                                                        |
-| `G`                                        | sebrat nejbližší kořist (do 12 m, postava k ní dojde; M5)                                                                                                                                                 |
+| `G`                                        | sebrat nejbližší kořist (do 12 m, postava k ní dojde; M5), jinak použít předmět úkolu (M6.1) nebo oslovit člověka vedle (M6)                                                                              |
 | `Alt` (podržet)                            | popisky veškeré kořisti kolem (M5); kliknutí na popisek kořist sebere                                                                                                                                     |
 | `X`                                        | zastavení (do M4.6 na `S`; uložené výchozí klávesy se samy převedou)                                                                                                                                      |
 | `Enter`                                    | psaní do chatu (`Enter` odešle, `Esc` zavře; při psaní herní klávesy mlčí)                                                                                                                                |
@@ -492,7 +519,7 @@ Safari ještě nebyla vyzkoušená.
 | (automaticky)                              | kořist do 3,5 m se sebere sama (M4.10; vypnout v Nastavení → Ovládání), krátké popisky kořisti do 6 m svítí i bez `Alt`                                                                                   |
 | přetažení předmětu z batohu na lištu       | dá použitelný předmět (lektvar, tonikum) na pozici lišty (M4.10), také „Na lištu“ u vybraného předmětu; pozice ukazuje počet v batohu a čekání použití                                                    |
 | `F10`                                      | jen správce (M4.10, M4.12): okno „Správa hry“ (hráči online s GM akcemi a banem, hledání hráče, hlášení chyb, oznámení, události, údržba pro admina), také v herní nabídce na `Esc`                       |
-| tlačítka oken vpravo od lišty akcí         | Postava (s batohem), Dovednosti a Mapa jedním kliknutím (M4.11, od M4.14 tři); popisek ukazuje klávesy (`C`, `I`, `K`, `M`)                                                                               |
+| tlačítka oken vpravo od lišty akcí         | Postava (s batohem), Dovednosti, Úkoly a Mapa jedním kliknutím (M4.11, od M6.1 čtyři); číslo u Úkolů = kolik jich jde odevzdat; popisek ukazuje klávesy (`C`, `I`, `K`, `J`, `M`)                         |
 
 Klávesy jde změnit v Nastavení → Ovládání (od M4.5, od M4.11 záložka okna Nastavení). Tam je od M4.6 i tlačítko „Spustit průvodce
 znovu“: panel **První kroky** se sám ukáže postavám do úrovně 3
@@ -619,7 +646,9 @@ cestovní kameny, skočí zpět do Rákosné, další cestu hned odmítne `coold
 přihlášení právě jednou; asi 3–4 minuty)
 a `shop` (M6: nová postava dojde k bylinkářce Vesně, bez peněz nekoupí, po daru od GM nakoupí
 a prodá, zpětný odkup dvojklikem projde jen jednou, odchod rozhovor ukončí a účetní kniha má
-u obchodů id obchodníka; potřebuje CLI moderace a inventáře).
+u obchodů id obchodníka; potřebuje CLI moderace a inventáře)
+a `quest` (M6.1: nová postava odehraje první čtyři úkoly příběhu, dvojí odevzdání zaplatí jen jednou, odchod
+uprostřed nic neztratí, plný batoh odměnu odmítne, zakázky dne a shoda s CLI `quests`; asi 2–3 minuty).
 Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
 vrátka), stack proto musí běžet s ním (`docker compose up` i `pnpm dev` ho spouští):
 
@@ -649,8 +678,10 @@ pnpm e2e -- world                                      # svět 1 km: běh po ces
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
   pnpm e2e -- shop                                     # rozhovor, nákup, prodej, zpětný odkup právě jednou, ledger (M6)
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
+  pnpm e2e -- quest                                    # první úkoly příběhu, odměna jednou, předměty ve světě, zakázky (M6.1)
+RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
   pnpm e2e -- maintenance                              # ohlášená údržba přes CLI, odmítnutý vstup 4010, uložení, zrušení (P1.2)
-pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + maintenance proti pnpm dev
+pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + quest + maintenance proti pnpm dev
 pnpm e2e -- shell                                      # klientská skořápka M4.4 (sestavený klient)
 pnpm e2e -- assets                                     # doručení assetů přes nginx se sestaveným klientem (M4.3.1)
 pnpm e2e -- manifest                                   # každý soubor z content/assets.yaml se doručí beze změny (M4.3.1)
@@ -665,7 +696,8 @@ a chodí na náhodná průchozí místa. Když bota zabije mob, za 1–3 s pošl
 boti občas zaútočí na nejbližšího viditelného moba a s `--loot` (M5, jen spolu s `--attack`)
 po každém svém zabití sbírají kořist (`loot_pickup_nearest`, nejvýš 1× za sekundu); s `--attack
 --skills <podíl>` (M7) ten podíl botů používá první dovednost třídy s poškozením na cíl
-a s `--shop <podíl>` (M6) chodí za obchodníky, prodává a nakupuje. Na konci vypíše souhrn (připojení, pohyby,
+s `--shop <podíl>` (M6) chodí za obchodníky, prodává a nakupuje a s `--quests <podíl>` (M6.1) bere
+a odevzdává úkoly a zakázky. Na konci vypíše souhrn (připojení, pohyby,
 boj, chyby, kolik hráčů každý bot viděl proti celkovému počtu v zóně) a volitelně tick p99 ze
 serverových metrik:
 
@@ -692,7 +724,8 @@ a žádný drop se nepotvrdí dvakrát. `pnpm --filter @ronnage/sim-runner run s
 bojující strážce a runové mágy používat jejich dovednosti a hlídá, že mana neklesne pod nulu,
 přebíjení a globální přebíjení platí, efektů není víc než strop a sesílající postava se nehýbe.
 `pnpm sim:run -- --scenario shop` (M6) nechá postavy lovit, prodávat, nakupovat a brát zboží zpět a hlídá,
-že peníze sedí s účetní knihou, položka se vrátí nejvýš jednou a nikdo neobchoduje na dálku. Popis v [tools/sim-runner/README.md](tools/sim-runner/README.md).
+že peníze sedí s účetní knihou, položka se vrátí nejvýš jednou a nikdo neobchoduje na dálku. `pnpm sim:run -- --scenario quests` (M6.1)
+nechá 40 nových postav obou tříd dohrát první kapitolu příběhu a hlídá, že každá odměna přijde právě jednou. Popis v [tools/sim-runner/README.md](tools/sim-runner/README.md).
 
 M4.6 přidává botům pohyb klávesami a E2E scénář `steer` (klouzání po západní hradbě městečka,
 heartbeat a vypršení záměru, přerušení klikem, běh, limit zpráv):
@@ -790,6 +823,14 @@ Nové v M5.1 (události, [ADR 0033](docs/adr/0033-events-lite.md)), obě nepovin
 Vlny, odměny, okna zvýšených XP a rozvrh jsou obsah v [`content/events.yaml`](content/events.yaml)
 (časy v pásmu `timezone`, Europe/Prague).
 
+Nové v M6.1 (úkoly, [ADR 0051](docs/adr/0051-quests.md)), nepovinné:
+
+| Proměnná                     | Výchozí | Význam                                                                                                                                    |
+| ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `QUEST_DAILY_RETENTION_DAYS` | `30`    | po kolika dnech úklid smaže hotové denní zakázky, jejichž XP už jsou uložené (2–365); hotové úkoly ani nezaplacené řádky se nemažou nikdy |
+
+Pravidla, úkoly, zakázky a předměty ve světě jsou obsah v `content/quests/`.
+
 Nové v P1.2 (ohlášená údržba a telemetrie, [ADR 0026](docs/adr/0026-maintenance-telemetry.md)),
 všechny nepovinné:
 
@@ -826,7 +867,7 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 | `pnpm test`                                 | unit testy (Vitest)                                                                                                                                                                                                                                                                              |
 | `pnpm content:check`                        | validace obsahu: schémata, křížové reference, i18n klíče                                                                                                                                                                                                                                         |
 | `pnpm content:build`                        | zápis `content/dist/content.bundle.json`                                                                                                                                                                                                                                                         |
-| `pnpm sim:run`                              | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí), `combat`, `steer` (M4.6), `loot` (M5), `skills` (M7), `invasion` (M5.1), `world` (M6.2), `shop` (M6) nebo `idle`                                                                                              |
+| `pnpm sim:run`                              | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí), `combat`, `steer`, `loot`, `skills`, `invasion`, `world`, `shop`, `quests` (M6.1) nebo `idle`                                                                                                                 |
 | `pnpm format`                               | Prettier (`pnpm format:check` jen kontroluje)                                                                                                                                                                                                                                                    |
 | `pnpm db:generate`                          | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                                                                                                                                                                                                                            |
 | `pnpm db:migrate`                           | aplikuje migrace (server je jinak aplikuje sám při startu)                                                                                                                                                                                                                                       |
@@ -836,14 +877,14 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 | `pnpm assets:credits`                       | přegeneruje `apps/client/public/CREDITS.md` z manifestu                                                                                                                                                                                                                                          |
 | `pnpm assets:icons`                         | malované ikony z PNG (`-- --from <složka>` a `--kind item`, `skill` nebo `portrait`): WebP, recepty, manifest, důkaz, titulky                                                                                                                                                                    |
 | `pnpm map:generate`                         | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)                                                                                                                                                                                                      |
-| `pnpm e2e`                                  | E2E `-- m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills` (M7), `events` (M5.1), `delete` (M4.11), `admin` (M4.10, M4.12), `world` (M6.2), `shop` (M6), `maintenance` (P1.2), `game`, `shell`, `assets`, `manifest`, `all` |
+| `pnpm e2e`                                  | E2E `-- m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills` (M7), `events` (M5.1), `delete` (M4.11), `admin` (M4.10–12), `world` (M6.2), `shop`, `quest`, `maintenance` (P1.2), `game`, `shell`, `assets`, `manifest`, `all` |
 | `pnpm --filter @ronnage/server reports`     | hlášení chyb z databáze: `list`, `show <ref>`, `mark <ref> <stav>`, `stats`, `purge` (P1)                                                                                                                                                                                                        |
 | `pnpm --filter @ronnage/server moderation`  | moderace (M4.7): nahlášení hráčů, umlčení, ban, role GM, sankce, audit (viz [Moderace](#moderace-m47))                                                                                                                                                                                           |
 | `pnpm --filter @ronnage/server inventory`   | inventář jen pro čtení (M5): `show <postava>`, `ledger <postava>`, `verify [<postava>]` (viz [Inventář](#inventář-m5))                                                                                                                                                                           |
 | `pnpm --filter @ronnage/server maintenance` | ohlášená údržba (P1.2): `announce --in 10m [--reason …]`, `cancel`, `status`, `history` (viz [Údržba](#údržba-p12))                                                                                                                                                                              |
 | `pnpm --filter @ronnage/server events`      | události (M5.1): `status`, `start <id>`, `stop`, `xp <násobek\|off>`, `history` (viz [Události](#události-m51))                                                                                                                                                                                  |
 | `pnpm --filter @ronnage/server telemetry`   | teplotní mapa pozic hráčů (P1.2): `heat [--since 7d] [--bbox x0,z0,x1,z1] [--format grid\|csv\|json]`, `stats`, `purge` (viz [Telemetrie](#telemetrie-p12))                                                                                                                                      |
-| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--spread]`, `tools/loadtest/README.md`)                                                                                                            |
+| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--quests 0.5] [--spread]`, `tools/loadtest/README.md`)                                                                                             |
 
 ## Struktura
 
@@ -1081,6 +1122,13 @@ verze 6):
 - **Peníze ve hře:** hráči mají zásoby surovin od M5, první dny proto čekej jednorázový příliv zlaťáků.
   Sleduj řádek „Obchod (M6)“ v Grafaně a `inventory economy --since 7d`; první úprava je
   `balance.shop.sell_factor.material`.
+
+**Před nasazením M6.1** (úkoly a denní zakázky; protokol v11 a obsah formátu 13 jako M6):
+
+- **Migrace `0015_m6_1_quests`** jen přidá tabulky `character_quest` a `character_quest_done`. Starší server
+  s nimi běží dál a nečte je; odměny zůstanou v účetní knize a rozdělané úkoly po návratu pokračují.
+- Po nasazení sleduj řádek „Úkoly (M6.1)“ v Grafaně: `ronnage_main_quest_total` je trychtýř příběhu,
+  `ronnage_quest_store_errors_total` má být nula a `ronnage_quest_xp_repaid_total` roste jen po pádu nebo rychlém návratu.
 
 **Před nasazením M4.13 + M4.14 + M4.15** (jedno společné vydání: boje se zvěří, víc tvorů a širší
 rozhraní; okno Postava, dvě obrazovky lobby, náklon kamery 10–90° a mapa na `M`; zvuk v Safari,
@@ -1688,6 +1736,14 @@ příkaz je v GM auditu a v účetní knize s důvodem `gm_grant`. Ruční `UPDA
 účetní knihu obchází a `inventory verify` ho ohlásí jako nesoulad (bez argumentu kontroluje každou
 postavu s řádky v účetní knize, s předměty nebo s nenulovými zlaťáky).
 
+**Úkoly** (M6.1): `quests` ukáže deník postavy a umí zahodit rozdělaný úkol postavě, která není ve hře (zapíše se do
+GM auditu, postup se ztratí, úkol jde vzít znovu). Hotový úkol znovu otevřít nejde, jeho odměna už byla vyplacená.
+
+```bash
+docker compose exec server node dist/quests.js show Jméno                      # rozdělané a hotové úkoly, zakázky (i --json)
+docker compose exec server node dist/quests.js abandon Jméno quest.black_watch --operator spravce
+```
+
 ## Milníky
 
 Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](docs/roadmap.md).
@@ -1720,7 +1776,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M4.9   | dávka UI a lobby: nejdřív vstát, runové ukazatele, lišta 10, kniha dovedností, 3 postavy                                                                                                                                                                                                                                    | vsedě pohyb odmítnut, lobby se 3 postavami, lišta 1–9 a 0                                                          | hotovo (vydáno 22. 12. 2026)                                                                                                                               |
 | M4.11  | ★ HUD v2 (vodorovné životy a mana, tlačítka oken, nabídka vlevo, minimapa v rohu), vypínatelný stavový panel, záložky nastavení, mazání postav                                                                                                                                                                              | smazání postavy v lobby (E2E `delete`), jméno i místo zase volné                                                   | hotovo (vydáno 22. 12. 2026)                                                                                                                               |
 | M6     | lidé v osadách, rozhovory a obchod s nákupem, prodejem a zpětným odkupem, řemeslná výbava ([spec](docs/milestones/M6.md))                                                                                                                                                                                                   | 300 botů, tick p99 pod 30 ms; obchod právě jednou i při výpadku (E2E `shop`)                                       | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0830                                                                                                         |
-| M6.1   | úkoly a deník, úvodní linka, denní zakázky, hostinec, úspěchy                                                                                                                                                                                                                                                               | nová postava dojde linkou do úrovně 8 (E2E)                                                                        | plán                                                                                                                                                       |
+| M6.1   | úkoly a denní zakázky: 64 úkolů v šesti kapitolách a vedlejších linkách, 25 zakázek na pěti tabulích, okno Úkoly ([spec](docs/milestones/M6.1.md))                                                                                                                                                                          | nová postava dohraje první kapitolu, odměna i XP právě jednou i po pádu serveru (E2E `quest`)                      | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.1230                                                                                                         |
 | M6.2   | větší svět: jedna otevřená zóna 1024 × 1024 m (Lipovské pomezí), regiony úrovní 1–20, cestovní kameny, atlas, denní cyklus a nové vykreslování ([spec](docs/milestones/M6.2.md), [bible](docs/world/greenhollow-world.md))                                                                                                  | z Lipovce do Rákosné, objev kamene, cesta zpět a objev přežije nové přihlášení (E2E `world`)                       | hotovo, sloučeno s M4.9–M4.12, vydáno 22. 12. 2026 (finální přejímka zelená, podrobné [výsledky](docs/milestones/M6.2.md#188-final-acceptance-2026-12-22)) |
 | M6.2.1 | vizuální průchod světem: hustší osady, ucelená vegetace, pestřejší zem, zastínění koutů, život v okolí, noc                                                                                                                                                                                                                 | referenční pohledy výrazně lepší než v M6.2, výkon v rozpočtu M6.2                                                 | plán (další krok po vydání M6.2)                                                                                                                           |
 | M6.3   | více zón s přechody branou, svitek návratu, mlha mapy na serveru (návrh)                                                                                                                                                                                                                                                    | postava přejde do 2. zóny a zpět bez duplikace                                                                     | plán                                                                                                                                                       |
@@ -2003,7 +2059,7 @@ Podrobně v [docs/milestones/M7.md](docs/milestones/M7.md) (§1, §17) a v
 ## Známá omezení (M6.2)
 
 - Svět je jedna zóna; více zón s přechody, svitek návratu a mlha mapy na serveru jsou navržené
-  jako M6.3. Lidé a obchody jsou od M6, úkoly přijdou v M6.1;
+  jako M6.3. Lidé a obchody jsou od M6, úkoly od M6.1;
   dno Popelného kotle čeká na světového bosse (M8.1).
 - Výšky terénu jsou jen vizuální: server počítá pohyb ve 2D, strmá místa jsou neprůchozí a útesy
   se obcházejí po cestách.

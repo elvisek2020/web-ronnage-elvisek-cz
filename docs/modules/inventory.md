@@ -44,6 +44,8 @@ vyřadil, viz M5.md §1).
 | `hasDeferredIntent(world, entity)`             | M4.10: čeká odložený příkaz hráče (`DeferredIntent`)?                                                                                                       |
 | `planGrant(ctx, entity, grants)`               | Operace, které vloží předměty/peníze: nejdřív doplní stohy téhož předmětu pod `max_stack` (pořadí míst), pak volná místa vzestupně; null = nevejde se celé. |
 | `planGrantOn(content, draft, grants)`          | M6: totéž nad libovolným inventářem (`{items, currency}`), např. po naplánovaném odebrání; bez přístupu ke světu.                                           |
+| `planExchange(ctx, entity, take, give)`        | M6.1: odebere zboží z batohu, pak naplánuje odměnu; jinak `missing_items`, `bag_full` (kolik míst chybí), `invalid`.                                        |
+| `bagCountOf(world, entity)`                    | M6.1: funkce id předmětu → počet kusů v batohu (bez nošených).                                                                                              |
 | `registerDeferrable(world, handlers)`          | M6: příkazy jiného modulu smějí čekat za změnou na pozadí jako příkazy batohu (volá se jednou ze `subscribe`).                                              |
 | `deferBehindBackground(ctx, command)`          | M6: co s čekající změnou: null = žádná, `{ok: true}` = příkaz teď čeká jako `DeferredIntent`, jinak `busy`.                                                 |
 | `requestMutation(ctx, entity, draft)`          | Zaregistruje změnu (`busy`, `invalid_actor`), přidělí `mutationId`, přidá `PendingMutation` a emituje `inventory.mutation_requested`.                       |

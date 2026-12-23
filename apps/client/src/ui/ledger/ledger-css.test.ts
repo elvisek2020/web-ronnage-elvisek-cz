@@ -5,13 +5,25 @@ import { describe, expect, it } from 'vitest';
 /** M6-UI.md §3, §5, §17: rules of the „Runová kniha“ sheets that a browser would not complain about. */
 const dir = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const read = (path: string) => readFileSync(dir(path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-const SHEETS = ['./ledger.css', '../npc/npc-dialogue.css', '../shop/shop.css'];
+const SHEETS = [
+  './ledger.css',
+  '../npc/npc-dialogue.css',
+  '../shop/shop.css',
+  // M6.1
+  '../quests/quest-parts.css',
+  '../quests/quest-page.css',
+  '../quests/quest-window.css',
+  '../quests/quest-hud.css',
+];
 
 describe('sheets of the dialogue and trade windows', () => {
   it('switch by the room only and never use viewport units (UI scale)', () => {
     for (const sheet of SHEETS) {
       const css = read(sheet);
-      expect(css, sheet).not.toMatch(/\d(?:vw|vh|dvh|svh)\b/);
+      // A length of the whole screen is in local px only after the division by the UI scale.
+      expect(css.replaceAll('100vh / var(--ui-scale, 1)', ''), sheet).not.toMatch(
+        /\d(?:vw|vh|dvh|svh)\b/,
+      );
       expect(css.match(/@media [^{]+/g) ?? [], sheet).toEqual(
         expect.arrayContaining([expect.stringContaining('prefers-reduced-motion')]),
       );
@@ -19,7 +31,7 @@ describe('sheets of the dialogue and trade windows', () => {
         expect(media, sheet).toContain('prefers-reduced-motion');
       }
       for (const query of css.match(/@container [^{]+/g) ?? []) {
-        expect(query, sheet).toContain('rl-room');
+        expect(query, sheet).toMatch(/rl-room|quest-moments|hud-right/);
       }
     }
   });
@@ -41,10 +53,11 @@ describe('sheets of the dialogue and trade windows', () => {
   it('hold their size against the shared frame, whatever order the sheets load in', () => {
     expect(read('../npc/npc-dialogue.css')).toContain('.rl-frame.npc-dialogue {');
     expect(read('../shop/shop.css')).toContain('.rl-frame.shop-window {');
+    expect(read('../quests/quest-window.css')).toContain('.rl-frame.quest-window {');
   });
 
   it('no script writes markup or style attributes (CSP)', () => {
-    for (const folder of ['.', '../npc', '../shop']) {
+    for (const folder of ['.', '../npc', '../shop', '../quests']) {
       const files = readdirSync(dir(folder)).filter((file) => /(?<!\.test)\.ts$/.test(file));
       for (const file of files) {
         const code = read(`${folder}/${file}`);

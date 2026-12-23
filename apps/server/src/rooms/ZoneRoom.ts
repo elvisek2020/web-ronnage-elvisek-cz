@@ -94,6 +94,7 @@ import type { CharacterDeletionGate } from '../characters/presence-gate';
 import type { CharacterSaveBarrier } from '../characters/save-barrier';
 import type { HotbarRepository } from '../characters/hotbars'; // M7
 import type { DiscoveryRepository, DiscoveryRow } from '../characters/discoveries'; // M6.2
+import type { QuestRepository, StoredQuestLog } from '../characters/quests'; // M6.1
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
 import type { BugReportRepository } from '../bug-reports/types'; // M4.12
 import type { InventoryRepository, InventorySnapshot } from '../inventory/types';
@@ -110,6 +111,7 @@ import type { JoinModerationProfile, ModerationRepository } from '../moderation/
 import type { TelemetryHeatRepository, TelemetrySettings } from '../telemetry/types';
 import { createMemoryHotbarRepository } from '../persistence/memory-hotbars'; // M7
 import { createMemoryDiscoveryRepository } from '../persistence/memory-discoveries'; // M6.2
+import { createMemoryQuestRepository } from '../persistence/memory-quests'; // M6.1
 import { CharacterSaver, type CharacterSnapshot, type SaveTrigger } from './character-saver';
 import {
   autoAttackStartedMessage,
@@ -182,6 +184,8 @@ import { zoneInfoOf } from './zone-info';
 import { ZoneAdmin } from './zone-admin'; // M4.10
 import { ZoneEvents } from './zone-events'; // M5.1
 import { ZoneNpc } from './zone-npc'; // M6
+import { QuestXpMarks } from './quest-xp-marks'; // M6.1
+import { loadJoinQuests, ZoneQuests } from './zone-quests'; // M6.1
 import { loadJoinDiscoveries, ZoneWorld } from './zone-world'; // M6.2
 import { INVENTORY_DRAIN_TIMEOUT_MS, loadJoinInventory, ZoneInventory } from './zone-inventory';
 import { ZoneSuper } from './zone-super'; // M4.15
@@ -304,6 +308,11 @@ export interface ZoneRoomDeps {
    */
   readonly discoveries?: DiscoveryRepository;
   /**
+   * M6.1 (ADR 0051): stored quest logs (tables `character_quest`, `character_quest_done`). Optional so
+   * older fixtures compile; absent = one in-memory repository per room definition.
+   */
+  readonly quests?: QuestRepository;
+  /**
    * M6 (docs/milestones/M6.md §8.1): `contentHashOf` the served bundle. A join whose `contentHash`
    * differs is refused with 4001 `outdated_client` when `enforceContentHash` is set
    * (NODE_ENV=production), otherwise only logged. Absent = not compared (tests).
@@ -345,6 +354,11 @@ export interface ZoneAuth {
    * discovery scan pauses until a reload on autosave succeeds).
    */
   readonly discoveries?: readonly DiscoveryRow[] | null;
+  /**
+   * M6.1: stored quest log; null when loading failed (the log stays closed until a reload succeeds).
+   * Used only by a spawn without a `RecentLeave`, never by a takeover (M6.1.md §7.3 rule 2).
+   */
+  readonly quests?: StoredQuestLog | null;
 }
 
 /** M4.7: default of `ZoneRoomDeps.moderationPollIntervalS` (config MODERATION_POLL_INTERVAL_S). */
@@ -353,6 +367,12 @@ const DEFAULT_MODERATION_POLL_INTERVAL_S = 15;
 const DEFAULT_MAINTENANCE_DRAIN_TIMEOUT_S = 20;
 /** M5.1: default of `ZoneRoomDeps.eventsPollIntervalS` (config EVENTS_POLL_INTERVAL_S). */
 const DEFAULT_EVENTS_POLL_INTERVAL_S = 5;
+
+/** M6.1: the marks a snapshot of the binding's level has to carry; read them with the level. */
+function questXpOf(binding: Binding): Pick<CharacterSnapshot, 'questXp'> {
+  const questXp = binding.questXp.unsaved();
+  return questXp.length > 0 ? { questXp } : {};
+}
 
 /**
  * Resolves after `promise` or after `ms`, whichever comes first; true when `promise` won. The
@@ -471,6 +491,13 @@ interface Binding {
   inventory: InventorySnapshot | null;
   /** M4.9: counts for the zone steps of the newcomer funnel (`ZoneAuth.funnelNewcomer`). */
   readonly funnelNewcomer: boolean;
+  /**
+   * M6.1 (ADR 0051): completions whose XP is inside this character's level (rule 1 of M6.1.md §7.3):
+   * a new set with a level from the DB, the set of the `RecentLeave` with a level from there.
+   */
+  questXp: QuestXpMarks;
+  /** M6.1: level and XP of the spawn came from a `RecentLeave`: read the quest rows again. */
+  returning: boolean;
 }
 
 /**
@@ -491,6 +518,8 @@ interface RecentLeave {
   readonly level: number;
   readonly xp: number;
   readonly sp: number;
+  /** M6.1: the marks that belong to these numbers (the same object goes to the next spawn). */
+  readonly questXp: QuestXpMarks;
   /** Record version after the leave save; null while the save is still running. */
   version: number | null;
   /** `Date.now()` when the leave save finished; null while it is still running. */
@@ -681,6 +710,10 @@ export async function authenticateZoneJoin(
     deps.zoneId,
     deps.logger,
   );
+  // M6.1 (ADR 0051): the quest log neither (closed on any error). A save between the character record
+  // and these rows comes from an entity that is still here or has just left: a takeover keeps its log
+  // and a spawn with a `RecentLeave` reads the rows again, so the two never disagree.
+  const quests = await loadJoinQuests(deps, character.id);
   metrics.zoneJoins.inc({ result: 'ok' });
   return {
     accountId: claims.accountId,
@@ -692,6 +725,7 @@ export async function authenticateZoneJoin(
     hotbar,
     funnelNewcomer,
     discoveries, // M6.2
+    quests, // M6.1
   };
 }
 
@@ -821,6 +855,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private world!: ZoneWorld;
   /** M6: dialogue and shop adapter (zone-npc.ts). */
   private npc!: ZoneNpc;
+  /** M6.1: quest log adapter (zone-quests.ts). */
+  private quests!: ZoneQuests;
   /** M4.15: staff test mode adapter (zone-super.ts). */
   private superMode!: ZoneSuper;
   /** M4.15: timing hook of the sim; also the search time per tick. */
@@ -1140,6 +1176,32 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       },
     );
     this.npc.subscribe(); // M6
+    // M6.1 (docs/milestones/M6.1.md §7): quests and daily contracts.
+    this.quests = new ZoneQuests(
+      {
+        content,
+        sim: this.sim,
+        repository: this.deps.quests ?? createMemoryQuestRepository(),
+        chain: this.inventory,
+        tickMs,
+        metrics,
+        log: this.log,
+        now: () => Date.now(),
+      },
+      {
+        sendToEntity: (entity, type, message) => {
+          const binding = this.currentBindingOf(entity);
+          if (binding === undefined || binding.client.userData?.reconnection) return false;
+          binding.client.send(type, message);
+          return true;
+        },
+        characterIdOf: (entity) => this.byEntity.get(entity)?.record.id,
+        xpMarksOf: (entity) => this.byEntity.get(entity)?.questXp,
+        saveProgress: (entity) => this.saveQuestXp(entity),
+        playedEntities: () => [...this.eventBindings()].map((binding) => binding.entity),
+      },
+    );
+    this.quests.subscribe(); // M6.1
     // Mobs of the zone (M3.md §6): created by the first step, never persisted.
     const populate: Command<PopulatePayload> = {
       type: SPAWN_COMMANDS.populate,
@@ -1336,6 +1398,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.inventory.sendFull(binding, binding.entity); // M5
       this.events.sendJoinState(client, binding.record.id); // M5.1
       this.world.sendJoinState(client, binding.entity); // M6.2
+      this.quests.sendJoinState(client, binding.entity); // M6.1
       // The client keeps its UI state across a reconnection, but messages sent while the socket
       // was down are lost: re-announce the current auto-attack and a death.
       client.send('auto_attack', {
@@ -1379,6 +1442,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.endOwnWalk(binding); // M4.15
       this.world.cancelTravel(binding.entity); // M6.2
       this.npc.cancel(binding.entity); // M6
+      this.quests.cancelUse(binding.entity); // M6.1
+      this.quests.flush(binding.record.id, binding.entity); // M6.1
       this.superMode.off(binding, 'left'); // M4.15: a lingering character is an ordinary one
       this.saveLingerStart(binding);
       this.log.info({ characterId: data.characterId }, 'left in combat: lingering');
@@ -1392,15 +1457,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
    * XP, SP, HP, position), and the account's character list waits for that save. The linger may
    * last up to `logout_linger_max_s`, far longer than `LEAVE_SAVE_WAIT_MS`, and a level-up always
    * comes from a kill, so leaving right after one always lingers. The lingering entity has no
-   * auto-attack (cleared above), so its level cannot change before the final despawn save.
+   * auto-attack (cleared above), so its level cannot change before the final despawn save (except
+   * by a hand-in committing just then, which saves the character itself, M6.1).
    */
   private saveLingerStart(binding: Binding): void {
-    const { id } = binding.record;
     const snapshot = this.liveSnapshotOf(binding);
     if (!snapshot) return;
     const release = this.deps.saveBarrier.hold(binding.accountId);
     // leftWorld false: the entity is still in the world; the despawn save marks the real leave.
-    void this.saver.save(id, snapshot, 'leave', false).finally(release);
+    void this.save(binding, snapshot, 'leave', false).finally(release);
   }
 
   /** Queues `combat.target {null}` for the entity: clears the Target and ends an auto-attack. */
@@ -1505,7 +1570,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     // M7: running `hotbar_set` saves finish too (before index.ts closes the DB pool). M5.1: and
     // the event run history writes (the final step ended a running invasion `aborted`).
     const finalSaves = Promise.all([
-      this.saver.settle(),
+      this.quests.settled().then(() => this.saver.settle()), // M6.1: quest writes first
       this.allHotbarsSettled(),
       this.events.settled(),
       this.world.settled(), // M6.2
@@ -1523,6 +1588,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.inventory.dispose(); // M5
     this.events.dispose(); // M5.1
     this.world.dispose(); // M6.2
+    this.quests.dispose(); // M6.1
     this.superMode.dispose(); // M4.15
     // P1.2: final heat map flush (before index.ts closes the DB pool), then stop listening.
     if (this.telemetry) await this.telemetry.dispose();
@@ -1554,11 +1620,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       social: socialStateOf(authOf(client).profile, record.createdAt),
       inventory: authOf(client).inventory, // M5
       funnelNewcomer: authOf(client).funnelNewcomer, // M4.9
+      questXp: new QuestXpMarks(), // M6.1
+      returning: false, // M6.1
     };
     this.bindings.set(record.id, binding);
     // M6.2: null = the load failed (the sim pauses the discovery scan until a reload succeeds).
     const loadedDiscoveries = authOf(client).discoveries;
     this.world.stageJoin(record.id, loadedDiscoveries === undefined ? [] : loadedDiscoveries);
+    // M6.1: `profileReadAtMs` lies before the read of the rows.
+    this.quests.stageJoin(record.id, authOf(client).quests ?? null, authOf(client).profileReadAtMs);
     if ((this.pendingDespawns.get(record.id) ?? 0) > 0) {
       // A quick rejoin: the previous entity of the character is still leaving. Its position and
       // save are only known after `presence.player_left`, which enqueues this spawn.
@@ -1580,6 +1650,9 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     const left = this.recentLeaves.get(record.id);
     this.recentLeaves.delete(record.id);
     this.saver.track(record.id, Math.max(record.version, left?.version ?? 0));
+    // M6.1: the XP marks travel with the numbers below.
+    if (left) binding.questXp = left.questXp;
+    binding.returning = left !== undefined;
     let position: SpawnPayload['position'] = null;
     if (left) position = { x: left.x, z: left.z, heading: left.heading };
     else if (record.zoneId === zoneId) {
@@ -1680,6 +1753,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.world.sendJoinState(client, binding.entity); // M6.2
       this.world.cancelTravel(binding.entity); // M6.2: the new tab never inherits a channel
       this.npc.cancel(binding.entity); // M6: nor a conversation
+      this.quests.sendJoinState(client, binding.entity); // M6.1: the entity keeps its log
+      this.quests.cancelUse(binding.entity); // M6.1
       // The new tab starts without a target or an auto-attack: end both in the sim too (next
       // tick; a running attack answers with `auto_attack {target: null, reason: 'command'}`), so
       // the server never fights on for a client that cannot see or stop it. A death is replayed.
@@ -1799,6 +1874,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.restoreCarriedCooldowns(characterId, entity); // M7 review fix
     this.world.restoreOnSpawn(characterId, entity); // M6.2
     this.byEntity.set(entity, binding);
+    this.quests.restoreOnSpawn(characterId, entity, binding.returning); // M6.1
     if (this.bindings.get(characterId) === binding) {
       dataOf(binding.client).entity = entity;
       binding.client.send('self', { entityId: entity });
@@ -1807,6 +1883,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.social.sendWelcome(binding);
       this.events.sendJoinState(binding.client, characterId); // M5.1
       this.world.sendJoinState(binding.client, entity, true); // M6.2 (discoveries after restore)
+      this.quests.sendJoinState(binding.client, entity, true); // M6.1 (likewise)
       // M4.12: banned in game between onJoin and this spawn (`ban` closes spawned members only).
       if (this.social.bannedSince(binding.accountId, authOf(binding.client).profileReadAtMs)) {
         this.kickMember(binding, ERROR_CODES.banned, 'ban');
@@ -1831,6 +1908,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       return;
     }
     if (this.bindings.get(characterId) === binding) this.bindings.delete(characterId);
+    // M6.1: queued before anything of a rejoin, so its load reads what this entity did last.
+    this.quests.leave(characterId, entity);
     const trigger: SaveTrigger = reason === 'shutdown' ? 'shutdown' : 'leave';
     // The entity still exists while `player_left` is handled: save the live HP/MP (0 when dead).
     const { hp, mp } = this.savedVitalsOf(entity, binding.record);
@@ -1844,17 +1923,14 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       level,
       xp,
       sp,
+      questXp: binding.questXp, // M6.1
       version: null,
       settledAtMs: null,
     };
     this.recentLeaves.set(characterId, left);
-    void this.saver
-      .save(
-        characterId,
-        { zoneId: this.deps.zoneId, x, z, heading, hp, mp, level, xp, sp },
-        trigger,
-        true,
-      )
+    const { zoneId } = this.deps;
+    const snapshot = { zoneId, x, z, heading, hp, mp, level, xp, sp, ...questXpOf(binding) };
+    void this.save(binding, snapshot, trigger, true)
       .then((version) => {
         left.version = version;
         left.settledAtMs = Date.now();
@@ -2082,6 +2158,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         }
         this.world.cancelTravel(binding.entity); // M6.2
         this.npc.cancel(binding.entity); // M6
+        this.quests.cancelUse(binding.entity); // M6.1
         this.despawn(binding, 'shutdown');
       }
       const timeoutMs = this.drainTimeoutMs();
@@ -2091,7 +2168,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       const saved = await settledWithin(
         this.nextStep().then(() =>
           Promise.all([
-            this.saver.settle(),
+            this.quests.settled().then(() => this.saver.settle()), // M6.1: quest writes first
             this.inventory.drain(),
             this.allHotbarsSettled(),
             this.world.settled(), // M6.2
@@ -2146,11 +2223,34 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
 
   private autosave(): void {
     this.world.autosave(); // M6.2: retries discovery rows whose insert failed
+    this.quests.autosave(); // M6.1: counters, failed writes, logs that could not be read
     for (const [characterId, binding] of this.bindings) {
       if (binding.entity === null || this.saver.isSaving(characterId)) continue;
       const snapshot = this.liveSnapshotOf(binding);
-      if (snapshot) void this.saver.save(characterId, snapshot, 'autosave', false);
+      if (snapshot) void this.save(binding, snapshot, 'autosave', false);
     }
+  }
+
+  /** M6.1 (after the step): stores a level that has just got the XP of a hand-in, with its marks. */
+  private saveQuestXp(entity: EntityId): void {
+    const binding = this.byEntity.get(entity);
+    // Left in the same step: the leave save carried the marks.
+    if (!binding || this.bindings.get(binding.record.id) !== binding) return;
+    const snapshot = this.liveSnapshotOf(binding);
+    if (snapshot) void this.save(binding, snapshot, 'quest', false);
+  }
+
+  /** Every save of a character goes through here: a committed one confirms its XP marks (M6.1). */
+  private save(
+    binding: Binding,
+    snapshot: CharacterSnapshot,
+    trigger: SaveTrigger,
+    leftWorld: boolean,
+  ): Promise<number> {
+    const { questXp: marks, record } = binding;
+    return this.saver.save(record.id, snapshot, trigger, leftWorld, () =>
+      marks.confirm(snapshot.questXp ?? []),
+    );
   }
 
   /**
@@ -2175,6 +2275,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       level,
       xp,
       sp,
+      ...questXpOf(binding), // M6.1
     };
   }
 
@@ -2356,6 +2457,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.events.handleTickReport(report); // M5.1
     this.world.handleTickReport(report); // M6.2
     this.npc.handleTickReport(report); // M6: after the inventory deltas of the step
+    this.quests.handleTickReport(report); // M6.1: likewise
     this.endLingers();
     this.projectPlayers();
     const mobsAlive = this.projectMobs();
@@ -2375,6 +2477,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.inventory.afterStep(); // M5
     this.events.afterStep(); // M5.1
     this.world.afterStep(); // M6.2
+    this.quests.afterStep(); // M6.1
     // P1.2: wake a drain waiting for this step's despawns, then maintenance and telemetry (a
     // drain started by this tick waits for the next step).
     const waiters = this.stepWaiters;
@@ -3024,9 +3127,13 @@ export function defineZoneRoom(input: ZoneRoomDeps) {
     ? input
     : { ...input, hotbars: createMemoryHotbarRepository() };
   // M6.2 (ADR 0040): likewise one discovery store per room definition.
-  const deps: ZoneRoomDeps = withBars.discoveries
+  const withWorld: ZoneRoomDeps = withBars.discoveries
     ? withBars
     : { ...withBars, discoveries: createMemoryDiscoveryRepository() };
+  // M6.1 (ADR 0051): and one quest store.
+  const deps: ZoneRoomDeps = withWorld.quests
+    ? withWorld
+    : { ...withWorld, quests: createMemoryQuestRepository() };
   const registry: ZoneRegistry = { room: null };
   deps.characterGate?.attach(() => registry.room); // M4.11
   return class BoundZoneRoom extends ZoneRoom {

@@ -2,6 +2,7 @@
  * Character persistence contract (M1). FROZEN for the build phase: the HTTP writer implements
  * it (Drizzle + in-memory for tests), the zone room writer consumes it.
  */
+import type { QuestRowKey } from './quests';
 
 /** One row of the `character` table in camelCase. */
 export interface CharacterRecord {
@@ -80,6 +81,12 @@ export interface CharacterStateUpdate {
   readonly sp?: number;
   /** True when the character left the world (sets `last_seen_at`). */
   readonly leftWorld: boolean;
+  /**
+   * M6.1 (ADR 0051, docs/milestones/M6.1.md §7.3): completions whose XP is inside `level`, `xp` and
+   * `sp` of this update for the first time. The update and `character_quest_done.xp_applied = true` of
+   * these keys are ONE transaction, only when the version matched. Absent or empty = plain update.
+   */
+  readonly questXp?: readonly QuestRowKey[];
 }
 
 export type SaveCharacterResult =

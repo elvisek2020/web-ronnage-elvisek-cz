@@ -2254,6 +2254,55 @@ assets:
     max_bytes: 20000
     notes: 'OGG → AAC (Safari)'
     process: { type: existing, sources: ['item_coins_03.ogg'] }
+  # M6.1 quests (sfx `quest_*`, content/audio.yaml): layered in the project, a little room added.
+  asset.ui_quest_accept:
+    file: audio/ui/quest_accept.m4a
+    kind: audio
+    pack: kenney_music_jingles
+    group: lazy
+    max_bytes: 20000
+    notes: 'with a short room, OGG → AAC (Safari)'
+    process: { type: existing, sources: ['Audio/Pizzicato jingles/jingles_PIZZI16.ogg'] }
+  asset.ui_quest_progress:
+    file: audio/ui/quest_progress.m4a
+    kind: audio
+    pack: kenney_interface_sounds
+    group: lazy
+    max_bytes: 14000
+    notes: 'with a short room, OGG → AAC (Safari)'
+    process: { type: existing, sources: ['Audio/glass_001.ogg'] }
+  asset.ui_quest_complete:
+    file: audio/ui/quest_complete.m4a
+    kind: audio
+    pack: kenney_music_jingles
+    group: lazy
+    max_bytes: 36000
+    notes: 'two jingles layered, with a room, OGG → AAC (Safari)'
+    process:
+      {
+        type: existing,
+        sources:
+          [
+            'Audio/Pizzicato jingles/jingles_PIZZI10.ogg',
+            'Audio/Steel jingles/jingles_STEEL10.ogg',
+          ],
+      }
+  asset.ui_quest_chapter:
+    file: audio/ui/quest_chapter.m4a
+    kind: audio
+    pack: kenney_music_jingles
+    group: lazy
+    max_bytes: 60000
+    notes: 'the same melody and once more a fourth higher, with a hall, OGG → AAC (Safari)'
+    process:
+      {
+        type: existing,
+        sources:
+          [
+            'Audio/Pizzicato jingles/jingles_PIZZI10.ogg',
+            'Audio/Steel jingles/jingles_STEEL10.ogg',
+          ],
+      }
   # Surfaces of the dialogue and trade windows (docs/milestones/M6-UI.md §17): own seeded noise.
   asset.ui_iron_plate:
     file: game/ui/iron_plate.webp
@@ -2450,3 +2499,15 @@ assets:
       <<: *kit
       source: 'Exports/glTF/CandleStick_Stand.gltf'
       simplify: 0.35
+  # M6.1: the chest of the light keepers (quest object `chest`, render/quest-models.ts).
+  asset.kit_chest:
+    file: game/town/kit_chest.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Chest_Wood.gltf'
+      simplify: 0.4

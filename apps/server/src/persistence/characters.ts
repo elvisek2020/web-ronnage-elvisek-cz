@@ -1,8 +1,13 @@
-import { and, asc, count, eq, isNull, sql } from 'drizzle-orm';
-import type { CharacterRecord, CharacterRepository, DeleteDecision } from '../characters/types';
+import { and, asc, count, eq, isNull, or, sql } from 'drizzle-orm';
+import type {
+  CharacterRecord,
+  CharacterRepository,
+  CharacterStateUpdate,
+  DeleteDecision,
+} from '../characters/types';
 import type { Db } from './db';
 import { isUniqueViolation, isUuid } from './pg-errors';
-import { account, character, characterHotbar, type Character } from './schema';
+import { account, character, characterHotbar, characterQuestDone, type Character } from './schema';
 
 /** M4.11 (migration 0013): the name key is unique among live characters only. */
 const NAME_UNIQUE_INDEX = 'character_name_key_live_uq';
@@ -31,6 +36,33 @@ export function toCharacterRecord(row: Character): CharacterRecord {
     version: row.version,
     createdAt: row.createdAt,
   };
+}
+
+/** The guarded UPDATE of `saveState`: the new version, undefined when the version did not match. */
+async function writeState(
+  executor: Pick<Db, 'update'>,
+  update: CharacterStateUpdate,
+): Promise<number | undefined> {
+  const [saved] = await executor
+    .update(character)
+    .set({
+      zoneId: update.zoneId,
+      x: update.x,
+      z: update.z,
+      heading: update.heading,
+      hp: update.hp,
+      mp: update.mp,
+      // M4: absent = column unchanged (callers written before M4).
+      ...(update.level === undefined ? {} : { level: update.level }),
+      ...(update.xp === undefined ? {} : { xp: update.xp }),
+      ...(update.sp === undefined ? {} : { sp: update.sp }),
+      updatedAt: sql`now()`,
+      ...(update.leftWorld ? { lastSeenAt: sql`now()` } : {}),
+      version: sql`${character.version} + 1`,
+    })
+    .where(and(eq(character.id, update.characterId), eq(character.version, update.expectedVersion)))
+    .returning({ version: character.version });
+  return saved?.version;
 }
 
 /** Drizzle implementation of CharacterRepository (docs/milestones/M1.md §4). */
@@ -114,28 +146,33 @@ export function createCharacterRepository(db: Db): CharacterRepository {
 
     async saveState(update) {
       if (!isUuid(update.characterId)) return { ok: false, reason: 'not_found' };
-      const [saved] = await db
-        .update(character)
-        .set({
-          zoneId: update.zoneId,
-          x: update.x,
-          z: update.z,
-          heading: update.heading,
-          hp: update.hp,
-          mp: update.mp,
-          // M4: absent = column unchanged (callers written before M4).
-          ...(update.level === undefined ? {} : { level: update.level }),
-          ...(update.xp === undefined ? {} : { xp: update.xp }),
-          ...(update.sp === undefined ? {} : { sp: update.sp }),
-          updatedAt: sql`now()`,
-          ...(update.leftWorld ? { lastSeenAt: sql`now()` } : {}),
-          version: sql`${character.version} + 1`,
-        })
-        .where(
-          and(eq(character.id, update.characterId), eq(character.version, update.expectedVersion)),
-        )
-        .returning({ version: character.version });
-      if (saved) return { ok: true, version: saved.version };
+      const { characterId, questXp = [] } = update;
+      const version =
+        questXp.length === 0
+          ? await writeState(db, update)
+          : // M6.1 (ADR 0051): the level that contains the XP and its marks are one transaction.
+            await db.transaction(async (tx) => {
+              const saved = await writeState(tx, update);
+              if (saved === undefined) return undefined;
+              await tx
+                .update(characterQuestDone)
+                .set({ xpApplied: true })
+                .where(
+                  and(
+                    eq(characterQuestDone.characterId, characterId),
+                    or(
+                      ...questXp.map(({ questId, period }) =>
+                        and(
+                          eq(characterQuestDone.questId, questId),
+                          eq(characterQuestDone.period, period),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              return saved;
+            });
+      if (version !== undefined) return { ok: true, version };
 
       const [exists] = await db
         .select({ id: character.id })

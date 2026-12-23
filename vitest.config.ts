@@ -1,4 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { ronnageQuests } from './apps/client/vite-quests.ts';
 
 /** One Vitest project per workspace package; run a single one with `vitest run --project <name>`. */
 const projects = [
@@ -18,10 +20,14 @@ const projects = [
   { name: 'eslint-config', dir: 'tools/eslint-config' },
 ] as const;
 
+/** M6.1: tests of the client read the real quest catalog (null without `pnpm content:build`). */
+const bundlePath = fileURLToPath(new URL('content/dist/content.bundle.json', import.meta.url));
+
 export default defineConfig({
   test: {
     passWithNoTests: true,
     projects: projects.map(({ name, dir }) => ({
+      ...(name === 'client' ? { plugins: [ronnageQuests(bundlePath, { optional: true })] } : {}),
       test: {
         name,
         include: [`${dir}/src/**/*.test.ts`, `${dir}/test/**/*.test.ts`, `${dir}/*.test.js`],

@@ -1,6 +1,6 @@
 import type { WorldGuideZone } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
-import { RESPAWN_WATCH_MS, TravelModel } from './travel-model';
+import { nearestTo, RESPAWN_WATCH_MS, TravelModel } from './travel-model';
 
 const ZONE: WorldGuideZone = {
   areas: [
@@ -187,5 +187,16 @@ describe('TravelModel respawn line', () => {
     expect(m.respawnArrival(60, 140, 1100, spawn)).toBeNull();
     m.respawned(2000);
     expect(m.respawnArrival(393, 405, 2000 + RESPAWN_WATCH_MS + 1, spawn)).toBeNull();
+  });
+});
+
+describe('nearestTo (M6.1)', () => {
+  it('finds the stone from which a quest is nearest', () => {
+    const stones = [
+      { id: 'a', x: 0, z: 0 },
+      { id: 'b', x: 100, z: 0 },
+    ];
+    expect(nearestTo({ x: 70, z: 10 }, stones)?.id).toBe('b');
+    expect(nearestTo({ x: 70, z: 10 }, [])).toBeNull();
   });
 });

@@ -111,6 +111,11 @@ describe('parseClientMessage', () => {
       total: 6,
     },
     shop_buyback: { npcId: 'npc.herbalist_vesna', entryId: '12-0' },
+    // M6.1
+    quest_accept: { npcId: 'npc.reeve_matej', questId: 'quest.first_steps' },
+    quest_turn_in: { npcId: 'npc.reeve_matej', questId: 'quest.first_steps' },
+    quest_abandon: { questId: 'quest.first_steps' },
+    quest_use: { objectId: 'wild_thyme' },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {

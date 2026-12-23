@@ -1,0 +1,59 @@
+import type { EntityId, EventBus, SimContext } from '../../core';
+import { registerDialogueFacts } from '../npc';
+import { QuestLog } from './components';
+import { CLOSED_LOG, openLogOf } from './log';
+import { creditKill, settleAll } from './progress';
+import { turnInCommitted, turnInFailed, turnInReloaded } from './turn-in';
+import type { SimQuestUseEndReason } from './types';
+import { interruptUse } from './use';
+
+/**
+ * M6.1.md §6. A player that enters gets a closed log (`quests.restore` opens it). Kills come from
+ * `loot.kill_shares`, talks from `npc.talked`, the outcome of a hand-in from `inventory`. A channel at
+ * an object ends like a waystone channel (`travel/subscriptions.ts`), and also when one starts.
+ */
+export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
+  const { world, content } = ctx;
+  if (!content.quests) return;
+
+  registerDialogueFacts(world, (_ctx, entity) => {
+    const log = openLogOf(world, entity);
+    return log ? { questsDone: log.done, questsActive: log.active } : {};
+  });
+  bus.on('presence.player_entered', ({ entity }) => {
+    if (world.exists(entity)) world.add(entity, QuestLog, CLOSED_LOG);
+  });
+  bus.on('loot.kill_shares', (kill) => creditKill(ctx, kill));
+  bus.on('npc.talked', ({ entity }) => settleAll(ctx, entity));
+  bus.on('inventory.committed', ({ mutation }) => turnInCommitted(ctx, mutation));
+  bus.on('inventory.mutation_failed', ({ mutation, reason }) => {
+    turnInFailed(ctx, mutation, reason);
+  });
+  bus.on('inventory.reloaded', ({ entity }) => turnInReloaded(ctx, entity));
+
+  const end = (reason: Exclude<SimQuestUseEndReason, 'done'>) => (event: { entity: EntityId }) => {
+    interruptUse(ctx, event.entity, reason);
+  };
+  const attacked = end('attacked');
+  bus.on('movement.started', end('moved'));
+  bus.on('movement.steer_intent', end('moved'));
+  bus.on('movement.stop_requested', end('moved'));
+  bus.on('combat.auto_attack_started', end('action'));
+  bus.on('skills.cast_started', end('action'));
+  bus.on('skills.used', end('action'));
+  bus.on('travel.started', end('action'));
+  // The last hit ends it as `died`.
+  bus.on('vitals.damaged', ({ entity, hp }) => {
+    if (hp > 0) attacked({ entity });
+  });
+  bus.on('combat.attack_resolved', ({ dst }) => attacked({ entity: dst }));
+  bus.on('skills.hit', ({ dst }) => attacked({ entity: dst }));
+  bus.on('effects.applied', ({ entity, source, kind }) => {
+    if ((kind === 'debuff' || kind === 'dot') && source !== entity) attacked({ entity });
+  });
+  bus.on('vitals.died', end('died'));
+  bus.on('rest.sit_changed', ({ entity, sitting }) => {
+    if (sitting) interruptUse(ctx, entity, 'sat');
+  });
+  bus.on('gm.teleported', end('cancelled'));
+}

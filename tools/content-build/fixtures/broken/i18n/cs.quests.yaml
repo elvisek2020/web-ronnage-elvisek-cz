@@ -1,0 +1,142 @@
+# M6.1: the keys code requires, so that only the intended problems of this fixture are reported.
+ui.quests:
+  needed_item: Potřebuješ na úkol
+  title: Úkoly
+  close: Zavřít úkoly
+  tab:
+    main: Příběh
+    side: Vedlejší
+    contracts: Zakázky
+    done: Splněné
+  filter:
+    region: Jen tady v kraji
+    ready: K odevzdání
+  kind:
+    main: Příběh
+    side: Vedlejší úkol
+    contract: Denní zakázka
+    group: Pro skupinu
+    rare: Vzácný lov
+  chapter: '{n}. kapitola'
+  chapter_progress: '{done} z {total}'
+  chapter_unknown: Zatím neznámá kapitola
+  chapter_from: od úrovně {level}
+  accept: Přijmout úkol
+  not_now: Teď ne
+  complete: Dokončit
+  not_yet: Ještě ne
+  abandon: Zahodit
+  abandon_confirm: Zahodit úkol? Dosavadní postup se ztratí.
+  abandon_keep: Nechat
+  track: Sledovat
+  untrack: Nesledovat
+  show_on_map: Ukázat na mapě
+  reward: Odměna
+  reward_choose: Jedna věc na výběr
+  choose_reward: Vyber si odměnu
+  objectives: Co je potřeba
+  objectives_done: Co bylo potřeba
+  level: Úroveň {level}
+  from_level: Od úrovně {level}
+  from: Zadává {npc}
+  next: 'Další úkol: {quest}'
+  turn_in: 'Vrať se: {name}'
+  turn_in_other: 'Ohlas se: {name}'
+  ready_row: Hotovo. Čeká na tebe {name}.
+  state:
+    done: Splněno
+    next: Čeká na předchozí
+  tag:
+    new: Nový úkol
+    ready: Odevzdat
+    active: Rozdělané
+    daily: Zakázka dne
+    level: úr. {level}
+  xp_word: zkušeností
+  gold_word: '{gold, plural, one {zlaťák} few {zlaťáky} other {zlaťáků}}'
+  pieces: '{count, plural, one {# kus} few {# kusy} other {# kusů}}'
+  distance: '{meters, number} m'
+  more: '{count, plural, one {+# další} few {+# další} other {+# dalších}}'
+  resets_in: Nové zakázky za {hours} h {minutes} min
+  contracts_left: 'Dnes ještě: {count}'
+  empty: Žádný rozdělaný úkol
+  empty_hint: Nad hlavou lidí, kteří tě potřebují, visí lipový list.
+  story_next: Příběh pokračuje
+  completed: Úkol splněn
+  chapter_done: Kapitola dokončena
+  choice_hint: výběr
+  track_full: Sledovat jde nejvýš čtyři úkoly.
+  dir:
+    north: na sever
+    north_east: na severovýchod
+    east: na východ
+    south_east: na jihovýchod
+    south: na jih
+    south_west: na jihozápad
+    west: na západ
+    north_west: na severozápad
+  here: jsi na místě
+  nearest_stone: 'Odtud je nejblíž: {goal}'
+  # M6.1 keys that ui-final/cs.ui.yaml does not have
+  or: '{a} nebo {b}'
+  count: '{have, number}/{need, number}'
+  progress: '{name} {have, number}/{need, number}'
+  talk: 'Promluv: {name}'
+  waystone: 'Dotkni se kamene: {name}'
+  deliver: 'Přines: {name}'
+  heard: Vyřízeno
+  go_on: Dál
+  taken: Úkol přijat
+  set_off: Vyrazit
+  contract_done: Zakázka splněna. Tady je odměna, přesně podle dohody.
+  open_bag: Otevřít batoh
+  story_from: Příběh pokračuje od úrovně {level}
+  story_end: Příběh prozatím končí. Zakázky ale nikdy.
+  story_done: Příběh dokončen
+  story_done_line: Devět kamenů, jeden hlas. Hlídka zase bdí.
+  list_offers: K převzetí
+  take_from: 'Přijmeš u: {npc}'
+  next_step: Co dál
+  kill: 'Poraz: {name}'
+  chapter_next: 'Pokračuje {n}. kapitola: {name}'
+  tracked_title: Sledované úkoly
+  done_total: '{count, plural, one {# splněný úkol} few {# splněné úkoly} other {# splněných úkolů}}'
+  done_reward: Získaná odměna
+  unavailable: Úkoly se teď nedaří načíst. Zkoušíme to znovu.
+  legend: Lidé s úkolem
+  legend_easy: I snadné úkoly
+  done_pick: Splněné úkoly zůstávají zapsané
+  done_pick_hint: Vlevo je seznam, nejnovější nahoře.
+  offered_by: '{npc}, {place}'
+  log_accept: 'Nový úkol: {name}'
+  log_ready: 'Hotovo: {name}'
+  log_complete: 'Splněno: {name}'
+  log_abandon: 'Zahozeno: {name}'
+ui.hud_menu.quests: Úkoly
+ui.keybind.action.quest_journal: Úkoly
+error:
+  quest_unavailable: Úkoly se teď nedaří načíst, zkus to za chvíli.
+  quest_unknown_quest: Tenhle úkol neexistuje.
+  quest_no_session: Nejdřív toho člověka oslov.
+  quest_wrong_npc: S tímhle úkolem ti pomůže někdo jiný.
+  quest_already_active: Tenhle úkol už máš rozdělaný.
+  quest_already_done: Tenhle úkol už máš za sebou.
+  quest_level_too_low: Přijď znovu na úrovni {level}.
+  quest_level_too_high: Tyhle zakázky nech slabším.
+  quest_wrong_class: Tenhle úkol je pro jiné povolání.
+  quest_requires: Nejdřív dokonči předchozí úkol.
+  quest_not_today: Tahle zakázka dnes na tabuli není.
+  quest_daily_limit: Dnešní zakázky máš vyčerpané. Nové budou ráno.
+  quest_log_full: Víc úkolů se do seznamu nevejde. Nějaký dokonči nebo zahoď.
+  quest_not_active: Tenhle úkol nemáš rozdělaný.
+  quest_not_ready: Ještě není všechno hotové.
+  quest_choice_required: Vyber si odměnu.
+  quest_choice_invalid: Tuhle odměnu si vybrat nejde.
+  quest_missing_items: V batohu chybí potřebné věci.
+  quest_bag_full: 'V batohu chybí {slots, plural, one {# volné místo} few {# volná místa} other {# volných míst}}. Odměna na tebe počká.'
+  quest_busy: Chvilku strpení, předchozí změna se ještě ukládá.
+  quest_failed: Odevzdání se nepovedlo, zkus to znovu. Nic se neztratilo.
+  quest_sitting: Nejdřív vstaň.
+  quest_in_combat: Teď ne, probíhá boj.
+  quest_too_far: Pojď blíž.
+  quest_not_needed: Tady teď nic nepotřebuješ.

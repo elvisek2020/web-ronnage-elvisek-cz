@@ -50,7 +50,7 @@ export interface AutoCommitInventory {
   snapshotOf(characterId: string): InventorySnapshot | undefined;
   /**
    * Every claim key the fake DB committed (`run:<lootId>`, M5.1 `event:<runId>:<characterId>`,
-   * M6 `buyback:<entryId>`), in commit order.
+   * M6 `buyback:<entryId>`, M6.1 `quest:<characterId>:<questId>|<period>`), in commit order.
    */
   lootKeys(): readonly string[];
   /** Counters for summaries. */
@@ -188,7 +188,10 @@ export function autoCommitInventory(
         : // M6: a buy-back claims its entry, so it can be taken back at most once (ADR 0050).
           mutation.shop?.entryId !== undefined
           ? `buyback:${mutation.shop.entryId}`
-          : null;
+          : // M6.1: the done row of a completion (primary key character, quest, period; ADR 0051).
+            mutation.quest
+            ? `quest:${characterId}:${mutation.quest.questId}|${mutation.quest.period}`
+            : null;
     if (lootKey !== null && keys.has(lootKey)) return reject('already_claimed');
     const made = new Map<number, string>();
     const result = applyInventoryOps(current, mutation.ops, {

@@ -55,7 +55,8 @@ describe('WorldKeys presses', () => {
     // M5: the presses are performed by input/inventory-keys.ts (own listener).
     expect(pressOf('KeyG')).toEqual(['pickup']);
     expect(pressOf('KeyI')).toEqual(['inventory']);
-    expect(pressOf('KeyJ')).toEqual([]);
+    // M6.1: `J` belongs to the window „Úkoly“ (inventory-keys.ts), `U` to nobody.
+    expect(pressOf('KeyU')).toEqual([]);
   });
 
   it('follows rebinding at once', () => {

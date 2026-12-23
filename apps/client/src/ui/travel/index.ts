@@ -14,8 +14,9 @@ import type { MessageParams, Translate } from '../../i18n/translator';
 import { watchWorldMessages, type WorldMessageRoom } from '../../net/world-messages';
 import { zoneGuideOf } from '../../world-guide';
 import { isRegionArea } from '../nav/area-tracker';
-import { TravelModel, type TravelText } from './travel-model';
-import { createTravelUi, type TravelPanelStone } from './travel-ui';
+import type { QuestGoal } from '../nav/quest-map';
+import { nearestTo, TravelModel, type TravelText } from './travel-model';
+import { createTravelUi, type DiscoveryToastView, type TravelPanelStone } from './travel-ui';
 
 export { TravelModel } from './travel-model';
 
@@ -40,6 +41,8 @@ export interface WorldTravelOptions {
   t: Translate;
   /** The world HUD element (the panel, bar, veil and toasts are appended to it). */
   host: HTMLElement;
+  /** M6.1: right column of the HUD (`WorldHud.rightColumn`) for the waystone panel. */
+  column?: HTMLElement;
   guide: WorldGuide | null;
   /** Sends `waystone_travel {to, seq}`; false when nothing was sent. */
   send(to: string): boolean;
@@ -57,6 +60,13 @@ export interface WorldTravelOptions {
    * and the window buttons follow). Without it the nav HUD opens it directly.
    */
   openMap?(): void;
+  /**
+   * M6.1: a discovery waits for its turn at the top of the screen (`ui/quests/quests-ui.ts`);
+   * `showDiscovery` then draws the oldest one that waits. Without it the toast shows at once.
+   */
+  announceDiscovery?(name: string): void;
+  /** M6.1: where the tracked quests go on: the known stone nearest to it carries the mark. */
+  questGoal?(from: { x: number; z: number }): QuestGoal | null;
   selfPose(): { x: number; z: number } | null;
   /** Current text of the `map` key. */
   mapKey(): string;
@@ -76,6 +86,9 @@ export interface WorldTravel {
   /** False hides the panel (game menu open, world hidden). */
   setActive(active: boolean): void;
   readonly model: TravelModel | null;
+  /** M6.1: the turn of the oldest waiting discovery, and its end. */
+  showDiscovery(): void;
+  hideDiscovery(): void;
   destroy(): void;
 }
 
@@ -89,6 +102,8 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
   let active = true;
   let destroyed = false;
   let dead = false;
+  /** M6.1: discoveries whose turn has not come yet. */
+  const waiting: DiscoveryToastView[] = [];
 
   const ui = createTravelUi({
     t,
@@ -99,7 +114,11 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       else options.nav.toggleMap();
     },
   });
-  options.host.append(...ui.elements);
+  for (const element of ui.elements) {
+    // M6.1: the panel leads the right column, the tracked quests stand under it.
+    const column = element.classList.contains('travel-panel') ? options.column : undefined;
+    (column ?? options.host).append(element);
+  }
 
   const say = (text: TravelText) => options.notice(text.key, text.params);
 
@@ -126,7 +145,11 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       return;
     }
     const left = model.cooldownLeft(now());
+    const pose = options.selfPose();
+    const goal = (pose && options.questGoal?.(pose)) ?? null;
+    const nearest = goal && nearestTo(goal, model.knownStones());
     const stones: TravelPanelStone[] = model.stones.map((stone) => ({
+      ...(goal && stone === nearest ? { quest: { kind: goal.kind, goal: goal.goal } } : {}),
       id: stone.id,
       name: t(stone.nameKey),
       levels: regionLevels(stone.x, stone.z),
@@ -193,7 +216,11 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       const shown = model.found(message);
       pushDiscoveries();
       if (!shown) return;
-      ui.toast({ kind: shown.kind, name: shown.name, text: shown.toast });
+      const toast = { kind: shown.kind, name: shown.name, text: shown.toast };
+      if (options.announceDiscovery) {
+        waiting.push(toast);
+        options.announceDiscovery(shown.name);
+      } else ui.toast(toast);
       options.journal({
         i18nKey: shown.journal.key,
         ...(shown.journal.params ? { params: shown.journal.params } : {}),
@@ -266,6 +293,11 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       if (room && !destroyed) stopWatch = watchWorldMessages(room, handlers);
     },
     travelTo,
+    showDiscovery() {
+      const next = waiting.shift();
+      if (next) ui.toast(next);
+    },
+    hideDiscovery: () => ui.hideToast(),
     setDead(next) {
       if (next === dead) return;
       const wasDead = dead;

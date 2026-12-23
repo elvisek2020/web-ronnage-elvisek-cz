@@ -88,6 +88,9 @@ export const CONTOUR: Rgb = hex('#5b4630');
 
 /** Fog of unexplored cells on the atlas: unpainted paper (alpha in the colour). */
 export const ATLAS_FOG_COLOR = 'rgba(214, 199, 166, 0.93)';
+/** M6.1: land the painter has not reached yet: the fog without holes. */
+export const ATLAS_UNPAINTED = 'rgb(214, 199, 166)';
+export const ATLAS_UNPAINTED_CLEAR = 'rgba(214, 199, 166, 0)';
 /** Area outside the zone (the canvas never shows it, the frame may). */
 export const ATLAS_OUTSIDE = '#1f2328';
 

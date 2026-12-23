@@ -4,7 +4,8 @@
  * since M4.7 (docs/milestones/M4.7.md §6.6), resolved player reports
  * (PLAYER_REPORT_RETENTION_DAYS), since P1.2 (docs/milestones/P1.2.md §5.4), heat map rows
  * (`telemetry_heat`, TELEMETRY_RETENTION_DAYS) and, since M5 (docs/milestones/M5.md §6.8,
- * ADR 0028), loot claims (LOOT_CLAIM_RETENTION_DAYS; the item ledger is never deleted). index.ts
+ * ADR 0028), loot claims (LOOT_CLAIM_RETENTION_DAYS; the item ledger is never deleted), since M6.1
+ * (ADR 0051) paid daily contracts (QUEST_DAILY_RETENTION_DAYS; finished quests stay). index.ts
  * starts it after the database is migrated and stops it on shutdown.
  */
 import type { PasswordResetRepository } from './auth/types';
@@ -12,6 +13,7 @@ import type { BugReportRepository } from './bug-reports/types';
 import { loggableError, type Logger } from './logger';
 import type { ServerMetrics } from './metrics';
 import type { ModerationRepository } from './moderation/types';
+import type { QuestRepository } from './characters/quests';
 import type { TelemetryHeatRepository } from './telemetry/types';
 
 /** Used/expired reset tokens are kept this long after `used_at`/`expires_at` (debugging), then deleted. */
@@ -43,6 +45,10 @@ export interface HousekeepingDeps {
   readonly lootClaims?: { deleteOlderThan(before: Date): Promise<number> };
   /** LOOT_CLAIM_RETENTION_DAYS (required with `lootClaims`). */
   readonly lootClaimRetentionDays?: number;
+  /** M6.1: finished daily contracts whose XP is paid. Optional: without it the step is skipped. */
+  readonly quests?: Pick<QuestRepository, 'deleteContractsBefore'>;
+  /** QUEST_DAILY_RETENTION_DAYS (required with `quests`). */
+  readonly questDailyRetentionDays?: number;
   /** HOUSEKEEPING_INTERVAL_S × 1000. */
   readonly intervalMs: number;
   /** Wall clock in epoch ms. */
@@ -59,6 +65,8 @@ export interface HousekeepingResult {
   readonly telemetryHeatDeleted: number;
   /** M5: loot claims older than LOOT_CLAIM_RETENTION_DAYS (0 without `lootClaims`). */
   readonly lootClaimsDeleted: number;
+  /** M6.1: paid contracts older than QUEST_DAILY_RETENTION_DAYS (0 without `quests`). */
+  readonly questContractsDeleted: number;
 }
 
 export interface Housekeeping {
@@ -66,7 +74,8 @@ export interface Housekeeping {
    * One pass: `bugReports.deleteOlderThan(now − retentionDays)`, `passwordResets.deleteStale(now −
    * RESET_TOKEN_GRACE_MS)`, `playerReports.deleteResolvedReportsBefore(now −
    * playerReportRetentionDays)` and, when configured, `telemetryHeat.deleteOlderThan(now −
-   * telemetryRetentionDays)` and `lootClaims.deleteOlderThan(now − lootClaimRetentionDays)`;
+   * telemetryRetentionDays)` and `lootClaims.deleteOlderThan(now − lootClaimRetentionDays)`
+   * and `quests.deleteContractsBefore(day of now − questDailyRetentionDays)`;
    * counts `housekeepingDeleted{kind}` and `housekeepingRuns{result}`;
    * logs info with the counts when anything was deleted. A failing step is logged (`error`) and
    * does not stop the other steps; the promise never rejects. A call while a pass is running
@@ -84,7 +93,12 @@ export interface Housekeeping {
 export const HOUSEKEEPING_FIRST_RUN_DELAY_MS = 60_000;
 
 type Step =
-  'bug_report' | 'password_reset_token' | 'player_report' | 'telemetry_heat' | 'loot_claim';
+  | 'bug_report'
+  | 'password_reset_token'
+  | 'player_report'
+  | 'telemetry_heat'
+  | 'loot_claim'
+  | 'quest_contract';
 
 const NOTHING_DELETED: HousekeepingResult = {
   bugReportsDeleted: 0,
@@ -92,6 +106,7 @@ const NOTHING_DELETED: HousekeepingResult = {
   playerReportsDeleted: 0,
   telemetryHeatDeleted: 0,
   lootClaimsDeleted: 0,
+  questContractsDeleted: 0,
 };
 
 export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
@@ -120,6 +135,11 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
   const lootClaimRetentionDays = deps.lootClaimRetentionDays ?? 0;
   if (lootClaims && !(lootClaimRetentionDays > 0)) {
     throw new RangeError(`loot claim retention must be > 0 days, got ${lootClaimRetentionDays}`);
+  }
+  const quests = deps.quests;
+  const questRetentionDays = deps.questDailyRetentionDays ?? 0;
+  if (quests && !(questRetentionDays > 0)) {
+    throw new RangeError(`quest contract retention must be > 0 days, got ${questRetentionDays}`);
   }
 
   let inFlight: Promise<HousekeepingResult> | null = null;
@@ -165,12 +185,21 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
             lootClaims.deleteOlderThan(new Date(nowMs - lootClaimRetentionDays * DAY_MS)),
           )
         : 0;
+      const questContracts = quests
+        ? await step('quest_contract', () =>
+            // Contract days are local dates; at this distance the UTC date is as good.
+            quests.deleteContractsBefore(
+              new Date(nowMs - questRetentionDays * DAY_MS).toISOString().slice(0, 10),
+            ),
+          )
+        : 0;
       const ok =
         bugReports !== null &&
         resetTokens !== null &&
         playerReports !== null &&
         heat !== null &&
-        lootClaimsDeleted !== null;
+        lootClaimsDeleted !== null &&
+        questContracts !== null;
       metrics.housekeepingRuns.inc({ result: ok ? 'ok' : 'error' });
       const result: HousekeepingResult = {
         bugReportsDeleted: bugReports ?? 0,
@@ -178,13 +207,15 @@ export function startHousekeeping(deps: HousekeepingDeps): Housekeeping {
         playerReportsDeleted: playerReports ?? 0,
         telemetryHeatDeleted: heat ?? 0,
         lootClaimsDeleted: lootClaimsDeleted ?? 0,
+        questContractsDeleted: questContracts ?? 0,
       };
       if (
         result.bugReportsDeleted > 0 ||
         result.resetTokensDeleted > 0 ||
         result.playerReportsDeleted > 0 ||
         result.telemetryHeatDeleted > 0 ||
-        result.lootClaimsDeleted > 0
+        result.lootClaimsDeleted > 0 ||
+        result.questContractsDeleted > 0
       ) {
         logger.info(result, 'housekeeping deleted stale rows');
       } else {

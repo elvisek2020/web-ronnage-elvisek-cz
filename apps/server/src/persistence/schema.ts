@@ -21,6 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { StoredQuestProgress } from '../characters/quests';
 
 export const account = pgTable(
   'account',
@@ -197,7 +198,7 @@ export const LEDGER_REASONS = [
   'starter_kit',
   // M5.1 (ADR 0033, migration 0010_m5_1_events).
   'event_reward',
-  // M6 (ADR 0050, migration 0014_m6_shop); `quest_reward` is written by M6.1 only.
+  // M6 (ADR 0050, migration 0014_m6_shop); `quest_reward` is a hand-in of M6.1 (ADR 0051).
   'shop_buy',
   'shop_sell',
   'shop_buyback',
@@ -659,6 +660,63 @@ export const characterDiscovery = pgTable(
   ],
 );
 
+/**
+ * M6.1 (ADR 0051, docs/milestones/M6.1.md §7.1): running quests and contracts of a character. Written
+ * behind by the room (`QuestRepository.saveActive`), deleted by the hand-in transaction or when the
+ * player abandons the quest. Ids of quests that left the content stay and are ignored.
+ */
+export const characterQuest = pgTable(
+  'character_quest',
+  {
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    /** `quest.*` or `contract.*`. */
+    questId: text('quest_id').notNull(),
+    /** Contracts: day of acceptance `YYYY-MM-DD`; quests: ''. */
+    period: text('period').notNull().default(''),
+    stage: smallint('stage').notNull().default(0),
+    /** `encodeQuestProgress` (characters/quests.ts). */
+    progress: jsonb('progress').$type<StoredQuestProgress>().notNull().default({}),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.characterId, table.questId] }),
+    check('character_quest_id_ck', sql`char_length(${table.questId}) between 3 and 64`),
+    check('character_quest_period_ck', sql`${table.period} ~ '^(|\\d{4}-\\d{2}-\\d{2})$'`),
+    check('character_quest_stage_ck', sql`${table.stage} between 0 and 7`),
+  ],
+);
+
+/**
+ * M6.1: finished quests (`period` '') and contracts. Inserted only by the InventoryService together
+ * with the reward: the primary key is what makes a completion happen once. `xp_applied` turns true in
+ * the character save that contains the XP; an unpaid row is paid at the next join (ADR 0051).
+ */
+export const characterQuestDone = pgTable(
+  'character_quest_done',
+  {
+    characterId: uuid('character_id')
+      .notNull()
+      .references(() => character.id, { onDelete: 'cascade' }),
+    questId: text('quest_id').notNull(),
+    period: text('period').notNull().default(''),
+    xp: integer('xp').notNull(),
+    sp: integer('sp').notNull(),
+    xpApplied: boolean('xp_applied').notNull().default(false),
+    /** `item_ledger.tx_id` of the reward. */
+    txId: uuid('tx_id').notNull(),
+    completedAt: timestamp('completed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.characterId, table.questId, table.period] }),
+    index('character_quest_done_unpaid_idx')
+      .on(table.characterId)
+      .where(sql`not ${table.xpApplied}`),
+  ],
+);
+
 /** M5.1: actions of the operator request queue (`event_request.action`). */
 export const EVENT_REQUEST_ACTIONS = ['start', 'stop', 'xp'] as const;
 export type EventRequestAction = (typeof EVENT_REQUEST_ACTIONS)[number];
@@ -765,5 +823,7 @@ export type NewItemLedger = typeof itemLedger.$inferInsert;
 export type LootClaim = typeof lootClaim.$inferSelect;
 export type CharacterHotbarRow = typeof characterHotbar.$inferSelect;
 export type CharacterDiscoveryRow = typeof characterDiscovery.$inferSelect;
+export type CharacterQuestRow = typeof characterQuest.$inferSelect;
+export type CharacterQuestDoneRow = typeof characterQuestDone.$inferSelect;
 export type EventRun = typeof eventRun.$inferSelect;
 export type EventRequest = typeof eventRequest.$inferSelect;

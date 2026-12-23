@@ -4,7 +4,8 @@
  * `.combat-hud`, so it moves with the cluster), styled like the bar itself (key in the top-right
  * corner like the slot numbers) but smaller and iron-dark inside, so they never read as more skill
  * slots. M4.14 (ADR 0047): three of them, Postava (the one window with stats, figure and bag; gold
- * rim), Dovednosti and Mapa (a compass). A click opens or closes the same windows as the keys (C and
+ * rim), Dovednosti and Mapa (a compass); M6.1 adds Úkoly (a scroll, badge = quests to hand in)
+ * between the last two. A click opens or closes the same windows as the keys (C and
  * I, K, M); each button shows its bound key (unbound = no key) and has the game's own tooltip
  * ("Postava a inventář (C, I)", CSS on hover and keyboard focus, no native `title`; M4.13: above the
  * vitals row, which spans the buttons too); both follow rebinding. The character button also shows
@@ -17,10 +18,10 @@ import { el } from './dom';
 import { icon, type IconName } from './icons';
 import './styles/hud-layout.css';
 
-export type HudMenuItemId = 'character' | 'skills' | 'map';
+export type HudMenuItemId = 'character' | 'skills' | 'quests' | 'map';
 
-/** Buttons in DOM (= reading) order: Postava, Dovednosti, Mapa. */
-export const HUD_MENU_ITEMS: readonly HudMenuItemId[] = ['character', 'skills', 'map'];
+/** Buttons in DOM (= reading) order: Postava, Dovednosti, Úkoly, Mapa. */
+export const HUD_MENU_ITEMS: readonly HudMenuItemId[] = ['character', 'skills', 'quests', 'map'];
 
 /**
  * Key actions of each button (tooltip text, `aria-keyshortcuts`); the badge shows the first one.
@@ -29,6 +30,7 @@ export const HUD_MENU_ITEMS: readonly HudMenuItemId[] = ['character', 'skills', 
 export const HUD_MENU_KEY_ACTIONS: Readonly<Record<HudMenuItemId, readonly KeyActionId[]>> = {
   character: ['character', 'inventory'],
   skills: ['skill_book'],
+  quests: ['quest_journal'],
   map: ['map'],
 };
 
@@ -36,6 +38,7 @@ export const HUD_MENU_KEY_ACTIONS: Readonly<Record<HudMenuItemId, readonly KeyAc
 export const HUD_MENU_ICONS: Readonly<Record<HudMenuItemId, IconName>> = {
   character: 'person',
   skills: 'book',
+  quests: 'scroll',
   // Round 2: a compass, the folded map looked like the open book next to it.
   map: 'compass',
 };
@@ -92,6 +95,8 @@ export interface HudMenu {
   setKeys(bindings: KeyBindings): void;
   /** Bag fill on the character button ("12/40"); null hides it (no inventory yet). */
   setBagFill(fill: { used: number; total: number } | null): void;
+  /** M6.1: number on the button „Úkoly“ (quests to hand in), 0 hides it. */
+  setReadyQuests(count: number): void;
   /** `aria-pressed` and `.hud-menu__button--open` of one button. */
   setOpen(id: HudMenuItemId, open: boolean): void;
   /** The button element (tests, focus handling). */
@@ -110,6 +115,9 @@ export function createHudMenu(options: HudMenuOptions): HudMenu {
   const fill = el('span', { className: 'hud-menu__fill', attrs: { 'aria-hidden': 'true' } });
   fill.hidden = true;
   let fillText = '';
+  const ready = el('span', { className: 'hud-menu__ready', attrs: { 'aria-hidden': 'true' } });
+  ready.hidden = true;
+  let readyCount = 0;
   for (const id of HUD_MENU_ITEMS) {
     const label = t(hudMenuLabelKey(id));
     const badge = el('span', { className: 'hud-menu__key', attrs: { 'aria-hidden': 'true' } });
@@ -127,14 +135,14 @@ export function createHudMenu(options: HudMenuOptions): HudMenu {
           'aria-label': label,
           'aria-pressed': 'false',
           'data-testid': `hud-menu-${id}`,
-          // The character window plays its own open / close sounds.
-          ...(id === 'character' ? { 'data-ui-sound': 'off' } : {}),
+          // These windows play their own open / close sounds.
+          ...(id === 'character' || id === 'quests' ? { 'data-ui-sound': 'off' } : {}),
         },
       },
       icon(HUD_MENU_ICONS[id], 'icon hud-menu__icon'),
       el('span', { className: 'hud-menu__label', text: label }),
       badge,
-      id === 'character' ? fill : null,
+      id === 'character' ? fill : id === 'quests' ? ready : null,
       tip,
     );
     // A pointer click must not keep the focus (Space would press it again and world keys must
@@ -190,6 +198,12 @@ export function createHudMenu(options: HudMenuOptions): HudMenu {
       fill.hidden = text === '';
       fill.textContent = text;
       fill.classList.toggle('hud-menu__fill--full', next !== null && next.used >= next.total);
+    },
+    setReadyQuests(count) {
+      if (count === readyCount) return;
+      readyCount = count;
+      ready.hidden = count <= 0;
+      ready.textContent = String(count);
     },
     setOpen(id, open) {
       const node = buttonOf(id);

@@ -19,8 +19,15 @@
  * base once it is ready and shows the waystones; the area banner skips a repeated region
  * (`AreaAnnouncer`, the `valley` catch-all).
  */
-import type { NpcGuideEntry, WorldGuide, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
+import type {
+  NpcGuideEntry,
+  QuestHint,
+  WorldGuide,
+  WorldGuideArea,
+  ZoneScene,
+} from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
+import type { QuestMarkKind } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText } from '../../input/keymap';
 import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
@@ -29,6 +36,9 @@ import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { createWorldAtlas, type AtlasDot, type WorldAtlas } from '../atlas';
 import { isWaystoneKnown, nearestCompassWaystone } from '../atlas/atlas-model';
 import { el, type Screen } from '../dom';
+import type { AtlasThumbnailSource, QuestStore, QuestTarget } from '../../quests/contracts';
+import { shownMetres } from '../../quests/quest-target';
+import { createAtlasThumbnail, type ThumbnailHandle } from '../atlas/atlas-thumbnail';
 import type { OverlayHandle, OverlayHost } from '../overlay';
 import { createAreaBannerView } from './area-banner-view';
 import { AreaAnnouncer, areaSubtitle } from './area-tracker';
@@ -43,6 +53,13 @@ import { circleToWorld, clampToZone, distance } from './geometry';
 import { circleMarks, entityMarkStyle, minimapRadiusM, stepMinimapZoom } from './marks';
 import { createMinimapView } from './minimap-view';
 import { NavModel } from './nav-model';
+import {
+  peopleMarks,
+  questGoals,
+  trackedPlaces,
+  trackedQuests,
+  type QuestGoals,
+} from './quest-map';
 import { paintRaster } from './raster';
 import { minimapRasterSpec, RASTER_PX_PER_M } from './raster-spec';
 import { createZoneMapView, type ZoneMapDot, type ZoneMapView } from './zone-map-view';
@@ -98,6 +115,13 @@ export interface NavHudOptions {
   characterId: string;
   /** M6.2: a click on a known waystone in the atlas while standing at a known stone. */
   onTravel?: (waystoneId: string) => void;
+  /** M6.1: marks of people, goal of the first tracked quest, areas in the atlas. */
+  quests?: QuestStore;
+  /**
+   * M6.1: the banner of an entered area goes here (one queue with the other moments of the HUD) instead
+   * of the own one.
+   */
+  announceArea?: (title: string, subtitle: string | null) => void;
 }
 
 export interface NavHud extends Screen {
@@ -128,12 +152,26 @@ export interface NavHud extends Screen {
    * the HUD notices; nothing when no map is open.
    */
   showMapNotice(text: string): void;
+  /** M6.1 „Ukázat na mapě“: opens the atlas around this place and marks it. */
+  showOnMap(target: QuestTarget): void;
+  /** M6.1: the painted atlas as a small picture (window „Úkoly“), null until it is ready. */
+  readonly atlasThumbnail: AtlasThumbnailSource;
 }
 
 /** Nav tick period (≤ 10 Hz redraws, docs §7.3). */
 export const NAV_TICK_MS = 100;
 /** Fastest minimap redraw while the camera turns in rotating mode. */
 export const MINIMAP_TURN_MS = 33;
+
+const NO_GOALS: QuestGoals = { first: null, next: null };
+
+/** The area of a goal as a hint (one drawing for the minimap and the atlas). */
+function areaOf({ x, z, area }: QuestTarget): QuestHint {
+  if (area?.shape === 'rect') return { zone: '', ...area };
+  return area
+    ? { shape: 'circle', zone: '', x, z, radius: area.radius }
+    : { shape: 'point', zone: '', x, z };
+}
 
 function now(): number {
   return typeof performance === 'undefined' ? Date.now() : performance.now();
@@ -189,6 +227,12 @@ export function createNavHud(options: NavHudOptions): NavHud {
   let people: readonly NpcGuideEntry[] = [];
   const announcer = new AreaAnnouncer();
   let compassStoneId: string | null = null;
+  // M6.1: quests on the maps.
+  const { quests } = options;
+  let goals: QuestGoals = NO_GOALS;
+  let goalLabel = '';
+  let questMarks: ReadonlyMap<string, QuestMarkKind> = new Map();
+  let thumbnail: ThumbnailHandle | null = null;
 
   // --- views -------------------------------------------------------------------------------
 
@@ -251,6 +295,41 @@ export function createNavHud(options: NavHudOptions): NavHud {
     return null;
   };
 
+  /** Goals of the tracker lines, as often as the tracker itself: both show the same metres. */
+  const updateGoal = (pose: { x: number; z: number } | null) => {
+    // A log that is closed for a moment (a quick return) keeps the last picture.
+    if (!quests || !pose || quests.who() === null) return;
+    goals = questGoals(quests, pose);
+    if (!goals.next) return;
+    compass.setQuestMark(goals.next.kind);
+    if (goals.next.goal !== goalLabel) {
+      goalLabel = goals.next.goal;
+      compass.setMarkerTitle('quest', goalLabel);
+    }
+  };
+  const questsChanged = () => {
+    if (!quests || quests.who() === null) return;
+    goals = NO_GOALS;
+    questMarks = peopleMarks(
+      quests,
+      people.map(({ id }) => id),
+    );
+    showQuestsInAtlas();
+    lastTick = Number.NEGATIVE_INFINITY;
+  };
+  const showQuestsInAtlas = () => {
+    if (!quests || !atlas) return;
+    atlas.setQuests({
+      people: people.flatMap(({ id }) => {
+        const mark = quests.markOf(id);
+        return mark ? [[id, mark] as const] : [];
+      }),
+      places: trackedPlaces(quests),
+      tracked: trackedQuests(quests),
+    });
+  };
+  const unsubscribeQuests = quests?.subscribe(questsChanged);
+
   const updateCompass = (pose: { x: number; z: number } | null, bearing: number) => {
     lastCompassBearing = bearing;
     if (!ui.showCompass) return;
@@ -272,10 +351,13 @@ export function createNavHud(options: NavHudOptions): NavHud {
         );
       }
     }
-    const goal = source.destination();
-    if (goal && pose && distance(pose.x, pose.z, goal.x, goal.z) > COMPASS_ROUTE_MIN_M) {
-      markers.push({ id: 'route', x: goal.x, z: goal.z });
+    const walk = source.destination();
+    if (walk && pose && distance(pose.x, pose.z, walk.x, walk.z) > COMPASS_ROUTE_MIN_M) {
+      markers.push({ id: 'route', x: walk.x, z: walk.z });
     }
+    // M6.1: the first line of the tracker the character does not stand at.
+    const { next } = goals;
+    if (next) markers.push({ id: 'quest', x: next.x, z: next.z, metres: shownMetres(next.metres) });
     const targetId = source.targetId();
     const target = targetId === null ? null : findEntity(targetId);
     if (target && !target.dead) markers.push({ id: 'target', x: target.x, z: target.z });
@@ -299,6 +381,9 @@ export function createNavHud(options: NavHudOptions): NavHud {
       raster,
       rasterPxPerM,
       showNorth: ui.minimapRotate,
+      areas: [...new Set([goals.first, goals.next])].flatMap((goal) =>
+        goal?.area ? [areaOf(goal)] : [],
+      ),
       marks: (radiusPx) =>
         circleMarks({ ...view, radiusPx }, source.entities(), {
           selfLevel: source.selfLevel(),
@@ -308,6 +393,8 @@ export function createNavHud(options: NavHudOptions): NavHud {
           town: model.zoneGuide.town,
           destination: source.destination(),
           people,
+          questMarks,
+          goal: goals.next,
           waystones: (model.zoneGuide.waystones ?? []).map((stone) => ({
             id: stone.id,
             x: stone.x,
@@ -387,7 +474,9 @@ export function createNavHud(options: NavHudOptions): NavHud {
 
   const announce = (area: WorldGuideArea) => {
     const sub = areaSubtitle(area);
-    banner.show(t(area.nameKey), sub ? t(sub.key, sub.params) : null);
+    const subtitle = sub ? t(sub.key, sub.params) : null;
+    if (options.announceArea) options.announceArea(t(area.nameKey), subtitle);
+    else banner.show(t(area.nameKey), subtitle);
   };
 
   // M4.15: a jump behind the veil: where it started and the area to announce once it is over.
@@ -407,6 +496,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     }
     if (entered) areaBeforeJump = null;
     updateAreaLabel();
+    updateGoal(pose);
     updateCompass(pose, bearing);
     drawMinimap(pose, bearing);
     drawMap(pose);
@@ -524,8 +614,14 @@ export function createNavHud(options: NavHudOptions): NavHud {
     created.setDiscoveries(waystonesKnown, landmarksKnown);
     created.setNearWaystone(nearWaystoneId);
     atlas = created;
+    showQuestsInAtlas();
     void created.ready.then(() => {
-      if (atlas === created && !destroyed) useAtlasRaster();
+      if (atlas !== created || destroyed) return;
+      useAtlasRaster();
+      // M6.1: only the window „Úkoly“ wants the small picture.
+      if (!quests) return;
+      thumbnail?.dispose();
+      thumbnail = createAtlasThumbnail(created.baseCanvas(), scene.width_m, scene.depth_m);
     });
   };
 
@@ -599,6 +695,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     if (map && model.zone && model.zone.id !== zone.id) closeMap();
     model.setZone(zone, now());
     people = npcsOfZone(bakedNpcGuide(), zone.id);
+    questsChanged();
     // A null scene after a real one of the same zone (reconnect `welcome`) keeps the real raster.
     const keep = rasterZoneId === zone.id && rasterHasScene && scene === null;
     if (!keep && (rasterZoneId !== zone.id || scene !== null || raster === null)) {
@@ -657,6 +754,15 @@ export function createNavHud(options: NavHudOptions): NavHud {
       if (atlasHandle) atlas?.showNotice(text);
       else map?.view.showNotice(text);
     },
+    showOnMap(target) {
+      if (!atlas || destroyed) return;
+      if (!atlasHandle) openMap();
+      atlas.focusPlace(target);
+    },
+    atlasThumbnail: () => {
+      if (atlas && !atlas.painted) atlas.paintMore();
+      return thumbnail?.current() ?? null;
+    },
     zoomMinimap,
     setActive(next) {
       if (destroyed || next === active) return;
@@ -691,8 +797,11 @@ export function createNavHud(options: NavHudOptions): NavHud {
       destroyed = true;
       atlas?.dispose();
       atlas = null;
+      thumbnail?.dispose();
+      thumbnail = null;
       cancel();
       unsubscribe();
+      unsubscribeQuests?.();
       banner.destroy();
       minimap.destroy();
       model.flush(now());

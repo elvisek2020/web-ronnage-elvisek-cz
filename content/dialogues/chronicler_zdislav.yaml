@@ -2,6 +2,8 @@
 # changes; the shop row is first. Aliases are fine, YAML merge keys (<<) are not enabled.
 id: dialogue.chronicler_zdislav
 start:
+  # M6.1: once the story is over.
+  - { when: { quest_done: quest.ninth_voice }, node: after }
   - { when: { first_visit: true }, node: first }
   - { node: again }
 nodes:
@@ -13,5 +15,25 @@ nodes:
       - { id: barrows, kind: goto, node: barrows, text_key: npc_text.chronicler_zdislav.q_barrows }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.chronicler_zdislav.again, options: *hub }
+  # After the story he knows who plays: own rows, own answer.
+  after:
+    text_key: npc_text.chronicler_zdislav.after
+    options: &after
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - {
+          id: circle,
+          kind: goto,
+          node: circle_after,
+          text_key: npc_text.chronicler_zdislav.q_circle,
+        }
+      - {
+          id: barrows,
+          kind: goto,
+          node: barrows_after,
+          text_key: npc_text.chronicler_zdislav.q_barrows,
+        }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  circle_after: { text_key: npc_text.chronicler_zdislav.a_circle_after, options: *after }
+  barrows_after: { text_key: npc_text.chronicler_zdislav.a_barrows, options: *after }
   circle: { text_key: npc_text.chronicler_zdislav.a_circle, options: *hub }
   barrows: { text_key: npc_text.chronicler_zdislav.a_barrows, options: *hub }

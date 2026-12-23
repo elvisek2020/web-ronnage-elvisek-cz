@@ -20,6 +20,11 @@ describe('HUD rectangles for the world label fade (M4.11 polish)', () => {
       '.hud__version',
       '.hud-menu',
       '.travel-panel',
+      '.quest-window',
+      '.quest-tracker:not(.is-covered)',
+      '.quest-complete',
+      '.discovery-toast--in',
+      '.nav-banner--visible',
     ]) {
       expect(HUD_OCCLUDER_SELECTOR).toContain(piece);
     }

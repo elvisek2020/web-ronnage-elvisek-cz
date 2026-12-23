@@ -99,27 +99,31 @@ describe('InventoryController', () => {
     expect(s.sounds.pickup).toHaveBeenCalledTimes(1);
   });
 
-  it('M5.1: an event reward writes the Deník lines but no loot toast and no pickup sound', () => {
-    const s = setup();
-    s.controller.onInventoryDelta({
-      revision: 2,
-      reason: 'event_reward',
-      upserted: [{ ...draught, qty: 5 }],
-      removed: [],
-      currency: 30,
-      gained: [
-        { itemId: 'currency.gold', qty: 20 },
-        { itemId: 'item.test_draught', qty: 2 },
-      ],
-    });
-    expect(s.controller.model.currency).toBe(30);
-    expect(s.journal.map((entry) => entry.i18nKey)).toEqual([
-      'ui.loot.journal_currency',
-      'ui.loot.journal_item_qty',
-    ]);
-    expect(s.toasts).toEqual([]);
-    expect(s.sounds.pickup).not.toHaveBeenCalled();
-  });
+  // M6.1: the reward of a quest is shown by its completion moment.
+  it.each(['event_reward', 'quest_reward'] as const)(
+    'M5.1: %s writes the Deník lines but no loot toast and no pickup sound',
+    (reason) => {
+      const s = setup();
+      s.controller.onInventoryDelta({
+        revision: 2,
+        reason,
+        upserted: [{ ...draught, qty: 5 }],
+        removed: [],
+        currency: 30,
+        gained: [
+          { itemId: 'currency.gold', qty: 20 },
+          { itemId: 'item.test_draught', qty: 2 },
+        ],
+      });
+      expect(s.controller.model.currency).toBe(30);
+      expect(s.journal.map((entry) => entry.i18nKey)).toEqual([
+        'ui.loot.journal_currency',
+        'ui.loot.journal_item_qty',
+      ]);
+      expect(s.toasts).toEqual([]);
+      expect(s.sounds.pickup).not.toHaveBeenCalled();
+    },
+  );
 
   it('logs revision gaps and keeps the delta out', () => {
     const s = setup();

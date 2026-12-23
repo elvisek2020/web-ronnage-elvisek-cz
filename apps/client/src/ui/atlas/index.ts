@@ -6,6 +6,12 @@
 import { createWorldAtlasView } from './atlas';
 import type { CreateWorldAtlas } from './types';
 
-export type { AtlasDot, CreateWorldAtlas, WorldAtlas, WorldAtlasOptions } from './types';
+export type {
+  AtlasDot,
+  AtlasQuests,
+  CreateWorldAtlas,
+  WorldAtlas,
+  WorldAtlasOptions,
+} from './types';
 
 export const createWorldAtlas: CreateWorldAtlas = (options) => createWorldAtlasView(options);

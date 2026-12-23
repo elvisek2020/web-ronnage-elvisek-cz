@@ -206,6 +206,12 @@ const BaseConfigSchema = z.object({
    * for investigations.
    */
   LOOT_CLAIM_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+  /**
+   * M6.1 (ADR 0051): housekeeping deletes finished daily contracts (`character_quest_done`) whose
+   * contract day is older than this and whose XP is paid. At least 2: the current and the previous
+   * day decide what a character can still take. Finished quests are never deleted.
+   */
+  QUEST_DAILY_RETENTION_DAYS: z.coerce.number().int().min(2).max(365).default(30),
   /** Period of the housekeeping job (retention, stale reset tokens); default 6 h, 5 min – 24 h. */
   HOUSEKEEPING_INTERVAL_S: z.coerce
     .number()

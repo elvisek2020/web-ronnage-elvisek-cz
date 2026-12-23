@@ -34,7 +34,7 @@ Nápady uživatele jsou označené ★. Odhady: S = dny, M = do 2 týdnů, L = 2
 | M4.14 ★  | **jedno okno Postava, přehledné lobby a kamera 10–90°** podle připomínek po vydání 20261222.1937: vlastnosti, živá postava s výbavou a batoh v jednom nemodálním okně, dvě obrazovky lobby, mapa se zavírá i klávesou `M` (hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0505; jen klient, [spec](milestones/M4.14.md))                                                                                                                  | předmět přetažený na postavu si vezme, `C`/`I`/`M` okno otevřou i zavřou, kamera 10° i 90°  | S     | M4.11, M5          |
 | M4.15 ★  | **připomínky z hraní v Safari:** zvuk v Safari, načítací obrazovka bez náhradní grafiky, chůze kamkoli v zóně po úsecích, super režim pro GM a admina, větší Nastavení, malované ikony (hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0505, [spec](milestones/M4.15.md))                                                                                                                                                                 |
 | M6       | NPC obchod, perzistence, ledger, load test + rozhovory s NPC jako vstup do služeb (hotovo bez skladu, vydáno 23. 12. 2026 ve verzi 20261223.0830, [spec](milestones/M6.md))                                                                                                                                                                                                                                                              | 300 botů, tick p99 pod 30 ms, nákup jen přes ledger                                         | L     | M7                 |
-| M6.1 ★   | **úkoly**: quest systém a deník, úvodní linka úžlabiny, interaktivní objekty, denní zakázky, hostinec, úspěchy, centrum oznámení                                                                                                                                                                                                                                                                                                         | nová postava dojde linkou do úrovně 8 (E2E `quest`)                                         | XL    | M6                 |
+| M6.1 ★   | **úkoly**: příběh v šesti kapitolách, vedlejší úkoly, předměty ve světě, denní zakázky, okno Úkoly                                                                                                                                                                                                                                                                                                                                       | nová postava dohraje první kapitolu, odměna právě jednou (E2E `quest`)                      | XL    | M6                 |
 | M6.2 ★   | **větší svět** jako jedna otevřená zóna 1024 m (Lipovské pomezí): 10 krajů úrovní 1–20, cestovní kameny, objevy, body oživení, atlas světa, denní cyklus, počasí a nové vykreslování (uživatel ho předřadil před M6 a M6.1; hotovo, vydáno 22. 12. 2026 ve verzi 20261222.1937 s M4.9–M4.12)                                                                                                                                             | z Lipovce do Rákosné, objev kamene, cesta zpět, objev přežije nové přihlášení (E2E `world`) | XL    | M7                 |
 | M6.2.1   | **vizuální průchod** světem: hustší osady, ucelená vegetace, pestřejší zem, zastínění koutů (ambient occlusion), život v okolí, noc (další krok po vydání M6.2)                                                                                                                                                                                                                                                                          | referenční pohledy výrazně lepší než v M6.2, výkon v rozpočtu M6.2                          | M     | M6.2               |
 | M6.3     | **více zón** (návrh): přechody branou s transfer ticketem, `filterBy(['zoneId'])`, mlha mapy na serveru, svitek návratu                                                                                                                                                                                                                                                                                                                  | postava přejde do 2. zóny a zpět bez duplikace a bez ztráty stavu                           | L     | M6.2               |
@@ -358,18 +358,15 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 
 - **Proč:** úkoly dávají lovu směr a vedou nováčky světem. Úvodní linka je největší páka na
   udržení hráčstva.
-- **Co:** typy zabij, sesbírej, promluv, doruč, použij objekt a doprovoď. Deník na `J`, značky
-  nad NPC. Úvodní linka 8–12 úkolů od tržiště přes Medovou louku a brod ke Kotlině
-  a Prastarému kamenokrunýři, převezme průvodce z M4.6. Denní zakázky na tabuli vyhlášek.
-  Hostinec s odpočinkem (bonus XP po offline době). Úspěchy a tituly. Centrum oznámení.
-- **Technika:** sim modul `quests` jen na EventBus (`spawn.mob_killed`, `inventory.item_added`,
-  `npc.talked`), cíle jako discriminated union v content-schema, `content/quests/*.yaml`.
-  Migrace `character_quest`, `character_achievement`, `rested_since`. Den pro denní úkoly
-  posílá server systémovým příkazem `quests.day_changed`. Vzorec odpočinku ve `formulas.ts`.
-  Interaktivní objekty jako vrstva `interactables` v Tiled a C→S `interact {entityId}`.
-  Bump protokolu, E2E scénář `quest`.
-- **Rizika:** obsah je dražší než technika (texty, vlastní lore podle ADR 0004, playtest).
-  Odměny XP nesmí nahradit lov.
+- **Stav:** hotovo, vydáno 23. 12. 2026 ve verzi 20261223.1230 ([spec](milestones/M6.1.md), [ADR 0051](adr/0051-quests.md)): 24 hlavních
+  a 40 vedlejších úkolů, 25 denních zakázek na pěti tabulích, 22 předmětů ve světě, migrace `0015_m6_1_quests`,
+  CLI `quests`, E2E `quest`. V klientovi značky nad lidmi, na minimapě a v atlasu, nabídka a odevzdání
+  v rozhovoru, okno Úkoly na `J`, sledování pod minimapou a předměty ve světě ([client-quests](modules/client-quests.md)).
+- **Nezařazeno:** doprovod, úkoly na čas, větvení a pověst. Hostinec, úspěchy a centrum oznámení jsou v M6.4.
+
+### M6.4 Hostinec a úspěchy (návrh)
+
+- Hostinec s odpočinkem (bonus XP po offline době), úspěchy a tituly, centrum oznámení. Původně část M6.1.
 
 ### M6.2 Větší svět ★
 
@@ -460,7 +457,7 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
   rozhovory (`content/dialogues/*.yaml`, `npc_interact`, `npc_choose`), obchod jako volba rozhovoru a zpětný
   odkup, v klientovi postavy s portréty a okna rozhovoru a obchodu (levý i pravý klik nebo `G`,
   `App.interact(entityId)` z M4.8). Přípojky pro úkoly (řádky rozhovoru, značky nad hlavou, potřebné suroviny)
-  čekají na M6.1. Sklad účtu se odkládá.
+  využívá M6.1. Sklad účtu se odkládá.
 - **M8:** přátelé (`friendship`, `/api/friends`), seznam online, sdílený špendlík družiny.
 - **M9:** sběr surovin a výroba, žebříčky (s volbou skrýt se), kosmetika z úspěchů,
   heuristiky proti botům pro GM frontu.
@@ -535,10 +532,11 @@ nové se vloží v tomto pořadí.
 | M7 | skilly a třídy (F2), lišta rychlých akcí, buffy, assist, dovednosti mobů; před M6 | nová třída jen přes YAML, lišta přežije přihlášení jinde | hotovo |
 | M4.9 | dávka UI a lobby: nejdřív vstát, runové ukazatele, lišta 10, kniha dovedností, 3 postavy | vsedě pohyb odmítnut, lobby se 3 postavami, lišta 1–9 a 0 | hotovo (vydáno 22. 12. 2026) |
 | M6 | lidé v osadách, rozhovory a obchod, řemeslná výbava | 300 botů, tick p99 pod 30 ms | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0830 |
-| M6.1 | úkoly a deník, úvodní linka, denní zakázky, hostinec, úspěchy | nová postava dojde linkou do úrovně 8 (E2E) | plán |
+| M6.1 | úkoly a denní zakázky, příběh v šesti kapitolách | nová postava dohraje 1. kapitolu, odměna právě jednou (E2E `quest`) | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.1230 |
 | M6.2 | větší svět: jedna otevřená zóna 1024 m, kraje úrovní 1–20, cestovní kameny, atlas, denní cyklus | z Lipovce do Rákosné a zpět, objev přežije nové přihlášení (E2E `world`) | hotovo, sloučeno s M4.9–M4.12, vydáno 22. 12. 2026 |
 | M6.2.1 | vizuální průchod světem: hustší osady, ucelená vegetace, pestřejší zem, zastínění koutů, život v okolí, noc | referenční pohledy výrazně lepší než v M6.2, výkon v rozpočtu M6.2 | plán (další krok po vydání M6.2) |
 | M6.3 | více zón s přechody, svitek návratu, mlha mapy na serveru (návrh) | přechod do 2. zóny a zpět bez duplikace | plán |
+| M6.4 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |
 | M9 | trade, craft, klany (F3), žebříčky, kosmetika | trade bez duplikace (test souběhu) | plán |

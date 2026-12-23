@@ -339,7 +339,9 @@ describe('sit_consistent (M4.8, M4.9 hold)', () => {
     const content = testContent(true);
     const sim = createTestSimulation({
       // M6.2: `travel` depends on `rest`, M6: `npc` and `shop` on `travel`, so they go too.
-      modules: GAME_MODULES.filter((m) => !['rest', 'travel', 'npc', 'shop'].includes(m.id)),
+      modules: GAME_MODULES.filter(
+        (m) => !['rest', 'travel', 'npc', 'shop', 'quests'].includes(m.id),
+      ),
       content,
     });
     expect(sittingRegistered(sim.world)).toBe(false);

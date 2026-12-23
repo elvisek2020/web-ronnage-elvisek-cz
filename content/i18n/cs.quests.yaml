@@ -1,0 +1,760 @@
+# M6.1 (docs/milestones/M6.1.md §4, §10): all texts of the quests, contracts, chapters, their four people and
+# the quest windows; the loader merges this file with cs.yaml (a key in both is an error). Rules for quest
+# texts: docs/world/greenhollow-world.md chapter 10.1.
+quest_chapter.runes.name: 'Runy nad věží'
+quest_chapter.nine_stones.name: 'Devět kamenů'
+quest_chapter.voice_over_water.name: 'Hlas nad vodou'
+quest_chapter.keeper_who_left.name: 'Strážce, který odešel'
+quest_chapter.ring_and_arch.name: 'Kruh a oblouk'
+quest_chapter.ninth_voice.name: 'Devátý hlas'
+
+quest.first_steps:
+  name: 'První kroky v Lipovci'
+  summary: 'Rychtář Matěj posílá nové tváře nejdřív za Vesnou a pak k bráně za Hynkem.'
+  offer: 'Vítej v Lipovci! Bránu máme zavřenou, sklep plný medu a nad věží nám v noci svítí. Každé šikovné ruce se hodí. Zastav se u Vesny pro něco na rány a pak zajdi za Hynkem k bráně.'
+  progress: 'Vesna stojí u stánku s bylinkami, Hynek hlídá východní bránu.'
+  complete: 'Takže Matěj zase někoho přemluvil. Dobře. Vezmi si odvar od Vesny a měj ho po ruce, venku se bude hodit.'
+  say:
+    a: 'Matěj tě posílá? Dobře. Odvar pro tebe už má Hynek u brány, ráno jsem mu nechala celou brašnu. Jdi rovnou za ním.'
+
+quest.honey_meadow:
+  name: 'Rozdupaná louka'
+  summary: 'Ušáci ožírají Medovou louku. Zažeň je a ohlas se u včelařky Miluny.'
+  offer: 'Než tě pustím dál, ukaž, co umíš. Na Medové louce se přemnožili ušáci a Miluna nemá na čem pást včely. Pět stačí. Pak se za ní zastav, čeká přímo na louce.'
+  progress: 'Medová louka je hned na sever od hradeb. Ušáky nepřehlédneš, žerou všechno zelené.'
+  complete: 'Ticho! Slyšíš? Včely už zase bzučí jako dřív. Děkuju, tohle ti nezapomenu.'
+
+quest.smoke_and_thyme:
+  name: 'Kouř a mateřídouška'
+  summary: 'Miluna potřebuje poslat Vesně čerstvou mateřídoušku z louky.'
+  offer: 'Od té doby, co svítí ta věž, jsou včely jako divé. Uklidní je jen kouř z mateřídoušky. Natrhej čtyři trsy a odnes je Vesně, ona ví, jak je usušit.'
+  progress: 'Hledej fialové trsy na slunci, voní už z dálky.'
+  complete: 'Krásná, ještě teplá od slunce. Půlku usuším pro včely a z druhé ti uvařím něco na cestu.'
+  obj:
+    a: 'Natrhej mateřídoušku'
+
+quest.wolves_beyond_ford:
+  name: 'Vlci za brodem'
+  summary: 'Za brodem začíná Kotlina a v ní vlci, kteří se přestali bát lidí.'
+  offer: 'Vlci u nás bývali vždycky, ale nikdy nechodili takhle blízko. Přejdi brod a projdi Kotlinu. Šest vlků méně a pastevci se zase vyspí. A nechoď tam s holýma rukama, Radim ti vybere něco pořádného.'
+  progress: 'Brod najdeš proti proudu, kousek na sever od mostu. Vlky lákej po jednom a mezi souboji si sedni a odpočívej.'
+  complete: 'Šest? A pořád v jednom kuse! Tohle leželo ve strážnici, tobě to poslouží líp než pavoukům.'
+  obj:
+    a: 'Přejdi brod přes potok'
+
+quest.what_scares_wolves:
+  name: 'Co vyhání vlky'
+  summary: 'Něco vyhnalo vlky z hloubi Kotliny. Zjisti co a výsledek řekni rychtáři.'
+  offer: 'Přemýšlím o těch vlcích. Oni neútočí, oni utíkají. Projdi hlubší Kotlinu, zbav ji snovaček a kanců a porozhlédni se. Cokoli divného hned hlas Matějovi.'
+  progress: 'Snovačky sedí v hnízdech na okraji lesa, k těm choď jen s plným zdravím. Kanci ryjí uprostřed. Až bude klid, hledej mezi stromy něco, co svítí.'
+  complete: 'Střep s runou, a ještě hřeje. Moje babička říkala, že runy na věži jen spí. Tak teď je něco probudilo.'
+  obj:
+    c: 'Prohlédni svítící střep'
+
+quest.light_on_tower:
+  name: 'Světlo na věži'
+  summary: 'Runy na Rozpadlé věži znovu svítí. Někdo se na ně musí podívat zblízka.'
+  offer: 'Je čas podívat se té věži na zoubek. Stojí na Skalnatém svahu, jen se tam přemnožili chrousti, tak jich pár odežeň. Opiš, co na věži svítí. A prosím tě, na nic nesahej. No, dobře. Sáhni na to opatrně.'
+  progress: 'Věž najdeš na jihovýchod od mostu. Chrousti mají tvrdý krunýř, vezmi si odvary.'
+  complete: 'Jedno slovo pořád dokola? „Slyš.“ To není kletba, to je volání. A já tu celý rok držím zavřenou bránu před něčím, co na nás jen křičí.'
+  obj:
+    b: 'Dojdi k Rozpadlé věži'
+    c: 'Přečti runy na věži'
+
+quest.road_to_glades:
+  name: 'Na Jelení paseky'
+  summary: 'V Lipovci stojí jeden z devíti cestovních kamenů. Druhý je u dřevařů ve Smolné huti.'
+  offer: 'Kámen na tržišti se rozsvítil ve stejnou noc jako věž. Prý jich bylo devět a mluvily spolu. Druhý mají dřevaři ve Smolné huti. Jdi Lipovou branou po kupecké cestě, dotkni se ho a zeptej se dřevorubce Jarmila, co ví.'
+  progress: 'Smolná huť leží na východ po Staré kupecké cestě. Drž se ukazatelů.'
+  complete: 'Ty máš ale ruku! Ten balvan tu sto let jen studil a stačil jeden dotek. Teď hřeje, aspoň mám kde sušit rukavice.'
+
+quest.road_belongs_to_people:
+  name: 'Cesta patří lidem'
+  summary: 'Kanci a lišky napadají vozy se dřevem. Jarmil potřebuje volnou cestu.'
+  offer: 'Zvěř se zbláznila. Kanci převracejí vozy a lišky přegryzají postroje. Jestli chceš mluvit o kamenech, nejdřív mi pomoz, ať máme čím topit.'
+  progress: 'Kanci ryjí na pasekách na jih od huti, lišky se drží o kus dál na západ.'
+  complete: 'Dneska poprvé dojely všechny vozy. Tak se posaď a poslouchej, něco ti povím.'
+
+quest.stone_table:
+  name: 'Kamenný stůl'
+  summary: 'V křoví na západě pasek stojí starý kamenný stůl s runami. Znaky z něj prý umí číst pasačka Zdena.'
+  offer: 'Na západním konci pasek je v křoví mezera a za ní kamenný stůl. Děda na něm svačil a říkal, že kámen brouká. Podívej se na znaky a zeptej se na ně Zdeny na Vřesovém návrší. Ta zná každou starou píseň.'
+  progress: 'Hledej mezeru v křoví na jih od kupecké cesty, kousek od Lipové brány.'
+  complete: 'Ukaž! To přece není nápis, to jsou noty. Tuhle píseň mi zpívala maminka, jen jí vždycky chyběl konec.'
+  obj:
+    a: 'Najdi Kamenný stůl'
+    b: 'Přejeď prstem po runách'
+
+quest.song_of_nine:
+  name: 'Píseň o devíti'
+  summary: 'Zdena si vzpomene na celou píseň, až bude na návrší klid od sršní a zmijí.'
+  offer: '„Devět kamenů, jeden hlas, kdo je vzbudí, vzbudí nás.“ Dál to neznám a s hejnem sršní nad hlavou si nevzpomenu. Vyčisti návrší a já zatím budu broukat.'
+  progress: 'Sršně létají nad vřesem na jihu návrší, zmije se vyhřívají na jeho západním konci.'
+  complete: 'Už to mám! „První spí v tržišti, devátý v popelu.“ Zeptej se síťařky Johany v Rákosné. Rybáři ty kameny nikdy nepřestali zdravit.'
+
+quest.light_under_water:
+  name: 'Světlo pod hladinou'
+  summary: 'Síťařka Johana ví o kamenech víc než kdo jiný. Nejdřív ale potřebuje klid u mol.'
+  offer: 'Vítej v Rákosné. My kameny zdravíme každé ráno, jen poslední dobou odpovídají. Ropuchy z toho šílí a lezou až na mola. Pomoz nám s nimi a já ti řeknu, komu ty hlasy patří.'
+  progress: 'Ropuch je plné rákosí po obou stranách osady. Samy nezaútočí, tak si vyber, kde začneš.'
+  complete: 'Stavitelé kamenů nechtěli nikoho začarovat. Postavili hlídku: devět kamenů, které na sebe volají, když se něco děje. A ony teď volají.'
+
+quest.stag_on_isle:
+  name: 'Jelen na ostrůvku'
+  summary: 'Na ostrůvku v Lesklém jezeře stojí socha jelena. Vede k ní skrytá Kamenná lávka.'
+  offer: 'Jelen na ostrůvku je náš nejstarší svědek. Dívá se tam, odkud přijde zlé. Lávka k němu je pod hladinou, od severovýchodního břehu. Cestou kolem jezera prořeď krunýřníky, berou si celé břehy.'
+  progress: 'Kamenná lávka začíná na severovýchodním břehu. Není vidět, dokud na ní nestojíš.'
+  complete: 'Otočil hlavu? Na jihovýchod, k Černé Hlásce. Tak přece. Hlídka, která měla hlídat celý kraj, mlčí.'
+  obj:
+    b: 'Pozdrav sochu jelena'
+
+quest.drowned_bell:
+  name: 'Utopený zvon'
+  summary: 'Zvon v Utopené kapli kdysi odpovídal kamenům. Otylie z Mlžných blat ví, proč přestal.'
+  offer: 'V Mlžných blatech stojí kaple po střechu ve vodě. Její zvon uměl kamenům odpovědět. Zazvoň na něj a pak najdi bahnářku Otylii. Vypadá přísně, ale ráda si povídá.'
+  progress: 'Na hladině se dělají kruhy, i když nic nespadlo. Zastav se u tří z nich, dovedou tě ke kapli. Drž se povalových chodníků.'
+  complete: 'Slyšela jsem ho až sem. Naposledy zvonil, když odešel poslední strážce Hlásky. Šel tudy v noci, s truhlou na zádech, a ani nepozdravil. Prý se ztratil v Šerém hvozdu. Zeptej se tam hajného Bořka.'
+  obj:
+    b: 'Naslouchej u kruhu na hladině'
+    c: 'Rozezni zvon v Utopené kapli'
+
+quest.into_dusk:
+  name: 'Do Šerého hvozdu'
+  summary: 'Strážce Hlásky zmizel v Šerém hvozdu. Hajný Bořek zná každou jeho stezku.'
+  offer: 'Strážce z Hlásky? Ano, žil tady. Já mu nosil sůl a on mlčel. Jeho sluj ti ukážu, ale stezku drží šerovlci. Probereš mi smečku a pak si promluvíme.'
+  progress: 'Smečky se drží na severu hvozdu. Když zavyje jeden, přijdou další. Měj záda u stromu.'
+  complete: 'Dneska v noci je ticho. Podej mi mapu, nakreslím ti cestu ke sluji. Tak dobře, mapu máš lepší než já.'
+
+quest.hermits_diary:
+  name: 'Poustevníkův deník'
+  summary: 'Ve sluji na jihozápadě hvozdu zůstal deník posledního strážce Černé Hlásky.'
+  offer: 'Sluj je na jihozápadě, schovaná mezi skalami. Tkadleny ji opředly od stropu po práh. Chtěl jsem mu ten deník nechat, ale mrtvým se nepíše a živým se hodí.'
+  progress: 'Sluj hledej na jihozápadním kraji hvozdu, podle ohniště, které nikdy úplně nevyhaslo.'
+  complete: '„Oheň v kotli nespí sám. Uspává ho světlo z Hlásky. A já už nemám sílu přikládat.“ On tu hlídku nezradil. Jen na ni zůstal sám.'
+  obj:
+    b: 'Najdi Poustevníkovu sluj'
+    c: 'Přečti deník'
+
+quest.chest_in_alders:
+  name: 'Truhla v olšinách'
+  summary: 'Strážce ukryl truhlu v Liščím doupěti v Černých olšinách. Co v ní je, rozluští Otylie.'
+  offer: 'Na poslední stránce je kresba lišky a tří olší. To je Liščí doupě, až na konci Olšové stezky. Vezmi, co tam nechal, a zanes to Otylii. Blíž nikdo nebydlí a ona se ptá už třicet let.'
+  progress: 'Z Blat jdi na jih přes Olšový brod. V olšinách je tma i v poledne.'
+  complete: 'Runový klíč. Tímhle se Hláska zažíhala! Jenže klíč sám nestačí, musí se nejdřív naladit v Kamenném kruhu. Ptej se na Sedle, vojáci tam mají staré plány.'
+  obj:
+    a: 'Přejdi Olšový brod'
+    b: 'Najdi Liščí doupě'
+    c: 'Otevři strážcovu truhlu'
+
+quest.pass_of_sedlo:
+  name: 'Strážnice Sedlo'
+  summary: 'Hejtman Rostislav drží Hřbetní skály s hrstkou lidí. Za pomoc otevře staré plány.'
+  offer: 'Plány Hlásky? Mám je. Ale taky mám hradbu, kterou nám podhrabávají krunýři, a na každou díru půl člověka. Pomoz mi udržet Sedlo a archiv je tvůj.'
+  progress: 'Krunýři se drží mezi balvany na jih od Kamenného mostu. Jsou pomalí, zato vytrvalí.'
+  complete: 'Hradba stojí a slovo platí. Podívej: Hláska, Kruh, Oblouk. Všechno na jedné čáře. Někdo to kdysi moc dobře promyslel.'
+
+quest.wolves_of_ridge:
+  name: 'Voda z Bílé stužky'
+  summary: 'Klíč se ladí vodou z pramene Bystřiny. V Údolí mohyl na ni čeká kronikář Zdislav.'
+  offer: 'V plánech stojí, že klíč se omývá vodou z Bílé stužky. To je ten vodopád na východě. Cestou potkáš hřebenové vlky, ti pijí ze stejného pramene. Vodu odnes Zdislavovi do Údolí mohyl, pátrá po tom už roky.'
+  progress: 'Vodopád uslyšíš dřív, než ho uvidíš. Drž se proti proudu Bystřiny.'
+  complete: 'Neztratila se ani kapka? Skvělé. Na tuhle vodu čekám jedenáct let. Tedy, prvních deset jsem čekal na něco jiného.'
+  obj:
+    b: 'Naber vodu pod Bílou stužkou'
+
+quest.stone_circle:
+  name: 'Kamenný kruh'
+  summary: 'Čtyři kameny Kamenného kruhu čekají na vodu z pramene. Pak se klíč naladí.'
+  offer: 'Kruh je vlastně ladička. Čtyři kameny, čtyři světové strany. Omyj je vodou z pramene a klíč začne znít. Šlapej opatrně, v trávě kolem se vyhřívají zmije.'
+  progress: 'Kruh je kousek na sever od mého kamene. Začni kterýmkoli sloupem.'
+  complete: 'Slyšíš ho? Je to stejný tón jako zvon z blat, stejný jako Zdenina píseň! Osm hlasů už zpívá. Chybí jen ten poslední.'
+  obj:
+    a: 'Omyj kameny v kruhu'
+
+quest.great_arch:
+  name: 'Velký oblouk'
+  summary: 'Velkým obloukem dohlédnou kameny až k Hlásce. Naladěný klíč ho má otevřít.'
+  offer: 'Zbývá Velký oblouk. Stavitelé skrz něj viděli na Hlásku, i když je za obzorem. Přilož klíč a řekni mi všechno, co uvidíš. Úplně všechno, já si to zapíšu.'
+  progress: 'Oblouk stojí na jihovýchodě údolí. Sršně si v jeho klenbě postavily hnízda.'
+  complete: 'Popel, žár a v něm něco dýchá… Takže nájezdy na Lipovec nejsou náhoda. Oheň se probouzí a šelmy před ním utíkají. Spěchej do Tábora u Hlásky.'
+  obj:
+    b: 'Dojdi k Velkému oblouku'
+    c: 'Přilož klíč k oblouku'
+
+quest.ash_in_wind:
+  name: 'Popel ve větru'
+  summary: 'Velitelka Drahomíra drží poslední tábor před Černou Hláskou. Žhaví psi ho obcházejí každou noc.'
+  offer: 'Prý je klíč od Hlásky zase na světě. Třicet let ho hledáme! Dobře. Než půjdeme k věži, musí být volno kolem tábora. Žhaví psi cítí každého, kdo se bojí. Tak se neboj.'
+  progress: 'Psi obcházejí planinu kolem tábora, nejvíc jich je na západě. Neutíkej, jsou rychlejší.'
+  complete: 'Hlídka se vrátila celá a ještě donesla dřevo. Lidé si o tobě povídají u ohně. Trochu přehánějí, ale nechám je.'
+
+quest.burning_cores:
+  name: 'Žhavá jádra'
+  summary: 'Hláska potřebuje palivo, které nezhasne. Žhavá jádra z tvorů pustiny hoří celé roky.'
+  offer: 'Dřevo na Hlásce shoří za hodinu. Strážci přikládali žhavá jádra, nosí je v sobě všechno, co tu běhá a leze. Přines jich deset. Klidně v rukavicích, hřejí i přes brašnu.'
+  progress: 'Jádro má skoro každý druhý tvor v pustině. Počítají se i jádra, která už máš v batohu.'
+  complete: 'Deset, a všechna ještě hučí. Podívej, táhnou k věži jako střelka na sever. Taky tam chtějí.'
+
+quest.black_watch:
+  name: 'Černá Hláska'
+  summary: 'Popelavý předák obsadil cestu k Černé Hlásce. Bez něj půjde maják znovu zažehnout.'
+  offer: 'Dneska jdeme na Hlásku. Hoří v ní cizí oheň a cestu k ní drží Popelavý předák, chytrá a zlá bestie. Až bude po něm, vlož klíč do kamene pod útesem a rozsvítí se ten pravý. Teda, píše to strážce ve svém deníku.'
+  progress: 'Předák číhá pod útesem, na severozápad od tábora. Nevoď ho daleko, za hranicí svého území se celý uzdraví. Měj plnou brašnu odvarů.'
+  complete: 'Svítí! Tyrkysově, jako kameny! Vidí to celý kraj, v Lipovci teď určitě padají z postelí. Jenže v Kotli to zařvalo. Slyšíš to taky, viď?'
+  obj:
+    b: 'Zažehni maják klíčem'
+
+quest.ninth_voice:
+  name: 'Devátý hlas'
+  summary: 'Maják svítí, ale oheň v Popelném kotli ještě nespí. Ulož jádra do puklin na jeho dně a dej vědět domů.'
+  offer: 'Maják ho budí ze zlých snů, ale uspat ho musí někdo zblízka. Tady máš tři jádra. Sejdi Kotelní průrvou až dolů, ulož je do puklin na dně a vrať se. To je rozkaz. Hlavně to poslední.'
+  progress: 'Průrva do Kotle je na severozápadním okraji. Smečky prořeď cestou i dole, pak ulož jádra do tří puklin. Až bude hotovo, ohlas se u mě a teprve potom běž za Matějem.'
+  complete: 'Celý kraj zachráníš a řekneš mi to jen tak mezi dveřmi! Celá věž dneska v noci zpívala. Devět kamenů, jeden hlas. Brána je od dneška otevřená. A ten oheň… ten jen spí, viď? Jen spí.'
+  obj:
+    a: 'Sejdi do Popelného kotle'
+    b: 'Prořeď smečky cestou i v Kotli'
+    c: 'Ulož jádro do žhavé pukliny'
+  say:
+    d: 'Slyšíš to ticho? Kotel poprvé nedýchá nahlas. Rozkaz splněn, hlavně ta poslední část. Teď běž domů, ať to Matěj neslyší nejdřív od kupců.'
+
+quest.longear_pillows:
+  name: 'Polštáře pro nemocné'
+  summary: 'Vesna vycpává polštáře pro nemocné ušákovou srstí.'
+  offer: 'Ušákova srst hřeje líp než ovčí vlna a nekouše. Mám tu tři nemocné a dva polštáře. Přines čtyři chomáče a já ti přidám něco na bolístky.'
+  progress: 'Srst zůstává po ušácích na Medové louce i po liškách kolem cest.'
+  complete: 'To je ale nadílka! Dneska se tu bude spát jako v bavlnce.'
+
+quest.beetles_in_hives:
+  name: 'Brouci v úlech'
+  summary: 'Mechoví brouci se vkrádají do Miluniných úlů.'
+  offer: 'Představ si to: otevřu úl a místo medu na mě kouká brouk. Je jich plná louka. Pět jich vyžeň a včelám se uleví.'
+  progress: 'Poznáš je podle mechu na zádech. Med na nich nehledej, ten už mají v sobě.'
+  complete: 'Konečně zase otevírám úly bez leknutí. Med ti schovám, až bude letošní.'
+
+quest.lost_lantern:
+  name: 'Lucerna z noční hlídky'
+  summary: 'Hynkova hlídka v noci utekla z pastvin a nechala tam lucernu.'
+  offer: 'Včera v noci utekla hlídka ze Západních pastvin. Prý tam něco dýchalo. Lucerna stojí víc než jejich žold, tak ji prosím najdi. A kdyby něco dýchalo, dýchej potichu.'
+  progress: 'Pastviny jsou za západní hradbou. Lucerna zůstala kousek na jih od města.'
+  complete: 'Celá a nerozbitá! A to dýchání? Kráva. No jasně. Tohle si hlídka ještě vyslechne.'
+  obj:
+    a: 'Dojdi na Západní pastviny'
+    b: 'Seber ztracenou lucernu'
+
+quest.wolf_pelts:
+  name: 'Kůže na rukojeti'
+  summary: 'Kováři Radimovi došla kůže na omotávky.'
+  offer: 'Rukojeť bez pořádné kůže klouže, a když klouže rukojeť, letí palice. Většinou na mě. Přines pět vlčích kožešin a něco pěkného ti ze zbytků ušiju.'
+  progress: 'Vlci jsou v Kotlině za brodem.'
+  complete: 'Tuhle srst ani nebudu stříhat. Vyber si, obojí je nové.'
+
+quest.boar_hides:
+  name: 'Zástěra, co něco vydrží'
+  summary: 'Kančí kůže vydrží i jiskry z výhně. Platnéřka Božena jich potřebuje pět.'
+  offer: 'Podívej na tu zástěru. Samá díra. Kančí kůže vydrží jiskru, zuby i sousedy. Přines pět a já ti z nich něco sešiju.'
+  progress: 'Trnohřbetí kanci ryjí v Kotlině, menší selata potkáš i kolem cest.'
+  complete: 'Tomu říkám kůže! Vyber si, co ti padne, zbytek je moje zástěra.'
+
+quest.silk_bandages:
+  name: 'Hedvábí na obvazy'
+  summary: 'Pavoučí hedvábí zastaví krev rychleji než plátno.'
+  offer: 'Neškleb se, pavoučí hedvábí je na rány to nejlepší. Čisté, pevné a nelepí. Tedy, trochu lepí. Čtyři přadena mi vystačí do jara.'
+  progress: 'Hedvábí spřádají snovačky na okraji Kotliny.'
+  complete: 'Pevné jako struna. Vidíš, i pavouk může být k něčemu dobrý.'
+
+quest.bridge_toll:
+  name: 'Mýto na mostě'
+  summary: 'Mezní lišky vybírají na cestách mýto: svačiny.'
+  offer: 'Už třetí kupec přišel do města bez svačiny. Lišky sedí u cesty jako výběrčí. Zkontroluj most a pět lišek přesvědč, že to je moje práce.'
+  progress: 'Lišky se drží mezí podél kupecké cesty.'
+  complete: 'Most stojí, svačiny dorazily. Dal bych ti medaili, ale sežraly ji taky.'
+  obj:
+    b: 'Zkontroluj most přes potok'
+
+quest.shield_that_holds:
+  name: 'Štít, který drží'
+  summary: 'Zkouška pro strážce: vydrž na Skalnatém svahu a odnes si štít z kamenného krunýře.'
+  offer: 'Strážce se nepozná podle síly, ale podle toho, kdo za ním stojí v klidu. Skalní chrousti buší jako kovář v pondělí. Zvládni jich deset a dostaneš štít po mém učiteli.'
+  progress: 'Chrousti jsou na Skalnatém svahu. Železnou kůži použij dřív, než to začne bolet.'
+  complete: 'Ani krok zpátky, hlídka to viděla z věže. Tady je. Učitel by měl radost.'
+
+quest.whisper_of_chalk:
+  name: 'Šepot křídy'
+  summary: 'Zkouška pro runové mágy: najdi tři staré křídové runy a obtáhni je.'
+  offer: 'Runová magie začíná nasloucháním. V úžlabině jsou tři křídové runy, skoro smyté deštěm. Obtáhni je a poslouchej, co říkají. Pak ti dám roucho, které už mi je těsné.'
+  progress: 'Jedna runa je u brodu, druhá na kraji Kotliny a třetí pod Skalnatým svahem.'
+  complete: 'Že šeptají? No vidíš, a mně nikdo nevěřil. Roucho je tvoje, runy na něm znám jménem.'
+  obj:
+    a: 'Obtáhni křídové runy'
+
+quest.ancient_stoneshell:
+  name: 'Prastarý kamenokrunýř'
+  summary: 'Na Skalnatém svahu žije tvor starší než Lipovec. A začal se hýbat.'
+  offer: 'Celý život jsem myslel, že je to kopec. Minulý týden ten kopec vstal a šel se napít. Jestli dojde k městu, hradba ho nezastaví. Nechoď na něj bez pomoci, pokud nemusíš.'
+  progress: 'Hledej ho na Skalnatém svahu. Když tam není, brzy se zase objeví.'
+  complete: 'Takže mapa má o jeden kopec méně. Kováři z něj budou mít radost ještě roky. Tohle patří tobě.'
+
+quest.hides_for_tents:
+  name: 'Střecha nad hlavou'
+  summary: 'Stany ve Smolné huti tečou. Jarmil potřebuje laní kůže.'
+  offer: 'Prší nám do guláše. Osm laních kůží a budeme zase bydlet. Laně jsou plaché, ale kůže najdeš i po jiné zvěři na pasekách.'
+  progress: 'Laně se pasou po celých pasekách.'
+  complete: 'Dneska v noci může pršet, jak chce. Guláš je na ohni, posluž si.'
+
+quest.resin_drops:
+  name: 'Smůla, která se hodí'
+  summary: 'Smolné huti dochází smůla na louče.'
+  offer: 'Jmenujeme se Smolná huť a nemáme smůlu. Tedy tu lepivou. Čtyři stromy kolem huti pořád tečou, oškrábni je do vědra. A nesahej si potom do vlasů.'
+  progress: 'Smolné stromy stojí dokola kolem Smolné huti, pár kroků za plotem. Hledej kmeny, které se lesknou.'
+  complete: 'Voní jako celý les! Ruce si umyj popelem, voda nepomůže.'
+  obj:
+    a: 'Seber smůlu'
+
+quest.whitehead_hunt:
+  name: 'Vzácný lov: Bělohlavý jelen'
+  summary: 'Dřevaři občas vídají jelena s bílou hlavou. Skoro nikdo jim nevěří.'
+  offer: 'Viděli jsme ho tři a každý přísahá, že má hlavu bílou jako mléko. Objevuje se zřídka a sám od sebe. Jestli ho potkáš, přines důkaz. Mám o něj vsazený sud piva.'
+  progress: 'Bělohlavý jelen se občas ukáže mezi laněmi na pasekách. Trpělivost.'
+  complete: 'Tak vidíte, chlapi! Kdo dluží komu? Sud je můj a tohle je za odměnu tobě.'
+
+quest.view_back_home:
+  name: 'Pohled zpátky'
+  summary: 'Z Vyhlídky nad úžlabinou je vidět celý Lipovec.'
+  offer: 'Jdeš moc rychle. Všichni jste teď takoví. Vylez na pahorek na východě a podívej se zpátky na Lipovec. Nic nezabíjej, nic nesbírej. Jen se koukej.'
+  progress: 'Vyhlídka je na východním konci návrší, kde se stýkají hřbety.'
+  complete: 'Vidíš, jak je to malé? A přesto za to všichni bojujeme. Teď můžeš zase běžet.'
+  obj:
+    a: 'Vylez na Vyhlídku nad úžlabinou'
+
+quest.vipers_on_path:
+  name: 'Zmije na pěšině'
+  summary: 'Zmije se vyhřívají kousek od pěšiny k Blatům.'
+  offer: 'Zmije mají rády teplé kameny, a nejteplejší kameny jsou u pěšiny k Blatům. Minule jedna spala v mé botě. Osm jich odežeň, prosím. A pro jistotu si vždycky vyklep boty.'
+  progress: 'Vyhřívají se na západní straně návrší. Syčí dřív, než kousnou, tak poslouchej.'
+  complete: 'Pěšina je volná a moje bota prázdná. Hezký den!'
+
+quest.stings_for_salve:
+  name: 'Žihadla do masti'
+  summary: 'Mast na bolavá kolena se dělá ze sršních žihadel.'
+  offer: 'Moje kolena předpovídají počasí líp než rychtář. Jen už bolí i za sucha. Osm sršních žihadel, trochu tuku a budu zase běhat jako koza.'
+  progress: 'Žihadla zůstávají po sršních i po další havěti na návrší.'
+  complete: 'Pálí to jako čert. Výborně, tak to funguje!'
+
+quest.lanterns_on_pier:
+  name: 'Lucerny u jezera'
+  summary: 'Rybáři se v mlze nemohou vrátit domů. Rozsviť lucerny podél břehu.'
+  offer: 'Včera v mlze přistál strejda v sousedově kuchyni. I s člunem. Rozsviť prosím čtyři lucerny kolem osady, ať zase trefíme domů my i on.'
+  progress: 'Lucerny stojí podél břehu a na kraji osady.'
+  complete: 'Svítí krásně! Strejda přistál u mola. Skoro.'
+  obj:
+    a: 'Rozsviť lucernu u jezera'
+
+quest.lucky_shells:
+  name: 'Lastury pro štěstí'
+  summary: 'Každý člun v Rákosné nosí na přídi lasturu.'
+  offer: 'Lastura na přídi nosí štěstí. Já mám člun bez lastury, a podívej se na mě. Osm mi jich stačí na celou flotilu. Tedy na oba čluny.'
+  progress: 'Lastury najdeš po tvorech u celého jezera.'
+  complete: 'Teď už se neutopím, jen namočím. Díky!'
+
+quest.torn_nets:
+  name: 'Potrhané sítě'
+  summary: 'Bahenní kanci se válejí v sušících se sítích.'
+  offer: 'Sítě sušíme na břehu a kanci si z nich dělají postel. Ráno je síť samá díra a v ní spokojený kanec. Deset jich zažeň, ať se zase máme čím živit.'
+  progress: 'Kanci ryjí v mokřinách kolem jezera.'
+  complete: 'Konečně síť, ve které bude ryba, a ne kanec.'
+
+quest.reed_lady_hunt:
+  name: 'Vzácný lov: Paní rákosí'
+  summary: 'V rákosí žije užovka dlouhá jako člun. Rybáři jí říkají Paní.'
+  offer: 'Paní rákosí jsem viděla dvakrát. Poprvé jako dítě a podruhé včera, a nebyla o nic menší. Neukazuje se často. Když ji potkáš, měj po ruce odvary a za zády suchou zem.'
+  progress: 'Paní rákosí se občas objeví mezi užovkami na jižním břehu jezera.'
+  complete: 'Tak přece. Dneska za ni zapálím lucernu. I nepřátelům se svítí na cestu.'
+
+quest.creaking_bridge:
+  name: 'Most, co vrže'
+  summary: 'Zvěd Vít hlídá most přes Mlžnou a potřebuje kolem sebe klid.'
+  offer: 'Tenhle most vrže tak, že slyším každého, kdo jde. Problém je, že teď vrže pořád. Zbav břeh dvanácti nezvaných hostů, ať zase poznám, kdo mi stojí za zády.'
+  progress: 'Počítají se ropuchy, krunýřníci, užovky i kanci od jezera. Laně nech být, ty nevržou.'
+  complete: 'Poslouchej. Nic. To je nejkrásnější zvuk na světě.'
+  obj:
+    a: 'Zažeň tvory od jezera'
+
+quest.moss_on_wounds:
+  name: 'Mech na rány'
+  summary: 'Blatní mech léčí líp než většina ranhojičů.'
+  offer: 'Ranhojič by ti usekl nohu, já na ni přiložím mech. Osm hrstí, ale jen takový, co ještě kape. Suchý je dobrý leda do bot.'
+  progress: 'Mech drží na tvorech z blat jako kožich.'
+  complete: 'Kape jako z hrnce. Dobrá práce, nech si trochu do zásoby.'
+
+quest.midnight_choir:
+  name: 'Půlnoční sbor'
+  summary: 'Kuňky a skokani na blatech skřehotají tak, že Otylie třetí noc nespí.'
+  offer: 'Mám ráda hudbu. Ale dvě stě žab, tři noci po sobě a pořád stejná písnička? Probírku, prosím. Dvanáct sólistů stačí, sbor ať zůstane.'
+  progress: 'Zpívají u každé tůně. Jdi po sluchu.'
+  complete: 'Pššt. Teď je to konečně ukolébavka.'
+
+quest.lights_in_mist:
+  name: 'Světýlka v mlze'
+  summary: 'Bludičky svádějí lidi z povalového chodníku. Otylie je sbírá do sklenic.'
+  offer: 'Bludička není zlá, jen osamělá. Láká lidi, aby si měla s kým povídat, a oni se jí topí. Pět mi jich přines ve sklenici. Budou mi svítit na čtení a nikomu neublíží.'
+  progress: 'Poletují u povalových chodníků. Jdi pomalu, ať se neleknou.'
+  complete: 'Podívej, už si povídají mezi sebou. A mně ušetří svíčky.'
+  obj:
+    a: 'Chyť bludičku do sklenice'
+
+quest.quiet_fur:
+  name: 'Tichá kožešina'
+  summary: 'V plášti ze šeré kožešiny tě neuslyší ani sova.'
+  offer: 'Hajný, který šustí, je hladový hajný. Šerá kožešina tlumí každý krok. Osm kusů mi stačí na plášť. A až ode mě dlouho nic neuslyšíš, tak se povedl.'
+  progress: 'Kožešinu mají vlci i jeleni po celém hvozdu.'
+  complete: 'Zkouška: slyšíš mě? Ne? Výborně.'
+
+quest.giant_fir:
+  name: 'Semínka obra'
+  summary: 'Obří jedle je starší než kameny. Bořek chce zasadit její potomky.'
+  offer: 'Té jedli je tisíc let a za tu dobu nikoho nenapadlo zasadit jí děti. Seber tři šišky pod korunou. Až budeš mít šedivé vlasy, budou po kolena.'
+  progress: 'Jedle stojí na severovýchod od Bořka a její špička ční nad celý hvozd. Šišky leží pod ní.'
+  complete: 'Zasadím je na mýtině. Za tisíc let se přijď podívat.'
+  obj:
+    a: 'Dojdi k Obří jedli'
+    b: 'Seber semennou šišku'
+
+quest.mossy_antlers:
+  name: 'Mech na parozích'
+  summary: 'Mechoví jeleni začali útočit na každého, kdo vejde do hvozdu.'
+  offer: 'Jeleni bývali plaší. Od chvíle, co svítí kameny, mají na parozích mech a v očích oheň. Je mi jich líto, ale stezky musí být bezpečné. Deset, víc ne.'
+  progress: 'Jeleni se drží na východě hvozdu. Rozběhnou se dřív, než je uslyšíš.'
+  complete: 'Děkuju. Mech z paroží pohřbím u jedle, tam patří.'
+
+quest.alder_roots:
+  name: 'Hořké kořeny'
+  summary: 'Z olšových kořenů Otylie vaří odvar, který postaví na nohy i vola.'
+  offer: 'Olšový kořen je hořký jako pravda a stejně zdravý. Osm mi jich přines z olšin. Já už za brod nechodím. Moc mi tam šeptají stromy a mají špatné vychování.'
+  progress: 'Kořeny najdeš po tvorech v Černých olšinách, za Olšovým brodem.'
+  complete: 'Fuj, to je hořké! Dokonalé.'
+
+quest.greyback_hunt:
+  name: 'Vzácný lov: Jednooký šedohřbet'
+  summary: 'Vůdce olšových vlků má jen jedno oko a dlouhou paměť.'
+  offer: 'To druhé oko mám já, ve sklenici na polici. Bylo to buď moje, nebo jeho. Teď je starý, zlý a vede celou smečku. Objevuje se málokdy, ale když už, nedá se splést.'
+  progress: 'Šedohřbet občas vede vlky hluboko v olšinách.'
+  complete: 'Tak sbohem, starý lumpe. Víš, že mi bude chybět?'
+
+quest.granite_for_wall:
+  name: 'Žula do zdi'
+  summary: 'Hradba na Sedle má víc děr než kamene.'
+  offer: 'V hradbě je díra, kterou prošel tur. I s rohy. Deset pořádných kusů žuly a máme zase dveře jenom tam, kde mají být.'
+  progress: 'Žulové úlomky zůstávají po tvorech na skalách.'
+  complete: 'Sedí jako ulité. Tur se dneska vrátil a tvářil se dost zklamaně.'
+
+quest.two_views:
+  name: 'Oči na hřebeni'
+  summary: 'Rostislav potřebuje vědět, co se hýbe v pustině. Nejlíp je vidět z hřebene.'
+  offer: 'Zvědy nemám a dalekohled nám ukradl krkavec. Vylez na Vyhlídku na Hřebeni a pak najdi Orlí římsu, je na východním úbočí. A dívej se na jih, na dým.'
+  progress: 'Vyhlídka je na severovýchodě plošiny. Římsa leží ještě dál na východ.'
+  complete: 'Dým na třech místech? To není požár, to je dýchání. Zapíšu to dvakrát, aby mi to na jihu věřili.'
+  obj:
+    a: 'Vystoupej na Vyhlídku na Hřebeni'
+    b: 'Najdi Orlí římsu'
+
+quest.aurochs_trail:
+  name: 'Tuří stezka'
+  summary: 'Stáda skalních turů rozdupala zásobovací cestu na Sedlo.'
+  offer: 'Turové jsou klidní, dokud nejsou na cestě, po které nám vozí chleba. A oni jsou na ní pořád. Osm jich stačí odehnat, ostatní to pochopí.'
+  progress: 'Turové se pasou po celé plošině. Sami nezaútočí.'
+  complete: 'Chleba dorazil! Dneska slavíme krajícem. Se solí!'
+
+quest.stoneback_colossus:
+  name: 'Kamenohřbetý kolos'
+  summary: 'V severním masivu spí kolos. Každý jeho krok shodí kus hradby.'
+  offer: 'Tohle není rozkaz, na tohle se rozkazy nedávají. V kotlině severního masivu žije kolos a při každém kroku se nám sype zeď. Sežeň si k tomu lidi. Do té kotliny nechodí bez doprovodu ani blázni.'
+  progress: 'Kolos žije sám v kotlině severního masivu. Po porážce se dlouho nevrací.'
+  complete: 'Celá strážnice slyšela, jak padl. Mysleli jsme, že spadlo Sedlo. Tohle si zasloužíš víc než já svoje prýmky.'
+
+quest.shards_of_story:
+  name: 'Střepy příběhu'
+  summary: 'Zdislav skládá z mohylových střepů kroniku Stavitelů.'
+  offer: 'Každý střep je věta, kterou někdo rozbil. Zatím mám začátek, prostředek a recept na polévku. Přines deset dalších, třeba konečně najdu konec.'
+  progress: 'Střepy rozhrabávají norníci, zmije i lišky po celém údolí.'
+  complete: '„…a až devátý umlkne, zazpívejte za něj.“ To je ono! A ten recept je taky moc dobrý.'
+
+quest.pale_foxes:
+  name: 'Bledé lišky'
+  summary: 'Mohylové lišky roznášejí kosti předků po celém údolí.'
+  offer: 'Lišky si z mohyl dělají spižírnu. Včera jedna běžela kolem s kusem mého předka v tlamě. Deset jich zažeň, prosím. Předkové už mají chodit jen ve snech.'
+  progress: 'Bledé lišky uvidíš nejlíp za soumraku. Drží se mohyl na severu údolí.'
+  complete: 'V údolí je zase důstojné ticho. Předek je zpátky, i když trochu okousaný.'
+
+quest.forgotten_barrow:
+  name: 'Mohyla beze jména'
+  summary: 'Na jihu údolí je mohyla, kterou nenajdeš na žádné mapě.'
+  offer: 'Napočítal jsem jednapadesát mohyl a zapsaných je padesát. Ta poslední je někde na jihu a nikdo neví čí. Zapal v ní svíci. Nikdo by neměl ležet potmě.'
+  progress: 'Hledej na jižním konci údolí čtyři kameny do čtverce.'
+  complete: 'Hoří? Tak teď už zapomenutá není. Zapíšu ji jako mohylu s tvým světlem.'
+  obj:
+    a: 'Najdi Zapomenutou mohylu'
+    b: 'Zapal svíci v mohyle'
+
+quest.broken_gate:
+  name: 'Prapor od brány'
+  summary: 'U Pobořené brány zůstal ležet prapor první hlídky.'
+  offer: 'První hlídka padla u Pobořené brány. Prapor tam leží dodnes a mě to budí. Zvedni ho a přines ho domů. Lidé tady potřebují vidět něco, co nehoří.'
+  progress: 'Pobořená brána stojí na cestě na sever od tábora.'
+  complete: 'Děkuju. Pověsíme ho nad oheň… ne, radši daleko od ohně.'
+  obj:
+    a: 'Dojdi k Pobořené bráně'
+    b: 'Zvedni padlý prapor'
+
+quest.shells_for_palisade:
+  name: 'Krunýře do palisády'
+  summary: 'Škvárové krunýře nehoří. Přesně to palisáda potřebuje.'
+  offer: 'Dřevěná palisáda v hořící pustině, kdo to vymyslel? No, já. Škvároví brouci mají krunýře, které nechytnou. Dvanáct jich potřebuju, lidé je pak posbírají.'
+  progress: 'Škvároví brouci lezou všude kolem tábora.'
+  complete: 'Zkoušeli jsme to pochodní. Nic. Dneska mi poprvé nikdo neřekl, že to byl hloupý nápad.'
+
+quest.slag_and_iron:
+  name: 'Struska a železo'
+  summary: 'Struskoví kanci rozbíjejí zásobovací vozy ze Sedla.'
+  offer: 'Z pěti vozů nám dojely dva a na jednom seděl kanec. Dvanáct těch bestií musí z cesty, jinak budeme jíst popel. Je ho tu dost, ale nechutná.'
+  progress: 'Kanci se drží v západní půlce pustiny, nejradši u žhavých puklin.'
+  complete: 'Pět vozů z pěti! A na žádném kanec. Dneska máme k večeři něco jiného než popel.'
+
+quest.ash_lord_hunt:
+  name: 'Vzácný lov: Popelavý vládce'
+  summary: 'V Popelném kotli se občas zjeví vůdce všech popelavých smeček.'
+  offer: 'Předák je jen poskok. Opravdový pán sídlí v Kotli a ukáže se, jen když se mu chce. Kdo ho porazí, tomu tu budeme nalévat zadarmo. Nechoď na něj bez pomoci.'
+  progress: 'Vládce se někdy objeví v Kotli místo předáka.'
+  complete: 'Je po něm? Opravdu? Nechám ti nalít to jediné víno, co tu máme. Chutná jako popel, ale je to víno.'
+
+contract.wolf_watch.name: 'Vlčí hlídka'
+contract.wolf_watch.summary: 'Pastevci hlásí vlky u stáda.'
+contract.weaver_nests.name: 'Hnízda v křoví'
+contract.weaver_nests.summary: 'Snovačky zase opředly stezku do Kotliny.'
+contract.boar_fields.name: 'Rozryté pole'
+contract.boar_fields.summary: 'Kanci ryjí tam, kde má růst žito.'
+contract.stone_road.name: 'Kameny na cestě'
+contract.stone_road.summary: 'Chrousti shazují kamení na cestu pod svahem.'
+contract.market_furs.name: 'Objednávka z tržiště'
+contract.market_furs.summary: 'Kupci berou všechnu ušákovu srst, kterou seženou.'
+contract.hide_order.name: 'Kůže na stany'
+contract.hide_order.summary: 'Stany tečou a mraky se na nás usmívají.'
+contract.fox_patrol.name: 'Liščí hlídka'
+contract.fox_patrol.summary: 'Lišky přegryzají postroje rychleji, než je stíháme šít.'
+contract.boar_track.name: 'Kančí stezka'
+contract.boar_track.summary: 'Kanci si z kupecké cesty udělali hřiště.'
+contract.sting_order.name: 'Žihadla pro bylinkářku'
+contract.sting_order.summary: 'Vesna vaří mast, která bez žihadel nepálí.'
+contract.viper_rocks.name: 'Zmije na kamenech'
+contract.viper_rocks.summary: 'Zmije zabraly nejlepší kameny na Vřesovém návrší.'
+contract.reed_choir.name: 'Ticho v rákosí'
+contract.reed_choir.summary: 'Ropuchy plaší ryby od sítí.'
+contract.shell_beach.name: 'Pláž bez krunýřů'
+contract.shell_beach.summary: 'Krunýřníci překlápějí čluny na břehu.'
+contract.snake_water.name: 'Hadí voda'
+contract.snake_water.summary: 'Užovky vlezly do vrší.'
+contract.shell_order.name: 'Lastury na prodej'
+contract.shell_order.summary: 'Obchodníci chtějí bednu lastur ještě dnes.'
+contract.marsh_silk.name: 'Pavouci u hatě'
+contract.marsh_silk.summary: 'Povalový chodník do Blat je samá pavučina.'
+contract.shell_quarry.name: 'Lámání krunýřů'
+contract.shell_quarry.summary: 'Krunýři podhrabávají hradbu.'
+contract.ridge_patrol.name: 'Hřebenová hlídka'
+contract.ridge_patrol.summary: 'Vlci sledují každou naši hlídku.'
+contract.aurochs_road.name: 'Volná cesta'
+contract.aurochs_road.summary: 'Na zásobovací cestě zase stojí stádo.'
+contract.granite_order.name: 'Kámen pro zedníky'
+contract.granite_order.summary: 'Zedníci potřebují žulu a neptají se odkud.'
+contract.dusk_howl.name: 'Vytí z hvozdu'
+contract.dusk_howl.summary: 'Lesní smečky se stahují k cestám.'
+contract.ember_night.name: 'Žhavá noc'
+contract.ember_night.summary: 'Psi obcházejí palisádu čím dál blíž.'
+contract.ash_webs.name: 'Sítě v popelu'
+contract.ash_webs.summary: 'Lezouni opředli cestu ke Kotli.'
+contract.slag_line.name: 'Struska na cestě'
+contract.slag_line.summary: 'Kanci převrátili další vůz.'
+contract.core_supply.name: 'Žhavá zásoba'
+contract.core_supply.summary: 'Drahomíra dělá zásobu žhavých jader. Prý jich není nikdy dost.'
+contract.foreman_bounty.name: 'Odměna za předáka'
+contract.foreman_bounty.summary: 'Předáci svolávají smečky. Bez nich se rozutečou.'
+
+# Interface (docs/milestones/M6-UI.md, M6.1.md §10); required keys: tools/content-build/src/quests-i18n-keys.ts
+ui.quests:
+  needed_item: Potřebuješ na úkol
+  title: Úkoly
+  close: Zavřít úkoly
+  tab:
+    main: Příběh
+    side: Vedlejší
+    contracts: Zakázky
+    done: Splněné
+  filter:
+    region: Jen tady v kraji
+    ready: K odevzdání
+  kind:
+    main: Příběh
+    side: Vedlejší úkol
+    contract: Denní zakázka
+    group: Pro skupinu
+    rare: Vzácný lov
+  chapter: '{n}. kapitola'
+  chapter_progress: '{done} z {total}'
+  chapter_unknown: Zatím neznámá kapitola
+  chapter_from: od úrovně {level}
+  accept: Přijmout úkol
+  not_now: Teď ne
+  complete: Dokončit
+  not_yet: Ještě ne
+  abandon: Zahodit
+  abandon_confirm: Zahodit úkol? Dosavadní postup se ztratí.
+  abandon_keep: Nechat
+  track: Sledovat
+  untrack: Nesledovat
+  show_on_map: Ukázat na mapě
+  reward: Odměna
+  reward_choose: Jedna věc na výběr
+  choose_reward: Vyber si odměnu
+  objectives: Co je potřeba
+  objectives_done: Co bylo potřeba
+  level: Úroveň {level}
+  from_level: Od úrovně {level}
+  from: Zadává {npc}
+  next: 'Další úkol: {quest}'
+  turn_in: 'Vrať se: {name}'
+  turn_in_other: 'Ohlas se: {name}'
+  ready_row: Hotovo. Čeká na tebe {name}.
+  state:
+    done: Splněno
+    next: Čeká na předchozí
+  tag:
+    new: Nový úkol
+    ready: Odevzdat
+    active: Rozdělané
+    daily: Zakázka dne
+    level: úr. {level}
+  xp_word: zkušeností
+  gold_word: '{gold, plural, one {zlaťák} few {zlaťáky} other {zlaťáků}}'
+  pieces: '{count, plural, one {# kus} few {# kusy} other {# kusů}}'
+  distance: '{meters, number} m'
+  more: '{count, plural, one {+# další} few {+# další} other {+# dalších}}'
+  resets_in: Nové zakázky za {hours} h {minutes} min
+  contracts_left: 'Dnes ještě: {count}'
+  empty: Žádný rozdělaný úkol
+  empty_hint: Nad hlavou lidí, kteří tě potřebují, visí lipový list.
+  story_next: Příběh pokračuje
+  completed: Úkol splněn
+  chapter_done: Kapitola dokončena
+  choice_hint: výběr
+  track_full: Sledovat jde nejvýš čtyři úkoly.
+  dir:
+    north: na sever
+    north_east: na severovýchod
+    east: na východ
+    south_east: na jihovýchod
+    south: na jih
+    south_west: na jihozápad
+    west: na západ
+    north_west: na severozápad
+  here: jsi na místě
+  nearest_stone: 'Odtud je nejblíž: {goal}'
+  or: '{a} nebo {b}'
+  count: '{have, number}/{need, number}'
+  progress: '{name} {have, number}/{need, number}'
+  talk: 'Promluv: {name}'
+  waystone: 'Dotkni se kamene: {name}'
+  deliver: 'Přines: {name}'
+  heard: Vyřízeno
+  go_on: Dál
+  taken: Úkol přijat
+  set_off: Vyrazit
+  contract_done: Zakázka splněna. Tady je odměna, přesně podle dohody.
+  open_bag: Otevřít batoh
+  story_from: Příběh pokračuje od úrovně {level}
+  story_end: Příběh prozatím končí. Zakázky ale nikdy.
+  story_done: Příběh dokončen
+  story_done_line: Devět kamenů, jeden hlas. Hlídka zase bdí.
+  list_offers: K převzetí
+  take_from: 'Přijmeš u: {npc}'
+  next_step: Co dál
+  kill: 'Poraz: {name}'
+  chapter_next: 'Pokračuje {n}. kapitola: {name}'
+  tracked_title: Sledované úkoly
+  done_total: '{count, plural, one {# splněný úkol} few {# splněné úkoly} other {# splněných úkolů}}'
+  done_reward: Získaná odměna
+  unavailable: Úkoly se teď nedaří načíst. Zkoušíme to znovu.
+  legend: Lidé s úkolem
+  legend_easy: I snadné úkoly
+  done_pick: Splněné úkoly zůstávají zapsané
+  done_pick_hint: Vlevo je seznam, nejnovější nahoře.
+  offered_by: '{npc}, {place}'
+  log_accept: 'Nový úkol: {name}'
+  log_ready: 'Hotovo: {name}'
+  log_complete: 'Splněno: {name}'
+  log_abandon: 'Zahozeno: {name}'
+ui.hud_menu.quests: Úkoly
+ui.keybind.action.quest_journal: Úkoly
+item.ninth_voice_mace.name: Palcát devátého hlasu
+item.ninth_voice_staff.name: Hůl devátého hlasu
+error:
+  quest_unavailable: Úkoly se teď nedaří načíst, zkus to za chvíli.
+  quest_unknown_quest: Tenhle úkol neexistuje.
+  quest_no_session: Nejdřív toho člověka oslov.
+  quest_wrong_npc: S tímhle úkolem ti pomůže někdo jiný.
+  quest_already_active: Tenhle úkol už máš rozdělaný.
+  quest_already_done: Tenhle úkol už máš za sebou.
+  quest_level_too_low: Přijď znovu na úrovni {level}.
+  quest_level_too_high: Tyhle zakázky nech slabším.
+  quest_wrong_class: Tenhle úkol je pro jiné povolání.
+  quest_requires: Nejdřív dokonči předchozí úkol.
+  quest_not_today: Tahle zakázka dnes na tabuli není.
+  quest_daily_limit: Dnešní zakázky máš vyčerpané. Nové budou ráno.
+  quest_log_full: Víc úkolů se do seznamu nevejde. Nějaký dokonči nebo zahoď.
+  quest_not_active: Tenhle úkol nemáš rozdělaný.
+  quest_not_ready: Ještě není všechno hotové.
+  quest_choice_required: Vyber si odměnu.
+  quest_choice_invalid: Tuhle odměnu si vybrat nejde.
+  quest_missing_items: V batohu chybí potřebné věci.
+  quest_bag_full: 'V batohu chybí {slots, plural, one {# volné místo} few {# volná místa} other {# volných míst}}. Odměna na tebe počká.'
+  quest_busy: Chvilku strpení, předchozí změna se ještě ukládá.
+  quest_failed: Odevzdání se nepovedlo, zkus to znovu. Nic se neztratilo.
+  quest_sitting: Nejdřív vstaň.
+  quest_in_combat: Teď ne, probíhá boj.
+  quest_too_far: Pojď blíž.
+  quest_not_needed: Tady teď nic nepotřebuješ.
+
+# People of M6.1 and the greetings after the story
+npc.reeve_matej.name: 'Rychtář Matěj'
+npc.reeve_matej.role: 'Rychtář'
+npc_text.reeve_matej:
+  first: 'Matěj, zdejší rychtář. Zvolili mě, protože jsem se nestihl schovat. Co tě přivádí za hradby, které právě zavíráme?'
+  again: 'Tak co je nového? Dobré zprávy první, prosím.'
+  after: 'Brána je otevřená a já nevím, co s rukama. Celý rok jsem ji každý večer zavíral. Děkuju ti.'
+npc.guard_hynek.name: 'Strážný Hynek'
+npc.guard_hynek.role: 'Hlídka u brány'
+npc_text.guard_hynek:
+  first: 'Stůj, kdo tam? Aha, jdeš zevnitř. Hynek, východní brána. Dovnitř pouštím lidi, ven jen ty, kdo se umějí vrátit.'
+  again: 'Brána drží. Já taky, jen mě bolí nohy.'
+  after: 'Od té doby, co svítí Hláska, se tu nudím. Je to krásná nuda, nech ji tak.'
+npc.beekeeper_miluna.name: 'Včelařka Miluna'
+npc.beekeeper_miluna.role: 'Včelařka'
+npc_text.beekeeper_miluna:
+  first: 'Pomalu, prosím. Včely nemají rády spěch a já taky ne. Miluna. Ta zlatá čmouha kolem mě, to je rodina.'
+  again: 'Slyšíš, jak bzučí? Dneska jsou spokojené.'
+  after: 'Letos bude med jako nikdy. Včely zpívají stejně jako ty kameny, víš o tom?'
+npc.captain_rostislav.name: 'Hejtman Rostislav'
+npc.captain_rostislav.role: 'Velitel Sedla'
+npc_text.captain_rostislav:
+  first: 'Hejtman Rostislav. Mám pět mužů, dva stany a nejhezčí výhled v celém kraji. Dva z těch mužů bych klidně vyměnil.'
+  again: 'Průsmyk je klidný. Zatím. Co potřebuješ?'
+  after: 'Z Hlásky je teď vidět na každý krok. Mohl bych spát celou noc, kdybych si vzpomněl, jak se to dělá.'
+npc_text.herbalist_vesna.after: 'Od té noci mi u potoka kvete i to, co tu nikdy nerostlo. Vezmi si snítku, je pro štěstí.'
+npc_text.keeper_alzbeta.after: 'Kámen už nevolá. Teď si brouká. Devět hlasů, poznáš je? Ten nejhlubší je Hláska.'
+npc_text.keeper_alzbeta.a_builders_after: 'Stavitelé. Jména po nich nezůstala, jen síť. Rozsvítila se sama, když se v Kotli pohnul oheň, a volala, dokud ji někdo neposlechl. Teď už ví, že na to není sama.'
+npc_text.shepherd_zdena.after: 'Maminčina píseň má konec a já ho umím. To je nejlepší obchod mého života.'
+npc_text.mirewife_otylie.after: 'Zvon zvoní každý večer a já konečně spím. Kdo by to byl řekl, že mi bude to ticho chybět.'
+npc_text.mirewife_otylie.a_chapel_bell: 'Utopená kaple, kousek na severozápad. Její zvon třicet let mlčel a teď se zase ozývá. Ryby si na to zvykly rychleji než já.'
+npc_text.armourer_johana.after: 'Jelen na ostrůvku se dívá zase na východ slunce. Rybáři říkají, že se usmívá. No, já to nevidím.'
+npc_text.chronicler_zdislav.after: 'Do kroniky jsem připsal celou stránku. Tvoje jméno je na ní třikrát a bez jediné kaňky.'
+npc_text.chronicler_zdislav.a_circle_after: 'Při západu slunce jím projde světlo až na můj stůl. Stavitelé podle něj ladili kameny jako struny. Teď drží tón všech devět a já si při psaní broukám s nimi.'
+npc_text.warden_drahomira.after: 'Maják hoří a lidé si začali stavět domy ze dřeva. V hořící pustině. Pokrok se nedá zastavit.'
+npc_text.warden_drahomira.a_watch_after: 'Hoří v ní zase čistý oheň. Popelaví předáci kolem ní pořád krouží, ale maják už jim nepatří. Hlídka u něj je nejoblíbenější služba v táboře, je tam teplo.'
+npc_text.warden_drahomira.a_cauldron_after: 'Oheň, který spí. Šelmy se tam pořád stahují za teplem a občas se některá smečka zatoulá až k Lipovci. Každý týden tam sejdu poslechnout, jestli dýchá pomalu.'

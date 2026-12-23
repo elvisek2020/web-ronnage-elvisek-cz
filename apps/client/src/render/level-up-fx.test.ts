@@ -42,3 +42,39 @@ describe('LevelUpEffects', () => {
     expect(effects.count).toBe(0);
   });
 });
+
+describe('a completed quest (M6.1)', () => {
+  const rings = (scene: Scene) =>
+    (scene.getObjectByName('level-up-fx')?.children ?? []).map(({ visible }) => visible);
+
+  it('draws two rings, the second a moment later', () => {
+    const scene = new Scene();
+    const effects = new LevelUpEffects(scene);
+    effects.celebrate(0, 0, 0, 1_000);
+    effects.update(1_010);
+    expect(rings(scene)).toEqual([true, false]);
+    effects.update(1_400);
+    expect(rings(scene)).toEqual([true, true]);
+  });
+
+  it.each(['before', 'after'])('a level-up that arrives just %s it plays after it', (when) => {
+    const scene = new Scene();
+    const effects = new LevelUpEffects(scene);
+    if (when === 'before') effects.spawn(0, 0, 0, 990);
+    effects.celebrate(0, 0, 0, 1_000);
+    if (when === 'after') effects.spawn(0, 0, 0, 1_010);
+    effects.update(1_300);
+    expect(rings(scene).filter(Boolean)).toHaveLength(2);
+    effects.update(2_300);
+    expect(rings(scene).filter(Boolean)).toHaveLength(3);
+  });
+
+  it('leaves an older level-up alone', () => {
+    const scene = new Scene();
+    const effects = new LevelUpEffects(scene);
+    effects.spawn(0, 0, 0, 0);
+    effects.celebrate(0, 0, 0, 1_000);
+    effects.update(1_010);
+    expect(rings(scene)).toEqual([true, true, false]);
+  });
+});

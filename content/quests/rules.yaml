@@ -1,0 +1,10 @@
+# M6.1 quest rules (content/quests/rules.yaml)
+max_active: 20 # active quests incl. contracts
+credit_min_share: 0.1 # share of the damage dealt that counts a kill for a character
+credit_radius_m: 60 # and at most this far from the corpse
+use_radius_m: 3
+use_s: 2 # channel of a quest object
+trivial_levels: 5 # min_level this many levels under the character = grey marker
+soon_levels: 2 # shown as "from level N" this many levels ahead
+turn_in_wait_s: 3 # waits this long for a pending inventory change before "busy"
+daily: { timezone: Europe/Prague, reset_at: '04:00', max_per_day: 5 }

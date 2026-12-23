@@ -1,0 +1,57 @@
+# M6.1 main line, chapter 3. Generated from the design source; edit by hand from now on.
+chapters:
+  - { id: voice_over_water, order: 3 }
+quests:
+  - id: quest.light_under_water
+    category: main
+    chapter: voice_over_water
+    min_level: 8
+    giver: npc.armourer_johana
+    requires: { quests: [quest.song_of_nine], or_level: 9 }
+    stages:
+      - objectives:
+          - { id: a, kind: waystone, waystone: rakosna }
+          - { id: b, kind: kill, mobs: [mob.reed_toad], count: 10 }
+    rewards:
+      xp: 2900
+      sp: 242
+      currency: 95
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.stag_on_isle
+    category: main
+    chapter: voice_over_water
+    min_level: 9
+    giver: npc.armourer_johana
+    requires: { quests: [quest.light_under_water] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.shore_shellback], count: 8 }
+      - objectives:
+          - { id: b, kind: use, object: stag_statue, count: 1 }
+    rewards:
+      xp: 4300
+      sp: 358
+      currency: 120
+      choice: [item.glade_mace, item.glade_staff]
+
+  - id: quest.drowned_bell
+    category: main
+    chapter: voice_over_water
+    min_level: 10
+    giver: npc.armourer_johana
+    turn_in: npc.mirewife_otylie
+    requires: { quests: [quest.stag_on_isle] }
+    stages:
+      - objectives:
+          - { id: a, kind: waystone, waystone: blata }
+      - objectives:
+          - { id: b, kind: use, object: marsh_echo, count: 3 }
+      - objectives:
+          - { id: c, kind: use, object: chapel_bell, count: 1 }
+    rewards:
+      xp: 6000
+      sp: 500
+      currency: 150
+      items:
+        [{ item: item.strong_healing_draught, qty: 1 }, { item: item.strong_mana_tonic, qty: 1 }]

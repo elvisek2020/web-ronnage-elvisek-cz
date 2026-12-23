@@ -6,6 +6,7 @@ import {
   createTestZone,
   TEST_TRADER_ID,
   withTestPeople,
+  withTestQuests,
 } from './index';
 
 describe('createTestContent', () => {
@@ -26,6 +27,35 @@ describe('createTestContent', () => {
       rows: 4,
       blocked_runs: [5, 2, 9],
     });
+  });
+
+  it('stays valid with the M6.1 quests of the test people, whose references all exist', () => {
+    const zone = createTestZone({ id: 'zone.test_quests', spawn: { x: 50, z: 50 } });
+    const people = withTestPeople(createTestContent({ zones: { [zone.id]: zone } }), zone.id);
+    const bundle = parseContentBundle(withTestQuests(people, zone.id, { mob: 'mob.test_wolf' }));
+    const { quests, boards, objects, chapters } = bundle.quests!;
+    const objectives = [
+      ...quests.flatMap((quest) => quest.stages.flatMap((stage) => stage.objectives)),
+      ...boards.flatMap((board) => board.contracts.map((contract) => contract.objective)),
+    ];
+    for (const objective of objectives) {
+      if (objective.kind === 'deliver') expect(bundle.items).toHaveProperty([objective.item]);
+      if (objective.kind === 'talk') expect(bundle.npcs).toHaveProperty([objective.npc]);
+      if (objective.kind === 'use') {
+        expect(objects.map((object) => object.id)).toContain(objective.object);
+      }
+      if (objective.kind === 'visit') {
+        expect(bundle.zones[zone.id]?.areas.map((area) => area.id)).toContain(objective.area);
+      }
+    }
+    for (const quest of quests) {
+      expect(bundle.npcs).toHaveProperty([quest.giver]);
+      if (quest.chapter) expect(chapters.map(({ id }) => id)).toContain(quest.chapter);
+      const { items = [], choice = [] } = quest.rewards;
+      for (const id of [...items.map(({ item }) => item), ...choice]) {
+        expect(bundle.items).toHaveProperty([id]);
+      }
+    }
   });
 
   it('stays valid with the M6 people, dialogues and shop', () => {

@@ -15,28 +15,30 @@ const t = (key: string, params?: Record<string, unknown>) =>
   params ? `${key}${JSON.stringify(params)}` : key;
 
 describe('window buttons next to the action bar (M4.11)', () => {
-  it('lists the character window first, then skills and map (M4.14)', () => {
-    expect(HUD_MENU_ITEMS).toEqual(['character', 'skills', 'map']);
+  it('lists the character window first, then skills, quests (M6.1) and map', () => {
+    expect(HUD_MENU_ITEMS).toEqual(['character', 'skills', 'quests', 'map']);
     expect(HUD_MENU_ITEMS.map(hudMenuLabelKey)).toEqual([
       'ui.character_window.menu_label',
       'ui.hud_menu.skills',
+      'ui.hud_menu.quests',
       'ui.hud_menu.map',
     ]);
   });
 
-  it('opens the same windows as the keys C, I, K and M by default', () => {
+  it('opens the same windows as the keys C, I, K, J and M by default', () => {
     expect(HUD_MENU_KEY_ACTIONS).toEqual({
       character: ['character', 'inventory'],
       skills: ['skill_book'],
+      quests: ['quest_journal'],
       map: ['map'],
     });
     const bindings = defaultBindings();
     const codes = HUD_MENU_ITEMS.map((id) =>
       HUD_MENU_KEY_ACTIONS[id].map((action) => bindings[action][0]),
     );
-    expect(codes).toEqual([['KeyC', 'KeyI'], ['KeyK'], ['KeyM']]);
+    expect(codes).toEqual([['KeyC', 'KeyI'], ['KeyK'], ['KeyJ'], ['KeyM']]);
     // Round 2: the map button draws a compass (the folded map looked like the open book).
-    expect(Object.values(HUD_MENU_ICONS)).toEqual(['person', 'book', 'compass']);
+    expect(Object.values(HUD_MENU_ICONS)).toEqual(['person', 'book', 'scroll', 'compass']);
   });
 
   it('names every bound key in the tooltip, the label alone when unbound', () => {

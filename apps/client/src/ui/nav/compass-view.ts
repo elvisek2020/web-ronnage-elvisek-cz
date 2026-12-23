@@ -1,10 +1,12 @@
 /**
  * Compass ribbon DOM (docs/milestones/M4.5.md §7.2). Thin glue over `compassModel`: a fixed pool
- * of tick nodes and three marker nodes, positioned with `style.left` (percent) and written only
+ * of tick nodes and one node per marker, positioned with `style.left` (percent) and written only
  * when a value changed. Decorative for assistive tech as a whole (`role=img` with a label).
  */
+import type { QuestMarkKind } from '@ronnage/shared';
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
+import { questMark } from '../ledger';
 import {
   COMPASS_TICK_DEG,
   COMPASS_WINDOW_DEG,
@@ -28,6 +30,8 @@ export interface CompassView {
   update(model: CompassModel): void;
   /** `title` of a marker (town name, pin), '' for none. */
   setMarkerTitle(id: CompassMarkerId, title: string): void;
+  /** M6.1: drawing of the `quest` marker. */
+  setQuestMark(kind: QuestMarkKind): void;
 }
 
 export function createCompassView(t: Translate): CompassView {
@@ -43,7 +47,7 @@ export function createCompassView(t: Translate): CompassView {
   // Markers in their own layer: the tick track fades out at the edges, clamped markers must not.
   const markerLayer = el('div', { className: 'nav-compass__markers' });
   const markers = new Map<CompassMarkerId, MarkerNode>();
-  for (const id of ['town', 'waystone', 'pin', 'route', 'target'] as const) {
+  for (const id of ['town', 'waystone', 'quest', 'pin', 'route', 'target'] as const) {
     const distance = el('span', { className: 'nav-compass__distance' });
     const root = el(
       'span',
@@ -66,6 +70,8 @@ export function createCompassView(t: Translate): CompassView {
     el('span', { className: 'nav-compass__notch', attrs: { 'aria-hidden': 'true' } }),
     markerLayer,
   );
+
+  let questKind: QuestMarkKind | null = null;
 
   const percent = (offset: number) => `${(50 + offset * 50).toFixed(2)}%`;
 
@@ -124,6 +130,11 @@ export function createCompassView(t: Translate): CompassView {
         }
       }
       for (const [id, node] of markers) if (!seen.has(id)) node.root.hidden = true;
+    },
+    setQuestMark(kind) {
+      if (kind === questKind) return;
+      questKind = kind;
+      markers.get('quest')?.root.firstElementChild?.replaceChildren(questMark(kind, true));
     },
     setMarkerTitle(id, title) {
       const node = markers.get(id);

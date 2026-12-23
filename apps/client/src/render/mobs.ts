@@ -36,6 +36,7 @@ import type { NameplateRef, OwnedNameplateRef } from './nameplate-declutter';
 import type { LodCandidate } from './players';
 import { FadeIns } from './fade-in';
 import { lerpAngle, smoothingFactor } from './smoothing';
+import '../ui/styles/quest-marks.css'; // M6.1
 
 const TURN_RATE = 14;
 /** Gap between the creature's top and its nameplate (m, at scale 1). */
@@ -48,6 +49,28 @@ const MAX_SCALE = 5;
  * 12 px square at `left: -16px` rotated by 45°, so its diagonal (≈ 17 px) reaches ≈ 18.5 px.
  */
 export const AGGRO_MARKER_PX = 19;
+/** M6.1: room of the lozenge of a wanted creature left of that (px, `.nameplate__wanted`). */
+export const WANTED_MARKER_PX = 18;
+
+/** M6.1: at most this many wanted creatures carry the lozenge, chosen this often (s). */
+export const WANTED_SHOWN = 12;
+const WANTED_INTERVAL_S = 0.25;
+
+/** Ids of the `WANTED_SHOWN` nearest living creatures of the wanted templates. Pure. */
+export function nearestWanted(
+  mobs: Iterable<{ id: number; templateId: string; dead: boolean; x: number; z: number }>,
+  wanted: ReadonlySet<string>,
+  focus: { x: number; z: number },
+): Set<number> {
+  return new Set(
+    [...mobs]
+      .filter((mob) => !mob.dead && wanted.has(mob.templateId))
+      .map((mob) => ({ id: mob.id, d: Math.hypot(mob.x - focus.x, mob.z - focus.z) }))
+      .sort((a, b) => a.d - b.d || a.id - b.id)
+      .slice(0, WANTED_SHOWN)
+      .map(({ id }) => id),
+  );
+}
 
 interface MobFigure {
   root: Group;
@@ -62,6 +85,8 @@ interface MobFigure {
   rareMark: HTMLElement;
   /** M5.1: marker before the name of an invasion mob (hidden otherwise). */
   eventMark: HTMLElement;
+  /** M6.1: lozenge of a creature a tracked quest wants (hidden otherwise). */
+  wantedMark: HTMLElement;
   /** Layout ref of the nameplate (declutter); `sizeKey` bumps on every content change. */
   plate: OwnedNameplateRef;
   buffer: InterpolationBuffer;
@@ -103,6 +128,9 @@ export class MobFigures {
   /** M4.5: own level and the difficulty bands (null = neutral `even` for everyone). */
   private viewerLevel = 1;
   private conBands: ConBandRules | null = null;
+  /** M6.1: templates the tracked quests want. */
+  private wanted: ReadonlySet<string> = new Set();
+  private wantedInS = 0;
 
   constructor(
     private readonly scene: Scene,
@@ -189,6 +217,29 @@ export class MobFigures {
     if (enabled === this.models) return;
     this.models = enabled;
     for (const figure of this.figures.values()) figure.creature.setModels(enabled);
+  }
+
+  /** M6.1: creatures of these templates get the turquoise lozenge before the name (the nearest ones). */
+  setWanted(templates: ReadonlySet<string>): void {
+    this.wanted = templates;
+    this.wantedInS = 0;
+  }
+
+  private markWanted(focus: { x: number; z: number }): void {
+    const near =
+      this.wanted.size === 0
+        ? new Set<number>()
+        : nearestWanted(
+            [...this.figures.values()].map(({ last, x, z }) => ({ ...last, x, z })),
+            this.wanted,
+            focus,
+          );
+    for (const [id, figure] of this.figures) {
+      const hidden = !near.has(id);
+      if (figure.wantedMark.hidden === hidden) continue;
+      figure.wantedMark.hidden = hidden;
+      this.writeLeft(figure);
+    }
   }
 
   /** Shows the HP bar on the nameplate of the selected mob. */
@@ -301,6 +352,11 @@ export class MobFigures {
     focus: { x: number; z: number } | null,
   ): void {
     const turn = smoothingFactor(dtS, TURN_RATE);
+    this.wantedInS -= dtS;
+    if (focus && this.wantedInS <= 0) {
+      this.wantedInS = WANTED_INTERVAL_S;
+      this.markWanted(focus);
+    }
     for (const [id, figure] of this.figures) {
       const pose = figure.buffer.sample(nowMs);
       let walked = 0;
@@ -351,6 +407,10 @@ export class MobFigures {
     eventMark.setAttribute('aria-label', this.t('ui.events.event_mob'));
     eventMark.title = this.t('ui.events.event_mob');
     eventMark.hidden = true;
+    const wantedMark = document.createElement('span');
+    wantedMark.className = 'nameplate__wanted';
+    wantedMark.setAttribute('aria-hidden', 'true');
+    wantedMark.hidden = true;
     const levelText = document.createElement('span');
     levelText.className = 'nameplate__level';
     const hpFill = document.createElement('div');
@@ -371,6 +431,7 @@ export class MobFigures {
     if (this.eventColor) nameplate.style.setProperty('--event-mob-color', this.eventColor);
     nameplate.append(nameText, levelText, hpBar, aggro);
     nameplate.prepend(rareMark, eventMark);
+    nameplate.append(wantedMark);
     const label = new CSS2DObject(nameplate);
     label.position.y = (creature.height + NAMEPLATE_GAP) * scale;
     label.center.set(0.5, 1);
@@ -390,6 +451,7 @@ export class MobFigures {
       aggro,
       rareMark,
       eventMark,
+      wantedMark,
       plate: {
         id: mob.id,
         object: label,
@@ -425,8 +487,14 @@ export class MobFigures {
       figure.nameplate.classList.toggle(`nameplate--con-${id}`, id === band);
     }
     figure.aggro.hidden = !figure.last.aggressive;
-    figure.plate.extraLeftPx = figure.aggro.hidden ? 0 : AGGRO_MARKER_PX;
-    figure.plate.sizeKey++;
+    this.writeLeft(figure);
+  }
+
+  /** Room of the marks left of the plate. */
+  private writeLeft({ plate, aggro, wantedMark }: MobFigure): void {
+    plate.extraLeftPx =
+      (aggro.hidden ? 0 : AGGRO_MARKER_PX) + (wantedMark.hidden ? 0 : WANTED_MARKER_PX);
+    plate.sizeKey++;
   }
 
   private writeLabel(figure: MobFigure): void {

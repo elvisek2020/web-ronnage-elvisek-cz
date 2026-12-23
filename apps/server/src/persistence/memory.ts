@@ -13,6 +13,7 @@ import type {
   SessionRepository,
 } from '../auth/types';
 import type { CharacterRecord, CharacterRepository } from '../characters/types';
+import { markMemoryQuestXp, type MemoryQuestStore } from './memory-quests';
 
 export interface MemoryRepositoryOptions {
   /** Clock for `createdAt` (epoch ms); default Date.now. */
@@ -189,7 +190,10 @@ export interface MemoryCharacterRepository extends CharacterRepository {
  * live characters like the DB does.
  */
 export function createMemoryCharacterRepository(
-  options: MemoryRepositoryOptions = {},
+  options: MemoryRepositoryOptions & {
+    /** M6.1: the store shared with the memory quest and inventory repositories. */
+    quests?: MemoryQuestStore;
+  } = {},
 ): MemoryCharacterRepository {
   const now = options.now ?? Date.now;
   const byId = new Map<string, StoredCharacter>();
@@ -278,6 +282,9 @@ export function createMemoryCharacterRepository(
           version,
         },
       });
+      if (options.quests) {
+        markMemoryQuestXp(options.quests, update.characterId, update.questXp ?? []);
+      }
       return Promise.resolve({ ok: true, version } as const);
     },
     lastSeenAt(characterId) {

@@ -77,10 +77,17 @@ import {
   type ShopBuybackListMessage,
   type ShopOpenMessage,
   type ShopRejectedMessage,
+  // M6.1 (quests.ts).
+  type QuestCompletedMessage,
+  type QuestLogMessage,
+  type QuestRejectedMessage,
+  type QuestUpdateMessage,
+  type QuestUseStateMessage,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
 import { TIMEOUTS } from './config';
 import { applyInventoryDelta, type InventoryView } from './inventory';
+import { applyQuestCompleted, applyQuestUpdate, questViewOf, type QuestView } from './quest-view';
 
 /** Join options as sent on the wire; `unknown` fields let the scenario send invalid ones on purpose. */
 export type RawJoinOptions = Record<string, unknown>;
@@ -251,6 +258,15 @@ export class ZoneClient {
     buybacks: ShopBuybackListMessage[];
     refusals: ShopRejectedMessage[];
   } = { dialogues: [], closed: [], rejected: [], shops: [], buybacks: [], refusals: [] };
+  /** M6.1: every quest message in arrival order, and the log as a client keeps it. */
+  readonly quest: {
+    view: QuestView | undefined;
+    logs: QuestLogMessage[];
+    updates: QuestUpdateMessage[];
+    completions: QuestCompletedMessage[];
+    rejections: QuestRejectedMessage[];
+    useStates: QuestUseStateMessage[];
+  } = { view: undefined, logs: [], updates: [], completions: [], rejections: [], useStates: [] };
   /** Close code once the room has left. */
   leftWith: number | undefined;
   private seq = 0;
@@ -456,6 +472,24 @@ export class ZoneClient {
     });
     room.onMessage('shop_rejected', (message: ShopRejectedMessage) => {
       this.npc.refusals.push(message);
+    });
+    room.onMessage('quest_log', (message: QuestLogMessage) => {
+      this.quest.logs.push(message);
+      this.quest.view = questViewOf(message);
+    });
+    room.onMessage('quest_update', (message: QuestUpdateMessage) => {
+      this.quest.updates.push(message);
+      if (this.quest.view) this.quest.view = applyQuestUpdate(this.quest.view, message);
+    });
+    room.onMessage('quest_completed', (message: QuestCompletedMessage) => {
+      this.quest.completions.push(message);
+      if (this.quest.view) this.quest.view = applyQuestCompleted(this.quest.view, message);
+    });
+    room.onMessage('quest_rejected', (message: QuestRejectedMessage) => {
+      this.quest.rejections.push(message);
+    });
+    room.onMessage('quest_use_state', (message: QuestUseStateMessage) => {
+      this.quest.useStates.push(message);
     });
     room.onMessage('gm_player', (message: GmPlayerMessage) => {
       this.gmPlayers.push(message);
@@ -711,6 +745,26 @@ export class ZoneClient {
 
   shopBuyback(npcId: string, entryId: string): void {
     this.room.send('shop_buyback', { npcId, entryId });
+  }
+
+  /** M6.1: the four quest messages. */
+  questAccept(npcId: string, questId: string): void {
+    this.room.send('quest_accept', { npcId, questId });
+  }
+
+  questTurnIn(npcId: string, questId: string, choice?: string): void {
+    this.room.send(
+      'quest_turn_in',
+      choice === undefined ? { npcId, questId } : { npcId, questId, choice },
+    );
+  }
+
+  questAbandon(questId: string): void {
+    this.room.send('quest_abandon', { questId });
+  }
+
+  questUse(objectId: string): void {
+    this.room.send('quest_use', { objectId });
   }
 
   /** Sends `target` (M3; null clears the selection). */

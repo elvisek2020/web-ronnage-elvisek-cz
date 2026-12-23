@@ -4,8 +4,8 @@
  * the action bar, the turquoise screen veil and the discovery toasts. Own classes only; no rule
  * here touches an element of the earlier HUD milestones.
  *
- * Panel placement (M4.11 layout, M4.13 width): the panel hangs under the minimap and its plinth
- * (`--topright-bottom`, hud-layout.css) and stops above the bottom cluster (the gauges.css
+ * Panel placement (M4.11 layout, M4.13 width, M6.1 `.hud__right` with the quest tracker below): the
+ * panel hangs under the minimap and its plinth (`--topright-bottom`, hud-layout.css) and stops above the bottom cluster (the gauges.css
  * tokens). M4.13 (docs/milestones/M4.13.md §5.1): it is 23.5 % of the local HUD width wide, 184 to
  * 300 px, so from 1280 px at UI scale 1 every stone and the title are one line; in a narrower HUD
  * the state wraps under the name. One rule for open windows: while the skill book (right 204 px)
@@ -28,18 +28,21 @@
   );
   /* M4.13: 1px where all nine stones and the hint fit, 0px in a shorter column (1280 × 720): there
      the hint goes and the rows get lower, so the nine stones still fit without scrolling. */
-  --travel-roomy: clamp(0px, calc((var(--travel-room) - 400px) * 1000), 1px);
+  --travel-roomy: clamp(0px, calc((var(--travel-room) - 430px) * 1000), 1px);
   --travel-row-y: calc(2px + var(--travel-roomy) * 2);
   --travel-row-x: 7px;
-  position: absolute;
-  top: var(--topright-bottom, 250px);
-  right: 8px;
-  z-index: 4;
+  /* M6.1: first in the right column (quests/quest-hud.css `.hud__right`), which has the place. */
+  position: relative;
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   gap: 0.45em;
   width: 184px;
-  max-height: max(5em, var(--travel-room));
+  /* 28 px and a gap for the line of the tracked quest; a very short column has no room for it. */
+  max-height: max(
+    5em,
+    calc(var(--travel-room) - 2px - clamp(0px, (var(--travel-room) - 294px) * 1000, 28px))
+  );
   min-height: 0;
   padding: calc(5px + var(--travel-roomy) * 3) 0.65em calc(6px + var(--travel-roomy) * 3);
   overflow-y: auto;
@@ -254,6 +257,34 @@
   align-self: center;
 }
 
+/* M6.1: the nine stones and the line of the tracked quest need this height; the window button and the
+   key of the map are in sight right below. */
+@container hud-right (300px <= height < 342px) {
+  .travel-panel__map {
+    display: none;
+  }
+}
+
+/* M6.1: from this stone the goal of the tracked quest is nearest. */
+.travel-panel__name:has(.travel-panel__quest) {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+/* No height of its own: the row stays as low as the others. */
+.travel-panel__quest {
+  display: grid;
+  width: 20px;
+  height: 0;
+  place-content: center;
+}
+
+.travel-panel__quest .qm {
+  width: 20px;
+  height: 20px;
+}
+
 /* --- channel bar ------------------------------------------------------------------------------ */
 
 /* Above the vitals row and two rows of own effect icons, centred on the bottom block like the level
@@ -268,7 +299,7 @@
   );
   --channel-axis: min(
     max(50%, calc(var(--cluster-edge, 436px) + var(--bar-width) / 2)),
-    calc(100% - var(--bar-width) / 2 - var(--menu-block, 154px) - 14px)
+    calc(100% - var(--bar-width) / 2 - var(--menu-block, 199px) - 14px)
   );
   --channel-width: max(
     200px,
@@ -282,7 +313,7 @@
   left: max(
     calc(var(--chat-edge, 436px) + var(--channel-width) / 2),
     min(
-      calc(var(--channel-axis) + var(--menu-block, 154px) / 2),
+      calc(var(--channel-axis) + var(--menu-block, 199px) / 2),
       calc(100% - 200px - var(--channel-width) / 2)
     )
   );
@@ -406,14 +437,18 @@
 
 /* --- discovery toasts --------------------------------------------------------------------- */
 
-/* Below the area banner (nav.css tokens): entering a landmark shows both. In a very low window the
-   toast stops above the bottom cluster instead; while an event banner takes the top of the screen,
-   the toast goes without its rune ring, so both still fit. */
+/* One lane with the area banner and the finished quests (quests/moment-queue.ts, never two at once), at the
+   top of the screen above the character, under the maintenance / event stack and the target frame. In a
+   very low window it stops above the bottom cluster; while an event banner takes the top, the toast goes
+   without its rune ring. */
 .discovery-toasts {
   --discovery-toast-h: 190px;
   position: absolute;
   top: min(
-    calc(var(--area-banner-top, 20vh) + var(--area-banner-h, 92px)),
+    max(
+      calc(6vh / var(--ui-scale, 1)),
+      calc(56px + var(--events-top, 0px) + var(--event-stack-h, 0px) + var(--target-frame-h, 0px))
+    ),
     calc(
       100vh / var(--ui-scale, 1) - var(--bar-h, 60px) - var(--medal, 42px) -
         var(--cluster-stacked, 0px) * 8 - 47px - var(--discovery-toast-h)
@@ -439,6 +474,14 @@
   transition:
     opacity 0.5s ease,
     transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.discovery-toast::before {
+  position: absolute;
+  z-index: -1;
+  inset: 34px -40px -14px;
+  background: radial-gradient(ellipse 50% 50% at 50% 55%, rgb(6 8 9 / 62%), transparent);
+  content: '';
 }
 
 .discovery-toast--landmark,

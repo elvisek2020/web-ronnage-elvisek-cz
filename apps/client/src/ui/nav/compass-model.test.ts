@@ -94,3 +94,18 @@ describe('route marker (M4.15)', () => {
     expect(shown).toEqual({ pin: false, route: true });
   });
 });
+
+describe('quest marker (M6.1)', () => {
+  it('shows the metres to the edge of the area and gives way to the pin', () => {
+    const at = { x: 0, z: 0 };
+    const [quest] = compassModel(0, at, [{ id: 'quest', x: 0, z: -90, metres: 60 }]).markers;
+    expect(quest).toMatchObject({ distanceM: 60, showDistance: true });
+    const both = compassModel(0, at, [
+      { id: 'quest', x: 0, z: -90, metres: 60 },
+      { id: 'pin', x: 1, z: -90 },
+      { id: 'town', x: 2, z: -90 },
+    ]).markers;
+    const shown = Object.fromEntries(both.map((m) => [m.id, m.showDistance]));
+    expect(shown).toEqual({ quest: false, pin: true, town: false });
+  });
+});

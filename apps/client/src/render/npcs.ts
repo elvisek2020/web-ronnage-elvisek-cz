@@ -27,6 +27,7 @@ import { buildLantern, LANTERN_LIGHT, LANTERN_POST_M } from './figures/lantern';
 import { resolvePersonLook, variationOf } from './figures/npc-look';
 import { PersonFigure, type PersonGesture } from './figures/npc-figure';
 import type { NameplateRef } from './nameplate-declutter';
+import { MARK_VIEW_M } from './quest-marks';
 import { blockedAt, buildKit, disposeKit, piecePlace } from './npc-kits';
 import { NpcPlate } from './npc-plates';
 import type { RenderQuality } from './render-quality';
@@ -113,6 +114,8 @@ export interface NpcGate {
   enabled(): boolean;
   /** Text of the talk key for the prompt, '' = none bound, null = no prompt at all now. */
   promptKey(self: GroundPoint): string | null;
+  /** M6.1: the same key for a quest object, null = it cannot be used now (own drop, window, dead). */
+  objectKey?(): string | null;
 }
 
 /**
@@ -161,6 +164,8 @@ export class NpcFigures implements NpcLayer {
   private people: Person[] = [];
   private source: readonly NpcGuideEntry[] | null = null;
   private readonly byId = new Map<string, Person>();
+  /** M6.1: quest marks, also of people that are not there yet. */
+  private readonly marks = new Map<string, NpcMark>();
   private readonly fadeIns = new FadeIns();
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
@@ -202,6 +207,8 @@ export class NpcFigures implements NpcLayer {
       this.scene.add(root);
       const plate = new NpcPlate(entry, index, this.t);
       this.scene.add(plate.label);
+      plate.setStill(!this.models);
+      plate.setMark(this.marks.get(entry.id) ?? null);
       const person: Person = {
         index,
         entry,
@@ -237,6 +244,7 @@ export class NpcFigures implements NpcLayer {
     this.chooseInS = 0;
     for (const person of this.people) {
       person.figure?.setModels(quality.models);
+      person.plate.setStill(!quality.models);
       if (!quality.models) this.dropKit(person);
     }
   }
@@ -291,9 +299,9 @@ export class NpcFigures implements NpcLayer {
   }
 
   setMarker(npcId: string, mark: NpcMark | 'none'): void {
-    // M6.1 draws the marks above the heads; until then the call is accepted and draws nothing.
-    void npcId;
-    void mark;
+    if (mark === 'none') this.marks.delete(npcId);
+    else this.marks.set(npcId, mark);
+    this.byId.get(npcId)?.plate.setMark(mark === 'none' ? null : mark);
   }
 
   setWalkingTo(npcId: string | null): void {
@@ -315,6 +323,11 @@ export class NpcFigures implements NpcLayer {
   }
 
   // --- world view --------------------------------------------------------------------------------
+
+  /** M6.1: everybody of the zone. */
+  ids(): string[] {
+    return this.people.map(({ entry }) => entry.id);
+  }
 
   /** Id of the person at a pick index, null = nobody. */
   idAt(index: number | null): string | null {
@@ -365,8 +378,14 @@ export class NpcFigures implements NpcLayer {
     for (const person of this.people) {
       const { entry, figure, plate, root } = person;
       const distance = self ? Math.hypot(entry.x - self.x, entry.z - self.z) : null;
-      const plateShown = !this.platesHidden && distance !== null && nameplateVisible(distance);
+      const named = distance !== null && nameplateVisible(distance);
+      // M6.1: a quest mark is seen farther than the plate it stands on.
+      const plateShown =
+        !this.platesHidden &&
+        distance !== null &&
+        (named || (plate.marked && distance <= MARK_VIEW_M));
       plate.label.visible = plateShown;
+      if (plateShown) plate.setDistance(distance, !named);
       if (!figure && !plateShown) continue;
       const y = heightAt(entry.x, entry.z);
       if (figure) {

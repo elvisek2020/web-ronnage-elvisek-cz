@@ -15,9 +15,18 @@ export type AudioScreen = 'title' | 'lobby' | 'world';
 
 /**
  * UI one-shots (map to sfx `ui_click`, `ui_hover`, `menu_open`, `menu_close`, M6 `coins`: a trade the
- * server committed).
+ * server committed, M6.1 quests: accepted, one step further, completed, chapter closed).
  */
-export type UiSound = 'click' | 'hover' | 'menu_open' | 'menu_close' | 'coins';
+export type UiSound =
+  | 'click'
+  | 'hover'
+  | 'menu_open'
+  | 'menu_close'
+  | 'coins'
+  | 'quest_accept'
+  | 'quest_progress'
+  | 'quest_complete'
+  | 'quest_chapter';
 
 export interface Point2 {
   x: number;
@@ -63,7 +72,7 @@ export interface GameAudio {
     selfId: number | null,
     positionOf: (entityId: number) => Point2 | null,
   ): void;
-  /** Own `level_up`. */
+  /** Own `level_up`. M6.1: a quest completed in the same moment sounds first, whichever comes first. */
   levelUp(): void;
   /** Own `died` (also ends combat music). */
   died(): void;

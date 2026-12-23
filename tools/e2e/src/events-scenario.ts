@@ -100,7 +100,8 @@ function spawnCli(argv: readonly string[], what: string, envName: string): Promi
   });
 }
 
-async function cli(
+/** Runs an operator CLI; fails with its output on a non-zero exit. */
+export async function cli(
   argv: readonly string[],
   what: string,
   envName: string,

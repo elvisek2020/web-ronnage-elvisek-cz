@@ -52,6 +52,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `audio/ui/hover.ogg` (zvuk) – unchanged
   - `audio/ui/menu_close.ogg` (zvuk) – unchanged
   - `audio/ui/menu_open.ogg` (zvuk) – unchanged
+  - `audio/ui/quest_progress.m4a` (zvuk) – with a short room, OGG → AAC (Safari)
 
 ### Music Jingles – Kenney
 
@@ -60,6 +61,9 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Staženo: 2026-12-21, důkaz: `content/licenses/kenney-music-jingles.txt`
 - Soubory:
   - `audio/sfx/level_up.ogg` (zvuk) – unchanged
+  - `audio/ui/quest_accept.m4a` (zvuk) – with a short room, OGG → AAC (Safari)
+  - `audio/ui/quest_chapter.m4a` (zvuk) – the same melody and once more a fourth higher, with a hall, OGG → AAC (Safari)
+  - `audio/ui/quest_complete.m4a` (zvuk) – two jingles layered, with a room, OGG → AAC (Safari)
 
 ### Animated Easy Enemies – Quaternius
 
@@ -95,6 +99,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/town/kit_book_stand.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
   - `game/town/kit_candle_stand.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
   - `game/town/kit_cauldron.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_chest.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
   - `game/town/kit_dummy.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
   - `game/town/kit_mug.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
   - `game/town/kit_shelf_bottles.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
@@ -365,16 +370,16 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
 - Soubory:
-  - `game/icons/item/` (počet obrázků: 125)
+  - `game/icons/item/` (počet obrázků: 127)
   - `game/icons/skill/` (počet obrázků: 16)
-  - `game/icons/ui/` (počet obrázků: 6)
+  - `game/icons/ui/` (počet obrázků: 11)
 
 ### Malované portréty obyvatel – RonnAge
 
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-portraits.txt`
 - Soubory:
-  - `game/portraits/` (počet obrázků: 20)
+  - `game/portraits/` (počet obrázků: 24)
 
 ### Povrchy oken rozhovoru a obchodu – RonnAge
 

@@ -54,6 +54,27 @@ const glslVec3Of = (c: Color): string =>
 /** Duration of a waystone awakening flare (s). */
 export const AWAKENING_S = 4;
 const UNDISCOVERED = new Color(0x8c9aa6);
+/** M6.1: all stones answer for this long (s): beams this much taller and wider, seen across the zone. */
+export const STONE_CALL_S = 7;
+const CALL_TALLER = 3;
+/** Deeper than the beam of a single stone: it must stay turquoise against a bright sky. */
+const CALL_COLOR = new Color(0x18d2bd);
+const CALL_WIDER = 9;
+/** M6.1: how long the beacon of the watch flares when it changes its colour (s). */
+const BEACON_FLARE_S = 5;
+/** M6.1: halo, core and night light of the beacon: ember, and turquoise once it is lit. */
+const BEACON_EMBER = { halo: 0xff7a24, core: 0xffd27a, light: 0xff8a3a } as const;
+const BEACON_LIT = { halo: 0x2fe0cc, core: 0xd6fff4, light: 0x56e6d2 } as const;
+
+/** Strength 0–1–0 of the call of the stones `elapsedS` after it began. Pure. */
+export function stoneCallLevel(elapsedS: number): number {
+  if (!(elapsedS > 0) || elapsedS >= STONE_CALL_S) return 0;
+  const smooth = (x: number) => x * x * (3 - 2 * x);
+  return Math.min(
+    smooth(Math.min(1, elapsedS / 1.6)),
+    smooth(Math.min(1, (STONE_CALL_S - elapsedS) / 2.4)),
+  );
+}
 
 /** Landmark props that get a far silhouette (`tree_giant` always, the rest when large). */
 export function isLandmarkProp(prop: MapProp): boolean {
@@ -102,9 +123,11 @@ varying vec3 vBeamColor;
 varying float vBeamSeed;
 attribute float beamDiscovered;
 varying float vBeamDiscovered;
+uniform float uBeamCall;
 void main() {
   vBeamDiscovered = beamDiscovered;
-  vec4 world = modelMatrix * instanceMatrix * vec4( position, 1.0 );
+  vec3 grown = position * vec3( 1.0 + uBeamCall * ${CALL_WIDER.toFixed(1)}, 1.0 + uBeamCall * ${CALL_TALLER.toFixed(1)}, 1.0 + uBeamCall * ${CALL_WIDER.toFixed(1)} );
+  vec4 world = modelMatrix * instanceMatrix * vec4( grown, 1.0 );
   vBeamWorld = world.xyz;
   vBeamV = position.y;
   vBeamNormal = normalize( mat3( modelMatrix * instanceMatrix ) * vec3( position.x, 0.0, position.z ) );
@@ -122,6 +145,7 @@ const BEAM_FRAGMENT = /* glsl */ `
 uniform float uBeamTime;
 uniform float uBeamNight;
 uniform float uBeamFar;
+uniform float uBeamCall;
 varying float vBeamV;
 varying vec3 vBeamWorld;
 varying vec3 vBeamNormal;
@@ -146,8 +170,11 @@ void main() {
   // Round 3: quieter by day (0.24, was 0.36) and dimmed with distance like the haze (the additive
   // beam is not fogged), so beams mark the stones without cutting through every composition.
   float alpha = core * fade * pulse * ( 0.24 + 0.52 * uBeamNight ) * far * near * exp( - dist / 220.0 );
+  // M6.1: the stones answer: seen across the zone, turquoise also by day.
+  alpha = max( alpha, core * fade * pulse * uBeamCall * ( 1.5 - 0.8 * uBeamNight ) * exp( - dist / 1600.0 ) );
   // Round 3: discovered beams are pale gold in daylight (warm palettes), turquoise at night.
   vec3 beamColor = mix( mix( ${glslVec3Of(DAY_BEAM)}, vBeamColor, uBeamNight ), vBeamColor, 1.0 - vBeamDiscovered );
+  beamColor = mix( beamColor, ${glslVec3Of(CALL_COLOR)}, min( 1.0, uBeamCall * 2.0 ) );
   gl_FragColor = vec4( beamColor * alpha, 1.0 );
 }
 `;
@@ -169,6 +196,10 @@ export interface Landmarks {
    * bright and settles over `AWAKENING_S` seconds. No-op without a stone there.
    */
   awaken(x: number, z: number): void;
+  /** M6.1: the beacon burns turquoise (the own character lit it) or ember; a change while playing flares. */
+  setBeacon(lit: boolean): void;
+  /** M6.1: the beams of all stones answer for `STONE_CALL_S`. */
+  callStones(): void;
   /** Once per frame with the camera position. */
   update(camera: Vector3): void;
   dispose(): void;
@@ -251,6 +282,7 @@ export function createLandmarks(
     uBeamTime: { value: 0 },
     uBeamNight: { value: 0 },
     uBeamFar: { value: 1200 },
+    uBeamCall: { value: 0 },
   };
   const beamMaterial = new ShaderMaterial({
     vertexShader: BEAM_VERTEX,
@@ -324,6 +356,18 @@ export function createLandmarks(
     group.add(sprite);
     glows.push({ sprite, base: size, flicker, seed: x * 0.13 + z * 0.07 });
   };
+  let beacon: {
+    x: number;
+    y: number;
+    z: number;
+    glows: typeof glows;
+    darken: (() => void) | null;
+  } | null = null;
+  let beaconLit = false;
+  /** Null until the first `update`: what is known before the first picture is no event. */
+  let beaconFlareS: number | null = null;
+  let drawn = false;
+  let callS: number | null = null;
   const watch = options.areas.find((area) => area.id === 'black_watch');
   if (watch) {
     // The tallest fortress tower inside the Black Watch carries the beacon.
@@ -335,10 +379,11 @@ export function createLandmarks(
     const x = top ? top.x : watch.rect.x + watch.rect.width / 2;
     const z = top ? top.z : watch.rect.z + watch.rect.depth / 2;
     const y = heightAt(x, z) + (top ? propSize(top).height + 2.5 : 30);
-    addGlow(x, y, z, 0xff7a24, 14, 0.95, 0.18);
-    addGlow(x, y, z, 0xffd27a, 4.5, 1, 0.3);
-    const remove = options.registerNightLight?.(x, y, z, 0xff8a3a, 14);
-    if (remove) disposers.push(remove);
+    addGlow(x, y, z, BEACON_EMBER.halo, 14, 0.95, 0.18);
+    addGlow(x, y, z, BEACON_EMBER.core, 4.5, 1, 0.3);
+    beacon = { x, y, z, glows: glows.slice(-2), darken: null };
+    beacon.darken = options.registerNightLight?.(x, y, z, BEACON_EMBER.light, 14) ?? null;
+    disposers.push(() => beacon?.darken?.());
   }
   const cauldron = options.areas.find((area) => area.id === 'ash_cauldron');
   if (cauldron) {
@@ -415,9 +460,36 @@ export function createLandmarks(
       beamDiscovered.setX(index, 1);
       beamDiscovered.needsUpdate = true;
     },
+    setBeacon(lit) {
+      if (!beacon || lit === beaconLit) return;
+      beaconLit = lit;
+      const look = lit ? BEACON_LIT : BEACON_EMBER;
+      const [halo, core] = beacon.glows;
+      halo?.sprite.material.color.set(look.halo);
+      core?.sprite.material.color.set(look.core);
+      beacon.darken?.();
+      const { x, y, z } = beacon;
+      beacon.darken = options.registerNightLight?.(x, y, z, look.light, 14) ?? null;
+      if (drawn && lit) beaconFlareS = performance.now() / 1000;
+    },
+    callStones() {
+      callS = performance.now() / 1000;
+    },
     update(camera) {
+      drawn = true;
       const time = options.uniforms.uTime.value;
       const night = options.uniforms.uNightLights.value;
+      if (callS !== null) {
+        const elapsed = performance.now() / 1000 - callS;
+        beamUniforms.uBeamCall.value = stoneCallLevel(elapsed);
+        if (elapsed >= STONE_CALL_S) callS = null;
+      }
+      let flare = 0;
+      if (beaconFlareS !== null) {
+        const t = (performance.now() / 1000 - beaconFlareS) / BEACON_FLARE_S;
+        if (t >= 1) beaconFlareS = null;
+        else flare = (1 - t) * (1 - t) * 1.8;
+      }
       if (awakening && beams) {
         // Flare: wider and brighter, easing back to the resting beam.
         const t = performance.now() / 1000 - awakening.startS;
@@ -444,7 +516,8 @@ export function createLandmarks(
           1 +
           Math.sin(time * 7.1 + glow.seed) * glow.flicker * 0.6 +
           Math.sin(time * 12.7 + glow.seed * 2) * glow.flicker * 0.4;
-        glow.sprite.scale.setScalar(glow.base * k * (0.85 + 0.3 * night));
+        const own = beacon?.glows.includes(glow) ? 1 + flare : 1;
+        glow.sprite.scale.setScalar(glow.base * k * own * (0.85 + 0.3 * night));
         glow.sprite.visible = camera.distanceTo(glow.sprite.position) <= landmarkViewM * 1.1;
       }
       for (const entry of silhouettes) {

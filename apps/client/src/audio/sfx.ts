@@ -112,7 +112,21 @@ const UI_SFX: Record<UiSound, SfxId> = {
   menu_open: 'menu_open',
   menu_close: 'menu_close',
   coins: 'coins',
+  quest_accept: 'quest_accept',
+  quest_progress: 'quest_progress',
+  quest_complete: 'quest_complete',
+  quest_chapter: 'quest_chapter',
 };
+
+/**
+ * M6.1: how long the melody of a completed quest or chapter keeps the level-up waiting (ms), and how
+ * long a level-up waits for one: `level_up` arrives just before `quest_completed`.
+ */
+export const QUEST_MELODY_MS: Partial<Record<UiSound, number>> = {
+  quest_complete: 1_000,
+  quest_chapter: 2_300,
+};
+export const LEVEL_UP_HOLD_MS = 120;
 
 export function uiSfx(sound: UiSound): SfxId {
   return UI_SFX[sound];

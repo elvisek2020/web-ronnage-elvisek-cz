@@ -110,39 +110,78 @@ export function describeMobs(zone: ZoneClient): string {
   return `${zone.label} sees ${mobs.length} mob(s)${mobs.length ? `: ${mobs.join('; ')}` : ''}`;
 }
 
+/** How often a walk among aggressive mobs may be taken up again after a hit ended its route. */
+const MAX_WALK_RESUMES = 8;
+/** The skill of the weavers that roots its target (content/skills/weaver_web.yaml). */
+const WEB_SKILL = 'skill.weaver_web';
+
+const isWebbed = ({ zone, self }: Joined): boolean =>
+  zone.effectsOf(self)?.list.some((effect) => effect.skillId === WEB_SKILL) === true;
+
+const webLetsGo = (joined: Joined): Promise<true> =>
+  waitFor(
+    `${joined.zone.label}: the web lets go`,
+    M3_TIMEOUTS.settle,
+    () => !isWebbed(joined) || undefined,
+  );
+
 /**
  * Walks the waypoints one after another (move_to with a fresh seq, wait for `path`, then for the
  * arrival). Returns 'died' as soon as the own character is dead (a mob caught it on the way).
+ * Two stops belong to the game, the walk is then sent again: a hit ends a long walk (M4.15,
+ * `route_ended combat`, the character finishes its leg), and a weaver's web holds the character for a
+ * moment (M7). Any other stop on the way is a failure.
  */
 export async function walkRoute(joined: Joined, route: readonly Point[]): Promise<WalkResult> {
+  const { zone } = joined;
   for (const target of route) {
-    if (ownDead(joined)) return 'died';
-    const here = ownPosition(joined);
-    if (here && distance(here, target) <= SKIP_WAYPOINT_M) continue;
-    const answer = await requestMove(joined, target);
-    if (answer.rejected) {
-      if (answer.rejected.reason === 'immobile') return 'died';
-      throw new E2eError(
-        `${joined.zone.label}: move_to ${formatPoint(target)} rejected (${answer.rejected.reason}) ` +
-          `at ${describeOwn(joined)}; stale position from an aborted run? Use a fresh database`,
+    for (let resumes = 0; ; resumes += 1) {
+      if (ownDead(joined)) return 'died';
+      const here = ownPosition(joined);
+      if (here && distance(here, target) <= SKIP_WAYPOINT_M) break;
+      const answer = await requestMove(joined, target);
+      if (answer.rejected) {
+        if (answer.rejected.reason === 'immobile') {
+          if (!isWebbed(joined) || resumes >= MAX_WALK_RESUMES) return 'died';
+          await webLetsGo(joined);
+          continue;
+        }
+        throw new E2eError(
+          `${zone.label}: move_to ${formatPoint(target)} rejected (${answer.rejected.reason}) ` +
+            `at ${describeOwn(joined)}; stale position from an aborted run? Use a fresh database`,
+        );
+      }
+      const path = answer.path;
+      check(path, `${zone.label}: no path for move_to ${formatPoint(target)}`);
+      const end = walkGoal(path);
+      const endedByFight = () =>
+        zone.routeEnds.some((ended) => ended.seq === answer.seq && ended.reason === 'combat');
+      const effectsBefore = zone.effectsLog.length;
+      const webbed = () =>
+        zone.effectsLog
+          .slice(effectsBefore)
+          .some((m) => m.entity === joined.self && m.list.some((e) => e.skillId === WEB_SKILL));
+      const result = await waitFor<WalkResult | 'stopped'>(
+        `${zone.label} arrives at ${formatPoint(end)}`,
+        // Twice the walk: a hit locks running for some seconds, so the rest goes slower than planned.
+        2 * walkTimeoutMs(path, 0) + TIMEOUTS.walkSlack,
+        () => {
+          if (ownDead(joined)) return 'died';
+          const own = ownPosition(joined);
+          if (!own || own.moving) return undefined;
+          if (distance(own, end) <= ARRIVAL_TOLERANCE_M) return 'arrived';
+          return endedByFight() || webbed() ? 'stopped' : undefined;
+        },
+        () => `${describeOwn(joined)}, route_ended ${JSON.stringify(zone.routeEnds.slice(-3))}`,
       );
+      if (result === 'died') return 'died';
+      if (result === 'arrived') break;
+      check(
+        resumes < MAX_WALK_RESUMES,
+        `${zone.label}: fights stopped the walk to ${formatPoint(end)} ${resumes + 1} times`,
+      );
+      await webLetsGo(joined);
     }
-    const path = answer.path;
-    check(path, `${joined.zone.label}: no path for move_to ${formatPoint(target)}`);
-    const end = walkGoal(path);
-    const result = await waitFor<WalkResult>(
-      `${joined.zone.label} arrives at ${formatPoint(end)}`,
-      walkTimeoutMs(path, TIMEOUTS.walkSlack),
-      () => {
-        if (ownDead(joined)) return 'died';
-        const own = ownPosition(joined);
-        return own && !own.moving && distance(own, end) <= ARRIVAL_TOLERANCE_M
-          ? 'arrived'
-          : undefined;
-      },
-      () => describeOwn(joined),
-    );
-    if (result === 'died') return 'died';
   }
   return 'arrived';
 }

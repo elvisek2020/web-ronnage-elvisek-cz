@@ -30,6 +30,8 @@ import type {
 import { npcGuideOf } from '../../packages/content-schema/src/npc-guide.ts';
 import type { NpcGuide, NpcGuideSource } from '../../packages/content-schema/src/npc-guide.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+// M6.1: `virtual:ronnage-quests` (shared with the Vitest project `client`).
+import { ronnageQuests } from './vite-quests.ts';
 // M6.2: compact run encoding of the scene and collision modules (pure, type-only imports).
 import {
   packRuns,
@@ -354,6 +356,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       ronnageZoneScenes(bundlePath),
       ronnageZoneCollision(bundlePath),
+      ronnageQuests(bundlePath), // M6.1
       ronnageContentHash(contentHash),
     ],
     define: {

@@ -1,0 +1,13 @@
+# M6.1: the own weapon of the fixture class. Every quest choice needs a piece for every class
+# (docs/milestones/M6.1.md §4), so a new class is added to them; new-class.test.ts does it in its copy.
+id: item.test_crook
+name_key: item.test_crook.name
+type: weapon
+slot: right_hand
+rarity: common
+icon: cudgel
+classes: [class.test_ranger]
+stats: { patk: 4 }
+price: 30
+stackable: false
+enchantable: false

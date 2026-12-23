@@ -86,6 +86,30 @@ export function preferLootHit(
   return entity.id;
 }
 
+/** An object this much nearer than a creature or a drop stands clearly in front of it (m). */
+export const OBJECT_IN_FRONT_M = 5;
+
+/**
+ * M6.1: an object of a quest against what the click hits without it (`preferLootHit`): a living creature,
+ * a person and an own drop win when they are at the object (a click in a fight must not walk away, and `G`
+ * takes the drop first, too). Another player only when nearer, because many stand around an object and a
+ * click just selects them; a corpse never.
+ */
+export function preferObjectHit(
+  object: PickHit | null,
+  entity: PickHit | null,
+  loot: PickHit | null,
+  isDeadMob: (id: number) => boolean,
+  isPlayer: (id: number) => boolean,
+): number | null {
+  const id = preferLootHit(entity, loot, isDeadMob);
+  if (object === null) return id;
+  const other = id === null || id !== loot?.id ? entity : loot;
+  if (id === null || other === null || (other === entity && isDeadMob(id))) return object.id;
+  const lead = other === entity && isPlayer(id) ? 0 : OBJECT_IN_FRONT_M;
+  return object.t + lead <= other.t ? object.id : id;
+}
+
 export interface TabCandidate {
   id: number;
   x: number;

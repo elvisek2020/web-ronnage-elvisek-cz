@@ -11,6 +11,7 @@ import { inventoryModule } from '../modules/inventory';
 import { Loot, lootModule } from '../modules/loot';
 import { NPC_COMMANDS, npcModule } from '../modules/npc';
 import { findPlayerEntity, PRESENCE_COMMANDS, type SpawnPayload } from '../modules/presence';
+import { questsModule } from '../modules/quests';
 import { shopModule } from '../modules/shop';
 import { InZone, Position } from '../modules/spatial';
 import { Mob, SPAWN_COMMANDS } from '../modules/spawn';
@@ -59,6 +60,10 @@ export interface TradeWorldOptions extends TestPeopleOptions {
   /** Duration of the fake DB commit. */
   delayTicks?: number;
   seed?: number;
+  /** M6.1: adds the module `quests`. */
+  quests?: true;
+  /** Last change of the content (M6.1: `withTestQuests`). */
+  tweak?: (content: ContentBundle) => ContentBundle;
 }
 
 export interface TradeWorld {
@@ -121,16 +126,24 @@ export function tradeContent(options: TradeWorldOptions = {}): ContentBundle {
     options,
   );
   // Own copies, so a scenario may change them.
-  return {
+  const own = {
     ...content,
     dialogues: copyOf(content.dialogues),
     shops: copyOf(content.shops),
   };
+  return options.tweak?.(own) ?? own;
 }
 
 export function tradeWorld(options: TradeWorldOptions = {}): TradeWorld {
   const sim = createTestSimulation({
-    modules: [...WORLD_TEST_MODULES, inventoryModule, lootModule, npcModule, shopModule],
+    modules: [
+      ...WORLD_TEST_MODULES,
+      inventoryModule,
+      lootModule,
+      npcModule,
+      shopModule,
+      ...(options.quests ? [questsModule] : []),
+    ],
     seed: options.seed ?? 42,
     content: tradeContent(options),
   });

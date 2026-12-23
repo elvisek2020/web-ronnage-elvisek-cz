@@ -1,0 +1,136 @@
+/**
+ * M6.1 (docs/milestones/M6.1.md §9.1): where a quest goes on, and how far and in which direction that
+ * is. Pure. Tracker, window, compass, minimap and atlas all use these functions, so they never
+ * disagree. Distances are as the crow flies, to the edge of an area.
+ */
+import { hintToward, type QuestCatalog, type QuestHint } from '@ronnage/content-schema';
+import {
+  isReady,
+  objectiveState,
+  type BagCount,
+  type QuestProgress,
+  type QuestTask,
+} from '@ronnage/shared';
+import type { Translate } from '../i18n/translator';
+import type { GroundPoint } from '../npc/contracts';
+import type { QuestTarget } from './contracts';
+import type { QuestWords } from './quest-text';
+
+const personTarget = (
+  questId: string,
+  npcId: string,
+  goal: string,
+  ready: boolean,
+  words: QuestWords,
+): QuestTarget | null => {
+  const at = words.whereIs(npcId);
+  return at && { questId, x: at.x, z: at.z, area: null, label: words.person(npcId), goal, ready };
+};
+
+function hintTarget(questId: string, hint: QuestHint, label: string, goal: string): QuestTarget {
+  const common = { questId, label, goal, ready: false };
+  switch (hint.shape) {
+    case 'circle':
+      return { ...common, x: hint.x, z: hint.z, area: { shape: 'circle', radius: hint.radius } };
+    case 'rect': {
+      const { x, z, width, depth } = hint;
+      return {
+        ...common,
+        x: x + width / 2,
+        z: z + depth / 2,
+        area: { shape: 'rect', x, z, width, depth },
+      };
+    }
+    case 'point':
+      return { ...common, x: hint.x, z: hint.z, area: null };
+  }
+}
+
+/** Hints of an objective that are still open (`use`: without the points already used). */
+export function openHints(
+  catalog: Pick<QuestCatalog, 'hints'>,
+  questId: string,
+  objectiveId: string,
+  progress: Pick<QuestProgress, 'points'> | null,
+): readonly QuestHint[] {
+  const hints = catalog.hints[questId]?.[objectiveId] ?? [];
+  const used = progress?.points[objectiveId];
+  return used ? hints.filter((_, index) => !used.includes(index)) : hints;
+}
+
+/** Target of a running quest: the hand-in person, else the first open objective with a hint. */
+export function targetOfTask(
+  task: QuestTask,
+  progress: QuestProgress,
+  bagCount: BagCount,
+  from: GroundPoint,
+  catalog: QuestCatalog,
+  words: QuestWords,
+): QuestTarget | null {
+  if (isReady(task, progress, bagCount)) {
+    return personTarget(task.id, task.turnIn, words.goTo(task), true, words);
+  }
+  for (const objective of task.stages[progress.stage] ?? []) {
+    if (objectiveState(objective, progress, bagCount).done) continue;
+    const hint = hintToward(openHints(catalog, task.id, objective.id, progress), from);
+    if (!hint) continue;
+    const label =
+      objective.kind === 'talk'
+        ? words.person(objective.npc)
+        : objective.kind === 'visit'
+          ? words.area(objective.area)
+          : words.place(hint);
+    return hintTarget(task.id, hint, label, words.objective(task.id, objective));
+  }
+  return null;
+}
+
+/** Target of a quest that does not run yet: its giver. */
+export const targetOfGiver = (task: QuestTask, words: QuestWords): QuestTarget | null =>
+  personTarget(task.id, task.giver, words.talkTo(task.giver), false, words);
+
+/** Metres to the edge of the target, 0 = inside its area. */
+export function metresTo(target: Pick<QuestTarget, 'x' | 'z' | 'area'>, from: GroundPoint): number {
+  const { area } = target;
+  if (area?.shape === 'rect') {
+    const dx = Math.max(area.x - from.x, 0, from.x - (area.x + area.width));
+    const dz = Math.max(area.z - from.z, 0, from.z - (area.z + area.depth));
+    return Math.hypot(dx, dz);
+  }
+  const metres = Math.hypot(target.x - from.x, target.z - from.z);
+  return Math.max(0, metres - (area?.radius ?? 0));
+}
+
+/** Direction of a point, clockwise from north (−z) in radians. */
+export const bearingTo = (target: GroundPoint, from: GroundPoint): number =>
+  Math.atan2(target.x - from.x, from.z - target.z);
+
+const DIRECTIONS = [
+  'north',
+  'north_east',
+  'east',
+  'south_east',
+  'south',
+  'south_west',
+  'west',
+  'north_west',
+] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
+/** One of the eight directions of the wind rose (`ui.quests.dir.*`). */
+export function directionTo(target: GroundPoint, from: GroundPoint): Direction {
+  const eighth = Math.round(bearingTo(target, from) / (Math.PI / 4));
+  return DIRECTIONS[(eighth + 8) % 8] ?? 'north';
+}
+
+/** Shown metres: exact near by, in steps of 5 further away, so the number does not flicker. */
+export const shownMetres = (metres: number): number =>
+  metres < 30 ? Math.round(metres) : Math.round(metres / 5) * 5;
+
+/** This near the goal the character stands there (m): „jsi na místě“, and no map points at it. */
+const HERE_M = 3;
+export const isHere = (metres: number): boolean => shownMetres(metres) <= HERE_M;
+
+/** „jsi na místě“ or „125 m“: the one wording of a quest distance in tracker, windows and maps. */
+export const distanceText = (metres: number, t: Translate): string =>
+  isHere(metres) ? t('ui.quests.here') : t('ui.quests.distance', { meters: shownMetres(metres) });

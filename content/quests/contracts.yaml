@@ -1,0 +1,127 @@
+# M6.1 daily contracts: every board offers `per_day` of its pool, the same for everybody.
+boards:
+  - id: lipovec
+    npc: npc.reeve_matej
+    per_day: 3
+    max_level: 9
+    contracts:
+      - id: contract.wolf_watch
+        min_level: 2
+        objective: { id: a, kind: kill, mobs: [mob.grey_wolf], count: 6 }
+        rewards: { xp: 20, sp: 2, currency: 10 }
+      - id: contract.weaver_nests
+        min_level: 3
+        objective: { id: a, kind: kill, mobs: [mob.forest_weaver], count: 6 }
+        rewards: { xp: 60, sp: 5, currency: 10 }
+      - id: contract.boar_fields
+        min_level: 3
+        objective: { id: a, kind: kill, mobs: [mob.thornback_boar], count: 5 }
+        rewards: { xp: 60, sp: 5, currency: 10 }
+      - id: contract.stone_road
+        min_level: 4
+        objective: { id: a, kind: kill, mobs: [mob.rock_beetle], count: 6 }
+        rewards: { xp: 130, sp: 11, currency: 10 }
+      - id: contract.market_furs
+        min_level: 2
+        objective: { id: a, kind: deliver, item: item.longear_fur, count: 6 }
+        rewards: { xp: 20, sp: 2, currency: 10 }
+  - id: smolna
+    npc: npc.woodcutter_jarmil
+    per_day: 3
+    max_level: 10
+    contracts:
+      - id: contract.hide_order
+        min_level: 5
+        objective: { id: a, kind: deliver, item: item.doe_hide, count: 10 }
+        rewards: { xp: 200, sp: 17, currency: 125 }
+      - id: contract.fox_patrol
+        min_level: 6
+        objective: { id: a, kind: kill, mobs: [mob.russet_fox], count: 8 }
+        rewards: { xp: 350, sp: 29, currency: 20 }
+      - id: contract.boar_track
+        min_level: 7
+        objective: { id: a, kind: kill, mobs: [mob.glade_boar], count: 8 }
+        rewards: { xp: 500, sp: 42, currency: 30 }
+      - id: contract.sting_order
+        min_level: 7
+        objective: { id: a, kind: deliver, item: item.hornet_sting, count: 8 }
+        rewards: { xp: 500, sp: 42, currency: 120 }
+      - id: contract.viper_rocks
+        min_level: 6
+        objective: { id: a, kind: kill, mobs: [mob.heath_viper], count: 8 }
+        rewards: { xp: 350, sp: 29, currency: 20 }
+  - id: rakosna
+    npc: npc.armourer_johana
+    per_day: 3
+    max_level: 14
+    contracts:
+      - id: contract.reed_choir
+        min_level: 8
+        objective: { id: a, kind: kill, mobs: [mob.reed_toad], count: 10 }
+        rewards: { xp: 650, sp: 54, currency: 35 }
+      - id: contract.shell_beach
+        min_level: 10
+        objective: { id: a, kind: kill, mobs: [mob.shore_shellback], count: 8 }
+        rewards: { xp: 1150, sp: 96, currency: 55 }
+      - id: contract.snake_water
+        min_level: 11
+        objective: { id: a, kind: kill, mobs: [mob.water_snake], count: 8 }
+        rewards: { xp: 1400, sp: 117, currency: 70 }
+      - id: contract.shell_order
+        min_level: 8
+        objective: { id: a, kind: deliver, item: item.shore_shell, count: 10 }
+        rewards: { xp: 650, sp: 54, currency: 200 }
+      - id: contract.marsh_silk
+        min_level: 10
+        objective: { id: a, kind: kill, mobs: [mob.reed_spider], count: 8 }
+        rewards: { xp: 1150, sp: 96, currency: 55 }
+  - id: sedlo
+    npc: npc.captain_rostislav
+    per_day: 3
+    max_level: 18
+    contracts:
+      - id: contract.shell_quarry
+        min_level: 14
+        objective: { id: a, kind: kill, mobs: [mob.granite_shell], count: 8 }
+        rewards: { xp: 2500, sp: 208, currency: 115 }
+      - id: contract.ridge_patrol
+        min_level: 15
+        objective: { id: a, kind: kill, mobs: [mob.ridge_wolf], count: 8 }
+        rewards: { xp: 3000, sp: 250, currency: 135 }
+      - id: contract.aurochs_road
+        min_level: 13
+        objective: { id: a, kind: kill, mobs: [mob.crag_aurochs], count: 8 }
+        rewards: { xp: 2100, sp: 175, currency: 105 }
+      - id: contract.granite_order
+        min_level: 13
+        objective: { id: a, kind: deliver, item: item.granite_chip, count: 12 }
+        rewards: { xp: 2100, sp: 175, currency: 420 }
+      - id: contract.dusk_howl
+        min_level: 12
+        objective: { id: a, kind: kill, mobs: [mob.dusk_wolf, mob.alder_wolf], count: 10 }
+        rewards: { xp: 1750, sp: 146, currency: 85 }
+  - id: hlaska
+    npc: npc.warden_drahomira
+    per_day: 3
+    max_level: 20
+    contracts:
+      - id: contract.ember_night
+        min_level: 17
+        objective: { id: a, kind: kill, mobs: [mob.ember_hound], count: 10 }
+        rewards: { xp: 4000, sp: 333, currency: 205 }
+      - id: contract.ash_webs
+        min_level: 18
+        objective: { id: a, kind: kill, mobs: [mob.ash_crawler], count: 10 }
+        rewards: { xp: 4600, sp: 383, currency: 235 }
+      - id: contract.slag_line
+        min_level: 18
+        objective: { id: a, kind: kill, mobs: [mob.slag_boar], count: 10 }
+        rewards: { xp: 4600, sp: 383, currency: 235 }
+      - id: contract.core_supply
+        min_level: 17
+        objective: { id: a, kind: deliver, item: item.ember_core, count: 10 }
+        rewards: { xp: 4000, sp: 333, currency: 475 }
+      - id: contract.foreman_bounty
+        min_level: 19
+        objective: { id: a, kind: kill, mobs: [mob.ash_foreman], count: 2 }
+        rewards: { xp: 5300, sp: 442, currency: 260 }

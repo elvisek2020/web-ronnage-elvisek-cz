@@ -20,7 +20,8 @@
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ledger.css`     | tokeny `--rl-*`, látky rolí `.cloth--<role>`, rám, list, tlačítka, záložky, políčka, značky, oblouk, razítko                                            |
 | `build.ts`       | stavba uzlů `h`, `s`, `setKids`, `setText`, `setVars`, `focusOn` (bez `innerHTML` a atributu `style`, ARIA vždy `true`/`false`)                         |
-| `drawings.ts`    | lipový list, mince, značky úkolů `questMark(NpcMark)`, rohy, spony, sdílené přechody `gradients()`                                                      |
+| `drawings.ts`    | lipový list, mince, rohy, spony, sdílené přechody `gradients()`                                                                                         |
+| `quest-mark.ts`  | značky úkolů (M6.1): `questMark(kind, small?)` jako SVG, `paintQuestMark` na plátno                                                                     |
 | `parts.ts`       | `frame`, `paper`, `primaryButton`, `textButton`, `tabStrip`, `itemSlot`, `emptySlot`, `money`, `stamp`, `pennant`, `niche`, `scrollFade`, `closeButton` |
 | `text.ts`        | `num` (mezery v tisících), `bindShort` (jednopísmenná slova se neodtrhnou od dalšího)                                                                   |
 | `window-keys.ts` | klávesy otevřeného okna: `bindWindowKeys`, `stepFocus` (Tab), `digitOf`, `pressesButton`                                                                |
@@ -58,7 +59,8 @@ Deska, plátno a okraj listu jsou assety `asset.ui_iron_plate`, `asset.ui_leaf_p
 přechody a rovný okraj. Trhaný okraj je `-webkit-mask-box-image` (Chrome i Safari), Firefox ukáže rovný.
 
 `niche(person, třída)` je bronzový oblouk s malovaným portrétem (`npc/portraits.ts`, 3 : 4, obličej
-v půlce šířky a pětině výšky). Bez portrétu nebo po chybě načtení stojí na látce znak role. Výřez řídí
+v půlce šířky a pětině výšky). Do dekódování obrazu stojí v oblouku znak role; portrét člověka do 14 m se načítá předem
+(`render/npc-world.ts`). Bez portrétu nebo po chybě načtení stojí na látce znak role. Výřez řídí
 `--fw` (šířka obrazu), `--ft`, `--fx`. Žádný WebGL kontext.
 
 ## Klávesy

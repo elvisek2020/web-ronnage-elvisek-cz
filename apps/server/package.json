@@ -16,7 +16,8 @@
     "maintenance": "tsx --env-file-if-exists=../../.env src/cli/maintenance.ts",
     "telemetry": "tsx --env-file-if-exists=../../.env src/cli/telemetry.ts",
     "inventory": "tsx --env-file-if-exists=../../.env src/cli/inventory.ts",
-    "events": "tsx --env-file-if-exists=../../.env src/cli/events.ts"
+    "events": "tsx --env-file-if-exists=../../.env src/cli/events.ts",
+    "quests": "tsx --env-file-if-exists=../../.env src/cli/quests.ts"
   },
   "dependencies": {
     "@colyseus/core": "~0.18.30",

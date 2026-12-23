@@ -100,10 +100,12 @@ export interface InventoryControllerOptions {
   now?: () => number;
   /** M6: the budget the trades draw from too. */
   budget?: MutationBudget;
+  /** M6.1: the bag, when somebody made it earlier (the quest store counts it). */
+  model?: InventoryModel;
 }
 
 export class InventoryController {
-  readonly model = new InventoryModel();
+  readonly model: InventoryModel;
   readonly loot = new LootModel();
   readonly net: InventoryNet;
   private destroyed = false;
@@ -111,6 +113,7 @@ export class InventoryController {
   private readonly autoFullShown = new Set<number>();
 
   constructor(private readonly options: InventoryControllerOptions) {
+    this.model = options.model ?? new InventoryModel();
     this.net = new InventoryNet({
       send: options.send,
       model: this.model,
@@ -151,8 +154,8 @@ export class InventoryController {
       this.options.journal(entry);
     }
     const gained = message.gained ?? [];
-    // M5.1: an invasion reward has its own toast (event_reward message); the Deník lines stay.
-    if (message.reason !== 'event_reward') {
+    // M5.1, M6.1: the reward of an invasion or a quest has its own moment; the Deník lines stay.
+    if (message.reason !== 'event_reward' && message.reason !== 'quest_reward') {
       for (const entry of gained) this.toastGained(entry.itemId, entry.qty);
     }
     if (message.reason === 'loot' && gained.length > 0) this.options.sounds?.pickup();

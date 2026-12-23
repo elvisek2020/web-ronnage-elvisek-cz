@@ -1,0 +1,211 @@
+/**
+ * Progress of the running quests (docs/milestones/M6.1.md §6 "Objective sources"): counting, stages and
+ * the credit for a kill. No random numbers; everything is written into `QuestLog` at once.
+ */
+import { isContractId, type QuestObjective, type Zone } from '@ronnage/content-schema';
+import { objectiveState, type QuestProgress, type QuestTask } from '@ronnage/shared';
+import type { EntityId, SimContext, SimEvents } from '../../core';
+import { hasDiscoveredWaystone } from '../discovery';
+import { superModeOf } from '../gm';
+import { npcSessionOf } from '../npc';
+import { findPlayerEntity, Player } from '../presence';
+import { InZone, Position } from '../spatial';
+import { isAlive } from '../vitals';
+import { openLogOf, writeProgress } from './log';
+import { taskOf, zoneOf } from './state';
+
+/** `objectiveState` of everything but `deliver`, which never needs the bag here. */
+const NO_BAG = () => 0;
+/** Shares are sums of floats: a tenth stays a tenth. */
+const SHARE_EPSILON = 1e-9;
+
+export interface RunningQuest {
+  task: QuestTask;
+  progress: QuestProgress;
+  objectives: readonly QuestObjective[];
+}
+
+/** A running quest with its current stage, undefined when it does not run (or the log is closed). */
+export function runningQuest(
+  ctx: SimContext,
+  entity: EntityId,
+  questId: string,
+): RunningQuest | undefined {
+  const progress = openLogOf(ctx.world, entity)?.active.get(questId);
+  const task = taskOf(ctx.content, questId);
+  return progress && task
+    ? { task, progress, objectives: task.stages[progress.stage] ?? [] }
+    : undefined;
+}
+
+/** Ids of the running quests now (a copy: progress replaces the map). */
+export function runningIds(ctx: SimContext, entity: EntityId): string[] {
+  return [...(openLogOf(ctx.world, entity)?.active.keys() ?? [])];
+}
+
+const isOpen = (objective: QuestObjective, progress: QuestProgress): boolean =>
+  objective.kind !== 'deliver' && !objectiveState(objective, progress, NO_BAG).done;
+
+/** Counts one piece of an open objective of the current stage (and the used point). */
+export function advance(
+  ctx: SimContext,
+  entity: EntityId,
+  questId: string,
+  objective: QuestObjective,
+  point?: number,
+): void {
+  const running = runningQuest(ctx, entity, questId);
+  if (!running) return;
+  const { progress } = running;
+  const { have, need } = objectiveState(objective, progress, NO_BAG);
+  const next = Math.min(need, have + 1);
+  writeProgress(ctx.world, entity, questId, {
+    ...progress,
+    counts: { ...progress.counts, [objective.id]: next },
+    points:
+      point === undefined
+        ? progress.points
+        : {
+            ...progress.points,
+            [objective.id]: [...(progress.points[objective.id] ?? []), point],
+          },
+  });
+  ctx.bus.emit('quests.progressed', {
+    entity,
+    questId,
+    objective: objective.id,
+    have: next,
+    need,
+  });
+}
+
+/** Whether a position lies in an area (half-open like `areaAt`; every area, not the first match). */
+export function isInArea(zone: Zone, areaId: string, x: number, z: number): boolean {
+  const rect = zone.areas.find((area) => area.id === areaId)?.rect;
+  return (
+    rect !== undefined &&
+    x >= rect.x &&
+    x < rect.x + rect.width &&
+    z >= rect.z &&
+    z < rect.z + rect.depth
+  );
+}
+
+/** Whether the world fulfils an objective right now: a known stone, a place, an open conversation. */
+function holdsNow(ctx: SimContext, entity: EntityId, objective: QuestObjective): boolean {
+  const { world, content } = ctx;
+  switch (objective.kind) {
+    case 'waystone':
+      return hasDiscoveredWaystone(world, content, entity, objective.waystone);
+    case 'talk':
+      return npcSessionOf(world, entity)?.npcId === objective.npc;
+    case 'visit': {
+      const zone = zoneOf(ctx, entity);
+      const position = world.get(entity, Position);
+      return (
+        zone !== undefined &&
+        position !== undefined &&
+        isAlive(world, entity) &&
+        isInArea(zone, objective.area, position.x, position.z)
+      );
+    }
+    default:
+      return false;
+  }
+}
+
+/**
+ * Brings a running quest up to date: counts what the world already fulfils in the current stage and
+ * opens the next stages while everything is done. `counted` = the caller has just counted something
+ * itself, so a finished last stage is news (`quests.ready`, once; never for a stage with `deliver`).
+ */
+export function settle(ctx: SimContext, entity: EntityId, questId: string, counted = false): void {
+  let news = counted;
+  for (;;) {
+    const before = runningQuest(ctx, entity, questId);
+    if (!before) return;
+    for (const objective of before.objectives) {
+      if (!isOpen(objective, before.progress) || !holdsNow(ctx, entity, objective)) continue;
+      advance(ctx, entity, questId, objective);
+      news = true;
+    }
+    const running = runningQuest(ctx, entity, questId);
+    if (!running) return;
+    const { task, progress, objectives } = running;
+    if (objectives.some((objective) => isOpen(objective, progress))) return;
+    if (progress.stage >= task.stages.length - 1) {
+      if (news && !objectives.some((objective) => objective.kind === 'deliver')) {
+        ctx.bus.emit('quests.ready', { entity, questId });
+      }
+      return;
+    }
+    const stage = progress.stage + 1;
+    writeProgress(ctx.world, entity, questId, { ...progress, stage });
+    ctx.bus.emit('quests.stage_changed', { entity, questId, stage });
+  }
+}
+
+/** `settle` for every running quest (after a restore, when a conversation opens). */
+export function settleAll(ctx: SimContext, entity: EntityId): void {
+  for (const questId of runningIds(ctx, entity)) settle(ctx, entity, questId);
+}
+
+/** `settle` for the quests that wait for a place or a stone (`quests.scan`). */
+export function settlePlaces(ctx: SimContext, entity: EntityId): void {
+  for (const questId of runningIds(ctx, entity)) {
+    const running = runningQuest(ctx, entity, questId);
+    const waits = running?.objectives.some(
+      (objective) =>
+        (objective.kind === 'visit' || objective.kind === 'waystone') &&
+        isOpen(objective, running.progress),
+    );
+    if (waits) settle(ctx, entity, questId);
+  }
+}
+
+/** One kill for every running quest it fits; the staff test mode counts for quests only. */
+function countKill(ctx: SimContext, entity: EntityId, templateId: string): void {
+  const mode = superModeOf(ctx.world, entity);
+  const staffMode = mode.speedFactor !== 1 || mode.health || mode.oneHit;
+  for (const questId of runningIds(ctx, entity)) {
+    if (staffMode && isContractId(questId)) continue;
+    const running = runningQuest(ctx, entity, questId);
+    if (!running) continue;
+    let counted = false;
+    for (const objective of running.objectives) {
+      if (objective.kind !== 'kill' || !isOpen(objective, running.progress)) continue;
+      if (!objective.mobs.some((mob) => mob === templateId)) continue;
+      advance(ctx, entity, questId, objective);
+      counted = true;
+    }
+    if (counted) settle(ctx, entity, questId, true);
+  }
+}
+
+/**
+ * `loot.kill_shares`: everybody with at least `credit_min_share` of the damage, and the killer,
+ * whose CURRENT entity is within `credit_radius_m` of the corpse, dead or alive; ascending by
+ * character id.
+ */
+export function creditKill(ctx: SimContext, kill: SimEvents['loot.kill_shares']): void {
+  const { world, content } = ctx;
+  const rules = content.quests?.rules;
+  if (!rules) return;
+  const credited = new Set(
+    kill.shares
+      .filter(({ share }) => share >= rules.credit_min_share - SHARE_EPSILON)
+      .map(({ characterId }) => characterId),
+  );
+  const killer =
+    kill.killer !== null && world.exists(kill.killer) ? world.get(kill.killer, Player) : undefined;
+  if (killer) credited.add(killer.characterId);
+  const zoneId = world.exists(kill.mob) ? world.get(kill.mob, InZone)?.zoneId : undefined;
+  for (const characterId of [...credited].sort()) {
+    const entity = findPlayerEntity(world, characterId);
+    const position = entity === undefined ? undefined : world.get(entity, Position);
+    if (entity === undefined || !position) continue;
+    if (zoneId !== undefined && world.get(entity, InZone)?.zoneId !== zoneId) continue;
+    if (Math.hypot(position.x - kill.x, position.z - kill.z) > rules.credit_radius_m) continue;
+    countKill(ctx, entity, kill.templateId);
+  }
+}

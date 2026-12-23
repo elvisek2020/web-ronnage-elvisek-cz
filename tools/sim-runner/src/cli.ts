@@ -1,12 +1,13 @@
 /**
  * Usage: tsx src/cli.ts [--ticks 1000] [--seed 42] [--tick-ms 100 | --hz 10] [--bundle <path>]
- *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion|world|shop]
+ *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion|world|shop|quests]
  *                       [--walkers 50] [--max-desync-m 0.5] [--max-tick-p99-ms 30] [--far] [--super-factor 3]
  * Exit codes: 0 = no violations, 1 = invariant violation, sim error, failed walker spawn, failed
  * spawn.populate, fewer than half of the walkers' moves accepted or (steer) desync p95 at or above
  * the limit, (skills) skill uses issued but none accepted, (loot, M4.10) drops but no automatic or
  * no manual pickup, (invasion) no success or failed reward,
- * ledger or leaver checks, (shop) a kind of trade that never happened, (any) tick p99 above --max-tick-p99-ms, 2 = bad input.
+ * ledger or leaver checks, (shop) a kind of trade that never happened,
+ * (quests) a stuck character, too few finishers or a reward that did not come exactly once, (any) tick p99 above --max-tick-p99-ms, 2 = bad input.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -27,6 +28,7 @@ import {
   formatSitStats,
   type Scenario,
 } from './scenario';
+import { evaluateQuests, formatQuestStats } from './quest-scenario';
 import { evaluateShop, formatShopStats } from './shop-scenario';
 import { evaluateSkills, formatSkillStats } from './skills-scenario';
 import { evaluateDesync, formatDesync, formatSteerStats } from './steer-scenario';
@@ -207,6 +209,18 @@ async function main(): Promise<number> {
       ...evaluateShop(info.shop),
     ];
     for (const problem of problems) console.error(`sim-runner: shop: ${problem}`);
+    if (problems.length > 0) failed = true;
+  }
+  if (info.quests) {
+    console.log(
+      `sim-runner: readers in ${info.zoneId}: ${info.spawned}/${info.walkers} spawned; ` +
+        formatQuestStats(info.quests),
+    );
+    const problems = [
+      ...Object.entries(info.spawnFailures ?? {}).map(([r, n]) => `failed spawns: ${r} ${n}`),
+      ...evaluateQuests(info.quests),
+    ];
+    for (const problem of problems) console.error(`sim-runner: quests: ${problem}`);
     if (problems.length > 0) failed = true;
   }
   const times = timer.summary();

@@ -50,6 +50,15 @@ function artUrl(id: string): string | null {
   return at !== undefined && Date.now() - at < ART_RETRY_MS ? null : url;
 }
 
+/**
+ * M6.1: a loaded picture is not a drawn one: Safari decodes it later and the place would stay empty for
+ * a moment. Runs at once where the browser cannot tell.
+ */
+export function whenDecoded(image: HTMLImageElement, run: () => void): void {
+  if (typeof image.decode === 'function') image.decode().then(run, run);
+  else run();
+}
+
 function requestImage(url: string, done: (ok: boolean) => void): HTMLImageElement {
   const image = el('img', {
     className: 'art-icon__image',
@@ -58,7 +67,7 @@ function requestImage(url: string, done: (ok: boolean) => void): HTMLImageElemen
   image.addEventListener('load', () => {
     loaded.add(url);
     failed.delete(url);
-    done(true);
+    whenDecoded(image, () => done(true));
   });
   image.addEventListener('error', () => {
     loaded.delete(url);

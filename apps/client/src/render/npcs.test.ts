@@ -261,6 +261,29 @@ describe('people of the world', () => {
     }).not.toThrow();
   });
 
+  it('draws a quest mark, alone beyond the reach of the plates (M6.1)', () => {
+    people.setMarker('npc.jarmil', 'ready');
+    people.setMarker('npc.radim', 'main');
+    const far = () => text('jarmil').className.includes('npc-plate--far');
+    step({ x: 250, z: 10 });
+    expect(shown()).toEqual([npcPickId(2)]);
+    expect(far()).toBe(true);
+    step({ x: 235, z: 10 });
+    expect(shown()).toEqual([]);
+    step({ x: 280, z: 10 });
+    expect(far()).toBe(false);
+    people.setMarker('npc.jarmil', 'none');
+    step({ x: 250, z: 10 });
+    expect(shown()).toEqual([]);
+  });
+
+  it('keeps the marks of people that come later (M6.1)', () => {
+    people.setMarker('npc.radim', 'side');
+    people.setPeople([...PEOPLE]);
+    step({ x: 60, z: 10 });
+    expect(shown()).toEqual([npcPickId(0)]);
+  });
+
   it('leaves nothing in the scene', () => {
     step({ x: 10, z: 12 });
     people.clear();
@@ -268,8 +291,10 @@ describe('people of the world', () => {
   });
 
   describe('attachNpcWorld', () => {
-    const setup = (options: { drop?: boolean; window?: boolean; enabled?: boolean } = {}) => {
-      const state = { drop: false, window: false, enabled: true, ...options };
+    const setup = (
+      options: { drop?: boolean; window?: boolean; enabled?: boolean; object?: boolean } = {},
+    ) => {
+      const state = { drop: false, window: false, enabled: true, object: false, ...options };
       const at = { x: 11, z: 10, heading: 0 };
       const talk = vi.fn();
       const pickup = vi.fn();
@@ -278,9 +303,13 @@ describe('people of the world', () => {
           npcs: people,
           selfPose: () => at,
           ownDropNear: () => state.drop,
+          questObjectAtHand: () => state.object,
           setNpcGate: (gate) => people.setGate(gate),
           setTalk: () => undefined,
-        } satisfies Pick<WorldView, 'npcs' | 'selfPose' | 'ownDropNear' | 'setNpcGate' | 'setTalk'>,
+        } satisfies Pick<
+          WorldView,
+          'npcs' | 'selfPose' | 'ownDropNear' | 'questObjectAtHand' | 'setNpcGate' | 'setTalk'
+        >,
         enabled: () => state.enabled,
         windowOpen: () => state.window,
         talk,
@@ -289,6 +318,21 @@ describe('people of the world', () => {
       });
       return { world, talk, pickup, at, state };
     };
+
+    it('G: something else between a person and the plain pickup (a quest object in sight)', () => {
+      const { world, talk, pickup, at } = setup();
+      const otherwise = vi.fn(() => true);
+      world.pickupOrTalk(otherwise);
+      expect(talk).toHaveBeenCalledTimes(1);
+      expect(otherwise).not.toHaveBeenCalled();
+      at.x = 100;
+      world.pickupOrTalk(otherwise);
+      expect(otherwise).toHaveBeenCalledTimes(1);
+      expect(pickup).not.toHaveBeenCalled();
+      otherwise.mockReturnValue(false);
+      world.pickupOrTalk(otherwise);
+      expect(pickup).toHaveBeenCalledTimes(1);
+    });
 
     it('classifies and talks to people only', () => {
       const { world, talk } = setup();
@@ -314,6 +358,15 @@ describe('people of the world', () => {
       world.pickupOrTalk();
       expect(pickup).toHaveBeenCalledTimes(3);
       expect(talk).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows no talk pill while the key uses a quest object (M6.1)', () => {
+      const { at } = setup({ object: true });
+      step(at);
+      expect(text('radim').textContent).not.toContain('G');
+      const { at: free } = setup();
+      step(free);
+      expect(text('radim').textContent).toContain('G');
     });
 
     it('hides the plates for the time of a conversation', () => {

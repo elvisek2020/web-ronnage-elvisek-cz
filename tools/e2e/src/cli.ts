@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|shop|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|shop|quest|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -34,12 +34,14 @@
  * fresh character runs Lipovec → Návrší → Rákosná → Sedlo, discovers the stones, travels by
  * waystone, cooldown refusal, discoveries after a relog exactly once), `shop` (M6 NPC dialogue and
  * trading: walk to a trader, conditions, buy, sell, buy back once, refusals, walking away, a rejoin,
- * ledger with the NPC as source; needs the moderation and inventory CLIs), `maintenance` (P1.2 announced maintenance through the operator CLI:
+ * ledger with the NPC as source; needs the moderation and inventory CLIs), `quest` (M6.1: the first four
+ * quests of the story, a double hand-in, an interrupted object, leaving in the middle, a full bag, daily
+ * contracts, the log against the `quests` CLI; same CLIs as `shop`), `maintenance` (P1.2 announced maintenance through the operator CLI:
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
  * play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world +
- * shop + maintenance),
+ * shop + quest + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -52,7 +54,8 @@
  * RONNAGE_E2E_MAINTENANCE_DRAIN_S, RONNAGE_E2E_RESTART_CMD, M5.1 `events`: RONNAGE_E2E_EVENTS_CMD,
  * RONNAGE_E2E_INVENTORY_CMD, M4.10 `admin`: RONNAGE_E2E_MODERATION_CMD, RONNAGE_E2E_MAINTENANCE_CMD,
  * RONNAGE_E2E_DATABASE_URL, RONNAGE_E2E_MAINTENANCE_POLL_S, M4.12 `admin`: RONNAGE_E2E_REPORTS_CMD
- * (optional, derived from the moderation command) (also read from tools/e2e/.env if
+ * (optional, derived from the moderation command), M6.1 `quest`: RONNAGE_E2E_QUESTS_CMD (optional,
+ * derived from the inventory command) (also read from tools/e2e/.env if
  * present; variables already set in the environment win).
  * Exit codes: 0 = all checks passed, 1 = a check failed, 2 = bad arguments.
  */
@@ -74,6 +77,7 @@ import { runMaintenance } from './maintenance-scenario';
 import { runManifest } from './manifest';
 import { runNav } from './nav';
 import { runPlay } from './play';
+import { runQuest } from './quest-scenario';
 import { runReport } from './report-scenario';
 import { runReset } from './reset-scenario';
 import { runRest } from './rest';
@@ -113,6 +117,8 @@ const SCENARIOS = {
   world: [runWorld],
   /** M6: NPC dialogue and trading (buy, sell, buy back, refusals, ledger); before `maintenance`. */
   shop: [runShop],
+  /** M6.1: the first quests of the story, contracts, exactly-once hand-ins; before `maintenance`. */
+  quest: [runQuest],
   /** P1.2: disconnects everyone at its time, so it is always last in a list. */
   maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
@@ -137,6 +143,7 @@ const SCENARIOS = {
     runAdmin,
     runWorld,
     runShop,
+    runQuest,
     runMaintenance,
   ],
   entrypoint: [runEntrypoint],
@@ -172,13 +179,14 @@ const SCENARIOS = {
     runAdmin,
     runWorld,
     runShop,
+    runQuest,
     runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|shop|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|shop|quest|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

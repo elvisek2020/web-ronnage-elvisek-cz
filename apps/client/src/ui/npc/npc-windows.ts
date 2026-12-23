@@ -152,6 +152,7 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
             heard: controller.heard,
             choose: (optionId) => controller.choose(optionId),
             close: () => controller.close(),
+            mayFocus,
           });
           dialogue = { npcId: message.npcId, window };
         }
@@ -229,6 +230,7 @@ export function createNpcWindows(options: NpcWindowsOptions): NpcWindowsLayer {
 
   function dropDialogue(): void {
     dialogue?.window.element.remove();
+    dialogue?.window.destroy(); // M6.1
     dialogue = null;
   }
 

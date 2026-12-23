@@ -1,6 +1,7 @@
 import { Object3D, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { LABEL_GAP_PX, LABEL_PRIORITY } from './label-layout';
+import { MAX_SLIDE_PX } from './label-slide';
 import { AGGRO_MARKER_PX } from './mobs';
 import {
   LABEL_UNDER_HUD_CLASS,
@@ -428,6 +429,20 @@ describe('NameplateDeclutter', () => {
     declutter.setOwnFigure(null);
     run(declutter, [talk], 90);
     expect(talk.element.style.translate).toBe('');
+  });
+
+  it('a prompt whose thing lies under the chat goes to the own character (M6.1)', () => {
+    const declutter = new NameplateDeclutter();
+    const thing: NameplateRef = { ...plate(-901, -5), slide: { bodyM: 1, keep: true } };
+    declutter.setOwnFigure({ x: 0, y: 0, z: 0, heightM: 1.8, ringM: 0.9 });
+    // The chat ends just before the character: no free place near the thing.
+    const chat = { left: 0, top: 0, right: WIDTH / 2 - 90, bottom: HEIGHT };
+    declutter.setOccluders([chat]);
+    run(declutter, [thing], 90);
+    const moved = Number.parseFloat(thing.element.style.translate.split('px')[0] ?? '');
+    expect(declutter.underHud(-901)).toBe(false);
+    // Far more than a plate slides on its own, and past the edge of the chat.
+    expect(moved).toBeGreaterThan(MAX_SLIDE_PX);
   });
 
   it('fades labels drawn under a HUD rectangle and only those (M4.11 polish)', () => {

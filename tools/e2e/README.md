@@ -43,8 +43,9 @@ pnpm e2e -- delete               # mazání postav: potvrzení jménem, cizí 40
 pnpm e2e -- admin                # správcovské menu: who, dar, údržba jen pro admina, ohlášení a zrušení ze hry, hlášení chyb, vyhledání hráče, ban a unban ze hry, umlčení mimo hru, audit (M4.10 + M4.12, asi 2 minuty)
 pnpm e2e -- world                # svět 1 km: běh Lipovec → Návrší → Rákosná → Sedlo, objevy, cestovní kameny (M6.2, asi 3–4 minuty)
 pnpm e2e -- shop                 # postavy a obchod: dojití k NPC, dialog, nákup, prodej, zpětný odkup jednou, odmítnutí, ledger (M6, asi půl minuty)
+pnpm e2e -- quest                # úkoly: první čtyři úkoly příběhu, dvojí odevzdání, odchod uprostřed, plný batoh, zakázky, CLI quests (M6.1, asi 3 minuty)
 pnpm e2e -- maintenance          # ohlášená údržba přes CLI: zrušení, zavření, 4010, návrat (P1.2, asi 1–2 minuty)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + maintenance proti pnpm dev (Vite proxy)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + quest + maintenance proti pnpm dev (Vite proxy)
 pnpm e2e -- shell                # klientská skořápka M4.4 (sestavený klient: compose nebo vite preview)
 pnpm e2e -- assets               # jen doručení assetů (nginx se sestaveným klientem, M4.3.1)
 pnpm e2e -- manifest             # každý soubor z content/assets.yaml beze změny, rozpočty, žádný planned (M4.3.1)
@@ -72,6 +73,7 @@ Volitelně `cp tools/e2e/.env.example tools/e2e/.env`. Proměnné nastavené v s
 | `RONNAGE_E2E_RESTART_CMD`         | – (kroky se přeskočí)                                                                                                                                                         | restart serveru (SIGTERM + start) pro kroky 7–8, např. `docker compose restart server`                |
 | `RONNAGE_E2E_EVENTS_CMD`          | `npx --yes pnpm@12.30.1 --filter @ronnage/server events`                                                                                                                      | operátorské CLI událostí pro scénář `events` (argumenty se připojí na konec)                          |
 | `RONNAGE_E2E_INVENTORY_CMD`       | `npx --yes pnpm@12.30.1 --filter @ronnage/server inventory`                                                                                                                   | CLI inventáře (jen čtení) pro kontrolu účetní knihy ve scénáři `events`                               |
+| `RONNAGE_E2E_QUESTS_CMD`          | odvozeno z příkazu inventáře                                                                                                                                                  | CLI úkolů pro scénář `quest`                                                                          |
 | `RONNAGE_E2E_REPORTS_CMD`         | odvozený z `RONNAGE_E2E_MODERATION_CMD` (`moderation` → `reports`, `dist/moderation.js` → `dist/reports.js`), jinak `npx --yes pnpm@12.30.1 --filter @ronnage/server reports` | CLI hlášení chyb pro scénář `admin` (M4.12, `reports show <ref> --json`)                              |
 
 ## Ověření e-mailu (M4.1)
@@ -155,12 +157,13 @@ vlastní heslo.
 | `admin`       | `pnpm e2e -- admin`       | správcovské menu M4.10 + M4.12: `who` hráče → `forbidden`, `who` GM → `gm_who`, dar, `maintenance_announce` GM → `admin_only`, hlášení chyb (seznam, detail, přečteno), `player_lookup`, ban ze hry (4008, přihlášení 403), `protected`/`self`, umlčení mimo hru, unban, admin ohlásí údržbu a zruší ji, super režim (M4.15), audit (níže)                                                      |
 | `world`       | `pnpm e2e -- world`       | svět M6.2: nová strážkyně/strážce běží po cestách z Lipovce přes Potoční soutěsku na Návrší, do Rákosné a po Pobřežní cestě do Sedla (`discoveries` = `lipovec`, `discovery_found` pro tři kameny, poloha v kraji `highland`), cesta kamenem do Rákosné (4 s sesílání, přistání do 4 m), hned další → `travel_rejected cooldown`, po novém vstupu objevy právě jednou a cesta do Lipovce (níže) |
 | `shop`        | `pnpm e2e -- shop`        | postavy a obchod M6: cesta k NPC a uzel `first`, vzdálené NPC `too_far`, nákup, `price_changed`, `not_enough_gold`, prodej, zpětný odkup dvojklikem právě jednou, `left`, uzel `again`, odkup po novém vstupu, `inventory verify` a ledger se zdrojem NPC (níže)                                                                                                                                |
+| `quest`       | `pnpm e2e -- quest`       | úkoly M6.1: `quest_log` po vstupu, `no_session`, `wrong_npc`, odměna, dvojí odevzdání jednou, předměty ve světě s přerušením, odchod uprostřed a návrat hned i po 3 s, plný batoh `bag_full`, denní zakázky, shoda s CLI `quests`, `inventory verify` (níže)                                                                                                                                    |
 | `maintenance` | `pnpm e2e -- maintenance` | ohlášená údržba P1.2 přes CLI: ohlášení a zrušení před časem, zavření v čase (připomínky v posledních 10 s, `closing`, `error` 4010, zavření), vstup → 4010, zrušení po čase → návrat na uloženou pozici, volitelně restart serveru (níže); odpojí všechny, proto běží poslední                                                                                                                 |
-| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world`, `shop` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                           |
+| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world`, `shop`, `quest` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                  |
 | `entrypoint`  | `pnpm e2e -- entrypoint`  | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`), `/content-hash.txt` má otisk obsahu (`no-cache`)   |
 | `shell`       | `pnpm e2e -- shell`       | klientská skořápka M4.4 (jen klient, sestavený bundle, níže)                                                                                                                                                                                                                                                                                                                                    |
 | `assets`      | `pnpm e2e -- assets`      | jen doručení assetů z `all` (`/CREDITS.md`, GLB s typem a immutable cache); potřebuje nginx se sestaveným klientem (M4.3.1)                                                                                                                                                                                                                                                                     |
-| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world`, `shop` a nakonec `maintenance`                                                                                                                    |
+| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world`, `shop`, `quest` a nakonec `maintenance`                                                                                                           |
 
 `entrypoint` dává smysl jen proti compose stacku (port 8080). Pod Vite dev serverem assety,
 CSP ani `/ws/api/` neplatí.
@@ -781,6 +784,36 @@ dosahy). Potřebuje CLI `moderation` (role GM kvůli `/gm give`, nastavení jako
 
 ```bash
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage pnpm e2e -- shop
+```
+
+## Co se kontroluje (scénář quest)
+
+Úkoly M6.1 ([docs/milestones/M6.1.md](../../docs/milestones/M6.1.md) §15,
+[ADR 0051](../../docs/adr/0051-quests.md)) bez prohlížeče. Čísla jsou v `src/quest.ts` (`QUEST_CONTENT`);
+`src/quest.test.ts` je porovná s obsahem. Potřebuje CLI `moderation` (role GM), `inventory` a `quests`.
+Příkaz `quests` se odvodí z `RONNAGE_E2E_INVENTORY_CMD` (`inventory` → `quests`, `dist/inventory.js` →
+`dist/quests.js`), jinak ho nastavuje `RONNAGE_E2E_QUESTS_CMD`.
+
+Postava je nová a hraje v super režimu správce (rychlá chůze, zabití jednou ranou). Zabití se v něm pro
+úkoly počítají, pro zakázky ne. Automatické sbírání je vypnuté, aby batoh měnil jen scénář.
+
+1. Po `self` přijde otevřený prázdný `quest_log` se dnem zakázek.
+2. `quest_accept` bez rozhovoru → `no_session`; u rychtáře Matěje `accepted`, podruhé `already_active`.
+3. Rozhovor s Vesnou se započítá; odevzdání u Matěje → `wrong_npc`, u Hynka → `quest_completed`, zlaťáky,
+   odvary a `xp_gain`.
+4. Pět ušáků a dvě `quest_turn_in` naráz: jedno dokončení, jedno odmítnutí (`busy` nebo `not_active`).
+5. Čtyři byliny na louce; první použití přeruší krok (`moved`) a nic nezapočítá.
+6. Dva vlci, konec boje, odchod a hned nový vstup, potom ještě jeden po 3 s: stejný krok, počty, hotové
+   úkoly, úroveň i XP, žádná druhá odměna. Pokaždé jde o novou entitu, ne o převzetí.
+7. `/gm give` zaplní batoh: `bag_full` s jedním chybějícím místem, úkol zůstane. Po zničení jednoho kusu
+   projde a v batohu je zbraň pro povolání.
+8. Zakázky Lipovce: přijmou se přesně ty z dnešní nabídky, ostatní `not_today`, nad úroveň
+   `level_too_low` s úrovní; zahozenou jde vzít znovu.
+9. Po odchodu ukáže `quests show --json` totéž co klient a žádné nezaplacené XP. `inventory verify` je
+   čisté a ledger má na každý úkol jednu transakci `quest_reward`.
+
+```bash
+RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage pnpm e2e -- quest
 ```
 
 ## Co se kontroluje (scénář maintenance)

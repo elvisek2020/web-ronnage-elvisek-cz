@@ -517,6 +517,17 @@ describe('settings v3 → v4 migration (M4.8)', () => {
     expect(fresh.sit).toEqual(['KeyV', null]);
   });
 
+  it('M6.1: a stored record without quest_journal gets J only when J is free (still v6)', () => {
+    const bindings: Record<string, KeySlots> = { ...defaultBindings() };
+    delete bindings.quest_journal;
+    const free = loadStoredSettings(record({ ...bindings }, 6)).settings;
+    expect(free.version).toBe(6);
+    expect(free.controls.bindings.quest_journal).toEqual(['KeyJ', null]);
+    const taken = loadStoredSettings(record({ ...bindings, map: ['KeyJ', null] }, 6)).settings;
+    expect(taken.controls.bindings.map).toEqual(['KeyJ', null]);
+    expect(taken.controls.bindings.quest_journal).toEqual([null, null]);
+  });
+
   it('M4.8.1: a v4 record without chat_toggle gets H when H is free', () => {
     const bindings: Record<string, KeySlots> = { ...defaultBindings() };
     delete bindings.chat_toggle;

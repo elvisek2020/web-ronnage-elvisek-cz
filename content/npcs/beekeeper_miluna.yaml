@@ -1,0 +1,13 @@
+# M6.1 (ADR 0049, docs/milestones/M6.1.md §2): placed by zones/greenhollow.yaml `npcs`.
+id: npc.beekeeper_miluna
+name_key: npc.beekeeper_miluna.name
+role: keeper
+role_key: npc.beekeeper_miluna.role
+look:
+  outfit: ranger
+  color: '#d8b04a'
+  appearance:
+    { body: slender, skin: fair, hair: buns, hair_color: blond, beard: none, outfit_color: sand }
+idle: stand
+kit: none
+dialogue: dialogue.beekeeper_miluna

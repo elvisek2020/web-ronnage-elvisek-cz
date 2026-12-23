@@ -1,0 +1,56 @@
+# M6.1 main line, chapter 4. Generated from the design source; edit by hand from now on.
+chapters:
+  - { id: keeper_who_left, order: 4 }
+quests:
+  - id: quest.into_dusk
+    category: main
+    chapter: keeper_who_left
+    min_level: 11
+    giver: npc.ranger_borek
+    requires: { quests: [quest.drowned_bell], or_level: 12 }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.dusk_wolf], count: 10 }
+    rewards:
+      xp: 6300
+      sp: 525
+      currency: 190
+      items: [{ item: item.strong_healing_draught, qty: 2 }]
+
+  - id: quest.hermits_diary
+    category: main
+    chapter: keeper_who_left
+    min_level: 12
+    giver: npc.ranger_borek
+    requires: { quests: [quest.into_dusk] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.grove_weaver], count: 8 }
+          - { id: b, kind: visit, area: hermit_cave }
+      - objectives:
+          - { id: c, kind: use, object: hermit_diary, count: 1 }
+    rewards:
+      xp: 8600
+      sp: 717
+      currency: 235
+      choice: [item.ridge_helm, item.ridge_cowl, item.ridge_leggings]
+
+  - id: quest.chest_in_alders
+    category: main
+    chapter: keeper_who_left
+    min_level: 12
+    giver: npc.ranger_borek
+    turn_in: npc.mirewife_otylie
+    requires: { quests: [quest.hermits_diary] }
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: alder_ford }
+      - objectives:
+          - { id: b, kind: visit, area: fox_den }
+      - objectives:
+          - { id: c, kind: use, object: keepers_chest, count: 1 }
+    rewards:
+      xp: 9300
+      sp: 775
+      currency: 235
+      choice: [item.ridge_mace, item.ridge_staff]

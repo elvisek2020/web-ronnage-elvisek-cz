@@ -24,6 +24,7 @@ import { randomAppearance } from './appearance';
 import { isAutoLootBot } from './loot';
 import { botGridFor, farTargetsOf, seededRandom, type BotGrid, type Point } from './nav';
 import { isRunningBot } from './run';
+import { isQuestBot, questWorldOf } from './quests';
 import { isShopBot, shopWorldOf } from './shop';
 import { isSkillBot, type SkillInfo } from './skills';
 import { collisionGridFor, isSteeringBot } from './steer';
@@ -87,6 +88,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       (options.skillShare > 0 ? `, skill share ${options.skillShare}` : '') +
       (options.autoLootShare < 1 ? `, auto-loot share ${options.autoLootShare}` : '') +
       (options.shopShare > 0 ? `, shop share ${options.shopShare}` : '') +
+      (options.questShare > 0 ? `, quest share ${options.questShare}` : '') +
       (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : '') +
       (options.spread ? ', spreading over the nine M6.2 regions' : '') +
       (options.far ? ', walking to waystones and areas of the whole zone' : ''),
@@ -149,6 +151,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
 
   // M6: traders, items and prices for the trading bots.
   const shopWorld = shopWorldOf(deps.content);
+  const questWorld = questWorldOf(deps.content);
 
   const startedMs = Date.now();
   const endMs = startedMs + options.durationS * 1000;
@@ -219,6 +222,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         lagMs: options.lagMs,
         ...(isSkillBot(index, options.skillShare, classIds.length) ? { skillCatalog } : {}),
         ...(isShopBot(index, options.shopShare) ? { shopWorld } : {}),
+        ...(questWorld && isQuestBot(index, options.questShare) ? { questWorld } : {}),
         ...(options.spread ? { spreadRegion: spreadRegionOf(index) } : {}),
         ...(options.far ? { farTargets } : {}),
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),

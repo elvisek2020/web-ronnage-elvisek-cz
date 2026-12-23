@@ -87,6 +87,30 @@ describe('metrics listener', () => {
     expect(body).toMatch(/ronnage_shop_items_total\{[^}]*type="material"[^}]*\} 12/);
   });
 
+  it('exposes the M6.1 quest counters', async () => {
+    metrics.quests.accepted.inc({ category: 'contract' });
+    metrics.quests.completed.inc({ category: 'main' });
+    metrics.quests.abandoned.inc({ category: 'side' });
+    metrics.quests.rejected.inc({ action: 'turn_in', reason: 'bag_full' });
+    metrics.quests.mainQuest.inc({ quest: 'quest.first_steps' });
+    metrics.quests.xp.inc({ category: 'main' }, 40);
+    metrics.quests.xpRepaid.inc();
+    metrics.quests.storeErrors.inc({ op: 'save' });
+    const body = await (await fetch(`${base}/metrics`)).text();
+    for (const line of [
+      'ronnage_quests_accepted_total{category="contract"} 1',
+      'ronnage_quests_completed_total{category="main"} 1',
+      'ronnage_quests_abandoned_total{category="side"} 1',
+      'ronnage_quest_rejected_total{action="turn_in",reason="bag_full"} 1',
+      'ronnage_main_quest_total{quest="quest.first_steps"} 1',
+      'ronnage_quest_xp_total{category="main"} 40',
+      'ronnage_quest_xp_repaid_total 1',
+      'ronnage_quest_store_errors_total{op="save"} 1',
+    ]) {
+      expect(body).toContain(line);
+    }
+  });
+
   it('exposes the 11 P1.2 maintenance and telemetry metrics with bounded labels', async () => {
     // Names (docs/milestones/P1.2.md §7) exist even before anything was observed.
     const names = [
@@ -309,6 +333,36 @@ describe('metrics listener', () => {
         exprs.some((expr) => expr.includes(name)),
         name,
       ).toBe(true);
+    }
+  });
+
+  it('the Grafana dashboard has the row „Úkoly (M6.1)“ over every quest metric', () => {
+    const dashboard = JSON.parse(
+      readFileSync(
+        new URL('../../../ops/grafana/dashboards/ronnage-server.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { panels: { type: string; title: string; targets?: { expr: string }[] }[] };
+    const { panels } = dashboard;
+    const row = panels.findIndex((panel) => panel.type === 'row' && panel.title === 'Úkoly (M6.1)');
+    expect(row).toBeGreaterThanOrEqual(0);
+    const exprs = panels
+      .slice(row + 1, row + 7)
+      .flatMap((panel) => (panel.targets ?? []).map((target) => target.expr))
+      .join('\n');
+    for (const name of [
+      'ronnage_quests_accepted_total',
+      'ronnage_quests_completed_total',
+      'ronnage_quests_abandoned_total',
+      'ronnage_quest_rejected_total',
+      'ronnage_main_quest_total',
+      'ronnage_quest_xp_total',
+      'ronnage_xp_awarded_total',
+      'ronnage_quest_xp_repaid_total',
+      'ronnage_quest_store_errors_total',
+      'ronnage_inventory_tx_total{reason="quest_reward"}',
+    ]) {
+      expect(exprs, name).toContain(name);
     }
   });
 

@@ -172,6 +172,7 @@ bindInventoryKeys(window, {
   state: () => ({ inWorld: app.inWorld }),
   toggleInventory: () => app.toggleCharacterWindow('bag'),
   pickup: () => app.pickupOrTalk(),
+  toggleQuests: () => app.toggleQuests(), // M6.1: `J`
   isTyping: isTypingTarget,
 });
 // M4.10: `F10` admin menu „Správa hry“ (staff only; own listener, also closes the open panel).

@@ -7,14 +7,21 @@
   --cloth: #876a20;
   display: grid;
   justify-items: center;
-  padding: 2px 16px 3px;
-  border-radius: 3px;
-  background: linear-gradient(90deg, transparent, rgb(10 10 11 / 78%) 16% 84%, transparent);
+  padding: 0;
+  background: none;
   color: #f7ebcb;
   font-family: 'RonnAge Alegreya Sans', system-ui, sans-serif;
   font-size: 14px;
   font-weight: 400;
   line-height: 1.2;
+}
+
+.npc-plate__body {
+  display: grid;
+  justify-items: center;
+  padding: 2px 16px 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, rgb(10 10 11 / 78%) 16% 84%, transparent);
 }
 
 .npc-plate--weaponsmith {
@@ -69,8 +76,11 @@
 }
 
 .nameplate.npc-plate--hover {
-  background: linear-gradient(90deg, transparent, rgb(62 47 22 / 92%) 16% 84%, transparent);
   color: #fff6dc;
+}
+
+.npc-plate--hover .npc-plate__body {
+  background: linear-gradient(90deg, transparent, rgb(62 47 22 / 92%) 16% 84%, transparent);
 }
 
 .npc-plate--hover .npc-plate__role {

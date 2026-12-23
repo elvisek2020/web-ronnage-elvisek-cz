@@ -150,6 +150,7 @@ describe('uiSfx and pickVariant', () => {
     expect(uiSfx('menu_open')).toBe('menu_open');
     expect(uiSfx('menu_close')).toBe('menu_close');
     expect(uiSfx('coins')).toBe('coins');
+    expect(uiSfx('quest_complete')).toBe('quest_complete');
   });
 
   it('picks files[floor(random × length)]', () => {

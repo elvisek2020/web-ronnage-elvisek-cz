@@ -414,11 +414,12 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - Invaze (`events.yaml`) se nemění.
 - Všechny osady jsou oblasti `town`, takže v nich nikdo neútočí. Agresivní moby mají mob areas
   aspoň 40 m od osad a 25 m od cestovních kamenů.
-- Lidé (M6) stojí na volných místech osad a u kamenů, mapa se kvůli nim nemění. Úkoly přinese M6.1.
+- Lidé (M6) stojí na volných místech osad a u kamenů, mapa se kvůli nim nemění. Co od hráče potřebují,
+  popisuje kapitola 10.1.
 
-### 5.1 Lidé (M6)
+### 5.1 Lidé (M6, M6.1)
 
-Dvacet lidí na deseti místech: v každé osadě a u každého cestovního kamene aspoň jeden. Přesné
+Dvacet lidí z M6 na deseti místech: v každé osadě a u každého cestovního kamene aspoň jeden. Přesné
 souřadnice jsou v `content/zones/greenhollow.yaml` (`npcs`), podoba v `content/npcs`, promluvy
 v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
 
@@ -435,6 +436,14 @@ v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
 | Mohyly      | 13–16  | kronikář Zdislav (kronika a zboží)                                                                                               |
 | U Hlásky    | 16–20  | velitelka Drahomíra (velí táboru), zbrojířka Jitka (zbraně a zbroj), zásobovač Oldřich (lektvary)                                |
 
+- **M6.1 přidalo čtyři lidi bez obchodu**, kteří zadávají úkoly:
+  - **rychtář Matěj** (Lipovec, vedle tržiště): ustaraný a laskavý. Rok zavírá bránu před něčím, čemu nerozumí.
+    Začíná u něj i končí hlavní příběh.
+  - **strážný Hynek** (Lipovec, východní brána): suchý humor a bolavé nohy.
+  - **včelařka Miluna** (Medová louka, mimo hradby): tichá, mluví pomalu a poslouchá včely.
+  - **hejtman Rostislav** (Sedlo): voják, který má hradbu plnou děr a radši hlásí než naříká.
+- Po hlavním příběhu Matěj, Hynek, Miluna, Rostislav, Vesna, Alžběta, Zdena, Otylie, Johana, Zdislav a Drahomíra
+  zdraví jinak (uzel `after`, podmínka `quest_done: quest.ninth_voice`).
 - Alžběta a Drahomíra neprodávají, zato radí: jak fungují kameny, kam se vydat a co čeká v pustině.
 - Promluvy drží příběh kapitoly 10: Stavitelé, znovu rozsvícená síť, zvon Utopené kaple, mohyla beze
   jména, popelaví předáci v Černé Hlásce.
@@ -590,7 +599,7 @@ Každý nový model má procedurální náhradu (pravidlo assetů).
 | olšiny  | Olšový vlk (wolf 12), Kořenová snovačka (spider 13), Mlžná liška (fox 13)                                  | Jednooký šedohřbet (wolf 14, 5 %)              | 28     |
 | skály   | Skalní tur (bull 13), Žulový krunýř (beetle 14), Hřebenový vlk (wolf 15)                                   | Kamenohřbetý kolos (beetle 16, minibos, 1 kus) | 34     |
 | mohyly  | Mohylová zmije (snake 14), Šedá sršeň (wasp 15), Mohylová liška (fox 15)                                   | Strážce oblouku (beetle 16, 5 %)               | 32     |
-| pustina | Žhavý pes (wolf 17), Struskový kanec (boar 18), Popelavý lezoun (spider 18), Popelavý předák (wolf 19)     | Popelavý vládce (wolf 20, 4 %, Kotel)          | 40     |
+| pustina | Žhavý pes (wolf 17), Struskový kanec (boar 18), Popelavý lezoun (spider 18), Popelavý předák (wolf 19)     | Popelavý vládce (wolf 20, 12 %, Kotel)         | 40     |
 
 - **Celkem** asi 27 nových běžných šablon a 9 vzácných nebo bosů. Živých mobů bude asi 296 nových
   plus 29 stávajících, tedy kolem 325 (dnes 29, je to víc než 10×).
@@ -609,6 +618,9 @@ Každý nový model má procedurální náhradu (pravidlo assetů).
   | skály    | Skalní tur 22                                                                                                         | 56            |
   | mohyly   | Mohylový norník (critter 14, nový) 13                                                                                 | 45            |
   | pustina  | Škvárový brouk (beetle 17, nový) 21, Žhavý pes 4                                                                      | 65            |
+
+- **M6.1:** 569 živých mobů. Kvůli úkolům první kapitoly přibyl trnohřbetý kanec (celkem 4), lesní snovačka (5)
+  a dva skalní chrousti (7). Vlci zůstali čtyři, víc jich dělalo z Kotliny past.
 
 - **Dovednosti mobů** jen ze stávajících druhů efektů:
   - jed = `dot`
@@ -668,7 +680,68 @@ Navazuje na „O hře“: nad Rozpadlou věží se znovu rozsvítily staré runy
   doutná to, co je probudilo. Tady začne světový bos M8.1.
 - **Rákosná:** rybáři z Rákosné o kamenech vědí nejvíc a ostrůvek se sochou jelena považují
   za posvátný.
-- Úkoly navázané na místa (M6.1) mohou tuto linku převzít.
+
+### 10.1 Hlavní příběh a úkoly (M6.1)
+
+Obsah je v `content/quests/*.yaml`, texty v `content/i18n/cs.quests.yaml`, pravidla v ADR 0051
+a `docs/milestones/M6.1.md`. Tady je to, co musí platit i pro každý další text.
+
+**Co se doopravdy stalo:**
+
+- Stavitelé po sobě nechali **hlídku**: devět cestovních kamenů, které na sebe volají, když se něco děje. Runy se
+  nerozsvítily, aby lákaly šelmy. Volají o pomoc a na věži stojí jediné slovo: „Slyš.“
+- Světlo **Černé Hlásky** drželo ve spánku oheň v Popelném kotli. Poslední strážce na ni zůstal sám, zestárl a asi před
+  třiceti lety odešel do Šerého hvozdu. Od té doby mlčí i zvon Utopené kaple. Hlídku nezradil.
+- Bez světla se oheň začal budit. Šelmy před ním utíkají a jejich útěk jsou **nájezdy na Lipovec**. V Hlásce mezitím hoří
+  cizí oheň popelavých předáků.
+- Hráč volání zaslechne, projde kameny, najde strážcův deník a runový klíč, naladí ho v Kamenném kruhu, zažehne maják
+  a uloží oheň ke spánku. Maják od té doby svítí **tyrkysově**, jako kameny.
+- **Oheň jen spí.** To jsou otevřené dveře pro světového bosse (M8.1). Žádný text nesmí tvrdit, že je mrtvý.
+- Příběh zná devět kamenů vnitrozemské hlídky: Lipovec, Smolná huť, Návrší, Rákosná, Blata, Hvozd, Sedlo, Mohyly
+  a U Hlásky. Další kameny (pobřeží, M6.3) patří jiné hlídce.
+
+**Kapitoly:**
+
+| #   | Kapitola              | Kraj           | Úrovně | O čem je                                                 |
+| --- | --------------------- | -------------- | ------ | -------------------------------------------------------- |
+| 1   | Runy nad věží         | úžlabina       | 1–4    | proč se vlci stěhují k městu a co je napsané na věži     |
+| 2   | Devět kamenů          | paseky, návrší | 5–7    | druhý kámen, Kamenný stůl a píseň, které chybí konec     |
+| 3   | Hlas nad vodou        | jezero, blata  | 8–10   | rybáři vědí o hlídce, jelen ukáže směr, zvon odpoví      |
+| 4   | Strážce, který odešel | hvozd, olšiny  | 11–12  | deník ve sluji a runový klíč v Liščím doupěti            |
+| 5   | Kruh a oblouk         | skály, mohyly  | 13–15  | klíč se naladí a oblouk ukáže, co se děje v Kotli        |
+| 6   | Devátý hlas           | pustina        | 16–19  | maják svítí, oheň usíná, zpráva se vrací domů do Lipovce |
+
+K 24 hlavním úkolům patří 40 vedlejších a pět míst s denními zakázkami: Matěj (Lipovec), Jarmil (Smolná huť), Johana (Rákosná),
+Rostislav (Sedlo) a Drahomíra (U Hlásky). Hlavní příběh nikdy nečeká na vzácného tvora, skupinu ani jiného hráče.
+
+**Jak mluví zadavatelé** (jeden člověk = jeden hlas):
+
+- Radim a Božena mluví o práci rukou a o tom, co se jim rozpadlo. Vesna je věcná a hřejivá.
+- Jarmil vypráví u ohně, vtipkuje o smůle. Zdena nikam nespěchá, zpívá si a má bolavá kolena.
+- Johana mluví krátce a rozhodně, k jelenovi s úctou. Tadeáš má průšvihy a směje se jim.
+- Vít všechno poslouchá. Otylie je drsně laskavá a mluví s věcmi, které nikdo jiný nevidí.
+- Bořek šetří slovy a lituje zvířat. Zdislav je roztržitý učenec, zapisuje úplně všechno.
+- Havel a Ctibor jsou vojáci od řemesla. Drahomíra velí, nechválí nahlas a záleží jí na lidech. Oldřich počítá vozy.
+
+**Pravidla textů:**
+
+- Nabídka má asi pět krátkých vět a jeden vtip nebo jeden obraz. Žádná čísla o mechanice, ta patří do nápovědy
+  (`progress`): kam jít, světovou stranou a podle čeho místo poznat.
+- Hráče oslovuj „ty“ a bez rodu, tedy žádný minulý čas o hráči. Mluvčí svůj rod má.
+- Světové strany a místa ověř na mapě: tvor, předmět i cíl musí být tam, kde to text tvrdí.
+- Pevná slova: Strážce, Runový mág, runa (nikdy „ohnisko“), ta sršeň, kámen „hřeje“ nebo „volá“.
+- Jména jen vlastní (ADR 0004).
+
+**Jak přidat úkol:**
+
+1. záznam do některého souboru `content/quests/*.yaml` nebo do nového (kraj nebo sezóna = další soubor bez kódu),
+2. předmět ve světě do `objects` (model z `QUEST_OBJECT_MODELS`, 1–8 bodů na průchozí zemi),
+3. texty `quest.<id>.{name, summary, offer, progress, complete}`, u `visit`, `use` a zabití víc než dvou druhů i
+   `obj.<písmeno>`, u `talk` ideálně `say.<písmeno>`; vlastní soubor `content/i18n/cs.<kraj>.yaml` smí mít každý kraj,
+4. odměna podle `docs/milestones/M6.1.md` §12, `pnpm content:check` a testy v `tools/sim-runner`.
+
+`content:check` ohlídá odkazy, cykly, dosažitelnost bodů a oblastí, že výběr odměn nechá něco oběma povoláním, délky textů i to,
+že dva hlavní úkoly po sobě nejsou stejné. Texty bez úkolu jen vypíše jako varování.
 
 ---
 
@@ -894,7 +967,7 @@ waystone|landmark, ref_id, discovered_at, PK(character_id, kind, ref_id))`. Hlav
 - Akceptační kritérium M6.2 proto zní: postava dojde z Lipovce do Rákosné, objeví kámen,
   přenese se zpět a po novém přihlášení objev zůstává. Nesmí přitom dojít k duplikaci ani ztrátě
   stavu (E2E `world`).
-- M6.2 šlo podle pokynu uživatele před M6 a M6.1. Lidé přišli s M6 (kapitola 5.1), úkoly přinese M6.1.
+- M6.2 šlo podle pokynu uživatele před M6 a M6.1. Lidé přišli s M6 (kapitola 5.1), úkoly s M6.1 (kapitola 10.1).
 
 ---
 
@@ -948,7 +1021,6 @@ waystone|landmark, ref_id, discovered_at, PK(character_id, kind, ref_id))`. Hlav
 - více zón a přechody (M6.3)
 - svitek návratu
 - mlha mapy na serveru
-- úkoly u landmarků (M6.1)
 - světový bos v Popelném kotli (M8.1)
 - dovednosti tříd nad úroveň 8
 - přepínač „vždy den“ (nastavení v6 po sloučení)

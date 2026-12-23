@@ -20,6 +20,12 @@ export const CurrencyId = contentId('currency');
 /** M6: people and their dialogues (npcs.ts). */
 export const NpcId = contentId('npc');
 export const DialogueId = contentId('dialogue');
+/** M6.1: quests and daily contracts (quests.ts); at most 64 characters (wire and DB). */
+export const QuestId = contentId('quest').refine((id) => id.length <= 64, 'at most 64 characters');
+export const ContractId = contentId('contract').refine(
+  (id) => id.length <= 64,
+  'at most 64 characters',
+);
 
 export type MobId = z.output<typeof MobId>;
 export type ItemId = z.output<typeof ItemId>;
@@ -31,6 +37,8 @@ export type ShopId = z.output<typeof ShopId>;
 export type CurrencyId = z.output<typeof CurrencyId>;
 export type NpcId = z.output<typeof NpcId>;
 export type DialogueId = z.output<typeof DialogueId>;
+export type QuestId = z.output<typeof QuestId>;
+export type ContractId = z.output<typeof ContractId>;
 
 /** Dotted i18n key, e.g. `mob.forest_wolf.name`; must exist in content/i18n/cs.yaml. */
 export const I18nKey = z

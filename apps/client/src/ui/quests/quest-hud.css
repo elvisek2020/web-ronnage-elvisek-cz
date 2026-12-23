@@ -1,0 +1,652 @@
+/*
+ * M6.1 (docs/milestones/M6-UI.md §11): the right column of the HUD with the waystone panel and the
+ * tracked quests, and the completion moment in the lane under the compass.
+ */
+
+/* --- right column ---------------------------------------------------------------------------------- */
+/* From the plinth of the minimap down to 4 px above the vitals row. */
+.hud__right {
+  position: absolute;
+  top: var(--topright-bottom, 250px);
+  right: 8px;
+  bottom: calc(
+    40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
+      var(--medal, 42px) + 4px
+  );
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  /* As wide as the widest panel in it: the rules below ask for the height that is left. */
+  width: 300px;
+  container: hud-right / size;
+  pointer-events: none;
+}
+.quest-tracker {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: clamp(216px, calc(var(--hud-width, 1280px) * 0.15), 280px);
+  min-height: 28px;
+  color: var(--rl-fg);
+  font: 400 14px / 1.3 var(--rl-text);
+  font-variant-numeric: lining-nums;
+}
+.quest-tracker[hidden],
+.quest-tracker [hidden] {
+  display: none;
+}
+.quest-tracker__head,
+.quest-tracker__list {
+  border: 0;
+  border-right: 2px solid var(--rl-bronze);
+  background: linear-gradient(270deg, rgb(9 10 11 / 84%), rgb(9 10 11 / 62%) 75%, transparent);
+  pointer-events: auto;
+}
+.quest-tracker__head {
+  position: relative;
+  display: flex;
+  flex: none;
+  gap: 0.5em;
+  align-items: center;
+  min-height: 28px;
+  margin: 0;
+  padding: 0 8px 0 14px;
+  color: var(--rl-bronze-hi);
+  font: 600 15px / 1.2 var(--rl-head);
+  text-align: left;
+  cursor: pointer;
+}
+.quest-tracker__title,
+.quest-tracker__brief {
+  flex: 1;
+  min-width: 0;
+}
+/* Folded, the header is one line of the first quest. */
+.quest-tracker__brief {
+  display: none;
+  gap: 6px;
+  align-items: center;
+  color: var(--rl-fg);
+  font: 400 14px / 1.2 var(--rl-text);
+}
+.quest-tracker__goal {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-tracker__goal.is-ready {
+  color: var(--rl-gold);
+}
+.quest-tracker__brief .qm {
+  width: 22px;
+  height: 22px;
+  margin-left: -4px;
+}
+.quest-tracker.is-folded.has-lead .quest-tracker__brief,
+.hud__right:has(.travel-panel:not([hidden])) .has-lead .quest-tracker__brief {
+  display: flex;
+}
+.quest-tracker.is-folded.has-lead .quest-tracker__title,
+.hud__right:has(.travel-panel:not([hidden])) .has-lead .quest-tracker__title {
+  display: none;
+}
+/* Unfolded the rows say how many there are; folded the words need the room (beside a stone it is wider). */
+.quest-tracker:is(:not(.is-folded), .has-lead) .rl-tab__count {
+  display: none;
+}
+.hud__right:has(.travel-panel:not([hidden])) .quest-tracker .rl-tab__count:not([hidden]) {
+  display: block;
+}
+.quest-tracker__head:hover {
+  color: #fff1c9;
+}
+.quest-tracker :focus-visible {
+  outline: 2px solid var(--rl-rune);
+  outline-offset: -2px;
+}
+.quest-tracker__list {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px 6px 14px;
+  overflow: hidden;
+  list-style: none;
+}
+.qt {
+  padding: 4px 0 5px;
+  border-top: 1px solid rgb(241 214 142 / 16%);
+}
+.qt__name {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  min-height: 26px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fbf1dc;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.qt__name b {
+  font-size: 15px;
+  line-height: 1.12;
+}
+.qt__name:hover :is(b, .qt__quiet) {
+  color: var(--rl-gold);
+}
+.qt__quiet {
+  color: var(--rl-fg);
+  line-height: 1.2;
+}
+.qt__mark {
+  display: grid;
+  place-items: center;
+}
+.qt__name .qm {
+  width: 22px;
+  height: 22px;
+}
+.qt.is-ready .qm {
+  width: 28px;
+  height: 28px;
+  margin-inline: -4px;
+}
+.qt__way {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--rl-fg-2);
+  white-space: nowrap;
+}
+.qt__way .rl-icon {
+  width: 15px;
+  height: 15px;
+  fill: var(--rl-gold);
+  stroke: none;
+  transform: rotate(var(--turn, 0deg));
+}
+.qt__way.is-here .rl-icon {
+  display: none;
+}
+.qt__way small {
+  font-size: 14px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.qt__goals {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 26px;
+  list-style: none;
+}
+.quest-tracker .goal {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  line-height: 1.25;
+}
+.quest-tracker .goal__pip {
+  display: none;
+}
+.quest-tracker .goal__bar {
+  grid-column: 1 / -1;
+  height: 3px;
+  margin-top: 1px;
+  background: rgb(255 240 205 / 20%);
+}
+.quest-tracker .goal__bar i {
+  background: linear-gradient(90deg, #7f9143, #cde07c);
+}
+.quest-tracker .goal.is-done {
+  color: #b5cd6b;
+}
+.qt.is-ready .goal__text {
+  color: var(--rl-gold);
+  font-weight: 700;
+}
+/* Nothing runs: the step is an instruction, as gold as a hand-in. */
+.qt--hint .goal__text {
+  color: var(--rl-gold);
+  font-weight: 700;
+}
+.qt__more {
+  padding: 3px 0 2px 26px;
+  border-top: 1px solid rgb(241 214 142 / 16%);
+  color: var(--rl-fg-2);
+}
+/*
+ * At a waystone the header stays as one line of the first quest, as wide as the panel above it. A short
+ * column (1280 × 720) gives it the place of the map button (travel.css); one with no room for the nine
+ * stones has none for it either.
+ */
+.hud__right:has(.travel-panel:not([hidden])) .quest-tracker {
+  flex: none;
+  width: clamp(216px, calc(var(--hud-width, 1280px) * 0.235), 300px);
+}
+@container hud-right (height < 300px) {
+  .hud__right > .travel-panel:not([hidden]) ~ .quest-tracker {
+    display: none;
+  }
+}
+.hud__right:has(.travel-panel:not([hidden])) .quest-tracker__list {
+  display: none;
+}
+/* Beside the character window and the skill book: the width of the minimap column. */
+.screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden])) .quest-tracker {
+  width: 184px;
+}
+/* No room for words about a place where the character stands anyway. */
+.screen--world:has(.character-window:not([hidden]), .hud__skills:not([hidden])) .qt__way.is-here {
+  display: none;
+}
+/* Behind an open window (or under one that reaches into the column) nothing looks out. */
+.screen--world:has(.rl-frame:not([hidden])) .quest-tracker,
+.quest-tracker.is-covered {
+  visibility: hidden;
+}
+.screen--world:has(.rl-frame:not([hidden])) .quest-tracker *,
+.quest-tracker.is-covered * {
+  pointer-events: none;
+}
+
+/* The rows above the bars („Získáno“, goals) would look out from behind a window. */
+.screen--world:has(.rl-frame:not([hidden])) .loot-toasts {
+  visibility: hidden;
+}
+
+/* --- completion ----------------------------------------------------------------------------------------- */
+.quest-moments {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  container: quest-moments / size;
+  pointer-events: none;
+}
+.quest-moments:empty {
+  display: none;
+}
+/* One thing at a time in the lane: the banner of an invasion and the target wait behind it. */
+.screen--world[data-quest-moment] :is(.hud__events, .hud__target) {
+  opacity: 0;
+}
+/* The wreath names a new level itself; every other message stays readable above it. */
+.screen--world[data-quest-moment] .hud__toast {
+  z-index: 8;
+}
+.screen--world[data-quest-moment] .hud__toast[data-notice='ui.progress.level_up'] {
+  opacity: 0;
+}
+.quest-complete {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  left: 0;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - 420px);
+  margin: 0 auto;
+  padding: 6px 30px 8px 18px;
+  color: var(--rl-fg);
+  font: 400 15px / 1.3 var(--rl-text);
+  font-variant-numeric: lining-nums;
+}
+.quest-complete > * {
+  position: relative;
+}
+.quest-complete > .quest-complete__shade {
+  position: absolute;
+  inset: 0;
+  border: 1px solid;
+  border-width: 1px 0;
+  border-image: linear-gradient(90deg, transparent, #b08c45 20% 80%, transparent) 1;
+  background: linear-gradient(90deg, transparent, rgb(8 8 9 / 90%) 12% 88%, transparent);
+}
+.quest-complete__text {
+  min-width: 0;
+}
+.wreath {
+  flex: none;
+  width: 92px;
+  height: 92px;
+  overflow: visible;
+}
+.wreath__ticks {
+  fill: none;
+  stroke: #8f7238;
+  stroke-width: 3;
+  stroke-dasharray: 1.2 7.7;
+}
+.wreath__disc {
+  fill: url('#rl-bronze');
+  stroke: #0a0805;
+  stroke-width: 1.5;
+}
+.wreath__inner {
+  fill: #17130c;
+  stroke: #0a0805;
+  stroke-width: 1;
+}
+.wreath__rune {
+  fill: none;
+  stroke: #ffe9ad;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wreath__numeral {
+  fill: #ffe9ad;
+  font: 600 48px / 1 var(--rl-head);
+}
+.wreath__stem {
+  fill: none;
+  stroke: #8f7238;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+}
+.wreath__blade {
+  fill: url('#rl-gold-leaf');
+  stroke: #1a1305;
+  stroke-width: 1;
+}
+.wreath__side > g:nth-of-type(odd) .wreath__blade {
+  fill: url('#rl-green-leaf');
+}
+.quest-complete--chapter .wreath__side > g .wreath__blade {
+  fill: url('#rl-gold-leaf');
+}
+.wreath__veins {
+  fill: none;
+  stroke: #3a2a0a;
+  stroke-width: 0.9;
+  stroke-opacity: 0.6;
+}
+.quest-complete__eyebrow {
+  margin: 0;
+  color: #cfe09a;
+  font-size: 1.05em;
+  font-weight: 700;
+}
+.quest-complete h2 {
+  margin: 0;
+  padding-bottom: 0.14em;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fff3cd 12%, #e6c46f 55%, #c49a48 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font: 600 1.65em / 1.15 var(--rl-head);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quest-complete__loot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 1.3em;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.quest-complete__loot li {
+  --slot: 30px;
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+}
+/* The new level, or what comes after the chapter. */
+.quest-complete__line {
+  margin: 0;
+  color: #ffe9ad;
+  font-size: 1.15em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.quest-complete__loot > li > :is(.rl-coin, .rl-leaf) {
+  width: 1.4em;
+  height: 1.4em;
+}
+.quest-complete__fall {
+  display: none;
+}
+
+@container quest-moments (min-height: 860px) and (min-width: 1500px) {
+  .quest-complete {
+    top: 44px;
+    flex-direction: column;
+    gap: 2px;
+    width: 1180px;
+    max-width: 100%;
+    padding: 12px 190px 20px;
+    font-size: 18px;
+    text-align: center;
+  }
+  /* One wide band: wreath, title and reward stand on the same dark, however bright the ground. */
+  .quest-complete > .quest-complete__shade {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(8 8 9 / 62%) 14%,
+      rgb(8 8 9 / 90%) 27% 73%,
+      rgb(8 8 9 / 62%) 86%,
+      transparent
+    );
+  }
+  .quest-complete__text {
+    max-width: 100%;
+  }
+  .wreath {
+    width: 172px;
+    height: 172px;
+  }
+  .quest-complete--chapter .wreath {
+    width: 216px;
+    height: 216px;
+  }
+  .quest-complete__line {
+    font-size: 1.3em;
+  }
+  .quest-complete h2 {
+    font-size: 2.5em;
+  }
+  .quest-complete__loot {
+    justify-content: center;
+    margin-top: 0.5em;
+  }
+  .quest-complete__loot li {
+    --slot: 42px;
+  }
+  .quest-complete > .quest-complete__fall {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+  .quest-complete__fall i {
+    position: absolute;
+    top: 14%;
+    /* Beside the words, never over them: five leaves on each side. */
+    left: calc(4% + var(--i) * 2.6%);
+    opacity: 0;
+  }
+  .quest-complete__fall i:nth-child(n + 6) {
+    left: calc(68% + var(--i) * 2.7%);
+  }
+  .quest-complete__fall i:nth-child(3n) {
+    font-size: 0.8em;
+  }
+  .quest-complete__fall i:nth-child(4n) {
+    font-size: 1.4em;
+  }
+}
+
+/*
+ * In a large room with a talk open: one row again, only bigger. It ends above the arch of the portrait
+ * (the tall band would run through the face).
+ */
+@container quest-moments (min-height: 860px) and (min-width: 1500px) {
+  .screen--world:has(.rl-frame:not([hidden])) .quest-complete {
+    top: 56px;
+    flex-direction: row;
+    gap: 30px;
+    justify-content: center;
+    width: max-content;
+    min-width: 900px;
+    max-width: 1240px;
+    padding: 14px 130px 16px 110px;
+    text-align: left;
+  }
+  .screen--world:has(.rl-frame:not([hidden])) .quest-complete .wreath {
+    width: 176px;
+    height: 176px;
+  }
+  .screen--world:has(.rl-frame:not([hidden])) .quest-complete__loot {
+    justify-content: flex-start;
+  }
+  .screen--world:has(.rl-frame:not([hidden])) .quest-complete > .quest-complete__fall {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quest-complete {
+    animation: qc-leave 0.35s ease-in 4.65s forwards;
+  }
+  .quest-complete--chapter {
+    animation-delay: 5.15s;
+  }
+  .wreath__disc,
+  .wreath__inner,
+  .wreath__ticks,
+  .wreath__rune,
+  .wreath__numeral {
+    animation: qc-pop 0.4s var(--rl-ease) backwards;
+  }
+  .wreath__stem {
+    animation: qc-draw 0.7s ease-out 0.1s backwards;
+  }
+  .wreath__leaf {
+    animation: qc-leaf 0.32s cubic-bezier(0.3, 1.5, 0.5, 1) calc(0.14s + var(--i) * 0.06s) backwards;
+  }
+  .quest-complete__text {
+    animation: rl-enter 0.35s var(--rl-ease) 0.35s backwards;
+  }
+  .quest-complete__loot li {
+    animation: qc-loot 0.34s cubic-bezier(0.3, 1.5, 0.5, 1) 0.65s backwards;
+  }
+  .quest-complete__loot li:nth-child(2) {
+    animation-delay: 0.77s;
+  }
+  .quest-complete__loot li:nth-child(n + 3) {
+    animation-delay: 0.89s;
+  }
+  .quest-complete__fall i {
+    animation: qc-fall 3.4s linear 0.5s both;
+  }
+  .quest-complete__fall i:nth-child(3n) {
+    animation-duration: 4.2s;
+    animation-delay: 0.8s;
+  }
+  .quest-complete__fall i:nth-child(4n) {
+    animation-duration: 4.8s;
+    animation-delay: 0.35s;
+  }
+}
+@keyframes qc-leave {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes qc-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes qc-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes qc-leaf {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+@keyframes qc-loot {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.8);
+  }
+}
+@keyframes qc-fall {
+  0% {
+    opacity: 0;
+    transform: translate(0, -20px) rotate(0);
+  }
+  12% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(14px, 300px) rotate(310deg);
+  }
+}
+
+/* --- progress of a goal in the stack of the loot toasts ------------------------------------------------- */
+.loot-toast.quest-toast {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: calc(0.35em + 3px);
+}
+.quest-toast .qm {
+  width: 20px;
+  height: 20px;
+}
+.quest-toast b {
+  margin-left: 0.5em;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.quest-toast .goal__bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: rgb(255 240 205 / 16%);
+}
+.quest-toast .goal__bar i {
+  background: linear-gradient(90deg, #7f9143, #cde07c);
+}
+.quest-toast.is-gold {
+  color: #ffe39a;
+  font-weight: 700;
+}
+
+/* --- channel at a quest object in the own cast bar (ui/skill-hud.ts) -------------------------------------- */
+.cast-bar--quest {
+  border-color: rgb(127 216 207 / 70%);
+}
+.cast-bar--quest .cast-bar__fill {
+  background: linear-gradient(90deg, #1b6f69, #6fd6cb);
+}

@@ -1,0 +1,363 @@
+/**
+ * M6.1 (docs/milestones/M6-UI.md §11): the tracked quests under the minimap: mark, name, arrow turned by
+ * the camera and distance, goals of the current stage. Rows are kept and updated; what does not fit is
+ * counted, never cut. Without a tracked quest one row says how the story goes on.
+ *
+ * Folded, and beside the panel of a waystone, the header itself is one line of the first quest: its
+ * mark, what to do and how far that is (quest-hud.css decides which face of the header shows).
+ */
+import { runningMark, type QuestMarkKind } from '@ronnage/shared';
+import type { Translate } from '../../i18n/translator';
+import type { QuestTarget } from '../../quests/contracts';
+import { storyHint, storyHintLines } from '../../quests/journal-model';
+import type { QuestLogStore } from '../../quests/quest-store';
+import { bearingTo, distanceText, isHere, metresTo } from '../../quests/quest-target';
+import { bindShort, h, keyCap, lineIcon, questMark, setKids, setText, setVars } from '../ledger';
+import { goalRow, type GoalRow } from './parts';
+import type { SelfPose } from './quest-map';
+import './quest-hud.css';
+
+export interface QuestTrackerOptions {
+  t: Translate;
+  store: QuestLogStore;
+  self: () => SelfPose | null;
+  /** Direction the camera looks, clockwise from north (radians). */
+  cameraBearing: () => number;
+  /** Click on a quest (null = the window as it was). */
+  open: (questId: string | null) => void;
+}
+
+export interface QuestTracker {
+  readonly element: HTMLElement;
+  setKey(text: string | null): void;
+  /** Arrows and distances, at most ten times a second. */
+  tick(): void;
+  /** Rows that fit into the column. */
+  fit(): void;
+  /**
+   * Height left above a window that reaches into the column (local px), null = all of it. The list gets
+   * shorter; it goes only when not even the first row has room.
+   */
+  setRoom(height: number | null): void;
+  destroy(): void;
+}
+
+interface RowView {
+  element: HTMLElement;
+  questId: string;
+  target: (self: SelfPose) => QuestTarget | null;
+  way: HTMLElement;
+  metres: HTMLElement;
+  update(): void;
+}
+
+export function createQuestTracker(options: QuestTrackerOptions): QuestTracker {
+  const { t, store } = options;
+  const { words } = store;
+  const count = h('span', 'rl-tab__count');
+  const key = keyCap('');
+  const briefMark = h('span', 'qt__mark');
+  const briefGoal = h('span', 'quest-tracker__goal');
+  const briefWay = wayPart();
+  const head = h(
+    'button',
+    'quest-tracker__head',
+    { type: 'button', 'aria-expanded': true },
+    h('span', 'quest-tracker__title', {}, t('ui.quests.title')),
+    h('span', 'quest-tracker__brief', {}, briefMark, briefGoal, briefWay.element),
+    count,
+    key,
+  );
+  const more = h('li', 'qt__more');
+  more.hidden = true;
+  const list = h('ul', 'quest-tracker__list');
+  const element = h(
+    'aside',
+    'quest-tracker',
+    { 'aria-label': t('ui.quests.title'), 'data-testid': 'quest-tracker' },
+    head,
+    list,
+  );
+  element.hidden = true;
+  /** A pointer click leaves the focus where it was: `Enter` goes on opening the chat. */
+  const pressable = (button: HTMLElement, press: () => void) => {
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', (event) => {
+      if (event.detail > 0) button.blur();
+      press();
+    });
+  };
+  pressable(head, () => {
+    // Beside a waystone there is no room to unfold: the window tells the rest.
+    const squeezed = !store.tracking.folded && !list.hidden && list.offsetParent === null;
+    if (squeezed) options.open(store.leads()[0]?.questId ?? null);
+    else store.setFolded(!store.tracking.folded);
+  });
+
+  let rows: RowView[] = [];
+  let drawn = '';
+
+  // In the next frame: a layout inside the notification makes Safari report a loop as an error.
+  const observer =
+    typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => requestAnimationFrame(() => fit()))
+      : null;
+  observer?.observe(element);
+  /** The column grows with the window; the tracker alone would not notice. */
+  let column: Element | null = null;
+
+  function wayPart(): { element: HTMLElement; metres: HTMLElement } {
+    const metres = h('small', '');
+    return {
+      element: h('span', 'qt__way', {}, lineIcon('pointer'), metres),
+      metres,
+    };
+  }
+
+  function rowOf(questId: string): RowView {
+    const mark = h('span', 'qt__mark');
+    const name = h('b', '');
+    const way = wayPart();
+    const goals = h('ul', 'qt__goals');
+    const button = h(
+      'button',
+      'qt__name',
+      { type: 'button', 'data-quest': questId },
+      mark,
+      name,
+      way.element,
+    );
+    pressable(button, () => {
+      store.trackFirst(questId);
+      options.open(questId);
+    });
+    const element_ = h('li', 'qt', {}, button, goals);
+    element_.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      store.setTracked(questId, false);
+    });
+    let kind: QuestMarkKind | null = null;
+    let goalKey = '';
+    let goalViews: GoalRow[] = [];
+    return {
+      element: element_,
+      questId,
+      way: way.element,
+      metres: way.metres,
+      target: (self) => store.targetOf(questId, self),
+      update() {
+        const task = store.task(questId);
+        if (!task) return;
+        const ready = store.isReady(questId);
+        const next = runningMark(task.kind, ready);
+        if (next !== kind) {
+          kind = next;
+          setKids(mark, questMark(next, true));
+        }
+        element_.classList.toggle('is-ready', ready);
+        setText(name, bindShort(words.name(questId)));
+        const views = ready ? [] : store.goals(questId, false);
+        const keyOf = ready ? 'ready' : views.map(({ id }) => id).join();
+        if (keyOf !== goalKey) {
+          goalKey = keyOf;
+          goalViews = views.map((goal) => goalRow(t, goal));
+          setKids(
+            goals,
+            ready
+              ? h('li', 'goal', {}, h('span', 'goal__text', {}, words.goTo(task)))
+              : goalViews.map((view) => view.element),
+          );
+        } else views.forEach((goal, index) => goalViews[index]?.update(goal));
+      },
+    };
+  }
+
+  /** Nothing is tracked: the next step of the story as an instruction. */
+  function hintRow(): RowView | null {
+    const hint = storyHint(store);
+    if (!hint || hint.kind === 'end') return null;
+    const { title, step } = storyHintLines(hint, store, t);
+    const way = wayPart();
+    const leads = hint.kind === 'quest';
+    const button = h(
+      'button',
+      'qt__name',
+      { type: 'button' },
+      h(
+        'span',
+        'qt__mark',
+        {},
+        questMark(hint.kind === 'level' ? 'soon' : hint.running ? 'main_run' : 'main', true),
+      ),
+      h(step === null ? 'span' : 'b', step === null ? 'qt__quiet' : '', {}, bindShort(title)),
+      leads && way.element,
+    );
+    pressable(button, () => options.open(hint.questId));
+    return {
+      element: h(
+        'li',
+        'qt qt--hint',
+        {},
+        button,
+        step !== null &&
+          h(
+            'ul',
+            'qt__goals',
+            {},
+            h('li', 'goal', {}, h('span', 'goal__text', {}, bindShort(step))),
+          ),
+      ),
+      questId: hint.questId,
+      way: way.element,
+      metres: way.metres,
+      target: (self) => store.leads()[0]?.target(self) ?? null,
+      update: () => {},
+    };
+  }
+
+  function draw(): void {
+    // A closed log keeps the last picture; before the first one there is nothing to show.
+    if (!store.available) return;
+    element.hidden = false;
+    if (column !== element.parentElement) {
+      column = element.parentElement;
+      if (column) observer?.observe(column);
+    }
+    const tracked = store.tracked().filter((id) => store.progress(id) !== null);
+    const { folded } = store.tracking;
+    const hint = tracked.length === 0 ? storyHint(store) : null;
+    const lines = hint && hint.kind !== 'end' ? storyHintLines(hint, store, t) : null;
+    const drawKey = JSON.stringify([tracked, hint, lines]);
+    if (drawKey !== drawn) {
+      drawn = drawKey;
+      const known = new Map(rows.map((row) => [row.questId, row]));
+      const quiet = hint && hintRow();
+      rows =
+        tracked.length > 0
+          ? tracked.map((id) => {
+              const row = known.get(id);
+              return row && !row.element.classList.contains('qt--hint') ? row : rowOf(id);
+            })
+          : quiet
+            ? [quiet]
+            : [];
+      setKids(
+        list,
+        rows.map((row) => row.element),
+        more,
+      );
+    }
+    for (const row of rows) row.update();
+    element.classList.toggle('is-folded', folded);
+    head.setAttribute('aria-expanded', String(!folded));
+    list.hidden = folded || rows.length === 0;
+    count.hidden = tracked.length < 2;
+    setText(count, String(tracked.length));
+    tick();
+    fit();
+  }
+
+  function fit(): void {
+    briefText = null;
+    if (list.hidden || element.offsetParent === null) return;
+    for (const row of rows) row.element.hidden = false;
+    more.hidden = true;
+    // First all heights, then the changes: one layout however many rows go.
+    const { clientHeight } = list;
+    if (list.scrollHeight <= clientHeight + 1) return;
+    const top = rows[0]?.element.offsetTop ?? 0;
+    const ends = rows.map((row) => row.element.offsetTop + row.element.offsetHeight - top);
+    more.hidden = false;
+    const room = clientHeight - more.offsetHeight - LIST_PADDING;
+    const shown = Math.max(1, ends.findLastIndex((end) => end <= room) + 1);
+    rows.forEach((row, index) => (row.element.hidden = index >= shown));
+    more.hidden = shown >= rows.length;
+    setText(more, t('ui.quests.more', { count: rows.length - shown }));
+  }
+
+  function tick(): void {
+    const self = options.self();
+    // While the log is closed the last arrows stay.
+    if (element.hidden || !self || !store.available) return;
+    const bearing = options.cameraBearing();
+    tickBrief(self, bearing);
+    if (list.hidden) return;
+    for (const row of rows) {
+      if (!row.element.hidden) showWay(row, row.target(self), self, bearing);
+    }
+  }
+
+  function showWay(
+    { way, metres: text }: Pick<RowView, 'way' | 'metres'>,
+    target: QuestTarget | null,
+    self: SelfPose,
+    bearing: number,
+  ): void {
+    way.hidden = target === null;
+    if (!target) return;
+    const metres = metresTo(target, self);
+    way.classList.toggle('is-here', isHere(metres));
+    setText(text, distanceText(metres, t));
+    const turn = `${Math.round(((bearingTo(target, self) - bearing) * 180) / Math.PI)}deg`;
+    if (way.style.getPropertyValue('--turn') !== turn) setVars(way, { '--turn': turn });
+  }
+
+  let briefKind: QuestMarkKind | null = null;
+  /** Goal the line was measured for, null = measure again. */
+  let briefText: string | null = null;
+  /** The header as one line of the first quest. */
+  function tickBrief(self: SelfPose, bearing: number): void {
+    const lead = store.leads()[0];
+    element.classList.toggle('has-lead', lead !== undefined);
+    if (!lead) return;
+    if (lead.kind !== briefKind) {
+      briefKind = lead.kind;
+      setKids(briefMark, questMark(lead.kind, true));
+    }
+    const target = lead.target(self);
+    showWay({ way: briefWay.element, metres: briefWay.metres }, target, self, bearing);
+    const goal = target?.goal ?? words.name(lead.questId);
+    if (goal !== briefText) {
+      briefText = goal;
+      setText(briefGoal, bindShort(goal));
+      // Too long for the narrow column: the place or the person alone, never „Dotkni s…“.
+      const cut = briefGoal.scrollWidth > briefGoal.clientWidth + 1;
+      if (cut && target && target.label !== '') setText(briefGoal, bindShort(target.label));
+    }
+    briefGoal.classList.toggle('is-ready', lead.kind === 'ready');
+  }
+
+  const stop = store.subscribe(draw);
+
+  let room: number | null = null;
+  function setRoom(height: number | null): void {
+    const next = height === null ? null : Math.max(0, Math.floor(height));
+    if (next !== room) {
+      room = next;
+      element.style.maxHeight = next === null ? '' : `${next}px`;
+      fit();
+    }
+    const first = list.hidden ? undefined : rows[0]?.element;
+    const least = head.offsetHeight + (first ? first.offsetHeight + LIST_PADDING : 0);
+    element.classList.toggle('is-covered', next !== null && next < least);
+  }
+
+  return {
+    element,
+    setKey(text) {
+      key.hidden = text === null;
+      setText(key, text ?? '');
+    },
+    tick,
+    fit,
+    setRoom,
+    destroy() {
+      stop();
+      observer?.disconnect();
+      element.remove();
+    },
+  };
+}
+
+/** Lower padding of the list (quest-hud.css). */
+const LIST_PADDING = 6;

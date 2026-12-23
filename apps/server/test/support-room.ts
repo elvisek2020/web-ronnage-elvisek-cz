@@ -34,6 +34,7 @@ import type {
   MaintenanceMonitor,
   MaintenanceWindowView,
 } from '../src/maintenance/types';
+import { markMemoryQuestXp, type MemoryQuestStore } from '../src/persistence/memory-quests';
 import { TEST_BALANCE, TEST_CLASS, TEST_ZONE } from './fixtures';
 
 /** Access tokens are random strings mapped to account ids (no JWT involved). */
@@ -60,6 +61,8 @@ export class FakeCharacters implements CharacterRepository {
   readonly saves: CharacterStateUpdate[] = [];
   saveMode: SaveMode = 'ok';
   failFindOwned = false;
+  /** M6.1: the store shared with the memory quest and inventory repositories. */
+  quests: MemoryQuestStore | null = null;
   /** M4.11: soft-deleted character ids. */
   readonly deleted = new Set<string>();
 
@@ -163,6 +166,7 @@ export class FakeCharacters implements CharacterRepository {
       sp,
       version,
     });
+    if (this.quests) markMemoryQuestXp(this.quests, record.id, update.questXp ?? []);
     return Promise.resolve({ ok: true, version });
   }
 

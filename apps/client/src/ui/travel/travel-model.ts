@@ -60,6 +60,18 @@ export const RESPAWN_MATCH_RADIUS_M = 8;
 /** How long after the dead → alive change the respawn position is looked for (ms). */
 export const RESPAWN_WATCH_MS = 4_000;
 
+/** M6.1: the stone closest to a place, null without any. */
+export function nearestTo<Stone extends { readonly x: number; readonly z: number }>(
+  place: { readonly x: number; readonly z: number },
+  stones: readonly Stone[],
+): Stone | null {
+  const metres = ({ x, z }: Stone) => Math.hypot(x - place.x, z - place.z);
+  return stones.reduce<Stone | null>(
+    (best, stone) => (best && metres(best) <= metres(stone) ? best : stone),
+    null,
+  );
+}
+
 export class TravelModel {
   private readonly zone: WorldGuideZone;
   private readonly translate: (key: string) => string;

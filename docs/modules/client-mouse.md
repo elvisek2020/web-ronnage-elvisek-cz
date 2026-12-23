@@ -88,7 +88,7 @@ Pravé kliknutí bez tažení na entitu volá `App.interact`: s postavou NPC za�
 (`pickupAt`, server v obou případech případně nejdřív dojde), jinou entitu jen vybere (`selectTarget`,
 nikdy neútočí). Kořist je v `classify` druh
 `loot` a `WorldView.pick` zahrnuje dropy, které vlastní postava smí sebrat (přednost před
-mrtvolou, `preferLootHit`), levý klik na ně dává záměr `pickup`
+mrtvolou, `preferLootHit`; předmět úkolu M6.1 k tomu rozhoduje `preferObjectHit`), levý klik na ně dává záměr `pickup`
 (`docs/modules/client-inventory.md`). Lidé mají druh `npc` a id výběru `-1000 − index`
 (`npcPickId`), které nikdy nejde na server.
 

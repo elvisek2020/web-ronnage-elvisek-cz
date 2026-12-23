@@ -6,6 +6,7 @@ import {
   LOOT_COMMANDS,
   MOVEMENT_COMMANDS,
   NPC_COMMANDS,
+  QUESTS_COMMANDS,
   REST_COMMANDS,
   SHOP_COMMANDS,
   SKILLS_COMMANDS,
@@ -56,6 +57,11 @@ export const MESSAGE_COMMANDS: Partial<Record<ClientMessageType, string>> = {
   shop_buy: SHOP_COMMANDS.buy,
   shop_sell: SHOP_COMMANDS.sell,
   shop_buyback: SHOP_COMMANDS.buyback,
+  // M6.1 (docs/milestones/M6.1.md §8): quests; answers: zone-quests.ts.
+  quest_accept: QUESTS_COMMANDS.accept,
+  quest_turn_in: QUESTS_COMMANDS.turnIn,
+  quest_abandon: QUESTS_COMMANDS.abandon,
+  quest_use: QUESTS_COMMANDS.use,
 };
 
 type ValidMessage = Extract<ParseResult, { ok: true }>;

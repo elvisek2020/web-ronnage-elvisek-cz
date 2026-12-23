@@ -36,6 +36,14 @@ export {
   createMemoryDiscoveryRepository,
   type MemoryDiscoveryRepository,
 } from './memory-discoveries';
+// M6.1 (ADR 0051): quest logs of characters.
+export { createQuestAdminRepository, createQuestRepository } from './quests';
+export {
+  createMemoryQuestRepository,
+  createMemoryQuestStore,
+  type MemoryQuestRepository,
+  type MemoryQuestStore,
+} from './memory-quests';
 export {
   createMemoryModerationRepository,
   type MemoryModerationRepository,

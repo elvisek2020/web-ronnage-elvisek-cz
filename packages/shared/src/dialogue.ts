@@ -9,15 +9,18 @@ import type {
   DialogueOption,
 } from '@ronnage/content-schema';
 
-/**
- * What is known about a character talking to one NPC. M6.1 extends the interface with quest facts
- * (optional fields) together with the fields of `DialogueCondition`.
- */
+/** What is known about a character talking to one NPC. */
 export interface DialogueFacts {
   level: number;
   classId: string;
   /** This is the character's first conversation with the NPC since the zone started. */
   firstVisit: boolean;
+  /**
+   * M6.1 (second provider, sim module `quests`): finished one-time quests and running ones. Absent
+   * (no quest content, log not loaded) = a condition on them never holds.
+   */
+  questsDone?: Pick<ReadonlySet<string>, 'has'>;
+  questsActive?: Pick<ReadonlySet<string>, 'has'>;
 }
 
 /** True when every given field of `when` holds; no condition always holds. */
@@ -30,6 +33,8 @@ export function conditionHolds(
   if (when.level_min !== undefined && facts.level < when.level_min) return false;
   if (when.level_max !== undefined && facts.level > when.level_max) return false;
   if (when.class !== undefined && facts.classId !== when.class) return false;
+  if (when.quest_done !== undefined && !facts.questsDone?.has(when.quest_done)) return false;
+  if (when.quest_active !== undefined && !facts.questsActive?.has(when.quest_active)) return false;
   return true;
 }
 

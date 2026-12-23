@@ -17,6 +17,7 @@ pnpm sim:run -- --scenario world --ticks 3000 --max-tick-p99-ms 30  # M6.2: svě
 pnpm sim:run -- --scenario walkers --far --walkers 100              # M4.15: dlouhé cesty po celé zóně
 pnpm sim:run -- --scenario steer --super-factor 3                   # M4.15: řízení v super režimu
 pnpm sim:run -- --scenario shop --ticks 3000        # M6: lov, prodej, nákup a zpětný odkup
+pnpm sim:run -- --scenario quests                   # M6.1: 40 nových postav dohraje první kapitolu příběhu
 pnpm --filter @ronnage/sim-runner run start -- --help
 ```
 
@@ -33,6 +34,7 @@ pnpm --filter @ronnage/sim-runner run start -- --help
 | `invasion` | M5.1: invaze `event.ashen_raid` z obsahu proti malé družině u východní brány (4 strážci, 2 runoví mágové, nečinná postava na náměstí, „odcházející“ strážce); běh skončí, jakmile invaze skončí a odměny jsou rozdané ([docs/milestones/M5.1.md](../../docs/milestones/M5.1.md) §6.6, ADR 0033)                                                                                                                                                                                                              |
 | `world`    | M6.2: 300 chodců po cestách celé zóny 1024 m, každý třetí objevuje cestovní kameny a skáče mezi nimi, body oživení a spící moby ([docs/milestones/M6.2.md](../../docs/milestones/M6.2.md) §13.1)                                                                                                                                                                                                                                                                                                             |
 | `shop`     | M6: 40 postav u obchodníků loví, prodává, nakupuje vylepšení a lektvary, bere zboží zpět a část jich odejde hned po prodeji ([docs/milestones/M6.md](../../docs/milestones/M6.md) §15)                                                                                                                                                                                                                                                                                                                       |
+| `quests`   | M6.1: 40 nových postav dohraje první kapitolu příběhu, část z nich ztrácí spojení za odevzdáním                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 Každý scénář na začátku zaplní zónu moby a běží s invarianty pohybu (`positions_walkable`,
 `speed_bounded`, AOI), boje, progrese, běhu (`run_lockout`), od M4.6 řízení
@@ -68,6 +70,14 @@ chodec před dalším `move_to` ve stejném ticku pošle `rest.sit {sit: false}`
 Souhrn chodců končí `sits N: accepted A, rejected (…), stood up (…), moveHeld H` (odmítnutí
 `in_combat` po ráně moba, vstání podle důvodu `rest.sit_changed`, `moveHeld` = pohyby chodců
 odmítnuté jako `held`; cokoli nad 0 běh shodí).
+
+## Scénář `quests` (M6.1)
+
+40 nových postav obou tříd hraje první kapitolu od tržiště do konce ([M6.1](../../docs/milestones/M6.1.md) §15); 8 začne
+naráz, ostatní po 10 s. Každá třetí bere i vedlejší úkoly a zakázky, každá čtvrtá ztratí spojení hned za každým
+odevzdáním a za chvíli se vrátí. Scénář hraje roli místnosti i databáze podle pravidel „právě jednou“ (§7.3).
+Invarianty `quest_log_valid`, `quest_use_still`, `quest_turn_in_bounded` a `quest_paid_once`; exit 1, když někdo
+uvázne, dokončí méně než 90 % postav nebo odměna nepřijde právě jednou. Běh skončí, jakmile jsou všichni hotoví.
 
 ## Scénář `shop` (M6)
 
@@ -167,17 +177,17 @@ dorovná. Viz ADR 0022 bod 5.
 
 ## Volby
 
-| Volba                    | Význam                                                                                                      |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| `--ticks <n>`            | počet ticků (výchozí 1000)                                                                                  |
-| `--seed <n>`             | seed (výchozí 42)                                                                                           |
-| `--tick-ms <n>`          | délka ticku v ms (výchozí 100)                                                                              |
-| `--hz <n>`               | frekvence ticků jako `TICK_RATE_HZ` serveru (místo `--tick-ms`)                                             |
-| `--bundle <cesta>`       | content bundle (výchozí `content/dist/content.bundle.json`)                                                 |
-| `--scenario <s>`         | `idle`, `walkers`, `combat`, `steer`, `loot`, `skills`, `invasion`, `world` nebo `shop` (výchozí `walkers`) |
-| `--walkers <n>`          | počet chodců 0–10 000 (výchozí 50, `world` 300)                                                             |
-| `--max-desync-m <m>`     | scénář `steer`: hranice p95 odchylky predikce v metrech (výchozí 0,5)                                       |
-| `--max-tick-p99-ms <ms>` | kterýkoli scénář: kód 1, když je p99 času ticku nad hranicí (výchozí: jen vypíše)                           |
+| Volba                    | Význam                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `--ticks <n>`            | počet ticků (výchozí 1000)                                                                                        |
+| `--seed <n>`             | seed (výchozí 42)                                                                                                 |
+| `--tick-ms <n>`          | délka ticku v ms (výchozí 100)                                                                                    |
+| `--hz <n>`               | frekvence ticků jako `TICK_RATE_HZ` serveru (místo `--tick-ms`)                                                   |
+| `--bundle <cesta>`       | content bundle (výchozí `content/dist/content.bundle.json`)                                                       |
+| `--scenario <s>`         | `idle`, `walkers`, `combat`, `steer`, `loot`, `skills`, `invasion`, `world`, `shop`, `quests` (výchozí `walkers`) |
+| `--walkers <n>`          | počet chodců 0–10 000 (výchozí 50, `world` 300)                                                                   |
+| `--max-desync-m <m>`     | scénář `steer`: hranice p95 odchylky predikce v metrech (výchozí 0,5)                                             |
+| `--max-tick-p99-ms <ms>` | kterýkoli scénář: kód 1, když je p99 času ticku nad hranicí (výchozí: jen vypíše)                                 |
 
 Kód 0 = bez porušení, 1 = porušený invariant, chyba simulace, neúspěšný spawn, `spawn.populate`,
 méně než polovina přijatých pohybů (u `steer` nových záměrů), (u `steer`) odchylka nad hranicí

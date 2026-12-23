@@ -36,6 +36,11 @@ import {
   type NpcClosedMessage,
   type NpcDialogueMessage,
   type NpcRejectedMessage,
+  type QuestCompletedMessage,
+  type QuestLogMessage,
+  type QuestRejectedMessage,
+  type QuestUpdateMessage,
+  type QuestUseStateMessage,
   type PathMessage,
   type ProgressMessage,
   type RouteEndedMessage,
@@ -79,6 +84,14 @@ import {
   toShopOpen,
   toShopRejected,
 } from './npc-messages';
+// M6.1: quests.
+import {
+  toQuestCompleted,
+  toQuestLog,
+  toQuestRejected,
+  toQuestUpdate,
+  toQuestUseState,
+} from './quest-messages';
 import { toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
 import { toSitRejected, toSitState } from './rest-messages';
 import { isPathRoute, toRouteEnded } from './route-messages';
@@ -244,6 +257,12 @@ export interface ConnectionOptions {
   onShopOpen?: (message: ShopOpenMessage) => void;
   onShopBuybackList?: (message: ShopBuybackListMessage) => void;
   onShopRejected?: (message: ShopRejectedMessage) => void;
+  /** M6.1: quests. */
+  onQuestLog?: (message: QuestLogMessage) => void;
+  onQuestUpdate?: (message: QuestUpdateMessage) => void;
+  onQuestCompleted?: (message: QuestCompletedMessage) => void;
+  onQuestRejected?: (message: QuestRejectedMessage) => void;
+  onQuestUseState?: (message: QuestUseStateMessage) => void;
   /**
    * M4.6 dev-only latency simulation (`?lag=<ms>`, `net/lag.ts`): simulated round trip in ms; every
    * outgoing `send` and every incoming room message is delayed by half of it. 0/absent = off.
@@ -656,6 +675,12 @@ export class ZoneConnection {
     relay('shop_open', toShopOpen, this.options.onShopOpen);
     relay('shop_buyback_list', toShopBuybackList, this.options.onShopBuybackList);
     relay('shop_rejected', toShopRejected, this.options.onShopRejected);
+    // M6.1: quests.
+    relay('quest_log', toQuestLog, this.options.onQuestLog);
+    relay('quest_update', toQuestUpdate, this.options.onQuestUpdate);
+    relay('quest_completed', toQuestCompleted, this.options.onQuestCompleted);
+    relay('quest_rejected', toQuestRejected, this.options.onQuestRejected);
+    relay('quest_use_state', toQuestUseState, this.options.onQuestUseState);
     // Not lagged (M4.6): the reason of a close must be known before the (undelayed) leave.
     room.onMessage('error', (message: ErrorMessage) => {
       // Rate-limit and invalid-message errors are answers to single messages, not the reason the

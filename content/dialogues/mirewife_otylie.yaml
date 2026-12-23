@@ -2,6 +2,10 @@
 # changes; the shop row is first. Aliases are fine, YAML merge keys (<<) are not enabled.
 id: dialogue.mirewife_otylie
 start:
+  # M6.1: once the story is over.
+  - { when: { quest_done: quest.ninth_voice }, node: after }
+  # The bell rings again from here on.
+  - { when: { quest_done: quest.drowned_bell }, node: again_bell }
   - { when: { first_visit: true }, node: first }
   - { node: again }
 nodes:
@@ -12,4 +16,12 @@ nodes:
       - { id: chapel, kind: goto, node: chapel, text_key: npc_text.mirewife_otylie.q_chapel }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.mirewife_otylie.again, options: *hub }
+  after:
+    text_key: npc_text.mirewife_otylie.after
+    options: &bell
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: chapel, kind: goto, node: chapel_bell, text_key: npc_text.mirewife_otylie.q_chapel }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again_bell: { text_key: npc_text.mirewife_otylie.again, options: *bell }
+  chapel_bell: { text_key: npc_text.mirewife_otylie.a_chapel_bell, options: *bell }
   chapel: { text_key: npc_text.mirewife_otylie.a_chapel, options: *hub }

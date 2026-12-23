@@ -7,7 +7,7 @@
  */
 
 .overlay--fullscreen .overlay__dialog:has(.world-atlas) {
-  width: min(calc(98vw / var(--ui-scale, 1)), 1680px);
+  width: min(calc(98vw / var(--ui-scale, 1)), 2060px);
   max-height: calc(98vh / var(--ui-scale, 1));
   padding: 0.8em 1em 1em;
   background:
@@ -23,7 +23,7 @@
   flex-direction: column;
   gap: 0.6em;
   width: 100%;
-  height: min(calc(92vh / var(--ui-scale, 1)), 1120px);
+  height: min(calc(92vh / var(--ui-scale, 1)), 1300px);
   min-height: 420px;
   color: var(--hud-fg, #e9e4d8);
 }
@@ -164,9 +164,10 @@
   color: var(--atlas-ink);
   text-align: center;
   white-space: nowrap;
+  /* Thin: a wide halo filled the room above capitals and took the hooks of Ř and Š with it. */
   text-shadow:
-    0 0 3px rgb(244 232 204 / 95%),
-    0 0 8px rgb(244 232 204 / 80%);
+    0 0 1px rgb(244 232 204),
+    0 0 3px rgb(244 232 204 / 90%);
   will-change: transform;
 }
 
@@ -223,9 +224,10 @@
 .world-atlas__label--vista .world-atlas__label-name,
 .world-atlas__label--hidden .world-atlas__label-name,
 .world-atlas__label--area .world-atlas__label-name {
-  font-size: 11px;
-  font-style: italic;
-  font-weight: 600;
+  font-family: var(--rl-text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .world-atlas__label-icon {
@@ -296,6 +298,49 @@
 
 .world-atlas__label--area .world-atlas__label-icon {
   display: none;
+}
+
+/* M6.1: people with a quest and the switch for the easy ones. */
+.world-atlas__legend-item--quests {
+  grid-column: 1 / -1;
+}
+
+.world-atlas__legend-item[hidden] {
+  display: none;
+}
+
+.world-atlas__swatch--quest .qm,
+.world-atlas__tooltip-quest .qm {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.world-atlas__easy {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  margin-left: auto;
+  color: var(--hud-muted, #a9a294);
+  cursor: pointer;
+}
+
+.world-atlas__easy input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #c29a4f;
+}
+
+.world-atlas__easy:hover {
+  color: var(--hud-fg, #e9e4d8);
+}
+
+.world-atlas__tooltip-quest {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: #f1d68e;
 }
 
 .world-atlas__rose {
@@ -439,7 +484,8 @@
 
 .world-atlas__side {
   display: flex;
-  flex: 0 0 260px;
+  /* Grows with the text (the HUD grows with the window), so a card never gets narrower for it. */
+  flex: 0 0 clamp(250px, 18.6em, 400px);
   flex-direction: column;
   gap: 0.6em;
   min-height: 0;
@@ -464,7 +510,19 @@
   overflow-y: auto;
   scrollbar-color: rgb(217 180 90 / 45%) transparent;
   scrollbar-width: thin;
-  padding-right: 0.2em;
+  padding-right: 0.5em;
+}
+
+.world-atlas__side-scroll.is-more-down {
+  mask-image: linear-gradient(#000 calc(100% - 2.6em), transparent);
+}
+
+.world-atlas__side-scroll.is-more-up {
+  mask-image: linear-gradient(transparent, #000 2.6em);
+}
+
+.world-atlas__side-scroll.is-more-up.is-more-down {
+  mask-image: linear-gradient(transparent, #000 2.6em calc(100% - 2.6em), transparent);
 }
 
 .world-atlas__side-title {
@@ -487,6 +545,128 @@
   list-style: none;
 }
 
+.world-atlas__legend {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 0.45em 0.6em;
+}
+
+.world-atlas__stones {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.world-atlas__stones > * {
+  grid-column: 1 / -1;
+}
+
+/* M6.1: which quest each number on the map is; a click shows the place. */
+.world-atlas__quests {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  margin: 0 0 0.3em;
+  padding: 0;
+  list-style: none;
+}
+
+.world-atlas__quests:empty {
+  display: none;
+}
+
+.world-atlas__quest {
+  display: grid;
+  box-sizing: border-box;
+  grid-template: 'number mark name far' 'number mark goal goal' / auto auto minmax(0, 1fr) auto;
+  gap: 0 0.45em;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0.3em 0.5em 0.3em 0.35em;
+  border: 1px solid rgb(217 180 90 / 24%);
+  border-radius: 4px;
+  background: rgb(230 190 100 / 8%);
+  color: inherit;
+  font: inherit;
+  font-size: 0.9em;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.world-atlas__quest:hover,
+.world-atlas__quest:focus-visible {
+  border-color: #e6c46f;
+  background: rgb(230 190 100 / 22%);
+}
+
+.world-atlas__quest:focus-visible {
+  outline: 2px solid var(--atlas-gold);
+  outline-offset: 1px;
+}
+
+.world-atlas__quest-number {
+  display: grid;
+  grid-area: number;
+  box-sizing: border-box;
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid #e6c46f;
+  border-radius: 50%;
+  background: #14100a;
+  color: #ffe9b8;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  place-items: center;
+}
+
+.world-atlas__quest .qm {
+  grid-area: mark;
+  width: 21px;
+  height: 21px;
+}
+
+.world-atlas__quest > b {
+  grid-area: name;
+}
+
+.world-atlas__quest > small {
+  grid-area: goal;
+  color: var(--hud-muted, #a9a294);
+  font-size: 0.9em;
+}
+
+.world-atlas__quest-far {
+  grid-area: far;
+  align-self: start;
+  color: #f3dc9a;
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The place „Ukázat na mapě“ asked for: its goal under the ring. */
+.world-atlas__shown {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0.25em 0.8em 0.3em;
+  border: 1px solid #e6c46f;
+  border-radius: 4px;
+  background: rgb(20 14 6 / 92%);
+  box-shadow: 0 2px 8px rgb(40 24 4 / 55%);
+  color: #ffe9b8;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.world-atlas__shown[hidden] {
+  display: none;
+}
+
 .world-atlas__stone {
   display: flex;
   gap: 0.5em;
@@ -499,10 +679,32 @@
   font-size: 0.9em;
 }
 
+/* Two in a row and short: the grey stone of the legend says „undiscovered“, screen readers get the word. */
 .world-atlas__stone--unknown {
-  border-left-color: rgb(139 138 134 / 60%);
+  position: relative;
+  grid-column: span 1;
+  gap: 0.45em;
+  align-items: center;
+  justify-content: flex-start;
+  border-left-color: transparent;
   color: var(--hud-muted, #a9a294);
-  opacity: 0.7;
+}
+
+.world-atlas__stone--unknown::before {
+  flex: none;
+  width: 9px;
+  height: 10px;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: #8b8a86;
+  content: '';
+}
+
+.world-atlas__stone--unknown .world-atlas__stone-state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .world-atlas__stone-name {
@@ -547,9 +749,10 @@
 
 .world-atlas__legend-item {
   display: flex;
-  gap: 0.6em;
+  gap: 0.45em;
   align-items: center;
-  font-size: 0.88em;
+  font-size: 0.85em;
+  line-height: 1.2;
 }
 
 .world-atlas__swatch {
@@ -595,6 +798,7 @@
 }
 
 .world-atlas__legend-item--people {
+  grid-column: 1 / -1;
   gap: 0.25em;
 }
 
@@ -700,7 +904,7 @@
 }
 
 /* Low windows (1280 × 720): everything in the side panel fits without scrolling. */
-@container atlas-side (height < 720px) {
+@container atlas-side (height < 760px) {
   .world-atlas__side-scroll {
     gap: 0.4em;
   }
@@ -718,20 +922,11 @@
   }
 
   .world-atlas__legend {
-    display: grid;
-    grid-template-columns: 0.86fr 1fr;
     gap: 0.4em 0.5em;
   }
 
   .world-atlas__legend-item {
-    gap: 0.45em;
     font-size: 0.82em;
-    line-height: 1.2;
-  }
-
-  .world-atlas__legend-item--people {
-    grid-column: 1 / -1;
-    gap: 0.25em;
   }
 }
 

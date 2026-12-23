@@ -20,7 +20,7 @@ describe('travel.css (M4.13)', () => {
 
   it('waystone panel: a short column hides the hint and lowers the rows; all rows share one box', () => {
     expect(css).toContain(
-      '--travel-roomy: clamp(0px, calc((var(--travel-room) - 400px) * 1000), 1px);',
+      '--travel-roomy: clamp(0px, calc((var(--travel-room) - 430px) * 1000), 1px);',
     );
     expect(css).toMatch(
       /\.travel-panel__hint \{[^}]*max-height: min\(6em, calc\(var\(--travel-roomy\) \* 1000\)\);/u,
@@ -43,7 +43,7 @@ describe('travel.css (M4.13)', () => {
   });
 
   it('channel bar: centred on the bottom block (action bar and window buttons)', () => {
-    expect(css).toContain('calc(var(--channel-axis) + var(--menu-block, 154px) / 2)');
+    expect(css).toContain('calc(var(--channel-axis) + var(--menu-block, 199px) / 2)');
   });
 
   it('nameplate of a stone: never takes the mouse, undiscovered has a hollow mark', () => {

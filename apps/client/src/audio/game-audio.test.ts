@@ -21,6 +21,7 @@ import {
   flush,
   testManifest,
 } from './testing/fake-audio-context';
+import { LEVEL_UP_HOLD_MS, QUEST_MELODY_MS } from './sfx';
 import type { GameAudio } from './types';
 
 const SELF = 1;
@@ -619,7 +620,26 @@ describe('one-shots', () => {
     expect(gain.gain.value).toBe(0.7);
     expect(gain.connections).toEqual([graphOf(harness.context).ui]);
     harness.audio.levelUp();
+    harness.timers.at(-1)?.callback();
     expect(harness.context.playing('sfx/level_up.ogg')).toHaveLength(1);
+  });
+
+  it('lets the melody of a completed quest end before the level-up (M6.1)', async () => {
+    const harness = await unlocked();
+    const played = () => harness.context.playing('sfx/level_up.ogg').length;
+    // `level_up` arrives a moment before `quest_completed`.
+    harness.audio.levelUp();
+    harness.audio.ui('quest_complete');
+    const held = harness.timers.at(-1);
+    expect(held?.delayMs).toBe(LEVEL_UP_HOLD_MS);
+    harness.clock.ms += LEVEL_UP_HOLD_MS;
+    held?.callback();
+    expect(played()).toBe(0);
+    const rest = harness.timers.at(-1);
+    expect(rest?.delayMs).toBe((QUEST_MELODY_MS.quest_complete ?? 0) - LEVEL_UP_HOLD_MS);
+    harness.clock.ms += rest?.delayMs ?? 0;
+    rest?.callback();
+    expect(played()).toBe(1);
   });
 
   it('caps simultaneous voices per sfx id', async () => {

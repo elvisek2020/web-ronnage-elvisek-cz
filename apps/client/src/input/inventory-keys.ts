@@ -8,6 +8,7 @@
  *   the world accepts input (joined, no game menu, no overlay); the window is not an overlay, so
  *   the same key closes it.
  * - `pickup`: picks up the nearest drop when the world accepts input.
+ * - `quest_journal` (M6.1, J): opens and closes the window „Úkoly“ (no overlay either).
  */
 import { actionsByCode, type KeyActionId, type KeyBindings } from './keymap';
 import type { WorldKeyEvent } from './world-keys';
@@ -17,7 +18,7 @@ export interface InventoryKeyState {
   inWorld: boolean;
 }
 
-export type InventoryKeyAction = 'toggle_inventory' | 'pickup';
+export type InventoryKeyAction = 'toggle_inventory' | 'pickup' | 'toggle_quests';
 
 /** What a keydown does (null = not ours). */
 export function inventoryKeyAction(
@@ -29,6 +30,7 @@ export function inventoryKeyAction(
   if (!state.inWorld) return null;
   if (actions.includes('inventory')) return 'toggle_inventory';
   if (actions.includes('pickup')) return 'pickup';
+  if (actions.includes('quest_journal')) return 'toggle_quests';
   return null;
 }
 
@@ -37,6 +39,7 @@ export interface InventoryKeyHandlers {
   state: () => InventoryKeyState;
   toggleInventory: () => void;
   pickup: () => void;
+  toggleQuests: () => void;
   /** True when the event's target is a text field (`isTypingTarget`). */
   isTyping: (target: EventTarget | null) => boolean;
 }
@@ -75,6 +78,7 @@ export function bindInventoryKeys(
     if (action === null) return;
     event.preventDefault();
     if (action === 'toggle_inventory') handlers.toggleInventory();
+    else if (action === 'toggle_quests') handlers.toggleQuests();
     else handlers.pickup();
   };
   target.addEventListener('keydown', onKeyDown);

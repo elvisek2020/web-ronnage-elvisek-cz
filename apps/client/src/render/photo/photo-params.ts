@@ -24,6 +24,8 @@
  * - `people=1` (M6) puts the people of the zone into their places; `npc=<name>` (`smith_radim`) does
  *   the same and looks at that person from the front (`look`, `x`, `z` still win), `talk=1` lets it
  *   talk.
+ * - `quest=<object>` (M6.1, `wild_thyme`) shows that quest object at all its points and looks at point
+ *   `point=<n>` (default 0) from the front (`look`, `x`, `z` still win).
  * - `freeze=1` pins animation time (water, clouds, wind, particles) to 100 s for repeatable shots.
  * - `awaken=<s>` (W4 addition) shows the waystone awakening burst at (x, z), held that many
  *   seconds in (0–3.6; bible §11 shot "probuzení cestovního kamene").
@@ -66,6 +68,8 @@ export interface PhotoParams {
   npc: string | null;
   /** M6: that person talks. */
   talk: boolean;
+  /** M6.1: id of the quest object the camera looks at and which of its points, null = none. */
+  quest: { objectId: string; point: number } | null;
   /** Seconds into the waystone awakening burst to show at (x, z); null = none. */
   awaken: number | null;
   /**
@@ -118,6 +122,7 @@ export function parsePhotoParams(search: string): PhotoParams | null {
   const personRaw = params.get('npc');
   const person =
     personRaw !== null && /^[a-z0-9_]{1,60}$/.test(personRaw) ? `npc.${personRaw}` : null;
+  const quest = params.get('quest');
   return {
     view: name !== null && Object.hasOwn(PHOTO_VIEWS, name) ? name : 'custom',
     x: num(params.get('x'), 0, 1024, preset.x),
@@ -143,6 +148,10 @@ export function parsePhotoParams(search: string): PhotoParams | null {
     people: params.get('people') === '1' || person !== null,
     npc: person,
     talk: params.get('talk') === '1',
+    quest:
+      quest !== null && /^[a-z0-9_]{1,32}$/.test(quest)
+        ? { objectId: quest, point: Math.round(num(params.get('point'), 0, 7, 0)) }
+        : null,
     freeze: params.get('freeze') === '1',
     awaken: params.get('awaken') === null ? null : num(params.get('awaken'), 0, 3.6, 1.2),
     fixedRes: params.get('fixedres') === '1',

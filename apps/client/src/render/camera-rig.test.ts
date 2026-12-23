@@ -630,3 +630,37 @@ describe('CameraRig.followTarget', () => {
     expect(rig.target.x).toBe(830);
   });
 });
+
+describe('CameraRig.endVista (M6.1)', () => {
+  const yawAfter = (seconds: number, stop: number | null) => {
+    const rig = new CameraRig();
+    const camera = new PerspectiveCamera();
+    rig.playVista(0, 5, 40, 8);
+    const steps: Vector3[] = [];
+    for (let t = 0; t < seconds; t += 0.05) {
+      if (stop !== null && Math.abs(t - stop) < 0.025) rig.endVista();
+      rig.advance(0.05);
+      rig.apply(camera);
+      steps.push(camera.position.clone());
+    }
+    return { rig, steps };
+  };
+
+  it.each([0.5, 3])('eases back from where the view is after %s s, without a jump', (stop) => {
+    const { rig, steps } = yawAfter(stop + 2, stop);
+    expect(rig.vistaActive).toBe(false);
+    const jumps = steps.slice(1).map((at, i) => at.distanceTo(steps[i]!));
+    expect(Math.max(...jumps)).toBeLessThan(5);
+  });
+
+  it('is nothing without a vista and at its end', () => {
+    const rig = new CameraRig();
+    rig.endVista();
+    expect(rig.vistaActive).toBe(false);
+    rig.playVista(0, 5, 40, 4);
+    rig.advance(3.5);
+    rig.endVista();
+    rig.advance(0.6);
+    expect(rig.vistaActive).toBe(false);
+  });
+});

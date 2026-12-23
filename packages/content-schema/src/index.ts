@@ -21,3 +21,6 @@ export * from './admin-catalog';
 export * from './npcs';
 export * from './shop-prices';
 export * from './npc-guide';
+// M6.1 (docs/milestones/M6.1.md §4): quests, daily contracts, quest objects and the client catalog.
+export * from './quests';
+export * from './quest-catalog';

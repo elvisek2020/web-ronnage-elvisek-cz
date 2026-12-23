@@ -12,6 +12,7 @@ import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from
 import type { InventoryServerMessages } from './inventory';
 import type { ServerNoticeMessage } from './maintenance';
 import type { NpcServerMessages } from './npc';
+import type { QuestServerMessages } from './quests';
 import type { SitRejectedMessage, SitStateMessage } from './rest';
 import type { TravelServerMessages } from './travel';
 import type {
@@ -375,7 +376,8 @@ export interface ServerMessages
     AdminToolsServerMessages,
     SuperModeServerMessages,
     RouteServerMessages,
-    NpcServerMessages {
+    NpcServerMessages,
+    QuestServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

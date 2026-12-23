@@ -8,6 +8,7 @@ import {
   pickEntity,
   pickHit,
   preferLootHit,
+  preferObjectHit,
   type PickCandidate,
   type TabCandidate,
 } from './targeting';
@@ -66,6 +67,26 @@ describe('pickHit / preferLootHit (M5 §10.6)', () => {
     expect(preferLootHit(null, pickHit(origin, ray, [drop]), alive)).toBe(30);
     expect(preferLootHit(corpse, null, alive)).toBe(7);
     expect(preferLootHit(null, null, alive)).toBeNull();
+  });
+
+  it('a quest object yields to a living creature and a drop beside it, never to a corpse', () => {
+    const object = { id: -500, t: 9 };
+    const mob = pickHit(origin, ray, [wolf]);
+    const mine = pickHit(origin, ray, [{ ...drop, x: 10.5 }]);
+    const dead = (id: number) => id === 7;
+    const nobody = () => false;
+    expect(preferObjectHit(object, null, null, alive, nobody)).toBe(-500);
+    expect(preferObjectHit(object, mob, null, alive, nobody)).toBe(7);
+    expect(preferObjectHit(object, null, mine, alive, nobody)).toBe(30);
+    expect(preferObjectHit(object, mob, null, dead, nobody)).toBe(-500);
+    expect(preferObjectHit({ ...object, t: 12 }, mob, null, dead, nobody)).toBe(-500);
+    // Clearly in front of whatever stands far behind it.
+    expect(preferObjectHit({ ...object, t: 4 }, mob, null, alive, nobody)).toBe(-500);
+    expect(preferObjectHit(null, mob, mine, dead, nobody)).toBe(30);
+    expect(preferObjectHit(null, null, null, alive, nobody)).toBeNull();
+    // Players crowd around an object: the nearer one of the two counts.
+    expect(preferObjectHit(object, mob, null, alive, dead)).toBe(-500);
+    expect(preferObjectHit({ ...object, t: 11 }, mob, null, alive, dead)).toBe(7);
   });
 });
 

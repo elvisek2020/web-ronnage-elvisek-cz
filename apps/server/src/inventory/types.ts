@@ -9,7 +9,7 @@
  *   (`test/inventory-repository-cases.ts`, W3) run against both.
  * - `InventoryAdminRepository` adds the read-only operator CLI queries (Drizzle only, W3).
  */
-import type { CommitFailure } from '@ronnage/sim';
+import type { CommitFailure, QuestCompletion } from '@ronnage/sim';
 import type { InventoryOp, InventorySnapshot, LedgerEntry } from '@ronnage/shared';
 import type { LedgerReason } from '../persistence/schema';
 
@@ -37,6 +37,12 @@ export interface InventoryMutationInput {
    * the same transaction; an existing key = `already_claimed` (nothing written).
    */
   lootKey?: string;
+  /**
+   * M6.1 (ADR 0051): a quest hand-in. In the same transaction, right after the version check:
+   * `INSERT INTO character_quest_done … ON CONFLICT DO NOTHING` (no row back = `already_claimed`, nothing
+   * written; `xp_applied` starts false), then the running `character_quest` row is deleted.
+   */
+  quest?: QuestCompletion;
   /** Copied to every ledger row (`source_ref`); the loot key when absent and `lootKey` is set. */
   sourceRef?: string;
 }

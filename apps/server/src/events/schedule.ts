@@ -71,7 +71,7 @@ function formatterOf(timeZone: string): Intl.DateTimeFormat {
 }
 
 /** Wall-clock parts of an instant in `timeZone`. */
-function localParts(ms: number, timeZone: string): LocalParts {
+export function localParts(ms: number, timeZone: string): LocalParts {
   const values: Record<string, number> = {};
   for (const part of formatterOf(timeZone).formatToParts(ms)) {
     if (part.type !== 'literal') values[part.type] = Number(part.value);
@@ -99,7 +99,7 @@ function weekdayOfDate(year: number, month: number, day: number): number {
 }
 
 /** The calendar date `days` after the given one (proleptic Gregorian, no time zone). */
-function addDays(
+export function addDays(
   year: number,
   month: number,
   day: number,
@@ -109,7 +109,7 @@ function addDays(
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
 }
 
-function parseClock(time: string): { hour: number; minute: number } {
+export function parseClock(time: string): { hour: number; minute: number } {
   const [hour, minute] = time.split(':').map(Number);
   return { hour: hour ?? 0, minute: minute ?? 0 };
 }
@@ -195,7 +195,7 @@ export function scheduledXpBoostAt(
 }
 
 /** A window boundary: the local time, or the first existing minute after it (DST gap). */
-function boundaryInstant(
+export function boundaryInstant(
   timeZone: string,
   date: { year: number; month: number; day: number },
   hour: number,

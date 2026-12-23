@@ -33,8 +33,8 @@ beforeAll(async () => {
 }, 120_000);
 
 /**
- * The M6.2 normal templates of the duel (bible §9.2; `ash_foreman` is an elite meant for a pair
- * of players or a full `ashen` set, the valley boss `ancient_stoneshell` predates M6.2).
+ * The M6.2 normal templates of the duel (bible §9.2; the elite `ash_foreman` has its own duel with
+ * skills in foreman.test.ts (M6.1), the valley boss `ancient_stoneshell` predates M6.2).
  */
 const DUEL_EXCLUDED = new Set(['mob.ash_foreman', 'mob.ancient_stoneshell']);
 

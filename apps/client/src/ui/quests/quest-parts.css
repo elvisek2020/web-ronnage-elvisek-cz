@@ -1,0 +1,141 @@
+/*
+ * M6.1 (docs/milestones/M6-UI.md §4): parts shared by the quest pages of the dialogue, the window
+ * „Úkoly“ and the tracker. Tokens: ui/ledger/ledger.css.
+ */
+.rl-rewards {
+  display: grid;
+  gap: 0.45em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rl-rewards li {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  min-width: 0;
+}
+.rl-rewards .rl-slot {
+  --slot: 38px;
+}
+.rl-rewards .rl-slot > :is(.rl-leaf, .rl-coin) {
+  width: 72%;
+  height: 72%;
+}
+.rl-rewards b {
+  display: block;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.15;
+}
+.rl-rewards small {
+  color: var(--rl-ink-2);
+}
+.rl-rewards small:empty {
+  display: none;
+}
+.rl-rewards--row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1.7em;
+}
+
+.goals {
+  display: grid;
+  gap: 0.5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.goal {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.15em 0.6em;
+  align-items: center;
+}
+.goal [hidden] {
+  display: none;
+}
+.goal__pip {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.15em;
+  height: 1.15em;
+  border: 1.5px solid var(--rl-ink-2);
+  border-radius: 2px;
+}
+.goal__pip .rl-icon {
+  width: 0.95em;
+  height: 0.95em;
+  stroke-width: 3.4;
+}
+.goal.is-done .goal__pip {
+  border-color: var(--rl-verdigris);
+  background: var(--rl-verdigris);
+  color: #f0f7d8;
+}
+.goal__count {
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.goal__bar {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  height: 4px;
+  border-radius: 2px;
+  background: rgb(74 55 28 / 24%);
+}
+.goal__bar i {
+  display: block;
+  height: 100%;
+  background: var(--rl-verdigris);
+  transform: scaleX(var(--v, 0));
+  transform-origin: 0 50%;
+}
+.goals > .goal.is-done {
+  color: var(--rl-verdigris);
+}
+.goals > .goal.is-later {
+  color: var(--rl-ink-2);
+}
+.goals > .goal.is-later .goal__pip {
+  border-style: dashed;
+}
+
+.rl-medallion {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.9em;
+  height: 3.9em;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 60% 35%, var(--cloth), var(--cloth-lo) 85%) padding-box,
+    linear-gradient(160deg, #f1d68e, #8f7238 45%, #4f3c1b 70%, #cfae62) border-box;
+  box-shadow:
+    0 0 0 1px #171106,
+    0 2px 5px rgb(0 0 0 / 45%);
+  color: #fff4d6;
+}
+/* The painting is 3 : 4 with the face at half its width and a fifth of its height. */
+.rl-medallion img {
+  position: absolute;
+  top: -4%;
+  left: 50%;
+  width: 190%;
+  max-width: none;
+  transform: translateX(-50%);
+}
+.rl-medallion .rl-icon {
+  width: 56%;
+  height: 56%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .goal__bar i {
+    transition: transform 0.35s var(--rl-ease);
+  }
+}

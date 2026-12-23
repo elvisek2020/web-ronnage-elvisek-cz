@@ -134,6 +134,7 @@ services:
       # tokens every HOUSEKEEPING_INTERVAL_S.
       BUG_REPORT_RETENTION_DAYS: ${BUG_REPORT_RETENTION_DAYS:-90}
       LOOT_CLAIM_RETENTION_DAYS: ${LOOT_CLAIM_RETENTION_DAYS:-7}
+      QUEST_DAILY_RETENTION_DAYS: ${QUEST_DAILY_RETENTION_DAYS:-30}
       HOUSEKEEPING_INTERVAL_S: ${HOUSEKEEPING_INTERVAL_S:-21600}
       # Chat moderation (M4.7, ADR 0024): the zone room re-reads role, ban and mute of the
       # connected accounts every MODERATION_POLL_INTERVAL_S (0 = off), so operator CLI bans and

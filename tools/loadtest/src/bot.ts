@@ -9,7 +9,8 @@
  * Okolí through ChatController. M5: with `--loot` the bot picks up drops after its kills through
  * LootController and tracks its inventory revision. M7: with `--skills` the bot uses its first
  * known damage skill on its auto-attack target through SkillController. M6: with `--shop` the bot
- * talks to the nearest trader and trades about once a minute through ShopController. `start` never throws:
+ * talks to the nearest trader and trades about once a minute through ShopController. M6.1: with `--quests`
+ * it visits a quest giver about once a minute through QuestController. `start` never throws:
  * failures end up in `report`.
  */
 import { Client, type Room } from '@colyseus/sdk';
@@ -43,6 +44,10 @@ import {
   type ShopBuybackListMessage,
   type ShopOpenMessage,
   type ShopRejectedMessage,
+  type QuestCompletedMessage,
+  type QuestLogMessage,
+  type QuestRejectedMessage,
+  type QuestUpdateMessage,
   type ServerMessageType,
   type SkillRejectedMessage,
   type SkillsMessage,
@@ -57,6 +62,7 @@ import { CombatController, type VisibleMob } from './combat';
 import { emptyLootCounters, LootController } from './loot';
 import { pickFarTarget, pickWalkTarget, type BotGrid, type Point, type Random } from './nav';
 import { countPathSpeed, emptySpeedCounters } from './run';
+import { QuestController, type QuestWorld } from './quests';
 import { ShopController, type ShopWorld } from './shop';
 import { SkillController, type SkillInfo } from './skills';
 import { isWallViolation, STEER_TIMING, SteerController, steerSpeedLimit } from './steer';
@@ -112,6 +118,8 @@ export interface BotConfig {
   farTargets?: (zoneId: string) => readonly Point[];
   /** M6 `--shop` share: what this trading bot knows of the world; undefined = it never trades. */
   shopWorld?: ShopWorld;
+  /** M6.1 `--quests` share: quests and people for this questing bot; undefined = it takes none. */
+  questWorld?: QuestWorld;
   random: Random;
   api: BotApi;
   /**
@@ -209,6 +217,12 @@ export const BOT_SERVER_MESSAGES = {
   shop_open: 'handled',
   shop_buyback_list: 'handled',
   shop_rejected: 'handled',
+  // M6.1: quests (QuestController of `--quests` bots)
+  quest_log: 'handled',
+  quest_update: 'handled',
+  quest_completed: 'handled',
+  quest_rejected: 'handled',
+  quest_use_state: 'ignored',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -262,6 +276,9 @@ export class Bot {
   private spread: SpreadRoute | undefined;
   /** M6: trading bots only; the inventory that came before `ready` is kept for it. */
   private shopper: ShopController | undefined;
+  /** M6.1 `--quests` bots only (the log may arrive before the join completes). */
+  private quester: QuestController | undefined;
+  private lastQuestLog: QuestLogMessage | undefined;
   private lastInventory: InventoryMessage | undefined;
   private zoneId = '';
   private stopping = false;
@@ -376,6 +393,14 @@ export class Bot {
         this.report.shop = this.shopper.counters;
         if (this.lastInventory) this.shopper.onInventory(this.lastInventory);
       }
+      if (config.questWorld && !config.steer) {
+        this.quester = new QuestController(config.questWorld, config.random, Date.now(), (x, z) =>
+          pickWalkTarget(grid, { x, z }, config.random, { radiusM: 8, minDistanceM: 0 }),
+        );
+        this.report.quests = this.quester.counters;
+        if (this.lastInventory) this.quester.onInventory(this.lastInventory);
+        if (this.lastQuestLog) this.quester.onLog(this.lastQuestLog);
+      }
       this.report.joined = true;
       if (!this.stopping) {
         this.timer = setInterval(() => this.step(), BOT_TICK_MS);
@@ -402,6 +427,7 @@ export class Bot {
       this.self = message.entityId;
       this.predictorStale = true;
       this.shopper?.abort(Date.now());
+      this.quester?.abort(Date.now());
       // M4.5: the run intent is not persisted; send it after every spawn, takeover, reconnect.
       if (this.config.run) room.send('set_run', { run: true });
       // M4.10: the auto-loot preference is not persisted either (default on: nothing to send).
@@ -445,6 +471,7 @@ export class Bot {
       this.spread?.restart();
       this.walker?.forgetGoal();
       this.shopper?.abort(Date.now());
+      this.quester?.abort(Date.now());
       if (this.combat) this.combat.onDied(Date.now());
       else this.report.combat.deaths++;
     });
@@ -476,19 +503,38 @@ export class Bot {
       this.looter.onInventory(message.revision);
       this.lastInventory = message;
       this.shopper?.onInventory(message);
+      this.quester?.onInventory(message);
     });
     room.onMessage('inventory_delta', (message: InventoryDeltaMessage) => {
       this.looter.onDelta(message);
       this.shopper?.onDelta(message);
+      this.quester?.onDelta(message);
     });
-    room.onMessage('npc_dialogue', (message: NpcDialogueMessage) =>
-      this.shopper?.onDialogue(message),
+    // A bot that trades and quests: only the controller on a visit reacts.
+    room.onMessage('npc_dialogue', (message: NpcDialogueMessage) => {
+      this.shopper?.onDialogue(message);
+      this.quester?.onDialogue();
+    });
+    room.onMessage('npc_closed', (message: NpcClosedMessage) => {
+      this.shopper?.onClosed(Date.now(), message.reason);
+      this.quester?.onClosed(Date.now());
+    });
+    room.onMessage('npc_rejected', (message: NpcRejectedMessage) => {
+      this.shopper?.onNpcRejected(Date.now(), message.reason);
+      this.quester?.onNpcRejected(Date.now(), message.reason);
+    });
+    room.onMessage('quest_log', (message: QuestLogMessage) => {
+      this.lastQuestLog = message;
+      this.quester?.onLog(message);
+    });
+    room.onMessage('quest_update', (message: QuestUpdateMessage) =>
+      this.quester?.onUpdate(message),
     );
-    room.onMessage('npc_closed', (message: NpcClosedMessage) =>
-      this.shopper?.onClosed(Date.now(), message.reason),
+    room.onMessage('quest_completed', (message: QuestCompletedMessage) =>
+      this.quester?.onCompleted(message),
     );
-    room.onMessage('npc_rejected', (message: NpcRejectedMessage) =>
-      this.shopper?.onNpcRejected(Date.now(), message.reason),
+    room.onMessage('quest_rejected', (message: QuestRejectedMessage) =>
+      this.quester?.onRejected(Date.now(), message),
     );
     room.onMessage('shop_open', (message: ShopOpenMessage) => this.shopper?.onShopOpen(message));
     room.onMessage('shop_buyback_list', (message: ShopBuybackListMessage) =>
@@ -583,10 +629,22 @@ export class Bot {
         !own.dead &&
         this.combat?.busy !== true &&
         !this.looter.busy &&
+        this.quester?.busy !== true &&
         this.skills?.holding(now) !== true;
       const send = this.shopper.tick(now, this.zoneId, own, free);
       if (send) room.send(send.type, send.payload);
       if (this.shopper.busy) return;
+    }
+    // M6.1: likewise a visit at a quest giver.
+    if (this.quester && own) {
+      const free =
+        !own.dead &&
+        this.combat?.busy !== true &&
+        !this.looter.busy &&
+        this.skills?.holding(now) !== true;
+      const send = this.quester.tick(now, this.zoneId, own, free);
+      if (send) room.send(send.type, send.payload);
+      if (this.quester.busy) return;
     }
     if (this.combat) {
       const action = this.combat.tick(

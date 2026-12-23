@@ -49,6 +49,11 @@ describe('photo mode URL contract (M6.2)', () => {
       talk: true,
     });
     expect(parsePhotoParams('?debug=photo&npc=../x')?.npc).toBeNull();
+    expect(parsePhotoParams('?debug=photo&quest=wild_thyme&point=2')?.quest).toEqual({
+      objectId: 'wild_thyme',
+      point: 2,
+    });
+    expect(parsePhotoParams('?debug=photo&quest=../x')?.quest).toBeNull();
   });
 
   it('parses the awakening burst (W4)', () => {

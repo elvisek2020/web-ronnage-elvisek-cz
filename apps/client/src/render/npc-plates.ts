@@ -1,15 +1,16 @@
 /**
  * M6 (docs/milestones/M6.md §11, M6-UI.md §7): the plate above a person: name, role with its icon and,
  * on one person at a time, the pill with the talk key. One element per person for the life of the
- * zone; writes only on a change (`OwnedNameplateRef.sizeKey` tells the declutter). M6.1 puts the quest
- * mark into the head row, left of the pill.
+ * zone; writes only on a change (`OwnedNameplateRef.sizeKey` tells the declutter). M6.1: the quest
+ * mark (`quest-marks.ts`) stands in the head row over the middle of the name, the pill beside it.
  */
 import type { NpcGuideEntry } from '@ronnage/content-schema';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { Translate } from '../i18n/translator';
-import { npcPickId } from '../npc/contracts';
+import { npcPickId, type NpcMark } from '../npc/contracts';
 import { roleIcon } from '../ui/nav/role-icons';
 import { LABEL_UNDER_HUD_CLASS, type OwnedNameplateRef } from './nameplate-declutter';
+import { PlateMark } from './quest-marks';
 import '../ui/styles/npc-plate.css';
 
 /** Seen from above the plate leaves this much around the feet free (m, as for players). */
@@ -20,6 +21,7 @@ export class NpcPlate {
   readonly ref: OwnedNameplateRef & { slide: { bodyM: number; keep: boolean } };
   readonly element: HTMLElement;
   private readonly head: HTMLElement;
+  private readonly mark = new PlateMark(); // M6.1
   private readonly pill: HTMLElement;
   private readonly keycap: HTMLElement;
   private readonly name: HTMLElement;
@@ -27,6 +29,7 @@ export class NpcPlate {
   private prompt: string | null = null;
   private walking = false;
   private hovered = false;
+  private far = false;
 
   constructor(
     entry: NpcGuideEntry,
@@ -52,7 +55,7 @@ export class NpcPlate {
       this.keycap,
       words('span', '', t('ui.npc.prompt')),
     );
-    this.head = part('div', 'npc-plate__head', this.pill);
+    this.head = part('div', 'npc-plate__head', this.mark.element, this.pill);
     this.head.hidden = true;
     this.name = words('div', 'nameplate__name npc-plate__name', this.plainName);
     const role = part(
@@ -65,8 +68,7 @@ export class NpcPlate {
       'div',
       `nameplate npc-plate npc-plate--${entry.role}`,
       this.head,
-      this.name,
-      role,
+      part('div', 'npc-plate__body', this.name, role),
     );
     this.label = new CSS2DObject(this.element);
     this.label.name = `npc-plate:${entry.id}`;
@@ -87,7 +89,7 @@ export class NpcPlate {
   setPrompt(key: string | null): void {
     if (key === this.prompt) return;
     this.prompt = key;
-    this.head.hidden = key === null;
+    this.syncHead();
     // Whoever can be talked to right now keeps the plate, whatever lies over the figure.
     this.ref.slide.keep = key !== null;
     this.keycap.hidden = !key;
@@ -104,6 +106,36 @@ export class NpcPlate {
       ? this.t('ui.npc.walking', { name: this.plainName })
       : this.plainName;
     this.element.classList.toggle('npc-plate--walking', on);
+    this.ref.sizeKey += 1;
+  }
+
+  /** M6.1: the quest mark over the name, null = none. */
+  setMark(mark: NpcMark | null): void {
+    if (this.mark.set(mark)) this.syncHead();
+  }
+
+  get marked(): boolean {
+    return this.mark.shown !== null;
+  }
+
+  /** M6.1: metres from the own character: size of the mark; `far` = only the mark is shown. */
+  setDistance(distance: number, far: boolean): void {
+    this.mark.setDistance(distance);
+    if (far === this.far) return;
+    this.far = far;
+    this.element.classList.toggle('npc-plate--far', far);
+    this.ref.sizeKey += 1;
+  }
+
+  setStill(still: boolean): void {
+    this.mark.setStill(still);
+  }
+
+  private syncHead(): void {
+    const { marked } = this;
+    this.head.hidden = !marked && this.prompt === null;
+    this.pill.hidden = this.prompt === null;
+    this.head.classList.toggle('npc-plate__head--mark', marked);
     this.ref.sizeKey += 1;
   }
 

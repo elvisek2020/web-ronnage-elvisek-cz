@@ -40,6 +40,7 @@ describe('GAME_MODULES', () => {
     // M6.2 (ADR 0040): discovery needs spatial, presence, vitals and progression (right after
     // progression by id); travel needs rest, skills and discovery, so it comes after them.
     // M6 (ADR 0049, ADR 0050): npc needs travel, shop needs npc and inventory: both last.
+    // M6.1 (ADR 0051): quests needs npc (right before shop by id).
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -65,6 +66,7 @@ describe('GAME_MODULES', () => {
         'rest',
         'travel',
         'npc',
+        'quests',
         'shop',
       ]);
     }
@@ -95,16 +97,19 @@ describe('GAME_MODULES', () => {
       ['inventory.resume_deferred', 'update', 19],
       ['effects.update', 'update', 20],
       ['loot.approach', 'update', 20],
+      ['quests.process', 'update', 20.5],
       // M4.10 (ADR 0035): automatic pickup right after a manual approach arrived.
       ['loot.auto_pickup', 'update', 21],
       // M6 (ADR 0049): talking on arrival, then the leash of a conversation.
       ['npc.approach', 'update', 22],
       ['npc.leash', 'update', 23],
       ['travel.channel', 'update', 50],
+      ['quests.use', 'update', 51],
       ['vitals.regen', 'post_update', -10],
       ['aoi.update', 'post_update', 0],
       ['loot.expire', 'post_update', 5],
       ['discovery.scan', 'post_update', 20],
+      ['quests.scan', 'post_update', 21],
       ['shop.sweep', 'post_update', 30],
     ]);
   });

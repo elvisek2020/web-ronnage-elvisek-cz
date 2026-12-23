@@ -425,6 +425,14 @@ export class ZoneInventory {
   }
 
   /**
+   * M6.1: whether a transaction, a reload or an exclusive task of the character is queued or running
+   * (a counter write of the quest log then waits for a later flush).
+   */
+  isBusy(characterId: string): boolean {
+    return this.chains.has(characterId);
+  }
+
+  /**
    * M6 (used by the quest log of M6.1): runs `task` after every queued transaction of the character
    * and before any later one, and settles with its outcome. Never call it from inside another task of
    * the same character (it would wait for itself).
@@ -500,6 +508,8 @@ export class ZoneInventory {
           ? { lootKey: this.buybackKey(mutation.shop.entryId) }
           : {}),
         ...(mutation.sourceRef !== undefined ? { sourceRef: mutation.sourceRef } : {}),
+        // M6.1 (ADR 0051): the done row of a hand-in is its claim.
+        ...(mutation.quest ? { quest: mutation.quest } : {}),
       });
     } catch (err) {
       log.error(
@@ -572,7 +582,8 @@ export class ZoneInventory {
       const { characterId } = mutation;
       this.retryReload(entity);
       this.resyncCurrent(entity, characterId, this.committedRevisions.get(characterId));
-    } else if (reason === 'conflict') {
+    } else if (reason === 'conflict' || (reason === 'db_error' && mutation.quest)) {
+      // M6.1 (ADR 0051): a hand-in without an answer may be in the DB: read the bag with the log.
       this.reload(entity, mutation.characterId);
     } else {
       this.retryReload(entity);

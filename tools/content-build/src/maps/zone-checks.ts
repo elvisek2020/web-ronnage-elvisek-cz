@@ -253,7 +253,8 @@ function areaHasWalkableCell(
   return false;
 }
 
-function areaReached(
+/** True when at least one reached cell has its centre inside the rectangle. */
+export function areaReached(
   nav: DecodedNav,
   reached: Uint8Array,
   area: { x: number; z: number; width: number; depth: number },

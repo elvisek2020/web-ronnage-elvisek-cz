@@ -12,7 +12,7 @@ import type { Translate } from '../../i18n/translator';
 import { ROLE_ICONS } from '../../npc/dialogue-model';
 import { npcPortraitUrl } from '../../npc/portraits';
 import { assetUrl, renderCatalog } from '../../render/assets/catalog';
-import { itemArt } from '../art-icon';
+import { itemArt, whenDecoded } from '../art-icon';
 import { icon, type IconName } from '../icons';
 import { h, setKids, setText, setVars, type Kid } from './build';
 import { chevron, clasp, coin, corner, leaf } from './drawings';
@@ -270,10 +270,18 @@ export function niche(person: Person, className: string): HTMLElement {
   if (url === null) stage.append(emblem());
   else {
     const image = h('img', 'rl-niche__portrait', { alt: '', draggable: 'false' });
-    image.addEventListener('load', () => image.classList.add('is-loaded'));
-    image.addEventListener('error', () => stage.replaceChildren(emblem()));
+    // The sign of the role stands in the arch until the painting is there, never a bare curtain.
+    const waiting = emblem();
+    waiting.classList.add('is-waiting');
+    image.addEventListener('load', () =>
+      whenDecoded(image, () => {
+        image.classList.add('is-loaded');
+        waiting.remove();
+      }),
+    );
+    image.addEventListener('error', () => stage.replaceChildren(waiting));
     image.src = url;
-    stage.append(image);
+    stage.append(waiting, image);
   }
   return h(
     'div',

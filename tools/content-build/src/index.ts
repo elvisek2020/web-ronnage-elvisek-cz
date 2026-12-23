@@ -18,6 +18,8 @@
  * (`bundle.visuals.atmosphere`, `checkAtmosphere`), map height PNGs and biome layers, and the
  * world checks of `checkWorldRules` (waystones, respawn points, slopes, mob area distances).
  * M6 (docs/milestones/M6.md §4): collections `npcs` and `dialogues`, new `shops` (`checkNpcs`).
+ * M6.1 (docs/milestones/M6.1.md §4): optional content/quests/*.yaml (`bundle.quests`, `loadQuests` and
+ * `checkQuests`); more catalog files content/i18n/<locale>.<part>.yaml.
  */
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
@@ -36,6 +38,8 @@ import {
   ContentBundleSchema,
   I18nKey,
   LOCALES,
+  QuestFileSchema,
+  QuestRulesSchema,
   MAP_CELL_SIZE_M,
   ModerationSchema,
   pathSearchAreaCells,
@@ -76,6 +80,7 @@ import { checkEvents } from './events';
 import { checkInventoryContent } from './inventory';
 import { checkModeration } from './moderation';
 import { checkNpcs } from './npcs';
+import { checkQuests, joinQuestFiles, QUEST_RULES_FILE, QUESTS_DIR } from './quests'; // M6.1
 import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
@@ -103,6 +108,7 @@ export { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
 export { SKILLS_I18N_KEYS } from './skills-i18n-keys';
 export { WORLD_I18N_KEYS } from './world-i18n-keys';
 export { NPC_I18N_KEYS } from './npc-i18n-keys';
+export { QUESTS_I18N_KEYS } from './quests-i18n-keys';
 export { checkNpcs, type NpcCheckInput } from './npcs';
 export { checkSkills, type SkillCheckInput } from './skills';
 export { issueAt, type Loaded } from './loaded';
@@ -173,6 +179,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     issues,
   );
   const events = await loadOptionalSingle(contentDir, EVENTS_FILE, EventsContentSchema, issues);
+  const quests = await loadQuests(contentDir, issues); // M6.1
   const appearance = await loadSingle(contentDir, APPEARANCE_FILE, AppearanceCatalogSchema, issues);
   const assets = await loadSingle(contentDir, ASSETS_FILE, AssetManifestSchema, issues);
   const characterVisuals = await loadSingle(
@@ -253,8 +260,29 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       characters: characterVisuals?.value,
       catalogs: [...catalogs.values()],
       invalidIds,
+      quests: quests.content && new Set(quests.content.quests.map((quest) => quest.id)), // M6.1
     }),
   );
+  // M6.1 (docs/milestones/M6.1.md §4).
+  if (quests.content) {
+    issues.push(
+      ...checkQuests({
+        rules: quests.rules,
+        files: quests.files,
+        npcs: loaded.npcs,
+        items: loaded.items,
+        mobs: loaded.mobs,
+        dropTables: loaded.drop_tables,
+        shops: loaded.shops,
+        classes: loaded.classes,
+        zones: loaded.zones,
+        maps,
+        balance: balance?.value,
+        catalogs: [...catalogs.values()],
+        invalidIds,
+      }),
+    );
+  }
   // M4.7 (docs/milestones/M4.7.md §5.2).
   if (moderation) issues.push(...checkModeration(moderation, balance?.value));
   // M5.1 (docs/milestones/M5.1.md §5.3).
@@ -350,6 +378,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
     ...(audio ? { audio: audio.value } : {}),
     ...(moderation ? { moderation: moderation.value } : {}),
     ...(events ? { events: events.value } : {}),
+    ...(quests.content ? { quests: quests.content } : {}),
     appearance: appearance.value,
     assets: assets.value,
     visuals: {
@@ -597,6 +626,25 @@ async function loadOptionalSingle<T extends z.ZodType>(
   return { value: parsed.data, source: loaded.yaml };
 }
 
+/**
+ * M6.1: content/quests/rules.yaml and every other file of the folder, in name order. `content` is
+ * undefined without rules (no quests at all) and when a file is broken (its issues are reported, the
+ * cross checks would only repeat them).
+ */
+async function loadQuests(contentDir: string, issues: ContentIssue[]) {
+  const before = issues.length;
+  const rules = await loadOptionalSingle(contentDir, QUEST_RULES_FILE, QuestRulesSchema, issues);
+  const files = [];
+  for (const name of await listYamlFiles(join(contentDir, QUESTS_DIR))) {
+    const file = `${QUESTS_DIR}/${name}`;
+    if (file === QUEST_RULES_FILE) continue;
+    const loaded = await loadOptionalSingle(contentDir, file, QuestFileSchema, issues);
+    if (loaded) files.push(loaded);
+  }
+  if (!rules || issues.length > before) return { content: undefined, files };
+  return { content: joinQuestFiles(rules.value, files), rules, files };
+}
+
 async function loadRequiredYaml(
   contentDir: string,
   file: string,
@@ -613,20 +661,14 @@ async function loadRequiredYaml(
   return undefined;
 }
 
-async function loadCatalog(
-  contentDir: string,
-  locale: Locale,
-  issues: ContentIssue[],
-): Promise<LoadedCatalog | undefined> {
-  const file = `i18n/${locale}.yaml`;
-  const yaml = await loadRequiredYaml(contentDir, file, issues);
-  if (!yaml) return undefined;
+/** Validates one catalog file into `catalog`; false when it is not a map at all. */
+function addToCatalog(catalog: I18nCatalog, yaml: YamlFile, issues: ContentIssue[]): boolean {
   if (!isPlainObject(yaml.data)) {
-    issues.push({ file, message: 'must be a map of i18n keys to messages' });
-    return undefined;
+    issues.push({ file: yaml.file, message: 'must be a map of i18n keys to messages' });
+    return false;
   }
 
-  const catalog: I18nCatalog = {};
+  const own = new Set<string>();
   for (const { key, value, yamlPath } of flattenCatalog(yaml.data)) {
     const at = (message: string) => issues.push({ ...issueAt(yaml, yamlPath, message), path: key });
     if (!I18nKey.safeParse(key).success) {
@@ -634,7 +676,11 @@ async function loadCatalog(
     } else if (typeof value !== 'string' || value.trim() === '') {
       at('message must be a non-empty string');
     } else if (Object.hasOwn(catalog, key)) {
-      at('duplicate key (defined both nested and dotted)');
+      at(
+        own.has(key)
+          ? 'duplicate key (defined both nested and dotted)'
+          : 'duplicate key (defined in another catalog file)',
+      );
     } else {
       const icuError = checkIcuMessage(value);
       if (icuError) at(`invalid ICU message: ${icuError}`);
@@ -653,7 +699,27 @@ async function loadCatalog(
         );
       }
       catalog[key] = value;
+      own.add(key);
     }
+  }
+  return true;
+}
+
+async function loadCatalog(
+  contentDir: string,
+  locale: Locale,
+  issues: ContentIssue[],
+): Promise<LoadedCatalog | undefined> {
+  const file = `i18n/${locale}.yaml`;
+  const main = await loadRequiredYaml(contentDir, file, issues);
+  if (!main) return undefined;
+  const catalog: I18nCatalog = {};
+  if (!addToCatalog(catalog, main, issues)) return undefined;
+  // M6.1: further parts of the catalog (`cs.quests.yaml`), one per area or region.
+  for (const name of await listYamlFiles(join(contentDir, 'i18n'))) {
+    if (!name.startsWith(`${locale}.`) || `i18n/${name}` === file) continue;
+    const part = await loadRequiredYaml(contentDir, `i18n/${name}`, issues);
+    if (part) addToCatalog(catalog, part, issues);
   }
   for (const key of REQUIRED_I18N_KEYS) {
     if (!Object.hasOwn(catalog, key)) {

@@ -15,8 +15,9 @@ import type { Translate } from '../i18n/translator';
 import { bakedItemCatalog } from '../inventory/item-catalog';
 import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
-import { nextTabTarget, pickEntity, pickHit, preferLootHit } from '../util/targeting';
+import { nextTabTarget, pickEntity, pickHit, preferObjectHit } from '../util/targeting';
 import { npcIndexOfPickId } from '../npc/contracts';
+import { questObjectOfPickId, type QuestObjectRef } from '../quests/contracts';
 import { bakedNpcGuide, npcsOfZone } from '../npc/npc-guide';
 import { bakedWorldGuide, zoneGuideOf } from '../world-guide';
 import {
@@ -51,9 +52,11 @@ import {
 import { NpcFigures, type NpcGate } from './npcs';
 import { PersonHover } from './person-hover';
 import { PlayerFigures, SELF_RING_M } from './players';
+import { QuestObjects } from './quest-objects';
 import { SelectionRing } from './selection';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
+import { SelfGaze } from './self-gaze';
 import { SelfMotion } from './self-motion';
 import { SkillEffects } from './skill-fx';
 import { WaystoneLabels } from './waystone-labels';
@@ -67,6 +70,8 @@ const CAMERA_FOLLOW_RATE = 6;
 const LOD_INTERVAL_S = 0.25;
 /** M4.15: props this close must have their final look before the loading screen goes away (m). */
 const READY_PROPS_M = 60;
+/** M6.1: glow of the own character at a quest object. */
+const USING_VFX = 'frost';
 const NO_WAYSTONES: readonly WorldGuideWaystone[] = [];
 /** M6: reach of the talk key in a build without the people guide (nobody is there then). */
 const NO_PROMPT_M = 0;
@@ -113,6 +118,9 @@ export class WorldView {
   private readonly waystoneLabels: WaystoneLabels;
   /** M6: the people of the zone (render/npcs.ts); the app talks to them through `npc-world.ts`. */
   readonly npcs: NpcFigures;
+  /** M6.1: objects of the running quests; the app drives them through `quest-world.ts`. */
+  readonly questObjects: QuestObjects;
+  private questSpot: (() => QuestObjectRef | null) | null = null;
   private readonly npcGuide = bakedNpcGuide();
   private readonly personHover: PersonHover;
   private npcGate: NpcGate | null = null;
@@ -189,6 +197,11 @@ export class WorldView {
     this.npcs = new NpcFigures(this.world.scene, t, {
       quality: this.quality,
       promptRangeM: this.npcGuide?.rules.promptRangeM ?? NO_PROMPT_M,
+    });
+    this.questObjects = new QuestObjects(this.world.scene, {
+      models: this.quality.models,
+      reducedMotion:
+        typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
     this.personHover = new PersonHover(container);
     this.floating = new FloatingTexts(this.world.scene);
@@ -335,7 +348,9 @@ export class WorldView {
       placed: hasSelf && this.world.settled,
       pieces: this.world.pendingWork(),
       files:
-        this.world.loadingNear(x, z, READY_PROPS_M) + this.npcs.loadingNear(x, z, READY_PROPS_M),
+        this.world.loadingNear(x, z, READY_PROPS_M) +
+        this.npcs.loadingNear(x, z, READY_PROPS_M) +
+        this.questObjects.loadingNear(x, z, READY_PROPS_M),
       figure: this.players.selfBodyShown(),
     });
     if (before === 'build' && phase === 'compile') {
@@ -498,7 +513,7 @@ export class WorldView {
   /**
    * Entity under a point in normalised device coordinates (-1..1): mobs, other players and (M5
    * §10.6) ground drops, or null (then the click goes to the ground). A drop wins when it is
-   * nearer along the ray or the creature in front of it is a corpse (`preferLootHit`). Only drops
+   * nearer along the ray or the creature in front of it is a corpse (`preferLootHit`, M6.1 `preferObjectHit`). Only drops
    * the own character may pick up count: another player's protected drop would only earn a
    * `not_owner` rejection, so a click on it walks to the ground (or hits the creature) behind it.
    */
@@ -511,18 +526,20 @@ export class WorldView {
       ...this.npcs.pickCandidates(),
     ]);
     const loot = pickHit(origin, direction, this.loot.pickCandidates({ mineOnly: true }));
-    const hit = preferLootHit(entity, loot, (id) => this.mobs.snapshot(id)?.dead === true);
+    const object = pickHit(origin, direction, this.questObjects.pickCandidates()); // M6.1
+    const isCorpse = (id: number) => this.mobs.snapshot(id)?.dead === true;
+    const isPlayer = (id: number) => this.players.snapshot(id) !== null;
+    const hit = preferObjectHit(object, entity, loot, isCorpse, isPlayer);
     // M6: the plates of the people stand over the canvas; one counts where nothing else is hit.
-    return hit ?? this.npcs.pickIdOf(this.plateUnder(ndcX, ndcY));
+    return hit ?? this.plateUnder(ndcX, ndcY);
   }
 
-  /** The person whose plate is at a point in normalised device coordinates. */
-  private plateUnder(ndcX: number, ndcY: number): string | null {
+  /** The person or (M6.1) quest object whose plate is at a point in normalised device coordinates. */
+  private plateUnder(ndcX: number, ndcY: number): number | null {
     const box = this.container.getBoundingClientRect();
-    return this.npcs.plateAt(
-      box.left + ((ndcX + 1) / 2) * box.width,
-      box.top + ((1 - ndcY) / 2) * box.height,
-    );
+    const x = box.left + ((ndcX + 1) / 2) * box.width;
+    const y = box.top + ((1 - ndcY) / 2) * box.height;
+    return this.npcs.pickIdOf(this.npcs.plateAt(x, y)) ?? this.questObjects.plateAt(x, y);
   }
 
   // --- M6 people (docs/milestones/M6.md §11) ---------------------------------------------------
@@ -545,7 +562,9 @@ export class WorldView {
       at === 'none' || this.npcGate?.enabled() !== true ? null : this.pick(at.ndcX, at.ndcY);
     const person = this.npcs.idAt(hit === null ? null : npcIndexOfPickId(hit));
     this.npcs.setHovered(person);
-    this.personHover.show(person !== null);
+    const object = hit !== null && questObjectOfPickId(hit) !== null ? hit : null;
+    this.questObjects.setHovered(object);
+    this.personHover.show(person !== null || object !== null);
   }
 
   /** Next Tab target among the alive visible mobs around the own character. */
@@ -578,6 +597,58 @@ export class WorldView {
     if (at) this.levelUps.spawn(at.x, at.y, at.z, performance.now());
   }
 
+  // --- M6.1 quests (docs/milestones/M6.1.md §9.6) ----------------------------------------------
+
+  /** Which object the key would use now (`quest-world.ts`), null = quests are off. */
+  setQuestSpot(source: (() => QuestObjectRef | null) | null): void {
+    this.questSpot = source;
+  }
+
+  /** The key may use an object now: no own drop at hand, no window, alive. */
+  questKeyFree(): boolean {
+    return (this.npcGate?.objectKey?.() ?? null) !== null;
+  }
+
+  /** The key uses a quest object now, so it talks to nobody. */
+  questObjectAtHand(): boolean {
+    return (this.questSpot?.() ?? null) !== null;
+  }
+
+  /** Creatures of these templates carry the lozenge of a tracked quest. */
+  setWantedMobs(templates: ReadonlySet<string>): void {
+    this.mobs.setWanted(templates);
+  }
+
+  /** A banner stands over the own character (discovery, finished quest): no name under it. */
+  setOwnPlateHidden(hidden: boolean): void {
+    this.players.setOwnPlateHidden(hidden);
+  }
+
+  /**
+   * The own character works on a quest object: a glow around it for the time of the channel. It looks
+   * at the object (`at`) until it walks away or the server turns it (a cast, a blow, a talk).
+   */
+  setUsing(on: boolean, at: { x: number; z: number } | null = null): void {
+    this.gaze.work(on ? at : null);
+    if (this.selfId !== null) this.skillFx.setCasting(this.selfId, on ? USING_VFX : null);
+  }
+
+  /** The beacon of the watch: turquoise once the character has lit it. */
+  setBeacon(lit: boolean): void {
+    this.world.setBeacon(lit);
+  }
+
+  /** All waystones answer: their beams rise and are seen from afar for a few seconds. */
+  callStones(): void {
+    this.world.callStones();
+  }
+
+  /** The rings of a completed quest at the own character; a level-up of the same moment follows. */
+  celebrate(): void {
+    const at = this.selfId === null ? null : this.players.position(this.selfId);
+    if (at) this.levelUps.celebrate(at.x, at.y, at.z, performance.now());
+  }
+
   // --- M7 skill effects (docs/milestones/M7.md §9.8) -----------------------------------------
 
   /** Cast glow of an entity (VFX family of the skill), null ends it. */
@@ -599,6 +670,8 @@ export class WorldView {
   private chatBubbles: ChatBubbles | null = null;
   private chatBubblesEnabled = true;
   private talkingTo: string | null = null;
+  /** M6.1: the own figure looks at the quest object it works on. */
+  private readonly gaze = new SelfGaze();
   private readonly projected = new Vector3();
 
   /** M4.7: speech bubble above a visible player (Okolí; the text is already masked). */
@@ -748,6 +821,7 @@ export class WorldView {
     this.loot.clear();
     this.waystoneLabels.hide();
     this.npcs.leave();
+    this.questObjects.leave();
     this.setTalk(null);
     this.floating.clear();
     this.chatBubbles?.clear();
@@ -778,6 +852,7 @@ export class WorldView {
     this.players.setModels(quality.models);
     this.mobs.setModels(quality.models);
     this.npcs.setQuality(quality);
+    this.questObjects.setModels(quality.models);
     this.skillFx.setMinimal(!quality.models);
     this.loot.setQuality(lootMarkerQuality(quality));
     this.lodTimerS = LOD_INTERVAL_S;
@@ -796,6 +871,7 @@ export class WorldView {
     this.loot.dispose();
     this.waystoneLabels.dispose();
     this.npcs.clear();
+    this.questObjects.dispose();
     this.personHover.dispose();
     if (globalThis.__ronnageRender === this.debug) globalThis.__ronnageRender = undefined;
   }
@@ -857,6 +933,7 @@ export class WorldView {
   setTalk(npcId: string | null): void {
     this.talkingTo = npcId;
     this.players.setQuiet(npcId !== null);
+    this.questObjects.setPlatesHidden(npcId !== null);
     this.rig.setCloseUp(npcId !== null);
   }
 
@@ -888,6 +965,7 @@ export class WorldView {
     if (known) this.home.set(known.x, 0, known.z);
     this.self.clear();
     this.marker.hide();
+    this.gaze.clear();
   }
 
   /**
@@ -904,6 +982,7 @@ export class WorldView {
     this.loot.collectLabels(plates);
     this.waystoneLabels.collectLabels(plates);
     this.npcs.collectPlates(plates);
+    this.questObjects.collectPlates(plates);
     const own = this.selfId === null ? null : this.players.position(this.selfId);
     this.declutter.setOwnFigure(
       own && { x: own.x, y: own.y, z: own.z, heightM: own.top, ringM: SELF_RING_M },
@@ -930,6 +1009,13 @@ export class WorldView {
         ? LABEL_PRIORITY.target
         : LABEL_PRIORITY.other;
 
+  /** M6.1: text of the key when a quest object is at hand (bound once). */
+  private readonly objectKey = (ref: QuestObjectRef): string | null => {
+    const at = this.questSpot?.();
+    if (at?.objectId !== ref.objectId || at.index !== ref.index) return null;
+    return this.npcGate?.objectKey?.() ?? null;
+  };
+
   /** M7: drawn position of a visible mob or player (bound once). */
   private readonly fxPositionOf = (id: number) =>
     this.mobs.position(id) ?? this.players.position(id);
@@ -951,7 +1037,7 @@ export class WorldView {
       currentYaw: this.rig.currentYaw,
     });
     if (followYaw !== null) this.rig.followYaw(followYaw, dtS, YAW_FOLLOW_RATE);
-    const selfPose = this.self.known ? this.self.update(dtS) : null;
+    const selfPose = this.self.known ? this.gaze.apply(this.self.update(dtS), dtS) : null;
     const now = performance.now();
     const heightAt = (x: number, z: number) => this.world.heightAt(x, z);
     this.players.update(dtS, now, selfPose, heightAt);
@@ -970,6 +1056,13 @@ export class WorldView {
       hasSelf ? this.selfPosition : this.home,
       hasSelf ? this.selfPosition : null,
       this.rig.currentYaw,
+    );
+    this.questObjects.update(
+      dtS,
+      now,
+      heightAt,
+      hasSelf ? this.selfPosition : null,
+      this.objectKey,
     );
     this.updateHover();
     this.lodTimerS += dtS;

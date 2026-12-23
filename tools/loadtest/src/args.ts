@@ -73,6 +73,8 @@ export interface LoadtestOptions {
    * buy or take something back. Steering bots never trade.
    */
   shopShare: number;
+  /** M6.1 (ADR 0051): share of clicking bots that visit a quest giver about once a minute. */
+  questShare: number;
   /**
    * M6.2 (docs/milestones/M6.2.md §13.3): clicking bots are assigned round-robin to the nine new
    * regions and first run the road waypoints there (`world-routes.ts`), then wander as usual.
@@ -110,6 +112,7 @@ export const LOADTEST_DEFAULTS = {
   chatPerMinute: 0,
   skillShare: 0,
   shopShare: 0,
+  questShare: 0,
   autoLootShare: 1,
 } as const;
 
@@ -159,6 +162,8 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
                           0-1 (M7; default ${LOADTEST_DEFAULTS.skillShare}; needs --attack)
   --shop <share>          share of clicking bots that trade with the nearest trader about once a minute,
                           0-1 (M6; default ${LOADTEST_DEFAULTS.shopShare}); failed or unanswered trades fail the run
+  --quests <share>        share of clicking bots that take and hand in quests about once a minute,
+                          0-1 (M6.1; default ${LOADTEST_DEFAULTS.questShare}); with --attack their kills count
   --spread                clicking bots first run the roads to one of the nine M6.2 regions
                           (round-robin), then wander there (M6.2; default off)
   --far                   clicking bots walk to random waystones and areas of the whole zone (M4.15;
@@ -254,6 +259,7 @@ export function parseLoadtestArgs(
         chat: { type: 'string', default: String(LOADTEST_DEFAULTS.chatPerMinute) },
         skills: { type: 'string', default: String(LOADTEST_DEFAULTS.skillShare) },
         shop: { type: 'string', default: String(LOADTEST_DEFAULTS.shopShare) },
+        quests: { type: 'string', default: String(LOADTEST_DEFAULTS.questShare) },
         spread: { type: 'boolean', default: false },
         far: { type: 'boolean', default: false },
         'mail-sink-url': { type: 'string' },
@@ -325,6 +331,7 @@ export function parseLoadtestArgs(
     chatPerMinute: nonNegativeNumber('chat', values.chat, LOADTEST_LIMITS.maxChatPerMinute),
     skillShare,
     shopShare: share('shop', values.shop),
+    questShare: share('quests', values.quests),
     spread: values.spread,
     far: values.far,
     mailSinkUrl,

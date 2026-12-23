@@ -125,6 +125,23 @@
   clip-path: polygon(0 0, 100% 28%, 22% 56%, 22% 100%, 0 100%);
 }
 
+/* M6.1: the goal of the first tracked quest: its leaf. */
+.nav-compass__marker--quest .nav-compass__glyph {
+  width: 18px;
+  height: 18px;
+  margin-top: -3px;
+}
+
+.nav-compass__marker--quest .qm {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.nav-compass__marker--quest .nav-compass__distance {
+  color: #f1d68e;
+}
+
 /* Distances hang below the ribbon. */
 .nav-compass__distance {
   position: absolute;
@@ -218,7 +235,8 @@
   flex-direction: column;
   gap: 3px;
   align-items: center;
-  max-width: 140px;
+  /* The longest name of a place („Ostrůvek se sochou jelena“) in one line under the ring. */
+  max-width: 180px;
   margin-top: -22px;
   padding: 24px 12px 5px;
   border: 2px solid #8d6f36;
@@ -252,6 +270,11 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   text-shadow: 0 1px 1px rgb(0 0 0 / 90%);
+}
+
+.nav-minimap__area--long {
+  font-size: 11.5px;
+  letter-spacing: -0.01em;
 }
 
 .nav-minimap__area:empty {
@@ -305,15 +328,14 @@
 /* --- area banner ------------------------------------------------------------------------------ */
 
 /* Top-centre announcements. The area banner never starts inside the maintenance / event stack
-   (events.css tokens) nor on a visible target frame; the M6.2 discovery toast (travel.css) starts
-   below the banner's own height, since walking into a landmark shows both at once. */
+   (events.css tokens) nor on a visible target frame. It takes turns with the discovery toast of
+   travel.css (M6.1, quests/moment-queue.ts), so both may stand in the same place. */
 .screen--world {
   --target-frame-h: 0px;
   --area-banner-top: max(
     calc(20vh / var(--ui-scale, 1)),
     calc(60px + var(--events-top, 0px) + var(--event-stack-h, 0px) + var(--target-frame-h))
   );
-  --area-banner-h: 92px;
 }
 
 .screen--world:has(.hud__target:not([hidden])) {
@@ -346,7 +368,7 @@
   margin: 0;
   color: var(--shell-gold);
   font-family: var(--shell-serif);
-  /* The longest area name stays on one line of the 640 px column (`--area-banner-h`). */
+  /* The longest area name stays on one line of the 640 px column. */
   font-size: clamp(22px, 2vw + 6px, 36px);
   font-weight: 600;
   letter-spacing: 0.04em;

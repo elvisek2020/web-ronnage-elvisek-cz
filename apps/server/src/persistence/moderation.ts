@@ -140,7 +140,8 @@ function toReport(row: PlayerReport): PlayerReportRecord {
   };
 }
 
-async function insertAudit(
+/** Appends one audit row with `executor` (a transaction, when it belongs to a change). */
+export async function insertAudit(
   executor: Pick<Db, 'insert'>,
   entry: AuditEntryInput,
   now: Date,

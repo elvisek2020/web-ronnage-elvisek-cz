@@ -1,5 +1,6 @@
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
 import { createNpcMetrics, type NpcMetrics } from './npc-metrics'; // M6
+import { createQuestMetrics, type QuestMetrics } from './quest-metrics'; // M6.1
 import { type ComfortMetrics, createComfortMetrics } from './comfort-metrics'; // M4.15
 import { createWorldMetrics, type WorldMetrics } from './world-metrics'; // M6.2
 
@@ -268,6 +269,8 @@ export interface ServerMetrics {
   readonly world: WorldMetrics;
   /** M6: conversations and shop trades (npc-metrics.ts). */
   readonly npc: NpcMetrics;
+  /** M6.1: quests and daily contracts (quest-metrics.ts). */
+  readonly quests: QuestMetrics;
   /** M4.15: long walks and the staff test mode (comfort-metrics.ts). */
   readonly comfort: ComfortMetrics;
 }
@@ -811,6 +814,7 @@ export function createMetrics(): ServerMetrics {
     }),
     world: createWorldMetrics(registers), // M6.2
     npc: createNpcMetrics(registers), // M6
+    quests: createQuestMetrics(registers), // M6.1
     comfort: createComfortMetrics(registers), // M4.15
   };
 }

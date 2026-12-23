@@ -5,11 +5,15 @@
  */
 import type { ClickedEntity } from '../input/click-intent';
 import { npcIndexOfPickId, type NpcLayer } from '../npc/contracts';
+import { npcPortraitUrl } from '../npc/portraits';
 import type { WorldView } from './world-view';
 
 export interface NpcWorldOptions {
   /** Null without WebGL: nobody is ever picked or near. */
-  world: Pick<WorldView, 'npcs' | 'selfPose' | 'ownDropNear' | 'setNpcGate' | 'setTalk'> | null;
+  world: Pick<
+    WorldView,
+    'npcs' | 'selfPose' | 'ownDropNear' | 'questObjectAtHand' | 'setNpcGate' | 'setTalk'
+  > | null;
   /** The player may act in the world: in the world, alive, no modal overlay (map, menu, panels). */
   enabled(): boolean;
   /** A dialogue or trade window is open: no prompt, the key only picks up. */
@@ -30,14 +34,18 @@ export interface NpcWorld {
   interact(entityId: number): boolean;
   /**
    * Key `G`: an own drop in reach is picked up, else the nearest person in prompt range is talked
-   * to, else the server looks for a drop farther away.
+   * to (M6.1: the app asks for a quest object at hand before it), else the server looks for a drop farther away.
    */
-  pickupOrTalk(): void;
+  /** `otherwise` (M6.1): asked before the plain pickup when no person is at hand; true = it did something. */
+  pickupOrTalk(otherwise?: () => boolean): void;
   /** The conversation on screen, null = none: talking loop, faces the own character, plates hidden. */
   conversation(npcId: string | null): void;
   /** Leaving the world: no conversation, no walk, no hover. */
   reset(): void;
 }
+
+/** The portrait of a person this near is loaded ahead (m); the prompt shows from about half of it. */
+const PORTRAIT_AHEAD_M = 14;
 
 /** Nobody anywhere (no WebGL). */
 const NOBODY: NpcLayer = {
@@ -58,16 +66,38 @@ export function attachNpcWorld(options: NpcWorldOptions): NpcWorld {
   const layer: NpcLayer = world?.npcs ?? NOBODY;
   let talkingTo: string | null = null;
 
-  /** The person the key talks to now: nobody while a drop lies nearer to hand or a window is open. */
-  const listener = (): string | null => {
+  /** The own position when the key means more than picking up: no drop at hand, no window open. */
+  const freeAt = () => {
     const self = world?.selfPose();
     if (!world || !self || options.windowOpen() || world.ownDropNear(self.x, self.z)) return null;
+    return self;
+  };
+  /** The person the key talks to now. */
+  const listener = (): string | null => {
+    const self = freeAt();
+    // M6.1: a quest object at hand comes first.
+    if (!world || !self || world.questObjectAtHand()) return null;
     return world.npcs.nearest(self.x, self.z, world.npcs.promptRangeM);
+  };
+
+  /** M6.1: paintings of people near by, asked for before the talk opens. */
+  const painted = new Set<string>();
+  const loadPortrait = () => {
+    const self = world?.selfPose();
+    const npcId = self && world?.npcs.nearest(self.x, self.z, PORTRAIT_AHEAD_M);
+    if (!npcId || painted.has(npcId)) return;
+    painted.add(npcId);
+    const url = npcPortraitUrl(npcId);
+    if (url !== null && typeof Image === 'function') new Image().src = url;
   };
 
   world?.setNpcGate({
     enabled: () => options.enabled(),
-    promptKey: () => (listener() === null ? null : options.pickupKey()),
+    promptKey: () => {
+      loadPortrait();
+      return listener() === null ? null : options.pickupKey();
+    },
+    objectKey: () => (options.enabled() && freeAt() ? options.pickupKey() : null),
   });
 
   const idOf = (entityId: number) => world?.npcs.idAt(npcIndexOfPickId(entityId)) ?? null;
@@ -91,10 +121,10 @@ export function attachNpcWorld(options: NpcWorldOptions): NpcWorld {
       options.talk(npcId);
       return true;
     },
-    pickupOrTalk() {
+    pickupOrTalk(otherwise) {
       const npcId = options.enabled() ? listener() : null;
-      if (npcId === null) options.pickup();
-      else options.talk(npcId);
+      if (npcId !== null) options.talk(npcId);
+      else if (otherwise?.() !== true) options.pickup();
     },
     conversation,
     reset() {

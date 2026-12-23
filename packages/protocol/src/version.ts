@@ -89,6 +89,8 @@
  * unknown reason would leave a revision gap in an older tab). Join option `contentHash`: a client
  * built from other content gets 4001 like an outdated one. State positions span 0–2048 m
  * (`STATE_POSITION_MAX_M`, incompatible state change; ~3.1 cm steps).
+ * M6.1 (quests.ts, ADR 0051) adds C->S `quest_accept`, `quest_turn_in`, `quest_abandon`, `quest_use` and
+ * S->C `quest_log`, `quest_update`, `quest_completed`, `quest_rejected`, `quest_use_state`: additive.
  */
 export const PROTOCOL_VERSION = 11;
 

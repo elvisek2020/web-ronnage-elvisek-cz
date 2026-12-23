@@ -13,7 +13,10 @@ import type {
   WorldGuideZone,
   ZoneScene,
 } from '@ronnage/content-schema';
+import type { QuestNpcMark } from '@ronnage/shared';
 import type { Translate } from '../../i18n';
+import type { QuestTarget } from '../../quests/contracts';
+import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import type { FogGrid } from '../nav/fog';
 import type { MarkStyle } from '../nav/marks';
 
@@ -21,6 +24,15 @@ import type { MarkStyle } from '../nav/marks';
 export interface AtlasDot extends MarkStyle {
   x: number;
   z: number;
+}
+
+/** M6.1: what the running and offered quests put on the map (`ui/nav/quest-map.ts`). */
+export interface AtlasQuests {
+  /** Marks of people by id; `trivial` ones wait for the switch in the legend. */
+  readonly people: readonly (readonly [string, QuestNpcMark])[];
+  readonly places: readonly QuestPlace[];
+  /** The block „Sledované úkoly“ of the side panel. */
+  readonly tracked: readonly TrackedQuest[];
 }
 
 export interface WorldAtlasOptions {
@@ -93,6 +105,8 @@ export interface WorldAtlas {
   // --- added members (W5) -----------------------------------------------------------------
   /** Resolves once the base map is fully painted (sliced painting; photo mode waits for it). */
   readonly ready: Promise<void>;
+  /** M6.1: somebody waits for the picture: paints a little more at once (nothing when it is done). */
+  paintMore(): void;
   /** True once the base map is fully painted. */
   readonly painted: boolean;
   /** Bumped whenever `baseCanvas()` changed (painting progress); the minimap redraws then. */
@@ -110,6 +124,10 @@ export interface WorldAtlas {
   setSelfLevel(level: number, bands?: ConBandRules | null): void;
   /** M4.14: text of the current `map` key for the hint line (it follows a rebinding). */
   setMapKey(keyText: string): void;
+  /** M6.1: marks of people and the areas of the tracked quests; the legend shows them from then on. */
+  setQuests(quests: AtlasQuests): void;
+  /** M6.1 „Ukázat na mapě“: the view goes to this place and marks it until the map closes. */
+  focusPlace(target: QuestTarget): void;
   /** Centres the view on the own marker (zoomed in). */
   focusSelf(): void;
 }

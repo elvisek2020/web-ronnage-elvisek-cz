@@ -6,6 +6,7 @@ import { EventsContentSchema } from './events';
 import { ZoneMapSchema } from './maps';
 import { ModerationSchema } from './moderation';
 import { DialogueSchema, NpcSchema, ShopSchema } from './npcs';
+import { QuestsContentSchema } from './quests';
 import {
   BalanceSchema,
   ClassSchema,
@@ -139,6 +140,11 @@ export const ContentBundleSchema = z.strictObject({
    * `events`, server schedule); absent when the file is missing (no events, XP factor 1).
    */
   events: EventsContentSchema.optional(),
+  /**
+   * M6.1 (ADR 0051): quests, chapters, contract boards and quest objects from content/quests/*.yaml;
+   * absent without content/quests/rules.yaml (the sim module `quests` then does nothing).
+   */
+  quests: QuestsContentSchema.optional(),
   /** Character customisation catalog from content/appearance.yaml (M4.3, server + client). */
   appearance: AppearanceCatalogSchema,
   /** Licence manifest of shipped files from content/assets.yaml (M4.3; client credits, tools). */

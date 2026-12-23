@@ -22,6 +22,22 @@ describe('dialogue conditions (M6)', () => {
     expect(conditionHolds({ class: 'class.rune_mage' }, FACTS)).toBe(false);
   });
 
+  it('asks the quest facts of M6.1 and never holds without them', () => {
+    const done = { quest_done: 'quest.first' } as const;
+    const active = { quest_active: 'quest.second' } as const;
+    expect(conditionHolds(done, FACTS)).toBe(false);
+    expect(conditionHolds(active, FACTS)).toBe(false);
+    const facts: DialogueFacts = {
+      ...FACTS,
+      questsDone: new Set(['quest.first']),
+      questsActive: new Map([['quest.second', {}]]),
+    };
+    expect(conditionHolds(done, facts)).toBe(true);
+    expect(conditionHolds({ ...done, ...active }, facts)).toBe(true);
+    expect(conditionHolds({ quest_done: 'quest.second' }, facts)).toBe(false);
+    expect(conditionHolds({ ...done, level_min: 6 }, facts)).toBe(false);
+  });
+
   it('opens with the first start entry that holds', () => {
     const start = [{ when: { first_visit: true as const }, node: 'first' }, { node: 'again' }];
     expect(startNodeOf({ start }, { ...FACTS, firstVisit: true })).toBe('first');

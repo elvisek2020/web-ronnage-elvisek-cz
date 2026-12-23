@@ -41,6 +41,13 @@ export {
   type InventoryDraft,
 } from './api';
 export {
+  bagCountOf,
+  planExchange,
+  planExchangeOn,
+  type ExchangePlan,
+  type ItemAmount,
+} from './exchange';
+export {
   COMMIT_FAILURES,
   INVENTORY_COMMANDS,
   INVENTORY_ERRORS,
@@ -55,6 +62,7 @@ export {
   type InventorySnapshotPayload,
   type MovePayload,
   type MutationDraft,
+  type QuestCompletion,
   type ReloadPayload,
   type ShopMutation,
   type UnequipPayload,

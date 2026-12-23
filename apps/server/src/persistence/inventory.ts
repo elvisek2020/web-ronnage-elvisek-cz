@@ -10,7 +10,8 @@
  *  2. `inventory_version` must equal `expectedRevision` (else `conflict`),
  *  3. loot pickups insert into `loot_claim` (`ON CONFLICT DO NOTHING`: an existing or concurrently
  *     committed key → `already_claimed`; a concurrent uncommitted insert of the same key makes us
- *     wait for it, so exactly one transaction wins),
+ *     wait for it, so exactly one transaction wins); a quest hand-in (M6.1, ADR 0051) inserts its
+ *     `character_quest_done` row the same way and deletes the running `character_quest` row,
  *  4. the character's `item_instance` rows → snapshot → `applyInventoryOps` with `randomUUID()`
  *     (refused → `invalid_state`, the whole transaction rolls back incl. the claim),
  *  5. writes: deletions, then changed slots through `tmp:<id>`, then final slots/quantities, then
@@ -51,7 +52,14 @@ import type {
 import { loggableError, type Logger } from '../logger';
 import type { Db } from './db';
 import { isUuid } from './pg-errors';
-import { character, itemInstance, itemLedger, lootClaim } from './schema';
+import {
+  character,
+  characterQuest,
+  characterQuestDone,
+  itemInstance,
+  itemLedger,
+  lootClaim,
+} from './schema';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
@@ -262,6 +270,23 @@ export function createInventoryRepository(
               .onConflictDoNothing()
               .returning({ lootKey: lootClaim.lootKey });
             if (claimed.length === 0) throw new Abort({ ok: false, reason: 'already_claimed' });
+          }
+          if (input.quest) {
+            const { questId, period, xp, sp } = input.quest;
+            const finished = await tx
+              .insert(characterQuestDone)
+              .values({ characterId, questId, period, xp, sp, txId })
+              .onConflictDoNothing()
+              .returning({ questId: characterQuestDone.questId });
+            if (finished.length === 0) throw new Abort({ ok: false, reason: 'already_claimed' });
+            await tx
+              .delete(characterQuest)
+              .where(
+                and(
+                  eq(characterQuest.characterId, characterId),
+                  eq(characterQuest.questId, questId),
+                ),
+              );
           }
           const items = await readItems(tx, characterId);
           const before: InventorySnapshot = {

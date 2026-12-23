@@ -51,10 +51,10 @@ závisí:
 
 - `pre_update`: `spawn.respawn` 0, `ai.think` 10, `events.run` 15, `locomotion.unlock` 20;
 - `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.cast` 15,
-  `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `loot.auto_pickup` 21,
-  `npc.approach` 22, `npc.leash` 23, `travel.channel` 50;
+  `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `quests.process` 20,5, `loot.auto_pickup` 21,
+  `npc.approach` 22, `npc.leash` 23, `travel.channel` 50, `quests.use` 51;
 - `post_update`: `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20,
-  `shop.sweep` 30.
+  `quests.scan` 21, `shop.sweep` 30.
 
 ## Příkazy
 
@@ -90,29 +90,30 @@ Základ:
 Ověření běhu:
 
 - `pnpm sim:run` – content build + headless simulace s invarianty a moby, výchozí scénář `walkers`;
-  `-- --scenario idle|combat|steer|loot|skills|invasion|world|shop` (`steer` měří odchylku predikce,
+  `-- --scenario idle|combat|steer|loot|skills|invasion|world|shop|quests` (`steer` měří odchylku predikce,
   p95 < `--max-desync-m` 0,5 m; `loot` ruční i automatické sbírání, exit 1 bez jednoho z nich;
   `world` objevy, cestování a uspávání mobů; `shop` obchodování, exit 1, když nikdo neobchodoval;
+  `quests` 1. kapitola se 40 postavami, exit 1, když ji nedohraje 90 %;
   `walkers --far` dlouhé cesty, `steer --super-factor 3` super režim). Invarianty mj. `steer_state_valid`, `route_state_valid`,
-  `sit_consistent`, `loot_lifetime`, součet ledgeru.
+  `sit_consistent`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `quest` (úkoly a zakázky), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, delete, admin, world, shop, maintenance (v tomto pořadí);
+  events, delete, admin, world, shop, quest, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
-  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `maintenance`) potřebují
+  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `quest`, `maintenance`) potřebují
   `RONNAGE_E2E_DATABASE_URL` a podle scénáře
-  `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,MAINTENANCE,REPORTS,RESTART}_CMD`
+  `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,QUESTS,MAINTENANCE,REPORTS,RESTART}_CMD`
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
   části „Tools“).
 - `pnpm loadtest` – boti přes veřejný vstup: `-- --bots 50 --duration 180 --assert-aoi [--attack]
 [--run 0.5] [--far] [--steer 1 [--lag 150]] [--chat 4] [--loot] [--auto-loot 0.5] [--attack --skills 0.5]
-[--shop 0.2] [--spread]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
+[--shop 0.2] [--quests 0.5] [--spread]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
 
 Operátorské CLI (`pnpm --filter @ronnage/server <jméno>`, v produkci
-`docker compose exec server node dist/<jméno>.js …`; čtecí příkazy mají `--json`, `moderation`, `maintenance` a `events` i `--operator`):
+`docker compose exec server node dist/<jméno>.js …`; čtecí příkazy mají `--json`, `moderation`, `maintenance`, `events` a `quests abandon` i `--operator`):
 
 - `reports` – hlášení chyb: `list [--status new|seen|resolved|all] [--limit N]`, `show <ref>`,
   `mark <ref> <stav>`, `stats`, `purge [--days N]`.
@@ -126,6 +127,8 @@ Operátorské CLI (`pnpm --filter @ronnage/server <jméno>`, v produkci
   `status`, `history [--limit N]`.
 - `events` – `status`, `start <eventId> [--wait S]`, `stop`, `xp <násobek|off>`, `history [--limit N]`
   (fronta `event_request`; `status` čte `EVENTS_*` ze svého prostředí).
+- `quests` – `show <postava>`, `abandon <postava> <quest.id>` (jen mimo hru, auditováno). Hotový úkol znovu
+  neotevře žádný příkaz.
 - `telemetry` – `heat [--zone id] [--since 7d] [--until ISO] [--bbox x0,z0,x1,z1]
 [--format grid|csv|json] [--top N]`, `stats`, `purge [--days N]`.
 - `inventory` a `moderation` hledají podle jména nejdřív živou postavu, jinak naposledy smazanou
@@ -148,7 +151,7 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 - protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
 - formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 6** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0014_m6_shop`** (`apps/server/drizzle`).
+- poslední migrace **`0015_m6_1_quests`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -189,7 +192,7 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
 - Po joinu server pošle `welcome` (mj. `zone`, `playerSpeedMps`, `runFactor`) a `self {entityId}`
   (vlastní hráč ve `state.players`). Po **každém** `self` (vstup, převzetí, obnovení spojení) server
   znovu pošle stav vlastníka: `run_state`, `sit_state`, `vitals`, `progress`, `stats`, `inventory`, `skills`,
-  `cooldowns`, `hotbar`, `chat_status`, `discoveries`, `event_state`. Klient po každém `self` posílá
+  `cooldowns`, `hotbar`, `chat_status`, `discoveries`, `event_state`, `quest_log`. Klient po každém `self` posílá
   `set_run` a `set_auto_loot` (server je neukládá) a zahodí vlastní sesílání (běžící server pošle znovu).
 - Duplicitní přihlášení téže postavy: starší spojení dostane `error` 4006 a zavře se, nové převezme
   entitu. Automatický rejoin klienta posílá `resume: true` a nesmí převzít postavu, kterou hraje jiné
@@ -365,7 +368,7 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
   nevolej uvnitř jiného úkolu téže postavy**, čekal by sám na sebe.
 - Startovní výbava se udělí jednou při `load`, když je `starter_kit_at` null. Měna je `currency.gold`.
 - C→S `item_equip {instanceId}` (5/s), `item_unequip {slot, toSlot?}` (5/s), `item_move {from, to}`
-  (8/s), `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět a tři zprávy `shop_*` navíc sdílí
+  (8/s), `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět, tři zprávy `shop_*` a `quest_turn_in` navíc sdílí
   `INVENTORY_MUTATION_RATE_LIMIT` (2/s, nárazově 6, klient ho zrcadlí).
 - S→C (jen vlastník) `inventory {revision, bagSlots, currency, items}` (i po resynchronizaci),
   `inventory_delta {revision, reason, upserted, removed, currency?, gained?}` po každé potvrzené
@@ -428,7 +431,7 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   na postavu nebo jmenovku a `G` (jen když do 6 m neleží vlastní kořist). Id výběru je `-1000 − index`
   a nikdy nejde na server. Každé místo v `app.ts`, které pošle jiný vlastní záměr, volá i
   `active.npc.controller.otherIntent()`; `self`, nová místnost a smrt `controller.reset()`.
-- Rozhovor, obchod, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
+- Rozhovor, obchod, Úkoly, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
   cestovního kamene je pod nimi skrytý. V rozhovoru platí `1`–`9` pro řádky, v obchodu zůstávají liště; `I`
   v obchodu dá fokus do batohu. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
   queries, žádný druhý WebGL kontext: v oblouku je malovaný portrét). Vypnuté tlačítko okna je `aria-disabled`
@@ -469,6 +472,50 @@ Před změnou čti: ADR 0031, 0032 (uložení lišty), 0036 (předměty na lišt
   vstupu.
 - Předmět na liště jen s `use`; použití = běžné `item_use` prvního stohu šablony v batohu (vybírá
   klient), 0 kusů = šedá, položka zůstane.
+
+### Úkoly a denní zakázky
+
+Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `client-render-world.md` („Úkoly ve světě“),
+`docs/milestones/M6.1.md` (nejdřív „Step 0 result“ a výsledky stupňů), vzhled `M6-UI.md`, bible
+`docs/world/greenhollow-world.md` kapitoly 5.1 a 10.1 (příběh, hlasy, jak přidat úkol).
+
+- Obsah je nepovinná část `quests` (`content/quests/*.yaml`, texty `content/i18n/cs.quests.yaml`): pravidla
+  `rules.yaml`, 24 hlavních a 40 vedlejších úkolů, 25 zakázek na 5 tabulích, 22 předmětů ve světě. Nový úkol,
+  kapitola či tabule = další YAML bez kódu; `checkQuests` hlídá pravidla. Id úkolů se nepřejmenovávají.
+  Nové spawny přidávej na konec `zone.spawns`, jinak se posune náhoda všech mobů. Kam úkol ukazuje, říká
+  `hintToward` (`@ronnage/content-schema`): kde postava stojí, jinak první nápověda, nikdy „nejbližší místo“.
+- **Dostupnost je jedna čistá funkce** v `@ronnage/shared` `quests.ts` (`questAvailability`,
+  `contractsOfDay`, `npcMark`, `nextMainQuest`): simulace podle ní rozhoduje, klient kreslí. Server posílá jen
+  deník, nikdy značky.
+- C→S `quest_accept {npcId, questId}` (3/s), `quest_turn_in {npcId, questId, choice?}` (2/s),
+  `quest_abandon {questId}` (2/s), `quest_use {objectId}` (2/s). S→C (jen vlastník) `quest_log` (po každém
+  `self`, po načtení a při změně dne), `quest_update {change, questId, entry}`, `quest_completed` (vždy až po
+  `inventory_delta`), `quest_rejected`, `quest_use_state`. Přijmout a odevzdat jde jen v otevřeném rozhovoru.
+- Přijetí, postup a zahození drží simulace a server je dopíše; **odevzdání je jedna transakce
+  InventoryService** (důvod `quest_reward`), právě jednou díky klíči `character_quest_done (postava, úkol, období)`.
+- **XP právě jednou:** řádek začíná `xp_applied = false`, značky „tyhle XP už jsou v úrovni“ (`QuestXpMarks`)
+  cestují vždy s úrovní. Proto **každé uložení postavy jde přes `ZoneRoom.save`** a snímek bere `questXpOf`;
+  jiná cesta zaplatí XP po restartu podruhé. Postava, která se vrátí z `RecentLeave`, čte deník znovu v řadě za
+  svými transakcemi (do té doby `available: false`, vše `unavailable`). Totéž platí po `db_error` odevzdání:
+  odpověď se mohla ztratit, proto se deník i batoh načtou znovu.
+- Zapisovatelé `saveState`, `InventoryRepository.apply` a `QuestRepository.saveActive` zamykají nejdřív řádek
+  `character`. Paměťové repozitáře postav, inventáře a úkolů sdílejí v testech jeden `MemoryQuestStore`.
+- Zásluha za zabití: aspoň 10 % poškození nebo poslední rána, do 60 m (`loot.kill_shares`). V super režimu platí
+  pro úkoly, ne pro zakázky. XP úkolu je pevné (bez násobku událostí). Modul nepoužívá náhodu.
+- Den zakázek zná jen server (04:00 Europe/Prague, `quests.day_changed`): 3 z 5 na tabuli, nejvýš 5 přijatých denně.
+  Úklid maže jen zaplacené zakázky (`QUEST_DAILY_RETENTION_DAYS`, 30), hotové úkoly nikdy.
+- Tempo, zlaťáky a výběr odměn hlídá `quest-economy.test.ts`, dohratelnost obou tříd `quest-walkthrough.test.ts`
+  a `foreman.test.ts` v `tools/sim-runner`. Nová třída musí mít použitelnou odměnu v každém `choice`.
+- **Klient** (`quests/`, `ui/quests/`, `render/quest-*.ts`): jediný stav je `QuestLogStore`, katalog chodí ve vlastním
+  chunku `virtual:ronnage-quests` (`vite-quests.ts`), rozhraní mezi okny a světem jsou v `quests/contracts.ts`.
+  Zavřený deník (`available: false`) nic neznamená: sledované úkoly ani okna se kvůli němu nemažou.
+- Sledované úkoly (nejvýš 4) a sbalení: `ronnage.quests.v1.<id postavy>`. Pořadí (`trackedOrder`): úkol,
+  na který hráč klikl, k odevzdání, příběh, ostatní; mapy a kompas ukazují na první, u kterého postava nestojí (`QuestStore.leads`). Značka jednoho cíle je všude stejná
+  (`runningMark` v `@ronnage/shared`), kruh s paprsky má jen skutečné odevzdání.
+- Věnec za splněný úkol, kapitola a název oblasti sdílí jednu frontu (`moment-queue.ts`), nikdy dva naráz. Novou úroveň
+  z odevzdání řekne věnec, ne oznámení. Ve frontě je i objev místa (jeho prostá cedule oblasti se zahodí). Odměna `quest_reward` nemá řádek „Získáno“.
+- Předmět úkolu je jen kresba klienta (pick id −500 − n, `questWorld.refOfPickId`): `G` bere vlastní kořist → předmět úkolu
+  na dosah → člověka → předmět s viditelným popiskem (12 m) → ostatní kořist. Vlastní jiný záměr hráče volá i `questWorld.cancelIntent()`. Kontrola pohledem: `?debug=photo&quest=<předmět>&point=<n>`.
 
 ### Svět a cestování
 
@@ -730,21 +777,21 @@ M4.13, M4.14.
 - Nastavení: `ClientSettingsSchema` (`apps/client/src/settings/settings-schema.ts`), při načtení se
   platné hodnoty zachrání po polích, novější verze se ignoruje, výsledek i každé `set()` validuje Zod;
   změny se projeví hned. Jen v prohlížeči jsou i `ronnage.chat.v1`, `ronnage.tutorial.v1.*`,
-  `ronnage.mappin.v1.*`, `ronnage.mapfog.v1.*` (mřížka 128 × 128).
+  `ronnage.mappin.v1.*`, `ronnage.mapfog.v1.*` (mřížka 128 × 128), `ronnage.quests.v1.*`.
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
-  horní překryv → herní nabídku → otázku a soupis v obchodu → obchod (zpět k rozhovoru) → rozhovor → knihu
-  dovedností → okno Postava → zrušit cíl → otevřít nabídku.
+  horní překryv → herní nabídku → otázku a soupis v obchodu → obchod (zpět k rozhovoru) → rozhovor →
+  otázku „Zahodit úkol?“ → okno Úkoly → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
   V textovém poli platí jen zavření překryvu a návrat z přihlášení; během rozpracovaného přihlášení nic.
   Otevřená nabídka blokuje vstup světa, hra běží dál.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`): WASD pohyb, `X` stop, `R` běh, `V` sednout,
-  `F` útok, `G` sebrat nebo promluvit, `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, `Q`/`E` a šipky kamera, `C`
-  okno Postava, `I` totéž okno (batoh), `K` dovednosti, `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
+  `F` útok, `G` sebrat, použít předmět úkolu nebo promluvit, `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, `Q`/`E` a šipky kamera, `C`
+  okno Postava, `I` totéž okno (batoh), `K` dovednosti, `J` Úkoly (`quest_journal`), `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
   `Enter`, `NumpadEnter`) přiřadit nejdou. Fokus v textovém poli uvolní držené klávesy
   (`WorldKeyRouter.textFocus()`).
 - Myš (čistá funkce `input/click-intent.ts`): levé na zem = `move_to`; na živého moba = výběr + `attack`
   hned (`controls.clickAttack` `instant`) nebo až druhým kliknutím; na mrtvého moba a jiného hráče jen
-  výběr; na kořist `pickup` (cizí chráněný drop se přeskočí, klik projde na zem); na NPC rozhovor. Krátké pravé =
-  `App.interact(entityId)`, vstupní bod interakcí (kořist, NPC); tažení pravým = kamera (360°, náklon
+  výběr; na kořist `pickup` (cizí chráněný drop se přeskočí, klik projde na zem); na NPC rozhovor, na předmět úkolu jeho použití. Krátké pravé =
+  `App.interact(entityId)`, vstupní bod interakcí (kořist, NPC, předmět úkolu); tažení pravým = kamera (360°, náklon
   10–90°). `Alt` ukáže popisky kořisti.
 - Okno Postava (`ui/character-window/`, vlastnosti + živá postava s výbavou + batoh) **není překryv**:
   svět běží, lišta i klávesy fungují, předmět na lištu jde přetáhnout rovnou. Přepíná ho
@@ -762,7 +809,8 @@ M4.13, M4.14.
 - HUD: `.hud__screen` je vlastní kontext vrstvení, nic z obrazovky nesmí vylézt nad překryv nabídek;
   rozložení drží CSS tokeny (`--topleft-bottom`, `--cluster-*`, `--chat-air`, `--skills-top`,
   `--maintenance-banner-h`), změnu šířky nebo výšky prvku ověř podle `client-hud.md`. Řada životů a many má
-  šířku `--row-width` (lišta akcí i tlačítka oken, medailon uprostřed). Chat má **pevnou velikost**
+  šířku `--row-width` (lišta akcí i čtyři tlačítka oken: `--menu-count` 4, `--cluster-full` 718, `--cluster-min` 476;
+  medailon uprostřed). Pravý sloupec `.hud__right` pod minimapou drží panel cestovního kamene a pod ním sledované úkoly. Chat má **pevnou velikost**
   (`--chat-w`, `--chat-h`, 480 px), hráč ji nemění tažením ani nastavením (rozhodnutí uživatele),
   jen vedle otevřeného okna postavy se zúží (`--character-window-left`);
   skládání rozložení se počítá z `--chat-w-legacy`. Popisky ve světě pod
@@ -770,7 +818,8 @@ M4.13, M4.14.
   vizuálně, jeho živá oblast pro čtečky zůstává.
 - Minimapa a mapa kreslí tečky jen z AOI, levý klik do nich = běžné `move_to` (i přes celou zónu), pravý
   v mapě pokládá a odebírá špendlík. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
-  cesty drží jediný stav `route-target.ts`: značka na zemi, minimapa, mapa i kompas čtou jen ten.
+  cesty drží jediný stav `route-target.ts`: značka na zemi, minimapa, mapa i kompas čtou jen ten. Klik do mapy na
+  člověka, kámen nebo ruinu pošle postavu **vedle** (`npc/map-walk.ts`), server by střed odmítl.
 - Zvuk jen přes rozhraní `GameAudio` (`audio/types.ts`). `AudioContext` vzniká a obnovuje se v události
   s aktivací uživatele (`Esc` ne), posluchače gest se **neodebírají** a obnovuje se každý stav kromě
   `running`/`closed` (Safari má i `interrupted`). Stav ukazuje `ui/sound-button.ts` (HUD, úvod, Zvuk).
@@ -779,7 +828,7 @@ M4.13, M4.14.
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
   `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__TUTORIAL__`,
-  `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu a kolize z virtuálních
+  `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu, kolize a úkoly z virtuálních
   modulů. Změna obsahu tedy vyžaduje nový build klienta.
 - Průvodce prvními kroky: `content/tutorial.yaml` (povinná část `tutorial`), jen klient; content-build
   hlídá, že ICU argumenty textu kroku jsou přesně parametry `keys`; navíc smí být jen
@@ -821,7 +870,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 (svět); schémata v `packages/content-schema/src/`.
 
 - Povinné části bundlu mj. `appearance`, `assets` (generuje `pnpm assets:build`), `visuals`, `tutorial`,
-  `maps`, `balance.skills`; nepovinné `audio`, `moderation`, `events`, `visuals.environment`,
+  `maps`, `balance.skills`; nepovinné `audio`, `moderation`, `events`, `quests`, `visuals.environment`,
   `visuals.atmosphere`, `balance.world` (bez něj je cestování vypnuté) a `balance.ai.dormancy`.
 - Mapa: `content/maps/<jméno>.tmj` (id `map.<jméno>`) + `<jméno>.height.png` (16 bit), generuje
   `pnpm map:generate`. content-build ji kompiluje do `ContentBundle.maps`, klient dostane scénu a kolize
@@ -829,7 +878,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
   `areas`, `waystones`, `respawn_points`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
-  600 mobů na zónu** (dnes 565); hustotu kolem Lipovce hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
+  600 mobů na zónu** (dnes 569); hustotu kolem Lipovce hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - Lidé (`content/npcs`, `dialogues`, `shops`): každá oblast `town` a každý cestovní kámen má člověka do
   40 m, každý člověk je umístěný, má portrét a oděv (`look.legs`, `look.wear`: `skirt`, `apron`, `cloak`, `shawl`,
@@ -853,6 +902,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   a v README (env tabulka). Nová proměnná = config, `.env.example`, compose i env tabulka.
 - Repozitáře mají Drizzle i paměťovou implementaci (`persistence/<x>.ts`, `memory-<x>.ts` pro testy);
   změna rozhraní nebo chování patří do obou.
+- Spojení s DB ztracené uprostřed transakce smí shodit jen tu transakci: `createDatabase` má posluchač `error` na
+  každém klientovi poolu (jinak výpadek PostgreSQL ukončí proces).
 - `GET /health` → `{status, version, db}`, při výpadku DB 503. `/metrics` jen na interním listeneru
   `METRICS_PORT` 9464 (v compose jen v síti `ronnage_obs`), nikdy přes veřejný vstup.
 - Kontejner serveru běží vždy v produkčním režimu: `JWT_SECRET` (min. 32 znaků) je povinný (dev override

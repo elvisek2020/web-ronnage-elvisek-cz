@@ -64,7 +64,7 @@ postavy, které je vpravo dole. Minimapa a ostatní prvky obrazovky jsou pod př
 **M4.11, třetí kolo doladění:** tlačítka oken nosí **vzhled lišty** – stejný bronzový rám
 (`border-radius` 8 px) a čtvercová lůžka (`--menu-btn`, uvnitř tmavé železo, bronzový lem),
 klávesa vpravo nahoře přesně jako čísla slotů, zaplnění batohu („1/40“) pod ikonou váčku; rám
-skupiny je 2 px užší (`--menu-block` + 2 px, `--cluster-full` tehdy 718, od M4.14 se třemi tlačítky 673) a celek drží od pravého okraje
+skupiny je 2 px užší (`--menu-block` + 2 px, `--cluster-full` tehdy 718, od M4.14 se třemi tlačítky 673, od M6.1 se čtvrtým zase 718) a celek drží od pravého okraje
 14 px (dřív 8 px, při měřítku 1,2 působil přilepeně). **Nízké zdraví:** okraj obrazovky jen
 v pásu asi 12 % u krajů (střed zůstává čistý, terén a moby jsou čitelné), nejvýš 40 % krytí
 s pomalým pulzem 2,4 s mezi 22 a 40 %; silnější signál nese pruh (červený rám, pulzující výplň
@@ -124,7 +124,7 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   přechod barvy stál a hýbal se jen okraj (0,3 s).
 - Stopa ztráty: stejný ořez se zpožděním (0,6 s po 0,25 s), světlá barva (pro životy teplá, pro
   manu bledě modrá); je pod tekutinou, takže při léčení není vidět.
-- M4.13: řada je široká `--row-width` (lišta + blok oken, plně 673 px, do M4.14 se čtyřmi tlačítky 718 px): `.combat-hud__center` má
+- M4.13: řada je široká `--row-width` (lišta + blok oken, plně 718 px, v M4.14–M6 se třemi tlačítky 673 px): `.combat-hud__center` má
   tuto šířku a záporný pravý okraj `--menu-block`, takže tlačítka oken stojí pod jejím pravým
   koncem; lišta je v něm zarovnaná vlevo, řada a lišta sesílání na střed.
 - Rozměry: výška `--vital-h` (16 px až `--vital-max`: 24 px, od šířky okna 1600 px 26 px, od
@@ -177,9 +177,10 @@ medailon úrovně, pruh many. Pořád vlastní vzhled, žádné koule.
   i tooltip sledují přemapování.
 - Velikost (třetí kolo): `--menu-btn = --slot-size × 0,87` (40 px při plné velikosti), mezera
   `--slot-gap`, rám vysoký jako lišta (`--bar-h`) s jejím odsazením; šířka
-  `--menu-block` = `--menu-gap` + 3 tlačítka + 2 mezery + 2 × `--bar-pad` + 2 px (154 px při
-  plné velikosti; do M4.14 čtyři, 199 px). Celek = lišta 519 + 154 = `--cluster-full` 673, na podlaze
-  30 px slotů `--cluster-min` 448 px; pravý okraj celku drží 14 px od kraje obrazovky. Otevřený panel: zlatý lem, světlo uvnitř a značka nad tlačítkem.
+  `--menu-block` = `--menu-gap` + 4 tlačítka + 3 mezery + 2 × `--bar-pad` + 2 px (199 px při
+  plné velikosti; v M4.14–M6 tři, 154 px). Celek = lišta 519 + 199 = `--cluster-full` 718, na podlaze
+  30 px slotů `--cluster-min` 476 px. M6.1: čtvrté je „Úkoly“ (`J`, svitek) se zlatým počtem úkolů
+  k odevzdání (`setReadyQuests`), viz [client-quests.md](client-quests.md); pravý okraj celku drží 14 px od kraje obrazovky. Otevřený panel: zlatý lem, světlo uvnitř a značka nad tlačítkem.
 - Klik volá stejné metody `App` jako klávesy (`openHudWindow` → `toggleCharacterWindow('button')`,
   `toggleSkillBook`, `toggleMap`), takže kroky průvodce `open_panel` fungují. Klik myší tlačítku
   fokus nenechá (mezerník by ho stiskl znovu a herní klávesy musí jít dál), z klávesnice fokus
@@ -408,7 +409,7 @@ M4.11 ikony oken mají čistá data cest). `ui/combat-hud.test.ts`: `actionBarMo
 vypnutí, tooltipy včetně důvodu u cíle, na který zaútočit nejde, zvýraznění), `attackStyleOf`,
 `boundKeyText`, `barPercent`. `ui/hud-scale-css.test.ts` staticky hlídá sdílené tokeny celku
 (dělení `vw` měřítkem, `--fit`, meze, `--bar-h`, `--vital-h`, `--medal`, `--menu-btn`,
-`--cluster-full` 673 a `--cluster-min` 448 px (M4.14), `--menu-gap`, schody velkých obrazovek), kotvu ve
+`--cluster-full` 718 a `--cluster-min` 476 px (M6.1), `--menu-gap`, schody velkých obrazovek), kotvu ve
 středu lišty s mezí pravého okraje navrch, skládání pod chat
 (`--cluster-stacked`, `--cluster-edge`, zvednutí `.hud__left` a seznamu chatu), vodorovné
 zrcadlené pruhy (ořez zprava a zleva, zpožděná stopa, bez kulatých tvarů na pruhu), container

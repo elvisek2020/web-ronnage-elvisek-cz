@@ -1,3 +1,4 @@
+import { emptyQuestCounters } from './quests';
 import { emptyShopCounters } from './shop';
 import { describe, expect, it } from 'vitest';
 import { emptyLootCounters } from './loot';
@@ -499,6 +500,20 @@ describe('long walks (M4.15 --far)', () => {
       'long walks: none started',
     ]);
     expect(verdict(far({ rejected: { busy: 2 } }), { assertAoi: false })).toEqual([]);
+  });
+});
+
+describe('--quests (M6.1)', () => {
+  it('sums the questing bots only and fails on a refusal', () => {
+    const quests = { ...emptyQuestCounters(), trips: 2, accepted: 1, rejected: { failed: 1 } };
+    const extra = { tickP99Ms: null, durationS: 10 };
+    expect(summarize([report()], [], extra).quests).toBeUndefined();
+    const summary = summarize([report(), report({ quests }), report({ quests })], [], extra);
+    expect(summary.quests).toMatchObject({ bots: 2, trips: 4, accepted: 2 });
+    expect(verdict(summary, { assertAoi: false })).toEqual([
+      'quests: unexpected refusals (failed 2)',
+    ]);
+    expect(formatSummary(summary).join('\n')).toMatch(/quests: 2\/3 bots, 4 visits, 2 accepted/);
   });
 });
 

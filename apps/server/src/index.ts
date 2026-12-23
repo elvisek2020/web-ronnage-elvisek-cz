@@ -38,6 +38,7 @@ import {
   createMaintenanceRepository,
   createModerationRepository,
   createPasswordResetRepository,
+  createQuestRepository,
   createSessionRepository,
   createTelemetryHeatRepository,
 } from './persistence';
@@ -117,6 +118,9 @@ async function main(config: Config, log: Logger): Promise<void> {
   // Completes a window whose shutdown time passed (this start ends that maintenance), first poll.
   await maintenance.start();
 
+  // M6.1 (ADR 0051): quest logs in `character_quest` and `character_quest_done`.
+  const quests = createQuestRepository(database.db);
+
   const housekeeping = startHousekeeping({
     bugReports,
     passwordResets,
@@ -128,6 +132,8 @@ async function main(config: Config, log: Logger): Promise<void> {
     // M5 (ADR 0028): loot claims are only needed while their room instance runs.
     lootClaims: createLootClaimRepository(database.db),
     lootClaimRetentionDays: config.LOOT_CLAIM_RETENTION_DAYS,
+    quests,
+    questDailyRetentionDays: config.QUEST_DAILY_RETENTION_DAYS,
     intervalMs: config.HOUSEKEEPING_INTERVAL_S * 1000,
     now: Date.now,
     logger: log,
@@ -184,6 +190,7 @@ async function main(config: Config, log: Logger): Promise<void> {
     hotbars: createHotbarRepository(database.db),
     // M6.2 (ADR 0040): discoveries in `character_discovery`.
     discoveries: createDiscoveryRepository(database.db),
+    quests, // M6.1
     // M5.1 (ADR 0033): event runs, manual XP boosts and the `events` CLI request queue.
     events: createEventRepository(database.db),
     eventsPollIntervalS: config.EVENTS_POLL_INTERVAL_S,

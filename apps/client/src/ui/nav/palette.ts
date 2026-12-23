@@ -56,6 +56,8 @@ export const CON_COLORS: Readonly<Record<ConBand, string>> = {
 };
 
 export const PLAYER_COLOR = '#5aa8f0';
+/** M6.1: distance to the goal of a quest and the edge of its area. */
+export const GOAL_COLOR = '#f1d68e';
 export const SELF_COLOR = '#f3dc9a';
 export const TARGET_RING_COLOR = '#ffd75e';
 export const PIN_COLOR = '#e4553f';

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { Matrix4, Vector3, type InstancedMesh } from 'three';
+import { Matrix4, Sprite, Vector3, type InstancedMesh } from 'three';
 import {
   BEAM_HEIGHT_M,
   SILHOUETTE_NEAR_M,
+  STONE_CALL_S,
   createLandmarks,
   glowTexture,
   isLandmarkProp,
+  stoneCallLevel,
 } from './landmarks';
 import { createWaterfalls, waterfallSheet } from './waterfalls';
 import type { ZoneScene } from '@ronnage/content-schema';
@@ -142,5 +144,47 @@ describe('waterfalls (M6.2 §10.5)', () => {
     falls.update(new Vector3(20 + 0.51 * 60, 10, -1.4 - 0.86 * 60));
     expect(bow.visible).toBe(false);
     falls.dispose();
+  });
+});
+
+describe('the watch and the call of the stones (M6.1)', () => {
+  it('rises, holds and fades', () => {
+    expect([0, -1, STONE_CALL_S].map(stoneCallLevel)).toEqual([0, 0, 0]);
+    expect(stoneCallLevel(3)).toBe(1);
+    expect(stoneCallLevel(0.8)).toBeCloseTo(0.5);
+  });
+
+  it('burns turquoise once lit, with a night light of the same colour', () => {
+    const lights: number[] = [];
+    const landmarks = createLandmarks(scene(), () => 0, {
+      uniforms: uniforms(),
+      areas: [
+        {
+          id: 'black_watch',
+          nameKey: 'a',
+          kind: 'landmark',
+          levelRange: null,
+          rect: { x: 30, z: 10, width: 20, depth: 20 },
+        },
+      ],
+      registerNightLight: (_x, y, _z, color) => {
+        if (y > 15) lights.push(color);
+        return () => {
+          if (y > 15) lights.splice(lights.indexOf(color), 1);
+        };
+      },
+    });
+    const halo = landmarks.group.children.find((child) => child instanceof Sprite) as Sprite;
+    const ember = halo.material.color.getHex();
+    const [warm] = lights;
+    landmarks.setBeacon(true);
+    expect(halo.material.color.getHex()).not.toBe(ember);
+    expect(lights).toHaveLength(1);
+    expect(lights[0]).not.toBe(warm);
+    landmarks.setBeacon(false);
+    expect(halo.material.color.getHex()).toBe(ember);
+    expect(lights).toEqual([warm]);
+    landmarks.dispose();
+    expect(lights).toEqual([]);
   });
 });

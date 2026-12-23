@@ -3444,6 +3444,292 @@
           "legendFormat": "{{npc}}"
         }
       ]
+    },
+    {
+      "id": 90,
+      "type": "row",
+      "title": "Úkoly (M6.1)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 284,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 91,
+      "type": "bargauge",
+      "title": "Story funnel: main quests handed in (dashboard time range)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 285,
+        "w": 12,
+        "h": 16
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "continuous-BlPu"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sort_desc(sum by (quest) (ceil(increase(ronnage_main_quest_total[$__range]))))",
+          "legendFormat": "{{quest}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Committed hand-ins per main quest (all characters, also staff test characters). A quest far below the one before it is where the story loses players."
+    },
+    {
+      "id": 92,
+      "type": "timeseries",
+      "title": "Quests and contracts accepted / handed in / abandoned (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 285,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (category) (increase(ronnage_quests_accepted_total[1h]))",
+          "legendFormat": "accepted {{category}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (category) (increase(ronnage_quests_completed_total[1h]))",
+          "legendFormat": "handed in {{category}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (category) (increase(ronnage_quests_abandoned_total[1h]))",
+          "legendFormat": "abandoned {{category}}"
+        }
+      ]
+    },
+    {
+      "id": 93,
+      "type": "timeseries",
+      "title": "Refused quest messages and failed hand-ins by reason (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 293,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (action, reason) (increase(ronnage_quest_rejected_total[1h]))",
+          "legendFormat": "{{action}} {{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 94,
+      "type": "stat",
+      "title": "Share of XP from quests (dashboard time range)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 301,
+        "w": 6,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(ronnage_quest_xp_total[$__range])) / sum(increase(ronnage_xp_awarded_total[$__range]))"
+        }
+      ],
+      "description": "XP of finished quests and contracts divided by all XP given. The design model expects 23 % (main line only) to 37 % (with side quests)."
+    },
+    {
+      "id": 95,
+      "type": "stat",
+      "title": "Failed reads and writes of quest logs (1 h, should be 0)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 301,
+        "w": 6,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area",
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ceil(sum(increase(ronnage_quest_store_errors_total[1h])))"
+        }
+      ]
+    },
+    {
+      "id": 96,
+      "type": "timeseries",
+      "title": "Hand-ins: transactions by result, XP paid after a rejoin (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 301,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (result) (increase(ronnage_inventory_tx_total{reason=\"quest_reward\"}[1h]))",
+          "legendFormat": "transaction {{result}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(ronnage_quest_xp_repaid_total[1h]))",
+          "legendFormat": "XP paid later"
+        }
+      ]
     }
   ]
 }

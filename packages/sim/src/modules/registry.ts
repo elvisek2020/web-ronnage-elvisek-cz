@@ -13,6 +13,7 @@ import { movementModule } from './movement';
 import { npcModule } from './npc';
 import { presenceModule } from './presence';
 import { progressionModule } from './progression';
+import { questsModule } from './quests';
 import { restModule } from './rest';
 import { shopModule } from './shop';
 import { skillsModule } from './skills';
@@ -56,4 +57,6 @@ export const GAME_MODULES: readonly GameModule[] = [
   // M6 (ADR 0049, ADR 0050): conversations with NPCs and trading; resolve last.
   npcModule,
   shopModule,
+  // M6.1 (ADR 0051): quests and daily contracts; needs npc, so it resolves right before shop (by id).
+  questsModule,
 ];

@@ -50,6 +50,8 @@ describe('drizzle migration journal', () => {
       '0013_m4_11_character_delete',
       // M6 (ADR 0050): ledger reasons of NPC trades and of M6.1 quest rewards.
       '0014_m6_shop',
+      // M6.1 (ADR 0051): character_quest, character_quest_done.
+      '0015_m6_1_quests',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);
@@ -71,6 +73,9 @@ describe('drizzle migration journal', () => {
       'public.event_request',
       // M6.2
       'public.character_discovery',
+      // M6.1
+      'public.character_quest',
+      'public.character_quest_done',
     ]) {
       expect(last.tables).toHaveProperty([table]);
     }
@@ -121,5 +126,14 @@ describe('drizzle migration journal', () => {
     expect(last.tables['public.character']?.columns).toHaveProperty(['deleted_at']);
     expect(last.tables['public.character']?.indexes).toHaveProperty(['character_name_key_live_uq']);
     expect(last.tables['public.character']?.indexes).not.toHaveProperty(['character_name_key_uq']);
+  });
+
+  it('0015 only adds the two quest tables (M6.1)', () => {
+    const sql = readFileSync(`${DIR}/0015_m6_1_quests.sql`, 'utf8');
+    const touched = [...sql.matchAll(/(?:CREATE|ALTER) TABLE "([a-z_]+)"/g)].map((m) => m[1]);
+    expect(new Set(touched)).toEqual(new Set(['character_quest', 'character_quest_done']));
+    expect(sql).not.toMatch(/^\s*(DROP|DELETE|UPDATE|TRUNCATE|INSERT)\b/im);
+    // The primary key is what makes a completion happen once per quest and day.
+    expect(sql).toContain('PRIMARY KEY("character_id","quest_id","period")');
   });
 });

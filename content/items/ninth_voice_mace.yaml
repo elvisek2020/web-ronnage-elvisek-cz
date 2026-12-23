@@ -1,0 +1,15 @@
+# M6.1 (ADR 0051, docs/milestones/M6.1.md §12.3): reward of the last main quest, never in a drop table or a shop.
+id: item.ninth_voice_mace
+name_key: item.ninth_voice_mace.name
+type: weapon
+slot: right_hand
+rarity: epic
+icon: hammer
+# Stand-in until the model ships (docs/milestones/M6.md §13): asset.weapon_war_hammer
+visual: asset.weapon_cudgel
+classes: [class.warden]
+req_level: 19
+stats: { patk: 44, atk_speed_pct: 8 }
+price: 4000
+stackable: false
+enchantable: true

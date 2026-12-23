@@ -13,11 +13,13 @@ import { createWorldAtlas } from '../../ui/atlas';
 import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
 import { bakedWorldGuide, zoneGuideOf } from '../../world-guide';
 import type { PlayerSnapshot } from '../../net';
+import type { OpenQuestObject } from '../../quests/contracts';
 import { setSharedTextureMaxPx } from '../assets/asset-registry';
 import { renderCatalog } from '../assets/catalog';
 import { CameraRig, yawOfLookHeading } from '../camera-rig';
 import { NpcFigures } from '../npcs';
 import { PlayerFigures } from '../players';
+import { QuestObjects } from '../quest-objects';
 import type { RenderQuality } from '../render-quality';
 import { startRenderer } from '../renderer';
 import { createWorldScene } from '../world-scene';
@@ -87,10 +89,45 @@ function withPerson(params: PhotoParams): PhotoParams {
   };
 }
 
+/** M6.1: `quest=`: one quest object, all its points open; null for an unknown one. */
+async function questObjectOf(id: string): Promise<OpenQuestObject | null> {
+  const { default: catalog } = await import('virtual:ronnage-quests');
+  const object = catalog?.objects.find((entry) => entry.id === id);
+  if (!object) return null;
+  return {
+    questId: 'quest.photo',
+    objectiveId: 'a',
+    objectId: id,
+    model: object.model,
+    label: id,
+    points: object.points.map((point, index) => ({ ...point, index })),
+  };
+}
+
+/** M6.1: the camera of `quest=`: the point from the south-west, a little closer than in the game. */
+function withQuestPoint(params: PhotoParams, object: OpenQuestObject | null): PhotoParams {
+  const point = object?.points[params.quest?.point ?? 0];
+  if (!point) return params;
+  const given = new URLSearchParams(location.search);
+  const own = (name: string, value: number, usual: number) => (given.has(name) ? value : usual);
+  return {
+    ...params,
+    x: own('x', params.x, point.x),
+    z: own('z', params.z, point.z),
+    h: own('h', params.h, 0.8),
+    look: own('look', params.look, 225),
+    tilt: own('tilt', params.tilt, 32),
+    dist: own('dist', params.dist, 11),
+  };
+}
+
 /** Starts photo mode. Throws when WebGL is unavailable. */
 export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   const { container, hudRoot, quality, t } = options;
-  const params = withPerson(options.params);
+  const quest = options.params.quest
+    ? await questObjectOf(options.params.quest.objectId).catch(() => null)
+    : null;
+  const params = withQuestPoint(withPerson(options.params), quest);
   const state: PhotoReadiness = {
     ready: false,
     view: params.view,
@@ -155,7 +192,9 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   const dirZ = Math.cos(heading);
   const moving = params.figure === 'walk' || params.figure === 'run';
   const speed = params.figure === 'run' ? FIGURE_SPEED.run : FIGURE_SPEED.walk;
-  const figure = { x: params.x, z: params.z };
+  // Beside a quest object, not on it.
+  const beside = quest ? 1.7 : 0;
+  const figure = { x: params.x - dirZ * beside, z: params.z + dirX * beside };
   const snapshot = (): PlayerSnapshot => ({
     id: FIGURE_ID,
     name: '',
@@ -192,6 +231,12 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     : null;
   people?.setPeople(npcsOfZone(bakedNpcGuide(), PHOTO_ZONE_ID));
   if (people && params.npc && params.talk) people.setTalking(params.npc, true);
+
+  // M6.1: a quest object as the character that needs it sees it.
+  const questObjects = quest
+    ? new QuestObjects(world.scene, { models: quality.models, reducedMotion: false })
+    : null;
+  if (quest) questObjects?.setObjects([quest]);
 
   let sceneReady = false;
   const readiness = new PhotoReadinessTracker();
@@ -233,11 +278,18 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
           world.heightAt(x, z),
         );
         // The camera follows the walking figure.
-        lookAt.set(figure.x, 0, figure.z);
+        if (moving) lookAt.set(figure.x, 0, figure.z);
       }
       placeTarget();
       people?.update(dtS, performance.now(), (x, z) => world.heightAt(x, z), lookAt, null);
       people?.assignLod(lookAt, () => true, quality.shadows);
+      questObjects?.update(
+        dtS,
+        performance.now(),
+        (x, z) => world.heightAt(x, z),
+        sceneReady ? lookAt : null,
+        () => null,
+      );
       world.focus(rig.target.x, rig.target.z);
       world.updateView(rig.position(cameraPosition), rig.target);
     },
@@ -248,6 +300,8 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
       world,
       view,
       quality,
+      questObjects,
+      rig,
     };
   }
   globalThis.__ronnagePhotoFullRes = () => view.setDynamicResolution(false);

@@ -46,12 +46,14 @@ describe('bindInventoryKeys', () => {
     } as unknown as Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
     const toggleInventory = vi.fn();
     const pickup = vi.fn();
+    const toggleQuests = vi.fn();
     const bindings = defaultBindings();
     const unbind = bindInventoryKeys(target, {
       bindings: () => bindings,
       state: () => ({ inWorld: true }),
       toggleInventory,
       pickup,
+      toggleQuests,
       isTyping: () => false,
     });
     const press = (code: string) => {
@@ -66,6 +68,8 @@ describe('bindInventoryKeys', () => {
     };
     expect(press('KeyI').preventDefault).toHaveBeenCalled();
     press('KeyG');
+    press('KeyJ');
+    expect(toggleQuests).toHaveBeenCalledTimes(1);
     expect(press('KeyW').preventDefault).not.toHaveBeenCalled();
     expect(toggleInventory).toHaveBeenCalledTimes(1);
     expect(pickup).toHaveBeenCalledTimes(1);

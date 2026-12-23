@@ -25,6 +25,7 @@ import type {
   InventoryRules,
   LedgerReason,
 } from '../inventory/types';
+import { createMemoryQuestStore, memoryQuestKey, type MemoryQuestStore } from './memory-quests';
 
 /** One stored ledger row of the memory repository. */
 export interface MemoryLedgerRow extends LedgerEntry {
@@ -73,7 +74,16 @@ const sleep = (ms: number) =>
     setTimeout(resolve, ms);
   });
 
-export function createMemoryInventoryRepository(rules: InventoryRules): MemoryInventoryRepository {
+export interface MemoryInventoryOptions {
+  /** M6.1: the store shared with the memory quest and character repositories (default: an own one). */
+  readonly quests?: MemoryQuestStore;
+}
+
+export function createMemoryInventoryRepository(
+  rules: InventoryRules,
+  options: MemoryInventoryOptions = {},
+): MemoryInventoryRepository {
+  const quests = options.quests ?? createMemoryQuestStore();
   const characters = new Map<string, StoredCharacter>();
   const forgotten = new Set<string>();
   const ledger: MemoryLedgerRow[] = [];
@@ -174,6 +184,10 @@ export function createMemoryInventoryRepository(rules: InventoryRules): MemoryIn
         if (input.lootKey !== undefined && lootKeys.has(input.lootKey)) {
           return { ok: false, reason: 'already_claimed' };
         }
+        const { quest } = input;
+        if (quest && quests.done.get(input.characterId)?.has(memoryQuestKey(quest))) {
+          return { ok: false, reason: 'already_claimed' };
+        }
         const result = applyInventoryOps(entry.snapshot, input.ops, applyOptions());
         if (!result.ok) {
           return {
@@ -184,6 +198,16 @@ export function createMemoryInventoryRepository(rules: InventoryRules): MemoryIn
         }
         const txId = randomUUID();
         if (input.lootKey !== undefined) lootKeys.add(input.lootKey);
+        if (quest) {
+          let done = quests.done.get(input.characterId);
+          if (!done) {
+            done = new Map();
+            quests.done.set(input.characterId, done);
+          }
+          const { questId, period, xp, sp } = quest;
+          done.set(memoryQuestKey(quest), { questId, period, xp, sp, xpApplied: false });
+          quests.active.get(input.characterId)?.delete(questId);
+        }
         entry.snapshot = result.snapshot;
         characters.set(input.characterId, entry);
         appendLedger(result.ledger, {

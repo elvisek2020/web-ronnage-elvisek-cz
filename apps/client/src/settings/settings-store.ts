@@ -16,7 +16,8 @@
  *
  * M4.8.1 (still settings v4, the action is additive): a stored record with bindings but without
  * `chat_toggle` gets H only when no other stored action uses H (`migrateChatToggleBinding`).
- * M5 adds `pickup` (G) and `inventory` (I) the same way (`ADDITIVE_ACTIONS`).
+ * M5 adds `pickup` (G) and `inventory` (I) the same way (`ADDITIVE_ACTIONS`), M6.1 `quest_journal`
+ * (J).
  *
  * Settings v5 (M5 + M7, one bump, docs/milestones/M7.md §9.3 and §15): besides the M5 additive
  * actions above, the M7 actions `hotbar_1`…`hotbar_5`, `target_attacker` and `skill_book` get
@@ -284,7 +285,12 @@ interface SalvagedControls {
  * v5 bump shared with M7): a stored record without them gets each default key only when it is
  * free, whatever its version.
  */
-const ADDITIVE_ACTIONS: readonly KeyActionId[] = ['chat_toggle', 'pickup', 'inventory'];
+const ADDITIVE_ACTIONS: readonly KeyActionId[] = [
+  'chat_toggle',
+  'pickup',
+  'inventory',
+  'quest_journal', // M6.1: J
+];
 
 /** The M4.6 movement actions that did not exist before settings v3. */
 const V3_MOVE_ACTIONS: readonly KeyActionId[] = [

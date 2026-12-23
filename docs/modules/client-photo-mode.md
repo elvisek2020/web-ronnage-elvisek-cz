@@ -44,6 +44,7 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 - `figure=walk|idle|run` postaví postavu hráče (kód postav ze hry, modely podle kvality) na
   (x, z) čelem ve směru `look`; při chůzi a běhu jde a kamera ji sleduje. S postavou platí
   i pravidlo budov z M4.14 (`CameraRig.setWalls`) jako ve hře, bez ní si záběry drží kompozici.
+- `quest=<objekt>` a `point=<n>` (M6.1): předmět úkolu na všech svých místech, kamera na daném bodě.
 - `people=1` (M6) postaví do scény obyvatele zóny s pracovišti; `npc=<jméno>` (např. `smith_radim`)
   udělá totéž a podívá se na něj zepředu (výchozí `dist=9`, `tilt=20`, `h=1`; `look`, `x`, `z` mají
   přednost), `talk=1` ho nechá mluvit. Jmenovky v záběru nejsou.

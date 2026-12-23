@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import type { NPC_CLIENT_MESSAGE_SCHEMAS } from './npc';
+import type { QUEST_CLIENT_MESSAGE_SCHEMAS } from './quests';
 
 /** Paper-doll slots; must equal `EQUIP_SLOTS` of @ronnage/content-schema (content-build checks). */
 export const EQUIP_SLOTS = [
@@ -112,12 +113,16 @@ export const INVENTORY_MUTATION_RATE_LIMIT = {
     'shop_buy',
     'shop_sell',
     'shop_buyback',
+    // M6.1 (quests.ts): so is a hand-in.
+    'quest_turn_in',
   ],
 } as const satisfies {
   perSecond: number;
   burst: number;
   types: readonly (
-    keyof typeof INVENTORY_CLIENT_MESSAGE_SCHEMAS | keyof typeof NPC_CLIENT_MESSAGE_SCHEMAS
+    | keyof typeof INVENTORY_CLIENT_MESSAGE_SCHEMAS
+    | keyof typeof NPC_CLIENT_MESSAGE_SCHEMAS
+    | keyof typeof QUEST_CLIENT_MESSAGE_SCHEMAS
   )[];
 };
 

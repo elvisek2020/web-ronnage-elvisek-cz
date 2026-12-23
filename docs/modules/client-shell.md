@@ -694,6 +694,7 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   (`listenerYaw` z `main.ts` = `world.rig.currentYaw`, ±0,8). Nejvýš `max_voices_per_sfx` hlasů
   jednoho zvuku najednou. Vlastní smrt hraje jen `player_death` (ne `death`). Krátký zvuk, jehož
   soubor se teprve načítá, se zahodí (efekty se načítají hned po odemčení).
+  M6.1: `quest_accept|progress|complete|chapter`; `levelUp()` čeká na konec melodie splněného úkolu.
   UI: klik, najetí na velké položky nabídky, otevření a zavření nabídky; `level_up`,
   `player_death`.
 - Soubory: `content/audio.yaml` (id → cesta pod `apps/client/public/audio/`, hlasitost 0–1,

@@ -59,10 +59,14 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
 
 ## Prvky HUD (`travel-ui.ts`, `travel.css`)
 
-- **Panel cestovního kamene** vpravo pod minimapou, jen když postava stojí u objeveného kamene
+- **Panel cestovního kamene** vpravo pod minimapou (od M6.1 první v pravém sloupci `.hud__right`, pod ním
+  řádek prvního sledovaného úkolu), jen když postava stojí u objeveného kamene
   (a nesesílá): seznam všech kamenů zóny (objevené jsou tlačítka s doporučenými úrovněmi kraje,
   neobjevené ztlumené, „Jsi tady“), řádek nabíjení s odpočtem (tlačítka jsou pak vypnutá)
   a tlačítko „Mapa světa (M)“ (po kliknutí myší si nenechá fokus, jako tlačítka oken). Řádek nabíjení je nad seznamem, aby byl vidět i na nízkém okně.
+  Objevený kámen, od kterého je nejblíž k cíli sledovaného úkolu (`WorldTravelOptions.questGoal`, `nearestTo`), nese jeho
+  značku. V nízkém sloupci (místo 300–341 px, např. 1280 × 720) dá tlačítko mapy místo řádku úkolu, klávesa a tlačítko mapy
+  jsou vidět hned pod ním.
 - **Šířka panelu (M4.13):** 23,5 % místní šířky HUD (`--hud-width`), nejméně 184 a nejvýš 300 px,
   takže od okna 1280 px při měřítku 1 je každý kámen i nadpis na jednom řádku; v užším HUD se stav
   zalomí pod název. **Jediné pravidlo pro otevřená okna:** s otevřenou knihou dovedností (vpravo
@@ -90,8 +94,8 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
 - **Závoj obrazovky**: během sesílání pulzující tyrkysová vinětace, při příchodu krátký záblesk.
 - **Oznámení objevu** nahoře uprostřed: otáčející se runový kruh s kamenem, „OBJEV“, název
   v Cinzelu se zlatým přechodem, věta podle druhu (kámen tyrkysově, místo a vyhlídka zlatě);
-  fronta, 4,6 s na jedno. Stojí pod nápisem oblasti (`--area-banner-top` a `--area-banner-h`
-  v `nav.css`; vstup na místo ukáže oboje), v nízkém okně nejníž nad spodním celkem a během
+  4,6 s na jedno. Od M6.1 čeká na řadu ve společné frontě s cedulí oblasti a splněnými úkoly
+  (`announceDiscovery`, [client-quests.md](client-quests.md)) a stojí nahoře nad postavou, v nízkém okně nejníž nad spodním celkem a během
   invaze bez kruhu, aby se vešlo.
 - Respektuje `prefers-reduced-motion` (žádné animace, záblesk vypnutý).
 

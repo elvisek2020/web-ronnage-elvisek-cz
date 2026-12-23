@@ -106,6 +106,7 @@ describe('housekeeping runOnce', () => {
       playerReportsDeleted: 7,
       telemetryHeatDeleted: 0,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
     expect(fakes.bugCalls.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 90 * DAY_MS]);
     expect(fakes.resetCalls.map((d) => d.getTime())).toEqual([
@@ -124,6 +125,7 @@ describe('housekeeping runOnce', () => {
       resetTokensDeleted: 2,
       playerReportsDeleted: 7,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
   });
 
@@ -144,6 +146,7 @@ describe('housekeeping runOnce', () => {
       playerReportsDeleted: 0,
       telemetryHeatDeleted: 0,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
     expect(fakes.resetCalls).toHaveLength(1);
     expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
@@ -163,6 +166,7 @@ describe('housekeeping runOnce', () => {
       playerReportsDeleted: 0,
       telemetryHeatDeleted: 0,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
     expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(2);
 
@@ -175,6 +179,7 @@ describe('housekeeping runOnce', () => {
       playerReportsDeleted: 0,
       telemetryHeatDeleted: 0,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
     expect(fakes.bugCalls).toHaveLength(3);
     expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(3);
@@ -243,6 +248,7 @@ describe('housekeeping runOnce', () => {
       playerReportsDeleted: 0,
       telemetryHeatDeleted: 0,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
     expect(await counterValue(broken.metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
   });
@@ -294,6 +300,7 @@ describe('housekeeping telemetry_heat step (P1.2)', () => {
       playerReportsDeleted: 0,
       telemetryHeatDeleted: 12,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
     expect(cutoffs.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 90 * DAY_MS]);
     expect(await counterValue(metrics, 'housekeepingDeleted', { kind: 'telemetry_heat' })).toBe(12);
@@ -335,6 +342,7 @@ describe('housekeeping telemetry_heat step (P1.2)', () => {
       playerReportsDeleted: 0,
       telemetryHeatDeleted: 0,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
     expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
     expect(lines.filter((line) => line.level === 50).at(-1)).toMatchObject({
@@ -383,11 +391,13 @@ describe('housekeeping loot claims (M5)', () => {
       playerReportsDeleted: 0,
       telemetryHeatDeleted: 0,
       lootClaimsDeleted: 12,
+      questContractsDeleted: 0,
     });
     expect(calls.map((d) => d.getTime())).toEqual([TEST_EPOCH_MS - 7 * DAY_MS]);
     expect(await counterValue(metrics, 'housekeepingDeleted', { kind: 'loot_claim' })).toBe(12);
     expect(lines.find((line) => line.msg === 'housekeeping deleted stale rows')).toMatchObject({
       lootClaimsDeleted: 12,
+      questContractsDeleted: 0,
     });
   });
 
@@ -400,6 +410,7 @@ describe('housekeeping loot claims (M5)', () => {
     await expect(housekeeping.runOnce()).resolves.toMatchObject({
       bugReportsDeleted: 2,
       lootClaimsDeleted: 0,
+      questContractsDeleted: 0,
     });
     expect(await counterValue(metrics, 'housekeepingRuns', { result: 'error' })).toBe(1);
     expect(lines.filter((line) => line.level === 50).at(-1)).toMatchObject({
@@ -505,5 +516,29 @@ describe('housekeeping schedule', () => {
     expect(() => start({ intervalMs: 0 })).toThrow(RangeError);
     expect(() => start({ retentionDays: 0 })).toThrow(RangeError);
     expect(() => start({ playerReportRetentionDays: 0 })).toThrow(RangeError);
+  });
+});
+
+describe('housekeeping daily contracts (M6.1)', () => {
+  it('deletes paid contracts older than QUEST_DAILY_RETENTION_DAYS by their day', async () => {
+    const days: string[] = [];
+    const { housekeeping, metrics } = start({
+      quests: {
+        deleteContractsBefore(day) {
+          days.push(day);
+          return Promise.resolve(4);
+        },
+      },
+      questDailyRetentionDays: 30,
+    });
+    await expect(housekeeping.runOnce()).resolves.toMatchObject({ questContractsDeleted: 4 });
+    expect(days).toEqual([new Date(TEST_EPOCH_MS - 30 * DAY_MS).toISOString().slice(0, 10)]);
+    expect(await counterValue(metrics, 'housekeepingDeleted', { kind: 'quest_contract' })).toBe(4);
+  });
+
+  it('needs a retention', () => {
+    expect(() => start({ quests: { deleteContractsBefore: () => Promise.resolve(0) } })).toThrow(
+      RangeError,
+    );
   });
 });

@@ -1,0 +1,13 @@
+# M6.1 (ADR 0049, docs/milestones/M6.1.md §2): placed by zones/greenhollow.yaml `npcs`.
+id: npc.reeve_matej
+name_key: npc.reeve_matej.name
+role: keeper
+role_key: npc.reeve_matej.role
+look:
+  outfit: ranger
+  color: '#8a6a3f'
+  appearance:
+    { body: sturdy, skin: fair, hair: none, hair_color: ash, beard: full, outfit_color: wine }
+idle: stand
+kit: none
+dialogue: dialogue.reeve_matej

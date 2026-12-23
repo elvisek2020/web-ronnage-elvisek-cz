@@ -4,12 +4,14 @@
  * become dots, so the map never shows more than the 3D view could.
  */
 import type { ConBandRules, NpcRole } from '@ronnage/content-schema';
-import { conBand } from '@ronnage/shared';
+import { conBand, type QuestMarkKind } from '@ronnage/shared';
+import { shownMetres } from '../../quests/quest-target';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { clampToRadius, distance, projectToCircle, type CircleView } from './geometry';
 import {
   CON_COLORS,
   DESTINATION_COLOR,
+  GOAL_COLOR,
   PERSON_COLOR,
   PIN_COLOR,
   PLAYER_COLOR,
@@ -34,10 +36,11 @@ export interface MarkEntity {
 
 /**
  * M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey), M4.15 `flag` (where
- * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc).
+ * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc),
+ * M6.1 `quest` (a quest mark: on a person instead of the role, or the goal of the tracked quest).
  */
 export type MarkShape =
-  'diamond' | 'circle' | 'triangle' | 'pin' | 'town' | 'waystone' | 'flag' | 'person';
+  'diamond' | 'circle' | 'triangle' | 'pin' | 'town' | 'waystone' | 'flag' | 'person' | 'quest';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -48,6 +51,8 @@ export interface MarkStyle {
   ring: boolean;
   /** M6, shape `person`: which drawing (`role-icons.ts`). */
   role?: NpcRole;
+  /** M6.1, shape `quest`: which drawing (`paintQuestMark`). */
+  quest?: QuestMarkKind;
 }
 
 /** Shape and colour of an entity dot: players blue diamonds, mobs by difficulty, aggressive = ▲. */
@@ -93,6 +98,10 @@ export interface CircleMarkOptions {
   waystones?: ReadonlyArray<{ id: string; x: number; z: number; known: boolean }>;
   /** M6: the people of the zone (npc guide); inside the circle only, never on the rim. */
   people?: ReadonlyArray<{ id: string; x: number; z: number; role: NpcRole }>;
+  /** M6.1: quest marks of people, by id: they stand in place of the role. */
+  questMarks?: ReadonlyMap<string, QuestMarkKind>;
+  /** M6.1: the first goal of the tracker the character is not at (on the rim with its distance, else on the map). */
+  goal?: { x: number; z: number; kind: QuestMarkKind; metres: number } | null;
   /** M4.15: where the character is walking to (gold flag, on the rim with its distance). */
   destination?: { x: number; z: number } | null;
 }
@@ -153,11 +162,21 @@ export function spreadPeople(
   }
 }
 
+/** M6.1: a person on a map: the quest mark says more than the role. */
+export const personStyle = (
+  role: NpcRole,
+  quest: QuestMarkKind | undefined,
+): Pick<MarkStyle, 'shape' | 'role' | 'quest'> =>
+  quest ? { shape: 'quest', quest } : { shape: 'person', role };
+
+/** M6.1: rim inset of the goal of a quest (its drawing is 20 px wide). */
+const GOAL_INSET_PX = 12;
+
 /** M4.15: rim inset of the destination flag (its cloth stands above the point). */
 const FLAG_INSET_PX = 14;
 
 /**
- * Marks of a round map in draw order (town, pin, entities, target, destination last): entities
+ * Marks of a round map in draw order (town, pin, people, entities, quests, target, destination last): entities
  * outside the circle are left out; the town, the pin and the destination stick to the rim.
  */
 export function circleMarks(
@@ -203,9 +222,8 @@ export function circleMarks(
   for (const { id, role, sx, sy } of people) {
     marks.push({
       key: id,
-      shape: 'person',
       color: PERSON_COLOR,
-      role,
+      ...personStyle(role, options.questMarks?.get(id)),
       faded: false,
       ring: false,
       sx,
@@ -213,6 +231,31 @@ export function circleMarks(
       clamped: false,
     });
   }
+  if (options.goal) {
+    const { kind, metres } = options.goal;
+    const offset = projectToCircle(view, options.goal.x, options.goal.z);
+    const at = clampToRadius(offset.sx, offset.sy, Math.max(0, view.radiusPx - GOAL_INSET_PX));
+    // A person with a mark stands there already.
+    const known = marks.some(
+      ({ shape, sx, sy }) =>
+        shape === 'quest' && Math.hypot(sx - offset.sx, sy - offset.sy) < PEOPLE_CLEAR_PX,
+    );
+    // Inside its area there is nothing to point at.
+    if (at.clamped || (metres > 0 && !known)) {
+      marks.push({
+        key: 'goal',
+        shape: 'quest',
+        color: GOAL_COLOR,
+        quest: kind,
+        faded: false,
+        ring: false,
+        ...at,
+        ...(options.destination ? {} : { distanceM: shownMetres(metres) }),
+      });
+    }
+  }
+  // M6.1: creatures lie over the people, but never over what a quest marks.
+  const quests = marks.filter(({ shape }) => shape === 'quest');
   let target: CircleMark | null = null;
   for (const entity of entities) {
     const { sx, sy } = projectToCircle(view, entity.x, entity.z);
@@ -228,6 +271,8 @@ export function circleMarks(
     if (style.ring) target = mark;
     else marks.push(mark);
   }
+  const under = marks.filter(({ shape }) => shape !== 'quest');
+  marks.splice(0, marks.length, ...under, ...quests);
   if (target) marks.push(target);
   if (options.destination) {
     const { x, z } = options.destination;

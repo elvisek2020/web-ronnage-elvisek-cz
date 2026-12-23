@@ -1,9 +1,15 @@
 import type { CharacterRepository, SaveCharacterResult } from '../characters/types';
+import type { QuestRowKey } from '../characters/quests';
 import type { Logger } from '../logger';
 import type { ServerMetrics } from '../metrics';
 
 /** `ronnage_character_saves_total{trigger}` label values. */
-export type SaveTrigger = 'leave' | 'autosave' | 'shutdown';
+export type SaveTrigger =
+  | 'leave'
+  | 'autosave'
+  | 'shutdown'
+  /** M6.1: a hand-in paid XP; started in `afterStep`, never inside a progression event. */
+  | 'quest';
 type SaveResultLabel = 'ok' | 'conflict' | 'error';
 
 /** The part of a character the zone room persists (M3: HP/MP; M4: level, XP, SP). */
@@ -18,6 +24,11 @@ export interface CharacterSnapshot {
   readonly level: number;
   readonly xp: number;
   readonly sp: number;
+  /**
+   * M6.1 (M6.1.md §7.3 rule 1): the completions whose XP is inside `level`/`xp`/`sp` and not yet marked
+   * in the DB, read in the same synchronous call as those numbers.
+   */
+  readonly questXp?: readonly QuestRowKey[];
 }
 
 interface SaveSlot {
@@ -75,12 +86,15 @@ export class CharacterSaver {
   /**
    * Queues a save; resolves when it finished (successfully or not) with the character's record
    * version as this room knows it afterwards (the written version, or the expected one on failure).
+   * M6.1: `onStored` runs once when the snapshot was committed, before the promise resolves (the
+   * XP marks of the hand-ins it carried).
    */
   save(
     characterId: string,
     snapshot: CharacterSnapshot,
     trigger: SaveTrigger,
     leftWorld: boolean,
+    onStored?: () => void,
   ): Promise<number> {
     let slot = this.slots.get(characterId);
     if (!slot) {
@@ -96,6 +110,7 @@ export class CharacterSaver {
       this.metrics.characterSaves.inc({ trigger, result: resultLabel(outcome) });
       if (outcome.ok) {
         current.version = outcome.version;
+        onStored?.();
         return;
       }
       this.log.error(

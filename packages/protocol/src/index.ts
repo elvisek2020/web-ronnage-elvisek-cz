@@ -25,3 +25,5 @@ export * from './super-mode';
 export * from './route';
 // M6 (docs/milestones/M6.md §8): NPC dialogue and shops.
 export * from './npc';
+// M6.1 (docs/milestones/M6.1.md §8): quests and daily contracts.
+export * from './quests';

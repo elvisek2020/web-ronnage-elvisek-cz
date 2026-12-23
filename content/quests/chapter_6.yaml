@@ -1,0 +1,78 @@
+# M6.1 main line, chapter 6. Generated from the design source; edit by hand from now on.
+chapters:
+  - { id: ninth_voice, order: 6 }
+quests:
+  - id: quest.ash_in_wind
+    category: main
+    chapter: ninth_voice
+    min_level: 16
+    giver: npc.warden_drahomira
+    requires: { quests: [quest.great_arch], or_level: 17 }
+    stages:
+      - objectives:
+          - { id: a, kind: waystone, waystone: hlaska }
+          - { id: b, kind: kill, mobs: [mob.ember_hound], count: 10 }
+    rewards:
+      xp: 13000
+      sp: 1083
+      currency: 445
+      items: [{ item: item.grand_healing_draught, qty: 2 }]
+
+  - id: quest.burning_cores
+    category: main
+    chapter: ninth_voice
+    min_level: 17
+    giver: npc.warden_drahomira
+    requires: { quests: [quest.ash_in_wind] }
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.ember_core, count: 10 }
+    rewards:
+      xp: 16000
+      sp: 1333
+      currency: 550
+      items: [{ item: item.grand_healing_draught, qty: 2 }, { item: item.grand_mana_tonic, qty: 1 }]
+
+  - id: quest.black_watch
+    category: main
+    chapter: ninth_voice
+    min_level: 18
+    giver: npc.warden_drahomira
+    requires: { quests: [quest.burning_cores] }
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.ash_foreman], count: 1 }
+      - objectives:
+          - { id: b, kind: use, object: watch_beacon, count: 1 }
+    rewards:
+      xp: 19500
+      sp: 1625
+      currency: 630
+      items: [{ item: item.grand_healing_draught, qty: 3 }]
+
+  - id: quest.ninth_voice
+    category: main
+    chapter: ninth_voice
+    min_level: 19
+    giver: npc.warden_drahomira
+    turn_in: npc.reeve_matej
+    requires: { quests: [quest.black_watch] }
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: ash_cauldron }
+          - {
+              id: b,
+              kind: kill,
+              mobs:
+                [mob.ember_hound, mob.slag_boar, mob.ash_crawler, mob.ash_foreman, mob.ash_lord],
+              count: 6,
+            }
+      - objectives:
+          - { id: c, kind: use, object: cauldron_heart, count: 3 }
+      - objectives:
+          - { id: d, kind: talk, npc: npc.warden_drahomira }
+    rewards:
+      xp: 23500
+      sp: 1958
+      currency: 1565
+      choice: [item.ninth_voice_mace, item.ninth_voice_staff]

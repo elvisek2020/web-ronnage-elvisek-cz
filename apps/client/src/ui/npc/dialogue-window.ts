@@ -41,6 +41,8 @@ import {
 /** All words of a text are readable after this long (ms). */
 const WORDS_MS = 600;
 const WORD_STEP_MS = 40;
+/** `npc_text.<person>.first`: the words of the first meeting (`.again` = every later one). */
+const FIRST_WORDS = /\.first$/;
 /** Up to so many answers grow to fill the plate of a large room. */
 const FEW_ROWS = 4;
 
@@ -52,6 +54,8 @@ export interface DialogueWindowOptions {
   /** A row of the node was picked (option id). */
   choose: (optionId: string) => void;
   close: () => void;
+  /** False while the player writes a text elsewhere (chat): the window leaves the focus there. */
+  mayFocus: () => boolean;
 }
 
 export interface DialogueWindow {
@@ -61,6 +65,8 @@ export interface DialogueWindow {
   key(event: KeyboardEvent): KeyUse;
   /** `Esc`: an open page of the extension first; false = nothing to close inside. */
   escape(): boolean;
+  /** The window leaves the screen. */
+  destroy(): void;
 }
 
 const wordsOf = (text: TalkRow['text'], t: Translate): string =>
@@ -101,6 +107,13 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   );
 
   let shown: NpcDialogueMessage | null = null;
+  /** Back from a page (an offer, a finished quest): nobody introduces themselves twice. */
+  const greetingAgain = (): string => {
+    const key = shown?.textKey ?? '';
+    const again = key.replace(FIRST_WORDS, '.again');
+    const text = t(again);
+    return text === again ? t(key) : text;
+  };
   let rows: HTMLButtonElement[] = [];
   let digits: HTMLButtonElement[] = [];
   let page: { keys: (event: KeyboardEvent) => boolean } | null = null;
@@ -112,10 +125,17 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
       digits = [];
       setKids(body, element);
       root.dataset.page = 'extension';
-      if (!element.contains(document.activeElement)) focusOn(root, false);
+      if (!element.contains(document.activeElement)) host.focus(root);
     },
-    closePage() {
-      if (page) drawGreeting(true);
+    closePage(say) {
+      if (page || say !== undefined) drawGreeting(options.mayFocus(), say ?? greetingAgain());
+    },
+    refresh() {
+      if (!page) refreshRows();
+    },
+    leave: options.close,
+    focus(element) {
+      if (options.mayFocus()) focusOn(element, false);
     },
   };
 
@@ -151,25 +171,47 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     return button;
   }
 
-  function drawGreeting(takeFocus: boolean): void {
+  let model = '';
+  let choices: HTMLOListElement | null = null;
+  let fade = () => {};
+
+  /** Fills the list with the rows of now; false = nothing changed. */
+  function drawRows(): boolean {
+    if (!shown || !choices) return false;
+    const next = talkRows(shown, extension.rows(person.id), options.heard);
+    const key = JSON.stringify(next);
+    if (key === model) return false;
+    model = key;
+    rows = next.map(rowView);
+    digits = rows.filter((_, index) => next[index]?.digit != null);
+    setKids(
+      choices,
+      rows.map((row) => h('li', '', {}, row)),
+    );
+    choices.classList.toggle('is-few', rows.length <= FEW_ROWS);
+    fade();
+    return true;
+  }
+
+  /** The focus stays on its row, or goes to the first one when that is gone. */
+  function refreshRows(): void {
+    const focused = rows.find((row) => row === document.activeElement);
+    if (!drawRows() || !focused) return;
+    focusOn(rows.find((row) => row.dataset.row === focused.dataset.row) ?? digits[0], false);
+  }
+
+  function drawGreeting(takeFocus: boolean, say?: string): void {
     if (!shown) return;
     page = null;
     delete root.dataset.page;
     root.dataset.node = shown.node;
-    const model = talkRows(shown, extension.rows(person.id), options.heard);
-    rows = model.map(rowView);
-    digits = rows.filter((_, index) => model[index]?.digit != null);
-    const list = h(
-      'ol',
-      'dlg-choices',
-      {},
-      rows.map((row) => h('li', '', {}, row)),
-    );
-    list.classList.toggle('is-few', rows.length <= FEW_ROWS);
-    const text = bindShort(t(shown.textKey));
+    model = '';
+    choices = h('ol', 'dlg-choices');
+    fade = scrollFade(choices);
+    const text = bindShort(say ?? t(shown.textKey));
     setText(live, text);
-    setKids(body, paper('dlg-paper dlg-paper--say', spoken(text)), list);
-    scrollFade(list)();
+    setKids(body, paper('dlg-paper dlg-paper--say', spoken(text)), choices);
+    drawRows();
     if (takeFocus) focusOn(digits[0] ?? rows[0]);
   }
 
@@ -181,15 +223,18 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     row?.scrollIntoView({ block: 'nearest' });
   }
 
+  const detach = extension.attach?.(person.id, host);
+
   return {
     element: root,
+    destroy: () => detach?.(),
     show(dialogue, takeFocus) {
       shown = dialogue;
       drawGreeting(takeFocus);
     },
     escape() {
       if (!page) return false;
-      drawGreeting(true);
+      drawGreeting(true, greetingAgain());
       return true;
     },
     key(event) {

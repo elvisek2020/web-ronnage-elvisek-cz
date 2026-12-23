@@ -1,0 +1,368 @@
+/*
+ * M6.1 (docs/milestones/M6-UI.md §8): quest offer, hand-in and the words of a finished talk inside the
+ * dialogue frame of M6 (ui/npc/npc-dialogue.css). The frame never changes its size: a long text
+ * scrolls on the leaf, the buttons stay where they are.
+ */
+.dlg-page {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(var(--gap) * 0.9);
+  min-height: 0;
+}
+.dlg-paper--quest {
+  flex: 1;
+}
+.dlg-paper--quest .rl-paper__body {
+  gap: 0.55em;
+  padding: 1.25em 1.3em 0.85em 1.5em;
+}
+.dlg-quest__scroll {
+  flex: 1;
+  min-height: 0;
+  padding-right: 0.5em;
+  overscroll-behavior: contain;
+}
+.rl-scroll > :nth-last-child(2):is(.dlg-quest, .dlg-text) {
+  margin-bottom: 0;
+}
+.dlg-quest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(11.5em, 14em);
+  gap: 1.4em;
+  min-height: 100%;
+}
+.dlg-quest__side {
+  padding-left: 1.2em;
+  border-left: 1px solid var(--rl-ink-line);
+}
+.dlg-quest__main .rl-ink-title {
+  font-size: 1.5em;
+}
+.dlg-text--quest {
+  margin-top: 0.3em;
+  font-size: 1.08em;
+}
+.dlg-goals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1.4em;
+  margin: 0.6em 0 0;
+  padding: 0.5em 0 0;
+  border-top: 1px solid var(--rl-ink-line);
+  list-style: none;
+}
+.dlg-goals li {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  font-weight: 700;
+}
+.dlg-goals .is-hand-in {
+  color: var(--rl-ink-2);
+}
+.dlg-goals .is-hand-in .goal__pip {
+  border-style: dashed;
+}
+.dlg-quest__choice {
+  display: grid;
+  gap: 0.3em;
+  margin-top: 0.6em;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--rl-ink-line);
+}
+.dlg-quest__choice small {
+  color: var(--rl-ink-2);
+}
+.dlg-quest__pieces {
+  --slot: 34px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.dlg-paper--heard .dlg-text {
+  margin-top: 0.5em;
+  font-size: 1.24em;
+}
+
+/* The next step under the words of the person. */
+.dlg-next {
+  flex: none;
+}
+.dlg-next__row {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  padding: 0.35em 0.6em;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgb(122 85 20 / 20%), rgb(122 85 20 / 4%));
+}
+.dlg-next .qm {
+  width: 2.5em;
+  height: 2.5em;
+}
+.dlg-next__row p {
+  margin: 0;
+}
+.dlg-next__row b {
+  display: block;
+  font-size: 1.12em;
+  line-height: 1.2;
+}
+.dlg-next__row span {
+  color: var(--rl-ink-2);
+}
+
+/* --- hand-in with a choice ------------------------------------------------------------------------ */
+.dlg-choice {
+  flex: none;
+}
+.has-pick .rl-ink-h {
+  margin-bottom: 0.35em;
+}
+.has-pick .dlg-quest__side .rl-rewards {
+  display: flex;
+  flex-wrap: wrap;
+}
+.has-pick .dlg-quest__side .rl-ink-h {
+  display: none;
+}
+.dlg-pick {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 0.6em;
+}
+.pick-card {
+  position: relative;
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0.45em 0.6em;
+  border: 2px solid rgb(74 55 28 / 45%);
+  border-radius: 5px;
+  background: rgb(255 250 232 / 34%);
+  color: var(--rl-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
+}
+/* Under the pointer or the focus a card is only outlined: bright, gold and ticked is the picked one. */
+.pick-card:hover {
+  border-color: rgb(74 55 28 / 78%);
+}
+.pick-card[aria-checked='true'] {
+  border-color: #7a5514;
+  background: rgb(255 251 236 / 80%);
+  box-shadow:
+    0 0 0 2px #d9b45a,
+    0 3px 9px rgb(60 38 8 / 40%);
+}
+.pick-card .rl-slot {
+  --slot: 44px;
+}
+.pick-card__text {
+  display: grid;
+  flex: 1;
+  gap: 0.1em;
+  min-width: 0;
+}
+.pick-card__text b {
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.pick-card .rl-chip {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pick-card .rl-key {
+  border-color: rgb(74 55 28 / 60%);
+  background: rgb(74 55 28 / 12%);
+  color: var(--rl-ink);
+}
+.pick-card__tick {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #7a5514;
+  color: #fff2cd;
+  opacity: 0;
+}
+.pick-card__tick .rl-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3.2;
+}
+.pick-card[aria-checked='true'] .pick-card__tick {
+  opacity: 1;
+}
+.rl-paper .rl-better {
+  border-color: rgb(28 74 37 / 55%);
+}
+.dlg-pick--many {
+  gap: 0.4em;
+}
+.dlg-pick--many .pick-card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.25em;
+  padding: 0.4em 0.2em;
+  text-align: center;
+}
+.dlg-pick--many .pick-card .rl-key {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+}
+.dlg-pick--many .pick-card__text {
+  justify-items: center;
+}
+/* Three or more in a row: the arrow and the number say it, the word has no room. */
+.pick-card:nth-last-child(n + 3) .rl-better,
+.pick-card:nth-last-child(n + 3) ~ .pick-card .rl-better {
+  display: none;
+}
+
+/* --- buttons under the leaf ------------------------------------------------------------------------ */
+.dlg-actions {
+  display: flex;
+  flex: none;
+  gap: 0.6em;
+  align-items: center;
+  min-width: 0;
+}
+.dlg-actions [hidden] {
+  display: none;
+}
+.dlg-actions .rl-btn--primary {
+  min-width: 12em;
+}
+/* Off on iron: the ink of the leaf would not be readable here. */
+.dlg-actions .rl-btn--primary[aria-disabled='true'] {
+  border-color: var(--rl-line-2);
+  background: rgb(0 0 0 / 34%);
+  color: var(--rl-fg-2);
+}
+.dlg-actions__reason {
+  flex: 1;
+  min-width: 0;
+  color: var(--rl-down);
+  font-weight: 700;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+.dlg-actions__keys {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  margin-left: auto;
+  color: var(--rl-fg-3);
+  font-size: var(--fs-s);
+  white-space: nowrap;
+}
+.dlg-actions__keys .rl-key:not(:first-child) {
+  margin-left: 0.6em;
+}
+.dlg-actions__keys .rl-key {
+  font-size: 0.84em;
+}
+
+@container rl-room (max-height: 760px) {
+  .dlg-pick--many .pick-card .rl-slot {
+    --slot: 38px;
+  }
+  .dlg-pick--many .pick-card__text .rl-chip {
+    display: none;
+  }
+  .has-pick .dlg-quest__main .rl-ink-title {
+    font-size: 1.32em;
+  }
+  .dlg-paper--quest.has-pick .rl-paper__body {
+    gap: 0.45em;
+    padding-block: 1.05em 0.6em;
+  }
+}
+@container rl-room (min-width: 1500px) and (min-height: 780px) {
+  .dlg-paper--quest .rl-paper__body {
+    padding: 1.5em 1.7em 1.1em 2em;
+  }
+  .dlg-quest {
+    grid-template-columns: minmax(0, 1fr) 15.5em;
+    gap: 2em;
+  }
+  .dlg-quest__main .rl-ink-title {
+    font-size: 1.7em;
+  }
+  .has-pick .dlg-quest__main .rl-ink-title {
+    font-size: 1.5em;
+  }
+  .dlg-quest .rl-rewards .rl-slot {
+    --slot: 44px;
+  }
+  .pick-card .rl-slot {
+    --slot: 52px;
+  }
+  .dlg-quest__pieces {
+    --slot: 40px;
+  }
+}
+@container rl-room (max-width: 1000px) {
+  .dlg-paper--quest .rl-paper__body {
+    gap: 0.5em;
+    padding: 1em 0.8em 0.7em 1.1em;
+  }
+  .dlg-quest {
+    grid-template-columns: minmax(0, 1fr) 11em;
+    gap: 0.9em;
+  }
+  .has-pick .dlg-quest {
+    grid-template-columns: minmax(0, 1fr) 9em;
+  }
+  .dlg-quest__side {
+    padding-left: 0.8em;
+  }
+  .dlg-actions__keys {
+    display: none;
+  }
+  .dlg-actions .rl-btn--primary {
+    min-width: 10em;
+  }
+  .dlg-quest__main .rl-ink-title {
+    font-size: 1.32em;
+  }
+  .dlg-quest .rl-rewards {
+    gap: 0.25em;
+  }
+  .dlg-quest .rl-rewards .rl-slot {
+    --slot: 32px;
+  }
+  .dlg-quest__pieces {
+    --slot: 30px;
+  }
+  .pick-card {
+    padding: 0.3em 0.45em;
+  }
+  .pick-card .rl-slot {
+    --slot: 34px;
+  }
+  .dlg-pick--many .pick-card__text b {
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dlg-page .rl-paper {
+    animation: rl-unfold 0.24s var(--rl-ease);
+    transform-origin: 50% 0;
+  }
+}

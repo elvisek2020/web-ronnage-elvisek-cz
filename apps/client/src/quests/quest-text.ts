@@ -1,0 +1,121 @@
+/**
+ * M6.1 (docs/milestones/M6.1.md §9, §10): words of quests, contracts and their objectives, from the
+ * i18n catalog and the baked guides. Pure; names stay in the nominative, so nothing is declined.
+ */
+import {
+  objectiveTextKey,
+  questTextKey,
+  type ItemCatalog,
+  type NpcGuide,
+  type QuestObjective,
+  type QuestText,
+  type WorldGuide,
+} from '@ronnage/content-schema';
+import { areaAt, type QuestTask } from '@ronnage/shared';
+import type { MessageParams, Translate } from '../i18n/translator';
+import type { GroundPoint } from '../npc/contracts';
+import { npcsOfZone } from '../npc/npc-guide';
+import { zoneGuideOf } from '../world-guide';
+
+export interface QuestTextSource {
+  t: Translate;
+  items: Pick<ItemCatalog, 'items'> | null;
+  npcs: NpcGuide | null;
+  world: WorldGuide | null;
+  zoneId: () => string;
+}
+
+export class QuestWords {
+  constructor(private readonly source: QuestTextSource) {}
+
+  /** The text of a key, null when the catalog has none. */
+  optional(key: string, params?: MessageParams): string | null {
+    const text = this.source.t(key, params);
+    return text === key ? null : text;
+  }
+
+  name(questId: string): string {
+    return this.source.t(questTextKey(questId, 'name'));
+  }
+
+  text(questId: string, text: QuestText): string {
+    return this.source.t(questTextKey(questId, text));
+  }
+
+  person(npcId: string): string {
+    return this.source.t(`${npcId}.name`);
+  }
+
+  item(itemId: string): string {
+    const { items, t } = this.source;
+    const entry = items && Object.hasOwn(items.items, itemId) ? items.items[itemId] : undefined;
+    return t(entry?.nameKey ?? `${itemId}.name`);
+  }
+
+  /** Most precise named area of a place (`areaAt`: the first one wins), '' = none. */
+  place({ x, z }: GroundPoint): string {
+    const area = areaAt(zoneGuideOf(this.source.world, this.source.zoneId()).areas, x, z);
+    return area ? this.source.t(area.nameKey) : '';
+  }
+
+  /** Name of a zone area by its id, '' = unknown. */
+  area(areaId: string): string {
+    const { areas } = zoneGuideOf(this.source.world, this.source.zoneId());
+    const area = areas.find(({ id }) => id === areaId);
+    return area ? this.source.t(area.nameKey) : '';
+  }
+
+  /** „Promluv: Rychtář Matěj“. */
+  talkTo(npcId: string): string {
+    return this.source.t('ui.quests.talk', { name: this.person(npcId) });
+  }
+
+  /** Where a person stands, null for somebody who is not in the zone. */
+  whereIs(npcId: string): GroundPoint | null {
+    const { npcs, zoneId } = this.source;
+    return npcsOfZone(npcs, zoneId()).find((entry) => entry.id === npcId) ?? null;
+  }
+
+  /** „Kovář Radim, Lipovec“. */
+  personAtPlace(npcId: string, key = 'ui.quests.offered_by'): string {
+    const at = this.whereIs(npcId);
+    const npc = this.person(npcId);
+    const place = at ? this.place(at) : '';
+    return place === '' ? npc : this.source.t(key, { npc, place });
+  }
+
+  objective(taskId: string, objective: QuestObjective): string {
+    const own = this.optional(objectiveTextKey(taskId, objective.id));
+    if (own !== null) return own;
+    const { t } = this.source;
+    switch (objective.kind) {
+      case 'kill':
+        return t('ui.quests.kill', {
+          name: objective.mobs
+            .map((mob) => t(`${mob}.name`))
+            .reduce((a, b) => t('ui.quests.or', { a, b })),
+        });
+      case 'talk':
+        return this.talkTo(objective.npc);
+      case 'waystone': {
+        const stones = zoneGuideOf(this.source.world, this.source.zoneId()).waystones ?? [];
+        const stone = stones.find(({ id }) => id === objective.waystone);
+        return t('ui.quests.waystone', { name: stone ? t(stone.nameKey) : objective.waystone });
+      }
+      case 'deliver':
+        return t('ui.quests.deliver', { name: this.item(objective.item) });
+      // `visit` and `use` always have their own words (content-build).
+      case 'visit':
+      case 'use':
+        return this.name(taskId);
+    }
+  }
+
+  /** „Vrať se: …“, or „Ohlas se: …“ when somebody else takes the quest. */
+  goTo(task: Pick<QuestTask, 'giver' | 'turnIn'>): string {
+    return this.source.t(
+      task.turnIn === task.giver ? 'ui.quests.turn_in' : 'ui.quests.turn_in_other',
+      { name: this.person(task.turnIn) },
+    );
+  }
+}

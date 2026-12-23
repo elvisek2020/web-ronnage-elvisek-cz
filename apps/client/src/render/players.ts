@@ -117,6 +117,7 @@ export class PlayerFigures {
   private readonly fadeIns = new FadeIns();
   private selfId: number | null = null;
   private quiet = false;
+  private ownPlateHidden = false;
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
   private readonly itemCatalog: ItemCatalog | null;
@@ -206,7 +207,21 @@ export class PlayerFigures {
     if (on === this.quiet) return;
     this.quiet = on;
     ringMaterial.opacity = on ? RING_QUIET_OPACITY : RING_OPACITY;
-    for (const { label } of this.figures.values()) label.visible = !on;
+    this.showPlates();
+  }
+
+  /** M6.1: a banner stands over the own character: its name goes, everybody else keeps theirs. */
+  setOwnPlateHidden(on: boolean): void {
+    this.ownPlateHidden = on;
+    this.showPlates();
+  }
+
+  private showPlates(): void {
+    for (const [id, { label }] of this.figures) label.visible = this.plateShown(id);
+  }
+
+  private plateShown(id: number): boolean {
+    return !this.quiet && !(this.ownPlateHidden && id === this.selfId);
   }
 
   /** Every figure except the own one (it cannot be selected by clicking). */
@@ -383,7 +398,7 @@ export class PlayerFigures {
     const label = new CSS2DObject(nameplate);
     label.position.y = character.height + NAMEPLATE_GAP;
     label.center.set(0.5, 1);
-    label.visible = !this.quiet;
+    label.visible = this.plateShown(player.id);
 
     root.add(character.root, ring, label);
     root.position.set(player.x, 0, player.z);

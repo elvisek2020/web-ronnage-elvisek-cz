@@ -1,0 +1,55 @@
+import type { ContentBundle, QuestsContent, Zone } from '@ronnage/content-schema';
+import { questTaskOf, type QuestTask } from '@ronnage/shared';
+import type { EntityId, SimContext, World } from '../../core';
+import { InZone } from '../spatial';
+
+/** @internal State of the module per simulation. */
+export interface QuestsState {
+  /** Contract day; '' until the first `quests.day_changed`. */
+  day: string;
+}
+
+const states = new WeakMap<World, QuestsState>();
+
+/** @internal */
+export function questsStateOf(world: World): QuestsState {
+  let state = states.get(world);
+  if (!state) {
+    state = { day: '' };
+    states.set(world, state);
+  }
+  return state;
+}
+
+const tasks = new WeakMap<QuestsContent, Map<string, QuestTask>>();
+
+/** @internal The quest or contract with this id (`questTaskOf`, indexed once per content). */
+export function taskOf(content: ContentBundle, id: string): QuestTask | undefined {
+  const { quests } = content;
+  if (!quests) return undefined;
+  let index = tasks.get(quests);
+  if (!index) {
+    index = new Map();
+    const ids = [
+      ...quests.quests.map((quest) => quest.id),
+      ...quests.boards.flatMap((board) => board.contracts.map((contract) => contract.id)),
+    ];
+    for (const known of ids) {
+      const task = questTaskOf(quests, known);
+      if (task) index.set(known, task);
+    }
+    tasks.set(quests, index);
+  }
+  return index.get(id);
+}
+
+/** @internal The zone of an entity with InZone, when the content knows it. */
+export function zoneOf(
+  { world, content }: Pick<SimContext, 'world' | 'content'>,
+  entity: EntityId,
+): Zone | undefined {
+  const zoneId = world.get(entity, InZone)?.zoneId;
+  return zoneId !== undefined && Object.hasOwn(content.zones, zoneId)
+    ? content.zones[zoneId]
+    : undefined;
+}

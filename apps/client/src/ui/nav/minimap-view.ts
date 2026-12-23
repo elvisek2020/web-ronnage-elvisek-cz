@@ -4,12 +4,14 @@
  * arrow; below it the area label and the zoom / rotate buttons. A left click inside the circle is
  * reported as a pixel offset from the centre (the facade turns it into a world point).
  */
+import type { QuestHint } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
 import { drawMapText, drawMark, drawSelfArrow, prepareCanvas } from './draw';
-import { headingOnScreen, type CircleView } from './geometry';
+import { headingOnScreen, projectToCircle, type CircleView } from './geometry';
 import type { CircleMark } from './marks';
 import { navIcon } from './nav-icons';
+import { drawQuestArea } from './quest-draw';
 import { NORTH_COLOR, OUTSIDE_COLOR, RIM_COLOR } from './palette';
 
 export interface MinimapViewOptions {
@@ -28,6 +30,8 @@ export interface MinimapFrame {
   raster: HTMLCanvasElement | null;
   /** Metres → raster pixels. */
   rasterPxPerM: number;
+  /** M6.1: areas of the tracked quest, under the marks. */
+  areas?: readonly QuestHint[];
   /** Rotating mode: draw the north marker on the rim. */
   showNorth: boolean;
 }
@@ -44,6 +48,8 @@ export interface MinimapView {
 }
 
 const MARK_SIZE = 4;
+/** Names of places longer than this are set one step smaller. */
+const LONG_NAME = 20;
 /** Small enough that the drawings of people around it stay readable (M6). */
 const SELF_SIZE = 4.5;
 /** M4.15: the distance text stands this far inside of a flag on the rim (px). */
@@ -112,6 +118,7 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
       if (text === areaText) return;
       areaText = text;
       area.textContent = text;
+      area.classList.toggle('nav-minimap__area--long', text.length > LONG_NAME);
     },
     setZoomState(zoom, maxZoom, rotateOn) {
       zoomIn.disabled = zoom <= 0;
@@ -158,6 +165,17 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
             raster.height / frame.rasterPxPerM,
           );
           ctx.restore();
+        }
+        for (const area of frame.areas ?? []) {
+          drawQuestArea(
+            ctx,
+            area,
+            (x, z) => {
+              const at = projectToCircle({ ...view, radiusPx }, x, z);
+              return { sx: cx + at.sx, sy: cy + at.sy };
+            },
+            radiusPx / Math.max(1, view.radiusM),
+          );
         }
         for (const mark of frame.marks(radiusPx)) {
           const size = mark.shape === 'pin' || mark.shape === 'flag' ? 5 : MARK_SIZE;

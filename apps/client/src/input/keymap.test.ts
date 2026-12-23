@@ -162,7 +162,9 @@ describe('actionsByCode', () => {
     // M5: pick up the nearest drop / open the inventory.
     expect(map.get('KeyG')).toEqual(['pickup']);
     expect(map.get('KeyI')).toEqual(['inventory']);
-    expect(map.get('KeyJ')).toBeUndefined();
+    // M6.1: the window „Úkoly“.
+    expect(map.get('KeyJ')).toEqual(['quest_journal']);
+    expect(map.get('KeyU')).toBeUndefined();
   });
 
   it('lists all actions of a conflicting code and skips reserved codes', () => {

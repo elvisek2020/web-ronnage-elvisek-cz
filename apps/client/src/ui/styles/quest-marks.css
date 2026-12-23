@@ -1,0 +1,215 @@
+/*
+ * M6.1 (docs/milestones/M6-UI.md §6, §14): quest marks in the world: above the head of a person
+ * (render/quest-marks.ts), before the name of a wanted creature (render/mobs.ts) and the plate over a
+ * quest object (render/quest-objects.ts). The drawings themselves are `.qm` in ui/ledger/ledger.css.
+ */
+.npc-mark {
+  position: relative;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  transform: scale(var(--mark-scale, 1));
+  transform-origin: 50% 100%;
+  place-items: center;
+}
+
+.npc-mark[hidden] {
+  display: none;
+}
+
+.npc-mark::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 76px;
+  height: 76px;
+  margin: -38px 0 0 -38px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 214 120 / 50%),
+    rgb(255 200 90 / 14%) 40%,
+    transparent 66%
+  );
+  content: '';
+}
+
+.npc-mark .qm {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  /* The leaf hangs by its stem. */
+  transform-origin: 50% 0;
+}
+
+.npc-mark--daily::before {
+  background: radial-gradient(
+    circle,
+    rgb(127 216 207 / 48%),
+    rgb(127 216 207 / 12%) 40%,
+    transparent 66%
+  );
+}
+
+.npc-mark--ready,
+.npc-mark--ready .qm {
+  width: 48px;
+  height: 48px;
+}
+
+.npc-mark--ready::before {
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  background: radial-gradient(
+    circle,
+    rgb(255 218 130 / 62%),
+    rgb(255 200 90 / 16%) 42%,
+    transparent 66%
+  );
+}
+
+/* Whom a running story quest waits for: the outline of the story, seen from afar. */
+.npc-mark--main_run,
+.npc-mark--main_run .qm {
+  width: 42px;
+  height: 42px;
+}
+
+.npc-mark--active,
+.npc-mark--soon,
+.npc-mark--active .qm,
+.npc-mark--soon .qm {
+  width: 27px;
+  height: 27px;
+}
+
+.npc-mark--active::before,
+.npc-mark--soon::before {
+  display: none;
+}
+
+/* The mark stands over the middle of the name, whether the key pill is beside it or not. */
+.npc-plate__head--mark {
+  position: relative;
+}
+
+.npc-plate__head--mark .npc-plate__prompt {
+  position: absolute;
+  bottom: 4px;
+  left: calc(100% + 6px);
+  white-space: nowrap;
+}
+
+/* Beyond the nameplate distance only the mark is left. */
+.npc-plate--far .npc-plate__body {
+  display: none;
+}
+
+/* A creature a tracked quest wants. */
+.nameplate__wanted {
+  position: absolute;
+  top: 3px;
+  left: -16px;
+  box-sizing: border-box;
+  width: 11px;
+  height: 11px;
+  border: 1px solid #0d2a28;
+  background: linear-gradient(135deg, #c9fbf4, #5fd0c4 60%, #2f9a90);
+  box-shadow: 0 0 6px rgb(127 216 207 / 85%);
+  transform: rotate(45deg);
+}
+
+.nameplate__aggro:not([hidden]) ~ .nameplate__wanted {
+  left: -35px;
+}
+
+.nameplate__wanted[hidden] {
+  display: none;
+}
+
+/* Over a quest object: what to do there, within reach with the key. */
+.nameplate.quest-spot {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 3px 14px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, rgb(10 10 11 / 78%) 16% 84%, transparent);
+  color: #dff6f1;
+  font-family: 'RonnAge Alegreya Sans', system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.nameplate.quest-spot::before {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #0d2a28;
+  background: linear-gradient(135deg, #c9fbf4, #5fd0c4 60%, #2f9a90);
+  box-shadow: 0 0 6px rgb(127 216 207 / 85%);
+  content: '';
+  transform: rotate(45deg);
+}
+
+.nameplate.quest-spot--near {
+  padding: 3px 12px 3px 5px;
+  border: 1px solid #c29a4f;
+  border-radius: 15px;
+  background: rgb(12 12 13 / 90%);
+  color: #fff4d6;
+  text-shadow: none;
+}
+
+.nameplate.quest-spot--near::before {
+  display: none;
+}
+
+.nameplate.quest-spot--bare {
+  padding-left: 12px;
+}
+
+.nameplate.quest-spot--hover {
+  background: linear-gradient(90deg, transparent, rgb(20 62 58 / 92%) 16% 84%, transparent);
+  color: #fff;
+}
+
+.nameplate.quest-spot--near.quest-spot--hover {
+  border-color: #f1d68e;
+  background: rgb(46 35 16 / 94%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .npc-mark:not(.npc-mark--still):is(
+      .npc-mark--main,
+      .npc-mark--main_run,
+      .npc-mark--side,
+      .npc-mark--daily
+    )
+    .qm {
+    animation: npc-mark-sway 2.6s ease-in-out infinite;
+  }
+
+  .npc-mark--ready:not(.npc-mark--still)::before {
+    animation: npc-mark-glow 1.5s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes npc-mark-sway {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+
+  50% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes npc-mark-glow {
+  from {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+}

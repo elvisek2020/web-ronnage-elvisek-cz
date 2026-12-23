@@ -1,5 +1,6 @@
 import type { WorldGuideArea, WorldGuideWaystone, WorldGuideZone } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
+import { leadingPlaces } from './atlas-model';
 import { createFog, revealAround } from '../nav/fog';
 import {
   ATLAS_MAX_ZOOM,
@@ -8,11 +9,13 @@ import {
   atlasLabels,
   clampToViewport,
   clampView,
+  clearLabelShift,
   exploredShare,
   fitScale,
   isRegionArea,
   localPointOf,
   maxZoomFor,
+  metresToHint,
   nearWaystone,
   nearestCompassWaystone,
   openingView,
@@ -28,6 +31,8 @@ import {
   type AtlasViewport,
   commonRoles,
   peopleAt,
+  personShown,
+  placeView,
 } from './atlas-model';
 
 /** Test fixture of `balance.world.waystone_use_radius_m`. */
@@ -356,5 +361,70 @@ describe('people at a waystone (M6)', () => {
       { id: 'a', x: 0, z: 5 },
     ];
     expect(peopleAt(people, { x: 0, z: 0 }).map(({ id }) => id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('quests on the atlas (M6.1)', () => {
+  const vp: AtlasViewport = { width: 1000, height: 800, zoneWidth: 1024, zoneDepth: 1024 };
+
+  it('marks worth a trip show in the whole view, the others with the people', () => {
+    expect(personShown(1, 'ready')).toBe(true);
+    expect(personShown(1, 'main')).toBe(true);
+    expect(personShown(1, 'side')).toBe(false);
+    expect(personShown(1, undefined)).toBe(false);
+    expect(personShown(2, undefined)).toBe(true);
+  });
+
+  it('shows a place with its whole area in sight, never too close', () => {
+    const point = placeView({ x: 500, z: 500, radiusM: 0 }, vp);
+    expect(point).toEqual({ cx: 500, cz: 500, zoom: 4 });
+    const area = placeView({ x: 500, z: 500, radiusM: 60 }, vp);
+    expect(area.zoom).toBeGreaterThan(2);
+    expect(120 * fitScale(vp) * area.zoom).toBeLessThan(vp.height / 2);
+    expect(placeView({ x: 500, z: 500, radiusM: 400 }, vp).zoom).toBe(2);
+  });
+
+  it('measures to the edge of an area', () => {
+    const zone = 'zone.test';
+    expect(metresToHint({ shape: 'circle', zone, x: 0, z: 0, radius: 10 }, 13, 0)).toBe(3);
+    expect(metresToHint({ shape: 'circle', zone, x: 0, z: 0, radius: 10 }, 5, 0)).toBe(0);
+    expect(metresToHint({ shape: 'rect', zone, x: 0, z: 0, width: 4, depth: 4 }, 7, 8)).toBe(5);
+    expect(metresToHint({ shape: 'point', zone, x: 0, z: 0 }, 3, 4)).toBe(5);
+  });
+});
+
+describe('names on the atlas make room (M6.1)', () => {
+  const box = { cx: 100, cy: 100, w: 80, h: 20 };
+
+  it('stay where they are while nothing is under them', () => {
+    expect(clearLabelShift(box, [{ sx: 100, sy: 140, r: 15 }], [], 40)).toBe(0);
+  });
+
+  it('move the short way off the own arrow, a number and other names', () => {
+    const below = clearLabelShift(box, [{ sx: 100, sy: 96, r: 12 }], [], 40);
+    expect(below).toBeGreaterThan(0);
+    expect(100 + (below ?? 0) - 10).toBeGreaterThanOrEqual(108);
+    const between = clearLabelShift(box, [{ sx: 100, sy: 96, r: 12 }], [{ ...box, cy: 122 }], 60);
+    expect(between).toBeLessThan(0);
+  });
+
+  it('go when there is no room near by', () => {
+    expect(clearLabelShift(box, [{ sx: 100, sy: 100, r: 60 }], [], 40)).toBeNull();
+  });
+});
+
+describe('numbers of the quests (M6.1)', () => {
+  const place = (questId: string, shape: 'point' | 'circle', x: number) => ({
+    questId,
+    hint: { shape, zone: '', x, z: 0, radius: 5 } as never,
+  });
+
+  it('puts the number at the point the tracker shows, and at every area', () => {
+    const near = place('a', 'point', 10);
+    const far = place('a', 'point', 50);
+    const area = place('a', 'circle', 90);
+    const all = [near, far, area];
+    expect(leadingPlaces(all, new Map())).toEqual(new Set([near, area]));
+    expect(leadingPlaces(all, new Map([['a', { x: 48, z: 1 }]]))).toEqual(new Set([far, area]));
   });
 });

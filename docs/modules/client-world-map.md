@@ -106,11 +106,32 @@ s hřebenem). Kameny, popisky, mlha a značky jsou živé vrstvy.
 - Lidé (M6, `WorldAtlasOptions.people`): od přiblížení 2× (`PERSON_MIN_ZOOM`) v prozkoumaných místech
   kotouč s kresbou role, popisek jméno a role; v legendě „Obchodníci a lidé“ se čtyřmi nejčastějšími kresbami. Popisek objeveného kamene
   vypíše, koho tam najdeš (do 40 m, `peopleAt`). Kotouče uhnou šipce, kamenům a sobě (`spreadPeople`); jméno
-  osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. Klik na člověka je běžné „dojít sem“.
+  osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. Klik na člověka, kámen nebo ruinu je běžné „dojít sem“, postava se ale zastaví vedle (`npc/map-walk.ts`, M6.1).
 - Mlha: buňky 8 m (128 × 128 v zóně 1024 m) jako nevymalovaný papír s měkkými okraji.
 - Cestování: stojí-li postava do 5 m od objeveného kamene, ostatní objevené kameny jsou na mapě
   i v bočním seznamu tlačítka „Cestovat: …“ (klik → `onTravel`). Nápověda a stav jsou v boční
   liště „Cestovní kameny“.
+
+### Úkoly (M6.1)
+
+- Lidé mají místo role značku úkolu, stejnou jako nad hlavou (ne „později“, tam zůstane řemeslo); `ready` a `main` jsou vidět i v celém pohledu
+  (`personShown`). Snadné úkoly jen se zaškrtnutým „I snadné úkoly“ v legendě.
+- Všechna otevřená místa sledovaných úkolů (`trackedPlaces`): kruh, obdélník nebo bod s číslem podle pořadí
+  v seznamu, název v bublině, i mimo prozkoumané území. Úkol k odevzdání má číslo u člověka. Z více bodů jednoho úkolu má
+  číslo ten, na který ukazuje i tracker, kompas a „Ukázat na mapě“ (`leadingPlaces`), ostatní jsou malé tečky. Číslo oblasti
+  uhne číslům bodů.
+- **„Sledované úkoly“** nahoře v boční liště (`trackedQuests`): číslo z mapy, značka, název a vzdálenost, pod nimi cíl. Najetí ztlumí
+  ostatní oblasti, klik ukáže místo.
+- „Ukázat na mapě“ (`focusPlace`): výřez na místo s celou oblastí (`placeView`), silný zlatý pulzující kruh (s omezeným
+  pohybem stojí) a popisek s cílem na straně, kde není vlastní šipka; ostatní oblasti jsou do zavření tlumené.
+- **Vrstvy:** mapa → oblasti, tečky tvorů (v oblasti slabší), body, kameny a lidé → názvy (DOM) → horní plátno s čísly,
+  kruhem a vlastní šipkou. Názvy uhnou šipce, číslům, značkám a sobě navzájem (`clearLabelShift`), bez místa zmizí.
+- **Boční lišta** roste s písmem (`18.6em`), legenda má vždy dva sloupce a neobjevené kameny stojí po dvou jen se šedým kamenem
+  (slovo „Neobjeveno“ zůstává čtečkám). Co se nevejde, se posouvá pod měkkým okrajem, řádek nikdy nekončí na hraně.
+- Názvy památek a vyhlídek jsou stojatým Alegreya Sans 14 px s tenkou září: v Cinzelu zmizely háčky nad Ř a Š.
+- Rozmalovaná mapa přechází do mlhy bez hrany. Malování běží z časovače a navíc každý snímek otevřeného atlasu
+  (prohlížeč časovače okna, které má za skryté, brzdí).
+- `atlas-thumbnail.ts`: malý obrázek celé mapy; Safari neumí zakódovat WebP, proto JPEG.
 
 ## Napojení v orientačním HUD (`ui/nav/index.ts`)
 

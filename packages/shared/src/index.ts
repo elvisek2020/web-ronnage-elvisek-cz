@@ -10,3 +10,4 @@ export * from './scatter';
 export * from './shop';
 export * from './dialogue';
 export * from './speed';
+export * from './quests';
