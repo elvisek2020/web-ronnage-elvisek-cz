@@ -37,6 +37,10 @@ export const GROUND_COLORS: Readonly<Record<GroundType, number>> = {
   ember: 0x3b2c26,
   // Blue-white snow of the peaks.
   snow: 0xedf2f6,
+  // M6.3 (docs/milestones/M6.3.md §3.1): ripe grain field; white salt crust (R2).
+  // The shader adds rows, strips of stubble and wind waves (`terrain-world-material.ts`).
+  field: 0xcaa95c,
+  salt: 0xe4e1d8,
 };
 
 /** Half range of the cosmetic height noise per ground type (m); paths and the bridge stay flat. */
@@ -57,6 +61,8 @@ export const GROUND_HEIGHT_AMPLITUDE: Readonly<Record<GroundType, number>> = {
   ash: 0.12,
   ember: 0.05,
   snow: 0.25,
+  field: 0.06,
+  salt: 0.02,
 };
 
 /** Ground types that force a vertex to height 0 (walkways read better flat). */

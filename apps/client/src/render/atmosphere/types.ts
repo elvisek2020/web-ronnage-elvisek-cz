@@ -14,6 +14,7 @@ import type {
 } from '@ronnage/content-schema';
 import type { Color, DirectionalLight, Scene, Vector2, Vector3 } from 'three';
 import type { RenderQuality } from '../render-quality';
+import type { ParticleMask } from './particles';
 import type { PostLook } from './post';
 
 /** A `{ value }` uniform object shared by reference between materials (three convention). */
@@ -90,6 +91,8 @@ export interface Atmosphere {
   setQuality(quality: RenderQuality): void;
   /** Biome at a world point (from the zone scene); null = everything `valley`. */
   setBiomeSampler(sampler: ((x: number, z: number) => Biome) | null): void;
+  /** M6.3: ground on which fireflies may glow; null = everywhere. */
+  setFireflyMask(mask: ParticleMask | null): void;
   /** Photo mode / dev: fixed time of day 0–1, null = wall clock. */
   setTimeOverride(timeOfDay: number | null): void;
   /** Photo mode / dev: fixed weather, null = deterministic schedule. */

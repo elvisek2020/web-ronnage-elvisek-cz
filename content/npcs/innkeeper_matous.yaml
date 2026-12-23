@@ -1,0 +1,17 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.innkeeper_matous
+name_key: npc.innkeeper_matous.name
+role: innkeeper
+role_key: npc.innkeeper_matous.role
+look:
+  outfit: peasant
+  color: '#c4a878'
+  legs: '#4a3a2c'
+  wear:
+    - { piece: apron, color: '#5f4430' }
+  appearance:
+    { body: sturdy, skin: fair, hair: none, hair_color: copper, beard: full, outfit_color: sand }
+idle: fold_arms
+kit: inn
+dialogue: dialogue.innkeeper_matous
+shop: shop.port_inn

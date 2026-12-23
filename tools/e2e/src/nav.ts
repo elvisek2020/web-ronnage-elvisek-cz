@@ -13,7 +13,7 @@
  *    beginner mob has `aggressive: false`; right after the kill `move_to {run: true}` still walks.
  * 6. `run_combat_lockout_s` + 1.5 s after the last swing the server pushes `locked: false` and
  *    `move_to {run: true}` runs again.
- * 7. "Minimap click": `move_to` to a point 60 m away diagonally (the radius of minimap zoom step 2)
+ * 7. `move_to` to a point 60 m away diagonally (a far click on the ground or, in super mode, into the atlas)
  *    gets a path, not `too_far`.
  * 8. The built client bundle carries the world guide (areas with level ranges, con bands) and the
  *    settings key (skipped under the Vite dev server, like `shell`).
@@ -60,7 +60,7 @@ export const NAV_POINTS = {
   spawn: PLAY_POINTS.spawn,
   /** Just outside the town gate, ≈ 44 m from the spawn: long enough to switch speed mid-path. */
   outsideGate: { x: 104, z: 136 },
-  /** Centre of the beginner meadow, start of the "minimap click". */
+  /** Centre of the beginner meadow, start of the far `move_to`. */
   meadow: PLAY_POINTS.meadow,
   /**
    * 60 m north-west of the meadow centre (bearing 315°), walkable, straight path ≈ 60 m: a click
@@ -435,8 +435,8 @@ export async function runNav(options: E2eOptions): Promise<void> {
     log('6. unlocked: move_to {run: true} runs again');
     await expectMoveSpeed(n, NAV_POINTS.meadow, true, speeds.runMps, 'unlocked');
 
-    // 7. Minimap click -----------------------------------------------------------------------
-    log(`7. "minimap click": move_to ${NAV_CONTENT.minimapRadiusM} m away diagonally`);
+    // 7. A far move_to -----------------------------------------------------------------------
+    log(`7. move_to ${NAV_CONTENT.minimapRadiusM} m away diagonally`);
     check((await walkRoute(n, [NAV_POINTS.meadow])) === 'arrived', 'N died on the way');
     const from = await waitStanding(n, TIMEOUTS.message);
     const gap = distance(from, NAV_POINTS.minimapTarget);

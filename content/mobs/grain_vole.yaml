@@ -1,0 +1,24 @@
+# M6.3 (harbor_vale, docs/milestones/M6.3.md §8.1): Grain vole: eats the corn of the port, peaceful until it is hit.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# critter, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.grain_vole
+name_key: mob.grain_vole.name
+level: 12
+appearance: { model: critter, color: '#c2a45c', scale: 1 }
+stats:
+  {
+    hp: 425,
+    mp: 0,
+    patk: 29,
+    pdef: 25,
+    matk: 0,
+    mdef: 20,
+    atk_speed: 1,
+    move_speed: 4.8,
+    attack_range: 1.3,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 30 }
+xp: 661
+sp: 55
+drop_table: drop.grain_vole
+respawn_s: 35

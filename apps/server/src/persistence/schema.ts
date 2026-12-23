@@ -589,7 +589,7 @@ export const telemetryHeat = pgTable(
     zoneId: text('zone_id').notNull(),
     /** Start of the UTC hour of the samples. */
     bucketStart: timestamp('bucket_start', { withTimezone: true }).notNull(),
-    /** floor(x / 8), floor(z / 8) (0..127 on a 1024 m zone). */
+    /** floor(x / 8), floor(z / 8) (0..127 x 0..191 on the 1024 x 1536 m zone). */
     cellX: smallint('cell_x').notNull(),
     cellZ: smallint('cell_z').notNull(),
     samples: integer('samples').notNull(),

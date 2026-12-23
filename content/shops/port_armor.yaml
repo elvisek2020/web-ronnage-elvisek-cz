@@ -1,0 +1,23 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): body, head and left hand of three tiers, a tenth dearer than at home.
+id: shop.port_armor
+name_key: shop.port_armor.name
+price_factor: 1.1
+stock:
+  - { item: item.guild_shield }
+  - { item: item.guild_focus }
+  - { item: item.guild_helm }
+  - { item: item.guild_cowl }
+  - { item: item.guild_armor }
+  - { item: item.guild_robe }
+  - { item: item.lakeside_shield }
+  - { item: item.lakeside_focus }
+  - { item: item.lakeside_helm }
+  - { item: item.lakeside_cowl }
+  - { item: item.lakeside_armor }
+  - { item: item.lakeside_robe }
+  - { item: item.highland_shield }
+  - { item: item.highland_focus }
+  - { item: item.highland_helm }
+  - { item: item.highland_cowl }
+  - { item: item.highland_armor }
+  - { item: item.highland_robe }

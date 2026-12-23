@@ -1,0 +1,15 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.armourer_marketa
+name_key: npc.armourer_marketa.name
+role: armourer
+role_key: npc.armourer_marketa.role
+look:
+  outfit: ranger
+  color: '#3f6f96'
+  legs: '#38414a'
+  appearance:
+    { body: slender, skin: fair, hair: short, hair_color: black, beard: none, outfit_color: sky }
+idle: stand
+kit: armoury
+dialogue: dialogue.armourer_marketa
+shop: shop.port_armor

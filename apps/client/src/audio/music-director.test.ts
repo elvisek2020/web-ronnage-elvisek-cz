@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { chooseMusic, MusicDirector, nextLocation } from './music-director';
-import type { TownBounds } from './town-bounds';
+import type { TownBounds, TownSpot } from './town-bounds';
 
 const RULES = { combat_linger_s: 8, town_padding_m: 4 };
 const BOX: TownBounds = { kind: 'box', minX: 0, maxX: 100, minZ: 0, maxZ: 100 };
 const CIRCLE: TownBounds = { kind: 'circle', x: 60, z: 140, radius: 30 };
 
+const town = (bounds: TownBounds): TownSpot[] => [{ bounds, context: 'town' }];
+const PORT: TownSpot = {
+  bounds: { kind: 'box', minX: 400, maxX: 600, minZ: 1200, maxZ: 1400 },
+  context: 'port',
+};
+
 function worldDirector(bounds: TownBounds = BOX): MusicDirector {
   const director = new MusicDirector(RULES);
   director.setScreen('world');
-  director.setTownBounds(bounds);
+  director.setTowns(town(bounds));
   return director;
 }
 
@@ -43,10 +49,26 @@ describe('chooseMusic', () => {
 
 describe('nextLocation', () => {
   it('enters the town only strictly inside and leaves it only beyond the padding', () => {
-    expect(nextLocation('field', { x: 100, z: 50 }, BOX, 4)).toBe('field');
-    expect(nextLocation('field', { x: 99.9, z: 50 }, BOX, 4)).toBe('town');
-    expect(nextLocation('town', { x: 103, z: 50 }, BOX, 4)).toBe('town');
-    expect(nextLocation('town', { x: 104.5, z: 50 }, BOX, 4)).toBe('field');
+    expect(nextLocation('field', { x: 100, z: 50 }, town(BOX), 4)).toBe('field');
+    expect(nextLocation('field', { x: 99.9, z: 50 }, town(BOX), 4)).toBe('town');
+    expect(nextLocation('town', { x: 103, z: 50 }, town(BOX), 4)).toBe('town');
+    expect(nextLocation('town', { x: 104.5, z: 50 }, town(BOX), 4)).toBe('field');
+  });
+});
+
+describe('nextLocation with several settlements (M6.3)', () => {
+  const towns = [...town(BOX), PORT];
+  it('tells the town, the port and the field between them apart', () => {
+    expect(nextLocation('field', { x: 50, z: 50 }, towns, 4)).toBe('town');
+    expect(nextLocation('field', { x: 500, z: 1300 }, towns, 4)).toBe('port');
+    expect(nextLocation('port', { x: 500, z: 700 }, towns, 4)).toBe('field');
+  });
+
+  it('keeps the port within its own padding only and follows a teleport between settlements', () => {
+    expect(nextLocation('port', { x: 603, z: 1300 }, towns, 4)).toBe('port');
+    expect(nextLocation('town', { x: 603, z: 1300 }, towns, 4)).toBe('field');
+    expect(nextLocation('town', { x: 500, z: 1300 }, towns, 4)).toBe('port');
+    expect(nextLocation('port', { x: 50, z: 50 }, towns, 4)).toBe('town');
   });
 });
 
@@ -82,7 +104,7 @@ describe('MusicDirector', () => {
   it('keeps the location when the real scene replaces the fallback in the same zone', () => {
     const director = worldDirector(CIRCLE);
     director.setSelfPosition({ x: 300, z: 300 });
-    director.setTownBounds(BOX);
+    director.setTowns(town(BOX));
     expect(director.decide(0).music).toBe('field');
   });
 
@@ -123,7 +145,7 @@ describe('MusicDirector', () => {
     director.setScreen('lobby');
     expect(director.decide(0)).toEqual({ music: 'lobby', ambient: null });
     director.setScreen('world');
-    director.setTownBounds(BOX);
+    director.setTowns(town(BOX));
     expect(director.decide(0)).toEqual({ music: 'town', ambient: 'town' });
   });
 
@@ -131,7 +153,7 @@ describe('MusicDirector', () => {
     const director = new MusicDirector(RULES);
     director.setScreen('world');
     director.setSelfPosition({ x: 500, z: 500 });
-    director.setTownBounds(BOX);
+    director.setTowns(town(BOX));
     expect(director.decide(0).music).toBe('town');
   });
 });

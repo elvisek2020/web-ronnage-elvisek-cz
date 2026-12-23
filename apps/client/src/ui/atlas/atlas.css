@@ -126,7 +126,7 @@
     0 14px 40px rgb(0 0 0 / 60%);
 }
 
-/* M4.15: a click walks there. */
+/* M4.15: a click walks there (M4.17: only in the staff test mode). */
 .world-atlas__viewport--walk {
   cursor: crosshair;
 }
@@ -195,14 +195,29 @@
   text-shadow: none;
 }
 
+/* M4.17: names of regions and towns stand on dark woods, water and roads: a firm rim of paper, tight enough for
+   the hooks of Ř and Š. */
+.world-atlas__label:is(.world-atlas__label--region, .world-atlas__label--town)
+  .world-atlas__label-name {
+  text-shadow:
+    1.5px 0 0.5px rgb(246 235 209 / 92%),
+    -1.5px 0 0.5px rgb(246 235 209 / 92%),
+    0 1.5px 0.5px rgb(246 235 209 / 92%),
+    0 -1.5px 0.5px rgb(246 235 209 / 92%),
+    1px 1px 0.5px rgb(246 235 209 / 92%),
+    -1px 1px 0.5px rgb(246 235 209 / 92%),
+    1px -1px 0.5px rgb(246 235 209 / 92%),
+    -1px -1px 0.5px rgb(246 235 209 / 92%),
+    0 0 5px rgb(246 235 209 / 85%);
+}
+
 .world-atlas__label--region .world-atlas__label-name {
-  color: #2c1d0c;
+  color: #24170a;
   /* On a small map (1280 × 720 at UI scale 1.4) 16 px names ran into each other. */
   font-size: clamp(11px, 2cqw, 16px);
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  opacity: 0.88;
 }
 
 .world-atlas__labels[data-zoom='mid'] .world-atlas__label--region .world-atlas__label-name {
@@ -211,7 +226,7 @@
 
 .world-atlas__labels[data-zoom='near'] .world-atlas__label--region .world-atlas__label-name {
   font-size: 22px;
-  opacity: 0.7;
+  opacity: 0.85;
 }
 
 .world-atlas__label--town .world-atlas__label-name {
@@ -228,6 +243,15 @@
   font-size: 14px;
   font-weight: 700;
   line-height: 1.2;
+}
+
+/* M6.3: the name of a place the painting shows itself (mill, lighthouse, suburb), at every zoom: a
+   little stronger than the small italics, it stands on fields and woods. */
+.world-atlas__label--landmark.world-atlas__label--beside .world-atlas__label-name {
+  color: #2c1d0c;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
 }
 
 .world-atlas__label-icon {
@@ -535,7 +559,6 @@
 }
 
 .world-atlas__stones,
-.world-atlas__legend,
 .world-atlas__cons ul {
   display: flex;
   flex-direction: column;
@@ -543,12 +566,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.world-atlas__legend {
-  display: grid;
-  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
-  gap: 0.45em 0.6em;
 }
 
 .world-atlas__stones {
@@ -667,6 +684,17 @@
   display: none;
 }
 
+/* M6.3: two columns at every size: ten stones, the legend and the level colours fit at 1080p. */
+.world-atlas__legend {
+  display: grid;
+  flex: none;
+  grid-template-columns: 0.86fr 1fr;
+  gap: 0.45em 0.5em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .world-atlas__stone {
   display: flex;
   gap: 0.5em;
@@ -725,13 +753,72 @@
 }
 
 .world-atlas__travel {
+  position: relative;
+  display: flex;
+  gap: 0.6em;
+  justify-content: space-between;
   width: 100%;
+  overflow: hidden;
   border-color: rgb(79 227 210 / 55%);
   text-align: left;
 }
 
-.world-atlas__travel:hover,
-.world-atlas__travel:focus-visible {
+/* M4.17: staff jump to any stone, two in a row like the undiscovered ones. */
+.world-atlas__stone--jump {
+  grid-column: span 1;
+  padding: 0;
+  background: none;
+}
+
+.world-atlas__stone--jump::before {
+  display: none;
+}
+
+.world-atlas__stone--jump .world-atlas__travel {
+  justify-content: flex-start;
+  padding-inline: 0.6em;
+}
+
+.world-atlas__stone--jump.world-atlas__stone--unknown .world-atlas__travel {
+  border-style: dashed;
+}
+
+/* M4.17: the stone clicked in the map. */
+.world-atlas__stone--selected {
+  outline: 1px solid var(--atlas-gold);
+  background: rgb(217 180 90 / 22%);
+  color: #fff1cc;
+}
+
+/* While the stones recharge the row stays readable, like the one of the waystone panel. */
+.world-atlas__travel:disabled {
+  background: rgb(79 227 210 / 8%);
+  color: var(--hud-fg);
+  cursor: default;
+  opacity: 1;
+}
+
+.world-atlas__rest {
+  color: #f3dc9a;
+}
+
+.world-atlas__charge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #12807a, var(--atlas-glow));
+  transform-origin: left center;
+  transition: transform 0.25s linear;
+}
+
+.world-atlas__travel:not(:disabled) .world-atlas__charge {
+  display: none;
+}
+
+.world-atlas__travel:not(:disabled):hover,
+.world-atlas__travel:not(:disabled):focus-visible {
   box-shadow: 0 0 12px rgb(79 227 210 / 45%);
 }
 
@@ -749,7 +836,7 @@
 
 .world-atlas__legend-item {
   display: flex;
-  gap: 0.45em;
+  gap: 0.5em;
   align-items: center;
   font-size: 0.85em;
   line-height: 1.2;

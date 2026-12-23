@@ -20,7 +20,7 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `net/npc-messages.ts`          | kontrola tvaru šesti zpráv S→C, stropy z `NPC_LIMITS`, texty odmítnutí jen z tabulek protokolu                                                  |
 | `npc/npc-controller.ts`        | stav rozhovoru: cesta k postavě, otevřené okno, volba, zavření, „už víš“                                                                        |
-| `npc/dialogue-model.ts`        | pořadí a čísla řádků, ikony rolí (čisté)                                                                                                        |
+| `npc/dialogue-model.ts`        | skupiny, pořadí a čísla řádků, hustota seznamu, ikony rolí (čisté)                                                                              |
 | `npc/contracts.ts`             | rozhraní světa (`NpcLayer`) a přípojky úkolů M6.1                                                                                               |
 | `shop/shop-model.ts`           | čistá pravidla: porovnání, skupiny zboží, co se otevře vybrané, list (`dealOf`), otázky, soupis k prodeji                                       |
 | `shop/shop-desk.ts`            | stav okna obchodu bez DOM: výběr, počet, otázka, právě koupené a prodané                                                                        |
@@ -50,13 +50,36 @@ batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_de
   a uprostřed (`npc/talk-view.ts` `talkShift` nad obdélníkem `WorldView.talkBox`, `App.syncViewShift`).
   Kamera se o 14 % přiblíží (`CameraRig.setCloseUp`, přiblížení hráče se nemění), ztmavení kolem dvojice
   nechá světlo (`lightPair`), jmenovky hráčů i lidí zmizí a vlastní kroužek zesvětlá (`WorldView.setTalk`).
+- **Odstup (M6.3):** rozhovor začne do 2,5 m od postavy. Kdo stojí blíž, tomu nakreslená postava ustoupí na 1,45 m
+  (`render/npc-space.ts`). `WorldView.setTalk` navíc ukončí vlastní chůzi (`SelfMotion.settle`): cestu, kterou server
+  utnul během prvního ticku, klient dřív došel až k jejímu konci, tedy do člověka, a zůstal tam.
+- **Výška okna (M6.3)** se řídí obsahem: 70–100 % `--dh` (1180 × 484 px na velké obrazovce, jinak 880 × 372; dlouhý seznam víc, viz níže), stojí dole na lištách a roste nahoru. Portrét
+  je stejně vysoký jako okno. Stránka úkolu (`data-page="extension"`) má vždy plnou výšku.
 - Chat za oknem schová seznam i záložky, zůstane řádek pro psaní s počtem nových zpráv
   ([client-chat.md](client-chat.md)).
 
-Pořadí řádků: obchod (vždy klávesa `1`), řádky přípojky, otázky, odchod (`Esc`). Přípojka jsou úkoly M6.1
-([client-quests.md](client-quests.md)): `rows`, `open`, `attach` a stránka v témže rámu (`DialogueHost`).
+### Seznam ve skupinách (M4.17)
+
+- Pořadí je pevné (`DIALOGUE_GROUPS`): **Příběh → Vedlejší úkoly → Zakázky dne → Obchod → Zeptat se**, pod nimi za linkou
+  odchod (`Esc`), který se s řádky neposouvá. Prázdná skupina se nekreslí, jediná skupina nemá nadpis. Uvnitř skupiny úkolů je první to, co jde odevzdat.
+  Nadpisy jsou `ui.npc.group.*` (`cs.atlas.yaml`).
+- Čísla `1`–`9` a `0` (desátý řádek) běží přes všechny skupiny a přeskočí řádek „Od úrovně N“; **obchod už nemá stálou klávesu**.
+  Šipky, `Home` a `End` procházejí všechny řádky, nadpis fokus nikdy nedostane.
+- Fokus začíná na prvním řádku k odevzdání, ať je v kterékoli skupině, jinak na prvním řádku (`leading` v `dialogue-window.ts`).
+- Zlatý podklad má jen příběh. Pod nadpisem „Obchod“ už řádek nenese štítek „Obchod“, nová zakázka místo „Zakázka dne“ ukazuje úroveň.
+- Rozložení počítá `talkList`: `few` (řádky + nadpisy ≤ 5, na velké obrazovce vyšší řádky), jinak `dense`.
+  `is-dense` zvedne `--dh` na 508 px (až pod kompas, velká obrazovka 660 px, úzká místnost beze změny; stránka úkolu zůstává na `--page-h`), řádky mají 28 px a list s řečí je jen
+  tak vysoký jako text; zbytek se posouvá pod měkkým okrajem a vedle šipky stojí, kolik řádků ještě je (`ui.npc.more`, `countBelow`). `scroll-padding` drží zaměřený řádek mimo okraj a prvnímu ve skupině nechá vidět i nadpis.
+- Čtečky: skupina je `role="group"` se jménem nadpisu, uvnitř seznam.
+
+Řádky úkolů dodává přípojka M6.1 ([client-quests.md](client-quests.md)): `rows` (každý řádek nese `group`), `open`, `attach` a stránka
+v témže rámu (`DialogueHost`).
 
 ## Obchod
+
+- **Vlastní řeč obchodníka (M6.3):** `ShopWindow` nejdřív hledá klíč `<klíč>_own.<id bez „npc.“>` (dnes jen `ui.shop.quip.poor_own.*`
+  pro šest obchodníků Kotvína), jinak platí společná věta.
+- „max“ je zašedlé („max 0“), když nejde zaplatit ani jeden kus. Údaje na listu se lámou jen za tečkou (`metaLine`).
 
 Vlevo zboží, uprostřed jediný list s vybranou věcí, vpravo batoh. V úzké místnosti je batoh třetí záložka.
 
@@ -99,7 +122,7 @@ limit dovolí (mezera 350 ms mezi obchody a společný kbelík s batohem).
 | klik                 | odpověď               | vybere                                                      |
 | dvojklik             | –                     | koupí jeden kus / prodá celý stoh                           |
 | pravé tlačítko       | –                     | v batohu prodá, na zboží jen vybere                         |
-| `1`–`9`              | řádek                 | nechává liště akcí                                          |
+| `1`–`9`, `0`         | řádek                 | nechává liště akcí                                          |
 | `Enter`              | zaměřený řádek        | zlaté tlačítko, na jiném tlačítku to tlačítko               |
 | `F`, mezerník        | jako `Enter`          | `F` nic, mezerník jen tlačítko s fokusem                    |
 | `↑` `↓`              | mezi řádky            | výběr                                                       |
@@ -125,12 +148,13 @@ Okno nevezme fokus hráči, který zrovna píše do chatu; platí to i pro strá
 
 `createNpcWindows({ extension, needed })`, výchozí `NO_DIALOGUE_EXTENSION` a `NO_NEEDED_ITEMS`:
 
-- `DialogueExtension.rows(npcId)` přidá řádky mezi obchod a otázky; `open(id, host)` smí ukázat stránku ve
+- `DialogueExtension.rows(npcId)` přidá řádky do skupin `story`, `side` a `contracts`; `open(id, host)` smí ukázat stránku ve
   stejném rámu (`host.openPage(element, keys)`; klávesy dostává stránka první, `Esc` ji zavře).
 - `NeededItems.questFor(itemId)`: odznak v batohu, nezaškrtnuto v soupisu, otázka před prodejem.
 
 ## Testy
 
 `net/npc-messages.test.ts`, `npc/{npc-controller,dialogue-model,talk-view}.test.ts`,
+`ui/npc/dialogue-window.test.ts` (skupiny, klávesy, fokus nad falešným DOM),
 `shop/{shop-model,shop-desk,shop-net,bag-grid}.test.ts`, `inventory/{mutation-budget,inventory-controller}.test.ts`
 a `ui/escape.test.ts` (pořadí `Esc`). Serverová cesta: E2E `pnpm e2e -- shop`.

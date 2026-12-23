@@ -3,34 +3,43 @@
  * no audio: the engine feeds it inputs (with the time passed in) and asks `decide(nowMs)`.
  *
  * - title / lobby screens → their music, no ambient;
- * - world → town or field from the own position against the town bounds (entering strictly
- *   inside, leaving beyond `town_padding_m`; before the first position → town, the spawn is in
- *   town); ambient = location;
+ * - world → a settlement (`town`, M6.3 also `port`) or field from the own position against the
+ *   settlements of the zone (entering strictly inside, leaving beyond `town_padding_m`; before the
+ *   first position → town, the spawn is in town); ambient = location;
  * - combat music while auto-attacking or within `combat_linger_s` of an own combat event; the own
  *   death clears combat until the character fights again.
  */
-import type { AmbientId, AudioRules, MusicContext } from '@ronnage/content-schema';
-import { isInsideTown, type TownBounds } from './town-bounds';
+import type {
+  AmbientId,
+  AudioRules,
+  MusicContext,
+  OptionalLocationContext,
+} from '@ronnage/content-schema';
+import { isInsideTown, type TownContext, type TownSpot } from './town-bounds';
 import type { AudioScreen, Point2 } from './types';
 
-export type Location = 'town' | 'field';
+export type Location = TownContext | 'field';
 
 export interface MusicDecision {
-  music: MusicContext | null;
-  ambient: AmbientId | null;
+  music: MusicContext | OptionalLocationContext | null;
+  ambient: AmbientId | OptionalLocationContext | null;
 }
 
 /** Next location after a position update (hysteresis: see the module comment). */
 export function nextLocation(
   current: Location,
   position: Point2,
-  bounds: TownBounds,
+  towns: readonly TownSpot[],
   townPaddingM: number,
 ): Location {
-  if (current === 'town') {
-    return isInsideTown(bounds, position, townPaddingM) ? 'town' : 'field';
-  }
-  return isInsideTown(bounds, position, 0) ? 'town' : 'field';
+  const inside = (spot: TownSpot, padding: number) => isInsideTown(spot.bounds, position, padding);
+  // Strictly inside a settlement always wins (a teleport from one into another).
+  const entered = towns.find((spot) => inside(spot, 0));
+  if (entered) return entered.context;
+  if (current === 'field') return 'field';
+  return towns.some((spot) => spot.context === current && inside(spot, townPaddingM))
+    ? current
+    : 'field';
 }
 
 export interface MusicInput {
@@ -60,7 +69,7 @@ const MS_PER_S = 1000;
 /** Small state holder around the pure functions above (one per `GameAudio`). */
 export class MusicDirector {
   private screen: AudioScreen | null = null;
-  private bounds: TownBounds | null = null;
+  private towns: readonly TownSpot[] | null = null;
   private location: Location = 'town';
   private autoAttacking = false;
   private lastOwnCombatMs = -Infinity;
@@ -74,16 +83,16 @@ export class MusicDirector {
     if (screen !== 'world') this.resetWorld();
   }
 
-  /** New zone: town bounds known, position not yet (→ town). */
-  setTownBounds(bounds: TownBounds): void {
-    const sameZone = this.bounds !== null;
-    this.bounds = bounds;
+  /** New zone: settlements known, position not yet (→ town). */
+  setTowns(towns: readonly TownSpot[]): void {
+    const sameZone = this.towns !== null;
+    this.towns = towns;
     if (!sameZone) this.location = 'town';
   }
 
   setSelfPosition(position: Point2): void {
-    if (!this.bounds) return;
-    this.location = nextLocation(this.location, position, this.bounds, this.rules.town_padding_m);
+    if (!this.towns) return;
+    this.location = nextLocation(this.location, position, this.towns, this.rules.town_padding_m);
   }
 
   setAutoAttacking(active: boolean): void {
@@ -127,7 +136,7 @@ export class MusicDirector {
   }
 
   private resetWorld(): void {
-    this.bounds = null;
+    this.towns = null;
     this.location = 'town';
     this.autoAttacking = false;
     this.lastOwnCombatMs = -Infinity;

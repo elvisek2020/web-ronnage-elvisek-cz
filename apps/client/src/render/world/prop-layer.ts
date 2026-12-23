@@ -143,7 +143,18 @@ export interface PropLayerQuality {
   readonly treeLodDistanceM?: number;
   /** M4.3.1 (§5.4): fade house roofs that hide the focus (own character). */
   readonly roofFade?: boolean;
+  /**
+   * M6.3: how far landmarks are drawn (m). A model whose nearest prop is farther than
+   * `PROP_VIEW_SHARE` of it is not drawn at all (0/absent = always drawn).
+   */
+  readonly landmarkViewM?: number;
 }
+
+/**
+ * M6.3: share of `landmarkViewM` up to which a prop model is drawn. The zone is 1.5 km long, the
+ * looks are merged over the whole map, so without this Lipovec's houses were drawn from Kotvín.
+ */
+export const PROP_VIEW_SHARE = 0.75;
 
 export interface PropLayer {
   readonly group: Group;
@@ -1339,6 +1350,15 @@ export function createPropLayer(
   let lodDirty = true;
   let lodCameraX = Number.NaN;
   let lodCameraZ = Number.NaN;
+  /** M6.3: prop positions (x, z pairs) per model and the models out of view (see `updateFar`). */
+  const pointsByModel = new Map<PropModel, number[]>();
+  for (const prop of scene.props) {
+    if (skip?.has(prop.model)) continue;
+    const points = pointsByModel.get(prop.model) ?? [];
+    points.push(prop.x, prop.z);
+    pointsByModel.set(prop.model, points);
+  }
+  const farModels = new Set<PropModel>();
   /** Every tree chunk with a LOD and the house roofs (rebuilt in `apply`, read per frame). */
   let lodChunks: LodChunk[] = [];
   let houseRoofs: Look['roofs'] | null = null;
@@ -1364,14 +1384,23 @@ export function createPropLayer(
     }
   };
 
+  /**
+   * Which look of a model is drawn: GLB, procedural or none: too far away (M6.3), or its GLB is still
+   * on the way (M4.15: never the stand-in, unless the player already sees it).
+   */
+  const showModel = (model: PropModel) => {
+    const near = !farModels.has(model);
+    const look = looks.get(model);
+    if (look) look.group.visible = quality.propModels && near;
+    const replaced = look !== undefined || (waiting.has(model) && !keepShown);
+    procedural.setModelVisible(model, !(quality.propModels && replaced) && near);
+  };
+
   const apply = () => {
-    for (const model of procedural.byModel.keys()) {
-      const replaced = looks.has(model) || (waiting.has(model) && !keepShown);
-      procedural.setModelVisible(model, !(quality.propModels && replaced));
-    }
+    for (const model of procedural.byModel.keys()) showModel(model);
     procedural.setDensity(quality.vegetationDensity);
-    for (const look of looks.values()) {
-      look.group.visible = quality.propModels;
+    for (const [model, look] of looks) {
+      showModel(model);
       for (const { mesh, sorted } of look.thinned) {
         mesh.count = keptCount(sorted, quality.vegetationDensity);
       }
@@ -1525,6 +1554,23 @@ export function createPropLayer(
     }
   };
 
+  /** M6.3: hides the models whose nearest prop is out of view (see `PROP_VIEW_SHARE`). */
+  const updateFar = (camera: Vector3) => {
+    const view = (quality.landmarkViewM ?? 0) * PROP_VIEW_SHARE;
+    for (const [model, points] of pointsByModel) {
+      let near = view <= 0;
+      for (let i = 0; i < points.length && !near; i += 2) {
+        const dx = (points[i] as number) - camera.x;
+        const dz = (points[i + 1] as number) - camera.z;
+        near = dx * dx + dz * dz <= view * view;
+      }
+      if (near !== farModels.has(model)) continue;
+      if (near) farModels.delete(model);
+      else farModels.add(model);
+      showModel(model);
+    }
+  };
+
   /** Tree LOD (§5.5): per chunk, near or far set by the camera distance to the chunk centre. */
   const updateLod = (camera: Vector3) => {
     const dx = camera.x - lodCameraX;
@@ -1533,6 +1579,7 @@ export function createPropLayer(
     lodDirty = false;
     lodCameraX = camera.x;
     lodCameraZ = camera.z;
+    updateFar(camera);
     const distance = lodDistance();
     for (let l = 0; l < lodChunks.length; l++) {
       const chunk = lodChunks[l] as LodChunk;
@@ -1558,6 +1605,7 @@ export function createPropLayer(
         vegetationDensity: next.vegetationDensity,
         ...(next.treeLodDistanceM !== undefined ? { treeLodDistanceM: next.treeLodDistanceM } : {}),
         ...(next.roofFade !== undefined ? { roofFade: next.roofFade } : {}),
+        ...(next.landmarkViewM !== undefined ? { landmarkViewM: next.landmarkViewM } : {}),
       };
       if (quality.propModels && assets && !building) building = build(assets);
       apply();
@@ -1573,9 +1621,8 @@ export function createPropLayer(
       focusAt.z = focus.z;
       startNearRegionModels(focus);
       fades.update(ms);
-      if (looks.size === 0) return;
-      updateRoofs(camera, focus, dtS);
       updateLod(camera);
+      if (looks.size > 0) updateRoofs(camera, focus, dtS);
     },
     loadingNear(x, z, radius) {
       if (!quality.propModels || waiting.size === 0) return 0;

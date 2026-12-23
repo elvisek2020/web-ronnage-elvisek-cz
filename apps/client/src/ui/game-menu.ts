@@ -19,7 +19,7 @@ import type { DesktopOffer } from './desktop-app/desktop-model';
 import type { AccountSettings } from '../account-settings/contracts';
 import { el, type Screen } from './dom';
 import type { Fullscreen, InstallHint } from './fullscreen';
-import { icon, type IconName } from './icons';
+import { menuItem } from './menu-item';
 import { bindMenuKeys, type OverlayHandle, type OverlayHost, type OverlayVariant } from './overlay';
 import { createSettingsPanel } from './settings/settings-panel';
 import type { SettingsTabId } from './settings/settings-tabs';
@@ -105,30 +105,6 @@ export function openShellPanel(
     onClose: () => panel.destroy?.(),
   });
   return handle;
-}
-
-/** One big icon + label button (title menu, game menu). */
-export function menuItem(
-  label: string,
-  iconName: IconName,
-  onClick: () => void,
-  primary = false,
-): HTMLButtonElement {
-  const item = el(
-    'button',
-    {
-      className: primary ? 'menu-item menu-item--primary' : 'menu-item',
-      attrs: { type: 'button' },
-    },
-    icon(iconName, 'icon menu-item__icon'),
-    el('span', { className: 'menu-item__label', text: label }),
-  );
-  item.addEventListener('click', () => {
-    // Safari does not focus a clicked button; a dialog opened from here returns the focus to it.
-    item.focus();
-    onClick();
-  });
-  return item;
 }
 
 /** M4.10: the staff-only „Správa hry“ entry of the game menu. */

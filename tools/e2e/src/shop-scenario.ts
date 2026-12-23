@@ -54,7 +54,11 @@ function bagOf(zone: ZoneClient): InventoryView {
 }
 
 /** Interacts (walking there when needed) and returns the first dialogue. */
-async function talk(joined: Joined, npcId: string, node: string): Promise<NpcDialogueMessage> {
+export async function talk(
+  joined: Joined,
+  npcId: string,
+  node: string,
+): Promise<NpcDialogueMessage> {
   const { zone } = joined;
   const before = zone.npc.dialogues.length;
   const rejectedBefore = zone.npc.rejected.length;
@@ -75,7 +79,7 @@ async function talk(joined: Joined, npcId: string, node: string): Promise<NpcDia
 }
 
 /** Chooses the shop row and returns the open shop. */
-async function openShop(
+export async function openShop(
   zone: ZoneClient,
   dialogue: NpcDialogueMessage,
   shopId: string,
@@ -95,7 +99,7 @@ async function openShop(
 }
 
 /** Sends a trade (paced) and returns its delta; fails on a refusal. */
-async function trade(
+export async function trade(
   zone: ZoneClient,
   reason: InventoryDeltaMessage['reason'],
   send: () => void,

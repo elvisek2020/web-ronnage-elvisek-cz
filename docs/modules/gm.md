@@ -217,7 +217,24 @@ v invazi zůstávají, aby šlo zkoušet celou hru. Dohledat je jde podle interv
 `ronnage_super_kills_total`; zapnuté přepínače ukazuje `ronnage_super_mode_active{switch}`. Telemetrii
 postavy popisuje [telemetry](telemetry.md).
 
+## Přesun ke kameni (M4.17)
+
+`gm_command travel {zoneId, waystone}` (gm i admin, jen vlastní postava, [ADR 0062](../adr/0062-staff-travel.md)) z atlasu
+([client-world-map.md](client-world-map.md)); v chatu ani panelu „Správa hry“ příkaz není. `ZoneSocial.travelCommand`:
+
+1. role a ban z DB jako u každého příkazu (hráč `forbidden` bez auditu);
+2. neznámý kámen nebo zóna, kterou room neběží, `travel_unknown`; postava mimo zónu `travel_unavailable`; mrtvá `travel_dead`
+   (každé s řádkem auditu, `applied: false`);
+3. **audit napřed** (`travel`, `params {zoneId, waystone}`), pak ještě jednou kontrola, že postava žije a je ve hře;
+4. `travel.jump` modulu [travel](travel.md) (ne `gm.teleport`), po kroku simulace `gm_result ok {name}` (`name` = klíč jména
+   kamene). Odmítne-li ho simulace, přibude druhý řádek s důvodem.
+
+Boj, vzdálenost, nabíjení ani objevení nerozhodují. Metrika `ronnage_gm_commands_total{cmd="travel"}`.
+
 ## Testy
+
+Server (M4.17): `zone-room-staff-travel.test.ts` (gm i admin k neobjevenému kameni a hned zpět, hráč a sesazený správce
+`forbidden`, neznámý kámen a cizí zóna, selhání auditu, přerušení běžné cesty, mrtvá postava); E2E scénář `admin`.
 
 Server (M4.12): `zone-room-admin-tools.test.ts` (Colyseus: ban online i offline, 4008 všem
 spojením účtu i čekajícímu obnovení, trvalý ban, pravidla rolí a vlastního účtu, `not_banned`,

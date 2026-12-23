@@ -7,9 +7,12 @@
  *
  * Rendering: one `InstancedMesh` per cover asset (and material) for the whole window; the instance
  * matrices are rebuilt only when the focus moved half a cover cell, never per frame. Nothing is
- * fetched while the density is 0 (`low`). Placement maths is pure and unit-tested.
+ * fetched while the density is 0 (`low`). Placement maths is pure and unit-tested. M6.3: layers of the
+ * ground type `field` are standing grain, drawn as the procedural tuft of `crop-model.ts` on the ripe
+ * strips (`per_m2`, `scale` and `tint` still come from the YAML layer).
  */
-import type { GroundCover, GroundType, MapProp, PropModel } from '@ronnage/content-schema';
+import type { Biome, GroundCover, GroundType, MapProp, PropModel } from '@ronnage/content-schema';
+import { standDensity } from '@ronnage/shared';
 import {
   Color,
   Group,
@@ -25,6 +28,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AssetRegistry, LoadedModel } from '../assets/asset-registry';
 import { propSize } from '../props';
 import { hash01 } from '../terrain';
+import { meadowAt } from './coast-ground';
+import { cropGeometry, cropMaterial, cropStands } from './crop-model';
+import { SOUTH_TREES_Z } from './south-look';
 
 /** The ground grid subset placement reads (`GroundField` of `terrain.ts`, structurally). */
 export interface CoverField {
@@ -156,12 +162,34 @@ export function coverObstacles(
   return buckets;
 }
 
+/** Key of the standing grain among the cover assets (procedural, never loaded). */
+export const CROP_COVER = 'crop:grain';
+
+/** M6.3: candidates on the coast, relative to the YAML density, before `coastShare` thins them. */
+const COAST_GATHER = 3;
+
+/** Share of the candidates that stand at a point of the coast: dense swathes, open pasture. Pure. */
+export function coastShare(type: GroundType, x: number, z: number): number {
+  if (type === 'forest') return 0.35 + 0.65 * meadowAt(x, z).tall;
+  return 0.1 + 0.9 * meadowAt(x, z).tall;
+}
+
+/** Candidates on forest ground, relative to the YAML density, before `standShare` thins them. */
+const STAND_GATHER = 5;
+
+/** Share of them that stands at a point: the YAML density in the open, five times as much under a stand. Pure. */
+export function standShare(biome: Biome, x: number, z: number): number {
+  return (1 + (STAND_GATHER - 1) * standDensity(biome, x, z)) / STAND_GATHER;
+}
+
 /** Everything placement needs about the zone. */
 export interface CoverContext {
   readonly field: CoverField;
   readonly heightAt: (x: number, z: number) => number;
   readonly obstacles: CoverObstacles;
   readonly cover: GroundCover;
+  /** M4.17: the regions, for the undergrowth of the dark woods (none = no stands). */
+  readonly biomeAt?: ((x: number, z: number) => Biome) | undefined;
 }
 
 /** Builds the placement context of a zone. Pure. */
@@ -170,12 +198,14 @@ export function coverContext(
   heightAt: (x: number, z: number) => number,
   props: readonly MapProp[],
   cover: GroundCover,
+  biomeAt?: (x: number, z: number) => Biome,
 ): CoverContext {
   return {
     field,
     heightAt,
     obstacles: coverObstacles(props, cover.cell_m, cover.clearance_m),
     cover,
+    biomeAt,
   };
 }
 
@@ -224,23 +254,37 @@ export function coverCell(ctx: CoverContext, cx: number, cz: number): CoverCell 
   const size = cover.cell_m;
   const area = size * size;
   const out = new Map<string, number[]>();
-  const types = Object.keys(cover.layers) as GroundType[];
+  // M6.3: `field` last: the salts are the positions in this list, so the new layer must not move the
+  // plants of the old zone.
+  const types = (Object.keys(cover.layers) as GroundType[]).sort(
+    (a, b) => Number(a === 'field') - Number(b === 'field'),
+  );
   types.forEach((type) => {
     const layers = cover.layers[type] ?? [];
     layers.forEach((layer, layerIndex) => {
       const salt = 101 + types.indexOf(type) * 31 + layerIndex * 7;
       const expected = layer.per_m2 * area;
-      const count = Math.floor(expected + hash01(cx, cz, salt));
+      // M6.3: on the coast the same share of plants gathers in the swathes of the meadow.
+      const gather =
+        cz * size >= SOUTH_TREES_Z && (type === 'grass' || type === 'forest') ? COAST_GATHER : 1;
+      // M4.17: ferns and mushrooms gather under the stands of the two dark woods.
+      const wood = gather === 1 && type === 'forest' ? ctx.biomeAt : undefined;
+      const count = Math.floor(expected * (wood ? STAND_GATHER : gather) + hash01(cx, cz, salt));
       const [minScale, maxScale] = layer.scale;
-      let list = out.get(layer.asset);
+      const crop = type === 'field';
+      const key = crop ? CROP_COVER : layer.asset;
+      let list = out.get(key);
       for (let i = 0; i < count; i++) {
         const a = cx * 1024 + i;
         const x = (cx + hash01(a, cz, salt + 1)) * size;
         const z = (cz + hash01(a, cz, salt + 2)) * size;
+        if (crop && !cropStands(x, z)) continue;
+        if (gather > 1 && hash01(a, cz, salt + 7) >= coastShare(type, x, z)) continue;
+        if (wood && hash01(a, cz, salt + 7) >= standShare(wood(x, z), x, z)) continue;
         if (!coverAllowed(ctx, type, x, z)) continue;
         if (!list) {
           list = [];
-          out.set(layer.asset, list);
+          out.set(key, list);
         }
         list.push(
           x,
@@ -324,12 +368,14 @@ export function coverInstances(
   if (!(density > 0) || !(radius > 0)) return result;
   for (const [cx, cz] of coverWindowCells(x, z, radius, ctx.cover.cell_m)) {
     for (const [asset, values] of cellOf(cx, cz)) {
+      // A thinned grain field reads as weeds: it keeps more of its tufts than the meadow.
+      const share = asset === CROP_COVER ? (1 + density) / 2 : density;
       for (let i = 0; i < values.length; i += COVER_STRIDE) {
         const ix = values[i] as number;
         const iz = values[i + 2] as number;
         const d = Math.hypot(ix - x, iz - z);
         const rank = values[i + 6] as number;
-        if (rank >= density * factor * coverDistanceKeep(d, radius)) continue;
+        if (rank >= share * factor * coverDistanceKeep(d, radius)) continue;
         let list = result.get(asset);
         if (!list) {
           list = [];
@@ -352,7 +398,8 @@ export function coverInstances(
 /** Unique cover asset ids of a config (load order = first appearance). Pure. */
 export function coverAssets(cover: GroundCover): string[] {
   const ids: string[] = [];
-  for (const layers of Object.values(cover.layers)) {
+  for (const [type, layers] of Object.entries(cover.layers)) {
+    if (type === 'field') continue;
     for (const layer of layers ?? []) if (!ids.includes(layer.asset)) ids.push(layer.asset);
   }
   return ids;
@@ -360,9 +407,10 @@ export function coverAssets(cover: GroundCover): string[] {
 
 /** Tint of an asset (first layer naming it with a tint), white without. */
 function coverTint(cover: GroundCover, asset: string): Color {
-  for (const layers of Object.values(cover.layers)) {
+  for (const [type, layers] of Object.entries(cover.layers)) {
     for (const layer of layers ?? []) {
-      if (layer.asset === asset && layer.tint) return new Color(layer.tint);
+      const key = type === 'field' ? CROP_COVER : layer.asset;
+      if (key === asset && layer.tint) return new Color(layer.tint);
     }
   }
   return new Color(0xffffff);
@@ -375,6 +423,47 @@ interface CoverPart {
   readonly geometry: BufferGeometry;
   readonly material: Material;
   readonly triangles: number;
+}
+
+/** Wind sway of the instanced cover (height-weighted, phase from the instance position). */
+function addCoverSway(material: Material, sway: { value: number }): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uCoverTime = sway;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uCoverTime;')
+      .replace(
+        '#include <begin_vertex>',
+        [
+          '#include <begin_vertex>',
+          '#ifdef USE_INSTANCING',
+          '  float coverPhase = instanceMatrix[3].x * 0.43 + instanceMatrix[3].z * 0.31;',
+          '  float coverGust = sin(uCoverTime * 1.6 + coverPhase) * 0.6 + sin(uCoverTime * 2.7 + coverPhase * 1.7) * 0.4;',
+          `  float coverBend = coverGust * ${COVER_SWAY.toFixed(3)} * max(transformed.y, 0.0);`,
+          '  transformed.x += coverBend;',
+          '  transformed.z += coverBend * 0.6;',
+          '#endif',
+        ].join('\n'),
+      );
+  };
+  material.customProgramCacheKey = () => 'ground-cover';
+}
+
+/** The standing grain as a cover part. */
+function cropPart(sway: { value: number }): CoverPart {
+  const geometry = cropGeometry();
+  const material = cropMaterial();
+  addCoverSway(material, sway);
+  // Both sides of a stalk take the light of its up-facing normal (three would flip it on back faces).
+  const compile = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    compile(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_begin>',
+      '#include <normal_fragment_begin>\nnormal = normalize( vNormal );',
+    );
+  };
+  material.customProgramCacheKey = () => 'ground-cover:crop';
+  return { geometry, material, triangles: geometry.getAttribute('position').count / 3 };
 }
 
 /** Bakes a loaded model into parts, one per material (meshes sharing a material are merged). */
@@ -400,25 +489,7 @@ function coverParts(model: LoadedModel, sway: { value: number }): CoverPart[] {
     if (!geometry) continue;
     const material = source.clone();
     material.name = `cover:${model.assetId}`;
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.uCoverTime = sway;
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uCoverTime;')
-        .replace(
-          '#include <begin_vertex>',
-          [
-            '#include <begin_vertex>',
-            '#ifdef USE_INSTANCING',
-            '  float coverPhase = instanceMatrix[3].x * 0.43 + instanceMatrix[3].z * 0.31;',
-            '  float coverGust = sin(uCoverTime * 1.6 + coverPhase) * 0.6 + sin(uCoverTime * 2.7 + coverPhase * 1.7) * 0.4;',
-            `  float coverBend = coverGust * ${COVER_SWAY.toFixed(3)} * max(transformed.y, 0.0);`,
-            '  transformed.x += coverBend;',
-            '  transformed.z += coverBend * 0.6;',
-            '#endif',
-          ].join('\n'),
-        );
-    };
-    material.customProgramCacheKey = () => 'ground-cover';
+    addCoverSway(material, sway);
     for (const piece of geometries) if (piece !== geometry) piece.dispose();
     const index = geometry.getIndex();
     const triangles = (index ? index.count : geometry.getAttribute('position').count) / 3;
@@ -489,6 +560,7 @@ export function createGroundCover(
     if (loading) return;
     loading = true;
     registry.prefetch('detail');
+    if (ctx.cover.layers.field) parts.set(CROP_COVER, [cropPart(sway)]);
     for (const asset of assets) {
       registry.model(asset).then(
         (model) => {

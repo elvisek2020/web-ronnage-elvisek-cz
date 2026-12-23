@@ -240,7 +240,7 @@ function decide(
 /**
  * M6.2 (§7.2): AOI cells (`balance.aoi.cell_size_m`) that contain a living player, per zone, built
  * once per think run from the player candidates. Cell key = `row * 65536 + col` (zones are at most
- * 1024 m, so a column never reaches 65536 even with 1 m cells).
+ * 2048 m, so a column never reaches 65536 even with 1 m cells).
  */
 type OccupiedCells = Map<string, Set<number>>;
 

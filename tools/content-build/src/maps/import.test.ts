@@ -535,3 +535,44 @@ describe('checkZoneAgainstMap', () => {
     ]);
   });
 });
+
+describe('importTiledMap: town props (M6.3 §3.1)', () => {
+  const prop = (type: string, properties: object[]) =>
+    tiledMap({ props: [{ id: 7, name: '', type, x: 16, y: 16, point: true, properties }] });
+  const style = (value: string) => ({ name: 'style', type: 'string', value });
+  const storeys = (value: number) => ({ name: 'storeys', type: 'int', value });
+  const issuesOf = (data: unknown) => {
+    const result = importTiledMap(data, FILE, 'map.test_field');
+    return result.ok ? [] : result.issues.map((issue) => issue.message);
+  };
+
+  it('reads style and storeys', () => {
+    const map = importOk(prop('town_house', [style('brick'), storeys(3)]));
+    expect(map.props[0]).toMatchObject({ model: 'town_house', style: 'brick', storeys: 3 });
+    expect(importOk(prop('boat', [style('boat_sail')])).props[0]).toMatchObject({
+      model: 'boat',
+      style: 'boat_sail',
+    });
+    // A stone bridge is a town prop, the wooden one has no style.
+    expect(importOk(prop('bridge', [style('stone_base')])).props[0]?.style).toBe('stone_base');
+    expect(importOk(prop('bridge', [])).props[0]?.style).toBeUndefined();
+  });
+
+  it('requires them on their models and forbids them elsewhere', () => {
+    expect(issuesOf(prop('town_house', [storeys(1)]))).toEqual([
+      'town_house needs a "style" string property (one of timber, plaster, stone_base, brick)',
+    ]);
+    expect(issuesOf(prop('shop_sign', [style('brick')]))).toEqual([
+      expect.stringContaining('shop_sign needs a "style" string property'),
+    ]);
+    expect(issuesOf(prop('house', [style('brick')]))).toEqual([
+      'property "style" "brick" is not allowed on "house"',
+    ]);
+    expect(issuesOf(prop('town_house', [style('brick'), storeys(4)]))).toEqual([
+      'town_house needs an int property "storeys" 1–3',
+    ]);
+    expect(issuesOf(prop('inn', [storeys(3)]))).toEqual([
+      'property "storeys" is only allowed on "town_house" props (got "inn")',
+    ]);
+  });
+});

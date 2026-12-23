@@ -5,6 +5,7 @@ import {
   ATLAS_MAX_PX,
   atlasPxPerM,
   chamferDistance,
+  crownDensityFactor,
   createAtlasPainter,
   treeDensityTable,
 } from './atlas-paint';
@@ -16,11 +17,12 @@ const pixel = (data: Uint8ClampedArray, width: number, x: number, y: number) => 
 };
 
 describe('atlas scale', () => {
-  it('paints 2 px per metre up to a 2048 px edge', () => {
+  it('paints 2 px per metre up to a 3072 px edge', () => {
     expect(atlasPxPerM(256, 256)).toBe(2);
     expect(atlasPxPerM(1024, 1024)).toBe(2);
-    expect(atlasPxPerM(2048, 512)).toBe(1);
-    expect(ATLAS_MAX_PX).toBe(2048);
+    expect(atlasPxPerM(1024, 1536)).toBe(2);
+    expect(atlasPxPerM(3072, 512)).toBe(1);
+    expect(ATLAS_MAX_PX).toBe(3072);
   });
 });
 
@@ -57,6 +59,24 @@ describe('palette tables', () => {
     expect(at('valley', 'forest')).toBeGreaterThan(0);
     expect(at('dusk_forest', 'forest')).toBeGreaterThan(at('valley', 'forest') as number);
     expect(at('ash_waste', 'water')).toBe(0);
+    // M4.17: woods one can see and fight in: crowns with clearings, never a closed canopy (0.9).
+    for (const biome of ['harbor_vale', 'dusk_forest', 'alder_wood']) {
+      expect(at(biome, 'forest')).toBeGreaterThan(0.45);
+      expect(at(biome, 'forest')).toBeLessThan(0.75);
+    }
+  });
+});
+
+describe('woods as they are in the world (M4.17)', () => {
+  it('draws few crowns where mobs live and the stands of the dark woods', () => {
+    expect(crownDensityFactor('valley', 100, 100)).toBe(1);
+    expect(crownDensityFactor('glades', 320, 200)).toBeLessThan(0.5); // glades_1
+    expect(crownDensityFactor('dusk_forest', 850, 80)).toBeLessThan(0.3); // dusk_forest_2
+    const between = [];
+    for (let z = 110; z < 170; z += 4)
+      for (let x = 680; x < 800; x += 4) between.push(crownDensityFactor('dusk_forest', x, z));
+    expect(Math.max(...between)).toBeGreaterThan(1.3);
+    expect(Math.min(...between)).toBeLessThan(0.6);
   });
 });
 

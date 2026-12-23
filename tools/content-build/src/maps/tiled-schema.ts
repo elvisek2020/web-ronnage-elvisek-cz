@@ -45,6 +45,10 @@ export const TILED_PROP_PROPERTIES = {
    * every other model; the key must exist in every locale catalog).
    */
   label: 'label_key',
+  /** M6.3: string property, one of `PROP_STYLES_OF[model]` (required there, forbidden elsewhere). */
+  style: 'style',
+  /** M6.3: int property 1–3, storeys of a `town_house` (required there, forbidden elsewhere). */
+  storeys: 'storeys',
 } as const;
 
 /** Bits 29-31 of a gid are flip/rotation flags; mask them off before looking up the tile. */

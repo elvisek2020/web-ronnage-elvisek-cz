@@ -57,11 +57,11 @@ describe('checkContent on the real content', () => {
     expect(Object.keys(result.bundle.maps)).toEqual(['map.greenhollow']);
     const map = result.bundle.maps['map.greenhollow'];
     expect(result.bundle.zones['zone.greenhollow']?.map).toBe('map.greenhollow');
-    // M6.2: the 1024 m world with its height field and biome grid.
-    expect(map).toMatchObject({ source: 'greenhollow.tmj', width_m: 1024, depth_m: 1024 });
-    expect(map?.nav).toMatchObject({ cols: 2048, rows: 2048, cell_size_m: 0.5 });
-    expect(map?.height).toMatchObject({ cols: 257, rows: 257, spacing_m: 4 });
-    expect(map?.biome).toMatchObject({ cols: 128, rows: 128, cell_size_m: 8 });
+    // M6.3: the 1024 × 1536 m world with its height field and biome grid.
+    expect(map).toMatchObject({ source: 'greenhollow.tmj', width_m: 1024, depth_m: 1536 });
+    expect(map?.nav).toMatchObject({ cols: 2048, rows: 3072, cell_size_m: 0.5 });
+    expect(map?.height).toMatchObject({ cols: 257, rows: 385, spacing_m: 4 });
+    expect(map?.biome).toMatchObject({ cols: 128, rows: 192, cell_size_m: 8 });
     expect(map?.props.length).toBeGreaterThan(100);
   });
 });
@@ -482,5 +482,24 @@ describe('i18n helpers', () => {
       ([, message]) => findGenderedWording(message) !== undefined,
     );
     expect(gendered).toEqual([]);
+  });
+});
+
+describe('catalog parts i18n/cs.<area>.yaml (M6.1 / M6.3)', () => {
+  it('merges them into cs.yaml and reports a key defined in two files', async () => {
+    const result = await checkContent(REAL_CONTENT);
+    if (!result.ok) throw new Error(formatIssues(result.issues));
+    expect(result.bundle.i18n.cs['area.greenhollow.kotvin']).toBe('Přístavní město Kotvín');
+    const dir = await contentWith(
+      'i18n/cs.extra.yaml',
+      'area:\n  greenhollow:\n    kotvin: Jinak\n',
+    );
+    const issues = await issuesOf(dir);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      file: 'i18n/cs.extra.yaml',
+      path: 'area.greenhollow.kotvin',
+      message: expect.stringContaining('duplicate key') as string,
+    });
   });
 });

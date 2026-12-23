@@ -35,15 +35,32 @@ import { stallGoods } from './npc-kits';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { createTerrainHeights, heightAt as terrainHeightAt, type TerrainHeights } from './terrain';
 import { cameraWallsOf, visitWalls, type CameraWall } from './world/camera-walls';
+import { fireflyGround } from './world/firefly-ground';
 import { coverContext, createGroundCover, type GroundCoverLayer } from './world/ground-cover';
+import { createCropRows } from './world/crop-rows';
 import { createLandmarks, type Landmarks } from './world/landmarks';
+import { createLowStreaks } from './world/low-streaks';
 import { createMountainRing, disposeMountainRing, setRingTextures } from './world/mountain-ring';
 import { NIGHT_LIGHT_MODELS } from './world/region-props';
+import { createSea, zoneOpenings, type SeaLayer } from './world/sea';
+import { createMeadowPatches } from './world/meadow-patches';
+import { ridgeScreenOf, type RidgeScreen, type ScreenBox } from './world/ridge-screen';
+import { createRoadMarks } from './world/road-marks';
+import { isSeaRock } from './world/sea-rocks';
+import { fallRocksOf } from './world/fall-rocks';
+import { townPavingOf } from './world/town-paving';
 import { createWaterfalls, type Waterfalls } from './world/waterfalls';
 import { createPropLayer, type PropLayer } from './world/prop-layer';
 import { VEGETATION_MODELS, createScatterLayer, type ScatterLayer } from './world/scatter-layer';
 import { createWaterLayer, type WaterLayer } from './world/water-layer';
 import { createWorldTerrain, type WorldTerrain } from './world/world-terrain';
+import type { SeePoint } from './world/see-through';
+import { createTownLayer } from './town/town-layer';
+import { createTownLife } from './town/town-life';
+import { createTownFade } from './town/town-material';
+import { isTownProp } from './town/town-models';
+import { planTownSectors } from './town/town-plan';
+import { TOWN_SECTOR_M, type TownContext, type TownPart, type TownSector } from './town/types';
 import type { CollisionGrid } from '@ronnage/shared';
 import { COVERED_BUILD_BUDGET_MS, worldCover } from './world-cover';
 import { loadMapCollision } from './zone-collision';
@@ -56,6 +73,31 @@ const PREVIEW_GROUND_SIZE = 240;
 /** The outer meadow sinks below the stream bed once a zone map is drawn on top of it. */
 const OUTER_GROUND_Y_PLACEHOLDER = -0.05;
 const OUTER_GROUND_Y_UNDER_MAP = -0.7;
+
+/** M6.3: highest point of the town: the lamp of the lighthouse on its rock (m). */
+const TOWN_TOP_M = 48;
+
+/** Everybody who stands in the town, for the market stalls (`low` draws only the residents); nothing in a build without people. */
+function townPeople(folk: readonly { x: number; z: number }[] | undefined) {
+  const guide = bakedNpcGuide();
+  // (every zone's people, like the other guide lookups: there is one zone).
+  if (!guide) return {};
+  const residents = Object.values(guide.zones).flat();
+  return { residents, people: [...residents, ...(folk ?? [])] };
+}
+
+/** The box around the town sectors for the border ridge; null without a town. */
+function townBoxOf(sectors: readonly TownSector[]): ScreenBox | null {
+  if (sectors.length === 0) return null;
+  const half = TOWN_SECTOR_M / 2;
+  return {
+    x0: Math.min(...sectors.map((sector) => sector.x)) - half,
+    x1: Math.max(...sectors.map((sector) => sector.x)) + half,
+    z0: Math.min(...sectors.map((sector) => sector.z)) - half,
+    z1: Math.max(...sectors.map((sector) => sector.z)) + half,
+    top: TOWN_TOP_M,
+  };
+}
 
 /** Textured outer meadow: a little darker than the zone grass, so the zone edge still reads. */
 const OUTER_TEXTURED_COLOR = 0xc4ccb4;
@@ -160,7 +202,7 @@ export interface WorldScene {
    */
   heights(): TerrainHeights | null;
   /**
-   * M6.2: the collision grid of the current zone (thicket fill of blocked forest). The scene also
+   * M6.2: the collision grid of the current zone (decorative fill of blocked slopes). The scene also
    * loads it itself from the build module; the world view forwards the one the app loaded.
    */
   setCollisionGrid(grid: CollisionGrid | null): void;
@@ -195,9 +237,10 @@ export interface WorldScene {
    * M4.3.1 (docs/milestones/M4.3.1.md §4.5): once per frame after `focus`, with the camera
    * position and the point the camera follows (own character, else the zone's home point). The
    * sky dome follows the camera, ground cover cells follow the focus, props get tree LOD and roof
-   * fade (`PropLayer.updateView`). Cheap; never allocates per frame.
+   * fade (`PropLayer.updateView`). Cheap; never allocates per frame. M6.3: `others` = the target and
+   * the attackers of the own character, trees in front of them dissolve too.
    */
-  updateView(camera: Vector3, focus: Vector3): void;
+  updateView(camera: Vector3, focus: Vector3, others?: readonly SeePoint[], dtS?: number): void;
   /**
    * Graphics quality (M4.4 §4.3): sun shadows on/off, shadow map size, fog distances; M4.3:
    * textured terrain, water and outer meadow, GLB props, vegetation density, water animation.
@@ -402,9 +445,19 @@ export function createWorldScene(
     scatter: ScatterLayer;
     landmarks: Landmarks;
     waterfalls: Waterfalls;
+    /** M6.3: the open sea beyond the southern edge (null = mountains all around). */
+    sea: SeaLayer | null;
+    /** M6.3: town kit and town life (empty for a map without town props). */
+    town: readonly TownPart[];
     lights: Array<() => void>;
     walls: CameraWall[];
+    /** M6.3: what the border ridge hides, and the town it hides as a whole. */
+    screen: RidgeScreen | null;
+    townGroup: Group;
+    townBox: ScreenBox | null;
   } | null = null;
+  const eye = { x: 0, y: 0, z: 0 };
+  const behindRidge = (box: ScreenBox) => map?.screen?.hides(eye, box) ?? false;
   let discovered: ReadonlyArray<{ x: number; z: number }> | null = null;
   let collision: CollisionGrid | null = null;
   let beaconLit = false; // M6.1
@@ -432,6 +485,8 @@ export function createWorldScene(
     map.scatter.setQuality(quality);
     map.landmarks.setQuality(quality);
     map.waterfalls.setQuality(quality);
+    map.sea?.setQuality(quality);
+    for (const part of map.town) part.setQuality(quality);
   };
   const showPlaceholder = (show: boolean) => {
     scenery.visible = show;
@@ -465,9 +520,13 @@ export function createWorldScene(
         map.scatter.dispose();
         map.landmarks.dispose();
         map.waterfalls.dispose();
+        map.sea?.dispose();
+        for (const part of map.town) part.dispose();
+        map.townGroup.removeFromParent();
         for (const remove of map.lights) remove();
         map = null;
         atmosphere.setBiomeSampler(null);
+        atmosphere.setFireflyMask(null);
       }
       if (zoneScene) {
         // M6.2 (docs/milestones/M6.2.md §10): one height model for terrain, water, props, figures.
@@ -488,6 +547,7 @@ export function createWorldScene(
           uniforms,
           environment,
           flowMps: assets?.visuals.water.flow_mps ?? 0.12,
+          props: zoneScene.props,
         });
         const width = zoneScene.width_m;
         const depth = zoneScene.depth_m;
@@ -499,7 +559,21 @@ export function createWorldScene(
         const towns = Object.values(guide?.zones ?? {}).flatMap((zone) =>
           zone.town ? [zone.town] : [],
         );
-        const ring = createMountainRing(width, depth, heights.fieldAt, backdrop, uniforms, towns);
+        const openings = zoneOpenings(heights.ground);
+        const ring = createMountainRing(
+          width,
+          depth,
+          heights.fieldAt,
+          backdrop,
+          uniforms,
+          towns,
+          openings,
+        );
+        // M6.3: rocks out in the sea are drawn by the sea layer, the others by the vegetation layer.
+        const crags = new Set(zoneScene.props.filter((prop) => isSeaRock(prop, heights)));
+        const sea = createSea(heights, openings, uniforms, [...crags]);
+        // M6.3: the rock beside a fall of the coast belongs to its cliff (`fall-rocks.ts`).
+        const cliff = new Set(fallRocksOf(zoneScene.props));
         // Round 1: near ring faces share the terrain's rock and grass textures (medium/high).
         terrain.whenTextured((layer) => {
           const rock = layer('rock');
@@ -513,16 +587,59 @@ export function createWorldScene(
         // M6.2: hand-placed trees, bushes, rocks and reeds join the vegetation layer (merged sectors,
         // near GLB set): the prop layer draws the buildings, ruins and the rest.
         const traders = Object.values(bakedNpcGuide()?.zones ?? {}).flat();
-        const props = createPropLayer(zoneScene, heightAt, assets, {
+        // M6.3: town props belong to render/town. They come after every older prop in the map, so
+        // the indices (variants, jitter) of the others do not move.
+        const ordinary = {
+          ...zoneScene,
+          props: zoneScene.props.filter((prop) => !isTownProp(prop)),
+        };
+        const props = createPropLayer(ordinary, heightAt, assets, {
           skipModels: VEGETATION_MODELS,
           stallGoods: (x, z) => stallGoods(traders, x, z),
         });
+        // M6.3 (docs/milestones/M6.3.md §6): the town kit (W3) and light and life (W4).
+        const sectors = planTownSectors(zoneScene.props);
+        const townContext: TownContext = {
+          scene: zoneScene,
+          sectors,
+          heightAt,
+          waterLevelAt: heights.waterLevelAt,
+          uniforms,
+          assets,
+          fade: createTownFade(),
+          ...townPeople(assets?.visuals.townsfolk),
+        };
+        const townParts =
+          sectors.length > 0
+            ? [
+                createTownLayer(townContext),
+                createTownLife(townContext),
+                createLowStreaks(townContext),
+              ]
+            : [];
+        const town = [
+          ...townParts,
+          createCropRows(heights.ground, heightAt, uniforms),
+          ...(sea
+            ? [
+                createMeadowPatches(
+                  heights,
+                  uniforms,
+                  townPavingOf(zoneScene.props),
+                  zoneScene.props,
+                ),
+                createRoadMarks(heights.ground, zoneScene.props, heightAt),
+              ]
+            : []),
+        ];
         const signposts = buildSignposts(zoneScene, label, heightAt);
         const scatter = createScatterLayer(heights, {
           uniforms,
           registry: assets?.registry ?? null,
           visuals: assets?.visuals ?? null,
-          props: zoneScene.props,
+          props: sea
+            ? zoneScene.props.filter((prop) => !crags.has(prop) && !cliff.has(prop))
+            : zoneScene.props,
         });
         scatter.setCollision(collision);
         const areas = guideAreasOf(guide);
@@ -533,7 +650,13 @@ export function createWorldScene(
         });
         landmarks.setDiscovered(discovered);
         landmarks.setBeacon(beaconLit);
-        const waterfalls = createWaterfalls(zoneScene, heightAt, uniforms, areas);
+        const waterfalls = createWaterfalls(
+          zoneScene,
+          heightAt,
+          uniforms,
+          areas,
+          heights.waterLevelAt,
+        );
         // Campfires light their surroundings at night (W4's light pool).
         const lights = zoneScene.props
           .filter((prop) => NIGHT_LIGHT_MODELS.has(prop.model))
@@ -556,16 +679,32 @@ export function createWorldScene(
           landmarks.group,
           waterfalls.group,
         );
+        if (sea) scene.add(sea.group);
+        for (const part of town) scene.add(part.group);
+        // M6.3: hidden together behind the border ridge (`ridge-screen.ts`).
+        const townGroup = new Group();
+        townGroup.name = 'town';
+        for (const part of townParts) townGroup.add(part.group);
+        scene.add(townGroup);
         // M4.3.1 ground cover: only with an environment and shipped assets (models load lazily).
         const cover =
           environment && assets
             ? createGroundCover(
-                coverContext(heights.ground, heightAt, zoneScene.props, environment.ground_cover),
+                coverContext(
+                  heights.ground,
+                  heightAt,
+                  zoneScene.props,
+                  environment.ground_cover,
+                  heights.biomeAt,
+                ),
                 assets.registry,
+                // M6.3: the one animation clock, so photo mode `freeze=1` stops the grass too.
+                () => atmosphere.uniforms.uTime.value * 1000,
               )
             : null;
         if (cover) scene.add(cover.group);
         if (heights.biome) atmosphere.setBiomeSampler(heights.biomeAt);
+        atmosphere.setFireflyMask(fireflyGround(zoneScene));
         map = {
           id: zoneScene.id,
           heights,
@@ -578,11 +717,16 @@ export function createWorldScene(
           scatter,
           landmarks,
           waterfalls,
+          sea,
+          town,
           lights,
           walls: cameraWallsOf(zoneScene, heightAt),
+          screen: ridgeScreenOf(width, depth, heights.fieldAt),
+          townGroup,
+          townBox: townBoxOf(sectors),
         };
         applyAssetQuality();
-        // Thicket fill needs the collision grid: the build module has it (same chunk the app's
+        // The fill of blocked slopes needs the collision grid: the build module has it (same chunk the app's
         // steering loads); a grid handed in by the world view wins.
         const mapId = zoneScene.id;
         loadMapCollision(mapId).then(
@@ -612,7 +756,10 @@ export function createWorldScene(
       map?.scatter.setCollision(grid);
     },
     pendingWork() {
-      return map ? map.terrain.pendingTiles() + map.scatter.pending() : 0;
+      if (!map) return 0;
+      let pending = map.terrain.pendingTiles() + map.scatter.pending();
+      for (const part of map.town) pending += part.pendingWork();
+      return pending;
     },
     get settled() {
       return settled;
@@ -654,7 +801,7 @@ export function createWorldScene(
       );
     },
     focus,
-    updateView(camera, target) {
+    updateView(camera, target, others, dtS) {
       atmosphere.update(camera, target, performance.now());
       if (map) {
         // M6.2: lazy terrain tiles and vegetation sectors around the focus (≤ 1 job each per frame).
@@ -679,15 +826,20 @@ export function createWorldScene(
           worldCover() === 'build' &&
           performance.now() - startMs < COVERED_BUILD_BUDGET_MS
         );
-        map.water.update();
+        map.scatter.lookThrough(camera, target, others, dtS);
+        Object.assign(eye, { x: camera.x, y: camera.y, z: camera.z });
+        map.townGroup.visible = !(map.townBox && behindRidge(map.townBox));
+        map.water.update(behindRidge);
         map.landmarks.update(camera);
         map.waterfalls.update(camera);
+        map.sea?.update(camera);
         map.signposts.update(camera);
       }
       // Glowing prop parts (runes, windows, fires) follow the night and the clock.
       syncPropAtmosphere(atmosphere.uniforms.uNightLights.value, atmosphere.uniforms.uTime.value);
       map?.cover?.update(target);
       map?.props.updateView(camera, target);
+      if (map) for (const part of map.town) part.updateView(camera, target);
     },
     setQuality(next) {
       quality = next;

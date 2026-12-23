@@ -1,0 +1,14 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): legs, hands and feet of three tiers, a tenth dearer than at home.
+id: shop.port_general
+name_key: shop.port_general.name
+price_factor: 1.1
+stock:
+  - { item: item.guild_leggings }
+  - { item: item.guild_gloves }
+  - { item: item.guild_boots }
+  - { item: item.lakeside_leggings }
+  - { item: item.lakeside_gloves }
+  - { item: item.lakeside_boots }
+  - { item: item.highland_leggings }
+  - { item: item.highland_gloves }
+  - { item: item.highland_boots }

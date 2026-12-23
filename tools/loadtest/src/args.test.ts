@@ -234,3 +234,13 @@ describe('--shop (M6)', () => {
     expect(() => parseLoadtestArgs(['--shop', '2'])).toThrow(/--shop/);
   });
 });
+
+describe('--gather (M6.3)', () => {
+  it('takes a waystone, alone', () => {
+    expect(parseLoadtestArgs(['--gather', 'kotvin']).gather).toBe('kotvin');
+    expect(parseLoadtestArgs([])).not.toHaveProperty('gather');
+    expect(() => parseLoadtestArgs(['--gather', 'Kotvín'])).toThrow(/waystone id/);
+    expect(() => parseLoadtestArgs(['--gather', 'kotvin', '--spread'])).toThrow(/does not go with/);
+    expect(() => parseLoadtestArgs(['--gather', 'kotvin', '--far'])).toThrow(/does not go with/);
+  });
+});

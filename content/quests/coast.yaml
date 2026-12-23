@@ -1,0 +1,129 @@
+# M6.3 (docs/milestones/M6.3.md §5.3): the coast, release R1. Side quests, the board of the harbour office and
+# two things to use; rewards follow docs/milestones/M6.1.md §12. The story of M6.1 is closed, nothing here
+# belongs to a chapter.
+quests:
+  - id: quest.letter_to_port
+    category: side
+    min_level: 4
+    giver: npc.reeve_matej
+    turn_in: npc.mayor_ctirad
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: kotvin }
+    rewards:
+      xp: 420
+      sp: 35
+      currency: 15
+      items: [{ item: item.road_bread, qty: 3 }]
+
+  - id: quest.lanterns_for_lost
+    category: side
+    min_level: 6
+    giver: npc.priestess_judita
+    stages:
+      - objectives:
+          - { id: a, kind: use, object: sea_lantern, count: 4 }
+    rewards:
+      xp: 740
+      sp: 62
+      currency: 22
+      items: [{ item: item.healing_draught, qty: 2 }]
+
+  - id: quest.hides_for_sails
+    category: side
+    min_level: 12
+    giver: npc.boatman_ondra
+    stages:
+      - objectives:
+          - { id: a, kind: deliver, item: item.vale_hide, count: 8 }
+    rewards:
+      xp: 3900
+      sp: 325
+      currency: 260
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.wasps_in_orchard
+    category: side
+    min_level: 13
+    giver: npc.farmer_vojta
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.orchard_wasp], count: 8 }
+    rewards:
+      xp: 4700
+      sp: 392
+      currency: 100
+      items: [{ item: item.strong_healing_draught, qty: 1 }]
+
+  - id: quest.rampart_watch
+    category: side
+    min_level: 14
+    giver: npc.captain_vendula
+    stages:
+      - objectives:
+          - { id: a, kind: kill, mobs: [mob.vale_boar], count: 8 }
+    rewards:
+      xp: 5600
+      sp: 467
+      currency: 120
+      items: [{ item: item.strong_mana_tonic, qty: 1 }]
+
+  # Only a lit Hláska can answer: before quest.black_watch a foreign fire burns in it.
+  - id: quest.two_lights
+    category: side
+    min_level: 19
+    giver: npc.keeper_prokop
+    requires: { quests: [quest.black_watch] }
+    stages:
+      - objectives:
+          - { id: a, kind: visit, area: black_watch }
+      - objectives:
+          - { id: b, kind: use, object: beacon_lens, count: 1 }
+    rewards:
+      xp: 11700
+      sp: 975
+      currency: 270
+      items: [{ item: item.grand_healing_draught, qty: 1 }]
+
+boards:
+  - id: kotvin
+    npc: npc.harbormaster_vavrinec
+    per_day: 3
+    max_level: 20
+    contracts:
+      - id: contract.vole_fields
+        min_level: 12
+        objective: { id: a, kind: kill, mobs: [mob.grain_vole], count: 8 }
+        rewards: { xp: 1750, sp: 146, currency: 85 }
+      - id: contract.hide_market
+        min_level: 12
+        objective: { id: a, kind: deliver, item: item.vale_hide, count: 10 }
+        rewards: { xp: 1750, sp: 146, currency: 330 }
+      - id: contract.orchard_watch
+        min_level: 13
+        objective: { id: a, kind: kill, mobs: [mob.orchard_wasp], count: 8 }
+        rewards: { xp: 2100, sp: 175, currency: 100 }
+      - id: contract.stray_bulls
+        min_level: 13
+        objective: { id: a, kind: kill, mobs: [mob.stray_bull], count: 6 }
+        rewards: { xp: 2100, sp: 175, currency: 100 }
+      - id: contract.rampart_boars
+        min_level: 14
+        objective: { id: a, kind: kill, mobs: [mob.vale_boar], count: 8 }
+        rewards: { xp: 2500, sp: 208, currency: 120 }
+
+objects:
+  # Along the quay and one on the western pier (SOUTH_QUEST_POINTS in tools/map-gen keeps the ground free).
+  - id: sea_lantern
+    model: lantern
+    points:
+      - { x: 444, z: 1393 }
+      - { x: 466, z: 1398 }
+      - { x: 500, z: 1393 }
+      - { x: 546, z: 1393 }
+      - { x: 596, z: 1393 }
+      - { x: 472, z: 1430 }
+  - id: beacon_lens
+    model: ember_heart
+    points:
+      - { x: 716, z: 1424.5 }

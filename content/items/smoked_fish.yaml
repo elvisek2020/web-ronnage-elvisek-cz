@@ -1,0 +1,11 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): food of the port, between the small and the strong draught; heals less
+# for the money than the strong one.
+id: item.smoked_fish
+name_key: item.smoked_fish.name
+type: consumable
+rarity: common
+icon: fish
+req_level: 10
+use: { kind: restore_hp, amount: 120 }
+price: 75
+stackable: true

@@ -1,6 +1,7 @@
 /**
- * M6.1 (docs/milestones/M6-UI.md §8 U10): the quest rows of a person in the dialogue, in one list:
- * ready, new story, new side quest, running, contracts of the day, soon. Pure.
+ * M6.1 (docs/milestones/M6-UI.md §8 U10): the quest rows of a person in the dialogue. M4.17 (M4.17.md
+ * §D): in the groups story, side quests, contracts; inside a group ready first, then new, running, soon.
+ * Pure.
  */
 import {
   contractAvailability,
@@ -9,11 +10,22 @@ import {
   questAvailability,
   runningMark,
   type QuestMarkKind,
+  type QuestTask,
 } from '@ronnage/shared';
+import { DIALOGUE_GROUPS, type QuestGroup } from '../npc/contracts';
 import type { QuestLogStore } from './quest-store';
+
+/** The group of a task kind. */
+export const QUEST_GROUP = {
+  main: 'story',
+  side: 'side',
+  contract: 'contracts',
+} as const satisfies Record<QuestTask['kind'], QuestGroup>;
 
 export type QuestRowKind = Exclude<QuestMarkKind, 'done'>;
 export interface QuestRow {
+  /** M4.17: by the quest itself, also for a finished or a later one. */
+  group: QuestGroup;
   questId: string;
   kind: QuestRowKind;
   minLevel: number;
@@ -41,8 +53,8 @@ export function questRows(
   const who = store.who();
   if (!catalog || !who) return [];
   const rows: QuestRow[] = [];
-  const add = (questId: string, kind: QuestRowKind, minLevel: number) =>
-    rows.push({ questId, kind, minLevel });
+  const add = (task: QuestTask['kind'], questId: string, kind: QuestRowKind, minLevel: number) =>
+    rows.push({ group: QUEST_GROUP[task], questId, kind, minLevel });
 
   for (const [questId, progress] of who.active) {
     const task = store.task(questId);
@@ -53,24 +65,27 @@ export function questRows(
         objective.npc === npcId &&
         !objectiveState(objective, progress, store.bagCount).done,
     );
-    if (task.turnIn === npcId && store.isReady(questId)) add(questId, 'ready', task.minLevel);
+    if (task.turnIn === npcId && store.isReady(questId))
+      add(task.kind, questId, 'ready', task.minLevel);
     else if (waits || task.turnIn === npcId || task.giver === npcId) {
-      add(questId, runningMark(task.kind, false) as QuestRowKind, task.minLevel);
+      add(task.kind, questId, runningMark(task.kind, false) as QuestRowKind, task.minLevel);
     }
   }
   for (const quest of catalog.quests) {
     if (quest.giver !== npcId) continue;
     const state = questAvailability(quest, who, catalog.rules);
-    if (state === 'available') add(quest.id, quest.category, quest.min_level);
-    else if (state === 'soon') add(quest.id, 'soon', quest.min_level);
+    if (state === 'available') add(quest.category, quest.id, quest.category, quest.min_level);
+    else if (state === 'soon') add(quest.category, quest.id, 'soon', quest.min_level);
   }
   for (const board of catalog.boards) {
     if (board.npc !== npcId) continue;
     for (const contract of contractsOfDay(board, who.day)) {
       if (contractAvailability(board, contract, who, catalog.rules) === 'available') {
-        add(contract.id, 'daily', contract.min_level);
+        add('contract', contract.id, 'daily', contract.min_level);
       }
     }
   }
-  return rows.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  const place = ({ group, kind }: QuestRow) =>
+    DIALOGUE_GROUPS.indexOf(group) * ORDER.length + ORDER.indexOf(kind);
+  return rows.sort((a, b) => place(a) - place(b));
 }

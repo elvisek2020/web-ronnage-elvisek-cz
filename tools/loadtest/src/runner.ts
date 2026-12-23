@@ -21,6 +21,7 @@ import {
   type Histogram,
 } from './metrics';
 import { randomAppearance } from './appearance';
+import { GatherError, gatherPlanOf, type GatherPlan } from './gather';
 import { isAutoLootBot } from './loot';
 import { botGridFor, farTargetsOf, seededRandom, type BotGrid, type Point } from './nav';
 import { isRunningBot } from './run';
@@ -90,8 +91,9 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       (options.shopShare > 0 ? `, shop share ${options.shopShare}` : '') +
       (options.questShare > 0 ? `, quest share ${options.questShare}` : '') +
       (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : '') +
-      (options.spread ? ', spreading over the nine M6.2 regions' : '') +
-      (options.far ? ', walking to waystones and areas of the whole zone' : ''),
+      (options.spread ? ', spreading over the ten regions' : '') +
+      (options.far ? ', walking to waystones and areas of the whole zone' : '') +
+      (options.gather ? `, gathering at the waystone ${options.gather}` : ''),
   );
   // M4.1: unverified bot accounts confirm their e-mail through the dev mail sink.
   const mailSinkUrl = meta.emailVerification.required ? options.mailSinkUrl : undefined;
@@ -129,6 +131,17 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     }
     return targets;
   };
+  // M6.3 `--gather`: a wrong stone ends the run before the first login.
+  const { gather } = options;
+  if (gather !== undefined) {
+    try {
+      for (const zoneId of Object.keys(deps.content.zones)) {
+        gatherPlanOf(deps.content, zoneId, gather);
+      }
+    } catch (error) {
+      throw new RunError(error instanceof GatherError ? error.message : String(error));
+    }
+  }
   // M4.6: collision grids for the wall assertion of steering bots.
   const collisions = new Map<string, CollisionGrid>();
   const collisionFor = (zoneId: string): CollisionGrid => {
@@ -160,6 +173,9 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
   const starts: Promise<void>[] = [];
   const samples: VisibilitySample[] = [];
   let settled = false;
+  // M6.3: bytes per client from the end of the ramp on.
+  let trafficFrom: { atMs: number; bytes: number } | undefined;
+  const receivedBytes = () => bots.reduce((sum, bot) => sum + bot.bytesReceived, 0);
 
   // M6.2: the server RSS is sampled with the visibility samples (peak over the run).
   let rssPeakBytes: number | undefined;
@@ -225,6 +241,11 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         ...(questWorld && isQuestBot(index, options.questShare) ? { questWorld } : {}),
         ...(options.spread ? { spreadRegion: spreadRegionOf(index) } : {}),
         ...(options.far ? { farTargets } : {}),
+        ...(gather === undefined
+          ? {}
+          : {
+              gatherFor: (zoneId: string): GatherPlan => gatherPlanOf(deps.content, zoneId, gather),
+            }),
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),
         api,
         mailSinkUrl,
@@ -237,6 +258,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     }
     void Promise.all(starts).then(() => {
       settled = true;
+      trafficFrom = { atMs: Date.now(), bytes: receivedBytes() };
       const joined = bots.filter((b) => b.report.joined).length;
       log(
         `loadtest: ramp done after ${((Date.now() - startedMs) / 1000).toFixed(1)} s, ${joined}/${options.bots} joined`,
@@ -269,6 +291,13 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     }
   }
 
+  const joinedBots = bots.filter((bot) => bot.report.joined).length;
+  const trafficS = trafficFrom ? (Date.now() - trafficFrom.atMs) / 1000 : 0;
+  const bytesPerClientS =
+    trafficFrom && trafficS >= 10 && joinedBots > 0
+      ? (receivedBytes() - trafficFrom.bytes) / trafficS / joinedBots
+      : undefined;
+
   await sampleRss();
   await Promise.all(bots.map((bot) => bot.stop()));
   const extra: {
@@ -278,6 +307,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
     rssPeakBytes?: number;
     tickP95Ms: number | null;
     searchTickP95Ms: number | null;
+    bytesPerClientS?: number;
   } = {
     tickP99Ms,
     tickP95Ms,
@@ -286,6 +316,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
   };
   if (metricsError !== undefined) extra.metricsError = metricsError;
   if (rssPeakBytes !== undefined) extra.rssPeakBytes = rssPeakBytes;
+  if (bytesPerClientS !== undefined) extra.bytesPerClientS = bytesPerClientS;
   return summarize(
     bots.map((bot) => bot.report),
     samples,

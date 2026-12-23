@@ -770,6 +770,24 @@
   margin: 0.15em 0;
 }
 
+.about__contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2em 1em;
+  margin: 0.8em 0 0.6em;
+  line-height: 1.5;
+}
+
+.about__contact a {
+  color: var(--shell-gold);
+  text-underline-offset: 0.2em;
+}
+
+.about__contact a:focus-visible {
+  outline: 2px solid var(--hud-accent);
+  outline-offset: 2px;
+}
+
 .about__version {
   margin: 1.4em 0 0;
   text-align: center;

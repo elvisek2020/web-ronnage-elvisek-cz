@@ -31,6 +31,9 @@
  *     `super_state`; A speed on → `super_state` before `gm_result`, walks at 3 × the walking speed
  *     measured from its positions; health on: a fight with a meadow mob leaves the HP full; one hit
  *     on: the next swing kills, `xp_gain` as usual.
+ *     (M4.17, docs/milestones/M4.17.md §M24) staff travel: B `travel` → `forbidden`; A, straight from the
+ *     fight: an unknown stone → `travel_unknown`; the undiscovered Sedlo → `ok`, lands beside the stone,
+ *     `discovery_found`; back to Lipovec at once (no cooldown).
  * 15. `moderation audit --json` lists every command of A with its result and the CLI role
  *     changes (A gm/admin, D admin), nothing of B or C.
  * 16. (M4.15) CLI role A player → the poll switches the test mode off (`super_state` all off, walking
@@ -109,6 +112,7 @@ import {
   maintenancePollS,
   scheduledNoticeProblems,
 } from './maintenance';
+import { WORLD_CONTENT, WORLD_LIMITS, arrivalProblem } from './world-scenario';
 import { expectJoinRejected, joinOptions, type ZoneClient } from './zone';
 
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -827,6 +831,39 @@ export async function runAdmin(options: E2eOptions): Promise<void> {
     );
     log(`  #${victim.id} died by one hit of ${swings[0]?.dmg ?? 0}, XP as usual`);
 
+    // M4.17: staff travel, straight from the fight ------------------------------------------------
+    log('  staff travel: B forbidden; A to an unknown stone, to Sedlo (undiscovered) and back');
+    const zoneId = a.zone.welcome?.zone.id ?? '';
+    const jump = (zone: ZoneClient, waystone: string, expected: 'ok' | GmRejectReason) =>
+      gm(zone, { cmd: 'travel', zoneId, waystone }, expected);
+    const beforeB = ownPosition(b);
+    await jump(b.zone, 'sedlo', 'forbidden');
+    check(
+      JSON.stringify(ownPosition(b)) === JSON.stringify(beforeB),
+      'B (player) moved after a refused travel',
+    );
+    await jump(a.zone, 'atlantis', 'travel_unknown');
+    for (const waystone of ['sedlo', 'lipovec'] as const) {
+      const foundMark = a.zone.discoveryFound.length;
+      await jump(a.zone, waystone, 'ok');
+      const landed = await waitFor(`A stands beside ${waystone}`, TIMEOUTS.message, () => {
+        const own = ownPosition(a);
+        const problem = arrivalProblem(
+          own,
+          WORLD_CONTENT.waystones[waystone],
+          WORLD_CONTENT.arrivalRing.max,
+          WORLD_LIMITS.arrivalSlackM,
+        );
+        return problem === null ? own : undefined;
+      });
+      if (waystone === 'sedlo') {
+        await waitFor('A finds the stone it stands at', TIMEOUTS.message, () =>
+          a.zone.discoveryFound.slice(foundMark).find((found) => found.id === waystone),
+        );
+      }
+      log(`  A at ${waystone} (${landed.x.toFixed(1)}, ${landed.z.toFixed(1)})`);
+    }
+
     // 15. Audit ---------------------------------------------------------------------------------------
     log(
       '15. moderation audit lists every admin command of A and the CLI role changes, nothing of B or C',
@@ -861,6 +898,8 @@ export async function runAdmin(options: E2eOptions): Promise<void> {
         { command: 'unban', result: 'ok' },
         { command: 'unban', result: 'not_banned' },
         { command: 'super_mode', result: 'ok' },
+        { command: 'travel', result: 'travel_unknown' },
+        { command: 'travel', result: 'ok' },
       ],
       playerLabels: [`gm:${actorB.character.name}`, `gm:${nameC}`],
       roleChanges: [

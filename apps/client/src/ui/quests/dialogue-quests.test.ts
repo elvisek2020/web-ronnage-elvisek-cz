@@ -152,6 +152,35 @@ describe('quest pages and answers that got lost', () => {
     expect(page.said).toEqual([]);
   });
 
+  it('M4.17: a contract ends at the list, also with a chapter of the same person to take', async () => {
+    const page = setup('npc.reeve');
+    page.store.applyLog(logOf({ active: [entry('contract.wolves', { counts: { a: 2 } })] }));
+    page.dialogue.open('contract.wolves', page.host);
+    page.pressGold();
+    page.complete(completed('contract.wolves', { next: 'quest.hello' }));
+    await settle();
+    expect(page.title()).toBeNull();
+    expect(page.said).toHaveLength(1);
+    expect(page.dialogue.rows('npc.reeve').map(({ id, group }) => [id, group])).toContainEqual([
+      'quest.hello',
+      'story',
+    ]);
+  });
+
+  it('M4.17: a side quest ends at the list, also with a next one of the same person', async () => {
+    const page = setup('npc.herbalist');
+    page.store.applyLog(logOf({ active: [entry('quest.later', { counts: { a: 1 } })] }));
+    page.dialogue.open('quest.later', page.host);
+    page.pressGold();
+    page.complete(completed('quest.later', { next: 'quest.caps' }));
+    await settle();
+    expect(page.title()).toBeNull();
+    expect(page.said).toHaveLength(1);
+    expect(page.dialogue.rows('npc.herbalist')).toMatchObject([
+      { id: 'quest.caps', group: 'side' },
+    ]);
+  });
+
   it('leaves the offer of a quest that was accepted after the timeout', async () => {
     const page = setup('npc.reeve');
     page.store.applyLog(logOf());

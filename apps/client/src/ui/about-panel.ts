@@ -1,6 +1,6 @@
 /**
  * "O hře" panel (M4.4 §3.7, new layout in M4.8.1): title, a two-paragraph story,
- * the authors (one "Role: names" line per role), the asset credits sentence, the centred client
+ * the authors (one "Role: names" line per role) with the contact to the owner, the asset credits sentence, the centred client
  * version and a centred closing dedication. ADR 0054: the desktop app has a line below the version.
  *
  * The per-pack list and the link to `/CREDITS.md` are gone from the panel; the file itself is still
@@ -24,6 +24,12 @@ export const ABOUT_AUTHOR_ROLES = [
   'fonts',
 ] as const;
 
+/** Where to reach the owner of the game (his wish); opened in a new window, in the app in the browser. */
+export const ABOUT_CONTACTS = [
+  { labelKey: 'ui.about.contact_linkedin', url: 'https://www.linkedin.com/in/kralzdenek/' },
+  { labelKey: 'ui.about.contact_github', url: 'https://github.com/elvisek2020' },
+] as const;
+
 export type AboutAuthorRole = (typeof ABOUT_AUTHOR_ROLES)[number];
 
 /** i18n key of one author line. */
@@ -37,6 +43,8 @@ export const ABOUT_I18N_KEYS: readonly string[] = [
   ...ABOUT_STORY_KEYS,
   'ui.about.credits_title',
   ...ABOUT_AUTHOR_ROLES.map(aboutAuthorKey),
+  'ui.about.contact',
+  ...ABOUT_CONTACTS.map(({ labelKey }) => labelKey),
   'ui.credits.title',
   'ui.credits.intro',
   'ui.about.version',
@@ -50,6 +58,8 @@ export interface AboutPanelModel {
   story: string[];
   authorsTitle: string;
   authors: string[];
+  contact: string;
+  contacts: { label: string; url: string }[];
   creditsTitle: string;
   creditsIntro: string;
   version: string;
@@ -63,6 +73,8 @@ export function aboutPanelModel(t: Translate, version: string): AboutPanelModel 
     story: ABOUT_STORY_KEYS.map((key) => t(key)),
     authorsTitle: t('ui.about.credits_title'),
     authors: ABOUT_AUTHOR_ROLES.map((role) => t(aboutAuthorKey(role))),
+    contact: t('ui.about.contact'),
+    contacts: ABOUT_CONTACTS.map(({ labelKey, url }) => ({ label: t(labelKey), url })),
     creditsTitle: t('ui.credits.title'),
     creditsIntro: t('ui.credits.intro'),
     version: t('ui.about.version', { version }),
@@ -101,6 +113,17 @@ export function createAboutPanel(options: AboutPanelOptions): Screen {
       'ul',
       { className: 'about__authors' },
       ...model.authors.map((text) => el('li', { className: 'about__author', text })),
+    ),
+    el(
+      'p',
+      { className: 'about__contact' },
+      el('span', { text: model.contact }),
+      ...model.contacts.map(({ label, url }) =>
+        el('a', {
+          text: label,
+          attrs: { href: url, target: '_blank', rel: 'noopener noreferrer', tabindex: '0' },
+        }),
+      ),
     ),
     el('h3', { className: 'shell-panel__heading', text: model.creditsTitle }),
     el('p', { className: 'about__text', text: model.creditsIntro }),

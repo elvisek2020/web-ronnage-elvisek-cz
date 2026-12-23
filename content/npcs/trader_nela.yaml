@@ -1,0 +1,26 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.trader_nela
+name_key: npc.trader_nela.name
+role: trader
+role_key: npc.trader_nela.role
+look:
+  outfit: peasant
+  color: '#cdb78c'
+  legs: '#5d4a34'
+  wear:
+    - { piece: skirt, color: '#b79c6c' }
+    - { piece: shawl, color: '#a8443a' }
+    - { piece: bun }
+  appearance:
+    {
+      body: slender,
+      skin: fair,
+      hair: short,
+      hair_color: chestnut,
+      beard: none,
+      outfit_color: sand,
+    }
+idle: stand
+kit: wagon
+dialogue: dialogue.trader_nela
+shop: shop.port_general

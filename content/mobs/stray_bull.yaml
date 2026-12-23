@@ -1,0 +1,24 @@
+# M6.3 (harbor_vale, docs/milestones/M6.3.md §8.1): Stray bull: stands in the way of the wagons, peaceful until it is hit.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# bull, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.stray_bull
+name_key: mob.stray_bull.name
+level: 13
+appearance: { model: bull, color: '#8c5a3a', scale: 1.15 }
+stats:
+  {
+    hp: 775,
+    mp: 0,
+    patk: 40,
+    pdef: 41,
+    matk: 0,
+    mdef: 33,
+    atk_speed: 0.8,
+    move_speed: 5,
+    attack_range: 2.2,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 30 }
+xp: 742
+sp: 62
+drop_table: drop.stray_bull
+respawn_s: 35

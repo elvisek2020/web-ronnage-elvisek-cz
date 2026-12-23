@@ -83,6 +83,15 @@ q "$TARGET_DB" "INSERT INTO zz_restore_drill (account_id)
   fail "cannot add a row referencing account"
 log "state with the simulated newer schema: $(q "$TARGET_DB" "$STATE_SQL")"
 
+# restore.sh refuses while anybody is connected. A psql above has returned, but its server process may
+# need a moment to end, so wait for that here (at most 10 s) instead of failing by chance.
+tries=0
+while [ "$(q "$MAINTENANCE_DB" "SELECT count(*) FROM pg_stat_activity WHERE datname = '$TARGET_DB'")" != 0 ]; do
+  tries=$((tries + 1))
+  [ "$tries" -le 10 ] || break
+  sleep 1
+done
+
 sh "$SCRIPT_DIR/restore.sh" --confirm "$dump" || fail "restore.sh failed"
 
 after=$(q "$TARGET_DB" "$STATE_SQL") || fail "cannot read the state of '$TARGET_DB' after the restore"

@@ -1,7 +1,7 @@
 /**
  * M6.2 `--spread` (docs/milestones/M6.2.md §13.3): bots are assigned round-robin to the nine new
- * regions of the 1 km zone and first run the roads (docs/world/greenhollow-world.md §7) from the
- * spawn to their region, then wander there as usual. Pure: the route state machine only answers
+ * regions of the 1 km zone (since M6.3 also to the coast of Kotvín) and first run the roads
+ * (docs/world/greenhollow-world.md §7) from the spawn to their region, then wander there as usual. Pure: the route state machine only answers
  * "where next" for the walk controller's `pickTarget`; time and the server stay outside.
  *
  * Every hop is at most `SPREAD_HOP_M` (the server refuses a `move_to` farther than 80 m), a
@@ -21,6 +21,7 @@ export const SPREAD_REGIONS = [
   'highland',
   'barrow_vale',
   'ash_waste',
+  'harbor_vale',
 ] as const;
 export type SpreadRegion = (typeof SPREAD_REGIONS)[number];
 
@@ -120,9 +121,26 @@ export const SPREAD_ROUTES: Readonly<Record<SpreadRegion, readonly Point[]>> = {
     { x: 794, z: 760 },
     { x: 814, z: 742 },
   ],
+  // M6.3: through Kupecká soutěska and the town to its quay.
+  harbor_vale: [
+    ...VIA_MOHYLY,
+    { x: 480, z: 800 },
+    { x: 486, z: 850 },
+    { x: 486, z: 920 },
+    { x: 494, z: 980 },
+    { x: 500, z: 1024 },
+    { x: 500, z: 1070 },
+    { x: 512, z: 1120 },
+    { x: 524, z: 1170 },
+    { x: 520, z: 1205 },
+    { x: 520, z: 1285 },
+    { x: 514, z: 1303 },
+    { x: 520, z: 1335 },
+    { x: 520, z: 1395 },
+  ],
 };
 
-/** Region of bot `index` (round-robin over the nine regions). */
+/** Region of bot `index` (round-robin over the regions). */
 export function spreadRegionOf(index: number): SpreadRegion {
   const n = SPREAD_REGIONS.length;
   return SPREAD_REGIONS[((Math.trunc(index) % n) + n) % n] as SpreadRegion;

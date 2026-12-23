@@ -27,8 +27,10 @@ import {
   type CameraFollowIntent,
 } from './camera-follow';
 import { CameraRig } from './camera-rig';
+import { arrivalViewAt } from './arrival-view';
 import { ChatBubbles } from './chat-bubbles';
 import { setSharedTextureMaxPx } from './assets/asset-registry';
+import { renderCatalog } from './assets/catalog';
 import type { FloatingKind } from './combat-fx';
 import { CHARACTER_CULL_CENTER_Y, CHARACTER_CULL_RADIUS } from './figures/culling';
 import {
@@ -42,7 +44,7 @@ import { LABEL_PRIORITY } from './label-layout';
 import { LevelUpEffects } from './level-up-fx';
 import { LootFigures } from './loot';
 import { lootMarkerQuality } from './loot-beams';
-import { MobFigures } from './mobs';
+import { MobFigures, type Foe } from './mobs';
 import { MoveMarker } from './move-marker';
 import {
   NameplateDeclutter,
@@ -60,10 +62,12 @@ import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
 import { SelfGaze } from './self-gaze';
 import { SelfMotion } from './self-motion';
 import { SkillEffects } from './skill-fx';
+import { Townsfolk } from './townsfolk';
 import { WaystoneLabels } from './waystone-labels';
 import { setWorldCover } from './world-cover';
 import { SelfPlace, WorldReadiness, type ReadinessOutcome } from './world-readiness';
 import { createWorldScene, type WorldScene, type ZoneLayout } from './world-scene';
+import { SEE_POINTS } from './world/see-through';
 
 /** How quickly the camera catches up with the own character (1/s). */
 const CAMERA_FOLLOW_RATE = 6;
@@ -117,11 +121,14 @@ export class WorldView {
   private readonly loot: LootFigures;
   /** M4.13: names above the waystones (render/waystone-labels.ts). */
   private readonly waystoneLabels: WaystoneLabels;
+  private stones: readonly WorldGuideWaystone[] = NO_WAYSTONES;
   /** M6: the people of the zone (render/npcs.ts); the app talks to them through `npc-world.ts`. */
   readonly npcs: NpcFigures;
   /** M6.1: objects of the running quests; the app drives them through `quest-world.ts`. */
   readonly questObjects: QuestObjects;
   private questSpot: (() => QuestObjectRef | null) | null = null;
+  /** M6.3: the market people without names (render/townsfolk.ts). */
+  private readonly townsfolk: Townsfolk;
   private readonly npcGuide = bakedNpcGuide();
   private readonly personHover: PersonHover;
   private npcGate: NpcGate | null = null;
@@ -139,6 +146,8 @@ export class WorldView {
   private readonly raycaster = new Raycaster();
   private readonly ndc = new Vector2();
   private targetId: number | null = null;
+  /** M6.3: target and attackers (reused every frame). */
+  private readonly foes: Foe[] = [];
   private readonly marker: MoveMarker;
   /** M4.15: `seq` of the newest click on the ground or a map (the marker shows it). */
   private markerSeq: number | null = null;
@@ -204,6 +213,7 @@ export class WorldView {
       reducedMotion:
         typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
     });
+    this.townsfolk = new Townsfolk(this.world.scene, { quality: this.quality });
     this.personHover = new PersonHover(container);
     this.floating = new FloatingTexts(this.world.scene);
     this.levelUps = new LevelUpEffects(this.world.scene);
@@ -276,7 +286,7 @@ export class WorldView {
   /** Collision grid of the current zone (null until loaded: steering is then not predicted). */
   setCollisionGrid(grid: CollisionGrid | null): void {
     this.self.setCollisionGrid(grid);
-    // M6.2: the scene fills blocked forest with decorative thicket trees.
+    // M6.2: the scene fills blocked slopes with decorative trees.
     this.world.setCollisionGrid(grid);
     this.npcs.setCollisionGrid(grid);
   }
@@ -362,7 +372,8 @@ export class WorldView {
       files:
         this.world.loadingNear(x, z, READY_PROPS_M) +
         this.npcs.loadingNear(x, z, READY_PROPS_M) +
-        this.questObjects.loadingNear(x, z, READY_PROPS_M),
+        this.questObjects.loadingNear(x, z, READY_PROPS_M) +
+        this.townsfolk.loadingNear(x, z, READY_PROPS_M),
       figure: this.players.selfBodyShown(),
     });
     if (before === 'build' && phase === 'compile') {
@@ -436,11 +447,11 @@ export class WorldView {
 
   placeZone(zone: ZoneLayout): void {
     this.world.placeZone(zone);
-    this.waystoneLabels.setStones(
+    this.stones =
       zone.id === undefined
         ? NO_WAYSTONES
-        : (zoneGuideOf(bakedWorldGuide(), zone.id).waystones ?? NO_WAYSTONES),
-    );
+        : (zoneGuideOf(bakedWorldGuide(), zone.id).waystones ?? NO_WAYSTONES);
+    this.waystoneLabels.setStones(this.stones);
     this.npcs.setPeople(npcsOfZone(this.npcGuide, zone.id ?? ''));
     // M4.15: a reconnection keeps the camera where the character stood.
     if (this.place.known) return;
@@ -455,6 +466,7 @@ export class WorldView {
    */
   setZoneScene(scene: ZoneScene | null, collision?: CollisionGrid | null): void {
     this.world.setZoneScene(scene, collision);
+    this.townsfolk.setProps(scene?.props ?? []);
   }
 
   upsertPlayer(player: PlayerSnapshot): void {
@@ -879,6 +891,7 @@ export class WorldView {
     this.mobs.setModels(quality.models);
     this.npcs.setQuality(quality);
     this.questObjects.setModels(quality.models);
+    this.townsfolk.setQuality(quality);
     this.skillFx.setMinimal(!quality.models);
     this.loot.setQuality(lootMarkerQuality(quality));
     this.lodTimerS = LOD_INTERVAL_S;
@@ -898,6 +911,7 @@ export class WorldView {
     this.waystoneLabels.dispose();
     this.npcs.clear();
     this.questObjects.dispose();
+    this.townsfolk.clear();
     this.personHover.dispose();
     if (globalThis.__ronnageRender === this.debug) globalThis.__ronnageRender = undefined;
   }
@@ -923,6 +937,7 @@ export class WorldView {
     );
     assignShadowCasters(entries, shadowFigureLimit(this.quality.maxAnimatedFigures));
     this.npcs.assignLod({ x, z }, this.onScreen, this.quality.shadows);
+    this.townsfolk.assignLod({ x, z }, this.onScreen, this.quality.shadows);
     if (this.debug) {
       const players = this.players.stats();
       const mobs = this.mobs.stats();
@@ -958,6 +973,7 @@ export class WorldView {
    */
   setTalk(npcId: string | null): void {
     this.talkingTo = npcId;
+    if (npcId !== null) this.self.settle();
     this.players.setQuiet(npcId !== null);
     this.questObjects.setPlatesHidden(npcId !== null);
     this.rig.setCloseUp(npcId !== null);
@@ -1049,6 +1065,27 @@ export class WorldView {
   private readonly bubbleOf = (id: number): BubbleRef | null =>
     this.chatBubbles?.anchorOf(id) ?? null;
 
+  /**
+   * M6.3 (docs/milestones/M6.3.md §7): the own character appears at a stone with an arrival view (trip,
+   * respawn, entry): the camera shows the place, not the wall behind it. Never against the player's hand.
+   */
+  private wakeCamera(): void {
+    const steered =
+      this.userRotating() ||
+      this.yawInput() !== 0 ||
+      this.pitchInput() !== 0 ||
+      this.self.mode === 'steer';
+    const view = steered
+      ? null
+      : arrivalViewAt(
+          renderCatalog()?.visuals.world.arrivals,
+          this.stones,
+          this.selfPosition.x,
+          this.selfPosition.z,
+        );
+    if (view) this.rig.setView(view.look_deg, view.tilt_deg, view.distance_m);
+  }
+
   private frame(dtS: number): void {
     this.frameDtS = dtS;
     this.frameHook?.(dtS);
@@ -1069,8 +1106,11 @@ export class WorldView {
     this.players.update(dtS, now, selfPose, heightAt);
     const hasSelf = this.players.selfPosition(this.selfPosition);
     // M4.15: before the camera moves there and before anything is drawn.
-    if (hasSelf && this.place.moveTo(this.selfPosition.x, this.selfPosition.z)) {
-      if (this.readiness === null) this.relocatedHook?.();
+    if (hasSelf) {
+      const entered = this.place.known === null;
+      const moved = this.place.moveTo(this.selfPosition.x, this.selfPosition.z);
+      if (entered || moved) this.wakeCamera();
+      if (moved && this.readiness === null) this.relocatedHook?.();
     }
     this.mobs.update(dtS, now, heightAt, hasSelf ? this.selfPosition : null);
     this.loot.update(dtS, heightAt, hasSelf ? this.selfPosition : null);
@@ -1089,6 +1129,14 @@ export class WorldView {
       heightAt,
       hasSelf ? this.selfPosition : null,
       this.objectKey,
+    );
+    this.townsfolk.update(
+      dtS,
+      now,
+      heightAt,
+      hasSelf ? this.selfPosition : this.home,
+      hasSelf ? this.selfPosition : null,
+      this.view.camera.position,
     );
     this.updateHover();
     this.lodTimerS += dtS;
@@ -1112,7 +1160,9 @@ export class WorldView {
     this.rig.followTarget(focus, dtS, CAMERA_FOLLOW_RATE);
     this.world.focus(this.rig.target.x, this.rig.target.z);
     // M4.3.1: sky, ground cover, tree LOD and roof fade follow the camera and the own figure.
-    this.world.updateView(this.rig.position(this.cameraPosition), focus);
+    // M6.3: trees in front of the target and of attackers give way too, not only of the character.
+    this.mobs.collectFoes(this.selfId, this.targetId, SEE_POINTS - 1, this.foes);
+    this.world.updateView(this.rig.position(this.cameraPosition), focus, this.foes, dtS);
     this.trackReadiness(dtS, hasSelf, focus.x, focus.z);
   }
 }

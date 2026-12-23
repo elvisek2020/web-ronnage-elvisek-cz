@@ -12,8 +12,9 @@
  * - travel: standing at a known stone (`setNearWaystone`) every other known stone becomes a
  *   button (map click or the side list) → `onTravel(id)`; the server decides.
  *
- * Interaction: drag = pan, wheel / buttons / +− = zoom at the cursor, click = walk there (M4.15),
- * right click = put the pin there or, on the pin, remove it, Home = centre on the character. Every
+ * Interaction: drag = pan, wheel / buttons / +− = zoom at the cursor, click on a stone = travel or select
+ * it, right click = put the pin there or, on the pin, remove it, Home = centre on the character. Only
+ * with `MapRights` (M4.17, `setRights`): click on the ground = walk there, on any stone = jump. Every
  * opening starts centred on the character (M4.15, H1). Nothing here is unit-tested (DOM, canvas, rAF);
  * the maths lives in `atlas-model.ts`, the painting in `atlas-paint.ts`.
  */
@@ -31,6 +32,7 @@ import { button, el } from '../dom';
 import { questMark, scrollFade } from '../ledger';
 import { drawMapText, drawMark, drawSelfArrow, devicePixelRatioCapped } from '../nav/draw';
 import { isRevealed, type FogGrid } from '../nav/fog';
+import { paperOf, type ShownFog } from '../nav/known-regions';
 import { distance, headingOnScreen } from '../nav/geometry';
 import { hitsPin, personStyle, spreadPeople, type MarkStyle } from '../nav/marks';
 import { drawQuestArea } from '../nav/quest-draw';
@@ -42,7 +44,7 @@ import {
   atlasLabels,
   clampToViewport,
   clampView,
-  clearLabelShift,
+  clearLabelPlace,
   exploredShare,
   localPointOf,
   maxZoomFor,
@@ -66,13 +68,14 @@ import {
   type AtlasLabel,
   type AtlasView,
   type AtlasViewport,
-  type LabelBox,
+  type LabelBox as ScreenLabel,
   type LabelObstacle,
   type WaystoneMark,
 } from './atlas-model';
+import { closedLandOf, insideSheet, openSeaOf, outerCoast, peakFits } from './atlas-closed';
 import { createAtlasPainter, type AtlasPainter } from './atlas-paint';
 import {
-  ATLAS_FOG_COLOR,
+  ATLAS_FOG,
   ATLAS_UNPAINTED,
   ATLAS_UNPAINTED_CLEAR,
   PAPER,
@@ -82,7 +85,15 @@ import {
   WAYSTONE_UNKNOWN,
 } from './atlas-palette';
 import { atlasPropOps, type AtlasPropOp } from './atlas-props';
-import type { AtlasDot, WorldAtlas, WorldAtlasOptions } from './types';
+import { besideBox, freeBox, type LabelBox, type LabelSide } from './atlas-label-layout';
+import { atlasDrawings, atlasTownOps, drawAtlasTown } from './atlas-town';
+import {
+  NO_MAP_RIGHTS,
+  type AtlasDot,
+  type MapRights,
+  type WorldAtlas,
+  type WorldAtlasOptions,
+} from './types';
 import './atlas.css';
 
 /** Painting budget per slice (ms). */
@@ -102,6 +113,7 @@ const PERSON_CLEAR_PX = 9;
 /** M6.1: names move up to this far out of the way (px); regions, which name a wide land, farther. */
 const LABEL_SHIFT_PX = 40;
 const REGION_SHIFT_PX = 110;
+const REGION_ASIDE_PX = 90;
 /** M6.1: the ring around the place the player asked for (px). */
 const SHOWN_RING_PX = 26;
 /** M6.1: distances in the side panel (ms). */
@@ -121,6 +133,13 @@ const PERSON_GAP_PX = 21;
 /** M6: a town's name stands this far above the town, and never closer to the edge of the map (px). */
 const TOWN_NAME_PX = 8;
 const TOWN_NAME_EDGE_PX = 22;
+/** M6.3: the sides on which the name of a drawing may stand, best first. */
+const TOWN_SIDES: readonly LabelSide[] = ['above', 'below'];
+const SIGN_SIDES: readonly LabelSide[] = ['right', 'left', 'above', 'below'];
+/** M6.3: half the size of a waystone's mark that a name should leave free (px). */
+const STONE_CLEAR_PX = 11;
+/** M6.3: air around the drawing of a place that another name should leave free (px). */
+const SIGN_CLEAR_PX = 3;
 /** M6: the flame of a respawn point this close to the own arrow is not drawn over it (px). */
 const FLAME_SELF_PX = 14;
 /** M6.1: words of a mark in the tooltip of a person. */
@@ -139,6 +158,12 @@ const ZOOM_STEP = 1.6;
 const FLAG_INSET_PX = 30;
 /** M4.15: how long a message inside the map stays (ms). */
 const NOTICE_MS = 3_500;
+/** M4.17: a newly known region uncovers in this time (ms), from the character outwards. */
+const UNFOLD_MS = 1_200;
+/** M4.17: share of `UNFOLD_MS` that one cell takes; the rest is the way of the wave. */
+const UNFOLD_CELL_SHARE = 0.45;
+/** M4.17: props this close to a place nobody has found yet belong to it (m). */
+const HIDDEN_PROPS_M = 6;
 
 function now(): number {
   return typeof performance === 'undefined' ? Date.now() : performance.now();
@@ -237,6 +262,16 @@ function glyphHash(a: number, b: number): number {
 /** Spacing of the ring glyphs (px at every zoom) and the rows over which they grow and fade. */
 const RING_GLYPH_PX = 46;
 const RING_GLYPH_ROWS = 8;
+/** The sea of the margin runs out over this width at its shores (px). */
+const SEA_SIDE_PX = 26;
+/** … and begins this far inside the sheet, under the blurred edge of the fog (px). */
+const SEA_OVERLAP_PX = 18;
+/** The row of the painting it goes on from (share of its height). */
+const SEA_ROW_SHARE = 0.988;
+/** Strength of the peaks of the margin: they are paper, the land is the picture. */
+const RING_INK = 0.32;
+/** Rows and columns beyond the far edge of the sheet count from here. */
+const RING_FAR_INDEX = 10_000;
 
 /** One column or row of ring glyphs: its place on the screen and its number, counted from the sheet. */
 interface RingLine {
@@ -265,7 +300,7 @@ function ringLines(size: number, from: number, to: number): RingLine[] {
   }
   for (let k = Math.max(0, Math.floor(-to / step) - 2); to + k * step < size + step * 2; k++) {
     const at = to + k * step;
-    if (seen(at)) lines.push({ at, index: 10_000 + k, away: k + 1 });
+    if (seen(at)) lines.push({ at, index: RING_FAR_INDEX + k, away: k + 1 });
   }
   return lines;
 }
@@ -281,6 +316,8 @@ function drawRingGlyphs(
   ctx: CanvasRenderingContext2D,
   vp: { readonly width: number; readonly height: number },
   sheet: { readonly x: number; readonly y: number; readonly w: number; readonly h: number },
+  /** M6.3: the open sea below the sheet (screen x), without peaks. */
+  sea: { readonly from: number; readonly to: number } | null,
 ): void {
   const step = RING_GLYPH_PX;
   const columns = ringLines(vp.width, sheet.x, sheet.x + sheet.w);
@@ -292,57 +329,264 @@ function drawRingGlyphs(
       const ix = column.index;
       const iz = row.index;
       const far = Math.min(1, Math.max(row.away, column.away) / (RING_GLYPH_ROWS * 1.6));
-      if (glyphHash(ix + 17, iz - 5) < 0.3 + 0.2 * far) continue;
+      // Dense behind the land, single ones towards the frame.
+      if (glyphHash(ix + 17, iz - 5) < 0.34 + 0.62 * far) continue;
       const sx = column.at + ((glyphHash(ix, iz) - 0.5) * 1.1 + (Math.abs(iz) % 2) * 0.5) * step;
       const sy = row.at + (glyphHash(iz, ix + 7) - 0.5) * step * 0.8;
+      if (sea && iz >= RING_FAR_INDEX && sx > sea.from - step / 2 && sx < sea.to + step / 2)
+        continue;
       const north = iz < 0 ? Math.min(1, row.away / RING_GLYPH_ROWS) : 0;
       const west = ix < 0 ? Math.min(1, column.away / RING_GLYPH_ROWS) : 0;
       const tall = Math.min(
         1,
         0.35 + 0.65 * Math.max(north, west * 0.9) + 0.3 * glyphHash(ix + 3, iz),
       );
-      const size = step * (0.55 + 0.5 * tall);
-      ctx.globalAlpha = 1 - 0.62 * far;
-      const half = size * (0.62 + 0.2 * glyphHash(ix, iz + 11));
-      const peak = { x: sx + (glyphHash(ix + 5, iz) - 0.5) * half * 0.4, y: sy - size * 0.9 };
-      // Shaded east flank (light from the north-west), hatched.
+      const size = step * (0.42 + 0.42 * tall + 0.34 * glyphHash(iz + 9, ix - 4) ** 2);
+      // M6.3: a peak stands on the parchment as a whole or not at all: never cut by the sheet, and none
+      // in a strip too narrow for one.
+      if (!peakFits(sx, sy, size, sheet, vp)) continue;
+      ctx.globalAlpha = RING_INK * (1 - 0.55 * far);
+      drawPeak(ctx, ix, iz, sx, sy, size, tall);
+    }
+  }
+  ctx.restore();
+}
+
+/** Colour of the waves drawn on the open sea of the margin. */
+const WAVE_INK = 'rgba(48, 74, 84, 0.3)';
+
+/**
+ * M6.3: where the sea leaves the sheet it goes on to the frame: the last row of the painting (and of the
+ * fog over it) drawn out over the margin, with a few waves, instead of a line and a strip of parchment.
+ * `from` … `to` = the opening on the screen, `top` = lower edge of the sheet.
+ */
+function drawSeaMargin(
+  ctx: CanvasRenderingContext2D,
+  opening: { readonly from: number; readonly to: number },
+  top: number,
+  vp: { readonly width: number; readonly height: number },
+  /** Draws the row of a picture of the whole sheet into (0, 0, `width`, `height`) of a context. */
+  rows: readonly ((into: CanvasRenderingContext2D, width: number, height: number) => void)[],
+  /** The layer it is painted on, kept by the view: this runs in every frame of a pan. */
+  canvas: HTMLCanvasElement,
+  dpr: number,
+): void {
+  const from = Math.max(opening.from, -SEA_SIDE_PX);
+  const to = Math.min(opening.to, vp.width + SEA_SIDE_PX);
+  const width = Math.round(to - from);
+  const start = top - SEA_OVERLAP_PX;
+  const height = Math.round(vp.height - start) + 1;
+  if (width < 8 || height <= 2) return;
+  const [w, h] = [Math.ceil(width * dpr), Math.ceil(height * dpr)];
+  // It only grows: the opening gets a little wider and narrower with every step of a zoom.
+  if (canvas.width < w) canvas.width = w;
+  if (canvas.height < h) canvas.height = h;
+  const into = canvas.getContext('2d');
+  if (!into) return;
+  into.globalCompositeOperation = 'source-over';
+  into.setTransform(dpr, 0, 0, dpr, 0, 0);
+  into.clearRect(0, 0, canvas.width, canvas.height);
+  for (const row of rows) row(into, width, height);
+  into.strokeStyle = WAVE_INK;
+  into.lineWidth = 1.2;
+  into.lineCap = 'round';
+  for (let k = 0; k * 34 < height; k++) {
+    for (let i = 0; i * 74 < width; i++) {
+      if (glyphHash(i + 31, k + 7) < 0.45) continue;
+      const x = (i + glyphHash(i, k)) * 74;
+      const y = 18 + k * 34 + (glyphHash(k, i) - 0.5) * 14;
+      into.beginPath();
+      into.moveTo(x, y);
+      into.quadraticCurveTo(x + 5, y - 4, x + 10, y);
+      into.quadraticCurveTo(x + 15, y + 4, x + 20, y);
+      into.stroke();
+    }
+  }
+  // The shores beside it run out softly.
+  const shore = into.createLinearGradient(0, 0, width, 0);
+  const soft = Math.min(0.3, SEA_SIDE_PX / width);
+  shore.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  shore.addColorStop(soft, '#000');
+  shore.addColorStop(1 - soft, '#000');
+  shore.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  into.globalCompositeOperation = 'destination-in';
+  into.fillStyle = shore;
+  into.fillRect(0, 0, width, height);
+  const seam = into.createLinearGradient(0, 0, 0, SEA_OVERLAP_PX);
+  seam.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  seam.addColorStop(1, '#000');
+  into.fillStyle = seam;
+  into.fillRect(0, 0, width, height);
+  const [sw, sh] = [width * dpr, height * dpr];
+  ctx.drawImage(canvas, 0, 0, sw, sh, from, start, width, height);
+}
+
+/**
+ * The last row of the fog goes on below the sheet, so its blur does not thin it at the lower edge: the
+ * water shone through there at the shore.
+ */
+const FOG_PAD_ROWS = 2;
+/** The land runs out into the parchment over this width (px). */
+const SHEET_FADE_PX = 56;
+/** … along the southern edge beside the bay (px). */
+const SHEET_FOOT_PX = 26;
+
+type Sheet = { readonly x: number; readonly y: number; readonly w: number; readonly h: number };
+
+/**
+ * M6.3: takes the hard edges off a drawn sheet: a map that ends in ink lines looked like a card on a
+ * wallpaper. The bay stays open at the bottom (`drawSeaMargin` goes on from it).
+ */
+function fadeSheet(
+  ctx: CanvasRenderingContext2D,
+  sheet: Sheet,
+  sea: { readonly from: number; readonly to: number } | null,
+): void {
+  const [x1, y1] = [sheet.x + sheet.w, sheet.y + sheet.h];
+  const erase = (
+    gradient: CanvasGradient,
+    box: readonly [x: number, y: number, w: number, h: number],
+  ) => {
+    // Smooth at both ends: no bright seam where the fade begins.
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8;
+      gradient.addColorStop(t, `rgba(0, 0, 0, ${(1 - t * t * (3 - 2 * t)).toFixed(3)})`);
+    }
+    ctx.fillStyle = gradient;
+    ctx.fillRect(...box);
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  const side = Math.min(SHEET_FADE_PX, sheet.w / 4);
+  erase(ctx.createLinearGradient(sheet.x, 0, sheet.x + side, 0), [
+    sheet.x - 1,
+    sheet.y - 1,
+    side + 1,
+    sheet.h + 2,
+  ]);
+  erase(ctx.createLinearGradient(x1, 0, x1 - side, 0), [
+    x1 - side,
+    sheet.y - 1,
+    side + 1,
+    sheet.h + 2,
+  ]);
+  // Up to the frame the northern edge needs none.
+  if (sheet.y > 2)
+    erase(ctx.createLinearGradient(0, sheet.y, 0, sheet.y + side), [
+      sheet.x,
+      sheet.y - 1,
+      sheet.w,
+      side + 1,
+    ]);
+  const feet: readonly (readonly [number, number])[] = sea
+    ? [
+        [sheet.x, sea.from],
+        [sea.to, x1],
+      ]
+    : [[sheet.x, x1]];
+  for (const [from, to] of feet) {
+    if (to > from)
+      erase(ctx.createLinearGradient(0, y1, 0, y1 - SHEET_FOOT_PX), [
+        from,
+        y1 - SHEET_FOOT_PX,
+        to - from,
+        SHEET_FOOT_PX + 1,
+      ]);
+  }
+  ctx.restore();
+}
+
+/** The sea beside the bay, round the capes to the frame (`outerCoast`); `paint` lays its colour over a box. */
+function drawOuterSea(
+  ctx: CanvasRenderingContext2D,
+  sea: { readonly from: number; readonly to: number },
+  bottom: number,
+  scale: number,
+  vp: { readonly width: number; readonly height: number },
+  paint: (x: number, y: number, w: number, h: number) => void,
+): void {
+  for (const side of [-1, 1] as const) {
+    const shore = side < 0 ? sea.from : sea.to;
+    const frame = side < 0 ? -10 : vp.width + 10;
+    const run = (frame - shore) * side;
+    if (run <= 0) continue;
+    const coast: { x: number; y: number }[] = [];
+    const start = shore - side * SEA_SIDE_PX;
+    for (let px = 0; px <= run + SEA_SIDE_PX + 8; px += 8) {
+      const x = start + side * px;
+      coast.push({ x, y: bottom - outerCoast((side * (x - shore)) / scale, side) * scale });
+    }
+    const line = () => {
       ctx.beginPath();
-      ctx.moveTo(peak.x, peak.y);
-      ctx.lineTo(sx + half, sy);
-      ctx.lineTo(peak.x + half * 0.12, sy);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(92, 70, 40, 0.28)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(58, 42, 22, 0.5)';
-      ctx.lineWidth = Math.max(0.6, size * 0.025);
-      const hatches = Math.max(2, Math.round(size / 6));
-      for (let k = 1; k < hatches; k++) {
-        const t = k / hatches;
-        ctx.beginPath();
-        ctx.moveTo(peak.x + (sx + half - peak.x) * t, peak.y + (sy - peak.y) * t);
-        ctx.lineTo(peak.x + half * 0.12 + (sx + half - peak.x - half * 0.12) * t * 0.35, sy);
-        ctx.stroke();
-      }
-      // Snow cap on the tall peaks.
-      if (tall > 0.72) {
-        ctx.beginPath();
-        ctx.moveTo(peak.x, peak.y);
-        ctx.lineTo(peak.x - half * 0.3, peak.y + size * 0.3);
-        ctx.lineTo(peak.x - half * 0.05, peak.y + size * 0.24);
-        ctx.lineTo(peak.x + half * 0.12, peak.y + size * 0.33);
-        ctx.lineTo(peak.x + half * 0.32, peak.y + size * 0.3);
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(250, 246, 236, 0.85)';
-        ctx.fill();
-      }
-      // Ink outline of the peak.
-      ctx.beginPath();
-      ctx.moveTo(sx - half, sy);
-      ctx.lineTo(peak.x, peak.y);
-      ctx.lineTo(sx + half, sy);
-      ctx.strokeStyle = 'rgba(48, 34, 16, 0.78)';
-      ctx.lineWidth = Math.max(0.8, size * 0.035);
+      coast.forEach(({ x, y }, i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    };
+    const top = Math.min(...coast.map(({ y }) => y));
+    if (top > vp.height) continue;
+    ctx.save();
+    line();
+    ctx.lineTo(coast[coast.length - 1]?.x ?? frame, vp.height + 10);
+    ctx.lineTo(start, vp.height + 10);
+    ctx.closePath();
+    ctx.save();
+    ctx.clip();
+    const x0 = Math.min(start, frame);
+    paint(x0, top, Math.abs(frame - start), vp.height + 10 - top);
+    // Shallow water along the shore, two pale lines as on the old sheets.
+    for (const [width, alpha] of [
+      [22, 0.1],
+      [10, 0.14],
+    ] as const) {
+      line();
+      ctx.strokeStyle = `rgba(255, 250, 230, ${alpha})`;
+      ctx.lineWidth = width;
       ctx.stroke();
+    }
+    ctx.restore();
+    line();
+    ctx.strokeStyle = 'rgba(70, 52, 28, 0.34)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** Air between a name and the edge of the land (px). */
+const NAME_INSET_PX = 14;
+
+/** Spacing of the peaks on closed land inside the sheet (m). */
+const CLOSED_GLYPH_M = 50;
+
+/**
+ * M6.3: the same peaks inside the sheet, on the land beside the coast that nobody can reach (`closedAt`
+ * = its share of parchment). They belong to the painting, so they grow with the zoom like the map.
+ */
+function drawClosedPeaks(
+  ctx: CanvasRenderingContext2D,
+  toScreen: (x: number, z: number) => { sx: number; sy: number },
+  vp: { readonly width: number; readonly height: number },
+  scale: number,
+  zoneWidth: number,
+  zoneDepth: number,
+  closedAt: (x: number, z: number) => number,
+): void {
+  const step = CLOSED_GLYPH_M;
+  if (scale * step < 6) return;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  for (let z = 0; z < zoneDepth; z += step) {
+    for (let x = 0; x < zoneWidth; x += step) {
+      const ix = Math.round(x / step);
+      const iz = Math.round(z / step);
+      const gx = x + (glyphHash(ix, iz) - 0.5) * step * 1.1 + (iz % 2) * step * 0.5;
+      const gz = z + (glyphHash(iz, ix + 7) - 0.5) * step * 0.8;
+      if (Math.max(-gx, gx - zoneWidth, -gz, gz - zoneDepth) > -8 || closedAt(gx, gz) < 0.75)
+        continue;
+      if (glyphHash(ix + 17, iz - 5) < 0.22) continue;
+      const tall = 0.35 + 0.3 * glyphHash(ix + 3, iz);
+      const size = step * (0.55 + 0.5 * tall) * scale;
+      const { sx, sy } = toScreen(gx, gz);
+      if (sx < -size || sy < -size || sx > vp.width + size || sy > vp.height + size) continue;
+      drawPeak(ctx, ix, iz, sx, sy, size, tall);
     }
   }
   ctx.restore();
@@ -358,6 +602,58 @@ function radiusOf({ area }: Pick<QuestTarget, 'area'>): number {
   return area.shape === 'circle' ? area.radius : Math.hypot(area.width, area.depth) / 2;
 }
 
+/** One hatched peak standing on (`sx`, `sy`), `size` px high. */
+function drawPeak(
+  ctx: CanvasRenderingContext2D,
+  ix: number,
+  iz: number,
+  sx: number,
+  sy: number,
+  size: number,
+  tall: number,
+): void {
+  const half = size * (0.62 + 0.2 * glyphHash(ix, iz + 11));
+  const peak = { x: sx + (glyphHash(ix + 5, iz) - 0.5) * half * 0.4, y: sy - size * 0.9 };
+  // Shaded east flank (light from the north-west), hatched.
+  ctx.beginPath();
+  ctx.moveTo(peak.x, peak.y);
+  ctx.lineTo(sx + half, sy);
+  ctx.lineTo(peak.x + half * 0.12, sy);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(92, 70, 40, 0.28)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(58, 42, 22, 0.5)';
+  ctx.lineWidth = Math.max(0.6, size * 0.025);
+  const hatches = Math.max(2, Math.round(size / 6));
+  for (let k = 1; k < hatches; k++) {
+    const t = k / hatches;
+    ctx.beginPath();
+    ctx.moveTo(peak.x + (sx + half - peak.x) * t, peak.y + (sy - peak.y) * t);
+    ctx.lineTo(peak.x + half * 0.12 + (sx + half - peak.x - half * 0.12) * t * 0.35, sy);
+    ctx.stroke();
+  }
+  // Snow cap on the tall peaks.
+  if (tall > 0.72) {
+    ctx.beginPath();
+    ctx.moveTo(peak.x, peak.y);
+    ctx.lineTo(peak.x - half * 0.3, peak.y + size * 0.3);
+    ctx.lineTo(peak.x - half * 0.05, peak.y + size * 0.24);
+    ctx.lineTo(peak.x + half * 0.12, peak.y + size * 0.33);
+    ctx.lineTo(peak.x + half * 0.32, peak.y + size * 0.3);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(250, 246, 236, 0.85)';
+    ctx.fill();
+  }
+  // Ink outline of the peak.
+  ctx.beginPath();
+  ctx.moveTo(sx - half, sy);
+  ctx.lineTo(peak.x, peak.y);
+  ctx.lineTo(sx + half, sy);
+  ctx.strokeStyle = 'rgba(48, 34, 16, 0.78)';
+  ctx.lineWidth = Math.max(0.8, size * 0.035);
+  ctx.stroke();
+}
+
 export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const { t, scene, guide } = options;
   const zoneWidth = scene.width_m;
@@ -365,13 +661,16 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const stones = guide.waystones ?? [];
   const respawnPoints = guide.respawnPoints ?? [];
   const people = options.people ?? [];
-  let fog: FogGrid | null = options.fog;
+  let fog: FogGrid | ShownFog | null = options.fog;
+  let rights: MapRights = NO_MAP_RIGHTS;
   let conBands: ConBandRules | null = options.conBands ?? null;
 
   // --- base painting ------------------------------------------------------------------------
 
   // Released after the last row (the painter holds ~30 MB of buffers for a 1 km zone).
   let painter: AtlasPainter | null = createAtlasPainter(scene);
+  const closedAt = closedLandOf(scene);
+  const openSea = openSeaOf(scene);
   const { width: baseW, height: baseH, pxPerM } = painter.raster;
   let paintedAll = false;
   const base = document.createElement('canvas');
@@ -382,7 +681,20 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     baseCtx.fillStyle = `rgb(${PAPER[0]} ${PAPER[1]} ${PAPER[2]})`;
     baseCtx.fillRect(0, 0, baseW, baseH);
   }
-  const propOps = atlasPropOps(scene, pxPerM);
+  // M4.17: a region is uncovered as a whole, so the painting keeps quiet about places nobody has found:
+  // what stands there is drawn once the server says it is discovered.
+  const secrets = guide.areas
+    .filter((area) => area.discover)
+    .map(({ id, rect }) => {
+      const near = (x: number, z: number) =>
+        x > rect.x - HIDDEN_PROPS_M &&
+        x < rect.x + rect.width + HIDDEN_PROPS_M &&
+        z > rect.z - HIDDEN_PROPS_M &&
+        z < rect.z + rect.depth + HIDDEN_PROPS_M;
+      return { id, near, drawn: false };
+    });
+  const propsWhere = (wanted: (x: number, z: number) => boolean) =>
+    atlasPropOps({ ...scene, props: scene.props.filter(({ x, z }) => wanted(x, z)) }, pxPerM);
   let baseVersion = 0;
   let disposed = false;
   let resolveReady: () => void = () => {};
@@ -406,11 +718,27 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     baseVersion++;
   };
 
+  /** The places found by now, over the finished painting. */
+  const drawSecrets = () => {
+    if (!baseCtx || !paintedAll) return;
+    for (const secret of secrets) {
+      if (secret.drawn || !landmarksKnown.has(secret.id)) continue;
+      secret.drawn = true;
+      for (const op of propsWhere(secret.near)) drawProp(baseCtx, op);
+      baseVersion++;
+    }
+  };
+
   const finishPainting = () => {
     flushRows();
     painter = null;
     paintedAll = true;
-    if (baseCtx) for (const op of propOps) drawProp(baseCtx, op);
+    if (baseCtx) {
+      for (const op of propsWhere((x, z) => !secrets.some(({ near }) => near(x, z))))
+        drawProp(baseCtx, op);
+      drawSecrets();
+      drawAtlasTown(baseCtx, atlasTownOps(scene), pxPerM);
+    }
     baseVersion++;
     resolveReady();
     requestRender();
@@ -483,7 +811,6 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     tooltip,
     notice,
   );
-  viewport.classList.toggle('world-atlas__viewport--walk', options.onWalk !== undefined);
 
   const zoneName = options.zoneNameKey ? t(options.zoneNameKey) : '';
   const explored = el('span', { className: 'world-atlas__explored' });
@@ -611,7 +938,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const hint =
     options.mapKey === undefined
       ? null
-      : el('p', { className: 'world-atlas__hint', text: t('ui.atlas.walk.hint') });
+      : el('p', { className: 'world-atlas__hint', text: t('ui.atlas.hint') });
   const setMapKey = (key: string) => {
     // The key stands on the button itself: always in sight, whatever the side panel's height.
     close.textContent = key ? t('ui.nav.map_close_key', { key }) : t('ui.atlas.close');
@@ -664,9 +991,17 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let waystonesKnown: ReadonlySet<string> = new Set();
   let landmarksKnown: ReadonlySet<string> = new Set();
   let nearId: string | null = null;
+  /** The stones recharge (`setTravelRest`). */
+  let rest: { readonly seconds: number; readonly share: number } | null = null;
   let marks: WaystoneMark[] = waystoneMarks(stones, waystonesKnown, nearId);
   let hoverStone: string | null = null;
+  /** M4.17: the stone the player clicked: its bubble and its row stay marked. */
+  let selectedStone: string | null = null;
+  /** What `showSelected` drew last ('' = the bubble shows something else). */
+  let selectedKey = '';
   let hoverPerson: string | null = null;
+  /** The bubble belongs to what lies under the pointer. */
+  let hoverAny = false;
   // M6.1: marks of people, areas of the tracked quests, the place „Ukázat na mapě“ asked for.
   let questMarks: ReadonlyMap<string, QuestNpcMark> = new Map();
   let places: readonly QuestPlace[] = [];
@@ -680,7 +1015,6 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let hoverQuest: string | null = null;
   let placedKey = '';
   let placesVersion = 0;
-  const labelSizes = new Map<string, { w: number; h: number }>();
   const calm =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let shownPlace: QuestTarget | null = null;
@@ -691,12 +1025,23 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let drawnView = '';
   let fogCanvas: HTMLCanvasElement | null = null;
   let fogDirty = true;
+  /** M4.17: the picture before a region was uncovered; `since` = first frame that shows it. */
+  let unfold: { readonly from: Uint8Array; since: number | null } | null = null;
+  /** The map sheet before its edges are taken off (`drawMap`). */
+  let sheetCanvas: HTMLCanvasElement | null = null;
+  /** The sea below the sheet (`drawSeaMargin`). */
+  let seaCanvas: HTMLCanvasElement | null = null;
 
   // Labels (rebuilt when discoveries change).
+  const drawings = atlasDrawings(scene, guide.areas);
   let labels: Array<{ label: AtlasLabel; node: HTMLElement; levels: HTMLElement | null }> = [];
+  /** M6.3: half sizes of the names (px), measured once per font size. */
+  let labelSizes = new Map<HTMLElement, { hw: number; hh: number }>();
+  let labelSizesKey = '';
   const buildLabels = () => {
     labelLayer.replaceChildren();
-    labels = atlasLabels(guide, landmarksKnown).map((label) => {
+    labelSizesKey = '';
+    labels = atlasLabels(guide, landmarksKnown, drawings).map((label) => {
       const levels =
         label.levelRange &&
         (label.kind === 'region' || label.kind === 'landmark' || label.kind === 'area')
@@ -714,9 +1059,15 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       const node = el(
         'span',
         {
-          className: `world-atlas__label world-atlas__label--${label.kind}${label.respawn ? ' world-atlas__label--respawn' : ''}`,
+          className: [
+            `world-atlas__label world-atlas__label--${label.kind}`,
+            label.respawn ? 'world-atlas__label--respawn' : '',
+            label.drawing ? 'world-atlas__label--beside' : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
         },
-        label.kind === 'region'
+        label.kind === 'region' || label.drawing
           ? null
           : el('span', { className: 'world-atlas__label-icon', attrs: { 'aria-hidden': 'true' } }),
         el('span', { className: 'world-atlas__label-name', text: t(label.nameKey) }),
@@ -799,26 +1150,52 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const dy = own.sy - at.sy;
     return dy > 0 && dy < 90 && Math.abs(own.sx - at.sx) < 120;
   };
-  const sizeOf = (id: string, node: HTMLElement) => {
-    const key = `${id}:${labelLayer.dataset.zoom}:${vp.width}`;
-    let size = labelSizes.get(key);
-    if (!size) labelSizes.set(key, (size = { w: node.offsetWidth, h: node.offsetHeight }));
+  /** M4.17: regions first, their names are always there; the names of settlements and places give way. */
+  const labelOrder = (kind: AtlasLabel['kind']) =>
+    kind === 'region' ? 0 : kind === 'town' ? 1 : 2;
+  const sizeOfLabel = (node: HTMLElement) => {
+    let size = labelSizes.get(node);
+    if (!size) {
+      size = { hw: node.offsetWidth / 2, hh: node.offsetHeight / 2 };
+      // Not laid out yet (closed): measured again at the next opening.
+      if (size.hw > 0) labelSizes.set(node, size);
+    }
     return size;
   };
-  /** Small names first; the wide names of regions take what is left. */
-  const labelOrder = (kind: AtlasLabel['kind']) =>
-    kind === 'town' ? 0 : kind === 'region' ? 2 : 1;
   const placeLabels = () => {
     if (vp.width <= 0) return;
-    labelLayer.dataset.zoom = view.zoom >= 3 ? 'near' : view.zoom >= 1.6 ? 'mid' : 'far';
+    const zoomClass = view.zoom >= 3 ? 'near' : view.zoom >= 1.6 ? 'mid' : 'far';
+    labelLayer.dataset.zoom = zoomClass;
+    const sizesKey = `${zoomClass}:${vp.width}`;
+    if (sizesKey !== labelSizesKey) {
+      labelSizesKey = sizesKey;
+      labelSizes = new Map();
+    }
+    const scale = viewScale(view, vp);
+    const land = { x: worldToScreen(view, vp, 0, 0).sx, w: zoneWidth * scale };
+    // M6.3: the names of drawings give way to the others and to the stones.
+    const taken: LabelBox[] = stones.map((stone) => {
+      const { sx, sy } = worldToScreen(view, vp, stone.x, stone.z);
+      return { x: sx, y: sy, hw: STONE_CLEAR_PX, hh: STONE_CLEAR_PX };
+    });
+    const beside: { label: AtlasLabel; node: HTMLElement }[] = [];
     const shown: { label: AtlasLabel; node: HTMLElement; sx: number; y: number; above: boolean }[] =
       [];
     for (const { label, node } of labels) {
       const visible =
-        view.zoom >= label.minZoom && (label.kind === 'region' || revealedAt(label.x, label.z));
+        view.zoom >= label.minZoom &&
+        (label.kind === 'region' || label.seenAt.some(({ x, z }) => revealedAt(x, z)));
       node.hidden = !visible;
       if (!visible) continue;
-      const { sx, sy } = worldToScreen(view, vp, label.x, label.z);
+      if (label.drawing) {
+        beside.push({ label, node });
+        const people = label.kind === 'town' && view.zoom >= PERSON_MIN_ZOOM;
+        node.classList.toggle('world-atlas__label--above', people);
+        continue;
+      }
+      const { sx: at, sy } = worldToScreen(view, vp, label.x, label.z);
+      // M6.3: a name stays on the land, not half on the parchment beside it.
+      const sx = insideSheet(at, sizeOfLabel(node).hw, land, NAME_INSET_PX);
       // M6: among the drawings of its people the name of a town would be one more thing to untangle.
       const above = label.kind === 'town' && view.zoom >= PERSON_MIN_ZOOM;
       node.classList.toggle('world-atlas__label--above', above);
@@ -844,21 +1221,63 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         obstacles.push({ sx: at.sx + i * 24, sy: at.sy + side * (SHOWN_RING_PX + 24), r: 16 });
       }
     }
+    // M4.17: the stones, too: a name or its levels on the sign of a stone hid both.
+    for (const { x, y } of taken) obstacles.push({ sx: x, sy: y, r: STONE_CLEAR_PX });
     const areas = areaCircles();
-    const placed: LabelBox[] = [];
+    const placed: ScreenLabel[] = [];
     shown.sort((a, b) => labelOrder(a.label.kind) - labelOrder(b.label.kind));
     for (const { label, node, sx, y, above } of shown) {
-      const { w, h } = sizeOf(label.id, node);
+      const { hw, hh } = sizeOfLabel(node);
+      const [w, h] = [hw * 2, hh * 2];
       const box = { cx: sx, cy: above ? y - h / 2 : y, w, h };
       const region = label.kind === 'region';
       // The name of a region goes around the areas, too, when it can.
-      const dy =
-        (region ? clearLabelShift(box, [...obstacles, ...areas], placed, REGION_SHIFT_PX) : null) ??
-        clearLabelShift(box, obstacles, placed, region ? REGION_SHIFT_PX : LABEL_SHIFT_PX);
-      node.hidden = dy === null;
-      if (dy === null) continue;
-      placed.push({ ...box, cy: box.cy + dy });
-      node.style.transform = `translate(${sx.toFixed(1)}px, ${(y + dy).toFixed(1)}px) translate(-50%, ${above ? '-100%' : '-50%'})`;
+      const shift = region
+        ? (clearLabelPlace(
+            box,
+            [...obstacles, ...areas],
+            placed,
+            REGION_ASIDE_PX,
+            REGION_SHIFT_PX,
+          ) ??
+          clearLabelPlace(box, obstacles, placed, REGION_ASIDE_PX, REGION_SHIFT_PX) ?? {
+            dx: 0,
+            dy: 0,
+          })
+        : clearLabelPlace(box, obstacles, placed, LABEL_SHIFT_PX, LABEL_SHIFT_PX);
+      node.hidden = shift === null;
+      if (shift === null) continue;
+      const { dx, dy } = shift;
+      placed.push({ ...box, cx: box.cx + dx, cy: box.cy + dy });
+      taken.push({ x: sx + dx, y: box.cy + dy, hw, hh });
+      node.style.transform = `translate(${(sx + dx).toFixed(1)}px, ${(y + dy).toFixed(1)}px) translate(-50%, ${above ? '-100%' : '-50%'})`;
+    }
+    // M6.3: the names beside a drawing come last, around all of it.
+    taken.push(...obstacles.map(({ sx, sy, r }) => ({ x: sx, y: sy, hw: r, hh: r })));
+    const signOf = (label: AtlasLabel, clear = 0): LabelBox => {
+      const { sx, sy } = worldToScreen(view, vp, label.x, label.z);
+      const { halfX, halfZ } = label.drawing ?? { halfX: 0, halfZ: 0 };
+      return { x: sx, y: sy, hw: halfX * scale + clear, hh: halfZ * scale + clear };
+    };
+    // The small drawings first (mill, lighthouse, suburb): no name covers them, not even the town's.
+    for (const { label } of beside) {
+      if (label.kind !== 'town') taken.push(signOf(label, SIGN_CLEAR_PX));
+    }
+    for (const { label, node } of beside) {
+      const size = sizeOfLabel(node);
+      const sign = signOf(label);
+      const town = label.kind === 'town';
+      const boxes = (town ? TOWN_SIDES : SIGN_SIDES).map((side) => {
+        const free = besideBox(sign, size, side);
+        const box = { ...free, x: insideSheet(free.x, size.hw, land, NAME_INSET_PX) };
+        // Close up the walls of a town leave the view: its name stays at the edge, over its roofs.
+        return town && side === 'above'
+          ? { ...box, y: Math.min(sign.y, Math.max(box.y, TOWN_NAME_EDGE_PX - size.hh)) }
+          : box;
+      });
+      const box = freeBox(boxes, taken);
+      taken.push(box);
+      node.style.transform = `translate(${(box.x - box.hw).toFixed(1)}px, ${(box.y - box.hh).toFixed(1)}px)`;
     }
   };
 
@@ -910,9 +1329,42 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     leading = leadingPlaces(places, aims);
   };
 
+  const showNotice = (text: string) => {
+    if (!open) return;
+    notice.textContent = text;
+    if (noticeTimer) clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => {
+      noticeTimer = null;
+      notice.textContent = '';
+    }, NOTICE_MS);
+  };
+
   // Side list of stones.
+  const trips: { go: HTMLButtonElement; wait: HTMLElement; bar: HTMLElement }[] = [];
+  /** The trips of the list wait with the stones: the seconds, a thin bar and the reason. */
+  const drawRest = () => {
+    const seconds = rest ? t('ui.travel.seconds', { seconds: rest.seconds }) : '';
+    for (const { go, wait, bar } of trips) {
+      go.disabled = rest !== null;
+      if (wait.textContent !== seconds) wait.textContent = seconds;
+      bar.style.transform = `scaleX(${(rest?.share ?? 0).toFixed(3)})`;
+    }
+    const hint = rights.jump
+      ? t('ui.atlas.jump.hint')
+      : !nearId
+        ? t('ui.travel.stand_near')
+        : rest
+          ? t('ui.travel.cooldown', { seconds: rest.seconds })
+          : t('ui.atlas.travel_hint');
+    if (stoneHint.textContent !== hint) stoneHint.textContent = hint;
+  };
+  const travel = (id: string) => {
+    if (rest) showNotice(t('ui.travel.cooldown', { seconds: rest.seconds }));
+    else options.onTravel?.(id);
+  };
   const renderStoneList = () => {
     stoneList.replaceChildren();
+    trips.length = 0;
     // Known stones first (the one the character stands at on top), unknown ones dimmed below.
     const order = { here: 0, travel: 1, known: 1, unknown: 2 } as const;
     const sorted = marks
@@ -921,31 +1373,78 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       .map(({ mark }) => mark);
     for (const mark of sorted) {
       const name = t(mark.stone.nameKey);
-      const item = el('li', { className: `world-atlas__stone world-atlas__stone--${mark.state}` });
-      if (mark.state === 'travel' && options.onTravel) {
+      const item = el('li', {
+        className: `world-atlas__stone world-atlas__stone--${mark.state}`,
+        attrs: { 'data-stone': mark.stone.id },
+      });
+      const state =
+        mark.state === 'here'
+          ? t('ui.travel.here')
+          : mark.state === 'unknown'
+            ? t('ui.travel.undiscovered')
+            : '';
+      if (rights.jump && options.onJump) {
+        // M4.17: staff go to any of them at once.
+        item.classList.add('world-atlas__stone--jump');
         const go = button(
-          t('ui.travel.travel_to', { name }),
-          () => options.onTravel?.(mark.stone.id),
+          '',
+          () => options.onJump?.(mark.stone.id),
           'button button--small world-atlas__travel',
         );
+        go.title = t('ui.atlas.jump.title');
+        go.append(
+          el('span', { className: 'world-atlas__stone-name', text: name }),
+          el('span', { className: 'world-atlas__stone-state', text: state }),
+        );
+        item.append(go);
+      } else if (mark.state === 'travel' && options.onTravel) {
+        const go = button(
+          '',
+          () => travel(mark.stone.id),
+          'button button--small world-atlas__travel',
+        );
+        const wait = el('span', { className: 'world-atlas__rest' });
+        const bar = el('span', {
+          className: 'world-atlas__charge',
+          attrs: { 'aria-hidden': 'true' },
+        });
+        go.append(el('span', { text: t('ui.travel.travel_to', { name }) }), wait, bar);
+        trips.push({ go, wait, bar });
         item.append(go);
       } else {
         item.append(
           el('span', { className: 'world-atlas__stone-name', text: name }),
-          el('span', {
-            className: 'world-atlas__stone-state',
-            text:
-              mark.state === 'here'
-                ? t('ui.travel.here')
-                : mark.state === 'unknown'
-                  ? t('ui.travel.undiscovered')
-                  : '',
-          }),
+          el('span', { className: 'world-atlas__stone-state', text: state }),
         );
       }
       stoneList.append(item);
     }
-    stoneHint.textContent = nearId ? t('ui.atlas.travel_hint') : t('ui.travel.stand_near');
+    markSelected();
+    drawRest();
+  };
+  /** M4.17: the row of the selected stone. */
+  const markSelected = () => {
+    for (const row of stoneList.children) {
+      const on = selectedStone !== null && row.getAttribute('data-stone') === selectedStone;
+      row.classList.toggle('world-atlas__stone--selected', on);
+      if (on) row.setAttribute('aria-current', 'true');
+      else row.removeAttribute('aria-current');
+    }
+  };
+  const selectStone = (id: string | null) => {
+    if (id === selectedStone) return;
+    selectedStone = id;
+    markSelected();
+    if (id !== null) {
+      stoneList
+        .querySelector('.world-atlas__stone--selected')
+        ?.scrollIntoView({ block: 'nearest' });
+    } else if (!hoverAny) {
+      // Nothing under the pointer keeps the bubble of the stone that was selected.
+      tooltip.hidden = true;
+      selectedKey = '';
+    }
+    requestRender();
   };
 
   const updateExplored = () => {
@@ -959,18 +1458,54 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (fogCanvas && !fogDirty) return fogCanvas;
     fogCanvas ??= document.createElement('canvas');
     fogCanvas.width = fog.cols;
-    fogCanvas.height = fog.rows;
+    fogCanvas.height = fog.rows + FOG_PAD_ROWS;
     const ctx = fogCanvas.getContext('2d');
     if (!ctx) return null;
-    ctx.clearRect(0, 0, fog.cols, fog.rows);
-    ctx.fillStyle = ATLAS_FOG_COLOR;
-    for (let row = 0; row < fog.rows; row++) {
+    const paper = paperNow(fog);
+    const image = ctx.createImageData(fogCanvas.width, fogCanvas.height);
+    const [r, g, b, alpha] = ATLAS_FOG;
+    for (let row = 0; row < fogCanvas.height; row++) {
       for (let col = 0; col < fog.cols; col++) {
-        if (!isRevealed(fog, col, row)) ctx.fillRect(col, row, 1, 1);
+        const share = paper[Math.min(row, fog.rows - 1) * fog.cols + col] as number;
+        const at = (row * fog.cols + col) * 4;
+        image.data[at] = r;
+        image.data[at + 1] = g;
+        image.data[at + 2] = b;
+        image.data[at + 3] = share * alpha;
       }
     }
-    fogDirty = false;
+    ctx.putImageData(image, 0, 0);
+    // A region that still uncovers is drawn again in the next frame.
+    fogDirty = unfold !== null;
     return fogCanvas;
+  };
+  /** M4.17: the paper of this frame: a new region uncovers from the character outwards. */
+  const paperNow = (grid: FogGrid | ShownFog): Uint8Array => {
+    const to = paperOf(grid);
+    if (!unfold) return to;
+    unfold.since ??= now();
+    const t01 = (now() - unfold.since) / UNFOLD_MS;
+    const { from } = unfold;
+    if (t01 >= 1 || from.length !== to.length) {
+      unfold = null;
+      return to;
+    }
+    const centre = self ?? { x: zoneWidth / 2, z: zoneDepth / 2 };
+    const reach = Math.hypot(zoneWidth, zoneDepth) / 2;
+    const out = new Uint8Array(to.length);
+    for (let i = 0; i < out.length; i++) {
+      const [a, b] = [from[i] as number, to[i] as number];
+      if (a === b) {
+        out[i] = b;
+        continue;
+      }
+      const x = ((i % grid.cols) + 0.5) * grid.cellM - centre.x;
+      const z = (Math.floor(i / grid.cols) + 0.5) * grid.cellM - centre.z;
+      const start = Math.min(1, Math.hypot(x, z) / reach) * (1 - UNFOLD_CELL_SHARE);
+      const k = Math.min(1, Math.max(0, (t01 - start) / UNFOLD_CELL_SHARE));
+      out[i] = a + (b - a) * k * k * (3 - 2 * k);
+    }
+    return out;
   };
 
   const sizeCanvas = (canvas: HTMLCanvasElement): CanvasRenderingContext2D | null => {
@@ -999,52 +1534,105 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     const sheetW = zoneWidth * scale;
     const sheetH = zoneDepth * scale;
     // Round 2: the mountain ring around the valley as hatched ink glyphs on the parchment margins.
-    drawRingGlyphs(ctx, vp, { x: origin.sx, y: origin.sy, w: sheetW, h: sheetH });
-    // The map sheet: a soft shadow under it, the painting, an ink border.
-    ctx.save();
-    ctx.shadowColor = 'rgba(40, 26, 8, 0.45)';
-    ctx.shadowBlur = 18;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = '#efe3c6';
-    ctx.fillRect(origin.sx, origin.sy, sheetW, sheetH);
-    ctx.restore();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(base, origin.sx, origin.sy, sheetW, sheetH);
+    const sea = openSea && {
+      from: origin.sx + openSea.from * scale,
+      to: origin.sx + openSea.to * scale,
+    };
+    const sheet = { x: origin.sx, y: origin.sy, w: sheetW, h: sheetH };
+    drawRingGlyphs(ctx, vp, sheet, sea);
+    // The map sheet on a layer of its own, so its edges can run out into the parchment.
+    const dpr = mapCanvas.width / Math.max(vp.width, 1);
+    sheetCanvas ??= document.createElement('canvas');
+    if (sheetCanvas.width !== mapCanvas.width) sheetCanvas.width = mapCanvas.width;
+    if (sheetCanvas.height !== mapCanvas.height) sheetCanvas.height = mapCanvas.height;
+    const on = sheetCanvas.getContext('2d');
+    if (!on) return;
+    on.setTransform(dpr, 0, 0, dpr, 0, 0);
+    on.clearRect(0, 0, vp.width, vp.height);
+    on.fillStyle = '#efe3c6';
+    on.fillRect(origin.sx, origin.sy, sheetW, sheetH);
+    on.imageSmoothingEnabled = true;
+    on.imageSmoothingQuality = 'high';
+    on.drawImage(base, origin.sx, origin.sy, sheetW, sheetH);
     if (!paintedAll) {
       // M6.1: what is not painted yet looks like land nobody has seen: soft, without a line.
       const edge = origin.sy + (paintedRows / baseH) * sheetH;
-      const veil = ctx.createLinearGradient(0, edge - PAINT_EDGE_PX, 0, edge);
+      const veil = on.createLinearGradient(0, edge - PAINT_EDGE_PX, 0, edge);
       veil.addColorStop(0, ATLAS_UNPAINTED_CLEAR);
       veil.addColorStop(1, ATLAS_UNPAINTED);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(origin.sx, origin.sy, sheetW, sheetH);
-      ctx.clip();
-      ctx.fillStyle = veil;
-      ctx.fillRect(origin.sx, edge - PAINT_EDGE_PX, sheetW, sheetH + PAINT_EDGE_PX);
-      ctx.restore();
+      on.save();
+      on.beginPath();
+      on.rect(origin.sx, origin.sy, sheetW, sheetH);
+      on.clip();
+      on.fillStyle = veil;
+      on.fillRect(origin.sx, edge - PAINT_EDGE_PX, sheetW, sheetH + PAINT_EDGE_PX);
+      on.restore();
+    }
+    if (closedAt) {
+      const toScreen = (x: number, z: number) => worldToScreen(view, vp, x, z);
+      // No tip of a peak beyond the sheet: the fade ends there.
+      on.save();
+      on.beginPath();
+      on.rect(origin.sx, origin.sy, sheetW, sheetH);
+      on.clip();
+      drawClosedPeaks(on, toScreen, vp, scale, zoneWidth, zoneDepth, closedAt);
+      on.restore();
     }
     const layer = fogLayer();
     if (layer && fog) {
       const blur = Math.max(1, Math.min(14, fog.cellM * scale * 0.45));
-      ctx.save();
-      if ('filter' in ctx) ctx.filter = `blur(${blur.toFixed(1)}px)`;
-      ctx.drawImage(
+      on.save();
+      on.beginPath();
+      on.rect(origin.sx, origin.sy, sheetW, sheetH);
+      on.clip();
+      if ('filter' in on) on.filter = `blur(${blur.toFixed(1)}px)`;
+      on.drawImage(
         layer,
         origin.sx,
         origin.sy,
         fog.cols * fog.cellM * scale,
-        fog.rows * fog.cellM * scale,
+        layer.height * fog.cellM * scale,
       );
-      ctx.restore();
+      on.restore();
     }
-    ctx.strokeStyle = 'rgba(43, 30, 14, 0.85)';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(origin.sx - 0.5, origin.sy - 0.5, sheetW + 1, sheetH + 1);
-    ctx.strokeStyle = 'rgba(43, 30, 14, 0.35)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(origin.sx - 5, origin.sy - 5, sheetW + 10, sheetH + 10);
+    fadeSheet(on, sheet, sea);
+    ctx.drawImage(sheetCanvas, 0, 0, vp.width, vp.height);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    if (sea) {
+      const middle = ((openSea?.from ?? 0) + (openSea?.to ?? 0)) / 2 / zoneWidth;
+      drawOuterSea(ctx, sea, origin.sy + sheetH, scale, vp, (x, y, w, h) => {
+        // One pixel of the bay (and of the fog over it) for all of it: the same water.
+        for (const picture of [base, ...(layer ? [layer] : [])]) {
+          const row = Math.round(picture.height * SEA_ROW_SHARE) - 1;
+          ctx.drawImage(picture, Math.floor(middle * picture.width), row, 1, 1, x, y, w, h);
+        }
+      });
+    }
+    // Over the fog: its soft lower edge would leave a bright line across the bay.
+    if (sea) {
+      const lastRow =
+        (picture: HTMLCanvasElement, rows: number) =>
+        (into: CanvasRenderingContext2D, width: number, height: number) => {
+          const perPx = picture.width / sheetW;
+          const x = (Math.max(sea.from, -SEA_SIDE_PX) - origin.sx) * perPx;
+          // A little above the edge: the last rows carry the wash of the paper's rim.
+          into.drawImage(
+            picture,
+            x,
+            Math.round(picture.height * SEA_ROW_SHARE) - rows,
+            width * perPx,
+            rows,
+            0,
+            0,
+            width,
+            height,
+          );
+        };
+      seaCanvas ??= document.createElement('canvas');
+      const pictures = [lastRow(base, 1), ...(layer ? [lastRow(layer, 1)] : [])];
+      drawSeaMargin(ctx, sea, origin.sy + sheetH, vp, pictures, seaCanvas, dpr);
+    }
     // Paper edge: a soft dark vignette inside the frame.
     const gradient = ctx.createRadialGradient(
       vp.width / 2,
@@ -1347,6 +1935,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         placeLabels();
       }
     }
+    // M4.17: the bubble of the selected stone stays at it while the map moves.
+    if (selectedStone !== null && !hoverAny) showSelected();
     // Keep animating while open (stone pulse, own halo); cheap: a few dozen shapes.
     schedule();
   };
@@ -1486,8 +2076,22 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     tooltip.style.transform = `translate(${Math.round(sx + 14)}px, ${Math.round(sy - 10)}px)`;
   };
 
+  /** M4.17: the bubble of the selected stone, while the pointer is over nothing else. */
+  const showSelected = () => {
+    const mark = marks.find(({ stone }) => stone.id === selectedStone);
+    if (!mark || drag?.moved) return;
+    const { sx, sy } = worldToScreen(view, vp, mark.stone.x, mark.stone.z);
+    const key = `${mark.stone.id}:${mark.state}:${Math.round(sx)}:${Math.round(sy)}`;
+    if (key === selectedKey) return;
+    if (sx < 0 || sy < 0 || sx > vp.width || sy > vp.height) tooltip.hidden = true;
+    else stoneTooltip(mark, sx, sy);
+    selectedKey = key;
+  };
+
   const showTooltip = (mark: WaystoneMark | null, sx: number, sy: number) => {
     hoverStone = mark?.stone.id ?? null;
+    hoverAny = true;
+    selectedKey = '';
     // A stone wins over the people around it: its tooltip names them all.
     const person = mark || open === false ? null : personAt(sx, sy);
     hoverPerson = person?.id ?? null;
@@ -1500,11 +2104,17 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       }
       const names = open ? questsAt(sx, sy) : [];
       tooltip.hidden = names.length === 0;
+      hoverAny = names.length > 0;
       if (names.length === 0) return;
       tooltip.replaceChildren(...names.map((name) => el('b', { text: name })));
       placeTooltip(sx, sy);
       return;
     }
+    stoneTooltip(mark, sx, sy);
+    viewport.classList.add('world-atlas__viewport--stone');
+  };
+
+  const stoneTooltip = (mark: WaystoneMark, sx: number, sy: number) => {
     const name = t(mark.stone.nameKey);
     let text: string;
     switch (mark.state) {
@@ -1515,22 +2125,21 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         text = `${t('ui.atlas.waystone_tooltip', { name })} · ${t('ui.travel.here')}`;
         break;
       case 'travel':
-        text = t('ui.atlas.waystone_travel_tooltip', { name });
+        text = rest
+          ? `${t('ui.atlas.waystone_tooltip', { name })} · ${t('ui.travel.cooldown', { seconds: rest.seconds })}`
+          : t('ui.atlas.waystone_travel_tooltip', { name });
         break;
       default:
         text = t('ui.atlas.waystone_tooltip', { name });
     }
-    // M4.15: a stone without travel is a place to walk to.
-    if (options.onWalk && (mark.state === 'known' || mark.state === 'unknown')) {
-      text = `${text} · ${t('ui.atlas.walk.title')}`;
-    }
+    // M4.17: staff see the name of every stone and go there with a click.
+    if (rights.jump) text = `${name} · ${t('ui.atlas.jump.title')}`;
     const around =
       mark.state === 'unknown'
         ? []
         : peopleAt(people, mark.stone).filter(({ x, z }) => revealedAt(x, z));
     tooltip.replaceChildren(el('span', { text }), ...around.map(personLine));
     placeTooltip(sx, sy);
-    viewport.classList.toggle('world-atlas__viewport--stone', mark.state === 'travel');
   };
 
   /** M4.15 (D8): the click mapping of `atlasClickAction`; `sx`/`sy` in viewport px. */
@@ -1544,10 +2153,15 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         onPin: at !== null && hitsPin(sx - at.sx, sy - at.sy),
       },
       { width: zoneWidth, depth: zoneDepth },
+      rights,
     );
+    if (which === 'left') selectStone(action?.kind === 'select' ? action.waystoneId : null);
     switch (action?.kind) {
       case 'travel':
-        options.onTravel?.(action.waystoneId);
+        travel(action.waystoneId);
+        break;
+      case 'jump':
+        options.onJump?.(action.waystoneId);
         break;
       case 'walk':
         options.onWalk?.(action.x, action.z);
@@ -1665,6 +2279,9 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         })
       : null;
   resizeObserver?.observe(viewport);
+  const sideObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(sideFade) : null;
+  sideObserver?.observe(sideScroll);
+  sideObserver?.observe(stoneList);
 
   buildLabels();
   renderStoneList();
@@ -1688,8 +2305,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     open() {
       if (disposed) return;
       if (!open) centrePending = true;
+      labelSizesKey = '';
       open = true;
       element.hidden = false;
+      drawRest();
       // Round 1: the opaque atlas hides the world; the renderer throttles it meanwhile.
       releaseWorld ??= occludeWorld();
       updateExplored();
@@ -1704,6 +2323,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       element.hidden = true;
       shownPlace = null;
       hoverQuest = null;
+      selectStone(null);
       placePending = false;
       releaseWorld?.();
       releaseWorld = null;
@@ -1730,7 +2350,10 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       landmarksKnown = new Set(landmarks);
       marks = waystoneMarks(stones, waystonesKnown, nearId);
       renderStoneList();
-      if (landmarksChanged) buildLabels();
+      if (landmarksChanged) {
+        buildLabels();
+        drawSecrets();
+      }
       requestRender();
     },
     setNearWaystone(id) {
@@ -1740,6 +2363,11 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       renderStoneList();
       requestRender();
     },
+    setTravelRest(next) {
+      if (next?.seconds === rest?.seconds && next?.share === rest?.share) return;
+      rest = next;
+      if (open) drawRest();
+    },
     refreshFog() {
       fogDirty = true;
       updateExplored();
@@ -1748,11 +2376,17 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
         requestRender();
       }
     },
-    setFog(next) {
+    setFog(next, unfolds = false) {
+      if (unfolds && !calm && fog && next) unfold = { from: paperOf(fog), since: null };
       fog = next;
-      fogDirty = true;
-      updateExplored();
-      requestRender();
+      atlas.refreshFog();
+    },
+    setRights(next) {
+      if (next.walk === rights.walk && next.jump === rights.jump) return;
+      rights = next;
+      viewport.classList.toggle('world-atlas__viewport--walk', next.walk);
+      if (hint) hint.textContent = t(next.walk ? 'ui.atlas.walk.hint' : 'ui.atlas.hint');
+      renderStoneList();
     },
     setDots(next) {
       dots = next;
@@ -1767,15 +2401,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       destination = point;
       if (open) requestRender();
     },
-    showNotice(text) {
-      if (!open) return;
-      notice.textContent = text;
-      if (noticeTimer) clearTimeout(noticeTimer);
-      noticeTimer = setTimeout(() => {
-        noticeTimer = null;
-        notice.textContent = '';
-      }, NOTICE_MS);
-    },
+    showNotice,
     setSelfLevel(level, bands) {
       if (bands !== undefined) conBands = bands;
       if (level === selfLevel && bands === undefined) return;
@@ -1818,6 +2444,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       paintTimer = null;
       painter = null;
       resizeObserver?.disconnect();
+      sideObserver?.disconnect();
       viewport.removeEventListener('pointerdown', onPointerDown);
       viewport.removeEventListener('pointermove', onPointerMove);
       viewport.removeEventListener('pointerup', onPointerUp);

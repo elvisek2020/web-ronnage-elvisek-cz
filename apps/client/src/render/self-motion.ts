@@ -61,6 +61,8 @@ const WALKING_SPEED_MPS = 0.6;
 const ARRIVE_EPS_M = 0.01;
 /** The server stands "at the path end" within this distance (quantisation ~1.6 cm). */
 const END_MATCH_M = 0.25;
+/** M6.3: a server that has not moved for this long after its `path` has ended that walk already (s). */
+export const START_TIMEOUT_S = 1;
 /** M4.6: while steering, a drawn figure this far (m) from the server position snaps to it… */
 export const STEER_GUARD_M = 6;
 /**
@@ -117,6 +119,8 @@ export class SelfMotion {
   private offsetZ = 0;
   /** The server reported `moving` since this path was adopted. */
   private serverWalked = false;
+  /** M6.3: seconds the server has stood since the path was adopted without ever moving. */
+  private stoodFor = 0;
 
   // M4.6 steer mode
   private grid: CollisionGrid | null = null;
@@ -430,6 +434,14 @@ export class SelfMotion {
     }
   }
 
+  /**
+   * M6.3: the server said that the character stands (a conversation opened): the walk is over, the figure
+   * blends to where the server has it. Without this it went on to the end of a path the server had cut.
+   */
+  settle(): void {
+    if (this.modeValue === 'follow') this.toIdle();
+  }
+
   /** Beyond this error (m) the figure jumps (`SNAP_ERROR_M`, more at a high speed). */
   private get snapLimitM(): number {
     return errorLimitM(SNAP_ERROR_M, this.motionSpeed);
@@ -515,8 +527,17 @@ export class SelfMotion {
     // reasons), or it has not started yet: then the path is done only once the figure is at the
     // end and the server stands there too (a path shorter than one tick never shows `moving`).
     const end = path.end;
+    // M6.3: a walk that a game system ends within its first tick (a conversation opens in range) shows
+    // neither: a server that has not set out for so long will not.
+    this.stoodFor += dtS;
     const serverAtEnd = Math.sqrt((auth.x - end.x) ** 2 + (auth.z - end.z) ** 2) <= END_MATCH_M;
-    if (this.serverWalked || (this.s >= path.length - ARRIVE_EPS_M && serverAtEnd)) this.toIdle();
+    if (
+      this.serverWalked ||
+      this.stoodFor > START_TIMEOUT_S ||
+      (this.s >= path.length - ARRIVE_EPS_M && serverAtEnd)
+    ) {
+      this.toIdle();
+    }
   }
 
   private updateIdle(dtS: number): void {
@@ -558,6 +579,7 @@ export class SelfMotion {
     this.offsetX = this.x - point.x;
     this.offsetZ = this.z - point.z;
     this.serverWalked = false;
+    this.stoodFor = 0;
     if (projection.distance > this.snapLimitM) {
       this.offsetX = 0;
       this.offsetZ = 0;

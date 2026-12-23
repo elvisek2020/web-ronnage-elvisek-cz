@@ -323,6 +323,20 @@ export class CameraRig {
     this.vista.elapsedS = totalS - easeOut * Math.min(1, elapsedS / easeIn);
   }
 
+  /**
+   * M6.3: the view after an arrival (`arrivals` of content/visuals/world.yaml): the player's own view is
+   * set at once, `lookDeg` in the heading convention (90 = east). The player goes on from it.
+   */
+  setView(lookDeg: number, tiltDeg: number, distanceM: number): void {
+    if (![lookDeg, tiltDeg, distanceM].every(Number.isFinite)) return;
+    const { minPitch, maxPitch, minDistance, maxDistance } = this.options;
+    this.yawOffset = wrapAngle(yawOfLookHeading(lookDeg) - this.options.yaw);
+    this.pitch = MathUtils.clamp(MathUtils.degToRad(tiltDeg), minPitch, maxPitch);
+    this.distance = MathUtils.clamp(distanceM, minDistance, maxDistance);
+    this.vista = null;
+    this.releaseTerrain();
+  }
+
   /** Drops a running vista (leaving the world, a new room): it must not go on in the next visit. */
   cancelVista(): void {
     this.vista = null;

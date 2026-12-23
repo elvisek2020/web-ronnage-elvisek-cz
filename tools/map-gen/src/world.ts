@@ -5,17 +5,27 @@
  * through `applyValleyExceptions` (the three allowed exceptions of M6.2 §3.1).
  *
  * Order (scatter MUST run after all ground painting, M6.2 §3.7):
- * biomes → natural ground → thickets → water → mountains/rim/mesa/crater → ember cracks →
+ * biomes → natural ground → water → mountains/rim/mesa/crater → ember cracks →
  * trails → settlements → roads (bridges, fords, boardwalks) → landmarks and waystones →
  * slope rule → shared scatter (trunks blocked) → unreachable pockets blocked → checks.
  */
 import {
   MAP_CELL_SIZE_M,
+  MAX_WALKABLE_SLOPE,
   type Biome,
   type GroundType,
   type PropModel,
+  type PropStyle,
 } from '@ronnage/content-schema';
-import { SCATTER_CELL_M, SCATTER_SEED, scatterCell, type ScatterInstance } from '@ronnage/shared';
+import {
+  CRATER,
+  CRATER_CRACK_M,
+  craterCrack,
+  SCATTER_CELL_M,
+  SCATTER_SEED,
+  scatterCell,
+  type ScatterInstance,
+} from '@ronnage/shared';
 import type { Canvas } from './canvas';
 import {
   BIOME_INDEX,
@@ -40,7 +50,6 @@ import {
   HEIGHT_SPACING_M,
   lakeDistance,
   MARSH_POOL_RIM,
-  MARSH_POOL_WATER,
   marshPoolNoise,
   massifAdd,
   quadSlope,
@@ -49,16 +58,18 @@ import {
   type HeightResult,
 } from './heights';
 import { rect, signRotationDeg, type Point, type Rect } from './layout';
+import { ROCK_SLOPE, rockFray, slopeAt, WALK_SLOPE } from './slope-rule';
 import { fbm, hashInts, valueNoise } from './random';
+import { warpedBiomeAt, worldDistances, type DistanceField } from './regions';
 import {
-  BIOME_PRIORITY,
+  ALDER_CAMP,
   BLACK_WATCH,
   CAULDRON,
   CHAPEL_ISLAND,
   CHAPEL_POOL,
   COBBLE_NEAR_TOWN_M,
   LAKE,
-  REGIONS,
+  PIERS,
   RESPAWN_POINTS,
   RIBBON_POOL,
   RIDGES,
@@ -66,6 +77,7 @@ import {
   ROADS,
   SETTLEMENTS,
   SNOW_LINE_M,
+  STAG_FORD,
   STAG_ISLE,
   TRAILS,
   WAYSTONE_BLOCK_RADIUS_M,
@@ -92,6 +104,10 @@ export interface PropSpec {
   rect?: boolean;
   /** `signpost` only: i18n key of the board text (string property `label_key`, M4.2). */
   labelKey?: string;
+  /** M6.3: look of a styled town prop (`PROP_STYLES_OF`), string property `style`. */
+  style?: PropStyle;
+  /** M6.3: `town_house` only, int property `storeys`. */
+  storeys?: number;
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -101,111 +117,6 @@ const round1 = (value: number) => Math.round(value * 10) / 10;
 const alongDeg = (dx: number, dz: number) => round2((Math.atan2(dz, dx) * 180) / Math.PI);
 /** Tiled rotation of a prop whose local +z axis (its "front") follows (dx, dz). */
 const facingDeg = (dx: number, dz: number) => round2((-Math.atan2(dx, dz) * 180) / Math.PI);
-
-// --- distance raster (1 m) --------------------------------------------------------------------------
-
-/** Minimum distance (m) to registered features on a 1 m raster, capped at `max`. */
-class DistanceField {
-  readonly size = WORLD_SIZE_M;
-  readonly d: Float32Array;
-
-  constructor(readonly max: number) {
-    this.d = new Float32Array(this.size * this.size).fill(max);
-  }
-
-  addPolyline(points: readonly Point[], extra = 0): void {
-    for (let k = 0; k + 1 < points.length; k++) {
-      const a = points[k] as Point;
-      const b = points[k + 1] as Point;
-      const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x) - this.max));
-      const x1 = Math.min(this.size - 1, Math.ceil(Math.max(a.x, b.x) + this.max));
-      const z0 = Math.max(0, Math.floor(Math.min(a.z, b.z) - this.max));
-      const z1 = Math.min(this.size - 1, Math.ceil(Math.max(a.z, b.z) + this.max));
-      for (let z = z0; z <= z1; z++) {
-        for (let x = x0; x <= x1; x++) {
-          const dist = Math.max(0, distanceToSegment(x + 0.5, z + 0.5, a, b) - extra);
-          const index = z * this.size + x;
-          if (dist < (this.d[index] as number)) this.d[index] = dist;
-        }
-      }
-    }
-  }
-
-  addRect(area: Rect, extra = 0): void {
-    const x0 = Math.max(0, Math.floor(area.x0 - this.max));
-    const x1 = Math.min(this.size - 1, Math.ceil(area.x1 + this.max));
-    const z0 = Math.max(0, Math.floor(area.z0 - this.max));
-    const z1 = Math.min(this.size - 1, Math.ceil(area.z1 + this.max));
-    for (let z = z0; z <= z1; z++) {
-      for (let x = x0; x <= x1; x++) {
-        const dist = Math.max(0, distanceToRect(area, x + 0.5, z + 0.5) - extra);
-        const index = z * this.size + x;
-        if (dist < (this.d[index] as number)) this.d[index] = dist;
-      }
-    }
-  }
-
-  addCircle(cx: number, cz: number, radius: number): void {
-    this.addRect(rect(cx, cz, cx, cz), radius);
-  }
-
-  at(x: number, z: number): number {
-    const c = Math.min(this.size - 1, Math.max(0, Math.floor(x)));
-    const r = Math.min(this.size - 1, Math.max(0, Math.floor(z)));
-    return this.d[r * this.size + c] as number;
-  }
-}
-
-// --- biomes -----------------------------------------------------------------------------------------
-
-/** Region of a point by the rects of M6.2 §3.8 (priority order where rects overlap). */
-export function biomeAtPoint(x: number, z: number, allowValley = true): Biome {
-  for (const id of BIOME_PRIORITY) {
-    if (id === 'valley' && !allowValley) continue;
-    const region = REGIONS.find((entry) => entry.id === id);
-    if (region && inRect(region.rect, x, z)) return id;
-  }
-  // Ridge bands and gaps: the nearest new region (never the valley).
-  let best: Biome = 'glades';
-  let bestDistance = Infinity;
-  for (const id of BIOME_PRIORITY) {
-    if (id === 'valley') continue;
-    const region = REGIONS.find((entry) => entry.id === id);
-    if (!region) continue;
-    const d = distanceToRect(region.rect, x, z);
-    if (d < bestDistance) {
-      bestDistance = d;
-      best = id;
-    }
-  }
-  return best;
-}
-
-/**
- * Amplitude (m) of the domain warp that turns the region rects into organic borders. M6.2 round
- * 3: two octaves (±`BIOME_WARP_M` at a 180 m scale plus ±`BIOME_WARP_FINE_M` at 50 m; was one
- * ±26 m octave at 72 m), so ~250 m regions no longer read as a quilt of rectangles.
- */
-export const BIOME_WARP_M = 45;
-export const BIOME_WARP_FINE_M = 12;
-
-/**
- * Biome of a point with organic borders: the region rects are looked up at a smoothly warped
- * position, so neighbouring regions interlock over ~50 m instead of meeting on straight lines.
- * The valley window stays exactly `valley` and the valley never leaks out of it.
- */
-export function warpedBiomeAt(x: number, z: number, seed: number): Biome {
-  if (inValley(x, z)) return 'valley';
-  const wx =
-    x +
-    2 * BIOME_WARP_M * (fbm(hashInts(seed, 530), x, z, 180) - 0.5) +
-    2 * BIOME_WARP_FINE_M * (fbm(hashInts(seed, 532), x, z, 50) - 0.5);
-  const wz =
-    z +
-    2 * BIOME_WARP_M * (fbm(hashInts(seed, 531), x, z, 180) - 0.5) +
-    2 * BIOME_WARP_FINE_M * (fbm(hashInts(seed, 533), x, z, 50) - 0.5);
-  return biomeAtPoint(wx, wz, false);
-}
 
 function assignBiomes(canvas: Canvas, seed: number): void {
   const block = 16; // tiles per 8 m
@@ -228,6 +139,8 @@ export interface WorldPaintResult {
   pocketCells: number;
   /** Broken MUSTs (empty = fine); `generateGreenhollow` throws on any unless lenient. */
   problems: string[];
+  /** M6.3: `canvas.blocked` right before the scatter (the coast opens removed trunks again). */
+  blockedBeforeScatter: Uint8Array;
 }
 
 interface Ctx {
@@ -239,6 +152,8 @@ interface Ctx {
   roads: DistanceField;
   /** Distance to places that must stay open (towns, waystones, landmarks, mob areas, trails). */
   keep: DistanceField;
+  /** Cells closed as a mountain (ridge, massif, rim, mesa, crater rim): the slope rule may open their foot. */
+  mountain: Uint8Array;
 }
 
 const G = GROUND_INDEX;
@@ -249,17 +164,17 @@ const BIOME_ORDER = Object.keys(BIOME_INDEX).sort(
 
 /** Paints everything outside the valley window. Mutates the canvas; returns the new props. */
 export function paintWorld(canvas: Canvas, seed: number, heights: HeightResult): WorldPaintResult {
-  const roads = new DistanceField(48);
-  for (const road of ROADS) roads.addPolyline(road.points);
-  for (const trail of TRAILS) roads.addPolyline(trail.points);
-  const keep = new DistanceField(40);
-  for (const town of SETTLEMENTS) keep.addRect(town.rect);
-  for (const stone of WAYSTONES) keep.addCircle(stone.x, stone.z, 0);
-  for (const { area } of WORLD_MOB_AREAS) keep.addRect(area);
-  for (const trail of TRAILS) keep.addPolyline(trail.points);
-  for (const point of LANDMARK_POINTS) keep.addCircle(point.x, point.z, 0);
+  const { roads, keep } = worldDistances();
 
-  const ctx: Ctx = { canvas, seed, heights, props: [], roads, keep };
+  const ctx: Ctx = {
+    canvas,
+    seed,
+    heights,
+    props: [],
+    roads,
+    keep,
+    mountain: new Uint8Array(canvas.blocked.length),
+  };
   assignBiomes(canvas, seed);
   paintNaturalGround(ctx);
   paintWater(ctx);
@@ -269,30 +184,18 @@ export function paintWorld(canvas: Canvas, seed: number, heights: HeightResult):
   paintSettlements(ctx);
   paintRoads(ctx);
   placeLandmarks(ctx);
+  placeAlderCamp(ctx);
   placeWaystones(ctx);
   placeSignposts(ctx);
+  paintCraterNet(ctx);
   applySlopeRule(ctx);
+  paintWornPaths(ctx);
+  const blockedBeforeScatter = canvas.blocked.slice();
   const scatter = applyScatter(ctx);
   const pocketCells = blockPockets(ctx);
   const problems = verifyWorld(ctx);
-  return { props: ctx.props, scatter, pocketCells, problems };
+  return { props: ctx.props, scatter, pocketCells, problems, blockedBeforeScatter };
 }
-
-/** Centres of landmark places that keep thickets, pools and cracks away. */
-const LANDMARK_POINTS: readonly Point[] = [
-  { x: 330, z: 150 },
-  { x: 270, z: 300 },
-  { x: 760, z: 80 },
-  { x: 640, z: 240 },
-  { x: 120, z: 730 },
-  { x: 40, z: 900 },
-  { x: 905, z: 310 },
-  { x: 480, z: 720 },
-  { x: 560, z: 860 },
-  { x: 560, z: 980 },
-  { x: 850, z: 600 },
-  { x: 108, z: 560 },
-];
 
 // --- natural ground ----------------------------------------------------------------------------------
 
@@ -304,7 +207,6 @@ function paintNaturalGround(ctx: Ctx): void {
     // Ground follows the same organic borders at cell resolution (the 8 m biome grid is blockier).
     const biome = warpedBiomeAt(x, z, seed);
     let ground: GroundType = 'grass';
-    let blocked = 0;
     switch (biome) {
       case 'glades': {
         // Copses (remízky) of walkable forest floor on rolling grass.
@@ -329,19 +231,11 @@ function paintNaturalGround(ctx: Ctx): void {
       case 'dusk_forest': {
         ground = 'forest';
         if (fbm(n(6), x, z, 34) > 0.67) ground = 'grass';
-        const thicket = fbm(n(7), x, z, 44);
-        if (thicket > 0.555 && thicketAllowed(ctx, x, z, 14)) blocked = 1;
         break;
       }
       case 'alder_wood': {
         ground = 'forest';
         if (fbm(n(8), x, z, 22) > 0.6) ground = 'mud';
-        const west = x < 70 + 30 * valueNoise(n(9), 0, z, 60);
-        const thicket = fbm(n(10), x, z, 40);
-        if ((west || thicket > 0.6) && thicketAllowed(ctx, x, z, 12)) {
-          ground = 'forest';
-          blocked = 1;
-        }
         break;
       }
       case 'highland': {
@@ -361,26 +255,8 @@ function paintNaturalGround(ctx: Ctx): void {
         break;
     }
     canvas.ground[index] = G[ground];
-    canvas.blocked[index] = blocked;
+    canvas.blocked[index] = 0;
   });
-  // Kamenný stůl: a ring of thicket with a gap towards the trade road (north).
-  canvas.forCircle(330, 150, 13, (index) => {
-    const x = ((index % COLS) + 0.5) * MAP_CELL_SIZE_M;
-    const z = (Math.floor(index / COLS) + 0.5) * MAP_CELL_SIZE_M;
-    const r = Math.hypot(x - 330, z - 150);
-    const north = z < 150 && Math.abs(x - 330) < 3.5;
-    if (r >= 8.5 && !north) {
-      canvas.ground[index] = G.forest;
-      canvas.blocked[index] = 1;
-    } else if (r < 8.5) {
-      canvas.ground[index] = G.grass;
-      canvas.blocked[index] = 0;
-    }
-  });
-}
-
-function thicketAllowed(ctx: Ctx, x: number, z: number, roadMargin: number): boolean {
-  return ctx.roads.at(x, z) > roadMargin && ctx.keep.at(x, z) > 8;
 }
 
 // --- water -------------------------------------------------------------------------------------------
@@ -403,7 +279,7 @@ function paintWater(ctx: Ctx): void {
     const d = lakeDistance(x, z);
     const isle = Math.hypot(x - STAG_ISLE.x, z - STAG_ISLE.z);
     if (d < 0) {
-      if (isle < 14 && heights.grid.at(x, z) > LAKE.surface + 0.25) {
+      if (isle < STAG_ISLE.land) {
         canvas.ground[index] = isle < 6 ? G.grass : G.sand;
         canvas.blocked[index] = 0;
       } else setWater(canvas, index);
@@ -428,16 +304,15 @@ function paintWater(ctx: Ctx): void {
       }
     });
   }
-  // Marsh pools: noisy water patches with a mud rim, never next to the causeway or a mob area core.
-  canvas.forRect(rect(0, 450, 340, 760), (index, x, z) => {
+  // Marsh pools: noisy water patches (./pools) in patches of mud, never next to the causeway or a mob area.
+  canvas.forRect(rect(0, 430, 364, 800), (index, x, z) => {
     if (biomeName(canvas.biome[index] as number) !== 'marsh') return;
-    if (canvas.ground[index] === G.water) return;
-    const pool = marshPoolNoise(seed, x, z);
-    if (pool < MARSH_POOL_RIM) return;
-    if (ctx.roads.at(x, z) < 9 || ctx.keep.at(x, z) < 4) return;
-    if (pool > MARSH_POOL_WATER) setWater(canvas, index);
-    else canvas.ground[index] = G.mud;
+    if (canvas.ground[index] === G.water || marshPoolNoise(seed, x, z) < MARSH_POOL_RIM) return;
+    if (ctx.roads.at(x, z) >= 9 && ctx.keep.at(x, z) >= 4) canvas.ground[index] = G.mud;
   });
+  for (const pool of heights.pools) {
+    for (const { x, z } of pool.cells) setWater(canvas, canvas.indexAt(x, z));
+  }
   // The drowned chapel stands in a pool; a small mud island carries the boardwalk's end.
   canvas.forRect(
     rect(
@@ -482,11 +357,12 @@ function paintWater(ctx: Ctx): void {
 
 // --- mountains, rim, mesa, crater --------------------------------------------------------------------
 
-function setRock(canvas: Canvas, index: number, height: number): void {
+function setRock({ canvas, mountain }: Ctx, index: number, height: number): void {
   if (canvas.ground[index] === G.water) {
     canvas.blocked[index] = 1;
     return;
   }
+  mountain[index] = 1;
   canvas.ground[index] = height > SNOW_LINE_M ? G.snow : G.rock;
   canvas.blocked[index] = 1;
 }
@@ -505,20 +381,20 @@ function paintMountains(ctx: Ctx): void {
       if (ridge.passes.some(([p0, p1]) => along >= p0 && along < p1)) continue;
       // Open south end of Jelení hřbet tapers into the lake meadows.
       if (ridgeAdd(x, z, seed) < 1.5) continue;
-      setRock(canvas, index, h);
+      setRock(ctx, index, h);
       return;
     }
     if (massifAdd(x, z, seed) > 2.5) {
-      setRock(canvas, index, h);
+      setRock(ctx, index, h);
       return;
     }
     if (rimDepth(x, z, seed) > 0) {
-      setRock(canvas, index, h);
+      setRock(ctx, index, h);
       return;
     }
     const mesa = Math.hypot(x - BLACK_WATCH.x, z - BLACK_WATCH.z);
     if (mesa < BLACK_WATCH.footRadius + 1) {
-      setRock(canvas, index, h);
+      setRock(ctx, index, h);
       return;
     }
     const cx = x - CAULDRON.x;
@@ -531,7 +407,7 @@ function paintMountains(ctx: Ctx): void {
       if (r < CAULDRON.floorRadius) {
         canvas.ground[index] = G.ash;
         canvas.blocked[index] = 0;
-      } else if (!gap && r < CAULDRON.rimCrest + 6) setRock(canvas, index, h);
+      } else if (!gap && r < CAULDRON.rimCrest + 6) setRock(ctx, index, h);
       else if (gap) {
         canvas.ground[index] = G.ash;
         canvas.blocked[index] = 0;
@@ -540,27 +416,71 @@ function paintMountains(ctx: Ctx): void {
   });
 }
 
-/** Glowing cracks: thin broken lines of `ember` (always blocked) in the ash waste and the crater. */
+/** Glowing cracks: thin broken lines of `ember` in the ash waste, open to walk over (M4.17). */
 function paintEmberCracks(ctx: Ctx): void {
   const { canvas, seed } = ctx;
   canvas.forRect(rect(640, 640, WORLD_SIZE_M, WORLD_SIZE_M), (index, x, z) => {
     if (canvas.blocked[index] || canvas.ground[index] !== G.ash) return;
-    const crater = Math.hypot(x - CAULDRON.x, z - CAULDRON.z) < CAULDRON.floorRadius;
+    if (Math.hypot(x - CAULDRON.x, z - CAULDRON.z) < CAULDRON.floorRadius) return; // `paintCraterNet`
     // Thin glowing lines: distance to the 0.5 contour of a noise ≈ |v - 0.5| / |∇v|.
-    const scale = crater ? 18 : 34;
+    const scale = 34;
     const noiseSeed = hashInts(seed, 520);
     const v = fbm(noiseSeed, x, z, scale);
     const vx = fbm(noiseSeed, x + 0.5, z, scale) - fbm(noiseSeed, x - 0.5, z, scale);
     const vz = fbm(noiseSeed, x, z + 0.5, scale) - fbm(noiseSeed, x, z - 0.5, scale);
     const gradient = Math.sqrt(vx * vx + vz * vz) + 1e-6;
-    const halfWidth = crater ? 0.55 : 0.4 + 0.35 * valueNoise(hashInts(seed, 522), x, z, 23);
+    const halfWidth = 0.4 + 0.35 * valueNoise(hashInts(seed, 522), x, z, 23);
     if (Math.abs(v - 0.5) / gradient > halfWidth) return;
-    if (valueNoise(hashInts(seed, 521), x, z, crater ? 11 : 19) < (crater ? 0.42 : 0.38)) return;
-    if (ctx.roads.at(x, z) < 6 || ctx.keep.at(x, z) < (crater ? 0 : 10)) return;
-    if (crater && Math.hypot(x - CAULDRON.x, z - CAULDRON.z) < 8) return;
+    if (valueNoise(hashInts(seed, 521), x, z, 19) < 0.38) return;
+    if (ctx.roads.at(x, z) < 6 || ctx.keep.at(x, z) < 10) return;
     canvas.ground[index] = G.ember;
-    canvas.blocked[index] = 1;
   });
+}
+
+/** M4.17: the net of cracks on the floor of Popelný kotel and out through its gap (`craterCrack` of @ronnage/shared). */
+function paintCraterNet(ctx: Ctx): void {
+  const { canvas } = ctx;
+  const { x: cx, z: cz } = CAULDRON;
+  const { reach } = CRATER;
+  canvas.forRect(rect(cx - reach, cz - reach, cx + reach, cz + reach), (index, x, z) => {
+    if (canvas.blocked[index]) return;
+    const ground = canvas.ground[index];
+    if (ground !== G.ash && ground !== G.dirt && ground !== G.sand) return;
+    const { distance, alive } = craterCrack(x, z);
+    if (distance < CRATER_CRACK_M && alive >= 0.5) canvas.ground[index] = G.ember;
+  });
+}
+
+/**
+ * Paths people trod, on open ground only and without a cut in the land. `eagle_path`: from
+ * Vyhlídka na Hřebeni round the massif to Orlí římsa (M4.17: nobody could tell that one gets there), with cairns.
+ */
+export const WORN_PATHS: readonly { id: string; points: readonly Point[] }[] = [
+  {
+    id: 'eagle_path',
+    points: [
+      { x: 906, z: 315 },
+      { x: 924, z: 319 },
+      { x: 958, z: 318 },
+      { x: 980, z: 324 },
+      { x: 991, z: 334 },
+      { x: 997, z: 346 },
+    ],
+  },
+];
+
+function paintWornPaths(ctx: Ctx): void {
+  const { canvas, seed } = ctx;
+  const natural = new Set<number>([G.grass, G.forest, G.sand, G.rock]);
+  for (const { points } of WORN_PATHS) {
+    canvas.forRect(polylineBounds(points, 3), (index, x, z) => {
+      if (canvas.blocked[index] || !natural.has(canvas.ground[index] as number)) return;
+      const { distance } = nearestOnPolyline(points, x, z);
+      if (distance > 0.75 + 0.9 * valueNoise(hashInts(seed, 527), x, z, 6)) return;
+      if (valueNoise(hashInts(seed, 528), x, z, 4) < 0.16) return;
+      canvas.ground[index] = G.dirt;
+    });
+  }
 }
 
 // --- trails --------------------------------------------------------------------------------------------
@@ -576,7 +496,8 @@ function paintTrails(ctx: Ctx): void {
         else return;
       } else {
         // Gravel path: `sand` has no blocking scatter kind, so the corridor stays open.
-        canvas.ground[index] = G.sand;
+        canvas.ground[index] = G[trail.ground ?? 'sand'];
+        ctx.mountain[index] = 0;
       }
       canvas.blocked[index] = 0;
     });
@@ -593,6 +514,9 @@ function footprint(
   ground: GroundType | null = null,
 ): void {
   ctx.canvas.paint(area, ground, 1);
+  ctx.canvas.forRect(area, (index) => {
+    ctx.mountain[index] = 0;
+  });
   ctx.props.push({
     model,
     x: (area.x0 + area.x1) / 2,
@@ -607,6 +531,7 @@ function footprint(
 function disc(ctx: Ctx, x: number, z: number, radius: number): void {
   ctx.canvas.forCircle(x, z, radius, (index) => {
     ctx.canvas.blocked[index] = 1;
+    ctx.mountain[index] = 0;
   });
 }
 
@@ -712,8 +637,7 @@ function paintSettlements(ctx: Ctx): void {
   footprint(ctx, 'house', rect(400, 394, 408, 401), 4.6, 'dirt');
   ctx.props.push({ model: 'campfire', x: 385, z: 413 });
   disc(ctx, 385, 413, 0.6);
-  dock(ctx, { x: 428, z: 410 }, { x: 450, z: 410 });
-  dock(ctx, { x: 414, z: 426 }, { x: 436, z: 427 });
+  for (const pier of PIERS) dock(ctx, pier.a, pier.b);
 
   // Stanoviště Sedlo: stone guardhouse with a tower, walls on the north and east sides.
   canvas.paint(rect(778, 402, 806, 432), 'cobble', 0);
@@ -814,7 +738,8 @@ function paintRoads(ctx: Ctx): void {
           ground === G.boardwalk
         )
           return;
-        canvas.ground[index] = G.sand;
+        canvas.ground[index] =
+          road.id === 'cauldron_road' && fadesOut(ctx, road, x, z) ? G.ash : G.sand;
       },
     );
   }
@@ -841,6 +766,8 @@ function paintRoads(ctx: Ctx): void {
         // keep
       } else if (road.surface === 'boardwalk') {
         canvas.ground[index] = G.boardwalk;
+      } else if (road.id === 'cauldron_road' && fadesOut(ctx, road, x, z)) {
+        canvas.ground[index] = G.ash;
       } else {
         canvas.ground[index] = nearTown(x, z) ? G.cobble : G.dirt;
       }
@@ -863,6 +790,13 @@ function paintRoads(ctx: Ctx): void {
       });
     }
   }
+}
+
+/** The last metres of a road that runs out into the open: more and more gaps. */
+function fadesOut(ctx: Ctx, road: Road, x: number, z: number): boolean {
+  const { s } = nearestOnPolyline(road.points, x, z);
+  const left = (polylineLength(road.points) - s - 3) / 24;
+  return valueNoise(hashInts(ctx.seed, 523), x, z, 1.3) > left;
 }
 
 /** Arc-length ranges where a road's centre line crosses water. */
@@ -900,7 +834,21 @@ function rocks(
 
 function placeLandmarks(ctx: Ctx): void {
   const { canvas, props } = ctx;
-  // Kamenný stůl (dolmen) inside its thicket ring.
+  // Kamenný stůl (dolmen) in a ring of trees and bushes, open to the trade road in the north.
+  for (let k = 0; k < 14; k++) {
+    const angle = ((-90 + 26 + (k * (360 - 52)) / 13) * Math.PI) / 180;
+    const x = round2(330 + (k % 2 ? 11.8 : 10.6) * Math.cos(angle));
+    const z = round2(150 + (k % 2 ? 11.8 : 10.6) * Math.sin(angle));
+    const bush = k % 3 === 1;
+    props.push({
+      model: bush ? 'bush' : k % 3 === 0 ? 'tree_oak' : 'tree_birch',
+      x,
+      z,
+      rotationDeg: (k * 97) % 360,
+      scale: round2(bush ? 1.3 : 1.05 + 0.1 * (k % 4)),
+    });
+    if (!bush) disc(ctx, x, z, 0.5);
+  }
   props.push({ model: 'standing_stone', x: 327, z: 151, rotationDeg: 8, scale: 1.2 });
   props.push({ model: 'standing_stone', x: 333.5, z: 151.5, rotationDeg: -6, scale: 1.15 });
   disc(ctx, 327, 151, 0.7);
@@ -924,6 +872,22 @@ function placeLandmarks(ctx: Ctx): void {
     rotationDeg: facingDeg(1, -0.8),
   });
   disc(ctx, STAG_ISLE.x, STAG_ISLE.z, 1.2);
+  // Kamenná lávka: two markers at the water's edge and two on the islet show where to step in.
+  const length = polylineLength(STAG_FORD.points);
+  let edge = 0;
+  while (lakeDistance(pointAt(STAG_FORD.points, edge).x, pointAt(STAG_FORD.points, edge).z) > 1.5)
+    edge += 0.25;
+  for (const [end, next] of [
+    [pointAt(STAG_FORD.points, edge), pointAt(STAG_FORD.points, edge + 1)],
+    [pointAt(STAG_FORD.points, length), pointAt(STAG_FORD.points, length - 1)],
+  ] as const) {
+    for (const side of [-1, 1]) {
+      const x = round2(end.x - side * 2.6 * (next.z - end.z));
+      const z = round2(end.z + side * 2.6 * (next.x - end.x));
+      props.push({ model: 'standing_stone', x, z, rotationDeg: side * 12, scale: 0.8 });
+      disc(ctx, x, z, 0.5);
+    }
+  }
   // Utopená kaple: walls and an arch standing in the pool.
   footprint(ctx, 'ruin_wall', rect(99, 552, 108, 553.4), 4.6);
   props.push({
@@ -1005,6 +969,31 @@ function placeLandmarks(ctx: Ctx): void {
     ],
     'rock_small',
   );
+  // Cairns along the worn path north of the massif: on the meadow, at the turn and above on the ledge.
+  for (const [x, z] of [
+    [955, 314.5],
+    [987.5, 327.5],
+    [996, 341],
+  ] as const) {
+    rocks(
+      ctx,
+      [
+        [x, z, 1.25],
+        [x + 1.1, z + 0.5, 0.8],
+      ],
+      'rock_small',
+    );
+  }
+  // Kotelní průrva: two charred slabs lean over the way into the crater, seen from the waste.
+  for (const side of [-1, 1]) {
+    const { gap } = CAULDRON;
+    const x = round2(CAULDRON.x + gap.x * 66 - side * gap.z * 8.8);
+    const z = round2(CAULDRON.z + gap.z * 66 + side * gap.x * 8.8);
+    props.push({ model: 'standing_stone', x, z, rotationDeg: 27 + side * 9, scale: 2.6 });
+    disc(ctx, x, z, 1.3);
+  }
+  // The corner where the ridge narrows the way into Kupecká soutěska: closed, but hardly steep yet.
+  rocks(ctx, [[502.6, 997.8, 1.2]], 'rock_large');
   props.push({ model: 'standing_stone', x: 1005, z: 345, rotationDeg: 30, scale: 0.9 });
   disc(ctx, 1005, 345, 0.6);
   props.push({ model: 'tree_dead', x: 1004.5, z: 357, rotationDeg: 200, scale: 0.9 });
@@ -1088,15 +1077,35 @@ function placeLandmarks(ctx: Ctx): void {
   disc(ctx, 844.5, 595.5, 0.7);
   props.push({ model: 'ruin_column', x: 856, z: 605, scale: 0.9 });
   disc(ctx, 856, 605, 0.6);
-  // Dead trees on the crater floor edge.
+  // Dead trees at the foot of the crater rim (M4.17: off the floor, where the elite is fought).
   for (const [x, z] of [
-    [872, 905],
-    [925, 884],
-    [910, 930],
+    [865.5, 906],
+    [929.5, 881],
+    [911, 933],
   ] as const) {
     props.push({ model: 'tree_dead', x, z, rotationDeg: (x * 7) % 360, scale: 1.3 });
     disc(ctx, x, z, 0.5);
   }
+}
+
+/** M4.17: tents, fire, wagon and goods around the stone of the alder wood, on trodden ground. */
+function placeAlderCamp(ctx: Ctx): void {
+  const { canvas, props } = ctx;
+  const { person, fire, tents, wagon, goods } = ALDER_CAMP;
+  canvas.forRect(expand(ALDER_CAMP.rect, 3), (index, x, z) => {
+    const ragged = 9.5 + 3 * (valueNoise(hashInts(ctx.seed, 524), x, z, 5) - 0.5);
+    if (Math.hypot(x - person.x, z - person.z) > ragged) return;
+    if (canvas.ground[index] === G.sand) return; // the verge of the road
+    canvas.ground[index] = G.dirt;
+  });
+  for (const tent of tents) footprint(ctx, 'tent', tent, 2.4);
+  footprint(ctx, 'wagon', wagon, 1.8);
+  props.push({ model: 'campfire', x: fire.x, z: fire.z });
+  disc(ctx, fire.x, fire.z, 0.6);
+  goods.forEach(({ x, z, style }, k) => {
+    props.push({ model: 'clutter', style, x, z, rotationDeg: 35 + 80 * k });
+    disc(ctx, x, z, 0.7);
+  });
 }
 
 function placeWaystones(ctx: Ctx): void {
@@ -1144,47 +1153,55 @@ function placeSignposts(ctx: Ctx): void {
 // --- slope rule, scatter, pockets ----------------------------------------------------------------------
 
 /**
- * M6.2 §3.3 step 6: every nav cell of a quad steeper than 0.15 is blocked. Round 1: the ROCK
- * paint no longer stamps whole 4 m quads (stair-step outlines on gentle slopes); each 0.5 m cell
- * turns to rock where the continuous slope at the cell (bilinear field, 1 m central differences)
- * plus a domain-warped noise passes SLOPE_ROCK_PAINT. Gentler blocked cells keep their ground
- * (grass, forest, heath…), so slopes read as grassy banks with rock where they really steepen.
- * Blocking is unchanged.
+ * M4.17 §2 W3, the rule of the coast for the old land (./slope-rule): open ground closes, as rock, only where the
+ * drawn ground is steep; the foot of a mountain opens where its rock is flat. Paved ground keeps its look and
+ * closes only in a quad content-build refuses.
  */
 function applySlopeRule(ctx: Ctx): void {
-  const { canvas, heights, seed } = ctx;
+  const { canvas, heights, seed, mountain } = ctx;
+  const { grid } = heights;
   const cells = HEIGHT_SPACING_M / MAP_CELL_SIZE_M;
-  const grid = heights.grid;
+  const fray = [540, 541, 542, 543].map((k) => hashInts(seed, k)) as [
+    number,
+    number,
+    number,
+    number,
+  ];
+  const paved = new Set<number>([G.dirt, G.cobble, G.bridge, G.boardwalk, G.ford]);
   for (let j = 0; j + 1 < HEIGHT_SAMPLES; j++) {
     for (let i = 0; i + 1 < HEIGHT_SAMPLES; i++) {
-      if (quadSlope(grid, i, j) <= SLOPE_LIMIT) continue;
+      const steepest = quadSlope(grid, i, j);
       for (let r = j * cells; r < (j + 1) * cells; r++) {
         for (let c = i * cells; c < (i + 1) * cells; c++) {
           const index = r * COLS + c;
-          canvas.blocked[index] = 1;
           const ground = canvas.ground[index] as number;
-          if (ground === G.water || ground === G.snow || ground === G.ember || ground === G.rock)
-            continue;
           const x = (c + 0.5) * MAP_CELL_SIZE_M;
           const z = (r + 0.5) * MAP_CELL_SIZE_M;
-          const gx = (grid.at(x + 1, z) - grid.at(x - 1, z)) / 2;
-          const gz = (grid.at(x, z + 1) - grid.at(x, z - 1)) / 2;
-          const slope = Math.hypot(gx, gz);
-          const wx = x + 6 * (fbm(hashInts(seed, 540), x, z, 24) - 0.5);
-          const wz = z + 6 * (fbm(hashInts(seed, 541), x, z, 24) - 0.5);
-          const noise =
-            0.1 * (valueNoise(hashInts(seed, 542), wx, wz, 7) - 0.5) +
-            0.05 * (valueNoise(hashInts(seed, 543), wx, wz, 2.5) - 0.5);
-          if (slope + noise > SLOPE_ROCK_PAINT) canvas.ground[index] = G.rock;
+          if (ground === G.water || inValley(x, z)) continue;
+          const tooSteep = steepest > MAX_WALKABLE_SLOPE;
+          if (mountain[index]) {
+            if (ground === G.rock && !tooSteep && slopeAt(grid, x, z) < ROCK_SLOPE) {
+              canvas.blocked[index] = 0;
+              // Popelný kotel: the floor is ash up to the wall.
+              if (Math.hypot(x - CAULDRON.x, z - CAULDRON.z) < CAULDRON.rimOuter)
+                canvas.ground[index] = G.ash;
+            }
+            continue;
+          }
+          // Gentle quads cannot hold a steep cell (the gradient is at most √2 of the steepest edge).
+          if (canvas.blocked[index] || steepest < 0.2) continue;
+          if (
+            !tooSteep &&
+            (paved.has(ground) || slopeAt(grid, x, z) + rockFray(fray, x, z, 0.1) <= WALK_SLOPE)
+          )
+            continue;
+          canvas.blocked[index] = 1;
+          canvas.ground[index] = G.rock;
         }
       }
     }
   }
 }
-/** Continuous slope above which a blocked cell is painted rock (round 1). */
-const SLOPE_ROCK_PAINT = 0.3;
-/** MAX_WALKABLE_SLOPE of content-schema (0.15). */
-const SLOPE_LIMIT = 0.15;
 
 /** Ground and biome lookups of the shared scatter on the final canvas (M6.2 §3.7). */
 export function scatterLookup(canvas: Canvas) {
@@ -1261,9 +1278,9 @@ function blockPockets(ctx: Ctx): number {
 }
 
 export function floodFrom(canvas: Canvas, start: number): Uint8Array {
-  const reached = new Uint8Array(COLS * ROWS);
+  const reached = new Uint8Array(canvas.blocked.length);
   if (start < 0 || canvas.blocked[start]) return reached;
-  const queue = new Int32Array(COLS * ROWS);
+  const queue = new Int32Array(canvas.blocked.length);
   let head = 0;
   let tail = 0;
   queue[tail++] = start;
@@ -1280,7 +1297,7 @@ export function floodFrom(canvas: Canvas, start: number): Uint8Array {
     if (col > 0) visit(index - 1);
     if (col < COLS - 1) visit(index + 1);
     if (index >= COLS) visit(index - COLS);
-    if (index < COLS * (ROWS - 1)) visit(index + COLS);
+    if (index < COLS * (canvas.rows - 1)) visit(index + COLS);
   }
   return reached;
 }
@@ -1347,3 +1364,4 @@ function verifyWorld(ctx: Ctx): string[] {
 }
 
 export { clamp01, smoothstep };
+export { BIOME_WARP_FINE_M, BIOME_WARP_M, biomeAtPoint, warpedBiomeAt } from './regions';

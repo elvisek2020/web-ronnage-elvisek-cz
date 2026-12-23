@@ -21,7 +21,7 @@ import type { DesktopEntry } from '../desktop-app/desktop-entry';
 import { el, showError, type Screen } from '../dom';
 import type { FormError } from '../forms';
 import type { ShellPanel } from '../game-menu';
-import { menuItem } from '../game-menu';
+import { menuItem } from '../menu-item';
 import { icon, type IconName } from '../icons';
 import { bindMenuKeys } from '../overlay';
 import { createSoundButton } from '../sound-button';

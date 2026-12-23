@@ -7,7 +7,7 @@
 import { GAME_MODULES } from '@ronnage/sim';
 import { createGameServer } from './app';
 import { type Config, DEV_JWT_SECRET, loadConfig } from './config';
-import { defaultZoneId, loadContent } from './content';
+import { loadContent, startZoneId } from './content';
 import { createLogger, type Logger } from './logger';
 import { createEmailVerificationGate } from './auth/email-verification';
 import { createAccessTokenService } from './auth/tokens';
@@ -150,7 +150,7 @@ async function main(config: Config, log: Logger): Promise<void> {
   }
 
   const gameServer = createGameServer({
-    zoneId: defaultZoneId(content),
+    zoneId: startZoneId(content),
     content,
     // M6 (M6.md §8.1): clients built from other content are refused in production, logged in dev.
     contentHash,

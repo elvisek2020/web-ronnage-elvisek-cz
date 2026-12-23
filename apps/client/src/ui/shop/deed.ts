@@ -25,6 +25,7 @@ import {
   itemSlot,
   leaf,
   lineIcon,
+  metaLine,
   num,
   paper,
   primaryButton,
@@ -446,7 +447,7 @@ export function createDeed(options: DeedOptions): Deed {
           {},
           nameOf(item),
         ),
-        h('p', 'deal-item__meta', {}, meta.join(' · ')),
+        h('p', 'deal-item__meta', {}, metaLine(meta)),
         wornSign,
         item.use &&
           h(
@@ -555,9 +556,14 @@ export function createDeed(options: DeedOptions): Deed {
         setOff(more, qty >= maxQty);
         for (const { count, button } of quick) {
           button.hidden = count !== null && count >= maxQty;
-          const all = t(sell ? 'ui.shop.qty_all' : 'ui.shop.qty_max', { count: num(maxQty) });
+          // Not a single piece can be paid: „max 1“ would promise one.
+          const none = count === null && now.side === 'buy' && !paid && now.unit > purse;
+          button.disabled = none;
+          const all = t(sell ? 'ui.shop.qty_all' : 'ui.shop.qty_max', {
+            count: num(none ? 0 : maxQty),
+          });
           setText(button, count === null ? all : `${count}×`);
-          button.setAttribute('aria-pressed', String(qty === (count ?? maxQty)));
+          button.setAttribute('aria-pressed', String(!none && qty === (count ?? maxQty)));
         }
 
         // Right after a purchase the sum still tells the story of the money.

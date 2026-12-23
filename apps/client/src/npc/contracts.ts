@@ -66,8 +66,19 @@ export function npcIndexOfPickId(id: number): number | null {
 
 // --- extension points of the windows for M6.1 (W5) ------------------------------------------------
 
-/** A row an extension adds to the greeting, between the shop row and the talk rows. */
+/**
+ * M4.17 (docs/milestones/M4.17.md §D): the groups of the list of a person, in the order on screen. Each
+ * has the heading `ui.npc.group.<id>`; an empty one is not drawn. The goodbye stands under all of them.
+ */
+export const DIALOGUE_GROUPS = ['story', 'side', 'contracts', 'shop', 'ask'] as const;
+export type DialogueGroup = (typeof DIALOGUE_GROUPS)[number];
+/** Groups of the quests; `story` is the main one (gold). */
+export type QuestGroup = Extract<DialogueGroup, 'story' | 'side' | 'contracts'>;
+
+/** A row an extension adds to the greeting. */
 export interface DialogueRow {
+  /** M4.17: where the row stands; rows of one group keep the order of the extension. */
+  group: QuestGroup;
   /** Unique within the extension; handed back to `open`. */
   id: string;
   /** Localised words of the row. */

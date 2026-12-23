@@ -40,6 +40,16 @@ describe('photo mode URL contract (M6.2)', () => {
     expect(parsePhotoParams('?debug=photo&view=atlas')?.ui).toBe('atlas');
   });
 
+  it('keeps the walkers of Kotvín on the spot, the old one walks on (M6.3)', () => {
+    expect(parsePhotoParams('?debug=photo&view=kotvin_street')).toMatchObject({
+      figure: 'walk',
+      hold: true,
+    });
+    expect(parsePhotoParams('?debug=photo&view=kotvin_street&hold=0')?.hold).toBe(false);
+    expect(parsePhotoParams('?debug=photo&view=road_walk')?.hold).toBe(false);
+    expect(parsePhotoParams('?debug=photo&view=road_walk&hold=1')?.hold).toBe(true);
+  });
+
   it('puts the people of the zone on the picture (M6)', () => {
     expect(parsePhotoParams('?debug=photo')).toMatchObject({ people: false, npc: null });
     expect(parsePhotoParams('?debug=photo&people=1')).toMatchObject({ people: true, npc: null });

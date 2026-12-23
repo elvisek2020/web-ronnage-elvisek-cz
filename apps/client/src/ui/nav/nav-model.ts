@@ -4,7 +4,12 @@
  * pin (load, set, clear). The facade (`index.ts`) owns timers and DOM and calls `tick()` at the
  * nav rate; tests drive this class directly with a fake clock and a memory storage.
  */
-import type { WorldGuide, WorldGuideArea, WorldGuideZone } from '@ronnage/content-schema';
+import type {
+  WorldGuide,
+  WorldGuideArea,
+  WorldGuideZone,
+  ZoneScene,
+} from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
 import { zoneGuideOf } from '../../world-guide';
 import { AreaTracker, type AreaUpdate } from './area-tracker';
@@ -18,6 +23,13 @@ import {
   type FogGrid,
 } from './fog';
 import { clampToZone } from './geometry';
+import {
+  knownRegions,
+  shownFog,
+  zoneRegionsOf,
+  type ShownFog,
+  type ZoneRegions,
+} from './known-regions';
 import {
   fogStorageKey,
   type KeyValueStorage,
@@ -52,6 +64,12 @@ export class NavModel {
   private readonly tracker = new AreaTracker<WorldGuideArea>([]);
   /** Bumped whenever the fog changes (the map redraws its fog layer only then). */
   fogVersion = 0;
+  // M4.17: the regions of the known waystones, derived and never stored.
+  private regions: ZoneRegions | null = null;
+  private discovered: ReadonlySet<string> = new Set();
+  private known: ReadonlySet<number> = new Set();
+  private regionsVersion = 0;
+  private shown: { version: number; fog: ShownFog } | null = null;
 
   constructor(options: NavModelOptions) {
     this.guide = options.guide;
@@ -73,6 +91,41 @@ export class NavModel {
 
   get fog(): FogGrid | null {
     return this.fogGrid;
+  }
+
+  /** M4.17: what the maps draw: the own steps and the regions of the known waystones. */
+  get shownFog(): ShownFog | null {
+    if (!this.fogGrid) return null;
+    const version = this.shownVersion;
+    if (this.shown?.version !== version) {
+      this.shown = { version, fog: shownFog(this.fogGrid, this.regions, this.known) };
+    }
+    return this.shown.fog;
+  }
+
+  /** Grows with every change of `shownFog`. */
+  get shownVersion(): number {
+    return this.fogVersion + this.regionsVersion;
+  }
+
+  /** M4.17: the scene of the zone is loaded: its region cells. */
+  setScene(scene: Pick<ZoneScene, 'biome'> | null): void {
+    this.regions = zoneRegionsOf(scene, this.zoneGuideValue.waystones ?? []);
+    this.updateRegions();
+  }
+
+  /** M4.17: waystones the server remembers. True when they uncover another region. */
+  setDiscovered(waystones: ReadonlySet<string>): boolean {
+    this.discovered = waystones;
+    return this.updateRegions();
+  }
+
+  private updateRegions(): boolean {
+    const next = this.regions ? knownRegions(this.regions, this.discovered) : new Set<number>();
+    if (next.size === this.known.size && [...next].every((id) => this.known.has(id))) return false;
+    this.known = next;
+    this.regionsVersion++;
+    return true;
   }
 
   get pin(): MapPin | null {
@@ -114,6 +167,8 @@ export class NavModel {
     this.fogDirty = stored?.migrated ?? false;
     this.lastFogSave = nowMs;
     this.fogVersion++;
+    this.regions = null;
+    this.updateRegions();
     this.pinValue = parsePin(safeGet(this.storage, pinStorageKey(this.characterId, zone.id)), {
       width: zone.width,
       depth: zone.depth,

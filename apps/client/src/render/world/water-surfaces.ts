@@ -8,11 +8,14 @@
  *   waterline;
  * - `waterFlow`: the downhill direction of the water surface × speed (rivers flow along their
  *   course, lakes drift slowly), `waterFlow.z`-less vec3: (dx, dz, rapids 0–1);
- * plus the thin ford surfaces and stepping stones. Pure (tested); materials in
- * `water-world-material.ts`.
+ * M4.17: fords are part of it (`ford-slabs.ts` lays the stones on them), and it runs on under bridges and piers
+ * (`under-decks.ts`). M6.3: blocks that touch the open sea also carry
+ * `waterSea` (weight, shore distance, beach share; `sea-field.ts`) for the sea variant of the shader.
+ * Pure (tested); materials in `water-world-material.ts`.
  */
 import { BufferGeometry, Float32BufferAttribute, Uint32BufferAttribute } from 'three';
-import { FORD_SURFACE_Y } from './ground-palette';
+import { seaLevelOf, seaVertex, type SeaField } from './sea-field';
+import { vertexSoft } from './shore-soft';
 import type { TerrainHeights } from './terrain-heights';
 
 /** Real depth (m) at which the water counts as fully deep. */
@@ -31,12 +34,19 @@ const CASCADE_SHEET_M = 0.3;
 /** Round 2: cells per side of a coarse open-water quad, and its least shore distance (cells). */
 const COARSE = 4;
 const COARSE_SHORE_CELLS = 8;
+/** M6.3: the open sea takes quads of 16 cells this far from every shore (m). */
+const SEA_COARSE = 16;
+const SEA_COARSE_SHORE_M = 28;
 /** Round 4: surface slopes over which level drift blends into the downhill flow. */
 const FLOW_LEVEL_SLOPE: readonly [number, number] = [0.004, 0.07];
 /** Surface slope at which a river counts as rapids (white water). */
 const RAPIDS_SLOPE = 0.06;
 
-export const WATER_ATTRIBUTES = { depth: 'waterDepth', flow: 'waterFlow' } as const;
+export const WATER_ATTRIBUTES = {
+  depth: 'waterDepth',
+  flow: 'waterFlow',
+  sea: 'waterSea',
+} as const;
 
 /** Water surface arrays (the geometry wraps them). */
 export interface WaterArrays {
@@ -44,30 +54,22 @@ export interface WaterArrays {
   readonly depths: Float32Array;
   readonly flows: Float32Array;
   readonly index: Uint32Array;
+  /** M6.3: `waterSea` (3 per vertex), only on blocks that touch the open sea. */
+  readonly seas?: Float32Array;
 }
 
-/**
- * Water cells grown by one cell (ford cells excluded: they have their own thin surface), like the
- * M4.3 `waterSurfaceMask`. Pure.
- */
+/** Water and ford cells grown by one cell, so the surface meets the banks. Pure. */
 export function waterMask(heights: TerrainHeights): Uint8Array {
-  const { cols, rows, cells, palette } = heights.ground;
-  const water = palette.indexOf('water');
-  const ford = palette.indexOf('ford');
+  const { cols, rows, cells, palette } = heights.waterGround;
+  const wet = palette.map((type) => type === 'water' || type === 'ford');
   const mask = new Uint8Array(cols * rows);
-  if (water < 0) return mask;
-  // Round 1: fords under open water join the water surface (no thin surface line on the lake).
-  const submerged = submergedFords(heights);
-  for (let i = 0; i < submerged.length; i++) if (submerged[i]) mask[i] = 1;
+  if (!wet.includes(true)) return mask;
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      if (cells[row * cols + col] !== water) continue;
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const c = col + dx;
-          const r = row + dz;
-          if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
-          if (cells[r * cols + c] !== ford || submerged[r * cols + c]) mask[r * cols + c] = 1;
+      if (!wet[cells[row * cols + col] as number]) continue;
+      for (let r = Math.max(0, row - 1); r <= Math.min(rows - 1, row + 1); r++) {
+        for (let c = Math.max(0, col - 1); c <= Math.min(cols - 1, col + 1); c++) {
+          mask[r * cols + c] = 1;
         }
       }
     }
@@ -75,41 +77,41 @@ export function waterMask(heights: TerrainHeights): Uint8Array {
   return mask;
 }
 
-/** How far a ford cell looks for the water level around it (cells). */
-const SUBMERGED_SEARCH_CELLS = 4;
-/** A ford counts as submerged when its thin surface would lie this far below the water (m). */
-const SUBMERGED_DEPTH_M = 0.25;
+/** Ground of a harbour's masonry: the water meets it at a wall, not at a bank. */
+const MASONRY: ReadonlySet<string> = new Set(['cobble', 'boardwalk']);
+/** The sea reaches this far under quays and piers (cells), hidden by the stone above it. */
+const UNDER_MASONRY_CELLS = 2;
 
 /**
- * Round 1: ford cells under open water (the hidden stone ford to the stag islet): their thin ford
- * surface would lie clearly below the nearest water level, so the lake surface covers them and
- * the ford reads as a submerged path. River fords (bed at the river level) stay thin. Pure.
+ * M6.3: which vertices of the sea touch a quay or a pier: masonry within `UNDER_MASONRY_CELLS`, open
+ * water beside it and no natural shore. Their waterline is the wall itself, so the blurred shore mask
+ * (made for banks) must not round it off. 0 = none. Pure.
  */
-export function submergedFords(heights: TerrainHeights): Uint8Array {
-  const { cols, rows, cells, palette, cellSize } = heights.ground;
-  const ford = palette.indexOf('ford');
-  const out = new Uint8Array(cols * rows);
-  if (ford < 0) return out;
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) {
-      if (cells[row * cols + col] !== ford) continue;
-      let level = Number.NaN;
-      for (let radius = 1; radius <= SUBMERGED_SEARCH_CELLS && Number.isNaN(level); radius++) {
-        for (let dz = -radius; dz <= radius; dz++) {
-          for (let dx = -radius; dx <= radius; dx++) {
-            if (Math.max(Math.abs(dx), Math.abs(dz)) !== radius) continue;
-            const c = col + dx;
-            const r = row + dz;
-            if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
-            const value = heights.water[r * cols + c] as number;
-            if (!Number.isNaN(value) && !(value <= level)) level = value;
-          }
+export function masonryVertices(heights: TerrainHeights, sea: SeaField): Uint8Array {
+  const { cols, rows, cells, palette } = heights.ground;
+  const stride = cols + 1;
+  const out = new Uint8Array(stride * (rows + 1));
+  const at: [number, number, number] = [0, 0, 0];
+  const n = UNDER_MASONRY_CELLS;
+  for (let iz = Math.max(0, sea.row0 - n); iz <= rows; iz++) {
+    for (let ix = 0; ix <= cols; ix++) {
+      seaVertex(sea, ix, iz, at);
+      if (at[0] < 0.6) continue;
+      let built = false;
+      let water = false;
+      let shore = false;
+      for (let dz = -n; dz < n && !shore; dz++) {
+        for (let dx = -n; dx < n && !shore; dx++) {
+          const c = ix + dx;
+          const r = iz + dz;
+          if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+          const type = palette[cells[r * cols + c] as number] ?? 'grass';
+          if (type === 'water') water = true;
+          else if (MASONRY.has(type)) built = true;
+          else shore = true;
         }
       }
-      if (Number.isNaN(level)) continue;
-      const surface =
-        heights.fieldAt((col + 0.5) * cellSize, (row + 0.5) * cellSize) + FORD_SURFACE_Y;
-      if (surface < level - SUBMERGED_DEPTH_M) out[row * cols + col] = 1;
+      if (built && water && !shore) out[iz * stride + ix] = 1;
     }
   }
   return out;
@@ -127,12 +129,18 @@ export interface WaterRegion {
  * The water surface cut into square blocks of `blockCells` cells (frustum culling per block; only
  * blocks with water). The shore distance is computed once for all blocks. Pure.
  */
-export function buildWaterBlocks(heights: TerrainHeights, blockCells: number): WaterArrays[] {
+export function buildWaterBlocks(
+  heights: TerrainHeights,
+  blockCells: number,
+  sea: SeaField | null = null,
+): WaterArrays[] {
   const mask = waterMask(heights);
   if (!mask.includes(1)) return [];
   const shore = shoreDistance(heights);
-  const soft = shoreField(heights);
+  const { soft } = heights;
   const { cols, rows } = heights.ground;
+  const masonry = sea ? masonryVertices(heights, sea) : null;
+  if (masonry) growUnderMasonry(mask, masonry, cols, rows);
   const out: WaterArrays[] = [];
   for (let row0 = 0; row0 < rows; row0 += blockCells) {
     for (let col0 = 0; col0 < cols; col0 += blockCells) {
@@ -142,6 +150,8 @@ export function buildWaterBlocks(heights: TerrainHeights, blockCells: number): W
         { col0, col1: col0 + blockCells, row0, row1: row0 + blockCells },
         shore,
         soft,
+        sea,
+        masonry,
       );
       if (arrays) out.push(arrays);
     }
@@ -149,62 +159,17 @@ export function buildWaterBlocks(heights: TerrainHeights, blockCells: number): W
   return out;
 }
 
-/**
- * Round 2: the water cells (submerged fords included) as 1, land 0, blurred twice with a 3 × 3
- * box (≈ a Gaussian of 1.2 cells). Its 0.5 iso line is a smooth waterline. Pure.
- */
-export function shoreField(heights: TerrainHeights): Float32Array {
-  const { cols, rows, cells, palette } = heights.ground;
-  const water = palette.indexOf('water');
-  const submerged = submergedFords(heights);
-  let field = new Float32Array(cols * rows);
-  for (let i = 0; i < field.length; i++) field[i] = cells[i] === water || submerged[i] ? 1 : 0;
-  for (let pass = 0; pass < 2; pass++) {
-    const tmp = new Float32Array(field.length);
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        let sum = 0;
-        let n = 0;
-        for (let d = -1; d <= 1; d++) {
-          const c = col + d;
-          if (c < 0 || c >= cols) continue;
-          sum += field[row * cols + c] as number;
-          n++;
-        }
-        tmp[row * cols + col] = sum / n;
+/** Adds the cells whose four corners all lie at a quay or pier. */
+function growUnderMasonry(mask: Uint8Array, masonry: Uint8Array, cols: number, rows: number): void {
+  const stride = cols + 1;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const k = row * stride + col;
+      if (masonry[k] && masonry[k + 1] && masonry[k + stride] && masonry[k + stride + 1]) {
+        mask[row * cols + col] = 1;
       }
     }
-    const out = new Float32Array(field.length);
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        let sum = 0;
-        let n = 0;
-        for (let d = -1; d <= 1; d++) {
-          const r = row + d;
-          if (r < 0 || r >= rows) continue;
-          sum += tmp[r * cols + col] as number;
-          n++;
-        }
-        out[row * cols + col] = sum / n;
-      }
-    }
-    field = out;
   }
-  return field;
-}
-
-/** Soft water value at vertex (ix, iz): the mean of its (up to) four cells. */
-function vertexSoft(soft: Float32Array, cols: number, rows: number, ix: number, iz: number) {
-  let sum = 0;
-  let n = 0;
-  for (let k = 0; k < 4; k++) {
-    const col = ix - 1 + (k & 1);
-    const row = iz - 1 + (k >> 1);
-    if (col < 0 || row < 0 || col >= cols || row >= rows) continue;
-    sum += soft[row * cols + col] as number;
-    n++;
-  }
-  return n > 0 ? sum / n : 0;
 }
 
 /** Depth cap of a soft water value: 0 on the 0.5 iso line, shore depth at 0.75, 1 at 1. Pure. */
@@ -217,12 +182,18 @@ export function softShoreDepth(value: number): number {
 /** Chamfer distance (in cells) of every water vertex from the nearest vertex touching land. */
 export function shoreDistance(heights: TerrainHeights): Float32Array {
   const { cols, rows, cells, palette } = heights.ground;
+  const { covered } = heights;
   const water = palette.indexOf('water');
   const stride = cols + 1;
   const count = stride * (rows + 1);
   const distance = new Float32Array(count);
   const wetCell = (col: number, row: number) =>
-    col < 0 || row < 0 || col >= cols || row >= rows || cells[row * cols + col] === water;
+    col < 0 ||
+    row < 0 ||
+    col >= cols ||
+    row >= rows ||
+    cells[row * cols + col] === water ||
+    covered?.[row * cols + col] === 1;
   for (let iz = 0; iz <= rows; iz++) {
     for (let ix = 0; ix <= cols; ix++) {
       const wet =
@@ -292,14 +263,31 @@ export function buildWaterArrays(
   region: WaterRegion | null = null,
   shore: Float32Array | null = null,
   soft: Float32Array | null = null,
+  sea: SeaField | null = null,
+  masonry: Uint8Array | null = null,
 ): WaterArrays | null {
   const { cols, rows, cellSize } = heights.ground;
   const stride = cols + 1;
-  const vertexOf = new Int32Array(stride * (rows + 1)).fill(-1);
+  const r0 = region ? Math.max(0, region.row0) : 0;
+  const r1 = region ? Math.min(rows, region.row1) : rows;
+  const c0 = region ? Math.max(0, region.col0) : 0;
+  const c1 = region ? Math.min(cols, region.col1) : cols;
+  // Vertex numbers of the region only (one grid of the whole zone per block cost more than its water).
+  const span = c1 - c0 + 1;
+  const vertexOf = new Int32Array(span * (r1 - r0 + 1)).fill(-1);
   const positions: number[] = [];
   const depths: number[] = [];
   const flows: number[] = [];
   const index: number[] = [];
+  const seas: number[] = [];
+  const seaAt: [number, number, number] = [0, 0, 0];
+  let touchesSea = false;
+  const seaLevel = sea ? seaLevelOf(heights.waterLevelAt, heights.ground, sea.openings) : 0;
+  const seaWeight = (ix: number, iz: number): number => {
+    if (!sea) return 0;
+    seaVertex(sea, ix, iz, seaAt);
+    return seaAt[0];
+  };
   let distance: Float32Array | null = shore;
   const waterType = heights.ground.palette.indexOf('water');
   /** A vertex touching a cell that is not water (the rim, where sheets used to hang). */
@@ -308,31 +296,38 @@ export function buildWaterArrays(
       const col = ix - 1 + (k & 1);
       const row = iz - 1 + (k >> 1);
       if (col < 0 || row < 0 || col >= cols || row >= rows) return true;
-      if (heights.ground.cells[row * cols + col] !== waterType) return true;
+      const i = row * cols + col;
+      if (heights.ground.cells[i] !== waterType && !heights.covered?.[i]) return true;
     }
     return false;
   };
   const vertex = (ix: number, iz: number): number => {
     const key = iz * stride + ix;
-    const existing = vertexOf[key] as number;
+    const slot = (iz - r0) * span + (ix - c0);
+    const existing = vertexOf[slot] as number;
     if (existing >= 0) return existing;
     distance ??= shoreDistance(heights);
     const x = ix * cellSize;
     const z = iz * cellSize;
-    let level = vertexLevel(heights, ix, iz);
+    // M6.3: the sea is one level plane up to its waterline; a river mouth runs down into it.
+    const open = masonry?.[key] ? 1 : seaWeight(ix, iz);
+    let level = open === 1 ? seaLevel : vertexLevel(heights, ix, iz);
     if (Number.isNaN(level)) level = heights.fieldAt(x, z) - 0.15;
     const groundY = heights.groundAt(x, z);
     // Round 2: on a steep bed (a stream tumbling down a bank) the surface hugs the ground: rim
     // vertices took the level of a higher neighbour cell and hung sheets of water in the air.
-    const e = 2 * cellSize;
-    const bedSlope =
-      Math.hypot(
-        heights.fieldAt(x + e, z) - heights.fieldAt(x - e, z),
-        heights.fieldAt(x, z + e) - heights.fieldAt(x, z - e),
-      ) /
-      (2 * e);
-    if (bedSlope > CASCADE_BED_SLOPE && rimVertex(ix, iz)) {
-      level = Math.min(level, groundY + CASCADE_SHEET_M);
+    if (open < 1) {
+      const e = 2 * cellSize;
+      const bedSlope =
+        Math.hypot(
+          heights.fieldAt(x + e, z) - heights.fieldAt(x - e, z),
+          heights.fieldAt(x, z + e) - heights.fieldAt(x, z - e),
+        ) /
+        (2 * e);
+      if (bedSlope > CASCADE_BED_SLOPE && rimVertex(ix, iz)) {
+        level = Math.min(level, groundY + CASCADE_SHEET_M);
+      }
+      if (open > 0) level += (seaLevel - level) * open;
     }
     const realDepth = level - groundY;
     let depth: number;
@@ -350,13 +345,17 @@ export function buildWaterArrays(
     }
     // Round 2: the blurred water mask caps the depth, so the waterline follows a smooth iso line
     // instead of the cell grid (no stair-stepped banks where the bank is flat at water level).
-    if (soft) depth = Math.min(depth, softShoreDepth(vertexSoft(soft, cols, rows, ix, iz)));
+    if (masonry?.[key]) {
+      // M6.3: at a wall the water is as deep as in the basin, and it goes on under the stone.
+      depth = realDepth > 0 ? Math.min(0.55 + realDepth / WATER_FULL_DEPTH_M, 1) : 0.55;
+    } else if (soft) depth = Math.min(depth, softShoreDepth(vertexSoft(soft, cols, rows, ix, iz)));
     // Flow: downhill along the water surface (central differences of the vertex levels).
     const fe = 2;
-    const lx0 = vertexLevel(heights, ix - fe, iz);
-    const lx1 = vertexLevel(heights, ix + fe, iz);
-    const lz0 = vertexLevel(heights, ix, iz - fe);
-    const lz1 = vertexLevel(heights, ix, iz + fe);
+    const flat = open === 1;
+    const lx0 = flat ? level : vertexLevel(heights, ix - fe, iz);
+    const lx1 = flat ? level : vertexLevel(heights, ix + fe, iz);
+    const lz0 = flat ? level : vertexLevel(heights, ix, iz - fe);
+    const lz1 = flat ? level : vertexLevel(heights, ix, iz + fe);
     const gx = Number.isNaN(lx0) || Number.isNaN(lx1) ? 0 : (lx1 - lx0) / (2 * fe * cellSize);
     const gz = Number.isNaN(lz0) || Number.isNaN(lz1) ? 0 : (lz1 - lz0) / (2 * fe * cellSize);
     const slope = Math.hypot(gx, gz);
@@ -378,16 +377,17 @@ export function buildWaterArrays(
       fz = (-gz / slope) * speed * w * w + WATER_DRIFT * (1 - w);
     }
     const index = positions.length / 3;
-    vertexOf[key] = index;
+    vertexOf[slot] = index;
     positions.push(x, level, z);
     depths.push(depth);
+    if (sea) {
+      seaVertex(sea, ix, iz, seaAt);
+      if (seaAt[0] > 0) touchesSea = true;
+      seas.push(seaAt[0], seaAt[1], seaAt[2]);
+    }
     flows.push(fx, fz, Math.min(Math.max((slope - RAPIDS_SLOPE * 0.4) / RAPIDS_SLOPE, 0), 1));
     return index;
   };
-  const r0 = region ? Math.max(0, region.row0) : 0;
-  const r1 = region ? Math.min(rows, region.row1) : rows;
-  const c0 = region ? Math.max(0, region.col0) : 0;
-  const c1 = region ? Math.min(cols, region.col1) : cols;
   // Round 2: open water far from every shore (a lake's level interior) is drawn with one quad per
   // COARSE × COARSE cells (same level, depth 1: no visible seam), a quarter of the triangles of
   // the lake view on medium went to its flat middle.
@@ -404,7 +404,7 @@ export function buildWaterArrays(
         if (dx < COARSE && dz < COARSE && !mask[r * cols + c]) return false;
         const d = dist[r * stride + c] as number;
         if (!(d >= COARSE_SHORE_CELLS)) return false;
-        const l = vertexLevel(heights, c, r);
+        const l = seaWeight(c, r) === 1 ? seaLevel : vertexLevel(heights, c, r);
         if (Number.isNaN(l)) return false;
         if (Number.isNaN(level)) level = l;
         else if (Math.abs(l - level) > 1e-4) return false;
@@ -412,9 +412,31 @@ export function buildWaterArrays(
     }
     return true;
   };
+  const seaCoarseOk = (col: number, row: number): boolean => {
+    if (!sea || col + SEA_COARSE > c1 || row + SEA_COARSE > r1) return false;
+    for (let dz = 0; dz <= SEA_COARSE; dz += 4) {
+      for (let dx = 0; dx <= SEA_COARSE; dx += 4) {
+        seaVertex(sea, col + dx, row + dz, seaAt);
+        if (seaAt[0] < 1 || seaAt[1] < SEA_COARSE_SHORE_M) return false;
+      }
+    }
+    return true;
+  };
+  const coarseQuad = (col: number, row: number, size: number) => {
+    for (let dz = 0; dz < size; dz++)
+      for (let dx = 0; dx < size; dx++)
+        coarseDone[(row - r0 + dz) * (c1 - c0) + (col - c0 + dx)] = 1;
+    const nw = vertex(col, row);
+    const sw = vertex(col, row + size);
+    const se = vertex(col + size, row + size);
+    const ne = vertex(col + size, row);
+    index.push(nw, sw, se, nw, se, ne);
+  };
   // Round 2: water cells painted on cliff faces (a bed steeper than WATER_CLIFF_SLOPE) get no
   // surface: they hung as pale sheets on the banks (white blobs at the lake horizon).
   const cliff = (col: number, row: number): boolean => {
+    // M6.3: the bed drops steeply off quays, piers and capes: the sea still covers it.
+    if (seaWeight(col, row) > 0.5) return false;
     const x = (col + 0.5) * cellSize;
     const z = (row + 0.5) * cellSize;
     const e = 2 * cellSize;
@@ -427,20 +449,25 @@ export function buildWaterArrays(
       WATER_CLIFF_SLOPE
     );
   };
+  const boardwalk = heights.ground.palette.indexOf('boardwalk');
+  const pierCell = (col: number, row: number): boolean =>
+    sea !== null &&
+    boardwalk >= 0 &&
+    heights.ground.cells[row * cols + col] === boardwalk &&
+    seaWeight(col, row) > 0.5;
   for (let row = r0; row < r1; row++) {
     for (let col = c0; col < c1; col++) {
       if (!mask[row * cols + col]) continue;
+      // M6.3: piers stand in the sea at the water line: water under their edge, none in the middle.
+      if (pierCell(col, row) && !masonry?.[row * stride + col]) continue;
       if (coarseDone[(row - r0) * (c1 - c0) + (col - c0)]) continue;
       if (cliff(col, row)) continue;
+      if ((col - c0) % SEA_COARSE === 0 && (row - r0) % SEA_COARSE === 0 && seaCoarseOk(col, row)) {
+        coarseQuad(col, row, SEA_COARSE);
+        continue;
+      }
       if ((col - c0) % COARSE === 0 && (row - r0) % COARSE === 0 && coarseOk(col, row)) {
-        for (let dz = 0; dz < COARSE; dz++)
-          for (let dx = 0; dx < COARSE; dx++)
-            coarseDone[(row - r0 + dz) * (c1 - c0) + (col - c0 + dx)] = 1;
-        const nw = vertex(col, row);
-        const sw = vertex(col, row + COARSE);
-        const se = vertex(col + COARSE, row + COARSE);
-        const ne = vertex(col + COARSE, row);
-        index.push(nw, sw, se, nw, se, ne);
+        coarseQuad(col, row, COARSE);
         continue;
       }
       const nw = vertex(col, row);
@@ -456,44 +483,7 @@ export function buildWaterArrays(
     depths: Float32Array.from(depths),
     flows: Float32Array.from(flows),
     index: Uint32Array.from(index),
-  };
-}
-
-/** Ford surfaces: one quad per ford cell at the field height + `FORD_SURFACE_Y` (null without). */
-export function buildFordArrays(heights: TerrainHeights): WaterArrays | null {
-  const { cols, rows, cells, palette, cellSize } = heights.ground;
-  const ford = palette.indexOf('ford');
-  if (ford < 0) return null;
-  const submerged = submergedFords(heights);
-  const positions: number[] = [];
-  const depths: number[] = [];
-  const flows: number[] = [];
-  const index: number[] = [];
-  for (let row = 0; row < rows; row++) {
-    for (let col = 0; col < cols; col++) {
-      if (cells[row * cols + col] !== ford || submerged[row * cols + col]) continue;
-      const base = positions.length / 3;
-      for (const [dx, dz] of [
-        [0, 0],
-        [0, 1],
-        [1, 1],
-        [1, 0],
-      ] as const) {
-        const x = (col + dx) * cellSize;
-        const z = (row + dz) * cellSize;
-        positions.push(x, heights.fieldAt(x, z) + FORD_SURFACE_Y, z);
-        depths.push(0.3);
-        flows.push(0, WATER_DRIFT, 0);
-      }
-      index.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-  }
-  if (index.length === 0) return null;
-  return {
-    positions: Float32Array.from(positions),
-    depths: Float32Array.from(depths),
-    flows: Float32Array.from(flows),
-    index: Uint32Array.from(index),
+    ...(touchesSea ? { seas: Float32Array.from(seas) } : {}),
   };
 }
 
@@ -506,6 +496,9 @@ export function waterGeometryOf(arrays: WaterArrays): BufferGeometry {
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
   geometry.setAttribute(WATER_ATTRIBUTES.depth, new Float32BufferAttribute(arrays.depths, 1));
   geometry.setAttribute(WATER_ATTRIBUTES.flow, new Float32BufferAttribute(arrays.flows, 3));
+  if (arrays.seas) {
+    geometry.setAttribute(WATER_ATTRIBUTES.sea, new Float32BufferAttribute(arrays.seas, 3));
+  }
   geometry.setIndex(new Uint32BufferAttribute(arrays.index, 1));
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();

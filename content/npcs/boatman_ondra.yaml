@@ -1,0 +1,14 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.boatman_ondra
+name_key: npc.boatman_ondra.name
+role: keeper
+role_key: npc.boatman_ondra.role
+look:
+  outfit: peasant
+  color: '#5f8cc0'
+  legs: '#55412f'
+  appearance:
+    { body: sturdy, skin: olive, hair: parted, hair_color: blond, beard: none, outfit_color: sky }
+idle: fold_arms
+kit: none
+dialogue: dialogue.boatman_ondra

@@ -7,6 +7,7 @@ import {
   type ChatCounters,
 } from './chat';
 import type { CombatCounters } from './combat';
+import type { GatherCounters } from './gather';
 import { addLootCounters, emptyLootCounters, type LootCounters, type LootGains } from './loot';
 import { addQuestCounters, emptyQuestCounters, questProblems, type QuestCounters } from './quests';
 import { addShopCounters, emptyShopCounters, shopProblems, type ShopCounters } from './shop';
@@ -51,6 +52,8 @@ export interface BotReport {
   quests?: QuestCounters;
   /** M6.2: road route counters, present only for spreading bots (`--spread`). */
   spread?: SpreadCounters;
+  /** M6.3: travel counters, present only for gathering bots (`--gather`). */
+  gather?: GatherCounters;
   /** `error` messages from the server by code. */
   errors: Record<string, number>;
   /** Connection drops (the SDK may have reconnected afterwards). */
@@ -133,6 +136,10 @@ export interface RunSummary {
     restarts: number;
     regions: Partial<Record<SpreadRegion, { bots: number; arrived: number }>>;
   };
+  /** M6.3 `--gather`: bots that reached the stone, journeys started and refusals by reason. */
+  gather?: { bots: number; arrived: number; travels: number; refused: Record<string, number> };
+  /** M6.3: traffic to one client after the ramp (state patches and messages), bytes per second. */
+  bytesPerClientS?: number;
   durationS: number;
 }
 
@@ -175,6 +182,7 @@ export function summarize(
     rssPeakBytes?: number;
     tickP95Ms?: number | null;
     searchTickP95Ms?: number | null;
+    bytesPerClientS?: number;
   },
 ): RunSummary {
   const failures: Record<string, number> = {};
@@ -270,6 +278,18 @@ export function summarize(
   if (extra.rssPeakBytes !== undefined) summary.rssPeakBytes = extra.rssPeakBytes;
   if (extra.tickP95Ms !== undefined) summary.tickP95Ms = extra.tickP95Ms;
   if (extra.searchTickP95Ms !== undefined) summary.searchTickP95Ms = extra.searchTickP95Ms;
+  if (extra.bytesPerClientS !== undefined) summary.bytesPerClientS = extra.bytesPerClientS;
+  const gathering = reports.flatMap((r) => r.gather ?? []);
+  if (gathering.length > 0) {
+    const refused: Record<string, number> = {};
+    for (const counters of gathering) addCounts(refused, counters.refused);
+    summary.gather = {
+      bots: gathering.length,
+      arrived: gathering.filter(({ arrived }) => arrived).length,
+      travels: gathering.reduce((sum, { travels }) => sum + travels, 0),
+      refused,
+    };
+  }
   const questers = reports.flatMap((r) => r.quests ?? []);
   if (questers.length > 0) {
     const quests = emptyQuestCounters();
@@ -419,6 +439,10 @@ export function verdict(summary: RunSummary, options: VerdictOptions): string[] 
       problems.push(`long walks: ${moves.routesStuck} stopped before their destination`);
     }
   }
+  if (summary.gather && summary.gather.arrived < summary.gather.bots) {
+    const { arrived, bots } = summary.gather;
+    problems.push(`gather: only ${arrived}/${bots} bots reached the waystone`);
+  }
   if (summary.shop) problems.push(...shopProblems(summary.shop));
   if (summary.quests) problems.push(...questProblems(summary.quests));
   if (options.maxTickP99Ms !== undefined) {
@@ -547,6 +571,16 @@ export function formatSummary(summary: RunSummary): string[] {
         `(${regions}); waypoints reached ${summary.spread.reached}, skipped ${summary.spread.skipped}, ` +
         `restarts after a death ${summary.spread.restarts}`,
     );
+  }
+  if (summary.gather) {
+    const { gather } = summary;
+    lines.push(
+      `gather: ${gather.arrived}/${gather.bots} bots reached the waystone, ${gather.travels} journeys, ` +
+        `refused ${counts(gather.refused)}`,
+    );
+  }
+  if (summary.bytesPerClientS !== undefined) {
+    lines.push(`traffic to one client: ${(summary.bytesPerClientS / 1024).toFixed(1)} KiB/s`);
   }
   if (summary.rssPeakBytes !== undefined) {
     lines.push(`server RSS peak: ${(summary.rssPeakBytes / (1024 * 1024)).toFixed(0)} MiB`);

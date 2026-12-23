@@ -69,6 +69,7 @@ import {
   KEY_ACTION_IDS,
   KEYS_NOTICE_CHANGES,
   keyActionDef,
+  m416Defaults,
   M410_KEY_ACTIONS,
   MOVED_KEY_ACTIONS,
   PRE_M416_DEFAULTS,
@@ -240,8 +241,7 @@ function salvageControls(value: unknown, fromVersion: number): SalvagedControls 
     const first = Array.isArray(pair) && pair.length === 2 ? salvageSlot(pair[0]) : undefined;
     const second = Array.isArray(pair) && pair.length === 2 ? salvageSlot(pair[1]) : undefined;
     // M4.16: a record from before v7 lived with the old defaults; `migrateBindingsToV7` moves them.
-    const defaults =
-      fromVersion < 7 ? (preV7Defaults(id) ?? fallback.bindings[id]) : fallback.bindings[id];
+    const defaults = fromVersion < 7 ? preV7Defaults(id) : fallback.bindings[id];
     bindings[id] =
       first === undefined || second === undefined ? [defaults[0], defaults[1]] : [first, second];
   }
@@ -484,9 +484,11 @@ export function migrateM410ToV6(
   };
 }
 
-/** The default an action had before settings v7, null = the same as today. */
-function preV7Defaults(id: KeyActionId): KeySlots | null {
-  return Object.hasOwn(PRE_M416_DEFAULTS, id) ? [...PRE_M416_DEFAULTS[id as MovedKeyAction]] : null;
+/** The default an action had before settings v7. */
+function preV7Defaults(id: KeyActionId): KeySlots {
+  return Object.hasOwn(PRE_M416_DEFAULTS, id)
+    ? [...PRE_M416_DEFAULTS[id as MovedKeyAction]]
+    : m416Defaults(id);
 }
 
 const sameSlots = (a: Readonly<KeySlots>, b: Readonly<KeySlots>): boolean =>
@@ -512,7 +514,7 @@ export function migrateBindingsToV7(
   const free = (code: string | null): code is string =>
     code !== null && !KEY_ACTION_IDS.some((id) => bindings[id].includes(code));
   for (const id of untouched) {
-    const [primary, secondary] = keyActionDef(id).defaults;
+    const [primary, secondary] = m416Defaults(id);
     const old = PRE_M416_DEFAULTS[id][0];
     if (primary === null) continue;
     if (free(primary)) bindings[id] = [primary, free(secondary) ? secondary : null];
@@ -532,7 +534,7 @@ function assignNewActionDefaults(
 ): boolean {
   if (Object.hasOwn(stored, action)) return false;
   // M4.16: records without the action are older than v7: its old default first, v7 moves it.
-  const def = preV7Defaults(action) ?? keyActionDef(action).defaults;
+  const def = preV7Defaults(action);
   const slots: KeySlots = [null, null];
   let assigned = false;
   def.forEach((code, index) => {

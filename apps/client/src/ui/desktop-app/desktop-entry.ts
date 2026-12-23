@@ -1,12 +1,13 @@
 /**
- * The quiet entry under the title menu (ADR 0054): „Stáhnout aplikaci“ in a browser, „Je nová verze
- * aplikace“ inside the app. Hidden until there is an offer and placed so that its arrival moves nothing
- * (desktop.css).
+ * The last button of the title menu (ADR 0054), one empty place below the others: „Stáhnout aplikaci“
+ * in a browser, „Je nová verze aplikace“ inside the app. Hidden until there is an offer and placed so
+ * that its arrival moves nothing (desktop.css).
  */
 import type { ClientSystem } from '../../desktop/client-system';
 import { DESKTOP_PAGE } from '../../desktop/release';
 import type { Translate } from '../../i18n/translator';
 import { el } from '../dom';
+import { menuItem } from '../menu-item';
 import { icon } from '../icons';
 import type { DesktopOffer } from './desktop-model';
 import './desktop.css';
@@ -58,8 +59,24 @@ function downloadButton(t: Translate, open: () => void): HTMLButtonElement {
 const control = (offer: DesktopOffer, t: Translate, open: () => void): HTMLElement =>
   offer.kind === 'update' ? updateLink(t, offer.version) : downloadButton(t, open);
 
+/** The same control as a button of the title menu. */
+function menuControl(offer: DesktopOffer, t: Translate, open: () => void): HTMLElement {
+  if (offer.kind !== 'update') return menuItem(t('ui.desktop.button'), 'download', open);
+  const link = updateLink(t, offer.version);
+  link.className = 'menu-item';
+  link.replaceChildren(
+    icon('download', 'icon menu-item__icon'),
+    el('span', {
+      className: 'menu-item__label',
+      text: t('ui.desktop.update', { version: offer.version }),
+    }),
+  );
+  return link;
+}
+
 export function createDesktopEntry(t: Translate, open: () => void): DesktopEntry {
-  const element = el('div', { className: 'title__desktop' });
+  const place = el('div', { className: 'title__desktop-place' });
+  const element = el('div', { className: 'title__desktop' }, place);
   element.hidden = true;
   const note = el('p', { className: 'title__notice', attrs: { role: 'status' } });
   note.hidden = true;
@@ -71,13 +88,13 @@ export function createDesktopEntry(t: Translate, open: () => void): DesktopEntry
       note.hidden = i18nKey === null;
       note.textContent = i18nKey === null ? '' : t(i18nKey);
     },
-    control: () => element.querySelector<HTMLElement>('.desktop-link'),
+    control: () => place.querySelector<HTMLElement>('.menu-item'),
     set(offer) {
       const next = offer && (offer.kind === 'update' ? offer.version : offer.kind);
       if (next === shown) return; // a refresh must not take the focus away
       shown = next;
       element.hidden = offer === null;
-      element.replaceChildren(...(offer ? [control(offer, t, open)] : []));
+      place.replaceChildren(...(offer ? [menuControl(offer, t, open)] : []));
     },
   };
 }

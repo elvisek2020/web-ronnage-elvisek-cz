@@ -29,7 +29,19 @@ describe('travel.css (M4.13)', () => {
       /\.travel-panel__go \{[^}]*padding: var\(--travel-row-y\) var\(--travel-row-x\); border: 1px solid/u,
     );
     expect(css).toMatch(
-      /\.travel-panel__stone \{[^}]*padding: calc\(var\(--travel-row-y\) \+ 1px\) calc\(var\(--travel-row-x\) \+ 1px\);/u,
+      /\.travel-panel__more \{[^}]*padding: var\(--travel-row-y\) var\(--travel-row-x\); border: 1px solid/u,
+    );
+  });
+
+  it('waystone panel: a target stays readable while the stones recharge (M6.3)', () => {
+    const disabled = /\.travel-panel__go:disabled \{([^}]*)\}/u.exec(css)?.[1] ?? '';
+    expect(disabled).toContain('cursor: default;');
+    expect(disabled).not.toContain('opacity');
+  });
+
+  it('waystone panel: with hardly any room the map button leaves its place to the stones (M6.3)', () => {
+    expect(css).toMatch(
+      /@container hud-right \(height < 226px\) \{ \.travel-panel__map \{ display: none; \}/u,
     );
   });
 

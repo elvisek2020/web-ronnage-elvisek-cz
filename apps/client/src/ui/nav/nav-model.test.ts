@@ -1,7 +1,15 @@
+import { encodeGroundRuns } from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
 import { describe, expect, it } from 'vitest';
 import { TEST_WORLD_GUIDE } from '../../world-guide';
-import { encodeFog, createFog, isRevealed, revealedCount } from './fog';
+import {
+  createFog,
+  encodeFog,
+  FOG_REVEAL_RADIUS_M,
+  isRevealed,
+  revealAround,
+  revealedCount,
+} from './fog';
 import { FOG_SAVE_INTERVAL_MS, NavModel } from './nav-model';
 import { fogStorageKey, pinStorageKey, type KeyValueStorage } from './nav-storage';
 
@@ -204,5 +212,73 @@ describe('NavModel pin', () => {
     expect(nav.setPin(1, 1)).toBeNull();
     nav.setZone(ZONE, 0);
     expect(nav.pin).toBeNull();
+  });
+});
+
+describe('NavModel regions of known waystones (M4.17)', () => {
+  // 16 × 16 cells: the west half belongs to the stone everybody knows, the east half to `far`.
+  const cells = Array.from({ length: 256 }, (_, i) => (i % 16 < 8 ? 0 : 1));
+  const scene = {
+    biome: {
+      cell_size_m: 8,
+      cols: 16,
+      rows: 16,
+      palette: ['valley' as const, 'glades' as const],
+      runs: encodeGroundRuns(cells),
+    },
+  };
+  const zone = TEST_WORLD_GUIDE.zones[ZONE.id];
+  if (!zone) throw new Error('no test zone');
+  const guide = {
+    ...TEST_WORLD_GUIDE,
+    zones: {
+      ...TEST_WORLD_GUIDE.zones,
+      [ZONE.id]: {
+        ...zone,
+        waystones: [
+          { id: 'home', nameKey: 'waystone.home.name', x: 20, z: 20, knownByDefault: true },
+          { id: 'far', nameKey: 'waystone.far.name', x: 100, z: 20, knownByDefault: false },
+        ],
+      },
+    },
+  };
+  const shownCells = (nav: NavModel) => (nav.shownFog ? revealedCount(nav.shownFog) : -1);
+
+  it('uncovers the region of a stone by default, and another one once found', () => {
+    const nav = new NavModel({ guide, storage: null, characterId: 'char-1' });
+    expect(nav.shownFog).toBeNull();
+    nav.setZone(ZONE, 0);
+    expect(shownCells(nav)).toBe(0);
+    nav.setScene(scene);
+    expect(shownCells(nav)).toBe(128);
+    const before = nav.shownVersion;
+    expect(nav.setDiscovered(new Set(['far']))).toBe(true);
+    expect(nav.shownVersion).toBeGreaterThan(before);
+    expect(shownCells(nav)).toBe(256);
+    // The same again (reconnection) changes nothing.
+    expect(nav.setDiscovered(new Set(['far']))).toBe(false);
+  });
+
+  it('never writes a region into the stored fog: that one holds the own steps', () => {
+    const { map, storage } = memoryStorage();
+    const nav = new NavModel({ guide, storage, characterId: 'char-1' });
+    nav.setZone(ZONE, 0);
+    nav.setScene(scene);
+    nav.setDiscovered(new Set(['far']));
+    nav.flush(1);
+    expect(map.size).toBe(0);
+    nav.tick({ x: 20, z: 20 }, FOG_SAVE_INTERVAL_MS + 1);
+    const own = createFog(ZONE.width, ZONE.depth);
+    revealAround(own, 20, 20, FOG_REVEAL_RADIUS_M);
+    expect(map.get(fogStorageKey('char-1', ZONE.id))).toBe(encodeFog(own));
+    expect(nav.fog && revealedCount(nav.fog)).toBe(revealedCount(own));
+  });
+
+  it('discoveries that came before the scene count as soon as it is there', () => {
+    const nav = new NavModel({ guide, storage: null, characterId: 'char-1' });
+    nav.setZone(ZONE, 0);
+    expect(nav.setDiscovered(new Set(['far']))).toBe(false);
+    nav.setScene(scene);
+    expect(shownCells(nav)).toBe(256);
   });
 });

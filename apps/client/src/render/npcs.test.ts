@@ -6,6 +6,11 @@ import { npcPickId } from '../npc/contracts';
 import { installFakeDocument, type FakeElement } from '../ui/admin/test-dom';
 import { MIN_PICK_RADIUS_M, pickHit } from '../util/targeting';
 import type { AssetRegistry } from './assets/asset-registry';
+import {
+  clearNightLightsForTests,
+  nightLightSources,
+  registerNightLight,
+} from './atmosphere/night-lights';
 import type { NameplateRef } from './nameplate-declutter';
 import { isShape, shapeParts } from './npc-kit-shapes';
 import {
@@ -19,7 +24,15 @@ import {
 } from './npc-kits';
 import { attachNpcWorld } from './npc-world';
 import { LABEL_UNDER_HUD_CLASS } from './nameplate-declutter';
-import { chooseFigures, NpcFigures, npcLimits, stageHeading } from './npcs';
+import {
+  chooseFigures,
+  LANTERN_PLACES,
+  litByLamp,
+  NpcFigures,
+  npcLimits,
+  stageHeading,
+} from './npcs';
+import { PASSING_ROOM_M, TALK_ROOM_M } from './npc-space';
 import { DEFAULT_RENDER_QUALITY } from './render-quality';
 import type { WorldView } from './world-view';
 
@@ -235,20 +248,38 @@ describe('people of the world', () => {
 
   it('turns to whom it talks to and home again', () => {
     const heading = () => scene.getObjectByName('npc.radim')!.rotation.y;
-    step({ x: 16, z: 10 });
+    step({ x: 18, z: 10 });
     expect(heading()).toBeCloseTo(0);
-    // In talking range the body turns a bit, the head does the rest.
+    // From 7 m on the shoulders turn a bit, the head does the rest.
+    for (let i = 0; i < 20; i += 1) step({ x: 16.5, z: 10 }, 0.05);
+    expect(heading()).toBeCloseTo((35 * Math.PI) / 180, 2);
     for (let i = 0; i < 20; i += 1) step({ x: 13, z: 10 }, 0.05);
     expect(heading()).toBeCloseTo((35 * Math.PI) / 180, 2);
     people.setTalking('npc.radim', true);
     for (let i = 0; i < 20; i += 1) step({ x: 13, z: 10 }, 0.05);
     expect(heading()).toBeCloseTo(Math.PI / 2, 2);
     people.setTalking('npc.radim', false);
-    for (let i = 0; i < 20; i += 1) step({ x: 16, z: 10 }, 0.05);
+    for (let i = 0; i < 20; i += 1) step({ x: 18, z: 10 }, 0.05);
     expect(heading()).toBeCloseTo(0, 2);
     people.face('npc.radim', { x: 7, z: 10 });
     for (let i = 0; i < 20; i += 1) step({ x: 13, z: 10 }, 0.05);
     expect(heading()).toBeCloseTo(-Math.PI / 2, 2);
+  });
+
+  it('makes room for a player who stands in it, more in a conversation, and goes home again (M6.3)', () => {
+    const self = { x: 10.2, z: 10 };
+    const apart = () => {
+      const at = people.positionOf('npc.radim')!;
+      return Math.hypot(at.x - self.x, at.z - self.z);
+    };
+    for (let i = 0; i < 40; i += 1) step(self, 0.05);
+    expect(apart()).toBeCloseTo(PASSING_ROOM_M, 1);
+    people.setTalking('npc.radim', true);
+    for (let i = 0; i < 40; i += 1) step(self, 0.05);
+    expect(apart()).toBeCloseTo(TALK_ROOM_M, 1);
+    people.setTalking('npc.radim', false);
+    for (let i = 0; i < 60; i += 1) step({ x: 13, z: 10 }, 0.05);
+    expect(people.positionOf('npc.radim')).toEqual({ x: 10, z: 10 });
   });
 
   it('accepts the marks of M6.1 and unknown ids without doing anything', () => {
@@ -397,6 +428,72 @@ describe('people of the world', () => {
       world.pickupOrTalk();
       expect(pickup).toHaveBeenCalled();
     });
+  });
+});
+
+describe('lanterns of the people (M6.3)', () => {
+  const at = { x: 10, z: 12 };
+  const posts = (blocked?: (x: number, z: number) => boolean) => {
+    installFakeDocument();
+    const scene = new Scene();
+    const people = new NpcFigures(scene, (key) => key, {
+      registry: NO_FILES,
+      catalog: null,
+      quality: DEFAULT_RENDER_QUALITY,
+      promptRangeM: 5,
+    });
+    people.setPeople([person('radim', 10, 10)]);
+    if (blocked) {
+      // 1 m cells, 32 × 32.
+      const cells = Uint8Array.from({ length: 32 * 32 }, (_, i) =>
+        blocked((i % 32) + 0.5, Math.floor(i / 32) + 0.5) ? 1 : 0,
+      );
+      people.setCollisionGrid({ cols: 32, rows: 32, cellSize: 1, blocked: cells });
+    }
+    people.update(0.3, 0, flat, at, at);
+    people.update(0.3, 0, flat, at, at);
+    const found: Object3D[] = [];
+    scene.traverse((node) => {
+      if (node.name === 'person-lantern') found.push(node);
+    });
+    const places = found.map(({ position }) => ({ x: position.x, z: position.z }));
+    return { places, clear: () => people.clear() };
+  };
+  afterEach(() => {
+    clearNightLightsForTests();
+    delete (globalThis as { document?: unknown }).document;
+  });
+
+  it('stand beside the person and a little behind, never before it, and go with it', () => {
+    for (const { x, z } of LANTERN_PLACES) {
+      expect(Math.abs(x)).toBeGreaterThanOrEqual(1.2);
+      expect(z).toBeLessThan(0);
+      expect(Math.hypot(x, z)).toBeLessThan(1.7);
+    }
+    const { places, clear } = posts();
+    expect(places).toHaveLength(1);
+    expect(places[0]!.z).toBeLessThan(10);
+    expect([...nightLightSources()].every(({ intensity }) => intensity < 3)).toBe(true);
+    clear();
+    expect(nightLightSources().size).toBe(0);
+  });
+
+  it('take the first free place, and none is better than one in a wall', () => {
+    const west = posts((x) => x < 9.5);
+    expect(west.places[0]!.x).toBeGreaterThan(10);
+    west.clear();
+    const none = posts((x, z) => Math.hypot(x - 10, z - 10) > 0.8);
+    expect(none.places).toEqual([]);
+    none.clear();
+  });
+
+  it('are left out where a lamp of the street lights the person', () => {
+    registerNightLight(13, 3, 12, 0xffffff, 9);
+    expect(litByLamp({ x: 10, z: 10 })).toBe(true);
+    expect(litByLamp({ x: 30, z: 10 })).toBe(false);
+    const { places, clear } = posts();
+    expect(places).toEqual([]);
+    clear();
   });
 });
 

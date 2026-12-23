@@ -1,7 +1,7 @@
 /**
  * M6.2 mountain ring (docs/milestones/M6.2.md §10.4, bible §3): procedural mountains around the
- * zone from its edge out to 384 m beyond it (−384…1408 m for the 1024 m world), no data, ONE draw
- * call. Snowy peaks rise to the north and west behind Lipovec, a lower ridge to the east, misty
+ * zone from its edge out to 384 m beyond it (−384…1408 m for the 1024 m world), no data, one
+ * material in a few frustum-culled chunks. Snowy peaks rise to the north and west behind Lipovec, a lower ridge to the east, misty
  * rolling hills to the south. The inner edge starts a few metres inside the zone at the height
  * field's rim height, so the world rim (a blocked bank of 30–60 m) runs straight into it. Backdrop
  * waterfalls (props outside the zone) get a cliff behind them.
@@ -9,16 +9,25 @@
  * Heights are a deterministic ridged value noise (integer hash, no `Math.random`), so every load
  * draws the same skyline. The material reuses the far-terrain look: rock on steep faces, alpine
  * grass low down, snow above the snow line.
+ *
+ * M6.3 (docs/milestones/M6.3.md §3.4): a zone deeper than wide keeps the columns of its northern
+ * square exactly (`ringColumns`), so the skyline of the old world does not move; new columns follow
+ * the southern extension. `openings` (runs of open sea along the southern edge, from `sea.ts`
+ * `zoneOpenings`) sink the ring under the sea (`seaPull`): the mountains beside a bay run out into it
+ * as rugged capes. Without openings the arrays of a square zone are identical to M6.2.
  */
 import type { MapProp } from '@ronnage/content-schema';
 import {
+  Box3,
   BufferGeometry,
   Color,
   ConeGeometry,
   Float32BufferAttribute,
   Mesh,
   MeshLambertMaterial,
+  Sphere,
   Uint32BufferAttribute,
+  Vector3,
   type IUniform,
   type Texture,
 } from 'three';
@@ -32,6 +41,8 @@ import {
   glslVec3,
   shadeLiftGlsl,
 } from './shader-chunks';
+import type { SeaOpening } from './sea-field';
+import { fadeIntoSky } from './south-look';
 import { SNOW_LINE_M } from './terrain-world-material';
 
 /** Width of the ring beyond the zone edge (m). */
@@ -80,6 +91,24 @@ const RING_TERRACE_SLOPE: readonly [number, number] = [0.55, 1.0];
  */
 const CALM_RADIUS_M: readonly [number, number] = [430, 200];
 const CALM_SETBACK_M = 110;
+/** M6.3: ring height inside an opening (m) and the width of its shoulders (m). */
+export const OPENING_Y_M = -8;
+const OPENING_SHOULDER_M = 90;
+/** M6.3: the bay widens by this many metres per metre out, on each side. */
+const OPENING_WIDEN = 0.6;
+/** M6.3: capes reach this far beyond the southern edge (mean, ± noise) and fall over this width (m). */
+const CAPE_REACH_M = 150;
+const CAPE_REACH_NOISE_M = 70;
+const CAPE_FALL_M = 55;
+/** M6.3: height of the sea at the capes for their foam line (m; colour only, the map keeps it at −1). */
+const SEA_LAP_Y_M = -1;
+/** M6.3: spacing of the ring columns along the southern extension of a deep zone (m). */
+const SOUTH_COLUMN_M = 8;
+/** M6.3: ring triangles wholly below this height (m) lie under the sea and are not drawn. */
+const SUNK_Y_M = -5;
+/** M6.3: the ring is drawn in this many angular chunks (frustum culling; they share the vertices). */
+const RING_CHUNKS = 8;
+const FOREST_CHUNKS = 6;
 const smooth01 = (a: number, b: number, x: number) => {
   const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
   return t * t * (3 - 2 * t);
@@ -170,6 +199,106 @@ interface Cliff {
   rim: number;
 }
 
+/** One radial column of the ring: its point on the zone edge and the direction it runs out in. */
+interface RingColumn {
+  readonly ex: number;
+  readonly ez: number;
+  readonly dx: number;
+  readonly dz: number;
+  /** Compass angle (radians) for noise that must close around the ring. */
+  readonly angle: number;
+  /** Stable number of the column: the M6.2 rays keep theirs (the ring forest hashes it). */
+  readonly id: number;
+  /** Share of the ring distance that counts for the height (oblique columns, M6.3). */
+  readonly reach: number;
+}
+
+/**
+ * Columns of the ring in clockwise order (closed). A zone up to square: `ANGULAR_SEGMENTS` rays from
+ * its centre (M6.2). M6.3: a deeper zone keeps the rays of its northern `width` × `width` square bit
+ * for bit and walks along the rest of the edge from the square's south-east to its south-west corner;
+ * the directions turn steadily from one diagonal to the other, so columns never cross. Pure.
+ */
+export function ringColumns(width: number, depth: number): RingColumn[] {
+  const square = depth > width ? width : depth;
+  const cx = width / 2;
+  const cz = square / 2;
+  const ray = (a: number): RingColumn => {
+    const angle = (a / ANGULAR_SEGMENTS) * Math.PI * 2;
+    const dx = Math.sin(angle);
+    const dz = -Math.cos(angle);
+    // Ray from the centre to the rectangle's edge.
+    const tx = Math.abs(dx) > 1e-9 ? cx / Math.abs(dx) : Number.POSITIVE_INFINITY;
+    const tz = Math.abs(dz) > 1e-9 ? cz / Math.abs(dz) : Number.POSITIVE_INFINITY;
+    const t = Math.min(tx, tz);
+    return { ex: cx + dx * t, ez: cz + dz * t, dx, dz, angle, id: a, reach: 1 };
+  };
+  const columns: RingColumn[] = [];
+  if (depth <= width) {
+    for (let a = 0; a < ANGULAR_SEGMENTS; a++) columns.push(ray(a));
+    return columns;
+  }
+  const southEast = (ANGULAR_SEGMENTS * 3) / 8;
+  const southWest = (ANGULAR_SEGMENTS * 5) / 8;
+  for (let a = 0; a <= southEast; a++) columns.push(ray(a));
+  const side = depth - width;
+  const length = 2 * side + width;
+  const count = Math.max(8, Math.round(length / SOUTH_COLUMN_M));
+  for (let k = 1; k < count; k++) {
+    const s = (k / count) * length;
+    const id = ANGULAR_SEGMENTS + k;
+    const angle = Math.PI * (0.75 + 0.5 * (k / count));
+    const dx = Math.sin(angle);
+    const dz = -Math.cos(angle);
+    if (s >= side && s <= side + width) {
+      columns.push({ ex: width - (s - side), ez: depth, dx, dz, angle, id, reach: 1 });
+      continue;
+    }
+    const east = s < side;
+    const along = east ? s : length - s;
+    columns.push({
+      ex: east ? width : 0,
+      ez: width + along,
+      dx,
+      dz,
+      angle,
+      id,
+      // The columns leave the side edge at a slant: their height follows the distance from the edge.
+      reach: 1 + (Math.abs(dx) - 1) * smooth01(0, 160, along) * smooth01(0, 160, side - along),
+    });
+  }
+  for (let a = southWest; a < ANGULAR_SEGMENTS; a++) columns.push(ray(a));
+  return columns;
+}
+
+/**
+ * M6.3: how far the sea takes the ring at a world point south of the zone (0 = mountain, 1 = sea bed):
+ * fully inside an opening, which widens outwards like a bay, and beyond the ragged ends of the capes.
+ * Pure.
+ */
+export function seaPull(
+  x: number,
+  z: number,
+  depth: number,
+  openings: readonly SeaOpening[],
+): number {
+  if (openings.length === 0 || z < depth - 1e-6) return 0;
+  const out = z - depth;
+  let inside = Number.NEGATIVE_INFINITY;
+  for (const { from, to } of openings) {
+    inside = Math.max(inside, Math.min(x - from, to - x) + out * OPENING_WIDEN);
+  }
+  const ragged =
+    (valueNoise(x / 95, z / 260, 610) - 0.5) * 2 * CAPE_REACH_NOISE_M +
+    (valueNoise(x / 26, z / 60, 611) - 0.5) * 30;
+  const reach = Math.max(CAPE_REACH_M + ragged, 40);
+  return Math.max(
+    smooth01(-OPENING_SHOULDER_M, 0, inside + ragged * 0.25),
+    smooth01(reach - CAPE_FALL_M, reach, out),
+    smooth01(0, 30, inside),
+  );
+}
+
 /** Ring geometry arrays (positions, normals, index). Pure. */
 export function buildRingArrays(
   width: number,
@@ -177,6 +306,7 @@ export function buildRingArrays(
   rimHeightAt: (x: number, z: number) => number,
   backdrop: readonly MapProp[] = [],
   calmPoints: readonly { x: number; z: number }[] = [],
+  openings: readonly SeaOpening[] = [],
 ): {
   positions: Float32Array;
   normals: Float32Array;
@@ -185,9 +315,11 @@ export function buildRingArrays(
   aboveRim: Float32Array;
   /** Calm weight per angular segment (round 2). */
   calm: Float32Array;
+  /** M6.3: stable number per angular segment (`RingColumn.id`). */
+  columnIds: Uint16Array;
 } {
-  const cx = width / 2;
-  const cz = depth / 2;
+  const columns = ringColumns(width, depth);
+  const segments = columns.length;
   const cliffs: Cliff[] = backdrop
     .filter((prop) => prop.model === 'waterfall')
     .map((prop) => {
@@ -211,23 +343,15 @@ export function buildRingArrays(
       };
     });
   const radial = RADIAL_STEPS.length;
-  const count = ANGULAR_SEGMENTS * radial;
+  const count = segments * radial;
   const positions = new Float32Array(count * 3);
   const aboveRim = new Float32Array(count);
   /** Vertices shaped by a backdrop cliff (never terraced: the falling sheet stays clear). */
   const shaped = new Uint8Array(count);
-  const rims = new Float32Array(ANGULAR_SEGMENTS);
-  const calms = new Float32Array(ANGULAR_SEGMENTS);
-  for (let a = 0; a < ANGULAR_SEGMENTS; a++) {
-    const angle = (a / ANGULAR_SEGMENTS) * Math.PI * 2;
-    const dx = Math.sin(angle);
-    const dz = -Math.cos(angle);
-    // Ray from the centre to the zone rectangle's edge.
-    const tx = Math.abs(dx) > 1e-9 ? cx / Math.abs(dx) : Number.POSITIVE_INFINITY;
-    const tz = Math.abs(dz) > 1e-9 ? cz / Math.abs(dz) : Number.POSITIVE_INFINITY;
-    const t = Math.min(tx, tz);
-    const ex = cx + dx * t;
-    const ez = cz + dz * t;
+  const rims = new Float32Array(segments);
+  const calms = new Float32Array(segments);
+  for (let a = 0; a < segments; a++) {
+    const { ex, ez, dx, dz, reach: slant } = columns[a] as RingColumn;
     // Outward normal of the edge that was hit (corners blend through the ray direction).
     const rim = rimHeightAt(Math.min(Math.max(ex, 0), width), Math.min(Math.max(ez, 0), depth));
     rims[a] = rim;
@@ -243,7 +367,7 @@ export function buildRingArrays(
       const d = RADIAL_STEPS[r] as number;
       const x = ex + dx * d;
       const z = ez + dz * d;
-      let y = ringHeight(x, z, d, rim, dx, dz, calm);
+      let y = ringHeight(x, z, d * slant, rim, dx, dz, calm);
       const natural = y;
       for (const cliff of cliffs) {
         if (d <= 0) continue;
@@ -270,6 +394,8 @@ export function buildRingArrays(
         const lip = Math.min(Math.max((-front - 2) / 8, 0), 1);
         y = Math.max(y, rim + (cliff.top - rim) * Math.min(1, k * 1.25) * lip);
       }
+      const sea = d > 0 ? seaPull(x, z, depth, openings) : 0;
+      if (sea > 0) y += (OPENING_Y_M - y) * sea;
       const v = a * radial + r;
       if (y !== natural) shaped[v] = 1;
       positions[v * 3] = x;
@@ -280,9 +406,9 @@ export function buildRingArrays(
   // Round 2: terraces on the steep massif (slope from the vertex grid), ledges tilted by noise.
   const raw = new Float32Array(count);
   for (let v = 0; v < count; v++) raw[v] = positions[v * 3 + 1] as number;
-  for (let a = 0; a < ANGULAR_SEGMENTS; a++) {
-    const a0 = (a + ANGULAR_SEGMENTS - 1) % ANGULAR_SEGMENTS;
-    const a1 = (a + 1) % ANGULAR_SEGMENTS;
+  for (let a = 0; a < segments; a++) {
+    const a0 = (a + segments - 1) % segments;
+    const a1 = (a + 1) % segments;
     for (let r = 2; r < radial; r++) {
       const v = a * radial + r;
       const r0 = r - 1;
@@ -308,7 +434,7 @@ export function buildRingArrays(
       const z = positions[v * 3 + 2] as number;
       const h = raw[v] as number;
       // Periodic in the angle (no seam where the ring closes).
-      const ang = (a / ANGULAR_SEGMENTS) * Math.PI * 2;
+      const ang = (columns[a] as RingColumn).angle;
       const step =
         RING_TERRACE_M *
         (1 +
@@ -322,16 +448,16 @@ export function buildRingArrays(
       positions[v * 3 + 1] = h + (t - h) * RING_TERRACE_MIX * w;
     }
   }
-  for (let a = 0; a < ANGULAR_SEGMENTS; a++) {
+  for (let a = 0; a < segments; a++) {
     for (let r = 0; r < radial; r++) {
       const v = a * radial + r;
       aboveRim[v] = (positions[v * 3 + 1] as number) - (rims[a] as number);
     }
   }
-  const index = new Uint32Array(ANGULAR_SEGMENTS * (radial - 1) * 6);
+  const index = new Uint32Array(segments * (radial - 1) * 6);
   let k = 0;
-  for (let a = 0; a < ANGULAR_SEGMENTS; a++) {
-    const a1 = (a + 1) % ANGULAR_SEGMENTS;
+  for (let a = 0; a < segments; a++) {
+    const a1 = (a + 1) % segments;
     for (let r = 0; r < radial - 1; r++) {
       const i00 = a * radial + r;
       const i01 = a * radial + r + 1;
@@ -348,7 +474,8 @@ export function buildRingArrays(
   geometry.computeVertexNormals();
   const normals = (geometry.getAttribute('normal').array as Float32Array).slice();
   geometry.dispose();
-  return { positions, normals, index, aboveRim, calm: calms };
+  const columnIds = Uint16Array.from(columns, (column) => column.id);
+  return { positions, normals, index, aboveRim, calm: calms, columnIds };
 }
 
 /**
@@ -466,6 +593,19 @@ export function ringColorCode(): string {
     'float ringSnow = ringHigh * max(ringCap, ringGate);',
     `vec3 ringSnowColor = ${glslVec3(SNOW.r, SNOW.g, SNOW.b)} * (0.92 + 0.1 * ringDrift) * mix(1.0, 0.8, smoothstep(600.0, 1300.0, ringDist));`,
     'ringColor = mix(ringColor, ringSnowColor, ringSnow);',
+    // M6.3: capes in the sea: bare rock near the water, a dark wet band and pale salt streaks above it.
+    '#ifdef RING_SEA',
+    'float ringCoast = smoothstep(RING_SEA - 140.0, RING_SEA - 40.0, ringP.z);',
+    'if (ringCoast > 0.0) {',
+    '  float ringTide = ringP.y + (ringNoise - 0.5) * 4.0;',
+    '  vec3 ringShore = mix(ringRock, ringColor, smoothstep(4.0, 14.0, ringTide));',
+    '  ringShore *= mix(0.42, 1.0, smoothstep(0.2, 2.6, ringTide));',
+    // A broken white line where the waves lap at the rock.
+    `  ringShore = mix(ringShore, vec3(0.8, 0.86, 0.86), 0.85 * (1.0 - smoothstep(0.1, 0.9, ringP.y - ${glslFloat(SEA_LAP_Y_M)} + (wNoise(ringP.xz / 2.7) - 0.5) * 1.1)));`,
+    '  ringShore = mix(ringShore, vec3(0.62, 0.6, 0.55), 0.18 * smoothstep(2.4, 3.2, ringTide) * (1.0 - smoothstep(3.6, 7.0, ringTide)));',
+    '  ringColor = mix(ringColor, ringShore, ringCoast);',
+    '}',
+    '#endif',
     'ringBumpW = ringFormBump * 0.55 * (1.0 - max(ringGreen, ringForest)) * (1.0 - 0.6 * ringSnow);',
     `ringBumpW += (ringFacetN - ringN) * ${glslFloat(RING_FACET_MIX)} * (1.0 - max(ringGreen, ringForest)) * (1.0 - 0.5 * ringSnow);`,
     'diffuseColor.rgb *= ringColor;',
@@ -479,18 +619,25 @@ export function buildRingForest(arrays: {
   aboveRim: Float32Array;
   /** Calm weight per angular segment (foothills behind the start town). */
   calm?: Float32Array;
+  /** Stable segment numbers (default: the order), so new columns never move an old tree. */
+  columnIds?: Uint16Array;
 }): { positions: Float32Array; normals: Float32Array; colors: Float32Array } | null {
   const cone = new ConeGeometry(1, 1, FOREST_SIDES, 1, true).toNonIndexed();
   const source = cone.getAttribute('position');
   const corners = source.count;
   const radial = RADIAL_STEPS.length;
   const picks: number[] = [];
+  const keyOf = (v: number) => {
+    const column = Math.floor(v / radial);
+    return (arrays.columnIds?.[column] ?? column) * radial + (v % radial);
+  };
   const count = arrays.aboveRim.length;
   for (let v = 0; v < count; v++) {
     const r = v % radial;
     const d = RADIAL_STEPS[r] as number;
     if (d < 4 || d > FOREST_MAX_D_M) continue;
     const above = arrays.aboveRim[v] as number;
+    if ((arrays.positions[v * 3 + 1] as number) < 0) continue; // M6.3: under the sea
     const ny = arrays.normals[v * 3 + 1] as number;
     if (above > FOREST_TOP_M || ny < FOREST_NORMAL_Y) continue;
     const x = arrays.positions[v * 3] as number;
@@ -505,7 +652,8 @@ export function buildRingForest(arrays: {
     const calm = (arrays.calm?.[Math.floor(v / radial)] ?? 0) > 0.3;
     const perVertex = calm ? FOREST_PER_VERTEX : 1;
     for (let k = 0; k < perVertex; k++) {
-      if (hashInt(v * 3 + k, 94) < chance * (calm ? 1 : FOREST_ELSEWHERE)) picks.push(v * 4 + k);
+      if (hashInt(keyOf(v) * 3 + k, 94) < chance * (calm ? 1 : FOREST_ELSEWHERE))
+        picks.push(v * 4 + k);
     }
   }
   if (picks.length === 0) return null;
@@ -518,14 +666,15 @@ export function buildRingForest(arrays: {
   let o = 0;
   for (const pick of picks) {
     const v = pick >> 2;
-    const jx = (hashInt(pick, 95) - 0.5) * 6;
-    const jz = (hashInt(pick, 96) - 0.5) * 6;
+    const key = keyOf(v) * 4 + (pick & 3);
+    const jx = (hashInt(key, 95) - 0.5) * 6;
+    const jz = (hashInt(key, 96) - 0.5) * 6;
     const x = (arrays.positions[v * 3] as number) + jx;
     const z = (arrays.positions[v * 3 + 2] as number) + jz;
     const y = (arrays.positions[v * 3 + 1] as number) - 2;
-    const height = 6 + hashInt(pick, 97) * 5;
-    const radius = height * (0.27 + hashInt(pick, 98) * 0.08);
-    tint.copy(dark).lerp(light, hashInt(pick, 99) * 0.8);
+    const height = 6 + hashInt(key, 97) * 5;
+    const radius = height * (0.27 + hashInt(key, 98) * 0.08);
+    tint.copy(dark).lerp(light, hashInt(key, 99) * 0.8);
     for (let i = 0; i < corners; i++) {
       const cx = source.getX(i);
       const cy = source.getY(i) + 0.5;
@@ -555,7 +704,56 @@ export function buildRingForest(arrays: {
   return { positions, normals, colors };
 }
 
-/** The ring mesh (one draw call) with its slope / height shaded material. */
+/**
+ * M6.3: the ring index cut into `chunks` runs of columns (frustum culling: a view into a town draws
+ * only the mountains in front of it), without the triangles wholly under the sea. Pure.
+ */
+export function ringChunkIndices(
+  arrays: { readonly positions: Float32Array; readonly index: Uint32Array },
+  chunks = RING_CHUNKS,
+): Uint32Array[] {
+  const { positions, index } = arrays;
+  const perColumn = (RADIAL_STEPS.length - 1) * 6;
+  const columns = index.length / perColumn;
+  const out: Uint32Array[] = [];
+  for (let c = 0; c < chunks; c++) {
+    const start = Math.floor((c * columns) / chunks) * perColumn;
+    const end = Math.floor(((c + 1) * columns) / chunks) * perColumn;
+    const chunk = new Uint32Array(end - start);
+    let n = 0;
+    for (let i = start; i < end; i += 3) {
+      const a = index[i] as number;
+      const b = index[i + 1] as number;
+      const d = index[i + 2] as number;
+      const top = Math.max(
+        positions[a * 3 + 1] as number,
+        positions[b * 3 + 1] as number,
+        positions[d * 3 + 1] as number,
+      );
+      if (top < SUNK_Y_M) continue;
+      chunk[n] = a;
+      chunk[n + 1] = b;
+      chunk[n + 2] = d;
+      n += 3;
+    }
+    if (n > 0) out.push(chunk.slice(0, n));
+  }
+  return out;
+}
+
+/** Bounding sphere of an indexed part of shared positions (three would take every vertex). */
+function chunkSphere(positions: Float32Array, index: Uint32Array): Sphere {
+  const box = new Box3();
+  const point = new Vector3();
+  for (const v of index) {
+    box.expandByPoint(
+      point.set(positions[v * 3] as number, positions[v * 3 + 1] as number, positions[v * 3 + 2]),
+    );
+  }
+  return box.getBoundingSphere(new Sphere());
+}
+
+/** The ring mesh (chunks of one material) with its slope / height shaded material. */
 export function createMountainRing(
   width: number,
   depth: number,
@@ -563,14 +761,23 @@ export function createMountainRing(
   backdrop: readonly MapProp[],
   uniforms: AtmosphereUniforms,
   calmPoints: readonly { x: number; z: number }[] = [],
+  openings: readonly SeaOpening[] = [],
 ): Mesh {
-  const arrays = buildRingArrays(width, depth, rimHeightAt, backdrop, calmPoints);
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(arrays.positions, 3));
-  geometry.setAttribute('normal', new Float32BufferAttribute(arrays.normals, 3));
-  geometry.setAttribute('ringAbove', new Float32BufferAttribute(arrays.aboveRim, 1));
-  geometry.setIndex(new Uint32BufferAttribute(arrays.index, 1));
-  geometry.computeBoundingSphere();
+  const arrays = buildRingArrays(width, depth, rimHeightAt, backdrop, calmPoints, openings);
+  const attributes = {
+    position: new Float32BufferAttribute(arrays.positions, 3),
+    normal: new Float32BufferAttribute(arrays.normals, 3),
+    ringAbove: new Float32BufferAttribute(arrays.aboveRim, 1),
+  };
+  const chunks = ringChunkIndices(arrays).map((index) => {
+    const geometry = new BufferGeometry();
+    for (const [name, attribute] of Object.entries(attributes)) {
+      geometry.setAttribute(name, attribute);
+    }
+    geometry.setIndex(new Uint32BufferAttribute(index, 1));
+    geometry.boundingSphere = chunkSphere(arrays.positions, index);
+    return geometry;
+  });
   const material = new MeshLambertMaterial({ color: 0xffffff });
   material.name = 'terrain:ring';
   const textures: RingTextureUniforms = {
@@ -579,7 +786,7 @@ export function createMountainRing(
     uRingMeans: { value: [0.2, 0.2] },
   };
   material.customProgramCacheKey = () =>
-    textures.uRingRock.value ? 'mountain-ring:textured' : 'mountain-ring';
+    `mountain-ring${textures.uRingRock.value ? ':textured' : ''}${openings.length > 0 ? ':sea' : ''}`;
   material.onBeforeCompile = (shader) => {
     bindAtmosphereUniforms(shader, uniforms);
     Object.assign(shader.uniforms, textures);
@@ -620,24 +827,49 @@ export function createMountainRing(
         `#include <lights_fragment_end>\n${RING_SHADE.ambient}`,
       )
       .replace('#include <fog_fragment>', RING_SHADE.fog);
+    // M6.3: seen from the coast the far peaks fade into the sky behind them.
+    fadeIntoSky(shader, uniforms);
   };
-  const mesh = new Mesh(geometry, material);
+  // `RING_SEA` = z of the southern zone edge: only the capes there get the look of a coast.
+  if (openings.length > 0) material.defines = { RING_SEA: glslFloat(depth) };
+  // The first chunk is the ring's root, the others are its children (one material for all).
+  const mesh = new Mesh(chunks[0] ?? new BufferGeometry(), material);
   mesh.name = 'terrain:mountain_ring';
   mesh.receiveShadow = true;
+  for (const geometry of chunks.slice(1)) {
+    const part = new Mesh(geometry, material);
+    part.name = 'terrain:mountain_ring';
+    part.receiveShadow = true;
+    mesh.add(part);
+  }
   mesh.userData.ringTextures = textures;
   const forest = buildRingForest(arrays);
   if (forest) {
-    const forestGeometry = new BufferGeometry();
-    forestGeometry.setAttribute('position', new Float32BufferAttribute(forest.positions, 3));
-    forestGeometry.setAttribute('normal', new Float32BufferAttribute(forest.normals, 3));
-    forestGeometry.setAttribute('color', new Float32BufferAttribute(forest.colors, 3));
-    forestGeometry.computeBoundingSphere();
     const forestMaterial = new MeshLambertMaterial({ vertexColors: true });
     forestMaterial.name = 'terrain:ring_forest';
-    const forestMesh = new Mesh(forestGeometry, forestMaterial);
-    forestMesh.name = 'terrain:ring_forest';
-    forestMesh.receiveShadow = true;
-    mesh.add(forestMesh);
+    forestMaterial.customProgramCacheKey = () => 'mountain-ring:forest';
+    forestMaterial.onBeforeCompile = (shader) => fadeIntoSky(shader, uniforms);
+    // M6.3: chunks like the ring's (the trees come in column order).
+    // One triangle per side (3 vertices of 3 floats).
+    const corners = FOREST_SIDES * 9;
+    const trees = forest.positions.length / corners;
+    for (let c = 0; c < FOREST_CHUNKS; c++) {
+      const from = Math.floor((c * trees) / FOREST_CHUNKS) * corners;
+      const to = Math.floor(((c + 1) * trees) / FOREST_CHUNKS) * corners;
+      if (to <= from) continue;
+      const geometry = new BufferGeometry();
+      for (const [name, values] of Object.entries(forest)) {
+        geometry.setAttribute(
+          name.slice(0, -1),
+          new Float32BufferAttribute(values.slice(from, to), 3),
+        );
+      }
+      geometry.computeBoundingSphere();
+      const forestMesh = new Mesh(geometry, forestMaterial);
+      forestMesh.name = 'terrain:ring_forest';
+      forestMesh.receiveShadow = true;
+      mesh.add(forestMesh);
+    }
   }
   return mesh;
 }

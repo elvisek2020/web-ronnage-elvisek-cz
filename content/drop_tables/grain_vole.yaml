@@ -1,0 +1,25 @@
+id: drop.grain_vole
+# M6.3: regional material (vale_hide), money, potions and rarely a piece of the ridge gear tier
+# (5 % per kill), the same money, potions and gear as alder_nibbler.
+currency: { min: 18, max: 48, chance: 0.6 }
+groups:
+  - chance: 0.45
+    items:
+      - { item: item.vale_hide, min: 1, max: 2, weight: 100 }
+  - chance: 0.1
+    items:
+      - { item: item.strong_healing_draught, min: 1, max: 1, weight: 60 }
+      - { item: item.strong_mana_tonic, min: 1, max: 1, weight: 40 }
+  - chance: 0.05
+    items:
+      - { item: item.ridge_mace, min: 1, max: 1, weight: 20 }
+      - { item: item.ridge_staff, min: 1, max: 1, weight: 20 }
+      - { item: item.ridge_shield, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_helm, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_armor, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_leggings, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_focus, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_cowl, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_robe, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_gloves, min: 1, max: 1, weight: 10 }
+      - { item: item.ridge_boots, min: 1, max: 1, weight: 10 }

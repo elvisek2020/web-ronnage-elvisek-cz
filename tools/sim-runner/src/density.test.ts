@@ -2,15 +2,17 @@
  * Living wilderness (docs/milestones/M4.13.md §3.5): the real content (`checkContent` on `content/`)
  * populated through the real GAME_MODULES with five seeds. Wherever a newcomer leaves Lipovec, along
  * the first roads and in every region there are mobs to see, and nothing aggressive lives near the
- * town. Uses the homes of the mobs (where they spawned), so strolling cannot make it flaky.
+ * town. The coast (M6.3) has its own rules at the end. Uses the homes of the mobs (where they spawned), so strolling cannot make it flaky.
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
 import type { ContentBundle, Zone } from '@ronnage/content-schema';
 import {
   GAME_MODULES,
+  hasLineOfSight,
   isDormant,
   Mob,
+  navGridFor,
   SPAWN_COMMANDS,
   type PopulatePayload,
   type Simulation,
@@ -51,6 +53,21 @@ const CELL_M = 64;
 const CELL_MIN_WALKABLE_SHARE = 0.25;
 const CELL_EMPTY_BELOW = 0.5;
 const MAX_EMPTY_CELLS = 40;
+/** M6.3: the coast. Its region is `COAST_AREA`; the port itself is no hunting ground. */
+const COAST_Z = 1024;
+const COAST_AREA = 'harbor_vale';
+const PORT_AREA = 'kotvin';
+const COAST_MOBS = 54;
+/** Empty cells of the coast outside the port (pass, roads, lighthouse rock). */
+const COAST_MAX_EMPTY_CELLS = 14;
+/**
+ * Ground a fight needs: rays of this length around a mob; the free share of them per mob and on average
+ * per kind. For comparison: 0.54–0.6 in the thick parts of Šerý hvozd, more than enough trees for a fight.
+ */
+const OPEN_M = 10;
+const OPEN_RAYS = 16;
+const OPEN_MIN_SHARE = 0.2;
+const OPEN_MIN_MEAN = 0.65;
 /** Without players almost every mob sleeps (M6.2 dormancy, tick budget of §3.5). */
 const MIN_DORMANT_SHARE = 0.95;
 const SETTLE_TICKS = 50;
@@ -111,6 +128,50 @@ function townDistance(p: { x: number; z: number }): number {
   return Math.hypot(Math.max(x - p.x, 0, p.x - x - width), Math.max(z - p.z, 0, p.z - z - depth));
 }
 
+const at = (p: { x: number; z: number }) => `(${p.x.toFixed(0)}, ${p.z.toFixed(0)})`;
+
+/** Corners of the 64 m cells with enough walkable ground and (almost) nobody in them. */
+function emptyCells(): { x: number; z: number }[] {
+  const cols = Math.ceil(zone.size.width / CELL_M);
+  const rows = Math.ceil(zone.size.depth / CELL_M);
+  const cellOf = (x: number, z: number) => Math.floor(z / CELL_M) * cols + Math.floor(x / CELL_M);
+  const reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
+  const walkable = new Float64Array(cols * rows);
+  const area = grid.cellSize * grid.cellSize;
+  for (let row = 0; row < grid.rows; row++) {
+    for (let col = 0; col < grid.cols; col++) {
+      if (reached[row * grid.cols + col] !== 1) continue;
+      const cell = cellOf((col + 0.5) * grid.cellSize, (row + 0.5) * grid.cellSize);
+      walkable[cell] = (walkable[cell] as number) + area;
+    }
+  }
+  const mobs = new Float64Array(cols * rows);
+  for (const list of homes) {
+    for (const h of list) {
+      const cell = cellOf(h.x, h.z);
+      mobs[cell] = (mobs[cell] as number) + 1 / homes.length;
+    }
+  }
+  const minWalkable = CELL_MIN_WALKABLE_SHARE * CELL_M * CELL_M;
+  return [...walkable].flatMap((m2, cell) =>
+    m2 >= minWalkable && (mobs[cell] as number) < CELL_EMPTY_BELOW
+      ? [{ x: (cell % cols) * CELL_M, z: Math.floor(cell / cols) * CELL_M }]
+      : [],
+  );
+}
+
+const rectOf = (areaId: string) => {
+  const rect = zone.areas.find((area) => area.id === areaId)?.rect;
+  if (!rect) throw new Error(`no area ${areaId}`);
+  return rect;
+};
+/** Distance from a rectangle (0 inside). */
+const outside = (r: ReturnType<typeof rectOf>, p: { x: number; z: number }) =>
+  Math.hypot(
+    Math.max(r.x - p.x, 0, p.x - r.x - r.width),
+    Math.max(r.z - p.z, 0, p.z - r.z - r.depth),
+  );
+
 describe('mob density of the open world (M4.13)', () => {
   it('spawns every mob of the zone on reachable ground, inside its circle', () => {
     const total = zone.spawns.reduce((sum, spawn) => sum + spawn.count, 0);
@@ -166,33 +227,9 @@ describe('mob density of the open world (M4.13)', () => {
   });
 
   it('leaves few empty corners in the world', () => {
-    const cols = Math.ceil(zone.size.width / CELL_M);
-    const rows = Math.ceil(zone.size.depth / CELL_M);
-    const cellOf = (x: number, z: number) => Math.floor(z / CELL_M) * cols + Math.floor(x / CELL_M);
-    const reached = reachableFrom(grid, zone.spawn_point.x, zone.spawn_point.z);
-    const walkable = new Float64Array(cols * rows);
-    const area = grid.cellSize * grid.cellSize;
-    for (let row = 0; row < grid.rows; row++) {
-      for (let col = 0; col < grid.cols; col++) {
-        if (reached[row * grid.cols + col] !== 1) continue;
-        const cell = cellOf((col + 0.5) * grid.cellSize, (row + 0.5) * grid.cellSize);
-        walkable[cell] = (walkable[cell] as number) + area;
-      }
-    }
-    const mobs = new Float64Array(cols * rows);
-    for (const list of homes) {
-      for (const h of list) {
-        const cell = cellOf(h.x, h.z);
-        mobs[cell] = (mobs[cell] as number) + 1 / homes.length;
-      }
-    }
-    const minWalkable = CELL_MIN_WALKABLE_SHARE * CELL_M * CELL_M;
-    const empty = [...walkable].flatMap((m2, cell) =>
-      m2 >= minWalkable && (mobs[cell] as number) < CELL_EMPTY_BELOW
-        ? [`(${(cell % cols) * CELL_M}, ${Math.floor(cell / cols) * CELL_M})`]
-        : [],
-    );
-    expect(empty.length, empty.join(' ')).toBeLessThanOrEqual(MAX_EMPTY_CELLS);
+    const empty = emptyCells();
+    const inland = empty.filter(({ z }) => z < COAST_Z);
+    expect(inland.length, inland.map(at).join(' ')).toBeLessThanOrEqual(MAX_EMPTY_CELLS);
   });
 
   it('lets the world sleep while nobody is around', () => {
@@ -201,5 +238,58 @@ describe('mob density of the open world (M4.13)', () => {
     const mobs = sim.world.query(Mob);
     const dormant = mobs.filter((entity) => isDormant(sim.world, entity)).length;
     expect(dormant / mobs.length).toBeGreaterThanOrEqual(MIN_DORMANT_SHARE);
+  });
+});
+
+describe('the coast (M6.3)', () => {
+  const coastOf = (list: Home[]) => list.filter((h) => h.z >= COAST_Z);
+
+  it('has its 54 mobs inside the region and nobody aggressive near the port or its people', () => {
+    const vale = rectOf(COAST_AREA);
+    const port = rectOf(PORT_AREA);
+    const people = zone.npcs.filter((npc) => npc.z >= COAST_Z);
+    expect(people.length).toBeGreaterThanOrEqual(13);
+    for (const list of homes) {
+      const coast = coastOf(list);
+      expect(coast).toHaveLength(COAST_MOBS);
+      expect(coast.filter((h) => outside(vale, h) > 0)).toEqual([]);
+      const wild = coast.filter((h) => content.mobs[h.mob]?.ai.type === 'aggressive');
+      expect(wild.length).toBeGreaterThan(0);
+      expect(wild.filter((h) => outside(port, h) < RING_M)).toEqual([]);
+      for (const person of people) {
+        const close = wild.filter((h) => Math.hypot(h.x - person.x, h.z - person.z) < RING_M);
+        expect(close, person.npc).toEqual([]);
+      }
+    }
+  });
+
+  it('leaves few empty corners outside the port', () => {
+    const port = rectOf(PORT_AREA);
+    const middle = CELL_M / 2;
+    const empty = emptyCells().filter(
+      ({ x, z }) => z >= COAST_Z && outside(port, { x: x + middle, z: z + middle }) > 0,
+    );
+    expect(empty.length, empty.map(at).join(' ')).toBeLessThanOrEqual(COAST_MAX_EMPTY_CELLS);
+  });
+
+  it('keeps its hunting grounds open: room to see and to fight around every mob', () => {
+    const nav = navGridFor(content, ZONE_ID);
+    const shares = homes.flatMap((list) =>
+      coastOf(list).map((h) => {
+        let free = 0;
+        for (let i = 0; i < OPEN_RAYS; i++) {
+          const angle = (2 * Math.PI * i) / OPEN_RAYS;
+          const to = { x: h.x + OPEN_M * Math.sin(angle), z: h.z + OPEN_M * Math.cos(angle) };
+          if (hasLineOfSight(nav, h, to)) free++;
+        }
+        return { ...h, share: free / OPEN_RAYS };
+      }),
+    );
+    const closed = shares.filter(({ share }) => share < OPEN_MIN_SHARE);
+    expect(closed.map((h) => `${h.mob} ${at(h)} ${h.share.toFixed(2)}`)).toEqual([]);
+    for (const kind of new Set(shares.map(({ mob }) => mob))) {
+      const own = shares.filter(({ mob }) => mob === kind).map(({ share }) => share);
+      expect(mean(own), kind).toBeGreaterThan(OPEN_MIN_MEAN);
+    }
   });
 });

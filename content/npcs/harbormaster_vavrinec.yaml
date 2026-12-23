@@ -1,0 +1,16 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.harbormaster_vavrinec
+name_key: npc.harbormaster_vavrinec.name
+role: keeper
+role_key: npc.harbormaster_vavrinec.role
+look:
+  outfit: peasant
+  color: '#4b5464'
+  legs: '#33373f'
+  wear:
+    - { piece: cloak, color: '#414a5a' }
+  appearance:
+    { body: sturdy, skin: olive, hair: parted, hair_color: ash, beard: full, outfit_color: slate }
+idle: stand
+kit: lore
+dialogue: dialogue.harbormaster_vavrinec

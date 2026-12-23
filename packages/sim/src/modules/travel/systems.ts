@@ -1,8 +1,7 @@
 import type { SimContext, SystemDef } from '../../core';
 import { teleport } from '../movement';
-import { InZone, isInsideZone, isWalkable, navGridFor } from '../spatial';
 import { TravelChannel, TravelCooldown } from './components';
-import { interruptChannel, ringPoints, zoneOf } from './helpers';
+import { interruptChannel, landingAt, zoneOf } from './helpers';
 
 function complete(ctx: SimContext): void {
   const { world, content, clock, bus } = ctx;
@@ -13,15 +12,11 @@ function complete(ctx: SimContext): void {
     if (!channel || channel.endsMs > now) continue;
     const zone = zoneOf(ctx, entity);
     const stone = zone?.waystones?.find((s) => s.id === channel.to);
-    const zoneId = world.get(entity, InZone)?.zoneId;
-    if (!rules || !zone || !stone || zoneId === undefined) {
+    if (!rules || !zone || !stone) {
       interruptChannel(ctx, entity, 'cancelled');
       continue;
     }
-    const grid = navGridFor(content, zoneId);
-    const landing = ringPoints(entity, stone, rules.waystone_arrival_ring_m).find(
-      (p) => isInsideZone(zone, p.x, p.z) && isWalkable(grid, p.x, p.z),
-    ) ?? { x: stone.x, z: stone.z };
+    const landing = landingAt(ctx, entity, zone, stone, rules.waystone_arrival_ring_m);
     // Remove the channel before the jump: the teleport's own stop events must not interrupt it.
     world.remove(entity, TravelChannel);
     const spot = teleport(ctx, entity, landing.x, landing.z, 'travel');

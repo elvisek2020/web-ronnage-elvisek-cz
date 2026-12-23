@@ -27,7 +27,7 @@ describe('super_mode', () => {
   });
 
   it('is listed with its result keys', () => {
-    expect(GM_COMMAND_NAMES.at(-1)).toBe('super_mode');
+    expect(GM_COMMAND_NAMES).toContain('super_mode');
     expect(GM_SUCCESS_KEYS.super_mode).toBe('ui.gm.result.super_changed');
     expect(GM_REJECT_REASONS.super_unavailable.i18nKey).toBe('ui.gm.result.super_unavailable');
     expect(SUPER_STATE_OFF).toEqual({ speed: false, health: false, oneHit: false, speedFactor: 1 });

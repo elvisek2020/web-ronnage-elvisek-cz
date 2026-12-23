@@ -14,7 +14,7 @@ ui.keys:
   changed_back: Původní klávesy vrátíš v Nastavení, v části Ovládání.
   # Buttons under the key table.
   classic: Původní klávesy
-  sets_hint: 'Výchozí klávesy: postava běží sama, F a mezerník mluví a sbírají. Původní klávesy: běh se drží Shiftem, F útočí, G mluví a sbírá.'
+  sets_hint: 'Výchozí klávesy: postava běží sama, E útočí, F a mezerník mluví a sbírají, kameru otáčejí šipky. Původní klávesy: běh se drží Shiftem, F útočí, G mluví a sbírá, kameru otáčí i Q a E.'
   # Beside the two buttons: which set is on; {taken} = yes right after the switch.
   active_set: '{taken, select, yes {Hotovo. } other {}}{set, select, default {Platí výchozí klávesy.} classic {Platí původní klávesy.} other {Máš vlastní klávesy.}}'
   overwrite_question: Přepíše to i tvoje vlastní klávesy. Pokračovat?

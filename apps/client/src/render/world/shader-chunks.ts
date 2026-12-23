@@ -247,6 +247,13 @@ const SHADE_WARM: readonly [number, number, number] = [1.2, 0.98, 0.7];
 export const SHADE_CONTRAST = 0.5;
 /** Distance band (m) over which the shade comes in. */
 export const SHADE_BOUNCE_M: readonly [number, number] = [45, 130];
+/**
+ * M4.17: share of that lift right in front of the camera. By day a wall in its own shade was a black hole there and
+ * one could not tell where the rock began; at night the near rock stays as dark as it was.
+ */
+export const SHADE_NEAR = 1;
+/** … and the bounced light added there (times the sky ambient): a near wall fills a third of the picture. */
+export const SHADE_NEAR_BOUNCE = 4;
 /** Largest share of fog on a steep face, and the band (m) where the common fog takes over. */
 export const SHADE_FOG_CAP = 0.2;
 export const SHADE_FOG_M: readonly [number, number] = [300, 520];
@@ -274,11 +281,13 @@ export function shadeLiftGlsl(world: string, normal: string): { ambient: string;
       // The rock's own colour, without the blue of the high palette.
       `  vec3 shadeRock = mix(diffuseColor.rgb / max(shadeAlbedo, 1e-4), vec3(1.0), 0.5);`,
       `  float shadeDay = 1.0 - ${glslFloat(SHADE_NIGHT_HUE)} * clamp(wNightLights, 0.0, 1.0);`,
+      '  float shadeClearDay = 1.0 - clamp(wNightLights, 0.0, 1.0);',
+      `  float shadeFar = ${band(SHADE_BOUNCE_M)};`,
       `  vec3 shadeSkyHue = reflectedLight.indirectDiffuse / max(shadeSky, 1e-5);`,
       `  vec3 shadeHue = mix(shadeSkyHue, shadeRock * ${glslVec3(...SHADE_WARM)}, ${glslFloat(SHADE_ROCK_HUE)} * shadeDay);`,
       `  float shadeForm = clamp(pow(shadeAlbedo / 0.15, ${glslFloat(SHADE_CONTRAST)}), 0.35, 1.6);`,
-      `  float shadeShare = shadeShadow * ${steep} * ${band(SHADE_BOUNCE_M)};`,
-      `  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, shadeHue * shadeSky * (1.0 + ${glslFloat(SHADE_LIFT_BOUNCE)} * shadeForm * (0.5 + 0.5 * shadeDay)), shadeShare);`,
+      `  float shadeShare = shadeShadow * ${steep} * mix(${glslFloat(SHADE_NEAR)} * shadeClearDay, 1.0, shadeFar);`,
+      `  reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, shadeHue * shadeSky * (1.0 + (${glslFloat(SHADE_LIFT_BOUNCE)} * (0.5 + 0.5 * shadeDay) + ${glslFloat(SHADE_NEAR_BOUNCE)} * shadeClearDay * (1.0 - shadeFar)) * shadeForm), shadeShare);`,
       '}',
     ]),
     fog: [

@@ -6,7 +6,7 @@ specifikace: [M6.2 §6.3–§6.5](../milestones/M6.2.md), bible světa [§5–§
 ## Účel
 
 Rychlé cestování mezi objevenými cestovními kameny (sesílání, přerušení, cooldown, přistání
-v kruhu kolem cílového kamene) a volba bodu oživení po smrti. Entitami hýbe jen přes aditivní
+v kruhu kolem cílového kamene), přesun správce (M4.17) a volba bodu oživení po smrti. Entitami hýbe jen přes aditivní
 veřejné `movement.teleport`, objevy čte přes dotazy modulu `discovery`. Modul `gm` se nemění
 (slučování s M4.10). Neřeší placení (`waystone_fee_gold` musí být 0), svitek návratu ani přechody
 mezi zónami (M6.3).
@@ -30,6 +30,7 @@ mezi zónami (M6.3).
 | `TravelChannel`, `TravelCooldown`, `LastDeath`               | Komponenty (mimo modul jen ke čtení).                                                                         |
 | `travelStateOf(world, entity, nowMs)`                        | `{ to, castMs, remainingMs, cooldownMs }` (nuly bez sesílání a cooldownu). Server z něj staví `travel_state`. |
 | `isTravelling(world, entity)`                                | `true` během sesílání.                                                                                        |
+| `TRAVEL_JUMP_ERRORS`                                         | (M4.17) kódy `reason` příkazu `travel.jump` v pořadí kontrol.                                                 |
 | `TRAVEL_COMMANDS`, `TRAVEL_ERRORS`, `SIM_TRAVEL_END_REASONS` | Typy příkazů, kódy `reason` v pořadí kontrol a důvody konce (shodné s protokolem).                            |
 
 ## Komponenty
@@ -42,10 +43,11 @@ mezi zónami (M6.3).
 
 ## Příkazy
 
-| Typ příkazu     | Payload      | Zdroj (C→S)                              | Chyby (`reason`), v pořadí kontrol |
-| --------------- | ------------ | ---------------------------------------- | ---------------------------------- |
-| `travel.start`  | `{ to }`     | `waystone_travel {to, seq?}` (1/s, M6.2) | viz níže                           |
-| `travel.cancel` | `{ entity }` | jen server (actor `null`)                | `forbidden`, `invalid_payload`     |
+| Typ příkazu     | Payload          | Zdroj (C→S)                              | Chyby (`reason`), v pořadí kontrol |
+| --------------- | ---------------- | ---------------------------------------- | ---------------------------------- |
+| `travel.start`  | `{ to }`         | `waystone_travel {to, seq?}` (1/s, M6.2) | viz níže                           |
+| `travel.cancel` | `{ entity }`     | jen server (actor `null`)                | `forbidden`, `invalid_payload`     |
+| `travel.jump`   | `{ entity, to }` | jen server (actor `null`), M4.17         | `TRAVEL_JUMP_ERRORS`, viz níže     |
 
 `travel.start` (pořadí = `TRAVEL_ERRORS`): `invalid_actor` (bez actora, ne hráč s `Health`,
 `Position`, `InZone` známé zóny) → `invalid_payload` (není přesně `{to: snake_case ≤ 32}`; `seq`
@@ -60,6 +62,13 @@ now, endsMs: now + waystone_channel_s × 1000}` (vlastní zastavení tedy sesíl
 
 `travel.cancel` (převzetí postavy, začátek combat-logout lingeru, drain údržby): ukončí běžící
 sesílání s důvodem `cancelled`, bez sesílání nic nedělá (ok).
+
+`travel.jump` (M4.17, [ADR 0062](../adr/0062-staff-travel.md), `gm_command travel` správce): `forbidden` (má actora) →
+`invalid_payload` → `not_found` (ne hráčská postava ve známé zóně) → `disabled` → `unknown` → `dead` → `blocked` (u kamene není
+kam). Nečte objevy, boj ani nabíjení a žádné nenastaví. Ukončí vlastní sesílání cesty (`cancelled`), dovednosti (`moved`),
+auto-útok (`command`) a sezení (`standUp`, `action`) a přistane přes `movement.teleport(…, 'jump')` na stejném kruhu jako běžná
+cesta (společná `landingAt`). Rozdělaný rozhovor, cestu ke kořisti a práci s předmětem úkolu ukončí událost `movement.teleported`.
+Neobjevený kámen pak najde běžný sken modulu `discovery`.
 
 ## Události
 
@@ -108,6 +117,7 @@ objeví na spawnu zóny (presence, beze změny).
   všech odmítnutí, sesílání a přistání v kruhu se cooldownem, návrat po cooldownu, sesílání 0 s,
   kruh se zablokovanou polovinou (průchozí buňka, deterministicky pro entitu), všechna přerušení
   (pohyb, řízení, stop, sednutí, cancel, GM teleport, zásah, smrt, vlastní útok), body oživení
-  (nejbližší objevený, neobjevený nikdy, bez bodů spawn zóny).
+  (nejbližší objevený, neobjevený nikdy, bez bodů spawn zóny), `travel.jump` (pořadí odmítnutí, neobjevený kámen z boje,
+  bez nabíjení, konec sesílání, chůze a sezení). Server: `zone-room-staff-travel.test.ts`.
 - sim-runner scénář `world`: invariant `travel_consistent` (sesílá jen živá stojící postava,
   přistání na průchozí buňce v kruhu nebo do `snap_radius_m` od kamene).

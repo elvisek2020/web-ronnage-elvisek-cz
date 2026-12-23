@@ -1,0 +1,17 @@
+# M4.17 (docs/milestones/M4.17.md §2 W8): the camp in the alder wood, its stone, signs and Kramářka Salomena.
+# content-build merges every `cs.<area>.yaml`; a key in two files is an error. Neutral to the player.
+area.greenhollow.alder_camp: Tábor v olšinách
+waystone.olsiny.name: Olšiny
+sign.to_alder_camp: Tábor v olšinách
+npc.trader_salomena:
+  name: Kramářka Salomena
+  role: Kramářka
+npc_text.trader_salomena:
+  first: 'Oheň hoří, vůz stojí, zboží je suché. V olšinách víc nechtěj. Jsem Salomena a rozbalím ti to rovnou.'
+  again: Pořád v jednom kuse? Tak to se tu dá ještě něco koupit.
+  q_salt: Odkud máš tolik soli?
+  a_salt: 'Z pobřeží. Naložím vůz, otočím se a za mnou spadne půl kopce na cestu. Než ten sesuv odklidí, prodávám tady. Vlci sůl nekupují, ale poutníci ano.'
+  q_night: Jaké to je v olšinách v noci?
+  a_night: 'Tma jako v pytli a každý kořen má oči. Drž se stezky, brod je na severu a kámen svítí i v mlze. Na západním kraji je les nejhustší, tam se bloudí i ve dne.'
+  q_stone: Ten kámen tu stál vždycky?
+  a_stone: 'Kdepak, ten jede se mnou od moře. Dělal mi na voze závaží, aby to nenadskakovalo. Tady sjel do bláta, postavil se a začal svítit. Zpátky ho nezvednu a on, jak se zdá, ani nechce.'

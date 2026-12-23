@@ -1,0 +1,17 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.fishmonger_alois
+name_key: npc.fishmonger_alois.name
+role: trader
+role_key: npc.fishmonger_alois.role
+look:
+  outfit: peasant
+  color: '#5f6b3a'
+  legs: '#43382c'
+  wear:
+    - { piece: apron, color: '#34383b' }
+  appearance:
+    { body: sturdy, skin: olive, hair: short, hair_color: black, beard: full, outfit_color: moss }
+idle: fold_arms
+kit: none
+dialogue: dialogue.fishmonger_alois
+shop: shop.port_fish

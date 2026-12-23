@@ -1,0 +1,11 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): every potion of the shops, at the usual price.
+id: shop.port_potions
+name_key: shop.port_potions.name
+price_factor: 1
+stock:
+  - { item: item.healing_draught }
+  - { item: item.mana_tonic }
+  - { item: item.strong_healing_draught }
+  - { item: item.strong_mana_tonic }
+  - { item: item.grand_healing_draught }
+  - { item: item.grand_mana_tonic }

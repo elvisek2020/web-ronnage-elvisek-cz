@@ -1,7 +1,7 @@
 /**
  * M6.2 (docs/milestones/M6.2.md §10.1): compact encoding of the zone scene and collision virtual
- * modules. At 1024 m the run arrays of the ground (1024² cells), biome and collision (2048² cells)
- * grids would be megabytes of JSON numbers; here every run array travels as base64 of unsigned
+ * modules. At 1024 × 1536 m the run arrays of the ground (1024 × 1536 cells), biome and collision
+ * (2048 × 3072 cells) grids would be megabytes of JSON numbers; here every run array travels as base64 of unsigned
  * LEB128 varints (one byte for runs below 128) and is decoded back into the plain `ZoneScene`
  * shape on first use, so every consumer (terrain, atlas, photo mode) stays unchanged.
  *

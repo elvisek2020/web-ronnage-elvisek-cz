@@ -1,0 +1,21 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): every node carries the same rows (`*hub`), quest rows are drawn by the client.
+id: dialogue.farmer_vojta
+start:
+  # The question would contradict what the character has done for the person.
+  - { when: { quest_done: quest.wasps_in_orchard }, node: after }
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.farmer_vojta.first
+    options: &hub
+      - { id: orchard, kind: goto, node: orchard, text_key: npc_text.farmer_vojta.q_orchard }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.farmer_vojta.again, options: *hub }
+  orchard: { text_key: npc_text.farmer_vojta.a_orchard, options: *hub }
+  after:
+    text_key: npc_text.farmer_vojta.after
+    options: &after
+      - { id: orchard, kind: goto, node: orchard_after, text_key: npc_text.farmer_vojta.q_orchard }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  orchard_after: { text_key: npc_text.farmer_vojta.a_orchard_after, options: *after }

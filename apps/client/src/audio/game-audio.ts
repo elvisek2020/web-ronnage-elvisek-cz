@@ -12,7 +12,8 @@
  * resumed, the page also tries by itself when it becomes visible or the state changes, and a
  * context that does not come back is replaced on a later gesture.
  */
-import { SFX_IDS, type AudioManifest, type SfxId } from '@ronnage/content-schema';
+import { SFX_IDS, type AudioManifest, type SfxId, type WorldGuide } from '@ronnage/content-schema';
+import { bakedWorldGuide, zoneGuideOf } from '../world-guide';
 import {
   AudioEngine,
   createBrowserAudioContext,
@@ -22,7 +23,7 @@ import {
 import { MusicDirector } from './music-director';
 import { createNullGameAudio } from './null-audio';
 import { LEVEL_UP_HOLD_MS, planCombatSfx, QUEST_MELODY_MS, uiSfx } from './sfx';
-import { townBounds } from './town-bounds';
+import { townSpots } from './town-bounds';
 import type { GameAudio, Point2 } from './types';
 
 export interface GameAudioOptions {
@@ -36,6 +37,8 @@ export interface GameAudioOptions {
   fetchFile?: (url: string) => Promise<ArrayBuffer>;
   /** Where gestures and page events are awaited; default `window`, null = never. */
   gestureTarget?: EventTarget | null;
+  /** M6.3: settlements of the zones (tests). Default: the guide baked into the build. */
+  guide?: WorldGuide | null;
   /**
    * M4.15: whether `event` carries user activation (the browser lets sound start). Default: a
    * trusted event while `navigator.userActivation` is active. `Escape` never counts.
@@ -123,6 +126,7 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     },
   });
   const director = new MusicDirector(rules);
+  const guide = options.guide === undefined ? bakedWorldGuide() : options.guide;
   const sfxFiles = SFX_IDS.flatMap((id) => manifest.sfx[id]?.files ?? []);
   let listener: Point2 | null = null;
   let cancelLinger: (() => void) | null = null;
@@ -244,10 +248,12 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     const at = now();
     const decision = director.decide(at);
     const fade = rules.crossfade_s;
-    const music = decision.music ? manifest.music[decision.music] : null;
-    const ambient = decision.ambient ? manifest.ambient[decision.ambient] : null;
-    engine.playLoop('music', decision.music, music, fade);
-    engine.playLoop('ambient', decision.ambient, ambient, fade);
+    // M6.3: a manifest without the optional `port` plays `town` there (same key: no restart).
+    const music = decision.music === 'port' && !manifest.music.port ? 'town' : decision.music;
+    const ambient =
+      decision.ambient === 'port' && !manifest.ambient.port ? 'town' : decision.ambient;
+    engine.playLoop('music', music, (music && manifest.music[music]) || null, fade);
+    engine.playLoop('ambient', ambient, (ambient && manifest.ambient[ambient]) || null, fade);
     cancelLinger?.();
     cancelLinger = null;
     const lingerEnd = director.lingerEndsAt(at);
@@ -288,7 +294,8 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
       if (melody !== undefined) melodyEndsAt = Math.max(melodyEndsAt, now() + melody);
     },
     setZone(zone, scene) {
-      director.setTownBounds(townBounds(zone, scene, rules));
+      const areas = zone.id === undefined ? [] : zoneGuideOf(guide, zone.id).areas;
+      director.setTowns(townSpots(zone, scene, rules, areas));
       refresh();
     },
     setSelfPosition(x, z) {

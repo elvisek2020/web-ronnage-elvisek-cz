@@ -55,6 +55,8 @@ export const SPLAT_LAYER_OF: Readonly<Record<GroundType, number>> = {
   ash: 5,
   ember: 5,
   snow: 5,
+  field: 2,
+  salt: 7,
 };
 
 /** Attribute names on the terrain geometry (textured material only). */

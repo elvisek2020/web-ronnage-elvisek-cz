@@ -8,9 +8,17 @@
  * so the forest always breathes a little. Shadows keep the still shape (the depth material is not
  * patched): invisible at the shadow resolution.
  */
-import { MeshLambertMaterial, type Material } from 'three';
+import { MeshLambertMaterial, Vector3, type Material } from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
 import type { SharedUniform } from '../atmosphere/types';
+import {
+  createSeeThrough,
+  dissolveInFront,
+  SEE_STUMP_M,
+  seeVertex,
+  type SeeThrough,
+} from './see-through';
+import { darkenPlainGreen, softenFoliage } from './south-look';
 
 /** Breeze strength added to `uWind.y` (0–1) so trees never stand frozen. */
 export const BASE_BREEZE = 0.22;
@@ -24,7 +32,7 @@ export const NO_NEAR_FLAG = 100;
  * within `LOW_NEAR_M` (alpha-tested leaves turn to black specks farther out).
  */
 export const LOW_PLANT_FLAG = 10;
-export const LOW_NEAR_M = 22;
+export const LOW_NEAR_M = 26;
 
 /** The replacement of `#include <project_vertex>` with the sway (exported for a shape test). */
 export const WIND_PROJECT_VERTEX = /* glsl */ `
@@ -51,6 +59,14 @@ if ( wWindOn > 0.5 ) {
   mvPosition.xz += windDir * windBend + vec2( windDir.y, -windDir.x ) * windFlutter * windBend * 0.35;
   mvPosition.y -= windBend * windBend * 0.08;
 }
+#ifdef USE_INSTANCING
+  vec3 seeFoot = ( instanceMatrix * vec4( wSeeFoot, 1.0 ) ).xyz;
+  float seeCutM = ( instanceMatrix * vec4( wSeeCut, 0.0 ) ).y;
+#else
+  vec3 seeFoot = windOrigin;
+  float seeCutM = wSeeCut.y;
+#endif
+${seeVertex('seeFoot', 'wWindScale < 1.5', 'wSeeStem > 0.5', 'seeCutM')}
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `;
@@ -58,27 +74,42 @@ gl_Position = projectionMatrix * mvPosition;
 /** Turns the wind of every patched material on or off (no recompile). */
 export interface WindSwitch {
   readonly on: SharedUniform<number>;
+  /** M6.3: what stands between the camera and the character dissolves (`see-through.ts`). */
+  readonly see: SeeThrough;
 }
 
 export function createWindSwitch(): WindSwitch {
-  return { on: { value: 1 } };
+  return { on: { value: 1 }, see: createSeeThrough() };
 }
 
-const patched = new WeakMap<Material, { material: Material; scale: number }>();
+const patched = new WeakMap<Material, Map<string, Material>>();
+/** Stem materials of the shipped trees. */
+const BARK = /bark/i;
+export const isBark = (material: Pick<Material, 'name'>): boolean => BARK.test(material.name);
+const AT_ORIGIN: readonly [number, number, number] = [0, 0, 0];
+const STUMP: readonly [number, number, number] = [0, SEE_STUMP_M, 0];
 
 /**
  * A wind-patched clone of `source` (cached per source material and switch, so instanced meshes of
  * one template share one program). `scale` = 1 for trees; larger for low plants (reeds sway more
- * per metre). The clone shares textures with the source.
+ * per metre). The clone shares textures with the source. `foot` = where the plant stands in the space of
+ * the drawn geometry: the origin of a shipped model may lie in the middle of the tree. `Bark` materials
+ * are stems: cut off to a stump when the tree gives way (`see-through.ts`), `cut` = the way up from the foot to
+ * that cut in the same space.
  */
 export function windMaterial<T extends Material>(
   source: T,
   uniforms: AtmosphereUniforms,
   windSwitch: WindSwitch,
   scale = 1,
+  foot: readonly [number, number, number] = AT_ORIGIN,
+  cut: readonly [number, number, number] = STUMP,
 ): T {
-  const cached = patched.get(source);
-  if (cached && cached.scale === scale) return cached.material as T;
+  let clones = patched.get(source);
+  if (!clones) patched.set(source, (clones = new Map<string, Material>()));
+  const key = [scale, ...[...foot, ...cut].map((v) => v.toFixed(3))].join();
+  const cached = clones.get(key);
+  if (cached) return cached as T;
   const material = source.clone();
   material.name = `${source.name}:wind`;
   const previous = source.onBeforeCompile.bind(source);
@@ -88,16 +119,21 @@ export function windMaterial<T extends Material>(
     shader.uniforms.wTime = uniforms.uTime;
     shader.uniforms.wWindOn = windSwitch.on;
     shader.uniforms.wWindScale = { value: scale };
+    shader.uniforms.wSeeFoot = { value: new Vector3(...foot) };
+    shader.uniforms.wSeeCut = { value: new Vector3(...cut) };
+    shader.uniforms.wSeeStem = { value: isBark(source) ? 1 : 0 };
+    softenFoliage(shader, uniforms);
+    dissolveInFront(shader, windSwitch.see);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform vec3 wWind;\nuniform float wTime;\nuniform float wWindOn;\nuniform float wWindScale;',
+        '#include <common>\nuniform vec3 wWind;\nuniform float wTime;\nuniform float wWindOn;\nuniform float wWindScale;\nuniform vec3 wSeeFoot;\nuniform vec3 wSeeCut;\nuniform float wSeeStem;',
       )
       .replace('#include <project_vertex>', WIND_PROJECT_VERTEX);
   };
   const baseKey = source.customProgramCacheKey.bind(source);
   material.customProgramCacheKey = () => `${baseKey()}|wind`;
-  patched.set(source, { material, scale });
+  clones.set(key, material);
   return material;
 }
 
@@ -135,6 +171,14 @@ if ( windNoNear < 0.5 && windHidden ) {
   mvPosition.xz += windDir * windBend + vec2( windDir.y, -windDir.x ) * windFlutter * windBend * 0.35;
   mvPosition.y -= windBend * windBend * 0.08;
 }
+${seeVertex(
+  'windOrigin',
+  'windLow < 0.5 && windScaleOf > 0.0',
+  // Merged trees have one material: the stem is what stands upright close to the axis, with its flat top.
+  '( abs( normal.y ) < 0.2 || normal.y > 0.9999 ) && distance( position.xz, windOrigin.xz ) < 1.1',
+  SEE_STUMP_M.toFixed(3),
+  true,
+)}
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
 `;
@@ -164,12 +208,15 @@ export function mergedVegetationMaterial(
     shader.uniforms.wNearHide = nearHide;
     shader.uniforms.wNearHideLow = nearHideLow;
     shader.uniforms.wNearHideCam = nearHideCam;
+    softenFoliage(shader, uniforms);
+    dissolveInFront(shader, windSwitch.see);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
         `#include <common>\nattribute vec4 ${WIND_ANCHOR_ATTRIBUTE};\nuniform vec3 wWind;\nuniform float wTime;\nuniform float wWindOn;\nuniform vec3 wNearHide;\nuniform vec3 wNearHideLow;\nuniform vec3 wNearHideCam;`,
       )
       .replace('#include <project_vertex>', WIND_MERGED_PROJECT_VERTEX);
+    darkenPlainGreen(shader, uniforms);
   };
   return material;
 }

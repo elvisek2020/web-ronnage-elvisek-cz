@@ -17,6 +17,8 @@ terrain:
     ash: asset.test_texture
     ember: asset.test_texture
     snow: asset.test_texture
+    field: asset.test_texture
+    salt: asset.test_texture
   outer: asset.test_texture
 water: { texture: asset.test_texture, flow_mps: 0, color: '#336699', opacity: 0.8 }
 props: {}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createTranslator } from '../i18n/translator';
-import { defaultBindings, KEYS_NOTICE_CHANGES, type KeyActionId, type KeySlots } from './keymap';
+import { m416Bindings, KEYS_NOTICE_CHANGES, type KeyActionId, type KeySlots } from './keymap';
 import { keysNoticeLines } from './keys-notice';
 
 /** The real texts: the block `ui.keys` of content/i18n/cs.owner.yaml. */
@@ -27,7 +27,7 @@ function lines(
   own: Partial<Record<KeyActionId, KeySlots>> = {},
   attackSlot: number | null = 0,
 ): string[] {
-  const bindings = { ...defaultBindings(), ...own };
+  const bindings = { ...m416Bindings(), ...own };
   return keysNoticeLines(changes, bindings, attackSlot, t).map(({ i18nKey, params }) =>
     t(i18nKey, params),
   );

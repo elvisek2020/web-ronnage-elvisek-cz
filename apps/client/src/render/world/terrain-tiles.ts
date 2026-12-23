@@ -24,8 +24,12 @@ import {
   Vector3,
 } from 'three';
 import { contactFactor, type ContactShadow } from './contact-shadow';
+import { CROP_KINDS, cropAt, standDensity } from '@ronnage/shared';
+import { CROP_COLORS } from './crop-model';
 import { GROUND_COLORS, hash01 } from './ground-palette';
+import { seaFieldOf, type SeaField } from './sea-field';
 import type { TerrainHeights } from './terrain-heights';
+import { insidePaving, type TownPaving } from './town-paving';
 
 /** Edge of one near tile (m); a multiple of the 4 m height-field spacing. */
 export const TERRAIN_TILE_M = 64;
@@ -103,6 +107,8 @@ const DEFAULT_CHANNEL: Readonly<Record<GroundType, number>> = {
   ash: 5,
   ember: 5,
   snow: 5,
+  field: 2,
+  salt: 6,
 };
 
 /**
@@ -151,6 +157,14 @@ export function planTerrainChannels(visuals: WorldVisuals | null): TerrainChanne
   return { textures, channelOf, baseType };
 }
 
+/**
+ * M6.3: with fewer than 8 texture channels the last weight (`splatB.w`) carries the share of `field`
+ * ground, so the shader can draw rows, strips and wind waves without another attribute.
+ */
+export function hasFieldShare(plan: { readonly textures: readonly unknown[] }): boolean {
+  return plan.textures.length < TERRAIN_CHANNELS;
+}
+
 /** Per palette index lookups of a channel plan (precomputed; no allocation per vertex). */
 interface PaletteLookups {
   readonly channel: Uint8Array;
@@ -190,6 +204,39 @@ function paletteLookups(palette: readonly GroundType[], plan: TerrainChannelPlan
   return out;
 }
 
+/** M6.3: the bed off a beach is sand out to this shore distance (m), its edge frayed by the second. */
+const SEA_BED_SAND_M = 13;
+const SEA_BED_FRAY_M = 9;
+
+/**
+ * M6.3: palette with drawn-only entries: the sandy sea bed (`seaBedCell` picks it for water cells off a
+ * beach, so the shallows shine through as sand instead of the dark stream bed) and one entry per crop
+ * of a field (`cropEntry`).
+ */
+function extendedPalette(palette: readonly GroundType[]): GroundType[] {
+  return [...palette, 'sand', ...CROP_KINDS.map((): GroundType => 'field')];
+}
+/** Offset of the crop entries behind the sand bed, by kind (`CROP_KINDS`). */
+const cropEntry = (x: number, z: number): number => 1 + CROP_KINDS.indexOf(cropAt(x, z).kind);
+function seaBedCell(sea: SeaField, col: number, row: number): boolean {
+  const j = row - sea.row0;
+  if (j < 0 || j >= sea.rows) return false;
+  const i = j * sea.stride + col;
+  return (
+    (sea.weight[i] as number) > 0.5 &&
+    (sea.beach[i] as number) > 0.5 &&
+    (sea.distance[i] as number) < SEA_BED_SAND_M + (featherHash(col, row, 7) - 0.5) * SEA_BED_FRAY_M
+  );
+}
+
+/** Replaces the flat colour of one palette entry. */
+function setLookupColor(lookups: PaletteLookups, entry: number, hex: number): void {
+  const color = new Color(hex);
+  lookups.color[entry * 3] = color.r;
+  lookups.color[entry * 3 + 1] = color.g;
+  lookups.color[entry * 3 + 2] = color.b;
+}
+
 /** Brightness jitter of vertex (ix, iz) (the M4.3 `vertexShade`). */
 function shadeOf(ix: number, iz: number): number {
   return 1 + (hash01(ix, iz, COLOR_SALT) * 2 - 1) * COLOR_JITTER;
@@ -201,8 +248,32 @@ const toByte = (value: number) => Math.round(Math.min(Math.max(value, 0), 1) * 2
 export interface TileSpec {
   readonly tx: number;
   readonly tz: number;
-  /** Vertex step in metres (1 near, 2 farther out). */
-  readonly step: 1 | 2;
+  /** Vertex step in metres (1 near, 2 farther out, `SUNK_TILE_STEP` under the open sea). */
+  readonly step: TileStep;
+}
+
+export type TileStep = 1 | 2 | 8;
+/** M6.3: vertex step (m) of a tile that lies wholly under the open sea. */
+export const SUNK_TILE_STEP = 8;
+/** Shore distance (m) from which the sea hides its bed (`SEA_LOOK.opaqueM`). */
+const SUNK_SHORE_M = 20;
+
+/** M6.3: whether tile (tx, tz) is nothing but deep open sea: its bed is never seen in detail. Pure. */
+export function tileUnderSea(heights: TerrainHeights, tx: number, tz: number): boolean {
+  const { ground } = heights;
+  const sea = seaFieldOf(ground);
+  if (!sea) return false;
+  const size = Math.round(TERRAIN_TILE_M / ground.cellSize);
+  const col1 = Math.min((tx + 1) * size, ground.cols);
+  const row1 = Math.min((tz + 1) * size, ground.rows);
+  if (tz * size < sea.row0) return false;
+  for (let row = tz * size; row <= row1; row += 4) {
+    for (let col = tx * size; col <= col1; col += 4) {
+      const i = (row - sea.row0) * sea.stride + col;
+      if ((sea.weight[i] as number) < 1 || (sea.distance[i] as number) < SUNK_SHORE_M) return false;
+    }
+  }
+  return true;
 }
 
 /** Built tile data (typed arrays; `tileGeometry` wraps them for three). */
@@ -231,10 +302,18 @@ export function buildTileArrays(
   plan: TerrainChannelPlan,
   spec: TileSpec,
   contact: ContactShadow | null = null,
+  /** M6.3: inside a walled town the ground borders are cut sharp instead of feathered. */
+  paving: TownPaving | null = null,
 ): TileArrays {
   const { ground } = heights;
   const { cols, rows, cells, cellSize } = ground;
-  const lookups = paletteLookups(ground.palette, plan);
+  const sea = seaFieldOf(ground);
+  const waterType = ground.palette.indexOf('water');
+  const sandBed = ground.palette.length;
+  const fieldType = ground.palette.indexOf('field');
+  const lookups = paletteLookups(extendedPalette(ground.palette), plan);
+  CROP_KINDS.forEach((kind, i) => setLookupColor(lookups, sandBed + 1 + i, CROP_COLORS[kind]));
+  const fieldShare = hasFieldShare(plan);
   const step = spec.step;
   const x0 = spec.tx * TERRAIN_TILE_M;
   const z0 = spec.tz * TERRAIN_TILE_M;
@@ -280,7 +359,7 @@ export function buildTileArrays(
   // Round 3: at least 2 cells on each side (a 2–3 m feathered transition instead of hard 1 m
   // ground borders: plaza edges, paths, biome seams), the window jittered per vertex by ±1 cell
   // so the feather is noisy, not a straight blur.
-  const radius = Math.max(vstep, FEATHER_CELLS);
+  const feather = Math.max(vstep, FEATHER_CELLS);
 
   for (let j = 0; j < gz; j++) {
     for (let i = 0; i < gx; i++) {
@@ -313,16 +392,27 @@ export function buildTileArrays(
       let ember = 0;
       let wet = 0;
       let walkway = 0;
+      let field = 0;
       let count = 0;
-      const jx = vstep < FEATHER_CELLS ? Math.round((featherHash(ix, iz, 1) - 0.5) * 2.2) : 0;
-      const jz = vstep < FEATHER_CELLS ? Math.round((featherHash(ix, iz, 2) - 0.5) * 2.2) : 0;
+      const sharp = paving !== null && insidePaving(paving, ix * cellSize, iz * cellSize);
+      const radius = sharp ? vstep : feather;
+      const jitter = !sharp && vstep < FEATHER_CELLS;
+      const jx = jitter ? Math.round((featherHash(ix, iz, 1) - 0.5) * 2.2) : 0;
+      const jz = jitter ? Math.round((featherHash(ix, iz, 2) - 0.5) * 2.2) : 0;
       for (let dz = -radius; dz < radius; dz++) {
         const row = iz + dz + jz;
         if (row < 0 || row >= rows) continue;
         for (let dx = -radius; dx < radius; dx++) {
           const col = ix + dx + jx;
           if (col < 0 || col >= cols) continue;
-          const p = cells[row * cols + col] as number;
+          let p = cells[row * cols + col] as number;
+          if (sea && p === waterType && seaBedCell(sea, col, row)) {
+            p = sandBed;
+            wet++;
+          } else if (p === fieldType) {
+            field++;
+            p = sandBed + cropEntry((col + 0.5) * cellSize, (row + 0.5) * cellSize);
+          }
           const channel = lookups.channel[p] as number;
           weights[channel] = (weights[channel] as number) + 1;
           r += lookups.color[p * 3] as number;
@@ -349,9 +439,13 @@ export function buildTileArrays(
           4
         : 1;
       const shade = (shadeOf(ix, iz) * ao) / count;
-      colors[v * 4] = toByte(r * shade);
-      colors[v * 4 + 1] = toByte(g * shade);
-      colors[v * 4 + 2] = toByte(b * shade);
+      // M4.17: under the stands of the dark woods lie leaves and roots, not a lawn.
+      const [wx, wz] = [ix * cellSize, iz * cellSize];
+      const wood = heights.biome ? standDensity(heights.biomeAt(wx, wz), wx, wz) : 0;
+      const stand = wood * (1 - walkway / count);
+      colors[v * 4] = toByte(r * shade * (1 - STAND_FLOOR[0] * stand));
+      colors[v * 4 + 1] = toByte(g * shade * (1 - STAND_FLOOR[1] * stand));
+      colors[v * 4 + 2] = toByte(b * shade * (1 - STAND_FLOOR[2] * stand));
       // Round 2: lushness in the alpha (0.5 = neutral): hollows lush, crests dry (curvature of
       // the relief over ±LUSH_SPAN_M), read by the textured shader's macro tones.
       const px = ix * cellSize;
@@ -368,6 +462,7 @@ export function buildTileArrays(
         splatA[v * 4 + k] = toByte((weights[k] as number) / count);
         splatB[v * 4 + k] = toByte((weights[k + 4] as number) / count);
       }
+      if (field > 0 && fieldShare) splatB[v * 4 + 3] = toByte(field / count);
       misc[v * 4] = toByte(snow / count);
       misc[v * 4 + 1] = toByte(ember / count);
       misc[v * 4 + 2] = toByte(Math.max(wet / count, shoreWetness(heights, ix, iz, y)));
@@ -479,6 +574,8 @@ export function tileStepFor(distance: number, detailM: number): 1 | 2 {
 
 /** Round 3: least half-width (cells) of a tile vertex's ground blend window (feathered borders). */
 const FEATHER_CELLS = 2;
+/** M4.17: how much of red, green and blue the floor of a stand of trees loses. */
+const STAND_FLOOR = [0.42, 0.56, 0.6] as const;
 /** Integer hash → [0, 1) for the feather jitter (deterministic). */
 function featherHash(x: number, z: number, salt: number): number {
   let h = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(z + 0x632be5ab, 0xc2b2ae35);
@@ -521,7 +618,12 @@ export interface FarArrays {
 export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride = 1): FarArrays {
   const { ground } = heights;
   const plan = planTerrainChannels(null);
-  const lookups = paletteLookups(ground.palette, plan);
+  const sea = seaFieldOf(ground);
+  const waterType = ground.palette.indexOf('water');
+  const sandBed = ground.palette.length;
+  const fieldType = ground.palette.indexOf('field');
+  const lookups = paletteLookups(extendedPalette(ground.palette), plan);
+  CROP_KINDS.forEach((kind, i) => setLookupColor(lookups, sandBed + 1 + i, CROP_COLORS[kind]));
   const widthM = ground.cols * ground.cellSize;
   const depthM = ground.rows * ground.cellSize;
   const spacing = (heights.field?.spacing ?? flatStepM) * Math.max(1, Math.round(stride));
@@ -576,7 +678,13 @@ export function buildFarArrays(heights: TerrainHeights, flatStepM = 16, stride =
         for (let dx = -half; dx < half; dx += sampleStep) {
           const col = Math.floor(x / ground.cellSize) + dx;
           if (col < 0 || col >= ground.cols) continue;
-          const p = ground.cells[row * ground.cols + col] as number;
+          let p = ground.cells[row * ground.cols + col] as number;
+          if (sea && p === waterType && seaBedCell(sea, col, row)) {
+            p = sandBed;
+            wet++;
+          } else if (p === fieldType) {
+            p = sandBed + cropEntry((col + 0.5) * ground.cellSize, (row + 0.5) * ground.cellSize);
+          }
           r += lookups.color[p * 3] as number;
           g += lookups.color[p * 3 + 1] as number;
           b += lookups.color[p * 3 + 2] as number;

@@ -40,6 +40,15 @@ export interface DiscoveryPresentation {
   vista: { yawDeg: number; tiltDeg: number; distanceM: number } | null;
 }
 
+/**
+ * The stones recharge: seconds left and how far they are (0–1). The ONE answer the waystone panel, the map
+ * and the pre-check of a click show (`TravelModel.rest`), so they never differ.
+ */
+export interface TravelRest {
+  readonly seconds: number;
+  readonly share: number;
+}
+
 /** What a `travel_state` changed. */
 export type TravelChange =
   | { kind: 'started'; to: string; name: string }
@@ -81,6 +90,8 @@ export class TravelModel {
   private known = false;
   private channelValue: TravelChannel | null = null;
   private cooldownUntil = 0;
+  /** Length of the running cooldown (ms): the longest rest the server reported. */
+  private cooldownTotalMs = 0;
   private nearValue: WorldGuideWaystone | null = null;
   /** The last channel target, so an arrival without `to` still names the stone. */
   private lastTarget: string | null = null;
@@ -132,6 +143,17 @@ export class TravelModel {
     return stone ? isWaystoneKnown(stone, this.waystoneIds) : false;
   }
 
+  /**
+   * M6.3: the other stones for the panel of the stone `hereId`: where one can travel first, then the
+   * undiscovered ones, each group in content order. With ten stones a small window shows only a few.
+   */
+  destinations(hereId: string): { stone: WorldGuideWaystone; known: boolean }[] {
+    const others = this.stones
+      .filter((stone) => stone.id !== hereId)
+      .map((stone) => ({ stone, known: isWaystoneKnown(stone, this.waystoneIds) }));
+    return [...others.filter(({ known }) => known), ...others.filter(({ known }) => !known)];
+  }
+
   /** Known stones in content order. */
   knownStones(): WorldGuideWaystone[] {
     return this.stones.filter((stone) => isWaystoneKnown(stone, this.waystoneIds));
@@ -152,6 +174,7 @@ export class TravelModel {
     this.known = false;
     this.channelValue = null;
     this.cooldownUntil = 0;
+    this.cooldownTotalMs = 0;
     this.respawnWatchUntil = 0;
   }
 
@@ -208,6 +231,10 @@ export class TravelModel {
   /** `travel_state` at local time `nowMs`: updates the channel and cooldown, says what changed. */
   applyTravelState(message: TravelStateMessage, nowMs: number): TravelChange {
     const wasChannel = this.channelValue;
+    this.cooldownTotalMs =
+      this.cooldownLeft(nowMs) > 0
+        ? Math.max(this.cooldownTotalMs, message.cooldownMs)
+        : message.cooldownMs;
     this.cooldownUntil = message.cooldownMs > 0 ? nowMs + message.cooldownMs : 0;
     if (message.to !== null) {
       const name = this.stoneName(message.to) ?? message.to;
@@ -240,6 +267,18 @@ export class TravelModel {
   /** Cooldown left (ms) at `nowMs`. */
   cooldownLeft(nowMs: number): number {
     return Math.max(0, this.cooldownUntil - nowMs);
+  }
+
+  /** M6.3: how far the stones have recharged at `nowMs`, 0–1 (1 = ready). */
+  recharged(nowMs: number): number {
+    if (this.cooldownTotalMs <= 0) return 1;
+    return Math.min(1, Math.max(0, 1 - this.cooldownLeft(nowMs) / this.cooldownTotalMs));
+  }
+
+  /** The running rest of the stones at `nowMs`, null when they are ready. */
+  rest(nowMs: number): TravelRest | null {
+    const left = this.cooldownLeft(nowMs);
+    return left > 0 ? { seconds: Math.ceil(left / 1000), share: this.recharged(nowMs) } : null;
   }
 
   /** Channel progress 0–1 at `nowMs` (0 without a channel). */
@@ -275,10 +314,8 @@ export class TravelModel {
     if (!near) return { key: 'error.travel_not_at_waystone' };
     if (near.id === to) return { key: 'error.travel_same' };
     if (this.channelValue) return { key: 'error.travel_busy' };
-    const left = this.cooldownLeft(nowMs);
-    if (left > 0)
-      return { key: 'error.travel_cooldown', params: { seconds: Math.ceil(left / 1000) } };
-    return null;
+    const rest = this.rest(nowMs);
+    return rest ? { key: 'error.travel_cooldown', params: { seconds: rest.seconds } } : null;
   }
 
   /** The own `dead` flag went from true to false (respawn) at `nowMs`. */

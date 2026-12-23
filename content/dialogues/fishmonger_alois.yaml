@@ -1,0 +1,14 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): every node carries the same rows (`*hub`), quest rows are drawn by the client.
+id: dialogue.fishmonger_alois
+start:
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.fishmonger_alois.first
+    options: &hub
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_food }
+      - { id: sea, kind: goto, node: sea, text_key: npc_text.fishmonger_alois.q_sea }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.fishmonger_alois.again, options: *hub }
+  sea: { text_key: npc_text.fishmonger_alois.a_sea, options: *hub }

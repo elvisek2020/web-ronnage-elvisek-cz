@@ -56,6 +56,10 @@ import {
   scatterFootprint,
   SETTLEMENTS,
   SIGNPOSTS,
+  SOUTH_MOB_AREAS,
+  SOUTH_RESPAWN_POINTS,
+  SOUTH_SIGNPOSTS,
+  SOUTH_WAYSTONES,
   STALLS,
   TOWN,
   VALLEY_BORDER_OPENINGS,
@@ -64,14 +68,20 @@ import {
   WAYSTONES,
   WORLD_MOB_AREAS,
   WORLD_SIGNPOSTS,
+  ZONE_DEPTH_M,
+  ZONE_HEIGHT_ROWS,
+  ZONE_ROWS,
+  ZONE_WIDTH_M,
   type GeneratedMap,
   type Point,
   type Rect,
 } from './index';
 import { hashInts } from './random';
+import { slopeAt, WALK_SLOPE } from './slope-rule';
 
 const repoRoot = resolve(import.meta.dirname, '../../..');
-const N = 2048; // nav cells per axis (1024 m / 0.5 m)
+const N = 2048; // nav columns, and the rows of the frozen north block (1024 m / 0.5 m)
+const ROWS_ALL = ZONE_ROWS; // nav rows of the whole zone (M6.3: 1536 m)
 const W = 512; // cells of the old valley window per axis
 
 function compile(generated: GeneratedMap): ZoneMap {
@@ -182,7 +192,7 @@ function distanceToPolyline(points: readonly Point[], p: Point): number {
 }
 
 const GREENHOLLOW_ZONE = {
-  size: { width: 1024, depth: 1024 },
+  size: { width: ZONE_WIDTH_M, depth: ZONE_DEPTH_M },
   spawn_point: PLAYER_SPAWN,
   spawns: [{ center: { x: 190, z: 62 } }],
   npcs: [{ x: 52, z: 128 }],
@@ -217,7 +227,7 @@ describe('generateGreenhollow: files', () => {
     }
   });
 
-  it('writes a valid Tiled document with zlib tile layers of 2048 x 2048 cells (M6.2)', () => {
+  it('writes a valid Tiled document with zlib tile layers of 2048 x 3072 cells (M6.3)', () => {
     expect(TiledMapSchema.safeParse(generated.map).success).toBe(true);
     const text = new TextDecoder().decode(generated.files[0]?.contents);
     expect(text.endsWith('}\n')).toBe(true);
@@ -235,7 +245,7 @@ describe('generateGreenhollow: files', () => {
       expect(layer.encoding).toBe('base64');
       expect(layer.compression).toBe('zlib');
       const raw = inflateSync(Buffer.from(layer.data as string, 'base64'));
-      expect(raw.length).toBe(N * N * 4);
+      expect(raw.length).toBe(N * ROWS_ALL * 4);
     }
   });
 
@@ -259,8 +269,8 @@ describe('generateGreenhollow: files', () => {
     const height = generated.files.find((file) => file.path === HEIGHT_IMAGE)?.contents;
     expect(height?.length).toBeLessThan(200_000); // M6.2 §3.2
     const decoded = decodeGrey16Png(height ?? new Uint8Array());
-    expect([decoded.width, decoded.height]).toEqual([257, 257]);
-    expect(Array.from(decoded.samples)).toEqual(Array.from(generated.heights.samples));
+    expect([decoded.width, decoded.height]).toEqual([257, ZONE_HEIGHT_ROWS]);
+    expect(Array.from(decoded.samples)).toEqual(Array.from(generated.south.field.samples));
   });
 
   it('keeps SCATTER_SEED of @ronnage/shared equal to hashInts(DEFAULT_SEED, 7)', () => {
@@ -375,12 +385,12 @@ describe('M6.2 §3.1: the old valley window', () => {
 });
 
 describe('generateGreenhollow: M4 layout inside the window', () => {
-  it('imports cleanly as a 1024 x 1024 m map with 0.5 m cells, a height field and biomes', () => {
+  it('imports cleanly as a 1024 x 1536 m map with 0.5 m cells, a height field and biomes', () => {
     expect(map.width_m).toBe(1024);
-    expect(map.depth_m).toBe(1024);
-    expect(map.nav).toMatchObject({ cols: N, rows: N, cell_size_m: MAP_CELL_SIZE_M });
-    expect(map.height).toMatchObject({ cols: 257, rows: 257, spacing_m: 4 });
-    expect(map.biome).toMatchObject({ cols: 128, rows: 128, cell_size_m: 8 });
+    expect(map.depth_m).toBe(ZONE_DEPTH_M);
+    expect(map.nav).toMatchObject({ cols: N, rows: ROWS_ALL, cell_size_m: MAP_CELL_SIZE_M });
+    expect(map.height).toMatchObject({ cols: 257, rows: ZONE_HEIGHT_ROWS, spacing_m: 4 });
+    expect(map.biome).toMatchObject({ cols: 128, rows: 192, cell_size_m: 8 });
     expect(map.spawns).toEqual([{ kind: 'player_spawn', name: 'market_square', x: 60, z: 140 }]);
     expect(
       map.areas.slice(0, 4).map((area) => [area.name, area.x, area.z, area.width, area.depth]),
@@ -391,7 +401,7 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
       ['rocky_slope', 170, 175, 65, 60],
     ]);
     expect(map.areas.map((area) => area.name).slice(4)).toEqual(
-      WORLD_MOB_AREAS.map((entry) => entry.name),
+      [...WORLD_MOB_AREAS, ...SOUTH_MOB_AREAS].map((entry) => entry.name),
     );
   });
 
@@ -438,16 +448,17 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
       if (!southOpen) expect(nav.blocked[(W - 1) * N + i], `south ring x ${x}`).toBe(1);
     }
     for (let i = 0; i < N; i++) {
-      for (const index of [i, (N - 1) * N + i, i * N, i * N + N - 1]) {
-        expect(nav.blocked[index]).toBe(1);
-      }
+      for (const index of [i, (ROWS_ALL - 1) * N + i]) expect(nav.blocked[index]).toBe(1);
+    }
+    for (let i = 0; i < ROWS_ALL; i++) {
+      for (const index of [i * N, i * N + N - 1]) expect(nav.blocked[index]).toBe(1);
     }
     expect(walkable(nav, 60, 132)).toBe(false); // well
   });
 
   it('blocks all water; inside the window the bridge and the ford are the only crossings', () => {
     let water = 0;
-    for (let r = 0; r < N; r++) {
+    for (let r = 0; r < ROWS_ALL; r++) {
       for (let c = 0; c < N; c++) {
         if (groundAt((c + 0.5) * 0.5, (r + 0.5) * 0.5) !== 'water') continue;
         water++;
@@ -464,7 +475,7 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
     // Only the window: the world outside connects both banks through the passes.
     const windowOnly = (cells: number[]): DecodedNav => {
       const copy: DecodedNav = { ...nav, blocked: nav.blocked.slice() };
-      for (let r = 0; r < N; r++) {
+      for (let r = 0; r < ROWS_ALL; r++) {
         for (let c = 0; c < N; c++) if (r >= W || c >= W) copy.blocked[r * N + c] = 1;
       }
       for (const index of cells) copy.blocked[index] = 1;
@@ -496,7 +507,12 @@ describe('generateGreenhollow: M4 layout inside the window', () => {
   it('places the signposts S1-S4 first, one board per label, pointing at their targets', () => {
     const signs = map.props.filter((prop) => prop.model === 'signpost');
     let i = 0;
-    for (const post of [...SIGNPOSTS, ...VALLEY_SIGNPOSTS, ...WORLD_SIGNPOSTS]) {
+    for (const post of [
+      ...SIGNPOSTS,
+      ...VALLEY_SIGNPOSTS,
+      ...WORLD_SIGNPOSTS,
+      ...SOUTH_SIGNPOSTS,
+    ]) {
       for (const board of post.boards) {
         const sign = signs[i++];
         expect(sign).toMatchObject({ x: post.at.x, z: post.at.z, scale: 1 });
@@ -582,13 +598,42 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
     const problems: string[] = [];
     checkSlopes(map, nav, (message) => problems.push(message));
     expect(problems).toEqual([]);
-    expect(MAX_WALKABLE_SLOPE).toBe(0.15);
+    expect(MAX_WALKABLE_SLOPE).toBe(0.5);
+    // M4.17: one rule for the whole zone, cell by cell: open ground is flatter than WALK_SLOPE (and its fray).
+    const field = decodeHeightField(map.height!);
+    const at = (x: number, z: number) => heightFieldAt(field, x, z);
+    const steep: string[] = [];
+    for (let r = 2; r < 2 * 1000; r++) {
+      for (let c = 2; c < nav.cols - 2; c++) {
+        if (nav.blocked[r * nav.cols + c] !== 0) continue;
+        const [x, z] = [(c + 0.5) / 2, (r + 0.5) / 2];
+        // Measured over 2 m inside one quad: a cell at the foot of a wall is flat itself.
+        if (Math.abs((x % 4) - 2) > 1 || Math.abs((z % 4) - 2) > 1) continue;
+        const slope = slopeAt({ at }, x, z);
+        if (slope > WALK_SLOPE + 0.08)
+          steep.push(`${x},${z} ${groundAt(x, z)} ${slope.toFixed(2)}`);
+      }
+    }
+    expect(
+      steep.length,
+      steep
+        .filter((_, k) => k % 40 === 0)
+        .slice(0, 20)
+        .join(' | '),
+    ).toBe(0);
   });
 
-  it('keeps every road walkable, connected to the spawn and not steeper than 0.10', () => {
+  it('keeps every road walkable, connected to the spawn and not steeper than 0.10 (0.12 at a crossing)', () => {
     const reached = floodFill(nav, cellIndexAt(nav, PLAYER_SPAWN.x, PLAYER_SPAWN.z));
     const field = decodeHeightField(map.height!);
     expect(ROAD_GRADE).toBeLessThanOrEqual(0.1);
+    /** Banks lie at the level of their water: the last metres to a bridge or a ford are a little steeper. */
+    const nearWater = (x: number, z: number) => {
+      for (let dz = -40; dz <= 40; dz += 4) {
+        for (let dx = -40; dx <= 40; dx += 4) if (groundAt(x + dx, z + dz) === 'water') return true;
+      }
+      return false;
+    };
     for (const road of ROADS) {
       let previous: { s: number; h: number } | null = null;
       let s = 0;
@@ -606,7 +651,7 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
             expect(
               grade,
               `${road.id} grade at (${x.toFixed(1)}, ${z.toFixed(1)})`,
-            ).toBeLessThanOrEqual(0.1 + 1e-9);
+            ).toBeLessThanOrEqual((grade > 0.1 && nearWater(x, z) ? 0.12 : 0.1) + 1e-9);
           }
           previous = { s: s + t, h };
         }
@@ -617,18 +662,19 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
 
   it('blocks every trunk and rock of the shared scatter, never inside the valley', () => {
     const { scatter } = generated.world;
-    expect(scatter.length).toBeGreaterThan(3000);
+    expect(scatter.length).toBeGreaterThan(2500); // M4.17: woods one can fight in (9 003 before)
     for (const tree of scatter) {
       expect(tree.x >= 256 || tree.z >= 256, `${tree.kind} ${tree.x},${tree.z}`).toBe(true);
-      for (const index of scatterFootprint(generated.canvas, tree)) {
-        expect(nav.blocked[index], `${tree.kind} at (${tree.x}, ${tree.z})`).toBe(1);
+      // M6.3: the harbour road removes scatter; the frozen north keeps every trunk.
+      for (const index of scatterFootprint(generated.north, tree)) {
+        expect(generated.north.blocked[index], `${tree.kind} at (${tree.x}, ${tree.z})`).toBe(1);
       }
     }
   });
 
   it('places one waystone prop per stone with a walkable 4 m circle; respawn points are open', () => {
     const reached = floodFill(nav, cellIndexAt(nav, PLAYER_SPAWN.x, PLAYER_SPAWN.z));
-    for (const stone of WAYSTONES) {
+    for (const stone of [...WAYSTONES, ...SOUTH_WAYSTONES]) {
       const props = map.props.filter(
         (prop) => prop.model === 'waystone' && Math.hypot(prop.x - stone.x, prop.z - stone.z) <= 1,
       );
@@ -646,8 +692,10 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
         expect(reached[index], `${stone.id} (${x}, ${z})`).toBe(1);
       }
     }
-    expect(map.props.filter((prop) => prop.model === 'waystone')).toHaveLength(WAYSTONES.length);
-    for (const point of RESPAWN_POINTS) {
+    expect(map.props.filter((prop) => prop.model === 'waystone')).toHaveLength(
+      WAYSTONES.length + SOUTH_WAYSTONES.length,
+    );
+    for (const point of [...RESPAWN_POINTS, ...SOUTH_RESPAWN_POINTS]) {
       expect(reached[cellIndexAt(nav, point.point.x, point.point.z)], point.id).toBe(1);
     }
   });
@@ -692,17 +740,18 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
     }
   });
 
-  it('keeps ember and snow blocked, boardwalks and fords walkable', () => {
+  it('keeps snow blocked, boardwalks and fords walkable, and cracks of ember open (M4.17)', () => {
     let ember = 0;
+    let openEmber = 0;
     let snow = 0;
     let crossings = 0;
-    for (let r = 0; r < N; r += 1) {
+    for (let r = 0; r < ROWS_ALL; r += 1) {
       for (let c = 0; c < N; c += 1) {
         const g = groundAt((c + 0.5) * 0.5, (r + 0.5) * 0.5);
         const blocked = nav.blocked[r * N + c];
         if (g === 'ember') {
           ember++;
-          expect(blocked).toBe(1);
+          if (blocked === 0) openEmber++;
         } else if (g === 'snow') {
           snow++;
           expect(blocked).toBe(1);
@@ -712,7 +761,8 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
         }
       }
     }
-    expect(ember).toBeGreaterThan(0);
+    expect(ember).toBeGreaterThan(1000);
+    expect(openEmber / ember).toBeGreaterThan(0.9); // the rest runs under a wall or a trunk
     expect(snow).toBeGreaterThan(0);
     expect(crossings).toBeGreaterThan(0);
   });
@@ -742,7 +792,7 @@ describe('M6.2 world rules (docs/milestones/M6.2.md §3)', () => {
 
   it('only waterfalls stand outside the zone', () => {
     const outside = map.props.filter(
-      (prop) => prop.x < 0 || prop.z < 0 || prop.x > 1024 || prop.z > 1024,
+      (prop) => prop.x < 0 || prop.z < 0 || prop.x > ZONE_WIDTH_M || prop.z > ZONE_DEPTH_M,
     );
     expect(outside.length).toBeGreaterThan(0);
     expect(outside.every((prop) => prop.model === 'waterfall')).toBe(true);

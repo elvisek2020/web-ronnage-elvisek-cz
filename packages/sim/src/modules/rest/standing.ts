@@ -35,7 +35,7 @@ export function sitDown(ctx: SimContext, entity: EntityId): void {
  * Stands a seated character up (M4.8.md §5.1): removes `Sitting`, removes its regeneration factor
  * source (factor 1), lifts the `rest` movement hold (M4.9; other holders stay) and emits exactly
  * one `rest.sit_changed {sitting: false, reason}`. No-op (false) when the entity does not exist or
- * does not sit. Internal to `rest`.
+ * does not sit. M4.17: exported for `travel.jump`, which takes a seated character along.
  */
 export function standUp(ctx: SimContext, entity: EntityId, reason: SitChangeReason): boolean {
   const { world, bus } = ctx;

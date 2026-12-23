@@ -57,4 +57,5 @@ export function subscribeQuests(bus: EventBus, ctx: SimContext): void {
     if (sitting) interruptUse(ctx, entity, 'sat');
   });
   bus.on('gm.teleported', end('cancelled'));
+  bus.on('movement.teleported', end('cancelled')); // M4.17: `travel.jump`
 }

@@ -102,6 +102,40 @@ export const DEFAULT_PROP_SIZE: Readonly<
   campfire: { width: 1.4, depth: 1.4, height: 0.8 },
   tent: { width: 3.4, depth: 3, height: 2.4 },
   waterfall: { width: 12, depth: 2, height: 30 },
+  // M6.3 (docs/milestones/M6.3.md §5): reference sizes of the town kit; map-gen writes real sizes
+  // on every building and wall. Drawn by render/town (`TOWN_PROP_MODELS`), never here.
+  town_house: { width: 9, depth: 8, height: 8 },
+  town_hall: { width: 14.5, depth: 12, height: 13 },
+  temple: { width: 18, depth: 14, height: 15 },
+  inn: { width: 14, depth: 13.5, height: 11.5 },
+  smithy: { width: 10.5, depth: 10, height: 8 },
+  warehouse: { width: 14, depth: 11.5, height: 9 },
+  shed: { width: 4, depth: 3.5, height: 3 },
+  windmill: { width: 9, depth: 9, height: 14 },
+  lighthouse: { width: 10, depth: 10, height: 26 },
+  town_wall: { width: 12, depth: 1.8, height: 6 },
+  town_gate: { width: 10, depth: 4, height: 9 },
+  round_tower: { width: 8, depth: 8, height: 10 },
+  quay_wall: { width: 12, depth: 1.5, height: 3.5 },
+  fountain: { width: 5.2, depth: 5.2, height: 4.5 },
+  market_stall: { width: 3, depth: 2, height: 2.6 },
+  lamp_post: { width: 0.4, depth: 0.4, height: 3.2 },
+  garden_bed: { width: 4, depth: 1.6, height: 0.5 },
+  hedge: { width: 4, depth: 0.8, height: 1.1 },
+  planter: { width: 1, depth: 1, height: 0.9 },
+  clothes_line: { width: 5, depth: 0.3, height: 4 },
+  crane: { width: 3, depth: 6, height: 8 },
+  boat: { width: 2, depth: 5.5, height: 1.4 },
+  bollard: { width: 0.5, depth: 0.5, height: 0.8 },
+  net_rack: { width: 4, depth: 0.8, height: 2 },
+  salt_pan: { width: 11.5, depth: 12.5, height: 0.3 },
+  hay_stack: { width: 2.6, depth: 2.6, height: 2.4 },
+  wagon: { width: 2, depth: 4, height: 1.8 },
+  bench: { width: 1.8, depth: 0.6, height: 0.9 },
+  clutter: { width: 1.6, depth: 1.2, height: 1.1 },
+  shop_sign: { width: 0.9, depth: 0.2, height: 0.9 },
+  shipwreck: { width: 8, depth: 22, height: 7 },
+  rubble: { width: 14, depth: 10, height: 3 },
 };
 
 /**
@@ -681,12 +715,18 @@ export function propPrimitives(prop: MapProp, index: number): PropPart[] {
   }
 }
 
+/** A `dock` from this height on is a pier to walk on (m). */
+const PIER_M = 0.5;
+
 /**
  * M6.2: base height of a sized prop. Bridges rest on the higher of their two ends (the road on
  * both banks; 0 in the flat valley, as before), everything else stands on the ground under its
  * centre, sunk by `PROP_SINK_M`.
  */
 export function propBaseY(prop: MapProp, heightAt: HeightAt): number {
+  // M4.17: one walks on the boards of a pier, not in them; low planks at a bank only lie there.
+  if (prop.model === 'dock' && sizeOf(prop).height >= PIER_M)
+    return heightAt(prop.x, prop.z) - sizeOf(prop).height;
   if (prop.model !== 'bridge') return heightAt(prop.x, prop.z) - PROP_SINK_M;
   const half = (sizeOf(prop).width / 2) * 0.9;
   const dx = Math.cos(prop.rot) * half;

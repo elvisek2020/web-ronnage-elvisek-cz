@@ -16,23 +16,24 @@ Nízká kvalita zůstává levná (lineární mlha, jednoduchá obloha, bez post
 
 ## Soubory
 
-| Oblast             | Soubor (`apps/client/src/render/`)                                                                                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kontrakt           | `atmosphere/types.ts` – `Atmosphere`, `AtmosphereUniforms`, `AtmosphereState` (W4 přidal `post`, `dynamic`, `setAnimationTime`, `setPixelScale`)                                   |
-| Továrna            | `atmosphere/atmosphere.ts` – `createAtmosphere(scene, environment, visuals?)`, `atmosphereOf(scene)`, `REFERENCE_FOG_FAR_M`                                                        |
-| Výchozí vzhled     | `atmosphere/baseline.ts` – vzhled M4.3.1 (pevné slunce, lineární mlha), když build nemá `visuals.atmosphere` (testy, starší balíčky)                                               |
-| Denní cyklus       | `atmosphere/day-cycle.ts` – dráha slunce a měsíce, interpolace klíčových snímků (čisté)                                                                                            |
-| Čas a počasí       | `atmosphere/world-time.ts` – `timeOfDayAt`, `weatherAt`, `dayPhaseOf` (čisté)                                                                                                      |
-| Nálady a počasí    | `atmosphere/moods.ts` – `biomeSamplerOf`, `moodWeights`, `blendMoods`, `WEATHER_LOOKS`, `blendWeather` (čisté)                                                                     |
-| Mlha a stíny mraků | `atmosphere/height-fog.ts` – globální úprava shader chunků `fog_*` a `lights_fragment_begin`, sdílené uniformy, `CLOUD_SHADOW_GLSL`, CPU dvojčata `heightFogAmount`, `scatterLobe` |
-| Obloha             | `atmosphere/sky-dome.ts` – kopule: přechod, slunce, měsíc, hvězdy, mraky (jedno kreslicí volání)                                                                                   |
-| Částice            | `atmosphere/particles.ts` – okolní částice (Points) a pruhy deště a světelné paprsky (instancované čtverce), celkem dvě volání                                                     |
-| Noční světla       | `atmosphere/night-lights.ts` – `registerNightLight`, fond skutečných bodových světel, záře spritů                                                                                  |
-| Tónování a LUT     | `atmosphere/tone.ts` (CPU dvojčata tone mapperů a jejich inverze), `atmosphere/grade-lut.ts` (LUT generovaná v kódu)                                                               |
-| Postprocessing     | `atmosphere/post.ts` – `createPostPipeline` (EffectComposer, UnrealBloom, SMAA, FXAA, vlastní GradeOutput), napojený v `renderer.ts`                                               |
-| Kamera             | `camera-rig.ts` – `setGround` (cíl na terénu, kamera aspoň 1,5 m nad zemí), `playVista`, `advance`                                                                                 |
-| Obsah              | `content/visuals/atmosphere.yaml` (`AtmosphereSchema`, `packages/content-schema/src/atmosphere.ts`), kvalita v `settings/quality.ts`                                               |
-| Testy              | `atmosphere/*.test.ts`, `camera-rig.test.ts`, `settings/quality.test.ts`; testovací dvojník obsahu `atmosphere/fake-atmosphere.ts`                                                 |
+| Oblast                 | Soubor (`apps/client/src/render/`)                                                                                                                                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kontrakt               | `atmosphere/types.ts` – `Atmosphere`, `AtmosphereUniforms`, `AtmosphereState` (W4 přidal `post`, `dynamic`, `setAnimationTime`, `setPixelScale`)                                   |
+| Továrna                | `atmosphere/atmosphere.ts` – `createAtmosphere(scene, environment, visuals?)`, `atmosphereOf(scene)`, `REFERENCE_FOG_FAR_M`                                                        |
+| Výchozí vzhled         | `atmosphere/baseline.ts` – vzhled M4.3.1 (pevné slunce, lineární mlha), když build nemá `visuals.atmosphere` (testy, starší balíčky)                                               |
+| Denní cyklus           | `atmosphere/day-cycle.ts` – dráha slunce a měsíce, interpolace klíčových snímků (čisté)                                                                                            |
+| Čas a počasí           | `atmosphere/world-time.ts` – `timeOfDayAt`, `weatherAt`, `dayPhaseOf` (čisté)                                                                                                      |
+| Nálady a počasí        | `atmosphere/moods.ts` – `biomeSamplerOf`, `moodWeights`, `blendMoods`, `WEATHER_LOOKS`, `blendWeather` (čisté)                                                                     |
+| Den a noc kraje (M6.3) | `atmosphere/region-day.ts` – `createRegionDay`, `regionDayShare`, `regionNightShare`, `regionSunsetShare`: nepovinné `moods.<kraj>.day`, `.night` a `.sunset`                      |
+| Mlha a stíny mraků     | `atmosphere/height-fog.ts` – globální úprava shader chunků `fog_*` a `lights_fragment_begin`, sdílené uniformy, `CLOUD_SHADOW_GLSL`, CPU dvojčata `heightFogAmount`, `scatterLobe` |
+| Obloha                 | `atmosphere/sky-dome.ts` – kopule: přechod, slunce, měsíc, hvězdy, mraky (jedno kreslicí volání)                                                                                   |
+| Částice                | `atmosphere/particles.ts` – okolní částice (Points) a pruhy deště a světelné paprsky (instancované čtverce), celkem dvě volání                                                     |
+| Noční světla           | `atmosphere/night-lights.ts` – `registerNightLight`, fond skutečných bodových světel, záře spritů                                                                                  |
+| Tónování a LUT         | `atmosphere/tone.ts` (CPU dvojčata tone mapperů a jejich inverze), `atmosphere/grade-lut.ts` (LUT generovaná v kódu)                                                               |
+| Postprocessing         | `atmosphere/post.ts` – `createPostPipeline` (EffectComposer, UnrealBloom, SMAA, FXAA, vlastní GradeOutput), napojený v `renderer.ts`                                               |
+| Kamera                 | `camera-rig.ts` – `setGround` (cíl na terénu, kamera aspoň 1,5 m nad zemí), `playVista`, `advance`                                                                                 |
+| Obsah                  | `content/visuals/atmosphere.yaml` (`AtmosphereSchema`, `packages/content-schema/src/atmosphere.ts`), kvalita v `settings/quality.ts`                                               |
+| Testy                  | `atmosphere/*.test.ts`, `camera-rig.test.ts`, `settings/quality.test.ts`; testovací dvojník obsahu `atmosphere/fake-atmosphere.ts`                                                 |
 
 ## Denní cyklus
 
@@ -42,6 +43,26 @@ Nízká kvalita zůstává levná (lineární mlha, jednoduchá obloha, bez post
   měsíc je přesně naproti. Klíčové snímky v YAML (noc, předúsvit, úsvit, ráno, poledne, zlatá
   hodinka, západ, soumrak) se interpolují s vyhlazením (smoothstep), barvy lineárně v lineárním
   RGB.
+- **Vlastní noc kraje (M6.3):** nepovinné `night` nálady (`harbor_vale`, od M4.17 `dusk_forest` a `alder_wood`: silnější výplň, aby tmavý tvor nesplynul se zemí) nahradí barvu měsíce, polokoule
+  a oblohy a ztlumí je (`moon_gain`, `hemisphere_gain`), naplno od 0,795 do 0,2. Přístav je tmavší a modrozelený
+  místo levandulového, takže obraz nesou lampy a okna.
+- **Vlastní západ kraje (M6.3):** nepovinné `sunset` nálady (dnes jen `harbor_vale`) dá mezi zlatou hodinkou
+  a soumrakem broskvový obzor (zrcadlí ho i moře), teplejší a silnější výplň stinných stran a slabší vinětu
+  (`regionSunsetShare`: nástup 0,68–0,718, konec 0,738–0,756). `exposure` a `*_gain` násobí, barvy nahrazují.
+- **Světlušky (M6.3):** na pobřeží svítí jen nad zelenou zemí (`world/firefly-ground.ts` → `setFireflyMask`,
+  textura 4 m na bod), nikdy nad mořem, dlažbou a pláží; v dešti zhasnou všude. Starý svět severně od z 1024 masku nemá.
+- **Vlastní den kraje (M6.3):** nálada smí mít nepovinné `day` (`harbor_vale`, od M4.17 oba lesy: slabší slunce, silnější světlo ve stínu): bělejší slunce,
+  modřejší obloha, silnější výplň polokoule, řidší mlha, slabší viněta a chladnější tónování. Prolíná
+  se po východu (0,265–0,34) a mizí před zlatou hodinou (0,655–0,71), takže svítání, západ a noc zůstávají
+  společné; přes hranici kraje plyne jako nálada. `exposure`, `sun_gain`, `fog` a `saturation` násobí,
+  ostatní hodnoty nahrazují.
+- **Opar z výšky (M6.3, `overlook.ts`):** kamera nad pobřežím ve výšce 60–130 m ubírá hustotu mlhy a vzdušnou
+  perspektivu, na vysoké kvalitě na 80 %, na předvolbách s kratší mlhou na 50 %. Letecký pohled na Kotvín byl celý v oparu.
+- **Čistý vzduch na nízké kvalitě (M6.3):** lineární mlha se podle hustoty kraje oddaluje (`linearFogReach`).
+  Pod násobkem 0,45 roste rychleji, až na trojnásobek (660 m), aby byl z průsmyku vidět záliv i maják;
+  `renderer.ts` kvůli tomu posune i dohled kamery. Kraje s 0,45 a víc mají dohled jako dřív.
+- Záře lamp (`glowStrength` v `night-lights.ts`) se kreslí až od 10 % nočních světel; dřív byla na nízké
+  kvalitě vidět i odpoledne.
 - Expozice = `environment.lighting.exposure` × max(`night_exposure_floor`, expozice snímku ×
   expozice nálady × počasí). Noc má vlastní vyšší expozici, takže zůstává čitelná.
 - Stínové (směrové) světlo sleduje slunce, nikdy ale neklesne pod 7° (stíny se nenatáhnou do
@@ -89,6 +110,10 @@ mlha míchá až po tone mappingu a kopule se netónuje, takže se ukazují dosl
 atmosféra proto posílá `inverseToneMap(barva, expozice)` (`tone.ts`, diagonální Newtonova
 iterace nad CPU dvojčaty ACES/Neutral). Stejná paleta tak platí pro všechny předvolby a obzor
 kopule navazuje na plně zamlžený terén bez švu.
+
+**Oprava M6.3:** `inverseToneMap` má pro ACES uzavřený vzorec (`inverseAces` v `tone.ts`). Dřívější Newtonova
+iterace se u sytě modrých odstínů blízko stropu 0,93 někdy rozběhla: obzor v luzích v sedm ráno skočil
+z modré 1,5 na 50 a obarvil moře, opar a bloom do fialova. Kde iterace dřív došla do cíle, vychází totéž.
 
 ## Obloha
 
@@ -148,6 +173,9 @@ cestovní kámen je chladný zdroj (runy osvětlí v noci náměstí, `landmarks
 mají modrý měsíc `#7088c8`, silnější výplň polokoule a `night_exposure_floor` 1,0, takže stinné
 strany drží ~15 % albeda.
 
+M6.3: záře spritu končí na okraji nulou (kolem blízké lampy byl vidět kroužek). Lampy Kotvína, odlesky na
+vodě a maják popisuje [client-town-life.md](client-town-life.md).
+
 ## Probuzení cestovního kamene
 
 `Atmosphere.playAwakening(x, y, z, holdAtS?)` přehraje 3,6 s dlouhý tyrkysový záblesk: sloup
@@ -187,6 +215,8 @@ všechny průchody).
   od 0 u cíle po 1,5 m u kamery, jinak by kamera skončila u nohou postavy), a kamera vždy aspoň
   1,5 m nad zemí. Bez `setGround` se chová jako dřív (rovný svět). Ve hře ho volá konstruktor
   `WorldView`, v režimu fotografie `photo-mode.ts`.
+- `CameraRig.setView(lookDeg, tiltDeg, distanceM)` (M6.3): pohled po příchodu ke kameni, rovnou a natrvalo
+  jako vlastní pohled hráče ([client-travel.md](client-travel.md)).
 - `CameraRig.playVista(yawDeg, tiltDeg, distanceM, seconds)`: vyhlídka při objevu oblasti
   `vista` (volá W5); 1,4 s náběh, výdrž, 1,6 s návrat. Natočení a přiblížení hráče běží pod ním
   dál a po skončení platí. `advance(dtS)` volá renderer každý snímek. `cancelVista()` volá

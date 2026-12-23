@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   bearingTo,
-  circleToWorld,
   clampToRadius,
   clampToZone,
   headingOnScreen,
@@ -74,21 +73,6 @@ describe('round view', () => {
 
   it('projects metres to pixels around the centre', () => {
     expect(projectToCircle(view, 110, 40)).toEqual({ sx: 20, sy: -20 });
-  });
-
-  it('maps a click back to the world, ignoring clicks outside the circle', () => {
-    expect(circleToWorld(view, 20, -20)).toEqual({ x: 110, z: 40 });
-    expect(circleToWorld(view, 79, 0)).not.toBeNull();
-    expect(circleToWorld(view, 60, 60)).toBeNull();
-    expect(circleToWorld({ ...view, radiusPx: 0 }, 0, 0)).toBeNull();
-  });
-
-  it('round-trips with rotation', () => {
-    const turned = { ...view, bearing: 2.1 };
-    const p = projectToCircle(turned, 87, 61);
-    const back = circleToWorld(turned, p.sx, p.sy);
-    close(back?.x ?? NaN, 87);
-    close(back?.z ?? NaN, 61);
   });
 
   it('clamps far marks onto the rim', () => {

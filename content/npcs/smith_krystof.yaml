@@ -1,0 +1,18 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.smith_krystof
+name_key: npc.smith_krystof.name
+role: weaponsmith
+role_key: npc.smith_krystof.role
+look:
+  outfit: peasant
+  color: '#4d545d'
+  legs: '#3a3632'
+  wear:
+    - { piece: apron, color: '#5e3f28' }
+  appearance:
+    { body: sturdy, skin: tan, hair: none, hair_color: black, beard: full, outfit_color: slate }
+  weapon: asset.weapon_war_hammer
+idle: fold_arms
+kit: smithy
+dialogue: dialogue.smith_krystof
+shop: shop.port_weapons

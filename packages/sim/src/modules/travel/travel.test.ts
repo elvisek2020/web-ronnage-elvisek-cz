@@ -18,7 +18,7 @@ import { COMBAT_COMMANDS } from '../combat';
 import { DISCOVERY_COMMANDS } from '../discovery';
 import { GM_COMMANDS } from '../gm';
 import { MOVEMENT_COMMANDS } from '../movement';
-import { REST_COMMANDS } from '../rest';
+import { isSitting, REST_COMMANDS } from '../rest';
 import { isWalkable, navGridFor, Position } from '../spatial';
 import { Mob } from '../spawn';
 import { applyDamage, markInCombat, VITALS_COMMANDS } from '../vitals';
@@ -27,6 +27,7 @@ import {
   LastDeath,
   TRAVEL_COMMANDS,
   TRAVEL_ERRORS,
+  TRAVEL_JUMP_ERRORS,
   TravelChannel,
   TravelCooldown,
   travelStateOf,
@@ -320,6 +321,81 @@ describe('travel: interrupts', () => {
     expect(run(sim, travel(hero, 'east')).result).toEqual({ ok: true });
     const { events } = run(sim, cmd(COMBAT_COMMANDS.attack, hero, { entityId: mob }));
     expectEnded(events, hero, 'action');
+  });
+});
+
+describe('travel.jump (M4.17, staff)', () => {
+  const jump = (entity: EntityId, to: unknown, actor: EntityId | null = null): Command =>
+    cmd(TRAVEL_COMMANDS.jump, actor, { entity, to });
+
+  it('checks in the order of TRAVEL_JUMP_ERRORS', () => {
+    const sim = createWorldTestSimulation();
+    const hero = heroAtHome(sim);
+    const reason = (command: Command) => {
+      const { result } = run(sim, command);
+      return result?.ok === false ? result.reason : 'ok';
+    };
+    expect(reason(jump(hero, 'east', hero))).toBe('forbidden');
+    expect(reason(jump(hero, 'East!'))).toBe('invalid_payload');
+    expect(reason(jump(9999, 'east'))).toBe('not_found');
+    expect(reason(jump(hero, 'atlantis'))).toBe('unknown');
+    applyDamage(contextOf(sim), hero, 100_000, null);
+    expect(reason(jump(hero, 'east'))).toBe('dead');
+    const off = createWorldTestSimulation({ world: null });
+    const other = spawnWorldPlayer(off, 'char-b', { x: 21, z: 21 });
+    expect(run(off, jump(other, 'east')).result).toEqual({ ok: false, reason: 'disabled' });
+    expect(Object.keys(TRAVEL_JUMP_ERRORS)).toEqual([
+      'forbidden',
+      'invalid_payload',
+      'not_found',
+      'disabled',
+      'unknown',
+      'dead',
+      'blocked',
+    ]);
+  });
+
+  it('lands beside an undiscovered stone from anywhere, in combat, without a cooldown', () => {
+    const sim = createWorldTestSimulation();
+    const hero = spawnWorldPlayer(sim, 'char-a', { x: 60, z: 60 });
+    markInCombat(contextOf(sim), hero);
+    for (const to of ['east', 'south', 'east']) {
+      const { result, events } = run(sim, jump(hero, to));
+      expect(result).toEqual({ ok: true });
+      const stone = sim.content.zones['zone.test_world']?.waystones?.find((s) => s.id === to);
+      const at = sim.world.require(hero, Position);
+      const metres = dist(at, stone ?? { x: 0, z: 0 });
+      expect(metres).toBeGreaterThan(1.4);
+      expect(metres).toBeLessThan(4.6);
+      expect(isWalkable(navGridFor(sim.content, 'zone.test_world'), at.x, at.z)).toBe(true);
+      expect(ofType(events, 'movement.teleported')[0]?.payload.reason).toBe('jump');
+      expect(ofType(events, 'travel.ended')).toEqual([]);
+    }
+    expect(sim.world.has(hero, TravelCooldown)).toBe(false);
+  });
+
+  it('ends an own channel, a walk and sitting, and leaves a running cooldown alone', () => {
+    const sim = createWorldTestSimulation();
+    const hero = heroAtHome(sim);
+    run(sim, travel(hero, 'south'));
+    const ended = run(sim, jump(hero, 'east')).events;
+    expect(ofType(ended, 'travel.ended').map((e) => e.payload.reason)).toEqual(['cancelled']);
+    expect(isTravelling(sim.world, hero)).toBe(false);
+
+    const walk = run(sim, cmd(MOVEMENT_COMMANDS.moveTo, hero, { x: 150, z: 30 }));
+    expect(walk.result).toEqual({ ok: true });
+    expect(ofType(run(sim, jump(hero, 'home')).events, 'movement.stopped')).toHaveLength(1);
+    const landed = { ...sim.world.require(hero, Position) };
+    runTicks(sim, 5);
+    expect(sim.world.require(hero, Position)).toEqual(landed);
+
+    run(sim, cmd(REST_COMMANDS.sit, hero, { sit: true }));
+    expect(run(sim, jump(hero, 'east')).result).toEqual({ ok: true });
+    expect(isSitting(sim.world, hero)).toBe(false);
+
+    sim.world.add(hero, TravelCooldown, { untilMs: 1e9 });
+    expect(run(sim, jump(hero, 'home')).result).toEqual({ ok: true });
+    expect(sim.world.get(hero, TravelCooldown)).toEqual({ untilMs: 1e9 });
   });
 });
 

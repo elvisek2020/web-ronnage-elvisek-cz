@@ -106,8 +106,8 @@ mrtvolou, `preferLootHit`; předmět úkolu M6.1 k tomu rozhoduje `preferObjectH
   `/vstat`). Rozhoduje server (sim `rest` drží pohyb přes `movement` `MoveHold`); klient jen
   neposílá zbytečné záměry. „Sedí kvůli pohybu“ = `seatedForMovement(sitState, standPending)`:
   poslední `sit_state` říká sedí a od té doby neodešlo vstání (příkazy mají na serveru pořadí,
-  takže klik hned po `V` je platná dvojice vstát → jdi a nesmí se zablokovat). Pak klik na zem ani
-  na minimapu nepošle `move_to` a neukáže značku, řízení klávesami je vypnuté
+  takže klik hned po `V` je platná dvojice vstát → jdi a nesmí se zablokovat). Pak klik na zem
+  (ani v super režimu do atlasu) nepošle `move_to` a neukáže značku, řízení klávesami je vypnuté
   (`SteerController.update({enabled: false})`: žádný `steer`, žádná predikce, žádné cukání).
   Útok (klik na tvora, slot 1) a sebrání kořisti (`F`, klik na kořist i popisek, pravé
   tlačítko) klient posílá dál, dosah zná jen server: útok na tvora v dosahu a dovednost postavu

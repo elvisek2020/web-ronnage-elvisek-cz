@@ -9,7 +9,8 @@ import { buildRingArrays, buildRingForest, ringHeight } from './mountain-ring';
 import { createReliefFieldAt, reliefWeightAt, reliefWeights, terraced } from './rock-relief';
 import { treeScale } from './scatter-layer';
 import { createTerrainHeights } from './terrain-heights';
-import { softShoreDepth, shoreField } from './water-surfaces';
+import { softWater } from './shore-soft';
+import { softShoreDepth } from './water-surfaces';
 import { softNormals } from './vegetation-models';
 import { IcosahedronGeometry } from 'three';
 
@@ -104,7 +105,7 @@ describe('round 2 shoreline and vegetation helpers', () => {
     expect(softShoreDepth(0.3)).toBeLessThan(0);
     expect(softShoreDepth(1)).toBeCloseTo(1, 6);
     const heights = createTerrainHeights(hillsScene());
-    const soft = shoreField(heights);
+    const soft = softWater(heights.ground);
     const cols = heights.ground.cols;
     // Middle of the 3-cell stream (x 31) is water-ish, far land is 0.
     expect(soft[60 * cols + 31]!).toBeGreaterThan(0.6);

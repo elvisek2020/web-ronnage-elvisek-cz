@@ -370,7 +370,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
 - Soubory:
-  - `game/icons/item/` (počet obrázků: 127)
+  - `game/icons/item/` (počet obrázků: 129)
   - `game/icons/skill/` (počet obrázků: 16)
   - `game/icons/ui/` (počet obrázků: 11)
 
@@ -379,7 +379,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-portraits.txt`
 - Soubory:
-  - `game/portraits/` (počet obrázků: 24)
+  - `game/portraits/` (počet obrázků: 38)
 
 ### Povrchy oken rozhovoru a obchodu – RonnAge
 

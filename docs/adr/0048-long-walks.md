@@ -4,6 +4,8 @@
 - **Datum:** 2026-12-23
 - **Mění:** ADR [0008](0008-fair-path-search.md) (hierarchická mřížka tam byla odložená) a ADR
   [0012](0012-partial-paths-client-movement.md) (zkrácená cesta `partial`)
+- **Mění ho:** ADR [0061](0061-maps-for-looking.md) (M4.17): kliknutí do minimapy a atlasu už postavu neposílá, dlouhé cesty
+  platí pro kliknutí na zem a pro super režim
 - **Navazuje na:** ADR [0016](0016-running.md) (přečasování cesty), ADR
   [0038](0038-world-scale-coordinates.md) (velikost světa)
 - **Specifikace:** [docs/milestones/M4.15.md](../milestones/M4.15.md) §7

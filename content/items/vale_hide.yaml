@@ -1,0 +1,8 @@
+# M6.3: regional material of harbor_vale (docs/milestones/M6.3.md §8.3).
+id: item.vale_hide
+name_key: item.vale_hide.name
+type: material
+rarity: common
+icon: pelt
+price: 26
+stackable: true

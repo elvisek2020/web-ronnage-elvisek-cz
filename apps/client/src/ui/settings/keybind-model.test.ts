@@ -3,6 +3,7 @@ import {
   defaultBindings,
   findConflicts,
   keySet,
+  m416Bindings,
   KEY_ACTIONS,
   FIXED_CONTROLS,
 } from '../../input/keymap';
@@ -56,7 +57,7 @@ describe('controls and interface updates (M4.5)', () => {
     const classic = withKeySet(changed, 'classic');
     expect(classic.controls.alwaysRun).toBe(false);
     expect(classic.controls.bindings).toEqual({
-      ...defaultBindings(),
+      ...m416Bindings(),
       run_hold: ['ShiftLeft', 'ShiftRight'],
       attack: ['KeyF', null],
       pickup: ['KeyG', null],

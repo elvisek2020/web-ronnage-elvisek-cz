@@ -1,26 +1,18 @@
 /**
  * M6.2 water layer (docs/milestones/M6.2.md §10.5): the lake, rivers and the valley stream as one
- * surface at their real levels, the ford surfaces and the stepping stones. Shader water on
+ * surface at their real levels, with the stones of the fords (`ford-slabs.ts`). Shader water on
  * `waterDetail` presets (flowing along each river, fresnel sky, sun glitter, rain rings), plain
- * translucent water otherwise. Waterfalls are `waterfalls.ts`.
+ * translucent water otherwise. Waterfalls are `waterfalls.ts`. M6.3: blocks that touch the open sea
+ * use the sea variant of the shader (swell, surf, whitecaps); beyond the zone `sea.ts` continues it.
  */
-import type { EnvironmentVisuals } from '@ronnage/content-schema';
-import {
-  DodecahedronGeometry,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshLambertMaterial,
-  Quaternion,
-  Vector3,
-  type Material,
-} from 'three';
+import type { EnvironmentVisuals, MapProp } from '@ronnage/content-schema';
+import { Group, Mesh, type Box3, type Material } from 'three';
 import type { AtmosphereUniforms } from '../atmosphere';
-import { fordStones } from '../terrain';
-import { FORD_BED_Y } from './ground-palette';
+import { createFordSlabs } from './ford-slabs';
+import { seaFieldOf } from './sea-field';
+import type { ScreenBox } from './ridge-screen';
 import type { TerrainHeights } from './terrain-heights';
-import { buildFordArrays, buildWaterBlocks, waterGeometryOf } from './water-surfaces';
+import { buildWaterBlocks, waterGeometryOf } from './water-surfaces';
 
 /** Edge of one water block in ground cells (256 m at 1 m cells). */
 const WATER_BLOCK_CELLS = 256;
@@ -42,14 +34,20 @@ export interface WaterLayerQuality {
 export interface WaterLayer {
   readonly group: Group;
   setQuality(quality: WaterLayerQuality): void;
-  /** Once per frame: advances the ripples (animated presets only). */
-  update(): void;
+  /**
+   * Once per frame: advances the ripples (animated presets only). M6.3: `hidden` tells whether a box
+   * lies behind the border ridge; blocks there are not drawn.
+   */
+  update(hidden?: (box: ScreenBox) => boolean): void;
   dispose(): void;
 }
 
-const stoneMaterial = new MeshLambertMaterial({ color: 0x9a968c, flatShading: true });
-/** Flattened stepping stone of radius 1 (scaled per instance), its base at y = 0. */
-const stoneGeometry = new DodecahedronGeometry(1, 0).scale(1, 0.32, 1).translate(0, 0.2, 0);
+function boxOf(mesh: Mesh): ScreenBox {
+  const { geometry } = mesh;
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox as Box3;
+  return { x0: min.x, x1: max.x, z0: min.z, z1: max.z, top: max.y };
+}
 
 export function createWaterLayer(
   heights: TerrainHeights,
@@ -57,59 +55,41 @@ export function createWaterLayer(
     readonly uniforms: AtmosphereUniforms;
     readonly environment: EnvironmentVisuals | null;
     readonly flowMps: number;
+    /** Map props: standing stones beside a ford get a ribbon. */
+    readonly props?: readonly MapProp[];
   },
 ): WaterLayer {
   const group = new Group();
   group.name = 'water:world';
   // Water in 256 m blocks: frustum culling keeps the lake out of the budget when it is behind.
-  const waters = buildWaterBlocks(heights, WATER_BLOCK_CELLS).map(
-    (arrays) => new Mesh(waterGeometryOf(arrays)),
-  );
-  const fordArrays = buildFordArrays(heights);
-  const ford = fordArrays ? new Mesh(waterGeometryOf(fordArrays)) : null;
-  for (const [mesh, name] of [
-    ...waters.map((mesh) => [mesh, 'water:surface'] as const),
-    [ford, 'water:ford'] as const,
-  ]) {
-    if (!mesh) continue;
-    mesh.name = name;
+  const seaField = seaFieldOf(heights.ground);
+  const seaBlocks = new Set<Mesh>();
+  const waters = buildWaterBlocks(heights, WATER_BLOCK_CELLS, seaField).map((arrays) => {
+    const mesh = new Mesh(waterGeometryOf(arrays));
+    if (arrays.seas) seaBlocks.add(mesh);
+    return mesh;
+  });
+  const boxes = waters.map(boxOf);
+  for (const mesh of waters) {
+    mesh.name = 'water:surface';
     mesh.renderOrder = 1;
     mesh.receiveShadow = true;
     group.add(mesh);
   }
 
-  const stones = fordStones(heights.ground);
-  let stoneMesh: InstancedMesh | null = null;
-  if (stones.length > 0) {
-    stoneMesh = new InstancedMesh(stoneGeometry, stoneMaterial, stones.length);
-    stoneMesh.name = 'water:ford_stones';
-    const matrix = new Matrix4();
-    const rotation = new Quaternion();
-    const up = new Vector3(0, 1, 0);
-    stones.forEach((stone, i) => {
-      rotation.setFromAxisAngle(up, stone.yaw);
-      const base = Math.min(
-        heights.groundAt(stone.x, stone.z),
-        heights.fieldAt(stone.x, stone.z) + FORD_BED_Y,
-      );
-      matrix.compose(
-        new Vector3(stone.x, base, stone.z),
-        rotation,
-        new Vector3(stone.radius, stone.radius, stone.radius),
-      );
-      stoneMesh?.setMatrixAt(i, matrix);
-    });
-    stoneMesh.instanceMatrix.needsUpdate = true;
-    stoneMesh.castShadow = true;
-    stoneMesh.receiveShadow = true;
-    stoneMesh.computeBoundingSphere();
-    group.add(stoneMesh);
-  }
+  const slabs = createFordSlabs(heights, options.props);
+  if (slabs) group.add(slabs.group);
 
   const detail = options.environment?.water_detail ?? DEFAULT_WATER_DETAIL;
-  const plainWater = createPlainWaterMaterial(false);
-  const plainFord = createPlainWaterMaterial(true);
-  let shader: { water: WorldWaterMaterial; ford: WorldWaterMaterial; lite: boolean } | null = null;
+  // M6.3: a zone with a sea takes the plain look that darkens at night on the coast.
+  const coast = seaField ? { uniforms: options.uniforms } : null;
+  const plainWater = createPlainWaterMaterial(coast);
+  const plainSea = coast ? createPlainWaterMaterial({ ...coast, sea: true }) : plainWater;
+  let shader: {
+    water: WorldWaterMaterial;
+    sea: WorldWaterMaterial | null;
+    lite: boolean;
+  } | null = null;
   let quality: WaterLayerQuality = { waterAnimated: false };
   let frozenTime: number | null = null;
 
@@ -118,7 +98,7 @@ export function createWaterLayer(
     const lite = quality.postProcessing !== undefined && quality.postProcessing !== 'full';
     if (shader && shader.lite !== lite) {
       shader.water.dispose();
-      shader.ford.dispose();
+      shader.sea?.dispose();
       shader = null;
     }
     if (useShader) {
@@ -126,22 +106,25 @@ export function createWaterLayer(
         water: createWorldWaterMaterial(detail, {
           uniforms: options.uniforms,
           flowMps: options.flowMps,
-          ford: false,
           lite,
         }),
-        ford: createWorldWaterMaterial(detail, {
-          uniforms: options.uniforms,
-          flowMps: options.flowMps,
-          ford: true,
-          lite,
-        }),
+        sea:
+          seaBlocks.size > 0
+            ? createWorldWaterMaterial(detail, {
+                uniforms: options.uniforms,
+                flowMps: options.flowMps,
+                lite,
+                sea: true,
+              })
+            : null,
         lite,
       };
     }
     const waterMaterial: Material = useShader && shader ? shader.water.material : plainWater;
-    const fordMaterial: Material = useShader && shader ? shader.ford.material : plainFord;
-    for (const water of waters) water.material = waterMaterial;
-    if (ford) ford.material = fordMaterial;
+    const seaMaterial: Material = useShader ? (shader?.sea?.material ?? waterMaterial) : plainSea;
+    for (const water of waters) {
+      water.material = seaBlocks.has(water) ? seaMaterial : waterMaterial;
+    }
   };
   apply();
 
@@ -157,20 +140,20 @@ export function createWaterLayer(
       frozenTime = quality.waterAnimated ? null : (frozenTime ?? options.uniforms.uTime.value);
       apply();
     },
-    update() {
+    update(hidden) {
+      if (hidden) waters.forEach((mesh, i) => (mesh.visible = !hidden(boxes[i] as ScreenBox)));
       if (!shader) return;
       const seconds = frozenTime ?? options.uniforms.uTime.value;
       shader.water.setTime(seconds);
-      shader.ford.setTime(seconds);
+      shader.sea?.setTime(seconds);
     },
     dispose() {
       for (const water of waters) water.geometry.dispose();
-      ford?.geometry.dispose();
-      stoneMesh?.dispose();
+      slabs?.dispose();
       plainWater.dispose();
-      plainFord.dispose();
+      plainSea.dispose();
       shader?.water.dispose();
-      shader?.ford.dispose();
+      shader?.sea?.dispose();
       group.removeFromParent();
     },
   };

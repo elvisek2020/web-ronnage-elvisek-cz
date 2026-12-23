@@ -21,6 +21,7 @@
  * - `ui=atlas` opens the world atlas over the scene; `discover=all|none` (default all) decides
  *   which waystones/landmarks count as discovered in the atlas and the waystone glow.
  * - `figure=walk|idle|run|none` (default none) puts one character figure at (x, z) facing `look`.
+ * - `hold=1` (M6.3) keeps a walking or running figure on the spot (its animation plays on).
  * - `people=1` (M6) puts the people of the zone into their places; `npc=<name>` (`smith_radim`) does
  *   the same and looks at that person from the front (`look`, `x`, `z` still win), `talk=1` lets it
  *   talk.
@@ -39,7 +40,7 @@
 import { WEATHER_KINDS, type WeatherKind } from '@ronnage/content-schema';
 import type { RenderQuality } from '../render-quality';
 import { photoModeRequested } from './photo-flag';
-import { PHOTO_VIEWS, type PhotoView } from './views';
+import { PHOTO_ZONE_SIZE_M, PHOTO_VIEWS, type PhotoView } from './views';
 
 export type PhotoQuality = 'low' | 'medium' | 'high';
 export type PhotoFigure = 'walk' | 'idle' | 'run' | 'none';
@@ -61,6 +62,8 @@ export interface PhotoParams {
   ui: 'atlas' | null;
   discover: 'all' | 'none';
   figure: PhotoFigure;
+  /** M6.3: the figure walks on the spot (`hold=1` or the preset). */
+  hold: boolean;
   freeze: boolean;
   /** M6: the people of the zone stand in their places. */
   people: boolean;
@@ -125,8 +128,8 @@ export function parsePhotoParams(search: string): PhotoParams | null {
   const quest = params.get('quest');
   return {
     view: name !== null && Object.hasOwn(PHOTO_VIEWS, name) ? name : 'custom',
-    x: num(params.get('x'), 0, 1024, preset.x),
-    z: num(params.get('z'), 0, 1024, preset.z),
+    x: num(params.get('x'), 0, PHOTO_ZONE_SIZE_M.width, preset.x),
+    z: num(params.get('z'), 0, PHOTO_ZONE_SIZE_M.depth, preset.z),
     h: num(params.get('h'), -50, 300, preset.h ?? 1.5),
     look: num(params.get('look'), -360, 720, preset.look),
     tilt: num(params.get('tilt'), 2, 90, preset.tilt),
@@ -145,6 +148,7 @@ export function parsePhotoParams(search: string): PhotoParams | null {
       figureRaw === 'walk' || figureRaw === 'idle' || figureRaw === 'run' || figureRaw === 'none'
         ? figureRaw
         : (preset.figure ?? 'none'),
+    hold: params.has('hold') ? params.get('hold') === '1' : (preset.hold ?? false),
     people: params.get('people') === '1' || person !== null,
     npc: person,
     talk: params.get('talk') === '1',

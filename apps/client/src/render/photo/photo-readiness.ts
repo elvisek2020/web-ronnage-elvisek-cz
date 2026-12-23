@@ -1,6 +1,7 @@
 /**
  * M6.2 photo mode readiness (docs/milestones/M6.2.md §11.10, §17): when may the capture script
- * take the shot? Pure (tested): the scene is set, no asset load is pending, the draw statistics
+ * take the shot? Pure (tested): the scene is set, no asset load is pending, the world scene has no
+ * job left (M6.3: `WorldScene.pendingWork()`: terrain, vegetation, town), the draw statistics
  * have not changed for `stableFrames` frames (terrain tiles, props and ground cover around the
  * camera are built; W3 builds them lazily, at most one tile per frame) and at least `minFrames`
  * frames were drawn since the scene appeared. A hard timeout still marks the view ready, so a
@@ -27,6 +28,8 @@ export interface ReadinessFrame {
   sceneReady: boolean;
   /** Asset loads still in flight. */
   pendingLoads: number;
+  /** M6.3: terrain, vegetation and town jobs still to do (`WorldScene.pendingWork()`). */
+  pendingWork: number;
   calls: number;
   triangles: number;
   dtS: number;
@@ -61,7 +64,8 @@ export class PhotoReadinessTracker {
     const same = input.calls === this.lastCalls && input.triangles === this.lastTriangles;
     this.lastCalls = input.calls;
     this.lastTriangles = input.triangles;
-    this.stable = same && input.pendingLoads === 0 ? this.stable + 1 : 0;
+    const idle = input.pendingLoads === 0 && input.pendingWork === 0;
+    this.stable = same && idle ? this.stable + 1 : 0;
     if (
       this.framesSinceScene >= this.options.minFrames &&
       this.stable >= this.options.stableFrames

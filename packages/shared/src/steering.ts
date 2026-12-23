@@ -5,7 +5,7 @@
  * bit for bit:
  *
  * - positions are integers in steering units of 1/1024 m (`STEER_UNITS_PER_M`); a zone of at most
- *   1024 m spans 2^20 units, far inside the safe integer range;
+ *   2048 m spans 2^21 units, far inside the safe integer range;
  * - directions come from a 16-bit angle through `steerDirection`, an integer table computed with
  *   + − × ÷ only (never `Math.sin`/`Math.cos`, whose last bits differ between JS engines);
  * - `stepWithCollision` moves axis by axis in sub-steps of at most half a cell and clamps at blocked

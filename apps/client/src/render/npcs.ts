@@ -20,6 +20,7 @@ import type { AssetRegistry } from './assets/asset-registry';
 import { sharedAssetRegistry } from './assets/asset-registry';
 import { renderCatalog, type RenderCatalog } from './assets/catalog';
 import { registerCarriedLight, registerNightLight } from './atmosphere';
+import { nightLightSources } from './atmosphere/night-lights';
 import { DEFAULT_CAMERA_RIG } from './camera-rig';
 import { FadeIns } from './fade-in';
 import { CHARACTER_CULL_CENTER_Y } from './figures/culling';
@@ -28,7 +29,8 @@ import { resolvePersonLook, variationOf } from './figures/npc-look';
 import { PersonFigure, type PersonGesture } from './figures/npc-figure';
 import type { NameplateRef } from './nameplate-declutter';
 import { MARK_VIEW_M } from './quest-marks';
-import { blockedAt, buildKit, disposeKit, piecePlace } from './npc-kits';
+import { blockedAt, buildKit, disposeKit, freePieces, kitPieces, piecePlace } from './npc-kits';
+import { PASSING_ROOM_M, roomBeside, TALK_ROOM_M } from './npc-space';
 import { NpcPlate } from './npc-plates';
 import type { RenderQuality } from './render-quality';
 import { angleDelta, lerpAngle, smoothingFactor } from './smoothing';
@@ -44,9 +46,12 @@ export const FULL_RATE_M = 25;
 export const SHADOW_PEOPLE = 3;
 /** Who gets a figure is decided this often (s). */
 const CHOOSE_INTERVAL_S = 0.25;
-/** The head follows a player this close (m). */
-export const LOOK_AT_M = 5;
-/** The body turns at most this far to a player in talking range: the workplace stays behind it. */
+/**
+ * Head and shoulders follow a player this close (m). M6.3: 7 (was 5, and the shoulders only in prompt
+ * range): people notice who comes, so nobody greets with a back.
+ */
+export const LOOK_AT_M = 7;
+/** The body turns at most this far to a player who comes near: the workplace stays behind it. */
 const GREET_TURN = MathUtils.degToRad(35);
 /**
  * The chest never turns farther than this from the camera, and the face not farther than `FACE_TURN`:
@@ -56,15 +61,37 @@ const CHEST_TURN = MathUtils.degToRad(52);
 const FACE_TURN = MathUtils.degToRad(78);
 /** The focus moved this far since the figures were chosen: another place, choose at once (m). */
 const JUMP_M = 20;
+/** A step out of the way of the player (`npc-space.ts`), 1/s. */
+const STEP_RATE = 7;
+/** No step into a piece of the own workplace (m from its middle). */
+const KIT_ROOM_M = 0.6;
 /** A turn of the body is as good as done after 0.35 s. */
 const TURN_RATE = 10;
 const PLATE_GAP_M = 0.3;
 const PICK_RADIUS_M = 0.5;
-/** Light at full night of a carried lantern and of one on a post. */
-const LANTERN_CARRIED = 2.6;
-const LANTERN_POST = 3.4;
-/** Where the post stands: ahead and a little to the side away from the default camera (m). */
-const LANTERN_PLACE = { x: 0.5, z: 0.85 };
+/**
+ * Light at full night of a carried lantern and of one on a post: enough to know the face, never so much that
+ * skin and clothes burn out to white.
+ */
+const LANTERN_CARRIED = 2.2;
+const LANTERN_POST = 1.8;
+/** The carried light works from this far before the hand (m), not from the chest. */
+const CARRIED_OUT_M = 0.7;
+/** A lamp of the street (or a forge) this near lights the person already (m), from this strength on. */
+const LIT_BY_LAMP_M = 6;
+const LAMP_INTENSITY = 3;
+/**
+ * Where a post may stand (m, x = to the side away from the default camera): beside the person and a little
+ * behind, never between it and whoever comes to talk. The first free place counts.
+ */
+export const LANTERN_PLACES: readonly { readonly x: number; readonly z: number }[] = [
+  { x: 1.35, z: -0.3 },
+  { x: -1.35, z: -0.3 },
+  { x: 1.3, z: -0.95 },
+  { x: -1.3, z: -0.95 },
+];
+/** … with this much room to a piece of the workplace (m). */
+const LANTERN_ROOM_M = 0.75;
 /** The flame below the ring a lantern hangs from (m). */
 const FLAME_M = 0.18;
 
@@ -108,6 +135,21 @@ export function chooseFigures(
 const leftToCamera = ({ heading }: Pick<NpcGuideEntry, 'heading'>): boolean =>
   angleDelta(DEFAULT_CAMERA_RIG.yaw, heading) < 0;
 
+/** Nothing to put out. */
+const dark: { darken: () => void } = { darken: () => {} };
+
+/** A street lamp, a forge or a lit front near the person (`registerNightLight`); lanterns of people are weaker. */
+export function litByLamp({ x, z }: GroundPoint): boolean {
+  for (const source of nightLightSources()) {
+    if (
+      source.intensity >= LAMP_INTENSITY &&
+      Math.hypot(source.x - x, source.z - z) <= LIT_BY_LAMP_M
+    )
+      return true;
+  }
+  return false;
+}
+
 /** What the game around the people allows right now (`attachNpcWorld`). */
 export interface NpcGate {
   /** The player may act in the world (alive, no overlay): prompt, hover. */
@@ -138,6 +180,8 @@ interface Person {
   readonly root: Group;
   figure: PersonFigure | null;
   heading: number;
+  /** Where it is drawn: at home, or a step beside for the player's sake. */
+  readonly at: { x: number; z: number };
   /** Point the person faces (`face`), null = home. */
   facing: GroundPoint | null;
   talking: boolean;
@@ -216,6 +260,7 @@ export class NpcFigures implements NpcLayer {
         root,
         figure: null,
         heading: entry.heading,
+        at: { x: entry.x, z: entry.z },
         facing: null,
         talking: false,
         fullRate: true,
@@ -252,13 +297,13 @@ export class NpcFigures implements NpcLayer {
   // --- NpcLayer --------------------------------------------------------------------------------
 
   *pickCandidates(): Iterable<PickCandidate> {
-    for (const { index, entry, root, figure } of this.people) {
+    for (const { index, at, root, figure } of this.people) {
       if (!figure) continue;
       yield {
         id: npcPickId(index),
-        x: entry.x,
+        x: at.x,
         y: root.position.y,
-        z: entry.z,
+        z: at.z,
         radius: PICK_RADIUS_M,
         height: figure.height,
       };
@@ -267,7 +312,7 @@ export class NpcFigures implements NpcLayer {
 
   positionOf(npcId: string): GroundPoint | null {
     const person = this.byId.get(npcId);
-    return person ? { x: person.entry.x, z: person.entry.z } : null;
+    return person ? { x: person.at.x, z: person.at.z } : null;
   }
 
   nearest(x: number, z: number, radius: number): string | null {
@@ -387,13 +432,15 @@ export class NpcFigures implements NpcLayer {
       plate.label.visible = plateShown;
       if (plateShown) plate.setDistance(distance, !named);
       if (!figure && !plateShown) continue;
-      const y = heightAt(entry.x, entry.z);
+      this.makeRoom(person, self, distance, dtS);
+      const { at } = person;
+      const y = heightAt(at.x, at.z);
       if (figure) {
         const wanted = this.headingOf(person, self, distance, cameraYaw);
         person.heading = lerpAngle(person.heading, wanted, turn);
-        root.position.set(entry.x, y, entry.z);
+        root.position.set(at.x, y, at.z);
         root.rotation.y = person.heading;
-        this.updateKit(person, y, heightAt);
+        this.updateKit(person, heightAt(entry.x, entry.z), heightAt);
         const mayBuild = figure.buildPending && builds > 0;
         if (mayBuild) builds -= 1;
         figure.update(dtS, nowMs, {
@@ -409,7 +456,7 @@ export class NpcFigures implements NpcLayer {
       if (plateShown) {
         const above = (figure?.height ?? 1.8) + PLATE_GAP_M;
         plate.ref.slide.bodyM = above;
-        plate.label.position.set(entry.x, y + above, entry.z);
+        plate.label.position.set(at.x, y + above, at.z);
       }
     }
   }
@@ -427,7 +474,7 @@ export class NpcFigures implements NpcLayer {
     const near = this.people
       .filter((person) => person.figure !== null)
       .map((person) => {
-        const { x, z } = person.entry;
+        const { x, z } = person.at;
         return {
           person,
           distance: Math.hypot(x - focus.x, z - focus.z),
@@ -526,6 +573,7 @@ export class NpcFigures implements NpcLayer {
     this.dropKit(person);
     person.root.visible = false;
     person.heading = person.entry.heading;
+    Object.assign(person.at, { x: person.entry.x, z: person.entry.z });
     this.fadeIns.forget(person.index);
   }
 
@@ -563,9 +611,9 @@ export class NpcFigures implements NpcLayer {
   }
 
   /**
-   * The night light of a person at the lantern in the hand or, without one, at a lantern on a post
-   * ahead of it at chest height: face and clothes are lit, not the paving. Null = the figure that
-   * carries it is not there yet.
+   * The night light of a person at the lantern in the hand or, without one, at a lantern on a post beside
+   * it at chest height; none where a lamp of the street does it or where no post finds a free place. Null =
+   * the figure that carries the lantern is not there yet.
    */
   private lightLantern(
     person: Person,
@@ -573,9 +621,18 @@ export class NpcFigures implements NpcLayer {
   ): NonNullable<Person['kit']>['light'] {
     const { entry } = person;
     if (entry.idle === 'lantern') {
-      const flame = () => person.figure?.carriedLantern?.getWorldPosition(this.flame) ?? null;
+      // M6.3: the light works a little before the hand, not from the chest.
+      const flame = () => {
+        const hand = person.figure?.carriedLantern?.getWorldPosition(this.flame) ?? null;
+        if (!hand) return null;
+        const away = Math.atan2(hand.x - person.at.x, hand.z - person.at.z);
+        hand.x += Math.sin(away) * CARRIED_OUT_M;
+        hand.z += Math.cos(away) * CARRIED_OUT_M;
+        return hand;
+      };
       const at = flame();
       if (!at) return null;
+      if (litByLamp(entry)) return dark;
       const light = registerCarriedLight(
         at.x,
         at.y - FLAME_M,
@@ -591,10 +648,15 @@ export class NpcFigures implements NpcLayer {
         },
       };
     }
+    if (litByLamp(entry)) return dark;
     const side = leftToCamera(entry) ? -1 : 1;
-    const { x, z } = LANTERN_PLACE;
-    const places = [side, -side].map((sign) => piecePlace(entry, { x: x * sign, z }));
-    const at = places.find((place) => !this.blocked(place.x, place.z)) ?? places[0]!;
+    const pieces = this.standing(entry);
+    const at = LANTERN_PLACES.map(({ x, z }) => piecePlace(entry, { x: x * side, z })).find(
+      (place) =>
+        !this.blocked(place.x, place.z) &&
+        pieces.every((piece) => Math.hypot(piece.x - place.x, piece.z - place.z) >= LANTERN_ROOM_M),
+    );
+    if (!at) return dark;
     const y = heightAt(at.x, at.z) + LANTERN_POST_M;
     const darken = registerNightLight(at.x, y - FLAME_M, at.z, LANTERN_LIGHT, LANTERN_POST);
     const { object, materials } = buildLantern(true);
@@ -622,15 +684,20 @@ export class NpcFigures implements NpcLayer {
    * comes near (the head does the rest), else home. The camera keeps seeing the chest (`stageHeading`).
    */
   private headingOf(
-    { entry, talking, facing, heading }: Person,
+    { entry, at, talking, facing, heading }: Person,
     self: GroundPoint | null,
     distance: number | null,
     cameraYaw: number,
   ): number {
-    const to = (point: GroundPoint) => Math.atan2(point.x - entry.x, point.z - entry.z);
+    const to = (point: GroundPoint) => Math.atan2(point.x - at.x, point.z - at.z);
     if (talking && self) return stageHeading(to(self), cameraYaw, heading);
     if (facing) return to(facing);
-    if (!self || distance === null || distance > this.promptRangeM || distance < 0.1) {
+    if (
+      !self ||
+      distance === null ||
+      distance > LOOK_AT_M ||
+      Math.hypot(self.x - at.x, self.z - at.z) < 0.1
+    ) {
       return entry.heading;
     }
     const turn = angleDelta(entry.heading, to(self));
@@ -639,10 +706,47 @@ export class NpcFigures implements NpcLayer {
   }
 
   /** Where the head turns, off the chest: to the player, but the camera keeps at least the profile. */
-  private lookOf({ entry, heading }: Person, self: GroundPoint, cameraYaw: number): number {
-    const look = angleDelta(heading, Math.atan2(self.x - entry.x, self.z - entry.z));
+  private lookOf({ at, heading }: Person, self: GroundPoint, cameraYaw: number): number {
+    const look = angleDelta(heading, Math.atan2(self.x - at.x, self.z - at.z));
     const chest = angleDelta(cameraYaw, heading);
     return Math.max(-FACE_TURN - chest, Math.min(FACE_TURN - chest, look));
+  }
+
+  /** M6.3: nobody stands inside the own character (`npc-space.ts`). */
+  private makeRoom(
+    { entry, at, talking, kit }: Person,
+    self: GroundPoint | null,
+    distance: number | null,
+    dtS: number,
+  ): void {
+    const room = talking ? TALK_ROOM_M : PASSING_ROOM_M;
+    let wanted: GroundPoint = entry;
+    if (self && distance !== null && distance < room) {
+      const pieces = kit?.mesh && entry.kit !== 'none' ? this.standing(entry) : [];
+      wanted = roomBeside(
+        entry,
+        entry.heading,
+        self,
+        room,
+        (x, z) =>
+          this.blocked(x, z) ||
+          pieces.some((piece) => Math.hypot(piece.x - x, piece.z - z) < KIT_ROOM_M),
+      );
+    } else if (at.x === entry.x && at.z === entry.z) return;
+    const step = smoothingFactor(dtS, STEP_RATE);
+    at.x += (wanted.x - at.x) * step;
+    at.z += (wanted.z - at.z) * step;
+    if (wanted === entry && Math.hypot(at.x - entry.x, at.z - entry.z) < 0.01) {
+      Object.assign(at, { x: entry.x, z: entry.z });
+    }
+  }
+
+  /** World places of what stands around a person. */
+  private standing(entry: NpcGuideEntry): GroundPoint[] {
+    if (entry.kit === 'none') return [];
+    return freePieces(kitPieces(entry.kit, leftToCamera(entry)), entry, this.blocked)
+      .filter((piece) => piece.y === undefined)
+      .map((piece) => piecePlace(entry, piece));
   }
 
   private updatePrompt(self: GroundPoint | null): void {

@@ -7,7 +7,7 @@
  * Pipeline (each step works on the result of the previous one):
  * 1. base: region levels blended over ~140 m, gentle hills, barrow mounds, the vista knoll,
  *    flattened towards 0 next to the valley window;
- * 2. lake basin (shore −1.7 m, surface −2 m, bed to −6 m) and the stag islet;
+ * 2. lake basin (`LAKE`, bed to −6 m) and the stag islet;
  * 3. rivers: monotone (running minimum) profile along each river, shallow bed, banks clamped to a
  *    0.12 cone;
  * 4. settlements flattened to their centre height;
@@ -17,7 +17,8 @@
  * 7. crater (Popelný kotel) and the Černá Hláska mesa;
  * 8. ridges (masked at the passes), highland massifs, the world rim;
  * 9. trails (hidden ford, massif paths, crater gap): short local cuts;
- * 10. the valley window forced to exactly 0.
+ * 10. M4.17: the land bent back to its waters (./waters);
+ * 11. the valley window forced to exactly 0.
  * Cones (lake, rivers, settlements, roads, waystones) reach CONE_REACH_M and fade over its outer
  * half, so no artificial cliff arcs appear where a clamp ends.
  */
@@ -31,7 +32,23 @@ import {
   polylineLength,
   smoothstep,
 } from './canvas';
+import {
+  coneClamp,
+  gradeLimit,
+  gradeLimitBelow,
+  HEIGHT_SPACING_M,
+  HeightGrid,
+  lakeDistance,
+  marshPoolNoise,
+  MARSH_POOL_RIM,
+  profileAt,
+  rimDepth,
+  sampleAlong,
+  type Profile,
+  type RiverProfile,
+} from './height-grid';
 import { type Point } from './layout';
+import { type Pool } from './pools';
 import { fbm, hashInts, stream, valueNoise } from './random';
 import {
   BLACK_WATCH,
@@ -53,13 +70,12 @@ import {
   WORLD_SIZE_M,
   type Road,
 } from './world-layout';
+import { settleWaters } from './waters';
 
-export const HEIGHT_SPACING_M = 4;
-export const HEIGHT_SAMPLES = WORLD_SIZE_M / HEIGHT_SPACING_M + 1;
+export * from './height-grid';
+
 /** Steepest grade of a road along its line (M6.2 §3.3: ≤ 0.10, with a margin). */
 export const ROAD_GRADE = 0.08;
-/** Slope of the terrain cones beside roads, rivers and the lake shore. */
-const CONE = 0.12;
 /** Flat core of a road on both sides of the centre line (covers every quad touching the band). */
 const ROAD_CORE_M = 8.5;
 /**
@@ -69,142 +85,16 @@ const ROAD_CORE_M = 8.5;
 const CONE_REACH_M = 200;
 /** Depth of a river bed below its banks in the 4 m field (shallow: bridges and fords stay flat). */
 const RIVER_DEPTH_M = 0.55;
+/**
+ * Shore of the lake basin while the land takes shape (M6.2). The cones of 200 m hang on it, so it stays; the real
+ * shore line `LAKE.shore` is drawn by ./waters at the end.
+ */
+const BASIN_SHORE_M = -1.7;
 /** Extra height of the land near the world edge (basin shape, bible §11.1). */
 const EDGE_RISE_M = 14;
 /** Steepest fall of a river along its line and the cone of its banks. */
 const RIVER_GRADE = 0.08;
 const RIVER_CONE = 0.1;
-
-/** Mutable field of raw heights (metres). */
-export class HeightGrid {
-  readonly n = HEIGHT_SAMPLES;
-  readonly h = new Float64Array(HEIGHT_SAMPLES * HEIGHT_SAMPLES);
-
-  get(i: number, j: number): number {
-    return this.h[j * this.n + i] as number;
-  }
-
-  set(i: number, j: number, value: number): void {
-    this.h[j * this.n + i] = value;
-  }
-
-  /** Bilinear height at (x, z), clamped to the field. */
-  at(x: number, z: number): number {
-    const n = this.n;
-    const fx = Math.min(Math.max(x / HEIGHT_SPACING_M, 0), n - 1);
-    const fz = Math.min(Math.max(z / HEIGHT_SPACING_M, 0), n - 1);
-    const i0 = Math.min(Math.floor(fx), n - 2);
-    const j0 = Math.min(Math.floor(fz), n - 2);
-    const tx = fx - i0;
-    const tz = fz - j0;
-    const top = this.get(i0, j0) * (1 - tx) + this.get(i0 + 1, j0) * tx;
-    const bottom = this.get(i0, j0 + 1) * (1 - tx) + this.get(i0 + 1, j0 + 1) * tx;
-    return top * (1 - tz) + bottom * tz;
-  }
-
-  /** Calls fn(i, j, x, z) for every sample within the box (metres). */
-  forBox(
-    x0: number,
-    z0: number,
-    x1: number,
-    z1: number,
-    fn: (i: number, j: number, x: number, z: number) => void,
-  ): void {
-    const i0 = Math.max(0, Math.floor(x0 / HEIGHT_SPACING_M));
-    const i1 = Math.min(this.n - 1, Math.ceil(x1 / HEIGHT_SPACING_M));
-    const j0 = Math.max(0, Math.floor(z0 / HEIGHT_SPACING_M));
-    const j1 = Math.min(this.n - 1, Math.ceil(z1 / HEIGHT_SPACING_M));
-    for (let j = j0; j <= j1; j++) {
-      for (let i = i0; i <= i1; i++) fn(i, j, i * HEIGHT_SPACING_M, j * HEIGHT_SPACING_M);
-    }
-  }
-
-  forAll(fn: (i: number, j: number, x: number, z: number) => void): void {
-    this.forBox(0, 0, WORLD_SIZE_M, WORLD_SIZE_M, fn);
-  }
-}
-
-/** Largest g-Lipschitz function ≤ values (a road in a cutting). */
-export function gradeLimitBelow(values: readonly number[], step: number, grade: number): number[] {
-  const up = values.slice();
-  const delta = grade * step;
-  for (let k = 1; k < up.length; k++)
-    up[k] = Math.min(up[k] as number, (up[k - 1] as number) + delta);
-  for (let k = up.length - 2; k >= 0; k--)
-    up[k] = Math.min(up[k] as number, (up[k + 1] as number) + delta);
-  return up;
-}
-
-/** Largest g-Lipschitz function ≤ values and smallest ≥ values, averaged (also g-Lipschitz). */
-export function gradeLimit(values: readonly number[], step: number, grade: number): number[] {
-  const n = values.length;
-  const up = values.slice();
-  const low = values.slice();
-  const delta = grade * step;
-  for (let k = 1; k < n; k++) {
-    up[k] = Math.min(up[k] as number, (up[k - 1] as number) + delta);
-    low[k] = Math.max(low[k] as number, (low[k - 1] as number) - delta);
-  }
-  for (let k = n - 2; k >= 0; k--) {
-    up[k] = Math.min(up[k] as number, (up[k + 1] as number) + delta);
-    low[k] = Math.max(low[k] as number, (low[k + 1] as number) - delta);
-  }
-  return up.map((value, k) => (value + (low[k] as number)) / 2);
-}
-
-/** Profile sampled every `step` metres along a polyline (index k at arc length k * step). */
-export interface Profile {
-  step: number;
-  values: number[];
-}
-
-export function profileAt(profile: Profile, s: number): number {
-  const f = Math.max(0, s / profile.step);
-  const k = Math.min(Math.floor(f), profile.values.length - 1);
-  const next = Math.min(k + 1, profile.values.length - 1);
-  return lerp(profile.values[k] as number, profile.values[next] as number, f - k);
-}
-
-function sampleAlong(points: readonly Point[], step: number, fn: (p: Point) => number): number[] {
-  const length = polylineLength(points);
-  const count = Math.max(2, Math.ceil(length / step) + 1);
-  const values: number[] = [];
-  for (let k = 0; k < count; k++) values.push(fn(pointAt(points, Math.min(length, k * step))));
-  return values;
-}
-
-/**
- * Pulls the terrain near a feature towards `target`: exactly `target` within `core`, then within
- * a cone of slope `cone`, easing back to the untouched terrain from `core + fade * (cut - core)`
- * to `cut`. Long cones fade over half their reach so no step appears where the clamp ends.
- */
-function coneClamp(
-  h: number,
-  target: number,
-  d: number,
-  core: number,
-  cut: number,
-  cone = CONE,
-  fade = 0.45,
-): number {
-  if (d <= core) return target;
-  if (d >= cut) return h;
-  const allowance = cone * (d - core);
-  const clamped = Math.min(Math.max(h, target - allowance), target + allowance);
-  const fadeStart = core + (cut - core) * fade;
-  if (d <= fadeStart) return clamped;
-  return lerp(clamped, h, smoothstep((d - fadeStart) / (cut - fadeStart)));
-}
-
-/** Signed distance to the lake shore (negative inside the water). */
-export function lakeDistance(x: number, z: number): number {
-  const dx = (x - LAKE.x) / LAKE.rx;
-  const dz = (z - LAKE.z) / LAKE.rz;
-  const e = Math.sqrt(dx * dx + dz * dz);
-  const r = Math.hypot(x - LAKE.x, z - LAKE.z);
-  if (e === 0) return -Math.min(LAKE.rx, LAKE.rz);
-  return (1 - 1 / e) * r;
-}
 
 /** Barrow mounds (gentle, walkable): deterministic centres inside the barrow vale. */
 export function barrowMounds(seed: number): { x: number; z: number; r: number; h: number }[] {
@@ -224,14 +114,6 @@ export function barrowMounds(seed: number): { x: number; z: number; r: number; h
 
 const bump = (t: number) => (t >= 1 ? 0 : (1 + Math.cos(Math.PI * t)) / 2);
 
-/** Marsh pool noise (shared by the heights and the painter: pools sit in shallow basins). */
-export function marshPoolNoise(seed: number, x: number, z: number): number {
-  return fbm(hashInts(seed, 512), x, z, 21);
-}
-/** Pools: water above this noise value, a mud rim above MARSH_POOL_RIM. */
-export const MARSH_POOL_WATER = 0.64;
-export const MARSH_POOL_RIM = 0.6;
-
 /** Signed lateral distance of (x, z) from the crater gap axis and the radius along it. */
 function cauldronGap(x: number, z: number): { lateral: number; forward: number; r: number } {
   const dx = x - CAULDRON.x;
@@ -239,30 +121,6 @@ function cauldronGap(x: number, z: number): { lateral: number; forward: number; 
   const forward = dx * CAULDRON.gap.x + dz * CAULDRON.gap.z;
   const lateral = Math.abs(-dx * CAULDRON.gap.z + dz * CAULDRON.gap.x);
   return { lateral, forward, r: Math.hypot(dx, dz) };
-}
-
-/** Width of the world rim band at a point of an edge (M6.2 §3.3 step 5). */
-function rimWidth(edge: 'n' | 's' | 'e' | 'w', along: number, seed: number): number {
-  const noise = valueNoise(hashInts(seed, 71, edge.charCodeAt(0)), along, 0, 90);
-  let width = RIM.minWidth + (RIM.maxWidth - RIM.minWidth) * noise;
-  if (edge === 'e' && along > 326 && along < 374) width = Math.min(width, 15); // Orlí římsa
-  if (edge === 'e' && along > 446 && along < 494) width = 30; // Bílá stužka cliff
-  if (edge === 'w' && along > 856 && along < 936) width = Math.min(width, 22); // Liščí doupě
-  return width;
-}
-
-/** Which world edges have a rim at (x, z) (the valley window has none) and the band distance. */
-export function rimDepth(x: number, z: number, seed: number): number {
-  // Returns how deep inside the rim band the point lies (> 0 inside, ≤ 0 outside the band).
-  let depth = -Infinity;
-  const consider = (edge: 'n' | 's' | 'e' | 'w', d: number, along: number) => {
-    depth = Math.max(depth, rimWidth(edge, along, seed) - d);
-  };
-  if (x >= VALLEY.x1) consider('n', z, x);
-  if (z >= VALLEY.z1) consider('w', x, z);
-  consider('e', WORLD_SIZE_M - x, z);
-  consider('s', WORLD_SIZE_M - z, x);
-  return depth;
 }
 
 /** Domain warp of the massif outlines (m, ± at a ~120 m scale): no ruler-straight foot. */
@@ -449,23 +307,13 @@ function carveLake(grid: HeightGrid): void {
     (i, j, x, z) => {
       const d = lakeDistance(x, z);
       let h = grid.get(i, j);
-      if (d < 0) h = Math.max(-6, LAKE.shore - 0.14 * -d);
-      else h = coneClamp(h, LAKE.shore, d, 0, CONE_REACH_M, 0.11);
+      if (d < 0) h = Math.max(-6, BASIN_SHORE_M - 0.14 * -d);
+      else h = coneClamp(h, BASIN_SHORE_M, d, 0, CONE_REACH_M, 0.11);
       const isle = Math.hypot(x - STAG_ISLE.x, z - STAG_ISLE.z);
       if (isle < 30) h = Math.max(h, -0.9 - 0.14 * Math.max(0, isle - 6));
       grid.set(i, j, h);
     },
   );
-}
-
-export interface RiverProfile {
-  id: string;
-  points: readonly Point[];
-  profile: Profile;
-  halfWidth: (s: number) => number;
-  length: number;
-  /** The river ends in the lake (its mouth widens, the basin is not banked up). */
-  intoLake: boolean;
 }
 
 /** Length of a river mouth into the lake and how much wider it gets there (round 1). */
@@ -488,22 +336,34 @@ function carveRivers(grid: HeightGrid): RiverProfile[] {
     const last = river.points[river.points.length - 1] as Point;
     const intoLake = lakeDistance(last.x, last.z) < 8;
     if (intoLake) {
-      for (let k = 0; k < values.length; k++) values[k] = Math.max(values[k] as number, LAKE.shore);
+      for (let k = 0; k < values.length; k++)
+        values[k] = Math.max(values[k] as number, BASIN_SHORE_M);
     }
     // Grade-limited from below: the cone beside a falling river stays walkable
     // (|∇| ≤ √(RIVER_CONE² + RIVER_GRADE²) < 0.15); the river cuts a gorge where the land drops.
     let limited = gradeLimitBelow(values, step, RIVER_GRADE);
-    if (intoLake) limited = limited.map((value) => Math.max(value, LAKE.shore));
+    if (intoLake) limited = limited.map((value) => Math.max(value, BASIN_SHORE_M));
     const length = polylineLength(river.points);
     // Round 1: a river widens into the lake over its last RIVER_MOUTH_M (a funnel, not a channel).
     const mouth = (s: number) =>
       intoLake
         ? 1 + RIVER_MOUTH_WIDEN * smoothstep((s - (length - RIVER_MOUTH_M)) / RIVER_MOUTH_M)
         : 1;
+    // M4.17: a river that leaves the world fills its notch in the rim.
+    const leaves = last.x <= 0;
+    const notch = (s: number) => (leaves ? 2.5 * smoothstep((s - (length - 36)) / 10) : 0);
     const halfWidth = (s: number) =>
-      lerp(river.halfWidth[0], river.halfWidth[1], clamp01(s / length)) * mouth(s);
+      lerp(river.halfWidth[0], river.halfWidth[1], clamp01(s / length)) * mouth(s) + notch(s);
     const profile: Profile = { step, values: limited };
-    out.push({ id: river.id, points: river.points, profile, halfWidth, length, intoLake });
+    out.push({
+      id: river.id,
+      points: river.points,
+      profile,
+      halfWidth,
+      length,
+      gorge: river.gorgeM,
+      intoLake,
+    });
   }
   for (const river of out) {
     const pts = river.points;
@@ -779,8 +639,8 @@ function carveTrails(grid: HeightGrid): void {
 
 /** Step 6: flat circles around the new waystones. */
 function flattenWaystones(grid: HeightGrid): void {
-  const r = CONE_REACH_M;
   for (const stone of WAYSTONES) {
+    const r = stone.reachM ?? CONE_REACH_M;
     if (stone.x < VALLEY.x1 && stone.z < VALLEY.z1) continue;
     const target = grid.at(stone.x, stone.z);
     grid.forBox(stone.x - r, stone.z - r, stone.x + r, stone.z + r, (i, j, x, z) => {
@@ -796,7 +656,10 @@ export interface HeightResult {
   samples: Uint16Array;
   /** Heights read back from the quantised samples (what content-build and the client see). */
   grid: HeightGrid;
+  /** Rivers with the level of their banks (falling, ./waters). */
   rivers: RiverProfile[];
+  /** Pools of the marsh as the painter fills them. */
+  pools: Pool[];
   roads: RoadProfile[];
 }
 
@@ -820,6 +683,7 @@ export function buildHeights(seed: number): HeightResult {
   levelBowl(grid);
   raiseMountains(grid, seed);
   carveTrails(grid);
+  const waters = settleWaters(grid, rivers, seed);
   // Step 9: the valley window stays exactly flat.
   grid.forBox(0, 0, VALLEY.x1, VALLEY.z1, (i, j, x, z) => {
     if (x <= VALLEY.x1 && z <= VALLEY.z1) grid.set(i, j, 0);
@@ -830,7 +694,7 @@ export function buildHeights(seed: number): HeightResult {
     samples[k] = quantise(grid.h[k] as number);
     read.h[k] = (samples[k] as number) / HEIGHT_FIELD_SCALE - HEIGHT_FIELD_OFFSET_M;
   }
-  return { samples, grid: read, rivers, roads };
+  return { samples, grid: read, rivers: waters.rivers, pools: waters.pools, roads };
 }
 
 /** Steepness s of the quad (i, j) (M6.2 §3.3 step 6). */

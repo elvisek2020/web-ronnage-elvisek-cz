@@ -9,7 +9,7 @@
  */
 import { resolve } from 'node:path';
 import { checkContent } from '@ronnage/content-build';
-import type { ContentBundle, Mob as MobTemplate, Zone } from '@ronnage/content-schema';
+import type { ClassId, ContentBundle, Mob as MobTemplate, Zone } from '@ronnage/content-schema';
 import {
   applyDamage,
   AutoAttack,
@@ -39,6 +39,7 @@ import {
 } from '@ronnage/sim';
 import { contextOf, createTestSimulation } from '@ronnage/sim/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { GEAR_TIERS, tierSet } from './economy';
 
 const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
 const MAGE = 'class.rune_mage';
@@ -94,13 +95,16 @@ interface Arena {
 }
 const arenas = new Map<string, Arena>();
 
-/** The first real spawn of `mob` with a clear, walkable place for a player `distance` m away. */
-function arenaOf(mob: MobTemplate, distance: number): Arena {
-  const key = `${mob.id}@${distance}`;
+/**
+ * The first real spawn of `mob` (from number `skip` on) with a clear, walkable place for a player
+ * `distance` m away.
+ */
+function arenaOf(mob: MobTemplate, distance: number, skip = 0): Arena {
+  const key = `${mob.id}@${distance}#${skip}`;
   const cached = arenas.get(key);
   if (cached) return cached;
   const grid = navGridFor(content, zone.id);
-  for (const centre of spawnCentres(mob.id)) {
+  for (const centre of spawnCentres(mob.id).slice(skip)) {
     const mobPoint = nearestWalkable(grid, centre.x, centre.z, 8);
     if (!mobPoint) continue;
     for (let i = 0; i < PLACEMENT_DIRECTIONS; i++) {
@@ -125,14 +129,30 @@ function arenaOf(mob: MobTemplate, distance: number): Arena {
   throw new Error(`no place for a player ${distance} m from ${mob.id}`);
 }
 
-/** The starter kit of the class: worn pieces on the paper doll, the rest in the bag. */
-function starterInventory(classId: string): NonNullable<SpawnPayload['inventory']> {
+type TierName = (typeof GEAR_TIERS)[number]['name'];
+/** A whole set of one tier for a class. */
+const tierIds = (name: TierName, classId: string): string[] =>
+  tierSet(
+    content,
+    GEAR_TIERS.find((tier) => tier.name === name)!,
+    classId as ClassId,
+  ).map((item) => item.id);
+
+/** The starter kit of the class, or a whole set of `tier`: worn pieces on the paper doll, the rest in the bag. */
+function inventoryOf(classId: string, tier?: TierName): NonNullable<SpawnPayload['inventory']> {
   const cls = content.classes[classId];
   let bag = 0;
-  const items = (cls?.starting_items ?? []).map((itemId, i) => {
-    const slot = content.items[itemId]?.slot;
-    return { slot: slot ? `equip:${slot}` : `bag:${bag++}`, instanceId: `i-${i}`, itemId, qty: 1 };
-  });
+  const items = [...(tier ? tierIds(tier, classId) : (cls?.starting_items ?? []))].map(
+    (itemId, i) => {
+      const slot = content.items[itemId]?.slot;
+      return {
+        slot: slot ? `equip:${slot}` : `bag:${bag++}`,
+        instanceId: `i-${i}`,
+        itemId,
+        qty: 1,
+      };
+    },
+  );
   return { revision: 1, currency: 0, items };
 }
 
@@ -146,6 +166,10 @@ interface HuntOptions {
   /** Metres between the player and the mob at the start (default: the auto-attack stand-off). */
   distance?: number;
   limitS?: number;
+  /** Wears a whole set of this tier instead of the starter kit. */
+  tier?: TierName;
+  /** Which of the real spawns of the mob (0 = the first). */
+  spawn?: number;
 }
 
 interface Started {
@@ -159,7 +183,7 @@ function start(options: HuntOptions): Started {
   if (!cls) throw new Error(`unknown class ${options.classId}`);
   const distance =
     options.distance ?? cls.combat.attack_range - content.balance.combat.approach_margin_m;
-  const arena = arenaOf(options.mob, distance);
+  const arena = arenaOf(options.mob, distance, options.spawn);
   const sim = createTestSimulation({
     modules: GAME_MODULES,
     seed: options.seed,
@@ -180,7 +204,7 @@ function start(options: HuntOptions): Started {
       zoneId: zone.id,
       position: { ...arena.playerPoint, heading: 0 },
       progress: { level: options.level, xp: 0, sp: 0 },
-      inventory: starterInventory(options.classId),
+      inventory: inventoryOf(options.classId, options.tier),
     } satisfies SpawnPayload,
   });
   for (const c of sim.step().commands) expect(c.result, c.command.type).toEqual({ ok: true });
@@ -434,6 +458,70 @@ describe('hunting: a started fight always ends (M4.13 F6)', () => {
   });
 });
 
+describe('hunting on the coast (M6.3 §8)', () => {
+  /** Spawns of harbor_vale: area names or circles beyond the old southern rim. */
+  const coastMobs = (): MobTemplate[] => {
+    const ids = zone.spawns
+      .filter((s) => ('center' in s ? s.center.z >= 1024 : s.area.startsWith('harbor_vale_')))
+      .flatMap((s) => (s.rare ? [s.mob, s.rare.mob] : [s.mob]));
+    return [...new Set(ids)].map(mobById);
+  };
+
+  it('both classes in shop gear win their quest fights at every place where the animals live', () => {
+    const mobs = coastMobs().filter((mob) => !isStrong(mob));
+    expect(mobs.map((mob) => mob.id).sort()).toEqual([
+      'mob.grain_vole',
+      'mob.orchard_wasp',
+      'mob.stray_bull',
+      'mob.vale_boar',
+      'mob.vale_doe',
+    ]);
+    const broken: string[] = [];
+    const table: string[] = [];
+    for (const mob of mobs) {
+      for (const classId of [MAGE, WARDEN]) {
+        for (let spawn = 0; spawn < spawnCentres(mob.id).length; spawn++) {
+          // The warden at the level of the animal; the mage at the top of the region (12–14), opening from
+          // afar. Neither drinks nor steps back, so a real player has it easier.
+          const own = classId === MAGE ? { level: 14, distance: 17.5 } : { level: mob.level };
+          const tier = own.level >= 14 ? ('highland' as const) : ('lakeside' as const);
+          const fights = seeds(10).map((seed) => ({
+            classId,
+            mob,
+            seed,
+            skills: true,
+            tier,
+            spawn,
+            ...own,
+          }));
+          const results = fights.map(hunt);
+          const won = results.filter((r) => r.outcome === 'killed').length;
+          table.push(`${classId} ${mob.id} place ${spawn}: ${won}/${fights.length}`);
+          if (won < fights.length * 0.7) broken.push(table.at(-1)!);
+          results.forEach((r, i) => {
+            const rules = brokenRules(r);
+            if (rules.length > 0)
+              broken.push(`${label(fights[i]!)} seed ${i + 1}: ${rules.join(', ')}`);
+          });
+        }
+      }
+    }
+    expect(broken, table.join('; ')).toEqual([]);
+  }, 180_000);
+
+  it('the rare golden bull is a real fight, but one a warden of its level can win alone', () => {
+    const mob = mobById('mob.goldhorn_bull');
+    expect(coastMobs()).toContain(mob);
+    const won = seeds(12)
+      .map((seed) =>
+        hunt({ classId: WARDEN, level: 15, mob, seed, skills: true, tier: 'highland' }),
+      )
+      .filter((r) => r.outcome === 'killed');
+    expect(won.length).toBeGreaterThanOrEqual(6);
+    expect(Math.min(...won.map((r) => r.seconds))).toBeGreaterThan(10);
+  }, 120_000);
+});
+
 describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
   /** Longest leash of the content × max_leash_factor and some room for the player. */
   const FIELD_M = 78;
@@ -578,10 +666,11 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
 
   /** Spots of the real map from where a mob is in bow range but more than 60 m away on foot. */
   it.each([
-    ['mob.ridge_wolf', { x: 844.25, z: 472.75 }, { x: 844.25, z: 482.25 }],
-    ['mob.granite_shell', { x: 844.25, z: 472.75 }, { x: 844.25, z: 482.25 }],
-    ['mob.dusk_wolf', { x: 664.25, z: 240.25 }, { x: 657.25, z: 243.25 }],
-    ['mob.grove_weaver', { x: 664.25, z: 240.25 }, { x: 657.25, z: 243.25 }],
+    // M4.17 opened the old spots: across the Bystřina and across the Mlžná.
+    ['mob.ridge_wolf', { x: 860.25, z: 461.25 }, { x: 860.25, z: 471.25 }],
+    ['mob.granite_shell', { x: 860.25, z: 461.25 }, { x: 860.25, z: 471.25 }],
+    ['mob.dusk_wolf', { x: 260.25, z: 640.25 }, { x: 264.75, z: 649.25 }],
+    ['mob.grove_weaver', { x: 260.25, z: 640.25 }, { x: 264.75, z: 649.25 }],
   ])('a level-4 mage cannot shoot a much stronger %s from a safe spot', (id, from, home) => {
     const template = mobById(id);
     expect(template.level - 4).toBeGreaterThanOrEqual(content.balance.ai.chase.evade_level_gap);
@@ -605,7 +694,7 @@ describe('hunting: kiting (the anti-abuse rule, M4.13 §2.4)', () => {
         zoneId: zone.id,
         position: { ...from, heading: 0 },
         progress: { level: 4, xp: 0, sp: 0 },
-        inventory: starterInventory(MAGE),
+        inventory: inventoryOf(MAGE),
       } satisfies SpawnPayload,
     });
     sim.step();

@@ -76,7 +76,7 @@ export interface LoadtestOptions {
   /** M6.1 (ADR 0051): share of clicking bots that visit a quest giver about once a minute. */
   questShare: number;
   /**
-   * M6.2 (docs/milestones/M6.2.md §13.3): clicking bots are assigned round-robin to the nine new
+   * M6.2 (docs/milestones/M6.2.md §13.3): clicking bots are assigned round-robin to the ten
    * regions and first run the road waypoints there (`world-routes.ts`), then wander as usual.
    */
   spread: boolean;
@@ -86,6 +86,11 @@ export interface LoadtestOptions {
    * in time and a stop before the destination fail the run.
    */
   far: boolean;
+  /**
+   * M6.3: clicking bots travel by waystone to this stone (id, e.g. `kotvin`) and crowd around it; the run
+   * fails when a bot never gets there.
+   */
+  gather?: string;
   /**
    * Dev mail sink (M4.1): bots of an unverified account read the verification link there when the
    * server requires verification (ADR 0011 §9).
@@ -164,10 +169,12 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
                           0-1 (M6; default ${LOADTEST_DEFAULTS.shopShare}); failed or unanswered trades fail the run
   --quests <share>        share of clicking bots that take and hand in quests about once a minute,
                           0-1 (M6.1; default ${LOADTEST_DEFAULTS.questShare}); with --attack their kills count
-  --spread                clicking bots first run the roads to one of the nine M6.2 regions
+  --spread                clicking bots first run the roads to one of the ten regions
                           (round-robin), then wander there (M6.2; default off)
   --far                   clicking bots walk to random waystones and areas of the whole zone (M4.15;
                           default off); refused clicks and stops on the way fail the run
+  --gather <waystone>     clicking bots travel to this waystone (e.g. kotvin) and wander within 45 m of it
+                          (M6.3); not with --spread or --far; a bot that never arrives fails the run
   --mail-sink-url <url>   dev mail sink with the verification e-mails (M4.1; default ${LOADTEST_DEFAULTS.mailSinkUrl})
   --json                  print the summary as JSON
   --help                  show this help
@@ -262,6 +269,7 @@ export function parseLoadtestArgs(
         quests: { type: 'string', default: String(LOADTEST_DEFAULTS.questShare) },
         spread: { type: 'boolean', default: false },
         far: { type: 'boolean', default: false },
+        gather: { type: 'string' },
         'mail-sink-url': { type: 'string' },
         json: { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
@@ -308,6 +316,16 @@ export function parseLoadtestArgs(
     throw new LoadtestArgsError('--skills needs --attack (skills are used on the attack target)');
   }
 
+  const { gather } = values;
+  if (gather !== undefined) {
+    if (!/^[a-z][a-z0-9_]*$/.test(gather)) {
+      throw new LoadtestArgsError(`--gather must be a waystone id, got "${gather}"`);
+    }
+    if (values.spread || values.far) {
+      throw new LoadtestArgsError('--gather does not go with --spread or --far');
+    }
+  }
+
   const options: LoadtestOptions = {
     bots,
     durationS,
@@ -338,6 +356,7 @@ export function parseLoadtestArgs(
     json: values.json,
     help: values.help,
   };
+  if (gather !== undefined) options.gather = gather;
   if (metricsUrl !== undefined) options.metricsUrl = metricsUrl;
   if (maxTickP99Ms !== undefined) options.maxTickP99Ms = maxTickP99Ms;
   return options;

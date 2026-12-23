@@ -5,7 +5,7 @@
  * steering prediction (`SteerPredictor`) runs the shared `stepWithCollision` against it, exactly
  * like the server. A zone without a map is fully walkable (`openCollisionGrid`, like the sim).
  * M6.2 (§10.1): the runs travel as base64 varints (`scene-codec.ts`) and every entry names its map
- * (`loadMapCollision`: the world scene fills blocked forest with decorative thicket trees).
+ * (`loadMapCollision`: the world scene fills blocked slopes with decorative trees).
  */
 import { collisionGridFromRuns, openCollisionGrid, type CollisionGrid } from '@ronnage/shared';
 import { unpackRuns, type PackedZoneCollision } from './scene-codec';

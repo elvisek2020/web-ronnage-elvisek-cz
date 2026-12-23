@@ -101,9 +101,9 @@ quest.light_under_water:
 
 quest.stag_on_isle:
   name: 'Jelen na ostrůvku'
-  summary: 'Na ostrůvku v Lesklém jezeře stojí socha jelena. Vede k ní skrytá Kamenná lávka.'
-  offer: 'Jelen na ostrůvku je náš nejstarší svědek. Dívá se tam, odkud přijde zlé. Lávka k němu je pod hladinou, od severovýchodního břehu. Cestou kolem jezera prořeď krunýřníky, berou si celé břehy.'
-  progress: 'Kamenná lávka začíná na severovýchodním břehu. Není vidět, dokud na ní nestojíš.'
+  summary: 'Na ostrůvku v Lesklém jezeře stojí socha jelena. Vede k ní Kamenná lávka.'
+  offer: 'Jelen na ostrůvku je náš nejstarší svědek. Dívá se tam, odkud přijde zlé. Lávka k němu začíná na severovýchodním břehu, mezi dvěma vztyčenými kameny s červenou stuhou. Cestou kolem jezera prořeď krunýřníky, berou si celé břehy.'
+  progress: 'Hledej na severovýchodním břehu dva vztyčené kameny s červenou stuhou. Mezi nimi začíná řada plochých kamenů až na ostrůvek.'
   complete: 'Otočil hlavu? Na jihovýchod, k Černé Hlásce. Tak přece. Hlídka, která měla hlídat celý kraj, mlčí.'
   obj:
     b: 'Pozdrav sochu jelena'

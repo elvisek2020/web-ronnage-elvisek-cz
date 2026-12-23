@@ -28,7 +28,8 @@ three r187, PostgreSQL + Drizzle, Zod 4, pnpm workspaces. Hra je česky, kód an
 - **Obsah** (moby, itemy, skilly, dropy, čísla) jen v `content/**/*.yaml`. Vzorce
   v `packages/shared/src/formulas.ts` (dovednosti `skills.ts`), konstanty v `content/balance.yaml`.
   Žádná magická čísla v kódu.
-- **Hráčské texty jen přes i18n klíče** v `content/i18n/cs.yaml` (ICU MessageFormat, čeština
+- **Hráčské texty jen přes i18n klíče** v `content/i18n/cs.yaml` a `cs.<oblast>.yaml` (klíč smí být jen
+  v jednom souboru; ICU MessageFormat, čeština
   má tři plurálové tvary `one`/`few`/`other`).
 - **Klient** (`apps/client`) jen renderuje a posílá záměry. Neimportuje `@ronnage/sim` ani server.
 - Pohyb předmětů a měny jen přes InventoryService v DB transakci + ledger.
@@ -98,19 +99,19 @@ Ověření běhu:
   `sit_consistent`, `skill_approach_valid`, `loot_lifetime`, `quest_log_valid`, `quest_paid_once`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `raid` (odměna z celého nájezdu, asi 3 min, jen samostatně), `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `quest` (úkoly a zakázky), `settings` (nastavení v účtu), `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `quest` (úkoly a zakázky), `town` (Kotvín), `settings` (nastavení v účtu), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, delete, admin, world, shop, quest, settings, maintenance (v tomto pořadí);
+  events, delete, admin, world, shop, quest, town, settings, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
-  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `quest`, `maintenance`) potřebují
+  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `quest`, `town`, `maintenance`) potřebují
   `RONNAGE_E2E_DATABASE_URL` a podle scénáře
   `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,QUESTS,MAINTENANCE,REPORTS,RESTART}_CMD`
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
   části „Tools“).
 - `pnpm loadtest` – boti přes veřejný vstup: `-- --bots 50 --duration 180 --assert-aoi [--attack]
 [--run 0.5] [--far] [--steer 1 [--lag 150]] [--chat 4] [--loot] [--auto-loot 0.5] [--attack --skills 0.5]
-[--shop 0.2] [--quests 0.5] [--spread]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
+[--shop 0.2] [--quests 0.5] [--spread | --gather kotvin]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
 
 Operátorské CLI (`pnpm --filter @ronnage/server <jméno>`, v produkci
 `docker compose exec server node dist/<jméno>.js …`; čtecí příkazy mají `--json`, `moderation`, `maintenance`, `events` a `quests abandon` i `--operator`):
@@ -203,7 +204,7 @@ resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v 
 - AOI: `state.players`, `state.mobs` a `state.loot` (Schema `.view()`, `StateView` na klienta) obsahují
   jen entity ve 3 × 3 buňkách po 32 m kolem vlastní postavy (vždy i ji); `playerCount` počítá všechny.
   Klíč je id entity (`mobKey(id)`, `playerKey(id)`), jedinečné napříč druhy. `x`/`z` jsou kvantované
-  (16 bitů na 0–2048 m), `heading` 16bitový úhel (0 = +Z, 16384 = +X).
+  (16 bitů na 0–2048 m, krok 3,1 cm), `heading` 16bitový úhel (0 = +Z, 16384 = +X).
 - `PlayerState`: `id, name, classId, x, z, heading, moving, level, hpPct, dead, sitting, appearance,
 weapon, offhand, casting, castMs, targetId`. `hpPct` 0–100 (ostatní vidí jen procenta), `sitting` nikdy
   spolu s `dead`, `weapon`/`offhand` = id předmětu ('' = nic).
@@ -434,7 +435,7 @@ seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKe
   a nikdy nejde na server. Každé místo v `app.ts`, které pošle jiný vlastní záměr, volá i
   `active.npc.controller.otherIntent()`; `self`, nová místnost a smrt `controller.reset()`.
 - Rozhovor, obchod, Úkoly, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
-  cestovního kamene je pod nimi skrytý. V rozhovoru platí `1`–`9` pro řádky, v obchodu zůstávají liště; `I`
+  cestovního kamene je pod nimi skrytý. V rozhovoru platí `1`–`9` a `0` pro řádky (skupiny v pořadí `DIALOGUE_GROUPS`: příběh, vedlejší úkoly, zakázky, obchod, otázky; odevzdání první ve své skupině), v obchodu zůstávají liště; `I`
   v obchodu dá fokus do batohu. `F` a mezerník v rozhovoru a u úkolu stisknou řádek jako `Enter` (ne podržené, ne
   do 250 ms po novém uzlu), v obchodu `F` nedělá nic. `Esc` i `×` v obchodu zavřou obchod i rozhovor. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
   queries, žádný druhý WebGL kontext: v oblouku je malovaný portrét). Vypnuté tlačítko okna je `aria-disabled`
@@ -506,6 +507,7 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
   `quest_abandon {questId}` (2/s), `quest_use {objectId}` (2/s). S→C (jen vlastník) `quest_log` (po každém
   `self`, po načtení a při změně dne), `quest_update {change, questId, entry}`, `quest_completed` (vždy až po
   `inventory_delta`), `quest_rejected`, `quest_use_state`. Přijmout a odevzdat jde jen v otevřeném rozhovoru.
+- Po odevzdání **příběhu** se smí sám otevřít další díl u téže postavy, po vedlejším úkolu a zakázce vždy její seznam.
 - Přijetí, postup a zahození drží simulace a server je dopíše; **odevzdání je jedna transakce
   InventoryService** (důvod `quest_reward`), právě jednou díky klíči `character_quest_done (postava, úkol, období)`.
 - **XP právě jednou:** řádek začíná `xp_applied = false`, značky „tyhle XP už jsou v úrovni“ (`QuestXpMarks`)
@@ -534,12 +536,13 @@ Před změnou čti: ADR 0051, `docs/modules/quests.md`, `client-quests.md`, `cli
 
 ### Svět a cestování
 
-Před změnou čti: ADR 0038–0041, `docs/modules/discovery.md`, `travel.md`, `client-travel.md`,
-`client-world-map.md`, `docs/maps.md`, bible `docs/world/greenhollow-world.md`; milník M6.2.
+Před změnou čti: ADR 0038–0041, 0052, 0060–0063, `docs/modules/discovery.md`, `travel.md`, `client-travel.md`,
+`client-world-map.md`, `docs/maps.md`, bible `docs/world/greenhollow-world.md`; milníky M6.2, M6.3, M4.17.
 
-- Jedna zóna `zone.greenhollow` („Lipovské pomezí“) 1024 × 1024 m: nav 2048² buněk po 0,5 m, scéna 1 m,
-  biomy 8 m, výškové pole 257² po 4 m. Stará úžlabina zůstává na 0–256 m (pozice uložených postav se
-  nemigrují, **souřadnice neposouvej**), Lipovec se spawnem (60, 140).
+- Jedna zóna `zone.greenhollow` („Lipovské pomezí“) 1024 × 1536 m (M6.3): nav 2048 × 3072 buněk po
+  0,5 m, scéna 1 m, biomy 8 m, výškové pole 257 × 385 po 4 m. Sever (z < 1024) hlídají otisky
+  `NORTH_SHA256` v `north-frozen.test.ts`: měň je jen spolu s mapou a s důvodem v komentáři; pobřeží s Kotvínem maluje `tools/map-gen/src/south*.ts`. Stará úžlabina
+  zůstává na 0–256 m (pozice uložených postav se nemigrují, **souřadnice neposouvej**), Lipovec se spawnem (60, 140).
 - Oblasti (`areas`: `id`, `name_key` `area.<zóna>.<id>`, `kind town|wild|landmark`, `level_range`,
   `rect`, `discover`, `vista`): **první shoda vyhrává** (`areaAt`), pořadí: původní → landmarky → osady →
   9 krajů (`wild`, id = biom) → `valley` (desátý kraj) jako záchytná poslední. content-build hlídá
@@ -547,7 +550,7 @@ Před změnou čti: ADR 0038–0041, `docs/modules/discovery.md`, `travel.md`, `
 - `balance.world`: objev kamene 8 m, cesta do 5 m od kamene, sesílání 4 s, nabíjení 60 s (neukládá se),
   přistání 2–4 m, cena 0. Poloměr „u kamene“ bere klient z `__WORLD_GUIDE__`, ne z konstanty.
 - Jmenovka nad kamenem (`render/waystone-labels.ts`, do 40 m, název a „Cestovní kámen“ / „Neobjevený
-  kámen“) sdílí rozmístění jmenovek se zápornými id. Panel kamene má 184–300 px (23,5 % místní šířky
+  kámen“) sdílí rozmístění jmenovek se zápornými id. Panel kamene (bez kamene, u kterého postava stojí) má 184–300 px (23,5 % místní šířky
   HUD), s otevřeným oknem postavy nebo knihou dovedností 184 px (`ui/travel/travel.css`).
 - C→S `waystone_travel {to, seq?}` (1/s). S→C `discoveries {waystones, landmarks}`,
   `discovery_found {kind, id, xp}`, `travel_state {to, castMs, remainingMs, cooldownMs, reason?}`,
@@ -563,7 +566,19 @@ Před změnou čti: ADR 0038–0041, `docs/modules/discovery.md`, `travel.md`, `
 - Rozptyl stromů `scatterCell` (`@ronnage/shared`, i maska hájů `groveDensity`) sdílí generátor mapy
   a klient: po jeho změně přegeneruj mapu (`pnpm map:generate`), okno úžlabiny 0–256 m má zůstat beze
   změny. Výškové pole klient jen čte přes `heightFieldAt` (`@ronnage/content-schema`), výšky zapisuje
-  generátor (`tools/map-gen/src/heights.ts`).
+  generátor (`tools/map-gen/src/heights.ts`). Lesy jsou řídké (`GROVE_FILL` 0,24), kde žijí mobové, ještě
+  řidší: `SCATTER_THIN` se musí rovnat `WORLD_MOB_AREAS` a `SCATTER_THIN_CIRCLES` kruhovým spawnům severu (test;
+  nový spawn = zapsat i tam a přegenerovat mapu). Husto je v `SCATTER_DENSE` a ve skupinách `standDensity` dvou tmavých lesů.
+- **Co vypadá průchozí, musí být průchozí, a co blokuje, musí být vidět.** Volnou zemi smí v celé zóně ukončit jen voda,
+  skála nebo věc, která na ní stojí (jedno pravidlo svahu po buňkách, `slope-rule.ts`: do 0,4 průchozí, strmější
+  zavřená a skála; žádné neprostupné houštiny; `ember` je průchozí); zboží a rekvizity s výškou nad kolena blokuje `south-solid.ts` (tabulka
+  `SOLID_FOOTPRINTS`, nový druh do ní přidej). Hlídají `north-solid.test.ts`, `south-solid.test.ts` (map-gen), `solid-props.test.ts` a `solid-collision.test.ts` (klient).
+- **Voda leží rovně až ke břehu:** poslední krok výšek je `waters.ts` (jezero −0,9 m, každá řeka má jednu klesající
+  hladinu). Nová voda potřebuje kolem sebe rovný břeh a dno 4 m od něj mírné, jinak klient hladinu nenakreslí.
+  Brod patří pod stejnou hladinu a klient na něj klade kameny (`ford-slabs.ts`). Hlídají `waters.test.ts` a `water-level.test.ts`.
+- Známý cestovní kámen odkryje na atlasu celý kraj, ve kterém stojí (`ui/nav/known-regions.ts`). Je to jen obraz:
+  do uložené mlhy se **nikdy** nezapisuje (`NavModel.fog` se ukládá, `shownFog` se kreslí). Skrytá místa zůstávají skrytá.
+  Každý kraj má svůj kámen (v Olšinách `olsiny`).
 - **Vzhled terénu nikdy nesmí změnit výšku průchozí buňky** (`rock-relief.ts`, test
   `relief-walkable.test.ts` nad `content/dist`); scéna se staví až s kolizní mřížkou
   `setZoneScene(scene, collision)`.
@@ -634,6 +649,9 @@ limit 1–50}` (→ `gm_bug_reports`, klíčové stránkování), `bug_report_sh
 status}` (→ `gm_bug_report`), `announce_history {}` (→ `gm_announcements`, ≤ 8),
   `maintenance_history {}` (→ `gm_maintenance_history`, ≤ 6). Jen admin (`gm` → `admin_only`,
   auditováno): `maintenance_announce {inS 10–86400, reason?}`, `maintenance_cancel`.
+- `travel {zoneId, waystone}` (M4.17, gm i admin, jen vlastní postava, posílá ho atlas): hned ke kterémukoli kameni, i
+  neobjevenému a z boje, bez sesílání a nabíjení, ne po smrti. Účinek je důvěryhodný příkaz simu `travel.jump`; odpovědi
+  `travel_unknown|travel_unavailable|travel_dead` (ADR 0062).
 - `kick`, `teleport_to`, `summon`, `give` jen online; `mute`, `unmute`, `ban`, `unban`,
   `player_lookup` i postavu mimo hru (živá před naposledy smazanou) a mají nepovinné `account` =
   8 znaků id účtu pro jméno, které po smazané postavě převzal jiný účet.
@@ -819,9 +837,9 @@ M4.13, M4.14.
   V textovém poli platí jen zavření překryvu a návrat z přihlášení; během rozpracovaného přihlášení nic.
   Otevřená nabídka blokuje vstup světa, hra běží dál.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`, ADR 0055): WASD pohyb, `X` stop, `R` běh nebo chůze, `V` sednout,
-  `F` a mezerník sebrat, použít předmět úkolu nebo promluvit (`pickup`), `1`–`9`, `0` lišta (`hotbar_1..10`; útok jen odtud a kliknutím), `T` útočník na mě, `Q`/`E` a šipky kamera, `C`
-  okno Postava, `I` a `B` totéž okno (batoh), `K` dovednosti, `J` Úkoly (`quest_journal`), `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
-  `Enter`, `NumpadEnter`) přiřadit nejdou. `G`, `O`, `P`, `U`, `N` a `Shift` drž volné (klany, druhá řada lišty).
+  `F` a mezerník sebrat, použít předmět úkolu nebo promluvit (`pickup`), `E` útok (`attack`), `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, šipky kamera, `C`
+  okno Postava, `I` totéž okno (batoh), `K` dovednosti, `J` Úkoly (`quest_journal`), `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
+  `Enter`, `NumpadEnter`) přiřadit nejdou. `Q`, `B`, `G`, `O`, `P`, `U`, `N` a `Shift` drž volné (klany, druhá řada lišty).
   Dvě celé sady dává `keySet('default' | 'classic')`. Fokus v textovém poli uvolní držené klávesy
   (`WorldKeyRouter.textFocus()`), puštění `Cmd` také: macOS při drženém `Cmd` puštění kláves neposílá.
 - Mezerník patří prvku jen tehdy, když na něj hráč došel tabulátorem (`input/keyboard-focus.ts`), jinak hře;
@@ -839,7 +857,8 @@ M4.13, M4.14.
   druhý malý WebGL kontext (`render/character-preview.ts`), při zavřeném okně stojí; ve světě smí být
   nejvýš dva kontexty. Jen zobrazuje zprávy serveru, žádný optimistický stav.
 - Kamera (`render/camera-rig.ts`): vektor „nahoru“ se počítá z natočení a náklonu (90° je stabilní), při
-  nízkém náklonu ji kopce a pod 25° i budovy (`render/world/camera-walls.ts`) zvednou nebo přitáhnou;
+  nízkém náklonu ji kopce a pod 25° i budovy (`render/world/camera-walls.ts`) zvednou nebo přitáhnou, domy a hradby Kotvína se místo toho rozplynou (`render/town/building-fade.ts`, i na `low`) a stromy v celém světě
+  ustoupí celé před postavou, jejím cílem i útočníkem (`render/world/see-through.ts`, zůstane pařez);
   `currentPitch` hráče se tím nemění.
 - Lobby má dvě obrazovky kolem jednoho náhledu postavy (`ui/lobby/select-view.ts`, `create-view.ts`).
 - Panely oken otevírá `App.openHudWindow`, tedy stejné přepínače jako klávesy. Nastavení má záložky
@@ -856,8 +875,9 @@ M4.13, M4.14.
   skládání rozložení se počítá z `--chat-w-legacy`. Popisky ve světě pod
   HUD zmizí (`ui/hud-occluders.ts`). Vypnutý stavový panel (`interface.showStatus`) je skrytý jen
   vizuálně, jeho živá oblast pro čtečky zůstává.
-- Minimapa a mapa kreslí tečky jen z AOI, levý klik do nich = běžné `move_to` (i přes celou zónu), pravý
-  v mapě pokládá a odebírá špendlík. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
+- Minimapa a mapa kreslí tečky jen z AOI. **Podle mapy se nechodí** (ADR 0061, rozhodnutí uživatele): klik do minimapy
+  otevře atlas, levý klik v atlasu jen vybírá a ukazuje jména; chodí jím jen zapnutý super režim a gm s adminem
+  se jím přesouvají ke kamenům (`admin/map-rights.ts`, podruhé `App.moveFromMap`). Pravý pokládá a odebírá špendlík. Každé otevření mapy ukáže postavu uprostřed (`openingView`). Cíl
   cesty drží jediný stav `route-target.ts`: značka na zemi, minimapa, mapa i kompas čtou jen ten. Klik do mapy na
   člověka, kámen nebo ruinu pošle postavu **vedle** (`npc/map-walk.ts`), server by střed odmítl.
 - „Monitor výkonu“ (`interface.monitor`, `ui/perf-monitor/`) je jediný přepínač výkonu a odezvy: vypnutý nic neměří.
@@ -904,8 +924,11 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
 - Čísla vzhledu světa a postav jsou v `content/visuals/{world,environment,atmosphere,characters}.yaml`.
   Post-processing jen z three addons. three r187 nemá `PCFSoftShadowMap` (`soft` = PCF s poloměrem z YAML).
 - Vzhled přidává jen klient, nikdy nemění herní geometrii: kolize a cesty patří mapě (viz Svět).
+- Kotvín (M6.3, ADR 0053, `client-town.md`, `client-town-life.md`): budovy, hradby a nábřeží staví procedurální
+  stavebnice `render/town/` (jeden materiál, části města po 48 m), drobné rekvizity a světla `town-life.ts`;
+  ostatní rekvizity dál `prop-layer.ts`, model bez kusu do 0,75 × `landmarkViewM` od kamery se nekreslí.
 - Ladění: `?debug=render` (`globalThis.__ronnageRender`), režim fotografie bez sítě
-  `?debug=photo&view=…` (`globalThis.__ronnagePhoto.ready`, 10 pevných pohledů, `qset=`, `fixedres=1`).
+  `?debug=photo&view=…` (`globalThis.__ronnagePhoto.ready`, 25 pevných pohledů, `qset=`, `fixedres=1`).
 
 ### Obsah a mapa
 
@@ -921,7 +944,7 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
 - Zóna: spawny `{mob, count, area}` (obdélník `mob_area` z mapy) nebo `{mob, count, center, radius}`,
   `areas`, `waystones`, `respawn_points`. Kruhové spawny hlídá `checkWorldRules` (průchozí a dosažitelný
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
-  600 mobů na zónu** (dnes 569); hustotu kolem Lipovce hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
+  760 mobů na zónu** (dnes 645, z toho 54 na pobřeží); hustotu kolem Lipovce i na pobřeží hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
 - Lidé (`content/npcs`, `dialogues`, `shops`): každá oblast `town` a každý cestovní kámen má člověka do
   40 m, každý člověk je umístěný, má portrét a oděv (`look.legs`, `look.wear`: `skirt`, `apron`, `cloak`, `shawl`,

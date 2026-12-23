@@ -11,7 +11,10 @@
 > [client-world-map.md](client-world-map.md), cestování [client-travel.md](client-travel.md).
 >
 > **M4.15:** dlouhé cesty ([ADR 0048](../adr/0048-long-walks.md)): cíl cesty na minimapě, mapě, atlasu
-> a kompasu, levé kliknutí do mapy tam postavu pošle, špendlík je na pravém tlačítku.
+> a kompasu, špendlík je na pravém tlačítku.
+>
+> **M4.17** ([ADR 0061](../adr/0061-maps-for-looking.md)): mapa je na dívání. Kliknutí na minimapu otevře atlas, do mapy chodí jen
+> super režim a známý kámen odkryje celý svůj kraj.
 
 ## Účel
 
@@ -20,7 +23,7 @@ scéna zóny zapečená do buildu (`virtual:ronnage-zone-scenes`: povrch, rekviz
 `__WORLD_GUIDE__` (pojmenované oblasti s doporučenými úrovněmi, pásma obtížnosti) a entity ze
 stavu `state.players` / `state.mobs`. Tečky na minimapě a mapě jsou proto jen to, co hráč vidí
 i ve 3D (AOI), nic neprozradí. Server o orientačním HUD neví, protokol ani databáze se ho
-netýkají; jediný záměr, který odchází na server, je kliknutí do minimapy nebo mapy (`move_to` stejnou
+netýkají. Na server odchází jen cesta kamenem a u správců přesun ke kameni a v super režimu `move_to` z mapy (stejnou
 cestou jako kliknutí na zem).
 
 ## Rozhraní (fasáda)
@@ -34,14 +37,18 @@ Aplikace (`app.ts`, W4) vytvoří jeden HUD na návštěvu světa a dodá:
 | `settings`    | úložiště nastavení: `interface.showCompass`, `showMinimap`, `minimapRotate`, `minimapZoom` (HUD zapisuje přiblížení a otáčení minimapy) |
 | `overlays`    | hostitel překryvů: mapa zóny je překryv `fullscreen` (Esc, fokus a `inert` řeší hostitel)                                               |
 | `guide`       | `bakedWorldGuide()`, bez průvodce není cedule, značka městečka ani popisky oblastí                                                      |
-| `moveTo`      | kliknutí do minimapy, atlasu a mapy zóny: aplikace pošle `move_to` (s `run`) jako při kliknutí na zem                                   |
+| `moveTo`      | kliknutí na zem v atlasu a mapě zóny, jen s právem `walk` (M4.17): aplikace pošle `move_to` jako při kliknutí na zem                    |
+| `openMap`     | (M4.17) kliknutí na minimapu: aplikace otevře mapu stejně jako klávesou `M` (všimne si toho i průvodce)                                 |
+| `onJump`      | (M4.17) kliknutí na kámen v atlasu s právem `jump` (gm, admin)                                                                          |
 | `storage`     | `localStorage` (nebo null = jen paměť) pro špendlík a prozkoumaná místa                                                                 |
 | `characterId` | klíč úložiště (špendlík a mlha jsou pro každou postavu a zónu zvlášť)                                                                   |
 
 Metody: `setZone(zone, scene)` (po `welcome` a znovu po načtení scény; stejná zóna podruhé nic
 neresetuje, takže se cedule neopakuje), `toggleMap()`, `mapOpen`, `zoomMinimap(±1)`,
 `setActive(false)` (pozastaví překreslování, schová ceduli, uloží mlhu; otevřená mapa se kreslí
-dál), `destroy()` (zavře mapu, zastaví smyčku, odhlásí odběr nastavení, uloží mlhu).
+dál), `destroy()` (zavře mapu, zastaví smyčku, odhlásí odběr nastavení, uloží mlhu), `setMapRights(práva)` (M4.17, platí hned
+i v otevřené mapě; výchozí `NO_MAP_RIGHTS`), `setDiscoveries(kameny, místa, fresh?)` (`fresh` = právě objevený kámen, kraj se
+v mapě odkryje plynule).
 
 ## Soubory
 
@@ -82,24 +89,21 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   podstavci `.nav-minimap__plinth` zasunutém 22 px pod kruh (prvek vytváří `minimap-view.ts`,
   vzhled `styles/nav.css`).
   Obrázek zóny se vytvoří jednou na scénu (bez scény jednobarevná plocha velikosti zóny). Poloměr
-  24/40/60/72 m podle `interface.minimapZoom`. Nejširší poloměr je schválně menší než serverové
-  `max_target_distance_m` (80 m): kliknutí se měří od vykreslené postavy, server od své pozice
-  (náskok při běhu až 7 × 0,35 m a odchylka do 3 m), takže ani kliknutí na okraj kruhu za běhu
-  není `too_far` (hlídá test v `marks.test.ts`, který čte `content/balance.yaml`). Otáčení s kamerou (nahoře je směr pohledu, na okraji „S“)
+  24/40/60/72 m podle `interface.minimapZoom` (víc by AOI stejně nenaplnila). Otáčení s kamerou (nahoře je směr pohledu, na okraji „S“)
   nebo sever nahoře. Tečky: hráči modré kosočtverce, tvorové kruhy v barvě obtížnosti
   (`conBand`), útočící bez varování trojúhelníky, mrtví průhlední, cíl s kroužkem; městečko
   a špendlík se mimo kruh přichytí k okraji, cíl cesty (M4.15, zlatý praporek) také a s ním
   vzdálenost (`ui.route.distance`); vlastní šipka ve středu. Pod mapou název oblasti
   (nebo zóny) a tlačítka −, otáčení, +. Lidé (M6) mají v kruhu tmavý kotouč s kresbou své role
   (`role-icons.ts`: jiný tvar pro každou roli), mimo kruh se nekreslí; kotouče uhnou šipce, kameni a sobě
-  navzájem (`spreadPeople`). Levé kliknutí do kruhu = dojít tam (inverzní projekce
-  z `getBoundingClientRect` a `clientX/Y`, funguje i se zvětšeným rozhraním), pravé nic.
+  navzájem (`spreadPeople`). Levé kliknutí do kruhu otevře mapu světa s postavou
+  uprostřed (M4.17, dřív tam postava došla), pravé nic.
 - **Mapa zóny (`M`):** překryv přes celou obrazovku s obrázkem zóny, mlhou neprozkoumaných míst
   (měkké okraje), popisky oblastí (divoké oblasti s doporučenou úrovní, památky menší pod svým
   obdélníkem, úzké pásy svisle), městečkem, špendlíkem, tečkami a šipkou, legendou (včetně pěti
   barev obtížnosti) a tlačítky Odebrat špendlík / Zavřít mapu (tlačítko na zapomenutí
-  prozkoumaných míst zrušilo M4.14, uložená mlha zůstává). M4.15 (jako atlas): levé kliknutí tam
-  postavu pošle, pravé položí špendlík a pravé na špendlík (`hitsPin`, 12 px kolem hrotu i hlavičky) ho
+  prozkoumaných míst zrušilo M4.14, uložená mlha zůstává). Jako atlas: levé kliknutí
+  něco dělá jen v super režimu (`setWalk`, M4.17), pravé položí špendlík a pravé na špendlík (`hitsPin`, 12 px kolem hrotu i hlavičky) ho
   odebere. Ctrl + klik na Macu je pravé kliknutí.
 - **Klávesa mapy zavírá i otevírá (M4.14):** otevřená mapa je překryv, takže `App.inWorld` je
   `false` a `WorldKeys` dřív stisk zahodily. Stav směrování má proto vlastní `mapOpen`
@@ -114,7 +118,12 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   40 m kolem postavy každý takt, `ronnage.mapfog.v1.<characterId>.<zoneId>`, ukládá se nejvýš
   po 5 s, při změně zóny, pozastavení a odchodu. Jiná velikost mřížky nebo poškozená data =
   prázdná mlha. Selže-li zápis, HUD dál pokračuje jen v paměti (hráč nic nevidí). Minimapa mlhu
-  nepoužívá. Serverová mlha je až M6.2.
+  nepoužívá.
+- **Kraje známých kamenů (M4.17, `known-regions.ts`):** mapy nekreslí uloženou mlhu (`NavModel.fog`, jen vlastní kroky), ale
+  `NavModel.shownFog` = vlastní kroky + všechny buňky krajů (biomů ze scény), ve kterých stojí známý kámen. Je to vždy nová
+  mřížka a **nikdy se neukládá**: server si pamatuje kameny, takže odkryté kraje jsou stejné na každém zařízení. Čte ji atlas, mapa zóny,
+  názvy, lidé i podíl „prozkoumáno“ (co vidí každý od začátku a nikdo tam nešel, `ShownFog.given`, se do něj nepočítá: nová postava má 0 %). `shownVersion` roste s kroky i s objevem. Tři krajní řady buněk kraje jsou odkryté
+  z 35, 70 a 100 % (`paper`), ne však u okraje mapy, u dalšího známého kraje a tam, kudy postava prošla.
 - **Cedule oblasti:** při potvrzeném vstupu do oblasti (ne do „žádné oblasti“) název písmem
   titulků a pod ním „Doporučená úroveň 1–2“, „Doporučená úroveň 5“ nebo „Bezpečné místo“
   (městečko), 3,5 s a 300 ms prolnutí (s `prefers-reduced-motion` bez animace), `role=status`
@@ -163,7 +172,7 @@ překreslení (10 Hz, stejně jako tracker, takže obojí ukazuje stejné metry)
 ## Texty (i18n)
 
 Blok `ui.nav` v `content/i18n/cs.yaml` (kompas, minimapa, mapa, cedule), cíl cesty `ui.route`,
-nápověda kliknutí do mapy `ui.atlas.walk.hint` (společná s atlasem). Legenda mapy si půjčuje
+nápověda mapy `ui.atlas.hint` a v super režimu `ui.atlas.walk.hint` (společné s atlasem). Legenda mapy si půjčuje
 `ui.target.con.*` a `ui.target.aggressive` (blok W4). `ui.nav.marker_target` zatím nevyužívá
 nic: `NavEntity` nenese jméno cíle (titulek značky by byl bez jména).
 
@@ -171,5 +180,5 @@ nic: `NavEntity` nenese jméno cíle (titulek značky by byl bez jména).
 
 - Tečky jsou jen entity v AOI (3 × 3 buňky po 32 m), minimapa s poloměrem 72 m proto na okraji
   nemusí ukázat všechno, co by se do kruhu vešlo.
-- Mlha je jen v prohlížeči (v1); jiný prohlížeč nebo smazání dat začíná znovu.
+- Vlastní kroky jsou jen v prohlížeči (v1); jiný prohlížeč ukáže jen kraje známých kamenů.
 - Bez zvuku cedule (zvuk mimo rozsah M4.5).

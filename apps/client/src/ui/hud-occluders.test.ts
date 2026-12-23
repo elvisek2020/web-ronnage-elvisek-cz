@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HUD_OCCLUDER_SELECTOR, rectsOverlap } from './hud-occluders';
+import { HUD_OCCLUDER_SELECTOR, collectHudOccluders, rectsOverlap } from './hud-occluders';
 
 describe('HUD rectangles for the world label fade (M4.11 polish)', () => {
   it('counts a real overlap, not a shared edge', () => {
@@ -8,6 +8,25 @@ describe('HUD rectangles for the world label fade (M4.11 polish)', () => {
     expect(rectsOverlap(panel, { left: 110, top: 20, right: 140, bottom: 40 })).toBe(false);
     expect(rectsOverlap(panel, { left: 20, top: 60, right: 40, bottom: 90 })).toBe(false);
     expect(rectsOverlap(panel, { left: 0, top: 0, right: 200, bottom: 200 })).toBe(true);
+  });
+
+  it('gives the banner of a place room on every side, where no plate stays, not even the own one', () => {
+    const node = (left: number, banner: boolean) => ({
+      getBoundingClientRect: () => ({
+        left,
+        top: 100,
+        right: left + 50,
+        bottom: 140,
+        width: 50,
+        height: 40,
+      }),
+      matches: () => banner,
+    });
+    const root = { querySelectorAll: () => [node(0, false), node(200, true)] };
+    expect(collectHudOccluders(root as unknown as ParentNode)).toEqual([
+      { left: 0, top: 100, right: 50, bottom: 140 },
+      { left: 176, top: 76, right: 274, bottom: 164, clears: true },
+    ]);
   });
 
   it('covers the translucent pieces the labels used to show through', () => {

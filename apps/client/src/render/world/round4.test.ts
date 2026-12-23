@@ -1,6 +1,7 @@
 import { BoxGeometry, Matrix4, MeshBasicMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { hillsScene } from '../scene-fixture';
+import { fakeAtmosphereUniforms } from './fake-uniforms';
 import { lightPoolGeometry } from './light-pools';
 import { WINDOW_GLASS_MASK, nightGlowMaterial, WINDOW_GLOW } from './night-glow';
 import {
@@ -33,6 +34,14 @@ const quality = {
 };
 
 describe('round 4 tree impostors (M6.2 §18.6)', () => {
+  it('has a row block for every kind, the bushes in the last one (M6.3)', () => {
+    const rows = Object.values(IMPOSTOR_KIND_ROWS);
+    expect(new Set(rows).size).toBe(rows.length);
+    expect(rows.length * IMPOSTOR_ROWS_PER_KIND).toBe(IMPOSTOR_ROWS);
+    // The shader tells low plants from trees by the row.
+    expect(IMPOSTOR_KIND_ROWS.bush).toBe(Math.max(...rows));
+  });
+
   it('frames a variant around its pivot with a margin', () => {
     const geometry = new BoxGeometry(2, 6, 1).translate(0.5, 3, 0);
     const frame = impostorFrame({
@@ -68,7 +77,14 @@ describe('round 4 tree impostors (M6.2 §18.6)', () => {
       expect(row + IMPOSTOR_ROWS_PER_KIND).toBeLessThanOrEqual(IMPOSTOR_ROWS);
     });
     expect(impostorViewAngle(2)).toBeCloseTo(Math.PI / 2);
-    expect(createImpostorAtlas(null)).toBeNull();
+    const hide = { value: null };
+    const look = {
+      uniforms: fakeAtmosphereUniforms(),
+      nearHide: hide,
+      nearHideCam: hide,
+      nearHideLow: hide,
+    };
+    expect(createImpostorAtlas(null, look)).toBeNull();
   });
 
   it('ends the GLB mid band right after the near circle when impostors draw the far trees', () => {

@@ -49,6 +49,13 @@ export type RequiredSfxId = (typeof REQUIRED_SFX_IDS)[number];
 export type OptionalSfxId = (typeof OPTIONAL_SFX_IDS)[number];
 export type SfxId = (typeof SFX_IDS)[number];
 
+/**
+ * M6.3 (docs/milestones/M6.3.md §2.5): location contexts beyond the required ones. The manifest may
+ * leave them out; the client then uses `town` (music and ambient). `port` = the town of Kotvín.
+ */
+export const OPTIONAL_LOCATION_CONTEXTS = ['port'] as const;
+export type OptionalLocationContext = (typeof OPTIONAL_LOCATION_CONTEXTS)[number];
+
 /** Mixer buses below master that a one-shot can play on. */
 export const SFX_BUSES = ['sfx', 'ui'] as const;
 export type SfxBus = (typeof SFX_BUSES)[number];
@@ -107,18 +114,20 @@ export type AudioRules = z.output<typeof AudioRulesSchema>;
 export const AudioManifestSchema = z
   .strictObject({
     rules: AudioRulesSchema,
-    music: z.strictObject(
-      Object.fromEntries(MUSIC_CONTEXTS.map((id) => [id, AudioLoopSchema])) as Record<
+    music: z.strictObject({
+      ...(Object.fromEntries(MUSIC_CONTEXTS.map((id) => [id, AudioLoopSchema])) as Record<
         MusicContext,
         typeof AudioLoopSchema
-      >,
-    ),
-    ambient: z.strictObject(
-      Object.fromEntries(AMBIENT_IDS.map((id) => [id, AudioLoopSchema])) as Record<
+      >),
+      port: AudioLoopSchema.optional(),
+    }),
+    ambient: z.strictObject({
+      ...(Object.fromEntries(AMBIENT_IDS.map((id) => [id, AudioLoopSchema])) as Record<
         AmbientId,
         typeof AudioLoopSchema
-      >,
-    ),
+      >),
+      port: AudioLoopSchema.optional(),
+    }),
     sfx: z.strictObject({
       ...(Object.fromEntries(REQUIRED_SFX_IDS.map((id) => [id, SfxSchema])) as Record<
         RequiredSfxId,

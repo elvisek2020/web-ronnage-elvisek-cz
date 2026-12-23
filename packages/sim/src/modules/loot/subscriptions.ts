@@ -178,6 +178,7 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
   // walk would fail as `out_of_range` and a deferred pickup would start a walk that breaks the channel.
   bus.on('travel.started', ({ entity }) => cancel(entity));
   bus.on('gm.teleported', ({ entity }) => cancel(entity));
+  bus.on('movement.teleported', ({ entity }) => cancel(entity)); // M4.17: `travel.jump`
   // M6: a conversation that opens stops the walk the same way; the player chose to talk.
   bus.on('npc.dialogue', ({ entity, first }) => {
     if (first) cancel(entity);

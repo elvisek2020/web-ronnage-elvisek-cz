@@ -1,0 +1,16 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.keeper_prokop
+name_key: npc.keeper_prokop.name
+role: keeper
+role_key: npc.keeper_prokop.role
+look:
+  outfit: ranger
+  color: '#4a4643'
+  legs: '#35322f'
+  wear:
+    - { piece: cloak, color: '#3b3836' }
+  appearance:
+    { body: sturdy, skin: fair, hair: short, hair_color: white, beard: full, outfit_color: slate }
+idle: lantern
+kit: none
+dialogue: dialogue.keeper_prokop

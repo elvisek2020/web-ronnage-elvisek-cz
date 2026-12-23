@@ -1,6 +1,7 @@
 import type { WorldGuideArea, WorldGuideWaystone, WorldGuideZone } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
 import { leadingPlaces } from './atlas-model';
+import { NO_MAP_RIGHTS, type MapRights } from './types';
 import { createFog, revealAround } from '../nav/fog';
 import {
   ATLAS_MAX_ZOOM,
@@ -9,6 +10,7 @@ import {
   atlasLabels,
   clampToViewport,
   clampView,
+  clearLabelPlace,
   clearLabelShift,
   exploredShare,
   fitScale,
@@ -105,6 +107,27 @@ describe('atlas labels', () => {
     expect(labels.find((label) => label.id === 'glades')).toMatchObject({ x: 416, z: 136 });
     const later = atlasLabels(ZONE, new Set(['stone_table']));
     expect(later.some((label) => label.id === 'stone_table' && label.kind === 'hidden')).toBe(true);
+  });
+
+  it('M6.3: a place the painting shows is named at every zoom, a town from its stone on', () => {
+    const drawings = new Map([['linden_gate', { x: 260, z: 130, halfX: 8, halfZ: 6 }]]);
+    const labels = atlasLabels(ZONE, new Set(), drawings);
+    expect(labels.find((label) => label.id === 'linden_gate')).toMatchObject({
+      x: 260,
+      z: 130,
+      minZoom: 1,
+      topZ: 124,
+      drawing: { halfX: 8, halfZ: 6 },
+    });
+    expect(labels.find((label) => label.id === 'vista_valley')).toMatchObject({
+      minZoom: 1.4,
+      drawing: null,
+    });
+    // Lipovec: the middle of the area and the stone in it.
+    expect(labels.find((label) => label.id === 'town')?.seenAt).toEqual([
+      { x: 65, z: 135 },
+      expect.objectContaining({ x: 70, z: 128 }),
+    ]);
   });
 
   it('colours a level range by its lowest level against the own level', () => {
@@ -277,6 +300,13 @@ describe('region label anchor', () => {
     expect(anchor).not.toEqual({ x: 100, z: 100 });
     expect(Math.hypot(anchor.x - 100, anchor.z - 104)).toBeGreaterThan(40);
   });
+
+  it('never writes the name of a region across a big town (Kotvín)', () => {
+    const town = { x: 40, z: 90, width: 130, depth: 100 };
+    const middle = { x: 105, z: 140 };
+    expect(regionLabelAnchor(rect, [middle])).toEqual({ x: 100, z: 100 });
+    expect(regionLabelAnchor(rect, [middle], [town])).toEqual({ x: 100, z: 50 });
+  });
 });
 
 describe('compass waystone', () => {
@@ -321,20 +351,44 @@ describe('opening view and clicks (M4.15)', () => {
     }
   });
 
-  it('left click travels, or walks to the stone or the point', () => {
-    const left = (mark: ReturnType<typeof stone> | null, at = point) =>
-      atlasClickAction({ button: 'left', point: at, stone: mark, onPin: true }, zone);
-    expect(left(stone('travel'))).toEqual({ kind: 'travel', waystoneId: 'lipovec' });
-    for (const state of ['here', 'known', 'unknown'] as const) {
-      expect(left(stone(state))).toEqual({ kind: 'walk', x: 60, z: 140 });
+  const left = (
+    rights: MapRights,
+    mark: ReturnType<typeof stone> | null,
+    at: { x: number; z: number } = point,
+  ) => atlasClickAction({ button: 'left', point: at, stone: mark, onPin: true }, zone, rights);
+  const states = ['here', 'known', 'unknown'] as const;
+
+  it('left click of a player travels or selects a stone and never walks (M4.17)', () => {
+    expect(left(NO_MAP_RIGHTS, stone('travel'))).toEqual({
+      kind: 'travel',
+      waystoneId: 'lipovec',
+    });
+    for (const state of states) {
+      expect(left(NO_MAP_RIGHTS, stone(state))).toEqual({ kind: 'select', waystoneId: 'lipovec' });
     }
-    expect(left(null)).toEqual({ kind: 'walk', x: 500, z: 600 });
-    expect(left(null, { x: -1, z: 5 })).toBeNull();
+    expect(left(NO_MAP_RIGHTS, null)).toBeNull();
+  });
+
+  it('the staff test mode walks to the ground, staff jump to any stone (M4.17)', () => {
+    const superMode = { walk: true, jump: true };
+    expect(left(superMode, null)).toEqual({ kind: 'walk', x: 500, z: 600 });
+    expect(left(superMode, null, { x: -1, z: 5 })).toBeNull();
+    const staff = { walk: false, jump: true };
+    expect(left(staff, null)).toBeNull();
+    for (const rights of [staff, superMode]) {
+      for (const state of [...states, 'travel'] as const) {
+        expect(left(rights, stone(state))).toEqual({ kind: 'jump', waystoneId: 'lipovec' });
+      }
+    }
   });
 
   it('right click sets the pin (also on a stone) or removes the one it hits', () => {
     const right = (onPin: boolean, at = point) =>
-      atlasClickAction({ button: 'right', point: at, stone: stone('travel'), onPin }, zone);
+      atlasClickAction(
+        { button: 'right', point: at, stone: stone('travel'), onPin },
+        zone,
+        NO_MAP_RIGHTS,
+      );
     expect(right(false)).toEqual({ kind: 'set_pin', x: 500, z: 600 });
     expect(right(true)).toEqual({ kind: 'clear_pin' });
     expect(right(false, { x: 1, z: 2000 })).toBeNull();
@@ -406,6 +460,15 @@ describe('names on the atlas make room (M6.1)', () => {
     expect(100 + (below ?? 0) - 10).toBeGreaterThanOrEqual(108);
     const between = clearLabelShift(box, [{ sx: 100, sy: 96, r: 12 }], [{ ...box, cy: 122 }], 60);
     expect(between).toBeLessThan(0);
+  });
+
+  it('step aside, too, when that is the shorter way (names of regions, M4.17)', () => {
+    const column = [-60, -40, -20, 0, 20, 40, 60].map((dy) => ({ sx: 70, sy: 100 + dy, r: 12 }));
+    const place = clearLabelPlace(box, column, [], 90, 110);
+    expect(place?.dx).toBeGreaterThan(0);
+    expect(place?.dy).toBe(0);
+    expect(clearLabelPlace(box, [], [], 90, 110)).toEqual({ dx: 0, dy: 0 });
+    expect(clearLabelPlace(box, [{ sx: 100, sy: 100, r: 400 }], [], 90, 110)).toBeNull();
   });
 
   it('go when there is no room near by', () => {

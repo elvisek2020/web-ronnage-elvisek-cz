@@ -16,16 +16,18 @@ import { distance, type Point } from './movement';
 /** Content the scenario relies on (checked against the YAML by world.test.ts). */
 export const WORLD_CONTENT = {
   zoneId: 'zone.greenhollow',
-  zoneSizeM: 1024,
+  zoneSizeM: { width: 1024, depth: 1536 },
   spawn: { x: 60, z: 140 },
   waystones: {
     lipovec: { x: 70, z: 128 },
     navrsi: { x: 200, z: 312 },
     rakosna: { x: 400, z: 416 },
     sedlo: { x: 800, z: 440 },
+    /** M6.3: the port town on the southern coast. */
+    kotvin: { x: 508, z: 1299 },
   },
   /** Stones known without discovering them (`known_by_default`). */
-  knownByDefault: ['lipovec'] as readonly string[],
+  knownByDefault: ['lipovec', 'kotvin'] as readonly string[],
   /** The level 12–16 region the walk ends in (`zone.areas` id `highland`). */
   highland: { x: 700, z: 300, width: 324, depth: 340, min: 12, max: 16 },
   /** balance.world */

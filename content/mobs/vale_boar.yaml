@@ -1,0 +1,24 @@
+# M6.3 (harbor_vale, docs/milestones/M6.3.md §8.1): Vale boar: digs up the western fields, the only one here that attacks first.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# boar, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.vale_boar
+name_key: mob.vale_boar.name
+level: 14
+appearance: { model: boar, color: '#7a5a3c', scale: 1.15 }
+stats:
+  {
+    hp: 700,
+    mp: 0,
+    patk: 38,
+    pdef: 42,
+    matk: 0,
+    mdef: 34,
+    atk_speed: 0.9,
+    move_speed: 5,
+    attack_range: 1.7,
+  }
+ai: { type: aggressive, aggro_range: 7, leash_range: 30 }
+xp: 826
+sp: 69
+drop_table: drop.vale_boar
+respawn_s: 35

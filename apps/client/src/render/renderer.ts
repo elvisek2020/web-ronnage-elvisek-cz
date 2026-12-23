@@ -1,4 +1,5 @@
 import {
+  Fog,
   PCFShadowMap,
   PerspectiveCamera,
   Timer,
@@ -248,6 +249,14 @@ export function startRenderer(
     if (atmosphere) {
       // M6.2: exposure of the day cycle; sprite scale = drawing buffer px per metre at 1 m.
       renderer.toneMappingExposure = atmosphere.state().exposure;
+      // M6.3: in the clear air of the coast the linear fog of `low` ends beyond the preset's far plane.
+      if (scene.fog instanceof Fog) {
+        const far = Math.max(current.viewDistance, Math.ceil(scene.fog.far / 20) * 20);
+        if (camera.far !== far) {
+          camera.far = far;
+          camera.updateProjectionMatrix();
+        }
+      }
       const bufferHeight = labelHeight * renderer.getPixelRatio();
       atmosphere.setPixelScale(bufferHeight / (2 * Math.tan((camera.fov * Math.PI) / 360)));
       if (post.mode !== 'none') post.setLook(atmosphere.post, dtS);

@@ -1,0 +1,28 @@
+# M4.17 (docs/milestones/M4.17.md §2 W8): the camp in the alder wood. She belongs to the salt pans of the coast
+# (docs/milestones/M6.3.md §5.2, release R2); until the landslide on the salt road is gone she trades here.
+id: npc.trader_salomena
+name_key: npc.trader_salomena.name
+role: trader
+role_key: npc.trader_salomena.role
+look:
+  outfit: peasant
+  color: '#e2d8c2'
+  legs: '#5a4837'
+  wear:
+    - { piece: skirt, color: '#cfc2a6' }
+    - { piece: apron, color: '#5c4330' }
+    - { piece: shawl, color: '#ece5d4' }
+    - { piece: bun }
+  appearance:
+    {
+      body: slender,
+      skin: olive,
+      hair: short,
+      hair_color: dark_brown,
+      beard: none,
+      outfit_color: sand,
+    }
+idle: stand
+kit: wagon
+dialogue: dialogue.trader_salomena
+shop: shop.ferry_trader

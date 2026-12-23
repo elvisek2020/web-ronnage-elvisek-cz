@@ -33,7 +33,7 @@ export const BUG_REPORT_LIMITS = {
   performanceMaxLength: 1200,
   /** The server truncates the `User-Agent` header to this many characters before storing it. */
   userAgentMaxLength: 512,
-  /** |x|, |z| of the reported position (metres; the zone is 1024 m, this only rejects junk). */
+  /** |x|, |z| of the reported position (metres; the zone is 1024 x 1536 m, this only rejects junk). */
   maxAbsCoordinate: 100_000,
   /** Viewport size sanity bound (CSS pixels). */
   maxViewportPx: 20_000,

@@ -1,0 +1,24 @@
+# M6.3 (harbor_vale, docs/milestones/M6.3.md §8.1): Orchard wasp: big as a cat, minds only the apples until it is hit.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# wasp, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.orchard_wasp
+name_key: mob.orchard_wasp.name
+level: 13
+appearance: { model: wasp, color: '#e0a830', scale: 0.95 }
+stats:
+  {
+    hp: 415,
+    mp: 0,
+    patk: 34,
+    pdef: 25,
+    matk: 0,
+    mdef: 20,
+    atk_speed: 1.5,
+    move_speed: 6.5,
+    attack_range: 1.5,
+  }
+ai: { type: passive, aggro_range: 0, leash_range: 30 }
+xp: 742
+sp: 62
+drop_table: drop.orchard_wasp
+respawn_s: 35

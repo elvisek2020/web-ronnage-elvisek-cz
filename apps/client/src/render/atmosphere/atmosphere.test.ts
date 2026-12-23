@@ -3,7 +3,7 @@ import { DirectionalLight, Fog, FogExp2, Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RENDER_QUALITY } from '../render-quality';
 import { fakeEnvironment } from '../world/fake-environment';
-import { atmosphereOf, createAtmosphere } from './atmosphere';
+import { atmosphereOf, createAtmosphere, linearFogReach } from './atmosphere';
 import { fakeAtmosphere } from './fake-atmosphere';
 import { heightFogUniforms } from './height-fog';
 
@@ -27,6 +27,14 @@ const frame = (atmosphere: ReturnType<typeof make>['atmosphere'], nowMs = 1000) 
   atmosphere.update(new Vector3(0, 20, 30), new Vector3(0, 0, 0), nowMs);
 
 describe('day-cycle atmosphere (M6.2 §11)', () => {
+  it('opens the linear fog of low only in clear regions (M6.3)', () => {
+    expect(linearFogReach(1)).toBe(1);
+    expect(linearFogReach(0.45)).toBeCloseTo(1 / Math.sqrt(0.45));
+    expect(linearFogReach(0.44)).toBeCloseTo(linearFogReach(0.45), 1);
+    expect(linearFogReach(0.25)).toBeGreaterThan(2.6);
+    expect(linearFogReach(0.01)).toBe(3);
+  });
+
   it('accepts the test fixture', () => {
     expect(AtmosphereSchema.safeParse(fakeAtmosphere()).success).toBe(true);
   });
@@ -111,6 +119,6 @@ describe('day-cycle atmosphere (M6.2 §11)', () => {
   });
 
   it('covers every biome in the shipped YAML (content:check validates the file)', () => {
-    expect(BIOMES.length).toBe(10);
+    expect(BIOMES.length).toBe(13); // M6.3: three regions of the coast
   });
 });

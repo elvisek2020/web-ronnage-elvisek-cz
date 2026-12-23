@@ -8,15 +8,16 @@
  * `// M6.2` lines; it sends `waystone_travel` through `send`.
  */
 import type { WorldGuide } from '@ronnage/content-schema';
-import type { ZoneInfo } from '@ronnage/protocol';
+import type { GmCommandPayload, ZoneInfo } from '@ronnage/protocol';
+import { toAdminGmResult } from '../../admin/admin-model';
 import type { JournalEntry } from '../../chat/journal';
 import type { MessageParams, Translate } from '../../i18n/translator';
 import { watchWorldMessages, type WorldMessageRoom } from '../../net/world-messages';
 import { zoneGuideOf } from '../../world-guide';
 import { isRegionArea } from '../nav/area-tracker';
 import type { QuestGoal } from '../nav/quest-map';
-import { nearestTo, TravelModel, type TravelText } from './travel-model';
-import { createTravelUi, type DiscoveryToastView, type TravelPanelStone } from './travel-ui';
+import { nearestTo, TravelModel, type TravelRest, type TravelText } from './travel-model';
+import { createTravelUi, type DiscoveryToastView } from './travel-ui';
 
 export { TravelModel } from './travel-model';
 
@@ -46,14 +47,27 @@ export interface WorldTravelOptions {
   guide: WorldGuide | null;
   /** Sends `waystone_travel {to, seq}`; false when nothing was sent. */
   send(to: string): boolean;
+  /** M4.17: sends the `gm_command travel` of staff; absent = no jump. */
+  sendStaff?(payload: GmCommandPayload): void;
+  /** M4.17: that jump succeeded: whatever the player had begun before is over. */
+  onStaffJump?(): void;
   notice(key: string, params?: MessageParams): void;
   journal(entry: JournalEntry): void;
   /** Atlas / minimap side of the nav HUD. */
   nav: {
-    setDiscoveries(waystones: ReadonlySet<string>, landmarks: ReadonlySet<string>): void;
+    setDiscoveries(
+      waystones: ReadonlySet<string>,
+      landmarks: ReadonlySet<string>,
+      fresh?: boolean,
+    ): void;
     setNearWaystone(id: string | null): void;
+    /** The stones recharge (null = ready): the same state as in the panel. */
+    setTravelRest(rest: TravelRest | null): void;
     toggleMap(): void;
+    /** An answer inside the open map, which covers the HUD notices. */
+    showMapNotice(text: string): void;
     readonly mapOpen: boolean;
+    withBanner(subtitle: string | null, otherwise: () => void): void;
   };
   /**
    * The map button of the waystone panel: opens the map like the `map` key (the first-steps guide
@@ -81,6 +95,8 @@ export interface WorldTravel {
   setRoom(room: WorldMessageRoom | null): void;
   /** Panel button / atlas click: travel to a known stone. */
   travelTo(stoneId: string): void;
+  /** M4.17: atlas click of staff: jump to any stone (the server checks role, zone and stone). */
+  jumpTo(stoneId: string): void;
   /** Own `dead` flag (a dead → alive change looks for a relocated respawn). */
   setDead(dead: boolean): void;
   /** False hides the panel (game menu open, world hidden). */
@@ -116,7 +132,7 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
   });
   for (const element of ui.elements) {
     // M6.1: the panel leads the right column, the tracked quests stand under it.
-    const column = element.classList.contains('travel-panel') ? options.column : undefined;
+    const column = element.classList.contains('travel-slot') ? options.column : undefined;
     (column ?? options.host).append(element);
   }
 
@@ -139,36 +155,35 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
 
   const refreshPanel = () => {
     if (!model) return;
+    const rest = model.rest(now());
+    options.nav.setTravelRest(rest);
     const near = model.near;
     if (!active || dead || !near || model.channel) {
       ui.showPanel(null);
       return;
     }
-    const left = model.cooldownLeft(now());
     const pose = options.selfPose();
     const goal = (pose && options.questGoal?.(pose)) ?? null;
     const nearest = goal && nearestTo(goal, model.knownStones());
-    const stones: TravelPanelStone[] = model.stones.map((stone) => ({
-      ...(goal && stone === nearest ? { quest: { kind: goal.kind, goal: goal.goal } } : {}),
+    const others = model.destinations(near.id).map(({ stone, known }) => ({
+      ...(goal && stone.id === nearest?.id ? { quest: { kind: goal.kind, goal: goal.goal } } : {}),
+      known,
       id: stone.id,
       name: t(stone.nameKey),
       levels: regionLevels(stone.x, stone.z),
-      state: stone.id === near.id ? 'here' : model?.isKnown(stone.id) ? 'travel' : 'unknown',
     }));
     ui.showPanel({
       hereName: t(near.nameKey),
-      stones,
-      cooldown:
-        left > 0
-          ? { key: 'ui.travel.cooldown', params: { seconds: Math.ceil(left / 1000) } }
-          : null,
+      stones: others.filter(({ known }) => known),
+      undiscovered: others.filter(({ known }) => !known).map(({ name }) => name),
+      cooldown: rest,
       mapKey: options.mapKey(),
     });
   };
 
-  const pushDiscoveries = () => {
+  const pushDiscoveries = (fresh = false) => {
     if (!model) return;
-    options.nav.setDiscoveries(model.waystones, model.landmarks);
+    options.nav.setDiscoveries(model.waystones, model.landmarks, fresh);
     options.effects?.discovered?.(model.waystones);
   };
 
@@ -185,7 +200,8 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
           z: zone.spawnZ,
         });
         if (line) {
-          say(line);
+          // M6.3: „Probouzíš se u kamene …“ is the second line of the banner of the town, else a notice.
+          options.nav.withBanner(t(line.key, line.params), () => say(line));
           options.journal({ i18nKey: line.key, ...(line.params ? { params: line.params } : {}) });
         }
       }
@@ -204,6 +220,24 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
     options.send(stoneId);
   }
 
+  function jumpTo(stoneId: string) {
+    if (!zone || destroyed) return;
+    options.sendStaff?.({ cmd: 'travel', zoneId: zone.id, waystone: stoneId });
+  }
+
+  /** M4.17: the answer to `jumpTo` (the chat writes it down, too). */
+  const staffResult = (payload: unknown) => {
+    const result = toAdminGmResult(payload);
+    if (!result || result.cmd !== 'travel') return;
+    if (!result.ok) {
+      options.nav.showMapNotice(t(result.i18nKey, result.params));
+      return;
+    }
+    options.onStaffJump?.();
+    if (options.nav.mapOpen) options.nav.toggleMap();
+    ui.flash();
+  };
+
   const handlers = {
     discoveries: (message: Parameters<TravelModel['applyDiscoveries']>[0]) => {
       if (!model) return;
@@ -214,7 +248,7 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
     discoveryFound: (message: Parameters<TravelModel['found']>[0]) => {
       if (!model) return;
       const shown = model.found(message);
-      pushDiscoveries();
+      pushDiscoveries(true);
       if (!shown) return;
       const toast = { kind: shown.kind, name: shown.name, text: shown.toast };
       if (options.announceDiscovery) {
@@ -256,7 +290,9 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       if (change.kind === 'started' && options.nav.mapOpen) options.nav.toggleMap();
       if (change.kind === 'arrived') {
         ui.flash();
-        if (change.name) options.notice('ui.travel.arrived', { name: change.name });
+        // M6.3: the banner of the place says it already; the notice only where there is none.
+        const { name } = change;
+        if (name) options.nav.withBanner(null, () => options.notice('ui.travel.arrived', { name }));
       } else if (change.kind === 'interrupted') {
         options.notice('ui.travel.interrupted');
       }
@@ -290,9 +326,19 @@ export function createWorldTravel(options: WorldTravelOptions): WorldTravel {
       model?.resetRoom();
       ui.showChannel(null);
       ui.showPanel(null);
-      if (room && !destroyed) stopWatch = watchWorldMessages(room, handlers);
+      if (!room || destroyed) return;
+      const stopWorld = watchWorldMessages(room, handlers);
+      let live = true;
+      room.onMessage('gm_result', (payload: unknown) => {
+        if (live) staffResult(payload);
+      });
+      stopWatch = () => {
+        live = false;
+        stopWorld();
+      };
     },
     travelTo,
+    jumpTo,
     showDiscovery() {
       const next = waiting.shift();
       if (next) ui.toast(next);

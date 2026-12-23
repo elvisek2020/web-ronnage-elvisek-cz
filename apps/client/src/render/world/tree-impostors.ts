@@ -32,7 +32,10 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { ScatterKind } from '@ronnage/shared';
+import type { AtmosphereUniforms } from '../atmosphere';
+import type { SharedUniform } from '../atmosphere/types';
 import { partsBounds, type TemplatePart } from './model-instances';
+import { softenFoliage } from './south-look';
 
 /** Captured views around the tree (columns of the atlas). */
 export const IMPOSTOR_VIEWS = 8;
@@ -45,10 +48,13 @@ export const IMPOSTOR_KIND_ROWS: Readonly<Partial<Record<ScatterKind, number>>> 
   tree_birch: 6,
   tree_twisted: 9,
   tree_dead: 12,
+  bush: 15,
 };
+/** M6.3: rows from here on are low plants, which the near set draws only near the camera (`wind.ts`). */
+const IMPOSTOR_LOW_ROW = 15;
 /** Rows per kind block and the atlas height in rows. */
 export const IMPOSTOR_ROWS_PER_KIND = 3;
-export const IMPOSTOR_ROWS = 15;
+export const IMPOSTOR_ROWS = 18;
 /** Margin around the captured tree (share of its size): no clipping, little mip bleeding. */
 const IMPOSTOR_MARGIN = 0.06;
 /** Alpha test of the impostor (the baked alpha is soft at the crown rim in the lower mips). */
@@ -167,11 +173,15 @@ const VERTEX_PARS = /* glsl */ `
 attribute vec2 impCorner;
 attribute vec4 impData;
 attribute float impYaw;
+uniform vec3 wNearHide;
+uniform vec3 wNearHideCam;
+uniform vec3 wNearHideLow;
 varying vec2 vImpUv0;
 varying vec2 vImpUv1;
 varying float vImpBlend;
 varying vec3 vImpRight;
 varying vec3 vImpFwd;
+varying float vImpLow;
 `;
 const VERTEX_NORMAL = /* glsl */ `
 vec3 impToCam = cameraPosition - position;
@@ -194,7 +204,22 @@ vImpUv1 = vec2((impK1 + impCell.x) / ${IMPOSTOR_VIEWS.toFixed(1)}, impRow);
 vec3 objectNormal = impFwd;
 `;
 const VERTEX_BEGIN = /* glsl */ `
-vec3 transformed = position + impRight * (impCorner.x * impData.x) + vec3(0.0, impData.z + impCorner.y * impData.y, 0.0);
+vec3 impUp = vec3(0.0, 1.0, 0.0);
+vImpLow = step( ${(IMPOSTOR_LOW_ROW - 0.5).toFixed(1)}, impData.w );
+if ( impData.w > ${(IMPOSTOR_LOW_ROW - 0.5).toFixed(1)} ) {
+  // A bush lies back towards a high camera, or it is a flat strip from above.
+  vec3 impLook = normalize(cameraPosition - position);
+  impUp = normalize(vec3(0.0, 1.0, 0.0) - 0.75 * impLook * impLook.y);
+}
+vec3 transformed = position + impRight * (impCorner.x * impData.x) + impUp * (impData.z + impCorner.y * impData.y);
+// M6.3: every tree has an impostor (M4.17: in the whole zone); it folds up while the near set draws the tree.
+vec2 impNear = position.xz - wNearHide.xy;
+vec2 impCam = position.xz - wNearHideCam.xy;
+vec2 impLow = position.xz - wNearHideLow.xy;
+if ( impData.w > ${(IMPOSTOR_LOW_ROW - 0.5).toFixed(1)} ) {
+  // Bushes everywhere: the same rule as the low plants of the merged sectors.
+  if ( dot( impLow, impLow ) < wNearHideLow.z && dot( impNear, impNear ) < wNearHide.z ) transformed = position;
+} else if ( dot( impNear, impNear ) < wNearHide.z || dot( impCam, impCam ) < wNearHideCam.z ) transformed = position;
 `;
 const FRAGMENT_PARS = /* glsl */ `
 uniform sampler2D uImpAlbedo;
@@ -204,6 +229,7 @@ varying vec2 vImpUv1;
 varying float vImpBlend;
 varying vec3 vImpRight;
 varying vec3 vImpFwd;
+varying float vImpLow;
 `;
 const FRAGMENT_MAP = /* glsl */ `
 vec4 impA0 = texture2D(uImpAlbedo, vImpUv0);
@@ -211,6 +237,11 @@ vec4 impA1 = texture2D(uImpAlbedo, vImpUv1);
 vec4 impAlbedo = mix(impA0, impA1, vImpBlend);
 // Colour from whichever view covers the pixel (no dark fringe where one view is empty).
 impAlbedo.rgb = (impA0.rgb * impA0.a * (1.0 - vImpBlend) + impA1.rgb * impA1.a * vImpBlend) / max(impA0.a * (1.0 - vImpBlend) + impA1.a * vImpBlend, 1e-3);
+if ( vImpLow > 0.5 && impAlbedo.g > impAlbedo.r ) {
+  // The leaves of the shipped bush are nearly black: from afar it was a hole in the meadow. Blossoms stay.
+  float impLeaf = clamp( dot( impAlbedo.rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / 0.05, 0.45, 1.5 );
+  impAlbedo.rgb = vec3( 0.1, 0.205, 0.048 ) * impLeaf;
+}
 diffuseColor *= impAlbedo;
 `;
 const FRAGMENT_NORMAL = /* glsl */ `
@@ -221,6 +252,8 @@ vec3 impN = (impN0.a + impN1.a > 0.0)
   : vec3(0.5, 0.5, 1.0);
 impN = impN * 2.0 - 1.0;
 vec3 impWorldN = normalize(vImpRight * impN.x + vec3(0.0, 1.0, 0.0) * impN.y + vImpFwd * impN.z);
+// A low shrub takes the light of the sky as the meadow around it.
+impWorldN = normalize(impWorldN + vec3(0.0, 1.1 * vImpLow, 0.0));
 normal = normalize((viewMatrix * vec4(impWorldN, 0.0)).xyz);
 `;
 
@@ -245,7 +278,17 @@ function bakeTarget(width: number, height: number): WebGLRenderTarget {
   return target;
 }
 
-export function createImpostorAtlas(renderer: WebGLRenderer | null): ImpostorAtlas | null {
+export function createImpostorAtlas(
+  renderer: WebGLRenderer | null,
+  look: {
+    readonly uniforms: AtmosphereUniforms;
+    /** The near circles of the scatter layer (`mergedVegetationMaterial`). */
+    readonly nearHide: SharedUniform<unknown>;
+    readonly nearHideCam: SharedUniform<unknown>;
+    /** The circle of the low plants around the camera. */
+    readonly nearHideLow: SharedUniform<unknown>;
+  },
+): ImpostorAtlas | null {
   if (!renderer) return null;
   const width = IMPOSTOR_CELL_PX * IMPOSTOR_VIEWS;
   const height = IMPOSTOR_CELL_PX * IMPOSTOR_ROWS;
@@ -265,6 +308,10 @@ export function createImpostorAtlas(renderer: WebGLRenderer | null): ImpostorAtl
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uImpAlbedo = textures.uImpAlbedo;
     shader.uniforms.uImpNormal = textures.uImpNormal;
+    shader.uniforms.wNearHide = look.nearHide;
+    shader.uniforms.wNearHideCam = look.nearHideCam;
+    shader.uniforms.wNearHideLow = look.nearHideLow;
+    softenFoliage(shader, look.uniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_PARS}`)
       .replace('#include <beginnormal_vertex>', VERTEX_NORMAL)

@@ -85,22 +85,6 @@ export function projectToCircle(view: CircleView, x: number, z: number): ScreenO
   return { sx: sx * k, sy: sy * k };
 }
 
-/**
- * Pixel offset from the circle centre → world point, null when the point is outside the circle
- * (a minimap click there is ignored).
- */
-export function circleToWorld(
-  view: CircleView,
-  px: number,
-  py: number,
-): { x: number; z: number } | null {
-  if (!(view.radiusPx > 0) || !(view.radiusM > 0)) return null;
-  if (px * px + py * py > view.radiusPx * view.radiusPx) return null;
-  const k = view.radiusM / view.radiusPx;
-  const { dx, dz } = screenToWorld(px * k, py * k, view.bearing);
-  return { x: view.centerX + dx, z: view.centerZ + dz };
-}
-
 /** Pulls an offset back onto a circle of `radius` when it lies outside. */
 export function clampToRadius(
   sx: number,

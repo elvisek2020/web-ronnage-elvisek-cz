@@ -28,6 +28,7 @@ import {
   EVENT_GM_XP_OFF_KEY,
   GM_REJECT_REASONS,
   GM_SUCCESS_KEYS,
+  type GM_TRAVEL_REJECT_REASONS,
   type GmAnnouncementEntry,
   type GmCommandName,
   type GmBugReportFilter,
@@ -174,6 +175,19 @@ export interface ZoneSocialHost {
    * answers `super_unavailable`.
    */
   readonly superMode?: SocialSuper;
+  /**
+   * M4.17 staff travel (docs/milestones/M4.17.md §M24). Absent = `travel` answers `travel_unavailable`.
+   */
+  readonly travel?: SocialTravel;
+}
+
+/** The part of the room `gm_command travel` uses. */
+export interface SocialTravel {
+  /** Name key of a waystone of a zone this room runs; null = no such stone here. */
+  stoneNameKey(zoneId: string, waystone: string): string | null;
+  isDead(entity: EntityId): boolean;
+  /** Clears the combat intent of the member and queues `travel.jump`; returns the command. */
+  enqueueJump(member: SocialMember, waystone: string): Command;
 }
 
 /** The three switches as the audit and `gm_result` see them. */
@@ -404,6 +418,8 @@ export class ZoneSocial {
   readonly chat: ChatService | null;
   /** Queued teleports waiting for their TickReport outcome. */
   private readonly teleports = new Map<Command, PendingTeleport>();
+  /** M4.17: queued staff trips to a waystone, likewise. */
+  private readonly jumps = new Map<Command, PendingJump>();
   private polling = false;
   /**
    * Local moderation changes vs the poll (M4.7 §6.4): every in-room change of an account's mute
@@ -489,8 +505,15 @@ export class ZoneSocial {
 
   /** Answers queued GM teleports once the sim ran them (called after every `sim.step()`). */
   handleTickReport(report: TickReport): void {
-    if (this.teleports.size === 0) return;
+    if (this.teleports.size === 0 && this.jumps.size === 0) return;
     for (const { command, result } of report.commands) {
+      const jump = this.jumps.get(command);
+      if (jump) {
+        this.jumps.delete(command);
+        if (result.ok) this.gmFinish(jump.run, 'ok', { name: jump.nameKey });
+        else void this.jumpFailed(jump, result.reason);
+        continue;
+      }
       const pending = this.teleports.get(command);
       if (!pending) continue;
       this.teleports.delete(command);
@@ -660,6 +683,11 @@ export class ZoneSocial {
       await this.superCommand(run, payload);
       return;
     }
+    // M4.17 (docs/milestones/M4.17.md §M24): the own character jumps to a waystone.
+    if (payload.cmd === 'travel') {
+      await this.travelCommand(run, payload);
+      return;
+    }
 
     // 2. Target: online (kick, teleport, summon, give); M4.12 mute/unmute also offline.
     const typed = payload.target;
@@ -780,6 +808,55 @@ export class ZoneSocial {
     if (outcome.reason === 'audit_failed') return; // `audit` answered `error`
     if (audited) await this.auditFailure(audited, null, 'super_unavailable');
     this.gmFinish(run, 'super_unavailable');
+  }
+
+  /**
+   * M4.17 `travel {zoneId, waystone}` (docs/milestones/M4.17.md §M24, ADR 0062): unknown zone or stone →
+   * `travel_unknown`; character not in the zone → `travel_unavailable`; dead → `travel_dead` (each with
+   * an audit row, `applied: false`); then the audit row and the trusted `travel.jump`. Combat, distance,
+   * cooldown and discovery do not matter.
+   */
+  private async travelCommand(
+    run: GmRun,
+    payload: Extract<GmCommandPayload, { cmd: 'travel' }>,
+  ): Promise<void> {
+    const { travel } = this.host;
+    const nameKey = travel?.stoneNameKey(payload.zoneId, payload.waystone) ?? null;
+    const refusal = (): GmTravelRejectReason | null => {
+      if (!travel) return 'travel_unavailable';
+      if (nameKey === null) return 'travel_unknown';
+      const { entity } = run.gm;
+      if (entity === null || !this.host.isLive(run.gm)) return 'travel_unavailable';
+      return travel.isDead(entity) ? 'travel_dead' : null;
+    };
+    const refused = refusal();
+    if (refused !== null) {
+      if (await this.audit(run, null, refused, false)) this.gmFinish(run, refused);
+      return;
+    }
+    if (!(await this.audit(run, null, 'ok', true))) return;
+    // The character may have left or died while the row was written.
+    const late = refusal();
+    if (late !== null || !travel || nameKey === null) {
+      const reason = late ?? 'travel_unavailable';
+      await this.auditFailure(run, null, reason);
+      this.gmFinish(run, reason);
+      return;
+    }
+    this.jumps.set(travel.enqueueJump(run.gm, payload.waystone), { run, nameKey });
+  }
+
+  /** The sim refused a jump that was audited as done: a second row tells so. */
+  private async jumpFailed({ run }: PendingJump, code: string): Promise<void> {
+    const reason: GmTravelRejectReason =
+      code === 'dead'
+        ? 'travel_dead'
+        : code === 'unknown'
+          ? 'travel_unknown'
+          : 'travel_unavailable';
+    this.deps.log.info({ accountId: run.gm.accountId, cmd: run.cmd, code }, 'gm travel failed');
+    await this.auditFailure(run, null, reason);
+    this.gmFinish(run, reason);
   }
 
   /**
@@ -1927,6 +2004,13 @@ interface PendingTeleport {
   readonly run: GmRun;
   readonly target: SocialMember;
 }
+
+interface PendingJump {
+  readonly run: GmRun;
+  readonly nameKey: string;
+}
+
+type GmTravelRejectReason = keyof typeof GM_TRAVEL_REJECT_REASONS;
 
 /** The GM payload without `cmd` (audit params: reason, minutes, text). */
 function paramsOf(payload: GmCommandPayload): Record<string, unknown> {

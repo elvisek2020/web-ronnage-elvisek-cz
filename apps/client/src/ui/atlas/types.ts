@@ -18,6 +18,7 @@ import type { Translate } from '../../i18n';
 import type { QuestTarget } from '../../quests/contracts';
 import type { QuestPlace, TrackedQuest } from '../nav/quest-map';
 import type { FogGrid } from '../nav/fog';
+import type { ShownFog } from '../nav/known-regions';
 import type { MarkStyle } from '../nav/marks';
 
 /** M6.2 (W5, added member): an AOI entity dot on the atlas (same style as the minimap). */
@@ -34,6 +35,20 @@ export interface AtlasQuests {
   /** The block „Sledované úkoly“ of the side panel. */
   readonly tracked: readonly TrackedQuest[];
 }
+
+/**
+ * M4.17 (docs/milestones/M4.17.md §M5, §M24): what a left click on a map may do besides selecting a
+ * stone. Decided by `admin/map-rights.ts`; the server checks `jump` again.
+ */
+export interface MapRights {
+  /** Walk to the clicked ground: only in the staff test mode („Super režim“). */
+  readonly walk: boolean;
+  /** Jump to any waystone, also an undiscovered one: gm and admin. */
+  readonly jump: boolean;
+}
+
+/** An ordinary player: a map is for looking. */
+export const NO_MAP_RIGHTS: MapRights = { walk: false, jump: false };
 
 export interface WorldAtlasOptions {
   zoneId: string;
@@ -60,11 +75,10 @@ export interface WorldAtlasOptions {
    * `+ = - Home` and the arrows itself; a key the player bound to the map must close it instead.
    */
   isMapKey?: (code: string) => boolean;
-  /**
-   * M4.15: left click on the map, also on a stone that offers no travel now: walk there. Omitted =
-   * a click does nothing (photo mode).
-   */
+  /** M4.15: left click on the ground, only with `MapRights.walk` (M4.17, `setRights`). */
   onWalk?: (x: number, z: number) => void;
+  /** M4.17: left click on a stone or its row in the side list, only with `MapRights.jump`. */
+  onJump?: (waystoneId: string) => void;
   /** Right click on the map (M4.15, was the left one): place the pin. Omitted = no pin. */
   onSetPin?: (x: number, z: number) => void;
   /** Right click on the pin / "Odebrat špendlík". */
@@ -94,6 +108,8 @@ export interface WorldAtlas {
   setDiscoveries(waystones: ReadonlySet<string>, landmarks: ReadonlySet<string>): void;
   /** The discovered stone the character stands at (travel enabled), null otherwise. */
   setNearWaystone(waystoneId: string | null): void;
+  /** M6.3: the stones recharge: every trip waits and says how long (null = ready). */
+  setTravelRest(rest: { readonly seconds: number; readonly share: number } | null): void;
   /** Repaints the fog layer after reveals (cheap; the base painting is cached). */
   refreshFog(): void;
   /**
@@ -111,8 +127,13 @@ export interface WorldAtlas {
   readonly painted: boolean;
   /** Bumped whenever `baseCanvas()` changed (painting progress); the minimap redraws then. */
   readonly baseVersion: number;
-  /** Replaces the fog grid (zone change); null = everything revealed. */
-  setFog(fog: FogGrid | null): void;
+  /**
+   * Replaces the fog grid; null = everything revealed. M4.17: `paper` of a `ShownFog` gives the soft
+   * edge; with `unfold` the difference to the last picture clears in `UNFOLD_MS` while the map is open.
+   */
+  setFog(fog: FogGrid | ShownFog | null, unfold?: boolean): void;
+  /** M4.17: what a left click may do now (default `NO_MAP_RIGHTS`); also while the map is open. */
+  setRights(rights: MapRights): void;
   /** Mob and player dots of the client's AOI state. */
   setDots(dots: readonly AtlasDot[]): void;
   setPin(pin: { x: number; z: number } | null): void;

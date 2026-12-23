@@ -1,0 +1,17 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.alchemist_stela
+name_key: npc.alchemist_stela.name
+role: alchemist
+role_key: npc.alchemist_stela.role
+look:
+  outfit: peasant
+  color: '#7c2238'
+  legs: '#3f2a30'
+  wear:
+    - { piece: skirt, color: '#6d1d31' }
+  appearance:
+    { body: slender, skin: pale, hair: long, hair_color: black, beard: none, outfit_color: wine }
+idle: stand
+kit: herbs
+dialogue: dialogue.alchemist_stela
+shop: shop.port_potions

@@ -86,6 +86,8 @@ import {
   Target, // M7
   type TargetPayload,
   type TeleportPayload,
+  TRAVEL_COMMANDS,
+  type TravelJumpPayload,
   type TickReport,
   type RestoreCooldownsPayload, // M7 review fix
   type UseSkillPayload, // M7
@@ -679,6 +681,15 @@ export async function authenticateZoneJoin(
   if (!character || character.accountId !== claims.accountId) {
     throw reject('character_not_found', ERROR_CODES.character_not_found);
   }
+  // M4.17 (guard rail): a character standing in another existing zone never spawns here, the next save
+  // would overwrite its position. (A zone the content no longer has: spawn point, as before.)
+  if (character.zoneId !== deps.zoneId && Object.hasOwn(deps.content.zones, character.zoneId)) {
+    deps.logger.error(
+      { characterId: character.id, stored: character.zoneId, zone: deps.zoneId },
+      'zone join: the character stands in another zone',
+    );
+    throw reject('error', ERROR_CODES.server_error);
+  }
   // M4.11 (ADR 0042): a deletion of this character is committing or committed in this process.
   if (deps.characterGate?.isDeletedSince(character.id, profileReadAtMs)) {
     throw reject('character_not_found', ERROR_CODES.character_not_found);
@@ -1016,6 +1027,15 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
         events: this.events, // M5.1
         admin, // M4.10
         superMode: this.superMode, // M4.15
+        // M4.17: staff travel; this room runs one zone.
+        travel: {
+          stoneNameKey: (id, waystone) =>
+            (id === zoneId ? content.zones[zoneId]?.waystones : undefined)?.find(
+              (stone) => stone.id === waystone,
+            )?.name_key ?? null,
+          isDead: (entity) => this.sim.world.has(entity, Dead),
+          enqueueJump: (member, waystone) => this.enqueueJump(member, waystone),
+        },
       },
     );
     // P1.2 (docs/milestones/P1.2.md §5.2-§5.3): announced maintenance and server telemetry.
@@ -2396,6 +2416,19 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       type: GM_COMMANDS.teleport,
       actor: null,
       payload: { entity: member.entity ?? 0, x, z },
+    };
+    this.sim.enqueue(command);
+    return command;
+  }
+
+  /** M4.17: staff travel; `travel.jump` itself ends channel, cast, path, steering and sitting. */
+  private enqueueJump(member: SocialMember, waystone: string): Command {
+    const binding = this.bindings.get(member.record.id);
+    if (binding) this.clearCombatIntent(binding);
+    const command: Command<TravelJumpPayload> = {
+      type: TRAVEL_COMMANDS.jump,
+      actor: null,
+      payload: { entity: member.entity ?? 0, to: waystone },
     };
     this.sim.enqueue(command);
     return command;

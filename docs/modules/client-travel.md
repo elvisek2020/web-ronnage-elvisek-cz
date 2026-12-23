@@ -26,6 +26,11 @@ místnosti se starý odběr umlčí.
 | `travel_rejected`     | upozornění `error.travel_*` (u `cooldown` se sekundami)                                                              |
 | C→S `waystone_travel` | `app.ts` `sendWaystoneTravel(to)`: nový `seq` z čítače pohybových záměrů (jako `attack`), převezme řízení klávesami  |
 
+**Přesun správce (M4.17, [ADR 0062](../adr/0062-staff-travel.md)):** `jumpTo(id)` pošle `gm_command travel` se zónou z `welcome`
+(volba `sendStaff`). `gm_result` na `travel`: úspěch zavře mapu, zableskne a ukončí vlastní záměry jako běžná cesta (chůze
+k osobě či předmětu, odložený útok; `onStaffJump`), odmítnutí se ukáže v otevřené mapě. Klient
+nic nekontroluje předem, o roli i kameni rozhoduje server.
+
 ## Stav (`travel-model.ts`, čistý, testovaný)
 
 `TravelModel` drží objevy, sesílání (`to`, konec v lokálním čase, délka), nabíjení, kámen, u kterého
@@ -35,7 +40,19 @@ prezentaci: `found()` (oznámení a Deník, opakovaný objev po obnovení spojen
 `applyTravelState()` (`started` / `arrived` / `interrupted`), `rejected()`, `precheck()` (klientská
 předkontrola kliknutí: neznámý cíl, ne u kamene, stejný kámen, probíhá cesta, nabíjení; jinak se
 pošle, rozhoduje server), `respawnArrival()` (po oživení: poloha u bodu oživení jiného než spawn
-zóny → „Probouzíš se u kamene …“).
+zóny → „Probouzíš se u kamene …“), `recharged()` (jak daleko je nabíjení, 0–1).
+
+**Příchod se řekne jednou (M6.3, `ui/nav/arrival-line.ts`):** `nav.withBanner(podtitul, jinak)` počká 0,7 s po závoji na ceduli
+oblasti. Přijde-li, příchod cestou kamene se nehlásí zvlášť a „Probouzíš se u kamene …“ je její druhý řádek; bez cedule se ukáže
+oznámení jako dřív. Do Deníku jde řádek o oživení vždy.
+
+**Cedule místa (M6.3):** tmavý pás je stejně silný pod oběma řádky (58 %). V okně nižším než 800 px je hned pod kompasem a menší
+(`--area-banner-top`, `--area-banner-h` v `nav.css`), aby hlava postavy zůstala volná. Do 24 px kolem ní zmizí každá jmenovka i vlastní
+(`OccluderRect.clears`).
+
+**Pohled po příchodu (M6.3, `render/arrival-view.ts`):** kámen může mít v `content/visuals/world.yaml` `arrivals` směr, náklon
+a vzdálenost kamery. `WorldView` ji nastaví jednou v okamžiku, kdy se postava objeví do `radius_m` od kamene (cesta, oživení, vstup do
+hry), tedy za závojem; ne když hráč kameru zrovna otáčí nebo postavu řídí. Dnes ho má jen Kotvín.
 
 ## Rozhraní (`ui/travel/index.ts`)
 
@@ -61,9 +78,10 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
 
 - **Panel cestovního kamene** vpravo pod minimapou (od M6.1 první v pravém sloupci `.hud__right`, pod ním
   řádek prvního sledovaného úkolu), jen když postava stojí u objeveného kamene
-  (a nesesílá): seznam všech kamenů zóny (objevené jsou tlačítka s doporučenými úrovněmi kraje,
-  neobjevené ztlumené, „Jsi tady“), řádek nabíjení s odpočtem (tlačítka jsou pak vypnutá)
-  a tlačítko „Mapa světa (M)“ (po kliknutí myší si nenechá fokus, jako tlačítka oken). Řádek nabíjení je nad seznamem, aby byl vidět i na nízkém okně.
+  (a nesesílá): objevené kameny jako tlačítka s doporučenými úrovněmi kraje, jeden řádek „8 kamenů zbývá objevit“,
+  který se kliknutím rozbalí na jména (M6.3), a tlačítko „Mapa světa (M)“ (po kliknutí myší si nenechá fokus, jako tlačítka oken).
+  Během nabíjení je místo nápovědy jediný řádek s odpočtem a tenký ukazatel; cíl zůstává v plném kontrastu, jen vypnutý, a na
+  řádku má zbývající čas. Řádky se při odpočtu nepřekreslují, mění se jen texty.
   Objevený kámen, od kterého je nejblíž k cíli sledovaného úkolu (`WorldTravelOptions.questGoal`, `nearestTo`), nese jeho
   značku. V nízkém sloupci (místo 300–341 px, např. 1280 × 720) dá tlačítko mapy místo řádku úkolu, klávesa a tlačítko mapy
   jsou vidět hned pod ním.
@@ -76,14 +94,18 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
   nadpis jen název kamene; část „Cestovní kámen ·“ (`.travel-panel__kind`) zůstává pro čtečky.
 - **Rozhovor a obchod (M6):** obchodníci stojí u kamenů, proto je panel skrytý, dokud je otevřené okno
   rozhovoru nebo obchodu (`.rl-frame`), a po zavření se vrátí.
+- **Jeden odpočet (M6.3):** `TravelModel.rest(now)` (`{seconds, share}` nebo null) čte panel, atlas (`nav.setTravelRest`) i kontrola
+  před odesláním. Nové místo, které cestu nabízí, čte totéž, nikdy si čas nepočítá samo.
+- **Deset kamenů (M6.3):** seznam nemá kámen, u kterého postava stojí (je v nadpisu), a začíná těmi, kam se dá cestovat
+  (`TravelModel.destinations`). Panel leží v obalu `.travel-slot`, který má výšku
+  volného místa a je kontejner (`container: travel / size`): pod 220 px (1280 × 720 při měřítku 1,4) zmizí tlačítko „Mapa světa“, protože
+  klávesa i tlačítko oken jsou hned pod panelem, a zbylé místo dostanou kameny. Obal nebere myš.
 - **Umístění panelu:** 8 px od pravého okraje, začíná pod podstavcem minimapy (`--topright-bottom`
   v `styles/hud-layout.css`: 250 px, se skrytou mapou 44 px) a končí 10 px nad spodním celkem
-  (tokeny `--bar-h`, `--medal`, `--vital-bar-gap`, `--cluster-stacked` z `gauges.css`). Všech devět
-  kamenů je vidět bez posouvání i na 1280 × 720: když na panel zbývá méně než 400 px
-  (`--travel-roomy`, schod 0/1 px), schová se věta s nápovědou a řádky se sníží z 28 na 24 px. Posouvá
-  se jen při větším měřítku rozhraní a na 1280 × 720 po dobu nabíjení (řádek
-  s odpočtem); nadpis a vycentrované tlačítko „Mapa světa“ zůstávají vidět. Všechny tři druhy řádků mají
-  stejné rozměry, takže názvy i pravý sloupec lícují. Výška okna se dělí `--ui-scale`.
+  (tokeny `--bar-h`, `--medal`, `--vital-bar-gap`, `--cluster-stacked` z `gauges.css`). Když na panel
+  zbývá méně než 400 px (`--travel-roomy`, schod 0/1 px), schová se věta s nápovědou a řádky se sníží z 28 na 24 px.
+  Dlouhý seznam se posouvá, nadpis a vycentrované tlačítko „Mapa světa“ zůstávají vidět. Oba druhy řádků mají
+  stejné rozměry, takže názvy lícují. Výška okna se dělí `--ui-scale`.
   Popisky světa pod panelem mizí (`hud-occluders.ts`).
 - Spustí-li se cesta z atlasu, atlas se zavře (je vidět postava a pruh).
 - **Pruh sesílání** nad ukazateli života a many a dvěma řádky vlastních efektů, ve svislé ose
@@ -136,5 +158,5 @@ orientační HUD, `travel.setZone` v `onWelcome`, `travel.setRoom` v `onRoom`,
 zamítnutí, kámen u postavy, předkontrola, řádek o oživení). E2E `pnpm e2e -- world` ověřuje celý
 tok proti serveru (objevy, cestu, nabíjení, objevy po novém přihlášení). M4.13:
 `render/waystone-labels.test.ts` (vzdálenost 40 m, stav a jeho přepnutí, záporná id, výměna zóny,
-`hide()`) a `ui/travel/travel-css.test.ts` (šířka panelu a pravidlo pro otevřená okna, osa pruhu,
+`hide()`) a `ui/travel/travel-css.test.ts` (šířka panelu, čitelný cíl během nabíjení a pravidlo pro otevřená okna, osa pruhu,
 popisek bez myši).

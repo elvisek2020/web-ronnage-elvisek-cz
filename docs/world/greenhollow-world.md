@@ -1,4 +1,4 @@
-# Lipovské pomezí – bible světa (M6.2)
+# Lipovské pomezí – bible světa (M6.2, pobřeží M6.3)
 
 Závazný popis světa pro milník M6.2 „Větší svět“. Určuje regiony, souřadnice, úrovně, cesty, řeky,
 osady, cestovní kameny, tvory, atmosféru a technické mantinely. Konkrétní čísla (staty, šance,
@@ -282,7 +282,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - **Osada Rákosná** (370–410 × 380–420): druhé centrum s domy z vesnické sady, moly, sítěmi
     a lucernami. Je tu cestovní kámen a bod oživení.
   - ★ **Ostrůvek se sochou jelena** (540,456): socha `statue_stag` na ostrůvku. Vede k němu skrytá
-    **Kamenná lávka**, brod z kamenů od SV výběžku břehu (ford).
+    **Kamenná lávka**, brod z kamenů od SV výběžku břehu (ford). Vstup i konec označují dva vztyčené kameny s červenou stuhou, ploché kameny leží těsně nad hladinou (M4.17).
   - Stanoviště **Rákosná jih** (470,592) u mostu přes Mlžnou.
 - **Tvorové:**
   - Rákosní ropucha (frog, pasivní dokud ji nikdo nezasáhne, 8)
@@ -311,7 +311,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
 
 ### 4.5 Šerý hvozd (10–14)
 
-- **Krajina:** obří jedle a pokroucené stromy. Neprůchozí houštiny (F) tvoří chodby, na zemi jsou
+- **Krajina:** obří jedle a pokroucené stromy, od M4.17 bez neprůchozích houštin (dřív F), na zemi jsou
   houby a kapradí, světlo dopadá v paprscích.
 - **Místa:**
   - Cestovní kámen **Hvozd** (700,170).
@@ -327,11 +327,14 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
 
 ### 4.6 Černé olšiny (11–14)
 
-- **Krajina:** temné olše na podmáčené půdě, hustá západní houština, kořeny.
+- **Krajina:** temné olše na podmáčené půdě, kořeny. Hustý je jen západní okraj (x do 66), i tím se dá projít
+  (M4.17); jinde stojí stromy tak daleko od sebe, že je mezi nimi vidět a dá se bojovat.
 - **Místa:**
   - Na olšiny se jde přes **Olšový brod** (120,730) přes Mlžnou.
   - Stezka vede k ? **Liščímu doupěti** (40,900).
-  - Cestovní kámen tu není. Nejbližší je Blata, asi 150 m.
+  - **Tábor v olšinách** (72,812, M4.17): u Olšové stezky, dva stany, vůz a oheň. Cestovní kámen **Olšiny** (76,812),
+    bod oživení a **Kramářka Salomena**. Patří na pobřeží k solným pánvím; než někdo odklidí sesuv na solné cestě,
+    prodává tady.
 - **Tvorové:**
   - Olšový vlk (wolf, 12)
   - Kořenová snovačka (spider, 13)
@@ -348,7 +351,8 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - ★ **Bílá stužka** (960,470): vodopád z východního masivu, pramen Bystřiny. Má mlžnou tříšť
     a duhu, když je slunce za kamerou.
   - v **Vyhlídka na Hřebeni** (905,310).
-  - ? **Orlí římsa** (1000,350): římsa na úbočí masivu.
+  - ? **Orlí římsa** (1000,350): římsa na úbočí masivu. Vedou k ní dvě cesty: kotlinou kolosa a od M4.17 loukou
+    severně od masivu (890,318) → (990,338).
   - **Kamenný most** (790,470) přes Bystřinu na Staré kupecké cestě.
 - **Tvorové:**
   - Skalní tur (bull, pasivní dokud ho nikdo nezasáhne, 13)
@@ -382,7 +386,8 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - ★ **Černá Hláska** (746,600): zřícená strážní věž na 40m útesu. Žhavý maják na ní je v noci
     vidět až z Lipovce.
   - **Pobořená brána** (850,600) na cestě.
-  - ★ **Popelný kotel** (900,900): kráter, okraj neprůchozí, žhavé dno s rampou **Kotelní průrva**.
+  - ★ **Popelný kotel** (900,900): kráter, okraj neprůchozí, žhavé dno s rampou **Kotelní průrva**. Po celém dně i přes
+    žhavé pukliny se chodí (M4.17), zavřená je jen skalní stěna.
     Dno je vyhrazené jako aréna světového bosse M8.1. Září a je vidět z velké dálky.
 - **Tvorové:**
   - Žhavý pes (wolf žhavý ×1,1, 17)
@@ -403,6 +408,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
 | Osada Rákosná    | 370–410×380–420 | town         | ano     | domy z vesnické sady, mola, sítě, lucerny, studna       |
 | Sedlo            | 776–808×400–432 | town         | ano     | kamenná strážnice (hradní sada), ohniště, bedny, prapor |
 | Tábor u Hlásky   | 814–846×724–756 | town         | ano     | palisáda, stany, ohniště, lucerny                       |
+| Tábor v olšinách | 60–84×800–824   | town         | ano     | stany, vůz, oheň, sudy a pytle (M4.17)                  |
 | Smolná huť       | 456–484×106–134 | town         | ne      | plot, ohniště, stany, hranice dřeva                     |
 | Rákosná jih      | 456–484×578–606 | town         | ne      | ohniště, stany, bedny                                   |
 
@@ -444,6 +450,7 @@ v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
   - **hejtman Rostislav** (Sedlo): voják, který má hradbu plnou děr a radši hlásí než naříká.
 - Po hlavním příběhu Matěj, Hynek, Miluna, Rostislav, Vesna, Alžběta, Zdena, Otylie, Johana, Zdislav a Drahomíra
   zdraví jinak (uzel `after`, podmínka `quest_done: quest.ninth_voice`).
+- **M6.3 přidalo třináct lidí v Kotvíně a okolí**, jsou v kapitole 17.6.
 - Alžběta a Drahomíra neprodávají, zato radí: jak fungují kameny, kam se vydat a co čeká v pustině.
 - Promluvy drží příběh kapitoly 10: Stavitelé, znovu rozsvícená síť, zvon Utopené kaple, mohyla beze
   jména, popelaví předáci v Černé Hlásce.
@@ -479,6 +486,11 @@ prstenec, zvedne se sloup světla, pustí se zvon a záře (bloom na vysoké kva
 | `sedlo`   | Sedlo                        | 800,440 | skály    | bod oživení      |
 | `mohyly`  | Mohyly                       | 480,760 | mohyly   |                  |
 | `hlaska`  | U Hlásky                     | 830,762 | pustina  | bod oživení      |
+
+Od M4.17 stojí v každém kraji aspoň jeden kámen: `olsiny` („Olšiny“, 76,812, bod oživení). Do hlídky devíti nepatří,
+je to kámen mořské hlídky. Salomena ho vezla na voze jako závaží, v olšinách sjel do bláta, postavil se a rozsvítil.
+
+Pobřežní kámen `kotvin` (508,1299) je v [kapitole 17](#17-pobřeží-m63); známý je od začátku jako Lipovec.
 
 **Pravidla** (čísla v `balance.world`, změny jen v YAML):
 
@@ -621,6 +633,7 @@ Každý nový model má procedurální náhradu (pravidlo assetů).
 
 - **M6.1:** 569 živých mobů. Kvůli úkolům první kapitoly přibyl trnohřbetý kanec (celkem 4), lesní snovačka (5)
   a dva skalní chrousti (7). Vlci zůstali čtyři, víc jich dělalo z Kotliny past.
+- **M6.3:** 623 živých mobů, 54 nových na pobřeží (kapitola 17.8).
 
 - **Dovednosti mobů** jen ze stávajících druhů efektů:
   - jed = `dot`
@@ -680,6 +693,9 @@ Navazuje na „O hře“: nad Rozpadlou věží se znovu rozsvítily staré runy
   doutná to, co je probudilo. Tady začne světový bos M8.1.
 - **Rákosná:** rybáři z Rákosné o kamenech vědí nejvíc a ostrůvek se sochou jelena považují
   za posvátný.
+- **Devět kamenů zůstává devět (M6.3):** „Devět kamenů vnitrozemské hlídky zná každá píseň. Pobřežní
+  kameny patří mořské hlídce, kterou drží vzhůru maják Vraní oko. Píseň o devíti o nich mlčí, protože
+  na moře vnitrozemí zapomnělo.“
 
 ### 10.1 Hlavní příběh a úkoly (M6.1)
 
@@ -849,7 +865,7 @@ Přepínač „vždy den“ je kandidát na krok `migrateV6World` až po slouče
   | `heath`     | ano                      | fialová tráva                        |
   | `boardwalk` | ano, nad vodou jako most | wood_trim                            |
   | `ash`       | ano                      | šedý kámen                           |
-  | `ember`     | ne, svítí                | tmavý kámen + procedurální praskliny |
+  | `ember`     | ano (od M4.17), svítí    | tmavý kámen + procedurální praskliny |
   | `snow`      | ne, štíty                | bílý kámen                           |
 
   Textury jsou jen tónované stávající akvarelové, žádné nové soubory.
@@ -1018,7 +1034,7 @@ waystone|landmark, ref_id, discovered_at, PK(character_id, kind, ref_id))`. Hlav
 
 ## 16. Odloženo (mimo M6.2)
 
-- více zón a přechody (M6.3)
+- více zón a přechody (M10/M11; M6.3 místo toho zvětšila zónu na jih, ADR 0052)
 - svitek návratu
 - mlha mapy na serveru
 - světový bos v Popelném kotli (M8.1)
@@ -1027,3 +1043,120 @@ waystone|landmark, ref_id, discovered_at, PK(character_id, kind, ref_id))`. Hlav
 - kaskádové stíny (CSM) a GTAO
 - větší AOI
 - noví procedurální tvorové (golem, bludička)
+
+---
+
+## 17. Pobřeží (M6.3)
+
+Svět roste na jih na **1024 × 1536 m**, pořád v jedné zóně (ADR 0052). Vše staré zůstává na svém místě,
+jen v jižním lemu se otevřel průsmyk. Souřadnice a pravidla stavby mapy: `docs/maps.md`, kapitola
+„Pobřeží M6.3“; inženýrská specifikace `docs/milestones/M6.3.md`. Lidé, obchody, úkoly a zvěř jsou
+v kapitolách 17.6–17.8, všechny texty v `content/i18n/cs.coast.yaml`.
+
+### 17.1 Kraje
+
+| id            | Název          | x × z (m)            | Úrovně | Krajina                                                               | Stav           |
+| ------------- | -------------- | -------------------- | ------ | --------------------------------------------------------------------- | -------------- |
+| `harbor_vale` | Kotvínské luhy | 326–750 × 1024–1458  | 12–14  | obilná pole, sady, remízky, větrný mlýn, řeka Stříbrnice, mořský břeh | vydání R1      |
+| `salt_flats`  | Slaniska       | 0–330 × 1024–1536    | 14–16  | mokřiny s odlivem, solné pánve, rákos, vrak                           | R2, zatím hory |
+| `crow_cliffs` | Vraní útesy    | 740–1024 × 1024–1536 | 17–20  | větrná plošina nad mořem, borovice, čedič, vztyčené kameny            | R2, zatím hory |
+
+Dokud nejsou R2 kraje otevřené, žádný text, ukazatel ani mapa ve hře o nich nemluví. Solná cesta končí
+sesuvem.
+
+### 17.2 Příchod
+
+Hlavní cesta vede od Mohyl **Kupeckou soutěskou** (x 486–514 v místě starého okraje). Klesá
+rovnoměrně k moři a za ústím soutěsky se poprvé otevře výhled na pole, hradby, věž radnice a maják
+(`vista_harbor`). Kdo nechce jít pěšky, použije cestovní kámen: `kotvin` zná každý od začátku.
+
+Objevy na pobřeží v R1 nedávají XP (město je otevřené od 1. úrovně), jen název místa nebo výhled:
+`merchant_gap`, `vista_harbor`, `silver_falls`, `windmill`, `raven_beacon`.
+
+### 17.3 Kotvín
+
+Opevněné přístavní město pro 85 domů kolem **Kotevního náměstí**, které vyrostlo okolo obří kotvy, již
+nikdo nikdy nezvedl. Žije ze soli, ryb a lodí, které nepřivážejí zprávy z ničeho za mlhou.
+
+- **Brány:** Horní (sever, soutěska), Solná (západ), Říční (východ, most do Zářečí). K moři je město
+  otevřené: Nábřeží se třemi moly, jeřáb, sítě, čluny a plachetnice na kotvách.
+- **Náměstí:** radnice s věží, hostinec U Zlaté kotvy, kovárna, zbrojnice, alchymistka, deset stánků,
+  cestovní kámen a bod oživení. Od kamene je ke každému obchodu nejvýš 45 m chůze.
+- **Svatyně Světlé kotvy** se zahradou lamp rozsvěcí světlo za každého, kdo se nevrátil z moře.
+- **Zahrady u Valů:** park pod severovýchodní hradbou. Dvorky mezi domy mají stromy, záhony a kůlny.
+- **Zářečí:** osm přízemních domů se zahradami a sadem za kamenným mostem přes Stříbrnici.
+- **Za hradbami:** statek u solné cesty, větrný mlýn na kopci, stromořadí a pole podél cest.
+
+### 17.4 Vraní oko
+
+Strážní věž stavitelů kamenů jako Černá Hláska. Hláska padla, Vraní oko zůstalo rozsvícené a poslední
+dobou se jeho světlo samo obrací k severu. Stojí na skále nad mořem jihovýchodně od města, vede k němu
+cesta ze Zářečí. Lidé z pobřeží říkají **maják** jen Vranímu oku a Hlásce vždycky Hláska. Příběh M6.1 mluví
+o majáku i na Hlásce, tam je to světlo na jejím vrcholu. Obojí najednou v jednom textu být nesmí.
+
+### 17.5 Oživení na jihu
+
+Rozhoduje nejbližší bod oživení se známým kamenem. Kámen `kotvin` zná každý, takže kdo padne v jižní
+části starého světa (zhruba od z 750) a nezná Rákosnou, Sedlo ani Hlásku, probudí se nově v Kotvíně,
+ne v Lipovci. Je to záměr a patří do poznámek k vydání.
+
+### 17.6 Lidé a jejich hlasy
+
+Třináct lidí, každý s portrétem, jednou vlastní otázkou a jedním hlasem. Doma se dívají na jihovýchod, tedy do
+výchozí kamery. Kdo přidá řádek textu, ať ho nejdřív přečte nahlas tímhle hlasem:
+
+| Kdo                       | Kde                       | Co dělá                              | Jak mluví                                                                  |
+| ------------------------- | ------------------------- | ------------------------------------ | -------------------------------------------------------------------------- |
+| Starosta Ctirad           | před radnicí              | vede město, úkol                     | důstojně, a pak se sám shodí; kotvu zkoušel zvednout dvakrát, proto ta hůl |
+| Kovář Kryštof             | kovárna, západ náměstí    | zbraně                               | krátké věty, suché vtipy o řemesle                                         |
+| Platnéřka Markéta         | zbrojnice, východ náměstí | zbroj a štíty                        | přesně a přísně, nepřítel číslo jedna je rez                               |
+| Alchymistka Stela         | západ náměstí             | lektvary                             | věcně s kapkou jedu, kapitánům nevěří                                      |
+| Hostinský Matouš          | U Zlaté kotvy             | jídlo, pití a drby                   | hlučně, vesele, a všechno rovnou prozradí                                  |
+| Obchodnice Nela           | sever náměstí             | boty, rukavice, nohavice             | rychle a prakticky, vidí lidi podle bot                                    |
+| Kapitánka Vendula         | strážnice u Horní brány   | velí stráži, úkol                    | hlášení, stručně, bez velkých slov; o svých lidech s láskou                |
+| Kněžka Judita             | svatyně Světlé kotvy      | lucerny za ztracené, úkol            | tiše a klidně, nikdy nestraší                                              |
+| Správce přístavu Vavřinec | přístavní správa, nábřeží | tabule denních zakázek               | úředně; loď, racek, všechno je řádek v knize                               |
+| Rybář Alois               | stánky na nábřeží         | uzené ryby                           | vychloubačně, sám se směje první                                           |
+| Lodník Ondra              | konec prostředního mola   | spravuje plachtu, úkol               | mladě a zasněně, má loď, která nepluje                                     |
+| Sedlák Vojta              | Zářečí                    | zelí a jablka, úkol                  | rozvážně, zelí je nejlepší soused                                          |
+| Majáčník Prokop           | pod majákem Vraní oko     | světlo, které se dívá na sever, úkol | pomalu, s dědem v každé druhé větě                                         |
+
+Vojta a Prokop zdraví po svém úkolu jinak (uzel `after`). Alžběta v Lipovci má čtvrtou otázku: proč každý zná
+kámen v Kotvíně.
+
+**Obchody:** Kryštof, Markéta a Nela mají dohromady celé cechovní, jezerní a horské sady o desetinu dráž než
+Rákosná a Sedlo. Hláseckou sadu dál prodává jen Jitka a Kryštof to sám řekne. Stela má všech šest lektvarů a Matouš
+chleba a čaj za běžnou cenu, Alois **uzenou rybu** (120 životů, od 10. úrovně, na zlaťák léčí hůř než silný
+odvar).
+
+### 17.7 Úkoly a zakázky
+
+| Úkol                | Úroveň | Od koho                  | Co                                                                          |
+| ------------------- | ------ | ------------------------ | --------------------------------------------------------------------------- |
+| Dopis do Kotvína    | 4      | Matěj (Lipovec) → Ctirad | cestovat kamenem do Kotvína; tak se hráč o městě dozví                      |
+| Světla pro ztracené | 6      | Judita                   | zažehnout 4 ze 6 luceren na nábřeží a na západním molu                      |
+| Kůže na plachty     | 12     | Ondra                    | 8 luhových kůží                                                             |
+| Vosy v sadu         | 13     | Vojta                    | 8 sadových vos                                                              |
+| Stráž u hradeb      | 14     | Vendula                  | 8 luhových kanců                                                            |
+| Dvě světla          | 19     | Prokop                   | dojít k Černé Hlásce a podívat se do čočky majáku; až po úkolu Černá Hláska |
+
+„Dvě světla“ se otevřou, teprve když Hláska zase svítí (`quest.black_watch`). Předtím v ní hoří cizí oheň předáků
+a ten nikoho nezdraví. Tabule `kotvin` u Vavřince nabízí denně tři z pěti zakázek: Norníci v obilí, Kůže pro
+loděnici, Ticho v sadech, Býci bez pána, Kanci u hradeb.
+
+### 17.8 Zvěř luhů
+
+54 kusů, kromě kanců v západních polích a vzácného býka všechno mírumilovné, takže i nováček dojde ke každému
+z třinácti lidí bez boje.
+
+| Tvor          | Model, úroveň         | Kde                                  | Kusů |
+| ------------- | --------------------- | ------------------------------------ | ---- |
+| Luhová laň    | deer 12               | louky pod Hraničním hřbetem, u města | 15   |
+| Obilný norník | critter 12            | všude po polích                      | 13   |
+| Sadová vosa   | wasp 13               | sady po obou březích Stříbrnice      | 10   |
+| Potulný býk   | bull 13               | tamtéž                               | 9    |
+| Luhový kanec  | boar 14, útočí sám    | pole jihozápadně od Solné brány      | 7    |
+| Zlatorohý býk | bull 15, vzácný (6 %) | místo býka ve východním sadu         | –    |
+
+Surovina kraje je **luhová kůže** (26 zlaťáků) ze všech kromě vos, ty mají žihadlo jako sršně z návrší. Výbava padá
+z hřebenové sady jako všude na úrovních 12–15.

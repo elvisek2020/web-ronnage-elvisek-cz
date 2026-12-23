@@ -54,6 +54,11 @@ describe('about panel model', () => {
         'ui.about.authors.sounds',
         'ui.about.authors.fonts',
       ],
+      contact: 'ui.about.contact',
+      contacts: [
+        { label: 'ui.about.contact_linkedin', url: 'https://www.linkedin.com/in/kralzdenek/' },
+        { label: 'ui.about.contact_github', url: 'https://github.com/elvisek2020' },
+      ],
       creditsTitle: 'ui.credits.title',
       creditsIntro: 'ui.credits.intro',
       version: 'ui.about.version {"version":"20261221.2005"}',

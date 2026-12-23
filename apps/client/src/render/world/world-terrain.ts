@@ -17,8 +17,13 @@ import type { AssetRegistry } from '../assets/asset-registry';
 import type { AtmosphereUniforms } from '../atmosphere';
 import { textureAnisotropy } from '../renderer';
 import type { TerrainAssets } from '../terrain';
+import { wetFallsOf } from './coast-ground';
 import { bakeContactShadow } from './contact-shadow';
 import { textureMeanLuminance } from './terrain-material';
+import { SOUTH_TREES_Z } from './south-look';
+import { seaFieldOf } from './sea-field';
+import { bakeTownGround, townGroundTexture } from './town-ground';
+import { townPavingOf } from './town-paving';
 import type { TerrainHeights } from './terrain-heights';
 import {
   TERRAIN_TILE_M,
@@ -30,7 +35,10 @@ import {
   farMeshStride,
   tileGeometry,
   tileStepFor,
+  tileUnderSea,
+  SUNK_TILE_STEP,
   type TerrainChannelPlan,
+  type TileStep,
 } from './terrain-tiles';
 import {
   DEFAULT_TERRAIN_DETAIL,
@@ -96,9 +104,13 @@ export interface WorldTerrain {
 interface BuiltTile {
   readonly tx: number;
   readonly tz: number;
-  step: 1 | 2;
+  step: TileStep;
   readonly mesh: Mesh;
 }
+
+/** M6.3: presets with at most this tile range (`low`) draw 1 m tiles of the coast only this near (m). */
+const COAST_LITE_DETAIL_M = 150;
+const COAST_LITE_NEAR_M = 40;
 
 /** Tiles (tx, tz, step) wanted around a focus, nearest first. Pure. */
 /** Round 4: tiles farther than this from the focus (m) use the lite shader on the full preset. */
@@ -120,7 +132,14 @@ export function wantedTiles(
   for (let tz = t0z; tz <= t1z; tz++) {
     for (let tx = t0x; tx <= t1x; tx++) {
       const distance = tileDistance(tx, tz, focusX, focusZ);
-      if (distance <= detailM) out.push({ tx, tz, step: tileStepFor(distance, detailM), distance });
+      if (distance > detailM) continue;
+      // M6.3: around the town the small tile range of `low` keeps its triangles for the houses, and
+      // in the pass for the woods on both sides (every tile, also those north of the ridge).
+      const coarse =
+        detailM <= COAST_LITE_DETAIL_M &&
+        Math.max(tz * TERRAIN_TILE_M, focusZ) >= SOUTH_TREES_Z &&
+        distance > COAST_LITE_NEAR_M;
+      out.push({ tx, tz, step: coarse ? 2 : tileStepFor(distance, detailM), distance });
     }
   }
   return out.sort((a, b) => a.distance - b.distance || a.tz - b.tz || a.tx - b.tx);
@@ -149,6 +168,12 @@ export function createWorldTerrain(
   const tileRows = Math.ceil((ground.rows * ground.cellSize) / TERRAIN_TILE_M);
   const mask: TileMask = createTileMask(tileCols, tileRows);
   const rockChannel = plan.channelOf.rock;
+  // M6.3: setts, rings and slabs of a walled town, and sharp ground borders inside it.
+  const layout = townPavingOf(options.props ?? []);
+  const paving = layout ? { layout, channel: plan.channelOf.cobble } : null;
+  const townMask = layout ? bakeTownGround(layout, ground, options.props ?? []) : null;
+  const town = townMask ? { mask: townMask, texture: townGroundTexture(townMask) } : null;
+  const coast = seaFieldOf(ground) ? wetFallsOf(options.props ?? []) : null;
 
   // The far mesh in 256 m chunks (frustum culled): full 4 m resolution on medium/high, every
   // other sample on low (built when first needed).
@@ -177,7 +202,7 @@ export function createWorldTerrain(
   const farShaded = createFarMaterial(mask, { uniforms: options.uniforms, shaded: true });
   const farFlat = createFarMaterial(mask, { uniforms: options.uniforms, shaded: false });
 
-  const flatMaterial = createFlatTileMaterial();
+  const flatMaterial = createFlatTileMaterial(options.uniforms);
   let untextured: MeshLambertMaterial | null = null;
   let textured: MeshLambertMaterial | null = null;
   /** Round 4: the lite shader for tiles beyond `LITE_TILE_M` on the full preset (fill rate). */
@@ -209,7 +234,7 @@ export function createWorldTerrain(
       tileChannels(plan, [], detail, tileM, () => null),
       detail,
       rockChannel,
-      { uniforms: options.uniforms },
+      { uniforms: options.uniforms, paving, coast, town },
     );
     return untextured;
   };
@@ -262,10 +287,16 @@ export function createWorldTerrain(
       textured = createTileMaterial(channels, detail, rockChannel, {
         uniforms: options.uniforms,
         anisotropy: textureAnisotropy(),
+        paving,
+        coast,
+        town,
       });
       texturedLite = createTileMaterial(channels, detail, rockChannel, {
         uniforms: options.uniforms,
         anisotropy: textureAnisotropy(),
+        paving,
+        coast,
+        town,
       });
       setTerrainLite(texturedLite, true);
       applyMaterials();
@@ -281,9 +312,13 @@ export function createWorldTerrain(
     mask.set(tile.tx, tile.tz, false);
   };
 
-  const buildTile = (tx: number, tz: number, step: 1 | 2) => {
+  const buildTile = (tx: number, tz: number, wantedStep: 1 | 2) => {
     const key = keyOf(tx, tz);
-    const geometry = tileGeometry(buildTileArrays(heights, plan, { tx, tz, step }, contact));
+    // M6.3: the bed of the open sea is hidden by the water: 128 triangles instead of 8 192.
+    const step: TileStep = tileUnderSea(heights, tx, tz) ? SUNK_TILE_STEP : wantedStep;
+    const geometry = tileGeometry(
+      buildTileArrays(heights, plan, { tx, tz, step }, contact, layout),
+    );
     const existing = tiles.get(key);
     if (existing) {
       existing.mesh.geometry.dispose();
@@ -334,7 +369,13 @@ export function createWorldTerrain(
       for (const entry of wanted) {
         const tile = tiles.get(keyOf(entry.tx, entry.tz));
         // A tile already built finer than wanted stays (no churn while walking away).
-        if (tile && (tile.step === entry.step || (tile.step === 1 && entry.step === 2))) continue;
+        if (
+          tile &&
+          (tile.step === entry.step ||
+            tile.step === SUNK_TILE_STEP ||
+            (tile.step === 1 && entry.step === 2))
+        )
+          continue;
         pending++;
         next ??= entry;
       }
@@ -365,6 +406,7 @@ export function createWorldTerrain(
       textured?.dispose();
       texturedLite?.dispose();
       mask.dispose();
+      town?.texture.dispose();
       group.removeFromParent();
     },
   };

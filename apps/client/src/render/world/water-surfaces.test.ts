@@ -1,23 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { crossingScene, hillsScene } from '../scene-fixture';
-import { FORD_SURFACE_Y, WATER_SURFACE_Y } from './ground-palette';
+import { fordSlabs } from './ford-slabs';
+import { WATER_SURFACE_Y } from './ground-palette';
 import { createTerrainHeights } from './terrain-heights';
-import {
-  WATER_DRIFT,
-  buildFordArrays,
-  buildWaterArrays,
-  waterGeometryOf,
-  waterMask,
-} from './water-surfaces';
+import { WATER_DRIFT, buildWaterArrays, waterGeometryOf, waterMask } from './water-surfaces';
 
 describe('water surfaces (M6.2 §10.5)', () => {
-  it('covers water cells grown by one, never fords', () => {
+  it('covers water and ford cells grown by one', () => {
     const heights = createTerrainHeights(crossingScene());
     const mask = waterMask(heights);
     // Row 0: grass water water water grass → all five masked (grown by one).
     expect([...mask.slice(0, 5)]).toEqual([1, 1, 1, 1, 1]);
-    // Row 1: ford cells stay unmasked.
-    expect(mask[5 + 2]).toBe(0);
+    // M4.17: the ford of row 1 lies under the same surface.
+    expect(mask[5 + 2]).toBe(1);
   });
 
   it('the flat valley stream sits at the M4.3 surface and drifts south', () => {
@@ -58,10 +53,23 @@ describe('water surfaces (M6.2 §10.5)', () => {
     geometry.dispose();
   });
 
-  it('fords get a thin surface over the field', () => {
+  it('a ford has the level of the stream, a bed below it and stones to stand on', () => {
     const heights = createTerrainHeights(hillsScene());
-    const ford = buildFordArrays(heights)!;
-    expect(ford.positions.length / 3).toBe(3 * 3 * 4);
-    expect(ford.positions[1]).toBeCloseTo(FORD_SURFACE_Y, 5);
+    for (let z = 40.5; z < 43; z++) {
+      for (let x = 30.5; x < 33; x++) {
+        expect(heights.waterLevelAt(x, z)).toBeCloseTo(WATER_SURFACE_Y, 3);
+        expect(heights.surfaceAt(x, z)).toBeCloseTo(WATER_SURFACE_Y + 0.1, 3);
+      }
+    }
+    expect(heights.groundAt(31.5, 41.5)).toBeLessThan(WATER_SURFACE_Y - 0.2);
+    const slabs = fordSlabs(heights);
+    expect(slabs.length).toBeGreaterThan(1);
+    expect(fordSlabs(heights)).toEqual(slabs);
+    for (const slab of slabs) {
+      expect(heights.groundTypeAt(slab.x, slab.z)).toBe('ford');
+      const over = slab.top - heights.waterLevelAt(slab.x, slab.z);
+      expect(over).toBeGreaterThanOrEqual(0.05 - 1e-6);
+      expect(over).toBeLessThanOrEqual(0.09 + 1e-6);
+    }
   });
 });

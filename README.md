@@ -8,13 +8,17 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261223.1845** (23. 12. 2026, protokol v11, obsah formátu 13, migrace
-`0016_m4_16_account_settings`). Přináší **M4.16 – připomínky z hraní** (nové výchozí klávesy a běh, nastavení v účtu,
-dovednost na dálku, přetahování na liště, „Monitor výkonu“, celá obrazovka, odměny invaze podle úrovně; viz
-[níže](#připomínky-z-hraní-m416)) a připravené místo pro stahování aplikace pro macOS a Windows
-([ADR 0054](docs/adr/0054-desktop-shell.md); balíčky a tlačítko se zapnou samostatně).
+**Stav:** aktuální vydání je **20261223.2200** (23. 12. 2026, protokol v11, obsah formátu 13, bez migrace). Přináší
+**M6.3 – jižní pobřeží a přístavní město Kotvín** a **M4.17 – průchodná krajina**: řidší lesy, srovnané vody, žádné
+neviditelné zdi, mapa jen na dívání, kraj odkrytý cestovním kamenem a rozhovory ve skupinách.
 
-Předchozí vydání **20261223.1230** (23. 12. 2026, protokol v11, obsah formátu 13, migrace `0015_m6_1_quests`)
+Předchozí vydání **20261223.1845** (23. 12. 2026, protokol v11, obsah formátu 13, migrace
+`0016_m4_16_account_settings`) přineslo **M4.16 – připomínky z hraní** (nové výchozí klávesy a běh, nastavení v účtu,
+dovednost na dálku, přetahování na liště, „Monitor výkonu“, celá obrazovka, odměny invaze podle úrovně; viz
+[níže](#připomínky-z-hraní-m416)). Od stejného večera je na úvodní obrazovce aplikace pro macOS a Windows
+([ADR 0054](docs/adr/0054-desktop-shell.md)).
+
+Vydání **20261223.1230** (23. 12. 2026, protokol v11, obsah formátu 13, migrace `0015_m6_1_quests`)
 přineslo **M6.1 – úkoly**: příběh v šesti kapitolách, 40 vedlejších úkolů, denní zakázky a okno Úkoly
 (viz [Úkoly](#úkoly-m61)).
 
@@ -81,7 +85,7 @@ Specifikace v [docs/milestones/M4.4.md](docs/milestones/M4.4.md), rozhodnutí v
 
 Hotový **M4.5** přidává orientaci a ovládání: běh na `Shift` (o 40 % rychleji, v boji
 a 4 s po posledním úderu jen chůze, přepínač „vždy běžet“ na `R`), kompas nahoře, kulatou
-minimapu vpravo nahoře (kliknutím do ní postava dojde na místo), mapu zóny na `M` se
+minimapu vpravo nahoře (kliknutím se otevře atlas), mapu zóny na `M` se
 špendlíkem a prozkoumanými místy, nápis s názvem oblasti a doporučenou úrovní při vstupu
 (Městečko Lipovec, Medová louka, Kotlina, Skalnatý svah…), barvu jmenovek mobů podle rozdílu
 úrovní, značku útočných mobů a cíl cíle v rámečku cíle, přemapování kláves v nastavení,
@@ -286,6 +290,41 @@ Specifikace v [docs/milestones/M4.10.md](docs/milestones/M4.10.md), rozhodnutí 
 [ADR 0036](docs/adr/0036-hotbar-items.md) (předměty na liště) a
 [ADR 0037](docs/adr/0037-admin-menu.md) (správcovské menu).
 
+### Pobřeží a přístavní město Kotvín (M6.3)
+
+**M6.3** (vydání R1) prodlužuje svět na jih na **1024 × 1536 m**, pořád v jedné zóně. Od Mohyl vede
+**Kupecká soutěska** k polím, řece Stříbrnici a k moři, u kterého stojí opevněné město **Kotvín**: hradby se třemi
+branami, 85 domů, Kotevní náměstí s kašnou a obří kotvou, radnice, svatyně, hostinec, kovárna, nábřeží se třemi
+moly, předměstí Zářečí a maják Vraní oko. Cestovní kámen Kotvína zná každá postava od začátku.
+Domy a drobnosti staví klient bez nových souborů ([ADR 0053](docs/adr/0053-town-building-kit.md)), starý svět se
+nemění ([ADR 0052](docs/adr/0052-zone-grows-south.md)). Ve městě žije třináct lidí se šesti obchody, je tu šest úkolů
+(první je Dopis do Kotvína u rychtáře Matěje, od 4. úrovně), tabule zakázek v přístavu a v Kotvínských luzích (12–14)
+54 tvorů. Staví na M6 a M6.1: protokol v11 (pozice do 2048 m), databáze beze změny. Kdo padne na jihu světa a nezná
+bližší kámen, probudí se nově v Kotvíně. Co stojí mezi kamerou a postavou, se rozplyne: domy Kotvína i koruny stromů
+v celém světě. Vydáno 23. 12. 2026 ve verzi 20261223.2200.
+Specifikace a výsledky v [docs/milestones/M6.3.md](docs/milestones/M6.3.md), mapa v [docs/maps.md](docs/maps.md).
+
+### Průchozí starý svět, mapy a rozhovory (M4.17)
+
+**M4.17** (připomínky z hraní vydání 20261223.1230, vydáno 23. 12. 2026 ve verzi 20261223.2200 spolu s M6.3):
+
+- **Starý svět je průchozí tam, kde tak vypadá.** Zemi zavírá jen voda, skála nebo věc, která na ní stojí; přibylo
+  asi 72 000 m² volné země. Lesy jsou řidší, hlavně kde žijí tvorové, a v Šerém hvozdu a Černých olšinách je líp
+  vidět ve stínu i v noci; mimo ně tam stojí skupiny stromů s kapradím. Na Orlí římsu vede i vyšlapaná cestička ze severu,
+  v Popelném kotli se dá chodit po celém dně mezi sítí žhavých puklin.
+- **Voda** jezera a řek leží rovně až ke břehu. K soše jelena vede přes Lesklé jezero **Kamenná lávka** z plochých
+  kamenů mezi sloupky s červenou stuhou, stejné kameny leží i na Olšovém brodu a na brodu v úžlabině. Řeky tečou i pod mosty.
+- **Tábor v olšinách** s cestovním kamenem **Olšiny**, místem oživení a Kramářkou Salomenou: kámen má teď každý kraj.
+- **Mapy:** klik do minimapy otevře atlas, kliknutí v atlasu už postavu neposílá (chodí se jen ve světě; výjimkou je
+  super režim). Probuzený cestovní kámen odkryje na atlasu celý svůj kraj. GM a admin se kliknutím na kterýkoli kámen
+  hned přesunou; vše se zapisuje do auditu.
+- **Rozhovor** má skupiny Příběh, Vedlejší úkoly, Zakázky dne, Obchod a Zeptat se. Po odevzdání vedlejšího úkolu nebo
+  zakázky se vrátíš na seznam postavy.
+
+Specifikace a výsledky v [docs/milestones/M4.17.md](docs/milestones/M4.17.md), rozhodnutí v ADR
+[0060](docs/adr/0060-walkable-old-land.md), [0061](docs/adr/0061-maps-for-looking.md),
+[0062](docs/adr/0062-staff-travel.md) a [0063](docs/adr/0063-start-zone-world-ids.md).
+
 ### Větší svět (M6.2)
 
 Hotový **M6.2** (vydáno 22. 12. 2026 ve verzi 20261222.1937) zvětšuje zónu `zone.greenhollow` z 256 × 256 m na **1024 × 1024 m**
@@ -429,10 +468,10 @@ Dávka **M4.15** (připomínky uživatele po hraní v Safari, vydáno 23. 12. 20
 i v Safari a vrátí se po uspání nebo přepnutí karty; vlevo nahoře vedle Herní nabídky je tlačítko
 zvuku (vypnutý / čeká na kliknutí / hraje). **Načítací obrazovka** se skutečným průběhem stojí až do
 prvního úplného snímku, na střední a vysoké kvalitě se už neukazuje nic rozestavěného; při cestě
-a oživení na chvíli zakryje svět závoj. **Kliknutí daleko**: na zem, do minimapy i do atlasu jde
+a oživení na chvíli zakryje svět závoj. **Kliknutí daleko**: na zem jde
 kliknout kamkoli, kam vede cesta, postava dojde bez zastávek a cíl drží vlaječka (na zemi, na minimapě
-i v atlasu). Levé tlačítko v atlasu posílá postavu, špendlík je na pravém; atlas se otevře vždy na
-postavě. **Super režim** ve „Správě hry“ (a `/gm super`) má tři vypínače pro GM a admina: rychlejší
+i v atlasu). Špendlík v atlasu je na pravém tlačítku; atlas se otevře vždy na
+postavě (chůzi kliknutím do map zrušil M4.17). **Super režim** ve „Správě hry“ (a `/gm super`) má tři vypínače pro GM a admina: rychlejší
 pohyb, nekonečné zdraví a manu, moby na jednu ránu; vše se zapisuje do auditu a končí odchodem ze
 světa nebo ztrátou role. „Správa hry“ a „Nahlásit chybu“ se zavírají zpět do herní nabídky, okno
 **Nastavení** je skoro dvakrát větší a předměty a dovednosti mají **malované ikony** (84 obrázků).
@@ -474,7 +513,7 @@ server spadne.
 - **Kam jít:** pod minimapou visí až čtyři sledované úkoly se šipkou a vzdáleností, první z nich ukazuje
   i kompas a okraj minimapy. Klik na úkol ho dá na první místo a otevře ho v okně, pravé tlačítko ho přestane sledovat.
 - **Okno Úkoly** (`J`): větvička kapitol, záložky Příběh, Vedlejší, Zakázky a Splněné, mapka s cílem
-  a „Ukázat na mapě“; v atlase pak stačí kliknout na cíl a postava tam dojde. Úkol jde i zahodit.
+  a „Ukázat na mapě“ (atlas cíl jen ukáže, dojít se musí ve světě). Úkol jde i zahodit.
 - **Předměty ve světě** (byliny, runy, lucerny, zvon…) se při úkolu rozzáří; použiješ je `F` nebo kliknutím,
   trvá to dvě vteřiny a pohyb nebo zásah to přeruší.
 - **Zakázky** se mění každý den ve 4:00, přijmout jich jde nejvýš pět denně.
@@ -489,7 +528,7 @@ Vydáno 23. 12. 2026 ve verzi 20261223.1845 (protokol v11 a obsah formátu 13 be
 `0016_m4_16_account_settings`):
 
 - **Klávesy:** postava běží sama, `R` přepíná na chůzi. `F` nebo mezerník promluví, sebere, použije předmět úkolu
-  a pokračuje v rozhovoru, útočí se klávesou `1` nebo kliknutím, batoh otevře i `B`. Změněné klávesy zůstanou, jak
+  a pokračuje v rozhovoru, útočí se klávesou `E`, `1` nebo kliknutím. Změněné klávesy zůstanou, jak
   si je hráč nastavil, a chat jednou řekne, co je kde místo dřívější klávesy; „Původní klávesy“ v Nastavení →
   Ovládání vrátí starou sadu. Na Macu postava neběží dál, když
   se klávesa pustí při drženém `Cmd` ([ADR 0055](docs/adr/0055-default-keys-running.md)).
@@ -507,44 +546,45 @@ Specifikace v [docs/milestones/M4.16.md](docs/milestones/M4.16.md).
 
 ### Ovládání
 
-| Vstup                                      | Akce                                                                                                                                                                                                      |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `W`/`A`/`S`/`D` (podržet)                  | pohyb vzhledem ke kameře: dopředu, úkrok doleva, dozadu, úkrok doprava (M4.6); zruší chůzi klikem i auto-útok, puštění kláves zastaví                                                                     |
-| levé tlačítko na zem / do minimapy         | chůze na místo (zruší auto-útok)                                                                                                                                                                          |
-| levé tlačítko na tvora                     | výběr a hned auto-útok, postava dojde na dosah (M4.8; v Nastavení → Ovládání jde přepnout na útok až druhým kliknutím na vybraného tvora)                                                                 |
-| levé tlačítko na hráče                     | výběr cíle (rámeček cíle s úrovní, životy, obtížností a cílem cíle); na hráče se neútočí                                                                                                                  |
-| levé tlačítko na kořist či její popisek    | sebrat, postava k ní dojde (M5); cizí chráněná kořist se kliknout nedá, klik projde na zem za ní                                                                                                          |
-| pravé tlačítko na postavu, tvora či kořist | interakce: kořist na zemi (i její popisek) sebere, postava k ní dojde (M5); s postavou NPC začne rozhovor (M6, stejně jako levé); hráče či tvora jen vybere bez útoku (M4.8)                              |
-| `Tab`                                      | vybrat tvora (M4.16): nejdřív toho, kdo útočí na mě, pak nejbližšího v obraze před kamerou; další stisk jde na dalšího, po chvíli začne znovu                                                             |
-| `T`                                        | vybrat nejbližšího tvora, který útočí na mou postavu (M7)                                                                                                                                                 |
-| `/assist Jméno`                            | vybrat cíl jiného hráče v okolí (M7)                                                                                                                                                                      |
-| `F`, mezerník                              | promluvit s člověkem, sebrat nejbližší kořist (do 12 m, postava k ní dojde), použít předmět úkolu; v rozhovoru odpovědět jako `Enter` (M4.16, dřív `G`)                                                   |
-| `V`, `/sednout`, `/vstat`                  | sednout si / vstát (M4.8): mimo boj trojnásobná regenerace životů a many; vsedě nejde chodit, nejdřív vstaň (M4.9); útok na dosah i zásah postavu zvednou                                                 |
-| `1`–`9`, `0`, lišta akcí dole uprostřed    | 10 pozic lišty mezi runovými ukazateli životů a many (M4.9, nastavitelná od M7): výchozí 1 útok, pak dovednosti třídy (M4.16; starší postavy mají na 2 dál sezení); ukládá se na serveru                  |
-| přetažení z knihy na lištu                 | dá dovednost na pozici lišty (M7); pravé tlačítko na pozici ji vyprázdní                                                                                                                                  |
-| `R`                                        | přepnout běh a chůzi; postava od M4.16 běží sama (9 m/s, v boji a 4 s po posledním úderu jen chůze), i s WASD                                                                                             |
-| `M`                                        | atlas světa (M6.2): tažení posouvá, kolečko a `+`/`−` přibližují, `Home` najde postavu; levé tlačítko tam pošle postavu, pravé položí nebo odebere špendlík (M4.15); `M` nebo `Esc` ho zase zavře (M4.14) |
-| u probuzeného cestovního kamene            | panel „Cestovní kámen“ vpravo pod minimapou: klik na cíl (nebo na kámen v atlasu) spustí 4 s cestu; pohyb, útok nebo zásah ji přeruší (M6.2)                                                              |
-| `+` / `−`                                  | přiblížení a oddálení minimapy                                                                                                                                                                            |
-| `Esc`                                      | zavře horní překryv nebo mapu, pak obchod a rozhovor, okno Úkoly, knihu dovedností, okno Postava, výběr cíle, jinak otevře herní nabídku                                                                  |
-| tlačítko „Vrátit se do města“              | po smrti návrat na spawn ve městečku s plnými životy                                                                                                                                                      |
-| `C`                                        | okno Postava (M4.14): vlastnosti, živá postava mezi místy výbavy a batoh; stejná klávesa ho zavře, svět běží dál                                                                                          |
-| `K`                                        | kniha dovedností třídy: úroveň, mana, přebíjení, sesílání, dosah a popis; zamčené dovednosti jsou ztlumené (M7)                                                                                           |
-| `J`                                        | okno Úkoly (M6.1): příběh, vedlejší úkoly, zakázky dne a splněné; stejná klávesa ho zavře                                                                                                                 |
-| `I`, `B`                                   | totéž okno, část Batoh: předmět na postavu přetáhni, dvojklik nebo pravé tlačítko ho nasadí, sundá nebo použije, nápověda s porovnáním (M5, M4.14)                                                        |
-| `Alt` (podržet)                            | popisky veškeré kořisti kolem (M5); kliknutí na popisek kořist sebere                                                                                                                                     |
-| `X`                                        | zastavení (do M4.6 na `S`; uložené výchozí klávesy se samy převedou)                                                                                                                                      |
-| `Enter`                                    | psaní do chatu (`Enter` odešle, `Esc` zavře; při psaní herní klávesy mlčí)                                                                                                                                |
-| `/`                                        | psaní do chatu s příkazem (`/w`, `/r`, `/z`, `/o`, `/sednout`, `/vstat`, `/assist`, `/help`, správce `/gm`)                                                                                               |
-| `/gm event start\|stop\|xp …`              | jen správce (M5.1): `/gm event start gate_drill` spustí invazi, `/gm event stop` ji ukončí bez odměn, `/gm event xp 2` / `off` násobek XP                                                                 |
-| `H`                                        | skrýt / ukázat chat (M4.8.1, také šipka v hlavičce chatu); skrytý chat je záložka s počtem nových zpráv, `Enter` ho dočasně otevře                                                                        |
-| `Q`/`E`, `←`/`→`, tažení pravým            | otáčení kamery dokola (360°); při chůzi dopředu klávesami se kamera sama natáčí za postavu (vypnout: Nastavení → Kamera)                                                                                  |
-| `↑`/`↓`, tažení pravým nahoru/dolů         | náklon pohledu 10–90° (od M4.14, dřív 20–89°): od pohledu po krajině až přesně shora                                                                                                                      |
-| kolečko myši                               | přiblížení a oddálení kamery                                                                                                                                                                              |
-| (automaticky)                              | kořist do 3,5 m se sebere sama (M4.10; vypnout v Nastavení → Ovládání), krátké popisky kořisti do 6 m svítí i bez `Alt`                                                                                   |
-| přetažení předmětu z batohu na lištu       | dá použitelný předmět (lektvar, tonikum) na pozici lišty (M4.10), také „Na lištu“ u vybraného předmětu; pozice ukazuje počet v batohu a čekání použití                                                    |
-| `F10`                                      | jen správce (M4.10, M4.12): okno „Správa hry“ (hráči online s GM akcemi a banem, hledání hráče, hlášení chyb, oznámení, události, údržba pro admina), také v herní nabídce na `Esc`                       |
-| tlačítka oken vpravo od lišty akcí         | Postava (s batohem), Dovednosti, Úkoly a Mapa jedním kliknutím (M4.11, od M6.1 čtyři); číslo u Úkolů = kolik jich jde odevzdat; popisek ukazuje klávesy (`C`, `I`, `K`, `J`, `M`)                         |
+| Vstup                                      | Akce                                                                                                                                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `W`/`A`/`S`/`D` (podržet)                  | pohyb vzhledem ke kameře: dopředu, úkrok doleva, dozadu, úkrok doprava (M4.6); zruší chůzi klikem i auto-útok, puštění kláves zastaví                                                                                                      |
+| levé tlačítko na zem                       | chůze na místo (zruší auto-útok)                                                                                                                                                                                                           |
+| levé tlačítko na tvora                     | výběr a hned auto-útok, postava dojde na dosah (M4.8; v Nastavení → Ovládání jde přepnout na útok až druhým kliknutím na vybraného tvora)                                                                                                  |
+| levé tlačítko na hráče                     | výběr cíle (rámeček cíle s úrovní, životy, obtížností a cílem cíle); na hráče se neútočí                                                                                                                                                   |
+| levé tlačítko na kořist či její popisek    | sebrat, postava k ní dojde (M5); cizí chráněná kořist se kliknout nedá, klik projde na zem za ní                                                                                                                                           |
+| pravé tlačítko na postavu, tvora či kořist | interakce: kořist na zemi (i její popisek) sebere, postava k ní dojde (M5); s postavou NPC začne rozhovor (M6, stejně jako levé); hráče či tvora jen vybere bez útoku (M4.8)                                                               |
+| `E`                                        | útok na vybraného tvora (stejně jako útok na liště, výchozí `1`)                                                                                                                                                                           |
+| `Tab`                                      | vybrat tvora (M4.16): nejdřív toho, kdo útočí na mě, pak nejbližšího v obraze před kamerou; další stisk jde na dalšího, po chvíli začne znovu                                                                                              |
+| `T`                                        | vybrat nejbližšího tvora, který útočí na mou postavu (M7)                                                                                                                                                                                  |
+| `/assist Jméno`                            | vybrat cíl jiného hráče v okolí (M7)                                                                                                                                                                                                       |
+| `F`, mezerník                              | promluvit s člověkem, sebrat nejbližší kořist (do 12 m, postava k ní dojde), použít předmět úkolu; v rozhovoru odpovědět jako `Enter` (M4.16, dřív `G`)                                                                                    |
+| `V`, `/sednout`, `/vstat`                  | sednout si / vstát (M4.8): mimo boj trojnásobná regenerace životů a many; vsedě nejde chodit, nejdřív vstaň (M4.9); útok na dosah i zásah postavu zvednou                                                                                  |
+| `1`–`9`, `0`, lišta akcí dole uprostřed    | 10 pozic lišty mezi runovými ukazateli životů a many (M4.9, nastavitelná od M7): výchozí 1 útok, pak dovednosti třídy (M4.16; starší postavy mají na 2 dál sezení); ukládá se na serveru                                                   |
+| přetažení z knihy na lištu                 | dá dovednost na pozici lišty (M7); pravé tlačítko na pozici ji vyprázdní                                                                                                                                                                   |
+| `R`                                        | přepnout běh a chůzi; postava od M4.16 běží sama (9 m/s, v boji a 4 s po posledním úderu jen chůze), i s WASD                                                                                                                              |
+| `M`                                        | atlas světa (M6.2): tažení posouvá, kolečko a `+`/`−` přibližují, `Home` najde postavu; levé vybere kámen a ukáže jména, pravé položí nebo odebere špendlík (M4.17); klik do minimapy ho otevře také; `M` nebo `Esc` ho zase zavře (M4.14) |
+| u probuzeného cestovního kamene            | panel „Cestovní kámen“ vpravo pod minimapou: klik na cíl (nebo na kámen v atlasu) spustí 4 s cestu; pohyb, útok nebo zásah ji přeruší (M6.2)                                                                                               |
+| `Num +` / `Num −`                          | přiblížení a oddálení minimapy                                                                                                                                                                                                             |
+| `Esc`                                      | zavře horní překryv nebo mapu, pak obchod a rozhovor, okno Úkoly, knihu dovedností, okno Postava, výběr cíle, jinak otevře herní nabídku                                                                                                   |
+| tlačítko „Vrátit se do města“              | po smrti návrat na spawn ve městečku s plnými životy                                                                                                                                                                                       |
+| `C`                                        | okno Postava (M4.14): vlastnosti, živá postava mezi místy výbavy a batoh; stejná klávesa ho zavře, svět běží dál                                                                                                                           |
+| `K`                                        | kniha dovedností třídy: úroveň, mana, přebíjení, sesílání, dosah a popis; zamčené dovednosti jsou ztlumené (M7)                                                                                                                            |
+| `J`                                        | okno Úkoly (M6.1): příběh, vedlejší úkoly, zakázky dne a splněné; stejná klávesa ho zavře                                                                                                                                                  |
+| `I`                                        | totéž okno, část Batoh: předmět na postavu přetáhni, dvojklik nebo pravé tlačítko ho nasadí, sundá nebo použije, nápověda s porovnáním (M5, M4.14)                                                                                         |
+| `Alt` (podržet)                            | popisky veškeré kořisti kolem (M5); kliknutí na popisek kořist sebere                                                                                                                                                                      |
+| `X`                                        | zastavení (do M4.6 na `S`; uložené výchozí klávesy se samy převedou)                                                                                                                                                                       |
+| `Enter`                                    | psaní do chatu (`Enter` odešle, `Esc` zavře; při psaní herní klávesy mlčí)                                                                                                                                                                 |
+| `/`                                        | psaní do chatu s příkazem (`/w`, `/r`, `/z`, `/o`, `/sednout`, `/vstat`, `/assist`, `/help`, správce `/gm`)                                                                                                                                |
+| `/gm event start\|stop\|xp …`              | jen správce (M5.1): `/gm event start gate_drill` spustí invazi, `/gm event stop` ji ukončí bez odměn, `/gm event xp 2` / `off` násobek XP                                                                                                  |
+| `H`                                        | skrýt / ukázat chat (M4.8.1, také šipka v hlavičce chatu); skrytý chat je záložka s počtem nových zpráv, `Enter` ho dočasně otevře                                                                                                         |
+| `←`/`→`, tažení pravým                     | otáčení kamery dokola (360°); při chůzi dopředu klávesami se kamera sama natáčí za postavu (vypnout: Nastavení → Kamera)                                                                                                                   |
+| `↑`/`↓`, tažení pravým nahoru/dolů         | náklon pohledu 10–90° (od M4.14, dřív 20–89°): od pohledu po krajině až přesně shora                                                                                                                                                       |
+| kolečko myši                               | přiblížení a oddálení kamery                                                                                                                                                                                                               |
+| (automaticky)                              | kořist do 3,5 m se sebere sama (M4.10; vypnout v Nastavení → Ovládání), krátké popisky kořisti do 6 m svítí i bez `Alt`                                                                                                                    |
+| přetažení předmětu z batohu na lištu       | dá použitelný předmět (lektvar, tonikum) na pozici lišty (M4.10), také „Na lištu“ u vybraného předmětu; pozice ukazuje počet v batohu a čekání použití                                                                                     |
+| `F10`                                      | jen správce (M4.10, M4.12): okno „Správa hry“ (hráči online s GM akcemi a banem, hledání hráče, hlášení chyb, oznámení, události, údržba pro admina), také v herní nabídce na `Esc`                                                        |
+| tlačítka oken vpravo od lišty akcí         | Postava (s batohem), Dovednosti, Úkoly a Mapa jedním kliknutím (M4.11, od M6.1 čtyři); číslo u Úkolů = kolik jich jde odevzdat; popisek ukazuje klávesy (`C`, `I`, `K`, `J`, `M`)                                                          |
 
 Klávesy jde změnit v Nastavení → Ovládání (od M4.5, od M4.11 záložka okna Nastavení); „Původní klávesy“ tam vrátí sadu
 z doby před M4.16 (běh na `Shift`, útok `F`, sbírání `G`). Ovládání, kamera, zobrazení, chat, průvodce, špendlíky
@@ -589,9 +629,8 @@ odkaz do výstupu serveru. Druhý hráč = druhý profil prohlížeče (nebo ano
 
 Ve světě se chodí klávesami **`W`/`A`/`S`/`D`** vzhledem ke kameře (od M4.6; puštění kláves
 zastaví) nebo **levým klikem** do terénu (server naplánuje cestu kolem domů, přes most nebo brod;
-postava se rozejde, až cesta od serveru dorazí; od M4.15 i přes celý svět, také kliknutím do minimapy
-a atlasu), `X` zastaví. Kamera: kolečko myši
-přibližuje, pravé tlačítko (tažení) nebo `Q`/`E` ji dokola otáčí. Klik do domu dojde k jeho zdi.
+postava se rozejde, až cesta od serveru dorazí; od M4.15 i přes celý svět), `X` zastaví. Kamera: kolečko myši
+přibližuje, pravé tlačítko (tažení) nebo šipky `←`/`→` ji dokola otáčí. Klik do domu dojde k jeho zdi.
 Místo, kam cesta nevede (skála, ostrov), hra odmítne s hláškou. Boj dlouhou cestu ukončí na konci
 rozejitého úseku.
 
@@ -921,7 +960,7 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 | `pnpm --filter @ronnage/server maintenance` | ohlášená údržba (P1.2): `announce --in 10m [--reason …]`, `cancel`, `status`, `history` (viz [Údržba](#údržba-p12))                                                                                                                                                                              |
 | `pnpm --filter @ronnage/server events`      | události (M5.1): `status`, `start <id>`, `stop`, `xp <násobek\|off>`, `history` (viz [Události](#události-m51))                                                                                                                                                                                  |
 | `pnpm --filter @ronnage/server telemetry`   | teplotní mapa pozic hráčů (P1.2): `heat [--since 7d] [--bbox x0,z0,x1,z1] [--format grid\|csv\|json]`, `stats`, `purge` (viz [Telemetrie](#telemetrie-p12))                                                                                                                                      |
-| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--quests 0.5] [--spread]`, `tools/loadtest/README.md`)                                                                                             |
+| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--quests 0.5] [--spread \| --gather kotvin]`, `tools/loadtest/README.md`)                                                                          |
 
 ## Struktura
 
@@ -1173,6 +1212,21 @@ verze 6):
 - Po nasazení sleduj řádek „Úkoly (M6.1)“ v Grafaně: `ronnage_main_quest_total` je trychtýř příběhu,
   `ronnage_quest_store_errors_total` má být nula a `ronnage_quest_xp_repaid_total` roste jen po pádu nebo rychlém návratu.
 
+**Před nasazením M6.3** (pobřeží a Kotvín; protokol v11 a obsah formátu 13 jako M6, žádná migrace ani nová proměnná):
+
+- Mapa a kolize se změnily, takže server i klient musí jít ven spolu: `RONNAGE_TAG=sha-<commit>` a před `up -d`
+  `sh ops/deploy/check-images.sh` jako u M6. Otevřená karta se starým obsahem dostane
+  při dalším připojení 4001 a po obnovení stránky funguje (`contentHash`, ověřuje E2E `verify`).
+- **Změna pro hráče:** kdo padne na jihu starého světa a nezná bližší kámen, probudí se v Kotvíně, ne v Lipovci.
+  Kámen v Kotvíně zná každý, i stávající postavy.
+- Pozice uložených postav se nemění, starý svět je beze změny (`north-frozen.test.ts`).
+- Paměť serveru roste asi o 25 MiB (síť cest a navigace většího světa), limit kontejneru stačí.
+- **Návrat ke staršímu image** (M6 nebo M6.1): oba image z jednoho commitu jako u M6, s databází se nic nedělá. Hráči
+  z pobřeží to poznají: postava uložená na jihu (z ≥ 1024) se probudí v Lipovci, `item.vale_hide` a `item.smoked_fish`
+  zůstanou v batohu, ale ukážou se holým id a ryba nejde použít, uzená ryba zmizí z lišty (první změna lišty ji smaže
+  i z uložené) a rozdělané úkoly pobřeží nejsou v deníku. Po dalším povýšení předměty i úkoly zase fungují, pozice na
+  jihu a místo na liště se nevrátí.
+
 **Před nasazením M4.16** (klávesy, nastavení v účtu, dojití na dosah dovednosti; protokol v11 a obsah formátu 13
 beze změny):
 
@@ -1184,6 +1238,15 @@ beze změny):
 - Nové proměnné prostředí nejsou. `/api/settings` jde stejnou cestou jako ostatní API (nginx pouští 32 kB,
   server 24 kB).
 - Po nasazení sleduj `ronnage_account_settings_total{result="error"}` (má být nula).
+
+**Před nasazením M4.17** (jde ven spolu s M6.3; protokol v11, obsah formátu 13, žádná migrace ani nová proměnná):
+
+- Mapa, kolize i rozptyl stromů se změnily: server i klient jen z jednoho commitu, jako u M6.3.
+- Pozice uložených postav se nemění. Kdo stál na místě, které se zavřelo (tábor v olšinách, čtyři kameny u lávky, tři stromy v kotli,
+  kámen v Kupecké soutěsce, kmeny západního pásu olšin), vstoupí do hry v Lipovci (stávající pravidlo pro neprůchozí místo).
+- **Změna pro hráče:** kliknutí do minimapy a atlasu už neposílá postavu. Prozkoumaná místa zůstanou, kraje se známým kamenem se odkryjí celé.
+- **Návrat ke staršímu image:** s databází se nic nedělá; objevený kámen `olsiny` starší server přeskočí a po novém povýšení zase platí.
+- S jediným souborem v `content/zones` se nemění nic; druhá zóna potřebuje jednoznačnou startovní (ADR 0063).
 
 **Před nasazením aplikace ke stažení** (macOS a Windows, [ADR 0054](docs/adr/0054-desktop-shell.md); bez migrace,
 protokol i formát obsahu beze změny). Bez kroků 1 a 3 se nestane nic: hra běží jako dřív a tlačítko se neukáže.
@@ -1307,7 +1370,7 @@ postav, „Správa hry“ 2 a větší svět; protokol v10, obsah formátu 11, n
   256 × 256 m; stará úžlabina zůstává na souřadnicích 0–256 m, takže uložené pozice postav platí
   dál a nic se nepřepočítává.
 - **Paměť serveru:** mapa zóny teď potřebuje víc paměti, při 100 botech rozběhnutých po světě
-  (`pnpm loadtest -- --bots 100 --spread`) má proces serveru ve špičce asi 320 MiB RSS. Limit
+  (`pnpm loadtest -- --bots 100 --spread`) má proces serveru ve špičce asi 320 MiB RSS (s pobřežím M6.3 asi 360–430 MiB). Limit
   kontejneru `mem_limit` 1 GB stačí, nesnižuj ho.
 - **Nové metriky:** `ronnage_stand_first_refusals_total{intent}` (`move`, `steer`, `attack`,
   `pickup`; v Grafaně panel 66 se sezením), `ronnage_loot_pickups_total{mode}` (`auto`, `manual`;
@@ -1878,7 +1941,8 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M6.1   | úkoly a denní zakázky: 64 úkolů v šesti kapitolách a vedlejších linkách, 25 zakázek na pěti tabulích, okno Úkoly ([spec](docs/milestones/M6.1.md))                                                                                                                                                                          | nová postava dohraje první kapitolu, odměna i XP právě jednou i po pádu serveru (E2E `quest`)                      | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.1230                                                                                                         |
 | M6.2   | větší svět: jedna otevřená zóna 1024 × 1024 m (Lipovské pomezí), regiony úrovní 1–20, cestovní kameny, atlas, denní cyklus a nové vykreslování ([spec](docs/milestones/M6.2.md), [bible](docs/world/greenhollow-world.md))                                                                                                  | z Lipovce do Rákosné, objev kamene, cesta zpět a objev přežije nové přihlášení (E2E `world`)                       | hotovo, sloučeno s M4.9–M4.12, vydáno 22. 12. 2026 (finální přejímka zelená, podrobné [výsledky](docs/milestones/M6.2.md#188-final-acceptance-2026-12-22)) |
 | M6.2.1 | vizuální průchod světem: hustší osady, ucelená vegetace, pestřejší zem, zastínění koutů, život v okolí, noc                                                                                                                                                                                                                 | referenční pohledy výrazně lepší než v M6.2, výkon v rozpočtu M6.2                                                 | plán (další krok po vydání M6.2)                                                                                                                           |
-| M6.3   | více zón s přechody branou, svitek návratu, mlha mapy na serveru (návrh)                                                                                                                                                                                                                                                    | postava přejde do 2. zóny a zpět bez duplikace                                                                     | plán                                                                                                                                                       |
+| M6.3   | jižní pobřeží s opevněným přístavním městem Kotvín: zóna 1024 × 1536 m, otevřené moře, stavebnice domů ([spec](docs/milestones/M6.3.md)); více zón se přesouvá do M10/M11                                                                                                                                                   | z Lipovce kamenem na náměstí Kotvína, pěšky na konec mola a k majáku (E2E `town`)                                  | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.2200                                                                                                         |
+| M4.17  | ★ připomínky z hraní: starý svět průchozí tam, kde tak vypadá, řidší lesy, rovná voda a Kamenná lávka, kámen v Olšinách, mapy jen k prohlížení, přesun GM ke kamenům, skupiny v rozhovoru ([spec](docs/milestones/M4.17.md))                                                                                                | audit chůze klávesami: nejvýš 1 % konců bez viditelné překážky (`north-solid.test.ts`), E2E `game`                 | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.2200                                                                                                         |
 | M8     | party, přátelé, enchant (F2)                                                                                                                                                                                                                                                                                                | testy šancí se seedem                                                                                              | plán                                                                                                                                                       |
 | M8.1   | světový boss, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                   | scénář `boss` v `sim:run`, kořist podle podílu                                                                     | plán                                                                                                                                                       |
 | M9     | trade, craft, klany (F3), žebříčky, kosmetika                                                                                                                                                                                                                                                                               | trade bez duplikace (test souběhu)                                                                                 | plán                                                                                                                                                       |
@@ -2154,7 +2218,7 @@ Podrobně v [docs/milestones/M7.md](docs/milestones/M7.md) (§1, §17) a v
 ## Známá omezení (M6.2)
 
 - Svět je jedna zóna; více zón s přechody, svitek návratu a mlha mapy na serveru jsou navržené
-  jako M6.3. Lidé a obchody jsou od M6, úkoly od M6.1;
+  pro M10/M11. Lidé a obchody jsou od M6, úkoly od M6.1;
   dno Popelného kotle čeká na světového bosse (M8.1).
 - Výšky terénu jsou jen vizuální: server počítá pohyb ve 2D, strmá místa jsou neprůchozí a útesy
   se obcházejí po cestách.

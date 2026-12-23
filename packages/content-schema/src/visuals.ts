@@ -9,9 +9,10 @@
  */
 import { z } from 'zod';
 import { AssetId } from './appearance';
-import { ClassId, HexColor, NonNegative, Positive, Probability } from './common';
+import { ClassId, HexColor, NonNegative, Positive, Probability, Vec2 } from './common';
 import { AtmosphereSchema } from './atmosphere';
 import { GROUND_TYPES, PROP_MODELS } from './maps';
+import { NPC_IDLES, NpcLookSchema } from './npcs';
 import { MOB_MODELS } from './schemas';
 
 /**
@@ -207,6 +208,38 @@ export const PropVisualSchema = z.strictObject({
 });
 export type PropVisual = z.output<typeof PropVisualSchema>;
 
+/**
+ * M6.3 (docs/milestones/M6.3.md §7): how the camera wakes at a waystone after a trip, a respawn or the
+ * entry into the game there. Once and without a movement; from then on the player steers it.
+ */
+export const ArrivalViewSchema = z.strictObject({
+  /** Direction the camera looks: 0 = south, 90 = east, 180 = north, 270 = west (as `vista.yaw_deg`). */
+  look_deg: z.number().min(0).max(360),
+  /** Angle above the horizon. */
+  tilt_deg: z.number().min(10).max(60),
+  distance_m: z.number().min(10).max(40),
+  /** Everybody who appears this near to the stone gets the view (ring of the trips, respawn point). */
+  radius_m: Positive,
+});
+export type ArrivalView = z.output<typeof ArrivalViewSchema>;
+
+/**
+ * M6.3: a townsman without a name: stands at a stall or talks to a neighbour. Only a picture of the
+ * client, never in the state: no plate, no click, no dialogue (those are `content/npcs`).
+ */
+export const TownsfolkSchema = z.strictObject({
+  id: z.string().regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must be snake_case'),
+  x: z.number(),
+  z: z.number(),
+  /** Point the person looks at. */
+  face: Vec2,
+  look: NpcLookSchema,
+  idle: z.enum(NPC_IDLES).default('stand'),
+  /** Another townsman this one talks to: they take turns. */
+  talks_to: z.string().optional(),
+});
+export type Townsfolk = z.output<typeof TownsfolkSchema>;
+
 export const WorldVisualsSchema = z.strictObject({
   terrain: z.strictObject({
     /** World metres per texture repeat (world-space UVs). */
@@ -225,6 +258,10 @@ export const WorldVisualsSchema = z.strictObject({
     opacity: z.number().min(0).max(1),
   }),
   props: z.partialRecord(z.enum(PROP_MODELS), PropVisualSchema),
+  /** M6.3, optional: waystone id -> view after an arrival there; absent = the view stays. */
+  arrivals: z.record(z.string(), ArrivalViewSchema).optional(),
+  /** M6.3, optional: people without names, only drawn (`render/townsfolk.ts` says whom a preset shows). */
+  townsfolk: z.array(TownsfolkSchema).max(16).optional(),
 });
 export type WorldVisuals = z.output<typeof WorldVisualsSchema>;
 

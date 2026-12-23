@@ -36,6 +36,10 @@ import {
   hash01,
   type GroundField,
 } from './ground-palette';
+import { dropHarbourBed } from './harbour-bed';
+import { WATERLINE, softBed, softWater, vertexSoft } from './shore-soft';
+import { BEACH_TYPES, seaFieldOf, type SeaField } from './sea-field';
+import { coveredWater, groundUnderDecks } from './under-decks';
 import { createReliefFieldAt, reliefWeightAt, reliefWeights } from './rock-relief';
 
 /** Salt of the cosmetic height noise (same as terrain.ts `HEIGHT_SALT`). */
@@ -141,6 +145,179 @@ export function cosmeticHeights(ground: GroundField): Float32Array {
   }
   return out;
 }
+
+/**
+ * M4.17: the bed of every water falls from the smooth waterline instead of from the corners of the 1 m
+ * cells: their steps showed as a dark saw-toothed wall between the bank and the surface. In place.
+ */
+export function softenBanks(cosmetic: Float32Array, ground: GroundField, soft: Float32Array): void {
+  const { cols, rows, cells, palette } = ground;
+  const water = palette.indexOf('water');
+  if (water < 0) return;
+  const stride = cols + 1;
+  for (let row = 0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      if (cells[row * cols + col] !== water) continue;
+      for (let k = 0; k < 4; k++) {
+        const ix = col + (k & 1);
+        const iz = row + (k >> 1);
+        cosmetic[iz * stride + ix] = softBed(vertexSoft(soft, cols, rows, ix, iz));
+      }
+    }
+  }
+}
+
+/** Depth of the water over the bed of a ford (m); figures stand on its stones, this much over the water. */
+const FORD_DEPTH_M = 0.3;
+const FORD_STEP_M = 0.1;
+/** Passes that even out the level over a crossing, where the fills from both sides meet. */
+const CROSSING_SMOOTH_PASSES = 14;
+
+/**
+ * M4.17: fords lie under the same surface as the water around them: every ford cell takes the level of the
+ * nearest water (evened out along the ford), and the bed goes down to `FORD_DEPTH_M` below it. In place.
+ */
+export function floodFords(
+  water: Float32Array,
+  cosmetic: Float32Array,
+  ground: GroundField,
+  soft: Float32Array,
+  fieldAt: (x: number, z: number) => number,
+): void {
+  const { cols, rows, cells, palette, cellSize } = ground;
+  const ford = palette.indexOf('ford');
+  if (ford < 0) return;
+  const fords: number[] = [];
+  for (let i = 0; i < cells.length; i++) if (cells[i] === ford) fords.push(i);
+  const around = (i: number): number => {
+    const col = i % cols;
+    let sum = 0;
+    let n = 0;
+    for (const j of [
+      col > 0 ? i - 1 : -1,
+      col < cols - 1 ? i + 1 : -1,
+      i - cols,
+      i + cols < cells.length ? i + cols : -1,
+    ]) {
+      const level = j >= 0 ? (water[j] as number) : Number.NaN;
+      if (Number.isNaN(level)) continue;
+      sum += level;
+      n++;
+    }
+    return n > 0 ? sum / n : Number.NaN;
+  };
+  let left = fords;
+  while (left.length > 0) {
+    const found = left.map((i) => [i, around(i)] as const).filter(([, y]) => !Number.isNaN(y));
+    if (found.length === 0) break;
+    for (const [i, y] of found) water[i] = y;
+    left = left.filter((i) => Number.isNaN(water[i]));
+  }
+  // A ford without water beside it (a wet patch of road): just below the ground.
+  for (const i of left) {
+    const col = i % cols;
+    water[i] =
+      fieldAt((col + 0.5) * cellSize, ((i - col) / cols + 0.5) * cellSize) + WATER_SURFACE_Y;
+  }
+  for (let pass = 0; pass < CROSSING_SMOOTH_PASSES; pass++) {
+    const next = fords.map((i) => ((water[i] as number) + around(i)) / 2);
+    fords.forEach((i, n) => {
+      if (!Number.isNaN(next[n])) water[i] = next[n] as number;
+    });
+  }
+  const stride = cols + 1;
+  for (const i of fords) {
+    const col = i % cols;
+    const row = (i - col) / cols;
+    for (let k = 0; k < 4; k++) {
+      const ix = col + (k & 1);
+      const iz = row + (k >> 1);
+      const deep = (vertexSoft(soft, cols, rows, ix, iz) - WATERLINE) / 0.3;
+      if (deep <= 0) continue;
+      const bed = (water[i] as number) - FORD_DEPTH_M * Math.min(deep, 1);
+      const v = iz * stride + ix;
+      cosmetic[v] = Math.min(cosmetic[v] as number, bed - fieldAt(ix * cellSize, iz * cellSize));
+    }
+  }
+}
+
+/**
+ * M6.3: the height field of the coast already carries the sea bed, so the M4.3 stream bed (−0.6 m
+ * under every water vertex) would cut a step into the beach: it fades out with the sea weight. In
+ * place. Pure otherwise.
+ */
+export function flattenSeaBed(cosmetic: Float32Array, sea: SeaField): void {
+  const { stride, row0, weight } = sea;
+  const offset = row0 * stride;
+  for (let i = 0; i < weight.length; i++) {
+    const w = weight[i] as number;
+    if (w > 0 && (cosmetic[offset + i] as number) < 0) {
+      cosmetic[offset + i] = (cosmetic[offset + i] as number) * (1 - w);
+    }
+  }
+}
+
+/**
+ * M6.3: the sea is ONE level: the median waterline of its natural shores (quays, piers and the feet of
+ * the capes stand in deep water, so the lake rule of `waterLevels`, a low percentile of every shore,
+ * would drain it). Rivers run down to it over the sea weight of their mouths. Rewrites the levels of
+ * the sea cells in place. Pure otherwise.
+ */
+export function levelSea(
+  water: Float32Array,
+  sea: SeaField,
+  ground: GroundField,
+  fieldAt: (x: number, z: number) => number,
+): void {
+  const { cols, rows, cells, cellSize, palette } = ground;
+  const waterType = palette.indexOf('water');
+  const natural: number[] = [];
+  const built: number[] = [];
+  const weightOf = (col: number, row: number): number => {
+    const i = (row - sea.row0) * sea.stride + col;
+    const w = sea.weight;
+    return (
+      ((w[i] as number) +
+        (w[i + 1] as number) +
+        (w[i + sea.stride] as number) +
+        (w[i + sea.stride + 1] as number)) /
+      4
+    );
+  };
+  for (let row = sea.row0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      if (cells[row * cols + col] !== waterType || weightOf(col, row) < 0.99) continue;
+      for (const [dc, dr] of SHORE_NEIGHBOURS) {
+        const c = col + dc;
+        const r = row + dr;
+        if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+        const type = cells[r * cols + c] as number;
+        if (type === waterType) continue;
+        const beach = BEACH_TYPES.has(palette[type] ?? 'water');
+        (beach ? natural : built).push(fieldAt((c + 0.5) * cellSize, (r + 0.5) * cellSize));
+      }
+    }
+  }
+  const shores = natural.length > 0 ? natural : built;
+  if (shores.length === 0) return;
+  shores.sort((a, b) => a - b);
+  const level = (shores[Math.floor(shores.length / 2)] as number) + WATER_SURFACE_Y;
+  for (let row = sea.row0; row < rows; row++) {
+    for (let col = 0; col < cols; col++) {
+      const i = row * cols + col;
+      if (cells[i] !== waterType) continue;
+      const w = weightOf(col, row);
+      if (w > 0) water[i] = (water[i] as number) + (level - (water[i] as number)) * w;
+    }
+  }
+}
+
+const SHORE_NEIGHBOURS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+] as const;
 
 /** The parts of the height model the water level fill reads (tests build them directly). */
 export interface WaterLevelInput {
@@ -253,8 +430,8 @@ const LAKE_SHORE_PERCENTILE = 0.1;
  * Water level of every ground cell (NaN on dry cells): water cells next to land take the lowest
  * neighbouring land field height + `WATER_SURFACE_Y`, the rest of each water body inherits the
  * level of the nearest such shore cell (breadth-first), open water (lakes) is levelled at its
- * lowest shore (`flattenOpenWater`), then a few smoothing passes over water cells. Ford cells count as land (figures wade on the ford bed; the ford's own thin surface is
- * drawn at `FORD_SURFACE_Y` over the field by the water layer). Pure.
+ * lowest shore (`flattenOpenWater`), then a few smoothing passes over water cells. Ford cells stay dry
+ * here (`floodFords` follows). Pure.
  */
 export function waterLevels(input: WaterLevelInput): Float32Array {
   const { cols, rows, cells, palette, cellSize } = input.ground;
@@ -397,8 +574,14 @@ export interface TerrainHeights {
   readonly biome: BiomeField | null;
   /** Cosmetic vertex heights (`cosmeticHeights`). */
   readonly cosmetic: Float32Array;
-  /** Water level per ground cell (`waterLevels`, NaN = dry). */
+  /** Cells the water runs under, below bridges and piers (`under-decks.ts`), null without any. */
+  readonly covered: Uint8Array | null;
+  /** The ground as the water sees it: `ground` with the covered cells as fords. */
+  readonly waterGround: GroundField;
+  /** Water level per ground cell (`waterLevels`, fords and covered cells by `floodFords`; NaN = dry). */
   readonly water: Float32Array;
+  /** Water and fords as a soft mask per ground cell, 0.5 = the waterline (`shore-soft.ts`). */
+  readonly soft: Float32Array;
   /**
    * Relief at a world point (0 without a height field): the height field, reshaped into rock forms
    * on steep unwalkable ground (round 2, `rock-relief.ts`).
@@ -442,6 +625,12 @@ export function createTerrainHeights(
   const field = scene.height ? decodeHeightField(scene.height) : null;
   const biome = decodeBiome(scene);
   const cosmetic = cosmeticHeights(ground);
+  const sea = field ? seaFieldOf(ground) : null;
+  const covered = coveredWater(ground, scene.props, sea);
+  const waterGround = groundUnderDecks(ground, covered);
+  const soft = softWater(waterGround);
+  softenBanks(cosmetic, ground, soft);
+  if (sea) flattenSeaBed(cosmetic, sea);
   const { cols, rows, cellSize, cells, palette } = ground;
   const stride = cols + 1;
   const collision = options.collision;
@@ -454,7 +643,12 @@ export function createTerrainHeights(
   const rockAt = relief
     ? (x: number, z: number) => reliefWeightAt(relief, x, z)
     : (_x: number, _z: number) => 0;
-  const water = waterLevels({ ground, fieldAt });
+  if (sea && collision) dropHarbourBed(cosmetic, ground, sea, collision, rawFieldAt);
+  const water = waterLevels({ ground: waterGround, fieldAt });
+  if (sea) levelSea(water, sea, ground, fieldAt);
+  floodFords(water, cosmetic, waterGround, soft, fieldAt);
+  const fordType = palette.indexOf('ford');
+  const deckType = palette.map((type) => type === 'bridge' || type === 'boardwalk');
 
   const cosmeticAt = (x: number, z: number): number => {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return 0;
@@ -486,7 +680,10 @@ export function createTerrainHeights(
     field,
     biome,
     cosmetic,
+    covered,
+    waterGround,
     water,
+    soft,
     fieldAt,
     rawFieldAt,
     rockAt,
@@ -496,8 +693,18 @@ export function createTerrainHeights(
       const base = fieldAt(x, z);
       // M4.3: never below the water surface (figures at the shore do not sink into the bed).
       let surface = Math.max(base + cosmeticAt(x, z), base + WATER_SURFACE_Y);
+      if (covered && x >= 0 && z >= 0 && x < cols * cellSize && z < rows * cellSize) {
+        // On the deck, not on the bed that is drawn under it.
+        const cell = Math.floor(z / cellSize) * cols + Math.floor(x / cellSize);
+        if (deckType[cells[cell] as number]) surface = Math.max(surface, base);
+      }
       const level = waterLevelAt(x, z);
       if (level > surface) surface = level;
+      if (fordType >= 0 && !Number.isNaN(level)) {
+        const cell = Math.floor(z / cellSize) * cols + Math.floor(x / cellSize);
+        // On the stones of a ford, not in the water between them.
+        if (cells[cell] === fordType) surface = Math.max(surface, level + FORD_STEP_M);
+      }
       return surface;
     },
     waterLevelAt,

@@ -6,10 +6,12 @@
 import { createWorldAtlasView } from './atlas';
 import type { CreateWorldAtlas } from './types';
 
+export { NO_MAP_RIGHTS } from './types';
 export type {
   AtlasDot,
   AtlasQuests,
   CreateWorldAtlas,
+  MapRights,
   WorldAtlas,
   WorldAtlasOptions,
 } from './types';

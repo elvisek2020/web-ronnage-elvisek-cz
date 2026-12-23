@@ -72,4 +72,5 @@ export function subscribeNpc(bus: EventBus, ctx: SimContext): void {
     if (sitting) drop(entity);
   });
   bus.on('gm.teleported', ({ entity }) => drop(entity));
+  bus.on('movement.teleported', ({ entity }) => drop(entity)); // M4.17: `travel.jump`
 }

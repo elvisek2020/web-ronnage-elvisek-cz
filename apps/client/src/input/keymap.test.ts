@@ -39,17 +39,28 @@ describe('registry', () => {
     expect(defaults.move_left).toEqual(['KeyA', null]);
     expect(defaults.move_right).toEqual(['KeyD', null]);
     expect(defaults.stop).toEqual(['KeyX', null]);
-    // M4.16: no key of its own for the attack, none to hold for running.
-    expect(defaults.attack).toEqual([null, null]);
+    // The owner's own set (20261223.2200): E attacks, the camera turns with the arrows only.
+    expect(defaults.attack).toEqual(['KeyE', null]);
     expect(defaults.run_hold).toEqual([null, null]);
     const used = actionsByCode(defaults);
-    for (const letter of ['KeyG', 'KeyO', 'KeyP', 'KeyU', 'KeyN', 'ShiftLeft', 'ShiftRight']) {
+    for (const letter of [
+      'KeyQ',
+      'KeyB',
+      'KeyG',
+      'KeyO',
+      'KeyP',
+      'KeyU',
+      'KeyN',
+      'ShiftLeft',
+      'ShiftRight',
+    ]) {
       expect(used.has(letter), letter).toBe(false);
     }
     expect(defaults.tab_target).toEqual(['Tab', null]);
     expect(defaults.character).toEqual(['KeyC', null]);
-    expect(defaults.camera_left).toEqual(['KeyQ', 'ArrowLeft']);
-    expect(defaults.camera_tilt_up).toEqual(['ArrowUp', null]);
+    expect(defaults.camera_left).toEqual([null, 'ArrowLeft']);
+    expect(defaults.camera_tilt_up).toEqual([null, 'ArrowUp']);
+    expect(defaults.minimap_zoom_in).toEqual([null, 'NumpadAdd']);
     expect(findConflicts(defaults)).toEqual([]);
     for (const slots of Object.values(defaults)) {
       for (const code of slots) if (code !== null) expect(isBindableCode(code)).toBe(true);
@@ -245,7 +256,7 @@ describe('keyText / primaryKeyText', () => {
 });
 
 describe('M5 key actions', () => {
-  it('adds pickup (F, Space) and inventory (I, B) without conflicts', () => {
+  it('adds pickup (F, Space) and inventory (I) without conflicts', () => {
     expect(keyActionDef('pickup')).toMatchObject({
       section: 'combat',
       kind: 'press',
@@ -256,7 +267,7 @@ describe('M5 key actions', () => {
       section: 'interface',
       kind: 'press',
       labelKey: 'ui.keybind.action.inventory',
-      defaults: ['KeyI', 'KeyB'],
+      defaults: ['KeyI', null],
     });
     expect(findConflicts(defaultBindings())).toEqual([]);
   });

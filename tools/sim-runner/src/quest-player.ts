@@ -293,6 +293,13 @@ export function playStep(
       if (distance > PULL_M) return walkTo(world.require(target, Position));
       return send(COMBAT_COMMANDS.attack, { entityId: target, seq: ++player.seq });
     }
+    // A rare mob keeps its slot until somebody kills it: in the end nothing wanted would ever come back.
+    const squatters = new Set<string>(
+      map.everything
+        ? map.zone.spawns.flatMap(({ mob, rare }) => (rare && mobs.has(mob) ? [rare.mob] : []))
+        : [],
+    );
+    if (squatters.size > 0 && ![...squatters].every((id) => mobs.has(id))) return hunt(squatters);
     const home = homesOf(map, mobs).sort((a, b) => gap(own, a) - gap(own, b))[0];
     if (home && gap(own, home) > 8) walkTo(home);
   };

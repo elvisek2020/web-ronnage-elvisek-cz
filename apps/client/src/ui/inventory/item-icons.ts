@@ -175,6 +175,16 @@ const DRAWN = {
     p('M16 11H18.5C20.5 11 20.5 15.5 18 15.5H16', 'none', { 'stroke-width': '1.5' }),
     p('M8.5 7C8.5 5.5 9.5 5.5 9.5 4M12 7C12 5.5 13 5.5 13 4', 'none', { 'stroke-width': '1.2' }),
   ],
+  // Tail up on a string: the slant and the fin tell it from the loaf at slot size.
+  fish: [
+    p('M4 20.5C3.5 15 7 9.5 13.5 7.5L16.5 10.5C14.5 17 9.5 20.8 4 20.5Z', '#c98a3a'),
+    p('M14.5 8.5 15.5 3 18 6 21 8.5 15.5 9.5Z', DARK_WOOD),
+    p('M8.5 11.5C10.5 12 12 13.5 12.5 15.5M11 9.5C12.8 10 14 11.2 14.5 13', 'none', {
+      stroke: LINEN,
+      'stroke-width': '1.2',
+    }),
+    ['circle', { cx: '6.6', cy: '17.4', r: '0.9', fill: '#1d232b' }],
+  ],
 } as const satisfies Partial<Record<ItemIcon, readonly Shape[]>>;
 
 /**

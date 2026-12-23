@@ -35,6 +35,27 @@ const CONTACT_MODELS: ReadonlySet<PropModel> = new Set<PropModel>([
   'fortress_tower',
   'fortress_wall',
   'tree_giant',
+  // M6.3 town kit and heavy small pieces.
+  'town_house',
+  'town_hall',
+  'temple',
+  'inn',
+  'smithy',
+  'warehouse',
+  'shed',
+  'windmill',
+  'lighthouse',
+  'town_wall',
+  'town_gate',
+  'round_tower',
+  'fountain',
+  'market_stall',
+  'crane',
+  'hay_stack',
+  'wagon',
+  'clutter',
+  'planter',
+  'hedge',
 ]);
 
 /** Contact amounts per ground cell (0–255 = 0–`CONTACT_DARKEN`), row-major. */
@@ -54,7 +75,7 @@ export function bakeContactShadow(
 ): ContactShadow {
   const amount = new Uint8Array(cols * rows);
   for (const prop of props) {
-    if (!CONTACT_MODELS.has(prop.model)) continue;
+    if (!CONTACT_MODELS.has(prop.model) && prop.style !== 'boat_upturned') continue;
     const size = propSize(prop);
     const hw = size.width / 2;
     const hd = size.depth / 2;

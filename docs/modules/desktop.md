@@ -152,9 +152,10 @@ Hráč stahuje z `https://ronnage.elvisek.cz/download/`, ne z GitHubu. Cesta bal
   a Windows bez platného `latest.json`, že aplikace teď ke stažení není. Při běžné návštěvě se neukáže nikdy.
 - **Úvodní obrazovka** při každém zobrazení na pozadí přečte `/download/latest.json` (limit 4 s, kontrola
   Zodem). Když chybí nebo nesedí, nic se neukáže a hráč o ničem neví; v konzoli prohlížeče zůstane jen 404.
-  Tlačítko „Stáhnout aplikaci“ vidí jen Mac a Windows 10/11, ne telefony, tablety a Linux.
+  Tlačítko „Stáhnout aplikaci“ vypadá jako ostatní tlačítka nabídky a stojí o jedno prázdné místo níž. Vidí ho
+  jen Mac a Windows 10/11, ne telefony, tablety a Linux.
 - **Okno „Stáhnout aplikaci“** je schválně jednoduché (rozhodnutí uživatele): řádek s velikostí a tlačítkem pro
-  každý balíček a verze aplikace. První je systém hráče, u Macu Apple čip, pak Intel (Safari čip neprozradí).
+  každý balíček a verze aplikace, všechna tlačítka stejně velká. První je systém hráče, u Macu Apple čip, pak Intel (Safari čip neprozradí).
   Jak otevřít nepodepsanou aplikaci, řekne jedna věta až po kliknutí na „Stáhnout“. Součty jsou jen v `SHA256SUMS`.
 - **V aplikaci** (User-Agent `RonnAge/<verze>`) se nic ke stažení nenabízí. Když je na serveru novější verze,
   je pod nabídkou „Je nová verze aplikace …“. Odkaz míří na `/#download` do nového okna a to aplikace

@@ -1,7 +1,8 @@
 /*
- * M6 (docs/milestones/M6-UI.md §8): the dialogue window. One fixed frame per room (greeting, offer
- * and hand-in of M6.1), standing on the vitals row: width and height never depend on the text, so
- * the answers are always in the same place. Parts and tokens: ui/ledger/ledger.css.
+ * M6 (docs/milestones/M6-UI.md §8): the dialogue window. One frame per room (greeting, offer
+ * and hand-in of M6.1), standing on the vitals row. M6.3: the width is fixed, the height follows the words
+ * between 70 % and 100 % of `--dh`, so a short talk leaves the two who talk in sight; it grows upwards and
+ * the last answers stay where they are. Parts and tokens: ui/ledger/ledger.css.
  */
 .rl-frame.npc-dialogue {
   --nw: 196px;
@@ -9,9 +10,48 @@
   top: auto;
   bottom: 6px;
   width: 880px;
-  height: 372px;
+  --dh: 372px;
+  height: auto;
+  min-height: calc(var(--dh) * 0.7);
+  max-height: var(--dh);
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
   padding-left: calc(var(--nw) + var(--pad) * 2 + 6px);
+}
+/* M4.17: many rows: a higher window (up to under the compass), the leaf only as high as its words. */
+.rl-frame.npc-dialogue.is-dense {
+  --dh: min(508px, 100cqh - 44px);
+  --page-h: 396px;
+}
+.is-dense .rl-niche--talk {
+  --fw: 200%;
+}
+.is-dense .dlg-paper--say .rl-paper__body {
+  min-height: 0;
+  padding: 0.9em 1.5em 0.5em;
+}
+.is-dense .dlg-text {
+  font-size: 1.08em;
+  line-height: 1.3;
+}
+.is-dense .dlg-body {
+  gap: calc(var(--gap) * 0.55);
+}
+.is-dense .dlg-choices {
+  --row-gap: 2px;
+}
+.is-dense .rl-choice {
+  min-height: 28px;
+}
+.is-dense .rl-choice .rl-key {
+  height: 20px;
+}
+.is-dense .dlg-choices > .rl-more {
+  height: 24px;
+  margin-top: calc(-24px - var(--row-gap));
+}
+/* A page of a quest keeps the whole height: its text and buttons change under the cursor. */
+.rl-frame.npc-dialogue[data-page='extension'] {
+  height: var(--page-h, var(--dh));
 }
 .rl-niche--talk {
   bottom: 20px;
@@ -58,17 +98,82 @@
   text-wrap: pretty;
 }
 .dlg-choices {
+  --row-gap: 4px;
   display: flex;
-  flex: 1;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--row-gap);
   min-height: 0;
   margin: 0 -4px 0 0;
   padding: 2px 4px 2px 2px;
+  /* Keys and numbers: a row never stops under the cue, the first of a group brings its heading along. */
+  scroll-padding: calc(var(--group-h) + 8px) 0 28px;
+}
+/* M4.17: the rows in groups, each under its heading; leaving stands apart under a rule and never scrolls. */
+.dlg-choices {
+  --group-h: 22px;
+}
+.dlg-choices > .dlg-group {
+  flex: none;
+}
+.dlg-group__title {
+  display: flex;
+  gap: 0.45em;
+  align-items: center;
+  height: var(--group-h);
+  margin: 0;
+  color: var(--rl-fg);
+  font: 700 1.04em / 1 var(--rl-text);
+  letter-spacing: 0.045em;
+}
+.dlg-group__title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--rl-line-2), transparent);
+}
+.dlg-group__title .qm {
+  width: 1.2em;
+  height: 1.2em;
+}
+.dlg-group + .dlg-group > .dlg-group__title {
+  margin-top: 1px;
+}
+.dlg-group__rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--row-gap);
+  margin: 0;
+  padding: 0;
   list-style: none;
 }
-.dlg-choices > li {
+.dlg-group--story .dlg-group__title {
+  color: #ffd76a;
+  font-size: 1.12em;
+}
+.dlg-group--story .dlg-group__title::after {
+  background: linear-gradient(90deg, var(--rl-gold), transparent);
+}
+.dlg-leave {
   flex: none;
+  margin-top: -2px;
+  padding-top: 5px;
+  border-top: 1px solid var(--rl-line);
+}
+/* The cue takes exactly no room: the window is as high as its rows, a pixel less would scroll. */
+.dlg-choices > .rl-more {
+  display: flex;
+  gap: 0.6em;
+  align-items: flex-end;
+  justify-content: center;
+  height: 34px;
+  margin-top: calc(-34px - var(--row-gap));
+  background: linear-gradient(0deg, #0b0c0d 45%, rgb(11 12 13 / 72%) 72%, transparent);
+}
+.dlg-choices > .rl-more::after {
+  content: attr(data-more);
+  color: var(--rl-fg);
+  font: 700 var(--fs-s) / 1 var(--rl-text);
 }
 .rl-choice {
   display: flex;
@@ -129,6 +234,14 @@
 .rl-choice.is-strong .rl-choice__note {
   color: var(--rl-gold);
 }
+/* Gold ground = the story, whatever its state; other bold rows stand on plain cream. */
+.dlg-group:not(.dlg-group--story) > * > * > .rl-choice.is-strong {
+  background: rgb(255 236 190 / 9%);
+}
+.dlg-group--story .rl-choice:not([aria-disabled='true']) {
+  border-color: rgb(230 196 111 / 60%);
+  background: linear-gradient(90deg, rgb(230 190 100 / 27%), rgb(230 190 100 / 8%));
+}
 .rl-choice[data-mark='ready'] {
   box-shadow: inset 3px 0 0 #f1d68e;
 }
@@ -147,7 +260,7 @@
   color: var(--rl-fg-3);
   cursor: default;
 }
-.rl-choice:is(:hover, :focus-visible):not([aria-disabled='true']) {
+.dlg-choices .rl-choice:is(:hover, :focus-visible):not([aria-disabled='true']) {
   border-color: var(--rl-gold);
   background: linear-gradient(90deg, rgb(230 190 100 / 32%), rgb(230 190 100 / 10%));
   color: #fff8e3;
@@ -162,7 +275,7 @@
     --nh: calc(100% + 40px);
     bottom: 12px;
     width: 1180px;
-    height: 484px;
+    --dh: 484px;
   }
   .rl-niche--talk {
     bottom: 28px;
@@ -172,16 +285,27 @@
     min-height: 40px;
   }
   .dlg-choices {
-    gap: 6px;
+    --row-gap: 6px;
   }
-  /* A few answers fill the plate: up to 48 px high when a long text leaves the room. */
-  .dlg-choices.is-few {
-    gap: 8px;
+  .dlg-choices {
+    --group-h: 26px;
   }
-  .is-few > li:not(.rl-more) {
-    display: flex;
-    flex: 0 1 48px;
-    min-height: 40px;
+  /* A few answers fill the plate. */
+  .dlg-choices[data-size='few'] {
+    --row-gap: 8px;
+  }
+  .dlg-choices[data-size='few'] .rl-choice {
+    min-height: 46px;
+  }
+  .rl-frame.npc-dialogue.is-dense {
+    --dh: min(660px, 100cqh - 60px);
+    --page-h: min(540px, 100cqh - 40px);
+  }
+  .is-dense .rl-choice {
+    min-height: 36px;
+  }
+  .is-dense .rl-niche--talk {
+    --fw: 172%;
   }
   .dlg-paper--say .rl-paper__body {
     min-height: 6em;
@@ -209,11 +333,18 @@
     left: 6px;
     margin: 0;
     bottom: 4px;
-    height: min(352px, 100cqh - 14px);
+    --dh: min(352px, 100cqh - 14px);
     padding-left: calc(var(--nw) + var(--pad) * 2 + 2px);
+  }
+  .rl-frame.npc-dialogue.is-dense {
+    --dh: min(352px, 100cqh - 14px);
+    --page-h: var(--dh);
   }
   .rl-niche--talk {
     bottom: 16px;
+    --fw: 178%;
+  }
+  .is-dense .rl-niche--talk {
     --fw: 178%;
   }
   .rl-niche__badge {

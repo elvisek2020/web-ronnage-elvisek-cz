@@ -3,6 +3,7 @@ import {
   FOLLOW_LEAD_S,
   PENDING_TIMEOUT_S,
   SNAP_ERROR_M,
+  START_TIMEOUT_S,
   SelfMotion,
   errorLimitM,
   type AuthoritativeSample,
@@ -551,5 +552,41 @@ describe('SelfMotion long walks (M4.15, ADR 0048)', () => {
     motion.authoritative(walking(server, 0));
     // Blended (rate 8/s), never reset in one frame.
     expect(x - motion.update(1 / 60).x).toBeLessThan((x - server) * 0.3);
+  });
+});
+
+describe('a walk the server cut within its first tick (M6.3)', () => {
+  const cutShort = () => {
+    const motion = placed();
+    motion.intend(1);
+    motion.follow([0, 0, 0, 2.7], SPEED, 1);
+    // One step of the server, then it stands: `moving` was never seen.
+    motion.authoritative(standing(0, 0.5));
+    return motion;
+  };
+
+  it('ends at once when the server says that the character stands (a conversation opened)', () => {
+    const motion = cutShort();
+    run(motion, 0.1);
+    motion.settle();
+    expect(motion.mode).toBe('idle');
+    run(motion, 1);
+    expect(motion.pose.z).toBeCloseTo(0.5, 1);
+  });
+
+  it('ends by itself after a second, instead of standing at the end of the path for good', () => {
+    const motion = cutShort();
+    run(motion, START_TIMEOUT_S - 0.2);
+    expect(motion.mode).toBe('follow');
+    run(motion, 1.5);
+    expect(motion.mode).toBe('idle');
+    expect(motion.pose.z).toBeCloseTo(0.5, 1);
+  });
+
+  it('leaves standing and steering alone', () => {
+    const motion = placed(3, 4);
+    motion.settle();
+    expect(motion.mode).toBe('idle');
+    expect(motion.pose).toMatchObject({ x: 3, z: 4 });
   });
 });

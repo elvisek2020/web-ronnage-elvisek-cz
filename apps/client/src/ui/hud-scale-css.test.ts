@@ -410,6 +410,7 @@ describe('HUD sizes under the UI scale', () => {
   });
 
   it('keeps the waystone panel in the minimap column at every UI scale (M6.2 + M4.11)', () => {
+    const slot = flat(rule(css('./travel/travel.css'), '.travel-slot'));
     const panel = flat(rule(css('./travel/travel.css'), '.travel-panel'));
     // Under the minimap and its plinth, 8 + 184 = 192 px from the right edge: the skill book
     // (right 204 px) and the inventory (right 200 px) never meet it.
@@ -419,19 +420,21 @@ describe('HUD sizes under the UI scale', () => {
     expect(column).toContain('right: 8px;');
     expect(column).toContain('flex-direction: column;');
     expect(column).toContain('pointer-events: none;');
-    expect(panel).toContain('position: relative;');
+    expect(slot).toContain('position: relative;');
     expect(panel).toContain('width: 184px;');
     expect(panel).toContain('overflow-y: auto;');
     // Ends above the bottom cluster, the window height divided by the scale.
-    expect(panel).toContain(
+    expect(slot).toContain(
       '40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 10px',
     );
-    expect(panel).toContain(
+    expect(slot).toContain(
       '--travel-room: calc( 100vh / var(--ui-scale, 1) - var(--topright-bottom, 250px) - var(--travel-cluster) );',
     );
     expect(panel).toContain(
       'max-height: max( 5em, calc(var(--travel-room) - 2px - clamp(0px, (var(--travel-room) - 294px) * 1000, 28px)) );',
     );
+    // M6.3: the slot only keeps the place; the world under it stays clickable.
+    expect(slot).toContain('pointer-events: none;');
     const layout = css('./styles/hud-layout.css');
     expect(rule(layout, '.screen--world')).toContain('--topright-bottom: 250px;');
     expect(rule(layout, '.screen--world:has(.nav-minimap--label-only)')).toContain(

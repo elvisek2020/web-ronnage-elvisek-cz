@@ -16,13 +16,17 @@ import {
   BufferGeometry,
   Color,
   CustomBlending,
+  DataTexture,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
+  LinearFilter,
   Mesh,
   OneFactor,
   OneMinusSrcAlphaFactor,
   Points,
+  RedFormat,
   ShaderMaterial,
+  Vector2,
   Vector3,
   type IUniform,
 } from 'three';
@@ -77,6 +81,9 @@ uniform float uPixelScale;
 uniform vec3 uWind;
 uniform vec3 uAmbient;
 uniform vec3 uMist;
+// M6.3: where fireflies may glow (size 0 = everywhere).
+uniform sampler2D uMask;
+uniform vec2 uMaskSize;
 varying vec4 vColor;
 varying float vGlow;
 varying float vShape;
@@ -154,6 +161,7 @@ void main() {
   float edgeFade = 1.0 - smoothstep( 0.7, 1.0, max( edge.x, edge.y ) );
   float yRel = ( p.y - lo.y ) / ySize;
   float yFade = smoothstep( 0.0, 0.12, yRel ) * ( 1.0 - smoothstep( 0.85, 1.0, yRel ) );
+  if ( kind == 0 && uMaskSize.x > 0.0 ) vis *= smoothstep( 0.45, 0.95, texture2D( uMask, p.xz / uMaskSize ).r );
   vec4 mv = modelViewMatrix * vec4( p, 1.0 );
   float dist = -mv.z;
   // Close to the camera only: from a far vantage the box would read as a floating cluster.
@@ -308,6 +316,16 @@ export interface ParticleFrame {
   mist: Color;
 }
 
+/** M6.3: ground on which fireflies glow: one byte per texel (255 = yes), row 0 at z = 0. */
+export interface ParticleMask {
+  readonly cols: number;
+  readonly rows: number;
+  /** Extent in the world (m). */
+  readonly width: number;
+  readonly depth: number;
+  readonly data: Uint8Array<ArrayBuffer>;
+}
+
 export interface AtmosphereParticles {
   readonly points: Points;
   readonly quads: Mesh;
@@ -319,6 +337,8 @@ export interface AtmosphereParticles {
   /** Round 3: draw only this share (0–1) of the ambient particles (dense fog weather). */
   setActiveShare(share: number): void;
   setPixelScale(scale: number): void;
+  /** M6.3: fireflies only where the mask is open; null = everywhere. */
+  setFireflyMask(mask: ParticleMask | null): void;
   update(frame: ParticleFrame): void;
   dispose(): void;
 }
@@ -336,7 +356,10 @@ export function createAtmosphereParticles(): AtmosphereParticles {
     uWind: { value: new Vector3(1, 0.3, 0) },
     uAmbient: { value: new Color(1, 1, 1) },
     uMist: { value: new Color(0.86, 0.9, 0.92) },
+    uMask: { value: null },
+    uMaskSize: { value: new Vector2() },
   };
+  let maskTexture: DataTexture | null = null;
   const blending = {
     transparent: true,
     depthWrite: false,
@@ -438,6 +461,19 @@ export function createAtmosphereParticles(): AtmosphereParticles {
     setPixelScale(scale) {
       pointsUniforms.uPixelScale!.value = scale;
     },
+    setFireflyMask(mask) {
+      maskTexture?.dispose();
+      maskTexture = null;
+      if (mask) {
+        maskTexture = new DataTexture(mask.data, mask.cols, mask.rows, RedFormat);
+        maskTexture.magFilter = LinearFilter;
+        maskTexture.minFilter = LinearFilter;
+        maskTexture.unpackAlignment = 1;
+        maskTexture.needsUpdate = true;
+      }
+      pointsUniforms.uMask!.value = maskTexture;
+      (pointsUniforms.uMaskSize!.value as Vector2).set(mask?.width ?? 0, mask?.depth ?? 0);
+    },
     update(frame) {
       cumulativeShares(frame.shares, cum);
       for (let i = 0; i < KIND_COUNT; i++) vis[i] = frame.visibility[i] ?? 0;
@@ -462,6 +498,7 @@ export function createAtmosphereParticles(): AtmosphereParticles {
         (frame.shafts > 0.001 || (rainCount > 0 && frame.rain > 0));
     },
     dispose() {
+      maskTexture?.dispose();
       pointsGeometry.dispose();
       pointsMaterial.dispose();
       quadGeometry.dispose();

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { FpsWindow, PhotoReadinessTracker } from './photo-readiness';
 
 describe('photo mode readiness (M6.2 §11.10)', () => {
-  const frame = (calls: number, pendingLoads = 0, sceneReady = true) => ({
+  const frame = (calls: number, pendingLoads = 0, sceneReady = true, pendingWork = 0) => ({
     sceneReady,
     pendingLoads,
+    pendingWork,
     calls,
     triangles: calls * 10,
     dtS: 1 / 60,
@@ -21,6 +22,13 @@ describe('photo mode readiness (M6.2 §11.10)', () => {
     expect(tracker.frame(frame(20))).toBe(true);
     expect(tracker.ready).toBe(true);
     expect(tracker.timedOut).toBe(false);
+  });
+
+  it('waits for the jobs of the world scene (M6.3: terrain, vegetation, town)', () => {
+    const tracker = new PhotoReadinessTracker({ minFrames: 1, stableFrames: 2, timeoutS: 60 });
+    for (let i = 0; i < 6; i++) expect(tracker.frame(frame(20, 0, true, 3))).toBe(false);
+    expect(tracker.frame(frame(20))).toBe(false);
+    expect(tracker.frame(frame(20))).toBe(true);
   });
 
   it('times out instead of blocking forever', () => {

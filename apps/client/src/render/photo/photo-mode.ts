@@ -22,6 +22,7 @@ import { PlayerFigures } from '../players';
 import { QuestObjects } from '../quest-objects';
 import type { RenderQuality } from '../render-quality';
 import { startRenderer } from '../renderer';
+import { Townsfolk } from '../townsfolk';
 import { createWorldScene } from '../world-scene';
 import { loadMapCollision } from '../zone-collision';
 import { loadZoneScene } from '../zone-scenes';
@@ -230,6 +231,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     ? new NpcFigures(world.scene, t, { quality, promptRangeM: 0 })
     : null;
   people?.setPeople(npcsOfZone(bakedNpcGuide(), PHOTO_ZONE_ID));
+  const folk = params.people ? new Townsfolk(world.scene, { quality }) : null;
   if (people && params.npc && params.talk) people.setTalking(params.npc, true);
 
   // M6.1: a quest object as the character that needs it sees it.
@@ -269,13 +271,26 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     (dtRealS) => {
       const dtS = params.freeze ? FROZEN_FIGURE_DT_S : dtRealS;
       if (figures) {
-        if (moving) {
+        if (moving && !params.hold) {
           figure.x += dirX * speed * dtS;
           figure.z += dirZ * speed * dtS;
         }
         const now = performance.now();
-        figures.update(dtS, now, { x: figure.x, z: figure.z, heading, moving }, (x, z) =>
-          world.heightAt(x, z),
+        const onSpot = moving && params.hold;
+        if (onSpot) {
+          // Half a step back and half a step forth: the stride plays at walking speed, the figure
+          // ends every frame on the same spot.
+          const half = (speed * dtS) / 2;
+          const back = { x: figure.x - dirX * half, z: figure.z - dirZ * half };
+          figures.update(dtS / 2, now, { ...back, heading, moving }, (x, z) =>
+            world.heightAt(x, z),
+          );
+        }
+        figures.update(
+          onSpot ? dtS / 2 : dtS,
+          now,
+          { x: figure.x, z: figure.z, heading, moving },
+          (x, z) => world.heightAt(x, z),
         );
         // The camera follows the walking figure.
         if (moving) lookAt.set(figure.x, 0, figure.z);
@@ -290,6 +305,15 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         sceneReady ? lookAt : null,
         () => null,
       );
+      folk?.update(
+        dtS,
+        performance.now(),
+        (x, z) => world.heightAt(x, z),
+        lookAt,
+        null,
+        rig.position(cameraPosition),
+      );
+      folk?.assignLod(lookAt, () => true, quality.shadows);
       world.focus(rig.target.x, rig.target.z);
       world.updateView(rig.position(cameraPosition), rig.target);
     },
@@ -316,6 +340,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   const zoneCollision = zoneScene ? await loadMapCollision(zoneScene.id).catch(() => null) : null;
   // The world scene hands the zone's biome grid to the atmosphere itself (region moods).
   world.setZoneScene(zoneScene, zoneCollision);
+  folk?.setProps(zoneScene?.props ?? []);
   people?.setCollisionGrid(zoneCollision);
   world.placeZone({
     width: zoneScene?.width_m ?? 256,
@@ -386,7 +411,12 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     state.resolutionScale = view.resolutionScale;
     const ready = readiness.frame({
       sceneReady,
-      pendingLoads: loads.pending() + (people?.loadingNear(params.x, params.z, 60) ?? 0),
+      pendingLoads:
+        loads.pending() +
+        (people?.loadingNear(params.x, params.z, 60) ?? 0) +
+        (folk?.loadingNear(params.x, params.z, 60) ?? 0),
+      // A figure that walks away keeps opening new terrain: only a standing view waits for it.
+      pendingWork: moving && !params.hold ? 0 : world.pendingWork(),
       calls: state.calls,
       triangles: state.triangles,
       dtS,
@@ -414,7 +444,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         `view ${state.view}  ready ${state.ready ? 'yes' : 'no'}  frame ${state.frame}`,
         `calls ${state.calls}  tris ${state.triangles}  fps ${state.fps}`,
         `post ${view.postMode}  time ${a.timeOfDay.toFixed(3)}  ${a.weather}  ${a.biome}`,
-        `exposure ${a.exposure.toFixed(2)}  pending ${loads.pending()}`,
+        `exposure ${a.exposure.toFixed(2)}  pending ${loads.pending()}+${world.pendingWork()}`,
       ].join('\n');
     }
     requestAnimationFrame(watch);

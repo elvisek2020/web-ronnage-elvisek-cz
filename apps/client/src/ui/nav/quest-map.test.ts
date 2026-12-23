@@ -103,7 +103,7 @@ describe('quests on the maps (M6.1)', () => {
   });
 
   it('the small picture keeps the shape of the zone and never grows', () => {
-    expect(thumbnailSize(4096, 2048)).toEqual({ width: 1024, height: 512 });
+    expect(thumbnailSize(4096, 2048)).toEqual({ width: 1536, height: 768 });
     expect(thumbnailSize(300, 200)).toEqual({ width: 300, height: 200 });
   });
 });

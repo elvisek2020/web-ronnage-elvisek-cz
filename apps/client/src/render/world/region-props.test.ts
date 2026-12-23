@@ -1,9 +1,13 @@
 import { PROP_MODELS, type MapProp, type PropModel } from '@ronnage/content-schema';
 import type { Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
+import { TOWN_MODELS } from '../town/town-models';
 import { DEFAULT_PROP_SIZE, GLOW_ATTRIBUTE, buildProps, propBaseY, propPrimitives } from '../props';
 
-const NEW_MODELS: PropModel[] = PROP_MODELS.slice(PROP_MODELS.indexOf('waystone'));
+/** M6.3 town models are drawn by render/town, never by the generic props. */
+const NEW_MODELS: PropModel[] = PROP_MODELS.slice(PROP_MODELS.indexOf('waystone')).filter(
+  (model) => !TOWN_MODELS.has(model),
+);
 
 describe('M6.2 prop stand-ins (§3.6, §10.6)', () => {
   it('every new sized model has procedural parts (waterfall is drawn elsewhere)', () => {

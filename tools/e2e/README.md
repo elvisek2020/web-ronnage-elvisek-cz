@@ -44,8 +44,9 @@ pnpm e2e -- admin                # správcovské menu: who, dar, údržba jen pr
 pnpm e2e -- world                # svět 1 km: běh Lipovec → Návrší → Rákosná → Sedlo, objevy, cestovní kameny (M6.2, asi 3–4 minuty)
 pnpm e2e -- shop                 # postavy a obchod: dojití k NPC, dialog, nákup, prodej, zpětný odkup jednou, odmítnutí, ledger (M6, asi půl minuty)
 pnpm e2e -- quest                # úkoly: první čtyři úkoly příběhu, dvojí odevzdání, odchod uprostřed, plný batoh, zakázky, CLI quests (M6.1, asi 3 minuty)
+pnpm e2e -- town                 # Kotvín: kamenem z Lipovce, pěšky přes molo a most k majáku, druhý klient, WASD u hradby, návrat na molo, dva obchody, dva úkoly (M6.3, asi 4,5 minuty)
 pnpm e2e -- maintenance          # ohlášená údržba přes CLI: zrušení, zavření, 4010, návrat (P1.2, asi 1–2 minuty)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + quest + maintenance proti pnpm dev (Vite proxy)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + quest + town + maintenance proti pnpm dev (Vite proxy)
 pnpm e2e -- shell                # klientská skořápka M4.4 (sestavený klient: compose nebo vite preview)
 pnpm e2e -- assets               # jen doručení assetů (nginx se sestaveným klientem, M4.3.1)
 pnpm e2e -- manifest             # každý soubor z content/assets.yaml beze změny, rozpočty, žádný planned (M4.3.1)
@@ -160,12 +161,13 @@ vlastní heslo.
 | `world`       | `pnpm e2e -- world`       | svět M6.2: nová strážkyně/strážce běží po cestách z Lipovce přes Potoční soutěsku na Návrší, do Rákosné a po Pobřežní cestě do Sedla (`discoveries` = `lipovec`, `discovery_found` pro tři kameny, poloha v kraji `highland`), cesta kamenem do Rákosné (4 s sesílání, přistání do 4 m), hned další → `travel_rejected cooldown`, po novém vstupu objevy právě jednou a cesta do Lipovce (níže)                                                                 |
 | `shop`        | `pnpm e2e -- shop`        | postavy a obchod M6: cesta k NPC a uzel `first`, vzdálené NPC `too_far`, nákup, `price_changed`, `not_enough_gold`, prodej, zpětný odkup dvojklikem právě jednou, `left`, uzel `again`, odkup po novém vstupu, `inventory verify` a ledger se zdrojem NPC (níže)                                                                                                                                                                                                |
 | `quest`       | `pnpm e2e -- quest`       | úkoly M6.1: `quest_log` po vstupu, `no_session`, `wrong_npc`, odměna, dvojí odevzdání jednou, předměty ve světě s přerušením, odchod uprostřed a návrat hned i po 3 s, plný batoh `bag_full`, denní zakázky, shoda s CLI `quests`, `inventory verify` (níže)                                                                                                                                                                                                    |
+| `town`        | `pnpm e2e -- town`        | přístavní město M6.3: cesta kamenem, pěší trasa přes molo a most k majáku, druhý klient do 5 cm, WASD u hradby, návrat na molo, obchody o desetinu dražší, dopis a lucerny, `inventory verify` (níže)                                                                                                                                                                                                                                                           |
 | `maintenance` | `pnpm e2e -- maintenance` | ohlášená údržba P1.2 přes CLI: ohlášení a zrušení před časem, zavření v čase (připomínky v posledních 10 s, `closing`, `error` 4010, zavření), vstup → 4010, zrušení po čase → návrat na uloženou pozici, volitelně restart serveru (níže); odpojí všechny, proto běží poslední                                                                                                                                                                                 |
-| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `delete`, `admin`, `world`, `shop`, `quest` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                                                      |
+| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `delete`, `admin`, `world`, `shop`, `quest`, `town` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                                              |
 | `entrypoint`  | `pnpm e2e -- entrypoint`  | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`), `/content-hash.txt` má otisk obsahu (`no-cache`), `/download/` nabízí balíčky aplikace, nebo je tam 404 (ADR 0054) |
 | `shell`       | `pnpm e2e -- shell`       | klientská skořápka M4.4 (jen klient, sestavený bundle, níže)                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `assets`      | `pnpm e2e -- assets`      | jen doručení assetů z `all` (`/CREDITS.md`, GLB s typem a immutable cache); potřebuje nginx se sestaveným klientem (M4.3.1)                                                                                                                                                                                                                                                                                                                                     |
-| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `delete`, `admin`, `world`, `shop`, `quest` a nakonec `maintenance`                                                                                                                                                               |
+| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `settings`, `delete`, `admin`, `world`, `shop`, `quest`, `town` a nakonec `maintenance`                                                                                                                                                       |
 
 `entrypoint` dává smysl jen proti compose stacku (port 8080). Pod Vite dev serverem assety,
 CSP ani `/ws/api/` neplatí.
@@ -763,6 +765,32 @@ Postava je nová a hraje v super režimu správce (rychlá chůze, zabití jedno
 
 ```bash
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage pnpm e2e -- quest
+```
+
+## Co se kontroluje (scénář town)
+
+Přístavní město Kotvín z M6.3 ([docs/milestones/M6.3.md](../../docs/milestones/M6.3.md) §11,
+[ADR 0052](../../docs/adr/0052-zone-grows-south.md)). Čísla jsou v `src/town.ts` (`TOWN_CONTENT`, `TOWN_WALK`);
+`src/town.test.ts` je porovná s obsahem a s plánem generátoru. Potřebuje CLI `moderation` a `inventory` jako `shop`
+a navíc **databázi** v `RONNAGE_E2E_DATABASE_URL`: úkoly pobřeží začínají na úrovni 6 a tu nové postavě nastaví
+jen zápis do testovací databáze (`src/test-db.ts`, balíček `pg` si bere ze serveru, adresu nevypisuje).
+
+1. `kotvin` je v objevech od začátku. Dopis od Matěje, cestovní kámen Lipovec → Kotvín (2–4 m od kamene), návštěva se
+   započítá.
+2. Devět cílů po jednom kliknutí: náměstí, kovárna, Přístavní, konec prostředního mola, nábřeží, Říční brána, most,
+   Zářečí, maják. Žádné odmítnutí ani `partial`.
+3. Druhý klient vidí postavu na náměstí i na konci mola do 5 cm (z > 1024).
+4. WASD proti severní hradbě: klouže podél ní, nikdy v ní nestojí.
+5. Odchod na konci mola a návrat: stejné místo do 5 cm.
+6. Chléb od Matouše za běžnou cenu, zbraň od Kryštofa o desetinu dražší.
+7. Dopis se vyplatí jednou (druhé odevzdání `not_active`). Čtyři lucerny pro Juditu, první přerušená krokem.
+8. (Slaniska a Vraní útesy až s vydáním R2.)
+
+Nakonec `inventory verify` a ledger: jen nákupy u obou obchodníků a jedna odměna na úkol. Správce má v super režimu
+zapnuté jen zdraví, protože cestu k majáku hlídají kanci úrovně 14.
+
+```bash
+RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage pnpm e2e -- town
 ```
 
 ## Co se kontroluje (scénář maintenance)

@@ -2,7 +2,7 @@
  * M6.2 end-to-end scenario `world` through the public entrypoint (docs/milestones/M6.2.md §13.2,
  * ADR 0040): the acceptance walk of the 1 km world.
  *
- * 1. A fresh verified warden joins: `discoveries.waystones` is exactly `['lipovec']`.
+ * 1. A fresh verified warden joins: `discoveries.waystones` is exactly `['lipovec', 'kotvin']`.
  * 2. It runs the Lipovská stezka out of the valley through Potoční soutěska to Návrší and on to
  *    Rákosná (`move_to` hops of ≤ 60 m, partial paths continued): `discovery_found` for `navrsi`
  *    and `rakosna`.
@@ -159,7 +159,11 @@ async function waitOutOfCombat(zone: ZoneClient): Promise<void> {
 }
 
 /** `waystone_travel` → channel → arrival within the landing ring of `to`. */
-async function travel(joined: Joined, to: WorldStone, log: (line: string) => void): Promise<void> {
+export async function travel(
+  joined: Joined,
+  to: WorldStone,
+  log: (line: string) => void,
+): Promise<void> {
   const { zone } = joined;
   await waitOutOfCombat(zone);
   const statesBefore = zone.travelStates.length;
@@ -261,9 +265,9 @@ export async function runWorld(options: E2eOptions): Promise<void> {
     let w = await join(baseUrl, 'W', actor);
     open.push(w.zone);
     check(
-      w.zone.welcome?.zone.width === WORLD_CONTENT.zoneSizeM &&
-        w.zone.welcome.zone.depth === WORLD_CONTENT.zoneSizeM,
-      `W: welcome zone ${w.zone.welcome?.zone.width}×${w.zone.welcome?.zone.depth} m, expected ${WORLD_CONTENT.zoneSizeM} m`,
+      w.zone.welcome?.zone.width === WORLD_CONTENT.zoneSizeM.width &&
+        w.zone.welcome.zone.depth === WORLD_CONTENT.zoneSizeM.depth,
+      `W: welcome zone ${w.zone.welcome?.zone.width}×${w.zone.welcome?.zone.depth} m, expected ${WORLD_CONTENT.zoneSizeM.width}×${WORLD_CONTENT.zoneSizeM.depth} m`,
     );
     const first = await waitFor(
       'W: discoveries after self',
@@ -330,7 +334,7 @@ export async function runWorld(options: E2eOptions): Promise<void> {
       TIMEOUTS.message,
       () => w.zone.discoveries,
     );
-    const expected = ['lipovec', 'navrsi', 'rakosna', 'sedlo'];
+    const expected = ['kotvin', 'lipovec', 'navrsi', 'rakosna', 'sedlo'];
     const againProblem = discoveriesProblem(again, expected);
     check(againProblem === null, `W2: discoveries after the rejoin: ${againProblem ?? ''}`);
     const here = ownPosition(w);

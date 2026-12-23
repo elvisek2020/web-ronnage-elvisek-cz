@@ -73,7 +73,11 @@ describe('world scenario constants', () => {
       WORLD_CONTENT.highland.width,
       WORLD_CONTENT.highland.depth,
     ]);
-    expect(zoneYaml).toMatch(/size: \{ width: 1024, depth: 1024 \}/);
+    expect(zoneYaml).toMatch(
+      new RegExp(
+        `size: \\{ width: ${WORLD_CONTENT.zoneSizeM.width}, depth: ${WORLD_CONTENT.zoneSizeM.depth} \\}`,
+      ),
+    );
     expect(zoneYaml).toMatch(/spawn_point: \{ x: 60, z: 140 \}/);
   });
 

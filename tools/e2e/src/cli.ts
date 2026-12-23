@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|town|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -39,12 +39,15 @@
  * trading: walk to a trader, conditions, buy, sell, buy back once, refusals, walking away, a rejoin,
  * ledger with the NPC as source; needs the moderation and inventory CLIs), `quest` (M6.1: the first four
  * quests of the story, a double hand-in, an interrupted object, leaving in the middle, a full bag, daily
- * contracts, the log against the `quests` CLI; same CLIs as `shop`), `maintenance` (P1.2 announced maintenance through the operator CLI:
+ * contracts, the log against the `quests` CLI; same CLIs as `shop`), `town` (M6.3: the port town Kotvín: by
+ * waystone there, on foot over quay, pier and bridge to the lighthouse, a second client, WASD along the
+ * wall, a relog on the pier, two shops, two quests; same CLIs plus the database for the level),
+ * `maintenance` (P1.2 announced maintenance through the operator CLI:
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
  * play + look + nav + steer + chat + rest + loot + skills + events + settings + delete + admin + world +
- * shop + quest + maintenance),
+ * shop + quest + town + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -90,6 +93,7 @@ import { runShell } from './shell';
 import { runShop } from './shop-scenario';
 import { runSkills } from './skills';
 import { runSteer } from './steer';
+import { runTown } from './town-scenario';
 import { runVerify } from './verify-scenario';
 import { runWorld } from './world';
 
@@ -128,6 +132,8 @@ const SCENARIOS = {
   shop: [runShop],
   /** M6.1: the first quests of the story, contracts, exactly-once hand-ins; before `maintenance`. */
   quest: [runQuest],
+  /** M6.3: Kotvín: travel, walk, shops, quests, relog on the pier; before `maintenance`. */
+  town: [runTown],
   /** P1.2: disconnects everyone at its time, so it is always last in a list. */
   maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
@@ -154,6 +160,7 @@ const SCENARIOS = {
     runWorld,
     runShop,
     runQuest,
+    runTown,
     runMaintenance,
   ],
   entrypoint: [runEntrypoint],
@@ -191,13 +198,14 @@ const SCENARIOS = {
     runWorld,
     runShop,
     runQuest,
+    runTown,
     runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|raid|settings|delete|admin|world|shop|quest|town|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

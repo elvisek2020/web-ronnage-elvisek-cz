@@ -104,6 +104,14 @@ export function clampScale(scale: number): number {
   return Number.isFinite(scale) ? Math.min(Math.max(scale, MIN_SCALE), MAX_SCALE) : 1;
 }
 
+/** Feet of a mob the trees must not hide (`collectFoes`). */
+export interface Foe {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+}
+
 export interface MobFiguresOptions {
   readonly registry?: AssetRegistry;
   readonly catalog?: RenderCatalog | null;
@@ -196,6 +204,33 @@ export class MobFigures {
     this.viewerLevel = level;
     this.conBands = bands;
     for (const figure of this.figures.values()) this.writeCon(figure);
+  }
+
+  /**
+   * M6.3: the feet of the target and of the living mobs that fight `selfId`, into `out` (reused, at
+   * most `max`): the trees in front of them give way (`world/see-through.ts`).
+   */
+  collectFoes(selfId: number | null, targetId: number | null, max: number, out: Foe[]): number {
+    let count = 0;
+    const add = (id: number, figure: MobFigure) => {
+      const foe = (out[count] ??= { id: 0, x: 0, y: 0, z: 0 });
+      foe.id = id;
+      foe.x = figure.x;
+      foe.y = figure.y;
+      foe.z = figure.z;
+      count++;
+    };
+    const target = targetId === null ? undefined : this.figures.get(targetId);
+    if (target && targetId !== null) add(targetId, target);
+    if (selfId !== null) {
+      for (const [id, figure] of this.figures) {
+        if (count >= max) break;
+        if (id !== targetId && figure.last.targetId === selfId && !figure.last.dead)
+          add(id, figure);
+      }
+    }
+    out.length = count;
+    return count;
   }
 
   remove(id: number): void {

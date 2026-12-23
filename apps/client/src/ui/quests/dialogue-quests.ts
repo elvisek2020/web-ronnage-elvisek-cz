@@ -1,10 +1,11 @@
 /**
  * M6.1 (docs/milestones/M6-UI.md §8, M6.1.md §9.2, docs/modules/client-quests.md): the quests in the
- * dialogue window as a `DialogueExtension` of M6: rows between the shop and the questions, and three
- * pages in the same frame: offer, hand-in (with the choice of a reward) and what a person says about a
- * running quest or when a „talk“ goal is done, with the next step under it. Every click waits for the
- * server's answer; nothing is shown in advance. An open page also follows the store: when the answer got
- * lost or came late, the offer of a running and the hand-in of a finished quest go away by themselves.
+ * dialogue window as a `DialogueExtension` of M6: rows in three groups (M4.17: story, side quests,
+ * contracts), and three pages in the same frame: offer, hand-in (with the choice of a reward) and what a
+ * person says about a running quest or when a „talk“ goal is done, with the next step under it. Every
+ * click waits for the server's answer; nothing is shown in advance. An open page also follows the store:
+ * when the answer got lost or came late, the offer of a running and the hand-in of a finished quest go
+ * away by themselves.
  */
 import type { ItemCatalog } from '@ronnage/content-schema';
 import { questSayKey } from '@ronnage/content-schema';
@@ -106,7 +107,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
       case 'daily_run':
         return t('ui.quests.tag.active');
       case 'daily':
-        return t('ui.quests.tag.daily');
+        return t('ui.quests.level', { level: minLevel }); // the heading says „Zakázky dne“
       case 'soon':
         return t('ui.quests.from_level', { level: minLevel });
     }
@@ -115,6 +116,7 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
   const rows = (npcId: string): DialogueRow[] =>
     questRows(npcId, store).map((row) => ({
       id: row.questId,
+      group: row.group,
       text: words.name(row.questId),
       state: stateOf(row),
       mark: row.kind,
@@ -408,7 +410,9 @@ export function createQuestDialogue(options: QuestDialogueOptions): QuestDialogu
         options.gesture(npcId);
         const next = completed?.next ?? null;
         const nextTask = next === null ? null : store.task(next);
-        if (nextTask?.giver === npcId) showOffer(npcId, host, nextTask);
+        // M4.17: only the story goes on by itself; a side quest or a contract ends at the list.
+        const goesOn = task.kind === 'main' && nextTask?.kind === 'main';
+        if (goesOn && nextTask.giver === npcId) showOffer(npcId, host, nextTask);
         else host.closePage();
       },
       refused(outcome) {

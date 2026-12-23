@@ -7,6 +7,8 @@ export * from './moderation';
 export * from './inventory';
 export * from './skills';
 export * from './scatter';
+export * from './crater';
+export * from './crops';
 export * from './shop';
 export * from './dialogue';
 export * from './speed';

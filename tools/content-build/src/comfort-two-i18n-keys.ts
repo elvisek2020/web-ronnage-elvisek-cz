@@ -59,5 +59,4 @@ export const COMFORT_TWO_I18N_KEYS: readonly string[] = [
   'ui.route.marker',
   'ui.route.distance',
   'ui.atlas.walk.hint',
-  'ui.atlas.walk.title',
 ] as const;

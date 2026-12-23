@@ -205,6 +205,27 @@ moods:
     exposure: 0.86
     particles: { leaves: 0.3, fireflies: 0.06, mist: 0.12 }
     weather: { clear: 4, cloudy: 3, rain: 1.2, fog: 3 }
+    # M4.17: by day the shade under the crowns is lit well enough to see a dark mob in it.
+    day:
+      exposure: 1.08
+      sun: '#fff1d6'
+      sun_gain: 0.88
+      hemisphere: { sky: '#a4cbe0', ground: '#74745a', intensity: 1.75 }
+      sky: { zenith: '#2366c8', horizon: '#c2dce6' }
+      fog: 1
+      vignette: 0.8
+      contrast: 1.08
+      saturation: 1
+      warmth: 0.03
+      split_tone: 0.3
+    # M4.17: under the crowns a moonlit mob was a black shape on a black floor; the fill of the night is
+    # stronger here, so it stands out from the ground.
+    night:
+      moon: '#9db8cc'
+      moon_gain: 1.05
+      hemisphere: { sky: '#5c8290', ground: '#3a4a48' }
+      hemisphere_gain: 1.6
+      sky: { zenith: '#07131c', horizon: '#1c3540' }
   # Černé olšiny: damp dark alder swamp.
   alder_wood:
     fog_tint: '#d4dcc8'
@@ -213,6 +234,27 @@ moods:
     exposure: 0.92
     particles: { mist: 0.2, leaves: 0.14, fireflies: 0.1 }
     weather: { clear: 4, cloudy: 3.5, rain: 1.5, fog: 2 }
+    # M4.17: by day the shade under the crowns is lit well enough to see a dark mob in it.
+    day:
+      exposure: 1.08
+      sun: '#fff1d6'
+      sun_gain: 0.88
+      hemisphere: { sky: '#accfd2', ground: '#7a7858', intensity: 1.75 }
+      sky: { zenith: '#2366c8', horizon: '#c2dce6' }
+      fog: 1
+      vignette: 0.8
+      contrast: 1.08
+      saturation: 1
+      warmth: 0.03
+      split_tone: 0.3
+    # M4.17: under the crowns a moonlit mob was a black shape on a black floor; the fill of the night is
+    # stronger here, so it stands out from the ground.
+    night:
+      moon: '#9db8cc'
+      moon_gain: 1.05
+      hemisphere: { sky: '#64867e', ground: '#42503f' }
+      hemisphere_gain: 1.6
+      sky: { zenith: '#07131c', horizon: '#1c3540' }
   # Hřbetní skály: thin cold air, snow flurries near the massif.
   highland:
     fog_tint: '#e4eef8'
@@ -241,6 +283,63 @@ moods:
     exposure: 0.9
     particles: { ash: 0.4, embers: 0.32 }
     weather: { clear: 4, cloudy: 2, fog: 0.5, ashstorm: 2.5 }
+  # M6.3 (docs/milestones/M6.3.md §2.5). Kotvínské luhy: a clear, sunny lowland by the sea.
+  harbor_vale:
+    # Art review: thin cool haze (was 0.45), so the bay keeps its turquoise from the pass.
+    fog_tint: '#dcebff'
+    fog_density: 0.25
+    grade_tint: '#fffaf3'
+    exposure: 1.03
+    particles: { pollen: 0.22, fireflies: 0.12 }
+    weather: { clear: 7, cloudy: 2.5, rain: 1, fog: 0.8 }
+    # The sunny port (art review): between morning and the golden hour white plaster is warm white,
+    # cobbles are light grey and the sky is blue; dawn, sunset and night keep the shared cycle.
+    day:
+      exposure: 1.12
+      sun: '#fff3e0'
+      sun_gain: 1.12
+      hemisphere: { sky: '#a6cbf4', ground: '#9a917f', intensity: 1.12 }
+      sky: { zenith: '#2a74d6', horizon: '#c4def4' }
+      fog: 0.75
+      vignette: 0.6
+      contrast: 1.18
+      saturation: 1.1
+      warmth: 0.025
+      split_tone: 0.18
+    # The night port (art review): a dimmer, less violet moon and a teal sky over the water, so lamps and
+    # windows carry the picture and the paving is no longer lavender.
+    night:
+      moon: '#8fa3bd'
+      moon_gain: 0.78
+      hemisphere: { sky: '#48637d', ground: '#25272b' }
+      hemisphere_gain: 0.92
+      sky: { zenith: '#07101c', horizon: '#1d3344' }
+    # Sunset over the bay (art review, round 3): a peach horizon that the water mirrors and a warm fill,
+    # so the fronts of the quay keep their colours while the lamps come on.
+    sunset:
+      exposure: 1.2
+      sun_gain: 1.2
+      hemisphere: { sky: '#ccaec8', ground: '#8f6e5c' }
+      hemisphere_gain: 1.35
+      sky: { zenith: '#5068b0', horizon: '#f6bca4', sun_glow: '#ff9c52' }
+      fog_color: '#cda6ac'
+      vignette: 0.65
+  # Slaniska (R2): pale salt haze over the tidal flats.
+  salt_flats:
+    fog_tint: '#f0ece6'
+    fog_density: 0.6
+    grade_tint: '#f6efe6'
+    exposure: 1.05
+    particles: { mist: 0.16 }
+    weather: { clear: 6, cloudy: 3, rain: 0.6, fog: 2 }
+  # Vraní útesy (R2): a cold windy plateau above the sea.
+  crow_cliffs:
+    fog_tint: '#dde6ee'
+    fog_density: 0.7
+    grade_tint: '#e2e9f2'
+    exposure: 0.95
+    particles: { mist: 0.1, leaves: 0.05 }
+    weather: { clear: 3, cloudy: 4, rain: 2, fog: 1.5 }
 
 post:
   # Threshold is the linear HDR luminance before tone mapping: only the sun disc, embers,

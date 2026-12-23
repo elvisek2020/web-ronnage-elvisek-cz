@@ -10,6 +10,10 @@ import { AREA_BANNER_FADE_MS, AREA_BANNER_MS } from './area-tracker';
 export interface AreaBannerView {
   readonly element: HTMLElement;
   show(title: string, subtitle: string | null): void;
+  /** M6.3: another second line under the banner on the screen (an arrival told after it). */
+  setSubtitle(text: string): void;
+  /** A banner is on the screen (not fading). */
+  readonly visible: boolean;
   /** Hides at once (world paused or left). */
   hide(): void;
   destroy(): void;
@@ -43,6 +47,13 @@ export function createAreaBannerView(): AreaBannerView {
 
   return {
     element,
+    get visible() {
+      return element.classList.contains('nav-banner--visible');
+    },
+    setSubtitle(text) {
+      subtitle.textContent = text;
+      subtitle.hidden = false;
+    },
     show(text, sub) {
       clearTimers();
       element.classList.add('nav-banner--visible');

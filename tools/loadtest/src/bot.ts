@@ -53,6 +53,8 @@ import {
   type SkillRejectedMessage,
   type SkillsMessage,
   type SteerAckMessage,
+  type TravelRejectedMessage,
+  type TravelStateMessage,
   type WelcomeMessage,
   type ZoneStateView,
 } from '@ronnage/protocol';
@@ -60,6 +62,7 @@ import { SteerPredictor, type CollisionGrid } from '@ronnage/shared';
 import { BotFailure, type BotApi } from './api';
 import { ChatController, emptyChatCounters } from './chat';
 import { CombatController, type VisibleMob } from './combat';
+import { GATHER_RADIUS_M, GatherController, type GatherPlan } from './gather';
 import { emptyLootCounters, LootController } from './loot';
 import { pickFarTarget, pickWalkTarget, type BotGrid, type Point, type Random } from './nav';
 import { countPathSpeed, emptySpeedCounters } from './run';
@@ -117,6 +120,8 @@ export interface BotConfig {
    * instead of wandering; undefined = off.
    */
   farTargets?: (zoneId: string) => readonly Point[];
+  /** M6.3 `--gather`: the stone this clicking bot travels to and wanders around; undefined = off. */
+  gatherFor?: (zoneId: string) => GatherPlan;
   /** M6 `--shop` share: what this trading bot knows of the world; undefined = it never trades. */
   shopWorld?: ShopWorld;
   /** M6.1 `--quests` share: quests and people for this questing bot; undefined = it takes none. */
@@ -200,8 +205,9 @@ export const BOT_SERVER_MESSAGES = {
   // M6.2 waystones (bots never travel; a `--spread` bot may still discover stones on its road).
   discoveries: 'ignored',
   discovery_found: 'ignored',
-  travel_state: 'ignored',
-  travel_rejected: 'ignored',
+  // M6.3: `--gather` bots travel by waystone.
+  travel_state: 'handled',
+  travel_rejected: 'handled',
   // M4.12 admin tools answers (bots are never staff).
   gm_player: 'ignored',
   gm_bug_reports: 'ignored',
@@ -277,6 +283,10 @@ export class Bot {
   private readonly skills: SkillController | undefined;
   /** M6.2 `--spread`: the road route of this bot (clicking bots only). */
   private spread: SpreadRoute | undefined;
+  /** M6.3 `--gather`: clicking bots only. */
+  private gatherer: GatherController | undefined;
+  /** M6.3: bytes the server sent on the connection (state patches and messages). */
+  private receivedBytes = 0;
   /** M6: trading bots only; the inventory that came before `ready` is kept for it. */
   private shopper: ShopController | undefined;
   /** M6.1 `--quests` bots only (the log may arrive before the join completes). */
@@ -363,10 +373,19 @@ export class Bot {
       const { zoneId } = await this.ready();
       const grid = config.gridFor(zoneId);
       const far = config.farTargets?.(zoneId);
+      const plan = config.steer ? undefined : config.gatherFor?.(zoneId);
+      const gatherer = plan && new GatherController(plan);
+      if (gatherer) {
+        this.gatherer = gatherer;
+        this.report.gather = gatherer.counters;
+      }
       const wander = (from: Point) =>
-        far
-          ? pickFarTarget(far, from, config.random)
-          : pickWalkTarget(grid, from, config.random, { radiusM: config.wanderRadiusM });
+        plan && gatherer
+          ? (gatherer.next(from) ??
+            pickWalkTarget(grid, plan.at, config.random, { radiusM: GATHER_RADIUS_M }))
+          : far
+            ? pickFarTarget(far, from, config.random)
+            : pickWalkTarget(grid, from, config.random, { radiusM: config.wanderRadiusM });
       // M6.2 `--spread`: the road to the bot's region first, then the usual wandering.
       if (config.spreadRegion !== undefined && !config.steer) {
         this.spread = new SpreadRoute(config.spreadRegion);
@@ -423,6 +442,7 @@ export class Bot {
   }
 
   private listen(room: Room): void {
+    this.countBytes(room);
     room.onMessage('welcome', (message: WelcomeMessage) => {
       this.welcome = message;
     });
@@ -469,6 +489,12 @@ export class Bot {
       if (message.entity === this.self && message.list.some((effect) => effect.root === true)) {
         this.walker?.forgetGoal();
       }
+    });
+    room.onMessage('travel_state', (message: TravelStateMessage) => {
+      if (message.to === null && message.reason !== undefined) this.gatherer?.onEnded(Date.now());
+    });
+    room.onMessage('travel_rejected', (message: TravelRejectedMessage) => {
+      this.gatherer?.onRejected(Date.now(), message.reason);
     });
     room.onMessage('died', () => {
       this.spread?.restart();
@@ -601,6 +627,22 @@ export class Bot {
     });
   }
 
+  /** M6.3: sizes of the frames the server sends (a reconnected socket is not counted again). */
+  private countBytes(room: Room): void {
+    const connection = room.connection as
+      { events: { onmessage?: (event: MessageEvent) => void } } | undefined;
+    const events = connection?.events;
+    const handle = events?.onmessage;
+    if (!events || !handle) return;
+    events.onmessage = (event) => {
+      const data: unknown = event.data;
+      if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+        this.receivedBytes += data.byteLength;
+      }
+      handle(event);
+    };
+  }
+
   private async ready(): Promise<{ zoneId: string }> {
     const deadline = Date.now() + READY_TIMEOUT_MS;
     while (this.welcome === undefined || this.self === undefined) {
@@ -685,6 +727,12 @@ export class Bot {
     if (this.looter.busy) return;
     // M4.6: steering bots move in steerStep, never with move_to.
     if (this.steerer) return;
+    // M6.3 `--gather`: stand still for the channel of the waystone.
+    if (this.gatherer) {
+      const to = this.gatherer.tick(now, own);
+      if (to !== null) room.send('waystone_travel', { to });
+      if (this.gatherer.holding(now)) return;
+    }
     const request = this.walker.tick(
       now,
       own ? { x: own.x, z: own.z, moving: own.moving } : undefined,
@@ -808,6 +856,11 @@ export class Bot {
     if (this.collision && isWallViolation(this.collision, ack.x, ack.z, 0)) {
       steerer.recordWallViolation('ack', ack.x, ack.z);
     }
+  }
+
+  /** M6.3: bytes received from the server so far. */
+  get bytesReceived(): number {
+    return this.receivedBytes;
   }
 
   /** Players in this bot's view vs. all players in the zone; null until joined. */

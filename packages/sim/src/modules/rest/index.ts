@@ -16,7 +16,7 @@ import { subscribeRest } from './subscriptions';
 
 export { Sitting } from './components';
 export { isSitting, restStateOf } from './api';
-export { REST_HOLD } from './standing';
+export { REST_HOLD, standUp } from './standing';
 export {
   REST_COMMANDS,
   REST_ERRORS,

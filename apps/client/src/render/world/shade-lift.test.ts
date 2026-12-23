@@ -12,6 +12,12 @@ describe('shaded rock in the low view (M4.14)', () => {
     expect(SHADE_FOG_M[0]).toBeGreaterThanOrEqual(300);
   });
 
+  it('lights a near wall in its own shade by day only (M4.17)', () => {
+    expect(ambient).toContain('float shadeClearDay = 1.0 - clamp(wNightLights, 0.0, 1.0);');
+    expect(ambient).toContain('* shadeClearDay, 1.0, shadeFar)');
+    expect(ambient).toContain('* shadeClearDay * (1.0 - shadeFar)');
+  });
+
   it('does nothing with linear fog (`low`) and gives the hue back at night', () => {
     expect(ambient.startsWith('#if defined( USE_FOG ) && defined( FOG_EXP2 )')).toBe(true);
     expect(ambient.match(/#if/g)?.length).toBe(ambient.match(/#endif/g)?.length);

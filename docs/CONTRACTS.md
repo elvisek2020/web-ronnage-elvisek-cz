@@ -1041,7 +1041,7 @@ as the class defaults. `CharacterRecord.appearance` is read by both repositories
 | `content/appearance.yaml` → `bundle.appearance`                    | `slots[{id, kind: body\|part\|tint, name_key, target?}]` (order = UI = wire order), `options{slot: [{id, name_key, classes?, deprecated, model? \| parts? \| parts_by_body? \| color?}]}`, `outfits{id: {parts_by_body}}`. Ids never removed                                                                                      |
 | class `appearance`                                                 | `{color, outfit, weapon?, offhand?, attack_anim: melee\|cast, defaults: {slot: option}}`                                                                                                                                                                                                                                          |
 | `content/assets.yaml` → `bundle.assets`                            | licence manifest: `budget {total_bytes, first_entry_bytes}`, `packs{id: {title, author, url, license: CC0-1.0\|OFL-1.1\|LicenseRef-RonnAge, license_quote, downloaded, archives[{file, sha256}], evidence}}`, `files{asset.id: {file, kind, pack, sources, sha256, bytes, max_bytes, group: lobby\|world\|lazy, clips?, notes?}}` |
-| `content/visuals/characters.yaml`, `world.yaml` → `bundle.visuals` | which asset draws what: animation clips per logical clip, gear sockets, creatures per mob model, animation rules; terrain layers per ground type, water, props per prop model                                                                                                                                                     |
+| `content/visuals/characters.yaml`, `world.yaml` → `bundle.visuals` | which asset draws what: animation clips per logical clip, gear sockets, creatures per mob model, animation rules; terrain layers per ground type, water, props per prop model; M6.3, optional: `arrivals` (waystone id → camera view after an arrival) and `townsfolk` (nameless people the client only draws)                    |
 | `content/licenses/*.txt`                                           | committed copies of the download evidence (URL, time, licence quote, archive sha256)                                                                                                                                                                                                                                              |
 | map prop `ruin_tower`                                              | appended to `PROP_MODELS`; one on the rocky slope (blocked footprint), see `docs/maps.md`                                                                                                                                                                                                                                         |
 
@@ -3700,6 +3700,40 @@ Specification: `docs/milestones/M6.1.md` (section „Step 0 result“ first). Ad
   extend the hooks of M6. Key action `quest_journal` (`KeyJ`, only when free; settings stay v6), storage `ronnage.quests.v1.<characterId>`. `NavHud.showOnMap(point)` and `NavHud.atlasThumbnail()`; a click on a map goes through `mapWalkPoint`
   (`npc/map-walk.ts`): beside a person or anything solid instead of into it. Optional sounds `quest_accept|progress|complete|chapter`.
 
+## M6.3 contracts: the coast, the town kit and the port (protocol v11, content v13, no migration, settings v6)
+
+Spec: [milestones/M6.3.md](milestones/M6.3.md); file ownership and the interfaces between the writers are in its
+§16. Stage 1 = zone growth, generator, terrain, sea, town kit, light and photo views; stage 2 (people, shops, quests, mobs) in §17.
+
+- **Protocol v11** (`STATE_POSITION_MAX_M` 1024 → 2048, `MAX_ZONE_EXTENT_M` likewise): one shared bump
+  with M6 (`contentHash`, `quest_reward`, shop messages; see its contracts above) and M6.1.
+- **Content schema:** `GROUND_TYPES` += `field`, `salt`; `BIOMES` += `harbor_vale`, `salt_flats`, `crow_cliffs`;
+  `PROP_MODELS` += 32 town models (`town_house` … `rubble`); `PROP_STYLES`, `PROP_STYLES_OF`,
+  `OPTIONAL_PROP_STYLES_OF`, `propStylesOf`, `MapProp.style?`, `MapProp.storeys?`; audio `port?` in `music` and
+  `ambient` (`OPTIONAL_LOCATION_CONTEXTS`). Optional or appended, so it needs no format of its own. Art review:
+  `PROP_STYLES` += `boat_upturned`, `fish`, `nets`, `ropes`, `trough`, `pigeons`, `cat`, `handcart`,
+  `pennants`, `cargo`, `firewood`, `buoys`, `ship_timber`, `boat_buoys`, `inn_table`, `notice_board`,
+  `barrel_stack`, `timber_stack` (rows in `PROP_STYLES_OF` and
+  `OPTIONAL_PROP_STYLES_OF`); atmosphere `moods.<biome>.day?`, `.night?` and `.sunset?` (`BiomeMoodSchema`); client
+  `Atmosphere.setFireflyMask`.
+- **content-build:** `content/i18n/cs.<area>.yaml` files merge into `cs.yaml` (a key in two files is an error);
+  region pattern of mob areas derived from `BIOMES`; `MAX_ZONE_MOBS` 760; rule 9
+  (`AGGRESSIVE_CIRCLE_ROAD_CLEARANCE_M` 18).
+- **map-gen:** `Canvas(rows)`; `GeneratedMap.north` (frozen block), `.canvas` (whole zone), `.south`
+  (`SouthResult`: `field`, `props`, `scatter`, `problems`); `extendSouth` is the only entry to the coast.
+- **Client:** `render/town/{types,town-models}.ts` (`TownContext`, `TownSector`, `TownPart`, `isTownProp`),
+  `createTownLayer`, `createTownLife`, `registerTownAnimation`, `render/world/sea.ts` (`zoneOpenings`,
+  `createSea`), `createMountainRing(…, openings)`, `PHOTO_ZONE_SIZE_M` and 15 photo views.
+- **Shared:** `crops.ts` (furlongs of the fields) and `SCATTER_CLEARINGS` in `scatter.ts` (rectangles where nothing
+  grows): read by the generator and by the client, so a change needs a new map.
+- **People:** `content:check` refuses the town `kotvin` and its waystone without a person within 40 m (`NPC_COVERAGE_M`).
+  `npc.mayor_ctirad` covers both.
+- **Content of the port (stage 2):** thirteen people, six shops `shop.port_*`, `content/quests/coast.yaml` (six side quests, board
+  `kotvin`, objects `sea_lantern` and `beacon_lens`), six mobs in the areas `harbor_vale_1`–`_4` and five circles, `item.vale_hide`,
+  `item.smoked_fish`; `ITEM_ICONS` += `fish`. Places must equal `SOUTH_NPC_POINTS`, `SOUTH_QUEST_POINTS`, `SOUTH_MOB_AREAS`
+  and `SOUTH_SPAWN_CIRCLES` of `tools/map-gen` (`south-people.test.ts`). Every text of `cs.coast.yaml` needs an owner and none may
+  name land of release R2 (`coast.test.ts`).
+
 ## Desktop app contracts (ADR 0054; protocol, content format, settings and database unchanged)
 
 - **Packages:** `RonnAge-<x.y.z>-mac-arm64.dmg`, `-mac-x64.dmg`, `-win-x64-setup.exe`; `x.y.z` = `version` of `desktop/package.json`, tag `desktop-v<x.y.z>`. A version is built once and only from a commit in `main` (`release.js unpublished <image>` fails for an existing image and for an unclear answer of the registry).
@@ -3753,6 +3787,35 @@ ok|invalid_request|rate_limited|error}`; `ronnage_http_rate_limited_total{route:
 - **Tools:** E2E `settings` (in `game`), `raid` (alone, about 3 minutes), `skills` starts its first blow from afar;
   invariant `skill_approach_valid`; `loadtest --skills` bots use skills from afar (`approaches` in the summary);
   `event-economy.test.ts` holds the bands of the rewards.
+
+## M4.17 contracts: walkable old land, maps for looking, staff travel (protocol v11 additions, content v13 unchanged, no migration, settings v6)
+
+Spec `docs/milestones/M4.17.md`, ADRs 0060–0063.
+
+- **Protocol (additive):** `gm_command {cmd: 'travel', zoneId, waystone}` (`packages/protocol/src/gm-travel.ts`), errors
+  `travel_unknown`, `travel_unavailable`, `travel_dead`; `gm_result ok` carries `params.name` = `waystone.<id>.name`. Role and ban from
+  the DB, audit row before the effect, every refusal after the role check is audited.
+- **Sim:** trusted command `travel.jump {entity, to}` (actor null) of module `travel`: ends the own channel, cast, auto-attack, path,
+  steering and sitting, lands on the ring of an ordinary trip (`landingAt`), reads and sets no cooldown. `TeleportReason` += `jump`; `npc`,
+  `loot` and `quests` end their pending business on `movement.teleported`. `rest` exports `standUp`.
+- **Client maps:** `MapRights {walk, jump}` (`admin/map-rights.ts`) from `chat_status` and `super_state`, handed on by `NavHud.setMapRights` and
+  `WorldAtlas.setRights`; `atlasClickAction(click, zone, rights)` with the kinds `select` and `jump`; `App.moveFromMap` refuses without `walk`.
+- **Fog:** `NavModel.fog` / `fogVersion` = the own steps, stored; `NavModel.shownFog` / `shownVersion` = drawn, with the regions of the known stones
+  (`ui/nav/known-regions.ts`). Whatever stores or syncs the fog reads the first pair only.
+- **Dialogue:** `DIALOGUE_GROUPS` (`story`, `side`, `contracts`, `shop`, `ask`) and `group` of every row (`npc/contracts.ts`); `talkList` decides headings,
+  density and the row `Enter` takes.
+- **Scatter (`@ronnage/shared`):** `GROVE_FILL` 0.24, `SCATTER_THIN` (= `WORLD_MOB_AREAS` + 4 m, keep 0.45), `SCATTER_THIN_CIRCLES` (= round spawns of the
+  zone north of z 1024, test), `nearMobs`, `standDensity` (stands of the two dark woods, never within 12 m of mobs), `SCATTER_DENSE`. It shapes
+  collision: a change needs a new map, and server and client from one commit. `craterCrack` / `CRATER` (`crater.ts`): the cracks of Popelný kotel
+  for the map and the shader.
+- **Map generator:** `slope-rule.ts` for the whole zone, `waters.ts` as the last step of the heights, no thickets, `ember` walkable (content rule
+  relaxed). `NORTH_SHA256` changes in the same step as the map.
+- **Client heights:** `TerrainHeights.water` holds a level on ford cells too, `soft` is the shared mask of the waterline (`shore-soft.ts`);
+  `covered` / `waterGround` (`under-decks.ts`) = water that runs on under bridges and piers; `surfaceAt` stays on the deck.
+  `buildFordArrays`, `submergedFords` and `shoreField` are gone, `createWorldWaterMaterial` has no `ford` option.
+- **Content:** area `alder_camp`, waystone and respawn point `olsiny`, `npc.trader_salomena`, texts `cs.land.yaml`; every biome of the zone has a waystone
+  (test). `startZoneId` and `checkWorldIds`: one start zone, ids of areas, stones and respawn points unique in the whole world; a join of a
+  character that stands in another existing zone is refused with 4500.
 
 ## Commands
 

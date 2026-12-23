@@ -161,8 +161,11 @@ export const RIM = { minWidth: 16, maxWidth: 30, rise: [30, 60] as const } as co
 
 // --- water ------------------------------------------------------------------------------------------
 
-/** Lesklé jezero: ellipse 220 × 160 m (M6.2 §3.8), surface −2 m. */
-export const LAKE = { x: 520, z: 460, rx: 110, rz: 80, surface: -2, shore: -1.7 } as const;
+/**
+ * Lesklé jezero: ellipse 220 × 160 m (M6.2 §3.8). M4.17: the land meets the water at exactly `shore` all round
+ * (./waters), so the client's surface (0.15 m under the lowest bank) is one even plane at `surface`.
+ */
+export const LAKE = { x: 520, z: 460, rx: 110, rz: 80, surface: -0.9, shore: -0.75 } as const;
 
 export interface River {
   id: string;
@@ -170,6 +173,8 @@ export interface River {
   points: readonly Point[];
   /** Half width of the water at the first and the last point (m). */
   halfWidth: readonly [number, number];
+  /** Upper course between mountains (m): its banks blend into the land over a shorter way. */
+  gorgeM: number;
 }
 
 export const RIVERS: readonly River[] = [
@@ -189,6 +194,7 @@ export const RIVERS: readonly River[] = [
       { x: 416, z: 463 },
     ],
     halfWidth: [2, 4],
+    gorgeM: 30,
   },
   {
     // Bystřina: Bílá stužka pool -> gorge between the massifs -> lake (628, 460).
@@ -206,6 +212,7 @@ export const RIVERS: readonly River[] = [
       { x: 626, z: 460 },
     ],
     halfWidth: [3, 5],
+    gorgeM: 170,
   },
   {
     // Mlžná: lake outlet (452, 522) -> marsh -> west edge (0, 790).
@@ -221,6 +228,7 @@ export const RIVERS: readonly River[] = [
       { x: 0, z: 790 },
     ],
     halfWidth: [3, 6],
+    gorgeM: 0,
   },
 ];
 
@@ -230,7 +238,25 @@ export const MARSH_POOL_SEED_TAG = 'marsh-pools';
 export const CHAPEL_POOL = { x: 108, z: 560, rx: 15, rz: 12 } as const;
 export const CHAPEL_ISLAND = { x: 116, z: 561, r: 4 } as const;
 export const RIBBON_POOL = { x: 970, z: 470, rx: 11, rz: 9 } as const;
-export const STAG_ISLE = { x: 540, z: 456, r: 9 } as const;
+/**
+ * The islet: level (`height`) within `top` m, down to the level of the shore line at `beach`, flat to `r`, then
+ * bed; land up to `land` m.
+ */
+export const STAG_ISLE = {
+  x: 540,
+  z: 456,
+  r: 10.4,
+  land: 9.5,
+  beach: 8.6,
+  top: 4.6,
+  height: 0,
+} as const;
+
+/** Piers of Rákosná (centre lines) and their height in the field: 0.35 m over the water. */
+export const PIERS = [
+  { a: { x: 428, z: 410 }, b: { x: 450, z: 410 }, height: -0.55 },
+  { a: { x: 414, z: 426 }, b: { x: 436, z: 427 }, height: -0.55 },
+] as const;
 
 // --- roads and trails -------------------------------------------------------------------------------
 
@@ -483,7 +509,28 @@ export interface Trail {
   overWater?: 'ford';
   /** Carve a grade-limited bed into the terrain (default true). */
   carve?: boolean;
+  /** Ground of the corridor on land (default `sand`: a gravel path). */
+  ground?: 'ash';
 }
+
+/**
+ * Kamenná lávka: from the north-east shore onto the stag islet, on stones a hand under the water (the client
+ * lays the slabs); two markers stand beside each end.
+ */
+export const STAG_FORD = {
+  id: 'stag_ford',
+  points: [
+    { x: 608, z: 402 },
+    { x: 596, z: 412 },
+    { x: 572, z: 430 },
+    { x: 546, z: 453 },
+  ],
+  halfWidth: 1.75,
+  height: -1.2,
+  overWater: 'ford',
+  // Its bed belongs to the lake (./waters): a cut of its own drowned half of the islet.
+  carve: false,
+} as const satisfies Trail;
 
 export const TRAILS: readonly Trail[] = [
   {
@@ -496,22 +543,10 @@ export const TRAILS: readonly Trail[] = [
       { x: 892, z: 884 },
     ],
     halfWidth: 4,
+    // M4.17: the whole gap is the way in, not a stripe of sand on it.
+    ground: 'ash',
   },
-  {
-    // Kamenná lávka: hidden stone ford from the north-east shore to the stag islet.
-    id: 'stag_ford',
-    points: [
-      { x: 608, z: 402 },
-      { x: 596, z: 412 },
-      { x: 572, z: 430 },
-      { x: 548, z: 451 },
-    ],
-    halfWidth: 1.75,
-    // Round 1: 0.6 m below the lake surface (−2 m): a clearly submerged stone path under the open
-    // water instead of a flickering line at the surface.
-    height: -2.6,
-    overWater: 'ford',
-  },
+  STAG_FORD,
   ...MASSIF_TRAILS.map((points, i) => ({
     id: `massif_${i + 1}`,
     points,
@@ -540,7 +575,8 @@ export const SETTLEMENTS: readonly Settlement[] = [
 
 // --- waystones and respawn points ------------------------------------------------------------------
 
-export const WAYSTONES: readonly (Point & { id: string })[] = [
+/** `reachM`: how far the level circle of the stone may bend the land (default 200 m, ./heights). */
+export const WAYSTONES: readonly (Point & { id: string; reachM?: number })[] = [
   { id: 'lipovec', x: 70, z: 128 },
   { id: 'paseky', x: 470, z: 140 },
   { id: 'navrsi', x: 200, z: 312 },
@@ -550,6 +586,7 @@ export const WAYSTONES: readonly (Point & { id: string })[] = [
   { id: 'sedlo', x: 800, z: 440 },
   { id: 'mohyly', x: 480, z: 760 },
   { id: 'hlaska', x: 830, z: 762 },
+  { id: 'olsiny', x: 76, z: 812, reachM: 34 }, // M4.17: Tábor v olšinách, by the Olšová stezka
 ];
 /** Blocked disc of a waystone prop (M6.2 §3.6). */
 export const WAYSTONE_BLOCK_RADIUS_M = 0.6;
@@ -566,7 +603,25 @@ export const RESPAWN_POINTS: readonly {
   { id: 'rakosna', area: 'rakosna', point: { x: 392, z: 404 }, waystone: 'rakosna' },
   { id: 'sedlo', area: 'sedlo', point: { x: 792, z: 420 }, waystone: 'sedlo' },
   { id: 'hlaska', area: 'hlaska_camp', point: { x: 828, z: 744 }, waystone: 'hlaska' },
+  { id: 'olsiny', area: 'alder_camp', point: { x: 71, z: 819 }, waystone: 'olsiny' },
 ];
+
+/**
+ * M4.17: Tábor v olšinách, the camp of Kramářka Salomena around the stone of the alder wood. No settlement in the
+ * sense of `SETTLEMENTS`: nothing is levelled for it but the circle of the stone.
+ */
+export const ALDER_CAMP = {
+  rect: rect(60, 800, 84, 824),
+  person: { x: 68.5, z: 811 },
+  fire: { x: 69.5, z: 805.5 },
+  tents: [rect(62.3, 802, 65.7, 805), rect(61.3, 817, 64.7, 820)],
+  wagon: rect(63.5, 809, 65.5, 813),
+  goods: [
+    { x: 66.4, z: 807.6, style: 'sacks' },
+    { x: 66.2, z: 814.4, style: 'crates' },
+    { x: 73.2, z: 803.4, style: 'barrels' },
+  ],
+} as const;
 
 // --- mob areas (M6.2 §3.9) -------------------------------------------------------------------------
 
@@ -739,7 +794,16 @@ export const WORLD_SIGNPOSTS: readonly WorldSignpost[] = [
     at: { x: 166, z: 606 },
     boards: [
       { labelKey: 'sign.to_alder_wood', toward: { x: 150, z: 640 } },
+      { labelKey: 'sign.to_alder_camp', toward: { x: 150, z: 640 } },
       { labelKey: 'sign.to_heath', toward: { x: 158, z: 592 } },
+    ],
+  },
+  {
+    name: 'Olšový brod',
+    at: { x: 130, z: 712 },
+    boards: [
+      { labelKey: 'sign.to_alder_camp', toward: { x: 120, z: 730 } },
+      { labelKey: 'sign.to_marsh', toward: { x: 138, z: 672 } },
     ],
   },
 ];

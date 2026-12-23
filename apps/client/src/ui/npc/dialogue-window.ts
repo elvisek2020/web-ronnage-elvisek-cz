@@ -3,8 +3,9 @@
  * arch, the spoken words on the leaf, the answers as numbered rows. Drawing and keys only; what is
  * shown comes from `NpcController`, the order of the rows from `npc/dialogue-model.ts`.
  *
- * The hook of M6.1: rows of a `DialogueExtension` stand between the shop and the questions, and
- * `DialogueHost.openPage` puts its page (quest offer, hand-in) into the same frame.
+ * The hook of M6.1: rows of a `DialogueExtension` stand in their groups (M4.17: story, side quests,
+ * contracts, before the shop and the questions), and `DialogueHost.openPage` puts its page (quest offer,
+ * hand-in) into the same frame.
  */
 // The shared parts first: this sheet builds on them.
 import '../ledger/ledger.css';
@@ -14,7 +15,7 @@ import type { NpcDialogueMessage } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { keyText } from '../../input/keymap';
 import type { DialogueExtension, DialogueHost } from '../../npc/contracts';
-import { talkRows, type TalkRow } from '../../npc/dialogue-model';
+import { talkList, talkRows, type TalkGroup, type TalkRow } from '../../npc/dialogue-model';
 import {
   bindShort,
   closeButton,
@@ -35,6 +36,7 @@ import {
   setText,
   setVars,
   stepFocus,
+  type Kid,
   type KeyUse,
 } from '../ledger';
 
@@ -46,8 +48,6 @@ const FIRST_WORDS = /\.first$/;
 /** M4.16: a node must have been on screen this long before F or Space answers (ms): not the same press. */
 const CONFIRM_AFTER_MS = 250;
 const ENTER = { key: 'Enter', code: 'Enter' } as KeyboardEvent;
-/** Up to so many answers grow to fill the plate of a large room. */
-const FEW_ROWS = 4;
 
 export interface DialogueWindowOptions {
   t: Translate;
@@ -66,6 +66,9 @@ export interface DialogueWindowOptions {
   /** `performance.now` (tests: a fake clock). */
   now?: () => number;
 }
+
+/** Height of the shade with the chevron over the last row (px, npc-dialogue.css). */
+const CUE_PX = 16;
 
 export interface DialogueWindow {
   readonly element: HTMLElement;
@@ -158,7 +161,9 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     return h('span', 'rl-choice__confirm', { 'aria-hidden': 'true' }, keyCap(label));
   }
 
-  function rowView(row: TalkRow): HTMLButtonElement {
+  /** `headed`: the heading above says „Obchod“ already. */
+  function rowView(row: TalkRow, headed: boolean): HTMLButtonElement {
+    const note = headed && row.kind === 'shop' ? null : row.state;
     const sign =
       row.mark !== null
         ? questMark(row.mark)
@@ -168,7 +173,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
         ? keyCap(keyText('Escape', t))
         : row.digit === null
           ? h('span', 'rl-choice__nokey')
-          : keyCap(String(row.digit));
+          : keyCap(String(row.digit % 10));
     const button = h(
       'button',
       `rl-choice rl-choice--${row.kind}`,
@@ -176,7 +181,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
       cap,
       h('span', 'rl-choice__icon', {}, sign),
       h('span', 'rl-choice__label', {}, wordsOf(row.text, t)),
-      row.state && h('span', 'rl-choice__note', {}, wordsOf(row.state, t)),
+      note && h('span', 'rl-choice__note', {}, wordsOf(note, t)),
       confirmCap(),
     );
     button.classList.toggle('is-strong', row.strong);
@@ -192,8 +197,42 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
   }
 
   let model = '';
-  let choices: HTMLOListElement | null = null;
+  let choices: HTMLElement | null = null;
+  /** Leaving stands under the list and never scrolls away (M4.17). */
+  const leave = h('div', 'dlg-leave');
   let fade = () => {};
+
+  /** How many answers wait below the edge of the list, said beside the chevron of `scrollFade`. */
+  function countBelow(): void {
+    const cue = choices?.lastChild as HTMLElement | null;
+    if (!choices || !cue || !(choices.clientHeight > 0)) return;
+    const edge = choices.getBoundingClientRect().bottom - CUE_PX;
+    const below = rows
+      .slice(0, -1)
+      .filter(
+        (row) => (row.getBoundingClientRect().top + row.getBoundingClientRect().bottom) / 2 > edge,
+      );
+    cue.dataset.more = below.length > 0 ? t('ui.npc.more', { count: below.length }) : '';
+  }
+
+  /** The rows of one group under their heading (M4.17). */
+  function groupView({ group, rows: own }: TalkGroup, headed: boolean, kids: Kid[]): HTMLElement {
+    const title = t(`ui.npc.group.${group}`);
+    return h(
+      'div',
+      `dlg-group dlg-group--${group}`,
+      { role: 'group', 'aria-label': title, 'data-rows': own.length },
+      headed &&
+        h(
+          'h3',
+          'dlg-group__title',
+          {},
+          group === 'story' && questMark('main', true),
+          h('span', '', {}, title),
+        ),
+      h('ol', 'dlg-group__rows', {}, kids),
+    );
+  }
 
   /** Fills the list with the rows of now; false = nothing changed. */
   function drawRows(): boolean {
@@ -202,22 +241,37 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     const key = JSON.stringify(next);
     if (key === model) return false;
     model = key;
-    rows = next.map(rowView);
+    const { groups, headed, size } = talkList(next);
+    rows = next.map((row) => rowView(row, headed));
     digits = rows.filter((_, index) => next[index]?.digit != null);
+    const viewOf = (row: TalkRow) => rows[next.indexOf(row)];
     setKids(
       choices,
-      rows.map((row) => h('li', '', {}, row)),
+      groups.map((group) =>
+        groupView(
+          group,
+          headed,
+          group.rows.map((row) => h('li', '', {}, viewOf(row))),
+        ),
+      ),
     );
-    choices.classList.toggle('is-few', rows.length <= FEW_ROWS);
+    setKids(leave, rows.at(-1));
+    choices.dataset.size = size;
+    root.classList.toggle('is-dense', size === 'dense');
     fade();
+    countBelow();
     return true;
   }
 
-  /** The focus stays on its row, or goes to the first one when that is gone. */
+  /** M4.17: where the focus starts: something to hand in, whatever its group, else the first row. */
+  const leading = (): HTMLButtonElement | undefined =>
+    digits.find((row) => row.dataset.mark === 'ready') ?? digits[0] ?? rows[0];
+
+  /** The focus stays on its row, or goes to the leading one when that is gone. */
   function refreshRows(): void {
     const focused = rows.find((row) => row === document.activeElement);
     if (!drawRows() || !focused) return;
-    focusOn(rows.find((row) => row.dataset.row === focused.dataset.row) ?? digits[0], false);
+    focusOn(rows.find((row) => row.dataset.row === focused.dataset.row) ?? leading(), false);
   }
 
   function drawGreeting(takeFocus: boolean, say?: string): void {
@@ -227,21 +281,27 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     delete root.dataset.page;
     root.dataset.node = shown.node;
     model = '';
-    choices = h('ol', 'dlg-choices');
+    choices = h('div', 'dlg-choices');
     fade = scrollFade(choices);
+    choices.addEventListener('scroll', countBelow, { passive: true });
     const text = bindShort(say ?? t(shown.textKey));
     setText(live, text);
-    setKids(body, paper('dlg-paper dlg-paper--say', spoken(text)), choices);
+    setKids(body, paper('dlg-paper dlg-paper--say', spoken(text)), choices, leave);
     drawRows();
-    if (takeFocus) focusOn(digits[0] ?? rows[0]);
+    // The rows have their places only after the window is laid out.
+    globalThis.requestAnimationFrame?.(countBelow);
+    if (takeFocus) focusRow(leading());
+  }
+
+  function focusRow(row: HTMLButtonElement | undefined): void {
+    focusOn(row);
+    row?.scrollIntoView({ block: 'nearest' });
   }
 
   function moveRow(step: number | 'first' | 'last'): void {
     const at = rows.findIndex((row) => row === document.activeElement);
     const index = step === 'first' ? 0 : step === 'last' ? rows.length - 1 : at < 0 ? 0 : at + step;
-    const row = rows[(index + rows.length) % rows.length];
-    focusOn(row);
-    row?.scrollIntoView({ block: 'nearest' });
+    focusRow(rows[(index + rows.length) % rows.length]);
   }
 
   /** M4.16: the focused button or row, else the gold button of the page or the first answer. */
@@ -251,7 +311,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
     if (pressesButton(root) && !activeElement?.matches('[role="radio"]')) {
       (activeElement as HTMLElement).click();
     } else if (page) page.keys(ENTER);
-    else (digits[0] ?? rows[0])?.click();
+    else leading()?.click();
   }
 
   const detach = extension.attach?.(person.id, host);
@@ -277,7 +337,7 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
       const digit = digitOf(event.code);
       if (digit !== null) {
         // Never the action bar, also for a number without a row.
-        if (!event.repeat) digits[digit - 1]?.click();
+        if (!event.repeat) digits[(digit + 9) % 10]?.click();
         return 'used';
       }
       if (options.confirms(event.code)) {
@@ -303,8 +363,8 @@ export function createDialogueWindow(options: DialogueWindowOptions): DialogueWi
         case 'Enter':
         case ' ':
           if (pressesButton(root)) return 'native';
-          // Nothing focused (a mouse press on the frame): Enter takes the first answer.
-          if (event.key === 'Enter') digits[0]?.click();
+          // Nothing focused (a mouse press on the frame): Enter takes the leading answer.
+          if (event.key === 'Enter') leading()?.click();
           return event.key === 'Enter' ? 'used' : 'pass';
         default:
           return 'pass';

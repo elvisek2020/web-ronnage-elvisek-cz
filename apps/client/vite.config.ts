@@ -276,7 +276,7 @@ function zoneScenesOf(bundle: ClientBundleView): Record<string, PackedZoneScene>
  * RLE runs (`ZoneMap.nav`). The client predicts keyboard steering with it (`collisionGridFromRuns`
  * of @ronnage/shared). This supersedes ADR 0007 §4 ("the client never receives the walkability
  * grid"): the map is public anyway. M6.2 (§10.1): the runs travel as base64 varints and each entry
- * names its map, so the world scene can find the grid of a scene (thicket fill, `zone-collision.ts`).
+ * names its map, so the world scene can find the grid of a scene (fill of blocked slopes, `zone-collision.ts`).
  */
 function zoneCollisionsOf(bundle: ClientBundleView): Record<string, PackedZoneCollision> {
   const grids: Record<string, PackedZoneCollision> = {};
@@ -419,7 +419,13 @@ export default defineConfig(({ mode }) => {
       rolldownOptions: {
         output: {
           codeSplitting: {
-            groups: [{ name: 'three', test: /node_modules[\\/]three[\\/]/ }],
+            groups: [
+              { name: 'three', test: /node_modules[\\/]three[\\/]/ },
+              // M6.3: the renderer passed 1 MB with the coast. The town kit and the landscape are
+              // chunks of their own (loaded together, cached apart).
+              { name: 'town', test: /src[\\/]render[\\/]town[\\/]/ },
+              { name: 'landscape', test: /src[\\/]render[\\/](?:world|atmosphere)[\\/]/ },
+            ],
           },
         },
       },

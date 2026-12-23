@@ -1,4 +1,4 @@
-# Režim fotografie (`apps/client`, M6.2)
+# Režim fotografie (`apps/client`, M6.2, M6.3)
 
 > Nejde o herní modul simulace, ale o ladicí režim klienta pro smyčku ladění vzhledu:
 > pevné záběry světa bez přihlášení a serveru. Specifikace:
@@ -19,14 +19,14 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Vstup        | `entry.ts` (skript `index.html`) – `photoModeRequested` → `render/photo/photo-boot.ts`, jinak hra (`main.ts` beze změny struktury, kvůli souběžným M4.9 a M4.10) |
 | Parametry    | `render/photo/photo-params.ts` – `parsePhotoParams`, `PhotoParams`, `PhotoReadiness`, `globalThis.__ronnagePhoto`                                                |
-| Záběry       | `render/photo/views.ts` – `PHOTO_VIEWS` (10 posuzovaných záběrů §17)                                                                                             |
+| Záběry       | `render/photo/views.ts` – `PHOTO_VIEWS` (10 posuzovaných záběrů M6.2 §17, 15 záběrů pobřeží M6.3 §12)                                                            |
 | Režim        | `render/photo/photo-mode.ts` – `startPhotoMode` (svět, kamera, postava, atlas, statistiky)                                                                       |
 | Připravenost | `render/photo/photo-readiness.ts` – `PhotoReadinessTracker`, `FpsWindow` (čisté)                                                                                 |
 | Testy        | `render/photo/photo-params.test.ts`, `render/photo/photo-readiness.test.ts`                                                                                      |
 
 ## Parametry URL
 
-`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&freeze=]`
+`/?debug=photo&view=<jméno>[&x=&z=&h=&look=&tilt=&dist=&fov=&time=&weather=&quality=&hud=&ui=&discover=&figure=&hold=&freeze=]`
 
 - `debug=photo` (i v seznamu, např. `debug=render,photo`) zapne režim.
 - `view` – předvolba z `views.ts`; ostatní parametry ji přepíší, bez `view` platí
@@ -48,6 +48,9 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 - `people=1` (M6) postaví do scény obyvatele zóny s pracovišti; `npc=<jméno>` (např. `smith_radim`)
   udělá totéž a podívá se na něj zepředu (výchozí `dist=9`, `tilt=20`, `h=1`; `look`, `x`, `z` mají
   přednost), `talk=1` ho nechá mluvit. Jmenovky v záběru nejsou.
+- `hold=1` (M6.3) nechá jdoucí nebo běžící postavu na místě, jen přehrává animaci. Předvolby
+  `kotvin_street` a `kotvin_lane` ho mají zapnuté: bez něj postava odešla podle doby načítání až za
+  město. `road_walk` zůstává jako dřív.
 - `awaken=<s>` (doplněk W4) ukáže probuzení cestovního kamene v bodě (x, z), zastavené daný
   počet sekund po začátku (0–3,6; záběr bible „probuzení cestovního kamene“).
 - `freeze=1` zastaví čas animací na 100 s (voda, mraky, vítr, částice, mihotání) a postava se
@@ -63,6 +66,21 @@ Záběr `lake_sunset` má čas 0,737 místo 0,755 z návrhu: při dráze slunce 
 by v 0,755 slunce už zapadlo, v 0,737 stojí 4° nad obzorem za západním hřebenem a jeho třpyt
 přetíná jezero.
 
+**Pobřeží (M6.3).** Rozpočtový záběr je `kotvin_aerial`. Proti návrhu §12 se kamery posunuly, protože bod pohledu nesmí ležet
+v domě (stavebnice domy mezi kamerou a cílem zprůhlední) a druhé kolo výtvarné kontroly chtělo jiné místo:
+
+| Záběr                  | Kamera                                                             | Proč                                                                 |
+| ---------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `kotvin_arrival`       | (511; 1303), směr 70, vzdálenost 13, čas 0,62                      | cestovní kámen v levé třetině, kotva volná mezi postavou a hostincem |
+| `kotvin_lane`          | (559; 1330), směr 0, vzdálenost 8, čas 0,42                        | Rybí ulice: průčelí po obou stranách, na konci moře                  |
+| `kotvin_bridge`        | vzdálenost 42                                                      | ve 45 m stál v kameře strom                                          |
+| `kotvin_harbor_sunset` | (545; 1411), směr 255, sklon 6,5, vzdálenost 37, čas 0,728         | proti slunci: broskvová obloha ve vodě, sluneční cesta, první okna   |
+| `kotvin_temple`        | (466; 1292), výška 7,4, směr 235, sklon 7, vzdálenost 27, čas 0,35 | celá svatyně i s věží                                                |
+| `kotvin_smithy`        | (499,5; 1318,5)                                                    | výheň mezi sloupy                                                    |
+| `raven_beacon`         | (704; 1438), směr 26, vzdálenost 66, čas 0,752                     | věž a paprsek proti moři a ostrovům, ne proti černému srázu          |
+
+`atlas_south` se posuzuje až ve 2. etapě.
+
 ## Připravenost
 
 `globalThis.__ronnagePhoto = { ready, view, frame, calls, triangles, fps, resolutionScale }` se
@@ -70,7 +88,8 @@ zapisuje každý snímek. Kolo 1: fps se měří se zapnutým dynamickým rozli�
 `resolutionScale` 0,75–1); `globalThis.__ronnagePhotoFullRes()` ho vypne, takže snímek pro
 hodnocení má plné rozlišení (`capture.mjs` ho volá po změření fps). `ready` je true, když je scéna zóny ve světě, žádné načítání assetů neběží
 (`DefaultLoadingManager`), statistiky kreslení se 30 snímků nezměnily (dlaždice terénu,
-rekvizity a porost kolem kamery jsou postavené) a od scény uběhlo aspoň 30 snímků. Po 75 s je
+rekvizity a porost kolem kamery jsou postavené), M6.3: svět nemá rozdělanou práci
+(`WorldScene.pendingWork()`: terén, porost, město; u postavy, která odchází, se nečeká) a od scény uběhlo aspoň 30 snímků. Po 75 s je
 záběr připravený vždy (`<html data-photo-timed-out="1">`), aby rozbitý asset neblokoval smyčku.
 Chyba startu se zapíše do `<html data-photo-error>`. `calls` a `triangles` počítají všechny
 průchody snímku včetně postprocessingu.

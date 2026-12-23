@@ -282,7 +282,7 @@ describe('importTiledMap: M6.2 layers and rules', () => {
     expect(map.height).toMatchObject({ cols: 5, rows: 5, spacing_m: 4 });
   });
 
-  it('requires blocked ember and snow and a walkable boardwalk', () => {
+  it('requires blocked snow and a walkable boardwalk, ember may be either (M4.17)', () => {
     const data = worldMap({
       ground: (c, r) => (r === 10 ? (c < 10 ? G.ember : c < 20 ? G.snow : G.boardwalk) : G.grass),
       blocked: (c, r) => r === 10 && c >= 20,
@@ -290,7 +290,7 @@ describe('importTiledMap: M6.2 layers and rules', () => {
     const result = importTiledMap(data, 'maps/test.tmj', 'map.test');
     expect(result.ok).toBe(false);
     const messages = result.ok ? [] : result.issues.map((issue) => issue.message);
-    expect(messages.some((m) => m.startsWith('ember cell not blocked'))).toBe(true);
+    expect(messages.some((m) => m.startsWith('ember cell'))).toBe(false);
     expect(messages.some((m) => m.startsWith('snow cell not blocked'))).toBe(true);
     expect(messages.some((m) => m.startsWith('boardwalk cell blocked'))).toBe(true);
   });
@@ -333,7 +333,7 @@ describe('checkWorldRules (M6.2 §3.10)', () => {
 
   it('reports walkable cells on slopes steeper than the rule allows', () => {
     expect(worldIssues(zone(), compile(worldMap(), true))).toContainEqual(
-      expect.stringContaining('steeper than 0.15 contain walkable cells'),
+      expect.stringContaining('steeper than 0.5 contain walkable cells'),
     );
   });
 
@@ -507,6 +507,64 @@ describe('checkWorldRules: circle spawns (M4.13 §3.2)', () => {
     expect(worldIssues(spawnsZone([calm(12, 12, 1, MAX_ZONE_MOBS)]), map)).toEqual([]);
     expect(worldIssues(spawnsZone([calm(12, 12, 1, MAX_ZONE_MOBS), calm(12, 8)]), map)).toEqual([
       `spawns: the zone spawns ${MAX_ZONE_MOBS + 1} mobs (max ${MAX_ZONE_MOBS})`,
+    ]);
+  });
+});
+
+describe('checkWorldRules: the coast (M6.3 §3.1)', () => {
+  it('derives the region of a mob area from the biomes: harbor_vale outside its rect fails', () => {
+    const coast = (x: number) => {
+      const map = compile(
+        worldMap({
+          areas: [
+            {
+              id: 5,
+              name: 'harbor_vale_1',
+              type: 'mob_area',
+              x: x * 32,
+              y: 0,
+              width: 64,
+              height: 64,
+            },
+          ],
+        }),
+      );
+      const harbor = zone({
+        areas: [
+          {
+            id: 'harbor_vale',
+            name_key: 'area.test.harbor_vale',
+            kind: 'wild',
+            level_range: { min: 12, max: 14 },
+            rect: { x: 8, z: 0, width: 8, depth: 16 },
+          },
+        ],
+        waystones: undefined,
+        respawn_points: undefined,
+      });
+      return worldIssues(harbor, map);
+    };
+    expect(coast(10)).toEqual([]);
+    expect(coast(4)).toEqual([
+      'map: mob area "harbor_vale_1" is not inside its region "harbor_vale"',
+    ]);
+  });
+
+  it('rule 9: an aggressive circle keeps 18 m from a road, a peaceful one may touch it', () => {
+    const map = compile(worldMap({ ground: (c) => (c === 8 ? G.dirt : G.grass) }));
+    const spawnsAt = (mob: string) =>
+      worldIssues(
+        zone({
+          areas: [],
+          waystones: undefined,
+          respawn_points: undefined,
+          spawns: [{ mob, count: 1, center: { x: 12, z: 8 }, radius: 1 }],
+        }),
+        map,
+      );
+    expect(spawnsAt('mob.calm')).toEqual([]);
+    expect(spawnsAt('mob.fierce')).toEqual([
+      expect.stringMatching(/\(aggressive\) ends 6\.5 m from a road \(dirt at .*, min 18 m\)$/),
     ]);
   });
 });

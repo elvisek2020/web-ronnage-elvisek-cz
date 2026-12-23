@@ -225,7 +225,7 @@
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  cursor: crosshair;
+  cursor: pointer;
 }
 
 /* Under the ring: tucked 22 px behind it (round 3 of the polish: deeper, with the ring's bronze
@@ -235,10 +235,11 @@
   flex-direction: column;
   gap: 3px;
   align-items: center;
-  /* The longest name of a place („Ostrůvek se sochou jelena“) in one line under the ring. */
-  max-width: 180px;
+  /* As wide as its name, up to the column (M6.3: „Přístavní město Kotvín“ was cut at 140 px). */
+  min-width: 116px;
+  max-width: 100%;
   margin-top: -22px;
-  padding: 24px 12px 5px;
+  padding: 24px 10px 5px;
   border: 2px solid #8d6f36;
   border-top: 0;
   border-radius: 0 0 14px 14px;
@@ -342,6 +343,29 @@
   --target-frame-h: 80px;
 }
 
+/* M6.3: in a low window the character stands right under the compass: the banner moves up to it and its
+   name gets smaller, so the head stays free. */
+@media (max-height: 800px) {
+  .screen--world {
+    --area-banner-top: calc(
+      58px + var(--events-top, 0px) + var(--event-stack-h, 0px) + var(--target-frame-h)
+    );
+    --area-banner-h: 74px;
+  }
+
+  .screen--world .nav-banner__title {
+    font-size: 24px;
+  }
+
+  .screen--world .nav-banner__title::after {
+    margin-top: 4px;
+  }
+
+  .screen--world .nav-banner__subtitle {
+    margin-top: 4px;
+  }
+}
+
 .nav-banner {
   position: absolute;
   top: var(--area-banner-top, 20vh);
@@ -356,6 +380,18 @@
   transition:
     opacity 0.3s ease,
     visibility 0s linear 0.3s;
+}
+
+/* M6.3: a dark band, equally strong under both lines, so they also read on bright paving, sand and white
+   walls. Its soft edge is its own shadow. */
+.nav-banner::before {
+  position: absolute;
+  inset: 4px -6px 2px;
+  z-index: -1;
+  border-radius: 40px;
+  background: rgb(10 9 8 / 58%);
+  box-shadow: 0 0 22px 16px rgb(10 9 8 / 58%);
+  content: '';
 }
 
 .nav-banner--visible {
@@ -389,9 +425,10 @@
 
 .nav-banner__subtitle {
   margin: 6px 0 0;
-  color: var(--hud-fg);
-  font-size: 14px;
-  letter-spacing: 0.08em;
+  color: #fff8ea;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   text-shadow: 0 1px 3px rgb(0 0 0 / 90%);
 }
 
@@ -442,6 +479,10 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* M4.17: a click walks there only in the staff test mode. */
+.nav-map__canvas--walk {
   cursor: crosshair;
 }
 

@@ -9,6 +9,7 @@ import type {
   NpcGarment,
   NpcIdle,
   NpcKit,
+  NpcLook,
   NpcPlacement,
   NpcRole,
   NpcRules,
@@ -76,22 +77,23 @@ export function npcHeading(placement: NpcPlacement): number {
   return Math.atan2(placement.face.x - placement.x, placement.face.z - placement.z);
 }
 
-function lookOf(npc: Npc, catalog: AppearanceCatalog): NpcGuideLook {
+/** Every slot with its option; M6.3: also for the townsfolk of `visuals.world`. */
+export function npcGuideLookOf(look: NpcLook, catalog: AppearanceCatalog): NpcGuideLook {
   const appearance: Record<string, string> = {};
   for (const slot of catalog.slots) {
     const options = catalog.options[slot.id] ?? [];
-    const chosen = npc.look.appearance[slot.id];
+    const chosen = look.appearance[slot.id];
     const option = chosen ?? options.find((entry) => !entry.deprecated)?.id;
     if (option !== undefined) appearance[slot.id] = option;
   }
   return {
-    outfit: npc.look.outfit,
-    color: npc.look.color,
-    legs: npc.look.legs ?? null,
-    wear: (npc.look.wear ?? []).map(({ piece, color }) => ({ piece, color: color ?? null })),
+    outfit: look.outfit,
+    color: look.color,
+    legs: look.legs ?? null,
+    wear: (look.wear ?? []).map(({ piece, color }) => ({ piece, color: color ?? null })),
     appearance,
-    weapon: npc.look.weapon ?? null,
-    offhand: npc.look.offhand ?? null,
+    weapon: look.weapon ?? null,
+    offhand: look.offhand ?? null,
   };
 }
 
@@ -111,7 +113,7 @@ export function npcGuideOf(bundle: NpcGuideSource): NpcGuide {
           x: placement.x,
           z: placement.z,
           heading: npcHeading(placement),
-          look: lookOf(npc, bundle.appearance),
+          look: npcGuideLookOf(npc.look, bundle.appearance),
           idle: npc.idle,
           kit: npc.kit,
           sells: npc.shop !== undefined,

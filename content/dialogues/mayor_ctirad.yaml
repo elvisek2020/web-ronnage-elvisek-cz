@@ -1,0 +1,13 @@
+# M6.3 (docs/milestones/M6.3.md §4): quest rows are drawn by the client; every node carries the same rows.
+id: dialogue.mayor_ctirad
+start:
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.mayor_ctirad.first
+    options: &hub
+      - { id: anchor, kind: goto, node: anchor, text_key: npc_text.mayor_ctirad.q_anchor }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.mayor_ctirad.again, options: *hub }
+  anchor: { text_key: npc_text.mayor_ctirad.a_anchor, options: *hub }

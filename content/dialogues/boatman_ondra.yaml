@@ -1,0 +1,13 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): every node carries the same rows (`*hub`), quest rows are drawn by the client.
+id: dialogue.boatman_ondra
+start:
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.boatman_ondra.first
+    options: &hub
+      - { id: fog, kind: goto, node: fog, text_key: npc_text.boatman_ondra.q_fog }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.boatman_ondra.again, options: *hub }
+  fog: { text_key: npc_text.boatman_ondra.a_fog, options: *hub }

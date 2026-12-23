@@ -1,8 +1,8 @@
 /**
  * Round minimap DOM + canvas (docs/milestones/M4.5.md §7.3). Draws the zone raster around the own
  * character (rotated with the camera or north up), the marks from `circleMarks` and the self
- * arrow; below it the area label and the zoom / rotate buttons. A left click inside the circle is
- * reported as a pixel offset from the centre (the facade turns it into a world point).
+ * arrow; below it the area label and the zoom / rotate buttons. A left click inside the circle opens
+ * the world map (M4.17; it walked there before).
  */
 import type { QuestHint } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
@@ -18,8 +18,8 @@ export interface MinimapViewOptions {
   t: Translate;
   onZoom: (steps: number) => void;
   onToggleRotate: () => void;
-  /** Left click inside the circle: offset from the centre and the radius, CSS pixels. */
-  onClick: (px: number, py: number, radiusPx: number) => void;
+  /** Left click inside the circle. */
+  onClick: () => void;
 }
 
 export interface MinimapFrame {
@@ -96,7 +96,7 @@ export function createMinimapView(options: MinimapViewOptions): MinimapView {
     const py = event.clientY - (rect.top + rect.height / 2);
     if (px * px + py * py > radius * radius) return;
     event.preventDefault();
-    options.onClick(px, py, radius);
+    options.onClick();
   };
   const onContextMenu = (event: MouseEvent) => event.preventDefault();
   canvas.addEventListener('click', onPointer);

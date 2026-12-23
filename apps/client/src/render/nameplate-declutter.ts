@@ -57,6 +57,8 @@ export interface LabelOccluder {
   readonly top: number;
   readonly right: number;
   readonly bottom: number;
+  /** M6.3: labels here go, also one that is `keep` (the own plate). */
+  readonly clears?: boolean;
 }
 
 /** A nameplate that takes part in the layout (players and mobs share the entity id space). */
@@ -501,6 +503,7 @@ export class NameplateDeclutter {
     present: Offset,
     others: () => readonly Rect[],
   ): Offset | null {
+    if (this.occluders.some((o) => o.clears && overlaps(plate, o))) return null;
     const x = (body.left + body.right) / 2;
     const y = body.top + (body.bottom - body.top) * CHEST_SHARE;
     const chest = { left: x - 1, right: x + 1, top: y - 1, bottom: y + 1 };

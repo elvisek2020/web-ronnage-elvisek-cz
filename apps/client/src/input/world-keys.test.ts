@@ -52,16 +52,17 @@ describe('WorldKeys presses', () => {
     expect(pressOf('KeyX')).toEqual(['stop']);
     // M4.6: S is the `move_back` hold action now (no press).
     expect(pressOf('KeyS')).toEqual([]);
-    // M4.16: F and Space talk, pick up and use; B is the second key of the bag; G is free.
+    // M4.16: F and Space talk, pick up and use; E attacks; B, G and Q are free.
     expect(pressOf('KeyF')).toEqual(['pickup']);
     expect(pressOf('Space')).toEqual(['pickup']);
     expect(pressOf('KeyG')).toEqual([]);
-    expect(pressOf('KeyB')).toEqual(['inventory']);
+    expect(pressOf('KeyE')).toEqual(['attack']);
+    for (const free of ['KeyB', 'KeyQ']) expect(pressOf(free)).toEqual([]);
     expect(pressOf('Tab')).toEqual(['tab_target']);
     expect(pressOf('KeyC')).toEqual(['character']);
     expect(pressOf('KeyM')).toEqual(['map']);
     expect(pressOf('KeyR')).toEqual(['run_toggle']);
-    expect(pressOf('Equal')).toEqual(['minimap_zoom_in']);
+    expect(pressOf('NumpadAdd')).toEqual(['minimap_zoom_in']);
     expect(pressOf('NumpadSubtract')).toEqual(['minimap_zoom_out']);
     // M5: the presses are performed by input/inventory-keys.ts (own listener).
     expect(pressOf('KeyI')).toEqual(['inventory']);

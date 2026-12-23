@@ -1,6 +1,8 @@
 /**
  * The generator's grid canvas (M6.2: 2048 × 2048 cells of 0.5 m = 1024 × 1024 m) and small
  * geometry helpers shared by the old valley window (./index.ts) and the new regions (./world.ts).
+ * M6.3: a canvas may have more rows than the frozen north block (`new Canvas(ZONE_ROWS)`); the
+ * columns are always `COLS`, so a cell of the north has the same index in both.
  */
 import {
   GROUND_TYPES,
@@ -24,21 +26,31 @@ export const BIOME_INDEX = Object.fromEntries(
 ) as Record<Biome, number>;
 
 export class Canvas {
-  readonly ground = new Uint8Array(COLS * ROWS);
-  readonly blocked = new Uint8Array(COLS * ROWS);
+  readonly ground: Uint8Array;
+  readonly blocked: Uint8Array;
   /** Cells where no random obstacle may go (town, paths + clearance, stream banks, ...). */
-  readonly reserved = new Uint8Array(COLS * ROWS);
+  readonly reserved: Uint8Array;
   /** Cells covered by a placed prop (plus margin): natural props never overlap. */
-  readonly occupied = new Uint8Array(COLS * ROWS);
+  readonly occupied: Uint8Array;
   /** M6.2: BIOMES index per cell (constant inside every 8 m block). */
-  readonly biome = new Uint8Array(COLS * ROWS);
+  readonly biome: Uint8Array;
+
+  /** `rows` nav rows of 0.5 m (default: the 1024 m north block). */
+  constructor(readonly rows: number = ROWS) {
+    const cells = COLS * rows;
+    this.ground = new Uint8Array(cells);
+    this.blocked = new Uint8Array(cells);
+    this.reserved = new Uint8Array(cells);
+    this.occupied = new Uint8Array(cells);
+    this.biome = new Uint8Array(cells);
+  }
 
   /** Calls fn for every cell whose centre lies in the rect. */
   forRect(area: Rect, fn: (index: number, x: number, z: number) => void): void {
     const c0 = Math.max(0, Math.ceil(area.x0 / MAP_CELL_SIZE_M - 0.5));
     const c1 = Math.min(COLS - 1, Math.ceil(area.x1 / MAP_CELL_SIZE_M - 0.5) - 1);
     const r0 = Math.max(0, Math.ceil(area.z0 / MAP_CELL_SIZE_M - 0.5));
-    const r1 = Math.min(ROWS - 1, Math.ceil(area.z1 / MAP_CELL_SIZE_M - 0.5) - 1);
+    const r1 = Math.min(this.rows - 1, Math.ceil(area.z1 / MAP_CELL_SIZE_M - 0.5) - 1);
     for (let r = r0; r <= r1; r++) {
       for (let c = c0; c <= c1; c++) fn(r * COLS + c, cellCentre(c), cellCentre(r));
     }
@@ -59,7 +71,7 @@ export class Canvas {
   }
 
   forAll(fn: (index: number, x: number, z: number) => void): void {
-    this.forRect(rect(0, 0, WORLD_SIZE_M, WORLD_SIZE_M), fn);
+    this.forRect(rect(0, 0, WORLD_SIZE_M, this.rows * MAP_CELL_SIZE_M), fn);
   }
 
   paint(area: Rect, ground: GroundType | null, blocked: 0 | 1 | null): void {
@@ -82,7 +94,7 @@ export class Canvas {
   indexAt(x: number, z: number): number {
     const c = Math.floor(x / MAP_CELL_SIZE_M);
     const r = Math.floor(z / MAP_CELL_SIZE_M);
-    if (c < 0 || r < 0 || c >= COLS || r >= ROWS) return -1;
+    if (c < 0 || r < 0 || c >= COLS || r >= this.rows) return -1;
     return r * COLS + c;
   }
 }

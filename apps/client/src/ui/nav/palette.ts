@@ -22,6 +22,8 @@ export const GROUND_COLORS: Readonly<Record<GroundType, string>> = {
   ash: '#6e6a64',
   ember: '#5a2a1c',
   snow: '#dfe5ea',
+  field: '#a98f4c',
+  salt: '#cfcbc0',
 };
 
 /** Background of a zone without a map scene (flat placeholder) and outside the zone. */

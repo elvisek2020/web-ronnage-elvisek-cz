@@ -1,0 +1,227 @@
+# M6.3 (docs/milestones/M6.3.md §8.3): texts of the southern coast, release R1. content-build merges
+# every `cs.<area>.yaml` into `cs.yaml`; a key in two files is an error. ICU MessageFormat, neutral to
+# the player. Only R1 rows: no text here may name land of release R2. Every id below exists in the
+# content (tools/content-build/src/coast.test.ts). Who speaks how: docs/world/greenhollow-world.md §17.4.
+area:
+  greenhollow:
+    merchant_gap: Kupecká soutěska
+    vista_harbor: Vyhlídka nad zálivem
+    silver_falls: Stříbrný pád
+    windmill: Větrný mlýn
+    raven_beacon: Maják Vraní oko
+    zareci: Zářečí
+    kotvin: Přístavní město Kotvín
+    harbor_vale: Kotvínské luhy
+waystone:
+  kotvin:
+    name: Kotvín
+sign:
+  to_kotvin: Kotvín
+  to_harbor_vale: Kotvínské luhy · úr. 12–14
+  to_zareci: Zářečí
+  to_raven_beacon: Maják Vraní oko
+mob:
+  grain_vole:
+    name: Obilný norník
+  vale_doe:
+    name: Luhová laň
+  orchard_wasp:
+    name: Sadová vosa
+  stray_bull:
+    name: Potulný býk
+  vale_boar:
+    name: Luhový kanec
+  goldhorn_bull:
+    name: Zlatorohý býk
+item:
+  vale_hide:
+    name: Luhová kůže
+  smoked_fish:
+    name: Uzená ryba
+shop:
+  port_weapons:
+    name: Zbraně z celého kraje
+  port_armor:
+    name: Zbrojnice
+  port_general:
+    name: Zboží na cestu
+  port_potions:
+    name: U modré lahvičky
+  port_inn:
+    name: U Zlaté kotvy
+  port_fish:
+    name: Úlovek dne
+npc:
+  mayor_ctirad:
+    name: Starosta Ctirad
+    role: Vede město
+  smith_krystof:
+    name: Kovář Kryštof
+    role: Zbraně
+  armourer_marketa:
+    name: Platnéřka Markéta
+    role: Zbroj a štíty
+  alchemist_stela:
+    name: Alchymistka Stela
+    role: Lektvary
+  innkeeper_matous:
+    name: Hostinský Matouš
+    role: Jídlo a pití
+  trader_nela:
+    name: Obchodnice Nela
+    role: Boty a rukavice
+  captain_vendula:
+    name: Kapitánka Vendula
+    role: Velí stráži
+  harbormaster_vavrinec:
+    name: Správce přístavu Vavřinec
+    role: Lodě a zakázky
+  priestess_judita:
+    name: Kněžka Judita
+    role: Svatyně Světlé kotvy
+  fishmonger_alois:
+    name: Rybář Alois
+    role: Uzené ryby
+  boatman_ondra:
+    name: Lodník Ondra
+    role: Spravuje plachtu
+  farmer_vojta:
+    name: Sedlák Vojta
+    role: Zelí a jablka
+  keeper_prokop:
+    name: Majáčník Prokop
+    role: Maják Vraní oko
+npc_text:
+  mayor_ctirad:
+    first: Ctirad, starosta. Město stojí kolem kotvy, kterou nikdo nikdy neuzvedl. Zkoušel jsem to dvakrát, proto ta hůl.
+    again: Kotva drží, město taky. Co tě přivádí na radnici?
+    q_anchor: Odkud ta kotva je?
+    a_anchor: Ležela tu dřív než město. Zvedalo ji dvanáct volů, třicet nosičů a jeden kouzelník. Ani se nepohnula. Tak jsme kolem ní postavili radnici.
+  smith_krystof:
+    first: Kryštof, kovář. Na kotvu venku neťukej, ťukat se chodí ke mně. Co má být ostré a co těžké?
+    again: Výheň hučí, moře taky. Co ti ukážu?
+    q_price: Proč je to tu dražší?
+    a_price: O desetinu, nic víc. Zato máš na jednom stole zbraně z celého kraje. Ty úplně nejlepší má jen Jitka v táboře U Hlásky a té je z ruky nevypáčíš.
+  armourer_marketa:
+    first: Markéta. Zbroj v přístavu musí vydržet ránu i sůl. Rána se vyklepe, sůl ne. Tak nezapomeň leštit.
+    again: Rez je horší než kanec. Ukaž, co máš na sobě.
+    q_boots: Kde seženu boty a rukavice?
+    a_boots: U Nely, prodává na severní straně náměstí. Já chráním srdce a hlavu. Nohy ať chrání rozum, jenže ten nikdo neprodává.
+  alchemist_stela:
+    first: Stela. Červené jsou na rány, modré na manu a zelené na odvahu. Zelené došly, kapitáni je vypili.
+    again: Opatrně u police, to modré ještě bublá.
+    q_which: Který odvar si vzít?
+    a_which: Malý na škrábnutí, silný od osmé úrovně, velký od čtrnácté. A mezi doušky chvíli počkej, tělo není sud.
+  innkeeper_matous:
+    first: Vítej U Zlaté kotvy! Kotva je mosazná, ale kdo by chodil k Mosazné? Sedni si, kam chceš, jen ne ke kapitánům. Ti vyprávějí.
+    again: Chleba je čerstvý, čaj horký a lavice volná. Co si dáš?
+    q_news: Co se povídá v přístavu?
+    a_news: Že se světlo na majáku samo otáčí k severu. Že Vendula shání ruce k hradbám. A že Vojtovi v sadu bzučí něco, co rozhodně nejsou včely.
+    a_news_after: Že u Vojty v sadu je konečně slyšet vlastní slovo. Že kapitáni zase vyhlíželi mlhu, až jim vystydl čaj. A že racek spadl do polévky, ale to se povídá každý rok.
+  trader_nela:
+    first: Nela, zboží na cestu. Boty, rukavice, nohavice. Kdo jde z Kotvína dál, ten u mě začíná. Kdo se vrací, ten mi to prodává.
+    again: Kam to bude tentokrát? Podle toho ti vyberu boty.
+    q_roads: Kam se dá z města jít?
+    a_roads: Na sever soutěskou k mohylám. Na východ přes most do Zářečí a k majáku. Na západ jen k polím, dál leží sesuv. Už se odklízí. Prý.
+  captain_vendula:
+    first: Kapitánka Vendula. Na polích je klid, jen na západě ryjí kanci a hradeb se nebojí. Já se nebojím jich. Jenže jich je víc.
+    again: Hlídka drží. Něco k hlášení?
+    q_fields: Je za hradbami bezpečno?
+    a_fields: Laně a norníci si tě ani nevšimnou. Kanci na západních polích ano a jsou rychlejší, než vypadají. Do dvanácté úrovně se radši drž cesty.
+  harbormaster_vavrinec:
+    first: Vavřinec, správa přístavu. Zapisuji každou loď, která připluje. Letos mám zatím dva řádky a jeden z nich je racek.
+    again: Žádná loď. Racků sedm.
+    q_ships: Proč nepřiplouvají lodě?
+    a_ships: Na obzoru stojí mlha jako zeď. Co do ní vjede, vrátí se zádí napřed a posádka si nic nepamatuje. Tak zatím počítám racky.
+  priestess_judita:
+    first: Vítej ve světle. Jsem Judita. Za každého, kdo se nevrátil z moře, tu hoří jedna lucerna. Vítr sem nemůže, a přece se plameny hýbou.
+    again: Světlo hoří. To pro dnešek stačí.
+    q_lanterns: Komu ty lucerny patří?
+    a_lanterns: Každá má jméno. Občas se někdo vrátí po letech, sfoukne tu svou a jde domů na večeři. To jsou nejkrásnější dny.
+  fishmonger_alois:
+    first: Alois! Čerstvé ryby! Tedy, včera byly čerstvé. Teď jsou uzené, a to je ještě lepší.
+    again: Rybu, nebo řeči? Řeči mám zadarmo.
+    q_sea: Berou teď ryby?
+    a_sea: Drží se u dna, jako by se bály světla. Dřív jsem míval plný člun, teď mám plno výmluv. Ale udírna jede, ta se nebojí ničeho.
+  boatman_ondra:
+    first: Dál už je jen voda. Jsem Ondra a loď mám támhle. Nepluje. Čeká, až mlha na obzoru ustoupí. Už třetí rok.
+    again: Pořád ta samá mlha. Jenže dneska se hýbe.
+    q_fog: Co je za tou mlhou?
+    a_fog: Ostrovy, kde kameny nešeptají, ale zpívají nahlas. Děda to vyprávěl a přísahal na svou nohu. Tu dřevěnou, tak nevím.
+  farmer_vojta:
+    first: Vojta ze Zářečí. Ve městě se perou o ryby, já pěstuju zelí. Zelí neuplave.
+    again: Zelí roste a mlčí. Lepšího souseda nenajdeš.
+    after: V sadu je zase slyšet jenom vítr. Zelí si toho nevšimlo, ale jabloně ti děkujou.
+    q_orchard: Jak se daří sadu?
+    a_orchard: Jablka jsou letos veliká. Vosy taky. Vezmou si jedno a odnesou ho i s košíkem. Zelí jim nechutná, to je jediné štěstí.
+    a_orchard_after: Jablka zůstávají na stromech a já v klidu. Občas nějaká vosa přiletí okouknout, jestli tam ještě jsi. Tak se občas ukaž.
+  keeper_prokop:
+    first: Prokop, majáčník. Co ho hlídám, Vraní oko nezhaslo ani jednou. Jen poslední dobou svítí na sever, i když ho otáčím k moři.
+    again: Světlo se zase dívá na sever. A já s ním nehnu.
+    after: Povídají si každou noc. Já jim do toho nemluvím, jen čistím sklo.
+    q_light: Co je tam na severu?
+    a_light: Černá Hláska, hodně daleko za horami. Můj děd tvrdil, že si ta dvě světla kdysi odpovídala. Všichni se mu smáli. Já taky.
+    a_light_after: Černá Hláska. Krátce, dlouze, krátce, každý večer. Děd si to zapisoval do sešitu. Teď do něj píšu dál a poprvé v životě mu rozumím.
+  keeper_alzbeta:
+    q_port: Proč už znám kámen v Kotvíně?
+    a_port: Protože ten nikdy neusnul. Přístav na jihu hlídá maják a jeho světlo drží kámen vzhůru. Kdo zná ten náš, slyší i ten jejich. Až budeš chtít vidět moře, vyber si Kotvín.
+quest:
+  letter_to_port:
+    name: Dopis do Kotvína
+    summary: Rychtář Matěj posílá dopis starostovi Kotvína. Cestovní kámen na tržišti tě tam přenese.
+    offer: Mám tu dopis pro starostu Kotvína. Je to přístav daleko na jihu, ale náš kámen ho zná odjakživa. Postav se ke kameni na tržišti a vyber Kotvín. Ctirada najdeš u radnice. A pozdravuj moře, já se k němu nikdy nedostal.
+    progress: Postav se ke kameni na tržišti a zvol cestu do Kotvína. Starosta Ctirad stojí u radnice, hned vedle tamního kamene.
+    complete: Od Matěje? Píše, že se u vás nad věží v noci svítí. U nás taky, ale my tomu říkáme maják. Rozhlédni se po městě, koupíš tu skoro všechno.
+    obj:
+      a: Vydej se do Kotvína
+  lanterns_for_lost:
+    name: Světla pro ztracené
+    summary: Na nábřeží zhasly lucerny. Judita chce, aby zase hořely, než padne tma.
+    offer: Lucerny na nábřeží hoří za ty, kdo se nevrátili z moře. Dnes v noci je sfoukl vítr, který nevál. Zažehni čtyři z nich, prosím. Stačí se dotknout a chvíli myslet na někoho, kdo je daleko.
+    progress: Lucerny stojí podél nábřeží na jihu města a jedna na západním molu. Od svatyně jdi dolů k vodě.
+    complete: Vidím je až odsud. A žádný z plamenů se nehýbe, všimni si. Vezmi si tohle na cestu a vrať se, ať za tebe nemusím zapalovat další.
+    obj:
+      a: Zažehni lucernu na nábřeží
+  hides_for_sails:
+    name: Kůže na plachty
+    summary: Ondra spravuje plachtu a potřebuje osm luhových kůží.
+    offer: Plachta mi praskla, a to ještě ani nebyla na moři. Plátno nemám, ale kůže z luhů by ji spravila. Osm kusů. Mají je norníci, laně, býci i kanci, takže si vyber, s kým se dneska pohádáš.
+    progress: Luhovou kůži nosí zvěř na polích kolem města. Norníci, laně a býci se do boje nehrnou, kanci na západě ano.
+    complete: Krásné, pevné a skoro bez děr! S touhle plachtou přepluju i mlhu, jen co se rozejde. Do té doby mám aspoň nejhezčí loď, která nikam nepluje.
+  wasps_in_orchard:
+    name: Vosy v sadu
+    summary: V sadech na sever od Zářečí řádí vosy velké jako kočky.
+    offer: Zelí neuteče, ale jablka mi mizí i s větvemi. Vosy! Velké jako kočka a mnohem drzejší. Zažeň jich osm, zbytek to pochopí. Já tam nejdu. Minule mi sežraly klobouk a měl jsem ho zrovna na hlavě.
+    progress: Sady leží na sever od Zářečí po obou březích Stříbrnice. Vosy samy nezaútočí, ber je po jedné.
+    complete: Slyšíš? Nic! Nejkrásnější zvuk na světě. Tady máš něco na bodnutí. A kdyby to pálilo, přilož zelný list. Na to je zelí taky dobré.
+  rampart_watch:
+    name: Stráž u hradeb
+    summary: Luhoví kanci podrývají pole na západ od města a Vendule chybí lidé.
+    offer: Kanci ze západních polí ryjí čím dál blíž k Solné bráně. Moji lidé drží hradby a na dvou místech být nemůžou. Zbav pole osmi kanců. Nic hrdinského, jen poctivá práce.
+    progress: Luhoví kanci ryjí na polích jihozápadně od Solné brány. Útočí sami, nepouštěj se do dvou naráz.
+    complete: Osm. Počítali jsme je z věže a po posledním jsme zatleskali. Potichu, jsme přece stráž. Tady je odměna a u našeho stolu máš od dneška místo.
+  two_lights:
+    name: Dvě světla
+    summary: Vraní oko se samo otáčí k severu. Prokop chce vědět, na co se dívá.
+    offer: Každý večer otočím světlo k moři a každé ráno svítí na sever. Tam stojí Černá Hláska a prý už zase hoří. Dojdi k ní, pořádně se rozhlédni a pak se podívej do mé čočky. Jestli si ta dvě světla povídají, potřebuju svědka.
+    progress: Nejdřív Černá Hláska v Popelavé pustině, pak čočka u paty majáku. Kámen U Hlásky ti ušetří kus cesty.
+    complete: Krátce, dlouze, krátce. To není porucha, to je pozdrav! Děd měl pravdu. Čtyřicet let hlídám maják a teprve dneska vím, že hlídám půlku rozhovoru.
+    obj:
+      a: Dojdi k Černé Hlásce
+      b: Podívej se do čočky majáku
+contract:
+  vole_fields:
+    name: Norníci v obilí
+    summary: Norníci si z polí udělali spíž. Sedláci by si rádi nechali aspoň slámu.
+  hide_market:
+    name: Kůže pro loděnici
+    summary: Loděnice vykupuje luhové kůže. Na plachty, na boty i na záplaty.
+  orchard_watch:
+    name: Ticho v sadech
+    summary: Zářečí chce letos jablka i sklidit. Vosy jsou proti.
+  stray_bulls:
+    name: Býci bez pána
+    summary: Býci si stoupají do cesty vozům. Vůz ustoupit neumí, býk nechce.
+  rampart_boars:
+    name: Kanci u hradeb
+    summary: Stráž platí za každého kance, který přestane podrývat hradbu.

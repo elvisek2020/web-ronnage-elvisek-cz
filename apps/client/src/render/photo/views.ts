@@ -4,6 +4,9 @@
  * the heading convention (0 = +z/south, 90 = +x/east, 180 = north, 270 = west), `tilt` = degrees
  * the camera looks down, `time` 0–1 (0 = midnight). Changing a preset changes the judged shot:
  * only adjust when the world moved, and say so in the review.
+ *
+ * M6.3 (docs/milestones/M6.3.md §12): fifteen views of Kotvín and the coast; `kotvin_aerial` is the
+ * budget view. Owner of the new ones: W4.
  */
 import type { WeatherKind } from '@ronnage/content-schema';
 
@@ -21,8 +24,13 @@ export interface PhotoView {
   readonly time: number;
   readonly weather?: WeatherKind;
   readonly figure?: 'walk' | 'idle' | 'run' | 'none';
+  /** M6.3: a walking or running figure moves on the spot, so the shot does not depend on load time. */
+  readonly hold?: boolean;
   readonly ui?: 'atlas';
 }
+
+/** Extent of the photo zone `zone.greenhollow` (m): the clamp of `x` and `z` in the URL. */
+export const PHOTO_ZONE_SIZE_M = { width: 1024, depth: 1536 } as const;
 
 export const PHOTO_VIEWS = {
   lipovec_noon: {
@@ -125,6 +133,162 @@ export const PHOTO_VIEWS = {
     subject: 'World atlas UI: painted map of the whole 1 km world with regions, roads, waystones',
     x: 512,
     z: 512,
+    look: 180,
+    tilt: 60,
+    dist: 400,
+    time: 0.5,
+    ui: 'atlas',
+  },
+  // --- M6.3 (docs/milestones/M6.3.md §12) ---
+  kotvin_vista: {
+    subject: 'From the pass: town, bay and horizon, the lighthouse on the left',
+    x: 520,
+    z: 1290,
+    look: 0,
+    tilt: 14,
+    dist: 230,
+    time: 0.68,
+  },
+  kotvin_arrival: {
+    subject: 'What a player sees first after the stone: anchor fountain, flower cart, stalls, inn',
+    x: 511,
+    z: 1303,
+    h: 1.6,
+    look: 70,
+    tilt: 14,
+    dist: 13,
+    fov: 55,
+    time: 0.62,
+    figure: 'idle',
+  },
+  kotvin_market: {
+    subject: 'The square: town hall with its clock tower, anchor, stalls, waystone',
+    x: 520,
+    z: 1306,
+    look: 200,
+    tilt: 16,
+    dist: 34,
+    time: 0.5,
+  },
+  kotvin_street: {
+    subject: 'Dense street behind the north gate: jetties, signs, house fronts',
+    x: 520,
+    z: 1262,
+    h: 1.6,
+    look: 0,
+    tilt: 5,
+    dist: 7,
+    fov: 55,
+    time: 0.42,
+    figure: 'walk',
+    hold: true,
+  },
+  kotvin_lane: {
+    subject: 'Rybí: a narrow lane between two rows of fronts, light and shadow, the sea at its end',
+    x: 559,
+    z: 1330,
+    h: 1.6,
+    look: 0,
+    tilt: 6,
+    dist: 8,
+    fov: 55,
+    time: 0.42,
+    figure: 'walk',
+    hold: true,
+  },
+  kotvin_harbor_sunset: {
+    subject:
+      'The harbour at sunset: peach sky in the water, the path of the sun, first lamps and windows',
+    x: 545,
+    z: 1411,
+    look: 255,
+    tilt: 6.5,
+    dist: 37,
+    // Art review, round 3: towards the sun, 5° above the ridge (was 0.7, looking away from it).
+    time: 0.728,
+  },
+  kotvin_harbor_night: {
+    subject: 'Night harbour: lit windows, lamps, reflections',
+    x: 540,
+    z: 1396,
+    look: 215,
+    tilt: 12,
+    dist: 60,
+    time: 0.02,
+  },
+  kotvin_smithy: {
+    subject: 'Smithy with the forge fire at dusk',
+    x: 499.5,
+    z: 1318.5,
+    h: 1.5,
+    look: 270,
+    tilt: 12,
+    dist: 14,
+    time: 0.79,
+  },
+  kotvin_temple: {
+    subject: 'Temple and its lantern garden in the morning',
+    x: 466,
+    z: 1292,
+    h: 7.4,
+    look: 235,
+    tilt: 7,
+    dist: 27,
+    time: 0.35,
+  },
+  kotvin_aerial: {
+    subject: 'The whole walled town from above, no grid look (budget view)',
+    x: 524,
+    z: 1316,
+    look: 160,
+    tilt: 42,
+    dist: 230,
+    time: 0.55,
+  },
+  kotvin_bridge: {
+    subject: 'Stone bridge over the Stříbrnice, river gate and walls',
+    x: 632,
+    z: 1308,
+    look: 270,
+    tilt: 9,
+    dist: 42,
+    time: 0.62,
+  },
+  raven_beacon: {
+    subject: 'Lighthouse with its beam in the rain, waves below the rock',
+    x: 704,
+    z: 1438,
+    h: 11,
+    look: 26,
+    tilt: 5,
+    dist: 66,
+    time: 0.752,
+    weather: 'rain',
+  },
+  silver_falls: {
+    subject: 'Waterfall from the border ridge, the source of the Stříbrnice',
+    x: 640,
+    z: 1074,
+    look: 180,
+    tilt: 8,
+    dist: 45,
+    time: 0.45,
+  },
+  sea_horizon: {
+    subject: 'End of the pier: open sea, far islands, no edge or seam',
+    x: 516,
+    z: 1438,
+    h: 1.6,
+    look: 0,
+    tilt: 4,
+    dist: 9,
+    time: 0.3,
+    figure: 'idle',
+  },
+  atlas_south: {
+    subject: 'World atlas UI in 2:3 with the coast',
+    x: 520,
+    z: 1300,
     look: 180,
     tilt: 60,
     dist: 400,

@@ -14,7 +14,7 @@ import {
 } from './fake-assets';
 import { MASONRY_COLORS, TRIM_BANDS } from './masonry';
 import { setWorldCover } from '../world-cover';
-import { createPropLayer, type StallGoods } from './prop-layer';
+import { createPropLayer, PROP_VIEW_SHARE, type StallGoods } from './prop-layer';
 import { GATE_POST_M } from './prop-placement';
 
 const scene = tinyScene();
@@ -563,6 +563,37 @@ describe('createPropLayer roof fade (M4.3.1 §5.4)', () => {
     expect(roofs(layer).every((material) => material.opacity === 1 && !material.transparent)).toBe(
       true,
     );
+  });
+});
+
+describe('createPropLayer view distance (M6.3)', () => {
+  const anyVisible = (root: Object3D, name: string) =>
+    root.children.some((child) => child.name === name && child.visible);
+
+  it('draws no model whose nearest prop is out of view, GLB or procedural', async () => {
+    const registry = fakeRegistry(allWorldModels(), ALL_WORLD_TEXTURES);
+    const layer = createPropLayer(scene, () => 0, { registry, visuals: fakeWorldVisuals() });
+    const view = 1000 * PROP_VIEW_SHARE;
+    const near = new Vector3(0, 10, 0);
+    const far = new Vector3(0, 10, view + 300);
+    layer.setQuality({ ...HIGH, landmarkViewM: 1000 });
+    await layer.settled();
+    layer.updateView(near, near);
+    expect(anyVisible(layer.group, 'props:glb:house')).toBe(true);
+    layer.updateView(far, far);
+    expect(anyVisible(layer.group, 'props:glb:house')).toBe(false);
+    expect(proceduralVisible(layer.group, 'house')).toEqual([false]);
+    // The preset without models: procedural props follow the same rule.
+    layer.setQuality({ ...LOW, landmarkViewM: 1000 });
+    layer.updateView(far, far);
+    expect(proceduralVisible(layer.group, 'house')).toEqual([false]);
+    layer.updateView(near, near);
+    expect(proceduralVisible(layer.group, 'house')).toEqual([true]);
+    // Without a view distance everything stays drawn.
+    layer.setQuality(HIGH);
+    layer.updateView(far, far);
+    expect(anyVisible(layer.group, 'props:glb:house')).toBe(true);
+    layer.dispose();
   });
 });
 

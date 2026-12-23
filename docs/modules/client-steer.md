@@ -18,13 +18,13 @@ klik naopak zruší klávesy.
 
 ## Ovládání
 
-| Klávesa (výchozí)      | Akce v registru (`input/keymap.ts`) | Co dělá                                                          |
-| ---------------------- | ----------------------------------- | ---------------------------------------------------------------- |
-| `W` / `S`              | `move_forward` / `move_back`        | dopředu ve směru pohledu kamery / dozadu (ke kameře)             |
-| `A` / `D`              | `move_left` / `move_right`          | úkrok doleva / doprava; kombinace dávají úhlopříčky              |
-| `X` (dříve `S`)        | `stop`                              | zastavit (klik i klávesy)                                        |
-| `R`                    | `run_toggle`                        | běh a chůze, platí i pro klávesy (`run_factor`, bojová prodleva) |
-| `Q`/`E` a nově `←`/`→` | `camera_left` / `camera_right`      | otáčení kamery                                                   |
+| Klávesa (výchozí)                    | Akce v registru (`input/keymap.ts`) | Co dělá                                                          |
+| ------------------------------------ | ----------------------------------- | ---------------------------------------------------------------- |
+| `W` / `S`                            | `move_forward` / `move_back`        | dopředu ve směru pohledu kamery / dozadu (ke kameře)             |
+| `A` / `D`                            | `move_left` / `move_right`          | úkrok doleva / doprava; kombinace dávají úhlopříčky              |
+| `X` (dříve `S`)                      | `stop`                              | zastavit (klik i klávesy)                                        |
+| `R`                                  | `run_toggle`                        | běh a chůze, platí i pro klávesy (`run_factor`, bojová prodleva) |
+| `←`/`→` (do 20261223.1845 i `Q`/`E`) | `camera_left` / `camera_right`      | otáčení kamery                                                   |
 
 Všechny klávesy jdou přenastavit (nastavení → Ovládání). Protilehlé klávesy se ruší (`W`+`S` =
 stát). Puštění všech kláves postavu zastaví. Klávesy nefungují v textovém poli, s otevřeným
@@ -80,7 +80,8 @@ cos yaw) · d`), světový směr jako `PlayerState.heading` (0 = +Z, π/2 = +X).
   znovu až po puštění kláves). Po odeslání vstání (`standPending`) se řízení hned zapne a držené
   klávesy začnou nový záměr (server vstane dřív, než záměr zpracuje). Server záměr vsedě odmítne
   i sám (`move_rejected immobile` s `error.sit_stand_first`, heartbeat odmítnutého `seq` nic).
-- Klik do terénu, klik do minimapy, útok a `stop`: když klávesy právě řídí, klient nejdřív pošle
+- Klik do terénu, klik do atlasu v super režimu ([ADR 0061](../adr/0061-maps-for-looking.md); klik do minimapy jen otevře
+  atlas), útok a `stop`: když klávesy právě řídí, klient nejdřív pošle
   `steer {angle: null}` (nový `seq`), pak teprve svůj záměr; server obojí zpracuje ve stejném ticku
   v pořadí. Klávesy se pak ignorují, dokud se sada držených kláves nezmění
   (`suppressUntilKeysChange`), takže držené `W` při kliku nevyhraje nad klikem.

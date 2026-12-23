@@ -1,0 +1,18 @@
+# M4.17 (docs/milestones/M4.17.md §2 W8): every node carries the same rows (`*hub`).
+id: dialogue.trader_salomena
+start:
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.trader_salomena.first
+    options: &hub
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_goods }
+      - { id: salt, kind: goto, node: salt, text_key: npc_text.trader_salomena.q_salt }
+      - { id: stone, kind: goto, node: stone, text_key: npc_text.trader_salomena.q_stone }
+      - { id: night, kind: goto, node: night, text_key: npc_text.trader_salomena.q_night }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.trader_salomena.again, options: *hub }
+  salt: { text_key: npc_text.trader_salomena.a_salt, options: *hub }
+  night: { text_key: npc_text.trader_salomena.a_night, options: *hub }
+  stone: { text_key: npc_text.trader_salomena.a_stone, options: *hub }

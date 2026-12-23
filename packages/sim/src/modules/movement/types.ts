@@ -47,8 +47,11 @@ export interface SteerPayload {
  */
 export type SteerEndReason = 'released' | 'expired' | 'immobile' | 'superseded';
 
-/** M6.2: why `teleport` moved an entity (`movement.teleported.reason`). */
-export type TeleportReason = 'travel' | 'respawn';
+/**
+ * M6.2: why `teleport` moved an entity (`movement.teleported.reason`). M4.17: `jump` = staff travel
+ * (`travel.jump`).
+ */
+export type TeleportReason = 'travel' | 'respawn' | 'jump';
 
 /** M4.6: steering state of one entity as the server projects it (`steer_ack`). */
 export interface SteerState {

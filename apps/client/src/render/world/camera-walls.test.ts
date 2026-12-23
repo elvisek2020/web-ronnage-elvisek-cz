@@ -47,6 +47,13 @@ describe('camera walls (M4.14)', () => {
     expect(hit(45.4)).toBeCloseTo(9.25, 5);
   });
 
+  it('M6.3: leaves the town to the fade of its buildings', () => {
+    const props = (['town_house', 'inn', 'town_wall', 'round_tower', 'town_gate'] as const).map(
+      (model) => prop(model),
+    );
+    expect(cameraWallsOf({ props }, flat)).toHaveLength(0);
+  });
+
   it('measures the entry distance, also of a turned box', () => {
     const [wall] = cameraWallsOf({ props: [prop('wall', { width: 12, depth: 1 })] }, flat);
     expect(wallDistance(wall!, 50, 40, 0, 1, 30)).toBeCloseTo(9.5);

@@ -12,6 +12,11 @@ export const TRAVEL_COMMANDS = {
    * `cancelled` (takeover, disconnect linger, maintenance drain). No-op without a channel.
    */
   cancel: 'travel.cancel',
+  /**
+   * M4.17 (ADR 0062): trusted room command (actor null), payload `{entity, to}`: staff travel. Lands
+   * beside the stone at once: no channel, no cooldown, no discovery, also in combat.
+   */
+  jump: 'travel.jump',
 } as const;
 
 /** Payload of `travel.start` = the validated protocol message without `seq`. */
@@ -23,6 +28,28 @@ export interface TravelStartPayload {
 export interface TravelCancelPayload {
   entity: number;
 }
+
+/** M4.17: payload of `travel.jump`. */
+export interface TravelJumpPayload {
+  entity: number;
+  to: string;
+}
+
+/** M4.17: `CommandResult.reason` codes of `travel.jump`, in check order. */
+export const TRAVEL_JUMP_ERRORS = {
+  /** An actor: clients never send this command. */
+  forbidden: 'forbidden',
+  invalid_payload: 'invalid_payload',
+  /** No such player character in a known zone. */
+  not_found: 'not_found',
+  /** `balance.world` missing (travel off). */
+  disabled: 'disabled',
+  /** No waystone `to` in the zone of the character. */
+  unknown: 'unknown',
+  dead: 'dead',
+  /** No free ground at the stone. */
+  blocked: 'blocked',
+} as const;
 
 /**
  * `CommandResult.reason` codes of `travel.start`, in check order (M6.2.md §6.3). The server maps

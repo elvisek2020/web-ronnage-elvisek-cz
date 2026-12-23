@@ -16,8 +16,9 @@
  * M4.13 also: the nameplate above every waystone (render/waystone-labels.ts) at the end of the file.
  */
 
-.travel-panel {
-  --travel-glow: #4fe3d2;
+/* M6.3: the place of the panel in the right column; as high as the panel, so the tracked quests follow it.
+   The panel asks the column for its height (`@container hud-right` below). */
+.travel-slot {
   /* Bottom cluster: its bottom gap (8 px more while stacked), bar, vitals row and 10 px of air. */
   --travel-cluster: calc(
     40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) +
@@ -26,8 +27,8 @@
   --travel-room: calc(
     100vh / var(--ui-scale, 1) - var(--topright-bottom, 250px) - var(--travel-cluster)
   );
-  /* M4.13: 1px where all nine stones and the hint fit, 0px in a shorter column (1280 × 720): there
-     the hint goes and the rows get lower, so the nine stones still fit without scrolling. */
+  /* M4.13: 1px where all stones and the hint fit, 0px in a shorter column (1280 × 720): there the
+     hint goes and the rows get lower. */
   --travel-roomy: clamp(0px, calc((var(--travel-room) - 430px) * 1000), 1px);
   --travel-row-y: calc(2px + var(--travel-roomy) * 2);
   --travel-row-x: 7px;
@@ -35,6 +36,20 @@
   position: relative;
   display: flex;
   flex: 0 1 auto;
+  align-items: flex-start;
+  justify-content: flex-end;
+  width: 300px;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.travel-slot:has(> .travel-panel[hidden]) {
+  display: none;
+}
+
+.travel-panel {
+  --travel-glow: #4fe3d2;
+  display: flex;
   flex-direction: column;
   gap: 0.45em;
   width: 184px;
@@ -57,6 +72,7 @@
     0 0 0 1px rgb(0 0 0 / 50%),
     0 0 24px rgb(79 227 210 / 18%),
     0 10px 24px rgb(0 0 0 / 50%);
+  box-sizing: border-box;
   color: var(--hud-fg, #e9e4d8);
   font-size: 13px;
   pointer-events: auto;
@@ -81,6 +97,18 @@
   margin: 0;
   clip-path: none;
   white-space: normal;
+}
+
+/* M6.3: hardly any room (1280 × 720 at UI scale 1.4): every pixel belongs to the stones. The map has
+   its key and its button right below, in the window buttons. */
+@container hud-right (height < 226px) {
+  .travel-panel__map {
+    display: none;
+  }
+
+  .travel-panel__list {
+    min-height: 0;
+  }
 }
 
 /* M6: traders stand by the stones; the panel would look out from behind their windows. */
@@ -129,7 +157,7 @@
 }
 
 /* "Cestovní kámen · " before the name. In the 184 px column with little height (`--travel-roomy` 0)
-   only the name shows (one line, which the ninth stone needs); screen readers still read the rest. */
+   only the name shows (one line); screen readers still read the rest. */
 .travel-panel__kind {
   display: inline-block;
   max-width: max(1px, calc(var(--travel-roomy) * 1000));
@@ -155,12 +183,36 @@
   overflow: hidden;
 }
 
+.travel-panel__cooldown[hidden],
+.travel-panel__hint[hidden],
+.travel-panel__names[hidden] {
+  display: none;
+}
+
 .travel-panel__cooldown {
+  flex: none;
+}
+
+.travel-panel__cooldown-text {
+  margin: 0 0 4px;
   color: #f3dc9a;
 }
 
-.travel-panel__cooldown[hidden] {
-  display: none;
+/* M6.3: how far the stones have recharged. */
+.travel-panel__charge {
+  display: block;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 12%);
+}
+
+.travel-panel__charge-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #12807a, var(--travel-glow));
+  transform-origin: left center;
+  transition: transform 0.25s linear;
 }
 
 /* M4.13: the stones scroll, the title and the map button stay in view (the panel itself scrolls only
@@ -170,7 +222,7 @@
   flex: 0 1 auto;
   flex-direction: column;
   gap: calc(2px + var(--travel-roomy) * 1.25);
-  min-height: 6.5em;
+  min-height: 3.2em;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -178,8 +230,6 @@
   scrollbar-width: thin;
 }
 
-/* All three kinds of rows have the same box: the padding here is the one of `.travel-panel__go` plus
-   its border. */
 .travel-panel__stone {
   display: flex;
   flex: none;
@@ -187,20 +237,63 @@
   gap: 0 0.5em;
   align-items: baseline;
   justify-content: space-between;
-  padding: calc(var(--travel-row-y) + 1px) calc(var(--travel-row-x) + 1px);
   border-left: 3px solid rgb(139 138 134 / 50%);
   border-radius: 3px;
   background: rgb(255 255 255 / 3%);
 }
 
-.travel-panel__stone--here {
-  border-left-color: #fff6c8;
+/* M6.3: the stones still to be found are one quiet row; a click lists their names. */
+.travel-panel__stone--unknown {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+}
+
+.travel-panel__more {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--travel-row-y) var(--travel-row-x);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: #c4bdae;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.travel-panel__more::after {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-right: 3px;
+  border-right: 1.5px solid currentcolor;
+  border-bottom: 1.5px solid currentcolor;
+  content: '';
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.travel-panel__more[aria-expanded='true']::after {
+  transform: translateY(1px) rotate(225deg);
+}
+
+.travel-panel__more:hover,
+.travel-panel__more:focus-visible {
+  outline: none;
+  color: #e9fbf8;
   background: rgb(79 227 210 / 10%);
 }
 
-.travel-panel__stone--unknown {
+.travel-panel__names {
+  margin: 0;
+  padding: 0 var(--travel-row-x) var(--travel-row-y) calc(var(--travel-row-x) + 8px);
   color: var(--hud-muted, #a9a294);
-  opacity: 0.75;
+  font-size: 0.92em;
+  line-height: 1.45;
+  list-style: none;
 }
 
 .travel-panel__stone--travel {
@@ -235,9 +328,14 @@
   box-shadow: 0 0 14px rgb(79 227 210 / 40%);
 }
 
+/* While the stones recharge the target stays readable: only the glow and the pointer go. */
 .travel-panel__go:disabled {
+  background: rgb(79 227 210 / 8%);
   cursor: default;
-  opacity: 0.5;
+}
+
+.travel-panel__go:disabled .travel-panel__levels {
+  color: #f3dc9a;
 }
 
 .travel-panel__name {
@@ -245,8 +343,7 @@
   white-space: nowrap;
 }
 
-.travel-panel__levels,
-.travel-panel__state {
+.travel-panel__levels {
   color: var(--hud-muted, #a9a294);
   font-size: 0.85em;
   white-space: nowrap;

@@ -44,7 +44,7 @@ Commands:
         [--bbox x0,z0,x1,z1]
         player position heat map in 8 m cells summed over the range (default: last ${DEFAULT_HEAT_SINCE_DAYS} days,
         all zones, grid). grid = one character per cell (north up, ramp "${HEAT_GRID_RAMP}") over the
-        bounding box of the cells with samples only (a 1024 m zone has up to 128 x 128 cells),
+        bounding box of the cells with samples only (the 1024 x 1536 m zone has up to 128 x 192 cells),
         csv = zone_id,cell_x,cell_z,x_m,z_m,samples, json = array; --top N = only the N busiest cells;
         --bbox = only cells whose centre lies in the rectangle (metres, e.g. 0,0,256,256 = the valley).
   stats [--json]                     rows, oldest and newest hour bucket

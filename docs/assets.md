@@ -90,14 +90,14 @@ Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `pa
 projektu místo stažení) a licenci `LicenseRef-RonnAge` (práva vyhrazena, jen pro `own: true`): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
 ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
 „Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
-první vstup. Stav M6.1: 154 ikon, 994 kB (127 předmětů, 16 dovedností a akcí, 11 pro rozhraní).
+první vstup. Stav M6.3: 156 ikon, 1 MB (129 předmětů, 16 dovedností a akcí, 11 pro rozhraní).
 
 **Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
 souboru = id bez předpony (`npc.smith_radim` → `smith_radim.png` → `asset.portrait_smith_radim`,
 `game/portraits/smith_radim.webp`), 480 × 640 px nebo větší ve stejném poměru, nejvýš 90 kB. Vlastní balíček
 `ronnage_painted_portraits`, taky `own: true` s `LicenseRef-RonnAge` (stejně jako `ronnage_window_textures`,
 povrchy oken). Klient je hledá podle id NPC (`npc/portraits.ts`), bez portrétu ukáže znak role.
-Stav M6.1: 24 portrétů, 1,6 MB.
+Stav: 37 portrétů, 2,4 MB (M6, M6.1 a třináct lidí Kotvína z M6.3).
 
 ## Typy receptů (`process.type`)
 

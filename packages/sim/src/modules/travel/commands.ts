@@ -3,30 +3,33 @@ import { z } from 'zod';
 import type { CommandHandler, CommandResult } from '../../core';
 import { stopAutoAttack } from '../combat';
 import { discoveriesOf } from '../discovery';
-import { stopMoving, stopSteering } from '../movement';
+import { stopMoving, stopSteering, teleport } from '../movement';
 import { Player } from '../presence';
-import { isSitting } from '../rest';
+import { isSitting, standUp } from '../rest';
 import { cancelCast } from '../skills';
 import { Position } from '../spatial';
 import { Dead, Health, isInCombat } from '../vitals';
 import { TravelChannel, TravelCooldown } from './components';
-import { interruptChannel, nearestKnownStone, zoneOf } from './helpers';
+import { interruptChannel, landingAt, nearestKnownStone, zoneOf } from './helpers';
 import {
   TRAVEL_COMMANDS,
   TRAVEL_ERRORS,
+  TRAVEL_JUMP_ERRORS,
   type TravelCancelPayload,
+  type TravelJumpPayload,
   type TravelStartPayload,
 } from './types';
 
 /** Strict like the protocol `waystone_travel` (without `seq`, which the server keeps). */
-const StartPayloadSchema = z.strictObject({
-  to: z
-    .string()
-    .min(1)
-    .max(WORLD_LIMITS.maxRefIdLength)
-    .regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/),
-});
-const CancelPayloadSchema = z.strictObject({ entity: z.number().int().min(1) });
+const StoneIdSchema = z
+  .string()
+  .min(1)
+  .max(WORLD_LIMITS.maxRefIdLength)
+  .regex(/^[a-z0-9]+(?:_[a-z0-9]+)*$/);
+const EntitySchema = z.number().int().min(1);
+const StartPayloadSchema = z.strictObject({ to: StoneIdSchema });
+const CancelPayloadSchema = z.strictObject({ entity: EntitySchema });
+const JumpPayloadSchema = z.strictObject({ entity: EntitySchema, to: StoneIdSchema });
 
 const reject = (reason: string): CommandResult => ({ ok: false, reason });
 
@@ -109,5 +112,42 @@ export const cancelCommand: CommandHandler<TravelCancelPayload> = {
     if (!parsed.success) return reject(TRAVEL_ERRORS.invalid_payload);
     interruptChannel(ctx, parsed.data.entity, 'cancelled');
     return { ok: true };
+  },
+};
+
+/**
+ * M4.17 `travel.jump` (trusted, actor null; docs/milestones/M4.17.md §M24, ADR 0062): staff travel to any
+ * stone of the zone. Checks = `TRAVEL_JUMP_ERRORS` order. Then, in this order: an own channel ends
+ * (`cancelled`), the cast (`moved`), auto-attack (`command`), and sitting (`action`) end, and
+ * `teleport(..., 'jump')` lands on the ring of an ordinary trip (it stops path and steering itself).
+ * Reads and sets no cooldown, asks for no discovery and no peace; the stone is then found by the
+ * ordinary scan of `discovery`.
+ */
+export const jumpCommand: CommandHandler<TravelJumpPayload> = {
+  type: TRAVEL_COMMANDS.jump,
+  handle(command, ctx) {
+    if (command.actor !== null) return reject(TRAVEL_JUMP_ERRORS.forbidden);
+    const parsed = JumpPayloadSchema.safeParse(command.payload);
+    if (!parsed.success) return reject(TRAVEL_JUMP_ERRORS.invalid_payload);
+    const { entity, to } = parsed.data;
+    const { world, content } = ctx;
+    const zone = world.exists(entity) ? zoneOf(ctx, entity) : undefined;
+    if (!zone || !world.has(entity, Player) || !world.has(entity, Position)) {
+      return reject(TRAVEL_JUMP_ERRORS.not_found);
+    }
+    const rules = content.balance.world;
+    if (!rules) return reject(TRAVEL_JUMP_ERRORS.disabled);
+    const stone = (zone.waystones ?? []).find((s) => s.id === to);
+    if (!stone) return reject(TRAVEL_JUMP_ERRORS.unknown);
+    if (world.has(entity, Dead)) return reject(TRAVEL_JUMP_ERRORS.dead);
+
+    interruptChannel(ctx, entity, 'cancelled');
+    cancelCast(ctx, entity, 'moved');
+    stopAutoAttack(ctx, entity, 'command');
+    standUp(ctx, entity, 'action');
+    const landing = landingAt(ctx, entity, zone, stone, rules.waystone_arrival_ring_m);
+    return teleport(ctx, entity, landing.x, landing.z, 'jump')
+      ? { ok: true }
+      : reject(TRAVEL_JUMP_ERRORS.blocked);
   },
 };

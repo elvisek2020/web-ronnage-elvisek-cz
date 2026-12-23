@@ -39,6 +39,7 @@ import {
   KEY_ACTIONS,
   KEY_SETS,
   keySet,
+  m416Bindings,
   isBindableCode,
   type ControlSectionId,
   type KeyActionId,
@@ -437,9 +438,10 @@ export function activeKeySet(bindings: KeyBindings): KeySetId | 'own' {
   return KEY_SETS.find(is) ?? 'own';
 }
 
-/** M4.16: some keys are in neither set, the player chose them: taking a set would lose them. */
+/** M4.16: some keys are in no set, the player chose them: taking a set would lose them. */
 export function hasOwnKeys(bindings: KeyBindings): boolean {
-  const sets = KEY_SETS.map((id) => keySet(id).bindings);
+  // The defaults of the release before count as untouched, too.
+  const sets = [...KEY_SETS.map((id) => keySet(id).bindings), m416Bindings()];
   return KEY_ACTION_IDS.some((action) =>
     sets.every((set) => !sameKeys(bindings[action], set[action])),
   );

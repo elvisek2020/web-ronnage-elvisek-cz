@@ -90,6 +90,21 @@ describe('TravelModel discoveries', () => {
   });
 });
 
+describe('TravelModel destinations (M6.3)', () => {
+  it('lists every other stone, those to travel to first', () => {
+    const m = model();
+    const ids = (here: string) => m.destinations(here).map(({ stone }) => stone.id);
+    const all = ZONE.waystones?.map((stone) => stone.id) ?? [];
+    expect(ids('lipovec')).toEqual(all.filter((id) => id !== 'lipovec'));
+    const last = all.at(-1) as string;
+    m.applyDiscoveries({ waystones: [last], landmarks: [] });
+    expect(ids('lipovec')[0]).toBe(last);
+    expect(m.destinations(last).map(({ known }) => known)).toEqual(
+      all.slice(1).map((_, index) => index === 0),
+    );
+  });
+});
+
 describe('TravelModel channel and cooldown', () => {
   it('starts, progresses and arrives; the arrival names the stone and starts the cooldown', () => {
     const m = model();
@@ -162,6 +177,10 @@ describe('TravelModel near stone and precheck', () => {
     expect(m.precheck('lipovec', 0)).toEqual({ key: 'error.travel_same' });
     expect(m.precheck('rakosna', 0)).toBeNull();
     m.applyTravelState({ to: null, castMs: 0, remainingMs: 0, cooldownMs: 30_500 }, 0);
+    // M6.3: the panel, the map and this check read one and the same rest.
+    expect(m.rest(0)).toEqual({ seconds: 31, share: 0 });
+    expect(m.rest(15_250)).toEqual({ seconds: 16, share: 0.5 });
+    expect(m.rest(30_500)).toBeNull();
     expect(m.precheck('rakosna', 0)).toEqual({
       key: 'error.travel_cooldown',
       params: { seconds: 31 },

@@ -1,11 +1,14 @@
 /**
  * Deterministic generator of the zone map `zone.greenhollow` ("Lipovské pomezí", 1024 × 1024 m
- * since M6.2): a Tiled map (content/maps/greenhollow.tmj), its tileset images and the height
+ * since M6.2, 1024 × 1536 m since M6.3): a Tiled map (content/maps/greenhollow.tmj), its tileset images and the height
  * field (greenhollow.height.png). The old valley window 0–256 m ("Zelená úžlabina") is drawn by
  * the M2–M5.1 pipeline below with its own constants (./layout, docs/milestones/M2.md §4.4) and
  * stays byte-identical except the three exceptions of docs/milestones/M6.2.md §3.1
  * (`applyValleyExceptions`); the nine new regions come from ./world (layout ./world-layout,
  * heights ./heights). File format: M2.md §4.2 (`TiledMapSchema` in @ronnage/content-build).
+ * M6.3 (docs/milestones/M6.3.md §4, ADR 0052): that whole pipeline is the frozen NORTH block; the
+ * strip z ≥ 1024 m comes from ./south (layout ./south-layout, ./south-town, heights
+ * ./south-heights), which gets copies and may touch the north only in the corridor of an open pass.
  * Editing conventions: docs/maps.md.
  *
  * Pure: the same seed gives byte-identical files (own seeded PRNG, own deflate encoder, no Date /
@@ -30,9 +33,11 @@ import {
   type GroundType,
   type PropModel,
 } from '@ronnage/content-schema';
-import { Canvas, COLS, distanceToSegment, expand, GROUND_INDEX, inRect, ROWS } from './canvas';
+import { Canvas, COLS, distanceToSegment, expand, GROUND_INDEX, inRect } from './canvas';
 import { zlibDeflate } from './deflate';
 import { buildHeights, HEIGHT_SAMPLES, type HeightResult } from './heights';
+import { extendSouth, type SouthResult } from './south';
+import { SOUTH_MOB_AREAS } from './south-layout';
 import {
   BEGINNER_AREA_NAME,
   BORDER_M,
@@ -90,6 +95,9 @@ import {
 
 export * from './layout';
 export * from './world-layout';
+export * from './south-layout';
+export * from './south-town';
+export { corridorDistance, type HeightSamples, type SouthResult } from './south';
 export { buildHeights, HEIGHT_SAMPLES, HEIGHT_SPACING_M, quadSlope, ROAD_GRADE } from './heights';
 export { biomeAtPoint, floodFrom, scatterFootprint, scatterLookup, type PropSpec } from './world';
 export { Canvas, COLS, ROWS } from './canvas';
@@ -105,12 +113,16 @@ export interface GeneratedMap {
   map: TiledMap;
   /** Every file to write under content/maps (the .tmj, the tileset PNGs, the height PNG). */
   files: GeneratedFile[];
-  /** M6.2: the final canvas (tests and tools read it; not written anywhere). */
+  /** M6.2: the final canvas (tests and tools read it; not written anywhere). M6.3: whole zone. */
   canvas: Canvas;
-  /** M6.2: heights, river and road profiles. */
+  /** M6.3: the frozen north block as the old pipeline drew it (2048 rows, before ./south). */
+  north: Canvas;
+  /** M6.2: heights, river and road profiles of the north block (257 × 257 samples). */
   heights: HeightResult;
-  /** M6.2: scatter instances, pocket count and props of the new regions. */
+  /** M6.2: scatter instances, pocket count and props of the north regions. */
   world: WorldPaintResult;
+  /** M6.3: the coast: the written height field (257 × 385), scatter and props of the south. */
+  south: SouthResult;
   /** M6.2: props removed from the valley window by the road extensions (§3.1 exception 2). */
   removedValleyProps: number;
 }
@@ -159,6 +171,9 @@ const TERRAIN_COLORS: Record<GroundType, Rgba> = {
   ash: [119, 114, 108, 255],
   ember: [150, 52, 26, 255],
   snow: [233, 238, 242, 255],
+  // M6.3.
+  field: [202, 170, 84, 255],
+  salt: [240, 236, 224, 255],
 };
 
 /** Editor colours of the biome tiles (display only). */
@@ -173,6 +188,9 @@ const BIOME_COLORS: Record<Biome, Rgba> = {
   highland: [160, 150, 130, 255],
   barrow_vale: [180, 190, 150, 255],
   ash_waste: [130, 90, 70, 255],
+  harbor_vale: [206, 196, 110, 255],
+  salt_flats: [214, 208, 186, 255],
+  crow_cliffs: [104, 116, 124, 255],
 };
 
 // --- old valley helpers (M2–M5.1) -----------------------------------------------------------------
@@ -214,7 +232,8 @@ export function generateGreenhollow(
   seed = DEFAULT_SEED,
   options: GenerateOptions = {},
 ): GeneratedMap {
-  const canvas = new Canvas();
+  const north = new Canvas();
+  const canvas = north;
   const props: PropSpec[] = [];
   const noiseSeed = hashInts(seed, 1);
 
@@ -240,13 +259,23 @@ export function generateGreenhollow(
   }
   props.push(...world.props);
 
-  const map = buildTiledMap(canvas, props, seed);
-  const json = `${JSON.stringify(sortKeys(map), null, 2)}\n`;
+  // M6.3: the frozen north is copied into the whole zone, then the coast is painted.
+  const south = extendSouth(north, heights, world, seed);
+  if (south.problems.length > 0 && !options.lenient) {
+    throw new Error(`map-gen coast checks failed:\n  ${south.problems.slice(0, 40).join('\n  ')}`);
+  }
+  props.push(...south.props);
+
+  const map = buildTiledMap(south.canvas, props, seed);
+  // One space per level: the props are most of the text (docs/maps.md, size of the file).
+  const json = `${JSON.stringify(sortKeys(map), null, 1)}\n`;
   return {
     map,
-    canvas,
+    canvas: south.canvas,
+    north,
     heights,
     world,
+    south,
     removedValleyProps,
     files: [
       { path: MAP_FILE, contents: new TextEncoder().encode(json) },
@@ -255,7 +284,7 @@ export function generateGreenhollow(
       { path: BIOME_IMAGE, contents: biomeTilesetImage() },
       {
         path: HEIGHT_IMAGE,
-        contents: encodeGrey16Png(HEIGHT_SAMPLES, HEIGHT_SAMPLES, heights.samples),
+        contents: encodeGrey16Png(HEIGHT_SAMPLES, south.field.rows, south.field.samples),
       },
     ],
   };
@@ -852,9 +881,10 @@ function encodeLayer(gids: Uint32Array): string {
 }
 
 function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMap {
-  const groundGids = new Uint32Array(COLS * ROWS);
-  const collisionGids = new Uint32Array(COLS * ROWS);
-  const biomeGids = new Uint32Array(COLS * ROWS);
+  const { rows } = canvas;
+  const groundGids = new Uint32Array(COLS * rows);
+  const collisionGids = new Uint32Array(COLS * rows);
+  const biomeGids = new Uint32Array(COLS * rows);
   for (let i = 0; i < groundGids.length; i++) {
     groundGids[i] = TERRAIN_FIRST_GID + (canvas.ground[i] as number);
     collisionGids[i] = canvas.blocked[i] ? COLLISION_GID : 0;
@@ -877,21 +907,29 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
       visible: true,
     },
   ];
-  const areaObjects: TiledObject[] = [...MOB_AREAS, ...WORLD_MOB_AREAS].map(({ name, area }) => ({
-    id: nextObjectId++,
-    name,
-    type: 'mob_area',
-    x: px(area.x0),
-    y: px(area.z0),
-    width: px(area.x1 - area.x0),
-    height: px(area.z1 - area.z0),
-    rotation: 0,
-    visible: true,
-  }));
+  const areaObjects: TiledObject[] = [...MOB_AREAS, ...WORLD_MOB_AREAS, ...SOUTH_MOB_AREAS].map(
+    ({ name, area }) => ({
+      id: nextObjectId++,
+      name,
+      type: 'mob_area',
+      x: px(area.x0),
+      y: px(area.z0),
+      width: px(area.x1 - area.x0),
+      height: px(area.z1 - area.z0),
+      rotation: 0,
+      visible: true,
+    }),
+  );
   const propObjects: TiledObject[] = props.map((prop) => {
     const properties: TiledProperty[] = [];
     if (prop.labelKey !== undefined) {
       properties.push({ name: TILED_PROP_PROPERTIES.label, type: 'string', value: prop.labelKey });
+    }
+    if (prop.style !== undefined) {
+      properties.push({ name: TILED_PROP_PROPERTIES.style, type: 'string', value: prop.style });
+    }
+    if (prop.storeys !== undefined) {
+      properties.push({ name: TILED_PROP_PROPERTIES.storeys, type: 'int', value: prop.storeys });
     }
     if (prop.rotationDeg)
       properties.push(floatProperty(TILED_PROP_PROPERTIES.rotation, prop.rotationDeg));
@@ -943,7 +981,7 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
     name,
     type: 'tilelayer' as const,
     width: COLS,
-    height: ROWS,
+    height: rows,
     x: 0,
     y: 0,
     opacity: 1,
@@ -974,7 +1012,7 @@ function buildTiledMap(canvas: Canvas, props: PropSpec[], seed: number): TiledMa
     infinite: false,
     compressionlevel: -1,
     width: COLS,
-    height: ROWS,
+    height: rows,
     tilewidth: TILE_PX,
     tileheight: TILE_PX,
     nextlayerid: 7,

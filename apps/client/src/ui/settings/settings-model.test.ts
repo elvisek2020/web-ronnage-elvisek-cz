@@ -132,9 +132,9 @@ describe('keyOverviewModel (M4.15)', () => {
       cap: false,
       codes: [],
     });
-    const left = rows.find((row) => row.codes.includes('KeyQ'));
+    const left = rows.find((row) => row.codes.includes('ArrowLeft'));
     expect(left?.keysKey).toBeNull();
-    expect(left?.codes).toEqual(['KeyQ', 'ArrowLeft']);
+    expect(left?.codes).toEqual(['ArrowLeft']);
   });
 
   it('follows a rebinding and leaves out empty slots', () => {

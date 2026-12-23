@@ -127,7 +127,8 @@ srážky za rozdíl úrovní, na stropu propadne jako u zabití, ale dokončení
 - `content/quests/rules.yaml` (limity, vzdálenosti, časy, denní zakázky) a ostatní soubory složky; schéma
   `packages/content-schema/src/quests.ts`. Nový úkol, tabule nebo předmět je jen YAML.
 - Pravidla odměn hlídá `tools/sim-runner/src/quest-economy.test.ts` nad skutečným obsahem: podíl XP z úkolů
-  na úroveň 10–75 % a celkem 30–45 %, XP jednoho úkolu proti `xp_to_next`, zlaťáky do 30 % a lektvary do
+  vnitrozemí na úroveň 10–75 %, spolu s úkoly pobřeží (M6.3) nejvýš 80 % (na 5. úrovni už je 77 %, tam žádné další XP
+  nepřidávej) a celkem 30–45 %, XP jednoho úkolu proti `xp_to_next`, zlaťáky do 30 % a lektvary do
   20 % příjmu úrovně, zboží aspoň za 1,25násobek výkupu, výběr odměny nikdy horší než obchod.
 
 ## Testy

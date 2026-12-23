@@ -97,13 +97,41 @@ export function toneMap(
   }
 }
 
+/** Inverse of `rrtAndOdtFit` (positive root of the quadratic), `y` in [0, 1). */
+function rrtAndOdtInverse(y: number): number {
+  const a = 1 - 0.983729 * y;
+  const b = 0.0245786 - 0.432951 * y;
+  const c = -(0.000090537 + 0.238081 * y);
+  return (-b + Math.sqrt(b * b - 4 * a * c)) / (2 * a);
+}
+
+/**
+ * M6.3: the closed inverse of `acesFilmic`. The Newton iteration below never settled for some
+ * saturated blues near the cap (horizon × fog tint of the coast at 7 in the morning): the horizon
+ * jumped to a blue of 50 and painted sea, haze and bloom violet. `t` is clamped by the caller.
+ */
+function inverseAces(t: Readonly<Rgb>, exposure: number, out: Rgb): Rgb {
+  // Inverse of ACESOutputMat, the fit, inverse of ACESInputMat (rows, applied as M * v).
+  const fit = (v: number) => rrtAndOdtInverse(Math.min(Math.max(v, 0), INVERSE_TARGET_MAX));
+  const r = fit(0.64303825 * t[0] + 0.31118675 * t[1] + 0.04577546 * t[2]);
+  const g = fit(0.05926869 * t[0] + 0.93143649 * t[1] + 0.00929492 * t[2]);
+  const b = fit(0.0059619 * t[0] + 0.06392902 * t[1] + 0.93011838 * t[2]);
+  const s = 0.6 / exposure;
+  // Colours outside the gamut of the mapper would need negative light: the nearest without it.
+  out[0] = Math.max((1.76474097 * r - 0.67577768 * g - 0.08896329 * b) * s, 1e-7);
+  out[1] = Math.max((-0.14702785 * r + 1.16025151 * g - 0.01322366 * b) * s, 1e-7);
+  out[2] = Math.max((-0.03633683 * r - 0.16243644 * g + 1.19877327 * b) * s, 1e-7);
+  return out;
+}
+
 const scratch: Rgb = [0, 0, 0];
 const probe: Rgb = [0, 0, 0];
 const probeOut: Rgb = [0, 0, 0];
 
 /**
  * Scene (HDR, linear) value that `toneMap(name, ·, exposure)` maps to `target` (linear display
- * value, clamped to [INVERSE_TARGET_MIN, INVERSE_TARGET_MAX]). Diagonal Newton iteration with a
+ * value, clamped to [INVERSE_TARGET_MIN, INVERSE_TARGET_MAX]). ACES has a closed inverse
+ * (`inverseAces`); the others use a diagonal Newton iteration with a
  * numeric derivative per channel: the tone mappers are monotone and nearly diagonal (Neutral's
  * shared black offset couples the channels a little), so it converges in a few steps (tested to
  * about 1 % for the authored range).
@@ -120,6 +148,7 @@ export function inverseToneMap(
     Math.min(Math.max(target[1], INVERSE_TARGET_MIN), INVERSE_TARGET_MAX),
     Math.min(Math.max(target[2], INVERSE_TARGET_MIN), INVERSE_TARGET_MAX),
   ];
+  if (name === 'aces') return inverseAces(t, e, out);
   out[0] = t[0] / e;
   out[1] = t[1] / e;
   out[2] = t[2] / e;

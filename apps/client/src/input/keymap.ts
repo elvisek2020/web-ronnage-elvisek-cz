@@ -58,6 +58,11 @@
  * is F and Space, `attack` has no key of its own (slot 1 of the bar or a click), `inventory` has B as
  * its second key. G, O, P, U and N stay free. The set before it is `CLASSIC_KEYS` („Původní klávesy“);
  * settings v7 moves untouched old defaults (`migrateBindingsToV7`).
+ *
+ * 20261223.2200 (the owner's own set, ADR 0055 addendum): `attack` has E, the camera turns with the arrows
+ * only, `inventory` has I only and the minimap zooms with the numeric keypad. The defaults of the release
+ * before are `M416_DEFAULTS`; stored keys stay as they are (no migration), the button „Výchozí klávesy“
+ * gives the new set.
  */
 
 /** Sections of the controls list (`ui.controls.section_<id>`), in display order. */
@@ -150,7 +155,7 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('run_hold', 'movement', 'hold', [null, null]),
   action('run_toggle', 'movement', 'press', ['KeyR', null]),
   action('sit', 'movement', 'press', ['KeyV', null], 'ui.rest.action_sit'),
-  action('attack', 'combat', 'press', [null, null]),
+  action('attack', 'combat', 'press', ['KeyE', null]),
   action('tab_target', 'combat', 'press', ['Tab', null]),
   action('pickup', 'combat', 'press', ['KeyF', 'Space']),
   // M7: action bar slots 1–5, "target my attacker" (T).
@@ -166,15 +171,15 @@ export const KEY_ACTIONS: readonly KeyActionDef[] = [
   action('hotbar_9', 'combat', 'press', ['Digit9', null], 'ui.skills.action_hotbar_9'),
   action('hotbar_10', 'combat', 'press', ['Digit0', null], 'ui.skills.action_hotbar_10'),
   action('target_attacker', 'combat', 'press', ['KeyT', null], 'ui.skills.action_target_attacker'),
-  action('camera_left', 'camera', 'hold', ['KeyQ', 'ArrowLeft']),
-  action('camera_right', 'camera', 'hold', ['KeyE', 'ArrowRight']),
-  action('camera_tilt_up', 'camera', 'hold', ['ArrowUp', null]),
-  action('camera_tilt_down', 'camera', 'hold', ['ArrowDown', null]),
+  action('camera_left', 'camera', 'hold', [null, 'ArrowLeft']),
+  action('camera_right', 'camera', 'hold', [null, 'ArrowRight']),
+  action('camera_tilt_up', 'camera', 'hold', [null, 'ArrowUp']),
+  action('camera_tilt_down', 'camera', 'hold', [null, 'ArrowDown']),
   action('character', 'interface', 'press', ['KeyC', null]),
-  action('inventory', 'interface', 'press', ['KeyI', 'KeyB']),
+  action('inventory', 'interface', 'press', ['KeyI', null]),
   action('map', 'interface', 'press', ['KeyM', null]),
-  action('minimap_zoom_in', 'interface', 'press', ['Equal', 'NumpadAdd']),
-  action('minimap_zoom_out', 'interface', 'press', ['Minus', 'NumpadSubtract']),
+  action('minimap_zoom_in', 'interface', 'press', [null, 'NumpadAdd']),
+  action('minimap_zoom_out', 'interface', 'press', [null, 'NumpadSubtract']),
   // Chat collapse: H (free after M4.8; handled by the chat UI, `ui/chat/chat-collapse.ts`).
   action('chat_toggle', 'interface', 'press', ['KeyH', null]),
   // M7: the skill book panel.
@@ -237,6 +242,31 @@ export const PRE_M416_DEFAULTS = {
 } as const satisfies Partial<Record<KeyActionId, KeySlots>>;
 export type MovedKeyAction = keyof typeof PRE_M416_DEFAULTS;
 export const MOVED_KEY_ACTIONS = Object.keys(PRE_M416_DEFAULTS) as readonly MovedKeyAction[];
+
+/** The defaults of 20261223.1845 that changed in 20261223.2200: what the migration to v7 gives. */
+const M416_DEFAULTS: Readonly<Partial<Record<KeyActionId, KeySlots>>> = {
+  attack: [null, null],
+  camera_left: ['KeyQ', 'ArrowLeft'],
+  camera_right: ['KeyE', 'ArrowRight'],
+  camera_tilt_up: ['ArrowUp', null],
+  camera_tilt_down: ['ArrowDown', null],
+  inventory: ['KeyI', 'KeyB'],
+  minimap_zoom_in: ['Equal', 'NumpadAdd'],
+  minimap_zoom_out: ['Minus', 'NumpadSubtract'],
+};
+
+/** The default keys of an action in the first release with settings v7. */
+export function m416Defaults(id: KeyActionId): KeySlots {
+  const [first, second] = M416_DEFAULTS[id] ?? keyActionDef(id).defaults;
+  return [first, second];
+}
+
+/** All of them: what a player of older settings gets by the migration. */
+export function m416Bindings(): Record<KeyActionId, KeySlots> {
+  const result = defaultBindings();
+  for (const id of KEY_ACTION_IDS) result[id] = m416Defaults(id);
+  return result;
+}
 
 /** M4.16: what the migration to settings v7 may have changed for a player (`controls.keysNotice`). */
 export const KEYS_NOTICE_CHANGES = [
@@ -350,6 +380,7 @@ export type KeySetId = (typeof KEY_SETS)[number];
 export function keySet(id: KeySetId): KeySet {
   const bindings = defaultBindings();
   if (id === 'default') return { bindings, alwaysRun: true };
+  Object.assign(bindings, m416Bindings());
   for (const action of MOVED_KEY_ACTIONS) {
     const [first, second] = PRE_M416_DEFAULTS[action];
     bindings[action] = [first, second];

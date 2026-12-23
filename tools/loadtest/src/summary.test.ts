@@ -530,3 +530,30 @@ describe('--shop (M6)', () => {
     expect(formatSummary(summary).join('\n')).toMatch(/shop: 2\/3 bots, 4 trips/);
   });
 });
+
+describe('--gather (M6.3)', () => {
+  const gather = (arrived: boolean): Partial<BotReport> => {
+    const refused: Record<string, number> = arrived ? {} : { in_combat: 2 };
+    return { gather: { travels: 1, refused, arrived } };
+  };
+
+  it('counts who got to the waystone and fails the run when somebody did not', () => {
+    const all = summarize([report(gather(true)), report(gather(true))], [], {
+      tickP99Ms: null,
+      durationS: 60,
+      bytesPerClientS: 20_480,
+    });
+    expect(all.gather).toEqual({ bots: 2, arrived: 2, travels: 2, refused: {} });
+    expect(verdict(all, { assertAoi: false })).toEqual([]);
+    expect(formatSummary(all).join('\n')).toMatch(/traffic to one client: 20\.0 KiB\/s/);
+    const some = summarize([report(gather(true)), report(gather(false))], [], {
+      tickP99Ms: null,
+      durationS: 60,
+    });
+    expect(verdict(some, { assertAoi: false })).toEqual([
+      'gather: only 1/2 bots reached the waystone',
+    ]);
+    expect(formatSummary(some).join('\n')).toMatch(/refused in_combat 2/);
+    expect(summarize([report()], [], { tickP99Ms: null, durationS: 1 }).gather).toBeUndefined();
+  });
+});

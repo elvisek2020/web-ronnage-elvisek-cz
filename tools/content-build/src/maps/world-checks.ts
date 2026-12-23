@@ -5,7 +5,8 @@
  *   tools/map-gen) into the `HeightField` of the compiled map.
  * - `checkWorldRules`: per zone with a map: slope rule, waystones (prop within 1 m, walkable 4 m
  *   ring, reachable), respawn points, mob area distances, area order, discoveries and vistas,
- *   and the circle spawns of M4.13 (docs/milestones/M4.13.md §3.2).
+ *   and the circle spawns of M4.13 (docs/milestones/M4.13.md §3.2); M6.3 derives the region
+ *   pattern from `BIOMES` and keeps aggressive circles off the roads (rule 9).
  * - `checkAtmosphere`: content/visuals/atmosphere.yaml has a mood for every biome.
  *
  * Pure apart from `node:zlib` (tools may use node built-ins).
@@ -202,14 +203,17 @@ export function checkAtmosphere(atmosphere: Loaded<Atmosphere>): ContentIssue[] 
 
 // --- world rules -------------------------------------------------------------------------------------
 
-/** Mob areas named `<region>_<k>` of a new region (M6.2 §3.9) and the boss areas. */
-const NEW_REGION_AREA =
-  /^(glades|heath|lake|marsh|dusk_forest|alder_wood|highland|barrow_vale|ash_waste)_/;
+/**
+ * Mob areas named `<region>_<name>` (M6.2 §3.9) and the boss areas. M6.3: every biome but `valley` is a
+ * region (region area id = biome id), so a new region is checked without touching this file.
+ */
+const NEW_REGION_AREA = new RegExp(`^(${BIOMES.filter((biome) => biome !== 'valley').join('|')})_`);
 const BOSS_AREA_REGION: Readonly<Record<string, string>> = {
   highland_boss: 'highland',
   barrow_boss: 'barrow_vale',
   ash_boss: 'ash_waste',
   ash_watch: 'ash_waste',
+  crow_boss: 'crow_cliffs',
 };
 /** M6.2 §3.9 clearances of mob areas of the new regions (m). */
 export const MOB_AREA_ROAD_CLEARANCE_M = 20;
@@ -226,8 +230,16 @@ export const AGGRESSIVE_CIRCLE_TOWN_CLEARANCE_M = 25;
 export const AGGRESSIVE_CIRCLE_STONE_CLEARANCE_M = 25;
 /** Aggressive circles stay this far from the starting town (the one with the zone spawn point). */
 export const AGGRESSIVE_CIRCLE_START_TOWN_CLEARANCE_M = 80;
-/** M4.13 §3.2: living mobs of one zone (sum of `count` over all spawns, tick budget §3.5). */
-export const MAX_ZONE_MOBS = 600;
+/**
+ * M4.13 §3.2: living mobs of one zone (sum of `count` over all spawns, tick budget §3.5); 760 since
+ * M6.3 (1.5 × the area, idle mobs far from players sleep).
+ */
+export const MAX_ZONE_MOBS = 760;
+/**
+ * M6.3 §3.1, rule 9: the edge of an aggressive circle spawn stays this far from every road cell
+ * (dirt, cobble, bridge, boardwalk); a peaceful one may touch a road.
+ */
+export const AGGRESSIVE_CIRCLE_ROAD_CLEARANCE_M = 18;
 /** Half width of a road (dirt or cobble band), so the centreline clearance is checked on ground. */
 export const ROAD_HALF_WIDTH_M = 2.25;
 /** M6.2 §3.10: a waystone prop lies within this distance of its YAML point. */
@@ -457,7 +469,7 @@ export function checkWorldRules(input: WorldCheckInput): ContentIssue[] {
           const cz = z + 0.5;
           if (distanceToRect(area, cx, cz) >= margin) continue;
           const kind = ground.at(cx, cz);
-          if (kind === 'dirt' || kind === 'cobble' || kind === 'bridge' || kind === 'boardwalk') {
+          if (isRoadGround(kind)) {
             road = `${kind} at (${cx}, ${cz})`;
             break;
           }
@@ -473,6 +485,9 @@ export function checkWorldRules(input: WorldCheckInput): ContentIssue[] {
 
     // 6. Circle spawns (M4.13 §3.2). An unwalkable centre is reported by checkZoneAgainstMap.
     if (reached) checkCircleSpawns(zone, map, nav, reached, input.mobs, at);
+
+    // 9. Aggressive circle spawns keep off the roads (M6.3 §3.1).
+    checkCircleRoads(zone, ground.at, input.mobs, at);
 
     // 8. Discoveries and vistas need a walkable, reachable cell.
     zone.areas.forEach((area, i) => {
@@ -551,6 +566,41 @@ function checkCircleSpawns(
           `${name} (${kind}) ends ${gap.toFixed(1)} m from ${stone.label} (min ${min} m)`,
         );
       }
+    }
+  });
+}
+
+const isRoadGround = (kind: string | undefined) =>
+  kind === 'dirt' || kind === 'cobble' || kind === 'bridge' || kind === 'boardwalk';
+
+/** M6.3 rule 9: no road cell within `AGGRESSIVE_CIRCLE_ROAD_CLEARANCE_M` of an aggressive circle. */
+function checkCircleRoads(
+  zone: Zone,
+  groundAt: (x: number, z: number) => string | undefined,
+  mobs: WorldCheckInput['mobs'],
+  at: (path: PropertyKey[], message: string) => void,
+): void {
+  zone.spawns.forEach((spawn, i) => {
+    if ('area' in spawn || mobs.get(spawn.mob)?.value.ai.type !== 'aggressive') return;
+    const { center, radius } = spawn;
+    const reach = radius + AGGRESSIVE_CIRCLE_ROAD_CLEARANCE_M;
+    let nearest = Infinity;
+    let where = '';
+    for (let z = Math.floor(center.z - reach); z <= center.z + reach; z++) {
+      for (let x = Math.floor(center.x - reach); x <= center.x + reach; x++) {
+        const d = Math.hypot(x + 0.5 - center.x, z + 0.5 - center.z);
+        if (d >= reach || d >= nearest) continue;
+        const kind = groundAt(x + 0.5, z + 0.5);
+        if (!isRoadGround(kind)) continue;
+        nearest = d;
+        where = `${kind} at (${x + 0.5}, ${z + 0.5})`;
+      }
+    }
+    if (nearest < reach) {
+      at(
+        ['spawns', i, 'center'],
+        `circle spawn of "${spawn.mob}" at (${center.x}, ${center.z}) (aggressive) ends ${Math.max(0, nearest - radius).toFixed(1)} m from a road (${where}, min ${AGGRESSIVE_CIRCLE_ROAD_CLEARANCE_M} m)`,
+      );
     }
   });
 }

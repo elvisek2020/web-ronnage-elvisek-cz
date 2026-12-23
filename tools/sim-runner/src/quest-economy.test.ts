@@ -14,13 +14,15 @@ import { choiceQuality, goodsValue, paceOf, potionsValue } from './quest-economy
 
 const CONTENT_DIR = resolve(import.meta.dirname, '../../../content');
 const CLASSES = ['class.warden', 'class.rune_mage'] as const;
-/** Files of the inland pack. */
+/** Files of the inland pack and of the coast (M6.3). */
 const INLAND = /^(chapter_\d+|side_\d+|contracts)\.yaml$/;
+const COAST = /^coast\.yaml$/;
 
 let content: ContentBundle;
 let quests: QuestsContent;
-/** Quests of the inland pack. */
+/** Quests of the inland pack and of the coast. */
 let inland: Quest[];
+let coast: Quest[];
 
 beforeAll(async () => {
   const result = await checkContent(CONTENT_DIR);
@@ -28,13 +30,17 @@ beforeAll(async () => {
   content = result.bundle;
   if (!content.quests) throw new Error('no quests');
   quests = content.quests;
-  const ids = new Set<string>();
-  for (const file of await readdir(resolve(CONTENT_DIR, 'quests'))) {
-    if (!INLAND.test(file)) continue;
-    const yaml = await readFile(resolve(CONTENT_DIR, 'quests', file), 'utf8');
-    for (const match of yaml.matchAll(/\bid: (quest\.[a-z0-9_]+)/g)) ids.add(match[1]!);
-  }
-  inland = quests.quests.filter((quest) => ids.has(quest.id));
+  const packOf = async (files: RegExp): Promise<Quest[]> => {
+    const ids = new Set<string>();
+    for (const file of await readdir(resolve(CONTENT_DIR, 'quests'))) {
+      if (!files.test(file)) continue;
+      const yaml = await readFile(resolve(CONTENT_DIR, 'quests', file), 'utf8');
+      for (const match of yaml.matchAll(/\bid: (quest\.[a-z0-9_]+)/g)) ids.add(match[1]!);
+    }
+    return quests.quests.filter((quest) => ids.has(quest.id));
+  };
+  inland = await packOf(INLAND);
+  coast = await packOf(COAST);
 }, 120_000);
 
 const share = (part: number, whole: number) => (whole === 0 ? 0 : part / whole);
@@ -107,6 +113,45 @@ describe('pace (M6.1.md §12.1)', () => {
       if (Math.abs(rewards.sp - rewards.xp / 12) > 1) broken.push(`${id}: ${rewards.sp} SP`);
     }
     expect(broken).toEqual([]);
+  });
+});
+
+describe('the coast on top of it (M6.3.md §5.3)', () => {
+  it('has six side quests, the letter first', () => {
+    expect(coast).toHaveLength(6);
+    expect(coast.every((quest) => quest.category === 'side')).toBe(true);
+    expect(coast[0]).toMatchObject({ id: 'quest.letter_to_port', min_level: 4 });
+  });
+
+  it.each(CLASSES)('%s: with both packs quests still never replace the hunting', (classId) => {
+    const pace = paceOf(
+      content,
+      [...inland, ...coast].filter((quest) => !quest.rare_hunt && !quest.group),
+      classId,
+    );
+    const shares = pace.map((level) => share(level.questXp, level.questXp + level.killXp));
+    const total = share(
+      pace.reduce((sum, level) => sum + level.questXp, 0),
+      pace.reduce((sum, level) => sum + level.questXp + level.killXp, 0),
+    );
+    const summary = `${percent(total)} of all XP, per level ${shares.map(percent).join(' ')}`;
+    // Level 5 is full of quests already (70 %); the letter lifts it to 77 % for somebody who does them all.
+    expect(Math.max(...shares), summary).toBeLessThanOrEqual(0.8);
+    expect(total, summary).toBeLessThanOrEqual(0.45);
+  });
+
+  it('brings little gold and few potions of its own', () => {
+    for (const [level, own] of Map.groupBy(coast, (quest) => quest.min_level)) {
+      const income = goldPerLevel(content, level);
+      const gold = own.reduce(
+        (sum, quest) => sum + quest.rewards.currency - goodsValue(content, objectivesOf(quest)),
+        0,
+      );
+      expect(gold / income, `gold at level ${level}`).toBeLessThanOrEqual(0.1);
+      if (level < 8) continue;
+      const potions = own.reduce((sum, quest) => sum + potionsValue(content, quest.rewards), 0);
+      expect(potions / income, `potions at level ${level}`).toBeLessThanOrEqual(0.1);
+    }
   });
 });
 

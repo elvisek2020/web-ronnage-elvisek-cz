@@ -12,18 +12,16 @@ describe('terrain height model (M6.2 §3.3)', () => {
     }
   });
 
-  it('a map without a height field keeps the M4.3 surface heights', () => {
+  it('a map without a height field keeps the M4.3 surface heights (banks and fords aside)', () => {
     const scene = crossingScene();
     const ground = decodeGround(scene);
     const old = terrainHeights(ground);
     const heights = createTerrainHeights(scene);
     expect(heights.field).toBeNull();
     for (const [x, z] of [
-      [0.5, 0.5],
+      [0, 0],
       [2.5, 0.5],
-      [2.2, 1.7],
-      [4.9, 3.9],
-      [1, 2],
+      [0, 3.4],
     ] as const) {
       expect(heights.surfaceAt(x, z)).toBeCloseTo(surfaceHeightAt(ground, old, x, z), 6);
     }
@@ -44,8 +42,8 @@ describe('terrain height model (M6.2 §3.3)', () => {
     // Stream in the flat half: the M4.3 surface.
     expect(heights.waterLevelAt(31.5, 20.5)).toBeCloseTo(WATER_SURFACE_Y, 5);
     expect(heights.surfaceAt(31.5, 20.5)).toBeCloseTo(WATER_SURFACE_Y, 5);
-    // Ford and dry land have no level.
-    expect(Number.isNaN(heights.waterLevelAt(31.5, 41.5))).toBe(true);
+    // M4.17: a ford has the level of its stream, dry land has none.
+    expect(heights.waterLevelAt(31.5, 41.5)).toBeCloseTo(WATER_SURFACE_Y, 5);
     expect(Number.isNaN(heights.waterLevelAt(10, 10))).toBe(true);
     // The lake pool on the slope is level, at its lowest (west) bank.
     const level = heights.waterLevelAt(100, 117);

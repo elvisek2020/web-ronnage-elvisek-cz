@@ -221,6 +221,7 @@ import { AutoLootSender } from './inventory/auto-loot';
 import { ItemCooldown } from './inventory/item-cooldown';
 import { bakedAdminCatalog } from './admin/admin-catalog';
 import { isStaffRole } from './admin/admin-model';
+import { mapRights } from './admin/map-rights';
 import { createAdminMenu, type AdminMenu } from './ui/admin/admin-menu';
 import { firstStackOf, hotbarEntryOfItem, ITEM_COOLDOWN_KEY } from './ui/hotbar-item-slot';
 import { waystoneTravelPayload } from './net/world-messages'; // M6.2
@@ -915,6 +916,14 @@ export class App {
     active.questWorld.cancelIntent();
   }
 
+  /** M4.17: the jump of staff to a stone leaves every walk and attack of before behind, like an ordinary trip. */
+  private endOwnIntents(active: ActiveWorld | null): void {
+    if (!active) return;
+    this.attackIntent.superseded();
+    active.route.other();
+    this.otherIntent(active);
+  }
+
   /** The joined world while the own character is alive (movement and combat input allowed). */
   private aliveWorld(): ActiveWorld | null {
     const active = this.active;
@@ -1494,10 +1503,13 @@ export class App {
   }
 
   /**
-   * M4.5: minimap click (M4.15: also the atlas) → the same `move_to` as a ground click, capped like ground clicks
+   * M4.15: a click into the atlas → the same `move_to` as a ground click, capped like ground clicks
    * (`MAX_MOVES_PER_SECOND`, below the server's limit); extra clicks inside the interval drop.
    */
   private moveFromMap(x: number, z: number): void {
+    // M4.17: walking by a map is a tool of the staff test mode.
+    const { chat, superState } = this.active ?? {};
+    if (!superState || !mapRights(chat?.controller.status.role, superState).walk) return;
     const now = performance.now();
     if (now - this.lastMapMoveMs < 1000 / MAX_MOVES_PER_SECOND) return;
     this.lastMapMoveMs = now;
@@ -2075,9 +2087,11 @@ export class App {
       guide: this.deps.worldGuide ?? null,
       source,
       moveTo: (x, z) => this.moveFromMap(x, z),
+      openMap: () => this.toggleMap(), // M4.17: click on the minimap
       storage: this.deps.navStorage ?? null,
       characterId: character.id,
       onTravel: (id) => this.active?.travel.travelTo(id), // M6.2: atlas click on a stone
+      onJump: (id) => this.active?.travel.jumpTo(id), // M4.17: the same for staff
       // M6.1: marks and targets on the maps; the area banner shares its lane with finished quests.
       quests: questStore,
       announceArea: (title, subtitle) => announceArea(title, subtitle),
@@ -2111,6 +2125,8 @@ export class App {
       column: worldHud.rightColumn, // M6.1
       guide: this.deps.worldGuide ?? null,
       send: (to) => this.sendWaystoneTravel(to),
+      sendStaff: (payload) => chat.controller.gm(payload), // M4.17
+      onStaffJump: () => this.endOwnIntents(own()),
       notice: (key, params) => worldHud.showNotice(key, params),
       journal: (entry) => chat.controller.addJournal(entry),
       nav: navHud,
@@ -2349,6 +2365,7 @@ export class App {
       // M4.15: the role is gone, so is the test mode (the server ends it in the same step).
       const active = own();
       if (active && !isStaffRole(status.role)) this.superStateChanged(active, SUPER_STATE_OFF);
+      navHud.setMapRights(mapRights(status.role, active?.superState ?? SUPER_STATE_OFF)); // M4.17
     });
     const updateNearby = () => {
       if (this.active?.connection === connection) {
@@ -3402,6 +3419,7 @@ export class App {
     active.superState = message;
     active.superBadge.update(message);
     active.admin.setSuper(message);
+    active.nav.setMapRights(mapRights(active.chat.controller.status.role, message)); // M4.17
     if (this.steer.steering && before.speedFactor !== message.speedFactor) {
       this.deps.world?.steerSpeed(this.steerSpeedMps(active, active.steerRun));
     }

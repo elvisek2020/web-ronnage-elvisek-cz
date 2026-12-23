@@ -1,0 +1,17 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.priestess_judita
+name_key: npc.priestess_judita.name
+role: keeper
+role_key: npc.priestess_judita.role
+look:
+  outfit: peasant
+  color: '#ece5d6'
+  legs: '#cfc4ae'
+  wear:
+    - { piece: skirt, color: '#e4dac6' }
+    - { piece: cloak, color: '#f1ebde' }
+  appearance:
+    { body: slender, skin: pale, hair: long, hair_color: blond, beard: none, outfit_color: natural }
+idle: lantern
+kit: lore
+dialogue: dialogue.priestess_judita

@@ -2,8 +2,8 @@
  * Zone map overlay content (docs/milestones/M4.5.md §7.4): the zone raster scaled to fit, the
  * explored-area fog, area labels with level ranges, the town, the pin, visible dots and the self
  * arrow, a legend and the pin / close buttons. Mounted by the facade into a `fullscreen`
- * overlay (the host handles Esc, focus and `inert`). M4.15 (like the atlas): left click walks there,
- * right click sets the pin or, on the pin, removes it.
+ * overlay (the host handles Esc, focus and `inert`). Like the atlas: right click sets the pin or, on the
+ * pin, removes it; left click walks there only in the staff test mode (M4.17, `setWalk`).
  */
 import { CON_BANDS, type ConBand, type WorldGuideArea } from '@ronnage/content-schema';
 import type { Translate } from '../../i18n/translator';
@@ -24,7 +24,7 @@ export interface ZoneMapViewOptions {
   zoneWidth: number;
   zoneDepth: number;
   areas: readonly WorldGuideArea[];
-  /** M4.15: left click. */
+  /** M4.15: left click while `setWalk(true)`. */
   onWalk: (x: number, z: number) => void;
   onSetPin: (x: number, z: number) => void;
   onClearPin: () => void;
@@ -53,6 +53,8 @@ export interface ZoneMapView {
   readonly element: HTMLElement;
   draw(frame: ZoneMapFrame): void;
   setPinPresent(present: boolean): void;
+  /** M4.17: whether a left click walks there now (default no). */
+  setWalk(walk: boolean): void;
   /** M4.15: a refused click, under the map (the HUD notices lie below the overlay). */
   showNotice(text: string): void;
   destroy(): void;
@@ -142,12 +144,14 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
   const notice = el('p', { className: 'nav-map__notice', attrs: { role: 'status' } });
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
   let pin: { x: number; z: number } | null = null;
+  const hint = el('p', { className: 'nav-map__hint', text: t('ui.atlas.hint') });
+  let walk = false;
   const side = el(
     'div',
     { className: 'nav-map__side' },
     legend,
     el('div', { className: 'nav-map__actions' }, clearPin, close),
-    el('p', { className: 'nav-map__hint', text: t('ui.atlas.walk.hint') }),
+    hint,
     notice,
   );
   const element = el(
@@ -166,7 +170,7 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
     return { x: fx * zoneWidth, z: fz * zoneDepth };
   };
   const onClick = (event: MouseEvent) => {
-    if (event.button !== 0 || event.ctrlKey) return;
+    if (!walk || event.button !== 0 || event.ctrlKey) return;
     const point = worldAt(event);
     if (point) options.onWalk(point.x, point.z);
   };
@@ -246,6 +250,11 @@ export function createZoneMapView(options: ZoneMapViewOptions): ZoneMapView {
     },
     setPinPresent(present) {
       clearPin.disabled = !present;
+    },
+    setWalk(next) {
+      walk = next;
+      canvas.classList.toggle('nav-map__canvas--walk', next);
+      hint.textContent = t(next ? 'ui.atlas.walk.hint' : 'ui.atlas.hint');
     },
     showNotice(text) {
       notice.textContent = text;

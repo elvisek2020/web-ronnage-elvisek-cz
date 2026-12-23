@@ -147,6 +147,8 @@ export type AiDormancy = z.output<typeof AiDormancySchema>;
  * M6.2 regions as map biomes (Tiled tile layer `biome`, M6.2 §3.4). Order = tileset tile ids:
  * append only. The client picks scatter presets, mood and particles by biome; the server ignores
  * biomes. `valley` = the M4 map window (0–256 m), drawn exactly as before.
+ * M6.3 appends the three regions of the southern coast (z ≥ 1024 m); `salt_flats` and `crow_cliffs`
+ * belong to release R2 (their land is blocked mountain in R1).
  */
 export const BIOMES = [
   'valley',
@@ -159,6 +161,10 @@ export const BIOMES = [
   'highland',
   'barrow_vale',
   'ash_waste',
+  // --- M6.3 ---
+  'harbor_vale',
+  'salt_flats',
+  'crow_cliffs',
 ] as const;
 export const BiomeSchema = z.enum(BIOMES);
 export type Biome = z.output<typeof BiomeSchema>;
@@ -185,13 +191,17 @@ export const HEIGHT_FIELD_SPACING_M = 4;
 /** Stored sample = round((height_m + HEIGHT_FIELD_OFFSET_M) * HEIGHT_FIELD_SCALE), 16-bit. */
 export const HEIGHT_FIELD_OFFSET_M = 100;
 export const HEIGHT_FIELD_SCALE = 100;
-/** Steepest slope a walkable cell may have (rise / run over one sample spacing, M6.2 §3.3). */
-export const MAX_WALKABLE_SLOPE = 0.15;
+/**
+ * Steepest slope a walkable cell may have (rise / run over one sample spacing, M6.2 §3.3): the bound of
+ * content-build, beyond which 2D movement looks like climbing a wall. map-gen is stricter: 0.15 per quad
+ * in the frozen regions of M6.2, on the coast (M6.3 §17.3) up to 0.4 where the ground is drawn green.
+ */
+export const MAX_WALKABLE_SLOPE = 0.5;
 
 /**
  * Client-visual height field of a compiled map (`ZoneMap.height`, ADR 0039): written by
  * tools/map-gen as `content/maps/<name>.height.png` (16-bit grey, (cols x rows) samples, sample
- * (i, j) at x = i * spacing, z = j * spacing, so a 1024 m map has 257 x 257), imported by
+ * (i, j) at x = i * spacing, z = j * spacing, so the 1024 x 1536 m map has 257 x 385), imported by
  * content-build into this base64 form. The server and the sim ignore it: walkability stays the
  * 2D nav grid (steep cells are blocked by map-gen). Decode with `decodeHeightField`.
  */

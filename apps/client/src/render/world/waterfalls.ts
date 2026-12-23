@@ -35,12 +35,27 @@ import { propSize, type HeightAt } from '../props';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash01 } from './ground-palette';
 import { glowTexture } from './landmarks';
+import {
+  COAST_FALL_VERTEX,
+  FALL_MISTS,
+  buildCoastFall,
+  coastFallFragment,
+  coastFallGeometry,
+  coastPoolFragment,
+  coastPoolGeometry,
+  planCoastFall,
+} from './coast-fall';
+import { coastFalls, createFallRocks } from './fall-rocks';
 
 const SHEET_COLUMNS = 10;
 const SHEET_ROWS = 18;
 /** Spray particles per metre of fall width (capped per fall). */
 const SPRAY_PER_M = 14;
 const SPRAY_MAX = 260;
+/** M6.3: a fall farther than this from the camera is not drawn (three draw calls each) (m). */
+export const FALL_VIEW_M = 850;
+/** The rock beside a fall of the coast is drawn this near (m). */
+const CLIFF_VIEW_M = 380;
 
 /** The sheet starts this far behind the lip, inside the rock it pours from (m). */
 const SHEET_LIP_INSET_M = 0.7;
@@ -400,10 +415,13 @@ export function createWaterfalls(
   heightAt: HeightAt,
   uniforms: AtmosphereUniforms,
   areas: readonly WorldGuideArea[],
+  waterLevelAt: (x: number, z: number) => number = () => Number.NaN,
 ): Waterfalls {
   const group = new Group();
   group.name = 'waterfalls';
-  const falls = scene.props.filter((prop) => prop.model === 'waterfall');
+  // M6.3: a fall of the coast has its own source, strands and pool (`coast-fall.ts`).
+  const coast = coastFalls(scene.props);
+  const falls = scene.props.filter((prop) => prop.model === 'waterfall' && !coast.includes(prop));
   const texture: DataTexture = glowTexture();
   const time = { value: 0 };
   const light = { value: new Color(1, 1, 1) };
@@ -533,6 +551,74 @@ export function createWaterfalls(
       bow = { mesh, uniform, x: footX + dirX * 6, y: footY, z: footZ + dirZ * 6 };
     }
   }
+  const coastParts: { mesh: Mesh<BufferGeometry, ShaderMaterial>; prop: MapProp }[] = [];
+  // The rock beside it, hidden where nobody could tell it from the cliff.
+  const cliff = createFallRocks(scene.props, heightAt, uniforms);
+  if (cliff) group.add(cliff);
+  const coastMists: { sprite: Sprite; opacity: number; prop: MapProp }[] = [];
+  if (coast.length > 0) {
+    const shared = { uFallTime: time, uFallLight: light, uFallSun: sunDir };
+    const material = (name: string, vertexShader: string, fragmentShader: string) => {
+      const out = new ShaderMaterial({
+        vertexShader,
+        fragmentShader,
+        uniforms: { ...UniformsUtils.clone(UniformsLib.fog), ...shared },
+        transparent: true,
+        depthWrite: false,
+        side: DoubleSide,
+        fog: true,
+      });
+      out.name = `waterfalls:${name}`;
+      return out;
+    };
+    const waterOf = material('coast', COAST_FALL_VERTEX, coastFallFragment(FALL_NOISE));
+    const poolOf = material('coast_pool', POOL_VERTEX, coastPoolFragment(FALL_NOISE));
+    coast.forEach((prop, k) => {
+      const { width } = propSize(prop);
+      const ahead = [prop.x + Math.sin(prop.rot) * 4, prop.z + Math.cos(prop.rot) * 4] as const;
+      const level = waterLevelAt(...ahead);
+      const poolY = Number.isFinite(level) ? level : heightAt(prop.x, prop.z);
+      const plan = planCoastFall(prop, heightAt, poolY);
+      const [x, , z] = plan.foot;
+      const water = new Mesh(coastFallGeometry(buildCoastFall(plan)), waterOf);
+      const pool = new Mesh(coastPoolGeometry(plan, waterLevelAt), poolOf);
+      water.renderOrder = 3;
+      pool.renderOrder = 2;
+      for (const mesh of [water, pool]) {
+        mesh.name = mesh.material.name;
+        group.add(mesh);
+        coastParts.push({ mesh, prop });
+      }
+      const count = Math.round(width * SPRAY_PER_M * 0.6);
+      for (let i = 0; i < count; i++) {
+        const seed = ((i * 2654435761 + k * 131) >>> 0) / 4_294_967_296;
+        const across = (seed - 0.5) * width * 0.9;
+        sprayPositions.push(x + plan.dirZ * across, poolY + 0.2, z - plan.dirX * across);
+        sprayData.push(0, 0, 0.5 + ((i * 7919) % 100) / 130, seed);
+      }
+      for (const [across, out, up, size, opacity] of FALL_MISTS) {
+        const sprite = new Sprite(
+          new SpriteMaterial({
+            map: texture,
+            color: 0xdfeef5,
+            transparent: true,
+            opacity,
+            depthWrite: false,
+            fog: true,
+          }),
+        );
+        sprite.position.set(
+          x + plan.dirX * out + plan.dirZ * across,
+          poolY + up,
+          z + plan.dirZ * out - plan.dirX * across,
+        );
+        sprite.scale.set(size, size * 0.7, 1);
+        sprite.renderOrder = 4;
+        group.add(sprite);
+        coastMists.push({ sprite, opacity, prop });
+      }
+    });
+  }
   let rocks: Mesh | null = null;
   if (rockParts.length > 0) {
     const merged = mergeGeometries(rockParts, false);
@@ -577,13 +663,30 @@ export function createWaterfalls(
       animated = quality.waterAnimated || quality.postProcessing !== 'none';
     },
     update(camera) {
-      if (falls.length === 0) return;
+      if (falls.length + coast.length === 0) return;
+      const nearCoast = (prop: MapProp) =>
+        Math.hypot(prop.x - camera.x, prop.z - camera.z) < FALL_VIEW_M;
+      for (const { mesh, prop } of coastParts) mesh.visible = nearCoast(prop);
+      if (cliff && coast[0]) {
+        cliff.visible = Math.hypot(coast[0].x - camera.x, coast[0].z - camera.z) < CLIFF_VIEW_M;
+      }
+      for (let k = 0; k < falls.length; k++) {
+        const prop = falls[k] as MapProp;
+        const near = Math.hypot(prop.x - camera.x, prop.z - camera.z) < FALL_VIEW_M;
+        (sheets[k] as Mesh).visible = near;
+        (pools[k] as Mesh).visible = near;
+        (mists[k] as Sprite).visible = near;
+      }
       if (animated) time.value = uniforms.uTime.value;
       // Light: the key light's brightness, never darker than a moonlit night.
       const sun = uniforms.uSunColor.value;
       const k = Math.min(Math.max((sun.r * 0.3 + sun.g * 0.59 + sun.b * 0.11) / 2.2, 0.28), 1.15);
       light.value.setRGB(k, k, k * 1.03);
       sunDir.value.copy(uniforms.uSunDirection.value);
+      coastMists.forEach(({ sprite, opacity, prop }, i) => {
+        sprite.visible = nearCoast(prop);
+        sprite.material.opacity = opacity * k * (0.8 + 0.2 * Math.sin(time.value * 0.7 + i * 2.1));
+      });
       if (bow) {
         const dir = uniforms.uSunDirection.value;
         sunHorizontal.set(dir.x, 0, dir.z);
@@ -616,6 +719,13 @@ export function createWaterfalls(
         (rocks.material as MeshLambertMaterial).dispose();
       }
       for (const mist of mists) mist.material.dispose();
+      for (const { mesh } of coastParts) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+      }
+      for (const { sprite } of coastMists) sprite.material.dispose();
+      cliff?.geometry.dispose();
+      cliff?.material.dispose();
       if (bow) {
         bow.mesh.geometry.dispose();
         (bow.mesh.material as ShaderMaterial).dispose();

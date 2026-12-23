@@ -8,7 +8,7 @@ import { BalanceSchema, ZoneSchema } from '@ronnage/content-schema';
 import { z } from 'zod';
 import type { GameModule } from '../../core';
 import './events';
-import { cancelCommand, startCommand } from './commands';
+import { cancelCommand, jumpCommand, startCommand } from './commands';
 import { LastDeath, TravelChannel, TravelCooldown } from './components';
 import { subscribeTravel } from './subscriptions';
 import { channelSystem } from './systems';
@@ -19,9 +19,11 @@ export {
   SIM_TRAVEL_END_REASONS,
   TRAVEL_COMMANDS,
   TRAVEL_ERRORS,
+  TRAVEL_JUMP_ERRORS,
   type SimTravelEndReason,
   type TravelCancelPayload,
   type TravelError,
+  type TravelJumpPayload,
   type TravelStartPayload,
   type TravelState,
 } from './types';
@@ -34,7 +36,7 @@ export const travelModule: GameModule = {
     balance: z.looseObject({ world: BalanceSchema.shape.world, regen: BalanceSchema.shape.regen }),
   },
   components: [TravelChannel, TravelCooldown, LastDeath],
-  commands: [startCommand, cancelCommand],
+  commands: [startCommand, cancelCommand, jumpCommand],
   systems: [channelSystem],
   subscribe: subscribeTravel,
 };

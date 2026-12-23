@@ -64,7 +64,8 @@ import { VisualsSchema } from './visuals';
  * `bull`; map `height` (client height field) and `biome` (region grid); zone `waystones` and
  * `respawn_points`; area `discover` and `vista`; optional `balance.world` and
  * `balance.ai.dormancy`; asset load group `region`; optional `visuals.atmosphere`. The 1024 m zone
- * itself needs no format change (`MAX_ZONE_EXTENT_M` was 1024 since M2).
+ * itself needs no format change (`MAX_ZONE_EXTENT_M` was 1024 since M2, 2048 since protocol v11).
+ * M6.3 only appends enum values and optional fields (`MapProp.style`, `storeys`, audio `port`).
  * v12 (M4.13, docs/milestones/M4.13.md §2): new REQUIRED `balance.ai.chase {provoked_s,
  * max_leash_factor, evade_after_s, evade_level_gap}`; optional mob `ai.leash_reset`; mob `ai.flee.distance_m` at most 12 (was 40).
  * v13 (M6, ADR 0049, ADR 0050, docs/milestones/M6.md §4): new collections `npcs` and `dialogues`;

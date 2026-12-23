@@ -23,6 +23,7 @@ import { ERROR_CODES } from './errors';
 import { MAINTENANCE_LIMITS, MAINTENANCE_REASONS } from './maintenance';
 import { parseClientMessage } from './parse';
 import type { ServerMessages } from './server-messages';
+import { GM_TRAVEL_COMMAND_NAMES, GM_TRAVEL_REJECT_REASONS } from './gm-travel';
 import { SUPER_MODE_GM_COMMAND_NAMES, SUPER_MODE_GM_REJECT_REASONS } from './super-mode';
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -63,8 +64,11 @@ describe('admin GM commands', () => {
   });
 
   it('sits right before the M4.12 tail of the GM command lists', () => {
-    // M4.12 (admin-tools.ts) and M4.15 (super-mode.ts) append after the M4.10 ones.
-    const tail = ADMIN_TOOLS_GM_COMMAND_NAMES.length + SUPER_MODE_GM_COMMAND_NAMES.length;
+    // M4.12 (admin-tools.ts), M4.15 (super-mode.ts) and M4.17 (gm-travel.ts) append after the M4.10 ones.
+    const tail =
+      ADMIN_TOOLS_GM_COMMAND_NAMES.length +
+      SUPER_MODE_GM_COMMAND_NAMES.length +
+      GM_TRAVEL_COMMAND_NAMES.length;
     expect(GM_COMMAND_NAMES.slice(-ADMIN_GM_COMMAND_NAMES.length - tail, -tail)).toEqual([
       ...ADMIN_GM_COMMAND_NAMES,
     ]);
@@ -73,7 +77,8 @@ describe('admin GM commands', () => {
     ]);
     const reasonTail =
       Object.keys(ADMIN_TOOLS_GM_REJECT_REASONS).length +
-      Object.keys(SUPER_MODE_GM_REJECT_REASONS).length;
+      Object.keys(SUPER_MODE_GM_REJECT_REASONS).length +
+      Object.keys(GM_TRAVEL_REJECT_REASONS).length;
     expect(Object.keys(GM_REJECT_REASONS).slice(-4 - reasonTail, -reasonTail)).toEqual(
       Object.keys(ADMIN_GM_REJECT_REASONS),
     );

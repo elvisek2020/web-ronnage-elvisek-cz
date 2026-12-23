@@ -210,6 +210,10 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
     const own = await newCharacter();
     await repo.save(own, [null, { type: 'action', id: 'attack' }]);
     const before = await repo.load(own);
+    // Only the two of this test: other suites delete their characters at the same time.
+    const mine = `WHERE c."id" IN ('${untouched}', '${own}') AND`;
+    expect(backfill).toContain('WHERE c."deleted_at"');
+    const statement = backfill.replace('WHERE', mine);
     const rollback = new Error('rollback');
     // Rolled back: other suites share this database and expect characters without rows.
     await expect(
@@ -220,7 +224,7 @@ describe.skipIf(!url)('character hotbars on PostgreSQL', () => {
             .from(schema.characterHotbar)
             .where(eq(schema.characterHotbar.characterId, id))
             .orderBy(schema.characterHotbar.slot);
-        for (let run = 0; run < 2; run++) await tx.execute(sql.raw(backfill));
+        for (let run = 0; run < 2; run++) await tx.execute(sql.raw(statement));
         expect((await barOf(untouched)).map(({ type, ref }) => `${type}:${ref}`)).toEqual([
           'action:attack',
           'action:sit',

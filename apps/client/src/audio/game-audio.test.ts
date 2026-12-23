@@ -1,4 +1,4 @@
-import type { AudioManifest } from '@ronnage/content-schema';
+import type { AudioManifest, WorldGuide, ZoneScene } from '@ronnage/content-schema';
 import { AudioManifestSchema } from '@ronnage/content-schema';
 import type { CombatEventMessage } from '@ronnage/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -48,6 +48,7 @@ function setup(
     files?: Record<string, string>;
     context?: FakeAudioContext | null;
     listenerYaw?: () => number | null;
+    guide?: WorldGuide;
     userActive?: (event: Event) => boolean;
     /** Contexts handed out one by one (restart tests); wins over `context`. */
     contexts?: FakeAudioContext[];
@@ -88,6 +89,7 @@ function setup(
       };
     },
     ...(options.listenerYaw ? { listenerYaw: options.listenerYaw } : {}),
+    guide: options.guide ?? null,
   };
   const harness: Harness = {
     audio: createGameAudio(audioOptions),
@@ -498,6 +500,52 @@ describe('music', () => {
     await flush();
     expect(harness.context.playing('music/combat.ogg')).toHaveLength(1);
     expect(harness.context.playing('ambient/field.ogg')).toHaveLength(1);
+  });
+
+  // M6.3 (docs/milestones/M6.3.md §2.5).
+  const portGuide: WorldGuide = {
+    conBands: { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 },
+    travel: { waystoneUseRadiusM: 5 },
+    zones: {
+      'zone.test': {
+        areas: [
+          {
+            id: 'port',
+            nameKey: 'area.test.port',
+            kind: 'town',
+            levelRange: null,
+            rect: { x: 200, z: 200, width: 100, depth: 100 },
+          },
+        ],
+        town: null,
+      },
+    },
+  };
+  const portScene = {
+    id: 'map.test',
+    props: [{ model: 'quay_wall', x: 250, z: 290, rot: 0, scale: 1 }],
+  } as unknown as ZoneScene;
+  const portZone = { id: 'zone.test', spawnX: 0, spawnZ: 0 };
+
+  it('plays the port loops in a town with a quay, the town loops when the manifest has none', async () => {
+    const base = testManifest();
+    const manifest = {
+      ...base,
+      music: { ...base.music, port: { file: 'music/port.ogg', volume: 0.5 } },
+    };
+    const harness = await unlocked({ manifest, guide: portGuide });
+    harness.audio.setScreen('world');
+    harness.audio.setZone(portZone, portScene);
+    harness.audio.setSelfPosition(250, 250);
+    await flush();
+    expect(harness.context.playing('music/port.ogg')).toHaveLength(1);
+    // No `ambient.port` in this manifest: the town ambient of the start keeps playing.
+    const ambient = harness.context.playing('ambient/town.ogg');
+    expect(ambient).toHaveLength(1);
+    expect(ambient[0]?.stoppedAt).toBeNull();
+    harness.audio.setSelfPosition(150, 150);
+    await flush();
+    expect(harness.context.playing('music/field.ogg')).toHaveLength(1);
   });
 
   it('ends combat music when the linger timer fires', async () => {

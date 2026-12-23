@@ -47,8 +47,10 @@ export const SCENE_GROUND_CELL_SIZE_M = 1;
  * the same as on any other walkable ground.
  * M6.2 (docs/milestones/M6.2.md §3.5) appends `sand`, `mud`, `heath` (walkable), `boardwalk`
  * (walkable plank walk, painted over water like `bridge`), `ash` (walkable), `ember` (glowing
- * crack, always blocked) and `snow` (peaks, always blocked). The client draws them with tinted
+ * crack, walkable since M4.17) and `snow` (peaks, always blocked). The client draws them with tinted
  * existing textures (no new texture files).
+ * M6.3 (docs/milestones/M6.3.md §3.1) appends `field` (walkable golden or ploughed field, no
+ * scatter) and `salt` (walkable white salt crust, used by release R2 only).
  */
 export const GROUND_TYPES = [
   'grass',
@@ -67,6 +69,9 @@ export const GROUND_TYPES = [
   'ash',
   'ember',
   'snow',
+  // --- M6.3 ---
+  'field',
+  'salt',
 ] as const;
 export const GroundTypeSchema = z.enum(GROUND_TYPES);
 export type GroundType = z.output<typeof GroundTypeSchema>;
@@ -81,6 +86,10 @@ export type GroundType = z.output<typeof GroundTypeSchema>;
  * `ruin_wall`, `ruin_column`, `statue_stag`, `standing_stone`, settlement pieces `dock`,
  * `fortress_tower`, `fortress_wall`, `palisade`, `campfire`, `tent` and the backdrop `waterfall`
  * (sized: `width` = fall width, `height` = drop). Collision radii: docs/maps.md.
+ * M6.3 (docs/milestones/M6.3.md §3.1, ADR 0053) appends the town kit of Kotvín, `town_house` …
+ * `rubble` (`TOWN_PROP_MODELS`): buildings and fortifications are drawn by the client's town layer
+ * (`render/town/town-layer.ts`), small pieces by `render/town/small-props.ts`. `salt_pan` and
+ * `shipwreck` belong to release R2 (no R1 map uses them).
  */
 export const PROP_MODELS = [
   'tree_pine',
@@ -116,9 +125,140 @@ export const PROP_MODELS = [
   'campfire',
   'tent',
   'waterfall',
+  // --- M6.3 (order fixed: append only) ---
+  'town_house',
+  'town_hall',
+  'temple',
+  'inn',
+  'smithy',
+  'warehouse',
+  'shed',
+  'windmill',
+  'lighthouse',
+  'town_wall',
+  'town_gate',
+  'round_tower',
+  'quay_wall',
+  'fountain',
+  'market_stall',
+  'lamp_post',
+  'garden_bed',
+  'hedge',
+  'planter',
+  'clothes_line',
+  'crane',
+  'boat',
+  'bollard',
+  'net_rack',
+  'salt_pan',
+  'hay_stack',
+  'wagon',
+  'bench',
+  'clutter',
+  'shop_sign',
+  'shipwreck',
+  'rubble',
 ] as const;
 export const PropModelSchema = z.enum(PROP_MODELS);
 export type PropModel = z.output<typeof PropModelSchema>;
+
+/**
+ * M6.3 (docs/milestones/M6.3.md §3.1): look variants of the town props (`MapProp.style`). One enum
+ * for every styled model; which value fits which model is `PROP_STYLES_OF`. Append only.
+ */
+export const PROP_STYLES = [
+  'timber',
+  'plaster',
+  'stone_base',
+  'brick',
+  'sign_weapons',
+  'sign_armour',
+  'sign_potions',
+  'sign_inn',
+  'sign_trade',
+  'boat_small',
+  'boat_sail',
+  'wheat',
+  'cabbage',
+  'flowers',
+  'barrels',
+  'crates',
+  'sacks',
+  // Harbour, streets and yards of Kotvín (M6.3, art review).
+  'boat_upturned',
+  'fish',
+  'nets',
+  'ropes',
+  'trough',
+  'pigeons',
+  'cat',
+  'handcart',
+  'pennants',
+  'cargo',
+  'firewood',
+  'buoys',
+  'ship_timber',
+  'boat_buoys',
+  'inn_table',
+  'notice_board',
+  'barrel_stack',
+  'timber_stack',
+] as const;
+export const PropStyleSchema = z.enum(PROP_STYLES);
+export type PropStyle = z.output<typeof PropStyleSchema>;
+
+/**
+ * The models that must carry a `style`, with the styles each accepts (content-build checks it).
+ */
+export const PROP_STYLES_OF = {
+  town_house: ['timber', 'plaster', 'stone_base', 'brick'],
+  shop_sign: ['sign_weapons', 'sign_armour', 'sign_potions', 'sign_inn', 'sign_trade'],
+  boat: ['boat_small', 'boat_sail', 'boat_upturned', 'boat_buoys'],
+  garden_bed: ['wheat', 'cabbage', 'flowers'],
+  clutter: [
+    'barrels',
+    'crates',
+    'sacks',
+    'fish',
+    'nets',
+    'ropes',
+    'trough',
+    'pigeons',
+    'cat',
+    'cargo',
+    'firewood',
+    'buoys',
+    'ship_timber',
+    'inn_table',
+    'notice_board',
+    'barrel_stack',
+    'timber_stack',
+  ],
+} as const satisfies Partial<Record<PropModel, readonly PropStyle[]>>;
+
+/**
+ * Models that MAY carry a `style` (absent = the look they always had): a stone bridge, a planked pier
+ * and the waystone on its stepped base belong to the town kit (`render/town`), the others stay
+ * ordinary props. `quay_wall` timber = the edge of a pier, `hedge` stone_base = a low garden wall,
+ * `clothes_line` pennants = bunting across a street.
+ */
+export const OPTIONAL_PROP_STYLES_OF = {
+  bridge: ['stone_base'],
+  dock: ['timber'],
+  waystone: ['stone_base'],
+  quay_wall: ['timber'],
+  hedge: ['stone_base'],
+  clothes_line: ['pennants'],
+  wagon: ['flowers', 'handcart'],
+} as const satisfies Partial<Record<PropModel, readonly PropStyle[]>>;
+
+/** Styles a prop model requires (empty = no required style, see `OPTIONAL_PROP_STYLES_OF`). */
+export function propStylesOf(model: PropModel): readonly PropStyle[] {
+  return (PROP_STYLES_OF as Partial<Record<PropModel, readonly PropStyle[]>>)[model] ?? [];
+}
+
+/** The only model with `storeys` (1–3; required there by content-build). */
+export const STOREYS_MODEL: PropModel = 'town_house';
 
 const SNAKE_NAME = /^[a-z0-9]+(?:_[a-z0-9]+)*$/;
 const Finite = z.number();
@@ -232,6 +372,13 @@ export const MapPropSchema = z.strictObject({
    * prop order. Tiled: string property `label_key`.
    */
   label_key: I18nKey.optional(),
+  /**
+   * M6.3: look variant of a town prop, required on the models of `PROP_STYLES_OF`, optional on
+   * those of `OPTIONAL_PROP_STYLES_OF`, forbidden elsewhere (content-build checks it). Tiled: string property `style`.
+   */
+  style: PropStyleSchema.optional(),
+  /** M6.3: storeys of a `town_house` (required there, forbidden elsewhere). Tiled: int `storeys`. */
+  storeys: z.number().int().min(1).max(3).optional(),
 });
 export type MapProp = z.output<typeof MapPropSchema>;
 

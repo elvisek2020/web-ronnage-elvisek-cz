@@ -18,7 +18,7 @@ jobs:
   check:
     name: Typecheck, lint, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -95,7 +95,7 @@ jobs:
   db-tests:
     name: Server tests with PostgreSQL
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     # Disposable database for the DB-gated server tests (describe.skipIf(!DATABASE_URL)):
     # migrations, repositories and the zone room against real PostgreSQL. Same major as compose.
     services:

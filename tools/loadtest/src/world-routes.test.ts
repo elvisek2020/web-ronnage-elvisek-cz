@@ -22,17 +22,19 @@ const REGION_RECTS: Record<string, [number, number, number, number]> = {
   highland: [700, 300, 1024, 640],
   barrow_vale: [340, 620, 640, 1024],
   ash_waste: [640, 640, 1024, 1024],
+  harbor_vale: [326, 1024, 750, 1458], // M6.3
 };
 
 const SPAWN = { x: 60, z: 140 };
 
 describe('spread routes', () => {
-  it('assigns the nine regions round-robin', () => {
-    expect(SPREAD_REGIONS).toHaveLength(9);
+  it('assigns the ten regions round-robin', () => {
+    expect(SPREAD_REGIONS).toHaveLength(10);
     expect(spreadRegionOf(0)).toBe('glades');
     expect(spreadRegionOf(8)).toBe('ash_waste');
-    expect(spreadRegionOf(9)).toBe('glades');
-    expect(new Set(Array.from({ length: 18 }, (_, i) => spreadRegionOf(i))).size).toBe(9);
+    expect(spreadRegionOf(9)).toBe('harbor_vale');
+    expect(spreadRegionOf(10)).toBe('glades');
+    expect(new Set(Array.from({ length: 20 }, (_, i) => spreadRegionOf(i))).size).toBe(10);
   });
 
   it('ends every route inside its region, starts near the spawn, hops ≤ 60 m', () => {
@@ -53,7 +55,7 @@ describe('spread routes', () => {
         expect(point.x).toBeGreaterThanOrEqual(0);
         expect(point.z).toBeGreaterThanOrEqual(0);
         expect(point.x).toBeLessThanOrEqual(1024);
-        expect(point.z).toBeLessThanOrEqual(1024);
+        expect(point.z).toBeLessThanOrEqual(1536);
       }
     }
   });

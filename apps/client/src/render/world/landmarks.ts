@@ -4,7 +4,7 @@
  * Cauldron, and far silhouettes of the giant fir, the fortress towers, the stag statue and
  * the great arch, all up to `quality.landmarkViewM`. Few draw calls: one instanced mesh for every
  * beam, one silhouette mesh per landmark (only drawn beyond `SILHOUETTE_NEAR_M`), sprites for the
- * glows. Night lights of the beacon and the cauldron register with W4's pool.
+ * glows. The night light of the beacon registers with W4's pool.
  */
 import type { MapProp, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
 import {
@@ -34,6 +34,8 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AtmosphereUniforms } from '../atmosphere';
 import { propPrimitives, propSize, type HeightAt } from '../props';
+import { createCraterEmbers, type CraterEmbers } from './crater-embers';
+import { TERRAIN_CRATER, TERRAIN_CRATER_NET, bakeCraterNet } from './crater-net';
 
 /** Silhouettes are drawn only beyond this camera distance (the real prop is crisp nearer). */
 export const SILHOUETTE_NEAR_M = 220;
@@ -257,6 +259,11 @@ function silhouetteGeometry(prop: MapProp, index: number, y: number): BufferGeom
   return merged;
 }
 
+/** The floor of the ash cauldron (m), its halo over the rim and the camera distances where that begins. */
+const CRATER_FLOOR_M = 36;
+const CRATER_HALO_Y_M = 46;
+const CRATER_HALO_FROM_M: readonly [number, number] = [130, 260];
+
 export function createLandmarks(
   scene: ZoneScene,
   heightAt: HeightAt,
@@ -385,23 +392,26 @@ export function createLandmarks(
     beacon.darken = options.registerNightLight?.(x, y, z, BEACON_EMBER.light, 14) ?? null;
     disposers.push(() => beacon?.darken?.());
   }
+  let sparks: CraterEmbers | null = null;
+  let craterHalo: (typeof glows)[number] | null = null;
   const cauldron = options.areas.find((area) => area.id === 'ash_cauldron');
   if (cauldron) {
     const x = cauldron.rect.x + cauldron.rect.width / 2;
     const z = cauldron.rect.z + cauldron.rect.depth / 2;
-    const y = heightAt(x, z) + 10;
-    addGlow(x, y, z, 0xff4a12, Math.max(cauldron.rect.width, cauldron.rect.depth) * 1.1, 0.5, 0.08);
-    addGlow(
-      x,
-      y + 18,
-      z,
-      0xff8a2a,
-      Math.max(cauldron.rect.width, cauldron.rect.depth) * 0.5,
-      0.35,
-      0.12,
-    );
-    const remove = options.registerNightLight?.(x, y, z, 0xff5a1a, 30);
-    if (remove) disposers.push(remove);
+    const y = heightAt(x, z);
+    // M4.17: light on the floor; the halo hangs over the rim and is for those who look from afar only.
+    TERRAIN_CRATER.value.set(x, z, CRATER_FLOOR_M);
+    const net = bakeCraterNet();
+    TERRAIN_CRATER_NET.value = net;
+    disposers.push(() => {
+      TERRAIN_CRATER.value.set(0, 0, 0);
+      if (TERRAIN_CRATER_NET.value === net) TERRAIN_CRATER_NET.value = null;
+      net.dispose();
+    });
+    addGlow(x, y + CRATER_HALO_Y_M, z, 0xff7a2a, 44, 0.4, 0.08);
+    craterHalo = glows[glows.length - 1] ?? null;
+    sparks = createCraterEmbers(x, z, CRATER_FLOOR_M - 2, heightAt);
+    group.add(sparks.points);
   }
 
   // --- far silhouettes ------------------------------------------------------------------------
@@ -511,6 +521,7 @@ export function createLandmarks(
       }
       beamUniforms.uBeamTime.value = time;
       beamUniforms.uBeamNight.value = night;
+      sparks?.update(time, camera);
       for (const glow of glows) {
         const k =
           1 +
@@ -518,7 +529,14 @@ export function createLandmarks(
           Math.sin(time * 12.7 + glow.seed * 2) * glow.flicker * 0.4;
         const own = beacon?.glows.includes(glow) ? 1 + flare : 1;
         glow.sprite.scale.setScalar(glow.base * k * own * (0.85 + 0.3 * night));
-        glow.sprite.visible = camera.distanceTo(glow.sprite.position) <= landmarkViewM * 1.1;
+        const distance = camera.distanceTo(glow.sprite.position);
+        glow.sprite.visible = distance <= landmarkViewM * 1.1;
+        if (glow === craterHalo) {
+          const [near, far] = CRATER_HALO_FROM_M;
+          const seen = Math.min(Math.max((distance - near) / (far - near), 0), 1);
+          glow.sprite.material.opacity = (0.22 + 0.2 * night) * seen;
+          if (seen === 0) glow.sprite.visible = false;
+        }
       }
       for (const entry of silhouettes) {
         const d = Math.hypot(camera.x - entry.x, camera.z - entry.z);
@@ -527,6 +545,7 @@ export function createLandmarks(
     },
     dispose() {
       for (const remove of disposers) remove();
+      sparks?.dispose();
       beams?.dispose();
       beamGeometry.dispose();
       beamMaterial.dispose();

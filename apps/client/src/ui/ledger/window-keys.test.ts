@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bindWindowKeys, digitOf, stepFocus, type KeyUse } from './window-keys';
-import { bindShort, num } from './text';
+import { bindShort, metaLine, num } from './text';
 
 /** The listener only asks nodes for `instanceof Element`, tag and containment. */
 class FakeElement {
@@ -151,6 +151,12 @@ describe('texts of the windows', () => {
     );
     expect(bindShort('(k věži) „V boji“')).toBe('(k\u00a0věži) „V\u00a0boji“');
     expect(bindShort('dům u lesa')).toBe('dům u\u00a0lesa');
+  });
+
+  it('breaks a line of facts only after a dot (M6.3)', () => {
+    expect(metaLine(['Běžný', 'Spotřební předmět', 'úroveň 10'])).toBe(
+      'Běžný\u00a0· Spotřební\u00a0předmět\u00a0· úroveň\u00a010',
+    );
   });
 
   it('writes big numbers with spaces', () => {

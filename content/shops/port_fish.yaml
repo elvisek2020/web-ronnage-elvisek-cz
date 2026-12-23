@@ -1,0 +1,7 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): the catch of the day from the smokehouse.
+id: shop.port_fish
+name_key: shop.port_fish.name
+price_factor: 1
+stock:
+  - { item: item.smoked_fish }
+  - { item: item.road_bread }

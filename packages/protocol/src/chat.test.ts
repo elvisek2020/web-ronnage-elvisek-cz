@@ -113,6 +113,8 @@ describe('chat (protocol v7)', () => {
       { cmd: 'maintenance_history' },
       // M4.15.
       { cmd: 'super_mode', speed: true, oneHit: false },
+      // M4.17.
+      { cmd: 'travel', zoneId: 'zone.greenhollow', waystone: 'olsiny' },
     ];
     for (const payload of valid) expect(parseClientMessage('gm_command', payload).ok).toBe(true);
     expect(new Set(valid.map((v) => v.cmd))).toEqual(new Set(GM_COMMAND_NAMES));

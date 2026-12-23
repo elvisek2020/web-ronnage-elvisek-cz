@@ -440,8 +440,8 @@ bundle, testy) klient vypadá jako v M4.3.
   `A`/`D` úkrok doleva a doprava (pohyb vzhledem ke kameře, viz
   [client-steer](client-steer.md)), `X` zastavit (do M4.6 `S`), `R` přepnout běh a chůzi
   (od M4.16 postava běží sama, `run_hold` nemá výchozí klávesu), od M4.8 `V` sednout si / vstát,
-  od M4.16 `F` a mezerník promluvit / sebrat / použít (útok je na `1`), `I` a `B` batoh, `Tab` další cíl, `Q`/`E` a `←`/`→` otáčení kamery,
-  `↑`/`↓` náklon (10–90°, M4.14), `C` okno postavy, `M` mapa, `=`/`Num +` a `-`/`Num −` přiblížení
+  od M4.16 `F` a mezerník promluvit / sebrat / použít (útok je na `E` a `1`), `I` batoh, `Tab` další cíl, `←`/`→` otáčení kamery,
+  `↑`/`↓` náklon (10–90°, M4.14), `C` okno postavy, `M` mapa, `Num +` a `Num −` přiblížení
   a oddálení minimapy. Myš (od M4.8 levé tlačítko na tvora útočí, pravé bez tažení interaguje,
   [client-mouse](client-mouse.md)), `Esc` a od M4.7 otevření chatu (`Enter`) jsou pevné
   (`FIXED_CONTROLS`), nejdou přiřadit ani klávesy z `RESERVED_CODES` (`Esc`, `Backspace`,
@@ -548,8 +548,8 @@ Jen klient, protokol ani simulace se nemění.
   úroveň z `progress`, směr kamery `wrapAngle(-rig.currentYaw)`, ostatní viditelní hráči a moby
   (jen z AOI stavu) a vybraný cíl. Prvek se vloží přes `WorldHud.mountNav`, `setZone` se volá
   po `welcome` a po načtení scény zóny, `setActive(false)` při otevřené herní nabídce nebo
-  skryté kartě, `destroy()` při odchodu ze světa. Klik do minimapy jde přes `App.moveTo` (stejné
-  `move_to` s `run` jako klik na zem). Průvodce světem (`bakedWorldGuide()`) a úložiště pro
+  skryté kartě, `destroy()` při odchodu ze světa. Klik do minimapy otevře atlas
+  (`App.toggleMap`, od M4.17 se podle map nechodí). Průvodce světem (`bakedWorldGuide()`) a úložiště pro
   špendlík a mlhu předává `main.ts`.
 - Jmenovky mobů mají třídu `nameplate--con-<pásmo>` podle `conBand(vlastní úroveň, úroveň
 moba, pásma z průvodce)` (bez průvodce neutrální `even`) a značku agresivity; barva i tvar
@@ -567,7 +567,8 @@ moba, pásma z průvodce)` (bez průvodce neutrální `even`) a značku agresivi
 Panel z herní nabídky (`ui/about-panel.ts`, volá ho `game-menu.ts` s `{t, version, close}`).
 Pořadí: nadpis `ui.about.title`, dva odstavce příběhu `ui.about.story_1|2`, nadpis
 `ui.about.credits_title` („Autoři“) a seznam bez odrážek `ui.about.authors.<role>` v pořadí game,
-characters, creatures, buildings, textures, music, sounds, fonts (každý řádek „Role: jména“),
+characters, creatures, buildings, textures, music, sounds, fonts (každý řádek „Role: jména“), pod ním odkazy
+`ABOUT_CONTACTS` na autora hry (LinkedIn, GitHub; nové okno, aplikace je předá prohlížeči),
 nadpis `ui.credits.title` a věta `ui.credits.intro`, pak vystředěná verze `ui.about.version`
 a pod ní s mezerou jednoho řádku věnování `ui.about.ps`; počáteční fokus má nadpis (`tabindex=-1`,
 `data-autofocus`), aby se panel na malém okně neotevřel odrolovaný na konec; `Tab` vede na Zavřít.
@@ -717,8 +718,10 @@ context, variant, { tab? })` (`ShellPanel` = `settings | about`; úvodní obrazo
   (kulaté) a v záložce Zvuk. Klik přepíná `audio.master.muted` (při hlasitosti 0 vrátí výchozí 80);
   ve stavu „čeká“ nastavení nemění, odemkne samotné kliknutí.
 - Hudba: kontexty `title`, `lobby`, `town`, `field`, `combat` s prolínáním (`crossfade_s`). Ve
-  světě rozhoduje `music-director.ts`: město = obdélník kolem zdí a bran mapy (`town-bounds.ts`, půdorys otočený podle `rot`;
-  bez nich kruh `town_fallback_radius_m` kolem spawnu) s hysterezí `town_padding_m`, jinak pole;
+  světě rozhoduje `music-director.ts`: město = kterékoli sídlo z `townSpots` (`town-bounds.ts`): startovní město = obdélník kolem
+  zdí a bran mapy (půdorys otočený podle `rot`; bez nich kruh `town_fallback_radius_m` kolem spawnu),
+  ostatní sídla (M6.3) = obdélník své oblasti `town` s hysterezí `town_padding_m`; sídlo s nábřežím má
+  kontext `port` (bez něj v manifestu hraje `town`); jinak pole;
   boj = auto-útok nebo vlastní zásah v posledních `combat_linger_s` sekundách; smrt boj ukončí.
   Okolí (ambient) hraje podle místa.
 - Krátké zvuky: `combat_events` → `hit`, `crit`, `miss`, při zabití navíc `death`; tlumí se

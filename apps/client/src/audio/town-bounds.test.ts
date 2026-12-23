@@ -1,6 +1,6 @@
 import type { MapProp, ZoneScene } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
-import { isInsideTown, townBounds } from './town-bounds';
+import { isInsideTown, townBounds, townSpots } from './town-bounds';
 
 const RULES = { town_fallback_radius_m: 30 };
 const ZONE = { spawnX: 60, spawnZ: 140 };
@@ -112,6 +112,50 @@ describe('townBounds', () => {
     expect(townBounds(ZONE, sceneWith([prop('house', 60, 140, { width: 8 })]), RULES)).toEqual(
       circle,
     );
+  });
+});
+
+describe('townSpots (M6.3)', () => {
+  const rect = (x: number, z: number, width: number, depth: number) => ({ x, z, width, depth });
+  const AREAS = [
+    { kind: 'town', rect: rect(24, 100, 72, 72) },
+    { kind: 'landmark', rect: rect(300, 300, 20, 20) },
+    { kind: 'town', rect: rect(370, 380, 40, 40) },
+    { kind: 'town', rect: rect(428, 1224, 266, 218) },
+  ] as const;
+  const scene = sceneWith([
+    prop('wall', 24.5, 136, { width: 1, depth: 72 }),
+    prop('gate', 95.5, 136, { width: 1, depth: 8 }),
+    prop('town_wall', 530, 1232, { width: 12, depth: 1.8 }),
+    prop('quay_wall', 526, 1404, { width: 11, depth: 1 }),
+  ]);
+
+  it('keeps the walls of the start town and adds the rectangle of every other town area', () => {
+    const spots = townSpots(ZONE, scene, RULES, AREAS);
+    expect(spots.map((spot) => spot.context)).toEqual(['town', 'town', 'port']);
+    expect(spots[0]?.bounds).toEqual(townBounds(ZONE, scene, RULES));
+    expect(spots[1]?.bounds).toEqual({ kind: 'box', minX: 370, maxX: 410, minZ: 380, maxZ: 420 });
+  });
+
+  it('never lets the walls of the port stretch the start town over the field between them', () => {
+    const spots = townSpots(ZONE, scene, RULES, AREAS);
+    const at = (x: number, z: number) =>
+      spots.find((spot) => isInsideTown(spot.bounds, { x, z }, 0))?.context ?? 'field';
+    expect(at(60, 140)).toBe('town');
+    expect(at(520, 1300)).toBe('port');
+    for (const [x, z] of [
+      [300, 700],
+      [500, 1100],
+      [520, 1200],
+    ] as const) {
+      expect(at(x, z)).toBe('field');
+    }
+  });
+
+  it('has only the start town without a guide or a map', () => {
+    expect(townSpots(ZONE, null, RULES, [])).toEqual([
+      { bounds: { kind: 'circle', x: 60, z: 140, radius: 30 }, context: 'town' },
+    ]);
   });
 });
 

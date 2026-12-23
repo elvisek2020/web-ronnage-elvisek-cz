@@ -1,0 +1,25 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): every node carries the same rows (`*hub`), quest rows are drawn by the client.
+id: dialogue.innkeeper_matous
+start:
+  # His news would contradict what the character has done in the orchard.
+  - { when: { first_visit: true, quest_done: quest.wasps_in_orchard }, node: first_after }
+  - { when: { quest_done: quest.wasps_in_orchard }, node: again_after }
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.innkeeper_matous.first
+    options: &hub
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_food }
+      - { id: news, kind: goto, node: news, text_key: npc_text.innkeeper_matous.q_news }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.innkeeper_matous.again, options: *hub }
+  news: { text_key: npc_text.innkeeper_matous.a_news, options: *hub }
+  first_after:
+    text_key: npc_text.innkeeper_matous.first
+    options: &after
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_food }
+      - { id: news, kind: goto, node: news_after, text_key: npc_text.innkeeper_matous.q_news }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again_after: { text_key: npc_text.innkeeper_matous.again, options: *after }
+  news_after: { text_key: npc_text.innkeeper_matous.a_news_after, options: *after }

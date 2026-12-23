@@ -187,6 +187,7 @@ export function createBaselineAtmosphere(
     setBiomeSampler(sampler) {
       biomeAt = sampler;
     },
+    setFireflyMask() {},
     setTimeOverride(timeOfDay) {
       timeOverride = timeOfDay;
     },

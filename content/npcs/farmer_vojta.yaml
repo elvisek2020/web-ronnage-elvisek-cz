@@ -1,0 +1,14 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): dressed after the painted portrait; placed by zones/greenhollow.yaml.
+id: npc.farmer_vojta
+name_key: npc.farmer_vojta.name
+role: keeper
+role_key: npc.farmer_vojta.role
+look:
+  outfit: peasant
+  color: '#cdb68c'
+  legs: '#4e3d2d'
+  appearance:
+    { body: sturdy, skin: fair, hair: short, hair_color: chestnut, beard: full, outfit_color: sand }
+idle: stand
+kit: none
+dialogue: dialogue.farmer_vojta

@@ -63,3 +63,21 @@ kolize, predikci i protokol. Uložit každý strom do mapy by tmj nafouklo na de
   přesně surovou výšku pole (test nad skutečnou mapou `relief-walkable.test.ts`, tolerance 0,3 m,
   skutečně 0). Scéna se staví až s mřížkou (`WorldScene.setZoneScene(scene, collision)`); když se
   mřížka nenačte, terén reliéf nemá vůbec.
+
+## Dodatek: pobřeží a audit chůze (M6.3, 23. 12. 2026)
+
+- Pravidlo „čtverec 4 × 4 m se sklonem nad 15 % je celý neprůchozí“ nechávalo na mírných svazích zelené, ale
+  neprůchozí čtverce. U řeky a v lesích pobřeží to dělalo neviditelné zdi: z 40 000 pokusů jít klávesami rovně skončilo
+  18 000 o překážku a pětina z nich o nic viditelného.
+- Na pobřeží (z ≥ 1024) proto rozhoduje **buňka**: volná země se zavře jen tam, kde je spojitý sklon (s rozedraným
+  okrajem) nad 0,4, a taková buňka je zároveň `rock`. Neprůchozí tedy znamená skálu, vodu nebo věc, která tam stojí.
+- `MAX_WALKABLE_SLOPE` je teď společná **horní mez** 0,5 na čtverec (kontroluje ji content-build: nic, co vypadá jako
+  lezení po stěně). Kraje M6.2 mají v generátoru dál svých 0,15 (`SLOPE_LIMIT`), hlídá je test `index.test.ts`; stejný
+  problém tam na mírných svazích zůstává a dá se opravit stejně, jen to změní zmrazenou mapu.
+- Kraj volné země v horách ukončuje 3–5 m vysoká skalní mez (`scarp` v `south-heights.ts`), ne čára v lese.
+
+## Dodatek: stejné pravidlo pro starý kraj (M4.17, 23. 12. 2026)
+
+- Přísnější pravidlo severu (0,15 na čtverec, `SLOPE_LIMIT`) skončilo: celá zóna používá pravidlo buňky z pobřeží
+  (`tools/map-gen/src/slope-rule.ts`). Důvody, vody a lesy popisuje [ADR 0060](0060-walkable-old-land.md).
+- Hladina jezera není −2 m, ale −0,9 m: pevnina kolem vody teď leží přesně na jedné úrovni.

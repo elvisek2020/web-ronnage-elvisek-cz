@@ -53,7 +53,7 @@ import { questFingerprint, type QuestView } from './quest-view';
 import type { ZoneClient } from './zone';
 
 const { matej, hynek, miluna, vesna, first, honey, thyme, wolves, board, filler } = QUEST_CONTENT;
-type Person = { readonly id: string } & Point;
+export type Person = { readonly id: string } & Point;
 
 function bagOf(zone: ZoneClient): InventoryView {
   check(zone.inventory, `${zone.label}: no inventory yet`);
@@ -64,7 +64,7 @@ function questsOf(zone: ZoneClient): QuestView {
   check(zone.quest.view, `${zone.label}: no quest_log yet`);
   return zone.quest.view;
 }
-const entryOf = (zone: ZoneClient, questId: string) =>
+export const entryOf = (zone: ZoneClient, questId: string) =>
   questsOf(zone).active.find((entry) => entry.questId === questId);
 
 /** Joins, waits for the open log and switches the staff test mode on (it never survives a leave). */
@@ -80,7 +80,7 @@ async function enter(baseUrl: string, label: string, actor: Actor): Promise<Join
 }
 
 /** Walks near a person when it is far, waits for the end of a fight, then talks to it. */
-async function talk(joined: Joined, person: Person): Promise<void> {
+export async function talk(joined: Joined, person: Person): Promise<void> {
   const { zone } = joined;
   const own = ownPosition(joined);
   if (own && distance(own, person) > 30) {
@@ -122,11 +122,11 @@ async function change(
       .find((update) => update.questId === questId && update.change === kind);
   });
 }
-const accept = (zone: ZoneClient, person: Person, questId: string) =>
+export const accept = (zone: ZoneClient, person: Person, questId: string) =>
   change(zone, 'accepted', questId, () => zone.questAccept(person.id, questId));
 
 /** Sends a quest message (paced) that must be refused with `reason`. */
-async function refused(
+export async function refused(
   zone: ZoneClient,
   reason: QuestRejectReason,
   send: () => void,
@@ -143,7 +143,7 @@ async function refused(
   return answer;
 }
 
-async function handIn(
+export async function handIn(
   zone: ZoneClient,
   person: Person,
   questId: string,
@@ -215,7 +215,7 @@ async function calmDown(joined: Joined): Promise<void> {
 }
 
 /** One channel at an object; resolves with the reason it ended for. */
-async function useObject(zone: ZoneClient, objectId: string, step?: Point): Promise<string> {
+export async function useObject(zone: ZoneClient, objectId: string, step?: Point): Promise<string> {
   await sleep(QUEST_LIMITS.pace);
   const before = zone.quest.useStates.length;
   const refusedBefore = zone.quest.rejections.length;

@@ -225,6 +225,8 @@ export const ITEM_ICONS = [
   'tea',
   'pelt',
   'fur',
+  // M6.3
+  'fish',
 ] as const;
 export const ItemIconSchema = z.enum(ITEM_ICONS);
 export type ItemIcon = z.output<typeof ItemIconSchema>;

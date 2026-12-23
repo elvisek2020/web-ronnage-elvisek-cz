@@ -108,6 +108,15 @@ const LIGHT_DECAY = 1.6;
 const GLOW_MAX_DISTANCE_M = 420;
 /** At most this many glow sprites. */
 const GLOW_MAX = 4096;
+/**
+ * M6.3: brightness of the night lights below which no halo is drawn. The day cycle fades its lights
+ * out over the whole morning and afternoon; without the composer (`low`) even 4 % is a clear halo.
+ */
+const GLOW_FROM = 0.1;
+
+/** Strength of the glow sprites for the brightness of the night lights (0–1). */
+export const glowStrength = (lights: number): number =>
+  Math.max(0, Math.min(1, (lights - GLOW_FROM) / (1 - GLOW_FROM)));
 
 /**
  * The `count` sources nearest to (x, z) (squared distance), written into `out` (which is cleared).
@@ -166,7 +175,8 @@ void main() {
   float r = dot( p, p );
   if ( r > 1.0 ) discard;
   float core = exp( -r * 9.0 );
-  float halo = exp( -r * 2.2 ) * 0.35;
+  // M6.3: fades to nothing at the rim (the halo of a near lamp used to end in a visible ring).
+  float halo = exp( -r * 2.2 ) * ( 1.0 - r ) * 0.42;
   gl_FragColor = vec4( vColor * ( core * 2.2 + halo ) * vAlpha, 1.0 );
   #include <colorspace_fragment>
 }
@@ -264,9 +274,10 @@ export function createNightLightPool(): NightLightPool {
     update(lights, focusX, focusZ, timeS, dtS) {
       if (builtVersion !== version) rebuildGlow();
       else if (builtMoves !== moves) moveGlow();
-      glowUniforms.uLights!.value = lights;
+      const halo = glowStrength(lights);
+      glowUniforms.uLights!.value = halo;
       glowUniforms.uTime!.value = timeS;
-      glow.visible = lights > 0.01 && geometry.drawRange.count > 0;
+      glow.visible = halo > 0 && geometry.drawRange.count > 0;
       sinceAssignS += dtS;
       if (sinceAssignS >= NIGHT_LIGHT_REASSIGN_S) {
         sinceAssignS = 0;

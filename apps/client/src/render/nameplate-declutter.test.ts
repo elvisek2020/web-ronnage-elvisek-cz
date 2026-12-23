@@ -445,6 +445,21 @@ describe('NameplateDeclutter', () => {
     expect(moved).toBeGreaterThan(MAX_SLIDE_PX);
   });
 
+  it('leaves the banner of a place to its words: also the own plate goes (M6.3)', () => {
+    const declutter = new NameplateDeclutter();
+    const own = { ...plate(1, 0), slide: { bodyM: 2, keep: true } };
+    const box = { left: WIDTH / 2 - 80, top: 0, right: WIDTH / 2 + 80, bottom: HEIGHT / 2 + 20 };
+    declutter.setOccluders([box]);
+    run(declutter, [own], 2);
+    expect(declutter.underHud(1)).toBe(false);
+    declutter.setOccluders([{ ...box, clears: true }]);
+    run(declutter, [own], 2);
+    expect(declutter.underHud(1)).toBe(true);
+    declutter.setOccluders([]);
+    run(declutter, [own], 2);
+    expect(declutter.underHud(1)).toBe(false);
+  });
+
   it('fades labels drawn under a HUD rectangle and only those (M4.11 polish)', () => {
     const declutter = new NameplateDeclutter();
     const self = plate(1, 0);

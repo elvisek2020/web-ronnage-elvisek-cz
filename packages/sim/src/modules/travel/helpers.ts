@@ -1,6 +1,6 @@
 import type { Waystone, Zone } from '@ronnage/content-schema';
 import type { EntityId, SimContext } from '../../core';
-import { InZone } from '../spatial';
+import { InZone, isInsideZone, isWalkable, navGridFor } from '../spatial';
 import { TravelChannel } from './components';
 import type { SimTravelEndReason } from './types';
 
@@ -99,4 +99,23 @@ export function ringPoints(
     }
   }
   return points;
+}
+
+/**
+ * @internal Where a trip to `stone` ends (`travel.channel` and `travel.jump`): the first walkable point
+ * of its landing ring in scan order, else the stone itself (`teleport` snaps it to free ground).
+ */
+export function landingAt(
+  ctx: Pick<SimContext, 'content'>,
+  entity: EntityId,
+  zone: Zone,
+  stone: { x: number; z: number },
+  ring: { min: number; max: number },
+): { x: number; z: number } {
+  const grid = navGridFor(ctx.content, zone.id);
+  return (
+    ringPoints(entity, stone, ring).find(
+      (p) => isInsideZone(zone, p.x, p.z) && isWalkable(grid, p.x, p.z),
+    ) ?? { x: stone.x, z: stone.z }
+  );
 }

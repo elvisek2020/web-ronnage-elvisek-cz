@@ -1,0 +1,7 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): food and drink for the road.
+id: shop.port_inn
+name_key: shop.port_inn.name
+price_factor: 1
+stock:
+  - { item: item.road_bread }
+  - { item: item.herb_tea }

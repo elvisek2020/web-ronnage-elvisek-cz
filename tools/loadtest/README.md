@@ -124,6 +124,10 @@ false}`. `--auto-loot <podíl>` (výchozí 1) určuje podíl botů, kterým zůs
     Běh selže při odmítnutí `busy`, `too_far`, `detour` nebo `unreachable`, při `interrupted`
     a `stuck`. S `--metrics-url` přibude p95 ticku a p95 času hledání cest za tick
     (`ronnage_path_search_tick_ms`). Bez `--attack`, vlastní útok trasu ruší.
+    Shromáždění (M6.3): s `--gather <kámen>` (třeba `kotvin`) klikající boti dojdou k nejbližšímu kameni, který znají
+    od začátku, přenesou se k zadanému a bloudí do 45 m od něj, takže se skoro všichni vidí navzájem. Řádek
+    `gather:` ukazuje, kolik jich dorazilo (kdo nedorazí, běh selže), a odmítnuté cesty; nejde s `--spread` ani `--far`.
+    Každý běh delší než rampa navíc vypíše `traffic to one client` (KiB/s po rampě, JSON `bytesPerClientS`).
 13. Obchod (M6, ADR 0050): s `--shop <podíl>` (výchozí 0) ten podíl klikajících botů jde asi jednou
     za minutu (± 30 %, první cesta náhodně během první minuty) nakoupit: dojde k nejbližšímu obchodníkovi
     do 150 m, promluví s ním, otevře obchod, prodá haraburdí a nenošenou výbavu (jinak jeden kus
@@ -176,6 +180,8 @@ pnpm loadtest -- --bots 300 --duration 420 --spread --attack --loot --shop 0.2 \
   --metrics-url http://127.0.0.1:9464/metrics --max-tick-p99-ms 30  # akceptace M6: pětina obchoduje
 pnpm loadtest -- --bots 300 --duration 420 --attack --loot --skills 0.5 --quests 0.5 \
   --metrics-url http://127.0.0.1:9464/metrics --max-tick-p99-ms 30  # akceptace M6.1: půlka plní úkoly
+pnpm loadtest -- --bots 80 --duration 180 --gather kotvin \
+  --metrics-url http://127.0.0.1:9464/metrics --max-tick-p99-ms 20  # akceptace M6.3: dav na jednom náměstí
 
 # proti pnpm dev (v .env nastav HTTP_RATE_LIMIT_SCALE=20, metriky jsou na 127.0.0.1:9464)
 pnpm loadtest -- --base-url http://127.0.0.1:5173 \
@@ -213,6 +219,7 @@ nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
 | `--shop <podíl>`        | `0`                                | podíl klikajících botů 0–1, kteří asi jednou za minutu obchodují s nejbližším NPC (M6); selhaný nebo nezodpovězený obchod = selhání                                                                                     |
 | `--quests <podíl>`      | `0`                                | podíl klikajících botů 0–1, kteří asi jednou za minutu berou a odevzdávají úkoly (M6.1); neshoda se serverem nebo zpráva bez odpovědi = selhání                                                                         |
 | `--spread`              | vypnuto                            | klikající boti nejdřív doběhnou po cestách do jednoho z devíti krajů M6.2 (po řadě), pak bloudí tam (M6.2)                                                                                                              |
+| `--gather <kámen>`      | vypnuto                            | klikající boti se přenesou k cestovnímu kameni (id, např. `kotvin`) a bloudí do 45 m od něj (M6.3); kdo nedorazí = selhání                                                                                              |
 | `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL`                                                                                                                           |
 | `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                                                                                                                                             |
 

@@ -13,14 +13,18 @@ import {
   type HeightField,
   I18nKey,
   MAP_CELL_SIZE_M,
+  OPTIONAL_PROP_STYLES_OF,
   PROP_MODELS,
+  propStylesOf,
   SCENE_GROUND_CELL_SIZE_M,
+  STOREYS_MODEL,
   ZoneMapSchema,
   type GroundType,
   type MapArea,
   type MapProp,
   type MapSpawn,
   type PropModel,
+  type PropStyle,
   type ZoneMap,
 } from '@ronnage/content-schema';
 import { formatPath, type ContentIssue } from '../issues';
@@ -61,8 +65,11 @@ const MOB_AREA_CLASS = 'mob_area';
 const GROUND_INDEX = new Map<string, number>(GROUND_TYPES.map((type, index) => [type, index]));
 const WATER_INDEX = GROUND_TYPES.indexOf('water');
 const FORD_INDEX = GROUND_TYPES.indexOf('ford');
-/** M6.2 §3.5: grounds that must be blocked (besides water) and crossings that must be walkable. */
-const ALWAYS_BLOCKED_GROUNDS = ['ember', 'snow'] as const;
+/**
+ * M6.2 §3.5: grounds that must be blocked (besides water) and crossings that must be walkable. M4.17: the
+ * glowing cracks (`ember`) no longer, one walks over them (docs/milestones/M4.17.md §W3).
+ */
+const ALWAYS_BLOCKED_GROUNDS = ['snow'] as const;
 const ALWAYS_WALKABLE_GROUNDS = ['boardwalk'] as const;
 const BIOME_INDEX = new Map<string, number>(BIOMES.map((biome, index) => [biome, index]));
 /** M6.2 §3.6: the only prop model allowed outside the zone (backdrop waterfalls). */
@@ -265,7 +272,7 @@ export function importTiledMap(
         `ford cell blocked ${summary} (a ford is a walkable crossing; clear the collision layer there)`,
       ),
     );
-    // M6.2 §3.5: ember cracks and snow peaks are always blocked, boardwalks always walkable.
+    // M6.2 §3.5: snow peaks are always blocked, boardwalks always walkable.
     for (const kind of ALWAYS_BLOCKED_GROUNDS) {
       const index = GROUND_TYPES.indexOf(kind);
       const open = new CellCounter();
@@ -576,6 +583,9 @@ function decodeLayer(
   return gids;
 }
 
+const optionalStyles = (model: string): readonly unknown[] =>
+  (OPTIONAL_PROP_STYLES_OF as Partial<Record<string, readonly unknown[]>>)[model] ?? [];
+
 function convertProp(
   object: TiledObject,
   pxToM: number,
@@ -636,6 +646,38 @@ function convertProp(
     return undefined;
   }
 
+  // M6.3 (docs/milestones/M6.3.md §3.1): look and storeys of town props.
+  const style = propertyValue(object.properties, TILED_PROP_PROPERTIES.style);
+  const styles = propStylesOf(model as PropModel);
+  if (styles.length > 0) {
+    if (typeof style !== 'string' || !(styles as readonly string[]).includes(style)) {
+      issue(
+        at,
+        `${model} needs a "${TILED_PROP_PROPERTIES.style}" string property (one of ${styles.join(', ')})`,
+      );
+      return undefined;
+    }
+  } else if (style !== undefined && !optionalStyles(model).includes(style)) {
+    issue(
+      at,
+      `property "${TILED_PROP_PROPERTIES.style}" ${JSON.stringify(style)} is not allowed on "${model}"`,
+    );
+    return undefined;
+  }
+  const storeys = propertyValue(object.properties, TILED_PROP_PROPERTIES.storeys);
+  if (model === STOREYS_MODEL) {
+    if (typeof storeys !== 'number' || !Number.isInteger(storeys) || storeys < 1 || storeys > 3) {
+      issue(at, `${STOREYS_MODEL} needs an int property "${TILED_PROP_PROPERTIES.storeys}" 1–3`);
+      return undefined;
+    }
+  } else if (storeys !== undefined) {
+    issue(
+      at,
+      `property "${TILED_PROP_PROPERTIES.storeys}" is only allowed on "${STOREYS_MODEL}" props (got "${model}")`,
+    );
+    return undefined;
+  }
+
   const isRect = object.point !== true && object.width > 0 && object.height > 0;
   let x = object.x * pxToM;
   let z = object.y * pxToM;
@@ -670,6 +712,8 @@ function convertProp(
   if (depth !== undefined && depth !== null) prop.depth = roundMm(depth);
   if (height !== undefined && height !== null) prop.height = roundMm(height);
   if (typeof label === 'string') prop.label_key = label;
+  if (typeof style === 'string') prop.style = style as PropStyle;
+  if (typeof storeys === 'number') prop.storeys = storeys;
   return prop;
 }
 

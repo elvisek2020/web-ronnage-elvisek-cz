@@ -29,6 +29,22 @@ describe('tone mapping twins (M6.2)', () => {
     }
   });
 
+  it('stays put for the pale blue horizon of the coast at any exposure (M6.3)', () => {
+    // The target of the violet sea: tiny exposure steps must never throw the result away.
+    for (let e = 0.9; e < 1.1; e += 0.0005) {
+      for (const target of [
+        [0.52, 0.71, 0.93],
+        [0.35, 0.6, 1],
+        [0.2, 0.45, 0.93],
+      ] as Rgb[]) {
+        const scene = inverseToneMap('aces', target, e);
+        expect(Math.max(...scene)).toBeLessThan(4);
+        const back = acesFilmic(scene, e);
+        expect(Math.abs(back[1] - target[1])).toBeLessThan(0.05);
+      }
+    }
+  });
+
   it('clamps unreachable targets instead of exploding', () => {
     const scene = inverseToneMap('aces', [1, 1, 1], 1);
     for (const v of scene) {

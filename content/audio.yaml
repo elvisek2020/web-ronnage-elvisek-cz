@@ -24,10 +24,13 @@ music:
   town: { file: music/old_tower_inn.m4a, volume: 0.6 }
   field: { file: music/exploration.m4a, volume: 0.6 }
   combat: { file: music/battle.m4a, volume: 0.7 }
+  # M6.3 (optional, missing = town): settlements with a quay, i.e. Kotvín.
+  port: { file: music/harvest_season.m4a, volume: 0.55 }
 
 ambient:
   town: { file: ambient/river.m4a, volume: 0.4 }
   field: { file: ambient/birds.ogg, volume: 0.5 }
+  port: { file: ambient/river.m4a, volume: 0.3 }
 
 sfx:
   hit: { files: [sfx/hit_1.ogg, sfx/hit_2.ogg, sfx/hit_3.ogg], volume: 0.8, bus: sfx }

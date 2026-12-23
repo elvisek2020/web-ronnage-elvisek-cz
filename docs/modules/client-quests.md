@@ -62,16 +62,16 @@ odevzdání i zahození čeká na odpověď serveru, žádný optimistický stav
 
 ## Rozhovor
 
-- Pořadí řádků: obchod (klávesa `1`), k odevzdání, nový příběh, nový vedlejší, rozdělané, zakázky dne,
-  „Od úrovně N“ (jen když chybí pouze úroveň). Rozdělaný řádek otevře stránku s textem `progress` a blokem „Co dál“.
+- Řádky stojí ve skupinách rozhovoru (M4.17, [client-npc.md](client-npc.md)): Příběh, Vedlejší úkoly, Zakázky dne, podle druhu úkolu i když
+  je hotový nebo teprve přijde (`QUEST_GROUP`). Uvnitř skupiny: k odevzdání, nové, rozdělané, „Od úrovně N“ (jen když chybí pouze úroveň). Rozdělaný řádek otevře stránku s textem `progress` a blokem „Co dál“.
 - Stránky se kreslí do stejného rámu (`DialogueHost.openPage`), rám se nikdy nehýbe, dlouhý text se posouvá
   na listu. `Enter` = zlaté tlačítko (i z vybrané karty), číslice a šipky vybírají odměnu, `Esc` jde zpět.
 - U volby není nic předem vybrané; tlačítko do té doby říká „Vyber si odměnu“. Nabízí se jen to, co povolání
   unese (`rewardChoice`); jediný takový kus je mezi jistými odměnami a zpráva `choice` se neposílá.
 - Po přijetí řekne postava text `progress` na stejné stránce: „Úkol přijat“, „Co dál“ (značka, krok, vzdálenost a směr) a zlaté
   „Vyrazit“ (`Enter`), které rozhovor ukončí (`DialogueHost.leave`). Má-li pro hráče ještě něco nového nebo k odevzdání (u přijaté
-  zakázky i další zakázky), jde zpět k řádkům. Po odevzdání se otevře nabídka dalšího úkolu téže postavy
-  (`next`), jinak řádky. `bag_full` napíše důvod vedle tlačítka a nabídne „Otevřít batoh“.
+  zakázky i další zakázky), jde zpět k řádkům. Po odevzdání **příběhu** se otevře nabídka dalšího příběhového úkolu
+  téže postavy (`next`); po vedlejším úkolu a zakázce vždy řádky postavy (M4.17). `bag_full` napíše důvod vedle tlačítka a nabídne „Otevřít batoh“.
 - Po návratu ze stránky (odevzdání, nabídka, `Esc`) řekne postava větu `.again`, nikdy znovu tu z prvního setkání
   (`greetingAgain` v `dialogue-window.ts`).
 - Stránka „Vyřízeno“ má dole blok „Co dál“: značka, další krok, vzdálenost a směr. Ukáže se, když `quest_update` právě splnil cíl `talk` u této postavy a existuje text

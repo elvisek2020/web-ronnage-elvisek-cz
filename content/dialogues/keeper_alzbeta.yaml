@@ -13,6 +13,8 @@ nodes:
       - { id: stones, kind: goto, node: stones, text_key: npc_text.keeper_alzbeta.q_stones }
       - { id: builders, kind: goto, node: builders, text_key: npc_text.keeper_alzbeta.q_builders }
       - { id: where, kind: goto, node: where, text_key: npc_text.keeper_alzbeta.q_where }
+      # M6.3: why everybody knows the stone of the coast.
+      - { id: port, kind: goto, node: port, text_key: npc_text.keeper_alzbeta.q_port }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   again: { text_key: npc_text.keeper_alzbeta.again, options: *hub }
   # After the story it is known why the net woke up: own rows, own answer.
@@ -27,10 +29,13 @@ nodes:
           text_key: npc_text.keeper_alzbeta.q_builders,
         }
       - { id: where, kind: goto, node: where_after, text_key: npc_text.keeper_alzbeta.q_where }
+      - { id: port, kind: goto, node: port_after, text_key: npc_text.keeper_alzbeta.q_port }
       - { id: bye, kind: end, text_key: ui.npc.option.bye }
   stones_after: { text_key: npc_text.keeper_alzbeta.a_stones, options: *after }
   builders_after: { text_key: npc_text.keeper_alzbeta.a_builders_after, options: *after }
   where_after: { text_key: npc_text.keeper_alzbeta.a_where, options: *after }
+  port_after: { text_key: npc_text.keeper_alzbeta.a_port, options: *after }
   stones: { text_key: npc_text.keeper_alzbeta.a_stones, options: *hub }
   builders: { text_key: npc_text.keeper_alzbeta.a_builders, options: *hub }
   where: { text_key: npc_text.keeper_alzbeta.a_where, options: *hub }
+  port: { text_key: npc_text.keeper_alzbeta.a_port, options: *hub }

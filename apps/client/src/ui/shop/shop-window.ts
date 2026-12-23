@@ -205,12 +205,19 @@ export function createShopWindow(options: ShopWindowOptions): ShopWindow {
     shownPurse = desk.purse;
   }
 
+  /** The merchant's own words where the content has some (`<key>_own.<person>`), else the common line. */
+  function said(line: NonNullable<ShopDesk['quip']>): string {
+    const own = `${line.key}_own.${person.id.replace(/^npc\./, '')}`;
+    const words = t(own, line.params);
+    return words === own ? t(line.key, line.params) : words;
+  }
+
   function draw(list: boolean): void {
     if (!opened) return;
     root.dataset.tab = desk.tab;
     root.setAttribute('aria-busy', String(desk.busy));
     const line = desk.quip;
-    const words = line ? bindShort(t(line.key, line.params)) : options.greeting;
+    const words = line ? bindShort(said(line)) : options.greeting;
     // A refusal is the game speaking, not the merchant.
     setText(quip, line !== null && line === desk.note ? words : `„${words}“`);
     quip.title = quip.textContent;

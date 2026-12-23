@@ -30,6 +30,8 @@ const GROUND_BASE: Readonly<Record<GroundType, string>> = {
   ash: '#a39b8f',
   ember: '#3a2a24',
   snow: '#eef2f5',
+  field: '#d2b565',
+  salt: '#ebe7dc',
 };
 
 /** Biome overrides of single ground types (everything else keeps `GROUND_BASE`, lightly tinted). */
@@ -44,6 +46,10 @@ const BIOME_GROUND: Readonly<Partial<Record<Biome, Partial<Record<GroundType, st
   highland: { grass: '#8e9a6c', forest: '#4f6449', rock: '#a29e94', dirt: '#b6a17e' },
   barrow_vale: { grass: '#a0a373', forest: '#5d6a44', dirt: '#c4ad84', rock: '#a7a296' },
   ash_waste: { grass: '#7e7658', forest: '#4a4538', dirt: '#9c8c76', rock: '#6f6761' },
+  // M6.3: sunny lowland by the sea, pale salt flats, windy basalt cliffs (R2).
+  harbor_vale: { grass: '#93a858', forest: '#587a3e', dirt: '#c9ab7a', sand: '#e6d3a0' },
+  salt_flats: { grass: '#9a9c6e', mud: '#8a7d68', sand: '#e6dcc0' },
+  crow_cliffs: { grass: '#7f8f68', forest: '#445a44', rock: '#6d6c6e', dirt: '#ab9a7e' },
 };
 
 /** How strongly the biome tint colours ground types without an override (0–1). */
@@ -60,6 +66,9 @@ const BIOME_TINT: Readonly<Record<Biome, string>> = {
   highland: '#9aa08c',
   barrow_vale: '#a8a27a',
   ash_waste: '#8a7f74',
+  harbor_vale: '#9cae5e',
+  salt_flats: '#b5ab8e',
+  crow_cliffs: '#7d8a86',
 };
 
 /** Tree crowns per biome (dark pigment); dead trees of the ash waste are grey-brown. */
@@ -74,6 +83,9 @@ export const TREE_COLORS: Readonly<Record<Biome, Rgb>> = {
   highland: hex('#2f4a36'),
   barrow_vale: hex('#4a5a34'),
   ash_waste: hex('#4b4238'),
+  harbor_vale: hex('#41632c'),
+  salt_flats: hex('#55583c'),
+  crow_cliffs: hex('#33483a'),
 };
 
 export const WATER_SHALLOW: Rgb = hex('#8cc6cf');
@@ -87,7 +99,9 @@ export const EMBER_GLOW: Rgb = hex('#ff7a2a');
 export const CONTOUR: Rgb = hex('#5b4630');
 
 /** Fog of unexplored cells on the atlas: unpainted paper (alpha in the colour). */
-export const ATLAS_FOG_COLOR = 'rgba(214, 199, 166, 0.93)';
+export const ATLAS_FOG: readonly [r: number, g: number, b: number, alpha: number] = [
+  214, 199, 166, 0.93,
+];
 /** M6.1: land the painter has not reached yet: the fog without holes. */
 export const ATLAS_UNPAINTED = 'rgb(214, 199, 166)';
 export const ATLAS_UNPAINTED_CLEAR = 'rgba(214, 199, 166, 0)';

@@ -254,15 +254,38 @@ function statueStag(size: Size): PropPart[] {
   return parts;
 }
 
+/**
+ * A menhir hewn by hand: uneven edges, a broken top and a mossy foot (M4.17; a smooth obelisk before, each one in
+ * another tint). It keeps the taper `ford-slabs.ts` ties its ribbons to.
+ */
 function standingStone(size: Size, index: number): PropPart[] {
-  const geometry = pillar(
-    size.width * 0.5,
-    size.width * 0.28,
-    size.height,
-    size.depth / size.width,
-  );
-  geometry.rotateZ((hash01(index, 0, 11) - 0.5) * 0.12);
-  return [part(geometry, hash01(index, 1, 11) < 0.5 ? C.stone : C.stoneMoss)];
+  const { width, height, depth } = size;
+  const piece = (from: number, to: number, rings: number, color: number): PropPart => {
+    const radius = (t: number) => width * (0.5 + (0.28 - 0.5) * t);
+    const geometry = new CylinderGeometry(
+      radius(to),
+      radius(from),
+      height * (to - from),
+      6,
+      rings,
+    ).translate(0, (height * (from + to)) / 2, 0);
+    const position = geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+      const side = (Math.round((Math.atan2(z, x) / Math.PI) * 3) + 6) % 6;
+      const level = Math.round((y / height) * 12);
+      // The same corner moves the same way in both pieces.
+      const k = 0.86 + 0.24 * hash01(index * 8 + side, level, 13);
+      const top = y > height * 0.99 ? -height * 0.1 * hash01(index * 8 + side, 1, 14) : 0;
+      position.setXYZ(i, x * k, y + top, ((z * depth) / width) * k);
+    }
+    geometry.computeVertexNormals();
+    return part(geometry, color);
+  };
+  const parts = [piece(0, 0.25, 1, C.stoneMoss), piece(0.25, 1, 3, C.stone)];
+  const lean = (hash01(index, 0, 11) - 0.5) * 0.12;
+  for (const { geometry } of parts) geometry.rotateZ(lean);
+  return parts;
 }
 
 function dock(size: Size): PropPart[] {

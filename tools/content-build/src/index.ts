@@ -84,6 +84,7 @@ import { checkQuests, joinQuestFiles, QUEST_RULES_FILE, QUESTS_DIR } from './que
 import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
+import { checkWorldIds } from './world-ids'; // M4.17
 import { checkDiscoveryLimits } from './world-limits';
 import { loadYamlFile, type YamlFile } from './yaml-file';
 
@@ -233,6 +234,8 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
   }
   // M6.2 review fix: waystones and discoverable areas fit the `discoveries` message.
   issues.push(...checkDiscoveryLimits(loaded.zones.values()));
+  // M4.17: a second zone file may not confuse the server (start zone, ids of the whole world).
+  issues.push(...checkWorldIds(loaded.zones.values(), loaded.classes.values()));
   if (balance) checkXpTable(balance, issues);
   // M7 (docs/milestones/M7.md §5.5): skill references, bounds and rules (skills.ts).
   issues.push(
@@ -258,6 +261,7 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       balance: balance?.value,
       appearance: appearance?.value,
       characters: characterVisuals?.value,
+      world: worldVisuals,
       catalogs: [...catalogs.values()],
       invalidIds,
       quests: quests.content && new Set(quests.content.quests.map((quest) => quest.id)), // M6.1

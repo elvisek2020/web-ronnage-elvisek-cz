@@ -41,6 +41,9 @@ terrain:
     ash: asset.tex_rock
     ember: asset.tex_rock
     snow: asset.tex_rock
+    # M6.3 (docs/milestones/M6.3.md §3.1): grain fields and salt crust, tinted like the rest.
+    field: asset.tex_dirt
+    salt: asset.tex_pebbles
   outer: asset.tex_meadow
 
 water:
@@ -136,3 +139,267 @@ props:
   statue_stag: { variants: [asset.statue_stag], fit: footprint }
   fortress_tower: { variants: [asset.fortress_tower], fit: footprint }
   fortress_wall: { variants: [asset.fortress_wall], fit: stretch }
+
+# M6.3 (docs/milestones/M6.3.md §7): the camera after a trip to a waystone, a respawn or an entry beside it.
+# Set once behind the travel veil; a player who turns the camera at that moment keeps the own view.
+arrivals:
+  # The anchor, the stalls and the inn; works from the whole landing ring and from the respawn point.
+  kotvin: { look_deg: 78, tilt_deg: 17, distance_m: 16, radius_m: 9 }
+
+# M6.3: townsfolk without names (only drawn, apps/client/src/render/townsfolk.ts). Of those within 45 m
+# `high` shows six, `medium` four (the sellers first, then the nearest to the player), `low` nobody. A market
+# stall is open only with somebody at it (here or in content/npcs), the others are covered; the places are
+# those of the stalls of tools/map-gen/src/south-town.ts.
+townsfolk:
+  - id: potter
+    x: 511.3
+    z: 1314.1
+    face: { x: 512, z: 1307 }
+    look:
+      outfit: peasant
+      color: '#8d5a3f'
+      legs: '#3f3a34'
+      wear:
+        - { piece: apron, color: '#c9b48e' }
+      appearance:
+        { body: sturdy, skin: tan, hair: short, hair_color: black, beard: full, outfit_color: sand }
+  - id: baker
+    x: 528.3
+    z: 1314.4
+    face: { x: 528.8, z: 1321 }
+    look:
+      outfit: peasant
+      color: '#e4dcc6'
+      legs: '#6b5a44'
+      wear:
+        - { piece: skirt, color: '#8a6f4d' }
+        - { piece: apron, color: '#efe8d6' }
+        - { piece: bun }
+      appearance:
+        {
+          body: slender,
+          skin: fair,
+          hair: short,
+          hair_color: blond,
+          beard: none,
+          outfit_color: sand,
+        }
+    idle: fold_arms
+  - id: draper
+    x: 505.3
+    z: 1314.1
+    face: { x: 507, z: 1306 }
+    look:
+      outfit: peasant
+      color: '#5c7a86'
+      legs: '#3b3f46'
+      wear:
+        - { piece: skirt, color: '#46606b' }
+        - { piece: shawl, color: '#d2a94e' }
+      appearance:
+        {
+          body: slender,
+          skin: fair,
+          hair: buns,
+          hair_color: chestnut,
+          beard: none,
+          outfit_color: sky,
+        }
+  - id: greengrocer
+    x: 535.8
+    z: 1314.4
+    face: { x: 535, z: 1321 }
+    look:
+      outfit: peasant
+      color: '#6f8450'
+      legs: '#5b4a36'
+      wear:
+        - { piece: apron, color: '#a98d5f' }
+      appearance:
+        {
+          body: sturdy,
+          skin: fair,
+          hair: none,
+          hair_color: copper,
+          beard: full,
+          outfit_color: sand,
+        }
+    idle: fold_arms
+  - id: fishwife
+    x: 572.2
+    z: 1399.6
+    face: { x: 572, z: 1392 }
+    look:
+      outfit: peasant
+      color: '#7f94a0'
+      legs: '#4a4d52'
+      wear:
+        - { piece: skirt, color: '#54636c' }
+        - { piece: apron, color: '#d9d3c2' }
+        - { piece: scarf, color: '#3f6b7c' }
+      appearance:
+        {
+          body: slender,
+          skin: tan,
+          hair: buns,
+          hair_color: dark_brown,
+          beard: none,
+          outfit_color: sky,
+        }
+  - id: fisher
+    x: 587.8
+    z: 1399.6
+    face: { x: 588.4, z: 1392 }
+    look:
+      outfit: peasant
+      color: '#a9614a'
+      legs: '#38393c'
+      wear:
+        - { piece: apron, color: '#6d6a5c' }
+      appearance:
+        { body: sturdy, skin: tan, hair: short, hair_color: white, beard: full, outfit_color: sand }
+    idle: fold_arms
+  - id: sailor
+    x: 521.5
+    z: 1302.3
+    face: { x: 522.6, z: 1301.7 }
+    look:
+      outfit: ranger
+      color: '#2f5673'
+      legs: '#3a3633'
+      wear:
+        - { piece: scarf, color: '#a8443a' }
+      appearance:
+        {
+          body: sturdy,
+          skin: tan,
+          hair: short,
+          hair_color: dark_brown,
+          beard: none,
+          outfit_color: sky,
+        }
+    talks_to: neighbour
+  - id: neighbour
+    x: 522.6
+    z: 1301.7
+    face: { x: 521.5, z: 1302.3 }
+    look:
+      outfit: peasant
+      color: '#b98a5a'
+      legs: '#4a4038'
+      wear:
+        - { piece: skirt, color: '#7a3f38' }
+        - { piece: shawl, color: '#d8ccb2' }
+        - { piece: bun }
+      appearance:
+        {
+          body: slender,
+          skin: fair,
+          hair: short,
+          hair_color: white,
+          beard: none,
+          outfit_color: sand,
+        }
+    talks_to: sailor
+  # The quay: hands at work, a word between two at the benches.
+  - id: boat_painter
+    x: 541
+    z: 1401.35
+    face: { x: 541.3, z: 1399.6 }
+    look:
+      outfit: peasant
+      color: '#a8443a'
+      legs: '#4b4a45'
+      wear:
+        - { piece: apron, color: '#8f8470' }
+      appearance:
+        {
+          body: sturdy,
+          skin: tan,
+          hair: short,
+          hair_color: copper,
+          beard: full,
+          outfit_color: sand,
+        }
+  - id: net_mender
+    x: 506
+    z: 1399.1
+    face: { x: 506.9, z: 1397.7 }
+    look:
+      outfit: peasant
+      color: '#5f7d77'
+      legs: '#3d4245'
+      wear:
+        - { piece: skirt, color: '#4a5a5c' }
+        - { piece: shawl, color: '#c7a368' }
+        - { piece: scarf, color: '#8d4a3c' }
+      appearance:
+        {
+          body: slender,
+          skin: tan,
+          hair: buns,
+          hair_color: dark_brown,
+          beard: none,
+          outfit_color: sky,
+        }
+  - id: porter
+    x: 524.6
+    z: 1396.5
+    face: { x: 526.2, z: 1397.4 }
+    look:
+      outfit: peasant
+      color: '#c08a4a'
+      legs: '#3c3a36'
+      wear:
+        - { piece: scarf, color: '#3f5f73' }
+      appearance:
+        {
+          body: sturdy,
+          skin: fair,
+          hair: short,
+          hair_color: black,
+          beard: full,
+          outfit_color: sand,
+        }
+    idle: fold_arms
+  - id: helmsman
+    x: 530.1
+    z: 1401.75
+    face: { x: 531.3, z: 1402 }
+    look:
+      outfit: ranger
+      color: '#33506a'
+      legs: '#2f3134'
+      wear:
+        - { piece: cloak, color: '#3d4650' }
+      appearance:
+        {
+          body: sturdy,
+          skin: tan,
+          hair: short,
+          hair_color: white,
+          beard: full,
+          outfit_color: slate,
+        }
+    talks_to: ropemaker
+  - id: ropemaker
+    x: 531.3
+    z: 1402
+    face: { x: 530.1, z: 1401.75 }
+    look:
+      outfit: peasant
+      color: '#d0b98a'
+      legs: '#6a4a3a'
+      wear:
+        - { piece: skirt, color: '#5d7050' }
+        - { piece: apron, color: '#e6dcc4' }
+      appearance:
+        {
+          body: slender,
+          skin: fair,
+          hair: buns,
+          hair_color: chestnut,
+          beard: none,
+          outfit_color: sand,
+        }
+    talks_to: helmsman

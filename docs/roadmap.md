@@ -38,7 +38,8 @@ Nápady uživatele jsou označené ★. Odhady: S = dny, M = do 2 týdnů, L = 2
 | M6.1 ★   | **úkoly**: příběh v šesti kapitolách, vedlejší úkoly, předměty ve světě, denní zakázky, okno Úkoly                                                                                                                                                                                                                                                                                                                                       | nová postava dohraje první kapitolu, odměna právě jednou (E2E `quest`)                                                                           | XL    | M6                 |
 | M6.2 ★   | **větší svět** jako jedna otevřená zóna 1024 m (Lipovské pomezí): 10 krajů úrovní 1–20, cestovní kameny, objevy, body oživení, atlas světa, denní cyklus, počasí a nové vykreslování (uživatel ho předřadil před M6 a M6.1; hotovo, vydáno 22. 12. 2026 ve verzi 20261222.1937 s M4.9–M4.12)                                                                                                                                             | z Lipovce do Rákosné, objev kamene, cesta zpět, objev přežije nové přihlášení (E2E `world`)                                                      | XL    | M7                 |
 | M6.2.1   | **vizuální průchod** světem: hustší osady, ucelená vegetace, pestřejší zem, zastínění koutů (ambient occlusion), život v okolí, noc (další krok po vydání M6.2)                                                                                                                                                                                                                                                                          | referenční pohledy výrazně lepší než v M6.2, výkon v rozpočtu M6.2                                                                               | M     | M6.2               |
-| M6.3     | **více zón** (návrh): přechody branou s transfer ticketem, `filterBy(['zoneId'])`, mlha mapy na serveru, svitek návratu                                                                                                                                                                                                                                                                                                                  | postava přejde do 2. zóny a zpět bez duplikace a bez ztráty stavu                                                                                | L     | M6.2               |
+| M6.3 ★   | **jižní pobřeží a město Kotvín** (vydání R1): zóna roste na 1024 × 1536 m, otevřené moře, opevněné přístavní město, maják, noční světla, 13 lidí, 6 obchodů, 6 úkolů, 54 tvorů (vydáno ve verzi 20261223.2200, [spec](milestones/M6.3.md)). Více zón s přechody branou, mlha mapy na serveru a svitek návratu se přesouvají do M10/M11                                                                                                   | z Lipovce kamenem na náměstí, pěšky na konec mola a k majáku (E2E `town`)                                                                        | XL    | M6, M6.1           |
+| M4.17 ★  | **průchozí starý svět, mapy a rozhovory** podle připomínek k vydání 20261223.1230: audit chůze klávesami, řidší lesy, rovná voda, Kamenná lávka, Tábor v olšinách s cestovním kamenem, mapy jen k prohlížení, přesun GM a admina ke kamenům, skupiny v rozhovoru (vydáno ve verzi 20261223.2200)                                                                                                                                         | audit: nejvýš 1 % chůzí klávesami skončí bez viditelné překážky; E2E `game`                                                                      | M     | M6.3               |
 | M8       | party (sdílené XP, rámečky členů), přátelé a seznam online, enchant (F2)                                                                                                                                                                                                                                                                                                                                                                 | testy šancí se seedem, XP se dělí podle `balance.yaml`                                                                                           | L     | M6.2               |
 | M8.1 ★   | **velké události**: světový boss s fázemi a varováním na zemi, podíl na boji, sezónní akce                                                                                                                                                                                                                                                                                                                                               | boss se seedem v `sim:run` (scénář `boss`), kořist podle podílu                                                                                  | L     | M8, M5.1           |
 | M9       | trade, craft, klany (F3) + sběr surovin, žebříčky, kosmetika z úspěchů, heuristiky proti botům                                                                                                                                                                                                                                                                                                                                           | trade bez duplikace (test souběhu)                                                                                                               | XL    | M8                 |
@@ -53,7 +54,7 @@ Kde skončily nápady uživatele:
 | běh na Shift                  | M4.5       | hotovo; `run` v `move_to`, `set_run`, „vždy běžet“, zámek v boji                                                |
 | pohyb WASD                    | M4.6       | největší technické riziko sady, vlastní milník a ADR                                                            |
 | lepší grafika                 | M4.3, M6.2 | hotovo (M4.3 + M4.3.1); výškový terén, voda, denní cyklus a počasí v M6.2                                       |
-| větší svět a další zóny       | M6.2, M6.3 | M6.2 = jedna zóna 1 km, další zóny s přechody v M6.3                                                            |
+| větší svět a další zóny       | M6.2, M6.3 | M6.2 = jedna zóna 1 km, M6.3 = pobřeží s Kotvínem v téže zóně, další zóny v M10/M11                             |
 | eventy                        | M5.1, M8.1 | lite verze hned po kořisti, boss a sezónní akce po party                                                        |
 | questy                        | M6.1       | po NPC; když se M7 protáhne, jde M6.1 hned po M5 (ledger existuje od M5)                                        |
 | automatické sbírání           | M4.10      | hotovo; server sbírá do 3,5 m stejnou transakcí, kořist žije 15 s                                               |
@@ -65,6 +66,7 @@ Kde skončily nápady uživatele:
 | kamera 10–90°                 | M4.14      | hotovo; přesně shora i nízko nad zemí, kopce a budovy kameru nezakryjí                                          |
 | zvuk v Safari, čisté načítání | M4.15      | hotovo; tlačítko zvuku v HUD, načítací obrazovka do prvního úplného snímku                                      |
 | chůze kamkoli z mapy          | M4.15      | hotovo; hrubá trasa a přesné úseky za chůze, vlaječka cíle                                                      |
+| mapy jen k prohlížení         | M4.17      | hotovo; klik do map postavu neposílá (kromě super režimu), známý kámen odkryje svůj kraj                        |
 | super režim pro správce       | M4.15      | hotovo; tři vypínače, audit, konec odchodem nebo ztrátou role                                                   |
 | klávesy, nastavení v účtu     | M4.16      | hotovo; druhá řada lišty přes `Shift` a klany na `G` mají klávesy volné                                         |
 | aplikace pro Mac a Windows    | ADR 0054   | hotovo, balíčky se vydají zvlášť; Electron nad živou hrou, stažení z `/download/`, tlačítko na úvodní obrazovce |
@@ -390,7 +392,7 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 ### M6.2.1 – vizuální průchod
 
 - **Proč:** svět 1 × 1 km je hotový, ale místy působí prázdně a jednotvárně. Je to další krok po
-  společném vydání M4.9 + M4.10 + M4.11 + M4.12 + M6.2. (Číslo M6.3 už patří více zónám.)
+  společném vydání M4.9 + M4.10 + M4.11 + M4.12 + M6.2. (Číslo M6.3 patří jižnímu pobřeží s Kotvínem.)
 - **Co:** hustší osady, ucelená vegetace (porosty, které k sobě a ke kraji patří), pestřejší zem,
   zastínění koutů a kontaktů (ambient occlusion), život v okolí (drobný pohyb a zvířena bez vlivu
   na hru) a hezčí, dobře čitelná noc.
@@ -399,7 +401,7 @@ start|stop|xp` a CLI `events` (fronta `event_request`). Odloženo: poškození m
 - **Rizika:** výkon na slabších GPU (platí rozpočty M6.2 §10.7), nové rekvizity nesmí zahradit
   cesty ani změnit průchodnost bez přegenerování mapy.
 
-### M6.3 Více zón (návrh)
+### Více zón (M10/M11, návrh)
 
 - **Proč:** další regiony (úrovně 21+ z M11, instance M10) se do jedné zóny 1 km nevejdou a jedna
   zóna je jeden proces.
@@ -538,7 +540,8 @@ nové se vloží v tomto pořadí.
 | M6.1 | úkoly a denní zakázky, příběh v šesti kapitolách | nová postava dohraje 1. kapitolu, odměna právě jednou (E2E `quest`) | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.1230 |
 | M6.2 | větší svět: jedna otevřená zóna 1024 m, kraje úrovní 1–20, cestovní kameny, atlas, denní cyklus | z Lipovce do Rákosné a zpět, objev přežije nové přihlášení (E2E `world`) | hotovo, sloučeno s M4.9–M4.12, vydáno 22. 12. 2026 |
 | M6.2.1 | vizuální průchod světem: hustší osady, ucelená vegetace, pestřejší zem, zastínění koutů, život v okolí, noc | referenční pohledy výrazně lepší než v M6.2, výkon v rozpočtu M6.2 | plán (další krok po vydání M6.2) |
-| M6.3 | více zón s přechody, svitek návratu, mlha mapy na serveru (návrh) | přechod do 2. zóny a zpět bez duplikace | plán |
+| M6.3 | jižní pobřeží a město Kotvín (zóna 1024 × 1536 m) | z Lipovce kamenem na náměstí, pěšky na molo a k majáku | hotovo, vydáno ve verzi 20261223.2200 |
+| M10/M11 | více zón s přechody, svitek návratu, mlha mapy na serveru (návrh) | přechod do 2. zóny a zpět bez duplikace | plán |
 | M6.4 | hostinec s odpočatými zkušenostmi, úspěchy a tituly, centrum oznámení (vyňato z M6.1) | – | návrh |
 | M8 | party, přátelé, enchant (F2) | testy šancí se seedem | plán |
 | M8.1 | světový boss, podíl na boji, sezónní akce | scénář `boss` v `sim:run`, kořist podle podílu | plán |

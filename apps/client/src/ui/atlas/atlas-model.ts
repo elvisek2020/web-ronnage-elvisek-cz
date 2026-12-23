@@ -15,6 +15,8 @@ import {
 import { conBand, type QuestMarkKind } from '@ronnage/shared';
 import { isRegionArea } from '../nav/area-tracker';
 import type { FogGrid } from '../nav/fog';
+import type { ShownFog } from '../nav/known-regions';
+import type { MapRights } from './types';
 
 export { isRegionArea };
 
@@ -38,6 +40,21 @@ export interface AtlasLabel {
   respawn: boolean;
   /** North edge of the place (m): a town's name moves there while the people inside are shown. */
   topZ: number;
+  /** M6.3: the name appears once one of these points (m) is explored. */
+  seenAt: readonly { x: number; z: number }[];
+  /**
+   * M6.3: the painting itself shows the place (`atlasDrawings`): the name stands beside this box (middle
+   * and half size in metres, `x`/`z` are its middle), at every zoom and without an icon.
+   */
+  drawing: { halfX: number; halfZ: number } | null;
+}
+
+/** M6.3: what the painting shows of an area (`atlas-town.ts`): a box around it in metres. */
+export interface AtlasDrawing {
+  x: number;
+  z: number;
+  halfX: number;
+  halfZ: number;
 }
 
 /**
@@ -48,21 +65,33 @@ export interface AtlasLabel {
 export function atlasLabels(
   zone: Pick<WorldGuideZone, 'areas' | 'respawnPoints' | 'waystones'>,
   discoveredLandmarks: ReadonlySet<string>,
+  /** M6.3: by area id. */
+  drawings: ReadonlyMap<string, AtlasDrawing> = new Map(),
 ): AtlasLabel[] {
+  const stones = zone.waystones ?? [];
   const respawnAreas = new Set((zone.respawnPoints ?? []).map((point) => point.area));
   const out: AtlasLabel[] = [];
   const push = (area: WorldGuideArea, kind: AtlasLabelKind, minZoom: number) => {
     const { rect } = area;
+    const drawing = drawings.get(area.id);
+    const x = drawing?.x ?? rect.x + rect.width / 2;
+    const z = drawing?.z ?? rect.z + rect.depth / 2;
     out.push({
       id: area.id,
       kind,
       nameKey: area.nameKey,
-      x: rect.x + rect.width / 2,
-      z: rect.z + rect.depth / 2,
+      x,
+      z,
       levelRange: area.levelRange,
-      minZoom,
+      minZoom: drawing ? 1 : minZoom,
       respawn: respawnAreas.has(area.id),
-      topZ: rect.z,
+      topZ: drawing ? drawing.z - drawing.halfZ : rect.z,
+      // Who arrives at the stone of a town knows where it is, whatever lies in its middle.
+      seenAt: [
+        { x, z },
+        ...(kind === 'town' ? stones.filter((stone) => inRect(rect, stone.x, stone.z)) : []),
+      ],
+      drawing: drawing ? { halfX: drawing.halfX, halfZ: drawing.halfZ } : null,
     });
   };
   for (const area of zone.areas) if (isRegionArea(area)) push(area, 'region', 1);
@@ -74,11 +103,12 @@ export function atlasLabels(
         x: area.rect.x + area.rect.width / 2,
         z: area.rect.z + area.rect.depth / 2,
       })),
-    ...(zone.waystones ?? []).map((stone) => ({ x: stone.x, z: stone.z })),
+    ...stones.map((stone) => ({ x: stone.x, z: stone.z })),
   ];
+  const towns = zone.areas.filter((area) => area.kind === 'town').map((area) => area.rect);
   for (const label of out) {
     const area = zone.areas.find((item) => item.id === label.id);
-    if (area) Object.assign(label, regionLabelAnchor(area.rect, obstacles));
+    if (area) Object.assign(label, regionLabelAnchor(area.rect, obstacles, towns));
   }
   for (const area of zone.areas) if (area.kind === 'town') push(area, 'town', 1);
   for (const area of zone.areas) {
@@ -94,14 +124,24 @@ export function atlasLabels(
   return out;
 }
 
+function inRect(
+  rect: { x: number; z: number; width: number; depth: number },
+  x: number,
+  z: number,
+): boolean {
+  return x >= rect.x && x < rect.x + rect.width && z >= rect.z && z < rect.z + rect.depth;
+}
+
 /**
  * Where to write a region's name: the rect centre, or a point a quarter of the rect away from it
  * (up, down, left, right), whichever lies farthest (relative to the rect size) from the towns,
- * landmarks and stones inside the rect. Ties keep the earlier candidate (the centre first). Pure.
+ * landmarks and stones inside the rect. Ties keep the earlier candidate (the centre first). M6.3: a
+ * point inside a town never counts as clear (a big town reaches far beyond its middle). Pure.
  */
 export function regionLabelAnchor(
   rect: { x: number; z: number; width: number; depth: number },
   obstacles: ReadonlyArray<{ x: number; z: number }>,
+  towns: ReadonlyArray<{ x: number; z: number; width: number; depth: number }> = [],
 ): { x: number; z: number } {
   const cx = rect.x + rect.width / 2;
   const cz = rect.z + rect.depth / 2;
@@ -116,7 +156,10 @@ export function regionLabelAnchor(
     { x: cx + rect.width * 0.25, z: cz },
   ];
   if (inside.length === 0) return { x: cx, z: cz };
+  const inTown = (c: { x: number; z: number }) =>
+    towns.some((t) => c.x >= t.x && c.x < t.x + t.width && c.z >= t.z && c.z < t.z + t.depth);
   const clearance = (c: { x: number; z: number }) => {
+    if (inTown(c)) return 0;
     let best = Number.POSITIVE_INFINITY;
     for (const p of inside) {
       const d = Math.hypot((p.x - c.x) / rect.width, ((p.z - c.z) / rect.depth) * 2.5);
@@ -250,30 +293,40 @@ export function unlockedRespawnPoints(
   });
 }
 
-/** Share of explored fog cells (0–1); 1 without fog (photo mode). */
-export function exploredShare(fog: FogGrid | null): number {
+/**
+ * Share of explored fog cells (0–1); 1 without fog (photo mode). M4.17: what the map shows everybody from the
+ * start (`ShownFog.given`) counts neither way, so a new character begins at nothing.
+ */
+export function exploredShare(fog: FogGrid | ShownFog | null): number {
   if (!fog) return 1;
-  const total = fog.cols * fog.rows;
+  const given = 'given' in fog ? fog.given : 0;
+  const cells = fog.cols * fog.rows;
+  const total = cells - given;
   if (total <= 0) return 0;
   let count = 0;
-  for (let i = 0; i < total; i++) {
+  for (let i = 0; i < cells; i++) {
     if (((fog.bits[i >> 3] as number) & (1 << (i & 7))) !== 0) count++;
   }
-  return count / total;
+  return Math.max(0, count - given) / total;
 }
 
 // --- clicks (M4.15) -------------------------------------------------------------------------
 
 export type AtlasClickAction =
   | { kind: 'travel'; waystoneId: string }
+  /** M4.17: staff travel. */
+  | { kind: 'jump'; waystoneId: string }
+  /** M4.17: the stone stays marked in the map and in the side list. */
+  | { kind: 'select'; waystoneId: string }
   | { kind: 'walk'; x: number; z: number }
   | { kind: 'set_pin'; x: number; z: number }
   | { kind: 'clear_pin' };
 
 /**
- * What a click on the atlas does (docs/milestones/M4.15.md §7.2, D8). Left: travel to a stone that
- * offers it now, else walk there (to a stone: to the stone itself). Right: remove the pin that was
- * hit, else put the pin there. Null outside the zone.
+ * What a click on the atlas does (docs/milestones/M4.15.md §7.2, D8; M4.17 §M5, §M24). Left on a stone:
+ * staff jump there, everybody else travels when the stone offers it now, else selects it. Left on the
+ * ground: nothing, with `rights.walk` (staff test mode) walk there. Right: remove the pin that was hit,
+ * else put the pin there. Null = nothing (also outside the zone).
  */
 export function atlasClickAction(
   click: {
@@ -283,14 +336,16 @@ export function atlasClickAction(
     onPin: boolean;
   },
   zone: { width: number; depth: number },
+  rights: MapRights,
 ): AtlasClickAction | null {
   const { button, point, stone } = click;
   if (button === 'right' && click.onPin) return { kind: 'clear_pin' };
   if (button === 'left' && stone) {
-    return stone.state === 'travel'
-      ? { kind: 'travel', waystoneId: stone.stone.id }
-      : { kind: 'walk', x: stone.stone.x, z: stone.stone.z };
+    const waystoneId = stone.stone.id;
+    if (rights.jump) return { kind: 'jump', waystoneId };
+    return { kind: stone.state === 'travel' ? 'travel' : 'select', waystoneId };
   }
+  if (button === 'left' && !rights.walk) return null;
   if (point.x < 0 || point.z < 0 || point.x > zone.width || point.z > zone.depth) return null;
   return { kind: button === 'left' ? 'walk' : 'set_pin', x: point.x, z: point.z };
 }
@@ -522,6 +577,32 @@ const hitsCircle = ({ cx, cy, w, h }: LabelBox, { sx, sy, r }: LabelObstacle): b
 const hitsBox = (a: LabelBox, b: LabelBox): boolean =>
   Math.abs(a.cx - b.cx) * 2 < a.w + b.w + LABEL_GAP_PX * 2 &&
   Math.abs(a.cy - b.cy) * 2 < a.h + b.h + LABEL_GAP_PX * 2;
+
+/**
+ * M4.17: the nearest free place of a label within `limitX` × `limitY` px of its own, sideways too (`dx`): names of
+ * regions, which nobody may miss. Null = everything around is taken.
+ */
+export function clearLabelPlace(
+  box: LabelBox,
+  obstacles: readonly LabelObstacle[],
+  placed: readonly LabelBox[],
+  limitX: number,
+  limitY: number,
+): { dx: number; dy: number } | null {
+  let best: { dx: number; dy: number } | null = null;
+  let far = Infinity;
+  for (let away = 0; away <= limitX; away += CLEAR_STEP_PX * 2) {
+    for (const dx of away === 0 ? [0] : [-away, away]) {
+      if (away >= far) return best;
+      const moved = { ...box, cx: box.cx + dx };
+      const dy = clearLabelShift(moved, obstacles, placed, Math.min(limitY, far - away));
+      if (dy === null || away + Math.abs(dy) >= far) continue;
+      best = { dx, dy };
+      far = away + Math.abs(dy);
+    }
+  }
+  return best;
+}
 
 /**
  * M6.1: how far a label moves up or down (px) to leave the own arrow, the numbers of the quests and the

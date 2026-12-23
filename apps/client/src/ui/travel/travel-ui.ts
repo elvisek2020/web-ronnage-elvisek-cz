@@ -10,7 +10,7 @@ import type { Translate } from '../../i18n/translator';
 import type { QuestMarkKind } from '@ronnage/shared';
 import { button, el } from '../dom';
 import { questMark } from '../ledger';
-import type { TravelText } from './travel-model';
+import type { TravelRest, TravelText } from './travel-model';
 import './travel.css';
 
 export interface TravelPanelStone {
@@ -18,16 +18,18 @@ export interface TravelPanelStone {
   name: string;
   /** Recommended levels of the region around the stone ("úr. 8–11"), null when none. */
   levels: string | null;
-  state: 'here' | 'travel' | 'unknown';
   /** M6.1: from here the goal of the tracked quest is nearest: its mark and what to do there. */
   quest?: { kind: QuestMarkKind; goal: string };
 }
 
 export interface TravelPanelView {
+  /** The stone the character stands at: the title says it, the list has the others. */
   hereName: string;
   stones: TravelPanelStone[];
-  /** Cooldown notice, null when ready. */
-  cooldown: TravelText | null;
+  /** M6.3: names of the stones still to be found: one row that opens on a click. */
+  undiscovered: string[];
+  /** The stones recharge: seconds left and how far they are (0–1), null when ready. */
+  cooldown: TravelRest | null;
   mapKey: string;
 }
 
@@ -60,6 +62,11 @@ export interface TravelUiOptions {
 export const DISCOVERY_TOAST_MS = 4_600;
 const TOAST_FADE_MS = 450;
 const FLASH_MS = 900;
+
+/** Leaves an unchanged text alone (no needless layout, no repeated announcement). */
+function setText(node: HTMLElement, text: string): void {
+  if (node.textContent !== text) node.textContent = text;
+}
 
 function svg<K extends keyof SVGElementTagNameMap>(
   tag: K,
@@ -120,10 +127,21 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
   );
   const panelHint = el('p', { className: 'travel-panel__hint', text: t('ui.travel.panel_hint') });
   const list = el('ul', { className: 'travel-panel__list' });
-  const cooldown = el('p', {
-    className: 'travel-panel__cooldown',
-    attrs: { 'aria-live': 'polite' },
-  });
+  const cooldownText = el('p', { className: 'travel-panel__cooldown-text' });
+  const cooldownFill = el('span', { className: 'travel-panel__charge-fill' });
+  const cooldown = el(
+    'div',
+    { className: 'travel-panel__cooldown' },
+    cooldownText,
+    el(
+      'span',
+      { className: 'travel-panel__charge', attrs: { 'aria-hidden': 'true' } },
+      cooldownFill,
+    ),
+  );
+  /** Buttons of the reachable stones: the countdown runs on them, the rows stay the same nodes. */
+  const goButtons: { button: HTMLButtonElement; rest: HTMLElement; levels: string }[] = [];
+  let showUndiscovered = false;
   const mapButton = button('', () => options.openMap(), 'button button--small travel-panel__map');
   // A pointer click must not keep the focus (like the window buttons, hud-menu.ts): Space and the
   // world keys keep working after the map closes. Keyboard activation (`detail` 0) keeps it.
@@ -149,7 +167,66 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
     mapButton,
   );
   panel.hidden = true;
-  let panelKey = '';
+  const slot = el('div', { className: 'travel-slot' }, panel);
+  let listKey = '';
+
+  const drawList = ({ stones, undiscovered }: TravelPanelView) => {
+    goButtons.length = 0;
+    const rows = stones.map((stone) => {
+      const rest = el('span', { className: 'travel-panel__levels' });
+      const name = el('span', { className: 'travel-panel__name', text: stone.name });
+      const words = stone.quest ? t('ui.quests.nearest_stone', { goal: stone.quest.goal }) : '';
+      if (stone.quest) {
+        name.append(
+          el(
+            'span',
+            { className: 'travel-panel__quest', attrs: { role: 'img', 'aria-label': words } },
+            questMark(stone.quest.kind, true),
+          ),
+        );
+      }
+      const go = el(
+        'button',
+        {
+          className: 'travel-panel__go',
+          attrs: { type: 'button', 'aria-label': t('ui.travel.travel_to', { name: stone.name }) },
+        },
+        name,
+        rest,
+      );
+      go.addEventListener('click', () => options.travel(stone.id));
+      goButtons.push({ button: go, rest, levels: stone.levels ?? '' });
+      const row = el('li', { className: 'travel-panel__stone travel-panel__stone--travel' }, go);
+      if (words) row.title = words;
+      return row;
+    });
+    if (undiscovered.length > 0) {
+      const names = el(
+        'ul',
+        { className: 'travel-panel__names', attrs: { id: 'travel-undiscovered' } },
+        ...undiscovered.map((name) => el('li', { text: name })),
+      );
+      const more = el('button', {
+        className: 'travel-panel__more',
+        text: t('ui.travel.undiscovered_count', { count: undiscovered.length }),
+        attrs: { type: 'button', 'aria-controls': 'travel-undiscovered' },
+      });
+      const sync = () => {
+        names.hidden = !showUndiscovered;
+        more.setAttribute('aria-expanded', String(showUndiscovered));
+      };
+      more.addEventListener('mousedown', (event) => event.preventDefault());
+      more.addEventListener('click', () => {
+        showUndiscovered = !showUndiscovered;
+        sync();
+      });
+      sync();
+      rows.push(
+        el('li', { className: 'travel-panel__stone travel-panel__stone--unknown' }, more, names),
+      );
+    }
+    list.replaceChildren(...rows);
+  };
 
   // --- channel bar --------------------------------------------------------------------------
   const fill = el('span', { className: 'travel-channel__fill' });
@@ -207,71 +284,34 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
   };
 
   return {
-    elements: [veil, panel, channel, toastHost],
+    elements: [veil, slot, channel, toastHost],
     showPanel(view) {
       if (!view) {
         panel.hidden = true;
-        panelKey = '';
+        showUndiscovered = false;
+        listKey = '';
         return;
       }
-      const key = JSON.stringify(view);
       panel.hidden = false;
-      if (key === panelKey) return;
-      panelKey = key;
       panelStone.textContent = view.hereName;
-      list.replaceChildren(
-        ...view.stones.map((stone) => {
-          const item = el('li', {
-            className: `travel-panel__stone travel-panel__stone--${stone.state}`,
-          });
-          const name = el('span', { className: 'travel-panel__name', text: stone.name });
-          if (stone.quest) {
-            const words = t('ui.quests.nearest_stone', { goal: stone.quest.goal });
-            name.append(
-              el(
-                'span',
-                { className: 'travel-panel__quest', attrs: { role: 'img', 'aria-label': words } },
-                questMark(stone.quest.kind, true),
-              ),
-            );
-            item.title = words;
-          }
-          if (stone.state === 'travel') {
-            const go = el(
-              'button',
-              {
-                className: 'travel-panel__go',
-                attrs: {
-                  type: 'button',
-                  'aria-label': t('ui.travel.travel_to', { name: stone.name }),
-                },
-              },
-              name,
-              stone.levels
-                ? el('span', { className: 'travel-panel__levels', text: stone.levels })
-                : null,
-            );
-            go.disabled = view.cooldown !== null;
-            go.addEventListener('click', () => options.travel(stone.id));
-            item.append(go);
-          } else {
-            item.append(
-              name,
-              el('span', {
-                className: 'travel-panel__state',
-                text: stone.state === 'here' ? t('ui.travel.here') : t('ui.travel.undiscovered'),
-              }),
-            );
-          }
-          return item;
-        }),
-      );
-      cooldown.hidden = view.cooldown === null;
-      cooldown.textContent = view.cooldown ? t(view.cooldown.key, view.cooldown.params) : '';
-      panelHint.textContent = view.cooldown
-        ? t('ui.travel.panel_hint_wait')
-        : t('ui.travel.panel_hint');
-      mapButton.textContent = t('ui.travel.open_map', { key: view.mapKey });
+      const key = JSON.stringify([view.stones, view.undiscovered]);
+      if (key !== listKey) {
+        listKey = key;
+        drawList(view);
+      }
+      const { cooldown: wait } = view;
+      cooldown.hidden = wait === null;
+      // One line: how to travel, or how long until then.
+      panelHint.hidden = wait !== null;
+      if (wait) {
+        setText(cooldownText, t('ui.travel.cooldown', { seconds: wait.seconds }));
+        cooldownFill.style.transform = `scaleX(${wait.share.toFixed(3)})`;
+      }
+      for (const { button: go, rest, levels } of goButtons) {
+        go.disabled = wait !== null;
+        setText(rest, wait ? t('ui.travel.seconds', { seconds: wait.seconds }) : levels);
+      }
+      setText(mapButton, t('ui.travel.open_map', { key: view.mapKey }));
     },
     showChannel(next) {
       if (!next) {
@@ -317,7 +357,7 @@ export function createTravelUi(options: TravelUiOptions): TravelUi {
       toastTimer = null;
       flashTimer = null;
       queue.length = 0;
-      for (const node of [veil, panel, channel, toastHost]) node.remove();
+      for (const node of [veil, slot, channel, toastHost]) node.remove();
     },
   };
 }

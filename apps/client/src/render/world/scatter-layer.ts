@@ -1,8 +1,8 @@
 /**
  * M6.2 vegetation of the new regions (docs/milestones/M6.2.md §3.7, §10.6, ADR 0039): the trees,
  * bushes, rocks and reeds of the shared deterministic scatter (`scatterCell` of @ronnage/shared,
- * the same call map-gen uses to block the trunks), plus decorative trees filling blocked forest
- * (thickets of the dusk forest and the alder wood). Nothing per tree is stored anywhere.
+ * the same call map-gen uses to block the trunks), plus decorative trees and
+ * boulders on blocked slopes. Nothing per tree is stored anywhere.
  *
  * Work is split into 128 m sectors, computed lazily (≤ 1 sector per frame) and drawn by distance:
  *
@@ -30,6 +30,7 @@ import {
   groveDensity,
   presetFor,
   scatterCell,
+  scatterCleared,
   type CollisionGrid,
   type ScatterKind,
 } from '@ronnage/shared';
@@ -51,7 +52,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { AssetRegistry } from '../assets/asset-registry';
 import type { AtmosphereUniforms } from '../atmosphere';
 import { DEFAULT_PROP_SIZE, PROP_SINK_M, instancedPlacement } from '../props';
-import { hash01 } from './ground-palette';
+import { coastRock } from './coast-rock';
+import { hash01, valueNoise } from './ground-palette';
 import { partsBounds, templateParts, type TemplatePart } from './model-instances';
 import { fitMatrix, propShade } from './prop-placement';
 import { farTerrainHeightAt, type TerrainHeights } from './terrain-heights';
@@ -65,9 +67,13 @@ import {
   vegetationDetail,
 } from './vegetation-models';
 import { mergeSector, type MergeEntry } from './scatter-merge';
+import { STUMP_M, withStumpLid } from './tree-stump';
+import { lookThrough, treeShadowMaterial, type SeePoint } from './see-through';
+import { SOUTH_TREES_Z, darkenPlainGreen } from './south-look';
 import { activeRenderer } from '../renderer';
 import {
   createImpostorAtlas,
+  IMPOSTOR_KIND_ROWS,
   impostorGeometry,
   type ImpostorAtlas,
   type ImpostorInstance,
@@ -77,24 +83,34 @@ import {
   LOW_PLANT_FLAG,
   NO_NEAR_FLAG,
   createWindSwitch,
+  isBark,
   mergedVegetationMaterial,
   windMaterial,
   type WindSwitch,
 } from './wind';
 
+/** M6.3: share of a boulder's height under the water it stands in, and where its footprint is probed. */
+const WET_ROCK_SHARE = 0.36;
+/** On a cliff a boulder is buried up to this share of its height, never deeper. */
+const MAX_ROCK_SINK = 0.66;
+const AROUND: ReadonlyArray<readonly [number, number]> = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
 /** Edge of one vegetation sector (m): 4 × 4 scatter cells. */
 export const SECTOR_M = 128;
 /** GLB variants of a kind load once one of its sectors is this close to the focus (m). */
 export const REGION_LOAD_M = 400;
-/** Instance stride: x, y, z, yaw, scale, shade. */
+/** Instance stride: x, y, z, yaw, scale, shade (negative: a boulder of a rock face, `shadeOf`). */
 const STRIDE = 6;
-/** Spacing of the decorative thicket fill (m). */
-const THICKET_STEP_M = 6;
-/** Biomes whose blocked forest is filled with decorative trees, and the kind they use. */
-const THICKET_KIND: Readonly<Partial<Record<string, ScatterKind>>> = {
-  dusk_forest: 'tree_pine',
-  alder_wood: 'tree_twisted',
-};
+/**
+ * M4.17: boulders on ledges and feet of a face throw no shadow. The terrain throws none, so theirs lay as
+ * dark blots on open ground far below, joined to nothing.
+ */
+const throwsShadow = (list: ArrayLike<number>, i: number) => (list[i * STRIDE + 5] ?? 1) > 0;
+const shadeOf = (list: ArrayLike<number>, i: number) => Math.abs(list[i * STRIDE + 5] ?? 1);
 /**
  * Round 1 decorative fill on cells nobody can walk on (visual only, never collision): conifers on
  * blocked slopes below `SLOPE_FOREST_TOP_M` (ridge and massif flanks), boulders at cliff feet, and
@@ -148,6 +164,8 @@ const LOW_PLANTS: ReadonlySet<ScatterKind> = new Set(['bush', 'reeds']);
 const NEAR_LOW_PLANT_M = LOW_NEAR_M;
 /** Round 3: share of footprint radius × slope that rocks sink on sloped ground. */
 const ROCK_SLOPE_SINK = 0.8;
+/** The lowest points of a tree up to this much above its deepest root say where it stands (m). */
+const FOOT_BAND_M = 0.25;
 /** Kinds without wind (rocks). */
 const STILL: ReadonlySet<ScatterKind> = new Set(['rock_small', 'rock_large']);
 /** Per-kind sway scale (low plants bend more per metre). */
@@ -252,8 +270,42 @@ export function treeScale(kind: ScatterKind, x: number, z: number): number {
   return 1.15 + 0.35 * core + 0.25 * hash01(Math.round(x * 8), Math.round(z * 8), 33);
 }
 
+/**
+ * M4.17: a trunk blocks 1 × 1 m. Models with a thick stem stay below the scale at which it is drawn wider than
+ * about 0.85 m from its axis at the knee (measured on the shipped GLB; the largest oaks and birches had 1.2–1.5 m, so
+ * one walked into the wood).
+ */
+const MAX_TRUNK_SCALE: Readonly<Partial<Record<ScatterKind, number>>> = {
+  tree_oak: 2.4,
+  tree_birch: 1.9,
+  tree_twisted: 2.1,
+};
+function trunkScale(kind: ScatterKind, scale: number, x: number, z: number): number {
+  const most = MAX_TRUNK_SCALE[kind];
+  if (most === undefined || scale <= most * 0.9) return scale;
+  return Math.min(scale, most * (0.9 + 0.1 * hash01(Math.round(x * 8), Math.round(z * 8), 34)));
+}
+
 /** Shade jitter of hand-placed vegetation (the prop layer's `NATURE_SHADE`). */
 const PLACED_SHADE = 0.08;
+
+/** Ground steeper than this (normal y, about 50°) carries no boulder. */
+const LEDGE_NORMAL_Y = 0.64;
+/** Slopes at least this steep (normal y) carry their trees in clumps; all of it is blocked ground. */
+const WOODED_NORMAL_Y = 0.84;
+
+/**
+ * M6.3: the trees of the coast ridges stand together: woods on ledges and in gullies, bare rock between
+ * them (one tree here and there looked like dots on clay). Factor on the chance of a tree. Pure.
+ */
+export function ledgeWoods(x: number, z: number, normalY: number): number {
+  if (normalY > WOODED_NORMAL_Y) return 1;
+  // Gullies run down to the south: long in z, short in x.
+  const clump =
+    valueNoise(x / 23 + 3, z / 41 + 7, 171) * 0.7 + valueNoise(x / 9, z / 12, 172) * 0.3;
+  if (clump < 0.55) return 0;
+  return normalY > 0.6 ? 3 : 1.6;
+}
 
 function blockedAt(grid: CollisionGrid, x: number, z: number): boolean {
   const col = Math.floor(x / grid.cellSize);
@@ -262,10 +314,19 @@ function blockedAt(grid: CollisionGrid, x: number, z: number): boolean {
   return grid.blocked[row * grid.cols + col] === 1;
 }
 
+/** Ground of beaches and river banks: open down to the water, so nothing decorative grows there. */
+const BANKS: ReadonlySet<string> = new Set(['sand', 'mud']);
+/** Room (m) a trunk of the decorative slope forest needs on blocked ground. */
+const TRUNK_ROOM_M = 0.9;
+
+function blockedAround(grid: CollisionGrid, x: number, z: number): boolean {
+  return AROUND.every(([dx, dz]) => blockedAt(grid, x + dx * TRUNK_ROOM_M, z + dz * TRUNK_ROOM_M));
+}
+
 /**
  * Instances of sector (sx, sz): `scatterCell` of its 4 × 4 cells (seed `SCATTER_SEED`, lookups on
- * the scene's ground and biome grids, exactly map-gen's), plus the thicket fill on blocked forest
- * cells of the thicket biomes. Pure (given the source).
+ * the scene's ground and biome grids, exactly map-gen's), plus the decorative fill of
+ * blocked slopes. Pure (given the source).
  */
 export function sectorInstances(
   source: ScatterSource,
@@ -316,21 +377,52 @@ export function sectorInstances(
         // consequence; map-gen blocks the same trunk cells either way).
         heights.normalAt(instance.x, instance.z, normal);
         if (normal.y < STEEPEST_NORMAL_Y) continue;
+        // M6.3: the same woods on the slopes of the coast (blocked ground, so nothing to walk into).
+        if (
+          instance.z >= SOUTH_TREES_Z &&
+          normal.y < WOODED_NORMAL_Y &&
+          TREE_KINDS.has(instance.kind) &&
+          ledgeWoods(instance.x, instance.z, normal.y) < 0.5
+        )
+          continue;
         push(
           instance.kind,
           instance.x,
           instance.z,
           instance.rot,
-          instance.scale * treeScale(instance.kind, instance.x, instance.z),
+          trunkScale(
+            instance.kind,
+            instance.scale * treeScale(instance.kind, instance.x, instance.z),
+            instance.x,
+            instance.z,
+          ),
           0.92 + hash01(Math.round(instance.x * 16), Math.round(instance.z * 16), 31) * 0.16,
         );
       }
     }
   }
+  // M6.3: a boulder on the coast sits in the ground, not on it: on its lowest corner, and one that
+  // touches water goes on under it for `WET_ROCK_SHARE` of its height.
+  const placedSurface = (prop: MapProp) => (x: number, z: number) => {
+    const surface = heights.surfaceAt(x, z);
+    if (z < SOUTH_TREES_Z || !STILL.has(prop.model as ScatterKind)) return surface;
+    const size = DEFAULT_PROP_SIZE[prop.model];
+    const reach = (size.width / 2) * prop.scale * 0.8;
+    let base = surface;
+    let water = heights.waterLevelAt(x, z);
+    for (const [dx, dz] of AROUND) {
+      base = Math.min(base, heights.groundAt(x + dx * reach, z + dz * reach));
+      const level = heights.waterLevelAt(x + dx * reach, z + dz * reach);
+      if (Number.isFinite(level) && !(water <= level)) water = level;
+    }
+    const height = size.height * prop.scale;
+    if (Number.isFinite(water)) return Math.min(base, water - WET_ROCK_SHARE * height);
+    return Math.max(base, surface - MAX_ROCK_SINK * height);
+  };
   // Hand-placed trees, bushes, rocks and reeds of the map (the old valley's): the prop layer's
   // placement (yaw and size jitter by prop index), so they look exactly as before M6.2.
   for (const { prop, index } of placed) {
-    const placement = instancedPlacement(prop, index, heights.surfaceAt);
+    const placement = instancedPlacement(prop, index, placedSurface(prop));
     const size = DEFAULT_PROP_SIZE[prop.model];
     const fitByHeight = TREE_KINDS.has(prop.model as ScatterKind);
     const ratio = fitByHeight
@@ -363,32 +455,6 @@ export function sectorInstances(
   if (grid) {
     const x0 = sx * SECTOR_M;
     const z0 = sz * SECTOR_M;
-    for (let z = z0; z < Math.min(z0 + SECTOR_M, depthM); z += THICKET_STEP_M) {
-      for (let x = x0; x < Math.min(x0 + SECTOR_M, widthM); x += THICKET_STEP_M) {
-        const ix = Math.round(x);
-        const iz = Math.round(z);
-        const px = x + 0.6 + hash01(ix, iz, 41) * (THICKET_STEP_M - 1.2);
-        const pz = z + 0.6 + hash01(ix, iz, 42) * (THICKET_STEP_M - 1.2);
-        const kind = THICKET_KIND[heights.biomeAt(px, pz)];
-        if (!kind || heights.groundTypeAt(px, pz) !== 'forest' || !blockedAt(grid, px, pz))
-          continue;
-        // Mostly the biome's tree, some variety.
-        const roll = hash01(ix, iz, 43);
-        const pick: ScatterKind = roll < 0.78 ? kind : roll < 0.9 ? 'tree_oak' : 'bush';
-        push(
-          pick,
-          px,
-          pz,
-          hash01(ix, iz, 44) * Math.PI * 2,
-          (1.15 + hash01(ix, iz, 45) * 0.75) * 1.25,
-          0.85 + hash01(ix, iz, 46) * 0.2,
-        );
-      }
-    }
-  }
-  if (grid) {
-    const x0 = sx * SECTOR_M;
-    const z0 = sz * SECTOR_M;
     const slope = { x: 0, y: 1, z: 0 };
     // Slope forest and boulders on blocked slopes (outside the old valley window).
     for (let z = z0; z < Math.min(z0 + SECTOR_M, depthM); z += SLOPE_FOREST_STEP_M) {
@@ -399,7 +465,9 @@ export function sectorInstances(
         const pz = z + 0.5 + hash01(ix, iz, 62) * (SLOPE_FOREST_STEP_M - 1);
         if (!blockedAt(grid, px, pz)) continue;
         const ground = heights.groundTypeAt(px, pz);
-        if (NO_FILL_GROUND.has(ground)) continue;
+        if (NO_FILL_GROUND.has(ground) || scatterCleared(px, pz)) continue;
+        // No such tree at the water's edge or half on open land, it has no collision (M4.17: the old land too).
+        if (BANKS.has(ground) || !blockedAround(grid, px, pz)) continue;
         heights.normalAt(px, pz, slope);
         const y = heights.surfaceAt(px, pz);
         // Round 2: the old valley window keeps its flat floor untouched, but its rim banks (the
@@ -419,7 +487,7 @@ export function sectorInstances(
           continue;
         }
         if (slope.y < SLOPE_FOREST_NORMAL[0] || slope.y > SLOPE_FOREST_NORMAL[1]) continue;
-        if (y > SLOPE_FOREST_TOP_M || (ground === 'forest' && THICKET_KIND[biome])) continue;
+        if (y > SLOPE_FOREST_TOP_M) continue;
         const preferred = SLOPE_FOREST_KIND[biome];
         if (preferred === null) continue;
         // Denser in the grove mask's cores, sparser up high and on rock.
@@ -431,7 +499,8 @@ export function sectorInstances(
           (ground === 'rock' ? 0.45 : 1) *
           (0.45 + 0.55 * Math.min(Math.max((slope.y - 0.45) / 0.2, 0), 1)) *
           (1 - 0.6 * Math.max(0, (y - 40) / (SLOPE_FOREST_TOP_M - 40)));
-        if (hash01(ix, iz, 67) >= chance) continue;
+        if (hash01(ix, iz, 67) >= chance * (pz >= SOUTH_TREES_Z ? ledgeWoods(px, pz, slope.y) : 1))
+          continue;
         const kind: ScatterKind =
           preferred ?? (y < 30 && hash01(ix, iz, 68) < 0.25 ? 'tree_birch' : 'tree_pine');
         push(
@@ -496,6 +565,9 @@ export function sectorInstances(
         if (NO_FILL_GROUND.has(heights.groundTypeAt(px, pz))) continue;
         const roll = hash01(ix, iz, 123);
         const face = rock > 0.45;
+        // Nothing sticks to a wall: only ledges and feet of the faces carry boulders (M4.17: everywhere).
+        heights.normalAt(px, pz, slope);
+        if (slope.y < LEDGE_NORMAL_Y || (face && hash01(ix, iz, 128) < 0.5)) continue;
         if (roll >= (face ? CLIFF_ROCK_CHANCE.face : CLIFF_ROCK_CHANCE.talus)) continue;
         if (face) {
           // Ledge boulders: 1.4–3.4 × a rock_large, only half buried (they jut out of the face).
@@ -506,7 +578,7 @@ export function sectorInstances(
             pz,
             hash01(ix, iz, 125) * Math.PI * 2,
             size,
-            0.78 + hash01(ix, iz, 126) * 0.3,
+            -(0.78 + hash01(ix, iz, 126) * 0.3),
             size * 0.55,
           );
           continue;
@@ -526,7 +598,7 @@ export function sectorInstances(
             qz,
             hash01(ix + m, iz, 125) * Math.PI * 2,
             size > 1.5 ? size : size * 2.2,
-            0.8 + hash01(ix, iz + m, 126) * 0.3,
+            -(0.8 + hash01(ix, iz + m, 126) * 0.3),
             // Two thirds buried (a rock_large is 1.9 m tall at scale 1).
             size * 0.8,
           );
@@ -540,7 +612,8 @@ export function sectorInstances(
         const iz = Math.round(z);
         const px = x + 0.4 + hash01(ix, iz, 81) * (EDGE_STEP_M - 0.8);
         const pz = z + 0.4 + hash01(ix, iz, 82) * (EDGE_STEP_M - 0.8);
-        if (px < 256 && pz < 256) continue;
+        // M6.3: no undergrowth in the clearings of the scatter (Kotvín, farms, the view of the pass).
+        if ((px < 256 && pz < 256) || scatterCleared(px, pz)) continue;
         const core = groveCore(groveDensity(SCATTER_SEED, px, pz));
         if (core < EDGE_CORE[0] || core > EDGE_CORE[1]) continue;
         const preset = presetFor(heights.biomeAt(px, pz), heights.groundTypeAt(px, pz));
@@ -590,14 +663,13 @@ export function sectorInstances(
  */
 export const IMPOSTOR_MID_MIN_M = 40;
 export const IMPOSTOR_MID_PAD_M = 4;
-/** Extra distance (m) before a mid-sector tree turns impostor; mid sectors rebuild after the
- * focus or camera moved `IMPOSTOR_REBUILD_M` (re-split). */
-const IMPOSTOR_HYSTERESIS_M = 6;
-const IMPOSTOR_REBUILD_M = 18;
 const midBandM = (quality: ScatterQuality, impostors: boolean): number =>
   impostors
     ? Math.max(IMPOSTOR_MID_MIN_M, quality.treeLodDistanceM + IMPOSTOR_MID_PAD_M)
     : Math.max(110, quality.propViewM * 0.4);
+
+/** M6.3: without prop models (`low`) the sectors of the coast turn into simple crowns here (m). */
+const COAST_LITE_MID_M = 48;
 
 /** Distance band of a sector at `distance` m. Pure. */
 export function sectorBand(
@@ -748,9 +820,13 @@ export function shellGeometry(
 }
 
 /** A loaded GLB look of a kind: per variant the near parts, far parts and the fit matrix. */
+interface NearVariant {
+  readonly parts: TemplatePart[];
+  readonly fit: Matrix4;
+}
 interface KindLook {
-  readonly near: Array<{ parts: TemplatePart[]; fit: Matrix4 }>;
-  readonly far: Array<{ parts: TemplatePart[]; fit: Matrix4 }> | null;
+  readonly near: NearVariant[];
+  readonly far: NearVariant[] | null;
 }
 
 interface SectorState {
@@ -767,14 +843,12 @@ interface SectorState {
   readonly group: Group;
   /** Share of the instances the built mesh draws (rebuilt when it drifts). */
   keep: number;
-  /** Round 4: focus and camera when a mid sector was split into GLB and impostor trees. */
-  splitAt: [number, number, number, number];
 }
 
 export interface ScatterLayer {
   readonly group: Group;
   setQuality(quality: ScatterQuality): void;
-  /** The collision grid arrived (thicket fill): sectors are recomputed lazily. */
+  /** The collision grid arrived (fill of blocked slopes): sectors are recomputed lazily. */
   setCollision(grid: CollisionGrid | null): void;
   /**
    * Once per frame with the camera focus: at most one heavy job. True when it did one (M4.15: the
@@ -788,6 +862,11 @@ export interface ScatterLayer {
     targetX?: number,
     targetZ?: number,
   ): boolean;
+  /**
+   * M6.3: once per frame, trees between the camera and the character (its feet), its target and its
+   * attackers (`others`) dissolve.
+   */
+  lookThrough(camera: Vector3, focus: Vector3, others?: readonly SeePoint[], dtS?: number): void;
   /** M4.15: plant kinds whose GLB variants were requested and are still loading. */
   loadingKinds(): number;
   /** Sectors whose drawn band is not the wanted one yet (0 = complete). */
@@ -810,6 +889,27 @@ const up = new Vector3(0, 1, 0);
 const position = new Vector3();
 const scaleVector = new Vector3();
 const scratch = new Matrix4();
+
+const feet = new WeakMap<NearVariant, Vector3>();
+/** Middle of the lowest points of a near look (plant space): a leaning tree does not stand in its box. */
+function footOf(variant: NearVariant): Vector3 {
+  const cached = feet.get(variant);
+  if (cached) return cached;
+  const points: Vector3[] = [];
+  for (const part of variant.parts) {
+    const drawn = new Matrix4().multiplyMatrices(variant.fit, part.matrix);
+    const position = part.geometry.getAttribute('position');
+    for (let i = 0; i < position.count; i++) {
+      points.push(new Vector3().fromBufferAttribute(position, i).applyMatrix4(drawn));
+    }
+  }
+  const low = points.reduce((y, p) => Math.min(y, p.y), Infinity);
+  const roots = points.filter((p) => p.y < low + FOOT_BAND_M);
+  const foot = new Vector3();
+  for (const p of roots) foot.addScaledVector(p, 1 / roots.length);
+  feet.set(variant, foot.setY(Number.isFinite(low) ? low : 0));
+  return foot;
+}
 
 function instanceMatrix(list: Float32Array, i: number, out: Matrix4): Matrix4 {
   const k = i * STRIDE;
@@ -846,6 +946,8 @@ export function createScatterLayer(
   const color = new Color();
   const shellMaterial = new MeshLambertMaterial({ vertexColors: true });
   shellMaterial.name = 'scatter:shell';
+  shellMaterial.customProgramCacheKey = () => 'scatter-shell';
+  shellMaterial.onBeforeCompile = (shader) => darkenPlainGreen(shader, options.uniforms);
   let collision: CollisionGrid | null = null;
   let quality: ScatterQuality = {
     propModels: false,
@@ -876,7 +978,6 @@ export function createScatterLayer(
         distance: Infinity,
         group: sectorGroup,
         keep: 1,
-        splitAt: [Number.NaN, Number.NaN, Number.NaN, Number.NaN],
       });
     }
   }
@@ -886,6 +987,8 @@ export function createScatterLayer(
   let impostors: ImpostorAtlas | null = null;
   let impostorsTried = false;
   const impostorsOn = () => quality.propModels && impostors !== null;
+  /** M6.3: sectors of the coast (`south-look.ts`). */
+  const isSouth = (sector: SectorState) => sector.sz * SECTOR_M >= SOUTH_TREES_Z;
   const requested = new Set<ScatterKind>();
   let planX = Number.NaN;
   let planZ = Number.NaN;
@@ -906,11 +1009,47 @@ export function createScatterLayer(
   group.add(nearGroup);
   let nearMeshes: InstancedMesh[] = [];
   let nearCount = 0;
+  /** Bark geometries with a lid (`withLids`). */
+  const lids: BufferGeometry[] = [];
 
-  const materialFor = (kind: ScatterKind, source: Material): Material =>
-    STILL.has(kind)
-      ? source
-      : windMaterial(source, options.uniforms, windSwitch, WIND_SCALE[kind] ?? 1);
+  /** `drawn` = geometry → plant space, `foot` = where the stem stands in the latter. */
+  const materialFor = (
+    kind: ScatterKind,
+    source: Material,
+    drawn: Matrix4,
+    foot: Vector3,
+  ): { material: Material; shadow: Material | null } => {
+    if (STILL.has(kind)) return { material: coastRock(source, windSwitch.see), shadow: null };
+    const back = new Matrix4().copy(drawn).invert();
+    const at = foot.clone().applyMatrix4(back);
+    const cut = foot.clone().setY(foot.y + STUMP_M);
+    cut.applyMatrix4(back).sub(at);
+    const material = windMaterial(
+      source,
+      options.uniforms,
+      windSwitch,
+      WIND_SCALE[kind] ?? 1,
+      [at.x, at.y, at.z],
+      [cut.x, cut.y, cut.z],
+    );
+    const shadow = TREE_KINDS.has(kind)
+      ? treeShadowMaterial(material, windSwitch.see, at, cut, isBark(source))
+      : null;
+    return { material, shadow };
+  };
+
+  /** The bark of a tree gets its lid for the stump (own geometry: the registry keeps its own). */
+  const withLids = (variant: NearVariant): NearVariant => {
+    const y = footOf(variant).y + STUMP_M;
+    const parts = variant.parts.map((part) => {
+      if (Array.isArray(part.material) || !isBark(part.material)) return part;
+      const drawn = new Matrix4().multiplyMatrices(variant.fit, part.matrix);
+      const geometry = withStumpLid(part.geometry, drawn, y);
+      if (geometry !== part.geometry) lids.push(geometry);
+      return { ...part, geometry };
+    });
+    return { parts, fit: variant.fit };
+  };
 
   const visualOf = (kind: ScatterKind): PropVisual | null =>
     options.visuals?.props[kind as MapProp['model']] ?? null;
@@ -946,7 +1085,7 @@ export function createScatterLayer(
       near.forEach((parts, i) => {
         if (!parts || parts.length === 0) return;
         const fit = fitMatrix(partsBounds(parts), visual.fit, size).matrix;
-        nearLooks.push({ parts, fit });
+        nearLooks.push(TREE_KINDS.has(kind) ? withLids({ parts, fit }) : { parts, fit });
         const farParts = far?.[i];
         if (farParts && farParts.length > 0) farLooks.push({ parts: farParts, fit });
       });
@@ -957,10 +1096,15 @@ export function createScatterLayer(
       looks.set(kind, look);
       // Round 4: bake the NEAR variants of tree kinds into the impostor atlas (once), so the far
       // band shows exactly the painted near look.
-      if (look && TREE_KINDS.has(kind)) {
+      if (look && IMPOSTOR_KIND_ROWS[kind] !== undefined) {
         if (!impostorsTried) {
           impostorsTried = true;
-          impostors = createImpostorAtlas(activeRenderer());
+          impostors = createImpostorAtlas(activeRenderer(), {
+            uniforms: options.uniforms,
+            nearHide,
+            nearHideCam,
+            nearHideLow,
+          });
           if (impostors) planX = Number.NaN;
         }
         impostors?.bake(kind, look.near);
@@ -1029,7 +1173,6 @@ export function createScatterLayer(
     const useImpostors = impostorsOn();
     const keep = keepShare(sector.distance, quality, useImpostors);
     sector.keep = keep;
-    sector.splitAt = [focusX, focusZ, cameraX, cameraZ];
     const entries: MergeEntry[] = [];
     const billboards: ImpostorInstance[] = [];
     for (const [kind, list] of data) {
@@ -1039,28 +1182,24 @@ export function createScatterLayer(
       // Round 3: the far band thins every kind by the preset density (medium 0.7), not only the
       // low plants (fill rate and the 800k triangle budget; far crowns overlap anyway).
       const density = THINNED.has(kind) || band === 'far' ? quality.vegetationDensity : 1;
-      const count = Math.min(total, Math.ceil(total * keep * density));
-      if (count === 0) continue;
       const look = quality.propModels ? looks.get(kind) : null;
       const variants = band === 'mid' && look?.far ? look.far : null;
       const baked = useImpostors ? impostors?.variantsOf(kind) : null;
-      // Round 4: in a mid sector, trees beyond the impostor distance from the focus AND the
-      // camera are impostors too (sectors are 128 m: the band alone is far too coarse).
-      const impostorFrom = midBandM(quality, true) + IMPOSTOR_HYSTERESIS_M;
-      const asImpostor = (x: number, z: number) =>
-        band === 'far' ||
-        Math.min(Math.hypot(x - focusX, z - focusZ), Math.hypot(x - cameraX, z - cameraZ)) >
-          impostorFrom;
+      // M6.3: the trees of the coast are all drawn (2 triangles each); its undergrowth ends with the
+      // prop view distance, where other sectors turn into crown shells.
+      const low = LOW_PLANTS.has(kind);
+      const allTrees = isSouth(sector) && !low && baked !== null && baked !== undefined;
+      if (isSouth(sector) && (low || !baked) && sector.distance > quality.propViewM) continue;
+      const count = allTrees ? total : Math.min(total, Math.ceil(total * keep * density));
+      if (count === 0) continue;
+      // M4.17: never a smooth far variant beside leafy trees, in the whole zone (M6.3 on the coast): what the near
+      // set does not draw is an impostor of the same painted look, and it folds up under the near set.
       const glbIndices: number[] = [];
       if (baked && baked.length > 0) {
         for (let i = 0; i < count; i++) {
           const k = i * STRIDE;
           const x = list[k] ?? 0;
           const z = list[k + 2] ?? 0;
-          if (!asImpostor(x, z)) {
-            glbIndices.push(i);
-            continue;
-          }
           const v = Math.min(
             Math.floor(hash01(Math.round(x * 8), Math.round(z * 8), 71) * baked.length),
             baked.length - 1,
@@ -1071,11 +1210,11 @@ export function createScatterLayer(
             z,
             yaw: list[k + 3] ?? 0,
             scale: list[k + 4] ?? 1,
-            shade: list[k + 5] ?? 1,
+            shade: shadeOf(list, i),
             variant: baked[v] as ImpostorInstance['variant'],
           });
         }
-        if (glbIndices.length === 0) continue;
+        continue;
       } else {
         for (let i = 0; i < count; i++) glbIndices.push(i);
       }
@@ -1092,7 +1231,7 @@ export function createScatterLayer(
             ? Math.min(list[k + 1] ?? 0, farGroundAt(list[k] ?? 0, list[k + 2] ?? 0))
             : (list[k + 1] ?? 0);
         const anchor = [list[k] ?? 0, y, list[k + 2] ?? 0] as const;
-        const shade = list[k + 5] ?? 1;
+        const shade = shadeOf(list, i);
         if (variants) {
           const v = Math.min(
             Math.floor(
@@ -1144,6 +1283,11 @@ export function createScatterLayer(
     }
   };
 
+  /** True while a sector may give plants to the near set (either of its two circles). */
+  const inNearReach = (sector: SectorState, radius: number): boolean =>
+    sectorDistance(sector.sx, sector.sz, nearCX, nearCZ) <= radius ||
+    sectorDistance(sector.sx, sector.sz, cameraX, cameraZ) <= radius * NEAR_CAMERA_SHARE;
+
   /** Near GLB set: every instance within `treeLodDistanceM` of kinds with a loaded near look. */
   const rebuildNear = () => {
     for (const mesh of nearMeshes) {
@@ -1169,13 +1313,7 @@ export function createScatterLayer(
     // radius shrinks to the last one taken, and the merged sectors hide exactly those).
     const candidates: Array<{ d2: number; kind: ScatterKind; list: Float32Array; i: number }> = [];
     for (const sector of sectors) {
-      if (
-        !sector.data ||
-        (sectorDistance(sector.sx, sector.sz, nearCX, nearCZ) > radius &&
-          sectorDistance(sector.sx, sector.sz, cameraX, cameraZ) > radius * NEAR_CAMERA_SHARE) ||
-        sector.built !== 'mid'
-      )
-        continue;
+      if (!sector.data || !inNearReach(sector, radius) || sector.built !== 'mid') continue;
       for (const [kind, list] of sector.data) {
         if (!looks.get(kind)) continue;
         for (let i = 0; i < list.length / STRIDE; i++) {
@@ -1207,7 +1345,8 @@ export function createScatterLayer(
       string,
       {
         kind: ScatterKind;
-        variant: KindLook['near'][number];
+        variant: NearVariant;
+        shadowed: boolean;
         matrices: Matrix4[];
         shades: number[];
       }
@@ -1222,27 +1361,32 @@ export function createScatterLayer(
         ),
         look.near.length - 1,
       );
-      const key = `${kind}:${v}`;
+      const shadowed = throwsShadow(list, i);
+      const key = `${kind}:${v}${shadowed ? '' : ':ledge'}`;
       let batch = batches.get(key);
       if (!batch) {
         batch = {
           kind,
-          variant: look.near[v] as KindLook['near'][number],
+          variant: look.near[v] as NearVariant,
+          shadowed,
           matrices: [],
           shades: [],
         };
         batches.set(key, batch);
       }
       batch.matrices.push(instanceMatrix(list, i, new Matrix4()).multiply(batch.variant.fit));
-      batch.shades.push(list[k + 5] ?? 1);
+      batch.shades.push(shadeOf(list, i));
     }
     for (const [key, batch] of batches) {
       for (const part of batch.variant.parts) {
-        const mesh = new InstancedMesh(
-          part.geometry,
-          materialFor(batch.kind, part.material as Material),
-          batch.matrices.length,
+        const { material, shadow } = materialFor(
+          batch.kind,
+          part.material as Material,
+          scratch.multiplyMatrices(batch.variant.fit, part.matrix),
+          footOf(batch.variant),
         );
+        const mesh = new InstancedMesh(part.geometry, material, batch.matrices.length);
+        if (shadow) mesh.customDepthMaterial = shadow;
         mesh.name = `scatter:near:${key}`;
         batch.matrices.forEach((matrix, n) => {
           mesh.setMatrixAt(n, scratch.multiplyMatrices(matrix, part.matrix));
@@ -1250,7 +1394,8 @@ export function createScatterLayer(
         });
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        mesh.castShadow = TREE_KINDS.has(batch.kind);
+        // Stones too: without a shadow they lay on the grass like cut-outs.
+        mesh.castShadow = batch.shadowed && (TREE_KINDS.has(batch.kind) || STILL.has(batch.kind));
         mesh.receiveShadow = true;
         mesh.computeBoundingSphere();
         nearGroup.add(mesh);
@@ -1272,25 +1417,22 @@ export function createScatterLayer(
       const base = Math.min(toFocus, toCamera);
       sector.distance = toNear <= nearRadius ? Math.min(base, toNear) : base;
       sector.wanted = sectorBand(sector.distance, quality, impostorsOn());
+      // M6.3: no crown shells on the coast: the impostors go on to the end of the fog.
+      if (sector.wanted === 'shell' && quality.propModels && isSouth(sector)) sector.wanted = 'far';
+      // M6.3: the dense woods of the rim and the capes: `low` keeps the detailed shapes only near.
+      if (
+        sector.wanted === 'mid' &&
+        !quality.propModels &&
+        isSouth(sector) &&
+        sector.distance > COAST_LITE_MID_M
+      )
+        sector.wanted = 'far';
       // Thinning follows the distance: rebuild a sector once its share drifted noticeably.
       const banded = sector.built === 'mid' || sector.built === 'far';
       if (
         banded &&
         sector.built === sector.wanted &&
         Math.abs(keepShare(sector.distance, quality, impostorsOn()) - sector.keep) > 0.12
-      ) {
-        sector.built = 'stale';
-      }
-      // Round 4: re-split a mid sector (GLB / impostor trees) once the focus or camera moved.
-      const [sfx, sfz, scx, scz] = sector.splitAt;
-      if (
-        sector.built === 'mid' &&
-        sector.wanted === 'mid' &&
-        impostorsOn() &&
-        !(
-          Math.hypot(focusX - sfx, focusZ - sfz) < IMPOSTOR_REBUILD_M &&
-          Math.hypot(cameraX - scx, cameraZ - scz) < IMPOSTOR_REBUILD_M
-        )
       ) {
         sector.built = 'stale';
       }
@@ -1360,7 +1502,11 @@ export function createScatterLayer(
         }
         if (sector.built === sector.wanted && sector.data) continue;
         pendingCount++;
-        if (sector.data && sector.wanted === 'mid' && looksPending(sector.data)) {
+        if (
+          sector.data &&
+          (sector.wanted === 'mid' || (sector.wanted === 'far' && isSouth(sector))) &&
+          looksPending(sector.data)
+        ) {
           for (const kind of sector.data.keys()) requestLook(kind);
           continue;
         }
@@ -1383,11 +1529,14 @@ export function createScatterLayer(
         } else {
           buildSector(job, job.wanted);
           pendingCount--;
+          // The near set takes only built sectors: one that comes after the models (entering the
+          // world, a journey) has to fill it, or its trees stay hidden until the character walks.
+          if (radius > 0 && inNearReach(job, radius)) nearDirty = true;
         }
       }
       if (quality.propModels) {
         for (const sector of sectors) {
-          if (sector.data && sector.distance <= REGION_LOAD_M)
+          if (sector.data && (sector.distance <= REGION_LOAD_M || isSouth(sector)))
             for (const kind of sector.data.keys()) requestLook(kind);
         }
       }
@@ -1399,6 +1548,8 @@ export function createScatterLayer(
       }
       return job !== null;
     },
+    lookThrough: (camera, focus, others, dtS) =>
+      lookThrough(windSwitch.see, camera, focus, others, dtS),
     loadingKinds: () => [...requested].filter(kindLoading).length,
     pending: () => pendingCount,
     stats() {
@@ -1417,6 +1568,7 @@ export function createScatterLayer(
         sector.shell?.dispose();
       }
       for (const mesh of nearMeshes) mesh.dispose();
+      for (const geometry of lids) geometry.dispose();
       mergedMaterial.dispose();
       shellMaterial.dispose();
       impostors?.dispose();

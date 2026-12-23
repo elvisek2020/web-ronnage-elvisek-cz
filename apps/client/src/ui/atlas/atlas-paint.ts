@@ -12,6 +12,7 @@
  * grain and a paper glaze. Structures and the old valley's tree props are vector ops on top
  * (`atlas-props.ts`); labels, waystones, the fog and markers are live overlays (`atlas.ts`).
  */
+import { PARCHMENT, closedLandOf } from './atlas-closed';
 import {
   BIOMES,
   GROUND_TYPES,
@@ -23,7 +24,15 @@ import {
   type GroundType,
   type ZoneScene,
 } from '@ronnage/content-schema';
-import { presetFor } from '@ronnage/shared';
+import {
+  GROVE_FILL,
+  nearMobs,
+  presetFor,
+  SCATTER_THIN_MARGIN_M,
+  scatterCleared,
+  STAND_BIOMES,
+  standDensity,
+} from '@ronnage/shared';
 import {
   CONTOUR,
   EMBER_GLOW,
@@ -39,8 +48,8 @@ import {
 
 /** Pixels per metre of the painted map (2 like the M4.5 raster), capped by `ATLAS_MAX_PX`. */
 export const ATLAS_PX_PER_M = 2;
-/** Longest edge of the painted canvas (a 1024 m zone → 2048 px). */
-export const ATLAS_MAX_PX = 2048;
+/** Longest edge of the painted canvas (the 1024 × 1536 m zone → 2048 × 3072 px, 25 MB). */
+export const ATLAS_MAX_PX = 3072;
 /** Contour interval and index-line interval (m). */
 export const CONTOUR_STEP_M = 5;
 export const CONTOUR_INDEX_M = 25;
@@ -245,12 +254,29 @@ const EDGE_GROUP: Readonly<Record<GroundType, number>> = {
   ash: 10,
   ember: 11,
   snow: 12,
+  field: 13,
+  salt: 14,
 };
 
+/** Fill of a grove whose crowns close (the woods before M4.17). */
+const CLOSED_GROVE = 0.62;
+
 /**
- * Tree density per (biome, ground) for one crown cell of `CROWN_CELL_M`: forest ground is dense
- * everywhere (the valley a bit less, its tree props are drawn on top), other grounds follow the
- * share of tree kinds in the region's scatter preset.
+ * M4.17: the woods of the map as they are in the world: rare crowns where mobs live, stands with clearings between
+ * them in the two dark woods. Factor on `treeDensityTable`. Pure.
+ */
+export function crownDensityFactor(biome: Biome, x: number, z: number): number {
+  if (biome === 'valley') return 1;
+  const thin = nearMobs(x, z, SCATTER_THIN_MARGIN_M) ? 0.45 : 1;
+  if (!STAND_BIOMES.has(biome)) return thin;
+  return 0.5 * thin + 1.1 * standDensity(biome, x, z);
+}
+
+/**
+ * Tree density per (biome, ground) for one crown cell of `CROWN_CELL_M`: a wood follows the `grove`
+ * fill of its region (the valley its own number, its tree props are drawn on top), other grounds the
+ * share of tree kinds in the region's scatter preset. M4.17: woods are open enough to fight in, so the
+ * map shows crowns with clearings, by the root of the fill: a wood must still read as one on the map.
  */
 export function treeDensityTable(): Float32Array {
   const table = new Float32Array(BIOMES.length * NG);
@@ -258,8 +284,10 @@ export function treeDensityTable(): Float32Array {
   BIOMES.forEach((biome, b) => {
     GROUND_TYPES.forEach((ground, g) => {
       let density = 0;
-      if (ground === 'forest') density = biome === 'valley' ? 0.55 : 0.9;
-      else if (biome !== 'valley') {
+      if (ground === 'forest') {
+        const grove = presetFor(biome, ground)?.grove ?? GROVE_FILL;
+        density = biome === 'valley' ? 0.55 : 0.9 * Math.sqrt(Math.min(1, grove / CLOSED_GROVE));
+      } else if (biome !== 'valley') {
         const preset = presetFor(biome, ground);
         if (preset) {
           let total = 0;
@@ -461,6 +489,16 @@ export function createAtlasPainter(
    * inside 0/1, light −1…1 (lit NW side positive), shadow 0/1 (inside a cast shadow), biome.
    */
   const crown = new Float32Array(4);
+  const crownCols = Math.ceil(width / k / CROWN_CELL_M) + 4;
+  const crownRows = Math.ceil(height / k / CROWN_CELL_M) + 4;
+  const crownShare = new Float32Array(crownCols * crownRows).fill(Number.NaN);
+  /** `crownDensityFactor` of a crown cell, computed once. */
+  const shareOf = (gx: number, gz: number, biome: number, x: number, z: number): number => {
+    const i = (gz + 2) * crownCols + gx + 2;
+    const known = crownShare[i];
+    if (known !== undefined && !Number.isNaN(known)) return known;
+    return (crownShare[i] = crownDensityFactor(BIOMES[biome] as Biome, x, z));
+  };
   const crownAt = (p: Prepared, x: number, z: number): void => {
     crown[0] = 0;
     crown[1] = 0;
@@ -479,7 +517,9 @@ export function createAtlasPainter(
         const b = biomeAt(p, fx, fz);
         const g = groundAt(p, fx, fz);
         const chance = density[b * NG + g] as number;
-        if (chance <= 0 || hash2(gx, gz, 13) >= chance) continue;
+        const roll = hash2(gx, gz, 13);
+        if (chance <= 0 || roll >= 0.9 || scatterCleared(fx, fz)) continue;
+        if (roll >= chance * shareOf(gx, gz, b, fx, fz)) continue;
         const radius = (g === G.forest ? 1.35 : 1.05) + hash2(gx, gz, 14) * 0.8;
         const ox = (x - fx) / radius;
         const oz = (z - fz) / radius;
@@ -498,6 +538,9 @@ export function createAtlasPainter(
     }
     if (shadowBest < 1) crown[2] = 1;
   };
+
+  /** M6.3: closed mountain slices take the parchment of the map border. */
+  const closedAt = prepared ? closedLandOf(scene) : null;
 
   const paintRow = (p: Prepared, py: number) => {
     const z = (py + 0.5) / k;
@@ -662,8 +705,15 @@ export function createAtlasPainter(
         }
       }
 
+      const closed = closedAt && g !== G.water ? closedAt(x, z) : 0;
+      if (closed > 0) {
+        r += (PARCHMENT[0] - r) * closed;
+        gg += (PARCHMENT[1] - gg) * closed;
+        bb += (PARCHMENT[2] - bb) * closed;
+      }
+
       // Contour lines (land only, not on steep cliffs where they would merge into a smear).
-      if (hasHeight && g !== G.water && py > 0 && px > 0) {
+      if (hasHeight && g !== G.water && py > 0 && px > 0 && closed < 0.3) {
         const left = curBand[px - 1] as number;
         const up = prevBand[px] as number;
         if (band !== left || band !== up) {

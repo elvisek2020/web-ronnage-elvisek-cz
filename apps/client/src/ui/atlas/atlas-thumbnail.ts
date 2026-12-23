@@ -5,7 +5,7 @@
 import type { AtlasThumbnail } from '../../quests/contracts';
 
 /** Longest side of the picture (px). */
-export const THUMBNAIL_MAX_PX = 1024;
+export const THUMBNAIL_MAX_PX = 1536;
 /** Safari cannot encode WebP; the paper has no transparency. */
 const THUMBNAIL_TYPE = 'image/jpeg';
 const THUMBNAIL_QUALITY = 0.86;

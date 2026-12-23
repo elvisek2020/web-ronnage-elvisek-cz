@@ -35,9 +35,17 @@ export async function loadContentBundle(path: string): Promise<ContentBundle> {
   return (await loadContent(path)).bundle;
 }
 
-/** The zone a fresh ZoneRoom simulates until zones are routed per room (M2). */
-export function defaultZoneId(content: ContentBundle): string {
-  const [first] = Object.keys(content.zones).sort();
-  if (first === undefined) throw new Error('Content bundle defines no zones');
-  return first;
+/**
+ * The zone the server runs (M4.17, docs/milestones/M4.17.md §G): the one every class starts in. It used to be
+ * the first id of the alphabet, so one more file in `content/zones/` could start the server in a
+ * wrong world and the next save would overwrite the stored positions. content-build checks the same.
+ */
+export function startZoneId(content: Pick<ContentBundle, 'classes' | 'zones'>): string {
+  const zones = [...new Set(Object.values(content.classes).map((entry) => entry.starting_zone))];
+  const [start] = zones;
+  if (start === undefined || zones.length > 1) {
+    throw new Error(`Content needs exactly one start zone, classes name: ${zones.join(', ')}`);
+  }
+  if (!Object.hasOwn(content.zones, start)) throw new Error(`Unknown start zone ${start}`);
+  return start;
 }

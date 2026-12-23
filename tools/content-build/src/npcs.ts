@@ -15,7 +15,9 @@ import {
   type Item,
   type Mob,
   type Npc,
+  type NpcLook,
   type Shop,
+  type WorldVisuals,
   type Zone,
   type ZoneMap,
 } from '@ronnage/content-schema';
@@ -44,6 +46,8 @@ export interface NpcCheckInput {
   balance: Balance | undefined;
   appearance: AppearanceCatalog | undefined;
   characters: CharacterVisuals | undefined;
+  /** M6.3: `arrivals` and `townsfolk` of content/visuals/world.yaml. */
+  world?: Loaded<WorldVisuals> | undefined;
   /** Flat i18n catalogs (spoken line length). */
   catalogs: ReadonlyArray<{ catalog: Readonly<Record<string, string>>; file: string }>;
   /** Ids of files that failed to load: references to them are not reported again. */
@@ -62,13 +66,13 @@ export function checkNpcs(input: NpcCheckInput): ContentIssue[] {
     ...checkDialogues(input),
     ...checkPlacements(input),
     ...checkShops(input),
+    ...checkTownVisuals(input),
   ];
 }
 
 /** Rule 1: all references exist; hand gear has a mount. */
 function checkNpcReferences(input: NpcCheckInput): ContentIssue[] {
   const issues: ContentIssue[] = [];
-  const { appearance, characters } = input;
   const requireRef = (
     loaded: Loaded<unknown>,
     path: readonly PropertyKey[],
@@ -93,35 +97,65 @@ function checkNpcReferences(input: NpcCheckInput): ContentIssue[] {
     const { dialogue, shop, look } = loaded.value;
     requireRef(loaded, ['dialogue'], 'dialogues', dialogue);
     requireRef(loaded, ['shop'], 'shops', shop);
-    if (appearance) {
-      if (!Object.hasOwn(appearance.outfits, look.outfit)) {
-        issues.push(issueAt(loaded.source, ['look', 'outfit'], `unknown outfit "${look.outfit}"`));
-      }
-      for (const [slot, option] of Object.entries(look.appearance)) {
-        const path = ['look', 'appearance', slot];
-        const options = Object.hasOwn(appearance.options, slot) ? appearance.options[slot] : [];
-        if (!appearance.slots.some((entry) => entry.id === slot)) {
-          issues.push(issueAt(loaded.source, path, `unknown appearance slot "${slot}"`));
-        } else if (!options?.some((entry) => entry.id === option)) {
-          issues.push(issueAt(loaded.source, path, `unknown option "${option}" of slot "${slot}"`));
-        }
-      }
+    checkLook(look, input, (path, message) =>
+      issues.push(issueAt(loaded.source, ['look', ...path], message)),
+    );
+  }
+  return issues;
+}
+
+/** Clothes, face and hand gear of a person (or a townsman) are there. */
+function checkLook(
+  look: NpcLook,
+  { appearance, characters }: Pick<NpcCheckInput, 'appearance' | 'characters'>,
+  report: (path: PropertyKey[], message: string) => void,
+): void {
+  if (appearance) {
+    if (!Object.hasOwn(appearance.outfits, look.outfit)) {
+      report(['outfit'], `unknown outfit "${look.outfit}"`);
     }
-    if (characters) {
-      for (const hand of ['weapon', 'offhand'] as const) {
-        const asset = look[hand];
-        if (asset !== undefined && !Object.hasOwn(characters.gear, asset)) {
-          issues.push(
-            issueAt(
-              loaded.source,
-              ['look', hand],
-              `"${asset}" has no gear mount in visuals/characters.yaml`,
-            ),
-          );
-        }
+    for (const [slot, option] of Object.entries(look.appearance)) {
+      const path = ['appearance', slot];
+      const options = Object.hasOwn(appearance.options, slot) ? appearance.options[slot] : [];
+      if (!appearance.slots.some((entry) => entry.id === slot)) {
+        report(path, `unknown appearance slot "${slot}"`);
+      } else if (!options?.some((entry) => entry.id === option)) {
+        report(path, `unknown option "${option}" of slot "${slot}"`);
       }
     }
   }
+  if (!characters) return;
+  for (const hand of ['weapon', 'offhand'] as const) {
+    const asset = look[hand];
+    if (asset !== undefined && !Object.hasOwn(characters.gear, asset)) {
+      report([hand], `"${asset}" has no gear mount in visuals/characters.yaml`);
+    }
+  }
+}
+
+/** M6.3: the views after an arrival belong to waystones, the townsfolk is dressed and has partners. */
+function checkTownVisuals(input: NpcCheckInput): ContentIssue[] {
+  const { world, zones } = input;
+  if (!world) return [];
+  const issues: ContentIssue[] = [];
+  const at = (path: PropertyKey[], message: string) =>
+    issues.push(issueAt(world.source, path, message));
+  const stones = new Set(
+    [...zones.values()].flatMap(({ value }) => (value.waystones ?? []).map(({ id }) => id)),
+  );
+  for (const id of Object.keys(world.value.arrivals ?? {})) {
+    if (!stones.has(id)) at(['arrivals', id], `unknown waystone "${id}"`);
+  }
+  const folk = world.value.townsfolk ?? [];
+  folk.forEach(({ id, look, talks_to: partner }, i) => {
+    if (folk.findIndex((other) => other.id === id) !== i) {
+      at(['townsfolk', i, 'id'], `duplicate id "${id}"`);
+    }
+    checkLook(look, input, (path, message) => at(['townsfolk', i, 'look', ...path], message));
+    if (partner !== undefined && (partner === id || !folk.some((other) => other.id === partner))) {
+      at(['townsfolk', i, 'talks_to'], `unknown townsman "${partner}"`);
+    }
+  });
   return issues;
 }
 

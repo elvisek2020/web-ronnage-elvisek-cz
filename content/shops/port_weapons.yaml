@@ -1,0 +1,11 @@
+# M6.3 (docs/milestones/M6.3.md §5.2): the crafted weapons of three tiers on one table, a tenth dearer than at home.
+id: shop.port_weapons
+name_key: shop.port_weapons.name
+price_factor: 1.1
+stock:
+  - { item: item.guild_mace }
+  - { item: item.guild_staff }
+  - { item: item.lakeside_axe }
+  - { item: item.lakeside_staff }
+  - { item: item.highland_sword }
+  - { item: item.highland_staff }

@@ -227,6 +227,10 @@ ui.about:
     music: 'Hudba: RandomMind, Kenney'
     sounds: 'Zvuky: artisticdude, rubberduck, StarNinjas, Thimras, isaiah658, Kenney'
     fonts: 'Písma: Cinzel, Alegreya Sans'
+  # Links to the owner of the game (addresses: apps/client/src/ui/about-panel.ts).
+  contact: 'Kontakt na autora hry:'
+  contact_linkedin: LinkedIn
+  contact_github: GitHub
   # Closing line of the panel: the author's personal dedication.
   ps: 'PS: Velké poděkování své ženě Ronny ❤️'
   version: 'Verze klienta {version}'
@@ -338,7 +342,7 @@ ui.nav:
   minimap_zoom_out: Oddálit minimapu
   minimap_rotate_on: Minimapa se otáčí s kamerou
   minimap_rotate_off: Sever je nahoře
-  minimap_hint: Kliknutím do minimapy postava dojde na to místo.
+  minimap_hint: Kliknutím otevřeš mapu světa.
   map_title: 'Mapa: {zone}'
   map_close: Zavřít mapu
   # The key that opens the map also closes it (M4.14).
@@ -399,8 +403,8 @@ ui.keybind:
     rotate_drag_keys: Tažení pravým tlačítkem do stran
     tilt_drag: Náklon pohledu myší
     tilt_drag_keys: Tažení pravým tlačítkem nahoru a dolů
-    minimap_click: Chůze na místo z mapy
-    minimap_click_keys: Levé tlačítko do mapy i minimapy
+    minimap_click: Otevření mapy z minimapy
+    minimap_click_keys: Levé tlačítko na minimapě
     map_pin: Špendlík na mapě
     map_pin_keys: Pravé tlačítko na mapě
   action:
@@ -499,7 +503,7 @@ ui.tutorial:
       text: '{click_attack, select, second_click {Klikni levým tlačítkem na tvora a vybereš ho, dalším kliknutím na vybraného tvora postava zaútočí} other {Klikni levým tlačítkem na tvora a postava zaútočí}}, vybraný cíl napadneš i klávesou {attack}. Začni u klidných tvorů na Medové louce severně od městečka, za východní branou. Po boji si klávesou {sit} sedni, zdraví se vsedě obnovuje rychleji. Než vyrazíš dál, stejnou klávesou zase vstaň.'
     map:
       title: Mapa
-      text: 'Klávesou {map} otevřeš mapu světa. Kliknutím do ní postava dojde na místo, pravým tlačítkem položíš špendlík.'
+      text: 'Klávesou {map} nebo kliknutím na minimapu otevřeš mapu světa. Kolečkem ji přiblížíš, pravým tlačítkem položíš špendlík. Probuzený cestovní kámen odkryje celý svůj kraj.'
     character:
       title: Postava
       text: 'Klávesou {character} otevřeš okno postavy s vlastnostmi, výbavou a batohem.'
@@ -1333,16 +1337,17 @@ skill.shell_harden:
 ui.travel:
   panel_title: Cestovní kámen
   panel_hint: Vyber objevený kámen, ke kterému chceš cestovat.
-  panel_hint_wait: Kameny ještě nabírají sílu. Cestovat půjde za chvíli.
   travel_to: 'Cestovat: {name}'
   channel: 'Cesta: {name}'
   channel_hint: Pohyb, útok nebo zásah cestu přeruší.
   interrupted: Cesta přes kámen se přerušila.
   arrived: 'Jsi u kamene {name}.'
   cooldown: '{seconds, plural, one {Kameny se nabíjejí, zbývá # sekunda.} few {Kameny se nabíjejí, zbývají # sekundy.} other {Kameny se nabíjejí, zbývá # sekund.}}'
+  seconds: '{seconds} s'
   ready: Připraveno k cestě
   here: Jsi tady
   undiscovered: Neobjeveno
+  undiscovered_count: '{count, plural, one {# kámen zbývá objevit} few {# kameny zbývají objevit} other {# kamenů zbývá objevit}}'
   respawn_at: 'Probouzíš se u kamene {name}.'
   stand_near: Postav se k objevenému kameni a vyber cíl.
   open_map: 'Mapa světa ({key})'
@@ -1785,8 +1790,7 @@ ui.route:
   marker: Cíl cesty
   distance: '{meters, number} m'
 ui.atlas.walk:
-  hint: Kliknutím postava dojde na místo. Pravým tlačítkem položíš špendlík, dalším pravým kliknutím na něj ho odebereš.
-  title: Jít sem
+  hint: 'Super režim: kliknutím postava dojde na místo. Pravým tlačítkem položíš špendlík, dalším pravým kliknutím na něj ho odebereš.'
 
 # M6 "Lidé, rozhovory a obchody" (docs/milestones/M6.md §12.7, §14, M6-UI.md): dialogue window, trade
 # window, refusals. Own dotted blocks right before ui.credits; required UI keys:
@@ -1935,6 +1939,14 @@ ui.shop:
     better: Tohle ti sedne. To vidím i odsud.
     same: Dobrý kus, ale lepší než ten tvůj nebude.
     poor: Na tohle si ještě chvíli šetři. Nebo mi něco prodej.
+    # Own words of a merchant instead of the line above (id without „npc.“); the others say the common one.
+    poor_own:
+      smith_krystof: Ocel na dluh nekovám. Ukaž, co neseš z lovu, něco ti za to dám.
+      armourer_marketa: Plát počká a já taky. Zatím mi prodej, co už nenosíš.
+      alchemist_stela: Na lahvičku to ještě nestačí. Něco z batohu by to ale spravilo.
+      innkeeper_matous: Na dluh naleju leda vodu. Prodej mi, co ti v batohu překáží.
+      trader_nela: Kus ti schovám, na dluh ho ale nedám. Zkus mi něco prodat.
+      fishmonger_alois: Ryba na dluh zasmrdí dřív, než zaplatíš. Prodej mi něco a je tvoje.
     level: Krásný kus. Jen na něj ještě pár úrovní počkej.
     class: Tohle nosí jiné povolání. Prodat ti to ale můžu.
     supply: Beze mě se za hradby nechodí. Vezmi si radši víc.
@@ -2044,7 +2056,7 @@ npc_text.armourer_johana:
   first: Síť nebo zbroj, uzel je pořád uzel. Johana. Všechno, co ušiju, musí přežít vodu, bláto i tebe.
   again: Ukaž loket. Tak tohle chce novou vrstvu.
   q_isle: Co je na tom ostrůvku?
-  a_isle: Socha jelena. Pro nás je svatá. Vede k ní řada kamenů pod hladinou, z výběžku na severovýchodě. Kdo chodí tiše, ten tam dojde suchou nohou. Skoro.
+  a_isle: Socha jelena. Pro nás je svatá. Vede k ní řada plochých kamenů těsně nad hladinou, od dvou sloupků na severovýchodě. Kdo chodí tiše, ten tam dojde suchou nohou. Skoro.
 npc.alchemist_dorota:
   name: Kuchařka Dorota
   role: Lektvary a jídlo

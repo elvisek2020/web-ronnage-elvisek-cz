@@ -73,14 +73,15 @@ describe('quest content', () => {
     expect(QUEST_LIMITS.maxDone).toBeGreaterThanOrEqual(QUEST_CONTENT_LIMITS.maxQuests);
   });
 
-  it('holds the story, side quests, five boards and the objects of M6.1', async () => {
+  it('holds the story, side quests, boards and objects of M6.1 and of the coast (M6.3)', async () => {
     const { quests: content } = await bundleWith({});
     const main = content!.quests.filter((quest) => quest.category === 'main');
     expect(main).toHaveLength(24);
-    expect(content!.quests).toHaveLength(64);
+    expect(content!.quests).toHaveLength(64 + 6);
     expect(content!.chapters.map(({ order }) => order)).toEqual([1, 2, 3, 4, 5, 6]);
-    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25);
-    expect(content!.objects).toHaveLength(22);
+    expect(content!.boards).toHaveLength(5 + 1);
+    expect(content!.boards.flatMap((board) => board.contracts)).toHaveLength(25 + 5);
+    expect(content!.objects).toHaveLength(22 + 2);
   });
 
   it('takes a new region as one more file, with its texts in one more catalog file', async () => {

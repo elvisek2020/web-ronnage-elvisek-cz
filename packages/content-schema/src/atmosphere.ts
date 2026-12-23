@@ -73,6 +73,51 @@ export const BiomeMoodSchema = z.strictObject({
   particles: z.partialRecord(ParticleKindSchema, Probability).default({}),
   /** Weather weights of the biome (normalised by the client; rain capped by `weather.max_rain_share`). */
   weather: z.partialRecord(WeatherKindSchema, NonNegative),
+  /**
+   * M6.3 (additive): the region's own daytime between morning and the golden hour. Colours replace
+   * those of the day key, `exposure` and `sun_gain` multiply it, the rest replaces `post`.
+   */
+  day: z
+    .strictObject({
+      exposure: Positive,
+      sun: HexColor,
+      sun_gain: Positive,
+      hemisphere: z.strictObject({ sky: HexColor, ground: HexColor, intensity: NonNegative }),
+      sky: z.strictObject({ zenith: HexColor, horizon: HexColor }),
+      /** Multiplier of the region's fog density by day. */
+      fog: NonNegative,
+      vignette: NonNegative,
+      contrast: Positive,
+      saturation: Positive,
+      warmth: z.number().min(-1).max(1),
+      split_tone: z.number().min(0).max(1),
+    })
+    .optional(),
+  /** M6.3 (additive): the region's own night; colours replace those of the night key, gains multiply. */
+  night: z
+    .strictObject({
+      moon: HexColor,
+      moon_gain: Positive,
+      hemisphere: z.strictObject({ sky: HexColor, ground: HexColor }),
+      hemisphere_gain: Positive,
+      sky: z.strictObject({ zenith: HexColor, horizon: HexColor }),
+    })
+    .optional(),
+  /**
+   * M6.3 (additive): the region's own sunset (between the golden hour and dusk): sky, glow and the fill of
+   * the shaded sides; gains multiply.
+   */
+  sunset: z
+    .strictObject({
+      exposure: Positive,
+      sun_gain: Positive,
+      hemisphere: z.strictObject({ sky: HexColor, ground: HexColor }),
+      hemisphere_gain: Positive,
+      sky: z.strictObject({ zenith: HexColor, horizon: HexColor, sun_glow: HexColor }),
+      fog_color: HexColor,
+      vignette: z.number().min(0).max(2),
+    })
+    .optional(),
 });
 export type BiomeMood = z.output<typeof BiomeMoodSchema>;
 

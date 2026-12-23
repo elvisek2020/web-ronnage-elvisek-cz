@@ -76,15 +76,33 @@ describe('people, dialogues and shops (M6)', () => {
     ]);
   });
 
-  it('has the twenty people of M6 and four of M6.1, eighteen of them with a shop', async () => {
+  it('checks the arrival views and the townsfolk of the client (M6.3)', async () => {
+    const file = 'visuals/world.yaml';
+    expect(await issuesWith(file, 'kotvin: { look_deg', 'atlantis: { look_deg')).toEqual([
+      `${file} arrivals.atlantis: unknown waystone "atlantis"`,
+    ]);
+    expect(await issuesWith(file, 'talks_to: sailor', 'talks_to: nobody')).toEqual([
+      expect.stringMatching(/^visuals\/world\.yaml townsfolk\.\d+\.talks_to: unknown townsman/u),
+    ]);
+    expect(await issuesWith(file, 'id: baker', 'id: potter')).toEqual([
+      `${file} townsfolk.1.id: duplicate id "potter"`,
+    ]);
+    expect(await issuesWith(file, 'hair_color: blond', 'hair_color: green')).toEqual([
+      `${file} townsfolk.1.look.appearance.hair_color: unknown option "green" of slot "hair_color"`,
+    ]);
+  }, 60_000);
+
+  it('has the people of M6 (20), M6.1 (4), the coast (13) and the camp in the alder wood (1), twenty-five with a shop', async () => {
     const result = await checkContent(REAL_CONTENT);
     if (!result.ok) throw new Error(formatIssues(result.issues));
     const { bundle } = result;
-    expect(Object.keys(bundle.npcs)).toHaveLength(24);
-    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(24);
+    expect(Object.keys(bundle.npcs)).toHaveLength(38);
+    expect(bundle.zones['zone.greenhollow']?.npcs).toHaveLength(38);
     const shops = Object.values(bundle.npcs).flatMap((npc) => npc.shop ?? []);
-    expect([...shops].sort()).toEqual(Object.keys(bundle.shops).sort());
-    expect(shops).toHaveLength(18);
+    expect([...new Set(shops)].sort()).toEqual(Object.keys(bundle.shops).sort());
+    // M4.17: Kramářka Salomena sells the same as Zvěd Vít (`shop.ferry_trader`), the only shared shop.
+    expect(shops).toHaveLength(25);
+    expect(new Set(shops).size).toBe(24);
     // The beacon tier has one shop (ADR 0050).
     const beacon = Object.values(bundle.shops).filter((shop) =>
       shop.stock.some((entry) => entry.item.startsWith('item.beacon_')),

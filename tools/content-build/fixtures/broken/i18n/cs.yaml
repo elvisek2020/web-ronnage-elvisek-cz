@@ -185,6 +185,9 @@ ui.about.authors.textures: x
 ui.about.authors.music: x
 ui.about.authors.sounds: x
 ui.about.authors.fonts: x
+ui.about.contact: x
+ui.about.contact_linkedin: x
+ui.about.contact_github: x
 ui.about.ps: x
 ui.about.version: x
 ui.about.close: x
@@ -1027,7 +1030,8 @@ error.travel_sitting: x
 error.travel_in_combat: x
 error.travel_cooldown: x
 error.travel_busy: x
-ui.travel.panel_hint_wait: x
+ui.travel.seconds: x
+ui.travel.undiscovered_count: x
 ui.travel.open_map: x
 ui.atlas.legend_respawn: x
 ui.atlas.legend_vista: x
@@ -1523,4 +1527,14 @@ notice.route.interrupted: x
 ui.route.marker: x
 ui.route.distance: x
 ui.atlas.walk.hint: x
-ui.atlas.walk.title: x
+ui.atlas.hint: x
+ui.atlas.jump.title: x
+ui.atlas.jump.hint: x
+ui.gm.result.travelled: x
+ui.gm.result.travel_unavailable: x
+ui.npc.group.story: x
+ui.npc.group.side: x
+ui.npc.group.contracts: x
+ui.npc.group.shop: x
+ui.npc.group.ask: x
+ui.npc.more: x

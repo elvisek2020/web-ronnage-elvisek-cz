@@ -16,9 +16,9 @@ hlubinu s čarami podél břehu, cesty, budovy, názvy krajů v Cinzelu s doporu
 v barvě obtížnosti, osady, pamětihodnosti, vyhlídky, objevená skrytá místa, cestovní kameny
 (objevené září a pulzují, neobjevené jsou šedé), body oživení, prozkoumaná místa (neprozkoumané
 je čistý papír), špendlík, tečky z AOI a vlastní postava. Všechno je jen prezentace dat, která
-klient už má (scéna zóny v buildu, `__WORLD_GUIDE__`, stav AOI, objevy ze serveru). Z atlasu odcházejí
-dva záměry, o obou rozhoduje server: kliknutí na objevený kámen (`waystone_travel`) a od M4.15
-kliknutí kamkoli jinam (`move_to`, [ADR 0048](../adr/0048-long-walks.md)).
+klient už má (scéna zóny v buildu, `__WORLD_GUIDE__`, stav AOI, objevy ze serveru). Mapa je na dívání
+([ADR 0061](../adr/0061-maps-for-looking.md)): hráč z ní pošle jen cestu ke kameni (`waystone_travel`). Správce se z ní přesune
+ke kterémukoli kameni (`gm_command travel`, [ADR 0062](../adr/0062-staff-travel.md)) a v super režimu tam i dojde (`move_to`).
 
 ## Rozhraní
 
@@ -32,7 +32,8 @@ fotografie (W4, `render/photo/photo-mode.ts`, pohled `atlas`).
 | `fog`                               | prozkoumaná místa (`ronnage.mapfog.v1.*`); `null` = vše odhalené (režim fotografie, pak se maluje hned celý atlas) |
 | `onTravel(id)`                      | klik na objevený kámen, když postava stojí u objeveného kamene (`setNearWaystone`)                                 |
 | `zoneNameKey`, `conBands`, `mapKey` | (přidáno) název zóny v hlavičce, pásma obtížnosti pro barvy úrovní krajů, text klávesy mapy na tlačítku            |
-| `onWalk(x, z)`                      | (M4.15) levé kliknutí na místo nebo na kámen, který teď cestu nenabízí: postava tam dojde                          |
+| `onWalk(x, z)`                      | (M4.15) levé kliknutí na zem, od M4.17 jen s právem `walk`                                                         |
+| `onJump(id)`                        | (M4.17) kliknutí na kámen nebo jeho řádek s právem `jump`                                                          |
 | `onSetPin`, `onClearPin`, `onClose` | špendlík (od M4.15 pravé tlačítko; na špendlík = odebrat), tlačítko Zavřít                                         |
 | `isMapKey(code)`, `setMapKey(text)` | (M4.14) klávesa přiřazená mapě projde výřezem a mapu zavře; text klávesy na tlačítku se obnoví při každém otevření |
 | `paintSync`                         | (přidáno) namalovat celý atlas hned; výchozí po řádcích přes snímky, s `fog: null` hned                            |
@@ -41,7 +42,7 @@ Metody `WorldAtlas`: `open/close/isOpen`, `setSelf(x, z, heading)`, `setDiscover
 místa)`, `setNearWaystone(id|null)`, `refreshFog()`, `baseCanvas()`, `dispose()`; přidané
 `ready` (promise po dokreslení), `painted`, `baseVersion`, `setFog`, `setDots`, `setPin`,
 `setSelfLevel(úroveň, pásma?)`, `focusSelf()`; M4.15 `setDestination(bod|null)` a `showNotice(text)`
-(zpráva uvnitř mapy, která zakrývá oznámení HUD).
+(zpráva uvnitř mapy, která zakrývá oznámení HUD); M4.17 `setRights(práva)` a `setFog(mlha, plynule?)`.
 
 ## Malování (`atlas-paint.ts`, čisté, testované)
 
@@ -60,18 +61,31 @@ na pixel:
 3. výška: zesvětlení vysoko položené země, stínování reliéfu (světlo od severozápadu, převýšení
    ×2,4), vrstevnice po 5 m (zesílené po 25 m, ne na útesech);
 4. akvarelové ztmavení na hranicích povrchů, žhavé žíly na `ember`, prkna na mostech a lávkách;
-5. koruny stromů s vrženým stínem: les hustě, ostatní povrchy podle podílu stromů v presetu
-   rozptylu daného kraje (`presetFor` z `@ronnage/shared`; přesné pozice stromů atlas nepotřebuje);
+5. koruny stromů s vrženým stínem: les hustě (řídké luhy pobřeží podle `grove` svého presetu, mýtiny
+   vůbec), ostatní povrchy podle podílu stromů v presetu rozptylu daného kraje (`presetFor` z `@ronnage/shared`; přesné pozice stromů atlas nepotřebuje);
 6. akvarelové skvrny, zrno papíru a papírová glazura.
 
 Rekvizity mapy (budovy, hradby, palisády, stany, mola, zříceniny, menhiry, vodopády, stromy
 staré úžlabiny) kreslí `atlas-props.ts` jako vektorové operace přes obraz (stín, střecha
 s hřebenem). Kameny, popisky, mlha a značky jsou živé vrstvy.
 
+**Město za hradbami (M6.3, `atlas-town.ts`):** každý dům je střecha ve své skutečné barvě ze stavebnice
+(`planTownBuildings`) s tmavým okrajem a stínovanou polovinou, chrám a radnice o 28 % větší se zlatým bodem, hradby silná
+linka s kulatými věžemi a branami, maják a mlýn jako značky. Operace jsou čisté (`atlasTownOps`, test), na plátno se kreslí
+jednou po dokončení obrazu. Mapa bez `town_wall` nic z toho nemá.
+
+**Jména míst, která ukazuje sama malba (M6.3, 2. etapa):** `atlasDrawings(scene, areas)` najde hradby města s moly, větrný
+mlýn, maják a předměstí (oblast `landmark` s aspoň čtyřmi domy, dnes `zareci`). Jejich jména jsou vidět v každém přiblížení, bez ikony
+a nikdy neleží na vlastní kresbě: `atlas-label-layout.ts` (čisté, test) zkouší strany po řadě (město nad hradbami, jinak v zálivu;
+ostatní vpravo, vlevo, nad, pod) a bere první, kde nevadí jiné jméno, kresba ani cestovní kámen; jinak tu, kde zakryje nejméně. Velikosti
+jmen se měří jednou na velikost písma. Název osady se objeví, jakmile je prozkoumaný její střed **nebo její cestovní kámen**
+(`AtlasLabel.seenAt`): do Kotvína se přichází kamenem 60 m od středu oblasti.
+
 ## Zobrazení (`atlas.ts`, `atlas-model.ts`)
 
 - Postranní sloupec (M4.14): kameny a legenda se posouvají, tlačítko „Odebrat špendlík“ a nápověda stojí
-  pod nimi a jsou vidět vždy; při nízkém okně má legenda dva sloupce, takže se na 1280 × 720 vejde vše.
+  pod nimi a jsou vidět vždy. Legenda má dva sloupce při každé velikosti (M6.3), takže se v okně 1920 × 1080 i 1280 × 720 vejde
+  vše; kde ne, seznam se dole rozplyne (`world-atlas__side-scroll--more`) místo uříznutých písmen.
 
 - Kolo vzhledu 2: na pergamenu kolem listu mapy kreslí `drawRingGlyphs` horský prstenec jako
   šrafované inkoustové vrcholy (vysoké se sněhovou čepicí, vyšší na severu a západě jako ve 3D),
@@ -81,17 +95,46 @@ s hřebenem). Kameny, popisky, mlha a značky jsou živé vrstvy.
   zvětšení obrazu (`maxZoomFor`, malá zóna se zastaví dřív). Tažení posouvá, kolečko a tlačítka
   `+`/`−` přibližují ke kurzoru, šipky posouvají, `Home` a „Najít postavu“ přiblíží na postavu.
 - **Hory kolem listu (M4.15):** kreslí se v každém přiblížení stejně velké (46 px), ukotvené k okrajům
-  listu a s odstupem bledší. Mapa se totiž otevírá zblízka i u okraje zóny, kde dřív narostly.
+  listu a s odstupem bledší. Mapa se totiž otevírá zblízka i u okraje zóny, kde dřív narostly. Pod listem se tam,
+  kde z něj odchází moře (`openSeaOf`), žádné nekreslí. Vrchol se nakreslí jen celý (`peakFits`): nikdy zpola pod listem
+  ani v proužku, do kterého se nevejde.
+- **Okraj listu (M6.3, `fadeSheet`):** list nemá rámeček ani stín, posledních 56 px přejde do pergamenu (jižní břeh 26 px).
+  Kreslí se na vlastní plátno a hrany se z něj vymažou. Vrcholy okolních hor mají 32 % síly, k rámu řídnou a liší se velikostí.
+- **Moře vedle zálivu (M6.3, `drawOuterSea`, `outerCoast`):** pobřeží pokračuje kolem mysů až k rámu stejnou vodou; je to jen kresba.
+- **Jméno zůstává na souši (M6.3, `insideSheet`):** kraj ani osada nepřesahuje přes hranu listu, jméno se posune dovnitř.
+- **Nabíjení kamenů (M6.3, `setTravelRest`):** řádek „Cestovat: …“ i klik do mapy čekají stejně jako panel kamene: sekundy, tenký
+  proužek a důvod. Jediný zdroj odpočtu je `TravelModel.rest` ([client-travel.md](client-travel.md)).
+- **Moře až k rámu (M6.3, `drawSeaMargin`):** kde moře opouští list, pokračuje v okraji (protažený poslední řádek malby a mlhy
+  a pár vlnek) a list tam nemá spodní linku (`fadeSheet`). Kreslí se na jedno znovu použité plátno v rozlišení
+  obrazovky (Retina), ne na nové v každém snímku posunu. Mlha má pod listem dva řádky navíc (`FOG_PAD_ROWS`), jinak ji rozostření
+  u spodní hrany zeslabí a prosvítá voda.
 - **Otevření (M4.15, H1):** každé otevření (klávesa, tlačítko, panel kamene) ukáže vlastní postavu
   uprostřed, s posledním přiblížením, nejméně 3× (`openingView`, `ATLAS_OPEN_ZOOM`). HUD volá `setSelf`
   před `open()`, takže už první snímek je správně. Od přiblížení 3× smí být uprostřed kterýkoli bod zóny
   (`clampView`), takže to platí i v Lipovci 60 m od okraje; kolem listu je vidět horský prstenec. Povolený
   okraj roste s přiblížením plynule, celá zóna (1×) zůstává na středu. Posun nebo přiblížení hráče platí
   do zavření.
-- **Kliknutí (M4.15, `atlasClickAction`):** levé = cestovat (kámen, který to nabízí), jinak dojít na
-  místo nebo ke kameni; atlas zůstane otevřený. Pravé = položit špendlík, na špendlíku ho odebrat
-  (`hitsPin`). Ctrl + klik na Macu je pravé kliknutí. Kurzor `crosshair`, nápověda `ui.atlas.walk.hint`,
-  u kamene bez cestování popisek „… · Jít sem“.
+- **Kliknutí (`atlasClickAction(klik, zóna, MapRights)`, M4.17):**
+
+  | Klik                     | Hráč                                                 | Super režim (kterýkoli přepínač) | gm, admin             |
+  | ------------------------ | ---------------------------------------------------- | -------------------------------- | --------------------- |
+  | levý na zem, lidi, tvory | nic, jen popisek                                     | postava tam dojde                | nic                   |
+  | levý na kámen            | nabízená cesta, jinak výběr kamene                   | přesun                           | přesun hned ke kameni |
+  | pravý                    | položí špendlík, na špendlíku ho odebere (`hitsPin`) | totéž                            | totéž                 |
+
+  Vybraný kámen si nechá bublinu a zlatý řádek v seznamu, dokud hráč neklikne jinam nebo mapu nezavře. Práva počítá
+  `admin/map-rights.ts` z role a `super_state`, `setRights` platí i v otevřené mapě: kurzor `crosshair` a nápověda
+  `ui.atlas.walk.hint` jen s právem chodit, jinak ruka a `ui.atlas.hint`. Ctrl + klik na Macu je pravé kliknutí.
+
+- **Správci (M4.17):** každý kámen, i neobjevený, je v seznamu tlačítko a v mapě ukáže jméno a „Přesunout se sem“. Úspěch mapu zavře,
+  odmítnutí (`gm_result`) se ukáže uvnitř ní (`ui/travel`, `jumpTo`). Běžnou cestu dál nabízí panel u kamene.
+- **Kraj známého kamene (M4.17):** odkrytý je celý, s měkkým okrajem ([client-nav.md](client-nav.md), `shownFog`). Nově objevený
+  se při otevřené mapě, nebo při jejím nejbližším otevření, odkryje od postavy ven za 1,2 s (`UNFOLD_MS`; s omezeným pohybem hned).
+- **Skrytá místa (M4.17):** co stojí na ještě nenalezeném místě (`discover`, 6 m kolem), se do obrazu nenamaluje, takže ho neprozradí
+  atlas ani minimapa. Dokreslí se po nálezu (`drawSecrets`), i do malé mapy v okně Úkoly.
+- **Názvy (M4.17):** kraj má jméno vždy. Umístí se první a uhne kamenům, vlastní šipce i číslům úkolů nahoru, dolů i do stran
+  (`clearLabelPlace`), jména osad a míst uhýbají jemu. Kraje a osady mají pevný světlý lem.
+- **Lesy (M4.17):** hustota korun odpovídá světu (`crownDensityFactor`): u mobů řídko, v tmavých lesích skupiny. Platí i pro minimapu.
 - **Cíl cesty (M4.15):** zlatý praporek se vzdáleností a čárkovaná přímka od postavy; mimo výřez stojí
   praporek u okraje (`clampToViewport`). Stav drží `route-target.ts` ([client-nav.md](client-nav.md)).
 - Měřítko rozhraní: atlas leží uvnitř `.hud` (`zoom: var(--ui-scale)`), pohled a kameny počítají
@@ -106,8 +149,8 @@ s hřebenem). Kameny, popisky, mlha a značky jsou živé vrstvy.
 - Lidé (M6, `WorldAtlasOptions.people`): od přiblížení 2× (`PERSON_MIN_ZOOM`) v prozkoumaných místech
   kotouč s kresbou role, popisek jméno a role; v legendě „Obchodníci a lidé“ se čtyřmi nejčastějšími kresbami. Popisek objeveného kamene
   vypíše, koho tam najdeš (do 40 m, `peopleAt`). Kotouče uhnou šipce, kamenům a sobě (`spreadPeople`); jméno
-  osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. Klik na člověka, kámen nebo ruinu je běžné „dojít sem“, postava se ale zastaví vedle (`npc/map-walk.ts`, M6.1).
-- Mlha: buňky 8 m (128 × 128 v zóně 1024 m) jako nevymalovaný papír s měkkými okraji.
+  osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. V super režimu se postava poslaná na člověka, kámen nebo ruinu zastaví vedle (`npc/map-walk.ts`, M6.1).
+- Mlha: buňky 8 m jako nevymalovaný papír s měkkými okraji.
 - Cestování: stojí-li postava do 5 m od objeveného kamene, ostatní objevené kameny jsou na mapě
   i v bočním seznamu tlačítka „Cestovat: …“ (klik → `onTravel`). Nápověda a stav jsou v boční
   liště „Cestovní kameny“.
@@ -141,7 +184,7 @@ s hřebenem). Kameny, popisky, mlha a značky jsou živé vrstvy.
 - Minimapa ukazuje i kameny (`circleMarks` s volbou `waystones`, tvar `waystone`).
 - Kompas má značku nejbližšího objeveného kamene (`nearestCompassWaystone`: ne ten, u kterého
   postava stojí, ne vedle značky městečka; priorita cíl > cíl cesty > špendlík > kámen > městečko).
-- Nové metody `NavHud`: `setDiscoveries`, `setNearWaystone`, `atlas`; volba `onTravel`.
+- Nové metody `NavHud`: `setDiscoveries`, `setNearWaystone`, `atlas`, M4.17 `setMapRights`; volby `onTravel`, `onJump`.
 - Cedule oblasti: kraj (oblast `wild`, jejíž id je biom) se ohlásí jen tehdy, když se liší od
   naposledy ohlášeného kraje (`AreaAnnouncer`), takže chůze městečko → úžlabina → louka → úžlabina
   neopakuje „Zelená úžlabina“; malé oblasti se ohlašují vždy.
@@ -153,6 +196,7 @@ s hřebenem). Kameny, popisky, mlha a značky jsou živé vrstvy.
 `atlas-paint.test.ts` (měřítko, chamfer, tabulky, determinismus po kouscích i najednou, barvy vody,
 sněhu a lesa, scéna bez výšek, rozbitá mřížka), `atlas-model.test.ts` (popisky a jejich pořadí,
 skrytá místa, pohled při otevření, význam kliknutí, barvy úrovní, stavy kamenů, nejbližší kámen, body oživení, podíl prozkoumaného,
-matematika pohledu, myš při měřítku rozhraní 0,8–1,4, max. přiblížení), `ui/nav/fog.test.ts` a `nav-model.test.ts` (migrace mlhy),
+matematika pohledu, myš při měřítku rozhraní 0,8–1,4, max. přiblížení), `ui/nav/fog.test.ts` a `nav-model.test.ts` (migrace mlhy, kraje
+se nikdy neukládají), `known-regions.test.ts` (tvar kraje, měkký okraj), `admin/map-rights.test.ts`,
 `marks.test.ts` (kameny na minimapě), `area-tracker.test.ts` (`AreaAnnouncer`). Testovací scéna:
 `atlas-fixture.ts`. DOM a plátno ověřuje prohlížeč (snímky v `docs/milestones/M6.2.md` §18).

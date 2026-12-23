@@ -35,6 +35,8 @@ export interface Point2 {
 
 /** What the world part of the audio needs to know about the zone (from `welcome.zone`). */
 export interface AudioZone {
+  /** M6.3: zone id, finds the settlements in the world guide; absent = only the start town. */
+  id?: string;
   spawnX: number;
   spawnZ: number;
 }

@@ -1113,6 +1113,16 @@ assets:
       type: existing
       sources:
         - items/shore_shell.png
+  asset.icon_item_smoked_fish:
+    file: game/icons/item/smoked_fish.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/smoked_fish.png
   asset.icon_item_stoneshell_fragment:
     file: game/icons/item/stoneshell_fragment.webp
     kind: texture
@@ -1163,6 +1173,16 @@ assets:
       type: existing
       sources:
         - items/strong_mana_tonic.png
+  asset.icon_item_vale_hide:
+    file: game/icons/item/vale_hide.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    group: lazy
+    max_bytes: 16000
+    process:
+      type: existing
+      sources:
+        - items2/vale_hide.png
   asset.icon_item_weaver_silk:
     file: game/icons/item/weaver_silk.webp
     kind: texture
@@ -1573,6 +1593,16 @@ assets:
       type: existing
       sources:
         - portraits/alchemist_radka.png
+  asset.portrait_alchemist_stela:
+    file: game/portraits/alchemist_stela.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/alchemist_stela.png
   asset.portrait_armourer_bozena:
     file: game/portraits/armourer_bozena.webp
     kind: texture
@@ -1603,6 +1633,16 @@ assets:
       type: existing
       sources:
         - portraits/armourer_johana.png
+  asset.portrait_armourer_marketa:
+    file: game/portraits/armourer_marketa.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/armourer_marketa.png
   asset.portrait_beekeeper_miluna:
     file: game/portraits/beekeeper_miluna.webp
     kind: texture
@@ -1613,6 +1653,16 @@ assets:
       type: existing
       sources:
         - portraits/beekeeper_miluna.png
+  asset.portrait_boatman_ondra:
+    file: game/portraits/boatman_ondra.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/boatman_ondra.png
   asset.portrait_captain_rostislav:
     file: game/portraits/captain_rostislav.webp
     kind: texture
@@ -1623,6 +1673,16 @@ assets:
       type: existing
       sources:
         - portraits/captain_rostislav.png
+  asset.portrait_captain_vendula:
+    file: game/portraits/captain_vendula.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/captain_vendula.png
   asset.portrait_chronicler_zdislav:
     file: game/portraits/chronicler_zdislav.webp
     kind: texture
@@ -1633,6 +1693,26 @@ assets:
       type: existing
       sources:
         - portraits/chronicler_zdislav.png
+  asset.portrait_farmer_vojta:
+    file: game/portraits/farmer_vojta.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/farmer_vojta.png
+  asset.portrait_fishmonger_alois:
+    file: game/portraits/fishmonger_alois.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/fishmonger_alois.png
   asset.portrait_guard_hynek:
     file: game/portraits/guard_hynek.webp
     kind: texture
@@ -1643,6 +1723,16 @@ assets:
       type: existing
       sources:
         - portraits/guard_hynek.png
+  asset.portrait_harbormaster_vavrinec:
+    file: game/portraits/harbormaster_vavrinec.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/harbormaster_vavrinec.png
   asset.portrait_herbalist_vesna:
     file: game/portraits/herbalist_vesna.webp
     kind: texture
@@ -1663,6 +1753,16 @@ assets:
       type: existing
       sources:
         - portraits/innkeeper_hedvika.png
+  asset.portrait_innkeeper_matous:
+    file: game/portraits/innkeeper_matous.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/innkeeper_matous.png
   asset.portrait_keeper_alzbeta:
     file: game/portraits/keeper_alzbeta.webp
     kind: texture
@@ -1673,6 +1773,26 @@ assets:
       type: existing
       sources:
         - portraits/keeper_alzbeta.png
+  asset.portrait_keeper_prokop:
+    file: game/portraits/keeper_prokop.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/keeper_prokop.png
+  asset.portrait_mayor_ctirad:
+    file: game/portraits/mayor_ctirad.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/mayor_ctirad.png
   asset.portrait_mirewife_otylie:
     file: game/portraits/mirewife_otylie.webp
     kind: texture
@@ -1683,6 +1803,16 @@ assets:
       type: existing
       sources:
         - portraits/mirewife_otylie.png
+  asset.portrait_priestess_judita:
+    file: game/portraits/priestess_judita.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/priestess_judita.png
   asset.portrait_quartermaster_jitka:
     file: game/portraits/quartermaster_jitka.webp
     kind: texture
@@ -1743,6 +1873,16 @@ assets:
       type: existing
       sources:
         - portraits/smith_havel.png
+  asset.portrait_smith_krystof:
+    file: game/portraits/smith_krystof.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/smith_krystof.png
   asset.portrait_smith_radim:
     file: game/portraits/smith_radim.webp
     kind: texture
@@ -1763,6 +1903,26 @@ assets:
       type: existing
       sources:
         - portraits/smith_tadeas.png
+  asset.portrait_trader_nela:
+    file: game/portraits/trader_nela.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/trader_nela.png
+  asset.portrait_trader_salomena:
+    file: game/portraits/trader_salomena.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    group: lazy
+    max_bytes: 90000
+    process:
+      type: existing
+      sources:
+        - portraits/trader_salomena.png
   asset.portrait_warden_drahomira:
     file: game/portraits/warden_drahomira.webp
     kind: texture

@@ -64,6 +64,8 @@ import { createNightLightPool } from './night-lights';
 import { createWaystoneAwakening } from './awakening';
 import { createAtmosphereParticles } from './particles';
 import { createPostLook } from './post';
+import { overlookHaze } from './overlook';
+import { createRegionDay } from './region-day';
 import { createAtmosphereSky } from './sky-dome';
 import { inverseToneMap, type Rgb } from './tone';
 import type { Atmosphere, AtmosphereState, AtmosphereUniforms, CreateAtmosphere } from './types';
@@ -130,6 +132,21 @@ const FOG_THIN_BUDGET = 1500;
 const WIND_HEADING_DEG = 62;
 const WIND_STRENGTH = 0.45;
 
+/** Clear regions (fog below this multiplier) open the linear fog of `low` much wider, up to this. */
+const CLEAR_AIR = 0.45;
+const CLEAR_AIR_REACH = 3;
+
+/**
+ * How far the linear fog (`low`) is pushed out for a fog multiplier. M6.3: the clear air of the coast
+ * reaches far enough for the first view of the bay and the lighthouse; the older regions (0.45 and
+ * more) keep the square root rule. Pure.
+ */
+export function linearFogReach(fogMul: number): number {
+  if (fogMul >= CLEAR_AIR) return 1 / Math.sqrt(fogMul);
+  const clear = (CLEAR_AIR / Math.max(fogMul, 0.05)) ** 1.1 / Math.sqrt(CLEAR_AIR);
+  return Math.min(clear, CLEAR_AIR_REACH);
+}
+
 function markMaterialsForUpdate(root: Object3D): void {
   const seen = new Set<Material>();
   root.traverse((object) => {
@@ -161,6 +178,8 @@ function createDynamicAtmosphere(
     const mood = visuals.moods[biome];
     return mood ? parseMood(mood) : null;
   });
+
+  const regionDay = createRegionDay(visuals, BIOMES);
 
   // --- lights --------------------------------------------------------------------------------
   const hemi = new HemisphereLight(0xffffff, 0x444444, 1);
@@ -362,6 +381,7 @@ function createDynamicAtmosphere(
       mood.fogDensity = moodTarget.fogDensity;
       mood.exposure = moodTarget.exposure;
       mood.particles.set(moodTarget.particles);
+      regionDay.follow(weights, 1);
       return;
     }
     const k = 1 - Math.exp(-MOOD_RATE * Math.max(dtS, 0));
@@ -369,6 +389,7 @@ function createDynamicAtmosphere(
     mood.gradeTint.lerp(moodTarget.gradeTint, k);
     mood.fogDensity += (moodTarget.fogDensity - mood.fogDensity) * k;
     mood.exposure += (moodTarget.exposure - mood.exposure) * k;
+    regionDay.follow(weights, k);
     for (let i = 0; i < mood.particles.length; i++) {
       const from = mood.particles[i] ?? 0;
       mood.particles[i] = from + ((moodTarget.particles[i] ?? 0) - from) * k;
@@ -407,6 +428,7 @@ function createDynamicAtmosphere(
 
       // Region mood and weather.
       updateMood(dtS);
+      regionDay.apply(look, t);
       const biomeIndex = dominantIndex(weights);
       const biome = BIOMES[biomeIndex] ?? 'valley';
       current.biome = biome;
@@ -478,11 +500,15 @@ function createDynamicAtmosphere(
       const scatterStrength =
         visuals.fog.sun_scatter * Math.max(sunVis * weather.light, moonVis * 0.25);
 
-      const fogMul = mood.fogDensity * weather.fog;
+      const fogMul = mood.fogDensity * weather.fog * regionDay.fog(t);
+      const overlook = overlookHaze(camera.y, camera.z, quality.fogFar, REFERENCE_FOG_FAR_M);
       if (quality.fogMode === 'height') {
         if (scene.fog !== heightFog) scene.fog = heightFog;
         const density =
-          visuals.fog.density * (REFERENCE_FOG_FAR_M / Math.max(quality.fogFar, 1)) * fogMul;
+          visuals.fog.density *
+          (REFERENCE_FOG_FAR_M / Math.max(quality.fogFar, 1)) *
+          fogMul *
+          overlook;
         heightFog.density = density;
         toPass(fogColor, exposure, heightFog.color);
         fogShared.params[0] = 1 / visuals.fog.height_falloff_m;
@@ -499,7 +525,7 @@ function createDynamicAtmosphere(
         uniforms.uFogDensity.value = density;
       } else {
         if (scene.fog !== linearFog) scene.fog = linearFog;
-        const pull = 1 / Math.sqrt(Math.max(fogMul, 0.25));
+        const pull = linearFogReach(fogMul);
         linearFog.near = quality.fogNear * pull;
         linearFog.far = Math.max(quality.fogFar * pull, linearFog.near + 10);
         linearFog.color.copy(fogColor);
@@ -524,7 +550,8 @@ function createDynamicAtmosphere(
       fogShared.horizon[0] = tmp.r;
       fogShared.horizon[1] = tmp.g;
       fogShared.horizon[2] = tmp.b;
-      fogShared.horizon[3] = quality.fogMode === 'height' ? (visuals.fog.aerial_floor ?? 0) : 0;
+      fogShared.horizon[3] =
+        quality.fogMode === 'height' ? (visuals.fog.aerial_floor ?? 0) * overlook : 0;
 
       // Clouds and their shadows.
       const coverage = Math.min(visuals.clouds.coverage + weather.clouds, 0.97);
@@ -613,7 +640,8 @@ function createDynamicAtmosphere(
       PARTICLE_KINDS.forEach((kind, i) => {
         particleVis[i] =
           kind === 'fireflies'
-            ? night
+            ? // Rain keeps them in the grass.
+              night * (1 - Math.min(weather.rain * 2, 1))
             : kind === 'pollen'
               ? sunVis
               : kind === 'mist'
@@ -688,6 +716,7 @@ function createDynamicAtmosphere(
         (p.grade.split_tone ?? 0) *
         (1 + LOW_SUN_SPLIT_BOOST * lowSunSplit) *
         (1 - look.stars * 0.7);
+      regionDay.applyPost(post, t);
       tmp.copy(mood.gradeTint).lerp(NIGHT_GRADE, look.stars * 0.4);
       post.grade.tintR = tmp.r;
       post.grade.tintG = tmp.g;
@@ -723,6 +752,9 @@ function createDynamicAtmosphere(
     setBiomeSampler(sampler) {
       biomeAt = sampler;
       sinceMoodS = Infinity;
+    },
+    setFireflyMask(mask) {
+      particles.setFireflyMask(mask);
     },
     setTimeOverride(timeOfDay) {
       timeOverride = timeOfDay === null ? null : timeOfDay - Math.floor(timeOfDay);

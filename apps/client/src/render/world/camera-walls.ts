@@ -23,7 +23,11 @@ export interface CameraWall {
 /** Height of the merlons a wall model adds above the prop height (m). */
 const MERLON_M = 0.7;
 
-/** Models that hide the character completely (trees and rocks are left alone). */
+/**
+ * Models that hide the character completely (trees and rocks are left alone). M6.3: the buildings, walls
+ * and gates of a town are not among them. They dissolve between camera and character on every quality
+ * (`town/building-fade.ts`); in lanes 5 m wide the camera would stand over the head all the time.
+ */
 const SOLID_MODELS: ReadonlySet<string> = new Set([
   'house',
   'wall',

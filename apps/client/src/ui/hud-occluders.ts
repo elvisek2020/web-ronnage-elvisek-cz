@@ -16,7 +16,13 @@ export interface OccluderRect {
   top: number;
   right: number;
   bottom: number;
+  /** Every label over it goes, also the own name plate, which otherwise only moves out of the way. */
+  clears?: boolean;
 }
+
+/** M6.3: the banner of a place is one sentence of a few seconds; no plate touches it (room in px). */
+const CLEARED_SELECTOR = '.nav-banner--visible';
+const CLEARED_ROOM_PX = 24;
 
 /**
  * The HUD pieces that hide labels under them. Panels (`.hud__panel`: menu, status box, target
@@ -25,7 +31,7 @@ export interface OccluderRect {
  * the guide card, the vitals row, the action bar and its window buttons, the cast bar, the XP bar,
  * the run pill, „Monitor výkonu“ (M4.16), the version label, the event and maintenance banners and the waystone panel
  * (M6.2), the dialogue and trade windows (M6), the window „Úkoly“, the tracked quests and the lane of
- * finished ones (M6.1).
+ * finished ones (M6.1), the area banner (M6.3).
  */
 export const HUD_OCCLUDER_SELECTOR = [
   '.hud__panel:not(.hud__info--off)',
@@ -67,7 +73,15 @@ export function collectHudOccluders(root: ParentNode): OccluderRect[] {
   for (const node of root.querySelectorAll(HUD_OCCLUDER_SELECTOR)) {
     const rect = node.getBoundingClientRect();
     if (!(rect.width > 0 && rect.height > 0)) continue;
-    out.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
+    if (node.matches(CLEARED_SELECTOR)) {
+      out.push({
+        left: rect.left - CLEARED_ROOM_PX,
+        top: rect.top - CLEARED_ROOM_PX,
+        right: rect.right + CLEARED_ROOM_PX,
+        bottom: rect.bottom + CLEARED_ROOM_PX,
+        clears: true,
+      });
+    } else out.push({ left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom });
   }
   return out;
 }

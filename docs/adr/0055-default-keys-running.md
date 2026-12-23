@@ -53,3 +53,10 @@ obrazovky. Klávesa, která je opravdu dole, se vrátí se svým opakováním.
 - Starší klient by záznam v7 bral jako novější a použil výchozí hodnoty; klient se ale načítá vždy ze serveru.
 - Nová akce s výchozí klávesou musí mít volnou klávesu v **obou** sadách (testy `keymap.test.ts`
   a `keybind-model.test.ts`).
+
+## Dodatek 23. 12. 2026 (vydání 20261223.2200): sada majitele hry
+
+Po hraní s novými klávesami majitel určil výchozí sadu podle svého nastavení: **útok má `E`**, kamera se otáčí a naklání jen
+šipkami, batoh otevírá jen `I` a minimapa se přibližuje numerickými `+` a `−`. `B` a `Q` jsou volné. Bez nové verze nastavení
+a bez migrace: uložené klávesy hráčů zůstávají, novou sadu dá tlačítko „Výchozí klávesy“. „Původní klávesy“ (sada před M4.16)
+se nemění. Výchozí hodnoty předchozího vydání drží `M416_DEFAULTS` v `keymap.ts`, dál je používá migrace na verzi 7.

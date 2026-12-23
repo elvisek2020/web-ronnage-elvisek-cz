@@ -1,0 +1,30 @@
+# M6.3 (harbor_vale, docs/milestones/M6.3.md §8.1): Vale doe: grazes on the meadows by the sea, takes fright when hurt.
+# Stats: the M6.2 ladder (docs/world/greenhollow-world.md §9.3, comment in glade_doe.yaml), archetype
+# deer, rank normal; checked by tools/sim-runner tempo.test.ts.
+id: mob.vale_doe
+name_key: mob.vale_doe.name
+level: 12
+appearance: { model: deer, color: '#b98a58', scale: 1.1 }
+stats:
+  {
+    hp: 500,
+    mp: 0,
+    patk: 29,
+    pdef: 30,
+    matk: 0,
+    mdef: 24,
+    atk_speed: 1,
+    move_speed: 6,
+    attack_range: 1.8,
+  }
+ai:
+  {
+    type: passive,
+    aggro_range: 0,
+    leash_range: 26,
+    flee: { hp_pct: 0.35, distance_m: 8, speed_factor: 1.3 },
+  }
+xp: 661
+sp: 55
+drop_table: drop.vale_doe
+respawn_s: 35
