@@ -99,6 +99,13 @@
       "when": 1797948644060,
       "tag": "0013_m4_11_character_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797983331051,
+      "tag": "0014_m6_shop",
+      "breakpoints": true
     }
   ]
 }

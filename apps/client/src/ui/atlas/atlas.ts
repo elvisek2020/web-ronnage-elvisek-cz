@@ -17,14 +17,15 @@
  * opening starts centred on the character (M4.15, H1). Nothing here is unit-tested (DOM, canvas, rAF);
  * the maths lives in `atlas-model.ts`, the painting in `atlas-paint.ts`.
  */
-import { CON_BANDS, type ConBandRules } from '@ronnage/content-schema';
+import { CON_BANDS, type ConBandRules, type NpcGuideEntry } from '@ronnage/content-schema';
 import { occludeWorld } from '../../render/world-occlusion';
 import { button, el } from '../dom';
 import { drawMapText, drawMark, drawSelfArrow, devicePixelRatioCapped } from '../nav/draw';
 import { isRevealed, type FogGrid } from '../nav/fog';
 import { distance, headingOnScreen } from '../nav/geometry';
-import { hitsPin, type MarkStyle } from '../nav/marks';
-import { CON_COLORS, DESTINATION_COLOR, PIN_COLOR } from '../nav/palette';
+import { hitsPin, spreadPeople, type MarkStyle } from '../nav/marks';
+import { CON_COLORS, DESTINATION_COLOR, PERSON_COLOR, PIN_COLOR } from '../nav/palette';
+import { roleIcon } from '../nav/role-icons';
 import {
   atlasClickAction,
   atlasLabels,
@@ -34,6 +35,9 @@ import {
   localPointOf,
   maxZoomFor,
   openingView,
+  PERSON_MIN_ZOOM,
+  commonRoles,
+  peopleAt,
   panBy,
   rangeBand,
   scaleBarMetres,
@@ -65,8 +69,21 @@ import './atlas.css';
 const PAINT_BUDGET_MS = 7;
 /** Hit radius of a waystone marker (CSS px). */
 const STONE_HIT_PX = 16;
+/** M6: marks of people shown in the legend. */
+const LEGEND_ROLES = 4;
 /** Drag threshold (CSS px) between a click and a pan. */
 const DRAG_PX = 4;
+/** M6: hit radius of a person's mark (CSS px). */
+const PERSON_HIT_PX = 11;
+/** M6: middle of a person's mark from the own arrow, from a stone and from another person (px). */
+const PERSON_SELF_PX = 19;
+const PERSON_STONE_PX = 17;
+const PERSON_GAP_PX = 21;
+/** M6: a town's name stands this far above the town, and never closer to the edge of the map (px). */
+const TOWN_NAME_PX = 8;
+const TOWN_NAME_EDGE_PX = 22;
+/** M6: the flame of a respawn point this close to the own arrow is not drawn over it (px). */
+const FLAME_SELF_PX = 14;
 /** Zoom step of the buttons and keys. */
 const ZOOM_STEP = 1.6;
 /** M4.15: a destination outside the view stands this far inside its edge (px). */
@@ -288,6 +305,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   const zoneDepth = scene.depth_m;
   const stones = guide.waystones ?? [];
   const respawnPoints = guide.respawnPoints ?? [];
+  const people = options.people ?? [];
   let fog: FogGrid | null = options.fog;
   let conBands: ConBandRules | null = options.conBands ?? null;
 
@@ -458,6 +476,20 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     legendItem('waystone-unknown', t('ui.atlas.legend_waystone_unknown')),
     legendItem('town', t('ui.atlas.legend_town')),
     legendItem('respawn', t('ui.atlas.legend_respawn')),
+    people.length > 0
+      ? el(
+          'li',
+          { className: 'world-atlas__legend-item world-atlas__legend-item--people' },
+          ...commonRoles(people, LEGEND_ROLES).map((role) =>
+            el(
+              'span',
+              { className: 'world-atlas__swatch world-atlas__swatch--person' },
+              roleIcon(role),
+            ),
+          ),
+          el('span', { text: t('ui.npc.legend') }),
+        )
+      : null,
     legendItem('landmark', t('ui.atlas.legend_landmark')),
     legendItem('vista', t('ui.atlas.legend_vista')),
     legendItem('hidden', t('ui.atlas.legend_hidden')),
@@ -537,6 +569,7 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
   let nearId: string | null = null;
   let marks: WaystoneMark[] = waystoneMarks(stones, waystonesKnown, nearId);
   let hoverStone: string | null = null;
+  let hoverPerson: string | null = null;
   let renderQueued = false;
   let rafId: number | null = null;
   let drawnBaseVersion = -1;
@@ -599,7 +632,12 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       node.hidden = !visible;
       if (!visible) continue;
       const { sx, sy } = worldToScreen(view, vp, label.x, label.z);
-      node.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -50%)`;
+      // M6: among the drawings of its people the name of a town would be one more thing to untangle.
+      const above = label.kind === 'town' && view.zoom >= PERSON_MIN_ZOOM;
+      node.classList.toggle('world-atlas__label--above', above);
+      const top = worldToScreen(view, vp, label.x, label.topZ).sy - TOWN_NAME_PX;
+      const y = above ? Math.min(sy, Math.max(top, TOWN_NAME_EDGE_PX)) : sy;
+      node.style.transform = `translate(${sx.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${above ? '-100%' : '-50%'})`;
     }
     labelLayer.dataset.zoom = view.zoom >= 3 ? 'near' : view.zoom >= 1.6 ? 'mid' : 'far';
   };
@@ -812,6 +850,27 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     ctx.restore();
   };
 
+  /** M6: people in explored places, once the map is close enough to tell them apart. */
+  const shownPeople = (): { person: NpcGuideEntry; sx: number; sy: number }[] => {
+    if (view.zoom < PERSON_MIN_ZOOM) return [];
+    const placed = people
+      .filter(({ x, z }) => revealedAt(x, z))
+      .map((person) => ({ person, ...worldToScreen(view, vp, person.x, person.z) }));
+    spreadPeople(
+      placed,
+      [
+        ...(self ? [{ ...worldToScreen(view, vp, self.x, self.z), clear: PERSON_SELF_PX }] : []),
+        ...stones.map(({ x, z }) => ({
+          ...worldToScreen(view, vp, x, z),
+          clear: PERSON_STONE_PX,
+        })),
+      ],
+      PERSON_GAP_PX,
+    );
+    return placed;
+  };
+  const personSize = () => 3.5 + Math.min(2, view.zoom * 0.35);
+
   const drawLive = (time: number) => {
     const ctx = sizeCanvas(liveCanvas);
     if (!ctx) return;
@@ -819,6 +878,8 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     // Respawn flames of unlocked respawn points.
     for (const point of unlockedRespawnPoints(respawnPoints, stones, waystonesKnown)) {
       const { sx, sy } = worldToScreen(view, vp, point.x, point.z);
+      const own = self && worldToScreen(view, vp, self.x, self.z);
+      if (own && Math.hypot(own.sx - sx, own.sy - sy) < FLAME_SELF_PX) continue;
       ctx.save();
       ctx.fillStyle = RESPAWN_COLOR;
       ctx.strokeStyle = 'rgba(40, 20, 4, 0.9)';
@@ -851,6 +912,16 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ctx.restore();
     }
     for (const mark of marks) drawStone(ctx, mark, time);
+    for (const { person, sx, sy } of shownPeople()) {
+      const style: MarkStyle = {
+        shape: 'person',
+        role: person.role,
+        color: PERSON_COLOR,
+        faded: false,
+        ring: person.id === hoverPerson,
+      };
+      drawMark(ctx, sx, sy, style, personSize());
+    }
     for (const dot of dots) {
       const { sx, sy } = worldToScreen(view, vp, dot.x, dot.z);
       if (sx < -10 || sy < -10 || sx > vp.width + 10 || sy > vp.height + 10) continue;
@@ -884,10 +955,11 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
       ctx.strokeStyle = `rgba(255, 236, 170, ${(0.35 + pulse * 0.4).toFixed(3)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(sx, sy, 13 + pulse * 6, 0, Math.PI * 2);
+      // The ring grows out to the marks of people, never over them.
+      ctx.arc(sx, sy, 9 + pulse * (view.zoom < PERSON_MIN_ZOOM ? 9 : 2), 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
-      drawSelfArrow(ctx, sx, sy, headingOnScreen(self.heading, 0), 8);
+      drawSelfArrow(ctx, sx, sy, headingOnScreen(self.heading, 0), 5.6);
     }
   };
 
@@ -981,11 +1053,44 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     return best;
   };
 
+  const personAt = (sx: number, sy: number): NpcGuideEntry | null => {
+    let best: NpcGuideEntry | null = null;
+    let bestD = PERSON_HIT_PX * PERSON_HIT_PX;
+    for (const { person, ...at } of shownPeople()) {
+      const d = (at.sx - sx) ** 2 + (at.sy - sy) ** 2;
+      if (d < bestD) {
+        best = person;
+        bestD = d;
+      }
+    }
+    return best;
+  };
+
+  const personLine = (person: NpcGuideEntry) =>
+    el(
+      'span',
+      { className: 'world-atlas__tooltip-person' },
+      roleIcon(person.role),
+      el('b', { text: t(person.nameKey) }),
+      el('span', { text: t(person.roleKey) }),
+    );
+
+  const placeTooltip = (sx: number, sy: number) => {
+    tooltip.hidden = false;
+    tooltip.style.transform = `translate(${Math.round(sx + 14)}px, ${Math.round(sy - 10)}px)`;
+  };
+
   const showTooltip = (mark: WaystoneMark | null, sx: number, sy: number) => {
     hoverStone = mark?.stone.id ?? null;
+    // A stone wins over the people around it: its tooltip names them all.
+    const person = mark || open === false ? null : personAt(sx, sy);
+    hoverPerson = person?.id ?? null;
     if (!mark) {
-      tooltip.hidden = true;
       viewport.classList.remove('world-atlas__viewport--stone');
+      if (person) {
+        tooltip.replaceChildren(personLine(person));
+        placeTooltip(sx, sy);
+      } else tooltip.hidden = true;
       return;
     }
     const name = t(mark.stone.nameKey);
@@ -1007,9 +1112,12 @@ export function createWorldAtlasView(options: WorldAtlasOptions): WorldAtlas {
     if (options.onWalk && (mark.state === 'known' || mark.state === 'unknown')) {
       text = `${text} · ${t('ui.atlas.walk.title')}`;
     }
-    tooltip.textContent = text;
-    tooltip.hidden = false;
-    tooltip.style.transform = `translate(${Math.round(sx + 14)}px, ${Math.round(sy - 10)}px)`;
+    const around =
+      mark.state === 'unknown'
+        ? []
+        : peopleAt(people, mark.stone).filter(({ x, z }) => revealedAt(x, z));
+    tooltip.replaceChildren(el('span', { text }), ...around.map(personLine));
+    placeTooltip(sx, sy);
     viewport.classList.toggle('world-atlas__viewport--stone', mark.state === 'travel');
   };
 

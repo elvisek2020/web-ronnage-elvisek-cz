@@ -461,7 +461,7 @@ describe('checkZoneAgainstMap', () => {
     size: { width: 4, depth: 4 },
     spawn_point: { x: 1, z: 1.5 },
     spawns: [{ center: { x: 3.5, z: 1 } }],
-    npcs: [{ position: { x: 0.5, z: 3.5 } }],
+    npcs: [{ x: 0.5, z: 3.5 }],
   };
 
   it('accepts a consistent zone (area reachable over the bridge)', () => {
@@ -483,14 +483,14 @@ describe('checkZoneAgainstMap', () => {
         ...zone,
         spawn_point: { x: 2.2, z: 1 },
         spawns: [{ center: { x: 2.2, z: 2 } }],
-        npcs: [{ position: { x: 2.1, z: 0.1 } }],
+        npcs: [{ x: 2.1, z: 0.1 }],
       },
       map,
     );
     expect(problems.map((problem) => problem.path)).toEqual([
       ['spawn_point'],
       ['spawn_point'],
-      ['npcs', 0, 'position'],
+      ['npcs', 0],
       ['spawns', 0, 'center'],
     ]);
     expect(problems[0]?.message).toContain('not walkable');

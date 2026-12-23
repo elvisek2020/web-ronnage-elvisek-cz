@@ -1,0 +1,12 @@
+Pack: surfaces of the dialogue and trade windows of RonnAge
+Author: RonnAge (own work of the project, not a download)
+Made: 2026-12-22, value noise with a fixed seed computed by a script of the project (hammered iron,
+  linen, alpha mask of a torn edge); no picture and no work of anybody else went into it
+License: LicenseRef-RonnAge (own work, all rights reserved)
+Statement: These images were made for RonnAge and ship only as part of the game. They are not released
+  under a public licence; only the project owner can decide otherwise.
+Source files: the WebP files themselves (docs/milestones/M6-UI.md section 17), shipped unchanged.
+
+sha256: cedc6f14977efad1028a91e953c826a8b1940917a37f83f394310af31be5b260  iron-plate.webp
+sha256: 0de176413c7bd52645e9fc739648cb6c7aed80e115553fe86c171d81193f699c  leaf-edge.webp
+sha256: 541336560e6277ca693df900c2c992400b4a650aeb8d306933c7fb8bb1dcb406  leaf-paper.webp

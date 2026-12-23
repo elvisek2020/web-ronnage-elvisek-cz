@@ -100,3 +100,23 @@ describe('escapeAction with the admin menu (M4.10)', () => {
     expect(escapeAction({ ...WORLD, overlayOpen: true, textEntry: true })).toBe('close_overlay');
   });
 });
+
+describe('escapeAction with the conversation (M6)', () => {
+  it('question → sale list → back to the talk → leave the talk → the other windows', () => {
+    const open = { ...WORLD, skillBookOpen: true, characterOpen: true, hasTarget: true };
+    const shop = { ...open, dialogueOpen: false };
+    expect(escapeAction({ ...shop, menuOpen: true, shopLayer: 'question' })).toBe('close_menu');
+    expect(escapeAction({ ...shop, overlayOpen: true, shopLayer: 'question' })).toBe(
+      'close_overlay',
+    );
+    expect(escapeAction({ ...shop, shopLayer: 'question' })).toBe('close_question');
+    expect(escapeAction({ ...shop, shopLayer: 'sale_list' })).toBe('close_sale_list');
+    expect(escapeAction({ ...shop, shopLayer: 'window' })).toBe('back_to_talk');
+    expect(escapeAction({ ...open, shopLayer: null, dialogueOpen: true })).toBe('close_dialogue');
+    expect(escapeAction({ ...open, shopLayer: null })).toBe('close_skill_book');
+  });
+
+  it('leaves the text of the chat alone', () => {
+    expect(escapeAction({ ...WORLD, dialogueOpen: true, textEntry: true })).toBe('none');
+  });
+});

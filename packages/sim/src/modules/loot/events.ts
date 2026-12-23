@@ -3,6 +3,21 @@ import type { LootError, LootRemovalReason } from './types';
 
 declare module '../../core/events' {
   interface SimEvents {
+    /**
+     * M6 (for the kill credit of M6.1): who wounded a killed mob how much. Emitted for every
+     * `spawn.mob_killed`, also of a mob without a drop table, BEFORE its drops (`dropLoot` deletes
+     * the damage tally). `shares`: effective damage of each character divided by their sum
+     * (adds up to 1), ascending by character id; empty without a tally. `killer` = the entity that
+     * dealt the last blow, null when unknown.
+     */
+    'loot.kill_shares': {
+      mob: EntityId;
+      templateId: string;
+      x: number;
+      z: number;
+      killer: EntityId | null;
+      shares: Array<{ characterId: string; share: number }>;
+    };
     /** A drop fell (one event per drop; emitted after the entity has all its components). */
     'loot.dropped': {
       entity: EntityId;

@@ -29,7 +29,13 @@ import { E2eError, check, describeError, sleep } from './assert';
 import { TIMEOUTS, e2eMailSinkUrl, e2ePassword } from './config';
 import { E2eHttp, expectError, expectOk, expectStatus } from './http';
 import type { E2eOptions } from './m1';
-import { postVerifyEmail, retryAfterOf } from './verify';
+import {
+  CONTENT_HASH_PATH,
+  otherContentHash,
+  parseContentHash,
+  postVerifyEmail,
+  retryAfterOf,
+} from './verify';
 import { expectJoinRejected, joinOptions, joinZone, type ZoneClient } from './zone';
 
 /** Letters of the random character-name suffix (letters only, as the name rules require). */
@@ -258,6 +264,29 @@ export async function runVerify(options: E2eOptions): Promise<void> {
     );
     await zone.leave();
     log(`  ${character.name} joined as entity #${ready.self} and left`);
+
+    // 11. Content hash (M6): the client of this entry may join, one with other content may not ----
+    const contentHash = parseContentHash(await http.get(CONTENT_HASH_PATH));
+    if (contentHash === null) {
+      log(`11. skipped: no ${CONTENT_HASH_PATH} under Vite dev (only a built client has it)`);
+      return;
+    }
+    log(
+      `11. join with the hash of ${CONTENT_HASH_PATH}: accepted, with another one: ` +
+        `${ERROR_CODES.outdated_client.code}`,
+    );
+    zone = await joinZone(baseUrl, 'V (content hash)', {
+      ...joinOptions(bearer, character.id),
+      contentHash,
+    });
+    await zone.ready();
+    await zone.leave();
+    await expectJoinRejected(
+      baseUrl,
+      'client with other content',
+      { ...joinOptions(bearer, character.id), contentHash: otherContentHash(contentHash) },
+      ERROR_CODES.outdated_client.code,
+    );
   } finally {
     await zone?.leaveQuietly();
   }

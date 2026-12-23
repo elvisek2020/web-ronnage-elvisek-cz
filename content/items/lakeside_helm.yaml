@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): lakeside gear (req 10), crafted tier, sold by shops.
+id: item.lakeside_helm
+name_key: item.lakeside_helm.name
+type: armor
+slot: head
+rarity: uncommon
+icon: helmet
+classes: [class.warden]
+req_level: 10
+stats: { pdef: 7, mdef: 3, max_hp: 26 }
+price: 720
+stackable: false
+enchantable: false

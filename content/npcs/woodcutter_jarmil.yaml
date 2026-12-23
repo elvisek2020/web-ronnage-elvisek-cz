@@ -1,0 +1,16 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.woodcutter_jarmil
+name_key: npc.woodcutter_jarmil.name
+role: trader
+role_key: npc.woodcutter_jarmil.role
+look:
+  outfit: ranger
+  color: '#a9834f'
+  legs: '#54442f'
+  appearance:
+    { body: sturdy, skin: tan, hair: parted, hair_color: chestnut, beard: full, outfit_color: sand }
+  weapon: asset.weapon_axe
+idle: fold_arms
+kit: wagon
+dialogue: dialogue.woodcutter_jarmil
+shop: shop.resin_trader

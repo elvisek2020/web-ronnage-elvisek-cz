@@ -84,6 +84,8 @@ const BodyProcess = z.strictObject({
   /** Eyebrows: texture dropped, this grey multiplies the hair tint. */
   eyebrow_grey: z.number().min(0).max(1),
   simplify: z.number().min(0.05).max(1).optional(),
+  /** Max error of `simplify` (fraction of the model extent). */
+  simplify_error: z.number().positive().max(0.2).default(0.002),
 });
 
 const Range = z.tuple([z.number(), z.number()]);
@@ -214,6 +216,11 @@ const StaticProcess = z.strictObject({
   vertex_shade: z.number().min(0).max(1).default(0),
   /** With bake_texture: regrade the baked colours so their mean becomes this sRGB colour. */
   bake_color: Hex.optional(),
+  /**
+   * M6, with bake_texture: repaints the baked colours. Every vertex takes the `to` of the `from` its
+   * hue and saturation are nearest to and keeps its own lightness relative to that `from`.
+   */
+  palette: z.array(z.strictObject({ from: Hex, to: Hex })).default([]),
   /** Crop the used texture areas and pack them into one texture (one material). */
   atlas: z.boolean().default(false),
   /** Alpha-mask cutoff of masked materials (M4.3.1 ground cover: 0.5). */

@@ -17,6 +17,9 @@ export const ZoneId = contentId('zone');
 export const ClassId = contentId('class');
 export const ShopId = contentId('shop');
 export const CurrencyId = contentId('currency');
+/** M6: people and their dialogues (npcs.ts). */
+export const NpcId = contentId('npc');
+export const DialogueId = contentId('dialogue');
 
 export type MobId = z.output<typeof MobId>;
 export type ItemId = z.output<typeof ItemId>;
@@ -26,6 +29,8 @@ export type ZoneId = z.output<typeof ZoneId>;
 export type ClassId = z.output<typeof ClassId>;
 export type ShopId = z.output<typeof ShopId>;
 export type CurrencyId = z.output<typeof CurrencyId>;
+export type NpcId = z.output<typeof NpcId>;
+export type DialogueId = z.output<typeof DialogueId>;
 
 /** Dotted i18n key, e.g. `mob.forest_wolf.name`; must exist in content/i18n/cs.yaml. */
 export const I18nKey = z

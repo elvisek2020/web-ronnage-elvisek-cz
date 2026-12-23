@@ -5,6 +5,7 @@ import { AudioManifestSchema } from './audio';
 import { EventsContentSchema } from './events';
 import { ZoneMapSchema } from './maps';
 import { ModerationSchema } from './moderation';
+import { DialogueSchema, NpcSchema, ShopSchema } from './npcs';
 import {
   BalanceSchema,
   ClassSchema,
@@ -12,7 +13,6 @@ import {
   I18nCatalogSchema,
   ItemSchema,
   MobSchema,
-  ShopSchema,
   ZoneSchema,
 } from './schemas';
 import { SkillSchema } from './skills';
@@ -66,8 +66,13 @@ import { VisualsSchema } from './visuals';
  * itself needs no format change (`MAX_ZONE_EXTENT_M` was 1024 since M2).
  * v12 (M4.13, docs/milestones/M4.13.md §2): new REQUIRED `balance.ai.chase {provoked_s,
  * max_leash_factor, evade_after_s, evade_level_gap}`; optional mob `ai.leash_reset`; mob `ai.flee.distance_m` at most 12 (was 40).
+ * v13 (M6, ADR 0049, ADR 0050, docs/milestones/M6.md §4): new collections `npcs` and `dialogues`;
+ * rewritten `shops` {price_factor, stock} and zone `npcs` {npc, x, z, face}; REQUIRED `balance.npc`
+ * and `balance.shop`; 21 more `ITEM_ICONS`; required sound `coins` and the optional quest sounds of
+ * M6.1; optional character clips `npc_*`; `MAX_ZONE_EXTENT_M` 2048. M6.1 (optional part `quests`)
+ * and M6.3 build on it without another bump while it is unreleased.
  */
-export const CONTENT_FORMAT_VERSION = 12;
+export const CONTENT_FORMAT_VERSION = 13;
 
 /** Supported locales; `cs` is the only one in MVP. */
 export const LOCALES = ['cs'] as const;
@@ -85,6 +90,8 @@ export const CONTENT_COLLECTIONS = {
   zones: ZoneSchema,
   classes: ClassSchema,
   shops: ShopSchema,
+  npcs: NpcSchema,
+  dialogues: DialogueSchema,
 } as const;
 export type ContentCollectionKey = keyof typeof CONTENT_COLLECTIONS;
 
@@ -97,6 +104,8 @@ export const CONTENT_ID_PREFIXES = {
   zones: 'zone',
   classes: 'class',
   shops: 'shop',
+  npcs: 'npc',
+  dialogues: 'dialogue',
 } as const satisfies Record<ContentCollectionKey, string>;
 
 /** Records are keyed by entity id; keys are sorted so the bundle is deterministic. */
@@ -109,6 +118,9 @@ export const ContentBundleSchema = z.strictObject({
   zones: z.record(z.string(), ZoneSchema),
   classes: z.record(z.string(), ClassSchema),
   shops: z.record(z.string(), ShopSchema),
+  /** M6: people (placed by `zone.npcs`) and what they say. */
+  npcs: z.record(z.string(), NpcSchema),
+  dialogues: z.record(z.string(), DialogueSchema),
   /**
    * Compiled Tiled maps keyed by map id (`map.greenhollow` = content/maps/greenhollow.tmj). Not a
    * YAML collection: content-build imports the .tmj files (ADR 0007).

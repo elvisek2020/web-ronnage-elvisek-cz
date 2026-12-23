@@ -150,6 +150,25 @@ describe('ZoneConnection', () => {
     ]);
   });
 
+  it('M6: sends the hash of the baked content and ends on 4001 like an outdated client', async () => {
+    vi.stubGlobal('__CONTENT_HASH__', '0123456789abcdef');
+    try {
+      const { connection, joinOrCreate, ends } = setup([
+        codeError(ERROR_CODES.outdated_client.code),
+      ]);
+      connection.start();
+      await vi.runAllTimersAsync();
+      expect(joinOrCreate).toHaveBeenCalledTimes(1);
+      expect(joinOrCreate).toHaveBeenCalledWith(
+        ZONE_ROOM_NAME,
+        expect.objectContaining({ contentHash: '0123456789abcdef' }),
+      );
+      expect(ends).toEqual([{ reason: 'outdated', errorKey: ERROR_CODES.outdated_client.i18nKey }]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('asks for fresh credentials on every join attempt', async () => {
     const { connection, credentials } = setup([codeError(502), new FakeRoom()]);
     connection.start();

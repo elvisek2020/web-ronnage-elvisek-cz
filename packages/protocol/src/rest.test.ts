@@ -13,8 +13,8 @@ import {
 } from './index';
 
 describe('resting protocol (M4.8, shipped in v9)', () => {
-  it('is protocol version 10 (M4.8 shipped in v9, M4.10 bumps to 10)', () => {
-    expect(PROTOCOL_VERSION).toBe(10);
+  it('is protocol version 11 (M4.8 shipped in v9, M6 bumps to 11)', () => {
+    expect(PROTOCOL_VERSION).toBe(11);
   });
 
   it('accepts sit with a boolean only and no extra keys', () => {

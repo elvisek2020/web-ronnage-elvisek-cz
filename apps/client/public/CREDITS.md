@@ -31,6 +31,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Staženo: 2026-12-21, důkaz: `content/licenses/kaykit-adventurers.txt`
 - Soubory:
   - `game/gear/shield_round.glb` (model) – scaled to 0.62 m, grip at the back centre, texture 256 px WebP
+  - `game/gear/staff_rune.glb` (model) – staff of the pack in dark wood and bronze with a bright turquoise head, 1.75 m long, grip at the origin, texture baked into vertex colours
   - `game/gear/staff.glb` (model) – scaled to 1.7 m, grip at the origin
 
 ### Castle Kit – Kenney
@@ -87,6 +88,21 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
   - `game/town/crate_carrots.glb` (model) – farm crate of carrots, trim textures baked into vertex colours (carrot colours from the source vertex colours), simplified, origin at the base centre
   - `game/town/crate_produce.glb` (model) – trim textures baked into vertex colours (apple colours from the source vertex colours), simplified, origin at the base centre
   - `game/town/crate.glb` (model) – textures 256 px WebP, origin at the base centre
+  - `game/town/kit_anvil.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_bag.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_barrel_holder.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_book_stack.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_book_stand.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_candle_stand.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_cauldron.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_dummy.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_mug.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_shelf_bottles.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_shield_wooden.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_table_large.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_weapon_stand.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_whetstone.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  - `game/town/kit_workbench.glb` (model) – trim textures baked into vertex colours (no texture), simplified, origin at the base centre
   - `game/town/lantern_wall.glb` (model) – wall bracket with lantern, metal trim baked into vertex colours, simplified, 0.7 m high, origin at the wall side (z min) bottom centre
   - `game/town/stall_cart.glb` (model) – simplified, textures 256 px WebP, origin at the base centre
   - `game/town/stall.glb` (model) – textures 256 px WebP, origin at the base centre
@@ -105,7 +121,14 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („CC0 License“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-medieval-weapons.txt`
 - Soubory:
+  - `game/gear/axe.glb` (model) – converted from OBJ, 0.95 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)
   - `game/gear/cudgel.glb` (model) – converted from OBJ, 0.8 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)
+  - `game/gear/shield_crest.glb` (model) – converted from OBJ, 0.9 m high, grip at the back centre, face to +Z, wine field with gold, colours as vertex colours (one draw call)
+  - `game/gear/shield_heater.glb` (model) – converted from OBJ, 0.78 m high, grip at the back centre, face to +Z, field recoloured blue, colours as vertex colours (one draw call)
+  - `game/gear/spear.glb` (model) – converted from OBJ, 2 m long, grip at the origin, shaft along +Y, colours as vertex colours (one draw call)
+  - `game/gear/staff_walk.glb` (model) – shaft of the spear alone (head dropped), 1.7 m long, origin at the foot, colours as vertex colours (one draw call)
+  - `game/gear/sword.glb` (model) – converted from OBJ, 1 m long, grip at the origin, blade along +Y, colours as vertex colours (one draw call)
+  - `game/gear/war_hammer.glb` (model) – converted from OBJ, 1.05 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)
 
 ### Medieval Village MegaKit – Quaternius
 
@@ -219,6 +242,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-ual1.txt`
 - Soubory:
+  - `game/animations/npc_1.glb` (animace) – talking loop and one gesture for the people of the world, resampled, rotations as int16, no mesh
   - `game/animations/ual1.glb` (animace) – selected in-place clips only, resampled, rotations as int16, no mesh
 
 ### Universal Animation Library 2 – Quaternius
@@ -227,6 +251,7 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Licence: CC0-1.0 („Creative Commons Zero v1.0 Universal“)
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-ual2.txt`
 - Soubory:
+  - `game/animations/npc_2.glb` (animace) – folded arms, lantern and the nod for the people of the world, resampled, rotations as int16, no mesh
   - `game/animations/ual2.glb` (animace) – selected in-place clips only, resampled, rotations as int16, no mesh
 
 ### Universal Base Characters – Quaternius
@@ -236,9 +261,13 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Staženo: 2026-12-21, důkaz: `content/licenses/quaternius-universal-base-characters.txt`
 - Soubory:
   - `game/characters/beard_full.glb` (model) – hair texture desaturated for tinting
+  - `game/characters/body_slender_lite.glb` (model) – head and neck as asset.body_slender, a third of the triangles, textures 256 and 64 px
   - `game/characters/body_slender.glb` (model) – head and neck of the base body (outfits supply the rest); skeleton kept; skin texture neutralised for tinting
+  - `game/characters/body_sturdy_lite.glb` (model) – head and neck as asset.body_sturdy, a third of the triangles, textures 256 and 64 px
   - `game/characters/body_sturdy.glb` (model) – head and neck of the base body (outfits supply the rest); skeleton kept; skin texture neutralised for tinting
+  - `game/characters/hair_buns_lite.glb` (model) – as asset.hair_buns, simplified further, texture 128 px
   - `game/characters/hair_buns.glb` (model) – hair texture desaturated for tinting, simplified
+  - `game/characters/hair_long_lite.glb` (model) – as asset.hair_long, simplified further, texture 128 px
   - `game/characters/hair_long.glb` (model) – hair texture desaturated for tinting, simplified
   - `game/characters/hair_parted.glb` (model) – hair texture desaturated for tinting
   - `game/characters/hair_short_slender.glb` (model) – hair texture desaturated for tinting
@@ -292,6 +321,9 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Soubory:
   - `audio/sfx/crit.ogg` (zvuk) – unchanged
   - `audio/sfx/death.ogg` (zvuk) – unchanged
+  - `audio/ui/coins_1.m4a` (zvuk) – OGG → AAC (Safari)
+  - `audio/ui/coins_2.m4a` (zvuk) – OGG → AAC (Safari)
+  - `audio/ui/coins_3.m4a` (zvuk) – OGG → AAC (Safari)
 
 ### 10 Impact/Shield Blocks – StarNinjas
 
@@ -333,9 +365,23 @@ citace licence a SHA-256 originálních archivů) jsou v repozitáři v `content
 - Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
 - Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-icons.txt`
 - Soubory:
-  - `game/icons/item/` (počet obrázků: 62)
+  - `game/icons/item/` (počet obrázků: 125)
   - `game/icons/skill/` (počet obrázků: 16)
   - `game/icons/ui/` (počet obrázků: 6)
+
+### Malované portréty obyvatel – RonnAge
+
+- Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://openart.ai/>
+- Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-painted-portraits.txt`
+- Soubory:
+  - `game/portraits/` (počet obrázků: 20)
+
+### Povrchy oken rozhovoru a obchodu – RonnAge
+
+- Vlastní dílo projektu, vytvořeno: 2026-12-22, nástroj: <https://github.com/elvisek2020/web-ronnage-elvisek-cz>
+- Licence: LicenseRef-RonnAge („Own work of the RonnAge project, all rights reserved“), důkaz: `content/licenses/ronnage-window-textures.txt`
+- Soubory:
+  - `game/ui/` (počet obrázků: 3)
 
 ## SIL Open Font License 1.1
 

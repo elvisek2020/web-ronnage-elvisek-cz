@@ -76,6 +76,10 @@ const CLOSE_VIEW_LIFT_M = 1.1;
 export const VISTA_EASE_IN_S = 1.4;
 export const VISTA_EASE_OUT_S = 1.6;
 
+/** M6: the view during a conversation: this share of the player's distance, eased at this rate (1/s). */
+export const TALK_CLOSE_UP = 0.86;
+const CLOSE_UP_RATE = 5;
+
 /** The camera jumps to a focus farther away than this (m): waystone travel, respawn, GM teleport. */
 export const CAMERA_SNAP_M = 30;
 
@@ -162,6 +166,9 @@ export class CameraRig {
   private walls: WallsOnRay | null = null;
   private wallLift = 0;
   private wallPull = 0;
+  /** M6: share of the distance during a conversation, eased towards its goal. */
+  private closeUp = 1;
+  private closeUpGoal = 1;
   private readonly wallNeed = { lift: 0, pull: 0 };
   private readonly lookAt = new Vector3();
   /** Pose of the current call: the player's view with the vista blended in, then the terrain rule. */
@@ -301,6 +308,11 @@ export class CameraRig {
     };
   }
 
+  /** M6: a step closer while a conversation is on screen; the player's own zoom does not change. */
+  setCloseUp(on: boolean): void {
+    this.closeUpGoal = on ? TALK_CLOSE_UP : 1;
+  }
+
   /** Drops a running vista (leaving the world, a new room): it must not go on in the next visit. */
   cancelVista(): void {
     this.vista = null;
@@ -333,6 +345,11 @@ export class CameraRig {
       this.vista.elapsedS += dtS;
       if (this.vista.elapsedS >= this.vista.totalS) this.vista = null;
     }
+    const rest = this.closeUpGoal - this.closeUp;
+    this.closeUp =
+      Math.abs(rest) < 1e-3
+        ? this.closeUpGoal
+        : this.closeUp + rest * smoothingFactor(dtS, CLOSE_UP_RATE);
     const target = this.focusPoint(this.lookAt);
     const pose = this.playerPose();
     const wall = this.neededForWalls(target, pose.yaw, pose.pitch, pose.distance);
@@ -363,7 +380,7 @@ export class CameraRig {
     const pose = this.pose;
     pose.pitch = this.pitch;
     pose.yaw = this.currentYaw;
-    pose.distance = this.distance;
+    pose.distance = this.distance * this.closeUp;
     if (this.vista) {
       const w = vistaWeight(this.vista.elapsedS, this.vista.totalS);
       pose.yaw = wrapAngle(pose.yaw + wrapAngle(this.vista.yaw - pose.yaw) * w);

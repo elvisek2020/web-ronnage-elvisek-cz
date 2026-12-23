@@ -123,7 +123,7 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
     },
   });
   const director = new MusicDirector(rules);
-  const sfxFiles = SFX_IDS.flatMap((id) => manifest.sfx[id].files);
+  const sfxFiles = SFX_IDS.flatMap((id) => manifest.sfx[id]?.files ?? []);
   let listener: Point2 | null = null;
   let cancelLinger: (() => void) | null = null;
   let cancelLoopRetry: (() => void) | null = null;
@@ -258,7 +258,9 @@ function createWebGameAudio(manifest: AudioManifest, options: GameAudioOptions):
 
   function play(id: SfxId, gain: number, pan: number | null): void {
     if (disposed) return;
-    engine.playOneShot(id, manifest.sfx[id], gain, pan, rules.max_voices_per_sfx);
+    // The quest sounds of M6.1 are optional in the manifest: silent without an entry.
+    const entry = manifest.sfx[id];
+    if (entry) engine.playOneShot(id, entry, gain, pan, rules.max_voices_per_sfx);
   }
 
   return {

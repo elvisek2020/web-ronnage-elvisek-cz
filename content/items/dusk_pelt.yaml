@@ -3,6 +3,6 @@ id: item.dusk_pelt
 name_key: item.dusk_pelt.name
 type: material
 rarity: common
-icon: hide
+icon: pelt
 price: 22
 stackable: true

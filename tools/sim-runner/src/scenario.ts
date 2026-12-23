@@ -19,6 +19,8 @@
  * - `loot` (M5, docs/milestones/M5.md §7, src/loot-scenario.ts): the combat scenario whose
  *   fighters start with their starter kit, pick up their drops, equip better items, drink draughts
  *   and destroy junk; commits through the fake InventoryService `autoCommitInventory`.
+ * - `shop` (M6, docs/milestones/M6.md §15, src/shop-scenario.ts): characters next to every trader
+ *   hunt, talk, sell, buy, take back, wear and disconnect in the middle of a sale.
  * - `skills` (M7, docs/milestones/M7.md §7.4, src/skills-scenario.ts): the combat scenario whose
  *   fighters are of the classes with skills (in turn) and use their known skills on their target
  *   whenever the snapshot says ready, besides the auto-attack.
@@ -79,6 +81,8 @@ export const SCENARIOS = [
   'invasion',
   // M6.2 (src/world-scenario.ts)
   'world',
+  // M6 (src/shop-scenario.ts)
+  'shop',
 ] as const;
 export type ScenarioName = (typeof SCENARIOS)[number];
 
@@ -296,6 +300,31 @@ export interface WorldStats {
   mobsAlive: number;
 }
 
+/** M6: statistics of the `shop` scenario (src/shop-scenario.ts). */
+export interface ShopStats {
+  /** NPCs with a shop in the zone, those with customers and those whose shop was opened. */
+  shops: number;
+  shopsWithCustomers: number;
+  shopsOpened: number;
+  /** `npc.talked`. */
+  talks: number;
+  /** Committed trades (`inventory.committed`, also of characters that left) and sold lines. */
+  trades: { buy: number; sell: number; buyback: number };
+  soldLines: number;
+  goldPaid: number;
+  goldEarned: number;
+  /** `shop.rejected`, `npc.approach_failed` and `npc.closed` by reason. */
+  rejected: Record<string, number>;
+  approachFailed: Record<string, number>;
+  closed: Record<string, number>;
+  /** Characters that came back after a disconnect right behind a sale. */
+  returns: number;
+  equips: number;
+  /** Mobs killed by characters, deaths of characters. */
+  kills: number;
+  deaths: number;
+}
+
 /** M5.1: statistics and acceptance problems of the `invasion` scenario (src/invasion-scenario.ts). */
 export interface InvasionStats {
   eventId: string;
@@ -346,6 +375,8 @@ export interface ScenarioSummary {
   invasion?: InvasionStats;
   /** M6.2: world statistics (scenario `world` only, src/world-scenario.ts). */
   world?: WorldStats;
+  /** M6: trade statistics (scenario `shop` only, src/shop-scenario.ts). */
+  shop?: ShopStats;
 }
 
 export interface Scenario {

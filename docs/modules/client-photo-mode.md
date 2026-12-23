@@ -44,6 +44,9 @@ verze. Skript smyčky ladění čte příznak připravenosti a ukládá snímky 
 - `figure=walk|idle|run` postaví postavu hráče (kód postav ze hry, modely podle kvality) na
   (x, z) čelem ve směru `look`; při chůzi a běhu jde a kamera ji sleduje. S postavou platí
   i pravidlo budov z M4.14 (`CameraRig.setWalls`) jako ve hře, bez ní si záběry drží kompozici.
+- `people=1` (M6) postaví do scény obyvatele zóny s pracovišti; `npc=<jméno>` (např. `smith_radim`)
+  udělá totéž a podívá se na něj zepředu (výchozí `dist=9`, `tilt=20`, `h=1`; `look`, `x`, `z` mají
+  přednost), `talk=1` ho nechá mluvit. Jmenovky v záběru nejsou.
 - `awaken=<s>` (doplněk W4) ukáže probuzení cestovního kamene v bodě (x, z), zastavené daný
   počet sekund po začátku (0–3,6; záběr bible „probuzení cestovního kamene“).
 - `freeze=1` zastaví čas animací na 100 s (voda, mraky, vítr, částice, mihotání) a postava se

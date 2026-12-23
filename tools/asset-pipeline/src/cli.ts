@@ -1,6 +1,6 @@
 /**
  * Usage: tsx src/cli.ts <build|check|credits> [--only <recipe>,...] [--allow-planned]
- *        tsx src/cli.ts icons --from <dir> --kind item|skill
+ *        tsx src/cli.ts icons --from <dir> --kind item|skill|portrait
  * `pnpm assets:build` (local, needs assets/vendor), `pnpm assets:check` (CI), `pnpm assets:credits`,
  * `pnpm assets:icons` (local, painted icons from a folder of PNG files, M4.15).
  * `check` fails on `planned: true` manifest entries unless `--allow-planned` (or
@@ -61,7 +61,7 @@ if (command === 'build') {
 } else if (command === 'icons') {
   const kind = ICON_KINDS.find((entry) => entry === values.kind);
   if (!values.from || !kind) {
-    console.error('Usage: asset-pipeline icons --from <dir> --kind item|skill');
+    console.error('Usage: asset-pipeline icons --from <dir> --kind item|skill|portrait');
     process.exit(2);
   }
   // pnpm runs the script in the package folder; a relative path is meant from where it was typed.
@@ -69,11 +69,11 @@ if (command === 'build') {
   const report = await importIcons({ from, kind });
   for (const { id, bytes } of report.written) console.log(`${id.padEnd(44)} ${bytes} B`);
   console.log(
-    `Icons written: ${report.written.length}; the pack has ${report.iconCount} icons, ${report.iconBytes} B.`,
+    `Images written: ${report.written.length}; the pack has ${report.iconCount}, ${report.iconBytes} B.`,
   );
 } else {
   console.error(
-    'Usage: asset-pipeline <build|check|credits|icons> [--only <recipe>,...] [--allow-planned] [--from <dir> --kind item|skill]',
+    'Usage: asset-pipeline <build|check|credits|icons> [--only <recipe>,...] [--allow-planned] [--from <dir> --kind item|skill|portrait]',
   );
   process.exit(2);
 }

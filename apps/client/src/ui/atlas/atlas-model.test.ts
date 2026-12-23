@@ -26,6 +26,8 @@ import {
   worldToScreen,
   zoomAt,
   type AtlasViewport,
+  commonRoles,
+  peopleAt,
 } from './atlas-model';
 
 /** Test fixture of `balance.world.waystone_use_radius_m`. */
@@ -336,5 +338,23 @@ describe('opening view and clicks (M4.15)', () => {
   it('a destination outside the view is pulled inside its edge', () => {
     expect(clampToViewport(-500, 400, vp, 30)).toEqual({ sx: 30, sy: 400, clamped: true });
     expect(clampToViewport(600, 400, vp, 30)).toEqual({ sx: 600, sy: 400, clamped: false });
+  });
+});
+
+describe('people at a waystone (M6)', () => {
+  it('names the marks the map has most of', () => {
+    const roles = ['keeper', 'trader', 'trader', 'armourer', 'armourer', 'trader', 'innkeeper'];
+    const people = roles.map((role) => ({ role }));
+    expect(commonRoles(people, 3)).toEqual(['trader', 'armourer', 'keeper']);
+    expect(commonRoles([], 3)).toEqual([]);
+  });
+
+  it('lists whoever stands within reach, nearest first', () => {
+    const people = [
+      { id: 'far', x: 41, z: 0 },
+      { id: 'b', x: 30, z: 0 },
+      { id: 'a', x: 0, z: 5 },
+    ];
+    expect(peopleAt(people, { x: 0, z: 0 }).map(({ id }) => id)).toEqual(['a', 'b']);
   });
 });

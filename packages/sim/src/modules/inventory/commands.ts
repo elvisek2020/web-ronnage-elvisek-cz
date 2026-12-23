@@ -18,13 +18,13 @@ import { Player } from '../presence';
 import { Level } from '../progression';
 import { Dead, Health, Mana, restoreVitals } from '../vitals';
 import {
+  deferBehindBackground,
   inventoryOf,
-  isBackgroundPending,
   planGrant,
   requestMutation,
   useCooldownLeftMs,
 } from './api';
-import { DeferredIntent, Inventory, PendingMutation, UseCooldown } from './components';
+import { Inventory, PendingMutation, UseCooldown } from './components';
 import {
   applyEquipmentChanges,
   applyOptionsOf,
@@ -113,17 +113,8 @@ function playerPrefix<S extends z.ZodType>(
   const inventory = inventoryOf(world, entity);
   if (!inventory) return { ok: false, result: fail(INVENTORY_ERRORS.invalid_actor) };
   if (world.has(entity, Dead)) return { ok: false, result: fail(INVENTORY_ERRORS.dead) };
-  if (world.has(entity, PendingMutation)) {
-    if (isBackgroundPending(world, entity) && !world.has(entity, DeferredIntent)) {
-      world.add(entity, DeferredIntent, {
-        type: command.type,
-        payload: command.payload,
-        sinceTick: ctx.clock.tick,
-      });
-      return { ok: false, result: { ok: true } };
-    }
-    return { ok: false, result: fail(INVENTORY_ERRORS.busy) };
-  }
+  const pending = deferBehindBackground(ctx, command);
+  if (pending) return { ok: false, result: pending };
   return { ok: true, value: { actor: { entity, inventory }, payload: parsed.data } };
 }
 

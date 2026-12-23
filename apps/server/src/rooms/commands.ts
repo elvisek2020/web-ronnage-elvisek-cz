@@ -5,7 +5,9 @@ import {
   LOCOMOTION_COMMANDS,
   LOOT_COMMANDS,
   MOVEMENT_COMMANDS,
+  NPC_COMMANDS,
   REST_COMMANDS,
+  SHOP_COMMANDS,
   SKILLS_COMMANDS,
   VITALS_COMMANDS,
   type Command,
@@ -47,6 +49,13 @@ export const MESSAGE_COMMANDS: Partial<Record<ClientMessageType, string>> = {
   skill_use: SKILLS_COMMANDS.use, // M7
   // M4.10 (docs/milestones/M4.10.md §3.1, ADR 0035): automatic loot pickup preference.
   set_auto_loot: LOOT_COMMANDS.setAuto,
+  // M6 (docs/milestones/M6.md §8.2): dialogue and trades; answers: zone-npc.ts.
+  npc_interact: NPC_COMMANDS.interact,
+  npc_choose: NPC_COMMANDS.choose,
+  npc_close: NPC_COMMANDS.close,
+  shop_buy: SHOP_COMMANDS.buy,
+  shop_sell: SHOP_COMMANDS.sell,
+  shop_buyback: SHOP_COMMANDS.buyback,
 };
 
 type ValidMessage = Extract<ParseResult, { ok: true }>;

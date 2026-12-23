@@ -11,7 +11,7 @@ interface ZoneLike {
   size: { width: number; depth: number };
   spawn_point: { x: number; z: number };
   spawns: readonly ({ center: { x: number; z: number } } | { area: string })[];
-  npcs: readonly { position: { x: number; z: number } }[];
+  npcs: readonly { x: number; z: number }[];
   /** M4.5 named areas (`ZoneSchema.areas`, defaulted to [] by the schema). */
   areas?: readonly {
     id: string;
@@ -157,10 +157,10 @@ export function checkZoneAgainstMap(zone: ZoneLike, map: ZoneMap): ZoneMapProble
     });
   }
   zone.npcs.forEach((npc, i) => {
-    if (!isWalkableAt(nav, npc.position.x, npc.position.z)) {
+    if (!isWalkableAt(nav, npc.x, npc.z)) {
       problems.push({
-        path: ['npcs', i, 'position'],
-        message: `NPC position ${fmt(npc.position)} is not walkable in ${map.id}`,
+        path: ['npcs', i],
+        message: `NPC position ${fmt(npc)} is not walkable in ${map.id}`,
       });
     }
   });

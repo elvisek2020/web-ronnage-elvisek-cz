@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): guild gear (req 6), crafted tier, sold by shops.
+id: item.guild_robe
+name_key: item.guild_robe.name
+type: armor
+slot: chest
+rarity: uncommon
+icon: robe
+classes: [class.rune_mage]
+req_level: 6
+stats: { pdef: 4, matk: 3, mdef: 7, max_mp: 18 }
+price: 430
+stackable: false
+enchantable: false

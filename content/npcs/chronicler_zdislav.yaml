@@ -1,0 +1,19 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.chronicler_zdislav
+name_key: npc.chronicler_zdislav.name
+role: trader
+role_key: npc.chronicler_zdislav.role
+look:
+  outfit: peasant
+  color: '#7a5a3e'
+  legs: '#54402e'
+  wear:
+    - { piece: skirt, color: '#6b4d34' }
+    - { piece: shawl, color: '#7f5d3f' }
+  appearance:
+    { body: sturdy, skin: pale, hair: parted, hair_color: white, beard: full, outfit_color: sand }
+  weapon: asset.staff_walk
+idle: lantern
+kit: lore
+dialogue: dialogue.chronicler_zdislav
+shop: shop.barrow_trader

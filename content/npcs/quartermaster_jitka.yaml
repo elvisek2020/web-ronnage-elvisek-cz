@@ -1,0 +1,16 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.quartermaster_jitka
+name_key: npc.quartermaster_jitka.name
+role: quartermaster
+role_key: npc.quartermaster_jitka.role
+look:
+  outfit: ranger
+  color: '#59606a'
+  legs: '#3e3d3f'
+  appearance:
+    { body: slender, skin: tan, hair: short, hair_color: copper, beard: none, outfit_color: slate }
+  weapon: asset.weapon_war_hammer
+idle: fold_arms
+kit: smithy
+dialogue: dialogue.quartermaster_jitka
+shop: shop.beacon_arms

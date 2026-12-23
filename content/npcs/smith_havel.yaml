@@ -1,0 +1,17 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.smith_havel
+name_key: npc.smith_havel.name
+role: weaponsmith
+role_key: npc.smith_havel.role
+look:
+  outfit: ranger
+  color: '#5d6773'
+  legs: '#3c4149'
+  appearance:
+    { body: sturdy, skin: brown, hair: short, hair_color: black, beard: none, outfit_color: slate }
+  weapon: asset.weapon_sword
+  offhand: asset.shield_heater
+idle: fold_arms
+kit: smithy
+dialogue: dialogue.smith_havel
+shop: shop.saddle_weapons

@@ -1,0 +1,15 @@
+# M6 (ADR 0050, docs/milestones/M6.md §6.2): armour and off-hands of Sedlo, level 14.
+# Stock is unlimited, its order has no meaning (the client sorts by usefulness).
+id: shop.saddle_armor
+name_key: shop.saddle_armor.name
+price_factor: 1
+stock:
+  - { item: item.highland_shield }
+  - { item: item.highland_focus }
+  - { item: item.highland_helm }
+  - { item: item.highland_cowl }
+  - { item: item.highland_armor }
+  - { item: item.highland_robe }
+  - { item: item.highland_leggings }
+  - { item: item.highland_gloves }
+  - { item: item.highland_boots }

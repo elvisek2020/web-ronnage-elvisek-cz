@@ -165,13 +165,13 @@ if (world) {
 }
 // M4.4: the one Esc handler (capture phase, before the world input): overlays, game menu, panels.
 bindEscapeKey((context) => app.escape(context));
-// M5: `G` picks up the nearest drop, `I` is the bag part of the character window (M4.14); own
+// M5: `G` picks up the nearest drop or talks to a person (M6), `I` is the bag part of the character window (M4.14); own
 // listener (clicks on drops go through `bindWorldInput`: left click `pickup`, right click `interact`).
 bindInventoryKeys(window, {
   bindings: () => settings.get().controls.bindings,
   state: () => ({ inWorld: app.inWorld }),
   toggleInventory: () => app.toggleCharacterWindow('bag'),
-  pickup: () => app.pickupNearest(),
+  pickup: () => app.pickupOrTalk(),
   isTyping: isTypingTarget,
 });
 // M4.10: `F10` admin menu „Správa hry“ (staff only; own listener, also closes the open panel).

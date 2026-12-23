@@ -11,12 +11,14 @@
  * - M4.1: the verification link target `/verify-email` serves the SPA (index.html, no-cache), so
  *   the client can read the token from the URL fragment (`#token=…`, never sent to nginx) and
  *   POST it.
- * - P1: the reset link target `/reset-password` serves the SPA the same way (ADR 0018).
+ * - P1: the reset link target `/reset-password` serves the SPA the same way (ADR 0018);
+ * - M6: `/content-hash.txt` of the client build is served (never cached), see scenario `verify`.
  */
 import { API_ROUTES, RESET_PASSWORD_PATH, VERIFY_EMAIL_PATH } from '@ronnage/protocol';
 import { E2eError, check, describeError } from './assert';
 import { collectBundleFiles } from './bundle-files';
 import { TIMEOUTS } from './config';
+import { CONTENT_HASH_PATH, parseContentHash } from './verify';
 
 export interface EntrypointOptions {
   baseUrl: string;
@@ -153,4 +155,15 @@ export async function runEntrypoint(options: EntrypointOptions): Promise<void> {
     );
     check(pageHtml === html, `GET ${linkPath}: body is not the SPA index.html`);
   }
+
+  // 6. Content hash of the client build (M6) ----------------------------------------------
+  log(`6. ${CONTENT_HASH_PATH}`);
+  const hashFile = await get(baseUrl, CONTENT_HASH_PATH);
+  const hash = parseContentHash({ status: hashFile.status, body: await hashFile.text() });
+  check(hash !== null, `GET ${CONTENT_HASH_PATH}: this is Vite dev, not a built client`);
+  const hashCache = hashFile.headers.get('cache-control') ?? '';
+  check(
+    hashCache.includes('no-cache'),
+    `GET ${CONTENT_HASH_PATH}: Cache-Control "${hashCache}", expected no-cache`,
+  );
 }

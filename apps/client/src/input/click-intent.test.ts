@@ -65,6 +65,17 @@ describe('ground drops (M5 §10.6)', () => {
   });
 });
 
+describe('people of the world (M6)', () => {
+  const person: ClickedEntity = { id: -1003, kind: 'npc', dead: false };
+
+  it.each(CLICK_ATTACK_MODES)('left and right click both talk, never attack (%s)', (mode) => {
+    expect(leftClickIntent(person, GROUND, null, mode)).toEqual({ kind: 'interact', id: -1003 });
+    expect(leftClickIntent(person, GROUND, -1003, mode)).toEqual({ kind: 'interact', id: -1003 });
+    expect(rightClickIntent(person, false)).toEqual({ kind: 'interact', id: -1003 });
+    expect(rightClickIntent(person, true)).toEqual({ kind: 'none' });
+  });
+});
+
 describe('rightClickIntent (M4.8 §4)', () => {
   it('a click without drag on any other entity interacts (never attacks)', () => {
     expect(rightClickIntent(mob(7), false)).toEqual({ kind: 'interact', id: 7 });

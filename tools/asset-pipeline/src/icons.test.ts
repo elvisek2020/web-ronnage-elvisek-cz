@@ -9,7 +9,15 @@ import { AssetManifestSchema } from '@ronnage/content-schema';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { checkAssets } from './check';
-import { ICON_MAX_BYTES, ICON_PACK, type IconPaths, iconTarget, importIcons } from './icons';
+import {
+  ICON_MAX_BYTES,
+  ICON_PACK,
+  type IconPaths,
+  iconTarget,
+  importIcons,
+  PORTRAIT_MAX_BYTES,
+  PORTRAIT_PACK,
+} from './icons';
 import { rgbaToPng, toRgba } from './image';
 import { MANIFEST_FILE, RECIPES_DIR } from './paths';
 import { loadRecipes } from './recipes';
@@ -27,6 +35,12 @@ describe('iconTarget', () => {
     expect(iconTarget('_attack_melee.png', 'skill').id).toBe('asset.icon_skill_attack_melee');
     expect(() => iconTarget('Oak Cudgel.png', 'item')).toThrow(/snake_case/);
     expect(() => iconTarget('../x.png', 'item')).toThrow(/snake_case/);
+    // M6
+    expect(iconTarget('smith_radim.png', 'portrait')).toEqual({
+      id: 'asset.portrait_smith_radim',
+      file: 'game/portraits/smith_radim.webp',
+    });
+    expect(() => iconTarget('_smith.png', 'portrait')).toThrow(/name of its NPC/);
   });
 });
 
@@ -34,13 +48,13 @@ describe('importIcons', () => {
   let root: string;
   let paths: IconPaths;
 
-  const icon = (size: number, shade: number, alpha: number) => {
-    const data = new Uint8Array(size * size * 4);
-    for (let i = 0; i < size * size; i += 1) {
+  const icon = (size: number, shade: number, alpha: number, height = size) => {
+    const data = new Uint8Array(size * height * 4);
+    for (let i = 0; i < size * height; i += 1) {
       const inside = i % size > size / 4 && i % size < (size * 3) / 4;
       data.set([shade, 120, 60, inside ? 255 : alpha], i * 4);
     }
-    return rgbaToPng(data, size, size);
+    return rgbaToPng(data, size, height);
   };
   const drop = async (folder: string, name: string, png: Uint8Array) => {
     await mkdir(join(root, folder), { recursive: true });
@@ -63,8 +77,17 @@ describe('importIcons', () => {
     }
     await writeFile(
       join(paths.recipesDir, 'packs.yaml'),
-      `${ICON_PACK}:\n  title: Icons\n  author: RonnAge\n  url: https://example.org/\n  license: CC0-1.0\n  license_quote: own work\n  downloaded: '2026-12-22'\n  evidence: icons\n  own: true\n`,
+      [
+        [ICON_PACK, 'icons'],
+        [PORTRAIT_PACK, 'portraits'],
+      ]
+        .map(
+          ([pack, evidence]) =>
+            `${pack}:\n  title: Icons\n  author: RonnAge\n  url: https://example.org/\n  license: CC0-1.0\n  license_quote: own work\n  downloaded: '2026-12-22'\n  evidence: ${evidence}\n  own: true\n`,
+        )
+        .join(''),
     );
+    await writeFile(join(paths.licensesDir, 'portraits.txt'), 'Statement: own work.\n');
     await writeFile(join(paths.licensesDir, 'icons.txt'), 'Statement: own work.\n');
     await writeFile(
       paths.manifestFile,
@@ -121,6 +144,32 @@ describe('importIcons', () => {
     await importIcons(again);
     expect(await readFile(paths.manifestFile, 'utf8')).toBe(text);
     expect(await readFile(join(paths.licensesDir, 'icons.txt'), 'utf8')).toBe(evidence);
+  });
+
+  it('takes portraits into their own pack and leaves the icons alone (M6)', async () => {
+    await drop('items', 'oak_cudgel.png', await icon(128, 90, 0));
+    await importIcons({ from: join(root, 'items'), kind: 'item', paths });
+    await drop('portraits', 'smith_radim.png', await icon(480, 90, 255, 640));
+    const from = join(root, 'portraits');
+    const report = await importIcons({ from, kind: 'portrait', paths });
+    expect(report.iconCount).toBe(1);
+    const { files, packs } = await manifest();
+    expect(Object.keys(files).sort()).toEqual([
+      'asset.icon_item_oak_cudgel',
+      'asset.portrait_smith_radim',
+    ]);
+    expect(files['asset.portrait_smith_radim']).toMatchObject({
+      group: 'lazy',
+      pack: PORTRAIT_PACK,
+      max_bytes: PORTRAIT_MAX_BYTES,
+    });
+    expect(packs[ICON_PACK]?.archives).toHaveLength(1);
+    expect(await checkAssets({ repoRoot: root })).toEqual([]);
+    // An icon run keeps the portraits.
+    await importIcons({ from: join(root, 'items'), kind: 'item', paths });
+    expect(Object.keys((await manifest()).files)).toHaveLength(2);
+    await drop('portraits', 'wide.png', await icon(640, 90, 255, 640));
+    await expect(importIcons({ from, kind: 'portrait', paths })).rejects.toThrow(/wide\.png/);
   });
 
   it('refuses a wrong shape or name and leaves the tree as it was', async () => {

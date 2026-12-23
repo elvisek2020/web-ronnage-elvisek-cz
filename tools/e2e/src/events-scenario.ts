@@ -119,7 +119,7 @@ async function cli(
 
 const eventsCli = (args: readonly string[], options?: { allowFailure?: boolean }) =>
   cli([...eventsCommand(), ...args], `events ${args.join(' ')}`, E2E_EVENTS_CMD_ENV, options);
-const inventoryCli = (args: readonly string[]) =>
+export const inventoryCli = (args: readonly string[]) =>
   cli([...inventoryCommand(), ...args], `inventory ${args.join(' ')}`, E2E_INVENTORY_CMD_ENV);
 
 const lastGmAt = new WeakMap<ZoneClient, number>();
@@ -136,7 +136,7 @@ async function gm(zone: ZoneClient, payload: GmCommandPayload): Promise<GmResult
   );
 }
 
-async function gmOk(zone: ZoneClient, payload: GmCommandPayload): Promise<GmResultMessage> {
+export async function gmOk(zone: ZoneClient, payload: GmCommandPayload): Promise<GmResultMessage> {
   const result = await gm(zone, payload);
   check(result.ok, `${zone.label}: ${payload.cmd} refused: ${JSON.stringify(result)}`);
   return result;

@@ -308,3 +308,24 @@ world:
   waystone_fee_gold: 0
   waystone_arrival_ring_m: { min: 2, max: 4 }
   discovery_check_interval_ticks: 5
+
+# M6 (ADR 0049, docs/milestones/M6.md §4.1): conversations with NPCs. Within talk_range_m the dialogue
+# opens at once, up to approach_max_m the character walks there first, beyond leave_range_m the
+# conversation and the trade end. The prompt and the key G (pick up / talk) reach prompt_range_m.
+npc:
+  talk_range_m: 2.5
+  approach_max_m: 40
+  leave_range_m: 6
+  prompt_range_m: 5
+
+# M6 (ADR 0050): shops charge item.price x the shop's price_factor (rounded up) and every trader pays
+# item.price x sell_factor of the item type (rounded down, at least 1; price 0 = unsellable).
+shop:
+  sell_factor: { material: 1, weapon: 0.2, armor: 0.2, consumable: 0.25 }
+  # Pieces of a stackable ware in one purchase (equipment is bought one at a time).
+  max_buy_qty: 99
+  # The last sold lines can be bought back for the same price, until buyback_keep_s after leaving.
+  buyback_slots: 10
+  buyback_keep_s: 900
+  # Client: a double click asks before spending more than this share of the money.
+  confirm_price_share: 0.5

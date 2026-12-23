@@ -1,6 +1,12 @@
 import { parseContentBundle } from '@ronnage/content-schema';
 import { describe, expect, it } from 'vitest';
-import { createTestContent, createTestMap, createTestZone } from './index';
+import {
+  createTestContent,
+  createTestMap,
+  createTestZone,
+  TEST_TRADER_ID,
+  withTestPeople,
+} from './index';
 
 describe('createTestContent', () => {
   it('is a valid content bundle', () => {
@@ -20,6 +26,16 @@ describe('createTestContent', () => {
       rows: 4,
       blocked_runs: [5, 2, 9],
     });
+  });
+
+  it('stays valid with the M6 people, dialogues and shop', () => {
+    const zone = createTestZone({ id: 'zone.test_people', spawn: { x: 50, z: 50 } });
+    const content = withTestPeople(createTestContent({ zones: { [zone.id]: zone } }), zone.id);
+    const bundle = parseContentBundle(content);
+    expect(bundle.zones[zone.id]?.npcs.map((entry) => entry.npc)).toContain(TEST_TRADER_ID);
+    for (const npc of Object.values(bundle.npcs)) {
+      expect(bundle.dialogues).toHaveProperty([npc.dialogue]);
+    }
   });
 
   it('rejects ragged createTestMap rows', () => {

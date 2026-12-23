@@ -163,6 +163,9 @@ Logika je v čistých modulech bez DOM (`inventory/*`, `net/inventory-messages.t
 - **Výběr** drží `instanceId`, takže předmět zůstane vybraný i po nasazení a sundání.
 - **Mrtvá postava** okno otevře a čte, akce a tažení jsou vypnuté (`ui.character_window.dead`),
   panel smrti zůstává nad oknem.
+- **Obchod** (M6): v okně obchodu `I` jen přesune fokus do jeho batohu, jinak rozhovor skončí a otevře se tohle
+  okno. Obchod sdílí vrstvu okna i kbelík změn (`inventory/mutation-budget.ts`); delty `shop_*` nemají oznámení
+  „Získáno“, do Deníku jde jeden řádek `ui.shop.journal_buy` / `journal_sell`.
 - **Rozvržení** (`character-window.css`): vrstva `.hud__character-slot` končí 8 px nad řadou ukazatelů
   (stejné tokeny jako spodní celek) a je kontejner `character-room`, takže `cqw`/`cqh` a container
   queries počítají v místních px. Vše se odvozuje od velikosti místa `--slot` (32–48 px). Vpravo drží
@@ -211,8 +214,8 @@ Klik myší na kořist ve světě jde stejnou cestou jako klik na tvora (`input/
 3. **Levý klik na kořist** = záměr `pickup` → `App.pickupAt(entityId)` (levý = jednat, jako útok
    na tvora; omezovač kliků na zem se vyprázdní, aby postava neodešla jinam).
 4. **Pravý klik bez tažení** = `interact` → `App.interact(entityId)`: kořist sebere
-   (`pickupAt`, omezovač kliků na zem se vyprázdní jako u levého kliku), jinak výběr cíle
-   a jednorázová poznámka `ui.mouse.interact_soon`; M6 sem přidá dialog s NPC.
+   (`pickupAt`, omezovač kliků na zem se vyprázdní jako u levého kliku), s postavou NPC
+   začne rozhovor (M6, [client-npc.md](client-npc.md)), jinak výběr cíle.
 5. **Popisek kořisti** leží ve vrstvě popisků nad plátnem. Levý klik na něj sebere (`setLootClick`
    → `pickupAt`). Pravý stisk popisek nechá probublat: nese `data-loot-id`, takže `pointer.ts`
    z pravého kliknutí udělá `interact` na ten drop, z tažení pravým otáčení kamery a kontextové

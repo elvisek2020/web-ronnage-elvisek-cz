@@ -1,0 +1,20 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.mirewife_otylie
+name_key: npc.mirewife_otylie.name
+role: trader
+role_key: npc.mirewife_otylie.role
+look:
+  outfit: peasant
+  color: '#6d7f4c'
+  legs: '#474a35'
+  wear:
+    - { piece: skirt, color: '#4e5638' }
+    - { piece: cloak, color: '#4f6a35' }
+    - { piece: shawl, color: '#5b7a3c' }
+  appearance:
+    { body: slender, skin: pale, hair: long, hair_color: ash, beard: none, outfit_color: moss }
+  weapon: asset.staff_walk
+idle: lantern
+kit: wagon
+dialogue: dialogue.mirewife_otylie
+shop: shop.marsh_trader

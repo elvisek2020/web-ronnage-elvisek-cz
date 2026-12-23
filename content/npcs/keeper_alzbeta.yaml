@@ -1,0 +1,18 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.keeper_alzbeta
+name_key: npc.keeper_alzbeta.name
+role: keeper
+role_key: npc.keeper_alzbeta.role
+look:
+  outfit: ranger
+  color: '#7d879a'
+  legs: '#50586a'
+  wear:
+    - { piece: skirt, color: '#66718a' }
+    - { piece: cloak, color: '#2f66b8' }
+  appearance:
+    { body: slender, skin: pale, hair: long, hair_color: white, beard: none, outfit_color: sky }
+  weapon: asset.staff_walk
+idle: lantern
+kit: lore
+dialogue: dialogue.keeper_alzbeta

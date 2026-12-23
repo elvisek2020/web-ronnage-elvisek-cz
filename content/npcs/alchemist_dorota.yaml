@@ -1,0 +1,19 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.alchemist_dorota
+name_key: npc.alchemist_dorota.name
+role: alchemist
+role_key: npc.alchemist_dorota.role
+look:
+  outfit: peasant
+  color: '#e0cfa6'
+  legs: '#5f4a34'
+  wear:
+    - { piece: skirt, color: '#84603c' }
+    - { piece: apron, color: '#d2c09a' }
+    - { piece: scarf, color: '#7fa0ad' }
+  appearance:
+    { body: slender, skin: fair, hair: long, hair_color: copper, beard: none, outfit_color: sand }
+idle: stand
+kit: herbs
+dialogue: dialogue.alchemist_dorota
+shop: shop.lake_potions

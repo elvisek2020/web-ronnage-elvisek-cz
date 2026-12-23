@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -25,6 +26,9 @@ import type {
   AdminCatalog,
   AdminCatalogSource,
 } from '../../packages/content-schema/src/admin-catalog.ts';
+// M6: same reason (pure, type-only imports): the people of the zones.
+import { npcGuideOf } from '../../packages/content-schema/src/npc-guide.ts';
+import type { NpcGuide, NpcGuideSource } from '../../packages/content-schema/src/npc-guide.ts';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 // M6.2: compact run encoding of the scene and collision modules (pure, type-only imports).
 import {
@@ -75,6 +79,8 @@ interface ClientBundleView {
   items?: Record<string, unknown>;
   /** M7: skills (content/skills/*.yaml), validated by content-build. */
   skills?: Record<string, unknown>;
+  /** M6: people (content/npcs/*.yaml), validated by content-build. */
+  npcs?: Record<string, unknown>;
   /** M4.6: first-steps guide (content/tutorial.yaml), validated by content-build. */
   tutorial?: unknown;
   /** M4.7: optional part (content/moderation.yaml); the client only reads the masking lists. */
@@ -142,6 +148,17 @@ function skillCatalogOfBundle(bundle: ClientBundleView): SkillCatalog | null {
 }
 
 /**
+ * M6 (docs/milestones/M6.md §4.1): the people of every zone, conversation distances and shop limits
+ * baked in as `__NPC_GUIDE__` (shape `NpcGuide` of @ronnage/content-schema, built by `npcGuideOf`).
+ * Null when the bundle predates M6.
+ */
+function npcGuideOfBundle(bundle: ClientBundleView): NpcGuide | null {
+  if (!bundle.npcs || !bundle.zones || !bundle.appearance) return null;
+  // content-build validated the bundle (NpcSchema, ZoneSchema, BalanceSchema).
+  return npcGuideOf(bundle as unknown as NpcGuideSource);
+}
+
+/**
  * M4.3 (docs/milestones/M4.3.md §7.1): the client's render catalog, baked into the build as
  * `__RENDER_CATALOG__` (shape: `RenderCatalog` in src/render/assets/catalog.ts). Asset files are
  * served from `public/` (`<BASE_URL><file>?v=<sha8>`); the version query busts the immutable cache.
@@ -180,14 +197,38 @@ function bundlePathOf(env: Record<string, string>): string {
   );
 }
 
-function readBundle(bundlePath: string): ClientBundleView {
-  let raw: string;
+function readBundleBytes(bundlePath: string): Buffer {
   try {
-    raw = readFileSync(bundlePath, 'utf8');
+    return readFileSync(bundlePath);
   } catch {
     throw new Error(`Content bundle not found at ${bundlePath}. Run \`pnpm content:build\` first.`);
   }
-  return JSON.parse(raw) as ClientBundleView;
+}
+
+function readBundle(bundlePath: string): ClientBundleView {
+  return JSON.parse(readBundleBytes(bundlePath).toString('utf8')) as ClientBundleView;
+}
+
+/**
+ * M6 (docs/milestones/M6.md §8.1): the join option `contentHash`, first 16 hex digits of the SHA-256
+ * of the bytes of the bundle (the server computes the same in apps/server/src/content.ts).
+ */
+function contentHashOf(bundlePath: string): string {
+  return createHash('sha256').update(readBundleBytes(bundlePath)).digest('hex').slice(0, 16);
+}
+
+/**
+ * M6: emits `/content-hash.txt` (the hash and a newline) into the build, so E2E and the deploy
+ * check can compare the client image with the server before players come back.
+ */
+function ronnageContentHash(hash: string): Plugin {
+  return {
+    name: 'ronnage-content-hash',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'content-hash.txt', source: `${hash}\n` });
+    },
+  };
 }
 
 /**
@@ -307,11 +348,18 @@ export default defineConfig(({ mode }) => {
   const serverUrl = env.RONNAGE_SERVER_URL ?? 'http://127.0.0.1:2567';
   const bundlePath = bundlePathOf(env);
   const bundle = readBundle(bundlePath);
+  const contentHash = contentHashOf(bundlePath);
 
   return {
-    plugins: [ronnageZoneScenes(bundlePath), ronnageZoneCollision(bundlePath)],
+    plugins: [
+      ronnageZoneScenes(bundlePath),
+      ronnageZoneCollision(bundlePath),
+      ronnageContentHash(contentHash),
+    ],
     define: {
       __APP_VERSION__: JSON.stringify(version),
+      // M6: join option `contentHash` (net/connection.ts).
+      __CONTENT_HASH__: JSON.stringify(contentHash),
       __I18N_CATALOG_CS__: JSON.stringify(czechCatalogOf(bundle, bundlePath)),
       __AUDIO_MANIFEST__: JSON.stringify(bundle.audio ?? null),
       __RENDER_CATALOG__: JSON.stringify(renderCatalogOf(bundle)),
@@ -330,6 +378,8 @@ export default defineConfig(({ mode }) => {
       ),
       // M4.10: the admin menu (invasions, XP factor cap).
       __ADMIN_CATALOG__: JSON.stringify(adminCatalogOfBundle(bundle)),
+      // M6: people of the zones (figures, plates, maps, trade window limits).
+      __NPC_GUIDE__: JSON.stringify(npcGuideOfBundle(bundle)),
     },
     server: {
       host: '127.0.0.1',

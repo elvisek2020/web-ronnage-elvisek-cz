@@ -27,6 +27,7 @@ import {
   isInventoryBusy,
   pendingMutations,
   planGrant,
+  planGrantOn,
   requestMutation,
   UseCooldown,
   useCooldownLeftMs,
@@ -123,6 +124,20 @@ describe('inventory load', () => {
 });
 
 describe('planGrant', () => {
+  it('plans on a draft too: room that planned removals make (M6)', () => {
+    const world = m5World({ bagSlots: 1 });
+    const a = spawnPlayer(world, 'char-a', {
+      inventory: testInventory([['bag:0', 'item.test_sword']]),
+    });
+    const grant = [{ itemId: 'item.test_cap', qty: 1 }];
+    const live = world.sim.world.require(a, Inventory);
+    expect(planGrantOn(world.sim.content, live, grant)).toBeNull();
+    expect(planGrantOn(world.sim.content, { items: {}, currency: 0 }, grant)).toEqual([
+      { op: 'create', itemId: 'item.test_cap', qty: 1, slot: 'bag:0' },
+    ]);
+    expect(Object.keys(live.items)).toEqual(['bag:0']);
+  });
+
   it('fills same-item stacks below max_stack first, then free places ascending', () => {
     const world = m5World({ maxStack: 10 });
     const a = spawnPlayer(world, 'char-a', {

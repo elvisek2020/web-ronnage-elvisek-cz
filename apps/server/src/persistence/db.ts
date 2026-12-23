@@ -31,6 +31,9 @@ export function createDatabase(connectionString: string): Database {
   });
   // Idle client errors (e.g. postgres restart) must not crash the process; the next query reconnects.
   pool.on('error', () => {});
+  // The pool listens only to idle clients. A connection lost inside a transaction must not crash the
+  // process either: the running query rejects, the pool drops the client.
+  pool.on('connect', (client) => client.on('error', () => {}));
   const db = drizzle({ client: pool, schema });
 
   return {

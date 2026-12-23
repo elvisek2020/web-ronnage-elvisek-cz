@@ -45,11 +45,17 @@ const GROUND_DECAL_Y = 0.12;
 /** How quickly a figure turns towards its heading (1/s). */
 const TURN_RATE = 14;
 
-const ringGeometry = new RingGeometry(0.72, 0.92, 28);
+/** M6: the own ring while a conversation is on screen (the two people matter, not the mark). */
+const RING_OPACITY = 0.85;
+const RING_QUIET_OPACITY = 0.28;
+
+/** Outer edge of the ring under the own character (m). */
+export const SELF_RING_M = 0.92;
+const ringGeometry = new RingGeometry(0.72, SELF_RING_M, 28);
 const ringMaterial = new MeshBasicMaterial({
   color: 0xf4dc8a,
   transparent: true,
-  opacity: 0.85,
+  opacity: RING_OPACITY,
   depthWrite: false,
   // Stays visible on bumpy ground (cosmetic heights vary within the ring's radius).
   polygonOffset: true,
@@ -110,6 +116,7 @@ export class PlayerFigures {
   /** M6.2: figures entering the AOI emerge instead of popping in. */
   private readonly fadeIns = new FadeIns();
   private selfId: number | null = null;
+  private quiet = false;
   private readonly registry: AssetRegistry;
   private readonly catalog: RenderCatalog | null;
   private readonly itemCatalog: ItemCatalog | null;
@@ -192,6 +199,14 @@ export class PlayerFigures {
     const f = this.figures.get(id);
     if (!f) return null;
     return { x: f.x, y: f.y, z: f.z, top: f.character.height + PICK_HEAD_MARGIN, radius: 0.6 };
+  }
+
+  /** M6: a conversation is on screen: no nameplates, a faint own ring. */
+  setQuiet(on: boolean): void {
+    if (on === this.quiet) return;
+    this.quiet = on;
+    ringMaterial.opacity = on ? RING_QUIET_OPACITY : RING_OPACITY;
+    for (const { label } of this.figures.values()) label.visible = !on;
   }
 
   /** Every figure except the own one (it cannot be selected by clicking). */
@@ -368,6 +383,7 @@ export class PlayerFigures {
     const label = new CSS2DObject(nameplate);
     label.position.y = character.height + NAMEPLATE_GAP;
     label.center.set(0.5, 1);
+    label.visible = !this.quiet;
 
     root.add(character.root, ring, label);
     root.position.set(player.x, 0, player.z);

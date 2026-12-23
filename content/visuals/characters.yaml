@@ -12,6 +12,12 @@ animations:
   attack_cast: { asset: asset.anim_ual1, clip: Spell_Simple_Shoot }
   hit: { asset: asset.anim_ual1, clip: Hit_Chest }
   death: { asset: asset.anim_ual1, clip: Death01 }
+  # M6: people of the world (docs/milestones/M6.md §11); a missing one falls back to `idle`.
+  npc_talk: { asset: asset.anim_npc_1, clip: Idle_Talking_Loop }
+  npc_fold_arms: { asset: asset.anim_npc_2, clip: Idle_FoldArms_Loop }
+  npc_lantern: { asset: asset.anim_npc_2, clip: Idle_Lantern_Loop }
+  npc_interact: { asset: asset.anim_npc_1, clip: Interact }
+  npc_yes: { asset: asset.anim_npc_2, clip: 'Yes' }
 
 # Class weapons/shields: bone socket and local offset (metres, degrees XYZ, Euler order XYZ).
 # Hand bones of the shared skeleton: +Y runs along the fingers, +Z towards the thumb/index side,
@@ -31,6 +37,25 @@ gear:
     { socket: hand_l, position: [0.03, -0.06, 0], rotation_deg: [90, -90, 0], scale: 1 }
   asset.staff:
     { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [-29, 0, -170], scale: 1.1 }
+  # M6: weapons like the cudgel (handle across the fist), shields like the round one, the spear like
+  # the staff (upright in the idle pose).
+  asset.weapon_axe:
+    { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [90, 0, 0], scale: 1 }
+  asset.weapon_sword:
+    { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [90, 0, 0], scale: 1 }
+  asset.weapon_war_hammer:
+    { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [90, 0, 0], scale: 1 }
+  asset.weapon_spear:
+    { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [-29, 0, -170], scale: 1 }
+  asset.staff_rune:
+    { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [-29, 0, -170], scale: 1.1 }
+  # Its origin is the foot: people stand it on the ground beside the hand (render/figures/npc-look.ts).
+  asset.staff_walk:
+    { socket: hand_r, position: [-0.025, 0.085, 0.01], rotation_deg: [-29, 0, -170], scale: 1 }
+  asset.shield_heater:
+    { socket: hand_l, position: [0.03, -0.06, 0], rotation_deg: [90, -90, 0], scale: 1 }
+  asset.shield_crest:
+    { socket: hand_l, position: [0.03, -0.06, 0], rotation_deg: [90, -90, 0], scale: 1 }
 
 # One entry per mob model id (MOB_MODELS). Without `asset` the procedural model draws it (and it
 # is the fallback while a model loads or when it fails).

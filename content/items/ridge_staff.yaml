@@ -4,7 +4,7 @@ name_key: item.ridge_staff.name
 type: weapon
 slot: right_hand
 rarity: rare
-icon: staff
+icon: staff_rune
 visual: asset.staff
 classes: [class.rune_mage]
 req_level: 12

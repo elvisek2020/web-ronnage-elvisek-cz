@@ -1,0 +1,19 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.innkeeper_hedvika
+name_key: npc.innkeeper_hedvika.name
+role: innkeeper
+role_key: npc.innkeeper_hedvika.role
+look:
+  outfit: peasant
+  color: '#dcc79a'
+  legs: '#5d4632'
+  wear:
+    - { piece: skirt, color: '#6d4a30' }
+    - { piece: apron, color: '#a9835a' }
+    - { piece: scarf, color: '#efe9da' }
+  appearance:
+    { body: slender, skin: fair, hair: long, hair_color: blond, beard: none, outfit_color: sand }
+idle: fold_arms
+kit: inn
+dialogue: dialogue.innkeeper_hedvika
+shop: shop.lipovec_inn

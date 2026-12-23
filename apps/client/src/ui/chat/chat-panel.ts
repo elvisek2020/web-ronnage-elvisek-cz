@@ -33,7 +33,12 @@ import { WORLD_THROUGH_ATTRIBUTE } from '../../input/world-through';
 import { el } from '../dom';
 import { icon } from '../icons';
 import { chatIcon } from './chat-icons';
-import { collapsedBadgeText, pressLeavesPanel, type ChatCollapseModel } from './chat-collapse';
+import {
+  collapsedBadgeText,
+  countsAsUnseen,
+  pressLeavesPanel,
+  type ChatCollapseModel,
+} from './chat-collapse';
 
 export interface ChatPanelOptions {
   t: Translate;
@@ -58,6 +63,11 @@ export interface ChatPanel {
   open(prefill?: string, replace?: boolean): void;
   /** The input has the focus. */
   readonly isOpen: boolean;
+  /**
+   * M6: a dialogue or shop stands over the panel: lines cut off by its frame only disturb, so list
+   * and tabs fade out and the input line counts what arrived. Typing brings the list back.
+   */
+  setCovered(covered: boolean): void;
   destroy(): void;
 }
 
@@ -197,7 +207,9 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     },
     icon('gear'),
   );
-  const bar = el('div', { className: 'chat__bar' }, channel, input, gear);
+  const waiting = el('span', { className: 'chat__badge chat__waiting' });
+  waiting.hidden = true;
+  const bar = el('div', { className: 'chat__bar' }, channel, input, waiting, gear);
 
   const content = el(
     'div',
@@ -335,6 +347,17 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
     }
   };
 
+  // M6: lines that arrived behind a window.
+  let covered = false;
+  let missed = 0;
+  const setMissed = (count: number) => {
+    missed = count;
+    const badge = collapsedBadgeText(count);
+    waiting.hidden = badge === '';
+    waiting.textContent = badge;
+    waiting.title = count > 0 ? t('ui.chat.unread', { count }) : '';
+  };
+
   const onChange = (change: ChatModelChange) => {
     if (change.type === 'active') {
       refreshTabs();
@@ -346,6 +369,9 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       return;
     }
     collapse.lineAdded(change.line);
+    if (covered && document.activeElement !== input && countsAsUnseen(change.line)) {
+      setMissed(missed + 1);
+    }
     const tab = model.activeTab;
     if (!change.tabs.includes(tab)) return;
     // A hidden list has no layout (it is shown scrolled to its end again, `renderCollapse`).
@@ -512,6 +538,7 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
 
   input.addEventListener('focus', () => {
     element.dataset.open = 'true';
+    setMissed(0);
     input.placeholder = placeholder();
   });
   input.addEventListener('blur', () => {
@@ -581,6 +608,11 @@ export function createChatPanel(options: ChatPanelOptions): ChatPanel {
       collapse.peek();
       input.focus();
       setValue(input.value);
+    },
+    setCovered(on) {
+      covered = on;
+      element.classList.toggle('chat--covered', on);
+      setMissed(0);
     },
     destroy() {
       if (muteTimer) clearTimeout(muteTimer);

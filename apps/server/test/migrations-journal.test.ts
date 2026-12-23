@@ -48,6 +48,8 @@ describe('drizzle migration journal', () => {
       '0012_m6_2_discovery',
       // M4.11 (ADR 0042): character.deleted_at, name key unique among live characters only.
       '0013_m4_11_character_delete',
+      // M6 (ADR 0050): ledger reasons of NPC trades and of M6.1 quest rewards.
+      '0014_m6_shop',
     ]);
     // The local P1.2/M5 dev databases recorded 0008 with this `created_at`: 0009 must be later.
     expect(journal.entries[9]!.when).toBeGreaterThan(1797886772477);

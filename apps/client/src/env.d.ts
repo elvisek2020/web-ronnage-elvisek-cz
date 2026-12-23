@@ -14,9 +14,17 @@ type RonnageChatFilter = import('@ronnage/shared').ChatMaskFilter;
 type RonnageItemCatalog = import('@ronnage/content-schema').ItemCatalog;
 // eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
 type RonnageAdminCatalog = import('@ronnage/content-schema').AdminCatalog;
+// eslint-disable-next-line @typescript-eslint/consistent-type-imports -- see above.
+type RonnageNpcGuide = import('@ronnage/content-schema').NpcGuide;
 
 /** Injected by Vite `define` from /version.json (CalVer RRRRMMDD.HHMM). */
 declare const __APP_VERSION__: string;
+
+/**
+ * M6 (docs/milestones/M6.md §8.1): first 16 hex digits of the SHA-256 of the content bundle this
+ * client was built from; sent as the join option `contentHash` (net/connection.ts).
+ */
+declare const __CONTENT_HASH__: string;
 
 /**
  * Injected by Vite `define` from the content bundle (`bundle.i18n.cs`): flat map of dotted
@@ -82,6 +90,12 @@ declare const __ITEM_CATALOG__: RonnageItemCatalog | null;
  * (`bakedAdminCatalog`).
  */
 declare const __ADMIN_CATALOG__: RonnageAdminCatalog | null;
+
+/**
+ * M6: people of every zone, conversation distances and shop limits (`npcGuideOf`, vite.config.ts);
+ * null for a bundle without them. Read it through `npc/npc-guide.ts` (`bakedNpcGuide`).
+ */
+declare const __NPC_GUIDE__: RonnageNpcGuide | null;
 
 /**
  * Zone scenes compiled from the content bundle by the `ronnageZoneScenes()` Vite plugin

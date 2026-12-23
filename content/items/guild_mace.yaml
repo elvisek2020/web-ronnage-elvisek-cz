@@ -1,0 +1,14 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): guild gear (req 6), crafted tier, sold by shops.
+id: item.guild_mace
+name_key: item.guild_mace.name
+type: weapon
+slot: right_hand
+rarity: uncommon
+icon: mace
+visual: asset.weapon_cudgel
+classes: [class.warden]
+req_level: 6
+stats: { patk: 14 }
+price: 480
+stackable: false
+enchantable: true

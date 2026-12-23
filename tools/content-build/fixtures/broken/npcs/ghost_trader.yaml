@@ -1,0 +1,7 @@
+id: npc.ghost_trader
+name_key: npc.ghost_trader.name
+role: trader
+role_key: item.bone_charm.name
+look: { outfit: plain, color: '#808080', appearance: {} }
+dialogue: dialogue.missing
+shop: shop.missing

@@ -33,12 +33,18 @@ import {
   type LootRejectedMessage,
   type LevelUpMessage,
   type MoveRejectedMessage,
+  type NpcClosedMessage,
+  type NpcDialogueMessage,
+  type NpcRejectedMessage,
   type PathMessage,
   type ProgressMessage,
   type RouteEndedMessage,
   type RunStateMessage,
   type SelfMessage,
   type ServerNoticeMessage,
+  type ShopBuybackListMessage,
+  type ShopOpenMessage,
+  type ShopRejectedMessage,
   type SitRejectedMessage,
   type SitStateMessage,
   type StatsMessage,
@@ -65,6 +71,14 @@ import {
   toLootRejected,
 } from './inventory-messages';
 import { withSimulatedLag } from './lag';
+import {
+  toNpcClosed,
+  toNpcDialogue,
+  toNpcRejected,
+  toShopBuybackList,
+  toShopOpen,
+  toShopRejected,
+} from './npc-messages';
 import { toLevelUp, toProgress, toStats, toXpGain } from './progress-messages';
 import { toSitRejected, toSitState } from './rest-messages';
 import { isPathRoute, toRouteEnded } from './route-messages';
@@ -119,7 +133,7 @@ export interface ConnectionEnd {
 }
 
 /** Join credentials (protocol v2) without the protocol version and the `resume` flag. */
-export type JoinCredentials = Omit<JoinOptions, 'protocolVersion' | 'resume'>;
+export type JoinCredentials = Omit<JoinOptions, 'protocolVersion' | 'resume' | 'contentHash'>;
 
 /** The subset of the Colyseus SDK room the client uses (keeps the connection testable). */
 export interface RoomLike {
@@ -222,6 +236,14 @@ export interface ConnectionOptions {
   onRouteEnded?: (message: RouteEndedMessage) => void;
   /** M4.15: the staff test mode of the own character (after `self` for staff, on every change). */
   onSuperState?: (message: SuperStateMessage) => void;
+  /** M6 (ADR 0049): the current node of the own conversation / it ended / it could not start. */
+  onNpcDialogue?: (message: NpcDialogueMessage) => void;
+  onNpcClosed?: (message: NpcClosedMessage) => void;
+  onNpcRejected?: (message: NpcRejectedMessage) => void;
+  /** M6 (ADR 0050): goods of the open shop / the buy-back list / a refused trade. */
+  onShopOpen?: (message: ShopOpenMessage) => void;
+  onShopBuybackList?: (message: ShopBuybackListMessage) => void;
+  onShopRejected?: (message: ShopRejectedMessage) => void;
   /**
    * M4.6 dev-only latency simulation (`?lag=<ms>`, `net/lag.ts`): simulated round trip in ms; every
    * outgoing `send` and every incoming room message is delayed by half of it. 0/absent = off.
@@ -467,6 +489,8 @@ export class ZoneConnection {
         accessToken: credentials.accessToken,
         characterId: credentials.characterId,
         ...(resume ? { resume: true } : {}),
+        // M6: a build with other content (map, items, NPCs) is refused with 4001 like an old one.
+        ...(typeof __CONTENT_HASH__ === 'undefined' ? {} : { contentHash: __CONTENT_HASH__ }),
       });
     } catch (error) {
       if (generation !== this.generation) return;
@@ -625,6 +649,13 @@ export class ZoneConnection {
     // M4.15 (protocol v10): long walks and the staff test mode.
     relay('route_ended', toRouteEnded, this.options.onRouteEnded);
     relay('super_state', toSuperState, this.options.onSuperState);
+    // M6 (protocol v11): people, dialogue, shops.
+    relay('npc_dialogue', toNpcDialogue, this.options.onNpcDialogue);
+    relay('npc_closed', toNpcClosed, this.options.onNpcClosed);
+    relay('npc_rejected', toNpcRejected, this.options.onNpcRejected);
+    relay('shop_open', toShopOpen, this.options.onShopOpen);
+    relay('shop_buyback_list', toShopBuybackList, this.options.onShopBuybackList);
+    relay('shop_rejected', toShopRejected, this.options.onShopRejected);
     // Not lagged (M4.6): the reason of a close must be known before the (undelayed) leave.
     room.onMessage('error', (message: ErrorMessage) => {
       // Rate-limit and invalid-message errors are answers to single messages, not the reason the

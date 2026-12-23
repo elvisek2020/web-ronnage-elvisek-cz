@@ -16,6 +16,8 @@ import { bakedItemCatalog } from '../inventory/item-catalog';
 import type { LootSnapshot, MobSnapshot, PlayerSnapshot } from '../net';
 import { FALLBACK_CLASS_COLOR, safeColor } from '../util/color';
 import { nextTabTarget, pickEntity, pickHit, preferLootHit } from '../util/targeting';
+import { npcIndexOfPickId } from '../npc/contracts';
+import { bakedNpcGuide, npcsOfZone } from '../npc/npc-guide';
 import { bakedWorldGuide, zoneGuideOf } from '../world-guide';
 import {
   CAMERA_FOLLOW_RATE as YAW_FOLLOW_RATE,
@@ -46,7 +48,9 @@ import {
   type LabelOccluder,
   type NameplateRef,
 } from './nameplate-declutter';
-import { PlayerFigures } from './players';
+import { NpcFigures, type NpcGate } from './npcs';
+import { PersonHover } from './person-hover';
+import { PlayerFigures, SELF_RING_M } from './players';
 import { SelectionRing } from './selection';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { sameRenderQuality, startRenderer, type RenderView } from './renderer';
@@ -64,6 +68,8 @@ const LOD_INTERVAL_S = 0.25;
 /** M4.15: props this close must have their final look before the loading screen goes away (m). */
 const READY_PROPS_M = 60;
 const NO_WAYSTONES: readonly WorldGuideWaystone[] = [];
+/** M6: reach of the talk key in a build without the people guide (nobody is there then). */
+const NO_PROMPT_M = 0;
 
 /** Render statistics exposed for measurements (M4.3 §7.11). */
 export interface RenderDebugStats {
@@ -105,6 +111,11 @@ export class WorldView {
   private readonly loot: LootFigures;
   /** M4.13: names above the waystones (render/waystone-labels.ts). */
   private readonly waystoneLabels: WaystoneLabels;
+  /** M6: the people of the zone (render/npcs.ts); the app talks to them through `npc-world.ts`. */
+  readonly npcs: NpcFigures;
+  private readonly npcGuide = bakedNpcGuide();
+  private readonly personHover: PersonHover;
+  private npcGate: NpcGate | null = null;
   private readonly floating: FloatingTexts;
   /** Screen-space nameplate declutter (runs between the WebGL render and the CSS2D layer). */
   private readonly declutter = new NameplateDeclutter();
@@ -152,7 +163,7 @@ export class WorldView {
 
   /** Throws when WebGL is unavailable. `quality` (M4.4) is the initial graphics profile. */
   constructor(
-    container: HTMLElement,
+    private readonly container: HTMLElement,
     t: Translate,
     private quality: RenderQuality = DEFAULT_RENDER_QUALITY,
   ) {
@@ -175,6 +186,11 @@ export class WorldView {
       quality: lootMarkerQuality(this.quality),
     });
     this.waystoneLabels = new WaystoneLabels(this.world.scene, t);
+    this.npcs = new NpcFigures(this.world.scene, t, {
+      quality: this.quality,
+      promptRangeM: this.npcGuide?.rules.promptRangeM ?? NO_PROMPT_M,
+    });
+    this.personHover = new PersonHover(container);
     this.floating = new FloatingTexts(this.world.scene);
     this.levelUps = new LevelUpEffects(this.world.scene);
     this.skillFx = new SkillEffects(this.world.scene);
@@ -237,6 +253,7 @@ export class WorldView {
     this.self.setCollisionGrid(grid);
     // M6.2: the scene fills blocked forest with decorative thicket trees.
     this.world.setCollisionGrid(grid);
+    this.npcs.setCollisionGrid(grid);
   }
 
   // --- M6.2 world (docs/milestones/M6.2.md §10) ------------------------------------------------
@@ -317,7 +334,8 @@ export class WorldView {
       dtS,
       placed: hasSelf && this.world.settled,
       pieces: this.world.pendingWork(),
-      files: this.world.loadingNear(x, z, READY_PROPS_M),
+      files:
+        this.world.loadingNear(x, z, READY_PROPS_M) + this.npcs.loadingNear(x, z, READY_PROPS_M),
       figure: this.players.selfBodyShown(),
     });
     if (before === 'build' && phase === 'compile') {
@@ -396,6 +414,7 @@ export class WorldView {
         ? NO_WAYSTONES
         : (zoneGuideOf(bakedWorldGuide(), zone.id).waystones ?? NO_WAYSTONES),
     );
+    this.npcs.setPeople(npcsOfZone(this.npcGuide, zone.id ?? ''));
     // M4.15: a reconnection keeps the camera where the character stood.
     if (this.place.known) return;
     this.home.set(zone.spawnX, 0, zone.spawnZ);
@@ -489,9 +508,44 @@ export class WorldView {
     const entity = pickHit(origin, direction, [
       ...this.mobs.pickCandidates(),
       ...this.players.pickCandidates(),
+      ...this.npcs.pickCandidates(),
     ]);
     const loot = pickHit(origin, direction, this.loot.pickCandidates({ mineOnly: true }));
-    return preferLootHit(entity, loot, (id) => this.mobs.snapshot(id)?.dead === true);
+    const hit = preferLootHit(entity, loot, (id) => this.mobs.snapshot(id)?.dead === true);
+    // M6: the plates of the people stand over the canvas; one counts where nothing else is hit.
+    return hit ?? this.npcs.pickIdOf(this.plateUnder(ndcX, ndcY));
+  }
+
+  /** The person whose plate is at a point in normalised device coordinates. */
+  private plateUnder(ndcX: number, ndcY: number): string | null {
+    const box = this.container.getBoundingClientRect();
+    return this.npcs.plateAt(
+      box.left + ((ndcX + 1) / 2) * box.width,
+      box.top + ((1 - ndcY) / 2) * box.height,
+    );
+  }
+
+  // --- M6 people (docs/milestones/M6.md §11) ---------------------------------------------------
+
+  /** What the game allows around the people (prompt, hover); set by `attachNpcWorld`. */
+  setNpcGate(gate: NpcGate | null): void {
+    this.npcGate = gate;
+    this.npcs.setGate(gate);
+  }
+
+  /** A drop the own character may take lies near a point (it wins over talking, key `G`). */
+  ownDropNear(x: number, z: number): boolean {
+    return this.loot.hasMineNear(x, z);
+  }
+
+  private updateHover(): void {
+    const at = this.personHover.due();
+    if (at === null) return;
+    const hit =
+      at === 'none' || this.npcGate?.enabled() !== true ? null : this.pick(at.ndcX, at.ndcY);
+    const person = this.npcs.idAt(hit === null ? null : npcIndexOfPickId(hit));
+    this.npcs.setHovered(person);
+    this.personHover.show(person !== null);
   }
 
   /** Next Tab target among the alive visible mobs around the own character. */
@@ -544,6 +598,8 @@ export class WorldView {
   // --- M4.7 chat bubbles (docs/milestones/M4.7.md §10.6): created on first use. ---------------
   private chatBubbles: ChatBubbles | null = null;
   private chatBubblesEnabled = true;
+  private talkingTo: string | null = null;
+  private readonly projected = new Vector3();
 
   /** M4.7: speech bubble above a visible player (Okolí; the text is already masked). */
   showChatBubble(entityId: number, text: string): void {
@@ -691,6 +747,8 @@ export class WorldView {
     this.mobs.clear();
     this.loot.clear();
     this.waystoneLabels.hide();
+    this.npcs.leave();
+    this.setTalk(null);
     this.floating.clear();
     this.chatBubbles?.clear();
     this.levelUps.clear();
@@ -719,6 +777,7 @@ export class WorldView {
     this.view.setQuality(quality);
     this.players.setModels(quality.models);
     this.mobs.setModels(quality.models);
+    this.npcs.setQuality(quality);
     this.skillFx.setMinimal(!quality.models);
     this.loot.setQuality(lootMarkerQuality(quality));
     this.lodTimerS = LOD_INTERVAL_S;
@@ -736,6 +795,8 @@ export class WorldView {
     this.mobs.clear();
     this.loot.dispose();
     this.waystoneLabels.dispose();
+    this.npcs.clear();
+    this.personHover.dispose();
     if (globalThis.__ronnageRender === this.debug) globalThis.__ronnageRender = undefined;
   }
 
@@ -759,14 +820,22 @@ export class WorldView {
       this.quality.animationLodDistanceM,
     );
     assignShadowCasters(entries, shadowFigureLimit(this.quality.maxAnimatedFigures));
+    this.npcs.assignLod({ x, z }, this.onScreen, this.quality.shadows);
     if (this.debug) {
       const players = this.players.stats();
       const mobs = this.mobs.stats();
-      this.debug.figures = players.figures + mobs.figures;
+      const people = this.npcs.stats();
+      this.debug.figures = players.figures + mobs.figures + people.figures;
       this.debug.animated = players.animated + mobs.animated;
-      this.debug.models = players.models + mobs.models;
+      this.debug.models = players.models + mobs.models + people.models;
     }
   }
+
+  /** A body at `y` (its middle) is inside the view of the last `assignLod`. */
+  private readonly onScreen = (x: number, y: number, z: number): boolean => {
+    this.lodSphere.center.set(x, y, z);
+    return this.frustum.intersectsSphere(this.lodSphere);
+  };
 
   /**
    * M4.11 polish: the HUD rectangles world labels fade under (label-layer px; the app refreshes
@@ -779,6 +848,39 @@ export class WorldView {
   /** M4.14: the picture to the left and up (px), so a HUD window does not cover the own character. */
   setViewShift(shift: { readonly x: number; readonly y: number }, now = false): void {
     this.view.setViewShift(shift, now);
+  }
+
+  /**
+   * M6: the conversation on screen, null = none: no nameplates, a faint own ring, the camera a step
+   * closer.
+   */
+  setTalk(npcId: string | null): void {
+    this.talkingTo = npcId;
+    this.players.setQuiet(npcId !== null);
+    this.rig.setCloseUp(npcId !== null);
+  }
+
+  /**
+   * M6: the page rectangle (CSS px) around the two who talk, from the feet to above the heads, as it
+   * would be without the running view shift; null while nobody talks.
+   */
+  talkBox(): { left: number; top: number; right: number; bottom: number } | null {
+    const partner = this.talkingTo === null ? null : this.npcs.positionOf(this.talkingTo);
+    const self = this.selfPose();
+    if (!partner || !self) return null;
+    const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    for (const { x, z } of [self, partner]) {
+      const ground = this.world.heightAt(x, z);
+      for (const height of [0, CHARACTER_CULL_CENTER_Y * 2]) {
+        const at = this.view.unshifted(this.projected.set(x, ground + height, z));
+        if (!at) return null;
+        box.left = Math.min(box.left, at.x);
+        box.right = Math.max(box.right, at.x);
+        box.top = Math.min(box.top, at.y);
+        box.bottom = Math.max(box.bottom, at.y);
+      }
+    }
+    return box;
   }
 
   private forgetSelf(): void {
@@ -801,6 +903,11 @@ export class WorldView {
     this.mobs.collectNameplates(plates);
     this.loot.collectLabels(plates);
     this.waystoneLabels.collectLabels(plates);
+    this.npcs.collectPlates(plates);
+    const own = this.selfId === null ? null : this.players.position(this.selfId);
+    this.declutter.setOwnFigure(
+      own && { x: own.x, y: own.y, z: own.z, heightM: own.top, ringM: SELF_RING_M },
+    );
     this.declutter.update(
       camera,
       width,
@@ -856,6 +963,15 @@ export class WorldView {
     this.mobs.update(dtS, now, heightAt, hasSelf ? this.selfPosition : null);
     this.loot.update(dtS, heightAt, hasSelf ? this.selfPosition : null);
     this.waystoneLabels.update(heightAt, hasSelf ? this.selfPosition : null);
+    this.npcs.update(
+      dtS,
+      now,
+      heightAt,
+      hasSelf ? this.selfPosition : this.home,
+      hasSelf ? this.selfPosition : null,
+      this.rig.currentYaw,
+    );
+    this.updateHover();
     this.lodTimerS += dtS;
     if (this.lodTimerS >= LOD_INTERVAL_S) {
       this.lodTimerS = 0;

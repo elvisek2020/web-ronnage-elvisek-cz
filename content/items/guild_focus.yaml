@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): guild gear (req 6), crafted tier, sold by shops.
+id: item.guild_focus
+name_key: item.guild_focus.name
+type: armor
+slot: left_hand
+rarity: uncommon
+icon: focus_orb
+classes: [class.rune_mage]
+req_level: 6
+stats: { matk: 6, mdef: 3 }
+price: 290
+stackable: false
+enchantable: false

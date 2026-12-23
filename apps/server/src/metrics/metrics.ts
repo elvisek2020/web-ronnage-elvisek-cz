@@ -1,4 +1,5 @@
 import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from '@prometheus-io/client';
+import { createNpcMetrics, type NpcMetrics } from './npc-metrics'; // M6
 import { type ComfortMetrics, createComfortMetrics } from './comfort-metrics'; // M4.15
 import { createWorldMetrics, type WorldMetrics } from './world-metrics'; // M6.2
 
@@ -51,6 +52,8 @@ export interface ServerMetrics {
    * maintenance (P1.2) | character_not_found | duplicate | error
    */
   readonly zoneJoins: Counter<'result'>;
+  /** M6: joins refused with 4001 because the client was built from other content (`contentHash`). */
+  readonly joinRejectedContent: Counter;
   /** Older connections kicked because the same character joined again. */
   readonly duplicateKicks: Counter;
   /** Successful reconnections within RECONNECT_WINDOW_S. */
@@ -263,6 +266,8 @@ export interface ServerMetrics {
   readonly eventRequests: Counter<'action' | 'result'>;
   /** M6.2: waystones, discoveries, respawn points, dormancy, A* windows (world-metrics.ts). */
   readonly world: WorldMetrics;
+  /** M6: conversations and shop trades (npc-metrics.ts). */
+  readonly npc: NpcMetrics;
   /** M4.15: long walks and the staff test mode (comfort-metrics.ts). */
   readonly comfort: ComfortMetrics;
 }
@@ -370,6 +375,11 @@ export function createMetrics(): ServerMetrics {
       name: 'ronnage_zone_joins_total',
       help: 'Zone room join attempts by result',
       labelNames: ['result'],
+      registers,
+    }),
+    joinRejectedContent: new Counter({
+      name: 'ronnage_join_rejected_content_total',
+      help: 'Zone joins refused because the client was built from other content (contentHash)',
       registers,
     }),
     duplicateKicks: new Counter({
@@ -800,6 +810,7 @@ export function createMetrics(): ServerMetrics {
       registers,
     }),
     world: createWorldMetrics(registers), // M6.2
+    npc: createNpcMetrics(registers), // M6
     comfort: createComfortMetrics(registers), // M4.15
   };
 }

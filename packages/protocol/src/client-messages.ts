@@ -9,6 +9,7 @@ import {
   INVENTORY_CLIENT_MESSAGE_RATE_LIMITS,
   INVENTORY_CLIENT_MESSAGE_SCHEMAS,
 } from './inventory';
+import { NPC_CLIENT_MESSAGE_RATE_LIMITS, NPC_CLIENT_MESSAGE_SCHEMAS } from './npc';
 import { SIT_RATE_LIMIT, SitMessageSchema } from './rest';
 import {
   HOTBAR_SET_RATE_LIMIT,
@@ -23,7 +24,7 @@ import { TRAVEL_CLIENT_MESSAGE_RATE_LIMITS, TRAVEL_CLIENT_MESSAGE_SCHEMAS } from
 export const PROTOCOL_LIMITS = {
   /** Absolute bound of a world coordinate on either axis (metres). */
   maxCoord: 100_000,
-  /** Upper bound of a single stack quantity in a shop transaction. */
+  /** Upper bound of a single stack quantity (`balance.inventory.max_stack` must fit). */
   maxQty: 9_999,
   /** Max length of a content id reference such as `skill.heavy_blow`. */
   maxContentRefLength: 64,
@@ -40,14 +41,7 @@ export const PROTOCOL_LIMITS = {
 } as const;
 
 const EntityId = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-/** Reference to a content template (`<prefix>.<snake_case>`); existence is checked by the sim. */
-const ContentRef = z
-  .string()
-  .max(PROTOCOL_LIMITS.maxContentRefLength)
-  .regex(/^[a-z0-9]+\.[a-z0-9]+(?:_[a-z0-9]+)*$/, 'must be a content id like "skill.some_name"');
-const ItemInstanceId = z.uuid();
 const Coord = z.number().min(-PROTOCOL_LIMITS.maxCoord).max(PROTOCOL_LIMITS.maxCoord);
-const Qty = z.number().int().positive().max(PROTOCOL_LIMITS.maxQty);
 /**
  * Client-chosen request number of a movement intent (wraps at 2^32). The server echoes it in
  * `path` / `move_rejected`, so the client can ignore answers to clicks it has superseded.
@@ -56,6 +50,9 @@ const MoveSeq = z.number().int().nonnegative().max(0xffff_ffff);
 
 /** Upper bound of an access token (compact JWS) accepted in join options. */
 export const MAX_ACCESS_TOKEN_LENGTH = 4096;
+
+/** 16 lower-case hex digits (`JoinOptions.contentHash`, `/content-hash.txt`). */
+export const CONTENT_HASH_PATTERN = /^[0-9a-f]{16}$/;
 
 /**
  * Options passed to `client.joinOrCreate(ZONE_ROOM_NAME, options)`. Unknown keys are stripped.
@@ -67,12 +64,18 @@ export const MAX_ACCESS_TOKEN_LENGTH = 4096;
  * currently plays: it is rejected with `kicked_duplicate_login` (4006) instead, so a stale tab or
  * a laptop waking from sleep cannot steal the character back (ADR 0006 §4). Absent/false = an
  * explicit join (user clicked "Vstoupit"), which takes over as before.
+ *
+ * `contentHash` (v11, M6.md §8.1): the first 16 hex digits of the SHA-256 of the bytes of
+ * `content.bundle.json` the client was built from (Vite define `__CONTENT_HASH__`). Map, collision
+ * grid, items and NPC guide are baked into the client, so a production server refuses a different
+ * hash as `outdated_client` (4001). The web client always sends it, tools and bots may omit it.
  */
 export const JoinOptionsSchema = z.object({
   protocolVersion: z.number().int().nonnegative(),
   accessToken: z.string().min(1).max(MAX_ACCESS_TOKEN_LENGTH),
   characterId: z.uuid(),
   resume: z.boolean().optional(),
+  contentHash: z.string().regex(CONTENT_HASH_PATTERN).optional(),
 });
 export type JoinOptions = z.output<typeof JoinOptionsSchema>;
 
@@ -107,8 +110,6 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   attack: z.strictObject({ entityId: EntityId, seq: MoveSeq.optional() }),
   /** Dead character: return to the zone's town spawn point with full HP/MP (M3). */
   respawn: z.strictObject({}),
-  shop_buy: z.strictObject({ npcId: EntityId, templateId: ContentRef, qty: Qty }),
-  shop_sell: z.strictObject({ npcId: EntityId, itemId: ItemInstanceId, qty: Qty }),
   /**
    * M4.7 (protocol v7, ADR 0023): `{channel: 'say'|'zone', text}` or
    * `{channel: 'whisper', to, text}` (`ChatSchema` in chat.ts). Answered by `chat_message` (echo)
@@ -138,6 +139,8 @@ export const CLIENT_MESSAGE_SCHEMAS = {
   ...AUTO_LOOT_CLIENT_MESSAGE_SCHEMAS,
   // --- M6.2 waystone travel (travel.ts, ADR 0040); one spread at the END to keep merges clean ---
   ...TRAVEL_CLIENT_MESSAGE_SCHEMAS,
+  // --- M6 NPC dialogue and shops (npc.ts, protocol v11); one spread at the END ---
+  ...NPC_CLIENT_MESSAGE_SCHEMAS,
 } as const;
 
 export type ClientMessageType = keyof typeof CLIENT_MESSAGE_SCHEMAS;
@@ -160,8 +163,6 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   target: 10,
   attack: 5,
   respawn: 1,
-  shop_buy: 5,
-  shop_sell: 5,
   /**
    * M4.7: transport backstop only (bucket capacity 4 >= the gameplay burst of 3). The gameplay
    * limit (1/s, burst 3, stricter for new characters) is enforced by the chat service and answered
@@ -187,4 +188,6 @@ export const CLIENT_MESSAGE_RATE_LIMITS = {
   ...AUTO_LOOT_CLIENT_MESSAGE_RATE_LIMITS,
   /** M6.2 (travel.ts). */
   ...TRAVEL_CLIENT_MESSAGE_RATE_LIMITS,
+  /** M6 (npc.ts). */
+  ...NPC_CLIENT_MESSAGE_RATE_LIMITS,
 } as const satisfies Record<ClientMessageType, number>;

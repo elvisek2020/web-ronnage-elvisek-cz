@@ -24,7 +24,7 @@ export interface OccluderRect {
  * (M4.13), the minimap ring and plinth, the chat,
  * the guide card, the vitals row, the action bar and its window buttons, the cast bar, the XP bar,
  * the run / ping row, the version label, the event and maintenance banners and the waystone panel
- * (M6.2).
+ * (M6.2), the dialogue and trade windows (M6).
  */
 export const HUD_OCCLUDER_SELECTOR = [
   '.hud__panel:not(.hud__info--off)',
@@ -44,6 +44,8 @@ export const HUD_OCCLUDER_SELECTOR = [
   '.event-banner',
   '.maintenance-banner',
   '.travel-panel',
+  '.npc-dialogue',
+  '.shop-window',
 ].join(', ');
 
 /** Do two rectangles overlap (shared edges do not count)? */

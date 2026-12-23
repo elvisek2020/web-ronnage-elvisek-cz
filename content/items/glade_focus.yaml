@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): glade gear (req 8), dropped tier, never for sale.
+id: item.glade_focus
+name_key: item.glade_focus.name
+type: armor
+slot: left_hand
+rarity: rare
+icon: focus_orb
+classes: [class.rune_mage]
+req_level: 8
+stats: { matk: 9, mdef: 4 }
+price: 430
+stackable: false
+enchantable: false

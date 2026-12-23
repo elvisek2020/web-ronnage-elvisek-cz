@@ -1,0 +1,14 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): highland gear (req 14), crafted tier, sold by shops.
+id: item.highland_shield
+name_key: item.highland_shield.name
+type: armor
+slot: left_hand
+rarity: uncommon
+icon: shield
+visual: asset.shield_heater
+classes: [class.warden]
+req_level: 14
+stats: { pdef: 22, mdef: 7 }
+price: 1890
+stackable: false
+enchantable: false

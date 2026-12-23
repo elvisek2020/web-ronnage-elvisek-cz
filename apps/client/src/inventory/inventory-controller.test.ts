@@ -271,3 +271,52 @@ describe('InventoryController M4.10 auto loot', () => {
     expect(s.journal).toEqual([]);
   });
 });
+
+describe('InventoryController M6 trades', () => {
+  const pieces = (item: string, qty: number) =>
+    `ui.loot.label_qty${JSON.stringify({ name: `${item}.name`, qty })}`;
+  const gold = (count: number) => `currency.gold.amount${JSON.stringify({ count })}`;
+
+  it('a purchase is one Deník line with its price: no toast, no pickup sound', () => {
+    const s = setup();
+    s.controller.onInventoryDelta({
+      revision: 2,
+      reason: 'shop_buy',
+      upserted: [{ ...draught, qty: 5 }],
+      removed: [],
+      currency: 2,
+      gained: [{ itemId: 'item.test_draught', qty: 2 }],
+    });
+    expect(s.toasts).toEqual([]);
+    expect(s.sounds.pickup).not.toHaveBeenCalled();
+    expect(s.journal).toEqual([
+      {
+        i18nKey: 'ui.shop.journal_buy',
+        params: { items: pieces('item.test_draught', 2), amount: gold(8) },
+      },
+    ]);
+  });
+
+  it('a sale names what left the bag, whole stacks and parts', () => {
+    const s = setup();
+    const cap = { slot: 'bag:1', instanceId: id(7), itemId: 'item.test_cap', qty: 1 };
+    s.controller.onInventory({ revision: 1, bagSlots: 40, currency: 10, items: [draught, cap] });
+    s.controller.onInventoryDelta({
+      revision: 2,
+      reason: 'shop_sell',
+      upserted: [{ ...draught, qty: 1 }],
+      removed: ['bag:1'],
+      currency: 32,
+    });
+    expect(s.journal).toEqual([
+      {
+        i18nKey: 'ui.shop.journal_sell',
+        params: {
+          items: `item.test_cap.name, ${pieces('item.test_draught', 2)}`,
+          amount: gold(22),
+        },
+      },
+    ]);
+    expect(s.toasts).toEqual([]);
+  });
+});

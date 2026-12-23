@@ -33,9 +33,10 @@ import {
   type InventorySnapshot,
   type LedgerEntry,
 } from '@ronnage/shared';
-import { and, asc, desc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, ne, sql } from 'drizzle-orm';
 import type {
   CommitFailure,
+  EconomyItem,
   InventoryAdminRepository,
   InventoryApplyResult,
   InventoryCharacterRef,
@@ -395,12 +396,17 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
       };
     },
 
-    async ledger(characterId, limit) {
+    async ledger(characterId, limit, reason) {
       if (!isUuid(characterId)) return [];
       const rows = await db
         .select()
         .from(itemLedger)
-        .where(eq(itemLedger.characterId, characterId))
+        .where(
+          and(
+            eq(itemLedger.characterId, characterId),
+            reason === undefined ? undefined : eq(itemLedger.reason, reason),
+          ),
+        )
         .orderBy(desc(itemLedger.id))
         .limit(clampLedgerLimit(limit));
       return rows.map((row): LedgerRecord => ({
@@ -418,6 +424,59 @@ export function createInventoryAdminRepository(db: Db): InventoryAdminRepository
         sourceRef: row.sourceRef,
         createdAt: row.createdAt,
       }));
+    },
+
+    async economy(since) {
+      const recent = gte(itemLedger.createdAt, since);
+      const flowRows = await db
+        .select({
+          reason: itemLedger.reason,
+          in: sql<string>`coalesce(sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} > 0), 0)`,
+          out: sql<string>`coalesce(-sum(${itemLedger.currencyDelta}) filter (where ${itemLedger.currencyDelta} < 0), 0)`,
+          transactions: sql<string>`count(distinct ${itemLedger.txId})`,
+        })
+        .from(itemLedger)
+        .where(and(recent, ne(itemLedger.currencyDelta, 0)))
+        .groupBy(itemLedger.reason)
+        .orderBy(asc(itemLedger.reason));
+      const itemRows = await db
+        .select({
+          reason: itemLedger.reason,
+          itemId: itemLedger.itemId,
+          qty: sql<string>`sum(abs(${itemLedger.qtyDelta}))`,
+          transactions: sql<string>`count(distinct ${itemLedger.txId})`,
+        })
+        .from(itemLedger)
+        .where(
+          and(
+            recent,
+            inArray(itemLedger.reason, ['shop_buy', 'shop_sell', 'shop_buyback']),
+            ne(itemLedger.qtyDelta, 0),
+          ),
+        )
+        .groupBy(itemLedger.reason, itemLedger.itemId)
+        .orderBy(asc(itemLedger.reason), asc(itemLedger.itemId));
+      return {
+        flows: flowRows.map((row) => ({
+          reason: row.reason,
+          in: toNumber(row.in),
+          out: toNumber(row.out),
+          transactions: toNumber(row.transactions),
+        })),
+        items: itemRows.flatMap((row) =>
+          row.itemId === null
+            ? []
+            : [
+                {
+                  // The WHERE clause admits these three only.
+                  reason: row.reason as EconomyItem['reason'],
+                  itemId: row.itemId,
+                  qty: toNumber(row.qty),
+                  transactions: toNumber(row.transactions),
+                },
+              ],
+        ),
+      };
     },
 
     async verify(characterId) {

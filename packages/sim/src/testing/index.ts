@@ -176,6 +176,8 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
     zones: {},
     classes: {},
     shops: {},
+    npcs: {},
+    dialogues: {},
     maps: {},
     balance: {
       xp_curve: { base: 100, exponent: 2, max_level: 10 },
@@ -236,6 +238,15 @@ export function createTestContent(overrides: Partial<ContentBundle> = {}): Conte
       },
       // M7 (ADR 0031): as in content/balance.yaml at design time.
       skills: TEST_SKILL_RULES,
+      // M6 (ADR 0049, ADR 0050): as in content/balance.yaml at design time.
+      npc: { talk_range_m: 2.5, approach_max_m: 40, leave_range_m: 6, prompt_range_m: 5 },
+      shop: {
+        sell_factor: { material: 1, weapon: 0.2, armor: 0.2, consumable: 0.25 },
+        max_buy_qty: 99,
+        buyback_slots: 10,
+        buyback_keep_s: 900,
+        confirm_price_share: 0.5,
+      },
     },
     appearance: TEST_APPEARANCE_CATALOG,
     assets: TEST_ASSET_MANIFEST,
@@ -571,3 +582,18 @@ export {
   WORLD_TEST_ZONE_ID,
   type WorldTestOptions,
 } from './world-fixture';
+
+// M6: people, dialogues and a shop for the `npc` / `shop` scenarios and the server room tests.
+export {
+  TEST_DIALOGUES,
+  TEST_KEEPER_AT,
+  TEST_KEEPER_ID,
+  TEST_NPCS,
+  TEST_SHOP,
+  TEST_SHOP_ID,
+  TEST_TRADE_ITEMS,
+  TEST_TRADER_AT,
+  TEST_TRADER_ID,
+  withTestPeople,
+  type TestPeopleOptions,
+} from './npc-fixture';

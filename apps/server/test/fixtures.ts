@@ -128,6 +128,15 @@ export const TEST_BALANCE: ContentBundle['balance'] = {
     interrupt_on_damage: false,
     hotbar_slots: 5,
   },
+  // M6 (ADR 0049, ADR 0050): as in content/balance.yaml at design time.
+  npc: { talk_range_m: 2.5, approach_max_m: 40, leave_range_m: 6, prompt_range_m: 5 },
+  shop: {
+    sell_factor: { material: 1, weapon: 0.2, armor: 0.2, consumable: 0.25 },
+    max_buy_qty: 99,
+    buyback_slots: 10,
+    buyback_keep_s: 900,
+    confirm_price_share: 0.5,
+  },
 };
 
 /**
@@ -283,6 +292,8 @@ export function emptyContent(): ContentBundle {
     zones: {},
     classes: {},
     shops: {},
+    npcs: {},
+    dialogues: {},
     maps: {},
     balance: TEST_BALANCE,
     appearance: TEST_APPEARANCE,

@@ -35,6 +35,8 @@ export interface AtlasLabel {
   minZoom: number;
   /** Respawn point in this town. */
   respawn: boolean;
+  /** North edge of the place (m): a town's name moves there while the people inside are shown. */
+  topZ: number;
 }
 
 /**
@@ -59,6 +61,7 @@ export function atlasLabels(
       levelRange: area.levelRange,
       minZoom,
       respawn: respawnAreas.has(area.id),
+      topZ: rect.z,
     });
   };
   for (const area of zone.areas) if (isRegionArea(area)) push(area, 'region', 1);
@@ -466,4 +469,34 @@ export function scaleBarMetres(scalePxPerM: number, targetPx = 110): number {
   let best = steps[0] as number;
   for (const step of steps) if (Math.abs(step - raw) < Math.abs(best - raw)) best = step;
   return best;
+}
+
+/** M6: people are drawn from this zoom on; in the whole view a town would be one heap of discs. */
+export const PERSON_MIN_ZOOM = 2;
+/** M6: people this close to a waystone are listed with it (m, the reach of `npc_interact`). */
+export const STONE_PEOPLE_M = 40;
+
+/** M6: the `count` most frequent roles among the people, for the legend: the marks the map really has. */
+export function commonRoles<Role extends string>(
+  people: readonly { readonly role: Role }[],
+  count: number,
+): Role[] {
+  const seen = new Map<Role, number>();
+  for (const { role } of people) seen.set(role, (seen.get(role) ?? 0) + 1);
+  return [...seen]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, count)
+    .map(([role]) => role);
+}
+
+/** M6: who can be found at a waystone, nearest first. */
+export function peopleAt<P extends { readonly x: number; readonly z: number }>(
+  people: readonly P[],
+  stone: { readonly x: number; readonly z: number },
+): P[] {
+  return people
+    .map((person) => ({ person, d: Math.hypot(person.x - stone.x, person.z - stone.z) }))
+    .filter(({ d }) => d <= STONE_PEOPLE_M)
+    .sort((a, b) => a.d - b.d)
+    .map(({ person }) => person);
 }

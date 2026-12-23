@@ -8,7 +8,8 @@
  * delays its steering traffic like `?lag=` in the client). M4.7: with `--chat` the bot says lines in
  * Okolí through ChatController. M5: with `--loot` the bot picks up drops after its kills through
  * LootController and tracks its inventory revision. M7: with `--skills` the bot uses its first
- * known damage skill on its auto-attack target through SkillController. `start` never throws:
+ * known damage skill on its auto-attack target through SkillController. M6: with `--shop` the bot
+ * talks to the nearest trader and trades about once a minute through ShopController. `start` never throws:
  * failures end up in `report`.
  */
 import { Client, type Room } from '@colyseus/sdk';
@@ -32,10 +33,16 @@ import {
   type InventoryRejectedMessage,
   type LootRejectedMessage,
   type MoveRejectedMessage,
+  type NpcClosedMessage,
+  type NpcDialogueMessage,
+  type NpcRejectedMessage,
   type PathMessage,
   type RouteEndedMessage,
   type RunStateMessage,
   type SelfMessage,
+  type ShopBuybackListMessage,
+  type ShopOpenMessage,
+  type ShopRejectedMessage,
   type ServerMessageType,
   type SkillRejectedMessage,
   type SkillsMessage,
@@ -50,6 +57,7 @@ import { CombatController, type VisibleMob } from './combat';
 import { emptyLootCounters, LootController } from './loot';
 import { pickFarTarget, pickWalkTarget, type BotGrid, type Point, type Random } from './nav';
 import { countPathSpeed, emptySpeedCounters } from './run';
+import { ShopController, type ShopWorld } from './shop';
 import { SkillController, type SkillInfo } from './skills';
 import { isWallViolation, STEER_TIMING, SteerController, steerSpeedLimit } from './steer';
 import type { BotReport, VisibilitySample } from './summary';
@@ -102,6 +110,8 @@ export interface BotConfig {
    * instead of wandering; undefined = off.
    */
   farTargets?: (zoneId: string) => readonly Point[];
+  /** M6 `--shop` share: what this trading bot knows of the world; undefined = it never trades. */
+  shopWorld?: ShopWorld;
   random: Random;
   api: BotApi;
   /**
@@ -192,6 +202,13 @@ export const BOT_SERVER_MESSAGES = {
   // M4.15: staff test mode and long walks (`--far`).
   super_state: 'ignored',
   route_ended: 'handled',
+  // M6: dialogue and shops (ShopController of `--shop` bots)
+  npc_dialogue: 'handled',
+  npc_closed: 'handled',
+  npc_rejected: 'handled',
+  shop_open: 'handled',
+  shop_buyback_list: 'handled',
+  shop_rejected: 'handled',
 } as const satisfies Record<ServerMessageType, 'handled' | 'ignored'>;
 
 /** Server messages a bot does not use; registered as no-ops so the SDK does not warn. */
@@ -243,6 +260,10 @@ export class Bot {
   private readonly skills: SkillController | undefined;
   /** M6.2 `--spread`: the road route of this bot (clicking bots only). */
   private spread: SpreadRoute | undefined;
+  /** M6: trading bots only; the inventory that came before `ready` is kept for it. */
+  private shopper: ShopController | undefined;
+  private lastInventory: InventoryMessage | undefined;
+  private zoneId = '';
   private stopping = false;
 
   constructor(private readonly config: BotConfig) {
@@ -347,6 +368,14 @@ export class Bot {
       this.chat = new ChatController(config.random, config.chatPerMinute, Date.now(), config.index);
       this.report.chat = this.chat.counters;
       this.report.loot = this.looter.counters;
+      this.zoneId = zoneId;
+      if (config.shopWorld && !config.steer) {
+        this.shopper = new ShopController(config.shopWorld, config.random, Date.now(), (x, z) =>
+          pickWalkTarget(grid, { x, z }, config.random, { radiusM: 8, minDistanceM: 0 }),
+        );
+        this.report.shop = this.shopper.counters;
+        if (this.lastInventory) this.shopper.onInventory(this.lastInventory);
+      }
       this.report.joined = true;
       if (!this.stopping) {
         this.timer = setInterval(() => this.step(), BOT_TICK_MS);
@@ -372,6 +401,7 @@ export class Bot {
     room.onMessage('self', (message: SelfMessage) => {
       this.self = message.entityId;
       this.predictorStale = true;
+      this.shopper?.abort(Date.now());
       // M4.5: the run intent is not persisted; send it after every spawn, takeover, reconnect.
       if (this.config.run) room.send('set_run', { run: true });
       // M4.10: the auto-loot preference is not persisted either (default on: nothing to send).
@@ -414,6 +444,7 @@ export class Bot {
     room.onMessage('died', () => {
       this.spread?.restart();
       this.walker?.forgetGoal();
+      this.shopper?.abort(Date.now());
       if (this.combat) this.combat.onDied(Date.now());
       else this.report.combat.deaths++;
     });
@@ -443,10 +474,29 @@ export class Bot {
     });
     room.onMessage('inventory', (message: InventoryMessage) => {
       this.looter.onInventory(message.revision);
+      this.lastInventory = message;
+      this.shopper?.onInventory(message);
     });
     room.onMessage('inventory_delta', (message: InventoryDeltaMessage) => {
       this.looter.onDelta(message);
+      this.shopper?.onDelta(message);
     });
+    room.onMessage('npc_dialogue', (message: NpcDialogueMessage) =>
+      this.shopper?.onDialogue(message),
+    );
+    room.onMessage('npc_closed', (message: NpcClosedMessage) =>
+      this.shopper?.onClosed(Date.now(), message.reason),
+    );
+    room.onMessage('npc_rejected', (message: NpcRejectedMessage) =>
+      this.shopper?.onNpcRejected(Date.now(), message.reason),
+    );
+    room.onMessage('shop_open', (message: ShopOpenMessage) => this.shopper?.onShopOpen(message));
+    room.onMessage('shop_buyback_list', (message: ShopBuybackListMessage) =>
+      this.shopper?.onBuybackList(message),
+    );
+    room.onMessage('shop_rejected', (message: ShopRejectedMessage) =>
+      this.shopper?.onShopRejected(Date.now(), message.reason),
+    );
     room.onMessage('loot_rejected', (message: LootRejectedMessage) => {
       this.looter.onLootRejected(message.reason, message.auto === true);
     });
@@ -527,6 +577,17 @@ export class Bot {
     if (line) room.send('chat', { channel: 'say', text: line });
     // M4.15: the state patch of a death may arrive before `died`.
     if (own?.dead) this.walker.forgetGoal();
+    // M6: a shopping trip comes before fights, loot and wandering (never starts during a fight).
+    if (this.shopper && own) {
+      const free =
+        !own.dead &&
+        this.combat?.busy !== true &&
+        !this.looter.busy &&
+        this.skills?.holding(now) !== true;
+      const send = this.shopper.tick(now, this.zoneId, own, free);
+      if (send) room.send(send.type, send.payload);
+      if (this.shopper.busy) return;
+    }
     if (this.combat) {
       const action = this.combat.tick(
         now,

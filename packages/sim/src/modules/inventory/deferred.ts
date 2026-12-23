@@ -1,17 +1,22 @@
 /**
  * M4.10 (ADR 0035 §7, review correctness-1): player intents first. A player inventory command that
  * arrived while only the automatic loot pickup's BACKGROUND mutation was pending waits as
- * `DeferredIntent` (see `playerPrefix`) and runs here as soon as no mutation is pending.
+ * `DeferredIntent` (see `deferBehindBackground`) and runs here as soon as no mutation is pending.
+ * M6: commands of other modules wait the same way after `registerDeferrable`.
  */
 import type { Command, CommandHandler, SystemDef } from '../../core';
 import { destroyCommand, equipCommand, moveCommand, unequipCommand, useCommand } from './commands';
 import { DeferredIntent, PendingMutation } from './components';
+import { inventoryStateOf } from './state';
 
-const PLAYER_HANDLERS: ReadonlyMap<string, CommandHandler> = new Map(
-  [equipCommand, unequipCommand, moveCommand, destroyCommand, useCommand].map(
-    (handler) => [handler.type, handler as CommandHandler] as const,
-  ),
-);
+/** The bag commands that may wait; `subscribeInventory` registers them first. */
+export const INVENTORY_DEFERRABLE = [
+  equipCommand,
+  unequipCommand,
+  moveCommand,
+  destroyCommand,
+  useCommand,
+] as readonly CommandHandler[];
 
 /**
  * `inventory.resume_deferred` (phase `update`, order 19: before `loot.approach` (20) and
@@ -35,7 +40,7 @@ export const resumeDeferredSystem: SystemDef = {
       if (!world.exists(entity) || world.has(entity, PendingMutation)) continue;
       const intent = world.require(entity, DeferredIntent);
       world.remove(entity, DeferredIntent);
-      const handler = PLAYER_HANDLERS.get(intent.type);
+      const handler = inventoryStateOf(world).deferrable.get(intent.type);
       if (!handler) continue;
       const command: Command = { type: intent.type, actor: entity, payload: intent.payload };
       const result = handler.handle(command, ctx);

@@ -1,0 +1,125 @@
+/*
+ * M6 (docs/milestones/M6-UI.md §7): the plate above a person of the world (render/npc-plates.ts), in the
+ * CSS2D label layer outside `.hud`. Name, below it the role with its icon in cream tinted by the
+ * cloth of the role, on a dark band that fades out at both ends; above it the pill with the talk key.
+ */
+.nameplate.npc-plate {
+  --cloth: #876a20;
+  display: grid;
+  justify-items: center;
+  padding: 2px 16px 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, rgb(10 10 11 / 78%) 16% 84%, transparent);
+  color: #f7ebcb;
+  font-family: 'RonnAge Alegreya Sans', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.npc-plate--weaponsmith {
+  --cloth: #8a2f33;
+}
+
+.npc-plate--armourer {
+  --cloth: #41668f;
+}
+
+.npc-plate--quartermaster {
+  --cloth: #6a7079;
+}
+
+.npc-plate--alchemist {
+  --cloth: #527233;
+}
+
+.npc-plate--innkeeper {
+  --cloth: #a35a2c;
+}
+
+.npc-plate--trader {
+  --cloth: #7a5a80;
+}
+
+.npc-plate--keeper {
+  --cloth: #876a20;
+}
+
+.npc-plate__name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.npc-plate__role {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: #d8cfbd;
+  color: color-mix(in srgb, var(--cloth) 42%, #fff4dc);
+}
+
+.npc-plate__icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+
+.npc-plate--walking .npc-plate__name {
+  color: #ffe19a;
+}
+
+.nameplate.npc-plate--hover {
+  background: linear-gradient(90deg, transparent, rgb(62 47 22 / 92%) 16% 84%, transparent);
+  color: #fff6dc;
+}
+
+.npc-plate--hover .npc-plate__role {
+  color: #ffe9b8;
+}
+
+.npc-plate__head {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.npc-plate__prompt {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 3px 12px 3px 5px;
+  border: 1px solid #c29a4f;
+  border-radius: 15px;
+  background: rgb(12 12 13 / 90%);
+  color: #fff4d6;
+  font-size: 15px;
+  font-weight: 700;
+  text-shadow: none;
+}
+
+.npc-plate__key {
+  display: inline-grid;
+  box-sizing: border-box;
+  min-width: 23px;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid rgb(241 214 142 / 45%);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: #121212;
+  color: #e6c46f;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  place-items: center;
+}
+
+.npc-plate__prompt--bare {
+  padding-left: 12px;
+}
+
+/* A person under the pointer: talking is one click away. */
+.viewport--person canvas {
+  cursor: pointer;
+}

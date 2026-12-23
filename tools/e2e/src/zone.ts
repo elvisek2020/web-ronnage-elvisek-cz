@@ -70,6 +70,13 @@ import {
   type DiscoveryFoundMessage,
   type TravelRejectedMessage,
   type TravelStateMessage,
+  // M6 (npc.ts): dialogue and shops.
+  type NpcClosedMessage,
+  type NpcDialogueMessage,
+  type NpcRejectedMessage,
+  type ShopBuybackListMessage,
+  type ShopOpenMessage,
+  type ShopRejectedMessage,
 } from '@ronnage/protocol';
 import { E2eError, describeError, waitFor, withTimeout } from './assert';
 import { TIMEOUTS } from './config';
@@ -235,6 +242,15 @@ export class ZoneClient {
   readonly travelStates: { message: TravelStateMessage; atMs: number }[] = [];
   /** M6.2: `travel_rejected` answers to this client's `waystone_travel`. */
   readonly travelRejections: TravelRejectedMessage[] = [];
+  /** M6: every dialogue and shop message in arrival order (one list per type). */
+  readonly npc: {
+    dialogues: NpcDialogueMessage[];
+    closed: NpcClosedMessage[];
+    rejected: NpcRejectedMessage[];
+    shops: ShopOpenMessage[];
+    buybacks: ShopBuybackListMessage[];
+    refusals: ShopRejectedMessage[];
+  } = { dialogues: [], closed: [], rejected: [], shops: [], buybacks: [], refusals: [] };
   /** Close code once the room has left. */
   leftWith: number | undefined;
   private seq = 0;
@@ -422,6 +438,24 @@ export class ZoneClient {
     });
     room.onMessage('travel_rejected', (message: TravelRejectedMessage) => {
       this.travelRejections.push(message);
+    });
+    room.onMessage('npc_dialogue', (message: NpcDialogueMessage) => {
+      this.npc.dialogues.push(message);
+    });
+    room.onMessage('npc_closed', (message: NpcClosedMessage) => {
+      this.npc.closed.push(message);
+    });
+    room.onMessage('npc_rejected', (message: NpcRejectedMessage) => {
+      this.npc.rejected.push(message);
+    });
+    room.onMessage('shop_open', (message: ShopOpenMessage) => {
+      this.npc.shops.push(message);
+    });
+    room.onMessage('shop_buyback_list', (message: ShopBuybackListMessage) => {
+      this.npc.buybacks.push(message);
+    });
+    room.onMessage('shop_rejected', (message: ShopRejectedMessage) => {
+      this.npc.refusals.push(message);
     });
     room.onMessage('gm_player', (message: GmPlayerMessage) => {
       this.gmPlayers.push(message);
@@ -653,6 +687,30 @@ export class ZoneClient {
     this.seq = (this.seq + 1) >>> 0;
     this.room.send('waystone_travel', { to, seq: this.seq });
     return this.seq;
+  }
+
+  /** M6: `npc_interact` with a fresh `seq` from the movement counter; returns it. */
+  npcInteract(npcId: string): number {
+    this.seq = (this.seq + 1) >>> 0;
+    this.room.send('npc_interact', { npcId, seq: this.seq });
+    return this.seq;
+  }
+
+  /** M6: `npc_choose` and the three trades (`shop_buy`, `shop_sell`, `shop_buyback`). */
+  npcChoose(npcId: string, node: string, option: string): void {
+    this.room.send('npc_choose', { npcId, node, option });
+  }
+
+  shopBuy(npcId: string, itemId: string, qty: number, total: number): void {
+    this.room.send('shop_buy', { npcId, itemId, qty, total });
+  }
+
+  shopSell(npcId: string, lines: { instanceId: string; qty: number }[], total: number): void {
+    this.room.send('shop_sell', { npcId, lines, total });
+  }
+
+  shopBuyback(npcId: string, entryId: string): void {
+    this.room.send('shop_buyback', { npcId, entryId });
   }
 
   /** Sends `target` (M3; null clears the selection). */

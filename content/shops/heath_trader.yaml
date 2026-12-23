@@ -1,0 +1,16 @@
+# M6 (ADR 0050, docs/milestones/M6.md §6.2): travelling trader of Návrší.
+# Stock is unlimited, its order has no meaning (the client sorts by usefulness).
+# Small posts charge 15 % more (`price_factor`).
+id: shop.heath_trader
+name_key: shop.heath_trader.name
+price_factor: 1.15
+stock:
+  - { item: item.healing_draught }
+  - { item: item.mana_tonic }
+  - { item: item.herb_tea }
+  - { item: item.guild_helm }
+  - { item: item.guild_cowl }
+  - { item: item.guild_armor }
+  - { item: item.guild_robe }
+  - { item: item.guild_shield }
+  - { item: item.guild_focus }

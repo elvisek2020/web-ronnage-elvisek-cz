@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): ridge gear (req 12), dropped tier, never for sale.
+id: item.ridge_boots
+name_key: item.ridge_boots.name
+type: armor
+slot: feet
+rarity: rare
+icon: boots
+req_level: 12
+stats: { pdef: 8, mdef: 4, max_hp: 15 }
+price: 840
+stackable: false
+enchantable: false

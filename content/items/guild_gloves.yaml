@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): guild gear (req 6), crafted tier, sold by shops.
+id: item.guild_gloves
+name_key: item.guild_gloves.name
+type: armor
+slot: hands
+rarity: uncommon
+icon: gloves
+req_level: 6
+stats: { pdef: 3, matk: 3, mdef: 2, atk_speed_pct: 3 }
+price: 240
+stackable: false
+enchantable: false

@@ -158,6 +158,7 @@ export async function processBody(
   });
   await optimize(doc, {
     keepLeaves: true,
+    simplifyError: p.simplify_error,
     ...(p.simplify !== undefined ? { simplifyRatio: p.simplify } : {}),
   });
   return { bytes: await writeGlb(doc) };
@@ -631,6 +632,38 @@ async function loadStaticSource(
   throw new Error(`unsupported model format: ${path}`);
 }
 
+type Rgb = [number, number, number];
+
+const luminance = ([r, g, b]: Rgb): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+/** M6: vertex colours moved from one palette to another (recipe option `palette`, linear RGB). */
+export function repaint(doc: Document, palette: readonly { from: Rgb; to: Rgb }[]): void {
+  if (palette.length === 0) return;
+  const tone = (color: Rgb): Rgb => {
+    const peak = Math.max(...color, 1e-4);
+    return [color[0] / peak, color[1] / peak, color[2] / peak];
+  };
+  const entries = palette.map(({ from, to }) => ({ from, to, tone: tone(from) }));
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const colors = prim.getAttribute('COLOR_0');
+      if (!colors) continue;
+      const value: number[] = [];
+      for (let i = 0; i < colors.getCount(); i += 1) {
+        colors.getElement(i, value);
+        const color: Rgb = [value[0] ?? 0, value[1] ?? 0, value[2] ?? 0];
+        const own = tone(color);
+        const distance = (other: Rgb) =>
+          (own[0] - other[0]) ** 2 + (own[1] - other[1]) ** 2 + (own[2] - other[2]) ** 2;
+        const nearest = entries.reduce((a, b) => (distance(b.tone) < distance(a.tone) ? b : a));
+        const light = luminance(color) / Math.max(luminance(nearest.from), 1e-4);
+        nearest.to.forEach((channel, k) => (value[k] = Math.min(channel * light, 1)));
+        colors.setElement(i, value);
+      }
+    }
+  }
+}
+
 export async function processStatic(
   source: PackSource,
   p: ProcessOf<'static'>,
@@ -645,6 +678,10 @@ export async function processStatic(
   if (p.bake_texture) {
     const mean = p.bake_color !== undefined ? hexToRgb(p.bake_color) : undefined;
     await bakeTextureToVertices(doc, p.vertex_shade, mean);
+    repaint(
+      doc,
+      p.palette.map(({ from, to }) => ({ from: srgbHexToLinear(from), to: srgbHexToLinear(to) })),
+    );
   }
   if (p.vertex_colors) bakeColorsToVertices(doc);
   if (p.alpha_cutoff !== undefined) {

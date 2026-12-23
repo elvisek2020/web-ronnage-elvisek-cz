@@ -217,9 +217,9 @@ describe('ZoneSchema', () => {
     const outside = {
       ...zone,
       spawn_point: { x: 101, z: 0 },
-      npcs: [{ name_key: 'npc.vesna.name', position: { x: 1, z: -1 } }],
+      npcs: [{ npc: 'npc.vesna', x: 1, z: -1, face: { x: 1, z: 1 } }],
     };
-    expect(issuePaths(ZoneSchema.safeParse(outside))).toEqual(['spawn_point', 'npcs.0.position']);
+    expect(issuePaths(ZoneSchema.safeParse(outside))).toEqual(['spawn_point', 'npcs.0']);
   });
 });
 

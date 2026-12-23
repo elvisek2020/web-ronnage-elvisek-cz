@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): lakeside gear (req 10), crafted tier, sold by shops.
+id: item.lakeside_leggings
+name_key: item.lakeside_leggings.name
+type: armor
+slot: legs
+rarity: uncommon
+icon: legs
+req_level: 10
+stats: { pdef: 8, mdef: 3 }
+price: 670
+stackable: false
+enchantable: false

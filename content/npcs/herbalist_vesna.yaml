@@ -1,0 +1,17 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.herbalist_vesna
+name_key: npc.herbalist_vesna.name
+role: alchemist
+role_key: npc.herbalist_vesna.role
+look:
+  outfit: peasant
+  color: '#6f9448'
+  legs: '#4d4a35'
+  wear:
+    - { piece: skirt, color: '#55703a' }
+  appearance:
+    { body: slender, skin: olive, hair: long, hair_color: ash, beard: none, outfit_color: moss }
+idle: stand
+kit: herbs
+dialogue: dialogue.herbalist_vesna
+shop: shop.lipovec_potions

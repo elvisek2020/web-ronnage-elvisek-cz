@@ -21,6 +21,7 @@ describe('parseLoadtestArgs', () => {
       maxDesyncM: 0.5,
       chatPerMinute: 0,
       skillShare: 0,
+      shopShare: 0,
       spread: false,
       far: false,
       mailSinkUrl: 'http://127.0.0.1:8025',
@@ -92,6 +93,7 @@ describe('parseLoadtestArgs', () => {
       maxDesyncM: 0.25,
       chatPerMinute: 4,
       skillShare: 0.5,
+      shopShare: 0,
       spread: false,
       far: false,
       mailSinkUrl: 'http://127.0.0.1:18025',
@@ -212,5 +214,13 @@ describe('--far (M4.15)', () => {
   it('is off by default', () => {
     expect(parseLoadtestArgs([]).far).toBe(false);
     expect(parseLoadtestArgs(['--', '--far', '--run', '1']).far).toBe(true);
+  });
+});
+
+describe('--shop (M6)', () => {
+  it('is a share, off by default', () => {
+    expect(parseLoadtestArgs([]).shopShare).toBe(0);
+    expect(parseLoadtestArgs(['--shop', '0.2']).shopShare).toBe(0.2);
+    expect(() => parseLoadtestArgs(['--shop', '2'])).toThrow(/--shop/);
   });
 });

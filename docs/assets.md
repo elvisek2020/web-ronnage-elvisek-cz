@@ -28,7 +28,7 @@ pnpm assets:build      # jen lokálně, potřebuje assets/vendor; přepíše vý
 pnpm assets:build -- --only asset.tree_oak_1,asset.staff   # jen vybrané recepty
 pnpm assets:check      # CI (součást pnpm check): soubory ↔ manifest, bez assets/vendor, < 1 s
 pnpm assets:credits    # znovu vygeneruje CREDITS.md z content/assets.yaml
-pnpm assets:icons -- --from <složka s PNG> --kind item|skill   # malované ikony (viz níže), bez assets/vendor
+pnpm assets:icons -- --from <složka s PNG> --kind item|skill|portrait   # malované obrázky (viz níže), bez assets/vendor
 ```
 
 Rozbalování: archivy jsou **nedůvěryhodná data**. Pipeline čte zip přímo (yauzl) do paměti,
@@ -90,7 +90,14 @@ Zdrojové PNG v repozitáři nejsou. Balíček `ronnage_painted_icons` má v `pa
 projektu místo stažení) a licenci `LicenseRef-RonnAge` (práva vyhrazena, jen pro `own: true`): nemá `vendor`, jeho důkaz `content/licenses/ronnage-painted-icons.txt` se píše
 ručně (jen seznam `sha256:` doplňuje příkaz) a `assets:build` ho nekopíruje ani nemaže. V titulcích je
 „Vlastní dílo projektu“ a jen počty souborů ve složkách. Recepty jsou `existing`, skupina `lazy`, tedy mimo
-první vstup. Stav M4.15: 84 ikon, 535 kB (62 předmětů, 16 dovedností a akcí, 6 pro rozhraní).
+první vstup. Stav M6: 147 ikon, 951 kB (125 předmětů, 16 dovedností a akcí, 6 pro rozhraní).
+
+**Malované portréty lidí (M6)** jdou stejnou cestou: `pnpm assets:icons -- --from <složka> --kind portrait`, jméno
+souboru = id bez předpony (`npc.smith_radim` → `smith_radim.png` → `asset.portrait_smith_radim`,
+`game/portraits/smith_radim.webp`), 480 × 640 px nebo větší ve stejném poměru, nejvýš 90 kB. Vlastní balíček
+`ronnage_painted_portraits`, taky `own: true` s `LicenseRef-RonnAge` (stejně jako `ronnage_window_textures`,
+povrchy oken). Klient je hledá podle id NPC (`npc/portraits.ts`), bez portrétu ukáže znak role.
+Stav: 20 portrétů, 1,3 MB.
 
 ## Typy receptů (`process.type`)
 
@@ -241,3 +248,21 @@ archivu; `CREDITS.md` jiný než `renderCredits(manifest)`; skinovaný mesh v GL
 - Blízké stromy mají kůru zjednodušenou na 30 % (svařené podle pozice): les má o ~60 %
   méně trojúhelníků a první vstup klesl o ~650 kB.
 - Maska oděvu stojí 4 B na vrchol (glTF zarovnává atributy na 4 B, uint8 by nebyl menší).
+
+## Rozhodnutí pipeline (M6)
+
+- Vše nové je ve skupině `region` nebo `lazy`, první vstup se nezměnil (4,26 MB).
+- **Klipy lidí** `asset.anim_npc_1` (mluvení, gesto) a `asset.anim_npc_2` (založené ruce, lucerna, kývnutí)
+  z týchž knihoven a s týmiž pravidly jako `anim_ual1` / `anim_ual2`.
+- **Výbava do ruky** z Medieval Weapons (sekera, meč, válečné kladivo, oštěp, dva štíty) jako palcát: OBJ,
+  barvy ve vrcholech, počátek v místě úchopu. Kladivo má 86 kB (rozpočet 90 kB): plošné stínování se
+  zjednodušit nedá, rozdělení vrcholů ho naopak zvětší. `asset.staff_walk` je násada oštěpu bez hrotu,
+  počátek **u paty** (stojí na zemi vedle ruky). `asset.staff_rune` je hůl KayKit přebarvená volbou
+  `palette` (static, s `bake_texture`): každý vrchol dostane barvu `to` podle nejbližšího odstínu `from`
+  a svůj jas si nechá.
+- **`*_lite`** (hlavy a dlouhé vlasy, asi třetina trojúhelníků, textury 256 a 128 px): jen pro lidi světa,
+  klient je najde podle přípony. Hráč se v lobby a v okně postavy kreslí plnými modely.
+- **Pracoviště** `asset.kit_*` z Fantasy Props: textury do barev vrcholů, aby šly sloučit do jednoho meshe.
+- **Povrchy oken** `asset.ui_iron_plate`, `ui_leaf_paper`, `ui_leaf_edge`: vlastní šum s pevným semínkem
+  (balíček `ronnage_window_textures`), klient je předá CSS přes `assetUrl`.
+- **Mince** `asset.ui_coins_1–3`: OGG převedené na AAC (`afconvert`), Safari je přehraje vždy.

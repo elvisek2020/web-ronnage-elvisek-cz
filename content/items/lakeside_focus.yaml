@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): lakeside gear (req 10), crafted tier, sold by shops.
+id: item.lakeside_focus
+name_key: item.lakeside_focus.name
+type: armor
+slot: left_hand
+rarity: uncommon
+icon: focus_orb
+classes: [class.rune_mage]
+req_level: 10
+stats: { matk: 11, mdef: 5 }
+price: 630
+stackable: false
+enchantable: false

@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): lakeside gear (req 10), crafted tier, sold by shops.
+id: item.lakeside_gloves
+name_key: item.lakeside_gloves.name
+type: armor
+slot: hands
+rarity: uncommon
+icon: gloves
+req_level: 10
+stats: { pdef: 5, matk: 5, mdef: 4, atk_speed_pct: 4 }
+price: 530
+stackable: false
+enchantable: false

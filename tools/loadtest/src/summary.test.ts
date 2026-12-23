@@ -1,3 +1,4 @@
+import { emptyShopCounters } from './shop';
 import { describe, expect, it } from 'vitest';
 import { emptyLootCounters } from './loot';
 import { emptySteerCounters, type SteerCounters } from './steer';
@@ -498,5 +499,19 @@ describe('long walks (M4.15 --far)', () => {
       'long walks: none started',
     ]);
     expect(verdict(far({ rejected: { busy: 2 } }), { assertAoi: false })).toEqual([]);
+  });
+});
+
+describe('--shop (M6)', () => {
+  it('sums trading bots only and puts their problems into the verdict', () => {
+    const shop = { ...emptyShopCounters(), trips: 2, sold: 1, shopRejected: { failed: 1 } };
+    const extra = { tickP99Ms: null, durationS: 10 };
+    expect(summarize([report()], [], extra).shop).toBeUndefined();
+    const summary = summarize([report(), report({ shop }), report({ shop })], [], extra);
+    expect(summary.shop).toMatchObject({ bots: 2, trips: 4, sold: 2 });
+    expect(verdict(summary, { assertAoi: false })).toEqual([
+      'shop: unexpected refusals (failed 2)',
+    ]);
+    expect(formatSummary(summary).join('\n')).toMatch(/shop: 2\/3 bots, 4 trips/);
   });
 });

@@ -467,6 +467,132 @@ packs:
         sha256: 5d05111a23f5574ee275344c995ef711592bfc70507f1377ca1a50b1facc62a0
       - file: items/worn_boots.png
         sha256: 1bf6d1522c3b12442cc453d6454ab4fcc74ca03b67dee9a82c6cf5335e26d8a5
+      - file: items2/ashen_boots.png
+        sha256: dd4b2525ae530f2698bf14b68c29e052d6d17281c645a91e85156425f49613ea
+      - file: items2/ashen_cowl.png
+        sha256: 1ae31f85e98d1f21f05a83a5db4284527fc540fca6802f88459cd6754fe12a80
+      - file: items2/ashen_focus.png
+        sha256: c24c201db0581f93a951092c5aa156f6cfe3e7c46222e372a0be46e5734e24e0
+      - file: items2/ashen_gloves.png
+        sha256: dd51b1a264fc9e05626df348eb2fc3292b49792e47cacac93411352f878b99e9
+      - file: items2/ashen_robe.png
+        sha256: 1835123e66f8f3f850c989a2807c186e5b75a7bca3adcfc7189f75dc17370fbd
+      - file: items2/beacon_armor.png
+        sha256: 26b121553650fb9c0fb3a99f3a4fef1253df45e5f3bc317545606455932e2383
+      - file: items2/beacon_boots.png
+        sha256: 2444f64ac2624a313e5a1f42ca56b29a8f67d8aa31410d42769ede709210d66f
+      - file: items2/beacon_cowl.png
+        sha256: 3dbfc3b5ac5ff482ddaee097657c20ea911b2d28c5a428b741fafb7110ffa0cf
+      - file: items2/beacon_focus.png
+        sha256: 33e3df94096e28337d9a812f0b4a74816bb60894b09d6e0761a6addd823f3bed
+      - file: items2/beacon_gloves.png
+        sha256: 24825e2a11cfde373583c8a05cc2eb2219ae088c4c95601ef8ef57946172c4a7
+      - file: items2/beacon_hammer.png
+        sha256: ab2d01fec80238e87ebab3da1570d217b65f17a90ce41c69f062be95570ac190
+      - file: items2/beacon_helm.png
+        sha256: eca2a6f739287a53b0e09d39d4aca07f396a615ecf839715ab15c2813b2e8665
+      - file: items2/beacon_leggings.png
+        sha256: 89cdb5120d892efd236f9c86774a4018606915623ccbbad397685d43e43cb7a2
+      - file: items2/beacon_robe.png
+        sha256: 2ebdbf7dbdb5d0139ba378615af986df887268891406b13a142404879dbffe83
+      - file: items2/beacon_shield.png
+        sha256: c77adab6291825a16300a1df71a364268e9fe89fe851e0c7f1bb97ef89baf369
+      - file: items2/beacon_staff.png
+        sha256: 609078c8247ea2f63fd9f91814b3b13409aeffc16468fabbe8cdc9aa58d8bfe2
+      - file: items2/glade_boots.png
+        sha256: b2826527a764b2aed43792183b49b8ec349c16b10f255b549c78c83d2fa361bd
+      - file: items2/glade_focus.png
+        sha256: e80468793c6f182762fc61f3ae7fcf7feee0b40d77cfc655e8bb830ca6420299
+      - file: items2/glade_gloves.png
+        sha256: c7f2488bce5d215f40307baee293c58c22a0c9d5d02f94a1ac9360fcee776a8b
+      - file: items2/grand_healing_draught.png
+        sha256: 8e68264ecd2d3dcf2711a3b82b1b462a97c1be65dd6376f0a8b43e86426858d0
+      - file: items2/grand_mana_tonic.png
+        sha256: 52ab37e6a3a963d91e55ff0d9e00d799e7da2adb1cfa14b4ab4e4d0c2a41ed6d
+      - file: items2/guild_armor.png
+        sha256: 97691fb1f7189c638b7838c5c1a86030a6226f9b591ac7e1fb3c6ca13bf625a9
+      - file: items2/guild_boots.png
+        sha256: 414cad0878b58a5371842e1d866bc301b08ece39b4b06e71a8fa1281a1a6889b
+      - file: items2/guild_cowl.png
+        sha256: b223672f33a7191f133a656955dded762f84b04d7d825f28bd44d49a5295624c
+      - file: items2/guild_focus.png
+        sha256: 23ced637f261433d6c3dc9cc4760b4b7ff5307b9da4b01ac3e763affbeeb818a
+      - file: items2/guild_gloves.png
+        sha256: 01d55c9dad9f36f0cac29bf00a5a4b47d23df8e7b3a4fc6a89f5251857b92b95
+      - file: items2/guild_helm.png
+        sha256: 0a8db8756d1cce72bc2254a5ed85f43f2017b762c77ec957f77be96ee422cb18
+      - file: items2/guild_leggings.png
+        sha256: baef162d121b15aa244113b8e541eb14a940a5e33799b979d612cbeb3d664fa4
+      - file: items2/guild_mace.png
+        sha256: aacdc82e41a7de7f9c7a3085e3c0f23bd6faf246fb3d546e48fdd3516a15fc7e
+      - file: items2/guild_robe.png
+        sha256: 417f6013aba3696fc193c2b38aab56b22202a3ae19a27847c382c21a71d148b3
+      - file: items2/guild_shield.png
+        sha256: ef9dcd5128ee4ac3c4f5861244d5e4d2798147a078e8f2bb05da8b8c960693fb
+      - file: items2/guild_staff.png
+        sha256: 8cd4099884f857c762643cbfb918b8fba1bb66a3cd1fae901b8bbc4f409f99f9
+      - file: items2/herb_tea.png
+        sha256: ba226796366e4a87b5a6094f75398991c18908c376ace64030b84af5dcaee1ce
+      - file: items2/hide_gloves.png
+        sha256: 8079ed00d7d20aca8517b0254736b0df0cc9f57788654209d1ac8d61e8649888
+      - file: items2/highland_armor.png
+        sha256: b8ba4d3356e8f6577498dd6e0a74b7f8c1a977b931aa0f58a584964003104730
+      - file: items2/highland_boots.png
+        sha256: 3d8a36fd7a37739812f13e32bd6603786e1a5222b5ccea24c0714533fa0613fd
+      - file: items2/highland_cowl.png
+        sha256: 85f9c66bb7a7943a889fa0f330d77c519a2b550d3044ce4e372d525e56213427
+      - file: items2/highland_focus.png
+        sha256: 0927ef60edb65a4818130fec20a21d514aea0c2861caac4da197e34f41a03f32
+      - file: items2/highland_gloves.png
+        sha256: 5378b649157274c21010c2fc9feaebe298ebc4e0c3e0baa4a81842369dff5558
+      - file: items2/highland_helm.png
+        sha256: c14286bc6d344c379ed571a565fb47866be5f174bd9c7588ca284628108a4563
+      - file: items2/highland_leggings.png
+        sha256: aa2d454b01fd14324ec029e0bdf4121c7ff3a3ee4b20cbd89360a6532b3f070b
+      - file: items2/highland_robe.png
+        sha256: cfd6dde5187a213af45556ffa8134ff7619571bd85931e3b4c0130b302e32d27
+      - file: items2/highland_shield.png
+        sha256: ef1629ea9818f77a14c5552cf96d11b85acf481e324101f2b4ef3c88d8755150
+      - file: items2/highland_staff.png
+        sha256: 3d699973a2ae06004d68bf86f8dbdf07e54c12db95dda5d8587852acefab9475
+      - file: items2/highland_sword.png
+        sha256: ee560d506472d4efec2ab1559f9c8aedde8f985f62e67e7e31a8467de7b85f4d
+      - file: items2/lakeside_armor.png
+        sha256: 37f3722db98465f12425ebfc75ea6d5ff5145009a3205d12a4aa11faffee1dfe
+      - file: items2/lakeside_axe.png
+        sha256: 664e9bc5778f403bc4ba64eb3ee2606794bf2e61ad27a2c37f73900e428546d2
+      - file: items2/lakeside_boots.png
+        sha256: 370d9a1ea051e9cf68573436cd10d8f4db44fab925fc1126f89967239214fb96
+      - file: items2/lakeside_cowl.png
+        sha256: 1663a900131febb3884bc11e5b5d9c93da85b6ab8f69bfa8b30d0416fd7f8c07
+      - file: items2/lakeside_focus.png
+        sha256: 015b9e5bf0aba1cbe08523cce3838dbe7fbd11e5a52120d53ee43172b3643050
+      - file: items2/lakeside_gloves.png
+        sha256: 4e8bd53ed830ea68b8e9488e24a598ed8b342d8499dc87d4c46932f94e72cda2
+      - file: items2/lakeside_helm.png
+        sha256: 415b1477d5b2ae22ad823d7a60f8bed8f2da5cd5d95e1b29b3ca7ea29e600e54
+      - file: items2/lakeside_leggings.png
+        sha256: 9964f31a0dd013a3194a351624ab9a9ee614a675564ac9511261b784371de14e
+      - file: items2/lakeside_robe.png
+        sha256: b92d938bea3544540f84f3318fe1ed89d89c5e2ca7b799092239f634f2cde1d1
+      - file: items2/lakeside_shield.png
+        sha256: 395fe081d2d36dc3a881107d0c2ee9d7dd7eefa6816e26e25029758cc494cd05
+      - file: items2/lakeside_staff.png
+        sha256: b1ec580853d7fc014b7ae1f3747285a689f0d3183e8de30e377fce7b3a80bedd
+      - file: items2/ridge_boots.png
+        sha256: 30d33c1c7615a24c3b87b29623968ed457852c6b29da645c9e15151bbc236662
+      - file: items2/ridge_cowl.png
+        sha256: a37f655624ac9cd3ca6aa692641899cede1c5ada4486b224548e18f7e00e3528
+      - file: items2/ridge_focus.png
+        sha256: 428adaad077a8e6b4c1f0666e7231ae5e9215c0b6e5fb9ce1841b26df9a75c6b
+      - file: items2/ridge_gloves.png
+        sha256: d19f4f8554b4e80e78014b1162f65e5745e5e4c3f6a0ca4ebcd1c581a05c8762
+      - file: items2/ridge_robe.png
+        sha256: 29bbefa9ee80b02bac4982ec2507f419ba5f752cf03189f80d887ac93c7140cd
+      - file: items2/road_bread.png
+        sha256: 4e08d573d8359502061b012fe46240c0cb1adb0ce765fdfc9f0e694fefb4c1a5
+      - file: items2/willow_charm.png
+        sha256: 40131a1843bf4492bef98eea39528011780ebc667d92714fae4773f44440a479
       - file: skills/_attack_cast.png
         sha256: 08301681887d3dd49774642888136a26a4b74e2aface56fe9f536b42dd6612d6
       - file: skills/_attack_melee.png
@@ -500,6 +626,72 @@ packs:
       - file: skills/weaver_web.png
         sha256: 2f7447736378e773c07f18164dc672067d1651b12c9ada738c02a8b46761bdcb
     evidence: licenses/ronnage-painted-icons.txt
+    own: true
+  ronnage_painted_portraits:
+    title: Malované portréty obyvatel
+    author: RonnAge
+    url: https://openart.ai/
+    license: LicenseRef-RonnAge
+    license_quote: Own work of the RonnAge project, all rights reserved
+    downloaded: 2026-12-22
+    archives:
+      - file: portraits/alchemist_dorota.png
+        sha256: 5a20a12700d6574402658c640dd1a3efefe43b74caaab5cd446280c2cb56e992
+      - file: portraits/alchemist_oldrich.png
+        sha256: d27d641e8e4caffddce68e51d53c7baa70eb2b523bf50b1cf3f7f04f754f7962
+      - file: portraits/alchemist_radka.png
+        sha256: 17d6948ef816462eeb1e2042a5ed068e49958ca2a52c15473482b02478bbdd1e
+      - file: portraits/armourer_bozena.png
+        sha256: 13774729f205211a120a11f739d53824d2cb2ab3dae5048c3174abf01adcb85b
+      - file: portraits/armourer_ctibor.png
+        sha256: 99b8d7914a2a379f6da60bed7cf43c8939493f35750e565dd4b37392fa30621d
+      - file: portraits/armourer_johana.png
+        sha256: 3c50b874a14c0e40b70be3590cb40c5fcb850dcf87eb4a4f83e91313fa3d8c28
+      - file: portraits/chronicler_zdislav.png
+        sha256: 1c6bf4d151626b71d3f9599b6a1f363ce4af65f86ea86b7dd32789ff92f2f065
+      - file: portraits/herbalist_vesna.png
+        sha256: 8ee448e3030c73893be732012f9709a2269686e9ffc979979af5e0d1f63881ee
+      - file: portraits/innkeeper_hedvika.png
+        sha256: a6341c4946aca775c0d223624963281d25f4f224de0f5a125fe82534e3892151
+      - file: portraits/keeper_alzbeta.png
+        sha256: 104f1cd1da1047a505acfcd4343c09ef1617c64399688ff4bd5545bd8341e721
+      - file: portraits/mirewife_otylie.png
+        sha256: 385fc4ff2e46660dc64a22eec786194f8fad1e774b04c02de26c2a12a8de3cb0
+      - file: portraits/quartermaster_jitka.png
+        sha256: 8d6cd9cdefc0d1643a3495f404dd145003e47d73f34b2d0ba5ed7de4601f7c6f
+      - file: portraits/ranger_borek.png
+        sha256: 9694b800731663802076845ef55e24de5c197d1b2949598fdd52949cdcd8e0f2
+      - file: portraits/scout_vit.png
+        sha256: 74a2f58107b24c80548d315a9fe3ce9ecfd121dac254b957eaea3c398fe4ac2f
+      - file: portraits/shepherd_zdena.png
+        sha256: 64ece35f4be309b6fdfb21f0e7e76003034c46e0d7aa70545c93a81f725fcb1a
+      - file: portraits/smith_havel.png
+        sha256: 25aab61f87bd8c00bbb3a2eb31b016c047fd428f11d97473f2e19db7b86a2e86
+      - file: portraits/smith_radim.png
+        sha256: 2cc605e6f67572549f807eb4127fff0dd384a2e2b9dc58a83a8a43fd66af2008
+      - file: portraits/smith_tadeas.png
+        sha256: 332d184ec709b8ce3bc87295671250d74182243a8572d4828eae25c7e492a9c2
+      - file: portraits/warden_drahomira.png
+        sha256: a839eb6101938f0aa81675e268387d32214aa14626659d88e911daa4a96abbad
+      - file: portraits/woodcutter_jarmil.png
+        sha256: c8d9bcd2db1f18ee380e468da68cbeaa1e2d065ce0ff49154ff6ef7fdb4242f3
+    evidence: licenses/ronnage-painted-portraits.txt
+    own: true
+  ronnage_window_textures:
+    title: Povrchy oken rozhovoru a obchodu
+    author: RonnAge
+    url: https://github.com/elvisek2020/web-ronnage-elvisek-cz
+    license: LicenseRef-RonnAge
+    license_quote: Own work of the RonnAge project, all rights reserved
+    downloaded: 2026-12-22
+    archives:
+      - file: iron-plate.webp
+        sha256: cedc6f14977efad1028a91e953c826a8b1940917a37f83f394310af31be5b260
+      - file: leaf-edge.webp
+        sha256: 0de176413c7bd52645e9fc739648cb6c7aed80e115553fe86c171d81193f699c
+      - file: leaf-paper.webp
+        sha256: 541336560e6277ca693df900c2c992400b4a650aeb8d306933c7fb8bb1dcb406
+    evidence: licenses/ronnage-window-textures.txt
     own: true
   rubberduck_rpg_sfx:
     title: 80 CC0 RPG SFX
@@ -2136,6 +2328,407 @@ files:
     max_bytes: 160000
     group: region
     notes: stone curtain wall assembled from ruin wall panels with merlons (FBX pieces), 6 m long, weathered stone colours, flat simplified
+  asset.anim_npc_1:
+    file: game/animations/npc_1.glb
+    kind: animations
+    pack: quaternius_ual1
+    sources:
+      - Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb
+    sha256: 10074b4fac6d9554a092c10c0213fd420e1c21163dfb90f88ed22bb7b26037fe
+    bytes: 57532
+    max_bytes: 100000
+    group: region
+    clips:
+      - Idle_Talking_Loop
+      - Interact
+    notes: talking loop and one gesture for the people of the world, resampled, rotations as int16, no mesh
+  asset.anim_npc_2:
+    file: game/animations/npc_2.glb
+    kind: animations
+    pack: quaternius_ual2
+    sources:
+      - Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb
+    sha256: 9b8158ddeaef52cbd4941b6a049c3c156c6fe6e305891bfefb9a35bf55225f11
+    bytes: 53352
+    max_bytes: 100000
+    group: region
+    clips:
+      - Idle_FoldArms_Loop
+      - Idle_Lantern_Loop
+      - Yes
+    notes: folded arms, lantern and the nod for the people of the world, resampled, rotations as int16, no mesh
+  asset.body_sturdy_lite:
+    file: game/characters/body_sturdy_lite.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf
+      - Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png
+    sha256: 19abc3297a4e230ac3f14b4d8a3c523efeedb24d395df8ab74daf1a02159d7af
+    bytes: 68828
+    max_bytes: 90000
+    group: region
+    notes: head and neck as asset.body_sturdy, a third of the triangles, textures 256 and 64 px
+  asset.body_slender_lite:
+    file: game/characters/body_slender_lite.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf
+      - Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png
+    sha256: 1c32f1a8da558bd8dbb084f6d47d1e9dbde0f1ed9084b366e1b4a047b07a413f
+    bytes: 69412
+    max_bytes: 90000
+    group: region
+    notes: head and neck as asset.body_slender, a third of the triangles, textures 256 and 64 px
+  asset.hair_long_lite:
+    file: game/characters/hair_long_lite.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf
+    sha256: 58e9ee40e95e84a7c21c029f7eb71c53f23a5e9b7e31c813db0a6512327b99c3
+    bytes: 55456
+    max_bytes: 90000
+    group: region
+    notes: as asset.hair_long, simplified further, texture 128 px
+  asset.hair_buns_lite:
+    file: game/characters/hair_buns_lite.glb
+    kind: model
+    pack: quaternius_base_characters
+    sources:
+      - Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf
+    sha256: 2c264b086d93e1a490b8c40a70e85cf85ff3d4a4a2be79e8bfbea576e75c3ae0
+    bytes: 60200
+    max_bytes: 90000
+    group: region
+    notes: as asset.hair_buns, simplified further, texture 128 px
+  asset.weapon_axe:
+    file: game/gear/axe.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    sources:
+      - OBJ/Axe.obj
+      - OBJ/Axe.mtl
+    sha256: 6948c7ee2b1cd4953ded3c7bf1bf5a03617b6f332ff43d2b73a503be2dde82de
+    bytes: 45692
+    max_bytes: 80000
+    group: region
+    notes: converted from OBJ, 0.95 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)
+  asset.weapon_sword:
+    file: game/gear/sword.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    sources:
+      - OBJ/Sword.obj
+      - OBJ/Sword.mtl
+    sha256: cde33800fd2d0fbf8be7b6305383cc080a86d5c9735db80c3f4bb46c855cd0db
+    bytes: 34184
+    max_bytes: 80000
+    group: region
+    notes: converted from OBJ, 1 m long, grip at the origin, blade along +Y, colours as vertex colours (one draw call)
+  asset.weapon_war_hammer:
+    file: game/gear/war_hammer.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    sources:
+      - OBJ/Hammer_Double.obj
+      - OBJ/Hammer_Double.mtl
+    sha256: 172d0ec139927399e7cbaf5a28b601f0700924bb6886883f57641d1b46830fea
+    bytes: 85676
+    max_bytes: 90000
+    group: region
+    notes: converted from OBJ, 1.05 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)
+  asset.weapon_spear:
+    file: game/gear/spear.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    sources:
+      - OBJ/Spear.obj
+      - OBJ/Spear.mtl
+    sha256: 03398578bea8f949a307701729d99ba73b4723dc197bfbd9fbf5311e2321a444
+    bytes: 56660
+    max_bytes: 80000
+    group: region
+    notes: converted from OBJ, 2 m long, grip at the origin, shaft along +Y, colours as vertex colours (one draw call)
+  asset.shield_heater:
+    file: game/gear/shield_heater.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    sources:
+      - OBJ/Shield_Heater.obj
+      - OBJ/Shield_Heater.mtl
+    sha256: ed31f2a2b655bc30ba979d894c11d96c2742c786d4ea6150c27795b66719cce6
+    bytes: 73316
+    max_bytes: 80000
+    group: region
+    notes: converted from OBJ, 0.78 m high, grip at the back centre, face to +Z, field recoloured blue, colours as vertex colours (one draw call)
+  asset.shield_crest:
+    file: game/gear/shield_crest.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    sources:
+      - OBJ/Shield_Celtic_Golden.obj
+      - OBJ/Shield_Celtic_Golden.mtl
+    sha256: e1a391ebc3f21b6e156fa433b9040fa0d1def344977e8eb0bdfcdcba86c88c52
+    bytes: 36348
+    max_bytes: 80000
+    group: region
+    notes: converted from OBJ, 0.9 m high, grip at the back centre, face to +Z, wine field with gold, colours as vertex colours (one draw call)
+  asset.staff_walk:
+    file: game/gear/staff_walk.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    sources:
+      - OBJ/Spear.obj
+      - OBJ/Spear.mtl
+    sha256: 39e89eb40583d7e9ef1fb40c0af0034fe4d5cf3001134716951df9cae17c0ac2
+    bytes: 47980
+    max_bytes: 80000
+    group: region
+    notes: shaft of the spear alone (head dropped), 1.7 m long, origin at the foot, colours as vertex colours (one draw call)
+  asset.staff_rune:
+    file: game/gear/staff_rune.glb
+    kind: model
+    pack: kaykit_adventurers
+    sources:
+      - KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf
+    sha256: d2e740e5c2c12995c12877678235ffa3ee08721bc974e509df8897591fec2dd0
+    bytes: 13932
+    max_bytes: 40000
+    group: region
+    notes: staff of the pack in dark wood and bronze with a bright turquoise head, 1.75 m long, grip at the origin, texture baked into vertex colours
+  asset.ui_coins_1:
+    file: audio/ui/coins_1.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - item_coins_01.ogg
+    sha256: 4167d48c38d408db5ee5fef94e22c7d9af7a13db3bf2bbf0191de207d2ba875c
+    bytes: 6700
+    max_bytes: 20000
+    group: lazy
+    notes: OGG → AAC (Safari)
+  asset.ui_coins_2:
+    file: audio/ui/coins_2.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - item_coins_02.ogg
+    sha256: ee3a845d353043c6bcce8b31228cb55ffcc7f2ec759be458d65a7405ee507ac6
+    bytes: 8711
+    max_bytes: 20000
+    group: lazy
+    notes: OGG → AAC (Safari)
+  asset.ui_coins_3:
+    file: audio/ui/coins_3.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    sources:
+      - item_coins_03.ogg
+    sha256: bc4f5922e3017ff069d44eb564644542c808cdba2dd5aca50756b0f97a80affd
+    bytes: 7673
+    max_bytes: 20000
+    group: lazy
+    notes: OGG → AAC (Safari)
+  asset.ui_iron_plate:
+    file: game/ui/iron_plate.webp
+    kind: texture
+    pack: ronnage_window_textures
+    sources:
+      - iron-plate.webp
+    sha256: cedc6f14977efad1028a91e953c826a8b1940917a37f83f394310af31be5b260
+    bytes: 19502
+    max_bytes: 24000
+    group: lazy
+    notes: hammered iron of the window frame, 512 px, tiles
+  asset.ui_leaf_paper:
+    file: game/ui/leaf_paper.webp
+    kind: texture
+    pack: ronnage_window_textures
+    sources:
+      - leaf-paper.webp
+    sha256: 541336560e6277ca693df900c2c992400b4a650aeb8d306933c7fb8bb1dcb406
+    bytes: 4876
+    max_bytes: 8000
+    group: lazy
+    notes: linen of the lit leaf, 512 px, tiles
+  asset.ui_leaf_edge:
+    file: game/ui/leaf_edge.webp
+    kind: texture
+    pack: ronnage_window_textures
+    sources:
+      - leaf-edge.webp
+    sha256: 0de176413c7bd52645e9fc739648cb6c7aed80e115553fe86c171d81193f699c
+    bytes: 2330
+    max_bytes: 4000
+    group: lazy
+    notes: alpha mask of the torn edge, 320 px, 9-slice of 16 px
+  asset.kit_anvil:
+    file: game/town/kit_anvil.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Anvil_Log.gltf
+    sha256: c64479c822ee1c6b39dd8a6a5613f39ac55303a8c2f0d51e666627ca7e8d34bb
+    bytes: 43736
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_weapon_stand:
+    file: game/town/kit_weapon_stand.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/WeaponStand.gltf
+    sha256: 9426dfe27ea3f296da90d282c4379b1361f5082ff026940d704d4a2ddb8c60b8
+    bytes: 24364
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_whetstone:
+    file: game/town/kit_whetstone.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Whetstone.gltf
+    sha256: eeb1e7bbd30ee63b23f6c375b7ac617a7e81554b5a4d6b0ee7c66ced5471cf63
+    bytes: 24928
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_dummy:
+    file: game/town/kit_dummy.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Dummy.gltf
+    sha256: d973018f78ca7359450cde5e969309c925e87ac0da2f09eeb45ebd4fe8869be6
+    bytes: 24592
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_shield_wooden:
+    file: game/town/kit_shield_wooden.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Shield_Wooden.gltf
+    sha256: 61b2123de5a4ccb3ac1eb782ccd387860fcc5806bd94fa71b991118211a37b15
+    bytes: 24920
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_workbench:
+    file: game/town/kit_workbench.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Workbench.gltf
+    sha256: dce9ac1bbe450a6da8472088951207ef8cd83c9cb5f451cb8ea917414716884d
+    bytes: 19600
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_cauldron:
+    file: game/town/kit_cauldron.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Cauldron.gltf
+    sha256: 1745c49fa3a4f53f683410d67ed06247e1ab6eab3438a6936446f9ed5e4a1f25
+    bytes: 25684
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_shelf_bottles:
+    file: game/town/kit_shelf_bottles.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Shelf_Small_Bottles.gltf
+    sha256: a9e33d1827c756a5d3fc7333b58d5cb2c511a80a69e8ae16f2c278425b8f336e
+    bytes: 53396
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_bag:
+    file: game/town/kit_bag.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Bag.gltf
+    sha256: bb6b65f3b59c3fbb80af9084d993fd3d819b5075dc6feb8aca887fae27287781
+    bytes: 12332
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_barrel_holder:
+    file: game/town/kit_barrel_holder.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Barrel_Holder.gltf
+    sha256: 71adb10c887cf464ce8e562fa13c032d79bb0d48fadc3d839a5515fbeaedc573
+    bytes: 67748
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_table_large:
+    file: game/town/kit_table_large.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Table_Large.gltf
+    sha256: d1251e7cb7341531ace57797554a4ba086f9c6fffe6974dc13afb3dbf65484e0
+    bytes: 18276
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_mug:
+    file: game/town/kit_mug.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Mug.gltf
+    sha256: 5216a20653fa657071571b58b3bc0c8b75508b461831171a4db65ea95692142b
+    bytes: 9080
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_book_stand:
+    file: game/town/kit_book_stand.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/BookStand.gltf
+    sha256: e8d9bbd7add6bfea78127ac98fedae4f6f1573b7371153d0c72ec201b8070d44
+    bytes: 19812
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_book_stack:
+    file: game/town/kit_book_stack.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/Book_Stack_1.gltf
+    sha256: f109d18a16bfcdb8c740c649a18e1b95b0639a859f374fbead5aa6e1e627535f
+    bytes: 6592
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
+  asset.kit_candle_stand:
+    file: game/town/kit_candle_stand.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    sources:
+      - Exports/glTF/CandleStick_Stand.gltf
+    sha256: e3f42a04744ea18d154d61f4feef11883572599727fcaef45b1fd5d8e60caeb5
+    bytes: 58900
+    max_bytes: 70000
+    group: region
+    notes: trim textures baked into vertex colours (no texture), simplified, origin at the base centre
   asset.icon_item_alder_root:
     file: game/icons/item/alder_root.webp
     kind: texture
@@ -2166,6 +2759,46 @@ files:
     bytes: 8048
     max_bytes: 16000
     group: lazy
+  asset.icon_item_ashen_boots:
+    file: game/icons/item/ashen_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ashen_boots.png
+    sha256: d66b8ba0572e5d3552515dc0202d7089adae24a235757835417ab2319539e477
+    bytes: 6984
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ashen_cowl:
+    file: game/icons/item/ashen_cowl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ashen_cowl.png
+    sha256: 9fc09597dd838b4e9af572de25a8bbfe786f1066b43a58ad2d066926005bc7c2
+    bytes: 5984
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ashen_focus:
+    file: game/icons/item/ashen_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ashen_focus.png
+    sha256: 387e21a49b758a753f56f6a7f3de8353a45a315f69f929f132a5db037e24f884
+    bytes: 7730
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ashen_gloves:
+    file: game/icons/item/ashen_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ashen_gloves.png
+    sha256: 4afe949576b9aa590872a5966574d3fee0a59ad8e553e45a4ece3405febee44f
+    bytes: 7394
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_ashen_helm:
     file: game/icons/item/ashen_helm.webp
     kind: texture
@@ -2194,6 +2827,16 @@ files:
       - items/ashen_mace.png
     sha256: cde32ba2fce89e9d6913eb245ef55dffa05635462a5057a39c6fa60fa899ab94
     bytes: 4138
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ashen_robe:
+    file: game/icons/item/ashen_robe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ashen_robe.png
+    sha256: bea056e26f5e5086c18833e93b651d8f37e8ecd6f8e2f90e402e0d594413328c
+    bytes: 5774
     max_bytes: 16000
     group: lazy
   asset.icon_item_ashen_shield:
@@ -2234,6 +2877,116 @@ files:
       - items/barrow_shard.png
     sha256: e98171c8ee1ae356a03f82b6633ea8622f82e222863f0727a7e3305e39c8cd14
     bytes: 6984
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_armor:
+    file: game/icons/item/beacon_armor.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_armor.png
+    sha256: 15e716caffbe903851e0a09262af5b8bfb9f2c75d0da9e4c7f6aca2904f328bb
+    bytes: 8432
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_boots:
+    file: game/icons/item/beacon_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_boots.png
+    sha256: 41dab1c44dbeaec75f13ae3b43b03a6b66b840f16085a0fe5816916e147b7181
+    bytes: 8248
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_cowl:
+    file: game/icons/item/beacon_cowl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_cowl.png
+    sha256: 051fd13684356cbcce3d3ad933e1cea941347e751ef527f337f11a5ee6398569
+    bytes: 5670
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_focus:
+    file: game/icons/item/beacon_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_focus.png
+    sha256: 44186e2ae2d4e8dad0c752d37996d37197aa71146fda4730c6d88364561592f0
+    bytes: 5650
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_gloves:
+    file: game/icons/item/beacon_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_gloves.png
+    sha256: 5071f0ea50228d5c8bc76c972e4429fb150c673dad078de870d603e31f22cf41
+    bytes: 9522
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_hammer:
+    file: game/icons/item/beacon_hammer.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_hammer.png
+    sha256: ccf6723c67b2f61493209f799c4cf4ead74795b65a14acfa84a9c6059e560260
+    bytes: 5452
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_helm:
+    file: game/icons/item/beacon_helm.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_helm.png
+    sha256: 0e2ff202251a32271bff0e1be7351635f1b15f6b9c3619f4a36d64cd1c77653d
+    bytes: 5384
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_leggings:
+    file: game/icons/item/beacon_leggings.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_leggings.png
+    sha256: 1522cadcc4f23e98fa0184d86d6a9dceb79a659f55ce3d1f070b401ab201c26f
+    bytes: 6278
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_robe:
+    file: game/icons/item/beacon_robe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_robe.png
+    sha256: 1c24c8294058314690482792670df59bc4d04153074d795541d4b9ac0aec11e4
+    bytes: 6460
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_shield:
+    file: game/icons/item/beacon_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_shield.png
+    sha256: f17af7a3c79db8b24d590fa8a0e3d355408035ab3469005a61ae0d0d692fce86
+    bytes: 4674
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_beacon_staff:
+    file: game/icons/item/beacon_staff.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/beacon_staff.png
+    sha256: 7ae13db052af58914d1f96c3e89a33ee3b96222ec912b828e0e1843fe3d362b2
+    bytes: 3896
     max_bytes: 16000
     group: lazy
   asset.icon_item_beetle_shell_shard:
@@ -2326,6 +3079,36 @@ files:
     bytes: 6744
     max_bytes: 16000
     group: lazy
+  asset.icon_item_glade_boots:
+    file: game/icons/item/glade_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/glade_boots.png
+    sha256: 5c095a06b6365631c379fafea59233d1c6cb947c15606d930eddb3e7dfdd1b3a
+    bytes: 7128
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_glade_focus:
+    file: game/icons/item/glade_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/glade_focus.png
+    sha256: 40c1eafa126d6e3a99940369f7cb2b47ab2f47a018734a81f262fc9161c19231
+    bytes: 8284
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_glade_gloves:
+    file: game/icons/item/glade_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/glade_gloves.png
+    sha256: 3b47d87cbb1430c893bee60bed4113b1d13f7701fc38f24d32869af44961a43b
+    bytes: 7552
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_glade_hood:
     file: game/icons/item/glade_hood.webp
     kind: texture
@@ -2386,6 +3169,26 @@ files:
     bytes: 4886
     max_bytes: 16000
     group: lazy
+  asset.icon_item_grand_healing_draught:
+    file: game/icons/item/grand_healing_draught.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/grand_healing_draught.png
+    sha256: 722f6b98606b2ec720cf2c8c0cde09f1f0f91e787ceb7ae310dc91215e3b12f6
+    bytes: 7322
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_grand_mana_tonic:
+    file: game/icons/item/grand_mana_tonic.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/grand_mana_tonic.png
+    sha256: 482ad97da307975e321e1fa4fc30de5dcf0246c3f7b9a09689f09d67c5620e9d
+    bytes: 6848
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_granite_chip:
     file: game/icons/item/granite_chip.webp
     kind: texture
@@ -2394,6 +3197,116 @@ files:
       - items/granite_chip.png
     sha256: ffbe492e3012cb9d09cd960f4aa7bab8308d770c37bdb5d4f0e4f455b2666464
     bytes: 7934
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_armor:
+    file: game/icons/item/guild_armor.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_armor.png
+    sha256: 31fe7129847ea0c94716e957f823a12c1324594045eac900dd9fb5da85a4d0aa
+    bytes: 6258
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_boots:
+    file: game/icons/item/guild_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_boots.png
+    sha256: e1a4219bc1df72e59bc67a4f47a2d2797b69b42311b6f8daaa8bcb89bc9a3541
+    bytes: 6804
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_cowl:
+    file: game/icons/item/guild_cowl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_cowl.png
+    sha256: d61a08290387c9100bcb17b0f45fd3e53366ca0588ef0db1c7bd5a3b9c152dff
+    bytes: 5458
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_focus:
+    file: game/icons/item/guild_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_focus.png
+    sha256: 53cb419102eec8d67821da593d239d45c4a6c2ab150eaa3a1936a860a28aab9c
+    bytes: 5132
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_gloves:
+    file: game/icons/item/guild_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_gloves.png
+    sha256: d8a72ca9e70700c61ba5bf11d06dc8c4265a6e925ddaf6f292d15486b32d297b
+    bytes: 7908
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_helm:
+    file: game/icons/item/guild_helm.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_helm.png
+    sha256: 0ffaaf336d17e1c4c345d419065238f916fd8b7e48b42053ff88079524e84f8d
+    bytes: 5726
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_leggings:
+    file: game/icons/item/guild_leggings.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_leggings.png
+    sha256: 80792ec21066fd5875952ca9dd2be2b003b51003e51a4bc8dcd2dce4b961c4ef
+    bytes: 6028
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_mace:
+    file: game/icons/item/guild_mace.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_mace.png
+    sha256: dbef2a1a835329b3538639e7f702d45768f596788695a2e1e0b375ed966a873a
+    bytes: 4400
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_robe:
+    file: game/icons/item/guild_robe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_robe.png
+    sha256: 7b422ab3f1ac8451e140369225e2aad61e18d01193a16e60f03d74d7dda71a92
+    bytes: 5350
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_shield:
+    file: game/icons/item/guild_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_shield.png
+    sha256: 377630fa1755374344f3ea037b2a53ce33338aabe1404836c922e017799e67a1
+    bytes: 7216
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_guild_staff:
+    file: game/icons/item/guild_staff.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/guild_staff.png
+    sha256: 3c916a044526920f856146ca2f4a4f661542fa03aabc1b3e980c9acc230aa40b
+    bytes: 4168
     max_bytes: 16000
     group: lazy
   asset.icon_item_healing_draught:
@@ -2406,6 +3319,16 @@ files:
     bytes: 6088
     max_bytes: 16000
     group: lazy
+  asset.icon_item_herb_tea:
+    file: game/icons/item/herb_tea.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/herb_tea.png
+    sha256: 6981954db12054bae1787f4a427816ac75ea1e14626c4fa4c7c4e0366cea1048
+    bytes: 7552
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_hide_bound_shield:
     file: game/icons/item/hide_bound_shield.webp
     kind: texture
@@ -2416,6 +3339,16 @@ files:
     bytes: 7802
     max_bytes: 16000
     group: lazy
+  asset.icon_item_hide_gloves:
+    file: game/icons/item/hide_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/hide_gloves.png
+    sha256: 79cec23022b5147ffbfb91e4d30ecd4def932c03f5db5720757b1c0c9fd4d40c
+    bytes: 8560
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_hide_leggings:
     file: game/icons/item/hide_leggings.webp
     kind: texture
@@ -2424,6 +3357,116 @@ files:
       - items/hide_leggings.png
     sha256: 88e8cf426c1f3e14350fa16e33bfe4fc6d13a5c6f75de8f988ffa6291ab63d77
     bytes: 6820
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_armor:
+    file: game/icons/item/highland_armor.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_armor.png
+    sha256: 7e9bd266474b5b4cdc09b48b5a1428e3dfbecfc0f7de620535cb2f60c3b15282
+    bytes: 7846
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_boots:
+    file: game/icons/item/highland_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_boots.png
+    sha256: cc2fc30a1a4d4e993bd265d54b90c06c2922e30cc9b0a6199dbb156214d54814
+    bytes: 8342
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_cowl:
+    file: game/icons/item/highland_cowl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_cowl.png
+    sha256: 192dc1d137f27513bd250f60c7033b41f24301e5209e46ac14b76e6a825375d4
+    bytes: 7326
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_focus:
+    file: game/icons/item/highland_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_focus.png
+    sha256: daca63d983cdfed8d8aef32e703fadbf3e25664192f982c06e80ebc1109bed56
+    bytes: 5790
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_gloves:
+    file: game/icons/item/highland_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_gloves.png
+    sha256: d085f3a1b6987e97213b4314bbee3cb93faca73dda8f709119403f8c721e21c5
+    bytes: 8506
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_helm:
+    file: game/icons/item/highland_helm.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_helm.png
+    sha256: 805dcda130f76fd5139dd28dbd458130c1a145ef0473ade916f0e93fdbd3cd33
+    bytes: 7550
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_leggings:
+    file: game/icons/item/highland_leggings.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_leggings.png
+    sha256: 95f4099433d7cb17294430233d5519e5a04af098903728bb3b6ee03ace365b39
+    bytes: 6840
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_robe:
+    file: game/icons/item/highland_robe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_robe.png
+    sha256: 5f6ee95b4e7238923eb0b90c0f55664caa925cf936979b616378aa961421df16
+    bytes: 6738
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_shield:
+    file: game/icons/item/highland_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_shield.png
+    sha256: 7c13417504a00c834566bea63e2ef795a508ce639b76821270e011b07d9bfb57
+    bytes: 5404
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_staff:
+    file: game/icons/item/highland_staff.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_staff.png
+    sha256: 916991d7310eca7d25b53b9d11bc97ca28ca77c0621cb6d2160b664d89d2b76d
+    bytes: 4994
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_highland_sword:
+    file: game/icons/item/highland_sword.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/highland_sword.png
+    sha256: 24359b26e5119b3531ee6a3d2ba26253d9d6f278fba1a926193cab77e8ef0d0f
+    bytes: 4936
     max_bytes: 16000
     group: lazy
   asset.icon_item_hornet_sting:
@@ -2444,6 +3487,116 @@ files:
       - items/iron_studded_club.png
     sha256: f54887e32ef0a25f70f19797b2099751cdbd4900274935784794915ff9bcab80
     bytes: 4686
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_armor:
+    file: game/icons/item/lakeside_armor.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_armor.png
+    sha256: dc348131d7d2ffed29172ffd9149529fbc2c93b30c06f27c05c31a9adf06bf6b
+    bytes: 8408
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_axe:
+    file: game/icons/item/lakeside_axe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_axe.png
+    sha256: 32265165d1e6db3746923597ab1c06d8a9544c34cc3b3be1bae08660890268ef
+    bytes: 5628
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_boots:
+    file: game/icons/item/lakeside_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_boots.png
+    sha256: 176585622609c933d605a0fc4e309ad7cb16058626bd20e8eacf541e2fb03a11
+    bytes: 8524
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_cowl:
+    file: game/icons/item/lakeside_cowl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_cowl.png
+    sha256: 14fca60ea54b7046c11f3c176147f6d064c74b31f4a00014ba63940225b32f11
+    bytes: 6516
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_focus:
+    file: game/icons/item/lakeside_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_focus.png
+    sha256: 083097ed4aae4106b6c2e0a3546c7b442a1af1ed8367d5a1011f0045bc8d19a6
+    bytes: 6156
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_gloves:
+    file: game/icons/item/lakeside_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_gloves.png
+    sha256: 59498441c9b30443533adc2a37ff76670ec64c9ade43a820b52a58aa07cca80b
+    bytes: 8794
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_helm:
+    file: game/icons/item/lakeside_helm.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_helm.png
+    sha256: ce6d5f26824ab8392ec48591808c81d7f52dbc8fa844c7248c281815d3796dfa
+    bytes: 5892
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_leggings:
+    file: game/icons/item/lakeside_leggings.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_leggings.png
+    sha256: c14f95aac2eb63b830e148e73347b1c236e99f190eb925b3484012183c22ee4f
+    bytes: 7024
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_robe:
+    file: game/icons/item/lakeside_robe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_robe.png
+    sha256: adc7ad9bed5521582799024e4d4e21a67637a61d7fb52ee929e38094a3e980c4
+    bytes: 5596
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_shield:
+    file: game/icons/item/lakeside_shield.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_shield.png
+    sha256: 52d8037dad339a10fd8fb6b5b8215d6831913b7d4f9e84db0ec7d49d19d4082a
+    bytes: 6178
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_lakeside_staff:
+    file: game/icons/item/lakeside_staff.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/lakeside_staff.png
+    sha256: a355f60068b05f5305bb9fb5cf17881eba07b9e7a1a2bd52c8fd0fd8db30f79a
+    bytes: 4840
     max_bytes: 16000
     group: lazy
   asset.icon_item_leather_cap:
@@ -2516,6 +3669,46 @@ files:
     bytes: 6922
     max_bytes: 16000
     group: lazy
+  asset.icon_item_ridge_boots:
+    file: game/icons/item/ridge_boots.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ridge_boots.png
+    sha256: 69fa46359cbac85a4884609b6b88efd175cb2bba6c92966c8e77e0a57405b7de
+    bytes: 8240
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ridge_cowl:
+    file: game/icons/item/ridge_cowl.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ridge_cowl.png
+    sha256: e238df186695068d36fccd41afc4ec7687696c105f9bf68f45d3b5bc81d2fe2c
+    bytes: 5448
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ridge_focus:
+    file: game/icons/item/ridge_focus.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ridge_focus.png
+    sha256: 3b4787a38cb7198dd2fa296c173d3cd51de8c037a7a51fcbb72701f022dd4d44
+    bytes: 7784
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_ridge_gloves:
+    file: game/icons/item/ridge_gloves.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ridge_gloves.png
+    sha256: 46c46dd3dc9191b3ff5b366ddc9a720683fd2355347e5999ed0a709adc1d44c4
+    bytes: 8148
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_ridge_helm:
     file: game/icons/item/ridge_helm.webp
     kind: texture
@@ -2546,6 +3739,16 @@ files:
     bytes: 4394
     max_bytes: 16000
     group: lazy
+  asset.icon_item_ridge_robe:
+    file: game/icons/item/ridge_robe.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/ridge_robe.png
+    sha256: e4cfb0e68d63177f37933bcfd8a026342b8165c39c48085fab3686f47cdcde04
+    bytes: 5214
+    max_bytes: 16000
+    group: lazy
   asset.icon_item_ridge_shield:
     file: game/icons/item/ridge_shield.webp
     kind: texture
@@ -2574,6 +3777,16 @@ files:
       - items/ringmail_shirt.png
     sha256: 2845af799c52b2fc5a9426c2816da4be9644e56af75960fec147d7d3b0f5e8c0
     bytes: 8190
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_road_bread:
+    file: game/icons/item/road_bread.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/road_bread.png
+    sha256: 4781e3286cb8438ae54d736ad94bb0014c3b6b88b8a5d6f878ea2884a673d258
+    bytes: 7738
     max_bytes: 16000
     group: lazy
   asset.icon_item_rune_stitched_robe:
@@ -2684,6 +3897,16 @@ files:
       - items/weaver_silk_staff.png
     sha256: 1ff244aa1ea61322e6186dd35cad2013dabb93b33f6776a1184a0fc810e7e634
     bytes: 4060
+    max_bytes: 16000
+    group: lazy
+  asset.icon_item_willow_charm:
+    file: game/icons/item/willow_charm.webp
+    kind: texture
+    pack: ronnage_painted_icons
+    sources:
+      - items2/willow_charm.png
+    sha256: aad9c4d63866ed7bc6d0c9c159c25ca6140ec2d537a2b6e447098c10b88dc6f9
+    bytes: 4862
     max_bytes: 16000
     group: lazy
   asset.icon_item_wolf_pelt:
@@ -2975,4 +4198,204 @@ files:
     sha256: 00675f92b5a250a035af78d2bdee46293e4fa6b2c6cc786c617f1721855dd0e6
     bytes: 7026
     max_bytes: 16000
+    group: lazy
+  asset.portrait_alchemist_dorota:
+    file: game/portraits/alchemist_dorota.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/alchemist_dorota.png
+    sha256: 6ced1607e1cd1b217f235ec387375ef282729f88d22ff383703f4433c7ef76bf
+    bytes: 72944
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_alchemist_oldrich:
+    file: game/portraits/alchemist_oldrich.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/alchemist_oldrich.png
+    sha256: 3c6a898e78cdcc2b5f138b936eb74f989b4e2970fecd131dfee5ee9c32313c7f
+    bytes: 70856
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_alchemist_radka:
+    file: game/portraits/alchemist_radka.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/alchemist_radka.png
+    sha256: 1ce99c52c69ec3ecabc64cdbed2a81bc923cfa610f78672e6a3f013e70b52e85
+    bytes: 63366
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_armourer_bozena:
+    file: game/portraits/armourer_bozena.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/armourer_bozena.png
+    sha256: 92a495d6762b8b8924d3b07b66194bcea15e82fc3ef5cdf6cceaa521a1d3d273
+    bytes: 58686
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_armourer_ctibor:
+    file: game/portraits/armourer_ctibor.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/armourer_ctibor.png
+    sha256: c40a15abb25ffd9ed17a783c4d4463b19d5f2b2723f2384d7d741c49ec128b0f
+    bytes: 65398
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_armourer_johana:
+    file: game/portraits/armourer_johana.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/armourer_johana.png
+    sha256: 22be939b00dc2437148c0303d35bc14d4f50f5b83a3cbf64a976a4cd5527e81d
+    bytes: 84282
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_chronicler_zdislav:
+    file: game/portraits/chronicler_zdislav.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/chronicler_zdislav.png
+    sha256: 262dc511db2864ddd0b8e3aff11c8abe260ee9b73422aa898d0aee907ce06ace
+    bytes: 60830
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_herbalist_vesna:
+    file: game/portraits/herbalist_vesna.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/herbalist_vesna.png
+    sha256: 85854b413a2b89727758d812eda78facc4ac743006c83643477c2666a5660cce
+    bytes: 76112
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_innkeeper_hedvika:
+    file: game/portraits/innkeeper_hedvika.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/innkeeper_hedvika.png
+    sha256: 8a983c310d1363ba8a889d7e2988e46e17d06ab66d4aba595f0453a34dcb68f9
+    bytes: 48866
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_keeper_alzbeta:
+    file: game/portraits/keeper_alzbeta.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/keeper_alzbeta.png
+    sha256: eccd5255739756dc63fe9795c4b9d67670e82dafb3bdcf5e769d8fd46a60f57d
+    bytes: 69602
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_mirewife_otylie:
+    file: game/portraits/mirewife_otylie.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/mirewife_otylie.png
+    sha256: 3a0adcf138fbc42d7e7efe77a89fe07216fb53e69e3b6ad4d099c03a21ce9e84
+    bytes: 65274
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_quartermaster_jitka:
+    file: game/portraits/quartermaster_jitka.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/quartermaster_jitka.png
+    sha256: 9068adc71d68851045e80e1e65e1c0b39ae13813f5ee876f060c8bb78443c2ff
+    bytes: 64728
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_ranger_borek:
+    file: game/portraits/ranger_borek.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/ranger_borek.png
+    sha256: 0c52d015fdb69792876cafeff61d0621bcbc3440a56a1e9ead28f5f252c56b51
+    bytes: 61306
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_scout_vit:
+    file: game/portraits/scout_vit.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/scout_vit.png
+    sha256: f99d6be1d1da98027cf0c17140e61d8a0b00eba1234565f28074a60895737015
+    bytes: 69066
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_shepherd_zdena:
+    file: game/portraits/shepherd_zdena.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/shepherd_zdena.png
+    sha256: 6c9a1179cdddd57790d7c8d614e5246795fec79eea39d68299774ada6f4b4a18
+    bytes: 72544
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_smith_havel:
+    file: game/portraits/smith_havel.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/smith_havel.png
+    sha256: 80b1e0ef4bf80c179b06b7b6a26bfff1a3f8670719ba3604537a1ec52503e4b1
+    bytes: 65218
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_smith_radim:
+    file: game/portraits/smith_radim.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/smith_radim.png
+    sha256: 5ebd9b173ac2ad9e6de201ba170ae52c95e72a20d977c0e29acaacc961275e84
+    bytes: 58684
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_smith_tadeas:
+    file: game/portraits/smith_tadeas.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/smith_tadeas.png
+    sha256: 6e4e11bae50111556c13010f8966496408501e10aa266987d5af66fbd492cc90
+    bytes: 67410
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_warden_drahomira:
+    file: game/portraits/warden_drahomira.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/warden_drahomira.png
+    sha256: e75fca91bf12fcb4aa58e13d8f610e68e5f7c65e8236f70863e7b1ae6dd3678a
+    bytes: 61196
+    max_bytes: 90000
+    group: lazy
+  asset.portrait_woodcutter_jarmil:
+    file: game/portraits/woodcutter_jarmil.webp
+    kind: texture
+    pack: ronnage_painted_portraits
+    sources:
+      - portraits/woodcutter_jarmil.png
+    sha256: b33df4b9a995b574e15920bdea5a7cbc2b456039278c26160eab40801cd03d91
+    bytes: 76182
+    max_bytes: 90000
     group: lazy

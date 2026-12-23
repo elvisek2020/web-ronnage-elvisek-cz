@@ -168,6 +168,12 @@ channel: 'say'|'zone', collapsed}`, výchozí `medium, true, true, 'say', false`
   v `chat-panel.ts` a čisté `ScrollLock.resized` (`chat/chat-model.ts`). Dokud pozorovatel novou
   výšku nezpracuje, posun seznamu se nepočítá jako čin hráče. Test `chat/chat-model.test.ts`.
 
+## Chat za oknem rozhovoru a obchodu (M6)
+
+Okno zakryje část panelu a řádky uříznuté jeho rámem jen rušily. `ChatUi.setCovered(true)` (volá `App` při
+otevření okna) proto schová seznam i záložky; zůstane řádek pro psaní s odznakem, kolik zpráv mezitím přišlo
+(stejné počítání jako u sbaleného chatu, `countsAsUnseen`). Psaní seznam vrátí, široký jen k oknu.
+
 ## Skrytí chatu (M4.8.1)
 
 - Akce `chat_toggle` v registru kláves (`input/keymap.ts`, typ `press`, sekce Rozhraní, výchozí

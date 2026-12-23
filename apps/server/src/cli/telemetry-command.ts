@@ -65,7 +65,7 @@ export interface HeatBbox {
   readonly z1: number;
 }
 
-/** Largest coordinate `--bbox` accepts (metres; zones are at most 1024 m). */
+/** Largest coordinate `--bbox` accepts (metres; zones are at most 2048 m). */
 export const HEAT_BBOX_MAX_M = 65_536;
 
 export type TelemetryCommand =

@@ -12,7 +12,6 @@ export const REST_I18N_KEYS = [
   'ui.mouse.attack_click_keys_second_click',
   'ui.mouse.interact',
   'ui.mouse.interact_keys',
-  'ui.mouse.interact_soon',
   'ui.rest.action_sit',
   'ui.rest.sit',
   'ui.rest.stand',

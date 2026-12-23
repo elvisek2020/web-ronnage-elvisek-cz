@@ -90,7 +90,9 @@ poloha, město / žádná oblast), tečky a přiblížení, model HUD s falešn�
   (`conBand`), útočící bez varování trojúhelníky, mrtví průhlední, cíl s kroužkem; městečko
   a špendlík se mimo kruh přichytí k okraji, cíl cesty (M4.15, zlatý praporek) také a s ním
   vzdálenost (`ui.route.distance`); vlastní šipka ve středu. Pod mapou název oblasti
-  (nebo zóny) a tlačítka −, otáčení, +. Levé kliknutí do kruhu = dojít tam (inverzní projekce
+  (nebo zóny) a tlačítka −, otáčení, +. Lidé (M6) mají v kruhu tmavý kotouč s kresbou své role
+  (`role-icons.ts`: jiný tvar pro každou roli), mimo kruh se nekreslí; kotouče uhnou šipce, kameni a sobě
+  navzájem (`spreadPeople`). Levé kliknutí do kruhu = dojít tam (inverzní projekce
   z `getBoundingClientRect` a `clientX/Y`, funguje i se zvětšeným rozhraním), pravé nic.
 - **Mapa zóny (`M`):** překryv přes celou obrazovku s obrázkem zóny, mlhou neprozkoumaných míst
   (měkké okraje), popisky oblastí (divoké oblasti s doporučenou úrovní, památky menší pod svým

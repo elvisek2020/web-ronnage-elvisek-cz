@@ -12,6 +12,7 @@ import {
   type AssetKind,
   type AssetManifest,
   CHARACTER_CLIPS,
+  NPC_CLIPS,
   GROUND_TYPES,
   MOB_MODELS,
   type Visuals,
@@ -195,8 +196,9 @@ export function checkVisuals(input: VisualsCheckInput): ContentIssue[] {
   };
 
   // Characters.
-  for (const logical of CHARACTER_CLIPS) {
+  for (const logical of [...CHARACTER_CLIPS, ...NPC_CLIPS]) {
     const entry = ch.animations[logical];
+    if (!entry) continue; // M6: the NPC clips are optional.
     const clips = ref(characters, ['animations', logical, 'asset'], entry.asset, 'animations');
     clip(characters, ['animations', logical, 'clip'], entry.asset, clips, entry.clip);
   }

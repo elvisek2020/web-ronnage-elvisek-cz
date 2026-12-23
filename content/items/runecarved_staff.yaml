@@ -3,7 +3,7 @@ name_key: item.runecarved_staff.name
 type: weapon
 slot: right_hand
 rarity: epic
-icon: staff
+icon: staff_rune
 visual: asset.staff
 classes: [class.rune_mage]
 req_level: 6

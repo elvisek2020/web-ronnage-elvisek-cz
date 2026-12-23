@@ -65,6 +65,10 @@ selhal).
   Během ochrany ji modul drží aktuální: `presence.player_left` vlastníka ji nastaví na null,
   `presence.player_entered` vlastnické postavy na novou entitu, vždy s `loot.owner_changed`
   (stav `ownerId`). Práva se tím nemění, `mayPickUp` kontroluje `ownerCharacterId`.
+- M6: při `spawn.mob_killed` modul nejdřív vydá `loot.kill_shares {mob, templateId, x, z, killer,
+shares: [{characterId, share}]}` (podíly na poškození, součet 1, vzestupně podle id postavy, bez záznamu
+  prázdné; i u moba bez tabulky dropů), teprve pak hází dropy a záznam smaže. Je to zdroj zásluh za
+  zabití pro úkoly (M6.1); záznam poškození se z mrtvoly číst nedá.
 - `loot.expire` smaže záznam živého moba, který je zase na plném HP a mimo boj.
 
 ## Dropy (`spawn.mob_killed`)
@@ -211,8 +215,9 @@ z `Loot.claimAuto` zabraného dropu.
   událostí `movement.stopped`, takže bez toho by příští tick hlásil `pickup_failed out_of_range`)
   `skills.cast_started` hráče (M7: začátek sesílání s `cast_time_s > 0` zastaví cestu stejně;
   okamžitá dovednost cestu ani přiblížení neruší), `travel.started` hráče (M6.2: cestování ke
-  kameni; odložené sebrání by jinak po commitu vyrazilo ke kořisti a cestování přerušilo)
-  a `gm.teleported` hráče (přesun správcem).
+  kameni; odložené sebrání by jinak po commitu vyrazilo ke kořisti a cestování přerušilo),
+  `gm.teleported` hráče (přesun správcem) a `npc.dialogue` s `first: true` (M6: hráč začal mluvit
+  s postavou, rozhovor cestu zastaví).
 
 ## Systémy
 

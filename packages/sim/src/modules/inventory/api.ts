@@ -4,12 +4,19 @@ import {
   type InventoryOp,
   type InventorySnapshot,
 } from '@ronnage/shared';
-import type { EquipSlot } from '@ronnage/content-schema';
-import type { EntityId, SimContext, World } from '../../core';
+import type { ContentBundle, EquipSlot } from '@ronnage/content-schema';
+import type {
+  Command,
+  CommandHandler,
+  CommandResult,
+  EntityId,
+  SimContext,
+  World,
+} from '../../core';
 import { DeferredIntent, Inventory, PendingMutation, UseCooldown } from './components';
 import { isBagPlace, itemOf, maxStackOf, sortedItems } from './rules';
 import { inventoryStateOf } from './state';
-import type { InventoryMutation, MutationDraft } from './types';
+import { INVENTORY_ERRORS, type InventoryMutation, type MutationDraft } from './types';
 
 /** The inventory view of a loaded player, undefined otherwise. */
 export function inventoryOf(world: World, entity: EntityId): Inventory | undefined {
@@ -58,6 +65,44 @@ export function hasDeferredIntent(world: World, entity: EntityId): boolean {
 }
 
 /**
+ * M6 (ADR 0050 §deferral): lets another module's player commands wait behind a background mutation
+ * like the bag commands do. Call it once from the module's `subscribe`; the handlers check
+ * `deferBehindBackground` themselves and run again (all checks) when their turn comes. A refusal then
+ * is emitted as `inventory.intent_rejected` with their command type.
+ */
+export function registerDeferrable(world: World, handlers: readonly CommandHandler[]): void {
+  const { deferrable } = inventoryStateOf(world);
+  for (const handler of handlers) deferrable.set(handler.type, handler);
+}
+
+/**
+ * M4.10 (ADR 0035 §7), public since M6: what a player command must do about a pending mutation of
+ * its actor. Null = none is pending and nothing waits, go on; `{ok: true}` = only a background one
+ * is pending and the command now waits as `DeferredIntent` (return it: accepted); otherwise `busy`.
+ * A waiting intent counts even when the background mutation has just settled (its commit came
+ * earlier in the same command batch): it runs later in this tick, nothing may overtake it.
+ */
+export function deferBehindBackground(
+  ctx: SimContext,
+  command: Command<unknown>,
+): CommandResult | null {
+  const { world, clock } = ctx;
+  const entity = command.actor;
+  if (entity === null || !world.exists(entity)) return null;
+  const waiting = hasDeferredIntent(world, entity);
+  if (!waiting && !isInventoryBusy(world, entity)) return null;
+  if (waiting || !isBackgroundPending(world, entity)) {
+    return { ok: false, reason: INVENTORY_ERRORS.busy };
+  }
+  world.add(entity, DeferredIntent, {
+    type: command.type,
+    payload: command.payload,
+    sinceTick: clock.tick,
+  });
+  return { ok: true };
+}
+
+/**
  * Ops that put `grants` (items and/or `balance.currency.id`) into the entity's inventory: fill
  * existing stacks of the same stackable item (up to `balance.inventory.max_stack`), then free bag
  * places in ascending order; currency becomes one `currency` op. Null when it does not fit
@@ -68,9 +113,20 @@ export function planGrant(
   entity: EntityId,
   grants: ReadonlyArray<{ itemId: string; qty: number }>,
 ): InventoryOp[] | null {
-  const { world, content } = ctx;
-  const inventory = inventoryOf(world, entity);
-  if (!inventory || grants.length === 0) return null;
+  const inventory = inventoryOf(ctx.world, entity);
+  return inventory ? planGrantOn(ctx.content, inventory, grants) : null;
+}
+
+/** M6: an inventory to plan on: the live view or a draft (e.g. after planned removals, M6.1). */
+export type InventoryDraft = Pick<Inventory, 'items' | 'currency'>;
+
+/** `planGrant` on any inventory (same rules, no world access). */
+export function planGrantOn(
+  content: ContentBundle,
+  inventory: Readonly<InventoryDraft>,
+  grants: ReadonlyArray<{ itemId: string; qty: number }>,
+): InventoryOp[] | null {
+  if (grants.length === 0) return null;
   const currencyId = content.balance.currency.id;
   const bagSlots = content.balance.inventory.slots;
   const ops: InventoryOp[] = [];
@@ -184,6 +240,12 @@ export function requestMutation(
   if (draft.background === true) mutation.background = true;
   if (draft.eventReward) {
     mutation.eventReward = { runId: draft.eventReward.runId, eventId: draft.eventReward.eventId };
+  }
+  if (draft.shop) {
+    const { kind, shopId, lines, entryId } = draft.shop;
+    mutation.shop = { kind, shopId };
+    if (lines) mutation.shop.lines = lines.map((line) => ({ ...line }));
+    if (entryId !== undefined) mutation.shop.entryId = entryId;
   }
   world.add(entity, PendingMutation, { mutationId });
   state.pending.set(mutationId, mutation);

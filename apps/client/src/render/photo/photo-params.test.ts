@@ -40,6 +40,17 @@ describe('photo mode URL contract (M6.2)', () => {
     expect(parsePhotoParams('?debug=photo&view=atlas')?.ui).toBe('atlas');
   });
 
+  it('puts the people of the zone on the picture (M6)', () => {
+    expect(parsePhotoParams('?debug=photo')).toMatchObject({ people: false, npc: null });
+    expect(parsePhotoParams('?debug=photo&people=1')).toMatchObject({ people: true, npc: null });
+    expect(parsePhotoParams('?debug=photo&npc=smith_radim&talk=1')).toMatchObject({
+      people: true,
+      npc: 'npc.smith_radim',
+      talk: true,
+    });
+    expect(parsePhotoParams('?debug=photo&npc=../x')?.npc).toBeNull();
+  });
+
   it('parses the awakening burst (W4)', () => {
     expect(parsePhotoParams('?debug=photo')?.awaken).toBeNull();
     expect(parsePhotoParams('?debug=photo&awaken=1.5')?.awaken).toBe(1.5);

@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): beacon gear (req 18), crafted tier, sold only by npc.quartermaster_jitka (shop.beacon_arms).
+id: item.beacon_helm
+name_key: item.beacon_helm.name
+type: armor
+slot: head
+rarity: rare
+icon: helm_full
+classes: [class.warden]
+req_level: 18
+stats: { pdef: 13, mdef: 5, max_hp: 54 }
+price: 2480
+stackable: false
+enchantable: false

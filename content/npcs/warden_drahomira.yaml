@@ -1,0 +1,19 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.warden_drahomira
+name_key: npc.warden_drahomira.name
+role: keeper
+role_key: npc.warden_drahomira.role
+look:
+  outfit: ranger
+  color: '#8d2f36'
+  legs: '#3f3636'
+  wear:
+    - { piece: cloak, color: '#7c2430' }
+    - { piece: bun }
+  appearance:
+    { body: slender, skin: deep, hair: short, hair_color: black, beard: none, outfit_color: wine }
+  weapon: asset.weapon_sword
+  offhand: asset.shield_heater
+idle: stand
+kit: none
+dialogue: dialogue.warden_drahomira

@@ -3,7 +3,7 @@ id: item.strong_healing_draught
 name_key: item.strong_healing_draught.name
 type: consumable
 rarity: uncommon
-icon: potion_red
+icon: potion_red_big
 req_level: 8
 use: { kind: restore_hp, amount: 180 }
 price: 110

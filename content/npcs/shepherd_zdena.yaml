@@ -1,0 +1,26 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.shepherd_zdena
+name_key: npc.shepherd_zdena.name
+role: trader
+role_key: npc.shepherd_zdena.role
+look:
+  outfit: peasant
+  color: '#cdbb95'
+  legs: '#574a3c'
+  wear:
+    - { piece: skirt, color: '#5e5040' }
+    - { piece: shawl, color: '#8a3450' }
+  appearance:
+    {
+      body: slender,
+      skin: tan,
+      hair: long,
+      hair_color: dark_brown,
+      beard: none,
+      outfit_color: wine,
+    }
+  weapon: asset.staff_walk
+idle: stand
+kit: wagon
+dialogue: dialogue.shepherd_zdena
+shop: shop.heath_trader

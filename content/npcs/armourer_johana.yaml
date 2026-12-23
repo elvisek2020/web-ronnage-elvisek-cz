@@ -1,0 +1,18 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.armourer_johana
+name_key: npc.armourer_johana.name
+role: armourer
+role_key: npc.armourer_johana.role
+look:
+  outfit: peasant
+  color: '#4f86ab'
+  legs: '#3b5668'
+  wear:
+    - { piece: skirt, color: '#3f6f8f' }
+    - { piece: shawl, color: '#b5a07a' }
+  appearance:
+    { body: slender, skin: brown, hair: buns, hair_color: black, beard: none, outfit_color: sky }
+idle: stand
+kit: armoury
+dialogue: dialogue.armourer_johana
+shop: shop.lake_armor

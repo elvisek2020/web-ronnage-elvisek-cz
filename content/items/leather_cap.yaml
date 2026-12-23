@@ -3,7 +3,7 @@ name_key: item.leather_cap.name
 type: armor
 slot: head
 rarity: common
-icon: helmet
+icon: cap
 stats: { pdef: 2 }
 price: 20
 stackable: false

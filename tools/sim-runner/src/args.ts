@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util';
 import { INVASION_DEFAULTS } from './invasion-scenario';
 import { SCENARIOS, WALKER_DEFAULTS, type ScenarioName } from './scenario';
+import { SHOP_DEFAULTS } from './shop-scenario';
 import { STEER_DEFAULTS } from './steer-scenario';
 import { WORLD_DEFAULTS } from './world-scenario';
 
@@ -26,14 +27,14 @@ export interface CliOptions {
 export const MAX_WALKERS = 10_000;
 
 export const USAGE = `Usage: pnpm sim:run [-- options]
-  --ticks <n>      ticks to simulate (default 1000; scenario invasion: ${INVASION_DEFAULTS.maxTicks}, it stops
+  --ticks <n>      ticks to simulate (default 1000, shop ${SHOP_DEFAULTS.ticks}; invasion: ${INVASION_DEFAULTS.maxTicks}, it stops
                    earlier when the invasion ended and its rewards are out)
   --seed <n>       RNG seed, integer (default 42)
   --tick-ms <n>    tick length in ms, integer (default 100 = 10 Hz)
   --hz <n>         tick rate like the server's TICK_RATE_HZ, integer 1-1000 (tick length 1000/n ms);
                    use instead of --tick-ms
   --bundle <path>  content bundle (default content/dist/content.bundle.json; run pnpm content:build)
-  --scenario <s>   idle | walkers | combat | steer | loot | skills | invasion | world (default walkers): walkers
+  --scenario <s>   idle | walkers | combat | steer | loot | skills | invasion | world | shop (default walkers): walkers
                    spawns players that keep walking to random walkable targets (movement + AOI on
                    the zone map); combat makes every 2nd walker fight the nearest mob (attack every
                    2 s, respawn when dead); steer (M4.6) makes the walkers steer with movement.steer
@@ -53,10 +54,14 @@ export const USAGE = `Usage: pnpm sim:run [-- options]
                    ${WORLD_DEFAULTS.travellerEvery}rd starts at a waystone and jumps between discovered stones (travel.start),
                    dead walkers respawn at respawn points; invariants discovery_monotonic,
                    travel_consistent, dormant_mob_idle; reports tick p50/p99, dormant share, memory.
+                   shop (M6) puts characters next to every trader of the zone: they hunt, talk, sell,
+                   buy, take back (double click), wear, walk away and disconnect behind a sale
+                   (fake InventoryService with a commit delay; invariants money_never_negative,
+                   buyback_once, session_in_range).
                    Every scenario populates the zone with its mobs (spawn.populate) and checks the
                    skill invariants (mp_non_negative, cooldown_respected, effects_capped,
                    cast_not_moving).
-  --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers}, world ${WORLD_DEFAULTS.walkers})
+  --walkers <n>    number of walkers, integer 0-${MAX_WALKERS} (default ${WALKER_DEFAULTS.walkers}, world ${WORLD_DEFAULTS.walkers}, shop ${SHOP_DEFAULTS.walkers})
   --max-desync-m <m>
                    scenario steer: fail when the desync p95 is >= m metres (default ${STEER_DEFAULTS.maxDesyncM})
   --far            scenario walkers (M4.15): targets anywhere in the zone (long walks, ADR 0048)
@@ -74,7 +79,8 @@ when fewer than half of the walkers' moves (steer: new steering intents) were ac
 the desync p95 reached --max-desync-m, or, in scenario skills, when skill uses were issued but
 none was accepted, or, in scenario loot, when drops fell but the automatic or the manual
 pickup never committed one, or, in scenario invasion, when the invasion did not succeed or its rewards,
-ledger or leaver checks failed.`;
+ledger or leaver checks failed, or, in scenario shop, when a kind of trade never happened, a shop never
+opened or a transaction failed.`;
 
 export class CliArgsError extends Error {
   override name = 'CliArgsError';
@@ -167,13 +173,15 @@ export function parseCliArgs(argv: readonly string[], defaultBundle: string): Cl
   };
 }
 
-/** Default `--walkers`: 50, the world scenario 300 (M6.2). */
+/** Default `--walkers`: 50, the world scenario 300 (M6.2), the shop scenario 40 (M6). */
 export function defaultWalkers(scenario: ScenarioName): number {
+  if (scenario === 'shop') return SHOP_DEFAULTS.walkers;
   return scenario === 'world' ? WORLD_DEFAULTS.walkers : WALKER_DEFAULTS.walkers;
 }
 
-/** Default `--ticks`: 1000, the invasion scenario its upper bound (it stops when done). */
+/** Default `--ticks`: 1000, the shop scenario 3000, the invasion scenario its upper bound (it stops when done). */
 export function defaultTicks(scenario: ScenarioName): number {
+  if (scenario === 'shop') return SHOP_DEFAULTS.ticks;
   return scenario === 'invasion' ? INVASION_DEFAULTS.maxTicks : DEFAULT_TICKS;
 }
 

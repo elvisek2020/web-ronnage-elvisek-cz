@@ -8,6 +8,7 @@ import {
 } from './chat';
 import type { CombatCounters } from './combat';
 import { addLootCounters, emptyLootCounters, type LootCounters, type LootGains } from './loot';
+import { addShopCounters, emptyShopCounters, shopProblems, type ShopCounters } from './shop';
 import { addSkillCounters, emptySkillCounters, type SkillCounters } from './skills';
 import { addSpeedCounters, emptySpeedCounters, type SpeedCounters } from './run';
 import {
@@ -43,6 +44,8 @@ export interface BotReport {
   autoLoot: boolean;
   /** M7: skill counters, present only for skill bots (`--skills` share). */
   skills?: SkillCounters;
+  /** M6: trade counters, present only for trading bots (`--shop` share). */
+  shop?: ShopCounters;
   /** M6.2: road route counters, present only for spreading bots (`--spread`). */
   spread?: SpreadCounters;
   /** `error` messages from the server by code. */
@@ -100,6 +103,8 @@ export interface RunSummary {
   autoLootBots: number;
   /** M7: summed skill counters of the skill bots (not part of the verdict). */
   skills: SkillCounters & { bots: number };
+  /** M6 `--shop`: summed counters of the trading bots, present only when there were some. */
+  shop?: ShopCounters & { bots: number };
   errors: Record<string, number>;
   drops: number;
   unexpectedLeaves: number;
@@ -260,6 +265,12 @@ export function summarize(
   if (extra.rssPeakBytes !== undefined) summary.rssPeakBytes = extra.rssPeakBytes;
   if (extra.tickP95Ms !== undefined) summary.tickP95Ms = extra.tickP95Ms;
   if (extra.searchTickP95Ms !== undefined) summary.searchTickP95Ms = extra.searchTickP95Ms;
+  const traders = reports.flatMap((r) => r.shop ?? []);
+  if (traders.length > 0) {
+    const shop = emptyShopCounters();
+    for (const counters of traders) addShopCounters(shop, counters);
+    summary.shop = { ...shop, bots: traders.length };
+  }
   // M6.2 `--spread`: present only when some bot spread.
   const spreading = reports.filter((r) => r.spread !== undefined);
   if (spreading.length > 0) {
@@ -397,6 +408,7 @@ export function verdict(summary: RunSummary, options: VerdictOptions): string[] 
       problems.push(`long walks: ${moves.routesStuck} stopped before their destination`);
     }
   }
+  if (summary.shop) problems.push(...shopProblems(summary.shop));
   if (options.maxTickP99Ms !== undefined) {
     if (summary.tickP99Ms === null) {
       problems.push(
@@ -472,6 +484,16 @@ export function formatSummary(summary: RunSummary): string[] {
             `${summary.skills.hits} hits (${summary.skills.misses} missed), casts completed ` +
             `${summary.skills.castsCompleted} / interrupted ${summary.skills.castsInterrupted}, ` +
             `rejected ${counts(summary.skills.rejected)}`,
+        ]
+      : []),
+    ...(summary.shop
+      ? [
+          `shop: ${summary.shop.bots}/${summary.bots} bots, ${summary.shop.trips} trips, ` +
+            `${summary.shop.opened} shops opened, ${summary.shop.sold} sales, ` +
+            `${summary.shop.bought} purchases, ${summary.shop.boughtBack} buy-backs, ` +
+            `rejected ${counts(summary.shop.shopRejected)}, NPC rejected ` +
+            `${counts(summary.shop.npcRejected)}, closed ${counts(summary.shop.closed)}, ` +
+            `${summary.shop.unanswered} unanswered`,
         ]
       : []),
     `errors: ${counts(summary.errors)}; drops ${summary.drops}; unexpected leaves ${summary.unexpectedLeaves}`,

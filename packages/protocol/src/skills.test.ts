@@ -19,8 +19,8 @@ import {
 } from './index';
 
 describe('skills protocol (M7, v9)', () => {
-  it('is protocol version 10 (M4.10 bump)', () => {
-    expect(PROTOCOL_VERSION).toBe(10);
+  it('is protocol version 11 (M6 bump)', () => {
+    expect(PROTOCOL_VERSION).toBe(11);
   });
 
   it('appends skill_use and hotbar_set at the end of the client message list', () => {

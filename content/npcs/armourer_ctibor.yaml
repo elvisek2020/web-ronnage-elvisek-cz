@@ -1,0 +1,17 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.armourer_ctibor
+name_key: npc.armourer_ctibor.name
+role: armourer
+role_key: npc.armourer_ctibor.role
+look:
+  outfit: peasant
+  color: '#6d7580'
+  legs: '#46413c'
+  wear:
+    - { piece: apron, color: '#8a4f2c' }
+  appearance:
+    { body: sturdy, skin: fair, hair: none, hair_color: ash, beard: full, outfit_color: slate }
+idle: stand
+kit: armoury
+dialogue: dialogue.armourer_ctibor
+shop: shop.saddle_armor

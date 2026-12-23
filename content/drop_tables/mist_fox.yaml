@@ -18,3 +18,8 @@ groups:
       - { item: item.ridge_helm, min: 1, max: 1, weight: 15 }
       - { item: item.ridge_armor, min: 1, max: 1, weight: 15 }
       - { item: item.ridge_leggings, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_focus, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_cowl, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_robe, min: 1, max: 1, weight: 15 }
+      - { item: item.ridge_gloves, min: 1, max: 1, weight: 10 }
+      - { item: item.ridge_boots, min: 1, max: 1, weight: 10 }

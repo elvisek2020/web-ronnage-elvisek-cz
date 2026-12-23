@@ -1,0 +1,13 @@
+# M6 (ADR 0050, docs/milestones/M6.md §6.2): travelling trader of Rákosná jih.
+# Stock is unlimited, its order has no meaning (the client sorts by usefulness).
+# Small posts charge 15 % more (`price_factor`).
+id: shop.ferry_trader
+name_key: shop.ferry_trader.name
+price_factor: 1.15
+stock:
+  - { item: item.strong_healing_draught }
+  - { item: item.strong_mana_tonic }
+  - { item: item.road_bread }
+  - { item: item.herb_tea }
+  - { item: item.lakeside_gloves }
+  - { item: item.lakeside_leggings }

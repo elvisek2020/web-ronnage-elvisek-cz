@@ -359,7 +359,7 @@ export async function gaugeValue(
   )?.value;
 }
 
-/** Positions travel as 16-bit quantised floats (~1.6 cm steps): compare within this tolerance. */
+/** Positions travel as 16-bit quantised floats (~3.1 cm steps, error at most 1.6 cm): compare within this tolerance. */
 export const POSITION_TOLERANCE_M = 0.02;
 
 /**

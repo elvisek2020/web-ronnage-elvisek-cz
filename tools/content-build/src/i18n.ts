@@ -10,6 +10,8 @@ import {
   COMBAT_REJECT_REASONS,
   INVENTORY_REJECT_REASONS,
   LOOT_REJECT_REASONS,
+  NPC_REJECT_REASONS,
+  SHOP_REJECT_REASONS,
   ERROR_CODES,
   GM_REJECT_REASONS,
   GM_SUCCESS_KEYS,
@@ -35,6 +37,7 @@ import { ADMIN_TOOLS_I18N_KEYS } from './admin-tools-i18n-keys';
 import { MAINTENANCE_I18N_KEYS } from './maintenance-i18n-keys';
 import { WORLD_I18N_KEYS } from './world-i18n-keys';
 import { NAV_I18N_KEYS } from './nav-i18n-keys';
+import { NPC_I18N_KEYS } from './npc-i18n-keys';
 import { OPS_I18N_KEYS } from './ops-i18n-keys';
 import { PLAY_COMFORT_I18N_KEYS } from './play-comfort-i18n-keys';
 import { COMFORT_TWO_I18N_KEYS } from './comfort-two-i18n-keys';
@@ -179,6 +182,8 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...ADMIN_TOOLS_I18N_KEYS,
     // M4.13 (play-comfort-i18n-keys.ts).
     ...PLAY_COMFORT_I18N_KEYS,
+    // M6 (npc-i18n-keys.ts).
+    ...NPC_I18N_KEYS,
     // M4.15 (comfort-two-i18n-keys.ts).
     ...COMFORT_TWO_I18N_KEYS,
     ...SERVER_I18N_KEYS,
@@ -203,6 +208,9 @@ export const REQUIRED_I18N_KEYS: readonly string[] = [
     ...Object.values(HOTBAR_REJECT_REASONS).map((reason) => reason.i18nKey),
     // M6.2 (docs/milestones/M6.2.md §5).
     ...Object.values(TRAVEL_REJECT_REASONS).map((reason) => reason.i18nKey),
+    // M6 (docs/milestones/M6.md §8.2).
+    ...Object.values(NPC_REJECT_REASONS).map((reason) => reason.i18nKey),
+    ...Object.values(SHOP_REJECT_REASONS).map((reason) => reason.i18nKey),
   ]),
 ];
 

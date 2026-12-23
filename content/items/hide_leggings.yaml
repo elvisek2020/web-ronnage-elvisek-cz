@@ -3,7 +3,7 @@ name_key: item.hide_leggings.name
 type: armor
 slot: legs
 rarity: uncommon
-icon: legs
+icon: legs_hide
 req_level: 3
 stats: { pdef: 4 }
 price: 110

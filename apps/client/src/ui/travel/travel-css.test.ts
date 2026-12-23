@@ -12,6 +12,12 @@ describe('travel.css (M4.13)', () => {
     expect(css).toMatch(/\.travel-panel__map \{[^}]*align-self: center;/u);
   });
 
+  it('waystone panel: away while a dialogue or trade window is open (M6)', () => {
+    expect(css).toContain(
+      '.screen--world:has(.rl-frame:not([hidden])) .travel-panel { display: none; }',
+    );
+  });
+
   it('waystone panel: a short column hides the hint and lowers the rows; all rows share one box', () => {
     expect(css).toContain(
       '--travel-roomy: clamp(0px, calc((var(--travel-room) - 400px) * 1000), 1px);',

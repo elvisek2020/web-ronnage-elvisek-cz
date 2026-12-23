@@ -1,6 +1,6 @@
 /**
  * The inventory operator CLI without I/O wiring (M5, ADR 0027, docs/milestones/M5.md §6.7):
- * argument parsing, the three READ-ONLY commands and the output format. `inventory.ts` binds it to
+ * argument parsing, the four READ-ONLY commands and the output format. `inventory.ts` binds it to
  * PostgreSQL and the process streams; tests bind it to fakes.
  *
  * Character names come from players: everything printed passes `terminalSafe`.
@@ -8,14 +8,19 @@
 import { parseArgs } from 'node:util';
 import { EQUIP_SLOTS } from '@ronnage/content-schema';
 import { parseSlotKey, type InventorySnapshot } from '@ronnage/shared';
-import type {
-  InventoryAdminRepository,
-  InventoryCharacterRef,
-  InventoryVerifyResult,
-  LedgerRecord,
+import {
+  LEDGER_REASONS,
+  type EconomyFlow,
+  type EconomyItem,
+  type InventoryAdminRepository,
+  type InventoryCharacterRef,
+  type InventoryVerifyResult,
+  type LedgerReason,
+  type LedgerRecord,
 } from '../inventory/types';
 import { safeErrorMessage } from './moderation-command';
 import { isoMinute, parseIntInRange, terminalSafe, terminalSafeJson } from './reports-command';
+import { parseTimeArg } from './telemetry-command';
 
 export const EXIT_OK = 0;
 export const EXIT_ERROR = 1;
@@ -23,14 +28,23 @@ export const EXIT_USAGE = 2;
 
 export const DEFAULT_LEDGER_LIMIT = 50;
 export const LEDGER_LIMIT_MAX = 1000;
+/** Default range of `economy` (M6). */
+export const DEFAULT_ECONOMY_SINCE = '7d';
+/** Rows of the two item lists of `economy`. */
+export const ECONOMY_TOP = 10;
 
 export const INVENTORY_USAGE = `Usage: inventory <command> [options]   (read-only)
 
 Commands:
   show   <character name|id> [--json]          bag, paper doll and money (no starter kit grant)
-  ledger <character> [--limit N] [--json]      newest ledger rows (default ${DEFAULT_LEDGER_LIMIT}, max ${LEDGER_LIMIT_MAX})
+  ledger <character> [--limit N] [--reason R] [--json]
+                                               newest ledger rows (default ${DEFAULT_LEDGER_LIMIT}, max ${LEDGER_LIMIT_MAX}),
+                                               --reason = only one of: ${LEDGER_REASONS.slice(0, 7).join(', ')},
+                                               ${LEDGER_REASONS.slice(7).join(', ')}
   verify [<character>] [--json]                ledger sums == held items and money
                                                (every character with ledger rows when omitted)
+  economy [--since <7d|24h|ISO>] [--json]      money in and out per reason, sink ratio, top ${ECONOMY_TOP} bought
+                                               and sold items of all characters (default ${DEFAULT_ECONOMY_SINCE})
 
 Environment: DATABASE_URL (default postgres://ronnage:ronnage@localhost:5432/ronnage),
 CONTENT_BUNDLE (optional, item names; default content/dist/content.bundle.json).
@@ -45,6 +59,8 @@ export interface InventoryCliDeps {
   /** `character.starter_kit_at` (not part of the admin repository; the CLI queries it itself). */
   readonly starterKitAt: (characterId: string) => Promise<Date | null>;
   readonly itemName: ItemNameOf;
+  /** Wall clock in epoch ms (`economy --since`); default `Date.now`. */
+  readonly now?: () => number;
   readonly out: (text: string) => void;
   readonly err: (text: string) => void;
 }
@@ -56,8 +72,11 @@ export type InventoryCommand =
       readonly kind: 'ledger';
       readonly ref: string;
       readonly limit: number;
+      /** M6: only rows of this ledger reason; null = all. */
+      readonly reason: LedgerReason | null;
       readonly json: boolean;
     }
+  | { readonly kind: 'economy'; readonly since: Date; readonly json: boolean }
   | { readonly kind: 'verify'; readonly ref: string | null; readonly json: boolean };
 
 export type InventoryParseResult =
@@ -68,12 +87,16 @@ const usageError = (error: string): InventoryParseResult => ({ ok: false, error 
 
 const ALLOWED_OPTIONS: Record<Exclude<InventoryCommand['kind'], 'help'>, readonly string[]> = {
   show: ['json'],
-  ledger: ['limit', 'json'],
+  ledger: ['limit', 'reason', 'json'],
   verify: ['json'],
+  economy: ['since', 'json'],
 };
 
 /** `argv` without `node script` → a command, or a usage error message. Never throws. */
-export function parseInventoryArgs(argv: readonly string[]): InventoryParseResult {
+export function parseInventoryArgs(
+  argv: readonly string[],
+  nowMs: number = Date.now(),
+): InventoryParseResult {
   let parsed;
   try {
     parsed = parseArgs({
@@ -82,6 +105,8 @@ export function parseInventoryArgs(argv: readonly string[]): InventoryParseResul
       strict: true,
       options: {
         limit: { type: 'string' },
+        reason: { type: 'string' },
+        since: { type: 'string' },
         json: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
       },
@@ -115,10 +140,22 @@ export function parseInventoryArgs(argv: readonly string[]): InventoryParseResul
         if (parsedLimit === null) return usageError(`--limit must be 1-${LEDGER_LIMIT_MAX}`);
         limit = parsedLimit;
       }
-      return { ok: true, command: { kind, ref, limit, json } };
+      const reason = LEDGER_REASONS.find((known) => known === values.reason) ?? null;
+      if (values.reason !== undefined && reason === null) {
+        return usageError(`--reason must be one of ${LEDGER_REASONS.join(', ')}`);
+      }
+      return { ok: true, command: { kind, ref, limit, reason, json } };
     }
     case 'verify':
       return { ok: true, command: { kind, ref: ref.length > 0 ? ref : null, json } };
+    case 'economy': {
+      if (ref.length > 0) return usageError('economy covers all characters and takes no name');
+      const since = parseTimeArg(values.since ?? DEFAULT_ECONOMY_SINCE, nowMs);
+      if (since === null) {
+        return usageError('--since must be like 7d, 24h, 90m or an ISO date/time');
+      }
+      return { ok: true, command: { kind, since, json } };
+    }
   }
 }
 
@@ -200,7 +237,7 @@ export function formatLedger(records: readonly LedgerRecord[], itemName: ItemNam
         ? `  ${record.fromSlot ?? '-'} -> ${record.toSlot ?? '-'}`
         : '';
     const source = record.sourceRef ? `  [${terminalSafe(record.sourceRef)}]` : '';
-    return `${isoMinute(record.createdAt)}  tx ${record.txId.slice(0, 8)}  ${record.reason.padEnd(11)}  ${record.op.padEnd(8)}  ${what}${slots}${source}`;
+    return `${isoMinute(record.createdAt)}  tx ${record.txId.slice(0, 8)}  ${record.reason.padEnd(12)}  ${record.op.padEnd(8)}  ${what}${slots}${source}`;
   });
   return lines.join('\n') + '\n';
 }
@@ -218,6 +255,99 @@ export function formatVerify(results: readonly InventoryVerifyResult[]): string 
   }
   const bad = results.filter((result) => !result.ok).length;
   lines.push(`${results.length} checked, ${bad} mismatching`);
+  return lines.join('\n') + '\n';
+}
+
+// --- economy (M6, ADR 0050) -------------------------------------------------------------------
+
+export interface EconomyReport {
+  readonly since: Date;
+  readonly flows: readonly EconomyFlow[];
+  readonly in: number;
+  readonly out: number;
+  /**
+   * Money taken out ÷ money brought in, 3 decimals; null without income. A buy-back only undoes a
+   * sale, so its money is taken off both sides (selling and taking back in circles is no sink).
+   */
+  readonly sinkRatio: number | null;
+  readonly bought: ReadonlyArray<{ itemId: string; qty: number; transactions: number }>;
+  /** `takenBack` = pieces of the item bought back in the same range. */
+  readonly sold: ReadonlyArray<{
+    itemId: string;
+    qty: number;
+    transactions: number;
+    takenBack: number;
+  }>;
+}
+
+export function economyReportOf(
+  since: Date,
+  { flows, items }: { flows: readonly EconomyFlow[]; items: readonly EconomyItem[] },
+): EconomyReport {
+  const sum = (side: 'in' | 'out') => flows.reduce((total, flow) => total + flow[side], 0);
+  const moneyIn = sum('in');
+  const moneyOut = sum('out');
+  const undone = flows.find((flow) => flow.reason === 'shop_buyback')?.out ?? 0;
+  const income = moneyIn - undone;
+  const top = (reason: EconomyItem['reason']) =>
+    items
+      .filter((item) => item.reason === reason)
+      .sort((a, b) => b.qty - a.qty || (a.itemId < b.itemId ? -1 : 1))
+      .slice(0, ECONOMY_TOP);
+  const takenBack = new Map(
+    items.filter((i) => i.reason === 'shop_buyback').map((i) => [i.itemId, i.qty]),
+  );
+  return {
+    since,
+    flows: [...flows].sort((a, b) => b.in + b.out - (a.in + a.out)),
+    in: moneyIn,
+    out: moneyOut,
+    sinkRatio: income > 0 ? Math.round(((moneyOut - undone) / income) * 1000) / 1000 : null,
+    bought: top('shop_buy').map(({ itemId, qty, transactions }) => ({ itemId, qty, transactions })),
+    sold: top('shop_sell').map(({ itemId, qty, transactions }) => ({
+      itemId,
+      qty,
+      transactions,
+      takenBack: takenBack.get(itemId) ?? 0,
+    })),
+  };
+}
+
+export function formatEconomy(report: EconomyReport, itemName: ItemNameOf): string {
+  const lines = [`Economy since ${isoMinute(report.since)}`];
+  if (report.flows.length === 0) return `${lines[0]}: no money moved.\n`;
+  const row = (name: string, moneyIn: number, moneyOut: number, transactions = '') =>
+    `  ${name.padEnd(13)}${String(moneyIn).padStart(14)}${String(moneyOut).padStart(14)}${transactions.padStart(14)}`.trimEnd();
+  lines.push(
+    '',
+    `  ${'reason'.padEnd(13)}${'in'.padStart(14)}${'out'.padStart(14)}${'transactions'.padStart(14)}`,
+  );
+  for (const flow of report.flows) {
+    lines.push(row(flow.reason, flow.in, flow.out, String(flow.transactions)));
+  }
+  lines.push(row('total', report.in, report.out));
+  lines.push(
+    '',
+    `Sink ratio ${report.sinkRatio === null ? '-' : report.sinkRatio.toFixed(2)} (money out / in, buy-backs taken off both sides)`,
+  );
+  const list = (title: string, rows: ReadonlyArray<{ itemId: string; text: string }>) => {
+    lines.push('', title);
+    if (rows.length === 0) lines.push('  (none)');
+    for (const { itemId, text } of rows) lines.push(`  ${text}  ${itemLabel(itemId, itemName)}`);
+  };
+  const pieces = (qty: number, transactions: number) =>
+    `${`${qty}×`.padStart(9)}  in ${String(transactions).padStart(5)} trades`;
+  list(
+    'Most bought:',
+    report.bought.map((i) => ({ itemId: i.itemId, text: pieces(i.qty, i.transactions) })),
+  );
+  list(
+    'Most sold (taken back):',
+    report.sold.map((i) => ({
+      itemId: i.itemId,
+      text: `${pieces(i.qty, i.transactions)}  (${i.takenBack})`,
+    })),
+  );
   return lines.join('\n') + '\n';
 }
 
@@ -261,7 +391,7 @@ async function execute(command: InventoryCommand, deps: InventoryCliDeps): Promi
     case 'ledger': {
       const ref = await resolve(deps, command.ref);
       if (!ref) return EXIT_ERROR;
-      const records = await deps.admin.ledger(ref.id, command.limit);
+      const records = await deps.admin.ledger(ref.id, command.limit, command.reason ?? undefined);
       deps.out(
         command.json
           ? terminalSafeJson(records.map(ledgerToJson)) + '\n'
@@ -281,6 +411,16 @@ async function execute(command: InventoryCommand, deps: InventoryCliDeps): Promi
       }
       deps.out(command.json ? terminalSafeJson(results) + '\n' : formatVerify(results));
       return results.every((result) => result.ok) ? EXIT_OK : EXIT_ERROR;
+    }
+
+    case 'economy': {
+      const report = economyReportOf(command.since, await deps.admin.economy(command.since));
+      deps.out(
+        command.json
+          ? terminalSafeJson({ ...report, since: report.since.toISOString() }) + '\n'
+          : formatEconomy(report, deps.itemName),
+      );
+      return EXIT_OK;
     }
   }
 }
@@ -303,7 +443,7 @@ export async function runInventoryCli(
   argv: readonly string[],
   deps: InventoryCliDeps,
 ): Promise<number> {
-  const parsed = parseInventoryArgs(argv);
+  const parsed = parseInventoryArgs(argv, deps.now?.());
   if (!parsed.ok) {
     deps.err(`inventory: ${parsed.error}\n\n${INVENTORY_USAGE}`);
     return EXIT_USAGE;

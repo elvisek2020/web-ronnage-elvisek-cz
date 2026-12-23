@@ -40,3 +40,5 @@ sfx:
   ui_hover: { files: [ui/hover.ogg], volume: 0.4, bus: ui }
   menu_open: { files: [ui/menu_open.ogg], volume: 0.7, bus: ui }
   menu_close: { files: [ui/menu_close.ogg], volume: 0.7, bus: ui }
+  # M6: a committed trade (purchase, sale, buy-back).
+  coins: { files: [ui/coins_1.m4a, ui/coins_2.m4a, ui/coins_3.m4a], volume: 0.8, bus: ui }

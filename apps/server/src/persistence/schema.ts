@@ -197,6 +197,11 @@ export const LEDGER_REASONS = [
   'starter_kit',
   // M5.1 (ADR 0033, migration 0010_m5_1_events).
   'event_reward',
+  // M6 (ADR 0050, migration 0014_m6_shop); `quest_reward` is written by M6.1 only.
+  'shop_buy',
+  'shop_sell',
+  'shop_buyback',
+  'quest_reward',
 ] as const;
 export type LedgerReason = (typeof LEDGER_REASONS)[number];
 
@@ -269,7 +274,7 @@ export const itemLedger = pgTable(
     index('item_ledger_created_at_idx').on(table.createdAt),
     check(
       'item_ledger_reason_ck',
-      sql`${table.reason} in ('loot', 'equip', 'unequip', 'move', 'destroy', 'use', 'gm_grant', 'starter_kit', 'event_reward')`,
+      sql`${table.reason} in ('loot', 'equip', 'unequip', 'move', 'destroy', 'use', 'gm_grant', 'starter_kit', 'event_reward', 'shop_buy', 'shop_sell', 'shop_buyback', 'quest_reward')`,
     ),
     check('item_ledger_op_ck', sql`${table.op} in ('create', 'delete', 'qty', 'move', 'currency')`),
   ],

@@ -69,6 +69,11 @@ export interface LoadtestOptions {
    */
   skillShare: number;
   /**
+   * M6 (ADR 0050): share of bots (0..1) that talk to the nearest trader about once a minute and sell,
+   * buy or take something back. Steering bots never trade.
+   */
+  shopShare: number;
+  /**
    * M6.2 (docs/milestones/M6.2.md §13.3): clicking bots are assigned round-robin to the nine new
    * regions and first run the road waypoints there (`world-routes.ts`), then wander as usual.
    */
@@ -104,6 +109,7 @@ export const LOADTEST_DEFAULTS = {
   maxDesyncM: DEFAULT_MAX_DESYNC_M,
   chatPerMinute: 0,
   skillShare: 0,
+  shopShare: 0,
   autoLootShare: 1,
 } as const;
 
@@ -151,6 +157,8 @@ export const USAGE = `Usage: pnpm loadtest [-- options]
                           up to 6 per minute any chat_rejected fails the run
   --skills <share>        share of bots that use their first damage skill on their target when ready,
                           0-1 (M7; default ${LOADTEST_DEFAULTS.skillShare}; needs --attack)
+  --shop <share>          share of clicking bots that trade with the nearest trader about once a minute,
+                          0-1 (M6; default ${LOADTEST_DEFAULTS.shopShare}); failed or unanswered trades fail the run
   --spread                clicking bots first run the roads to one of the nine M6.2 regions
                           (round-robin), then wander there (M6.2; default off)
   --far                   clicking bots walk to random waystones and areas of the whole zone (M4.15;
@@ -245,6 +253,7 @@ export function parseLoadtestArgs(
         'max-desync-m': { type: 'string', default: String(LOADTEST_DEFAULTS.maxDesyncM) },
         chat: { type: 'string', default: String(LOADTEST_DEFAULTS.chatPerMinute) },
         skills: { type: 'string', default: String(LOADTEST_DEFAULTS.skillShare) },
+        shop: { type: 'string', default: String(LOADTEST_DEFAULTS.shopShare) },
         spread: { type: 'boolean', default: false },
         far: { type: 'boolean', default: false },
         'mail-sink-url': { type: 'string' },
@@ -315,6 +324,7 @@ export function parseLoadtestArgs(
     maxDesyncM: positiveNumber('max-desync-m', values['max-desync-m'], 100),
     chatPerMinute: nonNegativeNumber('chat', values.chat, LOADTEST_LIMITS.maxChatPerMinute),
     skillShare,
+    shopShare: share('shop', values.shop),
     spread: values.spread,
     far: values.far,
     mailSinkUrl,

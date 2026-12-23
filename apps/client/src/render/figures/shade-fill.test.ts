@@ -1,7 +1,7 @@
 import { MeshLambertMaterial, ShaderLib, type WebGLProgramParametersWithUniforms } from 'three';
 import { describe, expect, it } from 'vitest';
 import { patchOutfitTint } from './outfit-tint';
-import { patchShadeFill, SHADE_FILL, shadeFillShader } from './shade-fill';
+import { NIGHT_FILL, patchShadeFill, SHADE_FILL, shadeFillShader } from './shade-fill';
 
 const source = () => ({
   vertexShader: ShaderLib.lambert.vertexShader,
@@ -30,6 +30,16 @@ describe('shade fill of the characters (M4.14)', () => {
     expect(shader.fragmentShader).toContain('uOutfitTint');
     expect(shader.fragmentShader.split('fillFacing =').length).toBe(2);
     expect(material.customProgramCacheKey()).toBe('outfit-tint-mask|shade-fill');
+  });
+
+  it('adds warm light at night only for those who ask for it (M6)', () => {
+    const { fragmentShader } = ShaderLib.lambert;
+    const night = `${NIGHT_FILL.toFixed(2)} * fillFacing`;
+    expect(shadeFillShader(fragmentShader)).not.toContain(night);
+    expect(shadeFillShader(fragmentShader, NIGHT_FILL)).toContain(night);
+    const person = new MeshLambertMaterial();
+    patchShadeFill(person, NIGHT_FILL);
+    expect(person.customProgramCacheKey()).toContain(`shade-fill-${NIGHT_FILL.toFixed(2)}`);
   });
 
   it('gives a plain material a key of its own', () => {

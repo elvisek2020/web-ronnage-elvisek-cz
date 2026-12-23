@@ -10,6 +10,7 @@ import {
   WALL_VIEW_M,
   CameraRig,
   DEFAULT_CAMERA_RIG,
+  TALK_CLOSE_UP,
   vistaWeight,
   wrapAngle,
   yawOfLookHeading,
@@ -590,6 +591,24 @@ describe('CameraRig terrain and vista (M6.2 §11.8)', () => {
     expect(rig.position().distanceTo(before)).toBeCloseTo(0);
     rig.advance(1);
     expect(rig.position().distanceTo(before)).toBeCloseTo(0);
+  });
+});
+
+describe('CameraRig.setCloseUp (M6 conversation)', () => {
+  it('eases a step closer and back; the zoom of the player stays', () => {
+    const rig = new CameraRig();
+    const reach = () => rig.position().distanceTo(rig.target);
+    const home = reach();
+    rig.setCloseUp(true);
+    rig.advance(1 / 60);
+    expect(reach()).toBeLessThan(home);
+    expect(reach()).toBeGreaterThan(home * TALK_CLOSE_UP);
+    for (let i = 0; i < 240; i++) rig.advance(1 / 60);
+    expect(reach()).toBeCloseTo(home * TALK_CLOSE_UP);
+    expect(rig.currentDistance).toBe(DEFAULT_CAMERA_RIG.distance);
+    rig.setCloseUp(false);
+    for (let i = 0; i < 240; i++) rig.advance(1 / 60);
+    expect(reach()).toBeCloseTo(home);
   });
 });
 

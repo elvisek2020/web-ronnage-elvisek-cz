@@ -280,6 +280,61 @@ hlava), žába (široké tělo, velké oči, skákací nohy), vosa (vznáší se
 zadeček, bzučící křídla), srna, jelen (větší, s parožím), liška (huňatý ocas se světlou špičkou)
 a býk (hrb a rohy). Kreslí se, dokud nejsou GLB tvory skupiny `region`, a na nízké kvalitě vždy.
 
+## Lidé (M6)
+
+Postavy, se kterými se mluví, jsou statický obsah buildu (`__NPC_GUIDE__`), ne entity ze stavu. Vrstva
+`render/npcs.ts` (`NpcFigures`, rozhraní `NpcLayer` z `npc/contracts.ts`) je drží podle zóny
+(`WorldView.placeZone`), aplikace s nimi mluví přes `render/npc-world.ts` (`attachNpcWorld`). Okna
+rozhovoru a obchodu popisuje [client-npc.md](client-npc.md).
+
+| Soubor                                            | Co dělá                                                                                                                                      |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npcs.ts`                                         | kdo má postavu (6 / 8 / 12 nejbližších do 40 / 60 / 80 m podle kvality), natočení, úroveň animace, stíny, lucerny, připravenost pro načítání |
+| `figures/npc-look.ts`, `npc-figure.ts`            | vzhled z obsahu, model, smyčky a gesta                                                                                                       |
+| `figures/character-merge.ts`, `person-cloth.ts`   | sloučení devíti meshů do dvou, barvy látky ve vrcholech                                                                                      |
+| `figures/garments.ts`                             | sukně, zástěra, plášť, přehoz, šátek a drdol                                                                                                 |
+| `figures/stance.ts`, `head-look.ts`, `lantern.ts` | klidný postoj, pohled za hráčem, lucerna                                                                                                     |
+| `npc-kits.ts`, `npc-kit-shapes.ts`                | pracoviště (kovadlina, stůl) a zboží bez modelu (`shape:<jméno>`: lahve, kronika, svitky, ingoty, štít, kůže), jen dekorace                  |
+| `npc-plates.ts`, `ui/styles/npc-plate.css`        | jmenovka s rolí, výzva „G Promluvit“, „Jdeš k: …“                                                                                            |
+| `person-hover.ts`                                 | rozsvícená jmenovka a kurzor `pointer`                                                                                                       |
+
+- **Vzhled:** těla, vlasy a oděvy jsou stejné modely jako u hráčů, hlavy a dlouhé vlasy v lehčí variantě
+  `*_lite`. Košile má barvu `look.color`, kalhoty `look.legs` (bez ní stálý zemitý tón podle id). Přes
+  oděv jdou kusy `look.wear`: `skirt` (na mohutné postavě roucho), `apron`, `cloak`, `shawl`, `scarf`,
+  `bun`. Model nemají, `garments.ts` je ušije podle obrysu oblečeného těla, takže sedí na obě postavy.
+  Visí na páteři a pánvi: lidé jen stojí, nikdy nechodí. Trojúhelníky oděvu pod sukní se vynechají.
+- **Postoj:** knihovna klipů má jen bojový postoj, `RelaxedStance` po každém kroku mixeru narovná nohy
+  a srovná výšku. Smyčky `npc_*` jsou nepovinné (chybějící = `idle`), každý má jinou fázi a tempo. Nářadí
+  a zbraně visí na opasku nebo na zádech, hůl a oštěp stojí na zemi vedle ruky.
+- **Rozhovor:** `NpcWorld.conversation(id)` spustí mluvení, postava se otočí k hráči (0,35 s) a zůstane
+  k němu natočená, jmenovky zmizí; potom se vrátí. Kdo přijde na 5 m, za tím se člověk otočí hlavou.
+- **Natočení:** doma stojí nejvýš asi 60° od výchozí kamery (`face` v `zones/*.yaml`), takže nikdo není zády.
+  K hráči v dosahu rozhovoru se tělo pootočí nejvýš o 35°, zbytek udělá hlava. Hrudník přitom nikdy není
+  dál než 52° a obličej 78° od směru ke kameře (`stageHeading`), ani v rozhovoru: s hráčem za zády bylo vidět
+  jen vlasy. Kdo doma stojí dál, ten se aspoň neotočí víc.
+- **Noc:** lucerna v ruce, jinak na tyči před postavou ve výšce hrudi (na straně dál od kamery), je zdroj
+  nočního světla (`registerNightLight`, v ruce `registerCarriedLight`, záře jde za rukou): svítí na obličej,
+  ne na dlažbu. Fond má jen 4–8 světel, proto má
+  materiál lidí v noci ještě slabé teplé doplňkové světlo (`NIGHT_FILL` v `shade-fill.ts`).
+- **Jmenovka neuhasíná pod HUD, ale uhne** (`label-slide.ts`, `NameplateRef.slide`): vedle prvku, vedle postavy
+  nebo pod nohy, celá aspoň 12 px uvnitř obrazovky a mimo ostatní jmenovky. Zmizí, jen když HUD zakryje
+  samotnou postavu; jmenovka s výzvou zůstane vždycky. Uhne i vlastní postavě s kroužkem (`setOwnFigure`).
+  Jmenovka schovaná pod HUD nebere klik ani kurzor.
+- **Pracoviště** (`look`, ne kolize): vysoké kusy stojí na straně dál od výchozí kamery (`kitPieces` podle
+  natočení zrcadlí), nic nestojí před postavou. Kusy bez textury se sloučí do jednoho meshe; kus, jehož místo je
+  v mapě neprůchozí, se vynechá. Na `low` nejsou, postavy jsou procedurální. Zboží je větší než ve
+  skutečnosti, aby šlo poznat z 22 m. Stánek na mapě do 5 m od kováře nebo platnéřky má na bedně ingoty
+  nebo kůži místo ovoce (`stallGoods`); mapa ani kolize se nemění.
+- **Načítací obrazovka** (M4.15) čeká na těla i pracoviště lidí do 60 m (`loadingNear`); nic z toho se
+  neobjeví až po ní. Po skoku o víc než 20 m se postavy vybírají hned v prvním snímku. Procedurální postava je jen na `low` a po chybě nebo 15 s čekání, jako u ostatních.
+- **Výběr:** id `-1000 − index`, stejné pořadí zásahů jako tvorové, hráči a kořist (bližší vyhraje). Klik
+  přímo na jmenovku platí také (`WorldView.pick`), když pod kurzorem nic jiného není.
+- **Klávesa `G`** (`pickupOrTalk`): vlastní kořist do 6 m (tam, kde je vidět její popisek), jinak nejbližší
+  člověk do `prompt_range_m`, jinak kořist dál. Výzva visí jen tehdy, když by `G` opravdu mluvilo.
+- **Rozpočet, naměřeno v Lipovci** (všech pět lidí s pracovišti, lucernami i stíny, 1600 × 900): střední
+  kvalita 34 volání a 87 tis. trojúhelníků, vysoká 37 a 94 tis.; aktualizace vrstvy 0,02 ms na snímek.
+- Prohlížení: režim fotografie `?debug=photo&npc=smith_radim` ([client-photo-mode.md](client-photo-mode.md)).
+
 ## Rekvizity M6.2
 
 - Procedurální náhrady všech 18 nových modelů (cestovní kámen se svítícími runami, obří jedle,

@@ -70,6 +70,8 @@ export interface ChatUi {
   readonly collapse: ChatCollapseModel;
   setRoom(room: ChatRoom | null): void;
   ownDeadChanged(dead: boolean): void;
+  /** M6: a window over the chat: only the input line stays, with a count of new messages. */
+  setCovered(covered: boolean): void;
   destroy(): void;
 }
 
@@ -153,6 +155,7 @@ export function createChatUi(options: ChatUiOptions): ChatUi {
     collapse,
     setRoom: (room) => controller.setRoom(room),
     ownDeadChanged: (dead) => controller.ownDeadChanged(dead),
+    setCovered: (covered) => panel.setCovered(covered),
     destroy() {
       unbindKeys();
       keyTarget.removeEventListener('keydown', onToggleKey);

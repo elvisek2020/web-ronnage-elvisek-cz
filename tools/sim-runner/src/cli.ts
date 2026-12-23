@@ -1,12 +1,12 @@
 /**
  * Usage: tsx src/cli.ts [--ticks 1000] [--seed 42] [--tick-ms 100 | --hz 10] [--bundle <path>]
- *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion|world]
+ *                       [--scenario idle|walkers|combat|steer|loot|skills|invasion|world|shop]
  *                       [--walkers 50] [--max-desync-m 0.5] [--max-tick-p99-ms 30] [--far] [--super-factor 3]
  * Exit codes: 0 = no violations, 1 = invariant violation, sim error, failed walker spawn, failed
  * spawn.populate, fewer than half of the walkers' moves accepted or (steer) desync p95 at or above
  * the limit, (skills) skill uses issued but none accepted, (loot, M4.10) drops but no automatic or
  * no manual pickup, (invasion) no success or failed reward,
- * ledger or leaver checks, (any) tick p99 above --max-tick-p99-ms, 2 = bad input.
+ * ledger or leaver checks, (shop) a kind of trade that never happened, (any) tick p99 above --max-tick-p99-ms, 2 = bad input.
  */
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -27,6 +27,7 @@ import {
   formatSitStats,
   type Scenario,
 } from './scenario';
+import { evaluateShop, formatShopStats } from './shop-scenario';
 import { evaluateSkills, formatSkillStats } from './skills-scenario';
 import { evaluateDesync, formatDesync, formatSteerStats } from './steer-scenario';
 import { formatTickTimes, TickTimer } from './tick-timer';
@@ -195,6 +196,19 @@ async function main(): Promise<number> {
   }
   if (info.world)
     console.log(`sim-runner: world in ${info.zoneId}: ${formatWorldStats(info.world)}`);
+  if (info.shop) {
+    const failures = Object.entries(info.spawnFailures ?? {}).map(([r, n]) => `${r} ${n}`);
+    console.log(
+      `sim-runner: traders in ${info.zoneId}: ${info.spawned}/${info.walkers} spawned; ` +
+        formatShopStats(info.shop),
+    );
+    const problems = [
+      ...failures.map((text) => `failed spawns: ${text}`),
+      ...evaluateShop(info.shop),
+    ];
+    for (const problem of problems) console.error(`sim-runner: shop: ${problem}`);
+    if (problems.length > 0) failed = true;
+  }
   const times = timer.summary();
   console.log(`sim-runner: tick time ${formatTickTimes(times)}`);
   // M6.2: memory of the run (process-wide; the A* scratch is shared by every search).

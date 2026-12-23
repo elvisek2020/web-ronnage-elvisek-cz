@@ -2,7 +2,7 @@
 export { atmosphereOf, createAtmosphere, REFERENCE_FOG_FAR_M } from './atmosphere';
 export { timeOfDayAt, weatherAt, dayPhaseOf, type DayPhase } from './world-time';
 export { biomeSamplerOf, type BiomeSampler } from './moods';
-export { registerNightLight } from './night-lights';
+export { registerCarriedLight, registerNightLight } from './night-lights';
 export { CLOUD_LAYER_HEIGHT_M, CLOUD_SHADOW_GLSL } from './height-fog';
 export { createPostPipeline, type PostLook, type PostMode, type PostPipeline } from './post';
 export type {

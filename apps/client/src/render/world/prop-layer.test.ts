@@ -14,7 +14,7 @@ import {
 } from './fake-assets';
 import { MASONRY_COLORS, TRIM_BANDS } from './masonry';
 import { setWorldCover } from '../world-cover';
-import { createPropLayer } from './prop-layer';
+import { createPropLayer, type StallGoods } from './prop-layer';
 import { GATE_POST_M } from './prop-placement';
 
 const scene = tinyScene();
@@ -290,6 +290,7 @@ function townLayer(
   models = allTownModels(),
   textures: readonly string[] = ALL_TOWN_TEXTURES,
   clock = { ms: 0 },
+  stallGoods?: StallGoods,
 ) {
   const registry = fakeRegistry(models, textures);
   const layer = createPropLayer(
@@ -298,6 +299,7 @@ function townLayer(
     { registry, visuals: fakeTownVisuals() },
     {
       now: () => clock.ms,
+      ...(stallGoods ? { stallGoods } : {}),
     },
   );
   return { registry, layer, clock };
@@ -443,6 +445,21 @@ describe('createPropLayer (M4.3.1 structures)', () => {
     // Two stalls: one crate of produce and one barrel of apples each.
     expect(instanceCount(layer.group, 'props:glb:stall_decor:asset.crate_produce')).toBe(4);
     expect(instanceCount(layer.group, 'props:glb:stall_decor:asset.barrel_apples')).toBe(4);
+  });
+
+  it('lays the goods of a tradesman on the stall beside him in place of the fruit (M6)', async () => {
+    let first = true;
+    const { layer } = townLayer(undefined, undefined, undefined, () => {
+      const goods = first ? 'shape:ingots' : null;
+      first = false;
+      return goods;
+    });
+    layer.setQuality(HIGH);
+    await layer.settled();
+    const count = (id: string) => instanceCount(layer.group, `props:glb:stall_decor:${id}`);
+    expect(count('shape:ingots')).toBe(1);
+    expect(count('asset.crate_produce')).toBe(2);
+    expect(count('asset.barrel_apples')).toBe(2);
   });
 
   it('builds a masonry well from the town textures while its model is missing', async () => {

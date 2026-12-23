@@ -1,0 +1,8 @@
+# M6 (ADR 0050, docs/milestones/M6.md §6.2): food and drink.
+# Stock is unlimited, its order has no meaning (the client sorts by usefulness).
+id: shop.lipovec_inn
+name_key: shop.lipovec_inn.name
+price_factor: 1
+stock:
+  - { item: item.road_bread }
+  - { item: item.herb_tea }

@@ -1,3 +1,4 @@
+import { NPC_ROLES } from '@ronnage/content-schema';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FOLLOW_LEAD_S, SNAP_ERROR_M } from '../../render/self-motion';
@@ -12,6 +13,7 @@ import {
   stepMinimapZoom,
   type MarkEntity,
 } from './marks';
+import { ROLE_COLORS, ROLE_ICON_PATHS } from './role-icons';
 import { CON_COLORS, PLAYER_COLOR } from './palette';
 
 const bands = TEST_WORLD_GUIDE.conBands;
@@ -164,5 +166,59 @@ describe('destination flag and pin hit (M4.15)', () => {
     expect(hitsPin(0, 13)).toBe(false);
     expect(hitsPin(13, -6)).toBe(false);
     expect(hitsPin(0, -25)).toBe(false);
+  });
+});
+
+describe('people on the minimap (M6)', () => {
+  const view = { centerX: 100, centerZ: 100, bearing: 0, radiusM: 50, radiusPx: 80 };
+  const options = { selfLevel: 1, conBands: null, targetId: null, pin: null, town: null };
+
+  it('marks people inside the circle with their role, never on the rim, under the mobs', () => {
+    const people = [
+      { id: 'npc.smith', x: 110, z: 100, role: 'weaponsmith' as const },
+      { id: 'npc.far', x: 200, z: 100, role: 'trader' as const },
+    ];
+    const mob = {
+      id: 5,
+      kind: 'mob' as const,
+      x: 110,
+      z: 100,
+      dead: false,
+      level: 1,
+      aggressive: false,
+    };
+    const marks = circleMarks(view, [mob], { ...options, people });
+    expect(marks.map(({ key }) => key)).toEqual(['npc.smith', 'mob:5']);
+    expect(marks[0]).toMatchObject({ shape: 'person', role: 'weaponsmith', clamped: false });
+    expect(marks[0]?.sx).toBeCloseTo(16);
+  });
+
+  it('keeps every drawing readable: off the own arrow, the stone and each other', () => {
+    const people = [
+      { id: 'npc.a', x: 103, z: 100, role: 'weaponsmith' as const },
+      { id: 'npc.b', x: 100, z: 100, role: 'armourer' as const },
+      { id: 'npc.c', x: 118, z: 100, role: 'keeper' as const },
+      { id: 'npc.d', x: 80, z: 80, role: 'trader' as const },
+    ];
+    const waystones = [{ id: 'w', x: 118, z: 101, known: true }];
+    const marks = circleMarks(view, [], { ...options, people, waystones });
+    const of = (key: string) => marks.find((mark) => mark.key === key)!;
+    const persons = people.map(({ id }) => of(id));
+    for (const [index, mark] of persons.entries()) {
+      expect(Math.hypot(mark.sx, mark.sy), mark.key).toBeGreaterThanOrEqual(14.9);
+      for (const other of persons.slice(index + 1)) {
+        expect(Math.hypot(mark.sx - other.sx, mark.sy - other.sy)).toBeGreaterThan(15);
+      }
+    }
+    const stone = of('waystone:w');
+    expect(Math.hypot(of('npc.c').sx - stone.sx, of('npc.c').sy - stone.sy)).toBeGreaterThan(12);
+    // Somebody with room around stays where he is.
+    expect([of('npc.d').sx, of('npc.d').sy]).toEqual([-32, -32]);
+  });
+
+  it('has an own drawing and cloth for every role', () => {
+    const drawings = NPC_ROLES.map((role) => ROLE_ICON_PATHS[role].join());
+    expect(new Set(drawings).size).toBe(NPC_ROLES.length);
+    expect(new Set(NPC_ROLES.map((role) => ROLE_COLORS[role])).size).toBe(NPC_ROLES.length);
   });
 });

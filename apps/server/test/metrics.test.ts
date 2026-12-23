@@ -77,6 +77,16 @@ describe('metrics listener', () => {
     expect(body).toContain('ronnage_stand_ups_total{reason="action"} 1');
   });
 
+  it('exposes the M6 dialogue and trade counters', async () => {
+    metrics.npc.dialogues.inc({ npc: 'npc.test_trader' });
+    metrics.npc.trades.inc({ shop: 'shop.test_goods', action: 'sell', result: 'ok' });
+    metrics.npc.items.inc({ action: 'sell', type: 'material' }, 12);
+    const body = await (await fetch(`${base}/metrics`)).text();
+    expect(body).toContain('ronnage_npc_dialogues_total{npc="npc.test_trader"} 1');
+    expect(body).toMatch(/ronnage_shop_trades_total\{[^}]*shop="shop.test_goods"[^}]*\} 1/);
+    expect(body).toMatch(/ronnage_shop_items_total\{[^}]*type="material"[^}]*\} 12/);
+  });
+
   it('exposes the 11 P1.2 maintenance and telemetry metrics with bounded labels', async () => {
     // Names (docs/milestones/P1.2.md §7) exist even before anything was observed.
     const names = [
@@ -262,6 +272,38 @@ describe('metrics listener', () => {
       'ronnage_discovery_write_failures_total',
       'ronnage_mobs_dormant',
       'ronnage_path_window_cells_bucket',
+    ]) {
+      expect(
+        exprs.some((expr) => expr.includes(name)),
+        name,
+      ).toBe(true);
+    }
+  });
+
+  it('the Grafana dashboard plots every M6 shop metric in its own row', () => {
+    const dashboard = JSON.parse(
+      readFileSync(
+        new URL('../../../ops/grafana/dashboards/ronnage-server.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { panels: { id: number; type: string; title: string; targets?: { expr: string }[] }[] };
+    const { panels } = dashboard;
+    expect(new Set(panels.map((panel) => panel.id)).size).toBe(panels.length);
+    const rowIndex = panels.findIndex(
+      (panel) => panel.type === 'row' && panel.title === 'Obchod (M6)',
+    );
+    expect(rowIndex).toBeGreaterThanOrEqual(0);
+    const exprs = panels
+      .slice(rowIndex + 1, rowIndex + 8)
+      .flatMap((panel) => (panel.targets ?? []).map((target) => target.expr));
+    for (const name of [
+      'ronnage_currency_flow_total{direction="in"}',
+      'ronnage_currency_flow_total{direction="out"}',
+      'ronnage_shop_trades_total',
+      'ronnage_shop_items_total',
+      'ronnage_npc_dialogues_total',
+      'ronnage_join_rejected_content_total',
+      'ronnage_inventory_tx_total',
     ]) {
       expect(
         exprs.some((expr) => expr.includes(name)),

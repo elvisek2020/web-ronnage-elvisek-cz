@@ -181,3 +181,28 @@ export async function ensureVerified(
       (await resendAndWait(http, session, player, options, used));
   }
 }
+
+/** M6: file of the client build with the hash of its content bundle (apps/client/vite.config.ts). */
+export const CONTENT_HASH_PATH = '/content-hash.txt';
+
+/**
+ * M6: the content hash in the answer of `/content-hash.txt`. Null only under Vite dev, which has no
+ * such file and answers with its HTML shell; everything else without a hash is a broken entry and
+ * throws, so a lost file never looks like a skipped check. Pure.
+ */
+export function parseContentHash(result: Pick<HttpResult, 'status' | 'body'>): string | null {
+  const body = typeof result.body === 'string' ? result.body.trim() : '';
+  if (result.status === 200) {
+    if (/^[0-9a-f]{16}$/.test(body)) return body;
+    if (body.includes('/@vite/client')) return null;
+  }
+  throw new E2eError(
+    `GET ${CONTENT_HASH_PATH}: ${result.status} without a content hash, expected 200 with 16 hex ` +
+      'digits (the client build emits the file, nginx serves it)',
+  );
+}
+
+/** A well-formed hash that differs from `hash`. */
+export function otherContentHash(hash: string): string {
+  return (hash.startsWith('0') ? 'f' : '0') + hash.slice(1);
+}

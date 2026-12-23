@@ -381,6 +381,55 @@ describe('NameplateDeclutter', () => {
     expect(declutter.tracked).toBe(0);
   });
 
+  it('moves the plate of a person out from under the HUD, hides it with the person only (M6)', () => {
+    const person = (id: number, x: number, keep = false): NameplateRef => ({
+      ...plate(id, x),
+      slide: { bodyM: 2, keep },
+    });
+    const drawnRight = (ref: NameplateRef) =>
+      Number.parseFloat(ref.element.style.translate.split('px')[0] ?? '');
+    const declutter = new NameplateDeclutter();
+    const near = person(-1001, 0);
+    run(declutter, [near], 2);
+    expect(near.element.style.translate).toBe('');
+    // The panel ends 10 px left of the figure's middle: only the plate is under it.
+    declutter.setOccluders([{ left: 0, top: 0, right: WIDTH / 2 - 10, bottom: HEIGHT }]);
+    run(declutter, [near], 60);
+    expect(declutter.underHud(-1001)).toBe(false);
+    expect(drawnRight(near)).toBeCloseTo(35, 0);
+    // Two of them never slide onto each other.
+    const other = person(-1002, 0.6);
+    run(declutter, [near, other], 90);
+    expect(declutter.underHud(-1002)).toBe(false);
+    // The figure itself is covered: the plate goes, unless it carries the talk prompt.
+    declutter.setOccluders([{ left: 0, top: 0, right: WIDTH / 2 + 60, bottom: HEIGHT }]);
+    run(declutter, [near], 2);
+    expect(declutter.underHud(-1001)).toBe(true);
+    run(declutter, [person(-1001, 0, true)], 2);
+    expect(declutter.underHud(-1001)).toBe(false);
+  });
+
+  it('the prompt stands beside the own character, not on it, and never goes away (M6)', () => {
+    const declutter = new NameplateDeclutter();
+    const talk: NameplateRef = { ...plate(-1001, 0), slide: { bodyM: 2, keep: true } };
+    // The player stands right behind the person: higher on the screen, under the plate.
+    const own = { x: 0, y: 0, z: -1.6, heightM: 1.8, ringM: 0.92 };
+    run(declutter, [talk], 2);
+    expect(talk.element.style.translate).toBe('');
+    declutter.setOwnFigure(own);
+    run(declutter, [talk], 90);
+    expect(talk.element.style.translate).not.toBe('');
+    expect(declutter.underHud(-1001)).toBe(false);
+    // With no free place at all it stays above the head.
+    declutter.setOccluders([{ left: 0, top: 0, right: WIDTH, bottom: HEIGHT }]);
+    run(declutter, [talk], 90);
+    expect(declutter.underHud(-1001)).toBe(false);
+    declutter.setOccluders([]);
+    declutter.setOwnFigure(null);
+    run(declutter, [talk], 90);
+    expect(talk.element.style.translate).toBe('');
+  });
+
   it('fades labels drawn under a HUD rectangle and only those (M4.11 polish)', () => {
     const declutter = new NameplateDeclutter();
     const self = plate(1, 0);

@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): highland gear (req 14), crafted tier, sold by shops.
+id: item.highland_gloves
+name_key: item.highland_gloves.name
+type: armor
+slot: hands
+rarity: uncommon
+icon: gloves
+req_level: 14
+stats: { pdef: 8, matk: 7, mdef: 7, atk_speed_pct: 5 }
+price: 1100
+stackable: false
+enchantable: false

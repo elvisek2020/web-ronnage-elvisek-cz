@@ -4,9 +4,10 @@ import {
   createNightLightPool,
   nearestSources,
   nightLightSources,
+  registerCarriedLight,
   registerNightLight,
 } from './night-lights';
-import type { PointLight } from 'three';
+import type { PointLight, Points } from 'three';
 
 describe('night lights (M6.2 §11.6)', () => {
   afterEach(() => clearNightLightsForTests());
@@ -24,6 +25,26 @@ describe('night lights (M6.2 §11.6)', () => {
     const out = nearestSources(nightLightSources(), 42, 0, 3, []);
     expect(out.map((s) => s.x).sort((a, b) => a - b)).toEqual([30, 40, 50]);
     expect(nearestSources(nightLightSources(), 0, 0, 0, [])).toEqual([]);
+  });
+
+  it('carries a light along: the glow and the point light follow the hand (M6)', () => {
+    const pool = createNightLightPool();
+    pool.setPoolSize(1);
+    registerNightLight(50, 2, 0, '#ffaa55', 4);
+    const lantern = registerCarriedLight(5, 1, 5, '#ffaa55', 4);
+    pool.update(1, 0, 0, 0, 1);
+    const glow = pool.group.getObjectByName('night-lights:glow') as Points;
+    const place = () => Array.from(glow.geometry.getAttribute('position').array).slice(3, 6);
+    expect(place()).toEqual([5, 1, 5]);
+    lantern.move(5.01, 1, 5);
+    lantern.move(5.5, 2, 5);
+    pool.update(1, 0, 0, 0, 0.01);
+    expect(place()).toEqual([5.5, 2, 5]);
+    const light = pool.group.getObjectByName('night-lights:point')!;
+    expect(light.position.x).toBe(5.5);
+    lantern.remove();
+    expect(nightLightSources().size).toBe(1);
+    pool.dispose();
   });
 
   it('moves a fixed pool of point lights and dims it by day', () => {

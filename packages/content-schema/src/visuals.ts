@@ -29,6 +29,20 @@ export const CHARACTER_CLIPS = [
 ] as const;
 export type CharacterClip = (typeof CHARACTER_CLIPS)[number];
 
+/**
+ * M6: optional clips of NPCs. A missing one falls back to `idle` (loops) or plays nothing
+ * (gestures): `npc_talk`, `npc_fold_arms` and `npc_lantern` are loops, `npc_interact` and `npc_yes`
+ * one-shots.
+ */
+export const NPC_CLIPS = [
+  'npc_talk',
+  'npc_fold_arms',
+  'npc_lantern',
+  'npc_interact',
+  'npc_yes',
+] as const;
+export type NpcClip = (typeof NPC_CLIPS)[number];
+
 /** Logical clips of a creature (`run` falls back to `walk`, `hit` to none). */
 export const CREATURE_CLIPS = ['idle', 'walk', 'run', 'attack', 'hit', 'death'] as const;
 export type CreatureClip = (typeof CREATURE_CLIPS)[number];
@@ -128,12 +142,16 @@ export type FigureRules = z.output<typeof FigureRulesSchema>;
 
 export const CharacterVisualsSchema = z.strictObject({
   /** Logical clip -> clip in an `animations` asset (all on the shared humanoid skeleton). */
-  animations: z.strictObject(
-    Object.fromEntries(CHARACTER_CLIPS.map((clip) => [clip, ClipRefSchema])) as Record<
+  animations: z.strictObject({
+    ...(Object.fromEntries(CHARACTER_CLIPS.map((clip) => [clip, ClipRefSchema])) as Record<
       CharacterClip,
       typeof ClipRefSchema
-    >,
-  ),
+    >),
+    ...(Object.fromEntries(NPC_CLIPS.map((clip) => [clip, ClipRefSchema.optional()])) as Record<
+      NpcClip,
+      z.ZodOptional<typeof ClipRefSchema>
+    >),
+  }),
   /** Gear asset id (class weapon/offhand) -> mount. */
   gear: z.record(AssetId, GearMountSchema),
   /** Every `MOB_MODELS` id needs an entry (content-build). */

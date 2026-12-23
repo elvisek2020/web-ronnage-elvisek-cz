@@ -8,17 +8,16 @@ Server je autoritativní (Colyseus 0.18, Node 26). Herní logika žije v čisté
 `packages/sim` a obsah (moby, předměty, skilly, dropy) v YAML souborech validovaných schématem.
 Klient je Vite + three s HTML overlay UI.
 
-**Stav:** aktuální vydání je **20261223.0505** (23. 12. 2026, protokol v10, obsah formátu 12, bez migrace). Přináší
-připomínky z hraní:
+**Stav:** aktuální vydání je **20261223.0830** (23. 12. 2026, protokol v11, obsah formátu 13, migrace
+`0014_m6_shop`). Přináší **M6 – lidé, rozhovory a obchod**: dvacet lidí v osadách a u cestovních kamenů,
+osmnáct obchodů s nákupem, prodejem a zpětným odkupem a řemeslnou výbavu pro oba druhy postav (viz
+[Lidé a obchod](#lidé-a-obchod-m6); postup v části [Zálohy a obnova](#zálohy-a-obnova-p1), „Před
+nasazením M6“).
 
-- **M4.13** – boje s lesní zvěří jdou dokončit (zraněný tvor se nevyléčí naráz), kolem Lipovce žije
-  mírumilovná zvěř (565 tvorů místo 325) a rozhraní je širší;
-- **M4.14** – Inventář a Postava jsou jedno okno, lobby má dvě přehledné obrazovky, kamera se naklání
-  10–90° a `M` mapu i zavře;
-- **M4.15** – zvuk i v Safari, načítací obrazovka až do hotového obrazu, chůze kamkoli v zóně (i z mapy),
-  „Super režim“ pro GM a admina, větší Nastavení a malované ikony předmětů a dovedností.
-
-Postup je v části [Zálohy a obnova](#zálohy-a-obnova-p1), „Před nasazením M4.13 + M4.14 + M4.15“.
+Předchozí vydání **20261223.0505** (23. 12. 2026, protokol v10, obsah formátu 12, bez migrace) přineslo
+připomínky z hraní: **M4.13** (boje se zvěří jdou dokončit, mírumilovná zvěř kolem Lipovce, širší
+rozhraní), **M4.14** (jedno okno Postava, dvě obrazovky lobby, náklon kamery 10–90°) a **M4.15** (zvuk
+i v Safari, načítací obrazovka až do hotového obrazu, dlouhá chůze, „Super režim“, malované ikony).
 
 Předchozí vydání **20261222.1937** (22. 12. 2026, protokol v10, obsah formátu 11, migrace
 `0011_m4_10_hotbar_items` až `0013_m4_11_character_delete`) přineslo **M4.9** (vsedě nejdřív vstát, lišta
@@ -128,8 +127,8 @@ Hotový **M4.8** (přání z prosince 2026, vydaný v nočním vydání 20261222
 tlačítko na zem dál vede postavu, levé tlačítko na tvora (útočného, neutrálního i pasivní zvíře)
 ho vybere a hned na něj zaútočí; kdo chce omylem nezačínat boje, přepne v Nastavení → Ovládání
 „Útok levým tlačítkem“ na druhé kliknutí. Levé tlačítko na jiného hráče jen vybírá (PvP zatím
-není). Pravé tlačítko bez tažení je **interakce**: kořist na zemi sebere (M5), postavu či tvora zatím
-jen vybere, v M6 tu otevře rozhovor s NPC (úkoly, obchod); tažení pravým dál otáčí kamerou. Klávesa `V`, tlačítko
+není). Pravé tlačítko bez tažení je **interakce**: kořist na zemi sebere (M5), s postavou NPC
+začne rozhovor (M6), hráče či tvora jen vybere; tažení pravým dál otáčí kamerou. Klávesa `V`, tlačítko
 „Sednout si“ vedle tlačítka útoku nebo příkaz `/sednout` postavu posadí: mimo boj pak doplňuje
 životy i manu **třikrát rychleji** (`balance.regen.sit_factor`) a HUD ukazuje „Odpočíváš
 (regenerace ×3)“. Sednout si nejde v boji (8 s od posledního úderu) ani mrtvý; vlastní pohyb,
@@ -433,6 +432,26 @@ světa nebo ztrátou role. „Správa hry“ a „Nahlásit chybu“ se zavíraj
 Specifikace v [docs/milestones/M4.15.md](docs/milestones/M4.15.md), rozhodnutí
 v [ADR 0048](docs/adr/0048-long-walks.md).
 
+### Lidé a obchod (M6)
+
+Hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0830: v osadách a u cestovních kamenů stojí dvacet lidí, osmnáct z nich
+obchoduje. Rozhovor vede server, každý nákup, prodej i zpětný odkup je jedna databázová transakce
+s účetní knihou a projde právě jednou. Přibylo 63 předmětů, hlavně řemeslná výbava pro úrovně 6, 10, 14
+a 18.
+
+Každý z lidí má vlastní oblečení, pracoviště, lucernu a malovaný portrét, za příchozím se otočí a na
+minimapě i v atlasu ho ukazuje znak role. Rozhovor otevře levé i pravé tlačítko nebo `G` (vlastní kořist
+poblíž má přednost), postava si k němu dojde a `Enter` pokračuje rovnou do obchodu. Obchod má vedle sebe
+zboží, kupní list s porovnáním proti nošené výbavě a batoh; umí „Koupit a nasadit“, prodat haraburdí
+najednou a prodané vzít zpět. Panel cestovního kamene se po dobu rozhovoru schová. Ovládání oken:
+[docs/modules/client-npc.md](docs/modules/client-npc.md). Protokol je v11, obsah formátu 13, databáze má migraci `0014_m6_shop`. Specifikace
+v [docs/milestones/M6.md](docs/milestones/M6.md), rozhodnutí v [ADR 0049](docs/adr/0049-npcs-dialogue.md)
+a [ADR 0050](docs/adr/0050-shop-economy.md).
+
+Přejímka je zelená až na jeden bod: s 300 boty, z nichž pětina obchoduje, je p99 ticku většinou 30–42 ms
+(jednou 99 ms na vytíženém stroji) místo cíle pod 30 ms; bez obchodování je to 29–34 ms. Zdržují cesty k obchodníkům, ne samotné obchody. Hra v opravdovém
+Safari ještě nebyla vyzkoušená.
+
 ### Ovládání
 
 | Vstup                                      | Akce                                                                                                                                                                                                      |
@@ -442,7 +461,7 @@ v [ADR 0048](docs/adr/0048-long-walks.md).
 | levé tlačítko na tvora                     | výběr a hned auto-útok, postava dojde na dosah (M4.8; v Nastavení → Ovládání jde přepnout na útok až druhým kliknutím na vybraného tvora)                                                                 |
 | levé tlačítko na hráče                     | výběr cíle (rámeček cíle s úrovní, životy, obtížností a cílem cíle); na hráče se neútočí                                                                                                                  |
 | levé tlačítko na kořist či její popisek    | sebrat, postava k ní dojde (M5); cizí chráněná kořist se kliknout nedá, klik projde na zem za ní                                                                                                          |
-| pravé tlačítko na postavu, tvora či kořist | interakce: kořist na zemi (i její popisek) sebere, postava k ní dojde (M5); postavu či tvora jen vybere bez útoku (M4.8; v M6 rozhovor s NPC)                                                             |
+| pravé tlačítko na postavu, tvora či kořist | interakce: kořist na zemi (i její popisek) sebere, postava k ní dojde (M5); s postavou NPC začne rozhovor (M6, stejně jako levé); hráče či tvora jen vybere bez útoku (M4.8)                              |
 | `Tab`                                      | další nejbližší viditelný živý mob                                                                                                                                                                        |
 | `T`                                        | vybrat nejbližšího tvora, který útočí na mou postavu (M7)                                                                                                                                                 |
 | `/assist Jméno`                            | vybrat cíl jiného hráče v okolí (M7)                                                                                                                                                                      |
@@ -597,7 +616,10 @@ ve světě 409 `character_online`, po odchodu 204, jméno i čtvrté místo jsou
 smazaným id 4005, smazání všech postav dá prázdné lobby)
 a `world` (M6.2: nová postava doběhne z Lipovce přes Návrší a Rákosnou do Sedla, objeví tři
 cestovní kameny, skočí zpět do Rákosné, další cestu hned odmítne `cooldown` a objevy přežijí nové
-přihlášení právě jednou; asi 3–4 minuty).
+přihlášení právě jednou; asi 3–4 minuty)
+a `shop` (M6: nová postava dojde k bylinkářce Vesně, bez peněz nekoupí, po daru od GM nakoupí
+a prodá, zpětný odkup dvojklikem projde jen jednou, odchod rozhovor ukončí a účetní kniha má
+u obchodů id obchodníka; potřebuje CLI moderace a inventáře).
 Všechny scénáře své testovací účty potvrzují přes mail sink stejně jako hráč (žádná zadní
 vrátka), stack proto musí běžet s ním (`docker compose up` i `pnpm dev` ho spouští):
 
@@ -625,8 +647,10 @@ RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
 pnpm e2e -- delete                                     # mazání postav: potvrzení jménem, ve světě 409, jméno znovu volné (M4.11)
 pnpm e2e -- world                                      # svět 1 km: běh po cestách, objevy, cestovní kameny (M6.2)
 RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
+  pnpm e2e -- shop                                     # rozhovor, nákup, prodej, zpětný odkup právě jednou, ledger (M6)
+RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage \
   pnpm e2e -- maintenance                              # ohlášená údržba přes CLI, odmítnutý vstup 4010, uložení, zrušení (P1.2)
-pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + maintenance proti pnpm dev
+pnpm e2e -- game --base-url http://127.0.0.1:5173      # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + maintenance proti pnpm dev
 pnpm e2e -- shell                                      # klientská skořápka M4.4 (sestavený klient)
 pnpm e2e -- assets                                     # doručení assetů přes nginx se sestaveným klientem (M4.3.1)
 pnpm e2e -- manifest                                   # každý soubor z content/assets.yaml se doručí beze změny (M4.3.1)
@@ -640,7 +664,8 @@ a postavy (každá nová s náhodným platným vzhledem z `/api/meta`), vstoupí
 a chodí na náhodná průchozí místa. Když bota zabije mob, za 1–3 s pošle `respawn`; s `--attack`
 boti občas zaútočí na nejbližšího viditelného moba a s `--loot` (M5, jen spolu s `--attack`)
 po každém svém zabití sbírají kořist (`loot_pickup_nearest`, nejvýš 1× za sekundu); s `--attack
---skills <podíl>` (M7) ten podíl botů používá první dovednost třídy s poškozením na cíl. Na konci vypíše souhrn (připojení, pohyby,
+--skills <podíl>` (M7) ten podíl botů používá první dovednost třídy s poškozením na cíl
+a s `--shop <podíl>` (M6) chodí za obchodníky, prodává a nakupuje. Na konci vypíše souhrn (připojení, pohyby,
 boj, chyby, kolik hráčů každý bot viděl proti celkovému počtu v zóně) a volitelně tick p99 ze
 serverových metrik:
 
@@ -665,7 +690,9 @@ a změří odchylku předpovědi klienta od potvrzených pozic (p95 musí být p
 výbavu a pít lektvary přes falešnou InventoryService a hlídá, že účetní kniha sedí s inventářem
 a žádný drop se nepotvrdí dvakrát. `pnpm --filter @ronnage/sim-runner run start -- --scenario skills` (M7) nechá
 bojující strážce a runové mágy používat jejich dovednosti a hlídá, že mana neklesne pod nulu,
-přebíjení a globální přebíjení platí, efektů není víc než strop a sesílající postava se nehýbe. Popis v [tools/sim-runner/README.md](tools/sim-runner/README.md).
+přebíjení a globální přebíjení platí, efektů není víc než strop a sesílající postava se nehýbe.
+`pnpm sim:run -- --scenario shop` (M6) nechá postavy lovit, prodávat, nakupovat a brát zboží zpět a hlídá,
+že peníze sedí s účetní knihou, položka se vrátí nejvýš jednou a nikdo neobchoduje na dálku. Popis v [tools/sim-runner/README.md](tools/sim-runner/README.md).
 
 M4.6 přidává botům pohyb klávesami a E2E scénář `steer` (klouzání po západní hradbě městečka,
 heartbeat a vypršení záměru, přerušení klikem, běh, limit zpráv):
@@ -799,7 +826,7 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 | `pnpm test`                                 | unit testy (Vitest)                                                                                                                                                                                                                                                                              |
 | `pnpm content:check`                        | validace obsahu: schémata, křížové reference, i18n klíče                                                                                                                                                                                                                                         |
 | `pnpm content:build`                        | zápis `content/dist/content.bundle.json`                                                                                                                                                                                                                                                         |
-| `pnpm sim:run`                              | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí), `combat`, `steer` (M4.6), `loot` (M5), `skills` (M7), `invasion` (M5.1), `world` (M6.2) nebo `idle`                                                                                                           |
+| `pnpm sim:run`                              | content build + headless simulace s moby a invarianty; scénář `walkers` (výchozí), `combat`, `steer` (M4.6), `loot` (M5), `skills` (M7), `invasion` (M5.1), `world` (M6.2), `shop` (M6) nebo `idle`                                                                                              |
 | `pnpm format`                               | Prettier (`pnpm format:check` jen kontroluje)                                                                                                                                                                                                                                                    |
 | `pnpm db:generate`                          | vygeneruje Drizzle migraci ze `apps/server/src/persistence/schema.ts`                                                                                                                                                                                                                            |
 | `pnpm db:migrate`                           | aplikuje migrace (server je jinak aplikuje sám při startu)                                                                                                                                                                                                                                       |
@@ -807,16 +834,16 @@ použije vestavěný vývojový klíč. Produkční compose bez `JWT_SECRET` v `
 | `pnpm assets:build`                         | jen lokálně: z archivů v `assets/vendor/` vyrobí modely a textury v `apps/client/public/game/`                                                                                                                                                                                                   |
 | `pnpm assets:check`                         | ověří doručené soubory proti `content/assets.yaml` (SHA-256, rozpočty, licence, `CREDITS.md`)                                                                                                                                                                                                    |
 | `pnpm assets:credits`                       | přegeneruje `apps/client/public/CREDITS.md` z manifestu                                                                                                                                                                                                                                          |
-| `pnpm assets:icons`                         | malované ikony z PNG (`-- --from <složka>` a `--kind item` nebo `skill`): WebP, recepty, manifest, důkaz, titulky                                                                                                                                                                                |
+| `pnpm assets:icons`                         | malované ikony z PNG (`-- --from <složka>` a `--kind item`, `skill` nebo `portrait`): WebP, recepty, manifest, důkaz, titulky                                                                                                                                                                    |
 | `pnpm map:generate`                         | přegeneruje mapu zóny `content/maps/greenhollow.tmj` (deterministicky, výstup se commituje)                                                                                                                                                                                                      |
-| `pnpm e2e`                                  | E2E: `-- m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`, `nav`, `steer`, `chat`, `rest` (M4.8), `loot` (M5), `skills` (M7), `events` (M5.1), `delete` (M4.11), `admin` (M4.10, M4.12), `world` (M6.2), `maintenance` (P1.2), `game`, `shell`, `assets`, `manifest`, `all` |
+| `pnpm e2e`                                  | E2E `-- m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills` (M7), `events` (M5.1), `delete` (M4.11), `admin` (M4.10, M4.12), `world` (M6.2), `shop` (M6), `maintenance` (P1.2), `game`, `shell`, `assets`, `manifest`, `all` |
 | `pnpm --filter @ronnage/server reports`     | hlášení chyb z databáze: `list`, `show <ref>`, `mark <ref> <stav>`, `stats`, `purge` (P1)                                                                                                                                                                                                        |
 | `pnpm --filter @ronnage/server moderation`  | moderace (M4.7): nahlášení hráčů, umlčení, ban, role GM, sankce, audit (viz [Moderace](#moderace-m47))                                                                                                                                                                                           |
 | `pnpm --filter @ronnage/server inventory`   | inventář jen pro čtení (M5): `show <postava>`, `ledger <postava>`, `verify [<postava>]` (viz [Inventář](#inventář-m5))                                                                                                                                                                           |
 | `pnpm --filter @ronnage/server maintenance` | ohlášená údržba (P1.2): `announce --in 10m [--reason …]`, `cancel`, `status`, `history` (viz [Údržba](#údržba-p12))                                                                                                                                                                              |
 | `pnpm --filter @ronnage/server events`      | události (M5.1): `status`, `start <id>`, `stop`, `xp <násobek\|off>`, `history` (viz [Události](#události-m51))                                                                                                                                                                                  |
 | `pnpm --filter @ronnage/server telemetry`   | teplotní mapa pozic hráčů (P1.2): `heat [--since 7d] [--bbox x0,z0,x1,z1] [--format grid\|csv\|json]`, `stats`, `purge` (viz [Telemetrie](#telemetrie-p12))                                                                                                                                      |
-| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--spread]`, `tools/loadtest/README.md`)                                                                                                                         |
+| `pnpm loadtest`                             | boti v zóně (`-- --bots 50 --assert-aoi [--attack] [--run 0.5] [--steer 1] [--chat 4] [--loot] [--auto-loot 0.5] [--skills 0.5] [--shop 0.2] [--spread]`, `tools/loadtest/README.md`)                                                                                                            |
 
 ## Struktura
 
@@ -902,7 +929,8 @@ Grafana: http://127.0.0.1:3000 (výchozí `admin` / `admin`), dashboard „RonnA
 ### Produkce (image z GHCR)
 
 GitHub Actions při pushi do `main` spustí CI a pak postaví oba image pro `linux/amd64`
-i `linux/arm64` s tagy `latest` a `sha-<commit>`. Produkce používá
+i `linux/arm64` s tagem `sha-<commit>` (prvních 7 znaků) a tag `latest` přesune, až když jsou hotové
+oba. Produkce používá
 `docker-compose.prod.yml`, který místo lokálního buildu bere image z GHCR a nepublikuje
 žádné porty.
 
@@ -916,14 +944,17 @@ cp .env.example .env
 # a odkomentuj COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
 
 docker compose pull
+sh ops/deploy/check-images.sh   # oba image mají stejný obsah hry
 docker compose up -d
 ```
 
 Bez `COMPOSE_FILE` v `.env` předávej soubory ručně:
 `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`.
 
-Aktualizace: `docker compose pull && docker compose up -d`. Konkrétní verzi připneš přes
-`RONNAGE_TAG=sha-<commit>` v `.env`. Migrace databáze spouští server sám při startu.
+Aktualizace: `docker compose pull && sh ops/deploy/check-images.sh && docker compose up -d`. Verzi
+připni přes `RONNAGE_TAG=sha-<commit>` v `.env`, platí pro oba image. Kontrola porovná otisk obsahu
+v obou stažených image: produkční server jiný otisk odmítne a nikdo by se nepřihlásil. Běžícího
+serveru se nedotkne. Migrace databáze spouští server sám při startu.
 
 **Před nasazením M4.1 nastav v `.env`** (vedle `docker-compose.yml`; jinak server nenastartuje):
 
@@ -1031,6 +1062,25 @@ docker compose --profile backup run --rm backup sh /ops/backup/restore-test.sh #
    `docker compose --profile backup run --rm backup dropdb --force ronnage_before_restore_<čas>`.
    Návrat k ní (když se obnova nepovedla): zastav server a přejmenuj databáze zpět
    (`ALTER DATABASE … RENAME TO …` v `psql -d postgres`).
+
+**Před nasazením M6** (lidé, rozhovory a obchod; protokol v11, obsah formátu 13, nastavení klienta
+verze 6):
+
+- **Migrace `0014_m6_shop`** jen rozšíří povolené důvody v `item_ledger` (`shop_buy`, `shop_sell`,
+  `shop_buyback`, `quest_reward`), data nemění. Starší server s ní běží dál; kontrolu z `0010` jde vrátit,
+  jen dokud v účetní knize není řádek s novým důvodem (hlavička SQL).
+- **Server a klient musí být z jednoho commitu.** Klient posílá otisk obsahu a produkční server jiný
+  odmítne (4001 „Obnov prosím stránku“), obnovení stránky pak nepomůže. Proto v `.env` nastav
+  `RONNAGE_TAG=sha-<commit>` a **po `docker compose pull`, ještě před `up -d`** spusť
+  `sh ops/deploy/check-images.sh`; pokračuj, jen když skončí bez chyby. Později už je pozdě: údržbu
+  ukončí první start nového serveru. Po startu sleduj metriku `ronnage_join_rejected_content_total`.
+  `pnpm e2e -- verify` je kontrola jen pro testovací stack (čte vývojový mail sink).
+- **Návrat ke staršímu image** než M6: oba image zase z jednoho commitu; kontrola na nich skončí chybou
+  (otisk ještě nemají) a starý server otisk nekontroluje, takže ji přeskoč.
+- **Otevřené záložky** se starším klientem (protokol v10) dostanou při vstupu 4001 a obnoví stránku.
+- **Peníze ve hře:** hráči mají zásoby surovin od M5, první dny proto čekej jednorázový příliv zlaťáků.
+  Sleduj řádek „Obchod (M6)“ v Grafaně a `inventory economy --since 7d`; první úprava je
+  `balance.shop.sell_factor.material`.
 
 **Před nasazením M4.13 + M4.14 + M4.15** (jedno společné vydání: boje se zvěří, víc tvorů a širší
 rozhraní; okno Postava, dvě obrazovky lobby, náklon kamery 10–90° a mapa na `M`; zvuk v Safari,
@@ -1357,8 +1407,11 @@ postavy>` a záznam v auditu; server monitor přečte hned, takže odpočet zač
    jsou uložení a odpojení.
 3. Záloha těsně před změnou (zóna je zavřená, data se nemění):
    `docker compose --profile backup run --rm -e BACKUP_ONCE=1 backup`
-4. `docker compose pull && docker compose up -d` – nový proces okno dokončí a pustí hráče
-   (klienti se připojí sami; starší klient s jiným protokolem dostane 4001 a obnoví stránku).
+4. V `.env` nastav `RONNAGE_TAG=sha-<commit>` a spusť
+   `docker compose pull && sh ops/deploy/check-images.sh && docker compose up -d`. Kontrola zastaví
+   nasazení, když server a klient nemají stejný obsah (nikdo by se nepřihlásil). Nový proces pak okno
+   dokončí a hned pustí hráče (klienti se připojí sami; starší klient s jiným protokolem nebo obsahem
+   dostane 4001 a obnoví stránku).
 5. `docker compose exec server node dist/maintenance.js status` → `no open maintenance window`.
 
 Údržba bez nasazení (práce na databázi, hostiteli): kroky 1–3, práce, pak `maintenance cancel`.
@@ -1613,6 +1666,8 @@ docker compose exec server node dist/inventory.js show Jméno                  #
 docker compose exec server node dist/inventory.js ledger Jméno --limit 20     # nejnovější pohyby (i --json)
 docker compose exec server node dist/inventory.js verify                       # účetní kniha = inventáře, 1 = nesoulad
 docker compose exec server node dist/inventory.js verify Jméno
+docker compose exec server node dist/inventory.js ledger Jméno --reason shop_sell   # jen jeden důvod (M6)
+docker compose exec server node dist/inventory.js economy --since 7d           # peníze podle důvodu, podíl odčerpaných, nejčastější zboží (M6)
 pnpm --filter @ronnage/server inventory show Jméno                             # vývoj (DATABASE_URL z .env)
 ```
 
@@ -1664,7 +1719,7 @@ Další pořadí, zdůvodnění a zásobník nápadů jsou v [docs/roadmap.md](d
 | M7     | skilly a třídy (F2), lišta rychlých akcí, buffy, assist, dovednosti mobů; před M6                                                                                                                                                                                                                                           | nová třída jen přes YAML, lišta přežije přihlášení jinde                                                           | hotovo                                                                                                                                                     |
 | M4.9   | dávka UI a lobby: nejdřív vstát, runové ukazatele, lišta 10, kniha dovedností, 3 postavy                                                                                                                                                                                                                                    | vsedě pohyb odmítnut, lobby se 3 postavami, lišta 1–9 a 0                                                          | hotovo (vydáno 22. 12. 2026)                                                                                                                               |
 | M4.11  | ★ HUD v2 (vodorovné životy a mana, tlačítka oken, nabídka vlevo, minimapa v rohu), vypínatelný stavový panel, záložky nastavení, mazání postav                                                                                                                                                                              | smazání postavy v lobby (E2E `delete`), jméno i místo zase volné                                                   | hotovo (vydáno 22. 12. 2026)                                                                                                                               |
-| M6     | NPC rozhovory a obchod, perzistence, ledger, load test                                                                                                                                                                                                                                                                      | 300 botů, tick p99 pod 30 ms                                                                                       | plán                                                                                                                                                       |
+| M6     | lidé v osadách, rozhovory a obchod s nákupem, prodejem a zpětným odkupem, řemeslná výbava ([spec](docs/milestones/M6.md))                                                                                                                                                                                                   | 300 botů, tick p99 pod 30 ms; obchod právě jednou i při výpadku (E2E `shop`)                                       | hotovo, vydáno 23. 12. 2026 ve verzi 20261223.0830                                                                                                         |
 | M6.1   | úkoly a deník, úvodní linka, denní zakázky, hostinec, úspěchy                                                                                                                                                                                                                                                               | nová postava dojde linkou do úrovně 8 (E2E)                                                                        | plán                                                                                                                                                       |
 | M6.2   | větší svět: jedna otevřená zóna 1024 × 1024 m (Lipovské pomezí), regiony úrovní 1–20, cestovní kameny, atlas, denní cyklus a nové vykreslování ([spec](docs/milestones/M6.2.md), [bible](docs/world/greenhollow-world.md))                                                                                                  | z Lipovce do Rákosné, objev kamene, cesta zpět a objev přežije nové přihlášení (E2E `world`)                       | hotovo, sloučeno s M4.9–M4.12, vydáno 22. 12. 2026 (finální přejímka zelená, podrobné [výsledky](docs/milestones/M6.2.md#188-final-acceptance-2026-12-22)) |
 | M6.2.1 | vizuální průchod světem: hustší osady, ucelená vegetace, pestřejší zem, zastínění koutů, život v okolí, noc                                                                                                                                                                                                                 | referenční pohledy výrazně lepší než v M6.2, výkon v rozpočtu M6.2                                                 | plán (další krok po vydání M6.2)                                                                                                                           |
@@ -1883,8 +1938,8 @@ Podrobně v [docs/milestones/M4.7.md](docs/milestones/M4.7.md) a v ADR
 - Sedící póza je procedurální (sed na zemi s nataženýma nohama, snížená figura na smyčce stání),
   dodané animační sady klip sezení na zemi nemají; přechod do sedu je krátké prolnutí, ne animace
   usedání. Na svahu se nohy mohou mírně zanořit do terénu, ruce a zbraň zůstávají v pozici stání.
-- Pravé tlačítko (interakce) na postavě či tvorovi zatím jen vybere cíl, na kořisti ji sebere
-  (od M5); rozhovory s NPC přijdou v M6. Kdo byl zvyklý útočit pravým tlačítkem, má `F`, tlačítko
+- Pravé tlačítko (interakce) na hráči či tvorovi jen vybere cíl, na kořisti ji sebere (od M5)
+  a s NPC začne rozhovor (od M6). Kdo byl zvyklý útočit pravým tlačítkem, má `F`, tlačítko
   „Útok“ nebo levé tlačítko.
 - Sezení se neukládá: po přihlášení postava vždy stojí (převzetí postavy a obnovení spojení ho
   zachovají). V boji (8 s od posledního úderu) si sednout nejde, protože by regenerace stejně
@@ -1901,7 +1956,7 @@ Podrobně v [docs/milestones/M4.8.md](docs/milestones/M4.8.md) §15 a v
 ## Známá omezení (M5)
 
 - Kořist na zemi je jen v paměti zóny: po restartu serveru zmizí (sebrané předměty zůstávají).
-- Stohy nejde dělit, předměty nejde zahodit na zem, obchod (M6), sklad, dělení kořisti ve skupině
+- Stohy nejde dělit, předměty nejde zahodit na zem, sklad, dělení kořisti ve skupině
   (M8) ani vylepšování (M8) zatím nejsou. Zbraně jsou jen jednoruční.
 - Lobby ukazuje u postavy výchozí zbraň třídy, ne nasazenou (`GET /api/characters` se nemění).
 - Zvuk sebrání je zatím obecný zvuk rozhraní (vlastní zvuk kořisti chybí).
@@ -1948,7 +2003,7 @@ Podrobně v [docs/milestones/M7.md](docs/milestones/M7.md) (§1, §17) a v
 ## Známá omezení (M6.2)
 
 - Svět je jedna zóna; více zón s přechody, svitek návratu a mlha mapy na serveru jsou navržené
-  jako M6.3. Osady mají místo pro NPC, ale NPC, úkoly ani obchody ještě nejsou (M6, M6.1);
+  jako M6.3. Lidé a obchody jsou od M6, úkoly přijdou v M6.1;
   dno Popelného kotle čeká na světového bosse (M8.1).
 - Výšky terénu jsou jen vizuální: server počítá pohyb ve 2D, strmá místa jsou neprůchozí a útesy
   se obcházejí po cestách.

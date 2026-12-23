@@ -1,0 +1,30 @@
+# M6 (ADR 0050, docs/milestones/M6.md §6.2): armour and off-hands of the starting town, levels 1–6.
+# Stock is unlimited, its order has no meaning (the client sorts by usefulness).
+id: shop.lipovec_armor
+name_key: shop.lipovec_armor.name
+price_factor: 1
+stock:
+  - { item: item.wooden_buckler }
+  - { item: item.willow_charm }
+  - { item: item.leather_cap }
+  - { item: item.linen_hood }
+  - { item: item.quilted_vest }
+  - { item: item.wool_trousers }
+  - { item: item.work_gloves }
+  - { item: item.worn_boots }
+  - { item: item.hide_bound_shield }
+  - { item: item.chalk_rune_focus }
+  - { item: item.wolfhide_hood }
+  - { item: item.boarhide_jerkin }
+  - { item: item.hide_leggings }
+  - { item: item.hide_gloves }
+  - { item: item.wolfrunner_boots }
+  - { item: item.guild_shield }
+  - { item: item.guild_focus }
+  - { item: item.guild_helm }
+  - { item: item.guild_cowl }
+  - { item: item.guild_armor }
+  - { item: item.guild_robe }
+  - { item: item.guild_leggings }
+  - { item: item.guild_gloves }
+  - { item: item.guild_boots }

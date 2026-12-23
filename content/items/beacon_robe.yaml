@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): beacon gear (req 18), crafted tier, sold only by npc.quartermaster_jitka (shop.beacon_arms).
+id: item.beacon_robe
+name_key: item.beacon_robe.name
+type: armor
+slot: chest
+rarity: rare
+icon: robe
+classes: [class.rune_mage]
+req_level: 18
+stats: { pdef: 14, matk: 9, mdef: 19, max_mp: 62 }
+price: 3200
+stackable: false
+enchantable: false

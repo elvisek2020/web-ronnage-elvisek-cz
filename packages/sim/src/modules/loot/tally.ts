@@ -31,3 +31,19 @@ export function forgetHealed(
     ),
   });
 }
+
+/**
+ * M6 (M6.md §9.4): the damage of each character in the mob's tally divided by the sum, ascending by
+ * character id (plain code unit order, so it never depends on a locale). Empty without a tally.
+ */
+export function killSharesOf(
+  world: World,
+  mob: EntityId,
+): Array<{ characterId: string; share: number }> {
+  const claims = Object.entries(world.get(mob, DamageTally)?.byCharacter ?? {});
+  const total = claims.reduce((sum, [, claim]) => sum + claim.damage, 0);
+  if (!(total > 0)) return [];
+  return claims
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([characterId, claim]) => ({ characterId, share: claim.damage / total }));
+}

@@ -247,10 +247,41 @@ spawns:
   - { mob: mob.ember_hound, count: 2, center: { x: 818, z: 878 }, radius: 12 }
   - { mob: mob.cinder_beetle, count: 2, center: { x: 986, z: 908 }, radius: 12 }
   - { mob: mob.cinder_beetle, count: 3, center: { x: 866, z: 662 }, radius: 12 }
+# M6 (ADR 0049): people of the zone; `face` = the point they look at. Checked by content-build
+# (walkable, free ground around, distances to waystones, spawn points and each other).
+# Home headings stay within about 60 degrees of the default camera (it looks from the south-east), so
+# nobody stands with the back to the player; the workplace is behind the person.
 npcs:
-  - name_key: npc.herbalist_vesna.name
-    position: { x: 52, z: 128 }
-    shop: shop.greenhollow_herbalist
+  # Lipovec
+  - { npc: npc.smith_radim, x: 51.5, z: 144.5, face: { x: 57.5, z: 144 } }
+  - { npc: npc.armourer_bozena, x: 59.5, z: 146.5, face: { x: 65.5, z: 145.5 } }
+  - { npc: npc.herbalist_vesna, x: 52, z: 128, face: { x: 58, z: 134 } }
+  - { npc: npc.innkeeper_hedvika, x: 66, z: 118.5, face: { x: 64, z: 128 } }
+  - { npc: npc.keeper_alzbeta, x: 75, z: 125.5, face: { x: 74, z: 131.5 } }
+  # Smolná huť
+  - { npc: npc.woodcutter_jarmil, x: 465, z: 123, face: { x: 470, z: 132 } }
+  # Návrší
+  - { npc: npc.shepherd_zdena, x: 204, z: 315, face: { x: 203.5, z: 321 } }
+  # Rákosná
+  - { npc: npc.smith_tadeas, x: 385.5, z: 403.5, face: { x: 392, z: 404 } }
+  - { npc: npc.armourer_johana, x: 397.5, z: 392.8, face: { x: 396.8, z: 398.8 } }
+  - { npc: npc.alchemist_dorota, x: 393, z: 396.8, face: { x: 392, z: 404 } }
+  # Blata
+  - { npc: npc.mirewife_otylie, x: 154, z: 603, face: { x: 153.5, z: 609 } }
+  # Rákosná jih
+  - { npc: npc.scout_vit, x: 466, z: 594, face: { x: 470, z: 600 } }
+  # Hvozd
+  - { npc: npc.ranger_borek, x: 704, z: 174, face: { x: 703.5, z: 180 } }
+  # Sedlo
+  - { npc: npc.smith_havel, x: 795.5, z: 412, face: { x: 794.8, z: 418 } }
+  - { npc: npc.armourer_ctibor, x: 781.5, z: 413, face: { x: 790, z: 420 } }
+  - { npc: npc.alchemist_radka, x: 798.5, z: 426.5, face: { x: 797, z: 432.3 } }
+  # Mohyly
+  - { npc: npc.chronicler_zdislav, x: 484, z: 763, face: { x: 483.5, z: 769 } }
+  # U Hlásky
+  - { npc: npc.warden_drahomira, x: 829, z: 737, face: { x: 829, z: 746 } }
+  - { npc: npc.quartermaster_jitka, x: 838.5, z: 740.5, face: { x: 837.5, z: 746.5 } }
+  - { npc: npc.alchemist_oldrich, x: 824, z: 733.5, face: { x: 828, z: 742 } }
 # M4.5: named areas (area banner, map labels, compass town marker; docs/milestones/M4.5.md §5.3).
 # Rectangles x/z = north-west corner (x east, z south). The FIRST area containing a point wins,
 # so small landmarks come before the large areas around them. Level ranges follow the mobs.

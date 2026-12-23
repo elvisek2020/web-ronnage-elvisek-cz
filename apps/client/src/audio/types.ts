@@ -13,8 +13,11 @@ export type { AmbientId, MusicContext, SfxId };
 /** Which part of the app is on screen (title = title, auth, verify and message screens). */
 export type AudioScreen = 'title' | 'lobby' | 'world';
 
-/** UI one-shots (map to sfx `ui_click`, `ui_hover`, `menu_open`, `menu_close`). */
-export type UiSound = 'click' | 'hover' | 'menu_open' | 'menu_close';
+/**
+ * UI one-shots (map to sfx `ui_click`, `ui_hover`, `menu_open`, `menu_close`, M6 `coins`: a trade the
+ * server committed).
+ */
+export type UiSound = 'click' | 'hover' | 'menu_open' | 'menu_close' | 'coins';
 
 export interface Point2 {
   x: number;

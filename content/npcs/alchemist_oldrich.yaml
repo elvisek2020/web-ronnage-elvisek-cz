@@ -1,0 +1,17 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.alchemist_oldrich
+name_key: npc.alchemist_oldrich.name
+role: alchemist
+role_key: npc.alchemist_oldrich.role
+look:
+  outfit: peasant
+  color: '#b39a68'
+  legs: '#5b4a34'
+  wear:
+    - { piece: apron, color: '#6d5136' }
+  appearance:
+    { body: sturdy, skin: brown, hair: parted, hair_color: ash, beard: full, outfit_color: sand }
+idle: stand
+kit: herbs
+dialogue: dialogue.alchemist_oldrich
+shop: shop.beacon_potions

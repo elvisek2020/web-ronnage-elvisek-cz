@@ -5,7 +5,7 @@ import { API_ROUTES } from '@ronnage/protocol';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { E2eSession } from './session';
 import { E2eHttp } from './http';
-import { ensureVerified, retryAfterOf } from './verify';
+import { ensureVerified, otherContentHash, parseContentHash, retryAfterOf } from './verify';
 import { catalogValue } from './verify-scenario';
 
 const PLAYER = {
@@ -234,5 +234,35 @@ describe('catalogValue', () => {
     expect(catalogValue(yaml, ['email', 'other', 'subject'])).toBe('x');
     expect(catalogValue(yaml, ['ui', 'verify', 'subject'])).toBe('Nope');
     expect(catalogValue(yaml, ['email', 'verify', 'missing'])).toBeUndefined();
+  });
+});
+
+describe('content hash (M6)', () => {
+  it('reads the hash of a built client and skips only Vite dev', () => {
+    expect(parseContentHash({ status: 200, body: '0123456789abcdef\n' })).toBe('0123456789abcdef');
+    const viteDev = '<!doctype html><script type="module" src="/@vite/client"></script>';
+    expect(parseContentHash({ status: 200, body: viteDev })).toBeNull();
+  });
+
+  it.each([
+    [404, '0123456789abcdef'],
+    [404, '<html>404 Not Found</html>'],
+    [404, '<script src="/@vite/client"></script>'],
+    [502, null],
+    [200, null],
+    [200, '0123456789ABCDEF'],
+    // The SPA fallback of a built client: the file or its nginx location is gone.
+    [200, '<!doctype html><script src="/assets/index-1a2b.js"></script>'],
+  ])('fails on %i with %j instead of skipping', (status, body) => {
+    expect(() => parseContentHash({ status, body })).toThrow(
+      new RegExp(`^GET /content-hash\\.txt: ${status}.*16 hex digits`),
+    );
+  });
+
+  it('makes another valid hash', () => {
+    for (const hash of ['0123456789abcdef', 'f123456789abcdef']) {
+      expect(otherContentHash(hash)).toMatch(/^[0-9a-f]{16}$/);
+      expect(otherContentHash(hash)).not.toBe(hash);
+    }
   });
 });

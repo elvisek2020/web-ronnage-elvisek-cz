@@ -1,0 +1,25 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.ranger_borek
+name_key: npc.ranger_borek.name
+role: trader
+role_key: npc.ranger_borek.role
+look:
+  outfit: ranger
+  color: '#7c6a48'
+  legs: '#4b4130'
+  wear:
+    - { piece: cloak, color: '#46682f' }
+  appearance:
+    {
+      body: sturdy,
+      skin: fair,
+      hair: parted,
+      hair_color: dark_brown,
+      beard: full,
+      outfit_color: moss,
+    }
+  weapon: asset.staff_walk
+idle: lantern
+kit: wagon
+dialogue: dialogue.ranger_borek
+shop: shop.forest_trader

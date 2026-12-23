@@ -338,8 +338,8 @@ describe('sit_consistent (M4.8, M4.9 hold)', () => {
   it('is skipped when the rest module is not registered', () => {
     const content = testContent(true);
     const sim = createTestSimulation({
-      // M6.2: `travel` depends on `rest`, so it goes too.
-      modules: GAME_MODULES.filter((m) => m.id !== 'rest' && m.id !== 'travel'),
+      // M6.2: `travel` depends on `rest`, M6: `npc` and `shop` on `travel`, so they go too.
+      modules: GAME_MODULES.filter((m) => !['rest', 'travel', 'npc', 'shop'].includes(m.id)),
       content,
     });
     expect(sittingRegistered(sim.world)).toBe(false);

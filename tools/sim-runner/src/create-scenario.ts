@@ -2,6 +2,7 @@
 import { createCombatScenario } from './combat-scenario';
 import { createInvasionScenario } from './invasion-scenario';
 import { createLootScenario } from './loot-scenario';
+import { createShopScenario } from './shop-scenario';
 import { createSkillsScenario } from './skills-scenario';
 import { createSteerScenario } from './steer-scenario';
 import { createWorldScenario } from './world-scenario';
@@ -21,5 +22,6 @@ export function createScenario(name: ScenarioName, options: WalkersOptions): Sce
   if (name === 'skills') return createSkillsScenario(options);
   if (name === 'invasion') return createInvasionScenario(options);
   if (name === 'world') return createWorldScenario(options);
+  if (name === 'shop') return createShopScenario(options);
   return createWalkersScenario(options);
 }

@@ -31,8 +31,8 @@ describe('movement protocol (M2)', () => {
 });
 
 describe('running protocol (M4.5, v6)', () => {
-  it('is protocol version 10 (M4.10 bumps the shared v9 of M4.8 + P1.2 + M5 + M7)', () => {
-    expect(PROTOCOL_VERSION).toBe(10);
+  it('is protocol version 11 (M6: the one bump of M6, M6.1 and M6.3)', () => {
+    expect(PROTOCOL_VERSION).toBe(11);
   });
 
   it('accepts set_run with a boolean only and no extra keys', () => {
@@ -78,8 +78,6 @@ describe('parseClientMessage', () => {
     target: { entityId: 7 },
     attack: { entityId: 7 },
     respawn: {},
-    shop_buy: { npcId: 3, templateId: 'item.healing_draught', qty: 5 },
-    shop_sell: { npcId: 3, itemId: ITEM_UUID, qty: 1 },
     chat: { channel: 'say', text: '  Ahoj světe!  ' },
     gm_command: { cmd: 'mute', target: 'Bořivoj', minutes: 15 },
     block: { name: 'Bořivoj' },
@@ -102,6 +100,17 @@ describe('parseClientMessage', () => {
     set_auto_loot: { on: false },
     // M6.2 (travel.ts)
     waystone_travel: { to: 'rakosna', seq: 4 },
+    // M6 (npc.ts)
+    npc_interact: { npcId: 'npc.herbalist_vesna', seq: 5 },
+    npc_choose: { npcId: 'npc.herbalist_vesna', node: 'first', option: 'shop' },
+    npc_close: {},
+    shop_buy: { npcId: 'npc.herbalist_vesna', itemId: 'item.healing_draught', qty: 5, total: 200 },
+    shop_sell: {
+      npcId: 'npc.herbalist_vesna',
+      lines: [{ instanceId: ITEM_UUID, qty: 1 }],
+      total: 6,
+    },
+    shop_buyback: { npcId: 'npc.herbalist_vesna', entryId: '12-0' },
   };
 
   it.each(CLIENT_MESSAGE_TYPES)('accepts a valid %s message', (type) => {
@@ -143,8 +152,6 @@ describe('parseClientMessage', () => {
     ['attack', { entityId: 1.5 }],
     ['skill_use', { skillId: 'Heavy Blow' }],
     ['item_equip', { instanceId: 'not-a-uuid' }],
-    ['shop_buy', { npcId: 3, templateId: 'item.healing_draught', qty: 0 }],
-    ['shop_buy', { npcId: 3, templateId: 'item.healing_draught', qty: PROTOCOL_LIMITS.maxQty + 1 }],
     ['chat', { channel: 'whisper', text: 'hi' }],
     ['chat', { channel: 'local', text: 'hi' }],
     ['chat', { channel: 'say', text: '   ' }],
@@ -177,6 +184,19 @@ describe('parseJoinOptions', () => {
       data: { ...JOIN, resume: true },
     });
     expect(parseJoinOptions({ ...JOIN, resume: 'yes' }).ok).toBe(false);
+  });
+
+  it('accepts an optional content hash of 16 hex digits (v11)', () => {
+    const contentHash = '0123456789abcdef';
+    expect(parseJoinOptions({ ...JOIN, contentHash })).toEqual({
+      ok: true,
+      data: { ...JOIN, contentHash },
+    });
+    for (const bad of ['', '0123456789ABCDEF', '0123456789abcde', '0123456789abcdef0', 7, null]) {
+      const result = parseJoinOptions({ ...JOIN, contentHash: bad });
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toEqual(ERROR_CODES.invalid_message);
+    }
   });
 
   it.each([

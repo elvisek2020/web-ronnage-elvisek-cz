@@ -4,7 +4,7 @@ name_key: item.wooden_buckler.name
 type: armor
 slot: left_hand
 rarity: common
-icon: shield
+icon: shield_round
 visual: asset.shield_round
 classes: [class.warden]
 stats: { pdef: 3 }

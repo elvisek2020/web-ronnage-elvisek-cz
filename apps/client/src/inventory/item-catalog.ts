@@ -36,6 +36,7 @@ export const TEST_ITEM_CATALOG: ItemCatalog = {
       use: null,
       maxStack: 1,
       price: 100,
+      sellPrice: 20,
     },
     'item.test_cap': {
       id: 'item.test_cap',
@@ -52,6 +53,7 @@ export const TEST_ITEM_CATALOG: ItemCatalog = {
       use: null,
       maxStack: 1,
       price: 10,
+      sellPrice: 2,
     },
     'item.test_draught': {
       id: 'item.test_draught',
@@ -68,6 +70,7 @@ export const TEST_ITEM_CATALOG: ItemCatalog = {
       use: { kind: 'restore_hp', amount: 60 },
       maxStack: 999,
       price: 40,
+      sellPrice: 10,
     },
   },
   currency: {

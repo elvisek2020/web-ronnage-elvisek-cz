@@ -1,0 +1,19 @@
+# M6 (ADR 0050, docs/milestones/M6.md §6.2): weapons and armour of the camp U Hlásky, levels 14–18; the only shop with the beacon tier.
+# Stock is unlimited, its order has no meaning (the client sorts by usefulness).
+id: shop.beacon_arms
+name_key: shop.beacon_arms.name
+price_factor: 1
+stock:
+  - { item: item.highland_sword }
+  - { item: item.highland_staff }
+  - { item: item.beacon_hammer }
+  - { item: item.beacon_staff }
+  - { item: item.beacon_shield }
+  - { item: item.beacon_focus }
+  - { item: item.beacon_helm }
+  - { item: item.beacon_cowl }
+  - { item: item.beacon_armor }
+  - { item: item.beacon_robe }
+  - { item: item.beacon_leggings }
+  - { item: item.beacon_gloves }
+  - { item: item.beacon_boots }

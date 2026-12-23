@@ -6,7 +6,10 @@
  * while a login/registration request is in flight).
  * M7: the skill book (K) closes after the game menu and before the character window
  * (M4.14: stats and bag in one non-modal window, `C` / `I`).
+ * M6 (docs/milestones/M6.md §12.2): after the game menu come the trade window (question on the leaf →
+ * sale list → back to the talk) and the dialogue.
  */
+import type { ShopLayer } from '../shop/shop-desk';
 import type { ShellScreen } from './screen-presentation';
 
 export interface EscapeState {
@@ -19,6 +22,10 @@ export interface EscapeState {
   characterOpen: boolean;
   /** M7: the skill book panel (K) is open. */
   skillBookOpen?: boolean;
+  /** M6: topmost thing of the open trade window, null = no trade window. */
+  shopLayer?: ShopLayer | null;
+  /** M6: the dialogue window is open. */
+  dialogueOpen?: boolean;
   /** A target is selected and can be cleared now (alive and connected). */
   hasTarget: boolean;
   /**
@@ -36,6 +43,10 @@ export interface EscapeState {
 export type EscapeAction =
   | 'close_overlay'
   | 'close_menu'
+  | 'close_question'
+  | 'close_sale_list'
+  | 'back_to_talk'
+  | 'close_dialogue'
   | 'close_skill_book'
   | 'close_character'
   | 'clear_target'
@@ -48,6 +59,10 @@ export function escapeAction(state: EscapeState): EscapeAction {
   if (state.screen === 'auth') return state.authPending === true ? 'none' : 'back_to_title';
   if (state.screen !== 'world' || state.textEntry === true) return 'none';
   if (state.menuOpen) return 'close_menu';
+  if (state.shopLayer === 'question') return 'close_question';
+  if (state.shopLayer === 'sale_list') return 'close_sale_list';
+  if (state.shopLayer === 'window') return 'back_to_talk';
+  if (state.dialogueOpen === true) return 'close_dialogue';
   if (state.skillBookOpen === true) return 'close_skill_book';
   if (state.characterOpen) return 'close_character';
   if (state.hasTarget) return 'clear_target';

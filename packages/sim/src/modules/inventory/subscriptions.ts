@@ -1,5 +1,7 @@
 import type { EventBus, SimContext } from '../../core';
+import { registerDeferrable } from './api';
 import { Inventory } from './components';
+import { INVENTORY_DEFERRABLE } from './deferred';
 import { itemsBySlot } from './rules';
 
 /**
@@ -10,6 +12,7 @@ import { itemsBySlot } from './rules';
  */
 export function subscribeInventory(bus: EventBus, ctx: SimContext): void {
   const { world } = ctx;
+  registerDeferrable(world, INVENTORY_DEFERRABLE);
   bus.on('presence.player_entered', ({ entity, characterId, inventory }) => {
     if (!world.exists(entity)) return;
     const revision = inventory?.revision ?? 0;

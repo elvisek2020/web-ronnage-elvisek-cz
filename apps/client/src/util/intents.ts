@@ -10,3 +10,8 @@ export function nearbyCount(visible: ReadonlySet<number>, selfId: number | null)
 export function nextMoveSeq(seq: number): number {
   return (seq + 1) >>> 0;
 }
+
+/** `seq` was given out before `other` (the shorter way round the uint32 circle). */
+export function isOlderSeq(seq: number, other: number): boolean {
+  return seq !== other && (other - seq) >>> 0 < 2 ** 31;
+}

@@ -320,6 +320,19 @@ export class LootFigures {
     }
   }
 
+  /**
+   * M6: a drop the own character may take lies as near as its label shows without Alt
+   * (`ItemCatalog.loot.labelRadiusM`): the pickup key takes it before it talks to anybody.
+   */
+  hasMineNear(x: number, z: number): boolean {
+    for (const f of this.figures.values()) {
+      if (Math.hypot(f.x - x, f.z - z) <= this.nearRadiusM && isMine(f.last, this.selfId)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Appends the shown labels to `out` (shared nameplate declutter). */
   collectLabels(out: NameplateRef[]): void {
     for (const figure of this.figures.values()) if (figure.label.visible) out.push(figure.plate);

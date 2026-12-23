@@ -1,0 +1,25 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.alchemist_radka
+name_key: npc.alchemist_radka.name
+role: alchemist
+role_key: npc.alchemist_radka.role
+look:
+  outfit: peasant
+  color: '#ddd2b6'
+  legs: '#5b5a44'
+  wear:
+    - { piece: skirt, color: '#6c6b4c' }
+    - { piece: apron, color: '#e4dcc6' }
+  appearance:
+    {
+      body: slender,
+      skin: olive,
+      hair: long,
+      hair_color: chestnut,
+      beard: none,
+      outfit_color: sand,
+    }
+idle: stand
+kit: herbs
+dialogue: dialogue.alchemist_radka
+shop: shop.saddle_potions

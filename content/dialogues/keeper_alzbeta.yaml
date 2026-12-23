@@ -1,0 +1,18 @@
+# M6 (docs/milestones/M6.md §4.4): every node carries the same rows (`*hub`), only the spoken text
+# changes. Aliases are fine, YAML merge keys (<<) are not enabled.
+id: dialogue.keeper_alzbeta
+start:
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.keeper_alzbeta.first
+    options: &hub
+      - { id: stones, kind: goto, node: stones, text_key: npc_text.keeper_alzbeta.q_stones }
+      - { id: builders, kind: goto, node: builders, text_key: npc_text.keeper_alzbeta.q_builders }
+      - { id: where, kind: goto, node: where, text_key: npc_text.keeper_alzbeta.q_where }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.keeper_alzbeta.again, options: *hub }
+  stones: { text_key: npc_text.keeper_alzbeta.a_stones, options: *hub }
+  builders: { text_key: npc_text.keeper_alzbeta.a_builders, options: *hub }
+  where: { text_key: npc_text.keeper_alzbeta.a_where, options: *hub }

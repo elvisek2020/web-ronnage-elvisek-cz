@@ -70,5 +70,7 @@ export const FOG_COLOR = 'rgba(10, 13, 16, 0.82)';
 /** M6.2: waystone marks on the minimap (known = discovered or known by default). */
 export const WAYSTONE_KNOWN_COLOR = '#4fe3d2';
 export const WAYSTONE_UNKNOWN_COLOR = '#9a9892';
+/** M6: ring of a person's mark (minimap, atlas). */
+export const PERSON_COLOR = '#c29a4f';
 /** Opacity of dead mobs. */
 export const DEAD_ALPHA = 0.35;

@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): guild gear (req 6), crafted tier, sold by shops.
+id: item.guild_helm
+name_key: item.guild_helm.name
+type: armor
+slot: head
+rarity: uncommon
+icon: helmet
+classes: [class.warden]
+req_level: 6
+stats: { pdef: 5, mdef: 2, max_hp: 10 }
+price: 330
+stackable: false
+enchantable: false

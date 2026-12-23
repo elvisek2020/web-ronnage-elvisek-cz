@@ -1,0 +1,9 @@
+# M6 (docs/milestones/M6.md §6.1): cheap drink, a little mana on the shared item cooldown.
+id: item.herb_tea
+name_key: item.herb_tea.name
+type: consumable
+rarity: common
+icon: tea
+use: { kind: restore_mp, amount: 35 }
+price: 26
+stackable: true

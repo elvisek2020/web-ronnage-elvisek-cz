@@ -21,6 +21,9 @@
  * - `ui=atlas` opens the world atlas over the scene; `discover=all|none` (default all) decides
  *   which waystones/landmarks count as discovered in the atlas and the waystone glow.
  * - `figure=walk|idle|run|none` (default none) puts one character figure at (x, z) facing `look`.
+ * - `people=1` (M6) puts the people of the zone into their places; `npc=<name>` (`smith_radim`) does
+ *   the same and looks at that person from the front (`look`, `x`, `z` still win), `talk=1` lets it
+ *   talk.
  * - `freeze=1` pins animation time (water, clouds, wind, particles) to 100 s for repeatable shots.
  * - `awaken=<s>` (W4 addition) shows the waystone awakening burst at (x, z), held that many
  *   seconds in (0–3.6; bible §11 shot "probuzení cestovního kamene").
@@ -57,6 +60,12 @@ export interface PhotoParams {
   discover: 'all' | 'none';
   figure: PhotoFigure;
   freeze: boolean;
+  /** M6: the people of the zone stand in their places. */
+  people: boolean;
+  /** M6: id of the person the camera looks at (`npc.smith_radim`), null = none. */
+  npc: string | null;
+  /** M6: that person talks. */
+  talk: boolean;
   /** Seconds into the waystone awakening burst to show at (x, z); null = none. */
   awaken: number | null;
   /**
@@ -106,6 +115,9 @@ export function parsePhotoParams(search: string): PhotoParams | null {
   const weatherRaw = params.get('weather');
   const qualityRaw = params.get('quality');
   const figureRaw = params.get('figure');
+  const personRaw = params.get('npc');
+  const person =
+    personRaw !== null && /^[a-z0-9_]{1,60}$/.test(personRaw) ? `npc.${personRaw}` : null;
   return {
     view: name !== null && Object.hasOwn(PHOTO_VIEWS, name) ? name : 'custom',
     x: num(params.get('x'), 0, 1024, preset.x),
@@ -128,6 +140,9 @@ export function parsePhotoParams(search: string): PhotoParams | null {
       figureRaw === 'walk' || figureRaw === 'idle' || figureRaw === 'run' || figureRaw === 'none'
         ? figureRaw
         : (preset.figure ?? 'none'),
+    people: params.get('people') === '1' || person !== null,
+    npc: person,
+    talk: params.get('talk') === '1',
     freeze: params.get('freeze') === '1',
     awaken: params.get('awaken') === null ? null : num(params.get('awaken'), 0, 3.6, 1.2),
     fixedRes: params.get('fixedres') === '1',

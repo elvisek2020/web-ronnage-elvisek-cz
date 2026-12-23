@@ -10,6 +10,8 @@ groups:
     items:
       - { item: item.strong_healing_draught, min: 1, max: 1, weight: 60 }
       - { item: item.strong_mana_tonic, min: 1, max: 1, weight: 40 }
+      - { item: item.grand_healing_draught, min: 1, max: 1, weight: 15 }
+      - { item: item.grand_mana_tonic, min: 1, max: 1, weight: 15 }
   - chance: 0.15
     items:
       - { item: item.ashen_mace, min: 1, max: 1, weight: 20 }
@@ -18,3 +20,8 @@ groups:
       - { item: item.ashen_helm, min: 1, max: 1, weight: 15 }
       - { item: item.ashen_armor, min: 1, max: 1, weight: 15 }
       - { item: item.ashen_leggings, min: 1, max: 1, weight: 15 }
+      - { item: item.ashen_focus, min: 1, max: 1, weight: 15 }
+      - { item: item.ashen_cowl, min: 1, max: 1, weight: 15 }
+      - { item: item.ashen_robe, min: 1, max: 1, weight: 15 }
+      - { item: item.ashen_gloves, min: 1, max: 1, weight: 10 }
+      - { item: item.ashen_boots, min: 1, max: 1, weight: 10 }

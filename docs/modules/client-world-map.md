@@ -103,6 +103,10 @@ s hřebenem). Kameny, popisky, mlha a značky jsou živé vrstvy.
 - Živé plátno: plamínky odemčených bodů oživení, kameny (objevené s pulzující září a otáčejícím
   se runovým kruhem, neobjevené šedé), tečky z AOI, špendlík, vlastní šipka se svatozáří;
   kompasová růžice a měřítko; po dobu otevření běží `requestAnimationFrame`.
+- Lidé (M6, `WorldAtlasOptions.people`): od přiblížení 2× (`PERSON_MIN_ZOOM`) v prozkoumaných místech
+  kotouč s kresbou role, popisek jméno a role; v legendě „Obchodníci a lidé“ se čtyřmi nejčastějšími kresbami. Popisek objeveného kamene
+  vypíše, koho tam najdeš (do 40 m, `peopleAt`). Kotouče uhnou šipce, kamenům a sobě (`spreadPeople`); jméno
+  osady přitom stojí nad ní, bez domku a plamínku, a plamínek oživení pod vlastní šipkou se nekreslí. Klik na člověka je běžné „dojít sem“.
 - Mlha: buňky 8 m (128 × 128 v zóně 1024 m) jako nevymalovaný papír s měkkými okraji.
 - Cestování: stojí-li postava do 5 m od objeveného kamene, ostatní objevené kameny jsou na mapě
   i v bočním seznamu tlačítka „Cestovat: …“ (klik → `onTravel`). Nápověda a stav jsou v boční

@@ -276,3 +276,23 @@ ronnage_painted_icons:
   downloaded: '2026-12-22'
   evidence: ronnage-painted-icons
   own: true
+# M6: painted portraits of the people (dialogue and trade), `pnpm assets:icons -- --kind portrait`.
+ronnage_painted_portraits:
+  title: 'Malované portréty obyvatel'
+  author: RonnAge
+  url: https://openart.ai/
+  license: LicenseRef-RonnAge
+  license_quote: 'Own work of the RonnAge project, all rights reserved'
+  downloaded: '2026-12-22'
+  evidence: ronnage-painted-portraits
+  own: true
+# M6: surfaces of the dialogue and trade windows, seeded noise written by a script of the project.
+ronnage_window_textures:
+  title: 'Povrchy oken rozhovoru a obchodu'
+  author: RonnAge
+  url: https://github.com/elvisek2020/web-ronnage-elvisek-cz
+  license: LicenseRef-RonnAge
+  license_quote: 'Own work of the RonnAge project, all rights reserved'
+  downloaded: '2026-12-22'
+  evidence: ronnage-window-textures
+  own: true

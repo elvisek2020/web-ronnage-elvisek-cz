@@ -13,7 +13,12 @@ import { asc, eq, inArray, sql } from 'drizzle-orm';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccountRepository } from '../src/auth/types';
-import type { InventoryAdminRepository, InventoryRepository } from '../src/inventory/types';
+import {
+  LEDGER_REASONS,
+  type InventoryAdminRepository,
+  type InventoryOp,
+  type InventoryRepository,
+} from '../src/inventory/types';
 import { createAccountRepository, createDatabase, type Database, schema } from '../src/persistence';
 import {
   createInventoryAdminRepository,
@@ -204,6 +209,23 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
       expect(sqlState(await rejection(insert('bag:3')))).toBe('23505');
     });
 
+    it('0014: the ledger accepts every known reason and refuses any other (M6)', async () => {
+      const id = await newCharacter();
+      const insert = (reason: string) =>
+        database.db.insert(schema.itemLedger).values({
+          txId: randomUUID(),
+          characterId: id,
+          reason: reason as (typeof LEDGER_REASONS)[number],
+          op: 'currency', // moves nothing: other cases sum the same ledger
+        });
+      expect(LEDGER_REASONS).toEqual(
+        expect.arrayContaining(['shop_buy', 'shop_sell', 'shop_buyback', 'quest_reward']),
+      );
+      for (const reason of LEDGER_REASONS) await insert(reason);
+      expect(sqlState(await rejection(insert('shop_gift')))).toBe('23514');
+      expect(await ledgerRows(id)).toHaveLength(LEDGER_REASONS.length);
+    });
+
     it('deleting a character cascades its items; the ledger outlives it', async () => {
       const id = await newCharacter();
       await repo.load(id, CASE_KIT);
@@ -332,6 +354,57 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
       expect((rows[0]?.id ?? 0) > (rows[1]?.id ?? 0)).toBe(true);
       expect(await admin.ledger(id, 100)).toHaveLength(3);
       expect(await admin.ledger('bad', 10)).toEqual([]);
+      // M6: only one reason.
+      expect((await admin.ledger(id, 100, 'gm_grant')).map((row) => row.currencyDelta)).toEqual([
+        7,
+      ]);
+      expect(await admin.ledger(id, 100, 'shop_buy')).toEqual([]);
+    });
+
+    it('economy: money per reason and shop items since a date (M6)', async () => {
+      // Other test files write to the same ledger at the same time: compare what this case added.
+      const since = new Date(Date.now() - 60_000);
+      const item = `item.test_economy_${randomBytes(4).toString('hex')}`;
+      const before = await admin.economy(since);
+      const id = await newCharacter();
+      await repo.load(id, []);
+      const step = (
+        reason: 'gm_grant' | 'shop_buy' | 'shop_sell' | 'shop_buyback',
+        expectedRevision: number,
+        ops: InventoryOp[],
+      ) => repo.apply({ characterId: id, reason, expectedRevision, ops, sourceRef: 'npc.test' });
+      await step('gm_grant', 0, [{ op: 'currency', delta: 500 }]);
+      const bought = await step('shop_buy', 1, [
+        { op: 'create', itemId: item, qty: 1, slot: 'bag:0' },
+        { op: 'currency', delta: -300 },
+      ]);
+      if (!bought.ok) throw new Error('purchase failed');
+      const instanceId = bought.created[0]?.instanceId ?? '';
+      await step('shop_sell', 2, [
+        { op: 'remove', instanceId, qty: 1 },
+        { op: 'currency', delta: 60 },
+      ]);
+      await step('shop_buyback', 3, [
+        { op: 'create', itemId: item, qty: 1, slot: 'bag:0' },
+        { op: 'currency', delta: -60 },
+      ]);
+      const after = await admin.economy(since);
+      const flow = (from: typeof after, reason: string) =>
+        from.flows.find((f) => f.reason === reason) ?? { in: 0, out: 0, transactions: 0 };
+      // `>=`: a parallel test may trade too.
+      expect(flow(after, 'shop_buy').out - flow(before, 'shop_buy').out).toBeGreaterThanOrEqual(
+        300,
+      );
+      expect(flow(after, 'shop_sell').in - flow(before, 'shop_sell').in).toBeGreaterThanOrEqual(60);
+      expect(flow(after, 'shop_buyback').out).toBeGreaterThanOrEqual(60);
+      expect(flow(after, 'shop_buy').in).toBe(0);
+      expect(after.items.filter((i) => i.itemId === item)).toEqual([
+        { reason: 'shop_buy', itemId: item, qty: 1, transactions: 1 },
+        { reason: 'shop_buyback', itemId: item, qty: 1, transactions: 1 },
+        { reason: 'shop_sell', itemId: item, qty: 1, transactions: 1 },
+      ]);
+      const future = await admin.economy(new Date(Date.now() + 3_600_000));
+      expect(future).toEqual({ flows: [], items: [] });
     });
 
     it('verify: ok after real transactions, mismatch after a tampered row', async () => {
@@ -444,6 +517,10 @@ describe.skipIf(!url)('inventory on PostgreSQL', () => {
       expect(ledger.status, ledger.stderr).toBe(0);
       const parsed = JSON.parse(ledger.stdout) as Array<{ reason: string }>;
       expect(parsed.map((row) => row.reason)).toEqual(['starter_kit', 'starter_kit']);
+
+      const economy = runCli(['economy', '--since', '1h', '--json']);
+      expect(economy.status, economy.stderr).toBe(0);
+      expect(JSON.parse(economy.stdout)).toHaveProperty('sinkRatio');
 
       const verify = runCli(['verify', name]);
       expect(verify.status, verify.stderr).toBe(0);

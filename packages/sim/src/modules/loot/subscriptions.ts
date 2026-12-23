@@ -6,11 +6,11 @@ import { lootOf } from './api';
 import { DamageTally, Loot, LootApproach, LootDeferred } from './components';
 import { dropLoot, removeLoot } from './drops';
 import { lootStateOf } from './state';
-import { forgetHealed } from './tally';
+import { forgetHealed, killSharesOf } from './tally';
 import { LOOT_ERRORS, LOOT_MODULE_ID } from './types';
 
 /**
- * M5.md §4.3: `vitals.damaged` (mob hit by a player) → DamageTally; `spawn.mob_killed` → roll the
+ * M5.md §4.3: `vitals.damaged` (mob hit by a player) → DamageTally; `spawn.mob_killed` → `loot.kill_shares` (M6), then roll the
  * drop table with a derived Rng and drop; `inventory.committed` / `inventory.mutation_failed` of a
  * loot mutation → remove the drop / release the claim; own movement, stop, steering, attack,
  * sitting down, starting a cast, waystone travel, a GM teleport or death → drop `LootApproach` and
@@ -52,6 +52,15 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
 
   bus.on('spawn.mob_killed', ({ entity, templateId, killer, x, z }) => {
     if (!world.exists(entity)) return;
+    // M6 (for M6.1): before the drops, because `dropLoot` deletes the tally.
+    bus.emit('loot.kill_shares', {
+      mob: entity,
+      templateId,
+      x,
+      z,
+      killer,
+      shares: killSharesOf(world, entity),
+    });
     dropLoot(ctx, entity, templateId, killer, x, z);
   });
 
@@ -167,4 +176,8 @@ export function subscribeLoot(bus: EventBus, ctx: SimContext): void {
   // walk would fail as `out_of_range` and a deferred pickup would start a walk that breaks the channel.
   bus.on('travel.started', ({ entity }) => cancel(entity));
   bus.on('gm.teleported', ({ entity }) => cancel(entity));
+  // M6: a conversation that opens stops the walk the same way; the player chose to talk.
+  bus.on('npc.dialogue', ({ entity, first }) => {
+    if (first) cancel(entity);
+  });
 }

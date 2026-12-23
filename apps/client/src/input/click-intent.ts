@@ -10,14 +10,15 @@
  * - left click on a dead mob or on another player → `select` (no PvP);
  * - left click on the own character → nothing;
  * - left click on a ground drop (M5 §10.6) → `pickup` (the server walks there first when needed);
- * - right click without dragging on any entity → `interact` (the app picks up a drop, otherwise
- *   only selects; M6 opens the NPC dialogue there), on the ground → nothing; a right drag turns
+ * - left click on a person of the world (M6) → `interact`, like the right one: walk there and talk;
+ * - right click without dragging on any entity → `interact` (the app picks up a drop, talks to
+ *   a person, otherwise only selects), on the ground → nothing; a right drag turns
  *   the camera and never yields an intent.
  */
 import type { ClickAttackMode } from '../settings/settings-schema';
 
-/** `loot`: a ground drop (M5, `state.loot`). */
-export type ClickEntityKind = 'mob' | 'player' | 'self' | 'loot';
+/** `loot`: a ground drop (M5, `state.loot`); `npc`: a person of the world (M6, content, no entity). */
+export type ClickEntityKind = 'mob' | 'player' | 'self' | 'loot' | 'npc';
 
 /** The entity under the pointer, classified by the app from the zone state. */
 export interface ClickedEntity {
@@ -54,6 +55,8 @@ export function leftClickIntent(
       return { kind: 'select', id: entity.id };
     case 'loot':
       return { kind: 'pickup', id: entity.id };
+    case 'npc':
+      return { kind: 'interact', id: entity.id };
     case 'mob':
       if (entity.dead) return { kind: 'select', id: entity.id };
       if (mode === 'second_click' && targetId !== entity.id) {

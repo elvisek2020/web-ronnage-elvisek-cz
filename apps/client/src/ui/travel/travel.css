@@ -80,6 +80,11 @@
   white-space: normal;
 }
 
+/* M6: traders stand by the stones; the panel would look out from behind their windows. */
+.screen--world:has(.rl-frame:not([hidden])) .travel-panel {
+  display: none;
+}
+
 @keyframes travel-panel-in {
   from {
     opacity: 0;

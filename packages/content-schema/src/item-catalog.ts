@@ -5,7 +5,9 @@
  * currency texts and the bag size. Presentation data only: the server decides everything from the
  * full bundle. Pure, no I/O.
  */
+import type { ShopRules } from './npcs';
 import type { EquipSlot, Item, ItemIcon, ItemStats, ItemType, Rarity } from './schemas';
+import { sellUnitPrice } from './shop-prices';
 
 export interface ItemCatalogEntry {
   id: string;
@@ -27,6 +29,8 @@ export interface ItemCatalogEntry {
   /** 1 for equipment, `balance.inventory.max_stack` for stackables. */
   maxStack: number;
   price: number;
+  /** M6: what any shop pays for one piece (`sellUnitPrice`), 0 = unsellable. */
+  sellPrice: number;
 }
 
 export interface ItemCatalog {
@@ -70,6 +74,8 @@ export interface ItemCatalogSource {
       expiry_warning_s: number;
       auto_pickup_radius_m: number;
     };
+    /** M6: sale prices. */
+    shop: Pick<ShopRules, 'sell_factor'>;
     ui: {
       rarity_colors: Record<Rarity, string>;
       rare_mob_color: string;
@@ -84,7 +90,11 @@ export function currencyAmountKey(nameKey: string): string {
   return nameKey.endsWith('.name') ? `${nameKey.slice(0, -'.name'.length)}.amount` : nameKey;
 }
 
-function entryOf(item: Item, maxStack: number): ItemCatalogEntry {
+function entryOf(
+  item: Item,
+  maxStack: number,
+  shop: Pick<ShopRules, 'sell_factor'>,
+): ItemCatalogEntry {
   return {
     id: item.id,
     nameKey: item.name_key,
@@ -100,6 +110,7 @@ function entryOf(item: Item, maxStack: number): ItemCatalogEntry {
     use: item.use ? { kind: item.use.kind, amount: item.use.amount } : null,
     maxStack: item.stackable ? maxStack : 1,
     price: item.price,
+    sellPrice: sellUnitPrice(item, shop),
   };
 }
 
@@ -109,7 +120,7 @@ export function itemCatalogOf(bundle: ItemCatalogSource): ItemCatalog {
   const items: Record<string, ItemCatalogEntry> = {};
   for (const id of Object.keys(bundle.items).sort()) {
     const item = bundle.items[id];
-    if (item) items[id] = entryOf(item, balance.inventory.max_stack);
+    if (item) items[id] = entryOf(item, balance.inventory.max_stack, balance.shop);
   }
   return {
     items,

@@ -1,0 +1,15 @@
+# M6 (ADR 0050, docs/milestones/M6.md §6.2): armour and off-hands of Rákosná, level 10.
+# Stock is unlimited, its order has no meaning (the client sorts by usefulness).
+id: shop.lake_armor
+name_key: shop.lake_armor.name
+price_factor: 1
+stock:
+  - { item: item.lakeside_shield }
+  - { item: item.lakeside_focus }
+  - { item: item.lakeside_helm }
+  - { item: item.lakeside_cowl }
+  - { item: item.lakeside_armor }
+  - { item: item.lakeside_robe }
+  - { item: item.lakeside_leggings }
+  - { item: item.lakeside_gloves }
+  - { item: item.lakeside_boots }

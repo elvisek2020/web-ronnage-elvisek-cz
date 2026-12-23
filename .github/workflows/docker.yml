@@ -56,8 +56,7 @@ jobs:
         with:
           images: ghcr.io/elvisek2020/web-ronnage-elvisek-cz-${{ matrix.image }}
           tags: |
-            type=sha,prefix=sha-
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-,format=short
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
@@ -70,3 +69,36 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  # `latest` moves only after BOTH images of this commit exist: the production server refuses a client
+  # built from other content (contentHash, docs/milestones/M6.md §8.1).
+  latest:
+    name: Tag latest
+    needs: build
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Point latest at the images of this commit
+        run: |
+          repo=ghcr.io/elvisek2020/web-ronnage-elvisek-cz
+          tag="sha-${GITHUB_SHA::7}"
+          # Both must exist before either tag moves.
+          for image in server client; do
+            docker buildx imagetools inspect "$repo-$image:$tag" > /dev/null
+          done
+          for image in server client; do
+            docker buildx imagetools create --tag "$repo-$image:latest" "$repo-$image:$tag"
+          done

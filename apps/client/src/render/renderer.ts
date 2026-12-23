@@ -4,6 +4,7 @@ import {
   Timer,
   WebGLRenderer,
   type Scene,
+  type Vector3,
   type WebGLInfo,
 } from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -44,6 +45,11 @@ export interface RenderView {
    * agree.
    */
   setViewShift(shift: { readonly x: number; readonly y: number }, now?: boolean): void;
+  /**
+   * M6: where a world point would be on the page (CSS px) without the running `setViewShift`; null
+   * behind the camera.
+   */
+  unshifted(point: Vector3): { x: number; y: number } | null;
   /**
    * M4.15: compiles the shaders of everything in the scene without blocking the page (the variants
    * the post chain of this preset draws with). Resolves when they are ready or after
@@ -283,6 +289,14 @@ export function startRenderer(
       if (!now || !viewShiftDue()) return;
       Object.assign(viewShift, viewShiftTarget);
       applyViewShift();
+    },
+    unshifted(point) {
+      point.project(camera);
+      if (!(point.z <= 1) || labelWidth === 0) return null;
+      return {
+        x: (point.x * 0.5 + 0.5) * labelWidth + viewShift.x,
+        y: (-point.y * 0.5 + 0.5) * labelHeight + viewShift.y,
+      };
     },
     async compile() {
       const previous = renderer.getRenderTarget();

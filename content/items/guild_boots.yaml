@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): guild gear (req 6), crafted tier, sold by shops.
+id: item.guild_boots
+name_key: item.guild_boots.name
+type: armor
+slot: feet
+rarity: uncommon
+icon: boots
+req_level: 6
+stats: { pdef: 4, mdef: 1 }
+price: 240
+stackable: false
+enchantable: false

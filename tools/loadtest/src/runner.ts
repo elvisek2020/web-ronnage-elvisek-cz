@@ -24,6 +24,7 @@ import { randomAppearance } from './appearance';
 import { isAutoLootBot } from './loot';
 import { botGridFor, farTargetsOf, seededRandom, type BotGrid, type Point } from './nav';
 import { isRunningBot } from './run';
+import { isShopBot, shopWorldOf } from './shop';
 import { isSkillBot, type SkillInfo } from './skills';
 import { collisionGridFor, isSteeringBot } from './steer';
 import { summarize, type RunSummary, type VisibilitySample } from './summary';
@@ -85,6 +86,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       `run share ${options.runShare}, steer share ${options.steerShare}, chat ${options.chatPerMinute}/min per bot` +
       (options.skillShare > 0 ? `, skill share ${options.skillShare}` : '') +
       (options.autoLootShare < 1 ? `, auto-loot share ${options.autoLootShare}` : '') +
+      (options.shopShare > 0 ? `, shop share ${options.shopShare}` : '') +
       (options.lagMs > 0 ? `, simulated steering round trip ${options.lagMs} ms` : '') +
       (options.spread ? ', spreading over the nine M6.2 regions' : '') +
       (options.far ? ', walking to waystones and areas of the whole zone' : ''),
@@ -144,6 +146,9 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
       effects: skill.effects.map((e) => ({ kind: e.kind })),
     };
   }
+
+  // M6: traders, items and prices for the trading bots.
+  const shopWorld = shopWorldOf(deps.content);
 
   const startedMs = Date.now();
   const endMs = startedMs + options.durationS * 1000;
@@ -213,6 +218,7 @@ export async function runBots(options: LoadtestOptions, deps: RunDeps): Promise<
         steer: isSteeringBot(index, options.steerShare),
         lagMs: options.lagMs,
         ...(isSkillBot(index, options.skillShare, classIds.length) ? { skillCatalog } : {}),
+        ...(isShopBot(index, options.shopShare) ? { shopWorld } : {}),
         ...(options.spread ? { spreadRegion: spreadRegionOf(index) } : {}),
         ...(options.far ? { farTargets } : {}),
         random: seededRandom((prefixSeed ^ Math.imul(index + 1, 0x9e3779b1)) >>> 0),

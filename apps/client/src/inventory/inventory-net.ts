@@ -13,13 +13,9 @@
  *   the server walks the character there first and its approach `path` echoes this `seq`.
  *   These are the hooks of the M4.8 right-click `interact` (docs/modules/client-inventory.md).
  */
-import {
-  type ClientMessage,
-  type ClientMessageType,
-  type EquipSlotName,
-  INVENTORY_MUTATION_RATE_LIMIT,
-} from '@ronnage/protocol';
+import { type ClientMessage, type ClientMessageType, type EquipSlotName } from '@ronnage/protocol';
 import type { InventoryModel } from './inventory-model';
+import { MutationBudget } from './mutation-budget';
 
 /** `ZoneConnection.send` (false = invalid payload or no room). */
 export type InventorySend = <K extends ClientMessageType>(
@@ -43,16 +39,17 @@ export interface InventoryNetOptions {
   movement: MoveIntentSource;
   /** Monotonic ms (busy timeout); defaults to `performance.now()`. */
   now?: () => number;
+  /** M6: shared with the trades (`shop/shop-net.ts`); defaults to an own budget. */
+  budget?: MutationBudget;
 }
 
 export class InventoryNet {
   private readonly now: () => number;
-  /** Mirror of the server's shared bag / equipment budget (token bucket). */
-  private tokens: number = INVENTORY_MUTATION_RATE_LIMIT.burst;
-  private tokensAtMs: number | null = null;
+  private readonly budget: MutationBudget;
 
   constructor(private readonly options: InventoryNetOptions) {
     this.now = options.now ?? (() => performance.now());
+    this.budget = options.budget ?? new MutationBudget();
   }
 
   /** True while an inventory request waits for its answer. */
@@ -103,15 +100,9 @@ export class InventoryNet {
     const { model } = this.options;
     const now = this.now();
     if (!model.loaded || model.isBusy(now)) return false;
-    const { perSecond, burst } = INVENTORY_MUTATION_RATE_LIMIT;
-    if (this.tokensAtMs !== null) {
-      this.tokens = Math.min(burst, this.tokens + ((now - this.tokensAtMs) * perSecond) / 1000);
-    }
-    this.tokensAtMs = now;
-    // A small margin below the server's bucket (timers on both sides differ slightly).
-    if (this.tokens < 1.05) return false;
+    if (this.budget.waitMs(now) > 0) return false;
     if (!this.options.send(type, payload)) return false;
-    this.tokens -= 1;
+    this.budget.spend(now);
     model.markBusy(now);
     return true;
   }

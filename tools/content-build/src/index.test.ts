@@ -86,11 +86,15 @@ describe('checkContent on the broken fixture', () => {
       ['mobs/invalid_stats.yaml', 'colour', 'Unrecognized key'],
       ['mobs/invalid_stats.yaml', 'stats.hp', 'Too small'],
       ['mobs/misnamed.yaml', 'id', 'id "mob.other_name" must be "mob.misnamed" (file name)'],
-      ['shops/ghost_shop.yaml', 'items.0.item', 'unknown items reference'],
+      ['shops/ghost_shop.yaml', 'stock.0.item', 'unknown items reference'],
       ['classes/ghost_class.yaml', 'skills.1', 'unknown skills reference "skill.missing"'],
       ['zones/ghost_marsh.yaml', 'spawns.0.mob', 'unknown mobs reference "mob.missing"'],
-      ['zones/ghost_marsh.yaml', 'npcs.0.shop', 'unknown shops reference "shop.missing"'],
-      ['zones/ghost_marsh.yaml', 'npcs.0.name_key', 'i18n key "npc.missing.name" is missing'],
+      // M6 (docs/milestones/M6.md §4.2): checkNpcs.
+      ['zones/ghost_marsh.yaml', 'npcs.0.npc', 'unknown npcs reference "npc.missing"'],
+      ['npcs/ghost_trader.yaml', 'name_key', 'i18n key "npc.ghost_trader.name" is missing'],
+      ['npcs/ghost_trader.yaml', 'dialogue', 'unknown dialogues reference "dialogue.missing"'],
+      ['npcs/ghost_trader.yaml', 'shop', 'unknown shops reference "shop.missing"'],
+      ['npcs/ghost_trader.yaml', 'id', 'npc.ghost_trader is not placed in any zone'],
       ['maps/broken_field.tmj', 'properties', 'map property "cell_size_m" must be 0.5 (got 1)'],
       ['maps/broken_field.tmj', 'layers.collision', 'water cell not blocked in 1 cell(s)'],
       ['maps/broken_field.tmj', 'objects.2', 'area name "Bad Area" must be snake_case'],
@@ -154,7 +158,7 @@ describe('checkContent edge cases', () => {
     const zone = await readFile(join(REAL_CONTENT, 'zones/greenhollow.yaml'), 'utf8');
     const blocked = zone
       .replace('spawn_point: { x: 60, z: 140 }', 'spawn_point: { x: 36, z: 111 }')
-      .replace('position: { x: 52, z: 128 }', 'position: { x: 122, z: 60 }')
+      .replace('herbalist_vesna, x: 52, z: 128,', 'herbalist_vesna, x: 122, z: 60,')
       .replace('area: honey_meadow }', 'area: no_such_area }');
     // M6.2: with the spawn point blocked, nothing is reachable any more (world rules report the
     // waystones, respawn points and discoveries too); count only the classic zone <-> map issues.
@@ -167,13 +171,15 @@ describe('checkContent edge cases', () => {
       'spawn point (36, 111) is not walkable in map.greenhollow',
       'spawn point (36, 111) is not within 0.5 m of a player_spawn object of map.greenhollow',
     ]);
-    expect(at('npcs.0.position')).toEqual([
+    // The third person of the list; a merchant out there breaks a second rule (npcs.ts).
+    expect(at('npcs.2')).toEqual([
       'NPC position (122, 60) is not walkable in map.greenhollow',
+      expect.stringContaining('npc.herbalist_vesna has a shop and must stand inside a town area'),
     ]);
     expect(at('spawns.0.area')).toEqual([
       'unknown mob area "no_such_area" (not in the areas layer of map.greenhollow)',
     ]);
-    expect(issues).toHaveLength(4);
+    expect(issues).toHaveLength(5);
     expect(issues[0]?.file).toBe('zones/greenhollow.yaml');
     expect(issues[0]?.line).toBeGreaterThan(1);
 
@@ -196,7 +202,10 @@ describe('checkContent edge cases', () => {
       .replace(town, 'rect: { x: 24, z: 150, width: 72, depth: 22 }')
       // Inside a town house: (36, 111) is blocked (see the test above).
       .replace(ford, 'rect: { x: 36, z: 111, width: 0.4, depth: 0.4 }');
-    const issues = await issuesOf(await contentWith('zones/greenhollow.yaml', broken));
+    const all = await issuesOf(await contentWith('zones/greenhollow.yaml', broken));
+    // M6: the merchants of Lipovec are now outside a settlement as well (npcs.test.ts).
+    const issues = all.filter((issue) => !issue.path?.startsWith('npcs.'));
+    expect(all.length - issues.length).toBe(4);
     expect(issues.map((issue) => [issue.file, issue.path, issue.message])).toEqual([
       // M5.1: both invasions defend the town and march to (60, 140), now outside it.
       ['events.yaml', 'invasions.0.target', 'target (60, 140) is outside area "town"'],

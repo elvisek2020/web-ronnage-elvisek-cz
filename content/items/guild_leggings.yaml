@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): guild gear (req 6), crafted tier, sold by shops.
+id: item.guild_leggings
+name_key: item.guild_leggings.name
+type: armor
+slot: legs
+rarity: uncommon
+icon: legs_hide
+req_level: 6
+stats: { pdef: 5, mdef: 2 }
+price: 310
+stackable: false
+enchantable: false

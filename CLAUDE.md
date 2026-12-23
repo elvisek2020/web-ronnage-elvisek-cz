@@ -52,8 +52,9 @@ závisí:
 - `pre_update`: `spawn.respawn` 0, `ai.think` 10, `events.run` 15, `locomotion.unlock` 20;
 - `update`: `movement.advance` 0, `movement.steer` 1, `movement.route` 2, `combat.update` 10, `skills.cast` 15,
   `inventory.resume_deferred` 19, `effects.update` a `loot.approach` 20, `loot.auto_pickup` 21,
-  `travel.channel` 50;
-- `post_update`: `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20.
+  `npc.approach` 22, `npc.leash` 23, `travel.channel` 50;
+- `post_update`: `vitals.regen` -10, `aoi.update` 0, `loot.expire` 5, `discovery.scan` 20,
+  `shop.sweep` 30.
 
 ## Příkazy
 
@@ -83,32 +84,32 @@ Základ:
 - `pnpm assets:build` – jen lokálně (potřebuje `assets/vendor/`): recepty → `apps/client/public/game/`,
   `content/assets.yaml`, `content/licenses/`, `CREDITS.md`. `pnpm assets:check` – shoda doručených
   souborů s manifestem (SHA-256, rozpočty, důkazy, titulky; CI, bez vendor). `pnpm assets:credits` –
-  jen přegenerovat `apps/client/public/CREDITS.md`. `pnpm assets:icons -- --from <složka> --kind item|skill` –
+  jen přegenerovat `apps/client/public/CREDITS.md`. `pnpm assets:icons -- --from <složka> --kind item|skill|portrait` –
   malované ikony z PNG (bez vendor, `docs/assets.md`).
 
 Ověření běhu:
 
 - `pnpm sim:run` – content build + headless simulace s invarianty a moby, výchozí scénář `walkers`;
-  `-- --scenario idle|combat|steer|loot|skills|invasion|world` (`steer` měří odchylku predikce,
+  `-- --scenario idle|combat|steer|loot|skills|invasion|world|shop` (`steer` měří odchylku predikce,
   p95 < `--max-desync-m` 0,5 m; `loot` ruční i automatické sbírání, exit 1 bez jednoho z nich;
-  `world` objevy, cestování a uspávání mobů; `walkers --far` dlouhé cesty, `steer --super-factor 3` super
-  režim). Invarianty mj. `steer_state_valid`, `route_state_valid`,
+  `world` objevy, cestování a uspávání mobů; `shop` obchodování, exit 1, když nikdo neobchodoval;
+  `walkers --far` dlouhé cesty, `steer --super-factor 3` super režim). Invarianty mj. `steer_state_valid`, `route_state_valid`,
   `sit_consistent`, `loot_lifetime`, součet ledgeru.
 - `pnpm e2e -- <scénář>` – `m1` (výchozí), `m2`–`m4`, `verify`, `reset`, `report`, `play`, `look`,
   `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete` (mazání postav), `admin`
-  (správcovské menu, hlášení chyb, ban ze hry), `world`, `maintenance` (odpojí všechny, proto běží
+  (správcovské menu, hlášení chyb, ban ze hry), `world`, `shop` (rozhovor a obchod), `maintenance` (odpojí všechny, proto běží
   poslední); `game` = verify, reset, report, m1–m4, play, look, nav, steer, chat, rest, loot, skills,
-  events, delete, admin, world, maintenance (v tomto pořadí);
+  events, delete, admin, world, shop, maintenance (v tomto pořadí);
   `shell`, `entrypoint`, `assets` (jen doručení assetů přes nginx), `manifest` (každý soubor
   z `content/assets.yaml` beze změny a v rozpočtu); `all` = `game` + nginx, assety, manifest a shell.
-  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `maintenance`) potřebují
+  Scénáře s operátorským CLI (`chat`, `events`, `admin`, `shop`, `maintenance`) potřebují
   `RONNAGE_E2E_DATABASE_URL` a podle scénáře
   `RONNAGE_E2E_{MODERATION,EVENTS,INVENTORY,MAINTENANCE,REPORTS,RESTART}_CMD`
   a `RONNAGE_E2E_{MODERATION,MAINTENANCE}_POLL_S` (`tools/e2e/.env.example`, `docs/CONTRACTS.md`
   části „Tools“).
 - `pnpm loadtest` – boti přes veřejný vstup: `-- --bots 50 --duration 180 --assert-aoi [--attack]
 [--run 0.5] [--far] [--steer 1 [--lag 150]] [--chat 4] [--loot] [--auto-loot 0.5] [--attack --skills 0.5]
-[--spread]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
+[--shop 0.2] [--spread]` (`tools/loadtest/README.md`). `--chat` do 6 zpráv za minutu nesmí mít odmítnutí.
 
 Operátorské CLI (`pnpm --filter @ronnage/server <jméno>`, v produkci
 `docker compose exec server node dist/<jméno>.js …`; čtecí příkazy mají `--json`, `moderation`, `maintenance` a `events` i `--operator`):
@@ -118,8 +119,9 @@ Operátorské CLI (`pnpm --filter @ronnage/server <jméno>`, v produkci
 - `moderation` – `reports list|show|resolve`, `mute --minutes|--permanent`, `unmute`,
   `ban --days|--permanent`, `unban`, `role`, `sanctions`, `audit`; cíl `Jméno` | `email:` |
   `account:`, e-maily nikdy nevypisuje.
-- `inventory` – jen pro čtení: `show <postava>`, `ledger <postava> [--limit N]`,
-  `verify [<postava>]` (exit 1 = nesoulad).
+- `inventory` – jen pro čtení: `show <postava>`, `ledger <postava> [--limit N] [--reason R]`,
+  `verify [<postava>]` (exit 1 = nesoulad), `economy [--since 7d|24h|ISO]` (peníze podle důvodu, podíl
+  odčerpaných peněz, nejčastější zboží).
 - `maintenance` – `announce --in <45s|10m|1h30m> [--reason update|fix|database|hardware]`, `cancel`,
   `status`, `history [--limit N]`.
 - `events` – `status`, `start <eventId> [--wait S]`, `stop`, `xp <násobek|off>`, `history [--limit N]`
@@ -143,10 +145,10 @@ proti `docker compose up -d postgres`; v CI je spouští job `db-tests`.
 
 **Současné verze** (při změně uprav i tento řádek):
 
-- protokol **v10** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
-- formát obsahu **12** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
+- protokol **v11** (`PROTOCOL_VERSION`, `packages/protocol/src/version.ts`),
+- formát obsahu **13** (`CONTENT_FORMAT_VERSION`, `packages/content-schema/src/bundle.ts`),
 - nastavení klienta **verze 6** (`SETTINGS_VERSION`, klíč `ronnage.settings.v1`),
-- poslední migrace **`0013_m4_11_character_delete`** (`apps/server/drizzle`).
+- poslední migrace **`0014_m6_shop`** (`apps/server/drizzle`).
 
 Co z toho už běží v produkci, říká úvod `README.md`.
 
@@ -170,8 +172,8 @@ Před změnou čti: ADR 0005, 0006, 0007, `docs/CONTRACTS.md` („Integration co
 `docs/modules/presence.md`, `aoi.md`, `spatial.md`.
 
 - Room `zone` je singleton (ADR 0006 §7), join options `{protocolVersion, accessToken, characterId,
-resume?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v pořadí: nesoulad verze 4001, chybné
-  options 4002, zóna zavřená pro údržbu 4010, neplatný token 4004, ban 4008 (moderační profil hned po
+resume?, contentHash?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v pořadí: nesoulad verze 4001, chybné
+  options 4002, jiný otisk obsahu 4001, zóna zavřená pro údržbu 4010, neplatný token 4004, ban 4008 (moderační profil hned po
   tokenu), neověřený e-mail 4007, cizí, smazaná nebo neexistující postava 4005, chyba DB 4500.
 - Vypadlé spojení čeká na obnovení `RECONNECT_WINDOW_S` (20 s), postava se ukládá při odchodu
   a každých `AUTOSAVE_INTERVAL_S` (60 s).
@@ -181,6 +183,9 @@ resume?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v pořadí: neso
   pak zavři spojení (i ban 4008, kick 4009 a údržba 4010).
 - Po 4006, 4008 a 4009 se klient sám znovu nepřipojí. 4010 je pro klienta přechodná (obrazovka údržby
   a nové pokusy).
+- `contentHash` = prvních 16 hex znaků SHA-256 bajtů `content.bundle.json`; klient ho má zapečený
+  (`__CONTENT_HASH__`) a build ho píše do `/content-hash.txt`. V produkci jiný otisk = 4001, jinde jen
+  log. Oba image se proto staví z jednoho commitu; před `up -d` to ověří `ops/deploy/check-images.sh`.
 - Po joinu server pošle `welcome` (mj. `zone`, `playerSpeedMps`, `runFactor`) a `self {entityId}`
   (vlastní hráč ve `state.players`). Po **každém** `self` (vstup, převzetí, obnovení spojení) server
   znovu pošle stav vlastníka: `run_state`, `sit_state`, `vitals`, `progress`, `stats`, `inventory`, `skills`,
@@ -190,11 +195,11 @@ resume?}`. `onAuth` odmítá přes `ServerError(code, i18nKey)` v pořadí: neso
   entitu. Automatický rejoin klienta posílá `resume: true` a nesmí převzít postavu, kterou hraje jiné
   připojené spojení (4006). Dvě postavy jednoho účtu smějí být online současně.
 - `seq` je jeden čítač záměrů klienta (uint32) společný pro `move_to`, `stop`, `steer`, `attack`,
-  `skill_use`, `loot_pickup`, `loot_pickup_nearest` a `waystone_travel`.
+  `skill_use`, `loot_pickup`, `loot_pickup_nearest`, `waystone_travel` a `npc_interact`.
 - AOI: `state.players`, `state.mobs` a `state.loot` (Schema `.view()`, `StateView` na klienta) obsahují
   jen entity ve 3 × 3 buňkách po 32 m kolem vlastní postavy (vždy i ji); `playerCount` počítá všechny.
   Klíč je id entity (`mobKey(id)`, `playerKey(id)`), jedinečné napříč druhy. `x`/`z` jsou kvantované
-  (16 bitů na 0–1024 m), `heading` 16bitový úhel (0 = +Z, 16384 = +X).
+  (16 bitů na 0–2048 m), `heading` 16bitový úhel (0 = +Z, 16384 = +X).
 - `PlayerState`: `id, name, classId, x, z, heading, moving, level, hpPct, dead, sitting, appearance,
 weapon, offhand, casting, castMs, targetId`. `hpPct` 0–100 (ostatní vidí jen procenta), `sitting` nikdy
   spolu s `dead`, `weapon`/`offhand` = id předmětu ('' = nic).
@@ -356,9 +361,11 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
 - `item_ledger` je jen pro přidávání (trigger odmítne UPDATE/DELETE/TRUNCATE) a nemaže se; součet
   ledgeru = držené předměty a zlaťáky (`inventory verify`). Přeskládání batohu se nezapisuje.
   `loot_claim` se uklízí po `LOOT_CLAIM_RETENTION_DAYS` (7).
+- `ZoneInventory.runExclusive(characterId, task)` zařadí úkol do řady transakcí postavy (M6.1). **Nikdy ho
+  nevolej uvnitř jiného úkolu téže postavy**, čekal by sám na sebe.
 - Startovní výbava se udělí jednou při `load`, když je `starter_kit_at` null. Měna je `currency.gold`.
 - C→S `item_equip {instanceId}` (5/s), `item_unequip {slot, toSlot?}` (5/s), `item_move {from, to}`
-  (8/s), `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět navíc sdílí
+  (8/s), `item_destroy {instanceId}` (2/s), `item_use {instanceId}` (4/s); všech pět a tři zprávy `shop_*` navíc sdílí
   `INVENTORY_MUTATION_RATE_LIMIT` (2/s, nárazově 6, klient ho zrcadlí).
 - S→C (jen vlastník) `inventory {revision, bagSlots, currency, items}` (i po resynchronizaci),
   `inventory_delta {revision, reason, upserted, removed, currency?, gained?}` po každé potvrzené
@@ -372,6 +379,7 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
 - Právo má hráč s největším poškozením, které si mob ještě nevyléčil (regenerace podíly poměrně
   zmenšuje; shoda: kdo ho dosáhl dřív), po `protect_s` (10 s), pak kdokoli;
   zmizí po `despawn_s` (15 s), `expiring` se zapne jednou v `despawn − expiry_warning_s` (5 s).
+- Před dropem vydá `loot` událost `loot.kill_shares` (podíly na poškození, i u moba bez dropu).
 - Drop se hází vlastním Rng proudem na kill (ostatní náhoda beze změny). Server seed odvozuje
   z tajného klíče místnosti (`SimContext.keyedSeeds`, HMAC-SHA256), který se **nikdy neloguje ani
   neposílá**; bez klíče (testy, `sim:run`) `lootSeed(seed, tick, mob)`.
@@ -389,6 +397,44 @@ patk, pdef, matk, mdef, atkSpeed, critChance, attackRange}` (efektivní čísla 
   s `auto: true` jen jednou na dvojici.
 - content-build hlídá `pickup_range_m ≤ auto_pickup_radius_m ≤ nearest_radius_m`,
   `expiry_warning_s < despawn_s`, `protect_s < despawn_s`.
+
+### Lidé, rozhovory a obchod
+
+Před změnou čti: ADR 0049, 0050, `docs/modules/npc.md`, `shop.md`, `client-npc.md` (okna, klávesy),
+`client-ledger.md` (společné díly oken), `client-render-world.md` část „Lidé“; milník M6 (`docs/milestones/M6.md`,
+nejdřív „Step 0 result“ a výsledky stupňů; okna `M6-UI.md`).
+
+- NPC je **statický obsah, ne entita** (`npc.<jméno>`, umístění `zone.npcs`): bez stavu ve Schema, AOI
+  a kolize. Rozhovor vede server (`NpcSession`): vyhodnotí podmínky a pošle uzel s viditelnými volbami.
+- C→S `npc_interact {npcId, seq?}` (3/s), `npc_choose {npcId, node, option}` (4/s), `npc_close {}` (2/s),
+  `shop_buy {npcId, itemId, qty ≤ 99, total}` (4/s), `shop_sell {npcId, lines ≤ 40, total}` (3/s),
+  `shop_buyback {npcId, entryId}` (3/s). `total` = cena, kterou hráč viděl.
+- S→C (jen vlastník) `npc_dialogue`, `npc_closed {npcId, reason}`, `npc_rejected {npcId, reason, i18nKey,
+seq?}`, `shop_open`, `shop_buyback_list`, `shop_rejected {action, reason, i18nKey, params?}`; po
+  `price_changed` přijde nový `shop_open`. Úspěch je běžné `inventory_delta` s důvodem `shop_buy|shop_sell|shop_buyback`.
+- Rozhovor do `talk_range_m` 2,5 m, ze 40 m postava dojde sama, za 6 m končí (`left`). Ukončí ho i zásah
+  (i minutý; ne v super režimu s nekonečným zdravím), vlastní útok, cesta kamenem a smrt; v boji začít
+  nejde. Otevření zastaví chůzi (i dlouhou trasu), útok i sesílání. Klient zavře okna při každém `self` a při opuštění světa, server zařadí `npc.cancel` při
+  převzetí, obnovení spojení, bojovém setrvání a údržbě.
+- **Každý obchod je jedna transakce InventoryService**, `source_ref` = id NPC, nic optimistického. Příkaz
+  hráče počká na automatické sbírání, vlastní čekající změna = `busy`. Každý odmítnutý obchod má právě
+  jednu odpověď z události `shop.rejected`; `ZoneNpc` jiné zdroje záměrně nečte.
+- Zpětný odkup: posledních 10 prodaných řádků v paměti simu podle id postavy (15 min po odchodu, restart
+  ho zahodí), mění se jen při `inventory.committed`. Klíč `buyback:<instance roomu>:<položka>`
+  v `loot_claim` = nejvýš jednou.
+- Ceny jen z `@ronnage/shared` `shop.ts` (`balance.shop.sell_factor`, `price_factor` obchodu 1–2). Kdo
+  přidá obchod mezi hráči nebo sklad, musí znovu projít startovní výbavu a výkupní ceny (ADR 0050).
+- **Klient** (`apps/client/src/{npc,shop}`, `ui/{npc,shop,ledger}`, `render/npcs.ts`): mluvit = levý i pravý klik
+  na postavu nebo jmenovku a `G` (jen když do 6 m neleží vlastní kořist). Id výběru je `-1000 − index`
+  a nikdy nejde na server. Každé místo v `app.ts`, které pošle jiný vlastní záměr, volá i
+  `active.npc.controller.otherIntent()`; `self`, nová místnost a smrt `controller.reset()`.
+- Rozhovor, obchod, okno Postava a kniha dovedností se vylučují (společný slot `.hud__character-slot`); panel
+  cestovního kamene je pod nimi skrytý. V rozhovoru platí `1`–`9` pro řádky, v obchodu zůstávají liště; `I`
+  v obchodu dá fokus do batohu. Okna staví z dílů `ui/ledger` (rozměry `.rl-frame.<okno>`, jen container
+  queries, žádný druhý WebGL kontext: v oblouku je malovaný portrét). Vypnuté tlačítko okna je `aria-disabled`
+  (`setOff`), nikdy `disabled`: fokus by spadl na stránku a další `Enter` by obchodoval.
+- Fakta pro podmínky rozhovoru dodává `registerDialogueFacts(world, provider)`; `first_visit` je jen
+  v paměti zóny. Příjmy a ceny hlídá `economy.test.ts` v `tools/sim-runner`.
 
 ### Dovednosti a lišta akcí
 
@@ -686,18 +732,19 @@ M4.13, M4.14.
   změny se projeví hned. Jen v prohlížeči jsou i `ronnage.chat.v1`, `ronnage.tutorial.v1.*`,
   `ronnage.mappin.v1.*`, `ronnage.mapfog.v1.*` (mřížka 128 × 128).
 - Pořadí `Esc` (jeden posluchač v capture fázi `input/escape-key.ts`, čistá funkce `ui/escape.ts`): zavřít
-  horní překryv → herní nabídku → knihu dovedností → okno Postava → zrušit cíl → otevřít nabídku.
+  horní překryv → herní nabídku → otázku a soupis v obchodu → obchod (zpět k rozhovoru) → rozhovor → knihu
+  dovedností → okno Postava → zrušit cíl → otevřít nabídku.
   V textovém poli platí jen zavření překryvu a návrat z přihlášení; během rozpracovaného přihlášení nic.
   Otevřená nabídka blokuje vstup světa, hra běží dál.
 - Výchozí klávesy (`input/keymap.ts`, `KeyboardEvent.code`): WASD pohyb, `X` stop, `R` běh, `V` sednout,
-  `F` útok, `G` sebrat, `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, `Q`/`E` a šipky kamera, `C`
+  `F` útok, `G` sebrat nebo promluvit, `1`–`9`, `0` lišta (`hotbar_1..10`), `T` útočník na mě, `Q`/`E` a šipky kamera, `C`
   okno Postava, `I` totéž okno (batoh), `K` dovednosti, `M` mapa (otevře i zavře), `H` chat, `F10` správa. `RESERVED_CODES` (mj. `Escape`,
   `Enter`, `NumpadEnter`) přiřadit nejdou. Fokus v textovém poli uvolní držené klávesy
   (`WorldKeyRouter.textFocus()`).
 - Myš (čistá funkce `input/click-intent.ts`): levé na zem = `move_to`; na živého moba = výběr + `attack`
   hned (`controls.clickAttack` `instant`) nebo až druhým kliknutím; na mrtvého moba a jiného hráče jen
-  výběr; na kořist `pickup` (cizí chráněný drop se přeskočí, klik projde na zem). Krátké pravé =
-  `App.interact(entityId)`, vstupní bod interakcí (i pro budoucí NPC); tažení pravým = kamera (360°, náklon
+  výběr; na kořist `pickup` (cizí chráněný drop se přeskočí, klik projde na zem); na NPC rozhovor. Krátké pravé =
+  `App.interact(entityId)`, vstupní bod interakcí (kořist, NPC); tažení pravým = kamera (360°, náklon
   10–90°). `Alt` ukáže popisky kořisti.
 - Okno Postava (`ui/character-window/`, vlastnosti + živá postava s výbavou + batoh) **není překryv**:
   svět běží, lišta i klávesy fungují, předmět na lištu jde přetáhnout rovnou. Přepíná ho
@@ -731,7 +778,7 @@ M4.13, M4.14.
   `content/audio.yaml` (nepovinná část bundlu), chybějící soubor klient tiše přeskočí. Ilustrace a logo jen
   přes `ui/art.ts` (bez souborů CSS pozadí a textové logo). URL vždy z `import.meta.env.BASE_URL`.
 - Data z obsahu dostává klient při buildu přes Vite define: `__RENDER_CATALOG__`, `__ITEM_CATALOG__`,
-  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__TUTORIAL__`,
+  `__SKILL_CATALOG__`, `__WORLD_GUIDE__`, `__NPC_GUIDE__`, `__CONTENT_HASH__`, `__ADMIN_CATALOG__`, `__AUDIO_MANIFEST__`, `__TUTORIAL__`,
   `__CHAT_FILTER__`, `__GM_CONTEXT_MUTE_MINUTES__`, `__APP_VERSION__`; scénu a kolize z virtuálních
   modulů. Změna obsahu tedy vyžaduje nový build klienta.
 - Průvodce prvními kroky: `content/tutorial.yaml` (povinná část `tutorial`), jen klient; content-build
@@ -752,7 +799,9 @@ M4.3.1, M6.2 (§18 kola vzhledu, §18.7 opravy). Další krok po vydání je M6.
 - **Malované ikony** se hledají podle id (`item.<id>` → `asset.icon_item_<id>`, `skill.<id>` →
   `asset.icon_skill_<id>`, `currency.gold` → `asset.icon_ui_gold`); v UI vždy přes `itemArt`/`skillArt`/
   `actionArt` (`ui/art-icon.ts`), vektorová `icon` je náhrada. Nové přidá `pnpm assets:icons`; chybějící je jen
-  varování `content:check`. Vlastní dílo projektu má v receptu balíčku `own: true`.
+  varování `content:check`. Portréty lidí `asset.portrait_<jméno>` přidá `--kind portrait` (bez nich znak role).
+  Vlastní dílo projektu má v receptu balíčku `own: true` a licenci `LicenseRef-RonnAge`, **nikdy CC0**:
+  veřejně ho uvolnit smí jen majitel projektu.
 - Rozpočet: vše ≤ 40 MB, první vstup (skupiny `lobby` + `world`) ≤ 5 MB; moby líně (`lazy`), skupiny
   `detail` a `region` mimo první vstup. Položka manifestu `planned: true` je zástupce bez souboru, hotový
   milník žádnou nemá. Scratch pro archivy `RONNAGE_ASSET_SCRATCH` (mimo repo).
@@ -782,12 +831,16 @@ Před změnou čti: `docs/maps.md`, `docs/CONTRACTS.md` (části „Content“),
   střed, ≥ 60 % průchozí plochy, odstup od měst a kamenů, agresivní mob ≥ 80 m od Lipovce), **nejvýš
   600 mobů na zónu** (dnes 565); hustotu kolem Lipovce hlídá `density.test.ts`. Rekvizita `signpost` má povinný `label_key` (jinde zakázaný),
   povrch `ford` je průchozí brod a jeho buňky nesmí být blokované.
+- Lidé (`content/npcs`, `dialogues`, `shops`): každá oblast `town` a každý cestovní kámen má člověka do
+  40 m, každý člověk je umístěný, má portrét a oděv (`look.legs`, `look.wear`: `skirt`, `apron`, `cloak`, `shawl`,
+  `scarf`, `bun`), promluva ≤ 240 znaků, volba `end` bez podmínky. Kusy `glade`, `ridge`,
+  `ashen` a předměty `epic` se nikdy neprodávají, řada `beacon` jen v `shop.beacon_arms`.
 - Třída: `attributes` (vlastní neutrální názvy Síla, Obratnost, Odolnost, Intelekt, Moudrost, Vůle),
   `combat`, `growth`, `appearance {…, attack_anim: melee|cast, defaults}`, `skills`. Předmět: `rarity`, `icon`,
   `visual`, `classes`, `req_level`, `stats`, `use`.
 - content:check odmítá rodově zabarvené texty (`findGenderedWording`): hráče oslovuj neutrálně. Klíč musí
   existovat v každém katalogu; desetinná čísla v textech jako `{seconds, number}`.
-- Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`), rozhraní
+- Texty se pojmenovávají `<druh>.<id>.*` (`item`, `skill`, `mob`, `area`, `waystone`, `sign`, `npc`, `npc_text`, `shop`), rozhraní
   `ui.<oblast>.*`, chyby `error.*`, oznámení `notice.*` a `system.*`.
 - Testy nad skutečnou mapou čtou `content/dist`, proto před nimi spusť `pnpm content:build`.
 
@@ -820,7 +873,8 @@ Před změnou čti: ADR 0003, 0020, README (env tabulka, nasazení), `ops/backup
   (`chown 70:70`). Obnova **jen** přes `restore.sh --confirm <dump>` se zastaveným serverem (nová DB, pak
   výměna, stará zůstane jako `ronnage_before_restore_<čas>`); **nikdy** `pg_restore --clean` do živé DB.
   Zkouška obnovy `restore-test.sh`, v CI job `backup-restore`. Zálohy nejsou šifrované ani kopírované mimo stroj.
-- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“).
+- Návrat ke staršímu image po migraci `0013` jen s ručním rollbackem (README „Před nasazením…“); `0014`
+  starší server snese beze změny.
 
 ## Workflow
 

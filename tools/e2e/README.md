@@ -42,8 +42,9 @@ pnpm e2e -- events               # invaze: GM spustí cvičný poplach, dva boju
 pnpm e2e -- delete               # mazání postav: potvrzení jménem, cizí 404, ve světě 409, jméno znovu volné, vstup 4005 (M4.11, pár sekund)
 pnpm e2e -- admin                # správcovské menu: who, dar, údržba jen pro admina, ohlášení a zrušení ze hry, hlášení chyb, vyhledání hráče, ban a unban ze hry, umlčení mimo hru, audit (M4.10 + M4.12, asi 2 minuty)
 pnpm e2e -- world                # svět 1 km: běh Lipovec → Návrší → Rákosná → Sedlo, objevy, cestovní kameny (M6.2, asi 3–4 minuty)
+pnpm e2e -- shop                 # postavy a obchod: dojití k NPC, dialog, nákup, prodej, zpětný odkup jednou, odmítnutí, ledger (M6, asi půl minuty)
 pnpm e2e -- maintenance          # ohlášená údržba přes CLI: zrušení, zavření, 4010, návrat (P1.2, asi 1–2 minuty)
-pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + maintenance proti pnpm dev (Vite proxy)
+pnpm e2e -- game --base-url http://127.0.0.1:5173   # verify + reset + report + m1 až m4 + play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world + shop + maintenance proti pnpm dev (Vite proxy)
 pnpm e2e -- shell                # klientská skořápka M4.4 (sestavený klient: compose nebo vite preview)
 pnpm e2e -- assets               # jen doručení assetů (nginx se sestaveným klientem, M4.3.1)
 pnpm e2e -- manifest             # každý soubor z content/assets.yaml beze změny, rozpočty, žádný planned (M4.3.1)
@@ -153,12 +154,13 @@ vlastní heslo.
 | `delete`      | `pnpm e2e -- delete`      | mazání postav M4.11: `DELETE /api/characters/:id` se špatným jménem a jménem v jiné velikosti písmen → 400, cizí, neznámé a neplatné id → 404, nevalidní tělo → 400, bez tokenu → 401, postava ve světě → 409 `character_online`, po odchodu 204, jméno je znovu volné a limit počítá jen živé postavy, vstup se smazaným id → 4005, smazání všech → prázdný seznam (níže)                      |
 | `admin`       | `pnpm e2e -- admin`       | správcovské menu M4.10 + M4.12: `who` hráče → `forbidden`, `who` GM → `gm_who`, dar, `maintenance_announce` GM → `admin_only`, hlášení chyb (seznam, detail, přečteno), `player_lookup`, ban ze hry (4008, přihlášení 403), `protected`/`self`, umlčení mimo hru, unban, admin ohlásí údržbu a zruší ji, super režim (M4.15), audit (níže)                                                      |
 | `world`       | `pnpm e2e -- world`       | svět M6.2: nová strážkyně/strážce běží po cestách z Lipovce přes Potoční soutěsku na Návrší, do Rákosné a po Pobřežní cestě do Sedla (`discoveries` = `lipovec`, `discovery_found` pro tři kameny, poloha v kraji `highland`), cesta kamenem do Rákosné (4 s sesílání, přistání do 4 m), hned další → `travel_rejected cooldown`, po novém vstupu objevy právě jednou a cesta do Lipovce (níže) |
+| `shop`        | `pnpm e2e -- shop`        | postavy a obchod M6: cesta k NPC a uzel `first`, vzdálené NPC `too_far`, nákup, `price_changed`, `not_enough_gold`, prodej, zpětný odkup dvojklikem právě jednou, `left`, uzel `again`, odkup po novém vstupu, `inventory verify` a ledger se zdrojem NPC (níže)                                                                                                                                |
 | `maintenance` | `pnpm e2e -- maintenance` | ohlášená údržba P1.2 přes CLI: ohlášení a zrušení před časem, zavření v čase (připomínky v posledních 10 s, `closing`, `error` 4010, zavření), vstup → 4010, zrušení po čase → návrat na uloženou pozici, volitelně restart serveru (níže); odpojí všechny, proto běží poslední                                                                                                                 |
-| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                                   |
-| `entrypoint`  | `pnpm e2e -- entrypoint`  | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`)                                                     |
+| `game`        | `pnpm e2e -- game`        | `verify`, `reset`, `report`, `m1` až `m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world`, `shop` a nakonec `maintenance` (scénáře všech milníků, funguje i proti `pnpm dev`)                                                                                                                                                           |
+| `entrypoint`  | `pnpm e2e -- entrypoint`  | jen nginx kontejner: `index.html` a hashované assety (immutable cache, CSP bez inline skriptů, v bundlu jsou cesty API a české texty), `/ws/api/*`, `/metrics`, `/ws/metrics` → 404, žádné CORS hlavičky pro cizí `Origin` (API i Colyseus), tělo nad 32 kB → 413, `/verify-email` a `/reset-password` vrací SPA (`index.html`, `no-cache`), `/content-hash.txt` má otisk obsahu (`no-cache`)   |
 | `shell`       | `pnpm e2e -- shell`       | klientská skořápka M4.4 (jen klient, sestavený bundle, níže)                                                                                                                                                                                                                                                                                                                                    |
 | `assets`      | `pnpm e2e -- assets`      | jen doručení assetů z `all` (`/CREDITS.md`, GLB s typem a immutable cache); potřebuje nginx se sestaveným klientem (M4.3.1)                                                                                                                                                                                                                                                                     |
-| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world` a nakonec `maintenance`                                                                                                                            |
+| `all`         | `pnpm e2e -- all`         | `entrypoint`, doručení assetů M4.3 (`/CREDITS.md`, GLB s typem a cache), `manifest`, `shell`, `verify`, `reset`, `report`, `m1`–`m4`, `play`, `look`, `nav`, `steer`, `chat`, `rest`, `loot`, `skills`, `events`, `delete`, `admin`, `world`, `shop` a nakonec `maintenance`                                                                                                                    |
 
 `entrypoint` dává smysl jen proti compose stacku (port 8080). Pod Vite dev serverem assety,
 CSP ani `/ws/api/` neplatí.
@@ -282,6 +284,9 @@ Nový strážce F (čerstvý účet, viz Nastavení) loví vlky na louce. Celý 
 8. `POST /api/auth/verify-email` se skutečným tokenem → 200 `verified`, podruhé `already_verified`.
 9. `me` → `emailVerified: true`, `resend-verification` → 204 a do 2 s žádný další e-mail.
 10. Založení postavy, vstup do zóny (`welcome` se zónou postavy, `self`) a odchod.
+11. M6: otisk obsahu. Vstup s hodnotou `/content-hash.txt` projde, s jinou platnou hodnotou server
+    odmítne s 4001 (jiný obsah v image serveru a klienta by nepustil nikoho). Krok se přeskočí jen pod
+    Vite dev (HTML s `/@vite/client`); chybějící soubor nebo jiná odpověď je chyba.
 
 Krok 5 počítá s výchozím `EMAIL_RESEND_COOLDOWN_S` (60 s), kroky 1–5 trvají jednotky sekund.
 Krok 6 vyžaduje, aby `PUBLIC_BASE_URL` serveru odpovídal adrese, proti které E2E běží (dev compose
@@ -749,6 +754,34 @@ s `content/balance.yaml` (`world`) a `content/zones/greenhollow.yaml` (kameny, k
 7. Smrt cestou skončí jasnou chybou (mob area příliš blízko cesty, M6.2 §3.9).
 
 Postava musí být nová (vychází ze spawnu); scénář si ji založí sám. Potřebuje mapu 1024 m z M6.2.
+
+## Co se kontroluje (scénář shop)
+
+Postavy, dialogy a obchod M6 ([docs/milestones/M6.md](../../docs/milestones/M6.md) §15) bez prohlížeče.
+Čísla jsou v `src/shop.ts` (`SHOP_CONTENT`); `src/shop.test.ts` je porovná s obsahem (polohy, ceny, úrovně,
+dosahy). Potřebuje CLI `moderation` (role GM kvůli `/gm give`, nastavení jako `chat`) a `inventory`
+(nastavení jako `events`), proto běží v `game` a `all` až ke konci, před `maintenance`.
+
+1. Nový ověřený strážce (role `gm` ještě před vstupem) klikne ze spawnu na Bylinkářku Vesnu: přijde `path`
+   se stejným `seq` a po příchodu `npc_dialogue` s uzlem `first`, obchodem na prvním řádku a rozloučením.
+   Dřevorubec Jarmil ve Smolné huti → `npc_rejected too_far`, rozhovor s Vesnou trvá.
+2. Volba obchodu → `shop_open`; nákup bez peněz → `not_enough_gold` s chybějící částkou; `/gm give`
+   500 zlaťáků a 3 vlčí kožešiny.
+3. Špatný `total` → `price_changed` a nový `shop_open`; správný → `inventory_delta shop_buy` s `gained`,
+   zůstatek na zlaťák přesně.
+4. Kovář Radim (rozhovor s Vesnou mezitím skončil) prodá okovaný kyj nad úroveň postavy; nasazení →
+   `inventory_rejected level_too_low`.
+5. Kožešiny a kyj v jednom prodeji: přesný součet, `shop_buyback_list` má dva záznamy; nasazená zbraň →
+   `equipped`. Odmítnutý obchod nikdy nezmění revizi batohu.
+6. Kyj zpět dvojklikem: jednou dodán, jednou `busy` nebo `buyback_gone`.
+7. Odchod na spawn → `npc_closed left`, další nákup → `no_session`.
+8. Nový rozhovor začne uzlem `again`; po odchodu a novém vstupu jsou kožešiny pořád k odkupu a jdou vzít.
+9. `inventory verify` je čisté a ledger má přesné částky důvodů `shop_buy`, `shop_sell`, `shop_buyback` se
+   zdrojem = id postavy. Nakonec se role vrátí na `player`.
+
+```bash
+RONNAGE_E2E_DATABASE_URL=postgres://ronnage:ronnage@127.0.0.1:5432/ronnage pnpm e2e -- shop
+```
 
 ## Co se kontroluje (scénář maintenance)
 

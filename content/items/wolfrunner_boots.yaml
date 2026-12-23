@@ -3,7 +3,7 @@ name_key: item.wolfrunner_boots.name
 type: armor
 slot: feet
 rarity: uncommon
-icon: boots
+icon: boots_fur
 req_level: 3
 stats: { pdef: 3 }
 price: 120

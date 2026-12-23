@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): ashen gear (req 16), dropped tier, never for sale.
+id: item.ashen_boots
+name_key: item.ashen_boots.name
+type: armor
+slot: feet
+rarity: epic
+icon: boots
+req_level: 16
+stats: { pdef: 11, mdef: 5, max_hp: 25 }
+price: 1925
+stackable: false
+enchantable: false

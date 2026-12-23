@@ -99,3 +99,10 @@ skills:
   mob_use_chance: 0.35
   interrupt_on_damage: false
   hotbar_slots: 5
+npc: { talk_range_m: 2.5, approach_max_m: 40, leave_range_m: 6, prompt_range_m: 5 }
+shop:
+  sell_factor: { material: 1, weapon: 0.2, armor: 0.2, consumable: 0.25 }
+  max_buy_qty: 99
+  buyback_slots: 10
+  buyback_keep_s: 900
+  confirm_price_share: 0.5

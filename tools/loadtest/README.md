@@ -124,9 +124,20 @@ false}`. `--auto-loot <podíl>` (výchozí 1) určuje podíl botů, kterým zůs
     Běh selže při odmítnutí `busy`, `too_far`, `detour` nebo `unreachable`, při `interrupted`
     a `stuck`. S `--metrics-url` přibude p95 ticku a p95 času hledání cest za tick
     (`ronnage_path_search_tick_ms`). Bez `--attack`, vlastní útok trasu ruší.
-13. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
+13. Obchod (M6, ADR 0050): s `--shop <podíl>` (výchozí 0) ten podíl klikajících botů jde asi jednou
+    za minutu (± 30 %, první cesta náhodně během první minuty) nakoupit: dojde k nejbližšímu obchodníkovi
+    do 150 m, promluví s ním, otevře obchod, prodá haraburdí a nenošenou výbavu (jinak jeden kus
+    toho, co jde prodat), koupí nejlevnější lektvar, a když na něj nemá, vezme si svůj prodej zpět.
+    Pak se rozloučí. Obchod nikdy nezačne v boji; během něj bot nechodí, neútočí ani nesbírá.
+    Každý obchod čeká na odpověď (`inventory_delta` nebo `shop_rejected`). Běh selže, když nikdo nic
+    neprodal ani nekoupil, když některý obchod zůstal bez odpovědi 5 s nebo přišlo odmítnutí, které
+    vysvětluje jen chyba serveru nebo jiný bundle (`failed`, `invalid`, `not_found`, `price_changed`,
+    `not_in_stock`, `not_sellable`, `equipped`, `buyback_gone`). `busy`, `not_enough_gold`, `bag_full`,
+    konec rozhovoru kvůli zásahu a odmítnutí `npc_interact` v boji jsou běžné. Souhrn má řádek
+    `shop:`, JSON objekt `shop`.
+14. Každých 5 s zapíše, kolik hráčů bot vidí (`players.size`) a kolik jich je v zóně
     (`playerCount`). Souhrn bere jen vzorky po doběhnutí rampy.
-14. Na konci odejde (consented leave) a runner vypíše souhrn.
+15. Na konci odejde (consented leave) a runner vypíše souhrn.
 
 Bot má obsluhu pro každou zprávu serveru (`BOT_SERVER_MESSAGES` v `src/bot.ts`, nová zpráva
 protokolu je chyba typové kontroly, dokud se tam nezapíše). Zprávy, které nepotřebuje (životy,
@@ -154,6 +165,8 @@ pnpm loadtest -- --bots 20 --duration 60 --attack --skills 0.5    # M7: půlka b
 pnpm loadtest -- --bots 20 --duration 120 --attack --loot --auto-loot 0.5  # akceptace M4.10: půlka sbírá automaticky, půlka ručně
 pnpm loadtest -- --bots 100 --duration 300 --spread --attack --run 0.5 \
   --metrics-url http://127.0.0.1:9464/metrics --max-tick-p99-ms 30  # akceptace M6.2: boti po celém světě 1 km
+pnpm loadtest -- --bots 300 --duration 420 --spread --attack --loot --shop 0.2 \
+  --metrics-url http://127.0.0.1:9464/metrics --max-tick-p99-ms 30  # akceptace M6: pětina obchoduje
 
 # proti pnpm dev (v .env nastav HTTP_RATE_LIMIT_SCALE=20, metriky jsou na 127.0.0.1:9464)
 pnpm loadtest -- --base-url http://127.0.0.1:5173 \
@@ -188,6 +201,7 @@ nebo v Grafaně (`--profile observability`, řádek „Movement & AOI“).
 | `--chat <za minutu>`    | `0`                                | řádky do Okolí na bota a minutu, 0–60 (M4.7); do 6 selže běh při jakémkoli `chat_rejected`                                                                                                                              |
 | `--skills <podíl>`      | `0`                                | podíl botů 0–1, které v boji používají první dovednost s poškozením, kdykoli je připravená (M7); potřebuje `--attack`                                                                                                   |
 | `--far`                 | vypnuto                            | klikající boti chodí na náhodné kameny a oblasti celé zóny (dlouhé cesty, M4.15)                                                                                                                                        |
+| `--shop <podíl>`        | `0`                                | podíl klikajících botů 0–1, kteří asi jednou za minutu obchodují s nejbližším NPC (M6); selhaný nebo nezodpovězený obchod = selhání                                                                                     |
 | `--spread`              | vypnuto                            | klikající boti nejdřív doběhnou po cestách do jednoho z devíti krajů M6.2 (po řadě), pak bloudí tam (M6.2)                                                                                                              |
 | `--mail-sink-url <url>` | `http://127.0.0.1:8025`            | vývojový mail sink s ověřovacími e-maily (M4.1); výchozí i z `RONNAGE_LOADTEST_MAIL_SINK_URL`                                                                                                                           |
 | `--json`                | vypnuto                            | souhrn jako JSON (průběh jde dál na stderr)                                                                                                                                                                             |
@@ -248,6 +262,6 @@ Postavy botů zůstávají v databázi i se svou poslední pozicí. Další běh
 - Kontrola AOI dává smysl, až se boti rozejdou. Noví boti začínají na spawn pointu, takže pro
   `--assert-aoi` nech běh aspoň 2–3 minuty.
 - Logika je v testovatelných modulech (`src/args.ts`, `identity.ts`, `nav.ts`, `walk.ts`,
-  `run.ts`, `steer.ts`, `chat.ts`, `loot.ts`, `skills.ts`, `metrics.ts`, `summary.ts`,
+  `run.ts`, `steer.ts`, `chat.ts`, `loot.ts`, `skills.ts`, `shop.ts`, `metrics.ts`, `summary.ts`,
   `verify.ts`), unit testy:
   `pnpm vitest run --project loadtest`.

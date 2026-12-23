@@ -3,8 +3,8 @@
  * living mob -> select it and auto-attack (setting `controls.clickAttack`: `instant`, or
  * `second_click` = only a click on the already selected mob attacks); left click on a player or a
  * dead mob -> select only; left click on a ground drop (M5 §10.6) -> pickup; right click (no drag)
- * on an entity -> `interact` (picks up a ground drop, otherwise selects; the entry point of the M6
- * NPC dialogue); `F` or the attack button -> auto-attack
+ * on an entity -> `interact` (picks up a ground drop, talks to a person, otherwise selects); left click
+ * on a person (M6) -> `interact` too; `F` or the attack button -> auto-attack
  * the target; Tab -> next nearest mob; `X` -> stop (M4.6, was `S`); `V` (`sit`) -> sit down or
  * stand up; right-drag or Q/E (←/→) -> orbit the camera (360°). The click rules are the pure
  * `click-intent.ts`; the app classifies the picked entity (`classify`).
@@ -209,7 +209,7 @@ export interface WorldInputTarget {
   rotateByPixels(dx: number): void;
   /** Tilts the camera by vertical right-drag pixels (radians are computed by the rig). */
   tiltByPixels(dy: number): void;
-  /** Entity under a point in normalised device coordinates, or null (M3). */
+  /** Entity under a point in normalised device coordinates, or null (M3); people included (M6). */
   pick(ndcX: number, ndcY: number): number | null;
   /**
    * M4.8: kind of a picked entity from the zone state (mob, other player, own character) and
@@ -226,7 +226,7 @@ export interface WorldInputTarget {
   attack(entityId: number | null): void;
   /**
    * M4.8: right click without dragging on an entity (`App.interact`): picks up a ground drop
-   * (M5), otherwise selects it for now; M6 opens the NPC dialogue here.
+   * (M5), talks to a person (M6, also the left click), otherwise selects it.
    */
   interact(entityId: number): void;
   /** M5 §10.6: left click on a ground drop picks it up (`App.pickupAt`). */
@@ -360,9 +360,9 @@ export function bindWorldInput(
         target.attack(intent.id);
         break;
       case 'interact':
-        // Interacting with a drop picks it up (App.interact → pickupAt): like `pickup`, a click
-        // still waiting in the throttle would walk away from it.
-        if (target.classify(intent.id)?.kind === 'loot') throttle.clear();
+        // Interacting with a drop picks it up (App.interact → pickupAt), with a person walks there: like
+        // `pickup`, a click still waiting in the throttle would walk away from it.
+        if (['loot', 'npc'].includes(target.classify(intent.id)?.kind ?? '')) throttle.clear();
         target.interact(intent.id);
         break;
       case 'pickup':

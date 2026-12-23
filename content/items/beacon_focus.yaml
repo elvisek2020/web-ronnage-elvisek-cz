@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): beacon gear (req 18), crafted tier, sold only by npc.quartermaster_jitka (shop.beacon_arms).
+id: item.beacon_focus
+name_key: item.beacon_focus.name
+type: armor
+slot: left_hand
+rarity: rare
+icon: focus_orb
+classes: [class.rune_mage]
+req_level: 18
+stats: { matk: 18, mdef: 8 }
+price: 2160
+stackable: false
+enchantable: false

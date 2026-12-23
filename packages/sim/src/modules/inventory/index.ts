@@ -25,6 +25,7 @@ import { subscribeInventory } from './subscriptions';
 
 export { DeferredIntent, Inventory, PendingMutation, UseCooldown } from './components';
 export {
+  deferBehindBackground,
   equippedItemOf,
   hasDeferredIntent,
   inventoryOf,
@@ -33,8 +34,11 @@ export {
   isInventoryBusy,
   pendingMutations,
   planGrant,
+  planGrantOn,
+  registerDeferrable,
   requestMutation,
   useCooldownLeftMs,
+  type InventoryDraft,
 } from './api';
 export {
   COMMIT_FAILURES,
@@ -52,6 +56,7 @@ export {
   type MovePayload,
   type MutationDraft,
   type ReloadPayload,
+  type ShopMutation,
   type UnequipPayload,
   type UsePayload,
 } from './types';

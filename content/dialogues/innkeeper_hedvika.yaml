@@ -1,0 +1,15 @@
+# M6 (docs/milestones/M6.md §4.4): every node carries the same rows (`*hub`), only the spoken text
+# changes; the shop row is first. Aliases are fine, YAML merge keys (<<) are not enabled.
+id: dialogue.innkeeper_hedvika
+start:
+  - { when: { first_visit: true }, node: first }
+  - { node: again }
+nodes:
+  first:
+    text_key: npc_text.innkeeper_hedvika.first
+    options: &hub
+      - { id: shop, kind: shop, text_key: ui.npc.option.shop_food }
+      - { id: news, kind: goto, node: news, text_key: npc_text.innkeeper_hedvika.q_news }
+      - { id: bye, kind: end, text_key: ui.npc.option.bye }
+  again: { text_key: npc_text.innkeeper_hedvika.again, options: *hub }
+  news: { text_key: npc_text.innkeeper_hedvika.a_news, options: *hub }

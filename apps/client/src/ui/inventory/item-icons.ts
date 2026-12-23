@@ -26,7 +26,7 @@ const p = (d: string, fill: string, extra: Record<string, string> = {}): Shape =
 ];
 
 /** The drawings (outline stroke is added to every shape unless it sets its own). */
-export const ICON_SHAPES: Readonly<Record<ItemIcon, readonly Shape[]>> = {
+const DRAWN = {
   sword: [
     p('M17.5 3.5 20.5 3.5 20.5 6.5 9 18 6 15Z', METAL),
     p('M5 13.5 10.5 19 9 20.5 3.5 15Z', GOLD),
@@ -160,6 +160,48 @@ export const ICON_SHAPES: Readonly<Record<ItemIcon, readonly Shape[]>> = {
     p('M5 10 8 5.5 12.5 7.5 17 5 19.5 10.5 17.5 17.5 11 20 5.5 16.5Z', '#8f8a80'),
     p('M9 11.5 12 13.5 15.5 11', 'none', { 'stroke-width': '1.2' }),
   ],
+  bread: [
+    p(
+      'M3.5 13C3.5 8.5 7.5 6.5 12 6.5S20.5 8.5 20.5 13C20.5 16 18.5 17.5 12 17.5S3.5 16 3.5 13Z',
+      WOOD,
+    ),
+    p('M8 8.5 9.5 12M12 8 13.5 11.5M16 8.5 17.5 12', 'none', {
+      stroke: LINEN,
+      'stroke-width': '1.4',
+    }),
+  ],
+  tea: [
+    p('M5 9.5H16V15C16 18 14 20 10.5 20S5 18 5 15Z', CLOTH),
+    p('M16 11H18.5C20.5 11 20.5 15.5 18 15.5H16', 'none', { 'stroke-width': '1.5' }),
+    p('M8.5 7C8.5 5.5 9.5 5.5 9.5 4M12 7C12 5.5 13 5.5 13 4', 'none', { 'stroke-width': '1.2' }),
+  ],
+} as const satisfies Partial<Record<ItemIcon, readonly Shape[]>>;
+
+/**
+ * Every icon id. The M6 shapes that only tell tiers apart reuse the nearest drawing: these vector
+ * icons are the fallback of the painted ones, which are looked up by item id.
+ */
+export const ICON_SHAPES: Readonly<Record<ItemIcon, readonly Shape[]>> = {
+  ...DRAWN,
+  club: DRAWN.cudgel,
+  axe: DRAWN.mace,
+  hammer: DRAWN.mace,
+  staff_leaf: DRAWN.staff,
+  staff_rune: DRAWN.staff,
+  shield_round: DRAWN.shield,
+  shield_hide: DRAWN.shield,
+  shield_crest: DRAWN.shield,
+  focus_orb: DRAWN.focus,
+  cap: DRAWN.hood,
+  helm_full: DRAWN.helmet,
+  hood_fur: DRAWN.hood,
+  chest_quilt: DRAWN.chest_light,
+  boots_fur: DRAWN.boots,
+  legs_hide: DRAWN.legs,
+  potion_red_big: DRAWN.potion_red,
+  potion_blue_big: DRAWN.potion_blue,
+  pelt: DRAWN.hide,
+  fur: DRAWN.hide,
 };
 
 /** True for a known icon id. */

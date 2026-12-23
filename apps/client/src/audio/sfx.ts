@@ -111,6 +111,7 @@ const UI_SFX: Record<UiSound, SfxId> = {
   hover: 'ui_hover',
   menu_open: 'menu_open',
   menu_close: 'menu_close',
+  coins: 'coins',
 };
 
 export function uiSfx(sound: UiSound): SfxId {

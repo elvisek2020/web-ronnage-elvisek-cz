@@ -3,7 +3,7 @@ name_key: item.ashwood_staff.name
 type: weapon
 slot: right_hand
 rarity: uncommon
-icon: staff
+icon: staff_leaf
 visual: asset.staff
 classes: [class.rune_mage]
 req_level: 3

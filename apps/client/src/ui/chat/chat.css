@@ -46,6 +46,48 @@
   width: min(var(--chat-w, 400px), max(232px, calc(var(--character-window-left, 100vw) - 20px)));
 }
 
+/* M6: a dialogue or shop covers a part of the panel (`ChatPanel.setCovered`): lines cut off by its
+   frame would only disturb, so the input line stays alone and counts what arrived. Typing brings
+   the list back, as wide as the window leaves it. */
+.chat__head,
+.chat__body,
+.chat__bar {
+  transition:
+    opacity 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.chat--covered:not([data-open], .chat--collapsed) {
+  background: transparent;
+  pointer-events: none;
+}
+
+.chat--covered:not([data-open], .chat--collapsed) :is(.chat__head, .chat__body) {
+  opacity: 0;
+}
+
+.chat--covered:not([data-open], .chat--collapsed) .chat__head {
+  visibility: hidden;
+}
+
+.chat--covered:not([data-open], .chat--collapsed) .chat__bar {
+  border-top-color: transparent;
+  border-radius: var(--hud-radius);
+  background: rgb(16 20 24 / 46%);
+  pointer-events: auto;
+}
+
+.chat--covered[data-open]:not(.chat--collapsed) {
+  width: min(var(--chat-w, 400px), max(232px, calc(var(--character-window-left, 100vw) - 20px)));
+}
+
+.chat__waiting {
+  flex: none;
+  background: var(--hud-accent);
+  color: var(--hud-accent-fg);
+  font-weight: 700;
+}
+
 .chat[data-font='small'] {
   --chat-font: 12px;
 }

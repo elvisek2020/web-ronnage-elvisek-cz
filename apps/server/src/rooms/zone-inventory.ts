@@ -424,6 +424,24 @@ export class ZoneInventory {
     });
   }
 
+  /**
+   * M6 (used by the quest log of M6.1): runs `task` after every queued transaction of the character
+   * and before any later one, and settles with its outcome. Never call it from inside another task of
+   * the same character (it would wait for itself).
+   */
+  runExclusive<T>(characterId: string, task: () => Promise<T>): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      this.chain(characterId, async () => {
+        try {
+          resolve(await task());
+        } catch (err) {
+          // The caller handles it; the chain goes on.
+          reject(err instanceof Error ? err : new Error(String(err)));
+        }
+      });
+    });
+  }
+
   private onMutationRequested(mutation: InventoryMutation): void {
     const { characterId } = mutation;
     this.chain(characterId, async () => {
@@ -453,6 +471,15 @@ export class ZoneInventory {
     return `event:${this.roomInstanceId}:${mutation.eventReward?.runId ?? 0}:${mutation.characterId}`;
   }
 
+  /**
+   * M6 (ADR 0050, docs/milestones/M6.md §9.3): the `loot_claim` key of a buy-back entry,
+   * `buyback:<roomInstanceId>:<entryId>` (entry ids restart with every room instance), so one entry
+   * is taken back at most once even when a second request overtakes the first commit.
+   */
+  buybackKey(entryId: string): string {
+    return `buyback:${this.roomInstanceId}:${entryId}`;
+  }
+
   /** One InventoryService transaction with metrics; a throwing repository counts as `db_error`. */
   private async apply(mutation: InventoryMutation): Promise<InventoryApplyResult> {
     const { metrics, repository, log } = this.deps;
@@ -469,6 +496,9 @@ export class ZoneInventory {
         // M5.1 (ADR 0033 §8): an event reward claims its own key, so it commits at most once per
         // character and run (a second attempt answers `already_claimed`).
         ...(mutation.eventReward ? { lootKey: this.eventRewardKey(mutation) } : {}),
+        ...(mutation.shop?.entryId !== undefined
+          ? { lootKey: this.buybackKey(mutation.shop.entryId) }
+          : {}),
         ...(mutation.sourceRef !== undefined ? { sourceRef: mutation.sourceRef } : {}),
       });
     } catch (err) {

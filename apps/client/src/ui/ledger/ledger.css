@@ -1,0 +1,1191 @@
+/*
+ * M6 (docs/milestones/M6-UI.md, docs/modules/client-ledger.md): „Runová kniha“ – tokens and shared
+ * parts of the NPC dialogue and the trade window (and the quest windows of M6.1). The rule of the
+ * family: IRON HOLDS THE THINGS, THE LEAF HOLDS THE WORDS. Iron plates carry lists, grids and tabs;
+ * exactly one lit linen leaf per window carries what is being read or signed.
+ *
+ * The windows stand in `.hud__character-slot` (character-window.css), which is also the size
+ * container `rl-room`: every length and every container query is in local HUD px, after `--ui-scale`.
+ * Numbers and pictures arrive as custom properties (`ui/ledger/parts.ts`). No filter, backdrop-filter
+ * or blend mode; clip-path only on the pennant and the pointer of the leaf.
+ */
+:root {
+  --rl-head: var(--shell-serif);
+  --rl-text: 'RonnAge Alegreya Sans', system-ui, sans-serif;
+  /* iron */
+  --rl-fg: #f0e9d9;
+  --rl-fg-2: #c4bba7;
+  --rl-fg-3: #a39a86;
+  --rl-line: rgb(241 214 142 / 15%);
+  --rl-line-2: rgb(241 214 142 / 34%);
+  --rl-up: #93d987;
+  --rl-down: #f5a095;
+  /* bronze (the vitals frame of gauges.css) */
+  --rl-bronze-hi: #f1d68e;
+  --rl-bronze: #c29a4f;
+  --rl-bronze-lo: #5a4622;
+  --rl-gold: #e6c46f;
+  /* leaf and inks: every ink reaches 4.5:1 on the darkest spot of the leaf */
+  --rl-ink: #251a0e;
+  --rl-ink-2: #453418;
+  --rl-ink-line: rgb(74 55 28 / 28%);
+  --rl-madder: #7a1a0e;
+  --rl-verdigris: #1c4a25;
+  --rl-linden: #a9c25d;
+  --rl-rune: #7fd8cf;
+  --rl-ease: cubic-bezier(0.2, 0.8, 0.25, 1);
+}
+/* One cloth per NPC role; always together with the role icon and the role in words. */
+.cloth--weaponsmith {
+  --cloth: #8a2f33;
+  --cloth-lo: #3c1216;
+}
+.cloth--armourer {
+  --cloth: #41668f;
+  --cloth-lo: #1a2b40;
+}
+.cloth--quartermaster {
+  --cloth: #6a7079;
+  --cloth-lo: #2a2e34;
+}
+.cloth--alchemist {
+  --cloth: #527233;
+  --cloth-lo: #243417;
+}
+.cloth--innkeeper {
+  --cloth: #a35a2c;
+  --cloth-lo: #442310;
+}
+.cloth--trader {
+  --cloth: #7a5a80;
+  --cloth-lo: #332336;
+}
+.cloth--keeper {
+  --cloth: #876a20;
+  --cloth-lo: #38290c;
+}
+
+.rl-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.rl-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.rl-icon {
+  width: 1.25em;
+  height: 1.25em;
+  flex: none;
+}
+
+/* --- room and frame ------------------------------------------------------------------------------- */
+/* First in the world screen: it dims the world, never a widget of the HUD. */
+.rl-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 85% 80% at 50% 45%,
+    rgb(5 6 8 / 50%) 0%,
+    rgb(5 6 8 / 24%) 62%,
+    transparent 100%
+  );
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+/* The two who talk stand in the light (`NpcWindowsLayer.lightPair`). */
+.rl-scrim.is-lit {
+  background: radial-gradient(
+    ellipse 62% 78% at var(--lit-x, 50%) var(--lit-y, 30%),
+    transparent 14%,
+    rgb(5 6 8 / 30%) 34%,
+    rgb(5 6 8 / 56%) 62%,
+    rgb(5 6 8 / 40%) 100%
+  );
+}
+.rl-scrim:not(.is-on) {
+  opacity: 0;
+}
+.rl-frame {
+  --fs: 15px;
+  --fs-s: 14px;
+  --gap: 12px;
+  --pad: 14px;
+  --slot: 44px;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  gap: var(--gap);
+  box-sizing: border-box;
+  padding: var(--pad);
+  isolation: isolate;
+  color: var(--rl-fg);
+  font: 400 var(--fs) / 1.3 var(--rl-text);
+  font-variant-numeric: lining-nums;
+  pointer-events: auto;
+  outline: none;
+  user-select: none;
+}
+.rl-frame[hidden] {
+  display: none;
+}
+@container rl-room (min-width: 1500px) and (min-height: 780px) {
+  .rl-frame {
+    --fs: 17px;
+    --fs-s: 15.5px;
+    --gap: 18px;
+    --pad: 24px;
+    --slot: 52px;
+  }
+}
+@container rl-room (max-width: 1000px) {
+  .rl-frame {
+    --fs: 14.5px;
+    --gap: 8px;
+    --pad: 10px;
+    --slot: 40px;
+  }
+}
+.rl-frame small,
+.rl-small {
+  font-size: var(--fs-s);
+}
+
+.rl-frame__plate {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 0%, rgb(120 98 58 / 20%), transparent 70%) padding-box,
+    linear-gradient(180deg, rgb(20 21 23 / 30%), rgb(8 9 10 / 62%)) padding-box,
+    var(--rl-iron-tex, linear-gradient(#17191c, #17191c)) padding-box,
+    linear-gradient(170deg, #cfae62 0%, #6d5429 22%, #3a2d16 50%, #7d6231 78%, #b08c45 100%)
+      border-box;
+  box-shadow:
+    0 0 0 1px #060505,
+    0 20px 56px rgb(0 0 0 / 62%),
+    0 4px 14px rgb(0 0 0 / 55%),
+    inset 0 0 0 1px #070605,
+    inset 0 0 0 4px rgb(255 235 190 / 3%),
+    inset 0 0 0 5px rgb(0 0 0 / 40%),
+    inset 0 0 60px rgb(0 0 0 / 55%);
+}
+.rl-corner {
+  position: absolute;
+  z-index: 3;
+  width: 58px;
+  height: 58px;
+  pointer-events: none;
+}
+.rl-corner--tl {
+  top: -5px;
+  left: -5px;
+}
+.rl-corner--tr {
+  top: -5px;
+  right: -5px;
+  transform: scaleX(-1);
+}
+.rl-corner--bl {
+  bottom: -5px;
+  left: -5px;
+  transform: scaleY(-1);
+}
+.rl-corner--br {
+  right: -5px;
+  bottom: -5px;
+  transform: scale(-1);
+}
+.rl-corner__shade {
+  fill: rgb(0 0 0 / 55%);
+}
+.rl-corner__plate {
+  fill: url('#rl-bronze');
+  stroke: #171106;
+  stroke-width: 1.2;
+}
+.rl-corner__shine {
+  fill: none;
+  stroke: #fff0c4;
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+}
+.rl-corner__leaf {
+  fill: #2a1f0d;
+  stroke: #f1d68e;
+  stroke-width: 1;
+  stroke-opacity: 0.8;
+}
+.rl-corner__veins {
+  fill: none;
+  stroke: #cfae62;
+  stroke-width: 1;
+  stroke-opacity: 0.75;
+}
+.rl-corner__rivet {
+  fill: #2a2010;
+  stroke: #f1d68e;
+  stroke-width: 0.7;
+}
+
+.rl-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--rl-bronze-hi);
+  background: linear-gradient(180deg, #fbeab8 10%, #dcb65c 55%, #b08a3c 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font: 600 1.7em / 1.2 var(--rl-head);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rl-sub {
+  margin: 0;
+  color: var(--rl-fg-2);
+}
+.rl-eyebrow {
+  margin: 0;
+  color: var(--rl-madder);
+  font: 700 var(--fs-s) / 1.25 var(--rl-text);
+}
+.rl-ink-title {
+  margin: 0;
+  color: var(--rl-ink);
+  font: 600 1.55em / 1.15 var(--rl-head);
+  text-wrap: balance;
+}
+.rl-ink-h {
+  margin: 0 0 0.4em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--rl-ink-line);
+  color: var(--rl-ink-2);
+  font: 700 max(14px, 0.95em) / 1.25 var(--rl-head);
+}
+.rl-pennant {
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+  width: max-content;
+  padding: 0.12em 1.3em 0.14em 0.55em;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--cloth) 88%, #fff),
+    var(--cloth) 40%,
+    var(--cloth-lo) 130%
+  );
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.6em) 50%, 100% 100%, 0 100%);
+  color: #fff8e6;
+  font-weight: 700;
+  font-size: var(--fs-s);
+}
+.rl-pennant .rl-icon {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.rl-frame :focus-visible {
+  outline: 2px solid var(--rl-rune);
+  outline-offset: 2px;
+}
+.rl-paper :focus-visible {
+  outline-color: #0f5c55;
+}
+
+/* --- the leaf ------------------------------------------------------------------------------------- */
+.rl-paper {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  color: var(--rl-ink);
+}
+.rl-paper::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 6px 4px 0;
+  box-shadow: 0 6px 16px 2px rgb(0 0 0 / 75%);
+}
+.rl-paper__sheet {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 85% 75% at 45% 32%, rgb(255 246 218 / 26%), transparent 65%),
+    radial-gradient(ellipse 108% 108% at 50% 48%, transparent 52%, rgb(92 62 24 / 34%) 100%),
+    linear-gradient(rgb(126 104 62 / 6%), rgb(108 84 44 / 10%)), var(--rl-paper-tex, none), #dccfae;
+  -webkit-mask-box-image: var(--rl-edge-tex, none) 16 fill / 16px round;
+}
+.rl-paper__sheet::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 1px solid rgb(110 76 32 / 34%);
+}
+.rl-paper__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  padding: 1.5em 1.5em 1.15em;
+}
+.rl-clasp {
+  position: absolute;
+  z-index: 2;
+  top: -11px;
+  width: 38px;
+  height: 28px;
+}
+.rl-clasp--l {
+  left: 24px;
+}
+.rl-clasp--r {
+  right: 24px;
+}
+.rl-clasp__rune {
+  fill: #17120a;
+  stroke: #f1d68e;
+  stroke-width: 0.8;
+}
+
+/* --- buttons ---------------------------------------------------------------------------------------- */
+.rl-btn {
+  position: relative;
+  display: inline-flex;
+  gap: 0.55em;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 2.65em;
+  margin: 0;
+  padding: 0.35em 1.1em;
+  overflow: hidden;
+  border: 1px solid #171106;
+  border-radius: 4px;
+  font: 700 1.05em / 1.1 var(--rl-text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    border-color 0.12s,
+    box-shadow 0.12s,
+    transform 0.06s;
+}
+.rl-btn[hidden] {
+  display: none;
+}
+.rl-btn__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rl-btn__amount {
+  display: inline-flex;
+  gap: 0.3em;
+  align-items: center;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.rl-btn__amount:empty {
+  display: none;
+}
+.rl-btn--primary {
+  background: linear-gradient(180deg, #f6e1a4 0%, #d6ae58 42%, #b1873b 58%, #cba452 100%);
+  color: #1b1305;
+  box-shadow:
+    0 0 0 1px #6d5429,
+    0 3px 6px rgb(0 0 0 / 40%),
+    inset 0 1px 0 rgb(255 250 225 / 75%),
+    inset 0 -2px 0 rgb(70 46 10 / 35%);
+}
+.rl-btn--primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 252 235 / 60%) 50%, transparent 62%);
+  transform: translateX(-110%);
+  pointer-events: none;
+}
+.rl-btn--primary:hover:not([aria-disabled='true']) {
+  background: linear-gradient(180deg, #ffefbd 0%, #e6c06a 42%, #c0954a 58%, #dab463 100%);
+  box-shadow:
+    0 0 0 1px #f1d68e,
+    0 3px 14px rgb(230 180 80 / 45%),
+    inset 0 1px 0 rgb(255 250 225 / 80%);
+}
+.rl-btn--primary:hover:not([aria-disabled='true'])::after {
+  transform: translateX(110%);
+  transition: transform 0.55s ease-out;
+}
+.rl-btn:active:not([aria-disabled='true'], :disabled) {
+  transform: translateY(1px);
+}
+.rl-btn--primary:active:not([aria-disabled='true']) {
+  background: linear-gradient(180deg, #c49b48, #a67c33);
+}
+.rl-btn--primary .rl-key {
+  border-color: rgb(40 26 4 / 60%);
+  background: rgb(40 26 4 / 82%);
+  color: #f7e0a0;
+}
+.rl-btn--primary[aria-disabled='true'] {
+  border-color: rgb(74 55 28 / 50%);
+  background: rgb(74 55 28 / 13%);
+  box-shadow: none;
+  color: #5a4524;
+  cursor: not-allowed;
+}
+.rl-btn--primary.is-busy {
+  color: #453418;
+  cursor: progress;
+}
+.rl-btn--primary.is-busy::before {
+  content: '';
+  width: 0.8em;
+  height: 0.8em;
+  border: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.rl-btn--ink {
+  border-color: var(--rl-ink-2);
+  background: rgb(90 66 30 / 8%);
+  color: var(--rl-ink);
+}
+.rl-btn--ink:hover {
+  background: rgb(90 66 30 / 22%);
+}
+.rl-btn--ink[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: progress;
+}
+.rl-btn--danger {
+  border-color: #4d1009;
+  background: linear-gradient(180deg, #a83324, #741d10);
+  color: #fff1e4;
+}
+.rl-btn--danger:hover {
+  background: linear-gradient(180deg, #c0402e, #8a2616);
+}
+.rl-btn--iron {
+  border-color: var(--rl-line-2);
+  background: linear-gradient(180deg, #2c2d2e, #151618);
+  color: var(--rl-fg);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 7%),
+    0 1px 3px rgb(0 0 0 / 60%);
+}
+.rl-btn--iron:hover:not([aria-disabled='true']) {
+  border-color: var(--rl-gold);
+  background: linear-gradient(180deg, #423923, #1c1810);
+  color: #fff4d3;
+}
+.rl-btn--iron[aria-disabled='true'] {
+  border-color: var(--rl-line);
+  background: rgb(0 0 0 / 25%);
+  color: var(--rl-fg-3);
+  cursor: default;
+}
+.rl-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.35em;
+  height: 2.35em;
+  min-width: 32px;
+  min-height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rl-line-2);
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2b2b2c, #121314);
+  color: var(--rl-fg-2);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 7%);
+  transition:
+    color 0.12s,
+    border-color 0.12s;
+}
+.rl-close:hover {
+  border-color: var(--rl-gold);
+  background: linear-gradient(180deg, #403624, #1b1710);
+  color: #fff4d3;
+}
+.rl-close:active {
+  transform: translateY(1px);
+}
+.rl-key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 1.7em;
+  height: 1.55em;
+  padding: 0 0.4em;
+  border: 1px solid rgb(241 214 142 / 45%);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  background: #121212;
+  color: var(--rl-gold);
+  font: 700 0.84em / 1 var(--rl-text);
+}
+.rl-key[hidden] {
+  display: none;
+}
+.rl-filter {
+  min-height: 28px;
+  margin: 0;
+  padding: 0.15em 0.75em;
+  border: 1px solid var(--rl-line-2);
+  border-radius: 14px;
+  background: rgb(0 0 0 / 28%);
+  color: var(--rl-fg-2);
+  font: 400 var(--fs-s) / 1.2 var(--rl-text);
+  cursor: pointer;
+}
+.rl-filter:hover {
+  border-color: var(--rl-gold);
+  color: #fff4d3;
+}
+.rl-filter[aria-pressed='true'] {
+  border-color: var(--rl-gold);
+  background: #453a20;
+  color: #ffeec2;
+  font-weight: 700;
+}
+
+.rl-tabs {
+  display: flex;
+  min-width: 0;
+  gap: 2px;
+  border-bottom: 1px solid var(--rl-line-2);
+}
+.rl-tab {
+  position: relative;
+  display: inline-flex;
+  gap: 0.45em;
+  align-items: center;
+  min-height: 34px;
+  margin: 0;
+  padding: 0.35em 0.85em;
+  border: 0;
+  background: none;
+  color: var(--rl-fg-2);
+  font: 600 1em / 1.2 var(--rl-head);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rl-tab:hover {
+  color: #fff1c9;
+}
+.rl-tab[aria-selected='true'] {
+  background: linear-gradient(180deg, rgb(230 196 111 / 5%), rgb(230 196 111 / 20%));
+  color: #ffe7a8;
+}
+.rl-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #8f7238, #f6dd9a 50%, #8f7238);
+}
+.rl-tab__count {
+  padding: 0.1em 0.45em;
+  border-radius: 9px;
+  background: rgb(241 214 142 / 16%);
+  color: var(--rl-gold);
+  font: 700 0.84em / 1.2 var(--rl-text);
+}
+.rl-tab__count[hidden] {
+  display: none;
+}
+
+/* --- small parts -------------------------------------------------------------------------------------- */
+.rl-coin {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+}
+.rl-coin__rim {
+  fill: #8a6424;
+  stroke: #1c1405;
+  stroke-width: 1;
+}
+.rl-coin__face {
+  fill: #e6bd5a;
+  stroke: #fbe9ae;
+  stroke-width: 0.8;
+}
+.rl-coin__leaf {
+  fill: #805a1c;
+}
+.rl-coin__vein {
+  fill: none;
+  stroke: #e6bd5a;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.rl-money {
+  display: inline-flex;
+  gap: 0.35em;
+  align-items: center;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+/* `--rarity`: balance.ui.rarity_colors (setRarity). */
+.rl-ink-rarity {
+  color: color-mix(in srgb, var(--rarity, #d9d4c7) 30%, #120a02);
+}
+.rl-slot {
+  --edge: var(--rarity, #6a6353);
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--slot);
+  height: var(--slot);
+  padding: calc(var(--slot) * 0.08);
+  border: 1px solid color-mix(in srgb, var(--edge) 78%, #000);
+  border-radius: 4px;
+  background: radial-gradient(
+    circle at 50% 30%,
+    color-mix(in srgb, var(--edge) 26%, #23262a),
+    #0c0d0f 85%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 65%),
+    inset 0 0 9px rgb(0 0 0 / 70%);
+}
+.rl-slot > .item-icon {
+  width: 100%;
+  height: 100%;
+}
+.rl-slot__qty {
+  position: absolute;
+  right: 0.25em;
+  bottom: 0;
+  color: #fff;
+  font: 700 var(--fs-s, 14px) / 1.2 var(--rl-text);
+  text-shadow:
+    0 0 3px #000,
+    0 1px 2px #000,
+    0 0 2px #000;
+}
+.rl-slot--empty {
+  border-color: rgb(241 214 142 / 11%);
+  background: rgb(0 0 0 / 26%);
+  box-shadow: inset 0 1px 5px rgb(0 0 0 / 60%);
+}
+/* Silhouette of what belongs there. */
+.rl-slot--empty > .item-icon {
+  opacity: 0.3;
+}
+.rl-slot--hero {
+  width: calc(var(--slot) * 1.45);
+  height: calc(var(--slot) * 1.45);
+  border-width: 2px;
+  box-shadow:
+    0 0 0 2px #1b1409,
+    0 0 0 3px #a07c3a,
+    0 5px 10px rgb(50 30 5 / 45%),
+    inset 0 0 14px rgb(0 0 0 / 75%);
+}
+
+.rl-leaf {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  overflow: visible;
+  rotate: 26deg;
+}
+.rl-leaf__blade {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.rl-leaf__stem {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.rl-leaf__veins {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  stroke-opacity: 0.55;
+}
+
+/* Quest marks (40 x 40): the shape alone tells the state. */
+.qm {
+  flex: none;
+  width: 1.7em;
+  height: 1.7em;
+  overflow: visible;
+}
+.qm__stem {
+  fill: none;
+  stroke: #b98d3c;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.qm__blade {
+  stroke: #17110a;
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+.qm__veins {
+  fill: none;
+  stroke: #3a2a0a;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-opacity: 0.8;
+}
+.qm--main .qm__blade {
+  fill: url('#rl-gold-leaf');
+}
+.qm__rune {
+  fill: #7fd8cf;
+  stroke: #0d2a28;
+  stroke-width: 1.2;
+}
+.qm--side .qm__blade {
+  fill: url('#rl-pale-leaf');
+}
+.qm--side .qm__stem {
+  stroke: #c9c4af;
+}
+.qm__leaf--line .qm__blade {
+  fill: rgb(12 12 13 / 72%);
+  stroke: #e3dac4;
+  stroke-width: 2;
+}
+.qm__leaf--line .qm__stem,
+.qm__leaf--line .qm__veins {
+  stroke: #e3dac4;
+}
+.qm__leaf--line .qm__veins {
+  stroke-opacity: 0.55;
+}
+.qm__bud {
+  fill: rgb(12 12 13 / 60%);
+  stroke: #a8a08d;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.qm__budline {
+  fill: none;
+  stroke: #a8a08d;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.qm__petal {
+  fill: #8fe6dc;
+  stroke: #0d2a28;
+  stroke-width: 0.9;
+  stroke-linejoin: round;
+}
+.qm__heart {
+  fill: #f1d68e;
+  stroke: #0d2a28;
+  stroke-width: 0.9;
+}
+.qm--ready .qm__blade {
+  fill: url('#rl-gold-leaf');
+}
+.qm__ring {
+  fill: rgb(34 25 8 / 92%);
+  stroke: #f1d68e;
+  stroke-width: 2.6;
+}
+.qm--ready .qm__veins {
+  stroke-width: 1.5;
+  stroke-dasharray: 12.5 100;
+}
+.qm__rays {
+  fill: none;
+  stroke: #ffe39a;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+.rl-chip {
+  display: inline-flex;
+  min-width: 0;
+  gap: 0.3em;
+  align-items: center;
+  color: var(--rl-fg-2);
+  font-size: var(--fs-s);
+  white-space: nowrap;
+}
+.rl-chip .rl-icon {
+  width: 0.8em;
+  height: 0.8em;
+}
+.rl-chip--up {
+  color: var(--rl-up);
+}
+.rl-chip--down {
+  color: var(--rl-down);
+}
+:is(.rl-chip--up, .rl-chip--down) .rl-icon {
+  fill: currentColor;
+}
+.rl-chip--lock {
+  color: var(--rl-down);
+}
+.rl-chip--lock .rl-icon {
+  width: 1.05em;
+  height: 1.05em;
+}
+.rl-chip--worn {
+  color: var(--rl-gold);
+}
+.rl-chip--worn .rl-icon {
+  width: 1em;
+  height: 1em;
+  stroke-width: 2.6;
+}
+/* The number is what differs from row to row, so it speaks louder than the word. */
+.rl-chip b {
+  font-size: 1.1em;
+}
+.rl-better {
+  padding: 0 0.4em;
+  border: 1px solid rgb(147 217 135 / 42%);
+  border-radius: 3px;
+  line-height: 1.25;
+}
+/* One upgrade of the shop, the one it opens on. */
+.rl-better.is-top {
+  border-color: #2f6b2c;
+  background: #2f6b2c;
+  color: #f0ffe9;
+  font-weight: 700;
+}
+.rl-chip--ink {
+  color: var(--rl-ink-2);
+}
+.rl-chip--ink.rl-chip--up {
+  color: var(--rl-verdigris);
+}
+.rl-chip--ink.rl-chip--down {
+  color: var(--rl-madder);
+}
+.rl-chip--ink.rl-chip--worn {
+  color: #5c430f;
+}
+
+.rl-empty {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: 0.35em;
+  padding: 1.2em;
+  color: var(--rl-fg-2);
+  text-align: center;
+}
+.rl-empty > :is(.rl-leaf, .rl-icon) {
+  width: 3em;
+  height: 3em;
+  margin-bottom: 0.3em;
+  opacity: 0.7;
+}
+.rl-empty p {
+  margin: 0;
+  color: var(--rl-fg);
+  font: 600 1.12em / 1.25 var(--rl-head);
+  text-wrap: balance;
+}
+.rl-empty small {
+  max-width: 25em;
+  font-size: 1em;
+  text-wrap: balance;
+}
+.rl-empty--ink,
+.rl-empty--ink p {
+  color: var(--rl-ink-2);
+}
+.rl-empty--ink p {
+  color: var(--rl-ink);
+}
+.rl-empty .rl-btn {
+  margin-top: 0.7em;
+}
+.rl-empty .rl-slot {
+  margin-bottom: 0.6em;
+}
+
+/*
+ * A list that scrolls (`scrollFade`). Its bar is always drawn: the overlay bars of Safari on a Mac
+ * hide while nobody scrolls. The standard properties would switch the drawn one off, so they are for
+ * Firefox only.
+ */
+.rl-scroll {
+  --bar: linear-gradient(90deg, #d9b45a, #8f7238);
+  --bar-rail: rgb(0 0 0 / 38%);
+  overflow-y: auto;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+/* The room below the last row belongs to the row: a lower padding would hold the cue off the edge. */
+.rl-frame .rl-scroll {
+  padding-bottom: 0;
+}
+.rl-scroll > :nth-last-child(2) {
+  margin-bottom: 8px;
+}
+.rl-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.rl-scroll::-webkit-scrollbar-track {
+  margin: 4px 0;
+  border-radius: 4px;
+  background: var(--bar-rail);
+}
+.rl-scroll::-webkit-scrollbar-thumb {
+  min-height: 36px;
+  border: 1px solid #171106;
+  border-radius: 4px;
+  background: var(--bar);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .rl-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #a07c3a transparent;
+  }
+}
+.rl-paper .rl-scroll {
+  --bar: linear-gradient(90deg, #a5823f, #7d6231);
+  --bar-rail: rgb(90 66 30 / 14%);
+}
+/* The last child of the list: it sticks to the lower edge, over the rows, and takes no room. */
+.rl-more {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: grid;
+  flex: none;
+  grid-column: 1 / -1;
+  place-items: end center;
+  box-sizing: border-box;
+  height: 40px;
+  margin: -46px 0 0;
+  padding-bottom: 2px;
+  background: linear-gradient(0deg, #0b0c0d 8%, rgb(11 12 13 / 66%) 45%, transparent);
+  color: var(--rl-bronze-hi);
+  list-style: none;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.is-more-down > .rl-more {
+  opacity: 1;
+}
+.rl-paper .rl-more {
+  background: linear-gradient(0deg, #d3c4a0 8%, rgb(211 196 160 / 66%) 45%, transparent);
+  color: var(--rl-ink-2);
+}
+.rl-chevron {
+  width: 22px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- figure niche ------------------------------------------------------------------------------------------ */
+.rl-niche {
+  position: absolute;
+  z-index: 1;
+  width: var(--nw);
+  height: var(--nh);
+}
+.rl-niche__arch {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: calc(var(--nw) / 2) calc(var(--nw) / 2) 3px 3px;
+  background:
+    linear-gradient(#14100c, #14100c) padding-box,
+    linear-gradient(160deg, #f1d68e, #9a7a3b 30%, #4f3c1b 62%, #d3b063) border-box;
+  box-shadow:
+    0 0 0 1px #0a0805,
+    0 0 0 4px rgb(10 8 5 / 65%),
+    0 8px 24px rgb(0 0 0 / 60%);
+}
+.rl-niche__cloth {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 10%), rgb(0 0 0 / 62%)),
+    repeating-linear-gradient(90deg, var(--cloth) 0 5%, var(--cloth-lo) 11%, var(--cloth) 17%);
+}
+.rl-niche__stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+/* The painting is 3 : 4 with the face at half its width and a fifth of its height; `--fw` is its width in the arch. */
+.rl-niche__portrait {
+  position: absolute;
+  top: var(--ft, 0%);
+  left: var(--fx, 47%);
+  width: var(--fw, 150%);
+  max-width: none;
+  opacity: 0;
+  transform: translateX(-50%);
+}
+.rl-niche__portrait.is-loaded {
+  opacity: 1;
+}
+.rl-niche__emblem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff4d6;
+}
+.rl-niche__emblem .rl-icon {
+  width: 58%;
+  height: auto;
+  max-width: 96px;
+  opacity: 0.92;
+}
+/* The arch darkens towards its edge, so the painting sits in the bronze. */
+.rl-niche__lamp {
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 26px 4px rgb(10 8 5 / 70%);
+  border-radius: inherit;
+}
+.rl-niche__sill {
+  position: absolute;
+  right: -7px;
+  bottom: -6px;
+  left: -7px;
+  height: 13px;
+  border: 1px solid #171106;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #f1d68e, #a07c3a 35%, #4f3c1b 70%, #8f7238);
+  box-shadow: 0 3px 6px rgb(0 0 0 / 60%);
+}
+.rl-niche__badge {
+  position: absolute;
+  bottom: -14px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+  border: 2px solid #d9b45a;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 40% 30%,
+    color-mix(in srgb, var(--cloth) 80%, #fff),
+    var(--cloth) 45%,
+    var(--cloth-lo)
+  );
+  box-shadow:
+    0 0 0 1px #171106,
+    0 2px 5px rgb(0 0 0 / 70%);
+  color: #fff4d6;
+}
+.rl-niche__badge .rl-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.rl-stamp {
+  display: grid;
+  justify-items: center;
+  gap: 0.05em;
+  padding: 0.4em 0.9em 0.35em;
+  border: 4px double currentColor;
+  border-radius: 6px;
+  background: rgb(226 212 178 / 90%);
+  color: #8a2415;
+  font: 700 1.8em / 1.1 var(--rl-head);
+  transform: rotate(-9deg);
+}
+.rl-stamp .rl-leaf {
+  width: 1.2em;
+  height: 1.2em;
+}
+.rl-stamp .rl-leaf__blade {
+  fill: currentColor;
+}
+.rl-stamp .rl-leaf__veins {
+  stroke: #dccfae;
+  stroke-opacity: 1;
+}
+
+/* --- motion ---------------------------------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .rl-frame.is-entering {
+    animation: rl-enter 0.22s var(--rl-ease);
+  }
+  .rl-frame.is-entering .rl-paper {
+    animation: rl-unfold 0.28s var(--rl-ease) 0.05s backwards;
+    transform-origin: 50% 0;
+  }
+  .rl-frame.is-entering .rl-niche__stage {
+    animation: rl-step-in 0.36s var(--rl-ease) 0.05s backwards;
+  }
+  .rl-btn--primary.is-busy::before {
+    animation: rl-turn 0.8s steps(8) infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rl-scrim,
+  .rl-frame * {
+    transition: none;
+  }
+  .rl-btn--primary::after {
+    display: none;
+  }
+}
+@keyframes rl-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes rl-unfold {
+  from {
+    opacity: 0;
+    transform: scaleY(0.95);
+  }
+}
+@keyframes rl-step-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+@keyframes rl-turn {
+  to {
+    transform: rotate(405deg);
+  }
+}

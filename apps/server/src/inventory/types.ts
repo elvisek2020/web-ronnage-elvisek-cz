@@ -109,6 +109,25 @@ export interface InventoryVerifyResult {
   mismatches: Array<{ itemId: string; ledger: number; held: number }>;
 }
 
+/** M6 (ADR 0050): money one ledger reason brought to and took from characters. */
+export interface EconomyFlow {
+  reason: LedgerReason;
+  /** Sum of the positive `currency_delta`. */
+  in: number;
+  /** Sum of the negative `currency_delta`, as a positive number. */
+  out: number;
+  /** Transactions that moved money. */
+  transactions: number;
+}
+
+/** M6: pieces of one item that one shop reason moved. */
+export interface EconomyItem {
+  reason: 'shop_buy' | 'shop_sell' | 'shop_buyback';
+  itemId: string;
+  qty: number;
+  transactions: number;
+}
+
 /** Read-only operator queries (CLI `inventory`, Drizzle only). */
 export interface InventoryAdminRepository {
   /**
@@ -118,8 +137,13 @@ export interface InventoryAdminRepository {
   findCharacter(ref: string): Promise<InventoryCharacterRef | null>;
   /** The current inventory WITHOUT granting the starter kit. */
   snapshot(characterId: string): Promise<InventorySnapshot | null>;
-  /** Newest first, at most `limit` rows. */
-  ledger(characterId: string, limit: number): Promise<LedgerRecord[]>;
+  /** Newest first, at most `limit` rows; M6: only one ledger reason when given. */
+  ledger(characterId: string, limit: number, reason?: LedgerReason): Promise<LedgerRecord[]>;
+  /**
+   * M6 (`inventory economy`): the whole ledger since `since`, summed per reason (money, only reasons
+   * that moved any) and per shop reason and item (pieces).
+   */
+  economy(since: Date): Promise<{ flows: EconomyFlow[]; items: EconomyItem[] }>;
   /**
    * One character, or every character with ledger rows when `characterId` is omitted (M4.11:
    * deleted characters included, their ledger must still match).

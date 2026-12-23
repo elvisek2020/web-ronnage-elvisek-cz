@@ -1,0 +1,30 @@
+Pack: painted portraits of the people of RonnAge
+Author: RonnAge (own work of the project, not a download)
+Made: 2026-12-22, generated for this project with OpenArt (https://openart.ai/) on the project
+  owner's account, then cropped and scaled to 480 x 640 px PNG
+License: LicenseRef-RonnAge (own work, all rights reserved)
+Statement: These images were made for RonnAge and ship only as part of the game. They are not released
+  under a public licence; only the project owner can decide otherwise.
+Source files: not in the repository; folder/name and sha256 of every PNG are listed below. The list is
+  written by `pnpm assets:icons`, the text above by hand.
+
+sha256: 5a20a12700d6574402658c640dd1a3efefe43b74caaab5cd446280c2cb56e992  portraits/alchemist_dorota.png
+sha256: d27d641e8e4caffddce68e51d53c7baa70eb2b523bf50b1cf3f7f04f754f7962  portraits/alchemist_oldrich.png
+sha256: 17d6948ef816462eeb1e2042a5ed068e49958ca2a52c15473482b02478bbdd1e  portraits/alchemist_radka.png
+sha256: 13774729f205211a120a11f739d53824d2cb2ab3dae5048c3174abf01adcb85b  portraits/armourer_bozena.png
+sha256: 99b8d7914a2a379f6da60bed7cf43c8939493f35750e565dd4b37392fa30621d  portraits/armourer_ctibor.png
+sha256: 3c50b874a14c0e40b70be3590cb40c5fcb850dcf87eb4a4f83e91313fa3d8c28  portraits/armourer_johana.png
+sha256: 1c6bf4d151626b71d3f9599b6a1f363ce4af65f86ea86b7dd32789ff92f2f065  portraits/chronicler_zdislav.png
+sha256: 8ee448e3030c73893be732012f9709a2269686e9ffc979979af5e0d1f63881ee  portraits/herbalist_vesna.png
+sha256: a6341c4946aca775c0d223624963281d25f4f224de0f5a125fe82534e3892151  portraits/innkeeper_hedvika.png
+sha256: 104f1cd1da1047a505acfcd4343c09ef1617c64399688ff4bd5545bd8341e721  portraits/keeper_alzbeta.png
+sha256: 385fc4ff2e46660dc64a22eec786194f8fad1e774b04c02de26c2a12a8de3cb0  portraits/mirewife_otylie.png
+sha256: 8d6cd9cdefc0d1643a3495f404dd145003e47d73f34b2d0ba5ed7de4601f7c6f  portraits/quartermaster_jitka.png
+sha256: 9694b800731663802076845ef55e24de5c197d1b2949598fdd52949cdcd8e0f2  portraits/ranger_borek.png
+sha256: 74a2f58107b24c80548d315a9fe3ce9ecfd121dac254b957eaea3c398fe4ac2f  portraits/scout_vit.png
+sha256: 64ece35f4be309b6fdfb21f0e7e76003034c46e0d7aa70545c93a81f725fcb1a  portraits/shepherd_zdena.png
+sha256: 25aab61f87bd8c00bbb3a2eb31b016c047fd428f11d97473f2e19db7b86a2e86  portraits/smith_havel.png
+sha256: 2cc605e6f67572549f807eb4127fff0dd384a2e2b9dc58a83a8a43fd66af2008  portraits/smith_radim.png
+sha256: 332d184ec709b8ce3bc87295671250d74182243a8572d4828eae25c7e492a9c2  portraits/smith_tadeas.png
+sha256: a839eb6101938f0aa81675e268387d32214aa14626659d88e911daa4a96abbad  portraits/warden_drahomira.png
+sha256: c8d9bcd2db1f18ee380e468da68cbeaa1e2d065ce0ff49154ff6ef7fdb4242f3  portraits/woodcutter_jarmil.png

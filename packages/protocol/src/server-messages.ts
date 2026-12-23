@@ -11,6 +11,7 @@ import type {
 import type { EventProgressMessage, EventRewardMessage, EventStateMessage } from './events';
 import type { InventoryServerMessages } from './inventory';
 import type { ServerNoticeMessage } from './maintenance';
+import type { NpcServerMessages } from './npc';
 import type { SitRejectedMessage, SitStateMessage } from './rest';
 import type { TravelServerMessages } from './travel';
 import type {
@@ -364,6 +365,7 @@ export interface SelfMessage {
  * M4.12 (protocol v10, additive): `gm_player`, `gm_bug_reports`, `gm_bug_report` come from
  * ./admin-tools.ts (`AdminToolsServerMessages`).
  * M4.15 (protocol v10, additive): `super_state` (./super-mode.ts) and `route_ended` (./route.ts).
+ * M6 (protocol v11): `npc_*` and `shop_*` come from ./npc.ts (`NpcServerMessages`).
  */
 export interface ServerMessages
   extends
@@ -372,7 +374,8 @@ export interface ServerMessages
     TravelServerMessages,
     AdminToolsServerMessages,
     SuperModeServerMessages,
-    RouteServerMessages {
+    RouteServerMessages,
+    NpcServerMessages {
   welcome: WelcomeMessage;
   self: SelfMessage;
   path: PathMessage;

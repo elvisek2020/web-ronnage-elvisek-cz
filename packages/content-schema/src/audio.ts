@@ -16,8 +16,8 @@ export type MusicContext = (typeof MUSIC_CONTEXTS)[number];
 export const AMBIENT_IDS = ['town', 'field'] as const;
 export type AmbientId = (typeof AMBIENT_IDS)[number];
 
-/** One-shot sounds the client can trigger. */
-export const SFX_IDS = [
+/** One-shot sounds the client can trigger; every one needs a manifest entry. */
+export const REQUIRED_SFX_IDS = [
   /** A swing that hit (any visible entity). */
   'hit',
   /** A critical hit. */
@@ -34,7 +34,19 @@ export const SFX_IDS = [
   'ui_hover',
   'menu_open',
   'menu_close',
+  /** M6: a trade was committed (never before the `inventory_delta`). */
+  'coins',
 ] as const;
+/** M6.1 sounds; the manifest may leave them out (silent). */
+export const OPTIONAL_SFX_IDS = [
+  'quest_accept',
+  'quest_progress',
+  'quest_complete',
+  'quest_chapter',
+] as const;
+export const SFX_IDS = [...REQUIRED_SFX_IDS, ...OPTIONAL_SFX_IDS] as const;
+export type RequiredSfxId = (typeof REQUIRED_SFX_IDS)[number];
+export type OptionalSfxId = (typeof OPTIONAL_SFX_IDS)[number];
 export type SfxId = (typeof SFX_IDS)[number];
 
 /** Mixer buses below master that a one-shot can play on. */
@@ -107,9 +119,16 @@ export const AudioManifestSchema = z
         typeof AudioLoopSchema
       >,
     ),
-    sfx: z.strictObject(
-      Object.fromEntries(SFX_IDS.map((id) => [id, SfxSchema])) as Record<SfxId, typeof SfxSchema>,
-    ),
+    sfx: z.strictObject({
+      ...(Object.fromEntries(REQUIRED_SFX_IDS.map((id) => [id, SfxSchema])) as Record<
+        RequiredSfxId,
+        typeof SfxSchema
+      >),
+      ...(Object.fromEntries(OPTIONAL_SFX_IDS.map((id) => [id, SfxSchema.optional()])) as Record<
+        OptionalSfxId,
+        z.ZodOptional<typeof SfxSchema>
+      >),
+    }),
   })
   .superRefine((manifest, ctx) => {
     if (manifest.rules.sfx_max_distance_m <= manifest.rules.sfx_ref_distance_m) {

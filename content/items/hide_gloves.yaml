@@ -1,0 +1,12 @@
+# M6 (docs/milestones/M6.md §6.1): fills the missing gloves of the req 3 pieces.
+id: item.hide_gloves
+name_key: item.hide_gloves.name
+type: armor
+slot: hands
+rarity: uncommon
+icon: gloves
+req_level: 3
+stats: { pdef: 2, atk_speed_pct: 2 }
+price: 110
+stackable: false
+enchantable: false

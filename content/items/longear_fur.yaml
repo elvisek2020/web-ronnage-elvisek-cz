@@ -2,6 +2,6 @@ id: item.longear_fur
 name_key: item.longear_fur.name
 type: material
 rarity: common
-icon: junk
+icon: fur
 price: 1
 stackable: true

@@ -8,7 +8,7 @@ import {
 } from '@ronnage/protocol';
 
 /**
- * Positions travel as 16-bit quantised floats (~1.6 cm). NOTE: a quantised field reads back the
+ * Positions travel as 16-bit quantised floats (~3.1 cm steps over 0..2048 m). NOTE: a quantised field reads back the
  * dequantised value, so compare against the last projected SIM value, never against the field.
  */
 const position = () => t.quantized({ min: 0, max: STATE_POSITION_MAX_M, bits: 16 });

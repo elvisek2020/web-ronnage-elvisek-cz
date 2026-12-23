@@ -1,0 +1,18 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.smith_radim
+name_key: npc.smith_radim.name
+role: weaponsmith
+role_key: npc.smith_radim.role
+look:
+  outfit: peasant
+  color: '#5f666f'
+  legs: '#3d3b3a'
+  wear:
+    - { piece: apron, color: '#6b4428' }
+  appearance:
+    { body: sturdy, skin: tan, hair: short, hair_color: black, beard: full, outfit_color: slate }
+  weapon: asset.weapon_cudgel
+idle: fold_arms
+kit: smithy
+dialogue: dialogue.smith_radim
+shop: shop.lipovec_weapons

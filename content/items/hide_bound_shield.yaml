@@ -3,7 +3,7 @@ name_key: item.hide_bound_shield.name
 type: armor
 slot: left_hand
 rarity: uncommon
-icon: shield
+icon: shield_hide
 visual: asset.shield_round
 classes: [class.warden]
 req_level: 3

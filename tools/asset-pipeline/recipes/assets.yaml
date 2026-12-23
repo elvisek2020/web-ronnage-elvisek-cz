@@ -2016,3 +2016,437 @@ assets:
         - { source: '1r1KjT/Wall_Half.fbx', position: [-1.25, 2, 0], scale: 0.5 }
         - { source: '1r1KjT/Wall_Half.fbx', position: [0.25, 2, 0], scale: 0.5 }
         - { source: '1r1KjT/Wall_Half.fbx', position: [1.75, 2, 0], scale: 0.5 }
+
+  # --- M6 people and shops (docs/milestones/M6.md §13; group region = lazy, outside the first entry) --
+  # Clips of the people: talking and the gesture `Interact` from library 1, the standing loops and
+  # the nod from library 2 (same skeleton as asset.anim_ual1 / asset.anim_ual2).
+  asset.anim_npc_1:
+    file: game/animations/npc_1.glb
+    kind: animations
+    pack: quaternius_ual1
+    group: region
+    max_bytes: 100000
+    notes: 'talking loop and one gesture for the people of the world, resampled, rotations as int16, no mesh'
+    process:
+      type: animations
+      source: 'Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb'
+      keep_rest_channels: *rest_differs
+      clips: [Idle_Talking_Loop, Interact]
+  asset.anim_npc_2:
+    file: game/animations/npc_2.glb
+    kind: animations
+    pack: quaternius_ual2
+    group: region
+    max_bytes: 100000
+    notes: 'folded arms, lantern and the nod for the people of the world, resampled, rotations as int16, no mesh'
+    process:
+      type: animations
+      source: 'Universal Animation Library 2[Standard]/Unreal-Godot/UAL2_Standard.glb'
+      keep_rest_channels: *rest_differs
+      clips: [Idle_FoldArms_Loop, Idle_Lantern_Loop, 'Yes']
+  # The same heads and hair with fewer triangles: the people of the world are never seen as close as
+  # the character in the lobby (`_lite` is found by name, render/figures/npc-look.ts).
+  asset.body_sturdy_lite:
+    file: game/characters/body_sturdy_lite.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: region
+    max_bytes: 90000
+    notes: 'head and neck as asset.body_sturdy, a third of the triangles, textures 256 and 64 px'
+    process:
+      type: body
+      source: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf'
+      skin_texture: 'Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Male_Ligh.png'
+      keep_joints: *head
+      skin: { px: 256, quality: 82, desaturate: true, target_mean: 222 }
+      eyes: { px: 64, quality: 85 }
+      eyebrow_grey: 0.6
+      simplify: 0.3
+      simplify_error: 0.02
+  asset.body_slender_lite:
+    file: game/characters/body_slender_lite.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: region
+    max_bytes: 90000
+    notes: 'head and neck as asset.body_slender, a third of the triangles, textures 256 and 64 px'
+    process:
+      type: body
+      source: 'Universal Base Characters[Standard]/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf'
+      skin_texture: 'Universal Base Characters[Standard]/Base Characters/Textures/T_Superhero_Female_Light_BaseColor.png'
+      keep_joints: *head
+      skin: { px: 256, quality: 82, desaturate: true, target_mean: 222 }
+      eyes: { px: 64, quality: 85 }
+      eyebrow_grey: 0.6
+      simplify: 0.3
+      simplify_error: 0.02
+  asset.hair_long_lite:
+    file: game/characters/hair_long_lite.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: region
+    max_bytes: 90000
+    notes: 'as asset.hair_long, simplified further, texture 128 px'
+    process:
+      <<: *hair
+      source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Long.gltf'
+      texture: { px: 128, quality: 80, desaturate: true, target_mean: 200 }
+      simplify: 0.28
+      simplify_error: 0.02
+  asset.hair_buns_lite:
+    file: game/characters/hair_buns_lite.glb
+    kind: model
+    pack: quaternius_base_characters
+    group: region
+    max_bytes: 90000
+    notes: 'as asset.hair_buns, simplified further, texture 128 px'
+    process:
+      <<: *hair
+      source: 'Universal Base Characters[Standard]/Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/Hair_Buns.gltf'
+      texture: { px: 128, quality: 80, desaturate: true, target_mean: 200 }
+      simplify: 0.28
+      simplify_error: 0.02
+  # Hand gear of the new tiers (also seen on players, `PlayerState.weapon` / `offhand`).
+  asset.weapon_axe:
+    file: game/gear/axe.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    group: region
+    max_bytes: 80000
+    notes: 'converted from OBJ, 0.95 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)'
+    process: &weapon
+      type: static
+      source: 'OBJ/Axe.obj'
+      mtl: 'OBJ/Axe.mtl'
+      length_m: 0.95
+      origin: { x: keep, y: 0.2, z: keep }
+      role: gear
+      vertex_colors: true
+      colors:
+        &iron {
+          DarkWood: '#5e4029',
+          LightWood: '#86603d',
+          DarkSteel: '#6d7178',
+          Steel: '#8a9099',
+          LightSteel: '#c3c9d1',
+        }
+  asset.weapon_sword:
+    file: game/gear/sword.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    group: region
+    max_bytes: 80000
+    notes: 'converted from OBJ, 1 m long, grip at the origin, blade along +Y, colours as vertex colours (one draw call)'
+    process:
+      <<: *weapon
+      source: 'OBJ/Sword.obj'
+      mtl: 'OBJ/Sword.mtl'
+      length_m: 1
+      origin: { x: keep, y: 0.09, z: keep }
+  asset.weapon_war_hammer:
+    file: game/gear/war_hammer.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    group: region
+    max_bytes: 90000
+    notes: 'converted from OBJ, 1.05 m long, grip at the origin, handle along +Y, colours as vertex colours (one draw call)'
+    process:
+      <<: *weapon
+      source: 'OBJ/Hammer_Double.obj'
+      mtl: 'OBJ/Hammer_Double.mtl'
+      length_m: 1.05
+      origin: { x: keep, y: 0.22, z: keep }
+  asset.weapon_spear:
+    file: game/gear/spear.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    group: region
+    max_bytes: 80000
+    notes: 'converted from OBJ, 2 m long, grip at the origin, shaft along +Y, colours as vertex colours (one draw call)'
+    process:
+      <<: *weapon
+      source: 'OBJ/Spear.obj'
+      mtl: 'OBJ/Spear.mtl'
+      length_m: 2
+      origin: { x: keep, y: 0.95, z: keep }
+  asset.shield_heater:
+    file: game/gear/shield_heater.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    group: region
+    max_bytes: 80000
+    notes: 'converted from OBJ, 0.78 m high, grip at the back centre, face to +Z, field recoloured blue, colours as vertex colours (one draw call)'
+    process:
+      <<: *weapon
+      source: 'OBJ/Shield_Heater.obj'
+      mtl: 'OBJ/Shield_Heater.mtl'
+      length_m: 0.78
+      origin: { x: center, y: center, z: min }
+  asset.shield_crest:
+    file: game/gear/shield_crest.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    group: region
+    max_bytes: 80000
+    notes: 'converted from OBJ, 0.9 m high, grip at the back centre, face to +Z, wine field with gold, colours as vertex colours (one draw call)'
+    process:
+      <<: *weapon
+      source: 'OBJ/Shield_Celtic_Golden.obj'
+      mtl: 'OBJ/Shield_Celtic_Golden.mtl'
+      length_m: 0.9
+      origin: { x: center, y: center, z: min }
+      colors: { Gold: '#b98f3a', LightGold: '#e3c069', Green: '#4fc7c0', LightBlue: '#7c2f33' }
+  asset.staff_walk:
+    file: game/gear/staff_walk.glb
+    kind: model
+    pack: quaternius_medieval_weapons
+    group: region
+    max_bytes: 80000
+    notes: 'shaft of the spear alone (head dropped), 1.7 m long, origin at the foot, colours as vertex colours (one draw call)'
+    process:
+      <<: *weapon
+      source: 'OBJ/Spear.obj'
+      mtl: 'OBJ/Spear.mtl'
+      drop_materials: [Steel, LightSteel]
+      length_m: 1.7
+      origin: { x: center, y: min, z: center }
+  asset.staff_rune:
+    file: game/gear/staff_rune.glb
+    kind: model
+    pack: kaykit_adventurers
+    group: region
+    max_bytes: 40000
+    notes: 'staff of the pack in dark wood and bronze with a bright turquoise head, 1.75 m long, grip at the origin, texture baked into vertex colours'
+    process:
+      type: static
+      source: 'KayKit_Adventurers_2.0_FREE/Assets/gltf/staff.gltf'
+      length_m: 1.75
+      role: gear
+      bake_texture: true
+      palette:
+        - { from: '#48a878', to: '#4fe3d2' } # gems
+        - { from: '#90c060', to: '#7ff0e2' }
+        - { from: '#808488', to: '#b8924a' } # fittings
+        - { from: '#306060', to: '#40302a' } # wrapped grip
+        - { from: '#a86048', to: '#6a4830' } # wood
+  # A committed trade (sfx `coins`, content/audio.yaml).
+  asset.ui_coins_1:
+    file: audio/ui/coins_1.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 20000
+    notes: 'OGG → AAC (Safari)'
+    process: { type: existing, sources: ['item_coins_01.ogg'] }
+  asset.ui_coins_2:
+    file: audio/ui/coins_2.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 20000
+    notes: 'OGG → AAC (Safari)'
+    process: { type: existing, sources: ['item_coins_02.ogg'] }
+  asset.ui_coins_3:
+    file: audio/ui/coins_3.m4a
+    kind: audio
+    pack: rubberduck_rpg_sfx
+    group: lazy
+    max_bytes: 20000
+    notes: 'OGG → AAC (Safari)'
+    process: { type: existing, sources: ['item_coins_03.ogg'] }
+  # Surfaces of the dialogue and trade windows (docs/milestones/M6-UI.md §17): own seeded noise.
+  asset.ui_iron_plate:
+    file: game/ui/iron_plate.webp
+    kind: texture
+    pack: ronnage_window_textures
+    group: lazy
+    max_bytes: 24000
+    notes: 'hammered iron of the window frame, 512 px, tiles'
+    process: { type: existing, sources: ['iron-plate.webp'] }
+  asset.ui_leaf_paper:
+    file: game/ui/leaf_paper.webp
+    kind: texture
+    pack: ronnage_window_textures
+    group: lazy
+    max_bytes: 8000
+    notes: 'linen of the lit leaf, 512 px, tiles'
+    process: { type: existing, sources: ['leaf-paper.webp'] }
+  asset.ui_leaf_edge:
+    file: game/ui/leaf_edge.webp
+    kind: texture
+    pack: ronnage_window_textures
+    group: lazy
+    max_bytes: 4000
+    notes: 'alpha mask of the torn edge, 320 px, 9-slice of 16 px'
+    process: { type: existing, sources: ['leaf-edge.webp'] }
+  # Tools and goods around the people (render/npc-kits.ts, client decoration without collision):
+  # textures baked into vertex colours, so the pieces of one person merge into one draw call.
+  asset.kit_anvil:
+    file: game/town/kit_anvil.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: &kit_note 'trim textures baked into vertex colours (no texture), simplified, origin at the base centre'
+    process: &kit
+      type: static
+      source: 'Exports/glTF/Anvil_Log.gltf'
+      origin: { x: center, y: min, z: center }
+      bake_texture: true
+      vertex_shade: 0.6
+      simplify: 0.35
+      simplify_error: 0.01
+  asset.kit_weapon_stand:
+    file: game/town/kit_weapon_stand.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/WeaponStand.gltf'
+      simplify: 0.35
+  asset.kit_whetstone:
+    file: game/town/kit_whetstone.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Whetstone.gltf'
+      simplify: 0.35
+  asset.kit_dummy:
+    file: game/town/kit_dummy.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Dummy.gltf'
+      simplify: 0.3
+  asset.kit_shield_wooden:
+    file: game/town/kit_shield_wooden.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Shield_Wooden.gltf'
+      simplify: 0.4
+  asset.kit_workbench:
+    file: game/town/kit_workbench.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Workbench.gltf'
+      simplify: 0.35
+  asset.kit_cauldron:
+    file: game/town/kit_cauldron.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Cauldron.gltf'
+      simplify: 0.35
+  asset.kit_shelf_bottles:
+    file: game/town/kit_shelf_bottles.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Shelf_Small_Bottles.gltf'
+      simplify: 0.25
+  asset.kit_bag:
+    file: game/town/kit_bag.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Bag.gltf'
+      simplify: 0.35
+  asset.kit_barrel_holder:
+    file: game/town/kit_barrel_holder.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Barrel_Holder.gltf'
+      simplify: 0.3
+  asset.kit_table_large:
+    file: game/town/kit_table_large.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Table_Large.gltf'
+      simplify: 0.4
+  asset.kit_mug:
+    file: game/town/kit_mug.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Mug.gltf'
+      simplify: 0.35
+  asset.kit_book_stand:
+    file: game/town/kit_book_stand.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/BookStand.gltf'
+      simplify: 0.35
+  asset.kit_book_stack:
+    file: game/town/kit_book_stack.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/Book_Stack_1.gltf'
+      simplify: 0.4
+  asset.kit_candle_stand:
+    file: game/town/kit_candle_stand.glb
+    kind: model
+    pack: quaternius_fantasy_props
+    group: region
+    max_bytes: 70000
+    notes: *kit_note
+    process:
+      <<: *kit
+      source: 'Exports/glTF/CandleStick_Stand.gltf'
+      simplify: 0.35

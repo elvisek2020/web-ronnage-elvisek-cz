@@ -10,6 +10,7 @@ import type { InventorySnapshot } from '@ronnage/shared';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_LEDGER_LIMIT,
+  economyReportOf,
   EXIT_ERROR,
   EXIT_OK,
   EXIT_USAGE,
@@ -21,6 +22,8 @@ import {
   type InventoryCliDeps,
 } from '../src/cli/inventory-command';
 import type {
+  EconomyFlow,
+  EconomyItem,
   InventoryAdminRepository,
   InventoryCharacterRef,
   InventoryVerifyResult,
@@ -77,6 +80,23 @@ const LEDGER: LedgerRecord[] = [
   },
 ];
 
+/** 1000 in and 400 out, 100 of both undone by buy-backs: (400 - 100) / (1000 - 100). */
+const ECONOMY: { flows: EconomyFlow[]; items: EconomyItem[] } = {
+  flows: [
+    { reason: 'loot', in: 600, out: 0, transactions: 90 },
+    { reason: 'shop_buy', in: 0, out: 300, transactions: 4 },
+    { reason: 'shop_buyback', in: 0, out: 100, transactions: 2 },
+    { reason: 'shop_sell', in: 400, out: 0, transactions: 12 },
+  ],
+  items: [
+    { reason: 'shop_buy', itemId: 'item.oak_cudgel', qty: 1, transactions: 1 },
+    { reason: 'shop_buy', itemId: 'item.healing_draught', qty: 25, transactions: 3 },
+    { reason: 'shop_buyback', itemId: 'item.wolf_pelt', qty: 6, transactions: 2 },
+    { reason: 'shop_sell', itemId: 'item.wolf_pelt', qty: 40, transactions: 12 },
+  ],
+};
+const NOW = Date.UTC(2026, 11, 23, 12, 0);
+
 function fakeAdmin(overrides: Partial<InventoryAdminRepository> = {}) {
   const calls: string[] = [];
   const admin: InventoryAdminRepository = {
@@ -85,13 +105,17 @@ function fakeAdmin(overrides: Partial<InventoryAdminRepository> = {}) {
       return Promise.resolve(ref === CHAR.id || ref.toLowerCase() === 'bořivoj' ? CHAR : null);
     },
     snapshot: (id) => Promise.resolve(id === CHAR.id ? SNAPSHOT : null),
-    ledger(id, limit) {
-      calls.push(`ledger:${limit}`);
+    ledger(id, limit, reason) {
+      calls.push(`ledger:${limit}${reason ? `:${reason}` : ''}`);
       return Promise.resolve(id === CHAR.id ? LEDGER.slice(0, limit) : []);
     },
     verify(id) {
       calls.push(`verify:${id ?? 'all'}`);
       return Promise.resolve([{ character: CHAR, ok: true, mismatches: [] }]);
+    },
+    economy(since) {
+      calls.push(`economy:${since.toISOString()}`);
+      return Promise.resolve(ECONOMY);
     },
     ...overrides,
   };
@@ -105,6 +129,7 @@ async function run(argv: string[], admin = fakeAdmin().admin) {
     admin,
     starterKitAt: () => Promise.resolve(new Date(Date.UTC(2026, 11, 21, 9, 0))),
     itemName: (id) => (id === 'item.oak_cudgel' ? 'Dubový obušek' : undefined),
+    now: () => NOW,
     out: (text) => (out += text),
     err: (text) => (err += text),
   };
@@ -120,7 +145,13 @@ describe('parseInventoryArgs', () => {
     });
     expect(parseInventoryArgs(['ledger', CHAR.id])).toEqual({
       ok: true,
-      command: { kind: 'ledger', ref: CHAR.id, limit: DEFAULT_LEDGER_LIMIT, json: false },
+      command: {
+        kind: 'ledger',
+        ref: CHAR.id,
+        limit: DEFAULT_LEDGER_LIMIT,
+        reason: null,
+        json: false,
+      },
     });
     expect(parseInventoryArgs(['ledger', 'x', '--limit', '7', '--json'])).toMatchObject({
       ok: true,
@@ -286,5 +317,86 @@ describe('inventory CLI entry point', () => {
     });
     expect(help.status).toBe(EXIT_OK);
     expect(help.stdout).toContain('Usage: inventory');
+  });
+});
+
+describe('economy and ledger --reason (M6)', () => {
+  it('parses --since (default 7 days) and --reason', () => {
+    expect(parseInventoryArgs(['economy'], NOW)).toEqual({
+      ok: true,
+      command: { kind: 'economy', since: new Date(NOW - 7 * 86_400_000), json: false },
+    });
+    expect(parseInventoryArgs(['economy', '--since', '24h', '--json'], NOW)).toEqual({
+      ok: true,
+      command: { kind: 'economy', since: new Date(NOW - 86_400_000), json: true },
+    });
+    expect(parseInventoryArgs(['ledger', 'x', '--reason', 'shop_sell'])).toMatchObject({
+      ok: true,
+      command: { reason: 'shop_sell' },
+    });
+    for (const argv of [
+      ['economy', 'Bořivoj'],
+      ['economy', '--since', 'yesterday'],
+      ['economy', '--limit', '5'],
+      ['ledger', 'x', '--reason', 'theft'],
+      ['ledger', 'x', '--since', '7d'],
+      ['verify', '--reason', 'loot'],
+    ]) {
+      expect(parseInventoryArgs(argv).ok, argv.join(' ')).toBe(false);
+    }
+  });
+
+  it('passes the reason to the repository', async () => {
+    const { admin, calls } = fakeAdmin();
+    expect((await run(['ledger', CHAR.id, '--reason', 'shop_buy'], admin)).code).toBe(EXIT_OK);
+    expect(calls).toContain(`ledger:${DEFAULT_LEDGER_LIMIT}:shop_buy`);
+  });
+
+  it('prints money per reason, the sink ratio without buy-backs and the item lists', async () => {
+    const { admin, calls } = fakeAdmin();
+    const { code, out } = await run(['economy', '--since', '24h'], admin);
+    expect(code).toBe(EXIT_OK);
+    expect(calls).toEqual(['economy:2026-12-22T12:00:00.000Z']);
+    const lines = out.split('\n');
+    expect(lines[0]).toBe('Economy since 2026-12-22T12:00Z');
+    const reasons = lines.map((line) => line.trim().split(/\s+/));
+    expect(reasons).toContainEqual(['loot', '600', '0', '90']);
+    expect(reasons).toContainEqual(['shop_buyback', '0', '100', '2']);
+    expect(reasons).toContainEqual(['total', '1000', '400']);
+    expect(out).toContain('Sink ratio 0.33');
+    expect(out.indexOf('item.healing_draught')).toBeLessThan(out.indexOf('Dubový obušek'));
+    expect(out).toMatch(/40×\s+in\s+12 trades\s+\(6\)\s+item\.wolf_pelt/);
+  });
+
+  it('--json carries the same report', async () => {
+    const { out } = await run(['economy', '--json']);
+    expect(JSON.parse(out)).toMatchObject({
+      since: '2026-12-16T12:00:00.000Z',
+      in: 1000,
+      out: 400,
+      sinkRatio: 0.333,
+      bought: [
+        { itemId: 'item.healing_draught', qty: 25, transactions: 3 },
+        { itemId: 'item.oak_cudgel', qty: 1, transactions: 1 },
+      ],
+      sold: [{ itemId: 'item.wolf_pelt', qty: 40, transactions: 12, takenBack: 6 }],
+    });
+  });
+
+  it('an empty range has no ratio; the lists hold at most ten items', async () => {
+    const empty = fakeAdmin({ economy: () => Promise.resolve({ flows: [], items: [] }) });
+    expect((await run(['economy'], empty.admin)).out).toBe(
+      'Economy since 2026-12-16T12:00Z: no money moved.\n',
+    );
+    const many = Array.from({ length: 14 }, (_, i): EconomyItem => ({
+      reason: 'shop_buy',
+      itemId: `item.x${String(i).padStart(2, '0')}`,
+      qty: i,
+      transactions: 1,
+    }));
+    const report = economyReportOf(new Date(NOW), { flows: [], items: many });
+    expect(report.sinkRatio).toBeNull();
+    expect(report.bought).toHaveLength(10);
+    expect(report.bought[0]?.itemId).toBe('item.x13');
   });
 });

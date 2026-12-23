@@ -393,7 +393,8 @@ bundle, testy) klient vypadá jako v M4.3.
 - Jediný posluchač `Esc` (`input/escape-key.ts`, `keydown` na `window` v capture fázi, bez
   modifikátorů; v textovém poli předá `textEntry`) volá `App.escape()`, které podle čisté funkce
   `escapeAction` provede první platné: zavřít horní překryv → (ve světě) zavřít herní nabídku →
-  (M7) zavřít knihu dovedností (`K`) → zavřít okno postavy (`C`, `I`) → zrušit cíl → otevřít herní
+  (M6) otázka na listu obchodu → soupis k prodeji → z obchodu zpět k rozhovoru → konec rozhovoru
+  ([client-npc.md](client-npc.md)) → (M7) zavřít knihu dovedností (`K`) → zavřít okno postavy (`C`, `I`) → zrušit cíl → otevřít herní
   nabídku; na přihlášení zpět na úvodní
   obrazovku. M4.10: nabídka „Správa hry“ ([client-admin.md](client-admin.md)) je překryv, takže ji
   `Esc` zavře jako první (`escape.test.ts`). V textovém poli platí jen zavření překryvu a návrat z přihlášení, herní akce ne.

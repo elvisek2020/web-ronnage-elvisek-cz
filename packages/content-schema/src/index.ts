@@ -17,3 +17,7 @@ export * from './guide';
 export * from './tutorial';
 export * from './item-catalog';
 export * from './admin-catalog';
+// M6 (docs/milestones/M6.md §4): people, dialogues, shops, prices and the client's NPC guide.
+export * from './npcs';
+export * from './shop-prices';
+export * from './npc-guide';

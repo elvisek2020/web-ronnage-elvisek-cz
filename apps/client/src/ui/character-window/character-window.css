@@ -10,6 +10,9 @@
  * chat, and in a big room it stands under the minimap at the right edge (the waystone panel, when
  * open, keeps that column). Everything, the type included, is sized by one place (`--slot`).
  *
+ * M6: the dialogue and trade windows (ui/npc, ui/shop) stand in the same slot and call the container
+ * `rl-room`; only one of the windows is open at a time.
+ *
  * Layers of the world screen: chat, minimap, target frame (auto–2) < waystone panel and travel
  * layers (4–5, travel.css) < this window (6) < notices while it is open (7) < death panel (8) <
  * maintenance (10).
@@ -24,11 +27,11 @@
     )
     0;
   z-index: 6;
-  container: character-room / size;
+  container: character-room rl-room / size;
   pointer-events: none;
 }
 
-.screen--world:has(.character-window:not([hidden])) :is(.hud__notice, .hud__toast) {
+.screen--world:has(.character-window:not([hidden]), .rl-frame) :is(.hud__notice, .hud__toast) {
   z-index: 7;
 }
 

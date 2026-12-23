@@ -1,0 +1,130 @@
+# Lidé, rozhovor a obchod v klientovi (`apps/client/src/{npc,shop}`, `ui/{npc,shop}`, M6)
+
+> Část klienta, ne modul simulace. Pravidla rozhovoru a obchodu jsou na serveru: [npc.md](npc.md),
+> [shop.md](shop.md), rozhodnutí [ADR 0049](../adr/0049-npcs-dialogue.md) a
+> [ADR 0050](../adr/0050-shop-economy.md), drát `packages/protocol/src/npc.ts`. Specifikace:
+> [docs/milestones/M6.md](../milestones/M6.md) §12, vzhled a klávesy
+> [docs/milestones/M6-UI.md](../milestones/M6-UI.md) §8, §9, §13. Společné díly oken:
+> [client-ledger.md](client-ledger.md). Postavy lidí ve světě, jmenovky, minimapa a atlas:
+> [client-render-world.md](client-render-world.md).
+
+## Účel
+
+Klik (levý i pravý) na postavu nebo `G` v její blízkosti pošle `npc_interact`; server k ní postavu
+dovede a pošle uzel rozhovoru. Klient jen ukazuje, co server poslal: **žádný optimistický stav**. Peníze,
+batoh, razítko, zvuk i věta obchodníka se mění až potvrzenou `inventory_delta`.
+
+## Soubory
+
+| Soubor                         | Co dělá                                                                                                                                         |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `net/npc-messages.ts`          | kontrola tvaru šesti zpráv S→C, stropy z `NPC_LIMITS`, texty odmítnutí jen z tabulek protokolu                                                  |
+| `npc/npc-controller.ts`        | stav rozhovoru: cesta k postavě, otevřené okno, volba, zavření, „už víš“                                                                        |
+| `npc/dialogue-model.ts`        | pořadí a čísla řádků, ikony rolí (čisté)                                                                                                        |
+| `npc/contracts.ts`             | rozhraní světa (`NpcLayer`) a přípojky úkolů M6.1                                                                                               |
+| `shop/shop-model.ts`           | čistá pravidla: porovnání, skupiny zboží, co se otevře vybrané, list (`dealOf`), otázky, soupis k prodeji                                       |
+| `shop/shop-desk.ts`            | stav okna obchodu bez DOM: výběr, počet, otázka, právě koupené a prodané                                                                        |
+| `shop/shop-net.ts`             | jeden požadavek naráz, konec podle důvodu delty, 8 s bez odpovědi, „Koupit a nasadit“                                                           |
+| `npc/talk-view.ts`             | kam se posune obraz, aby oba stáli nad oknem (čisté)                                                                                            |
+| `shop/bag-grid.ts`             | šipky v batohu s mezerami (čisté)                                                                                                               |
+| `inventory/mutation-budget.ts` | zrcadlo `INVENTORY_MUTATION_RATE_LIMIT`, společné pro batoh a obchod                                                                            |
+| `ui/npc/npc-windows.ts`        | spojení všeho pro jednu návštěvu světa (`createNpcWindows`), volá ho `app.ts`                                                                   |
+| `ui/npc/dialogue-window.ts`    | okno rozhovoru                                                                                                                                  |
+| `ui/shop/*`                    | okno obchodu: `goods-column` (zboží, zpětný odkup), `deed` (list), `bag-column` (batoh, „Máš na sobě“, haraburdí), `shop-window` (myš, klávesy) |
+
+## Rozhovor
+
+- `talk(npcId)` bere `seq` ze společného čítače pohybu. Štítek „Jdeš k: …“ svítí od `path` s tímto `seq`
+  do `npc_dialogue`, `npc_rejected`, `path` s novějším `seq` nebo **jakéhokoli** jiného záměru hráče
+  (`otherIntent`: chůze, řízení, stop, útok, sesílání, sezení, cesta kamenem, sbírání). `path` se starším
+  `seq` (odpověď na dřívější klik, další úsek dlouhé cesty) cestu k postavě neruší (`isOlderSeq`).
+- Odmítnutý `npc_interact` nechá běžet i předchozí chůzi: `App.npcRejected` vrátí její značku na zem.
+- Odmítnutý `npc_interact` **nechá otevřený** rozhovor s někým jiným; `npc_closed` zavře jen okno té
+  postavy, kterou jmenuje.
+- Zavření je okamžité (`npc_close`); odpovědi, které byly ještě na cestě, se do `npc_closed` ignorují.
+- Uzel se zodpoví jednou; bez odpovědi jdou řádky znovu po 1,5 s.
+- „Zpět k rozhovoru“ nic neposílá, ukáže schovaný uzel.
+- Oba rozhovory zavře `self`, vlastní smrt, nová místnost i odchod (`reset`; drain údržby `npc_closed`
+  neposílá). Jen po `attacked` přijde oznámení „Rozhovor přerušil útok.“
+- Dokud je otevřený rozhovor, obraz světa se posune tak, aby **oba**, kdo mluví, stáli nohama nad oknem
+  a uprostřed (`npc/talk-view.ts` `talkShift` nad obdélníkem `WorldView.talkBox`, `App.syncViewShift`).
+  Kamera se o 14 % přiblíží (`CameraRig.setCloseUp`, přiblížení hráče se nemění), ztmavení kolem dvojice
+  nechá světlo (`lightPair`), jmenovky hráčů i lidí zmizí a vlastní kroužek zesvětlá (`WorldView.setTalk`).
+- Chat za oknem schová seznam i záložky, zůstane řádek pro psaní s počtem nových zpráv
+  ([client-chat.md](client-chat.md)).
+
+Pořadí řádků: obchod (vždy klávesa `1`), řádky přípojky, otázky, odchod (`Esc`).
+
+## Obchod
+
+Vlevo zboží, uprostřed jediný list s vybranou věcí, vpravo batoh. V úzké místnosti je batoh třetí záložka.
+
+- **Lepší** = skóre roste a nic se nezhorší. Zbraně a runy se měří hlavní vlastností povolání, ostatní
+  `max_hp / 10 + pdef + mdef / 2`. Zisk se ztrátou nemá nálepku, jen čísla.
+- Otevře se na nejdražším vylepšení, na které měšec stačí → nejdražší vylepšení → nejbližší vylepšení
+  z vyšší úrovně → prázdný list. Nikdy na něčem horším.
+- **Ptá se na listu** (fokus na „Zrušit“): prodej vzácné a epické věci, suroviny na úkol, koupě něčeho, co
+  teď nejde nasadit nebo co už máš na sobě, a **jen po dvojkliku** útrata nad `confirm_price_share` měšce.
+- V seznamu má vyplněný odznak „Lepší“ jen jedno zboží (`topUpgrade`: to, na kterém se obchod otevře),
+  ostatní obrys. Jméno je krémové, vzácnost nese rámeček políčka a slovo na listu.
+- **Po nasazení** je list hotová stránka (`ShopDesk.dressed`): „Máš na sobě“, co věc přinesla, kolik stála.
+  U každé věci, kterou postava nosí, vede zlaté tlačítko na „Další vylepšení“ (`nextUpgrade`: nejdražší,
+  na které měšec stačí); když žádné není, zlaté tlačítko chybí. „Koupit další“ je vedlejší a ptá se.
+  Fokus přejde ze stisknutého tlačítka na zlaté: další `Enter` nikdy nekoupí druhý kus. Otázka
+  „Koupit další?“ už počítá od dnešního měšce (`ShopDesk.paid`).
+- **Volné místo na listu patří obrázku:** když zbývá přes 120 px, je věc velká nahoře uprostřed
+  (`is-roomy`); bez porovnání jdou počet a součet hned pod ni (`is-bare`). Tlačítka zůstávají na místě.
+- Prodej z batohu nabízí celý stoh. Po prodeji list ukáže, co odešlo (nejvýš šest obrázků a „+N“), a částku;
+  jednu věc jde „Vzít zpět“ rovnou, u více vede tlačítko na záložku „Zpětný odkup“.
+- Soupis haraburdí: suroviny zaškrtnuté (kromě těch na úkol), pod nimi nezaškrtnutá obyčejná výbava,
+  která neposílí. Když nic není předem zaškrtnuté, tlačítko jen nabídne „Projít věci k prodeji“ s počtem.
+  Nejvýš 40 řádků na zprávu, další dávka až po předchozí odpovědi, jedno razítko.
+- Odmítnutí nechá stránku a napíše důvod pod součet i do hlavičky (bez uvozovek, mluví hra). Jakmile
+  přestane platit, vrátí se věta obchodníka (`clearNote`).
+- Nákup, prodej a zpětný odkup nemají oznámení „Získáno“; do Deníku jde jeden řádek
+  „Nákup: … za …“ / „Prodej: … za …“ (`journalOfTrade`).
+
+### Čekání na odpověď
+
+`ShopNet` skončí jen deltou s **vlastním** důvodem (`shop_buy`, `shop_sell`, `shop_buyback`, `equip`),
+odmítnutím téže akce, nebo po 8 s (`ui.shop.no_answer`). Delta `loot` čekání neukončí: obchod mohl
+počkat za automatickým sbíráním. Nic se samo neopakuje. Požadavek nad limit neodejde hned, ale jakmile ho
+limit dovolí (mezera 350 ms mezi obchody a společný kbelík s batohem).
+
+## Myš a klávesy
+
+| Vstup                | Rozhovor              | Obchod                                                      |
+| -------------------- | --------------------- | ----------------------------------------------------------- |
+| klik                 | odpověď               | vybere                                                      |
+| dvojklik             | –                     | koupí jeden kus / prodá celý stoh                           |
+| pravé tlačítko       | –                     | v batohu prodá, na zboží jen vybere                         |
+| `1`–`9`              | řádek                 | nechává liště akcí                                          |
+| `Enter`              | zaměřený řádek        | zlaté tlačítko, na jiném tlačítku to tlačítko               |
+| `↑` `↓`              | mezi řádky            | výběr                                                       |
+| `←` `→`              | –                     | zboží ↔ batoh, v batohu po věcech; na záložce další záložka |
+| `+` `−`              | –                     | počet (na české klávesnici horní řada číslic zůstává liště) |
+| `Alt`                | –                     | výkupní ceny                                                |
+| `Tab`, `Home`, `End` | pohyb                 | pohyb                                                       |
+| `I`                  | konec, batoh          | fokus do batohu                                             |
+| `Esc`                | stránka úkolu → konec | otázka → soupis → zpět k rozhovoru                          |
+
+Dokud obchod čeká na odpověď, šipky výběrem ani fokusem nehnou: `Enter` potom patří řádku, který svítí.
+Druhá půlka dvojkliku na tlačítko listu se zahodí, když mu první dala jiný význam (otázka, „Nasadit“,
+„Koupit a nasadit“); opakovaný nákup téhož dál funguje.
+
+Rozhovor, obchod, okno Postava a kniha dovedností se navzájem vylučují; WASD a klik do světa fungují pořád.
+Okno nevezme fokus hráči, který zrovna píše do chatu.
+
+## Přípojky pro M6.1
+
+`createNpcWindows({ extension, needed })`, výchozí `NO_DIALOGUE_EXTENSION` a `NO_NEEDED_ITEMS`:
+
+- `DialogueExtension.rows(npcId)` přidá řádky mezi obchod a otázky; `open(id, host)` smí ukázat stránku ve
+  stejném rámu (`host.openPage(element, keys)`; klávesy dostává stránka první, `Esc` ji zavře).
+- `NeededItems.questFor(itemId)`: odznak v batohu, nezaškrtnuto v soupisu, otázka před prodejem.
+
+## Testy
+
+`net/npc-messages.test.ts`, `npc/{npc-controller,dialogue-model,talk-view}.test.ts`,
+`shop/{shop-model,shop-desk,shop-net,bag-grid}.test.ts`, `inventory/{mutation-budget,inventory-controller}.test.ts`
+a `ui/escape.test.ts` (pořadí `Esc`). Serverová cesta: E2E `pnpm e2e -- shop`.

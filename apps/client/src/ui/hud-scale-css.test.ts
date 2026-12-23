@@ -463,7 +463,7 @@ describe('HUD sizes under the UI scale', () => {
     expect(slot).toContain(
       '40px + var(--cluster-stacked, 0px) * 8 + var(--bar-h, 60px) + var(--vital-bar-gap, 7px) + var(--medal, 42px) + 8px',
     );
-    expect(slot).toContain('container: character-room / size;');
+    expect(slot).toContain('container: character-room rl-room / size;');
     // The room beside the window stays with the world.
     expect(slot).toContain('pointer-events: none;');
     const panel = flat(rule(file, '.character-window'));
@@ -480,7 +480,7 @@ describe('HUD sizes under the UI scale', () => {
     );
     const window = z('.hud__character-slot');
     const notices = z(
-      '.screen--world:has(.character-window:not([hidden])) :is(.hud__notice, .hud__toast)',
+      '.screen--world:has(.character-window:not([hidden]), .rl-frame) :is(.hud__notice, .hud__toast)',
     );
     const death = z('.screen--world > .hud__death');
     expect(window).toBeGreaterThan(Math.max(...travel));

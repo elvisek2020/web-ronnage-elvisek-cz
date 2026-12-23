@@ -61,6 +61,14 @@ describe('parseCliArgs', () => {
     expect(() => parseCliArgs(['--super-factor', '5'], '/b.json')).toThrow(CliArgsError);
   });
 
+  it('gives the shop scenario its own defaults (M6)', () => {
+    expect(parseCliArgs(['--scenario', 'shop'], '/b.json')).toMatchObject({
+      scenario: 'shop',
+      ticks: 3000,
+      walkers: 40,
+    });
+  });
+
   it('derives the tick length from --hz, like the server', () => {
     expect(parseCliArgs(['--hz', '30'], '/b.json').tickMs).toBe(1000 / 30);
   });

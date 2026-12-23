@@ -1,0 +1,14 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): beacon gear (req 18), crafted tier, sold only by npc.quartermaster_jitka (shop.beacon_arms).
+id: item.beacon_staff
+name_key: item.beacon_staff.name
+type: weapon
+slot: right_hand
+rarity: rare
+icon: staff_rune
+visual: asset.staff_rune
+classes: [class.rune_mage]
+req_level: 18
+stats: { patk: 32, matk: 44 }
+price: 3710
+stackable: false
+enchantable: true

@@ -198,6 +198,11 @@ a cestovní kameny dlážděný kruh 7,5 m. Úžlabina (`valley`) nikdy nic nero
 - vazbu zóna → mapa: mapa existuje a má stejné rozměry jako `size` zóny;
 - spawn point zóny je průchozí a do 0,5 m od objektu `player_spawn`;
 - pozice NPC a středy spawnů mobů jsou průchozí;
+- (M6, `tools/content-build/src/maps/npc-places.ts`) kolem každého člověka je volno (12 z 16 bodů na
+  kružnici 1,5 m), je dosažitelný ze spawnu, stojí aspoň 4,5 m od cestovního kamene, 3 m od spawnu
+  a bodů oživení a 4 m od jiného člověka; obchodník stojí v oblasti `town` nebo do 10 m od kamene, kdo
+  neprodává, smí i jinam, když je aspoň 30 m od dosahu agresivních mobů; každá oblast `town` a každý
+  kámen má člověka do 40 m;
 - z spawn pointu se (4-okolí) dá dojít do každé oblasti `mob_area` (zachytí třeba chybějící most);
 - rozměr zóny ≤ 1024 m (rozsah kvantovaných pozic v protokolu) a
   `balance.movement.max_waypoints` ≤ 64 (limit zprávy `path`);
@@ -329,8 +334,8 @@ Změna rozvržení mění i `content/zones/greenhollow.yaml` (oblasti, kameny, b
 E2E testy (`pnpm e2e -- m2`, `play`) a obsah zóny počítají s těmito místy – při úpravě mapy je
 zachovejte:
 
-- spawn (60, 140) na tržišti, body (64, 140), (104, 136), NPC bylinkářky (52, 128) a střed spawnu
-  kňourů (190, 62) jsou průchozí;
+- spawn (60, 140) na tržišti, body (64, 140), (104, 136), místa všech lidí ze `zone.npcs` (M6, třeba
+  bylinkářka (52, 128)) a střed spawnu kňourů (190, 62) jsou průchozí;
 - (M4.2) střed Medové louky (83, 76) a body brodu (106, 95), (114, 95), (120, 95) jsou průchozí
   a úsečka (106, 95) → (120, 95) vede jen průchozími buňkami (přes brod);
 - (M4.2) most a brod jsou jediné přechody potoka uvnitř úžlabiny (bez obou je východní břeh

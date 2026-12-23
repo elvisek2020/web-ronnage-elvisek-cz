@@ -4,6 +4,7 @@
  * by the device pixel ratio).
  */
 import type { MarkStyle } from './marks';
+import { drawRoleMark } from './role-icons';
 import { DEAD_ALPHA, OUTLINE_COLOR, SELF_COLOR, TARGET_RING_COLOR } from './palette';
 
 /** Highest device pixel ratio the map canvases render at. */
@@ -44,6 +45,11 @@ export function drawMark(
   style: MarkStyle,
   size: number,
 ): void {
+  if (style.shape === 'person') {
+    // The drawing needs about 12 px to be told apart: twice the size of a dot.
+    if (style.role) drawRoleMark(ctx, x, y, style.role, size * 2, style.color, style.ring);
+    return;
+  }
   ctx.save();
   if (style.faded) ctx.globalAlpha = DEAD_ALPHA;
   ctx.fillStyle = style.color;
@@ -160,11 +166,12 @@ export function drawSelfArrow(
   ctx.lineTo(0, size * 0.45);
   ctx.lineTo(-size, size);
   ctx.closePath();
-  ctx.fillStyle = SELF_COLOR;
-  ctx.strokeStyle = OUTLINE_COLOR;
-  ctx.lineWidth = 1.5;
   ctx.lineJoin = 'round';
-  ctx.fill();
+  // A dark rim outside the arrow: it is small and stands on pale paving.
+  ctx.strokeStyle = OUTLINE_COLOR;
+  ctx.lineWidth = 3;
   ctx.stroke();
+  ctx.fillStyle = SELF_COLOR;
+  ctx.fill();
   ctx.restore();
 }

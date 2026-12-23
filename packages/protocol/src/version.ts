@@ -80,7 +80,17 @@
  * success keys, and S->C `gm_who` (admin.ts). Developed in parallel with M4.9; the integrator makes
  * both milestones share this one bump. A v9 client gets 4001 and reloads.
  */
-export const PROTOCOL_VERSION = 10;
+/**
+ * v11 (M6, docs/milestones/M6.md §1, §8, ADR 0049, ADR 0050): the only bump of M6, M6.1 and M6.3.
+ * NPC dialogue and shops (npc.ts): C->S `npc_interact`, `npc_choose`, `npc_close`, `shop_buy`,
+ * `shop_sell` (new shapes, the never used v10 placeholders are gone), `shop_buyback`; S->C
+ * `npc_dialogue`, `npc_closed`, `npc_rejected`, `shop_open`, `shop_buyback_list`, `shop_rejected`.
+ * Inventory reasons `shop_buy`, `shop_sell`, `shop_buyback` and `quest_reward` (written by M6.1; an
+ * unknown reason would leave a revision gap in an older tab). Join option `contentHash`: a client
+ * built from other content gets 4001 like an outdated one. State positions span 0–2048 m
+ * (`STATE_POSITION_MAX_M`, incompatible state change; ~3.1 cm steps).
+ */
+export const PROTOCOL_VERSION = 11;
 
 /** Colyseus room name of the zone room (server `define`, client `joinOrCreate`). */
 export const ZONE_ROOM_NAME = 'zone';

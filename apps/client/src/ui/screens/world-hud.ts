@@ -110,6 +110,8 @@ export interface WorldHud extends Screen {
   mountSkillBook(element: HTMLElement): void;
   /** M4.14: places the character window layer (bottom right above the vitals row, ADR 0047). */
   mountCharacterWindow(element: HTMLElement): void;
+  /** M6: the shade behind the dialogue and trade windows: over the world, under every widget. */
+  mountScrim(element: HTMLElement): void;
   /**
    * M5.1: places the invasion banner and the reward card (top centre right below the compass,
    * stacked below the P1.2 maintenance banner; ui/event-hud.ts, styles/events.css).
@@ -384,6 +386,9 @@ export function createWorldHud(options: WorldHudOptions): WorldHud {
     },
     mountCharacterWindow(windowElement) {
       characterSlot.replaceChildren(windowElement);
+    },
+    mountScrim(scrim) {
+      element.prepend(scrim);
     },
     mountEvents(...elements) {
       eventsSlot.replaceChildren(...elements);

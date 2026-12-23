@@ -3,7 +3,7 @@ name_key: item.wolfhide_hood.name
 type: armor
 slot: head
 rarity: uncommon
-icon: hood
+icon: hood_fur
 req_level: 3
 stats: { pdef: 3, mdef: 2 }
 price: 120

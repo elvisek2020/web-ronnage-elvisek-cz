@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): lakeside gear (req 10), crafted tier, sold by shops.
+id: item.lakeside_robe
+name_key: item.lakeside_robe.name
+type: armor
+slot: chest
+rarity: uncommon
+icon: robe
+classes: [class.rune_mage]
+req_level: 10
+stats: { pdef: 7, matk: 4, mdef: 11, max_mp: 32 }
+price: 930
+stackable: false
+enchantable: false

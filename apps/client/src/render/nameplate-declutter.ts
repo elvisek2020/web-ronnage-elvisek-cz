@@ -28,9 +28,14 @@
  * From `PLATE_LIFT_FROM` the plates of players and creatures (`bodyRadiusM`) move up the screen,
  * at 90° by the whole projected body or ring radius, so the figure stays visible. The offset
  * follows the camera directly (no easing); the declutter works on the moved boxes.
+ *
+ * M6: a plate with `slide` (people one can talk to) does not fade under the HUD, it moves to the nearest
+ * free place (label-slide.ts); it fades only with the figure itself. The own character with its ring is
+ * in the way too: the prompt comes up exactly when the player stands close.
  */
-import { MathUtils, Vector3, type Camera, type Object3D } from 'three';
+import { MathUtils, Matrix4, Object3D, Vector3, type Camera } from 'three';
 import { easeShift, labelSortBias, layoutLabels, type LabelLayoutOptions } from './label-layout';
+import { freePlace, overlaps, type Offset, type Rect } from './label-slide';
 
 /** How often cached element sizes are refreshed without a `sizeKey` change (ms). */
 export const MEASURE_INTERVAL_MS = 500;
@@ -72,6 +77,11 @@ export interface NameplateRef {
    * absent = the plate stays at its anchor (ground loot).
    */
   readonly bodyRadiusM?: number;
+  /**
+   * M6: the plate moves out from under the HUD and stays inside the screen. `bodyM` = from the
+   * anchor of the plate down to the feet (m); `keep` = shown even when the figure is covered.
+   */
+  readonly slide?: { readonly bodyM: number; readonly keep: boolean };
 }
 
 /**
@@ -105,6 +115,12 @@ interface ShiftState {
   bubbleWritten: string;
   /** The label carries `LABEL_UNDER_HUD_CLASS` (written only on a change). */
   under: boolean;
+  /** M6: where a `slide` plate goes, and its drawn move (px, eased). */
+  goal: Offset;
+  slideX: number;
+  slideY: number;
+  /** M6: drawn at least once (a new plate appears at its place, it does not glide in). */
+  placed: boolean;
   /** Frame stamp of the last update that saw the label. */
   frame: number;
 }
@@ -127,9 +143,34 @@ interface Entry {
   rect: Box;
   /** M4.14: px the plate stands above its anchor in a steep view. */
   lift: number;
+  /** M6: the figure of a `slide` plate on the screen. */
+  body: Rect | null;
 }
 
+/** M6: the own character for `setOwnFigure`: feet (m), height and the radius of the ring. */
+export interface OwnFigure {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly heightM: number;
+  readonly ringM: number;
+}
+
+/** M6: width of a standing figure as a share of its height. */
+const BODY_ASPECT = 0.36;
+/** M6: rate (1/s) at which a plate moves to its free place. */
+const SLIDE_RATE = 14;
+/** M6: the figure itself is covered when the HUD lies over its chest (share of its height from the top). */
+const CHEST_SHARE = 0.35;
+
+/** M6: a plate at its place above the head. */
+const HOME: Offset = { x: 0, y: 0 };
+
 const scratch = new Vector3();
+/** M6: stand-in for the feet of a figure, to be projected like an anchor. */
+const feet = new Object3D();
+const crown = new Object3D();
+const feetMatrix = new Matrix4();
 /** Output of `project` (valid until the next call). */
 const point = { x: 0, y: 0, depth: 0 };
 
@@ -157,8 +198,10 @@ function project(
   return point;
 }
 
-function translateValue(shift: number): string {
-  return shift > 0.25 ? `0 ${-Math.round(shift * 10) / 10}px` : '';
+function translateValue(shift: number, x = 0): string {
+  const px = (value: number) => Math.round(value * 10) / 10;
+  if (Math.abs(x) > 0.25) return `${px(x)}px ${px(-shift)}px`;
+  return Math.abs(shift) > 0.25 ? `0 ${px(-shift)}px` : '';
 }
 
 export class NameplateDeclutter {
@@ -169,6 +212,9 @@ export class NameplateDeclutter {
   private readonly rects: Box[] = [];
   private readonly targets = new Map<number, number>();
   private occluders: readonly LabelOccluder[] = [];
+  private own: OwnFigure | null = null;
+  /** The HUD and the own character: what a `slide` plate keeps off in this frame. */
+  private taken: readonly Rect[] = [];
   private entryCount = 0;
   private frame = 0;
   /** Whether the previous update held the targets for an unplaced bubble (at most one frame). */
@@ -181,6 +227,11 @@ export class NameplateDeclutter {
   /** The HUD rectangles labels fade under (label-layer px; empty = none). */
   setOccluders(rects: readonly LabelOccluder[]): void {
     this.occluders = rects;
+  }
+
+  /** M6: the own character (null = none on the screen); plates of people do not cover it. */
+  setOwnFigure(own: OwnFigure | null): void {
+    this.own = own;
   }
 
   /** Whether a label is currently faded under the HUD (tests, debug). */
@@ -262,6 +313,7 @@ export class NameplateDeclutter {
       }
       const entry = this.nextEntry(ref, bubble);
       entry.lift = lift;
+      entry.body = ref.slide ? this.bodyOf(ref, ref.slide.bodyM, camera, width, height, at) : null;
       const rect = entry.rect;
       rect.id = ref.id;
       rect.left = left;
@@ -272,6 +324,9 @@ export class NameplateDeclutter {
       rect.sortBias = labelSortBias(this.states.get(ref.id)?.target);
       this.rects.push(rect);
     }
+
+    const own = this.own && this.ownRects(this.own, camera, width, height);
+    this.taken = own ? [...this.occluders, ...own] : this.occluders;
 
     const hold = bubblePending && !this.heldLastFrame;
     this.heldLastFrame = hold;
@@ -293,6 +348,10 @@ export class NameplateDeclutter {
           bubble: null,
           bubbleWritten: '',
           under: false,
+          goal: HOME,
+          slideX: 0,
+          slideY: 0,
+          placed: false,
           frame,
         };
         this.states.set(ref.id, state);
@@ -301,7 +360,36 @@ export class NameplateDeclutter {
       }
       state.frame = frame;
       state.current = easeShift(state.current, state.target, dtS);
-      const value = translateValue(state.current + entry.lift);
+      const rect = entry.rect;
+      let under: boolean;
+      if (ref.slide && entry.body) {
+        const drawn = {
+          left: rect.left,
+          top: rect.top - state.current,
+          right: rect.right,
+          bottom: rect.bottom - state.current,
+        };
+        const { keep } = ref.slide;
+        const place = this.slideOf(drawn, entry.body, width, height, keep, state.goal, () =>
+          this.otherPlates(i, targets),
+        );
+        under = place === null;
+        const goal = place ?? HOME;
+        state.goal = goal;
+        // A new or hidden plate appears at its place, a visible one glides there.
+        const step = !state.placed || state.under ? 1 : 1 - Math.exp(-SLIDE_RATE * dtS);
+        state.placed = true;
+        state.slideX += (goal.x - state.slideX) * step;
+        state.slideY += (goal.y - state.slideY) * step;
+      } else {
+        under = this.covered(
+          rect.left,
+          rect.top - state.current,
+          rect.right,
+          rect.bottom - state.current,
+        );
+      }
+      const value = translateValue(state.current + entry.lift - state.slideY, state.slideX);
       if (value !== state.written) {
         state.element.style.translate = value;
         state.written = value;
@@ -319,13 +407,6 @@ export class NameplateDeclutter {
         state.bubble.style.translate = value;
         state.bubbleWritten = value;
       }
-      const rect = entry.rect;
-      const under = this.covered(
-        rect.left,
-        rect.top - state.current,
-        rect.right,
-        rect.bottom - state.current,
-      );
       if (under !== state.under) {
         state.under = under;
         state.element.classList.toggle(LABEL_UNDER_HUD_CLASS, under);
@@ -361,6 +442,7 @@ export class NameplateDeclutter {
         bubble,
         rect: { id: 0, left: 0, right: 0, top: 0, bottom: 0, priority: 0, sortBias: 0 },
         lift: 0,
+        body: null,
       };
       this.entries.push(entry);
     } else {
@@ -376,6 +458,103 @@ export class NameplateDeclutter {
     if (state.bubble && state.bubbleWritten !== '') state.bubble.style.translate = '';
     if (state.under) state.element.classList.remove(LABEL_UNDER_HUD_CLASS);
     state.bubble?.classList.remove(LABEL_UNDER_HUD_CLASS);
+  }
+
+  /** The figure under a plate (label-layer px); `at` = the projected anchor, valid until the call. */
+  private bodyOf(
+    { object }: NameplateRef,
+    bodyM: number,
+    camera: Camera,
+    width: number,
+    height: number,
+    at: { readonly x: number; readonly y: number },
+  ): Rect | null {
+    const { x, y } = at;
+    feetMatrix.copy(object.matrixWorld);
+    feetMatrix.elements[13] = (feetMatrix.elements[13] ?? 0) - bodyM;
+    feet.matrixWorld = feetMatrix;
+    const foot = project(feet, camera, width, height);
+    if (!foot) return null;
+    const middle = (x + foot.x) / 2;
+    const half = (Math.abs(foot.y - y) * BODY_ASPECT) / 2;
+    return {
+      left: middle - half,
+      right: middle + half,
+      top: Math.min(y, foot.y),
+      bottom: Math.max(y, foot.y),
+    };
+  }
+
+  /** The move of a plate to its free place; null = the figure is covered or there is no place. */
+  private slideOf(
+    plate: Rect,
+    body: Rect,
+    width: number,
+    height: number,
+    keep: boolean,
+    present: Offset,
+    others: () => readonly Rect[],
+  ): Offset | null {
+    const x = (body.left + body.right) / 2;
+    const y = body.top + (body.bottom - body.top) * CHEST_SHARE;
+    const chest = { left: x - 1, right: x + 1, top: y - 1, bottom: y + 1 };
+    const hidden =
+      x < 0 || x > width || y < 0 || y > height || this.occluders.some((o) => overlaps(chest, o));
+    if (hidden && !keep) return null;
+    const size = { width, height };
+    const { occluders, taken } = this;
+    const home =
+      freePlace(plate, body, size, taken, present) ??
+      (taken === occluders ? null : freePlace(plate, body, size, occluders, present));
+    // Only a plate that has to move also looks for a place clear of its neighbours.
+    if (home === null) return keep ? HOME : null;
+    if (home.x === 0 && home.y === 0) return home;
+    return freePlace(plate, body, size, [...taken, ...others()], present) ?? home;
+  }
+
+  /** The own character on the screen: the figure and the ring around its feet. */
+  private ownRects(own: OwnFigure, camera: Camera, width: number, height: number): Rect[] | null {
+    feet.matrixWorld.makeTranslation(own.x, own.y, own.z);
+    crown.matrixWorld.makeTranslation(own.x, own.y + own.heightM, own.z);
+    const foot = project(feet, camera, width, height);
+    if (!foot || foot.depth <= 0) return null;
+    const { x, y, depth } = foot;
+    const head = project(crown, camera, width, height);
+    if (!head) return null;
+    const half = (Math.abs(y - head.y) * BODY_ASPECT) / 2;
+    const middle = (x + head.x) / 2;
+    const focalPx = ((camera.projectionMatrix.elements[5] ?? 0) * height) / 2;
+    const ring = (own.ringM * focalPx) / depth;
+    // The camera's backward axis points up by sin(tilt): a flat ring is that much lower than wide.
+    const flat = ring * MathUtils.clamp(camera.matrixWorld.elements[9] ?? 0, 0, 1);
+    return [
+      {
+        left: middle - half,
+        right: middle + half,
+        top: Math.min(y, head.y),
+        bottom: Math.max(y, head.y),
+      },
+      { left: x - ring, right: x + ring, top: y - flat, bottom: y + flat },
+    ];
+  }
+
+  /** Where the plates before `index` are drawn and those after it belong (label-layer px). */
+  private otherPlates(index: number, targets: ReadonlyMap<number, number>): Rect[] {
+    const out: Rect[] = [];
+    for (let i = 0; i < this.entryCount; i++) {
+      const { ref, rect } = this.entries[i] as Entry;
+      if (i === index || !ref) continue;
+      const state = i < index ? this.states.get(ref.id) : undefined;
+      const x = state?.slideX ?? 0;
+      const y = (state?.slideY ?? 0) - (targets.get(ref.id) ?? 0);
+      out.push({
+        left: rect.left + x,
+        right: rect.right + x,
+        top: rect.top + y,
+        bottom: rect.bottom + y,
+      });
+    }
+    return out;
   }
 
   /** Does the box overlap a HUD rectangle (shared edges do not count)? */

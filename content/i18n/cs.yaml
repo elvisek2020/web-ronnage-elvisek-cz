@@ -675,10 +675,9 @@ ui.mouse:
   # Fixed row "attack_click" of the controls list, by the setting above.
   attack_click_keys_instant: Levé tlačítko na tvora
   attack_click_keys_second_click: Druhé kliknutí levým tlačítkem na vybraného tvora
-  # Fixed row "interact": right click without dragging (M5 picks up loot, M6 adds dialogues).
-  interact: Interakce (sebrání kořisti, jinak výběr cíle)
-  interact_keys: Pravé tlačítko na kořist, postavu nebo tvora
-  interact_soon: Rozhovory s postavami přibudou později, zatím pravé tlačítko cíl jen vybere. Kořist sebere.
+  # Fixed row "interact": right click without dragging (M5 picks up loot, M6 opens a dialogue).
+  interact: Interakce (rozhovor, sebrání kořisti, jinak výběr cíle)
+  interact_keys: Pravé tlačítko na postavu, kořist nebo tvora
 
 ui.rest:
   # Key registry action `sit` (controls list, rebinding UI).
@@ -888,7 +887,7 @@ error.inventory:
   failed: Změnu se nepodařilo uložit. Nic se neztratilo.
 
 ui.keybind.action.inventory: Inventář
-ui.keybind.action.pickup: Sebrat kořist
+ui.keybind.action.pickup: Sebrat / promluvit
 ui.keybind.fixed_action.loot_labels: Názvy kořisti
 ui.keybind.fixed_action.loot_labels_keys: Alt (podržet)
 ui.keybind.fixed_action.loot_click: Sebrat kořist
@@ -1697,7 +1696,7 @@ ui.admin.picker:
   categories: Kategorie předmětů
   all: Vše
   weapon: Zbraně
-  off_hand: Štíty a ohniska
+  off_hand: Štíty a runy
   head: Hlava
   chest: Tělo
   legs: Nohy
@@ -1792,6 +1791,439 @@ ui.atlas.walk:
   hint: Kliknutím postava dojde na místo. Pravým tlačítkem položíš špendlík, dalším pravým kliknutím na něj ho odebereš.
   title: Jít sem
 
+# M6 "Lidé, rozhovory a obchody" (docs/milestones/M6.md §12.7, §14, M6-UI.md): dialogue window, trade
+# window, refusals. Own dotted blocks right before ui.credits; required UI keys:
+# tools/content-build/src/npc-i18n-keys.ts (the error keys come from NPC_REJECT_REASONS and
+# SHOP_REJECT_REASONS). Words are fixed: „Zpětný odkup“ the tab, „Vzít zpět“ the verb, „haraburdí“ the
+# junk, „měšec“ the purse, „runa“ the off-hand of mages. Gender-neutral towards the player.
+ui.npc:
+  title: 'Rozhovor: {name}'
+  prompt: Promluvit
+  close: Ukončit rozhovor
+  heard: už víš
+  interrupted: Rozhovor přerušil útok.
+  # Plate of the NPC while the own character walks to it.
+  walking: 'Jdeš k: {name}'
+  # Atlas legend.
+  legend: Obchodníci a lidé
+  option:
+    shop_weapons: Ukaž mi zbraně.
+    shop_armor: Ukaž mi zbroj.
+    shop_potions: Potřebuju lektvary.
+    shop_food: Co máš k jídlu?
+    shop_goods: Ukaž mi zboží.
+    bye: Měj se.
+  tag:
+    shop: Obchod
+  key_back: zpět
+ui.shop:
+  tab_buy: Zboží
+  tab_buyback: Zpětný odkup
+  tab_bag: Batoh
+  bag: Tvůj batoh
+  worn_row: Máš na sobě
+  purse: Měšec
+  close: Zavřít obchod
+  back_to_talk: Zpět k rozhovoru
+  filter_all: Vše
+  filter_weapon: Zbraně
+  filter_off_hand: Štíty a runy
+  filter_armor: Zbroj
+  filter_consumable: Lektvary a jídlo
+  group_now: Teď využiješ
+  group_level: Od úrovně {level}
+  group_other: Pro jiná povolání
+  group_supplies: Na cestu
+  show_other: Ukázat i zboží pro jiná povolání ({count})
+  only_mine: Jen pro mě
+  better: Lepší
+  worn: Nosíš
+  owned: máš {count}
+  owned_long: 'V batohu teď máš: {count, number}'
+  left: Zůstalo
+  same: stejně dobré
+  req_level: Od úrovně {level}
+  only_class: Jen {class}
+  deed_buy: Kupní list
+  deed_sell: Výkupní list
+  deed_junk: Soupis k prodeji
+  deed_level: úroveň {level}
+  pieces: '{count, plural, one {# kus} few {# kusy} other {# kusů}}'
+  type_off_hand: Do levé ruky
+  # Chips; the full names are ui.inventory.stat.
+  stat_short:
+    patk: útok
+    pdef: obrana
+    matk: mag. útok
+    mdef: mag. obrana
+    atk_speed_pct: rychlost
+    max_hp: životy
+    max_mp: mana
+  replaces: 'místo: {item}'
+  replaces_none: místo je zatím prázdné
+  now: teď
+  after: potom
+  stats: Vlastnosti
+  qty: Počet
+  qty_less: Ubrat kus
+  qty_more: Přidat kus
+  qty_max: max {count}
+  qty_all: vše {count}
+  in_purse: V měšci
+  price: Cena
+  price_n: Cena {qty, number} × {unit, number}
+  gain: Výkup
+  gain_n: Výkup {qty, number} × {unit, number}
+  rest: Zůstane
+  missing: Chybí
+  will_have: Budeš mít
+  buy: Koupit
+  buy_n: Koupit {qty, number}×
+  buy_equip: Koupit a nasadit
+  buy_another: Koupit další
+  # Gold button of a piece the character wears already: the next better ware of the shop.
+  next_upgrade: Další vylepšení
+  sell: Prodat
+  sell_n: Prodat {qty, number}×
+  take_back: Vzít zpět
+  saving: Ukládám…
+  equip_now: Nasadit
+  keep_in_bag: Nechat v batohu
+  no_gold: Nestačí zlaťáky
+  bag_full: Batoh je plný
+  unsellable: Nejde prodat
+  junk_value: Haraburdí v batohu ti vynese {amount, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}.
+  hunt_hint: Něco prodej, nebo se vrať po lovu.
+  why_level: Nasadíš až od úrovně {level}, teď máš {have}.
+  why_class: Nosí jen {class}. Koupit jde, nasadit ne.
+  why_quest: Patří k úkolu {quest}.
+  why_back: Počká tu, dokud jsi ve hře.
+  confirm_rare: Opravdu prodat? Je to {rarity} věc.
+  # {rarity} of confirm_rare (the names of ui.inventory.rarity are masculine).
+  rarity_thing:
+    rare: vzácná
+    epic: epická
+  confirm_quest: Potřebuješ to na úkol. Prodat i tak?
+  confirm_expensive: Utratíš {amount, number}, zůstane ti {rest, number}. Koupit?
+  confirm_unusable: Tohle teď nevyužiješ. Koupit i tak?
+  confirm_worn: Tohle už máš na sobě. Koupit další?
+  cancel: Zrušit
+  junk: Prodat haraburdí
+  junk_none: Žádné haraburdí nemáš.
+  junk_review: Projít věci k prodeji
+  junk_materials: Suroviny
+  junk_gear: Výbava, která tě neposílí
+  junk_sell: Prodat vybrané
+  junk_nothing: Nic není vybrané
+  junk_after: Výkup vybraného
+  empty_pick: Vyber zboží nebo věc z batohu
+  empty_pick_hint: Vlevo je zboží, vpravo tvůj batoh.
+  empty_buyback: Zatím není co vzít zpět
+  empty_buyback_hint: Co tu prodáš, objeví se tady. Posledních deset věcí si vezmeš zpátky za stejnou cenu.
+  empty_class: Nic pro tvoje povolání tu není
+  show_all: Ukázat vše
+  prices: Ceny
+  prices_tip: Ukázat výkupní ceny (podržet Alt)
+  stamp_paid: Zaplaceno
+  stamp_got: Vyplaceno
+  stamp_back: Vráceno
+  sell_hint: Pravé tlačítko prodá hned
+  hint_move: výběr
+  hint_side: zboží / batoh
+  hint_trade: obchod
+  hint_dbl: 'Dvojklik: rovnou obchod'
+  hint_prices: ceny
+  hint_back: zpět k rozhovoru
+  quip:
+    better: Tohle ti sedne. To vidím i odsud.
+    same: Dobrý kus, ale lepší než ten tvůj nebude.
+    poor: Na tohle si ještě chvíli šetři. Nebo mi něco prodej.
+    level: Krásný kus. Jen na něj ještě pár úrovní počkej.
+    class: Tohle nosí jiné povolání. Prodat ti to ale můžu.
+    supply: Beze mě se za hradby nechodí. Vezmi si radši víc.
+    sell: Dám ti, co dá každý jiný. Jen to máš blíž.
+    quest: Tohle po tobě někdo chce. Radši si to nech.
+    bought: Dobrá volba. Ať ti slouží.
+    sold: Beru. Kdyby ti to chybělo, vezmi si to zpátky.
+    back: Nic se nestalo, tady to je.
+    buyback: Všechno je tu, přesně podle dohody.
+  no_answer: Obchod teď neodpovídá. Zkus to za chvíli.
+  journal_buy: 'Nákup: {items} za {amount}'
+  journal_sell: 'Prodej: {items} za {amount}'
+  # The amount stands below it, big and with the coin.
+  sold_for: Prodáno za
+  said_equipped: 'Nasazeno: {item}.'
+ui.common:
+  close: Zavřít
+  gold: '{amount, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}'
+error.npc:
+  too_far: Na rozhovor je to moc daleko. Přijď blíž.
+  unreachable: K téhle postavě se odtud nedá dojít.
+  in_combat: V boji si nepopovídáš. Nejdřív ho dokonči.
+  travelling: Teď se soustředíš na cestu kamenem.
+error.shop:
+  no_session: Pult je moc daleko. Přijď blíž.
+  not_in_stock: Tohle tady nevedou.
+  price_changed: Cena se mezitím změnila. Podívej se znovu.
+  not_enough_gold: 'Chybí ti {missing, plural, one {# zlaťák} few {# zlaťáky} other {# zlaťáků}}.'
+  equipped: Nejdřív si to sundej.
+  not_sellable: Tohle nikdo nekoupí.
+  buyback_gone: Tohle už zpět vzít nejde.
+
+# M6: people (`npc.<id>.name`, `.role`), what they say (`npc_text.<id>.<node>`, at most 240
+# characters, `q_*` = the player's choice, `a_*` = the answer) and shop names.
+npc.smith_radim:
+  name: Kovář Radim
+  role: Zbraně
+npc_text.smith_radim:
+  first: Vítej v Lipovci. Já jsem Radim a tohle kladivo zvonilo dřív, než se probudily kameny. Potřebuješ něco, co vydrží první vlky?
+  again: Kovadlina je teplá. Co to bude?
+  q_edge: Jak poznám dobrou zbraň?
+  a_edge: Nedívej se na lesk. Podívej se na útok a na úroveň, od které se dá zbraň unést. Věci, které najdeš u zvěře na pasekách, bývají lepší než moje. Jenže moje jsou tady hned.
+npc.armourer_bozena:
+  name: Platnéřka Božena
+  role: Zbroj a štíty
+npc_text.armourer_bozena:
+  first: Stůj rovně, ať tě změřím. Dobře. Božena šije a nýtuje pro celé údolí a ještě si nikdo nepřišel stěžovat. Aspoň nikdo živý.
+  again: Švy drží? Tak se podíváme na něco lepšího.
+  q_gear: Co si pořídit jako první?
+  a_gear: Tělo a štít. Kdo kouzlí, vezme místo štítu runu. Hlavu a boty dokup potom. A nevyhazuj staré kousky, vykoupím je.
+npc.herbalist_vesna:
+  name: Bylinkářka Vesna
+  role: Lektvary
+npc_text.herbalist_vesna:
+  first: Pojď blíž, mezi bylinky vítr nefouká. Jsem Vesna. Co kvete u potoka, to umím uvařit, a co se vaří, to léčí.
+  again: Voní to, viď? Zrovna jsem slila čerstvý odvar.
+  q_potions: Jak s lektvary zacházet?
+  a_potions: Vypij je dřív, než bude zle. Další lok tělo přijme až za chvíli. Když ti pak dojdou, posaď se. Vsedě se rány hojí třikrát rychleji.
+npc.innkeeper_hedvika:
+  name: Hospodská Hedvika
+  role: Jídlo a pití
+npc_text.innkeeper_hedvika:
+  first: Dál, dál, u mě se platí až po jídle. No dobře, hned. Hedvika, hospodská. Chleba je z rána a čaj z kopce.
+  again: Lavice je volná a chleba čerstvý.
+  q_news: Co se povídá?
+  a_news: Že se nad Rozpadlou věží zase svítí. Že z pustiny chodí popelaví psi až k naší bráně. A že kupci z Rákosné platí za klid na cestě víc než za ryby.
+npc.keeper_alzbeta:
+  name: Strážkyně Alžběta
+  role: Cestovní kámen
+npc_text.keeper_alzbeta:
+  first: Slyšíš ho? Kámen přede. Dřív mlčel jako každý jiný. Jmenuji se Alžběta a hlídám, aby na něj nikdo nevěšel prádlo.
+  again: Kámen je vzhůru. A ty taky, jak vidím.
+  q_stones: Jak cestovní kameny fungují?
+  a_stones: Dojdi ke kameni a on si tě zapamatuje. Od té chvíle se k němu dostaneš od kteréhokoli jiného, který už znáš. Jen chvíli postůj a nenech se vyrušit.
+  q_builders: Kdo kameny postavil?
+  a_builders: Stavitelé. Jména po nich nezůstala, jen síť. Kameny, kruh v mohylách, oblouk i Černá Hláska jsou jedna práce. Někdo tu síť znovu rozsvítil a nikdo neví proč.
+  q_where: Kam se mám vydat?
+  a_where: Začni na Medové louce hned za hradbou. Pak Kotlina a Skalnatý svah. Od páté úrovně tě uživí Jelení paseky na východě nebo Vřesové návrší na jihu.
+npc.woodcutter_jarmil:
+  name: Dřevorubec Jarmil
+  role: Kramář
+npc_text.woodcutter_jarmil:
+  first: Pozor na prkno, je čerstvě natřené smolou. Jarmil, Smolná huť. Prodávám, co se vejde na vůz, a kupuji, co se vejde vedle.
+  again: Smola lepí, obchod taky. Co potřebuješ?
+  q_road: Co je dál na východ?
+  a_road: Smolná brána a za ní hvozd. Pod desátou úrovní tam nechoď. My tam chodíme pro dřevo jen ve dne a ve třech.
+npc.shepherd_zdena:
+  name: Pasačka Zdena
+  role: Kramářka
+npc_text.shepherd_zdena:
+  first: Ticho, ať nevyplašíš ovce. Žádné tu nejsou? No právě. Sežraly je sršně. Zdena, teď spíš obchodnice než pasačka.
+  again: Vítr se točí. Vezmi si aspoň čaj.
+  q_view: Je odtud něco vidět?
+  a_view: Kousek na východ je pahorek, odkud dohlédneš přes práh až na Rozpadlou věž. V noci nad ní svítí runy. Já se tam dívám nerada.
+npc.smith_tadeas:
+  name: Harpunář Tadeáš
+  role: Zbraně
+npc_text.smith_tadeas:
+  first: Harpuny jsou vyprodané, sekery ne. Tadeáš z Rákosné. Moje čepel přesekne lano, kost i kapra, a kapři jsou tu velicí.
+  again: Ostří je mokré, ale ostré.
+  q_lake: Co loví lidé u jezera?
+  a_lake: Dřív ryby. Teď hlavně krunýřníky, protože jejich skořápky někdo platí lépe než candáta. Ten někdo jsem i já, tak je přines.
+npc.armourer_johana:
+  name: Síťařka Johana
+  role: Zbroj a štíty
+npc_text.armourer_johana:
+  first: Síť nebo zbroj, uzel je pořád uzel. Johana. Všechno, co ušiju, musí přežít vodu, bláto i tebe.
+  again: Ukaž loket. Tak tohle chce novou vrstvu.
+  q_isle: Co je na tom ostrůvku?
+  a_isle: Socha jelena. Pro nás je svatá. Vede k ní řada kamenů pod hladinou, z výběžku na severovýchodě. Kdo chodí tiše, ten tam dojde suchou nohou. Skoro.
+npc.alchemist_dorota:
+  name: Kuchařka Dorota
+  role: Lektvary a jídlo
+npc_text.alchemist_dorota:
+  first: Rybí polévku, nebo něco na rány? V obojím je kopr. Dorota, vařím pro celou osadu a léčím všechno, co přijde po svých.
+  again: Hrnec je plný. Nastav čutoru.
+  q_marsh: Dá se jít přes blata?
+  a_marsh: Po povalech ano, vedle nich ne. Užovky tam koušou a jed pálí dlouho. Vezmi si silnější odvar, slabý tam nestačí.
+npc.mirewife_otylie:
+  name: Bahnářka Otylie
+  role: Kramářka
+npc_text.mirewife_otylie:
+  first: Šlápni sem. Ne, sem. Tam už stojí někdo jiný, jen není vidět. Otylie. Prodávám suché věci na mokrém místě.
+  again: Ještě se nepropadáš? Výborně.
+  q_chapel: Co je to za věž v mlze?
+  a_chapel: Utopená kaple, kousek na severozápad. Její zvon mlčí už třicet let. Jen voda kolem něj se zachvěje, kdykoli se někde rozsvítí kámen.
+npc.scout_vit:
+  name: Zvěd Vít
+  role: Kramář
+npc_text.scout_vit:
+  first: Zvěd Vít. Hlídám most přes Mlžnou a mezi hlídkami prodávám, co mi kupci nechali za doprovod.
+  again: Voda teče, most vrže. Co ti podám?
+  q_barrows: Kam vede cesta na jih?
+  a_barrows: Do Údolí mohyl. Do třinácté úrovně tam nemáš co dělat. Mrtví tam leží klidně, to jen zmije a sršně ne.
+npc.ranger_borek:
+  name: Hajný Bořek
+  role: Kramář
+npc_text.ranger_borek:
+  first: 'Hajný Bořek. Tenhle les má svoje pravidla: nekřič, nerozdělávej oheň a nedívej se pavoukům do očí. Mají jich moc.'
+  again: Zase živé kroky. To slyším rád.
+  q_fir: Kde je ta obří jedle?
+  a_fir: Na severovýchod, nedá se minout. Vidět je až z Lipovce. Říká se, že tu stála dřív než první kámen Stavitelů.
+npc.smith_havel:
+  name: Zbrojmistr Havel
+  role: Zbraně
+npc_text.smith_havel:
+  first: Zbrojmistr Havel. Sedlo drží průsmyk a já držím Sedlo při zbrani. Meče nahoře jsou ukázkové, ty dole sekají.
+  again: Hlášení? Žádné. Tak nakupuj.
+  q_colossus: Co duní v horách?
+  a_colossus: Kamenohřbetý kolos. Spí v severním masivu, a když se obrátí, padá nám sníh ze střechy. Sám na něj nikdo nechodí. Sám odtud nikdo ani nepřišel.
+npc.armourer_ctibor:
+  name: Platnéř Ctibor
+  role: Zbroj a štíty
+npc_text.armourer_ctibor:
+  first: Vítr tady řeže víc než nože. Ctibor, plátuji strážní zbroj. Co obleču, to z hory spadne v jednom kuse.
+  again: Zavři za sebou vítr. Co to bude?
+  q_ribbon: Odkud teče ta bílá voda?
+  a_ribbon: Bílá stužka, na východě pod masivem. Když je slunce za tebou, stojí v ní duha. Strážní tam chodí přemýšlet a vracejí se promočení.
+npc.alchemist_radka:
+  name: Felčarka Radka
+  role: Lektvary
+npc_text.alchemist_radka:
+  first: Radka, felčarka. Omrzliny, zlomeniny, pýcha. To poslední vyléčit neumím, na zbytek mám lahvičky.
+  again: Všechny prsty? Spočítej je znovu.
+  q_waste: Co čeká za Pobořenou bránou?
+  a_waste: Popel. Leze do ran i do hlavy. Než tam půjdeš, měj aspoň šestnáctou úroveň a plnou brašnu velkých odvarů.
+npc.chronicler_zdislav:
+  name: Kronikář Zdislav
+  role: Kronika a zboží
+npc_text.chronicler_zdislav:
+  first: Pozor, stojíš na někom z devátého pokolení. Zdislav, kronikář. Zapisuji jména z mohyl, dokud se dají přečíst. Prodávám, abych měl na inkoust.
+  again: Další řádek hotový. Zbývá jich jen pár tisíc.
+  q_circle: K čemu je Kamenný kruh?
+  a_circle: Při západu slunce jím projde světlo až na můj stůl. Stavitelé podle něj ladili kameny jako struny. Teď ladí zase. Nevím, kdo hraje.
+  q_barrows: Kdo v mohylách leží?
+  a_barrows: Hlídači sítě. Pohřbívali je tváří k nejbližšímu kameni. O jedné mohyle na jihu není nikde ani slovo. Té se vyhýbám.
+npc.warden_drahomira:
+  name: Velitelka Drahomíra
+  role: Velí táboru
+npc_text.warden_drahomira:
+  first: Dál už je jen Hláska a za ní Kotel. Velím tomuhle táboru. Jmenuji se Drahomíra a jména nových si píšu až po týdnu.
+  again: Palisáda stojí, my taky. Co potřebuješ vědět?
+  q_watch: Co se stalo s Černou Hláskou?
+  a_watch: Strážila kraj, dokud v ní hořel čistý oheň. Pak zhasl a něco ho zapálilo znovu. Teď v ní hlídají popelaví předáci a oheň patří jim.
+  q_cauldron: Co je v Popelném kotli?
+  a_cauldron: To, co probudilo šelmy. Dole pod popelem to dýchá. Nájezdy na Lipovec začínají tady. Kdo je chce zastavit, bude muset až dolů.
+npc.quartermaster_jitka:
+  name: Zbrojířka Jitka
+  role: Zbraně a zbroj
+npc_text.quartermaster_jitka:
+  first: Jitka. Mám zbraně i zbroj, protože druhý zbrojíř utekl. Je to drahé, protože sem to někdo musel donést živý.
+  again: Popel dolů, peníze na stůl.
+  q_ashen: Vyplatí se lovit popelavou výbavu?
+  a_ashen: Popelavá výbava je o kousek rychlejší a nic nestojí. Jen musíš přežít toho, kdo ji má. Moje je jistota za peníze.
+npc.alchemist_oldrich:
+  name: Zásobovač Oldřich
+  role: Lektvary
+npc_text.alchemist_oldrich:
+  first: Oldřich, zásobovač. Lahve třídím podle barvy, protože štítky shořely. Červená na krev, modrá na manu. Snad.
+  again: Ještě pár kusů zbylo. Ber.
+  q_supply: Jak sem dostáváš zásoby?
+  a_supply: V noci, přes Pobořenou bránu a bez světla. Proto to tolik stojí. Levnější lahvička by sem došla prázdná.
+# Shops: whose and what, at most 28 characters.
+shop.lipovec_weapons.name: Radimova kovárna
+shop.lipovec_armor.name: Boženina platnéřská dílna
+shop.lipovec_potions.name: Vesnino bylinkářství
+shop.lipovec_inn.name: Hedvičina hospoda
+shop.resin_trader.name: Jarmilův kramářský vůz
+shop.heath_trader.name: Zdenin kramářský vůz
+shop.lake_weapons.name: Tadeášova harpunárna
+shop.lake_armor.name: Johanina síťařská dílna
+shop.lake_potions.name: Dorotina kuchyně
+shop.marsh_trader.name: Otyliiny suché zásoby
+shop.ferry_trader.name: Vítův sklad u mostu
+shop.forest_trader.name: Bořkovy lesní zásoby
+shop.saddle_weapons.name: Havlova zbrojnice
+shop.saddle_armor.name: Ctiborova strážní zbroj
+shop.saddle_potions.name: Radčina ošetřovna
+shop.barrow_trader.name: Zdislavův krámek
+shop.beacon_arms.name: Jitčin zbrojní sklad
+shop.beacon_potions.name: Oldřichovy zásoby lektvarů
+# M6 items (docs/milestones/M6.md §6.1, Appendix A). The off-hand of mages is always „runa“.
+item.guild_mace.name: Cechovní palcát
+item.guild_staff.name: Cechovní hůl
+item.guild_shield.name: Cechovní štít
+item.guild_focus.name: Cechovní runa
+item.guild_helm.name: Cechovní přilba
+item.guild_cowl.name: Cechovní kápě
+item.guild_armor.name: Cechovní zbroj
+item.guild_robe.name: Cechovní roucho
+item.guild_leggings.name: Cechovní nohavice
+item.guild_gloves.name: Cechovní rukavice
+item.guild_boots.name: Cechovní boty
+item.lakeside_axe.name: Jezerní sekera
+item.lakeside_staff.name: Jezerní hůl
+item.lakeside_shield.name: Jezerní štít
+item.lakeside_focus.name: Jezerní runa
+item.lakeside_helm.name: Jezerní přilba
+item.lakeside_cowl.name: Jezerní kápě
+item.lakeside_armor.name: Jezerní zbroj
+item.lakeside_robe.name: Jezerní roucho
+item.lakeside_leggings.name: Jezerní nohavice
+item.lakeside_gloves.name: Jezerní rukavice
+item.lakeside_boots.name: Jezerní boty
+item.highland_sword.name: Horský meč
+item.highland_staff.name: Horská hůl
+item.highland_shield.name: Horský štít
+item.highland_focus.name: Horská runa
+item.highland_helm.name: Horská přilba
+item.highland_cowl.name: Horská kápě
+item.highland_armor.name: Horská zbroj
+item.highland_robe.name: Horské roucho
+item.highland_leggings.name: Horské nohavice
+item.highland_gloves.name: Horské rukavice
+item.highland_boots.name: Horské boty
+item.beacon_hammer.name: Hlásecké kladivo
+item.beacon_staff.name: Hlásecká hůl
+item.beacon_shield.name: Hlásecký štít
+item.beacon_focus.name: Hlásecká runa
+item.beacon_helm.name: Hlásecká přilba
+item.beacon_cowl.name: Hlásecká kápě
+item.beacon_armor.name: Hlásecká zbroj
+item.beacon_robe.name: Hlásecké roucho
+item.beacon_leggings.name: Hlásecké nohavice
+item.beacon_gloves.name: Hlásecké rukavice
+item.beacon_boots.name: Hlásecké boty
+item.glade_focus.name: Pasecká runa
+item.glade_gloves.name: Pasecké rukavice
+item.glade_boots.name: Pasecké boty
+item.ridge_focus.name: Hřebenová runa
+item.ridge_cowl.name: Hřebenová kápě
+item.ridge_robe.name: Hřebenové roucho
+item.ridge_gloves.name: Hřebenové rukavice
+item.ridge_boots.name: Hřebenové boty
+item.ashen_focus.name: Popelavá runa
+item.ashen_cowl.name: Popelavá kápě
+item.ashen_robe.name: Popelavé roucho
+item.ashen_gloves.name: Popelavé rukavice
+item.ashen_boots.name: Popelavé boty
+item.willow_charm.name: Vrbový přívěsek
+item.hide_gloves.name: Kožené rukavice
+item.road_bread.name: Pocestný chléb
+item.herb_tea.name: Bylinkový čaj
+item.grand_healing_draught.name: Velký léčivý odvar
+item.grand_mana_tonic.name: Velký runový tonik
+
 # M4.3: asset credits in the "O hře" panel. M4.8.1: the panel shows only the title and intro;
 # the per-pack list is gone (the full list stays in the shipped /CREDITS.md, no longer linked).
 ui.credits:
@@ -1880,14 +2312,6 @@ class:
   rune_mage:
     name: Runový mág
     description: Vepisuje do run sílu živlů a ničí nepřátele z dálky, sám ale snese méně.
-
-shop:
-  greenhollow_herbalist:
-    name: Bylinkářství v Zelené úžlabině
-
-npc:
-  herbalist_vesna:
-    name: Bylinkářka Vesna
 
 # M4.5: named areas of the zones (content/zones `areas`, docs/milestones/M4.5.md §5.3).
 area:

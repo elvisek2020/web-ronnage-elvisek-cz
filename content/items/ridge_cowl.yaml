@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): ridge gear (req 12), dropped tier, never for sale.
+id: item.ridge_cowl
+name_key: item.ridge_cowl.name
+type: armor
+slot: head
+rarity: rare
+icon: hood
+classes: [class.rune_mage]
+req_level: 12
+stats: { pdef: 5, mdef: 10, max_mp: 34 }
+price: 1110
+stackable: false
+enchantable: false

@@ -37,9 +37,9 @@ const zone = {
 
 const bands = { trivial_max: -5, easy_max: -2, even_max: 1, hard_max: 3 };
 
-describe('content format (M4.13)', () => {
-  it('is format 12 (required `balance.ai.chase`; 11 was shared by M4.10 and M6.2)', () => {
-    expect(CONTENT_FORMAT_VERSION).toBe(12);
+describe('content format (M6)', () => {
+  it('is format 13 (people, dialogues, new shops, required `balance.npc` and `balance.shop`)', () => {
+    expect(CONTENT_FORMAT_VERSION).toBe(13);
   });
 });
 

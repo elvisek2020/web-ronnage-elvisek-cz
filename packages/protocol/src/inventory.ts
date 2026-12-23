@@ -8,6 +8,7 @@
  * UUIDs created by the server's InventoryService.
  */
 import { z } from 'zod';
+import type { NPC_CLIENT_MESSAGE_SCHEMAS } from './npc';
 
 /** Paper-doll slots; must equal `EQUIP_SLOTS` of @ronnage/content-schema (content-build checks). */
 export const EQUIP_SLOTS = [
@@ -101,11 +102,23 @@ export const INVENTORY_CLIENT_MESSAGE_RATE_LIMITS = {
 export const INVENTORY_MUTATION_RATE_LIMIT = {
   perSecond: 2,
   burst: 6,
-  types: ['item_equip', 'item_unequip', 'item_move', 'item_destroy', 'item_use'],
+  types: [
+    'item_equip',
+    'item_unequip',
+    'item_move',
+    'item_destroy',
+    'item_use',
+    // M6 (npc.ts): every trade is one inventory transaction too.
+    'shop_buy',
+    'shop_sell',
+    'shop_buyback',
+  ],
 } as const satisfies {
   perSecond: number;
   burst: number;
-  types: readonly (keyof typeof INVENTORY_CLIENT_MESSAGE_SCHEMAS)[];
+  types: readonly (
+    keyof typeof INVENTORY_CLIENT_MESSAGE_SCHEMAS | keyof typeof NPC_CLIENT_MESSAGE_SCHEMAS
+  )[];
 };
 
 export type LootPickupPayload = z.output<typeof INVENTORY_CLIENT_MESSAGE_SCHEMAS.loot_pickup>;
@@ -130,6 +143,12 @@ export const INVENTORY_REASONS = [
   'starter_kit',
   // M5.1 (ADR 0033): reward of a successful town invasion (currency + rolled item).
   'event_reward',
+  // M6 (ADR 0050): trades with an NPC.
+  'shop_buy',
+  'shop_sell',
+  'shop_buyback',
+  // Reserved in v11 for M6.1 (quest turn-in); M6 never writes it.
+  'quest_reward',
 ] as const;
 export type InventoryReason = (typeof INVENTORY_REASONS)[number];
 

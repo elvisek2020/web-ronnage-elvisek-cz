@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nearbyCount, nextMoveSeq } from './intents';
+import { isOlderSeq, nearbyCount, nextMoveSeq } from './intents';
 
 describe('nearbyCount', () => {
   it('counts visible players without the own character', () => {
@@ -20,5 +20,12 @@ describe('nextMoveSeq', () => {
     expect(nextMoveSeq(0)).toBe(1);
     expect(nextMoveSeq(41)).toBe(42);
     expect(nextMoveSeq(0xffff_ffff)).toBe(0);
+  });
+});
+
+describe('isOlderSeq', () => {
+  it('compares over the wrap at 2^32', () => {
+    expect([isOlderSeq(5, 6), isOlderSeq(6, 6), isOlderSeq(7, 6)]).toEqual([true, false, false]);
+    expect([isOlderSeq(0xffff_ffff, 0), isOlderSeq(0, 0xffff_ffff)]).toEqual([true, false]);
   });
 });

@@ -10,6 +10,7 @@
  * and the success / failure / XP boost announcements (`journalOfEventSystem`); the `name` param of
  * the `notice.event.*` system messages is an i18n key the client translates first
  * (`eventSystemParams`).
+ * M6: a trade (`shop_*` deltas) is one line „Nákup: …“ / „Prodej: …“ (`journalOfTrade`).
  */
 import type { ItemCatalog } from '@ronnage/content-schema';
 import {
@@ -107,6 +108,52 @@ export function journalOfInventoryDelta(
     }
   }
   return entries;
+}
+
+/** M6: the reasons of a trade; they have their own words instead of „Získáno: …“. */
+const TRADE_REASONS: ReadonlySet<string> = new Set(['shop_buy', 'shop_sell', 'shop_buyback']);
+
+export function isTradeDelta(delta: Pick<InventoryDeltaMessage, 'reason'>): boolean {
+  return TRADE_REASONS.has(delta.reason);
+}
+
+/**
+ * M6: the one Deník line of a committed trade, „Nákup: 2× Léčivý odvar za 80 zlaťáků“. Things and
+ * price come from the change itself (`goldBefore` = the purse before the delta).
+ */
+export function journalOfTrade(
+  delta: InventoryDeltaMessage,
+  before: InventoryPlaces,
+  goldBefore: number,
+  catalog: ItemCatalog | null,
+  t: Translate,
+): JournalEntry | null {
+  const sale = delta.reason === 'shop_sell';
+  const pieces = new Map<string, number>();
+  const add = (itemId: string, qty: number) => pieces.set(itemId, (pieces.get(itemId) ?? 0) + qty);
+  if (sale) {
+    for (const slot of delta.removed) {
+      const old = before.get(slot);
+      if (old) add(old.itemId, old.qty);
+    }
+    for (const item of delta.upserted) {
+      const old = before.get(item.slot);
+      if (old && old.itemId === item.itemId && item.qty < old.qty)
+        add(old.itemId, old.qty - item.qty);
+    }
+  } else for (const { itemId, qty } of delta.gained ?? []) add(itemId, qty);
+  if (pieces.size === 0 || delta.currency === undefined) return null;
+  const items = [...pieces].map(([itemId, qty]) => {
+    const name = itemDisplayName(catalog, itemId, t);
+    return qty > 1 ? t('ui.loot.label_qty', { name, qty }) : name;
+  });
+  return {
+    i18nKey: sale ? 'ui.shop.journal_sell' : 'ui.shop.journal_buy',
+    params: {
+      items: items.join(', '),
+      amount: currencyAmountText(catalog, Math.abs(delta.currency - goldBefore), t),
+    },
+  };
 }
 
 /** Item ids whose place was emptied or holds fewer pieces of the same item after the delta. */

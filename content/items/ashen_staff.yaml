@@ -4,7 +4,7 @@ name_key: item.ashen_staff.name
 type: weapon
 slot: right_hand
 rarity: epic
-icon: staff
+icon: staff_rune
 visual: asset.staff
 classes: [class.rune_mage]
 req_level: 16

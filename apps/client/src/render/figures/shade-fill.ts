@@ -19,10 +19,16 @@ export const SHADE_FILL_DARK = 1.5;
 /** Share of the fill that does not depend on the angle to the viewer. */
 export const SHADE_FILL_FLOOR = 0.35;
 
+/** M6: warm light of a person's own at night (a townsperson must not be a black cut-out). */
+export const NIGHT_FILL = 0.85;
+/** Luminance of the sun or moon between full night fill and none. */
+const NIGHT_FROM = 0.8;
+const NIGHT_TO = 1.8;
+
 const HOOK = '#include <lights_fragment_end>';
 
 /** Adds the fill to a Lambert fragment shader. Pure; throws when three moved the chunk. */
-export function shadeFillShader(fragmentShader: string): string {
+export function shadeFillShader(fragmentShader: string, night = 0): string {
   if (!fragmentShader.includes(HOOK)) throw new Error(`shade fill: shader chunk ${HOOK} missing`);
   const luma = 'vec3(0.2126, 0.7152, 0.0722)';
   return fragmentShader.replace(
@@ -41,14 +47,22 @@ export function shadeFillShader(fragmentShader: string): string {
   float fillFacing = ${SHADE_FILL_FLOOR.toFixed(2)} + ${(1 - SHADE_FILL_FLOOR).toFixed(2)} * clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0);
   // Half the hue of the light: a red evening does not paint the shade.
   vec3 fillHue = mix(vec3(fillLuma), fillLight, 0.5);
-  reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * fillHue * ${SHADE_FILL.toFixed(2)} * fillFacing * fillDark * (1.0 - smoothstep(0.0, 0.5, fillLit));
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * fillHue * ${SHADE_FILL.toFixed(2)} * fillFacing * fillDark * (1.0 - smoothstep(0.0, 0.5, fillLit));${
+    night > 0
+      ? `
+  reflectedLight.indirectDiffuse += diffuseColor.rgb * RECIPROCAL_PI * vec3(1.0, 0.8, 0.56) * ${night.toFixed(2)} * fillFacing * fillDark * (1.0 - smoothstep(${NIGHT_FROM.toFixed(2)}, ${NIGHT_TO.toFixed(2)}, fillLuma));`
+      : ''
+  }
 }
 #endif`,
   );
 }
 
-/** Patches a character material once, on top of whatever patch it already has (outfit tint). */
-export function patchShadeFill(material: Material): void {
+/**
+ * Patches a character material once, on top of whatever patch it already has (outfit tint). `night` =
+ * extra warm fill in the dark (`NIGHT_FILL` for people one can talk to).
+ */
+export function patchShadeFill(material: Material, night = 0): void {
   if (material.userData.shadeFill === true) return;
   material.userData.shadeFill = true;
   const before = material.onBeforeCompile.bind(material);
@@ -56,8 +70,9 @@ export function patchShadeFill(material: Material): void {
   const key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    shader.fragmentShader = shadeFillShader(shader.fragmentShader);
+    shader.fragmentShader = shadeFillShader(shader.fragmentShader, night);
   };
-  material.customProgramCacheKey = () => `${key}|shade-fill`;
+  material.customProgramCacheKey = () =>
+    `${key}|shade-fill${night > 0 ? `-${night.toFixed(2)}` : ''}`;
   material.needsUpdate = true;
 }

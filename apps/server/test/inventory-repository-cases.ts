@@ -656,5 +656,196 @@ export function describeInventoryRepository(
         }
       });
     });
+
+    // M6 (ADR 0050, docs/milestones/M6.md §9.3, §15): shop trades happen exactly once.
+    describe('trades', () => {
+      const NPC = 'npc.test_trader';
+      const BUYBACK_PRICE = 12;
+
+      /** A character with 4 pelts on bag:0 and `gold`. */
+      async function trader(h: InventoryRepoHarness, gold: number) {
+        const id = await h.newCharacter();
+        await h.repo.load(id, []);
+        const granted = await h.repo.apply({
+          characterId: id,
+          reason: 'gm_grant',
+          expectedRevision: 0,
+          ops: [
+            { op: 'create', itemId: 'item.test_pelt', qty: 4, slot: bagSlotKey(0) },
+            { op: 'currency', delta: gold },
+          ],
+        });
+        if (!granted.ok) throw new Error('grant failed');
+        return { id, peltId: granted.created[0]?.instanceId ?? '' };
+      }
+
+      async function expectLedgerMatches(h: InventoryRepoHarness, id: string) {
+        const stored = await h.repo.load(id, []);
+        if (!stored) throw new Error('character missing');
+        expect(totalsEqual(ledgerTotals(await h.ledgerOf(id)), snapshotTotals(stored))).toBe(true);
+        return stored;
+      }
+
+      const sale = (id: string, instanceId: string, expectedRevision = 1) => ({
+        characterId: id,
+        reason: 'shop_sell' as const,
+        expectedRevision,
+        ops: [
+          { op: 'remove' as const, instanceId, qty: 4 },
+          { op: 'currency' as const, delta: BUYBACK_PRICE },
+        ],
+        sourceRef: NPC,
+      });
+
+      it('writes one transaction with the reason and the NPC as the source', async () => {
+        const h = await create();
+        const { id, peltId } = await trader(h, 100);
+        const sold = await h.repo.apply(sale(id, peltId));
+        expect(sold).toMatchObject({ ok: true, revision: 2 });
+        const bought = await h.repo.apply({
+          characterId: id,
+          reason: 'shop_buy',
+          expectedRevision: 2,
+          ops: [
+            { op: 'create', itemId: 'item.test_sword', qty: 1, slot: bagSlotKey(0) },
+            { op: 'currency', delta: -70 },
+          ],
+          sourceRef: NPC,
+        });
+        expect(bought).toMatchObject({ ok: true, revision: 3 });
+        const key = `buyback:${randomUUID()}:2-0`;
+        const back = await h.repo.apply({
+          characterId: id,
+          reason: 'shop_buyback',
+          expectedRevision: 3,
+          ops: [
+            { op: 'create', itemId: 'item.test_pelt', qty: 4, slot: bagSlotKey(1) },
+            { op: 'currency', delta: -BUYBACK_PRICE },
+          ],
+          lootKey: key,
+          sourceRef: NPC,
+        });
+        expect(back).toMatchObject({ ok: true, revision: 4 });
+        expect(await h.isClaimed(key)).toBe(true);
+        const rows = (await h.ledgerOf(id)).slice(2);
+        expect(rows.map((r) => [r.reason, r.op, r.qtyDelta, r.currencyDelta, r.sourceRef])).toEqual(
+          [
+            ['shop_sell', 'delete', -4, 0, NPC],
+            ['shop_sell', 'currency', 0, 12, NPC],
+            ['shop_buy', 'create', 1, 0, NPC],
+            ['shop_buy', 'currency', 0, -70, NPC],
+            ['shop_buyback', 'create', 4, 0, NPC],
+            ['shop_buyback', 'currency', 0, -12, NPC],
+          ],
+        );
+        expect(new Set(rows.map((r) => r.txId)).size).toBe(3);
+        expect((await expectLedgerMatches(h, id)).currency).toBe(30);
+      });
+
+      it('20 parallel sales of one stack: exactly one succeeds', async () => {
+        const h = await create();
+        const { id, peltId } = await trader(h, 1);
+        const results = await Promise.all(
+          Array.from({ length: 20 }, () => h.repo.apply(sale(id, peltId))),
+        );
+        expect(results.filter((r) => r.ok)).toHaveLength(1);
+        // Even a second request that already knows the new revision finds nothing to sell.
+        expect(await h.repo.apply(sale(id, peltId, 2))).toMatchObject({
+          ok: false,
+          reason: 'invalid_state',
+        });
+        expect(await expectLedgerMatches(h, id)).toEqual({ revision: 2, currency: 13, items: [] });
+      });
+
+      it('20 parallel purchases with money for one: exactly one succeeds, never below zero', async () => {
+        const h = await create();
+        const { id } = await trader(h, 100);
+        // Each attempt follows the revision, so only the balance can refuse the losers.
+        const buy = async (): Promise<string> => {
+          for (let attempt = 0; attempt < 100; attempt++) {
+            const revision = (await h.repo.load(id, []))?.revision ?? 0;
+            const result = await h.repo.apply({
+              characterId: id,
+              reason: 'shop_buy',
+              expectedRevision: revision,
+              ops: [
+                { op: 'create', itemId: 'item.test_sword', qty: 1, slot: bagSlotKey(1) },
+                { op: 'currency', delta: -70 },
+              ],
+              sourceRef: NPC,
+            });
+            if (result.ok) return 'ok';
+            if (result.reason !== 'conflict') return result.reason;
+          }
+          return 'gave up';
+        };
+        const results = await Promise.all(Array.from({ length: 20 }, buy));
+        expect(results.filter((r) => r === 'ok')).toHaveLength(1);
+        expect(results.filter((r) => r === 'invalid_state')).toHaveLength(19);
+        const stored = await expectLedgerMatches(h, id);
+        expect(stored.currency).toBe(30);
+        expect(stored.items.filter((i) => i.itemId === 'item.test_sword')).toHaveLength(1);
+      });
+
+      it('20 parallel buy-backs of one entry: the claim lets exactly one through', async () => {
+        const h = await create();
+        const { id } = await trader(h, 1000);
+        const lootKey = `buyback:${randomUUID()}:7-0`;
+        // Room for every attempt and money for all of them: only the claim key can refuse.
+        const back = async (): Promise<string> => {
+          for (let attempt = 0; attempt < 100; attempt++) {
+            const snapshot = await h.repo.load(id, []);
+            const slot = firstFreeBagSlot(snapshot?.items ?? [], CASE_RULES.bagSlots) as string;
+            const result = await h.repo.apply({
+              characterId: id,
+              reason: 'shop_buyback',
+              expectedRevision: snapshot?.revision ?? 0,
+              ops: [
+                { op: 'create', itemId: 'item.test_axe', qty: 1, slot },
+                { op: 'currency', delta: -BUYBACK_PRICE },
+              ],
+              lootKey,
+              sourceRef: NPC,
+            });
+            if (result.ok) return 'ok';
+            if (result.reason !== 'conflict') return result.reason;
+          }
+          return 'gave up';
+        };
+        const results = await Promise.all(Array.from({ length: 20 }, back));
+        expect(results.filter((r) => r === 'ok')).toHaveLength(1);
+        expect(results.filter((r) => r === 'already_claimed')).toHaveLength(19);
+        const stored = await expectLedgerMatches(h, id);
+        expect(stored.currency).toBe(1000 - BUYBACK_PRICE);
+        expect(stored.items.filter((i) => i.itemId === 'item.test_axe')).toHaveLength(1);
+      });
+
+      it('a refused buy-back (no money) does not burn its claim', async () => {
+        const h = await create();
+        const { id } = await trader(h, 5);
+        const lootKey = `buyback:${randomUUID()}:9-1`;
+        const attempt = (expectedRevision: number) =>
+          h.repo.apply({
+            characterId: id,
+            reason: 'shop_buyback',
+            expectedRevision,
+            ops: [
+              { op: 'create', itemId: 'item.test_axe', qty: 1, slot: bagSlotKey(1) },
+              { op: 'currency', delta: -BUYBACK_PRICE },
+            ],
+            lootKey,
+            sourceRef: NPC,
+          });
+        expect(await attempt(1)).toMatchObject({ ok: false, reason: 'invalid_state' });
+        expect(await h.isClaimed(lootKey)).toBe(false);
+        await h.repo.apply({
+          characterId: id,
+          reason: 'loot',
+          expectedRevision: 1,
+          ops: [{ op: 'currency', delta: 50 }],
+        });
+        expect(await attempt(2)).toMatchObject({ ok: true, revision: 3 });
+      });
+    });
   });
 }

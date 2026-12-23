@@ -181,6 +181,7 @@ import {
 import { zoneInfoOf } from './zone-info';
 import { ZoneAdmin } from './zone-admin'; // M4.10
 import { ZoneEvents } from './zone-events'; // M5.1
+import { ZoneNpc } from './zone-npc'; // M6
 import { loadJoinDiscoveries, ZoneWorld } from './zone-world'; // M6.2
 import { INVENTORY_DRAIN_TIMEOUT_MS, loadJoinInventory, ZoneInventory } from './zone-inventory';
 import { ZoneSuper } from './zone-super'; // M4.15
@@ -302,6 +303,13 @@ export interface ZoneRoomDeps {
    * repository per room (app.ts/index.ts wire pg).
    */
   readonly discoveries?: DiscoveryRepository;
+  /**
+   * M6 (docs/milestones/M6.md §8.1): `contentHashOf` the served bundle. A join whose `contentHash`
+   * differs is refused with 4001 `outdated_client` when `enforceContentHash` is set
+   * (NODE_ENV=production), otherwise only logged. Absent = not compared (tests).
+   */
+  readonly contentHash?: string;
+  readonly enforceContentHash?: boolean;
 }
 
 /** Returned by `onAuth`, available as `client.auth` in onJoin. */
@@ -538,7 +546,8 @@ type ZoneJoinResult =
   | 'error';
 
 /**
- * Join authentication (matchmaking phase, before a seat is reserved): join options ->
+ * Join authentication (matchmaking phase, before a seat is reserved): join options (M6: with the
+ * content hash -> 4001) ->
  * maintenance (P1.2: zone closed -> 4010) -> access token -> moderation profile (M4.7: ban -> 4008) -> e-mail verification (M4.1) ->
  * character ownership -> resume check. Rejections are `ServerError(code, i18nKey)` with the
  * protocol codes 4001/4002/4004/4005/4006/4007/4008/4500 (docs/milestones/M1.md §6.1, M4.1.md
@@ -559,6 +568,20 @@ export async function authenticateZoneJoin(
   if (!parsed.ok) {
     const outdated = parsed.error.code === ERROR_CODES.outdated_client.code;
     throw reject(outdated ? 'outdated' : 'invalid', parsed.error);
+  }
+  // M6 (M6.md §8.1): map, collision grid, items and NPC guide are baked into the client, so one
+  // built from other content is as outdated as an old protocol (also an automatic rejoin).
+  const { contentHash } = parsed.data;
+  if (deps.contentHash !== undefined && contentHash !== undefined) {
+    if (contentHash !== deps.contentHash) {
+      const hashes = { client: contentHash, server: deps.contentHash };
+      if (deps.enforceContentHash) {
+        metrics.joinRejectedContent.inc();
+        deps.logger.info(hashes, 'zone join refused: the client has other content');
+        throw reject('outdated', ERROR_CODES.outdated_client);
+      }
+      deps.logger.warn(hashes, 'zone join: the client has other content (not enforced)');
+    }
   }
   // P1.2 (ADR 0026 §4): from `shutdownAt` until the window ends the zone is closed. Checked after
   // the options, so an outdated client still learns that it must reload (4001) first.
@@ -796,6 +819,8 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
   private events!: ZoneEvents;
   /** M6.2: discoveries and waystone travel adapter (zone-world.ts). */
   private world!: ZoneWorld;
+  /** M6: dialogue and shop adapter (zone-npc.ts). */
+  private npc!: ZoneNpc;
   /** M4.15: staff test mode adapter (zone-super.ts). */
   private superMode!: ZoneSuper;
   /** M4.15: timing hook of the sim; also the search time per tick. */
@@ -1101,6 +1126,20 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       },
     );
     this.world.subscribe(); // M6.2
+    // M6 (docs/milestones/M6.md §10): dialogue and shops.
+    this.npc = new ZoneNpc(
+      { content, sim: this.sim, metrics, log: this.log },
+      {
+        sendToEntity: (entity, type, message) => {
+          const binding = this.currentBindingOf(entity);
+          if (binding === undefined || binding.client.userData?.reconnection) return false;
+          binding.client.send(type, message);
+          return true;
+        },
+        characterIdOf: (entity) => this.byEntity.get(entity)?.record.id,
+      },
+    );
+    this.npc.subscribe(); // M6
     // Mobs of the zone (M3.md §6): created by the first step, never persisted.
     const populate: Command<PopulatePayload> = {
       type: SPAWN_COMMANDS.populate,
@@ -1291,6 +1330,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       // M4.6 review fix: the client starts a new steering intent after `self`; forget the old one
       // (it may still be active from before the drop) so no `seq` is mistaken for a heartbeat.
       this.resetSteering(binding);
+      this.npc.cancel(binding.entity); // M6: the client closed its windows on `self`
       this.social.sendStatus(binding);
       this.superMode.sendJoinState(binding); // M4.15: the state survives a reconnection in time
       this.inventory.sendFull(binding, binding.entity); // M5
@@ -1338,6 +1378,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.clearCombatIntent(binding);
       this.endOwnWalk(binding); // M4.15
       this.world.cancelTravel(binding.entity); // M6.2
+      this.npc.cancel(binding.entity); // M6
       this.superMode.off(binding, 'left'); // M4.15: a lingering character is an ordinary one
       this.saveLingerStart(binding);
       this.log.info({ characterId: data.characterId }, 'left in combat: lingering');
@@ -1638,6 +1679,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
       this.events.sendJoinState(client, binding.record.id); // M5.1
       this.world.sendJoinState(client, binding.entity); // M6.2
       this.world.cancelTravel(binding.entity); // M6.2: the new tab never inherits a channel
+      this.npc.cancel(binding.entity); // M6: nor a conversation
       // The new tab starts without a target or an auto-attack: end both in the sim too (next
       // tick; a running attack answers with `auto_attack {target: null, reason: 'command'}`), so
       // the server never fights on for a client that cannot see or stop it. A death is replayed.
@@ -2039,6 +2081,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
           if ('reject' in reconnection) (reconnection.reject as (reason?: unknown) => void)();
         }
         this.world.cancelTravel(binding.entity); // M6.2
+        this.npc.cancel(binding.entity); // M6
         this.despawn(binding, 'shutdown');
       }
       const timeoutMs = this.drainTimeoutMs();
@@ -2312,6 +2355,7 @@ export abstract class ZoneRoom extends Room<{ state: ZoneState; client: ZoneClie
     this.inventory.handleTickReport(report); // M5
     this.events.handleTickReport(report); // M5.1
     this.world.handleTickReport(report); // M6.2
+    this.npc.handleTickReport(report); // M6: after the inventory deltas of the step
     this.endLingers();
     this.projectPlayers();
     const mobsAlive = this.projectMobs();

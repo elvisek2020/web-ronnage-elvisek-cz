@@ -9,6 +9,7 @@
  * M4.9: two rune glyphs for the HP / MP gauges (`rune_life`, `rune_mind`).
  * M4.11: `bag`, `person`, `book` and `map` for the window buttons next to the action bar (round 2:
  * the map button draws `compass`).
+ * M6: roles of people (`npc/dialogue-model.ts` `ROLE_ICONS`) and marks of the trade window.
  */
 import type { SkillIcon } from '@ronnage/content-schema';
 
@@ -43,7 +44,7 @@ const ICONS = {
   close: ['M6 6l12 12M18 6L6 18'],
   // Action bar (M4.8.1): the attack slot (sword for melee classes, staff for casters) and the
   // sit / stand slot. Own drawings, same 24×24 grid and stroke as the menu icons.
-  sword: [
+  blade: [
     'M20.5 3.5h-4l-9 9 4 4 9-9z',
     'M18.5 5.5L10 14',
     'M5.5 12.5l6 6',
@@ -103,6 +104,54 @@ const ICONS = {
     'M9.5 6.5V4.5h5v2',
     'M6.5 6.5l1 13.5h9l1-13.5',
     'M10.25 10.5v6M13.75 10.5v6',
+  ],
+  // M6: the dialogue and trade windows (ui/ledger): roles of people, purse, talk, undo, marks.
+  scales: [
+    'M12 4v16M8 20.5h8',
+    'M5 7.5l7-1.5 7 1.5',
+    'M5 7.5L2.5 14a2.9 2.9 0 0 0 5 0zM19 7.5L16.5 14a2.9 2.9 0 0 0 5 0z',
+  ],
+  purse: [
+    'M9 8.5c-3.5 2.2-5 5-5 7.5 0 3 2.5 4.5 8 4.5s8-1.5 8-4.5c0-2.5-1.5-5.3-5-7.5z',
+    'M8.5 3.5l1.5 5h4l1.5-5-2 1-1.5-1.5-1.5 1.5z',
+    'M12 12v5M10 13.5h3.2a1 1 0 0 1 0 2.2',
+  ],
+  speech: ['M4 5.5h16V16h-9l-4.5 3.5V16H4z', 'M8 9.5h8M8 12.5h5'],
+  leave: ['M13.5 4.5h-7v15h7', 'M10.5 12h10M17 8.5l3.5 3.5-3.5 3.5'],
+  sword: [
+    'M20.5 3.5L16.2 4.6L8.25 12.5L11.5 15.75L19.4 7.8z',
+    'M5.9 10.2L13.85 18.1',
+    'M9.9 14.1L5.6 18.4',
+    'M4.2 17.7L6.3 19.8',
+  ],
+  shield: [
+    'M12 3l7.5 3v5.25c0 4.6-3.1 8.1-7.5 9.75-4.4-1.65-7.5-5.15-7.5-9.75V6z',
+    'M12 3v18M4.7 11h14.6',
+  ],
+  flask: [
+    'M9.5 3.5h5M10.5 3.5V9l-5 8.5c-1 1.8 0 3 1.5 3h10c1.5 0 2.5-1.2 1.5-3L13.5 9V3.5',
+    'M7.8 14.5h8.4',
+  ],
+  mug: [
+    'M5 8h11v11.5H5z',
+    'M16 10.5h2.5A1.5 1.5 0 0 1 20 12v3a1.5 1.5 0 0 1-1.5 1.5H16',
+    'M5 8c0-2 1.5-3 3-3 .8-1.5 3.7-1.5 4.5 0 2-.3 3.5 1 3.5 3',
+    'M8.5 11.5v5M12.5 11.5v5',
+  ],
+  crossed: ['M4 4l12 12M20 4L8 16', 'M14 18l4-4M10 18l-4-4', 'M17 17l3 3M7 17l-3 3'],
+  lantern: [
+    'M12 2.5v2M8.5 7.5h7L17 17H7z',
+    'M9 4.5h6l.5 3h-7zM7 20h10v-3H7z',
+    'M12 10.5c1.5 1.5 1.5 3 0 4-1.5-1-1.5-2.5 0-4z',
+  ],
+  undo: ['M4.5 9.5h10a5 5 0 0 1 0 10H9', 'M8.5 5.5l-4 4 4 4'],
+  check: ['M5 12.5l4.5 4.5L19 7.5'],
+  up: ['M12 5.5l6.5 12h-13z'],
+  down: ['M12 18.5l6.5-12h-13z'],
+  same: ['M6 9.5h12M6 14.5h12'],
+  eye: [
+    'M2.5 12C5 7.7 8.2 5.5 12 5.5s7 2.2 9.5 6.5c-2.5 4.3-5.7 6.5-9.5 6.5S5 16.3 2.5 12z',
+    'M12 14.75a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5z',
   ],
 } as const;
 

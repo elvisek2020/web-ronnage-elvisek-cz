@@ -1,0 +1,14 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): guild gear (req 6), crafted tier, sold by shops.
+id: item.guild_shield
+name_key: item.guild_shield.name
+type: armor
+slot: left_hand
+rarity: uncommon
+icon: shield
+visual: asset.shield_round
+classes: [class.warden]
+req_level: 6
+stats: { pdef: 9, mdef: 2 }
+price: 410
+stackable: false
+enchantable: false

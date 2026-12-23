@@ -149,6 +149,7 @@ describe('uiSfx and pickVariant', () => {
     expect(uiSfx('hover')).toBe('ui_hover');
     expect(uiSfx('menu_open')).toBe('menu_open');
     expect(uiSfx('menu_close')).toBe('menu_close');
+    expect(uiSfx('coins')).toBe('coins');
   });
 
   it('picks files[floor(random × length)]', () => {

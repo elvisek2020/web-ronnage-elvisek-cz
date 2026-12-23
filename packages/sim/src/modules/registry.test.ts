@@ -38,7 +38,8 @@ describe('GAME_MODULES', () => {
     // ai, locomotion and rest need skills (M7.md §6.3), so they come last (ties by id).
     // M5.1 (ADR 0033): events needs ai, progression and inventory (right after ai by id).
     // M6.2 (ADR 0040): discovery needs spatial, presence, vitals and progression (right after
-    // progression by id); travel needs rest, skills and discovery, so it comes last.
+    // progression by id); travel needs rest, skills and discovery, so it comes after them.
+    // M6 (ADR 0049, ADR 0050): npc needs travel, shop needs npc and inventory: both last.
     for (const order of [GAME_MODULES, [...GAME_MODULES].reverse()]) {
       const resolved = createModuleRegistry(order)
         .resolve()
@@ -63,6 +64,8 @@ describe('GAME_MODULES', () => {
         'locomotion',
         'rest',
         'travel',
+        'npc',
+        'shop',
       ]);
     }
   });
@@ -94,11 +97,15 @@ describe('GAME_MODULES', () => {
       ['loot.approach', 'update', 20],
       // M4.10 (ADR 0035): automatic pickup right after a manual approach arrived.
       ['loot.auto_pickup', 'update', 21],
+      // M6 (ADR 0049): talking on arrival, then the leash of a conversation.
+      ['npc.approach', 'update', 22],
+      ['npc.leash', 'update', 23],
       ['travel.channel', 'update', 50],
       ['vitals.regen', 'post_update', -10],
       ['aoi.update', 'post_update', 0],
       ['loot.expire', 'post_update', 5],
       ['discovery.scan', 'post_update', 20],
+      ['shop.sweep', 'post_update', 30],
     ]);
   });
 

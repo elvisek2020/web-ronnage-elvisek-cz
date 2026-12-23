@@ -44,7 +44,8 @@ export interface MinimapView {
 }
 
 const MARK_SIZE = 4;
-const SELF_SIZE = 6;
+/** Small enough that the drawings of people around it stay readable (M6). */
+const SELF_SIZE = 4.5;
 /** M4.15: the distance text stands this far inside of a flag on the rim (px). */
 const DISTANCE_INSET_PX = 24;
 

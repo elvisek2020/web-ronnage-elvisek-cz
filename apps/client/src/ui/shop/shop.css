@@ -1,0 +1,1322 @@
+/*
+ * M6 (docs/milestones/M6-UI.md §9): the trade window: head / goods | deed | bag / keys. Three columns
+ * from 1 001 px of room, below that two and the bag is the third tab. Parts: ui/ledger/ledger.css.
+ */
+.rl-frame.shop-window {
+  --nw: 82px;
+  --nh: 80px;
+  right: 208px;
+  left: 8px;
+  bottom: 6px;
+  top: 6px;
+  margin: 0 0 0 auto;
+  width: auto;
+  max-width: 1340px;
+  height: auto;
+  grid-template:
+    'head head head' auto 'strip deal bag' auto 'wares deal bag' minmax(0, 1fr)
+    'keys keys keys' auto / minmax(0, 1.04fr) minmax(0, 0.98fr) minmax(0, 1fr);
+  row-gap: 0;
+  column-gap: var(--gap);
+}
+@container rl-room (max-width: 1099px) {
+  .rl-frame.shop-window {
+    right: 8px;
+  }
+}
+.shop-head {
+  grid-area: head;
+}
+.shop-window > .rl-tabs {
+  grid-area: strip;
+}
+.shop-wares {
+  grid-area: wares;
+}
+.shop-deal {
+  grid-area: deal;
+}
+.shop-bag {
+  grid-area: bag;
+}
+.shop-keys {
+  grid-area: keys;
+}
+.rl-niche--shop {
+  top: 10px;
+  left: var(--pad);
+  --fw: 188%;
+  --ft: -2%;
+}
+/* A small face needs light up to the bronze. */
+.rl-niche--shop .rl-niche__lamp {
+  box-shadow: inset 0 0 12px 1px rgb(10 8 5 / 55%);
+}
+.rl-niche--shop .rl-niche__badge {
+  display: none;
+}
+
+.shop-head {
+  position: relative;
+  display: flex;
+  gap: 0.9em;
+  align-items: center;
+  min-height: 58px;
+  margin-bottom: 24px;
+  padding-left: calc(var(--nw) + 18px);
+}
+.shop-head::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -10px;
+  left: calc(var(--nw) + 12px);
+  height: 3px;
+  border-bottom: 1px solid rgb(0 0 0 / 70%);
+  background: linear-gradient(
+    90deg,
+    var(--cloth),
+    color-mix(in srgb, var(--cloth) 70%, #d9b45a) 60%,
+    transparent
+  );
+}
+.shop-head__who {
+  flex: none;
+}
+.shop-quip {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-left: 1.1em;
+  border-left: 1px solid var(--rl-line-2);
+  color: #ded5bf;
+  font-size: 1.06em;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.shop-back {
+  min-height: 34px;
+  padding: 0.2em 0.8em;
+  font-size: var(--fs-s);
+}
+.shop-purse {
+  display: flex;
+  flex: none;
+  gap: 0.7em;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 0.15em 0.8em;
+  border: 1px solid var(--rl-line-2);
+  border-radius: 4px;
+  background: rgb(0 0 0 / 42%);
+  box-shadow: inset 0 2px 8px rgb(0 0 0 / 70%);
+}
+.shop-purse__label {
+  color: var(--rl-fg-2);
+}
+.shop-purse .rl-money {
+  color: #f7e0a0;
+  font-size: 1.4em;
+  line-height: 1.1;
+}
+
+.shop-window > .rl-tabs {
+  position: relative;
+  z-index: 1;
+  padding: 0 6px;
+  border: 1px solid #060504;
+  border-bottom: 1px solid var(--rl-line-2);
+  border-radius: 4px 4px 0 0;
+  background: rgb(6 7 8 / 62%);
+  box-shadow: 0 0 0 1px rgb(241 214 142 / 13%);
+}
+.shop-tab--bag {
+  display: none;
+}
+.shop-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid #060504;
+  border-radius: 4px;
+  background: rgb(6 7 8 / 52%);
+  box-shadow:
+    0 0 0 1px rgb(241 214 142 / 13%),
+    inset 0 3px 14px rgb(0 0 0 / 65%);
+}
+.shop-wares {
+  border-radius: 0 0 4px 4px;
+}
+.shop-chips {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 8px 2px;
+}
+.shop-chips[hidden] {
+  display: none;
+}
+.shop-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+  padding: 6px 7px 8px;
+  overscroll-behavior: contain;
+  outline: none;
+}
+/* Both always keep the place of the bar: rows and cells must not move when the filter changes. */
+.shop-list,
+.shop-grid {
+  scrollbar-gutter: stable;
+}
+/* An empty list does not go on below. */
+.shop-list > .rl-empty ~ .rl-more {
+  display: none;
+}
+.shop-group {
+  flex: none;
+  margin: 0.45em 0.3em 0.2em;
+  color: var(--rl-bronze);
+  font: 700 max(14px, 0.93em) / 1.25 var(--rl-head);
+}
+.shop-group:first-child {
+  margin-top: 0.1em;
+}
+.shop-row {
+  display: flex;
+  flex: none;
+  gap: 0.65em;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: calc(var(--slot) + 8px + var(--stretch, 0px));
+  margin: 0;
+  padding: 3px 0.7em 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: rgb(255 240 205 / 4%);
+  color: var(--rl-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.1s,
+    border-color 0.1s;
+}
+.shop-row__text {
+  flex: 1;
+  min-width: 0;
+}
+.shop-row__name {
+  display: block;
+  overflow: hidden;
+  /* Rarity is told by the rim of the slot; green stays the colour of „better“. */
+  color: color-mix(in srgb, var(--rarity) 16%, var(--rl-fg));
+  font-size: 1.06em;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shop-row__meta {
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.shop-row__own {
+  color: var(--rl-fg-3);
+  font-size: var(--fs-s);
+}
+.shop-row__price {
+  display: inline-flex;
+  flex: none;
+  gap: 0.35em;
+  align-items: center;
+  color: #f7e0a0;
+  font-size: 1.1em;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.shop-row.is-poor .shop-row__price {
+  color: var(--rl-down);
+}
+.shop-row.is-poor .rl-coin {
+  opacity: 0.55;
+}
+.shop-row:hover {
+  border-color: rgb(241 214 142 / 38%);
+  background: rgb(241 214 142 / 11%);
+}
+.shop-row:active {
+  background: rgb(241 214 142 / 18%);
+}
+.shop-row[aria-selected='true'] {
+  border-color: var(--rl-gold);
+  background: linear-gradient(90deg, rgb(230 190 100 / 13%), rgb(230 190 100 / 30%));
+  box-shadow: inset -4px 0 0 var(--rl-gold);
+}
+.shop-row[aria-selected='true'] .shop-row__name {
+  color: #fff8e6;
+}
+.shop-row.is-low .item-icon {
+  opacity: 0.75;
+}
+.shop-row.is-foreign .item-icon {
+  opacity: 0.45;
+}
+.shop-list.is-short .shop-row {
+  min-height: calc(var(--slot) * 1.35 + 8px);
+}
+.shop-list.is-short .shop-row .rl-slot {
+  width: calc(var(--slot) * 1.3);
+  height: calc(var(--slot) * 1.3);
+}
+.shop-more {
+  display: flex;
+  flex: none;
+  gap: 0.5em;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 34px;
+  margin-top: 5px;
+  padding: 0.3em;
+  border: 1px dashed var(--rl-line-2);
+  border-radius: 4px;
+  background: none;
+  color: var(--rl-fg-2);
+  font: inherit;
+  cursor: pointer;
+}
+.shop-more:hover {
+  border-style: solid;
+  color: #fff1c9;
+}
+
+/* the deed */
+.shop-deal {
+  position: relative;
+  min-height: 0;
+  margin: -4px 0;
+}
+.deal-paper {
+  height: 100%;
+}
+.deal-paper > .rl-paper__body {
+  padding-top: 1.2em;
+}
+.deal-paper::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--aim, 50%) - 12px);
+  left: -12px;
+  width: 14px;
+  height: 24px;
+  background: var(--rl-bronze);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+.deal-paper.aims-right::before {
+  right: -12px;
+  left: auto;
+  clip-path: polygon(100% 50%, 0 0, 0 100%);
+}
+.deal-paper.has-no-aim::before {
+  display: none;
+}
+.deal-kind {
+  flex: none;
+  margin: 0 0 0.35em;
+  color: var(--rl-madder);
+  font: 700 1em / 1.2 var(--rl-head);
+  text-align: center;
+}
+.deal-scroll {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -0.5em;
+  padding: 2px 0.5em;
+}
+.deal-item {
+  display: flex;
+  gap: 0.9em;
+  align-items: center;
+  padding: 3px 0 0 3px;
+}
+.deal-item .rl-ink-title {
+  font-size: 1.32em;
+}
+.deal-item__meta {
+  margin: 0.15em 0 0;
+  color: var(--rl-ink-2);
+}
+.deal-item__use {
+  margin: 0.1em 0 0;
+  color: var(--rl-verdigris);
+  font-weight: 700;
+}
+.deal-item__worn {
+  display: flex;
+  gap: 0.35em;
+  align-items: center;
+  margin: 0.15em 0 0;
+  color: var(--rl-verdigris);
+  font-weight: 700;
+}
+.deal-item__worn[hidden] {
+  display: none;
+}
+.deal-item__worn .rl-icon {
+  width: 1.05em;
+  height: 1.05em;
+  stroke-width: 3;
+}
+.deal-stats {
+  width: 100%;
+  margin-top: 0.6em;
+  border-collapse: collapse;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.deal-stats th,
+.deal-stats td {
+  padding: 0.24em 0;
+  border-bottom: 1px solid var(--rl-ink-line);
+  font-weight: 400;
+  text-align: right;
+  vertical-align: top;
+}
+.deal-stats th:first-child {
+  text-align: left;
+}
+.deal-stats thead th {
+  color: var(--rl-ink-2);
+  font-size: var(--fs-s);
+}
+.deal-stats td {
+  width: 2.9em;
+}
+.deal-stats .is-old {
+  color: var(--rl-ink-2);
+}
+.deal-stats .is-new {
+  font-weight: 700;
+}
+.deal-delta {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.deal-delta .rl-icon {
+  width: 0.72em;
+  height: 0.72em;
+  margin-right: 0.2em;
+  fill: currentColor;
+}
+.deal-delta.is-up {
+  color: var(--rl-verdigris);
+}
+.deal-delta.is-down {
+  color: var(--rl-madder);
+}
+.deal-owned {
+  margin: 0.8em 0 0;
+  padding-top: 0.5em;
+  border-top: 1px solid var(--rl-ink-line);
+  color: var(--rl-ink-2);
+}
+/* A leaf with room to spare: the picture is the best thing the shop has. */
+.is-roomy .deal-item {
+  flex-direction: column;
+  gap: 0.55em;
+  padding-top: 6px;
+  text-align: center;
+}
+.is-roomy .deal-item .rl-slot--hero {
+  width: 106px;
+  height: 106px;
+}
+.is-roomy .deal-item__worn {
+  justify-content: center;
+}
+/* Nothing to compare: the count and the sum follow the picture, the buttons stay where they are. */
+.is-bare .deal-scroll {
+  flex: none;
+  overflow: visible;
+  margin-bottom: 0.9em;
+}
+.is-bare .rl-more {
+  display: none;
+}
+.is-bare .deal-item .rl-slot--hero {
+  width: 136px;
+  height: 136px;
+}
+.is-bare .deal-owned {
+  border-top: 0;
+  padding-top: 0;
+  text-align: center;
+}
+.is-bare .deal-why {
+  margin-top: auto;
+}
+/* one bar: what you have (grey), what you gain (green) or lose (red, striped) on top of it */
+.deal-bar {
+  display: flex;
+  height: 6px;
+  margin: 3px 0.8em 1px 0;
+  border-radius: 1px;
+  background: rgb(74 55 28 / 16%);
+}
+.deal-bar i {
+  height: 100%;
+}
+.deal-bar i:first-child {
+  width: calc(var(--a) * 100%);
+  background: #7d6a48;
+}
+.deal-bar i:last-child {
+  width: calc((var(--b) - var(--a)) * 100%);
+}
+.deal-bar.is-gain i:last-child {
+  background: #2c7a36;
+}
+.deal-bar.is-loss i:last-child {
+  background: repeating-linear-gradient(135deg, #a8301d 0 3px, rgb(168 48 29 / 35%) 3px 5px);
+}
+.deal-bar:not(.is-gain, .is-loss) i:last-child {
+  width: calc(var(--b) * 100%);
+  background: #7d6a48;
+}
+.deal-bar:not(.is-gain, .is-loss) i:first-child {
+  display: none;
+}
+.deal-qty {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.5em;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.4em 0;
+}
+.deal-qty__step {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--rl-ink-2);
+  border-radius: 4px;
+  background: rgb(255 250 230 / 45%);
+}
+.deal-qty__step button {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: rgb(90 66 30 / 14%);
+  color: var(--rl-ink);
+  font: 700 1.2em / 1 var(--rl-text);
+  cursor: pointer;
+}
+.deal-qty__step button:hover:not([aria-disabled='true']) {
+  background: rgb(90 66 30 / 32%);
+}
+.deal-qty__step button[aria-disabled='true'] {
+  opacity: 0.35;
+  cursor: default;
+}
+.deal-qty__step input {
+  box-sizing: border-box;
+  width: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rl-ink);
+  font: 700 1.15em / 1 var(--rl-text);
+  text-align: center;
+}
+.deal-qty__quick {
+  display: flex;
+  gap: 0.3em;
+}
+.deal-qty__quick button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 0.5em;
+  border: 1px solid rgb(74 55 28 / 45%);
+  border-radius: 4px;
+  background: none;
+  color: var(--rl-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.deal-qty__quick button:hover {
+  background: rgb(90 66 30 / 16%);
+}
+.deal-qty__quick button[aria-pressed='true'] {
+  border-color: var(--rl-ink);
+  background: rgb(90 66 30 / 20%);
+  font-weight: 700;
+}
+.deal-sum {
+  flex: none;
+  margin: 0.3em 0 0;
+  padding-top: 0.25em;
+  border-top: 3px double rgb(74 55 28 / 50%);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.deal-sum[hidden],
+.deal-paper:not(.deal-paper--junk) .deal-sum[hidden] {
+  display: none;
+}
+.deal-sum > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.06em 0;
+}
+.deal-sum dt {
+  color: var(--rl-ink-2);
+}
+.deal-sum dd {
+  margin: 0;
+  padding-right: 1.45em;
+  font-weight: 700;
+}
+.deal-sum > .deal-sum__total {
+  margin-top: 0.1em;
+  padding-top: 0.18em;
+  border-top: 1px solid var(--rl-ink-2);
+  font-size: 1.2em;
+}
+.deal-sum__total dt {
+  color: var(--rl-ink);
+  font-weight: 700;
+}
+.deal-sum__total dd {
+  display: flex;
+  gap: 0.3em;
+  align-items: center;
+  padding-right: 0;
+}
+.deal-sum__total.is-poor :is(dt, dd) {
+  color: var(--rl-madder);
+}
+.deal-why {
+  display: flex;
+  flex: none;
+  gap: 0.45em;
+  align-items: center;
+  min-height: 1.35em;
+  margin: 0.35em 0 0;
+  color: var(--rl-ink-2);
+  font-size: var(--fs-s);
+  line-height: 1.2;
+}
+.deal-why.is-poor {
+  color: var(--rl-madder);
+  font-weight: 700;
+}
+.deal-why.is-good {
+  color: var(--rl-verdigris);
+  font-weight: 700;
+}
+.deal-why.is-ask {
+  color: var(--rl-madder);
+  font-size: 1em;
+}
+.deal-why .qm {
+  width: 1.5em;
+  height: 1.5em;
+}
+.deal-why .qm__blade {
+  stroke: var(--rl-ink);
+  stroke-width: 1.6;
+}
+.deal-actions {
+  display: flex;
+  flex: none;
+  gap: 0.5em;
+  margin-top: 0.45em;
+}
+.deal-actions .rl-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0.5em;
+}
+.deal-actions .rl-btn--primary {
+  flex-grow: 1.45;
+}
+.deal-stamp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s;
+}
+/* Beside a table the stamp lands on the words: the gained numbers stay readable. */
+.deal-paper:not(.has-no-aim, .is-bare) .deal-stamp {
+  justify-items: start;
+  padding-left: 0.9em;
+}
+/* The empty leaf has its words in the middle: the stamp lands above them. */
+.has-no-aim .deal-stamp {
+  place-items: start center;
+  padding-top: 14%;
+}
+.deal-stamp.is-on {
+  opacity: 1;
+}
+.deal-paper--junk .deal-actions .rl-btn--ink {
+  flex: 0 0 auto;
+  padding-inline: 1em;
+}
+/* after a sale */
+.deal-sold {
+  gap: 0.2em;
+}
+.deal-sold__things {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  max-width: 20em;
+  margin-bottom: 0.4em;
+}
+.deal-sold .deal-sold__things .rl-slot {
+  margin-bottom: 0;
+}
+.deal-sold__more {
+  min-width: 2em;
+  color: var(--rl-ink-2);
+  font-size: 1.15em;
+}
+.rl-empty .deal-sold__name {
+  margin-bottom: 0.7em;
+  font-size: 1.06em;
+}
+.rl-empty .deal-sold__sum {
+  display: inline-flex;
+  gap: 0.3em;
+  align-items: center;
+  font: 700 2.5em / 1.1 var(--rl-text);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.deal-sold .rl-btn {
+  margin: 0.9em 0 0.5em;
+}
+/* sale list */
+.junk-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -0.5em;
+  padding: 2px 0.5em;
+}
+.junk-list .rl-ink-h:not(:first-child) {
+  margin-top: 0.7em;
+}
+.junk-row {
+  --slot: 34px;
+  display: flex;
+  gap: 0.6em;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 0.3em;
+  border: 0;
+  border-bottom: 1px solid var(--rl-ink-line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.junk-row:hover {
+  background: rgb(90 66 30 / 12%);
+}
+.junk-row__box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--rl-ink-2);
+  border-radius: 3px;
+  background: rgb(255 250 230 / 45%);
+  color: transparent;
+}
+.junk-row__box .rl-icon {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3.2;
+}
+.junk-row[aria-checked='true'] .junk-row__box {
+  border-color: var(--rl-verdigris);
+  background: var(--rl-verdigris);
+  color: #f0f7d8;
+}
+.junk-row__text {
+  flex: 1;
+  min-width: 0;
+}
+.junk-row__text b {
+  display: block;
+  overflow: hidden;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.junk-row__text small {
+  display: flex;
+  padding-bottom: 2px;
+  gap: 0.2em;
+  align-items: center;
+  color: var(--rl-madder);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.junk-row__text .qm {
+  width: 1.2em;
+  height: 1.2em;
+}
+.junk-row__text .qm__blade {
+  stroke-width: 1.8;
+}
+.junk-row__sum {
+  display: inline-flex;
+  flex: none;
+  gap: 0.35em;
+  align-items: center;
+  font-weight: 700;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+/* The box shows the choice; the price is what one decides by. */
+.junk-row:not([aria-checked='true']) .junk-row__sum {
+  color: var(--rl-ink-2);
+}
+
+/* the bag */
+.shop-bag__head {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 10px 2px 12px;
+}
+.shop-bag__head h3 {
+  margin: 0;
+  color: var(--rl-bronze-hi);
+  font: 600 1.1em / 1.2 var(--rl-head);
+}
+.shop-bag__count {
+  flex: 1;
+  color: var(--rl-fg-2);
+  font-weight: 700;
+}
+.shop-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 5px;
+  align-content: start;
+  min-height: 0;
+  padding: 6px 10px;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.shop-cell {
+  position: relative;
+  display: grid;
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+.shop-cell[aria-disabled='true'] {
+  cursor: default;
+}
+.shop-cell .rl-slot {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.shop-cell:not([aria-disabled='true']):is(:hover, :focus-visible) .rl-slot {
+  box-shadow:
+    0 0 0 2px rgb(241 214 142 / 60%),
+    inset 0 0 9px rgb(0 0 0 / 70%);
+}
+.shop-cell[aria-selected='true'] .rl-slot {
+  box-shadow:
+    0 0 0 2px var(--rl-gold),
+    0 0 12px rgb(230 196 111 / 50%),
+    inset 0 0 9px rgb(0 0 0 / 70%);
+}
+.shop-cell__price {
+  position: absolute;
+  top: -6px;
+  right: -3px;
+  z-index: 1;
+  padding: 0.02em 0.4em;
+  border: 1px solid #171106;
+  border-radius: 8px;
+  background: #e6c46f;
+  color: #1c1405;
+  font: 700 14px / 1.2 var(--rl-text);
+  font-variant-numeric: lining-nums tabular-nums;
+  opacity: 0;
+}
+:is(
+    .shop-cell:hover,
+    .shop-cell:focus-visible,
+    .shop-cell[aria-selected='true'],
+    .is-prices .shop-cell,
+    .is-alt .shop-cell
+  )
+  .shop-cell__price {
+  opacity: 1;
+}
+.shop-cell__need {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  z-index: 1;
+  display: grid;
+}
+.shop-cell__need .qm {
+  width: 20px;
+  height: 20px;
+}
+.shop-cell__need .qm__blade {
+  stroke-width: 2.2;
+}
+.shop-worn {
+  flex: none;
+  padding: 5px 10px 8px;
+  border-top: 1px solid var(--rl-line);
+}
+.shop-worn h4 {
+  margin: 0 0 4px 2px;
+  color: var(--rl-bronze);
+  font: 700 max(14px, 0.93em) / 1.2 var(--rl-head);
+}
+.shop-worn__row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shop-worn .rl-slot {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.shop-worn .is-target .rl-slot {
+  box-shadow:
+    0 0 0 2px var(--rl-gold),
+    0 0 12px rgb(230 196 111 / 50%);
+}
+.shop-bag__foot {
+  flex: none;
+  padding: 7px 10px 9px;
+  border-top: 1px solid var(--rl-line);
+}
+.shop-junk {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 2.4em;
+}
+.shop-junk .rl-btn__amount {
+  color: #f7e0a0;
+}
+/* Nothing is ready to be sold: the list only waits for a choice. */
+.shop-junk.is-quiet:not(:hover) {
+  border-color: var(--rl-line);
+  background: rgb(255 240 205 / 4%);
+  box-shadow: none;
+}
+.shop-junk.is-quiet {
+  font-weight: 400;
+}
+.shop-junk.is-quiet,
+.shop-junk.is-quiet .rl-btn__amount {
+  color: var(--rl-fg-2);
+}
+.shop-keys {
+  display: flex;
+  gap: 0.3em 1.2em;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+  margin-bottom: -5px;
+  color: var(--rl-fg-3);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.shop-keys span {
+  display: inline-flex;
+  gap: 0.4em;
+  align-items: center;
+}
+.shop-keys__free {
+  padding-left: 1.2em;
+  border-left: 1px solid var(--rl-line-2);
+}
+
+@container rl-room (max-width: 1300px) {
+  .shop-back span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .shop-back {
+    min-width: 34px;
+    padding: 0;
+  }
+  .shop-purse__label {
+    display: none;
+  }
+  .shop-keys__free ~ span {
+    display: none;
+  }
+  .deal-actions:has(.rl-btn--ink:not([hidden])) .rl-btn__label + *,
+  .deal-actions .rl-btn {
+    padding-inline: 0.4em;
+  }
+  .deal-actions:has(.rl-btn--ink:not([hidden])) .rl-key {
+    display: none;
+  }
+  .deal-actions .rl-btn--primary {
+    flex-grow: 1.15;
+  }
+}
+/* Five full rows of the 40 places instead of a ragged last one. */
+@container rl-room (min-width: 1300px) {
+  .shop-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+@container rl-room (min-width: 1500px) and (min-height: 780px) {
+  .rl-frame.shop-window {
+    --nw: 152px;
+    --nh: 164px;
+    right: 0;
+    left: 0;
+    margin: auto auto 12px;
+    width: 1340px;
+    top: auto;
+    height: 744px;
+  }
+  .rl-niche--shop {
+    top: -52px;
+    left: 26px;
+    --fw: 168%;
+    --ft: -2%;
+  }
+  .rl-niche--shop .rl-niche__badge {
+    display: grid;
+  }
+  .shop-head {
+    min-height: 84px;
+    margin-bottom: 30px;
+    margin-top: -4px;
+    padding-left: calc(var(--nw) + 32px);
+    gap: 1.2em;
+  }
+  .shop-head::after {
+    left: calc(var(--nw) + 26px);
+  }
+  .shop-quip {
+    font-size: 1.12em;
+  }
+  .shop-purse {
+    display: grid;
+    gap: 0;
+    justify-items: end;
+    padding: 0.3em 0.9em;
+  }
+  .shop-purse__label {
+    font-size: var(--fs-s);
+    line-height: 1.1;
+  }
+  .deal-paper > .rl-paper__body {
+    padding: 1.5em 1.7em 1.25em;
+  }
+  .deal-item .rl-ink-title {
+    font-size: 1.42em;
+  }
+  .shop-grid {
+    flex: 0 1 auto;
+    gap: 6px;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .shop-worn {
+    margin-top: auto;
+  }
+  .shop-chips {
+    padding: 11px 11px 3px;
+  }
+  .shop-list {
+    padding: 9px 10px 12px;
+    gap: 4px;
+  }
+  .shop-cell .rl-slot {
+    --slot: 46px;
+  }
+  .is-prices .shop-cell__price {
+    position: static;
+    justify-self: center;
+    margin-top: 1px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #ead6a0;
+    font-size: 14.5px;
+  }
+  .is-prices .shop-cell[aria-selected='true'] .shop-cell__price {
+    color: #ffe9a8;
+  }
+  .shop-grid.is-prices {
+    gap: 4px 6px;
+  }
+}
+@container rl-room (max-height: 620px) and (min-width: 1001px) {
+  .rl-frame .deal-kind {
+    margin-bottom: 0.15em;
+  }
+  .rl-frame .rl-slot--hero {
+    width: 52px;
+    height: 52px;
+  }
+  .rl-frame.shop-window {
+    --slot: 40px;
+  }
+  .deal-paper > .rl-paper__body {
+    padding-bottom: 0.9em;
+  }
+}
+/* Two columns: UI scale 1.4 at 1280 x 720 is a room of 914 x 389 local px. */
+@container rl-room (max-width: 1000px) {
+  .rl-frame.shop-window {
+    --nw: 46px;
+    --nh: 46px;
+    right: 6px;
+    left: 6px;
+    top: 6px;
+    bottom: 4px;
+    grid-template:
+      'head head' auto 'strip deal' auto 'wares deal' minmax(0, 1fr) / minmax(0, 1.18fr)
+      minmax(0, 1fr);
+  }
+  .shop-keys,
+  .shop-worn {
+    display: none;
+  }
+  .rl-niche--shop {
+    top: 7px;
+    --fw: 215%;
+    --ft: -8%;
+  }
+  .rl-niche--shop .rl-niche__sill {
+    height: 8px;
+    bottom: -4px;
+  }
+  .shop-head {
+    min-height: 38px;
+    margin-bottom: 14px;
+    padding-left: calc(var(--nw) + 12px);
+  }
+  .shop-head::after {
+    bottom: -7px;
+    left: calc(var(--nw) + 10px);
+  }
+  .shop-head__who {
+    display: flex;
+    gap: 0.7em;
+    align-items: center;
+  }
+  .shop-head .rl-title {
+    font-size: 1.35em;
+  }
+  .shop-quip {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.15;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .shop-purse {
+    min-height: 34px;
+  }
+  .shop-purse .rl-money {
+    font-size: 1.25em;
+  }
+  .shop-tab--bag {
+    display: inline-flex;
+  }
+  .shop-bag {
+    grid-area: wares;
+    border-radius: 0 0 4px 4px;
+  }
+  .shop-bag__head h3,
+  .shop-bag__count {
+    display: none;
+  }
+  .shop-bag__head {
+    position: absolute;
+    bottom: 5px;
+    right: 6px;
+    z-index: 1;
+    min-height: 0;
+    padding: 0;
+  }
+  .shop-bag__foot {
+    padding: 5px 78px 6px 8px;
+  }
+  .shop-window:not([data-tab='bag']) .shop-bag,
+  .shop-window[data-tab='bag'] .shop-wares {
+    display: none;
+  }
+  .shop-chips {
+    padding: 5px 7px 0;
+  }
+  .shop-row {
+    min-height: 44px;
+  }
+  .shop-list.is-short .shop-row {
+    min-height: 48px;
+  }
+  .shop-list.is-short .shop-row .rl-slot {
+    width: 40px;
+    height: 40px;
+  }
+  .deal-paper > .rl-paper__body {
+    padding: 0.95em 1.05em 0.75em;
+  }
+  .deal-kind {
+    display: none;
+  }
+  .rl-slot--hero {
+    width: 42px;
+    height: 42px;
+  }
+  .deal-item {
+    gap: 0.7em;
+  }
+  .deal-item .rl-ink-title {
+    font-size: 1.18em;
+  }
+  .deal-item__meta {
+    font-size: 14px;
+  }
+  .deal-stats {
+    margin-top: 0.3em;
+  }
+  .deal-stats th,
+  .deal-stats td {
+    padding: 0.12em 0;
+  }
+  .deal-bar {
+    height: 4px;
+    margin-top: 1px;
+  }
+  .deal-qty {
+    margin: 0.2em 0;
+  }
+  .deal-qty__step button {
+    width: 32px;
+    height: 32px;
+  }
+  .deal-qty__quick button {
+    min-width: 32px;
+    min-height: 32px;
+  }
+  /* the purse sum in one line: 386 - 160 = 226 */
+  .deal-paper:not(.deal-paper--junk) .deal-sum {
+    display: flex;
+    gap: 0.5em;
+    align-items: baseline;
+    margin-top: 0.2em;
+  }
+  .deal-paper:not(.deal-paper--junk) .deal-sum > div {
+    padding: 0;
+    border: 0;
+    margin: 0;
+    font-size: 1.05em;
+  }
+  .deal-paper:not(.deal-paper--junk) .deal-sum > div:not(.deal-sum__total) dt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .deal-sum > div:not(.deal-sum__total) dd {
+    padding: 0;
+  }
+  .deal-paper:not(.deal-paper--junk) .deal-sum .deal-sum__total {
+    gap: 0.5em;
+    margin-left: auto;
+  }
+  .deal-why {
+    margin-top: 0.1em;
+  }
+  .deal-actions {
+    margin-top: 0.3em;
+  }
+  .deal-actions .rl-btn {
+    min-height: 36px;
+    font-size: 1em;
+  }
+  .deal-actions .rl-key {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .deal-stamp.is-on .rl-stamp {
+    animation: rl-stamp 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+  }
+  .shop-purse.is-changed .rl-money {
+    animation: rl-purse 0.45s ease-out;
+  }
+  .shop-cell.is-fresh .rl-slot {
+    animation: rl-fresh 1.1s ease-out;
+  }
+}
+@keyframes rl-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-3deg) scale(1.7);
+  }
+}
+@keyframes rl-purse {
+  25% {
+    transform: scale(1.09);
+    color: #fff8dc;
+  }
+}
+@keyframes rl-fresh {
+  0%,
+  40% {
+    box-shadow:
+      0 0 0 2px var(--rl-linden),
+      0 0 18px rgb(169 194 93 / 90%);
+  }
+}

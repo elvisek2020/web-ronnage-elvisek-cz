@@ -138,7 +138,13 @@ export type InventoryMutationReason =
   | 'gm_grant'
   | 'starter_kit'
   // M5.1 (ADR 0033): reward of a successful invasion, requested by the `events` module.
-  | 'event_reward';
+  | 'event_reward'
+  // M6 (ADR 0050): trades with an NPC, requested by the `shop` module.
+  | 'shop_buy'
+  | 'shop_sell'
+  | 'shop_buyback'
+  // Reserved for M6.1 (quest turn-in); nothing in M6 requests it.
+  | 'quest_reward';
 
 /**
  * A planned change of one character's inventory, waiting for the DB (`inventory.mutation_requested`).
@@ -164,6 +170,12 @@ export interface InventoryMutation {
    */
   eventReward?: { runId: number; eventId: string };
   /**
+   * M6 (ADR 0050): a trade with an NPC (`sourceRef` = the NPC id), for the buy-back list of the `shop`
+   * module and the server's claim key: a `buyback` claims `buyback:<roomInstanceId>:<entryId>`, so
+   * the same entry can be taken back at most once (`already_claimed`).
+   */
+  shop?: ShopMutation;
+  /**
    * What the character gains (loot, grant): for `inventory_delta.gained`. Currency uses
    * `balance.currency.id`.
    */
@@ -179,8 +191,26 @@ export interface InventoryMutation {
   background?: true;
 }
 
+/** M6: what a trade mutation is about. */
+export interface ShopMutation {
+  kind: 'buy' | 'sell' | 'buyback';
+  shopId: string;
+  /** `sell`: the sold lines in request order; line `n` becomes buy-back entry `<mutationId>-<n>`. */
+  lines?: Array<{ itemId: string; qty: number; price: number }>;
+  /** `buyback`: the entry taken back. */
+  entryId?: string;
+}
+
 /** Draft of a mutation for `requestMutation` (id, entity, character and revision are filled in). */
 export type MutationDraft = Pick<
   InventoryMutation,
-  'reason' | 'ops' | 'loot' | 'sourceRef' | 'gained' | 'effect' | 'eventReward' | 'background'
+  | 'reason'
+  | 'ops'
+  | 'loot'
+  | 'sourceRef'
+  | 'gained'
+  | 'effect'
+  | 'eventReward'
+  | 'background'
+  | 'shop'
 >;

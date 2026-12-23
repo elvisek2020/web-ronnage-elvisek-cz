@@ -1,0 +1,10 @@
+# M6 (ADR 0050, docs/milestones/M6.md §6.2): potions of Sedlo.
+# Stock is unlimited, its order has no meaning (the client sorts by usefulness).
+id: shop.saddle_potions
+name_key: shop.saddle_potions.name
+price_factor: 1
+stock:
+  - { item: item.strong_healing_draught }
+  - { item: item.strong_mana_tonic }
+  - { item: item.grand_healing_draught }
+  - { item: item.grand_mana_tonic }

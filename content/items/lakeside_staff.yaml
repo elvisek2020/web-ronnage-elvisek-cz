@@ -1,0 +1,14 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): lakeside gear (req 10), crafted tier, sold by shops.
+id: item.lakeside_staff
+name_key: item.lakeside_staff.name
+type: weapon
+slot: right_hand
+rarity: uncommon
+icon: staff_rune
+visual: asset.staff
+classes: [class.rune_mage]
+req_level: 10
+stats: { patk: 17, matk: 24 }
+price: 1080
+stackable: false
+enchantable: true

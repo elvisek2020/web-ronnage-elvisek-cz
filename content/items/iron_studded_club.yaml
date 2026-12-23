@@ -3,7 +3,7 @@ name_key: item.iron_studded_club.name
 type: weapon
 slot: right_hand
 rarity: uncommon
-icon: cudgel
+icon: club
 visual: asset.weapon_cudgel
 classes: [class.warden]
 req_level: 3

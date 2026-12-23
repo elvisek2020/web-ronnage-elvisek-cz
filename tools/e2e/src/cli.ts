@@ -1,5 +1,5 @@
 /**
- * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
+ * Usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|shop|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url http://127.0.0.1:8080]]
  * Scenarios: `m1` (default, gameplay acceptance of M1; M4.9 step 3b: account A fills its three
  * character slots, the fourth is refused with 409 `character_limit_reached`, joins with the second
  * character), `m2` (movement, AOI, persistence),
@@ -32,12 +32,14 @@
  * and login 403, rank and self refusals, offline mute/unmute, unban and rejoin; needs the
  * moderation, maintenance and bug report CLIs), `world` (M6.2 1 km world: a
  * fresh character runs Lipovec → Návrší → Rákosná → Sedlo, discovers the stones, travels by
- * waystone, cooldown refusal, discoveries after a relog exactly once), `maintenance` (P1.2 announced maintenance through the operator CLI:
+ * waystone, cooldown refusal, discoveries after a relog exactly once), `shop` (M6 NPC dialogue and
+ * trading: walk to a trader, conditions, buy, sell, buy back once, refusals, walking away, a rejoin,
+ * ledger with the NPC as source; needs the moderation and inventory CLIs), `maintenance` (P1.2 announced maintenance through the operator CLI:
  * cancel before the time, close at the time with the per-second reminders, `closing`, 4010 and the
  * close, join refused with 4010, cancel reopens at the saved position, optional server restart;
  * disconnects everyone, so it runs last), `game` (verify + reset + report + m1 + m2 + m3 + m4 +
  * play + look + nav + steer + chat + rest + loot + skills + events + delete + admin + world +
- * maintenance),
+ * shop + maintenance),
  * `entrypoint` (nginx container: SPA assets, internal 404s, no CORS, body limit, /verify-email and
  * /reset-password; compose stack only), `shell` (M4.4 client shell: bundle wiring, art/audio slots,
  * protocol version; built client), `assets` (M4.3 asset delivery only: CREDITS.md, GLB type and
@@ -76,6 +78,7 @@ import { runReport } from './report-scenario';
 import { runReset } from './reset-scenario';
 import { runRest } from './rest';
 import { runShell } from './shell';
+import { runShop } from './shop-scenario';
 import { runSkills } from './skills';
 import { runSteer } from './steer';
 import { runVerify } from './verify-scenario';
@@ -108,6 +111,8 @@ const SCENARIOS = {
   admin: [runAdmin],
   /** M6.2: the 1 km world: walk Lipovec → Návrší → Rákosná → Sedlo, discoveries, waystone travel. */
   world: [runWorld],
+  /** M6: NPC dialogue and trading (buy, sell, buy back, refusals, ledger); before `maintenance`. */
+  shop: [runShop],
   /** P1.2: disconnects everyone at its time, so it is always last in a list. */
   maintenance: [runMaintenance],
   /** Gameplay scenarios of every milestone (works against `pnpm dev` too). */
@@ -131,6 +136,7 @@ const SCENARIOS = {
     runDelete,
     runAdmin,
     runWorld,
+    runShop,
     runMaintenance,
   ],
   entrypoint: [runEntrypoint],
@@ -165,13 +171,14 @@ const SCENARIOS = {
     runDelete,
     runAdmin,
     runWorld,
+    runShop,
     runMaintenance,
   ],
 } as const;
 type ScenarioName = keyof typeof SCENARIOS;
 
 const USAGE =
-  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
+  'usage: pnpm e2e [-- [m1|m2|m3|m4|verify|reset|report|play|look|nav|steer|chat|rest|loot|skills|events|delete|admin|world|shop|maintenance|game|shell|assets|manifest|entrypoint|all] [--base-url <url>]]  (default http://127.0.0.1:8080)';
 
 function loadLocalEnv(): void {
   const file = fileURLToPath(new URL('../.env', import.meta.url));

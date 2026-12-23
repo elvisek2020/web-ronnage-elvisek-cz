@@ -20,9 +20,9 @@ import {
 } from 'three';
 
 export interface NightLightSource {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
+  x: number;
+  y: number;
+  z: number;
   /** Linear colour. */
   readonly color: Color;
   /** Point light intensity at full night (three physically based units, candela-like). */
@@ -31,6 +31,8 @@ export interface NightLightSource {
 
 const sources = new Set<NightLightSource>();
 let version = 0;
+/** Counts the moves of sources: only their places are written again. */
+let moves = 0;
 
 /**
  * Registers a night light source at (x, y, z) (y = height of the flame/window, world metres).
@@ -44,6 +46,22 @@ export function registerNightLight(
   color: ColorRepresentation,
   intensity: number,
 ): () => void {
+  return registerCarriedLight(x, y, z, color, intensity).remove;
+}
+
+export interface CarriedLight {
+  readonly move: (x: number, y: number, z: number) => void;
+  readonly remove: () => void;
+}
+
+/** M6: a night light in somebody's hand; the glow and the point light follow `move`. */
+export function registerCarriedLight(
+  x: number,
+  y: number,
+  z: number,
+  color: ColorRepresentation,
+  intensity: number,
+): CarriedLight {
   const source: NightLightSource = {
     x,
     y,
@@ -53,10 +71,22 @@ export function registerNightLight(
   };
   sources.add(source);
   version++;
-  return () => {
-    if (sources.delete(source)) version++;
+  return {
+    move(toX, toY, toZ) {
+      if (Math.hypot(toX - source.x, toY - source.y, toZ - source.z) < MOVE_MIN_M) return;
+      source.x = toX;
+      source.y = toY;
+      source.z = toZ;
+      moves++;
+    },
+    remove() {
+      if (sources.delete(source)) version++;
+    },
   };
 }
+
+/** A light in a swaying hand stays where it is below this (m). */
+const MOVE_MIN_M = 0.03;
 
 /** Currently registered sources (tests, debug). */
 export function nightLightSources(): ReadonlySet<NightLightSource> {
@@ -159,6 +189,8 @@ export function createNightLightPool(): NightLightPool {
   const assigned: NightLightSource[] = [];
   let sinceAssignS = Infinity;
   let builtVersion = -1;
+  let builtMoves = 0;
+  let drawn: readonly NightLightSource[] = [];
 
   const geometry = new BufferGeometry();
   const glowUniforms: Record<string, IUniform> = {
@@ -184,7 +216,9 @@ export function createNightLightPool(): NightLightPool {
 
   const rebuildGlow = () => {
     builtVersion = version;
+    builtMoves = moves;
     const list = [...sources].slice(0, GLOW_MAX);
+    drawn = list;
     const positions = new Float32Array(list.length * 3);
     const colors = new Float32Array(list.length * 3);
     const seeds = new Float32Array(list.length);
@@ -205,6 +239,13 @@ export function createNightLightPool(): NightLightPool {
     glow.visible = list.length > 0;
   };
 
+  const moveGlow = () => {
+    builtMoves = moves;
+    const position = geometry.getAttribute('position');
+    drawn.forEach(({ x, y, z }, i) => position.setXYZ(i, x, y, z));
+    position.needsUpdate = true;
+  };
+
   return {
     group,
     setPoolSize(size) {
@@ -222,6 +263,7 @@ export function createNightLightPool(): NightLightPool {
     },
     update(lights, focusX, focusZ, timeS, dtS) {
       if (builtVersion !== version) rebuildGlow();
+      else if (builtMoves !== moves) moveGlow();
       glowUniforms.uLights!.value = lights;
       glowUniforms.uTime!.value = timeS;
       glow.visible = lights > 0.01 && geometry.drawRange.count > 0;

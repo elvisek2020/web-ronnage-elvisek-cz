@@ -14,6 +14,7 @@ export * from './combat';
 export * from './identity';
 export * from './metrics';
 export * from './nav';
+export * from './shop';
 export * from './steer';
 export * from './summary';
 export * from './walk';

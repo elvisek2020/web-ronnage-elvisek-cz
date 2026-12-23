@@ -1,0 +1,13 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): highland gear (req 14), crafted tier, sold by shops.
+id: item.highland_armor
+name_key: item.highland_armor.name
+type: armor
+slot: chest
+rarity: uncommon
+icon: chest_heavy
+classes: [class.warden]
+req_level: 14
+stats: { pdef: 21, mdef: 7, max_hp: 60 }
+price: 1960
+stackable: false
+enchantable: false

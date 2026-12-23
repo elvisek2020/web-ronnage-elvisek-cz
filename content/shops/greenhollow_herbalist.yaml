@@ -1,6 +1,0 @@
-id: shop.greenhollow_herbalist
-name_key: shop.greenhollow_herbalist.name
-items:
-  - { item: item.healing_draught }
-  - { item: item.oak_cudgel, price: 360 }
-sell_ratio: 0.4

@@ -1,0 +1,18 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.smith_tadeas
+name_key: npc.smith_tadeas.name
+role: weaponsmith
+role_key: npc.smith_tadeas.role
+look:
+  outfit: peasant
+  color: '#5f93bd'
+  legs: '#4a4238'
+  wear:
+    - { piece: apron, color: '#7a5535' }
+  appearance:
+    { body: sturdy, skin: olive, hair: parted, hair_color: blond, beard: full, outfit_color: sky }
+  weapon: asset.weapon_spear
+idle: stand
+kit: smithy
+dialogue: dialogue.smith_tadeas
+shop: shop.lake_weapons

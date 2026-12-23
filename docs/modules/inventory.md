@@ -10,7 +10,7 @@ Paměťový obraz inventáře každého hráče (taška, výstroj na postavě, p
 automatické, obojí stejnou změnou s důvodem `loot`, GM dar) a její
 uplatnění, **až když ji serverová InventoryService zapsala do databáze** (`inventory.commit`).
 Simulace nikdy nemění inventář dřív než databáze (žádný optimistický stav); každá postava smí mít
-nejvýš jednu čekající změnu (`busy`). Modul neřeší obchod (M6), sklad ani dělení stohů (M5 je
+nejvýš jednu čekající změnu (`busy`). Modul neřeší obchod (modul `shop`, M6), sklad ani dělení stohů (M5 je
 vyřadil, viz M5.md §1).
 
 ## Závislosti
@@ -43,6 +43,9 @@ vyřadil, viz M5.md §1).
 | `isBackgroundPending(world, entity)`           | M4.10: čeká právě změna na pozadí (automatické sebrání, `background: true`)?                                                                                |
 | `hasDeferredIntent(world, entity)`             | M4.10: čeká odložený příkaz hráče (`DeferredIntent`)?                                                                                                       |
 | `planGrant(ctx, entity, grants)`               | Operace, které vloží předměty/peníze: nejdřív doplní stohy téhož předmětu pod `max_stack` (pořadí míst), pak volná místa vzestupně; null = nevejde se celé. |
+| `planGrantOn(content, draft, grants)`          | M6: totéž nad libovolným inventářem (`{items, currency}`), např. po naplánovaném odebrání; bez přístupu ke světu.                                           |
+| `registerDeferrable(world, handlers)`          | M6: příkazy jiného modulu smějí čekat za změnou na pozadí jako příkazy batohu (volá se jednou ze `subscribe`).                                              |
+| `deferBehindBackground(ctx, command)`          | M6: co s čekající změnou: null = žádná, `{ok: true}` = příkaz teď čeká jako `DeferredIntent`, jinak `busy`.                                                 |
 | `requestMutation(ctx, entity, draft)`          | Zaregistruje změnu (`busy`, `invalid_actor`), přidělí `mutationId`, přidá `PendingMutation` a emituje `inventory.mutation_requested`.                       |
 | `pendingMutations(world)`                      | Čekající změny od nejstarší (server: drain při vypnutí, testy, invarianty).                                                                                 |
 | `useCooldownLeftMs(ctx, entity)`               | Ms do dalšího použití spotřebního předmětu (server: `params.seconds` u `cooldown`).                                                                         |
@@ -69,7 +72,8 @@ změna → `busy`. M4.10 (ADR 0035 §7, oprava z revize): když čeká jen změn
 (automatické sebrání kořisti, `MutationDraft.background`) a žádný jiný příkaz hráče nečeká,
 příkaz se neodmítne, ale uloží jako `DeferredIntent` a odpoví `ok`; systém
 `inventory.resume_deferred` ho spustí, jakmile žádná změna nečeká (dřív než automat nároku další
-kořist). Úspěch znamená jen „změna naplánována“; projeví se až po commitu. Sedící
+kořist). Dokud záměr čeká, je každý další příkaz `busy`, i když se změna na pozadí právě uložila
+(potvrzení přišlo ve stejném ticku před ním): nic ho nepředběhne. Úspěch znamená jen „změna naplánována“; projeví se až po commitu. Sedící
 postava (M4.8, modul `rest`) smí všechny hráčské příkazy a sedí dál: žádný z nich nehýbe ani
 neútočí, takže podle pravidel vstání (ADR 0025 §8) nikoho nezvedne (`docs/modules/rest.md`).
 

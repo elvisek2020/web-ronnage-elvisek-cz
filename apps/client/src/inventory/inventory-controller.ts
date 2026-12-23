@@ -6,6 +6,8 @@
  * - `inventory` / `inventory_delta` → `InventoryModel` (revision gap → kept out and recorded in the
  *   diagnostics buffer); an applied delta with `gained` → loot toast + Deník „Získáno: …“ and the
  *   pickup sound; `use` / `destroy` → Deník „Použito / Zničeno: …“.
+ * - M6: a trade (`shop_*` deltas) makes no toast and one Deník line („Nákup: … za …“); while the
+ *   trade window waits for `item_equip` it shows the refusal itself (`onRejected`).
  * - `inventory_rejected` / `loot_rejected` → the HUD notice with the protocol i18n key.
  * - `state.loot` additions/changes/removals → `LootModel` and the ground render (`LootRenderSink`).
  * - M4.14 (ADR 0047): the items are shown by the character window (`ui/character-window`), which
@@ -23,12 +25,18 @@ import type {
   InventoryRejectedMessage,
   LootRejectedMessage,
 } from '@ronnage/protocol';
-import { journalOfInventoryDelta, type JournalEntry } from '../chat/journal';
+import {
+  isTradeDelta,
+  journalOfInventoryDelta,
+  journalOfTrade,
+  type JournalEntry,
+} from '../chat/journal';
 import type { ErrorBuffer } from '../diagnostics/error-buffer';
 import type { MessageParams, Translate } from '../i18n/translator';
 import type { LootSnapshot } from '../net/zone-state';
 import { catalogItem, currencyAmountText, itemDisplayName } from './item-catalog';
 import { InventoryModel, type InventoryEntry } from './inventory-model';
+import type { MutationBudget } from './mutation-budget';
 import { InventoryNet, type InventorySend, type MoveIntentSource } from './inventory-net';
 import { isMoney, LootModel, rarityColor } from './loot-model';
 
@@ -78,6 +86,8 @@ export interface InventoryControllerOptions {
   notice: (i18nKey: string, params?: MessageParams) => void;
   /** Loot toast (translated text with its item, rarity colour). */
   toast: (content: LootToastContent, color?: string) => void;
+  /** M6: true = the refusal is shown elsewhere (the trade window). */
+  onRejected?: (message: InventoryRejectedMessage) => boolean;
   /** Deník line (chat). */
   journal: (entry: JournalEntry) => void;
   /** Opens the destroy confirmation (DOM). */
@@ -88,6 +98,8 @@ export interface InventoryControllerOptions {
   errors?: ErrorBuffer | null;
   /** Monotonic ms (busy timeout). */
   now?: () => number;
+  /** M6: the budget the trades draw from too. */
+  budget?: MutationBudget;
 }
 
 export class InventoryController {
@@ -104,6 +116,7 @@ export class InventoryController {
       model: this.model,
       movement: options.movement,
       ...(options.now ? { now: options.now } : {}),
+      ...(options.budget ? { budget: options.budget } : {}),
     });
   }
 
@@ -117,6 +130,7 @@ export class InventoryController {
   onInventoryDelta(message: InventoryDeltaMessage): void {
     if (this.destroyed) return;
     const before = this.model.snapshot();
+    const goldBefore = this.model.currency;
     const outcome = this.model.applyDelta(message);
     if (outcome === 'gap') {
       this.options.errors?.record(
@@ -127,6 +141,12 @@ export class InventoryController {
     }
     if (outcome !== 'applied') return;
     const { t, catalog } = this.options;
+    // M6: the trade window shows a purchase itself; the Deník says what it cost.
+    if (isTradeDelta(message)) {
+      const line = journalOfTrade(message, before, goldBefore, catalog, t);
+      if (line) this.options.journal(line);
+      return;
+    }
     for (const entry of journalOfInventoryDelta(message, before, catalog, t)) {
       this.options.journal(entry);
     }
@@ -141,6 +161,7 @@ export class InventoryController {
   onInventoryRejected(message: InventoryRejectedMessage): void {
     if (this.destroyed) return;
     this.model.clearBusy();
+    if (this.options.onRejected?.(message) === true) return;
     this.options.notice(message.i18nKey, message.params);
   }
 

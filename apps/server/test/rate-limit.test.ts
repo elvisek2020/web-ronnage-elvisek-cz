@@ -71,6 +71,19 @@ describe('MessageRateLimiter', () => {
     expect(allowed).toBeLessThanOrEqual(burst + perSecond * 5 + 1);
   });
 
+  it('trades draw from the same budget as the bag (M6)', () => {
+    const { limiter } = limiterAt();
+    const types = ['shop_buy', 'shop_sell', 'shop_buyback'] as const;
+    const { burst } = INVENTORY_MUTATION_RATE_LIMIT;
+    const first = Array.from({ length: burst }, (_, i) => limiter.take(types[i % types.length]));
+    expect(first).toEqual(Array(burst).fill('allow'));
+    expect(limiter.take('shop_buy')).toBe('reject_notify');
+    expect(limiter.take('item_equip')).toBe('reject');
+    // Talking is no inventory change.
+    expect(limiter.take('npc_interact')).toBe('allow');
+    expect(limiter.take('npc_close')).toBe('allow');
+  });
+
   it('sets the room backstop above what a client within the limits can send', () => {
     const perSecond =
       Object.values(CLIENT_MESSAGE_RATE_LIMITS).reduce((a, b) => a + b, 0) +

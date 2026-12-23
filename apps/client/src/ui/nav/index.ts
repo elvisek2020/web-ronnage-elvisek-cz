@@ -19,10 +19,11 @@
  * base once it is ready and shows the waystones; the area banner skips a repeated region
  * (`AreaAnnouncer`, the `valley` catch-all).
  */
-import type { WorldGuide, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
+import type { NpcGuideEntry, WorldGuide, WorldGuideArea, ZoneScene } from '@ronnage/content-schema';
 import type { ZoneInfo } from '@ronnage/protocol';
 import type { Translate } from '../../i18n/translator';
 import { primaryKeyText } from '../../input/keymap';
+import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
 import type { ClientSettings, InterfaceSettings, SettingsStore } from '../../settings';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { createWorldAtlas, type AtlasDot, type WorldAtlas } from '../atlas';
@@ -184,6 +185,8 @@ export function createNavHud(options: NavHudOptions): NavHud {
   let waystonesKnown: ReadonlySet<string> = new Set();
   let landmarksKnown: ReadonlySet<string> = new Set();
   let nearWaystoneId: string | null = null;
+  /** M6: the people of the zone (marks of the minimap and the atlas). */
+  let people: readonly NpcGuideEntry[] = [];
   const announcer = new AreaAnnouncer();
   let compassStoneId: string | null = null;
 
@@ -304,6 +307,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
           pin: model.pin,
           town: model.zoneGuide.town,
           destination: source.destination(),
+          people,
           waystones: (model.zoneGuide.waystones ?? []).map((stone) => ({
             id: stone.id,
             x: stone.x,
@@ -498,6 +502,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
       zoneId: zone.id,
       scene,
       guide: model.zoneGuide,
+      people,
       t,
       fog: model.fog,
       zoneNameKey: zone.nameKey,
@@ -593,6 +598,7 @@ export function createNavHud(options: NavHudOptions): NavHud {
     if (destroyed) return;
     if (map && model.zone && model.zone.id !== zone.id) closeMap();
     model.setZone(zone, now());
+    people = npcsOfZone(bakedNpcGuide(), zone.id);
     // A null scene after a real one of the same zone (reconnect `welcome`) keeps the real raster.
     const keep = rasterZoneId === zone.id && rasterHasScene && scene === null;
     if (!keep && (rasterZoneId !== zone.id || scene !== null || raster === null)) {

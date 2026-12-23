@@ -10,11 +10,13 @@
 import { DefaultLoadingManager, MathUtils, Mesh, RingGeometry, Vector3 } from 'three';
 import type { Translate } from '../../i18n/translator';
 import { createWorldAtlas } from '../../ui/atlas';
+import { bakedNpcGuide, npcsOfZone } from '../../npc/npc-guide';
 import { bakedWorldGuide, zoneGuideOf } from '../../world-guide';
 import type { PlayerSnapshot } from '../../net';
 import { setSharedTextureMaxPx } from '../assets/asset-registry';
 import { renderCatalog } from '../assets/catalog';
 import { CameraRig, yawOfLookHeading } from '../camera-rig';
+import { NpcFigures } from '../npcs';
 import { PlayerFigures } from '../players';
 import type { RenderQuality } from '../render-quality';
 import { startRenderer } from '../renderer';
@@ -69,9 +71,26 @@ function publish(state: PhotoReadiness): void {
   globalThis.__ronnagePhoto = { ...state };
 }
 
+/** M6: `npc=` without a camera of its own: the person from the front at the usual game distance. */
+function withPerson(params: PhotoParams): PhotoParams {
+  const person = npcsOfZone(bakedNpcGuide(), PHOTO_ZONE_ID).find(({ id }) => id === params.npc);
+  if (!person) return params;
+  const given = new URLSearchParams(location.search);
+  return {
+    ...params,
+    x: given.has('x') ? params.x : person.x,
+    z: given.has('z') ? params.z : person.z,
+    h: given.has('h') ? params.h : 1,
+    look: given.has('look') ? params.look : MathUtils.radToDeg(person.heading) + 180,
+    tilt: given.has('tilt') ? params.tilt : 20,
+    dist: given.has('dist') ? params.dist : 9,
+  };
+}
+
 /** Starts photo mode. Throws when WebGL is unavailable. */
 export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
-  const { container, hudRoot, params, quality, t } = options;
+  const { container, hudRoot, quality, t } = options;
+  const params = withPerson(options.params);
   const state: PhotoReadiness = {
     ready: false,
     view: params.view,
@@ -167,6 +186,13 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     });
   }
 
+  // M6: the people of the zone, as in the game (without plates, the picture stays clean).
+  const people = params.people
+    ? new NpcFigures(world.scene, t, { quality, promptRangeM: 0 })
+    : null;
+  people?.setPeople(npcsOfZone(bakedNpcGuide(), PHOTO_ZONE_ID));
+  if (people && params.npc && params.talk) people.setTalking(params.npc, true);
+
   let sceneReady = false;
   const readiness = new PhotoReadinessTracker();
   const fps = new FpsWindow();
@@ -210,6 +236,8 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
         lookAt.set(figure.x, 0, figure.z);
       }
       placeTarget();
+      people?.update(dtS, performance.now(), (x, z) => world.heightAt(x, z), lookAt, null);
+      people?.assignLod(lookAt, () => true, quality.shadows);
       world.focus(rig.target.x, rig.target.z);
       world.updateView(rig.position(cameraPosition), rig.target);
     },
@@ -234,6 +262,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
   const zoneCollision = zoneScene ? await loadMapCollision(zoneScene.id).catch(() => null) : null;
   // The world scene hands the zone's biome grid to the atmosphere itself (region moods).
   world.setZoneScene(zoneScene, zoneCollision);
+  people?.setCollisionGrid(zoneCollision);
   world.placeZone({
     width: zoneScene?.width_m ?? 256,
     depth: zoneScene?.depth_m ?? 256,
@@ -303,7 +332,7 @@ export async function startPhotoMode(options: PhotoModeOptions): Promise<void> {
     state.resolutionScale = view.resolutionScale;
     const ready = readiness.frame({
       sceneReady,
-      pendingLoads: loads.pending(),
+      pendingLoads: loads.pending() + (people?.loadingNear(params.x, params.z, 60) ?? 0),
       calls: state.calls,
       triangles: state.triangles,
       dtS,

@@ -17,7 +17,6 @@ import {
   Positive,
   PositiveInt,
   Probability,
-  ShopId,
   SkillId,
   Vec2,
   ZoneId,
@@ -25,6 +24,7 @@ import {
 import { AssetId, ClassAppearanceSchema } from './appearance';
 import { MobFleeSchema, MobPackCallSchema, SkillRulesSchema } from './skills';
 import { MapId } from './maps';
+import { NpcPlacementSchema, NpcRulesSchema, ShopRulesSchema } from './npcs';
 import {
   AiDormancySchema,
   AreaDiscoverSchema,
@@ -37,9 +37,9 @@ import {
 /**
  * Largest zone extent in metres on either axis. Zone state positions travel as 16-bit quantised
  * floats over 0..MAX_ZONE_EXTENT_M (`STATE_POSITION_MAX_M` in @ronnage/protocol must match;
- * content-build checks it).
+ * content-build checks it). M6: 2048 (was 1024), together with protocol v11.
  */
-export const MAX_ZONE_EXTENT_M = 1024;
+export const MAX_ZONE_EXTENT_M = 2048;
 
 export const CombatStatsSchema = z.strictObject({
   hp: PositiveInt,
@@ -203,6 +203,28 @@ export const ITEM_ICONS = [
   'herb',
   'gem',
   'junk',
+  // M6 (docs/milestones/M6-UI.md §16): shapes that tell the crafted and dropped tiers apart.
+  'club',
+  'axe',
+  'hammer',
+  'staff_leaf',
+  'staff_rune',
+  'shield_round',
+  'shield_hide',
+  'shield_crest',
+  'focus_orb',
+  'cap',
+  'helm_full',
+  'hood_fur',
+  'chest_quilt',
+  'boots_fur',
+  'legs_hide',
+  'potion_red_big',
+  'potion_blue_big',
+  'bread',
+  'tea',
+  'pelt',
+  'fur',
 ] as const;
 export const ItemIconSchema = z.enum(ITEM_ICONS);
 export type ItemIcon = z.output<typeof ItemIconSchema>;
@@ -255,7 +277,10 @@ export const ItemSchema = z
     use: z
       .strictObject({ kind: z.enum(['restore_hp', 'restore_mp']), amount: PositiveInt })
       .optional(),
-    /** Base price in currency units (shops may override). */
+    /**
+     * Base price in currency units: shops charge it times `price_factor` and pay the share
+     * `balance.shop.sell_factor` of it (M6); 0 = nobody buys it.
+     */
     price: NonNegativeInt,
     /** Stacks up to `balance.inventory.max_stack` (equipment never stacks). */
     stackable: z.boolean(),
@@ -396,9 +421,8 @@ export const ZoneSchema = z
     spawn_point: Vec2,
     /** Mob spawns (M3, module `spawn`): a named map area or a circle (zones without a map). */
     spawns: z.array(ZoneSpawnSchema),
-    npcs: z
-      .array(z.strictObject({ name_key: I18nKey, position: Vec2, shop: ShopId.optional() }))
-      .default([]),
+    /** M6 (ADR 0049): the people of the zone, see npcs.ts. */
+    npcs: z.array(NpcPlacementSchema).default([]),
     /** M4.5: named areas (banner, map, compass); first match wins, see `ZoneAreaSchema`. */
     areas: z.array(ZoneAreaSchema).default([]),
     /**
@@ -424,7 +448,7 @@ export const ZoneSchema = z
     zone.spawns.forEach((spawn, i) => {
       if ('center' in spawn) inside(spawn.center, ['spawns', i, 'center']);
     });
-    zone.npcs.forEach((npc, i) => inside(npc.position, ['npcs', i, 'position']));
+    zone.npcs.forEach((npc, i) => inside({ x: npc.x, z: npc.z }, ['npcs', i]));
     const areaIds = new Set<string>();
     zone.areas.forEach((area, i) => {
       if (areaIds.has(area.id)) {
@@ -547,15 +571,6 @@ export const ClassSchema = z.strictObject({
    * after the attack and sit actions. A new class with its own skills needs only YAML.
    */
   skills: z.array(SkillId).max(12).default([]),
-});
-
-export const ShopSchema = z.strictObject({
-  id: ShopId,
-  name_key: I18nKey,
-  /** `price` overrides the item's base price in this shop. */
-  items: z.array(z.strictObject({ item: ItemId, price: NonNegativeInt.optional() })).min(1),
-  /** Fraction of item price paid when a player sells to this shop. */
-  sell_ratio: Probability,
 });
 
 export const CharacterRulesSchema = z
@@ -926,6 +941,10 @@ export const BalanceSchema = z.strictObject({
   inventory: InventoryRulesSchema,
   /** M5: ground loot rules (protection, despawn, pickup range). */
   loot: LootRulesSchema,
+  /** M6 (ADR 0049): distances of a conversation with an NPC. */
+  npc: NpcRulesSchema,
+  /** M6 (ADR 0050): sale prices, purchase and buy-back limits. */
+  shop: ShopRulesSchema,
   /** The single in-game currency (MVP): dropped by mobs, used by shops. */
   currency: z.strictObject({ id: CurrencyId, name_key: I18nKey }),
   /** Character creation rules (M1). Name validation: `validateCharacterName` in @ronnage/shared. */
@@ -971,7 +990,6 @@ export type DropTable = z.output<typeof DropTableSchema>;
 export type Zone = z.output<typeof ZoneSchema>;
 export type BaseAttributes = z.output<typeof BaseAttributesSchema>;
 export type CharacterClass = z.output<typeof ClassSchema>;
-export type Shop = z.output<typeof ShopSchema>;
 export type Balance = z.output<typeof BalanceSchema>;
 export type XpCurve = Balance['xp_curve'];
 export type CharacterRules = z.output<typeof CharacterRulesSchema>;

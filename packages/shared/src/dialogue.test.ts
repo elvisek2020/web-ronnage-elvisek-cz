@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import type { DialogueOption } from '@ronnage/content-schema';
+import { conditionHolds, startNodeOf, visibleOptions, type DialogueFacts } from './dialogue';
+
+const FACTS: DialogueFacts = { level: 5, classId: 'class.warden', firstVisit: false };
+const end = (id: string, when?: DialogueOption['when']): DialogueOption => ({
+  id,
+  kind: 'end',
+  text_key: 'a.b',
+  ...(when ? { when } : {}),
+});
+
+describe('dialogue conditions (M6)', () => {
+  it('needs every given field', () => {
+    expect(conditionHolds(undefined, FACTS)).toBe(true);
+    expect(conditionHolds({ first_visit: true }, FACTS)).toBe(false);
+    expect(conditionHolds({ first_visit: true }, { ...FACTS, firstVisit: true })).toBe(true);
+    expect(conditionHolds({ level_min: 5, level_max: 5 }, FACTS)).toBe(true);
+    expect(conditionHolds({ level_min: 6 }, FACTS)).toBe(false);
+    expect(conditionHolds({ level_max: 4 }, FACTS)).toBe(false);
+    expect(conditionHolds({ class: 'class.warden', level_min: 6 }, FACTS)).toBe(false);
+    expect(conditionHolds({ class: 'class.rune_mage' }, FACTS)).toBe(false);
+  });
+
+  it('opens with the first start entry that holds', () => {
+    const start = [{ when: { first_visit: true as const }, node: 'first' }, { node: 'again' }];
+    expect(startNodeOf({ start }, { ...FACTS, firstVisit: true })).toBe('first');
+    expect(startNodeOf({ start }, FACTS)).toBe('again');
+    expect(startNodeOf({ start: start.slice(0, 1) }, FACTS)).toBeNull();
+  });
+
+  it('hides options in content order', () => {
+    const node = { options: [end('a'), end('b', { level_min: 9 }), end('c')] };
+    expect(visibleOptions(node, FACTS).map((option) => option.id)).toEqual(['a', 'c']);
+  });
+});

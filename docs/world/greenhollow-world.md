@@ -397,7 +397,7 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
 
 ## 5. Osady a body oživení
 
-| Osada            | Poloha          | Druh oblasti | Oživení | Obsah (bez NPC do M6)                                   |
+| Osada            | Poloha          | Druh oblasti | Oživení | Obsah (lidé v kapitole 5.1)                             |
 | ---------------- | --------------- | ------------ | ------- | ------------------------------------------------------- |
 | Městečko Lipovec | 24–96×100–172   | town         | ano     | beze změny + cestovní kámen na tržišti (70,128)         |
 | Osada Rákosná    | 370–410×380–420 | town         | ano     | domy z vesnické sady, mola, sítě, lucerny, studna       |
@@ -414,8 +414,42 @@ před regionem, který je obklopuje. Pro region 9 to jsou Černá Hláska (700�
   - Invaze (`events.yaml`) se nemění.
 - Všechny osady jsou oblasti `town`, takže v nich nikdo neútočí. Agresivní moby mají mob areas
   aspoň 40 m od osad a 25 m od cestovních kamenů.
-- NPC (obchodníci, zakázky) přijdou s M6 a M6.1. Osady už mají místo připravené: volné tržiště
-  a `KEEP_FREE_POINTS`.
+- Lidé (M6) stojí na volných místech osad a u kamenů, mapa se kvůli nim nemění. Úkoly přinese M6.1.
+
+### 5.1 Lidé (M6)
+
+Dvacet lidí na deseti místech: v každé osadě a u každého cestovního kamene aspoň jeden. Přesné
+souřadnice jsou v `content/zones/greenhollow.yaml` (`npcs`), podoba v `content/npcs`, promluvy
+v `content/dialogues` a `cs.yaml` (`npc_text.*`). Rozhodnutí popisuje ADR 0049.
+
+| Místo       | Úrovně | Kdo                                                                                                                              |
+| ----------- | ------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| Lipovec     | 1–6    | kovář Radim (zbraně), platnéřka Božena (zbroj), bylinkářka Vesna (lektvary), hospodská Hedvika (jídlo), strážkyně kamene Alžběta |
+| Smolná huť  | 5–8    | dřevorubec Jarmil (kramář)                                                                                                       |
+| Návrší      | 5–8    | pasačka Zdena (kramářka)                                                                                                         |
+| Rákosná     | 8–11   | harpunář Tadeáš (zbraně), síťařka Johana (zbroj), kuchařka Dorota (lektvary a jídlo)                                             |
+| Blata       | 8–11   | bahnářka Otylie (kramářka)                                                                                                       |
+| Rákosná jih | 10–13  | zvěd Vít (kramář)                                                                                                                |
+| Hvozd       | 10–14  | hajný Bořek (kramář)                                                                                                             |
+| Sedlo       | 12–16  | zbrojmistr Havel (zbraně), platnéř Ctibor (zbroj), felčarka Radka (lektvary)                                                     |
+| Mohyly      | 13–16  | kronikář Zdislav (kronika a zboží)                                                                                               |
+| U Hlásky    | 16–20  | velitelka Drahomíra (velí táboru), zbrojířka Jitka (zbraně a zbroj), zásobovač Oldřich (lektvary)                                |
+
+- Alžběta a Drahomíra neprodávají, zato radí: jak fungují kameny, kam se vydat a co čeká v pustině.
+- Promluvy drží příběh kapitoly 10: Stavitelé, znovu rozsvícená síť, zvon Utopené kaple, mohyla beze
+  jména, popelaví předáci v Černé Hlásce.
+- Lidé o sobě mluví ve svém rodě, hráče oslovují neutrálně. Jména patří jen tomuto světu (ADR 0004).
+
+**Jak přidat člověka:**
+
+1. `content/npcs/<jméno>.yaml` (role, podoba, rozhovor, případně obchod),
+2. `content/dialogues/<jméno>.yaml`: uzly `first` a `again` a odpovědi, všechny se stejnými řádky
+   (`&hub` / `*hub`), obchod první, konec bez podmínky,
+3. místo v zóně `npcs: { npc, x, z, face }`,
+4. texty `npc.<jméno>.name`, `.role` a `npc_text.<jméno>.*` (promluva nejvýš 240 znaků),
+5. obchodník ještě `content/shops/<jméno>.yaml` a `shop.<jméno>.name` (čí a co, nejvýš 28 znaků).
+
+Zbytek ohlídá `pnpm content:check` (volné místo, odstupy, pokrytí osad, graf rozhovoru, sortiment).
 
 ---
 
@@ -598,13 +632,22 @@ Tempo se ověří přes `sim:run`: na úrovni 10 asi 50 zabití na úroveň, na 
 
 ### 9.4 Kořist a výbava
 
-- **Tři sady výbavy**, každá má 6 předmětů (dvě zbraně podle `attack_anim`, štít nebo ohnisko,
-  hlava, hruď a nohy):
+- **Tři sady z lovu**, každá má od M6 kus do všech sedmi míst výbavy pro obě povolání (zbraň podle
+  `attack_anim`, v levé ruce štít nebo runa, hlava, hruď, nohy, rukavice a boty; některé kusy nosí
+  obě povolání). Šance skupin v drop tabulkách se tím nezměnily:
   - req 8 „pasecká“
   - req 12 „hřebenová“
   - req 16 „popelavá“
-- **Materiály:** jeden regionální materiál na region (prodej přijde s M6).
-- **Lektvary:** silnější léčivý odvar a tonikum, req 8.
+- **Řemeslné sady z obchodů (M6):** cechovní (req 6), jezerní (10), horská (14) a hlásecká (18, jen
+  u Jitky). Leží vždy mezi sadami z lovu: obchod je jistý krok, nález zůstává radostí. Popelavá sada
+  na úrovni 18 útočí stejně silně jako hlásecká, ale rychleji. Mág nosí v levé ruce vždy
+  **runu** (jiné slovo pro ni nepoužívej).
+- **Peníze (M6):** suroviny se vykupují za plnou cenu, výbava za pětinu, lektvary za čtvrtinu. Zbraň
+  z obchodu stojí asi polovinu a celá sada dva až tři a půl výdělku jedné úrovně (ADR 0050, hlídá
+  `economy.test.ts` v `tools/sim-runner`). Kramáři v malých osadách přirážejí 15 %.
+- **Materiály:** jeden regionální materiál na region, vykoupí je každý obchodník.
+- **Lektvary:** silnější léčivý odvar a tonikum, req 8. M6 přidal velkou dvojici (req 14, padá od
+  tvorů úrovně 14) a na začátek levný chléb a čaj.
 - **Drop tabulky:** každý nový tvor má vlastní a vzácní tvorové dávají vyšší šanci na výbavu.
 
 **Mezera, která zůstává:** dovednosti tříd končí na úrovni 8, mezi úrovněmi 9 a 20 nepřijde nic
@@ -851,7 +894,7 @@ waystone|landmark, ref_id, discovered_at, PK(character_id, kind, ref_id))`. Hlav
 - Akceptační kritérium M6.2 proto zní: postava dojde z Lipovce do Rákosné, objeví kámen,
   přenese se zpět a po novém přihlášení objev zůstává. Nesmí přitom dojít k duplikaci ani ztrátě
   stavu (E2E `world`).
-- M6.2 jde podle pokynu uživatele před M6 a M6.1. Osady proto zatím nemají NPC a úkoly.
+- M6.2 šlo podle pokynu uživatele před M6 a M6.1. Lidé přišli s M6 (kapitola 5.1), úkoly přinese M6.1.
 
 ---
 
@@ -905,7 +948,6 @@ waystone|landmark, ref_id, discovered_at, PK(character_id, kind, ref_id))`. Hlav
 - více zón a přechody (M6.3)
 - svitek návratu
 - mlha mapy na serveru
-- NPC v osadách (M6)
 - úkoly u landmarků (M6.1)
 - světový bos v Popelném kotli (M8.1)
 - dovednosti tříd nad úroveň 8

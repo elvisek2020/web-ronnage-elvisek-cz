@@ -3,7 +3,7 @@ id: item.strong_mana_tonic
 name_key: item.strong_mana_tonic.name
 type: consumable
 rarity: uncommon
-icon: potion_blue
+icon: potion_blue_big
 req_level: 8
 use: { kind: restore_mp, amount: 120 }
 price: 120

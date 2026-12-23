@@ -3,13 +3,14 @@
  * dots to draw, where and how. Only entities from `NavSource.entities()` (the client's AOI state)
  * become dots, so the map never shows more than the 3D view could.
  */
-import type { ConBandRules } from '@ronnage/content-schema';
+import type { ConBandRules, NpcRole } from '@ronnage/content-schema';
 import { conBand } from '@ronnage/shared';
 import { MINIMAP_ZOOM_RADII_M } from '../../settings/settings-schema';
 import { clampToRadius, distance, projectToCircle, type CircleView } from './geometry';
 import {
   CON_COLORS,
   DESTINATION_COLOR,
+  PERSON_COLOR,
   PIN_COLOR,
   PLAYER_COLOR,
   TOWN_COLOR,
@@ -33,9 +34,10 @@ export interface MarkEntity {
 
 /**
  * M6.2 adds `waystone` (a standing stone: known ones turquoise, unknown grey), M4.15 `flag` (where
- * the character is walking to).
+ * the character is walking to), M6 `person` (somebody to talk to: the drawing of the role in a disc).
  */
-export type MarkShape = 'diamond' | 'circle' | 'triangle' | 'pin' | 'town' | 'waystone' | 'flag';
+export type MarkShape =
+  'diamond' | 'circle' | 'triangle' | 'pin' | 'town' | 'waystone' | 'flag' | 'person';
 
 export interface MarkStyle {
   shape: MarkShape;
@@ -44,6 +46,8 @@ export interface MarkStyle {
   faded: boolean;
   /** The selected target: ring around the dot. */
   ring: boolean;
+  /** M6, shape `person`: which drawing (`role-icons.ts`). */
+  role?: NpcRole;
 }
 
 /** Shape and colour of an entity dot: players blue diamonds, mobs by difficulty, aggressive = ▲. */
@@ -87,8 +91,66 @@ export interface CircleMarkOptions {
   rimInsetPx?: number;
   /** M6.2: waystones of the zone (`known` = discovered or known by default); inside only. */
   waystones?: ReadonlyArray<{ id: string; x: number; z: number; known: boolean }>;
+  /** M6: the people of the zone (npc guide); inside the circle only, never on the rim. */
+  people?: ReadonlyArray<{ id: string; x: number; z: number; role: NpcRole }>;
   /** M4.15: where the character is walking to (gold flag, on the rim with its distance). */
   destination?: { x: number; z: number } | null;
+}
+
+/** M6: free place around the own arrow, a town and a stone, and between two people (px, centres). */
+const SELF_CLEAR_PX = 15;
+const MARK_CLEAR_PX = 13;
+const PEOPLE_CLEAR_PX = 17;
+const SPREAD_ROUNDS = 6;
+
+/** A mark nobody may cover; `clear` = how far the middle of a person's mark stays away. */
+export interface FixedMark {
+  readonly sx: number;
+  readonly sy: number;
+  readonly clear: number;
+}
+
+/**
+ * M6: moves the marks of people apart, so that every drawing can be read: away from the fixed marks
+ * (the own arrow first) and from each other. They move only as far as needed; a map with room for
+ * everybody stays exact. Deterministic, `points` are changed in place.
+ */
+export function spreadPeople(
+  points: readonly { sx: number; sy: number }[],
+  fixed: readonly FixedMark[],
+  between: number = PEOPLE_CLEAR_PX,
+): void {
+  const away = (from: { sx: number; sy: number }, to: { sx: number; sy: number }, i: number) => {
+    const dx = to.sx - from.sx;
+    const dy = to.sy - from.sy;
+    const length = Math.hypot(dx, dy);
+    // Exactly on top of each other: any direction will do, but always the same one.
+    return length > 0.01
+      ? { x: dx / length, y: dy / length, length }
+      : { x: Math.cos(i * 2.4), y: Math.sin(i * 2.4), length: 0 };
+  };
+  for (let round = 0; round < SPREAD_ROUNDS; round += 1) {
+    points.forEach((a, i) => {
+      for (const b of points.slice(i + 1)) {
+        const { x, y, length } = away(a, b, i);
+        const push = (between - length) / 2;
+        if (push <= 0) continue;
+        a.sx -= x * push;
+        a.sy -= y * push;
+        b.sx += x * push;
+        b.sy += y * push;
+      }
+    });
+    // The fixed marks have the last word, the own arrow (first in the list) the very last.
+    for (const mark of [...fixed].reverse()) {
+      points.forEach((point, i) => {
+        const { x, y, length } = away(mark, point, i);
+        if (length >= mark.clear) return;
+        point.sx = mark.sx + x * mark.clear;
+        point.sy = mark.sy + y * mark.clear;
+      });
+    }
+  }
 }
 
 /** M4.15: rim inset of the destination flag (its cloth stands above the point). */
@@ -121,6 +183,29 @@ export function circleMarks(
       key: `waystone:${stone.id}`,
       shape: 'waystone',
       color: stone.known ? WAYSTONE_KNOWN_COLOR : WAYSTONE_UNKNOWN_COLOR,
+      faded: false,
+      ring: false,
+      sx,
+      sy,
+      clamped: false,
+    });
+  }
+  const obstacles: FixedMark[] = [
+    { sx: 0, sy: 0, clear: SELF_CLEAR_PX },
+    ...marks
+      .filter(({ shape, clamped }) => !clamped && (shape === 'waystone' || shape === 'town'))
+      .map(({ sx, sy }) => ({ sx, sy, clear: MARK_CLEAR_PX })),
+  ];
+  const people = (options.people ?? [])
+    .map(({ id, role, x, z }) => ({ id, role, ...projectToCircle(view, x, z) }))
+    .filter(({ sx, sy }) => sx * sx + sy * sy <= r2);
+  spreadPeople(people, obstacles);
+  for (const { id, role, sx, sy } of people) {
+    marks.push({
+      key: id,
+      shape: 'person',
+      color: PERSON_COLOR,
+      role,
       faded: false,
       ring: false,
       sx,

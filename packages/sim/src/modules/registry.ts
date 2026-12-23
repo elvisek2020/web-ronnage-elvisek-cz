@@ -10,9 +10,11 @@ import { inventoryModule } from './inventory';
 import { locomotionModule } from './locomotion';
 import { lootModule } from './loot';
 import { movementModule } from './movement';
+import { npcModule } from './npc';
 import { presenceModule } from './presence';
 import { progressionModule } from './progression';
 import { restModule } from './rest';
+import { shopModule } from './shop';
 import { skillsModule } from './skills';
 import { spatialModule } from './spatial';
 import { spawnModule } from './spawn';
@@ -51,4 +53,7 @@ export const GAME_MODULES: readonly GameModule[] = [
   // M6.2 (ADR 0040): discoveries (waystones, landmark areas) and waystone travel / respawn points.
   discoveryModule,
   travelModule,
+  // M6 (ADR 0049, ADR 0050): conversations with NPCs and trading; resolve last.
+  npcModule,
+  shopModule,
 ];

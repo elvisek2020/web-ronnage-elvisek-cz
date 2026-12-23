@@ -1,0 +1,23 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.scout_vit
+name_key: npc.scout_vit.name
+role: trader
+role_key: npc.scout_vit.role
+look:
+  outfit: ranger
+  color: '#cbb68e'
+  legs: '#5a4632'
+  appearance:
+    {
+      body: sturdy,
+      skin: tan,
+      hair: short,
+      hair_color: dark_brown,
+      beard: none,
+      outfit_color: sand,
+    }
+  weapon: asset.weapon_sword
+idle: fold_arms
+kit: wagon
+dialogue: dialogue.scout_vit
+shop: shop.ferry_trader

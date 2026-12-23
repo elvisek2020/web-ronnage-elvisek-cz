@@ -69,6 +69,7 @@ sfx:
   ui_hover: { files: [ui/hover.ogg], volume: 0.4, bus: ui }
   menu_open: { files: [ui/menu_open.ogg], volume: 0.7, bus: ui }
   menu_close: { files: [ui/menu_close.ogg], volume: 0.7, bus: ui }
+  coins: { files: [sfx/coins.ogg], volume: 0.8, bus: ui }
 `;
     await writeFile(join(dir, 'audio.yaml'), source, 'utf8');
     const result = await checkContent(dir);

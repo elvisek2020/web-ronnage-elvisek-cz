@@ -1,0 +1,17 @@
+# M6 (ADR 0049, docs/milestones/M6.md §4.3): placed by zones/greenhollow.yaml `npcs`.
+id: npc.armourer_bozena
+name_key: npc.armourer_bozena.name
+role: armourer
+role_key: npc.armourer_bozena.role
+look:
+  outfit: ranger
+  color: '#8f3340'
+  legs: '#4a3a30'
+  wear:
+    - { piece: bun }
+  appearance:
+    { body: slender, skin: fair, hair: short, hair_color: copper, beard: none, outfit_color: wine }
+idle: stand
+kit: armoury
+dialogue: dialogue.armourer_bozena
+shop: shop.lipovec_armor

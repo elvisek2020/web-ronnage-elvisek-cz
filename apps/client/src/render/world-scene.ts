@@ -29,7 +29,9 @@ import type { WallsOnRay } from './camera-rig';
 import { defaultEnvironment } from './lighting';
 import { buildSignposts, type LabelText, type Signposts } from './signposts';
 import { propSize, syncPropAtmosphere } from './props';
+import { bakedNpcGuide } from '../npc/npc-guide';
 import { bakedWorldGuide } from '../world-guide';
+import { stallGoods } from './npc-kits';
 import { DEFAULT_RENDER_QUALITY, type RenderQuality } from './render-quality';
 import { createTerrainHeights, heightAt as terrainHeightAt, type TerrainHeights } from './terrain';
 import { cameraWallsOf, visitWalls, type CameraWall } from './world/camera-walls';
@@ -505,8 +507,10 @@ export function createWorldScene(
         });
         // M6.2: hand-placed trees, bushes, rocks and reeds join the vegetation layer (merged sectors,
         // near GLB set): the prop layer draws the buildings, ruins and the rest.
+        const traders = Object.values(bakedNpcGuide()?.zones ?? {}).flat();
         const props = createPropLayer(zoneScene, heightAt, assets, {
           skipModels: VEGETATION_MODELS,
+          stallGoods: (x, z) => stallGoods(traders, x, z),
         });
         const signposts = buildSignposts(zoneScene, label, heightAt);
         const scatter = createScatterLayer(heights, {

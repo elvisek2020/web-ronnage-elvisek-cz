@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { freePlace, MAX_SLIDE_PX, overlaps, type Rect } from './label-slide';
+
+const SCREEN = { width: 1920, height: 1080 };
+/** A person whose head top is at (x, y): 28 × 75 px, the plate 110 × 36 px above it. */
+const at = (x: number, y: number) => ({
+  body: { left: x - 14, right: x + 14, top: y, bottom: y + 75 },
+  plate: { left: x - 55, right: x + 55, top: y - 42, bottom: y - 6 },
+});
+const place = (x: number, y: number, taken: Rect[]) => {
+  const { body, plate } = at(x, y);
+  const offset = freePlace(plate, body, SCREEN, taken);
+  if (!offset) return null;
+  const box = {
+    left: plate.left + offset.x,
+    right: plate.right + offset.x,
+    top: plate.top + offset.y,
+    bottom: plate.bottom + offset.y,
+  };
+  return { offset, box, body };
+};
+
+describe('freePlace', () => {
+  it('stays above the head where nothing is in the way', () => {
+    expect(place(900, 400, [])?.offset).toEqual({ x: 0, y: 0 });
+  });
+
+  it('moves out from behind the chat to the nearest side', () => {
+    const chat = { left: 12, top: 550, right: 641, bottom: 1030 };
+    const found = place(660, 630, [chat]);
+    expect(found?.offset.x).toBeCloseTo(41);
+    expect(found?.offset.y).toBe(0);
+  });
+
+  it('keeps the whole plate on the screen and off the figure at the upper edge', () => {
+    const compass = { left: 780, top: 8, right: 1140, bottom: 56 };
+    for (const [x, y] of [
+      [1230, 20],
+      [1105, 60],
+      [6, 500],
+    ] as const) {
+      const found = place(x, y, [compass]);
+      expect(found, `${x},${y}`).not.toBeNull();
+      const { box, body } = found!;
+      expect(box.left).toBeGreaterThanOrEqual(12);
+      expect(box.top).toBeGreaterThanOrEqual(12);
+      expect(overlaps(box, compass)).toBe(false);
+      expect(overlaps(box, body)).toBe(false);
+    }
+  });
+
+  it('goes below the feet between two pieces, and gives up when everything is taken', () => {
+    const wall = (left: number, right: number, top: number, bottom: number) => ({
+      left,
+      right,
+      top,
+      bottom,
+    });
+    const roof = wall(0, 1920, 0, 395);
+    const sides = [wall(0, 885, 0, 480), wall(915, 1920, 0, 480)];
+    const found = place(900, 400, [roof, ...sides]);
+    expect(found?.box.top).toBeGreaterThanOrEqual(480);
+    expect(place(900, 400, [wall(0, 1920, 0, 1080)])).toBeNull();
+    const far = place(300, 630, [wall(12, 641, 550, 1030)]);
+    expect(far === null || Math.hypot(far.offset.x, far.offset.y) <= MAX_SLIDE_PX).toBe(true);
+  });
+});

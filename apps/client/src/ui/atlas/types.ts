@@ -7,7 +7,12 @@
  *
  * FINAL CONTRACT (designer). Add members only.
  */
-import type { ConBandRules, WorldGuideZone, ZoneScene } from '@ronnage/content-schema';
+import type {
+  ConBandRules,
+  NpcGuideEntry,
+  WorldGuideZone,
+  ZoneScene,
+} from '@ronnage/content-schema';
 import type { Translate } from '../../i18n';
 import type { FogGrid } from '../nav/fog';
 import type { MarkStyle } from '../nav/marks';
@@ -30,6 +35,8 @@ export interface WorldAtlasOptions {
   /** Called when the player clicks a discovered stone while `nearWaystone` is set. */
   onTravel?: (waystoneId: string) => void;
   // --- added members (W5): the in-game map wiring of `ui/nav` --------------------------------
+  /** M6: people of the zone: marks from `PERSON_MIN_ZOOM` on in explored places, and in the legend. */
+  people?: readonly NpcGuideEntry[];
   /** Zone name key for the header (`zone.greenhollow.name`). */
   zoneNameKey?: string;
   /** Difficulty bands for the colour of region level ranges (`WorldGuide.conBands`). */

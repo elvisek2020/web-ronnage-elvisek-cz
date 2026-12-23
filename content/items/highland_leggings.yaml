@@ -1,0 +1,12 @@
+# M6 (ADR 0049, 0050; docs/milestones/M6.md Appendix A): highland gear (req 14), crafted tier, sold by shops.
+id: item.highland_leggings
+name_key: item.highland_leggings.name
+type: armor
+slot: legs
+rarity: uncommon
+icon: legs
+req_level: 14
+stats: { pdef: 12, mdef: 5 }
+price: 1410
+stackable: false
+enchantable: false

@@ -81,6 +81,10 @@ jobs:
       - name: Headless simulation (steer scenario, M4.6)
         run: pnpm --filter @ronnage/sim-runner run start -- --scenario steer
 
+      # M6: talks and trades (ledger = bag, no buy-back twice, nobody trades out of range).
+      - name: Headless simulation (shop scenario, M6)
+        run: pnpm --filter @ronnage/sim-runner run start -- --scenario shop
+
   db-tests:
     name: Server tests with PostgreSQL
     runs-on: ubuntu-latest

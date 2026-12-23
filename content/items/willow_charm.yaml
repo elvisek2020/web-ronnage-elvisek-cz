@@ -1,0 +1,13 @@
+# M6 (docs/milestones/M6.md §6.1): the first off-hand of the mage, the counterpart of the
+# wooden buckler.
+id: item.willow_charm
+name_key: item.willow_charm.name
+type: armor
+slot: left_hand
+rarity: common
+icon: focus
+classes: [class.rune_mage]
+stats: { matk: 2 }
+price: 25
+stackable: false
+enchantable: false

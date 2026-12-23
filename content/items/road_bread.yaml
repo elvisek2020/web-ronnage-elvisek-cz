@@ -1,0 +1,9 @@
+# M6 (docs/milestones/M6.md §6.1): cheap food, a small heal on the shared item cooldown.
+id: item.road_bread
+name_key: item.road_bread.name
+type: consumable
+rarity: common
+icon: bread
+use: { kind: restore_hp, amount: 40 }
+price: 22
+stackable: true

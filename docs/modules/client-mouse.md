@@ -19,7 +19,7 @@ postava sedí, rozhoduje jen server (`sit_state`, `PlayerState.sitting`). Klient
 
 Čistá pravidla (`leftClickIntent`, `rightClickIntent`), `input/pointer.ts` jen zjistí, co je pod
 kurzorem (`pick`), nechá aplikaci entitu zařadit (`classify` → mob, jiný hráč, vlastní postava,
-kořist, mrtvý) a výsledek provede.
+kořist, člověk, mrtvý) a výsledek provede.
 
 | Vstup                                   | `instant` (výchozí)               | `second_click`                           |
 | --------------------------------------- | --------------------------------- | ---------------------------------------- |
@@ -32,13 +32,14 @@ kořist, mrtvý) a výsledek provede.
 | levé na cizí chráněnou kořist (M5)      | jako by tam nebyla (zem, tvor)    | totéž                                    |
 | pravé bez tažení na kořist (M5)         | `interact` → sebrat               | totéž                                    |
 | pravé bez tažení na popisek kořisti     | `interact` → sebrat, bez menu     | totéž                                    |
-| pravé bez tažení na postavu nebo tvora  | `interact` (zatím jen výběr)      | totéž                                    |
+| levé i pravé na člověka (M6)            | `interact` → dojít a promluvit    | totéž                                    |
+| pravé bez tažení na hráče nebo tvora    | `interact` (jen výběr)            | totéž                                    |
 | pravé bez tažení na zem, tažení pravým  | nic / otáčení a náklon kamery     | totéž                                    |
 | `F`, tlačítko útoku, `Tab`, `Esc`, WASD | beze změny                        | beze změny                               |
 
 „Kliknutí“ = stávající pravidlo `isClick` (pohyb ukazatele pod 5 px). Levé tlačítko rozhoduje při
 stisku (netáhne se), pravé při puštění. Útok kliknutím, sebrání kořisti levým i `interact` na
-kořist zahodí klik na zem čekající v omezovači (jinak by postava od tvora nebo dropu odešla);
+kořist nebo člověka zahodí klik na zem čekající v omezovači (jinak by postava od tvora nebo dropu odešla);
 `interact` na tvora nebo hráče ho nechá (jen výběr, chůze pokračuje). Útok převezme řízení od kláves
 jako každý útok.
 
@@ -82,14 +83,14 @@ ovládání se řídí režimem (`fixedControlKeysKey` v `ui/controls-model.ts`,
 
 ## Vstupní bod interakcí (`App.interact(entityId)`)
 
-Pravé kliknutí bez tažení na entitu volá `App.interact`. **Sem patří M6** (NPC: otevřít dialog
-s úkoly nebo obchodem) **a M5** (kořist: sebrat). Od sloučení s M5 `interact` kořist sebere
-(`pickupAt`, server případně nejdřív dojde); jinou entitu jen vybere (`selectTarget`, nikdy
-neútočí) a jednou za návštěvu světa ukáže `ui.mouse.interact_soon`. Kořist je v `classify` druh
+Pravé kliknutí bez tažení na entitu volá `App.interact`: s postavou NPC začne rozhovor (M6,
+`npc_interact`, [client-npc.md](client-npc.md); levé kliknutí na ni dělá totéž), kořist sebere
+(`pickupAt`, server v obou případech případně nejdřív dojde), jinou entitu jen vybere (`selectTarget`,
+nikdy neútočí). Kořist je v `classify` druh
 `loot` a `WorldView.pick` zahrnuje dropy, které vlastní postava smí sebrat (přednost před
 mrtvolou, `preferLootHit`), levý klik na ně dává záměr `pickup`
-(`docs/modules/client-inventory.md`). Až přibudou NPC, aplikace podle druhu
-entity (nový druh v `classify`) rozhodne, co otevřít.
+(`docs/modules/client-inventory.md`). Lidé mají druh `npc` a id výběru `-1000 − index`
+(`npcPickId`), které nikdy nejde na server.
 
 ## Sezení
 

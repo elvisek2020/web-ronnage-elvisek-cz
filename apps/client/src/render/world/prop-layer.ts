@@ -104,6 +104,7 @@ import {
   type MasonryKey,
   type MasonryOptions,
 } from './masonry';
+import { isShape, shapeParts } from '../npc-kit-shapes';
 import { worldCovered } from '../world-cover';
 import {
   HOUSE_DECOR_SLOTS,
@@ -760,6 +761,7 @@ async function fittedLook(
   heightAt: HeightAt,
   visual: PropVisual,
   registry: AssetRegistry,
+  stallGoods: StallGoods = () => null,
 ): Promise<Look | null> {
   const variants = visual.variants ?? [];
   const decor = model === 'stall' || model === 'well' ? (visual.decor ?? []) : [];
@@ -815,11 +817,20 @@ async function fittedLook(
       continue;
     }
     if (model !== 'stall') continue;
+    const goods = stallGoods(prop.x, prop.z);
+    if (goods !== null && isShape(goods) && !templates.has(goods)) {
+      const parts = [...shapeParts(goods)];
+      templates.set(goods, { parts, bounds: partsBounds(parts) });
+    }
     for (const spot of stallDecor(prop, index)) {
-      const decorId = decor[STALL_DECOR_SLOTS.indexOf(spot.slot)];
+      // M6: beside a smith the fruit makes room for his goods.
+      if (goods !== null && spot.slot === 'barrel_produce') continue;
+      const own = goods !== null && spot.slot === 'crate_produce';
+      const decorId = own ? goods : decor[STALL_DECOR_SLOTS.indexOf(spot.slot)];
       const decorTemplate = decorId ? templates.get(decorId) : undefined;
       if (!decorId || !decorTemplate) continue;
-      decorBatch.add(decorId, decorMatrix(world, decorTemplate.bounds, spot, false), grey(1));
+      const place = own ? { ...spot, height: STALL_GOODS_HEIGHT_M } : spot;
+      decorBatch.add(decorId, decorMatrix(world, decorTemplate.bounds, place, false), grey(1));
     }
   }
   const group = new Group();
@@ -1180,6 +1191,12 @@ export function isRegionVisual(visual: PropVisual): boolean {
   return ids.length > 0 && ids.every((id) => catalog.assets[id]?.group === 'region');
 }
 
+/** M6: height of the goods of a tradesman on the crate of a stall (m). */
+const STALL_GOODS_HEIGHT_M = 0.3;
+
+/** M6: goods (`shape:<name>`) of the market stall at a point in place of the fruit, null = fruit. */
+export type StallGoods = (x: number, z: number) => string | null;
+
 /** The GLB look builder of a model (null = stays procedural). */
 function lookBuilder(
   model: PropModel,
@@ -1257,6 +1274,7 @@ export interface PropLayerOptions {
    * calls.
    */
   readonly skipModels?: ReadonlySet<PropModel>;
+  readonly stallGoods?: StallGoods;
 }
 
 /** M4.15: a look with a prop this close to the focus fades in, farther ones hide in the haze (m). */
@@ -1394,12 +1412,18 @@ export function createPropLayer(
     const visual = source.visuals.props[model] ?? (model === 'well' ? wellFallback : undefined);
     const builder = lookBuilder(model);
     if (!visual || !builder) return null;
-    const job = builder(model, indices, scene.props, heightAt, visual, source.registry).then(
+    const { registry } = source;
+    const { stallGoods } = options;
+    const look =
+      model === 'stall'
+        ? fittedLook(model, indices, scene.props, heightAt, visual, registry, stallGoods)
+        : builder(model, indices, scene.props, heightAt, visual, registry);
+    const job = look.then(
       // M4.3.1: without the well model, the well is built as masonry from the town textures.
-      async (look) =>
-        look ??
+      async (built) =>
+        built ??
         (model === 'well' && wellFallback
-          ? masonryWellLook(indices, scene.props, heightAt, wellFallback, source.registry)
+          ? masonryWellLook(indices, scene.props, heightAt, wellFallback, registry)
           : null),
     );
     waiting.add(model);

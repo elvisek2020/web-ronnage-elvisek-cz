@@ -377,6 +377,64 @@ describe('drops of a killed mob', () => {
   });
 });
 
+describe('loot.kill_shares (M6)', () => {
+  const shares = (world: M5World) => eventsOf(world.log, 'loot.kill_shares');
+
+  it('tells who did how much, by character id, before the drops', () => {
+    const world = lootWorld();
+    // Joined in the other order than their ids sort.
+    const b = spawnManual(world, 'char-b', { x: 59, z: 50 });
+    const a = spawnManual(world, 'char-a', { x: 59, z: 51 });
+    const dice = mobOf(world, DICE.id);
+    const ctx = contextOf(world.sim);
+    applyDamage(ctx, dice, 36, a);
+    applyDamage(ctx, dice, 10_000, b); // counts for the 364 HP that were left
+    expect(shares(world)).toEqual([
+      {
+        mob: dice,
+        templateId: DICE.id,
+        x: 120,
+        z: 50,
+        killer: b,
+        shares: [
+          { characterId: 'char-a', share: 0.09 },
+          { characterId: 'char-b', share: 0.91 },
+        ],
+      },
+    ]);
+    const types = world.log.map((event) => event.type);
+    const at = types.indexOf('loot.kill_shares');
+    expect(at).toBeGreaterThan(types.indexOf('spawn.mob_killed'));
+    expect(types.slice(0, at)).not.toContain('loot.dropped');
+  });
+
+  it('also for a mob without a drop table, and once', () => {
+    const world = lootWorld();
+    const a = spawnManual(world, 'char-a', { x: 99, z: 50 });
+    const stone = mobOf(world, STONE.id);
+    kill(world, stone, a);
+    runTicks(world.sim, 60);
+    expect(shares(world)).toMatchObject([
+      { mob: stone, killer: a, shares: [{ characterId: 'char-a', share: 1 }] },
+    ]);
+  });
+
+  it('has no shares without a tally', () => {
+    const world = lootWorld();
+    const a = spawnManual(world, 'char-a', { x: 59, z: 50 });
+    const rabbit = mobOf(world, RABBIT.id);
+    kill(world, rabbit, null);
+    world.sim.bus.emit('spawn.mob_killed', {
+      ...eventsOf(world.log, 'spawn.mob_killed')[0]!,
+      killer: a,
+    });
+    expect(shares(world)).toMatchObject([
+      { killer: null, shares: [] },
+      { killer: a, shares: [] },
+    ]);
+  });
+});
+
 describe('pickup in range', () => {
   it('claims, then the commit hands the drop over and removes it', () => {
     const world = lootWorld();

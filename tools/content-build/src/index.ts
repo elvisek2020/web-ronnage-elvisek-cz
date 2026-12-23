@@ -17,6 +17,7 @@
  * M6.2 (docs/milestones/M6.2.md §3.10, §4): optional content/visuals/atmosphere.yaml
  * (`bundle.visuals.atmosphere`, `checkAtmosphere`), map height PNGs and biome layers, and the
  * world checks of `checkWorldRules` (waystones, respawn points, slopes, mob area distances).
+ * M6 (docs/milestones/M6.md §4): collections `npcs` and `dialogues`, new `shops` (`checkNpcs`).
  */
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
@@ -74,6 +75,7 @@ import {
 import { checkEvents } from './events';
 import { checkInventoryContent } from './inventory';
 import { checkModeration } from './moderation';
+import { checkNpcs } from './npcs';
 import { checkRouteRules } from './route-rules'; // M4.15
 import { checkSkills } from './skills';
 import { checkTutorial } from './tutorial';
@@ -100,6 +102,8 @@ export { ACTION_BAR_I18N_KEYS } from './action-bar-i18n-keys';
 export { INVENTORY_I18N_KEYS } from './inventory-i18n-keys';
 export { SKILLS_I18N_KEYS } from './skills-i18n-keys';
 export { WORLD_I18N_KEYS } from './world-i18n-keys';
+export { NPC_I18N_KEYS } from './npc-i18n-keys';
+export { checkNpcs, type NpcCheckInput } from './npcs';
 export { checkSkills, type SkillCheckInput } from './skills';
 export { issueAt, type Loaded } from './loaded';
 
@@ -147,7 +151,7 @@ const ATMOSPHERE_VISUALS_FILE = 'visuals/atmosphere.yaml';
 /** M4.6: first-steps guide (required, client only). */
 const TUTORIAL_FILE = 'tutorial.yaml';
 
-/** Load + schema-validate + cross-reference check (drop->item, mob->drop_table, skill->class, shop->item, zone->mob/shop/map, class->zone/item, *_key->i18n) + map import. */
+/** Load + schema-validate + cross-reference check (drop->item, mob->drop_table, skill->class, zone->mob/map, class->zone/item, *_key->i18n; M6: npcs.ts) + map import. */
 export async function checkContent(contentDir: string): Promise<ContentResult> {
   const issues: ContentIssue[] = [];
   const collections = {} as Record<ContentCollectionKey, Map<string, Loaded<unknown>>>;
@@ -230,6 +234,24 @@ export async function checkContent(contentDir: string): Promise<ContentResult> {
       classes: loaded.classes,
       mobs: loaded.mobs,
       balance,
+      invalidIds,
+    }),
+  );
+  // M6 (docs/milestones/M6.md §4.2): people, dialogues and shops (npcs.ts).
+  issues.push(
+    ...checkNpcs({
+      npcs: loaded.npcs,
+      dialogues: loaded.dialogues,
+      shops: loaded.shops,
+      items: loaded.items,
+      mobs: loaded.mobs,
+      classes: loaded.classes,
+      zones: loaded.zones,
+      maps,
+      balance: balance?.value,
+      appearance: appearance?.value,
+      characters: characterVisuals?.value,
+      catalogs: [...catalogs.values()],
       invalidIds,
     }),
   );
@@ -670,14 +692,8 @@ function checkReferences(
       ),
     );
   }
-  for (const { value, source } of content.shops.values()) {
-    value.items.forEach((entry, i) =>
-      requireRef(source, ['items', i, 'item'], 'items', entry.item),
-    );
-  }
   for (const { value, source } of content.zones.values()) {
     value.spawns.forEach((spawn, i) => requireRef(source, ['spawns', i, 'mob'], 'mobs', spawn.mob));
-    value.npcs.forEach((npc, i) => requireRef(source, ['npcs', i, 'shop'], 'shops', npc.shop));
   }
   for (const { value, source } of content.classes.values()) {
     requireRef(source, ['starting_zone'], 'zones', value.starting_zone);

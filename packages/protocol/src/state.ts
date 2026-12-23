@@ -9,10 +9,10 @@ import type { LootStateView } from './inventory';
 
 /**
  * Wire range of state positions: `x` and `z` are 16-bit quantised floats over
- * `[0, STATE_POSITION_MAX_M]` (~1.6 cm steps), `heading` a 16-bit angle in `[0, 2π)`. Must equal
+ * `[0, STATE_POSITION_MAX_M]` (~3.1 cm steps, error at most 1.6 cm; 1024 m before v11), `heading` a 16-bit angle in `[0, 2π)`. Must equal
  * `MAX_ZONE_EXTENT_M` of @ronnage/content-schema (content-build checks it).
  */
-export const STATE_POSITION_MAX_M = 1024;
+export const STATE_POSITION_MAX_M = 2048;
 
 /**
  * One player character in the client's area of interest (M2: the server's AOI puts only nearby

@@ -170,7 +170,7 @@ a odpoví `gm_result`. Hráč s rolí `player` panel nevidí a jeho příkaz by 
 - **Dát předmět…** (M4.13, `ui/admin/item-picker.ts`, `item-picker.css`; pravidla
   `admin/item-picker-model.ts`): hledání, kategorie, seznam a počet. Dialog je široký nejvýš 46em
   a jako celek se nikdy neposouvá, ustupuje jen seznam (1280 × 720: 9 řádků, při měřítku 1,4 pět).
-  - **Kategorie** jsou volby v jedné skupině (`role=radiogroup`): Vše, Zbraně, Štíty a ohniska,
+  - **Kategorie** jsou volby v jedné skupině (`role=radiogroup`): Vše, Zbraně, Štíty a runy,
     Hlava, Tělo, Nohy, Ruce, Boty, Spotřební, Suroviny, Ostatní. Odvozují se z katalogu předmětů
     (`type`, `slot`), obsah se kvůli nim nemění; neznámý druh a peníze jsou Ostatní, prázdná
     kategorie se neukáže. Každá volba ukazuje počet shod hledání (místo pro dvě číslice, takže se

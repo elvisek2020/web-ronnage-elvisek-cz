@@ -1,0 +1,10 @@
+# M6 (docs/milestones/M6.md §6.1): the strongest tonic, for the regions from level 14.
+id: item.grand_mana_tonic
+name_key: item.grand_mana_tonic.name
+type: consumable
+rarity: rare
+icon: potion_blue_big
+req_level: 14
+use: { kind: restore_mp, amount: 240 }
+price: 260
+stackable: true

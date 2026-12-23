@@ -185,7 +185,7 @@ const GREENHOLLOW_ZONE = {
   size: { width: 1024, depth: 1024 },
   spawn_point: PLAYER_SPAWN,
   spawns: [{ center: { x: 190, z: 62 } }],
-  npcs: [{ position: { x: 52, z: 128 } }],
+  npcs: [{ x: 52, z: 128 }],
 };
 
 // One generation for the whole file (≈10 s): every test reads this result.

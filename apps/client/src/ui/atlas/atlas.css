@@ -254,6 +254,12 @@
   vertical-align: -1px;
 }
 
+/* M6: the people of the town are shown: its house and the second flame would only be in the way. */
+.world-atlas__label--above .world-atlas__label-icon,
+.world-atlas__label--above .world-atlas__label-name::after {
+  display: none;
+}
+
 .world-atlas__label--landmark .world-atlas__label-icon {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
   background: #5a4630;
@@ -370,11 +376,35 @@
   opacity: 0.85;
 }
 
+/* M6: who can be found at a stone, one line per person. */
+.world-atlas__tooltip-person {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
+  margin-top: 0.2em;
+  color: #f7ebcb;
+  white-space: nowrap;
+}
+
+.world-atlas__tooltip-person:first-child {
+  margin-top: 0;
+}
+
+.world-atlas__tooltip-person svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.world-atlas__tooltip-person > span {
+  color: #cfc4ac;
+}
+
 .world-atlas__tooltip {
   position: absolute;
   top: 0;
   left: 0;
-  max-width: 260px;
+  max-width: 300px;
   padding: 0.3em 0.6em;
   border: 1px solid rgb(79 227 210 / 55%);
   border-radius: 4px;
@@ -550,6 +580,33 @@
   background: #ffcf6b;
 }
 
+/* M6: people (render of `drawRoleMark`: a drawing in a dark disc with a bronze rim). */
+.world-atlas__swatch--person {
+  display: grid;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0 -1px;
+  border: 1px solid #c29a4f;
+  border-radius: 50%;
+  background: #0e0d0c;
+  color: #fff1cc;
+  place-items: center;
+}
+
+.world-atlas__legend-item--people {
+  gap: 0.25em;
+}
+
+.world-atlas__legend-item--people > :last-child {
+  margin-left: 0.35em;
+}
+
+.world-atlas__swatch--person svg {
+  width: 11px;
+  height: 11px;
+}
+
 .world-atlas__swatch--landmark {
   clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
   background: #b49a74;
@@ -670,6 +727,11 @@
     gap: 0.45em;
     font-size: 0.82em;
     line-height: 1.2;
+  }
+
+  .world-atlas__legend-item--people {
+    grid-column: 1 / -1;
+    gap: 0.25em;
   }
 }
 

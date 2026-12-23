@@ -1,4 +1,4 @@
-import type { World } from '../../core';
+import type { CommandHandler, World } from '../../core';
 import type { InventoryMutation } from './types';
 
 /**
@@ -10,6 +10,11 @@ export interface InventoryState {
   nextMutationId: number;
   /** Pending mutations by id; insertion order = ascending ids. */
   pending: Map<number, InventoryMutation>;
+  /**
+   * M6: handlers of the player commands that may wait behind a background mutation, by command
+   * type (`registerDeferrable`).
+   */
+  deferrable: Map<string, CommandHandler>;
 }
 
 const states = new WeakMap<World, InventoryState>();
@@ -18,7 +23,7 @@ const states = new WeakMap<World, InventoryState>();
 export function inventoryStateOf(world: World): InventoryState {
   let state = states.get(world);
   if (!state) {
-    state = { nextMutationId: 1, pending: new Map() };
+    state = { nextMutationId: 1, pending: new Map(), deferrable: new Map() };
     states.set(world, state);
   }
   return state;

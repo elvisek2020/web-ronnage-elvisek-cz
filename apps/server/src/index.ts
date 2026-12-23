@@ -7,7 +7,7 @@
 import { GAME_MODULES } from '@ronnage/sim';
 import { createGameServer } from './app';
 import { type Config, DEV_JWT_SECRET, loadConfig } from './config';
-import { defaultZoneId, loadContentBundle } from './content';
+import { defaultZoneId, loadContent } from './content';
 import { createLogger, type Logger } from './logger';
 import { createEmailVerificationGate } from './auth/email-verification';
 import { createAccessTokenService } from './auth/tokens';
@@ -46,8 +46,8 @@ import { createLootClaimRepository } from './persistence/inventory';
 import { APP_VERSION } from './version';
 
 async function main(config: Config, log: Logger): Promise<void> {
-  const content = await loadContentBundle(config.CONTENT_BUNDLE);
-  log.info({ path: config.CONTENT_BUNDLE }, 'content bundle loaded');
+  const { bundle: content, hash: contentHash } = await loadContent(config.CONTENT_BUNDLE);
+  log.info({ path: config.CONTENT_BUNDLE, contentHash }, 'content bundle loaded');
 
   const database = createDatabase(config.DATABASE_URL);
   await database.migrate(config.MIGRATIONS_DIR);
@@ -145,6 +145,9 @@ async function main(config: Config, log: Logger): Promise<void> {
   const gameServer = createGameServer({
     zoneId: defaultZoneId(content),
     content,
+    // M6 (M6.md §8.1): clients built from other content are refused in production, logged in dev.
+    contentHash,
+    enforceContentHash: config.NODE_ENV === 'production',
     modules: GAME_MODULES,
     tickRateHz: config.TICK_RATE_HZ,
     serverVersion: APP_VERSION,

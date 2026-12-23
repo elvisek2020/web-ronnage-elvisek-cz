@@ -46,8 +46,9 @@ i v produkci.
   rotace logů. Nikdy `docker.sock`, `privileged` ani `network_mode: host`. Postgres běží
   rovnou pod uživatelem `postgres`, takže nepotřebuje žádné `cap_add`.
 - **Image:** CI staví dva multi-arch image (`linux/amd64`, `linux/arm64`) do GHCR:
-  `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-server` a `…-client`, s tagy `latest`
-  (jen default branch) a `sha-<commit>`. Repo i image jsou privátní, produkční stroj se musí
+  `ghcr.io/elvisek2020/web-ronnage-elvisek-cz-server` a `…-client`, s tagy `sha-<commit>`
+  a `latest` (jen default branch; od M6 se přesune až po sestavení obou, protože server odmítne klienta
+  s jiným obsahem, kontrola před nasazením je `ops/deploy/check-images.sh`). Repo i image jsou privátní, produkční stroj se musí
   přihlásit (`docker login ghcr.io`).
 - **Produkce** používá `docker-compose.yml` + `docker-compose.prod.yml`. Ten nahradí `build:`
   řádky `image:` z GHCR a vyžaduje `POSTGRES_PASSWORD` v `.env`.

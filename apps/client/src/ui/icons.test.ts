@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SKILL_ICONS } from '@ronnage/content-schema';
+import { ROLE_ICONS } from '../npc/dialogue-model';
 import { SKILL_ICON_PATHS, iconPaths } from './icons';
 
 /** Absolute and relative SVG path commands with numbers only (no external references). */
@@ -23,6 +24,27 @@ describe('skill icons (M7)', () => {
 describe('window button icons (M4.11)', () => {
   it('draws the bag, person, book, map and compass icons with plain path data', () => {
     for (const name of ['bag', 'person', 'book', 'map', 'compass'] as const) {
+      const paths = iconPaths(name);
+      expect(paths.length, name).toBeGreaterThan(0);
+      for (const d of paths) expect(d, name).toMatch(PATH);
+    }
+  });
+});
+
+describe('icons of the dialogue and trade windows (M6)', () => {
+  it('draws the roles and the marks with plain path data', () => {
+    const marks = [
+      'purse',
+      'speech',
+      'leave',
+      'undo',
+      'check',
+      'up',
+      'down',
+      'same',
+      'eye',
+    ] as const;
+    for (const name of [...Object.values(ROLE_ICONS), ...marks]) {
       const paths = iconPaths(name);
       expect(paths.length, name).toBeGreaterThan(0);
       for (const d of paths) expect(d, name).toMatch(PATH);

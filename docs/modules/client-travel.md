@@ -70,6 +70,8 @@ Aplikace je napojí přímo na `WorldView.playWaystoneAwakening` a `CameraRig.pl
   v `travel.css`), takže obě okna zůstávají na svém místě (pod místní šířkou 1100 px okno postavy
   panel zakryje). Na nízkém okně (`--travel-roomy` 0) má pak
   nadpis jen název kamene; část „Cestovní kámen ·“ (`.travel-panel__kind`) zůstává pro čtečky.
+- **Rozhovor a obchod (M6):** obchodníci stojí u kamenů, proto je panel skrytý, dokud je otevřené okno
+  rozhovoru nebo obchodu (`.rl-frame`), a po zavření se vrátí.
 - **Umístění panelu:** 8 px od pravého okraje, začíná pod podstavcem minimapy (`--topright-bottom`
   v `styles/hud-layout.css`: 250 px, se skrytou mapou 44 px) a končí 10 px nad spodním celkem
   (tokeny `--bar-h`, `--medal`, `--vital-bar-gap`, `--cluster-stacked` z `gauges.css`). Všech devět
